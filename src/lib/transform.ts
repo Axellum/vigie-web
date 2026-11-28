@@ -456,7 +456,8 @@ export function pointFromApi(body: unknown): PointWeather {
 			maxMmH: num(rain.max_mm_h),
 			attribution: str(rain.attribution),
 			startUtc: num(rain.start_utc),
-			rate5mMmH: numList(rain.rate_5m_mm_h)
+			rate5mMmH: numList(rain.rate_5m_mm_h),
+			horizonMinutes: num(rain.horizon_minutes)
 		},
 		shortTerm: shortTerm && {
 			runUtc: num(shortTerm.run_utc),

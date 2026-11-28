@@ -20,6 +20,7 @@
 		rainBars,
 		rainColour,
 		rainFirst,
+		rainHalfHour,
 		rainNote,
 		snowAt,
 		tempColour,
@@ -98,7 +99,7 @@
 						? tx('rainLoading')
 						: tx('rainUnknown')
 			: first < 0
-				? tx(dryHour ? 'noRain' : 'rainNone')
+				? tx(dryHour ? 'noRain' : rainHalfHour(w?.rain) ? 'rainNoneHalf' : 'rainNone')
 				: first === 0
 					? tx(snow ? 'snowNow' : 'rainNow')
 					: tx(snow ? 'snowSoon' : 'rainSoon', { n: first })

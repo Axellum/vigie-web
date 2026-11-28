@@ -13,6 +13,7 @@ import {
 	pillWords,
 	rainBars,
 	rainFirst,
+	rainHalfHour,
 	rainNote,
 	rainStrength,
 	snowAt,
@@ -265,6 +266,31 @@ describe('the frise of the small widget', () => {
 			until: MIDNIGHT + 44 * 3600
 		});
 		expect(rainNote(place({ rain: null, hourly: null }), [], NOW)).toBeNull();
+	});
+
+	// Martinique, Guadeloupe: Météo-France's radar extended by Vigie gives the next half hour only, six rates of 5 minutes.
+	const halfHour = (rates: number[]): PointWeather => {
+		const p = place();
+		p.rain = { ...p.rain!, startUtc: NOW - 60, mmPerStep: [0, 0], rate5mMmH: rates, horizonMinutes: 30 };
+		return p;
+	};
+
+	it('knows a half hour from an hour, and an older API as an hour', () => {
+		expect(rainHalfHour(halfHour(new Array(6).fill(0)).rain)).toBe(true);
+		expect(rainHalfHour({ ...place().rain!, horizonMinutes: 60 })).toBe(false);
+		expect(rainHalfHour(place().rain)).toBe(false);
+		expect(rainHalfHour(null)).toBe(false);
+	});
+
+	it('after a dry half hour, says the next rain from the end of the half hour, not of the hour', () => {
+		const dry = halfHour(new Array(6).fill(0));
+		const bars = rainBars(dry, NOW);
+		expect(bars).toHaveLength(6);
+		expect(rainFirst(bars, NOW)).toBe(-1);
+		// The half hour ends at 14:39; the hour of 15:00 is wet: from 15:00 (over an hour it would be from 15:10).
+		expect(rainNote(dry, bars, NOW)).toEqual({ kind: 'next', at: MIDNIGHT + 15 * 3600 });
+		const wet = halfHour([0, 0, 1.2, 1.2, 0, 0]);
+		expect(rainFirst(rainBars(wet, NOW), NOW)).toBe(9);
 	});
 
 	it('tells snow by the weather of its hour', () => {

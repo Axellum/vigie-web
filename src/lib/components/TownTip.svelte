@@ -14,6 +14,7 @@
 		rainBars,
 		rainColour,
 		rainFirst,
+		rainHalfHour,
 		rainNote,
 		tempColour,
 		wmoKind
@@ -66,7 +67,7 @@
 		first == null
 			? null
 			: first === -1
-				? tr('towns.dryHour')
+				? tr(rainHalfHour(w.rain) ? 'towns.dryHalfHour' : 'towns.dryHour')
 				: first === 0
 					? tr('towns.rainNow')
 					: tr('towns.rainIn', { minutes: first })

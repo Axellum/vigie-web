@@ -269,6 +269,16 @@ object HomeBoard {
       .filter { !it.known || it.at + it.minutes * 60 > now }
   }
 
+  /**
+   * The end of a half hour of nowcast (the radar extended by Vigie, Martinique and Guadeloupe): the next rain after a dry half
+   * hour is looked for from there, not from the hour. Null for an hour, or without the start of the steps.
+   */
+  fun nowcastEnd(p: PointNow): Long? {
+    val rn = p.rainSoon ?: return null
+    val start = rn.startUtc ?: return null
+    return if (rn.halfHour) start + rn.horizonMinutes * 60L else null
+  }
+
   /** Minutes to the first rain of the hour: 0 when it rains now, −1 for none in the hour, null without a nowcast. */
   fun nowcastFirst(p: PointNow, now: Long): Int? {
     val rn = p.rainSoon ?: return null
@@ -368,7 +378,7 @@ object HomeBoard {
     val snow = first >= 0 && kindAt(p, now, now + first * 60L) in SNOWY
     val head =
       when {
-        first < 0 -> "Pas de pluie dans l’heure"
+        first < 0 -> if (p.rainSoon?.halfHour == true) "Pas de pluie dans la demi-heure" else "Pas de pluie dans l’heure"
         first == 0 -> if (snow) "Il neige" else "Il pleut"
         else -> if (snow) "Neige dans $first${NBSP}min" else "Pluie dans $first${NBSP}min"
       }
@@ -377,7 +387,7 @@ object HomeBoard {
         val a = intensity(wet[0].r)
         val b = intensity(wet.maxOf { it.r })
         if (a == b) a else "$a, puis $b"
-      } else nextRain(p, now, now + 3600)
+      } else nextRain(p, now, nowcastEnd(p) ?: (now + 3600))
     val marks =
       if (bars.isNotEmpty() && bars[0].known) listOf(0, (bars.size - 1) / 2, bars.size - 1).distinct().map { hm(bars[it].at, p.utcOffsetS) }
       else emptyList()

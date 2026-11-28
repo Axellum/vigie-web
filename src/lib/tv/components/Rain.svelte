@@ -18,7 +18,7 @@
 </script>
 
 <div class="tv-rain tv-rain-{rain.status}{rain.level ? ` tv-rain-${rain.level}` : ''}" id="tv-rain">
-	<div class="tv-cap tv-t24">{tvText(lang, 'rain')}</div>
+	<div class="tv-cap tv-t24">{tvText(lang, rain.halfHour ? 'rainHalf' : 'rain')}</div>
 	<div class="tv-rain-row">
 		<div class="tv-rain-bars" aria-hidden="true">
 			{#each rain.bars as bar, i (i)}<span

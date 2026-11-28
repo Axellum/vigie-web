@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -64,5 +65,30 @@ class RainHourTest {
     assertNull(RainHour.detail(missing))
     // one step without a number: the hour is unread, not dry
     assertEquals(RainHour.Status.Unknown, RainHour.view(point("[0.0, null, 0.0, 0.0]"), server).status)
+  }
+
+  /** Martinique, Guadeloupe: the shape of ADR 0050 of the API (Météo-France's radar extended by Vigie), not a served copy. */
+  private fun halfHour(steps: String, rates: String): fr.auxfilsdesidees.vigie.data.PointNow =
+    VigieParser.point(
+      "{\"server_utc\": $server, \"utc_offset_s\": -14400, \"weather_provider\": \"Météo-France (AROME)\", \"current\": {\"temp_c\": 27.0}, \"daily\": [], " +
+        "\"rain_nowcast\": {\"interval_minutes\": 15, \"horizon_minutes\": 30, \"start_utc\": ${server - 600}, \"mm_per_step\": $steps, " +
+        "\"rate_5m_mm_h\": $rates, \"rain_expected_60m\": null}}"
+    )
+
+  @Test
+  fun `a dry half hour says half hour, and whose radar it is`() {
+    val v = RainHour.view(halfHour("[0.0, 0.0]", "[0, 0, 0, 0, 0, 0]"), server + 60)
+    assertEquals(RainHour.Status.None, v.status)
+    assertTrue(v.halfHour)
+    assertEquals("Pas de pluie dans la demi-heure", RainHour.title(v))
+    assertEquals("radar prolongé par Vigie", RainHour.detail(v))
+  }
+
+  @Test
+  fun `rain within the half hour reads as within the hour`() {
+    val v = RainHour.view(halfHour("[0.0, 0.3]", "[0, 0, 0, 1.2, 1.2, 1.2]"), server)
+    assertEquals(RainHour.Status.Soon, v.status)
+    assertEquals("Pluie dans 15${nb}min", RainHour.title(v))
+    assertEquals("environ 15${nb}min · jusqu’à 1,2${nb}mm/h", RainHour.detail(v))
   }
 }

@@ -288,6 +288,19 @@ describe('pointFromApi', () => {
 		});
 	});
 
+	it('reads how long the rain steps cover: the half hour of the Antilles, else none from an older API', () => {
+		const rain = (extra: Record<string, unknown>) =>
+			pointFromApi({
+				coordinates: { lat: 14.6, lon: -61.07 },
+				rain_nowcast: { interval_minutes: 15, mm_per_step: [0, 0.1], ...extra }
+			}).rain;
+		const half = rain({ horizon_minutes: 30, rate_5m_mm_h: [0, 0, 0, 0.4, 0.4, 0.4] });
+		expect(half?.horizonMinutes).toBe(30);
+		expect(half?.rate5mMmH).toHaveLength(6);
+		expect(rain({})?.horizonMinutes).toBeNull();
+		expect(rain({ horizon_minutes: 'half' })?.horizonMinutes).toBeNull();
+	});
+
 	it('reads the temperature of the sea of the marine block, and a missing or wrong one as none', () => {
 		const marine = (extra: Record<string, unknown>) =>
 			pointFromApi({ coordinates: { lat: 43.66, lon: -1.44 }, marine: { wave_height_m: 0.5, ...extra } })

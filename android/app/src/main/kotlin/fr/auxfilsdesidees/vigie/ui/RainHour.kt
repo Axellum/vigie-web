@@ -17,8 +17,17 @@ object RainHour {
 
   enum class Status { None, Now, Soon, Unknown }
 
-  /** [inMin]: minutes until the first wet step (0 when it rains now); [forMin]: minutes of rain from there; [maxMmH]: strongest rate. */
-  data class View(val status: Status, val inMin: Int? = null, val forMin: Int? = null, val maxMmH: Double? = null)
+  /**
+   * [inMin]: minutes until the first wet step (0 when it rains now); [forMin]: minutes of rain from there; [maxMmH]: strongest
+   * rate; [halfHour]: only the next half hour is known (Martinique, Guadeloupe: Météo-France's radar extended by Vigie).
+   */
+  data class View(
+    val status: Status,
+    val inMin: Int? = null,
+    val forMin: Int? = null,
+    val maxMmH: Double? = null,
+    val halfHour: Boolean = false,
+  )
 
   private val UNKNOWN = View(Status.Unknown)
   private val STALE = Regex("""\(stale""", RegexOption.IGNORE_CASE)
@@ -32,7 +41,7 @@ object RainHour {
     val step = rain.stepMinutes
     val wet = rain.mmPerStep.map { it > WET_STEP_MM }
     val first = wet.indexOf(true)
-    if (first < 0) return View(Status.None, maxMmH = 0.0)
+    if (first < 0) return View(Status.None, maxMmH = 0.0, halfHour = rain.halfHour)
     var last = first
     while (last + 1 < wet.size && wet[last + 1]) last++
     val rates = rain.mmPerStep.map { it * 60 / step }
@@ -41,15 +50,19 @@ object RainHour {
       inMin = first * step,
       forMin = (last - first + 1) * step,
       maxMmH = rates.filterIndexed { i, _ -> wet[i] }.max(),
+      halfHour = rain.halfHour,
     )
   }
 
-  /** The widget's title: « Pluie en cours », « Pluie dans 15 min », « Pas de pluie dans l’heure », « Pluie de l’heure non lue ». */
+  /**
+   * The widget's title: « Pluie en cours », « Pluie dans 15 min », « Pas de pluie dans l’heure » (« dans la demi-heure »
+   * where only the half hour is known), « Pluie de l’heure non lue ».
+   */
   fun title(v: View): String =
     when (v.status) {
       Status.Now -> "Pluie en cours"
       Status.Soon -> "Pluie dans ${v.inMin ?: 0}${NBSP}min"
-      Status.None -> "Pas de pluie dans l’heure"
+      Status.None -> if (v.halfHour) "Pas de pluie dans la demi-heure" else "Pas de pluie dans l’heure"
       Status.Unknown -> "Pluie de l’heure non lue"
     }
 
@@ -57,7 +70,7 @@ object RainHour {
   fun detail(v: View): String? =
     when (v.status) {
       Status.Now, Status.Soon -> "environ ${v.forMin ?: 0}${NBSP}min · jusqu’à ${rate(v.maxMmH)}${NBSP}mm/h"
-      Status.None -> "prévision du modèle"
+      Status.None -> if (v.halfHour) "radar prolongé par Vigie" else "prévision du modèle"
       Status.Unknown -> null
     }
 

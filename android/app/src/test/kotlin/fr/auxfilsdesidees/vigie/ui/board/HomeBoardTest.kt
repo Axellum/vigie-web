@@ -199,6 +199,33 @@ class HomeBoardTest {
     assertTrue(t.marks.isEmpty())
   }
 
+  /** Martinique, Guadeloupe: Météo-France's radar extended by Vigie gives the next half hour only, six rates of 5 minutes. */
+  private fun halfHour(vararg rates: Double) =
+    RainNowcast(15, listOf(0.0, 0.0), rates.toList() + List(6 - rates.size) { 0.0 }, now - 60, horizonMinutes = 30)
+
+  @Test
+  fun `a dry half hour says half hour, and the next rain is looked for from its end`() {
+    val wetHour = hours(rain = { if (it == 0) 0.8 else 0.0 })
+    val t = HomeBoard.rainTile(point(wetHour, rain = halfHour()), now)!!
+    assertEquals("Pas de pluie dans la demi-heure", t.head)
+    assertEquals(6, t.bars.size)
+    // The model's rain of the hour under way, after the half hour: told, from the end of the half hour.
+    assertEquals("Prochaine pluie vers 12${nb}h${nb}49", t.sub)
+    assertEquals(now - 60 + 1800, HomeBoard.nowcastEnd(point(wetHour, rain = halfHour())))
+    // Over an hour of dry steps that rain is past before the hour ends: it says dry, as before.
+    val hour = HomeBoard.rainTile(point(wetHour, rain = piaf()), now)!!
+    assertEquals("Pas de pluie dans l’heure", hour.head)
+    assertTrue(hour.sub.startsWith("Sec jusqu’à"))
+    assertNull(HomeBoard.nowcastEnd(point(wetHour, rain = piaf())))
+  }
+
+  @Test
+  fun `rain within the half hour is counted from now, as within the hour`() {
+    val t = HomeBoard.rainTile(point(hours(), rain = halfHour(0.0, 0.0, 2.0)), now)!!
+    assertEquals("Pluie dans 9${nb}min", t.head)
+    assertEquals("modérée", t.sub)
+  }
+
   // ----------------------------------------------------------------------------------------------------------- season
 
   private val today = "2026-11-27"

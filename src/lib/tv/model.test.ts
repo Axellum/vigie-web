@@ -322,6 +322,13 @@ describe('the rain of the hour', () => {
 		expect(r.bars[2].pct).toBe(100);
 	});
 
+	it('says when only the next half hour is known (the radar extended by Vigie in the Antilles)', () => {
+		const half = { ...sky, rain: { ...sky.rain!, mmPerStep: [0, 0], horizonMinutes: 30 } };
+		expect(rainView(fresh(half), NOW)).toMatchObject({ status: 'none', halfHour: true });
+		expect(rainView(fresh(half), NOW).bars).toHaveLength(2);
+		expect(rainView(fresh(sky), NOW).halfHour).toBe(false);
+	});
+
 	it('follows the step length the API gives', () => {
 		const point = {
 			...sky,

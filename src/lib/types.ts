@@ -247,8 +247,16 @@ export interface PointWeather {
 		attribution: string | null;
 		/** When the first step starts (epoch seconds UTC); absent from an older API, which counts from its answer. */
 		startUtc?: number | null;
-		/** Météo-France's PIAF, France only: the rain rate of each 5-minute step of the hour, in mm/h; null elsewhere. */
+		/**
+		 * The 5-minute rain rates, in mm/h: the hour with Météo-France's PIAF (France), the half hour with Météo-France's radar
+		 * extended by Vigie (Martinique, Guadeloupe); null elsewhere.
+		 */
 		rate5mMmH?: number[] | null;
+		/**
+		 * How long the steps cover, in minutes: 60, or 30 in Martinique and Guadeloupe (Météo-France's radar extended by Vigie),
+		 * where nothing is said of the rain after the half hour. Absent from an older API, which covers the hour.
+		 */
+		horizonMinutes?: number | null;
 	} | null;
 	/**
 	 * What Météo-France's AROME-PI model forecasts for the next hours, as levels (France only, null elsewhere). A model
