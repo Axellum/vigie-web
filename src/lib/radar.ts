@@ -40,7 +40,7 @@ export interface Radar {
 	attribution: string | null;
 }
 
-/** One +5..+60 min frame from Météo-France PIAF rain nowcast (`GET /v1/radar/france/nowcast`). */
+/** One frame from Météo-France PIAF rain nowcast (`GET /v1/radar/france/nowcast`), +5 min after its run and on (+90 min at most on 28/11/2026). */
 export interface RadarNowcastFrame {
 	epoch: number;
 	leadMinutes: number;

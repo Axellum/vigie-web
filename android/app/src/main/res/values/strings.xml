@@ -239,7 +239,7 @@
     <string name="map_rain_nowcast_at">Prévision PIAF (%1$s) · %2$s</string>
     <string name="map_rain_nowcast_note">Prévision immédiate PIAF (Météo-France), pas une mesure radar.</string>
     <string name="map_rain_phase_observed">Observé</string>
-    <string name="map_rain_phase_nowcast">Prévision PIAF +1\u00A0h</string>
+    <string name="map_rain_phase_nowcast">Prévision PIAF %1$s</string>
     <string name="map_rain_hide">Masquer le radar de pluie</string>
     <string name="map_rain_failed">Le radar de pluie n\'a pas pu être chargé.</string>
     <string name="map_rain_loading">Chargement du radar de pluie…</string>

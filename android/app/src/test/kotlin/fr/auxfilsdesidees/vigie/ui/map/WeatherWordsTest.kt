@@ -65,5 +65,7 @@ class WeatherWordsTest {
     assertEquals("Radar de pluie, vent mesuré et vent prévu", WeatherWords.meteoFranceLayers(rain = true, wind = true, flow = true))
     // A forecast image of the rain says how far ahead it is, as the site's title (« Prévision PIAF (+15 min) »).
     assertEquals("+15${nb}min", WeatherWords.lead(15))
+    // How far the nowcast reaches, from its last image (the API serves +90 min on 28/11/2026), as the site's button.
+    assertEquals("+90${nb}min", WeatherWords.lead(90))
   }
 }

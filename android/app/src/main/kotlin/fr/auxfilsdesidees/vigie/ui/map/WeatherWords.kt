@@ -43,7 +43,7 @@ internal object WeatherWords {
   /** A rain rate of the legend: « 0,1 », « 2 », « 64 ». */
   fun rate(mmH: Double): String = SeaMap.number(mmH, 1)
 
-  /** How far ahead a forecast image of the rain is, as the site writes it: « +15 min ». */
+  /** How far ahead a forecast image of the rain is, as the site writes it: « +15 min », and how far the nowcast reaches, « +90 min ». */
   fun lead(minutes: Int): String = "+$minutes${NBSP}min"
 
   /** The marks under the radar's legend: the first class, about each step of the scale, and the last. */
