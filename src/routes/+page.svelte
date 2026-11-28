@@ -237,6 +237,7 @@
 	);
 	let mapView: MapView | undefined = $state();
 	let rail: HTMLElement | undefined = $state();
+	let frame: HTMLDivElement | undefined = $state();
 
 	// --- active fires (off until asked: a detection is not an alert) -------------------------------------
 	/** A tile of fires is asked again after this delay (the API reads the fires at most every hour). */
@@ -962,7 +963,9 @@
 
 	function showRail() {
 		if (!rail) return;
-		if (window.innerWidth < 900) rail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		// On a phone the families come to the top of the screen, the map under them and the sheet of the panel pulled half over
+		// the screen's foot, as when the page opens.
+		if (window.innerWidth < 900) (frame ?? rail).scrollIntoView({ behavior: 'smooth', block: 'start' });
 		else rail.scrollTop = 0;
 	}
 
@@ -1520,7 +1523,7 @@
 			<p class="credit">{tr('site.personal')} <a href="/about">{tr('nav.about')}</a></p>
 		</section>
 	</aside>
-	<div class="frame">
+	<div class="frame" bind:this={frame}>
 		<MapRail
 			label={tr('frame.layers')}
 			families={railFamilies}
@@ -2224,6 +2227,56 @@
 		min-height: 320px;
 		position: relative;
 		min-width: 0;
+	}
+	/* On a phone the families and the map come first; what the map says is a sheet over its foot, with a handle: the search, then
+	   the panel of the family shown, which scrolls with the page. */
+	@media (max-width: 899px) {
+		.frame {
+			order: 0;
+		}
+		.briefing,
+		.rail {
+			position: relative;
+			z-index: 2;
+		}
+		/* Above the panel that follows it: the list of the search's results overflows over it. */
+		.briefing {
+			order: 1;
+			z-index: 3;
+			margin-top: -16px;
+			padding-top: 24px;
+			border-radius: 18px 18px 0 0;
+			border-bottom: 0;
+			box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.14);
+			background: var(--surface);
+		}
+		.briefing::before {
+			content: '';
+			position: absolute;
+			top: 8px;
+			left: 50%;
+			width: 40px;
+			height: 4px;
+			margin-left: -20px;
+			border-radius: 2px;
+			background: var(--line);
+		}
+		.brief-title h1 {
+			font-size: 1.4rem;
+		}
+		.brief-title p {
+			display: none;
+		}
+		.mapwrap {
+			--map-lip: 16px;
+			height: 56svh;
+			min-height: 300px;
+		}
+		/* The credits of the map stay above the sheet's lip. */
+		.mapwrap :global(.maplibregl-ctrl-bottom-left),
+		.mapwrap :global(.maplibregl-ctrl-bottom-right) {
+			bottom: var(--map-lip);
+		}
 	}
 	@media (min-width: 900px) {
 		.app {

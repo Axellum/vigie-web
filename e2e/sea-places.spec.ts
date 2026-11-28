@@ -316,7 +316,7 @@ test('the sea page links to the catalogue, which is in the sitemap, and the navi
 	await page.getByRole('link', { name: /^Les lieux du littoral/ }).click();
 	await expect(page).toHaveURL(/\/sea\/places$/);
 	await expect(
-		page.getByRole('navigation', { name: 'Vigie' }).getByRole('link', { name: 'Mer' })
+		page.getByRole('navigation', { name: 'Vigie' }).getByRole('link', { name: 'Carte mondiale' })
 	).toHaveAttribute('aria-current', 'page');
 	const xml = await (await request.get('/sitemap.xml')).text();
 	expect(xml).toContain('https://vigie.auxfilsdesidees.fr/sea/places</loc>');

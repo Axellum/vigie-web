@@ -119,6 +119,21 @@
 		font: 600 12px/1.1 var(--font-body);
 		cursor: pointer;
 	}
+	/* On a phone the row scrolls sideways when the families do not fit: their names stay whole. */
+	@media (max-width: 899px) {
+		.rail {
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+		.rail .item {
+			flex: 1 0 auto;
+			min-width: 58px;
+			padding: 4px 8px;
+		}
+		.rail .name {
+			overflow: visible;
+		}
+	}
 	@media (min-width: 900px) {
 		.rail {
 			flex: none;

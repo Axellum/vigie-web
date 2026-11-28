@@ -40,6 +40,23 @@
 		flex-direction: column;
 		gap: 8px;
 	}
+	/* On a phone the choices are a sheet at the foot of the screen: the map stays in sight above them. */
+	@media (max-width: 899px) {
+		.layers {
+			position: fixed;
+			left: 0;
+			right: 0;
+			top: auto;
+			bottom: 0;
+			z-index: 40;
+			width: auto;
+			max-height: 50svh;
+			padding-bottom: calc(14px + env(safe-area-inset-bottom));
+			border-bottom: 0;
+			border-radius: 18px 18px 0 0;
+			box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.22);
+		}
+	}
 	header {
 		display: flex;
 		align-items: center;

@@ -78,4 +78,9 @@ describe('placePaths', () => {
 	it('puts the catalogue in the fixed pages', () => {
 		expect(STATIC_PATHS).toContain('/sea/places');
 	});
+
+	it("keeps the pages of the map's families, out of the header but linked and indexed", () => {
+		for (const path of ['/near', '/sea', '/sky', '/sky/eclipses', '/travel'])
+			expect(STATIC_PATHS).toContain(path);
+	});
 });

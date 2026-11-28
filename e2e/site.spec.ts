@@ -194,7 +194,7 @@ test('every tab of the header is in sight, on a phone too, down to 320 px', asyn
 		for (const lang of ['fr', 'en']) {
 			await page.goto(`/sources?lang=${lang}`);
 			const links = page.getByRole('navigation', { name: 'Vigie' }).getByRole('link');
-			await expect(links).toHaveCount(8);
+			await expect(links).toHaveCount(4);
 			for (const link of await links.all()) {
 				await expect(link).toBeVisible();
 				const box = (await link.boundingBox())!;
@@ -207,8 +207,11 @@ test('every tab of the header is in sight, on a phone too, down to 320 px', asyn
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
 	}
 	await page.goto('/sources?lang=en');
-	for (const name of ['Sea', 'Sky', 'Travel'])
-		await expect(page.getByRole('navigation', { name: 'Vigie' }).getByRole('link', { name })).toBeVisible();
+	// The header holds the map, the countries, the sources and the about page; the pages of the map's families are in the footer.
+	const header = page.getByRole('navigation', { name: 'Vigie' });
+	await expect(header.getByRole('link')).toHaveText([/Map/, 'Countries', 'Sources', 'About']);
+	for (const name of ['Near me', 'Sea', 'Sky', 'Travel'])
+		await expect(page.locator('footer').getByRole('link', { name, exact: true })).toBeVisible();
 	// The map's tab keeps its whole name for screen readers when it shows a short one.
 	await expect(page.getByRole('link', { name: 'World map' })).toBeVisible();
 });

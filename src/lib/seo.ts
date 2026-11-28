@@ -8,6 +8,8 @@ export const STATIC_PATHS = [
 	'/near',
 	'/countries',
 	'/travel',
+	'/sky',
+	'/sky/eclipses',
 	'/sea',
 	'/sea/surf',
 	'/sea/kite',
