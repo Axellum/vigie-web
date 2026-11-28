@@ -44,7 +44,7 @@ export class RadarLayer {
 	readonly data = $derived(this.#loaded && this.#loaded.area === this.area ? this.#loaded.radar : null);
 	/** Optional PIAF +1h rain nowcast frames (France only); null when absent or on another area. */
 	readonly nowcast = $derived(this.#loaded && this.#loaded.area === this.area ? this.#loaded.nowcast : null);
-	/** Combined chronological timeline: observed radar frames first, followed by PIAF +5..+60 min forecast frames. */
+	/** Combined chronological timeline: observed radar frames first, followed by the PIAF forecast frames after them. */
 	readonly timeline = $derived.by<RadarTimelineFrame[]>(() => {
 		const d = this.data;
 		if (!d) return [];

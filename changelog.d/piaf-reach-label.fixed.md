@@ -1,0 +1,1 @@
+- The rain nowcast's button says how far the forecast reaches, from the lead of its last image, on the site and in the Android app: « Prévision PIAF +90 min » now that the API serves it up to +90 minutes, instead of a fixed « +1 h ».

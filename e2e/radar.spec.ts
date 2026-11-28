@@ -64,7 +64,9 @@ test('the card has a button, a slider over the last 35 minutes, a legend, and sa
 	await expect(slider).toHaveAttribute('max', String(totalTimeline - 1));
 	await expect(slider).toHaveValue(String(kept.length - 1));
 	await expect(card(page).getByTestId('radar-phase')).toContainText('Observé');
-	await expect(card(page).getByTestId('radar-phase')).toContainText('Prévision PIAF +1 h');
+	await expect(card(page).getByTestId('radar-phase')).toContainText(
+		`Prévision PIAF +${nowcastFrames.at(-1)?.lead_minutes} min`
+	);
 	await expect(card(page).getByRole('button', { name: 'Lecture' })).toBeVisible();
 	// The legend is a picture for the eye and a sentence for the others, from 0,1 to 64 mm/h.
 	const legend = card(page).getByRole('img', { name: /Intensité de la pluie en millimètres par heure/ });

@@ -1126,7 +1126,11 @@ private fun RadarCard(weather: MapWeatherModel.State, model: MapWeatherModel) {
     CardHead(if (lead != null) stringResource(R.string.map_rain_nowcast_at, WeatherWords.lead(lead), time) else stringResource(R.string.map_rain_at, time), hide) {
       model.showRain(false)
     }
-    if (radar.hasNowcast) PhaseChoice(forecast = lead != null, onObserved = { model.choose(radar.observedCount - 1) }, onForecast = { model.choose(radar.observedCount) })
+    if (radar.hasNowcast) {
+      // How far the forecast reaches, in minutes: the lead of its last image (« +90 min »), not a fixed hour.
+      val reach = WeatherWords.lead(radar.timeline.last().leadMinutes ?: 60)
+      PhaseChoice(reach, forecast = lead != null, onObserved = { model.choose(radar.observedCount - 1) }, onForecast = { model.choose(radar.observedCount) })
+    }
     val frames = radar.timeline
     // Where the measured images end on the slider, as the site's mark between « Observé » and the forecast.
     val split = if (radar.hasNowcast) (radar.observedCount - 1) / (frames.size - 1).toFloat() else null
@@ -1209,14 +1213,15 @@ private fun DrawScope.splitMark(at: Float) {
 
 /**
  * The two parts of the radar's slider (the site's `.phase`): « Observé » goes to the newest image measured, « Prévision PIAF
- * +1 h » to the first forecast. The part shown is ringed and written in the accent colour, the forecast's ring dashed.
+ * +90 min » (how far the forecast [reach]es) to the first forecast. The part shown is ringed and written in the accent colour,
+ * the forecast's ring dashed.
  */
 @Composable
-private fun PhaseChoice(forecast: Boolean, onObserved: () -> Unit, onForecast: () -> Unit) {
+private fun PhaseChoice(reach: String, forecast: Boolean, onObserved: () -> Unit, onForecast: () -> Unit) {
   Row(Modifier.padding(end = 8.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
     PhasePart(stringResource(R.string.map_rain_phase_observed), on = !forecast, dashed = false, onObserved)
     Text("|", color = VigieColors.Rule, fontSize = 12.sp)
-    PhasePart(stringResource(R.string.map_rain_phase_nowcast), on = forecast, dashed = true, onForecast)
+    PhasePart(stringResource(R.string.map_rain_phase_nowcast, reach), on = forecast, dashed = true, onForecast)
   }
 }
 

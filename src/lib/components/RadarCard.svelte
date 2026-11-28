@@ -14,6 +14,8 @@
 	const isNowcast = $derived(frame?.kind === 'nowcast');
 	const time = $derived(radar.epoch === null ? '' : radarTime(lang, radar.epoch));
 	const totalFrames = $derived(radar.timeline.length);
+	// How far the forecast reaches, in minutes: the lead of its last image (+90 min on 28/11/2026), not a fixed "+1 h".
+	const reach = $derived(Math.round(radar.timeline.at(-1)?.leadMinutes ?? 60));
 	// Share of the slider occupied by observed frames (to position the Observed | PIAF boundary cleanly).
 	const splitPct = $derived(
 		totalFrames > 1 && radar.hasNowcast
@@ -88,7 +90,7 @@
 							radar.choose(radar.observedCount);
 						}}
 					>
-						{tr('radar.phaseNowcast')}
+						{tr('radar.phaseNowcast', { min: reach })}
 					</button>
 				</div>
 			{/if}
