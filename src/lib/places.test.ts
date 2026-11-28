@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { countryName } from './i18n';
-import { fold, nearestPlace, parsePlaceLine, searchPlaces, type PlaceEntry } from './places';
+import { fold, nearestPlace, parsePlaceLine, placeName, searchPlaces, type PlaceEntry } from './places';
 
 const entries = gunzipSync(readFileSync(join(process.cwd(), 'data', 'places.tsv.gz')))
 	.toString('utf-8')
@@ -43,6 +43,17 @@ describe('searchPlaces', () => {
 		expect(search('Genève')[0]).toMatchObject({ name: 'Geneva', cc: 'CH' });
 		expect(search('geneve')[0]).toMatchObject({ name: 'Geneva', cc: 'CH' });
 		expect(search('Londres')[0]).toMatchObject({ name: 'London', cc: 'GB' });
+	});
+
+	it('gives the French name of a large city, shown in French only', () => {
+		const geneva = search('Genève')[0];
+		expect(geneva).toMatchObject({ name: 'Geneva', nameFr: 'Genève', cc: 'CH' });
+		expect(placeName(geneva, 'fr')).toBe('Genève');
+		expect(placeName(geneva, 'en')).toBe('Geneva');
+		expect(search('Malines')[0]).toMatchObject({ name: 'Mechelen', nameFr: 'Malines', cc: 'BE' });
+		// A French town keeps its name, and a small place has no French name of GeoNames (often another place's).
+		expect(search('Corte')[0].nameFr).toBeUndefined();
+		expect(placeName(search('Corte')[0], 'fr')).toBe('Corte');
 	});
 
 	it('narrows by region or country after a comma', () => {

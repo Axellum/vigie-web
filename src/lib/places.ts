@@ -2,6 +2,8 @@
 
 export interface PlaceMatch {
 	name: string;
+	/** Its name in French when French speakers name it otherwise (« Genève » for Geneva): places of 50,000 people or more. */
+	nameFr?: string;
 	region: string | null;
 	cc: string;
 	lat: number;
@@ -30,7 +32,7 @@ export function fold(text: string): string {
 
 /** One line of `data/places.tsv.gz` (scripts/build-places.mjs); null when it cannot be read. */
 export function parsePlaceLine(line: string): PlaceEntry | null {
-	const [name, others, cc, region, lat, lon, population] = line.split('\t');
+	const [name, others, cc, region, lat, lon, population, nameFr] = line.split('\t');
 	const la = Number(lat),
 		lo = Number(lon);
 	if (!name || !cc || !Number.isFinite(la) || !Number.isFinite(lo)) return null;
@@ -38,6 +40,7 @@ export function parsePlaceLine(line: string): PlaceEntry | null {
 	const pop = Number(population);
 	return {
 		name,
+		...(nameFr ? { nameFr } : {}),
 		region: region || null,
 		cc,
 		lat: la,
@@ -45,6 +48,11 @@ export function parsePlaceLine(line: string): PlaceEntry | null {
 		population: Number.isFinite(pop) && pop > 0 ? pop : null,
 		keys
 	};
+}
+
+/** The name of a place to show in a language: its French name in French when it has one. */
+export function placeName(place: Pick<PlaceMatch, 'name' | 'nameFr'>, lang: string): string {
+	return (lang === 'fr' && place.nameFr) || place.name;
 }
 
 const KM_PER_DEGREE = 111.2;

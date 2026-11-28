@@ -220,6 +220,14 @@ class VigieParserTest {
   }
 
   @Test
+  fun `a place with a French name is named in French`() {
+    val text =
+      """{"places":[{"name":"Geneva","nameFr":"Genève","region":"Geneva","cc":"CH","lat":46.2022,"lon":6.1457,"population":201741},""" +
+        """{"name":"Corte","region":"Corsica","cc":"FR","lat":42.3063,"lon":9.1499,"population":7000}],"attribution":"GeoNames"}"""
+    assertEquals(listOf("Genève", "Corte"), VigieParser.places(text).first.map { it.name })
+  }
+
+  @Test
   fun `the place search waits for two letters and uses the site, whatever the API`() = runTest {
     val asked = mutableListOf<String>()
     val repo =
