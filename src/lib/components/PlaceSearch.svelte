@@ -5,7 +5,7 @@
 	import { number } from '#lib/format.js';
 	import { countryName, translator, type Lang } from '#lib/i18n.js';
 	import type { Place } from '#lib/near.js';
-	import type { PlaceMatch } from '#lib/places.js';
+	import { placeName, type PlaceMatch } from '#lib/places.js';
 
 	let {
 		lang,
@@ -56,7 +56,7 @@
 	}
 
 	const placeLabel = (p: PlaceMatch) =>
-		[p.name, p.region, countryName(lang, p.cc)].filter(Boolean).join(', ');
+		[placeName(p, lang), p.region, countryName(lang, p.cc)].filter(Boolean).join(', ');
 	const placeDetail = (p: PlaceMatch) =>
 		[
 			[p.region, countryName(lang, p.cc)].filter(Boolean).join(', '),
@@ -97,7 +97,7 @@
 			{#each found as p (`${p.name}|${p.region}|${p.cc}|${p.lat}`)}
 				<li>
 					<button type="button" onclick={() => pick(p)}>
-						<strong>{p.name}</strong>
+						<strong>{placeName(p, lang)}</strong>
 						<span class="muted">{placeDetail(p)}</span>
 					</button>
 				</li>
