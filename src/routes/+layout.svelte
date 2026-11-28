@@ -21,24 +21,22 @@
 	// site around them.
 	const isBare = $derived(path === '/tv' || path.startsWith('/tv/') || path === '/widget');
 
-	// On a phone the map's tab takes its short name (`short`); the tabs then hold on two lines, at 320 px too.
+	// On a phone the map's tab takes its short name (`short`); the tabs then hold on one line, at 320 px too.
+	// "Near me", the sea, the sky and travel are families of the home map: their pages stay, linked from the map's panels and from
+	// the footer, out of the header.
 	const nav = [
 		{ href: '/', key: 'nav.map', short: 'nav.mapShort' },
-		{ href: '/near', key: 'nav.near' },
-		{ href: '/sea', key: 'nav.sea' },
-		{ href: '/sky', key: 'nav.sky' },
-		{ href: '/travel', key: 'nav.travel' },
 		{ href: '/countries', key: 'nav.countries' },
 		{ href: '/sources', key: 'nav.sources' },
 		{ href: '/about', key: 'nav.about' }
 	] as const;
 
+	/** The pages of the map's families: the map's tab is theirs. */
+	const MAP_PAGES = ['/near', '/sea', '/surf', '/sky', '/travel'];
 	function current(href: string): boolean {
 		return href === '/'
-			? path === '/'
-			: path.startsWith(href) ||
-					(href === '/countries' && path.startsWith('/country')) ||
-					(href === '/sea' && path.startsWith('/surf'));
+			? path === '/' || MAP_PAGES.some((p) => path === p || path.startsWith(`${p}/`))
+			: path.startsWith(href) || (href === '/countries' && path.startsWith('/country'));
 	}
 </script>
 
@@ -84,6 +82,9 @@
 			<p>
 				{tr('site.personal')} <a href="/about">{tr('nav.about')}</a> ·
 				<a href="/sources">{tr('nav.sources')}</a> ·
+				<a href="/near">{tr('nav.near')}</a> ·
+				<a href="/sea">{tr('nav.sea')}</a> ·
+				<a href="/sky">{tr('nav.sky')}</a> ·
 				<a href="/travel">{tr('nav.travel')}</a> ·
 				<a href="/screens">{tr('nav.screens')}</a>
 				{#if data.accounts}· <a href="/privacy">{tr('nav.privacy')}</a>{/if}
@@ -234,7 +235,7 @@
 			display: none;
 		}
 	}
-	/* Every tab stays in sight on a phone: they wrap, on two lines from 320 px. */
+	/* Every tab stays in sight on a phone, on one line from 320 px. */
 	@media (max-width: 640px) {
 		nav {
 			grid-column: 1 / -1;

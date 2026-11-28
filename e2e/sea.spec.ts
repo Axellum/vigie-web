@@ -180,7 +180,7 @@ test('the sea pages are in the sitemap and the navigation says Mer on the surf p
 	}
 	await page.goto('/surf');
 	await expect(
-		page.getByRole('navigation', { name: 'Vigie' }).getByRole('link', { name: 'Mer' })
+		page.getByRole('navigation', { name: 'Vigie' }).getByRole('link', { name: 'Carte mondiale' })
 	).toHaveAttribute('aria-current', 'page');
 });
 
