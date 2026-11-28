@@ -119,6 +119,11 @@ class FollowPhoneTest {
     asked.clear()
     vm.followPhone()
     advanceUntilIdle()
+    // The first time only, its town is asked again for the territory of its journeys (the card « Bienvenue »).
+    assertEquals(listOf("https://site.test/data/places.json?lat=47.75&lon=-3.37"), asked)
+    asked.clear()
+    vm.followPhone()
+    advanceUntilIdle()
     assertEquals(emptyList<String>(), asked)
 
     var phoneAsked = false

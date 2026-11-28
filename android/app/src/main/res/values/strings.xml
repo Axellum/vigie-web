@@ -266,4 +266,10 @@
     <string name="map_towns_moment">Échéance de la météo des villes</string>
     <string name="tab_beaches">Plages</string>
     <string name="tab_ski">Pistes</string>
+    <string name="travel_later">Plus tard</string>
+    <string name="travel_ok">D\'accord</string>
+    <string name="travel_denied">Notifications refusées : pas de cloche. Vous pourrez les autoriser dans « Mes lieux », « Son et vibreur ».</string>
+    <string name="travel_back_title">Vous êtes rentrés ?</string>
+    <string name="travel_back_stop">Arrêter</string>
+    <string name="travel_back_keep">Garder</string>
 </resources>

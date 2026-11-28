@@ -83,6 +83,93 @@ object Words {
   fun where(kept: String?): String? =
     kept?.split(", ")?.joinToString(", ") { part -> REGIONS[part] ?: if (part.length == 2 && part.all { it in 'A'..'Z' }) country(part) else part }
 
+  /**
+   * The territory of a place named by the site, the unit of a journey of « Ici »: its region in metropolitan France
+   * (« Bretagne »), the territory overseas (« Martinique », whatever GeoNames calls its parts), the country abroad
+   * (« Espagne »). Null when the site gave no country, or no region in metropolitan France.
+   */
+  fun territory(region: String?, country: String?): String? {
+    val cc = country?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return null
+    OVERSEAS[cc]?.let { return it }
+    if (cc == "FR") return region?.trim()?.takeIf { it.isNotEmpty() }?.let { REGIONS[it] ?: it }
+    return country(cc)
+  }
+
+  /** The regions of metropolitan France, in the words of [territory]: their clocks are the clock of Paris. */
+  val METROPOLE =
+    setOf(
+      "Auvergne-Rhône-Alpes",
+      "Bourgogne-Franche-Comté",
+      "Bretagne",
+      "Centre-Val de Loire",
+      "Corse",
+      "Grand Est",
+      "Hauts-de-France",
+      "Île-de-France",
+      "Normandie",
+      "Nouvelle-Aquitaine",
+      "Occitanie",
+      "Pays de la Loire",
+      "Provence-Alpes-Côte d'Azur",
+    )
+
+  /** « en Martinique », « à La Réunion », « dans les Hauts-de-France », « au Portugal », « aux États-Unis ». */
+  fun inTerritory(t: String): String = (TERRITORY_WORDS[t] ?: words(t)).first
+
+  /** « de Martinique », « de La Réunion », « des Hauts-de-France », « du Portugal », « d'Occitanie ». */
+  fun ofTerritory(t: String): String = (TERRITORY_WORDS[t] ?: words(t)).second
+
+  private fun words(t: String): Pair<String, String> {
+    val first = t.firstOrNull()?.lowercaseChar()
+    return when {
+      t in WITHOUT_ARTICLE || t.startsWith("Saint-") || t.startsWith("Sainte-") -> "à $t" to "de $t"
+      t in PLURAL || t.startsWith("Îles ") -> "aux $t" to "des $t"
+      first != null && first in VOWELS -> "en $t" to "d'$t"
+      t.endsWith("e") && t !in MASCULINE_E -> "en $t" to "de $t"
+      else -> "au $t" to "du $t"
+    }
+  }
+
+  /** The territories overseas, by their ISO code: one name each, though GeoNames cuts some of them in parts. */
+  private val OVERSEAS =
+    mapOf(
+      "GP" to "Guadeloupe",
+      "MQ" to "Martinique",
+      "GF" to "Guyane",
+      "RE" to "La Réunion",
+      "YT" to "Mayotte",
+      "PM" to "Saint-Pierre-et-Miquelon",
+      "BL" to "Saint-Barthélemy",
+      "MF" to "Saint-Martin",
+      "NC" to "Nouvelle-Calédonie",
+      "PF" to "Polynésie française",
+      "WF" to "Wallis-et-Futuna",
+    )
+
+  /** The names the rules of [words] would get wrong. */
+  private val TERRITORY_WORDS =
+    mapOf(
+      "Bourgogne-Franche-Comté" to ("en Bourgogne-Franche-Comté" to "de Bourgogne-Franche-Comté"),
+      "Provence-Alpes-Côte d'Azur" to ("en Provence-Alpes-Côte d'Azur" to "de Provence-Alpes-Côte d'Azur"),
+      "Centre-Val de Loire" to ("en Centre-Val de Loire" to "du Centre-Val de Loire"),
+      "Grand Est" to ("dans le Grand Est" to "du Grand Est"),
+      "Hauts-de-France" to ("dans les Hauts-de-France" to "des Hauts-de-France"),
+      "Pays de la Loire" to ("dans les Pays de la Loire" to "des Pays de la Loire"),
+      "La Réunion" to ("à La Réunion" to "de La Réunion"),
+      "Haïti" to ("en Haïti" to "d'Haïti"),
+    )
+
+  private val WITHOUT_ARTICLE =
+    setOf(
+      "Mayotte", "Wallis-et-Futuna", "Monaco", "Malte", "Chypre", "Cuba", "Madagascar", "Maurice", "Singapour", "Bahreïn",
+      "Taïwan", "Hong Kong", "Macao", "Porto Rico", "Jersey", "Guernesey", "Trinité-et-Tobago", "Antigua-et-Barbuda",
+    )
+
+  private val PLURAL =
+    setOf("États-Unis", "Pays-Bas", "Émirats arabes unis", "Philippines", "Maldives", "Seychelles", "Bahamas", "Comores", "Fidji")
+
+  private val MASCULINE_E = setOf("Mexique", "Cambodge", "Mozambique", "Zimbabwe", "Belize")
+
   /** A country's name in French from its ISO code (« ES » → « Espagne »); the code when the phone does not know it. */
   fun country(code: String): String =
     runCatching { Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.FRENCH) }.getOrNull()?.takeIf { it.isNotBlank() && it != code } ?: code
