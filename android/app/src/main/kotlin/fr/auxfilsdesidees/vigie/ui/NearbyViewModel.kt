@@ -8,12 +8,14 @@ import fr.auxfilsdesidees.vigie.data.Stamped
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 
 /**
  * One read of the fourth tab: its value once read ([value], parsed), when it was read, whether it is being read, whether the
@@ -26,13 +28,15 @@ inline fun <reified T> NearbyRead?.of(): T? = this?.value as? T
 
 /**
  * The reads of the Plages and Pistes tab, each asked only when the page shows it, as the Mer tab asks its beaches: its copy
- * on the phone first, at once, then the network when that copy is older than asked. A failed read keeps the copy. The beaches
- * and areas kept (the star) are on the phone too ([kept]).
+ * on the phone first, at once, then the network when that copy is older than asked. A failed read keeps the copy and is tried
+ * again [retryS] seconds later. The beaches and areas kept (the star) are on the phone too ([kept]). [work] parses the answers.
  */
 class NearbyViewModel(
   private val reader: NearbyReader,
   private val keptStore: KeptNearby?,
   private val clock: () -> Long = System::currentTimeMillis,
+  private val work: CoroutineContext = Dispatchers.Default,
+  private val retryS: List<Long> = RETRY_S,
 ) : ViewModel() {
   private val _reads = MutableStateFlow<Map<String, NearbyRead>>(emptyMap())
   val reads: StateFlow<Map<String, NearbyRead>> = _reads.asStateFlow()
@@ -66,16 +70,22 @@ class NearbyViewModel(
         }
       }
       if (at != null && clock() / 1000 - at!! < maxAgeS) return@launch
-      set(name) { it.copy(reading = true) }
-      try {
-        val got = reader.read(name, url)
-        val v = parsed(got, parse) ?: throw IllegalStateException("unreadable answer")
-        set(name) { NearbyRead(v.first, got.readUtc, known = true) }
-      } catch (err: CancellationException) {
-        set(name) { it.copy(reading = false) }
-        throw err
-      } catch (err: Exception) {
-        set(name) { it.copy(reading = false, failed = true) }
+      // A read that fails is tried again a little later, a few times: seen on 28/11/2026, the beaches of a place asked while the
+      // API restarted never came, and the tab stayed « Mer » until the app was opened again. The copy, if any, stays meanwhile.
+      for (wait in listOf(0L) + retryS) {
+        if (wait > 0) delay(wait * 1000)
+        set(name) { it.copy(reading = true) }
+        try {
+          val got = reader.read(name, url)
+          val v = parsed(got, parse) ?: throw IllegalStateException("unreadable answer")
+          set(name) { NearbyRead(v.first, got.readUtc, known = true) }
+          return@launch
+        } catch (err: CancellationException) {
+          set(name) { it.copy(reading = false) }
+          throw err
+        } catch (err: Exception) {
+          set(name) { it.copy(reading = false, failed = true) }
+        }
       }
     }
   }
@@ -88,7 +98,7 @@ class NearbyViewModel(
 
   /** The value parsed, in a box so that an answer with nothing to show (null) still counts as read; null when it does not parse. */
   private suspend fun parsed(s: Stamped, parse: (String) -> Any?): Pair<Any?, Unit>? =
-    withContext(Dispatchers.Default) {
+    withContext(work) {
       try {
         parse(s.text) to Unit
       } catch (err: Exception) {
@@ -97,4 +107,9 @@ class NearbyViewModel(
     }
 
   private fun set(name: String, change: (NearbyRead) -> NearbyRead) = _reads.update { it + (name to change(it[name] ?: NearbyRead())) }
+
+  companion object {
+    /** The waits before each new try of a failed read, in seconds: a server restarting, a network coming back. Then it waits for the next ask. */
+    val RETRY_S = listOf(15L, 60L, 300L)
+  }
 }
