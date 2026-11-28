@@ -116,6 +116,17 @@ class DetailsBoardTest {
     assertEquals(48f, DetailsBoard.minuteBar(10.0))
   }
 
+  @Test
+  fun `the half hour of Martinique and Guadeloupe is called a half hour, with whose radar it is`() {
+    val credit = "Source: Météo-France, mosaïque radar lame d'eau; the rain of the next 30 minutes is calculated by Vigie"
+    val rn = RainNowcast(15, listOf(0.0, 0.4), listOf(0.0, 0.0, 0.0, 0.6, 1.2, 3.0), startUtc = now, attribution = credit, horizonMinutes = 30)
+    val m = DetailsBoard.minutes(point(rain = rn), now)!!
+    assertEquals("Dans la demi-heure · toutes les 5${nb}min", m.title)
+    assertEquals("radar prolongé par Vigie · mm/h", m.source)
+    assertEquals(6, m.bars.size)
+    assertEquals("Données$nb: Météo-France (radar prolongé par Vigie) · relayées par Vigie", DetailsBoard.credits(point(rain = rn)))
+  }
+
   // ------------------------------------------------------------------------------------------------ by quarter hour
 
   @Test

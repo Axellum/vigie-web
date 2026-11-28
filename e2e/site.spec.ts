@@ -485,6 +485,27 @@ test("the eclipse page lists NASA's eclipses and says what a place will see", as
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
+test('in Martinique the rain is the next half hour, said so, with whose radar it is', async ({ page }) => {
+	const errors = collectErrors(page);
+	// Fort-de-France: the mock API gives the half hour of the Antilles (ADR 0050 of the API) instead of the recorded hour.
+	await page.goto('/near#14.604,-61.073,300');
+	const weather = page.getByRole('region', { name: 'Météo', exact: true });
+	// The card's figure, then its detail.
+	await expect(weather.getByText('pluie dans la demi-heure', { exact: true })).toBeVisible({
+		timeout: 15_000
+	});
+	await expect(weather.getByText("pluie dans l'heure", { exact: true })).toHaveCount(0);
+	await weather.getByText('Détail').click();
+	await expect(weather.getByRole('heading', { name: 'Pluie dans la demi-heure' })).toBeVisible();
+	await expect(weather.getByText('Pas de pluie prévue dans la demi-heure.').first()).toBeVisible();
+	await expect(weather.getByText(/Radar de Météo-France prolongé par Vigie/)).toBeVisible();
+	await expect(weather.getByText("Pas de pluie prévue dans l'heure.")).toHaveCount(0);
+	// Two quarter-hours: +15 and +30 min, nothing after.
+	await expect(weather.getByText('+30 min', { exact: true })).toBeVisible();
+	await expect(weather.getByText('+45 min', { exact: true })).toHaveCount(0);
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
 test('near me says when no source of official warnings covers the place', async ({ page }) => {
 	// São Paulo: Brazil has a border but no source.
 	await page.goto('/near#-23.55,-46.63,300');

@@ -67,6 +67,7 @@ object VigieParser {
           rate5mMmH = rates.takeIf { r -> r.isNotEmpty() && r.all { it != null } }?.map { it!! },
           startUtc = nowcast["start_utc"].long(),
           attribution = nowcast["attribution"].str(),
+          horizonMinutes = nowcast["horizon_minutes"].int()?.takeIf { it > 0 } ?: 60,
         )
     val coordinates = root["coordinates"].objOrNull()
     val pressureHistory =

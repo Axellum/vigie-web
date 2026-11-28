@@ -397,6 +397,13 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 		.filter((b) => !b.known || b.at + b.minutes * 60 > now);
 }
 
+/**
+ * Whether the nowcast covers only the next half hour (`horizon_minutes` 30: Météo-France's radar extended by Vigie in
+ * Martinique and Guadeloupe), which says nothing of the rain after it: the words say « dans la demi-heure ».
+ */
+export const rainHalfHour = (rain: PointWeather['rain'] | null | undefined): boolean =>
+	num(rain?.horizonMinutes) && (rain?.horizonMinutes as number) < 60;
+
 /** The minutes to the first rain of the hour, 0 when it rains now, -1 for none; null without a nowcast (the card's rule). */
 export function rainFirst(bars: RainBar[], now: number): number | null {
 	if (!bars.length) return null;
@@ -478,7 +485,9 @@ export function rainNote(w: PointWeather | null, bars: RainBar[], now: number): 
 	};
 	for (const b of bars) push(b.at, b.at + b.minutes * 60, b.r > 0);
 	for (const h of w?.hourly ?? []) if (num(h.t) && num(h.precipMm)) push(h.t, h.t + 3600, h.precipMm >= 0.1);
-	const after = now + 3600;
+	// After a dry half hour (the radar extended by Vigie) the next rain is looked for from its end, not from the hour.
+	const lastBar = bars.at(-1);
+	const after = rainHalfHour(w?.rain) && lastBar?.known ? lastBar.at + lastBar.minutes * 60 : now + 3600;
 	const next = slots.find((x) => x.wet && x.to > after);
 	if (next) return { kind: 'next', at: Math.max(next.from, after) };
 	const last = slots.at(-1);

@@ -120,6 +120,8 @@ data class Marine(
 /**
  * `rain_nowcast` of `/v1/point`: the millimetres of each step of [stepMinutes] over the next hour; with PIAF (France) also
  * the twelve 5-minute rates in mm/h ([rate5mMmH]). [startUtc] is the start of the first step (an older API has none).
+ * In Martinique and Guadeloupe only the next half hour ([horizonMinutes] 30, Météo-France's radar extended by Vigie): two
+ * quarter-hours and six 5-minute rates, nothing said of the rain after them.
  */
 data class RainNowcast(
   val stepMinutes: Int,
@@ -128,7 +130,12 @@ data class RainNowcast(
   val startUtc: Long? = null,
   /** Its credit: it names PIAF where the radar nowcast of Météo-France gives the rain (else Open-Meteo's forecast). */
   val attribution: String? = null,
-)
+  /** How long the steps cover, in minutes: 60, or 30 with the radar extended by Vigie (an older API: 60). */
+  val horizonMinutes: Int = 60,
+) {
+  /** Only the next half hour is known: the words say « dans la demi-heure », never « dans l’heure ». */
+  val halfHour: Boolean get() = horizonMinutes < 60
+}
 
 data class Day(
   val date: String,

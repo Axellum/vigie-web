@@ -255,6 +255,37 @@ const answer = (req, res) => {
 		);
 		return;
 	}
+	// Martinique and Guadeloupe: the rain of the next half hour the API gives there (its ADR 0050), Météo-France's radar extended by
+	// Vigie, two quarter-hours and six 5-minute rates, nothing beyond 30 minutes; the rest is the recorded point.
+	if (
+		url.pathname === '/v1/point' &&
+		Number(url.searchParams.get('lat')) >= 14.3 &&
+		Number(url.searchParams.get('lat')) <= 16.6 &&
+		Number(url.searchParams.get('lon')) >= -61.9 &&
+		Number(url.searchParams.get('lon')) <= -60.8
+	) {
+		const point = read('point.json');
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(
+			JSON.stringify({
+				...point,
+				rain_nowcast: {
+					interval_minutes: 15,
+					horizon_minutes: 30,
+					start_utc: point.server_utc - 300,
+					mm_per_step: [0, 0],
+					rate_5m_mm_h: [0, 0, 0, 0, 0, 0],
+					rain_expected_60m: null,
+					max_mm_h: 0,
+					radar_tile_url_template: null,
+					radar_timestamp_utc: null,
+					attribution:
+						"Source: Météo-France, mosaïque radar lame d'eau; the rain of the next 30 minutes is calculated by Vigie"
+				}
+			})
+		);
+		return;
+	}
 	const key =
 		url.pathname === '/v1/sea/places'
 			? placesKey(url)

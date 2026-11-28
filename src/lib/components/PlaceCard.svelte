@@ -19,6 +19,7 @@
 	import { number } from '#lib/format.js';
 	import { countryName, tOr, translator, type Key } from '#lib/i18n.js';
 	import { placeFormat } from '#lib/placeFormat.js';
+	import { rainHalfHour } from '#lib/widget/board.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
 	import type { BlockSize } from '#lib/pageConfig.js';
 	import type { Card } from '#lib/profiles.js';
@@ -227,7 +228,12 @@
 				<p class="fig">{wind(c.windKmh)} {compass(lang, c.windDeg)}</p>
 				<span>{tr('fig.wind')}</span>
 			</div>
-			{#if w.rain?.expected60 != null}
+			{#if w.rain && rainHalfHour(w.rain)}
+				<div>
+					<p class="fig">{w.rain.expected60 ? unit(w.rain.maxMmH, 'mm/h') : tr('w.rainNone30')}</p>
+					<span>{tr('fig.rainHalfHour')}</span>
+				</div>
+			{:else if w.rain?.expected60 != null}
 				<div>
 					<p class="fig">{w.rain.expected60 === false ? tr('w.rainNone') : unit(w.rain.maxMmH, 'mm/h')}</p>
 					<span>{tr('fig.rainHour')}</span>

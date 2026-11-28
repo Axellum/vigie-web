@@ -108,14 +108,21 @@ object DetailsBoard {
     if (bars.isEmpty() || HomeBoard.nowcastFirst(p, now) == null || HomeBoard.nowcastStale(p, now)) return null
     val n = bars.size
     val firstWet = bars.indexOfFirst { it.r > 0 }
-    val src = if (p.rainSoon?.attribution?.contains("PIAF") == true) "radar PIAF" else "Open-Meteo"
+    val half = p.rainSoon?.halfHour == true
+    val src =
+      when {
+        half -> "radar prolongé par Vigie"
+        p.rainSoon?.attribution?.contains("PIAF") == true -> "radar PIAF"
+        else -> "Open-Meteo"
+      }
     val labels =
       bars.mapIndexed { i, b ->
         val show = i == 0 || i == firstWet || n <= 6 || (i % 2 == 0 && abs(i - firstWet) > 1)
         val text = if (!show) "" else if (i == 0 && (!b.known || b.at <= now)) "maint." else if (b.known) HomeBoard.hm(b.at, p.utcOffsetS) else ""
         MinuteLabel(text, if (i == 0) "accent" else if (i == firstWet) "first" else "plain")
       }
-    return Minutes("Dans l’heure · toutes les ${bars[0].minutes}${NBSP}min", "$src · mm/h", bars, labels)
+    val title = if (half) "Dans la demi-heure" else "Dans l’heure"
+    return Minutes("$title · toutes les ${bars[0].minutes}${NBSP}min", "$src · mm/h", bars, labels)
   }
 
   /** The height of a bar of the hour (a rate in mm/h): 3 when dry, 5 to 48. */
@@ -331,6 +338,7 @@ object DetailsBoard {
     val names = PROVIDERS.filter { text.contains(it) }
     val models =
       listOfNotNull(
+        "radar prolongé par Vigie".takeIf { p.rainSoon?.halfHour == true },
         "PIAF".takeIf { p.rainSoon?.attribution?.contains("PIAF") == true },
         "AROME-PI".takeIf { p.shortTerm?.steps.orEmpty().isNotEmpty() },
         "PE-AROME".takeIf { p.probabilities?.windows.orEmpty().isNotEmpty() },

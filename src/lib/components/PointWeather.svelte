@@ -12,6 +12,7 @@
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS, type Units } from '#lib/units.js';
 	import { compass, skyLabel } from '#lib/weather.js';
+	import { rainHalfHour } from '#lib/widget/board.js';
 	import type { MeasuredComparison } from '#lib/weatherCharts.js';
 
 	type Part =
@@ -69,6 +70,8 @@
 		value == null ? '–' : `${number(lang, value, digits)} ${u}`;
 	const current = $derived(weather.current);
 	const steps = $derived(weather.rain?.mmPerStep ?? null);
+	// Martinique and Guadeloupe: the next half hour only (Météo-France's radar extended by Vigie), never called an hour.
+	const halfHour = $derived(rainHalfHour(weather.rain));
 	const stepMax = $derived(steps ? Math.max(0.1, ...steps) : 0.1);
 
 	// What the AROME-PI model forecasts for the next hours: one line per signal, nothing when it forecasts none.
@@ -152,8 +155,15 @@
 
 	{#if weather.rain && show('rain')}
 		<section class="part">
-			<h3>{tr('w.rain60')}</h3>
-			{#if weather.rain.expected60 === false}
+			<h3>{tr(halfHour ? 'w.rain30' : 'w.rain60')}</h3>
+			{#if halfHour}
+				<p>
+					{weather.rain.expected60
+						? tr('w.rainSome30', { v: number(lang, weather.rain.maxMmH) })
+						: tr('w.rainNone30')}
+				</p>
+				<p class="muted small">{tr('w.rainRadarExtended')}</p>
+			{:else if weather.rain.expected60 === false}
 				<p>{tr('w.rainNone')}</p>
 			{:else if weather.rain.expected60}
 				<p>{tr('w.rainSome', { v: number(lang, weather.rain.maxMmH) })}</p>

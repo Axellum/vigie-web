@@ -18,7 +18,7 @@
 </script>
 
 <div class="tv-card tv-tile tv-rain-tile tv-rain-{rain.status}{rain.level ? ` tv-rain-${rain.level}` : ''}">
-	<div class="tv-cap">{tvText(lang, 'rain')}</div>
+	<div class="tv-cap">{tvText(lang, rain.halfHour ? 'rainHalf' : 'rain')}</div>
 	<div class="tv-display tv-rain-word tv-rain-word-big">{word}</div>
 	<div class="tv-mut tv-sub">
 		{#if rain.status === 'some' && rain.maxMmH != null}{tvText(lang, 'rainUpTo', {

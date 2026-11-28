@@ -325,6 +325,9 @@ class VigieParserTest {
         """
       )
     assertEquals("Source: Météo-France, PIAF", p.rainSoon!!.attribution)
+    // Without `horizon_minutes` (an older API) the steps cover the hour.
+    assertEquals(60, p.rainSoon.horizonMinutes)
+    assertFalse(p.rainSoon.halfHour)
     assertEquals("small_hail", p.shortTerm!!.hailLevel)
     assertEquals("reduced", p.shortTerm.visibilityLevel)
     assertEquals("Source: Météo-France, AROME-PI", p.shortTerm.attribution)
@@ -354,6 +357,17 @@ class VigieParserTest {
     val p = VigieParser.point("""{"server_utc": 10, "rain_nowcast": {"mm_per_step": [0, 0, 0, 0], "rate_5m_mm_h": [0, null, 0]}}""")
     assertNull(p.rainSoon!!.rate5mMmH)
     assertEquals(4, p.rainSoon!!.mmPerStep.size)
+    // Martinique, Guadeloupe (ADR 0050 of the API): two quarter hours, six rates, the next half hour only.
+    val half =
+      VigieParser.point(
+        """{"server_utc": 10, "rain_nowcast": {"interval_minutes": 15, "horizon_minutes": 30, "mm_per_step": [0, 0.1],
+            "rate_5m_mm_h": [0, 0, 0, 0.5, 0.5, 0.6]}}"""
+      )
+    assertEquals(30, half.rainSoon!!.horizonMinutes)
+    assertTrue(half.rainSoon.halfHour)
+    assertEquals(6, half.rainSoon.rate5mMmH!!.size)
+    // A nonsense horizon is the hour.
+    assertEquals(60, VigieParser.point("""{"server_utc": 10, "rain_nowcast": {"horizon_minutes": 0, "mm_per_step": [0, 0, 0, 0]}}""").rainSoon!!.horizonMinutes)
     assertNull(p.rainSoon!!.startUtc)
     assertNull(p.shortTerm)
     assertEquals(SeasonData(), p.season)
