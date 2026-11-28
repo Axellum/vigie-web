@@ -89,4 +89,39 @@ class PlacesStoreTest {
     val before = """{"current":0,"places":[{"name":"Lorient","lat":47.75,"lon":-3.37,"spots":[]}]}"""
     assertNull(PlacesStore.decode(before)!!.places[0].bell)
   }
+
+  private val here = FollowedPlace(Place("Sainte-Anne", 14.44, -60.88, "Martinique", here = true), emptyList(), Bell.YELLOW)
+  private val journey =
+    Travel(
+      last = Mark("Martinique", "Sainte-Anne", 14.44, -60.88, -14400),
+      home = Mark("Bretagne", "Lorient", 47.75, -3.37, 3600),
+      there = "Martinique",
+      card = TravelCard.WELCOME,
+      belled = "Martinique",
+    )
+
+  @Test
+  fun `a journey of « Ici » comes back as it was saved, and the places of before read without one`() {
+    val kv = Memory()
+    val choices = Choices(listOf(lorient, here), 1, journey)
+    PlacesStore(kv).save(choices)
+    assertEquals(choices, PlacesStore(kv).load())
+    val before = """{"current":0,"places":[{"name":"","lat":14.44,"lon":-60.88,"spots":[],"here":true}]}"""
+    assertEquals(Travel.NONE, PlacesStore.decode(before)!!.travel)
+    // Without « Ici », a journey read back is dropped; a part that does not read too, never the places.
+    assertEquals(Travel.NONE, PlacesStore.decode(PlacesStore.encode(Choices(listOf(lorient), 0, journey)))!!.travel)
+    val broken = PlacesStore.encode(Choices(listOf(here), 0, journey)).replace("\"home\":{\"territory\":\"Bretagne\"", "\"home\":{\"territory\":null")
+    val read = PlacesStore.decode(broken)!!
+    assertEquals(listOf(here), read.places)
+    assertEquals(Travel(last = journey.last), read.travel)
+  }
+
+  @Test
+  fun `adding, starring and removing keep the journey, removing « Ici » forgets it`() {
+    val choices = Choices(listOf(lorient, here), 0, journey)
+    assertEquals(journey, choices.add(quiberon)!!.travel)
+    assertEquals(journey, choices.remove(0).travel)
+    assertEquals(Travel.NONE, choices.remove(1).travel)
+    assertEquals(journey, choices.useHere(Place("", 14.6, -61.07, here = true), emptyList()).travel)
+  }
 }

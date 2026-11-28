@@ -62,7 +62,7 @@ object Favourites {
         val place = town ?: Place(spot.place?.takeIf { it.isNotBlank() } ?: spot.name, spot.lat, spot.lon)
         // A town already followed at the same point (farther than the rule, from a spot far out at sea): the spot joins it.
         c.places.indexOfFirst { it.key == FollowedPlace(place, emptyList()).key }.takeIf { it >= 0 }
-          ?: return Choices(c.places + FollowedPlace(place, listOf(spot.id)), c.current) to
+          ?: return c.copy(places = c.places + FollowedPlace(place, listOf(spot.id))) to
             Starred.WithPlace(spot.id, spot.name, FollowedPlace(place, emptyList()).key, place.label)
       }
     val target = c.places[at]
@@ -78,7 +78,7 @@ object Favourites {
     val town = place.copy(here = false)
     val followed = FollowedPlace(town, emptyList())
     if (c.places.any { it.key == followed.key }) return null
-    return Choices(c.places + followed, c.current) to Starred.Town(followed.key, town.label)
+    return c.copy(places = c.places + followed) to Starred.Town(followed.key, town.label)
   }
 
   /** What « Annuler » leaves: the spot no longer followed, or the place added taken away. */

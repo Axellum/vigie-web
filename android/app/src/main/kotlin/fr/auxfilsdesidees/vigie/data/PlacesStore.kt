@@ -23,8 +23,9 @@ interface KeyValue {
 /**
  * What the user chose: the followed places in their order, and the one shown last ([current]). Every change returns a new
  * value; the spot lists never hold the same spot twice, and the first spot of a place is the one drawn in the frise.
+ * [travel] = the journeys of the place « Ici » ([Travel]).
  */
-data class Choices(val places: List<FollowedPlace>, val current: Int) {
+data class Choices(val places: List<FollowedPlace>, val current: Int, val travel: Travel = Travel.NONE) {
   val currentPlace: FollowedPlace?
     get() = places.getOrNull(current)
 
@@ -32,14 +33,17 @@ data class Choices(val places: List<FollowedPlace>, val current: Int) {
 
   /** The place added at the end and shown; null when a place at the same point is already followed. */
   fun add(place: FollowedPlace): Choices? =
-    if (places.any { it.key == place.key }) null else Choices(places + place.copy(spots = place.spots.distinct()), places.size)
+    if (places.any { it.key == place.key }) null else copy(places = places + place.copy(spots = place.spots.distinct()), current = places.size)
 
-  /** Without the place at [index]; the shown place stays the same one when it can, else its neighbour. */
+  /**
+   * Without the place at [index]; the shown place stays the same one when it can, else its neighbour. Without « Ici », its
+   * journey is forgotten.
+   */
   fun remove(index: Int): Choices {
     if (index !in places.indices) return this
     val rest = places.filterIndexed { k, _ -> k != index }
     val shown = if (current > index) current - 1 else current
-    return Choices(rest, shown.coerceIn(0, (rest.size - 1).coerceAtLeast(0)))
+    return copy(places = rest, current = shown.coerceIn(0, (rest.size - 1).coerceAtLeast(0)), travel = if (index == hereIndex) Travel.NONE else travel)
   }
 
   fun follow(index: Int, spot: String): Choices = spots(index) { if (spot in it) it else it + spot }
@@ -70,7 +74,7 @@ data class Choices(val places: List<FollowedPlace>, val current: Int) {
   fun useHere(place: Place, spots: List<String>, catalogue: List<CatalogueSpot>? = null): Choices {
     val at = place.copy(here = true)
     val index = hereIndex
-    return if (index < 0) Choices(places + FollowedPlace(at, spots.distinct()), places.size) else moveHere(at, catalogue).copy(current = index)
+    return if (index < 0) copy(places = places + FollowedPlace(at, spots.distinct()), current = places.size) else moveHere(at, catalogue).copy(current = index)
   }
 
   /**
@@ -163,8 +167,47 @@ class PlacesStore(private val kv: KeyValue) {
               }
             },
           )
+          if (c.travel != Travel.NONE) put("travel", travel(c.travel))
         }
         .toString()
+
+    private fun mark(m: Mark): JsonObject = buildJsonObject {
+      put("territory", m.territory)
+      put("name", m.name)
+      put("lat", m.lat)
+      put("lon", m.lon)
+      m.offsetS?.let { put("offset", it) }
+    }
+
+    private fun travel(t: Travel): JsonObject = buildJsonObject {
+      t.last?.let { put("last", mark(it)) }
+      t.home?.let { put("home", mark(it)) }
+      t.there?.let { put("there", it) }
+      if (t.card != TravelCard.NONE) put("card", t.card.name)
+      t.belled?.let { put("belled", it) }
+    }
+
+    private fun mark(o: JsonObject?): Mark? {
+      o ?: return null
+      val territory = (o["territory"] as? JsonPrimitive)?.contentOrNull ?: return null
+      val lat = (o["lat"] as? JsonPrimitive)?.doubleOrNull ?: return null
+      val lon = (o["lon"] as? JsonPrimitive)?.doubleOrNull ?: return null
+      return Mark(territory, (o["name"] as? JsonPrimitive)?.contentOrNull.orEmpty(), lat, lon, (o["offset"] as? JsonPrimitive)?.intOrNull)
+    }
+
+    /** A journey read back; a part that does not read is dropped, never the places. */
+    private fun travel(o: JsonObject?): Travel {
+      o ?: return Travel.NONE
+      val home = mark(o["home"] as? JsonObject)
+      val card = TravelCard.entries.firstOrNull { it.name == (o["card"] as? JsonPrimitive)?.contentOrNull } ?: TravelCard.NONE
+      return Travel(
+        last = mark(o["last"] as? JsonObject),
+        home = home,
+        there = (o["there"] as? JsonPrimitive)?.contentOrNull?.takeIf { home != null },
+        card = if (home != null) card else TravelCard.NONE,
+        belled = (o["belled"] as? JsonPrimitive)?.contentOrNull?.takeIf { home != null },
+      )
+    }
 
     fun decode(text: String): Choices? =
       try {
@@ -186,7 +229,8 @@ class PlacesStore(private val kv: KeyValue) {
             FollowedPlace(Place(name, lat, lon, region, here), spots, bell, parked)
           }
         val current = root["current"]?.jsonPrimitive?.intOrNull ?: 0
-        Choices(places, current.coerceIn(0, (places.size - 1).coerceAtLeast(0)))
+        val travel = if (hereSeen) travel(root["travel"] as? JsonObject) else Travel.NONE
+        Choices(places, current.coerceIn(0, (places.size - 1).coerceAtLeast(0)), travel)
       } catch (err: IllegalArgumentException) {
         null
       }

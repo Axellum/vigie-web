@@ -14,6 +14,7 @@ import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.PlacesStore
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Starred
+import fr.auxfilsdesidees.vigie.data.Travel
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.BellState
 import java.io.IOException
@@ -166,11 +167,21 @@ class HomeViewModel(
             if (kept != null) HomeState.Ready(kept, error = message) else HomeState.Failed(message)
           }
         setState(key, next.namedNow(key))
-        if (next.isFresh()) tell()
+        if (next.isFresh()) {
+          if (key == FollowedPlace.HERE_KEY) keepOffset((next as HomeState.Ready).snapshot)
+          tell()
+        }
       }
   }
 
   private fun HomeState.isFresh(): Boolean = this is HomeState.Ready && error == null
+
+  /** The offset read at the point of « Ici » goes with its journey: the card « Bienvenue » says the time of the place left. */
+  private fun keepOffset(read: Snapshot) {
+    val choices = _app.value.choices
+    val travel = choices.travel.read(read.place.lat, read.place.lon, read.point.utcOffsetS)
+    if (travel != choices.travel) save(choices.copy(travel = travel))
+  }
 
   private fun Snapshot.named(place: Place): Snapshot = if (this.place == place) this else copy(place = place)
 
@@ -249,22 +260,32 @@ class HomeViewModel(
 
   /**
    * The place « Ici » at the point [lat], [lon] (rounded already): named by the site's nearest town, its spots following
-   * it ([Choices.moveHere]), read again. A point that did not change only asks again for a town it does not have yet.
+   * it ([Choices.moveHere]), read again. A point that did not change only asks again for a town it does not have yet, or
+   * for the territory of its journeys ([Travel]) when it has none (the first opening after an update). The territory of the
+   * town may begin or end a journey ([Travel.arrive]): the card of the Accueil then shows.
    */
   private suspend fun moveHere(lat: Double, lon: Double) {
     val before = _app.value.choices.herePlace ?: return
     val moved = abs(before.place.lat - lat) > SAME_POINT || abs(before.place.lon - lon) > SAME_POINT
-    if (!moved && before.place.name.isNotBlank()) return
+    if (!moved && before.place.name.isNotBlank() && _app.value.choices.travel.last != null) return
     val town = bonus { repository.nearestPlace(lat, lon) }
     val name = town?.name ?: if (moved) "" else before.place.name
     val region =
       if (town != null) Words.placeWhere(town.region, town.country).ifEmpty { null } else if (moved) null else before.place.region
     val catalogue = if (moved) bonus { repository.catalogue() } else null
     val choices = _app.value.choices
-    val next = choices.moveHere(Place(name, lat, lon, region, here = true), catalogue)
+    val placed = choices.moveHere(Place(name, lat, lon, region, here = true), catalogue)
+    val here = placed.herePlace ?: return
+    // The page of « Ici » read at this point already gives its clock to the journey (the first naming after an update).
+    val shown = (_app.value.states[FollowedPlace.HERE_KEY] as? HomeState.Ready)?.snapshot
+    val travel =
+      choices.travel.arrive(town?.let { Words.territory(it.region, it.country) }, here.place, here.bell).let { t ->
+        if (shown != null) t.read(shown.place.lat, shown.place.lon, shown.point.utcOffsetS) else t
+      }
+    val next = placed.copy(travel = travel)
     if (next == choices) return
     save(next)
-    val here = next.herePlace ?: return
+    if (placed.places == choices.places) return
     if (moved) {
       // Far away, the old page would show another sky under the new name: it waits for the new read instead.
       if (far(before.place, here.place)) _app.update { it.copy(states = it.states - FollowedPlace.HERE_KEY) }
@@ -401,6 +422,37 @@ class HomeViewModel(
     if (next == choices) return
     save(next)
     next.currentPlace?.let(::load)
+  }
+
+  // ------------------------------------------------------------------------------------------- the cards of a journey
+
+  /** « Recevoir les alertes » of the card « Bienvenue »: « Ici » rings from yellow on, and the card goes. */
+  fun welcomeBell() {
+    val choices = _app.value.choices
+    val index = choices.hereIndex
+    if (index < 0) return
+    save(choices.copy(travel = choices.travel.belledHere()))
+    setBell(index, Bell.YELLOW)
+  }
+
+  /** « Plus tard » (or « D'accord » when the bell was on already): the card goes, the journey stays. */
+  fun welcomeLater() = changeTravel { it.later() }
+
+  /** « Arrêter » of the card of the way back: the bell given on arriving goes, and the journey is over. */
+  fun backStop() {
+    val choices = _app.value.choices
+    val index = choices.hereIndex
+    changeTravel { it.over() }
+    if (index >= 0) setBell(index, null)
+  }
+
+  /** « Garder »: the bell stays, the journey is over. */
+  fun backKeep() = changeTravel { it.over() }
+
+  private fun changeTravel(change: (Travel) -> Travel) {
+    val choices = _app.value.choices
+    val next = choices.copy(travel = change(choices.travel))
+    if (next != choices) save(next)
   }
 
   // ------------------------------------------------------------------------------------------------------- the bells

@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
+import fr.auxfilsdesidees.vigie.data.TravelCard
 import fr.auxfilsdesidees.vigie.ui.board.BoardPages
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoardView
@@ -124,7 +125,7 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
       CompositionLocalProvider(LocalFourth provides fourth) {
       when (tab) {
         Tab.Home,
-        Tab.Details -> HomePager(app, viewModel, tab, onTab, onSettings, onWarnings)
+        Tab.Details -> HomePager(app, viewModel, nearby, tab, onTab, onSettings, onWarnings)
         Tab.Hours ->
           PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
             CardHead(it, tab, onTab, null, onSettings, onWarnings)
@@ -146,7 +147,7 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
  * the view model which page settled; it is not restored from a saved state, so a place chosen in the settings wins.
  */
 @Composable
-private fun HomePager(app: AppState, viewModel: HomeViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
+private fun HomePager(app: AppState, viewModel: HomeViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
   val places = app.choices.places
   val count by rememberUpdatedState(places.size)
   val pager = remember { PagerState(currentPage = app.choices.current) { count } }
@@ -156,8 +157,12 @@ private fun HomePager(app: AppState, viewModel: HomeViewModel, tab: Tab, onTab: 
     val f = places.getOrNull(page)
     if (f != null) {
       PlaceContent(app.stateOf(f), tab, viewModel::refresh) {
+        // The card of a journey, on the Accueil of « Ici » only (sketch B of the voyage plan).
+        val travel = app.choices.travel
+        val journey: (@Composable () -> Unit)? =
+          if (f.place.here && travel.card != TravelCard.NONE && tab == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel) }) else null
         // The warnings open for the place shown: its page is the current place once settled, select it anyway.
-        HomeTab(it, Dots(page, places.size), tab, onTab, onSettings) {
+        HomeTab(it, Dots(page, places.size), tab, onTab, onSettings, journey) {
           viewModel.select(page)
           onWarnings()
         }
@@ -389,16 +394,26 @@ internal fun Credits(text: String) {
  * Accueil and Détails: the home and Details pages of the Home Assistant card, drawn natively (board/), in the card of the head:
  * now, the rain of the hour, the season, the next 24 hours and the days; the rain until noon, by 5 and 15 minutes, 48 hours
  * and the chances of the ensembles. As in the card, the rain tile opens the Détails; no swipe between the two (a swipe changes
- * the place). The clock is the phone's: a copy read without network shows its hours from now on.
+ * the place). The clock is the phone's: a copy read without network shows its hours from now on. [journey] is the card of a
+ * journey of « Ici » ([TravelCardView]), above the board.
  */
 @Composable
-private fun HomeTab(state: HomeState.Ready, dots: Dots, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
+private fun HomeTab(
+  state: HomeState.Ready,
+  dots: Dots,
+  tab: Tab,
+  onTab: (Tab) -> Unit,
+  onSettings: () -> Unit,
+  journey: (@Composable () -> Unit)?,
+  onWarnings: () -> Unit,
+) {
   val snap = state.snapshot
   val p = snap.point
   val vigil = Vigil.view(snap.vigilances, p.serverUtc)
   val now = System.currentTimeMillis() / 1000
   val hasDetails = DetailsBoard.available(p, now)
   CardHead(state, tab, onTab, dots, onSettings, onWarnings) {
+    journey?.invoke()
     if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now) else HomeBoardView(p, now, onRain = if (hasDetails) ({ onTab(Tab.Details) }) else null)
   }
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
