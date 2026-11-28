@@ -48,8 +48,9 @@ test('a place: its sky, its warnings and its rain, and the exact position never 
 	await expect(page.locator('.who .warn, .who .quiet').first()).toBeVisible();
 	await expect(page.getByText('Vigilances…')).toHaveCount(0);
 	expect(await overflow(page)).toBe(0);
-	// Only the cell of the grid goes to the server, for the weather and the measured wind.
+	// Only the cell of the grid goes to the server, for the weather; the measured wind, which the widget no longer shows, is not read.
 	expect(asked.some((u) => u.includes('/data/point.json?lat=42.3&lon=9.15'))).toBe(true);
+	expect(asked.filter((u) => u.includes('/data/wind.json'))).toEqual([]);
 	expect(asked.filter((u) => u.includes('42.306') || u.includes('9.149'))).toEqual([]);
 	expect(errors).toEqual([]);
 });

@@ -58,7 +58,6 @@
 		creditOf([
 			...widget.officialCredits,
 			...(widget.w ? pointCredits(widget.w) : []),
-			widget.wind?.value?.points.length ? widget.wind.value.attribution : null,
 			...(spot && !place ? [spot.credit] : [])
 		])
 	);

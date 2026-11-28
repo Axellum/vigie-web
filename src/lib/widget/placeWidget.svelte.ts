@@ -1,5 +1,5 @@
 // What the widget page loads in the browser for its place: the official warnings of the countries around it, the weather of its
-// cell of the grid and the wind measured around that cell. A lighter cousin of `PlaceState` (no hazards, pollens, drought…): a
+// cell of the grid. A lighter cousin of `PlaceState` (no hazards, pollens, drought…): a
 // widget stays open for days and reads again every few minutes. The position never goes to the server except rounded to the
 // weather grid (`snapToGrid`), exactly as "near me" does.
 //
@@ -11,8 +11,6 @@ import { countriesNear, countryAt, snapToGrid, warningsAt, type Borders, type Pl
 import { warningRow } from '../rows';
 import type { OfficialState } from '../sentence';
 import type { PointWeather, WarningsData } from '../types';
-import type { WindMap } from '../wind';
-import { windBox } from './model';
 
 type Load<T> = { key: string; status: 'loading' | 'ok' | 'error' | 'budget'; value?: T } | null;
 
@@ -65,7 +63,6 @@ export class PlaceWidget {
 	readonly cell = $derived(this.place ? snapToGrid(this.place) : null);
 	weather = $state<Load<PointWeather & { stale?: boolean }>>(null);
 	readonly w = $derived(this.weather?.status === 'ok' ? (this.weather.value ?? null) : null);
-	wind = $state<Load<WindMap>>(null);
 
 	constructor(input: () => PlaceWidgetInput) {
 		this.#input = input;
@@ -88,7 +85,6 @@ export class PlaceWidget {
 			untrack(() => {
 				const key = `${at.lat},${at.lon}`;
 				if (this.weather?.key !== key) void this.#loadWeather(key, at);
-				if (this.wind?.key !== key) void this.#loadWind(key, at);
 			});
 		});
 	}
@@ -107,7 +103,6 @@ export class PlaceWidget {
 		if (!at) return;
 		const key = `${at.lat},${at.lon}`;
 		void this.#loadWeather(key, at, true);
-		void this.#loadWind(key, at, true);
 	}
 
 	async #loadCountry(cc: string, again = false) {
@@ -141,19 +136,6 @@ export class PlaceWidget {
 				this.weather = { key, status: 'ok', value };
 		} catch {
 			if (this.weather?.key === key && !kept) this.weather = { key, status: 'error' };
-		}
-	}
-
-	async #loadWind(key: string, at: Place, again = false) {
-		const kept = again && this.wind?.key === key && this.wind.value ? this.wind : null;
-		if (!kept) this.wind = { key, status: 'loading' };
-		try {
-			const response = await fetch(`/data/wind.json?bbox=${windBox(at).join(',')}`);
-			if (!response.ok) throw new Error(String(response.status));
-			const value = (await response.json()) as WindMap;
-			if (this.cell && `${this.cell.lat},${this.cell.lon}` === key) this.wind = { key, status: 'ok', value };
-		} catch {
-			if (this.wind?.key === key && !kept) this.wind = { key, status: 'error' };
 		}
 	}
 }

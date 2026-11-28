@@ -5,22 +5,19 @@ import type { WarningHere } from '../near';
 import { pointFromApi } from '../transform';
 import type { TvActivity } from '../tv/model';
 import type { PointWeather, WarningSummary } from '../types';
-import { parseWindBox, type WindPoint } from '../wind';
 import {
 	dayLabel,
 	daysView,
 	featured,
 	frenchClock,
 	gustForecast,
-	nearestWind,
 	phenomenonLabel,
 	rainTone,
 	rainView,
 	RAIN_MAX_AGE_S,
 	skyKind,
 	tempColour,
-	vigilanceView,
-	windBox
+	vigilanceView
 } from './model';
 import { boardSize, parseWidgetParams, parseWidgetPlace } from './params';
 import { WIDGET_TEXT, widgetText } from './text';
@@ -128,53 +125,6 @@ describe('the official warnings at the place', () => {
 		const issuer = () => 'Vigilance jaune canicule';
 		expect(phenomenonLabel(warning({}).warning, site, issuer)).toBe('Vent');
 		expect(phenomenonLabel(warning({ phenomenon: 'other' }).warning, site, issuer)).toBe('Canicule');
-	});
-});
-
-const station = (over: Partial<WindPoint>): WindPoint => ({
-	id: 's',
-	name: 'Station',
-	lat: 43.47,
-	lon: -1.53,
-	altM: 70,
-	kmh: 40,
-	gustKmh: 70,
-	fromDeg: 270,
-	measured: NOW - 600,
-	buoy: false,
-	...over
-});
-
-describe('the wind measured near the place', () => {
-	const place = { lat: 43.483, lon: -1.559 };
-
-	it('takes the nearest fresh station below the summits', () => {
-		const best = nearestWind(
-			[
-				station({ id: 'far', lat: 43.9, lon: -1.5 }),
-				station({ id: 'summit', lat: 43.48, lon: -1.56, altM: 1200 }),
-				station({ id: 'old', lat: 43.483, lon: -1.559, measured: NOW - 3 * 3600 }),
-				station({ id: 'near' })
-			],
-			place,
-			NOW
-		);
-		expect(best?.point.id).toBe('near');
-		expect(best?.ageMin).toBe(10);
-	});
-
-	it('takes a summit when it is the only station near', () => {
-		expect(nearestWind([station({ id: 'summit', altM: 1200 })], place, NOW)?.point.id).toBe('summit');
-	});
-
-	it('finds nothing farther than 25 km', () => {
-		expect(nearestWind([station({ lat: 44, lon: -1 })], place, NOW)).toBeNull();
-	});
-
-	it('asks the site a box of whole degrees around the cell, which the site accepts', () => {
-		const box = windBox({ lat: 43.5, lon: -1.55 });
-		expect(box).toEqual([-2, 43, -1, 44]);
-		expect(parseWindBox(box.join(','))).toEqual(box);
 	});
 });
 

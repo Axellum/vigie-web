@@ -1,5 +1,5 @@
 // What the widget page shows for a place, worked out from what the site already serves: the official warnings that hold the
-// place, the rain of the hour to come, the wind measured by the nearest station, the gusts AROME-PI forecasts (France only) and
+// place, the rain of the hour to come, the gusts AROME-PI forecasts (France only) and
 // the days. Pure: the same answers and the same `now` give the same widget, so that a test can fix both. A figure the API did
 // not give stays null and its block is left out: outside France the page shows less, never a guess.
 import type { Lang } from '../i18n';
@@ -8,7 +8,6 @@ import { distanceKm, type Place, type WarningHere } from '../near';
 import type { OfficialState } from '../sentence';
 import type { TvActivity } from '../tv/model';
 import type { Level, PointWeather } from '../types';
-import type { WindPoint } from '../wind';
 import type { WidgetTheme } from './params';
 
 // --- the rain of the hour ----------------------------------------------------------------------------------------------------------
@@ -121,48 +120,6 @@ export function vigilanceView(
 		until: ends.length ? Math.max(...ends) : null,
 		more: others.size
 	};
-}
-
-// --- the wind measured now -----------------------------------------------------------------------------------------------------------
-
-/** A station farther than this measures somewhere else. */
-export const WIND_MAX_KM = 25;
-/** An observation older than this is not "now". */
-export const WIND_MAX_AGE_S = 90 * 60;
-/** A summit measures the wind of the crest, not of the town below: left out unless it is the only one. */
-const SUMMIT_M = 900;
-
-export interface MeasuredWind {
-	point: WindPoint;
-	km: number;
-	ageMin: number;
-}
-
-export function nearestWind(points: WindPoint[], place: Place, now: number): MeasuredWind | null {
-	const fresh = points
-		.filter((p) => now - p.measured <= WIND_MAX_AGE_S)
-		.map((point) => ({ point, km: distanceKm(place, point) }))
-		.filter((x) => x.km <= WIND_MAX_KM)
-		.sort((a, b) => a.km - b.km);
-	const best = fresh.find((x) => (x.point.altM ?? 0) < SUMMIT_M) ?? fresh[0];
-	if (!best) return null;
-	return { ...best, ageMin: Math.max(0, Math.round((now - best.point.measured) / 60)) };
-}
-
-/**
- * The box of `/data/wind.json` around the cell of the grid: whole degrees, as the site wants them (its answers are then few and
- * shared), wide enough to hold every station within `WIND_MAX_KM`.
- */
-export function windBox(cell: Place): [number, number, number, number] {
-	const lat = WIND_MAX_KM / 111;
-	const lon = Math.min(1, lat / Math.max(0.2, Math.cos((cell.lat * Math.PI) / 180)));
-	const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-	return [
-		clamp(Math.floor(cell.lon - lon), -180, 180),
-		clamp(Math.floor(cell.lat - lat), -90, 90),
-		clamp(Math.ceil(cell.lon + lon), -180, 180),
-		clamp(Math.ceil(cell.lat + lat), -90, 90)
-	];
 }
 
 /** The name of a phenomenon in a few words: the site's own label, else the issuer's (without its level). */

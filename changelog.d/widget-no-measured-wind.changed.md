@@ -1,0 +1,1 @@
+- **Widget**: the page no longer reads the wind measured around the place, which it stopped showing.
