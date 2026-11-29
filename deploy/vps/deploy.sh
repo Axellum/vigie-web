@@ -15,12 +15,14 @@
 #   VIGIE_HOST=<address> deploy/vps/deploy.sh web [ref]       # this repository, origin/main
 #   VIGIE_HOST=<address> deploy/vps/deploy.sh caddy [ref]     # Caddy with the rate limit module (caddy/Containerfile)
 #   VIGIE_HOST=<address> deploy/vps/deploy.sh db [ref]        # PostgreSQL with PostGIS (db/Containerfile)
+#   VIGIE_HOST=<address> deploy/vps/deploy.sh basemap <folder>  # Vigie's base map, a folder <out>/<date> made by
+#                                                             # scripts/build-basemap.mjs; "basemap off" goes back to OpenFreeMap's
 #
 # VIGIE_ADMIN_USER is the provider's admin account (default "debian"), VIGIE_SSH_KEY the private key to use.
 # Images are tagged with the commit and with :current; the previous one stays for a rollback.
 set -euo pipefail
 
-component=${1:?"setup, files, secrets, firms-key, admin-token, vapid-public, vapid-private, fcm-key, api, web, caddy or db"}
+component=${1:?"setup, files, secrets, firms-key, admin-token, vapid-public, vapid-private, fcm-key, api, web, caddy, db or basemap"}
 ref=${2:-origin/main}
 host=${VIGIE_HOST:?"set VIGIE_HOST to the server's address"}
 server=vigie@$host
@@ -60,7 +62,8 @@ setup() {
 }
 
 install_files() {
-	remote 'mkdir -p ~/.config/containers/systemd ~/.config/systemd/user ~/vigie/sites'
+	# ~/vigie/basemap before caddy.container mounts it (deploy.sh basemap fills it).
+	remote 'mkdir -p ~/.config/containers/systemd ~/.config/systemd/user ~/vigie/sites ~/vigie/basemap'
 	copy "$shared/vigie.network" "$here/vigie-db.container" "$here/vigie-api.container" "$here/vigie-web.container" \
 		"$here/caddy.container" "$server:.config/containers/systemd/"
 	copy "$here/vigie-backup.service" "$here/vigie-backup.timer" "$server:.config/systemd/user/"
@@ -121,6 +124,39 @@ fcm_key() {
 		echo "vigie_fcm_service_account stored"'
 }
 
+# Vigie's base map (scripts/build-basemap.mjs, docs/basemap.md): the folder of one planet, <out>/<date>, goes to
+# ~/vigie/basemap/<date>, which Caddy serves at /data/basemap/<date>/; then the site's maps read it (VIGIE_BASEMAP, set by
+# a drop-in as fcm-key does). The folder arrives under another name and is renamed once whole: a visitor never sees half a
+# planet. A date already there is refused (its files are served as never changing). The three latest planets stay (a page
+# opened before the change still names the previous one); older ones go. "off": the drop-in goes, the maps read
+# OpenFreeMap's tiles again; the folders stay.
+basemap() {
+	local dropin=.config/containers/systemd/vigie-web.container.d/basemap.conf
+	if [ "$ref" = off ]; then
+		remote "rm -f ~/$dropin && systemctl --user daemon-reload && systemctl --user try-restart vigie-web.service \
+			&& echo 'the maps read OpenFreeMap again'" </dev/null
+		return
+	fi
+	local dir=${ref%/} date
+	date=$(basename "$dir")
+	if ! [[ $date =~ ^[0-9]{8}$ ]] || [ ! -f "$dir/manifest.json" ]; then
+		echo "basemap: give the folder <out>/<date> that scripts/build-basemap.mjs made (or \"off\")" >&2
+		exit 2
+	fi
+	remote "set -e; mkdir -p ~/vigie/basemap; cd ~/vigie/basemap
+		if [ -e $date ]; then echo '$date is already on the server: a planet is sent once' >&2; exit 4; fi
+		rm -rf .incoming && mkdir .incoming" </dev/null
+	# The tiles and fonts are compressed already: a plain tar.
+	tar -C "$dir" -cf - . | remote 'tar -C ~/vigie/basemap/.incoming -xf -'
+	remote "set -e; cd ~/vigie/basemap && chmod -R a+rX .incoming && mv .incoming $date
+		ls -d [0-9]*[0-9] | sort | head -n -3 | xargs -r rm -rf
+		mkdir -p ~/.config/containers/systemd/vigie-web.container.d
+		printf '%s\n' '# Made by deploy.sh basemap: the folder of the base map the site reads.' '[Container]' \
+			'Environment=VIGIE_BASEMAP=/data/basemap/$date' >~/$dropin
+		systemctl --user daemon-reload && systemctl --user restart vigie-web.service
+		du -sh $date && echo 'planets kept:' && ls -d [0-9]*[0-9]" </dev/null
+}
+
 build() {
 	local repo=$1 image=$2 file=$3 service=${4:-$2}
 	git -C "$repo" fetch -q origin
@@ -143,7 +179,7 @@ build() {
 
 # Not for setup: it runs as the admin account, before the user "vigie" exists.
 case $component in
-files | secrets | firms-key | admin-token | vapid-public | vapid-private | fcm-key | api | web | caddy | db) take_lock ;;
+files | secrets | firms-key | admin-token | vapid-public | vapid-private | fcm-key | api | web | caddy | db | basemap) take_lock ;;
 esac
 
 case $component in
@@ -161,8 +197,10 @@ api) build "${VIGIE_API_REPO:-$(cd "$here/../../../vigie_api" && pwd)}" vigie-ap
 caddy) build "$(cd "$here/../.." && pwd)" vigie-caddy deploy/vps/caddy/Containerfile caddy ;;
 # After "files" (the unit) and "secrets" (its password, read when the volume is made): the build then starts it.
 db) build "$(cd "$here/../.." && pwd)" vigie-db deploy/vps/db/Containerfile ;;
+# After a "files" that mounts ~/vigie/basemap in Caddy.
+basemap) basemap ;;
 *)
-	echo "unknown component: $component (setup, files, secrets, firms-key, admin-token, vapid-public, vapid-private, fcm-key, api, web, caddy or db)" >&2
+	echo "unknown component: $component (setup, files, secrets, firms-key, admin-token, vapid-public, vapid-private, fcm-key, api, web, caddy, db or basemap)" >&2
 	exit 2
 	;;
 esac

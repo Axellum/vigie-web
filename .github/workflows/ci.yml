@@ -40,9 +40,10 @@ jobs:
             pull_request:*) node scripts/changelog.mjs --check --base "origin/$BASE_REF" ;;
             *) node scripts/changelog.mjs --check ;;
           esac
-      - run: node --test scripts/*.test.mjs
 
       - run: npm ci --no-audit --no-fund
+      # After the install: the base map's build script (scripts/build-basemap.mjs) uses packages.
+      - run: node --test scripts/*.test.mjs
       - run: npm run check
       - run: npm run format:check
       - run: npm test

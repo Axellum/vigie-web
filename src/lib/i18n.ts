@@ -434,6 +434,8 @@ const fr = {
 	'sources.unhealthy': 'Ne répond pas',
 	'sources.credits': 'Crédits demandés par les sources',
 	'sources.basemap': 'Fond de carte',
+	'sources.basemapOwn':
+		"Jusqu'au zoom 5 pour le monde et 8 pour la France et ses départements d'outre-mer, le site sert sa propre copie de ces tuiles, réduite à ce que la carte dessine : données © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC BY 4.0), Natural Earth (domaine public), tuiles, icônes et polices Noto (OFL) d'OpenFreeMap.",
 	'sources.places': 'Lieux (recherche par nom, frontières)',
 	'sources.placesCredit':
 		'Noms et positions des lieux : GeoNames (geonames.org), licence CC BY 4.0. Frontières : Natural Earth, domaine public.',
@@ -1651,6 +1653,8 @@ const en: Record<Key, string> = {
 	'sources.unhealthy': 'Not answering',
 	'sources.credits': 'Credits the sources ask for',
 	'sources.basemap': 'Base map',
+	'sources.basemapOwn':
+		"Up to zoom 5 for the world and 8 for France and its overseas departments, the site serves its own copy of these tiles, reduced to what the map draws: data © OpenStreetMap contributors (ODbL), OpenMapTiles schema (CC BY 4.0), Natural Earth (public domain), OpenFreeMap's tiles, icons and Noto fonts (OFL).",
 	'sources.places': 'Places (search by name, borders)',
 	'sources.placesCredit':
 		'Names and positions of places: GeoNames (geonames.org), CC BY 4.0 licence. Borders: Natural Earth, public domain.',

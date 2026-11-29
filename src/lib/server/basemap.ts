@@ -4,7 +4,9 @@
 // The site asks for both itself and gives MapLibre the style with the tiles in it, from the address it already talks to:
 // one request less before the first tile (measured on the home page from France, 2026-11-25: the description took about
 // 50 ms between the style and the tiles).
+import { VIGIE_BASEMAP } from '$app/env/private';
 import { BASEMAP_HOST } from '#lib/basemap.js';
+import { protocolTiles } from '#lib/basemapTiles.js';
 import { TtlCache, type Cached } from './cache';
 
 export const BASEMAP_STYLES = {
@@ -83,4 +85,47 @@ export function getBasemapStyle(theme: BasemapTheme): Promise<Cached<Json>> {
 	return styles.get(theme, BASEMAP_TTL_S * 1000, async () =>
 		inlineTiles(await readJson(BASEMAP_STYLES[theme]), readJson)
 	);
+}
+
+/**
+ * Where Caddy serves Vigie's own base map (`VIGIE_BASEMAP`, e.g. `/data/basemap/20261122`: the folder of one planet that
+ * scripts/build-basemap.mjs builds, on the site's own address), or null when it is not set or not such a path: the maps then
+ * use OpenFreeMap's only. Caddy serves files only under `/data/basemap/<date>/`, and the service worker keeps them.
+ */
+export function basemapBase(value: string | undefined = VIGIE_BASEMAP): string | null {
+	const base = value?.trim().replace(/\/+$/, '');
+	return base && /^\/data\/basemap\/\d{8}$/.test(base) ? base : null;
+}
+
+/**
+ * A theme's style with Vigie's base map in it (`$lib/basemapTiles`): its tiles through the site's protocol (Vigie's copy up
+ * to zoom 8, OpenFreeMap's beyond and elsewhere), its sprites and glyphs from the same folder at the site's address `origin`
+ * (MapLibre wants a full address for a sprite; Caddy sends the map to OpenFreeMap for a file the folder does not have). A
+ * style whose tiles are not one OpenFreeMap address is left as it is.
+ */
+export function withVigieBase(style: Json, theme: BasemapTheme, base: string, origin: string): Json {
+	const sources = style.sources as Record<string, Json> | undefined;
+	const source = sources?.openmaptiles;
+	const tiles = source?.tiles;
+	if (
+		!Array.isArray(tiles) ||
+		tiles.length !== 1 ||
+		!isTileUrl(tiles[0]) ||
+		/[&#?]/.test(tiles[0]) // the template goes whole in the protocol's query
+	)
+		return style;
+	const sprite =
+		typeof style.sprite === 'string' && isTileUrl(style.sprite)
+			? `${origin}${base}${new URL(style.sprite).pathname}`
+			: style.sprite;
+	const glyphs =
+		typeof style.glyphs === 'string' && style.glyphs.startsWith(`${BASEMAP_HOST}/fonts/`)
+			? `${origin}${base}/fonts/{fontstack}/{range}.pbf`
+			: style.glyphs;
+	return {
+		...style,
+		sprite,
+		glyphs,
+		sources: { ...sources, openmaptiles: { ...source, tiles: [protocolTiles(`${base}/${theme}`, tiles[0])] } }
+	};
 }

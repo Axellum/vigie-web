@@ -148,3 +148,49 @@ describe('the style served by the site', () => {
 		expect(body.sources.openmaptiles.url).toBeUndefined();
 	});
 });
+
+describe("Vigie's own base map", () => {
+	it('is the folder of one planet under /data/basemap/, given by VIGIE_BASEMAP', async () => {
+		const { basemapBase } = await import('./basemap');
+		expect(basemapBase('/data/basemap/20261122')).toBe('/data/basemap/20261122');
+		expect(basemapBase(' /data/basemap/20261122/ ')).toBe('/data/basemap/20261122');
+		// Only what Caddy serves as files (deploy/vps/Caddyfile) and the service worker keeps (LOCAL_BASEMAP).
+		for (const wrong of [
+			undefined,
+			'',
+			'data/basemap/20261122',
+			'/basemap/20261122',
+			'/data/basemap/latest',
+			'https://example.org/data/basemap/20261122',
+			'/data/basemap/../etc',
+			'/a b'
+		])
+			expect(basemapBase(wrong)).toBeNull();
+	});
+
+	it('gives the style its tiles through the protocol, its sprites and glyphs from the folder', async () => {
+		const { withVigieBase } = await import('./basemap');
+		const inlined = {
+			...style(),
+			sources: { ...style().sources, openmaptiles: { type: 'vector', tiles: [TILES] } }
+		};
+		const out = withVigieBase(inlined, 'dark', '/data/basemap/20261122', 'https://vigie.example');
+		expect(out.sprite).toBe('https://vigie.example/data/basemap/20261122/sprites/ofm_f384/ofm');
+		expect(out.glyphs).toBe('https://vigie.example/data/basemap/20261122/fonts/{fontstack}/{range}.pbf');
+		expect((out.sources as Record<string, unknown>).openmaptiles).toEqual({
+			type: 'vector',
+			tiles: [`vigie-base://tile/{z}/{x}/{y}?local=/data/basemap/20261122/dark&then=${TILES}`]
+		});
+		expect((out.sources as Record<string, unknown>).ne2_shaded).toEqual(style().sources.ne2_shaded);
+		expect(out.layers).toEqual(inlined.layers);
+	});
+
+	it('leaves a style alone when its tiles are not one address of OpenFreeMap', async () => {
+		const { withVigieBase } = await import('./basemap');
+		const other = {
+			...style(),
+			sources: { openmaptiles: { type: 'vector', tiles: ['https://example.org/{z}/{x}/{y}'] } }
+		};
+		expect(withVigieBase(other, 'light', '/data/basemap/20261122', 'https://vigie.example')).toBe(other);
+	});
+});

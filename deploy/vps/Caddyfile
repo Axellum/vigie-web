@@ -102,8 +102,52 @@
 	}
 }
 
+# Vigie's own base map (scripts/build-basemap.mjs, deploy.sh basemap): static files of ~/vigie/basemap, one folder per
+# planet named by its date (/data/basemap/20261122/...), so a file never changes under its address. The site's maps
+# read it when VIGIE_BASEMAP names a folder (docs/configuration.md); other clients may read it too (CORS).
+# - Tiles (<date>/<theme>/{z}/{x}/{y}.pbf) are written gzipped and sent as they are, with Content-Encoding.
+# - Glyphs and sprites are sent from their .br or .gz copy when the client takes it; one the folder does not have
+#   (a script the build left out) is sent to OpenFreeMap, whose files these are.
+# - The archives (<date>/<theme>.pmtiles, for Home Assistant) are read by ranges.
+# Kept a year by browsers, and by the site's service worker (src/lib/swRoutes.ts, LOCAL_BASEMAP); a missing file
+# (404) is not kept.
+(basemap) {
+	@basemap path_regexp ^/data/basemap/\d{8}/
+	handle @basemap {
+		route {
+			uri strip_prefix /data/basemap
+			root * /srv/basemap
+			header Access-Control-Allow-Origin *
+			header {
+				Cache-Control "public, max-age=31536000, immutable"
+				match {
+					status 2xx
+				}
+				defer
+			}
+			@elsewhere {
+				path_regexp elsewhere ^/\d{8}/((?:fonts|sprites)/.+)$
+				not file
+			}
+			redir @elsewhere https://tiles.openfreemap.org/{re.elsewhere.1} 302
+			@tile {
+				path_regexp ^/\d{8}/[a-z]+/\d+/\d+/\d+\.pbf$
+				file
+			}
+			header @tile {
+				Content-Encoding gzip
+				Content-Type application/x-protobuf
+			}
+			file_server {
+				precompressed br gzip
+			}
+		}
+	}
+}
+
 (site) {
 	import api
+	import basemap
 	encode zstd gzip
 	# The site only reads, except the account pages (forms, passkey steps). Anything else stops here; a new
 	# route that takes a POST belongs under /account.

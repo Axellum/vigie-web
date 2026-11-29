@@ -11,6 +11,7 @@
 	// The map: OpenFreeMap base map, official warning zones (polygons or river sections) and hazards.
 	// MapLibre (code and stylesheet) is loaded after the page is shown, so that the text of the page comes first.
 	import { onDestroy, onMount } from 'svelte';
+	import { page } from '$app/state';
 	import type { Feature, FeatureCollection } from 'geojson';
 	import type {
 		CanvasSource,
@@ -23,6 +24,8 @@
 	// Only the address of MapLibre's worker, which Vite builds as a file of the site.
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import { BASEMAP_HOST, BASEMAP_STYLE_PATHS, localizedTextField } from '#lib/basemap.js';
+	import { cameraAt, cameraForBox, previewFor } from '#lib/basemapPreview.js';
+	import { BASEMAP_PROTOCOL, loadTile } from '#lib/basemapTiles.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import type { Box } from '#lib/geo.js';
 	import { circleRing, type Place } from '#lib/near.js';
@@ -176,6 +179,10 @@
 	// The base map has drawn its first tiles: until then, the map says it is loading (on a slow phone connection,
 	// its first tiles take a few seconds).
 	let drawn = $state(false);
+	// A still picture of the base map where the map will be, shown until it has drawn ($lib/basemapPreview), or until it is
+	// moved by hand (the picture would no longer be in place).
+	let preview = $state<{ src: string; style: string } | null>(null);
+	let moved = $state(false);
 	let globeOn = $state(false);
 	let markers = new Map<string, { marker: Marker; el: HTMLButtonElement }>();
 	let observer: MutationObserver | null = null;
@@ -1359,8 +1366,25 @@
 		});
 	}
 
+	/** The picture of the first view, when the site serves Vigie's base map and has one for that view. */
+	function startPreview() {
+		const base = page.data.basemap;
+		const { clientWidth: w, clientHeight: h } = container;
+		if (typeof base !== 'string' || w <= 60 || h <= 60) return;
+		// The view the map starts on (below): the frame given, or the world.
+		const first = frame ?? given;
+		const camera = first ? cameraForBox(first, w, h, 30, 7) : cameraAt([12, 25], w < 700 ? 0.6 : 1.4, h);
+		const placed = camera && previewFor(camera, w, h);
+		if (!placed) return;
+		preview = {
+			src: `${base}/preview/${theme()}-${placed.key}.webp`,
+			style: `left:${placed.left}px;top:${placed.top}px;width:${placed.width}px;height:${placed.height}px`
+		};
+	}
+
 	onMount(() => {
 		let destroyed = false;
+		startPreview();
 		(async () => {
 			try {
 				// The style is asked for while MapLibre's code (235 kB) downloads, not after it: the two no longer wait for each other.
@@ -1377,6 +1401,8 @@
 				]);
 				ml = lib;
 				if (destroyed) return;
+				// The tiles of the base map's style: Vigie's own at low zooms, OpenFreeMap's beyond ($lib/basemapTiles).
+				ml.addProtocol(BASEMAP_PROTOCOL, loadTile);
 				// MapLibre looks for its worker next to its own file, which a bundle does not keep.
 				ml.setWorkerUrl(workerUrl);
 				currentTheme = theme();
@@ -1504,6 +1530,9 @@
 					map!.once('idle', reportTowns);
 				});
 				map.once('idle', () => (drawn = true));
+				map.on('movestart', (e) => {
+					if (e.originalEvent) moved = true;
+				});
 				map.on('load', () => {
 					syncMarkers();
 					onmove?.(view(), map!.getZoom());
@@ -1675,6 +1704,11 @@
 <!-- data-ready: the base map is loaded and the map answers clicks (the end-to-end tests wait for it). -->
 <div class="wrap" data-ready={ready || undefined}>
 	<div class="map" bind:this={container} role="region" aria-label={label ?? tr('map.label')}></div>
+	{#if preview && !drawn && !moved && !failed}
+		<div class="preview" aria-hidden="true">
+			<img src={preview.src} style={preview.style} alt="" onerror={() => (preview = null)} />
+		</div>
+	{/if}
 	{#if failed}
 		<p class="failed">{tr('map.failed')}</p>
 	{:else if !drawn}
@@ -1698,8 +1732,22 @@
 		position: absolute;
 		inset: 0;
 	}
+	/* Over the map's canvas (which draws its land colour before its tiles), under MapLibre's buttons (z-index 2); the picture
+	   is larger than the map and cut at its edges. */
+	.preview {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.preview img {
+		position: absolute;
+		max-width: none;
+	}
 	.loading {
 		position: absolute;
+		z-index: 1;
 		left: 50%;
 		top: 50%;
 		transform: translate(-50%, -50%);
