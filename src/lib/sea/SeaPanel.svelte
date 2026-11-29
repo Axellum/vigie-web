@@ -1,15 +1,17 @@
 <script lang="ts">
 	// The sea family in the side panel of the home map: "should you go?" around the place of "here" (or everywhere), the
-	// activities as chips with their best verdict, the answer in one sentence, then the best spots of the activity; the pins and
-	// the card of a spot are on the map. Everything comes from the family's state (`seaFamily.svelte.ts`), the same rules as the
+	// activities as chips with their best verdict, then a board: how many spots are good, the bar of the verdicts and the answer
+	// in one sentence, then the best spots of the activity as cards (`SeaSpotCard`); the pins and the card of a spot are on the
+	// map. Everything comes from the family's state (`seaFamily.svelte.ts`), the same rules as the
 	// sea page, which keeps the whole list, the settings of the kite and the places of the coast.
 	import type { Snippet } from 'svelte';
 	import { ACTIVITY_IDS, activityText, type Verdict } from '#lib/activities.js';
 	import Credits from '#lib/components/Credits.svelte';
 	import { translator, type Lang } from '#lib/i18n.js';
+	import { verdictBar, verdictCounts } from '#lib/sea/board.js';
 	import { buoysText } from '#lib/sea/buoys.js';
 	import type { SeaFamily } from '#lib/sea/seaFamily.svelte.js';
-	import SeaSpotRow from '#lib/sea/SeaSpotRow.svelte';
+	import SeaSpotCard from '#lib/sea/SeaSpotCard.svelte';
 	import { apiSentence, seaText } from '#lib/sea/text.js';
 
 	let {
@@ -33,6 +35,8 @@
 	const word = (v: Verdict | null) =>
 		v ? activityText(lang, `verdict.${v}`) : activityText(lang, 'unknown');
 	const BEST = 6;
+	const counts = $derived(verdictCounts(sea.near));
+	const bar = $derived(verdictBar(counts));
 </script>
 
 <section class="sea" aria-labelledby="sea-title">
@@ -55,13 +59,42 @@
 	</div>
 
 	{#if sea.status === 'ok' && sea.overview}
-		<p class="said" aria-live="polite">{sea.sentence}</p>
+		<div class="board">
+			{#if counts.total}
+				<p class="count">
+					<span class="big">{counts.good}</span>
+					{t(counts.good > 1 ? 'board.goodOf' : 'board.goodOf1', { total: counts.total })}
+				</p>
+				{#if bar.length}
+					<span class="vbar" aria-hidden="true">
+						{#each bar as part (part.verdict)}<span class="v-{part.verdict}" style="flex-grow:{part.share}"
+							></span>{/each}
+					</span>
+					<ul class="vkey small">
+						{#each bar as part (part.verdict)}<li>
+								<span class="dot v-{part.verdict}" aria-hidden="true"></span>{word(part.verdict)}
+								<b>{part.n}</b>
+							</li>{/each}
+					</ul>
+				{/if}
+			{/if}
+			<p class="said" aria-live="polite">{sea.sentence}</p>
+		</div>
 		{#if sea.overview.stale}<p class="note small">{t('stale')}</p>{/if}
 		{#if layers}<div class="layers">{@render layers()}</div>{/if}
 		{#if sea.near.length}
 			<h3 class="eyebrow">{tr('sea.best')}</h3>
 			<ul class="spots">
-				{#each sea.near.slice(0, BEST) as row (row.spot.id)}<li><SeaSpotRow {lang} {row} /></li>{/each}
+				{#each sea.near.slice(0, BEST) as row (row.spot.id)}<li>
+						<SeaSpotCard
+							{lang}
+							{row}
+							now={sea.surfById.get(row.spot.id)?.now ?? null}
+							activity={sea.active}
+							unit={sea.choice.unit}
+							from={sea.overview.generated}
+						/>
+					</li>{/each}
 			</ul>
 		{/if}
 		<p class="links small">
@@ -98,6 +131,58 @@
 	.said {
 		font-weight: 600;
 		line-height: 1.35;
+	}
+	/* The board: the count of good spots, the bar of the verdicts with its key, the answer. */
+	.board {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 12px 14px;
+		border-radius: var(--radius);
+		background: linear-gradient(
+			160deg,
+			color-mix(in srgb, var(--accent) 22%, var(--surface)),
+			color-mix(in srgb, var(--accent) 6%, var(--surface)) 70%
+		);
+	}
+	.count {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+		color: var(--muted);
+	}
+	.big {
+		font: 300 40px/1 var(--font-display);
+		color: var(--ink);
+		font-variant-numeric: tabular-nums;
+	}
+	.vbar {
+		display: flex;
+		gap: 2px;
+		height: 12px;
+	}
+	.vbar span {
+		flex-basis: 0;
+		min-width: 4px;
+		border-radius: 4px;
+	}
+	.vkey {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px 14px;
+	}
+	.vkey li {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
+	.dot {
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
 	}
 	.chips {
 		display: flex;
