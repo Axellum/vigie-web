@@ -1,5 +1,7 @@
 # Records of processing (accounts)
 
+_[Lire cette page en français](records-of-processing.fr.md)_
+
 The record that article 30 of the GDPR asks of a controller, for the two processings of personal data the
 site does: the accounts, and the phones of the Android app that follow places without an account (the bells of
 the app, below). Otherwise the site keeps nothing about a visitor (see the about page). Keep it in step with
