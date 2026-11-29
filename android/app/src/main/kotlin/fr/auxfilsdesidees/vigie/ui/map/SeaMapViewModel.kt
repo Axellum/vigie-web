@@ -159,6 +159,8 @@ class SeaMapViewModel(
     val failed: Boolean = false,
     /** The base map is shown, but the spots could not be read: the map is without its pins. */
     val pinsFailed: Boolean = false,
+    /** The pins shown are those of an older read (epoch ms), the API not answering now; null otherwise. */
+    val pinsReadAt: Long? = null,
     val activity: MapActivity = MapActivity.Surf,
     val pins: List<MapPin> = emptyList(),
     /** The layers of the base map that name the towns, a touch on which opens a town's sheet. */
@@ -210,11 +212,14 @@ class SeaMapViewModel(
         _ui.update { it.copy(loading = true, failed = false, pinsFailed = false) }
         if (dark == null) reader.keptStyle()?.let { kept -> dark = kept }
         if (_ui.value.style == null && dark != null) show(_ui.value.background)
+        // The pins of the last read kept on the phone, at once; read again unless they are recent enough.
+        if (overview == null) keptPins()
+        val pinsFresh = overview != null && clock() - readAt in 0 until FRESH_MS
         try {
           coroutineScope {
             val style = if (!styleRead) async { orNull { reader.style() } } else null
-            val o = async { reader.overview() }
-            val s = async { reader.surf() }
+            val o = if (pinsFresh) null else async { reader.overview() }
+            val s = if (pinsFresh) null else async { reader.surf() }
             style?.await()?.let { fresh ->
               styleRead = true
               if (fresh != dark) {
@@ -226,23 +231,42 @@ class SeaMapViewModel(
               }
             }
             if (dark == null) throw java.io.IOException("no style of the base map")
-            overview = o.await()
-            surf = s.await()
-            readAt = clock()
-            val spots = overview?.let { text -> withContext(work) { runCatching { VigieParser.catalogue(text) }.getOrNull() } }
-            val first = catalogue.isEmpty()
-            if (spots != null) catalogue = spots
-            // A search typed before the spots were read is run again with them.
-            if (first && catalogue.isNotEmpty() && _search.value.query.trim().length >= 2) search(_search.value.query)
-            val pins = pinsOf(_ui.value.activity)
-            _ui.update { it.copy(loading = false, pins = pins) }
+            if (o != null) {
+              overview = o.await()
+              surf = s?.await()
+              readAt = clock()
+              applyOverview()
+            }
+            _ui.update { it.copy(loading = false, pinsReadAt = null) }
           }
         } catch (err: CancellationException) {
           throw err
         } catch (err: Exception) {
-          _ui.update { it.copy(loading = false, failed = it.style == null, pinsFailed = overview == null) }
+          // The pins shown, if any, are those of an older read: the map says when.
+          _ui.update { it.copy(loading = false, failed = it.style == null, pinsFailed = overview == null, pinsReadAt = readAt.takeIf { overview != null }) }
         }
       }
+  }
+
+  /** The spots and their pins from [overview] and [surf]. */
+  private suspend fun applyOverview() {
+    val spots = overview?.let { text -> withContext(work) { runCatching { VigieParser.catalogue(text) }.getOrNull() } }
+    val first = catalogue.isEmpty()
+    if (spots != null) catalogue = spots
+    // A search typed before the spots were read is run again with them.
+    if (first && catalogue.isNotEmpty() && _search.value.query.trim().length >= 2) search(_search.value.query)
+    val pins = pinsOf(_ui.value.activity)
+    _ui.update { it.copy(pins = pins) }
+  }
+
+  /** The verdicts and figures kept on the phone, when younger than [PINS_KEPT_MS]: the pins show before the API answers. */
+  private suspend fun keptPins() {
+    val kept = reader.keptOverview() ?: return
+    if (clock() - kept.at !in 0..PINS_KEPT_MS) return
+    overview = kept.text
+    surf = reader.keptSurf()?.takeIf { clock() - it.at in 0..PINS_KEPT_MS }?.text
+    readAt = kept.at
+    applyOverview()
   }
 
   /** Shows [background] and keeps it on the phone: the next opening shows it too. */
@@ -368,6 +392,8 @@ class SeaMapViewModel(
   companion object {
     /** The verdicts and the figures of the hour, read again when the map opens later than this. */
     const val FRESH_MS = 10 * 60_000L
+    /** The verdicts kept on the phone are shown at the opening when younger than this: they are those of the hours to come. */
+    const val PINS_KEPT_MS = 3 * 3_600_000L
     /** The key of the background chosen, in the app's settings. */
     const val BACKGROUND_KEY = "map_background"
     private const val KEPT = 8

@@ -75,6 +75,22 @@ class TownWeatherModel(
 
   private val loading = HashSet<TownCell>()
 
+  init {
+    // The towns of the last openings kept on the phone, younger than [KEPT_MS]: their pills show at once, and their
+    // cells are asked again as any other read of that age.
+    scope.launch {
+      val now = clock()
+      val kept = LinkedHashMap<TownCell, Read>()
+      for ((answer, at) in runCatching { reader.keptTowns() }.getOrDefault(emptyList())) {
+        if (now - at !in 0..KEPT_MS) continue
+        for ((cell, town) in answer.towns) if (town != null && cell !in kept) kept[cell] = Read(town, at)
+      }
+      if (kept.isEmpty()) return@launch
+      _state.update { s -> s.copy(cells = kept + s.cells) }
+      sync()
+    }
+  }
+
   fun show(on: Boolean) {
     kept?.write(KEY, if (on) ON else OFF)
     _state.update { it.copy(on = on) }
@@ -143,6 +159,8 @@ class TownWeatherModel(
 
   companion object {
     const val KEY = "map_towns"
+    /** The towns' weather kept on the phone is shown when younger than this: each pill reads its own hour in it. */
+    const val KEPT_MS = 12 * 3_600_000L
     private const val ON = "on"
     private const val OFF = "off"
   }

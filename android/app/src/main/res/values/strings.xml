@@ -188,6 +188,7 @@
     <string name="map_loading">Lecture de la carte…</string>
     <string name="map_failed">La carte n\'a pas pu être lue.</string>
     <string name="map_pins_failed">Les spots n\'ont pas pu être lus : la carte est sans eux.</string>
+    <string name="map_pins_old">Spots : données %1$s · pas de réponse du serveur.</string>
     <string name="map_locate">Aller à ma position</string>
     <string name="map_locate_none">Position indisponible.</string>
     <!-- Required by OpenFreeMap (« © OpenMapTiles Data from OpenStreetMap »); touched, it opens the OpenStreetMap licence. -->

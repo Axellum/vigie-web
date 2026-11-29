@@ -388,6 +388,9 @@ class MapStyles(private val shelf: Shelf?, private val bundled: (String) -> Stri
   fun kept(name: String): String? =
     runCatching { shelf?.read(name) }.getOrNull()?.takeIf(SeaMap::isStyle) ?: bundled(name)?.takeIf(SeaMap::isStyle)
 
+  /** Whether a style of [name] was read and kept on the phone (not only the app's). */
+  fun hasRead(name: String): Boolean = runCatching { shelf?.read(name) }.getOrNull()?.let(SeaMap::isStyle) == true
+
   /** Keeps [raw], a style just read, for the next opening; a copy that cannot be written is no reason to fail. */
   fun keep(name: String, raw: String) {
     runCatching { shelf?.write(name, raw) }
@@ -417,8 +420,14 @@ class SeaMapReader(
   private val styles: MapStyles? = null,
   /** The sources of the dark style the app carries as files ([SeaMap.withLocalSources]): none yet. */
   private val localSources: Map<String, String> = emptyMap(),
-  /** Where the styles are kept, read and parsed: off the screen's thread (a test gives its own). */
-  private val io: kotlin.coroutines.CoroutineContext = kotlinx.coroutines.Dispatchers.IO,
+  /**
+   * Where the styles and the copies are kept, read and parsed: the app gives a thread off the screen's; null stays on the
+   * caller's (a test, whose scheduler waits for it).
+   */
+  private val io: kotlin.coroutines.CoroutineContext? = null,
+  /** The last answers of the map kept on the phone ([MapCopies]); none in a test that does not give them. */
+  private val copies: MapCopies? = null,
+  private val clock: () -> Long = System::currentTimeMillis,
   private val fetch: suspend (String) -> String = VigieRepository::httpGet,
 ) {
   /** The weather of [place] for its sheet, after waiting for the gate. */
@@ -450,14 +459,24 @@ class SeaMapReader(
   /** The IGN's plan the phone has at once (the last read, else the app's); null without one. */
   suspend fun keptPlanIgn(): String? = onDisk { styles?.kept(MapStyles.PLAN_IGN) }
 
-  /**
-   * The phone's storage, and the parsing of a whole style, off the screen's thread; a reader without [styles] (a test)
-   * stays on the caller's, which the test's scheduler waits for.
-   */
-  private suspend fun <T> onDisk(work: () -> T): T =
-    if (styles == null) work() else kotlinx.coroutines.withContext(io) { work() }
+  /** The phone's storage, and the parsing of a whole style, on [io]. */
+  private suspend fun <T> onDisk(work: () -> T): T = io?.let { kotlinx.coroutines.withContext(it) { work() } } ?: work()
 
-  suspend fun overview(): String = fetch("$baseUrl/v1/activities/overview")
+  /** The verdicts of every spot, read now and kept for the next opening. */
+  suspend fun overview(): String =
+    fetch("$baseUrl/v1/activities/overview").also { text ->
+      copies?.let { c -> onDisk { c.write(MapCopies.OVERVIEW, text, clock()) } }
+    }
+
+  /** The verdicts kept on the phone, and when they were read; null without a copy. */
+  suspend fun keptOverview(): MapCopies.Kept? = copies?.let { c -> onDisk { c.read(MapCopies.OVERVIEW) } }
+
+  /** The figures of the hour kept on the phone, and when they were read; null without a copy. */
+  suspend fun keptSurf(): MapCopies.Kept? = copies?.let { c -> onDisk { c.read(MapCopies.SURF) } }
+
+  /** The last answers of the towns' weather kept on the phone, parsed, the newest first; those that cannot be read left out. */
+  suspend fun keptTowns(): List<Pair<TownsAnswer, Long>> =
+    copies?.let { c -> onDisk { c.towns().mapNotNull { k -> runCatching { TownWeather.towns(k.text) to k.at }.getOrNull() } } } ?: emptyList()
 
   /**
    * The radar's images of [area] on the site (the API's, relayed and kept a few minutes by the site); on France, with the
@@ -491,12 +510,18 @@ class SeaMapReader(
   suspend fun windFieldImage(level: FieldLevel): ByteArray = fetchBytes("$siteUrl${level.image}")
 
   /** The weather of the towns' [cells] (at most [TownWeather.PER_REQUEST]), on the site: never `/v1/points` from the phone. */
-  suspend fun towns(cells: List<TownCell>): TownsAnswer = TownWeather.towns(fetch(TownWeather.url(siteUrl, cells)))
+  suspend fun towns(cells: List<TownCell>): TownsAnswer {
+    val text = fetch(TownWeather.url(siteUrl, cells))
+    val answer = TownWeather.towns(text)
+    // Kept only when it was read whole: the towns of this view show at once at the next opening.
+    if (!answer.paused) copies?.let { c -> onDisk { c.addTowns(text, clock()) } }
+    return answer
+  }
 
   /** The figures of the hour are a bonus: without them the pins keep their verdict. */
   suspend fun surf(): String? =
     try {
-      fetch("$baseUrl/v1/surf/overview")
+      fetch("$baseUrl/v1/surf/overview").also { text -> copies?.let { c -> onDisk { c.write(MapCopies.SURF, text, clock()) } } }
     } catch (err: kotlinx.coroutines.CancellationException) {
       throw err
     } catch (err: Exception) {
