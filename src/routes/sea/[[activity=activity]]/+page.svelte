@@ -781,7 +781,7 @@
 			top: 10px;
 			right: 52px;
 			bottom: 12px;
-			width: min(400px, calc(100% - 120px));
+			width: min(480px, calc(100% - 120px));
 			max-height: none;
 			z-index: 6;
 			justify-content: flex-start;

@@ -75,7 +75,7 @@ test('every pin says its spot, its verdict and the figures of the hour, and the 
 	expect(errors).toEqual([]);
 });
 
-test('a pin opens the card of its spot, with the same figures, five tabs and the warning; Escape closes it', async ({
+test('a pin opens the card of its spot as one board: the activities, the same figures, the frieze, the details and the warning', async ({
 	page
 }) => {
 	const errors = collectErrors(page);
@@ -87,24 +87,26 @@ test('a pin opens the card of its spot, with the same figures, five tabs and the
 	const card = page.getByTestId('spot-bubble');
 	await expect(card.getByRole('heading', { level: 2, name: hossegor.name })).toBeVisible();
 	await expect(pin).toHaveAttribute('aria-pressed', 'true');
-	// The surf opens on its tab: where the beach faces and where the swell and the wind come from, and the hour of the pin.
-	await expect(card.getByRole('tab', { name: 'Surf' })).toHaveAttribute('aria-selected', 'true');
+	// No tabs: the activities as tiles, the surf chosen; where the beach faces and where the swell and the wind come from; the
+	// swell of the pin in its tile; the next 72 hours drawn; the warning.
+	await expect(card.getByRole('tab')).toHaveCount(0);
+	const tiles = card.getByRole('group', { name: 'Mon activité' }).getByRole('button');
+	await expect(tiles.first()).toContainText('Surf');
+	await expect(tiles.first()).toHaveAttribute('aria-pressed', 'true');
 	await expect(
 		card.getByRole('img', { name: /^Plage tournée vers ONO ; houle de .+ ; vent de .+$/ })
 	).toBeVisible();
-	await expect(card.locator('dd').first()).toContainText(said);
+	await expect(card.getByTestId('tile-swell')).toContainText(said);
+	await expect(card.getByRole('img', { name: /^Les 72 prochaines heures/ })).toBeVisible();
 	await expect(card.getByText('Pas pour la sécurité ni pour la navigation', { exact: false })).toBeVisible();
 
-	// The four verdicts of the spot, then the tide and the weather, each asked when its tab is opened.
-	await card.getByRole('tab', { name: 'Activités' }).click();
+	// The details are folded under it: the criteria of the verdicts, the tide of the day, the weather of the grid point.
+	await card.getByText('Pourquoi ces verdicts, critère par critère').click();
 	await expect(card.getByRole('heading', { name: 'Aller à l’eau ici ?' })).toBeVisible();
-	await card.getByRole('tab', { name: 'Marée' }).click();
+	await card.locator('summary', { hasText: /^Marée$/ }).click();
 	await expect(card.getByRole('heading', { level: 3, name: 'Marée' })).toBeVisible();
-	await card.getByRole('tab', { name: 'Météo' }).click();
+	await card.locator('summary', { hasText: /^Météo$/ }).click();
 	await expect(card.getByText('Maintenant', { exact: true }).first()).toBeVisible();
-	// The keyboard goes from tab to tab with the arrows.
-	await card.getByRole('tab', { name: 'Météo' }).press('ArrowLeft');
-	await expect(card.getByRole('tab', { name: 'Marée' })).toHaveAttribute('aria-selected', 'true');
 
 	await page.keyboard.press('Escape');
 	await expect(card).toHaveCount(0);
@@ -112,7 +114,7 @@ test('a pin opens the card of its spot, with the same figures, five tabs and the
 	expect(errors).toEqual([]);
 });
 
-test('the swimming tab says the water, the swell, the wind and the class of the water of the bathing site of the spot', async ({
+test('the card says the water, the swell, the wind and the class of the water of the bathing site of the spot', async ({
 	page
 }) => {
 	const errors = collectErrors(page);
@@ -120,8 +122,6 @@ test('the swimming tab says the water, the swell, the wind and the class of the 
 	const pin = await hossegorPin(page);
 	await pin.click();
 	const card = page.getByTestId('spot-bubble');
-	await card.getByRole('tab', { name: 'Baignade' }).click();
-	await expect(card.getByRole('tab', { name: 'Baignade' })).toHaveAttribute('aria-selected', 'true');
 	// The water of the grid point (recorded with the sea: tv-point-hossegor.json), then the swell of the pin.
 	const sea = fixture('tv-point-hossegor.json').marine.sea_surface_temperature_c as number;
 	const swell = hossegor.now.swell.height_m.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
