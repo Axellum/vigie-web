@@ -1,14 +1,19 @@
 <script lang="ts">
-	// The card of a spot on the sea map, opened by its pin: five tabs, each asked of the site only when it is opened. Activities:
-	// the four verdicts, the chosen one first (the top of the spot's page). Swimming: the temperature of the water, the swell, the
-	// wind and the tide of the hour, the hours when the rip currents of the troughs (baïnes) run the strongest on the coast where
-	// they are, whether the beach is lifeguarded and the official class of the water of the monitored bathing site of the spot.
-	// Surf: where the beach faces and where the swell and the wind come from, drawn on a compass, the figures of the current hour,
-	// the best slot and the chart of the three days. Tide: the curve of the day. Weather: the sky, the rain and the sea of the grid
-	// point. Every figure is the API's; what it did not give is left out. Beside the map on a computer, a sheet at the bottom of the
-	// screen on a phone. Not for safety.
+	// The card of a spot on the sea map, opened by its pin: one board, no tabs. At the top the four activities as tiles (the
+	// verdict of the day, its slot or what holds it back; a tile chooses the activity), then where the beach faces and where the
+	// swell and the wind come from, drawn on a compass beside the surf's rating, the figures of the hour (swell, wind, water, tide,
+	// the class of the water of the nearest monitored bathing site, the rip currents of the troughs, the lifeguards), the next
+	// 72 hours on one frieze (`SpotFrieze`), and the details folded below: the criteria of each verdict, the surf chart, the tide
+	// of the day and the weather of the grid point. Every figure is the API's; what it did not give is left out. Beside the map on
+	// a computer, a sheet at the bottom of the screen on a phone. Not for safety.
 	import { onMount, untrack } from 'svelte';
-	import type { ActivitiesForecast, ActivityId } from '#lib/activities.js';
+	import {
+		ACTIVITY_IDS,
+		activityText,
+		reasonText,
+		type ActivitiesForecast,
+		type ActivityId
+	} from '#lib/activities.js';
 	import Credits from '#lib/components/Credits.svelte';
 	import PointWeather from '#lib/components/PointWeather.svelte';
 	import SurfChart from '#lib/components/SurfChart.svelte';
@@ -45,6 +50,7 @@
 	import PlaceAnswer from './PlaceAnswer.svelte';
 	import type { SeaPlaceList } from './places.js';
 	import { placesText } from './places-text.js';
+	import SpotFrieze from './SpotFrieze.svelte';
 	import { seaText } from './text.js';
 	import { KMH_PER_KN, windText as windInUnit } from './units.js';
 
@@ -68,10 +74,6 @@
 	} = $props();
 
 	const t = (key: string, vars: Record<string, string | number> = {}) => seaText(lang, key, vars);
-	type Tab = 'activities' | 'bathing' | 'surf' | 'tide' | 'weather';
-	const TABS: Tab[] = ['activities', 'bathing', 'surf', 'tide', 'weather'];
-	// The surf opens on its own tab; the other activities on their verdicts.
-	let tab = $state<Tab>('activities');
 
 	let detail = $state<
 		| { status: 'loading' }
@@ -85,8 +87,11 @@
 		| { status: 'ok'; value: Weather }
 	>({ status: 'idle' });
 
+	// Everything the board shows is asked when the card opens: the forecast and the verdicts of the spot, the weather of its grid
+	// point (the water), the bathing sites around it and its tide.
 	onMount(() => {
-		tab = activity === 'surf' ? 'surf' : 'activities';
+		void loadWeather();
+		void loadSites();
 		void (async () => {
 			try {
 				const response = await fetch(`/data/spot/${spot.id}.json`);
@@ -102,7 +107,7 @@
 		})();
 	});
 
-	// The weather of the grid point of the spot (about 5 km), asked the first time its tab is opened.
+	// The weather of the grid point of the spot (about 5 km).
 	const point = $derived(snapToGrid({ lat: spot.lat, lon: spot.lon }));
 	async function loadWeather() {
 		if (weather.status !== 'idle' && weather.status !== 'failed') return;
@@ -122,8 +127,8 @@
 			weather = { status: 'failed' };
 		}
 	}
-	// The monitored bathing sites around the spot (the catalogue of the coast, the same for everybody) and the tide of the spot,
-	// asked the first time the swimming tab is opened; the weather of the grid point gives the temperature of the water.
+	// The monitored bathing sites around the spot (the catalogue of the coast, the same for everybody) and the tide of the spot;
+	// the weather of the grid point gives the temperature of the water.
 	let sites = $state<
 		| { status: 'idle' }
 		| { status: 'loading' }
@@ -149,21 +154,9 @@
 	const tide = new TideAt();
 	const tideAt = $derived({ lat: Math.round(spot.lat * 20) / 20, lon: Math.round(spot.lon * 20) / 20 });
 	$effect(() => {
-		if (tab === 'weather' || tab === 'bathing') void loadWeather();
-		if (tab === 'bathing') {
-			void loadSites();
-			const at = tideAt;
-			untrack(() => tide.follow(at));
-		}
+		const at = tideAt;
+		untrack(() => tide.follow(at));
 	});
-
-	function onTabKey(event: KeyboardEvent, i: number) {
-		const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-		if (!step) return;
-		event.preventDefault();
-		tab = TABS[(i + step + TABS.length) % TABS.length];
-		document.getElementById(`spot-tab-${tab}`)?.focus();
-	}
 
 	const forecast = $derived(detail.status === 'ok' ? detail.forecast : null);
 	const verdicts = $derived(detail.status === 'ok' ? detail.verdicts : null);
@@ -249,14 +242,6 @@
 	// An hour of today, or the day and the hour when it is another day.
 	const when = (at: number) =>
 		dayLabel(lang, at) === dayLabel(lang, tide.loadedAt) ? hourLabel(lang, at) : slotLabel(lang, at);
-	const tideLine = $derived.by((): string | null => {
-		const now = tide.value?.now ?? null;
-		const trend = now?.trend ?? hour?.tide?.trend ?? null;
-		const parts: string[] = trend ? [surfText(lang, `trend.${trend}`)] : [];
-		const next = [now?.nextLow, now?.nextHigh].filter((e) => e != null).sort((a, b) => a.t - b.t);
-		for (const e of next) parts.push(t(e.kind === 'low' ? 'bathing.low' : 'bathing.high', { h: when(e.t) }));
-		return parts.length ? parts.join(' · ') : null;
-	});
 	const baines = $derived(
 		tide.value &&
 			onBaineCoast({
@@ -273,6 +258,60 @@
 		sites.status === 'ok' ? nearestBathing(sites.places, spot, facing) : null
 	);
 	const lifeguarded = $derived(forecast?.spot.lifeguarded ?? surf?.lifeguarded ?? null);
+
+	// The tiles: the swell in the words of the pin (`1,3 m · 9 s`), where it comes from and its power under it.
+	const swellShort = (sw: Swell): string | null =>
+		sw.height == null
+			? null
+			: sw.period == null
+				? `${number(lang, sw.height, 1)} m`
+				: `${number(lang, sw.height, 1)} m · ${number(lang, sw.period, 0)} s`;
+	const swellSub = $derived(
+		hour
+			? [
+					hour.swell.from != null ? compass(lang, hour.swell.from) : null,
+					hour.power != null ? `${number(lang, hour.power, 0)} kW/m` : null
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: ''
+	);
+	const windSub = $derived(
+		hour
+			? [
+					hour.wind.from != null ? compass(lang, hour.wind.from) : null,
+					hour.wind.relative ? surfText(lang, `relative.${hour.wind.relative}`) : null,
+					hour.wind.gust != null && hour.wind.speed != null && hour.wind.gust > hour.wind.speed
+						? `${surfText(lang, 'gusts')} ${kmh(hour.wind.gust)}`
+						: null
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: ''
+	);
+	const tideTrend = $derived(tide.value?.now?.trend ?? hour?.tide?.trend ?? null);
+	const tideNext = $derived.by((): string | null => {
+		const now = tide.value?.now ?? null;
+		const next = [now?.nextLow, now?.nextHigh].filter((e) => e != null).sort((a, b) => a.t - b.t);
+		return next.length
+			? next.map((e) => t(e.kind === 'low' ? 'bathing.low' : 'bathing.high', { h: when(e.t) })).join(' · ')
+			: null;
+	});
+	// A tile per activity, from the overview the pin came with (no wait): the verdict of the day, its slot or what holds it back.
+	const tiles = $derived(
+		ACTIVITY_IDS.map((id) => spot.activities.find((a) => a.id === id)).filter(
+			(a): a is SeaSpot['activities'][number] => a != null && a.available
+		)
+	);
+	const R = 21;
+	const SHORT: Record<ActivityId, string> = {
+		surf: 'frieze.surf',
+		kite: 'frieze.kite',
+		boat: 'frieze.boat',
+		shore_fishing: 'frieze.fishing'
+	};
+	const arc = (points: number, outOf: number) =>
+		(2 * Math.PI * R * Math.min(1, Math.max(0, points / (outOf || 1)))).toFixed(1);
 </script>
 
 <section class="bubble" aria-labelledby="spot-bubble-title" data-testid="spot-bubble">
@@ -286,57 +325,123 @@
 		</button>
 	</header>
 
-	<div class="tabs" role="tablist" aria-label={t('bubble.tabs')}>
-		{#each TABS as id, i (id)}
-			<button
-				type="button"
-				role="tab"
-				id="spot-tab-{id}"
-				aria-selected={tab === id}
-				aria-controls="spot-panel"
-				tabindex={tab === id ? 0 : -1}
-				onclick={() => (tab = id)}
-				onkeydown={(e) => onTabKey(e, i)}>{t(`tab.${id}`)}</button
-			>
-		{/each}
-	</div>
+	<div class="body">
+		{#if tiles.length}
+			<div class="acts" role="group" aria-label={t('myActivity')}>
+				{#each tiles as act (act.id)}
+					{@const why = reasonText(lang, act.reason)}
+					<button
+						type="button"
+						class="act v-{act.verdict ?? 'none'}"
+						aria-pressed={activity === act.id}
+						onclick={() => onpick(act.id)}
+					>
+						<b>{t(SHORT[act.id])}</b>
+						<span class="vw"
+							>{act.verdict
+								? activityText(lang, `verdict.${act.verdict}`)
+								: activityText(lang, 'unknown')}</span
+						>
+						{#if act.slot}
+							<span class="muted">{slotLabel(lang, act.slot.start)} – {hourLabel(lang, act.slot.end)}</span>
+						{:else if why}
+							<span class="muted">{why}</span>
+						{/if}
+					</button>
+				{/each}
+			</div>
+		{/if}
 
-	<div class="body" role="tabpanel" id="spot-panel" aria-labelledby="spot-tab-{tab}">
-		{#if tab === 'activities'}
-			{#if verdicts}
-				<PlaceAnswer {lang} v={verdicts} active={activity} {onpick} />
-			{:else if detail.status === 'loading'}
-				<p class="muted">{t('bubble.loading')}</p>
-			{:else}
-				<p class="note">{t('bubble.failed')}</p>
+		<div class="rose">
+			<svg viewBox="0 0 120 120" role="img" aria-label={compassLabel}>
+				<circle class="ring" cx="60" cy="60" r="46" />
+				{#each [0, 90, 180, 270] as deg (deg)}
+					{@const a = (deg * Math.PI) / 180}
+					<text x={60 + 55 * Math.sin(a)} y={60 - 55 * Math.cos(a) + 4}>{compass(lang, deg)}</text>
+				{/each}
+				{#if facing != null}
+					<g transform="rotate({facing} 60 60)">
+						<path class="sea" d="M14 60 A46 46 0 0 1 106 60 Z" />
+						<path class="shore" d="M14 60 H106" />
+					</g>
+				{/if}
+				{#if windFrom != null}
+					<g transform="rotate({windFrom} 60 60)">
+						<path class="wind" d="M60 12 V40 M54 34 L60 41 L66 34" />
+					</g>
+				{/if}
+				{#if swellFrom != null}
+					<g transform="rotate({swellFrom} 60 60)">
+						<path class="swell" d="M60 10 V54 M53 46 L60 55 L67 46" />
+					</g>
+				{/if}
+			</svg>
+			<ul class="keys">
+				<li><span class="key k-sea"></span>{t('compass.beach')}</li>
+				<li><span class="key k-swell"></span>{t('compass.swell')}</li>
+				<li><span class="key k-wind"></span>{t('compass.wind')}</li>
+			</ul>
+			{#if hour?.rating}
+				<div class="score">
+					<svg viewBox="0 0 50 50" aria-hidden="true">
+						<circle class="score-track" cx="25" cy="25" r={R} />
+						<circle
+							class="score-arc"
+							cx="25"
+							cy="25"
+							r={R}
+							stroke-dasharray="{arc(hour.rating.points, hour.rating.outOf)} 999"
+							transform="rotate(-90 25 25)"
+						/>
+						<text x="25" y="30">{hour.rating.points}</text>
+					</svg>
+					<span class="small muted"
+						>{surfText(lang, 'points', { points: hour.rating.points, outOf: hour.rating.outOf })}</span
+					>
+				</div>
 			{/if}
-		{:else if tab === 'bathing'}
-			{#if lead}
-				<p class="lead">{lead}</p>
-			{:else if weather.status === 'loading' || detail.status === 'loading'}
-				<p class="muted">{t('bathing.loading')}</p>
+		</div>
+
+		{#if lead}
+			<p class="lead">{lead}</p>
+		{:else if weather.status === 'loading' || detail.status === 'loading'}
+			<p class="muted">{t('bathing.loading')}</p>
+		{/if}
+
+		<dl class="tiles">
+			{#if hour && swellShort(hour.swell)}
+				<div>
+					<dt>{surfText(lang, 'swell')}</dt>
+					<dd data-testid="tile-swell">
+						<b>{swellShort(hour.swell)}</b>{#if swellSub}<small>{swellSub}</small>{/if}
+					</dd>
+				</div>
 			{/if}
-			<dl class="facts">
-				{#if seaC != null}<dt>{t('bathing.water')}</dt>
-					<dd>{fmt.temp(seaC)} <span class="muted small">· {t('bathing.modelled')}</span></dd>{/if}
-				{#if hour && swellText(lang, hour.swell)}<dt>{surfText(lang, 'swell')}</dt>
-					<dd>{swellText(lang, hour.swell)}</dd>{/if}
-				{#if hour && windSaid(hour.wind)}<dt>{surfText(lang, 'wind')}</dt>
-					<dd>{windSaid(hour.wind)}</dd>{/if}
-				{#if tideLine}<dt>{surfText(lang, 'tide')}</dt>
-					<dd>{tideLine}</dd>{/if}
-				{#if baines}<dt>{t('bathing.baines')}</dt>
-					<dd data-testid="baines">
-						{baines.now
-							? t('bathing.bainesNow', { to: when(baines.to), low: when(baines.low.t) })
-							: t('bathing.bainesNext', {
-									from: when(baines.from),
-									to: when(baines.to),
-									low: when(baines.low.t)
-								})}
-					</dd>{/if}
-				{#if lifeguarded}<dt>{t('bathing.watch')}</dt>
-					<dd>{t('bathing.lifeguarded')}</dd>{/if}
+			{#if hour?.wind.speed != null}
+				<div>
+					<dt>{surfText(lang, 'wind')}</dt>
+					<dd>
+						<b>{kmh(hour.wind.speed)}</b>{#if windSub}<small>{windSub}</small>{/if}
+					</dd>
+				</div>
+			{/if}
+			{#if seaC != null}
+				<div>
+					<dt>{t('bathing.water')}</dt>
+					<dd><b>{fmt.temp(seaC)}</b><small>{t('bathing.modelled')}</small></dd>
+				</div>
+			{/if}
+			{#if tideTrend || tideNext}
+				<div>
+					<dt>{surfText(lang, 'tide')}</dt>
+					<dd>
+						<b>{tideTrend ? surfText(lang, `trend.${tideTrend}`) : '—'}</b>{#if tideNext}<small
+								>{tideNext}</small
+							>{/if}
+					</dd>
+				</div>
+			{/if}
+			<div class="wide">
 				<dt>{t('bathing.quality')}</dt>
 				<dd data-testid="bathing-quality">
 					{#if near}
@@ -356,72 +461,83 @@
 						…
 					{/if}
 				</dd>
-			</dl>
-			{#if near}<p class="muted small">{t('bathing.qualityNote')}</p>{/if}
-			{#if baines}
-				<p class="muted small">
-					{bainesNote[0]}<a href={BAINES_SOURCE} rel="noopener noreferrer">{t('bathing.bainesSource')}</a
-					>{bainesNote[1] ?? ''}
-				</p>
-			{/if}
-		{:else if tab === 'surf'}
-			<div class="rose">
-				<svg viewBox="0 0 120 120" role="img" aria-label={compassLabel}>
-					<circle class="ring" cx="60" cy="60" r="46" />
-					{#each [0, 90, 180, 270] as deg (deg)}
-						{@const a = (deg * Math.PI) / 180}
-						<text x={60 + 55 * Math.sin(a)} y={60 - 55 * Math.cos(a) + 4}>{compass(lang, deg)}</text>
-					{/each}
-					{#if facing != null}
-						<g transform="rotate({facing} 60 60)">
-							<path class="sea" d="M14 60 A46 46 0 0 1 106 60 Z" />
-							<path class="shore" d="M14 60 H106" />
-						</g>
-					{/if}
-					{#if windFrom != null}
-						<g transform="rotate({windFrom} 60 60)">
-							<path class="wind" d="M60 12 V40 M54 34 L60 41 L66 34" />
-						</g>
-					{/if}
-					{#if swellFrom != null}
-						<g transform="rotate({swellFrom} 60 60)">
-							<path class="swell" d="M60 10 V54 M53 46 L60 55 L67 46" />
-						</g>
-					{/if}
-				</svg>
-				<ul class="keys">
-					<li><span class="key k-sea"></span>{t('compass.beach')}</li>
-					<li><span class="key k-swell"></span>{t('compass.swell')}</li>
-					<li><span class="key k-wind"></span>{t('compass.wind')}</li>
-				</ul>
 			</div>
-			{#if hour}
-				<h3>{t('bubble.now')} · {hourLabel(lang, hour.t)}</h3>
-				<dl class="facts">
-					{#if swellText(lang, hour.swell)}<dt>{surfText(lang, 'swell')}</dt>
-						<dd>{swellText(lang, hour.swell)}</dd>{/if}
-					{#if hour.secondary?.height && hour.secondary.height >= 0.05 && swellText(lang, hour.secondary)}<dt>
-							{surfText(lang, 'secondary')}
-						</dt>
-						<dd>{swellText(lang, hour.secondary)}</dd>{/if}
-					{#if hour.angle != null}<dt>{surfText(lang, 'criterion.swell_direction')}</dt>
-						<dd>{Math.round(hour.angle)}°</dd>{/if}
-					{#if hour.power != null}<dt>{surfText(lang, 'power')}</dt>
-						<dd>{number(lang, hour.power, 0)} kW/m</dd>{/if}
-					{#if windSaid(hour.wind)}<dt>{surfText(lang, 'wind')}</dt>
-						<dd>{windSaid(hour.wind)}</dd>{/if}
-					{#if tideSaid(hour.tide)}<dt>{surfText(lang, 'tide')}</dt>
-						<dd>{tideSaid(hour.tide)}</dd>{/if}
-					<dt>{surfText(lang, 'rating')}</dt>
-					<dd>
-						{hour.rating
-							? surfText(lang, 'points', { points: hour.rating.points, outOf: hour.rating.outOf })
-							: surfText(lang, 'noRating')}
+			{#if baines}
+				<div class="wide">
+					<dt>{t('bathing.baines')}</dt>
+					<dd data-testid="baines">
+						{baines.now
+							? t('bathing.bainesNow', { to: when(baines.to), low: when(baines.low.t) })
+							: t('bathing.bainesNext', {
+									from: when(baines.from),
+									to: when(baines.to),
+									low: when(baines.low.t)
+								})}
 					</dd>
-				</dl>
-				{#if hour.sheltered}<p class="muted small">{surfText(lang, 'sheltered')}</p>{/if}
+				</div>
 			{/if}
-			{#if forecast}
+			{#if lifeguarded}
+				<div class="wide">
+					<dt>{t('bathing.watch')}</dt>
+					<dd>{t('bathing.lifeguarded')}</dd>
+				</div>
+			{/if}
+		</dl>
+		{#if near}<p class="muted small">{t('bathing.qualityNote')}</p>{/if}
+		{#if baines}
+			<p class="muted small">
+				{bainesNote[0]}<a href={BAINES_SOURCE} rel="noopener noreferrer">{t('bathing.bainesSource')}</a
+				>{bainesNote[1] ?? ''}
+			</p>
+		{/if}
+
+		{#if forecast && verdicts}
+			<h3>{t('frieze.title')}</h3>
+			<SpotFrieze
+				{lang}
+				hours={forecast.hours}
+				activities={verdicts.activities}
+				chosen={activity}
+				sun={verdicts.sun}
+				extremes={verdicts.tide?.extremes ?? []}
+				from={forecast.generated}
+				{unit}
+			/>
+		{:else if detail.status === 'loading'}
+			<p class="muted">{t('bubble.loading')}</p>
+		{:else if detail.status === 'failed'}
+			<p class="note">{t('bubble.failed')}</p>
+		{/if}
+
+		<!-- The details, folded: the criteria of each verdict, the surf hour by hour, the tide of the day, the weather. -->
+		{#if verdicts}
+			<details class="fold">
+				<summary>{t('details.verdicts')}</summary>
+				<PlaceAnswer {lang} v={verdicts} active={activity} {onpick} />
+			</details>
+		{/if}
+		{#if forecast}
+			<details class="fold">
+				<summary>{t('details.surf')}</summary>
+				{#if hour}
+					<h3>{t('bubble.now')} · {hourLabel(lang, hour.t)}</h3>
+					<dl class="facts">
+						{#if swellText(lang, hour.swell)}<dt>{surfText(lang, 'swell')}</dt>
+							<dd>{swellText(lang, hour.swell)}</dd>{/if}
+						{#if hour.secondary?.height && hour.secondary.height >= 0.05 && swellText(lang, hour.secondary)}<dt
+							>
+								{surfText(lang, 'secondary')}
+							</dt>
+							<dd>{swellText(lang, hour.secondary)}</dd>{/if}
+						{#if hour.angle != null}<dt>{surfText(lang, 'criterion.swell_direction')}</dt>
+							<dd>{Math.round(hour.angle)}°</dd>{/if}
+						{#if windSaid(hour.wind)}<dt>{surfText(lang, 'wind')}</dt>
+							<dd>{windSaid(hour.wind)}</dd>{/if}
+						{#if tideSaid(hour.tide)}<dt>{surfText(lang, 'tide')}</dt>
+							<dd>{tideSaid(hour.tide)}</dd>{/if}
+					</dl>
+					{#if hour.sheltered}<p class="muted small">{surfText(lang, 'sheltered')}</p>{/if}
+				{/if}
 				{#if forecast.best}
 					<p class="best">
 						<b>{t('bubble.best')}</b>
@@ -436,41 +552,37 @@
 					<SurfChart {lang} hours={forecast.hours} best={forecast.best?.t ?? null} now={forecast.generated} />
 				</div>
 				<p class="muted small">{surfText(lang, 'chartNote')}</p>
-			{:else if detail.status === 'loading'}
-				<p class="muted">{t('bubble.loading')}</p>
+			</details>
+		{/if}
+		<details class="fold">
+			<summary>{t('tab.tide')}</summary>
+			<TideSection {lang} at={tideAt} heading="h3" />
+		</details>
+		<details class="fold">
+			<summary>{t('tab.weather')}</summary>
+			{#if weather.status === 'ok'}
+				<PointWeather {lang} weather={weather.value} parts={['now', 'rain', 'days', 'marine']} />
+			{:else if weather.status === 'budget'}
+				<p class="note">{t('weather.budget')}</p>
+			{:else if weather.status === 'failed'}
+				<p class="note">{t('weather.failed')}</p>
 			{:else}
-				<p class="note">{t('bubble.failed')}</p>
+				<p class="muted">{t('weather.loading')}</p>
 			{/if}
-		{:else if tab === 'tide'}
-			<TideSection
-				{lang}
-				at={{ lat: Math.round(spot.lat * 20) / 20, lon: Math.round(spot.lon * 20) / 20 }}
-				heading="h3"
-			/>
-		{:else if weather.status === 'ok'}
-			<PointWeather {lang} weather={weather.value} parts={['now', 'rain', 'days', 'marine']} />
-			<Credits {lang} credits={[weather.value.attribution, weather.value.marine?.attribution]} />
-		{:else if weather.status === 'budget'}
-			<p class="note">{t('weather.budget')}</p>
-		{:else if weather.status === 'failed'}
-			<p class="note">{t('weather.failed')}</p>
-		{:else}
-			<p class="muted">{t('weather.loading')}</p>
-		{/if}
+		</details>
+
 		<p class="more"><a href="/surf/{spot.id}">{t('bubble.full')}</a></p>
-		{#if tab === 'activities' || tab === 'surf'}
-			<Credits {lang} credits={[forecast?.attribution, verdicts?.attribution]} />
-		{:else if tab === 'bathing'}
-			<Credits
-				{lang}
-				credits={[
-					weather.status === 'ok' ? weather.value.marine?.attribution : null,
-					forecast?.attribution,
-					tide.value?.attribution,
-					sites.status === 'ok' && near ? sites.attribution : null
-				]}
-			/>
-		{/if}
+		<Credits
+			{lang}
+			credits={[
+				forecast?.attribution,
+				verdicts?.attribution,
+				weather.status === 'ok' ? weather.value.attribution : null,
+				weather.status === 'ok' ? weather.value.marine?.attribution : null,
+				tide.value?.attribution,
+				sites.status === 'ok' && near ? sites.attribution : null
+			]}
+		/>
 	</div>
 
 	<!-- The warning stays in sight whatever the tab and however far it is read. -->
@@ -527,31 +639,6 @@
 		stroke-width: 2;
 		stroke-linecap: round;
 	}
-	.tabs {
-		display: grid;
-		grid-template-columns: repeat(5, minmax(0, 1fr));
-		gap: 2px;
-		padding: 0 10px 8px;
-		border-bottom: 1px solid var(--line);
-	}
-	.tabs button {
-		min-height: 40px;
-		padding: 4px 2px;
-		border: 0;
-		border-radius: var(--radius);
-		background: none;
-		color: var(--muted);
-		font: 600 14px/1.1 var(--font-body);
-		cursor: pointer;
-	}
-	.tabs button:hover {
-		color: var(--ink);
-	}
-	.tabs button[aria-selected='true'] {
-		background: var(--accent-soft);
-		color: var(--accent);
-		box-shadow: inset 0 -2px var(--accent);
-	}
 	.body {
 		flex: 1 1 auto;
 		min-height: 0;
@@ -573,12 +660,135 @@
 		margin: 4px 0 0;
 		font-size: 15px;
 	}
+	/* The four activities: a tile each, its top in the colour of the verdict (the word says it too). */
+	.acts {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 6px;
+	}
+	.act {
+		--vc: var(--sev-none);
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 2px;
+		padding: 7px 8px;
+		border: 1px solid var(--line);
+		border-top: 4px solid var(--vc);
+		border-radius: var(--radius);
+		background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+		color: inherit;
+		font: 12px/1.25 var(--font-body);
+		text-align: left;
+		cursor: pointer;
+	}
+	.act b {
+		font-size: 13px;
+	}
+	.act .vw {
+		font-weight: 600;
+	}
+	.act:hover {
+		border-color: var(--accent);
+		border-top-color: var(--vc);
+	}
+	.act[aria-pressed='true'] {
+		box-shadow: 0 0 0 2px var(--accent);
+	}
+	.act.v-good {
+		--vc: var(--sev-green);
+	}
+	.act.v-possible {
+		--vc: var(--sev-yellow);
+	}
+	.act.v-poor {
+		--vc: var(--sev-red);
+	}
 	.rose {
 		display: flex;
 		align-items: center;
 		gap: 14px;
 	}
-	.rose svg {
+	.score {
+		margin-left: auto;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 2px;
+		text-align: center;
+	}
+	.score svg {
+		width: 58px;
+		height: 58px;
+	}
+	.score-track,
+	.score-arc {
+		fill: none;
+		stroke-width: 5;
+	}
+	.score-track {
+		stroke: color-mix(in srgb, var(--ink) 14%, transparent);
+	}
+	.score-arc {
+		stroke: var(--accent);
+		stroke-linecap: round;
+	}
+	.score text {
+		font: 700 16px var(--font-body);
+		fill: var(--ink);
+		text-anchor: middle;
+	}
+	/* The figures of the hour: a tile each, the value large, what explains it small. */
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 6px;
+		margin: 0;
+	}
+	.tiles > div {
+		padding: 7px 10px;
+		border-radius: var(--radius);
+		background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+		border: 1px solid var(--line);
+		min-width: 0;
+	}
+	.tiles > div.wide {
+		grid-column: 1 / -1;
+	}
+	.tiles dt {
+		font-size: 11px;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--muted);
+	}
+	.tiles dd {
+		margin: 2px 0 0;
+		font-size: 14px;
+		font-variant-numeric: tabular-nums;
+	}
+	.tiles dd b {
+		font-size: 17px;
+		display: block;
+	}
+	.tiles dd small {
+		display: block;
+		color: var(--muted);
+		font-size: 12px;
+		line-height: 1.3;
+	}
+	.fold {
+		border-top: 1px solid var(--line);
+		padding-top: 8px;
+	}
+	.fold summary {
+		cursor: pointer;
+		font-weight: 600;
+		font-size: 14.5px;
+	}
+	.fold[open] summary {
+		margin-bottom: 8px;
+	}
+	.rose > svg {
 		flex: none;
 		width: 132px;
 		height: 132px;
@@ -588,7 +798,7 @@
 		stroke: var(--line);
 		stroke-width: 1.5;
 	}
-	.rose text {
+	.rose > svg text {
 		font: 600 10px var(--font-body);
 		fill: var(--muted);
 		text-anchor: middle;
@@ -668,7 +878,7 @@
 	}
 	.lead {
 		margin: 0;
-		font-size: 16px;
+		font-size: 15px;
 		line-height: 1.4;
 	}
 	/* The class of the water: a dot of the colour of its rank before its name. */
@@ -694,11 +904,6 @@
 	}
 	.q {
 		font-weight: 600;
-	}
-	@media (max-width: 420px) {
-		.tabs button {
-			font-size: 13px;
-		}
 	}
 	.chart {
 		min-width: 0;

@@ -240,7 +240,7 @@ test('the sea family says where to go in the side panel, pins the spots on the m
 	await pin.click();
 	const card = page.getByTestId('spot-bubble');
 	await expect(card).toBeVisible();
-	await expect(card.getByRole('tab', { name: 'Surf' })).toHaveAttribute('aria-selected', 'true');
+	await expect(card.getByRole('img', { name: /^Les 72 prochaines heures/ })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(card).toHaveCount(0);
 
