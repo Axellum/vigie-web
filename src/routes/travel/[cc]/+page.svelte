@@ -5,6 +5,8 @@
 	import Credits from '#lib/components/Credits.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import Time from '#lib/components/Time.svelte';
+	import SargassumScale from '#lib/components/SargassumScale.svelte';
+	import { communesNear, highestOf, islandParts, sargassumColour, sargassumText } from '#lib/sargassum.js';
 	import { countryName, t } from '#lib/i18n.js';
 	import {
 		inLanguage,
@@ -43,6 +45,9 @@
 	const comparison = $derived(detail?.comparison ?? null);
 	const health = $derived(detail?.health ?? null);
 	const linked = $derived(health ? health.agencies.filter((a) => !a.read) : []);
+	// Martinique only: the gases of the stranded sargassum, every commune of the bulletin, the highest first.
+	const sargassum = $derived(data.sargassum);
+	const sargassumCommunes = $derived(sargassum ? communesNear(sargassum, null) : []);
 
 	/** The level of an advice in the ministry's words, or Vigie's label of the FCDO's statuses (said to be ours). */
 	function words(a: AdviceLevel & { levelTexts: Record<string, string> }) {
@@ -55,6 +60,29 @@
 			? `${travel(lang, 'text')} (${travel(lang, 'textIn', { language: languageName(lang, text.language) })})`
 			: travel(lang, 'text');
 </script>
+
+{#snippet onTheSpot(value: NonNullable<typeof sargassum>)}
+	{@const parts = islandParts(lang, value, 'travel')}
+	<section class="compare split spot" data-testid="travel-sargassum">
+		<p><strong>{sargassumText(lang, 'travelTitle')}</strong></p>
+		<p>
+			{parts[0]}{#if parts[1]}<strong style:color={sargassumColour(highestOf(sargassumCommunes))}
+					>{parts[1]}</strong
+				>{/if}{parts[2]}
+		</p>
+		<ul class="communes">
+			{#each sargassumCommunes as c (c.code)}
+				<li><i style:background={sargassumColour(c.level)}></i>{c.name}</li>
+			{/each}
+		</ul>
+		<SargassumScale {lang} level={highestOf(sargassumCommunes)} />
+		<p class="muted small">
+			{sargassumText(lang, 'travelNote', { n: value.communes.reduce((n, c) => n + c.sites.length, 0) })}
+			<a href="/near">{sargassumText(lang, 'travelLink')}</a>.
+			{sargassumText(lang, 'elsewhere')}
+		</p>
+	</section>
+{/snippet}
 
 <Seo
 	title={travel(lang, 'countryTitle', { country: name })}
@@ -86,6 +114,10 @@
 				{/if}
 				<p class="muted small">{travel(lang, 'disagreementsNote')}</p>
 			</section>
+		{/if}
+
+		{#if sargassum}
+			{@render onTheSpot(sargassum)}
 		{/if}
 
 		{#if whole.length}
@@ -246,10 +278,12 @@
 				{/if}
 			</section>
 		{/if}
+	{:else if sargassum}
+		{@render onTheSpot(sargassum)}
 	{/if}
 
 	<p class="small"><a href="/travel">{travel(lang, 'allTravel')}</a></p>
-	<Credits {lang} credits={[detail?.attribution, health?.attribution]} />
+	<Credits {lang} credits={[detail?.attribution, health?.attribution, sargassum?.attribution]} />
 </div>
 
 <style>
@@ -274,6 +308,27 @@
 	}
 	.compare.split {
 		background: var(--accent-soft);
+	}
+	.spot .communes {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 14px;
+		margin: 4px 0 0;
+		padding: 0;
+		list-style: none;
+		font-size: 14px;
+	}
+	.spot .communes li {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		white-space: nowrap;
+	}
+	.spot .communes i {
+		display: block;
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
 	}
 	.compare p {
 		margin: 0;

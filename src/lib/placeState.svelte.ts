@@ -26,6 +26,7 @@ import { isCoveredAvalancheCountry, type AvalanchesResponse } from './avalanches
 import { isCoveredCatNatCountry, type CatNatResponse } from './catnat';
 import { climateShown, isCoveredClimateCountry, type ClimateResponse } from './climate';
 import { pollenPeaks, type PollensResponse } from './pollens';
+import { communesNear, inMartinique, type CommuneNear, type SargassumResponse } from './sargassum';
 import { cardOrder, wantsSea, type Profile } from './profiles';
 import { warningRow } from './rows';
 import { placeSentence, type OfficialState } from './sentence';
@@ -176,6 +177,20 @@ export class PlaceState {
 			: null
 	);
 	readonly pollenPeaks = $derived(this.pollens ? pollenPeaks(this.pollens) : []);
+	// The gases of the stranded sargassum (Madininair): one bulletin for the whole of Martinique, read only for a place there; the
+	// communes within the radius, the nearest first, worked out here.
+	sargassumState = $state<Loaded<SargassumResponse>>(null);
+	readonly sargassumCovered = $derived(this.place != null && inMartinique(this.place));
+	readonly sargassum = $derived(
+		this.sargassumCovered &&
+			this.sargassumState?.status === 'ok' &&
+			this.sargassumState.value?.status === 'available'
+			? this.sargassumState.value
+			: null
+	);
+	readonly sargassumNear = $derived<CommuneNear[]>(
+		this.sargassum && this.place ? communesNear(this.sargassum, this.place, this.radiusKm) : []
+	);
 	readonly catnatCovered = $derived(isCoveredCatNatCountry(this.country));
 	readonly catnat = $derived(
 		this.catnatCovered &&
@@ -282,6 +297,7 @@ export class PlaceState {
 		this.avalanches?.attribution ?? null,
 		this.climate?.attribution ?? null,
 		this.pollens?.attribution ?? null,
+		this.sargassum?.attribution ?? null,
 		this.skyCredit,
 		this.tide.value?.attribution ?? null,
 		this.nearestMeasured?.attribution ?? null,
@@ -348,6 +364,11 @@ export class PlaceState {
 		$effect(() => {
 			const at = this.cell;
 			untrack(() => this.tide.follow(at));
+		});
+
+		$effect(() => {
+			if (!this.sargassumCovered) return;
+			untrack(() => void this.#loadSargassum());
 		});
 
 		$effect(() => {
@@ -451,6 +472,23 @@ export class PlaceState {
 			if (this[field]?.key === key) this[field] = { key, status: 'ok', value };
 		} catch {
 			if (this[field]?.key === key) this[field] = { key, status: 'error' };
+		}
+	}
+
+	async #loadSargassum() {
+		// The same answer for every place of the island: read once, again after an error.
+		if (this.sargassumState && this.sargassumState.status !== 'error') return;
+		this.sargassumState = { key: 'martinique', status: 'loading' };
+		try {
+			const response = await fetch('/data/sargassum.json');
+			if (!response.ok) throw new Error(String(response.status));
+			this.sargassumState = {
+				key: 'martinique',
+				status: 'ok',
+				value: (await response.json()) as SargassumResponse
+			};
+		} catch {
+			this.sargassumState = { key: 'martinique', status: 'error' };
 		}
 	}
 

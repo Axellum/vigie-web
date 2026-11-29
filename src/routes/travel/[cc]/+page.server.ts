@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { ApiError, getTravelCountry } from '#lib/server/vigie.js';
+import { ApiError, getSargassum, getTravelCountry } from '#lib/server/vigie.js';
+import type { SargassumResponse } from '#lib/sargassum.js';
 import type { CountryDetail } from '#lib/travel.js';
 import type { PageServerLoad } from './$types';
 
@@ -29,6 +30,17 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	)
 		error(404, 'No travel advice for this code');
 
+	// Martinique: Madininair's bulletin of the gases of the stranded sargassum, for those who go there. Its absence hides it only.
+	let sargassum: SargassumResponse | null = null;
+	if (cc === 'MQ') {
+		try {
+			const answer = await getSargassum();
+			sargassum = answer.value?.status === 'available' ? answer.value : null;
+		} catch (e) {
+			if (!(e instanceof ApiError)) throw e;
+		}
+	}
+
 	setHeaders({ 'cache-control': 'public, max-age=300, s-maxage=600' });
-	return { cc, detail, apiDown };
+	return { cc, detail, apiDown, sargassum };
 };

@@ -13,6 +13,8 @@
 	--sev-yellow: #e2b400;
 	--sev-green: #3a9356;
 	--sev-none: #8a99a3;
+	/* The lowest of Madininair's five levels of the sargassum gases ($lib/sargassum): a quiet green. */
+	--sargassum-1: #a9cdb4;
 	/* Active fires seen by satellite: not a warning level, so not one of the level colours. */
 	--fire: #d63d12;
 	--map-land: #f4f3ee;
@@ -69,6 +71,7 @@
 		--sev-yellow: #f3cc35;
 		--sev-green: #58c178;
 		--sev-none: #6d7f8a;
+		--sargassum-1: #2f6b48;
 		--fire: #ff6a3d;
 		--map-land: #1b2a33;
 		--map-water: #0a141b;
@@ -112,6 +115,7 @@
 	--sev-yellow: #f3cc35;
 	--sev-green: #58c178;
 	--sev-none: #6d7f8a;
+	--sargassum-1: #2f6b48;
 	--fire: #ff6a3d;
 	--map-land: #1b2a33;
 	--map-water: #0a141b;
