@@ -35,8 +35,9 @@ export function placeFormat(lang: Lang, units: Units = DEFAULT_UNITS) {
 				? '–'
 				: `${number(lang, temperature(c, units.temperature), digits)} ${temperatureLabel(units.temperature)}`,
 		/** The figure of a temperature given in °C, without its unit: for "14° / 20°". */
+		// A value that rounds to zero is written 0, never "-0".
 		deg: (c: number | null | undefined, digits = 0) =>
-			c == null ? '–' : number(lang, temperature(c, units.temperature), digits),
+			c == null ? '–' : number(lang, Number(temperature(c, units.temperature).toFixed(digits)) || 0, digits),
 		/** A wind or a current given in km/h: "11 km/h", "6 nœuds". */
 		wind: (kmh: number | null | undefined, digits = 0) =>
 			kmh == null ? '–' : `${number(lang, speed(kmh, units.wind), digits)} ${speedLabel(lang, units.wind)}`,

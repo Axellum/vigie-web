@@ -140,6 +140,16 @@ test('"here" puts the map on a place of the address, its cards in short beside i
 	await expect(panel.locator('.said')).not.toBeEmpty();
 	await expect(panel.locator('.near-card').first()).toBeVisible();
 	await expect(panel.getByRole('heading', { name: 'Vigilances officielles' })).toBeVisible();
+	// The weather drawn as a dashboard: the temperature in large, a tile for the wind and the air; its subjects no longer have a
+	// card of their own. The recorded days are in the past by now, so the row of the next days is rightly left out.
+	const board = panel.getByTestId('here-board');
+	await expect(board.locator('.hero .t')).toHaveText(/^-?\d+°$/, { timeout: 15_000 });
+	await expect(board.getByRole('heading', { name: 'Vent' })).toBeVisible();
+	await expect(board.getByRole('heading', { name: 'Air' })).toBeVisible();
+	await expect(board.locator('.days li')).toHaveCount(0);
+	await expect(panel.locator('.near-card').getByRole('heading', { name: 'Météo', exact: true })).toHaveCount(
+		0
+	);
 	await expect(panel.getByRole('link', { name: 'Tout voir pour ce lieu' })).toHaveAttribute(
 		'href',
 		'/near#42.306,9.15,50'

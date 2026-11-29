@@ -1205,6 +1205,19 @@ const fr = {
 	'fireRadar.lt12': '6 à 12 h',
 	'fireRadar.lt24': '12 à 24 h',
 	'fireRadar.size': 'taille = puissance',
+	'board.feels': 'ressenti {t}°',
+	'board.humidity': 'humidité {v} %',
+	'board.today': 'aujourd’hui {lo}° / {hi}°',
+	'board.rainHour': 'Pluie dans l’heure · pas de {min} min',
+	'board.rainHalfHour': 'Pluie dans la demi-heure · pas de {min} min',
+	'board.peak': 'jusqu’à {v}',
+	'board.wind': 'Vent',
+	'board.gusts': 'rafales {v}',
+	'board.swellFrom': 'houle de {dir}',
+	'board.wavesFrom': 'vagues de {dir}',
+	'board.water': 'eau {t}',
+	'board.pressure': 'Pression',
+	'board.days': 'Les jours qui viennent',
 	updated: 'Mis à jour {time}'
 } as const;
 
@@ -2374,6 +2387,19 @@ const en: Record<Key, string> = {
 	'fireRadar.lt12': '6 to 12 h',
 	'fireRadar.lt24': '12 to 24 h',
 	'fireRadar.size': 'size = power',
+	'board.feels': 'feels like {t}°',
+	'board.humidity': 'humidity {v} %',
+	'board.today': 'today {lo}° / {hi}°',
+	'board.rainHour': 'Rain within the hour · {min}-minute steps',
+	'board.rainHalfHour': 'Rain within the half hour · {min}-minute steps',
+	'board.peak': 'up to {v}',
+	'board.wind': 'Wind',
+	'board.gusts': 'gusts {v}',
+	'board.swellFrom': 'swell from {dir}',
+	'board.wavesFrom': 'waves from {dir}',
+	'board.water': 'water {t}',
+	'board.pressure': 'Pressure',
+	'board.days': 'The next days',
 	updated: 'Updated {time}'
 };
 

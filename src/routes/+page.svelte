@@ -1295,7 +1295,13 @@
 		{:else if hereOn}
 			<section class="block">
 				{#if herePlace}
-					<HerePanel state={hereState} name={hereName ?? hereTown} radiusKm={HERE_KM} onback={leaveHere} />
+					<HerePanel
+						state={hereState}
+						name={hereName ?? hereTown}
+						radiusKm={HERE_KM}
+						{dark}
+						onback={leaveHere}
+					/>
 				{:else}
 					<p class="eyebrow">{tr('here.eyebrow')}</p>
 					<p class="muted">
