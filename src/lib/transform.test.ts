@@ -174,9 +174,33 @@ describe('pointFromApi', () => {
 					{ kind: 'snow', first_at_utc: 1795000000 },
 					{ kind: 'unknown', first_at_utc: 1795000900 }
 				],
+				steps: [
+					{
+						time_utc: 1794990600,
+						wind_gust_kmh: 41,
+						hail_kg_m2: 0,
+						visibility_m: 20000,
+						precipitation: 'rain',
+						rain_mm: 0.4
+					},
+					{
+						time_utc: 1794989700,
+						wind_gust_kmh: 38,
+						hail_kg_m2: 0,
+						visibility_m: 20000,
+						precipitation: 'none',
+						rain_mm: 0
+					},
+					{ wind_gust_kmh: 99 }
+				],
 				attribution: 'Weather data by Météo-France (AROME-PI)'
 			}
 		});
+		// The steps of 15 minutes, soonest first; one without its time is left out.
+		expect(withLevels.shortTerm?.steps?.map((p) => [p.t, p.gustKmh, p.rainMm])).toEqual([
+			[1794989700, 38, 0],
+			[1794990600, 41, 0.4]
+		]);
 		expect(withLevels.shortTerm?.gust).toEqual({ level: 'strong', maxKmh: 74, at: 1794996000 });
 		expect(withLevels.shortTerm?.hail.level).toBe('none');
 		expect(withLevels.shortTerm?.visibility.level).toBe('none'); // a level the page does not know is no signal

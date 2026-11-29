@@ -153,6 +153,18 @@ export interface Provider {
 }
 
 /** What PE-AROME gives for the three hours that end at `to`; a percentage the API did not give is null. */
+/** One step of 15 minutes of Météo-France's AROME-PI model (`/v1/point` `short_term.steps`). */
+export interface ShortTermStep {
+	/** The end of the step, epoch seconds (UTC). */
+	t: number;
+	rainMm: number | null;
+	gustKmh: number | null;
+	visibilityM: number | null;
+	hailKgM2: number | null;
+	/** `none`, `rain`, `snow`, `freezing`, `hail`... as the API names it. */
+	precipitation: string | null;
+}
+
 export interface EnsembleWindow {
 	to: number;
 	rain1Pct: number | null;
@@ -269,6 +281,11 @@ export interface PointWeather {
 		visibility: { level: 'none' | 'reduced' | 'very_reduced'; minM: number | null; at: number | null };
 		/** The kinds of precipitation of the steps that are not rain (`snow`, `freezing`, `hail`...), in order. */
 		precipitation: { kind: string; first: number | null }[];
+		/**
+		 * The model's steps of 15 minutes, soonest first: the rain of each step, the gusts, the visibility and the hail. Absent
+		 * from an older answer.
+		 */
+		steps?: ShortTermStep[];
 		attribution: string | null;
 	} | null;
 	/**

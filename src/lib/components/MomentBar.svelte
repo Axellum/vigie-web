@@ -10,8 +10,9 @@
 		lang,
 		choices,
 		now,
+		inline = false,
 		selected = $bindable(0)
-	}: { lang: Lang; choices: Moment[]; now: number; selected?: number } = $props();
+	}: { lang: Lang; choices: Moment[]; now: number; inline?: boolean; selected?: number } = $props();
 	const tr = $derived(translator(lang));
 
 	// The visitor's clock: the hours of the bar are those of the person looking.
@@ -27,7 +28,7 @@
 	}
 </script>
 
-<div class="moments" role="group" aria-label={tr('towns.moment')} data-testid="town-moments">
+<div class="moments" class:inline role="group" aria-label={tr('towns.moment')} data-testid="town-moments">
 	<span class="lab" aria-hidden="true">{tr('towns.moment')}</span>
 	{#each choices as m, i (i)}
 		<button type="button" aria-pressed={selected === i} onclick={() => (selected = i)}>{label(m)}</button>
@@ -52,6 +53,16 @@
 		border-radius: 12px;
 		box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
 		scrollbar-width: none;
+	}
+	/* In the bar of the forecasts (`TimeLoupe`): a row of its head, not a card of its own. */
+	.moments.inline {
+		position: static;
+		min-width: 0;
+		max-width: none;
+		padding: 0;
+		background: none;
+		border: 0;
+		box-shadow: none;
 	}
 	.lab {
 		flex: none;
@@ -85,7 +96,7 @@
 		}
 	}
 	@media (max-width: 520px) {
-		.moments {
+		.moments:not(.inline) {
 			bottom: 54px;
 		}
 	}
