@@ -212,6 +212,28 @@ with the debug key), so that a phone's own app and its choices stay as they are.
 fr.auxfilsdesidees.vigie.bench/fr.auxfilsdesidees.vigie.MainActivity` gives the cold start; `adb logcat -s VigieMap`
 how long the map took, from its screen to its style, its first frame, its pins and its last tile (`ui/map/MapTiming.kt`).
 
+The release and the benchmark builds are shrunk and optimized by R8 (`isMinifyEnabled`; the app's own keep rules in
+`app/proguard-rules.pro`, the libraries bring theirs); the CI builds the release to check that R8 still passes. The
+bundle sent to Google Play carries R8's mapping file, which Play uses to read a crash's stack trace.
+
+The app carries a baseline profile (`app/src/main/baseline-prof.txt`): the classes and methods of its start, of the
+first place chosen and of the sea map, which the phone compiles ahead of time when it installs the app (Google Play
+uses it, `androidx.profileinstaller` installs it otherwise). It is written on a phone with Android 13 or newer by the
+`baselineprofile/` module, against the `profiling` build (the benchmark build without R8, so that the profile names the
+code as written; R8 renames it in the release's profile). The module installs and uninstalls that build only, and
+chooses Carnac as the first place:
+
+```sh
+./gradlew :baselineprofile:connectedProfilingAndroidTest
+cp baselineprofile/build/outputs/connected_android_test_additional_output/profiling/connected/*/BaselineProfileGenerator_startPlaceAndSeaMap-baseline-prof.txt app/src/main/baseline-prof.txt
+```
+
+To see its effect on a phone after `adb install`: start the app once, then
+`adb shell cmd package compile -f -m speed-profile fr.auxfilsdesidees.vigie.bench` (what the phone does when idle);
+`adb shell cmd package compile --reset fr.auxfilsdesidees.vigie.bench` goes back to the app without it.
+
+Write it again when the start or the map change much; an old profile still works, it only covers less.
+
 ### Notifications need a Firebase config
 
 The notifications go through a Firebase project, whose config file (`google-services.json`) is not in the repository.
@@ -301,6 +323,8 @@ Firebase config above, or the app sent has no bell.
 | `data/Nearby.kt` | the beaches and ski areas around a place, the avalanche bulletin, the tide and the bathing water of a beach; their reader, its copies and its share of `/v1/point`; the beaches and areas kept (tested on the JVM) |
 | `ui/NearbyViewModel.kt` | the reads of Plages and Pistes: the copy first, then the network when it is older than asked; the stars |
 | `ui/NearbyTab.kt` | what the fourth tab is at a place, and the Plages and Pistes pages: their chips and what each asks |
+| `app/src/main/baseline-prof.txt` | the baseline profile, written by `baselineprofile/` (never by hand) |
+| `app/proguard-rules.pro` | the app's own keep rules for R8 |
 | `data/Http.kt` | the app's HTTP client: one pool of connections, a disk cache that follows the server's `Cache-Control`; MapLibre's, without it |
 | `data/BundledMap.kt` | the base maps the app carries (`assets/map/`) and MapLibre's HTTP client that answers from them (tested on the JVM) |
 | `data/MapCopies.kt` | the sea map's last answers kept on the phone: the spots' verdicts and figures, the towns' weather (tested on the JVM) |

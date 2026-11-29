@@ -91,7 +91,10 @@ android {
   buildTypes {
     release {
       signingConfig = signingConfigs.findByName("upload")
-      isMinifyEnabled = false
+      // R8 shrinks and optimizes the code (and drops the resources nothing uses): a smaller app that starts faster. The
+      // libraries bring their own keep rules; the app's are in proguard-rules.pro.
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
     // The release build that installs beside the app (`fr.auxfilsdesidees.vigie.bench`), signed with the debug key: to
@@ -103,7 +106,16 @@ android {
       signingConfig = signingConfigs.getByName("debug")
       matchingFallbacks += listOf("release")
     }
+    // The benchmark build without R8, for the baseline profile's generator (baselineprofile/): the profile names the
+    // classes and methods as written, and R8 renames them in the profile of the release.
+    create("profiling") {
+      initWith(getByName("benchmark"))
+      isMinifyEnabled = false
+      isShrinkResources = false
+    }
   }
+  // The benchmark and profiling builds may be profiled from the shell (src/benchmark/AndroidManifest.xml).
+  sourceSets.getByName("profiling").manifest.srcFile("src/benchmark/AndroidManifest.xml")
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
@@ -186,4 +198,6 @@ dependencies {
   implementation(libs.maplibre.android)
   // MapLibre's HTTP client, given the base maps the app carries (data/BundledMap.kt)
   implementation(libs.okhttp)
+  // Installs the baseline profile (src/main/baseline-prof.txt) when the app does not come from Google Play
+  implementation(libs.androidx.profileinstaller)
 }
