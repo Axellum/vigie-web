@@ -72,6 +72,8 @@ export class SeaFamily {
 		seaPins(this.lang, this.rows, this.surf, this.active, this.choice.unit, this.choice.beachWind)
 	);
 	readonly dots = $derived<FeatureCollection>(pinFeatures(this.pins));
+	/** The current hour of each spot the surf overview has (the figures of the board's cards). */
+	readonly surfById = $derived<Map<string, SurfSpotNow>>(new Map((this.surf ?? []).map((s) => [s.id, s])));
 	/** What the map shows: the spots near the place (with the place), else every spot. */
 	readonly frame = $derived.by((): Box | null => {
 		const at = this.at;

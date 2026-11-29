@@ -62,12 +62,16 @@ test('every pin says its spot, its verdict and the figures of the hour, and the 
 			'aria-label',
 			spot.now.tide.trend === 'rising' ? /marée montante$/ : /marée descendante$/
 		);
+		// Bordered with the colour of its verdict, the swell's arrow inside when the recording says where it comes from.
+		await expect(pin).toHaveClass(/\bv-(good|possible|poor|none)\b/);
+		await expect(pin.locator('svg.sw')).toHaveCount(spot.now.swell.from_deg == null ? 0 : 1);
 	}
 	// The kite: the wind instead, in km/h until the visitor chooses knots, with its direction.
 	await page.getByRole('navigation', { name: 'Mon activité' }).getByRole('link', { name: /^Kite/ }).click();
 	await expect(page).toHaveURL(/\/sea\/kite$/);
 	await expect(pins.first()).toContainText(/\d+ km\/h/);
 	await expect(pins.first().locator('svg.wd')).toHaveCount(1);
+	await expect(pins.first().locator('svg.sw')).toHaveCount(0);
 	expect(errors).toEqual([]);
 });
 

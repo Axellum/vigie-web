@@ -27,7 +27,7 @@
 	import { answerText } from '#lib/sea/answer.js';
 	import { buoysText } from '#lib/sea/buoys.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
-	import { BAND, pinFeatures, seaPins, windIsTheFigure } from '#lib/sea/map.js';
+	import { pinFeatures, seaPins, verdictClass, windIsTheFigure } from '#lib/sea/map.js';
 	import { answerOf, NEAR_KM, rankSpots, SLUGS } from '#lib/sea/overview.js';
 	import SeaSettings from '#lib/sea/SeaSettings.svelte';
 	import SeaSpotRow from '#lib/sea/SeaSpotRow.svelte';
@@ -426,9 +426,9 @@
 							<p class="muted small">{t('layers.spotsLegend')}</p>
 							<ul class="legend">
 								{#each ['good', 'possible', 'poor'] as const as v (v)}
-									<li><span class="swatch surf-q{BAND[v]}"></span>{word(v)}</li>
+									<li><span class="swatch {verdictClass(v)}"></span>{word(v)}</li>
 								{/each}
-								<li><span class="swatch surf-qn"></span>{word(null)}</li>
+								<li><span class="swatch {verdictClass(null)}"></span>{word(null)}</li>
 							</ul>
 						{:else if family === 'wind'}
 							<p class="small">{t('layers.windDesc')}</p>
@@ -852,5 +852,20 @@
 		border-radius: 50%;
 		flex: none;
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent);
+	}
+	/* The colours of the pins' verdicts (MapView's `.vigie-pin`). */
+	.swatch.v-good {
+		background: var(--sev-green);
+	}
+	.swatch.v-possible {
+		background: var(--sev-yellow);
+	}
+	.swatch.v-poor {
+		background: var(--sev-red);
+	}
+	.swatch.v-none {
+		background: transparent;
+		border: 1px dashed var(--muted);
+		box-shadow: none;
 	}
 </style>
