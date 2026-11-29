@@ -1,78 +1,223 @@
-// Keeps the site's own files so that it opens without a network; data and pages always come from the
-// network first (an alert site must not show old alerts as current), with the last copy as a fallback.
+// Keeps the site's own files and the base map so that a second visit, and a visit without a network, shows something
+// at once. Pages come from the network first (an alert site must not show old alerts as current), with the last copy in
+// the same language as a fallback; data is served from its copy only as long as its own Cache-Control allows. How each
+// request is answered is decided in src/lib/swRoutes.ts, where it is tested.
 import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { self as sw } from '$app/service-worker';
-import { fromKeptCopy, isDataImage, MAX_IMAGES, trimCache } from '#lib/swCache.js';
+import { asLang, type Lang } from '#lib/i18n.js';
+import { isDataImage, MAX_IMAGES, trimCache } from '#lib/swCache.js';
+import {
+	cacheNames,
+	cachesToDelete,
+	dataStrategy,
+	KEPT_AT,
+	langOf,
+	MAX_BASEMAP,
+	MAX_DATA,
+	MAX_PAGES,
+	mayKeep,
+	routeOf
+} from '#lib/swRoutes.js';
 
-const CACHE = `vigie-${version}`;
-// The images of the data (map tiles and layers), kept apart and bounded: see src/lib/swCache.ts.
-const IMAGES = `vigie-images-${version}`;
-// One image put and trimmed at a time, so that two trims never delete the same entries twice.
-let keeping: Promise<unknown> = Promise.resolve();
+const NAMES = cacheNames(version);
 // The manifest's paths are relative to the site's base: made absolute here, as `fetch` compares them.
 const ASSETS = [...immutable, ...assets].map(({ path }) => new URL(path, sw.location.href).pathname);
+// The language of the site's last answer (its Content-Language), kept across restarts of the worker in NAMES.meta.
+const LANG_KEY = '/__vigie-sw/lang';
+let lastLang: string | null = null;
+
+// One put and trim at a time per cache, so that two trims never delete the same entries twice.
+const queues = new Map<string, Promise<unknown>>();
+function keep(event: FetchEvent, name: string, request: Request, response: Response, max: number): void {
+	let copy: Response;
+	try {
+		const headers = new Headers(response.headers);
+		headers.set(KEPT_AT, String(Date.now()));
+		// An answer without a body (a 204: no tide at this point) cannot be made again with one, even an empty one.
+		const body = [204, 205, 304].includes(response.status) ? null : response.body;
+		copy = new Response(body, { status: response.status, statusText: response.statusText, headers });
+	} catch {
+		return; // not kept; the answer itself goes on
+	}
+	const done = (queues.get(name) ?? Promise.resolve())
+		.then(async () => {
+			const cache = await caches.open(name);
+			await cache.put(request, copy);
+			await trimCache(cache, max);
+		})
+		.catch(() => {});
+	queues.set(name, done);
+	// Keeps the worker alive until the copy is put; never fails the answer.
+	try {
+		event.waitUntil(done);
+	} catch {
+		// the event has ended: the put still goes on while the worker runs
+	}
+}
+
+async function readLang(): Promise<string | null> {
+	if (lastLang) return lastLang;
+	const hit = await (await caches.open(NAMES.meta)).match(LANG_KEY);
+	lastLang = hit ? await hit.text() : null;
+	return lastLang;
+}
+
+/** Notes the language of an answer of the site, and returns it if it is one the site speaks. */
+function noteLang(event: FetchEvent, response: Response): Lang | null {
+	const lang = asLang(response.headers.get('content-language'));
+	if (lang && lang !== lastLang) {
+		lastLang = lang;
+		const put = caches
+			.open(NAMES.meta)
+			.then((c) => c.put(LANG_KEY, new Response(lang)))
+			.catch(() => {});
+		try {
+			event.waitUntil(put);
+		} catch {
+			// the event has ended: the put still goes on while the worker runs
+		}
+	}
+	return lang;
+}
+
+/** The answer of the network for a navigation: the one the browser started with the worker, when it did. */
+async function network(event: FetchEvent): Promise<Response> {
+	if (event.request.mode === 'navigate') {
+		const preloaded = (await event.preloadResponse) as Response | undefined;
+		if (preloaded) return preloaded;
+	}
+	return fetch(event.request);
+}
+
+/** The copy of a page or of data in the language the visit is in; none if that language is not known yet. */
+async function copyOf(request: Request, url: URL, kind: 'pages' | 'data'): Promise<Response | undefined> {
+	const lang = langOf(url, await readLang());
+	if (!lang) return undefined;
+	const cache = await caches.open(NAMES[kind](lang));
+	// The copies are kept by language already: the Vary of the site (Accept-Language, Cookie) has nothing left to tell.
+	return cache.match(request, { ignoreVary: true });
+}
+
+/** The network first; its answer kept in the language it is in; the copy in the visit's language without a network. */
+async function networkFirst(event: FetchEvent, url: URL, kind: 'pages' | 'data'): Promise<Response> {
+	try {
+		const response = await network(event);
+		const lang = noteLang(event, response);
+		if (lang && mayKeep(response.status, response.headers.get('cache-control'))) {
+			keep(
+				event,
+				NAMES[kind](lang),
+				event.request,
+				response.clone(),
+				kind === 'pages' ? MAX_PAGES : MAX_DATA
+			);
+		}
+		return response;
+	} catch {
+		return (await copyOf(event.request, url, kind)) ?? Response.error();
+	}
+}
+
+async function data(event: FetchEvent, url: URL): Promise<Response> {
+	const copy = await copyOf(event.request, url, 'data');
+	const strategy = dataStrategy(copy?.headers ?? null, Date.now(), event.request.cache);
+	if (copy && strategy === 'copy') return copy;
+	if (copy && strategy === 'copy-then-refresh') {
+		event.waitUntil(networkFirst(event, url, 'data').catch(() => {}));
+		return copy;
+	}
+	return networkFirst(event, url, 'data');
+}
+
+/** A file of the base map: the copy kept, else the network (an answer of another site only if it may be read: CORS). */
+async function basemap(event: FetchEvent): Promise<Response> {
+	const cache = await caches.open(NAMES.basemap);
+	const hit = await cache.match(event.request, { ignoreVary: true });
+	if (hit) return hit;
+	const response = await fetch(event.request);
+	if (response.type !== 'opaque' && mayKeep(response.status, response.headers.get('cache-control'))) {
+		keep(event, NAMES.basemap, event.request, response.clone(), MAX_BASEMAP);
+	}
+	return response;
+}
+
+/** An image of the data (a tile or a picture of a layer): the network first, kept apart and bounded (swCache.ts). */
+async function image(event: FetchEvent, url: URL): Promise<Response> {
+	try {
+		const response = await fetch(event.request);
+		if (
+			mayKeep(response.status, response.headers.get('cache-control')) &&
+			isDataImage(url.pathname, response.headers.get('content-type'))
+		) {
+			keep(event, NAMES.images, event.request, response.clone(), MAX_IMAGES);
+		}
+		return response;
+	} catch {
+		return (await (await caches.open(NAMES.images)).match(event.request)) ?? Response.error();
+	}
+}
+
+/** Another file of the site: the network first; without it, the copy kept at install if there is one. */
+async function other(event: FetchEvent, url: URL): Promise<Response> {
+	try {
+		return await fetch(event.request);
+	} catch {
+		// A file of the site asked for with a query (see fromKeptCopy): without a network, the copy kept.
+		return (ASSETS.includes(url.pathname) ? await shellCopy(url.pathname) : undefined) ?? Response.error();
+	}
+}
+
+/** A file of the site from this version's copy, else from the version before's (a page opened with it may need it). */
+async function shellCopy(path: string): Promise<Response | undefined> {
+	return (await (await caches.open(NAMES.shell)).match(path)) ?? (await caches.match(path));
+}
 
 sw.addEventListener('install', (event) => {
-	event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));
+	// The new worker takes over at once (see activate): a page left open, such as the widget of the Windows app, would
+	// otherwise keep the previous one for as long as it stays open.
+	event.waitUntil(
+		caches
+			.open(NAMES.shell)
+			.then((cache) => cache.addAll(ASSETS))
+			.then(() => sw.skipWaiting())
+	);
 });
 
 sw.addEventListener('activate', (event) => {
 	event.waitUntil(
-		caches.keys().then(async (keys) => {
-			for (const key of keys) if (key !== CACHE && key !== IMAGES) await caches.delete(key);
-		})
+		(async () => {
+			for (const key of cachesToDelete(await caches.keys(), version)) await caches.delete(key);
+			// The browser asks for a page while the worker starts, rather than after.
+			await sw.registration.navigationPreload?.enable().catch(() => {});
+			await sw.clients.claim();
+		})()
 	);
 });
 
 sw.addEventListener('fetch', (event) => {
 	const request = event.request;
-	if (request.method !== 'GET') return;
 	const url = new URL(request.url);
-	if (url.origin !== sw.location.origin) return; // the base map is not cached here
-	if (fromKeptCopy(url, ASSETS)) {
-		event.respondWith(caches.match(url.pathname).then((hit) => hit ?? fetch(request)));
+	const route = routeOf(request, url, sw.location.origin, ASSETS);
+	if (route === 'skip') {
+		// A page that is not kept (an account) still gets the answer the browser asked for while the worker started. A form
+		// sent (a POST) is left to the browser, as before.
+		if (request.mode === 'navigate' && request.method === 'GET') event.respondWith(network(event));
 		return;
 	}
-	event.respondWith(
-		fetch(request)
-			.then((response) => {
-				// A private page (an account) is never kept: the device may be shared.
-				const priv = /no-store|private/.test(response.headers.get('cache-control') ?? '');
-				if (response.ok && !priv && isDataImage(url.pathname, response.headers.get('content-type'))) {
-					const copy = response.clone();
-					keeping = keeping
-						.then(async () => {
-							const cache = await caches.open(IMAGES);
-							await cache.put(request, copy);
-							await trimCache(cache, MAX_IMAGES);
-						})
-						.catch(() => {});
-					// Keeps the worker alive until the image is put; never fails the answer (the catch below would serve
-					// the last copy instead of this one).
-					try {
-						event.waitUntil(keeping);
-					} catch {
-						// the event has ended: the put still goes on while the worker runs
-					}
-				} else if (
-					response.ok &&
-					!priv &&
-					(request.mode === 'navigate' || url.pathname.startsWith('/data/'))
-				) {
-					const copy = response.clone();
-					caches.open(CACHE).then((cache) => cache.put(request, copy));
-				}
-				return response;
-			})
-			.catch(
-				async () =>
-					(await caches.match(request)) ??
-					// A file of the site asked for with a query (see fromKeptCopy): without a network, the copy kept.
-					(ASSETS.includes(url.pathname) ? await caches.match(url.pathname) : undefined) ??
-					Response.error()
-			)
-	);
+	if (route === 'shell') {
+		event.respondWith(shellCopy(url.pathname).then((hit) => hit ?? fetch(request)));
+	} else if (route === 'basemap') {
+		event.respondWith(basemap(event));
+	} else if (route === 'data') {
+		event.respondWith(data(event, url));
+	} else if (route === 'page') {
+		event.respondWith(networkFirst(event, url, 'pages'));
+	} else if (route === 'image') {
+		event.respondWith(image(event, url));
+	} else {
+		event.respondWith(other(event, url));
+	}
 });
 
 // A notification of an account's zones (see src/lib/server/push.ts). The message is the server's JSON:

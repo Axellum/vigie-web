@@ -93,6 +93,17 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   links to a page (only the hash of the secret is kept). `src/lib/pageConfig.ts` and `src/lib/myPlaces.ts` validate what
   a browser sends; the database repeats the limits, so that a bug cannot store a home to the street or a page the site
   cannot show. The visitor's position is not in this data unless the person saves it as a place.
+- **Service worker** (`src/service-worker/index.ts`; how each request is answered is in `src/lib/swRoutes.ts`, tested).
+  It keeps the site's own files at its install, and the files of the base map whose address changes with their content
+  (OpenFreeMap's tiles of a planet, glyphs, sprites and relief; under `/data/basemap/`, anything but a style) from one
+  version of the site to the next, 400 at most. Pages come from the network first, the last copy being shown without a
+  network; `/data/*` is answered from its copy only as long as the answer's own `Cache-Control` allows a cache
+  (`max-age`, then `stale-while-revalidate` while the next one is fetched), so never older than the browser's own cache
+  could serve it. Pages and data are kept by the language they were made in (`Content-Language`, set by
+  `src/hooks.server.ts`) and looked for in the language of the visit (`?lang`, else the site's last answer): a copy in
+  one language never stands in for the other. Nothing of an account, its sign-in, its invitations or a private link is
+  kept, nor any answer marked `private` or `no-store`. A new version takes over at once and keeps the files of the version
+  before, so that a page left open (the widget of the Windows app) neither keeps the old worker nor breaks.
 - **Identifiers.** A hazard keeps the API's feature id. A warning's id is the identifier of the official
   message plus its area's first code: one CAP message often covers several areas, which the API returns as
   one warning each.

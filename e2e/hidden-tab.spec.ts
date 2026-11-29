@@ -4,6 +4,10 @@ import { expect, test, type Page } from '@playwright/test';
 // sends nothing; back on screen, the list is asked at once when it is older than a minute.
 const HAZARDS = '**/data/hazards.json';
 
+// What the page asks, counted by `page.route`: the site's service worker would answer it out of reach (and from its copy
+// within the answer's max-age), so it is blocked here.
+test.use({ serviceWorkers: 'block' });
+
 /** Make the page believe it is hidden (or visible again), as a browser does for a tab in the background. */
 async function setHidden(page: Page, hidden: boolean) {
 	await page.evaluate((h) => {
