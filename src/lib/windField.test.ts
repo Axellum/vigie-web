@@ -17,7 +17,7 @@ import {
 	type FieldGrid,
 	type FieldLevel
 } from './windField';
-import { nearestHour, parseWindFieldChoice } from './windFieldLayer.svelte';
+import { frameOf, nearestHour, parseWindFieldChoice } from './windFieldLayer.svelte';
 
 // A real answer of the API and its three images (e2e/fixtures/index.json says which): ARPEGE and AROME, 2026-11-22 00 UTC.
 const fixtures = join(import.meta.dirname, '..', '..', 'e2e', 'fixtures');
@@ -90,6 +90,7 @@ function synthetic(over: Partial<FieldLevel>, u: number[][], v: number[][], scal
 		scale,
 		minZoom: 3,
 		image: '/data/wind-field/europe/2026112200-2026112118.png',
+		frames: [],
 		...over
 	};
 	const rgba = new Uint8Array(width * height * 4);
@@ -124,6 +125,34 @@ describe('the answer of the API', () => {
 		expect(windFieldFromApi({ status: 'ok', levels: [] })?.status).toBe('unavailable');
 		expect(windFieldFromApi({ detail: 'Not Found' })).toBeNull();
 		expect(windFieldFromApi('<html>')).toBeNull();
+	});
+
+	it('reads the steps of each grid, the earliest first, and makes one of the hour for an API without them', () => {
+		const h = (n: number) => 1_795_305_600 + n * 3600;
+		expect(level('france').frames.map((f) => f.valid)).toEqual([h(0), h(1), h(2)]);
+		expect(level('world').frames.map((f) => f.valid)).toEqual([h(0), h(3)]);
+		expect(level('france').frames[1]).toEqual({
+			valid: h(1),
+			image: '/data/wind-field/france/2026112201-2026112118.png',
+			scale: 22
+		});
+		const old = fieldLevelFromApi({ ...answer.levels[2], frames: undefined })!;
+		expect(old.frames).toEqual([{ valid: h(0), image: old.image, scale: old.scale }]);
+		// A step whose image is not an address of the API is left out.
+		const odd = fieldLevelFromApi({
+			...answer.levels[2],
+			frames: [{ ...answer.levels[2].frames[1], image: '/v1/wind/field/france/../x.png' }]
+		})!;
+		expect(odd.frames.map((f) => f.valid)).toEqual([h(0)]);
+	});
+
+	it('chooses the step of each grid for an instant, none when no step is close enough', () => {
+		const h = (n: number) => 1_795_305_600 + n * 3600;
+		expect(frameOf(level('france'), h(1) + 600)?.valid).toBe(h(1));
+		expect(frameOf(level('world'), h(1) + 600)?.valid).toBe(h(0));
+		expect(frameOf(level('world'), h(2) + 600)?.valid).toBe(h(3));
+		expect(frameOf(level('france'), h(10))).toBeNull();
+		expect(frameOf(level('world'), h(10))).toBeNull();
 	});
 
 	it('leaves out a grid whose image address is not one of the API', () => {

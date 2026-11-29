@@ -161,13 +161,51 @@ test('the forecast rain shows the world around the Europe grid, and stays on the
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
+test('over France, close in, the ruler of time reaches the quarters of the AROME-PI nowcast', async ({
+	page
+}) => {
+	const errors = collectErrors(page);
+	// 10 minutes before the first quarter of the recorded nowcast (13:15 UTC): two notches of the ruler.
+	const firstQuarter = rainFixture.nowcast.frames[0].valid_utc as number;
+	await page.clock.install({ time: new Date((firstQuarter - 600) * 1000) });
+	const asked: string[] = [];
+	page.on('request', (r) => {
+		if (r.url().includes('/data/rain-field/')) asked.push(new URL(r.url()).pathname);
+	});
+	await open(page);
+	await openLayers(page, 'Pluie');
+	await page.getByTestId('rain-field-toggle').check();
+	// Over France from the nowcast's zoom (5): its quarters are on the ruler only where it is drawn.
+	await page.evaluate(() =>
+		(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
+			center: [2.5, 46.5],
+			zoom: 6
+		})
+	);
+	const slider = page.getByTestId('map-ruler').getByRole('slider');
+	await slider.focus();
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	await expect(page.getByTestId('rain-field-legend')).toContainText('pluie du quart d’heure', {
+		timeout: 15_000
+	});
+	await expect(page.getByTestId('rain-field-legend')).toContainText('AROME-PI');
+	await expect
+		.poll(() => asked.includes(`/data/rain-field/france_pi/${rainFixture.nowcast.frames[0].stamp}.png`), {
+			timeout: 15_000
+		})
+		.toBe(true);
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
 test('server proxy routes validate rain-field and PIAF nowcast requests cleanly', async ({ request }) => {
 	const rf = await request.get('/data/rain-field');
 	expect(rf.status()).toBe(200);
 	expect(rf.headers()['cache-control']).toMatch(/public, max-age=\d+/);
 	const rfBody = await rf.json();
 	expect(rfBody.status).toBe('ok');
-	expect(rfBody.levels).toHaveLength(3);
+	// The three models and the AROME-PI nowcast, as one more level.
+	expect(rfBody.levels.map((l: { id: string }) => l.id)).toEqual(['world', 'europe', 'france', 'france_pi']);
 
 	const validFrame = rainFixture.levels[0].frames[0];
 	const img = await request.get(`/data/rain-field/world/${validFrame.stamp}.png`);
@@ -179,6 +217,12 @@ test('server proxy routes validate rain-field and PIAF nowcast requests cleanly'
 	expect((await request.get('/data/rain-field/mars/2026112214-2026112206.png')).status()).toBe(404);
 	expect((await request.get('/data/rain-field/world/1999010100-1999010100.png')).status()).toBe(404);
 	expect((await request.get('/data/rain-field/world/latest.png')).status()).toBe(404);
+	// A quarter of the nowcast (its stamp has the minutes of its instant); one it does not list is not relayed.
+	const quarter = await request.get(`/data/rain-field/france_pi/${rainFixture.nowcast.frames[0].stamp}.png`);
+	expect(quarter.status()).toBe(200);
+	expect(quarter.headers()['content-type']).toBe('image/png');
+	expect((await request.get('/data/rain-field/france_pi/202611221310-2026112212.png')).status()).toBe(404);
+	expect((await request.get('/data/rain-field/france_pi/20261122131-2026112212.png')).status()).toBe(404);
 
 	// PIAF +1h nowcast proxy routes
 	const nc = await request.get('/data/radar/france/nowcast');

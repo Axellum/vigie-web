@@ -11,6 +11,7 @@ import {
 	imageCoordinates,
 	pickRainOverlay,
 	pickRainStack,
+	RAIN_FIELD_STAMP,
 	rainFieldFromApi,
 	rainPieces,
 	rainLevelFrom,
@@ -20,9 +21,34 @@ import { parseRainFieldChoice } from './rainFieldLayer.svelte';
 
 const fixture = JSON.parse(readFileSync(join(process.cwd(), 'e2e', 'fixtures', 'rain-field.json'), 'utf-8'));
 
+describe('the AROME-PI nowcast of the answer', () => {
+	it('is one more level, the finest, with a frame every quarter of an hour on this site', () => {
+		const field = rainFieldFromApi(fixture)!;
+		const pi = field.levels.find((l) => l.id === 'france_pi')!;
+		expect(pi.model).toBe('AROME-PI');
+		expect(pi.frames.map((f) => f.leadHours)).toEqual([0.25, 0.5, 0.75, 1]);
+		expect(pi.frames[0].url).toBe('/data/rain-field/france_pi/202611221315-2026112212.png');
+		expect(RAIN_FIELD_STAMP.test('202611221315-2026112212')).toBe(true);
+		expect(RAIN_FIELD_STAMP.test('2026112213151-2026112212')).toBe(false);
+		// Over France at zoom 6, the quarter is drawn by the nowcast; at the whole hour too, the finest.
+		const view: [number, number, number, number] = [-2, 44, 6, 49];
+		expect(pickRainStack(field, view, 6, 0.25, '').map((o) => o.level)).toEqual(['france_pi']);
+		expect(pickRainStack(field, view, 6, 1, '').at(-1)?.level).toBe('france_pi');
+		// Without the nowcast (an older API), the three grids as before.
+		expect(rainFieldFromApi({ ...fixture, nowcast: null })!.levels.map((l) => l.id)).toEqual([
+			'world',
+			'europe',
+			'france'
+		]);
+	});
+});
+
+// The three grids of the models, as before the nowcast (ADR 0041).
+const threeGrids = { ...fixture, nowcast: null };
+
 describe('rainField', () => {
 	it('parses the recorded rain-field payload and rewrites frame URLs to the site proxy', () => {
-		const rf = rainFieldFromApi(fixture);
+		const rf = rainFieldFromApi(threeGrids);
 		expect(rf?.status).toBe('ok');
 		expect(rf?.levels.map((l) => l.id)).toEqual(['world', 'europe', 'france']);
 		expect(availableLeadHours(rf)).toEqual([1, 2, 3, 6, 12, 24]);
@@ -41,7 +67,7 @@ describe('rainField', () => {
 	});
 
 	it('picks the finest level matching zoom and view, and clamps Mercator image corners', () => {
-		const rf = rainFieldFromApi(fixture);
+		const rf = rainFieldFromApi(threeGrids);
 		const world = pickRainOverlay(rf, [-170, -58, 190, 75], 1.4, 3, 'credit');
 		expect(world?.level.id).toBe('world');
 		expect(world?.frame.leadHours).toBe(3);
@@ -64,7 +90,7 @@ describe('rainField', () => {
 	});
 
 	it('stacks the levels a view needs, the coarsest first, down to the first one that holds the whole view', () => {
-		const rf = rainFieldFromApi(fixture);
+		const rf = rainFieldFromApi(threeGrids);
 		const ids = (view: [number, number, number, number], zoom: number, lead = 1) =>
 			pickRainStack(rf, view, zoom, lead, 'credit').map((l) => l.level);
 		// The world at a small zoom; the Europe grid does not reach it yet.
@@ -86,7 +112,7 @@ describe('rainField', () => {
 	});
 
 	it('leaves out a level that does not offer the lead time', () => {
-		const rf = rainFieldFromApi(fixture) as RainField;
+		const rf = rainFieldFromApi(threeGrids) as RainField;
 		const noEurope6 = {
 			...rf,
 			levels: rf.levels.map((l) =>

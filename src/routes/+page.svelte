@@ -428,10 +428,8 @@
 		untrack(() => moment.offer('rainField', times));
 	});
 	$effect(() => {
-		const valid = flow.valid;
-		untrack(() =>
-			valid === null ? moment.withdraw('flow') : moment.offer('flow', [valid], { stepS: 3600 })
-		);
+		const times = flow.times;
+		untrack(() => (times.length ? moment.offer('flow', times, { stepS: 3600 }) : moment.withdraw('flow')));
 	});
 	$effect(() => {
 		const latest = moment.isNow;
@@ -444,8 +442,8 @@
 		untrack(() => rainField.follow(frame?.t ?? null));
 	});
 	$effect(() => {
-		const shown = flow.valid === null || moment.frame('flow') !== null;
-		untrack(() => flow.follow(shown));
+		const t = moment.t;
+		untrack(() => flow.setTime(t));
 	});
 	$effect(() => {
 		const on = clouds.on;
@@ -1851,7 +1849,7 @@
 						{#if rainField.on && rainField.active}
 							<div class="rf-badge" role="status" data-testid="rain-field-badge">
 								<span class="eyebrow">
-									{tr('rainField.badge', {
+									{tr(rainField.quarter ? 'rainField.badgeQuarter' : 'rainField.badge', {
 										model: rainField.active.level.model,
 										lead: rainField.active.frame.leadHours,
 										time: windTime(lang, rainField.active.frame.validUtc)
@@ -2100,7 +2098,7 @@
 									<p class="muted small">{tr('rainField.ruled')}</p>
 								{:else if rainField.active && rainField.field}
 									<p class="muted small" data-testid="rain-field-legend">
-										{tr('rainField.legend', {
+										{tr(rainField.quarter ? 'rainField.legendQuarter' : 'rainField.legend', {
 											model: rainField.active.level.model,
 											time: windTime(lang, rainField.active.frame.validUtc),
 											lead: rainField.active.frame.leadHours
@@ -2125,14 +2123,12 @@
 									<p class="muted small">{tr('flow.off')}</p>
 								{:else if flow.field?.status === 'unavailable' || (flow.status === 'failed' && !flow.field)}
 									<p class="muted small">{tr('flow.failed')}</p>
-								{:else if flow.valid !== null && flow.none}
-									<p class="muted small" data-testid="flow-no-frame">
-										{tr('flow.noFrame', { time: windTime(lang, flow.valid) })}
-									</p>
+								{:else if flow.none}
+									<p class="muted small" data-testid="flow-no-frame">{tr('flow.noFrame')}</p>
 								{:else if flow.valid !== null}
 									<p class="muted small" data-testid="flow-legend">
 										{tr(
-											flow.field?.stale || flow.valid !== nearestHour(Date.now())
+											flow.field?.stale || (moment.isNow && flow.valid !== nearestHour(Date.now()))
 												? 'flow.legendOld'
 												: 'flow.legend',
 											{

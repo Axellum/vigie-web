@@ -1,7 +1,7 @@
 // The "Forecast rain (world)" layer of a map ($lib/rainField): off by default until the visitor turns it on.
 // Fetches `/data/rain-field` (cached 5 min on the server) and stacks the models (ARPEGE World, ARPEGE Europe, AROME France)
 // that reach the current zoom and view for the chosen lead time (+1 h .. +24 h); the legend names the finest of them.
-import type { Box } from './geo';
+import { boxesOverlap, type Box } from './geo';
 import {
 	availableLeadHours,
 	pickRainOverlay,
@@ -13,6 +13,8 @@ import {
 } from './rainField';
 
 export const RAIN_FIELD_KEY = 'vigie-rain-field';
+/** The leads a page offers as buttons: the API gives every hour to +48 h and every quarter to +6 h, too many to choose from. */
+const BUTTON_LEADS = [1, 2, 3, 6, 12, 24, 48];
 const REFRESH_MS = 600_000;
 const RETRY_MS = 60_000;
 
@@ -52,25 +54,42 @@ export class RainFieldLayer {
 	readonly leadHours = $derived.by(() => {
 		const list = this.leads;
 		if (list.length === 0) return this.#lead ?? 1;
-		return this.#lead !== null && list.includes(this.#lead) ? this.#lead : list[0];
+		// By default the first whole hour (+1 h), not a quarter of the nowcast.
+		return this.#lead !== null && list.includes(this.#lead)
+			? this.#lead
+			: (list.find((h) => Number.isInteger(h) && h > 0) ?? list[0]);
 	});
+
+	/** The leads of the buttons of a page that chooses them (the sea map): the usual whole hours the answer has. */
+	readonly buttonLeads = $derived(this.leads.filter((h) => BUTTON_LEADS.includes(h)));
 
 	setLead(hours: number) {
 		this.#lead = hours;
 	}
 
-	/** The ruler of time is on an instant the forecast has no image of: nothing is drawn. */
+	/** The ruler of time is on an instant the forecast has no image of (in this view): nothing is drawn. */
 	#none = $state(false);
 	get none() {
-		return this.#none;
+		return this.#none || (this.#on && this.field?.status === 'ok' && this.#stack.length === 0);
 	}
 
-	/** The instants of the images, one per lead (epoch seconds), for the ruler of time. */
+	/** The levels the view can show: the world always, a finer one from its zoom and over its box. */
+	#usable(level: RainFieldLevel): boolean {
+		if (level.id === 'world') return true;
+		const view = this.#view;
+		return view !== null && this.#zoom >= level.minZoom && boxesOverlap(view, level.bounds);
+	}
+
+	/**
+	 * The instants of the images (epoch seconds), one per lead, for the ruler of time: those of the levels the view can show, so
+	 * that the quarters of the nowcast are offered only where it is drawn (over France, from its zoom).
+	 */
 	readonly times = $derived.by(() => {
 		const at = new Map<number, number>();
 		for (const l of this.field?.levels ?? [])
-			for (const f of l.frames) if (!at.has(f.leadHours)) at.set(f.leadHours, f.validUtc);
-		return this.leads.map((h) => at.get(h)).filter((t): t is number => t !== undefined);
+			if (this.#usable(l))
+				for (const f of l.frames) if (!at.has(f.leadHours)) at.set(f.leadHours, f.validUtc);
+		return [...at.entries()].sort((a, b) => a[0] - b[0]).map(([, t]) => t);
 	});
 
 	/**
@@ -91,12 +110,17 @@ export class RainFieldLayer {
 		level: RainFieldLevel;
 		frame: RainFieldFrame;
 	} | null>(() => {
-		if (!this.#on || this.#none) return null;
+		if (!this.#on || this.none) return null;
 		return pickRainOverlay(this.field, this.#view, this.#zoom, this.leadHours, '');
 	});
 
+	/** The image shown is of the AROME-PI nowcast (a quarter of an hour), not of a model's hour. */
+	readonly quarter = $derived(this.active?.level.id === 'france_pi');
+
+	readonly #stack = $derived(pickRainStack(this.field, this.#view, this.#zoom, this.leadHours, ''));
+
 	onMap(credit: string): RainFieldOnMap[] | null {
-		if (!this.#on || this.#none) return null;
+		if (!this.#on || this.none) return null;
 		return pickRainStack(this.field, this.#view, this.#zoom, this.leadHours, credit);
 	}
 

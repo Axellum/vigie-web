@@ -193,10 +193,12 @@ const pointCache = new TtlCache(Date.now, 15_000, 2000);
 const pointAnswerCache = new TtlCache(Date.now, 15_000, 200);
 const fireCache = new TtlCache(Date.now, 15_000, 400);
 const tideCache = new TtlCache(Date.now, 15_000, 2000);
-// The images of the forecast wind: three an hour, about 600 kB together; the last two hours kept.
-const windFieldImages = new TtlCache(Date.now, 15_000, 6);
-// Forecast rain overlays (9-23 kB each): keep up to 96 recent level/stamp images in memory (about 2 MB at most).
-const rainFieldImages = new TtlCache(Date.now, 15_000, 96);
+// The images of the forecast wind: three a step, about 600 kB together (every hour to +48 h since ADR 0062 of the API); the steps
+// of the hours visitors look at are kept, a few hours of the three grids.
+const windFieldImages = new TtlCache(Date.now, 15_000, 48);
+// Forecast rain overlays (9-23 kB each): every hour to +48 h and every quarter of an hour to +6 h (ADR 0062 of the API); keep
+// up to 192 recent level/stamp images in memory (about 4 MB at most).
+const rainFieldImages = new TtlCache(Date.now, 15_000, 192);
 // The tiles of the map's rain layers (256x256 PNG; measured on 2026-11-25: radar 6 kB on average, 9 kB at most; PIAF the
 // same; observed rain 4 kB). A tile of an image never changes, and every visitor on the same area asks for the same ones:
 // one playing the radar over France asks for about 25 tiles a frame, that is 200 for its 8 frames and 450 for the 18 of

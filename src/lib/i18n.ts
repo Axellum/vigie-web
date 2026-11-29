@@ -1111,6 +1111,8 @@ const fr = {
 	'rainField.leads': 'Échéance de pluie prévue',
 	'rainField.legend': 'Prévision {model} pour {time} (+{lead} h), cumul sur 1 heure.',
 	'rainField.badge': 'Pluie prévue {model} +{lead} h · {time}',
+	'rainField.badgeQuarter': 'Pluie prévue {model} · {time}',
+	'rainField.legendQuarter': 'Prévision {model} pour {time}, pluie du quart d’heure en mm/h.',
 	'rainField.notRadar': 'Prévision, pas un radar. Ne remplace pas les vigilances officielles.',
 	'rainField.notRadarShort': 'Prévision, pas un radar.',
 	'rainField.credit': 'Pluie prévue : Météo-France (Licence Ouverte 2.0)',
@@ -1318,7 +1320,7 @@ const fr = {
 	'radar.noFrame': 'Pas d’image du radar à ce moment.',
 	'rainField.noFrame': 'Pas de carte de pluie prévue à ce moment.',
 	'rainField.ruled': 'Le moment se choisit sur la règle sous la carte.',
-	'flow.noFrame': 'Pas de vent prévu dessiné à ce moment : seulement pour {time}.'
+	'flow.noFrame': 'Pas de vent prévu à ce moment.'
 } as const;
 
 export type Key = keyof typeof fr;
@@ -2395,6 +2397,8 @@ const en: Record<Key, string> = {
 	'rainField.leads': 'Forecast rain lead time',
 	'rainField.legend': '{model} forecast for {time} (+{lead}h), 1-hour accumulation.',
 	'rainField.badge': 'Forecast rain {model} +{lead}h · {time}',
+	'rainField.badgeQuarter': 'Forecast rain {model} · {time}',
+	'rainField.legendQuarter': '{model} forecast for {time}, rain of the quarter of an hour in mm/h.',
 	'rainField.notRadar': 'Forecast, not a radar. Does not replace official warnings.',
 	'rainField.notRadarShort': 'Forecast, not a radar.',
 	'rainField.credit': 'Forecast rain: Météo-France (Licence Ouverte 2.0)',
@@ -2600,7 +2604,7 @@ const en: Record<Key, string> = {
 	'radar.noFrame': 'No radar image at this moment.',
 	'rainField.noFrame': 'No forecast rain map at this moment.',
 	'rainField.ruled': 'The moment is chosen on the ruler under the map.',
-	'flow.noFrame': 'No forecast wind drawn at this moment: only for {time}.'
+	'flow.noFrame': 'No forecast wind at this moment.'
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { fr, en };
