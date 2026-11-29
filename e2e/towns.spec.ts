@@ -72,6 +72,16 @@ test('a pill for each town over France, the gist on hover, the whole card on a c
 	await expect(card.getByTestId('town-card-own')).toBeVisible({ timeout: 15_000 });
 	await expect(card.locator('vigie-card')).toHaveCount(0);
 	await expect(card.getByRole('heading', { name: "Qualité de l'air" })).toBeVisible();
+	// The air drawn: the index on its gauge with its band, each pollutant against the WHO's guideline. The recorded hours of
+	// the forecast are in the past by now, so the curve of the days to come is rightly left out.
+	const air = card.locator('.air');
+	await expect(air.locator('.big')).toHaveText(/^\d+$/);
+	await expect(air).toContainText('indice européen (0 à 100 et plus)');
+	await expect(air.locator('.bars li').first()).toContainText('PM2,5');
+	await expect(air.locator('.who').first()).toBeVisible();
+	await expect(air.getByRole('heading', { name: 'Les 3 prochains jours' })).toHaveCount(0);
+	// The fires: the recorded point has none within its radius, said plainly, never as an alert.
+	await expect(card.locator('.fires')).toContainText('Aucune détection en 24 h à moins de 50 km.');
 	await expect(card.getByRole('link', { name: 'Toute la page du lieu' })).toHaveAttribute(
 		'href',
 		/^\/near#48\.\d{3},2\.\d{3}$/

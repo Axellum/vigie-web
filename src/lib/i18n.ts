@@ -1181,6 +1181,30 @@ const fr = {
 	'wc.comp.dir': 'Orientation du vent : prévu {fc}, mesuré {obs} (écart {gap}°).',
 	'wc.comp.note':
 		'Comparaison entre la maille de prévision (~5 km) et la mesure la plus proche : le relief, la côte ou l’altitude peuvent expliquer des écarts.',
+	'air.pm25': 'PM2,5',
+	'air.pm10': 'PM10',
+	'air.no2': 'Dioxyde d’azote',
+	'air.ozone': 'Ozone',
+	'air.eaqiScale': 'indice européen (0 à 100 et plus)',
+	'air.usAqi': 'Indice américain : {v}',
+	'air.whoNote':
+		'Le trait = la valeur guide de l’OMS (moyenne sur 24 h ; ozone : 8 h), comparée à l’heure en cours : un repère, pas un dépassement.',
+	'air.dust': 'Poussières ou cendres : {v} µg/m³',
+	'air.ahead': 'Les 3 prochains jours',
+	'air.bestWorst':
+		'Air le plus pur : {best} ({bv}) · le moins bon : {worst} ({wv}). Prévision CAMS, heure par heure.',
+	'fireRadar.count': 'détections en 24 h à moins de {km} km',
+	'fireRadar.label': 'Feux vus par satellite à moins de {km} km, autour du lieu',
+	'fireRadar.north': 'N',
+	'fireRadar.strongest': 'la plus intense (puissance du feu)',
+	'fireRadar.latest': 'dernier passage',
+	'fireRadar.latestBy': 'dernier passage ({sat})',
+	'fireRadar.noDots': 'Détections pas encore lues sur la carte.',
+	'fireRadar.loading': 'Lecture des détections…',
+	'fireRadar.lt6': 'moins de 6 h',
+	'fireRadar.lt12': '6 à 12 h',
+	'fireRadar.lt24': '12 à 24 h',
+	'fireRadar.size': 'taille = puissance',
 	updated: 'Mis à jour {time}'
 } as const;
 
@@ -2327,6 +2351,29 @@ const en: Record<Key, string> = {
 	'wc.comp.dir': 'Wind direction: forecast {fc}, measured {obs} (gap {gap}°).',
 	'wc.comp.note':
 		'Comparison between the forecast grid cell (~5 km) and the nearest measurement: terrain, coastline or altitude can explain differences.',
+	'air.pm25': 'PM2.5',
+	'air.pm10': 'PM10',
+	'air.no2': 'Nitrogen dioxide',
+	'air.ozone': 'Ozone',
+	'air.eaqiScale': 'European index (0 to 100 and over)',
+	'air.usAqi': 'US index: {v}',
+	'air.whoNote':
+		'The mark = the WHO guideline (24-hour mean; ozone: 8 hours), compared with the current hour: a landmark, not an exceedance.',
+	'air.dust': 'Dust or ash: {v} µg/m³',
+	'air.ahead': 'The next 3 days',
+	'air.bestWorst': 'Cleanest air: {best} ({bv}) · least clean: {worst} ({wv}). CAMS forecast, hour by hour.',
+	'fireRadar.count': 'detections in 24 h within {km} km',
+	'fireRadar.label': 'Fires seen by satellite within {km} km, around the place',
+	'fireRadar.north': 'N',
+	'fireRadar.strongest': 'the most intense (fire power)',
+	'fireRadar.latest': 'latest pass',
+	'fireRadar.latestBy': 'latest pass ({sat})',
+	'fireRadar.noDots': 'Detections not read on the map yet.',
+	'fireRadar.loading': 'Reading the detections…',
+	'fireRadar.lt6': 'under 6 h',
+	'fireRadar.lt12': '6 to 12 h',
+	'fireRadar.lt24': '12 to 24 h',
+	'fireRadar.size': 'size = power',
 	updated: 'Updated {time}'
 };
 
