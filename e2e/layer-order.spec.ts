@@ -52,15 +52,19 @@ async function expectOrder(page: Page, radarLayers: number) {
 		expect(at(id), id).toBeGreaterThan(firstLabel);
 }
 
-test('warnings under the rain, the forecast wind over both, the measured wind on top', async ({ page }) => {
-	// Twenty radar frames, two rain layers and a second map style: 28 s of the default 30 on the CI's desktop run.
-	test.setTimeout(60_000);
-	await open(page);
-	// The warnings' markers are there on the world.
-	await expect(page.locator('.vigie-marker').first()).toBeAttached({ timeout: 15_000 });
+// One test per step, each from a fresh page: together they took 28 to 41 s of the default 30 on the CI's desktop run, so
+// that a slower runner failed them; apart, each has its own time.
 
+/** The home map, the warnings' markers on the world, then France and its radar. */
+async function openFrance(page: Page) {
+	await open(page);
+	await expect(page.locator('.vigie-marker').first()).toBeAttached({ timeout: 15_000 });
 	await page.getByRole('button', { name: 'France', exact: true }).click();
 	await expect(page.getByTestId('radar-card')).toBeVisible({ timeout: 15_000 });
+}
+
+test('warnings under the rain radar, the radar under the names of the base map', async ({ page }) => {
+	await openFrance(page);
 	await expectOrder(page, 1);
 
 	// Play loads every observed + PIAF frame: the images added later go over the warnings too.
@@ -69,7 +73,12 @@ test('warnings under the rain, the forecast wind over both, the measured wind on
 		.poll(async () => (await layers(page)).ids.filter((id) => id.startsWith('radar-')).length)
 		.toBe(20);
 	await expectOrder(page, 20);
+});
 
+test('the rain of the satellites and the forecast rain between the warnings and the radar', async ({
+	page
+}) => {
+	await openFrance(page);
 	// Global observed satellite precipitation layer sits above warnings, below radar and below base map labels.
 	// The rain's layers are ticked in their family, opened from the rail of the map.
 	await openLayers(page, 'Pluie');
@@ -105,7 +114,10 @@ test('warnings under the rain, the forecast wind over both, the measured wind on
 		expect(Math.max(...rf)).toBeLessThan(firstLabel);
 	}
 	await page.getByTestId('rain-field-toggle').uncheck();
+});
 
+test('the dark theme builds the map again with the same order', async ({ page }) => {
+	await openFrance(page);
 	// The dark theme builds the map again (another base map), the radar already there: the same order.
 	const light = (await layers(page)).ids.join();
 	await page.emulateMedia({ colorScheme: 'dark' });
@@ -120,7 +132,10 @@ test('warnings under the rain, the forecast wind over both, the measured wind on
 		})
 		.toBe(true);
 	await expectOrder(page, 1);
+});
 
+test('the forecast wind over the warnings, the measured wind on top', async ({ page }) => {
+	await openFrance(page);
 	// Over the map's canvas: the warnings' markers, then the trails, then the badges and their card.
 	await openLayers(page, 'Vent');
 	await page.getByTestId('flow-toggle').check();
