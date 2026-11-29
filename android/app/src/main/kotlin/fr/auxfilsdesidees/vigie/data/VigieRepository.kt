@@ -1,7 +1,5 @@
 package fr.auxfilsdesidees.vigie.data
 
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -122,26 +120,10 @@ class VigieRepository(
     const val BASE_URL = "https://vigie.auxfilsdesidees.fr"
     private const val OVERVIEW_TTL_MS = 10 * 60_000L
 
-    private const val USER_AGENT = "vigie-android (+https://github.com/Axellum/vigie-web)"
-
     suspend fun httpGet(url: String): String = httpGetBytes(url, "application/json").toString(Charsets.UTF_8)
 
-    /** The bytes of an answer (an image of the forecast wind). */
-    suspend fun httpGetBytes(url: String, accept: String = "image/png"): ByteArray =
-      withContext(Dispatchers.IO) {
-        val c = URL(url).openConnection() as HttpURLConnection
-        try {
-          c.connectTimeout = 15_000
-          c.readTimeout = 30_000
-          c.setRequestProperty("User-Agent", USER_AGENT)
-          c.setRequestProperty("Accept", accept)
-          val code = c.responseCode
-          if (code !in 200..299) throw ApiException(code)
-          c.inputStream.use { it.readBytes() }
-        } finally {
-          c.disconnect()
-        }
-      }
+    /** The bytes of an answer (an image of the forecast wind), through the app's client ([Http]). */
+    suspend fun httpGetBytes(url: String, accept: String = "image/png"): ByteArray = withContext(Dispatchers.IO) { Http.get(url, accept) }
   }
 }
 

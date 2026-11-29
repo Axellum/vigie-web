@@ -119,7 +119,11 @@ The user chooses the places and their spots; two home screen widgets show one of
   when theirs is younger than 12 hours, then both are read again; without network the pins say when they were read.
   The same reads are done before the map is opened (`data/MapWarm.kt`): once after the app is installed or updated,
   when the phone has network, and with the widgets' half-hourly refresh when their copy is older than 2 hours (the
-  style only when none was read yet; the towns' weather of the followed places' cells). A touch on a spot, a
+  style only when none was read yet; the towns' weather of the followed places' cells). The app's reads go through one
+  OkHttp client (`data/Http.kt`) with a disk cache of 40 MB that keeps each answer as long as the server's
+  `Cache-Control` says (the forecast wind's images a day, the site's answers a few minutes), never longer; MapLibre
+  shares its connections without that cache, and keeps 150 MB of the tiles seen (50 MB by default). MapLibre is made
+  when the screen is idle after its first frame, not when the map opens. A touch on a spot, a
   followed place or a town of the base map opens its sheet from the bottom (half the screen, or most of it pulled up):
   the beach as the Mer tab draws it, or the town's weather as the Accueil (`/v1/point`), read when it opens and again
   after 10 minutes. Its star follows it, in the followed places the app already has (`data/Favourites.kt`): a spot
@@ -297,6 +301,7 @@ Firebase config above, or the app sent has no bell.
 | `data/Nearby.kt` | the beaches and ski areas around a place, the avalanche bulletin, the tide and the bathing water of a beach; their reader, its copies and its share of `/v1/point`; the beaches and areas kept (tested on the JVM) |
 | `ui/NearbyViewModel.kt` | the reads of Plages and Pistes: the copy first, then the network when it is older than asked; the stars |
 | `ui/NearbyTab.kt` | what the fourth tab is at a place, and the Plages and Pistes pages: their chips and what each asks |
+| `data/Http.kt` | the app's HTTP client: one pool of connections, a disk cache that follows the server's `Cache-Control`; MapLibre's, without it |
 | `data/BundledMap.kt` | the base maps the app carries (`assets/map/`) and MapLibre's HTTP client that answers from them (tested on the JVM) |
 | `data/MapCopies.kt` | the sea map's last answers kept on the phone: the spots' verdicts and figures, the towns' weather (tested on the JVM) |
 | `data/MapWarm.kt` | the sea map's first reads done before it is opened: once per install or update, and with the widgets' refresh (tested on the JVM) |
