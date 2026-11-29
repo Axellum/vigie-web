@@ -113,6 +113,12 @@ const fr = {
 		'Le temps des villes que nomme la carte : maintenant, ou à l’heure choisie sous la carte.',
 	'towns.layer': 'Météo des villes',
 	'towns.layerSub': 'Icône du ciel et température ; goutte si pluie dans les 3 h, vent s’il souffle fort',
+	'beaches.layer': 'Plages et spots',
+	'beaches.layerSub':
+		'Une épingle par zone, colorée par l’avis du jour (houle, vent ou marée selon l’activité choisie dans Mer)',
+	'beaches.hint':
+		'Rapprochez la carte pour voir les autres plages ; cliquez une épingle pour sa fiche. L’activité se choisit dans la famille Mer.',
+	'beaches.failed': 'Les avis des plages ne répondent pas pour l’instant.',
 	'towns.zoomIn': 'Rapprochez la carte d’un pays pour voir ses villes.',
 	'towns.paused':
 		'La météo de nouvelles villes est en pause pour aujourd’hui : celles déjà lues restent affichées.',
@@ -1349,6 +1355,12 @@ const en: Record<Key, string> = {
 	'towns.layer': 'Weather of the towns',
 	'towns.layerSub':
 		'The sky and the temperature; a drop when rain is due within 3 h, the wind when it blows hard',
+	'beaches.layer': 'Beaches and spots',
+	'beaches.layerSub':
+		'One pin per area, coloured by the verdict of the day (swell, wind or tide for the activity chosen in Sea)',
+	'beaches.hint':
+		'Zoom in to see the other beaches; click a pin for its card. The activity is chosen in the Sea family.',
+	'beaches.failed': 'The verdicts of the beaches do not answer for now.',
 	'towns.zoomIn': 'Zoom in on a country to see its towns.',
 	'towns.paused': 'The weather of new towns is paused for today: those already read stay shown.',
 	'towns.failed': 'The weather of the towns does not answer for now.',

@@ -602,8 +602,34 @@
 	// --- the sea: "should you go?" in the side panel, the pins of the spots on the map and the card of a spot over it ----------
 	// Ranked around the place of "here" when there is one; the verdicts are read when the family is first chosen.
 	let seaOn = $state(false);
-	/** The families that put their own things on the map: the weather pills of the towns step aside. */
-	const quietTowns = $derived(seaOn || skyOn || travelOn);
+	/** The families that put their own things on the map: the weather pills of the towns step aside. The sea does not: its pins sit
+	 * among the pills (the spots keep clear of them). */
+	const quietTowns = $derived(skyOn || travelOn);
+	// The beaches as a layer of the weather family: the pins of the spots of the sea, among the towns' pills, with the activity
+	// chosen in the sea family. The choice is kept in this browser, as the towns' is.
+	const BEACHES_KEY = 'vigie-beaches-map';
+	let beachesOn = $state(false);
+	const spotsOn = $derived(seaOn || beachesOn);
+	function setBeaches(on: boolean) {
+		beachesOn = on;
+		if (!on && !seaOn) sea.chosen = null;
+		try {
+			localStorage.setItem(BEACHES_KEY, JSON.stringify({ on }));
+		} catch {
+			// a storage that refuses: the choice lasts this visit only
+		}
+	}
+	onMount(() => {
+		try {
+			beachesOn = JSON.parse(localStorage.getItem(BEACHES_KEY) ?? 'null')?.on === true;
+		} catch {
+			// nothing kept, or a storage that refuses: off
+		}
+	});
+	// The verdicts are read when the layer is first ticked, as when the family is first chosen.
+	$effect(() => {
+		if (beachesOn) untrack(() => void sea.load());
+	});
 	const sea = new SeaFamily(() => ({ lang, at: herePlace }));
 	const seaPlace = $derived(herePlace ? (hereName ?? hereTown ?? seaText(lang, 'myPosition')) : null);
 	let seaToShow = false;
@@ -636,7 +662,7 @@
 	});
 	function leaveSea() {
 		seaOn = false;
-		sea.chosen = null;
+		if (!beachesOn) sea.chosen = null;
 	}
 	async function openSpot(id: string) {
 		sea.chosen = id;
@@ -678,6 +704,7 @@
 			? Number(showFires)
 			: f === 'weather'
 				? Number(towns.on) +
+					Number(beachesOn) +
 					Number(radar.open && radar.covered) +
 					Number(observedRain.on) +
 					Number(rainField.on) +
@@ -1142,7 +1169,7 @@
 <Seo title={tr('nav.map')} description={tr('home.description')} />
 <svelte:window
 	onkeydown={(e) => {
-		if (e.key === 'Escape' && seaOn && sea.chosen) closeSpot();
+		if (e.key === 'Escape' && spotsOn && sea.chosen) closeSpot();
 		else if (e.key === 'Escape' && travelOn && trips.picked) trips.picked = null;
 	}}
 />
@@ -1622,15 +1649,15 @@
 				zonesFrom={travelOn ? 0 : WARNINGS_MIN_ZOOM}
 				countries={tints}
 				aurora={skyOn ? (sky.oval?.features ?? null) : null}
-				selected={seaOn && sea.chosen
+				selected={spotsOn && sea.chosen
 					? { kind: 'spot', id: sea.chosen }
 					: travelOn
 						? trips.picked
 							? { kind: 'zone', key: trips.picked }
 							: null
 						: mapSelected}
-				spots={seaOn ? sea.dots : null}
-				pins={seaOn ? sea.pins : null}
+				spots={spotsOn ? sea.dots : null}
+				pins={spotsOn ? sea.pins : null}
 				forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
 				{fires}
 				tides={tides.features}
@@ -1709,7 +1736,7 @@
 			{#if travelOn && trips.picked}
 				<TravelCard {lang} {trips} onclose={() => (trips.picked = null)} />
 			{/if}
-			{#if seaOn && sea.chosenSpot}
+			{#if spotsOn && sea.chosenSpot}
 				<div class="bubble-slot" bind:this={bubbleBox}>
 					{#key sea.chosenSpot.id}
 						<SpotBubble
@@ -1832,6 +1859,17 @@
 							<p class="muted small">{towns.near ? tr('towns.hint') : tr('towns.zoomIn')}</p>
 							{#if towns.paused}<p class="muted small">{tr('towns.paused')}</p>{/if}
 							{#if towns.failed}<p class="muted small">{tr('towns.failed')}</p>{/if}
+						{/if}
+						<LayerRow
+							name={tr('beaches.layer')}
+							source={tr('beaches.layerSub')}
+							testid="beaches-toggle"
+							bind:checked={() => beachesOn, setBeaches}
+						/>
+						{#if beachesOn}
+							<p class="muted small">
+								{sea.status === 'failed' ? tr('beaches.failed') : tr('beaches.hint')}
+							</p>
 						{/if}
 						<h3 class="eyebrow layer-group">{tr('frame.rainTitle')}</h3>
 						<p class="small">{tr('frame.rainDesc')}</p>

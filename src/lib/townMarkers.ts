@@ -5,7 +5,7 @@ import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from './i18n';
 import { townOf } from './sea/town';
 import type { TownReading } from './townWeather';
-import { TOWNS_PER_REQUEST } from './townWeather';
+import { TOWNS_IN_VIEW } from './townWeather';
 import { boardPalette, tempColour, type BoardPalette } from './widget/board';
 import { fmt, iconSvg } from './widget/boardArt';
 
@@ -28,11 +28,11 @@ export interface TownPill extends TownInView {
 }
 
 /** The zoom from which the base map names each kind of place (its `label_city`, `label_town`, `label_village` layers). */
-const FROM_ZOOM: Record<string, number> = { city: 3, town: 6, village: 9 };
+const FROM_ZOOM: Record<string, number> = { city: 3, town: 6, village: 8 };
 const CLASS_ORDER: Record<string, number> = { city: 0, town: 1, village: 2 };
 /** A pill and its name under it, px: the box kept free around each when they are laid out. */
 const PILL_H = 44;
-const PILL_GAP = 4;
+const PILL_GAP = 0;
 /** The town's point is under its pill, above its name (the name is 13 px high). */
 const POINT_FROM_BOTTOM = 7;
 
@@ -44,7 +44,7 @@ export function pillWidth(r: TownReading | null, name: string): number {
 	if (r?.tempMin != null) w += 22;
 	if (r && r.rainMm >= 0.2) w += 36;
 	if (r?.wind != null) w += 34;
-	return Math.max(w, Math.min(150, name.length * 6.6 + 8));
+	return Math.max(w, Math.min(150, name.length * 6 + 8));
 }
 
 type Box = [number, number, number, number];
@@ -116,29 +116,40 @@ export class TownMarkers {
 		}
 		const list = [...seen.values()].sort((a, b) => a.order - b.order || (a.name < b.name ? -1 : 1));
 		return this.#layout(list, (t) => pillWidth(null, t.name))
-			.slice(0, TOWNS_PER_REQUEST)
+			.slice(0, TOWNS_IN_VIEW)
 			.map(({ town }) => ({ id: town.id, name: town.name, raw: town.raw, lat: town.lat, lon: town.lon }));
 	}
 
-	/** The towns kept, the most important first, a town whose box would touch one already kept left out. */
-	#layout<T extends TownInView>(list: T[], widthOf: (t: T) => number): { town: T; box: Box }[] {
+	/**
+	 * The towns kept, the most important first, a town whose box would touch one already kept, or one of `avoid`, left out (its name
+	 * stays on the base map).
+	 */
+	#layout<T extends TownInView>(
+		list: T[],
+		widthOf: (t: T) => number,
+		avoid: Box[] = []
+	): { town: T; box: Box }[] {
 		const kept: { town: T; box: Box }[] = [];
 		for (const town of list) {
 			const xy = this.map.project([town.lon, town.lat]);
 			const box = boxAt(xy.x, xy.y, widthOf(town));
-			if (kept.some((k) => touch(k.box, box))) continue;
+			if (kept.some((k) => touch(k.box, box)) || avoid.some((a) => touch(a, box))) continue;
 			kept.push({ town, box });
 		}
 		return kept;
 	}
 
-	/** Draw the pills (null: the layer is off), and stop the base map writing the names they cover. */
-	draw(pills: TownPill[] | null, lang: Lang, theme: 'light' | 'dark') {
+	/**
+	 * Draw the pills (null: the layer is off), and stop the base map writing the names they cover. `avoid` holds the boxes of the
+	 * spots of the sea on screen: a pill that would cover one waits for a closer zoom.
+	 */
+	draw(pills: TownPill[] | null, lang: Lang, theme: 'light' | 'dark', avoid: Box[] = []) {
 		const P = boardPalette(theme);
 		const shown = pills
 			? this.#layout(
 					pills.filter((p) => p.reading),
-					(p) => pillWidth(p.reading, p.name)
+					(p) => pillWidth(p.reading, p.name),
+					avoid
 				)
 			: [];
 		const wanted = new Map(shown.map((s) => [s.town.id, s.town]));

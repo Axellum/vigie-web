@@ -2,7 +2,16 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { surfOverviewFromApi, type SurfSpotNow } from '../surf';
-import { keepLabels, LABEL_GAP, labelSize, pinFeatures, pinText, seaPins, verdictClass } from './map';
+import {
+	dotRadius,
+	layoutSpots,
+	LABEL_GAP,
+	labelSize,
+	pinFeatures,
+	pinText,
+	seaPins,
+	verdictClass
+} from './map';
 import { rankSpots, seaOverviewFromApi } from './overview';
 
 const fixture = (name: string) =>
@@ -130,7 +139,7 @@ describe('the pins of the sea map', () => {
 	});
 });
 
-describe('the labels kept on the map', () => {
+describe('the spots kept on the map', () => {
 	const pin = (id: string, rank: number) => ({
 		id,
 		rank,
@@ -144,19 +153,19 @@ describe('the labels kept on the map', () => {
 		const pins = [pin('poor', 2), pin('good', 0), pin('far', 1)];
 		const at = (p: { id: string }): [number, number] =>
 			p.id === 'far' ? [600, 300] : [300, p.id === 'good' ? 300 : 310];
-		expect(keepLabels(pins, at, null).map((k) => k.pin.id)).toEqual(['good', 'far']);
-		expect(keepLabels(pins, at, 'poor').map((k) => k.pin.id)).toEqual(['poor', 'far']);
+		expect(layoutSpots(pins, at, null).map((k) => k.pin.id)).toEqual(['good', 'far']);
+		expect(layoutSpots(pins, at, 'poor').map((k) => k.pin.id)).toEqual(['poor', 'far']);
 	});
 
 	it('keeps labels one above the other when they do not touch, and leaves out a spot off screen', () => {
 		const pins = [pin('a', 1), pin('b', 1), pin('c', 0)];
 		const at = (p: { id: string }): [number, number] | null =>
 			p.id === 'c' ? null : [300, p.id === 'a' ? 300 : 300 + labelSize(pins[0])[1] + LABEL_GAP + 1];
-		expect(keepLabels(pins, at, null).map((k) => k.pin.id)).toEqual(['a', 'b']);
+		expect(layoutSpots(pins, at, null).map((k) => k.pin.id)).toEqual(['a', 'b']);
 	});
 
 	it('puts a label on the right of its dot where the left would leave the screen', () => {
-		const kept = keepLabels(
+		const kept = layoutSpots(
 			[pin('edge', 0), pin('middle', 0)],
 			(p) => (p.id === 'edge' ? [20, 100] : [400, 100]),
 			null
@@ -174,5 +183,45 @@ describe('the labels kept on the map', () => {
 		expect(labelSize({ text: '18 nœuds', name: 'x', wind: '6 km/h', windFrom: null, tide: null })[0]).toBe(
 			w + Math.round(14 + 6 * 7.2)
 		);
+	});
+
+	it('draws one dot for a zone: the dots that would touch are left out, the best verdict kept', () => {
+		const pins = Array.from({ length: 30 }, (_, i) => pin(`s${i}`, i % 3));
+		// Thirty spots along a coast, 3 px apart: all of them on top of each other on screen.
+		const at = (p: { id: string }): [number, number] => [300 + Number(p.id.slice(1)) * 3, 400];
+		const kept = layoutSpots(pins, at, null, { dotRadius: 7 });
+		expect(kept.length).toBeLessThan(8);
+		expect(kept[0].pin.rank).toBe(0);
+		// None of the dots touches another, and none of the labels drawn touches a dot of another spot.
+		for (const [i, a] of kept.entries())
+			for (const b of kept.slice(i + 1)) expect(Math.abs(a.x - b.x)).toBeGreaterThan(14 + LABEL_GAP - 0.01);
+		// Zoomed in, the same spots are 40 px apart: they all come back.
+		const far = (p: { id: string }): [number, number] => [20 + Number(p.id.slice(1)) * 400, 400];
+		expect(layoutSpots(pins.slice(0, 3), far, null, { dotRadius: 7 })).toHaveLength(3);
+	});
+
+	it('keeps a dot alone where its label would touch something kept', () => {
+		const pins = [pin('good', 0), pin('next', 1)];
+		// 60 px apart: the dots are clear, the label of the second would cover the first one's dot.
+		const at = (p: { id: string }): [number, number] => (p.id === 'good' ? [400, 300] : [460, 300]);
+		const kept = layoutSpots(pins, at, null, { dotRadius: 7 });
+		expect(kept.map((k) => [k.pin.id, k.label])).toEqual([
+			['good', true],
+			['next', false]
+		]);
+	});
+
+	it('keeps the chosen spot whatever is around it, and leaves out what touches a pill of a town', () => {
+		const pins = [pin('chosen', 2), pin('good', 0), pin('under', 0), pin('clear', 1)];
+		const at = (p: { id: string }): [number, number] =>
+			p.id === 'clear' ? [700, 100] : p.id === 'under' ? [300, 330] : [305, 300];
+		// A pill of a town where the spot `under` is.
+		const kept = layoutSpots(pins, at, 'chosen', { dotRadius: 7, avoid: [[260, 300, 340, 344]] });
+		expect(kept.map((k) => k.pin.id)).toEqual(['chosen', 'clear']);
+	});
+
+	it('draws the dots at the radius of the layer, at every zoom', () => {
+		expect([4, 8, 12, 2, 16].map((z) => dotRadius(z))).toEqual([5, 7, 10, 5, 10]);
+		expect(dotRadius(6)).toBe(6);
 	});
 });
