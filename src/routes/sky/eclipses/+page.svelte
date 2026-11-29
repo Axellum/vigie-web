@@ -3,6 +3,7 @@
 	// elements) and, for a place chosen in the browser, what it will see: when, how much, for how long, the disc.
 	import { onMount, untrack } from 'svelte';
 	import Credits from '#lib/components/Credits.svelte';
+	import EclipseClouds from '#lib/components/EclipseClouds.svelte';
 	import EclipseDisc from '#lib/components/EclipseDisc.svelte';
 	import MapView from '#lib/components/MapView.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
@@ -218,8 +219,17 @@
 								? eclipseText(lang, 'cloudsUnknown')
 								: eclipseText(lang, 'clouds', { pct: `${Math.round(h.clouds.cover)} %` })}
 						</p>
-					{:else if h.cloudsNote && !h.cloudsNote.includes('past')}
+					{:else if h.cloudsNote && !h.cloudsNote.includes('past') && !h.cloudsEnsemble && !h.cloudsPastYears}
 						<p class="muted small">{eclipseText(lang, 'cloudsLater')}</p>
+					{/if}
+					{#if h.cloudsEnsemble || h.cloudsPastYears}
+						<EclipseClouds
+							{lang}
+							ensemble={h.cloudsEnsemble}
+							pastYears={h.cloudsPastYears}
+							ensembleLater={!h.cloudsEnsemble && !!h.cloudsEnsembleNote?.includes('14 days')}
+							hourly={h.clouds != null}
+						/>
 					{/if}
 					{#if h.frames?.length}
 						<h3>{eclipseText(lang, 'disc')}</h3>

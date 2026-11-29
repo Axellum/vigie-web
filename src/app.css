@@ -43,6 +43,10 @@
 	--surf-q1: #9fc0d6;
 	--surf-q2: #4f8fbd;
 	--surf-q3: #1b5582;
+	/* The clouds of an eclipse (ours): sun for a clear sky, greys for the clouds, never a level colour. */
+	--sky-clear: #e9b949;
+	--sky-between: #a7b6c0;
+	--sky-cloudy: #5b6b76;
 	--font-display: 'Barlow Semi Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif;
 	--font-body: 'IBM Plex Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 	--font-data: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -89,6 +93,9 @@
 		--surf-q1: #2f6185;
 		--surf-q2: #4f97c9;
 		--surf-q3: #9fd3f5;
+		--sky-clear: #f2c14e;
+		--sky-between: #6f8796;
+		--sky-cloudy: #3c4d58;
 		color-scheme: dark;
 	}
 }
@@ -129,6 +136,9 @@
 	--surf-q1: #2f6185;
 	--surf-q2: #4f97c9;
 	--surf-q3: #9fd3f5;
+	--sky-clear: #f2c14e;
+	--sky-between: #6f8796;
+	--sky-cloudy: #3c4d58;
 	color-scheme: dark;
 }
 

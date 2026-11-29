@@ -52,6 +52,24 @@ export interface EclipseHere {
 	frames: EclipseFrame[] | null;
 	clouds: { time: number; cover: number | null; attribution: string | null } | null;
 	cloudsNote: string | null;
+	/** The 51 members of the ECMWF ensemble at the hour of the maximum, within about 14 days of it. */
+	cloudsEnsemble: CloudOdds | null;
+	cloudsEnsembleNote: string | null;
+	/** The same hours around the same date in the last ten years (ERA5), for any eclipse ahead. */
+	cloudsPastYears: CloudOdds | null;
+	cloudsPastYearsNote: string | null;
+}
+
+/** What many cloud covers of the hour of the maximum say (the API counts them; nothing is made up here). */
+export interface CloudOdds {
+	basis: 'ensemble' | 'past_years';
+	time: number;
+	samples: number;
+	/** The share at 25 % or less, and at 75 % or more (0 to 1). */
+	clear: number;
+	cloudy: number;
+	years: string | null;
+	attribution: string | null;
 }
 
 export interface Eclipse {
@@ -93,6 +111,31 @@ function frameFrom(v: unknown): EclipseFrame | null {
 	return { time, east, north, moonRadius, obscuration, sunAltitude: sunAltitude ?? 0 };
 }
 
+function oddsFrom(v: unknown, basis: CloudOdds['basis']): CloudOdds | null {
+	const o = obj(v);
+	const time = num(o.time_utc),
+		samples = num(o.samples),
+		clear = num(o.clear_share),
+		cloudy = num(o.cloudy_share);
+	if (
+		o.basis !== basis ||
+		time == null ||
+		samples == null ||
+		samples < 1 ||
+		clear == null ||
+		cloudy == null
+	) {
+		return null;
+	}
+	if (clear < 0 || cloudy < 0 || clear + cloudy > 1.001) return null;
+	return { basis, time, samples, clear, cloudy, years: str(o.years), attribution: str(o.attribution) };
+}
+
+/** The three parts of a bar of clouds (0 to 1): clear, in between, cloudy. */
+export function cloudParts(odds: CloudOdds): { clear: number; between: number; cloudy: number } {
+	return { clear: odds.clear, between: Math.max(0, 1 - odds.clear - odds.cloudy), cloudy: odds.cloudy };
+}
+
 function hereFrom(v: unknown): EclipseHere | null {
 	const o = obj(v);
 	const lat = num(o.lat),
@@ -121,7 +164,11 @@ function hereFrom(v: unknown): EclipseHere | null {
 			cloudTime == null
 				? null
 				: { time: cloudTime, cover: num(clouds.cloud_cover_pct), attribution: str(clouds.attribution) },
-		cloudsNote: str(o.clouds_note)
+		cloudsNote: str(o.clouds_note),
+		cloudsEnsemble: oddsFrom(o.clouds_ensemble, 'ensemble'),
+		cloudsEnsembleNote: str(o.clouds_ensemble_note),
+		cloudsPastYears: oddsFrom(o.clouds_past_years, 'past_years'),
+		cloudsPastYearsNote: str(o.clouds_past_years_note)
 	};
 }
 
@@ -228,6 +275,20 @@ const TEXT = {
 		clouds: 'Nuages prévus à l’heure du maximum : {pct}.',
 		cloudsUnknown: 'Nuages prévus à l’heure du maximum : inconnus.',
 		cloudsLater: 'Les nuages prévus seront indiqués dans les 48 heures avant l’éclipse.',
+		'odds.title': 'Les nuages à l’heure du maximum',
+		'odds.ensemble': 'Prévision · {n} scénarios ECMWF',
+		'odds.ensembleClear': '{k}/{n} dégagés',
+		'odds.past': 'Années passées · {years}',
+		'odds.pastClear': '{pct} dégagé',
+		'odds.clear': 'dégagé (≤ 25 %)',
+		'odds.between': 'entre les deux',
+		'odds.cloudy': 'couvert (≥ 75 %)',
+		'odds.barEnsemble': 'Sur {n} scénarios : {clear} dégagés, {between} entre les deux, {cloudy} couverts.',
+		'odds.barPast':
+			'Les années passées : dégagé {clear}, entre les deux {between}, couvert {cloudy} du temps.',
+		'odds.later': 'La prévision d’ensemble s’ajoutera 14 jours avant l’éclipse.',
+		'odds.uncertain':
+			'Plusieurs jours avant, la prévision des nuages reste incertaine : les scénarios se contredisent souvent.',
 		computed: 'Calculé par Vigie à partir des éléments de la NASA.',
 		check: 'Comparaison avec les tables de la NASA',
 		safety: 'Ne regardez jamais le Soleil sans lunettes spéciales éclipse, même presque entièrement caché.',
@@ -287,6 +348,18 @@ const TEXT = {
 		clouds: 'Clouds forecast at the hour of the peak: {pct}.',
 		cloudsUnknown: 'Clouds forecast at the hour of the peak: unknown.',
 		cloudsLater: 'The forecast clouds will be shown in the 48 hours before the eclipse.',
+		'odds.title': 'The clouds at the hour of the peak',
+		'odds.ensemble': 'Forecast · {n} ECMWF scenarios',
+		'odds.ensembleClear': '{k}/{n} clear',
+		'odds.past': 'Past years · {years}',
+		'odds.pastClear': '{pct} clear',
+		'odds.clear': 'clear (≤ 25 %)',
+		'odds.between': 'in between',
+		'odds.cloudy': 'cloudy (≥ 75 %)',
+		'odds.barEnsemble': 'Of {n} scenarios: {clear} clear, {between} in between, {cloudy} cloudy.',
+		'odds.barPast': 'In the past years: clear {clear}, in between {between}, cloudy {cloudy} of the time.',
+		'odds.later': 'The ensemble forecast will be added 14 days before the eclipse.',
+		'odds.uncertain': 'Several days ahead, the cloud forecast stays uncertain: the scenarios often disagree.',
 		computed: 'Worked out by Vigie from NASA’s elements.',
 		check: 'Comparison with NASA’s tables',
 		safety: 'Never look at the Sun without eclipse glasses, even when it is almost fully hidden.',
