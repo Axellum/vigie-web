@@ -47,6 +47,7 @@
 	import { buildingsOverPhoto, photoPieces, waterOverPhoto, type PhotoOnMap } from '#lib/aerialPhoto.js';
 	import { detailsPieces, type DetailsOnMap } from '#lib/mapDetails.js';
 	import { keepLabels, LABEL_OFFSET, verdictClass, type SeaPin } from '#lib/sea/map.js';
+	import { levelLabel, sargassumColour, type SargassumPin } from '#lib/sargassum.js';
 	import { townOf, type Town } from '#lib/sea/town.js';
 	import { TownMarkers, type TownInView, type TownPill } from '#lib/townMarkers.js';
 	import { compass } from '#lib/surf.js';
@@ -117,6 +118,9 @@
 		/** The pins of the sea map (`sea/map.ts`): a label beside the dot of each spot of `spots`, with the figures of the hour; where
 		 * labels would touch, the best verdict is kept, and the spot selected always. A click on a label selects its spot. */
 		pins?: SeaPin[] | null;
+		/** The "Sargassum" layer of the sea ($lib/sargassum): a marker per commune of Madininair's bulletin, at its centre, with a
+		 *  dot per sensor; hidden below `SARGASSUM_FROM_ZOOM`, where the island is too small for them. Null: off. */
+		sargassum?: SargassumPin[] | null;
 		onselect?: (selection: Selection) => void;
 		onmove?: (view: Box, zoom: number) => void;
 		/** When given, a click on the map chooses a place. */
@@ -160,6 +164,7 @@
 		flow = null,
 		spots = null,
 		pins = null,
+		sargassum = null,
 		onselect,
 		onmove,
 		onpick,
@@ -1348,6 +1353,47 @@
 		}
 	}
 
+	// The markers of the sargassum gases: a few communes of one island, drawn again only when the bulletin or the language changes.
+	const SARGASSUM_FROM_ZOOM = 8;
+	let sargassumMarkers: Marker[] = [];
+	function syncSargassum() {
+		for (const m of sargassumMarkers) m.remove();
+		sargassumMarkers = [];
+		if (!map || !ml || !sargassum) return;
+		for (const p of sargassum) {
+			const el = document.createElement('div');
+			el.className = 'vigie-sargassum';
+			el.dataset.testid = 'sargassum-pin';
+			el.setAttribute('role', 'img');
+			el.setAttribute('aria-label', p.label);
+			el.style.setProperty('--sc', sargassumColour(p.level));
+			const pill = document.createElement('span');
+			pill.className = 'pill';
+			const name = document.createElement('span');
+			name.textContent = p.name;
+			const word = document.createElement('span');
+			word.className = 'word';
+			word.textContent = ` · ${levelLabel(lang, p.level)}`;
+			const value = document.createElement('span');
+			value.className = 'value';
+			value.textContent = ` · ${p.value}`;
+			pill.append(name, word, value);
+			const dots = document.createElement('span');
+			dots.className = 'dots';
+			for (const d of p.dots) {
+				const i = document.createElement('i');
+				i.style.background = sargassumColour(d);
+				dots.append(i);
+			}
+			el.append(pill, dots);
+			sargassumMarkers.push(new ml.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map));
+		}
+		showSargassum();
+	}
+	function showSargassum() {
+		container?.classList.toggle('sargassum-far', !!map && map.getZoom() < SARGASSUM_FROM_ZOOM);
+	}
+
 	// The pills of the "Weather" layer: drawn again after each move (their boxes keep them apart), the towns in view told to the
 	// page once the tiles of the view are there.
 	let townMarkers: TownMarkers | null = null;
@@ -1600,6 +1646,7 @@
 					syncWind();
 					syncPins();
 					syncTowns();
+					showSargassum();
 					map!.once('idle', reportTowns);
 				});
 				map.once('idle', () => (drawn = true));
@@ -1726,6 +1773,11 @@
 		void pins;
 		void selected;
 		if (ready) syncPins();
+	});
+	$effect(() => {
+		void sargassum;
+		void lang;
+		if (ready) syncSargassum();
 	});
 	// The layer turned on: the towns in view are told at once; new pills (a new moment, the weather read): drawn again.
 	let townsOn = false;
@@ -1946,6 +1998,56 @@
 	}
 	/* The labels of the sea map: on the left of their dot, over the forecast wind's trails like the wind's badges. */
 	/* Bordered and edged with the colour of the verdict (`--vc`), never the colour alone: the screen reader says the verdict. */
+	/* The sargassum markers: a pill with the commune and its level (its highest value on a phone), the dots of its sensors under
+	   it, the point of the commune between them. Bordered with the colour of the level, never the colour alone. */
+	:global(.vigie-sargassum) {
+		--sc: var(--sev-none);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 3px;
+		pointer-events: none;
+	}
+	:global(.vigie-sargassum .pill) {
+		padding: 2px 9px;
+		border: 2px solid var(--sc);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--surface) 94%, transparent);
+		color: var(--ink);
+		font: 700 13px/1.3 var(--font-body);
+		white-space: nowrap;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+	}
+	:global(.vigie-sargassum .value) {
+		display: none;
+	}
+	:global(.vigie-sargassum .dots) {
+		display: flex;
+		gap: 2px;
+	}
+	:global(.vigie-sargassum .dots i) {
+		display: block;
+		width: 9px;
+		height: 9px;
+		border: 1px solid var(--surface);
+		border-radius: 50%;
+	}
+	:global(.sargassum-far .vigie-sargassum) {
+		display: none;
+	}
+	@media (max-width: 700px) {
+		:global(.vigie-sargassum .pill) {
+			padding: 1px 6px;
+			border-width: 1.5px;
+			font-size: 11px;
+		}
+		:global(.vigie-sargassum .word) {
+			display: none;
+		}
+		:global(.vigie-sargassum .value) {
+			display: inline;
+		}
+	}
 	:global(.vigie-pin) {
 		--vc: var(--sev-none);
 		z-index: 2;

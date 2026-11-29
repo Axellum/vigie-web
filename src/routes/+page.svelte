@@ -24,6 +24,9 @@
 	import WindCard from '#lib/components/WindCard.svelte';
 	import { number } from '#lib/format.js';
 	import { TideLayer } from '#lib/tideLayer.svelte.js';
+	import { SargassumLayer } from '#lib/sargassumLayer.svelte.js';
+	import { islandSentence, MARTINIQUE_BOX, sargassumText } from '#lib/sargassum.js';
+	import SargassumPanel from '#lib/components/SargassumPanel.svelte';
 	import { IgnLayers } from '#lib/ignLayers.svelte.js';
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
@@ -292,6 +295,20 @@
 	// --- the tide along the coasts (computed by the API; off until asked) --------------------------------
 	const tides = new TideLayer();
 	$effect(() => tides.move(view, zoom));
+
+	// --- the gases of the stranded sargassum in Martinique (Madininair; off until asked) ---------------------------------------------
+	const sargassum = new SargassumLayer();
+	$effect(() => {
+		void sargassum.on;
+		untrack(() => sargassum.sync());
+	});
+	// Turned on: the map goes to Martinique, the only place the bulletin covers.
+	let sargassumWasOn = false;
+	$effect(() => {
+		const on = sargassum.on;
+		if (on && !sargassumWasOn) untrack(() => mapView?.show(MARTINIQUE_BOX, 10));
+		sargassumWasOn = on;
+	});
 
 	// --- the IGN's layers of France: relief, aerial photo, foreshores, beaches and ski lifts (the choices kept in this browser) ---
 	const ign = new IgnLayers();
@@ -692,9 +709,11 @@
 			id: 'sea',
 			icon: 'tide',
 			label: tr('frame.family.sea'),
-			count: Number(tides.on),
-			countSaid: tr('frame.count', { count: Number(tides.on) }),
-			on: seaOn || tides.on,
+			count: Number(tides.on) + Number(sargassum.on),
+			countSaid: tr(Number(tides.on) + Number(sargassum.on) > 1 ? 'frame.countMany' : 'frame.count', {
+				count: Number(tides.on) + Number(sargassum.on)
+			}),
+			on: seaOn || tides.on || sargassum.on,
 			current: seaOn,
 			onpick: pickSea
 		},
@@ -1313,6 +1332,28 @@
 							{#if tides.failed}<p class="muted small">{tr('tide.layerFailed')}</p>{/if}
 							<p class="muted small">{tr('tide.limits')}</p>
 						{/if}
+						<LayerRow
+							name={sargassumText(lang, 'layer')}
+							source={sargassumText(lang, 'layerSub')}
+							testid="sargassum-toggle"
+							bind:checked={sargassum.on}
+						/>
+						{#if sargassum.on}
+							{#if sargassum.value}
+								<div class="sargassum-island" data-testid="sargassum-island">
+									<p class="sentence">{islandSentence(lang, sargassum.value, 'island')}</p>
+									<SargassumPanel {lang} value={sargassum.value} communes={sargassum.communes} />
+									<p class="muted small">
+										{sargassumText(lang, 'islandMarkers')}
+										{sargassumText(lang, 'elsewhere')}
+									</p>
+								</div>
+							{:else if sargassum.failed}
+								<p class="muted small">{sargassumText(lang, 'unavailable')}</p>
+							{:else}
+								<p class="muted small">{sargassumText(lang, 'loading')}</p>
+							{/if}
+						{/if}
 					{/snippet}
 				</SeaPanel>
 			</section>
@@ -1533,6 +1574,7 @@
 			{/if}
 			{#if towns.on && towns.attribution}<p class="credit">{creditText(lang, towns.attribution)}</p>{/if}
 			{#if tides.on && tides.attribution}<p class="credit">{creditText(lang, tides.attribution)}</p>{/if}
+			{#if sargassum.attribution}<p class="credit">{creditText(lang, sargassum.attribution)}</p>{/if}
 			{#if observedRain.on && observedRain.data?.attribution}<p class="credit">
 					{creditText(lang, observedRain.data.attribution)}
 				</p>{/if}
@@ -1592,6 +1634,7 @@
 				forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
 				{fires}
 				tides={tides.features}
+				sargassum={sargassum.pins(lang)}
 				radar={radar.onMap(tr('radar.credit'))}
 				rainField={rainField.onMap(tr('rainField.credit'))}
 				observedRain={observedRain.onMap(tr('observedRain.credit'))}
@@ -2608,5 +2651,18 @@
 	.head h2 {
 		font-size: 24px;
 		overflow-wrap: anywhere;
+	}
+	.sargassum-island {
+		margin-top: 4px;
+	}
+	.sargassum-island .sentence {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: 20px;
+		font-weight: 700;
+		line-height: 1.2;
+	}
+	.sargassum-island .small {
+		margin: 6px 0 0;
 	}
 </style>

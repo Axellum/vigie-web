@@ -9,6 +9,7 @@
 	import ClimatePanel from '#lib/components/ClimatePanel.svelte';
 	import DroughtPanel from '#lib/components/DroughtPanel.svelte';
 	import PollenPanel from '#lib/components/PollenPanel.svelte';
+	import SargassumPanel from '#lib/components/SargassumPanel.svelte';
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import NearCard from '#lib/components/NearCard.svelte';
 	import NearSky from '#lib/components/NearSky.svelte';
@@ -29,6 +30,7 @@
 	import { avalancheLevelLabel, avalancheText } from '#lib/avalanches.js';
 	import { catnatSummary } from '#lib/catnat.js';
 	import { pollenText, speciesLabel } from '#lib/pollens.js';
+	import { placeLine, sargassumColour } from '#lib/sargassum.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 
 	// `placeName` says which place the card is of when a page shows several; `size` is the block's size on "my page":
@@ -44,6 +46,8 @@
 	const fmt = $derived(placeFormat(lang, s.units));
 	const { coord, km, unit, signed, hour, day, temp, deg, wind, length } = $derived(fmt);
 	const units = $derived(s.units);
+	// The distance to the centre of a commune of the sargassum bulletin: approximate, so in whole kilometres.
+	const communeKm = (v: number) => `${number(lang, Math.round(v), 0)} km`;
 
 	const CARD_TITLE: Record<Card, Key> = {
 		official: 'card.official',
@@ -78,6 +82,17 @@
 		<LevelPill {lang} level={s.here[0].warning.level} />
 	{/if}
 {/snippet}
+{#snippet sargassumLine()}
+	{#if s.sargassum}
+		<!-- The gases of the stranded sargassum (Martinique): the communes within the radius from "medium", else a quiet line. -->
+		{@const line = placeLine(lang, s.sargassumNear, s.radiusKm, communeKm)}
+		<p class="small" class:muted={!line.strong} data-testid="sargassum-line">
+			{line.parts[0]}{#if line.parts[1]}<strong style:color={sargassumColour(line.level)}
+					>{line.parts[1]}</strong
+				>{/if}{line.parts[2]}
+		</p>
+	{/if}
+{/snippet}
 {#snippet officialSummary()}
 	{#if s.official === 'nosource'}
 		<p class="verdict">{tr('card.noSourceHere')}</p>
@@ -92,6 +107,7 @@
 				{#if s.why.reason && lang === 'en'}<span lang="en">{s.why.reason}</span>{/if}
 			</p>
 		{/if}
+		{@render sargassumLine()}
 	{:else}
 		<p class="verdict">
 			{s.here.length
@@ -133,6 +149,7 @@
 				{/if}
 			</p>
 		{/if}
+		{@render sargassumLine()}
 		{#if s.avalanches}
 			<p class="small">
 				{#if s.avalanches.status === 'active' && s.avalanches.maxLevel}
@@ -164,6 +181,15 @@
 	{/if}
 	{#if s.hasDrought}
 		<DroughtPanel {lang} status={s.w?.drought ?? null} detail={s.drought} />
+	{/if}
+	{#if s.sargassum}
+		<SargassumPanel
+			{lang}
+			value={s.sargassum}
+			communes={s.sargassumNear}
+			radiusKm={s.radiusKm}
+			km={communeKm}
+		/>
 	{/if}
 	{#if s.avalanches}
 		<AvalanchePanel {lang} value={s.avalanches} />
@@ -436,7 +462,8 @@
 
 {#snippet card()}
 	{@const details: Record<Card, Snippet | undefined> = {
-		official: s.here.length || s.hasDrought || s.avalanches || s.catnat ? officialDetails : undefined,
+		official:
+				s.here.length || s.hasDrought || s.avalanches || s.catnat || s.sargassum ? officialDetails : undefined,
 		hazards: s.near.length || s.w?.fires ? hazardsDetails : undefined,
 		weather: s.w ? weatherDetails : undefined,
 		climate: s.climate ? climateDetails : undefined,

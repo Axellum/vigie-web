@@ -42,6 +42,7 @@ import {
 import { rainFieldFromApi, type RainField, type RainLevelId } from '#lib/rainField.js';
 import { observedRainFromApi, offObservedRain, type ObservedRain } from '#lib/observedRain.js';
 import { pollensFromApi, type PollensResponse } from '#lib/pollens.js';
+import { BULLETIN_AT, sargassumFromApi, type SargassumResponse } from '#lib/sargassum.js';
 import { spotStationFromApi, type SpotStationReading } from '#lib/stations.js';
 import { activitiesFromApi, buoysFromApi, type ActivitiesForecast, type SurfBuoys } from '#lib/activities.js';
 import { seaOverviewFromApi, type SeaOverview } from '#lib/sea/overview.js';
@@ -149,6 +150,8 @@ export const TTL_S = {
 	drought: 3600,
 	// CAMS pollen forecasts are hourly; the API keeps them an hour.
 	pollens: 3600,
+	// Madininair publishes its sargassum bulletin once a day at noon in Martinique; the API keeps it 30 minutes.
+	sargassum: 1800,
 	// The CatNat decrees are a file bundled in the API (one vintage a year): the same answer all day.
 	catnat: 86_400,
 	// The climate sheets are bundled in the API (rebuilt about once a month): the same answer all day.
@@ -1037,6 +1040,17 @@ export function getPollens(lat: number, lon: number): Promise<Cached<PollensResp
 	return pointCache.get(`pollens:${cell.lat},${cell.lon}`, TTL_S.pollens * 1000, async () => {
 		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
 		return pollensFromApi(await getJson(`/v1/pollens?${query}`, 15_000));
+	});
+}
+
+/**
+ * Madininair's bulletin of the gases of the stranded sargassum in Martinique. The same for the whole island: asked at one position
+ * (Fort-de-France) for every visitor, the distances to a place are worked out in the browser ($lib/sargassum).
+ */
+export function getSargassum(): Promise<Cached<SargassumResponse | null>> {
+	return pointCache.get('sargassum', TTL_S.sargassum * 1000, async () => {
+		const query = new URLSearchParams({ lat: String(BULLETIN_AT.lat), lon: String(BULLETIN_AT.lon) });
+		return sargassumFromApi(await getJson(`/v1/sargassum/gases?${query}`, 15_000));
 	});
 }
 
