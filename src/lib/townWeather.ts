@@ -9,8 +9,10 @@ import type { HourlyWeatherPoint, PointWeather } from './types';
 import { atNight, wmoKind } from './widget/board';
 import type { IconKind } from './widget/familyIcons';
 
-/** Towns asked in one request: the API's limit. */
+/** Towns asked in one request: the API's limit (`/v1/points` takes 1 to 40 places). A view with more is asked in several. */
 export const TOWNS_PER_REQUEST = 40;
+/** Towns given a pill in one view of the map, at most. */
+export const TOWNS_IN_VIEW = 60;
 /** Hours of forecast kept for each town: enough for tomorrow afternoon at any hour of today. */
 export const TOWN_HOURS = 40;
 /** Days of forecast kept for each town: today and the next three. */

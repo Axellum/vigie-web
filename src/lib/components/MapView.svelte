@@ -46,7 +46,7 @@
 	import { reliefPieces, type ReliefOnMap } from '#lib/relief.js';
 	import { buildingsOverPhoto, photoPieces, waterOverPhoto, type PhotoOnMap } from '#lib/aerialPhoto.js';
 	import { detailsPieces, type DetailsOnMap } from '#lib/mapDetails.js';
-	import { keepLabels, LABEL_OFFSET, verdictClass, type SeaPin } from '#lib/sea/map.js';
+	import { dotRadius, layoutSpots, LABEL_OFFSET, verdictClass, type SeaPin } from '#lib/sea/map.js';
 	import { levelLabel, sargassumColour, type SargassumPin } from '#lib/sargassum.js';
 	import { townOf, type Town } from '#lib/sea/town.js';
 	import { TownMarkers, type TownInView, type TownPill } from '#lib/townMarkers.js';
@@ -348,7 +348,17 @@
 	const auroraData = () => aurora ?? EMPTY;
 	const eclipseData = () => eclipse ?? EMPTY;
 	const tideData = () => tides ?? EMPTY;
-	const spotData = () => spots ?? EMPTY;
+	// The dots of the sea map's spots are thinned as its labels are (`layoutSpots`): `dotsKept` holds the ids drawn, null while
+	// the spots have no pins (the surf map draws every one of its spots).
+	let dotsKept: Set<string> | null = null;
+	/** What the spots take on screen (their dots and the labels drawn), for the pills of the towns to keep clear of. */
+	let spotBoxes: [number, number, number, number][] = [];
+	const spotData = (): FeatureCollection =>
+		!spots
+			? EMPTY
+			: dotsKept
+				? { ...spots, features: spots.features.filter((f) => dotsKept!.has(String(f.properties?.id))) }
+				: spots;
 	const kindIs = (...kinds: string[]): ExpressionSpecification => ['in', ['get', 'kind'], ['literal', kinds]];
 
 	function addForecastLayers() {
@@ -1287,14 +1297,27 @@
 		if (!map || !ml) return;
 		const chosen = selected?.kind === 'spot' ? selected.id : null;
 		const { clientWidth: w, clientHeight: h } = map.getContainer();
-		const kept = keepLabels(
+		const placed = layoutSpots(
 			pins ?? [],
 			(p) => {
 				const xy = map!.project([p.lon, p.lat]);
 				return xy.x < 0 || xy.y < 0 || xy.x > w || xy.y > h ? null : [xy.x, xy.y];
 			},
-			chosen
+			chosen,
+			{ dotRadius: dotRadius(map.getZoom()) }
 		);
+		// The pills of the towns are laid out around them (a pill that would cover a spot gives way, its name stays on the map).
+		spotBoxes = placed.flatMap((k) => k.boxes);
+		const kept = placed.filter((k) => k.label);
+		// The dots: one per zone. Turned back to every spot when there are no pins (the surf map).
+		const ids = pins ? new Set(placed.map((k) => k.pin.id)) : null;
+		const same =
+			ids === dotsKept ||
+			(ids && dotsKept && ids.size === dotsKept.size && [...ids].every((id) => dotsKept!.has(id)));
+		if (!same) {
+			dotsKept = ids;
+			(map.getSource('spots') as GeoJSONSource | undefined)?.setData(spotData());
+		}
 		const wanted = new Map(kept.map((k) => [k.pin.id, k]));
 		for (const [id, m] of pinMarkers) {
 			// A label that changes side is made again: the anchor of a marker is set when it is made.
@@ -1351,6 +1374,8 @@
 						.addTo(map)
 				});
 		}
+		// The pills of the towns are laid out again around the spots just placed.
+		syncTowns();
 	}
 
 	// The markers of the sargassum gases: a few communes of one island, drawn again only when the bulletin or the language changes.
@@ -1398,7 +1423,7 @@
 	// page once the tiles of the view are there.
 	let townMarkers: TownMarkers | null = null;
 	function syncTowns() {
-		if (map && ready) townMarkers?.draw(towns, lang, currentTheme);
+		if (map && ready) townMarkers?.draw(towns, lang, currentTheme, spotBoxes);
 	}
 	function reportTowns() {
 		if (map && townMarkers && towns) ontowns?.(townMarkers.inView(lang));
@@ -1645,7 +1670,6 @@
 					onmove?.(view(), map!.getZoom());
 					syncWind();
 					syncPins();
-					syncTowns();
 					showSargassum();
 					map!.once('idle', reportTowns);
 				});

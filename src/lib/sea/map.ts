@@ -133,7 +133,7 @@ export function pinFeatures(pins: SeaPin[]): FeatureCollection {
 	};
 }
 
-/** What `labelSize` and `keepLabels` read of a pin (the wind after the figures may be absent). */
+/** What `labelSize` and `layoutSpots` read of a pin (the wind after the figures may be absent). */
 type LabelOf = Pick<SeaPin, 'text' | 'name' | 'windFrom' | 'tide'> & {
 	wind?: string | null;
 	swellFrom?: number | null;
@@ -159,41 +159,82 @@ export function labelSize(pin: LabelOf): [number, number] {
 export const LABEL_GAP = 4;
 export const LABEL_OFFSET = 9;
 
+/** A box on screen, in pixels: left, top, right, bottom. */
+export type SpotBox = [number, number, number, number];
+
+/** The radius of a spot's dot at a zoom, pixels: the paint of MapView's `spot-dot` layer (5 at zoom 4, 7 at 8, 10 at 12). */
+export function dotRadius(zoom: number): number {
+	const stops: [number, number][] = [
+		[4, 5],
+		[8, 7],
+		[12, 10]
+	];
+	if (zoom <= stops[0][0]) return stops[0][1];
+	for (let i = 1; i < stops.length; i++) {
+		const [z1, r1] = stops[i];
+		if (zoom <= z1) {
+			const [z0, r0] = stops[i - 1];
+			return r0 + ((r1 - r0) * (zoom - z0)) / (z1 - z0);
+		}
+	}
+	return stops[stops.length - 1][1];
+}
+
+const touches = (box: SpotBox, others: SpotBox[]) =>
+	others.some(
+		(b) =>
+			box[0] < b[2] + LABEL_GAP &&
+			b[0] < box[2] + LABEL_GAP &&
+			box[1] < b[3] + LABEL_GAP &&
+			b[1] < box[3] + LABEL_GAP
+	);
+
+export interface SpotPlace<T> {
+	pin: T;
+	x: number;
+	y: number;
+	/** The label sits on the left of its dot, or on its right where the left would leave the screen. */
+	side: 'left' | 'right';
+	/** Whether the label is drawn: where it would touch what is kept, the dot is drawn alone. */
+	label: boolean;
+	/** What the spot takes on screen: its dot, and its label when it is drawn. */
+	boxes: SpotBox[];
+}
+
 /**
- * The pins whose label is drawn: the chosen one first, then the best verdict, and a label that would touch one already kept is
- * left out (its dot stays on the map). `at` gives the dot's position on screen (null: off screen). A label sits on the left of
- * its dot, or on its right where the left would leave the screen.
+ * The spots drawn, as the towns are: one dot for a zone, never two that touch, nor a dot or a label that touches one already
+ * kept, nor a box in `avoid`. The chosen spot comes first and is always kept, then the best verdict;
+ * the spots left out come back as the map is zoomed. A kept spot has its label unless the label would touch something kept (its
+ * dot stays alone). `at` gives the dot's position on screen (null: off screen).
  */
-export function keepLabels<T extends LabelOf & Pick<SeaPin, 'id' | 'rank'>>(
+export function layoutSpots<T extends LabelOf & Pick<SeaPin, 'id' | 'rank'>>(
 	pins: T[],
 	at: (pin: T) => [number, number] | null,
-	chosen: string | null
-): { pin: T; x: number; y: number; side: 'left' | 'right' }[] {
+	chosen: string | null,
+	opts: { dotRadius?: number; avoid?: SpotBox[] } = {}
+): SpotPlace<T>[] {
+	const r = opts.dotRadius ?? 6;
 	const order = [...pins].sort(
 		(a, b) => Number(b.id === chosen) - Number(a.id === chosen) || a.rank - b.rank || (a.id < b.id ? -1 : 1)
 	);
-	const boxes: [number, number, number, number][] = [];
-	const kept: { pin: T; x: number; y: number; side: 'left' | 'right' }[] = [];
+	const boxes: SpotBox[] = [...(opts.avoid ?? [])];
+	const kept: SpotPlace<T>[] = [];
 	for (const pin of order) {
 		const xy = at(pin);
 		if (!xy) continue;
 		const [x, y] = xy;
+		const dot: SpotBox = [x - r, y - r, x + r, y + r];
+		if (pin.id !== chosen && touches(dot, boxes)) continue;
 		const [w, h] = labelSize(pin);
 		const side = x - LABEL_OFFSET - w < 0 ? 'right' : 'left';
-		const box: [number, number, number, number] =
+		const box: SpotBox =
 			side === 'left'
 				? [x - LABEL_OFFSET - w, y - h / 2, x + 6, y + h / 2]
 				: [x - 6, y - h / 2, x + LABEL_OFFSET + w, y + h / 2];
-		const touches = boxes.some(
-			(b) =>
-				box[0] < b[2] + LABEL_GAP &&
-				b[0] < box[2] + LABEL_GAP &&
-				box[1] < b[3] + LABEL_GAP &&
-				b[1] < box[3] + LABEL_GAP
-		);
-		if (touches && pin.id !== chosen) continue;
-		boxes.push(box);
-		kept.push({ pin, x, y, side });
+		const label = pin.id === chosen || !touches(box, boxes);
+		const mine = label ? [dot, box] : [dot];
+		boxes.push(...mine);
+		kept.push({ pin, x, y, side, label, boxes: mine });
 	}
 	return kept;
 }
