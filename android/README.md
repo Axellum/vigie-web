@@ -113,7 +113,13 @@ The user chooses the places and their spots; two home screen widgets show one of
   French text (`assets/map/`, about 2.3 MB, copied by `tools/basemap_assets.py`; `data/BundledMap.kt` answers MapLibre's
   requests for them): the map is drawn at once, before the network answers and without it, from the last style read
   (kept on the phone) or the app's own, then read again once from the site and shown again only when it changed; the
-  tiles still come from the network, or from MapLibre's own cache of those already seen. A touch on a spot, a
+  tiles still come from the network, or from MapLibre's own cache of those already seen. The last verdicts and figures
+  of the spots, and the last six answers of the towns' weather, are kept on the phone (`data/MapCopies.kt`): the pins
+  show at once when their copy is younger than 3 hours (not asked again when younger than 10 minutes), the towns' pills
+  when theirs is younger than 12 hours, then both are read again; without network the pins say when they were read.
+  The same reads are done before the map is opened (`data/MapWarm.kt`): once after the app is installed or updated,
+  when the phone has network, and with the widgets' half-hourly refresh when their copy is older than 2 hours (the
+  style only when none was read yet; the towns' weather of the followed places' cells). A touch on a spot, a
   followed place or a town of the base map opens its sheet from the bottom (half the screen, or most of it pulled up):
   the beach as the Mer tab draws it, or the town's weather as the Accueil (`/v1/point`), read when it opens and again
   after 10 minutes. Its star follows it, in the followed places the app already has (`data/Favourites.kt`): a spot
@@ -292,6 +298,8 @@ Firebase config above, or the app sent has no bell.
 | `ui/NearbyViewModel.kt` | the reads of Plages and Pistes: the copy first, then the network when it is older than asked; the stars |
 | `ui/NearbyTab.kt` | what the fourth tab is at a place, and the Plages and Pistes pages: their chips and what each asks |
 | `data/BundledMap.kt` | the base maps the app carries (`assets/map/`) and MapLibre's HTTP client that answers from them (tested on the JVM) |
+| `data/MapCopies.kt` | the sea map's last answers kept on the phone: the spots' verdicts and figures, the towns' weather (tested on the JVM) |
+| `data/MapWarm.kt` | the sea map's first reads done before it is opened: once per install or update, and with the widgets' refresh (tested on the JVM) |
 | `data/SeaMap.kt` | the sea map's data: the pins of an activity and their labels, as the site's `src/lib/sea/map.ts`; the base map in the app's colours and in French, the IGN's plan and photographs; its reader (tested on the JVM) |
 | `data/Favourites.kt` | the star of the sea map: a spot or a town followed in the places the app has, and « Annuler » (tested on the JVM) |
 | `data/PointGate.kt` | the sea map's share of `/v1/point`: 4 a minute (tested on the JVM) |

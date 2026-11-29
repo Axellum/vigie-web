@@ -332,6 +332,11 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
   }
   var layersOpen by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(ui.pinsFailed) { if (ui.pinsFailed) note = Note(context.getString(R.string.map_pins_failed), null) }
+  LaunchedEffect(ui.pinsReadAt) {
+    val at = ui.pinsReadAt ?: return@LaunchedEffect
+    val now = System.currentTimeMillis()
+    note = Note(context.getString(R.string.map_pins_old, Words.readTime(at / 1000, now / 1000, TimeZone.getDefault().getOffset(now) / 1000)), null)
+  }
   LaunchedEffect(ui.backgroundFailed) { if (ui.backgroundFailed != null) note = Note(context.getString(R.string.map_background_failed), null) }
   LaunchedEffect(style, ui.pins, followedSpots) {
     style?.let {

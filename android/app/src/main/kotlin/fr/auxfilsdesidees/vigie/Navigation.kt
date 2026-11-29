@@ -31,6 +31,7 @@ import fr.auxfilsdesidees.vigie.ui.WarningsScreen
 import fr.auxfilsdesidees.vigie.ui.map.SeaMapScreen
 import fr.auxfilsdesidees.vigie.ui.map.SeaMapViewModel
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -70,7 +71,7 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
     val places = AppData.repository(context, baseUrl, siteUrl)
     val gate = PointGate()
     SeaMapViewModel(
-      SeaMapReader(baseUrl, siteUrl, gate, styles = AppData.mapStyles(context)),
+      SeaMapReader(baseUrl, siteUrl, gate, styles = AppData.mapStyles(context), io = Dispatchers.IO, copies = AppData.mapCopies(context)),
       { q -> places.searchPlaces(q).first },
       BeachReader(baseUrl, fetch = gate.gated(VigieRepository::httpGet)),
       kept = AppData.settings(context),

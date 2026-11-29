@@ -19,6 +19,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import fr.auxfilsdesidees.vigie.data.AppData
+import fr.auxfilsdesidees.vigie.data.MapWarm
 import java.util.concurrent.TimeUnit
 import kotlin.reflect.KClass
 import kotlinx.coroutines.CancellationException
@@ -153,6 +154,8 @@ object WidgetRefresh {
 class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
   override suspend fun doWork(): Result {
     WidgetRefresh.refresh(applicationContext)
+    // While the phone is awake for the widgets, what the sea map shows first is read too, when old.
+    MapWarm.warm(applicationContext)
     return Result.success()
   }
 }
