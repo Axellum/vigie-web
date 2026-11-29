@@ -51,6 +51,7 @@
 	<section class="block">
 		<h2>{tr('sources.basemap')}</h2>
 		<p class="credit">{tr('map.credit')}</p>
+		{#if data.basemap}<p class="credit">{tr('sources.basemapOwn')}</p>{/if}
 		<h2>{tr('sources.places')}</h2>
 		<p class="credit">{tr('sources.placesCredit')}</p>
 	</section>

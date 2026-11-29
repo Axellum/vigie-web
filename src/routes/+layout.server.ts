@@ -1,4 +1,5 @@
 import { accountsEnabled } from '#lib/server/db.js';
+import { basemapBase } from '#lib/server/basemap.js';
 import { publicOrigin } from '#lib/server/origin.js';
 import type { LayoutServerLoad } from './$types';
 
@@ -6,5 +7,7 @@ import type { LayoutServerLoad } from './$types';
 export const load: LayoutServerLoad = ({ locals }) => ({
 	lang: locals.lang,
 	accounts: accountsEnabled(),
-	origin: publicOrigin()
+	origin: publicOrigin(),
+	// Where Vigie's own base map is served, if it is: the maps show its still picture while MapLibre loads.
+	basemap: basemapBase()
 });
