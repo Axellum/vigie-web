@@ -10,6 +10,7 @@ import type {
 	Hazard,
 	HazardForecast,
 	HourlyWeatherPoint,
+	ShortTermStep,
 	FireTile,
 	HazardsData,
 	NearPlace,
@@ -360,6 +361,26 @@ function hourlyFromApi(raw: unknown): HourlyWeatherPoint[] | null {
 	return out;
 }
 
+/** The 15-minute steps of AROME-PI, soonest first; an empty list when absent. */
+function shortTermSteps(raw: unknown): ShortTermStep[] {
+	if (!Array.isArray(raw)) return [];
+	const out: ShortTermStep[] = [];
+	for (const item of raw) {
+		const s = obj(item);
+		const t = epochFromApi(s.time_utc);
+		if (t == null) continue;
+		out.push({
+			t,
+			rainMm: num(s.rain_mm),
+			gustKmh: num(s.wind_gust_kmh),
+			visibilityM: num(s.visibility_m),
+			hailKgM2: num(s.hail_kg_m2),
+			precipitation: str(s.precipitation)
+		});
+	}
+	return out.sort((a, b) => a.t - b.t);
+}
+
 /** Optional past barometric pressure series from `/v1/point`; null when absent or empty. */
 function pressureHistoryFromApi(raw: unknown): PressureHistoryPoint[] | null {
 	if (!Array.isArray(raw) || raw.length === 0) return null;
@@ -484,6 +505,7 @@ export function pointFromApi(body: unknown): PointWeather {
 						: [];
 				}
 			),
+			steps: shortTermSteps(shortTerm.steps),
 			attribution: str(shortTerm.attribution)
 		},
 		probabilities: ensembleFromApi(probabilities),

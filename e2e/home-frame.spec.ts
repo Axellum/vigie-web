@@ -126,6 +126,47 @@ test('the rail of the home map stands beside it, and each family opens its layer
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
+test('the bar of every forecast of the place: finer near now, the moment of the map picked in it, folded and kept so', async ({
+	page
+}, info) => {
+	const errors = collectErrors(page);
+	// The mock moves the recorded point to today around La Rochelle: an Open-Meteo point, so hours then days, without the
+	// steps of 5 and 15 minutes that Météo-France's models give in France.
+	await page.goto('/#46.16,-1.15,50');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	const loupe = page.getByTestId('time-loupe');
+	if (info.project.name === 'mobile') {
+		// Folded at first on a phone, where it would hide the map.
+		await expect(loupe.getByRole('button', { name: 'Déplier les prévisions' })).toBeVisible({
+			timeout: 15_000
+		});
+		await loupe.getByRole('button', { name: 'Déplier les prévisions' }).click();
+	}
+	const strip = loupe.getByRole('img', { name: /^Les prévisions du lieu, plus fines près de maintenant/ });
+	await expect(strip).toBeVisible({ timeout: 15_000 });
+	await expect(strip).toHaveAttribute('aria-label', /Heure par heure \(1 h\), Jusqu’au .+ \(1 jour\)$/);
+	await expect(loupe.locator('svg text').filter({ hasText: 'Heure par heure' })).toHaveCount(1);
+	// The moments of the map are in its head, "now" pressed; a click far right in the strip picks the latest one.
+	const moments = loupe.getByTestId('town-moments');
+	await expect(moments.getByRole('button', { name: 'Maintenant' })).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('.mapwrap > [data-testid="town-moments"]')).toHaveCount(0);
+	// (On a phone the strip scrolls sideways: its end brought into view first.)
+	await loupe.locator('.strip').evaluate((e) => (e.scrollLeft = e.scrollWidth));
+	const box = (await strip.boundingBox())!;
+	await strip.click({ position: { x: box.width - 30, y: 60 } });
+	await expect(moments.getByRole('button').last()).toHaveAttribute('aria-pressed', 'true');
+	// Folded, then still folded on the next visit.
+	await loupe.getByRole('button', { name: 'Replier les prévisions' }).click();
+	await expect(strip).toHaveCount(0);
+	await page.reload();
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await expect(loupe.getByRole('button', { name: 'Déplier les prévisions' })).toBeVisible({
+		timeout: 15_000
+	});
+	await expect(loupe.getByRole('img')).toHaveCount(0);
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
 test('"here" puts the map on a place of the address, its cards in short beside it, and goes back to the world', async ({
 	page
 }) => {

@@ -16,6 +16,7 @@
 	import LayersPanel from '#lib/components/LayersPanel.svelte';
 	import MapRail, { type RailFamily } from '#lib/components/MapRail.svelte';
 	import MomentBar from '#lib/components/MomentBar.svelte';
+	import TimeLoupe from '#lib/components/TimeLoupe.svelte';
 	import TownCard from '#lib/components/TownCard.svelte';
 	import TownTip from '#lib/components/TownTip.svelte';
 	import RadarCard from '#lib/components/RadarCard.svelte';
@@ -485,6 +486,9 @@
 		showHere();
 		showRail();
 	}
+	// The bar of every forecast of the place at the foot of the map (`TimeLoupe`), once its weather is read with its hours.
+	const loupeW = $derived(hereOn && hereState.w?.hourly?.some((h) => h.t > towns.now) ? hereState.w : null);
+	let loupeHeight = $state(0);
 	let hereToShow = false;
 	function showHere() {
 		if (!hereToShow || !hereState.frame || !mapView?.made()) return;
@@ -1542,7 +1546,11 @@
 		<div
 			class="mapwrap"
 			bind:this={mapwrap}
-			style:--map-foot={!quietTowns && towns.on && towns.near ? '44px' : null}
+			style:--map-foot={loupeW
+				? `${loupeHeight + 6}px`
+				: !quietTowns && towns.on && towns.near
+					? '44px'
+					: null}
 		>
 			<MapView
 				bind:this={mapView}
@@ -1591,7 +1599,19 @@
 				}}
 			/>
 			<RadarCard {lang} {radar} />
-			{#if !quietTowns && towns.on && towns.near}
+			{#if loupeW}
+				<TimeLoupe
+					{lang}
+					w={loupeW}
+					now={towns.now}
+					units={hereState.units}
+					{dark}
+					name={hereName ?? hereTown}
+					choices={!quietTowns && towns.on && towns.near ? towns.choices : []}
+					bind:selected={towns.moment}
+					bind:height={loupeHeight}
+				/>
+			{:else if !quietTowns && towns.on && towns.near}
 				<MomentBar {lang} choices={towns.choices} now={towns.now} bind:selected={towns.moment} />
 			{/if}
 			{#if townHover && townHoverWeather}

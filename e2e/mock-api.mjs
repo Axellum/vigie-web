@@ -434,7 +434,15 @@ const answer = (req, res) => {
 	if (url.pathname === '/v1/point' && file === 'point.json') {
 		const lat = Number(url.searchParams.get('lat'));
 		const lon = Number(url.searchParams.get('lon'));
-		const body = read(file);
+		let body = read(file);
+		// Around La Rochelle (a place no other test asks for), the point moved by whole days to look read today, so that the bar of
+		// every forecast has hours and days to come (e2e/home-frame.spec.ts).
+		if (lat >= 46 && lat <= 46.3 && lon >= -1.3 && lon <= -1) {
+			const days = Math.floor((Date.now() / 1000 - body.server_utc) / 86400);
+			body = moved(body, days * 86400);
+			for (const d of body.daily)
+				d.date = new Date(Date.parse(`${d.date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+		}
 		if (!(lat >= 41 && lat <= 51.5 && lon >= -5.5 && lon <= 10)) delete body.probabilities;
 		// Compact mode (or far-south test coordinates) omits hourly series, mirroring the API's honest null behavior.
 		if (url.searchParams.get('compact') !== 'false' || lat < -50) {
