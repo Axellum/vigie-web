@@ -220,11 +220,15 @@ class VigieParserTest {
   }
 
   @Test
-  fun `a place with a French name is named in French`() {
+  fun `a place and its region with a French name are named in French`() {
     val text =
-      """{"places":[{"name":"Geneva","nameFr":"Genève","region":"Geneva","cc":"CH","lat":46.2022,"lon":6.1457,"population":201741},""" +
-        """{"name":"Corte","region":"Corsica","cc":"FR","lat":42.3063,"lon":9.1499,"population":7000}],"attribution":"GeoNames"}"""
-    assertEquals(listOf("Genève", "Corte"), VigieParser.places(text).first.map { it.name })
+      """{"places":[{"name":"Geneva","nameFr":"Genève","region":"Geneva","regionFr":"Genève","cc":"CH","lat":46.2022,"lon":6.1457,"population":201741},""" +
+        """{"name":"Corte","region":"Corsica","regionFr":"Corse","cc":"FR","lat":42.3063,"lon":9.1499,"population":7000},""" +
+        """{"name":"Quiberon","region":"Brittany","cc":"FR","lat":47.4838,"lon":-3.1191,"population":5000}],"attribution":"GeoNames"}"""
+    val hits = VigieParser.places(text).first
+    assertEquals(listOf("Genève", "Corte", "Quiberon"), hits.map { it.name })
+    // The region in French when the site gives it, GeoNames' own name otherwise.
+    assertEquals(listOf("Genève", "Corse", "Brittany"), hits.map { it.region })
   }
 
   @Test

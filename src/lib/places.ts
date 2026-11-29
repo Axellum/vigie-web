@@ -5,6 +5,8 @@ export interface PlaceMatch {
 	/** Its name in French when French speakers name it otherwise (« Genève » for Geneva): places of 50,000 people or more. */
 	nameFr?: string;
 	region: string | null;
+	/** The region's name in French when it differs (« Bretagne » for Brittany, « Genève » for Geneva). */
+	regionFr?: string;
 	cc: string;
 	lat: number;
 	lon: number;
@@ -32,7 +34,7 @@ export function fold(text: string): string {
 
 /** One line of `data/places.tsv.gz` (scripts/build-places.mjs); null when it cannot be read. */
 export function parsePlaceLine(line: string): PlaceEntry | null {
-	const [name, others, cc, region, lat, lon, population, nameFr] = line.split('\t');
+	const [name, others, cc, region, lat, lon, population, nameFr, regionFr] = line.split('\t');
 	const la = Number(lat),
 		lo = Number(lon);
 	if (!name || !cc || !Number.isFinite(la) || !Number.isFinite(lo)) return null;
@@ -42,6 +44,7 @@ export function parsePlaceLine(line: string): PlaceEntry | null {
 		name,
 		...(nameFr ? { nameFr } : {}),
 		region: region || null,
+		...(region && regionFr ? { regionFr } : {}),
 		cc,
 		lat: la,
 		lon: lo,
@@ -53,6 +56,18 @@ export function parsePlaceLine(line: string): PlaceEntry | null {
 /** The name of a place to show in a language: its French name in French when it has one. */
 export function placeName(place: Pick<PlaceMatch, 'name' | 'nameFr'>, lang: string): string {
 	return (lang === 'fr' && place.nameFr) || place.name;
+}
+
+/**
+ * The region of a place to show in a language, in French in French when it has a French name; null when the place has no
+ * region or when the region bears the name shown for the place (« Genève, Suisse » rather than « Genève, Genève, Suisse »).
+ */
+export function placeRegion(
+	place: Pick<PlaceMatch, 'name' | 'nameFr' | 'region' | 'regionFr'>,
+	lang: string
+): string | null {
+	const region = (lang === 'fr' && place.regionFr) || place.region;
+	return region && fold(region) !== fold(placeName(place, lang)) ? region : null;
 }
 
 const KM_PER_DEGREE = 111.2;
@@ -121,7 +136,12 @@ export function searchPlaces(
 		}
 		if (score === 0) continue;
 		if (where) {
-			const places = [entry.cc.toLowerCase(), fold(entry.region ?? ''), ...countryNames(entry.cc).map(fold)];
+			const places = [
+				entry.cc.toLowerCase(),
+				fold(entry.region ?? ''),
+				fold(entry.regionFr ?? ''),
+				...countryNames(entry.cc).map(fold)
+			];
 			if (!places.some((p) => p && p.startsWith(where))) continue;
 		}
 		scored.push({ entry, score });

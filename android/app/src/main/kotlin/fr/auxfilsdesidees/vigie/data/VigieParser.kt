@@ -361,11 +361,12 @@ object VigieParser {
     val root = Json.parseToJsonElement(text).obj()
     val hits =
       root["places"].arr().mapNotNull { it.objOrNull() }.mapNotNull { p ->
-        // The app speaks French: « Genève » rather than GeoNames' « Geneva » when the site gives a French name.
+        // The app speaks French: « Genève » rather than GeoNames' « Geneva », « Bretagne » rather than « Brittany », when the
+        // site gives a French name.
         val name = p["nameFr"].str() ?: p["name"].str() ?: return@mapNotNull null
         val lat = p["lat"].dbl() ?: return@mapNotNull null
         val lon = p["lon"].dbl() ?: return@mapNotNull null
-        PlaceHit(name = name, region = p["region"].str(), country = p["cc"].str(), lat = lat, lon = lon, population = p["population"].long())
+        PlaceHit(name = name, region = p["regionFr"].str() ?: p["region"].str(), country = p["cc"].str(), lat = lat, lon = lon, population = p["population"].long())
       }
     return hits to root["attribution"].str()
   }

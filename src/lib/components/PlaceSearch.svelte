@@ -5,7 +5,7 @@
 	import { number } from '#lib/format.js';
 	import { countryName, translator, type Lang } from '#lib/i18n.js';
 	import type { Place } from '#lib/near.js';
-	import { placeName, type PlaceMatch } from '#lib/places.js';
+	import { placeName, placeRegion, type PlaceMatch } from '#lib/places.js';
 
 	let {
 		lang,
@@ -56,10 +56,10 @@
 	}
 
 	const placeLabel = (p: PlaceMatch) =>
-		[placeName(p, lang), p.region, countryName(lang, p.cc)].filter(Boolean).join(', ');
+		[placeName(p, lang), placeRegion(p, lang), countryName(lang, p.cc)].filter(Boolean).join(', ');
 	const placeDetail = (p: PlaceMatch) =>
 		[
-			[p.region, countryName(lang, p.cc)].filter(Boolean).join(', '),
+			[placeRegion(p, lang), countryName(lang, p.cc)].filter(Boolean).join(', '),
 			p.population ? tr('near.inhabitants', { n: number(lang, p.population, 0) }) : null
 		]
 			.filter(Boolean)

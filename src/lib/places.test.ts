@@ -3,7 +3,15 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { countryName } from './i18n';
-import { fold, nearestPlace, parsePlaceLine, placeName, searchPlaces, type PlaceEntry } from './places';
+import {
+	fold,
+	nearestPlace,
+	parsePlaceLine,
+	placeName,
+	placeRegion,
+	searchPlaces,
+	type PlaceEntry
+} from './places';
 
 const entries = gunzipSync(readFileSync(join(process.cwd(), 'data', 'places.tsv.gz')))
 	.toString('utf-8')
@@ -54,6 +62,22 @@ describe('searchPlaces', () => {
 		// A French town keeps its name, and a small place has no French name of GeoNames (often another place's).
 		expect(search('Corte')[0].nameFr).toBeUndefined();
 		expect(placeName(search('Corte')[0], 'fr')).toBe('Corte');
+	});
+
+	it('gives the region in French, shown in French only, and not twice the same name', () => {
+		const corte = search('Corte')[0];
+		expect(corte).toMatchObject({ region: 'Corsica', regionFr: 'Corse' });
+		expect(placeRegion(corte, 'fr')).toBe('Corse');
+		expect(placeRegion(corte, 'en')).toBe('Corsica');
+		expect(placeRegion(search('Munich')[0], 'fr')).toBe('Bavière');
+		// « Genève, Suisse », not « Genève, Genève, Suisse »; in English « Geneva, Switzerland » too.
+		const geneva = search('Genève')[0];
+		expect(placeRegion(geneva, 'fr')).toBeNull();
+		expect(placeRegion(geneva, 'en')).toBeNull();
+		// A region with no other name in French keeps its own (Île-de-France), and is searched by its French name too.
+		expect(search('Paris')[0]).toMatchObject({ region: 'Île-de-France' });
+		expect(search('Paris')[0].regionFr).toBeUndefined();
+		expect(search('Rennes, Bretagne')[0]).toMatchObject({ name: 'Rennes', cc: 'FR' });
 	});
 
 	it('narrows by region or country after a comma', () => {
