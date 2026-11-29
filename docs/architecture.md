@@ -1,5 +1,7 @@
 # Architecture
 
+_[Lire cette page en français](architecture.fr.md)_
+
 ```
 visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit, Node) ──► vigie-api ──► data providers
                                                      │

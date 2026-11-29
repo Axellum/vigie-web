@@ -1,5 +1,7 @@
 # Screens for televisions
 
+_[Lire cette page en français](tv.fr.md)_
+
 `/tv` is a page for a television or a monitor that nobody touches: in a harbour office, a club house, a shop on the
 seafront. It shows the sea and the weather of one place, readable from a few metres, and keeps itself up to date. It is
 made with AI and shared in case it helps; it does not replace the official warnings (Météo-France, CROSS, harbour

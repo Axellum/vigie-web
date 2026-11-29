@@ -1,5 +1,7 @@
 # Vigie's base map
 
+_[Lire cette page en français](basemap.fr.md)_
+
 The site's maps draw OpenFreeMap's styles (Positron for the light theme, Dark for the dark one). Their tiles come from
 two places:
 

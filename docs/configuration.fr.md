@@ -1,0 +1,214 @@
+# Configuration
+
+_[Read this page in English](configuration.md)_
+
+Vigie Web lit ses réglages dans des variables d'environnement. Trois contiennent des secrets, `DATABASE_URL` (le mot de
+passe de la base), `VIGIE_VAPID_PRIVATE_KEY` et le fichier que nomme `VIGIE_FCM_SERVICE_ACCOUNT` : ils vivent sur le
+serveur (secrets Podman), jamais dans le dépôt.
+
+| Variable                         | Par défaut                         | Sens                                                                                                                                                                                                                                   |
+| -------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VIGIE_API_URL`                  | `http://127.0.0.1:8080`            | URL de base de l'instance de l'API Vigie que le site lit (depuis son serveur seulement).                                                                                                                                               |
+| `VIGIE_RATE_LIMIT_PER_MINUTE`    | `240`                              | Requêtes qu'une même adresse peut faire par minute (pages et `/data/*` ; les fichiers propres au site ne sont pas comptés).                                                                                                            |
+| `PORT`, `HOST`                   | `3000`, `0.0.0.0`                  | Où le serveur Node écoute (adapter-node).                                                                                                                                                                                              |
+| `ORIGIN`                         | –                                  | L'adresse publique du site, par exemple `https://example.org` : les liens d'invitation (`scripts/invite.mjs`) et le contact des notifications. SvelteKit lui-même ne la lit plus.                                                      |
+| `PROTOCOL_HEADER`                | –                                  | Derrière un reverse proxy : `PROTOCOL_HEADER=X-Forwarded-Proto`, le schéma qu'utilisent les visiteurs. Sans lui, SvelteKit suppose https ; les formulaires et les passkeys le comparent à celui du navigateur.                         |
+| `ADDRESS_HEADER`, `XFF_DEPTH`    | –                                  | Derrière un reverse proxy : `ADDRESS_HEADER=X-Forwarded-For` et `XFF_DEPTH=1`, pour que la limite de débit voie l'adresse du visiteur et non celle du proxy.                                                                           |
+| `VIGIE_PLACES_FILE`              | `data/places.tsv.gz`               | Les lieux de la recherche par nom (`scripts/build-places.mjs`). Quand il ne peut pas être lu, la recherche répond 503 et le reste fonctionne.                                                                                          |
+| `VIGIE_IGN_COMPLETION`           | le service de l'IGN                | Le service de complétion de la Géoplateforme (`https://data.geopf.fr/geocodage/completion`) qui ajoute à la recherche par nom les localités et les stations de France ; `off` ne l'interroge jamais (GeoNames seul).                   |
+| `DATABASE_URL`                   | –                                  | Le PostgreSQL des comptes, par exemple `postgres://vigie:<password>@vigie-db:5432/vigie`. Non posée : le site tourne sans comptes (pas de lien « Compte », `/account` répond 404).                                                     |
+| `DATABASE_POOL_MAX`              | `5`                                | Connexions que le site garde ouvertes vers la base.                                                                                                                                                                                    |
+| `VIGIE_POINT_LOOKUPS_PER_DAY`    | `200`                              | Requêtes météo de la page « Autour de moi » et requêtes de point anonymes qui peuvent atteindre l'API en 24 heures (défauts de cache) ; `0` les coupe. Voir plus bas.                                                                  |
+| `VIGIE_ME_POINT_LOOKUPS_PER_DAY` | `1000`                             | Réserve quotidienne de requêtes `/data/point.json` réservée aux comptes connectés sur « Ma page » (`/me`), plafonnée à 500 par compte et par jour ; `0` les coupe.                                                                     |
+| `VIGIE_TOWN_LOOKUPS_PER_DAY`     | `4000`                             | Mailles de la grille météo que les villes de la carte d'accueil (sa couche « Météo », `/data/towns.json`) peuvent demander à l'API en 24 heures (défauts de cache), à part la part des lieux ; `0` coupe les pastilles. Voir plus bas. |
+| `VIGIE_WARM_PLACES`              | –                                  | `1` garde au chaud la météo des lieux que le serveur connaît (voir « Réchauffer les lieux connus » plus bas). Éteint tant qu'il n'est pas posé.                                                                                        |
+| `VIGIE_WARM_MAX_CELLS`           | `20`                               | Réchauffement : le plus grand nombre de mailles de grille (0,05°) gardées au chaud, les plus suivies d'abord ; `0` le coupe.                                                                                                           |
+| `VIGIE_WARM_LOOKUPS_PER_DAY`     | `2200`                             | Réchauffement : les requêtes météo qu'il peut faire en 24 heures, un budget à lui, à part des trois ci-dessus ; `0` le coupe.                                                                                                          |
+| `VIGIE_BASEMAP`                  | –                                  | Le dossier du fond de carte propre à Vigie que les cartes lisent, `/data/basemap/<date>` (`docs/basemap.fr.md` ; `deploy.sh basemap` le pose). Non posé : les tuiles d'OpenFreeMap seulement.                                          |
+| `VIGIE_PUBLIC_ORIGIN`            | `https://vigie.auxfilsdesidees.fr` | L'adresse publique utilisée dans les liens canoniques, les aperçus pour les réseaux sociaux et `/sitemap.xml` (une autre adresse pour une copie du site).                                                                              |
+| `VIGIE_VAPID_PUBLIC_KEY`         | –                                  | Notifications : la clé publique avec laquelle les navigateurs s'abonnent (web-push, base64url). Non posée, avec la clé privée : pas de notification.                                                                                   |
+| `VIGIE_VAPID_PRIVATE_KEY`        | –                                  | Notifications : la clé privée qui les signe. Secret. Changer la paire oblige chaque appareil à réactiver les notifications.                                                                                                            |
+| `VIGIE_VAPID_SUBJECT`            | `ORIGIN` si https                  | Notifications : comment un service push peut joindre l'expéditeur (`mailto:` ou `https:`) ; sinon la page du projet.                                                                                                                   |
+| `VIGIE_FCM_SERVICE_ACCOUNT`      | –                                  | Notifications de l'appli Android : le chemin de la clé JSON d'un compte de service Firebase (Firebase Cloud Messaging). Secret. Non posée : rien n'est envoyé à l'appli.                                                               |
+| `VIGIE_MAX_APP_DEVICES`          | `5000`                             | Les téléphones de l'appli Android qui peuvent suivre des lieux sans compte (les cloches, voir plus bas) ; au plafond, un nouveau est refusé (503).                                                                                     |
+| `VIGIE_MATCH_INTERVAL_S`         | `120`                              | Secondes entre deux comparaisons des zones avec les alertes en vigueur (5 au minimum).                                                                                                                                                 |
+| `VIGIE_PUSH_EXTRA_HOSTS`         | –                                  | Tests seulement : hôtes (`host:port`, séparés par des virgules) acceptés comme services push en plus de ceux des navigateurs (la maquette des tests de bout en bout).                                                                  |
+| `VIGIE_FCM_BASE_URL`             | `https://fcm.googleapis.com`       | Tests seulement : où les messages vers l'appli sont postés (la maquette des tests de bout en bout).                                                                                                                                    |
+
+En développement, `npm run dev` les lit dans un fichier `.env` (voir `.env.example`).
+
+## Durées de cache
+
+Le site garde en mémoire les réponses de l'API (`src/lib/server/vigie.ts`, `TTL_S`) : les dangers 60 s, les vigilances
+d'un pays 120 s, l'état des sources 60 s, une tuile de feux actifs 600 s. Un rafraîchissement raté continue de servir la
+dernière bonne réponse, marquée périmée ; un échec sans rien sur quoi se rabattre est retenu 15 s, pour qu'une API en panne
+ne soit pas interrogée une fois par visiteur. Les pages et les réponses `/data/*` portent un en-tête `Cache-Control`
+pour qu'un proxy placé devant le site puisse les servir aussi.
+
+## Météo par lieu
+
+La météo d'un lieu (`/data/point.json`) est la seule chose qui coûte quelque chose aux sources de l'API par lieu : un
+nouveau point de grille demandé à l'API a coûté 7,5 appels Open-Meteo pondérés (prévision 5,5, débit des rivières 1, air
+1), mesuré le 20 octobre 2026. Le quota gratuit d'Open-Meteo (10 000 appels par jour) est par adresse IP, donc il est
+partagé avec tous les autres clients de la même instance de l'API et avec tous les programmes de la même adresse, et
+l'API n'en réserve aucune part pour eux. Le site borne donc sa propre part : chaque réponse est gardée 15 minutes par point
+de grille (0,05°, la grille de prévision de l'API). Les requêtes anonymes de `/near` se partagent
+`VIGIE_POINT_LOOKUPS_PER_DAY` (200 par défaut, au plus 1 500 appels pondérés, environ 17 % du quota), tandis que les
+requêtes `/me` des comptes connectés utilisent une réserve distincte, `VIGIE_ME_POINT_LOOKUPS_PER_DAY` (1 000 par défaut,
+plafonnées à 500 par compte et par jour). Les entrées fraîches du cache marin et du cache TV sont réutilisées d'une
+réserve à l'autre sans dépenser une autre requête. Au-delà de sa part, la page dit que la météo par lieu est en pause ;
+les vigilances et les dangers n'en sont pas affectés. Le compte est en mémoire : un redémarrage le remet à zéro.
+
+Les villes de la carte d'accueil (sa couche « Météo », une pastille par ville que nomme le fond de carte) sont lues par
+le `/v1/points` de l'API, jusqu'à 40 mailles en une seule requête, chaque maille gardée aussi longtemps qu'un point. Elles
+ont leur propre part, `VIGIE_TOWN_LOOKUPS_PER_DAY` (4 000 mailles par défaut) : un visiteur qui déplace la carte demande
+beaucoup de villes, et la météo d'« Autour de moi » ne doit pas s'arrêter pour cela. Au-delà, les villes déjà lues gardent
+leur dernière météo et les autres n'en montrent aucune ; la couche le dit.
+
+## Réchauffer les lieux connus
+
+Avec `VIGIE_WARM_PLACES=1`, le serveur demande d'avance à l'API la météo des lieux qu'il connaît, pour que la première
+ouverture de l'un d'eux soit rapide, sur le site et dans l'appli Android (qui lit le cache propre de l'API pour la même
+maille) : les zones en cercle que suivent les comptes et les appareils de l'appli (les cloches, l'appli liée) et les lieux
+que garde un compte. Les lieux d'une même maille de la grille météo (0,05°) ne font qu'une maille ; au plus
+`VIGIE_WARM_MAX_CELLS` mailles sont gardées, les plus suivies d'abord. Une maille est redemandée dès que la réponse du site
+a expiré (elle est gardée 15 minutes, aussi longtemps que l'API garde la sienne, donc la requête renouvelle les deux), une
+maille à la fois, dans la même entrée de cache que la requête d'un visiteur (de sorte qu'un visiteur qui demande le premier
+la rend fraîche et qu'aucune requête n'est faite). Le coût est d'au plus 96 requêtes à l'API par jour pour chaque maille,
+1 920 pour les 20 mailles par défaut ; `VIGIE_WARM_LOOKUPS_PER_DAY` (2 200) les plafonne dans un budget à part, de sorte
+que le réchauffement n'utilise jamais les requêtes de `/near` ou de `/me`, et qu'elles n'utilisent jamais les siennes. Le
+compte est en mémoire : un redémarrage le remet à zéro. Aucune position n'est écrite dans un journal.
+
+## Écrans de télévision
+
+Les écrans pour télévisions (`/tv`, voir [`tv.fr.md`](tv.fr.md)) demandent à l'API les mêmes choses que les pages de surf,
+que le site garde, ainsi que la météo du ciel, la pluie de l'heure (gardée 15 minutes) et les estimations d'aurore des
+pages personnelles (gardées 1 heure). Cette météo et ces aurores se partagent un budget à elles,
+`VIGIE_TV_POINT_LOOKUPS_PER_DAY` (5 000 par défaut, 96 par jour pour chacun des 51 spots ; `0` laisse la carte du ciel vide
+et la pluie « non lue »), à part de `VIGIE_POINT_LOOKUPS_PER_DAY` et de `VIGIE_ME_POINT_LOOKUPS_PER_DAY` : un écran laissé
+allumé pendant des semaines ne peut pas épuiser la météo des vues « Autour de moi » ou « Ma page ». Un spot coûte au plus
+96 requêtes par jour, quel que soit le nombre d'écrans qui le montrent.
+
+## Comptes
+
+Les comptes se connectent par passkey (ni mot de passe, ni e-mail). Ils sont créés sur invitation, ou par n'importe qui
+quand le site est ouvert (voir plus bas). Ils ont besoin de `DATABASE_URL` et d'une adresse HTTPS (une passkey appartient
+à un nom d'hôte ; les navigateurs les refusent en HTTP simple et sur des adresses IP). Le site crée ses tables au
+démarrage (`src/lib/server/migrations/`, vers l'avant seulement : une migration ne fait qu'ajouter) et supprime ce qui a
+expiré toutes les 6 heures. Avant qu'une migration n'atteigne l'instance publique, faites un export de la base
+(`deploy/vps/backup.sh`) et gardez-le ; le retour en arrière de la dernière est un script hors du chargeur
+(`src/lib/server/migrations/down/`), lancé à la main, parce qu'il supprime ce que les gens ont gardé dans les tables qu'il
+retire. Les invitations sont faites par la personne qui fait tourner le site, dans le conteneur du site :
+
+```
+podman exec vigie-web node scripts/invite.mjs "for Camille"            # un nouveau compte
+podman exec vigie-web node scripts/invite.mjs --list                   # les comptes et leurs identifiants
+podman exec vigie-web node scripts/invite.mjs --recover <id> "new phone"  # une passkey de plus pour un compte
+```
+
+Chacune affiche un lien, valable 7 jours et une seule fois. Ce que garde la base, et pour combien de temps, est dans
+[`records-of-processing.fr.md`](records-of-processing.fr.md) et sur la page `/privacy`.
+
+### Inscription ouverte
+
+Par défaut, seule une invitation ouvre un compte. `VIGIE_SIGNUP=open` laisse n'importe qui en créer un sur `/join`, avec
+un nom et une passkey, dans trois limites qui ne demandent rien au visiteur (pas de casse-tête, pas de script tiers) :
+
+| Variable                | Par défaut | Sens                                                                                                                                                      |
+| ----------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VIGIE_SIGNUP`          | –          | `open` laisse n'importe qui faire un compte ; toute autre valeur (ou rien) garde les invitations.                                                         |
+| `VIGIE_MAX_ACCOUNTS`    | `1000`     | Le plus grand nombre de comptes que le site contient, toutes les façons de les faire comptées ; au plafond, l'inscription ouverte dit qu'elle est pleine. |
+| `VIGIE_SIGNUPS_PER_DAY` | `50`       | Le plus grand nombre de comptes faits dans les dernières 24 heures, toutes les façons comptées ; la même réponse quand il est atteint.                    |
+
+En outre, une adresse peut demander 10 inscriptions par heure et faire 3 comptes par jour, et essayer 10 codes de secours
+par heure (gardé en mémoire, oublié avec la fenêtre ; derrière le proxy, l'adresse est celle que donne le proxy, voir
+`ADDRESS_HEADER` d'adapter-node). Une invitation est un acte du propriétaire : elle n'est jamais retenue par tout cela,
+seulement comptée. Le site n'est pas fait pour contenir plus de comptes que le plafond : les zones de tous les comptes
+sont comparées aux alertes en vigueur toutes les `VIGIE_MATCH_INTERVAL_S` secondes, donc ne le relevez qu'après avoir
+mesuré le coût.
+
+Une personne qui perd toutes ses passkeys n'a pas d'e-mail sur lequel se rabattre : la page du compte propose un jeu de 8
+codes de secours, montré une fois, gardé sous forme d'empreinte, chacun ne servant qu'une fois (`/recover` en transforme
+un en une invitation de 30 minutes qui ajoute une passkey à son compte). Avant d'ouvrir l'inscription au public, relisez
+les mentions légales de `/about` (éditeur, contact, hébergeur).
+
+## Notifications
+
+Avec les comptes, le site compare les zones des comptes avec les alertes en vigueur toutes les `VIGIE_MATCH_INTERVAL_S`
+secondes, à partir des données qu'il garde déjà en cache (les requêtes à l'API dépendent des pays des zones, pas du nombre
+de comptes). Ce qui correspond est gardé 30 jours, ou aussi longtemps que l'alerte est en vigueur (l'historique du compte,
+et ce que les zones ont déjà reçu comme information). Avec les deux clés VAPID, c'est aussi envoyé comme notification Web
+Push aux navigateurs du compte, et avec `VIGIE_FCM_SERVICE_ACCOUNT` à ses appareils de l'appli Android, par Firebase Cloud
+Messaging :
+
+- la première comparaison d'une zone est sa référence : ce qui est en vigueur à ce moment-là n'est pas envoyé ;
+- une alerte est envoyée une fois par zone et par niveau, et de nouveau seulement quand son niveau monte ;
+- les heures calmes (une option du compte, de 22 h 00 à 7 h 00 dans le fuseau horaire de l'appareil) : seules les
+  alertes rouges sont envoyées ;
+- 5 appareils au plus par compte, navigateurs et appli ensemble ; un appareil que le service push dit disparu (404, 410 ;
+  pour FCM, `UNREGISTERED`), ou qui échoue 5 fois de suite, est oublié. Un échec du serveur lui-même (FCM refuse son
+  jeton d'accès) ne compte pas contre l'appareil ;
+- dans l'appli, une alerte rouge va au canal `vigie-red`, les autres et le test à `vigie-alerts` : la personne règle le
+  son de chacun dans les réglages d'Android.
+
+Un message Web Push est chiffré pour le navigateur ; un message FCM ne l'est pas : Google transporte son titre (niveau et
+titre de l'alerte) et son corps (les noms des zones) en clair, comme pour toute appli Android. La page de confidentialité
+le dit.
+
+Seuls les services push des navigateurs sont acceptés comme adresses (Google, Mozilla, Apple, Microsoft), pour qu'un
+compte ne puisse pas faire appeler au serveur une adresse de son choix. Fabriquez les clés une fois, et gardez-les :
+
+```
+npx web-push generate-vapid-keys --json
+```
+
+Pour l'appli : dans la console Firebase du projet, Project settings, Service accounts, « Generate new private key » (en
+anglais dans la console). Gardez le fichier hors du dépôt, montez-le dans le conteneur comme un secret, et pointez
+`VIGIE_FCM_SERVICE_ACCOUNT` vers lui. Le serveur signe un JWT avec lui et l'échange contre un jeton d'accès d'une heure
+(`src/lib/server/fcm.ts`, sans le SDK Firebase).
+
+### Les cloches de l'appli, sans compte
+
+Avec `DATABASE_URL` et `VIGIE_FCM_SERVICE_ACCOUNT`, l'appli Android peut aussi suivre ses propres lieux sans compte : la
+cloche d'un lieu. L'appli enregistre son jeton FCM et ses lieux sur `/account/app/device` (JSON ; sous `/account` parce que
+le proxy ne laisse écrire que ce chemin) et reçoit en retour un secret, montré une fois et gardé sous forme de SHA-256.
+Chaque requête dit `Content-Type: application/json`, même sans corps (un test, une suppression) : SvelteKit refuse une
+écriture venue d'une autre origine sans type, comme il le ferait pour un formulaire.
+
+| Requête                         | Ce qu'elle fait                                                                                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /account/app/device`      | Enregistre `{token, lang, timeZone, quietHours, places}` et répond `{secret}` (201). Le même jeton de nouveau remplace le téléphone qu'il était. |
+| `PUT /account/app/device`       | Le même corps, avec `Authorization: Bearer <secret>` : les lieux maintenant (401 quand le secret est inconnu : enregistrez-vous de nouveau).     |
+| `DELETE /account/app/device`    | Oublie le téléphone, ses lieux et leur historique (quand toutes les cloches sont éteintes).                                                      |
+| `POST /account/app/device/test` | Une notification de test (10 par heure pour un téléphone).                                                                                       |
+
+Un lieu est `{name, lat, lon, radiusKm?, minLevel?}` : le point est gardé à deux décimales (environ 1 km), le rayon est
+l'un de ceux des zones (10 km quand aucun n'est donné), le niveau `YELLOW` par défaut ; 10 lieux au plus. Chaque lieu est
+une zone en cercle du téléphone, comparée et signalée comme les zones d'un compte (les mêmes règles que ci-dessus ; tous
+les types d'alerte sauf les orages solaires ; le texte de la notification est le nom du lieu, et ses données nomment le
+point du lieu, `place: "lat,lon"`, pour que l'appli ouvre ses vigilances). Un lieu gardé tel quel garde sa référence ;
+un lieu qui a bougé ou changé de niveau est comparé de nouveau sans notifier. Une adresse peut enregistrer 30 nouveaux
+téléphones par heure ; `VIGIE_MAX_APP_DEVICES` les plafonne tous. Un téléphone dont l'appli n'a pas donné signe depuis 60
+jours est oublié avec ses lieux : l'appli renvoie ses lieux au moins une fois par jour.
+
+### L'appli liée à un compte
+
+Avec les deux mêmes variables, l'appli peut aussi être liée à un compte par un code, comme un écran (`/tv/pair`), mais
+dans l'autre sens : l'appli demande un code avec son jeton FCM et l'affiche ; la personne connectée le saisit sur la page
+du compte, partie « Notifications » (l'appli ouvre `/account#link=XXXX-XXXX`, le code après `#` n'atteint jamais le
+serveur) ; le téléphone devient l'un des appareils du compte et reçoit les alertes de ses zones ; l'appli récupère alors un
+secret à elle, une fois. Le code (8 caractères, 15 minutes, un seul usage), le jeton d'attente de l'appli et son secret
+sont gardés sous forme de SHA-256 ; le secret attend chiffré avec le code jusqu'à ce que l'appli le récupère
+(`src/lib/server/appLinks.ts`).
+
+| Requête                          | Ce qu'elle fait                                                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `POST /account/app/link`         | `{token}` : répond `{code, wait, expiresAt}` (201) ; un nouveau code annule celui que le même jeton avait demandé avant. |
+| `POST /account/app/link/poll`    | `{wait, code}` : `{status: "pending"}`, `{status: "expired"}`, ou `{status: "ready", secret}` une seule fois.            |
+| `GET /account/app/account`       | Avec `Authorization: Bearer <secret>` : `{name, quietHours, zones: [{name, minLevel}]}` du compte.                       |
+| `PUT /account/app/account`       | `{token}` : un nouveau jeton FCM pour le téléphone.                                                                      |
+| `DELETE /account/app/account`    | Délie le téléphone. Le retirer depuis la page du compte fait la même chose : le secret répond alors 401.                 |
+| `POST /account/app/account/test` | Une notification de test (10 par heure pour un téléphone).                                                               |
+
+Une adresse peut demander 20 codes toutes les 5 minutes ; un compte peut saisir 10 codes toutes les 15 minutes. Un code
+non utilisé est oublié par le nettoyage quotidien une fois expiré.

@@ -2,6 +2,8 @@
 
 # Vigie Web
 
+_[Lire ce document en français](README.fr.md)_
+
 A personal project, made with the help of AI and shared in case it helps someone. It comes as is, with
 no promise of support, availability or accuracy.
 

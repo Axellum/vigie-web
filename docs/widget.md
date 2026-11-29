@@ -1,5 +1,7 @@
 # The widget page
 
+_[Lire cette page en français](widget.fr.md)_
+
 `/widget` is a page a few hundred pixels wide, for a desktop app that shows it in a small panel: a widget of the Windows
 widgets board, the flyout of an icon near the clock, a small window. It shows one place, one surf spot, or both, in
 three sizes. It is made with AI and shared in case it helps; it does not replace the official warnings.

@@ -1,5 +1,7 @@
 # Configuration
 
+_[Lire cette page en français](configuration.fr.md)_
+
 Vigie Web reads its settings from environment variables. Three hold secrets, `DATABASE_URL` (the database
 password), `VIGIE_VAPID_PRIVATE_KEY` and the file `VIGIE_FCM_SERVICE_ACCOUNT` names: they live on the server
 (Podman secrets), never in the repository.

@@ -1,0 +1,60 @@
+<img src="static/favicon.svg" alt="" width="72" height="72">
+
+# Vigie Web
+
+_[Read this document in English](README.md)_
+
+Un projet personnel, fait avec l'aide de l'IA et partagé au cas où il servirait à quelqu'un. Il est fourni tel quel,
+sans aucune promesse de support, de disponibilité ni d'exactitude.
+
+Vigie Web est un site qui montre sur des cartes les dangers naturels du monde (séismes, cyclones, volcans,
+inondations…) et les vigilances météo officielles que l'[API Vigie](https://github.com/Axellum/vigie-api)
+rassemble à partir de sources publiques. Il n'appelle lui-même aucun fournisseur de données : il lit une instance de
+l'API Vigie, qui garde chaque flux en cache une seule fois pour tout le monde.
+
+> **Ce n'est pas un service d'alerte officiel.** Les alertes sont relayées à partir de flux publics. Elles peuvent
+> arriver en retard, être incomplètes ou fausses. Suivez les vigilances de vos autorités nationales.
+
+Instance publique : <https://vigie.auxfilsdesidees.fr>
+
+![La carte du monde de Vigie Web : le point du moment, les alertes les plus fortes d'abord, les dangers sur la carte](docs/images/map.png)
+
+## Ce qu'il montre
+
+- une carte du monde des dangers en cours et, pour les pays couverts, des vigilances officielles, qui s'ouvre sur « le
+  point » : ce qui est rouge, puis ce qui compte, les événements de l'API (`/v1/events`) les plus forts d'abord, orange
+  et rouge avant le reste ; il suit la carte (le monde, ou la zone affichée), chaque événement se déplie en ses
+  vigilances officielles ou en ses dangers, et des filtres fins (phénomènes, niveau, période, type de source) vivent
+  dans l'adresse de la page ;
+- les lieux suivis, en petites cartes avec ce qui est en vigueur à cet endroit ;
+- une page par pays et par zone, et une page par alerte avec le texte de l'émetteur tel quel ;
+- « Autour de moi » : pour un lieu (trouvé par son nom, par la position du navigateur, par un clic sur la carte ou par
+  l'adresse de la page), les vigilances officielles qui le couvrent, les dangers alentour, sa météo, la mer, les spots de
+  surf, le ciel et l'air, dans des cartes qu'un profil (surf, montagne, jardin…) ordonne, avec le lieu résumé en une
+  phrase ; le lieu reste dans le navigateur, seule une position arrondie à la grille météo (environ 5 km) est envoyée,
+  pour la météo ; on peut suivre des lieux sans compte, dans le navigateur seulement ;
+- l'état de chaque source, sa licence et son crédit ;
+- des comptes, sur invitation, avec des passkeys (ni mot de passe, ni e-mail), quand le serveur a une base de données :
+  export et suppression depuis la page du compte.
+
+## Lancer
+
+Node.js 22 ou plus récent, et une API Vigie qui tourne.
+
+```
+npm ci
+VIGIE_API_URL=http://127.0.0.1:8080 npm run dev
+```
+
+`npm run build` écrit un serveur Node dans `build/` (`node build` le démarre). Les réglages sont des variables
+d'environnement, listées dans [`docs/configuration.fr.md`](docs/configuration.fr.md).
+
+## Licence, données et crédits
+
+Le code est sous [licence MIT](LICENSE). Les données, non : elles appartiennent à chaque fournisseur et restent sous les
+conditions de celui-ci, que l'API Vigie liste dans son `SOURCES.md`. Chaque page montre le crédit des sources qu'elle
+affiche. Le fond de carte est © OpenMapTiles et © les contributeurs d'OpenStreetMap, servi par OpenFreeMap ; le relief,
+la photo aérienne et les détails de la BD TOPO de la France sont ceux de l'IGN (Géoplateforme, Licence Ouverte 2.0). Les
+lieux de la recherche par nom viennent de [GeoNames](https://www.geonames.org/) (CC BY 4.0, `data/places.tsv.gz`) et, pour
+les localités et les stations de France, du service de complétion de l'IGN (Licence Ouverte 2.0, interrogé par le
+serveur) ; les frontières viennent de Natural Earth (domaine public).
