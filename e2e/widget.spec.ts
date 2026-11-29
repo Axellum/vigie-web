@@ -427,3 +427,76 @@ test('the home face without a place asks for one, as the widget does', async ({ 
 	await expect(page.locator('vigie-card')).toHaveCount(0);
 	expect(errors).toEqual([]);
 });
+
+// The last card drawn is kept (src/lib/widget/keptCard.ts): the next opening draws it at once, before its readings come back,
+// and keeps it on screen when they fail. The desktop app is given it too, and gives it back before the page's scripts run.
+type Got = { __got: { type: string; ready?: boolean }[] };
+
+test('the home face draws the last card kept at once, then the new answer in its place', async ({ page }) => {
+	await page.addInitScript(() => {
+		const got: unknown[] = [];
+		(window as unknown as { __got: unknown[] }).__got = got;
+		(window as unknown as { chrome: unknown }).chrome = {
+			webview: { postMessage: (m: unknown) => got.push(m) }
+		};
+	});
+	await page.setViewportSize({ width: 480, height: 760 });
+	await page.goto(`/widget?face=home&theme=dark${PLACE}`);
+	await expect(page.locator('.home')).toHaveAttribute('data-ready', 'yes');
+	await expect(page.locator('.home')).not.toHaveAttribute('data-kept');
+	// Kept in the browser, and posted to the app: the cell of the grid only, never the exact place nor its name.
+	await expect
+		.poll(() =>
+			page.evaluate(() => (window as unknown as Got).__got.filter((m) => m.type === 'vigie-card').length)
+		)
+		.toBe(1);
+	const stored = await page.evaluate(() => localStorage.getItem('vigie-widget-card'));
+	expect(stored).toContain('"cell":"42.3,9.15"');
+	expect(stored).not.toContain('Corte');
+	expect(stored).not.toContain('42.306');
+	const message = await page.evaluate(() =>
+		(window as unknown as Got).__got.find((m) => m.type === 'vigie-card')
+	);
+
+	// Opened again with the answer held back: the kept card is drawn meanwhile, then the new one in its place.
+	let release = () => {};
+	const held = new Promise<void>((r) => (release = r));
+	await page.route('**/data/card.json**', async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.reload();
+	const card = page.locator('vigie-card');
+	await expect(card.locator('.lieu')).toHaveText('Corte');
+	await expect(page.locator('.home')).toHaveAttribute('data-kept', 'yes');
+	await expect(page.locator('.home')).toHaveAttribute('data-ready', 'no');
+	release();
+	await expect(page.locator('.home')).toHaveAttribute('data-ready', 'yes');
+	await expect(page.locator('.home')).not.toHaveAttribute('data-kept');
+	await expect(card).toHaveCount(1);
+
+	// The browser's storage emptied and the answer failing: the copy the app gave back before the scripts ran is drawn, and
+	// stays.
+	await page.unroute('**/data/card.json**');
+	await page.route('**/data/card.json**', (route) => route.abort());
+	await page.evaluate(() => localStorage.clear());
+	await page.addInitScript((m) => {
+		(window as unknown as { vigieKeptCard: unknown }).vigieKeptCard = (m as { card: unknown }).card;
+	}, message);
+	await page.reload();
+	await expect(card.locator('.lieu')).toHaveText('Corte');
+	await expect(page.locator('.home')).toHaveAttribute('data-kept', 'yes');
+	await expect(page.locator('.home')).toHaveAttribute('data-ready', 'yes', { timeout: 8000 });
+	await expect(page.locator('.home')).toHaveAttribute('data-kept', 'yes');
+	await expect(card.locator('.lieu')).toHaveText('Corte');
+});
+
+test('a kept card of another cell is not drawn', async ({ page }) => {
+	await page.setViewportSize({ width: 480, height: 760 });
+	await page.goto(`/widget?face=home&theme=dark${PLACE}`);
+	await expect(page.locator('.home')).toHaveAttribute('data-ready', 'yes');
+	await page.route('**/data/card.json**', (route) => route.abort());
+	await page.goto(`/widget?face=home&theme=dark#43.296,5.37/Marseille`);
+	await expect(page.locator('.home')).toHaveAttribute('data-ready', 'yes', { timeout: 8000 });
+	await expect(page.locator('.home')).not.toHaveAttribute('data-kept');
+});
