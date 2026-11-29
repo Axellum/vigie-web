@@ -53,6 +53,7 @@ describe('the spots nearest to a town', () => {
 		text: null,
 		wind: null,
 		windFrom: null,
+		swellFrom: null,
 		tide: null,
 		label: id
 	});

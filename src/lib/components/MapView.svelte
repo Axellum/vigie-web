@@ -42,7 +42,7 @@
 	import { reliefPieces, type ReliefOnMap } from '#lib/relief.js';
 	import { buildingsOverPhoto, photoPieces, waterOverPhoto, type PhotoOnMap } from '#lib/aerialPhoto.js';
 	import { detailsPieces, type DetailsOnMap } from '#lib/mapDetails.js';
-	import { bandOf, keepLabels, LABEL_OFFSET, type SeaPin } from '#lib/sea/map.js';
+	import { keepLabels, LABEL_OFFSET, verdictClass, type SeaPin } from '#lib/sea/map.js';
 	import { townOf, type Town } from '#lib/sea/town.js';
 	import { TownMarkers, type TownInView, type TownPill } from '#lib/townMarkers.js';
 	import { compass } from '#lib/surf.js';
@@ -476,18 +476,34 @@
 			source: 'spots',
 			paint: {
 				'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 5, 8, 7, 12, 10],
+				// The sea map's dots carry the verdict (`v`, the colours of its pins); the surf map's the rating's band (`q`).
 				'circle-color': [
-					'match',
-					['get', 'q'],
-					0,
-					css('--surf-q0'),
-					1,
-					css('--surf-q1'),
-					2,
-					css('--surf-q2'),
-					3,
-					css('--surf-q3'),
-					css('--surface')
+					'case',
+					['has', 'v'],
+					[
+						'match',
+						['get', 'v'],
+						'good',
+						css('--sev-green'),
+						'possible',
+						css('--sev-yellow'),
+						'poor',
+						css('--sev-red'),
+						css('--surface')
+					],
+					[
+						'match',
+						['get', 'q'],
+						0,
+						css('--surf-q0'),
+						1,
+						css('--surf-q1'),
+						2,
+						css('--surf-q2'),
+						3,
+						css('--surf-q3'),
+						css('--surface')
+					]
 				],
 				'circle-stroke-color': css('--ink'),
 				'circle-stroke-width': 1,
@@ -1171,6 +1187,8 @@
 		{ marker: Marker; el: HTMLButtonElement; key: string; side: 'left' | 'right' }
 	>();
 	const ARROW = '<path d="M8 13V3M4 7l4-4 4 4"/>';
+	// The swell: a filled arrow, so that it is not taken for the wind's, drawn with a stroke.
+	const SWELL = '<path d="M8 2l4.5 11L8 10.5 3.5 13z"/>';
 	// The tide: a wave under an arrow that goes up or down, so that it is not taken for the wind's arrow beside it.
 	const TIDE = {
 		rising:
@@ -1200,7 +1218,9 @@
 			}
 		}
 		for (const [id, { pin: p, side }] of wanted) {
-			const key = [p.text, p.wind, p.windFrom, p.tide, p.verdict, p.label, id === chosen].join('|');
+			const key = [p.text, p.wind, p.windFrom, p.swellFrom, p.tide, p.verdict, p.label, id === chosen].join(
+				'|'
+			);
 			const known = pinMarkers.get(id);
 			if (known?.key === key) continue;
 			// As for the wind badges: an element drawn again keeps the classes MapLibre gave it.
@@ -1214,9 +1234,12 @@
 			el.classList.toggle('selected', id === chosen);
 			el.setAttribute('aria-label', p.label);
 			el.setAttribute('aria-pressed', String(id === chosen));
-			const band = bandOf(p.verdict);
+			for (const c of ['v-good', 'v-possible', 'v-poor', 'v-none']) el.classList.remove(c);
+			el.classList.add(verdictClass(p.verdict));
 			el.innerHTML =
-				`<span class="vd${band < 0 ? ' none' : ` surf-q${band}`}"></span>` +
+				(p.swellFrom != null
+					? `<svg class="sw" viewBox="0 0 16 16" style="transform:rotate(${Math.round(p.swellFrom + 180)}deg)">${SWELL}</svg>`
+					: '') +
 				`<span class="tx">${escapeHtml(p.text ?? p.name)}</span>` +
 				(p.wind ? `<span class="wn">${escapeHtml(p.wind)}</span>` : '') +
 				(p.windFrom != null
@@ -1780,15 +1803,18 @@
 		font-size: 18px;
 	}
 	/* The labels of the sea map: on the left of their dot, over the forecast wind's trails like the wind's badges. */
+	/* Bordered and edged with the colour of the verdict (`--vc`), never the colour alone: the screen reader says the verdict. */
 	:global(.vigie-pin) {
+		--vc: var(--sev-none);
 		z-index: 2;
 		display: flex;
 		align-items: center;
 		gap: 5px;
 		height: 26px;
-		max-width: 190px;
+		max-width: 206px;
 		padding: 0 9px 0 7px;
-		border: 1px solid var(--line);
+		border: 1.5px solid var(--vc);
+		border-left-width: 6px;
 		border-radius: 13px;
 		background: color-mix(in srgb, var(--surface) 94%, transparent);
 		color: var(--ink);
@@ -1798,28 +1824,31 @@
 		cursor: pointer;
 		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 	}
+	:global(.vigie-pin.v-good) {
+		--vc: var(--sev-green);
+	}
+	:global(.vigie-pin.v-possible) {
+		--vc: var(--sev-yellow);
+	}
+	:global(.vigie-pin.v-poor) {
+		--vc: var(--sev-red);
+	}
+	:global(.vigie-pin.v-none) {
+		border-style: dashed;
+		border-left-width: 1.5px;
+	}
 	:global(.vigie-pin:hover) {
-		border-color: var(--accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--vc) 45%, transparent);
 	}
 	:global(.vigie-pin.selected) {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+		box-shadow:
+			0 0 0 2px var(--surface),
+			0 0 0 4px var(--accent);
 		z-index: 3;
 	}
 	:global(.vigie-pin:focus-visible) {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
-	}
-	:global(.vigie-pin .vd) {
-		flex: none;
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent);
-	}
-	:global(.vigie-pin .vd.none) {
-		border: 1px dashed var(--muted);
-		box-shadow: none;
 	}
 	:global(.vigie-pin .tx) {
 		overflow: hidden;
@@ -1845,6 +1874,11 @@
 	}
 	:global(.vigie-pin .td) {
 		color: var(--accent);
+	}
+	:global(.vigie-pin .sw) {
+		color: var(--accent);
+		fill: currentColor;
+		stroke: none;
 	}
 	:global(.vigie-marker) {
 		width: 28px;
