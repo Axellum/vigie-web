@@ -1,0 +1,27 @@
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro Bold/0-255.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro Bold/256-511.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro Bold/8192-8447.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro Italic/0-255.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro Italic/256-511.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro Italic/8192-8447.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro Regular/0-255.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro Regular/256-511.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro Regular/8192-8447.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro Semibold/0-255.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro Semibold/256-511.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro Semibold/8192-8447.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro/0-255.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro/256-511.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source Sans Pro/8192-8447.pbf
+data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/sprite/PlanIgn.json
+data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/sprite/PlanIgn.png
+data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/sprite/PlanIgn@2x.json
+data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/sprite/PlanIgn@2x.png
+data.geopf.fr/tms/1.0.0/PLAN.IGN/metadata.json
+tiles.openfreemap.org/fonts/Noto Sans Regular/0-255.pbf
+tiles.openfreemap.org/fonts/Noto Sans Regular/256-511.pbf
+tiles.openfreemap.org/fonts/Noto Sans Regular/8192-8447.pbf
+tiles.openfreemap.org/sprites/ofm_f384/ofm.json
+tiles.openfreemap.org/sprites/ofm_f384/ofm.png
+tiles.openfreemap.org/sprites/ofm_f384/ofm@2x.json
+tiles.openfreemap.org/sprites/ofm_f384/ofm@2x.png

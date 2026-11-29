@@ -15,6 +15,7 @@ object AppData {
   private const val COPIES = "places"
   private const val BEACHES = "beaches"
   private const val NEARBY = "nearby"
+  private const val MAP = "map"
 
   fun places(context: Context): PlacesStore = PlacesStore(settings(context))
 
@@ -48,6 +49,15 @@ object AppData {
   /** The beaches of the Sea page, their last reads in a folder of their own (beside the places', which keep only theirs). */
   fun beaches(context: Context, baseUrl: String = VigieRepository.BASE_URL): BeachReader =
     BeachReader(baseUrl, FolderShelf(File(context.applicationContext.noBackupFilesDir, BEACHES)))
+
+  /**
+   * The styles of the sea map's base maps the phone has at once: the last ones read, in a folder of their own, else the
+   * app's ([BundledMap]).
+   */
+  fun mapStyles(context: Context): MapStyles {
+    val bundle = BundledMap.of(context)
+    return MapStyles(FolderShelf(File(context.applicationContext.noBackupFilesDir, MAP)), bundle::style)
+  }
 
   /** The reads of the Plages and Pistes tab, in a folder of their own (each kept two days at most). */
   fun nearby(context: Context, baseUrl: String = VigieRepository.BASE_URL): NearbyReader =

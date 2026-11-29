@@ -155,7 +155,10 @@ class SeaMapViewModel(
   data class Ui(
     val style: String? = null,
     val loading: Boolean = false,
+    /** Nothing could be shown: no style of the base map on the phone, and none read. */
     val failed: Boolean = false,
+    /** The base map is shown, but the spots could not be read: the map is without its pins. */
+    val pinsFailed: Boolean = false,
     val activity: MapActivity = MapActivity.Surf,
     val pins: List<MapPin> = emptyList(),
     /** The layers of the base map that name the towns, a touch on which opens a town's sheet. */
@@ -181,7 +184,10 @@ class SeaMapViewModel(
   val search: StateFlow<Search> = _search.asStateFlow()
 
   private var dark: String? = null
+  /** The dark style was read from the site while the app runs (else it is the phone's copy, or none). */
+  private var styleRead = false
   private var planIgn: String? = null
+  private var planRead = false
   private var photos: String? = null
   private var backgroundJob: Job? = null
   private var overview: String? = null
@@ -191,19 +197,35 @@ class SeaMapViewModel(
   private var loadJob: Job? = null
   private var searchJob: Job? = null
 
-  /** Reads what the map lacks, or what is older than [FRESH_MS]. */
+  /**
+   * Reads what the map lacks, or what is older than [FRESH_MS]. The base map shows at once from the style the phone has
+   * (the last one read, else the app's own), and is read again from the site once while the app runs: shown again only
+   * when it changed. The pins come when the API answers.
+   */
   fun load() {
     if (loadJob?.isActive == true) return
     if (_ui.value.style != null && overview != null && clock() - readAt < FRESH_MS) return
     loadJob =
       viewModelScope.launch {
-        _ui.update { it.copy(loading = true, failed = false) }
+        _ui.update { it.copy(loading = true, failed = false, pinsFailed = false) }
+        if (dark == null) reader.keptStyle()?.let { kept -> dark = kept }
+        if (_ui.value.style == null && dark != null) show(_ui.value.background)
         try {
           coroutineScope {
-            val style = if (dark == null) async { reader.style() } else null
+            val style = if (!styleRead) async { orNull { reader.style() } } else null
             val o = async { reader.overview() }
             val s = async { reader.surf() }
-            style?.await()?.let { dark = it }
+            style?.await()?.let { fresh ->
+              styleRead = true
+              if (fresh != dark) {
+                dark = fresh
+                photos = null
+                // The map shows the new style when it shows the dark plan or the photos (whose names are the dark plan's).
+                val now = _ui.value
+                if (now.style == null || (now.background != MapBackground.PlanIgn && !now.backgroundBusy)) show(now.background)
+              }
+            }
+            if (dark == null) throw java.io.IOException("no style of the base map")
             overview = o.await()
             surf = s.await()
             readAt = clock()
@@ -215,11 +237,10 @@ class SeaMapViewModel(
             val pins = pinsOf(_ui.value.activity)
             _ui.update { it.copy(loading = false, pins = pins) }
           }
-          if (_ui.value.style == null) show(_ui.value.background)
         } catch (err: CancellationException) {
           throw err
         } catch (err: Exception) {
-          _ui.update { it.copy(loading = false, failed = it.style == null || overview == null) }
+          _ui.update { it.copy(loading = false, failed = it.style == null, pinsFailed = overview == null) }
         }
       }
   }
@@ -247,7 +268,7 @@ class SeaMapViewModel(
         when (background) {
           MapBackground.Dark -> base
           MapBackground.PhotoIgn -> photos ?: withContext(work) { SeaMap.styleWithPhotos(base) }.also { photos = it }
-          MapBackground.PlanIgn -> planIgn ?: reader.planIgn().also { planIgn = it }
+          MapBackground.PlanIgn -> plan()
         }
       } catch (err: CancellationException) {
         _ui.update { it.copy(chosen = it.background, backgroundBusy = false) }
@@ -260,6 +281,40 @@ class SeaMapViewModel(
     val towns = withContext(work) { SeaMap.townLayers(json) }
     _ui.update { it.copy(style = json, background = shown, chosen = shown, townLayers = towns, backgroundFailed = background.takeIf { style == null }, backgroundBusy = false) }
   }
+
+  /**
+   * The IGN's plan: the one read, else the one the phone has (read again behind it, once), else read now.
+   */
+  private suspend fun plan(): String {
+    planIgn?.let { return it }
+    val kept = reader.keptPlanIgn()
+    if (kept == null) return reader.planIgn().also {
+      planIgn = it
+      planRead = true
+    }
+    planIgn = kept
+    if (!planRead) viewModelScope.launch { refreshPlan() }
+    return kept
+  }
+
+  private suspend fun refreshPlan() {
+    val fresh = orNull { reader.planIgn() } ?: return
+    planRead = true
+    if (fresh == planIgn) return
+    planIgn = fresh
+    val now = _ui.value
+    if (now.background == MapBackground.PlanIgn && !now.backgroundBusy) show(MapBackground.PlanIgn)
+  }
+
+  /** A read that may fail without failing the map: null then; a cancellation still cancels. */
+  private suspend fun <T> orNull(read: suspend () -> T): T? =
+    try {
+      read()
+    } catch (err: CancellationException) {
+      throw err
+    } catch (err: Exception) {
+      null
+    }
 
   fun choose(activity: MapActivity) {
     if (activity == _ui.value.activity) return

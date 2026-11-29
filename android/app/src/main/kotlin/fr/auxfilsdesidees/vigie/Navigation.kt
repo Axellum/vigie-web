@@ -70,7 +70,7 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
     val places = AppData.repository(context, baseUrl, siteUrl)
     val gate = PointGate()
     SeaMapViewModel(
-      SeaMapReader(baseUrl, siteUrl, gate),
+      SeaMapReader(baseUrl, siteUrl, gate, styles = AppData.mapStyles(context)),
       { q -> places.searchPlaces(q).first },
       BeachReader(baseUrl, fetch = gate.gated(VigieRepository::httpGet)),
       kept = AppData.settings(context),

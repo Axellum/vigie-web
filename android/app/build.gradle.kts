@@ -94,6 +94,15 @@ android {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
+    // The release build that installs beside the app (`fr.auxfilsdesidees.vigie.bench`), signed with the debug key: to
+    // measure the start and the map on a phone without touching the app installed there
+    // (`./gradlew assembleBenchmark`, then `adb install app/build/outputs/apk/benchmark/app-benchmark.apk`).
+    create("benchmark") {
+      initWith(getByName("release"))
+      applicationIdSuffix = ".bench"
+      signingConfig = signingConfigs.getByName("debug")
+      matchingFallbacks += listOf("release")
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -175,4 +184,6 @@ dependencies {
 
   // The sea map: MapLibre Native draws the site's base map (OpenFreeMap, vector tiles) and the pins of the spots
   implementation(libs.maplibre.android)
+  // MapLibre's HTTP client, given the base maps the app carries (data/BundledMap.kt)
+  implementation(libs.okhttp)
 }
