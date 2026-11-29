@@ -1,16 +1,22 @@
 import { error, json } from '@sveltejs/kit';
-import { PLACES_ATTRIBUTION } from '#lib/places.js';
+import { IGN_PLACES_ATTRIBUTION } from '#lib/ignPlaces.js';
+import { PLACES_ATTRIBUTION, type PlaceMatch } from '#lib/places.js';
+import { findIgnPlaces } from '#lib/server/ignPlaces.js';
 import { findPlaces, placesAt } from '#lib/server/places.js';
 import type { RequestHandler } from './$types';
 
 /**
- * Places whose name matches `q` (at least 2 letters), for the "near me" page; or, with `lat` and `lon`, the
- * place that names that point (the Android app's place "Ici", which sends its position rounded to about 1 km).
+ * Places whose name matches `q` (at least 2 letters), for the "near me" page: those of GeoNames, then the localities,
+ * resorts and natural places of France that the IGN names and GeoNames does not hold (`source: "ign"`, a group of
+ * their own). Or, with `lat` and `lon`, the place that names that point (the Android app's place "Ici", which sends
+ * its position rounded to about 1 km), from GeoNames only.
  */
 export const GET: RequestHandler = async ({ url }) => {
 	const lat = url.searchParams.get('lat');
 	const lon = url.searchParams.get('lon');
-	let places;
+	let places: PlaceMatch[] | null;
+	let fromIgn = false;
+	let ignFailed = false;
 	if (lat !== null || lon !== null) {
 		const la = Number(lat);
 		const lo = Number(lon);
@@ -23,11 +29,19 @@ export const GET: RequestHandler = async ({ url }) => {
 		const query = (url.searchParams.get('q') ?? '').trim();
 		if (query.length < 2) error(400, 'q needs at least 2 letters');
 		places = findPlaces(query);
+		if (places) {
+			const ign = await findIgnPlaces(query, places);
+			fromIgn = ign.places.length > 0;
+			ignFailed = ign.failed;
+			places = [...places, ...ign.places];
+		}
 	}
 	if (!places) error(503, 'Place search is not available on this instance');
-	// The list changes only with a new build: it can be kept a day.
+	// The list changes only with a new build, and the IGN's places are kept a day: the answer can be kept a day too,
+	// but only five minutes when the IGN did not answer (its places may come at the next search).
+	const attribution = fromIgn ? `${PLACES_ATTRIBUTION}; ${IGN_PLACES_ATTRIBUTION}` : PLACES_ATTRIBUTION;
 	return json(
-		{ places, attribution: PLACES_ATTRIBUTION },
-		{ headers: { 'cache-control': 'public, max-age=86400' } }
+		{ places, attribution },
+		{ headers: { 'cache-control': `public, max-age=${ignFailed ? 300 : 86400}` } }
 	);
 };

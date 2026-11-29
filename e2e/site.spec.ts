@@ -55,6 +55,32 @@ test('searching on the map puts it on the place named, with its cards beside it'
 	await expect(page.locator('section.here h2')).toContainText('Corte');
 });
 
+test('the search adds, under the towns, the localities and resorts the IGN names', async ({
+	page,
+	request
+}) => {
+	await page.goto('/near');
+	await page.locator('#place-search').fill('Tignes');
+	const results = page.locator('.search .results');
+	// The town of GeoNames first, then the group of the IGN with its localities.
+	await expect(results.locator('li').first()).toContainText('Tignes');
+	await expect(results.locator('li.group')).toHaveText('Lieux-dits et stations · IGN');
+	await expect(results.locator('li.ign').filter({ hasText: 'Tignes le Lac' })).toContainText(
+		'lieu-dit de Tignes, Savoie, France'
+	);
+	await expect(page.locator('.search .credit')).toContainText('IGN, Géoplateforme');
+	// A place GeoNames does not hold, chosen like any other.
+	await page.locator('#place-search').fill('Hossegor');
+	await results.locator('li.ign button').filter({ hasText: 'Soorts-Hossegor' }).first().click();
+	await expect(page.getByText(/Hossegor/).first()).toBeVisible();
+	// The answer says where its places come from, and a query with a comma is GeoNames' only.
+	const hossegor = await (await request.get('/data/places.json?q=Hossegor')).json();
+	expect(hossegor.attribution).toContain('IGN');
+	expect(hossegor.places.some((p: { source?: string }) => p.source === 'ign')).toBe(true);
+	const comma = await (await request.get('/data/places.json?q=Tignes, France')).json();
+	expect(comma.places.some((p: { source?: string }) => p.source === 'ign')).toBe(false);
+});
+
 test('the world map draws the recorded hazards', async ({ page }) => {
 	const errors = collectErrors(page);
 	await page.goto('/');

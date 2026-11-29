@@ -10,6 +10,7 @@ export const variables = defineEnvVars({
 	VIGIE_FCM_BASE_URL: { schema: (input) => input },
 	VIGIE_PUBLIC_ORIGIN: { schema: (input) => input },
 	VIGIE_PLACES_FILE: { schema: (input) => input },
+	VIGIE_IGN_COMPLETION: { schema: (input) => input },
 	VIGIE_VAPID_PUBLIC_KEY: { schema: (input) => input },
 	VIGIE_VAPID_PRIVATE_KEY: { schema: (input) => input },
 	VIGIE_PUSH_EXTRA_HOSTS: { schema: (input) => input },
