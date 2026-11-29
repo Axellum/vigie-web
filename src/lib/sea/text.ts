@@ -76,10 +76,15 @@ const TEXT = {
 		'pin.windFrom': 'vent de {dir}',
 		'pin.tide.rising': 'marée montante',
 		'pin.tide.falling': 'marée descendante',
+		'board.goodOf': 'bons sur {total} spots',
+		'board.goodOf1': 'bon sur {total} spots',
+		'board.rating': 'note {points} sur {outOf}',
+		'board.track': 'Les 24 prochaines heures ; en couleur, le meilleur créneau',
 		'family.spots': 'Spots',
 		'layers.spotsHint':
-			'Chaque étiquette donne les chiffres de l’heure pour votre activité : la houle pour le surf, le vent pour le kite et le bateau, la marée pour la pêche à pied (« Vent sur les plages », dans Vent, y ajoute le vent). La flèche bleue dit si la marée monte ou descend. Toucher un spot ouvre sa fiche ; le nom d’une ville, sa météo et les spots les plus proches.',
-		'layers.spotsLegend': 'Couleur du point : le verdict de la journée pour cette activité.',
+			'Chaque étiquette donne les chiffres de l’heure pour votre activité : la houle pour le surf, le vent pour le kite et le bateau, la marée pour la pêche à pied (« Vent sur les plages », dans Vent, y ajoute le vent). La flèche pleine montre où va la houle ; la vague fléchée, si la marée monte ou descend. Toucher un spot ouvre sa fiche ; le nom d’une ville, sa météo et les spots les plus proches.',
+		'layers.spotsLegend':
+			'Couleur de l’étiquette et du point : le verdict de la journée pour cette activité.',
 		'layers.rainDesc': 'La pluie qui tombe, celle de l’heure qui vient et celle des prochaines heures.',
 		'layers.windDesc':
 			'Le vent sur les plages, celui que prévoit Météo-France et celui que mesurent ses stations.',
@@ -213,10 +218,14 @@ const TEXT = {
 		'pin.windFrom': 'wind from {dir}',
 		'pin.tide.rising': 'tide rising',
 		'pin.tide.falling': 'tide falling',
+		'board.goodOf': 'good out of {total} spots',
+		'board.goodOf1': 'good out of {total} spots',
+		'board.rating': 'rating {points} out of {outOf}',
+		'board.track': 'The next 24 hours; in colour, the best slot',
 		'family.spots': 'Spots',
 		'layers.spotsHint':
-			'Each label gives the figures of the hour for your activity: the swell for the surf, the wind for the kite and the boat, the tide for shore fishing (“Wind on the beaches”, under Wind, adds the wind). The blue arrow says whether the tide is rising or falling. Tap a spot to open its card, the name of a town for its weather and the nearest spots.',
-		'layers.spotsLegend': 'Colour of the dot: the verdict of the day for this activity.',
+			'Each label gives the figures of the hour for your activity: the swell for the surf, the wind for the kite and the boat, the tide for shore fishing (“Wind on the beaches”, under Wind, adds the wind). The filled arrow shows where the swell goes; the wave with an arrow, whether the tide is rising or falling. Tap a spot to open its card, the name of a town for its weather and the nearest spots.',
+		'layers.spotsLegend': 'Colour of the label and of the dot: the verdict of the day for this activity.',
 		'layers.rainDesc': 'The rain falling, the rain of the coming hour and that of the next hours.',
 		'layers.windDesc':
 			'The wind on the beaches, the wind Météo-France forecasts and the wind its stations measure.',

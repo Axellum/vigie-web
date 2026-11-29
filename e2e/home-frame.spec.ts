@@ -227,6 +227,12 @@ test('the sea family says where to go in the side panel, pins the spots on the m
 	await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
 	await expect(sea.getByRole('heading', { name: 'Les meilleurs maintenant' })).toBeVisible();
 	await expect(sea.locator('.spots li').first()).toBeVisible();
+	// The board: how many spots are good out of all, the bar of the verdicts, then each card with its slot on the next 24 hours.
+	await expect(sea.locator('.board .count')).toContainText(/\d+ bons? sur \d+ spots/);
+	await expect(sea.locator('.board .vkey li').first()).toBeVisible();
+	const firstCard = sea.locator('.spots li').first();
+	await expect(firstCard.getByRole('img', { name: /24 prochaines heures/ })).toBeVisible();
+	await expect(firstCard.locator('.card')).toHaveClass(/\bv-(good|possible|poor|none)\b/);
 
 	// A pin opens the card of its spot over the map; Escape closes it.
 	await page.evaluate(() =>
