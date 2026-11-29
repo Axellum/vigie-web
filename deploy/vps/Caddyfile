@@ -18,7 +18,11 @@
 		# Most routes are answers the API keeps in memory: 300 a minute is far above what a client polling every
 		# minute needs. /v1/point is the one route that costs calls to a provider (Open-Meteo, a daily budget):
 		# 10 a minute and 120 an hour. /v1/points reads up to 40 places at once (the weather of the towns of a map):
-		# 3 a minute and 30 an hour. Over the limit: 429 with Retry-After. VIGIE_RATE_LIMIT_EXEMPT
+		# 20 a minute and 100 an hour. The minute is what a client's first launch needs (a handful of requests in a row, one per
+		# batch of 40 towns: 3 a minute gave it a 429 at once); the hour stays low because one request can name 40 cells, so
+		# 100 an hour is at most 4,000 cells an hour for an address (30 an hour was 1,200; /v1/point's 120 an hour is 120
+		# cells), and the API keeps a cell 15 minutes, so only cells it has not got cost the provider a call.
+		# Over the limit: 429 with Retry-After. VIGIE_RATE_LIMIT_EXEMPT
 		# (~/vigie/caddy.env, for a load test) lists addresses it does not apply to; 192.0.2.1 is a documentation
 		# address that no visitor has.
 		@limited not remote_ip {$VIGIE_RATE_LIMIT_EXEMPT:192.0.2.1}
@@ -53,7 +57,7 @@
 				}
 				key {http.request.remote.host}
 				window 1m
-				events 3
+				events 20
 				ipv6_prefix 64
 			}
 			zone points_hour {
@@ -62,7 +66,7 @@
 				}
 				key {http.request.remote.host}
 				window 1h
-				events 30
+				events 100
 				ipv6_prefix 64
 			}
 		}

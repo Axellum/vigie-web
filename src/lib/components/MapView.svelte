@@ -17,7 +17,8 @@
 		Map as MlMap,
 		Marker,
 		GeoJSONSource,
-		ExpressionSpecification
+		ExpressionSpecification,
+		StyleSpecification
 	} from 'maplibre-gl';
 	// Only the address of MapLibre's worker, which Vite builds as a file of the site.
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
@@ -1362,8 +1363,18 @@
 		let destroyed = false;
 		(async () => {
 			try {
+				// The style is asked for while MapLibre's code (235 kB) downloads, not after it: the two no longer wait for each other.
+				// A style that cannot be read this way is left to MapLibre, which asks for it by its address as it always did.
+				const firstTheme = theme();
+				const firstStyle: Promise<unknown> = fetch(STYLE[firstTheme])
+					.then((response) => (response.ok ? response.json() : null))
+					.catch(() => null);
 				// The stylesheet (70 kB) arrives with the code instead of delaying the first paint of every page.
-				const [lib] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]);
+				const [lib, style] = await Promise.all([
+					import('maplibre-gl'),
+					firstStyle,
+					import('maplibre-gl/dist/maplibre-gl.css')
+				]);
 				ml = lib;
 				if (destroyed) return;
 				// MapLibre looks for its worker next to its own file, which a bundle does not keep.
@@ -1371,7 +1382,11 @@
 				currentTheme = theme();
 				map = new ml.Map({
 					container,
-					style: STYLE[currentTheme],
+					// The style already read when the theme is still the one it was asked for, else its address.
+					style:
+						style && typeof style === 'object' && currentTheme === firstTheme
+							? (style as StyleSpecification)
+							: STYLE[currentTheme],
 					center: [12, 25],
 					zoom: container.clientWidth < 700 ? 0.6 : 1.4,
 					minZoom: 0,

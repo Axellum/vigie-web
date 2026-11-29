@@ -410,6 +410,13 @@ export function getPoint(
 		const marineFresh = pointCache.peek<PointWeather>(`point:${cell.lat},${cell.lon}:marine`);
 		if (marineFresh && !marineFresh.stale) return Promise.resolve(marineFresh);
 	}
+	// The whole answer of the same cell is on its way (the widget page asks for it and for the summary's weather at the same
+	// time): wait for it, it holds this reading, instead of asking the API a second time.
+	const answering = marine ? null : pointAnswerCache.pending(`answer:${cell.lat},${cell.lon}`);
+	if (answering) {
+		const again = () => getPoint(lat, lon, marine, accountId);
+		return answering.then(again, again);
+	}
 	const key = `point:${cell.lat},${cell.lon}:${marine ? 'marine' : 'land'}`;
 	return pointCache.get(key, TTL_S.point * 1000, async () => {
 		takePointBudget(accountId);

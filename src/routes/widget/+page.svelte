@@ -38,13 +38,18 @@
 	const wantsCard = $derived(!home && place != null && size !== 'small');
 	const usesCard = $derived(home || wantsCard);
 	// The faces drawn by the card read the whole answer of the API first (`/data/card.json`): the site keeps its own reading of
-	// it too, so that the weather the widget reads next for its summary costs the API nothing more.
+	// it too, so that the weather the widget reads for its summary at the same moment costs the API nothing more.
 	let answer = $state<{ key: string; status: 'loading' | 'ok' | 'error'; value?: CardAnswer } | null>(null);
 	const cell = $derived(place ? snapToGrid(place) : null);
 	const cellKey = $derived(cell ? `${cell.lat},${cell.lon}` : null);
 	const answered = $derived(answer != null && answer.key === cellKey && answer.status !== 'loading');
+	// Declared before the widget: its effects run in order, and the card's answer must leave first, the weather the widget reads
+	// at the same moment (for its summary) then waits for it on the server instead of asking the API again.
+	$effect(() => {
+		if (usesCard && cellKey && answer?.key !== cellKey) void loadAnswer();
+	});
 	const widget = new PlaceWidget(() => ({
-		place: place && (!usesCard || answered) ? { lat: place.lat, lon: place.lon } : null,
+		place: place ? { lat: place.lat, lon: place.lon } : null,
 		served: data.served
 	}));
 	// The spot as the server drew it, or as the browser read it after: when the server did not have it in time (`pending`), and
@@ -96,9 +101,6 @@
 			if (cellKey === key && !kept) answer = { key, status: 'error' };
 		}
 	}
-	$effect(() => {
-		if (usesCard && cellKey && answer?.key !== cellKey) void loadAnswer();
-	});
 	// The card is put on the page once its data are there: the answer, and the warnings matched against the place (or after a
 	// few seconds without them, when a country's warnings do not come).
 	let waited = $state(false);
