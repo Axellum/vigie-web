@@ -94,6 +94,11 @@ export class TtlCache {
 		return { value: entry.value, stale, fetchedAt: entry.fetchedAt };
 	}
 
+	/** The reading of a key that is on its way (made by another request), or null: lets a caller wait for it instead of asking. */
+	pending<T>(key: string): Promise<Cached<T>> | null {
+		return (this.entries.get(key) as Entry<T> | undefined)?.pending ?? null;
+	}
+
 	private evict(): void {
 		while (this.entries.size > this.maxEntries) {
 			const oldest = this.entries.keys().next().value as string;

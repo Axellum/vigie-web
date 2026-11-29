@@ -66,6 +66,17 @@ describe('weather point and TV budgets', () => {
 		expect(fetches).toHaveLength(4);
 	});
 
+	it('lets the weather of a cell wait for the whole answer asked at the same moment, one request to the API', async () => {
+		const { getPoint, getPointAnswer } = await import('./vigie');
+		const [answer, weather] = await Promise.all([
+			getPointAnswer(43.66, -1.44),
+			getPoint(43.66, -1.44, false)
+		]);
+		expect(answer.value).toBeTruthy();
+		expect(weather.value.current?.tempC).toBe(19);
+		expect(fetches).toHaveLength(1);
+	});
+
 	it('gives TV aurora estimates their own TV budget and reuses fresh place aurora cache', async () => {
 		const { BudgetError, getAuroraPlace, getTvAurora } = await import('./vigie');
 
