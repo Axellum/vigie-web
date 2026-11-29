@@ -41,6 +41,7 @@ import {
 } from '#lib/radar.js';
 import { rainFieldFromApi, type RainField, type RainLevelId } from '#lib/rainField.js';
 import { observedRainFromApi, offObservedRain, type ObservedRain } from '#lib/observedRain.js';
+import { cloudFieldFromApi, offCloudField, type CloudField, type CloudLevelId } from '#lib/cloudField.js';
 import { pollensFromApi, type PollensResponse } from '#lib/pollens.js';
 import { BULLETIN_AT, sargassumFromApi, type SargassumResponse } from '#lib/sargassum.js';
 import { spotStationFromApi, type SpotStationReading } from '#lib/stations.js';
@@ -985,6 +986,44 @@ export function getObservedRainTile(
 		if (response.status === 404) return null;
 		if (!response.ok)
 			throw new ApiError(`Vigie API answered ${response.status} for an observed rain tile`, response.status);
+		return new Uint8Array(await response.arrayBuffer());
+	});
+}
+
+// The forecast clouds of the map (`/v1/cloud/field`, AROME low, medium and high cover): the API makes the images of a new run
+// once an hour; an image never changes (its address holds its hour and its run). An image of the whole of France (561 x 358, every
+// second node of AROME) is about 4 times the test images of the west of France (55 kB, 2026-11-29): about 0.2 MB; the last 12
+// are kept, about 2.5 MB.
+export const CLOUD_TTL_S = { field: 300, image: 86_400 } as const;
+const cloudFieldImages = new TtlCache(Date.now, 15_000, 12);
+
+/** The forecast clouds (`/v1/cloud/field`); an API without the route answers `off`. */
+export function getCloudField(): Promise<Cached<CloudField | null>> {
+	return cache.get('cloud-field', CLOUD_TTL_S.field * 1000, async () => {
+		try {
+			return cloudFieldFromApi(await getJson('/v1/cloud/field', 15_000));
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) return offCloudField();
+			throw e;
+		}
+	});
+}
+
+/** One image of the forecast clouds, cached by level and stamp; null when unknown. */
+export function getCloudFieldImage(level: CloudLevelId, stamp: string): Promise<Cached<Uint8Array | null>> {
+	return cloudFieldImages.get(`${level}:${stamp}`, imageTtl(CLOUD_TTL_S.image), async () => {
+		let response: Response;
+		try {
+			response = await fetch(apiUrl(`/v1/cloud/field/${level}/${stamp}.png`), {
+				headers: { accept: 'image/png' },
+				signal: AbortSignal.timeout(15_000)
+			});
+		} catch (error) {
+			throw new ApiError(`Vigie API unreachable (${(error as Error).name})`, null);
+		}
+		if (response.status === 404) return null;
+		if (!response.ok)
+			throw new ApiError(`Vigie API answered ${response.status} for an image of the clouds`, response.status);
 		return new Uint8Array(await response.arrayBuffer());
 	});
 }

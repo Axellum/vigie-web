@@ -132,6 +132,24 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, 'rain-observed-tile.png')));
 		return;
 	}
+	if (url.pathname === '/v1/cloud/field') {
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(readFileSync(join(dir, 'cloud-field.json')));
+		return;
+	}
+	if (url.pathname.startsWith('/v1/cloud/field/')) {
+		const frame = read('cloud-field.json')
+			.levels.flatMap((l) => l.frames)
+			.find((f) => f.url === url.pathname);
+		if (!frame) {
+			res.writeHead(404, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ detail: 'unknown cloud field image' }));
+			return;
+		}
+		res.writeHead(200, { 'content-type': 'image/png' });
+		res.end(readFileSync(join(dir, `cloud-field-${frame.stamp}.png`)));
+		return;
+	}
 	if (url.pathname === '/v1/rain/field') {
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(readFileSync(join(dir, 'rain-field.json')));

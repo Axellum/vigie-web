@@ -1115,6 +1115,29 @@ const fr = {
 	'rainField.loading': 'Chargement de la pluie prévue…',
 	'rainField.failed': 'La pluie prévue n’a pas pu être chargée.',
 	'rainField.off': 'La pluie prévue n’est pas disponible pour le moment.',
+	// The forecast clouds of the map ($lib/cloudField), in three tiers.
+	'clouds.title': 'Nuages prévus',
+	'clouds.low': 'Bas',
+	'clouds.lowHeight': 'sous 2 km',
+	'clouds.medium': 'Moyens',
+	'clouds.mediumHeight': 'de 2 à 6 km',
+	'clouds.high': 'Hauts',
+	'clouds.highHeight': 'au-dessus de 6 km',
+	'clouds.tiers': 'Étages de nuages affichés',
+	'clouds.at': 'Prévision {model} pour {time}',
+	'clouds.none': 'Pas de nuages prévus pour cette heure.',
+	'clouds.notSatellite':
+		'Prévision du modèle, pas une image satellite. La forme vient du modèle, les bords et le grain sont ajoutés au dessin.',
+	'clouds.credit': 'Nuages : Météo-France, modèle {model}, run du {run} (Licence Ouverte 2.0)',
+	'clouds.loading': 'Chargement des nuages prévus…',
+	'clouds.failed': 'Les nuages prévus n’ont pas pu être chargés.',
+	'clouds.off': 'Les nuages prévus ne sont pas disponibles pour le moment.',
+	'clouds.demoTitle': 'Nuages prévus : démonstration du calque',
+	'clouds.demoIntro':
+		'Page d’essai du calque des nuages, avant qu’il rejoigne la carte. Choisissez l’heure et les étages.',
+	'clouds.demoHours': 'Heure affichée',
+	'clouds.demoCost':
+		'Dessin : {ms} ms hors de la page et {page} ms sur la page pour {width} × {height} px · image de {kb} Ko · bruit fait une fois en {noise} ms',
 	'observedRain.frames': 'Heure de l’observation satellite',
 	'observedRain.legend': 'Satellite NASA IMERG (moyenne 30 min) à {time}.',
 	'observedRain.legendMeta':
@@ -2368,6 +2391,29 @@ const en: Record<Key, string> = {
 	'rainField.loading': 'Loading forecast rain…',
 	'rainField.failed': 'Forecast rain could not be loaded.',
 	'rainField.off': 'Forecast rain is not available at the moment.',
+	// The forecast clouds of the map ($lib/cloudField), in three tiers.
+	'clouds.title': 'Forecast clouds',
+	'clouds.low': 'Low',
+	'clouds.lowHeight': 'below 2 km',
+	'clouds.medium': 'Medium',
+	'clouds.mediumHeight': '2 to 6 km',
+	'clouds.high': 'High',
+	'clouds.highHeight': 'above 6 km',
+	'clouds.tiers': 'Cloud tiers shown',
+	'clouds.at': '{model} forecast for {time}',
+	'clouds.none': 'No forecast clouds for this time.',
+	'clouds.notSatellite':
+		'A model forecast, not a satellite picture. The shape comes from the model; the edges and the grain are added by the drawing.',
+	'clouds.credit': 'Clouds: Météo-France, {model} model, run of {run} (Licence Ouverte 2.0)',
+	'clouds.loading': 'Loading forecast clouds…',
+	'clouds.failed': 'Forecast clouds could not be loaded.',
+	'clouds.off': 'Forecast clouds are not available at the moment.',
+	'clouds.demoTitle': 'Forecast clouds: a trial of the layer',
+	'clouds.demoIntro':
+		'A trial page for the cloud layer, before it joins the map. Choose the hour and the tiers.',
+	'clouds.demoHours': 'Hour shown',
+	'clouds.demoCost':
+		'Drawing: {ms} ms off the page and {page} ms on it for {width} × {height} px · image of {kb} kB · noise made once in {noise} ms',
 	'observedRain.frames': 'Satellite observation time',
 	'observedRain.legend': 'NASA IMERG satellite (30-min average) at {time}.',
 	'observedRain.legendMeta':
