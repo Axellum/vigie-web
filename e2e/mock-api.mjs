@@ -157,7 +157,9 @@ const answer = (req, res) => {
 	}
 	if (url.pathname.startsWith('/v1/rain/field/')) {
 		const field = read('rain-field.json');
-		const level = field.levels.find((l) => l.frames.some((f) => f.url === url.pathname));
+		// The quarters of the AROME-PI nowcast (ADR 0062 of the API) are drawn with the recorded image of AROME.
+		const nowcast = field.nowcast?.frames.some((f) => f.url === url.pathname) ? { id: 'france' } : null;
+		const level = nowcast ?? field.levels.find((l) => l.frames.some((f) => f.url === url.pathname));
 		if (!level) {
 			res.writeHead(404, { 'content-type': 'application/json' });
 			res.end(JSON.stringify({ detail: 'unknown rain field image' }));
@@ -202,7 +204,10 @@ const answer = (req, res) => {
 		return;
 	}
 	if (url.pathname.startsWith('/v1/wind/field/')) {
-		const listed = read('wind-field.json').levels.find((l) => l.image === url.pathname);
+		// Each step of a grid (ADR 0062 of the API) is drawn with the recorded image of its grid.
+		const listed = read('wind-field.json').levels.find(
+			(l) => l.image === url.pathname || (l.frames ?? []).some((f) => f.image === url.pathname)
+		);
 		if (!listed) {
 			res.writeHead(404, { 'content-type': 'application/json' });
 			res.end(JSON.stringify({ detail: 'unknown image' }));

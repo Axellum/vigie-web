@@ -404,7 +404,7 @@
 				{#if rainField.on && rainField.active && !wind.on && family !== 'rain'}
 					<div class="rf-badge" role="status" data-testid="rain-field-badge">
 						<span class="eyebrow">
-							{tr('rainField.badge', {
+							{tr(rainField.quarter ? 'rainField.badgeQuarter' : 'rainField.badge', {
 								model: rainField.active.level.model,
 								lead: rainField.active.frame.leadHours,
 								time: windTime(lang, rainField.active.frame.validUtc)
@@ -503,7 +503,7 @@
 										aria-label={tr('rainField.leads')}
 										data-testid="rain-field-leads"
 									>
-										{#each rainField.leads as h (h)}
+										{#each rainField.buttonLeads as h (h)}
 											<button
 												type="button"
 												class="chip"
@@ -513,7 +513,7 @@
 										{/each}
 									</div>
 									<p class="muted small" data-testid="rain-field-legend">
-										{tr('rainField.legend', {
+										{tr(rainField.quarter ? 'rainField.legendQuarter' : 'rainField.legend', {
 											model: rainField.active.level.model,
 											time: windTime(lang, rainField.active.frame.validUtc),
 											lead: rainField.active.frame.leadHours

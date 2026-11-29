@@ -19,8 +19,23 @@ describe('the forecast rain on the ruler of time', () => {
 		return l;
 	};
 
-	it('offers the instant of each lead', () => {
-		expect(layer().times).toEqual([at(22, 14), at(22, 15), at(22, 16), at(22, 19), at(23, 1), at(23, 13)]);
+	it('offers the instant of each lead, and of each quarter of the nowcast where the view shows it', () => {
+		const l = layer();
+		expect(l.times).toEqual([at(22, 14), at(22, 15), at(22, 16), at(22, 19), at(23, 1), at(23, 13)]);
+		l.move([-2, 44, 6, 49], 6);
+		const q = (n: number) => at(22, 13) + n * 900;
+		expect(l.times.slice(0, 4)).toEqual([q(1), q(2), q(3), at(22, 14)]);
+	});
+
+	it('shows a quarter of the nowcast over France, and starts on +1 h', () => {
+		const l = layer();
+		l.move([-2, 44, 6, 49], 6);
+		expect(l.leadHours).toBe(1);
+		l.follow(at(22, 13) + 900);
+		expect(l.leadHours).toBe(0.25);
+		expect(l.quarter).toBe(true);
+		expect(l.onMap('credit')?.map((o) => o.level)).toEqual(['france_pi']);
+		expect(l.buttonLeads).toEqual([1, 2, 3, 6, 12, 24]);
 	});
 
 	it('shows the lead of the instant the ruler gives, and nothing for an instant it has no image of', () => {

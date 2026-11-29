@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { softwareRenderer } from '../src/lib/windFlowGl';
 import { openLayers } from './layers';
+import { positionOf, rulerAnchor } from '../src/lib/timeRuler';
 
 // The forecast wind of the map (`GET /v1/wind/field` of the API, e2e/fixtures/wind-field.json and its three images: ARPEGE over the
 // world and Europe, AROME over France, run of 2026-11-21 18 UTC, valid at 2026-11-22 00 UTC, 01:00 Paris time). Off until the visitor
@@ -20,8 +21,9 @@ const toggle = (page: Page) => page.getByTestId('flow-toggle');
 const canvas = (page: Page) => page.getByTestId('wind-flow');
 // The forecast wind recorded is of 22/11 at 00:00 UTC: the browser's clock is set just after, so that the ruler of time under
 // the map, on "now", is on its hour (the trails are drawn only for the hour of their forecast).
+const NOW = Date.parse('2026-11-22T00:05:00Z') / 1000;
 const open = async (page: Page) => {
-	await page.clock.install({ time: new Date('2026-11-22T00:05:00Z') });
+	await page.clock.install({ time: new Date(NOW * 1000) });
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
 };
@@ -153,8 +155,52 @@ test('without WebGL 2, the trails are drawn on a 2D canvas, and move', async ({ 
 	expect(errors).toEqual([]);
 });
 
+test('the trails follow the ruler of time: the hour of AROME over France, none where the forecast has no image', async ({
+	page
+}) => {
+	const errors = collectErrors(page);
+	const images: string[] = [];
+	page.on('request', (r) => {
+		if (r.url().includes('/data/wind-field/')) images.push(new URL(r.url()).pathname);
+	});
+	await open(page);
+	await openLayers(page, 'Vent');
+	await toggle(page).check();
+	await expect(page.getByTestId('flow-legend')).toContainText('pour 01:00');
+	// Over France, close in (zoom 6): AROME's grid is drawn.
+	await page.evaluate(() =>
+		(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
+			center: [2.5, 46.5],
+			zoom: 6
+		})
+	);
+	await expect.poll(() => images.some((p) => p.includes('/france/')), { timeout: 15_000 }).toBe(true);
+
+	// The ruler on 01:00 UTC (02:00 in Paris): AROME's image of that hour, not the one of midnight.
+	const slider = page.getByTestId('map-ruler').getByRole('slider');
+	const box = (await slider.boundingBox())!;
+	await slider.click({
+		position: { x: positionOf(NOW + 55 * 60, rulerAnchor(NOW)) * box.width, y: box.height / 2 }
+	});
+	await expect(page.getByTestId('flow-legend')).toContainText('pour 02:00');
+	await expect
+		.poll(() => images.includes('/data/wind-field/france/2026112201-2026112118.png'), { timeout: 15_000 })
+		.toBe(true);
+	await expect.poll(async () => (await trails(page)).inked, { timeout: 15_000 }).toBeGreaterThan(300);
+
+	// At the end of the ruler (+48 h) the recorded forecast has no image: the panel says so, nothing else is drawn.
+	await slider.focus();
+	await page.keyboard.press('End');
+	await expect(page.getByTestId('flow-no-frame')).toHaveText('Pas de vent prévu à ce moment.');
+	await expect(page.getByTestId('flow-legend')).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
 test('an image the site does not list is not relayed', async ({ request }) => {
-	expect((await request.get('/data/wind-field/france/2026112201-2026112118.png')).status()).toBe(404);
+	expect((await request.get('/data/wind-field/france/2026112205-2026112118.png')).status()).toBe(404);
+	expect((await request.get('/data/wind-field/world/2026112201-2026112118.png')).status()).toBe(404);
+	// An image of a later hour the answer lists (`frames`) is relayed.
+	expect((await request.get('/data/wind-field/france/2026112201-2026112118.png')).status()).toBe(200);
 	expect((await request.get('/data/wind-field/mars/2026112200-2026112118.png')).status()).toBe(404);
 	expect((await request.get('/data/wind-field/france/latest.png')).status()).toBe(404);
 	const listed = await request.get('/data/wind-field/world/2026112200-2026112118.png');

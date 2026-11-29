@@ -250,5 +250,52 @@
   ],
   "licence": "Licence Ouverte 2.0 (Etalab): name Météo-France and the run, do not alter the data",
   "attribution": "Source: Météo-France, forecast models AROME (France) and ARPEGE (Europe, world), total precipitation (https://portail-api.meteofrance.fr, Licence Ouverte 2.0), dated by the run in the answer (run_at); rendered by Vigie at a reduced resolution",
-  "note": "A forecast, not a radar measure. One-hour model accumulation (mm/h) from AROME and ARPEGE. Not for safety."
+  "note": "A forecast, not a radar measure. One-hour model accumulation (mm/h) from AROME and ARPEGE. Not for safety.",
+  "nowcast": {
+    "id": "france_pi",
+    "model": "AROME-PI",
+    "step_minutes": 15,
+    "bounds": [
+      -5.5,
+      41.0,
+      10.0,
+      51.5
+    ],
+    "width": 620,
+    "height": 640,
+    "min_zoom": 5.0,
+    "run_utc": 1795348800,
+    "run_at": "2026-11-22T12:00:00Z",
+    "frames": [
+      {
+        "stamp": "202611221315-2026112212",
+        "valid_utc": 1795353300,
+        "valid_at": "2026-11-22T13:15:00Z",
+        "url": "/v1/rain/field/france_pi/202611221315-2026112212.png",
+        "size_bytes": 812
+      },
+      {
+        "stamp": "202611221330-2026112212",
+        "valid_utc": 1795354200,
+        "valid_at": "2026-11-22T13:30:00Z",
+        "url": "/v1/rain/field/france_pi/202611221330-2026112212.png",
+        "size_bytes": 812
+      },
+      {
+        "stamp": "202611221345-2026112212",
+        "valid_utc": 1795355100,
+        "valid_at": "2026-11-22T13:45:00Z",
+        "url": "/v1/rain/field/france_pi/202611221345-2026112212.png",
+        "size_bytes": 812
+      },
+      {
+        "stamp": "202611221400-2026112212",
+        "valid_utc": 1795356000,
+        "valid_at": "2026-11-22T14:00:00Z",
+        "url": "/v1/rain/field/france_pi/202611221400-2026112212.png",
+        "size_bytes": 812
+      }
+    ],
+    "note": "AROME-PI nowcast every 15 minutes (test answer: the frames of the shape of ADR 0062, the images those of AROME)."
+  }
 }

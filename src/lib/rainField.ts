@@ -5,14 +5,16 @@
 import { boxesOverlap, pointInBox, type Box } from './geo';
 import type { RadarClass } from './radar';
 
-export type RainLevelId = 'world' | 'europe' | 'france';
-const LEVEL_IDS: readonly RainLevelId[] = ['world', 'europe', 'france'];
+/** `france_pi`: the AROME-PI nowcast, every 15 minutes to +6 h over metropolitan France (vigie-api ADR 0062). */
+export type RainLevelId = 'world' | 'europe' | 'france' | 'france_pi';
+const LEVEL_IDS: readonly RainLevelId[] = ['world', 'europe', 'france', 'france_pi'];
 /** Finest resolution first when picking the overlay for a view. */
-const FINEST_FIRST: Record<RainLevelId, number> = { france: 0, europe: 1, world: 2 };
+const FINEST_FIRST: Record<RainLevelId, number> = { france_pi: -1, france: 0, europe: 1, world: 2 };
 
 export interface RainFieldFrame {
 	stamp: string;
 	validUtc: number;
+	/** Hours from the answer's `base_utc`: whole hours for the models, quarters (1.25) for the AROME-PI nowcast. */
 	leadHours: number;
 	/** Site proxy URL (`/data/rain-field/<level>/<stamp>.png`). */
 	url: string;
@@ -54,8 +56,9 @@ const obj = (v: unknown): Record<string, unknown> =>
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
-/** Stamp format `<valid>-<run>` (e.g. `2026112214-2026112206`), validated before proxying. */
-export const RAIN_FIELD_STAMP = /^\d{10}-\d{10}$/;
+/** Stamp format `<valid>-<run>` (e.g. `2026112214-2026112206`; the nowcast's `<valid>` has its minutes, `202611221415`),
+ *  validated before proxying. */
+export const RAIN_FIELD_STAMP = /^\d{10}(\d{2})?-\d{10}$/;
 
 /** Validates a level id from a URL param. */
 export const rainLevelFrom = (value: string): RainLevelId | null =>
@@ -99,6 +102,40 @@ export function rainFieldLevelFromApi(raw: unknown): RainFieldLevel | null {
 	};
 }
 
+/**
+ * The AROME-PI nowcast of the answer (`nowcast`, ADR 0062 of the API) as one more level, the finest: a frame every 15 minutes,
+ * its lead in quarters of an hour from `base_utc` (a frame before it is left out). Null without one.
+ */
+export function rainNowcastFromApi(raw: unknown, baseUtc: number | null): RainFieldLevel | null {
+	const n = obj(raw);
+	if (baseUtc === null || !Array.isArray(n.frames)) return null;
+	const b = Array.isArray(n.bounds) ? n.bounds.map(num) : [];
+	if (b.length !== 4 || b.some((v) => v === null)) return null;
+	const frames: RainFieldFrame[] = [];
+	for (const f of n.frames) {
+		const item = obj(f);
+		const stamp = str(item.stamp) ?? /\/([^/]+)\.png$/.exec(str(item.url) ?? '')?.[1] ?? '';
+		const validUtc = num(item.valid_utc);
+		if (!RAIN_FIELD_STAMP.test(stamp) || validUtc === null || validUtc < baseUtc) continue;
+		frames.push({
+			stamp,
+			validUtc,
+			leadHours: Math.round((validUtc - baseUtc) / 900) / 4,
+			url: rainFieldImagePath('france_pi', stamp)
+		});
+	}
+	frames.sort((a, b) => a.validUtc - b.validUtc);
+	if (!frames.length) return null;
+	return {
+		id: 'france_pi',
+		model: str(n.model) ?? 'AROME-PI',
+		bounds: b as Box,
+		minZoom: num(n.min_zoom) ?? 0,
+		runUtc: num(n.run_utc),
+		frames
+	};
+}
+
 /** Parses `GET /v1/rain/field`, rewriting frame URLs to this site's proxy; null for a malformed answer. */
 export function rainFieldFromApi(body: unknown): RainField | null {
 	const raw = obj(body);
@@ -117,6 +154,8 @@ export function rainFieldFromApi(body: unknown): RainField | null {
 	const levels = (Array.isArray(raw.levels) ? raw.levels : [])
 		.map(rainFieldLevelFromApi)
 		.filter((l): l is RainFieldLevel => l !== null);
+	const nowcast = rainNowcastFromApi(raw.nowcast, num(raw.base_utc));
+	if (nowcast) levels.push(nowcast);
 	const legend: RadarClass[] = [];
 	for (const c of Array.isArray(raw.legend) ? raw.legend : []) {
 		const item = obj(c);

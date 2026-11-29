@@ -24,7 +24,25 @@
 			"scale_ms": 26.0,
 			"min_zoom": 0.0,
 			"image": "/v1/wind/field/world/2026112200-2026112118.png",
-			"size_bytes": 276014
+			"size_bytes": 276014,
+			"frames": [
+				{
+					"valid_utc": 1795305600,
+					"valid_at": "2026-11-22T00:00:00Z",
+					"lead_hours": 0,
+					"image": "/v1/wind/field/world/2026112200-2026112118.png",
+					"scale_ms": 26.0,
+					"size_bytes": 276014
+				},
+				{
+					"valid_utc": 1795316400,
+					"valid_at": "2026-11-22T03:00:00Z",
+					"lead_hours": 3,
+					"image": "/v1/wind/field/world/2026112203-2026112118.png",
+					"scale_ms": 26.0,
+					"size_bytes": 276014
+				}
+			]
 		},
 		{
 			"id": "europe",
@@ -46,7 +64,25 @@
 			"scale_ms": 21.0,
 			"min_zoom": 3.0,
 			"image": "/v1/wind/field/europe/2026112200-2026112118.png",
-			"size_bytes": 118898
+			"size_bytes": 118898,
+			"frames": [
+				{
+					"valid_utc": 1795305600,
+					"valid_at": "2026-11-22T00:00:00Z",
+					"lead_hours": 0,
+					"image": "/v1/wind/field/europe/2026112200-2026112118.png",
+					"scale_ms": 21.0,
+					"size_bytes": 118898
+				},
+				{
+					"valid_utc": 1795316400,
+					"valid_at": "2026-11-22T03:00:00Z",
+					"lead_hours": 3,
+					"image": "/v1/wind/field/europe/2026112203-2026112118.png",
+					"scale_ms": 21.0,
+					"size_bytes": 118898
+				}
+			]
 		},
 		{
 			"id": "france",
@@ -68,7 +104,33 @@
 			"scale_ms": 22.0,
 			"min_zoom": 5.0,
 			"image": "/v1/wind/field/france/2026112200-2026112118.png",
-			"size_bytes": 189153
+			"size_bytes": 189153,
+			"frames": [
+				{
+					"valid_utc": 1795305600,
+					"valid_at": "2026-11-22T00:00:00Z",
+					"lead_hours": 0,
+					"image": "/v1/wind/field/france/2026112200-2026112118.png",
+					"scale_ms": 22.0,
+					"size_bytes": 189153
+				},
+				{
+					"valid_utc": 1795309200,
+					"valid_at": "2026-11-22T01:00:00Z",
+					"lead_hours": 1,
+					"image": "/v1/wind/field/france/2026112201-2026112118.png",
+					"scale_ms": 22.0,
+					"size_bytes": 189153
+				},
+				{
+					"valid_utc": 1795312800,
+					"valid_at": "2026-11-22T02:00:00Z",
+					"lead_hours": 2,
+					"image": "/v1/wind/field/france/2026112202-2026112118.png",
+					"scale_ms": 22.0,
+					"size_bytes": 189153
+				}
+			]
 		}
 	],
 	"note": "A forecast for the hour, not a measure: the wind measured by the stations is GET /v1/stations/wind. Not for safety.",

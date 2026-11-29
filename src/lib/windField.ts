@@ -32,6 +32,16 @@ export interface FieldLevel {
 	minZoom: number;
 	/** The address of the image on this site (`/data/wind-field/<level>/<stamp>.png`). */
 	image: string;
+	/** Every step of the grid's time axis, the earliest first (vigie-api ADR 0062): every hour to +48 h over France, every 3 hours
+	 *  for Europe and the world. An older API gives only the hour above: then that one alone. */
+	frames: FieldFrame[];
+}
+
+/** One step of a grid: its hour, its image on this site and the scale of its bytes. */
+export interface FieldFrame {
+	valid: number;
+	image: string;
+	scale: number;
 }
 
 export interface WindField {
@@ -74,6 +84,17 @@ export function fieldLevelFromApi(raw: unknown): FieldLevel | null {
 	if (bbox.length !== 4 || bbox.some((v) => v === null)) return null;
 	if (!width || !height || width < 2 || height < 2 || !step || step <= 0 || !scale || scale <= 0) return null;
 	if (run === null || valid === null || !FIELD_STAMP.test(stamp)) return null;
+	const frames: FieldFrame[] = [];
+	for (const raw of Array.isArray(l.frames) ? l.frames : []) {
+		const f = obj(raw);
+		const at = num(f.valid_utc);
+		const k = num(f.scale_ms);
+		const s = /\/([^/]+)\.png$/.exec(str(f.image) ?? '')?.[1] ?? '';
+		if (at === null || !k || k <= 0 || !FIELD_STAMP.test(s)) continue;
+		frames.push({ valid: at, image: fieldImagePath(id, s), scale: k });
+	}
+	frames.sort((a, b) => a.valid - b.valid);
+	if (!frames.length) frames.push({ valid, image: fieldImagePath(id, stamp), scale });
 	return {
 		id,
 		model: str(l.model) ?? '',
@@ -86,8 +107,27 @@ export function fieldLevelFromApi(raw: unknown): FieldLevel | null {
 		wholeWorld: l.whole_world === true,
 		scale,
 		minZoom: num(l.min_zoom) ?? 0,
-		image: fieldImagePath(id, stamp)
+		image: fieldImagePath(id, stamp),
+		frames
 	};
+}
+
+/** The hours of a grid's steps (epoch seconds), the earliest first. */
+export function frameTimes(level: FieldLevel): number[] {
+	return level.frames.map((f) => f.valid);
+}
+
+/** Seconds between two steps of a grid (an hour when it has one step only). */
+export function frameStep(level: FieldLevel): number {
+	let step = Infinity;
+	for (let i = 1; i < level.frames.length; i++)
+		step = Math.min(step, level.frames[i].valid - level.frames[i - 1].valid);
+	return Number.isFinite(step) && step > 0 ? step : 3600;
+}
+
+/** Every image of the answer, the addresses the site relays. */
+export function fieldImages(field: WindField | null): Set<string> {
+	return new Set((field?.levels ?? []).flatMap((l) => [l.image, ...l.frames.map((f) => f.image)]));
 }
 
 /** The answer of `GET /v1/wind/field`, its images addressed on this site; null for an answer that is not one. */
