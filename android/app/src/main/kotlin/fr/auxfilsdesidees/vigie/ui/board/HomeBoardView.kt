@@ -170,7 +170,8 @@ private fun nowFacts(p: PointNow, now: Long, off: Int, pal: BoardPalette): List<
 /**
  * The rain of the next hour: when it comes, how strong, a bar per step and the hours under them. A title too long for one
  * line (« Pas de pluie dans la demi-heure » in the Antilles, on a phone) goes on two and the tile grows, rather than being
- * cut; a title that fits keeps the tile at 56 dp.
+ * cut; a title that fits keeps the tile at 56 dp. The vertical margin belongs to the text alone: the bars and their hours
+ * already fill the 56 dp, and a margin around them grew every tile with hours from 56 to 67 dp on a phone.
  */
 @Composable
 private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onClick: (() -> Unit)?) {
@@ -182,12 +183,12 @@ private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onC
       .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
       .background(pal.rain.copy(alpha = 0.12f), shape)
       .border(1.dp, pal.rain.copy(alpha = 0.45f), shape)
-      .padding(horizontal = 12.dp, vertical = 6.dp),
+      .padding(horizontal = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     CardGlyph("parapluie", 22.dp, pal.rain, 2.2f)
-    Column(Modifier.widthIn(max = (w * 0.6f).roundToInt().dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+    Column(Modifier.widthIn(max = (w * 0.6f).roundToInt().dp).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(t.head, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
       if (t.sub.isNotEmpty()) {
         Text(t.sub, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
