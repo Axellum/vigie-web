@@ -107,6 +107,16 @@ class NearbyTest {
   }
 
   @Test
+  fun `the bathing water is asked in mainland France and in the five overseas departments only`() {
+    assertTrue(NearbyParser.hasBathingSites(47.0, -3.0)) // Brittany
+    assertTrue(NearbyParser.hasBathingSites(14.44, -60.88)) // Sainte-Anne, Martinique
+    assertTrue(NearbyParser.hasBathingSites(16.2, -61.5)) // Guadeloupe
+    assertTrue(NearbyParser.hasBathingSites(-21.1, 55.5)) // La Réunion
+    assertFalse(NearbyParser.hasBathingSites(-17.5, -149.5)) // Tahiti: not in the file
+    assertFalse(NearbyParser.hasBathingSites(28.3, -16.5)) // Tenerife
+  }
+
+  @Test
   fun `the point reads its sea, its UV, its snow, its 0 degree and its height`() {
     val p =
       VigieParser.point(

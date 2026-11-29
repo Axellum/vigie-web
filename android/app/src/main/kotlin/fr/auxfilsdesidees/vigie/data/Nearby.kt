@@ -166,6 +166,20 @@ object NearbyParser {
     )
   }
 
+  /** South, west, north, east: the five overseas departments whose bathing sites the API lists (vigie-api `tools/build_places.py`). */
+  private val OVERSEAS_BATHING = listOf(
+    doubleArrayOf(15.8, -61.9, 16.6, -60.9), // Guadeloupe
+    doubleArrayOf(14.35, -61.25, 14.9, -60.75), // Martinique
+    doubleArrayOf(2.1, -54.6, 5.8, -51.6), // Guyane
+    doubleArrayOf(-21.4, 55.2, -20.85, 55.85), // La Réunion
+    doubleArrayOf(-13.05, 45.0, -12.6, 45.35), // Mayotte
+  )
+
+  /** Whether Vigie lists monitored bathing sites here: mainland France and the five overseas departments. */
+  fun hasBathingSites(lat: Double, lon: Double): Boolean =
+    (lat in 41.0..51.5 && lon in -5.5..9.8) ||
+      OVERSEAS_BATHING.any { (s, w, n, e) -> lat in s..n && lon in w..e }
+
   /**
    * The class of the bathing water of a beach (`excellent`, `good`, `sufficient`, `poor`…): the monitored bathing site of
    * `/v1/sea/places?type=bathing` nearest to it within 1 km (the Sea page's rule); null without one.

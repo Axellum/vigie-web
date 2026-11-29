@@ -115,13 +115,13 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
           val tideAsk = NearbyReader.tide(base, b)
           val bathAsk = NearbyReader.bathing(base, b)
           val france = b.lat in 41.0..51.5 && b.lon in -5.5..9.8
+          val bathing = NearbyParser.hasBathingSites(b.lat, b.lon)
           LaunchedEffect(ask.first, again) {
             nearby.ask(ask, age(10 * MIN), VigieParser::point)
-            // The tide and the bathing water: Vigie has them in mainland France only (the sketch's rule).
-            if (france) {
-              nearby.ask(tideAsk, age(30 * MIN), NearbyParser::tide)
-              nearby.ask(bathAsk, 24 * 60 * MIN) { NearbyParser.bathingQuality(it, b.lat, b.lon) }
-            }
+            // The tide: Vigie has it in mainland France only (the sketch's rule). The bathing water: mainland France and the
+            // five overseas departments, where the API lists the monitored bathing sites.
+            if (france) nearby.ask(tideAsk, age(30 * MIN), NearbyParser::tide)
+            if (bathing) nearby.ask(bathAsk, 24 * 60 * MIN) { NearbyParser.bathingQuality(it, b.lat, b.lon) }
           }
           BeachBoardView(
             beach = b,
@@ -131,7 +131,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
             point = point(ask.first),
             status = status(ask.first),
             tide = if (france) reads[tideAsk.first].of<BeachTide>() else null,
-            quality = if (france) reads[bathAsk.first].of<String>() else null,
+            quality = if (bathing) reads[bathAsk.first].of<String>() else null,
             now = now,
           )
         }
