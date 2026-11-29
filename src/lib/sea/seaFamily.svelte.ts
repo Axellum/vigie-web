@@ -25,6 +25,8 @@ export class SeaFamily {
 	choice = $state<SeaChoice>(DEFAULT_CHOICE);
 	/** The spot whose card is open over the map. */
 	chosen = $state<string | null>(null);
+	/** Whether the pins give the figures of the current hour: not while the map shows another moment. */
+	hourShown = $state(true);
 
 	#input: () => SeaFamilyInput;
 
@@ -69,7 +71,15 @@ export class SeaFamily {
 	);
 	readonly sentence = $derived<string>(answerText(this.lang, answerOf(this.rows, this.at), this.at != null));
 	readonly pins = $derived<SeaPin[]>(
-		seaPins(this.lang, this.rows, this.surf, this.active, this.choice.unit, this.choice.beachWind)
+		seaPins(
+			this.lang,
+			this.rows,
+			this.surf,
+			this.active,
+			this.choice.unit,
+			this.choice.beachWind,
+			this.hourShown
+		)
 	);
 	readonly dots = $derived<FeatureCollection>(pinFeatures(this.pins));
 	/** The current hour of each spot the surf overview has (the figures of the board's cards). */

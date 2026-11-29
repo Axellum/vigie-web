@@ -41,8 +41,10 @@
 	const at = (t: number) => positionOf(t, anchor) * 100;
 
 	let width = $state(1000);
-	// A label needs about 46 pixels of its own.
-	const ticks = $derived(rulerTicks(lang, moment.now, offset, Math.min(0.2, 46 / Math.max(width, 1))));
+	// A label needs about 46 pixels of its own, and room for its text.
+	const ticks = $derived(
+		rulerTicks(lang, moment.now, offset, Math.min(0.2, 46 / Math.max(width, 1)), Math.max(width, 1))
+	);
 	const shortcuts = $derived(rulerShortcuts(moment.notches, moment.now, offset));
 	const label: Record<ShortcutKey, Key> = {
 		now: 'ruler.shortcut.now',

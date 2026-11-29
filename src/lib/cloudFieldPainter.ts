@@ -341,6 +341,14 @@ interface Slot {
 	key: string;
 }
 
+/** The layer the clouds go under: an id, or a function that gives it when a layer is added; none: on top. */
+export type CloudBefore = string | (() => string | undefined) | undefined;
+
+function under(map: MlMap, before: CloudBefore): string | undefined {
+	const id = typeof before === 'function' ? before() : before;
+	return id && map.getLayer(id) ? id : undefined;
+}
+
 /**
  * Paints the clouds of an hour and shows them on a MapLibre map. `attach` again after the map's style has changed (a new style
  * holds none of the layers); `show` whenever the hour, the tiers or the theme changes.
@@ -358,7 +366,7 @@ export class CloudFieldPainter {
 	readonly #slots: Slot[] = [];
 	#front = 0;
 	#map: MlMap | null = null;
-	#before: string | undefined;
+	#before: CloudBefore;
 	#attribution = '';
 	#bounds: Box | null = null;
 	#generation = 0;
@@ -369,8 +377,9 @@ export class CloudFieldPainter {
 		this.#onStats = options.onStats ?? null;
 	}
 
-	/** Adds the two layers to `map`, under the layer `before` (the first label of the base map, say). */
-	attach(map: MlMap, before?: string) {
+	/** Adds the two layers to `map`, under the layer `before` (the first label of the base map, say; a function is asked each
+	 *  time a layer is added, for a map whose other layers come and go). */
+	attach(map: MlMap, before?: CloudBefore) {
 		this.#map = map;
 		this.#before = before;
 		this.#ensureLayers();
@@ -554,7 +563,7 @@ export class CloudFieldPainter {
 						'raster-resampling': 'linear'
 					}
 				},
-				this.#before && map.getLayer(this.#before) ? this.#before : undefined
+				under(map, this.#before)
 			);
 		}
 	}
