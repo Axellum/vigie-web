@@ -1,0 +1,23 @@
+{
+	"comment": "What Vigie's own base map holds (scripts/build-basemap.mjs builds it, src/lib/basemapTiles.ts reads it): the whole world up to worldMaxZoom, the boxes (west, south, east, north) up to maxZoom; other tiles come from OpenFreeMap. The previews are still pictures of it (scripts/build-basemap-preview.mjs), each of a box drawn at a zoom, shown while MapLibre loads.",
+	"worldMaxZoom": 5,
+	"maxZoom": 8,
+	"boxes": {
+		"metropole": [-5.6, 41.2, 9.9, 51.3],
+		"guadeloupe": [-63.2, 15.8, -60.9, 18.2],
+		"martinique": [-61.3, 14.3, -60.7, 14.95],
+		"guyane": [-54.7, 2.1, -51.5, 5.9],
+		"reunion": [55.1, -21.45, 55.9, -20.8],
+		"mayotte": [44.9, -13.1, 45.35, -12.6]
+	},
+	"previews": {
+		"world": {
+			"box": [-180, -72, 180, 85],
+			"zoom": 1.5
+		},
+		"france": {
+			"box": [-22, 33, 28, 58],
+			"zoom": 4.5
+		}
+	}
+}
