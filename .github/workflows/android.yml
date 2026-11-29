@@ -1,7 +1,7 @@
 name: Android
 
-# The native app of android/: its unit tests and a debug build, on every change to it. Not a required check: a pull
-# request that does not touch android/ does not run it.
+# The native app of android/: its unit tests, a debug build and a release build (R8), on every change to it. Not a
+# required check: a pull request that does not touch android/ does not run it.
 on:
   push:
     branches: [main]
@@ -44,8 +44,9 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;36.0.0"
 
-      - name: Unit tests and debug build
-        run: ./gradlew --console=plain testDebugUnitTest assembleDebug
+      # The release build (unsigned here) runs R8: a missing keep rule fails it.
+      - name: Unit tests, debug build and release build
+        run: ./gradlew --console=plain testDebugUnitTest assembleDebug assembleRelease
 
       - name: Keep the test reports when a test fails
         if: failure()

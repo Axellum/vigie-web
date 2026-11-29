@@ -33,3 +33,5 @@ plugins {
 rootProject.name = "Vigie"
 
 include(":app")
+// Writes the app's baseline profile on a phone (android/README.md); never part of the app.
+include(":baselineprofile")
