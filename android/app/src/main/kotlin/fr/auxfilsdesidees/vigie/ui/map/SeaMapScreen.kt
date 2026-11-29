@@ -144,7 +144,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -1408,9 +1407,7 @@ private fun rememberMapView(): MapView {
   val context = LocalContext.current
   val mapView =
     remember {
-      MapLibre.getInstance(context)
-      // What the app carries of the base maps is answered from the app (sprites, fonts), before MapLibre asks for it
-      // (after MapLibre itself, which its HTTP client reads).
+      // MapLibre is made when the app is idle after its start (VigieApplication); here only if the map came first.
       BundledMap.install(context)
       MapView(context).apply { onCreate(Bundle()) }
     }

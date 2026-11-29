@@ -75,6 +75,18 @@ class BundledMapTest {
   }
 
   @Test
+  fun `MapLibre shares the app's client without its cache, and answers from the app first`() {
+    val client = Http.forMapLibre(bundle)
+    assertNull(client.cache)
+    assertEquals(Http.client.connectionPool, client.connectionPool)
+    val url = "https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf"
+    client.newCall(Request.Builder().url(url).build()).execute().use { answer ->
+      assertEquals(200, answer.code)
+      assertArrayEquals(bundle.bytes(url), answer.body!!.bytes())
+    }
+  }
+
+  @Test
   fun `a style kept on the phone comes before the app's, and a copy that is not a style is not used`() {
     val shelf = MemoryShelf()
     val styles = MapStyles(shelf) { name -> if (name == "dark") APP else null }

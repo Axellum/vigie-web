@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Looper
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -14,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import fr.auxfilsdesidees.vigie.data.AppData
+import fr.auxfilsdesidees.vigie.data.BundledMap
 import fr.auxfilsdesidees.vigie.data.MapWarm
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.Bells
@@ -52,6 +54,11 @@ class MainActivity : ComponentActivity() {
       if (debuggable()) PhoneBells.useLocalSite(this, localSite())
     }
     setContent { VigieTheme { MainNavigation(baseUrl, siteUrl, placeAsked) } }
+    // MapLibre made once the screen is idle after its first frame: the sea map opens without waiting for it.
+    Looper.myQueue().addIdleHandler {
+      runCatching { BundledMap.install(applicationContext) }
+      false
+    }
     if (savedInstanceState == null && debuggable() && intent?.getBooleanExtra(EXTRA_DEBUG_TOKEN, false) == true) {
       askDebugToken()
     }

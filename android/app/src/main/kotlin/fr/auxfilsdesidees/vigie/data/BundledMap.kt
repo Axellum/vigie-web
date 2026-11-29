@@ -3,7 +3,6 @@ package fr.auxfilsdesidees.vigie.data
 import android.content.Context
 import java.net.URI
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -73,17 +72,28 @@ class BundledMap(private val files: Set<String>, private val read: (String) -> B
     @Volatile private var installed = false
 
     /**
-     * Gives MapLibre an HTTP client that answers from [of] what the app keeps: once, before the first map is made.
-     * MapLibre's own client otherwise (OkHttp, the same library).
+     * MapLibre, ready for the first map: made once (on the screen's thread, as it asks), given the app's HTTP client that
+     * answers from [of] what the app carries ([Http.forMapLibre]), and a larger cache of the tiles seen ([AMBIENT_BYTES]).
+     * Called when the app is idle after its start, and again (doing nothing) when a map is made.
      */
     fun install(context: Context) {
       if (installed) return
-      synchronized(this) {
-        if (installed) return
-        val client = OkHttpClient.Builder().addInterceptor(Interceptor(of(context))).build()
-        org.maplibre.android.module.http.HttpRequestUtil.setOkHttpClient(client)
-        installed = true
-      }
+      val app = context.applicationContext
+      org.maplibre.android.MapLibre.getInstance(app)
+      // After MapLibre itself, which its HTTP client reads.
+      org.maplibre.android.module.http.HttpRequestUtil.setOkHttpClient(Http.forMapLibre(of(app)))
+      org.maplibre.android.offline.OfflineManager.getInstance(app).setMaximumAmbientCacheSize(
+        AMBIENT_BYTES,
+        object : org.maplibre.android.offline.OfflineManager.FileSourceCallback {
+          override fun onSuccess() = Unit
+
+          override fun onError(message: String) = Unit
+        },
+      )
+      installed = true
     }
+
+    /** The tiles, styles and glyphs MapLibre keeps of what was seen (50 MB by default): a few regions at every zoom. */
+    const val AMBIENT_BYTES = 150L * 1024 * 1024
   }
 }
