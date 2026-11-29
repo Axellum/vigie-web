@@ -275,6 +275,25 @@ object SeaMap {
   /** The names a town's label is read from: French first (OpenMapTiles), the IGN's `texte`, then the others. */
   val TOWN_NAMES = listOf("name:fr", "texte", "name", "name_en")
 
+  /**
+   * [style] with its sources of [local] read from the phone: a source named there takes that address (an MBTiles file the
+   * app carries, `mbtiles:///…`), its other keys kept, and no longer its `tiles`. The way in for a base map the app would
+   * carry itself (a low-resolution base, under the tiles of the network); a style without such a source is returned as is.
+   */
+  fun withLocalSources(style: String, local: Map<String, String>): String {
+    if (local.isEmpty()) return style
+    val root = Json.parseToJsonElement(style).obj()
+    val sources = root["sources"].objOrNull() ?: return style
+    if (local.keys.none { it in sources }) return style
+    val changed =
+      sources.mapValues { (id, source) ->
+        val url = local[id] ?: return@mapValues source
+        val kept = source.objOrNull() ?: return@mapValues source
+        JsonObject(kept - "tiles" + ("url" to JsonPrimitive(url)))
+      }
+    return JsonObject(root + ("sources" to JsonObject(changed))).toString()
+  }
+
   /** Whether [text] is a map style: an object with its layers. */
   fun isStyle(text: String): Boolean = runCatching { Json.parseToJsonElement(text).obj()["layers"] is JsonArray }.getOrDefault(false)
 
@@ -360,9 +379,33 @@ object SeaMap {
 }
 
 /**
+ * The styles of the base maps the phone has at once: the last one read from the network ([shelf], a folder of the app),
+ * else the one the app carries ([bundled], [BundledMap.style]). Kept as they were served, under the names `dark` and
+ * `plan-ign`.
+ */
+class MapStyles(private val shelf: Shelf?, private val bundled: (String) -> String?) {
+  /** The style kept for [name]: the last read, else the app's; null without either, or when neither is a style. */
+  fun kept(name: String): String? =
+    runCatching { shelf?.read(name) }.getOrNull()?.takeIf(SeaMap::isStyle) ?: bundled(name)?.takeIf(SeaMap::isStyle)
+
+  /** Keeps [raw], a style just read, for the next opening; a copy that cannot be written is no reason to fail. */
+  fun keep(name: String, raw: String) {
+    runCatching { shelf?.write(name, raw) }
+  }
+
+  companion object {
+    const val DARK = "dark"
+    const val PLAN_IGN = "plan-ign"
+  }
+}
+
+/**
  * The reads of the sea map: the site's dark style, the API's verdicts of every spot and the figures of their current hour
  * (two requests to the API each time the map opens, none to `/v1/point`), and the weather of a town whose sheet is opened:
  * `/v1/point` there, as the Accueil reads it, through the map's [gate] (the server limits that route per address).
+ *
+ * The styles of the base maps are also kept on the phone ([styles]): [keptStyle] and [keptPlanIgn] give them at once,
+ * from the last read or from the app, while [style] and [planIgn] read them again.
  */
 class SeaMapReader(
   private val baseUrl: String = VigieRepository.BASE_URL,
@@ -370,6 +413,12 @@ class SeaMapReader(
   private val gate: PointGate = PointGate(),
   /** The images of the forecast wind. */
   private val fetchBytes: suspend (String) -> ByteArray = { VigieRepository.httpGetBytes(it) },
+  /** The styles the phone has at once; none in a test that does not give them. */
+  private val styles: MapStyles? = null,
+  /** The sources of the dark style the app carries as files ([SeaMap.withLocalSources]): none yet. */
+  private val localSources: Map<String, String> = emptyMap(),
+  /** Where the styles are kept, read and parsed: off the screen's thread (a test gives its own). */
+  private val io: kotlin.coroutines.CoroutineContext = kotlinx.coroutines.Dispatchers.IO,
   private val fetch: suspend (String) -> String = VigieRepository::httpGet,
 ) {
   /** The weather of [place] for its sheet, after waiting for the gate. */
@@ -378,10 +427,35 @@ class SeaMapReader(
     return VigieParser.point(fetch(String.format(java.util.Locale.ROOT, "%s/v1/point?lat=%.4f&lon=%.4f&compact=false", baseUrl, place.lat, place.lon)))
   }
 
-  suspend fun style(): String = SeaMap.styleForApp(fetch("$siteUrl/data/basemap/dark.json"))
+  /** The site's dark style, read now and kept for the next opening; an [Exception] when the answer is not a style. */
+  suspend fun style(): String {
+    val raw = fetch("$siteUrl/data/basemap/dark.json")
+    require(SeaMap.isStyle(raw)) { "the site's dark style is not a style" }
+    onDisk { styles?.keep(MapStyles.DARK, raw) }
+    return onDisk { forApp(raw) }
+  }
+
+  /** The dark style the phone has at once (the last read, else the app's), changed as [style]; null without one. */
+  suspend fun keptStyle(): String? = onDisk { styles?.kept(MapStyles.DARK)?.let(::forApp) }
+
+  private fun forApp(raw: String): String = SeaMap.withLocalSources(SeaMap.styleForApp(raw), localSources)
 
   /** The IGN's plan, its style as the IGN serves it; an [Exception] when the answer is not a style (a page of maintenance). */
-  suspend fun planIgn(): String = fetch(SeaMap.PLAN_IGN_STYLE).also { require(SeaMap.isStyle(it)) { "the IGN's plan is not a style" } }
+  suspend fun planIgn(): String =
+    fetch(SeaMap.PLAN_IGN_STYLE).also {
+      require(SeaMap.isStyle(it)) { "the IGN's plan is not a style" }
+      onDisk { styles?.keep(MapStyles.PLAN_IGN, it) }
+    }
+
+  /** The IGN's plan the phone has at once (the last read, else the app's); null without one. */
+  suspend fun keptPlanIgn(): String? = onDisk { styles?.kept(MapStyles.PLAN_IGN) }
+
+  /**
+   * The phone's storage, and the parsing of a whole style, off the screen's thread; a reader without [styles] (a test)
+   * stays on the caller's, which the test's scheduler waits for.
+   */
+  private suspend fun <T> onDisk(work: () -> T): T =
+    if (styles == null) work() else kotlinx.coroutines.withContext(io) { work() }
 
   suspend fun overview(): String = fetch("$baseUrl/v1/activities/overview")
 

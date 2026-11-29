@@ -110,6 +110,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.BundledMap
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.Favourites
@@ -182,6 +183,7 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
 
   // Where the map looks, kept when the screen turns: the place shown at first.
   var camera by rememberSaveable { mutableStateOf(choices.currentPlace?.place?.let { listOf(it.lat, it.lon, START_ZOOM) } ?: FRANCE) }
+  val timing = remember { MapTiming() }
   val mapView = rememberMapView()
   var map by remember { mutableStateOf<MapLibreMap?>(null) }
   var style by remember { mutableStateOf<Style?>(null) }
@@ -251,6 +253,8 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
   // The part of the map not under the search and the chips (above) nor the cards (below), px from its top: the towns' pills go there.
   val free = remember { floatArrayOf(0f, Float.MAX_VALUE) }
   LaunchedEffect(mapView) {
+    mapView.addOnDidFinishRenderingFrameListener { _, _, _ -> if (styleNow != null) timing.mark("first frame with the style") }
+    mapView.addOnDidFinishRenderingMapListener { fully -> if (fully && styleNow != null) timing.mark("drawn with every tile") }
     val m = mapView.awaitMap()
     mapView.addOnDidBecomeIdleListener {
       val s = styleNow ?: return@addOnDidBecomeIdleListener
@@ -307,7 +311,9 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
     styleSet = json
     // The style before is no longer drawn: nothing is added to it while the next one loads.
     style = null
+    timing.mark("style given")
     m.setStyle(Style.Builder().fromJson(json)) { loaded ->
+      timing.mark("style loaded")
       MapLayers.add(loaded, context)
       style = loaded
     }
@@ -325,8 +331,14 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
     }
   }
   var layersOpen by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(ui.pinsFailed) { if (ui.pinsFailed) note = Note(context.getString(R.string.map_pins_failed), null) }
   LaunchedEffect(ui.backgroundFailed) { if (ui.backgroundFailed != null) note = Note(context.getString(R.string.map_background_failed), null) }
-  LaunchedEffect(style, ui.pins, followedSpots) { style?.let { MapLayers.show(it, ui.pins, followedSpots, context) } }
+  LaunchedEffect(style, ui.pins, followedSpots) {
+    style?.let {
+      MapLayers.show(it, ui.pins, followedSpots, context)
+      if (ui.pins.isNotEmpty()) timing.mark("pins shown")
+    }
+  }
   LaunchedEffect(style, followedPlaces) { style?.let { MapLayers.showPlaces(it, followedPlaces, context) } }
   // The rain radar: the image shown, all of them once played or slid.
   LaunchedEffect(style, weather.radar, weather.epoch, weather.preload) {
@@ -1392,6 +1404,9 @@ private fun rememberMapView(): MapView {
   val mapView =
     remember {
       MapLibre.getInstance(context)
+      // What the app carries of the base maps is answered from the app (sprites, fonts), before MapLibre asks for it
+      // (after MapLibre itself, which its HTTP client reads).
+      BundledMap.install(context)
       MapView(context).apply { onCreate(Bundle()) }
     }
   val lifecycle = LocalLifecycleOwner.current.lifecycle
