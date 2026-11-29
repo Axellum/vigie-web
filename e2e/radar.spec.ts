@@ -88,6 +88,25 @@ test('the card has a button, a slider over the last 35 minutes, a legend, and sa
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
+test('the ruler of time under the map chooses the image off "now", and the card says when it has none', async ({
+	page
+}) => {
+	await open(page);
+	await view(page, 'France');
+	await expect(card(page)).toBeVisible({ timeout: 15_000 });
+	await expect(card(page).getByRole('slider')).toBeVisible();
+	// Far ahead (+48 h), the radar has no image: the card says so, on a phone too, rather than show another time's.
+	const ruler = page.getByTestId('map-ruler').getByRole('slider');
+	await ruler.focus();
+	await page.keyboard.press('End');
+	await expect(card(page).getByTestId('radar-no-frame')).toBeVisible();
+	await expect(card(page).getByRole('slider')).toHaveCount(0);
+	// Back on "now", the card plays its last half hour again.
+	await page.keyboard.press('Home');
+	await expect(card(page).getByTestId('radar-no-frame')).toHaveCount(0);
+	await expect(card(page).getByRole('slider')).toHaveValue(String(kept.length - 1));
+});
+
 test('Play goes through the images, and a whole animation asks for a few hundred tiles at most', async ({
 	page
 }) => {

@@ -16,9 +16,9 @@ function collectErrors(page: Page): string[] {
 }
 
 const pills = (page: Page) => page.getByTestId('town-pill');
-const moments = (page: Page) => page.getByTestId('town-moments');
+const ruler = (page: Page) => page.getByTestId('map-ruler');
 
-test('a pill for each town over France, the gist on hover, the whole card on a click, the moments under the map', async ({
+test('a pill for each town over France, the gist on hover, the whole card on a click, the ruler of time under the map', async ({
 	page
 }, info) => {
 	test.skip(info.project.name !== 'desktop', 'the pointer is a computer one; the phone has its own test');
@@ -50,17 +50,23 @@ test('a pill for each town over France, the gist on hover, the whole card on a c
 	await page.mouse.move(5, 5);
 	await expect(tip).toHaveCount(0);
 
-	// The moments: now pressed at first, then a later one.
-	await expect(moments(page).getByRole('button')).toHaveCount(8);
-	await expect(moments(page).getByRole('button', { name: 'Maintenant' })).toHaveAttribute(
+	// The moment of the map: the ruler of time under it, on now at first, then tomorrow afternoon; the pills follow it.
+	const slider = ruler(page).getByRole('slider', { name: 'Moment montré sur la carte' });
+	await expect(slider).toHaveAttribute('aria-valuenow', '0');
+	await expect(ruler(page).getByRole('button', { name: 'Maintenant' })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
-	const tomorrow = moments(page).getByRole('button', { name: /^Demain 14/ });
+	const tomorrow = ruler(page).getByRole('button', { name: 'Demain après-midi' });
 	await tomorrow.click();
 	await expect(tomorrow).toHaveAttribute('aria-pressed', 'true');
+	await expect(slider).toHaveAttribute(
+		'aria-valuetext',
+		/^Demain 14 h 00, dans \d+ h, prévision AROME ou ARPEGE$/
+	);
 	await expect(paris).toHaveAccessibleName(/^Paris : -?\d+°/);
-	await moments(page).getByRole('button', { name: 'Maintenant' }).click();
+	await ruler(page).getByRole('button', { name: 'Maintenant' }).click();
+	await expect(slider).toHaveAttribute('aria-valuenow', '0');
 
 	// The whole card: the Home Assistant card of the town's cell, then closed.
 	await paris.click();
@@ -89,13 +95,12 @@ test('a pill for each town over France, the gist on hover, the whole card on a c
 	await card.getByRole('button', { name: 'Fermer la météo de la ville' }).click();
 	await expect(card).toHaveCount(0);
 
-	// The layer turned off: no pill, no bar; still off on the next visit.
+	// The layer turned off: no pill (the ruler stays, for the radar); still off on the next visit.
 	await openLayers(page, 'Météo');
 	await expect(page.getByTestId('towns-toggle')).toBeChecked();
 	await page.getByTestId('towns-toggle').uncheck();
 	await closeLayers(page);
 	await expect(pills(page)).toHaveCount(0);
-	await expect(moments(page)).toHaveCount(0);
 	await page.reload();
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
 	await page.getByRole('button', { name: 'France', exact: true }).click();

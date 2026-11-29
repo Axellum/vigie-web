@@ -93,6 +93,27 @@ describe('RadarLayer', () => {
 		]);
 	});
 
+	it('follows the ruler of time of the map off "now", and gives the card back its player on "now"', async () => {
+		stubFetch(true);
+		const layer = new RadarLayer();
+		layer.move(FRANCE, 5);
+		layer.sync();
+		await vi.waitFor(() => expect(layer.hasNowcast).toBe(true));
+		expect(layer.times).toEqual([1_794_995_100, 1_794_995_400, 1_794_995_700, 1_794_996_000]);
+		layer.follow(1_794_996_000);
+		expect(layer.ruled).toBe(true);
+		expect(layer.epoch).toBe(1_794_996_000);
+		expect(layer.onMap('credit')?.active).toBe(1_794_996_000);
+		// An instant the radar has no image of: nothing drawn, rather than another time's.
+		layer.follow(null);
+		expect(layer.none).toBe(true);
+		expect(layer.onMap('credit')).toBeNull();
+		layer.release();
+		expect(layer.ruled).toBe(false);
+		expect(layer.none).toBe(false);
+		expect(layer.epoch).toBe(1_794_995_400);
+	});
+
 	it('falls back cleanly to observed radar when PIAF nowcast is unavailable', async () => {
 		stubFetch(false);
 		const layer = new RadarLayer();

@@ -1310,7 +1310,11 @@ const fr = {
 	'ruler.now': 'maintenant',
 	'ruler.in': 'dans {d}',
 	'ruler.ago': 'il y a {d}',
-	'ruler.tick.now': 'Maint.'
+	'ruler.tick.now': 'Maint.',
+	'radar.noFrame': 'Pas d’image du radar à ce moment.',
+	'rainField.noFrame': 'Pas de carte de pluie prévue à ce moment.',
+	'rainField.ruled': 'Le moment se choisit sur la règle sous la carte.',
+	'flow.noFrame': 'Pas de vent prévu dessiné à ce moment : seulement pour {time}.'
 } as const;
 
 export type Key = keyof typeof fr;
@@ -2584,7 +2588,11 @@ const en: Record<Key, string> = {
 	'ruler.now': 'now',
 	'ruler.in': 'in {d}',
 	'ruler.ago': '{d} ago',
-	'ruler.tick.now': 'Now'
+	'ruler.tick.now': 'Now',
+	'radar.noFrame': 'No radar image at this moment.',
+	'rainField.noFrame': 'No forecast rain map at this moment.',
+	'rainField.ruled': 'The moment is chosen on the ruler under the map.',
+	'flow.noFrame': 'No forecast wind drawn at this moment: only for {time}.'
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { fr, en };

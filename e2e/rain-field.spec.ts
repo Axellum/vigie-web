@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { closeLayers, openLayers } from './layers';
+import { positionOf, rulerAnchor } from '../src/lib/timeRuler';
 
 const rainFixture = JSON.parse(
 	readFileSync(join(import.meta.dirname, 'fixtures', 'rain-field.json'), 'utf-8')
@@ -19,15 +20,30 @@ function collectErrors(page: Page): string[] {
 	return errors;
 }
 
+// The images of the recorded answer are of 22/11: the browser's clock is set 10 minutes before the first one (+1 h), so that
+// the ruler of time under the map, on "now", shows it. The image of +6 h is 5 h 10 min after that instant: notch 29 of the ruler.
+const FIRST = rainFixture.levels[0].frames[0].valid_utc as number;
+const NOW = FIRST - 600;
+const atFirstImage = (page: Page) => page.clock.install({ time: new Date(NOW * 1000) });
+/** A click on the ruler where the image of +6 h is: straight to it, without passing through the leads in between. */
+const rulerToSixHours = async (page: Page) => {
+	const slider = page.getByTestId('map-ruler').getByRole('slider');
+	const box = (await slider.boundingBox())!;
+	const x = positionOf(FIRST + 5 * 3600, rulerAnchor(NOW)) * box.width;
+	await slider.click({ position: { x, y: box.height / 2 } });
+	await expect(slider).toHaveAttribute('aria-valuenow', '29');
+};
+
 const open = async (page: Page, path = '/') => {
 	await page.goto(path);
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
 };
 
-test('global forecast rain layer is off by default, switches lead times, shows disclaimer and credit', async ({
+test('global forecast rain layer is off by default, follows the ruler of time, shows disclaimer and credit', async ({
 	page
 }) => {
 	const errors = collectErrors(page);
+	await atFirstImage(page);
 	const asked: string[] = [];
 	page.on('request', (r) => {
 		if (r.url().includes('/data/rain-field/')) asked.push(new URL(r.url()).pathname);
@@ -40,7 +56,7 @@ test('global forecast rain layer is off by default, switches lead times, shows d
 	await expect(page.getByTestId('rain-field-badge')).toHaveCount(0);
 
 	await toggle.check();
-	await expect(page.getByTestId('rain-field-leads')).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByTestId('rain-field-legend')).toContainText('(+1 h)', { timeout: 15_000 });
 	await expect(page.getByTestId('rain-field-disclaimer')).toContainText('Prévision, pas un radar.');
 	await expect(page.getByTestId('rain-field-scale')).toContainText('mm/h');
 	await expect(page.locator('.credits')).toContainText('Licence Ouverte 2.0');
@@ -50,11 +66,14 @@ test('global forecast rain layer is off by default, switches lead times, shows d
 	await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
 	expect(asked[0]).toMatch(/^\/data\/rain-field\/world\/\d{10}-\d{10}\.png$/);
 
-	// Switch lead time to +6 h.
+	// The ruler on + 5 h: the image of +6 h; at its end (+48 h), none: the map says so rather than show another time's.
 	await openLayers(page, 'Pluie');
-	await page.getByTestId('rain-field-leads').getByRole('button', { name: '+6 h' }).click();
-	await expect(page.getByTestId('rain-field-legend')).toContainText('+6 h');
+	await rulerToSixHours(page);
+	await expect(page.getByTestId('rain-field-legend')).toContainText('(+6 h)');
 	await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+	await page.keyboard.press('End');
+	await expect(page.getByTestId('rain-field-no-frame')).toBeVisible();
+	await expect(page.getByTestId('rain-field-legend')).toHaveCount(0);
 
 	// English check.
 	await open(page, '/?lang=en');
@@ -85,6 +104,7 @@ test('the forecast rain shows the world around the Europe grid, and stays on the
 	page
 }) => {
 	const errors = collectErrors(page);
+	await atFirstImage(page);
 	const asked: string[] = [];
 	page.on('request', (r) => {
 		if (r.url().includes('/data/rain-field/')) asked.push(new URL(r.url()).pathname);
@@ -123,8 +143,8 @@ test('the forecast rain shows the world around the Europe grid, and stays on the
 		requestAnimationFrame(tick);
 	});
 	const before = asked.length;
-	await page.getByTestId('rain-field-leads').getByRole('button', { name: '+6 h' }).click();
-	await expect(page.getByTestId('rain-field-legend')).toContainText('+6 h');
+	await rulerToSixHours(page);
+	await expect(page.getByTestId('rain-field-legend')).toContainText('(+6 h)');
 	await expect.poll(() => asked.length - before, { timeout: 15_000 }).toBe(2);
 	await page.waitForTimeout(800);
 	const gaps = await page.evaluate(() => {

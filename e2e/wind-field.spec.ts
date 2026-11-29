@@ -18,7 +18,10 @@ function collectErrors(page: Page): string[] {
 
 const toggle = (page: Page) => page.getByTestId('flow-toggle');
 const canvas = (page: Page) => page.getByTestId('wind-flow');
+// The forecast wind recorded is of 22/11 at 00:00 UTC: the browser's clock is set just after, so that the ruler of time under
+// the map, on "now", is on its hour (the trails are drawn only for the hour of their forecast).
 const open = async (page: Page) => {
+	await page.clock.install({ time: new Date('2026-11-22T00:05:00Z') });
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
 };

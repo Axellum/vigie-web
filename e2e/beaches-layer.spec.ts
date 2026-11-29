@@ -57,12 +57,12 @@ test('ticking the beaches in the weather family puts the pins of the spots among
 	await toggle.check();
 	await closeLayers(page);
 
-	// Close to Hossegor: its pin, and the towns of the weather layer still there with the moments under the map.
+	// Close to Hossegor: its pin, and the towns of the weather layer still there with the ruler of time under the map.
 	await jump(page, hossegor.lon, hossegor.lat, 11);
 	const pin = page.locator(`[data-testid="sea-pin"][data-spot="${HOSSEGOR}"]`);
 	await expect(pin).toBeVisible({ timeout: 20_000 });
 	await expect.poll(async () => pills(page).count(), { timeout: 20_000 }).toBeGreaterThan(0);
-	await expect(page.getByTestId('town-moments')).toBeVisible();
+	await expect(page.getByTestId('map-ruler')).toBeVisible();
 
 	// The card of the spot, as in the sea family.
 	await pin.click();
@@ -82,14 +82,16 @@ test('ticking the beaches in the weather family puts the pins of the spots among
 	await expect(pins(page)).toHaveCount(0);
 });
 
-test('the sea family keeps the weather of the towns and the moments under the map', async ({ page }) => {
+test('the sea family keeps the weather of the towns and the ruler of time under the map', async ({
+	page
+}) => {
 	await home(page);
 	await page.getByRole('button', { name: 'France', exact: true }).click();
 	await layerRail(page).getByRole('button', { name: /^Mer/ }).click();
 	await jump(page, hossegor.lon, hossegor.lat, 10);
 	await expect(pins(page).first()).toBeVisible({ timeout: 20_000 });
 	await expect.poll(async () => pills(page).count(), { timeout: 20_000 }).toBeGreaterThan(0);
-	await expect(page.getByTestId('town-moments')).toBeVisible();
+	await expect(page.getByTestId('map-ruler')).toBeVisible();
 });
 
 test('the dots of the spots are one per zone: none touches another, and zooming in brings the others back', async ({

@@ -35,6 +35,10 @@ export class RadarLayer {
 	#zoom = $state(0);
 	#at = 0;
 	#timer: ReturnType<typeof setTimeout> | null = null;
+	/** Driven by the map's ruler of time (`follow`): the card's own player and slider step aside. */
+	ruled = $state(false);
+	/** The ruler is on an instant the radar has no image of: nothing is drawn. */
+	#none = $state(false);
 
 	/** The area the map is on, close enough for the tiles: the card is shown for it (null: no card). */
 	readonly area = $derived(radarAreaOf(this.#view, this.#zoom, this.#loaded?.radar.minZoom ?? 3));
@@ -62,6 +66,33 @@ export class RadarLayer {
 	readonly observedCount = $derived(this.data?.frames.length ?? 0);
 	readonly hasNowcast = $derived(this.timeline.length > this.observedCount);
 	readonly nowcastAttribution = $derived(this.hasNowcast ? (this.nowcast?.attribution ?? null) : null);
+	/** The instants of the images, observed and forecast (epoch seconds), for the ruler of time. */
+	readonly times = $derived(this.timeline.map((f) => f.epoch));
+	/** The ruler of time is on an instant the radar has no image of. */
+	get none() {
+		return this.#none;
+	}
+
+	/**
+	 * The image the map's ruler of time chooses, once it is moved off "now": an instant of `times`, or null when the radar has
+	 * none of it (the map then shows no radar rather than another time's). The card's own button and slider step aside.
+	 */
+	follow(epoch: number | null) {
+		if (!this.ruled) this.pause();
+		this.ruled = true;
+		this.#none = epoch === null;
+		if (epoch === null) return;
+		this.#chosen = epoch;
+		this.preload = true;
+	}
+
+	/** The ruler is back on "now": the newest observed image, and the card's own button and slider (the last half hour). */
+	release() {
+		if (!this.ruled) return;
+		this.ruled = false;
+		this.#none = false;
+		this.#chosen = null;
+	}
 
 	/** The card has something to say or show. */
 	readonly shown = $derived(
@@ -90,7 +121,7 @@ export class RadarLayer {
 		const d = this.data;
 		const nc = this.nowcast;
 		const area = this.area;
-		if (!d || !area || !this.open || this.epoch === null) return null;
+		if (!d || !area || !this.open || this.epoch === null || this.#none) return null;
 		return {
 			frames: this.timeline.map((f) =>
 				f.kind === 'nowcast' && nc

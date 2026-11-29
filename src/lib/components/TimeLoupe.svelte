@@ -34,6 +34,8 @@
 		name = null,
 		choices = [],
 		selected = $bindable(0),
+		mapAt = null,
+		onpick = undefined,
 		height = $bindable(0)
 	}: {
 		lang: Lang;
@@ -44,6 +46,9 @@
 		name?: string | null;
 		choices?: Moment[];
 		selected?: number;
+		/** The instant the map shows when its ruler of time chooses it (then a click on the strip goes to `onpick`). */
+		mapAt?: number | null;
+		onpick?: (t: number) => void;
 		height?: number;
 	} = $props();
 	const tr = $derived(translator(lang));
@@ -173,7 +178,7 @@
 		const midnight = Math.floor((now + off) / 86_400) * 86_400 - off;
 		return midnight + m.days * 86_400 + 12 * 3600;
 	}
-	const chosenT = $derived(choices[selected] ? choiceTime(choices[selected]) : null);
+	const chosenT = $derived(mapAt ?? (choices[selected] ? choiceTime(choices[selected]) : null));
 
 	const drawing = $derived.by(() => {
 		let s = '';
@@ -378,9 +383,10 @@
 	);
 
 	function pick(e: MouseEvent) {
-		if (!choices.length) return;
+		if (!choices.length && !onpick) return;
 		const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
 		const t = loupeT(segs, e.clientX - rect.left);
+		if (onpick) return onpick(t);
 		const times = choices.map(choiceTime);
 		const i = nearestChoice(times, t);
 		if (i >= 0) selected = i;
@@ -413,7 +419,7 @@
 	</div>
 	{#if !folded}
 		<div class="strip" bind:clientWidth={box}>
-			<!-- The buttons of the moments above say the same to a keyboard; a click here is a shortcut. -->
+			<!-- The buttons of the moments above (or the ruler of time) say the same to a keyboard; a click here is a shortcut. -->
 			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 			<div class="draw" role="img" aria-label={label} style:width="{W}px" onclick={pick}>
 				<svg width={W} height={H} viewBox="0 0 {W} {H}" font-family="var(--font-body)">

@@ -15,7 +15,7 @@
 	import LayerRow from '#lib/components/LayerRow.svelte';
 	import LayersPanel from '#lib/components/LayersPanel.svelte';
 	import MapRail, { type RailFamily } from '#lib/components/MapRail.svelte';
-	import MomentBar from '#lib/components/MomentBar.svelte';
+	import TimeRuler from '#lib/components/TimeRuler.svelte';
 	import TimeLoupe from '#lib/components/TimeLoupe.svelte';
 	import TownCard from '#lib/components/TownCard.svelte';
 	import TownTip from '#lib/components/TownTip.svelte';
@@ -33,6 +33,7 @@
 	import { rainShown } from '#lib/townWeather.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
+	import { MapMoment } from '#lib/mapMoment.svelte.js';
 	import { RainFieldLayer } from '#lib/rainFieldLayer.svelte.js';
 	import { ObservedRainLayer } from '#lib/observedRainLayer.svelte.js';
 	import { formatObservedLatency } from '#lib/observedRain.js';
@@ -397,6 +398,46 @@
 	});
 	// A town's weather is asked again after a quarter of an hour (`TownLayer.sync` keeps the delay), "now" moves on each minute.
 	$effect(() => pollWhileVisible(() => towns.sync(), 60_000));
+
+	// --- the one moment of the map, chosen on the ruler of time under it: the radar, the forecast rain, the forecast wind and the
+	// towns' pills follow it. Each layer offers the instants it has images of and shows the one the ruler gives, or nothing when it
+	// has none of that instant (never another time's image).
+	const moment = new MapMoment(Math.floor(Date.now() / 1000));
+	$effect(() => moment.setNow(towns.now));
+	$effect(() => () => moment.destroy());
+	// The ruler is under the map while a layer that follows it is on.
+	const rulerShown = $derived(towns.on || radar.open || rainField.on || flow.on);
+	$effect(() => {
+		const times = radar.times;
+		untrack(() => moment.offer('radar', times));
+	});
+	$effect(() => {
+		const times = rainField.times;
+		untrack(() => moment.offer('rainField', times));
+	});
+	$effect(() => {
+		const valid = flow.valid;
+		untrack(() =>
+			valid === null ? moment.withdraw('flow') : moment.offer('flow', [valid], { stepS: 3600 })
+		);
+	});
+	$effect(() => {
+		const latest = moment.isNow;
+		const frame = moment.frame('radar');
+		// On "now" the radar card keeps its own player over the last half hour; off "now", the ruler chooses its image.
+		untrack(() => (latest ? radar.release() : radar.follow(frame?.t ?? null)));
+	});
+	$effect(() => {
+		const frame = moment.frame('rainField');
+		untrack(() => rainField.follow(frame?.t ?? null));
+	});
+	$effect(() => {
+		const shown = flow.valid === null || moment.frame('flow') !== null;
+		untrack(() => flow.follow(shown));
+	});
+	$effect(() => {
+		towns.at = moment.isNow ? null : moment.t;
+	});
 	const townPills = $derived(
 		towns.pills?.map((p) => {
 			const r = p.reading;
@@ -1632,333 +1673,356 @@
 			bind:open={() => layerFamily, (next) => (layerFamily = next as MapFamily | null)}
 			controls="home-layers"
 		/>
-		<div
-			class="mapwrap"
-			bind:this={mapwrap}
-			style:--map-foot={loupeW
-				? `${loupeHeight + 6}px`
-				: !quietTowns && towns.on && towns.near
-					? '44px'
-					: null}
-		>
-			<MapView
-				bind:this={mapView}
-				{lang}
-				hazards={mapHazards}
-				zones={travelOn ? trips.zones : zones}
-				zonesFrom={travelOn ? 0 : WARNINGS_MIN_ZOOM}
-				countries={tints}
-				aurora={skyOn ? (sky.oval?.features ?? null) : null}
-				selected={spotsOn && sea.chosen
-					? { kind: 'spot', id: sea.chosen }
-					: travelOn
-						? trips.picked
-							? { kind: 'zone', key: trips.picked }
-							: null
-						: mapSelected}
-				spots={spotsOn ? sea.dots : null}
-				pins={spotsOn ? sea.pins : null}
-				forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
-				{fires}
-				tides={tides.features}
-				sargassum={sargassum.pins(lang)}
-				radar={radar.onMap(tr('radar.credit'))}
-				rainField={rainField.onMap(tr('rainField.credit'))}
-				observedRain={observedRain.onMap(tr('observedRain.credit'))}
-				relief={ign.reliefOnMap(tr('relief.credit'))}
-				photo={ign.photoOnMap(tr('photo.credit'))}
-				details={ign.detailsOnMap(tr('details.credit'), {
-					chairlift: tr('details.chairlift'),
-					gondola: tr('details.gondola'),
-					other: tr('details.lift')
-				})}
-				wind={wind.data ? { points: wind.data.points, unit: wind.unit } : null}
-				flow={flow.grids}
-				towns={quietTowns ? null : townPills}
-				ontowns={(list) => (towns.towns = list)}
-				ontownhover={onTownHover}
-				ontownpick={onTownPick}
-				place={hereOn ? hereState.mapPlace : null}
-				onpick={skyOn ? skyAt : hereOn && !herePlace ? (at) => setHere(at, null) : undefined}
-				globe
-				onselect={onMapSelect}
-				onmove={(v, z) => {
-					view = v;
-					zoom = z;
-					showHere();
-					showSea();
-				}}
-			/>
-			<RadarCard {lang} {radar} />
-			{#if tintsShown && !layerFamily}
-				<div class="tints-key" data-testid="country-tints-key">
-					<p class="eyebrow">{tr('map.tints.title')}</p>
-					<ul>
-						{#each ['RED', 'ORANGE', 'YELLOW'] as const as level (level)}
-							<li>
-								<span class="swatch" style:background="var(--sev-{level.toLowerCase()})"></span>{tr(
-									`level.${level}`
-								)}
-							</li>
-						{/each}
-						{#if tintsQuiet}<li><span class="swatch quiet"></span>{tr('card.nothing')}</li>{/if}
-						{#if tintsNone}<li><span class="swatch none"></span>{tr('card.noSource')}</li>{/if}
-					</ul>
-				</div>
-			{/if}
-			{#if loupeW}
-				<TimeLoupe
+		<div class="mapcol">
+			<div class="mapwrap" bind:this={mapwrap} style:--map-foot={loupeW ? `${loupeHeight + 6}px` : null}>
+				<MapView
+					bind:this={mapView}
 					{lang}
-					w={loupeW}
-					now={towns.now}
-					units={hereState.units}
-					{dark}
-					name={hereName ?? hereTown}
-					choices={!quietTowns && towns.on && towns.near ? towns.choices : []}
-					bind:selected={towns.moment}
-					bind:height={loupeHeight}
+					hazards={mapHazards}
+					zones={travelOn ? trips.zones : zones}
+					zonesFrom={travelOn ? 0 : WARNINGS_MIN_ZOOM}
+					countries={tints}
+					aurora={skyOn ? (sky.oval?.features ?? null) : null}
+					selected={spotsOn && sea.chosen
+						? { kind: 'spot', id: sea.chosen }
+						: travelOn
+							? trips.picked
+								? { kind: 'zone', key: trips.picked }
+								: null
+							: mapSelected}
+					spots={spotsOn ? sea.dots : null}
+					pins={spotsOn ? sea.pins : null}
+					forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
+					{fires}
+					tides={tides.features}
+					sargassum={sargassum.pins(lang)}
+					radar={radar.onMap(tr('radar.credit'))}
+					rainField={rainField.onMap(tr('rainField.credit'))}
+					observedRain={observedRain.onMap(tr('observedRain.credit'))}
+					relief={ign.reliefOnMap(tr('relief.credit'))}
+					photo={ign.photoOnMap(tr('photo.credit'))}
+					details={ign.detailsOnMap(tr('details.credit'), {
+						chairlift: tr('details.chairlift'),
+						gondola: tr('details.gondola'),
+						other: tr('details.lift')
+					})}
+					wind={wind.data ? { points: wind.data.points, unit: wind.unit } : null}
+					flow={flow.grids}
+					towns={quietTowns ? null : townPills}
+					ontowns={(list) => (towns.towns = list)}
+					ontownhover={onTownHover}
+					ontownpick={onTownPick}
+					place={hereOn ? hereState.mapPlace : null}
+					onpick={skyOn ? skyAt : hereOn && !herePlace ? (at) => setHere(at, null) : undefined}
+					globe
+					onselect={onMapSelect}
+					onmove={(v, z) => {
+						view = v;
+						zoom = z;
+						showHere();
+						showSea();
+					}}
 				/>
-			{:else if !quietTowns && towns.on && towns.near}
-				<MomentBar {lang} choices={towns.choices} now={towns.now} bind:selected={towns.moment} />
-			{/if}
-			{#if townHover && townHoverWeather}
-				<TownTip
-					{lang}
-					name={townHover.town.name}
-					weather={townHoverWeather}
-					now={towns.now}
-					{dark}
-					left={townHover.left}
-					top={townHover.top}
-					above={townHover.above}
-				/>
-			{/if}
-			{#if travelOn && trips.picked}
-				<TravelCard {lang} {trips} onclose={() => (trips.picked = null)} />
-			{/if}
-			{#if spotsOn && sea.chosenSpot}
-				<div class="bubble-slot" bind:this={bubbleBox}>
-					{#key sea.chosenSpot.id}
-						<SpotBubble
-							{lang}
-							spot={sea.chosenSpot}
-							surf={sea.chosenSurf}
-							activity={sea.active}
-							unit={sea.choice.unit}
-							onpick={(id) => sea.choose(id)}
-							onclose={closeSpot}
-						/>
-					{/key}
-				</div>
-			{/if}
-			{#if townPicked}
-				<TownCard
-					{lang}
-					name={townPicked.name}
-					lat={townPicked.lat}
-					lon={townPicked.lon}
-					{dark}
-					warnings={townWarnings}
-					onclose={() => (townPicked = null)}
-				/>
-			{/if}
-			<!-- The card of the measured wind holds the top left, where the layers of a family open: it comes back once folded. -->
-			{#if !layerFamily}<WindCard {lang} {wind} />{/if}
-			{#if !layerFamily && !wind.on && ((observedRain.on && observedRain.activeFrame) || (rainField.on && rainField.active))}
-				<div class="map-badges">
-					{#if observedRain.on && observedRain.activeFrame}
-						<div class="rf-badge" role="status" data-testid="observed-rain-badge">
-							<span class="eyebrow">
-								{tr('observedRain.badge', {
-									time: radarTime(lang, observedRain.activeFrame.timeUtc)
-								})}
-							</span>
-							<span class="rf-badge-note">
-								{#if observedRainMeta.km !== null && observedRainMeta.delay !== null}
-									{tr('observedRain.notRadarShort', {
-										km: observedRainMeta.km,
-										delay: observedRainMeta.delay
-									})}
-								{:else}
-									{tr('observedRain.notRadarShortPlain')}
-								{/if}
-							</span>
-						</div>
-					{/if}
-					{#if rainField.on && rainField.active}
-						<div class="rf-badge" role="status" data-testid="rain-field-badge">
-							<span class="eyebrow">
-								{tr('rainField.badge', {
-									model: rainField.active.level.model,
-									lead: rainField.active.frame.leadHours,
-									time: windTime(lang, rainField.active.frame.validUtc)
-								})}
-							</span>
-							<span class="rf-badge-note">{tr('rainField.notRadarShort')}</span>
-						</div>
-					{/if}
-				</div>
-			{/if}
-			{#if layerFamily}
-				<LayersPanel
-					id="home-layers"
-					title={tr(`frame.family.${layerFamily}` as Key)}
-					closeLabel={tr('frame.close')}
-					onclose={() => (layerFamily = null)}
-				>
-					{#if layerFamily === 'alerts'}
-						<p class="small">{tr('frame.alertsDesc')}</p>
-						<p class="muted small">{tr('frame.types')}</p>
-						<div class="chips" role="group" aria-label={tr('frame.types')}>
-							{#each categories as c (c)}
-								<button
-									type="button"
-									class="chip"
-									aria-pressed={!hidden.has(c)}
-									onclick={() => (hidden.has(c) ? hidden.delete(c) : hidden.add(c))}
-								>
-									{tOr(lang, `cat.${c}`, c)} <span class="count">{categoryCount(c)}</span>
-								</button>
+				<RadarCard {lang} {radar} />
+				{#if tintsShown && !layerFamily}
+					<div class="tints-key" data-testid="country-tints-key">
+						<p class="eyebrow">{tr('map.tints.title')}</p>
+						<ul>
+							{#each ['RED', 'ORANGE', 'YELLOW'] as const as level (level)}
+								<li>
+									<span class="swatch" style:background="var(--sev-{level.toLowerCase()})"></span>{tr(
+										`level.${level}`
+									)}
+								</li>
 							{/each}
-						</div>
-						<LayerRow
-							name={tr('frame.fires')}
-							source={tr('frame.firesSub')}
-							testid="fires-toggle"
-							bind:checked={showFires}
-						/>
-						{#if showFires}
-							{#if fireOff}
-								<p class="muted small">{tr('fires.off')}</p>
-							{:else}
-								<p class="muted small">
-									{tr('fires.legend', { h: fireFirst?.windowHours ?? 24 })}
-									{#if fireLevelNow.cellDeg != null}{tr('fires.zoomIn')}{/if}
-								</p>
-								{#if fireShown.some((f) => f.status === 'loading')}<p class="muted small">
-										{tr('fires.loading')}
-									</p>{/if}
-								{#if fireShown.some((f) => f.status === 'error')}<p class="muted small">
-										{tr('fires.failed')}
-									</p>{/if}
-								{#if fireShown.some((f) => f.value?.truncated)}<p class="muted small">
-										{tr('fires.truncated')}
-									</p>{/if}
-								<p class="muted small">{tr('fires.notAlert')}</p>
-							{/if}
-						{/if}
-					{:else if layerFamily === 'weather'}
-						<p class="small">{tr('frame.weatherDesc')}</p>
-						<LayerRow
-							name={tr('towns.layer')}
-							source={tr('towns.layerSub')}
-							testid="towns-toggle"
-							bind:checked={towns.on}
-						/>
-						{#if towns.on}
-							<p class="muted small">{towns.near ? tr('towns.hint') : tr('towns.zoomIn')}</p>
-							{#if towns.paused}<p class="muted small">{tr('towns.paused')}</p>{/if}
-							{#if towns.failed}<p class="muted small">{tr('towns.failed')}</p>{/if}
-						{/if}
-						<LayerRow
-							name={tr('beaches.layer')}
-							source={tr('beaches.layerSub')}
-							testid="beaches-toggle"
-							bind:checked={() => beachesOn, setBeaches}
-						/>
-						{#if beachesOn}
-							<p class="muted small">
-								{sea.status === 'failed' ? tr('beaches.failed') : tr('beaches.hint')}
-							</p>
-						{/if}
-						<h3 class="eyebrow layer-group">{tr('frame.rainTitle')}</h3>
-						<p class="small">{tr('frame.rainDesc')}</p>
-						<LayerRow
-							name={tr('frame.radar')}
-							source={tr('frame.radarSub')}
-							testid="radar-toggle"
-							bind:checked={radar.open}
-						/>
-						{#if radar.open}
-							<p class="muted small" data-testid="radar-coverage">
-								{tr(radar.covered ? 'frame.radarHint' : 'frame.radarNone')}
-							</p>
-						{/if}
-						<LayerRow
-							name={tr('frame.observed')}
-							source={tr('frame.observedSub')}
-							testid="observed-rain-toggle"
-							bind:checked={observedRain.on}
-						/>
-						{#if observedRain.on}
-							{#if observedRain.data?.status === 'off'}
-								<p class="muted small">{tr('observedRain.off')}</p>
-							{:else if observedRain.data?.status === 'unavailable' || (observedRain.status === 'failed' && !observedRain.data)}
-								<p class="muted small">{tr('observedRain.failed')}</p>
-							{:else if observedRain.activeFrame && observedRain.data}
-								<div
-									class="chips observed-frames"
-									role="group"
-									aria-label={tr('observedRain.frames')}
-									data-testid="observed-rain-frames"
-								>
-									{#each observedRain.frames as f (f.stamp)}
-										<button
-											type="button"
-											class="chip"
-											aria-pressed={observedRain.activeFrame.stamp === f.stamp}
-											data-stamp={f.stamp}
-											onclick={() => observedRain.selectFrame(f.stamp)}
-										>
-											{radarTime(lang, f.timeUtc)}
-										</button>
-									{/each}
-								</div>
-								<p class="muted small" data-testid="observed-rain-legend">
+							{#if tintsQuiet}<li><span class="swatch quiet"></span>{tr('card.nothing')}</li>{/if}
+							{#if tintsNone}<li><span class="swatch none"></span>{tr('card.noSource')}</li>{/if}
+						</ul>
+					</div>
+				{/if}
+				{#if loupeW}
+					<TimeLoupe
+						{lang}
+						w={loupeW}
+						now={towns.now}
+						units={hereState.units}
+						{dark}
+						name={hereName ?? hereTown}
+						mapAt={moment.isNow ? null : moment.t}
+						onpick={(t) => {
+							moment.pause();
+							moment.selectTime(t);
+						}}
+						bind:height={loupeHeight}
+					/>
+				{/if}
+				{#if townHover && townHoverWeather}
+					<TownTip
+						{lang}
+						name={townHover.town.name}
+						weather={townHoverWeather}
+						now={towns.now}
+						{dark}
+						left={townHover.left}
+						top={townHover.top}
+						above={townHover.above}
+					/>
+				{/if}
+				{#if travelOn && trips.picked}
+					<TravelCard {lang} {trips} onclose={() => (trips.picked = null)} />
+				{/if}
+				{#if spotsOn && sea.chosenSpot}
+					<div class="bubble-slot" bind:this={bubbleBox}>
+						{#key sea.chosenSpot.id}
+							<SpotBubble
+								{lang}
+								spot={sea.chosenSpot}
+								surf={sea.chosenSurf}
+								activity={sea.active}
+								unit={sea.choice.unit}
+								onpick={(id) => sea.choose(id)}
+								onclose={closeSpot}
+							/>
+						{/key}
+					</div>
+				{/if}
+				{#if townPicked}
+					<TownCard
+						{lang}
+						name={townPicked.name}
+						lat={townPicked.lat}
+						lon={townPicked.lon}
+						{dark}
+						warnings={townWarnings}
+						onclose={() => (townPicked = null)}
+					/>
+				{/if}
+				<!-- The card of the measured wind holds the top left, where the layers of a family open: it comes back once folded. -->
+				{#if !layerFamily}<WindCard {lang} {wind} />{/if}
+				{#if !layerFamily && !wind.on && ((observedRain.on && observedRain.activeFrame) || (rainField.on && rainField.active))}
+					<div class="map-badges">
+						{#if observedRain.on && observedRain.activeFrame}
+							<div class="rf-badge" role="status" data-testid="observed-rain-badge">
+								<span class="eyebrow">
+									{tr('observedRain.badge', {
+										time: radarTime(lang, observedRain.activeFrame.timeUtc)
+									})}
+								</span>
+								<span class="rf-badge-note">
 									{#if observedRainMeta.km !== null && observedRainMeta.delay !== null}
-										{tr('observedRain.legendMeta', {
-											time: radarTime(lang, observedRain.activeFrame.timeUtc),
+										{tr('observedRain.notRadarShort', {
 											km: observedRainMeta.km,
 											delay: observedRainMeta.delay
 										})}
 									{:else}
-										{tr('observedRain.legend', {
-											time: radarTime(lang, observedRain.activeFrame.timeUtc)
-										})}
+										{tr('observedRain.notRadarShortPlain')}
 									{/if}
+								</span>
+							</div>
+						{/if}
+						{#if rainField.on && rainField.active}
+							<div class="rf-badge" role="status" data-testid="rain-field-badge">
+								<span class="eyebrow">
+									{tr('rainField.badge', {
+										model: rainField.active.level.model,
+										lead: rainField.active.frame.leadHours,
+										time: windTime(lang, rainField.active.frame.validUtc)
+									})}
+								</span>
+								<span class="rf-badge-note">{tr('rainField.notRadarShort')}</span>
+							</div>
+						{/if}
+					</div>
+				{/if}
+				{#if layerFamily}
+					<LayersPanel
+						id="home-layers"
+						title={tr(`frame.family.${layerFamily}` as Key)}
+						closeLabel={tr('frame.close')}
+						onclose={() => (layerFamily = null)}
+					>
+						{#if layerFamily === 'alerts'}
+							<p class="small">{tr('frame.alertsDesc')}</p>
+							<p class="muted small">{tr('frame.types')}</p>
+							<div class="chips" role="group" aria-label={tr('frame.types')}>
+								{#each categories as c (c)}
+									<button
+										type="button"
+										class="chip"
+										aria-pressed={!hidden.has(c)}
+										onclick={() => (hidden.has(c) ? hidden.delete(c) : hidden.add(c))}
+									>
+										{tOr(lang, `cat.${c}`, c)} <span class="count">{categoryCount(c)}</span>
+									</button>
+								{/each}
+							</div>
+							<LayerRow
+								name={tr('frame.fires')}
+								source={tr('frame.firesSub')}
+								testid="fires-toggle"
+								bind:checked={showFires}
+							/>
+							{#if showFires}
+								{#if fireOff}
+									<p class="muted small">{tr('fires.off')}</p>
+								{:else}
+									<p class="muted small">
+										{tr('fires.legend', { h: fireFirst?.windowHours ?? 24 })}
+										{#if fireLevelNow.cellDeg != null}{tr('fires.zoomIn')}{/if}
+									</p>
+									{#if fireShown.some((f) => f.status === 'loading')}<p class="muted small">
+											{tr('fires.loading')}
+										</p>{/if}
+									{#if fireShown.some((f) => f.status === 'error')}<p class="muted small">
+											{tr('fires.failed')}
+										</p>{/if}
+									{#if fireShown.some((f) => f.value?.truncated)}<p class="muted small">
+											{tr('fires.truncated')}
+										</p>{/if}
+									<p class="muted small">{tr('fires.notAlert')}</p>
+								{/if}
+							{/if}
+						{:else if layerFamily === 'weather'}
+							<p class="small">{tr('frame.weatherDesc')}</p>
+							<LayerRow
+								name={tr('towns.layer')}
+								source={tr('towns.layerSub')}
+								testid="towns-toggle"
+								bind:checked={towns.on}
+							/>
+							{#if towns.on}
+								<p class="muted small">{towns.near ? tr('towns.hint') : tr('towns.zoomIn')}</p>
+								{#if towns.paused}<p class="muted small">{tr('towns.paused')}</p>{/if}
+								{#if towns.failed}<p class="muted small">{tr('towns.failed')}</p>{/if}
+							{/if}
+							<LayerRow
+								name={tr('beaches.layer')}
+								source={tr('beaches.layerSub')}
+								testid="beaches-toggle"
+								bind:checked={() => beachesOn, setBeaches}
+							/>
+							{#if beachesOn}
+								<p class="muted small">
+									{sea.status === 'failed' ? tr('beaches.failed') : tr('beaches.hint')}
 								</p>
-								{#if observedRain.data.legend.length}
-									{@const hasSnow = observedRain.data.snowLegend.length > 0}
-									<div class="rf-scale" class:with-label={hasSnow} data-testid="observed-rain-scale">
-										{#if hasSnow}
-											<div class="rf-scale-row">
-												<span class="rf-scale-label">{tr('observedRain.rainScale')}</span>
+							{/if}
+							<h3 class="eyebrow layer-group">{tr('frame.rainTitle')}</h3>
+							<p class="small">{tr('frame.rainDesc')}</p>
+							<LayerRow
+								name={tr('frame.radar')}
+								source={tr('frame.radarSub')}
+								testid="radar-toggle"
+								bind:checked={radar.open}
+							/>
+							{#if radar.open}
+								<p class="muted small" data-testid="radar-coverage">
+									{tr(radar.covered ? 'frame.radarHint' : 'frame.radarNone')}
+								</p>
+							{/if}
+							<LayerRow
+								name={tr('frame.observed')}
+								source={tr('frame.observedSub')}
+								testid="observed-rain-toggle"
+								bind:checked={observedRain.on}
+							/>
+							{#if observedRain.on}
+								{#if observedRain.data?.status === 'off'}
+									<p class="muted small">{tr('observedRain.off')}</p>
+								{:else if observedRain.data?.status === 'unavailable' || (observedRain.status === 'failed' && !observedRain.data)}
+									<p class="muted small">{tr('observedRain.failed')}</p>
+								{:else if observedRain.activeFrame && observedRain.data}
+									<div
+										class="chips observed-frames"
+										role="group"
+										aria-label={tr('observedRain.frames')}
+										data-testid="observed-rain-frames"
+									>
+										{#each observedRain.frames as f (f.stamp)}
+											<button
+												type="button"
+												class="chip"
+												aria-pressed={observedRain.activeFrame.stamp === f.stamp}
+												data-stamp={f.stamp}
+												onclick={() => observedRain.selectFrame(f.stamp)}
+											>
+												{radarTime(lang, f.timeUtc)}
+											</button>
+										{/each}
+									</div>
+									<p class="muted small" data-testid="observed-rain-legend">
+										{#if observedRainMeta.km !== null && observedRainMeta.delay !== null}
+											{tr('observedRain.legendMeta', {
+												time: radarTime(lang, observedRain.activeFrame.timeUtc),
+												km: observedRainMeta.km,
+												delay: observedRainMeta.delay
+											})}
+										{:else}
+											{tr('observedRain.legend', {
+												time: radarTime(lang, observedRain.activeFrame.timeUtc)
+											})}
+										{/if}
+									</p>
+									{#if observedRain.data.legend.length}
+										{@const hasSnow = observedRain.data.snowLegend.length > 0}
+										<div class="rf-scale" class:with-label={hasSnow} data-testid="observed-rain-scale">
+											{#if hasSnow}
+												<div class="rf-scale-row">
+													<span class="rf-scale-label">{tr('observedRain.rainScale')}</span>
+													<div
+														class="rf-bar"
+														role="img"
+														aria-label="{tr('observedRain.rainScale')}: {observedRain.data.legend
+															.map((c) => `≥ ${rate(lang, c.minMmH)}`)
+															.join(', ')}"
+													>
+														{#each observedRain.data.legend as c (c.minMmH)}<i style:background={c.color}
+															></i>{/each}
+													</div>
+												</div>
+												<div class="rf-scale-row">
+													<span class="rf-scale-label">{tr('observedRain.snowScale')}</span>
+													<div
+														class="rf-bar"
+														role="img"
+														aria-label="{tr('observedRain.snowScale')}: {observedRain.data.snowLegend
+															.map((c) => `≥ ${rate(lang, c.minMmH)}`)
+															.join(', ')}"
+													>
+														{#each observedRain.data.snowLegend as c (c.minMmH)}<i style:background={c.color}
+															></i>{/each}
+													</div>
+												</div>
+												<div class="rf-scale-row">
+													<span class="rf-scale-label" aria-hidden="true"></span>
+													<div
+														class="rf-marks"
+														style:--n={observedRain.data.legend.length}
+														aria-hidden="true"
+													>
+														{#each observedRainMarks as m (m.i)}
+															<span
+																class:last={m.i === observedRain.data.legend.length - 1}
+																style:grid-column={m.i === observedRain.data.legend.length - 1
+																	? `${Math.max(1, m.i - 1)} / ${m.i + 2}`
+																	: m.i + 1}
+																>{m.text}{m.i === observedRain.data.legend.length - 1
+																	? ` ${tr('radar.unit')}`
+																	: ''}</span
+															>
+														{/each}
+													</div>
+												</div>
+											{:else}
 												<div
 													class="rf-bar"
 													role="img"
-													aria-label="{tr('observedRain.rainScale')}: {observedRain.data.legend
+													aria-label="{tr('radar.legend')}: {observedRain.data.legend
 														.map((c) => `≥ ${rate(lang, c.minMmH)}`)
 														.join(', ')}"
 												>
 													{#each observedRain.data.legend as c (c.minMmH)}<i style:background={c.color}
 														></i>{/each}
 												</div>
-											</div>
-											<div class="rf-scale-row">
-												<span class="rf-scale-label">{tr('observedRain.snowScale')}</span>
-												<div
-													class="rf-bar"
-													role="img"
-													aria-label="{tr('observedRain.snowScale')}: {observedRain.data.snowLegend
-														.map((c) => `≥ ${rate(lang, c.minMmH)}`)
-														.join(', ')}"
-												>
-													{#each observedRain.data.snowLegend as c (c.minMmH)}<i style:background={c.color}
-														></i>{/each}
-												</div>
-											</div>
-											<div class="rf-scale-row">
-												<span class="rf-scale-label" aria-hidden="true"></span>
 												<div class="rf-marks" style:--n={observedRain.data.legend.length} aria-hidden="true">
 													{#each observedRainMarks as m (m.i)}
 														<span
@@ -1972,157 +2036,129 @@
 														>
 													{/each}
 												</div>
-											</div>
-										{:else}
-											<div
-												class="rf-bar"
-												role="img"
-												aria-label="{tr('radar.legend')}: {observedRain.data.legend
-													.map((c) => `≥ ${rate(lang, c.minMmH)}`)
-													.join(', ')}"
-											>
-												{#each observedRain.data.legend as c (c.minMmH)}<i style:background={c.color}
-													></i>{/each}
-											</div>
-											<div class="rf-marks" style:--n={observedRain.data.legend.length} aria-hidden="true">
-												{#each observedRainMarks as m (m.i)}
-													<span
-														class:last={m.i === observedRain.data.legend.length - 1}
-														style:grid-column={m.i === observedRain.data.legend.length - 1
-															? `${Math.max(1, m.i - 1)} / ${m.i + 2}`
-															: m.i + 1}
-														>{m.text}{m.i === observedRain.data.legend.length - 1
-															? ` ${tr('radar.unit')}`
-															: ''}</span
-													>
-												{/each}
-											</div>
-										{/if}
-									</div>
-								{/if}
-								<p class="muted small" data-testid="observed-rain-disclaimer">
-									{#if observedRainMeta.km !== null && observedRainMeta.delay !== null}
-										{tr('observedRain.notRadar', { km: observedRainMeta.km, delay: observedRainMeta.delay })}
-									{:else}
-										{tr('observedRain.notRadarPlain')}
+											{/if}
+										</div>
 									{/if}
-								</p>
-							{:else}
-								<p class="muted small">{tr('observedRain.loading')}</p>
+									<p class="muted small" data-testid="observed-rain-disclaimer">
+										{#if observedRainMeta.km !== null && observedRainMeta.delay !== null}
+											{tr('observedRain.notRadar', {
+												km: observedRainMeta.km,
+												delay: observedRainMeta.delay
+											})}
+										{:else}
+											{tr('observedRain.notRadarPlain')}
+										{/if}
+									</p>
+								{:else}
+									<p class="muted small">{tr('observedRain.loading')}</p>
+								{/if}
 							{/if}
-						{/if}
-						<LayerRow
-							name={tr('frame.rainField')}
-							source={tr('frame.rainFieldSub')}
-							testid="rain-field-toggle"
-							bind:checked={rainField.on}
-						/>
-						{#if rainField.on}
-							{#if rainField.field?.status === 'off'}
-								<p class="muted small">{tr('rainField.off')}</p>
-							{:else if rainField.field?.status === 'unavailable' || (rainField.status === 'failed' && !rainField.field)}
-								<p class="muted small">{tr('rainField.failed')}</p>
-							{:else if rainField.active && rainField.field}
-								<div
-									class="chips"
-									role="group"
-									aria-label={tr('rainField.leads')}
-									data-testid="rain-field-leads"
-								>
-									{#each rainField.leads as h (h)}
-										<button
-											type="button"
-											class="chip"
-											aria-pressed={rainField.leadHours === h}
-											onclick={() => rainField.setLead(h)}
-										>
-											+{h} h
-										</button>
-									{/each}
-								</div>
-								<p class="muted small" data-testid="rain-field-legend">
-									{tr('rainField.legend', {
-										model: rainField.active.level.model,
-										time: windTime(lang, rainField.active.frame.validUtc),
-										lead: rainField.active.frame.leadHours
-									})}
-								</p>
-								<RainScale {lang} legend={rainField.field.legend} testid="rain-field-scale" />
-								<p class="muted small" data-testid="rain-field-disclaimer">{tr('rainField.notRadar')}</p>
-							{:else}
-								<p class="muted small">{tr('rainField.loading')}</p>
+							<LayerRow
+								name={tr('frame.rainField')}
+								source={tr('frame.rainFieldSub')}
+								testid="rain-field-toggle"
+								bind:checked={rainField.on}
+							/>
+							{#if rainField.on}
+								{#if rainField.field?.status === 'off'}
+									<p class="muted small">{tr('rainField.off')}</p>
+								{:else if rainField.field?.status === 'unavailable' || (rainField.status === 'failed' && !rainField.field)}
+									<p class="muted small">{tr('rainField.failed')}</p>
+								{:else if rainField.none && rainField.field}
+									<p class="muted small" data-testid="rain-field-no-frame">{tr('rainField.noFrame')}</p>
+									<p class="muted small">{tr('rainField.ruled')}</p>
+								{:else if rainField.active && rainField.field}
+									<p class="muted small" data-testid="rain-field-legend">
+										{tr('rainField.legend', {
+											model: rainField.active.level.model,
+											time: windTime(lang, rainField.active.frame.validUtc),
+											lead: rainField.active.frame.leadHours
+										})}
+									</p>
+									<RainScale {lang} legend={rainField.field.legend} testid="rain-field-scale" />
+									<p class="muted small" data-testid="rain-field-disclaimer">{tr('rainField.notRadar')}</p>
+								{:else}
+									<p class="muted small">{tr('rainField.loading')}</p>
+								{/if}
 							{/if}
-						{/if}
-						<h3 class="eyebrow layer-group">{tr('frame.windTitle')}</h3>
-						<p class="small">{tr('frame.windDesc')}</p>
-						<LayerRow
-							name={tr('frame.flow')}
-							source={tr('frame.flowSub')}
-							testid="flow-toggle"
-							bind:checked={flow.on}
-						/>
-						{#if flow.on}
-							{#if flow.field?.status === 'off'}
-								<p class="muted small">{tr('flow.off')}</p>
-							{:else if flow.field?.status === 'unavailable' || (flow.status === 'failed' && !flow.field)}
-								<p class="muted small">{tr('flow.failed')}</p>
-							{:else if flow.valid !== null}
-								<p class="muted small" data-testid="flow-legend">
-									{tr(
-										flow.field?.stale || flow.valid !== nearestHour(Date.now())
-											? 'flow.legendOld'
-											: 'flow.legend',
-										{
-											time: windTime(lang, flow.valid)
-										}
-									)}
-								</p>
-								<FlowScale {lang} unit={wind.unit} />
-								<p class="muted small">{tr('flow.note')}</p>
-							{:else}
-								<p class="muted small">{tr('flow.loading')}</p>
+							<h3 class="eyebrow layer-group">{tr('frame.windTitle')}</h3>
+							<p class="small">{tr('frame.windDesc')}</p>
+							<LayerRow
+								name={tr('frame.flow')}
+								source={tr('frame.flowSub')}
+								testid="flow-toggle"
+								bind:checked={flow.on}
+							/>
+							{#if flow.on}
+								{#if flow.field?.status === 'off'}
+									<p class="muted small">{tr('flow.off')}</p>
+								{:else if flow.field?.status === 'unavailable' || (flow.status === 'failed' && !flow.field)}
+									<p class="muted small">{tr('flow.failed')}</p>
+								{:else if flow.valid !== null && flow.none}
+									<p class="muted small" data-testid="flow-no-frame">
+										{tr('flow.noFrame', { time: windTime(lang, flow.valid) })}
+									</p>
+								{:else if flow.valid !== null}
+									<p class="muted small" data-testid="flow-legend">
+										{tr(
+											flow.field?.stale || flow.valid !== nearestHour(Date.now())
+												? 'flow.legendOld'
+												: 'flow.legend',
+											{
+												time: windTime(lang, flow.valid)
+											}
+										)}
+									</p>
+									<FlowScale {lang} unit={wind.unit} />
+									<p class="muted small">{tr('flow.note')}</p>
+								{:else}
+									<p class="muted small">{tr('flow.loading')}</p>
+								{/if}
 							{/if}
+							<LayerRow
+								name={tr('frame.measured')}
+								source={tr('frame.measuredSub')}
+								testid="wind-toggle"
+								bind:checked={wind.on}
+							/>
+							{#if wind.on}
+								<p class="muted small">{tr('wind.hint')}</p>
+								<p class="muted small">{tr('wind.note')}</p>
+							{/if}
+						{:else}
+							<p class="small">{tr('frame.mapDesc')}</p>
+							<LayerRow
+								name={tr('frame.relief')}
+								source={tr('frame.reliefSub')}
+								testid="relief-toggle"
+								bind:checked={ign.on}
+							/>
+							<LayerRow
+								name={tr('frame.contours')}
+								source={tr('frame.contoursSub')}
+								testid="contours-toggle"
+								disabled={!ign.on}
+								bind:checked={ign.contours}
+							/>
+							<LayerRow
+								name={tr('frame.photo')}
+								source={tr('frame.photoSub')}
+								testid="photo-toggle"
+								bind:checked={ign.photo}
+							/>
+							<LayerRow
+								name={tr('frame.details')}
+								source={tr('frame.detailsSub')}
+								testid="details-toggle"
+								bind:checked={ign.details}
+							/>
+							<p class="muted small">{tr('relief.note')}</p>
 						{/if}
-						<LayerRow
-							name={tr('frame.measured')}
-							source={tr('frame.measuredSub')}
-							testid="wind-toggle"
-							bind:checked={wind.on}
-						/>
-						{#if wind.on}
-							<p class="muted small">{tr('wind.hint')}</p>
-							<p class="muted small">{tr('wind.note')}</p>
-						{/if}
-					{:else}
-						<p class="small">{tr('frame.mapDesc')}</p>
-						<LayerRow
-							name={tr('frame.relief')}
-							source={tr('frame.reliefSub')}
-							testid="relief-toggle"
-							bind:checked={ign.on}
-						/>
-						<LayerRow
-							name={tr('frame.contours')}
-							source={tr('frame.contoursSub')}
-							testid="contours-toggle"
-							disabled={!ign.on}
-							bind:checked={ign.contours}
-						/>
-						<LayerRow
-							name={tr('frame.photo')}
-							source={tr('frame.photoSub')}
-							testid="photo-toggle"
-							bind:checked={ign.photo}
-						/>
-						<LayerRow
-							name={tr('frame.details')}
-							source={tr('frame.detailsSub')}
-							testid="details-toggle"
-							bind:checked={ign.details}
-						/>
-						<p class="muted small">{tr('relief.note')}</p>
-					{/if}
-				</LayersPanel>
+					</LayersPanel>
+				{/if}
+			</div>
+			{#if rulerShown}
+				<div class="ruler-slot" data-testid="map-ruler"><TimeRuler {lang} {moment} /></div>
 			{/if}
 		</div>
 	</div>
@@ -2375,6 +2411,16 @@
 		position: relative;
 		min-width: 0;
 	}
+	/* The map and the ruler of time under it (TimeRuler). */
+	.mapcol {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.ruler-slot {
+		position: relative;
+		z-index: 1;
+	}
 	/* On a phone the families and the map come first; what the map says is a sheet over its foot, with a handle: the search, then
 	   the panel of the family shown, which scrolls with the page. */
 	@media (max-width: 899px) {
@@ -2419,6 +2465,14 @@
 			height: 56svh;
 			min-height: 300px;
 		}
+		/* The ruler stays above the sheet's lip, and then the map's credits need no lift. */
+		.ruler-slot {
+			padding-bottom: 16px;
+			background: var(--surface);
+		}
+		.mapcol:has(.ruler-slot) .mapwrap {
+			--map-lip: 0px;
+		}
 		/* The credits of the map stay above the sheet's lip. */
 		.mapwrap :global(.maplibregl-ctrl-bottom-left),
 		.mapwrap :global(.maplibregl-ctrl-bottom-right) {
@@ -2458,6 +2512,10 @@
 			border-right: 1px solid var(--line);
 			padding-left: 16px;
 			padding-right: 16px;
+		}
+		.mapcol {
+			flex: 1;
+			min-height: 0;
 		}
 		.mapwrap {
 			flex: 1;
