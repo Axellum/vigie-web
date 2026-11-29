@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { localizedTextField } from './basemap';
-import { coverageCount, creditInLang, creditLines, pointCredits, sourceName } from './credits';
+import { coverageCount, creditInLang, creditLines, creditText, pointCredits, sourceName } from './credits';
 import { CREDITS_FR } from './creditsFr';
 import { pointFromApi, warningsFromApi } from './transform';
 
@@ -24,6 +24,26 @@ describe('credits', () => {
 		expect(creditInLang('fr', openMeteo)).toBe(openMeteo);
 		// A credit the table does not know is shown as it is.
 		expect(creditInLang('fr', 'Source: someone new')).toBe('Source: someone new');
+	});
+
+	it('says in French the words the API adds to a credit', () => {
+		const vigilance =
+			'Source: Météo-France, Vigilance météorologique (https://vigilance.meteofrance.fr). Licence Ouverte 2.0';
+		expect(creditInLang('fr', `${vigilance}. Last update: 2026-11-28T15:00:07Z`)).toBe(
+			'Source : Météo-France, Vigilance météorologique (https://vigilance.meteofrance.fr). Licence Ouverte 2.0. ' +
+				'Dernière mise à jour : 28/11/2026 16:00'
+		);
+		expect(creditText('fr', `${vigilance} | Issued by METEO-FRANCE`)).toMatch(
+			/^Source : Météo-France.* \| Émis par METEO-FRANCE$/
+		);
+		expect(creditInLang('fr', 'Last update of the flow: 29/11/2026 04:00')).toBe(
+			'Dernière mise à jour des débits : 29/11/2026 04:00'
+		);
+		expect(creditInLang('en', 'Issued by METEO-FRANCE')).toBe('Issued by METEO-FRANCE');
+		// A date added to a credit the table does not know: the whole line as it is.
+		expect(creditInLang('fr', 'Source: someone new. Last update: 2026-11-28T15:00:07Z')).toBe(
+			'Source: someone new. Last update: 2026-11-28T15:00:07Z'
+		);
 	});
 
 	it('keeps every link and licence of a credit in its French text', () => {
