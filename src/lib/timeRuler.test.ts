@@ -154,6 +154,15 @@ describe('the words of the ruler', () => {
 		const few = rulerTicks('en', NOW, PARIS, 0.14).map((t) => t.text);
 		expect(few).toEqual(expect.arrayContaining(['Now', '+1 h', '+6 h', '+48 h']));
 		expect(few.length).toBeLessThan(texts.length);
+		// With the width of a phone's ruler, no two texts touch: the last one ends at the end of the ruler.
+		const phone = rulerTicks('fr', NOW, PARIS, 46 / 330, 330);
+		const spans = phone.map((t) => {
+			const w = t.text.length * 6.6;
+			const x = t.pos * 330;
+			return t.pos === 0 ? [0, w] : t.pos === 1 ? [330 - w, 330] : [x - w / 2, x + w / 2];
+		});
+		for (let i = 1; i < spans.length; i++) expect(spans[i][0]).toBeGreaterThanOrEqual(spans[i - 1][1] + 6);
+		expect(phone.map((t) => t.text)).toEqual(expect.arrayContaining(['Maint.', '+1 h', '+6 h', '+48 h']));
 	});
 
 	it('puts the hours of a clock off UTC by half an hour on its whole hours', () => {

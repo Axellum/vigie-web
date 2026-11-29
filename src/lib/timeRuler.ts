@@ -217,12 +217,24 @@ export interface RulerTick {
 	text: string;
 }
 
+/** About the width of a character of a label under the ruler (11.5 px digits and letters), and the room left between two. */
+const TICK_CHAR_PX = 6.6;
+const TICK_SPACE_PX = 6;
+
 /**
  * The labels under the ruler, the most useful first, each kept only if it stands at least `minGap` (a share of the width)
  * from those kept: the start, + 1 h, + 6 h and + 48 h; the quarters of the first hour and the next hours; the days (at
- * the place's midnight); then noon with its day, 6 h and 18 h.
+ * the place's midnight); then noon with its day, 6 h and 18 h. With `widthPx`, the width of the ruler in pixels, a label is
+ * also left out where its text would touch one kept (the first stands from the start, the last ends at the end, the others
+ * are centred on their place).
  */
-export function rulerTicks(lang: Lang, now: number, offsetS: number, minGap = 0.045): RulerTick[] {
+export function rulerTicks(
+	lang: Lang,
+	now: number,
+	offsetS: number,
+	minGap = 0.045,
+	widthPx?: number
+): RulerTick[] {
 	const anchor = rulerAnchor(now);
 	const cands: { t: number; text: string }[] = [
 		{ t: anchor, text: tr(lang, 'ruler.tick.now') },
@@ -248,9 +260,22 @@ export function rulerTicks(lang: Lang, now: number, offsetS: number, minGap = 0.
 	}
 	cands.push(...hours);
 	const kept: RulerTick[] = [];
+	const span = (text: string, pos: number): [number, number] => {
+		const w = widthPx ?? 0;
+		const len = text.length * TICK_CHAR_PX;
+		const x = pos * w;
+		return pos === 0 ? [0, len] : pos === 1 ? [w - len, w] : [x - len / 2, x + len / 2];
+	};
+	const apart = (a: RulerTick, text: string, pos: number): boolean => {
+		if (Math.abs(a.pos - pos) < minGap) return false;
+		if (widthPx === undefined) return true;
+		const [a0, a1] = span(a.text, a.pos);
+		const [b0, b1] = span(text, pos);
+		return a1 + TICK_SPACE_PX <= b0 || b1 + TICK_SPACE_PX <= a0;
+	};
 	for (const c of cands) {
 		const pos = positionOf(c.t, anchor);
-		if (kept.every((k) => Math.abs(k.pos - pos) >= minGap)) kept.push({ ...c, pos });
+		if (kept.every((k) => apart(k, c.text, pos))) kept.push({ ...c, pos });
 	}
 	return kept.sort((a, b) => a.pos - b.pos);
 }
