@@ -27,7 +27,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   is `src/lib/components/PlaceCard.svelte`, so that another page can show the same cards of a place without copying them.
 - **Search by name** (`/data/places.json?q=`). The server keeps the GeoNames places of at least 500 people
   (237,435, with the other names of the cities of 100,000 or more, so that "Genève" or "Londres" are found, and the
-  French name of the cities of 50,000 or more, shown in French)
+  French name of the cities of 50,000 or more and of the regions, shown in French)
   in memory, read from `data/places.tsv.gz` on the first search. The browser asks after 250 ms without
   typing; a chosen place goes through the same matching as the others. With `?lat&lon` instead, it names a point
   (the Android app's place « Ici »): among the places within 1.5 km of the nearest, the most populated, so that a

@@ -932,7 +932,7 @@ test('a place found by name is chosen, with its warnings', async ({ page, reques
 		.first()
 		.click();
 	await expect(page).toHaveURL(/#42\.3\d*,9\.1\d*,300$/);
-	await expect(page.getByRole('heading', { level: 2, name: /Corte, Corsica, France/ })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 2, name: /Corte, Corse, France/ })).toBeVisible();
 	await expect(page.getByRole('heading', { level: 3, name: 'Vigilances officielles' })).toBeVisible();
 	await expect(
 		page.getByRole('region', { name: 'Vigilances officielles' }).getByText(/\d+ en cours/)
