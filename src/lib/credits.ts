@@ -20,9 +20,34 @@ export function creditText(lang: Lang, text: string): string {
 		.join(' | ');
 }
 
-/** A credit line in the reader's language: in French when its words are Vigie's own, as the API gives it otherwise. */
+/** The words the API adds to a credit (app/collectors: MeteoAlarm, disasters, tsunamis, Vigicrues), in French. */
+const ADDED_FR: { en: RegExp; fr: string }[] = [
+	{ en: /^Issued by (.+)$/, fr: 'Émis par $1' },
+	{ en: /^Last update of the flow: (.+)$/, fr: 'Dernière mise à jour des débits : $1' }
+];
+
+/** An ISO time of the API (« 2026-11-28T15:00:07Z ») in French words, Paris time; as it is when it is not one. */
+function frenchTime(text: string): string {
+	if (!/^\d{4}-\d{2}-\d{2}T/.test(text)) return text;
+	const at = new Date(text);
+	if (Number.isNaN(at.getTime())) return text;
+	return at.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Paris' });
+}
+
+/**
+ * A credit line in the reader's language: in French when its words are Vigie's own, as the API gives it otherwise. The
+ * API adds a date to some (« . Last update: … » after Météo-France's vigilance) or a line of its own (« Issued by … »):
+ * those are said in French too.
+ */
 export function creditInLang(lang: Lang, line: string): string {
-	return (lang === 'fr' && CREDITS_FR[line]) || line;
+	if (lang !== 'fr') return line;
+	const known = CREDITS_FR[line];
+	if (known) return known;
+	const updated = /^(.*)\. Last update: (.+)$/.exec(line);
+	if (updated && CREDITS_FR[updated[1]])
+		return `${CREDITS_FR[updated[1]]}. Dernière mise à jour : ${frenchTime(updated[2])}`;
+	for (const added of ADDED_FR) if (added.en.test(line)) return line.replace(added.en, added.fr);
+	return line;
 }
 
 /** The credits of the weather of a point, block by block, drought and fires disclaimers. */
