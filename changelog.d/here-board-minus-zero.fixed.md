@@ -1,0 +1,1 @@
+- A temperature that rounds to zero no longer shows as "-0°".

@@ -1,21 +1,39 @@
 <script lang="ts">
 	// "Here" on the home map: the place chosen (the visitor's position or a place searched), what counts there in one
-	// sentence, then the cards of "near me" in short (their summary only). It reads everything from the place's state
-	// (`placeState.svelte.ts`), the same "near me" and "my page" use; the whole cards stay on "near me".
+	// sentence, then the weather drawn as a dashboard (`HereBoard`: the sky, the rain of the hour, a tile per subject, the
+	// next days) and the cards it does not draw, in short: the official warnings and the hazards (their words are the
+	// issuer's), "Is it normal?" and the surf spots. It reads everything from the place's state (`placeState.svelte.ts`), the
+	// same "near me" and "my page" use; the whole cards stay on "near me".
+	import HereBoard from '#lib/components/HereBoard.svelte';
 	import PlaceCard from '#lib/components/PlaceCard.svelte';
 	import { translator } from '#lib/i18n.js';
 	import { placeHash } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
+	import type { Card } from '#lib/profiles.js';
 
 	let {
 		state: s,
 		name,
 		radiusKm,
+		dark = false,
 		onback
-	}: { state: PlaceState; name: string | null; radiusKm: number; onback: () => void } = $props();
+	}: {
+		state: PlaceState;
+		name: string | null;
+		radiusKm: number;
+		dark?: boolean;
+		onback: () => void;
+	} = $props();
 	const tr = $derived(translator(s.lang));
 	const { where } = $derived(placeFormat(s.lang));
+	// The subjects the board draws once the weather is there; before, their cards say it is loading (or why it failed).
+	const DRAWN: readonly Card[] = ['weather', 'sea', 'tide', 'sky', 'air'];
+	const drawn = $derived(!!s.w?.current);
+	const official = $derived(s.order.filter((c) => c === 'official' || c === 'hazards'));
+	const rest = $derived(
+		s.order.filter((c) => c !== 'official' && c !== 'hazards' && !(drawn && DRAWN.includes(c)))
+	);
 </script>
 
 {#if s.place}
@@ -27,7 +45,9 @@
 			<p class="said">{s.sentence.join(' ')}</p>
 		{/if}
 		<div class="cards" aria-label={tr('here.near')}>
-			{#each s.order as card (card)}<PlaceCard state={s} name={card} size="s" />{/each}
+			{#each official as card (card)}<PlaceCard state={s} name={card} size="s" />{/each}
+			<HereBoard state={s} {dark} />
+			{#each rest as card (card)}<PlaceCard state={s} name={card} size="s" />{/each}
 		</div>
 		<p class="links">
 			<a href="/near{placeHash(s.place, radiusKm, null)}">{tr('here.all')}</a>

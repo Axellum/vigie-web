@@ -25,6 +25,8 @@ describe('placeFormat', () => {
 		expect(plain(same.temp(17.2))).toBe('17,2 °C');
 		expect(plain(same.wind(12.4))).toBe('12 km/h');
 		expect(plain(same.length(1.84))).toBe('1,8 m');
+		expect(plain(same.deg(-0.3))).toBe('0');
+		expect(plain(same.deg(-0.6))).toBe('-1');
 		expect(same.temp(null)).toBe('–');
 		expect(same.wind(undefined)).toBe('–');
 		expect(same.length(null)).toBe('–');
