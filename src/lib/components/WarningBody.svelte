@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The facts and the official text of a warning. The text is the issuer's, unchanged; the site's own
 	// labels (level, phenomenon) are said to be derived.
+	import { creditText } from '#lib/credits.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { pickText } from '#lib/transform.js';
 	import type { WarningDetail } from '#lib/types.js';
@@ -81,7 +82,7 @@
 	{#if detail.web}<a href={detail.web} target="_blank" rel="noopener">{tr('detail.atSource')}</a>{/if}
 	{#if detail.link}<a href={detail.link} target="_blank" rel="noopener">{tr('detail.cap')}</a>{/if}
 </div>
-{#if detail.attribution}<p class="credit">{detail.attribution}</p>{/if}
+{#if detail.attribution}<p class="credit">{creditText(lang, detail.attribution)}</p>{/if}
 <p class="credit">{tr('detail.derived')}</p>
 
 <style>

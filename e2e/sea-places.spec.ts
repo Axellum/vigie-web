@@ -65,7 +65,7 @@ test('the catalogue says what it is before anything else, and counts each kind w
 	await expect(page.locator('a[href="/sea"]').first()).toBeVisible();
 	// The credits the sources ask for are in the page, folded.
 	await page.getByText('Sources de cette page').click();
-	await expect(page.getByText('© OpenStreetMap contributors', { exact: false })).toBeVisible();
+	await expect(page.getByText('© les contributeurs d’OpenStreetMap', { exact: false })).toBeVisible();
 	expect(await fits(page)).toBe(true);
 	expect(errors).toEqual([]);
 });

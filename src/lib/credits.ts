@@ -1,6 +1,7 @@
 // What a page says of its sources: the credits they ask for, and the sources of a country's warnings in the
-// reader's words. The credits are shown as the API gives them; the API's coverage `note` is written for the
-// developers who use it, in English, and the pages leave it out.
+// reader's words. The credits are shown as the API gives them, in French those whose words are Vigie's own (creditsFr.ts); the
+// API's coverage `note` is written for the developers who use it, in English, and the pages leave it out.
+import { CREDITS_FR } from './creditsFr';
 import { number } from './format';
 import { t, type Lang } from './i18n';
 import type { Coverage, PointWeather } from './types';
@@ -9,6 +10,19 @@ import type { Coverage, PointWeather } from './types';
 export function creditLines(credits: (string | null | undefined)[]): string[] {
 	const lines = credits.flatMap((c) => (c ? c.split(' | ').map((part) => part.trim()) : []));
 	return [...new Set(lines.filter(Boolean))];
+}
+
+/** A credit, which may hold several joined by " | ", in the reader's language (`creditInLang` for each). */
+export function creditText(lang: Lang, text: string): string {
+	return text
+		.split(' | ')
+		.map((line) => creditInLang(lang, line))
+		.join(' | ');
+}
+
+/** A credit line in the reader's language: in French when its words are Vigie's own, as the API gives it otherwise. */
+export function creditInLang(lang: Lang, line: string): string {
+	return (lang === 'fr' && CREDITS_FR[line]) || line;
 }
 
 /** The credits of the weather of a point, block by block, drought and fires disclaimers. */

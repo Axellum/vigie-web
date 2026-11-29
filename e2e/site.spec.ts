@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { openLayers } from './layers';
+import { creditText } from '../src/lib/credits';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const fixture = (name: string): Json =>
@@ -182,7 +183,7 @@ test('the country page tells its sources in its own words, and folds their credi
 	await expect(sources).toContainText(`${vigicrues.warnings_in_feed} vigilance(s) en cours`);
 	// The API's note is for developers, in English: not on the page.
 	await expect(page.getByText(/river_radius_km|river sections/)).toHaveCount(0);
-	const credit = page.getByText(/^Source: Vigicrues/);
+	const credit = page.getByText(/^Source : Vigicrues/);
 	await expect(credit).toBeHidden();
 	await page.getByText('Sources de cette page').click();
 	await expect(credit).toBeVisible();
@@ -420,7 +421,7 @@ test('the sky page shows the oval, the Kp and, for a place, the estimate said to
 	await expect(card.getByText(/^Aurore possible, surtout entre/)).toBeVisible({ timeout: 15_000 });
 	await expect(card.getByText('Estimation Vigie')).toBeVisible();
 	await page.getByText('Sources de cette page').click();
-	await expect(page.getByText(/^Source: NOAA Space Weather Prediction Center/)).toBeVisible();
+	await expect(page.getByText(/^Source : NOAA Space Weather Prediction Center/)).toBeVisible();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
@@ -454,7 +455,9 @@ test('the travel pages show each ministry in its words, the disagreements and th
 	await expect(page.getByText(/Pays repérés par Vigie/)).toBeVisible();
 	await expect(page.getByRole('link', { name: /Auswärtiges Amt/ })).toBeVisible();
 	await page.getByText('Sources de cette page').click();
-	await expect(page.getByText(/^Source: European Centre for Disease Prevention and Control/)).toBeVisible();
+	await expect(
+		page.getByText(/^Source : Centre européen de prévention et de contrôle des maladies/)
+	).toBeVisible();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
@@ -583,7 +586,7 @@ test('the fires seen by satellite are off until asked, then drawn with their cre
 	const grid = fixture('fires-grid');
 	await page.goto('/');
 	await expect(page.getByRole('heading', { level: 2, name: 'Le point' })).toBeVisible();
-	await expect(page.getByText(grid.metadata.attribution)).toHaveCount(0);
+	await expect(page.getByText(creditText('fr', grid.metadata.attribution))).toHaveCount(0);
 	// The world, far away: the one tile of the coarsest grid.
 	const tile = page.waitForResponse((r) => r.url().endsWith('/data/fires/w5/0_0.json'));
 	await openLayers(page, 'Alertes');
@@ -592,10 +595,10 @@ test('the fires seen by satellite are off until asked, then drawn with their cre
 	expect(answer.status()).toBe(200);
 	expect((await answer.json()).features.features).toHaveLength(grid.features.length);
 	await expect(page.getByText(/Une détection n’est pas une alerte/).first()).toBeVisible();
-	await expect(page.getByText(grid.metadata.attribution)).toBeVisible();
+	await expect(page.getByText(creditText('fr', grid.metadata.attribution))).toBeVisible();
 	await expect(page.getByText(grid.metadata.disclaimer)).toBeVisible();
 	await page.getByTestId('fires-toggle').uncheck();
-	await expect(page.getByText(grid.metadata.attribution)).toHaveCount(0);
+	await expect(page.getByText(creditText('fr', grid.metadata.attribution))).toHaveCount(0);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
@@ -642,8 +645,8 @@ test('near me shows the tide of a coastal point, computed by the API, with what 
 	);
 	await expect(section.getByText(/n.est pas le coefficient officiel/)).toBeVisible();
 	await expect(section.getByText(/Pas pour la navigation/)).toBeVisible();
-	// Its credit goes with the others of the page, folded at the end.
-	const credit = page.getByText(tide.attribution);
+	// Its credit goes with the others of the page, folded at the end, in French (its words are Vigie's).
+	const credit = page.getByText(creditText('fr', tide.attribution));
 	await expect(credit).toBeHidden();
 	await page.getByText('Sources de cette page').click();
 	await expect(credit).toBeVisible();
@@ -658,7 +661,7 @@ test('near me shows no tide inland, where the model has no point', async ({ page
 	expect((await answer).status()).toBe(204);
 	await expect(page.getByRole('region', { name: 'Météo' })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'Marée' })).toHaveCount(0);
-	await expect(page.getByText(fixture('tides').attribution)).toHaveCount(0);
+	await expect(page.getByText(creditText('fr', fixture('tides').attribution))).toHaveCount(0);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
@@ -875,11 +878,11 @@ test('the tide layer is off until asked, and asks to come closer on the world ma
 	);
 	await page.getByTestId('tide-toggle').check();
 	await expect(page.getByText('Rapprochez la carte pour voir la marée le long des côtes.')).toBeVisible();
-	await expect(page.getByText(/Pas pour la navigation/)).toBeVisible();
+	await expect(page.getByText(/^Pas pour la navigation/)).toBeVisible();
 	// No tile at this distance, so no credit of the layer yet (the verdicts of the sea panel credit the tide model themselves).
-	const credited = page.getByText(coast.metadata.attribution);
+	const credited = page.getByText(creditText('fr', coast.metadata.attribution));
 	await expect(credited).toHaveCount(
-		await page.locator('section.sea').getByText(coast.metadata.attribution).count()
+		await page.locator('section.sea').getByText(creditText('fr', coast.metadata.attribution)).count()
 	);
 });
 
@@ -994,7 +997,7 @@ test('a storm shows its forecast in the panel and on its page', async ({ page })
 		isaias.advisory_url
 	);
 	// The source is credited once, not once for the hazard and once for its forecast.
-	await expect(page.getByText(isaias.attribution)).toHaveCount(1);
+	await expect(page.getByText(creditText('fr', isaias.attribution))).toHaveCount(1);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 

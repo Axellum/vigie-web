@@ -72,7 +72,7 @@ test('off at first, then moving trails over the world with the hour and the cred
 	await toggle(page).check();
 	await expect(page.getByTestId('flow-legend')).toContainText('Prévision de Météo-France pour 01:00');
 	await expect(page.locator('.flow-scale')).toContainText('40 km/h et plus');
-	await expect(page.locator('.credits')).toContainText('forecast models AROME (France) and ARPEGE');
+	await expect(page.locator('.credits')).toContainText('modèles de prévision AROME (France) et ARPEGE');
 	await expect.poll(async () => (await trails(page)).inked, { timeout: 15_000 }).toBeGreaterThan(300);
 	expect(images).toEqual(['/data/wind-field/world/2026112200-2026112118.png']);
 	expect((await trails(page)).webgl).toBe(await graphicsCard(page));

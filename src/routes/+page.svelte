@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { creditText } from '#lib/credits.js';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import Seo from '#lib/components/Seo.svelte';
@@ -1492,23 +1493,25 @@
 		{/if}
 		<section class="credits">
 			<h2 class="eyebrow">{tr('nav.sources')}</h2>
-			{#each credits as credit (credit)}<p class="credit">{credit}</p>{/each}
+			{#each credits as credit (credit)}<p class="credit">{creditText(lang, credit)}</p>{/each}
 			{#each disclaimers as d (d)}<p class="credit">{d}</p>{/each}
 			{#if showFires && fireFirst}
-				{#if fireFirst.attribution}<p class="credit">{fireFirst.attribution}</p>{/if}
+				{#if fireFirst.attribution}<p class="credit">{creditText(lang, fireFirst.attribution)}</p>{/if}
 				{#if fireFirst.disclaimer && !disclaimers.includes(fireFirst.disclaimer)}
 					<p class="credit">{fireFirst.disclaimer}</p>
 				{/if}
 			{/if}
-			{#if towns.on && towns.attribution}<p class="credit">{towns.attribution}</p>{/if}
-			{#if tides.on && tides.attribution}<p class="credit">{tides.attribution}</p>{/if}
+			{#if towns.on && towns.attribution}<p class="credit">{creditText(lang, towns.attribution)}</p>{/if}
+			{#if tides.on && tides.attribution}<p class="credit">{creditText(lang, tides.attribution)}</p>{/if}
 			{#if observedRain.on && observedRain.data?.attribution}<p class="credit">
-					{observedRain.data.attribution}
+					{creditText(lang, observedRain.data.attribution)}
 				</p>{/if}
 			{#if rainField.on && rainField.field?.attribution}<p class="credit">
-					{rainField.field.attribution}
+					{creditText(lang, rainField.field.attribution)}
 				</p>{/if}
-			{#if flow.on && flow.field?.attribution}<p class="credit">{flow.field.attribution}</p>{/if}
+			{#if flow.on && flow.field?.attribution}<p class="credit">
+					{creditText(lang, flow.field.attribution)}
+				</p>{/if}
 			{#if wind.on && wind.data?.attribution}<p class="credit">{wind.data.attribution}</p>{/if}
 			{#if radar.open && radar.covered && radar.data?.attribution}<p class="credit">
 					{radar.data.attribution}

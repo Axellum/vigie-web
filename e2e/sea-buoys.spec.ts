@@ -36,7 +36,7 @@ test('the buoys say they are measures out at sea, grouped by sea, waves first', 
 	await expect(page.getByRole('listitem').filter({ hasText: 'Bouée Sardaigne' })).toContainText(
 		'pas de mesure des vagues'
 	);
-	await expect(page.getByText('Source: Météo-France', { exact: false })).toBeAttached(); // in the folded credits
+	await expect(page.getByText('Source : Météo-France', { exact: false })).toBeAttached(); // in the folded credits
 	expect(await fits(page)).toBe(true);
 	expect(errors).toEqual([]);
 });
