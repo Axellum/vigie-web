@@ -86,6 +86,8 @@ export default defineConfig({
 				DATABASE_URL,
 				DATABASE_POOL_MAX: '1',
 				VIGIE_API_URL: `http://127.0.0.1:${API_PORT}`,
+				// The IGN is not reached: the stand-in of the API answers its completion service.
+				VIGIE_IGN_COMPLETION: `http://127.0.0.1:${API_PORT}/geocodage/completion`,
 				VIGIE_RATE_LIMIT_PER_MINUTE: '100000',
 				VIGIE_VAPID_PUBLIC_KEY: VAPID.publicKey,
 				VIGIE_VAPID_PRIVATE_KEY: VAPID.privateKey,

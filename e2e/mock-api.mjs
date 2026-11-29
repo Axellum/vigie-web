@@ -73,6 +73,17 @@ const radarOverseas = {
 
 const answer = (req, res) => {
 	const url = new URL(req.url, 'http://mock');
+	// The completion service of the IGN's Géoplateforme, asked by the site's server for the place search: the answers
+	// recorded for « Tignes » and « Hossegor », none for any other text.
+	if (url.pathname === '/geocodage/completion') {
+		const text = (url.searchParams.get('text') ?? '').toLowerCase();
+		const body = ['tignes', 'hossegor'].includes(text)
+			? read(`ign-completion-${text}.json`)
+			: { status: 'OK', results: [] };
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify(body));
+		return;
+	}
 	if (url.pathname === '/v1/radar/france/nowcast') {
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(readFileSync(join(dir, 'radar-france-nowcast.json')));

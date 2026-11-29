@@ -1,0 +1,335 @@
+{
+	"status": "OK",
+	"results": [
+		{
+			"x": -1.00128,
+			"y": 44.069898,
+			"country": "PositionOfInterest",
+			"names": [
+				"Hossegor"
+			],
+			"city": "Onesse-Laharie",
+			"zipcode": "40110",
+			"zipcodes": [
+				"40110"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit non habité",
+				"élément topographique ou forestier"
+			],
+			"street": "Hossegor",
+			"kind": "lieu-dit non habité",
+			"fulltext": "Hossegor, 40110 Onesse-Laharie",
+			"classification": 7
+		},
+		{
+			"x": -0.635926,
+			"y": 43.973496,
+			"country": "PositionOfInterest",
+			"names": [
+				"Hossegor"
+			],
+			"city": "Geloux",
+			"zipcode": "40090",
+			"zipcodes": [
+				"40090"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Hossegor",
+			"kind": "lieu-dit habité",
+			"fulltext": "Hossegor, 40090 Geloux",
+			"classification": 7
+		},
+		{
+			"x": -1.415529,
+			"y": 43.666117,
+			"country": "PositionOfInterest",
+			"names": [
+				"Hossegor"
+			],
+			"city": "Soorts-Hossegor",
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Hossegor",
+			"kind": "lieu-dit habité",
+			"fulltext": "Hossegor, 40150 Soorts-Hossegor",
+			"classification": 7
+		},
+		{
+			"x": -1.406808,
+			"y": 43.671366,
+			"country": "PositionOfInterest",
+			"names": [
+				"Soorts-Hossegor"
+			],
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"administratif",
+				"commune"
+			],
+			"kind": "administratif",
+			"fulltext": "Soorts-Hossegor, 40150",
+			"classification": 3
+		},
+		{
+			"x": -1.429829,
+			"y": 43.66035,
+			"country": "PositionOfInterest",
+			"names": [
+				"Église de la Trinité"
+			],
+			"city": "Soorts-Hossegor",
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"culte chrétien",
+				"zone d'activité ou d'intérêt"
+			],
+			"street": "Église de la Trinité",
+			"kind": "culte chrétien",
+			"fulltext": "Église de la Trinité, 40150 Soorts-Hossegor",
+			"classification": 4
+		},
+		{
+			"x": -1.386721,
+			"y": 43.670853,
+			"country": "PositionOfInterest",
+			"names": [
+				"Parc d'Activités de Pédebert"
+			],
+			"city": "Soorts-Hossegor",
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"zone industrielle",
+				"zone d'activité ou d'intérêt"
+			],
+			"street": "Parc d'Activités de Pédebert",
+			"kind": "zone industrielle",
+			"fulltext": "Parc d'Activités de Pédebert, 40150 Soorts-Hossegor",
+			"classification": 4
+		},
+		{
+			"x": -1.415866,
+			"y": 43.658597,
+			"country": "PositionOfInterest",
+			"names": [
+				"Golf d'Hossegor"
+			],
+			"city": "Soorts-Hossegor",
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"golf",
+				"zone d'activité ou d'intérêt"
+			],
+			"street": "Golf d'Hossegor",
+			"kind": "golf",
+			"fulltext": "Golf d'Hossegor, 40150 Soorts-Hossegor",
+			"classification": 4
+		},
+		{
+			"x": -1.394216,
+			"y": 43.663463,
+			"country": "PositionOfInterest",
+			"names": [
+				"Culte chrétien"
+			],
+			"city": "Soorts-Hossegor",
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"culte chrétien",
+				"zone d'activité ou d'intérêt"
+			],
+			"street": "Zone d'activité ou d'intérêt",
+			"kind": "culte chrétien",
+			"fulltext": "Culte chrétien, 40150 Soorts-Hossegor",
+			"classification": 4
+		},
+		{
+			"x": -1.426284,
+			"y": 43.660048,
+			"country": "PositionOfInterest",
+			"names": [
+				"Office de Tourisme d'Hossegor"
+			],
+			"city": "Soorts-Hossegor",
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"office de tourisme",
+				"zone d'activité ou d'intérêt"
+			],
+			"street": "Office de Tourisme d'Hossegor",
+			"kind": "office de tourisme",
+			"fulltext": "Office de Tourisme d'Hossegor, 40150 Soorts-Hossegor",
+			"classification": 4
+		},
+		{
+			"x": -1.401847,
+			"y": 43.665021,
+			"country": "PositionOfInterest",
+			"names": [
+				"Temple protestant"
+			],
+			"city": "Soorts-Hossegor",
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"culte chrétien",
+				"zone d'activité ou d'intérêt"
+			],
+			"street": "Temple protestant",
+			"kind": "culte chrétien",
+			"fulltext": "Temple protestant, 40150 Soorts-Hossegor",
+			"classification": 4
+		},
+		{
+			"x": -1.420957,
+			"y": 43.662358,
+			"country": "PositionOfInterest",
+			"names": [
+				"Terrain de tennis"
+			],
+			"city": "Soorts-Hossegor",
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"terrain de tennis",
+				"terrain de sport"
+			],
+			"street": "Terrain de tennis",
+			"kind": "terrain de tennis",
+			"fulltext": "Terrain de tennis, 40150 Soorts-Hossegor",
+			"classification": 7
+		},
+		{
+			"x": -1.430193,
+			"y": 43.667758,
+			"country": "PositionOfInterest",
+			"names": [
+				"Canal d'Hossegor"
+			],
+			"city": "Soorts-Hossegor",
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"cours d'eau",
+				"hydrographie"
+			],
+			"street": "Canal d'Hossegor",
+			"kind": "cours d'eau",
+			"fulltext": "Canal d'Hossegor, 40150 Soorts-Hossegor",
+			"classification": 7
+		},
+		{
+			"x": -1.392232,
+			"y": 43.660005,
+			"country": "PositionOfInterest",
+			"names": [
+				"Pont isolé"
+			],
+			"city": "Soorts-Hossegor",
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"pont isolé",
+				"construction",
+				"construction linéaire"
+			],
+			"street": "Pont isolé",
+			"kind": "pont isolé",
+			"fulltext": "Pont isolé, 40150 Soorts-Hossegor",
+			"classification": 7
+		},
+		{
+			"x": -1.412531,
+			"y": 43.664278,
+			"country": "PositionOfInterest",
+			"names": [
+				"Coutrine"
+			],
+			"city": "Soorts-Hossegor",
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"quartier",
+				"zone d'habitation"
+			],
+			"street": "Coutrine",
+			"kind": "quartier",
+			"fulltext": "Coutrine, 40150 Soorts-Hossegor",
+			"classification": 7
+		},
+		{
+			"x": -1.432123,
+			"y": 43.660724,
+			"country": "PositionOfInterest",
+			"names": [
+				"Pont des Pâquerettes"
+			],
+			"city": "Soorts-Hossegor",
+			"zipcode": "40150",
+			"zipcodes": [
+				"40150"
+			],
+			"metropole": true,
+			"poiType": [
+				"pont",
+				"construction",
+				"construction surfacique"
+			],
+			"street": "Pont des Pâquerettes",
+			"kind": "pont",
+			"fulltext": "Pont des Pâquerettes, 40150 Soorts-Hossegor",
+			"classification": 7
+		}
+	]
+}

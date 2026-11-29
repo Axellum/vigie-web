@@ -1,0 +1,344 @@
+{
+	"status": "OK",
+	"results": [
+		{
+			"x": 6.946768,
+			"y": 45.477053,
+			"country": "PositionOfInterest",
+			"names": [
+				"Tignes"
+			],
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"administratif",
+				"commune"
+			],
+			"kind": "administratif",
+			"fulltext": "Tignes, 73320",
+			"classification": 3
+		},
+		{
+			"x": 6.925868,
+			"y": 45.496329,
+			"country": "PositionOfInterest",
+			"names": [
+				"Tignes 1800"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"quartier",
+				"zone d'habitation"
+			],
+			"street": "Tignes 1800",
+			"kind": "quartier",
+			"fulltext": "Tignes 1800, 73320 Tignes",
+			"classification": 7
+		},
+		{
+			"x": 6.906293,
+			"y": 45.468338,
+			"country": "PositionOfInterest",
+			"names": [
+				"Tignes le Lac"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Tignes le Lac",
+			"kind": "lieu-dit habité",
+			"fulltext": "Tignes le Lac, 73320 Tignes",
+			"classification": 7
+		},
+		{
+			"x": 6.90712,
+			"y": 45.469261,
+			"country": "PositionOfInterest",
+			"names": [
+				"Tignes Accueil"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"office de tourisme",
+				"zone d'activité ou d'intérêt"
+			],
+			"street": "Tignes Accueil",
+			"kind": "office de tourisme",
+			"fulltext": "Tignes Accueil, 73320 Tignes",
+			"classification": 9
+		},
+		{
+			"x": 6.975117,
+			"y": 45.472012,
+			"country": "PositionOfInterest",
+			"names": [
+				"Aiguille du Franchet"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"pic",
+				"élément topographique ou forestier",
+				"détail orographique"
+			],
+			"street": "Aiguille du Franchet",
+			"kind": "pic",
+			"fulltext": "Aiguille du Franchet, 73320 Tignes",
+			"classification": 3
+		},
+		{
+			"x": 7.044747,
+			"y": 45.49727,
+			"country": "PositionOfInterest",
+			"names": [
+				"Pointe de la Traversière"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"sommet",
+				"élément topographique ou forestier",
+				"détail orographique"
+			],
+			"street": "Pointe de la Traversière",
+			"kind": "sommet",
+			"fulltext": "Pointe de la Traversière, 73320 Tignes",
+			"classification": 3
+		},
+		{
+			"x": 6.904367,
+			"y": 45.492503,
+			"country": "PositionOfInterest",
+			"names": [
+				"Rocher du Marais ou le Grand Rond"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"sommet",
+				"élément topographique ou forestier",
+				"détail orographique"
+			],
+			"street": "Rocher du Marais ou le Grand Rond",
+			"kind": "sommet",
+			"fulltext": "Rocher du Marais ou le Grand Rond, 73320 Tignes",
+			"classification": 3
+		},
+		{
+			"x": 6.921752,
+			"y": 45.463467,
+			"country": "PositionOfInterest",
+			"names": [
+				"Pointe du Lavachet"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"sommet",
+				"élément topographique ou forestier",
+				"détail orographique"
+			],
+			"street": "Pointe du Lavachet",
+			"kind": "sommet",
+			"fulltext": "Pointe du Lavachet, 73320 Tignes",
+			"classification": 3
+		},
+		{
+			"x": 7.046078,
+			"y": 45.479522,
+			"country": "PositionOfInterest",
+			"names": [
+				"la Tsanteleina"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"sommet",
+				"élément topographique ou forestier",
+				"détail orographique"
+			],
+			"street": "la Tsanteleina",
+			"kind": "sommet",
+			"fulltext": "la Tsanteleina, 73320 Tignes",
+			"classification": 3
+		},
+		{
+			"x": 6.859485,
+			"y": 45.44212,
+			"country": "PositionOfInterest",
+			"names": [
+				"Crête des Vés"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"crête",
+				"élément topographique ou forestier",
+				"détail orographique"
+			],
+			"street": "Crête des Vés",
+			"kind": "crête",
+			"fulltext": "Crête des Vés, 73320 Tignes",
+			"classification": 3
+		},
+		{
+			"x": 6.870614,
+			"y": 45.463412,
+			"country": "PositionOfInterest",
+			"names": [
+				"Pointe du Chardonnet"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"sommet",
+				"élément topographique ou forestier",
+				"détail orographique"
+			],
+			"street": "Pointe du Chardonnet",
+			"kind": "sommet",
+			"fulltext": "Pointe du Chardonnet, 73320 Tignes",
+			"classification": 3
+		},
+		{
+			"x": 6.920338,
+			"y": 45.455829,
+			"country": "PositionOfInterest",
+			"names": [
+				"la Tovière"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"sommet",
+				"élément topographique ou forestier",
+				"détail orographique"
+			],
+			"street": "la Tovière",
+			"kind": "sommet",
+			"fulltext": "la Tovière, 73320 Tignes",
+			"classification": 3
+		},
+		{
+			"x": 6.881035,
+			"y": 45.509152,
+			"country": "PositionOfInterest",
+			"names": [
+				"Grande Paréi"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"sommet",
+				"élément topographique ou forestier",
+				"détail orographique"
+			],
+			"street": "Grande Paréi",
+			"kind": "sommet",
+			"fulltext": "Grande Paréi, 73320 Tignes",
+			"classification": 3
+		},
+		{
+			"x": 6.869176,
+			"y": 45.481474,
+			"country": "PositionOfInterest",
+			"names": [
+				"Rochers Rouges"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"rochers",
+				"élément topographique ou forestier",
+				"détail orographique"
+			],
+			"street": "Rochers Rouges",
+			"kind": "rochers",
+			"fulltext": "Rochers Rouges, 73320 Tignes",
+			"classification": 3
+		},
+		{
+			"x": 6.893512,
+			"y": 45.483142,
+			"country": "PositionOfInterest",
+			"names": [
+				"Aiguille Percée"
+			],
+			"city": "Tignes",
+			"zipcode": "73320",
+			"zipcodes": [
+				"73320"
+			],
+			"metropole": true,
+			"poiType": [
+				"pic",
+				"élément topographique ou forestier",
+				"détail orographique"
+			],
+			"street": "Aiguille Percée",
+			"kind": "pic",
+			"fulltext": "Aiguille Percée, 73320 Tignes",
+			"classification": 3
+		}
+	]
+}
