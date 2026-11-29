@@ -21,9 +21,10 @@ export type Route = 'skip' | 'shell' | 'basemap' | 'data' | 'image' | 'page' | '
 /**
  * The addresses that are never kept, not even as a fallback: an account, its sign-in and its invitations, the pairing of a
  * screen and the private link of a page. Their answers are `private, no-store` too, which the worker also obeys: this
- * list is there in case one is not.
+ * list is there in case one is not. Also the pages of `/dev/`, which show a part of the site alone to look at it: they
+ * are not the site's pages, and a copy of one is no use without a network.
  */
-const PRIVATE = /^\/(account|me|login|join|recover|tv\/pair|tv\/p)(\/|$)/;
+const PRIVATE = /^\/(account|me|login|join|recover|tv\/pair|tv\/p|dev)(\/|$)/;
 
 /** Whether an address of the site is private (see PRIVATE). */
 export const isPrivatePath = (pathname: string): boolean => PRIVATE.test(pathname);

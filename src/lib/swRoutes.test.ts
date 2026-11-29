@@ -35,13 +35,15 @@ describe('the route of a request in the service worker', () => {
 			'/join/abc',
 			'/recover',
 			'/tv/pair',
-			'/tv/p/secret'
+			'/tv/p/secret',
+			'/dev/regle'
 		]) {
 			expect(route(path, nav), path).toBe('skip');
 			expect(route(path), path).toBe('skip');
 		}
 		expect(isPrivatePath('/accounts-of-the-sea')).toBe(false);
 		expect(isPrivatePath('/meteo')).toBe(false);
+		expect(isPrivatePath('/devices')).toBe(false);
 		expect(route('/tv', nav)).toBe('page');
 	});
 
