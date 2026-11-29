@@ -102,6 +102,7 @@
 	import { byLevelThenTime, LEVELS } from '#lib/levels.js';
 	import { hazardHref, hazardRow, warningHref, warningRow, warningTitle, type Row } from '#lib/rows.js';
 	import type { FireTile, Hazard, HazardForecast, Level, WarningDetail, WarningsData } from '#lib/types.js';
+	import { countryLevels, tintFeatures, tintStates, type WorldBorders } from '#lib/worldTints.js';
 	import { zoneFeatures } from '#lib/zoneFeatures.js';
 
 	let { data } = $props();
@@ -919,6 +920,25 @@
 			zonesLast = { type: 'FeatureCollection', features };
 		return zonesLast;
 	});
+	// The countries at world scale (A3), below the zoom the zones start from: each in the colour of its highest warning in force,
+	// from the world's events the page already has. The borders (45 kB) are read once, as the page opens.
+	let worldBorders = $state.raw<WorldBorders | null>(null);
+	onMount(() => {
+		import('#lib/data/world-borders.json')
+			.then((m) => (worldBorders = m.default as unknown as WorldBorders))
+			.catch(() => {
+				// The map stays without tints: the zones still come when zoomed in.
+			});
+	});
+	const tints = $derived.by((): FeatureCollection | null => {
+		if (!worldBorders || travelOn || hidden.has('VIGILANCE')) return null;
+		const levelsIn = countryLevels(world, (l) => levels.has(levelKey(l)));
+		const missing = (world?.missing ?? []).map((m) => m.country);
+		return tintFeatures(worldBorders, tintStates(Object.keys(worldBorders), levelsIn, data.served, missing));
+	});
+	const tintsShown = $derived(tints !== null && tints.features.length > 0 && zoom < WARNINGS_MIN_ZOOM);
+	const tintsQuiet = $derived(tints?.features.some((f) => f.properties?.state === 'quiet') ?? false);
+	const tintsNone = $derived(tints?.features.some((f) => f.properties?.state === 'none') ?? false);
 	const mapSelected = $derived.by((): Selection | null => {
 		if (!selection) return null;
 		if (selection.kind === 'hazard') return { kind: 'hazard', id: selection.id };
@@ -1558,6 +1578,7 @@
 				hazards={mapHazards}
 				zones={travelOn ? trips.zones : zones}
 				zonesFrom={travelOn ? 0 : WARNINGS_MIN_ZOOM}
+				countries={tints}
 				aurora={skyOn ? (sky.oval?.features ?? null) : null}
 				selected={seaOn && sea.chosen
 					? { kind: 'spot', id: sea.chosen }
@@ -1599,6 +1620,22 @@
 				}}
 			/>
 			<RadarCard {lang} {radar} />
+			{#if tintsShown && !layerFamily}
+				<div class="tints-key" data-testid="country-tints-key">
+					<p class="eyebrow">{tr('map.tints.title')}</p>
+					<ul>
+						{#each ['RED', 'ORANGE', 'YELLOW'] as const as level (level)}
+							<li>
+								<span class="swatch" style:background="var(--sev-{level.toLowerCase()})"></span>{tr(
+									`level.${level}`
+								)}
+							</li>
+						{/each}
+						{#if tintsQuiet}<li><span class="swatch quiet"></span>{tr('card.nothing')}</li>{/if}
+						{#if tintsNone}<li><span class="swatch none"></span>{tr('card.noSource')}</li>{/if}
+					</ul>
+				</div>
+			{/if}
 			{#if loupeW}
 				<TimeLoupe
 					{lang}
@@ -2473,6 +2510,65 @@
 	.rf-badge-note {
 		font-size: 11.5px;
 		color: var(--muted);
+	}
+	/* The key of the countries tinted at world scale, where the radar's card stands closer in (it only shows over France). */
+	.tints-key {
+		position: absolute;
+		left: 10px;
+		bottom: calc(26px + var(--map-foot, 0px));
+		z-index: 3;
+		padding: 7px 10px 8px;
+		background: color-mix(in srgb, var(--surface) 93%, transparent);
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+		pointer-events: none;
+	}
+	.tints-key .eyebrow {
+		margin: 0 0 3px;
+	}
+	.tints-key ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		font-size: 12px;
+		line-height: 1.55;
+	}
+	.tints-key .swatch {
+		display: inline-block;
+		width: 14px;
+		height: 10px;
+		margin-right: 6px;
+		border-radius: 2px;
+		vertical-align: -1px;
+		opacity: 0.85;
+	}
+	.tints-key .swatch.quiet {
+		background: color-mix(in srgb, var(--sev-none) 45%, transparent);
+	}
+	.tints-key .swatch.none {
+		background: repeating-linear-gradient(135deg, var(--nosource-line) 0 1.5px, var(--nosource-bg) 1.5px 5px);
+		opacity: 1;
+	}
+	/* On a phone, over the credit of the base map (as the radar's card), the colours side by side so that the world stays in sight. */
+	@media (max-width: 520px) {
+		.tints-key {
+			bottom: calc(54px + var(--map-foot, 0px) + var(--map-lip, 0px));
+			max-width: calc(100% - 20px);
+			padding: 5px 8px 6px;
+		}
+		.tints-key ul {
+			display: flex;
+			flex-wrap: wrap;
+			column-gap: 10px;
+			font-size: 11.5px;
+			line-height: 1.5;
+		}
+		.tints-key .swatch {
+			width: 12px;
+			height: 9px;
+			margin-right: 4px;
+		}
 	}
 	.list {
 		display: flex;
