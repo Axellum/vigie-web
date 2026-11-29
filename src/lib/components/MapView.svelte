@@ -70,6 +70,9 @@
 		zones?: FeatureCollection;
 		/** The zoom from which the zones are drawn (from the start when not given). */
 		zonesFrom?: number;
+		/** The countries at world scale ($lib/worldTints: `key` the country, `state` its highest level, `quiet` or `none`), drawn
+		 *  below `zonesFrom`, where the zones of the warnings take over. Null: none. */
+		countries?: FeatureCollection | null;
 		selected?: Selection | null;
 		frame?: Box | null;
 		globe?: boolean;
@@ -135,6 +138,7 @@
 		hazards = [],
 		zones = { type: 'FeatureCollection', features: [] },
 		zonesFrom = 0,
+		countries = null,
 		selected = null,
 		frame = null,
 		globe = false,
@@ -235,6 +239,36 @@
 		true,
 		false
 	];
+	const NO_COUNTRIES: FeatureCollection = { type: 'FeatureCollection', features: [] };
+	const isTinted: ExpressionSpecification = [
+		'in',
+		['get', 'state'],
+		['literal', ['RED', 'ORANGE', 'YELLOW']]
+	];
+	/** The hatching of "no source" at world scale, in the theme's colours (as the pages hatch it), sharp on the screen's pixels. */
+	function addNoSourceHatch() {
+		if (!map) return;
+		const ratio = Math.max(1, Math.round(window.devicePixelRatio || 1));
+		const size = 8 * ratio;
+		const canvas = document.createElement('canvas');
+		canvas.width = canvas.height = size;
+		const g = canvas.getContext('2d');
+		if (!g) return;
+		g.globalAlpha = 0.55;
+		g.fillStyle = css('--nosource-bg');
+		g.fillRect(0, 0, size, size);
+		g.globalAlpha = 1;
+		g.strokeStyle = css('--nosource-line');
+		g.lineWidth = 1.4 * ratio;
+		g.beginPath();
+		for (const o of [-size, 0, size]) {
+			g.moveTo(o, size);
+			g.lineTo(o + size, 0);
+		}
+		g.stroke();
+		if (map.hasImage('nosource-hatch')) map.removeImage('nosource-hatch');
+		map.addImage('nosource-hatch', g.getImageData(0, 0, size, size), { pixelRatio: ratio });
+	}
 
 	function theme(): 'light' | 'dark' {
 		const set = document.documentElement.dataset.theme;
@@ -903,6 +937,45 @@
 		});
 		map.addSource('tides', { type: 'geojson', data: tideData() });
 		map.addSource('spots', { type: 'geojson', data: spotData() });
+		// The countries at world scale, under the zones (which take over from `zonesFrom`): hatched without a source, veiled with
+		// nothing in force, in the colour of their highest level otherwise (the highest drawn last).
+		map.addSource('countries', { type: 'geojson', data: countries ?? NO_COUNTRIES });
+		addNoSourceHatch();
+		const countriesTo = Math.max(zonesFrom, 0);
+		addUnderRain({
+			id: 'country-none',
+			type: 'fill',
+			source: 'countries',
+			maxzoom: countriesTo,
+			filter: ['==', ['get', 'state'], 'none'],
+			paint: { 'fill-pattern': 'nosource-hatch' }
+		});
+		addUnderRain({
+			id: 'country-quiet',
+			type: 'fill',
+			source: 'countries',
+			maxzoom: countriesTo,
+			filter: ['==', ['get', 'state'], 'quiet'],
+			paint: { 'fill-color': css('--sev-none'), 'fill-opacity': 0.18 }
+		});
+		addUnderRain({
+			id: 'country-fill',
+			type: 'fill',
+			source: 'countries',
+			maxzoom: countriesTo,
+			filter: isTinted,
+			layout: { 'fill-sort-key': ['get', 'rank'] },
+			paint: { 'fill-color': levelColor('state'), 'fill-opacity': 0.5 }
+		});
+		addUnderRain({
+			id: 'country-outline',
+			type: 'line',
+			source: 'countries',
+			maxzoom: countriesTo,
+			filter: isTinted,
+			layout: { 'line-sort-key': ['get', 'rank'], 'line-join': 'round' },
+			paint: { 'line-color': levelColor('state'), 'line-width': 1 }
+		});
 		addUnderRain({
 			id: 'zone-fill',
 			type: 'fill',
@@ -1642,6 +1715,12 @@
 		if (!ready || !map) return;
 		for (const id of ['zone-fill', 'zone-outline', 'zone-river', 'zone-selected'])
 			if (map.getLayer(id)) map.setLayerZoomRange(id, from, 24);
+		for (const id of ['country-none', 'country-quiet', 'country-fill', 'country-outline'])
+			if (map.getLayer(id)) map.setLayerZoomRange(id, 0, Math.max(from, 0));
+	});
+	$effect(() => {
+		const data = countries ?? NO_COUNTRIES;
+		if (ready) (map?.getSource('countries') as GeoJSONSource | undefined)?.setData(data);
 	});
 	$effect(() => {
 		void pins;
