@@ -125,6 +125,21 @@ It stores the key as the Podman secret `vigie_fcm_service_account`, writes the d
 `fcm.conf`, `systemctl --user daemon-reload`, `systemctl --user restart vigie-web`, then
 `podman secret rm vigie_fcm_service_account`.
 
+## Vigie's base map (optional)
+
+The maps' low zooms from the site itself instead of OpenFreeMap (`docs/basemap.md`): build a planet on a workstation,
+then send it.
+
+```
+deploy/vps/deploy.sh basemap ../basemap-build/<date>
+```
+
+It copies the folder to `~/vigie/basemap/<date>` (under another name until it is whole), which Caddy serves at
+`/data/basemap/<date>/` (the snippet `(basemap)` of the `Caddyfile`, the volume of `caddy.container`: a `deploy.sh files`
+first), writes the drop-in `~/.config/containers/systemd/vigie-web.container.d/basemap.conf` that sets `VIGIE_BASEMAP`, and
+restarts the site. A date already on the server is refused. The three latest folders stay, older ones go. To go back to
+OpenFreeMap's tiles only: `deploy.sh basemap off` (the folders stay).
+
 ## The public API
 
 The API's reads are open to everybody at `https://<name>/v1/...` (the site's own domain; the site has no `/v1`
