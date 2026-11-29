@@ -2,7 +2,9 @@
 	// The weather of one grid point (`/v1/point`): now, the next hour, the next days, air, river, fires seen by
 	// satellite, sea, space.
 	// Every value comes from the API as it is; an unknown one shows "–", a block the API did not give is left out.
+	import AirGauge from '#lib/components/AirGauge.svelte';
 	import DroughtPanel from '#lib/components/DroughtPanel.svelte';
+	import FireRadar from '#lib/components/FireRadar.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import WeatherCharts from '#lib/components/WeatherCharts.svelte';
 	import { ensembleView, hourLabel, percent } from '#lib/ensemble.js';
@@ -289,18 +291,7 @@
 				<h3>
 					{tr('w.air')}{#if weather.air.stale}<span class="muted small"> · {tr('w.stale')}</span>{/if}
 				</h3>
-				<dl class="facts">
-					<dt>{tr('w.eaqi')}</dt>
-					<dd class="data">{number(lang, weather.air.eaqi, 0)}</dd>
-					<dt>{tr('w.usAqi')}</dt>
-					<dd class="data">{number(lang, weather.air.usAqi, 0)}</dd>
-					<dt>{tr('w.pm25')}</dt>
-					<dd class="data">{unit(weather.air.pm25, 'µg/m³')}</dd>
-					<dt>{tr('w.pm10')}</dt>
-					<dd class="data">{unit(weather.air.pm10, 'µg/m³')}</dd>
-					<dt>{tr('w.dust')}</dt>
-					<dd class="data">{unit(weather.air.dust, 'µg/m³')}</dd>
-				</dl>
+				<AirGauge {lang} air={weather.air} hourly={weather.airHourly ?? null} {now} />
 			</section>
 		{/if}
 
@@ -323,27 +314,12 @@
 
 		{#if weather.fires && show('fires')}
 			{@const fires = weather.fires}
-			{@const km = number(lang, fires.radiusKm, 0)}
 			<section class="part card">
 				<h3>{tr('w.fires')}</h3>
 				{#if fires.stale}
 					<p class="muted small">{tr('w.firesStale')} <Time {lang} unix={fires.readAt} /></p>
 				{/if}
-				{#if fires.count === 0}
-					<p class="small">{tr('w.firesNone', { km })}</p>
-				{:else}
-					<dl class="facts">
-						<dt>{tr('w.firesCount', { km })}</dt>
-						<dd class="data">{fires.count ?? '–'}</dd>
-						<dt>{tr('w.firesNearest')}</dt>
-						<dd class="data">{unit(fires.nearestKm, 'km', 0)}</dd>
-						<dt>{tr('w.firesMaxFrp')}</dt>
-						<dd class="data">{unit(fires.maxFrpMw, 'MW')}</dd>
-						<dt>{tr('w.firesLatest')}</dt>
-						<dd><Time {lang} unix={fires.latest} /></dd>
-					</dl>
-				{/if}
-				<p class="muted small">{tr('fires.notAlert')}</p>
+				<FireRadar {lang} {fires} lat={weather.lat} lon={weather.lon} {now} />
 			</section>
 		{/if}
 
