@@ -86,5 +86,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	});
 
 	applySecurityHeaders(response.headers, event.url.protocol === 'https:', event.url.pathname);
+	// The language the answer was made in: the service worker keeps its copies by it (src/lib/swRoutes.ts), so that a
+	// copy in one language never stands in for the other.
+	if (!response.headers.has('content-language')) response.headers.set('content-language', lang);
 	return response;
 };

@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+import {
+	ageOf,
+	cacheNames,
+	cachesToDelete,
+	dataStrategy,
+	isPrivatePath,
+	KEPT_AT,
+	langOf,
+	lifetimeOf,
+	mayKeep,
+	routeOf
+} from './swRoutes';
+
+const ORIGIN = 'https://vigie.example';
+const ASSETS = ['/_app/immutable/entry/start.js', '/icon-192.png', '/ha-card/vigie-card.js'];
+const get = { method: 'GET', mode: 'cors' };
+const nav = { method: 'GET', mode: 'navigate' };
+const route = (address: string, request = get) => routeOf(request, new URL(address, ORIGIN), ORIGIN, ASSETS);
+
+describe('the route of a request in the service worker', () => {
+	it('leaves alone what is not a GET', () => {
+		expect(route('/data/hazards.json', { method: 'POST', mode: 'cors' })).toBe('skip');
+		expect(route('/', { method: 'POST', mode: 'navigate' })).toBe('skip');
+	});
+
+	it('never keeps an account, its sign-in, its invitations or a private link', () => {
+		for (const path of [
+			'/account',
+			'/account/places.json',
+			'/account/__data.json',
+			'/me',
+			'/me/places',
+			'/login',
+			'/join/abc',
+			'/recover',
+			'/tv/pair',
+			'/tv/p/secret'
+		]) {
+			expect(route(path, nav), path).toBe('skip');
+			expect(route(path), path).toBe('skip');
+		}
+		expect(isPrivatePath('/accounts-of-the-sea')).toBe(false);
+		expect(isPrivatePath('/meteo')).toBe(false);
+		expect(route('/tv', nav)).toBe('page');
+	});
+
+	it('answers the files of the site from the copy kept at install, unless asked in a given version', () => {
+		expect(route('/_app/immutable/entry/start.js')).toBe('shell');
+		expect(route('/icon-192.png')).toBe('shell');
+		expect(route('/ha-card/vigie-card.js?v=71e4b9108bad')).toBe('other');
+	});
+
+	it('keeps the data, and its images apart', () => {
+		expect(route('/data/hazards.json')).toBe('data');
+		expect(route('/data/card.json?lat=48.85&lon=2.35')).toBe('data');
+		expect(route('/data/radar/france/nowcast/tiles/1764400000/6/33/22.png')).toBe('image');
+		expect(route('/data/wind-field/surface/2026112912.png')).toBe('image');
+	});
+
+	it('treats the style of the base map as data and the rest of /data/basemap/ as the base map', () => {
+		expect(route('/data/basemap/dark.json')).toBe('data');
+		expect(route('/data/basemap/light.json')).toBe('data');
+		expect(route('/data/basemap/vigie-base-20261201/5/16/11.pbf')).toBe('basemap');
+		expect(route('/data/basemap/fonts/Noto Sans Regular/0-255.pbf')).toBe('basemap');
+	});
+
+	it('keeps the files of OpenFreeMap whose address names their version, not its styles or descriptions', () => {
+		const ofm = 'https://tiles.openfreemap.org';
+		expect(route(`${ofm}/planet/20261122_124456_pt/5/16/11.pbf`)).toBe('basemap');
+		expect(route(`${ofm}/natural_earth/ne2sr/3/4/2.png`)).toBe('basemap');
+		expect(route(`${ofm}/fonts/Noto Sans Regular/0-255.pbf`)).toBe('basemap');
+		expect(route(`${ofm}/sprites/ofm_f384/ofm.json`)).toBe('basemap');
+		expect(route(`${ofm}/sprites/ofm_f384/ofm@2x.png`)).toBe('basemap');
+		expect(route(`${ofm}/styles/dark`)).toBe('skip');
+		expect(route(`${ofm}/planet`)).toBe('skip');
+		expect(route(`${ofm}/planet/20261122_124456_pt/5/16/11.pbf?x=1`)).toBe('skip');
+	});
+
+	it('leaves the other sites alone (the layers of the IGN)', () => {
+		expect(route('https://data.geopf.fr/wmts?layer=x')).toBe('skip');
+	});
+
+	it('takes a page, and the data of a page asked for by the router, as a page', () => {
+		expect(route('/', nav)).toBe('page');
+		expect(route('/sea/surf', nav)).toBe('page');
+		expect(route('/widget', nav)).toBe('page');
+		expect(route('/sea/__data.json?x-sveltekit-invalidated=01')).toBe('page');
+		expect(route('/sitemap.xml')).toBe('other');
+	});
+});
+
+describe('what the service worker keeps', () => {
+	it('is a success that is not private', () => {
+		expect(mayKeep(200, 'public, max-age=30')).toBe(true);
+		expect(mayKeep(200, null)).toBe(true);
+		expect(mayKeep(200, 'no-cache')).toBe(true);
+		expect(mayKeep(200, 'private, no-store')).toBe(false);
+		expect(mayKeep(200, 'no-store')).toBe(false);
+		expect(mayKeep(503, 'public, max-age=30')).toBe(false);
+		expect(mayKeep(302, null)).toBe(false);
+	});
+});
+
+describe('how long a copy of data stands in for the network', () => {
+	const now = Date.parse('2026-11-29T12:00:00Z');
+	const copy = (cacheControl: string, keptSecondsAgo: number, extra: Record<string, string> = {}) =>
+		new Headers({ 'cache-control': cacheControl, [KEPT_AT]: String(now - keptSecondsAgo * 1000), ...extra });
+
+	it('is what the answer allows a cache', () => {
+		expect(lifetimeOf('public, max-age=150, s-maxage=300, stale-while-revalidate=600')).toEqual({
+			fresh: 150,
+			stale: 600
+		});
+		expect(lifetimeOf('public, max-age=86400')).toEqual({ fresh: 86400, stale: 0 });
+		expect(lifetimeOf('no-cache')).toEqual({ fresh: 0, stale: 0 });
+		expect(lifetimeOf('public, s-maxage=60')).toEqual({ fresh: 0, stale: 0 });
+		expect(lifetimeOf(null)).toEqual({ fresh: 0, stale: 0 });
+	});
+
+	it('serves a fresh copy, then a stale one while it fetches the next, then asks the network first', () => {
+		const cc = 'public, max-age=150, s-maxage=300, stale-while-revalidate=600';
+		expect(dataStrategy(copy(cc, 10), now)).toBe('copy');
+		expect(dataStrategy(copy(cc, 200), now)).toBe('copy-then-refresh');
+		expect(dataStrategy(copy(cc, 800), now)).toBe('network');
+		expect(dataStrategy(null, now)).toBe('network');
+	});
+
+	it('never serves first a copy whose answer must be checked, nor when the page asks the network', () => {
+		expect(dataStrategy(copy('no-cache', 1), now)).toBe('network');
+		expect(dataStrategy(copy('public, max-age=150', 1), now, 'no-store')).toBe('network');
+		expect(dataStrategy(copy('public, max-age=150', 1), now, 'reload')).toBe('network');
+	});
+
+	it('counts the age from when the server made the answer, if the browser had kept it already', () => {
+		const headers = copy('public, max-age=150', 10, { date: new Date(now - 400_000).toUTCString() });
+		expect(Math.round(ageOf(headers, now))).toBe(400);
+		expect(dataStrategy(headers, now)).toBe('network');
+	});
+
+	it('never counts less than the time since it was kept, whatever the clock of the server says', () => {
+		const ahead = copy('public, max-age=150', 300, { date: new Date(now + 3_600_000).toUTCString() });
+		expect(Math.round(ageOf(ahead, now))).toBe(300);
+		expect(Math.round(ageOf(copy('x', 5, { age: '100', date: new Date(now).toUTCString() }), now))).toBe(100);
+	});
+});
+
+describe('the language of a copy', () => {
+	it('is the one the address asks for, else the one of the last answer', () => {
+		expect(langOf(new URL('/sea?lang=en', ORIGIN), 'fr')).toBe('en');
+		expect(langOf(new URL('/sea', ORIGIN), 'en')).toBe('en');
+		expect(langOf(new URL('/sea', ORIGIN), 'fr')).toBe('fr');
+		expect(langOf(new URL('/sea?lang=de', ORIGIN), null)).toBe(null);
+		expect(langOf(new URL('/sea', ORIGIN), null)).toBe(null);
+	});
+
+	it('keeps the pages and the data of each language apart', () => {
+		const n = cacheNames('42');
+		expect(n.pages('fr')).not.toBe(n.pages('en'));
+		expect(n.data('fr')).not.toBe(n.data('en'));
+	});
+});
+
+describe('the caches a new version of the worker deletes', () => {
+	it('are those of the other versions, except the shell of the version just before', () => {
+		const keys = [
+			'vigie-1764000000000',
+			'vigie-images-1764000000000',
+			'vigie-shell-1764100000000',
+			'vigie-pages-fr-1764100000000',
+			'vigie-data-en-1764100000000',
+			'vigie-images-1764100000000',
+			'vigie-basemap-1',
+			'vigie-meta',
+			'vigie-shell-1764200000000',
+			'vigie-pages-fr-1764200000000',
+			'other-cache'
+		];
+		expect(cachesToDelete(keys, '1764200000000')).toEqual([
+			'vigie-1764000000000',
+			'vigie-images-1764000000000',
+			'vigie-pages-fr-1764100000000',
+			'vigie-data-en-1764100000000',
+			'vigie-images-1764100000000'
+		]);
+	});
+
+	it('keep the single cache of the worker before the caches were split as the shell just before', () => {
+		const keys = ['vigie-1764000000000', 'vigie-images-1764000000000', 'vigie-shell-1764200000000'];
+		expect(cachesToDelete(keys, '1764200000000')).toEqual(['vigie-images-1764000000000']);
+	});
+});

@@ -1,0 +1,181 @@
+// How the service worker (src/service-worker/index.ts) answers each request, kept here without the worker's globals so
+// that it can be tested. The worker exists so that a second visit, and a visit without a network, shows something at
+// once; an alert site must not show old alerts as current, so how long a copy may stand in for the network is the
+// answer's own Cache-Control: the copy is never older than what the browser's own cache could have served.
+import { asLang, type Lang } from './i18n';
+import { fromKeptCopy } from './swCache';
+
+/**
+ * What the worker does with a request:
+ * - `skip`: nothing, the browser fetches as without a worker (another site, a private address, not a GET);
+ * - `shell`: one of the site's own files, from the copy kept at install;
+ * - `basemap`: a file of the base map whose address changes with its content (a tile, a glyph, a sprite), from the copy
+ *   kept, the network only the first time;
+ * - `data`: `/data/*` and the style of the base map, the copy kept while its Cache-Control allows, else the network;
+ * - `image`: an image of `/data/*` (a tile or a picture of a layer), the network first, kept apart (swCache.ts);
+ * - `page`: a page (or the data of a page the site's router asks for), the network first, the last copy without it;
+ * - `other`: another file of the site, the network first.
+ */
+export type Route = 'skip' | 'shell' | 'basemap' | 'data' | 'image' | 'page' | 'other';
+
+/**
+ * The addresses that are never kept, not even as a fallback: an account, its sign-in and its invitations, the pairing of a
+ * screen and the private link of a page. Their answers are `private, no-store` too, which the worker also obeys: this
+ * list is there in case one is not.
+ */
+const PRIVATE = /^\/(account|me|login|join|recover|tv\/pair|tv\/p)(\/|$)/;
+
+/** Whether an address of the site is private (see PRIVATE). */
+export const isPrivatePath = (pathname: string): boolean => PRIVATE.test(pathname);
+
+/**
+ * The files of the base map kept until the cache is full, by origin: those of OpenFreeMap whose address names a version
+ * (the tiles of a planet, the sprites) or never change (the glyphs, the shaded relief). Its styles and the descriptions of
+ * its planets (`/styles/dark`, `/planet`) change under the same address and are not here. A base map served by the site
+ * goes in `LOCAL_BASEMAP`.
+ */
+export const REMOTE_BASEMAP: Readonly<Record<string, readonly RegExp[]>> = {
+	'https://tiles.openfreemap.org': [
+		/^\/(planet|backup_planet)\/[^/]+\/\d+\/\d+\/\d+\.pbf$/,
+		/^\/natural_earth\/[^/]+\/\d+\/\d+\/\d+\.(png|webp|jpg)$/,
+		/^\/fonts\//,
+		/^\/sprites\/[^/]+\//
+	]
+};
+
+/**
+ * The files of the base map the site serves itself, kept like those of REMOTE_BASEMAP: under `/data/basemap/`, anything
+ * but a style (`/data/basemap/dark.json`, which names the tiles of the current planet and is `data`). A file put there
+ * must change its address when it changes (a date or a digest in its name), as Caddy serves them `immutable`.
+ */
+export const LOCAL_BASEMAP: readonly RegExp[] = [/^\/data\/basemap\/(?![^/]+\.json$)./];
+
+/** The request as the worker sees it: only what decides the route. */
+export interface RouteRequest {
+	method: string;
+	mode: string;
+}
+
+/**
+ * The route of a request. `origin` is the worker's; `assets` the site's own files kept at install (their bare paths); a
+ * file asked for with a query is a given version of it and comes from the network (fromKeptCopy).
+ */
+export function routeOf(request: RouteRequest, url: URL, origin: string, assets: readonly string[]): Route {
+	if (request.method !== 'GET') return 'skip';
+	if (url.origin !== origin) {
+		const rules = REMOTE_BASEMAP[url.origin];
+		return rules?.some((rule) => rule.test(url.pathname)) && url.search === '' ? 'basemap' : 'skip';
+	}
+	const path = url.pathname;
+	if (isPrivatePath(path)) return 'skip';
+	if (fromKeptCopy(url, assets)) return 'shell';
+	if (LOCAL_BASEMAP.some((rule) => rule.test(path))) return 'basemap';
+	if (path.startsWith('/data/')) return /\.(png|jpe?g|webp|avif|gif)$/.test(path) ? 'image' : 'data';
+	// The router of the site asks for the data of the next page at `<page>/__data.json`: it is that page.
+	if (request.mode === 'navigate' || path.endsWith('/__data.json')) return 'page';
+	return 'other';
+}
+
+/** Whether an answer may be kept at all: a success that is not private (an account's, on a device that may be shared). */
+export function mayKeep(status: number, cacheControl: string | null): boolean {
+	return status >= 200 && status < 300 && !/no-store|private/i.test(cacheControl ?? '');
+}
+
+/**
+ * How long, in seconds, an answer may be served from a copy: `fresh` without asking the network, then up to `fresh + stale`
+ * while the network is asked for the next copy (its `max-age` and `stale-while-revalidate`). An answer without `max-age`,
+ * or with `no-cache`, is never served before the network: its copy is only the fallback without one.
+ */
+export function lifetimeOf(cacheControl: string | null): { fresh: number; stale: number } {
+	const cc = (cacheControl ?? '').toLowerCase();
+	if (/(^|[\s,])no-cache([\s,=]|$)/.test(cc)) return { fresh: 0, stale: 0 };
+	const seconds = (name: string) => {
+		const m = new RegExp(`(?:^|[\\s,])${name}=(\\d+)`).exec(cc);
+		return m ? Number(m[1]) : 0;
+	};
+	const fresh = seconds('max-age');
+	return { fresh, stale: fresh > 0 ? seconds('stale-while-revalidate') : 0 };
+}
+
+/** The header the worker writes on a copy it keeps: when it kept it, in milliseconds (its own clock). */
+export const KEPT_AT = 'x-vigie-kept-at';
+
+/**
+ * The age of a copy in seconds: since the server made it (its `Date`, plus its `Age`) if that is older than when the
+ * worker kept it (an answer can come from the browser's own cache, already old). Never less than the time since the
+ * worker kept it, whatever the clocks say.
+ */
+export function ageOf(headers: Pick<Headers, 'get'>, now: number): number {
+	const kept = Number(headers.get(KEPT_AT));
+	const sinceKept = Number.isFinite(kept) && kept > 0 ? (now - kept) / 1000 : Infinity;
+	const date = Date.parse(headers.get('date') ?? '');
+	const age = Number(headers.get('age')) || 0;
+	const sinceMade = Number.isFinite(date) ? (now - date) / 1000 + age : -Infinity;
+	return Math.max(0, sinceKept === Infinity ? sinceMade : Math.max(sinceKept, sinceMade));
+}
+
+/**
+ * What to do with a request of `data` given the copy kept (its headers) and how the page asked: `copy` to answer with it,
+ * `copy-then-refresh` to answer with it and fetch the next one, `network` to ask the network first (the copy, if any,
+ * being the fallback). A page that asks the network itself (`cache: 'no-store'`, `'reload'`, `'no-cache'`) gets it.
+ */
+export function dataStrategy(
+	copy: Pick<Headers, 'get'> | null,
+	now: number,
+	requestCache = 'default'
+): 'copy' | 'copy-then-refresh' | 'network' {
+	if (!copy || ['no-store', 'reload', 'no-cache'].includes(requestCache)) return 'network';
+	const { fresh, stale } = lifetimeOf(copy.get('cache-control'));
+	const age = ageOf(copy, now);
+	if (age < fresh) return 'copy';
+	if (age < fresh + stale) return 'copy-then-refresh';
+	return 'network';
+}
+
+/**
+ * The language a copy is looked for in: the one the address asks for (`?lang=xx`, which the site obeys before its
+ * cookie), else the one of the site's last answer. The pages and the data are kept by the language they are in
+ * (`Content-Language`), so that one never stands in for the other. Null when the worker has not seen one yet.
+ */
+export function langOf(url: URL, lastSeen: string | null): Lang | null {
+	return asLang(url.searchParams.get('lang')) ?? asLang(lastSeen);
+}
+
+/** The bounds of the caches of the worker (entries; the oldest put go first, see trimCache). */
+export const MAX_PAGES = 60;
+export const MAX_DATA = 200;
+/** The base map: about 300 tiles of OpenFreeMap (0.2 to 0.5 MB at small zooms, 2026-11-29), a few of glyphs and sprites. */
+export const MAX_BASEMAP = 400;
+
+/** The names of the caches of a version of the site. The base map's is the same from one version to the next. */
+export function cacheNames(version: string) {
+	return {
+		shell: `vigie-shell-${version}`,
+		images: `vigie-images-${version}`,
+		pages: (lang: Lang) => `vigie-pages-${lang}-${version}`,
+		data: (lang: Lang) => `vigie-data-${lang}-${version}`,
+		basemap: 'vigie-basemap-1',
+		meta: 'vigie-meta'
+	};
+}
+
+/**
+ * The caches a new worker deletes when it takes over: those of other versions, except the shell of the version just
+ * before (the last one listed: `caches.keys()` lists in the order they were made). A page opened with that version may
+ * still be open and load one of its files later: the new worker takes over at once, and finds it there.
+ */
+export function cachesToDelete(keys: readonly string[], version: string): string[] {
+	const names = cacheNames(version);
+	const keep = new Set([
+		names.shell,
+		names.images,
+		names.basemap,
+		names.meta,
+		...(['fr', 'en'] as const).flatMap((l) => [names.pages(l), names.data(l)])
+	]);
+	// The shell of a version was `vigie-<version>` before the caches were split (it held the pages and the data too).
+	const previousShell = keys
+		.filter((k) => !keep.has(k) && (k.startsWith('vigie-shell-') || /^vigie-[^-]+$/.test(k)))
+		.at(-1);
+	return keys.filter((k) => k.startsWith('vigie-') && !keep.has(k) && k !== previousShell);
+}
