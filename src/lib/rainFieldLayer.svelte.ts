@@ -59,17 +59,44 @@ export class RainFieldLayer {
 		this.#lead = hours;
 	}
 
+	/** The ruler of time is on an instant the forecast has no image of: nothing is drawn. */
+	#none = $state(false);
+	get none() {
+		return this.#none;
+	}
+
+	/** The instants of the images, one per lead (epoch seconds), for the ruler of time. */
+	readonly times = $derived.by(() => {
+		const at = new Map<number, number>();
+		for (const l of this.field?.levels ?? [])
+			for (const f of l.frames) if (!at.has(f.leadHours)) at.set(f.leadHours, f.validUtc);
+		return this.leads.map((h) => at.get(h)).filter((t): t is number => t !== undefined);
+	});
+
+	/**
+	 * The image the map's ruler of time chooses: the instant of one of `times`, or null when the forecast has none of the
+	 * instant (the map then shows no forecast rain rather than another time's).
+	 */
+	follow(validUtc: number | null) {
+		const lead =
+			validUtc === null
+				? undefined
+				: this.field?.levels.flatMap((l) => l.frames).find((f) => f.validUtc === validUtc)?.leadHours;
+		this.#none = lead === undefined;
+		if (lead !== undefined) this.#lead = lead;
+	}
+
 	readonly active = $derived.by<{
 		overlay: RainFieldOnMap;
 		level: RainFieldLevel;
 		frame: RainFieldFrame;
 	} | null>(() => {
-		if (!this.#on) return null;
+		if (!this.#on || this.#none) return null;
 		return pickRainOverlay(this.field, this.#view, this.#zoom, this.leadHours, '');
 	});
 
 	onMap(credit: string): RainFieldOnMap[] | null {
-		if (!this.#on) return null;
+		if (!this.#on || this.#none) return null;
 		return pickRainStack(this.field, this.#view, this.#zoom, this.leadHours, credit);
 	}
 

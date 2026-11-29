@@ -78,9 +78,19 @@ export class WindFieldLayer {
 	/** The levels the view needs. */
 	readonly wanted = $derived(this.#on ? levelsWanted(this.field, this.#view, this.#zoom) : []);
 
+	/** The map's ruler of time is on an hour the forecast has no image of: nothing is drawn. */
+	#none = $state(false);
+	get none() {
+		return this.#none;
+	}
+	/** Whether the ruler of time is on the hour of the forecast held (false: the trails are not drawn). */
+	follow(shown: boolean) {
+		this.#none = !shown;
+	}
+
 	/** What the map draws, the finest first; null when nothing is to be drawn. */
 	readonly grids = $derived.by<FieldGrid[] | null>(() => {
-		if (!this.#on) return null;
+		if (!this.#on || this.#none) return null;
 		const held = this.wanted.map((l) => this.#grids[l.id]).filter((g): g is FieldGrid => g !== undefined);
 		return held.length ? finestFirst(held) : null;
 	});

@@ -2,6 +2,7 @@
 // on the ruler of time (TimeRuler.svelte), and the ruler's ▶ moves it a notch at a time. A layer says which instants it
 // has images for (`offer`) and gets the one to show (`frame`): the nearest, never more than half its step after the
 // instant chosen, or none ("no image here") rather than an image of another time.
+import { untrack } from 'svelte';
 import {
 	notchAtTime,
 	rulerAnchor,
@@ -198,13 +199,16 @@ export class MapMoment {
 	 * list changes. `frame(id)` then gives the one to show.
 	 */
 	offer(id: string, times: readonly number[], opts: FrameOptions = {}): void {
-		this.#offers = { ...this.#offers, [id]: { times: [...times], opts } };
+		// Not a dependency of the effect that calls it: it writes what it would read.
+		const offers = untrack(() => this.#offers);
+		this.#offers = { ...offers, [id]: { times: [...times], opts } };
 	}
 
 	/** A layer turned off or gone: it no longer counts. */
 	withdraw(id: string): void {
-		if (!(id in this.#offers)) return;
-		const rest = { ...this.#offers };
+		const offers = untrack(() => this.#offers);
+		if (!(id in offers)) return;
+		const rest = { ...offers };
 		delete rest[id];
 		this.#offers = rest;
 	}

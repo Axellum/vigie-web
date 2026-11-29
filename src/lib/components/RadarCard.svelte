@@ -1,7 +1,8 @@
 <script lang="ts">
 	// The rain radar's card over the map: the time of the image, a button that plays the last half hour (plus optional PIAF +1h
 	// rain nowcast on France), a slider, the legend. It folds into a small button. The images are drawn by the map (MapView),
-	// the state is the page's (RadarLayer).
+	// the state is the page's (RadarLayer). When the map's ruler of time chooses the image (`radar.ruled`), the card's button and
+	// slider step aside, and it says so when the radar has no image of the instant chosen.
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { radarTime, rate } from '#lib/radar.js';
 	import type { RadarLayer } from '#lib/radarLayer.svelte.js';
@@ -45,7 +46,9 @@
 		<section class="card" aria-label={tr('radar.title')} data-testid="radar-card">
 			<div class="head">
 				<h2 class="eyebrow">
-					{#if isNowcast && frame?.leadMinutes != null}
+					{#if radar.ruled && radar.none}
+						{tr('radar.title')}
+					{:else if isNowcast && frame?.leadMinutes != null}
 						{tr('radar.nowcastAt', { time, min: frame.leadMinutes })}
 					{:else}
 						{tr('radar.at', { time })}
@@ -67,7 +70,10 @@
 					>
 				</button>
 			</div>
-			{#if radar.hasNowcast}
+			{#if radar.ruled && radar.none}
+				<p class="note none" data-testid="radar-no-frame">{tr('radar.noFrame')}</p>
+			{/if}
+			{#if radar.hasNowcast && !radar.ruled}
 				<div class="phase" data-testid="radar-phase">
 					<button
 						type="button"
@@ -94,44 +100,45 @@
 					</button>
 				</div>
 			{/if}
-			<div class="controls">
-				<button type="button" class="play" onclick={() => radar.toggle()} aria-pressed={radar.playing}>
-					{radar.playing ? tr('radar.pause') : tr('radar.play')}
-				</button>
-				<div class="slider-wrap">
-					<input
-						type="range"
-						min="0"
-						max={Math.max(0, totalFrames - 1)}
-						step="1"
-						value={radar.index}
-						aria-label={tr('radar.slider')}
-						aria-valuetext={isNowcast && frame?.leadMinutes != null
-							? `${time} (+${frame.leadMinutes} min)`
-							: time}
-						oninput={(e) => {
-							radar.pause();
-							radar.choose(Number(e.currentTarget.value));
-						}}
-					/>
-					{#if radar.hasNowcast}
-						<span class="split-mark" style:left="{splitPct}%" aria-hidden="true"></span>
-					{/if}
+			{#if !radar.ruled}<div class="controls">
+					<button type="button" class="play" onclick={() => radar.toggle()} aria-pressed={radar.playing}>
+						{radar.playing ? tr('radar.pause') : tr('radar.play')}
+					</button>
+					<div class="slider-wrap">
+						<input
+							type="range"
+							min="0"
+							max={Math.max(0, totalFrames - 1)}
+							step="1"
+							value={radar.index}
+							aria-label={tr('radar.slider')}
+							aria-valuetext={isNowcast && frame?.leadMinutes != null
+								? `${time} (+${frame.leadMinutes} min)`
+								: time}
+							oninput={(e) => {
+								radar.pause();
+								radar.choose(Number(e.currentTarget.value));
+							}}
+						/>
+						{#if radar.hasNowcast}
+							<span class="split-mark" style:left="{splitPct}%" aria-hidden="true"></span>
+						{/if}
+					</div>
+				</div>{/if}
+			{#if !(radar.ruled && radar.none)}<div class="bar" role="img" aria-label={legendText}>
+					{#each classes as c (c.minMmH)}<i style:background={c.color}></i>{/each}
 				</div>
-			</div>
-			<div class="bar" role="img" aria-label={legendText}>
-				{#each classes as c (c.minMmH)}<i style:background={c.color}></i>{/each}
-			</div>
-			<div class="marks" style:--n={classes.length} aria-hidden="true">
-				{#each marks as m (m.i)}
-					<span
-						class:last={m.i === classes.length - 1}
-						style:grid-column={m.i === classes.length - 1 ? `${Math.max(1, m.i - 1)} / ${m.i + 2}` : m.i + 1}
-						>{m.text}{m.i === classes.length - 1 ? ` ${tr('radar.unit')}` : ''}</span
-					>
-				{/each}
-			</div>
-			<p class="note">{tr(isNowcast ? 'radar.nowcastNote' : 'radar.measured')}</p>
+				<div class="marks" style:--n={classes.length} aria-hidden="true">
+					{#each marks as m (m.i)}
+						<span
+							class:last={m.i === classes.length - 1}
+							style:grid-column={m.i === classes.length - 1
+								? `${Math.max(1, m.i - 1)} / ${m.i + 2}`
+								: m.i + 1}>{m.text}{m.i === classes.length - 1 ? ` ${tr('radar.unit')}` : ''}</span
+						>
+					{/each}
+				</div>
+				<p class="note">{tr(isNowcast ? 'radar.nowcastNote' : 'radar.measured')}</p>{/if}
 		</section>
 	{/if}
 {/if}
@@ -155,14 +162,15 @@
 		gap: 5px;
 	}
 	/* On a phone the card keeps the time, the player and the colours: the numbers of the scale and the note give way, so that the
-	   rain stays in sight (the scale is still said by the colours' label). */
+	   rain stays in sight (the scale is still said by the colours' label). The note that there is no image at the moment of the
+	   ruler stays: it is all the card has to say then. */
 	@media (max-width: 520px) {
 		.card {
 			bottom: calc(54px + var(--map-foot, 0px) + var(--map-lip, 0px));
 			gap: 4px;
 		}
 		.card .marks,
-		section.card > .note {
+		section.card > .note:not(.none) {
 			display: none;
 		}
 	}

@@ -35,6 +35,11 @@ export class TownLayer {
 	towns = $state<TownInView[]>([]);
 	/** The moment shown: an index in `moments`. */
 	moment = $state(0);
+	/**
+	 * The instant of the map's ruler of time, which then stands for `moment`: null for "now", epoch seconds for the hour
+	 * that holds it; undefined without a ruler.
+	 */
+	at = $state<number | null | undefined>(undefined);
 	/** The weather of each cell read (null: the API could not read it), and when. */
 	readonly cells = new SvelteMap<string, { weather: TownWeather | null; at: number }>();
 	#loading = new Set<string>();
@@ -84,7 +89,12 @@ export class TownLayer {
 	readonly pills: TownPill[] | null = $derived.by(() => {
 		if (!this.#on) return null;
 		if (!this.near) return [];
-		const m = this.choices[this.moment] ?? this.choices[0];
+		const m: Moment =
+			this.at === null
+				? { kind: 'now' }
+				: this.at !== undefined
+					? { kind: 'hour', t: this.at }
+					: (this.choices[this.moment] ?? this.choices[0]);
 		return this.towns.map((t) => {
 			const weather = this.weatherOf(t);
 			const reading = weather ? readAt(weather, m, this.now) : null;
