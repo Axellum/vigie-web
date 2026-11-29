@@ -65,6 +65,11 @@ widgets board shows only a spinner until the page has come.
 
 The page reads everything again every ten minutes, and when it comes back into view after five.
 
+The medium and large widgets and the home face keep the last card they drew from their own readings (`localStorage`,
+`vigie-widget-card`: the answer of the cell and the warnings matched against the place, never the place itself nor its
+name). The next opening draws it at once, marked `data-kept`, then puts the new answer in its place; when the readings fail
+it stays. A copy of another cell, in another language, or older than twelve hours is not drawn.
+
 ## For the app that shows it
 
 Inside WebView2 (`window.chrome.webview`), the page posts a message each time what it shows changes: `type`
@@ -72,3 +77,9 @@ Inside WebView2 (`window.chrome.webview`), the page posts a message each time wh
 `vigilance` (`state`, `level`, `labels`, `until`), `rain` (`status`, `inMin`, `forMin`, `maxMmH`), `tempC`, `spot`
 (`name`, `activity`, `verdict`, `slot`) and `at`. The app colours its icon and writes its notifications from it, so
 that it never matches a place against the warnings itself. An ordinary browser has no such host and gets nothing.
+
+Each time it draws a card from new readings, the page also posts `type` (`vigie-card`), `version` (1) and `card`: the copy
+described above (`version`, `cell`, `lang`, `at`, `answer`, `warnings`). The app may keep `card` as it is and give it back
+before the page's scripts run, as `window.vigieKeptCard` (a script added to the document as it is created, on the site's
+`/widget` only): the page draws the newer of that copy and its own, so that it has one even when the browser storage of
+the app was emptied. The app reads nothing in it.

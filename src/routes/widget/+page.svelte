@@ -8,8 +8,10 @@
 	import HomeCard from '#lib/widget/components/HomeCard.svelte';
 	import SpotView from '#lib/widget/components/SpotView.svelte';
 	import { fit } from '#lib/widget/fit.js';
+	import { HA_CARD_URL } from '#lib/widget/haCard.js';
 	import { cardDrawsHome } from '#lib/widget/cardFit.js';
 	import { cardData, cardWarnings, type CardAnswer } from '#lib/widget/homeCard.js';
+	import { keepCard, keptWarnings, readKept } from '#lib/widget/keptCard.js';
 	import { rainView, vigilanceView } from '#lib/widget/model.js';
 	import { boardSize, parseWidgetPlace } from '#lib/widget/params.js';
 	import { labelOf, postToHost, widgetSummary } from '#lib/widget/summary.js';
@@ -110,30 +112,44 @@
 		return () => clearTimeout(timer);
 	});
 	const cardReady = $derived(usesCard && answered && (widget.official !== 'loading' || waited));
+	// The last card drawn for this cell (keptCard.ts): drawn at once, before the readings come back, then replaced by them; and
+	// kept on screen when they fail.
+	const kept = $derived(usesCard && mounted && cellKey ? readKept(cellKey, lang, now) : null);
+	const fresh = $derived(answer?.key === cellKey && answer?.status === 'ok' ? (answer.value ?? null) : null);
+	const liveWarnings = $derived(
+		widget.official === 'loading'
+			? null
+			: cardWarnings(widget.official, widget.here, lang, now, widget.officialCredits.join(' · ') || null)
+	);
+	const shown = $derived(fresh ?? kept?.answer ?? null);
+	// Something of the kept copy is on screen: its answer, or its warnings while the page's own still load.
+	const showsKept = $derived(kept != null && (fresh == null || widget.official === 'loading'));
+	const drawCard = $derived(cardReady || (kept != null && shown != null));
 	const cardSize = $derived(
-		wantsCard && answered && answer?.value && cardDrawsHome(answer.value.point) && size !== 'small'
-			? size
-			: null
+		wantsCard && (answered || kept) && shown && cardDrawsHome(shown.point) && size !== 'small' ? size : null
 	);
 	const card = $derived(
-		place && answer?.status === 'ok' && answer.value
+		place && shown
 			? cardData({
 					name,
 					lang,
-					answer: answer.value,
+					answer: shown,
 					warnings:
-						widget.official === 'loading'
-							? null
-							: cardWarnings(
-									widget.official,
-									widget.here,
-									lang,
-									now,
-									widget.officialCredits.join(' · ') || null
-								)
+						widget.official !== 'loading' ? liveWarnings : kept ? keptWarnings(kept.warnings, now) : null
 				})
 			: null
 	);
+	// The card drawn from the page's own readings is kept for the next opening, once per new answer or new warnings.
+	let keptKey = '';
+	$effect(() => {
+		if (!fresh || !cellKey || widget.official === 'loading') return;
+		// The time the warnings were matched changes every minute: it is not a change.
+		const warnings = liveWarnings && { ...liveWarnings, server_utc: 0 };
+		const key = `${cellKey}|${lang}|${fresh.read_utc}|${JSON.stringify(warnings)}`;
+		if (key === keptKey) return;
+		keptKey = key;
+		keepCard({ version: 1, cell: cellKey, lang, at: now, answer: fresh, warnings: liveWarnings });
+	});
 
 	/** Reads the spot again. The spot on screen stays there while the new reading comes, and if it does not come. */
 	async function loadSpot() {
@@ -187,16 +203,24 @@
 	<title>{widgetText(lang, 'title')}</title>
 	<meta name="robots" content="noindex, nofollow" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	{#if params.face === 'home'}
+		<!-- The card is asked for with the page's own scripts, not after them. -->
+		<link rel="modulepreload" href={HA_CARD_URL} />
+	{/if}
 </svelte:head>
 
 {#if home}
 	<!-- The home and Details pages of the Home Assistant card, at its size; the summary for the desktop app is the widget's. No
 	     tooltip of credits: it covered the card in the flyout, and the card names its sources at the foot of its Details page. -->
-	<div class="home" data-ready={mounted && (cardReady || !place) ? 'yes' : 'no'}>
+	<div
+		class="home"
+		data-ready={mounted && (cardReady || !place) ? 'yes' : 'no'}
+		data-kept={showsKept ? 'yes' : undefined}
+	>
 		{#if !mounted}
 			<!-- The place is read in the browser. -->
 		{:else if place}
-			{#if cardReady}
+			{#if drawCard}
 				<HomeCard {name} {lang} dark={params.theme !== 'light'} data={card} />
 			{/if}
 		{:else}
@@ -215,11 +239,12 @@
 		use:fit
 		title={credit || undefined}
 		data-ready={mounted && (!wantsCard || (answered && (!cardSize || cardReady))) ? 'yes' : 'no'}
+		data-kept={cardSize && showsKept ? 'yes' : undefined}
 	>
-		{#if !mounted || (wantsCard && !answered)}
-			<!-- The place is read in the browser; the card's answer first. -->
+		{#if !mounted || (wantsCard && !answered && !kept)}
+			<!-- The place is read in the browser; the card's answer first (or the last one kept). -->
 		{:else if cardSize}
-			{#if cardReady}
+			{#if drawCard}
 				<CardWidget
 					{name}
 					{lang}
