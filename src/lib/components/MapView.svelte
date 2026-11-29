@@ -62,6 +62,7 @@
 		type WindPoint
 	} from '#lib/wind.js';
 	import type { FieldGrid } from '#lib/windField.js';
+	import type { CloudFieldLayer } from '#lib/cloudFieldLayer.svelte.js';
 	import { WindFlow, type FlowColors } from '#lib/windFlow.js';
 	import { byKey, featureChanges } from '#lib/zoneFeatures.js';
 
@@ -101,6 +102,9 @@
 		rainField?: RainFieldOnMap[] | null;
 		/** Global observed satellite precipitation raster tiles (NASA GIBS IMERG), drawn above warnings and below radar & labels. Null: off. */
 		observedRain?: ObservedRainOnMap | null;
+		/** The forecast clouds ($lib/cloudFieldLayer): the layer draws itself; the map gives it its place, under the rain and the
+		 *  radar (and the labels of the base map), each time its style loads, and its theme. Null: none. */
+		clouds?: CloudFieldLayer | null;
 		/** The IGN's relief of France ($lib/relief), over the land colours of the base map and under all the rest. Null: off. */
 		relief?: ReliefOnMap | null;
 		/** The IGN's aerial photo of France ($lib/aerialPhoto), under the relief, the base map's water drawn again over it. Null: off. */
@@ -157,6 +161,7 @@
 		radar = null,
 		rainField = null,
 		observedRain = null,
+		clouds = null,
 		relief = null,
 		photo = null,
 		details = null,
@@ -645,6 +650,20 @@
 	const OBSERVED_RAIN_OPACITY = 0.72;
 
 	/** First radar layer currently on the map (or `labelsFrom` when none): global rain layers go right under it. */
+	/** First rain or radar layer on the map (or `labelsFrom`): the clouds go right under it, so that the rain stays in sight. */
+	function underRain(): string | undefined {
+		if (!map) return labelsFrom;
+		return (
+			map.getStyle().layers.find((l) => /^(rain-field-|observed-rain|radar-)/.test(l.id))?.id ?? labelsFrom
+		);
+	}
+
+	function attachClouds() {
+		if (!map || !clouds) return;
+		clouds.setTheme(currentTheme);
+		clouds.attach(map, underRain);
+	}
+
 	function beforeRadarOrLabels(): string | undefined {
 		if (!map) return labelsFrom;
 		const firstRadar = map.getStyle().layers.find((l) => l.id.startsWith('radar-'))?.id;
@@ -1599,6 +1618,7 @@
 				map.on('style.load', () => {
 					localizeLabels();
 					addOverlay();
+					attachClouds();
 					if (globeOn) map?.setProjection({ type: 'globe' });
 					ready = true;
 					townMarkers?.styleChanged();
@@ -1696,6 +1716,7 @@
 	});
 
 	onDestroy(() => {
+		clouds?.detach();
 		rainPainter.destroy();
 		observer?.disconnect();
 		media?.removeEventListener('change', onThemeChange);
@@ -1753,6 +1774,10 @@
 	$effect(() => {
 		void observedRain;
 		if (ready) syncObservedRain();
+	});
+	$effect(() => {
+		void clouds;
+		if (ready) attachClouds();
 	});
 	$effect(() => {
 		void relief;

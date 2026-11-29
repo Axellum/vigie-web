@@ -119,6 +119,8 @@ const fr = {
 	'beaches.hint':
 		'Rapprochez la carte pour voir les autres plages ; cliquez une épingle pour sa fiche. L’activité se choisit dans la famille Mer.',
 	'beaches.failed': 'Les avis des plages ne répondent pas pour l’instant.',
+	'beaches.notRuled':
+		'Les plages ne suivent pas la règle du temps : leur avis est le meilleur des heures de jour des prochaines 24 h, et leurs chiffres ne sont donnés que pour l’heure actuelle (ils sont cachés à un autre moment).',
 	'towns.zoomIn': 'Rapprochez la carte d’un pays pour voir ses villes.',
 	'towns.paused':
 		'La météo de nouvelles villes est en pause pour aujourd’hui : celles déjà lues restent affichées.',
@@ -1132,6 +1134,8 @@ const fr = {
 	'clouds.loading': 'Chargement des nuages prévus…',
 	'clouds.failed': 'Les nuages prévus n’ont pas pu être chargés.',
 	'clouds.off': 'Les nuages prévus ne sont pas disponibles pour le moment.',
+	'clouds.layer': 'Nuages',
+	'clouds.layerSub': 'Bas, moyens et hauts, prévus par AROME (Météo-France)',
 	'clouds.demoTitle': 'Nuages prévus : démonstration du calque',
 	'clouds.demoIntro':
 		'Page d’essai du calque des nuages, avant qu’il rejoigne la carte. Choisissez l’heure et les étages.',
@@ -1417,6 +1421,8 @@ const en: Record<Key, string> = {
 	'beaches.hint':
 		'Zoom in to see the other beaches; click a pin for its card. The activity is chosen in the Sea family.',
 	'beaches.failed': 'The verdicts of the beaches do not answer for now.',
+	'beaches.notRuled':
+		'The beaches do not follow the ruler of time: their verdict is the best of the daylight hours of the next 24 hours, and their figures are only for the current hour (they are hidden at another moment).',
 	'towns.zoomIn': 'Zoom in on a country to see its towns.',
 	'towns.paused': 'The weather of new towns is paused for today: those already read stay shown.',
 	'towns.failed': 'The weather of the towns does not answer for now.',
@@ -2412,6 +2418,8 @@ const en: Record<Key, string> = {
 	'clouds.loading': 'Loading forecast clouds…',
 	'clouds.failed': 'Forecast clouds could not be loaded.',
 	'clouds.off': 'Forecast clouds are not available at the moment.',
+	'clouds.layer': 'Clouds',
+	'clouds.layerSub': 'Low, medium and high, forecast by AROME (Météo-France)',
 	'clouds.demoTitle': 'Forecast clouds: a trial of the layer',
 	'clouds.demoIntro':
 		'A trial page for the cloud layer, before it joins the map. Choose the hour and the tiers.',

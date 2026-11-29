@@ -21,6 +21,7 @@
 	import TownTip from '#lib/components/TownTip.svelte';
 	import RadarCard from '#lib/components/RadarCard.svelte';
 	import RainScale from '#lib/components/RainScale.svelte';
+	import CloudLegend from '#lib/components/CloudLegend.svelte';
 	import WindCard from '#lib/components/WindCard.svelte';
 	import { number } from '#lib/format.js';
 	import { TideLayer } from '#lib/tideLayer.svelte.js';
@@ -35,6 +36,7 @@
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import { MapMoment } from '#lib/mapMoment.svelte.js';
 	import { RainFieldLayer } from '#lib/rainFieldLayer.svelte.js';
+	import { CLOUD_FRAME_OPTIONS, CloudFieldLayer } from '#lib/cloudFieldLayer.svelte.js';
 	import { ObservedRainLayer } from '#lib/observedRainLayer.svelte.js';
 	import { formatObservedLatency } from '#lib/observedRain.js';
 	import { radarTime, rate } from '#lib/radar.js';
@@ -337,6 +339,16 @@
 	});
 	$effect(() => pollWhileVisible(() => rainField.sync(), 60_000));
 
+	// --- the forecast clouds (AROME, three tiers; off until the visitor turns them on) ------------------------------------------
+	const clouds = new CloudFieldLayer();
+	onMount(() => clouds.restore());
+	$effect(() => {
+		void clouds.on;
+		untrack(() => clouds.sync());
+	});
+	$effect(() => pollWhileVisible(() => clouds.sync(), 60_000));
+	$effect(() => () => clouds.destroy());
+
 	// --- global observed satellite precipitation (NASA GIBS IMERG 30-min; off until the visitor turns it on) --------------------
 	const observedRain = new ObservedRainLayer();
 	onMount(() => observedRain.restore());
@@ -406,7 +418,7 @@
 	$effect(() => moment.setNow(towns.now));
 	$effect(() => () => moment.destroy());
 	// The ruler is under the map while a layer that follows it is on.
-	const rulerShown = $derived(towns.on || radar.open || rainField.on || flow.on);
+	const rulerShown = $derived(towns.on || radar.open || rainField.on || flow.on || clouds.on);
 	$effect(() => {
 		const times = radar.times;
 		untrack(() => moment.offer('radar', times));
@@ -436,7 +448,21 @@
 		untrack(() => flow.follow(shown));
 	});
 	$effect(() => {
+		const on = clouds.on;
+		const times = clouds.times;
+		untrack(() => (on ? moment.offer('clouds', times, CLOUD_FRAME_OPTIONS) : moment.withdraw('clouds')));
+	});
+	$effect(() => {
+		const t = moment.t;
+		untrack(() => clouds.setTime(t));
+	});
+	$effect(() => {
 		towns.at = moment.isNow ? null : moment.t;
+	});
+	// The beaches have no verdict by the hour: off "now", their pins keep the verdict and drop the figures of the current hour.
+	const beachesRuled = $derived(rulerShown && !moment.isNow);
+	$effect(() => {
+		sea.hourShown = !beachesRuled;
 	});
 	const townPills = $derived(
 		towns.pills?.map((p) => {
@@ -750,7 +776,8 @@
 					Number(observedRain.on) +
 					Number(rainField.on) +
 					Number(flow.on) +
-					Number(wind.on)
+					Number(wind.on) +
+					Number(clouds.on)
 				: ign.count;
 	const layerFamilyOf = (f: MapFamily): RailFamily => ({
 		id: f,
@@ -1698,6 +1725,7 @@
 					sargassum={sargassum.pins(lang)}
 					radar={radar.onMap(tr('radar.credit'))}
 					rainField={rainField.onMap(tr('rainField.credit'))}
+					{clouds}
 					observedRain={observedRain.onMap(tr('observedRain.credit'))}
 					relief={ign.reliefOnMap(tr('relief.credit'))}
 					photo={ign.photoOnMap(tr('photo.credit'))}
@@ -1905,6 +1933,9 @@
 								<p class="muted small">
 									{sea.status === 'failed' ? tr('beaches.failed') : tr('beaches.hint')}
 								</p>
+								{#if beachesRuled}
+									<p class="muted small" data-testid="beaches-not-ruled">{tr('beaches.notRuled')}</p>
+								{/if}
 							{/if}
 							<h3 class="eyebrow layer-group">{tr('frame.rainTitle')}</h3>
 							<p class="small">{tr('frame.rainDesc')}</p>
@@ -2124,6 +2155,23 @@
 							{#if wind.on}
 								<p class="muted small">{tr('wind.hint')}</p>
 								<p class="muted small">{tr('wind.note')}</p>
+							{/if}
+							<LayerRow
+								name={tr('clouds.layer')}
+								source={tr('clouds.layerSub')}
+								testid="clouds-toggle"
+								bind:checked={clouds.on}
+							/>
+							{#if clouds.on}
+								<CloudLegend
+									{lang}
+									field={clouds.field}
+									frame={clouds.frame}
+									tiers={clouds.tiers}
+									theme={dark ? 'dark' : 'light'}
+									status={clouds.status}
+									ontoggle={(tier, on) => clouds.setTier(tier, on)}
+								/>
 							{/if}
 						{:else}
 							<p class="small">{tr('frame.mapDesc')}</p>

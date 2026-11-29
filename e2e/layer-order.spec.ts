@@ -119,6 +119,26 @@ test('the rain of the satellites and the forecast rain between the warnings and 
 	await page.getByTestId('rain-field-toggle').uncheck();
 });
 
+test('the forecast clouds between the warnings and the radar', async ({ page }) => {
+	// The forecast clouds recorded are of 29/11 from 22:00 UTC: the clock is set just before, so that the ruler, on "now",
+	// has an image of them.
+	await page.clock.install({ time: new Date('2026-11-29T21:50:00Z') });
+	await openFrance(page);
+	await openLayers(page, 'Météo');
+	await page.getByTestId('clouds-toggle').check();
+	await expect
+		.poll(async () => (await layers(page)).ids.includes('cloud-field-0'), { timeout: 15_000 })
+		.toBe(true);
+	const { ids, firstLabel } = await layers(page);
+	const clouds = ids.flatMap((id, i) => (id.startsWith('cloud-field-') ? [i] : []));
+	const maxWarn = Math.max(...WARNINGS.map((id) => ids.indexOf(id)));
+	const minRadar = Math.min(...ids.flatMap((id, i) => (id.startsWith('radar-') ? [i] : [])));
+	expect(Math.min(...clouds)).toBeGreaterThan(maxWarn);
+	expect(Math.max(...clouds)).toBeLessThan(minRadar);
+	expect(Math.max(...clouds)).toBeLessThan(firstLabel);
+	await page.getByTestId('clouds-toggle').uncheck();
+});
+
 test('the dark theme builds the map again with the same order', async ({ page }) => {
 	await openFrance(page);
 	// The dark theme builds the map again (another base map), the radar already there: the same order.

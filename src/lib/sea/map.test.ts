@@ -120,6 +120,24 @@ describe('the pins of the sea map', () => {
 		).toBe(true);
 	});
 
+	it('keeps the verdict and drops the figures of the current hour while the map shows another moment', () => {
+		const rows = rankSpots(overview.spots, 'surf', null);
+		const now = seaPins('fr', rows, surf.spots, 'surf', 'kmh', true);
+		const other = seaPins('fr', rows, surf.spots, 'surf', 'kmh', true, false);
+		expect(now.some((p) => p.text != null)).toBe(true);
+		expect(other.map((p) => p.verdict)).toEqual(now.map((p) => p.verdict));
+		for (const pin of other) {
+			expect([pin.text, pin.wind, pin.windFrom, pin.swellFrom, pin.tide]).toEqual([
+				null,
+				null,
+				null,
+				null,
+				null
+			]);
+			expect(pin.label).not.toContain(',');
+		}
+	});
+
 	it('colours each pin and the dot under it with its verdict', () => {
 		expect([
 			verdictClass('good'),

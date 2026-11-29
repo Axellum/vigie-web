@@ -70,6 +70,21 @@ test('ticking the beaches in the weather family puts the pins of the spots among
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('spot-bubble')).toHaveCount(0);
 
+	// The beaches have no verdict by the hour: at another moment of the ruler, the pin keeps its verdict and drops the figures of
+	// the current hour, and the panel says so.
+	await expect(pin).toHaveAccessibleName(/^[^,]+ : [^,]+, /);
+	const ruler = page.getByTestId('map-ruler').getByRole('slider');
+	await ruler.focus();
+	await page.keyboard.press('End');
+	await expect(pin).toHaveAccessibleName(/^[^,]+ : [^,]+$/);
+	await openLayers(page, 'Météo');
+	await expect(page.getByTestId('beaches-not-ruled')).toBeVisible();
+	await ruler.focus();
+	await page.keyboard.press('Home');
+	await expect(page.getByTestId('beaches-not-ruled')).toHaveCount(0);
+	await expect(pin).toHaveAccessibleName(/^[^,]+ : [^,]+, /);
+	await closeLayers(page);
+
 	// Still ticked on the next visit; unticked: no pin.
 	await page.reload();
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });

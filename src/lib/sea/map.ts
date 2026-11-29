@@ -72,7 +72,8 @@ export const windIsTheFigure = (activity: ActivityId): boolean => activity === '
 /**
  * One pin per spot that can be judged for the activity (the rows of `rankSpots`, in their order), with the figures of its
  * current hour when the surf overview has the spot. Without that overview the pins keep their verdict and nothing else.
- * `beachWind` adds the wind of the hour, and where it comes from, to the pins of the surf and of shore fishing.
+ * `beachWind` adds the wind of the hour, and where it comes from, to the pins of the surf and of shore fishing. Without `hour`
+ * (the map shows another moment than now), the pins keep their verdict and none of the figures of the current hour.
  */
 export function seaPins(
 	lang: Lang,
@@ -80,14 +81,15 @@ export function seaPins(
 	surf: SurfSpotNow[] | null,
 	activity: ActivityId,
 	unit: WindUnit,
-	beachWind = false
+	beachWind = false,
+	hour = true
 ): SeaPin[] {
 	const byId = new Map((surf ?? []).map((s) => [s.id, s]));
 	const verdictWord = (v: Verdict | null) =>
 		v ? activityText(lang, `verdict.${v}`) : activityText(lang, 'unknown');
 	const showWind = windIsTheFigure(activity) || beachWind;
 	return rows.map(({ spot, activity: a }) => {
-		const now = byId.get(spot.id)?.now ?? null;
+		const now = hour ? (byId.get(spot.id)?.now ?? null) : null;
 		const text = pinText(lang, activity, now, unit);
 		const wind =
 			beachWind && !windIsTheFigure(activity) && now?.wind.speed != null

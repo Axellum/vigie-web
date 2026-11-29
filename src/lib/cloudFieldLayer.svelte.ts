@@ -14,7 +14,12 @@
 import type { Map as MlMap } from 'maplibre-gl';
 import { CLOUD_TIERS, type CloudField, type CloudFieldFrame, type CloudTier } from './cloudField';
 import { pickFrame, type FrameOptions } from './mapMoment.svelte';
-import { CloudFieldPainter, type CloudPaintStats, type CloudTheme } from './cloudFieldPainter';
+import {
+	CloudFieldPainter,
+	type CloudBefore,
+	type CloudPaintStats,
+	type CloudTheme
+} from './cloudFieldPainter';
 
 /** The API gives an image an hour: each stands for half an hour on either side of its time (the rule of `MapMoment`). */
 export const CLOUD_FRAME_OPTIONS: FrameOptions = { stepS: 3600 };
@@ -117,7 +122,7 @@ export class CloudFieldLayer {
 	);
 
 	/** Adds the layers to `map` under the layer `before` (call again after each new style). */
-	attach(map: MlMap, before?: string) {
+	attach(map: MlMap, before?: CloudBefore) {
 		this.#painter.attach(map, before);
 		this.#draw();
 	}
