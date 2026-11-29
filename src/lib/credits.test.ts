@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { localizedTextField } from './basemap';
-import { coverageCount, creditLines, pointCredits, sourceName } from './credits';
+import { coverageCount, creditInLang, creditLines, pointCredits, sourceName } from './credits';
+import { CREDITS_FR } from './creditsFr';
 import { pointFromApi, warningsFromApi } from './transform';
 
 const fixture = (name: string): unknown =>
@@ -11,6 +12,26 @@ const fixture = (name: string): unknown =>
 describe('credits', () => {
 	it('gives one line per credit, without empty or repeated ones', () => {
 		expect(creditLines(['A | B', null, 'B', undefined, ' C ', ''])).toEqual(['A', 'B', 'C']);
+	});
+
+	it("says in French the credits whose words are Vigie's own, and leaves the prescribed ones as they are", () => {
+		const vigicrues =
+			"Source: Vigicrues, Service central d'hydrométéorologie et d'appui à la prévision des inondations (SCHAPI), https://www.vigicrues.gouv.fr. Licence Ouverte 2.0";
+		expect(creditInLang('fr', vigicrues)).toMatch(/^Source : Vigicrues, Service central d’hydrométéorologie/);
+		expect(creditInLang('en', vigicrues)).toBe(vigicrues);
+		// Open-Meteo prescribes its credit: in its own words in French too.
+		const openMeteo = 'Weather data by Open-Meteo.com (https://open-meteo.com/)';
+		expect(creditInLang('fr', openMeteo)).toBe(openMeteo);
+		// A credit the table does not know is shown as it is.
+		expect(creditInLang('fr', 'Source: someone new')).toBe('Source: someone new');
+	});
+
+	it('keeps every link and licence of a credit in its French text', () => {
+		const kept = (text: string) => [
+			...(text.match(/https?:\/\/[^\s),;]+/g) ?? []),
+			...(text.match(/CC BY(-SA)? 4\.0|CC0 1\.0|ODbL 1\.0|Licence Ouverte( 2\.0)?/g) ?? [])
+		];
+		for (const [en, fr] of Object.entries(CREDITS_FR)) expect(kept(fr), en).toEqual(kept(en));
 	});
 
 	it('keeps every credit of the weather of a point, and the disclaimer of the fires', () => {

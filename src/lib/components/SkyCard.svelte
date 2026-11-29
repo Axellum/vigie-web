@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The "Sky" card of a place: the aurora of the coming night in one sentence, then the facts behind it. The sentence
 	// is the API's estimate (said to be one, with a link to its method); NOAA's own values are shown as NOAA gives them.
+	import { creditText } from '#lib/credits.js';
 	import { number } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
 	import { activityWords, auroraSentence, placeTime, sky, type Aurora } from '#lib/sky.js';
@@ -96,7 +97,7 @@
 		</p>
 	{/if}
 	{#if link}<p class="small"><a href="/sky">{sky(lang, 'pageLink')}</a></p>{/if}
-	{#if !bare}{#each credits as credit (credit)}<p class="credit">{credit}</p>{/each}{/if}
+	{#if !bare}{#each credits as credit (credit)}<p class="credit">{creditText(lang, credit)}</p>{/each}{/if}
 </svelte:element>
 
 <style>
