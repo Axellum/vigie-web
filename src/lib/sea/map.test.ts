@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { surfOverviewFromApi, type SurfSpotNow } from '../surf';
-import { bandOf, keepLabels, LABEL_GAP, labelSize, pinFeatures, pinText, seaPins } from './map';
+import { keepLabels, LABEL_GAP, labelSize, pinFeatures, pinText, seaPins, verdictClass } from './map';
 import { rankSpots, seaOverviewFromApi } from './overview';
 
 const fixture = (name: string) =>
@@ -62,8 +62,9 @@ describe('the pins of the sea map', () => {
 			const now = surf.spots.find((s) => s.id === pin.id)?.now ?? null;
 			expect(pin.text).toBe(pinText('fr', 'surf', now, 'kmh'));
 			expect(pin.tide).toBe(now?.tide?.trend ?? null);
-			// The surf pins say no wind direction: their figures are the swell's.
+			// The surf pins say no wind direction: their figures are the swell's, with where it comes from.
 			expect(pin.windFrom).toBeNull();
+			expect(pin.swellFrom).toBe(pin.text != null ? (now?.swell.from ?? null) : null);
 			expect(pin.label.startsWith(`${pin.name} : `)).toBe(true);
 		}
 		// The recording has the tide of every spot: each pin says which way it goes, in words for a screen reader.
@@ -71,6 +72,7 @@ describe('the pins of the sea map', () => {
 		expect(
 			pins.some((p) => p.label.includes('marée montante') || p.label.includes('marée descendante'))
 		).toBe(true);
+		expect(pins.some((p) => p.swellFrom != null && p.label.includes(', houle de '))).toBe(true);
 	});
 
 	it('draws the wind direction on the pins of the kite, and keeps the verdict when the surf overview is missing', () => {
@@ -80,6 +82,8 @@ describe('the pins of the sea map', () => {
 		expect(withWind.length).toBeGreaterThan(0);
 		expect(withWind[0].label).toContain('wind from ');
 		expect(withWind[0].text).toMatch(/^\d+ kn$/);
+		// The swell's arrow is the surf's alone.
+		expect(pins.every((p) => p.swellFrom == null)).toBe(true);
 
 		const bare = seaPins('fr', rows, null, 'kite', 'kmh');
 		expect(bare.map((p) => p.verdict)).toEqual(rows.map((r) => r.activity.verdict));
@@ -107,15 +111,20 @@ describe('the pins of the sea map', () => {
 		).toBe(true);
 	});
 
-	it('colours the dot under each pin with the band of its verdict', () => {
-		expect([bandOf('good'), bandOf('possible'), bandOf('poor'), bandOf(null)]).toEqual([3, 2, 0, -1]);
+	it('colours each pin and the dot under it with its verdict', () => {
+		expect([
+			verdictClass('good'),
+			verdictClass('possible'),
+			verdictClass('poor'),
+			verdictClass(null)
+		]).toEqual(['v-good', 'v-possible', 'v-poor', 'v-none']);
 		const pins = seaPins('fr', rankSpots(overview.spots, 'boat', null), surf.spots, 'boat', 'kmh');
 		const dots = pinFeatures(pins);
 		expect(dots.features).toHaveLength(pins.length);
 		expect(dots.features[0].properties).toEqual({
 			id: pins[0].id,
 			name: pins[0].name,
-			q: bandOf(pins[0].verdict)
+			v: pins[0].verdict ?? 'none'
 		});
 		expect(dots.features[0].geometry).toEqual({ type: 'Point', coordinates: [pins[0].lon, pins[0].lat] });
 	});

@@ -26,15 +26,16 @@ export interface SeaPin {
 	wind: string | null;
 	/** Where the wind comes from (degrees from north), drawn as an arrow wherever the pin shows the wind. */
 	windFrom: number | null;
+	/** Where the swell comes from (degrees from north), drawn as a filled arrow before the figures of the surf. */
+	swellFrom: number | null;
 	/** The tide now, on every pin of a spot the tide model reaches. */
 	tide: 'rising' | 'falling' | null;
 	/** What a screen reader says of the pin: the name, the verdict as a word, the figures. */
 	label: string;
 }
 
-/** The blue ramp of the surf map (`--surf-q0` to `--surf-q3`, dark: good); -1 for a spot without a verdict. */
-export const BAND: Record<Verdict, number> = { good: 3, possible: 2, poor: 0 };
-export const bandOf = (v: Verdict | null): number => (v ? BAND[v] : -1);
+/** The colour class of a verdict, on the pin's border and edge and on the dot under it (`--sev-green`, yellow, red). */
+export const verdictClass = (v: Verdict | null): string => `v-${v ?? 'none'}`;
 
 const rankOf = (v: Verdict | null): number => (v == null ? 3 : VERDICT_RANK[v]);
 
@@ -93,10 +94,12 @@ export function seaPins(
 				? windOf(lang, now.wind.speed, unit)
 				: null;
 		const windFrom = showWind && now ? now.wind.from : null;
+		const swellFrom = activity === 'surf' && text != null && now ? now.swell.from : null;
 		const tide = now?.tide?.trend ?? null;
 		const said = [
 			`${spot.name} : ${verdictWord(a.verdict).toLowerCase()}`,
 			text,
+			swellFrom != null ? seaText(lang, 'pin.swellFrom', { dir: compass(lang, swellFrom) }) : null,
 			wind,
 			windFrom != null ? seaText(lang, 'pin.windFrom', { dir: compass(lang, windFrom) }) : null,
 			tide ? seaText(lang, `pin.tide.${tide}`) : null
@@ -111,33 +114,38 @@ export function seaPins(
 			text,
 			wind,
 			windFrom,
+			swellFrom,
 			tide,
 			label: said.join(', ')
 		};
 	});
 }
 
-/** The dots under the pins, one per spot, in the colour of its verdict (MapView's `spots`). */
+/** The dots under the pins, one per spot, in the colour of its verdict (MapView's `spots`; `v` beside the surf map's `q`). */
 export function pinFeatures(pins: SeaPin[]): FeatureCollection {
 	return {
 		type: 'FeatureCollection',
 		features: pins.map((p) => ({
 			type: 'Feature',
 			geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
-			properties: { id: p.id, name: p.name, q: bandOf(p.verdict) }
+			properties: { id: p.id, name: p.name, v: p.verdict ?? 'none' }
 		}))
 	};
 }
 
 /** What `labelSize` and `keepLabels` read of a pin (the wind after the figures may be absent). */
-type LabelOf = Pick<SeaPin, 'text' | 'name' | 'windFrom' | 'tide'> & { wind?: string | null };
+type LabelOf = Pick<SeaPin, 'text' | 'name' | 'windFrom' | 'tide'> & {
+	wind?: string | null;
+	swellFrom?: number | null;
+};
 
 /** The room a label takes on screen, in pixels: a guess from its figures, since a label is laid out before it is drawn. */
 export function labelSize(pin: LabelOf): [number, number] {
 	const words = pin.text ?? pin.name;
 	return [
 		Math.round(
-			26 +
+			30 +
+				(pin.swellFrom != null ? 16 : 0) +
 				Math.min(words.length, 22) * 7.2 +
 				(pin.wind ? 14 + pin.wind.length * 7.2 : 0) +
 				(pin.windFrom != null ? 16 : 0) +
