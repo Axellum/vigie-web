@@ -4,6 +4,7 @@ import list from '../../e2e/fixtures/sky-eclipses.json';
 import map from '../../e2e/fixtures/sky-eclipse-2027-08-02-map.json';
 import {
 	clock,
+	cloudParts,
 	contactName,
 	duration,
 	ECLIPSE_KEYS,
@@ -19,6 +20,47 @@ import {
 
 // A real answer of the API: the total eclipse of 2 August 2027 seen from Cadiz.
 const cadiz = eclipseFromApi(detail)!;
+
+describe('the clouds beyond 48 hours', () => {
+	it('reads the ensemble and the past years of the place, as the API counts them', () => {
+		// Cadiz's past years were read from Open-Meteo on 2026-11-29; the ensemble is a real one of another day.
+		const h = cadiz.here!;
+		expect(h.cloudsEnsemble).toMatchObject({ basis: 'ensemble', samples: 51, clear: 0.392, cloudy: 0.294 });
+		expect(h.cloudsPastYears).toMatchObject({
+			basis: 'past_years',
+			samples: 450,
+			clear: 0.878,
+			years: '2016-2025'
+		});
+		expect(h.cloudsEnsemble?.time).toBe(Date.UTC(2027, 7, 2, 9) / 1000);
+		const parts = cloudParts(h.cloudsPastYears!);
+		expect(parts.clear + parts.between + parts.cloudy).toBeCloseTo(1, 9);
+		expect(parts.between).toBeCloseTo(0.091, 9);
+	});
+
+	it('leaves out what an older API does not give, or what does not add up', () => {
+		const here = (extra: Record<string, unknown>) =>
+			eclipseFromApi({ ...detail, here: { ...detail.here, ...extra } })!.here!;
+		const old = here({ clouds_ensemble: undefined, clouds_past_years: undefined });
+		expect(old.cloudsEnsemble).toBeNull();
+		expect(old.cloudsPastYears).toBeNull();
+		const ens = detail.here.clouds_ensemble;
+		expect(
+			here({ clouds_ensemble: { ...ens, clear_share: 0.8, cloudy_share: 0.5 } }).cloudsEnsemble
+		).toBeNull();
+		expect(here({ clouds_ensemble: { ...ens, samples: 0 } }).cloudsEnsemble).toBeNull();
+		expect(here({ clouds_ensemble: { ...ens, basis: 'past_years' } }).cloudsEnsemble).toBeNull();
+		expect(
+			here({
+				clouds_ensemble: null,
+				clouds_ensemble_note: 'the ensemble forecast reaches about 14 days ahead'
+			})
+		).toMatchObject({
+			cloudsEnsemble: null,
+			cloudsEnsembleNote: 'the ensemble forecast reaches about 14 days ahead'
+		});
+	});
+});
 
 describe('the API answers', () => {
 	it('reads the list of NASA eclipses and one seen from a place', () => {

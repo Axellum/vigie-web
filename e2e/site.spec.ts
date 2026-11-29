@@ -504,9 +504,25 @@ test("the eclipse page lists NASA's eclipses and says what a place will see", as
 	).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByText('Début de la totalité')).toBeVisible();
 	await expect(page.getByRole('img', { name: 'Le Soleil et la Lune vus d’ici' })).toBeVisible();
+	// The clouds at the hour of the maximum: a bar for the ensemble, a bar for the past years (the recording has both).
+	await expect(page.getByRole('heading', { name: 'Les nuages à l’heure du maximum' })).toBeVisible();
+	await expect(page.getByText('20/51 dégagés')).toBeVisible();
+	await expect(page.getByText('88 % dégagé')).toBeVisible();
+	await expect(
+		page.getByRole('img', { name: 'Sur 51 scénarios : 20 dégagés, 16 entre les deux, 15 couverts.' })
+	).toBeVisible();
+	await expect(
+		page.getByRole('img', {
+			name: 'Les années passées : dégagé 88 %, entre les deux 9 %, couvert 3 % du temps.'
+		})
+	).toBeVisible();
+	await expect(page.getByText(/la prévision des nuages reste incertaine/)).toBeVisible();
+	await expect(page.getByText(/seront indiqués dans les 48 heures/)).toHaveCount(0);
 	await expect(page.getByText(/Ne regardez jamais le Soleil sans lunettes spéciales éclipse/)).toBeVisible();
 	await page.getByText('Sources de cette page').click();
 	await expect(page.getByText("Eclipse Predictions by Fred Espenak, NASA's GSFC")).toBeVisible();
+	await expect(page.getByText(/ECMWF IFS ensemble forecast \(CC BY 4\.0\)/)).toBeVisible();
+	await expect(page.getByText(/ERA5 reanalysis/)).toBeVisible();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
