@@ -336,6 +336,9 @@ test("an event unfolds into its official warnings, which open with the issuer's 
 				.trim()
 		)
 		.filter(Boolean);
+	// A window tall enough for the frame of Europe to be at the zoom where the warnings of each country are asked for (the ruler of
+	// time under the map takes its height from it; at 720 px, Europe is framed at a zoom that shows the countries' tints only).
+	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/');
 	await expect(page.locator('.maplibregl-canvas')).toBeVisible();
 	await page.getByRole('button', { name: 'Europe' }).click();

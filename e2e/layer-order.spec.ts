@@ -78,6 +78,9 @@ test('warnings under the rain radar, the radar under the names of the base map',
 test('the rain of the satellites and the forecast rain between the warnings and the radar', async ({
 	page
 }) => {
+	// The forecast rain recorded is of 22/11 from 14:00 UTC: the clock is set just before, so that the ruler of time, on "now",
+	// has an image of it to show.
+	await page.clock.install({ time: new Date('2026-11-22T13:50:00Z') });
 	await openFrance(page);
 	// Global observed satellite precipitation layer sits above warnings, below radar and below base map labels.
 	// The rain's layers are ticked in their family, opened from the rail of the map.
@@ -135,6 +138,8 @@ test('the dark theme builds the map again with the same order', async ({ page })
 });
 
 test('the forecast wind over the warnings, the measured wind on top', async ({ page }) => {
+	// The forecast wind recorded is of 22/11 at 00:00 UTC: its trails are drawn only when the ruler of time is on its hour.
+	await page.clock.install({ time: new Date('2026-11-22T00:05:00Z') });
 	await openFrance(page);
 	// Over the map's canvas: the warnings' markers, then the trails, then the badges and their card.
 	await openLayers(page, 'Vent');

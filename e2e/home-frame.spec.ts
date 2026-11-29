@@ -146,15 +146,15 @@ test('the bar of every forecast of the place: finer near now, the moment of the 
 	await expect(strip).toBeVisible({ timeout: 15_000 });
 	await expect(strip).toHaveAttribute('aria-label', /Heure par heure \(1 h\), Jusqu’au .+ \(1 jour\)$/);
 	await expect(loupe.locator('svg text').filter({ hasText: 'Heure par heure' })).toHaveCount(1);
-	// The moments of the map are in its head, "now" pressed; a click far right in the strip picks the latest one.
-	const moments = loupe.getByTestId('town-moments');
-	await expect(moments.getByRole('button', { name: 'Maintenant' })).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.locator('.mapwrap > [data-testid="town-moments"]')).toHaveCount(0);
+	// The moment of the map is the ruler's, under it (on now); a click far right in the strip takes it to its end.
+	await expect(loupe.getByTestId('town-moments')).toHaveCount(0);
+	const slider = page.getByTestId('map-ruler').getByRole('slider');
+	await expect(slider).toHaveAttribute('aria-valuenow', '0');
 	// (On a phone the strip scrolls sideways: its end brought into view first.)
 	await loupe.locator('.strip').evaluate((e) => (e.scrollLeft = e.scrollWidth));
 	const box = (await strip.boundingBox())!;
 	await strip.click({ position: { x: box.width - 30, y: 60 } });
-	await expect(moments.getByRole('button').last()).toHaveAttribute('aria-pressed', 'true');
+	await expect(slider).toHaveAttribute('aria-valuenow', (await slider.getAttribute('aria-valuemax'))!);
 	// Folded, then still folded on the next visit.
 	await loupe.getByRole('button', { name: 'Replier les prévisions' }).click();
 	await expect(strip).toHaveCount(0);
