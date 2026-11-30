@@ -38,6 +38,9 @@ object VigieNotifications {
   /** The point of the place a bell rang for (`lat,lon`), to open its warnings ([Bells.placeOf]). */
   const val EXTRA_POINT = "place"
 
+  /** What the message tells: `rain_soon` for a rain alert ([Bells.RAIN_SOON]), which opens the place's rain; none for a bell. */
+  const val EXTRA_KIND = "kind"
+
   private const val PREFS = "notifications"
   private const val KEY_TOKEN = "fcm_token"
 
@@ -94,7 +97,7 @@ object VigieNotifications {
    * server named. Touching it opens the app with the message's address, as Android does.
    */
   @SuppressLint("MissingPermission") // allowed() checks the permission just before.
-  fun show(context: Context, title: String?, body: String?, channel: String?, url: String?, tag: String?, point: String? = null) {
+  fun show(context: Context, title: String?, body: String?, channel: String?, url: String?, tag: String?, point: String? = null, kind: String? = null) {
     if (!allowed(context)) return
     makeChannels(context)
     val red = channel == CHANNEL_RED
@@ -104,6 +107,7 @@ object VigieNotifications {
         url?.let { putExtra(EXTRA_URL, it) }
         tag?.let { putExtra(EXTRA_TAG, it) }
         point?.let { putExtra(EXTRA_POINT, it) }
+        kind?.let { putExtra(EXTRA_KIND, it) }
       }
     val pending =
       PendingIntent.getActivity(

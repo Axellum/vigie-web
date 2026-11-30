@@ -101,13 +101,17 @@ class MainActivity : ComponentActivity() {
 
   /**
    * The place asked by the launch: a widget's key, or the point of a notification's place (its `data.place`, which
-   * Android puts in the extras when it shows the message itself) for its warnings. A place no longer followed: none.
+   * Android puts in the extras when it shows the message itself): its warnings for a bell, its Détails for a rain alert
+   * (`data.kind`). A place no longer followed: none.
    */
   private fun asked(intent: Intent?): Asked? {
     intent ?: return null
     intent.getStringExtra(EXTRA_PLACE)?.let { return Asked(it) }
     val point = intent.getStringExtra(VigieNotifications.EXTRA_POINT) ?: return null
-    return Bells.placeOf(AppData.places(this).load(), point)?.let { Asked(it.key, warnings = true) }
+    val rain = intent.getStringExtra(VigieNotifications.EXTRA_KIND) == Bells.RAIN_SOON
+    val choices = AppData.places(this).load()
+    val place = if (rain) Bells.rainPlaceOf(choices, point) else Bells.placeOf(choices, point)
+    return place?.let { Asked(it.key, warnings = !rain, rain = rain) }
   }
 
   /**

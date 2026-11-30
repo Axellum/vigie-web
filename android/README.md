@@ -174,6 +174,21 @@ The user chooses the places and their spots; two home screen widgets show one of
   once a day while a bell is on (the site forgets a phone it has not heard of for 60 days). The part « Notifications »
   of the same page says what the site keeps, sends a test and opens Android's settings of the app's notifications
   (sound, vibration, each category).
+- Rain alerts, without an account (sketches B1, C1, D1 and D2 chosen on 2026-11-30): the site warns before the rain
+  starts at a saved place, from the API's nowcast (Météo-France's PIAF in metropolitan France and Corsica, its radar
+  extended by Vigie in Martinique and Guadeloupe), once per shower, nothing from 22:00 to 07:00, 6 at most a day. The
+  rain tile of the Accueil has « Me prévenir » (« Prévenu · 15 min » once set) and the Détails « Me prévenir avant la
+  pluie », under the rain: both open the sheet of the place (5, 10, 15, 20 or 30 minutes before, 15 by default). The
+  bell of the head of the card, with the number of alerts on, opens « Mes alertes »: each alert with its state as the
+  site sees it (active and when the rain was read, paused when it could not be read, outside the nowcast, waiting for
+  its first reading, switched off), a switch, « + Nouvelle alerte » (what, where, how long before; the other kinds of
+  alert greyed, « bientôt ») and what they told in 30 days. « Ici » takes none: Vigie never follows the phone for the
+  rain, and the sheet offers to save the place instead. A place with an alert is sent as a place with a bell, with
+  `minLevel: "NONE"` when its bell is off, then its rule at `/account/app/alerts` (see the site's
+  `docs/configuration.md`); an alert switched off leaves the site, with what it told. A site from before the rain
+  alerts refuses those places and rules: the bells go on without them, and « Mes alertes » says the rain is not
+  computed there yet. A rain notification touched opens the Détails of its place. A build without a Firebase config
+  has neither the bell of the head nor the buttons.
 - Linked to an account: the part « Compte Vigie » of the same page links the app to an account of the site, so the
   phone also gets the alerts of the account's zones. « Relier à mon compte » asks the permission, then a code
   (`/account/app/link` with the Firebase token, see the site's `docs/configuration.md`) and shows it; the person enters
@@ -303,7 +318,9 @@ Firebase config above, or the app sent has no bell.
 | `ui/FirstLaunch.kt` | the two steps of the first launch: the place, then its spots |
 | `ui/PlacesScreen.kt` | « Mes lieux et mes spots », and the place search shared with the first launch |
 | `ui/BellsSection.kt` | the bell of each place, its four choices, and the part « Notifications » of that page |
-| `notify/Bells.kt` | what the site is told about the bells, the requests, the sync; the place a notification names (tested on the JVM) |
+| `notify/Bells.kt` | what the site is told about the bells and the rain alerts, the requests, the sync; the place a notification names (tested on the JVM) |
+| `ui/RainAlerts.kt` | the rain alerts: the bell of the head, « Mes alertes », the sheet of a new alert or of a place, the buttons of the rain tile and of the Détails |
+| `ui/RainWords.kt` | the words of the rain alerts: each state, what they told, the summaries (tested on the JVM) |
 | `notify/BellWork.kt` | the sync run by the page, again in the background when it failed, and once a day |
 | `ui/AccountSection.kt` | the part « Compte Vigie »: the code, the account's name and zones, a test, « Délier » |
 | `ui/AccountViewModel.kt` | the link seen from that part: one talk with the site at a time, what to say after each action |

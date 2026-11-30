@@ -13,8 +13,11 @@ import kotlinx.serialization.Serializable
 /** The sea map (the site's `/sea`), opened by the map button of the head of the card. */
 @Serializable data object MapPage : NavKey
 
+/** « Mes alertes », opened by the bell of the head of the card. */
+@Serializable data object AlertsPage : NavKey
+
 /**
  * A followed place to show at once ([fr.auxfilsdesidees.vigie.data.FollowedPlace.key]): a widget touched opens the tabs on
- * it, a notification touched opens its warnings ([warnings]).
+ * it, a notification of a bell touched opens its warnings ([warnings]), a rain notification its Détails ([rain]).
  */
-data class Asked(val key: String, val warnings: Boolean = false)
+data class Asked(val key: String, val warnings: Boolean = false, val rain: Boolean = false)

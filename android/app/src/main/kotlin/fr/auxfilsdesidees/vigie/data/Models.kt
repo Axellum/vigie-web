@@ -27,8 +27,16 @@ data class Place(val name: String, val lat: Double, val lon: Double, val region:
  * A place the user follows, with the spots followed near it; the first spot is the one drawn in the frise. [bell] is the
  * lowest level of alert Vigie sends a notification for at this place; null, none (the bell is off). [parked] are the
  * spots of the place « Ici » left behind by a journey: they come back to [spots] when the phone comes back near them.
+ * [rain] is its rain alert (« Mes alertes »), null without one; the place « Ici » never has one: Vigie does not follow the
+ * phone for the rain.
  */
-data class FollowedPlace(val place: Place, val spots: List<String>, val bell: Bell? = null, val parked: List<String> = emptyList()) {
+data class FollowedPlace(
+  val place: Place,
+  val spots: List<String>,
+  val bell: Bell? = null,
+  val parked: List<String> = emptyList(),
+  val rain: RainAlert? = null,
+) {
   /**
    * Two followed places never share a key: the app refuses a second place at the same point. The place « Ici » keeps the
    * same key wherever the phone goes, so that its widgets and its page follow it.
@@ -38,6 +46,22 @@ data class FollowedPlace(val place: Place, val spots: List<String>, val bell: Be
 
   companion object {
     const val HERE_KEY = "here"
+  }
+}
+
+/**
+ * The rain alert of a saved place: the site's server tells the phone [leadMinutes] before a rain starts there, from the
+ * nowcast it reads every five minutes (`/account/app/alerts`). [on] false: kept in « Mes alertes » but switched off, and
+ * the server forgets it until it is switched on again.
+ */
+data class RainAlert(val leadMinutes: Int = DEFAULT_LEAD, val on: Boolean = true) {
+  companion object {
+    /** The lead times the server takes (`LEAD_MINUTES` of the site's `rainSoon.ts`). */
+    val LEADS = listOf(5, 10, 15, 20, 30)
+    const val DEFAULT_LEAD = 15
+
+    /** A lead time the server takes: [minutes] when it is one, else the default. */
+    fun lead(minutes: Int?): Int = minutes?.takeIf { it in LEADS } ?: DEFAULT_LEAD
   }
 }
 

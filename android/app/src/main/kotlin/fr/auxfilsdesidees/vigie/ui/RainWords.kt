@@ -1,0 +1,102 @@
+package fr.auxfilsdesidees.vigie.ui
+
+import fr.auxfilsdesidees.vigie.data.RainAlert
+import fr.auxfilsdesidees.vigie.notify.AlertTold
+import fr.auxfilsdesidees.vigie.notify.RuleSeen
+
+/**
+ * The words of the rain alerts (« Mes alertes » and its sheets, sketches B1, C1 and D chosen on 30/11/2026). The rules they
+ * describe are the server's (`rainAlerts.ts` and `rainSoon.ts` of the site): once per shower after 30 dry minutes, nothing
+ * from 22:00 to 07:00 for a phone, 6 at most a day, a rule paused when the nowcast could not be read.
+ */
+object RainWords {
+  private const val NBSP = ' '
+
+  /** What a line of « Mes alertes » says of its alert: its state, and whether it is the good news colour. */
+  data class State(val text: String, val kind: Kind)
+
+  enum class Kind {
+    On,
+    Paused,
+    Off,
+    Waiting,
+  }
+
+  /** « Pluie qui arrive · Lorient ». */
+  fun title(place: String): String = "Pluie qui arrive · $place"
+
+  /** « 15 min avant · une fois par averse ». */
+  fun lead(minutes: Int): String = "$minutes${NBSP}min avant · une fois par averse"
+
+  /** « Prévenu · 15 min »: the pill of the rain tile once the alert is set. */
+  fun told(minutes: Int): String = "Prévenu · $minutes${NBSP}min"
+
+  /** « Prévenu 15 min avant la pluie »: the button of the Détails once the alert is set. */
+  fun toldLong(minutes: Int): String = "Prévenu $minutes${NBSP}min avant la pluie"
+
+  /**
+   * The state of an alert from what the server keeps of it ([rule], null when it keeps none): [on] false, « Coupée ». The
+   * times are the phone's ([offsetS], its time zone now).
+   */
+  fun state(alert: RainAlert, rule: RuleSeen?, nowUtc: Long, offsetS: Int): State =
+    when {
+      !alert.on -> State("Coupée", Kind.Off)
+      rule == null -> State("Pas encore transmise au serveur de Vigie", Kind.Waiting)
+      rule.state == "on" ->
+        State(rule.readUtc?.let { "Active · pluie lue à ${Words.clock(it, offsetS)}" } ?: "Active", Kind.On)
+      rule.state == "paused" ->
+        State(
+          rule.readUtc?.let { "En pause : pluie non lue depuis ${since(nowUtc - it)}" } ?: "En pause : pluie non lue",
+          Kind.Paused,
+        )
+      rule.state == "outside" -> State("Hors zone : pas de prévision immédiate ici", Kind.Paused)
+      else -> State("En attente : première lecture dans 5${NBSP}min au plus", Kind.Waiting)
+    }
+
+  /** « 20 min », « 2 h », « 3 j ». */
+  private fun since(s: Long): String =
+    when {
+      s < 3600 -> "${(s / 60).coerceAtLeast(1)}${NBSP}min"
+      s < 86_400 -> "${s / 3600}${NBSP}h"
+      else -> "${s / 86_400}${NBSP}j"
+    }
+
+  /** The summary of the sheet that makes an alert (C1): what will happen, in one sentence. */
+  fun summary(minutes: Int, place: String): String =
+    "Je vous préviens environ $minutes${NBSP}min avant la pluie à $place, une fois par averse (après au moins 30${NBSP}min " +
+      "sans pluie). Rien de 22${NBSP}h à 7${NBSP}h, 6 au plus par jour."
+
+  /** The summary of the sheet of a place (D). */
+  val RULES =
+    "Une fois par averse, après au moins 30${NBSP}min sans pluie. Rien de 22${NBSP}h à 7${NBSP}h, 6 au plus par jour. " +
+      "Si la prévision n'est pas lue, l'alerte se met en pause et le dit."
+
+  /** What leaves the phone when an alert is made. */
+  fun privacy(place: String): String =
+    "$place est envoyé à Vigie (nom et point à 1${NBSP}km près), comme pour une cloche. Retrouvez l'alerte dans « Mes alertes »."
+
+  /** The left of a line of « Ce qu'elles ont dit »: « Auj. 9 h 42 », « Hier 22 h 40 », « 28/11 16 h 05 ». */
+  fun toldWhen(t: Long, nowUtc: Long, offsetS: Int): String {
+    val time = Words.clock(t, offsetS)
+    return when (Words.dayKey(nowUtc, offsetS) - Words.dayKey(t, offsetS)) {
+      0L -> "Auj. $time"
+      1L -> "Hier $time"
+      else -> {
+        val key = Words.dayKey(t, offsetS)
+        "%02d/%02d %s".format(Words.dayOfMonth(key), Words.monthOf(key), time)
+      }
+    }
+  }
+
+  /** The right of a line: « pluie vers 9 h 55 · envoyée ». */
+  fun toldWhat(e: AlertTold, offsetS: Int): String = "pluie vers ${Words.clock(e.eventUtc, offsetS)} · ${outcome(e.outcome)}"
+
+  private fun outcome(o: String): String =
+    when (o) {
+      "sent" -> "envoyée"
+      "quiet" -> "nuit calme, pas envoyée"
+      "capped" -> "6 déjà ce jour, pas envoyée"
+      "failed" -> "envoi échoué"
+      else -> "pas envoyée"
+    }
+}

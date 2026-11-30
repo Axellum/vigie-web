@@ -29,6 +29,23 @@ class PlacesStoreTest {
   }
 
   @Test
+  fun `a rain alert is kept with its place, switched off or not, and « Ici » never keeps one`() {
+    val kv = Memory()
+    val choices = Choices(listOf(lorient, quiberon, paris), 0).rain(0, RainAlert(10)).rain(2, RainAlert(30, on = false))
+    PlacesStore(kv).save(choices)
+    assertEquals(choices, PlacesStore(kv).load())
+    // A text from a version that wrote a rain alert on « Ici » (none did) reads without it, and a lead time it does not know is 15.
+    val text = """{"current":0,"places":[{"name":"","lat":47.7,"lon":-3.3,"spots":[],"here":true,"rain":{"lead":10}},""" +
+      """{"name":"Paris","lat":48.85,"lon":2.35,"spots":[],"rain":{"lead":7}}]}"""
+    val read = PlacesStore.decode(text)!!
+    assertNull(read.places[0].rain)
+    assertEquals(RainAlert(15), read.places[1].rain)
+    // « Ma position » of before becomes « Ici »: its rain alert goes.
+    val old = Choices(listOf(FollowedPlace(Place("Ma position", 47.7, -3.3), emptyList(), rain = RainAlert())), 0)
+    assertNull(old.adoptHere(setOf("Ma position")).places[0].rain)
+  }
+
+  @Test
   fun `nothing saved or an unreadable text reads as no choice`() {
     assertEquals(Choices.EMPTY, PlacesStore(Memory()).load())
     val kv = Memory().apply { map["followed_places"] = "{not json" }

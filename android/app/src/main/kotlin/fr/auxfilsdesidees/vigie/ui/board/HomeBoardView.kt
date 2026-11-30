@@ -50,16 +50,17 @@ import kotlin.math.roundToInt
  * days. The sizes are the card's, in dp for its px: the layout follows the width as the card's does (columns by 1, 2 or 3
  * hours, day names without their number under 50 dp a column). The texts keep their size whatever the phone's font scale,
  * as in a drawing: the board is laid out to the dp, and a bigger font would overlap its columns. [onRain]: what a tap on the
- * rain tile does (the card opens its Details page), none when null.
+ * rain tile does (the card opens its Details page), none when null. [rainAlert]: the app's button of a rain alert (D1, « Me
+ * prévenir »), under the words of the tile; none in the card.
  */
 @Composable
-fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null) {
+fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null) {
   val pal = BoardPalette.Dark
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       NowBlock(p, now, w, pal)
-      HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain) }
+      HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
       HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
       HomeBoard.hours(p, now, w)?.let { HoursBlock(it, p.utcOffsetS, w, pal) }
       HomeBoard.days(p, now, 7).takeIf { it.size >= 2 }?.let { DaysBlock(it, w, pal) }
@@ -174,7 +175,7 @@ private fun nowFacts(p: PointNow, now: Long, off: Int, pal: BoardPalette): List<
  * already fill the 56 dp, and a margin around them grew every tile with hours from 56 to 67 dp on a phone.
  */
 @Composable
-private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onClick: (() -> Unit)?) {
+private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onClick: (() -> Unit)?, alert: (@Composable () -> Unit)?) {
   val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.fillMaxWidth()
@@ -193,6 +194,7 @@ private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onC
       if (t.sub.isNotEmpty()) {
         Text(t.sub, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
       }
+      alert?.invoke()
     }
     BoxWithConstraints(Modifier.weight(1f).widthIn(min = 60.dp)) {
       val bw = maxWidth.value
