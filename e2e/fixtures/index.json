@@ -51,7 +51,11 @@
   "sea-buoys.json": 1794868200,
   "climate-corte.json": 1794950640,
   "radar-france.json": 1794995747,
-  "sea-places-near-bathing.json": 1795772523
+  "sea-places-near-bathing.json": 1795772523,
+  "tides-bergen.json": 1796068663,
+  "tides-tromso.json": 1796068663,
+  "tides-new-york.json": 1796068664,
+  "tides-brest.json": 1796068665
  },
  "source": "a Vigie API instance",
  "paths": {
@@ -120,7 +124,11 @@
   "/v1/climate/normals?fr": "climate-corte.json",
   "/v1/radar/france": "radar-france.json",
   "/v1/stations/wind": "stations-wind.json",
-  "/v1/sea/places?near&type=bathing": "sea-places-near-bathing.json"
+  "/v1/sea/places?near&type=bathing": "sea-places-near-bathing.json",
+  "/v1/tides?lat=60.4&lon=5.3": "tides-bergen.json",
+  "/v1/tides?lat=69.65&lon=18.95": "tides-tromso.json",
+  "/v1/tides?lat=40.7&lon=-74": "tides-new-york.json",
+  "/v1/tides?lat=48.4&lon=-4.5": "tides-brest.json"
  },
  "added": {
   "/v1/geojson/hazards": [
@@ -145,6 +153,7 @@
   "wind-field.json, wind-field-*.png": "Answer of GET /v1/wind/field and its three images, made on 2026-11-22 at 00:01 UTC by vigie-api's branch feat/wind-field (the pull request that adds the forecast wind of the map, its ADR 0038) reading the real Météo-France portal: ARPEGE (world, Europe) and AROME (France), run of 2026-11-21 18 UTC, valid at 2026-11-22 00 UTC. The mock serves an image only at the address the answer lists (e2e/mock-api.mjs). The `frames` of each grid (vigie-api ADR 0062: every hour over France, every 3 hours for Europe and the world) were added by hand on 2026-11-30 in the shape of that ADR, before any answer of it could be recorded: their images are the recorded image of their grid.",
   "rain-field.json (nowcast)": "The `nowcast` of the answer (AROME-PI every 15 minutes, vigie-api ADR 0062) was added by hand on 2026-11-30 in the shape of that ADR, before any answer of it could be recorded: four quarters of an hour from 13:15 UTC, drawn by the mock with the recorded image of AROME France.",
   "rain-soon.json": "Answer of vigie-api cf6fa58 (its pull request 212, GET /v1/rain/soon, ADR 0063) made on 2026-11-30 by its own code (build_rain_soon) with its test fake of the vigie-meteo gateway, because the route was not deployed yet: Lorient with a shower starting in 8 minutes, Corte unknown (the gateway down for it), Brest dry. The mock moves its times to the current 5-minute boundary and answers 'outside' for a cell it does not hold.",
-  "ski-snowfall.json": "Answer of vigie-api's branch feat/ski-snowfall (its pull request 231, GET /v1/ski/snowfall, ADR 0074) made on 2026-11-30 by its own code (SkiSnowfallService) with a fake of the vigie-meteo gateway, because the route was not deployed yet: four real ski areas, their snow made up (Cauterets 22 cm in 48 hours, Luz Ardiden 6 cm, Tignes with an hour missing, Font-Romeu none). The mock moves its times to the current time (e2e/mock-api.mjs)."
+  "ski-snowfall.json": "Answer of vigie-api's branch feat/ski-snowfall (its pull request 231, GET /v1/ski/snowfall, ADR 0074) made on 2026-11-30 by its own code (SkiSnowfallService) with a fake of the vigie-meteo gateway, because the route was not deployed yet: four real ski areas, their snow made up (Cauterets 22 cm in 48 hours, Luz Ardiden 6 cm, Tignes with an hour missing, Font-Romeu none). The mock moves its times to the current time (e2e/mock-api.mjs).",
+  "tides-bergen.json, tides-tromso.json, tides-new-york.json, tides-brest.json": "Answers of the public Vigie API (vigie-api fedcc87, its pull request 233, ADR 0073) read on 2026-11-30 with prediction=official, at the positions the site asks (rounded to 0.05 degree): Bergen and Tromsø get Kartverket's prediction (the model alone answers 404 at Tromsø, north of 66 N), New York the NOAA CO-OPS prediction of its station Brooklyn Bridge, Brest the EOT20 model with the reason outside_coverage. The mock answers by the position, whatever the prediction asked."
  }
 }

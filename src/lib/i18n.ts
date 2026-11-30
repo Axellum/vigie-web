@@ -215,6 +215,18 @@ const fr = {
 	'tide.utc': 'Heures en UTC.',
 	'tide.limits':
 		'Pas pour la navigation. C’est la marée de la côte ouverte : au fond d’une baie, d’un port, d’un estuaire ou d’une lagune, la marée réelle peut arriver une heure plus tard ou davantage, et la météo (surcote) n’y est pas comprise.',
+	'tide.officialKartverket':
+		'Prédiction officielle de Kartverket (service hydrographique de Norvège) pour ce point, à partir de son marégraphe de {station}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
+	'tide.officialCoops':
+		'Prédiction officielle de la NOAA (CO-OPS, États-Unis) à sa station {station}, à {km} km. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
+	'tide.officialOther':
+		'Prédiction officielle d’un service national ({model}), station {station}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
+	'tide.limitsOfficial':
+		'Pas pour la navigation. C’est la marée astronomique que prédit le service, relayée telle quelle par Vigie : la météo (surcote) n’y est pas comprise, et un port ou une baie voisine peut avoir sa marée plus tôt ou plus tard.',
+	'tide.ofKartverket': 'de Kartverket',
+	'tide.ofCoops': 'de la NOAA',
+	'tide.ofOther': 'd’un service national',
+	'tide.sourceOfficial': 'Marées · prédiction officielle {of}',
 	'tide.none': 'Pas de marée calculée ici : le modèle n’a pas de point à moins de 30 km.',
 	'tide.loading': 'Calcul de la marée…',
 	'tide.failed': 'La marée n’a pas pu être chargée.',
@@ -1049,6 +1061,7 @@ const fr = {
 	'card.tide': 'Marée',
 	'card.surf': 'Surf · spots à moins de {km} km',
 	'card.tideNote': 'Calculée par Vigie, pas pour la navigation.',
+	'card.tideNoteOfficial': 'Prédiction officielle {of}, pas pour la navigation.',
 	'card.sky': 'Ciel',
 	'card.air': 'Air',
 	'card.details': 'Détail',
@@ -1565,6 +1578,18 @@ const en: Record<Key, string> = {
 	'tide.utc': 'Times in UTC.',
 	'tide.limits':
 		'Not for navigation. This is the tide of the open coast: inside a bay, a harbour, an estuary or a lagoon the real tide can come an hour later or more, and the weather (surge) is not included.',
+	'tide.officialKartverket':
+		'Official prediction of Kartverket (the Norwegian Hydrographic Service) for this point, from its tide gauge at {station}. Heights relative to mean sea level, not to the chart datum.',
+	'tide.officialCoops':
+		'Official prediction of NOAA (CO-OPS, United States) at its station {station}, {km} km away. Heights relative to mean sea level, not to the chart datum.',
+	'tide.officialOther':
+		'Official prediction of a national service ({model}), station {station}. Heights relative to mean sea level, not to the chart datum.',
+	'tide.limitsOfficial':
+		'Not for navigation. This is the astronomical tide the service predicts, relayed as it is by Vigie: the weather (surge) is not included, and a nearby harbour or bay can have its tide earlier or later.',
+	'tide.ofKartverket': 'of Kartverket',
+	'tide.ofCoops': 'of NOAA',
+	'tide.ofOther': 'of a national service',
+	'tide.sourceOfficial': 'Tides · official prediction {of}',
 	'tide.none': 'No tide computed here: the model has no point within 30 km.',
 	'tide.loading': 'Computing the tide…',
 	'tide.failed': 'The tide could not be loaded.',
@@ -2381,6 +2406,7 @@ const en: Record<Key, string> = {
 	'card.tide': 'Tide',
 	'card.surf': 'Surf · spots within {km} km',
 	'card.tideNote': 'Computed by Vigie, not for navigation.',
+	'card.tideNoteOfficial': 'Official prediction {of}, not for navigation.',
 	'card.sky': 'Sky',
 	'card.air': 'Air',
 	'card.details': 'Details',

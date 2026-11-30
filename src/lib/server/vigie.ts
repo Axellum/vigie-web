@@ -658,15 +658,22 @@ export function getEclipsePlace(date: string, lat: number, lon: number): Promise
 }
 
 /**
- * The tide at a coastal point, computed by the API from a tide model: two days from the current hour, every 15 minutes. The
- * position is rounded to 0.05 degree (the model's cells are 1/8 degree); null where the model has no cell near (inland).
+ * The tide at a coastal point: two days from the current hour, every 15 minutes. Asked with `prediction=official` (vigie-api
+ * ADR 0073): the official prediction of a national service where the API has one (Kartverket in Norway, north of 66 N too,
+ * where the model has no cell; NOAA CO-OPS within 10 km of a harmonic station), the API's tide model elsewhere; the curve says
+ * which. The position is rounded to 0.05 degree (the model's cells are 1/8 degree); null where neither has a tide (inland).
  */
 export async function getTides(lat: number, lon: number): Promise<Cached<TideCurve> | null> {
 	const rlat = Math.round(lat * 20) / 20;
 	const rlon = Math.round(lon * 20) / 20;
 	try {
 		return await tideCache.get(`tides:${rlat},${rlon}`, TTL_S.tides * 1000, async () =>
-			tidesFromApi(await getJson(`/v1/tides?lat=${rlat}&lon=${rlon}&days=2&interval_minutes=15`, 15_000))
+			tidesFromApi(
+				await getJson(
+					`/v1/tides?lat=${rlat}&lon=${rlon}&days=2&interval_minutes=15&prediction=official`,
+					15_000
+				)
+			)
 		);
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 404) return null;
