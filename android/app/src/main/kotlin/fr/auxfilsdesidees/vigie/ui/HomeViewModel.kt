@@ -13,6 +13,8 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.PlacesStore
 import fr.auxfilsdesidees.vigie.data.RainAlert
+import fr.auxfilsdesidees.vigie.data.SlotAlert
+import fr.auxfilsdesidees.vigie.data.SnowAlert
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.Travel
@@ -516,10 +518,28 @@ class HomeViewModel(
     return if (addPlace(place, here.spots)) place.pointKey else null
   }
 
+  /** The slot alert [key] ([SlotAlert.key]) becomes [alert] (null: removed), then the server is told. */
+  fun setSlot(key: String, alert: SlotAlert?) {
+    val choices = _app.value.choices
+    val next = choices.slot(key, alert)
+    if (next == choices) return
+    save(next)
+    syncBells()
+  }
+
+  /** The snow alert [key] ([SnowAlert.key]) becomes [alert] (null: removed), then the server is told. */
+  fun setSnow(key: String, alert: SnowAlert?) {
+    val choices = _app.value.choices
+    val next = choices.snow(key, alert)
+    if (next == choices) return
+    save(next)
+    syncBells()
+  }
+
   /** « Mes alertes » opens: the server is asked what its rules see now and what they told, when there are any. */
   fun openAlerts() {
     val choices = _app.value.choices
-    if (choices.alerted.isEmpty()) return
+    if (!choices.anyAlert) return
     viewModelScope.launch {
       val result =
         try {
@@ -532,7 +552,7 @@ class HomeViewModel(
       result.fold(
         { list ->
           // The server keeps none while some are on: it forgot the phone, or never got them; they are sent again.
-          if (list == null || (list.rules.isEmpty() && _app.value.choices.rainy.isNotEmpty())) syncBells()
+          if (list == null || (list.rules.isEmpty() && _app.value.choices.ruled)) syncBells()
           else _bells.update { it.copy(alerts = list, rainError = null) }
         },
         { err -> _bells.update { it.copy(rainError = err.message ?: describe(err as? Exception ?: IOException())) } },
@@ -553,6 +573,19 @@ class HomeViewModel(
 
   fun detailsShown() {
     _details.value = false
+  }
+
+  private val _sea = MutableStateFlow(false)
+
+  /** A notification of a slot or of the snow was touched: the tabs show the fourth tab (Mer, Pistes), once. */
+  val seaAsked: StateFlow<Boolean> = _sea.asStateFlow()
+
+  fun askSea() {
+    _sea.value = true
+  }
+
+  fun seaShown() {
+    _sea.value = false
   }
 
   /** Tells the server the bells of now; a failure is tried again in the background by [BellLink.sync]. */
@@ -584,7 +617,8 @@ class HomeViewModel(
           rainError =
             when {
               rain is RainSync.Failed -> rain.message
-              state is BellState.Failed && _app.value.choices.rainy.isNotEmpty() -> state.message
+              rain is RainSync.Told -> rain.note
+              state is BellState.Failed && _app.value.choices.ruled -> state.message
               else -> null
             },
         )

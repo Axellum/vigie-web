@@ -21,6 +21,7 @@ import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.Bells
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
+import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.theme.VigieTheme
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
 import kotlinx.coroutines.Dispatchers
@@ -102,11 +103,22 @@ class MainActivity : ComponentActivity() {
   /**
    * The place asked by the launch: a widget's key, or the point of a notification's place (its `data.place`, which
    * Android puts in the extras when it shows the message itself): its warnings for a bell, its Détails for a rain alert
-   * (`data.kind`). A place no longer followed: none.
+   * (`data.kind`). A place no longer followed: none. A slot or the snow name their spot or area (`data.target`): the place
+   * that shows it ([Bells.slotPlaceOf], [Bells.snowPlaceOf]), else « Mes alertes ».
    */
   private fun asked(intent: Intent?): Asked? {
     intent ?: return null
     intent.getStringExtra(EXTRA_PLACE)?.let { return Asked(it) }
+    val kind = intent.getStringExtra(VigieNotifications.EXTRA_KIND)
+    val target = intent.getStringExtra(VigieNotifications.EXTRA_TARGET)
+    if (target != null && (kind == Bells.ACTIVITY_SLOT || kind == Bells.FRESH_SNOW)) {
+      val choices = AppData.places(this).load()
+      return if (kind == Bells.ACTIVITY_SLOT) {
+        Bells.slotPlaceOf(choices, target)?.let { Asked(it.key, spot = target) } ?: Asked(null, alerts = true)
+      } else {
+        Bells.snowPlaceOf(choices, target, NearbyBoard.SKI_KM)?.let { Asked(it.key, area = target) } ?: Asked(null, alerts = true)
+      }
+    }
     val point = intent.getStringExtra(VigieNotifications.EXTRA_POINT) ?: return null
     val rain = intent.getStringExtra(VigieNotifications.EXTRA_KIND) == Bells.RAIN_SOON
     val choices = AppData.places(this).load()

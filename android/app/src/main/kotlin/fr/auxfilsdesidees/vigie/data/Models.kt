@@ -65,6 +65,46 @@ data class RainAlert(val leadMinutes: Int = DEFAULT_LEAD, val on: Boolean = true
   }
 }
 
+/**
+ * Where an alert on a spot or a ski area looks: [id] in the API's catalogue (`/v1/activities/overview`, `/v1/ski/areas`), its
+ * [name] for the notifications and its point. Only that is sent to the server, never the phone's position.
+ */
+data class AlertTarget(val id: String, val name: String, val lat: Double, val lon: Double)
+
+/**
+ * The alert of a good slot of [activity] (`surf`, `kite`, `boat`, `shore_fishing`) at the spot [target] (lot 4 of the plan
+ * of the alerts, sketch E): the server tells the evening before at 19:00 ([evening]) and in the morning at 07:00 ([morning]),
+ * Paris time, a « good » verdict of 2 hours of daylight or more; at least one of the two. [on] false: kept in « Mes alertes »
+ * but switched off.
+ */
+data class SlotAlert(val target: AlertTarget, val activity: String, val evening: Boolean = true, val morning: Boolean = true, val on: Boolean = true) {
+  val key: String
+    get() = slotKey(target.id, activity)
+
+  companion object {
+    fun slotKey(spot: String, activity: String) = "slot:$spot:$activity"
+  }
+}
+
+/**
+ * The alert of the fresh snow at the top of the ski area [target] (sketch F): [thresholdCm] or more in 48 hours. [topM], the
+ * height of its top, only for the words of the sheet. [on] false: kept but switched off.
+ */
+data class SnowAlert(val target: AlertTarget, val thresholdCm: Int = DEFAULT_CM, val topM: Int? = null, val on: Boolean = true) {
+  val key: String
+    get() = snowKey(target.id)
+
+  companion object {
+    /** The thresholds the server takes (`SNOW_THRESHOLDS` of the site's `spotAlerts.ts`). */
+    val THRESHOLDS = listOf(10, 15, 20, 30)
+    const val DEFAULT_CM = 15
+
+    fun cm(value: Int?): Int = value?.takeIf { it in THRESHOLDS } ?: DEFAULT_CM
+
+    fun snowKey(area: String) = "snow:$area"
+  }
+}
+
 /** The lowest level a place's bell rings for, as the server names it (`minLevel` of `/account/app/device`). */
 enum class Bell {
   YELLOW,

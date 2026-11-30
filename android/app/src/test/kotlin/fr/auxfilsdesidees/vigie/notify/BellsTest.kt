@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.notify
 
+import fr.auxfilsdesidees.vigie.data.AlertTarget
 import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.Bell
 import fr.auxfilsdesidees.vigie.data.Choices
@@ -7,6 +8,8 @@ import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.RainAlert
+import fr.auxfilsdesidees.vigie.data.SlotAlert
+import fr.auxfilsdesidees.vigie.data.SnowAlert
 import kotlin.math.roundToLong
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -15,10 +18,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -44,7 +49,8 @@ class BellsTest {
 
   /**
    * The site's server for one phone: it keeps the last secret it gave, the last places and rules it was sent. [old]: a
-   * server from before the rain alerts (400 to a place without a bell, 404 to `/account/app/alerts`).
+   * server from before the rain alerts (400 to a place without a bell, 404 to `/account/app/alerts`). [noTargets]: a server
+   * from before the slots and the snow (400 to a rule on a spot or an area).
    */
   private class Site {
     val calls = mutableListOf<String>()
@@ -53,6 +59,7 @@ class BellsTest {
     var rules: String? = null
     var full = false
     var old = false
+    var noTargets = false
     private var made = 0
 
     suspend fun send(method: String, url: String, secret: String?, body: String?): Answer {
@@ -71,6 +78,7 @@ class BellsTest {
         path == "/account/app/alerts" && old -> Answer(404, "")
         secret == null || secret != this.secret -> Answer(401, """{"message":"Unknown device"}""")
         path == "/account/app/alerts" -> {
+          if (method == "PUT" && noTargets && body?.contains("\"target\"") == true) return Answer(400, """{"message":"Bad request (rules)"}""")
           if (method == "PUT") rules = body
           Answer(200, listing(rules))
         }
@@ -97,19 +105,26 @@ class BellsTest {
             buildJsonArray {
               list.forEach { r ->
                 r as JsonObject
+                // A rule on a spot or an area: its point and name are the target's, its lead time the column's default.
+                val target = r["target"] as? JsonObject
                 add(
                   buildJsonObject {
                     put("kind", r["kind"]!!.jsonPrimitive.content)
                     put(
                       "place",
                       buildJsonObject {
-                        put("name", "?")
-                        put("lat", round2(r["lat"]!!.jsonPrimitive.double))
-                        put("lon", round2(r["lon"]!!.jsonPrimitive.double))
+                        put("name", target?.get("name")?.jsonPrimitive?.content ?: "?")
+                        put("lat", if (target != null) target["lat"]!!.jsonPrimitive.double else round2(r["lat"]!!.jsonPrimitive.double))
+                        put("lon", if (target != null) target["lon"]!!.jsonPrimitive.double else round2(r["lon"]!!.jsonPrimitive.double))
                       },
                     )
-                    put("leadMinutes", r["leadMinutes"]!!.jsonPrimitive.int)
+                    put("leadMinutes", r["leadMinutes"]?.jsonPrimitive?.int ?: 15)
                     put("state", "waiting")
+                    target?.let { put("target", it["id"]!!.jsonPrimitive.content) }
+                    r["activity"]?.let { put("activity", it) }
+                    r["evening"]?.let { put("evening", it) }
+                    r["morning"]?.let { put("morning", it) }
+                    r["thresholdCm"]?.let { put("thresholdCm", it) }
                   }
                 )
               }
@@ -318,6 +333,104 @@ class BellsTest {
     assertNull(list.rules[0].lastSentUtc)
     assertEquals("quiet", list.history.single().outcome)
     assertNull(Bells.alerts("not json"))
+  }
+
+  private val hossegor = AlertTarget("soorts-hossegor-plage-sud-point-d-or", "Plage Sud (Point d'Or)", 43.6601, -1.4448)
+  private val cauterets = AlertTarget("ski-cauterets-e610", "Cauterets", 42.8897, -0.1146)
+  private val surf = SlotAlert(hossegor, "surf")
+  private val snow = SnowAlert(cauterets, 20, topM = 2420)
+
+  @Test
+  fun `a slot and the snow go as rules on their spot and area, those switched off do not`() {
+    val c = Choices(listOf(lorient), 0).slot(surf.key, surf.copy(evening = false)).snow(snow.key, snow)
+    val rules = ((Json.parseToJsonElement(Bells.rules(c)) as JsonObject)["rules"] as JsonArray).map { it as JsonObject }
+    assertEquals(listOf("activity_slot", "fresh_snow"), rules.map { it["kind"]!!.jsonPrimitive.content })
+    val slot = rules[0]
+    assertEquals("soorts-hossegor-plage-sud-point-d-or", (slot["target"] as JsonObject)["id"]!!.jsonPrimitive.content)
+    assertEquals("Plage Sud (Point d'Or)", (slot["target"] as JsonObject)["name"]!!.jsonPrimitive.content)
+    assertEquals(43.6601, (slot["target"] as JsonObject)["lat"]!!.jsonPrimitive.double, 1e-9)
+    assertEquals("surf", slot["activity"]!!.jsonPrimitive.content)
+    assertFalse(slot["evening"]!!.jsonPrimitive.boolean)
+    assertTrue(slot["morning"]!!.jsonPrimitive.boolean)
+    assertEquals(20, rules[1]["thresholdCm"]!!.jsonPrimitive.int)
+    // Switched off: kept on the phone, not sent; nothing left, the server need not know the phone.
+    val off = c.slot(surf.key, surf.copy(on = false)).snow(snow.key, snow.copy(on = false))
+    assertEquals(0, ((Json.parseToJsonElement(Bells.rules(off)) as JsonObject)["rules"] as JsonArray).size)
+    assertFalse(off.needsServer)
+    assertTrue(off.anyAlert)
+    assertEquals(2, c.alertsOn)
+  }
+
+  @Test
+  fun `a slot alone registers the phone with no place, its rule comes back with its state, and it goes with the phone`() = runTest {
+    val prefs = Memory()
+    val site = Site()
+    val c = Choices(listOf(lorient), 0).slot(surf.key, surf)
+    val state = sync(prefs, site).sync(c, "Europe/Paris") as BellState.On
+    assertEquals(listOf("POST /account/app/device", "PUT /account/app/alerts"), site.calls)
+    assertEquals(0, ((Json.parseToJsonElement(site.body!!) as JsonObject)["places"] as JsonArray).size)
+    val list = (state.rain as RainSync.Told).list
+    val rule = Bells.ruleOf(list, surf)!!
+    assertEquals("waiting", rule.state)
+    assertEquals("soorts-hossegor-plage-sud-point-d-or", rule.target)
+    assertEquals(true, rule.evening)
+    assertNull(Bells.ruleOf(list, surf.copy(activity = "kite")))
+    assertNull(Bells.ruleOf(list, snow))
+
+    // The snow too, then the slot removed: the snow alone stays on the server.
+    val both = c.snow(snow.key, snow)
+    val told = (sync(prefs, site).sync(both, null) as BellState.On).rain as RainSync.Told
+    assertEquals(20, Bells.ruleOf(told.list, snow)!!.thresholdCm)
+    val left = (sync(prefs, site).sync(both.slot(surf.key, null), null) as BellState.On).rain as RainSync.Told
+    assertEquals(listOf("fresh_snow"), left.list.rules.map { it.kind })
+
+    // Nothing left: the server forgets the phone.
+    assertEquals(BellState.Off, sync(prefs, site).sync(both.slot(surf.key, null).snow(snow.key, null), null))
+    assertEquals("DELETE /account/app/device", site.calls.last())
+  }
+
+  @Test
+  fun `a server from before the slots takes the rain alone and says why the others wait`() = runTest {
+    val prefs = Memory()
+    val site = Site().apply { noTargets = true }
+    val c = Choices(listOf(lorient), 0).rain(0, RainAlert()).slot(surf.key, surf)
+    val rain = (sync(prefs, site).sync(c, null) as BellState.On).rain as RainSync.Told
+    assertEquals(BellSync.TARGETS_NOT_YET, rain.note)
+    assertEquals(listOf("rain_soon"), rain.list.rules.map { it.kind })
+    assertEquals(listOf("POST /account/app/device", "PUT /account/app/alerts", "PUT /account/app/alerts"), site.calls)
+  }
+
+  @Test
+  fun `the listing of the server reads the slots and the snow, and what they told`() {
+    val list =
+      Bells.alerts(
+        """{"rules":[{"kind":"activity_slot","place":{"name":"Plage Sud","lat":43.6601,"lon":-1.4448},"leadMinutes":15,""" +
+          """"state":"on","checkedUtc":1796026500,"readUtc":1796026200,"lastSentUtc":null,"target":"soorts-hossegor-plage-sud-point-d-or",""" +
+          """"activity":"surf","evening":true,"morning":false,"thresholdCm":null}],""" +
+          """"history":[{"kind":"fresh_snow","place":"Cauterets","activity":null,"eventUtc":1796090000,"endUtc":null,"amount":22,""" +
+          """"toldUtc":1796026500,"outcome":"sent","source":"meteofrance","readUtc":1796026200}]}"""
+      )!!
+    val rule = list.rules.single()
+    assertEquals("surf", rule.activity)
+    assertEquals(false, rule.morning)
+    assertNull(rule.thresholdCm)
+    assertEquals(rule, Bells.ruleOf(list, surf))
+    val told = list.history.single()
+    assertEquals(22.0, told.amount!!, 1e-9)
+    assertNull(told.endUtc)
+  }
+
+  @Test
+  fun `a notification of a slot or of the snow names the place that shows its spot or its area`() {
+    val hossegorPlace = FollowedPlace(Place("Hossegor", 43.66, -1.43), listOf("other", hossegor.id))
+    val luz = FollowedPlace(Place("Luz-Saint-Sauveur", 42.873, -0.0028), emptyList())
+    val c = Choices(listOf(lorient, hossegorPlace, luz), 0).snow(snow.key, snow)
+    assertSame(hossegorPlace, Bells.slotPlaceOf(c, hossegor.id))
+    assertNull(Bells.slotPlaceOf(c, "unknown"))
+    // Cauterets is 9 km from Luz: its Pistes tab shows it; farther than 15 km, none does.
+    assertSame(luz, Bells.snowPlaceOf(c, cauterets.id, 15.0))
+    assertNull(Bells.snowPlaceOf(c, cauterets.id, 5.0))
+    assertNull(Bells.snowPlaceOf(c.snow(snow.key, null), cauterets.id, 15.0))
   }
 
   private companion object {

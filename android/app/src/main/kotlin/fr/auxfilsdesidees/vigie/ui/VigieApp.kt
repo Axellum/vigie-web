@@ -126,10 +126,18 @@ fun VigieApp(
       viewModel.detailsShown()
     }
   }
+  // A notification of a slot or of the snow: the fourth tab, where the Mer page shows the spot and the Pistes page the area.
+  val seaAsked by viewModel.seaAsked.collectAsStateWithLifecycle()
+  LaunchedEffect(seaAsked) {
+    if (seaAsked) {
+      shown = Tab.Sea.ordinal
+      viewModel.seaShown()
+    }
+  }
   val context = LocalContext.current
   val canNotify = remember { VigieNotifications.available(context) }
   var rainSheet by remember { mutableStateOf<RainAsk?>(null) }
-  val bell = if (canNotify) HeadBellLink(app.choices.rainy.size, onAlerts) else null
+  val bell = if (canNotify) HeadBellLink(app.choices.alertsOn, onAlerts) else null
   val openRain: ((String) -> Unit)? = if (canNotify) ({ key -> rainSheet = RainAsk.Of(key) }) else null
   CompositionLocalProvider(LocalOpenMap provides onMap, LocalHeadBell provides bell, LocalOpenRain provides openRain) {
     Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
@@ -137,7 +145,7 @@ fun VigieApp(
   rainSheet?.let { RainAlertSheet(viewModel, it) { rainSheet = null } }
 }
 
-/** The bell of the head of the card: how many rain alerts are on, and « Mes alertes ». */
+/** The bell of the head of the card: how many alerts are on (rain, slots, snow), and « Mes alertes ». */
 private class HeadBellLink(val on: Int, val open: () -> Unit)
 
 /** The bell of the head, on every tab; null without notifications. */
@@ -497,6 +505,15 @@ private fun SeaTab(
     return
   }
   var shown by rememberSaveable(place.key) { mutableIntStateOf(0) }
+  // The spot a notification of a slot named, once.
+  val askedSpot by sea.askedSpot.collectAsStateWithLifecycle()
+  LaunchedEffect(askedSpot, ids) {
+    val k = ids.indexOf(askedSpot)
+    if (k >= 0) {
+      shown = k
+      sea.spotShown()
+    }
+  }
   val i = shown.coerceIn(0, ids.lastIndex)
   val id = ids[i]
   val beaches by sea.beaches.collectAsStateWithLifecycle()

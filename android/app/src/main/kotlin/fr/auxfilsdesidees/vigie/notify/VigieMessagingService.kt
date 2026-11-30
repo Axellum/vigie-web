@@ -14,7 +14,7 @@ class VigieMessagingService : FirebaseMessagingService() {
   override fun onNewToken(token: String) {
     VigieNotifications.remember(this, token)
     // A new token: the server of the bells and the rain alerts must send to it from now on.
-    if (AppData.places(this).load().sent.isNotEmpty()) PhoneBells.later(this)
+    if (AppData.places(this).load().needsServer) PhoneBells.later(this)
     // And the account the phone is linked to, if it is.
     if (PhoneAccount.linked(this)) PhoneAccount.later(this)
   }
@@ -30,6 +30,8 @@ class VigieMessagingService : FirebaseMessagingService() {
       message.data[VigieNotifications.EXTRA_TAG],
       message.data[VigieNotifications.EXTRA_POINT],
       message.data[VigieNotifications.EXTRA_KIND],
+      message.data[VigieNotifications.EXTRA_TARGET],
+      message.data[VigieNotifications.EXTRA_ACTIVITY],
     )
   }
 }

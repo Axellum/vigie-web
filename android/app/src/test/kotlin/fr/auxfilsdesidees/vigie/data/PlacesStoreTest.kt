@@ -46,6 +46,40 @@ class PlacesStoreTest {
   }
 
   @Test
+  fun `the alerts on a spot and on an area are kept with their settings, and one that does not read is dropped`() {
+    val spot = AlertTarget("plouharnel-la-grande-plage", "La Grande Plage", 47.58, -3.13)
+    val area = AlertTarget("ski-cauterets-e610", "Cauterets", 42.8897, -0.1146)
+    val kv = Memory()
+    val choices =
+      Choices(listOf(lorient), 0)
+        .slot(SlotAlert.slotKey(spot.id, "surf"), SlotAlert(spot, "surf", evening = false))
+        .slot(SlotAlert.slotKey(spot.id, "boat"), SlotAlert(spot, "boat", on = false))
+        .snow(SnowAlert.snowKey(area.id), SnowAlert(area, 30, topM = 2420))
+    PlacesStore(kv).save(choices)
+    assertEquals(choices, PlacesStore(kv).load())
+    // A text from before the alerts on spots reads with none; a slot without a target or with no round is dropped or mended.
+    assertEquals(emptyList<SlotAlert>(), PlacesStore.decode("""{"current":0,"places":[]}""")!!.slots)
+    val text = """{"current":0,"places":[],"slots":[{"activity":"surf"},{"target":{"id":"a","lat":1,"lon":2},"activity":"kite",""" +
+      """"evening":false,"morning":false}],"snows":[{"target":{"id":"b","name":"B","lat":1,"lon":2},"cm":12}]}"""
+    val read = PlacesStore.decode(text)!!
+    assertEquals(listOf(SlotAlert(AlertTarget("a", "a", 1.0, 2.0), "kite", evening = true, morning = false)), read.slots)
+    assertEquals(15, read.snows.single().thresholdCm)
+  }
+
+  @Test
+  fun `an alert on a spot needs a round, replaces the one of the same spot and activity, and goes when removed`() {
+    val spot = AlertTarget("plouharnel-la-grande-plage", "La Grande Plage", 47.58, -3.13)
+    val surf = SlotAlert(spot, "surf")
+    val c = Choices(listOf(lorient), 0).slot(surf.key, surf)
+    assertEquals(c, c.slot(surf.key, surf.copy(evening = false, morning = false)))
+    assertEquals(listOf(surf.copy(morning = false)), c.slot(surf.key, surf.copy(morning = false)).slots)
+    assertEquals(2, c.slot("x", SlotAlert(spot, "kite")).slots.size)
+    assertEquals(emptyList<SlotAlert>(), c.slot(surf.key, null).slots)
+    assertEquals(1, c.alertsOn)
+    assertEquals(0, c.slot(surf.key, surf.copy(on = false)).alertsOn)
+  }
+
+  @Test
   fun `nothing saved or an unreadable text reads as no choice`() {
     assertEquals(Choices.EMPTY, PlacesStore(Memory()).load())
     val kv = Memory().apply { map["followed_places"] = "{not json" }

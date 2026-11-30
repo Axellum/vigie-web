@@ -23,9 +23,16 @@ interface KeyValue {
 /**
  * What the user chose: the followed places in their order, and the one shown last ([current]). Every change returns a new
  * value; the spot lists never hold the same spot twice, and the first spot of a place is the one drawn in the frise.
- * [travel] = the journeys of the place « Ici » ([Travel]).
+ * [travel] = the journeys of the place « Ici » ([Travel]). [slots] and [snows] = the alerts on a spot (a good slot of an
+ * activity) and on a ski area (fresh snow), in the order they were made; they belong to no place.
  */
-data class Choices(val places: List<FollowedPlace>, val current: Int, val travel: Travel = Travel.NONE) {
+data class Choices(
+  val places: List<FollowedPlace>,
+  val current: Int,
+  val travel: Travel = Travel.NONE,
+  val slots: List<SlotAlert> = emptyList(),
+  val snows: List<SnowAlert> = emptyList(),
+) {
   val currentPlace: FollowedPlace?
     get() = places.getOrNull(current)
 
@@ -78,6 +85,58 @@ data class Choices(val places: List<FollowedPlace>, val current: Int, val travel
   /** The places whose rain alert is on: the server watches their rain. */
   val rainy: List<FollowedPlace>
     get() = places.filter { it.rain?.on == true && !it.place.here }
+
+  /**
+   * The slot alert [key] ([SlotAlert.key]) becomes [alert] (null: removed); a new one goes at the end. At least one of the two
+   * rounds: an alert with neither is kept as it was.
+   */
+  fun slot(key: String, alert: SlotAlert?): Choices {
+    if (alert != null && !(alert.evening || alert.morning)) return this
+    val at = slots.indexOfFirst { it.key == key }
+    val next =
+      when {
+        alert == null -> slots.filter { it.key != key }
+        at < 0 -> slots.filter { it.key != alert.key } + alert
+        else -> slots.mapIndexed { k, s -> if (k == at) alert else s }.distinctBy { it.key }
+      }
+    return copy(slots = next)
+  }
+
+  /** The snow alert [key] ([SnowAlert.key]) becomes [alert] (null: removed), its threshold one the server takes. */
+  fun snow(key: String, alert: SnowAlert?): Choices {
+    val fixed = alert?.copy(thresholdCm = SnowAlert.cm(alert.thresholdCm))
+    val at = snows.indexOfFirst { it.key == key }
+    val next =
+      when {
+        fixed == null -> snows.filter { it.key != key }
+        at < 0 -> snows.filter { it.key != fixed.key } + fixed
+        else -> snows.mapIndexed { k, s -> if (k == at) fixed else s }.distinctBy { it.key }
+      }
+    return copy(snows = next)
+  }
+
+  /** The alerts on a spot or an area switched on: the server watches them. */
+  val slotsOn: List<SlotAlert>
+    get() = slots.filter { it.on }
+
+  val snowsOn: List<SnowAlert>
+    get() = snows.filter { it.on }
+
+  /** Every alert of « Mes alertes », switched on or not. */
+  val anyAlert: Boolean
+    get() = alerted.isNotEmpty() || slots.isNotEmpty() || snows.isNotEmpty()
+
+  /** The alerts switched on, of every kind: the number on the bell of the card. */
+  val alertsOn: Int
+    get() = rainy.size + slotsOn.size + snowsOn.size
+
+  /** The rules the server is sent (`PUT /account/app/alerts`): none, nothing to send. */
+  val ruled: Boolean
+    get() = rainy.isNotEmpty() || slotsOn.isNotEmpty() || snowsOn.isNotEmpty()
+
+  /** The server must know this phone: a place to tell (a bell, a rain alert on) or an alert on a spot or an area. */
+  val needsServer: Boolean
+    get() = sent.isNotEmpty() || slotsOn.isNotEmpty() || snowsOn.isNotEmpty()
 
   /** The places the server is told about: those with a bell or a rain alert on, in their order. */
   val sent: List<FollowedPlace>
@@ -201,8 +260,82 @@ class PlacesStore(private val kv: KeyValue) {
             },
           )
           if (c.travel != Travel.NONE) put("travel", travel(c.travel))
+          if (c.slots.isNotEmpty()) {
+            put(
+              "slots",
+              buildJsonArray {
+                c.slots.forEach { a ->
+                  add(
+                    buildJsonObject {
+                      put("target", target(a.target))
+                      put("activity", a.activity)
+                      if (!a.evening) put("evening", false)
+                      if (!a.morning) put("morning", false)
+                      if (!a.on) put("on", false)
+                    }
+                  )
+                }
+              },
+            )
+          }
+          if (c.snows.isNotEmpty()) {
+            put(
+              "snows",
+              buildJsonArray {
+                c.snows.forEach { a ->
+                  add(
+                    buildJsonObject {
+                      put("target", target(a.target))
+                      put("cm", a.thresholdCm)
+                      a.topM?.let { put("top", it) }
+                      if (!a.on) put("on", false)
+                    }
+                  )
+                }
+              },
+            )
+          }
         }
         .toString()
+
+    private fun target(t: AlertTarget): JsonObject = buildJsonObject {
+      put("id", t.id)
+      put("name", t.name)
+      put("lat", t.lat)
+      put("lon", t.lon)
+    }
+
+    private fun target(o: JsonObject?): AlertTarget? {
+      o ?: return null
+      val id = (o["id"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+      val lat = (o["lat"] as? JsonPrimitive)?.doubleOrNull ?: return null
+      val lon = (o["lon"] as? JsonPrimitive)?.doubleOrNull ?: return null
+      return AlertTarget(id, (o["name"] as? JsonPrimitive)?.contentOrNull ?: id, lat, lon)
+    }
+
+    private fun flag(o: JsonObject, k: String) = (o[k] as? JsonPrimitive)?.booleanOrNull != false
+
+    /** The alerts on the spots read back; one that does not read is dropped, never the others. */
+    private fun slots(a: JsonArray?): List<SlotAlert> =
+      a.orEmpty()
+        .mapNotNull { e ->
+          val o = e as? JsonObject ?: return@mapNotNull null
+          val target = target(o["target"] as? JsonObject) ?: return@mapNotNull null
+          val activity = (o["activity"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+          val evening = flag(o, "evening")
+          val morning = flag(o, "morning")
+          SlotAlert(target, activity, evening || !morning, morning, flag(o, "on"))
+        }
+        .distinctBy { it.key }
+
+    private fun snows(a: JsonArray?): List<SnowAlert> =
+      a.orEmpty()
+        .mapNotNull { e ->
+          val o = e as? JsonObject ?: return@mapNotNull null
+          val target = target(o["target"] as? JsonObject) ?: return@mapNotNull null
+          SnowAlert(target, SnowAlert.cm((o["cm"] as? JsonPrimitive)?.intOrNull), (o["top"] as? JsonPrimitive)?.intOrNull, flag(o, "on"))
+        }
+        .distinctBy { it.key }
 
     private fun mark(m: Mark): JsonObject = buildJsonObject {
       put("territory", m.territory)
@@ -267,7 +400,13 @@ class PlacesStore(private val kv: KeyValue) {
           }
         val current = root["current"]?.jsonPrimitive?.intOrNull ?: 0
         val travel = if (hereSeen) travel(root["travel"] as? JsonObject) else Travel.NONE
-        Choices(places, current.coerceIn(0, (places.size - 1).coerceAtLeast(0)), travel)
+        Choices(
+          places,
+          current.coerceIn(0, (places.size - 1).coerceAtLeast(0)),
+          travel,
+          slots(root["slots"] as? JsonArray),
+          snows(root["snows"] as? JsonArray),
+        )
       } catch (err: IllegalArgumentException) {
         null
       }

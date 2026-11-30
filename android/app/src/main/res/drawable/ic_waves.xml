@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two waves: an alert of a slot at a spot, in « Mes alertes » (lot 4 of the plan of the alerts). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M3,9.5 Q6,6.5 9,9.5 T15,9.5 T21,9.5 M3,15.5 Q6,12.5 9,15.5 T15,15.5 T21,15.5"
+        android:strokeWidth="2"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

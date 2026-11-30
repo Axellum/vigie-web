@@ -163,6 +163,16 @@ private fun SkiPage(
         fun point(name: String): PointNow? = reads[name].of<PointNow>()
         var selected by rememberSaveable(place.pointKey) { mutableStateOf<String?>(null) }
         var listOpen by rememberSaveable(place.pointKey) { mutableStateOf(false) }
+        // The area a notification of fresh snow named, once.
+        val askedArea by nearby.askedArea.collectAsStateWithLifecycle()
+        LaunchedEffect(askedArea, areas) {
+          val asked = askedArea ?: return@LaunchedEffect
+          if (areas.any { it.id == asked }) {
+            selected = asked
+            listOpen = false
+            nearby.areaShown()
+          }
+        }
         val keptHere = kept.mapNotNull { id -> areas.firstOrNull { it.id == id } }
         val first = keptHere.ifEmpty { listOf(areas.first()) }
         val next = areas.firstOrNull { it !in first }
