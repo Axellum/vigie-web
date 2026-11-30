@@ -25,6 +25,19 @@ class SeaViewModel(private val reader: BeachReader, private val clock: () -> Lon
   private val jobs = mutableMapOf<String, Job>()
 
   /** Shows [spotId]: its copy, then a new read when the beach was read more than [maxAgeS] seconds ago. */
+  private val _askedSpot = MutableStateFlow<String?>(null)
+
+  /** The spot a notification of a slot named: the Mer tab shows it once, then [spotShown]. */
+  val askedSpot: StateFlow<String?> = _askedSpot.asStateFlow()
+
+  fun askSpot(id: String) {
+    _askedSpot.value = id
+  }
+
+  fun spotShown() {
+    _askedSpot.value = null
+  }
+
   fun ask(spotId: String, maxAgeS: Long) {
     if (jobs[spotId]?.isActive == true) return
     jobs[spotId] = viewModelScope.launch {

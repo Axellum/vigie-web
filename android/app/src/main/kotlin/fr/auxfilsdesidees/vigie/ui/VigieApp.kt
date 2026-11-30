@@ -126,18 +126,29 @@ fun VigieApp(
       viewModel.detailsShown()
     }
   }
+  // A notification of a slot or of the snow: the fourth tab, where the Mer page shows the spot and the Pistes page the area.
+  val seaAsked by viewModel.seaAsked.collectAsStateWithLifecycle()
+  LaunchedEffect(seaAsked) {
+    if (seaAsked) {
+      shown = Tab.Sea.ordinal
+      viewModel.seaShown()
+    }
+  }
   val context = LocalContext.current
   val canNotify = remember { VigieNotifications.available(context) }
   var rainSheet by remember { mutableStateOf<RainAsk?>(null) }
-  val bell = if (canNotify) HeadBellLink(app.choices.rainy.size, onAlerts) else null
+  val bell = if (canNotify) HeadBellLink(app.choices.alertsOn, onAlerts) else null
   val openRain: ((String) -> Unit)? = if (canNotify) ({ key -> rainSheet = RainAsk.Of(key) }) else null
-  CompositionLocalProvider(LocalOpenMap provides onMap, LocalHeadBell provides bell, LocalOpenRain provides openRain) {
+  var spotSheet by remember { mutableStateOf<SpotAsk?>(null) }
+  val spots = if (canNotify) SpotAlertLink(app.choices) { spotSheet = it } else null
+  CompositionLocalProvider(LocalOpenMap provides onMap, LocalHeadBell provides bell, LocalOpenRain provides openRain, LocalSpotAlerts provides spots) {
     Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
   }
   rainSheet?.let { RainAlertSheet(viewModel, it) { rainSheet = null } }
+  spotSheet?.let { SpotAlertSheet(viewModel, it) { spotSheet = null } }
 }
 
-/** The bell of the head of the card: how many rain alerts are on, and « Mes alertes ». */
+/** The bell of the head of the card: how many alerts are on (rain, slots, snow), and « Mes alertes ». */
 private class HeadBellLink(val on: Int, val open: () -> Unit)
 
 /** The bell of the head, on every tab; null without notifications. */
@@ -497,6 +508,15 @@ private fun SeaTab(
     return
   }
   var shown by rememberSaveable(place.key) { mutableIntStateOf(0) }
+  // The spot a notification of a slot named, once.
+  val askedSpot by sea.askedSpot.collectAsStateWithLifecycle()
+  LaunchedEffect(askedSpot, ids) {
+    val k = ids.indexOf(askedSpot)
+    if (k >= 0) {
+      shown = k
+      sea.spotShown()
+    }
+  }
   val i = shown.coerceIn(0, ids.lastIndex)
   val id = ids[i]
   val beaches by sea.beaches.collectAsStateWithLifecycle()
@@ -514,6 +534,9 @@ private fun SeaTab(
     }
   val old = b.beach?.takeIf { b.failed && now - it.readUtc >= Words.OLD_READ_S }
   val note = old?.let { stringResource(R.string.sea_old, Words.readTime(it.readUtc, now, snap.point.utcOffsetS)) }
+  // E2: a bell at the end of each activity line, to be told of its good slots here.
+  val link = LocalSpotAlerts.current
+  val bells = b.beach?.let { beach -> link?.let { slotBells(it, beach, names[i]) } }
   CardHead(state, tab, onTab, null, onSettings, onWarnings) {
     SeaBoardView(
       tabs = names.mapIndexed { j, n -> SeaBoard.shortName(n) ?: SeaBoard.beachN(j) },
@@ -525,6 +548,7 @@ private fun SeaTab(
       note = note,
       now = now,
       offsetS = snap.point.utcOffsetS,
+      bells = bells,
     )
   }
   AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), onSettings)

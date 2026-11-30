@@ -58,10 +58,10 @@ object PhoneBells {
   suspend fun run(context: Context, retry: Boolean = true): BellState {
     val choices = AppData.places(context).load()
     // The categories exist before the first message: Android files a message of an unknown category elsewhere.
-    if (choices.sent.isNotEmpty() && VigieNotifications.available(context)) VigieNotifications.makeChannels(context)
+    if (choices.needsServer && VigieNotifications.available(context)) VigieNotifications.makeChannels(context)
     val state =
       try {
-        if (choices.sent.isNotEmpty() && !VigieNotifications.available(context)) BellState.Failed(NO_FIREBASE)
+        if (choices.needsServer && !VigieNotifications.available(context)) BellState.Failed(NO_FIREBASE)
         else sync(context).sync(choices, TimeZone.getDefault().id)
       } catch (err: CancellationException) {
         throw err

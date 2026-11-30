@@ -293,6 +293,18 @@ const answer = (req, res) => {
 		);
 		return;
 	}
+	// The fresh snow of the ski areas of the alerts (`/v1/ski/snowfall`, ADR 0074 of the API): the answer made by the API's own
+	// code, its times moved to look read now (Cauterets: 22 cm in the next 48 hours; Tignes: unknown).
+	if (url.pathname === '/v1/ski/snowfall') {
+		const snow = read('ski-snowfall.json');
+		const now = Math.floor(Date.now() / 1000);
+		const shifted = moved(snow, now - snow.generated_utc);
+		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' });
+		res.end(
+			JSON.stringify({ ...shifted, generated_at: new Date(now * 1000).toISOString().slice(0, 19) + 'Z' })
+		);
+		return;
+	}
 	// The weather of the towns of the home map: the recorded point for every place, moved by whole days to look read today (its hours
 	// from the current one on), a little warmer or colder from a place to the next; the second place gets rain within the hour and
 	// the third a strong wind, so that the pills show their drop and their arrow.

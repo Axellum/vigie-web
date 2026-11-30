@@ -83,10 +83,19 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
   val asked by placeAsked.collectAsStateWithLifecycle()
   LaunchedEffect(asked) {
     val place = asked ?: return@LaunchedEffect
-    viewModel.show(place.key)
+    place.key?.let(viewModel::show)
     while (backStack.size > 1) backStack.removeLastOrNull()
     if (place.warnings) backStack.add(WarningsPage)
     if (place.rain) viewModel.askDetails()
+    place.spot?.let {
+      sea.askSpot(it)
+      viewModel.askSea()
+    }
+    place.area?.let {
+      nearby.askArea(it)
+      viewModel.askSea()
+    }
+    if (place.alerts) backStack.add(AlertsPage)
     placeAsked.value = null
   }
 
@@ -112,7 +121,7 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
         entry<Settings> { SettingsScreen(viewModel) { backStack.removeLastOrNull() } }
         entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
         entry<MapPage> { SeaMapScreen(seaMap, viewModel) { backStack.removeLastOrNull() } }
-        entry<AlertsPage> { AlertsScreen(viewModel) { backStack.removeLastOrNull() } }
+        entry<AlertsPage> { AlertsScreen(viewModel, nearby) { backStack.removeLastOrNull() } }
       },
   )
 }

@@ -300,6 +300,11 @@ describe('a run', () => {
 				kind: 'rain_soon',
 				place: { name: 'Lorient', lat: 47.75, lon: -3.37 },
 				leadMinutes: 15,
+				target: null,
+				activity: null,
+				evening: null,
+				morning: null,
+				thresholdCm: null,
 				state: 'on',
 				checkedUtc: clock - 5 * MIN,
 				readUtc: clock - 5 * MIN,
@@ -310,7 +315,10 @@ describe('a run', () => {
 			{
 				kind: 'rain_soon',
 				place: 'Lorient',
+				activity: null,
 				eventUtc: T + 50 * MIN,
+				endUtc: null,
+				amount: null,
 				toldUtc: T + 40 * MIN,
 				outcome: 'sent',
 				source: 'meteofrance_piaf',
@@ -589,6 +597,7 @@ describe('the way back of 011', () => {
 	it('drops the rules and what they told, keeps the devices and their zones, and the migration applies again', async () => {
 		const d = await device([lorient]);
 		await setDeviceRules(sql, d.id, rules(lorient));
+		await sql.unsafe(read('down', '012_spot_alerts.down.sql'));
 		await sql.unsafe(read('down', '011_alert_rules.down.sql'));
 		expect(
 			await sql`select 1 from information_schema.tables where table_name in ('alert_rules', 'alert_events')`
@@ -597,6 +606,8 @@ describe('the way back of 011', () => {
 		expect(await sql`select 1 from zones where device_id = ${d.id}`).toHaveLength(1);
 		await sql.unsafe(read('011_alert_rules.sql'));
 		await sql.unsafe("insert into schema_migrations (id) values ('011_alert_rules')");
+		await sql.unsafe(read('012_spot_alerts.sql'));
+		await sql.unsafe("insert into schema_migrations (id) values ('012_spot_alerts')");
 		expect(await sql`select 1 from alert_rules`).toHaveLength(0);
 	});
 });

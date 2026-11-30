@@ -130,12 +130,14 @@ export async function exportUser(sql: Sql, userId: string): Promise<Record<strin
 		})),
 		zone_alerts: alerts,
 		alert_rules: await sql`
-			select r.kind, z.name as zone, r.lead_minutes, r.created_at, r.checked_at, r.status, r.read_at, r.dry_since,
-				r.last_event_utc, r.last_sent_at
-			from alert_rules r join zones z on z.id = r.zone_id where r.user_id = ${userId} order by r.created_at`,
+			select r.kind, z.name as zone, r.target_id, r.target_name, r.activity, r.evening, r.morning, r.threshold_cm,
+				r.lead_minutes, r.created_at, r.checked_at, r.status, r.read_at, r.dry_since, r.last_event_utc, r.last_round_at,
+				r.last_sent_at
+			from alert_rules r left join zones z on z.id = r.zone_id where r.user_id = ${userId} order by r.created_at`,
 		alert_events: await sql`
-			select e.kind, z.name as zone, e.event_utc, e.source, e.read_utc, e.max_mm_h, e.told_at, e.outcome
-			from alert_events e join alert_rules r on r.id = e.rule_id join zones z on z.id = r.zone_id
+			select e.kind, coalesce(z.name, r.target_name) as zone, e.event_utc, e.event_end_utc, e.amount, e.source,
+				e.read_utc, e.max_mm_h, e.told_at, e.outcome
+			from alert_events e join alert_rules r on r.id = e.rule_id left join zones z on z.id = r.zone_id
 			where e.user_id = ${userId} order by e.told_at`
 	};
 }

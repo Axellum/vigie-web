@@ -1,0 +1,79 @@
+{
+	"status": "ok",
+	"generated_utc": 1796059340,
+	"generated_at": "2026-11-30T17:22:20Z",
+	"stale": false,
+	"hours": 48,
+	"count": 4,
+	"read_count": 4,
+	"areas": [
+		{
+			"id": "ski-cauterets-e610",
+			"name": "Cauterets",
+			"lat": 42.8825,
+			"lon": -0.1644,
+			"elevation_m": 2420,
+			"source": "meteofrance",
+			"read_utc": 1796059340,
+			"from_utc": 1796058000,
+			"snowfall_24h_cm": 15.4,
+			"snowfall_48h_cm": 22.0,
+			"snow_from_utc": 1796097600,
+			"snow_until_utc": 1796166000
+		},
+		{
+			"id": "ski-luz-ardiden-0b20",
+			"name": "Luz Ardiden",
+			"lat": 42.8804,
+			"lon": -0.0676,
+			"elevation_m": 2485,
+			"source": "meteofrance",
+			"read_utc": 1796059340,
+			"from_utc": 1796058000,
+			"snowfall_24h_cm": 6.0,
+			"snowfall_48h_cm": 6.0,
+			"snow_from_utc": 1796097600,
+			"snow_until_utc": 1796137200
+		},
+		{
+			"id": "ski-tignes-val-d-isere-7747",
+			"name": "Tignes - Val d'Isère",
+			"lat": 45.458,
+			"lon": 6.9188,
+			"elevation_m": 3446,
+			"source": "meteofrance",
+			"read_utc": 1796059340,
+			"from_utc": 1796058000,
+			"snowfall_24h_cm": null,
+			"snowfall_48h_cm": null,
+			"snow_from_utc": null,
+			"snow_until_utc": null
+		},
+		{
+			"id": "ski-font-romeu-pyrenees-2000-3859",
+			"name": "Font-Romeu Pyrénées 2000",
+			"lat": 42.5316,
+			"lon": 2.0202,
+			"elevation_m": 2216,
+			"source": "meteofrance",
+			"read_utc": 1796059340,
+			"from_utc": 1796058000,
+			"snowfall_24h_cm": 0.0,
+			"snowfall_48h_cm": 0.0,
+			"snow_from_utc": null,
+			"snow_until_utc": null
+		}
+	],
+	"sources": {
+		"meteofrance": "Source: Météo-France, modèles AROME et ARPEGE (https://portail-api.meteofrance.fr), through an Open-Meteo server (https://open-meteo.com/) synchronised with the Météo-France models and a vigie-meteo gateway; the weather code is calculated by Open-Meteo"
+	},
+	"derived": [
+		"snowfall_24h_cm",
+		"snowfall_48h_cm",
+		"snow_from_utc",
+		"snow_until_utc",
+		"elevation_m"
+	],
+	"note": "The snowfall forecast at the top of every ski area of GET /v1/ski/areas (its highest lift station), read once an hour at the node of the weather grid it falls in: the sum of the model's snow of each hour over the next 24 and 48 hours. A model forecast, not a measure, and not a statement that an area is open or that its slopes are safe. Not for safety.",
+	"attribution": "Source: Météo-France, modèles AROME et ARPEGE (https://portail-api.meteofrance.fr), through an Open-Meteo server (https://open-meteo.com/) synchronised with the Météo-France models and a vigie-meteo gateway; the weather code is calculated by Open-Meteo | Beaches, lifts and coastline: IGN, BD TOPO, read through the Géoplateforme (data.geopf.fr) on 2026-11-28, Licence Ouverte 2.0; whether a beach is by the sea, the lifts of each ski area and its lowest and highest points worked out by Vigie | Heights of the ground at the lift stations: IGN, RGE ALTI, read through the altimetry service of the Géoplateforme (data.geopf.fr) on 2026-11-29, Licence Ouverte 2.0; the lowest and highest points of each ski area worked out by Vigie | Beaches and ski areas: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); merged with the IGN's beaches by Vigie"
+}

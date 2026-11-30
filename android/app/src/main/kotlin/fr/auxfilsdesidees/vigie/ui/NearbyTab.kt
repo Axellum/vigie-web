@@ -163,6 +163,16 @@ private fun SkiPage(
         fun point(name: String): PointNow? = reads[name].of<PointNow>()
         var selected by rememberSaveable(place.pointKey) { mutableStateOf<String?>(null) }
         var listOpen by rememberSaveable(place.pointKey) { mutableStateOf(false) }
+        // The area a notification of fresh snow named, once.
+        val askedArea by nearby.askedArea.collectAsStateWithLifecycle()
+        LaunchedEffect(askedArea, areas) {
+          val asked = askedArea ?: return@LaunchedEffect
+          if (areas.any { it.id == asked }) {
+            selected = asked
+            listOpen = false
+            nearby.areaShown()
+          }
+        }
         val keptHere = kept.mapNotNull { id -> areas.firstOrNull { it.id == id } }
         val first = keptHere.ifEmpty { listOf(areas.first()) }
         val next = areas.firstOrNull { it !in first }
@@ -187,6 +197,8 @@ private fun SkiPage(
           val topAsk = NearbyReader.height(base, a, a.topM)
           val footAsk = a.footM?.takeIf { a.topM != null && it < a.topM }?.let { NearbyReader.height(base, a, it) }
           val avAsk = NearbyReader.avalanches(base, a)
+          // F2: under the sentence of the area, to be told of its fresh snow.
+          val link = LocalSpotAlerts.current
           LaunchedEffect(a.id, again) {
             nearby.ask(topAsk, age(15 * MIN), VigieParser::point)
             footAsk?.let { nearby.ask(it, age(15 * MIN), VigieParser::point) }
@@ -202,6 +214,7 @@ private fun SkiPage(
             bulletin = reads[avAsk.first].of<AvalancheBulletin>(),
             onBulletin = { url -> runCatching { uri.openUri(url) } },
             now = now,
+            snowAlert = link?.let { snowButton(it, a) },
           )
         }
 }

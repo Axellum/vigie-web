@@ -33,6 +33,7 @@ password), `VIGIE_VAPID_PRIVATE_KEY` and the file `VIGIE_FCM_SERVICE_ACCOUNT` na
 | `VIGIE_MAX_APP_DEVICES`          | `5000`                             | The phones of the Android app that may follow places without an account (the bells, see below); at the ceiling a new one is refused (503).                                                                          |
 | `VIGIE_MATCH_INTERVAL_S`         | `120`                              | Seconds between two comparisons of the zones with the alerts in force (5 at least).                                                                                                                                 |
 | `VIGIE_RAIN_INTERVAL_S`          | `300`                              | Seconds between two readings of the rain soon for the places that have it (5 at least; `0` turns it off). See "Rain soon" below.                                                                                    |
+| `VIGIE_SPOT_ALERTS_INTERVAL_S`   | `300`                              | Seconds between two runs of the alerts on spots and ski areas (5 at least; `0` turns them off). See "Slots and fresh snow" below.                                                                                   |
 | `VIGIE_PUSH_EXTRA_HOSTS`         | –                                  | Tests only: hosts (`host:port`, comma-separated) accepted as push services besides the browsers' (the end-to-end tests' mock).                                                                                      |
 | `VIGIE_FCM_BASE_URL`             | `https://fcm.googleapis.com`       | Tests only: where the messages to the app are posted (the end-to-end tests' mock).                                                                                                                                  |
 
@@ -223,10 +224,37 @@ made 10 requests in a test). It tells:
 What a rule told is kept 30 days. Only a place saved with its point is followed, never the phone's own position.
 The app sets the rules of its places with its secret, as for `/account/app/device`:
 
-| Request                   | What it does                                                                                                                                  |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /account/app/alerts` | The rules (`waiting`, `on`, `paused`, `outside`) and what they told in 30 days.                                                               |
-| `PUT /account/app/alerts` | `{rules: [{kind: "rain_soon", lat, lon, leadMinutes?}]}`: the rules now, each on one of the places sent to `/account/app/device` (its point). |
+| Request                   | What it does                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /account/app/alerts` | The rules (`waiting`, `on`, `paused`, `outside`) and what they told in 30 days.                                                                                                                                                                                                                                                               |
+| `PUT /account/app/alerts` | `{rules: [...]}`: the rules now. `{kind: "rain_soon", lat, lon, leadMinutes?}` on one of the places sent to `/account/app/device` (its point); `{kind: "activity_slot", target: {id, name, lat, lon}, activity, evening?, morning?}` on a spot, `{kind: "fresh_snow", target: {id, name, lat, lon}, thresholdCm?}` on a ski area (see below). |
+
+### Slots and fresh snow
+
+Two more alerts that Vigie computes, on a surf spot or a ski area of the API rather than on a place
+(`src/lib/spotAlerts.ts`, `src/lib/server/spotAlerts.ts`, migration `012_spot_alerts`). The app names the spot or the area
+by the API's id, with its name and point (the spot's or the area's, never the phone's). Every
+`VIGIE_SPOT_ALERTS_INTERVAL_S` seconds (300 by default; only when notifications can be sent), the server reads, only when
+a rule needs it, the verdicts of every spot in one request (`GET /v1/activities/overview`, the site's cache shared with
+the pages, 10 minutes) and the snow of every ski area in one request (`GET /v1/ski/snowfall`, ADR 0074 of the API, kept 15
+minutes): the requests do not depend on the number of rules.
+
+- **The good slot of an activity** (`activity_slot`: surf, kite, boat or shore fishing): told in two rounds, at 19:00 for
+  the slots of the next day and at 07:00 for those of the day, Paris time; the rule says which rounds (both by default). A
+  slot is the API's best slot of the next 24 hours when its verdict is `good` and it lasts 2 hours or more (daylight hours
+  only). Once per slot: the morning does not tell again a slot of the day told the evening before. A round is done once
+  per rule; while the verdicts cannot be read it is tried again for 30 minutes, then given up.
+- **Fresh snow** (`fresh_snow`): 10, 15 (by default), 20 or 30 cm or more in the next 48 hours at the top of the area.
+  Once per snowfall: told again only after the forecast has fallen under half the threshold. Never in the quiet hours:
+  it waits for the morning.
+- Never from verdicts that are stale or more than 30 minutes old, from a spot whose official coastal warnings could not
+  be read, or from an area without a reading of the last 3 hours: the rule shows as paused. A spot or an area the API no
+  longer gives, or an activity it cannot judge there, shows as outside.
+- 6 notifications at most in 24 hours for a device or an account, the rain soon's included; one notification per device
+  or account, kind and run, with the spots or areas, "a rule of Vigie, not safety advice" or "calculated by Vigie from
+  <source>", and the time of the reading. The app gets the API's id of the spot or area to open its tab.
+
+What a rule told is kept 30 days, as for the rain soon. A device has at most 20 such rules.
 
 Until the app has a screen for it, the person who runs the site can put the rain soon on a zone (of an account or of a
 phone) in the site's container; the positions are never printed:

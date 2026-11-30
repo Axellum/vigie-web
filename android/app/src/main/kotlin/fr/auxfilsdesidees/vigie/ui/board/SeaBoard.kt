@@ -178,8 +178,11 @@ internal object SeaBoard {
   private val ACTIVITIES = mapOf("surf" to "Surf", "kite" to "Kite / wing", "boat" to "Bateau", "shore_fishing" to "Pêche à pied")
   private val VERDICT = mapOf("good" to ("Bon" to "green"), "possible" to ("Possible" to "yellow"), "poor" to ("Déconseillé" to "red"))
 
-  /** An activity's row: its name, its verdict and why, and its 24 hours from the one under way (null: night or no verdict). */
-  data class ActivityRow(val name: String, val word: String, val tone: String, val why: String?, val available: Boolean, val strip: List<String?>)
+  /**
+   * An activity's row: its name, its verdict and why, and its 24 hours from the one under way (null: night or no verdict);
+   * [id] the API's (`surf`, `kite`, `boat`, `shore_fishing`), for its slot alert.
+   */
+  data class ActivityRow(val name: String, val word: String, val tone: String, val why: String?, val available: Boolean, val strip: List<String?>, val id: String = "")
 
   fun activities(b: Beach, now: Long, offsetS: Int): List<ActivityRow> {
     val from = hourFrom(now)
@@ -198,7 +201,7 @@ internal object SeaBoard {
         }
       val byTs = a.hours.associateBy { hourOf(it.timeUtc) }
       val strip = if (a.available) List(24) { i -> byTs[from + i * 3600]?.takeIf { it.daylight != false }?.verdict?.let { VERDICT[it]?.second } } else emptyList()
-      ActivityRow(ACTIVITIES.getValue(a.id), word, tone, why?.takeIf { it.isNotEmpty() }, a.available, strip)
+      ActivityRow(ACTIVITIES.getValue(a.id), word, tone, why?.takeIf { it.isNotEmpty() }, a.available, strip, a.id)
     }
   }
 

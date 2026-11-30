@@ -33,6 +33,7 @@ serveur (secrets Podman), jamais dans le dépôt.
 | `VIGIE_MAX_APP_DEVICES`          | `5000`                             | Les téléphones de l'appli Android qui peuvent suivre des lieux sans compte (les cloches, voir plus bas) ; au plafond, un nouveau est refusé (503).                                                                                     |
 | `VIGIE_MATCH_INTERVAL_S`         | `120`                              | Secondes entre deux comparaisons des zones avec les alertes en vigueur (5 au minimum).                                                                                                                                                 |
 | `VIGIE_RAIN_INTERVAL_S`          | `300`                              | Secondes entre deux lectures de la pluie imminente pour les lieux qui l'ont (5 au minimum ; `0` l'arrête). Voir « Pluie imminente » plus bas.                                                                                          |
+| `VIGIE_SPOT_ALERTS_INTERVAL_S`   | `300`                              | Secondes entre deux passages des alertes sur les spots et les domaines skiables (5 au minimum ; `0` les arrête). Voir « Créneaux et neige fraîche » plus bas.                                                                          |
 | `VIGIE_PUSH_EXTRA_HOSTS`         | –                                  | Tests seulement : hôtes (`host:port`, séparés par des virgules) acceptés comme services push en plus de ceux des navigateurs (la maquette des tests de bout en bout).                                                                  |
 | `VIGIE_FCM_BASE_URL`             | `https://fcm.googleapis.com`       | Tests seulement : où les messages vers l'appli sont postés (la maquette des tests de bout en bout).                                                                                                                                    |
 
@@ -236,10 +237,40 @@ cellule de 0,01°, 100 cellules par requête : les requêtes dépendent des lieu
 Ce qu'une règle a dit est gardé 30 jours. Seul un lieu enregistré avec son point est suivi, jamais la position du
 téléphone lui-même. L'appli fixe les règles de ses lieux avec son secret, comme pour `/account/app/device` :
 
-| Requête                   | Ce qu'elle fait                                                                                                                                        |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /account/app/alerts` | Les règles (`waiting`, `on`, `paused`, `outside`) et ce qu'elles ont dit en 30 jours.                                                                  |
-| `PUT /account/app/alerts` | `{rules: [{kind: "rain_soon", lat, lon, leadMinutes?}]}` : les règles désormais, chacune sur un des lieux envoyés à `/account/app/device` (son point). |
+| Requête                   | Ce qu'elle fait                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /account/app/alerts` | Les règles (`waiting`, `on`, `paused`, `outside`) et ce qu'elles ont dit en 30 jours.                                                                                                                                                                                                                                                                               |
+| `PUT /account/app/alerts` | `{rules: [...]}` : les règles désormais. `{kind: "rain_soon", lat, lon, leadMinutes?}` sur un des lieux envoyés à `/account/app/device` (son point) ; `{kind: "activity_slot", target: {id, name, lat, lon}, activity, evening?, morning?}` sur un spot, `{kind: "fresh_snow", target: {id, name, lat, lon}, thresholdCm?}` sur un domaine skiable (voir plus bas). |
+
+### Créneaux et neige fraîche
+
+Deux autres alertes que Vigie calcule, sur un spot de surf ou un domaine skiable de l'API plutôt que sur un lieu
+(`src/lib/spotAlerts.ts`, `src/lib/server/spotAlerts.ts`, migration `012_spot_alerts`). L'appli nomme le spot ou le
+domaine par l'identifiant de l'API, avec son nom et son point (celui du spot ou du domaine, jamais celui du téléphone).
+Toutes les `VIGIE_SPOT_ALERTS_INTERVAL_S` secondes (300 par défaut ; seulement si les notifications peuvent partir), le
+serveur lit, seulement si une règle en a besoin, les verdicts de tous les spots en une requête
+(`GET /v1/activities/overview`, le cache du site partagé avec les pages, 10 minutes) et la neige de tous les domaines en
+une requête (`GET /v1/ski/snowfall`, ADR 0074 de l'API, gardée 15 minutes) : les requêtes ne dépendent pas du nombre de
+règles.
+
+- **Le bon créneau d'une activité** (`activity_slot` : surf, kite, bateau ou pêche à pied) : dit en deux tournées, à
+  19 h pour les créneaux du lendemain et à 7 h pour ceux du jour, heure de Paris ; la règle dit quelles tournées (les deux
+  par défaut). Un créneau est le meilleur créneau des 24 heures à venir de l'API quand son verdict est `good` et qu'il
+  dure 2 heures ou plus (heures de jour seulement). Une fois par créneau : le matin ne redit pas un créneau du jour dit la
+  veille. Une tournée est faite une fois par règle ; tant que les verdicts ne peuvent pas être lus, elle est retentée
+  pendant 30 minutes, puis abandonnée.
+- **La neige fraîche** (`fresh_snow`) : 10, 15 (par défaut), 20 ou 30 cm ou plus dans les 48 heures à venir en haut du
+  domaine. Une fois par épisode : elle ne revient qu'après que la prévision est retombée sous la moitié du seuil. Jamais
+  pendant la nuit calme : elle attend le matin.
+- Jamais d'après des verdicts périmés (`stale`) ou de plus de 30 minutes, pour un spot dont les avertissements côtiers
+  officiels n'ont pas pu être lus, ni pour un domaine sans lecture des 3 dernières heures : la règle apparaît en pause. Un
+  spot ou un domaine que l'API ne donne plus, ou une activité qu'elle ne peut pas juger là, apparaît hors zone.
+- 6 notifications au plus en 24 heures pour un appareil ou un compte, pluie imminente comprise ; une notification par
+  appareil ou compte, type et passage, avec les spots ou domaines, « règle de Vigie, pas un conseil de sécurité » ou
+  « calculé par Vigie d'après <source> », et l'heure de la lecture. L'appli reçoit l'identifiant du spot ou du domaine
+  pour ouvrir son onglet.
+
+Ce qu'une règle a dit est gardé 30 jours, comme pour la pluie imminente. Un appareil a au plus 20 règles de ce genre.
 
 Tant que l'appli n'a pas d'écran pour cela, la personne qui fait tourner le site peut mettre la pluie imminente sur une
 zone (d'un compte ou d'un téléphone) dans le conteneur du site ; les positions ne sont jamais affichées :

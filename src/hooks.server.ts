@@ -1,12 +1,17 @@
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { asLang, langFromHeader, type Lang } from '#lib/i18n.js';
 import { LANG_COOKIE, setLangCookie } from '#lib/server/langCookie.js';
-import { VIGIE_MATCH_INTERVAL_S, VIGIE_RAIN_INTERVAL_S } from '$app/env/private';
+import {
+	VIGIE_MATCH_INTERVAL_S,
+	VIGIE_RAIN_INTERVAL_S,
+	VIGIE_SPOT_ALERTS_INTERVAL_S
+} from '$app/env/private';
 import { cleanUp } from '#lib/server/accounts.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
 import { matchAndNotify } from '#lib/server/notify.js';
 import { pushEnabled } from '#lib/server/push.js';
 import { rainInterval, runRainAlerts } from '#lib/server/rainAlerts.js';
+import { runSpotAlerts, spotAlertsInterval } from '#lib/server/spotAlerts.js';
 import { startWarming } from '#lib/server/warm.js';
 import { allow } from '#lib/server/ratelimit.js';
 import { applySecurityHeaders } from '#lib/server/securityHeaders.js';
@@ -72,6 +77,31 @@ export const init: ServerInit = async () => {
 		};
 		setInterval(rain, rainEvery).unref();
 		setTimeout(rain, 7_000).unref();
+	}
+
+	// The alerts on spots and ski areas: the good slot of an activity (rounds at 19:00 and 07:00, Paris) and the fresh snow
+	// (VIGIE_SPOT_ALERTS_INTERVAL_S, 300 s by default, 0 turns them off), only where a notification can be sent.
+	const spotsEvery = spotAlertsInterval(VIGIE_SPOT_ALERTS_INTERVAL_S);
+	if (spotsEvery !== null && pushEnabled()) {
+		let running = false;
+		const spots = async () => {
+			if (running) return;
+			running = true;
+			try {
+				const done = await runSpotAlerts(await db());
+				if (done.rules)
+					console.log(
+						`spots: ${done.rules} rule(s), ${done.requests} request(s) to the API, ${done.ms} ms; ` +
+							`${done.unknown} paused, ${done.told} told, ${done.sent} notification(s) sent`
+					);
+			} catch (e) {
+				console.error(`spots: run failed (${(e as Error).message})`);
+			} finally {
+				running = false;
+			}
+		};
+		setInterval(spots, spotsEvery).unref();
+		setTimeout(spots, 9_000).unref();
 	}
 
 	// The weather of the places the server knows, kept warm (off unless VIGIE_WARM_PLACES=1; one pass at a time).

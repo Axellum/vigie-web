@@ -90,6 +90,19 @@ class NearbyViewModel(
     }
   }
 
+  private val _askedArea = MutableStateFlow<String?>(null)
+
+  /** The ski area a notification of fresh snow named: the Pistes tab shows it once, then [areaShown]. */
+  val askedArea: StateFlow<String?> = _askedArea.asStateFlow()
+
+  fun askArea(id: String) {
+    _askedArea.value = id
+  }
+
+  fun areaShown() {
+    _askedArea.value = null
+  }
+
   /** Keeps a beach or an area (its star), or lets it go. */
   fun toggle(id: String) {
     val store = keptStore ?: return

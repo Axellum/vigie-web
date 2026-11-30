@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +37,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -53,8 +57,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.ui.smoothPath
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.ui.windArrow
 
 /**
@@ -79,6 +85,7 @@ fun SeaBoardView(
   offsetS: Int,
   modifier: Modifier = Modifier,
   named: Boolean = true,
+  bells: SlotBells? = null,
 ) {
   val pal = BoardPalette.Dark
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
@@ -95,7 +102,7 @@ fun SeaBoardView(
             HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)
             if (note != null) Text(note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
             TilesView(beach, now, offsetS, w, pal)
-            SeaBoard.activities(beach, now, offsetS).takeIf { it.isNotEmpty() }?.let { ActivitiesView(it, SeaBoard.ticks(now, offsetS), w, pal) }
+            SeaBoard.activities(beach, now, offsetS).takeIf { it.isNotEmpty() }?.let { ActivitiesView(it, SeaBoard.ticks(now, offsetS), w, pal, bells) }
             SeaBoard.tide(beach, now, offsetS, w, 84f)?.let { TideView(it, pal) }
             SeaBoard.table(beach, now, offsetS)?.let { TableView(it, pal) }
           }
@@ -224,9 +231,19 @@ private fun TileView(t: SeaBoard.Tile, pal: BoardPalette, modifier: Modifier) {
 
 // ------------------------------------------------------------------------------------------------------ the activities
 
-/** Each verdict with its best slot or why it is not good, then its 24 hours from the one under way, the night dark. */
+/**
+ * The bells of the activities of the Mer tab (sketch E2 of the alerts, chosen by the author on 30/11/2026): [followed], the
+ * activities whose slot alert is on at this spot (their bell gold); [onBell] opens the sheet of the slot of an activity.
+ */
+class SlotBells(val followed: Set<String>, val onBell: (String) -> Unit)
+
+/**
+ * Each verdict with its best slot or why it is not good, then its 24 hours from the one under way, the night dark. With
+ * [bells], a bell ends each line of an activity judged here: 44 dp wide over the row's 34 high, its touch reaching 48 by 48 dp
+ * by the minimum touch target of Compose.
+ */
 @Composable
-private fun ActivitiesView(rows: List<SeaBoard.ActivityRow>, ticks: List<String>, w: Float, pal: BoardPalette) {
+private fun ActivitiesView(rows: List<SeaBoard.ActivityRow>, ticks: List<String>, w: Float, pal: BoardPalette, bells: SlotBells? = null) {
   val (nameW, verdW) = SeaBoard.activityWidths(w)
   val left = nameW + 8 + verdW
   Column {
@@ -238,6 +255,7 @@ private fun ActivitiesView(rows: List<SeaBoard.ActivityRow>, ticks: List<String>
       }
       Spacer(Modifier.width(8.dp))
       Ticks(ticks, pal, Modifier.weight(1f).height(13.dp))
+      if (bells != null) Spacer(Modifier.width(BELL_W.dp))
     }
     Spacer(Modifier.height(2.dp))
     rows.forEach { r ->
@@ -257,9 +275,33 @@ private fun ActivitiesView(rows: List<SeaBoard.ActivityRow>, ticks: List<String>
           Spacer(Modifier.width(8.dp))
           Strip(r.strip, pal, Modifier.weight(1f).height(14.dp))
         }
+        if (bells != null) {
+          if (r.available && r.id.isNotEmpty()) SlotBell(r.id in bells.followed, r.name, pal) { bells.onBell(r.id) }
+          else Spacer(Modifier.width(BELL_W.dp))
+        }
       }
     }
     Text("Règles de Vigie, pas pour la sécurité ni la navigation", color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+  }
+}
+
+/** The width of the bell at the end of an activity line. */
+private const val BELL_W = 44
+
+/** The bell of an activity: gold on a gold disc when its slot alert is on, grey otherwise. */
+@Composable
+private fun SlotBell(followed: Boolean, name: String, pal: BoardPalette, onClick: () -> Unit) {
+  val label = if (followed) "Créneau $name : alerte réglée" else "Me prévenir d'un bon créneau de $name"
+  Box(
+    Modifier.width(BELL_W.dp).fillMaxHeight().clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
+    contentAlignment = Alignment.Center,
+  ) {
+    Box(
+      Modifier.size(24.dp).background(if (followed) VigieColors.Accent.copy(alpha = 0.22f) else Color.Transparent, CircleShape),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = if (followed) VigieColors.Accent else pal.t3, modifier = Modifier.size(15.dp))
+    }
   }
 }
 
