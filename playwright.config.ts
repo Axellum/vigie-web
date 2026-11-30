@@ -98,6 +98,7 @@ export default defineConfig({
 				VIGIE_MATCH_INTERVAL_S: '5',
 				VIGIE_RAIN_INTERVAL_S: '5',
 				VIGIE_SPOT_ALERTS_INTERVAL_S: '5',
+				VIGIE_GUST_ALERTS_INTERVAL_S: '5',
 				// Sign-up is open here, with ceilings no test reaches: the limits are checked against a real schema in
 				// src/lib/server/signup.db.test.ts, not by making the end-to-end run wait for them.
 				VIGIE_SIGNUP: 'open',

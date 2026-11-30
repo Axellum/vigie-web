@@ -14,6 +14,7 @@ import appDevices from './migrations/009_app_devices.sql?raw';
 import appLinks from './migrations/010_app_links.sql?raw';
 import alertRules from './migrations/011_alert_rules.sql?raw';
 import spotAlerts from './migrations/012_spot_alerts.sql?raw';
+import gustHailAlerts from './migrations/013_gust_hail_alerts.sql?raw';
 
 const MIGRATIONS = [
 	{ id: '001_accounts', sql: accounts },
@@ -27,7 +28,8 @@ const MIGRATIONS = [
 	{ id: '009_app_devices', sql: appDevices },
 	{ id: '010_app_links', sql: appLinks },
 	{ id: '011_alert_rules', sql: alertRules },
-	{ id: '012_spot_alerts', sql: spotAlerts }
+	{ id: '012_spot_alerts', sql: spotAlerts },
+	{ id: '013_gust_hail_alerts', sql: gustHailAlerts }
 ];
 
 export type Sql = postgres.Sql;

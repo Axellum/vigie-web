@@ -317,6 +317,7 @@ describe('the slots', () => {
 				evening: true,
 				morning: true,
 				thresholdCm: null,
+				thresholdKmh: null,
 				state: 'on',
 				checkedUtc: MORNING + 60,
 				readUtc: MORNING - 240,
@@ -586,6 +587,8 @@ describe('the way back of 012', () => {
 			d.id,
 			rules({ kind: 'rain_soon', lat: lorient.lat, lon: lorient.lon }, slot(hossegor), snowRule(cauterets))
 		);
+		// The gusts and the hail of 013 first, newest first.
+		await sql.unsafe(read('down', '013_gust_hail_alerts.down.sql'));
 		await sql.unsafe(read('down', '012_spot_alerts.down.sql'));
 		expect(await sql`select kind from alert_rules where device_id = ${d.id}`).toEqual([
 			{ kind: 'rain_soon' }
@@ -596,6 +599,8 @@ describe('the way back of 012', () => {
 		).rejects.toThrow();
 		await sql.unsafe(read('012_spot_alerts.sql'));
 		await sql.unsafe("insert into schema_migrations (id) values ('012_spot_alerts')");
+		await sql.unsafe(read('013_gust_hail_alerts.sql'));
+		await sql.unsafe("insert into schema_migrations (id) values ('013_gust_hail_alerts')");
 		await setDeviceRules(sql, d.id, rules(snowRule(cauterets)));
 		expect(await sql`select kind from alert_rules where device_id = ${d.id}`).toEqual([
 			{ kind: 'fresh_snow' }

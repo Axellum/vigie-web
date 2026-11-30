@@ -6,6 +6,7 @@ export const variables = defineEnvVars({
 	VIGIE_MATCH_INTERVAL_S: { schema: (input) => input },
 	VIGIE_RAIN_INTERVAL_S: { schema: (input) => input },
 	VIGIE_SPOT_ALERTS_INTERVAL_S: { schema: (input) => input },
+	VIGIE_GUST_ALERTS_INTERVAL_S: { schema: (input) => input },
 	DATABASE_URL: { schema: (input) => input },
 	DATABASE_POOL_MAX: { schema: (input) => input },
 	VIGIE_FCM_SERVICE_ACCOUNT: { schema: (input) => input },

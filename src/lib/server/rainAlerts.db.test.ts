@@ -305,6 +305,7 @@ describe('a run', () => {
 				evening: null,
 				morning: null,
 				thresholdCm: null,
+				thresholdKmh: null,
 				state: 'on',
 				checkedUtc: clock - 5 * MIN,
 				readUtc: clock - 5 * MIN,
@@ -597,6 +598,7 @@ describe('the way back of 011', () => {
 	it('drops the rules and what they told, keeps the devices and their zones, and the migration applies again', async () => {
 		const d = await device([lorient]);
 		await setDeviceRules(sql, d.id, rules(lorient));
+		await sql.unsafe(read('down', '013_gust_hail_alerts.down.sql'));
 		await sql.unsafe(read('down', '012_spot_alerts.down.sql'));
 		await sql.unsafe(read('down', '011_alert_rules.down.sql'));
 		expect(
@@ -608,6 +610,8 @@ describe('the way back of 011', () => {
 		await sql.unsafe("insert into schema_migrations (id) values ('011_alert_rules')");
 		await sql.unsafe(read('012_spot_alerts.sql'));
 		await sql.unsafe("insert into schema_migrations (id) values ('012_spot_alerts')");
+		await sql.unsafe(read('013_gust_hail_alerts.sql'));
+		await sql.unsafe("insert into schema_migrations (id) values ('013_gust_hail_alerts')");
 		expect(await sql`select 1 from alert_rules`).toHaveLength(0);
 	});
 });
