@@ -2,6 +2,7 @@
 // to the API depends on the number of distinct keys and on the TTLs, not on the number of visitors.
 import {
 	VIGIE_API_URL,
+	VIGIE_AURORA_LOOKUPS_PER_DAY,
 	VIGIE_ME_POINT_LOOKUPS_PER_DAY,
 	VIGIE_POINT_LOOKUPS_PER_DAY,
 	VIGIE_TOWN_LOOKUPS_PER_DAY,
@@ -631,6 +632,35 @@ export function getAuroraPlace(lat: number, lon: number): Promise<Cached<Aurora>
 	if (tvFresh && !tvFresh.stale) return Promise.resolve(tvFresh);
 	return pointCache.get(`aurora:${cell.lat},${cell.lon}`, TTL_S.auroraPlace * 1000, async () => {
 		if (!budget().take()) throw new BudgetError('The weather requests of the day are used up');
+		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
+		return auroraFromApi(await getJson(`/v1/sky/aurora?${query}`, 30_000));
+	});
+}
+
+/**
+ * The alerts' daily share of the aurora estimates (`VIGIE_AURORA_LOOKUPS_PER_DAY`, 2,000 by default: 96 a day for each of
+ * 20 cells), apart from the visitors' weather: a loop that reads its places every 15 minutes must neither use up the share of
+ * the pages nor be stopped by it. 0 pauses the alerts on the aurora.
+ */
+let auroraAlertBudget: SlidingBudget | null = null;
+function auroraAlertShare(): SlidingBudget {
+	if (!auroraAlertBudget) {
+		const value = Number(VIGIE_AURORA_LOOKUPS_PER_DAY || 2000);
+		auroraAlertBudget = new SlidingBudget(Number.isFinite(value) && value >= 0 ? Math.floor(value) : 2000);
+	}
+	return auroraAlertBudget;
+}
+
+/**
+ * The aurora estimate of the coming night at a place of an alert (auroraAlerts.ts): the same answer and cache as the pages'
+ * `getAuroraPlace`, so that a cell asked by both costs one request, from the alerts' own share. A value served `stale` (the
+ * API did not answer again) must not be used for an alert.
+ */
+export function getAuroraForAlert(lat: number, lon: number): Promise<Cached<Aurora>> {
+	const cell = snapToGrid({ lat, lon });
+	return pointCache.get(`aurora:${cell.lat},${cell.lon}`, TTL_S.auroraPlace * 1000, async () => {
+		if (!auroraAlertShare().take())
+			throw new BudgetError('The aurora readings of the alerts are used up for the day');
 		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
 		return auroraFromApi(await getJson(`/v1/sky/aurora?${query}`, 30_000));
 	});

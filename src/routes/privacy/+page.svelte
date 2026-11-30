@@ -137,6 +137,11 @@
 			pluie imminente, elles ne valent que pour un lieu enregistré avec son point.
 		</p>
 		<p>
+			Si vous demandez les aurores visibles pour un lieu, le site garde en plus, pour ce lieu, le niveau voulu
+			(possibles ou probables) et s'il peut sonner la nuit, sa dernière lecture, et les nuits annoncées, 30
+			jours. Comme la pluie imminente, elles ne valent que pour un lieu enregistré avec son point.
+		</p>
+		<p>
 			Éteindre toutes les cloches efface tout cela tout de suite. Sinon, le téléphone est oublié avec ses
 			lieux quand Google dit que l'appli n'y est plus, après 5 envois échoués de suite, ou après 60 jours sans
 			que l'appli se manifeste.
@@ -158,6 +163,7 @@
 			<li>La pluie imminente d'une zone : tant que la zone existe ; les averses annoncées : 30 jours.</li>
 			<li>Un créneau ou la neige fraîche : tant que vous le gardez ; ce qui a été annoncé : 30 jours.</li>
 			<li>Les rafales ou la grêle d'un lieu : tant que le lieu existe ; ce qui a été annoncé : 30 jours.</li>
+			<li>Les aurores d'un lieu : tant que le lieu existe ; ce qui a été annoncé : 30 jours.</li>
 			<li>
 				Les sauvegardes de la base, faites chaque jour : 7 jours au plus. Un compte supprimé en disparaît dans
 				ce délai.
@@ -306,6 +312,11 @@
 			a place saved with its point.
 		</p>
 		<p>
+			If you ask for the aurora visible on a place, the site also keeps, for that place, the level wanted
+			(possible or likely) and whether it may ring at night, its last reading, and the nights told, 30 days.
+			As the rain soon, it holds only for a place saved with its point.
+		</p>
+		<p>
 			Turning every bell off erases all this at once. Otherwise the phone is forgotten with its places when
 			Google says the app is no longer there, after 5 failed sendings in a row, or after 60 days without a
 			sign from the app.
@@ -324,6 +335,7 @@
 			<li>The rain soon of a zone: as long as the zone; the showers told: 30 days.</li>
 			<li>A slot or fresh snow: as long as you keep it; what it told: 30 days.</li>
 			<li>The gusts or the hail of a place: as long as the place; what it told: 30 days.</li>
+			<li>The aurora of a place: as long as the place; what it told: 30 days.</li>
 			<li>
 				The daily backups of the database: 7 days at most. A deleted account is gone from them within that
 				time.

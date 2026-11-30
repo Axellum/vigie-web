@@ -306,6 +306,8 @@ describe('a run', () => {
 				morning: null,
 				thresholdCm: null,
 				thresholdKmh: null,
+				auroraLevel: null,
+				night: null,
 				state: 'on',
 				checkedUtc: clock - 5 * MIN,
 				readUtc: clock - 5 * MIN,
