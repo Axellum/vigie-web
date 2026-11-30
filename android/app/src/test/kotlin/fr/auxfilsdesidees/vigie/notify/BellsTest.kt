@@ -5,6 +5,8 @@ import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.Bell
 import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
+import fr.auxfilsdesidees.vigie.data.GustAlert
+import fr.auxfilsdesidees.vigie.data.HailAlert
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.RainAlert
@@ -50,7 +52,8 @@ class BellsTest {
   /**
    * The site's server for one phone: it keeps the last secret it gave, the last places and rules it was sent. [old]: a
    * server from before the rain alerts (400 to a place without a bell, 404 to `/account/app/alerts`). [noTargets]: a server
-   * from before the slots and the snow (400 to a rule on a spot or an area).
+   * from before the slots and the snow (400 to a rule on a spot or an area). [noGusts]: a server from before the gusts and
+   * the hail (400 to a rule of either).
    */
   private class Site {
     val calls = mutableListOf<String>()
@@ -60,6 +63,7 @@ class BellsTest {
     var full = false
     var old = false
     var noTargets = false
+    var noGusts = false
     private var made = 0
 
     suspend fun send(method: String, url: String, secret: String?, body: String?): Answer {
@@ -79,6 +83,9 @@ class BellsTest {
         secret == null || secret != this.secret -> Answer(401, """{"message":"Unknown device"}""")
         path == "/account/app/alerts" -> {
           if (method == "PUT" && noTargets && body?.contains("\"target\"") == true) return Answer(400, """{"message":"Bad request (rules)"}""")
+          if (method == "PUT" && noGusts && (body?.contains("gusts_soon") == true || body?.contains("hail_soon") == true)) {
+            return Answer(400, """{"message":"Bad request (rules)"}""")
+          }
           if (method == "PUT") rules = body
           Answer(200, listing(rules))
         }
@@ -125,6 +132,7 @@ class BellsTest {
                     r["evening"]?.let { put("evening", it) }
                     r["morning"]?.let { put("morning", it) }
                     r["thresholdCm"]?.let { put("thresholdCm", it) }
+                    r["thresholdKmh"]?.let { put("thresholdKmh", it) }
                   }
                 )
               }
@@ -443,6 +451,109 @@ class BellsTest {
     assertSame(luz, Bells.snowPlaceOf(c, cauterets.id, 15.0))
     assertNull(Bells.snowPlaceOf(c, cauterets.id, 5.0))
     assertNull(Bells.snowPlaceOf(c.snow(snow.key, null), cauterets.id, 15.0))
+  }
+
+  @Test
+  fun `the gusts and the hail go as rules on their place, the gusts with their threshold, and « Ici » takes none`() {
+    val c = Choices(listOf(lorient, corte, here), 0).gusts(0, GustAlert(80)).hail(1, HailAlert())
+    assertSame(c, c.gusts(2, GustAlert()))
+    assertSame(c, c.hail(2, HailAlert()))
+    // Their places go without official warnings, as for the rain.
+    assertEquals(listOf(lorient.place, corte.place), c.sent.map { it.place })
+    val places = (Json.parseToJsonElement(Bells.body("token-1", null, c.sent)) as JsonObject)["places"] as JsonArray
+    assertEquals(listOf("NONE", "NONE"), places.map { (it as JsonObject)["minLevel"]!!.jsonPrimitive.content })
+    val rules = ((Json.parseToJsonElement(Bells.rules(c)) as JsonObject)["rules"] as JsonArray).map { it as JsonObject }
+    assertEquals(listOf(Bells.GUSTS_SOON, Bells.HAIL_SOON), rules.map { it["kind"]!!.jsonPrimitive.content })
+    assertEquals("47.7486", rules[0]["lat"]!!.jsonPrimitive.content)
+    assertEquals(80, rules[0]["thresholdKmh"]!!.jsonPrimitive.int)
+    assertEquals("42.3061", rules[1]["lat"]!!.jsonPrimitive.content)
+    assertNull(rules[1]["thresholdKmh"])
+    assertEquals(2, c.alertsOn)
+    // Without the gusts (a server from before them): none of the two.
+    assertEquals(0, ((Json.parseToJsonElement(Bells.rules(c, withGusts = false)) as JsonObject)["rules"] as JsonArray).size)
+    // A threshold the server does not take becomes the default; switched off: kept on the phone, not sent.
+    assertEquals(GustAlert.DEFAULT_KMH, c.gusts(0, GustAlert(75)).places[0].gusts!!.thresholdKmh)
+    val off = c.gusts(0, GustAlert(80, on = false)).hail(1, HailAlert(on = false))
+    assertEquals(0, ((Json.parseToJsonElement(Bells.rules(off)) as JsonObject)["rules"] as JsonArray).size)
+    assertTrue(off.sent.isEmpty())
+    assertFalse(off.needsServer)
+    assertTrue(off.anyAlert)
+  }
+
+  @Test
+  fun `the gusts and the hail come back from the server with their threshold and their state`() = runTest {
+    val prefs = Memory()
+    val site = Site()
+    val c = Choices(listOf(lorient), 0).gusts(0, GustAlert(90)).hail(0, HailAlert())
+    val state = sync(prefs, site).sync(c, null) as BellState.On
+    assertEquals(listOf("POST /account/app/device", "PUT /account/app/alerts"), site.calls)
+    assertEquals(0, state.count)
+    val told = state.rain as RainSync.Told
+    assertNull(told.note)
+    assertEquals(90, Bells.ruleOf(told.list, c.places[0], Bells.GUSTS_SOON)!!.thresholdKmh)
+    assertEquals("waiting", Bells.ruleOf(told.list, c.places[0], Bells.HAIL_SOON)!!.state)
+    assertNull(Bells.ruleOf(told.list, c.places[0]))
+    // Both removed: the server forgets the phone.
+    assertEquals(BellState.Off, sync(prefs, site).sync(c.gusts(0, null).hail(0, null), null))
+    assertEquals("DELETE /account/app/device", site.calls.last())
+  }
+
+  @Test
+  fun `a server from before the gusts keeps the other alerts and says why the gusts and the hail wait`() = runTest {
+    val c = Choices(listOf(lorient), 0).rain(0, RainAlert()).gusts(0, GustAlert()).slot(surf.key, surf)
+    val site = Site().apply { noGusts = true }
+    val told = (sync(Memory(), site).sync(c, null) as BellState.On).rain as RainSync.Told
+    assertEquals(BellSync.GUSTS_NOT_YET, told.note)
+    assertEquals(listOf("rain_soon", "activity_slot"), told.list.rules.map { it.kind })
+    assertEquals(listOf("POST /account/app/device", "PUT /account/app/alerts", "PUT /account/app/alerts"), site.calls)
+
+    // From before the slots too: the rain alone.
+    val older =
+      Site().apply {
+        noGusts = true
+        noTargets = true
+      }
+    val rain = (sync(Memory(), older).sync(c, null) as BellState.On).rain as RainSync.Told
+    assertEquals(BellSync.ONLY_RAIN, rain.note)
+    assertEquals(listOf("rain_soon"), rain.list.rules.map { it.kind })
+    assertEquals(3, older.calls.count { it == "PUT /account/app/alerts" })
+
+    // The hail alone: nothing taken, the note says why.
+    val hail = Choices(listOf(lorient), 0).hail(0, HailAlert())
+    val none = (sync(Memory(), Site().apply { noGusts = true }).sync(hail, null) as BellState.On).rain as RainSync.Told
+    assertEquals(BellSync.GUSTS_NOT_YET, none.note)
+    assertTrue(none.list.rules.isEmpty())
+  }
+
+  @Test
+  fun `a listing without the gusts and the hail on sends them again, to say why they wait`() {
+    val c = Choices(listOf(lorient), 0).rain(0, RainAlert()).hail(0, HailAlert())
+    val rain = RuleSeen("rain_soon", "Lorient", 47.75, -3.37, 15, "on", null, null, null)
+    assertTrue(Bells.targetsMissing(c, AlertList(listOf(rain), emptyList())))
+    assertFalse(Bells.targetsMissing(c, AlertList(listOf(rain, rain.copy(kind = Bells.HAIL_SOON)), emptyList())))
+    assertFalse(Bells.targetsMissing(c.hail(0, HailAlert(on = false)), AlertList(listOf(rain), emptyList())))
+  }
+
+  @Test
+  fun `the listing reads the threshold of the gusts and the strongest gust told, and their notification opens the place`() {
+    val list =
+      Bells.alerts(
+        """{"rules":[{"kind":"gusts_soon","place":{"name":"Lorient","lat":47.75,"lon":-3.37},"leadMinutes":15,"state":"on",""" +
+          """"checkedUtc":1796026500,"readUtc":1796026200,"lastSentUtc":null,"thresholdKmh":80}],""" +
+          """"history":[{"kind":"gusts_soon","place":"Lorient","eventUtc":1796037300,"endUtc":1796044500,"amount":86,""" +
+          """"toldUtc":1796026500,"outcome":"sent","source":"AROME-PI","readUtc":1796026200}]}"""
+      )!!
+    assertEquals(80, list.rules.single().thresholdKmh)
+    assertEquals(86.0, list.history.single().amount!!, 1e-9)
+    // The place with that alert first, as for the rain; the notification of the rain still names the place with the rain.
+    val c = Choices(listOf(port, lorient), 0).rain(0, RainAlert()).gusts(1, GustAlert())
+    assertSame(lorient.place, Bells.rainPlaceOf(c, "47.75,-3.37", Bells.GUSTS_SOON)!!.place)
+    assertSame(lorient.place, Bells.rainPlaceOf(c, "47.75,-3.37", Bells.HAIL_SOON)!!.place)
+    assertSame(port.place, Bells.rainPlaceOf(c, "47.75,-3.37")!!.place)
+    assertTrue(Bells.onPlace(Bells.GUSTS_SOON))
+    assertTrue(Bells.onPlace(Bells.HAIL_SOON))
+    assertFalse(Bells.onPlace(Bells.ACTIVITY_SLOT))
+    assertFalse(Bells.onPlace(null))
   }
 
   private companion object {

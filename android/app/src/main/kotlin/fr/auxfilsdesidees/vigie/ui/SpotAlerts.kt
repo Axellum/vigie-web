@@ -117,13 +117,14 @@ internal fun SlotActivities(activity: String, offered: List<String>?, onActivity
 @Composable
 internal fun SlotRounds(evening: Boolean, morning: Boolean, onEvening: (Boolean) -> Unit, onMorning: (Boolean) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    RoundBox("La veille à 19 h", "pour un créneau du lendemain", evening, enabled = !evening || morning, onEvening)
-    RoundBox("Le matin à 7 h", "pour un créneau du jour", morning, enabled = !morning || evening, onMorning)
+    TickBox("La veille à 19 h", "pour un créneau du lendemain", evening, enabled = !evening || morning, onEvening)
+    TickBox("Le matin à 7 h", "pour un créneau du jour", morning, enabled = !morning || evening, onMorning)
   }
 }
 
+/** A box of the sheets, with its words and a note under them: the rounds of a slot, the gusts and the hail. */
 @Composable
-private fun RoundBox(label: String, note: String, checked: Boolean, enabled: Boolean, onChecked: (Boolean) -> Unit) {
+internal fun TickBox(label: String, note: String, checked: Boolean, enabled: Boolean, onChecked: (Boolean) -> Unit) {
   Row(
     Modifier.fillMaxWidth()
       .heightIn(min = 52.dp)

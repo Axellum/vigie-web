@@ -46,6 +46,32 @@ class PlacesStoreTest {
   }
 
   @Test
+  fun `the gusts and the hail are kept with their place, switched off or not, and « Ici » never keeps them`() {
+    val kv = Memory()
+    val choices = Choices(listOf(lorient, quiberon, paris), 0).gusts(0, GustAlert(90)).hail(0, HailAlert()).gusts(2, GustAlert(on = false))
+      .hail(1, HailAlert(on = false))
+    PlacesStore(kv).save(choices)
+    assertEquals(choices, PlacesStore(kv).load())
+    assertEquals(listOf(lorient, paris).map { it.place }, choices.gusted.map { it.place })
+    assertEquals(listOf(lorient.place), choices.gustsOn.map { it.place })
+    assertEquals(listOf(lorient.place), choices.hailOn.map { it.place })
+    assertEquals(2, choices.alertsOn)
+    // A text with a gust alert on « Ici » (none is written) reads without it, and a threshold it does not know is 70.
+    val text = """{"current":0,"places":[{"name":"","lat":47.7,"lon":-3.3,"spots":[],"here":true,"gusts":{"kmh":80},"hail":{}},""" +
+      """{"name":"Paris","lat":48.85,"lon":2.35,"spots":[],"gusts":{"kmh":75,"on":false},"hail":{"on":false}}]}"""
+    val read = PlacesStore.decode(text)!!
+    assertNull(read.places[0].gusts)
+    assertNull(read.places[0].hail)
+    assertEquals(GustAlert(70, on = false), read.places[1].gusts)
+    assertEquals(HailAlert(on = false), read.places[1].hail)
+    // « Ma position » of before becomes « Ici »: its gusts and hail go.
+    val old = Choices(listOf(FollowedPlace(Place("Ma position", 47.7, -3.3), emptyList(), gusts = GustAlert(), hail = HailAlert())), 0)
+    val adopted = old.adoptHere(setOf("Ma position")).places[0]
+    assertNull(adopted.gusts)
+    assertNull(adopted.hail)
+  }
+
+  @Test
   fun `the alerts on a spot and on an area are kept with their settings, and one that does not read is dropped`() {
     val spot = AlertTarget("plouharnel-la-grande-plage", "La Grande Plage", 47.58, -3.13)
     val area = AlertTarget("ski-cauterets-e610", "Cauterets", 42.8897, -0.1146)

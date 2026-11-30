@@ -9,6 +9,8 @@ import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.Favourites
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Geo
+import fr.auxfilsdesidees.vigie.data.GustAlert
+import fr.auxfilsdesidees.vigie.data.HailAlert
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.PlacesStore
@@ -501,6 +503,20 @@ class HomeViewModel(
     val index = choices.places.indexOfFirst { it.key == key }
     if (index < 0) return
     val next = choices.rain(index, alert)
+    if (next == choices) return
+    save(next)
+    syncBells()
+  }
+
+  /**
+   * The alerts of strong gusts and of hail possible of the place [key] (null: none), in one change, then the server is told
+   * once. The place « Ici » takes none.
+   */
+  fun setGustHail(key: String, gusts: GustAlert?, hail: HailAlert?) {
+    val choices = _app.value.choices
+    val index = choices.places.indexOfFirst { it.key == key }
+    if (index < 0) return
+    val next = choices.gusts(index, gusts).hail(index, hail)
     if (next == choices) return
     save(next)
     syncBells()
