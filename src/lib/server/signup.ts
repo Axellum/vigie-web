@@ -5,6 +5,7 @@
 // each address. Nothing here reads the environment: src/lib/server/signupEnv.ts does, so that tests can give a
 // configuration of their own.
 import type { TransactionSql } from 'postgres';
+import { addressKey } from './addressKey';
 import { SlidingBudget } from './budget';
 import type { Query } from './db';
 
@@ -75,15 +76,16 @@ export class AddressLimits {
 		private readonly now: () => number = Date.now
 	) {}
 
-	/** Counts one try for this address and returns true, or returns false when its share is used up. */
+	/** Counts one try for this address (an IPv6 one by its /64) and returns true, or false when its share is used up. */
 	take(address: string): boolean {
-		let budget = this.byAddress.get(address);
+		const key = addressKey(address);
+		let budget = this.byAddress.get(key);
 		if (!budget) {
 			if (this.byAddress.size >= 10_000) {
 				for (const [key, b] of this.byAddress) if (b.used() === 0) this.byAddress.delete(key);
 			}
 			budget = new SlidingBudget(this.limit, this.windowMs, this.now);
-			this.byAddress.set(address, budget);
+			this.byAddress.set(key, budget);
 		}
 		return budget.take();
 	}
