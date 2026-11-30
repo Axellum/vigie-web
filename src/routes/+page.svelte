@@ -775,6 +775,15 @@
 	// "Here" and the sea change the side panel; the sky and travel are still pages of their own.
 	type MapFamily = 'alerts' | 'weather' | 'map';
 	let layerFamily = $state<MapFamily | null>(null);
+	// The badges of the rain layers (forecast, satellite estimate) say what is drawn. Over a phone's map they hid the beaches'
+	// pins of its top left (seen at 375 px on 2026-11-30): there they stand between the map and the ruler of time, one line each,
+	// and the map gives up their height (the ruler stays where it was).
+	const badgesUnderRuler = $derived(rulerShown && viewportWidth <= 520);
+	const rainBadgesShown = $derived(
+		!layerFamily &&
+			!wind.on &&
+			((observedRain.on && !!observedRain.activeFrame) || (rainField.on && !!rainField.active))
+	);
 	// How many layers of a family are shown; the warnings and the hazards are always there, the fires are counted.
 	const layerCount = (f: MapFamily): number =>
 		f === 'alerts'
@@ -1245,6 +1254,40 @@
 </script>
 
 <Seo title={tr('nav.map')} description={tr('home.description')} />
+{#snippet rainBadges()}
+	{#if observedRain.on && observedRain.activeFrame}
+		<div class="rf-badge" role="status" data-testid="observed-rain-badge">
+			<span class="eyebrow">
+				{tr('observedRain.badge', {
+					time: radarTime(lang, observedRain.activeFrame.timeUtc)
+				})}
+			</span>
+			<span class="rf-badge-note">
+				{#if observedRainMeta.km !== null && observedRainMeta.delay !== null}
+					{tr('observedRain.notRadarShort', {
+						km: observedRainMeta.km,
+						delay: observedRainMeta.delay
+					})}
+				{:else}
+					{tr('observedRain.notRadarShortPlain')}
+				{/if}
+			</span>
+		</div>
+	{/if}
+	{#if rainField.on && rainField.active}
+		<div class="rf-badge" role="status" data-testid="rain-field-badge">
+			<span class="eyebrow">
+				{tr(rainField.quarter ? 'rainField.badgeQuarter' : 'rainField.badge', {
+					model: rainField.active.level.model,
+					lead: rainField.active.frame.leadHours,
+					time: windTime(lang, rainField.active.frame.validUtc)
+				})}
+			</span>
+			<span class="rf-badge-note">{tr('rainField.notRadarShort')}</span>
+		</div>
+	{/if}
+{/snippet}
+
 <svelte:window
 	bind:innerWidth={viewportWidth}
 	onkeydown={(e) => {
@@ -1838,40 +1881,8 @@
 				{/if}
 				<!-- The card of the measured wind holds the top left, where the layers of a family open: it comes back once folded. -->
 				{#if !layerFamily}<WindCard {lang} {wind} />{/if}
-				{#if !layerFamily && !wind.on && ((observedRain.on && observedRain.activeFrame) || (rainField.on && rainField.active))}
-					<div class="map-badges">
-						{#if observedRain.on && observedRain.activeFrame}
-							<div class="rf-badge" role="status" data-testid="observed-rain-badge">
-								<span class="eyebrow">
-									{tr('observedRain.badge', {
-										time: radarTime(lang, observedRain.activeFrame.timeUtc)
-									})}
-								</span>
-								<span class="rf-badge-note">
-									{#if observedRainMeta.km !== null && observedRainMeta.delay !== null}
-										{tr('observedRain.notRadarShort', {
-											km: observedRainMeta.km,
-											delay: observedRainMeta.delay
-										})}
-									{:else}
-										{tr('observedRain.notRadarShortPlain')}
-									{/if}
-								</span>
-							</div>
-						{/if}
-						{#if rainField.on && rainField.active}
-							<div class="rf-badge" role="status" data-testid="rain-field-badge">
-								<span class="eyebrow">
-									{tr(rainField.quarter ? 'rainField.badgeQuarter' : 'rainField.badge', {
-										model: rainField.active.level.model,
-										lead: rainField.active.frame.leadHours,
-										time: windTime(lang, rainField.active.frame.validUtc)
-									})}
-								</span>
-								<span class="rf-badge-note">{tr('rainField.notRadarShort')}</span>
-							</div>
-						{/if}
-					</div>
+				{#if !badgesUnderRuler && rainBadgesShown}
+					<div class="map-badges">{@render rainBadges()}</div>
 				{/if}
 				{#if layerFamily}
 					<LayersPanel
@@ -2214,6 +2225,9 @@
 					</LayersPanel>
 				{/if}
 			</div>
+			{#if badgesUnderRuler && rainBadgesShown}
+				<div class="ruler-badges">{@render rainBadges()}</div>
+			{/if}
 			{#if rulerShown}
 				<div class="ruler-slot" data-testid="map-ruler"><TimeRuler {lang} {moment} /></div>
 			{/if}
@@ -2530,6 +2544,13 @@
 		.mapcol:has(.ruler-slot) .mapwrap {
 			--map-lip: 0px;
 		}
+		/* The lines of the rain layers' badges (a phone) are taken from the map, so the ruler stays where it was. */
+		.mapcol:has(.ruler-badges) .mapwrap {
+			height: calc(56svh - 24px);
+		}
+		.mapcol:has(.ruler-badges .rf-badge + .rf-badge) .mapwrap {
+			height: calc(56svh - 44px);
+		}
 		/* The credits of the map stay above the sheet's lip. */
 		.mapwrap :global(.maplibregl-ctrl-bottom-left),
 		.mapwrap :global(.maplibregl-ctrl-bottom-right) {
@@ -2706,6 +2727,37 @@
 	.rf-badge-note {
 		font-size: 11.5px;
 		color: var(--muted);
+	}
+	/* On a phone, between the map and the ruler of time: one line each, without the card, so the map keeps its pins. */
+	.ruler-badges {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 6px 12px 0;
+		background: var(--surface);
+	}
+	.ruler-badges .rf-badge {
+		padding: 0;
+		background: none;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+		flex-direction: row;
+		align-items: baseline;
+		gap: 6px;
+		min-width: 0;
+		white-space: nowrap;
+		line-height: 18px;
+	}
+	.ruler-badges .eyebrow {
+		margin: 0;
+		flex: none;
+		font-size: 12px;
+	}
+	.ruler-badges .rf-badge-note {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	/* The key of the countries tinted at world scale, where the radar's card stands closer in (it only shows over France). */
 	.tints-key {

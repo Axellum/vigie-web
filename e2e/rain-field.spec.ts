@@ -40,7 +40,8 @@ const open = async (page: Page, path = '/') => {
 };
 
 test('global forecast rain layer is off by default, follows the ruler of time, shows disclaimer and credit', async ({
-	page
+	page,
+	isMobile
 }) => {
 	const errors = collectErrors(page);
 	await atFirstImage(page);
@@ -60,9 +61,20 @@ test('global forecast rain layer is off by default, follows the ruler of time, s
 	await expect(page.getByTestId('rain-field-disclaimer')).toContainText('Prévision, pas un radar.');
 	await expect(page.getByTestId('rain-field-scale')).toContainText('mm/h');
 	await expect(page.locator('.credits')).toContainText('Licence Ouverte 2.0');
-	// The badge of the layer is over the map, once its family is folded.
+	// The badge of the layer is over the map once its family is folded; on a phone, between the map and the ruler of time, off
+	// the map's top left where it hid the beaches' pins.
 	await closeLayers(page);
 	await expect(page.getByTestId('rain-field-badge')).toBeVisible();
+	const badge = await page.getByTestId('rain-field-badge').boundingBox();
+	const ruler = await page.getByTestId('map-ruler').boundingBox();
+	const map = await page.locator('.maplibregl-canvas').boundingBox();
+	if (!badge || !ruler || !map) throw new Error('badge, ruler or map not laid out');
+	if (isMobile) {
+		expect(badge.y).toBeGreaterThanOrEqual(map.y + map.height - 1);
+		expect(badge.y + badge.height).toBeLessThanOrEqual(ruler.y + 1);
+	} else {
+		expect(badge.y + badge.height).toBeLessThanOrEqual(map.y + map.height);
+	}
 	await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
 	expect(asked[0]).toMatch(/^\/data\/rain-field\/world\/\d{10}-\d{10}\.png$/);
 
