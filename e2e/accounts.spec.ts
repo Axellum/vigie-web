@@ -1409,7 +1409,8 @@ test('the app without an account: a device, its places, a test, an alert told on
 // e2e/mock-api.mjs's `/v1/rain/soon` (Lorient: a shower in 5 to 10 minutes; Corte: unknown; Brest: dry) every 5 seconds here.
 // A new rule does not tell the rain already in sight; after 40 dry minutes (written in the rules, as if the places had been
 // read dry that long) Lorient's shower is told once through FCM (e2e/mock-push.mjs), never Corte's unknown, and not again for
-// the same shower.
+// the same shower. The device is given a time zone where it is day, so that the quiet hours of the night do not hold the
+// shower back.
 test('the app’s rain soon: told once through FCM, never on an unknown place, paused, gone with its rules', async ({
 	request
 }) => {
@@ -1418,13 +1419,24 @@ test('the app’s rain soon: told once through FCM, never on an unknown place, p
 	const alerts = '/account/app/alerts';
 	const token = `rain:APA91b${randomBytes(48).toString('base64url')}`;
 	const brest = { name: 'Brest', lat: 48.3904, lon: -4.4861, minLevel: 'RED' };
+	const hourIn = (timeZone: string) =>
+		Number(
+			new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }).format(new Date())
+		);
+	const timeZone = [
+		'Europe/Paris',
+		'America/New_York',
+		'Asia/Tokyo',
+		'Pacific/Auckland',
+		'Asia/Kolkata'
+	].find((z) => hourIn(z) >= 8 && hourIn(z) <= 20)!;
 	const auth = (secret: string) => ({
 		...PROXY,
 		'content-type': 'application/json',
 		authorization: `Bearer ${secret}`
 	});
 	const registered = await request.post(device, {
-		data: { token, lang: 'fr', timeZone: 'Europe/Paris', places: [corte, lorient, brest] },
+		data: { token, lang: 'fr', timeZone, places: [corte, lorient, brest] },
 		headers: PROXY
 	});
 	const { secret } = (await registered.json()) as { secret: string };
