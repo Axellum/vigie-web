@@ -35,10 +35,20 @@ const open = async (page: Page, path = '/') => {
 	await page.goto(path);
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
 };
+/** A place opened by its address: a new page each time (an address that differs by its `#` only would not load the page again). */
+const openPlace = async (page: Page, lat: number, lon: number) => {
+	await page.goto('about:blank');
+	await open(page, `/#${lat},${lon}`);
+};
+/** The Web Mercator tile `z/x/y` holds the point. */
+const tileHolds = (z: number, x: number, y: number, lat: number, lon: number) => {
+	const n = 2 ** z;
+	const px = ((lon + 180) / 360) * n;
+	const py = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
+	return Math.floor(px) === x && Math.floor(py) === y;
+};
 
-test('the radar card is on France only: not on the world, there on France, gone over the Pacific', async ({
-	page
-}) => {
+test('the radar card is not on the world, there on France, gone over the Pacific', async ({ page }) => {
 	await open(page);
 	await expect(card(page)).toHaveCount(0);
 
@@ -164,10 +174,69 @@ test('the card folds into a button, and the page asks the list of images once', 
 	await expect(card(page)).toHaveCount(0);
 	await page.getByRole('button', { name: 'Afficher le radar de pluie' }).click();
 	await expect(card(page)).toBeVisible();
-	await view(page, 'Europe');
+	await view(page, 'Pacifique ouest');
 	await view(page, 'France');
 	await expect(card(page)).toBeVisible();
 	expect(lists).toBe(1);
+});
+
+test('outside France the card shows the radar of Europe (OPERA) or of North America (ECCC), with its credit', async ({
+	page
+}) => {
+	const tiles = new Set<string>();
+	page.on('request', (r) => {
+		const tile = /^\/data\/radar\/(europe|north-america|france)\/\d+\//.exec(new URL(r.url()).pathname);
+		if (tile) tiles.add(tile[1]);
+	});
+	const errors = collectErrors(page);
+	// Madrid: Europe's radar, its credit and not Météo-France's, and no PIAF forecast after the observed images.
+	await openPlace(page, 40.42, -3.7);
+	await expect(card(page)).toBeVisible({ timeout: 15_000 });
+	await expect(card(page)).toContainText(`Radar de pluie · ${paris(newest)}`);
+	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('EUMETNET OPERA');
+	await expect(page.locator('.maplibregl-ctrl-attrib')).not.toContainText('Source : Météo-France');
+	await expect(card(page).getByRole('slider')).toHaveAttribute('max', String(kept.length - 1));
+	await expect.poll(() => tiles.has('europe')).toBe(true);
+	// Paris: Météo-France's radar again.
+	await openPlace(page, 48.85, 2.35);
+	await expect(card(page)).toBeVisible({ timeout: 15_000 });
+	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('Source : Météo-France');
+	await expect.poll(() => tiles.has('france')).toBe(true);
+
+	// Montreal: North America's radar (ECCC).
+	await openPlace(page, 45.5, -73.57);
+	await expect(card(page)).toBeVisible({ timeout: 15_000 });
+	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText(
+		'Environnement et Changement climatique Canada'
+	);
+	// The map's credit is short; the whole credit of the API, with the sentence of ECCC's licence, is in the credits of the page.
+	await expect(
+		page.getByText(/Contains information licenced under the Data Server End-use Licence/)
+	).toBeVisible();
+	await expect.poll(() => tiles.has('north-america')).toBe(true);
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
+test('a place in Madrid, Vienna or Rome gets the radar of Europe, drawn over the place', async ({ page }) => {
+	const tiles: [number, number, number][] = [];
+	page.on('request', (r) => {
+		const m = /^\/data\/radar\/europe\/\d+\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(new URL(r.url()).pathname);
+		if (m) tiles.push([Number(m[1]), Number(m[2]), Number(m[3])]);
+	});
+	for (const [lat, lon] of [
+		[40.42, -3.7],
+		[48.21, 16.37],
+		[41.9, 12.5]
+	]) {
+		tiles.length = 0;
+		await openPlace(page, lat, lon);
+		await expect(card(page)).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('EUMETNET OPERA');
+		// The tiles of Europe's radar asked include the one over the place, close in (zoom 7 or more).
+		await expect
+			.poll(() => tiles.some(([z, x, y]) => z >= 7 && tileHolds(z, x, y, lat, lon)), { timeout: 15_000 })
+			.toBe(true);
+	}
 });
 
 test('the card speaks English and stays inside the map', async ({ page }) => {
@@ -218,6 +287,13 @@ test('the site relays the images and their tiles, and checks what it is asked', 
 	expect(antillesTile.status()).toBe(200);
 	expect((await antillesTile.body()).subarray(1, 4).toString()).toBe('PNG');
 	expect((await request.get(`/data/radar/france/${newest}/6/32/22.png`)).status()).toBe(200);
+	// The radars of other services: Europe's and North America's lists and tiles.
+	const europe = await request.get('/data/radar.json?area=europe');
+	expect(europe.status()).toBe(200);
+	expect((await europe.json()).bounds).toEqual([-39.54, 31.74, 57.82, 73.93]);
+	const america = await request.get('/data/radar.json?area=north-america');
+	expect((await america.json()).intervalMinutes).toBe(6);
+	expect((await request.get(`/data/radar/europe/${newest}/6/31/23.png`)).status()).toBe(200);
 	for (const bad of ['guyane', 'toString', 'FRANCE'])
 		expect((await request.get(`/data/radar.json?area=${bad}`)).status()).toBe(404);
 	expect((await request.get(`/data/radar/guyane/${newest}/6/32/22.png`)).status()).toBe(404);

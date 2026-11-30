@@ -7,6 +7,7 @@ import type { Box } from './geo';
 import {
 	RADAR_REFRESH_MS,
 	radarAreaOf,
+	radarCreditKey,
 	radarNowcastTiles,
 	radarTiles,
 	type Radar,
@@ -42,6 +43,8 @@ export class RadarLayer {
 
 	/** The area the map is on, close enough for the tiles: the card is shown for it (null: no card). */
 	readonly area = $derived(radarAreaOf(this.#view, this.#zoom, this.#loaded?.radar.minZoom ?? 3));
+	/** The text of the credit of the radar of that area on the map (Météo-France, EUMETNET OPERA or ECCC). */
+	readonly creditKey = $derived(radarCreditKey(this.area));
 	/** The map is on an area of the radar. */
 	readonly covered = $derived(this.area !== null);
 	/** The observed images of the area in view; null while they are asked, and for the images of another area. */

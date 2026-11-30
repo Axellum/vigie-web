@@ -1777,7 +1777,7 @@
 					{fires}
 					tides={tides.features}
 					sargassum={sargassum.pins(lang)}
-					radar={radar.onMap(tr('radar.credit'))}
+					radar={radar.onMap(tr(radar.creditKey))}
 					rainField={rainField.onMap(tr('rainField.credit'))}
 					{clouds}
 					observedRain={observedRain.onMap(tr('observedRain.credit'))}

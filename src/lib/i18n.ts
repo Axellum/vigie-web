@@ -100,9 +100,10 @@ const fr = {
 	'frame.rainDesc':
 		'La pluie au radar là où il y en a, celle vue par satellite partout, et celle des prochaines heures.',
 	'frame.radar': 'Pluie au radar',
-	'frame.radarSub': 'Météo-France, toutes les 5 minutes, puis l’heure qui vient',
+	'frame.radarSub':
+		'Météo-France, OPERA en Europe, ECCC en Amérique du Nord, toutes les 5 ou 6 minutes, puis l’heure qui vient en France',
 	'frame.radarHint':
-		'Les images du radar, là où il y en a (France, Antilles, La Réunion, Nouvelle-Calédonie).',
+		'Les images du radar, là où il y en a (France, Antilles, La Réunion, Nouvelle-Calédonie, Europe, Amérique du Nord).',
 	'frame.radarNone': 'Pas de radar sur cette zone : la pluie prévue, elle, couvre le monde.',
 	'frame.observed': 'Pluie observée',
 	'frame.observedSub': 'Satellite de la NASA, partout, avec quelques heures de retard',
@@ -341,6 +342,8 @@ const fr = {
 	'radar.unit': 'mm/h',
 	'radar.measured': 'Mesuré par radar, pas une prévision.',
 	'radar.credit': 'Source : Météo-France',
+	'radar.creditEurope': 'Source : EUMETNET OPERA (CC BY 4.0)',
+	'radar.creditNorthAmerica': 'Source : ECCC (Environnement et Changement climatique Canada)',
 	'radar.hide': 'Masquer le radar de pluie',
 	'radar.show': 'Afficher le radar de pluie',
 	'radar.failed': 'Le radar de pluie n’a pas pu être chargé.',
@@ -1415,9 +1418,10 @@ const en: Record<Key, string> = {
 	'frame.rainDesc':
 		'The rain on the radar where there is one, the rain seen by satellite everywhere, and that of the next hours.',
 	'frame.radar': 'Rain radar',
-	'frame.radarSub': 'Météo-France, every 5 minutes, then the coming hour',
+	'frame.radarSub':
+		'Météo-France, OPERA in Europe, ECCC in North America, every 5 or 6 minutes, then the coming hour in France',
 	'frame.radarHint':
-		'The images of the radar, where there are some (France, the Antilles, Réunion, New Caledonia).',
+		'The images of the radar, where there are some (France, the Antilles, Réunion, New Caledonia, Europe, North America).',
 	'frame.radarNone': 'No radar over this area: the forecast rain covers the world.',
 	'frame.observed': 'Observed rain',
 	'frame.observedSub': 'NASA satellite, everywhere, a few hours late',
@@ -1652,6 +1656,8 @@ const en: Record<Key, string> = {
 	'radar.unit': 'mm/h',
 	'radar.measured': 'Measured by radar, not a forecast.',
 	'radar.credit': 'Radar: Météo-France',
+	'radar.creditEurope': 'Radar: EUMETNET OPERA (CC BY 4.0)',
+	'radar.creditNorthAmerica': 'Radar: ECCC (Environment and Climate Change Canada)',
 	'radar.hide': 'Hide the rain radar',
 	'radar.show': 'Show the rain radar',
 	'radar.failed': 'The rain radar could not be loaded.',

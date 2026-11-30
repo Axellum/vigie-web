@@ -70,6 +70,22 @@ const radarOverseas = {
 	reunion: [51, -25.02, 62.02, -16],
 	'new-caledonia': [159.7, -27.27, 171.58, -16.2]
 };
+// The radars of other services (the API's ADR 0068), not recorded either (not deployed yet): the same list, with their source, box,
+// step and credit as the API gives them.
+const radarWorld = {
+	europe: {
+		bounds: [-39.54, 31.74, 57.82, 73.93],
+		interval_minutes: 5,
+		attribution:
+			"Source: EUMETNET OPERA, composite radar européen (https://eumetnet.github.io/openradardata-documentation/, CC BY 4.0), read through MeteoGate's Open Radar Data API and drawn as tiles by a vigie-meteo gateway"
+	},
+	'north-america': {
+		bounds: [-170.33, 16.91, -49.99, 67.2],
+		interval_minutes: 6,
+		attribution:
+			'Data Source: Environment and Climate Change Canada, North American radar mosaic (GeoMet RADAR_1KM_RRAI, the radars of Canada and the United States). Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada'
+	}
+};
 
 const answer = (req, res) => {
 	const url = new URL(req.url, 'http://mock');
@@ -169,6 +185,20 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, `rain-field-${level.id}.png`)));
 		return;
 	}
+	const world = /^\/v1\/radar\/(europe|north-america)$/.exec(url.pathname)?.[1];
+	if (world) {
+		const list = read('radar-france.json');
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(
+			JSON.stringify({
+				...list,
+				area: world,
+				...radarWorld[world],
+				tile_url_template: `/v1/radar/${world}/tiles/{epoch}/{z}/{x}/{y}.png`
+			})
+		);
+		return;
+	}
 	const area = /^\/v1\/radar\/(antilles|reunion|new-caledonia)$/.exec(url.pathname)?.[1];
 	if (area) {
 		const list = read('radar-france.json');
@@ -184,7 +214,7 @@ const answer = (req, res) => {
 		return;
 	}
 	const tile =
-		/^\/v1\/radar\/(?:france|antilles|reunion|new-caledonia)\/tiles\/(\d+)\/\d+\/\d+\/\d+\.png$/.exec(
+		/^\/v1\/radar\/(?:france|antilles|reunion|new-caledonia|europe|north-america)\/tiles\/(\d+)\/\d+\/\d+\/\d+\.png$/.exec(
 			url.pathname
 		);
 	if (tile) {

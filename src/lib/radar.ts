@@ -1,8 +1,8 @@
-// The rain radar of Météo-France over metropolitan France and three overseas areas (vigie-api `GET /v1/radar/{area}`, its ADR 0030
-// and 0037): a mosaic measured every 5 minutes, drawn by the API as map tiles in intensity classes. Measured rain, never a forecast
-// and never a warning.
+// The rain radar (vigie-api `GET /v1/radar/{area}`): Météo-France's over metropolitan France and three overseas areas (its ADR 0030
+// and 0037), EUMETNET OPERA's over Europe and ECCC's over North America (its ADR 0068), drawn as map tiles in the same intensity
+// classes. Measured rain, never a forecast and never a warning.
 // The site shows the last half hour as a small card on the map: a button that plays the images, a slider, the legend.
-import { boxesOverlap, type Box } from './geo';
+import type { Box } from './geo';
 
 /** The images kept for the animation: the last 35 minutes (8 images, 5 minutes apart). The API lists more. */
 export const RADAR_FRAMES = 8;
@@ -10,14 +10,35 @@ export const RADAR_FRAMES = 8;
 /** The box of metropolitan France (the same as the "France" shortcut of the map): the radar says nothing elsewhere. */
 export const RADAR_FRANCE: Box = [-5.5, 41.2, 9.8, 51.3];
 
-/** The areas of the API's radar (`GET /v1/radar/{area}`), with the box of each mosaic's grid (the API's own boxes, its ADR 0037). */
-export type RadarArea = 'france' | 'antilles' | 'reunion' | 'new-caledonia';
+/** The areas of the API's radar (`GET /v1/radar/{area}`), with the box of each mosaic's grid (the API's own boxes, its ADR 0037 and 0068). */
+export type RadarArea = 'france' | 'antilles' | 'reunion' | 'new-caledonia' | 'europe' | 'north-america';
 export const RADAR_AREAS: Record<RadarArea, Box> = {
 	france: RADAR_FRANCE,
 	antilles: [-66, 10.59, -57, 21],
 	reunion: [51, -25.02, 62.02, -16],
-	'new-caledonia': [159.7, -27.27, 171.58, -16.2]
+	'new-caledonia': [159.7, -27.27, 171.58, -16.2],
+	europe: [-39.54, 31.74, 57.82, 73.93],
+	'north-america': [-170.33, 16.91, -49.99, 67.2]
 };
+
+/** The areas tried for the centre of a view, in this order: Météo-France's first (finer, and the rain at the ground), then the others. */
+const AREA_ORDER: readonly RadarArea[] = [
+	'france',
+	'antilles',
+	'reunion',
+	'new-caledonia',
+	'europe',
+	'north-america'
+];
+
+/** The text of the credit of an area's radar on the map (`i18n.ts`). */
+export function radarCreditKey(
+	area: RadarArea | null
+): 'radar.credit' | 'radar.creditEurope' | 'radar.creditNorthAmerica' {
+	if (area === 'europe') return 'radar.creditEurope';
+	if (area === 'north-america') return 'radar.creditNorthAmerica';
+	return 'radar.credit';
+}
 
 /** The refresh of the list of images: an image comes every 5 minutes, so the list is not asked again before. */
 export const RADAR_REFRESH_MS = 300_000;
@@ -174,19 +195,19 @@ export interface RadarOnMap {
 }
 
 /**
- * The area whose radar the card shows: close enough for the tiles (they start at `minZoom`), and either on France (any overlap, as
- * the card always did) or with the centre of the view inside an overseas mosaic (a small island in a view of a whole ocean is not
- * worth a card). Null when the card is not shown.
+ * The area whose radar the card shows: close enough for the tiles (they start at `minZoom`), and the mosaic that holds the centre of
+ * the view, Météo-France's first: France's box, then an overseas grid, then Europe's (OPERA) or North America's (ECCC). One mosaic at
+ * a time, never two drawn on each other (the API's ADR 0068): a view of Madrid that shows a corner of France gets Europe's, a view
+ * of France gets Météo-France's. Null when the card is not shown.
  */
 export function radarAreaOf(view: Box | null, zoom: number, minZoom: number): RadarArea | null {
 	if (view === null || zoom < minZoom) return null;
-	if (boxesOverlap(view, RADAR_FRANCE)) return 'france';
 	const [west, south, east, north] = view;
 	const lat = (south + north) / 2;
 	// A view that crosses the antimeridian has its east above 180: bring the centre back into -180..180.
 	let lon = (west + east) / 2;
 	if (lon > 180) lon -= 360;
-	for (const area of ['antilles', 'reunion', 'new-caledonia'] as const) {
+	for (const area of AREA_ORDER) {
 		const [w, s, e, n] = RADAR_AREAS[area];
 		if (lon >= w && lon <= e && lat >= s && lat <= n) return area;
 	}
