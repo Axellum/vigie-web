@@ -102,8 +102,8 @@ class MainActivity : ComponentActivity() {
 
   /**
    * The place asked by the launch: a widget's key, or the point of a notification's place (its `data.place`, which
-   * Android puts in the extras when it shows the message itself): its warnings for a bell, its Détails for a rain alert
-   * (`data.kind`). A place no longer followed: none. A slot or the snow name their spot or area (`data.target`): the place
+   * Android puts in the extras when it shows the message itself): its warnings for a bell, its Détails for an alert of the
+   * rain, the gusts or the hail (`data.kind`). A place no longer followed: none. A slot or the snow name their spot or area (`data.target`): the place
    * that shows it ([Bells.slotPlaceOf], [Bells.snowPlaceOf]), else « Mes alertes ».
    */
   private fun asked(intent: Intent?): Asked? {
@@ -120,9 +120,10 @@ class MainActivity : ComponentActivity() {
       }
     }
     val point = intent.getStringExtra(VigieNotifications.EXTRA_POINT) ?: return null
-    val rain = intent.getStringExtra(VigieNotifications.EXTRA_KIND) == Bells.RAIN_SOON
+    // The rain, the gusts and the hail open the Détails of their place; a bell, its warnings.
+    val rain = Bells.onPlace(kind)
     val choices = AppData.places(this).load()
-    val place = if (rain) Bells.rainPlaceOf(choices, point) else Bells.placeOf(choices, point)
+    val place = if (rain) Bells.rainPlaceOf(choices, point, kind ?: Bells.RAIN_SOON) else Bells.placeOf(choices, point)
     return place?.let { Asked(it.key, warnings = !rain, rain = rain) }
   }
 

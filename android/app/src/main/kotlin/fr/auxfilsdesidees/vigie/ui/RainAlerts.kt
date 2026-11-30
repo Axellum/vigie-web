@@ -69,8 +69,8 @@ import java.util.TimeZone
 // The rain alerts of the app (lot 3 of the plan of the alerts, sketches chosen by the author on 30/11/2026): the bell of the
 // head of the card opens « Mes alertes » (B1), « + Nouvelle alerte » asks three questions in one sheet (C1), and the rain of
 // a place has its own button, on the rain tile of the Accueil (D1) and under the rain of the Détails (D2), which opens the
-// sheet of that place (D). The slots of the spots and the fresh snow of the ski areas (lot 4) take the same sheet and the
-// same page (SpotAlerts.kt); the rain stopping and the gusts are still greyed, « bientôt ».
+// sheet of that place (D). The slots of the spots and the fresh snow of the ski areas (lot 4), the gusts and the hail of a
+// place (lot 6, GustAlerts.kt) take the same sheet and the same page; the rain stopping is still greyed, « bientôt ».
 
 /** What the sheet is for: a new alert, any saved place ([New]), or the place [key] ([Of]). */
 sealed interface RainAsk {
@@ -290,11 +290,26 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
             Chip("Pluie qui s'arrête", chosen = false, enabled = false, soon = true)
             Chip("Créneau d'activité", chosen = what == SLOT) { what = SLOT }
             Chip("Neige fraîche", chosen = what == SNOW) { what = SNOW }
-            Chip("Rafales", chosen = false, enabled = false, soon = true)
+            Chip("Rafales", chosen = what == GUSTS) { what = GUSTS }
+            Chip("Grêle", chosen = what == HAIL) { what = HAIL }
           }
           when (what) {
             SLOT -> NewSlot(viewModel, onClose)
             SNOW -> NewSnow(viewModel, areas, onClose)
+            GUSTS,
+            HAIL -> {
+              Question("2. Où ?")
+              FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                saved.forEach { f -> Chip(f.place.label, chosen = f.key == key) { key = f.key } }
+                if (here != null) Chip(Place.HERE, chosen = false, enabled = false)
+              }
+              if (here != null) SheetHint(HERE_GUST_NOTE)
+              if (saved.isEmpty()) SaveHere(viewModel, here) { k -> key = k }
+              if (place != null && !place.place.here) {
+                SheetHint(GustWords.OFFICIAL)
+                GustHailQuestions(viewModel, place, gustsFirst = what == GUSTS, hailFirst = what == HAIL, onClose = onClose)
+              }
+            }
             else -> {
               Question("2. Où ?")
               FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -374,14 +389,16 @@ internal fun SheetHint(text: String, color: Color = VigieColors.Text3) {
 private const val RAIN = "rain"
 private const val SLOT = "slot"
 private const val SNOW = "snow"
+private const val GUSTS = "gusts"
+private const val HAIL = "hail"
 private const val HERE_NOTE = "« Ici » suit le téléphone : Vigie ne le suit pas pour la pluie. Enregistrez le lieu pour être prévenu."
 private const val OFFICIAL = "Une alerte calculée par Vigie, pas une vigilance officielle."
 private const val DENIED = "Android n'autorise pas les notifications de Vigie : l'alerte n'est pas créée."
 
 /**
- * « Mes alertes » (B1): every alert (the rain of a place, a slot at a spot, the snow of an area) with its state as the server
- * sees it and a switch, « + Nouvelle alerte », and what they told in 30 days. A line touched opens the sheet of its place,
- * spot or area (its settings, « Supprimer l'alerte »). The states are read from the server when the page opens; [nearby]
+ * « Mes alertes » (B1): every alert (the rain, the gusts or the hail of a place, a slot at a spot, the snow of an area) with
+ * its state as the server sees it and a switch, « + Nouvelle alerte », and what they told in 30 days. A line touched opens the
+ * sheet of its place, spot or area (its settings, « Supprimer l'alerte »). The states are read from the server when the page opens; [nearby]
  * gives the ski areas kept, for a new alert of snow.
  */
 @Composable
@@ -391,6 +408,7 @@ internal fun AlertsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? = n
   LaunchedEffect(Unit) { viewModel.openAlerts() }
   var sheet by remember { mutableStateOf<RainAsk?>(null) }
   var spotSheet by remember { mutableStateOf<SpotAsk?>(null) }
+  var gustSheet by remember { mutableStateOf<String?>(null) }
   val reads = nearby?.reads?.collectAsStateWithLifecycle()?.value.orEmpty()
   val kept = nearby?.kept?.collectAsStateWithLifecycle()?.value.orEmpty()
   val alerted = app.choices.alerted
@@ -409,13 +427,19 @@ internal fun AlertsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? = n
       if (!app.choices.anyAlert) {
         Text("Aucune alerte pour l'instant.", color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
         Text(
-          "Une alerte vous prévient avant la pluie à un lieu enregistré, d'un bon créneau à un spot, ou de la neige fraîche sur un " +
-            "domaine. Touchez « Me prévenir » sur la pluie d'un lieu, ou « Nouvelle alerte ».",
+          "Une alerte vous prévient avant la pluie, des fortes rafales ou de la grêle à un lieu enregistré, d'un bon créneau à un " +
+            "spot, ou de la neige fraîche sur un domaine. Touchez « Me prévenir » sur la pluie d'un lieu, ou « Nouvelle alerte ».",
           color = VigieColors.Text2,
           style = MaterialTheme.typography.bodyMedium,
         )
       }
       alerted.forEach { f -> AlertLine(f, Bells.ruleOf(bells.alerts, f), now, offset, viewModel) { sheet = RainAsk.Of(f.key) } }
+      app.choices.gusted.forEach { f ->
+        GustAlertLine(f, Bells.ruleOf(bells.alerts, f, Bells.GUSTS_SOON), now, offset, viewModel) { gustSheet = f.key }
+      }
+      app.choices.hailed.forEach { f ->
+        HailAlertLine(f, Bells.ruleOf(bells.alerts, f, Bells.HAIL_SOON), now, offset, viewModel) { gustSheet = f.key }
+      }
       slots.forEach { a ->
         SlotAlertLine(a, Bells.ruleOf(bells.alerts, a), now, offset, viewModel) { spotSheet = SpotAsk.Slot(a.target, a.activity) }
       }
@@ -431,7 +455,14 @@ internal fun AlertsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? = n
             Text(RainWords.toldWhen(e.toldUtc, now, offset), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall, modifier = Modifier.widthIn(min = 92.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-              "${e.place} · ${if (e.kind == Bells.RAIN_SOON) RainWords.toldWhat(e, offset) else SpotWords.toldWhat(e, offset)}",
+              "${e.place} · ${
+                when (e.kind) {
+                  Bells.RAIN_SOON -> RainWords.toldWhat(e, offset)
+                  Bells.GUSTS_SOON,
+                  Bells.HAIL_SOON -> GustWords.toldWhat(e, offset)
+                  else -> SpotWords.toldWhat(e, offset)
+                }
+              }",
               color = VigieColors.Text,
               style = MaterialTheme.typography.bodySmall,
               modifier = Modifier.weight(1f),
@@ -442,17 +473,19 @@ internal fun AlertsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? = n
     }
     Credits(
       "Alertes calculées par Vigie d'après la prévision immédiate de Météo-France (PIAF, France métropolitaine et Corse) et son " +
-        "radar prolongé par Vigie (Martinique, Guadeloupe) pour la pluie, les prévisions d'Open-Meteo et de Copernicus Marine pour " +
-        "les créneaux, les modèles de Météo-France (AROME, ARPEGE) ou d'Open-Meteo pour la neige. Une prévision, pas une " +
+        "radar prolongé par Vigie (Martinique, Guadeloupe) pour la pluie, le modèle AROME-PI de Météo-France pour les rafales et " +
+        "la grêle, les prévisions d'Open-Meteo et de Copernicus Marine pour les créneaux, les modèles de Météo-France (AROME, " +
+        "ARPEGE) ou d'Open-Meteo pour la neige. Une prévision, pas une " +
         "vigilance officielle ni un conseil de sécurité : elles ne remplacent pas les vigilances."
     )
   }
   sheet?.let { RainAlertSheet(viewModel, it, keptAreas(reads, kept)) { sheet = null } }
   spotSheet?.let { SpotAlertSheet(viewModel, it) { spotSheet = null } }
+  gustSheet?.let { GustHailSheet(viewModel, it) { gustSheet = null } }
 }
 
 /** The kinds « Ce qu'elles ont dit » shows. */
-private val TOLD_KINDS = setOf(Bells.RAIN_SOON, Bells.ACTIVITY_SLOT, Bells.FRESH_SNOW)
+private val TOLD_KINDS = setOf(Bells.RAIN_SOON, Bells.GUSTS_SOON, Bells.HAIL_SOON, Bells.ACTIVITY_SLOT, Bells.FRESH_SNOW)
 
 @Composable
 private fun AlertLine(f: FollowedPlace, rule: fr.auxfilsdesidees.vigie.notify.RuleSeen?, now: Long, offset: Int, viewModel: HomeViewModel, onOpen: () -> Unit) {

@@ -27,8 +27,8 @@ data class Place(val name: String, val lat: Double, val lon: Double, val region:
  * A place the user follows, with the spots followed near it; the first spot is the one drawn in the frise. [bell] is the
  * lowest level of alert Vigie sends a notification for at this place; null, none (the bell is off). [parked] are the
  * spots of the place « Ici » left behind by a journey: they come back to [spots] when the phone comes back near them.
- * [rain] is its rain alert (« Mes alertes »), null without one; the place « Ici » never has one: Vigie does not follow the
- * phone for the rain.
+ * [rain] is its rain alert (« Mes alertes »), null without one; [gusts] and [hail] its alerts of strong gusts and of hail
+ * possible. The place « Ici » never has one: Vigie does not follow the phone for its alerts.
  */
 data class FollowedPlace(
   val place: Place,
@@ -36,6 +36,8 @@ data class FollowedPlace(
   val bell: Bell? = null,
   val parked: List<String> = emptyList(),
   val rain: RainAlert? = null,
+  val gusts: GustAlert? = null,
+  val hail: HailAlert? = null,
 ) {
   /**
    * Two followed places never share a key: the app refuses a second place at the same point. The place « Ici » keeps the
@@ -64,6 +66,30 @@ data class RainAlert(val leadMinutes: Int = DEFAULT_LEAD, val on: Boolean = true
     fun lead(minutes: Int?): Int = minutes?.takeIf { it in LEADS } ?: DEFAULT_LEAD
   }
 }
+
+/**
+ * The alert of strong gusts at a saved place (lot 6 of the plan of the alerts, sketch G): the site's server tells the phone
+ * when Météo-France's AROME-PI model has a gust of [thresholdKmh] or more there in the next 6 hours, once per episode
+ * (`/account/app/alerts`, `gusts_soon`). [on] false: kept in « Mes alertes » but switched off.
+ */
+data class GustAlert(val thresholdKmh: Int = DEFAULT_KMH, val on: Boolean = true) {
+  companion object {
+    /** The thresholds the server takes (`GUST_THRESHOLDS` of the site's `gustHail.ts`). */
+    val THRESHOLDS = listOf(60, 70, 80, 90, 100)
+    const val DEFAULT_KMH = 70
+
+    /** The episode is over, for the server, when every gust stays this much under the threshold (`GUST_RETURN_KMH`). */
+    const val RETURN_KMH = 10
+
+    fun kmh(value: Int?): Int = value?.takeIf { it in THRESHOLDS } ?: DEFAULT_KMH
+  }
+}
+
+/**
+ * The alert of hail possible at a saved place (sketch G): the server tells the phone when AROME-PI forecasts hail there,
+ * even small, in the next 6 hours, once per episode (`hail_soon`). [on] false: kept but switched off.
+ */
+data class HailAlert(val on: Boolean = true)
 
 /**
  * Where an alert on a spot or a ski area looks: [id] in the API's catalogue (`/v1/activities/overview`, `/v1/ski/areas`), its

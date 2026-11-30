@@ -203,6 +203,18 @@ The user chooses the places and their spots; two home screen widgets show one of
   refuses them: the rain goes alone, and « Mes alertes » says why. A notification touched opens the Mer tab of the place
   that follows the spot, on it, or the Pistes tab of the nearest place within 15 km of the area, on it; else « Mes
   alertes ».
+- Alerts of strong gusts and of hail at a saved place (lot 6 of the plan of the alerts, sheet G): the site warns when
+  Météo-France's AROME-PI model (metropolitan France and Corsica) has, within the next 6 hours, a gust above the
+  threshold (60, 70, 80, 90 or 100 km/h, 70 by default) or hail, even small; once per episode, told again only after the
+  forecast stayed calm for an hour (every gust 10 km/h under the threshold, no hail), nothing from 22:00 to 07:00 (the
+  morning tells an episode still ahead), 6 at most a day with the other alerts. « + Nouvelle alerte » offers « Rafales »
+  and « Grêle », then the place, then one sheet for both (« Rafales et grêle à … »: two boxes, the thresholds, the
+  summary of the rule). « Mes alertes » has a line for each (wind icon in orange, hail icon), with its state as the site
+  sees it (active and when the forecast was read, paused when it could not be read, outside AROME-PI), a switch and what
+  they told (the strongest gust and when, or the hail). « Ici » takes none. They are kept with their place (`gusts`:
+  `{kmh, on}`, `hail`: `{on}` of the saved choices) and sent at `/account/app/alerts` as `gusts_soon` (with
+  `thresholdKmh`) and `hail_soon` on the point of the place. A site from before them refuses them: the other alerts go
+  without them, and « Mes alertes » says why. A notification touched opens the Détails of its place.
 - Linked to an account: the part « Compte Vigie » of the same page links the app to an account of the site, so the
   phone also gets the alerts of the account's zones. « Relier à mon compte » asks the permission, then a code
   (`/account/app/link` with the Firebase token, see the site's `docs/configuration.md`) and shows it; the person enters

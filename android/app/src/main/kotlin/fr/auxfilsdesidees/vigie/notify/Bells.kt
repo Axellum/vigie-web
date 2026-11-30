@@ -67,10 +67,11 @@ object Bells {
       .toString()
 
   /**
-   * The alerts switched on, for `PUT /account/app/alerts`: the rain on its place, named by its point; a slot or the snow on
-   * its spot or area, named by its id. [withTargets] false: the rain alone (a server from before the slots refuses them).
+   * The alerts switched on, for `PUT /account/app/alerts`: the rain, the gusts and the hail on their place, named by its point;
+   * a slot or the snow on its spot or area, named by its id. [withGusts] false: without the gusts and the hail (a server from
+   * before them refuses them); [withTargets] false: without the slots and the snow either.
    */
-  fun rules(choices: Choices, withTargets: Boolean = true): String =
+  fun rules(choices: Choices, withTargets: Boolean = true, withGusts: Boolean = withTargets): String =
     buildJsonObject {
         put(
           "rules",
@@ -84,6 +85,27 @@ object Bells {
                   put("leadMinutes", f.rain!!.leadMinutes)
                 }
               )
+            }
+            if (withGusts) {
+              choices.gustsOn.forEach { f ->
+                add(
+                  buildJsonObject {
+                    put("kind", GUSTS_SOON)
+                    put("lat", f.place.lat)
+                    put("lon", f.place.lon)
+                    put("thresholdKmh", f.gusts!!.thresholdKmh)
+                  }
+                )
+              }
+              choices.hailOn.forEach { f ->
+                add(
+                  buildJsonObject {
+                    put("kind", HAIL_SOON)
+                    put("lat", f.place.lat)
+                    put("lon", f.place.lon)
+                  }
+                )
+              }
             }
             if (withTargets) {
               choices.slotsOn.forEach { a ->
@@ -149,6 +171,7 @@ object Bells {
           evening = o.flag("evening"),
           morning = o.flag("morning"),
           thresholdCm = o.int("thresholdCm"),
+          thresholdKmh = o.int("thresholdKmh"),
         )
       }
     val history =
@@ -170,9 +193,12 @@ object Bells {
     return AlertList(rules, history)
   }
 
-  /** The rule the server keeps for [f] (its point to two decimals, as the server keeps it); null when it keeps none. */
-  fun ruleOf(list: AlertList?, f: FollowedPlace): RuleSeen? =
-    list?.rules?.firstOrNull { it.kind == RAIN_SOON && same(it.lat, f.place.lat) && same(it.lon, f.place.lon) }
+  /**
+   * The rule of [kind] (the rain by default, the gusts, the hail) the server keeps for [f] (its point to two decimals, as the
+   * server keeps it); null when it keeps none.
+   */
+  fun ruleOf(list: AlertList?, f: FollowedPlace, kind: String = RAIN_SOON): RuleSeen? =
+    list?.rules?.firstOrNull { it.kind == kind && same(it.lat, f.place.lat) && same(it.lon, f.place.lon) }
 
   private fun same(server: Double, phone: Double) = abs(server - round2(phone)) < 1e-6
 
@@ -195,21 +221,35 @@ object Bells {
     return here.firstOrNull { it.bell != null } ?: here.firstOrNull()
   }
 
-  /** The place a rain notification names: the one with a rain alert at that point first, else any place there. */
-  fun rainPlaceOf(choices: Choices, point: String?): FollowedPlace? {
+  /**
+   * The place a notification of the rain, the gusts or the hail ([kind]) names: the one with that alert at that point first,
+   * else any place there.
+   */
+  fun rainPlaceOf(choices: Choices, point: String?, kind: String = RAIN_SOON): FollowedPlace? {
     val parts = point?.split(',')?.mapNotNull { it.trim().toDoubleOrNull() } ?: return null
     if (parts.size != 2) return null
     val (lat, lon) = parts
     val here = choices.places.filter { abs(round2(it.place.lat) - lat) < 1e-6 && abs(round2(it.place.lon) - lon) < 1e-6 }
-    return here.firstOrNull { it.rain != null } ?: here.firstOrNull()
+    val has: (FollowedPlace) -> Boolean =
+      when (kind) {
+        GUSTS_SOON -> { f -> f.gusts != null || f.hail != null }
+        HAIL_SOON -> { f -> f.hail != null || f.gusts != null }
+        else -> { f -> f.rain != null }
+      }
+    return here.firstOrNull(has) ?: here.firstOrNull()
   }
 
+  /** Whether a notification of [kind] opens the Détails of its place: the rain, the gusts and the hail. */
+  fun onPlace(kind: String?): Boolean = kind == RAIN_SOON || kind == GUSTS_SOON || kind == HAIL_SOON
+
   /**
-   * The server's [list] keeps none of the slots and snows switched on in [choices]: a server from before them, which
-   * refused them, or one that never got them. « Mes alertes » then sends them again, so the sync says why they wait.
+   * The server's [list] keeps none of the slots and snows switched on in [choices], or none of the gusts and hail: a server
+   * from before them, which refused them, or one that never got them. « Mes alertes » then sends them again, so the sync says
+   * why they wait.
    */
   fun targetsMissing(choices: Choices, list: AlertList): Boolean =
-    (choices.slotsOn.isNotEmpty() || choices.snowsOn.isNotEmpty()) && list.rules.none { it.target != null }
+    ((choices.slotsOn.isNotEmpty() || choices.snowsOn.isNotEmpty()) && list.rules.none { it.target != null }) ||
+      ((choices.gustsOn.isNotEmpty() || choices.hailOn.isNotEmpty()) && list.rules.none { it.kind == GUSTS_SOON || it.kind == HAIL_SOON })
 
   /** The place whose Mer tab shows the spot [id]: the place shown first, else the first that follows it; null when none does. */
   fun slotPlaceOf(choices: Choices, id: String): FollowedPlace? =
@@ -241,6 +281,10 @@ object Bells {
   /** The kind of a rain alert, in the rules and in the notifications' data (`kind`). */
   const val RAIN_SOON = "rain_soon"
 
+  /** The kinds of the alerts of strong gusts and of hail possible at a place; their notifications name it as the rain's. */
+  const val GUSTS_SOON = "gusts_soon"
+  const val HAIL_SOON = "hail_soon"
+
   /** The kinds of the alerts on a spot and on a ski area; their notifications name it in `target` (and `activity`). */
   const val ACTIVITY_SLOT = "activity_slot"
   const val FRESH_SNOW = "fresh_snow"
@@ -248,7 +292,8 @@ object Bells {
 
 /**
  * A rule as the server sees it: [state] `waiting`, `on`, `paused` or `outside`; the times in seconds since 1970. A rule on a
- * spot or an area names it by [target] (and [activity], [evening], [morning] for a slot, [thresholdCm] for the snow).
+ * spot or an area names it by [target] (and [activity], [evening], [morning] for a slot, [thresholdCm] for the snow); the
+ * gusts have their [thresholdKmh].
  */
 data class RuleSeen(
   val kind: String,
@@ -265,11 +310,13 @@ data class RuleSeen(
   val evening: Boolean? = null,
   val morning: Boolean? = null,
   val thresholdCm: Int? = null,
+  val thresholdKmh: Int? = null,
 )
 
 /**
  * What a rule told: [outcome] `sent`, `quiet`, `capped`, `none` or `failed`; [eventUtc] the time of the rain, the start of a
- * slot or of the snow. A slot has its [activity] and its end ([endUtc]); the snow its [amount] in cm over 48 hours.
+ * slot, of the snow, of the gusts or the hail. A slot has its [activity] and its end ([endUtc]); the snow its [amount] in cm
+ * over 48 hours; the gusts their strongest gust in km/h ([amount]), the hail the model's highest diagnostic in kg/m².
  */
 data class AlertTold(
   val kind: String,
@@ -426,23 +473,36 @@ class BellSync(private val prefs: KeyValue, private val server: BellServer, priv
 
   /**
    * The alerts on the server. Nothing is asked of a server that never had one from this phone, as long as there is none: a
-   * server from before them would answer 404 to every sync of the bells. A server from before the slots refuses them (400):
-   * the rain goes alone, and the note says why the others wait.
+   * server from before them would answer 404 to every sync of the bells. A server from before the gusts and the hail refuses
+   * them (400): the others go without them; one from before the slots refuses those too: the rain goes alone. The note says
+   * why the others wait.
    */
   private suspend fun rules(choices: Choices): RainSync {
     val s = secret ?: return RainSync.None
     if (!choices.ruled && prefs.read(KEY_RULES).isNullOrEmpty()) return RainSync.None
     return try {
+      val gusts = choices.gustsOn.isNotEmpty() || choices.hailOn.isNotEmpty()
+      val targets = choices.slotsOn.isNotEmpty() || choices.snowsOn.isNotEmpty()
+      // The newest rules first, then without what an older server refuses: the gusts and the hail, then the slots and snows.
+      val tries =
+        listOfNotNull(
+          Triple(true, true, null),
+          Triple(true, false, GUSTS_NOT_YET).takeIf { gusts },
+          Triple(false, false, if (gusts) ONLY_RAIN else TARGETS_NOT_YET).takeIf { targets },
+        )
       var note: String? = null
-      val list =
+      var list: AlertList? = null
+      for ((k, attempt) in tries.withIndex()) {
+        val (withTargets, withGusts, said) = attempt
         try {
-          server.rules(s, Bells.rules(choices))
+          list = server.rules(s, Bells.rules(choices, withTargets, withGusts))
+          note = said
+          break
         } catch (err: ApiException) {
-          val targets = choices.slotsOn.isNotEmpty() || choices.snowsOn.isNotEmpty()
-          if (err.status != 400 || !targets) throw err
-          note = TARGETS_NOT_YET
-          server.rules(s, Bells.rules(choices, withTargets = false))
-        } ?: return RainSync.Failed(FAILED, later = true)
+          if (err.status != 400 || k == tries.lastIndex) throw err
+        }
+      }
+      list ?: return RainSync.Failed(FAILED, later = true)
       prefs.write(KEY_RULES, if (list.rules.isEmpty()) "" else "1")
       if (!choices.ruled && list.history.isEmpty()) RainSync.None else RainSync.Told(list, note)
     } catch (err: ApiException) {
@@ -481,5 +541,7 @@ class BellSync(private val prefs: KeyValue, private val server: BellServer, priv
     const val REFUSED = "Le serveur de Vigie a refusé ces alertes de pluie."
     const val FAILED = "Les alertes n'ont pas pu être transmises. Nouvel essai plus tard."
     const val TARGETS_NOT_YET = "Le serveur de Vigie ne calcule pas encore les créneaux ni la neige fraîche : seules les alertes de pluie sont actives."
+    const val GUSTS_NOT_YET = "Le serveur de Vigie ne calcule pas encore les rafales ni la grêle : ces alertes attendent."
+    const val ONLY_RAIN = "Le serveur de Vigie ne calcule pas encore les rafales, la grêle, les créneaux ni la neige fraîche : seules les alertes de pluie sont actives."
   }
 }
