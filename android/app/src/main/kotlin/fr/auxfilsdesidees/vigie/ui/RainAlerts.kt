@@ -131,8 +131,13 @@ internal fun RainPill(lead: Int?, onClick: () -> Unit) {
 /** D2: the full-width button under the rain of the Détails. */
 @Composable
 internal fun RainButton(lead: Int?, onClick: () -> Unit) {
+  AlertButton(if (lead != null) RainWords.toldLong(lead) else "Me prévenir avant la pluie", on = lead != null, onClick = onClick)
+}
+
+/** The button of an alert, full width: amber with its bell to make it, outlined in amber once [on]. */
+@Composable
+internal fun AlertButton(label: String, on: Boolean, onClick: () -> Unit) {
   val shape = RoundedCornerShape(14.dp)
-  val on = lead != null
   Row(
     Modifier.fillMaxWidth()
       .heightIn(min = 48.dp)
@@ -146,7 +151,7 @@ internal fun RainButton(lead: Int?, onClick: () -> Unit) {
     val ink = if (on) VigieColors.Accent else VigieColors.OnPill
     Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
     Spacer(Modifier.width(8.dp))
-    Text(if (lead != null) RainWords.toldLong(lead) else "Me prévenir avant la pluie", color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    Text(label, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
   }
 }
 

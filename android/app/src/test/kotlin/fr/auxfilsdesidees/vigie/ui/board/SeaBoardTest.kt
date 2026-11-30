@@ -1,7 +1,13 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.data.AlertTarget
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachParser
+import fr.auxfilsdesidees.vigie.data.Choices
+import fr.auxfilsdesidees.vigie.data.SlotAlert
+import fr.auxfilsdesidees.vigie.ui.SpotAlertLink
+import fr.auxfilsdesidees.vigie.ui.SpotAsk
+import fr.auxfilsdesidees.vigie.ui.slotBells
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -110,6 +116,25 @@ class SeaBoardTest {
     // The night has no verdict to show.
     assertNull(rows[0].strip[12])
     assertEquals(listOf("10${nb}h", "16${nb}h", "22${nb}h", "4${nb}h"), SeaBoard.ticks(now, offset))
+  }
+
+  @Test
+  fun `each activity line rings for its slot at this spot`() {
+    assertEquals(listOf("surf", "kite", "boat", "shore_fishing"), SeaBoard.activities(beach, now, offset).map { it.id })
+    val here = AlertTarget(beach.spot.id, "Corsaires", 47.6, -3.1)
+    val choices = Choices(emptyList(), 0, slots = listOf(SlotAlert(here, "surf"), SlotAlert(here, "kite", on = false)))
+    val asked = mutableListOf<SpotAsk>()
+    val bells = assertNotNullAndGet(slotBells(SpotAlertLink(choices) { asked += it }, beach, "Corsaires"))
+    // Gold for the slot on; the one switched off rings grey.
+    assertEquals(setOf("surf"), bells.followed)
+    bells.onBell("boat")
+    val ask = asked.single() as SpotAsk.Slot
+    assertEquals("boat", ask.activity)
+    assertEquals(beach.spot.id, ask.target.id)
+    assertEquals("Corsaires", ask.target.name)
+    assertEquals(beach.activities.filter { it.available }.map { it.id }, ask.offered)
+    // Without the point of the spot, no bell: the server needs it.
+    assertNull(slotBells(SpotAlertLink(choices) {}, beach.copy(spot = beach.spot.copy(lat = null)), "Corsaires"))
   }
 
   @Test

@@ -197,6 +197,8 @@ private fun SkiPage(
           val topAsk = NearbyReader.height(base, a, a.topM)
           val footAsk = a.footM?.takeIf { a.topM != null && it < a.topM }?.let { NearbyReader.height(base, a, it) }
           val avAsk = NearbyReader.avalanches(base, a)
+          // F2: under the sentence of the area, to be told of its fresh snow.
+          val link = LocalSpotAlerts.current
           LaunchedEffect(a.id, again) {
             nearby.ask(topAsk, age(15 * MIN), VigieParser::point)
             footAsk?.let { nearby.ask(it, age(15 * MIN), VigieParser::point) }
@@ -212,6 +214,7 @@ private fun SkiPage(
             bulletin = reads[avAsk.first].of<AvalancheBulletin>(),
             onBulletin = { url -> runCatching { uri.openUri(url) } },
             now = now,
+            snowAlert = link?.let { snowButton(it, a) },
           )
         }
 }

@@ -194,8 +194,10 @@ The user chooses the places and their spots; two home screen widgets show one of
   before at 19:00 and in the morning at 07:00, Paris time, each round unticked at will, once per slot; and the fresh
   snow at the top of a ski area (10, 15, 20 or 30 cm in 48 hours, 15 by default), once per snowfall, never at night.
   « + Nouvelle alerte » offers them (where: the followed spots, named by the catalogue, or the ski areas kept with the
-  star of Pistes), each has its sheet (« Créneau à … », « Neige fraîche à … »), and « Mes alertes » lists them with the
-  rain, with their state, a switch and what they told. They belong to no place: they are kept beside the places
+  star of Pistes), and so do the tabs themselves: a bell at the end of each activity line of the Mer tab (sketch E2, gold
+  when its slot is on; 44 dp wide, its touch 48 dp) and a full-width button under the sentence of a ski area in Pistes
+  (sketch F2, « Me prévenir de la neige fraîche », then « Prévenu dès 15 cm … »). Each has its sheet (« Créneau à … »,
+  « Neige fraîche à … »), and « Mes alertes » lists them with the rain, with their state, a switch and what they told. They belong to no place: they are kept beside the places
   (`slots`, `snows` of the saved choices) and sent at `/account/app/alerts` by the id, name and point of their spot or
   area, never the phone's position; a phone with these alerts alone registers with no place. A site from before them
   refuses them: the rain goes alone, and « Mes alertes » says why. A notification touched opens the Mer tab of the place

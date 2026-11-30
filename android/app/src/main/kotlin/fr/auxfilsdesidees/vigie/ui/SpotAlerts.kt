@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,13 +53,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AlertTarget
+import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.Catalogue
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
+import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SlotAlert
 import fr.auxfilsdesidees.vigie.data.SnowAlert
 import fr.auxfilsdesidees.vigie.notify.RuleSeen
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
+import fr.auxfilsdesidees.vigie.ui.board.SlotBells
+import fr.auxfilsdesidees.vigie.ui.board.SnowButton
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 // The alerts on a spot and on a ski area (lot 4 of the plan of the alerts, sketches E and F): a good slot of an activity at a
@@ -329,6 +334,32 @@ internal fun keptAreas(reads: Map<String, NearbyRead>, kept: List<String>): List
 
 /** The target of an area for an alert. */
 internal fun SkiArea.target(): AlertTarget = AlertTarget(id, name, lat, lon)
+
+/** What the Mer and Pistes tabs need for the alerts of their spot or area: the saved [choices], and [open] for a sheet. */
+internal class SpotAlertLink(val choices: Choices, val open: (SpotAsk) -> Unit)
+
+/** The link of the Mer and Pistes tabs to the alerts on a spot or an area; null without notifications. */
+internal val LocalSpotAlerts = staticCompositionLocalOf<SpotAlertLink?> { null }
+
+/**
+ * E2: the bells at the end of the activity lines of [beach], gold for the slots on at this spot; each opens the sheet of
+ * its slot, offering the activities judged there. [name], the spot's name as the tab shows it. Null without the spot's point.
+ */
+internal fun slotBells(link: SpotAlertLink, beach: Beach, name: String?): SlotBells? {
+  val s = beach.spot
+  val lat = s.lat ?: return null
+  val lon = s.lon ?: return null
+  val target = AlertTarget(s.id, name ?: s.name ?: s.id, lat, lon)
+  val offered = beach.activities.filter { it.available }.map { it.id }
+  val on = link.choices.slots.filter { it.on && it.target.id == s.id }.map { it.activity }.toSet()
+  return SlotBells(on) { a -> link.open(SpotAsk.Slot(target, a, offered)) }
+}
+
+/** F2: the button of the fresh snow of [area], with its threshold once its alert is on; it opens the sheet of its snow. */
+internal fun snowButton(link: SpotAlertLink, area: SkiArea): SnowButton {
+  val on = link.choices.snows.firstOrNull { it.on && it.target.id == area.id }
+  return SnowButton(on?.thresholdCm) { link.open(SpotAsk.Snow(area.target(), area.topM)) }
+}
 
 /** A line of « Mes alertes » for a slot: its icon, its title, its rule, its state and a switch. */
 @Composable

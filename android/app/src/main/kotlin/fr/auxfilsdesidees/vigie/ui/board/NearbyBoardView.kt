@@ -56,6 +56,7 @@ import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.ui.AlertButton
 
 /*
  * The Plages and Pistes tab, in the card of the head (the sketches chosen by the author on 28/11/2026): chips (« Autour »
@@ -395,6 +396,18 @@ fun AreasListView(areas: List<SkiArea>, kept: List<String>, onOpen: (SkiArea) ->
 }
 
 /**
+ * The button of the fresh snow of an area (sketch F2 of the alerts, chosen by the author on 30/11/2026), under its sentence:
+ * [thresholdCm] once its alert is on (null: none), [onClick] opens its sheet.
+ */
+class SnowButton(val thresholdCm: Int?, val onClick: () -> Unit)
+
+/** F2: amber « Me prévenir de la neige fraîche », or outlined « Prévenu dès 15 cm de neige fraîche » once set. */
+@Composable
+private fun SnowAlertButton(b: SnowButton) {
+  AlertButton(b.thresholdCm?.let { "Prévenu dès $it\u00A0cm de neige fraîche" } ?: "Me prévenir de la neige fraîche", on = b.thresholdCm != null, onClick = b.onClick)
+}
+
+/**
  * A ski area: its name, lifts and heights, its star; the sentence; the top and the foot ([top], [foot], read at their
  * heights); the avalanche level on the area and the 0 °C; the bulletin ([bulletin], with its band of heights and the slopes
  * of its problems); 24 hours at the top, at the foot with the 0 °C, 7 days at the top with the snow.
@@ -410,6 +423,7 @@ fun SkiBoardView(
   bulletin: AvalancheBulletin?,
   onBulletin: (String) -> Unit,
   now: Long,
+  snowAlert: SnowButton? = null,
 ) {
   val pal = BoardPalette.Dark
   val any = top ?: foot
@@ -424,18 +438,35 @@ fun SkiBoardView(
           }
           Star(kept, 26, onStar, pal)
         }
-        if (any == null) Status(status, pal) else SkiBody(area, top, foot, any, bulletin, onBulletin, now, w, pal)
+        if (any == null) {
+          Status(status, pal)
+          snowAlert?.let { SnowAlertButton(it) }
+        } else {
+          SkiBody(area, top, foot, any, bulletin, onBulletin, now, w, pal, snowAlert)
+        }
       }
     }
   }
 }
 
 @Composable
-private fun SkiBody(area: SkiArea, top: PointNow?, foot: PointNow?, any: PointNow, bulletin: AvalancheBulletin?, onBulletin: (String) -> Unit, now: Long, w: Float, pal: BoardPalette) {
+private fun SkiBody(
+  area: SkiArea,
+  top: PointNow?,
+  foot: PointNow?,
+  any: PointNow,
+  bulletin: AvalancheBulletin?,
+  onBulletin: (String) -> Unit,
+  now: Long,
+  w: Float,
+  pal: BoardPalette,
+  snowAlert: SnowButton?,
+) {
   val off = any.utcOffsetS
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val sentence = NearbyBoard.areaSentence(area, top, foot, bulletin, now, off)
         if (sentence.isNotEmpty()) Text(parts(sentence, pal), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
+        snowAlert?.let { SnowAlertButton(it) }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           HeightBlock(if (area.topM != null) "En haut · ${NearbyBoard.metres(area.topM)}" else "Sur le domaine", top, pal, Modifier.weight(1f).fillMaxHeight())
           if (foot != null && foot !== top) HeightBlock("En bas · ${area.footM?.let(NearbyBoard::metres) ?: ""}", foot, pal, Modifier.weight(1f).fillMaxHeight())
