@@ -80,23 +80,28 @@ sealed interface RainAsk {
 private val SheetColor = Color(0xFF14243A)
 private val DROP = R.drawable.ic_umbrella
 
-/** The bell of the head of the card, beside the map and the gear: « Mes alertes », with the number of alerts on. */
+/**
+ * The bell of the head of the card, beside the map and the gear: « Mes alertes », with the number of alerts on. The badge
+ * sits beside the round button, not inside it: the button's circle clips what it holds, and cut the badge in half.
+ */
 @Composable
 internal fun HeadBell(on: Int, onClick: () -> Unit) {
   val label = if (on > 0) "Mes alertes, $on allumée${if (on > 1) "s" else ""}" else "Mes alertes"
-  Box(
-    Modifier.size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onClick).semantics {
-      contentDescription = label
-    },
-    contentAlignment = Alignment.Center,
-  ) {
-    Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = VigieColors.Text, modifier = Modifier.size(18.dp))
+  Box(Modifier.size(30.dp)) {
+    Box(
+      Modifier.matchParentSize().clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onClick).semantics {
+        contentDescription = label
+      },
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = VigieColors.Text, modifier = Modifier.size(18.dp))
+    }
     if (on > 0) {
       Box(
-        Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(14.dp).background(VigieColors.Accent, CircleShape),
+        Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(15.dp).background(VigieColors.Accent, CircleShape),
         contentAlignment = Alignment.Center,
       ) {
-        Text("$on", color = VigieColors.OnPill, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text("$on", color = VigieColors.OnPill, fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
       }
     }
   }
