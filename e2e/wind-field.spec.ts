@@ -92,8 +92,9 @@ test('off at first, then moving trails over the world with the hour and the cred
 
 	// Over France, close in: Europe's grid, then AROME's.
 	await page.getByRole('button', { name: 'France', exact: true }).click();
-	await expect.poll(() => images.length, { timeout: 15_000 }).toBe(2);
-	// AROME from zoom 5: one step closer on a wide screen, two on a phone.
+	await expect.poll(() => images.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+	// AROME from zoom 5, a phone's narrow map counted as the computer's showing the same span: one step closer on a wide
+	// screen, France whole on a phone.
 	for (let i = 0; i < 3 && !images.some((p) => p.includes('/france/')); i++) {
 		await page.locator('.maplibregl-ctrl-zoom-in').click();
 		await page.waitForTimeout(1500);

@@ -19,7 +19,7 @@
 	import Seo from '#lib/components/Seo.svelte';
 	import WindCard from '#lib/components/WindCard.svelte';
 	import { readFollowed } from '#lib/followed.js';
-	import type { Box } from '#lib/geo.js';
+	import { LEVEL_ZOOM_WIDTH, levelZoom, type Box } from '#lib/geo.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
@@ -174,6 +174,9 @@
 	let family = $state<Family | null>(null);
 	let view = $state<Box | null>(null);
 	let zoom = $state(0);
+	// The zoom that chooses a model's grid (rain and wind forecast): a phone's map, narrower, reaches AROME over France whole too.
+	let viewportWidth = $state(LEVEL_ZOOM_WIDTH);
+	const gridZoom = $derived(levelZoom(zoom, viewportWidth));
 
 	const wind = new WindLayer();
 	onMount(() => wind.restore());
@@ -187,7 +190,7 @@
 
 	const flow = new WindFieldLayer();
 	onMount(() => flow.restore());
-	$effect(() => flow.move(view, zoom));
+	$effect(() => flow.move(view, gridZoom));
 	$effect(() => {
 		void flow.on;
 		void flow.wanted;
@@ -209,7 +212,7 @@
 
 	const rainField = new RainFieldLayer();
 	onMount(() => rainField.restore());
-	$effect(() => rainField.move(view, zoom));
+	$effect(() => rainField.move(view, gridZoom));
 	$effect(() => {
 		void rainField.on;
 		untrack(() => rainField.sync());
@@ -247,7 +250,7 @@
 </script>
 
 <Seo title={pageTitle} {description} />
-<svelte:window onkeydown={onKey} />
+<svelte:window bind:innerWidth={viewportWidth} onkeydown={onKey} />
 
 <div class="sea-app">
 	<div class="panel">

@@ -1317,7 +1317,6 @@ const fr = {
 	'ruler.in': 'dans {d}',
 	'ruler.ago': 'il y a {d}',
 	'ruler.tick.now': 'Maint.',
-	'radar.noFrame': 'Pas d’image du radar à ce moment.',
 	'rainField.noFrame': 'Pas de carte de pluie prévue à ce moment.',
 	'rainField.ruled': 'Le moment se choisit sur la règle sous la carte.',
 	'flow.noFrame': 'Pas de vent prévu à ce moment.'
@@ -2601,7 +2600,6 @@ const en: Record<Key, string> = {
 	'ruler.in': 'in {d}',
 	'ruler.ago': '{d} ago',
 	'ruler.tick.now': 'Now',
-	'radar.noFrame': 'No radar image at this moment.',
 	'rainField.noFrame': 'No forecast rain map at this moment.',
 	'rainField.ruled': 'The moment is chosen on the ruler under the map.',
 	'flow.noFrame': 'No forecast wind at this moment.'

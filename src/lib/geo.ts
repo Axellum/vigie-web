@@ -112,3 +112,19 @@ export function sameGeometry(a: AnyGeometry | null | undefined, b: AnyGeometry |
 	}
 	return sameNumbers(a.coordinates, b.coordinates);
 }
+
+/** The width (CSS pixels) for which the models' zooms (`min_zoom` of the API) were chosen: a computer's map. */
+export const LEVEL_ZOOM_WIDTH = 1024;
+/** At most this many zoom steps are added on a narrow map. */
+const LEVEL_ZOOM_MAX_BONUS = 2;
+
+/**
+ * The zoom that chooses the grid of a model (AROME over France, ARPEGE over Europe...): the map's zoom, plus what a narrow map
+ * lacks to show the same span as a computer's. A zoom step halves the span; at 375 px, France whole is about zoom 4.2 where
+ * a computer shows it at 6, so a phone never reached the `min_zoom` of 5 of AROME and AROME-PI without leaving France.
+ * Unchanged from `LEVEL_ZOOM_WIDTH` up, at most `LEVEL_ZOOM_MAX_BONUS` more below.
+ */
+export function levelZoom(zoom: number, widthPx: number): number {
+	if (!(widthPx > 0) || widthPx >= LEVEL_ZOOM_WIDTH) return zoom;
+	return zoom + Math.min(LEVEL_ZOOM_MAX_BONUS, Math.log2(LEVEL_ZOOM_WIDTH / widthPx));
+}

@@ -6,6 +6,8 @@ import {
 	geometryBox,
 	grow,
 	hasBox,
+	LEVEL_ZOOM_WIDTH,
+	levelZoom,
 	pointInBox,
 	sameGeometry,
 	type Box
@@ -105,5 +107,22 @@ describe('grow', () => {
 		expect(pacific[0]).toBeCloseTo(168, 6);
 		expect(pacific[2]).toBeCloseTo(-168, 6);
 		expect(grow([0, -84, 10, 84], 0.5)).toEqual([-5, -85, 15, 85]);
+	});
+});
+
+describe('levelZoom', () => {
+	it('keeps the zoom of a computer and adds what a phone lacks to show the same span', () => {
+		expect(levelZoom(4.2, 1280)).toBe(4.2);
+		expect(levelZoom(4.2, LEVEL_ZOOM_WIDTH)).toBe(4.2);
+		// at 375 px France whole is about zoom 4.2: the grids of AROME (from 5) are now reached
+		expect(levelZoom(4.2, 375)).toBeCloseTo(4.2 + Math.log2(1024 / 375), 6);
+		expect(levelZoom(4.2, 375)).toBeGreaterThanOrEqual(5);
+		expect(levelZoom(3, 512)).toBeCloseTo(4, 6);
+	});
+
+	it('adds at most two steps, and nothing for a width it cannot read', () => {
+		expect(levelZoom(3, 100)).toBe(5);
+		expect(levelZoom(3, 0)).toBe(3);
+		expect(levelZoom(3, Number.NaN)).toBe(3);
 	});
 });
