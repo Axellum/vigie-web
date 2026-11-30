@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	radarAreaFrom,
 	radarAreaOf,
+	radarCreditKey,
 	radarFromApi,
 	radarNowcastFromApi,
 	radarNowcastTiles,
@@ -61,6 +62,8 @@ describe('radar', () => {
 	it('knows the areas of the API and no other', () => {
 		expect(radarAreaFrom('new-caledonia')).toBe('new-caledonia');
 		expect(radarAreaFrom('france')).toBe('france');
+		expect(radarAreaFrom('europe')).toBe('europe');
+		expect(radarAreaFrom('north-america')).toBe('north-america');
 		for (const bad of ['', 'guyane', 'toString', '__proto__', 'FRANCE'])
 			expect(radarAreaFrom(bad)).toBeNull();
 	});
@@ -84,6 +87,34 @@ describe('radar', () => {
 		expect(radarAreaOf([-149.7, -17.7, -149.3, -17.4], 9, 3)).toBeNull();
 		// A view whose longitudes run past 180 (a map panned round the world) still finds the Antilles.
 		expect(radarAreaOf([295, 14, 299, 17], 7, 3)).toBe('antilles');
+	});
+
+	it("shows Europe's radar (OPERA) or North America's (ECCC) where the centre of the view is outside Météo-France's", () => {
+		// Madrid, Vienna and Rome, at a town's zoom and at a country's.
+		expect(radarAreaOf([-4.2, 40.1, -3.2, 40.7], 9, 3)).toBe('europe');
+		expect(radarAreaOf([15.9, 47.9, 16.9, 48.5], 9, 3)).toBe('europe');
+		expect(radarAreaOf([12, 41.6, 13, 42.2], 9, 3)).toBe('europe');
+		// A view of Spain that shows a corner of France is Europe's; a view of France that shows Spain is Météo-France's.
+		expect(radarAreaOf([-10, 35, 4, 44], 6, 3)).toBe('europe');
+		expect(radarAreaOf([-6, 41, 10, 51.5], 5, 3)).toBe('france');
+		// The "Europe" shortcut of the map, centred on Germany.
+		expect(radarAreaOf([-25, 34, 45, 71], 3.5, 3)).toBe('europe');
+		// Montreal, New York, and the "United States" shortcut.
+		expect(radarAreaOf([-74, 45.3, -73.2, 45.7], 9, 3)).toBe('north-america');
+		expect(radarAreaOf([-74.4, 40.5, -73.6, 40.9], 9, 3)).toBe('north-america');
+		expect(radarAreaOf([-125, 24, -66, 50], 4, 3)).toBe('north-america');
+		// Tokyo, Sydney, Buenos Aires: no mosaic.
+		expect(radarAreaOf([139.4, 35.5, 140, 35.9], 9, 3)).toBeNull();
+		expect(radarAreaOf([150.9, -34.1, 151.5, -33.7], 9, 3)).toBeNull();
+		expect(radarAreaOf([-58.7, -34.8, -58.2, -34.4], 9, 3)).toBeNull();
+	});
+
+	it('credits the radar of each area', () => {
+		expect(radarCreditKey('france')).toBe('radar.credit');
+		expect(radarCreditKey('antilles')).toBe('radar.credit');
+		expect(radarCreditKey('europe')).toBe('radar.creditEurope');
+		expect(radarCreditKey('north-america')).toBe('radar.creditNorthAmerica');
+		expect(radarCreditKey(null)).toBe('radar.credit');
 	});
 
 	it('writes rates and times in the language and time zone of the reader', () => {

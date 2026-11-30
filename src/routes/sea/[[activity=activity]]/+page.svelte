@@ -389,7 +389,7 @@
 					place={town ? { lat: town.lat, lon: town.lon, radiusKm: null } : null}
 					ontown={(next) => void openTown(next)}
 					label={t('map')}
-					radar={radar.onMap(tr('radar.credit'))}
+					radar={radar.onMap(tr(radar.creditKey))}
 					rainField={rainField.onMap(tr('rainField.credit'))}
 					wind={wind.data ? { points: wind.data.points, unit: wind.unit } : null}
 					flow={flow.grids}
