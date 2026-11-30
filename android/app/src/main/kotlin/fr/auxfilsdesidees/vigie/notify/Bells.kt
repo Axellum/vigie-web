@@ -67,11 +67,12 @@ object Bells {
       .toString()
 
   /**
-   * The alerts switched on, for `PUT /account/app/alerts`: the rain, the gusts and the hail on their place, named by its point;
-   * a slot or the snow on its spot or area, named by its id. [withGusts] false: without the gusts and the hail (a server from
-   * before them refuses them); [withTargets] false: without the slots and the snow either.
+   * The alerts switched on, for `PUT /account/app/alerts`: the rain, the gusts, the hail and the aurora on their place, named
+   * by its point; a slot or the snow on its spot or area, named by its id. [withAurora] false: without the aurora (a server
+   * from before it refuses it); [withGusts] false: without the gusts and the hail either; [withTargets] false: without the
+   * slots and the snow either.
    */
-  fun rules(choices: Choices, withTargets: Boolean = true, withGusts: Boolean = withTargets): String =
+  fun rules(choices: Choices, withTargets: Boolean = true, withGusts: Boolean = withTargets, withAurora: Boolean = withGusts): String =
     buildJsonObject {
         put(
           "rules",
@@ -103,6 +104,19 @@ object Bells {
                     put("kind", HAIL_SOON)
                     put("lat", f.place.lat)
                     put("lon", f.place.lon)
+                  }
+                )
+              }
+            }
+            if (withAurora) {
+              choices.aurorasOn.forEach { f ->
+                add(
+                  buildJsonObject {
+                    put("kind", AURORA_VISIBLE)
+                    put("lat", f.place.lat)
+                    put("lon", f.place.lon)
+                    put("auroraLevel", f.aurora!!.level)
+                    put("night", f.aurora.night)
                   }
                 )
               }
@@ -172,6 +186,8 @@ object Bells {
           morning = o.flag("morning"),
           thresholdCm = o.int("thresholdCm"),
           thresholdKmh = o.int("thresholdKmh"),
+          auroraLevel = o.str("auroraLevel"),
+          night = o.flag("night"),
         )
       }
     val history =
@@ -194,7 +210,7 @@ object Bells {
   }
 
   /**
-   * The rule of [kind] (the rain by default, the gusts, the hail) the server keeps for [f] (its point to two decimals, as the
+   * The rule of [kind] (the rain by default, the gusts, the hail, the aurora) the server keeps for [f] (its point to two decimals, as the
    * server keeps it); null when it keeps none.
    */
   fun ruleOf(list: AlertList?, f: FollowedPlace, kind: String = RAIN_SOON): RuleSeen? =
@@ -243,13 +259,14 @@ object Bells {
   fun onPlace(kind: String?): Boolean = kind == RAIN_SOON || kind == GUSTS_SOON || kind == HAIL_SOON
 
   /**
-   * The server's [list] keeps none of the slots and snows switched on in [choices], or none of the gusts and hail: a server
-   * from before them, which refused them, or one that never got them. « Mes alertes » then sends them again, so the sync says
-   * why they wait.
+   * The server's [list] keeps none of the slots and snows switched on in [choices], none of the gusts and hail, or none of the
+   * aurora: a server from before them, which refused them, or one that never got them. « Mes alertes » then sends them again,
+   * so the sync says why they wait.
    */
   fun targetsMissing(choices: Choices, list: AlertList): Boolean =
     ((choices.slotsOn.isNotEmpty() || choices.snowsOn.isNotEmpty()) && list.rules.none { it.target != null }) ||
-      ((choices.gustsOn.isNotEmpty() || choices.hailOn.isNotEmpty()) && list.rules.none { it.kind == GUSTS_SOON || it.kind == HAIL_SOON })
+      ((choices.gustsOn.isNotEmpty() || choices.hailOn.isNotEmpty()) && list.rules.none { it.kind == GUSTS_SOON || it.kind == HAIL_SOON }) ||
+      (choices.aurorasOn.isNotEmpty() && list.rules.none { it.kind == AURORA_VISIBLE })
 
   /** The place whose Mer tab shows the spot [id]: the place shown first, else the first that follows it; null when none does. */
   fun slotPlaceOf(choices: Choices, id: String): FollowedPlace? =
@@ -285,6 +302,12 @@ object Bells {
   const val GUSTS_SOON = "gusts_soon"
   const val HAIL_SOON = "hail_soon"
 
+  /**
+   * The kind of the alert of the aurora visible at a place; its notification names the place as the rain's, and opens « Mes
+   * alertes » (the app has no page of the aurora yet).
+   */
+  const val AURORA_VISIBLE = "aurora_visible"
+
   /** The kinds of the alerts on a spot and on a ski area; their notifications name it in `target` (and `activity`). */
   const val ACTIVITY_SLOT = "activity_slot"
   const val FRESH_SNOW = "fresh_snow"
@@ -293,7 +316,7 @@ object Bells {
 /**
  * A rule as the server sees it: [state] `waiting`, `on`, `paused` or `outside`; the times in seconds since 1970. A rule on a
  * spot or an area names it by [target] (and [activity], [evening], [morning] for a slot, [thresholdCm] for the snow); the
- * gusts have their [thresholdKmh].
+ * gusts have their [thresholdKmh], the aurora its [auroraLevel] and whether it may ring at [night].
  */
 data class RuleSeen(
   val kind: String,
@@ -311,12 +334,15 @@ data class RuleSeen(
   val morning: Boolean? = null,
   val thresholdCm: Int? = null,
   val thresholdKmh: Int? = null,
+  val auroraLevel: String? = null,
+  val night: Boolean? = null,
 )
 
 /**
  * What a rule told: [outcome] `sent`, `quiet`, `capped`, `none` or `failed`; [eventUtc] the time of the rain, the start of a
- * slot, of the snow, of the gusts or the hail. A slot has its [activity] and its end ([endUtc]); the snow its [amount] in cm
- * over 48 hours; the gusts their strongest gust in km/h ([amount]), the hail the model's highest diagnostic in kg/m².
+ * slot, of the snow, of the gusts or the hail, of the best hours of the aurora. A slot has its [activity] and its end
+ * ([endUtc]); the snow its [amount] in cm over 48 hours; the gusts their strongest gust in km/h ([amount]), the hail the
+ * model's highest diagnostic in kg/m²; the aurora the chance at its best hour in % ([amount]) and their end ([endUtc]).
  */
 data class AlertTold(
   val kind: String,
@@ -473,30 +499,32 @@ class BellSync(private val prefs: KeyValue, private val server: BellServer, priv
 
   /**
    * The alerts on the server. Nothing is asked of a server that never had one from this phone, as long as there is none: a
-   * server from before them would answer 404 to every sync of the bells. A server from before the gusts and the hail refuses
-   * them (400): the others go without them; one from before the slots refuses those too: the rain goes alone. The note says
-   * why the others wait.
+   * server from before them would answer 404 to every sync of the bells. A server from before the aurora refuses it (400):
+   * the others go without it; one from before the gusts and the hail refuses them too; one from before the slots refuses
+   * those too: the rain goes alone. The note says why the others wait.
    */
   private suspend fun rules(choices: Choices): RainSync {
     val s = secret ?: return RainSync.None
     if (!choices.ruled && prefs.read(KEY_RULES).isNullOrEmpty()) return RainSync.None
     return try {
+      val aurora = choices.aurorasOn.isNotEmpty()
       val gusts = choices.gustsOn.isNotEmpty() || choices.hailOn.isNotEmpty()
       val targets = choices.slotsOn.isNotEmpty() || choices.snowsOn.isNotEmpty()
-      // The newest rules first, then without what an older server refuses: the gusts and the hail, then the slots and snows.
+      // The newest rules first, then without what an older server refuses: the aurora, then the gusts and the hail, then the
+      // slots and snows.
       val tries =
         listOfNotNull(
-          Triple(true, true, null),
-          Triple(true, false, GUSTS_NOT_YET).takeIf { gusts },
-          Triple(false, false, if (gusts) ONLY_RAIN else TARGETS_NOT_YET).takeIf { targets },
+          Try(withTargets = true, withGusts = true, withAurora = true, note = null),
+          Try(withTargets = true, withGusts = true, withAurora = false, note = AURORA_NOT_YET).takeIf { aurora },
+          Try(true, false, false, if (aurora) GUSTS_AURORA_NOT_YET else GUSTS_NOT_YET).takeIf { gusts },
+          Try(false, false, false, if (gusts || aurora) ONLY_RAIN else TARGETS_NOT_YET).takeIf { targets },
         )
       var note: String? = null
       var list: AlertList? = null
       for ((k, attempt) in tries.withIndex()) {
-        val (withTargets, withGusts, said) = attempt
         try {
-          list = server.rules(s, Bells.rules(choices, withTargets, withGusts))
-          note = said
+          list = server.rules(s, Bells.rules(choices, attempt.withTargets, attempt.withGusts, attempt.withAurora))
+          note = attempt.note
           break
         } catch (err: ApiException) {
           if (err.status != 400 || k == tries.lastIndex) throw err
@@ -542,6 +570,13 @@ class BellSync(private val prefs: KeyValue, private val server: BellServer, priv
     const val FAILED = "Les alertes n'ont pas pu être transmises. Nouvel essai plus tard."
     const val TARGETS_NOT_YET = "Le serveur de Vigie ne calcule pas encore les créneaux ni la neige fraîche : seules les alertes de pluie sont actives."
     const val GUSTS_NOT_YET = "Le serveur de Vigie ne calcule pas encore les rafales ni la grêle : ces alertes attendent."
-    const val ONLY_RAIN = "Le serveur de Vigie ne calcule pas encore les rafales, la grêle, les créneaux ni la neige fraîche : seules les alertes de pluie sont actives."
+    const val AURORA_NOT_YET = "Le serveur de Vigie ne calcule pas encore les aurores : ces alertes attendent."
+    const val GUSTS_AURORA_NOT_YET = "Le serveur de Vigie ne calcule pas encore les rafales, la grêle ni les aurores : ces alertes attendent."
+    const val ONLY_RAIN =
+      "Le serveur de Vigie ne calcule pas encore les rafales, la grêle, les aurores, les créneaux ni la neige fraîche : seules les " +
+        "alertes de pluie sont actives."
   }
+
+  /** One way of sending the rules: what goes, and what the note says when the server takes it. */
+  private data class Try(val withTargets: Boolean, val withGusts: Boolean, val withAurora: Boolean, val note: String?)
 }

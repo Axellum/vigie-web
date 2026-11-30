@@ -217,6 +217,17 @@ The user chooses the places and their spots; two home screen widgets show one of
   `{kmh, on}`, `hail`: `{on}` of the saved choices) and sent at `/account/app/alerts` as `gusts_soon` (with
   `thresholdKmh`) and `hail_soon` on the point of the place. A site from before them refuses them: the other alerts go
   without them, and « Mes alertes » says why. A notification touched opens the Détails of its place.
+- An alert of the aurora visible at a saved place (lot 6 of the plan of the alerts, sheet I2, chosen on 2026-11-30): the
+  site tells, once per night, when Vigie's estimate of the coming night there (NOAA's forecast Kp, the darkness, the
+  Moon and the clouds) reaches the level at its best hour: « Aurores possibles », 20 % and more, by default, or
+  « Probables », 50 % and more. Nothing from 22:00 to 07:00 unless the box « Me réveiller la nuit » is ticked (unticked
+  by default); 6 at most a day with the other alerts. « + Nouvelle alerte » offers « Aurores », then the place, then
+  the sheet (« Aurores à … »: the two levels, the box, the summary of the rule). « Mes alertes » has a line for it (a
+  green curtain), with its state as the site sees it (active and when the estimate was made, paused when none could be
+  made), a switch and what it told (the chance and the best hours). « Ici » takes none. It is kept with its place
+  (`aurora`: `{level, night, on}` of the saved choices) and sent at `/account/app/alerts` as `aurora_visible` (with
+  `auroraLevel` and `night`) on the point of the place. A site from before it refuses it: the other alerts go without
+  it, and « Mes alertes » says why. The app has no page of the aurora yet: a notification touched opens « Mes alertes ».
 - Linked to an account: the part « Compte Vigie » of the same page links the app to an account of the site, so the
   phone also gets the alerts of the account's zones. « Relier à mon compte » asks the permission, then a code
   (`/account/app/link` with the Firebase token, see the site's `docs/configuration.md`) and shows it; the person enters

@@ -28,7 +28,8 @@ data class Place(val name: String, val lat: Double, val lon: Double, val region:
  * lowest level of alert Vigie sends a notification for at this place; null, none (the bell is off). [parked] are the
  * spots of the place « Ici » left behind by a journey: they come back to [spots] when the phone comes back near them.
  * [rain] is its rain alert (« Mes alertes »), null without one; [gusts] and [hail] its alerts of strong gusts and of hail
- * possible. The place « Ici » never has one: Vigie does not follow the phone for its alerts.
+ * possible; [aurora] its alert of the aurora visible. The place « Ici » never has one: Vigie does not follow the phone for
+ * its alerts.
  */
 data class FollowedPlace(
   val place: Place,
@@ -38,6 +39,7 @@ data class FollowedPlace(
   val rain: RainAlert? = null,
   val gusts: GustAlert? = null,
   val hail: HailAlert? = null,
+  val aurora: AuroraAlert? = null,
 ) {
   /**
    * Two followed places never share a key: the app refuses a second place at the same point. The place « Ici » keeps the
@@ -90,6 +92,29 @@ data class GustAlert(val thresholdKmh: Int = DEFAULT_KMH, val on: Boolean = true
  * even small, in the next 6 hours, once per episode (`hail_soon`). [on] false: kept but switched off.
  */
 data class HailAlert(val on: Boolean = true)
+
+/**
+ * The alert of the aurora visible at a saved place (lot 6 of the plan of the alerts, sketch I2 chosen by the author on
+ * 30/11/2026): the site's server tells the phone once per night when Vigie's estimate of the coming night there (NOAA's
+ * forecast Kp, the darkness, the Moon and the clouds) reaches [level] at its best hour: `possible` (20 % or more) or
+ * `likely` (50 % or more), the API's words (`/account/app/alerts`, `aurora_visible`). [night]: « Me réveiller la nuit », the
+ * alert may ring from 22:00 to 07:00 too (off by default). [on] false: kept in « Mes alertes » but switched off.
+ */
+data class AuroraAlert(val level: String = DEFAULT_LEVEL, val night: Boolean = false, val on: Boolean = true) {
+  companion object {
+    /** The levels the server takes (`AURORA_ALERT_LEVELS` of the site's `auroraAlert.ts`), the widest first. */
+    const val POSSIBLE = "possible"
+    const val LIKELY = "likely"
+    val LEVELS = listOf(POSSIBLE, LIKELY)
+    const val DEFAULT_LEVEL = POSSIBLE
+
+    /** A level the server takes: [value] when it is one, else the default. */
+    fun level(value: String?): String = value?.takeIf { it in LEVELS } ?: DEFAULT_LEVEL
+
+    /** The chance at the best hour from which a level is told, in % (`AURORA_FLOOR` of the site). */
+    fun floor(level: String): Int = if (level == LIKELY) 50 else 20
+  }
+}
 
 /**
  * Where an alert on a spot or a ski area looks: [id] in the API's catalogue (`/v1/activities/overview`, `/v1/ski/areas`), its

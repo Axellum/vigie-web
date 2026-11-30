@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.notify
 
 import fr.auxfilsdesidees.vigie.data.AlertTarget
+import fr.auxfilsdesidees.vigie.data.AuroraAlert
 import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.Bell
 import fr.auxfilsdesidees.vigie.data.Choices
@@ -53,7 +54,7 @@ class BellsTest {
    * The site's server for one phone: it keeps the last secret it gave, the last places and rules it was sent. [old]: a
    * server from before the rain alerts (400 to a place without a bell, 404 to `/account/app/alerts`). [noTargets]: a server
    * from before the slots and the snow (400 to a rule on a spot or an area). [noGusts]: a server from before the gusts and
-   * the hail (400 to a rule of either).
+   * the hail (400 to a rule of either, and to the aurora). [noAurora]: a server from before the aurora (400 to its rule).
    */
   private class Site {
     val calls = mutableListOf<String>()
@@ -64,6 +65,7 @@ class BellsTest {
     var old = false
     var noTargets = false
     var noGusts = false
+    var noAurora = false
     private var made = 0
 
     suspend fun send(method: String, url: String, secret: String?, body: String?): Answer {
@@ -84,6 +86,9 @@ class BellsTest {
         path == "/account/app/alerts" -> {
           if (method == "PUT" && noTargets && body?.contains("\"target\"") == true) return Answer(400, """{"message":"Bad request (rules)"}""")
           if (method == "PUT" && noGusts && (body?.contains("gusts_soon") == true || body?.contains("hail_soon") == true)) {
+            return Answer(400, """{"message":"Bad request (rules)"}""")
+          }
+          if (method == "PUT" && (noAurora || noGusts) && body?.contains("aurora_visible") == true) {
             return Answer(400, """{"message":"Bad request (rules)"}""")
           }
           if (method == "PUT") rules = body
@@ -133,6 +138,8 @@ class BellsTest {
                     r["morning"]?.let { put("morning", it) }
                     r["thresholdCm"]?.let { put("thresholdCm", it) }
                     r["thresholdKmh"]?.let { put("thresholdKmh", it) }
+                    r["auroraLevel"]?.let { put("auroraLevel", it) }
+                    r["night"]?.let { put("night", it) }
                   }
                 )
               }
@@ -478,6 +485,100 @@ class BellsTest {
     assertTrue(off.sent.isEmpty())
     assertFalse(off.needsServer)
     assertTrue(off.anyAlert)
+  }
+
+  @Test
+  fun `the aurora goes as a rule on its place with its level and the night, and « Ici » takes none`() {
+    val c = Choices(listOf(lorient, corte, here), 0).aurora(0, AuroraAlert()).aurora(1, AuroraAlert(AuroraAlert.LIKELY, night = true))
+    assertSame(c, c.aurora(2, AuroraAlert()))
+    // Their places go without official warnings, as for the rain.
+    assertEquals(listOf(lorient.place, corte.place), c.sent.map { it.place })
+    val rules = ((Json.parseToJsonElement(Bells.rules(c)) as JsonObject)["rules"] as JsonArray).map { it as JsonObject }
+    assertEquals(listOf(Bells.AURORA_VISIBLE, Bells.AURORA_VISIBLE), rules.map { it["kind"]!!.jsonPrimitive.content })
+    assertEquals("47.7486", rules[0]["lat"]!!.jsonPrimitive.content)
+    assertEquals("possible", rules[0]["auroraLevel"]!!.jsonPrimitive.content)
+    assertFalse(rules[0]["night"]!!.jsonPrimitive.boolean)
+    assertEquals("likely", rules[1]["auroraLevel"]!!.jsonPrimitive.content)
+    assertTrue(rules[1]["night"]!!.jsonPrimitive.boolean)
+    assertEquals(2, c.alertsOn)
+    // Without the aurora (a server from before it): none; without the gusts either: none.
+    assertEquals(0, ((Json.parseToJsonElement(Bells.rules(c, withAurora = false)) as JsonObject)["rules"] as JsonArray).size)
+    assertEquals(0, ((Json.parseToJsonElement(Bells.rules(c, withGusts = false)) as JsonObject)["rules"] as JsonArray).size)
+    // A level the server does not take becomes the default; switched off: kept on the phone, not sent.
+    assertEquals(AuroraAlert.POSSIBLE, c.aurora(0, AuroraAlert("sure")).places[0].aurora!!.level)
+    val off = c.aurora(0, AuroraAlert(on = false)).aurora(1, AuroraAlert(on = false))
+    assertEquals(0, ((Json.parseToJsonElement(Bells.rules(off)) as JsonObject)["rules"] as JsonArray).size)
+    assertTrue(off.sent.isEmpty())
+    assertTrue(off.anyAlert)
+  }
+
+  @Test
+  fun `the aurora comes back from the server with its level and the night`() = runTest {
+    val prefs = Memory()
+    val site = Site()
+    val c = Choices(listOf(lorient), 0).aurora(0, AuroraAlert(AuroraAlert.LIKELY, night = true))
+    val told = (sync(prefs, site).sync(c, null) as BellState.On).rain as RainSync.Told
+    assertNull(told.note)
+    val rule = Bells.ruleOf(told.list, c.places[0], Bells.AURORA_VISIBLE)!!
+    assertEquals("likely", rule.auroraLevel)
+    assertEquals(true, rule.night)
+    assertEquals("waiting", rule.state)
+    // Removed: the server forgets the phone.
+    assertEquals(BellState.Off, sync(prefs, site).sync(c.aurora(0, null), null))
+    assertEquals("DELETE /account/app/device", site.calls.last())
+  }
+
+  @Test
+  fun `a server from before the aurora keeps the other alerts and says why the aurora waits`() = runTest {
+    val c = Choices(listOf(lorient), 0).rain(0, RainAlert()).gusts(0, GustAlert()).aurora(0, AuroraAlert()).slot(surf.key, surf)
+    val site = Site().apply { noAurora = true }
+    val told = (sync(Memory(), site).sync(c, null) as BellState.On).rain as RainSync.Told
+    assertEquals(BellSync.AURORA_NOT_YET, told.note)
+    assertEquals(listOf("rain_soon", "gusts_soon", "activity_slot"), told.list.rules.map { it.kind })
+    assertEquals(2, site.calls.count { it == "PUT /account/app/alerts" })
+
+    // From before the gusts too: the gusts and the aurora wait together.
+    val older = Site().apply { noGusts = true }
+    val rain = (sync(Memory(), older).sync(c, null) as BellState.On).rain as RainSync.Told
+    assertEquals(BellSync.GUSTS_AURORA_NOT_YET, rain.note)
+    assertEquals(listOf("rain_soon", "activity_slot"), rain.list.rules.map { it.kind })
+
+    // From before the slots too, with the aurora and no gusts: the rain alone.
+    val auroraRain = Choices(listOf(lorient), 0).rain(0, RainAlert()).aurora(0, AuroraAlert()).slot(surf.key, surf)
+    val oldest =
+      Site().apply {
+        noGusts = true
+        noTargets = true
+      }
+    val alone = (sync(Memory(), oldest).sync(auroraRain, null) as BellState.On).rain as RainSync.Told
+    assertEquals(BellSync.ONLY_RAIN, alone.note)
+    assertEquals(listOf("rain_soon"), alone.list.rules.map { it.kind })
+
+    // The aurora alone: nothing taken, the note says why.
+    val aurora = Choices(listOf(lorient), 0).aurora(0, AuroraAlert())
+    val none = (sync(Memory(), Site().apply { noAurora = true }).sync(aurora, null) as BellState.On).rain as RainSync.Told
+    assertEquals(BellSync.AURORA_NOT_YET, none.note)
+    assertTrue(none.list.rules.isEmpty())
+  }
+
+  @Test
+  fun `a listing without the aurora on sends it again, and its notification opens « Mes alertes »`() {
+    val c = Choices(listOf(lorient), 0).rain(0, RainAlert()).aurora(0, AuroraAlert())
+    val rain = RuleSeen("rain_soon", "Lorient", 47.75, -3.37, 15, "on", null, null, null)
+    assertTrue(Bells.targetsMissing(c, AlertList(listOf(rain), emptyList())))
+    assertFalse(Bells.targetsMissing(c, AlertList(listOf(rain, rain.copy(kind = Bells.AURORA_VISIBLE)), emptyList())))
+    assertFalse(Bells.targetsMissing(c.aurora(0, AuroraAlert(on = false)), AlertList(listOf(rain), emptyList())))
+    val list =
+      Bells.alerts(
+        """{"rules":[{"kind":"aurora_visible","place":{"name":"Lorient","lat":47.75,"lon":-3.37},"leadMinutes":15,""" +
+          """"state":"on","checkedUtc":1796026500,"readUtc":1796026200,"lastSentUtc":null,"auroraLevel":"possible","night":false}],""" +
+          """"history":[{"kind":"aurora_visible","place":"Lorient","eventUtc":1796079600,"endUtc":1796083200,"amount":32,""" +
+          """"toldUtc":1796060100,"outcome":"sent","source":"noaa_swpc","readUtc":1796059800}]}"""
+      )!!
+    assertEquals("possible", list.rules.single().auroraLevel)
+    assertEquals(false, list.rules.single().night)
+    assertEquals(32.0, list.history.single().amount!!, 1e-9)
+    assertFalse(Bells.onPlace(Bells.AURORA_VISIBLE))
   }
 
   @Test

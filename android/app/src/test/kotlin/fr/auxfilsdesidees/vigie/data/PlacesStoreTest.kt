@@ -46,6 +46,29 @@ class PlacesStoreTest {
   }
 
   @Test
+  fun `the aurora is kept with its place, its level and the night, and « Ici » never keeps it`() {
+    val kv = Memory()
+    val choices =
+      Choices(listOf(lorient, quiberon, paris), 0).aurora(0, AuroraAlert()).aurora(1, AuroraAlert(AuroraAlert.LIKELY, night = true))
+        .aurora(2, AuroraAlert(on = false))
+    PlacesStore(kv).save(choices)
+    assertEquals(choices, PlacesStore(kv).load())
+    assertEquals(listOf(lorient, quiberon, paris).map { it.place }, choices.auroras.map { it.place })
+    assertEquals(listOf(lorient, quiberon).map { it.place }, choices.aurorasOn.map { it.place })
+    assertEquals(2, choices.alertsOn)
+    // A text with an aurora on « Ici » (none is written) reads without it; a level it does not know is « possible », the
+    // night off unless it says true.
+    val text = """{"current":0,"places":[{"name":"","lat":47.7,"lon":-3.3,"spots":[],"here":true,"aurora":{"level":"likely"}},""" +
+      """{"name":"Paris","lat":48.85,"lon":2.35,"spots":[],"aurora":{"level":"sure","night":"yes","on":false}}]}"""
+    val read = PlacesStore.decode(text)!!
+    assertNull(read.places[0].aurora)
+    assertEquals(AuroraAlert(AuroraAlert.POSSIBLE, night = false, on = false), read.places[1].aurora)
+    // « Ma position » of before becomes « Ici »: its aurora goes.
+    val old = Choices(listOf(FollowedPlace(Place("Ma position", 47.7, -3.3), emptyList(), aurora = AuroraAlert())), 0)
+    assertNull(old.adoptHere(setOf("Ma position")).places[0].aurora)
+  }
+
+  @Test
   fun `the gusts and the hail are kept with their place, switched off or not, and « Ici » never keeps them`() {
     val kv = Memory()
     val choices = Choices(listOf(lorient, quiberon, paris), 0).gusts(0, GustAlert(90)).hail(0, HailAlert()).gusts(2, GustAlert(on = false))

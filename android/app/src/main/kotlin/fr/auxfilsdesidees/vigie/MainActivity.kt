@@ -104,7 +104,8 @@ class MainActivity : ComponentActivity() {
    * The place asked by the launch: a widget's key, or the point of a notification's place (its `data.place`, which
    * Android puts in the extras when it shows the message itself): its warnings for a bell, its Détails for an alert of the
    * rain, the gusts or the hail (`data.kind`). A place no longer followed: none. A slot or the snow name their spot or area (`data.target`): the place
-   * that shows it ([Bells.slotPlaceOf], [Bells.snowPlaceOf]), else « Mes alertes ».
+   * that shows it ([Bells.slotPlaceOf], [Bells.snowPlaceOf]), else « Mes alertes ». The aurora opens « Mes alertes »: the app
+   * has no page of the aurora yet.
    */
   private fun asked(intent: Intent?): Asked? {
     intent ?: return null
@@ -119,6 +120,7 @@ class MainActivity : ComponentActivity() {
         Bells.snowPlaceOf(choices, target, NearbyBoard.SKI_KM)?.let { Asked(it.key, area = target) } ?: Asked(null, alerts = true)
       }
     }
+    if (kind == Bells.AURORA_VISIBLE) return Asked(null, alerts = true)
     val point = intent.getStringExtra(VigieNotifications.EXTRA_POINT) ?: return null
     // The rain, the gusts and the hail open the Détails of their place; a bell, its warnings.
     val rain = Bells.onPlace(kind)
