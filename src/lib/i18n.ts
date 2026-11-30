@@ -164,7 +164,7 @@ const fr = {
 	'frame.flow': 'Vent prévu',
 	'frame.flowSub': 'Traits qui filent avec le vent (Météo-France)',
 	'frame.measured': 'Vent mesuré',
-	'frame.measuredSub': 'Stations de Météo-France et bouées, toutes les 6 minutes',
+	'frame.measuredSub': 'Stations des services météo nationaux et bouées, toutes les 6 à 10 minutes',
 	'frame.tideDesc': 'La marée le long des côtes, calculée par Vigie.',
 	'frame.tides': 'Marées',
 	'frame.tidesSub': 'Calculées par un modèle, pas mesurées',
@@ -231,7 +231,7 @@ const fr = {
 	'wind.note':
 		'Mesuré, pas une prévision. Le chiffre est la moyenne sur 10 min, le bec montre où va le vent, les rafales fortes s’ajoutent en petit.',
 	'wind.hint':
-		'Les stations de Météo-France et les bouées au large, mises à jour toutes les 6 minutes. Touchez une pastille pour sa fiche.',
+		'Les stations des services météo nationaux (Météo-France en France) et les bouées au large, mises à jour toutes les 6 à 10 minutes. Touchez une pastille pour sa fiche.',
 	'wind.speed': '{value} {unit}',
 	'wind.from': 'Vent {speed} de {dir}',
 	'wind.calm': 'Vent {speed}, sans direction',
@@ -239,7 +239,7 @@ const fr = {
 	'wind.station': 'Station à {alt} m · mesure de {time}',
 	'wind.stationNoAlt': 'Station · mesure de {time}',
 	'wind.buoy': 'Bouée au large · mesure de {time}',
-	'wind.noName': 'Station de Météo-France',
+	'wind.noName': 'Station météo',
 	'wind.buoyName': 'Bouée {name}',
 	'flow.legend':
 		'Prévision de Météo-France pour {time} : le vent à 10 m d’AROME sur la France, d’ARPEGE ailleurs. Les traits filent avec le vent, plus vite et plus nets quand il souffle fort.',
@@ -1480,7 +1480,7 @@ const en: Record<Key, string> = {
 	'frame.flow': 'Forecast wind',
 	'frame.flowSub': 'Trails that run with the wind (Météo-France)',
 	'frame.measured': 'Measured wind',
-	'frame.measuredSub': 'Météo-France stations and buoys, every 6 minutes',
+	'frame.measuredSub': 'Stations of the national weather services and buoys, every 6 to 10 minutes',
 	'frame.tideDesc': 'The tide along the coasts, computed by Vigie.',
 	'frame.tides': 'Tides',
 	'frame.tidesSub': 'Computed by a model, not measured',
@@ -1547,7 +1547,7 @@ const en: Record<Key, string> = {
 	'wind.note':
 		'Measured, not a forecast. The number is the 10-minute mean, the beak shows where the wind goes, strong gusts are added in small.',
 	'wind.hint':
-		'The stations of Météo-France and the offshore buoys, updated every 6 minutes. Tap a badge for its details.',
+		'The stations of the national weather services (Météo-France in France) and the offshore buoys, updated every 6 to 10 minutes. Tap a badge for its details.',
 	'wind.speed': '{value} {unit}',
 	'wind.from': 'Wind {speed} from {dir}',
 	'wind.calm': 'Wind {speed}, no direction',
@@ -1555,7 +1555,7 @@ const en: Record<Key, string> = {
 	'wind.station': 'Station at {alt} m · measured at {time}',
 	'wind.stationNoAlt': 'Station · measured at {time}',
 	'wind.buoy': 'Offshore buoy · measured at {time}',
-	'wind.noName': 'Météo-France station',
+	'wind.noName': 'Weather station',
 	'wind.buoyName': 'Buoy {name}',
 	'flow.legend':
 		'Météo-France forecast for {time}: the wind at 10 m from AROME over France, ARPEGE elsewhere. The trails run with the wind, faster and sharper when it blows hard.',

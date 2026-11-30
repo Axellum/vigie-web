@@ -67,6 +67,15 @@ describe('wind', () => {
 		expect(stationName(null)).toBeNull();
 	});
 
+	it('keeps the names of the other countries as their services write them', () => {
+		expect(stationName('Col du Grand St-Bernard')).toBe('Col du Grand St-Bernard');
+		expect(stationName('Københavns Lufthavn')).toBe('Københavns Lufthavn');
+		expect(stationName('SONNBLICK - AUTOM.')).toBe('Sonnblick - Autom.');
+		expect(stationName('VICTORIA GONZALES CS')).toBe('Victoria Gonzales Cs');
+		expect(stationName('A12-CPP')).toBe('A12-CPP');
+		expect(stationName('CORTE (20)')).toBe('Corte (20)');
+	});
+
 	it('turns the buoys that measured a wind into squares of the map', () => {
 		const buoy = {
 			id: '62001',
