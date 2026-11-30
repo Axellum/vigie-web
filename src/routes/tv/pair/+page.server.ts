@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { version } from '$app/env';
 import type { Lang } from '#lib/i18n.js';
+import { addressKey } from '#lib/server/addressKey.js';
 import { SlidingBudget } from '#lib/server/budget.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
 import { publicOrigin } from '#lib/server/origin.js';
@@ -37,10 +38,11 @@ function allowCreate(address: string): boolean {
 			if (b.used() === 0) pairCreateBudgets.delete(k);
 		}
 	}
-	let budget = pairCreateBudgets.get(address);
+	const key = addressKey(address);
+	let budget = pairCreateBudgets.get(key);
 	if (!budget) {
 		budget = new SlidingBudget(CREATE_LIMIT_PER_5M, CREATE_WINDOW_MS);
-		pairCreateBudgets.set(address, budget);
+		pairCreateBudgets.set(key, budget);
 	}
 	return budget.take();
 }
