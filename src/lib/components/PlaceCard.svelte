@@ -26,6 +26,7 @@
 	import type { Card } from '#lib/profiles.js';
 	import { hazardRow, warningRow } from '#lib/rows.js';
 	import { nearSurfSpots, surfText } from '#lib/surf.js';
+	import { tideSourceText } from '#lib/tideSource.js';
 	import { droughtLevelLabel, droughtText } from '#lib/drought.js';
 	import { avalancheLevelLabel, avalancheText } from '#lib/avalanches.js';
 	import { catnatSummary } from '#lib/catnat.js';
@@ -377,7 +378,8 @@
 				</div>
 			{/each}
 		</div>
-		<p class="muted small">{tr('card.tideNote')}</p>
+		<!-- Who computed or predicted it: the model's tide or a national service's prediction ($lib/tideSource). -->
+		<p class="muted small">{tideSourceText(lang, s.tide.value).note}</p>
 	{:else if s.tide.value}
 		<p class="muted">–</p>
 	{:else if s.tide.state?.status === 'error'}

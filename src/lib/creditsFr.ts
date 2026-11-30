@@ -8,6 +8,9 @@ export const CREDITS_FR: Record<string, string> = {
 	// candhis_tr
 	'Source: Candhis, Cerema (Licence Ouverte 2.0), latest real-time record of the buoy, dated as in the answer (measured_at, UTC); the choice of the buoy, its distance and its age are calculated by Vigie':
 		'Source : Candhis, Cerema (Licence Ouverte 2.0), dernier relevé en temps réel de la bouée, à l’heure indiquée ; le choix de la bouée, sa distance et l’âge du relevé sont calculés par Vigie',
+	// coops_tides
+	"Source: NOAA National Ocean Service, Center for Operational Oceanographic Products and Services (CO-OPS), tide prediction at its harmonic station and its high and low waters, against mean sea level (https://tidesandcurrents.noaa.gov, public domain); the ranges, the tide now and any height between two of CO-OPS' are calculated by Vigie":
+		'Source : NOAA National Ocean Service, Center for Operational Oceanographic Products and Services (CO-OPS), prédiction de la marée à sa station harmonique et ses pleines et basses mers, par rapport au niveau moyen de la mer (https://tidesandcurrents.noaa.gov, domaine public) ; les marnages, la marée du moment et toute hauteur entre deux de celles de CO-OPS sont calculés par Vigie',
 	// ecmwf_opendata
 	'Forecast: ECMWF IFS open data (CC BY 4.0). Unofficial pre-alert computed by Vigie, not an official warning':
 		'Prévision : données ouvertes ECMWF IFS (CC BY 4.0). Pré-alerte non officielle calculée par Vigie, pas une vigilance officielle',
@@ -35,6 +38,9 @@ export const CREDITS_FR: Record<string, string> = {
 	// ign_bdtopo
 	'Beaches, lifts and coastline: IGN, BD TOPO, read through the Géoplateforme (data.geopf.fr) on 2026-11-28, Licence Ouverte 2.0; whether a beach is by the sea, the lifts of each ski area and its lowest and highest points worked out by Vigie':
 		'Plages, remontées mécaniques et trait de côte : IGN, BD TOPO, lue par la Géoplateforme (data.geopf.fr) le 28/11/2026, Licence Ouverte 2.0 ; Vigie établit si une plage est en bord de mer, les remontées de chaque domaine skiable et ses points le plus bas et le plus haut',
+	// kartverket_tides
+	"Source: the Norwegian Mapping Authority, Hydrographic Service (Kartverket), tide prediction for the tidal zone of the point and its high and low waters, against mean sea level (https://vannstand.kartverket.no, CC BY 4.0), converted from centimetres to metres by Vigie; the ranges, the tide now and any height between two of Kartverket's are calculated by Vigie":
+		'Source : l’Autorité cartographique de Norvège, service hydrographique (Kartverket), prédiction de la marée pour la zone de marée du point et ses pleines et basses mers, par rapport au niveau moyen de la mer (https://vannstand.kartverket.no, CC BY 4.0), convertie de centimètres en mètres par Vigie ; les marnages, la marée du moment et toute hauteur entre deux de celles de Kartverket sont calculés par Vigie',
 	// meteoalarm
 	'Source: EUMETNET – MeteoAlarm (https://meteoalarm.org/en/live/), warnings of the national meteorological and hydrological services. Terms equivalent to CC BY 4.0 with additional requirements for redistributors':
 		'Source : EUMETNET – MeteoAlarm (https://meteoalarm.org/en/live/), vigilances des services météorologiques et hydrologiques nationaux. Conditions équivalentes à la CC BY 4.0, avec des exigences en plus pour ceux qui les rediffusent',

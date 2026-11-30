@@ -698,6 +698,60 @@ test('near me shows the tide of a coastal point, computed by the API, with what 
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
+test('near me shows the official tide prediction where the API has one, named with its service and station', async ({
+	page
+}) => {
+	const errors = collectErrors(page);
+	// The site asks `prediction=official` (vigie-api ADR 0073); the mock answers by the position.
+	const places = [
+		// Bergen: Kartverket's prediction for the point, from its tide gauge of Bergen.
+		{ hash: '60.39,5.32', fixture: 'tides-bergen', note: 'Kartverket', origin: /marégraphe de Bergen\./ },
+		// Tromsø, north of 66 N: the model has no tide there (404), Kartverket has one.
+		{ hash: '69.65,18.96', fixture: 'tides-tromso', note: 'Kartverket', origin: /marégraphe de Tromsø\./ },
+		// New York: NOAA CO-OPS at its harmonic station within 10 km.
+		{
+			hash: '40.70,-74.01',
+			fixture: 'tides-new-york',
+			note: 'la NOAA',
+			origin: /station Brooklyn Bridge, à 0,6 km\./
+		}
+	];
+	for (const place of places) {
+		const tide = fixture(place.fixture);
+		// A page of its own for each place (a change of the hash alone would keep the sources unfolded).
+		await page.goto('about:blank');
+		const answer = page.waitForResponse((r) => r.url().includes('/data/tides.json'));
+		await page.goto(`/near#${place.hash},50`);
+		expect((await answer).status(), place.hash).toBe(200);
+		const section = page.getByRole('region', { name: 'Marée' });
+		await expect(
+			section.getByText(`Prédiction officielle de ${place.note}, pas pour la navigation.`)
+		).toBeVisible();
+		await section.getByText('Détail').click();
+		await expect(section.getByTestId('tide-origin')).toHaveText(place.origin);
+		await expect(section.getByText(/marée astronomique que prédit le service/)).toBeVisible();
+		// Nothing says the tide is Vigie's model.
+		await expect(section.getByText(/Calculée par Vigie|modèle mondial|EOT20/)).toHaveCount(0);
+		await page.getByText('Sources de cette page').click();
+		await expect(page.getByText(creditText('fr', tide.attribution))).toBeVisible();
+	}
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
+test('near me keeps the words of the model where the API answers with its model', async ({ page }) => {
+	const errors = collectErrors(page);
+	// Brest: no service covers France, the API gives the model (`outside_coverage`).
+	await page.goto('/near#48.38,-4.49,50');
+	const section = page.getByRole('region', { name: 'Marée' });
+	await expect(section.getByText('Calculée par Vigie, pas pour la navigation.')).toBeVisible();
+	await section.getByText('Détail').click();
+	await expect(section.getByTestId('tide-origin')).toHaveText(
+		/^Calculée par Vigie avec le modèle mondial EOT20, en un point à 3 km\./
+	);
+	await expect(section.getByText(/Prédiction officielle/)).toHaveCount(0);
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
 test('near me shows no tide inland, where the model has no point', async ({ page }) => {
 	const errors = collectErrors(page);
 	const answer = page.waitForResponse((r) => r.url().includes('/data/tides.json'));

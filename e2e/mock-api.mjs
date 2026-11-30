@@ -604,6 +604,17 @@ const answer = (req, res) => {
 		res.end(JSON.stringify({ detail: 'not recorded' }));
 		return;
 	}
+	// An official tide prediction (vigie-api ADR 0073) is given only to a request that asks `prediction=official`, as the API
+	// does; asked without, the mock has no answer of the model recorded for that position.
+	if (
+		url.pathname === '/v1/tides' &&
+		url.searchParams.get('prediction') !== 'official' &&
+		read(file).prediction?.source === 'official'
+	) {
+		res.writeHead(404, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ detail: 'not recorded' }));
+		return;
+	}
 	res.writeHead(200, { 'content-type': 'application/json' });
 	// The ensemble probabilities are Météo-France's: the recorded ones are for a point in France, and the API gives none elsewhere.
 	if (url.pathname === '/v1/point' && file === 'point.json') {

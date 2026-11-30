@@ -25,6 +25,8 @@
 	import WindCard from '#lib/components/WindCard.svelte';
 	import { number } from '#lib/format.js';
 	import { TideLayer } from '#lib/tideLayer.svelte.js';
+	import { tideSourceText } from '#lib/tideSource.js';
+	import type { TideCurve } from '#lib/tides.js';
 	import { SargassumLayer } from '#lib/sargassumLayer.svelte.js';
 	import { islandSentence, MARTINIQUE_BOX, sargassumText } from '#lib/sargassum.js';
 	import SargassumPanel from '#lib/components/SargassumPanel.svelte';
@@ -310,6 +312,8 @@
 	// --- the tide along the coasts (computed by the API; off until asked) --------------------------------
 	const tides = new TideLayer();
 	$effect(() => tides.move(view, zoom));
+	// The curve of the dot picked, once loaded: its panel says whose tide it is.
+	let tidePointCurve = $state<TideCurve | null>(null);
 
 	// --- the gases of the stranded sargassum in Martinique (Madininair; off until asked) ---------------------------------------------
 	const sargassum = new SargassumLayer();
@@ -1415,11 +1419,14 @@
 						windowHours={fireFirst?.windowHours ?? null}
 					/>
 				{:else if selection.kind === 'tide'}
-					<p class="eyebrow">{tr('tide.source')}</p>
+					<!-- The dots are the model's tide; the curve of the point can be a national service's ($lib/tideSource). -->
+					<p class="eyebrow">
+						{tidePointCurve ? tideSourceText(lang, tidePointCurve).title : tr('frame.tides')}
+					</p>
 					<p class="muted small">
 						{tr('tide.point', { lat: number(lang, selection.lat, 3), lon: number(lang, selection.lon, 3) })}
 					</p>
-					<TideSection {lang} at={{ lat: selection.lat, lon: selection.lon }} />
+					<TideSection {lang} at={{ lat: selection.lat, lon: selection.lon }} bind:curve={tidePointCurve} />
 				{:else if selection.kind === 'zone'}
 					<div class="head">
 						<p class="eyebrow">{tr('detail.zone')} · {countryName(lang, selection.cc)}</p>

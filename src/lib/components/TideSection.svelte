@@ -6,15 +6,19 @@
 	import TideCurve from '#lib/components/TideCurve.svelte';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { TideAt } from '#lib/tideAt.svelte.js';
+	import type { TideCurve as Curve } from '#lib/tides.js';
 
 	let {
 		lang,
 		at,
-		heading = 'h2'
+		heading = 'h2',
+		curve = $bindable(null)
 	}: {
 		lang: Lang;
 		at: { lat: number; lon: number } | null;
 		heading?: 'h2' | 'h3';
+		/** The curve once loaded, for a page that says where it comes from outside the section (null until then). */
+		curve?: Curve | null;
 	} = $props();
 	const tr = $derived(translator(lang));
 
@@ -22,6 +26,9 @@
 	$effect(() => {
 		const place = at;
 		untrack(() => tide.follow(place));
+	});
+	$effect(() => {
+		curve = tide.value;
 	});
 </script>
 

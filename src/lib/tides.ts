@@ -1,6 +1,8 @@
 // The tide, computed by the API from a global ocean tide model (vigie-api `GET /v1/tides`, `GET /v1/tides/coast`, its ADR 0015):
 // the curve of a coastal point, and the tide now along the coasts for the map. Every figure is the API's; a value it did not give
 // is left out, never guessed. Not for navigation, and the API says what the model cannot do (harbours, bays): the site shows it.
+// The curve of a point is asked with `prediction=official` (its ADR 0073): where a national service predicts the tide (Kartverket
+// in Norway, NOAA CO-OPS near its harmonic stations), the curve is the service's, and `prediction` says so; elsewhere the model's.
 import type { Feature, FeatureCollection } from 'geojson';
 import type { Box } from './geo';
 
@@ -22,8 +24,20 @@ export interface TideNow {
 	nextLow: TideExtreme | null;
 }
 
+/** Where the curve of a point comes from (vigie-api ADR 0073). An answer without the field is the model's. */
+export interface TidePrediction {
+	source: 'official' | 'model';
+	/** The API's name of the service (`kartverket_tides`, `coops_tides`); null with the model. */
+	provider: string | null;
+	/** The service's tide gauge or station the prediction comes from, as the service names it. */
+	stationId: string | null;
+	stationName: string | null;
+}
+
 export interface TideCurve {
+	/** The model or the service's prediction, as the API names it (`EOT20`, `Kartverket tide prediction`). */
 	model: string | null;
+	prediction: TidePrediction;
 	cell: { lat: number; lon: number; distanceKm: number | null } | null;
 	start: number;
 	end: number;
@@ -87,8 +101,16 @@ export function tidesFromApi(body: unknown): TideCurve {
 		const value = num(obj(raw).value);
 		if (t != null && value != null) coefficients.push({ t, value });
 	}
+	const prediction = obj(p.prediction);
+	const official = prediction.source === 'official';
 	return {
 		model: str(p.model),
+		prediction: {
+			source: official ? 'official' : 'model',
+			provider: official ? str(prediction.provider) : null,
+			stationId: official ? str(prediction.station_id) : null,
+			stationName: official ? str(prediction.station_name) : null
+		},
 		cell:
 			cellLat != null && cellLon != null
 				? { lat: cellLat, lon: cellLon, distanceKm: num(cell.distance_km) }

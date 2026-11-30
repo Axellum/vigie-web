@@ -1,7 +1,8 @@
 <script lang="ts">
-	// The tide of a coastal point over two days, as the API computes it from a global tide model (vigie-api ADR 0015): the curve,
-	// the time now, the high and low waters with their ranges, and the French coefficient the API estimates (not the official one).
-	// Every figure is the API's. Times are the reader's own; heights are relative to the model's mean sea level.
+	// The tide of a coastal point over two days, as the API computes it from a global tide model (vigie-api ADR 0015) or, where a
+	// national service predicts it, as that service publishes it (ADR 0073; $lib/tideSource says which, under the curve): the
+	// curve, the time now, the high and low waters with their ranges, and the French coefficient the API estimates (not the
+	// official one). Every figure is the API's. Times are the reader's own; heights are relative to the mean sea level.
 	import { onMount } from 'svelte';
 	import { number } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
@@ -12,6 +13,7 @@
 		showsFrenchCoefficient,
 		type TideCurve
 	} from '#lib/tides.js';
+	import { tideSourceText } from '#lib/tideSource.js';
 	import { DEFAULT_UNITS, height, heightLabel, type Units } from '#lib/units.js';
 
 	let {
@@ -58,6 +60,7 @@
 	const french = $derived(curve.cell != null && showsFrenchCoefficient(curve.cell.lat, curve.cell.lon));
 	const next = $derived(curve.now?.trend === 'rising' ? curve.now.nextHigh : (curve.now?.nextLow ?? null));
 	const zero = $derived(geometry.low < 0 && geometry.high > 0 ? geometry.y(0) : null);
+	const source = $derived(tideSourceText(lang, curve));
 </script>
 
 <div class="tide card">
@@ -116,14 +119,11 @@
 		<p class="muted small">{tr('tide.coefficientNote')}</p>
 	{/if}
 
-	<p class="muted small">
-		{tr('tide.computed', {
-			model: curve.model ?? '–',
-			km: curve.cell?.distanceKm != null ? number(lang, curve.cell.distanceKm, 0) : '–'
-		})}
+	<p class="muted small" data-testid="tide-origin">
+		{source.origin}
 		{local ? '' : tr('tide.utc')}
 	</p>
-	<p class="warn small">{tr('tide.limits')}</p>
+	<p class="warn small">{source.limits}</p>
 </div>
 
 <style>
