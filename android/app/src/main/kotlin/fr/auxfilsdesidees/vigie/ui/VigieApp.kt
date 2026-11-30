@@ -80,6 +80,7 @@ import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoardView
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import kotlinx.coroutines.flow.drop
 
 /** The tabs, in the bar of the head of the card. « Détails » is there only when the place has details (as in the card). */
 private enum class Tab(@StringRes val label: Int) {
@@ -193,14 +194,16 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
 
 /**
  * Accueil and Détails: one page per followed place, swiped left and right. The pager starts on the place shown last and tells
- * the view model which page settled; it is not restored from a saved state, so a place chosen in the settings wins.
+ * the view model which page settled; it is not restored from a saved state, so a place chosen in the settings wins. Its first
+ * settled page is not told: it is only the page the pager was made on, and telling it put back the place shown before when a
+ * notification or a widget asked for another one at the same moment (a touched rain alert opened the Détails of « Ici »).
  */
 @Composable
 private fun HomePager(app: AppState, viewModel: HomeViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
   val places = app.choices.places
   val count by rememberUpdatedState(places.size)
   val pager = remember { PagerState(currentPage = app.choices.current) { count } }
-  LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { viewModel.select(it) } }
+  LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.drop(1).collect { viewModel.select(it) } }
   LaunchedEffect(app.choices.current) { if (pager.currentPage != app.choices.current) pager.scrollToPage(app.choices.current) }
   HorizontalPager(pager, Modifier.fillMaxSize(), key = { places.getOrNull(it)?.key ?: it }) { page ->
     val f = places.getOrNull(page)
