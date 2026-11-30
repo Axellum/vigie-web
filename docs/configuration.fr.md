@@ -180,11 +180,12 @@ Chaque requête dit `Content-Type: application/json`, même sans corps (un test,
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `POST /account/app/device`      | Enregistre `{token, lang, timeZone, quietHours, places}` et répond `{secret}` (201). Le même jeton de nouveau remplace le téléphone qu'il était. |
 | `PUT /account/app/device`       | Le même corps, avec `Authorization: Bearer <secret>` : les lieux maintenant (401 quand le secret est inconnu : enregistrez-vous de nouveau).     |
-| `DELETE /account/app/device`    | Oublie le téléphone, ses lieux et leur historique (quand toutes les cloches sont éteintes).                                                      |
+| `DELETE /account/app/device`    | Oublie le téléphone, ses lieux et leur historique (quand toutes les cloches et les alertes sont éteintes).                                       |
 | `POST /account/app/device/test` | Une notification de test (10 par heure pour un téléphone).                                                                                       |
 
 Un lieu est `{name, lat, lon, radiusKm?, minLevel?}` : le point est gardé à deux décimales (environ 1 km), le rayon est
-l'un de ceux des zones (10 km quand aucun n'est donné), le niveau `YELLOW` par défaut ; 10 lieux au plus. Chaque lieu est
+l'un de ceux des zones (10 km quand aucun n'est donné), le niveau `YELLOW` par défaut, ou `NONE` pour un lieu gardé
+pour ses seules alertes de pluie (sa cloche éteinte : aucune vigilance officielle n'est signalée pour lui) ; 10 lieux au plus. Chaque lieu est
 une zone en cercle du téléphone, comparée et signalée comme les zones d'un compte (les mêmes règles que ci-dessus ; tous
 les types d'alerte sauf les orages solaires ; le texte de la notification est le nom du lieu, et ses données nomment le
 point du lieu, `place: "lat,lon"`, pour que l'appli ouvre ses vigilances). Un lieu gardé tel quel garde sa référence ;
@@ -227,7 +228,8 @@ cellule de 0,01°, 100 cellules par requête : les requêtes dépendent des lieu
   ne dit pas la pluie déjà en vue ;
 - jamais pour un lieu que l'API n'a pas pu lire (`unknown` : la règle apparaît en pause, et sa période sèche repart de
   zéro), pour un lieu hors de la prévision immédiate (`outside`), ni d'après une lecture de plus de 10 minutes ;
-- 6 fois au plus en 24 heures pour un appareil ou un compte ; rien pendant la nuit calme (la pluie n'est jamais rouge) ;
+- 6 fois au plus en 24 heures pour un appareil ou un compte ; rien pendant la nuit calme (la pluie n'est jamais rouge) :
+  le choix du compte, et toujours pour un appareil de l'appli, qui n'a pas ce choix (de 22 h à 7 h dans son fuseau) ;
 - une notification par appareil ou compte et par passage, avec les lieux, l'heure de la pluie, son intensité la plus forte
   et « calculé par Vigie d'après <source>, lecture de <heure> » : le texte est celui de Vigie, pas celui d'un émetteur.
 

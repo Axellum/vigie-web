@@ -169,11 +169,12 @@ write from another origin without a type, as it would a form.
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /account/app/device`      | Registers `{token, lang, timeZone, quietHours, places}` and answers `{secret}` (201). The same token again replaces the phone it was. |
 | `PUT /account/app/device`       | The same body, with `Authorization: Bearer <secret>`: the places now (401 when the secret is unknown: register again).                |
-| `DELETE /account/app/device`    | Forgets the phone, its places and their history (when every bell is off).                                                             |
+| `DELETE /account/app/device`    | Forgets the phone, its places and their history (when every bell and alert is off).                                                   |
 | `POST /account/app/device/test` | A test notification (10 an hour for a phone).                                                                                         |
 
 A place is `{name, lat, lon, radiusKm?, minLevel?}`: the point is kept to two decimals (about 1 km), the radius is
-one of the zones' (10 km when none is given), the level `YELLOW` by default; 10 places at most. Each place is a
+one of the zones' (10 km when none is given), the level `YELLOW` by default, or `NONE` for a place kept for its rain
+alerts alone (its bell off: no official warning is told for it); 10 places at most. Each place is a
 circle zone of the phone, compared and told like the zones of an account (the same rules as above; every kind of
 alert but the solar storms; the notification's text is the name of the place, and its data names the place's point, `place: "lat,lon"`, for the app to open its warnings). A place kept as it was keeps its baseline; one
 that moved or changed level is compared again without notifying. One address may register 30 new phones an hour;
@@ -214,7 +215,8 @@ made 10 requests in a test). It tells:
   already in view;
 - never from a place the API could not read (`unknown`: the rule shows as paused, and its dry spell starts again), from
   a place outside the nowcast (`outside`), or from a reading older than 10 minutes;
-- 6 times at most in 24 hours for a device or an account; nothing during the quiet hours (rain is never red);
+- 6 times at most in 24 hours for a device or an account; nothing during the quiet hours (rain is never red): an
+  account's choice, and always for a device of the app, which has no such choice (22:00 to 07:00 in its time zone);
 - one notification per device or account and run, with the places, the time of the rain, its highest rate and
   "calculated by Vigie from <source>, read at <time>": the text is Vigie's own, not an issuer's.
 

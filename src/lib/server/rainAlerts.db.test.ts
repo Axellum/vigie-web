@@ -356,8 +356,8 @@ describe('a run', () => {
 	});
 
 	it('keeps the rain in quiet hours, holds it at the ceiling of a day, and names several places in one notification', async () => {
-		// 22:15 UTC is 23:15 in Paris.
-		const quiet = await device([lorient], { quietHours: true });
+		// 22:15 UTC is 23:15 in Paris. A device of the app has no choice of quiet hours: its rain waits for the morning.
+		const quiet = await device([lorient]);
 		await setDeviceRules(sql, quiet.id, rules(lorient));
 		clock = T + 14 * 3600;
 		weather.set(cell(lorient), dry);
@@ -459,7 +459,8 @@ describe('a run', () => {
 		expect(sends.map((s) => s.token)).toEqual([other.input.token]);
 	});
 
-	it('sends the rule of an account to its devices, and the account’s export has it', async () => {
+	it('sends the rule of an account to its devices, at night when it did not ask for quiet hours, and the account’s export has it', async () => {
+		clock = T + 14 * 3600;
 		const [{ id: userId }] = await sql<{ id: string }[]>`
 			insert into users (id, name, lang) values (gen_random_uuid(), 'rain', 'fr') returning id`;
 		const token = `acct:APA91b${'y'.repeat(140)}`;
@@ -531,6 +532,14 @@ describe('the rules of a device', () => {
 		expect(moved.id).toBe(first.id);
 		expect(moved.zone_id).not.toBe(first.zone_id);
 		expect(moved.last_event_utc).toEqual(first.last_event_utc);
+
+		// The bell on « jamais », the rain kept: a zone with no kind of official alert, and the rule still follows it.
+		await updateAppDevice(sql, d.secret, input([{ ...lorient, minLevel: 'NONE' }]));
+		const quiet = await ruleRow(d.id);
+		expect(quiet.id).toBe(first.id);
+		expect(quiet.zone_id).not.toBe(moved.zone_id);
+		const [{ kinds }] = await sql<{ kinds: string[] }[]>`select kinds from zones where id = ${quiet.zone_id}`;
+		expect(kinds).toEqual([]);
 
 		// The place moved away: its rule goes. No rule: none. Then the device: everything goes.
 		await updateAppDevice(sql, d.secret, input([brest]));
