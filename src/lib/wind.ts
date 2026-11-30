@@ -1,5 +1,6 @@
-// The wind measured now on the map: every Météo-France ground station with an anemometer (vigie-api `GET /v1/stations/wind`,
-// a 6-minute observation) and the offshore buoys (`GET /v1/sea/buoys`). Measured, never a forecast and never a warning.
+// The wind measured now on the map: every ground station with an anemometer of vigie-api `GET /v1/stations/wind` (Météo-France
+// every 6 minutes, and since its ADR 0065 the 10-minute networks of other countries' national weather services) and the offshore
+// buoys (`GET /v1/sea/buoys`). Measured, never a forecast and never a warning.
 // The map shows a round badge per station (a square per buoy) with the mean wind, a beak toward where the wind goes, and the
 // gust in small when it is well above the mean. Where badges would touch, the strongest is kept (`declutter`): every station
 // counts, summits too (the choice of the sketch "C1").
@@ -91,15 +92,27 @@ export function windFromBuoys(buoys: SeaBuoy[]): WindPoint[] {
 		}));
 }
 
-/** "OUESSANT-STIFF" → "Ouessant-Stiff", "ST GIRONS" → "St Girons": the station names of Météo-France are in capitals. */
+/**
+ * "OUESSANT-STIFF" → "Ouessant-Stiff", "ST GIRONS" → "St Girons": the names of Météo-France (and of GeoSphere Austria and
+ * ECCC) are in capitals. A name that has a small letter is kept as written ("Col du Grand St-Bernard", "Københavns Lufthavn"),
+ * and so is a word with a digit (the North Sea platforms: "A12-CPP").
+ */
 export function stationName(raw: string | null): string | null {
 	if (!raw) return null;
+	if (raw !== raw.toLocaleUpperCase('fr-FR')) return raw;
 	return raw
-		.toLocaleLowerCase('fr-FR')
-		.replace(
-			/(^|[\s\-'’(])(\p{L})/gu,
-			(_, sep: string, letter: string) => sep + letter.toLocaleUpperCase('fr-FR')
-		);
+		.split(/(\s+)/)
+		.map((word) =>
+			/\d/.test(word)
+				? word
+				: word
+						.toLocaleLowerCase('fr-FR')
+						.replace(
+							/(^|[\-'’(])(\p{L})/gu,
+							(_, sep: string, letter: string) => sep + letter.toLocaleUpperCase('fr-FR')
+						)
+		)
+		.join('');
 }
 
 /** Inside a box (`[west, south, east, north]`, a west greater than the east crosses the antimeridian). */

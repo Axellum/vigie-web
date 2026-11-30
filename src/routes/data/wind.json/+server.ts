@@ -3,7 +3,8 @@ import { cacheHeaders, getSeaBuoys, getStationWind, TTL_S } from '#lib/server/vi
 import { inBox, parseWindBox, windFromBuoys, type WindMap, type WindPoint } from '#lib/wind.js';
 import type { RequestHandler } from './$types';
 
-// The wind measured now in a box, for the map: the Météo-France stations and the offshore buoys,
+// The wind measured now in a box, for the map: the stations of the national weather services (Météo-France, and the networks
+// of other countries that vigie-api reads, its ADR 0065) and the offshore buoys,
 // /data/wind.json?bbox=-6,41,10,52. Each source alone may fail: the other is still served; both failing is a 502.
 export const GET: RequestHandler = async ({ url }) => {
 	const box = parseWindBox(url.searchParams.get('bbox'));

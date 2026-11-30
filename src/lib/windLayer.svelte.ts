@@ -1,7 +1,7 @@
 // The "Wind" layer of a map: the wind measured now by the stations and buoys of the view ($lib/wind), off until the visitor
 // turns it on. Whether it is on and the unit (km/h or knots) stay in this browser (localStorage, never sent to the site), so
 // that the next visit opens the map as it was left. The view's list is asked again when the map leaves the box already read,
-// and every `REFRESH_MS` while it is on (a new observation comes every 6 minutes).
+// and every `REFRESH_MS` while it is on (a new observation comes every 6 minutes in France, every 10 elsewhere).
 import type { Box } from './geo';
 import type { WindUnit } from './sea/choice';
 import { windQueryBox, type WindMap } from './wind';
