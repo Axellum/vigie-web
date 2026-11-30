@@ -2,6 +2,7 @@ import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { asLang, langFromHeader, type Lang } from '#lib/i18n.js';
 import { LANG_COOKIE, setLangCookie } from '#lib/server/langCookie.js';
 import {
+	VIGIE_GUST_ALERTS_INTERVAL_S,
 	VIGIE_MATCH_INTERVAL_S,
 	VIGIE_RAIN_INTERVAL_S,
 	VIGIE_SPOT_ALERTS_INTERVAL_S
@@ -10,6 +11,7 @@ import { cleanUp } from '#lib/server/accounts.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
 import { matchAndNotify } from '#lib/server/notify.js';
 import { pushEnabled } from '#lib/server/push.js';
+import { gustAlertsInterval, runGustAlerts } from '#lib/server/gustAlerts.js';
 import { rainInterval, runRainAlerts } from '#lib/server/rainAlerts.js';
 import { runSpotAlerts, spotAlertsInterval } from '#lib/server/spotAlerts.js';
 import { startWarming } from '#lib/server/warm.js';
@@ -102,6 +104,31 @@ export const init: ServerInit = async () => {
 		};
 		setInterval(spots, spotsEvery).unref();
 		setTimeout(spots, 9_000).unref();
+	}
+
+	// The alerts on the gusts and the hail of the next hours at the places of the rules (AROME-PI; VIGIE_GUST_ALERTS_INTERVAL_S,
+	// 300 s by default, 0 turns them off), only where a notification can be sent.
+	const gustsEvery = gustAlertsInterval(VIGIE_GUST_ALERTS_INTERVAL_S);
+	if (gustsEvery !== null && pushEnabled()) {
+		let running = false;
+		const gusts = async () => {
+			if (running) return;
+			running = true;
+			try {
+				const done = await runGustAlerts(await db());
+				if (done.rules)
+					console.log(
+						`gusts: ${done.rules} rule(s), ${done.cells} cell(s), ${done.requests} request(s) to the API, ${done.ms} ms; ` +
+							`${done.unknown} paused, ${done.told} told, ${done.sent} notification(s) sent`
+					);
+			} catch (e) {
+				console.error(`gusts: run failed (${(e as Error).message})`);
+			} finally {
+				running = false;
+			}
+		};
+		setInterval(gusts, gustsEvery).unref();
+		setTimeout(gusts, 11_000).unref();
 	}
 
 	// The weather of the places the server knows, kept warm (off unless VIGIE_WARM_PLACES=1; one pass at a time).

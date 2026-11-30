@@ -24,14 +24,19 @@ const today = new Set([
 	'tv-tides-hossegor.json'
 ]);
 
-// Moves every `*_utc` time of an answer by `shift` seconds.
+// Moves every `*_utc` time of an answer by `shift` seconds, the lists of times (`step_end_utc`) too.
 function moved(value, shift) {
 	if (Array.isArray(value)) return value.map((v) => moved(v, shift));
 	if (!value || typeof value !== 'object') return value;
+	const time = (v) => typeof v === 'number' || (Array.isArray(v) && v.every((x) => typeof x === 'number'));
 	return Object.fromEntries(
 		Object.entries(value).map(([k, v]) => [
 			k,
-			k.endsWith('_utc') && typeof v === 'number' ? v + shift : moved(v, shift)
+			k.endsWith('_utc') && time(v)
+				? Array.isArray(v)
+					? v.map((x) => x + shift)
+					: v + shift
+				: moved(v, shift)
 		])
 	);
 }
@@ -279,6 +284,54 @@ const answer = (req, res) => {
 				wet_now: null,
 				rain_starts_utc: null,
 				rain_ends_utc: null
+			};
+		});
+		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+		res.end(
+			JSON.stringify({
+				...shifted,
+				generated_utc: now,
+				count: places.length,
+				places,
+				attribution: places.some((p) => p.source) ? shifted.attribution : null
+			})
+		);
+		return;
+	}
+	// The gusts and hail soon of the alerts (`/v1/gusts-hail/soon`, ADR 0075 of the API): the answer made by the API's own code
+	// (Lorient: gusts of 86 km/h in about 2 hours and small hail in about 1 hour; Corte: unknown; Brest: calm), its steps moved to
+	// the current 15-minute boundary and read now; a cell it does not hold is `outside`. 1 to 100 places, in the order asked.
+	if (url.pathname === '/v1/gusts-hail/soon') {
+		const at = url.searchParams.getAll('at').map((v) => v.split(',').map(Number));
+		if (!at.length || at.length > 100 || at.some((c) => c.length !== 2 || !c.every(Number.isFinite))) {
+			res.writeHead(422, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ detail: 'bad places' }));
+			return;
+		}
+		const soon = read('gusts-hail-soon.json');
+		const now = Math.floor(Date.now() / 1000);
+		const shifted = moved(soon, Math.floor(now / 900) * 900 - soon.generated_utc);
+		const key = (lat, lon) => `${Math.round(lat * 20) / 20},${Math.round(lon * 20) / 20}`;
+		const held = new Map(shifted.places.map((p) => [key(p.lat, p.lon), p]));
+		const places = at.map(([lat, lon]) => {
+			const place = { lat: Math.round(lat * 1e4) / 1e4, lon: Math.round(lon * 1e4) / 1e4 };
+			const found = held.get(key(lat, lon));
+			if (found) return { ...found, ...place };
+			return {
+				...place,
+				status: 'outside',
+				source: null,
+				run_utc: null,
+				interval_minutes: null,
+				horizon_minutes: null,
+				step_end_utc: [],
+				gust_kmh: [],
+				hail_kg_m2: [],
+				gust_max_kmh: null,
+				gust_max_at_utc: null,
+				hail_level: null,
+				hail_max_kg_m2: null,
+				hail_first_at_utc: null
 			};
 		});
 		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });

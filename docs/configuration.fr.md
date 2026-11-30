@@ -34,6 +34,7 @@ serveur (secrets Podman), jamais dans le dépôt.
 | `VIGIE_MATCH_INTERVAL_S`         | `120`                              | Secondes entre deux comparaisons des zones avec les alertes en vigueur (5 au minimum).                                                                                                                                                 |
 | `VIGIE_RAIN_INTERVAL_S`          | `300`                              | Secondes entre deux lectures de la pluie imminente pour les lieux qui l'ont (5 au minimum ; `0` l'arrête). Voir « Pluie imminente » plus bas.                                                                                          |
 | `VIGIE_SPOT_ALERTS_INTERVAL_S`   | `300`                              | Secondes entre deux passages des alertes sur les spots et les domaines skiables (5 au minimum ; `0` les arrête). Voir « Créneaux et neige fraîche » plus bas.                                                                          |
+| `VIGIE_GUST_ALERTS_INTERVAL_S`   | `300`                              | Secondes entre deux lectures des rafales et de la grêle à venir pour les lieux qui les ont (5 au minimum ; `0` les arrête). Voir « Rafales et grêle à venir » plus bas.                                                                |
 | `VIGIE_PUSH_EXTRA_HOSTS`         | –                                  | Tests seulement : hôtes (`host:port`, séparés par des virgules) acceptés comme services push en plus de ceux des navigateurs (la maquette des tests de bout en bout).                                                                  |
 | `VIGIE_FCM_BASE_URL`             | `https://fcm.googleapis.com`       | Tests seulement : où les messages vers l'appli sont postés (la maquette des tests de bout en bout).                                                                                                                                    |
 
@@ -237,10 +238,10 @@ cellule de 0,01°, 100 cellules par requête : les requêtes dépendent des lieu
 Ce qu'une règle a dit est gardé 30 jours. Seul un lieu enregistré avec son point est suivi, jamais la position du
 téléphone lui-même. L'appli fixe les règles de ses lieux avec son secret, comme pour `/account/app/device` :
 
-| Requête                   | Ce qu'elle fait                                                                                                                                                                                                                                                                                                                                                     |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /account/app/alerts` | Les règles (`waiting`, `on`, `paused`, `outside`) et ce qu'elles ont dit en 30 jours.                                                                                                                                                                                                                                                                               |
-| `PUT /account/app/alerts` | `{rules: [...]}` : les règles désormais. `{kind: "rain_soon", lat, lon, leadMinutes?}` sur un des lieux envoyés à `/account/app/device` (son point) ; `{kind: "activity_slot", target: {id, name, lat, lon}, activity, evening?, morning?}` sur un spot, `{kind: "fresh_snow", target: {id, name, lat, lon}, thresholdCm?}` sur un domaine skiable (voir plus bas). |
+| Requête                   | Ce qu'elle fait                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /account/app/alerts` | Les règles (`waiting`, `on`, `paused`, `outside`) et ce qu'elles ont dit en 30 jours.                                                                                                                                                                                                                                                                                                                                                                   |
+| `PUT /account/app/alerts` | `{rules: [...]}` : les règles désormais. `{kind: "rain_soon", lat, lon, leadMinutes?}`, `{kind: "gusts_soon", lat, lon, thresholdKmh?}` ou `{kind: "hail_soon", lat, lon}` sur un des lieux envoyés à `/account/app/device` (son point) ; `{kind: "activity_slot", target: {id, name, lat, lon}, activity, evening?, morning?}` sur un spot, `{kind: "fresh_snow", target: {id, name, lat, lon}, thresholdCm?}` sur un domaine skiable (voir plus bas). |
 
 ### Créneaux et neige fraîche
 
@@ -271,6 +272,30 @@ règles.
   pour ouvrir son onglet.
 
 Ce qu'une règle a dit est gardé 30 jours, comme pour la pluie imminente. Un appareil a au plus 20 règles de ce genre.
+
+### Rafales et grêle à venir
+
+Deux autres alertes que Vigie calcule sur un lieu, comme la pluie imminente (`src/lib/gustHail.ts`,
+`src/lib/server/gustAlerts.ts`, migration `013_gust_hail_alerts`) : les fortes rafales (`gusts_soon` : 60, 70 par défaut,
+80, 90 ou 100 km/h ou plus) et la grêle possible (`hail_soon`) dans les 6 heures à venir, d'après le modèle AROME-PI de
+Météo-France par quarts d'heure (France métropolitaine et Corse). Toutes les `VIGIE_GUST_ALERTS_INTERVAL_S` secondes (300
+par défaut ; seulement si les notifications peuvent partir), le serveur lit `GET /v1/gusts-hail/soon` de l'API (ADR 0075
+de l'API) pour les lieux qui ont une règle, regroupés par cellule de 0,05° (le cache d'AROME-PI de l'API), 100 cellules
+par requête : les requêtes dépendent des lieux suivis, pas du nombre de règles ni des visiteurs.
+
+- Une fois par épisode : une rafale au seuil de la règle ou plus, ou la petite grêle du modèle (8 kg/m² de son
+  diagnostic) ou plus, dans les pas à venir. Elle ne revient qu'après une heure où toute la prévision est restée calme
+  (chaque rafale 10 km/h sous le seuil ; la grêle sous la moitié de la petite grêle). Une règle nouvelle dit un épisode
+  déjà en vue.
+- Jamais pour un lieu que l'API n'a pas pu lire, d'après un passage du modèle de plus de 2 h 30 ou une lecture de plus de
+  10 minutes : la règle apparaît en pause, et son calme repart de zéro. Un lieu hors d'AROME-PI apparaît hors zone.
+- Jamais pendant la nuit calme (de 22 h à 7 h ; toujours pour un appareil de l'appli) : rien n'est dit et rien ne change,
+  si bien que le premier passage du matin dit un épisode encore à venir.
+- 6 notifications au plus en 24 heures pour un appareil ou un compte, les autres alertes comprises ; une notification par
+  appareil ou compte et par passage, avec les lieux, le pic des rafales ou l'heure de la grêle, la période, et « calculé
+  par Vigie d'après AROME-PI (Météo-France), prévision de <passage> lue à <heure>. Pas une vigilance. »
+
+Ce qu'une règle a dit est gardé 30 jours. Un lieu a au plus une règle de chaque type.
 
 Tant que l'appli n'a pas d'écran pour cela, la personne qui fait tourner le site peut mettre la pluie imminente sur une
 zone (d'un compte ou d'un téléphone) dans le conteneur du site ; les positions ne sont jamais affichées :

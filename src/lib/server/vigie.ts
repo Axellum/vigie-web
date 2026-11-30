@@ -41,6 +41,7 @@ import {
 } from '#lib/radar.js';
 import { rainFieldFromApi, type RainField, type RainLevelId } from '#lib/rainField.js';
 import { RAIN_SOON_MAX, rainSoonFromApi, type RainSoonAnswer } from '#lib/rainSoon.js';
+import { GUST_HAIL_SOON_MAX, gustHailFromApi, type GustHailAnswer } from '#lib/gustHail.js';
 import { observedRainFromApi, offObservedRain, type ObservedRain } from '#lib/observedRain.js';
 import { cloudFieldFromApi, offCloudField, type CloudField, type CloudLevelId } from '#lib/cloudField.js';
 import { pollensFromApi, type PollensResponse } from '#lib/pollens.js';
@@ -188,6 +189,8 @@ export const TTL_S = {
 	// The rain soon of the alerts (`/v1/rain/soon`, which the API answers `no-store`): its only reader is the loop of the alerts
 	// (rainAlerts.ts), every 5 minutes; kept a minute, so that two runs at the same moment share one request.
 	rainSoon: 60,
+	// The gusts and hail soon of the alerts (`/v1/gusts-hail/soon`, `no-store`): read by the loop of gustAlerts.ts only, the same way.
+	gustHailSoon: 60,
 	// The fresh snow of the ski areas (`/v1/ski/snowfall`, read again by the API every hour): its only reader is the loop of the
 	// alerts on spots and ski areas (spotAlerts.ts), every 5 minutes.
 	skiSnowfall: 900
@@ -225,6 +228,8 @@ const nowcastTiles = new TtlCache(Date.now, 15_000, 2000);
 const MISSING_IMAGE_TTL_MS = 20_000;
 // The rain soon: one entry per batch of cells the alerts read (a few at most).
 const rainSoonCache = new TtlCache(Date.now, 15_000, 20);
+// The gusts and hail soon: the same, for the loop of the gusts and the hail.
+const gustHailCache = new TtlCache(Date.now, 15_000, 20);
 const imageTtl = (seconds: number) => (image: Uint8Array | null) =>
 	image ? seconds * 1000 : MISSING_IMAGE_TTL_MS;
 
@@ -557,6 +562,20 @@ export function getRainSoon(cells: { lat: number; lon: number }[]): Promise<Cach
 	const query = new URLSearchParams(cells.map((c) => ['at', `${c.lat},${c.lon}`]));
 	return rainSoonCache.get(`rainSoon:${query}`, TTL_S.rainSoon * 1000, async () =>
 		rainSoonFromApi(await getJson(`/v1/rain/soon?${query}`, 30_000), cells.length)
+	);
+}
+
+/**
+ * The gusts and the hail of the next hours (AROME-PI by 15 minutes) at 1 to `GUST_HAIL_SOON_MAX` cells of the API's forecast
+ * grid (0.05°), in their order: one request (vigie-api `GET /v1/gusts-hail/soon`, ADR 0075 of the API). Only the alerts read it
+ * (gustAlerts.ts). A value served `stale` (the API did not answer again) must not be used for an alert.
+ */
+export function getGustHailSoon(cells: { lat: number; lon: number }[]): Promise<Cached<GustHailAnswer>> {
+	if (!cells.length || cells.length > GUST_HAIL_SOON_MAX)
+		return Promise.reject(new RangeError(`1 to ${GUST_HAIL_SOON_MAX} cells, not ${cells.length}`));
+	const query = new URLSearchParams(cells.map((c) => ['at', `${c.lat},${c.lon}`]));
+	return gustHailCache.get(`gustHail:${query}`, TTL_S.gustHailSoon * 1000, async () =>
+		gustHailFromApi(await getJson(`/v1/gusts-hail/soon?${query}`, 30_000), cells.length)
 	);
 }
 

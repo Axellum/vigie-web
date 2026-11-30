@@ -1607,6 +1607,113 @@ test('the app’s spots and ski areas: the snow told once through FCM, a slot pa
 	expect((await request.delete(device, { headers: auth(secret) })).status()).toBe(200);
 });
 
+// The gusts and the hail soon of the app (/account/app/alerts, gustAlerts.ts): a device puts the gusts on its three places and the
+// hail on one, the loop reads e2e/mock-api.mjs's `/v1/gusts-hail/soon` (Lorient: gusts of 86 km/h in about 2 hours and small hail
+// in about 1 hour; Corte: unknown; Brest: calm) every 5 seconds here. Lorient's gusts and hail are told once, in one notification
+// through FCM (e2e/mock-push.mjs), never Corte's unknown. The device is given a time zone where it is day, so that the quiet hours
+// of the night do not hold them back.
+test('the app’s gusts and hail soon: told once through FCM, never on an unknown place, gone with its rules', async ({
+	request
+}) => {
+	test.setTimeout(90_000);
+	const device = '/account/app/device';
+	const alerts = '/account/app/alerts';
+	const token = `gusts:APA91b${randomBytes(48).toString('base64url')}`;
+	const brest = { name: 'Brest', lat: 48.3904, lon: -4.4861, minLevel: 'RED' };
+	const hourIn = (timeZone: string) =>
+		Number(
+			new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }).format(new Date())
+		);
+	const timeZone = [
+		'Europe/Paris',
+		'America/New_York',
+		'Asia/Tokyo',
+		'Pacific/Auckland',
+		'Asia/Kolkata'
+	].find((z) => hourIn(z) >= 8 && hourIn(z) <= 20)!;
+	const auth = (secret: string) => ({
+		...PROXY,
+		'content-type': 'application/json',
+		authorization: `Bearer ${secret}`
+	});
+	const registered = await request.post(device, {
+		data: { token, lang: 'fr', timeZone, places: [corte, lorient, brest] },
+		headers: PROXY
+	});
+	const { secret } = (await registered.json()) as { secret: string };
+	type Rules = {
+		rules: { kind: string; place: { name: string }; thresholdKmh: number | null; state: string }[];
+		history: { kind: string; place: string; amount: number | null; outcome: string }[];
+	};
+	const view = async () => (await (await request.get(alerts, { headers: auth(secret) })).json()) as Rules;
+	const put = (rules: unknown[]) => request.put(alerts, { data: { rules }, headers: auth(secret) });
+
+	// Only the thresholds offered, and only on the device's own places.
+	expect(
+		(await put([{ kind: 'gusts_soon', lat: lorient.lat, lon: lorient.lon, thresholdKmh: 75 }])).status()
+	).toBe(400);
+	expect((await put([{ kind: 'hail_soon', lat: 45.76, lon: 4.84 }])).status()).toBe(400);
+	const set = await put([
+		...[corte, lorient, brest].map((p) => ({ kind: 'gusts_soon', lat: p.lat, lon: p.lon })),
+		{ kind: 'hail_soon', lat: lorient.lat, lon: lorient.lon }
+	]);
+	expect(set.status()).toBe(200);
+	expect(
+		((await set.json()) as Rules).rules.map((r) => [r.kind, r.place.name, r.thresholdKmh, r.state])
+	).toEqual([
+		['gusts_soon', 'Brest', 70, 'waiting'],
+		['gusts_soon', 'Corte', 70, 'waiting'],
+		['gusts_soon', 'Lorient', 70, 'waiting'],
+		['hail_soon', 'Lorient', null, 'waiting']
+	]);
+
+	// The first readings: Corte paused (unknown, never calm), the others on; Lorient's gusts and hail told together.
+	const states = async () => (await view()).rules.map((r) => `${r.kind}:${r.place.name}:${r.state}`);
+	await expect
+		.poll(states, { timeout: 30_000 })
+		.toEqual([
+			'gusts_soon:Brest:on',
+			'gusts_soon:Corte:paused',
+			'gusts_soon:Lorient:on',
+			'hail_soon:Lorient:on'
+		]);
+	type GustMessage = FcmMessage & { data: { kind?: string; at?: string } };
+	const told = async () =>
+		((await messages(request, token)) as GustMessage[]).filter((m) => m.data.tag === 'gust-hail-soon');
+	await expect.poll(async () => (await told()).length, { timeout: 30_000 }).toBe(1);
+	const [message] = await told();
+	const clock = String.raw`\d+ h( \d\d)?`;
+	expect(message.notification.title).toBe('Rafales et grêle · Lorient');
+	expect(message.notification.body).toMatch(
+		new RegExp(
+			String.raw`^Lorient : grêle possible vers ${clock} et rafales à 86 km/h vers ${clock}\. ` +
+				String.raw`Calculé par Vigie d'après AROME-PI \(Météo-France\), prévision de ${clock} lue à ${clock}\. Pas une vigilance\.$`
+		)
+	);
+	expect(message.data).toMatchObject({
+		url: '/',
+		tag: 'gust-hail-soon',
+		place: '47.75,-3.37',
+		kind: 'hail_soon'
+	});
+	expect(message.data.at).toMatch(/^\d{10}$/);
+	expect(message.android.notification.channel_id).toBe('vigie-alerts');
+
+	// The same episodes are not told again; Corte's unknown never is.
+	await new Promise((resolve) => setTimeout(resolve, 11_000));
+	expect(await told()).toHaveLength(1);
+	const after = await view();
+	expect([...after.history].sort((a, b) => a.kind.localeCompare(b.kind))).toMatchObject([
+		{ kind: 'gusts_soon', place: 'Lorient', amount: 86, outcome: 'sent' },
+		{ kind: 'hail_soon', place: 'Lorient', amount: 9.5, outcome: 'sent' }
+	]);
+	expect(after.rules.find((r) => r.place.name === 'Corte')?.state).toBe('paused');
+
+	// No rule: nothing kept. Then the device goes.
+	expect(await (await put([])).json()).toEqual({ rules: [], history: [] });
+	expect((await request.delete(device, { headers: auth(secret) })).status()).toBe(200);
+});
+
 // The app linked to an account by a code (/account/app/link): the app asks a code with its token, the person enters
 // it on the account page (the app opens it with the code after `#link=`), the app picks up its secret once, reads the
 // account's name and zones, gets a test through FCM, gives a new token and unlinks itself.
