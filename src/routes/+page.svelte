@@ -103,7 +103,16 @@
 	import { untilPhrase, type OfficialState } from '#lib/sentence.js';
 	import { cardWarnings, type CardWarnings } from '#lib/widget/homeCard.js';
 	import { fireLevel, tilesInView } from '#lib/fires.js';
-	import { boxesOverlap, coveredInView, geometryBox, grow, pointInBox, type Box } from '#lib/geo.js';
+	import {
+		boxesOverlap,
+		coveredInView,
+		geometryBox,
+		grow,
+		LEVEL_ZOOM_WIDTH,
+		levelZoom,
+		pointInBox,
+		type Box
+	} from '#lib/geo.js';
 	import { countryName, t, tOr, translator, type Key } from '#lib/i18n.js';
 	import { byLevelThenTime, LEVELS } from '#lib/levels.js';
 	import { hazardHref, hazardRow, warningHref, warningRow, warningTitle, type Row } from '#lib/rows.js';
@@ -133,6 +142,9 @@
 	const POINT_ROWS = 12;
 	let view = $state<Box | null>(null);
 	let zoom = $state(0);
+	// The zoom that chooses a model's grid (rain and wind forecast): a phone's map, narrower, reaches AROME over France whole too.
+	let viewportWidth = $state(LEVEL_ZOOM_WIDTH);
+	const gridZoom = $derived(levelZoom(zoom, viewportWidth));
 	let world = $derived<WorldEvents | null>(data.events);
 	let worldStatus = $state<'ok' | 'loading' | 'failed'>('ok');
 	let allEvents = $state(false);
@@ -332,7 +344,7 @@
 	// --- the forecast rain (Météo-France ARPEGE/AROME overlays; off until the visitor turns it on) ------------------------------
 	const rainField = new RainFieldLayer();
 	onMount(() => rainField.restore());
-	$effect(() => rainField.move(view, zoom));
+	$effect(() => rainField.move(view, gridZoom));
 	$effect(() => {
 		void rainField.on;
 		untrack(() => rainField.sync());
@@ -385,7 +397,7 @@
 	// --- the forecast wind (Météo-France's models, drawn as trails; off until the visitor turns it on, kept in this browser) -----
 	const flow = new WindFieldLayer();
 	onMount(() => flow.restore());
-	$effect(() => flow.move(view, zoom));
+	$effect(() => flow.move(view, gridZoom));
 	$effect(() => {
 		void flow.on;
 		void flow.wanted; // a finer grid needed by the view: its image is asked now
@@ -1234,6 +1246,7 @@
 
 <Seo title={tr('nav.map')} description={tr('home.description')} />
 <svelte:window
+	bind:innerWidth={viewportWidth}
 	onkeydown={(e) => {
 		if (e.key === 'Escape' && spotsOn && sea.chosen) closeSpot();
 		else if (e.key === 'Escape' && travelOn && trips.picked) trips.picked = null;
