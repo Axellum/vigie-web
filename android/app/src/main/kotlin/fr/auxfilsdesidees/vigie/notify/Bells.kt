@@ -204,6 +204,13 @@ object Bells {
     return here.firstOrNull { it.rain != null } ?: here.firstOrNull()
   }
 
+  /**
+   * The server's [list] keeps none of the slots and snows switched on in [choices]: a server from before them, which
+   * refused them, or one that never got them. « Mes alertes » then sends them again, so the sync says why they wait.
+   */
+  fun targetsMissing(choices: Choices, list: AlertList): Boolean =
+    (choices.slotsOn.isNotEmpty() || choices.snowsOn.isNotEmpty()) && list.rules.none { it.target != null }
+
   /** The place whose Mer tab shows the spot [id]: the place shown first, else the first that follows it; null when none does. */
   fun slotPlaceOf(choices: Choices, id: String): FollowedPlace? =
     choices.currentPlace?.takeIf { id in it.spots } ?: choices.places.firstOrNull { id in it.spots }

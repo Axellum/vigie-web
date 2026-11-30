@@ -21,6 +21,7 @@ import fr.auxfilsdesidees.vigie.data.Travel
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.AlertList
 import fr.auxfilsdesidees.vigie.notify.BellState
+import fr.auxfilsdesidees.vigie.notify.Bells
 import fr.auxfilsdesidees.vigie.notify.RainSync
 import java.io.IOException
 import kotlin.math.abs
@@ -551,8 +552,10 @@ class HomeViewModel(
         }
       result.fold(
         { list ->
-          // The server keeps none while some are on: it forgot the phone, or never got them; they are sent again.
-          if (list == null || (list.rules.isEmpty() && _app.value.choices.ruled)) syncBells()
+          // The server keeps none while some are on: it forgot the phone, or never got them; they are sent again. So are the
+          // slots and snows a server from before them keeps none of: its refusal is what says why they wait.
+          val choices = _app.value.choices
+          if (list == null || (list.rules.isEmpty() && choices.ruled) || Bells.targetsMissing(choices, list)) syncBells()
           else _bells.update { it.copy(alerts = list, rainError = null) }
         },
         { err -> _bells.update { it.copy(rainError = err.message ?: describe(err as? Exception ?: IOException())) } },

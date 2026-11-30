@@ -401,6 +401,18 @@ class BellsTest {
   }
 
   @Test
+  fun `a listing without the slots and snows on sends them again, to say why they wait`() {
+    val c = Choices(listOf(lorient), 0).slot(surf.key, surf).snow(snow.key, snow)
+    val rain = RuleSeen("rain_soon", "Lorient", 47.75, -3.37, 15, "on", null, null, null)
+    val slot = rain.copy(kind = "activity_slot", target = surf.target.id, activity = "surf")
+    assertTrue(Bells.targetsMissing(c, AlertList(listOf(rain), emptyList())))
+    assertFalse(Bells.targetsMissing(c, AlertList(listOf(rain, slot), emptyList())))
+    // None on: nothing is missing.
+    val off = c.slot(surf.key, surf.copy(on = false)).snow(snow.key, snow.copy(on = false))
+    assertFalse(Bells.targetsMissing(off, AlertList(listOf(rain), emptyList())))
+  }
+
+  @Test
   fun `the listing of the server reads the slots and the snow, and what they told`() {
     val list =
       Bells.alerts(
