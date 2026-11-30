@@ -207,9 +207,11 @@ The user chooses the places and their spots; two home screen widgets show one of
   Météo-France's AROME-PI model (metropolitan France and Corsica) has, within the next 6 hours, a gust above the
   threshold (60, 70, 80, 90 or 100 km/h, 70 by default) or hail, even small; once per episode, told again only after the
   forecast stayed calm for an hour (every gust 10 km/h under the threshold, no hail), nothing from 22:00 to 07:00 (the
-  morning tells an episode still ahead), 6 at most a day with the other alerts. « + Nouvelle alerte » offers « Rafales »
-  and « Grêle », then the place, then one sheet for both (« Rafales et grêle à … »: two boxes, the thresholds, the
-  summary of the rule). « Mes alertes » has a line for each (wind icon in orange, hail icon), with its state as the site
+  morning tells an episode still ahead), 6 at most a day with the other alerts. The block by quarter hour of the Détails
+  has a bell after « rafales km/h », over the curve, and one after the word of the hail, under the periods (sketch G2,
+  chosen on 2026-11-30), gold when the alert is on; each opens one sheet for both (« Rafales et grêle à … »: two boxes,
+  its own ticked first, the thresholds, the summary of the rule), which on « Ici » offers to save the place instead.
+  « + Nouvelle alerte » offers « Rafales » and « Grêle », then the place, then the same sheet. « Mes alertes » has a line for each (wind icon in orange, hail icon), with its state as the site
   sees it (active and when the forecast was read, paused when it could not be read, outside AROME-PI), a switch and what
   they told (the strongest gust and when, or the hail). « Ici » takes none. They are kept with their place (`gusts`:
   `{kmh, on}`, `hail`: `{on}` of the saved choices) and sent at `/account/app/alerts` as `gusts_soon` (with

@@ -150,6 +150,14 @@ class DetailsBoardTest {
     assertTrue(q2.gusts!!.y80 != null)
     assertTrue(q2.gusts.unitOnLeft)
     assertEquals("grêle$nb: petite grêle", q2.right)
+    // The app's line of the hail (G2): its word always, in orange when the model has hail; the visibility after it.
+    assertEquals("petite grêle", q2.hail)
+    assertTrue(q2.hailSeen)
+    assertEquals("bonne", q2.visibility)
+    assertEquals("non", DetailsBoard.quarter(point(shortTerm = st.copy(hailLevel = "none")), now, w)!!.hail)
+    assertFalse(DetailsBoard.quarter(point(shortTerm = st.copy(hailLevel = "none")), now, w)!!.hailSeen)
+    assertNull(q.hail)
+    assertFalse(q.hailSeen)
     assertEquals("grêle$nb: non · visibilité$nb: bonne", DetailsBoard.quarter(point(shortTerm = st.copy(hailLevel = "none", visibilityLevel = "none")), now, 480f)!!.right)
     // Past steps go; one step left is not a curve.
     assertNull(DetailsBoard.quarter(point(shortTerm = steps(20.0 to "none")), now, w))

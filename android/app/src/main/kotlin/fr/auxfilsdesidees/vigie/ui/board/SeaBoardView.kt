@@ -292,8 +292,18 @@ private const val BELL_W = 44
 @Composable
 private fun SlotBell(followed: Boolean, name: String, pal: BoardPalette, onClick: () -> Unit) {
   val label = if (followed) "Créneau $name : alerte réglée" else "Me prévenir d'un bon créneau de $name"
+  BoardBell(followed, label, pal, Modifier.width(BELL_W.dp).fillMaxHeight(), onClick)
+}
+
+/**
+ * A bell of the app in a page of the card (E2 of the Mer tab, G2 of the Détails): gold on a gold disc when its alert is on
+ * ([on]), grey otherwise; [label] is what a screen reader says. Its touch reaches 48 by 48 dp by Compose's minimum touch target.
+ */
+@Composable
+internal fun BoardBell(on: Boolean, label: String, pal: BoardPalette, modifier: Modifier, onClick: () -> Unit) {
+  val followed = on
   Box(
-    Modifier.width(BELL_W.dp).fillMaxHeight().clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
+    modifier.clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
     contentAlignment = Alignment.Center,
   ) {
     Box(

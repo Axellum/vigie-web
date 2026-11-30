@@ -142,14 +142,23 @@ fun VigieApp(
   val openRain: ((String) -> Unit)? = if (canNotify) ({ key -> rainSheet = RainAsk.Of(key) }) else null
   var spotSheet by remember { mutableStateOf<SpotAsk?>(null) }
   val spots = if (canNotify) SpotAlertLink(app.choices) { spotSheet = it } else null
-  CompositionLocalProvider(LocalOpenMap provides onMap, LocalHeadBell provides bell, LocalOpenRain provides openRain, LocalSpotAlerts provides spots) {
+  var gustSheet by remember { mutableStateOf<GustAsk?>(null) }
+  val openGust: ((GustAsk) -> Unit)? = if (canNotify) ({ gustSheet = it }) else null
+  CompositionLocalProvider(
+    LocalOpenMap provides onMap,
+    LocalHeadBell provides bell,
+    LocalOpenRain provides openRain,
+    LocalSpotAlerts provides spots,
+    LocalOpenGust provides openGust,
+  ) {
     Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
   }
   rainSheet?.let { RainAlertSheet(viewModel, it) { rainSheet = null } }
   spotSheet?.let { SpotAlertSheet(viewModel, it) { spotSheet = null } }
+  gustSheet?.let { GustHailSheet(viewModel, it) { gustSheet = null } }
 }
 
-/** The bell of the head of the card: how many alerts are on (rain, slots, snow), and « Mes alertes ». */
+/** The bell of the head of the card: how many alerts are on (rain, gusts, hail, slots, snow), and « Mes alertes ». */
 private class HeadBellLink(val on: Int, val open: () -> Unit)
 
 /** The bell of the head, on every tab; null without notifications. */
@@ -157,6 +166,9 @@ private val LocalHeadBell = staticCompositionLocalOf<HeadBellLink?> { null }
 
 /** Opens the sheet of the rain alert of a place (its key); null without notifications. */
 private val LocalOpenRain = staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+/** Opens the sheet of the gusts and the hail of a place (G2); null without notifications. */
+private val LocalOpenGust = staticCompositionLocalOf<((GustAsk) -> Unit)?> { null }
 
 /** The map button of the head of the card, on every tab: given once here rather than through every page. */
 private val LocalOpenMap = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -452,7 +464,8 @@ internal fun Credits(text: String) {
  * and the chances of the ensembles. As in the card, the rain tile opens the Détails; no swipe between the two (a swipe changes
  * the place). The clock is the phone's: a copy read without network shows its hours from now on. [journey] is the card of a
  * journey of « Ici » ([TravelCardView]), above the board. The rain of [place] has the button of its rain alert, on the rain
- * tile (D1) and under the rain of the Détails (D2).
+ * tile (D1) and under the rain of the Détails (D2); its gusts and its hail have their bells in the block by quarter hour
+ * of the Détails (G2).
  */
 @Composable
 private fun HomeTab(
@@ -475,9 +488,11 @@ private fun HomeTab(
   val lead = place.rain?.takeIf { it.on }?.leadMinutes
   val pill: (@Composable () -> Unit)? = openRain?.let { open -> { RainPill(lead) { open(place.key) } } }
   val button: (@Composable () -> Unit)? = openRain?.let { open -> { RainButton(lead) { open(place.key) } } }
+  // G2: the bells of the gusts and of the hail in the block by quarter hour.
+  val gusts = LocalOpenGust.current?.let { gustBells(place, it) }
   CardHead(state, tab, onTab, dots, onSettings, onWarnings) {
     journey?.invoke()
-    if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now, rainAlert = button)
+    if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now, rainAlert = button, gustBells = gusts)
     else HomeBoardView(p, now, onRain = if (hasDetails) ({ onTab(Tab.Details) }) else null, rainAlert = pill)
   }
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))

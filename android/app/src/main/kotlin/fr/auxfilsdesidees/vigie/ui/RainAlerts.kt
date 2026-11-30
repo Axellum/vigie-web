@@ -304,7 +304,7 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
                 if (here != null) Chip(Place.HERE, chosen = false, enabled = false)
               }
               if (here != null) SheetHint(HERE_GUST_NOTE)
-              if (saved.isEmpty()) SaveHere(viewModel, here) { k -> key = k }
+              if (saved.isEmpty()) SaveHere(viewModel, here, GUST_SAVE) { k -> key = k }
               if (place != null && !place.place.here) {
                 SheetHint(GustWords.OFFICIAL)
                 GustHailQuestions(viewModel, place, gustsFirst = what == GUSTS, hailFirst = what == HAIL, onClose = onClose)
@@ -366,18 +366,23 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
   }
 }
 
+/** The words of [SaveHere]: its button, and what the place saved is for (« de la pluie »). */
+internal class SaveWords(val button: String, val of: String)
+
+private val RAIN_SAVE = SaveWords("Enregistrer ce lieu pour être prévenu de la pluie", "de la pluie")
+
 /** « Enregistrer ce lieu pour être prévenu de la pluie »: « Ici » saved under its town's name; without a town yet, a hint. */
 @Composable
-private fun SaveHere(viewModel: HomeViewModel, here: FollowedPlace?, onSaved: (String) -> Unit) {
+internal fun SaveHere(viewModel: HomeViewModel, here: FollowedPlace?, words: SaveWords = RAIN_SAVE, onSaved: (String) -> Unit) {
   if (here == null) {
-    SheetHint("Ajoutez un lieu dans « Mes lieux et mes spots » pour être prévenu de la pluie.")
+    SheetHint("Ajoutez un lieu dans « Mes lieux et mes spots » pour être prévenu ${words.of}.")
     return
   }
   if (here.place.name.isBlank()) {
-    SheetHint("« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux et mes spots » pour être prévenu de la pluie.")
+    SheetHint("« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux et mes spots » pour être prévenu ${words.of}.")
     return
   }
-  AmberButton("Enregistrer ce lieu pour être prévenu de la pluie") { viewModel.saveHere()?.let(onSaved) }
+  AmberButton(words.button) { viewModel.saveHere()?.let(onSaved) }
   SheetHint("${here.place.name} rejoint vos lieux, à son point d'aujourd'hui : il ne suit plus le téléphone.")
 }
 
@@ -408,7 +413,7 @@ internal fun AlertsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? = n
   LaunchedEffect(Unit) { viewModel.openAlerts() }
   var sheet by remember { mutableStateOf<RainAsk?>(null) }
   var spotSheet by remember { mutableStateOf<SpotAsk?>(null) }
-  var gustSheet by remember { mutableStateOf<String?>(null) }
+  var gustSheet by remember { mutableStateOf<GustAsk?>(null) }
   val reads = nearby?.reads?.collectAsStateWithLifecycle()?.value.orEmpty()
   val kept = nearby?.kept?.collectAsStateWithLifecycle()?.value.orEmpty()
   val alerted = app.choices.alerted
@@ -435,10 +440,10 @@ internal fun AlertsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? = n
       }
       alerted.forEach { f -> AlertLine(f, Bells.ruleOf(bells.alerts, f), now, offset, viewModel) { sheet = RainAsk.Of(f.key) } }
       app.choices.gusted.forEach { f ->
-        GustAlertLine(f, Bells.ruleOf(bells.alerts, f, Bells.GUSTS_SOON), now, offset, viewModel) { gustSheet = f.key }
+        GustAlertLine(f, Bells.ruleOf(bells.alerts, f, Bells.GUSTS_SOON), now, offset, viewModel) { gustSheet = GustAsk(f.key) }
       }
       app.choices.hailed.forEach { f ->
-        HailAlertLine(f, Bells.ruleOf(bells.alerts, f, Bells.HAIL_SOON), now, offset, viewModel) { gustSheet = f.key }
+        HailAlertLine(f, Bells.ruleOf(bells.alerts, f, Bells.HAIL_SOON), now, offset, viewModel) { gustSheet = GustAsk(f.key) }
       }
       slots.forEach { a ->
         SlotAlertLine(a, Bells.ruleOf(bells.alerts, a), now, offset, viewModel) { spotSheet = SpotAsk.Slot(a.target, a.activity) }

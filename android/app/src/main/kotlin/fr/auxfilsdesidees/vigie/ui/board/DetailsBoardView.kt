@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -89,10 +90,11 @@ fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
  * periods, the hour to come by 5 minutes, AROME-PI by quarter hour (gusts, precipitation, hail, visibility), the next 48
  * hours, the chances of the ensembles, and who the values are from. The logic is `DetailsBoard`'s; the sizes are the card's
  * px in dp, the texts keep their size whatever the phone's font scale (as `HomeBoardView`). [rainAlert]: the app's button of
- * a rain alert (D2, « Me prévenir avant la pluie »), under the rain until noon and the hour by 5 minutes; none in the card.
+ * a rain alert (D2, « Me prévenir avant la pluie »), under the rain until noon and the hour by 5 minutes; [gustBells]: the
+ * app's bells of the gusts and of the hail (G2), in the block by quarter hour; none in the card.
  */
 @Composable
-fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, rainAlert: (@Composable () -> Unit)? = null) {
+fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, rainAlert: (@Composable () -> Unit)? = null, gustBells: GustBells? = null) {
   val pal = BoardPalette.Dark
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
@@ -101,7 +103,7 @@ fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, rain
         DetailsBoard.chips(p, now)?.let { ChipsBlock(it, pal) }
         DetailsBoard.minutes(p, now)?.let { MinutesBlock(it, w, pal) }
         rainAlert?.invoke()
-        DetailsBoard.quarter(p, now, w)?.let { QuarterBlock(it, w, pal) }
+        DetailsBoard.quarter(p, now, w)?.let { QuarterBlock(it, w, pal, gustBells) }
         DetailsBoard.hours48(p, now, w)?.let { Hours48Block(it, w, pal) }
         DetailsBoard.chances(p, now, w)?.let { ChancesBlock(it, pal) }
       }
@@ -214,48 +216,82 @@ private fun MinutesBlock(m: DetailsBoard.Minutes, w: Float, pal: BoardPalette) {
 
 // ------------------------------------------------------------------------------------------------- by quarter hour
 
+/**
+ * The bells of the gusts and of the hail of the place shown (sketch G2 of the alerts, chosen by the author on 30/11/2026): gold
+ * when the alert is on ([gusts], [hail]); each opens the sheet of the gusts and the hail, its own box ticked first.
+ */
+class GustBells(val gusts: Boolean, val hail: Boolean, val onGusts: () -> Unit, val onHail: () -> Unit)
+
+private const val NBSP = ' '
+
+/** The height of the app's lines of the bells (G2): the unit of the gusts over the curve, the hail under the runs. */
+private const val BELL_LINE = 28f
+
+/**
+ * AROME-PI by quarter hour. With [bells] (the app, G2): « rafales km/h » and its bell on a line over the curve, and the hail
+ * and the visibility on a line under the runs, the hail's bell after its word, instead of the legend of the title.
+ */
 @Composable
-private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette) {
+private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, bells: GustBells? = null) {
   val measurer = rememberTextMeasurer()
-  Bloc(q.title, q.right, pal) {
-    Canvas(Modifier.width(w.dp).height(92.dp)) {
-      val k = density
-      val cw = w / q.n
-      q.gusts?.let { g ->
-        val hot = pal.gust(g.peak.v) ?: pal.text
-        if (g.unitOnLeft) textAt(measurer, "rafales km/h", 0f, 0f, 10f, pal.t4, align = -1) else textAt(measurer, "rafales km/h", w, 0f, 10f, pal.t4, align = 1)
-        g.y80?.let { y ->
-          drawLine(pal.orange.copy(alpha = 0.6f), Offset(0f, y * k), Offset(w * k, y * k), strokeWidth = k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * k, 4 * k)))
-        }
-        val pts = g.points.map { Offset(it.x * k, it.y * k) }
-        val curve = smoothPath(pts)
-        val area = Path().apply {
-          addPath(curve)
-          lineTo(pts.last().x, 48 * k)
-          lineTo(pts.first().x, 48 * k)
-          close()
-        }
-        // The curve in a layer of its own, so that the ring of the peak is hollow (the card fills it with its background).
-        drawContext.canvas.saveLayer(Rect(0f, 0f, size.width, 48 * k), Paint())
-        drawPath(area, pal.wind.copy(alpha = 0.14f))
-        drawPath(curve, pal.wind, style = Stroke(2.5f * k, cap = StrokeCap.Round))
-        drawCircle(Color.Black, 4.5f * k, Offset(g.peak.x * k, g.peak.y * k), blendMode = BlendMode.Clear)
-        drawContext.canvas.restore()
-        drawCircle(hot, 4.5f * k, Offset(g.peak.x * k, g.peak.y * k), style = Stroke(2.5f * k))
-        if (g.peakLeft != null) textAt(measurer, g.peakText, g.peakLeft, g.peakTop, 12f, hot, FontWeight.Bold, align = -1)
-        else textAt(measurer, g.peakText, g.peakRight ?: 0f, g.peakTop, 12f, hot, FontWeight.Bold, align = 1)
+  val shift = if (bells != null) BELL_LINE else 0f
+  Bloc(q.title, if (bells != null) "" else q.right, pal) {
+    if (bells != null && q.gusts != null) {
+      Row(Modifier.width(w.dp).height(BELL_LINE.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        Text("rafales km/h", color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium, maxLines = 1)
+        BoardBell(bells.gusts, if (bells.gusts) "Rafales : alerte réglée" else "Me prévenir des rafales", pal, Modifier.size(40.dp, BELL_LINE.dp), bells.onGusts)
       }
-      q.runs.forEach { r ->
-        val left = (r.i0 * cw + 1) * k
-        val width = (r.n * cw - 2) * k
-        val corner = CornerRadius(5 * k)
-        if (r.wet) drawRoundRect(pal.rain, Offset(left, 52 * k), Size(width, 20 * k), corner)
-        else drawRoundRect(pal.rule, Offset(left + k / 2, 52 * k + k / 2), Size(width - k, 20 * k - k), corner, style = Stroke(k))
-        if (r.text.isNotEmpty()) textAt(measurer, r.text, r.i0 * cw + 1 + (r.n * cw - 2) / 2, 52f, 10f, if (r.wet) pal.onPill else pal.t4, FontWeight.Bold, lineHeight = 2f)
+    }
+    Box {
+      Canvas(Modifier.width(w.dp).height((92 + shift).dp)) {
+        val k = density
+        val cw = w / q.n
+        q.gusts?.let { g ->
+          val hot = pal.gust(g.peak.v) ?: pal.text
+          if (bells == null) {
+            if (g.unitOnLeft) textAt(measurer, "rafales km/h", 0f, 0f, 10f, pal.t4, align = -1) else textAt(measurer, "rafales km/h", w, 0f, 10f, pal.t4, align = 1)
+          }
+          g.y80?.let { y ->
+            drawLine(pal.orange.copy(alpha = 0.6f), Offset(0f, y * k), Offset(w * k, y * k), strokeWidth = k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * k, 4 * k)))
+          }
+          val pts = g.points.map { Offset(it.x * k, it.y * k) }
+          val curve = smoothPath(pts)
+          val area = Path().apply {
+            addPath(curve)
+            lineTo(pts.last().x, 48 * k)
+            lineTo(pts.first().x, 48 * k)
+            close()
+          }
+          // The curve in a layer of its own, so that the ring of the peak is hollow (the card fills it with its background).
+          drawContext.canvas.saveLayer(Rect(0f, 0f, size.width, 48 * k), Paint())
+          drawPath(area, pal.wind.copy(alpha = 0.14f))
+          drawPath(curve, pal.wind, style = Stroke(2.5f * k, cap = StrokeCap.Round))
+          drawCircle(Color.Black, 4.5f * k, Offset(g.peak.x * k, g.peak.y * k), blendMode = BlendMode.Clear)
+          drawContext.canvas.restore()
+          drawCircle(hot, 4.5f * k, Offset(g.peak.x * k, g.peak.y * k), style = Stroke(2.5f * k))
+          if (g.peakLeft != null) textAt(measurer, g.peakText, g.peakLeft, g.peakTop, 12f, hot, FontWeight.Bold, align = -1)
+          else textAt(measurer, g.peakText, g.peakRight ?: 0f, g.peakTop, 12f, hot, FontWeight.Bold, align = 1)
+        }
+        q.runs.forEach { r ->
+          val left = (r.i0 * cw + 1) * k
+          val width = (r.n * cw - 2) * k
+          val corner = CornerRadius(5 * k)
+          if (r.wet) drawRoundRect(pal.rain, Offset(left, 52 * k), Size(width, 20 * k), corner)
+          else drawRoundRect(pal.rule, Offset(left + k / 2, 52 * k + k / 2), Size(width - k, 20 * k - k), corner, style = Stroke(k))
+          if (r.text.isNotEmpty()) textAt(measurer, r.text, r.i0 * cw + 1 + (r.n * cw - 2) / 2, 52f, 10f, if (r.wet) pal.onPill else pal.t4, FontWeight.Bold, lineHeight = 2f)
+        }
+        q.marks.forEach { (i, text) ->
+          val cx = (cw * (i + 0.5f) - 22).coerceIn(0f, maxOf(0f, w - 44)) + 22
+          textAt(measurer, text, cx, 76f + shift, 10f, pal.t3, FontWeight.Bold)
+        }
       }
-      q.marks.forEach { (i, text) ->
-        val cx = (cw * (i + 0.5f) - 22).coerceIn(0f, maxOf(0f, w - 44)) + 22
-        textAt(measurer, text, cx, 76f, 10f, pal.t3, FontWeight.Bold)
+      if (bells != null) {
+        Row(Modifier.width(w.dp).height(BELL_LINE.dp).offset(y = 74.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+          Text(if (q.hail != null) "grêle$NBSP: " else "grêle", color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
+          if (q.hail != null) Text(q.hail, color = if (q.hailSeen) pal.orange else pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Bold, maxLines = 1)
+          BoardBell(bells.hail, if (bells.hail) "Grêle : alerte réglée" else "Me prévenir de la grêle", pal, Modifier.size(40.dp, BELL_LINE.dp), bells.onHail)
+          if (q.visibility != null) Text("· visibilité$NBSP: ${q.visibility}", color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
+        }
       }
     }
   }

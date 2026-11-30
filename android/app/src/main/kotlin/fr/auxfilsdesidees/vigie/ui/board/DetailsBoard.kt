@@ -160,6 +160,12 @@ object DetailsBoard {
     val runs: List<QuarterRun>,
     /** The hours written under the runs: (step, « 14 h »). */
     val marks: List<Pair<Int, String>>,
+    /** The app's line of the hail under the runs, with its bell (G2): the word of the hail (« petite grêle », « non »), null when AROME-PI gives none. */
+    val hail: String? = null,
+    /** Whether the model has hail, even small: its word in orange. */
+    val hailSeen: Boolean = false,
+    /** The word of the visibility (« bonne », « réduite »), null when AROME-PI gives none. */
+    val visibility: String? = null,
   )
 
   private val HAIL = mapOf("none" to "non", "small_hail" to "petite grêle", "hail" to "grêle")
@@ -223,7 +229,17 @@ object DetailsBoard {
     steps.forEachIndexed { i, s ->
       if ((i == 0 || Math.floorMod(s.timeUtc + off, 3600L) < 60) && (marks.isEmpty() || i - marks.last() >= 3)) marks += i
     }
-    return Quarter(title, right, n, gusts, runs, marks.map { it to HomeBoard.hm(steps[it].timeUtc, off) })
+    return Quarter(
+      title,
+      right,
+      n,
+      gusts,
+      runs,
+      marks.map { it to HomeBoard.hm(steps[it].timeUtc, off) },
+      hail = st.hailLevel?.let { HAIL[it] ?: it },
+      hailSeen = st.hailLevel != null && st.hailLevel != "none",
+      visibility = st.visibilityLevel?.let { VISIBILITY[it] ?: it },
+    )
   }
 
   // ------------------------------------------------------------------------------------------------------- 48 hours

@@ -28,6 +28,7 @@ import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.GustAlert
 import fr.auxfilsdesidees.vigie.data.HailAlert
 import fr.auxfilsdesidees.vigie.notify.RuleSeen
+import fr.auxfilsdesidees.vigie.ui.board.GustBells
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 // The alerts of strong gusts and of hail possible at a saved place (lot 6 of the plan of the alerts, sheet G of the sketches of
@@ -90,11 +91,21 @@ internal fun GustHailQuestions(viewModel: HomeViewModel, place: FollowedPlace, g
   SheetHint(GustWords.privacy(label))
 }
 
-/** The sheet G of the place [key], opened from its line of « Mes alertes » (or, later, from its button). */
+/**
+ * What the sheet G opens on: the place [key], and the boxes ticked first for a new alert ([gusts], [hail]): both from its line
+ * of « Mes alertes », the one of the bell touched in the Détails (G2).
+ */
+data class GustAsk(val key: String, val gusts: Boolean = true, val hail: Boolean = true)
+
+/**
+ * The sheet G of a place, opened from its line of « Mes alertes » or from a bell of the Détails (G2). On « Ici », the button
+ * saves the place instead, since Vigie never follows the phone; the questions follow on the place saved.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun GustHailSheet(viewModel: HomeViewModel, key: String, onClose: () -> Unit) {
+internal fun GustHailSheet(viewModel: HomeViewModel, ask: GustAsk, onClose: () -> Unit) {
   val app by viewModel.app.collectAsStateWithLifecycle()
+  var key by rememberSaveable { mutableStateOf(ask.key) }
   val place = app.choices.places.firstOrNull { it.key == key }
   val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = SheetColor, contentColor = VigieColors.Text) {
@@ -108,16 +119,26 @@ internal fun GustHailSheet(viewModel: HomeViewModel, key: String, onClose: () ->
           Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
           SheetHint(GustWords.OFFICIAL)
           Text(HERE_GUST_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+          SaveHere(viewModel, place, GUST_SAVE) { k -> key = k }
         }
         else -> {
           Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
           SheetHint(GustWords.OFFICIAL)
-          GustHailQuestions(viewModel, place, onClose = onClose)
+          GustHailQuestions(viewModel, place, gustsFirst = ask.gusts, hailFirst = ask.hail, onClose = onClose)
         }
       }
     }
   }
 }
+
+/** G2: the bells of the gusts and of the hail of [place] in the Détails, gold when on; each opens the sheet G with its box. */
+internal fun gustBells(place: FollowedPlace, open: (GustAsk) -> Unit): GustBells =
+  GustBells(
+    gusts = place.gusts?.on == true,
+    hail = place.hail?.on == true,
+    onGusts = { open(GustAsk(place.key, gusts = true, hail = false)) },
+    onHail = { open(GustAsk(place.key, gusts = false, hail = true)) },
+  )
 
 /** The line of « Mes alertes » of the gusts of [f]. */
 @Composable
@@ -153,3 +174,6 @@ internal fun HailAlertLine(f: FollowedPlace, rule: RuleSeen?, now: Long, offset:
 
 internal const val HERE_GUST_NOTE =
   "« Ici » suit le téléphone : Vigie ne le suit pas pour les rafales ni la grêle. Enregistrez le lieu pour être prévenu."
+
+/** The words of « Enregistrer ce lieu » for the gusts and the hail. */
+internal val GUST_SAVE = SaveWords("Enregistrer ce lieu", "des rafales et de la grêle")
