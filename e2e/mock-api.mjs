@@ -639,6 +639,20 @@ const answer = (req, res) => {
 		res.end(JSON.stringify(body));
 		return;
 	}
+	// The aurora estimate around Abisko (68.35, 18.83, a place no page asks for), for the alerts on the aurora (auroraAlerts.ts):
+	// Tromsø's recorded answer moved to begin its night at the current hour and read now, so that its best hour (32 %, possible,
+	// clouds known) is three hours ahead.
+	if (
+		url.pathname === '/v1/sky/aurora' &&
+		Math.abs(Number(url.searchParams.get('lat')) - 68.35) < 0.1 &&
+		Math.abs(Number(url.searchParams.get('lon')) - 18.83) < 0.1
+	) {
+		const body = read(file);
+		const now = Math.floor(Date.now() / 1000);
+		const shifted = moved(body, Math.floor(now / 3600) * 3600 - body.place.estimate.night_start_utc);
+		res.end(JSON.stringify({ ...shifted, generated_utc: now }));
+		return;
+	}
 	if (today.has(file)) {
 		const days = Math.floor((Date.now() / 1000 - recorded[file]) / 86400);
 		res.end(JSON.stringify(moved(read(file), days * 86400)));

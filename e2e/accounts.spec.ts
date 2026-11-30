@@ -1726,6 +1726,94 @@ test('the app’s gusts and hail soon: told once through FCM, never on an unknow
 	expect((await request.delete(device, { headers: auth(secret) })).status()).toBe(200);
 });
 
+// The aurora visible of the app (/account/app/alerts, auroraAlerts.ts): a device puts the aurora on Abisko, the loop reads
+// e2e/mock-api.mjs's `/v1/sky/aurora` there (a night that begins now, its best hour in three hours: 32 %, possible, clouds
+// known) every 5 seconds here. It is told once, through FCM (e2e/mock-push.mjs); the device is given a time zone where it is
+// day, so that the quiet hours of the night do not hold it back.
+test('the app’s aurora visible: told once a night through FCM, gone with its rule', async ({ request }) => {
+	test.setTimeout(90_000);
+	const device = '/account/app/device';
+	const alerts = '/account/app/alerts';
+	const token = `aurora:APA91b${randomBytes(48).toString('base64url')}`;
+	const abisko = { name: 'Abisko', lat: 68.35, lon: 18.83, minLevel: 'RED' };
+	const hourIn = (timeZone: string) =>
+		Number(
+			new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }).format(new Date())
+		);
+	const timeZone = [
+		'Europe/Paris',
+		'America/New_York',
+		'Asia/Tokyo',
+		'Pacific/Auckland',
+		'Asia/Kolkata'
+	].find((z) => hourIn(z) >= 8 && hourIn(z) <= 20)!;
+	const auth = (secret: string) => ({
+		...PROXY,
+		'content-type': 'application/json',
+		authorization: `Bearer ${secret}`
+	});
+	const registered = await request.post(device, {
+		data: { token, lang: 'fr', timeZone, places: [abisko] },
+		headers: PROXY
+	});
+	const { secret } = (await registered.json()) as { secret: string };
+	type Rules = {
+		rules: { kind: string; place: { name: string }; auroraLevel: string | null; state: string }[];
+		history: { kind: string; place: string; amount: number | null; outcome: string }[];
+	};
+	const view = async () => (await (await request.get(alerts, { headers: auth(secret) })).json()) as Rules;
+	const put = (rules: unknown[]) => request.put(alerts, { data: { rules }, headers: auth(secret) });
+
+	// Only the levels offered.
+	expect(
+		(
+			await put([{ kind: 'aurora_visible', lat: abisko.lat, lon: abisko.lon, auroraLevel: 'unlikely' }])
+		).status()
+	).toBe(400);
+	const set = await put([{ kind: 'aurora_visible', lat: abisko.lat, lon: abisko.lon }]);
+	expect(set.status()).toBe(200);
+	expect(
+		((await set.json()) as Rules).rules.map((r) => [r.kind, r.place.name, r.auroraLevel, r.state])
+	).toEqual([['aurora_visible', 'Abisko', 'possible', 'waiting']]);
+
+	await expect
+		.poll(async () => (await view()).rules.map((r) => r.state), { timeout: 30_000 })
+		.toEqual(['on']);
+	type AuroraMessage = FcmMessage & { data: { kind?: string; at?: string } };
+	const told = async () =>
+		((await messages(request, token)) as AuroraMessage[]).filter((m) => m.data.tag === 'aurora-visible');
+	await expect.poll(async () => (await told()).length, { timeout: 30_000 }).toBe(1);
+	const [message] = await told();
+	const clock = String.raw`\d+ h( \d\d)?`;
+	expect(message.notification.title).toBe('Aurores possibles cette nuit · Abisko');
+	expect(message.notification.body).toMatch(
+		new RegExp(
+			String.raw`^Meilleures heures de ${clock} à ${clock} : chance de 32 %, ciel en partie dégagé\. ` +
+				String.raw`Estimation de Vigie d'après le Kp prévu par la NOAA \(SWPC\) et les nuages d'Open-Meteo, lue à ${clock}\. ` +
+				String.raw`Pas une prévision officielle\.$`
+		)
+	);
+	expect(message.data).toMatchObject({
+		url: '/sky',
+		tag: 'aurora-visible',
+		place: '68.35,18.83',
+		kind: 'aurora_visible'
+	});
+	expect(message.data.at).toMatch(/^\d{10}$/);
+	expect(message.android.notification.channel_id).toBe('vigie-alerts');
+
+	// The same night is not told again.
+	await new Promise((resolve) => setTimeout(resolve, 11_000));
+	expect(await told()).toHaveLength(1);
+	expect((await view()).history).toMatchObject([
+		{ kind: 'aurora_visible', place: 'Abisko', amount: 32, outcome: 'sent' }
+	]);
+
+	// No rule: nothing kept. Then the device goes.
+	expect(await (await put([])).json()).toEqual({ rules: [], history: [] });
+	expect((await request.delete(device, { headers: auth(secret) })).status()).toBe(200);
+});
+
 // The app linked to an account by a code (/account/app/link): the app asks a code with its token, the person enters
 // it on the account page (the app opens it with the code after `#link=`), the app picks up its secret once, reads the
 // account's name and zones, gets a test through FCM, gives a new token and unlinks itself.

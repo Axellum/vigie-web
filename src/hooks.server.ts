@@ -2,6 +2,7 @@ import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { asLang, langFromHeader, type Lang } from '#lib/i18n.js';
 import { LANG_COOKIE, setLangCookie } from '#lib/server/langCookie.js';
 import {
+	VIGIE_AURORA_ALERTS_INTERVAL_S,
 	VIGIE_GUST_ALERTS_INTERVAL_S,
 	VIGIE_MATCH_INTERVAL_S,
 	VIGIE_RAIN_INTERVAL_S,
@@ -11,6 +12,7 @@ import { cleanUp } from '#lib/server/accounts.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
 import { matchAndNotify } from '#lib/server/notify.js';
 import { pushEnabled } from '#lib/server/push.js';
+import { auroraAlertsInterval, runAuroraAlerts } from '#lib/server/auroraAlerts.js';
 import { gustAlertsInterval, runGustAlerts } from '#lib/server/gustAlerts.js';
 import { rainInterval, runRainAlerts } from '#lib/server/rainAlerts.js';
 import { runSpotAlerts, spotAlertsInterval } from '#lib/server/spotAlerts.js';
@@ -129,6 +131,31 @@ export const init: ServerInit = async () => {
 		};
 		setInterval(gusts, gustsEvery).unref();
 		setTimeout(gusts, 11_000).unref();
+	}
+
+	// The alerts on the aurora visible at the places of the rules (Vigie's estimate of the coming night; VIGIE_AURORA_ALERTS_INTERVAL_S,
+	// 900 s by default, 0 turns them off), only where a notification can be sent.
+	const auroraEvery = auroraAlertsInterval(VIGIE_AURORA_ALERTS_INTERVAL_S);
+	if (auroraEvery !== null && pushEnabled()) {
+		let running = false;
+		const aurora = async () => {
+			if (running) return;
+			running = true;
+			try {
+				const done = await runAuroraAlerts(await db());
+				if (done.rules)
+					console.log(
+						`aurora: ${done.rules} rule(s), ${done.cells} cell(s), ${done.requests} request(s) to the API, ${done.ms} ms; ` +
+							`${done.unknown} paused, ${done.told} told, ${done.sent} notification(s) sent`
+					);
+			} catch (e) {
+				console.error(`aurora: run failed (${(e as Error).message})`);
+			} finally {
+				running = false;
+			}
+		};
+		setInterval(aurora, auroraEvery).unref();
+		setTimeout(aurora, 13_000).unref();
 	}
 
 	// The weather of the places the server knows, kept warm (off unless VIGIE_WARM_PLACES=1; one pass at a time).

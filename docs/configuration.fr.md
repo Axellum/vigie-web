@@ -20,6 +20,7 @@ serveur (secrets Podman), jamais dans le dépôt.
 | `DATABASE_POOL_MAX`              | `5`                                | Connexions que le site garde ouvertes vers la base.                                                                                                                                                                                    |
 | `VIGIE_POINT_LOOKUPS_PER_DAY`    | `200`                              | Requêtes météo de la page « Autour de moi » et requêtes de point anonymes qui peuvent atteindre l'API en 24 heures (défauts de cache) ; `0` les coupe. Voir plus bas.                                                                  |
 | `VIGIE_ME_POINT_LOOKUPS_PER_DAY` | `1000`                             | Réserve quotidienne de requêtes `/data/point.json` réservée aux comptes connectés sur « Ma page » (`/me`), plafonnée à 500 par compte et par jour ; `0` les coupe.                                                                     |
+| `VIGIE_AURORA_LOOKUPS_PER_DAY`   | `2000`                             | Part quotidienne des estimations d'aurores lues pour les alertes des aurores, à part de la météo des visiteurs ; `0` met ces alertes en pause.                                                                                         |
 | `VIGIE_TOWN_LOOKUPS_PER_DAY`     | `4000`                             | Mailles de la grille météo que les villes de la carte d'accueil (sa couche « Météo », `/data/towns.json`) peuvent demander à l'API en 24 heures (défauts de cache), à part la part des lieux ; `0` coupe les pastilles. Voir plus bas. |
 | `VIGIE_WARM_PLACES`              | –                                  | `1` garde au chaud la météo des lieux que le serveur connaît (voir « Réchauffer les lieux connus » plus bas). Éteint tant qu'il n'est pas posé.                                                                                        |
 | `VIGIE_WARM_MAX_CELLS`           | `20`                               | Réchauffement : le plus grand nombre de mailles de grille (0,05°) gardées au chaud, les plus suivies d'abord ; `0` le coupe.                                                                                                           |
@@ -35,6 +36,7 @@ serveur (secrets Podman), jamais dans le dépôt.
 | `VIGIE_RAIN_INTERVAL_S`          | `300`                              | Secondes entre deux lectures de la pluie imminente pour les lieux qui l'ont (5 au minimum ; `0` l'arrête). Voir « Pluie imminente » plus bas.                                                                                          |
 | `VIGIE_SPOT_ALERTS_INTERVAL_S`   | `300`                              | Secondes entre deux passages des alertes sur les spots et les domaines skiables (5 au minimum ; `0` les arrête). Voir « Créneaux et neige fraîche » plus bas.                                                                          |
 | `VIGIE_GUST_ALERTS_INTERVAL_S`   | `300`                              | Secondes entre deux lectures des rafales et de la grêle à venir pour les lieux qui les ont (5 au minimum ; `0` les arrête). Voir « Rafales et grêle à venir » plus bas.                                                                |
+| `VIGIE_AURORA_ALERTS_INTERVAL_S` | `900`                              | Secondes entre deux lectures de l'estimation des aurores pour les lieux qui ont l'alerte (5 au minimum ; `0` l'arrête). Voir « Aurores visibles » plus bas.                                                                            |
 | `VIGIE_PUSH_EXTRA_HOSTS`         | –                                  | Tests seulement : hôtes (`host:port`, séparés par des virgules) acceptés comme services push en plus de ceux des navigateurs (la maquette des tests de bout en bout).                                                                  |
 | `VIGIE_FCM_BASE_URL`             | `https://fcm.googleapis.com`       | Tests seulement : où les messages vers l'appli sont postés (la maquette des tests de bout en bout).                                                                                                                                    |
 
@@ -238,10 +240,10 @@ cellule de 0,01°, 100 cellules par requête : les requêtes dépendent des lieu
 Ce qu'une règle a dit est gardé 30 jours. Seul un lieu enregistré avec son point est suivi, jamais la position du
 téléphone lui-même. L'appli fixe les règles de ses lieux avec son secret, comme pour `/account/app/device` :
 
-| Requête                   | Ce qu'elle fait                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /account/app/alerts` | Les règles (`waiting`, `on`, `paused`, `outside`) et ce qu'elles ont dit en 30 jours.                                                                                                                                                                                                                                                                                                                                                                   |
-| `PUT /account/app/alerts` | `{rules: [...]}` : les règles désormais. `{kind: "rain_soon", lat, lon, leadMinutes?}`, `{kind: "gusts_soon", lat, lon, thresholdKmh?}` ou `{kind: "hail_soon", lat, lon}` sur un des lieux envoyés à `/account/app/device` (son point) ; `{kind: "activity_slot", target: {id, name, lat, lon}, activity, evening?, morning?}` sur un spot, `{kind: "fresh_snow", target: {id, name, lat, lon}, thresholdCm?}` sur un domaine skiable (voir plus bas). |
+| Requête                   | Ce qu'elle fait                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /account/app/alerts` | Les règles (`waiting`, `on`, `paused`, `outside`) et ce qu'elles ont dit en 30 jours.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `PUT /account/app/alerts` | `{rules: [...]}` : les règles désormais. `{kind: "rain_soon", lat, lon, leadMinutes?}`, `{kind: "gusts_soon", lat, lon, thresholdKmh?}`, `{kind: "hail_soon", lat, lon}` ou `{kind: "aurora_visible", lat, lon, auroraLevel?, night?}` sur un des lieux envoyés à `/account/app/device` (son point) ; `{kind: "activity_slot", target: {id, name, lat, lon}, activity, evening?, morning?}` sur un spot, `{kind: "fresh_snow", target: {id, name, lat, lon}, thresholdCm?}` sur un domaine skiable (voir plus bas). |
 
 ### Créneaux et neige fraîche
 
@@ -296,6 +298,33 @@ par requête : les requêtes dépendent des lieux suivis, pas du nombre de règl
   par Vigie d'après AROME-PI (Météo-France), prévision de <passage> lue à <heure>. Pas une vigilance. »
 
 Ce qu'une règle a dit est gardé 30 jours. Un lieu a au plus une règle de chaque type.
+
+### Aurores visibles
+
+Une autre alerte que Vigie calcule sur un lieu (`src/lib/auroraAlert.ts`, `src/lib/server/auroraAlerts.ts`, migration
+`014_aurora_alerts`) : les aurores visibles la nuit qui vient (`aurora_visible`), d'après l'estimation d'un lieu par
+l'API (`GET /v1/sky/aurora?lat&lon`, son ADR 0013 : le Kp prévu par la NOAA (SWPC), l'obscurité, la Lune et les nuages
+prévus), au niveau que demande la règle : `possible` (une chance de 20 % ou plus à la meilleure heure, par défaut) ou
+`likely` (50 % ou plus). Toutes les `VIGIE_AURORA_ALERTS_INTERVAL_S` secondes (900 par défaut ; seulement si les
+notifications peuvent partir), le serveur lit l'estimation de chaque cellule de 0,05° qui a une règle, une fois quel que
+soit le nombre de règles, par le même cache que les pages (15 minutes) et sur une part à elle,
+`VIGIE_AURORA_LOOKUPS_PER_DAY` (2 000 par défaut : 96 par jour pour chacune de 20 cellules).
+
+- Une fois par nuit : la chance à la meilleure heure au niveau demandé ou plus, s'il reste au moins une demi-heure des
+  meilleures heures. La fin de la nuit annoncée est gardée ; une nuit qui commence avant elle est la même.
+- Jamais d'après une estimation qui n'a pas pu être faite (l'API, le Kp de la NOAA, une réponse de plus de 20 minutes) :
+  la règle apparaît en pause. Un lieu sans heure sombre dans les 36 heures n'a rien à dire.
+- Pas pendant la nuit calme (de 22 h à 7 h ; toujours pour un appareil de l'appli), comme la pluie, les rafales et la
+  grêle, sauf si la règle demande de réveiller la personne (`night`, faux par défaut ; « Me réveiller la nuit » dans
+  l'appli) : elle peut alors sonner la nuit, toujours une fois par nuit et par lieu. Sinon, des aurores qui deviennent
+  possibles après 22 h ne sont pas annoncées.
+- 6 notifications au plus en 24 heures pour un appareil ou un compte, les autres alertes comprises ; une notification
+  par appareil ou compte et par passage, avec les lieux, les meilleures heures, la chance et le ciel, et « Estimation de
+  Vigie d'après le Kp prévu par la NOAA (SWPC) et les nuages d'<source>, lue à <heure>. Pas une prévision officielle. »
+  Quand les nuages de la nuit ne sont pas connus, la chance est celle d'un ciel clair et les mots le disent (« si le ciel
+  est dégagé »).
+
+Ce qu'une règle a dit est gardé 30 jours.
 
 Tant que l'appli n'a pas d'écran pour cela, la personne qui fait tourner le site peut mettre la pluie imminente sur une
 zone (d'un compte ou d'un téléphone) dans le conteneur du site ; les positions ne sont jamais affichées :

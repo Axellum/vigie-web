@@ -318,6 +318,8 @@ describe('the slots', () => {
 				morning: true,
 				thresholdCm: null,
 				thresholdKmh: null,
+				auroraLevel: null,
+				night: null,
 				state: 'on',
 				checkedUtc: MORNING + 60,
 				readUtc: MORNING - 240,

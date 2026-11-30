@@ -20,6 +20,7 @@ password), `VIGIE_VAPID_PRIVATE_KEY` and the file `VIGIE_FCM_SERVICE_ACCOUNT` na
 | `DATABASE_POOL_MAX`              | `5`                                | Connections the site keeps open to the database.                                                                                                                                                                    |
 | `VIGIE_POINT_LOOKUPS_PER_DAY`    | `200`                              | Weather requests of the "near me" page and anonymous point queries that may reach the API in 24 hours (cache misses); `0` turns them off. See below.                                                                |
 | `VIGIE_ME_POINT_LOOKUPS_PER_DAY` | `1000`                             | Daily pool of `/data/point.json` lookups reserved for signed-in accounts on "My page" (`/me`), capped at 500 per account/day; `0` turns them off.                                                                   |
+| `VIGIE_AURORA_LOOKUPS_PER_DAY`   | `2000`                             | Daily share of the aurora estimates read for the alerts on the aurora, apart from the visitors' weather; `0` pauses those alerts.                                                                                   |
 | `VIGIE_TOWN_LOOKUPS_PER_DAY`     | `4000`                             | Cells of the weather grid that the towns of the home map (its "Weather" layer, `/data/towns.json`) may ask of the API in 24 hours (cache misses), apart from the places' share; `0` turns the pills off. See below. |
 | `VIGIE_WARM_PLACES`              | –                                  | `1` keeps the weather of the places the server knows warm (see "Warming the known places" below). Off unless set.                                                                                                   |
 | `VIGIE_WARM_MAX_CELLS`           | `20`                               | Warming: the most grid cells (0.05°) kept warm, the most followed first; `0` turns it off.                                                                                                                          |
@@ -35,6 +36,7 @@ password), `VIGIE_VAPID_PRIVATE_KEY` and the file `VIGIE_FCM_SERVICE_ACCOUNT` na
 | `VIGIE_RAIN_INTERVAL_S`          | `300`                              | Seconds between two readings of the rain soon for the places that have it (5 at least; `0` turns it off). See "Rain soon" below.                                                                                    |
 | `VIGIE_SPOT_ALERTS_INTERVAL_S`   | `300`                              | Seconds between two runs of the alerts on spots and ski areas (5 at least; `0` turns them off). See "Slots and fresh snow" below.                                                                                   |
 | `VIGIE_GUST_ALERTS_INTERVAL_S`   | `300`                              | Seconds between two readings of the gusts and hail soon for the places that have them (5 at least; `0` turns them off). See "Gusts and hail soon" below.                                                            |
+| `VIGIE_AURORA_ALERTS_INTERVAL_S` | `900`                              | Seconds between two readings of the aurora estimate for the places that have the alert (5 at least; `0` turns it off). See "Aurora visible" below.                                                                  |
 | `VIGIE_PUSH_EXTRA_HOSTS`         | –                                  | Tests only: hosts (`host:port`, comma-separated) accepted as push services besides the browsers' (the end-to-end tests' mock).                                                                                      |
 | `VIGIE_FCM_BASE_URL`             | `https://fcm.googleapis.com`       | Tests only: where the messages to the app are posted (the end-to-end tests' mock).                                                                                                                                  |
 
@@ -225,10 +227,10 @@ made 10 requests in a test). It tells:
 What a rule told is kept 30 days. Only a place saved with its point is followed, never the phone's own position.
 The app sets the rules of its places with its secret, as for `/account/app/device`:
 
-| Request                   | What it does                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /account/app/alerts` | The rules (`waiting`, `on`, `paused`, `outside`) and what they told in 30 days.                                                                                                                                                                                                                                                                                                                                                   |
-| `PUT /account/app/alerts` | `{rules: [...]}`: the rules now. `{kind: "rain_soon", lat, lon, leadMinutes?}`, `{kind: "gusts_soon", lat, lon, thresholdKmh?}` or `{kind: "hail_soon", lat, lon}` on one of the places sent to `/account/app/device` (its point); `{kind: "activity_slot", target: {id, name, lat, lon}, activity, evening?, morning?}` on a spot, `{kind: "fresh_snow", target: {id, name, lat, lon}, thresholdCm?}` on a ski area (see below). |
+| Request                   | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /account/app/alerts` | The rules (`waiting`, `on`, `paused`, `outside`) and what they told in 30 days.                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `PUT /account/app/alerts` | `{rules: [...]}`: the rules now. `{kind: "rain_soon", lat, lon, leadMinutes?}`, `{kind: "gusts_soon", lat, lon, thresholdKmh?}`, `{kind: "hail_soon", lat, lon}` or `{kind: "aurora_visible", lat, lon, auroraLevel?, night?}` on one of the places sent to `/account/app/device` (its point); `{kind: "activity_slot", target: {id, name, lat, lon}, activity, evening?, morning?}` on a spot, `{kind: "fresh_snow", target: {id, name, lat, lon}, thresholdCm?}` on a ski area (see below). |
 
 ### Slots and fresh snow
 
@@ -279,6 +281,31 @@ the visitors.
   "calculated by Vigie from AROME-PI (Météo-France), forecast of <run> read at <time>. Not a warning."
 
 What a rule told is kept 30 days. A place has at most one rule of each kind.
+
+### Aurora visible
+
+One more alert that Vigie computes on a place (`src/lib/auroraAlert.ts`, `src/lib/server/auroraAlerts.ts`, migration
+`014_aurora_alerts`): the aurora visible in the coming night (`aurora_visible`), from the API's estimate of a place
+(`GET /v1/sky/aurora?lat&lon`, its ADR 0013: NOAA SWPC's forecast Kp, the darkness, the Moon and the forecast clouds), at
+the level the rule asks: `possible` (a chance of 20 % or more at the best hour, by default) or `likely` (50 % or more).
+Every `VIGIE_AURORA_ALERTS_INTERVAL_S` seconds (900 by default; only when notifications can be sent), the server reads
+the estimate of each cell of 0.05° that has a rule, once whatever the number of rules on it, through the same cache as
+the pages (15 minutes) and from a share of its own, `VIGIE_AURORA_LOOKUPS_PER_DAY` (2,000 by default: 96 a day for each of
+20 cells).
+
+- Once per night: the chance at the best hour at or above the level, with half an hour of the best hours left at least.
+  The end of the night told is kept; a night that starts before it is the same one.
+- Never from an estimate that could not be made (the API, NOAA's Kp, an answer older than 20 minutes): the rule shows as
+  paused. A place without a dark hour in the next 36 hours has nothing to tell.
+- Not in the quiet hours (22:00 to 07:00; always for a device of the app), as the rain, the gusts and the hail, unless
+  the rule asks to wake the person (`night`, false by default; « Me réveiller la nuit » in the app): it may then ring
+  at night, still once per night and place. Otherwise an aurora that becomes possible after 22:00 is not told.
+- 6 notifications at most in 24 hours for a device or an account, the other alerts' included; one notification per
+  device or account and run, with the places, the best hours, the chance and the sky, and "Vigie's estimate from the Kp
+  forecast by NOAA (SWPC) and the clouds from <provider>, read at <time>. Not an official forecast." When the clouds
+  of the night are not known, the chance is by a clear sky and the words say so ("if the sky is clear").
+
+What a rule told is kept 30 days.
 
 Until the app has a screen for it, the person who runs the site can put the rain soon on a zone (of an account or of a
 phone) in the site's container; the positions are never printed:
