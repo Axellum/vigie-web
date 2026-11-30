@@ -1,0 +1,83 @@
+{
+	"generated_utc": 1796032020,
+	"count": 3,
+	"wet_rate_mm_h": 0.7,
+	"places": [
+		{
+			"lat": 47.75,
+			"lon": -3.37,
+			"status": "ok",
+			"source": "meteofrance_piaf",
+			"start_utc": 1796031900,
+			"interval_minutes": 5,
+			"horizon_minutes": 60,
+			"rate_5m_mm_h": [
+				0.0,
+				0.0,
+				1.2,
+				2.4,
+				1.8,
+				1.1,
+				0.9,
+				0.0,
+				0.0,
+				0.0,
+				0.0,
+				0.0
+			],
+			"max_mm_h": 2.4,
+			"wet_now": false,
+			"rain_starts_utc": 1796032500,
+			"rain_ends_utc": 1796034000
+		},
+		{
+			"lat": 42.31,
+			"lon": 9.15,
+			"status": "unknown",
+			"source": null,
+			"start_utc": null,
+			"interval_minutes": null,
+			"horizon_minutes": null,
+			"rate_5m_mm_h": [],
+			"max_mm_h": null,
+			"wet_now": null,
+			"rain_starts_utc": null,
+			"rain_ends_utc": null
+		},
+		{
+			"lat": 48.39,
+			"lon": -4.49,
+			"status": "ok",
+			"source": "meteofrance_piaf",
+			"start_utc": 1796031900,
+			"interval_minutes": 5,
+			"horizon_minutes": 60,
+			"rate_5m_mm_h": [
+				0.0,
+				0.0,
+				0.0,
+				0.0,
+				0.0,
+				0.0,
+				0.0,
+				0.0,
+				0.0,
+				0.0,
+				0.0,
+				0.0
+			],
+			"max_mm_h": 0.0,
+			"wet_now": false,
+			"rain_starts_utc": null,
+			"rain_ends_utc": null
+		}
+	],
+	"derived": [
+		"wet_now",
+		"rain_starts_utc",
+		"rain_ends_utc",
+		"max_mm_h"
+	],
+	"note": "The rain of the next minutes at each place, every 5 minutes: Météo-France PIAF over metropolitan France and Corsica (60 minutes), Météo-France's radar extended by Vigie in Martinique and Guadeloupe (30 minutes). A forecast, not a measure and not an official warning; when the rain starts and stops is calculated by Vigie from the steps. Not for safety.",
+	"attribution": "Source: Météo-France, prévision immédiate des précipitations PIAF (https://portail-api.meteofrance.fr), 5-minute steps read through a vigie-meteo gateway; the 15-minute amounts are summed by Vigie"
+}

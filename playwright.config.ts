@@ -96,6 +96,7 @@ export default defineConfig({
 				VIGIE_FCM_SERVICE_ACCOUNT: FCM_ACCOUNT,
 				VIGIE_FCM_BASE_URL: `http://127.0.0.1:${PUSH_PORT}`,
 				VIGIE_MATCH_INTERVAL_S: '5',
+				VIGIE_RAIN_INTERVAL_S: '5',
 				// Sign-up is open here, with ceilings no test reaches: the limits are checked against a real schema in
 				// src/lib/server/signup.db.test.ts, not by making the end-to-end run wait for them.
 				VIGIE_SIGNUP: 'open',

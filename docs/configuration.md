@@ -32,6 +32,7 @@ password), `VIGIE_VAPID_PRIVATE_KEY` and the file `VIGIE_FCM_SERVICE_ACCOUNT` na
 | `VIGIE_FCM_SERVICE_ACCOUNT`      | –                                  | Notifications of the Android app: the path of the JSON key of a Firebase service account (Firebase Cloud Messaging). Secret. Unset: nothing is sent to the app.                                                     |
 | `VIGIE_MAX_APP_DEVICES`          | `5000`                             | The phones of the Android app that may follow places without an account (the bells, see below); at the ceiling a new one is refused (503).                                                                          |
 | `VIGIE_MATCH_INTERVAL_S`         | `120`                              | Seconds between two comparisons of the zones with the alerts in force (5 at least).                                                                                                                                 |
+| `VIGIE_RAIN_INTERVAL_S`          | `300`                              | Seconds between two readings of the rain soon for the places that have it (5 at least; `0` turns it off). See "Rain soon" below.                                                                                    |
 | `VIGIE_PUSH_EXTRA_HOSTS`         | –                                  | Tests only: hosts (`host:port`, comma-separated) accepted as push services besides the browsers' (the end-to-end tests' mock).                                                                                      |
 | `VIGIE_FCM_BASE_URL`             | `https://fcm.googleapis.com`       | Tests only: where the messages to the app are posted (the end-to-end tests' mock).                                                                                                                                  |
 
@@ -199,3 +200,37 @@ the secret waits encrypted with the code until the app picks it up (`src/lib/ser
 
 One address may ask 20 codes every 5 minutes; an account may enter 10 codes every 15 minutes. A code not used is
 forgotten by the daily clean-up once expired.
+
+### Rain soon
+
+Besides the official warnings, a place can have an alert that Vigie computes itself: rain soon
+(`src/lib/server/rainAlerts.ts`). Every `VIGIE_RAIN_INTERVAL_S` seconds (300 by default; it runs only when notifications
+can be sent), the server reads the API's `GET /v1/rain/soon` for the places that have the rule, grouped by cell of 0.01°,
+100 cells in one request: the requests depend on the places followed, not on the visitors (2,000 rules on 1,000 cells
+made 10 requests in a test). It tells:
+
+- once per shower: rain that starts after at least 30 minutes of dry readings, when its start comes within the rule's
+  lead time (15 minutes by default; 5, 10, 15, 20 or 30); not again while it rains; a new rule does not tell the rain
+  already in view;
+- never from a place the API could not read (`unknown`: the rule shows as paused, and its dry spell starts again), from
+  a place outside the nowcast (`outside`), or from a reading older than 10 minutes;
+- 6 times at most in 24 hours for a device or an account; nothing during the quiet hours (rain is never red);
+- one notification per device or account and run, with the places, the time of the rain, its highest rate and
+  "calculated by Vigie from <source>, read at <time>": the text is Vigie's own, not an issuer's.
+
+What a rule told is kept 30 days. Only a place saved with its point is followed, never the phone's own position.
+The app sets the rules of its places with its secret, as for `/account/app/device`:
+
+| Request                   | What it does                                                                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /account/app/alerts` | The rules (`waiting`, `on`, `paused`, `outside`) and what they told in 30 days.                                                               |
+| `PUT /account/app/alerts` | `{rules: [{kind: "rain_soon", lat, lon, leadMinutes?}]}`: the rules now, each on one of the places sent to `/account/app/device` (its point). |
+
+Until the app has a screen for it, the person who runs the site can put the rain soon on a zone (of an account or of a
+phone) in the site's container; the positions are never printed:
+
+```
+podman exec vigie-web node scripts/rain-alerts.mjs --list
+podman exec vigie-web node scripts/rain-alerts.mjs --add <zone id> [5|10|15|20|30]
+podman exec vigie-web node scripts/rain-alerts.mjs --remove <zone id>
+```

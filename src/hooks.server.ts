@@ -1,10 +1,12 @@
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { asLang, langFromHeader, type Lang } from '#lib/i18n.js';
 import { LANG_COOKIE, setLangCookie } from '#lib/server/langCookie.js';
-import { VIGIE_MATCH_INTERVAL_S } from '$app/env/private';
+import { VIGIE_MATCH_INTERVAL_S, VIGIE_RAIN_INTERVAL_S } from '$app/env/private';
 import { cleanUp } from '#lib/server/accounts.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
 import { matchAndNotify } from '#lib/server/notify.js';
+import { pushEnabled } from '#lib/server/push.js';
+import { rainInterval, runRainAlerts } from '#lib/server/rainAlerts.js';
 import { startWarming } from '#lib/server/warm.js';
 import { allow } from '#lib/server/ratelimit.js';
 import { applySecurityHeaders } from '#lib/server/securityHeaders.js';
@@ -46,6 +48,31 @@ export const init: ServerInit = async () => {
 	};
 	setInterval(match, matchInterval()).unref();
 	setTimeout(match, 5_000).unref();
+
+	// The alerts on criteria: the rain soon at the places of the rules (VIGIE_RAIN_INTERVAL_S, 300 s by default, 0 turns them
+	// off), only where a notification can be sent. One run at a time; each says what it cost (§ 6 of the plan of the alerts).
+	const rainEvery = rainInterval(VIGIE_RAIN_INTERVAL_S);
+	if (rainEvery !== null && pushEnabled()) {
+		let raining = false;
+		const rain = async () => {
+			if (raining) return;
+			raining = true;
+			try {
+				const done = await runRainAlerts(await db());
+				if (done.rules)
+					console.log(
+						`rain: ${done.rules} rule(s), ${done.cells} cell(s), ${done.requests} request(s) to the API, ${done.ms} ms; ` +
+							`${done.unknown} paused, ${done.told} told, ${done.sent} notification(s) sent`
+					);
+			} catch (e) {
+				console.error(`rain: run failed (${(e as Error).message})`);
+			} finally {
+				raining = false;
+			}
+		};
+		setInterval(rain, rainEvery).unref();
+		setTimeout(rain, 7_000).unref();
+	}
 
 	// The weather of the places the server knows, kept warm (off unless VIGIE_WARM_PLACES=1; one pass at a time).
 	startWarming(db);

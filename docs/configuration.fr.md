@@ -32,6 +32,7 @@ serveur (secrets Podman), jamais dans le dépôt.
 | `VIGIE_FCM_SERVICE_ACCOUNT`      | –                                  | Notifications de l'appli Android : le chemin de la clé JSON d'un compte de service Firebase (Firebase Cloud Messaging). Secret. Non posée : rien n'est envoyé à l'appli.                                                               |
 | `VIGIE_MAX_APP_DEVICES`          | `5000`                             | Les téléphones de l'appli Android qui peuvent suivre des lieux sans compte (les cloches, voir plus bas) ; au plafond, un nouveau est refusé (503).                                                                                     |
 | `VIGIE_MATCH_INTERVAL_S`         | `120`                              | Secondes entre deux comparaisons des zones avec les alertes en vigueur (5 au minimum).                                                                                                                                                 |
+| `VIGIE_RAIN_INTERVAL_S`          | `300`                              | Secondes entre deux lectures de la pluie imminente pour les lieux qui l'ont (5 au minimum ; `0` l'arrête). Voir « Pluie imminente » plus bas.                                                                                          |
 | `VIGIE_PUSH_EXTRA_HOSTS`         | –                                  | Tests seulement : hôtes (`host:port`, séparés par des virgules) acceptés comme services push en plus de ceux des navigateurs (la maquette des tests de bout en bout).                                                                  |
 | `VIGIE_FCM_BASE_URL`             | `https://fcm.googleapis.com`       | Tests seulement : où les messages vers l'appli sont postés (la maquette des tests de bout en bout).                                                                                                                                    |
 
@@ -212,3 +213,37 @@ sont gardés sous forme de SHA-256 ; le secret attend chiffré avec le code jus
 
 Une adresse peut demander 20 codes toutes les 5 minutes ; un compte peut saisir 10 codes toutes les 15 minutes. Un code
 non utilisé est oublié par le nettoyage quotidien une fois expiré.
+
+### Pluie imminente
+
+En plus des alertes officielles, un lieu peut avoir une alerte que Vigie calcule lui-même : la pluie imminente
+(`src/lib/server/rainAlerts.ts`). Toutes les `VIGIE_RAIN_INTERVAL_S` secondes (300 par défaut ; elle ne tourne que si les
+notifications peuvent partir), le serveur lit `GET /v1/rain/soon` de l'API pour les lieux qui ont la règle, regroupés par
+cellule de 0,01°, 100 cellules par requête : les requêtes dépendent des lieux suivis, pas des visiteurs (2 000 règles sur
+1 000 cellules ont fait 10 requêtes dans un test). Elle prévient :
+
+- une fois par averse : une pluie qui commence après au moins 30 minutes de lectures sèches, quand son début entre dans le
+  délai de la règle (15 minutes par défaut ; 5, 10, 15, 20 ou 30) ; pas de nouveau tant qu'il pleut ; une règle nouvelle
+  ne dit pas la pluie déjà en vue ;
+- jamais pour un lieu que l'API n'a pas pu lire (`unknown` : la règle apparaît en pause, et sa période sèche repart de
+  zéro), pour un lieu hors de la prévision immédiate (`outside`), ni d'après une lecture de plus de 10 minutes ;
+- 6 fois au plus en 24 heures pour un appareil ou un compte ; rien pendant la nuit calme (la pluie n'est jamais rouge) ;
+- une notification par appareil ou compte et par passage, avec les lieux, l'heure de la pluie, son intensité la plus forte
+  et « calculé par Vigie d'après <source>, lecture de <heure> » : le texte est celui de Vigie, pas celui d'un émetteur.
+
+Ce qu'une règle a dit est gardé 30 jours. Seul un lieu enregistré avec son point est suivi, jamais la position du
+téléphone lui-même. L'appli fixe les règles de ses lieux avec son secret, comme pour `/account/app/device` :
+
+| Requête                   | Ce qu'elle fait                                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /account/app/alerts` | Les règles (`waiting`, `on`, `paused`, `outside`) et ce qu'elles ont dit en 30 jours.                                                                  |
+| `PUT /account/app/alerts` | `{rules: [{kind: "rain_soon", lat, lon, leadMinutes?}]}` : les règles désormais, chacune sur un des lieux envoyés à `/account/app/device` (son point). |
+
+Tant que l'appli n'a pas d'écran pour cela, la personne qui fait tourner le site peut mettre la pluie imminente sur une
+zone (d'un compte ou d'un téléphone) dans le conteneur du site ; les positions ne sont jamais affichées :
+
+```
+podman exec vigie-web node scripts/rain-alerts.mjs --list
+podman exec vigie-web node scripts/rain-alerts.mjs --add <id de la zone> [5|10|15|20|30]
+podman exec vigie-web node scripts/rain-alerts.mjs --remove <id de la zone>
+```

@@ -22,6 +22,8 @@ COPY --from=build /app/build ./build
 COPY --from=build /app/data ./data
 # Creates the invitations of the accounts: podman exec vigie-web node scripts/invite.mjs "note".
 COPY --from=build /app/scripts/invite.mjs ./scripts/invite.mjs
+# The rain soon on a zone, until the app sets it itself: podman exec vigie-web node scripts/rain-alerts.mjs --list.
+COPY --from=build /app/scripts/rain-alerts.mjs ./scripts/rain-alerts.mjs
 USER node
 EXPOSE 3000
 CMD ["node", "build"]

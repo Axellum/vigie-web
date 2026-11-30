@@ -1,0 +1,241 @@
+// The rain soon of the API read, the rule that tells a new shower from the same one, and the words of a notification. The
+// answer is the one of e2e/fixtures/rain-soon.json (made by the API's own code, vigie-api cf6fa58).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+	DRY_BEFORE_S,
+	MAX_GAP_S,
+	UNKNOWN_PLACE,
+	decide,
+	rainCell,
+	rainMessage,
+	rainSoonFromApi,
+	type RainSoonPlace,
+	type RuleState
+} from './rainSoon';
+
+const fixture = JSON.parse(
+	readFileSync(join(import.meta.dirname, '..', '..', 'e2e', 'fixtures', 'rain-soon.json'), 'utf-8')
+);
+
+describe('the answer of /v1/rain/soon', () => {
+	it('reads each place in the order asked: rain ahead, unknown, dry', () => {
+		const answer = rainSoonFromApi(fixture, 3);
+		expect(answer.generatedUtc).toBe(fixture.generated_utc);
+		expect(answer.attribution).toContain('Météo-France');
+		const [lorient, corte, brest] = answer.places;
+		expect(lorient).toEqual({
+			status: 'ok',
+			source: 'meteofrance_piaf',
+			horizonMinutes: 60,
+			wetNow: false,
+			rainStartsUtc: fixture.places[0].rain_starts_utc,
+			rainEndsUtc: fixture.places[0].rain_ends_utc,
+			maxMmH: 2.4
+		});
+		expect(corte).toEqual(UNKNOWN_PLACE);
+		expect(brest).toMatchObject({ status: 'ok', wetNow: false, rainStartsUtc: null, maxMmH: 0 });
+	});
+
+	it('is refused when it does not answer every place asked', () => {
+		expect(() => rainSoonFromApi(fixture, 2)).toThrow();
+		expect(() => rainSoonFromApi({ ...fixture, generated_utc: 'now' }, 3)).toThrow();
+		expect(() => rainSoonFromApi(null, 3)).toThrow();
+	});
+
+	it('never reads a place as dry when it does not say whether it rains', () => {
+		const place = (p: Record<string, unknown>) => rainSoonFromApi({ ...fixture, places: [p] }, 1).places[0];
+		expect(place({ ...fixture.places[2], wet_now: null })).toEqual(UNKNOWN_PLACE);
+		expect(place({ ...fixture.places[2], status: 'later' })).toEqual(UNKNOWN_PLACE);
+		expect(place({ status: 'outside', lat: 59.91, lon: 10.75 })).toEqual({
+			...UNKNOWN_PLACE,
+			status: 'outside'
+		});
+	});
+
+	it('puts a point in its cell of 0.01°', () => {
+		expect(rainCell(47.7483, -3.3702)).toEqual({ lat: 47.75, lon: -3.37 });
+		expect(rainCell(-0.001, 0.004)).toEqual({ lat: 0, lon: 0 });
+	});
+});
+
+const T = 1_796_026_500; // a 5-minute boundary: 2026-11-30 08:15 UTC
+const MIN = 60;
+const fresh: RuleState = { drySince: null, lastEventUtc: null, readAt: null };
+const dry: RainSoonPlace = {
+	status: 'ok',
+	source: 'meteofrance_piaf',
+	horizonMinutes: 60,
+	wetNow: false,
+	rainStartsUtc: null,
+	rainEndsUtc: null,
+	maxMmH: 0
+};
+const rainAt = (start: number): RainSoonPlace => ({ ...dry, rainStartsUtc: start, maxMmH: 2 });
+const wet: RainSoonPlace = { ...dry, wetNow: true, rainStartsUtc: T, maxMmH: 3 };
+
+/** The rule through readings 5 minutes apart from `T`; what it told, by run. */
+function runs(
+	readings: RainSoonPlace[],
+	start = fresh,
+	lead = 15
+): { told: (number | null)[]; state: RuleState } {
+	let state = start;
+	const told: (number | null)[] = [];
+	readings.forEach((place, i) => {
+		const next = decide(state, place, T + i * 5 * MIN, lead);
+		state = next.state;
+		told.push(next.tell);
+	});
+	return { told, state };
+}
+
+describe('a new shower', () => {
+	it('is not the rain already in sight when the rule is made', () => {
+		expect(runs([rainAt(T + 10 * MIN), rainAt(T + 10 * MIN)]).told).toEqual([null, null]);
+	});
+
+	it('is told once when it starts within the lead time after 30 minutes with no rain in sight', () => {
+		// Dry from T to T + 35, the rain announced for T + 50 at T + 35 (in 15 minutes): 50 minutes of dry spell.
+		const readings = [...Array(7).fill(dry), rainAt(T + 50 * MIN)];
+		const { told, state } = runs(readings);
+		expect(told).toEqual([null, null, null, null, null, null, null, T + 50 * MIN]);
+		expect(state).toEqual({ drySince: null, lastEventUtc: T + 50 * MIN, readAt: T + 35 * MIN });
+	});
+
+	it('waits for the lead time: a rain in 25 minutes is not told yet', () => {
+		const readings = [...Array(7).fill(dry), rainAt(T + 60 * MIN)];
+		expect(runs(readings).told.at(-1)).toBeNull();
+		expect(runs(readings, fresh, 30).told.at(-1)).toBe(T + 60 * MIN);
+	});
+
+	it('is the same shower when its forecast moves, comes back or falls', () => {
+		const told = runs([
+			...Array(7).fill(dry),
+			rainAt(T + 45 * MIN), // T + 35: told
+			rainAt(T + 50 * MIN), // moved by 5 minutes
+			dry, // gone
+			rainAt(T + 60 * MIN), // back
+			wet, // it rains
+			wet
+		]).told;
+		expect(told.filter((x) => x !== null)).toEqual([T + 45 * MIN]);
+	});
+
+	it('needs 30 dry minutes before it: a break of 20 minutes between two showers is one', () => {
+		// It rains until T + 10; dry from T + 10; the next rain at T + 30 is announced at T + 15.
+		const told = runs([wet, wet, dry, rainAt(T + 30 * MIN)]).told;
+		expect(told).toEqual([null, null, null, null]);
+	});
+
+	it('is told after a break of 40 minutes', () => {
+		const { told } = runs([wet, wet, dry, dry, dry, dry, dry, rainAt(T + 50 * MIN)]);
+		// Dry since T + 10, the rain at T + 50: 40 minutes.
+		expect(told.at(-1)).toBe(T + 50 * MIN);
+	});
+
+	it('is told as rain now when it starts between two readings after a dry spell', () => {
+		const { told } = runs([...Array(7).fill(dry), { ...wet, rainStartsUtc: T + 35 * MIN }]);
+		expect(told.at(-1)).toBe(T + 35 * MIN);
+	});
+});
+
+describe('a place that could not be read', () => {
+	it('is never dry: no alert, and the dry spell starts again', () => {
+		const unknown = UNKNOWN_PLACE;
+		const { told, state } = runs([...Array(6).fill(dry), unknown, rainAt(T + 45 * MIN)]);
+		expect(told.every((x) => x === null)).toBe(true);
+		expect(state.drySince).toBeNull();
+		// After the unknown, 30 dry minutes again.
+		const after = runs([...Array(6).fill(dry), unknown, ...Array(7).fill(dry), rainAt(T + 80 * MIN)]);
+		expect(after.told.at(-1)).toBe(T + 80 * MIN);
+	});
+
+	it('keeps the time of its last good reading, and a gap in the readings breaks the dry spell', () => {
+		const read = decide({ drySince: T - 3600, lastEventUtc: null, readAt: T }, UNKNOWN_PLACE, T + 300, 15);
+		expect(read.state).toEqual({ drySince: null, lastEventUtc: null, readAt: T });
+		const late = decide(
+			{ drySince: T - 3600, lastEventUtc: null, readAt: T - MAX_GAP_S - 1 },
+			rainAt(T + 10 * MIN),
+			T,
+			15
+		);
+		expect(late.tell).toBeNull();
+		const onTime = decide(
+			{ drySince: T - 3600, lastEventUtc: null, readAt: T - MAX_GAP_S },
+			rainAt(T + 10 * MIN),
+			T,
+			15
+		);
+		expect(onTime.tell).toBe(T + 10 * MIN);
+	});
+
+	it('outside the rain of the next minutes, nothing is told either', () => {
+		const outside = { ...UNKNOWN_PLACE, status: 'outside' as const };
+		expect(
+			decide({ drySince: T - 2 * DRY_BEFORE_S, lastEventUtc: null, readAt: T }, outside, T + 300, 15)
+		).toEqual({ state: { drySince: null, lastEventUtc: null, readAt: T }, tell: null });
+	});
+});
+
+describe('the words of a notification', () => {
+	const lorient = {
+		place: 'Lorient',
+		start: T + 10 * MIN,
+		generatedUtc: T + 2 * MIN,
+		source: 'meteofrance_piaf',
+		horizonMinutes: 60,
+		maxMmH: 2.4
+	};
+
+	it('say when, how much, that Vigie calculated it, from which source and when it was read, in the person’s clock', () => {
+		// T is 2026-11-30 08:15 UTC: 09:15 in Paris, 04:15 in Martinique.
+		expect(new Date(T * 1000).toISOString()).toBe('2026-11-30T08:15:00.000Z');
+		expect(rainMessage('fr', [lorient], 'Europe/Paris')).toEqual({
+			title: 'Pluie dans 8 min · Lorient',
+			body:
+				"Vers 9 h 25, jusqu'à 2,4 mm/h dans les 60 min. " +
+				"Calculé par Vigie d'après la prévision immédiate de Météo-France (PIAF), lecture de 9 h 17."
+		});
+		expect(rainMessage('en', [lorient], 'America/Martinique')).toEqual({
+			title: 'Rain in 8 min · Lorient',
+			body:
+				'Around 04:25, up to 2.4 mm/h in the next 60 min. ' +
+				'Calculated by Vigie from Météo-France’s nowcast (PIAF), read at 04:17.'
+		});
+		// Paris when the time zone is unknown.
+		expect(rainMessage('fr', [lorient], null).body).toContain('Vers 9 h 25');
+	});
+
+	it('say rain now, and name several places with their times and sources', () => {
+		expect(rainMessage('fr', [{ ...lorient, start: T }], null).title).toBe('Pluie dès maintenant · Lorient');
+		const many = rainMessage(
+			'fr',
+			[
+				lorient,
+				{
+					...lorient,
+					place: 'Fort-de-France',
+					start: T + 15 * MIN,
+					source: 'meteofrance_radar_nowcast',
+					horizonMinutes: 30
+				}
+			],
+			'Europe/Paris'
+		);
+		expect(many.title).toBe('Pluie bientôt · Lorient, Fort-de-France');
+		expect(many.body).toBe(
+			'Lorient vers 9 h 25, Fort-de-France vers 9 h 30. Calculé par Vigie ' +
+				"d'après la prévision immédiate de Météo-France (PIAF) et le radar de Météo-France prolongé par Vigie, lecture de 9 h 17."
+		);
+	});
+
+	it('keep the API’s name of a source the site does not know, and say nothing of a rate not given', () => {
+		const odd = rainMessage('en', [{ ...lorient, source: 'new_source', maxMmH: null }], 'UTC');
+		expect(odd.body).toBe('Around 08:25. Calculated by Vigie from new_source, read at 08:17.');
+		expect(rainMessage('en', [{ ...lorient, source: null }], 'UTC').body).toContain(
+			'Calculated by Vigie, read at 08:17.'
+		);
+	});
+});

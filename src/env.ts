@@ -4,6 +4,7 @@ import { defineEnvVars } from '@sveltejs/kit/env';
 // `$env/dynamic/private`: each module gives its own default (docs/configuration.md).
 export const variables = defineEnvVars({
 	VIGIE_MATCH_INTERVAL_S: { schema: (input) => input },
+	VIGIE_RAIN_INTERVAL_S: { schema: (input) => input },
 	DATABASE_URL: { schema: (input) => input },
 	DATABASE_POOL_MAX: { schema: (input) => input },
 	VIGIE_FCM_SERVICE_ACCOUNT: { schema: (input) => input },

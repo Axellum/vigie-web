@@ -109,7 +109,14 @@ export function fcmMessage(token: string, message: PushMessage): Record<string, 
 		message: {
 			token,
 			notification: { title: message.title, body: message.body },
-			data: { url: message.url, tag: message.tag, ...(message.place ? { place: message.place } : {}) },
+			data: {
+				url: message.url,
+				tag: message.tag,
+				...(message.place ? { place: message.place } : {}),
+				...(message.kind ? { kind: message.kind } : {}),
+				// FCM's data are strings only.
+				...(message.at !== undefined ? { at: String(message.at) } : {})
+			},
 			android: {
 				// An alert that waited a day on a phone that was off is no longer news (as for Web Push).
 				ttl: '86400s',

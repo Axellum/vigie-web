@@ -217,6 +217,52 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, `wind-field-${listed.id}.png`)));
 		return;
 	}
+	// The rain soon of the alerts (`/v1/rain/soon`, ADR 0063 of the API): the answer made by the API's own code, its steps moved to
+	// the current 5-minute boundary and read now (so Lorient's shower always starts in 5 to 10 minutes); a cell it does not hold is
+	// `outside`. 1 to 100 places, in the order asked, as the API.
+	if (url.pathname === '/v1/rain/soon') {
+		const at = url.searchParams.getAll('at').map((v) => v.split(',').map(Number));
+		if (!at.length || at.length > 100 || at.some((c) => c.length !== 2 || !c.every(Number.isFinite))) {
+			res.writeHead(422, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ detail: 'bad places' }));
+			return;
+		}
+		const soon = read('rain-soon.json');
+		const now = Math.floor(Date.now() / 1000);
+		const first = soon.places.find((p) => p.start_utc).start_utc;
+		const shifted = moved(soon, Math.floor(now / 300) * 300 - first);
+		const key = (lat, lon) => `${Math.round(lat * 100) / 100},${Math.round(lon * 100) / 100}`;
+		const held = new Map(shifted.places.map((p) => [key(p.lat, p.lon), p]));
+		const places = at.map(([lat, lon]) => {
+			const place = { lat: Math.round(lat * 1e4) / 1e4, lon: Math.round(lon * 1e4) / 1e4 };
+			const found = held.get(key(lat, lon));
+			if (found) return { ...found, ...place };
+			return {
+				...place,
+				status: 'outside',
+				source: null,
+				start_utc: null,
+				interval_minutes: null,
+				horizon_minutes: null,
+				rate_5m_mm_h: [],
+				max_mm_h: null,
+				wet_now: null,
+				rain_starts_utc: null,
+				rain_ends_utc: null
+			};
+		});
+		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+		res.end(
+			JSON.stringify({
+				...shifted,
+				generated_utc: now,
+				count: places.length,
+				places,
+				attribution: places.some((p) => p.source) ? shifted.attribution : null
+			})
+		);
+		return;
+	}
 	// The weather of the towns of the home map: the recorded point for every place, moved by whole days to look read today (its hours
 	// from the current one on), a little warmer or colder from a place to the next; the second place gets rain within the hour and
 	// the third a strong wind, so that the pills show their drop and their arrow.
