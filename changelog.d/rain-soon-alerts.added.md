@@ -1,0 +1,1 @@
+- Rain soon, an alert Vigie computes from the API's nowcast: a saved place of the app or of an account can be told once per shower, about 15 minutes ahead, never from a place the API could not read; the app sets it at `/account/app/alerts` (not deployed yet).

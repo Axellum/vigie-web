@@ -132,6 +132,7 @@ async function syncPlaces(tx: Query, deviceId: string, places: AppPlace[]): Prom
 	const same = (z: (typeof zones)[number], p: AppPlace) =>
 		z.lat === p.lat && z.lon === p.lon && z.radius_km === p.radiusKm && z.min_level === p.minLevel;
 	const kept = new Set<string>();
+	const made: { id: string; lat: number; lon: number }[] = [];
 	for (const p of places) {
 		const zone = zones.find((z) => !kept.has(z.id) && same(z, p));
 		if (zone) {
@@ -141,6 +142,7 @@ async function syncPlaces(tx: Query, deviceId: string, places: AppPlace[]): Prom
 		}
 		const id = randomUUID();
 		kept.add(id);
+		made.push({ id, lat: p.lat, lon: p.lon });
 		await tx.unsafe(
 			`insert into zones (id, device_id, name, kind, min_level, kinds, lat, lon, radius_km, geom)
 			values ($1, $2, $3, 'circle', $4, $5, $6::float8, $7::float8, $8::int,
@@ -148,8 +150,17 @@ async function syncPlaces(tx: Query, deviceId: string, places: AppPlace[]): Prom
 			[id, deviceId, p.name, p.minLevel, PLACE_KINDS, p.lat, p.lon, p.radiusKm]
 		);
 	}
-	const gone = zones.filter((z) => !kept.has(z.id)).map((z) => z.id);
-	if (gone.length) await tx`delete from zones where id in ${tx(gone)}`;
+	const gone = zones.filter((z) => !kept.has(z.id));
+	// A place whose bell changed (its radius or level) is a new zone at the same point: its alerts on criteria (rainAlerts.ts),
+	// which watch the point, follow it with what they were told.
+	for (const z of gone) {
+		const next = made.find((m) => m.lat === z.lat && m.lon === z.lon);
+		if (next)
+			await tx`
+				update alert_rules r set zone_id = ${next.id} where r.zone_id = ${z.id}
+				and not exists (select 1 from alert_rules o where o.zone_id = ${next.id} and o.kind = r.kind)`;
+	}
+	if (gone.length) await tx`delete from zones where id in ${tx(gone.map((z) => z.id))}`;
 }
 
 /**

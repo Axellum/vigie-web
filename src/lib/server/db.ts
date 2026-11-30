@@ -12,6 +12,7 @@ import recoveryCodes from './migrations/007_recovery_codes.sql?raw';
 import tvPairing from './migrations/008_tv_pairing.sql?raw';
 import appDevices from './migrations/009_app_devices.sql?raw';
 import appLinks from './migrations/010_app_links.sql?raw';
+import alertRules from './migrations/011_alert_rules.sql?raw';
 
 const MIGRATIONS = [
 	{ id: '001_accounts', sql: accounts },
@@ -23,7 +24,8 @@ const MIGRATIONS = [
 	{ id: '007_recovery_codes', sql: recoveryCodes },
 	{ id: '008_tv_pairing', sql: tvPairing },
 	{ id: '009_app_devices', sql: appDevices },
-	{ id: '010_app_links', sql: appLinks }
+	{ id: '010_app_links', sql: appLinks },
+	{ id: '011_alert_rules', sql: alertRules }
 ];
 
 export type Sql = postgres.Sql;

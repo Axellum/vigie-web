@@ -29,6 +29,10 @@ export interface PushMessage {
 	/** For a place of the app without an account: its point (`lat,lon`, two decimals), so that the app opens its
 	 *  warnings when the notification is touched. */
 	place?: string;
+	/** An alert calculated by Vigie (rainAlerts.ts), for the app: its kind (`rain_soon`) and the time it is about (UTC epoch
+	 *  seconds), so that the app opens the place at that time. Absent for an official warning. */
+	kind?: string;
+	at?: number;
 }
 
 // The push services of the browsers. A subscription is a URL the server will POST to: only these hosts are

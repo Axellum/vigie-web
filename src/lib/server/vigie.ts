@@ -40,6 +40,7 @@ import {
 	type RadarNowcast
 } from '#lib/radar.js';
 import { rainFieldFromApi, type RainField, type RainLevelId } from '#lib/rainField.js';
+import { RAIN_SOON_MAX, rainSoonFromApi, type RainSoonAnswer } from '#lib/rainSoon.js';
 import { observedRainFromApi, offObservedRain, type ObservedRain } from '#lib/observedRain.js';
 import { cloudFieldFromApi, offCloudField, type CloudField, type CloudLevelId } from '#lib/cloudField.js';
 import { pollensFromApi, type PollensResponse } from '#lib/pollens.js';
@@ -182,7 +183,10 @@ export const TTL_S = {
 	rainFieldImage: 86_400,
 	// Global observed satellite precipitation (NASA GIBS IMERG 30-min, ADR 0043): list cached 5 min, tiles immutable by stamp.
 	observedRain: 300,
-	observedRainTile: 86_400
+	observedRainTile: 86_400,
+	// The rain soon of the alerts (`/v1/rain/soon`, which the API answers `no-store`): its only reader is the loop of the alerts
+	// (rainAlerts.ts), every 5 minutes; kept a minute, so that two runs at the same moment share one request.
+	rainSoon: 60
 } as const;
 
 const cache = new TtlCache();
@@ -215,6 +219,8 @@ const nowcastTiles = new TtlCache(Date.now, 15_000, 2000);
  * long as an image, that absence took the forecast wind and rain off the map until their addresses changed.
  */
 const MISSING_IMAGE_TTL_MS = 20_000;
+// The rain soon: one entry per batch of cells the alerts read (a few at most).
+const rainSoonCache = new TtlCache(Date.now, 15_000, 20);
 const imageTtl = (seconds: number) => (image: Uint8Array | null) =>
 	image ? seconds * 1000 : MISSING_IMAGE_TTL_MS;
 
@@ -534,6 +540,20 @@ export async function getTowns(cells: { lat: number; lon: number }[]): Promise<T
 		attribution: townAttribution,
 		paused
 	};
+}
+
+/**
+ * The rain of the next minutes at 1 to `RAIN_SOON_MAX` cells of the API's grid (0.01°), in their order: one request. Only the
+ * alerts read it (rainAlerts.ts); a cell is asked once whatever the number of rules on it. A value served `stale` (the API did
+ * not answer again) must not be used for an alert.
+ */
+export function getRainSoon(cells: { lat: number; lon: number }[]): Promise<Cached<RainSoonAnswer>> {
+	if (!cells.length || cells.length > RAIN_SOON_MAX)
+		return Promise.reject(new RangeError(`1 to ${RAIN_SOON_MAX} cells, not ${cells.length}`));
+	const query = new URLSearchParams(cells.map((c) => ['at', `${c.lat},${c.lon}`]));
+	return rainSoonCache.get(`rainSoon:${query}`, TTL_S.rainSoon * 1000, async () =>
+		rainSoonFromApi(await getJson(`/v1/rain/soon?${query}`, 30_000), cells.length)
+	);
 }
 
 /**

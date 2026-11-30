@@ -62,6 +62,12 @@
 				la zone, la date, et si elle vous a été envoyée.
 			</li>
 			<li>
+				<b>La pluie imminente</b>, si une de vos zones l'a (une alerte calculée par Vigie, pas une alerte
+				officielle) : le délai d'avance voulu, la dernière lecture (son état et son heure), le début de la
+				période sèche, et pour chaque averse annoncée son début, sa source, l'heure de lecture, l'intensité la
+				plus forte et si elle vous a été envoyée.
+			</li>
+			<li>
 				<b>Votre invitation</b> : une empreinte du code, la note de la personne qui vous a invité (par exemple pour
 				qui elle était) et ses dates.
 			</li>
@@ -114,6 +120,13 @@
 			Si « Ici » a une cloche, le point gardé pour elle suit le téléphone de la même façon.
 		</p>
 		<p>
+			Si vous demandez la pluie imminente pour un lieu, le site garde en plus, pour ce lieu, le délai d'avance
+			voulu et sa dernière lecture, et les averses annoncées, 30 jours. Elle ne vaut que pour un lieu
+			enregistré avec son point : elle ne suit jamais le téléphone, et un lieu qui change de point la perd. Sa
+			notification passe par Google comme les autres : son titre et son texte disent le nom du lieu et l'heure
+			de la pluie.
+		</p>
+		<p>
 			Éteindre toutes les cloches efface tout cela tout de suite. Sinon, le téléphone est oublié avec ses
 			lieux quand Google dit que l'appli n'y est plus, après 5 envois échoués de suite, ou après 60 jours sans
 			que l'appli se manifeste.
@@ -132,6 +145,7 @@
 				échoués de suite.
 			</li>
 			<li>Les alertes de vos zones : 30 jours, ou tant que l'alerte est en cours.</li>
+			<li>La pluie imminente d'une zone : tant que la zone existe ; les averses annoncées : 30 jours.</li>
 			<li>
 				Les sauvegardes de la base, faites chaque jour : 7 jours au plus. Un compte supprimé en disparaît dans
 				ce délai.
@@ -208,6 +222,11 @@
 				the zone, the date, and whether it was sent to you.
 			</li>
 			<li>
+				<b>Rain soon</b>, if one of your zones has it (an alert Vigie computes, not an official warning): the
+				lead time wanted, the last reading (its status and time), the start of the dry spell, and for each
+				shower told its start, its source, the reading time, the highest rate and whether it was sent to you.
+			</li>
+			<li>
 				<b>Your invitation</b>: a fingerprint of the code, the note of the person who invited you (for example
 				who it was for) and its dates.
 			</li>
@@ -259,6 +278,12 @@
 			has a bell, the point kept for it follows the phone the same way.
 		</p>
 		<p>
+			If you ask for rain soon on a place, the site also keeps, for that place, the lead time wanted and its
+			last reading, and the showers told, 30 days. It holds only for a place saved with its point: it never
+			follows the phone, and a place whose point changes loses it. Its notification goes through Google as the
+			others do: its title and text say the name of the place and the time of the rain.
+		</p>
+		<p>
 			Turning every bell off erases all this at once. Otherwise the phone is forgotten with its places when
 			Google says the app is no longer there, after 5 failed sendings in a row, or after 60 days without a
 			sign from the app.
@@ -274,6 +299,7 @@
 				A device: until you remove it, its browser unsubscribes it, or after 5 failed sendings in a row.
 			</li>
 			<li>The alerts of your zones: 30 days, or as long as the alert is in force.</li>
+			<li>The rain soon of a zone: as long as the zone; the showers told: 30 days.</li>
 			<li>
 				The daily backups of the database: 7 days at most. A deleted account is gone from them within that
 				time.

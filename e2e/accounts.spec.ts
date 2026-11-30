@@ -1405,6 +1405,96 @@ test('the app without an account: a device, its places, a test, an alert told on
 	}
 });
 
+// The rain soon of the app (/account/app/alerts, rainAlerts.ts): a device puts the rule on its places, the loop reads
+// e2e/mock-api.mjs's `/v1/rain/soon` (Lorient: a shower in 5 to 10 minutes; Corte: unknown; Brest: dry) every 5 seconds here.
+// A new rule does not tell the rain already in sight; after 40 dry minutes (written in the rules, as if the places had been
+// read dry that long) Lorient's shower is told once through FCM (e2e/mock-push.mjs), never Corte's unknown, and not again for
+// the same shower.
+test('the app’s rain soon: told once through FCM, never on an unknown place, paused, gone with its rules', async ({
+	request
+}) => {
+	test.setTimeout(90_000);
+	const device = '/account/app/device';
+	const alerts = '/account/app/alerts';
+	const token = `rain:APA91b${randomBytes(48).toString('base64url')}`;
+	const brest = { name: 'Brest', lat: 48.3904, lon: -4.4861, minLevel: 'RED' };
+	const auth = (secret: string) => ({
+		...PROXY,
+		'content-type': 'application/json',
+		authorization: `Bearer ${secret}`
+	});
+	const registered = await request.post(device, {
+		data: { token, lang: 'fr', timeZone: 'Europe/Paris', places: [corte, lorient, brest] },
+		headers: PROXY
+	});
+	const { secret } = (await registered.json()) as { secret: string };
+	type Rules = {
+		rules: { place: { name: string }; leadMinutes: number; state: string }[];
+		history: unknown[];
+	};
+	const view = async () => (await (await request.get(alerts, { headers: auth(secret) })).json()) as Rules;
+
+	// Nothing without the secret; no rule at first.
+	expect((await request.get(alerts, { headers: PROXY })).status()).toBe(401);
+	expect(await view()).toEqual({ rules: [], history: [] });
+	// Only the rain soon, and only on the device's own places.
+	const put = (rules: unknown[]) => request.put(alerts, { data: { rules }, headers: auth(secret) });
+	expect((await put([{ kind: 'rain_soon', lat: 45.76, lon: 4.84 }])).status()).toBe(400);
+	expect((await put([{ kind: 'snow', lat: lorient.lat, lon: lorient.lon }])).status()).toBe(400);
+	const set = await put([corte, lorient, brest].map((p) => ({ kind: 'rain_soon', lat: p.lat, lon: p.lon })));
+	expect(set.status()).toBe(200);
+	expect(set.headers()['cache-control']).toContain('no-store');
+	expect(((await set.json()) as Rules).rules.map((r) => [r.place.name, r.leadMinutes, r.state])).toEqual([
+		['Brest', 15, 'waiting'],
+		['Corte', 15, 'waiting'],
+		['Lorient', 15, 'waiting']
+	]);
+
+	// The first readings: Corte paused (unknown, never dry), the others on; the rain in sight at Lorient is not news yet.
+	const states = async () => (await view()).rules.map((r) => `${r.place.name}:${r.state}`);
+	await expect.poll(states, { timeout: 30_000 }).toEqual(['Brest:on', 'Corte:paused', 'Lorient:on']);
+	type RainMessage = FcmMessage & { data: { kind?: string; at?: string } };
+	const rain = async () =>
+		((await messages(request, token)) as RainMessage[]).filter((m) => m.data.tag === 'rain-soon');
+	expect(await rain()).toHaveLength(0);
+
+	const sql = postgres(DATABASE_URL, { max: 1 });
+	try {
+		const [{ id }] = await sql`select id from app_devices where fcm_token = ${token}`;
+		const dryForAWhile = () =>
+			sql`update alert_rules set dry_since = now() - interval '40 minutes', read_at = now() where device_id = ${id}`;
+		await dryForAWhile();
+		await expect.poll(async () => (await rain()).length, { timeout: 30_000 }).toBe(1);
+		const [told] = await rain();
+		expect(told.notification.title).toMatch(/^Pluie dans ([5-9]|10) min · Lorient$/);
+		expect(told.notification.body).toMatch(
+			/^Vers \d+ h( \d\d)?, jusqu'à 2,4 mm\/h dans les 60 min\. Calculé par Vigie d'après la prévision immédiate de Météo-France \(PIAF\), lecture de \d+ h( \d\d)?\.$/
+		);
+		expect(told.data).toMatchObject({ url: '/', tag: 'rain-soon', place: '47.75,-3.37', kind: 'rain_soon' });
+		expect(told.data.at).toMatch(/^\d{10}$/);
+		expect(told.android.notification.channel_id).toBe('vigie-alerts');
+
+		// The same shower is not told again, even after another dry spell written in the rules; Corte's unknown never is.
+		await dryForAWhile();
+		await new Promise((resolve) => setTimeout(resolve, 11_000));
+		expect(await rain()).toHaveLength(1);
+		const after = await view();
+		expect(after.history).toMatchObject([{ kind: 'rain_soon', place: 'Lorient', outcome: 'sent' }]);
+		expect(after.rules.find((r) => r.place.name === 'Corte')?.state).toBe('paused');
+		const [corteRule] = await sql`
+			select r.dry_since from alert_rules r join zones z on z.id = r.zone_id
+			where r.device_id = ${id} and z.name = 'Corte'`;
+		expect(corteRule.dry_since).toBeNull();
+
+		// No rule: nothing kept. Then the device goes.
+		expect(await (await put([])).json()).toEqual({ rules: [], history: [] });
+		expect(await sql`select 1 from alert_events where device_id = ${id}`).toHaveLength(0);
+		expect((await request.delete(device, { headers: auth(secret) })).status()).toBe(200);
+	} finally {
+		await sql.end();
+	}
+});
+
 // The app linked to an account by a code (/account/app/link): the app asks a code with its token, the person enters
 // it on the account page (the app opens it with the code after `#link=`), the app picks up its secret once, reads the
 // account's name and zones, gets a test through FCM, gives a new token and unlinks itself.
