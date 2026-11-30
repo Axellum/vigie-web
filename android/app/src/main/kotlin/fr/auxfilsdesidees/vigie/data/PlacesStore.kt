@@ -56,9 +56,32 @@ data class Choices(val places: List<FollowedPlace>, val current: Int, val travel
   /** The bell of the place at [index]: the lowest level it rings for, null for none. */
   fun bell(index: Int, bell: Bell?): Choices = copy(places = places.mapIndexed { k, f -> if (k == index) f.copy(bell = bell) else f })
 
-  /** The places with a bell, the ones the server is told about. */
+  /** The places with a bell. */
   val belled: List<FollowedPlace>
     get() = places.filter { it.bell != null }
+
+  /**
+   * The rain alert of the place at [index] (null: none). The place « Ici » takes none: it follows the phone, which Vigie
+   * does not follow for the rain; the place must be saved first.
+   */
+  fun rain(index: Int, alert: RainAlert?): Choices {
+    val f = places.getOrNull(index) ?: return this
+    if (f.place.here && alert != null) return this
+    val next = alert?.copy(leadMinutes = RainAlert.lead(alert.leadMinutes))
+    return copy(places = places.mapIndexed { k, p -> if (k == index) p.copy(rain = next) else p })
+  }
+
+  /** The places with a rain alert, switched on or not: the list of « Mes alertes ». */
+  val alerted: List<FollowedPlace>
+    get() = places.filter { it.rain != null }
+
+  /** The places whose rain alert is on: the server watches their rain. */
+  val rainy: List<FollowedPlace>
+    get() = places.filter { it.rain?.on == true && !it.place.here }
+
+  /** The places the server is told about: those with a bell or a rain alert on, in their order. */
+  val sent: List<FollowedPlace>
+    get() = places.filter { it.bell != null || (it.rain?.on == true && !it.place.here) }
 
   /** Where the place « Ici » is in the list; -1 without one. */
   val hereIndex: Int
@@ -111,7 +134,8 @@ data class Choices(val places: List<FollowedPlace>, val current: Int, val travel
     if (hereIndex >= 0) return this
     val index = places.indexOfFirst { it.place.name in names || it.place.name.isBlank() }
     if (index < 0) return this
-    return copy(places = places.mapIndexed { k, f -> if (k == index) f.copy(place = f.place.copy(name = "", region = null, here = true)) else f })
+    // A place that follows the phone has no rain alert.
+    return copy(places = places.mapIndexed { k, f -> if (k == index) f.copy(place = f.place.copy(name = "", region = null, here = true), rain = null) else f })
   }
 
   /** A spot followed again is no longer parked. */
@@ -162,6 +186,15 @@ class PlacesStore(private val kv: KeyValue) {
                     f.bell?.let { put("bell", it.name) }
                     if (f.place.here) put("here", true)
                     if (f.parked.isNotEmpty()) put("parked", JsonArray(f.parked.map(::JsonPrimitive)))
+                    f.rain?.let { r ->
+                      put(
+                        "rain",
+                        buildJsonObject {
+                          put("lead", r.leadMinutes)
+                          if (!r.on) put("on", false)
+                        },
+                      )
+                    }
                   }
                 )
               }
@@ -226,7 +259,11 @@ class PlacesStore(private val kv: KeyValue) {
             val here = !hereSeen && (o["here"] as? JsonPrimitive)?.booleanOrNull == true
             if (here) hereSeen = true
             val parked = (o["parked"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-            FollowedPlace(Place(name, lat, lon, region, here), spots, bell, parked)
+            val rain =
+              (o["rain"] as? JsonObject)
+                ?.takeIf { !here }
+                ?.let { r -> RainAlert(RainAlert.lead((r["lead"] as? JsonPrimitive)?.intOrNull), (r["on"] as? JsonPrimitive)?.booleanOrNull != false) }
+            FollowedPlace(Place(name, lat, lon, region, here), spots, bell, parked, rain)
           }
         val current = root["current"]?.jsonPrimitive?.intOrNull ?: 0
         val travel = if (hereSeen) travel(root["travel"] as? JsonObject) else Travel.NONE

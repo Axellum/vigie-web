@@ -6,6 +6,8 @@
 //
 // What the server keeps is the least that works: the token (to send), each place's name, its point to about 1 km
 // (two decimals), its radius and its lowest level, and 30 days of what the places matched. No account, no address.
+// A place may also be sent with no official warning (`minLevel: 'NONE'`, a bell on « jamais »): a zone with no kind of
+// alert, which matches nothing in notify.ts, kept only for its alerts on criteria (the rain soon, rainAlerts.ts).
 // A device the app has not shown for 60 days is forgotten with its places (cleanUp).
 import { randomUUID } from 'node:crypto';
 import type { Lang } from '#lib/i18n.js';
@@ -38,13 +40,13 @@ export class AppDeviceError extends Error {
 	}
 }
 
-/** A place as the app sends it, checked. */
+/** A place as the app sends it, checked. `NONE`: no official warning, only its alerts on criteria. */
 export interface AppPlace {
 	name: string;
 	lat: number;
 	lon: number;
 	radiusKm: number;
-	minLevel: Level;
+	minLevel: Level | 'NONE';
 }
 
 /** What the app sends when it registers or changes something. */
@@ -84,8 +86,9 @@ function parsePlace(value: unknown): AppPlace | null {
 	const minLevel = o.minLevel === undefined ? 'YELLOW' : o.minLevel;
 	if (!name || lat == null || lon == null) return null;
 	if (typeof radiusKm !== 'number' || !ZONE_RADII_KM.includes(radiusKm)) return null;
-	if (typeof minLevel !== 'string' || !(MIN_LEVELS as string[]).includes(minLevel)) return null;
-	return { name, lat, lon, radiusKm, minLevel: minLevel as Level };
+	if (typeof minLevel !== 'string' || !(minLevel === 'NONE' || (MIN_LEVELS as string[]).includes(minLevel)))
+		return null;
+	return { name, lat, lon, radiusKm, minLevel: minLevel as Level | 'NONE' };
 }
 
 /** The app's JSON, checked: the first problem otherwise. Two places at the same point and radius are one. */
@@ -124,13 +127,22 @@ export async function deviceBySecret(sql: Query, secret: string): Promise<{ id: 
 	return row ?? null;
 }
 
+/** The level a zone of a device keeps, and its kinds: none for a place without official warning. */
+const levelOf = (p: AppPlace): Level => (p.minLevel === 'NONE' ? 'YELLOW' : p.minLevel);
+const kindsOf = (p: AppPlace): string[] => (p.minLevel === 'NONE' ? [] : PLACE_KINDS);
+
 /** Makes the device's zones be its places: a place kept as it was keeps its zone (its baseline and history),
  *  one that moved, changed radius or level is a new zone (compared again without notifying), one that went goes. */
 async function syncPlaces(tx: Query, deviceId: string, places: AppPlace[]): Promise<void> {
-	const zones = await tx<{ id: string; lat: number; lon: number; radius_km: number; min_level: Level }[]>`
-		select id, lat, lon, radius_km, min_level from zones where device_id = ${deviceId}`;
+	const zones = await tx<
+		{ id: string; lat: number; lon: number; radius_km: number; min_level: Level; kinds: string[] }[]
+	>`select id, lat, lon, radius_km, min_level, kinds from zones where device_id = ${deviceId}`;
 	const same = (z: (typeof zones)[number], p: AppPlace) =>
-		z.lat === p.lat && z.lon === p.lon && z.radius_km === p.radiusKm && z.min_level === p.minLevel;
+		z.lat === p.lat &&
+		z.lon === p.lon &&
+		z.radius_km === p.radiusKm &&
+		z.min_level === levelOf(p) &&
+		(z.kinds.length === 0) === (p.minLevel === 'NONE');
 	const kept = new Set<string>();
 	const made: { id: string; lat: number; lon: number }[] = [];
 	for (const p of places) {
@@ -147,7 +159,7 @@ async function syncPlaces(tx: Query, deviceId: string, places: AppPlace[]): Prom
 			`insert into zones (id, device_id, name, kind, min_level, kinds, lat, lon, radius_km, geom)
 			values ($1, $2, $3, 'circle', $4, $5, $6::float8, $7::float8, $8::int,
 				ST_Buffer(ST_SetSRID(ST_MakePoint($7::float8, $6::float8), 4326)::geography, $8::int * 1000.0)::geography(Polygon, 4326))`,
-			[id, deviceId, p.name, p.minLevel, PLACE_KINDS, p.lat, p.lon, p.radiusKm]
+			[id, deviceId, p.name, levelOf(p), kindsOf(p), p.lat, p.lon, p.radiusKm]
 		);
 	}
 	const gone = zones.filter((z) => !kept.has(z.id));
@@ -207,14 +219,15 @@ export async function removeAppDevice(sql: Sql, secret: string): Promise<boolean
 
 /** The device's places as the server keeps them, for the app to check and for the tests. */
 export async function listAppPlaces(sql: Query, deviceId: string): Promise<AppPlace[]> {
-	const rows = await sql<{ name: string; lat: number; lon: number; radius_km: number; min_level: Level }[]>`
-		select name, lat, lon, radius_km, min_level from zones where device_id = ${deviceId} order by name`;
+	const rows = await sql<
+		{ name: string; lat: number; lon: number; radius_km: number; min_level: Level; kinds: string[] }[]
+	>`select name, lat, lon, radius_km, min_level, kinds from zones where device_id = ${deviceId} order by name`;
 	return rows.map((r) => ({
 		name: r.name,
 		lat: r.lat,
 		lon: r.lon,
 		radiusKm: r.radius_km,
-		minLevel: r.min_level
+		minLevel: r.kinds.length ? r.min_level : 'NONE'
 	}));
 }
 

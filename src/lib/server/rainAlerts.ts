@@ -8,7 +8,8 @@
 // - One notification per shower: a rain that starts after at least 30 minutes with no rain in sight; a forecast that moves is
 //   the same shower.
 // - One notification per owner and run, naming its places; `RAIN_ALERTS_PER_DAY` at most in 24 hours.
-// - Quiet hours, as the bells: nothing is sent from 22:00 to 07:00 when the owner asked for them (a rain is never red).
+// - Quiet hours: nothing is sent from 22:00 to 07:00 when the account asked for them (a rain is never red), and always to a
+//   device of the app, which has no such choice (its bells' official warnings still come at night).
 // - The words say that Vigie calculated it, from which source, and when the source was read.
 // - Only the places saved by the app or the account are watched: the server never asks a phone where it is.
 // Everything is free while the app is tested; the subscription (lot 7) will be checked here, on the server.
@@ -148,7 +149,7 @@ export async function runRainAlerts(
 		const rules = await tx<RuleRow[]>`
 			select r.id, r.user_id, r.device_id, r.lead_minutes, r.dry_since, r.last_event_utc, r.read_at,
 				z.name, z.lat, z.lon,
-				coalesce(u.lang, d.lang) as lang, coalesce(u.quiet_hours, d.quiet_hours) as quiet_hours,
+				coalesce(u.lang, d.lang) as lang, coalesce(u.quiet_hours, true) as quiet_hours,
 				coalesce(u.time_zone, d.time_zone) as time_zone
 			from alert_rules r
 			join zones z on z.id = r.zone_id

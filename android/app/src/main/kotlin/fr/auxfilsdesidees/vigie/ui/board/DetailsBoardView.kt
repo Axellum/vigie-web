@@ -88,10 +88,11 @@ fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
  * The Details page of the Home Assistant card, drawn natively in its narrow layout (one column): the rain until noon in a few
  * periods, the hour to come by 5 minutes, AROME-PI by quarter hour (gusts, precipitation, hail, visibility), the next 48
  * hours, the chances of the ensembles, and who the values are from. The logic is `DetailsBoard`'s; the sizes are the card's
- * px in dp, the texts keep their size whatever the phone's font scale (as `HomeBoardView`).
+ * px in dp, the texts keep their size whatever the phone's font scale (as `HomeBoardView`). [rainAlert]: the app's button of
+ * a rain alert (D2, « Me prévenir avant la pluie »), under the rain until noon and the hour by 5 minutes; none in the card.
  */
 @Composable
-fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier) {
+fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, rainAlert: (@Composable () -> Unit)? = null) {
   val pal = BoardPalette.Dark
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
@@ -99,6 +100,7 @@ fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier) {
       Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         DetailsBoard.chips(p, now)?.let { ChipsBlock(it, pal) }
         DetailsBoard.minutes(p, now)?.let { MinutesBlock(it, w, pal) }
+        rainAlert?.invoke()
         DetailsBoard.quarter(p, now, w)?.let { QuarterBlock(it, w, pal) }
         DetailsBoard.hours48(p, now, w)?.let { Hours48Block(it, w, pal) }
         DetailsBoard.chances(p, now, w)?.let { ChancesBlock(it, pal) }

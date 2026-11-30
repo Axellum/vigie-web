@@ -126,6 +126,24 @@ describe('what the app sends', () => {
 		expect(device([], { timeZone: 'Mars/Olympus' }).timeZone).toBeNull();
 	});
 
+	it('takes a place without official warning, for its alerts on criteria: a zone of no kind, matched by nothing', async () => {
+		expect(device([{ ...lorient, minLevel: 'NONE' }]).places[0].minLevel).toBe('NONE');
+		const secret = await registerAppDevice(sql, device([{ ...lorient, minLevel: 'NONE' }]), 100);
+		const id = await idOf(secret);
+		const [zone] = await sql<
+			{ kinds: string[]; min_level: string }[]
+		>`select kinds, min_level from zones where device_id = ${id}`;
+		expect(zone.kinds).toEqual([]);
+		expect(await listAppPlaces(sql, id)).toEqual([
+			{ name: 'Lorient', lat: 47.75, lon: -3.37, radiusKm: 10, minLevel: 'NONE' }
+		]);
+		// The same place with a bell is another zone, with the kinds of the bells.
+		await updateAppDevice(sql, secret, device([lorient]));
+		const [belled] = await sql<{ kinds: string[] }[]>`select kinds from zones where device_id = ${id}`;
+		expect(belled.kinds.length).toBeGreaterThan(0);
+		await removeAppDevice(sql, secret);
+	});
+
 	it('names the device by a bearer secret of 43 characters, and nothing else', () => {
 		const secret = 'a'.repeat(43);
 		expect(bearer(`Bearer ${secret}`)).toBe(secret);

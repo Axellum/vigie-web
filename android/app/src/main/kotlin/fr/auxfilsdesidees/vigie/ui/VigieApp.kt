@@ -41,6 +41,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -69,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.TravelCard
+import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.board.BoardPages
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoardView
@@ -93,10 +96,21 @@ private enum class Tab(@StringRes val label: Int) {
  * The tabs switch instantly (no animation, by taste). No place followed yet: the first-launch steps instead. Accueil and
  * Détails swipe between the followed places; Heures and Mer show the place shown last (their frise and cards keep the finger).
  * The gear and « Choisir des spots » open [onSettings]; the warning banner and the warning mark of the head open [onWarnings];
- * the map button of the head, beside the gear, opens the sea map ([onMap]).
+ * the map button of the head, beside the gear, opens the sea map ([onMap]). The bell of the head opens « Mes alertes »
+ * ([onAlerts]); the rain of a place has its button on the rain tile and in the Détails, which opens the sheet of its rain
+ * alert. A rain notification touched shows the Détails of its place ([HomeViewModel.detailsAsked]). A build without a
+ * Firebase config (the CI's) has neither bell nor rain alert.
  */
 @Composable
-fun VigieApp(viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, onSettings: () -> Unit, onWarnings: () -> Unit, onMap: () -> Unit) {
+fun VigieApp(
+  viewModel: HomeViewModel,
+  sea: SeaViewModel,
+  nearby: NearbyViewModel,
+  onSettings: () -> Unit,
+  onWarnings: () -> Unit,
+  onMap: () -> Unit,
+  onAlerts: () -> Unit = {},
+) {
   val app by viewModel.app.collectAsStateWithLifecycle()
   if (app.firstLaunch) {
     FirstLaunch(viewModel)
@@ -105,8 +119,32 @@ fun VigieApp(viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewMode
   var shown by rememberSaveable { mutableIntStateOf(0) }
   val tab = Tab.entries[shown]
   val onTab = { t: Tab -> shown = t.ordinal }
-  CompositionLocalProvider(LocalOpenMap provides onMap) { Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings) }
+  val details by viewModel.detailsAsked.collectAsStateWithLifecycle()
+  LaunchedEffect(details) {
+    if (details) {
+      shown = Tab.Details.ordinal
+      viewModel.detailsShown()
+    }
+  }
+  val context = LocalContext.current
+  val canNotify = remember { VigieNotifications.available(context) }
+  var rainSheet by remember { mutableStateOf<RainAsk?>(null) }
+  val bell = if (canNotify) HeadBellLink(app.choices.rainy.size, onAlerts) else null
+  val openRain: ((String) -> Unit)? = if (canNotify) ({ key -> rainSheet = RainAsk.Of(key) }) else null
+  CompositionLocalProvider(LocalOpenMap provides onMap, LocalHeadBell provides bell, LocalOpenRain provides openRain) {
+    Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
+  }
+  rainSheet?.let { RainAlertSheet(viewModel, it) { rainSheet = null } }
 }
+
+/** The bell of the head of the card: how many rain alerts are on, and « Mes alertes ». */
+private class HeadBellLink(val on: Int, val open: () -> Unit)
+
+/** The bell of the head, on every tab; null without notifications. */
+private val LocalHeadBell = staticCompositionLocalOf<HeadBellLink?> { null }
+
+/** Opens the sheet of the rain alert of a place (its key); null without notifications. */
+private val LocalOpenRain = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /** The map button of the head of the card, on every tab: given once here rather than through every page. */
 private val LocalOpenMap = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -162,7 +200,7 @@ private fun HomePager(app: AppState, viewModel: HomeViewModel, nearby: NearbyVie
         val journey: (@Composable () -> Unit)? =
           if (f.place.here && travel.card != TravelCard.NONE && tab == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel) }) else null
         // The warnings open for the place shown: its page is the current place once settled, select it anyway.
-        HomeTab(it, Dots(page, places.size), tab, onTab, onSettings, journey) {
+        HomeTab(it, f, Dots(page, places.size), tab, onTab, onSettings, journey) {
           viewModel.select(page)
           onWarnings()
         }
@@ -317,6 +355,10 @@ private fun CardHead(
         }
         Spacer(Modifier.width(6.dp))
         VigilMark(vigil, onWarnings)
+        LocalHeadBell.current?.let { b ->
+          Spacer(Modifier.width(6.dp))
+          HeadBell(b.on, b.open)
+        }
         LocalOpenMap.current?.let { onMap ->
           Spacer(Modifier.width(6.dp))
           Box(
@@ -395,11 +437,13 @@ internal fun Credits(text: String) {
  * now, the rain of the hour, the season, the next 24 hours and the days; the rain until noon, by 5 and 15 minutes, 48 hours
  * and the chances of the ensembles. As in the card, the rain tile opens the Détails; no swipe between the two (a swipe changes
  * the place). The clock is the phone's: a copy read without network shows its hours from now on. [journey] is the card of a
- * journey of « Ici » ([TravelCardView]), above the board.
+ * journey of « Ici » ([TravelCardView]), above the board. The rain of [place] has the button of its rain alert, on the rain
+ * tile (D1) and under the rain of the Détails (D2).
  */
 @Composable
 private fun HomeTab(
   state: HomeState.Ready,
+  place: FollowedPlace,
   dots: Dots,
   tab: Tab,
   onTab: (Tab) -> Unit,
@@ -412,9 +456,15 @@ private fun HomeTab(
   val vigil = Vigil.view(snap.vigilances, p.serverUtc)
   val now = System.currentTimeMillis() / 1000
   val hasDetails = DetailsBoard.available(p, now)
+  val openRain = LocalOpenRain.current
+  // The alert switched on: « Prévenu · 15 min »; off or none: « Me prévenir ».
+  val lead = place.rain?.takeIf { it.on }?.leadMinutes
+  val pill: (@Composable () -> Unit)? = openRain?.let { open -> { RainPill(lead) { open(place.key) } } }
+  val button: (@Composable () -> Unit)? = openRain?.let { open -> { RainButton(lead) { open(place.key) } } }
   CardHead(state, tab, onTab, dots, onSettings, onWarnings) {
     journey?.invoke()
-    if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now) else HomeBoardView(p, now, onRain = if (hasDetails) ({ onTab(Tab.Details) }) else null)
+    if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now, rainAlert = button)
+    else HomeBoardView(p, now, onRain = if (hasDetails) ({ onTab(Tab.Details) }) else null, rainAlert = pill)
   }
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
   if (vigil.live.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(vigil.live)))

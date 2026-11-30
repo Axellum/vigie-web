@@ -20,6 +20,7 @@ import fr.auxfilsdesidees.vigie.data.PointGate
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
+import fr.auxfilsdesidees.vigie.ui.AlertsScreen
 import fr.auxfilsdesidees.vigie.ui.BellLink
 import fr.auxfilsdesidees.vigie.ui.HomeViewModel
 import fr.auxfilsdesidees.vigie.ui.Locator
@@ -35,12 +36,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * Four destinations: the tabs ([Main]), the page « Mes lieux et mes spots » ([Settings]), the official warnings of the
- * place shown ([WarningsPage]) and the sea map ([MapPage]), which opens on the place shown. One view model for all, held by the activity, so a choice made in the settings is
+ * Five destinations: the tabs ([Main]), the page « Mes lieux et mes spots » ([Settings]), the official warnings of the
+ * place shown ([WarningsPage]), the sea map ([MapPage]), which opens on the place shown, and « Mes alertes » ([AlertsPage]). One view model for all, held by the activity, so a choice made in the settings is
  * on the tabs when the user comes back. Instant, by taste.
  *
  * [placeAsked] is the place a widget or a notification was touched for: the tabs come back and show it (with its warnings
- * for a notification), then it is cleared. Each time the app comes to the front, the place « Ici » goes where the phone is
+ * for a bell's notification, its Détails for a rain notification), then it is cleared. Each time the app comes to the front, the place « Ici » goes where the phone is
  * (with the permission already given: it is never asked here).
  */
 @Composable
@@ -52,7 +53,7 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
       AppData.places(context),
       // The widgets show what the app reads: a new read or a place removed redraws them.
       onChange = { WidgetRefresh.redraw(context) },
-      bellLink = BellLink({ PhoneBells.run(context) }, { PhoneBells.test(context) }),
+      bellLink = BellLink({ PhoneBells.run(context) }, { PhoneBells.test(context) }, { PhoneBells.alerts(context) }),
       phone = { if (Locator.granted(context)) Locator.locate(context)?.let { it.latitude to it.longitude } else null },
     )
   }
@@ -85,6 +86,7 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
     viewModel.show(place.key)
     while (backStack.size > 1) backStack.removeLastOrNull()
     if (place.warnings) backStack.add(WarningsPage)
+    if (place.rain) viewModel.askDetails()
     placeAsked.value = null
   }
 
@@ -104,11 +106,13 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
             onSettings = { backStack.add(Settings) },
             onWarnings = { backStack.add(WarningsPage) },
             onMap = { backStack.add(MapPage) },
+            onAlerts = { backStack.add(AlertsPage) },
           )
         }
         entry<Settings> { SettingsScreen(viewModel) { backStack.removeLastOrNull() } }
         entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
         entry<MapPage> { SeaMapScreen(seaMap, viewModel) { backStack.removeLastOrNull() } }
+        entry<AlertsPage> { AlertsScreen(viewModel) { backStack.removeLastOrNull() } }
       },
   )
 }

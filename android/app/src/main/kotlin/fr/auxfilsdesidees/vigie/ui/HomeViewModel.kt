@@ -12,11 +12,14 @@ import fr.auxfilsdesidees.vigie.data.Geo
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.PlacesStore
+import fr.auxfilsdesidees.vigie.data.RainAlert
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.Travel
 import fr.auxfilsdesidees.vigie.data.VigieRepository
+import fr.auxfilsdesidees.vigie.notify.AlertList
 import fr.auxfilsdesidees.vigie.notify.BellState
+import fr.auxfilsdesidees.vigie.notify.RainSync
 import java.io.IOException
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
@@ -79,11 +82,26 @@ sealed interface TestNote {
   data class Failed(val message: String) : TestNote
 }
 
-/** The bells seen from the page of the places: [state] after the last sync (null before the first one). */
-data class BellsUi(val state: BellState? = null, val busy: Boolean = false, val testing: Boolean = false, val test: TestNote? = null)
+/**
+ * The bells seen from the page of the places, and the rain alerts from « Mes alertes »: [state] after the last sync (null
+ * before the first one); [alerts], the server's rules and what they told, as last read; [rainError], why the rain alerts
+ * could not be told or read.
+ */
+data class BellsUi(
+  val state: BellState? = null,
+  val busy: Boolean = false,
+  val testing: Boolean = false,
+  val test: TestNote? = null,
+  val alerts: AlertList? = null,
+  val rainError: String? = null,
+)
 
 /** The bells' server seen from the view model: [fr.auxfilsdesidees.vigie.notify.PhoneBells] in the app, a fake in the tests. */
-class BellLink(val sync: suspend () -> BellState, val test: suspend () -> Result<Int?>) {
+class BellLink(
+  val sync: suspend () -> BellState,
+  val test: suspend () -> Result<Int?>,
+  val alerts: suspend () -> Result<AlertList?> = { Result.success(null) },
+) {
   companion object {
     val NONE = BellLink({ BellState.Off }, { Result.success(null) })
   }
@@ -327,7 +345,7 @@ class HomeViewModel(
       tell()
     }
     next.currentPlace?.let { if (it.key !in _app.value.states) load(it) }
-    if (gone.bell != null) syncBells()
+    if (gone.told()) syncBells()
   }
 
   fun follow(spot: String) = changeSpots { c, i -> c.follow(i, spot) }
@@ -397,7 +415,7 @@ class HomeViewModel(
     save(u.before)
     val back = u.before.places.firstOrNull { it.key == u.place } ?: return true
     load(back)
-    if (back.bell != null) syncBells()
+    if (back.told()) syncBells()
     return true
   }
 
@@ -472,6 +490,71 @@ class HomeViewModel(
     if (_bells.value.state == null && _app.value.choices.belled.isNotEmpty()) syncBells()
   }
 
+  // -------------------------------------------------------------------------------------------------- the rain alerts
+
+  /** The rain alert of the place [key] (null: none), then the server is told. The place « Ici » takes none. */
+  fun setRain(key: String, alert: RainAlert?) {
+    val choices = _app.value.choices
+    val index = choices.places.indexOfFirst { it.key == key }
+    if (index < 0) return
+    val next = choices.rain(index, alert)
+    if (next == choices) return
+    save(next)
+    syncBells()
+  }
+
+  /**
+   * « Enregistrer ce lieu pour être prévenu de la pluie »: the point of « Ici » now, under the name of its town, becomes a
+   * place of its own (with the same spots), shown. Its key; null while « Ici » has no town yet (nothing to name it by).
+   * A place already saved there is the one given.
+   */
+  fun saveHere(): String? {
+    val here = _app.value.choices.herePlace ?: return null
+    if (here.place.name.isBlank()) return null
+    val place = here.place.copy(here = false)
+    _app.value.choices.places.firstOrNull { !it.place.here && it.key == place.pointKey }?.let { return it.key }
+    return if (addPlace(place, here.spots)) place.pointKey else null
+  }
+
+  /** « Mes alertes » opens: the server is asked what its rules see now and what they told, when there are any. */
+  fun openAlerts() {
+    val choices = _app.value.choices
+    if (choices.alerted.isEmpty()) return
+    viewModelScope.launch {
+      val result =
+        try {
+          bellTalk.withLock { bellLink.alerts() }
+        } catch (err: CancellationException) {
+          throw err
+        } catch (err: Exception) {
+          Result.failure(err)
+        }
+      result.fold(
+        { list ->
+          // The server keeps none while some are on: it forgot the phone, or never got them; they are sent again.
+          if (list == null || (list.rules.isEmpty() && _app.value.choices.rainy.isNotEmpty())) syncBells()
+          else _bells.update { it.copy(alerts = list, rainError = null) }
+        },
+        { err -> _bells.update { it.copy(rainError = err.message ?: describe(err as? Exception ?: IOException())) } },
+      )
+    }
+  }
+
+  // ------------------------------------------------------------------------------------- a notification of rain touched
+
+  private val _details = MutableStateFlow(false)
+
+  /** A rain notification was touched: the tabs show the Détails of its place (its rain), once. */
+  val detailsAsked: StateFlow<Boolean> = _details.asStateFlow()
+
+  fun askDetails() {
+    _details.value = true
+  }
+
+  fun detailsShown() {
+    _details.value = false
+  }
+
   /** Tells the server the bells of now; a failure is tried again in the background by [BellLink.sync]. */
   fun syncBells() {
     syncsWaiting++
@@ -487,7 +570,25 @@ class HomeViewModel(
         } finally {
           syncsWaiting--
         }
-      _bells.update { it.copy(state = state, busy = syncsWaiting > 0) }
+      _bells.update {
+        val rain = (state as? BellState.On)?.rain
+        it.copy(
+          state = state,
+          busy = syncsWaiting > 0,
+          alerts =
+            when {
+              rain is RainSync.Told -> rain.list
+              state == BellState.Off || rain == RainSync.None -> null
+              else -> it.alerts
+            },
+          rainError =
+            when {
+              rain is RainSync.Failed -> rain.message
+              state is BellState.Failed && _app.value.choices.rainy.isNotEmpty() -> state.message
+              else -> null
+            },
+        )
+      }
     }
   }
 
@@ -582,3 +683,6 @@ class HomeViewModel(
     const val KEEP_SHOWN_KM = 5.0
   }
 }
+
+/** Whether the server is told about [this] place: it has a bell, or a rain alert switched on. */
+private fun FollowedPlace.told(): Boolean = bell != null || (rain?.on == true && !place.here)

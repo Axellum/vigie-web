@@ -23,9 +23,9 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 
 /**
- * The bells on the phone: the sync with the server ([BellSync]) over the app's preferences, run at once by the page of
- * the places and again by WorkManager when it failed, when Firebase gives a new token, and once a day while a bell is on
- * (the server forgets a phone it has not heard of for 60 days).
+ * The bells and the rain alerts on the phone: the sync with the server ([BellSync]) over the app's preferences, run at
+ * once by the page of the places or « Mes alertes » and again by WorkManager when it failed, when Firebase gives a new
+ * token, and once a day while a bell or an alert is on (the server forgets a phone it has not heard of for 60 days).
  */
 object PhoneBells {
   private const val PREFS = "notifications"
@@ -58,10 +58,10 @@ object PhoneBells {
   suspend fun run(context: Context, retry: Boolean = true): BellState {
     val choices = AppData.places(context).load()
     // The categories exist before the first message: Android files a message of an unknown category elsewhere.
-    if (choices.belled.isNotEmpty() && VigieNotifications.available(context)) VigieNotifications.makeChannels(context)
+    if (choices.sent.isNotEmpty() && VigieNotifications.available(context)) VigieNotifications.makeChannels(context)
     val state =
       try {
-        if (choices.belled.isNotEmpty() && !VigieNotifications.available(context)) BellState.Failed(NO_FIREBASE)
+        if (choices.sent.isNotEmpty() && !VigieNotifications.available(context)) BellState.Failed(NO_FIREBASE)
         else sync(context).sync(choices, TimeZone.getDefault().id)
       } catch (err: CancellationException) {
         throw err
@@ -71,11 +71,25 @@ object PhoneBells {
     val work = WorkManager.getInstance(context)
     when (state) {
       is BellState.Failed -> if (retry && state.message != NO_FIREBASE) later(context)
-      is BellState.On -> work.enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, daily())
+      is BellState.On -> {
+        work.enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, daily())
+        // Rain alerts that did not go for a passing reason go again soon; a server that does not take them, tomorrow.
+        if (retry && (state.rain as? RainSync.Failed)?.later == true) later(context)
+      }
       BellState.Off -> work.cancelUniqueWork(DAILY)
     }
     return state
   }
+
+  /** The rain alerts and what they told, for « Mes alertes »: null when the server keeps none of this phone. */
+  suspend fun alerts(context: Context): Result<AlertList?> =
+    try {
+      Result.success(sync(context).alerts())
+    } catch (err: CancellationException) {
+      throw err
+    } catch (err: Exception) {
+      Result.failure(IOException(if (err is ApiException && err.status == 404) BellSync.NOT_YET else describe(err)))
+    }
 
   /** A test notification: how many were sent, or why not. */
   suspend fun test(context: Context): Result<Int?> =
@@ -119,11 +133,11 @@ object PhoneBells {
 
 /** The background sync of the bells: tried again (with growing pauses) while it fails. */
 class BellWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-  override suspend fun doWork(): Result =
-    when (PhoneBells.run(applicationContext, retry = false)) {
-      is BellState.Failed -> if (runAttemptCount < MAX_TRIES) Result.retry() else Result.failure()
-      else -> Result.success()
-    }
+  override suspend fun doWork(): Result {
+    val state = PhoneBells.run(applicationContext, retry = false)
+    val failed = state is BellState.Failed || ((state as? BellState.On)?.rain as? RainSync.Failed)?.later == true
+    return if (!failed) Result.success() else if (runAttemptCount < MAX_TRIES) Result.retry() else Result.failure()
+  }
 
   private companion object {
     const val MAX_TRIES = 6
