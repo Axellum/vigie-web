@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -228,6 +229,12 @@ private const val NBSP = ' '
 private const val BELL_LINE = 28f
 
 /**
+ * A bell of G2: 40 dp of its line of 28, its touch a box of 48 by 48 dp centred on them (the size asked by the author, as the
+ * bells of the Mer tab), over the curve and the runs, which take no touch.
+ */
+private val BellTouch = Modifier.size(40.dp, BELL_LINE.dp).wrapContentSize(unbounded = true).size(48.dp)
+
+/**
  * AROME-PI by quarter hour. With [bells] (the app, G2): « rafales km/h » and its bell on a line over the curve, and the hail
  * and the visibility on a line under the runs, the hail's bell after its word, instead of the legend of the title.
  */
@@ -239,7 +246,7 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
     if (bells != null && q.gusts != null) {
       Row(Modifier.width(w.dp).height(BELL_LINE.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
         Text("rafales km/h", color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium, maxLines = 1)
-        BoardBell(bells.gusts, if (bells.gusts) "Rafales : alerte réglée" else "Me prévenir des rafales", pal, Modifier.size(40.dp, BELL_LINE.dp), bells.onGusts)
+        BoardBell(bells.gusts, if (bells.gusts) "Rafales : alerte réglée" else "Me prévenir des rafales", pal, BellTouch, bells.onGusts)
       }
     }
     Box {
@@ -289,7 +296,7 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
         Row(Modifier.width(w.dp).height(BELL_LINE.dp).offset(y = 74.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
           Text(if (q.hail != null) "grêle$NBSP: " else "grêle", color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
           if (q.hail != null) Text(q.hail, color = if (q.hailSeen) pal.orange else pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Bold, maxLines = 1)
-          BoardBell(bells.hail, if (bells.hail) "Grêle : alerte réglée" else "Me prévenir de la grêle", pal, Modifier.size(40.dp, BELL_LINE.dp), bells.onHail)
+          BoardBell(bells.hail, if (bells.hail) "Grêle : alerte réglée" else "Me prévenir de la grêle", pal, BellTouch, bells.onHail)
           if (q.visibility != null) Text("· visibilité$NBSP: ${q.visibility}", color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
         }
       }
