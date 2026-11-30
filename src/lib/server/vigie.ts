@@ -48,6 +48,7 @@ import { BULLETIN_AT, sargassumFromApi, type SargassumResponse } from '#lib/sarg
 import { spotStationFromApi, type SpotStationReading } from '#lib/stations.js';
 import { activitiesFromApi, buoysFromApi, type ActivitiesForecast, type SurfBuoys } from '#lib/activities.js';
 import { seaOverviewFromApi, type SeaOverview } from '#lib/sea/overview.js';
+import { snowAnswerFromApi, type SnowAnswer } from '#lib/spotAlerts.js';
 import { seaBuoysFromApi, type SeaBuoys } from '#lib/sea/buoys.js';
 import { windStationsFromApi, type WindPoint } from '#lib/wind.js';
 import { windFieldFromApi, type FieldLevelId, type WindField } from '#lib/windField.js';
@@ -186,7 +187,10 @@ export const TTL_S = {
 	observedRainTile: 86_400,
 	// The rain soon of the alerts (`/v1/rain/soon`, which the API answers `no-store`): its only reader is the loop of the alerts
 	// (rainAlerts.ts), every 5 minutes; kept a minute, so that two runs at the same moment share one request.
-	rainSoon: 60
+	rainSoon: 60,
+	// The fresh snow of the ski areas (`/v1/ski/snowfall`, read again by the API every hour): its only reader is the loop of the
+	// alerts on spots and ski areas (spotAlerts.ts), every 5 minutes.
+	skiSnowfall: 900
 } as const;
 
 const cache = new TtlCache();
@@ -554,6 +558,19 @@ export function getRainSoon(cells: { lat: number; lon: number }[]): Promise<Cach
 	return rainSoonCache.get(`rainSoon:${query}`, TTL_S.rainSoon * 1000, async () =>
 		rainSoonFromApi(await getJson(`/v1/rain/soon?${query}`, 30_000), cells.length)
 	);
+}
+
+/**
+ * The fresh snow of the next 48 hours at the top of every ski area, in one request (vigie-api `GET /v1/ski/snowfall`, ADR 0074
+ * of the API). Only the alerts read it (spotAlerts.ts). An area without a reading, or with an old one, must not be used for an
+ * alert.
+ */
+export function getSkiSnowfall(): Promise<Cached<SnowAnswer>> {
+	return cache.get('ski-snowfall', TTL_S.skiSnowfall * 1000, async () => {
+		const answer = snowAnswerFromApi(await getJson('/v1/ski/snowfall', 30_000));
+		if (!answer) throw new ApiError('Vigie API gave no snowfall for the ski areas', null);
+		return answer;
+	});
 }
 
 /**

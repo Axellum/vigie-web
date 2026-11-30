@@ -13,6 +13,7 @@ import tvPairing from './migrations/008_tv_pairing.sql?raw';
 import appDevices from './migrations/009_app_devices.sql?raw';
 import appLinks from './migrations/010_app_links.sql?raw';
 import alertRules from './migrations/011_alert_rules.sql?raw';
+import spotAlerts from './migrations/012_spot_alerts.sql?raw';
 
 const MIGRATIONS = [
 	{ id: '001_accounts', sql: accounts },
@@ -25,7 +26,8 @@ const MIGRATIONS = [
 	{ id: '008_tv_pairing', sql: tvPairing },
 	{ id: '009_app_devices', sql: appDevices },
 	{ id: '010_app_links', sql: appLinks },
-	{ id: '011_alert_rules', sql: alertRules }
+	{ id: '011_alert_rules', sql: alertRules },
+	{ id: '012_spot_alerts', sql: spotAlerts }
 ];
 
 export type Sql = postgres.Sql;

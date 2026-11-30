@@ -29,6 +29,8 @@ import {
 	type RainSoonStatus,
 	type ToldRain
 } from '#lib/rainSoon.js';
+import { ACTIVITY_IDS, type ActivityId } from '#lib/activities.js';
+import { DEFAULT_SNOW_CM, MAX_SNOW_AGE_S, SNOW_THRESHOLDS } from '#lib/spotAlerts.js';
 import { MAX_ZONES } from '#lib/zones.js';
 import { sendToDevice } from './appDevices';
 import type { Cached } from './cache';
@@ -269,79 +271,186 @@ export class RuleError extends Error {
 	}
 }
 
-/** A rule as the app sends it, checked: the place is one of the device's, named by its point. */
-export interface RuleInput {
-	kind: 'rain_soon';
+/** The rules on spots and ski areas a device may have, on top of one rain soon per place. */
+export const MAX_TARGET_RULES = 20;
+/** How long a rule may go unread before it shows paused: the rain is read every 5 minutes, the verdicts of the spots every 10,
+ *  the snow of the areas every hour by the API. */
+const PAUSED_AFTER_S: Record<string, number> = {
+	rain_soon: MAX_GAP_S,
+	activity_slot: 45 * 60,
+	fresh_snow: MAX_SNOW_AGE_S
+};
+
+/** A spot or a ski area of the API, as the app names it: its id, its name, its point (the spot's, never the person's). */
+export interface RuleTarget {
+	id: string;
+	name: string;
 	lat: number;
 	lon: number;
-	leadMinutes: number;
 }
 
-/** The app's JSON (`{ rules: [...] }`), checked; the first problem otherwise. Two rules of one kind at one point are one. */
-export function parseRules(body: unknown): RuleInput[] | RuleError {
-	const o = body && typeof body === 'object' ? (body as Record<string, unknown>) : null;
-	if (!o || !Array.isArray(o.rules)) return new RuleError('body');
-	if (o.rules.length > MAX_ZONES) return new RuleError('rules');
-	const rules: RuleInput[] = [];
-	for (const item of o.rules) {
-		const r = item && typeof item === 'object' ? (item as Record<string, unknown>) : null;
-		const lead = r?.leadMinutes === undefined ? DEFAULT_LEAD_MINUTES : r.leadMinutes;
+/** A rule as the app sends it, checked: the rain soon at one of the device's places (named by its point), the good slot of an
+ *  activity at a spot, or the fresh snow at the top of a ski area. */
+export type RuleInput =
+	| { kind: 'rain_soon'; lat: number; lon: number; leadMinutes: number }
+	| { kind: 'activity_slot'; target: RuleTarget; activity: ActivityId; evening: boolean; morning: boolean }
+	| { kind: 'fresh_snow'; target: RuleTarget; thresholdCm: number };
+
+const TARGET_ID = /^[a-z0-9][a-z0-9_-]{0,95}$/;
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f]/;
+const round4 = (v: number) => Math.round(v * 1e4) / 1e4;
+
+function parseTarget(v: unknown): RuleTarget | null {
+	const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
+	if (!o || typeof o.id !== 'string' || !TARGET_ID.test(o.id) || typeof o.name !== 'string') return null;
+	const name = o.name.trim();
+	if (!name || name.length > 80 || CONTROL.test(name)) return null;
+	const { lat, lon } = o;
+	if (typeof lat !== 'number' || typeof lon !== 'number' || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180))
+		return null;
+	return { id: o.id, name, lat: round4(lat), lon: round4(lon) };
+}
+
+function parseRule(r: Record<string, unknown> | null): RuleInput | null {
+	if (!r) return null;
+	if (r.kind === 'rain_soon') {
+		const lead = r.leadMinutes === undefined ? DEFAULT_LEAD_MINUTES : r.leadMinutes;
 		if (
-			!r ||
-			r.kind !== 'rain_soon' ||
 			typeof r.lat !== 'number' ||
 			typeof r.lon !== 'number' ||
 			!Number.isFinite(r.lat) ||
 			!Number.isFinite(r.lon) ||
 			!(LEAD_MINUTES as readonly unknown[]).includes(lead)
 		)
-			return new RuleError('rules');
+			return null;
 		const { lat, lon } = rainCell(r.lat, r.lon);
-		const rule: RuleInput = { kind: 'rain_soon', lat, lon, leadMinutes: lead as number };
-		const same = rules.findIndex((x) => x.kind === rule.kind && x.lat === lat && x.lon === lon);
+		return { kind: 'rain_soon', lat, lon, leadMinutes: lead as number };
+	}
+	const target = parseTarget(r.target);
+	if (!target) return null;
+	if (r.kind === 'activity_slot') {
+		const evening = r.evening === undefined ? true : r.evening;
+		const morning = r.morning === undefined ? true : r.morning;
+		if (
+			!ACTIVITY_IDS.includes(r.activity as ActivityId) ||
+			typeof evening !== 'boolean' ||
+			typeof morning !== 'boolean' ||
+			!(evening || morning)
+		)
+			return null;
+		return { kind: 'activity_slot', target, activity: r.activity as ActivityId, evening, morning };
+	}
+	if (r.kind === 'fresh_snow') {
+		const threshold = r.thresholdCm === undefined ? DEFAULT_SNOW_CM : r.thresholdCm;
+		if (!(SNOW_THRESHOLDS as readonly unknown[]).includes(threshold)) return null;
+		return { kind: 'fresh_snow', target, thresholdCm: threshold as number };
+	}
+	return null;
+}
+
+/** What makes two rules one: a kind at one place, spot or area (and activity). */
+function ruleKey(r: RuleInput): string {
+	if (r.kind === 'rain_soon') return `rain_soon:${r.lat},${r.lon}`;
+	return `${r.kind}:${r.target.id}:${r.kind === 'activity_slot' ? r.activity : ''}`;
+}
+
+/** The app's JSON (`{ rules: [...] }`), checked; the first problem otherwise. Two rules that are one: the last is kept. */
+export function parseRules(body: unknown): RuleInput[] | RuleError {
+	const o = body && typeof body === 'object' ? (body as Record<string, unknown>) : null;
+	if (!o || !Array.isArray(o.rules)) return new RuleError('body');
+	if (o.rules.length > MAX_ZONES + MAX_TARGET_RULES) return new RuleError('rules');
+	const rules: RuleInput[] = [];
+	for (const item of o.rules) {
+		const rule = parseRule(item && typeof item === 'object' ? (item as Record<string, unknown>) : null);
+		if (!rule) return new RuleError('rules');
+		const same = rules.findIndex((x) => ruleKey(x) === ruleKey(rule));
 		if (same >= 0) rules[same] = rule;
 		else rules.push(rule);
 	}
+	const rain = rules.filter((r) => r.kind === 'rain_soon').length;
+	if (rain > MAX_ZONES || rules.length - rain > MAX_TARGET_RULES) return new RuleError('rules');
 	return rules;
 }
 
 /**
  * Makes the device's rules be these: a rule kept keeps its state (what it was told), one that went goes with its history.
- * Throws RuleError('places') when a rule names no place of the device: the app sends its places first.
+ * Throws RuleError('places') when a rain soon names no place of the device: the app sends its places first.
  */
 export async function setDeviceRules(sql: Sql, deviceId: string, rules: RuleInput[]): Promise<void> {
 	await sql.begin(async (tx) => {
 		const zones = await tx<{ id: string; lat: number; lon: number }[]>`
 			select id, lat, lon from zones where device_id = ${deviceId} and lat is not null order by created_at, id`;
-		const existing = await tx<{ id: string; zone_id: string; kind: string }[]>`
-			select id, zone_id, kind from alert_rules where device_id = ${deviceId}`;
+		const existing = await tx<
+			{
+				id: string;
+				zone_id: string | null;
+				kind: string;
+				target_id: string | null;
+				activity: string | null;
+			}[]
+		>`select id, zone_id, kind, target_id, activity from alert_rules where device_id = ${deviceId}`;
 		const kept = new Set<string>();
 		for (const rule of rules) {
-			const zone = zones.find((z) => z.lat === rule.lat && z.lon === rule.lon);
-			if (!zone) throw new RuleError('places');
-			const old = existing.find((e) => e.zone_id === zone.id && e.kind === rule.kind);
+			if (rule.kind === 'rain_soon') {
+				const zone = zones.find((z) => z.lat === rule.lat && z.lon === rule.lon);
+				if (!zone) throw new RuleError('places');
+				const old = existing.find((e) => e.zone_id === zone.id && e.kind === rule.kind);
+				if (old) {
+					kept.add(old.id);
+					await tx`update alert_rules set lead_minutes = ${rule.leadMinutes} where id = ${old.id}`;
+					continue;
+				}
+				const id = randomUUID();
+				kept.add(id);
+				await tx`
+					insert into alert_rules (id, device_id, zone_id, kind, lead_minutes)
+					values (${id}, ${deviceId}, ${zone.id}, ${rule.kind}, ${rule.leadMinutes})
+					on conflict (zone_id, kind) do update set lead_minutes = excluded.lead_minutes`;
+				continue;
+			}
+			const activity = rule.kind === 'activity_slot' ? rule.activity : null;
+			const evening = rule.kind === 'activity_slot' ? rule.evening : null;
+			const morning = rule.kind === 'activity_slot' ? rule.morning : null;
+			const threshold = rule.kind === 'fresh_snow' ? rule.thresholdCm : null;
+			const { target } = rule;
+			const old = existing.find(
+				(e) => e.kind === rule.kind && e.target_id === target.id && e.activity === activity
+			);
 			if (old) {
 				kept.add(old.id);
-				await tx`update alert_rules set lead_minutes = ${rule.leadMinutes} where id = ${old.id}`;
+				await tx`
+					update alert_rules set target_name = ${target.name}, target_lat = ${target.lat}, target_lon = ${target.lon},
+						evening = ${evening}, morning = ${morning}, threshold_cm = ${threshold}
+					where id = ${old.id}`;
 				continue;
 			}
 			const id = randomUUID();
 			kept.add(id);
 			await tx`
-				insert into alert_rules (id, device_id, zone_id, kind, lead_minutes)
-				values (${id}, ${deviceId}, ${zone.id}, ${rule.kind}, ${rule.leadMinutes})
-				on conflict (zone_id, kind) do update set lead_minutes = excluded.lead_minutes`;
+				insert into alert_rules (id, device_id, kind, target_id, target_name, target_lat, target_lon, activity, evening,
+					morning, threshold_cm)
+				values (${id}, ${deviceId}, ${rule.kind}, ${target.id}, ${target.name}, ${target.lat}, ${target.lon}, ${activity},
+					${evening}, ${morning}, ${threshold})`;
 		}
 		const gone = existing.filter((e) => !kept.has(e.id)).map((e) => e.id);
 		if (gone.length) await tx`delete from alert_rules where id in ${tx(gone)}`;
 	});
 }
 
-/** A rule as the app shows it: `paused` when its place could not be read lately (never "no rain"). */
+/** A rule as the app shows it: `paused` when its place, spot or area could not be read lately (never "nothing to tell"). */
 export interface RuleView {
 	kind: string;
-	place: { name: string; lat: number; lon: number };
+	place: { name: string; lat: number | null; lon: number | null };
 	leadMinutes: number;
+	/** A spot or a ski area: the API's id; null for the rain soon of a place. */
+	target: string | null;
+	/** A slot: its activity and the rounds asked for (19:00 the evening before, 07:00 in the morning). */
+	activity: string | null;
+	evening: boolean | null;
+	morning: boolean | null;
+	/** Fresh snow: the cm in 48 hours it tells. */
+	thresholdCm: number | null;
 	state: 'waiting' | 'on' | 'paused' | 'outside';
 	checkedUtc: number | null;
 	/** The last reading that was 'ok': "paused, not read for 20 min". */
@@ -352,17 +461,30 @@ export interface RuleView {
 export interface EventView {
 	kind: string;
 	place: string;
+	/** The activity of a slot. */
+	activity: string | null;
+	/** The start of the rain, of the slot or of the snow told. */
 	eventUtc: number;
+	/** The end of the slot, or of the snow. */
+	endUtc: number | null;
+	/** The cm of snow told. */
+	amount: number | null;
 	toldUtc: number;
 	outcome: Outcome;
 	source: string | null;
 	readUtc: number | null;
 }
 
-function ruleState(status: RainSoonStatus | null, readAt: Date | null, now: Date): RuleView['state'] {
+function ruleState(
+	kind: string,
+	status: RainSoonStatus | null,
+	readAt: Date | null,
+	now: Date
+): RuleView['state'] {
 	if (status === null) return 'waiting';
 	if (status === 'outside') return 'outside';
-	if (status === 'unknown' || !readAt || now.getTime() - readAt.getTime() > MAX_GAP_S * 1000) return 'paused';
+	const after = PAUSED_AFTER_S[kind] ?? MAX_GAP_S;
+	if (status === 'unknown' || !readAt || now.getTime() - readAt.getTime() > after * 1000) return 'paused';
 	return 'on';
 }
 
@@ -376,39 +498,55 @@ export async function listDeviceRules(
 		{
 			kind: string;
 			name: string;
-			lat: number;
-			lon: number;
+			lat: number | null;
+			lon: number | null;
 			lead_minutes: number;
+			target_id: string | null;
+			activity: string | null;
+			evening: boolean | null;
+			morning: boolean | null;
+			threshold_cm: number | null;
 			status: RainSoonStatus | null;
 			checked_at: Date | null;
 			read_at: Date | null;
 			last_sent_at: Date | null;
 		}[]
 	>`
-		select r.kind, z.name, z.lat, z.lon, r.lead_minutes, r.status, r.checked_at, r.read_at, r.last_sent_at
-		from alert_rules r join zones z on z.id = r.zone_id
-		where r.device_id = ${deviceId} order by z.name, r.kind`;
+		select r.kind, coalesce(z.name, r.target_name) as name, coalesce(z.lat, r.target_lat) as lat,
+			coalesce(z.lon, r.target_lon) as lon, r.lead_minutes, r.target_id, r.activity, r.evening, r.morning, r.threshold_cm,
+			r.status, r.checked_at, r.read_at, r.last_sent_at
+		from alert_rules r left join zones z on z.id = r.zone_id
+		where r.device_id = ${deviceId} order by name, r.kind, r.activity`;
 	const events = await sql<
 		{
 			kind: string;
 			name: string;
+			activity: string | null;
 			event_utc: Date;
+			event_end_utc: Date | null;
+			amount: number | null;
 			told_at: Date;
 			outcome: Outcome;
 			source: string | null;
 			read_utc: Date | null;
 		}[]
 	>`
-		select e.kind, z.name, e.event_utc, e.told_at, e.outcome, e.source, e.read_utc
-		from alert_events e join alert_rules r on r.id = e.rule_id join zones z on z.id = r.zone_id
+		select e.kind, coalesce(z.name, r.target_name) as name, r.activity, e.event_utc, e.event_end_utc, e.amount, e.told_at,
+			e.outcome, e.source, e.read_utc
+		from alert_events e join alert_rules r on r.id = e.rule_id left join zones z on z.id = r.zone_id
 		where e.device_id = ${deviceId} and e.told_at > ${new Date(now.getTime() - HISTORY_DAYS * 86_400_000)}
-		order by e.told_at desc, z.name limit 200`;
+		order by e.told_at desc, name limit 200`;
 	return {
 		rules: rules.map((r) => ({
 			kind: r.kind,
 			place: { name: r.name, lat: r.lat, lon: r.lon },
 			leadMinutes: r.lead_minutes,
-			state: ruleState(r.status, r.read_at, now),
+			target: r.target_id,
+			activity: r.activity,
+			evening: r.evening,
+			morning: r.morning,
+			thresholdCm: r.threshold_cm,
+			state: ruleState(r.kind, r.status, r.read_at, now),
 			checkedUtc: epoch(r.checked_at),
 			readUtc: epoch(r.read_at),
 			lastSentUtc: epoch(r.last_sent_at)
@@ -416,7 +554,10 @@ export async function listDeviceRules(
 		history: events.map((e) => ({
 			kind: e.kind,
 			place: e.name,
+			activity: e.activity,
 			eventUtc: epoch(e.event_utc)!,
+			endUtc: epoch(e.event_end_utc),
+			amount: e.amount,
 			toldUtc: epoch(e.told_at)!,
 			outcome: e.outcome,
 			source: e.source,

@@ -1495,6 +1495,118 @@ test('the app’s rain soon: told once through FCM, never on an unknown place, p
 	}
 });
 
+// The alerts on spots and ski areas of the app (/account/app/alerts, spotAlerts.ts): a device puts a slot on a spot and the fresh
+// snow on two ski areas, the loop reads e2e/mock-api.mjs's `/v1/ski/snowfall` (Cauterets: 22 cm in 48 hours; Tignes: unknown) and
+// the recorded verdicts of the spots every 5 seconds here. The snow of Cauterets is told once through FCM, never Tignes'; the
+// verdicts, recorded weeks ago, are too old to tell a slot: that rule is paused. The device is given a time zone where it is
+// day, so that the quiet hours of the night do not hold the snow back.
+test('the app’s spots and ski areas: the snow told once through FCM, a slot paused on old verdicts, gone with its rules', async ({
+	request
+}) => {
+	test.setTimeout(90_000);
+	const device = '/account/app/device';
+	const alerts = '/account/app/alerts';
+	const token = `spots:APA91b${randomBytes(48).toString('base64url')}`;
+	const hourIn = (timeZone: string) =>
+		Number(
+			new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }).format(new Date())
+		);
+	const timeZone = [
+		'Europe/Paris',
+		'America/New_York',
+		'Asia/Tokyo',
+		'Pacific/Auckland',
+		'Asia/Kolkata'
+	].find((z) => hourIn(z) >= 8 && hourIn(z) <= 20)!;
+	const auth = (secret: string) => ({
+		...PROXY,
+		'content-type': 'application/json',
+		authorization: `Bearer ${secret}`
+	});
+	const registered = await request.post(device, {
+		data: { token, lang: 'fr', timeZone, places: [lorient] },
+		headers: PROXY
+	});
+	const { secret } = (await registered.json()) as { secret: string };
+	type Rules = {
+		rules: {
+			kind: string;
+			place: { name: string };
+			target: string;
+			state: string;
+			thresholdCm: number | null;
+		}[];
+		history: { kind: string; place: string; amount: number | null; outcome: string }[];
+	};
+	const view = async () => (await (await request.get(alerts, { headers: auth(secret) })).json()) as Rules;
+	const put = (rules: unknown[]) => request.put(alerts, { data: { rules }, headers: auth(secret) });
+
+	const spot = {
+		id: 'soorts-hossegor-plage-sud-point-d-or',
+		name: "Plage Sud (Point d'Or)",
+		lat: 43.6601,
+		lon: -1.4448
+	};
+	const cauterets = { id: 'ski-cauterets-e610', name: 'Cauterets', lat: 42.8825, lon: -0.1644 };
+	const tignes = {
+		id: 'ski-tignes-val-d-isere-7747',
+		name: "Tignes - Val d'Isère",
+		lat: 45.458,
+		lon: 6.9188
+	};
+	// A spot or an area is named by the API's id; an unknown activity or threshold is refused.
+	expect((await put([{ kind: 'activity_slot', target: spot, activity: 'ski' }])).status()).toBe(400);
+	expect((await put([{ kind: 'fresh_snow', target: cauterets, thresholdCm: 12 }])).status()).toBe(400);
+	expect((await put([{ kind: 'fresh_snow', target: { ...cauterets, id: 'Cauterets !' } }])).status()).toBe(
+		400
+	);
+	const set = await put([
+		{ kind: 'activity_slot', target: spot, activity: 'boat', evening: true, morning: false },
+		{ kind: 'fresh_snow', target: cauterets },
+		{ kind: 'fresh_snow', target: tignes, thresholdCm: 10 }
+	]);
+	expect(set.status()).toBe(200);
+	expect(
+		((await set.json()) as Rules).rules.map((r) => [r.kind, r.place.name, r.target, r.state, r.thresholdCm])
+	).toEqual([
+		['fresh_snow', 'Cauterets', cauterets.id, 'waiting', 15],
+		['activity_slot', spot.name, spot.id, 'waiting', null],
+		['fresh_snow', tignes.name, tignes.id, 'waiting', 10]
+	]);
+
+	// The first readings: Cauterets on, Tignes paused (an hour missing), the slot paused (verdicts too old).
+	const states = async () => (await view()).rules.map((r) => `${r.place.name}:${r.state}`);
+	await expect
+		.poll(states, { timeout: 30_000 })
+		.toEqual(['Cauterets:on', `${spot.name}:paused`, `${tignes.name}:paused`]);
+	type SpotMessage = FcmMessage & { data: { kind?: string; target?: string; at?: string } };
+	const snow = async () =>
+		((await messages(request, token)) as SpotMessage[]).filter((m) => m.data.tag === 'fresh-snow');
+	await expect.poll(async () => (await snow()).length, { timeout: 30_000 }).toBe(1);
+	const [told] = await snow();
+	expect(told.notification.title).toMatch(/^22 cm de neige fraîche d'ici .+ · Cauterets$/);
+	expect(told.notification.body).toMatch(
+		/^En haut du domaine \(2\u202f420 m\), dans les 48 h\. Calculé par Vigie d'après le modèle de Météo-France \(AROME, ARPEGE\), lu à \d+ h( \d\d)?\.$/
+	);
+	expect(told.data).toMatchObject({ url: '/', tag: 'fresh-snow', kind: 'fresh_snow', target: cauterets.id });
+	expect(told.data.at).toMatch(/^\d{10}$/);
+	expect(told.android.notification.channel_id).toBe('vigie-alerts');
+
+	// The same snowfall is not told again; no slot is ever told from old verdicts.
+	await new Promise((resolve) => setTimeout(resolve, 11_000));
+	expect(await snow()).toHaveLength(1);
+	expect(
+		((await messages(request, token)) as SpotMessage[]).filter((m) => m.data.tag === 'activity-slot')
+	).toHaveLength(0);
+	expect((await view()).history).toMatchObject([
+		{ kind: 'fresh_snow', place: 'Cauterets', amount: 22, outcome: 'sent' }
+	]);
+
+	// No rule: nothing kept. Then the device goes.
+	expect(await (await put([])).json()).toEqual({ rules: [], history: [] });
+	expect((await request.delete(device, { headers: auth(secret) })).status()).toBe(200);
+});
+
 // The app linked to an account by a code (/account/app/link): the app asks a code with its token, the person enters
 // it on the account page (the app opens it with the code after `#link=`), the app picks up its secret once, reads the
 // account's name and zones, gets a test through FCM, gives a new token and unlinks itself.

@@ -114,6 +114,8 @@ export function fcmMessage(token: string, message: PushMessage): Record<string, 
 				tag: message.tag,
 				...(message.place ? { place: message.place } : {}),
 				...(message.kind ? { kind: message.kind } : {}),
+				...(message.target ? { target: message.target } : {}),
+				...(message.activity ? { activity: message.activity } : {}),
 				// FCM's data are strings only.
 				...(message.at !== undefined ? { at: String(message.at) } : {})
 			},

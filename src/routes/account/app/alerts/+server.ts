@@ -5,11 +5,13 @@ import { fcmEnabled } from '#lib/server/fcm.js';
 import { listDeviceRules, parseRules, RuleError, setDeviceRules } from '#lib/server/rainAlerts.js';
 import type { RequestHandler } from './$types';
 
-// The alerts on criteria of a device of the app (rainAlerts.ts), with `Authorization: Bearer <secret>` as /account/app/device:
-// GET its rules (each `on`, `paused` when its place could not be read lately, `outside` where no rain of the next minutes is
-// read, or `waiting` before its first reading) and what they told in 30 days; PUT `{ rules: [{ kind: 'rain_soon', lat, lon,
-// leadMinutes? }] }` makes them be these, each on one of the device's places (named by its point, sent first with
-// /account/app/device). JSON, called by the app only; under /account because the site's proxy lets only /account write.
+// The alerts on criteria of a device of the app (rainAlerts.ts, spotAlerts.ts), with `Authorization: Bearer <secret>` as
+// /account/app/device: GET its rules (each `on`, `paused` when its place, spot or area could not be read lately, `outside`
+// where nothing is read for it, or `waiting` before its first reading) and what they told in 30 days; PUT `{ rules: [...] }`
+// makes them be these: `{ kind: 'rain_soon', lat, lon, leadMinutes? }` on one of the device's places (named by its point, sent
+// first with /account/app/device), `{ kind: 'activity_slot', target: { id, name, lat, lon }, activity, evening?, morning? }` on a
+// spot, `{ kind: 'fresh_snow', target: { id, name, lat, lon }, thresholdCm? }` on a ski area (the API's ids). JSON, called by
+// the app only; under /account because the site's proxy lets only /account write.
 const NO_STORE = { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow' };
 
 function open(): void {

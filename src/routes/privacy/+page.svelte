@@ -127,6 +127,11 @@
 			de la pluie.
 		</p>
 		<p>
+			Si vous demandez à être prévenu d'un bon créneau sur un spot ou de la neige fraîche sur un domaine
+			skiable, le site garde le spot ou le domaine (son nom et son point, pas les vôtres), l'activité et les
+			heures choisies ou la neige voulue, sa dernière lecture, et ce qu'il a annoncé, 30 jours.
+		</p>
+		<p>
 			Éteindre toutes les cloches efface tout cela tout de suite. Sinon, le téléphone est oublié avec ses
 			lieux quand Google dit que l'appli n'y est plus, après 5 envois échoués de suite, ou après 60 jours sans
 			que l'appli se manifeste.
@@ -146,6 +151,7 @@
 			</li>
 			<li>Les alertes de vos zones : 30 jours, ou tant que l'alerte est en cours.</li>
 			<li>La pluie imminente d'une zone : tant que la zone existe ; les averses annoncées : 30 jours.</li>
+			<li>Un créneau ou la neige fraîche : tant que vous le gardez ; ce qui a été annoncé : 30 jours.</li>
 			<li>
 				Les sauvegardes de la base, faites chaque jour : 7 jours au plus. Un compte supprimé en disparaît dans
 				ce délai.
@@ -284,6 +290,11 @@
 			others do: its title and text say the name of the place and the time of the rain.
 		</p>
 		<p>
+			If you ask to be told of a good slot at a spot or of fresh snow at a ski area, the site keeps the spot
+			or the area (its name and its point, not yours), the activity and the times chosen or the snow wanted,
+			its last reading, and what it told, 30 days.
+		</p>
+		<p>
 			Turning every bell off erases all this at once. Otherwise the phone is forgotten with its places when
 			Google says the app is no longer there, after 5 failed sendings in a row, or after 60 days without a
 			sign from the app.
@@ -300,6 +311,7 @@
 			</li>
 			<li>The alerts of your zones: 30 days, or as long as the alert is in force.</li>
 			<li>The rain soon of a zone: as long as the zone; the showers told: 30 days.</li>
+			<li>A slot or fresh snow: as long as you keep it; what it told: 30 days.</li>
 			<li>
 				The daily backups of the database: 7 days at most. A deleted account is gone from them within that
 				time.

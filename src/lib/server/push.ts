@@ -33,6 +33,10 @@ export interface PushMessage {
 	 *  seconds), so that the app opens the place at that time. Absent for an official warning. */
 	kind?: string;
 	at?: number;
+	/** An alert on a spot or a ski area (spotAlerts.ts), for the app: the API's id of the spot or area, and the activity of a
+	 *  slot, so that the app opens its tab (Mer, Pistes) on it. */
+	target?: string;
+	activity?: string;
 }
 
 // The push services of the browsers. A subscription is a URL the server will POST to: only these hosts are
