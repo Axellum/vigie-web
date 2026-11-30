@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.Bell
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
+import fr.auxfilsdesidees.vigie.data.AuroraAlert
 import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.Favourites
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
@@ -517,6 +518,17 @@ class HomeViewModel(
     val index = choices.places.indexOfFirst { it.key == key }
     if (index < 0) return
     val next = choices.gusts(index, gusts).hail(index, hail)
+    if (next == choices) return
+    save(next)
+    syncBells()
+  }
+
+  /** The alert of the aurora visible of the place [key] (null: none), then the server is told. The place « Ici » takes none. */
+  fun setAurora(key: String, alert: AuroraAlert?) {
+    val choices = _app.value.choices
+    val index = choices.places.indexOfFirst { it.key == key }
+    if (index < 0) return
+    val next = choices.aurora(index, alert)
     if (next == choices) return
     save(next)
     syncBells()

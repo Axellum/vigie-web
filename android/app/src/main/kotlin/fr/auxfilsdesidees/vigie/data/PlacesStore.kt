@@ -117,6 +117,22 @@ data class Choices(
   val hailOn: List<FollowedPlace>
     get() = places.filter { it.hail?.on == true && !it.place.here }
 
+  /** The alert of the aurora visible of the place at [index] (null: none), its level one the server takes. Not on « Ici ». */
+  fun aurora(index: Int, alert: AuroraAlert?): Choices {
+    val f = places.getOrNull(index) ?: return this
+    if (f.place.here && alert != null) return this
+    val next = alert?.copy(level = AuroraAlert.level(alert.level))
+    return copy(places = places.mapIndexed { k, p -> if (k == index) p.copy(aurora = next) else p })
+  }
+
+  /** The places with an alert of the aurora, switched on or not: lines of « Mes alertes ». */
+  val auroras: List<FollowedPlace>
+    get() = places.filter { it.aurora != null }
+
+  /** The places whose alert of the aurora is on: the server watches them. */
+  val aurorasOn: List<FollowedPlace>
+    get() = places.filter { it.aurora?.on == true && !it.place.here }
+
   /**
    * The slot alert [key] ([SlotAlert.key]) becomes [alert] (null: removed); a new one goes at the end. At least one of the two
    * rounds: an alert with neither is kept as it was.
@@ -155,11 +171,13 @@ data class Choices(
 
   /** Every alert of « Mes alertes », switched on or not. */
   val anyAlert: Boolean
-    get() = alerted.isNotEmpty() || gusted.isNotEmpty() || hailed.isNotEmpty() || slots.isNotEmpty() || snows.isNotEmpty()
+    get() =
+      alerted.isNotEmpty() || gusted.isNotEmpty() || hailed.isNotEmpty() || auroras.isNotEmpty() || slots.isNotEmpty() ||
+        snows.isNotEmpty()
 
   /** The alerts switched on, of every kind: the number on the bell of the card. */
   val alertsOn: Int
-    get() = rainy.size + gustsOn.size + hailOn.size + slotsOn.size + snowsOn.size
+    get() = rainy.size + gustsOn.size + hailOn.size + aurorasOn.size + slotsOn.size + snowsOn.size
 
   /** The rules the server is sent (`PUT /account/app/alerts`): none, nothing to send. */
   val ruled: Boolean
@@ -169,9 +187,9 @@ data class Choices(
   val needsServer: Boolean
     get() = sent.isNotEmpty() || slotsOn.isNotEmpty() || snowsOn.isNotEmpty()
 
-  /** The places the server is told about: those with a bell or an alert on (rain, gusts, hail), in their order. */
+  /** The places the server is told about: those with a bell or an alert on (rain, gusts, hail, aurora), in their order. */
   val sent: List<FollowedPlace>
-    get() = places.filter { it.bell != null || (!it.place.here && (it.rain?.on == true || it.gusts?.on == true || it.hail?.on == true)) }
+    get() = places.filter { it.bell != null || (!it.place.here && (it.rain?.on == true || it.gusts?.on == true || it.hail?.on == true || it.aurora?.on == true)) }
 
   /** Where the place « Ici » is in the list; -1 without one. */
   val hereIndex: Int
@@ -224,11 +242,12 @@ data class Choices(
     if (hereIndex >= 0) return this
     val index = places.indexOfFirst { it.place.name in names || it.place.name.isBlank() }
     if (index < 0) return this
-    // A place that follows the phone has no alert of its own (rain, gusts, hail).
+    // A place that follows the phone has no alert of its own (rain, gusts, hail, aurora).
     return copy(
       places =
         places.mapIndexed { k, f ->
-          if (k == index) f.copy(place = f.place.copy(name = "", region = null, here = true), rain = null, gusts = null, hail = null) else f
+          if (k == index) f.copy(place = f.place.copy(name = "", region = null, here = true), rain = null, gusts = null, hail = null, aurora = null)
+          else f
         }
     )
   }
@@ -300,6 +319,16 @@ class PlacesStore(private val kv: KeyValue) {
                       )
                     }
                     f.hail?.let { h -> put("hail", buildJsonObject { if (!h.on) put("on", false) }) }
+                    f.aurora?.let { a ->
+                      put(
+                        "aurora",
+                        buildJsonObject {
+                          put("level", a.level)
+                          if (a.night) put("night", true)
+                          if (!a.on) put("on", false)
+                        },
+                      )
+                    }
                   }
                 )
               }
@@ -447,7 +476,17 @@ class PlacesStore(private val kv: KeyValue) {
                 ?.takeIf { !here }
                 ?.let { g -> GustAlert(GustAlert.kmh((g["kmh"] as? JsonPrimitive)?.intOrNull), (g["on"] as? JsonPrimitive)?.booleanOrNull != false) }
             val hail = (o["hail"] as? JsonObject)?.takeIf { !here }?.let { h -> HailAlert((h["on"] as? JsonPrimitive)?.booleanOrNull != false) }
-            FollowedPlace(Place(name, lat, lon, region, here), spots, bell, parked, rain, gusts, hail)
+            val aurora =
+              (o["aurora"] as? JsonObject)
+                ?.takeIf { !here }
+                ?.let { a ->
+                  AuroraAlert(
+                    AuroraAlert.level((a["level"] as? JsonPrimitive)?.contentOrNull),
+                    night = (a["night"] as? JsonPrimitive)?.booleanOrNull == true,
+                    on = (a["on"] as? JsonPrimitive)?.booleanOrNull != false,
+                  )
+                }
+            FollowedPlace(Place(name, lat, lon, region, here), spots, bell, parked, rain, gusts, hail, aurora)
           }
         val current = root["current"]?.jsonPrimitive?.intOrNull ?: 0
         val travel = if (hereSeen) travel(root["travel"] as? JsonObject) else Travel.NONE
