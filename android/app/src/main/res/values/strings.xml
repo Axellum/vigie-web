@@ -5,6 +5,7 @@
     <string name="tab_details">Détails</string>
     <string name="tab_hours">Heures</string>
     <string name="tab_sea">Mer</string>
+    <string name="tab_place">Lieu</string>
     <string name="loading">Lecture des données de Vigie…</string>
     <string name="retry">Réessayer</string>
     <string name="refresh">Actualiser</string>
