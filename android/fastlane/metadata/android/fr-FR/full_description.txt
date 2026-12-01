@@ -1,0 +1,31 @@
+Vigie vous prévient quand ça compte, pour les lieux que vous choisissez : la pluie qui arrive, un bon créneau pour aller à l'eau, la neige fraîche sur votre domaine, les fortes rafales, la grêle, une aurore possible, et les vigilances officielles.
+
+LES ALERTES
+• Pluie bientôt : « Pluie dans 15 min · Rennes ». En France métropolitaine, Vigie lit la prévision immédiate de Météo-France toutes les 5 minutes et vous prévient une fois par averse, de 5 à 30 minutes avant, à votre choix.
+• Bon créneau : pour le surf, le kite (et la wing ou la planche à voile), le bateau ou la pêche à pied, sur un spot. Un créneau « bon » de jour, annoncé la veille à 19 h ou le matin à 7 h.
+• Neige fraîche : de 10 à 30 cm annoncés en haut de votre domaine skiable dans les 48 heures.
+• Rafales et grêle : les rafales au-delà du seuil choisi, de 60 à 100 km/h, et la grêle possible sur votre lieu.
+• Aurores : les nuits où une aurore est possible ou probable depuis votre lieu.
+• Vigilances officielles : celles de Météo-France et les alertes officielles autour de vos lieux, à partir du niveau que vous choisissez.
+
+CHAQUE ALERTE DIT POURQUOI
+Une notification dit ce que Vigie a calculé, d'après quelle source, et à quelle heure la donnée a été lue. Quand une source ne répond pas, Vigie se tait plutôt que de deviner.
+
+DANS L'APPLI
+• La pluie de l'heure qui vient, toutes les 5 minutes, et les prévisions des 14 prochains jours.
+• La mer : marée et coefficient, vagues, vent prévu et vent mesuré, qualité de l'eau de baignade, et un verdict heure par heure pour le surf, le kite, le bateau et la pêche à pied.
+• La montagne : la neige au sol, du pied au sommet des domaines, et le risque d'avalanche.
+• Une carte : radar de pluie, vent, plages, spots et domaines skiables.
+• Des widgets pour l'écran d'accueil.
+• La France métropolitaine et l'outre-mer.
+
+SANS PUB, SANS COMPTE
+Pas de publicité et aucun compte à créer. Vos lieux sont gardés sur le téléphone ; le serveur ne garde que ceux qui ont une alerte, arrondis à environ un kilomètre. Une fois par jour, l'appli dit seulement au serveur qu'un téléphone l'a ouverte, sans rien qui le distingue. Le détail : vigie.auxfilsdesidees.fr/privacy
+
+LES DONNÉES
+Vigie s'appuie surtout sur les données publiques de Météo-France, et sur d'autres sources ouvertes, citées dans l'appli et sur vigie.auxfilsdesidees.fr/sources
+
+À SAVOIR
+Vigie n'est pas un service officiel d'alerte. Ses alertes viennent de prévisions et de règles qui peuvent se tromper ou arriver en retard : suivez toujours les consignes des autorités. Un créneau « bon » n'est pas un conseil de sécurité.
+
+Vigie est un projet personnel, partagé au cas où il serve. Son code est libre : github.com/Axellum/vigie-web

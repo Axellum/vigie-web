@@ -335,6 +335,15 @@ Each build sent needs a higher `versionCode` than the last one Google Play took 
 `VIGIE_UPLOAD_KEYSTORE` (the CI), `bundleRelease` and `assembleRelease` leave their output unsigned. Build it with the
 Firebase config above, or the app sent has no bell.
 
+### The Google Play listing
+
+The store listing lives in `fastlane/metadata/android/fr-FR/`, in the layout `fastlane supply` reads: `title.txt` (30
+characters at most), `short_description.txt` (80), `full_description.txt` (4,000), and in `images/` the icon (512 × 512,
+PNG with alpha), the feature graphic (1024 × 500, PNG without alpha) and the phone screenshots (1080 × 1920, 9:16, PNG
+without alpha). The screenshots are the app as it runs, taken on a phone that follows public places only, with a short
+caption on top and the status bar cut; the notifications drawn on the first one use the very sentences the server sends
+(`src/lib/i18n.ts`). A sentence of the listing promises only what the app does today: change it with the app.
+
 ## Layout
 
 | File | Role |
