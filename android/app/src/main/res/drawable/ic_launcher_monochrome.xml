@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The eye of the launcher icon in one colour, for the themed icons of Android 13 (the launcher tints it): the outline, and the
+  iris with the pupil as a hole. Same place and size as ic_launcher_foreground.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="32"
+        android:pivotY="32"
+        android:scaleX="0.95"
+        android:scaleY="0.95"
+        android:translateX="22"
+        android:translateY="22">
+        <path
+            android:pathData="M7,32 C14,21 22,16 32,16 S50,21 57,32 C50,43 42,48 32,48 S14,43 7,32 Z"
+            android:strokeWidth="4"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M22,32 A10,10 0 1,0 42,32 A10,10 0 1,0 22,32 Z M28,32 A4,4 0 1,0 36,32 A4,4 0 1,0 28,32 Z" />
+    </group>
+</vector>
