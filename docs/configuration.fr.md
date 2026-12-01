@@ -137,6 +137,36 @@ codes de secours, montré une fois, gardé sous forme d'empreinte, chacun ne ser
 un en une invitation de 30 minutes qui ajoute une passkey à son compte). Avant d'ouvrir l'inscription au public, relisez
 les mentions légales de `/about` (éditeur, contact, hébergeur).
 
+### Connexion par e-mail et avec Google
+
+Deux façons de plus de se connecter, chacune coupée tant qu'elle n'est pas réglée (la page de connexion ne la propose
+alors pas). Les deux aboutissent au compte d'une adresse : retrouvé s'il existe, ouvert la première fois dans les limites
+de l'inscription ouverte ci-dessus. L'adresse devient celle du compte, prouvée (un code reçu, ou Google qui dit l'avoir
+vérifiée), un compte par adresse (migration `016_email_sign_in`).
+
+- **Un code par e-mail** (`src/lib/server/emailCodes.ts`) : 6 chiffres, valable 10 minutes, 5 essais, une fois ; un
+  nouveau code remplace le précédent ; seule une empreinte est gardée, un jour. La page répond « un code a été envoyé »,
+  que l'adresse ait un compte ou non. Limites : 5 codes par heure vers une adresse, 10 demandés et 30 tapés par heure
+  depuis une adresse réseau, et un plafond par jour pour tout le site.
+- **Continuer avec Google** (`src/lib/server/google.ts`) : un lien vers la page de Google et retour (flux OAuth par code
+  avec PKCE), aucun script de Google sur les pages du site. Seul `openid email` est demandé. Le jeton d'identité est
+  vérifié par le serveur : signature de Google, émetteur, identifiant client du site comme audience, nonce de la
+  connexion, et `email_verified`.
+
+| Variable                     | Défaut | Rôle                                                                                                                                                                                                                 |
+| ---------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VIGIE_SMTP_URL`             | –      | Le relais qui envoie les codes, avec son compte : `smtps://utilisateur:mot-de-passe@hôte:465`, ou `smtp://utilisateur:mot-de-passe@hôte:587` (STARTTLS exigé). Dans le fichier d'environnement du serveur seulement. |
+| `VIGIE_MAIL_FROM`            | –      | L'expéditeur, par exemple `Vigie <vigie@example.org>` ; son domaine doit autoriser le relais (SPF, DKIM). Sans lui, aucun code n'est envoyé.                                                                         |
+| `VIGIE_MAILS_PER_DAY`        | `250`  | Les codes envoyés par le site en 24 heures au plus, toutes adresses confondues ; au-delà, la page demande de réessayer plus tard.                                                                                    |
+| `VIGIE_MAIL_OUTBOX`          | –      | Pour les tests : un dossier où chaque message est écrit en fichier JSON au lieu d'être envoyé.                                                                                                                       |
+| `VIGIE_GOOGLE_CLIENT_ID`     | –      | Le client OAuth de type « Application Web » d'un projet Google Cloud.                                                                                                                                                |
+| `VIGIE_GOOGLE_CLIENT_SECRET` | –      | Son secret. Google n'est proposé qu'avec les deux.                                                                                                                                                                   |
+| `VIGIE_GOOGLE_BASE_URL`      | –      | Pour les tests : remplace les adresses de Google.                                                                                                                                                                    |
+
+Dans la console Google Cloud, l'URI de redirection du client est `https://<le site>/login/google/callback`. Tant que
+l'écran de consentement n'est pas publié et sa marque vérifiée, Google laisse se connecter 100 personnes au plus, avec
+un avertissement.
+
 ### Abonnements
 
 Les comptes portent un modèle d'abonnement, prêt avant tout paiement (`src/lib/server/subscriptions.ts`, migration

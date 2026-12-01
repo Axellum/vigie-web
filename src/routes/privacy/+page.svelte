@@ -15,14 +15,27 @@
 		<p>
 			Sans compte, Vigie ne garde rien sur vous (voir <a href="/about">À propos</a>), sauf si vous allumez la
 			cloche d'un lieu dans l'appli Android : voir <a href="#appli">plus bas</a>. Cette page dit ce que le
-			site garde sur les personnes qui ont un compte. Un compte se crée avec une passkey, sur invitation ou,
-			quand le site est ouvert, sans.
+			site garde sur les personnes qui ont un compte. Un compte se crée avec votre adresse e-mail (un code
+			qu'on vous y envoie) ou votre compte Google, ou sur invitation.
 		</p>
 		<h2>Ce qui est gardé</h2>
 		<ul>
 			<li>
 				<b>Votre compte</b> : le nom que vous avez choisi (pas forcément le vrai), la langue du site, les unités
 				choisies (température, vent, hauteurs), la date de création et la date de dernière utilisation.
+			</li>
+			<li>
+				<b>Votre adresse e-mail</b> : celle avec laquelle vous vous connectez, et la date où elle a été vérifiée.
+				Elle sert à vous connecter et à retrouver votre compte ; le site ne vous y écrit pour rien d'autre.
+			</li>
+			<li>
+				<b>Un code envoyé par e-mail</b> : l'adresse, une empreinte du code (pas le code), la langue du message,
+				le nombre d'essais et ses dates.
+			</li>
+			<li>
+				<b>Votre compte Google</b>, si vous vous connectez avec : le numéro que Google lui donne et l'adresse
+				que Google a donnée la dernière fois. Le site ne demande rien d'autre à Google (ni nom, ni photo, ni
+				contacts) et ne met aucun script de Google sur ses pages.
 			</li>
 			<li>
 				<b>Vos passkeys</b> : pour chacune, son identifiant, sa clé publique, un compteur d'utilisation, si elle
@@ -82,8 +95,13 @@
 			</li>
 		</ul>
 		<p>
-			Pas d'adresse e-mail, pas de mot de passe, pas d'adresse IP dans la base. Aucune donnée n'est vendue, ni
-			partagée, ni utilisée pour de la publicité ou de la mesure d'audience.
+			Pas de mot de passe, pas d'adresse IP dans la base. Aucune donnée n'est vendue, ni partagée, ni utilisée
+			pour de la publicité ou de la mesure d'audience.
+		</p>
+		<p>
+			Un code part par le service d'envoi d'e-mails du site, qui voit votre adresse, le message et l'heure. Si
+			vous vous connectez avec Google, Google sait que vous vous connectez à Vigie, comme pour tout site où
+			l'on se connecte avec Google.
 		</p>
 		<h2>Pourquoi</h2>
 		<p>
@@ -159,6 +177,8 @@
 				Un code de secours : jusqu'à ce que vous en fassiez d'autres, ou 30 jours après son utilisation.
 			</li>
 			<li>La vérification d'une passkey en cours : 5 minutes.</li>
+			<li>Votre adresse e-mail et le lien avec votre compte Google : autant que le compte.</li>
+			<li>Un code envoyé par e-mail : un jour (il ne sert que 10 minutes).</li>
 			<li>L'abonnement et son historique : autant que le compte.</li>
 			<li>
 				Un appareil : jusqu'à ce que vous le retiriez, que son navigateur s'en désabonne, ou après 5 envois
@@ -177,35 +197,52 @@
 		<h2>Cookies</h2>
 		<p>
 			Deux cookies, tous deux nécessaires : <code>vigie-session</code> (votre connexion, 30 jours, illisible
-			par les scripts de la page) et <code>vigie-lang</code> (la langue choisie, un an). Le thème clair ou sombre
-			est gardé dans votre navigateur, pas sur le site, comme les lieux suivis sans compte sur la page « Autour
-			de moi » : ils ne sont pas envoyés au site (sauf si vous demandez, sur « Mes lieux », à les ajouter à votre
-			compte), et effacer les données du site dans le navigateur les efface.
+			par les scripts de la page) et <code>vigie-lang</code> (la langue choisie, un an). Le thème clair ou
+			sombre est gardé dans votre navigateur, pas sur le site, comme les lieux suivis sans compte sur la page
+			« Autour de moi » : ils ne sont pas envoyés au site (sauf si vous demandez, sur « Mes lieux », à les
+			ajouter à votre compte), et effacer les données du site dans le navigateur les efface. Pendant une
+			connexion avec Google, un troisième cookie, <code>vigie-google</code>, garde 10 minutes de quoi vérifier
+			le retour de Google ; il est effacé au retour.
 		</p>
 		<h2>Vos droits</h2>
 		<p>
 			Depuis <a href="/account">votre compte</a>, vous pouvez télécharger tout ce que le site garde sur vous
-			et supprimer le compte : la suppression efface tout de suite le compte, ses passkeys, ses sessions, ses
-			zones, ses lieux et ses pages, ses appareils et ses alertes, et les sauvegardes l'oublient sous 7 jours.
-			Vous pouvez aussi saisir la CNIL (<a href="https://www.cnil.fr">cnil.fr</a>).
+			et supprimer le compte : la suppression efface tout de suite le compte, son adresse e-mail et le lien
+			avec Google, ses passkeys, ses sessions, ses zones, ses lieux et ses pages, ses appareils et ses
+			alertes, et les sauvegardes l'oublient sous 7 jours. Vous pouvez aussi saisir la CNIL (<a
+				href="https://www.cnil.fr">cnil.fr</a
+			>).
 		</p>
 		<h2>Où</h2>
 		<p>
 			Sur le serveur du site, loué à Oracle dans sa région cloud de Marseille, en France, dans l'Union
-			européenne. Les notifications passent par les services cités plus haut.
+			européenne. Les notifications et les codes par e-mail passent par les services cités plus haut.
 		</p>
 	{:else}
 		<p>
 			Without an account, Vigie keeps nothing about you (see <a href="/about">About</a>), unless you turn on
 			the bell of a place in the Android app: see <a href="#app">below</a>. This page says what the site keeps
-			about the people who have an account. An account is made with a passkey, by invitation or, when the site
-			is open, without.
+			about the people who have an account. An account is made with your e-mail address (a code sent to it) or
+			your Google account, or by invitation.
 		</p>
 		<h2>What is kept</h2>
 		<ul>
 			<li>
 				<b>Your account</b>: the name you chose (not necessarily your real one), the language of the site, the
 				units you chose (temperature, wind, heights), the date it was created and the date it was last used.
+			</li>
+			<li>
+				<b>Your e-mail address</b>: the one you sign in with, and the date it was checked. It is used to sign
+				you in and to find your account again; the site writes to it for nothing else.
+			</li>
+			<li>
+				<b>A code sent by e-mail</b>: the address, a fingerprint of the code (not the code), the language of
+				the message, the number of tries and its dates.
+			</li>
+			<li>
+				<b>Your Google account</b>, if you sign in with it: the number Google gives it and the address Google
+				gave the last time. The site asks Google for nothing else (no name, no picture, no contacts) and puts
+				no script of Google's on its pages.
 			</li>
 			<li>
 				<b>Your passkeys</b>: for each, its identifier, its public key, a use counter, whether it is synced
@@ -264,8 +301,13 @@
 			</li>
 		</ul>
 		<p>
-			No e-mail address, no password, no IP address in the database. No data is sold, shared, or used for
-			advertising or audience measurement.
+			No password, no IP address in the database. No data is sold, shared, or used for advertising or audience
+			measurement.
+		</p>
+		<p>
+			A code leaves through the site's e-mail sending service, which sees your address, the message and the
+			time. If you sign in with Google, Google knows you sign in to Vigie, as for any site where one signs in
+			with Google.
 		</p>
 		<h2>Why</h2>
 		<p>
@@ -337,6 +379,8 @@
 			<li>An invitation: 30 days after it expired.</li>
 			<li>A recovery code: until you make new ones, or 30 days after it was used.</li>
 			<li>The check of a passkey in progress: 5 minutes.</li>
+			<li>Your e-mail address and the link with your Google account: as long as the account.</li>
+			<li>A code sent by e-mail: one day (it works for 10 minutes only).</li>
 			<li>The subscription and its history: as long as the account.</li>
 			<li>
 				A device: until you remove it, its browser unsubscribes it, or after 5 failed sendings in a row.
@@ -354,22 +398,25 @@
 		<h2>Cookies</h2>
 		<p>
 			Two cookies, both needed: <code>vigie-session</code> (your sign-in, 30 days, not readable by the page's
-			scripts) and <code>vigie-lang</code> (the language you chose, one year). The light or dark theme is kept in
-			your browser, not on the site, and so are the places you follow without an account on the "Near me" page:
-			they are not sent to the site (unless you ask, on "My places", to add them to your account), and clearing
-			the site's data in the browser clears them.
+			scripts) and <code>vigie-lang</code> (the language you chose, one year). The light or dark theme is kept
+			in your browser, not on the site, and so are the places you follow without an account on the "Near me"
+			page: they are not sent to the site (unless you ask, on "My places", to add them to your account), and
+			clearing the site's data in the browser clears them. During a sign-in with Google, a third cookie,
+			<code>vigie-google</code>, keeps for 10 minutes what checks Google's answer; it is erased on the way
+			back.
 		</p>
 		<h2>Your rights</h2>
 		<p>
 			From <a href="/account">your account</a>, you can download everything the site keeps about you and
-			delete the account: deleting erases the account, its passkeys, its sessions, its zones, its places and
-			pages, its devices and its alerts at once, and the backups forget it within 7 days. You can also
-			complain to the French data protection authority, the CNIL (<a href="https://www.cnil.fr">cnil.fr</a>).
+			delete the account: deleting erases the account, its e-mail address and the link with Google, its
+			passkeys, its sessions, its zones, its places and pages, its devices and its alerts at once, and the
+			backups forget it within 7 days. You can also complain to the French data protection authority, the CNIL
+			(<a href="https://www.cnil.fr">cnil.fr</a>).
 		</p>
 		<h2>Where</h2>
 		<p>
 			On the site's server, rented from Oracle in its cloud region of Marseille, France, in the European
-			Union. The notifications go through the services named above.
+			Union. The notifications and the codes by e-mail go through the services named above.
 		</p>
 	{/if}
 </div>

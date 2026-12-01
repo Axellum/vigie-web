@@ -786,7 +786,8 @@ test('without an account: sign-in page, invalid invitation, links, and no cross-
 
 	await page.goto('/privacy');
 	await expect(page.getByRole('heading', { level: 1, name: 'Confidentialité' })).toBeVisible();
-	await expect(page.getByText(/Pas d'adresse e-mail, pas de mot de passe, pas d'adresse IP/)).toBeVisible();
+	await expect(page.getByText(/Pas de mot de passe, pas d'adresse IP dans la base/)).toBeVisible();
+	await expect(page.getByText(/Le site ne demande rien d'autre à Google/)).toBeVisible();
 
 	const crossSite = await request.post('/account/passkey/login-options', {
 		data: {},
