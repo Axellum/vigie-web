@@ -6,8 +6,6 @@ import androidx.core.content.edit
 import fr.auxfilsdesidees.vigie.notify.Answer
 import fr.auxfilsdesidees.vigie.notify.BellServer
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
-import java.time.LocalDate
-import java.time.ZoneOffset
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -16,7 +14,8 @@ import kotlinx.serialization.json.put
  * How many phones use the app, without saying which: once a UTC day for each surface (the app opened, the widgets
  * refreshed), a hello to the site with the platform, the app's version and the surface, and nothing else: no token, no
  * secret, no place. The site adds one to that day's count (its privacy page says so). The day is marked once the site
- * has answered; a hello that failed is tried again at the next opening or refresh.
+ * has answered; a hello that failed is tried again at the next opening or refresh. The day is counted in whole days since
+ * 1970 (UTC), without java.time: Android 7 (API 24 and 25) has no java.time, and the hello runs at every opening.
  */
 class Hello(
   private val prefs: KeyValue,
@@ -24,7 +23,7 @@ class Hello(
   private val version: String,
   private val send: suspend (method: String, url: String, secret: String?, body: String?) -> Answer =
     { method, url, secret, body -> BellServer.http(method, url, secret, body) },
-  private val today: () -> LocalDate = { LocalDate.now(ZoneOffset.UTC) },
+  private val today: () -> Long = { utcDay(System.currentTimeMillis()) },
 ) {
   /** Says hello for [surface] ([APP] or [WIDGET]) unless it was said today; true when the site counted it now. */
   suspend fun say(surface: String): Boolean {
@@ -50,6 +49,10 @@ class Hello(
     const val WIDGET = "widget"
     private const val PREFS = "hello"
     private const val KEY_DAY = "said_"
+    private const val DAY_MS = 86_400_000L
+
+    /** The UTC day of [epochMs], in days since 1970-01-01. */
+    internal fun utcDay(epochMs: Long): Long = Math.floorDiv(epochMs, DAY_MS)
 
     /** The app's version as the site counts it: a debug or bench build says so, so it never passes for a phone. */
     internal fun version(name: String?, debuggable: Boolean, packageName: String): String {
