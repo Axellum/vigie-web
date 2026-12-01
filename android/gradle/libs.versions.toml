@@ -23,11 +23,14 @@ maplibre = "13.8.0"
 okhttp = "4.12.0"
 # The baseline profile: installed by the app when not from Google Play, written by the generator in baselineprofile/.
 profileinstaller = "1.4.1"
+# java.time and the other Java 8+ APIs on Android 7 (core library desugaring).
+desugarJdkLibs = "2.1.5"
 benchmarkMacro = "1.5.0"
 uiautomator = "2.4.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
+desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "androidxComposeBom" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3"}
