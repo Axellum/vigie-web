@@ -80,7 +80,8 @@ private val PLACE_GLYPHS =
   mapOf(
     "goutte" to """<path d="M12 3 C12 3 5 11 5 15 a7 7 0 0 0 14 0 C19 11 12 3 12 3 Z"/>""",
     "vagues" to """<path d="M3 8 q2.25 -3 4.5 0 t4.5 0 t4.5 0 t4.5 0"/><path d="M3 13 q2.25 -3 4.5 0 t4.5 0 t4.5 0 t4.5 0"/><path d="M3 18 q2.25 -3 4.5 0 t4.5 0 t4.5 0 t4.5 0"/>""",
-    "onde" to """<polyline points="2,12 6,12 8,6 11,19 14,4 16,15 18,12 22,12"/>""",
+    // The card's polyline as a path: the family's SVG reader draws no polyline.
+    "onde" to """<path d="M2 12 L6 12 L8 6 L11 19 L14 4 L16 15 L18 12 L22 12"/>""",
     "info" to """<circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.8" r="0.6"/>""",
     "lien" to """<path d="M14 4 h6 v6"/><line x1="20" y1="4" x2="11" y2="13"/><path d="M18 14 v5 a1 1 0 0 1 -1 1 H5 a1 1 0 0 1 -1 -1 V7 a1 1 0 0 1 1 -1 h5"/>""",
     "thermo" to """<path d="M10 14 V5 a2 2 0 0 1 4 0 v9 a4 4 0 1 1 -4 0 Z"/>""",
@@ -281,7 +282,7 @@ private fun Thermometer(t: PlaceBoard.Thermo, w: Float, h: Float, pal: BoardPale
     fun y(v: Double) = (bot - ((v - t.lo) / (t.hi - t.lo)) * (bot - top)).toFloat()
     var v = ceil(t.lo / t.step) * t.step
     while (v <= t.hi) {
-      textAt(m, "${HomeBoard.fmt(v)}°", x - 14f, y(v) - 7f, 11f, pal.t4, FontWeight.Medium, align = 1)
+      textAt(m, "${HomeBoard.fmt(v)}°", x - 14f, y(v) + 4f, 11f, pal.t4, FontWeight.Medium, align = 1)
       v += t.step
     }
     drawRoundRect(
@@ -362,7 +363,7 @@ private fun RecordRuler(value: Double, record: Double, label: String, w: Float, 
     drawRoundRect(pal.rule, Offset(6 * k, 14 * k), Size((w - 12) * k, 8 * k), CornerRadius(4 * k))
     drawRoundRect(colour, Offset(6 * k, 14 * k), Size(max(8f, x(value) - 6) * k, 8 * k), CornerRadius(4 * k))
     drawLine(pal.t2, Offset(x(record) * k, 7 * k), Offset(x(record) * k, 29 * k), strokeWidth = 3 * k, cap = StrokeCap.Round)
-    textAt(m, label, w - 2, 30f, 12f, pal.t3, FontWeight.Bold, align = 1)
+    textAt(m, label, w - 2, 42f, 12f, pal.t3, FontWeight.Bold, align = 1)
   }
 }
 
@@ -546,9 +547,9 @@ private fun SargScale(level: Int, w: Float, pal: BoardPalette) {
     val cw = (w - gap * 4) / 5
     for (i in 1..5) drawRoundRect(pal.sargColour(i), Offset((i - 1) * (cw + gap) * k, 1 * k), Size(cw * k, 10 * k), CornerRadius(5 * k), alpha = if (i == level) 1f else 0.22f)
     val words = PlaceBoard.SARG_WORDS
-    textAt(m, words[1], 0f, 13f, 11f, pal.t3, FontWeight.Bold, align = -1)
-    textAt(m, words[3], w / 2, 13f, 11f, pal.t3, FontWeight.Bold, align = 0)
-    textAt(m, words[5], w, 13f, 11f, pal.t3, FontWeight.Bold, align = 1)
+    textAt(m, words[1], 0f, 24f, 11f, pal.t3, FontWeight.Bold, align = -1)
+    textAt(m, words[3], w / 2, 24f, 11f, pal.t3, FontWeight.Bold, align = 0)
+    textAt(m, words[5], w, 24f, 11f, pal.t3, FontWeight.Bold, align = 1)
   }
 }
 
