@@ -73,7 +73,10 @@ internal fun radarColour(r: Double): Color = RADAR_COLOURS[HomeBoard.radarClass(
 private const val CLOUD_ROWS = 16f
 private const val LIGHT_ROWS = 17f
 
-/** Writes [text] with its first baseline at [baseline] (px of the card), from [x] by [align] (−1 start, 0 middle, 1 end). */
+/**
+ * Writes [text] with its first baseline at [baseline] (px of the card), from [x] by [align] (−1 start, 0 middle, 1 end): the
+ * card's SVG `<text y>`. For a label the card places by its top (HTML `top:`), use [textTop].
+ */
 internal fun DrawScope.textAt(m: TextMeasurer, text: AnnotatedString, x: Float, baseline: Float, sizePx: Float, colour: Color, weight: FontWeight = FontWeight.Normal, align: Int = -1) {
   val r = m.measure(text, TextStyle(color = colour, fontSize = sizePx.dp.toSp(), fontWeight = weight), softWrap = false, maxLines = 1)
   val left = x * density - when (align) { 0 -> r.size.width / 2f; 1 -> r.size.width.toFloat(); else -> 0f }

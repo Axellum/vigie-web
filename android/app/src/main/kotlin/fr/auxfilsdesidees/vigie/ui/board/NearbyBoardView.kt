@@ -611,13 +611,13 @@ private fun BulletinBlock(area: SkiArea, b: AvalancheBulletin, now: Long, offset
             val z = minOf(r.upperM ?: hi, hi)
             if (z <= a) return@forEach
             drawRect(pal.nearbyTone(HomeBoard.avalancheTone(r.level)), Offset(x0 * k, y(z) * k), Size(16 * k, (y(a) - y(z)) * k))
-            textAt(measurer, "${r.level} ${HomeBoard.avalancheWord(r.level)}", x0 + 22, (y(a) + y(z)) / 2 - 7.5f, 12.5f, pal.text, FontWeight.Bold, -1)
+            textTop(measurer, "${r.level} ${HomeBoard.avalancheWord(r.level)}", x0 + 22, (y(a) + y(z)) / 2 - 7.5f, 12.5f, pal.text, FontWeight.Bold, -1)
           }
-          NearbyBoard.threshold(b)?.takeIf { it in lo..hi }?.let { t -> textAt(measurer, NearbyBoard.metres(t), x0 - 6, y(t) - 7f, 11f, pal.t3, FontWeight.Medium, 1) }
+          NearbyBoard.threshold(b)?.takeIf { it in lo..hi }?.let { t -> textTop(measurer, NearbyBoard.metres(t), x0 - 6, y(t) - 7f, 11f, pal.t3, FontWeight.Medium, 1) }
           listOfNotNull(area.topM?.let { it to "haut" }, area.footM?.let { it to "bas" }).forEach { (m, word) ->
             if (m !in lo..hi) return@forEach
             drawLine(pal.text, Offset((x0 - 4) * k, y(m) * k), Offset((x0 + 20) * k, y(m) * k), 2 * k)
-            textAt(measurer, "$word ${NearbyBoard.metres(m)}", x0 - 8, y(m) - 7.5f, 11.5f, pal.text, FontWeight.Bold, 1)
+            textTop(measurer, "$word ${NearbyBoard.metres(m)}", x0 - 8, y(m) - 7.5f, 11.5f, pal.text, FontWeight.Bold, 1)
           }
         }
       }
@@ -669,7 +669,7 @@ private fun Rose(aspects: List<String>, colour: Color, pal: BoardPalette) {
       val a = Math.toRadians((deg - 90).toDouble())
       val x = c.x / k + 32 * kotlin.math.cos(a).toFloat()
       val y = c.y / k + 32 * kotlin.math.sin(a).toFloat()
-      textAt(measurer, l, x, y - 6f, 9.5f, pal.t3, FontWeight.Bold, 0)
+      textTop(measurer, l, x, y - 6f, 9.5f, pal.t3, FontWeight.Bold, 0)
     }
   }
 }
