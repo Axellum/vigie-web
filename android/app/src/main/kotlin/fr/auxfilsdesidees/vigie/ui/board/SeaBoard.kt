@@ -18,7 +18,7 @@ import kotlin.math.sin
  * French ones; the sizes are its narrow layout's px, in dp ([SeaBoardView]).
  */
 internal object SeaBoard {
-  private const val NBSP = ' '
+  private const val NBSP = '\u00A0'
 
   /** A piece of text and the tone it is written in (`text`, `t2`, `t3`, `green`, `yellow`, `orange`, `red`, `wind`, `sun`). */
   data class Part(val text: String, val tone: String? = null, val bold: Boolean = false)

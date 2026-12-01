@@ -23,7 +23,7 @@ import org.junit.Test
  * 11 h 20 UTC); the hour under way starts at 11 h UTC. The place is Bordeaux, for the sun.
  */
 class HomeBoardTest {
-  private val nb = ' '
+  private val nb = '\u00A0'
   private val midnight = 1_795_737_600L // 27/11/2026 at 0 h UTC
   private val now = midnight + 11 * 3600 + 20 * 60
   private val hour = midnight + 11 * 3600

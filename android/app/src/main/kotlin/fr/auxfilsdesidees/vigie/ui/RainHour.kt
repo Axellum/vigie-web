@@ -81,5 +81,5 @@ object RainHour {
     return if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10},${tenths % 10}"
   }
 
-  private const val NBSP = ' '
+  private const val NBSP = '\u00A0'
 }

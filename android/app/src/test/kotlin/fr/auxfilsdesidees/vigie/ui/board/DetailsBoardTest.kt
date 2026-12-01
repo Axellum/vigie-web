@@ -20,7 +20,7 @@ import org.junit.Test
  * at the place (UTC+1, 11 h 20 UTC), as in `HomeBoardTest`; the place is Bordeaux, the page 355 dp wide (a Pixel 6 Pro).
  */
 class DetailsBoardTest {
-  private val nb = ' '
+  private val nb = '\u00A0'
   private val midnight = 1_795_737_600L // 27/11/2026 at 0 h UTC
   private val now = midnight + 11 * 3600 + 20 * 60
   private val hour = midnight + 11 * 3600

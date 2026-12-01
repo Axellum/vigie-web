@@ -20,7 +20,7 @@ import org.junit.Test
  * 10 h 10 at the place (UTC+1, 9 h 10 UTC); the hour under way starts at 9 h UTC.
  */
 class SeaBoardTest {
-  private val nb = ' '
+  private val nb = '\u00A0'
   private val t0 = 1795856400L // 28/11/2026 at 9 h UTC
   private val now = t0 + 600
   private val offset = 3600
