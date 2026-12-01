@@ -37,6 +37,14 @@ Instance publique : <https://vigie.auxfilsdesidees.fr>
 - des comptes, sur invitation, avec des passkeys (ni mot de passe, ni e-mail), quand le serveur a une base de données :
   export et suppression depuis la page du compte.
 
+## L'appli Android
+
+Le dossier [`android/`](android/) contient une première petite appli native, en français (Kotlin et Jetpack
+Compose), qui lit la même API Vigie publique : la météo et les vigilances officielles des lieux choisis, les
+24 prochaines heures, la mer, les plages et les stations de ski autour, et deux widgets pour l'écran d'accueil. Elle
+est en test et n'est encore sur aucun store. Pour la construire : [`android/README.md`](android/README.md) (en
+anglais).
+
 ## Lancer
 
 Node.js 22 ou plus récent, et une API Vigie qui tourne.
