@@ -78,6 +78,7 @@ import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoardView
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
+import fr.auxfilsdesidees.vigie.ui.board.PlaceBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoardView
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -90,6 +91,7 @@ private enum class Tab(@StringRes val label: Int) {
   Details(R.string.tab_details),
   Hours(R.string.tab_hours),
   Sea(R.string.tab_sea),
+  Place(R.string.tab_place),
 }
 
 /**
@@ -219,6 +221,12 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
             else CardHead(it, tab, onTab, null, onSettings, onWarnings) { NearbyPage(fourth, it.snapshot.place, it.snapshot.point, nearby) }
           }
         }
+        Tab.Place ->
+          PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
+            // « Lieu » is there in France only (overseas included): elsewhere the tab shown last gives way to the Accueil.
+            if (PlaceBoard.available(it.snapshot.point)) CardHead(it, tab, onTab, null, onSettings, onWarnings) { PlacePage(it.snapshot, nearby) }
+            else LaunchedEffect(Unit) { onTab(Tab.Home) }
+          }
       }
       }
     }
@@ -373,7 +381,7 @@ private fun CardHead(
   // radius: on 22/11/2026 it said green at Ajaccio while Météo-France had the wind in orange there.
   val vigil = Vigil.view(snap.vigilances, p.serverUtc)
   val read = readNote(state)
-  val tabs = Tab.entries.filter { it != Tab.Details || DetailsBoard.available(p, System.currentTimeMillis() / 1000) }
+  val tabs = Tab.entries.filter { (it != Tab.Details || DetailsBoard.available(p, System.currentTimeMillis() / 1000)) && (it != Tab.Place || PlaceBoard.available(p)) }
   val shown = if (tab in tabs) tab else Tab.Home
   Glass(padding = 12.dp) {
     Column(if (board != null) Modifier.padding(bottom = 6.dp) else Modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {

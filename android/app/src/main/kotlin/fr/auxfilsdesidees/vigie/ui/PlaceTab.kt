@@ -1,0 +1,84 @@
+package fr.auxfilsdesidees.vigie.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.ClimateNormals
+import fr.auxfilsdesidees.vigie.data.ClimateRecent
+import fr.auxfilsdesidees.vigie.data.Eclipse
+import fr.auxfilsdesidees.vigie.data.PlaceAsks
+import fr.auxfilsdesidees.vigie.data.PlaceParser
+import fr.auxfilsdesidees.vigie.data.PlaceRisks
+import fr.auxfilsdesidees.vigie.data.SargassumGases
+import fr.auxfilsdesidees.vigie.data.Snapshot
+import fr.auxfilsdesidees.vigie.data.WaterLevels
+import fr.auxfilsdesidees.vigie.ui.board.PlaceBoardView
+
+/*
+ * The « Lieu » tab (sketch A chosen by the author on 01/12/2026). Its reads go through [NearbyViewModel] as those of the fourth
+ * tab, each asked only when the tab is shown, its copy on the phone first: the normals and the risks once a day, what the station
+ * measured once a day after it is published (from noon UTC), the water every 15 minutes, the next eclipse every 3 hours, the
+ * gases of the sargassum (Martinique only) every hour. None of them is `/v1/point`: the forecast of the day is the Accueil's.
+ */
+
+private const val MIN = 60L
+private const val DAY = 24 * 60 * MIN
+
+/** Seconds since the last noon UTC: a copy read before it is read again (yesterday is published from 11:30 UTC). */
+internal fun sinceNoonUtc(now: Long): Long = Math.floorMod(now - 43_200L, 86_400L).coerceAtLeast(MIN)
+
+/** The page of the « Lieu » tab under the head of the card. */
+@Composable
+internal fun PlacePage(snap: Snapshot, nearby: NearbyViewModel) {
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val base = nearby.baseUrl
+  val place = snap.place
+  val uri = LocalUriHandler.current
+  val now = System.currentTimeMillis() / 1000
+  // A pull to refresh reads the place again: the water and the gases are then read again after a minute.
+  val firstRead = remember(place.pointKey) { snap.point.serverUtc }
+  val again = snap.point.serverUtc != firstRead
+  val normals = PlaceAsks.normals(base, place.lat, place.lon)
+  val recent = PlaceAsks.recent(base, place.lat, place.lon)
+  val water = PlaceAsks.water(base, place.lat, place.lon)
+  val risks = PlaceAsks.risks(base, place.lat, place.lon)
+  val eclipses = PlaceAsks.eclipses(base, place.lat, place.lon)
+  val sargassum = PlaceAsks.sargassum(base, place.lat, place.lon).takeIf { PlaceAsks.inMartinique(place.lat, place.lon) }
+  LaunchedEffect(place.pointKey, again) {
+    nearby.ask(normals, DAY, PlaceParser::normals)
+    nearby.ask(recent, sinceNoonUtc(System.currentTimeMillis() / 1000), PlaceParser::recent)
+    nearby.ask(water, if (again) MIN else 15 * MIN, PlaceParser::water)
+    nearby.ask(risks, DAY, PlaceParser::risks)
+    nearby.ask(eclipses, 3 * 60 * MIN) { PlaceParser.nextEclipse(it, System.currentTimeMillis() / 1000) }
+    sargassum?.let { nearby.ask(it, if (again) MIN else 60 * MIN, PlaceParser::sargassum) }
+  }
+  val eclipseId = reads[eclipses.first].of<String>()
+  val eclipse = eclipseId?.let { PlaceAsks.eclipse(base, it, place.lat, place.lon) }
+  LaunchedEffect(eclipse?.first) { eclipse?.let { nearby.ask(it, 3 * 60 * MIN, PlaceParser::eclipse) } }
+  var chosen by rememberSaveable(place.pointKey) { mutableStateOf<String?>(null) }
+  val names = listOfNotNull(normals.first, water.first, risks.first, sargassum?.first)
+  val failed = names.all { reads[it]?.failed == true && reads[it]?.known != true }
+  PlaceBoardView(
+    normals = reads[normals.first].of<ClimateNormals>(),
+    recent = reads[recent.first].of<ClimateRecent>(),
+    water = reads[water.first].of<WaterLevels>(),
+    risks = reads[risks.first].of<PlaceRisks>(),
+    sargassum = sargassum?.let { reads[it.first].of<SargassumGases>() },
+    eclipse = eclipse?.let { reads[it.first].of<Eclipse>() },
+    point = snap.point,
+    vigilances = snap.vigilances,
+    now = now,
+    status = if (names.all { reads[it]?.known == true }) "Vigie n’a pas de données sur ce lieu." else stringResource(if (failed) R.string.sea_unread else R.string.sea_loading),
+    chosen = chosen,
+    onChoose = { chosen = it },
+    onLink = { url -> runCatching { uri.openUri(url) } },
+  )
+}
