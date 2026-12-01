@@ -134,7 +134,7 @@ object NearbyParser {
       bands =
         b["danger_ratings"].arr().mapNotNull { it.objOrNull() }.mapNotNull { r ->
           val e = r["elevation"].objOrNull()
-          DangerBand(r["level"].int() ?: return@mapNotNull null, e?.get("lower_bound").int(), e?.get("upper_bound").int())
+          DangerBand(r["level"].int() ?: return@mapNotNull null, e?.get("lower_bound").metres(), e?.get("upper_bound").metres())
         },
       problems =
         b["avalanche_problems"].arr().mapNotNull { it.objOrNull() }.mapNotNull { p ->
@@ -213,6 +213,14 @@ object NearbyParser {
   private fun JsonElement?.int(): Int? = prim()?.takeIf { !it.isString }?.let { it.intOrNull ?: it.doubleOrNull?.toInt() }
 
   private fun JsonElement?.long(): Long? = prim()?.takeIf { !it.isString }?.let { it.longOrNull ?: it.doubleOrNull?.toLong() }
+
+  private val DIGITS = Regex("""\d+""")
+
+  /**
+   * An altitude bound of a bulletin, in metres: a number, or a string of digits as the EAWS bulletins give it (`"2600"`),
+   * like the card's `boundText`. The treeline (`"treeline"`) has no height: unknown here.
+   */
+  private fun JsonElement?.metres(): Int? = prim()?.let { p -> if (p.isString) p.content.takeIf { DIGITS.matches(it) }?.toIntOrNull() else int() }
 }
 
 /** A text of the API and when it was read (seconds since 1970). */
