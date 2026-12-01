@@ -1,22 +1,34 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.ShortStep
+import fr.auxfilsdesidees.vigie.data.StormHour
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.sqrt
 
 /**
  * What the Details page says, worked out as the Home Assistant card works it out (`vigie-card.js` of vigie-api, its Details
- * page: `rainChips`, `minutesBlock`, `quarterBlock`, `hours48Block`, `chancesBlock` and its credits). Pure functions of the
- * point, the clock and the width [w]: the positions are the card's px, in dp here, so `DetailsBoardView.kt` only draws. The
- * words are the card's French ones. The narrow layout of the card (one column), the one of a phone.
+ * page: `rainChips`, `minutesBlock`, `quarterBlock`, `hours48Block`, `sunDaysBlock`, `chancesBlock` and its credits). Pure
+ * functions of the point, the clock and the width [w]: the positions are the card's px, in dp here, so `DetailsBoardView.kt`
+ * only draws. The words are the card's French ones. One column on a phone, two on a wide page ([wide]) as the card.
  */
 object DetailsBoard {
   private const val NBSP = ' '
 
   /** Is the point read by Météo-France? The card's `inFrance`, without the climate normals the app does not read. */
   fun inFrance(p: PointNow): Boolean = p.provider?.startsWith("Météo-France") == true
+
+  /**
+   * Whether a page of [w] dp is laid out wide, in two columns: the card's rule (a card of 640 px or more, `WIDE_PX`), less its
+   * padding of 22 px on each side, since [w] is the width of the page's content (a phone in landscape; never in portrait).
+   */
+  fun wide(w: Float): Boolean = w + 44 >= 640
+
+  /** The width of each of the two columns of a wide page, 28 px apart. */
+  fun half(w: Float): Float = floor((w - 28) / 2)
 
   /** Whether the page has something to show: the card's rule for its bar of pages (`availablePages`). */
   fun available(p: PointNow, now: Long): Boolean =
@@ -134,9 +146,10 @@ object DetailsBoard {
   data class GustPoint(val x: Float, val y: Float, val v: Double, val ts: Long)
 
   /**
-   * The gusts of the quarter hours as a curve on 48 px: its points, the dashed line of 80 km/h when it is within the scale
-   * ([y80]), the peak and where its label goes (left edge at [peakLeft], or its right edge at [peakRight]; top [peakTop]),
-   * the side of the unit (« rafales km/h », on the left when the peak is on the right).
+   * The gusts of the quarter hours as a curve down to [base] px (48, or 44 when the amounts of rain are under it): its points,
+   * the dashed line of 80 km/h when it is within the scale ([y80]), the peak and where its label goes (left edge at
+   * [peakLeft], or its right edge at [peakRight]; top [peakTop]), the side of the unit (« rafales km/h », on the left when
+   * the peak is on the right).
    */
   data class GustCurve(
     val points: List<GustPoint>,
@@ -147,10 +160,20 @@ object DetailsBoard {
     val peakRight: Float?,
     val peakTop: Float,
     val unitOnLeft: Boolean,
+    val base: Float = 48f,
   )
 
   /** A period of the same precipitation over [n] steps from step [i0]: wet or dry, and its word when it has room. */
   data class QuarterRun(val wet: Boolean, val i0: Int, val n: Int, val text: String)
+
+  /**
+   * The bar of a quarter hour when the answer gives the amounts (vigie-api#166): where it stands (card px, its foot at 74) and
+   * the rate it is coloured by in mm/h ([rate]), null for a dry quarter hour (the hollow colour).
+   */
+  data class QuarterBar(val left: Float, val width: Float, val top: Float, val height: Float, val rate: Double?)
+
+  /** The amount of a rain written over its bars (« 1,2 mm », « neige · 0,4 mm »), its left edge at [x]. */
+  data class AmountLabel(val x: Float, val text: String)
 
   data class Quarter(
     val title: String,
@@ -166,14 +189,19 @@ object DetailsBoard {
     val hailSeen: Boolean = false,
     /** The word of the visibility (« bonne », « réduite »), null when AROME-PI gives none. */
     val visibility: String? = null,
+    /** With the amounts of each quarter hour: a bar each and the amount of each rain, in place of the boxes of [runs]. */
+    val bars: List<QuarterBar> = emptyList(),
+    val amounts: List<AmountLabel> = emptyList(),
   )
 
   private val HAIL = mapOf("none" to "non", "small_hail" to "petite grêle", "hail" to "grêle")
   private val VISIBILITY = mapOf("none" to "bonne", "reduced" to "réduite", "very_reduced" to "très réduite")
 
   /**
-   * AROME-PI by quarter hour until its last step (20 at most, 2 at least): the gusts and their peak, the periods of rain, the
-   * hail and the visibility over them (« grêle : non » only when there is room, from 420 px).
+   * AROME-PI by quarter hour until its last step (20 at most, 2 at least): the gusts and their peak, the rain, the hail and
+   * the visibility over them (« grêle : non » only when there is room, from 420 px). The rain: where the answer gives the
+   * amounts, a bar per quarter hour (its height by the amount, its colour by the rate) and the amount of each rain over them,
+   * a label that would touch the one before left out; else the periods of rain and dry weather.
    */
   fun quarter(p: PointNow, now: Long, w: Float): Quarter? {
     val st = p.shortTerm ?: return null
@@ -190,6 +218,10 @@ object DetailsBoard {
         st.visibilityLevel.takeIf(::said)?.let { "visibilité$NBSP: ${VISIBILITY[it] ?: it}" },
       ).joinToString(" · ")
     val title = "Jusqu’à ${HomeBoard.hm(steps.last().timeUtc + m, off)} · par quart d’heure"
+    // With the amounts, the curve leaves them room under it.
+    val withAmounts = steps.any { it.rainMm != null }
+    val gy = if (withAmounts) 42f else 46f
+    val gh = if (withAmounts) 34f else 36f
     // The gusts: a scale of 30 km/h at least, by tens, 5 km/h of room under and over.
     val gv = steps.mapNotNull { it.gustKmh }
     val gusts =
@@ -197,7 +229,7 @@ object DetailsBoard {
       else {
         val lo = maxOf(0.0, floor((gv.min() - 5) / 10) * 10)
         val hi = maxOf(lo + 30, ceil((gv.max() + 5) / 10) * 10)
-        fun y(v: Double) = (46 - (v - lo) / (hi - lo) * 36).toFloat()
+        fun y(v: Double) = (gy - (v - lo) / (hi - lo) * gh).toFloat()
         val pts = steps.mapIndexedNotNull { i, s -> s.gustKmh?.let { GustPoint(cw * (i + 0.5f), y(it), it, s.timeUtc) } }
         val best = pts.reduce { a, b -> if (b.v > a.v) b else a }
         GustCurve(
@@ -209,21 +241,53 @@ object DetailsBoard {
           peakRight = if (best.x > w - 100) best.x + 6 else null,
           peakTop = if (best.y >= 22) best.y - 22 else best.y + 7,
           unitOnLeft = best.x > w / 2,
+          base = gy + 2,
         )
       }
     // The periods: a box per run of the same precipitation, its word when the box is 34 px wide or more.
-    data class Acc(val wet: Boolean, val i0: Int, var n: Int, val kind: String?)
+    fun wetAt(s: ShortStep) = s.precipitation != null && s.precipitation != "none"
+    data class Acc(val wet: Boolean, val i0: Int, var n: Int, val kind: String?, var mm: Double)
     val acc = ArrayList<Acc>()
     steps.forEachIndexed { i, s ->
-      val wet = s.precipitation != null && s.precipitation != "none"
+      val wet = wetAt(s)
       val last = acc.lastOrNull()
-      if (last != null && last.wet == wet) last.n += 1 else acc += Acc(wet, i, 1, if (wet) s.precipitation else null)
+      if (last != null && last.wet == wet) {
+        last.n += 1
+        last.mm += s.rainMm ?: 0.0
+      } else acc += Acc(wet, i, 1, if (wet) s.precipitation else null, s.rainMm ?: 0.0)
     }
     val runs =
-      acc.map { r ->
-        val text = if (r.n * cw - 2 >= 34) (if (r.wet) kindWord(r.kind).lowercase() else "sec") else ""
-        QuarterRun(r.wet, r.i0, r.n, text)
+      if (withAmounts) emptyList()
+      else
+        acc.map { r ->
+          val text = if (r.n * cw - 2 >= 34) (if (r.wet) kindWord(r.kind).lowercase() else "sec") else ""
+          QuarterRun(r.wet, r.i0, r.n, text)
+        }
+    // The amounts: a bar per quarter hour, the mean of AROME-PI over the few km around the place.
+    val bars =
+      if (!withAmounts) emptyList()
+      else
+        steps.mapIndexed { i, s ->
+          val v = s.rainMm ?: 0.0
+          val wet = wetAt(s) || v >= 0.05
+          val h = if (wet) quarterBarHeight(v) else 2f
+          QuarterBar(i * cw + 1.5f, maxOf(1f, cw - 3), 74 - h, h, if (wet) v * 3600 / m else null)
+        }
+    val amounts = ArrayList<AmountLabel>()
+    if (withAmounts) {
+      var end = Float.NEGATIVE_INFINITY
+      for (r in acc) {
+        if (!r.wet) continue
+        val amount = if (r.mm >= 0.05) "${HomeBoard.fmt(r.mm, if (r.mm < 10) 1 else 0)} mm" else ""
+        val kind = kindWord(r.kind ?: "rain").lowercase()
+        val text = if (r.kind != null && r.kind != "rain" && amount.isNotEmpty()) "$kind · $amount" else amount.ifEmpty { kind }
+        val tw = text.length * 6f
+        val x = (r.i0 * cw + 1.5f).coerceIn(0f, maxOf(0f, w - tw))
+        if (x < end) continue
+        amounts += AmountLabel(x, text)
+        end = x + tw + 6
       }
+    }
     // The hours: the first step and the full hours, three steps apart at least.
     val marks = ArrayList<Int>()
     steps.forEachIndexed { i, s ->
@@ -239,8 +303,13 @@ object DetailsBoard {
       hail = st.hailLevel?.let { HAIL[it] ?: it },
       hailSeen = st.hailLevel != null && st.hailLevel != "none",
       visibility = st.visibilityLevel?.let { VISIBILITY[it] ?: it },
+      bars = bars,
+      amounts = amounts,
     )
   }
+
+  /** The height of the bar of a wet quarter hour (its amount in mm): 3 to 16, the root of the amount up to 2 mm. */
+  fun quarterBarHeight(mm: Double): Float = (Math.round((3 + sqrt(minOf(mm, 2.0) / 2) * 13) * 10) / 10.0).toFloat()
 
   // ------------------------------------------------------------------------------------------------------- 48 hours
 
@@ -257,9 +326,28 @@ object DetailsBoard {
     val windEvery: Int,
     val hasChance: Boolean,
     val hourLabels: List<Pair<Int, String>>,
+    /**
+     * The sky by level (sketch A of 29/11/2026), where the answer gives the clouds by level: three rows, high on top, the
+     * strength of each hour's cell ([skyAlpha]); null without them.
+     */
+    val sky: List<List<Float>>? = null,
+    /** Under the sky, the lightning of AROME: the rank of each hour (0 none, 1 possible, 2 likely, 3 strong); null without `storms`. */
+    val bolts: List<Int>? = null,
   )
 
-  /** The next 48 hours hour by hour (12 at least): a column per hour, the days apart, the rain, its chance, the wind. */
+  private val STORM_RANK = mapOf("possible" to 1, "likely" to 2, "strong" to 3)
+
+  /** The highest rank of the hours of lightning that overlap [from, to): the card's `stormRankIn`. */
+  fun stormRankIn(list: List<StormHour>, from: Long, to: Long): Int =
+    list.fold(0) { r, h -> if (h.toUtc > from && h.toUtc - 3600 < to) maxOf(r, STORM_RANK[h.level] ?: 0) else r }
+
+  /** The strength of a cell of the sky: 0.06 for a clear sky (or unknown), 0.86 for a covered one. */
+  fun skyAlpha(pct: Double?): Float = (0.06 + (pct?.coerceIn(0.0, 100.0) ?: 0.0) / 100 * 0.8).toFloat()
+
+  /**
+   * The next 48 hours hour by hour (12 at least): the sky by level and the lightning when the answer gives them, then a column
+   * per hour, the days apart, the rain, its chance, the wind.
+   */
   fun hours48(p: PointNow, now: Long, w: Float): Hours48? {
     val hrs = HomeBoard.currentHours(p, now).take(48)
     if (hrs.size < 12) return null
@@ -267,6 +355,10 @@ object DetailsBoard {
     val n = hrs.size
     val cw = w / n
     val hasP = hrs.any { it.rainProbabilityPct != null }
+    val hasSky = hrs.any { it.cloudLowPct != null || it.cloudMidPct != null || it.cloudHighPct != null }
+    val sky = if (!hasSky) null else listOf<(HourWeather) -> Double?>({ it.cloudHighPct }, { it.cloudMidPct }, { it.cloudLowPct }).map { k -> hrs.map { skyAlpha(k(it)) } }
+    val storms = p.storms?.filter { it.toUtc > now }
+    val bolts = if (sky == null || storms == null) null else hrs.map { stormRankIn(storms, it.timeUtc, it.timeUtc + 3600) }
     val list =
       hrs.map { h ->
         val day = HomeBoard.isDayAt(p, h)
@@ -285,13 +377,37 @@ object DetailsBoard {
     val every = if (cw * 3 >= 30) 3 else if (cw * 4 >= 30) 4 else 6
     return Hours48(
       title = "$n${NBSP}h · heure par heure",
-      legend = if (hasP) "mm · chance de pluie · vent" else "mm · vent",
+      legend = if (sky != null) "ciel · mm · vent" else if (hasP) "mm · chance de pluie · vent" else "mm · vent",
       hours = list,
       days = days,
       windEvery = every,
       hasChance = hasP,
       hourLabels = hrs.indices.filter { it % 6 == 0 }.map { it to HomeBoard.hourOnly(hrs[it].timeUtc, off) },
+      sky = sky,
+      bolts = bolts,
     )
+  }
+
+  // ---------------------------------------------------------------------------------------------------- the sunshine
+
+  /** A day of the sunshine: its name (« Auj. », « Mer »), whether it is today, its hours (« 4 h ») and their [tone]. */
+  data class SunDay(val name: String, val today: Boolean, val text: String, val tone: Int)
+
+  /**
+   * The hours of sunshine of the days (`daily[].sunshine_h`), on this page since 01/12/2026 (vigie-api#237): from today, 7 days
+   * at most, none under 2. [SunDay.tone]: 2 golden for a day of sun (45 % of its daylight and more), 1 half-way (20 %), 0
+   * grey; without the place, a share of 9 hours. In a column under 52 px, « 0,5 h » for « 30 min ».
+   */
+  fun sunDays(p: PointNow, now: Long, w: Float): List<SunDay>? {
+    val today = HomeBoard.localDay(now, p.utcOffsetS)
+    val list = p.days.mapNotNull { d -> HomeBoard.dayOf(d.date)?.takeIf { it >= today && d.sunshineH != null }?.let { it to d.sunshineH!! } }.take(7)
+    if (list.size < 2) return null
+    val tight = w / list.size < 52
+    return list.map { (day, h) ->
+      val light = HomeBoard.daylightHours(p, day)
+      val k = if (light != null && light > 0) (h / light).coerceIn(0.0, 1.0) else h / 9
+      SunDay(if (day == today) "Auj." else HomeBoard.dayName(day), day == today, HomeBoard.sunHoursText(h, tight), if (k >= 0.45) 2 else if (k >= 0.2) 1 else 0)
+    }
   }
 
   /** The height of a rain bar of the 48 hours (mm in the hour): 0 when dry, 3 to 44. */
@@ -322,13 +438,13 @@ object DetailsBoard {
   /**
    * The chances per window of the ensembles (PE-AROME), as many windows as the width holds (4 to 16, 34 px each): rain of
    * 1 mm or more, gusts of 56 km/h (30 kt) or more and thunderstorms always; gusts of 93 km/h (50 kt), snow and hail when a
-   * window has some. Each window is named by its end.
+   * window has some. Each window is named by its end. The labels have 84 px, 104 on a [wide] page.
    */
-  fun chances(p: PointNow, now: Long, w: Float): Chances? {
+  fun chances(p: PointNow, now: Long, w: Float, wide: Boolean = false): Chances? {
     val pr = p.probabilities ?: return null
     val all = pr.windows.filter { it.toUtc > now }
     if (all.isEmpty()) return null
-    val lab = 84f
+    val lab = if (wide) 104f else 84f
     val win = all.take(floor((w - lab) / 34).toInt().coerceIn(4, 16))
     val rows =
       ROWS.filter { r -> win.any { it.pct[r.key] != null } && (r.always || win.any { (it.pct[r.key] ?: 0.0) > 0 }) }
