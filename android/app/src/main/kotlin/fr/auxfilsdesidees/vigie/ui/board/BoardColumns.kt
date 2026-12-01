@@ -207,7 +207,7 @@ internal fun mixSrgb(a: Color, b: Color, t: Float): Color =
   Color(red = a.red + (b.red - a.red) * t, green = a.green + (b.green - a.green) * t, blue = a.blue + (b.blue - a.blue) * t)
 
 /** The monotone curve of [smoothPath] appended to [path]: from a move ([start]) or a line to its first point. */
-private fun smoothInto(path: Path, pts: List<Offset>, start: Boolean) {
+internal fun smoothInto(path: Path, pts: List<Offset>, start: Boolean) {
   if (pts.isEmpty()) return
   if (start) path.moveTo(pts[0].x, pts[0].y) else path.lineTo(pts[0].x, pts[0].y)
   val n = pts.size

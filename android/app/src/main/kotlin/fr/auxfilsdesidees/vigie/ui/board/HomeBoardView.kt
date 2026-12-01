@@ -9,22 +9,39 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -34,24 +51,29 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import fr.auxfilsdesidees.vigie.data.PointNow
-import fr.auxfilsdesidees.vigie.ui.windArrow
-import androidx.compose.material3.Text
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /**
- * The home page of the Home Assistant card, drawn natively (piste B of the sketches chosen on 2026-11-27, with the rain tile
- * of piste A, columns « Lueur »): now, the rain of the hour, the strongest line of the season, the next 24 hours and the
- * days. The sizes are the card's, in dp for its px: the layout follows the width as the card's does (columns by 1, 2 or 3
- * hours, day names without their number under 50 dp a column). The texts keep their size whatever the phone's font scale,
- * as in a drawing: the board is laid out to the dp, and a bigger font would overlap its columns. [onRain]: what a tap on the
- * rain tile does (the card opens its Details page), none when null. [rainAlert]: the app's button of a rain alert (D1, « Me
- * prévenir »), under the words of the tile; none in the card.
+ * The home page of the Home Assistant card, drawn natively (its `pageHome` of 2026-12-01): now, beside it the gauges of the
+ * wind, the pressure, the humidity and the air; the band of the sky; the storm or rain tile; the strongest line of the season;
+ * the hours from now (72 hours, 24 in view) and the days (14, 7 in view), which scroll sideways. The sizes are the card's, in
+ * dp for its px. The texts keep their size whatever the phone's font scale, as in a drawing: the board is laid out to the dp,
+ * and a bigger font would overlap its columns. The page of the app scrolls, so nothing is made smaller to fit a height (the
+ * card's `squeeze`). [onRain]: what a tap on the rain or storm tile does (the card opens its Details page), none when null.
+ * [rainAlert]: the app's button of a rain alert (D1, « Me prévenir »), under the words of the tile; none in the card.
  */
 @Composable
 fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null) {
@@ -60,10 +82,12 @@ fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain:
     val w = maxWidth.value
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       NowBlock(p, now, w, pal)
-      HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
+      SkyBand(p, now, w, 60f, pal)
+      val storm = HomeBoard.stormTile(p, now)
+      if (storm != null) StormTileView(storm, pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
       HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
-      HomeBoard.hours(p, now, w)?.let { HoursBlock(it, p.utcOffsetS, w, pal) }
-      HomeBoard.days(p, now, 7).takeIf { it.size >= 2 }?.let { DaysBlock(it, w, pal) }
+      HourStripBlock(p, now, w, pal)
+      DayStripBlock(p, now, w, pal)
     }
   }
 }
@@ -74,105 +98,416 @@ internal fun fs(px: Float): TextUnit = with(LocalDensity.current) { px.dp.toSp()
 
 internal fun bold(c: Color) = SpanStyle(color = c, fontWeight = FontWeight.Bold)
 
+/** The colour of a tone of the gauges: the card's palette keys, the wind's and the rain's blues and the violet included. */
+internal fun toneColour(pal: BoardPalette, key: String): Color =
+  when (key) {
+    "vent" -> pal.wind
+    "pluie" -> pal.rain
+    "violet" -> pal.violet
+    else -> pal.tone(key)
+  }
+
+// ---------------------------------------------------------------------------------------------------------------- clock
+
+/**
+ * The head of the home page (the card's `clockTop`): the time of the place, which ticks at each minute, and the day under it,
+ * « Mardi » over « 1er décembre ». [offsetS]: the place's offset from UTC.
+ */
+@Composable
+internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
+  val pal = BoardPalette.Dark
+  val now by
+    produceState(System.currentTimeMillis() / 1000) {
+      while (true) {
+        val ms = System.currentTimeMillis()
+        delay(60_000 - ms % 60_000 + 50)
+        value = System.currentTimeMillis() / 1000
+      }
+    }
+  val c = HomeBoard.clock(now, offsetS)
+  val sup = fs(14f * 0.62f)
+  val date = buildAnnotatedString {
+    append(c.day.toString())
+    if (c.day == 1) withStyle(SpanStyle(fontSize = sup, baselineShift = BaselineShift(0.5f))) { append("er") }
+    append(" ${c.month}")
+  }
+  Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Text(
+      c.time,
+      color = pal.text,
+      style = TextStyle(fontSize = fs(40f), fontWeight = FontWeight.Bold, letterSpacing = fs(-1f), lineHeight = 1.em, fontFeatureSettings = "tnum"),
+      maxLines = 1,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+      Text(c.weekday, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.15.em)
+      Text(date, color = pal.t2, fontSize = fs(14f), maxLines = 1, lineHeight = 1.15.em)
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------------------- now
 
 /**
- * Icon, temperature in its colour, the weather, feeling and humidity, the wind; beside it the gusts to come, the pressure,
- * the air and the UV, the sun. Under 370 dp the gust of now goes (the gusts to come stay), under 340 the humidity too, and
- * the icon and the temperature are smaller: the card's rule, so that nothing is cut.
+ * Now: icon, temperature in its colour, the weather (two lines at most) and the feeling; the gauges beside it, 2 × 2. Under
+ * 448 dp (a phone) now is a column, icon and temperature over the words, and the gauges smaller (`petites`, `mini` under 308),
+ * the card's `homeNow`.
  */
 @Composable
 private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) {
   val m = HomeBoard.now(p, now)
-  val less = if (w < 340) 2 else if (w < 370) 1 else 0
-  val k = (w / 448f).coerceIn(if (less >= 2) 0.72f else 0.8f, 1f)
-  val small = if (k < 0.9f) 11f else 12f
-  val off = p.utcOffsetS
-  Row(Modifier.fillMaxWidth().heightIn(min = (68 * k).dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    FamilyIcon(m.kind, (54 * k).roundToInt().dp, pal)
-    if (m.temp != null) {
-      Text(
-        "${HomeBoard.fmt(m.temp)}°",
-        color = pal.temperature(m.temp),
-        style = TextStyle(fontSize = fs((52 * k).roundToInt().toFloat()), fontWeight = FontWeight.Bold, letterSpacing = fs(-1f), lineHeight = 1.em),
-      )
-    }
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-      m.label?.let { Text(it, color = pal.text, fontSize = fs((15 * minOf(k, 1.1f)).roundToInt().toFloat()), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-      val feels = listOfNotNull(m.feels?.let { "ressenti ${HomeBoard.fmt(it)}°" }, m.humidity?.takeIf { less < 2 }?.let { "${HomeBoard.fmt(it)} %" }).joinToString(" · ")
-      if (feels.isNotEmpty()) Text(feels, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      if (m.wind != null) {
+  val gauges = HomeBoard.gauges(p, now)
+  if (w < 448) {
+    val tiny = w < 308
+    val col = if (tiny) 90f else (w * 0.32f).roundToInt().coerceIn(100, 128).toFloat()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(Modifier.width(col.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-          if (m.deg != null) Canvas(Modifier.size(13.dp)) { windArrow(size.width / 2, size.height / 2, size.width, m.deg, pal.wind) }
-          val line = buildAnnotatedString {
-            withStyle(bold(pal.wind)) { append(HomeBoard.fmt(m.wind)) }
-            append(" km/h")
-            if (m.gust != null && less < 1) {
-              append(" · raf. ")
-              withStyle(bold(pal.wind)) { append(HomeBoard.fmt(m.gust)) }
-            }
-          }
-          Text(line, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          FamilyIcon(m.kind, (if (tiny) 30 else 34).dp, pal)
+          NowTemp(m.temp, if (tiny) 32f else 36f, pal)
         }
+        NowWords(m, if (tiny) 0.8f else 0.87f, pal)
       }
+      if (gauges.isNotEmpty()) GaugeGrid(gauges, if (tiny) 0.7f else 0.82f, w - col - 8, pal)
     }
-    val facts = nowFacts(p, now, off, pal)
-    if (facts.isNotEmpty()) {
-      Column(Modifier.width((146 * maxOf(k, 0.8f)).roundToInt().dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        facts.forEach { (sunDot, line) ->
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            if (sunDot) Canvas(Modifier.padding(end = 4.dp).size(12.dp)) { drawCircle(pal.yellow, size.width * 5 / 24) }
-            Text(line, color = pal.t2, fontSize = fs(small), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-          }
-        }
+  } else {
+    val k = (w / 448f).coerceIn(0.8f, 1f)
+    Row(Modifier.fillMaxWidth().heightIn(min = (64 * k).roundToInt().dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      FamilyIcon(m.kind, (54 * k).roundToInt().dp, pal)
+      NowTemp(m.temp, (52 * k).roundToInt().toFloat(), pal)
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { NowWords(m, k, pal) }
+      if (gauges.isNotEmpty()) GaugeGrid(gauges, 1f, 212f, pal)
+    }
+  }
+}
+
+@Composable
+private fun NowTemp(t: Double?, size: Float, pal: BoardPalette) {
+  if (t == null) return
+  Text(
+    "${HomeBoard.fmt(t)}°",
+    color = pal.temperature(t),
+    style = TextStyle(fontSize = fs(size), fontWeight = FontWeight.Bold, letterSpacing = fs(-1f), lineHeight = 1.em),
+    maxLines = 1,
+  )
+}
+
+@Composable
+private fun NowWords(m: HomeBoard.Now, k: Float, pal: BoardPalette) {
+  m.label?.let {
+    Text(it, color = pal.text, fontSize = fs((15 * minOf(k, 1.1f)).roundToInt().toFloat()), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
+  }
+  m.feels?.let { Text("ressenti ${HomeBoard.fmt(it)}°", color = pal.t2, fontSize = fs(12f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+
+// ------------------------------------------------------------------------------------------------------------- gauges
+
+/** The gauges, 2 × 2 in [width] dp; [z] the size of their drawings (1, 0.82 `petites`, 0.7 `mini`). */
+@Composable
+private fun GaugeGrid(list: List<HomeBoard.Gauge>, z: Float, width: Float, pal: BoardPalette) {
+  Column(Modifier.width(width.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    list.chunked(2).forEach { pair ->
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        pair.forEach { GaugeView(it, z, pal, Modifier.weight(1f)) }
+        if (pair.size == 1) Box(Modifier.weight(1f))
       }
     }
   }
 }
 
-/** The lines beside now: (with the sun's dot, the line). */
-private fun nowFacts(p: PointNow, now: Long, off: Int, pal: BoardPalette): List<Pair<Boolean, AnnotatedString>> {
-  val out = ArrayList<Pair<Boolean, AnnotatedString>>()
-  HomeBoard.gustPeak(p, now)?.let { (v, at) ->
-    out += false to buildAnnotatedString {
-      append("Rafales ")
-      withStyle(bold(pal.gust(v) ?: pal.wind)) { append(HomeBoard.fmt(v)) }
-      append(" vers ${HomeBoard.hm(at, off)}")
-    }
-  }
-  p.pressureHpa?.let { hpa ->
-    val tr = HomeBoard.pressureTrend(p, now)
-    out += false to buildAnnotatedString {
-      withStyle(bold(pal.text)) { append(HomeBoard.fmt(hpa)) }
-      append(" hPa")
-      if (tr.isNotEmpty()) append(" $tr")
-    }
-  }
-  if (p.aqiEu != null || p.uvIndex != null) {
-    out += false to buildAnnotatedString {
-      p.aqiEu?.let { aqi ->
-        val (word, tone) = HomeBoard.air(aqi)
-        append("Air ")
-        withStyle(bold(pal.tone(tone))) { append(word) }
+/** A gauge: its drawing, its value in its tone (the unit smaller), its word under it; framed in its tone. */
+@Composable
+private fun GaugeView(g: HomeBoard.Gauge, z: Float, pal: BoardPalette, modifier: Modifier) {
+  val col = toneColour(pal, g.tone)
+  val mini = z < 0.75f
+  val small = z < 0.9f
+  val shape = RoundedCornerShape(10.dp)
+  val gap = (if (mini) 3 else if (small) 4 else 5).dp
+  val unit = fs(if (mini) 8.5f else 9.5f)
+  Row(
+    modifier
+      .height((if (small) 36 else 38).dp)
+      .background(col.copy(alpha = 0.08f), shape)
+      .border(1.dp, col.copy(alpha = 0.4f), shape)
+      .padding(horizontal = (if (mini) 3 else if (small) 4 else 5).dp, vertical = 3.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(gap),
+  ) {
+    GaugeArt(g, z, col, pal)
+    Column {
+      val value = buildAnnotatedString {
+        withStyle(SpanStyle(color = col, fontWeight = FontWeight.Bold)) { append(g.value) }
+        if (g.unit.isNotEmpty()) withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Medium, fontSize = unit)) { append(g.unit) }
       }
-      p.uvIndex?.let { uv -> append(if (p.aqiEu != null) " · UV ${HomeBoard.fmt(uv)}" else "UV ${HomeBoard.fmt(uv)}") }
+      Text(value, fontSize = fs(if (mini) 11f else if (small) 12f else 12.5f), maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.1.em)
+      if (g.sub.isNotEmpty()) Text(g.sub, color = pal.t3, fontSize = fs(if (mini) 8.5f else if (small) 9f else 9.5f), maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.1.em)
     }
   }
-  HomeBoard.sunTimes(p, now)?.takeIf { it.rise != null || it.set != null }?.let { s ->
-    val set = s.set?.let { "↓ ${HomeBoard.hm(it, off)}" }
-    val rise = s.rise?.let { "↑ ${HomeBoard.hm(it, off)}" }
-    out += true to AnnotatedString((if (s.up) listOf(set, rise) else listOf(rise, set)).filterNotNull().joinToString(" · "))
-  }
-  return out
 }
 
-// --------------------------------------------------------------------------------------------------------------- rain
+@Composable
+private fun GaugeArt(g: HomeBoard.Gauge, z: Float, col: Color, pal: BoardPalette) {
+  fun sz(n: Int) = (n * z).roundToInt().toFloat()
+  val measurer = rememberTextMeasurer()
+  when (g.kind) {
+    HomeBoard.GaugeKind.Wind -> sz(28).let { s -> Canvas(Modifier.size(s.dp)) { compass(measurer, pal, s, g.deg, col) } }
+    HomeBoard.GaugeKind.Pressure -> sz(30).let { s -> Canvas(Modifier.size(s.dp, (s * 0.58f).roundToInt().dp)) { baroDial(pal, s, g.level) } }
+    HomeBoard.GaugeKind.Humidity -> sz(24).let { s -> Canvas(Modifier.size(s.dp)) { dropGauge(s, g.level, col) } }
+    HomeBoard.GaugeKind.Air -> sz(26).let { s -> Canvas(Modifier.size(s.dp)) { airRing(pal, s, g.level.toInt()) } }
+  }
+}
+
+/** A number for a path written as SVG, whatever the phone's language. */
+private fun n(v: Double): String = String.format(Locale.ROOT, "%.2f", v)
+
+private fun n(v: Float): String = n(v.toDouble())
+
+/** The compass: a ring in the colour of the wind's strength, the arrow going where the wind goes, the north up. */
+private fun DrawScope.compass(m: TextMeasurer, pal: BoardPalette, s: Float, deg: Double?, col: Color) {
+  val k = density
+  val c = Offset(s / 2 * k, s / 2 * k)
+  val r = s / 2 - 2
+  drawCircle(col.copy(alpha = 0.14f), r * k, c)
+  drawCircle(col, r * k, c, style = Stroke(1.8f * k))
+  for (a in 0 until 360 step 45) {
+    val len = if (a % 90 != 0) 2f else 4f
+    rotate(a.toFloat(), c) { drawLine(pal.t3.copy(alpha = 0.9f), Offset(c.x, c.y - r * k), Offset(c.x, c.y + (-r + len) * k), strokeWidth = k) }
+  }
+  textAt(m, "N", s / 2, s / 2 - r + 10.5f, 7.5f, pal.t3, FontWeight.Bold, align = 0)
+  if (deg != null) {
+    rotate(((deg + 180) % 360).toFloat(), c) {
+      val arrow =
+        Path().apply {
+          moveTo(c.x, c.y + (-r + 5) * k)
+          lineTo(c.x + r * 0.32f * k, c.y + r * 0.55f * k)
+          lineTo(c.x, c.y + r * 0.3f * k)
+          lineTo(c.x - r * 0.32f * k, c.y + r * 0.55f * k)
+          close()
+        }
+      drawPath(arrow, col)
+    }
+  }
+}
+
+/** The barometer: a half dial from 970 to 1050 hPa in its five bands, and the needle. */
+private fun DrawScope.baroDial(pal: BoardPalette, w: Float, hpa: Double) {
+  val k = density
+  val h = (w * 0.58f).roundToInt()
+  val cx = w / 2
+  val cy = h - 3f
+  val r = w / 2 - 4
+  val lo = 970.0
+  val hi = 1050.0
+  val bounds = listOf(lo) + HomeBoard.BARO_FROM.toList() + hi
+  for (i in 0 until bounds.size - 1) {
+    val key = HomeBoard.BARO_TONE[i]
+    val colour = if (key == "t2") pal.t3.copy(alpha = 0.7f) else toneColour(pal, key)
+    val start = 180 + 180 * ((bounds[i] - lo) / (hi - lo)).toFloat()
+    val sweep = 180 * ((bounds[i + 1] - bounds[i]) / (hi - lo)).toFloat()
+    drawArc(colour, start, sweep, false, Offset((cx - r) * k, (cy - r) * k), Size(2 * r * k, 2 * r * k), style = Stroke(5f * k))
+  }
+  val a = PI * (1 - (hpa.coerceIn(lo, hi) - lo) / (hi - lo))
+  val nx = cx + (r - 7) * cos(a).toFloat()
+  val ny = cy - (r - 7) * sin(a).toFloat()
+  drawLine(pal.text, Offset(cx * k, cy * k), Offset(nx * k, ny * k), strokeWidth = 2.2f * k, cap = StrokeCap.Round)
+  drawCircle(pal.text, 3f * k, Offset(cx * k, cy * k))
+}
+
+/** A drop filled to the humidity. */
+private fun DrawScope.dropGauge(s: Float, pct: Double, col: Color) {
+  val d =
+    "M${n(s / 2)} 1 C${n(s / 2)} 1 ${n(s * 0.12f)} ${n(s * 0.46f)} ${n(s * 0.12f)} ${n(s * 0.64f)} A${n(s * 0.38f)} ${n(s * 0.36f)} 0 0 0 ${n(s * 0.88f)} ${n(s * 0.64f)} " +
+      "C${n(s * 0.88f)} ${n(s * 0.46f)} ${n(s / 2)} 1 ${n(s / 2)} 1Z"
+  val path = PathParser().parsePathString(d).toPath()
+  val y = s * (1 - pct.coerceIn(0.0, 100.0) / 100).toFloat()
+  scale(density, density, Offset.Zero) {
+    drawPath(path, col.copy(alpha = 0.14f))
+    drawPath(path, col, style = Stroke(1.5f))
+    clipPath(path) { drawRect(col.copy(alpha = 0.85f), Offset(0f, y), Size(s, s)) }
+  }
+}
+
+/** The ring of the air: the six bands of the European index, the one of now full. */
+private fun DrawScope.airRing(pal: BoardPalette, s: Float, i: Int) {
+  val k = density
+  val r = s / 2 - 3
+  for (j in 0 until 6) {
+    val col = toneColour(pal, HomeBoard.AQI_TONE[j])
+    drawArc(
+      if (j == i) col else col.copy(alpha = 0.28f),
+      135f + 45f * j + 3f,
+      39f,
+      false,
+      Offset((s / 2 - r) * k, (s / 2 - r) * k),
+      Size(2 * r * k, 2 * r * k),
+      style = Stroke((if (j == i) 5f else 3.5f) * k, cap = StrokeCap.Round),
+    )
+  }
+  drawCircle(toneColour(pal, HomeBoard.AQI_TONE[i.coerceIn(0, 5)]), r * 0.35f * k, Offset(s / 2 * k, s / 2 * k))
+}
+
+// ----------------------------------------------------------------------------------------------------------- the sky
 
 /**
- * The rain of the next hour: when it comes, how strong, a bar per step and the hours under them. A title too long for one
- * line (« Pas de pluie dans la demi-heure » in the Antilles, on a phone) goes on two and the tile grows, rather than being
- * cut; a title that fits keeps the tile at 56 dp. The vertical margin belongs to the text alone: the bars and their hours
- * already fill the 56 dp, and a margin around them grew every tile with hours from 56 to 67 dp on a phone.
+ * The band of the sky (the card's `skyBand`, [h] dp high, border included): the height of the sun over the local day, gold
+ * above the horizon and dotted at night, the sun (or the moon below the horizon) at the time it is, sunrise and sunset where
+ * the curve crosses the horizon, the length of the day and what it gained on yesterday, the UV now and its highest of the day,
+ * and the moon. A narrow band leaves out the highest UV, then the word of the UV and what the day gained. None without the
+ * place's position.
+ */
+@Composable
+private fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalette) {
+  val day = remember(p, now / 60) { HomeBoard.sunDay(p, now) } ?: return
+  val yesterday = remember(p, now / 3600) { HomeBoard.sunDay(p, now, 1) }
+  val moon = remember(now / 600) { HomeBoard.moonPhase(now) }
+  val measurer = rememberTextMeasurer()
+  val gw = w - 18 - 70
+  val sh = h - 8
+  val shape = RoundedCornerShape(14.dp)
+  Row(
+    Modifier.fillMaxWidth().height(h.dp).background(Color.White.copy(alpha = 0.04f), shape).border(1.dp, pal.rule, shape).padding(horizontal = 8.dp, vertical = 4.dp),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Canvas(Modifier.width(gw.dp).fillMaxHeight()) { skyCourse(measurer, p, now, day, yesterday, gw, sh, pal) }
+    Row(Modifier.width(64.dp).fillMaxHeight()) {
+      Box(Modifier.width(1.dp).fillMaxHeight().background(pal.rule))
+      Column(
+        Modifier.weight(1f).requiredHeight(58.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
+        Canvas(Modifier.size(30.dp)) { moonDisc(pal, 30f, moon) }
+        val (lit, phase) = HomeBoard.moonWords(moon)
+        Text(lit, color = pal.text, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.1.em)
+        Text(phase, color = pal.t3, fontSize = fs(9.5f), maxLines = 1, lineHeight = 1.1.em)
+      }
+    }
+  }
+}
+
+private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: HomeBoard.SunDay, y: HomeBoard.SunDay?, gw: Float, sh: Float, pal: BoardPalette) {
+  val lat = p.lat ?: return
+  val lon = p.lon ?: return
+  val k = density
+  val off = p.utcOffsetS
+  val base = (sh * 0.64f).roundToInt().toFloat()
+  val up = base - 6
+  val down = sh - base - 14
+  val top = maxOf(50.0, d.top)
+  fun x(ts: Long) = 4 + ((ts - d.start).toFloat() / 86_400f) * (gw - 8)
+  fun yv(e: Double) = if (e >= 0) base - minOf(e / top, 1.0).toFloat() * up else base + minOf(-e / 40, 1.0).toFloat() * down
+  val pts = (0..96).map { i -> val ts = d.start + i * 900L; Offset(x(ts) * k, yv(HomeBoard.sunElevation(lat, lon, ts)) * k) }
+  val course = Path().apply { moveTo(pts[0].x, pts[0].y); for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y) }
+  val area = Path().apply { addPath(course); lineTo(pts.last().x, base * k); lineTo(pts[0].x, base * k); close() }
+  val gold = pal.glowSun
+  clipRect(0f, -20f * k, gw * k, base * k) {
+    val b = area.getBounds()
+    drawPath(area, Brush.verticalGradient(0f to gold.copy(alpha = 0.55f), 1f to gold.copy(alpha = 0.04f), startY = b.top, endY = b.bottom))
+    drawPath(course, gold, style = Stroke(2.5f * k))
+  }
+  clipRect(0f, base * k, gw * k, (base + sh) * k) {
+    drawPath(course, pal.glowNight.copy(alpha = 0.8f), style = Stroke(1.6f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * k, 3f * k))))
+  }
+  drawLine(pal.t4, Offset(0f, base * k), Offset(gw * k, base * k), strokeWidth = k)
+  for (hh in listOf(6, 12, 18)) {
+    val tx = x(d.start + hh * 3600L)
+    drawLine(pal.t4, Offset(tx * k, (base - 3) * k), Offset(tx * k, (base + 3) * k), strokeWidth = k)
+    textAt(m, "$hh h", tx, sh - 1, 9.5f, pal.t4, align = 0)
+  }
+  val nowE = HomeBoard.sunElevation(lat, lon, now)
+  val at = Offset(x(now) * k, yv(nowE) * k)
+  val sun = pal.iconRoles["vs"] ?: pal.yellow
+  if (nowE > -0.833) {
+    drawCircle(sun.copy(alpha = 0.22f), 11f * k, at)
+    drawCircle(sun, 6.5f * k, at)
+  } else {
+    drawCircle(pal.iconRoles["vl"] ?: pal.text, 5f * k, at)
+    drawCircle(pal.glowNight.copy(alpha = 0.9f), 5f * k, at, style = Stroke(1.5f * k))
+  }
+  d.rise?.let {
+    drawCircle(pal.yellow, 3.2f * k, Offset(x(it) * k, base * k))
+    textAt(m, "↑ ${HomeBoard.hm(it, off)}", x(it) - 5, base - 5, 11.5f, pal.text, FontWeight.Bold, align = 1)
+  }
+  d.set?.let {
+    drawCircle(pal.orange, 3.2f * k, Offset(x(it) * k, base * k))
+    textAt(m, "↓ ${HomeBoard.hm(it, off)}", x(it) + 5, base - 5, 11.5f, pal.text, FontWeight.Bold, align = -1)
+  }
+  p.uvIndex?.let { uv ->
+    val col = toneColour(pal, HomeBoard.uvTone(uv))
+    drawRoundRect(col, Offset((gw - 22) * k, k), Size(20f * k, 16f * k), CornerRadius(5f * k))
+    textAt(m, HomeBoard.fmt(uv), gw - 12, 13f, 11f, pal.onPill, FontWeight.ExtraBold, align = 0)
+    val max = p.days.firstOrNull()?.uvMax
+    val words = buildAnnotatedString {
+      append("UV")
+      if (gw >= 220) {
+        append(" ")
+        withStyle(SpanStyle(color = col, fontWeight = FontWeight.Bold)) { append(HomeBoard.uvWord(uv)) }
+      }
+      if (max != null && gw >= 270) append(" · max ${HomeBoard.fmt(max)}")
+    }
+    textAt(m, words, gw - 26, 13f, 10.5f, pal.t2, align = 1)
+  }
+  d.len?.let { len ->
+    val gain = HomeBoard.dayGain(d, y)
+    val words = buildAnnotatedString {
+      withStyle(SpanStyle(color = pal.text, fontWeight = FontWeight.Bold)) { append(HomeBoard.dayLength(len)) }
+      append(" de jour")
+      if (gain.isNotEmpty() && gw >= 200) append(" · $gain")
+    }
+    textAt(m, words, 2f, 13f, 11f, pal.t2, align = -1)
+  }
+}
+
+/** The disc of the moon, [s] dp, its lit part in the colour of the moon icon, the rest faint. */
+private fun DrawScope.moonDisc(pal: BoardPalette, s: Float, mo: HomeBoard.Moon) {
+  val r = s / 2 - 1
+  val c = s / 2
+  val kk = -mo.cos
+  val rx = maxOf(abs(kk) * r, 0.01)
+  val right = mo.waxing
+  val d = "M${n(c)} ${n(c - r)} A${n(r)} ${n(r)} 0 0 ${if (right) 1 else 0} ${n(c)} ${n(c + r)} A${n(rx)} ${n(r)} 0 0 ${if ((kk > 0) == right) 0 else 1} ${n(c)} ${n(c - r)}Z"
+  scale(density, density, Offset.Zero) {
+    drawCircle(pal.t4.copy(alpha = 0.35f), r, Offset(c, c))
+    drawPath(PathParser().parsePathString(d).toPath(), pal.iconRoles["vl"] ?: pal.text)
+  }
+}
+
+// --------------------------------------------------------------------------------------------------------------- tiles
+
+/**
+ * The storm tile (the card's `stormTile`): when, how strong at the peak, in place of the rain tile when a storm is forecast now,
+ * or within 24 hours when no rain comes within the hour. Orange for a strong one, yellow else. The app's button of the rain
+ * alert stays under its words, as on the rain tile it replaces.
+ */
+@Composable
+private fun StormTileView(t: HomeBoard.StormTile, pal: BoardPalette, onClick: (() -> Unit)?, alert: (@Composable () -> Unit)?) {
+  val col = if (t.rank >= 3) pal.orange else pal.yellow
+  val shape = RoundedCornerShape(12.dp)
+  Row(
+    Modifier.fillMaxWidth()
+      .heightIn(min = 56.dp)
+      .clip(shape)
+      .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+      .background(col.copy(alpha = 0.1f), shape)
+      .border(1.dp, col.copy(alpha = 0.7f), shape)
+      .padding(horizontal = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Canvas(Modifier.size(24.dp)) { bolt(0f, 0f, 24f, col) }
+    Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+      Text(t.head, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(t.sub, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+      alert?.invoke()
+    }
+  }
+}
+
+/**
+ * The rain of the next hour: when it comes, how strong, a bar per step and the hours under them; after a dry hour, the next
+ * rain of AROME-PI within its six hours, a bar per quarter hour. A title too long for one line (« Pas de pluie dans la
+ * demi-heure » in the Antilles, on a phone) goes on two and the tile grows, rather than being cut; a title that fits keeps the
+ * tile at 56 dp. The vertical margin belongs to the text alone: the bars and their hours already fill the 56 dp, and a margin
+ * around them grew every tile with hours from 56 to 67 dp on a phone.
  */
 @Composable
 private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onClick: (() -> Unit)?, alert: (@Composable () -> Unit)?) {
@@ -199,7 +534,8 @@ private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onC
     BoxWithConstraints(Modifier.weight(1f).widthIn(min = 60.dp)) {
       val bw = maxWidth.value
       Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        // More than 14 bars (the quarter hours of six hours) stand closer, as in the card.
+        Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (t.bars.size > 14) 2.dp else 4.dp)) {
           t.bars.forEach { b ->
             Box(Modifier.weight(1f).height(HomeBoard.tileBar(b.r).dp).background(if (b.r > 0) pal.rainOf(b.r) else pal.hollow, RoundedCornerShape(3.dp)))
           }
@@ -263,21 +599,6 @@ internal fun SectionHeader(left: String, pal: BoardPalette, right: @Composable (
   }
 }
 
-/** « nuit ▬ soleil »: the legend of the glow. */
-@Composable
-private fun GlowLegend(pal: BoardPalette) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Text("nuit", color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium)
-    Box(
-      Modifier.padding(horizontal = 6.dp).size(72.dp, 8.dp).background(
-        Brush.horizontalGradient(0f to pal.glowNight.copy(alpha = 0.55f), 0.22f to pal.glowNight.copy(alpha = 0.55f), 0.3f to pal.glowCloud.copy(alpha = 0.45f), 1f to pal.glowSun.copy(alpha = 0.85f)),
-        RoundedCornerShape(4.dp),
-      ),
-    )
-    Text("soleil", color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium)
-  }
-}
-
 /** Writes [text] centred on [cx] (px), its line box of [lineHeight] × the size starting at [top] (the card's px). */
 internal fun DrawScope.label(
   m: TextMeasurer,
@@ -297,33 +618,3 @@ internal fun DrawScope.label(
 
 internal fun DrawScope.label(m: TextMeasurer, text: String, cx: Float, top: Float, sizePx: Float, colour: Color, weight: FontWeight = FontWeight.Bold, lineHeight: Float = 1.17f) =
   label(m, AnnotatedString(text), cx, top, sizePx, colour, weight, lineHeight)
-
-// ---------------------------------------------------------------------------------------------------------- the hours
-
-/** The next 24 hours: a column per slot, its icon, the temperature curve, the rain, its chance, the wind and gusts, the hour. */
-@Composable
-private fun HoursBlock(h: HomeBoard.Hours, offsetS: Int, w: Float, pal: BoardPalette) {
-  val measurer = rememberTextMeasurer()
-  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    SectionHeader(if (h.step == 1) "24 h · heure par heure" else "24 h · par ${h.step} h", pal) { GlowLegend(pal) }
-    Canvas(Modifier.width(w.dp).height(hoursHeight(h.slots).dp)) { drawHours(measurer, h, offsetS, w, pal) }
-  }
-}
-
-// ----------------------------------------------------------------------------------------------------------- the days
-
-/**
- * The days: a column per day tinted by its sun, the highest and lowest as two curves around a band, rain, chance, wind. Where
- * the answer gives the hours of sunshine, a line under the icon says them (« 7 h », « 30 min ») and everything under it goes
- * 14 px down, as in the card.
- */
-@Composable
-private fun DaysBlock(days: List<HomeBoard.DayColumn>, w: Float, pal: BoardPalette) {
-  val measurer = rememberTextMeasurer()
-  val hasSun = days.any { it.sunshineH != null }
-  val legend = (if (hasSun) "soleil · " else "") + if (days.any { it.gust != null }) "pluie · vent / rafales" else "pluie · vent"
-  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    SectionHeader("${days.size} jours · max et min", pal) { Text(legend, color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium, maxLines = 1) }
-    Canvas(Modifier.width(w.dp).height(daysHeight(days).dp)) { drawDays(measurer, days, w, pal) }
-  }
-}

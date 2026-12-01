@@ -8,6 +8,7 @@ import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sin
@@ -244,7 +245,7 @@ object HomeBoard {
   }
 
   private val AQI_FROM = intArrayOf(20, 40, 60, 80, 100)
-  private val AQI_TONE = listOf("vert", "vert", "jaune", "orange", "rouge", "rouge")
+  val AQI_TONE = listOf("vert", "vert", "jaune", "orange", "rouge", "rouge")
   private val AQI_WORD = listOf("bon", "assez bon", "moyen", "dégradé", "mauvais", "très mauvais")
 
   /** The word and the tone of the European air quality index, in the bands of the site. */
@@ -333,7 +334,7 @@ object HomeBoard {
     for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r > 0, b.r, null)
     val st = p.shortTerm
     val m = (st?.intervalMinutes ?: 15) * 60L
-    for (s in st?.steps.orEmpty()) if (s.precipitation != null) push(s.timeUtc, s.timeUtc + m, s.precipitation != "none", null, s.precipitation.takeIf { it != "none" })
+    for (s in st?.steps.orEmpty()) if (s.precipitation != null) push(s.timeUtc, s.timeUtc + m, s.precipitation != "none", s.rainMm?.let { it * 3600 / m }, s.precipitation.takeIf { it != "none" })
     for (h in currentHours(p, now)) if (h.rainMm != null) push(h.timeUtc, h.timeUtc + 3600, h.rainMm >= 0.1, h.rainMm, wmoPrecip(h.weatherCode))
     return out
   }
@@ -373,21 +374,34 @@ object HomeBoard {
   fun rainTile(p: PointNow, now: Long): RainTile? {
     val first = nowcastFirst(p, now) ?: return null
     if (nowcastStale(p, now)) return RainTile("Pluie de l’heure non lue", "", emptyList(), emptyList())
-    val bars = nowcastBars(p, now)
-    val wet = bars.filter { it.r > 0 }
+    val hour = nowcastBars(p, now)
+    var bars = hour
+    val wet = hour.filter { it.r > 0 }
     val snow = first >= 0 && kindAt(p, now, now + first * 60L) in SNOWY
-    val head =
+    var head =
       when {
         first < 0 -> if (p.rainSoon?.halfHour == true) "Pas de pluie dans la demi-heure" else "Pas de pluie dans l’heure"
         first == 0 -> if (snow) "Il neige" else "Il pleut"
         else -> if (snow) "Neige dans $first${NBSP}min" else "Pluie dans $first${NBSP}min"
       }
+    // The amount of the rain under way where AROME-PI gives it; after a dry hour, AROME-PI's next rain within its six hours, its
+    // quarter hours for bars (the card's tile since vigie-api #167 and #195).
+    fun day(ts: Long): String = dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }
+    val hourEnd = hour.lastOrNull()?.takeIf { hour[0].known }?.let { it.at + it.minutes * 60L } ?: (now + 3600)
     val sub =
       if (wet.isNotEmpty()) {
         val a = intensity(wet[0].r)
         val b = intensity(wet.maxOf { it.r })
-        if (a == b) a else "$a, puis $b"
-      } else nextRain(p, now, nowcastEnd(p) ?: (now + 3600))
+        val sh = nextShower(p, now, now)
+        (if (a == b) a else "$a, puis $b") + if (sh != null && sh.mm >= 0.05) " · ${mmText(sh.mm)}" else ""
+      } else {
+        val sh = nextShower(p, now, hourEnd)
+        if (sh != null) {
+          head = (if (sh.kind in SNOWY) "Neige " else "Pluie ") + "${day(sh.from)}à ${hm(sh.from, p.utcOffsetS)}"
+          bars = sh.steps.map { x -> Bar(x.rainMm?.let { it * 3600 / sh.m } ?: 0.0, (sh.m / 60).toInt(), true, x.timeUtc) }
+          if (sh.mm >= 0.05) "${mmText(sh.mm)} jusqu’à ${day(sh.to)}${hm(sh.to, p.utcOffsetS)}" else ""
+        } else nextRain(p, now, nowcastEnd(p) ?: (now + 3600))
+      }
     val marks =
       if (bars.isNotEmpty() && bars[0].known) listOf(0, (bars.size - 1) / 2, bars.size - 1).distinct().map { hm(bars[it].at, p.utcOffsetS) }
       else emptyList()
@@ -480,7 +494,11 @@ object HomeBoard {
     val step = if (w / 24 >= 34) 1 else if (w / 12 >= 28) 2 else 3
     val n = minOf(hours.size / step, 24 / step)
     if (n < 4) return null
-    val slots =
+    return Hours(step, slotsOf(p, hours, step, n))
+  }
+
+  /** The first [n] slots of [step] hours of [hours] (hours from the current one, with a temperature). */
+  private fun slotsOf(p: PointNow, hours: List<HourWeather>, step: Int, n: Int): List<HourSlot> =
       (0 until n).map { i ->
         val g = hours.subList(i * step, (i + 1) * step)
         val code = g.mapNotNull { it.weatherCode }.maxOrNull()
@@ -502,8 +520,6 @@ object HomeBoard {
           deg = windFrom(g),
         )
       }
-    return Hours(step, slots)
-  }
 
   // ------------------------------------------------------------------------------------------------------------- days
 
@@ -614,4 +630,448 @@ object HomeBoard {
   /** The lowest and highest of the days' scale: a degree of room under and over. */
   fun dayScale(days: List<DayColumn>): Pair<Double, Double> =
     (floor(days.minOf { it.tmin }) - 1) to (ceil(days.maxOf { it.tmax }) + 1)
+
+  // ============================================================================================ the home page since 01/12
+  // The card's home page of 2026-12-01 (vigie-api #237, #244, #246, #247): the clock and the date, now with four gauges, the
+  // band of the sky, the rain tile with AROME-PI's six hours or the storm tile, and the strips of the hours (72 h) and of the
+  // days (14) that scroll, their rain in small columns in the colours of the radar, the clouds by level and the light.
+
+  private fun pad2(v: Long) = v.toString().padStart(2, '0')
+
+  /** The civil date of a day (days since 1970): year, month 1 to 12, day of the month. */
+  fun civil(day: Long): Triple<Long, Int, Int> {
+    val z = day + 719_468
+    val era = Math.floorDiv(z, 146_097L)
+    val doe = z - era * 146_097
+    val yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365
+    val doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    val mp = (5 * doy + 2) / 153
+    val d = (doy - (153 * mp + 2) / 5 + 1).toInt()
+    val m = (if (mp < 10) mp + 3 else mp - 9).toInt()
+    return Triple(yoe + era * 400 + if (m <= 2) 1 else 0, m, d)
+  }
+
+  /** The date `2026-12-01` of a day (days since 1970). */
+  fun isoDay(day: Long): String = civil(day).let { (y, m, d) -> "$y-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}" }
+
+  // ------------------------------------------------------------------------------------------------------- the clock
+
+  private val WEEKDAYS = listOf("Jeudi", "Vendredi", "Samedi", "Dimanche", "Lundi", "Mardi", "Mercredi")
+  private val MONTHS = listOf("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+
+  /** The head of the home page (the card's `clockTop`): « 15:06 », « Mardi », and the day of the month (1 is « 1er ») with its month. */
+  data class Clock(val time: String, val weekday: String, val day: Int, val month: String)
+
+  fun clock(now: Long, offsetS: Int): Clock {
+    val local = now + offsetS
+    val day = Math.floorDiv(local, 86_400L)
+    val s = Math.floorMod(local, 86_400L)
+    val (_, m, d) = civil(day)
+    return Clock("${pad2(s / 3600)}:${pad2(s % 3600 / 60)}", WEEKDAYS[Math.floorMod(day, 7L).toInt()], d, MONTHS[m - 1])
+  }
+
+  // ------------------------------------------------------------------------------------------------------ the gauges
+
+  // The bands of colour of the gauges, validated by the author (2026-12-01); the UV's are the WHO's, the air's the site's.
+  private val WIND_FROM = doubleArrayOf(20.0, 40.0, 60.0, 80.0)
+  private val WIND_TONE = listOf("vert", "vent", "jaune", "orange", "rouge")
+  val BARO_FROM = doubleArrayOf(990.0, 1005.0, 1020.0, 1035.0)
+  val BARO_TONE = listOf("rouge", "pluie", "t2", "jaune", "orange")
+  private val BARO_WORD = listOf("tempête", "pluie", "variable", "beau temps", "très sec")
+  private val HUM_FROM = doubleArrayOf(30.0, 60.0, 80.0)
+  private val HUM_TONE = listOf("orange", "vert", "vent", "pluie")
+  private val HUM_WORD = listOf("sec", "confort", "humide", "très humide")
+  private val UV_FROM = doubleArrayOf(3.0, 6.0, 8.0, 11.0)
+  private val UV_TONE = listOf("vert", "jaune", "orange", "rouge", "violet")
+  private val UV_WORD = listOf("faible", "modéré", "élevé", "très élevé", "extrême")
+  private val DIRS = listOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")
+
+  /** How many of the bounds [from] a value reaches: the index of its band. */
+  fun notch(from: DoubleArray, v: Double): Int = from.count { v >= it }
+
+  /** The tone of a wind speed: green under 20 km/h, the wind's blue under 40, yellow under 60, orange under 80, then red. */
+  fun windTone(kmh: Double): String = WIND_TONE[notch(WIND_FROM, kmh)]
+
+  /** The UV index's band (0 to 4), its tone and its word. */
+  fun uvBand(uv: Double): Int = notch(UV_FROM, uv)
+
+  fun uvTone(uv: Double): String = UV_TONE[uvBand(uv)]
+
+  fun uvWord(uv: Double): String = UV_WORD[uvBand(uv)]
+
+  /** Where the wind comes from in eight sectors, as the card says it (« SO »). */
+  fun sector(deg: Double): String = DIRS[(((deg % 360 + 360) % 360) / 45).roundToInt() % 8]
+
+  enum class GaugeKind { Wind, Pressure, Humidity, Air }
+
+  /**
+   * A gauge of now: its value in its tone ([unit] smaller after it), the word under it. [level]: the speed, the pressure, the
+   * humidity or the band of the air (0 to 5); [deg] where the wind comes from.
+   */
+  data class Gauge(val kind: GaugeKind, val value: String, val unit: String, val sub: String, val tone: String, val level: Double, val deg: Double? = null)
+
+  /** The gauges of now, those the answer gives (the card's `gauges`): the wind, the pressure and its trend, the humidity, the air. */
+  fun gauges(p: PointNow, now: Long): List<Gauge> {
+    val out = ArrayList<Gauge>()
+    p.windKmh?.let { v ->
+      val sub = listOfNotNull(p.windDeg?.let(::sector), p.gustKmh?.let { "raf. ${fmt(it)}" }).joinToString(" · ")
+      out += Gauge(GaugeKind.Wind, fmt(v), " km/h", sub, windTone(v), v, p.windDeg)
+    }
+    p.pressureHpa?.let { v ->
+      val n = notch(BARO_FROM, v)
+      val tr = pressureTrend(p, now)
+      out += Gauge(GaugeKind.Pressure, if (tr.isEmpty()) fmt(v) else "${fmt(v)}$NBSP$tr", "", BARO_WORD[n], BARO_TONE[n], v)
+    }
+    p.humidityPct?.let { v ->
+      val n = notch(HUM_FROM, v)
+      out += Gauge(GaugeKind.Humidity, "${fmt(v)}$NBSP%", "", HUM_WORD[n], HUM_TONE[n], v)
+    }
+    p.aqiEu?.let { v ->
+      val i = AQI_FROM.count { v >= it }
+      out += Gauge(GaugeKind.Air, AQI_WORD[i].replaceFirstChar { it.uppercase() }, "", "air", AQI_TONE[i], i.toDouble())
+    }
+    return out
+  }
+
+  // --------------------------------------------------------------------------------------------------- the sky band
+
+  /** The height of the sun in degrees at a place and a time (the card's `sunElevation`). */
+  fun sunElevation(lat: Double, lon: Double, ts: Long): Double = sunElevation(lat, lon, ts.toDouble())
+
+  /** The same at a time with a fraction of a second, as the card's halving of the minutes of sunrise and sunset. */
+  fun sunElevation(lat: Double, lon: Double, ts: Double): Double {
+    val d = ts / 86_400.0 - 10_957.5
+    val g = rad(357.529 + 0.98560028 * d)
+    val q = 280.459 + 0.98564736 * d
+    val l = rad(q + 1.915 * sin(g) + 0.02 * sin(2 * g))
+    val e = rad(23.439 - 0.00000036 * d)
+    val ra = atan2(cos(e) * sin(l), cos(l))
+    val dec = asin(sin(e) * sin(l))
+    val gmst = (18.697374558 + 24.06570982441908 * d) % 24
+    val ha = rad(gmst * 15 + lon) - ra
+    return asin(sin(rad(lat)) * sin(dec) + cos(rad(lat)) * cos(dec) * cos(ha)) / rad(1.0)
+  }
+
+  /** The local day of the place: its start, sunrise and sunset to 20 s (none in a polar day or night), the highest the sun goes, its length. */
+  data class SunDay(val start: Long, val rise: Long?, val set: Long?, val top: Double, val len: Long?)
+
+  /** The card's `sunDay`: the local day of [now] at the place, [back] days before; null without the place. */
+  fun sunDay(p: PointNow, now: Long, back: Int = 0): SunDay? {
+    val lat = p.lat ?: return null
+    val lon = p.lon ?: return null
+    val start = localDay(now - back * 86_400L, p.utcOffsetS) * 86_400 - p.utcOffsetS
+    fun up(ts: Double) = sunElevation(lat, lon, ts) > -0.833
+    var rise: Long? = null
+    var set: Long? = null
+    var prev = sunElevation(lat, lon, start) > -0.833
+    var top = -90.0
+    var ts = start + 300
+    while (ts <= start + 86_400) {
+      val e = sunElevation(lat, lon, ts)
+      val u = e > -0.833
+      top = maxOf(top, e)
+      if (u != prev) {
+        var a = (ts - 300).toDouble()
+        var b = ts.toDouble()
+        while (b - a > 20) {
+          val m = (a + b) / 2
+          if (up(m) == prev) a = m else b = m
+        }
+        if (u && rise == null) rise = Math.round(b)
+        if (!u && set == null) set = Math.round(b)
+      }
+      prev = u
+      ts += 300
+    }
+    val len = if (rise != null && set != null && set > rise) set - rise else null
+    return SunDay(start, rise, set, top, len)
+  }
+
+  /** « 8 h 32 »: the length of a day. */
+  fun dayLength(s: Long): String {
+    val m = (s / 60.0).roundToLong()
+    return "${m / 60}${NBSP}h$NBSP${pad2(m % 60)}"
+  }
+
+  /** What the day gained on yesterday, in whole minutes (« +3 min », « −2 min »), empty when nothing or not known. */
+  fun dayGain(today: SunDay, yesterday: SunDay?): String {
+    val a = today.len ?: return ""
+    val b = yesterday?.len ?: return ""
+    val g = ((a - b) / 60.0).roundToLong()
+    return if (g == 0L) "" else "${if (g > 0) "+" else "−"}${kotlin.math.abs(g)}${NBSP}min"
+  }
+
+  /** The moon at a time (Meeus, ch. 48, its short series: about 1 % of the disc): the part lit, whether it grows, the cosine of its phase angle. */
+  data class Moon(val lit: Double, val waxing: Boolean, val cos: Double)
+
+  fun moonPhase(ts: Long): Moon {
+    val t = (ts / 86_400.0 + 2_440_587.5 - 2_451_545) / 36_525
+    val d = 297.8501921 + 445_267.1114034 * t
+    val m = 357.5291092 + 35_999.0502909 * t
+    val mp = 134.9633964 + 477_198.8675055 * t
+    fun s(deg: Double) = sin(rad(deg))
+    val i = 180 - d - 6.289 * s(mp) + 2.1 * s(m) - 1.274 * s(2 * d - mp) - 0.658 * s(2 * d) - 0.214 * s(2 * mp) - 0.11 * s(d)
+    return Moon((1 + cos(rad(i))) / 2, ((d % 360) + 360) % 360 < 180, cos(rad(i)))
+  }
+
+  /** « lune 75 % » and « décroissante ». */
+  fun moonWords(m: Moon): Pair<String, String> = "lune ${fmt(m.lit * 100)}$NBSP%" to if (m.waxing) "croissante" else "décroissante"
+
+  // ------------------------------------------------------------------------------------------------- rain and storms
+
+  /** The bounds of the classes of the radar of the site, in mm/h (`RAIN_LEGEND` of the API, the card's `RAIN_SCALE`). */
+  val RAIN_SCALE = doubleArrayOf(0.1, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0)
+
+  /** The class of the radar of a rate (0 to 7), −1 under 0.1 mm/h. */
+  fun radarClass(r: Double): Int = RAIN_SCALE.count { r >= it } - 1
+
+  /** The height of a small column of rain of [r] mm/h in a zone [full] high: logarithmic from 0.05 to 32 mm/h, 3 at least, 0 under 0.1. */
+  fun rainHeight(r: Double, full: Float): Float =
+    if (r >= 0.1) maxOf(3f, ((ln(r / 0.05) / ln(32 / 0.05)).coerceIn(0.0, 1.0) * full).toFloat()) else 0f
+
+  /**
+   * A step of the rain at the finest the answer gives, for the columns of the hours: [start] where its column starts (a quarter
+   * hour under way: its start), [from] and [to] what it covers, [r] its rate in mm/h (0 dry).
+   */
+  data class RainStep(val start: Long, val from: Long, val to: Long, val r: Double)
+
+  /** The card's `rainSteps`: the nowcast (5 minutes) by quarter hour, then AROME-PI's quarter hours, then the hours. */
+  fun rainSteps(p: PointNow, now: Long): List<RainStep> {
+    val out = ArrayList<RainStep>()
+    var acc = -1.0 // the rain of the quarter hour being gathered, −1 when the last step is not one
+    for (s in rainSlots(p, now)) {
+      val r = s.r ?: if (s.wet) 0.1 else 0.0
+      if (s.to - s.from >= 900) {
+        out += RainStep(s.from, s.from, s.to, r)
+        acc = -1.0
+        continue
+      }
+      val q = s.from - Math.floorMod(s.from, 900L)
+      val last = out.lastOrNull()
+      if (last != null && acc >= 0 && last.start == q) {
+        acc += r * (s.to - s.from)
+        out[out.size - 1] = last.copy(to = s.to, r = acc / (s.to - last.from))
+      } else {
+        acc = r * (s.to - s.from)
+        out += RainStep(q, s.from, s.to, r)
+      }
+    }
+    return out
+  }
+
+  /** The first rain of AROME-PI's quarter hours going on after [after], its amount and its steps; [m] the length of a step in seconds. */
+  data class Shower(val from: Long, val to: Long, val mm: Double, val kind: String, val steps: List<fr.auxfilsdesidees.vigie.data.ShortStep>, val m: Long)
+
+  /** The card's `nextShower`: null when the answer gives no amounts (an API from before them) or AROME-PI sees no rain in its six hours. */
+  fun nextShower(p: PointNow, now: Long, after: Long): Shower? {
+    val st = p.shortTerm ?: return null
+    val m = st.intervalMinutes * 60L
+    val steps = st.steps.filter { it.timeUtc + m > now }
+    if (steps.none { it.rainMm != null }) return null
+    fun wet(x: fr.auxfilsdesidees.vigie.data.ShortStep) = (x.precipitation != null && x.precipitation != "none") || (x.rainMm != null && x.rainMm >= 0.05)
+    val i0 = steps.indexOfFirst { it.timeUtc + m > after && wet(it) }
+    if (i0 < 0) return null
+    var i1 = i0
+    var mm = 0.0
+    while (i1 < steps.size && wet(steps[i1])) {
+      mm += steps[i1].rainMm ?: 0.0
+      i1++
+    }
+    val kind = steps[i0].precipitation?.takeIf { it != "none" } ?: "rain"
+    return Shower(maxOf(steps[i0].timeUtc, now), steps[i1 - 1].timeUtc + m, mm, kind, steps, m)
+  }
+
+  /** « 1,2 mm », « 12 mm ». */
+  fun mmText(v: Double): String = "${fmt(v, if (v < 10) 1 else 0)}${NBSP}mm"
+
+  private val STORM_RANK = mapOf("possible" to 1, "likely" to 2, "strong" to 3)
+
+  fun stormRank(h: fr.auxfilsdesidees.vigie.data.StormHour): Int = STORM_RANK[h.level] ?: 0
+
+  /** The hours of lightning of AROME not past (France, ADR 0055 of the API). */
+  fun stormHours(p: PointNow, now: Long): List<fr.auxfilsdesidees.vigie.data.StormHour> = p.storms.orEmpty().filter { it.toUtc > now }
+
+  /** The highest level of the hours of lightning that overlap [from, to). */
+  fun stormRankIn(list: List<fr.auxfilsdesidees.vigie.data.StormHour>, from: Long, to: Long): Int =
+    list.fold(0) { r, h -> if (h.toUtc > from && h.toUtc - 3600 < to) maxOf(r, stormRank(h)) else r }
+
+  /** The storm tile: its two lines and its level (2 « probable », 3 strong: orange). */
+  data class StormTile(val head: String, val sub: String, val rank: Int)
+
+  /**
+   * The card's `stormTile`: in place of the rain tile when a storm is forecast now, or within 24 hours when no rain comes within
+   * the hour; null otherwise. A model forecast, never a warning: « possible », « probable ».
+   */
+  fun stormTile(p: PointNow, now: Long): StormTile? {
+    val list = stormHours(p, now).filter { it.toUtc - 3600 < now + 24 * 3600 }
+    val on = list.filter { stormRank(it) > 0 }
+    if (on.isEmpty()) return null
+    val from = on[0].toUtc - 3600
+    val first = nowcastFirst(p, now)
+    if (!(from <= now || !(first != null && first >= 0))) return null
+    val to = on.last().toUtc
+    var peak = on[0]
+    for (h in on) if (h.lightningPer100km2 > peak.lightningPer100km2) peak = h
+    val rank = on.maxOf { stormRank(it) }
+    val w = if (rank >= 2) "Orage probable" else "Orage possible"
+    fun day(ts: Long) = dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }
+    val off = p.utcOffsetS
+    val head = if (from <= now) "$w jusqu’à ${day(to)}${hm(to, off)}" else "$w ${day(from)}de ${hm(from, off)} à ${hm(to, off)}"
+    val v = peak.lightningPer100km2
+    val vt = if (v >= 1) fmt(v.roundToLong().toDouble()) else fmt(v, 1)
+    val pk = peak.toUtc - 3600
+    val sub = if (pk <= now) "Le plus fort maintenant · $vt éclairs / 100${NBSP}km²" else "Le plus fort vers ${hm(pk, off)} · $vt éclairs / 100${NBSP}km²"
+    return StormTile(head, sub, rank)
+  }
+
+  // ------------------------------------------------------------------------------------------------- the hours strip
+
+  /** The hours from now as far as the answer gives them (72 hours), [shown] slots of them in view (24 hours), the others scrolled to. */
+  data class HourStrip(val step: Int, val slots: List<HourSlot>, val shown: Int)
+
+  /** The card's `hourSlots`: by 1, 2 or 3 hours as the width [w] allows, as [hours]; null under 4 slots. */
+  fun hourStrip(p: PointNow, now: Long, w: Float): HourStrip? {
+    val hours = currentHours(p, now).filter { it.tempC != null }
+    val step = if (w / 24 >= 34) 1 else if (w / 12 >= 28) 2 else 3
+    val n = hours.size / step
+    if (n < 4) return null
+    return HourStrip(step, slotsOf(p, hours, step, n), minOf(n, 24 / step))
+  }
+
+  /** The sky of an hour: its clouds by level (0 to 1, the forecast at its start) and its mean light over it (W/m²); null what is not given. */
+  data class Sky(val high: Double?, val mid: Double?, val low: Double?, val sw: Double?) {
+    val clouds: Boolean
+      get() = high != null || mid != null || low != null
+  }
+
+  /**
+   * The card's `skyHours`: the sky of each hour from the current one, by its start. `sky_hourly` of the answer (up to 14 days);
+   * else the hours of `hourly` (72 hours), whose light at a time is the mean of the hour before it (Open-Meteo's rule): the
+   * light of an hour is the one written at its end.
+   */
+  fun skyHours(p: PointNow, now: Long): Map<Long, Sky> {
+    val from = now - Math.floorMod(now, 3600L)
+    val out = LinkedHashMap<Long, Sky>()
+    fun cover(v: Double?) = v?.coerceIn(0.0, 100.0)?.div(100)
+    fun wm2(v: Double?) = v?.let { maxOf(0.0, it) }
+    val sh = p.skyHourly
+    if (sh != null) {
+      val s = sh.intervalMinutes * 60L
+      val n = listOf(sh.cloudLowPct, sh.cloudMidPct, sh.cloudHighPct, sh.shortwaveWm2).maxOf { it.size }
+      for (i in 0 until n) {
+        val t = sh.startUtc + i * s
+        if (t + s > from) {
+          out[t] = Sky(cover(sh.cloudHighPct.getOrNull(i)), cover(sh.cloudMidPct.getOrNull(i)), cover(sh.cloudLowPct.getOrNull(i)), wm2(sh.shortwaveWm2.getOrNull(i)))
+        }
+      }
+      return out
+    }
+    val byTime = p.hours.associateBy { it.timeUtc }
+    for ((t, h) in byTime) if (t >= from) out[t] = Sky(cover(h.cloudHighPct), cover(h.cloudMidPct), cover(h.cloudLowPct), wm2(byTime[t + 3600]?.shortwaveWm2))
+    return out
+  }
+
+  /** The light of a clear sky (Haurwitz, W/m²) averaged over [a, b) by 10 minutes: the top of the scale of the light. */
+  fun clearSky(p: PointNow, a: Long, b: Long): Double {
+    val lat = p.lat ?: return 0.0
+    val lon = p.lon ?: return 0.0
+    var s = 0.0
+    var n = 0
+    var t = a + 300
+    while (t < b) {
+      val z = sin(rad(sunElevation(lat, lon, t)))
+      if (z > 0) s += 1098 * z * kotlin.math.exp(-0.057 / z)
+      t += 600
+      n++
+    }
+    return if (n > 0) s / n else 0.0
+  }
+
+  /** A point of the line of the light: its time, its light (W/m²). */
+  data class Light(val t: Long, val v: Double)
+
+  /** The light of each hour of a strip starting at [t0] over [hours] hours, the hours the answer gives it. */
+  fun hourLight(sky: Map<Long, Sky>, t0: Long, hours: Int): List<Light> =
+    (0 until hours).mapNotNull { k -> val t = t0 + k * 3600L; sky[t]?.sw?.let { Light(t, it) } }
+
+  /**
+   * The points of the light of the hours whose peak is written (the card's rule): the brightest hour of each day, from 25 W/m²,
+   * not the first point, and not the peak of a day already lit when the strip starts (its light is already there).
+   */
+  fun lightPeaks(lit: List<Light>, offsetS: Int): List<Int> {
+    val best = LinkedHashMap<Long, Int>()
+    lit.forEachIndexed { i, x ->
+      val d = localDay(x.t, offsetS)
+      val b = best[d]
+      if (b == null || x.v > lit[b].v) best[d] = i
+    }
+    if (lit.isEmpty()) return emptyList()
+    val first = localDay(lit[0].t, offsetS)
+    return best.values.filter { i -> lit[i].v >= 25 && i > 0 && !(first == localDay(lit[i].t, offsetS) && lit[0].v >= 10) }
+  }
+
+  // -------------------------------------------------------------------------------------------------- the days strip
+
+  /** A known step of the rain to come: its start, its length in seconds, its rain in mm. */
+  data class RainAhead(val at: Long, val s: Long, val mm: Double)
+
+  /** The card's `rainAhead`: `rain_hourly` of the answer (14 days), else the hours of `hourly` (72 hours); the steps known from the current hour. */
+  fun rainAhead(p: PointNow, now: Long): List<RainAhead> {
+    val from = now - Math.floorMod(now, 3600L)
+    val rh = p.rainHourly
+    if (rh != null) {
+      val s = rh.intervalMinutes * 60L
+      return rh.mmPerStep.mapIndexedNotNull { i, mm -> mm?.let { RainAhead(rh.startUtc + i * s, s, it) } }.filter { it.at + it.s > from }
+    }
+    return currentHours(p, now).mapNotNull { h -> h.rainMm?.let { RainAhead(h.timeUtc, 3600, it) } }
+  }
+
+  /** A bin of 3 hours of a day: the hours of the day it knows ([a] to [b], 0 to 24) and its mean rate over them in mm/h. */
+  data class RainBin(val a: Double, val b: Double, val r: Double)
+
+  /** The rain of a day by 3 hours: the hours of the day its steps cover and its bins; null when no step of the day is known. */
+  data class DayRain(val from: Double, val to: Double, val bins: List<RainBin>)
+
+  fun dayRainBins(p: PointNow, date: String, steps: List<RainAhead>): DayRain? {
+    val start = (dayOf(date) ?: return null) * 86_400 - p.utcOffsetS
+    class Acc(var a: Double = 24.0, var b: Double = 0.0, var mm: Double = 0.0, var h: Double = 0.0)
+    val bins = LinkedHashMap<Int, Acc>()
+    for (x in steps) {
+      if (x.at < start || x.at >= start + 86_400) continue
+      val a = (x.at - start) / 3600.0
+      val b = minOf(24.0, a + x.s / 3600.0)
+      val k = floor(a / 3).toInt().coerceIn(0, 7)
+      val bin = bins.getOrPut(k) { Acc() }
+      bin.a = minOf(bin.a, a)
+      bin.b = maxOf(bin.b, b)
+      bin.mm += x.mm
+      bin.h += b - a
+    }
+    if (bins.isEmpty()) return null
+    val list = bins.values.map { RainBin(it.a, it.b, if (it.h > 0) it.mm / it.h else 0.0) }
+    return DayRain(list.minOf { it.a }, list.maxOf { it.b }, list)
+  }
+
+  /** The sky of a day by 3 hours from the current hour: [k] its rank in the day (0 to 7), [a] its start, the means of its hours. */
+  data class DayBin(val k: Int, val a: Long, val sky: Sky)
+
+  /** The card's bins of the clouds and the light of the days: the means of the hours known of each 3 hours, from the current hour. */
+  fun daySky(p: PointNow, now: Long, date: String, sky: Map<Long, Sky>): List<DayBin> {
+    val start = (dayOf(date) ?: return emptyList()) * 86_400 - p.utcOffsetS
+    val from = now - Math.floorMod(now, 3600L)
+    fun mean(l: List<Double?>) = l.filterNotNull().let { if (it.isEmpty()) null else it.average() }
+    return (0 until 8).mapNotNull { k ->
+      val a = start + k * 10_800L
+      val hs = ArrayList<Sky>()
+      var t = maxOf(a, from)
+      while (t < a + 10_800) {
+        sky[t]?.let { hs += it }
+        t += 3600
+      }
+      if (hs.isEmpty()) null else DayBin(k, a, Sky(mean(hs.map { it.high }), mean(hs.map { it.mid }), mean(hs.map { it.low }), mean(hs.map { it.sw })))
+    }
+  }
+
+  /** The text of the rain of a day whose hours are not known (it never looks dry): « 3,5 mm », « sec » under 0.5 mm; null without its amount. */
+  fun dayRainText(mm: Double?): String? = mm?.let { if (it >= 0.5) "${if (it < 1) fmt(it, 1) else fmt(it)}${NBSP}mm" else "sec" }
 }
