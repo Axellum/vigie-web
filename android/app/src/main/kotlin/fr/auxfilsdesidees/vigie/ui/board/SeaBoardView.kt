@@ -25,6 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +37,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
@@ -70,7 +76,8 @@ import fr.auxfilsdesidees.vigie.ui.windArrow
  * from. Without its [beach] yet: its [name] and [status] (« Chargement… », or why it is not there). [note]: a line under
  * the name when the beach shown is an old copy. The logic is [SeaBoard]'s; the sizes are the card's px in dp, the texts keep
  * their size whatever the phone's font scale, with the card's « normal » line height (its `.pile`). [named] false: the beach's name is not
- * written, its sheet on the sea map already says it.
+ * written, its sheet on the sea map already says it. [star]: the star of the beach shown, in its tab (the tabs show then even
+ * for one beach). The tiles of the waves and the swell open what the sea is made of in place of the activities, at their height.
  */
 @Composable
 fun SeaBoardView(
@@ -86,6 +93,7 @@ fun SeaBoardView(
   modifier: Modifier = Modifier,
   named: Boolean = true,
   bells: SlotBells? = null,
+  star: BeachStar? = null,
 ) {
   val pal = BoardPalette.Dark
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
@@ -93,7 +101,7 @@ fun SeaBoardView(
       val w = maxWidth.value
       Column {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          if (tabs.size > 1) BeachTabs(tabs, selected, onSelect, pal)
+          if (tabs.size > 1 || star != null) BeachTabs(tabs, selected, onSelect, pal, star)
           if (beach == null) {
             if (named) HeadView(SeaBoard.Head(name, null, null), pal)
             if (note != null) Text(note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
@@ -101,8 +109,12 @@ fun SeaBoardView(
           } else {
             HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)
             if (note != null) Text(note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
-            TilesView(beach, now, offsetS, w, pal)
-            SeaBoard.activities(beach, now, offsetS).takeIf { it.isNotEmpty() }?.let { ActivitiesView(it, SeaBoard.ticks(now, offsetS), w, pal, bells) }
+            // What the sea is made of stands in for the activities, at the height of their rows, when a tile asks for it.
+            val parts = SeaBoard.parts(beach, now, offsetS, w, SeaBoard.partsHeight(beach))
+            var open by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
+            TilesView(beach, now, offsetS, w, pal, parts != null, open && parts != null) { open = !open }
+            if (open && parts != null) PartsView(parts, pal) { open = false }
+            else SeaBoard.activities(beach, now, offsetS).takeIf { it.isNotEmpty() }?.let { ActivitiesView(it, SeaBoard.ticks(now, offsetS), w, pal, bells) }
             SeaBoard.tide(beach, now, offsetS, w, 84f)?.let { TideView(it, pal) }
             SeaBoard.table(beach, now, offsetS)?.let { TableView(it, pal) }
           }
@@ -127,6 +139,8 @@ private fun BoardPalette.of(tone: String?): Color =
     "red" -> red
     "wind" -> wind
     "rain" -> rain
+    "night" -> glowNight
+    "accent" -> accent
     "sun" -> iconRoles.getValue("vs")
     else -> text
   }
@@ -140,14 +154,24 @@ private fun parts(list: List<SeaBoard.Part>, pal: BoardPalette): AnnotatedString
 
 // ---------------------------------------------------------------------------------------------------- tabs and head
 
-/** The beaches of the page, one chip each, the one shown in the green of the hour (the card's `.schs`). */
+/** The star of the beach shown, in its tab: full and gold when [on]; [label] is what a screen reader says. */
+class BeachStar(val on: Boolean, val label: String, val onClick: () -> Unit)
+
+/**
+ * The beaches of the page, one chip each, the one shown in the green of the hour (the card's `.schs`). With [star], the tab of
+ * the one shown carries it: one pill of two buttons, as high as the other tabs (the card's `.schx`, sketch B « dans l'onglet »).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BeachTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, pal: BoardPalette) {
+private fun BeachTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, pal: BoardPalette, star: BeachStar? = null) {
   FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     tabs.forEachIndexed { i, label ->
       val on = i == selected
       val shape = RoundedCornerShape(999.dp)
+      if (on && star != null) {
+        StarredTab(label, star, pal) { onSelect(i) }
+        return@forEachIndexed
+      }
       Box(
         Modifier.clip(shape)
           .background(if (on) pal.accent.copy(alpha = 0.14f) else Color.Transparent)
@@ -161,6 +185,32 @@ private fun BeachTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit
       ) {
         Text(label, color = if (on) pal.accent else pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
       }
+    }
+  }
+}
+
+@Composable
+private fun StarredTab(label: String, star: BeachStar, pal: BoardPalette, onSelect: () -> Unit) {
+  val shape = RoundedCornerShape(999.dp)
+  Row(
+    Modifier.height(IntrinsicSize.Min).clip(shape).background(pal.accent.copy(alpha = 0.14f)).border(1.5.dp, pal.accent, shape),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Box(
+      Modifier.clickable(onClick = onSelect)
+        .semantics {
+          role = Role.Tab
+          selected = true
+        }
+        .padding(start = 13.dp, end = 4.dp, top = 5.dp, bottom = 5.dp)
+    ) {
+      Text(label, color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+    Box(
+      Modifier.padding(end = 3.dp).width(26.dp).fillMaxHeight().clip(shape).clickable(role = Role.Button, onClickLabel = star.label, onClick = star.onClick).semantics { contentDescription = star.label },
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(painterResource(if (star.on) R.drawable.ic_star else R.drawable.ic_star_outline), null, tint = if (star.on) pal.yellow else pal.t2, modifier = Modifier.size(16.dp))
     }
   }
 }
@@ -185,10 +235,11 @@ private fun HeadView(h: SeaBoard.Head, pal: BoardPalette, named: Boolean = true)
 
 /**
  * The tiles, three a row. As the card does when a word of a tile is cut, the words get shorter (level 1, then 2) until they
- * all fit the width of a tile.
+ * all fit the width of a tile. [toParts]: the waves and the swell open what the sea is made of ([onParts]), their border in the
+ * green of the hour while it is [open].
  */
 @Composable
-private fun TilesView(b: Beach, now: Long, offsetS: Int, w: Float, pal: BoardPalette) {
+private fun TilesView(b: Beach, now: Long, offsetS: Int, w: Float, pal: BoardPalette, toParts: Boolean = false, open: Boolean = false, onParts: () -> Unit = {}) {
   val measurer = rememberTextMeasurer()
   val density = LocalDensity.current
   val k11 = TextStyle(fontSize = fs(11f), fontWeight = FontWeight.Medium)
@@ -200,12 +251,12 @@ private fun TilesView(b: Beach, now: Long, offsetS: Int, w: Float, pal: BoardPal
     val arrow = if (t.deg != null) with(density) { 17.dp.toPx() } else 0f
     return width(parts(t.key, pal), k11) <= inner && width(AnnotatedString(t.value), v15) + arrow <= inner && width(parts(t.detail, pal), k11) <= inner
   }
-  val tiles = (0..2).map { SeaBoard.tiles(b, now, offsetS, it) }.firstOrNull { level -> level.all(::fits) } ?: SeaBoard.tiles(b, now, offsetS, 2)
+  val tiles = (0..2).map { SeaBoard.tiles(b, now, offsetS, it, toParts) }.firstOrNull { level -> level.all(::fits) } ?: SeaBoard.tiles(b, now, offsetS, 2, toParts)
   if (tiles.isEmpty()) return
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     tiles.chunked(3).forEach { row ->
       Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        row.forEach { TileView(it, pal, Modifier.weight(1f).fillMaxHeight()) }
+        row.forEach { TileView(it, pal, Modifier.weight(1f).fillMaxHeight(), open, onParts) }
         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
       }
     }
@@ -213,10 +264,14 @@ private fun TilesView(b: Beach, now: Long, offsetS: Int, w: Float, pal: BoardPal
 }
 
 @Composable
-private fun TileView(t: SeaBoard.Tile, pal: BoardPalette, modifier: Modifier) {
+private fun TileView(t: SeaBoard.Tile, pal: BoardPalette, modifier: Modifier, open: Boolean = false, onParts: () -> Unit = {}) {
   val colour = pal.of(t.tone)
+  val shape = RoundedCornerShape(12.dp)
+  val touch =
+    if (!t.opens) Modifier
+    else Modifier.clip(shape).clickable(role = Role.Button, onClickLabel = if (open) "Revenir aux activités" else "Voir de quoi la mer est faite", onClick = onParts).semantics { selected = open }
   Column(
-    modifier.border(1.5.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
+    modifier.then(touch).border(1.5.dp, if (t.opens && open) pal.accent else pal.rule, shape).padding(horizontal = 8.dp, vertical = 6.dp),
     verticalArrangement = Arrangement.spacedBy(1.dp),
   ) {
     Text(parts(t.key, pal), color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -344,6 +399,66 @@ private fun Strip(strip: List<String?>, pal: BoardPalette, modifier: Modifier) {
   }
 }
 
+// ------------------------------------------------------------------------------------------------ what the sea is made of
+
+/**
+ * What the sea is made of (the card's `beachParts`): its title with « Activités › » to go back, the rose (each part a line
+ * towards where it goes, as long as it is high) beside the three rows, in the height of the activities, and a line of note.
+ */
+@Composable
+private fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: () -> Unit) {
+  val measurer = rememberTextMeasurer()
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    SectionHeader(p.title, pal) {
+      Text(
+        "Activités ›",
+        color = pal.accent,
+        fontSize = fs(11f),
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onBack).padding(start = 10.dp),
+      )
+    }
+    Row(Modifier.fillMaxWidth().height(p.bodyH.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      Canvas(Modifier.size(p.s.dp).semantics { contentDescription = p.title }) {
+        val k = density
+        val o = Offset(p.s / 2 * k, p.s / 2 * k)
+        drawCircle(pal.rule, p.r * k, o, style = Stroke(1.2f * k))
+        drawCircle(pal.rule, p.r / 2 * k, o, style = Stroke(1f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * k, 3 * k))))
+        p.letters.forEach { l -> baseline(measurer, l.text, l.x, l.y, 10f, pal.t3, "middle", FontWeight.Medium) }
+        p.parts.forEach { part ->
+          val x = part.x ?: return@forEach
+          val y = part.y ?: return@forEach
+          val c = pal.of(part.tone)
+          drawLine(c, o, Offset(x * k, y * k), strokeWidth = 5 * k, cap = StrokeCap.Round)
+          drawCircle(c, 5 * k, Offset(x * k, y * k))
+        }
+      }
+      Column(Modifier.weight(1f)) {
+        p.parts.forEachIndexed { i, part ->
+          Row(
+            Modifier.fillMaxWidth().height((p.bodyH / 3).dp).then(if (i > 0) Modifier.drawTopRule(pal.rule) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Box(Modifier.size(10.dp).background(if (part.none) pal.rule else pal.of(part.tone), CircleShape))
+            Column(Modifier.weight(1f)) {
+              Text(part.name, color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+              Text(part.kind, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+              Text(part.value, color = if (part.none) pal.t3 else pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 1.2.em)
+              if (part.right.isNotEmpty()) Text(part.right, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 1.2.em)
+            }
+          }
+        }
+      }
+    }
+    Text(p.note, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+  }
+}
+
 // ------------------------------------------------------------------------------------------------------------- the tide
 
 @Composable
@@ -372,9 +487,9 @@ private fun TideView(c: SeaBoard.TideCurve, pal: BoardPalette) {
   }
 }
 
-/** Writes [text] bold with its baseline at [y] (dp), anchored at [x] as SVG's `text-anchor` (`start`, `middle`, `end`). */
-private fun DrawScope.baseline(m: TextMeasurer, text: String, x: Float, y: Float, sizePx: Float, colour: Color, anchor: String) {
-  val r = m.measure(text, TextStyle(color = colour, fontSize = sizePx.dp.toSp(), fontWeight = FontWeight.Bold), softWrap = false, maxLines = 1)
+/** Writes [text] (bold by default) with its baseline at [y] (dp), anchored at [x] as SVG's `text-anchor` (`start`, `middle`, `end`). */
+private fun DrawScope.baseline(m: TextMeasurer, text: String, x: Float, y: Float, sizePx: Float, colour: Color, anchor: String, weight: FontWeight = FontWeight.Bold) {
+  val r = m.measure(text, TextStyle(color = colour, fontSize = sizePx.dp.toSp(), fontWeight = weight), softWrap = false, maxLines = 1)
   val k = density
   val left = when (anchor) { "start" -> x * k; "end" -> x * k - r.size.width; else -> x * k - r.size.width / 2f }
   drawText(r, topLeft = Offset(left, y * k - r.firstBaseline))

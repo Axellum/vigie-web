@@ -3,9 +3,12 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.SeaHour
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * The Sea page of the Home Assistant card (`pageSea` of `vigie-card.js`, sketch « Mer · sous-menu des plages » chosen on
@@ -64,8 +67,11 @@ internal object SeaBoard {
 
   // ----------------------------------------------------------------------------------------------------------- the tiles
 
-  /** A tile: its name (a part of it may be coloured), its value with the arrow of [deg], and a line under it. */
-  data class Tile(val key: List<Part>, val value: String, val tone: String, val deg: Double?, val detail: List<Part>)
+  /**
+   * A tile: its name (a part of it may be coloured), its value with the arrow of [deg], and a line under it. [opens]: a touch
+   * opens what the sea is made of in place of the activities (the waves and the swell, on a phone).
+   */
+  data class Tile(val key: List<Part>, val value: String, val tone: String, val deg: Double?, val detail: List<Part>, val opens: Boolean = false)
 
   /** The Douglas scale of the API (`classify_sea_state_douglas`), from the height of the waves at the spot. */
   fun seaState(m: Double): String =
@@ -122,9 +128,10 @@ internal object SeaBoard {
   /**
    * The six tiles: what the sea, the swell and the wind do in the hour under way, then the baïnes, the class of the water and
    * the lifeguards, the sun on the tiles left. [level]: the shorter words, when a word of a tile would be cut (1: without the
-   * directions in words, the arrows keep them; 2: without the state of the sea either, and the shorter names).
+   * directions in words, the arrows keep them; 2: without the state of the sea either, and the shorter names). [toParts]: the
+   * waves and the swell open what the sea is made of ([parts]), the swell with its « › ».
    */
-  fun tiles(b: Beach, now: Long, offsetS: Int, level: Int = 0): List<Tile> {
+  fun tiles(b: Beach, now: Long, offsetS: Int, level: Int = 0, toParts: Boolean = false): List<Tile> {
     val h0 = hours(b, now).firstOrNull()
     val tight = level >= 2
     fun dir(deg: Double?) = if (level < 1 && deg != null) FROM[sector(deg)] else null
@@ -132,10 +139,11 @@ internal object SeaBoard {
     val tiles = mutableListOf<Tile>()
     h0?.waveM?.let { m ->
       val key = if (tight) "Vagues" else "Vagues · ${seaState(m)}"
-      tiles += Tile(listOf(Part(key)), "${HomeBoard.fmt(m, 1)}${NBSP}m", "text", h0.waveFromDeg, line(h0.wavePeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, dir(h0.waveFromDeg)))
+      tiles += Tile(listOf(Part(key)), "${HomeBoard.fmt(m, 1)}${NBSP}m", "text", h0.waveFromDeg, line(h0.wavePeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, dir(h0.waveFromDeg)), toParts)
     }
     h0?.swellM?.let { m ->
-      tiles += Tile(listOf(Part("Houle")), "${HomeBoard.fmt(m, 1)}${NBSP}m", "text", h0.swellFromDeg, line(h0.swellPeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, dir(h0.swellFromDeg)))
+      val key = if (toParts) listOf(Part("Houle "), Part("›", "accent", bold = true)) else listOf(Part("Houle"))
+      tiles += Tile(key, "${HomeBoard.fmt(m, 1)}${NBSP}m", "text", h0.swellFromDeg, line(h0.swellPeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, dir(h0.swellFromDeg)), toParts)
     }
     h0?.windKmh?.let { v ->
       // The API says `cross-shore`; the words are keyed `cross_shore`, as in the card.
@@ -241,6 +249,90 @@ internal object SeaBoard {
     val crit = CRITERION[code.substringBefore('.')]
     return if (crit != null) "$crit : $state" else state
   }
+
+  // ----------------------------------------------------------------------------------------------- what the sea is made of
+
+  /** Lower, a part of the sea is « presque rien » and has no line. */
+  private const val PART_MIN_M = 0.1
+
+  /** The likely highest wave: about one in a thousand of a Rayleigh sea, 1.86 times the significant height. */
+  private const val HMAX_FACTOR = 1.86
+
+  private val PART_DIRS = listOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")
+
+  /**
+   * A part of the sea: its name and its kind (« Houle principale », « longue, du large »), its [tone] (`rain`, `night`,
+   * `yellow`), its height (« 2,4 m », « – » when [none]) and what is known of it (« 9 s · de O »). On the rose, the end of its
+   * line ([x], [y]), from the centre towards where it goes, as long as it is high; null without a line.
+   */
+  data class SeaPart(val name: String, val kind: String, val tone: String, val none: Boolean, val value: String, val right: String, val x: Float?, val y: Float?)
+
+  /** A letter of the rose (N, E, S, O), centred on [x] with its baseline at [y]. */
+  data class RoseLetter(val text: String, val x: Float, val y: Float)
+
+  /**
+   * What the sea is made of in the hour under way: its [title] (« La mer à 15 h »), the rose ([r] its radius, [s] the side of
+   * its square), its letters, the three parts, its [note], and the [model] of the waves (« Météo-France ») for a wide page.
+   * [bodyH]: on a phone, the height of the rows of the activities it stands in for (0 on a wide page).
+   */
+  data class SeaParts(val title: String, val r: Float, val s: Float, val letters: List<RoseLetter>, val parts: List<SeaPart>, val note: String, val model: String?, val bodyH: Float)
+
+  /**
+   * What the sea is made of in the hour under way (the card's `beachParts`, sketch B « La mer décomposée »): the primary swell,
+   * the secondary swell and the wind sea, each with its height, its period and where it comes from, and a rose where each is a
+   * line from the centre towards where it goes, as long as it is high. The model gives the wind sea neither a direction nor a
+   * period: it is drawn along the wind, and the note says so. Null without the three heights. [bodyH]: see [SeaParts].
+   */
+  fun parts(b: Beach, now: Long, offsetS: Int, w: Float, bodyH: Float = 0f): SeaParts? {
+    val h0 = hours(b, now).firstOrNull() ?: return null
+    val sw1 = h0.swellM ?: return null
+    val sw2 = h0.secondarySwellM ?: return null
+    val ww = h0.windWaveM ?: return null
+    fun kind(s: Double?) = when { s == null -> ""; s >= 10 -> "longue, du large"; s >= 7 -> "période moyenne"; else -> "période courte" }
+    fun from(deg: Double?) = deg?.let { "de ${PART_DIRS[sector(it)]}" }
+    class Spec(val name: String, val m: Double, val kind: String, val s: Double?, val deg: Double?, val wind: Boolean, val tone: String)
+    val specs =
+      listOf(
+        Spec("Houle principale", sw1, kind(h0.swellPeriodS), h0.swellPeriodS, h0.swellFromDeg, false, "rain"),
+        Spec("Houle secondaire", sw2, kind(h0.secondarySwellPeriodS), h0.secondarySwellPeriodS, h0.secondarySwellFromDeg, false, "night"),
+        Spec("Mer du vent", ww, "clapot local", null, h0.windFromDeg, true, "yellow"),
+      )
+    val r = Math.round(if (bodyH > 0) min(bodyH / 2 - 14, w * 0.2f - 30).coerceIn(28f, 66f) else (w * 0.2f - 26).coerceIn(38f, 66f)).toFloat()
+    val side = r * 2 + 28
+    val o = side / 2
+    val top = max(3.0, ceil(specs.maxOf { it.m }))
+    val letters =
+      listOf(0, 2, 4, 6).map { k ->
+        val a = Math.toRadians(k * 45.0)
+        RoseLetter(PART_DIRS[k], round1(o + sin(a) * (r + 9)), round1(o - cos(a) * (r + 9) + 4))
+      }
+    val parts =
+      specs.map { p ->
+        val none = p.m < PART_MIN_M
+        val right = if (none) "" else listOfNotNull(p.s?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, if (p.wind) from(p.deg)?.let { "vent $it" } else from(p.deg)).joinToString(" · ")
+        var x: Float? = null
+        var y: Float? = null
+        if (!none && p.deg != null) {
+          val a = Math.toRadians((p.deg + 180) % 360)
+          val len = p.m / top * r
+          x = round1(o + sin(a) * len)
+          y = round1(o - cos(a) * len)
+        }
+        SeaPart(p.name, if (none) "presque rien" else p.kind, p.tone, none, if (none) "–" else "${HomeBoard.fmt(p.m, 1)}${NBSP}m", right, x, y)
+      }
+    val hs = h0.waveM
+    val hmax = if (hs != null && hs >= PART_MIN_M) "${HomeBoard.fmt(hs * HMAX_FACTOR, 1)}${NBSP}m" else null
+    val note =
+      if (bodyH > 0) hmax?.let { "Mer du vent : sens du vent · vague max probable $it" } ?: "Mer du vent : dans le sens du vent"
+      else "Longueur des traits = hauteur ; la mer du vent suit le vent." + (hmax?.let { " Vague max probable : $it (une vague sur environ mille)." } ?: "")
+    val model = if (b.swellModel?.contains("MFWAM") == true) "Météo-France" else null
+    return SeaParts("La mer à ${HomeBoard.hourOnly(h0.timeUtc, offsetS)}", r, side, letters, parts, note, model, bodyH)
+  }
+
+  /** The height the parts of the sea stand in for on a phone: the rows of the activities, three at least ([rowH] each). */
+  fun partsHeight(b: Beach, rowH: Float = 34f): Float = max(3 * rowH, b.activities.size * rowH)
+
+  private fun round1(v: Double): Float = (Math.round(v * 10) / 10.0).toFloat()
 
   // ------------------------------------------------------------------------------------------------------------- the tide
 

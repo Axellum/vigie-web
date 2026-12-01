@@ -72,6 +72,7 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.TravelCard
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
+import fr.auxfilsdesidees.vigie.ui.board.BeachStar
 import fr.auxfilsdesidees.vigie.ui.board.BoardPages
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoardView
@@ -80,6 +81,7 @@ import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoardView
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 
 /** The tabs, in the bar of the head of the card. « Détails » is there only when the place has details (as in the card). */
@@ -193,11 +195,30 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
             CardHead(it, tab, onTab, null, onSettings, onWarnings)
             HoursTab(it, followsSpots = place.spots.isNotEmpty())
           }
-        Tab.Sea ->
+        Tab.Sea -> {
+          // « Plus suivi » and its « Annuler » for a few seconds after the star of a beach's tab, as on the sea map. Kept here: when
+          // the last spot of the place goes, the tab turns into « Plages » and the note stays.
+          var unstarred by remember { mutableStateOf<UnstarNote?>(null) }
+          LaunchedEffect(unstarred) {
+            if (unstarred != null) {
+              delay(UNSTAR_NOTE_MS)
+              unstarred = null
+            }
+          }
           PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
-            if (fourth == NearbyBoard.Fourth.Sea) SeaTab(it, place, app.choices.places.flatMap { f -> f.spots }.toSet(), sea, tab, onTab, onSettings, onWarnings)
+            unstarred?.let { n ->
+              UnstarBar(n.text) {
+                viewModel.undoUnstar(n.undo)
+                unstarred = null
+              }
+            }
+            if (fourth == NearbyBoard.Fourth.Sea)
+              SeaTab(it, place, app.choices.places.flatMap { f -> f.spots }.toSet(), sea, tab, onTab, onSettings, onWarnings) { text, spot ->
+                viewModel.unstarSpot(spot)?.let { u -> unstarred = UnstarNote(text, u) }
+              }
             else CardHead(it, tab, onTab, null, onSettings, onWarnings) { NearbyPage(fourth, it.snapshot.place, it.snapshot.point, nearby) }
           }
+        }
       }
       }
     }
@@ -503,7 +524,8 @@ private fun HomeTab(
  * Mer: the Sea page of the Home Assistant card (board/SeaBoard*), in the card of the head: a tab per followed spot of the place,
  * then the beach shown (its tide and water, its tiles, its activities hour by hour, the tide and the next hours). A beach is
  * read when it shows (its copy on the phone first): again after 10 minutes, or after a minute when the place is read again (a
- * pull to refresh). A copy shown because the read failed says how old it is. Without a spot: « Choisir des spots ».
+ * pull to refresh). A copy shown because the read failed says how old it is. Without a spot: « Choisir des spots ». The tab
+ * of the beach shown carries its star, full: a touch stops following the spot ([onUnstar], with the words of its note).
  */
 @Composable
 private fun SeaTab(
@@ -515,6 +537,7 @@ private fun SeaTab(
   onTab: (Tab) -> Unit,
   onSettings: () -> Unit,
   onWarnings: () -> Unit,
+  onUnstar: (String, String) -> Unit,
 ) {
   val snap = state.snapshot
   val ids = place.spots
@@ -555,19 +578,42 @@ private fun SeaTab(
   // E2: a bell at the end of each activity line, to be told of its good slots here.
   val link = LocalSpotAlerts.current
   val bells = b.beach?.let { beach -> link?.let { slotBells(it, beach, names[i]) } }
+  // The star of the beach shown, in its tab (the card's, sketch B « dans l'onglet »): a spot of this tab is followed, its star full.
+  val shownName = names[i] ?: SeaBoard.beachN(i)
+  val unstarred = stringResource(R.string.map_unstarred, shownName)
+  val star = BeachStar(on = true, label = stringResource(R.string.map_unstar, shownName)) { onUnstar(unstarred, id) }
   CardHead(state, tab, onTab, null, onSettings, onWarnings) {
     SeaBoardView(
       tabs = names.mapIndexed { j, n -> SeaBoard.shortName(n) ?: SeaBoard.beachN(j) },
       selected = i,
       onSelect = { shown = it },
-      name = names[i] ?: SeaBoard.beachN(i),
+      name = shownName,
       beach = b.beach,
       status = status,
       note = note,
       now = now,
       offsetS = snap.point.utcOffsetS,
       bells = bells,
+      star = star,
     )
   }
   AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), onSettings)
+}
+
+/** « Plus suivi : … » after the star of a beach's tab, and what « Annuler » puts back. */
+private class UnstarNote(val text: String, val undo: HomeViewModel.Unstarred)
+
+/** How long « Plus suivi » and its « Annuler » show, as on the sea map. */
+private const val UNSTAR_NOTE_MS = 6_000L
+
+/** The note of a star taken away in the Mer tab, with « Annuler » (the sea map's note). */
+@Composable
+private fun UnstarBar(text: String, onUndo: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(14.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(14.dp)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(text, color = VigieColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+    TextButton(onClick = onUndo) { Text(stringResource(R.string.map_undo), color = VigieColors.Accent, fontWeight = FontWeight.Bold) }
+  }
 }

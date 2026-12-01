@@ -178,4 +178,20 @@ class BeachTest {
     reader.keepOnly(setOf("other-spot"))
     assertNull(reader.saved("biarritz-plage-des-corsaires"))
   }
+
+  @Test
+  fun `the secondary swell, the wind sea and the model of the waves are kept`() {
+    // The Plage du Minou on 01/12/2026, its forecast alone (trimmed).
+    val b = BeachParser.beach(BeachParser.keep(fixture("beach_minou_surf.json"), null, null, null, 1_796_130_069L)!!)!!
+    val h = b.hours.first()
+    assertEquals(0.12, h.secondarySwellM!!, 0.0)
+    assertEquals(4.7, h.secondarySwellPeriodS!!, 0.0)
+    assertEquals(161.0, h.secondarySwellFromDeg!!, 0.0)
+    assertEquals(1.26, h.windWaveM!!, 0.0)
+    assertEquals("MFWAM (Météo-France, Copernicus Marine), through Open-Meteo Marine", b.swellModel)
+    // A recording of before has none of them: null, never zero.
+    val old = BeachParser.beach(BeachParser.keep(surf, activities, point, bathing, 1_795_857_000L)!!)!!
+    assertNull(old.hours.first().secondarySwellM)
+    assertNull(old.hours.first().windWaveM)
+  }
 }

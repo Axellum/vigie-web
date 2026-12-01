@@ -185,4 +185,60 @@ class SeaBoardTest {
     assertNotNull(v)
     return v!!
   }
+
+  // -------------------------------------------------------------------------- since 01/12/2026 (the card's #165 and #193)
+
+  /** The Plage du Minou read on 01/12/2026 at 14 h 01 at the place (UTC+1): its forecast alone, trimmed to 6 hours. */
+  private val minouNow = 1_796_130_069L
+  private val minou: Beach = BeachParser.beach(BeachParser.keep(fixture("beach_minou_surf.json"), null, null, null, minouNow)!!)!!
+
+  @Test
+  fun `what the sea is made of, its three parts on a rose`() {
+    val p = SeaBoard.parts(minou, minouNow, offset, 355f, SeaBoard.partsHeight(minou))!!
+    assertEquals("La mer à 14${nb}h", p.title)
+    // In the height of three rows of activities (102 px): a rose of 37 px in a square of 102.
+    assertEquals(102f, p.bodyH, 0f)
+    assertEquals(37f, p.r, 0f)
+    assertEquals(102f, p.s, 0f)
+    assertEquals(listOf("N" to (51f to 9f), "E" to (97f to 55f), "S" to (51f to 101f), "O" to (5f to 55f)), p.letters.map { it.text to (it.x to it.y) })
+    assertEquals(listOf("Houle principale", "Houle secondaire", "Mer du vent"), p.parts.map { it.name })
+    assertEquals(listOf("période moyenne", "période courte", "clapot local"), p.parts.map { it.kind })
+    assertEquals(listOf("rain", "night", "yellow"), p.parts.map { it.tone })
+    assertEquals(listOf("2,4${nb}m", "0,1${nb}m", "1,3${nb}m"), p.parts.map { it.value })
+    assertEquals(listOf("9${nb}s · de O", "5${nb}s · de S", "vent de SO"), p.parts.map { it.right })
+    // Each line goes where its part goes (the swell from 264° towards 84°), as long as its height on a rose of 3 m.
+    assertEquals(listOf(80.9f, 50.5f, 58.3f), p.parts.map { it.x })
+    assertEquals(listOf(47.9f, 49.6f, 37.3f), p.parts.map { it.y })
+    // On a phone the note holds on one line; 2.76 m of waves: 5.1 m for one wave in about a thousand.
+    assertEquals("Mer du vent : sens du vent · vague max probable 5,1${nb}m", p.note)
+    assertEquals("Météo-France", p.model)
+  }
+
+  @Test
+  fun `the waves and the swell open it, a wide page has it whole`() {
+    val t = SeaBoard.tiles(minou, minouNow, offset, 0, toParts = true)
+    assertEquals(listOf(true, true, false), t.take(3).map { it.opens })
+    assertEquals(listOf(SeaBoard.Part("Houle "), SeaBoard.Part("›", "accent", bold = true)), t[1].key)
+    assertTrue(SeaBoard.tiles(minou, minouNow, offset).none { it.opens })
+    // A wide page has no height to keep: the rose from the width, the note whole.
+    val wide = SeaBoard.parts(minou, minouNow, offset, 403f)!!
+    assertEquals(55f, wide.r, 0f)
+    assertEquals("Longueur des traits = hauteur ; la mer du vent suit le vent. Vague max probable : 5,1${nb}m (une vague sur environ mille).", wide.note)
+    // Four activities: the parts stand in for their four rows.
+    assertEquals(136f, SeaBoard.partsHeight(beach), 0f)
+  }
+
+  @Test
+  fun `a part next to nothing has no line, and without the three heights there is no rose`() {
+    val calm = minou.copy(hours = minou.hours.map { it.copy(secondarySwellM = 0.05) })
+    val p = SeaBoard.parts(calm, minouNow, offset, 355f, 102f)!!.parts[1]
+    assertTrue(p.none)
+    assertEquals("presque rien", p.kind)
+    assertEquals("–", p.value)
+    assertEquals("", p.right)
+    assertNull(p.x)
+    // The recordings of before (the Corsaires) have neither the secondary swell nor the wind sea: the tiles stay tiles.
+    assertNull(SeaBoard.parts(beach, now, offset, 355f, 136f))
+    assertNull(SeaBoard.parts(minou.copy(hours = minou.hours.map { it.copy(windWaveM = null) }), minouNow, offset, 355f, 102f))
+  }
 }

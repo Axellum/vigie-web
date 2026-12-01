@@ -51,6 +51,12 @@ data class SeaHour(
   val tideM: Double?,
   /** `rising` or `falling`. */
   val tideTrend: String?,
+  /** The secondary swell (`secondary_swell`): its height, period and where it comes from. */
+  val secondarySwellM: Double? = null,
+  val secondarySwellPeriodS: Double? = null,
+  val secondarySwellFromDeg: Double? = null,
+  /** The height of the sea the local wind raises (`wind_wave_height_m`). */
+  val windWaveM: Double? = null,
 )
 
 /** One activity of the spot (`/v1/activities/{spot}`): its verdict, why, its best slot and its verdict hour by hour. */
@@ -93,6 +99,8 @@ data class Beach(
   val activitiesCredit: String?,
   val waterCredit: String?,
   val readUtc: Long,
+  /** The model of the waves (`swell_model`, « MFWAM (Météo-France, Copernicus Marine)… »). */
+  val swellModel: String? = null,
 )
 
 /**
@@ -102,8 +110,8 @@ data class Beach(
 object BeachParser {
   private const val VERSION = 1
   private val SPOT_KEEP = listOf("id", "name", "place", "lat", "lon", "facing_deg", "bottom", "beach_surface", "lifeguarded")
-  private val HOUR_KEEP = listOf("time_utc", "daylight", "waves", "swell", "wind", "tide")
-  private val FORECAST_KEEP = listOf("generated_utc", "stale", "attribution")
+  private val HOUR_KEEP = listOf("time_utc", "daylight", "waves", "swell", "secondary_swell", "wind_wave_height_m", "wind", "tide")
+  private val FORECAST_KEEP = listOf("generated_utc", "swell_model", "stale", "attribution")
   private val ACTIVITY_KEEP = listOf("id", "available", "verdict", "reason", "best_slot")
   private val ACTIVITY_HOUR_KEEP = listOf("time_utc", "daylight", "verdict", "reason")
   private val ACTIVITIES_KEEP = listOf("generated_utc", "sun", "stale", "attribution")
@@ -226,6 +234,7 @@ object BeachParser {
       activitiesCredit = acts?.get("attribution").str(),
       waterCredit = water?.get("attribution").str(),
       readUtc = root["read_utc"].long() ?: 0,
+      swellModel = forecast?.get("swell_model").str(),
     )
   }
 
@@ -233,6 +242,7 @@ object BeachParser {
     val t = h["time_utc"].long() ?: return null
     val waves = h["waves"].objOrNull()
     val swell = h["swell"].objOrNull()
+    val second = h["secondary_swell"].objOrNull()
     val wind = h["wind"].objOrNull()
     val tide = h["tide"].objOrNull()
     return SeaHour(
@@ -249,6 +259,10 @@ object BeachParser {
       windRelative = wind?.get("relative").str(),
       tideM = tide?.get("height_m").dbl(),
       tideTrend = tide?.get("trend").str(),
+      secondarySwellM = second?.get("height_m").dbl(),
+      secondarySwellPeriodS = second?.get("period_s").dbl(),
+      secondarySwellFromDeg = second?.get("from_deg").dbl(),
+      windWaveM = h["wind_wave_height_m"].dbl(),
     )
   }
 
