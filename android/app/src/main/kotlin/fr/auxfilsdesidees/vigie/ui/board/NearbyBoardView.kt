@@ -56,6 +56,7 @@ import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.ui.AlertButton
 
 /*
@@ -410,7 +411,8 @@ private fun SnowAlertButton(b: SnowButton) {
 /**
  * A ski area: its name, lifts and heights, its star; the sentence; the top and the foot ([top], [foot], read at their
  * heights); the avalanche level on the area and the 0 °C; the bulletin ([bulletin], with its band of heights and the slopes
- * of its problems); 24 hours at the top, at the foot with the 0 °C, 7 days at the top with the snow.
+ * of its problems); 24 hours at the top, at the foot with the 0 °C, 7 days at the top with the snow. [snow]: the snow on the
+ * ground from the foot to the top, under the tiles.
  */
 @Composable
 fun SkiBoardView(
@@ -424,6 +426,7 @@ fun SkiBoardView(
   onBulletin: (String) -> Unit,
   now: Long,
   snowAlert: SnowButton? = null,
+  snow: SnowDepth? = null,
 ) {
   val pal = BoardPalette.Dark
   val any = top ?: foot
@@ -442,7 +445,7 @@ fun SkiBoardView(
           Status(status, pal)
           snowAlert?.let { SnowAlertButton(it) }
         } else {
-          SkiBody(area, top, foot, any, bulletin, onBulletin, now, w, pal, snowAlert)
+          SkiBody(area, top, foot, any, bulletin, onBulletin, now, w, pal, snowAlert, snow)
         }
       }
     }
@@ -461,6 +464,7 @@ private fun SkiBody(
   w: Float,
   pal: BoardPalette,
   snowAlert: SnowButton?,
+  snow: SnowDepth?,
 ) {
   val off = any.utcOffsetS
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -485,6 +489,7 @@ private fun SkiBody(
             }
           }
         }
+        snow?.let { PlaceBoard.snow(it, now, off) }?.let { SnowBlock(it, pal) }
         if (bulletin != null) BulletinBlock(area, bulletin, now, off, onBulletin, pal)
         top?.let { HoursColumns("24 heures en haut", area.topM?.let(NearbyBoard::metres) ?: "", it, now, w, pal) }
         foot?.takeIf { it !== top }?.let { f ->
@@ -500,11 +505,56 @@ private fun SkiBody(
               "Domaines : © les contributeurs d’OpenStreetMap (ODbL)",
               "remontées et altitudes : IGN",
               bulletin?.let { "avalanches : ${if (it.attribution?.startsWith("Météo-France") == true) "Météo-France (BRA)" else it.attribution ?: ""}" },
+              PlaceBoard.snowCredit(snow),
               any.provider?.let { "temps : $it" },
             )
             .joinToString(" · "),
           pal,
         )
+  }
+}
+
+/**
+ * The snow on the ground from the top down (the card's snowBlock): a line per height, a bar per level of the model on a fixed
+ * scale (a dotted line per metre), the station that measured in blue, « pas de neige » where the model has none, the notes.
+ */
+@Composable
+private fun SnowBlock(s: PlaceBoard.SnowPage, pal: BoardPalette) {
+  val measurer = rememberTextMeasurer()
+  val snowColour = pal.iconRoles["vg"] ?: pal.text
+  Frame(Modifier.fillMaxWidth()) {
+    Title("Neige au sol · du pied au sommet", s.day, pal)
+    val rowH = 26f
+    val pad = 10f
+    val labW = 66f
+    val right = 92f
+    val height = pad * 2 + rowH * (s.rows.size - 1)
+    Canvas(Modifier.fillMaxWidth().height(height.dp).semantics { contentDescription = "Neige au sol · du pied au sommet" }) {
+      val k = density
+      val wide = size.width / k
+      fun x(cm: Double) = labW + (cm / s.scaleCm).toFloat() * (wide - labW - right)
+      var m = 100
+      while (m <= s.scaleCm) {
+        drawLine(pal.rule, Offset(x(m.toDouble()) * k, (pad - 9) * k), Offset(x(m.toDouble()) * k, (height - pad + 9) * k), k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * k, 3 * k)))
+        m += 100
+      }
+      s.rows.forEachIndexed { i, r ->
+        val y = pad + i * rowH
+        drawLine(pal.rule, Offset(labW * k, y * k), Offset((wide - 4) * k, y * k), k)
+        textAt(measurer, r.elevation, labW - 8, y - 6.6f, 11f, if (r.measured) pal.rain else pal.t2, FontWeight.Medium, 1)
+        if (r.depthCm > 0) {
+          val col = if (r.measured) pal.rain else snowColour
+          drawRoundRect(col, Offset(labW * k, (y - 7) * k), Size(maxOf(3f, x(r.depthCm) - labW) * k, 14 * k), androidx.compose.ui.geometry.CornerRadius(4 * k))
+          textAt(measurer, r.words, x(r.depthCm) + 6, y - 7.2f, 12f, if (r.measured) pal.rain else pal.text, FontWeight.Bold, -1)
+        } else if (r.measured) {
+          drawCircle(pal.rain, 5 * k, Offset((labW + 6) * k, y * k))
+          textAt(measurer, r.words, labW + 16, y - 7.2f, 12f, pal.rain, FontWeight.Bold, -1)
+        } else {
+          textAt(measurer, "pas de neige", labW + 4, y - 7.2f, 12f, pal.t4, FontWeight.Medium, -1)
+        }
+      }
+    }
+    Text(s.notes, color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
   }
 }
 

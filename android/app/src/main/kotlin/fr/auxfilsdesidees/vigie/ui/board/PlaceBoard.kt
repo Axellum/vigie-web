@@ -13,6 +13,7 @@ import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RiverReading
 import fr.auxfilsdesidees.vigie.data.SargassumGases
 import fr.auxfilsdesidees.vigie.data.SargassumSite
+import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.data.WaterLevels
 import java.util.TimeZone
@@ -626,4 +627,55 @@ internal object PlaceBoard {
       credit = eclipseCredit(e.attribution),
     )
   }
+
+  // ------------------------------------------------------------------------------------------------------- Neige au sol
+  // The block of the « Pistes » tab (sketch A, under the tiles): the snow on the ground from the top down, one bar per level of
+  // Météo-France's snow model, the foot and the top included, and the station that measured on a row of its own at its place
+  // among the heights. Ports the card's snowBlock.
+
+  /** The full width of a bar, unless deeper: 2 m, so that 11 cm looks small and 1.5 m deep (the author's choice, 29/11/2026). */
+  const val SNOW_SCALE_CM = 200
+
+  /** A row: a level of the model, or the station that measured ([measured], drawn in blue). */
+  data class SnowRow(val elevation: String, val depthCm: Double, val words: String, val measured: Boolean)
+
+  /** The block: the day of the model, the rows from the top down, the depth of a full bar, the notes under it. */
+  data class SnowPage(val day: String, val rows: List<SnowRow>, val scaleCm: Int, val notes: String)
+
+  /** « 1,37 m » from a metre, « 46 cm » under it. */
+  fun snowDepth(cm: Double): String = if (cm >= 100) "${fmt(cm / 100, 2)}${NBSP}m" else "${fmt(cm)}${NBSP}cm"
+
+  /** « aujourd’hui », « hier » at the place, else the day of [ts] (« 28 nov. »). */
+  fun snowDay(ts: Long, now: Long, offsetS: Int): String {
+    val d = Math.floorDiv(now + offsetS, 86_400L) - Math.floorDiv(ts + offsetS, 86_400L)
+    if (d == 0L) return "aujourd’hui"
+    if (d == 1L) return "hier"
+    val (_, m, day) = civil(Math.floorDiv(ts, 86_400L))
+    return "$day ${MONTHS_SHORT[m - 1]}"
+  }
+
+  fun snow(s: SnowDepth, now: Long, offsetS: Int): SnowPage? {
+    val (y, mo, d) = isoParts(s.modelDate) ?: return null
+    val rows = s.levels.map { SnowRow(NearbyBoard.metres(it.elevationM), it.depthCm, snowDepth(it.depthCm), false) }.toMutableList()
+    if (rows.size < 2) return null
+    val st = s.station
+    if (st != null) {
+      val at = s.levels.indexOfFirst { it.elevationM < st.elevationM }
+      rows.add(if (at < 0) rows.size else at, SnowRow(NearbyBoard.metres(st.elevationM), st.depthCm, "mesuré${NBSP}: ${snowDepth(st.depthCm)}", true))
+    }
+    val scale = maxOf(SNOW_SCALE_CM, (ceil(rows.maxOf { it.depthCm } / 100) * 100).toInt())
+    val day = snowDay(daysOf(y, mo, d) * 86_400L + 43_200L, now, offsetS)
+    val notes =
+      listOfNotNull(
+        "Barres${NBSP}: modèle de Météo-France pour le massif ${s.massif ?: "–"}, terrain plat ($day).",
+        "Une barre pleine = ${snowDepth(scale.toDouble())}, un pointillé par mètre.",
+        "Entre deux paliers de 300${NBSP}m, la hauteur est interpolée.".takeIf { s.levels.any { it.interpolated } },
+        st?.observedUtc?.let { t -> "En bleu${NBSP}: hauteur mesurée ${snowDay(t, now, offsetS)} ${NearbyBoard.hm(t, offsetS)}${st.name?.let { " par le poste $it" } ?: ""}." },
+      )
+    return SnowPage(day, rows, scale, notes.joinToString(" "))
+  }
+
+  /** The block's credit in the area's credit line: the model of Météo-France, when the API named it. */
+  fun snowCredit(s: SnowDepth?): String? =
+    s?.attribution?.let { "neige au sol${NBSP}: ${if (it.startsWith("Source: Météo-France")) "Météo-France (modèle nivologique)" else it}" }
 }
