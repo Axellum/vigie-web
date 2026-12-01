@@ -493,7 +493,7 @@ private fun StormTileView(t: HomeBoard.StormTile, pal: BoardPalette, onClick: ((
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Canvas(Modifier.size(24.dp)) { bolt(0f, 0f, 24f, col) }
+    Canvas(Modifier.size(24.dp)) { cardBolt(0f, 0f, 24f, col) }
     Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(t.head, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
       Text(t.sub, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)

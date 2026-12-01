@@ -90,7 +90,7 @@ internal fun DrawScope.textWidth(m: TextMeasurer, text: AnnotatedString, sizePx:
 private val BOLT = PathParser().parsePathString("M13 2 L4 14 H11 L10 22 L20 9 H13 Z").toPath()
 
 /** The bolt of the lightning of AROME, [s] px with its top left at ([x], [y]). */
-internal fun DrawScope.bolt(x: Float, y: Float, s: Float, colour: Color) {
+internal fun DrawScope.cardBolt(x: Float, y: Float, s: Float, colour: Color) {
   val k = density
   translate(x * k, y * k) { scale(s * k / 24, s * k / 24, Offset.Zero) { drawPath(BOLT, colour) } }
 }
@@ -181,7 +181,7 @@ internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPal
   if (h.storms.isNotEmpty()) {
     list.forEachIndexed { i, x ->
       val r = HomeBoard.stormRankIn(h.storms, x.ts, x.ts + h.l)
-      if (r > 0) bolt(cw * (i + 1) - 15, 3f, 13f, stormColour(pal, r))
+      if (r > 0) cardBolt(cw * (i + 1) - 15, 3f, 13f, stormColour(pal, r))
     }
   }
   // The clouds: an hour at its place in its slot, 4 px off the sides of the column, as the rain.
