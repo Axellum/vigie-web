@@ -1,0 +1,204 @@
+{
+ "generated_utc": 1796130583,
+ "spot": {
+  "id": "locmaria-plouzane-plage-du-minou",
+  "name": "Plage du Minou",
+  "place": "Locmaria-Plouzané",
+  "lat": 48.3382,
+  "lon": -4.6169,
+  "facing_deg": 208,
+  "bottom": "mixed",
+  "lifeguarded": null
+ },
+ "swell_model": "MFWAM (Météo-France, Copernicus Marine), through Open-Meteo Marine",
+ "stale": false,
+ "attribution": "Weather data by Open-Meteo.com (https://open-meteo.com/) | Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00017 | Surf spots: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); chosen and their facing worked out by Vigie | Beaches of Nouvelle-Aquitaine: GIP Littoral, \"Plages de Nouvelle-Aquitaine\" (PIGMA / data.gouv.fr, read on 2026-11-15), Licence Ouverte 2.0 | Shom, 2025. Natures de fond au 1/50 000, https://dx.doi.org/10.17183/HOM_GEOL_NATURES_FOND_50 (not for navigation) | Tides computed by Vigie from the EOT20 ocean tide model (Hart-Davis et al. 2021, DGFI-TUM, SEANOE, https://doi.org/10.17882/79489), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); constants kept near the coasts and rounded by Vigie. Not for navigation",
+ "hours": [
+  {
+   "time_utc": 1796130000,
+   "daylight": true,
+   "waves": {
+    "height_m": 2.76,
+    "period_s": 9.3,
+    "from_deg": 252
+   },
+   "swell": {
+    "height_m": 2.44,
+    "period_s": 8.9,
+    "from_deg": 264
+   },
+   "secondary_swell": {
+    "height_m": 0.12,
+    "period_s": 4.7,
+    "from_deg": 161
+   },
+   "wind_wave_height_m": 1.26,
+   "wind": {
+    "speed_kmh": 29.1,
+    "gust_kmh": 60.5,
+    "from_deg": 208,
+    "relative": "onshore"
+   },
+   "tide": {
+    "height_m": -0.37,
+    "trend": "falling",
+    "stage": "mid"
+   }
+  },
+  {
+   "time_utc": 1796133600,
+   "daylight": true,
+   "waves": {
+    "height_m": 2.74,
+    "period_s": 9.2,
+    "from_deg": 252
+   },
+   "swell": {
+    "height_m": 2.42,
+    "period_s": 8.8,
+    "from_deg": 264
+   },
+   "secondary_swell": {
+    "height_m": 0.12,
+    "period_s": 4.8,
+    "from_deg": 169
+   },
+   "wind_wave_height_m": 1.22,
+   "wind": {
+    "speed_kmh": 28.4,
+    "gust_kmh": 58.7,
+    "from_deg": 206,
+    "relative": "onshore"
+   },
+   "tide": {
+    "height_m": -1.12,
+    "trend": "falling",
+    "stage": "low"
+   }
+  },
+  {
+   "time_utc": 1796137200,
+   "daylight": true,
+   "waves": {
+    "height_m": 2.7,
+    "period_s": 9.2,
+    "from_deg": 252
+   },
+   "swell": {
+    "height_m": 2.4,
+    "period_s": 8.8,
+    "from_deg": 263
+   },
+   "secondary_swell": {
+    "height_m": 0.12,
+    "period_s": 5.0,
+    "from_deg": 176
+   },
+   "wind_wave_height_m": 1.16,
+   "wind": {
+    "speed_kmh": 28.2,
+    "gust_kmh": 50.8,
+    "from_deg": 207,
+    "relative": "onshore"
+   },
+   "tide": {
+    "height_m": -1.61,
+    "trend": "falling",
+    "stage": "low"
+   }
+  },
+  {
+   "time_utc": 1796140800,
+   "daylight": true,
+   "waves": {
+    "height_m": 2.68,
+    "period_s": 9.2,
+    "from_deg": 252
+   },
+   "swell": {
+    "height_m": 2.38,
+    "period_s": 8.8,
+    "from_deg": 263
+   },
+   "secondary_swell": {
+    "height_m": 0.12,
+    "period_s": 5.0,
+    "from_deg": 176
+   },
+   "wind_wave_height_m": 1.16,
+   "wind": {
+    "speed_kmh": 28.1,
+    "gust_kmh": 50.4,
+    "from_deg": 206,
+    "relative": "onshore"
+   },
+   "tide": {
+    "height_m": -1.72,
+    "trend": "rising",
+    "stage": "low"
+   }
+  },
+  {
+   "time_utc": 1796144400,
+   "daylight": false,
+   "waves": {
+    "height_m": 2.64,
+    "period_s": 9.2,
+    "from_deg": 251
+   },
+   "swell": {
+    "height_m": 2.34,
+    "period_s": 8.8,
+    "from_deg": 263
+   },
+   "secondary_swell": {
+    "height_m": 0.1,
+    "period_s": 5.0,
+    "from_deg": 176
+   },
+   "wind_wave_height_m": 1.16,
+   "wind": {
+    "speed_kmh": 28.1,
+    "gust_kmh": 50.4,
+    "from_deg": 205,
+    "relative": "onshore"
+   },
+   "tide": {
+    "height_m": -1.4,
+    "trend": "rising",
+    "stage": "low"
+   }
+  },
+  {
+   "time_utc": 1796148000,
+   "daylight": false,
+   "waves": {
+    "height_m": 2.62,
+    "period_s": 9.2,
+    "from_deg": 251
+   },
+   "swell": {
+    "height_m": 2.32,
+    "period_s": 8.8,
+    "from_deg": 263
+   },
+   "secondary_swell": {
+    "height_m": 0.1,
+    "period_s": 5.0,
+    "from_deg": 176
+   },
+   "wind_wave_height_m": 1.16,
+   "wind": {
+    "speed_kmh": 28.8,
+    "gust_kmh": 51.1,
+    "from_deg": 204,
+    "relative": "onshore"
+   },
+   "tide": {
+    "height_m": -0.74,
+    "trend": "rising",
+    "stage": "low"
+   }
+  }
+ ]
+}
