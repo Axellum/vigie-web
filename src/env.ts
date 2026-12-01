@@ -34,6 +34,13 @@ export const variables = defineEnvVars({
 	VIGIE_MAX_ACCOUNTS: { schema: (input) => input },
 	VIGIE_SIGNUPS_PER_DAY: { schema: (input) => input },
 	VIGIE_PLAN_LIMITS: { schema: (input) => input },
+	VIGIE_SMTP_URL: { schema: (input) => input },
+	VIGIE_MAIL_FROM: { schema: (input) => input },
+	VIGIE_MAIL_OUTBOX: { schema: (input) => input },
+	VIGIE_MAILS_PER_DAY: { schema: (input) => input },
+	VIGIE_GOOGLE_CLIENT_ID: { schema: (input) => input },
+	VIGIE_GOOGLE_CLIENT_SECRET: { schema: (input) => input },
+	VIGIE_GOOGLE_BASE_URL: { schema: (input) => input },
 	VIGIE_MAX_APP_DEVICES: { schema: (input) => input },
 	VIGIE_BASEMAP: { schema: (input) => input }
 });

@@ -21,6 +21,8 @@ export interface User {
 	id: string;
 	name: string;
 	lang: Lang;
+	/** The address the account has proven, or null (an account opened by an invitation, before any address). */
+	email: string | null;
 	createdAt: Date;
 }
 
@@ -50,8 +52,10 @@ export async function sessionUser(sql: Sql, cookies: Cookies, secure: boolean): 
 	const token = cookies.get(SESSION_COOKIE);
 	if (!token) return null;
 	const hash = digest(token);
-	const [row] = await sql<{ id: string; name: string; lang: Lang; created_at: Date; expires_at: Date }[]>`
-		select u.id, u.name, u.lang, u.created_at, s.expires_at
+	const [row] = await sql<
+		{ id: string; name: string; lang: Lang; email: string | null; created_at: Date; expires_at: Date }[]
+	>`
+		select u.id, u.name, u.lang, u.email, u.created_at, s.expires_at
 		from sessions s join users u on u.id = s.user_id
 		where s.token_hash = ${hash} and s.expires_at > now()`;
 	if (!row) {
@@ -64,7 +68,7 @@ export async function sessionUser(sql: Sql, cookies: Cookies, secure: boolean): 
 		setSessionCookie(cookies, token, expires, secure);
 	}
 	await sql`update users set last_seen_at = now() where id = ${row.id} and last_seen_at < now() - interval '1 hour'`;
-	return { id: row.id, name: row.name, lang: row.lang, createdAt: row.created_at };
+	return { id: row.id, name: row.name, lang: row.lang, email: row.email, createdAt: row.created_at };
 }
 
 export async function closeSession(sql: Sql, cookies: Cookies, secure: boolean): Promise<void> {
@@ -95,8 +99,8 @@ export async function readInvitation(sql: Sql, code: string): Promise<Invitation
 
 /** What the database keeps about a person, as they can download it. */
 export async function exportUser(sql: Sql, userId: string): Promise<Record<string, unknown>> {
-	const [user] =
-		await sql`select name, lang, prefs, created_at, last_seen_at from users where id = ${userId}`;
+	const [user] = await sql`
+		select name, lang, email, email_verified_at, prefs, created_at, last_seen_at from users where id = ${userId}`;
 	const passkeys = await sql`
 		select id, backed_up, created_at, last_used_at from passkeys where user_id = ${userId} order by created_at`;
 	const sessions = await sql`
@@ -115,6 +119,9 @@ export async function exportUser(sql: Sql, userId: string): Promise<Record<strin
 			note: 'The public key of the passkey is kept, never its secret.'
 		})),
 		sessions,
+		linked_accounts: await sql`
+			select provider, subject, email, created_at, last_used_at from identities
+			where user_id = ${userId} order by created_at`,
 		recovery_codes: await sql`
 			select created_at, used_at, 'The code itself is not kept, only a fingerprint: it was shown once.' as note
 			from recovery_codes where user_id = ${userId} order by created_at`,
@@ -144,15 +151,21 @@ export async function exportUser(sql: Sql, userId: string): Promise<Record<strin
 	};
 }
 
-/** Deletes a person and everything attached to them (passkeys, sessions, invitations, challenges, subscriptions and their
- *  history). A payment a provider reported stays without the person (migration 015). */
+/** Deletes a person and everything attached to them (passkeys, sessions, invitations, challenges, the Google account
+ *  linked, the codes sent to their address, subscriptions and their history). A payment a provider reported stays without
+ *  the person (migration 015). */
 export async function deleteUser(sql: Sql, userId: string): Promise<void> {
-	await sql`delete from users where id = ${userId}`;
+	await sql.begin(async (tx) => {
+		await tx.unsafe('delete from email_codes where email = (select email from users where id = $1)', [
+			userId
+		]);
+		await tx.unsafe('delete from users where id = $1', [userId]);
+	});
 }
 
 /** Removes what has expired (the history of the zones after 30 days), the accounts unused for two years, the
- *  devices of the app silent for 60 days, with their places (appDevices.ts), and the codes of the subscriptions over
- *  for 90 days. */
+ *  devices of the app silent for 60 days, with their places (appDevices.ts), the codes sent by e-mail after a day and
+ *  the codes of the subscriptions over for 90 days. */
 export async function cleanUp(sql: Sql): Promise<void> {
 	await sql`delete from app_devices where seen_at < now() - interval '60 days'`;
 	await sql`delete from sessions where expires_at < now()`;
@@ -161,6 +174,7 @@ export async function cleanUp(sql: Sql): Promise<void> {
 	await sql`delete from recovery_codes where used_at < now() - interval '30 days'`;
 	await sql`delete from tv_pairing where expires_at < now()`;
 	await sql`delete from app_link_codes where expires_at < now()`;
+	await sql`delete from email_codes where created_at < now() - interval '1 day'`;
 	await sql`
 		delete from access_codes
 		where expires_at < now() - interval '90 days' or revoked_at < now() - interval '90 days'`;

@@ -92,8 +92,6 @@ export class AddressLimits {
 }
 
 const HOUR_MS = 3_600_000;
-/** Asking to open an account (the options of the passkey): 10 an hour for an address. */
-export const signupTries = new AddressLimits(10, HOUR_MS);
 /** Accounts made without an invitation: 3 in 24 hours for an address. */
 export const signupsMade = new AddressLimits(3, 24 * HOUR_MS);
 /** Recovery codes tried: 10 an hour for an address. */

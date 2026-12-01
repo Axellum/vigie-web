@@ -1,5 +1,6 @@
 // Passkeys (WebAuthn): creating one (a new account from an invitation, or one more passkey for an account)
-// and signing in with one. The site keeps the public key only. The relying party is the site's own host
+// and signing in with one. An account without an invitation is opened by e-mail or Google (signIn.ts), never by a
+// passkey alone: its address comes first, the passkey after. The site keeps the public key only. The relying party is the site's own host
 // name, so a passkey made on one address does not work on another, and an IP address cannot have any.
 import { randomUUID } from 'node:crypto';
 import {
@@ -15,7 +16,6 @@ import {
 import type { Lang } from '#lib/i18n.js';
 import { digest, readInvitation, type User } from './accounts';
 import type { Sql } from './db';
-import { claimSignup, signupStatus, type SignupConfig } from './signup';
 
 const CHALLENGE_MINUTES = 5;
 const RP_NAME = 'Vigie';
@@ -28,15 +28,6 @@ export class PasskeyError extends Error {
 	) {
 		super(code);
 	}
-}
-
-/** An account made without an invitation: the settings of the site and the share of tries of this address. */
-export interface OpenSignup {
-	config: SignupConfig;
-	/** Counts one request for options for the address; false when its share is used up. */
-	tryAllowed: () => boolean;
-	/** Counts one account made by the address; false when its share is used up. */
-	makeAllowed: () => boolean;
 }
 
 function party(url: URL): { rpID: string; origin: string } {
@@ -90,8 +81,7 @@ async function takeChallenge(sql: Sql, id: unknown): Promise<Challenge> {
 
 /**
  * Options to create a passkey: for a new account (an invitation and a name), for an account an invitation
- * recovers (an invitation), for a new account of a site that is open (a name, no invitation), or for the account
- * signed in (nothing).
+ * recovers (an invitation), or for the account signed in (nothing).
  */
 export async function registrationOptions(
 	sql: Sql,
@@ -101,7 +91,6 @@ export async function registrationOptions(
 		name?: string | null;
 		lang: Lang;
 		user: User | null;
-		signup?: OpenSignup;
 	}
 ): Promise<{ id: string; options: PublicKeyCredentialCreationOptionsJSON }> {
 	let kind: 'register' | 'add';
@@ -122,14 +111,6 @@ export async function registrationOptions(
 			userId = randomUUID();
 			userName = request.name;
 		}
-	} else if (request.signup) {
-		if (!request.signup.tryAllowed()) throw new PasskeyError('slow');
-		const status = await signupStatus(sql, request.signup.config);
-		if (status !== 'open') throw new PasskeyError(status === 'full' ? 'full' : 'closed');
-		if (!request.name) throw new PasskeyError('name');
-		kind = 'register';
-		userId = randomUUID();
-		userName = request.name;
 	} else if (request.user) {
 		kind = 'add';
 		userId = request.user.id;
@@ -172,20 +153,12 @@ export async function register(
 	url: URL,
 	id: unknown,
 	response: RegistrationResponseJSON,
-	signedIn: User | null,
-	signup?: OpenSignup
+	signedIn: User | null
 ): Promise<string> {
 	const c = await takeChallenge(sql, id);
 	if (c.kind === 'login') throw new PasskeyError('expired');
-	// A new account without an invitation exists only on a site that is open (the options said so, and the
-	// settings and the share of this address are checked again now, at the moment the account is made).
-	const open = c.kind === 'register' && !c.invitation_hash;
-	if (open) {
-		if (!signup) throw new PasskeyError('refused');
-		if (!signup.makeAllowed()) throw new PasskeyError('slow');
-	}
 	// A passkey added without an invitation goes to the account signed in, and only to it.
-	if (!open && !c.invitation_hash && (!signedIn || signedIn.id !== c.user_id))
+	if (!c.invitation_hash && (c.kind !== 'add' || !signedIn || signedIn.id !== c.user_id))
 		throw new PasskeyError('refused');
 	const { rpID, origin } = party(url);
 	let verified;
@@ -203,10 +176,6 @@ export async function register(
 	if (!verified.verified) throw new PasskeyError('refused');
 	const { credential, credentialBackedUp } = verified.registrationInfo;
 	return sql.begin(async (tx) => {
-		if (open) {
-			const status = await claimSignup(tx, signup!.config);
-			if (status !== 'open') throw new PasskeyError(status === 'full' ? 'full' : 'closed');
-		}
 		if (c.invitation_hash) {
 			const used = await tx.unsafe(
 				'update invitations set used_at = now() where code_hash = $1 and used_at is null and expires_at > now() returning code_hash',
@@ -297,7 +266,11 @@ export async function removePasskey(sql: Sql, userId: string, passkeyId: string)
 			userId
 		]);
 		if (!keys.some((k) => k.id === passkeyId)) throw new PasskeyError('unknown');
-		if (keys.length === 1) throw new PasskeyError('last');
+		// The last passkey stays when the account has no other way in: an account with an address signs in by e-mail.
+		const [owner] = await tx.unsafe<{ email: string | null }[]>('select email from users where id = $1', [
+			userId
+		]);
+		if (keys.length === 1 && !owner?.email) throw new PasskeyError('last');
 		await tx.unsafe('delete from passkeys where id = $1 and user_id = $2', [passkeyId, userId]);
 	});
 }

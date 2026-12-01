@@ -108,8 +108,10 @@ Each prints a link, valid 7 days and once. What the database keeps, and for how 
 
 ### Open sign-up
 
-By default only an invitation opens an account. `VIGIE_SIGNUP=open` lets anyone create one at `/join`, with a name
-and a passkey, within three limits that ask nothing of the visitor (no puzzle, no third-party script):
+By default only an invitation opens an account. `VIGIE_SIGNUP=open` lets anyone create one by signing in a first
+time with a code by e-mail or with Google (below): the address comes first, a passkey may be added after (`/join`, the
+old way of a name and a passkey alone, leads to the sign-in page). Within three limits that ask nothing of the visitor
+(no puzzle, no third-party script):
 
 | Variable                | Default | Meaning                                                                                                             |
 | ----------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -126,6 +128,34 @@ the alerts in force every `VIGIE_MATCH_INTERVAL_S` seconds, so raise it when you
 A person who loses every passkey has no e-mail to fall back on: the account page offers a set of 8 recovery codes,
 shown once, kept as a fingerprint, each working once (`/recover` turns one into a 30-minute invitation that adds a
 passkey to its account). Before opening sign-up to the public, read the legal notice of `/about` again (publisher, contact, host).
+
+### Signing in by e-mail and with Google
+
+Two more ways to sign in, each off until it is configured (the login page then does not offer it). Both end on the
+account of an address: found when it exists, opened the first time within the limits of open sign-up above. The address
+becomes the account's own, proven (a code received, or Google saying it has checked it), one account per address
+(migration `016_email_sign_in`).
+
+- **A code by e-mail** (`src/lib/server/emailCodes.ts`): 6 digits, valid 10 minutes, 5 tries, once; a new code replaces
+  the one before; only a fingerprint is kept, for a day. The page answers "a code was sent" whether the address has an
+  account or not. Limits: 5 codes an hour to an address, 10 asked and 30 typed an hour from a network address, and a
+  ceiling a day for the whole site.
+- **Continue with Google** (`src/lib/server/google.ts`): a link to Google's page and back (OAuth code flow with PKCE), no
+  script of Google's on the site's pages. Only `openid email` is asked for. The identity token is checked on the server:
+  Google's signature, the issuer, the site's client id as audience, the nonce of the sign-in, and `email_verified`.
+
+| Variable                     | Default | Meaning                                                                                                                                                                            |
+| ---------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VIGIE_SMTP_URL`             | –       | The relay that sends the codes, with its account: `smtps://user:password@host:465`, or `smtp://user:password@host:587` (STARTTLS required). In the server's environment file only. |
+| `VIGIE_MAIL_FROM`            | –       | The sender, such as `Vigie <vigie@example.org>`; its domain must let the relay send for it (SPF, DKIM). Without it, no code is sent.                                               |
+| `VIGIE_MAILS_PER_DAY`        | `250`   | The codes the site sends in 24 hours at most, all addresses together; beyond, the page asks to try later.                                                                          |
+| `VIGIE_MAIL_OUTBOX`          | –       | Tests only: a folder where each message is written as a JSON file instead of being sent.                                                                                           |
+| `VIGIE_GOOGLE_CLIENT_ID`     | –       | The OAuth client of type "Web application" of a Google Cloud project.                                                                                                              |
+| `VIGIE_GOOGLE_CLIENT_SECRET` | –       | Its secret. Google is offered only with both.                                                                                                                                      |
+| `VIGIE_GOOGLE_BASE_URL`      | –       | Tests only: a stand-in for Google's addresses.                                                                                                                                     |
+
+In the Google Cloud console, the redirect URI of the client is `https://<the site>/login/google/callback`. Until the
+consent screen is published and its brand verified, Google lets 100 people at most sign in, with a warning.
 
 ### Subscriptions
 

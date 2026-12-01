@@ -1,12 +1,16 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { closeSession, deleteUser, sessionUser } from '#lib/server/accounts.js';
+import { cleanName, closeSession, deleteUser, sessionUser } from '#lib/server/accounts.js';
 import { AppLinkError, claimAppLink, linkTries } from '#lib/server/appLinks.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
+import { checkCode, codeChecks, codeRequests, sendCode } from '#lib/server/emailCodes.js';
 import { fcmEnabled } from '#lib/server/fcm.js';
 import { listZoneAlerts } from '#lib/server/notify.js';
 import { PasskeyError, removePasskey } from '#lib/server/passkeys.js';
 import { listDevices, vapidPublicKey } from '#lib/server/push.js';
 import { makeRecoveryCodes, recoveryStatus, RECOVERY_CODES } from '#lib/server/recovery.js';
+import { SignInError } from '#lib/server/signIn.js';
+import { codeMailer, mailsPerDay } from '#lib/server/signInEnv.js';
+import { signupSettings } from '#lib/server/signupEnv.js';
 import { servedCodes } from '#lib/server/vigie.js';
 import { listZones, removeZone, ZoneError } from '#lib/server/zones.js';
 import { MAX_ZONES } from '#lib/zones.js';
@@ -29,8 +33,16 @@ export const load: PageServerLoad = async ({ cookies, url, setHeaders }) => {
 		{ quiet_hours: boolean }[]
 	>`select quiet_hours from users where id = ${user.id}`;
 	const unix = (d: Date | null) => (d ? Math.floor(d.getTime() / 1000) : null);
+	// Just opened by a code (?welcome) or by Google (?welcome=google): the page greets and offers a passkey.
+	const welcome = url.searchParams.has('welcome')
+		? url.searchParams.get('welcome') === 'google'
+			? ('google' as const)
+			: ('email' as const)
+		: null;
 	return {
-		user: { name: user.name, createdAt: Math.floor(user.createdAt.getTime() / 1000) },
+		user: { name: user.name, email: user.email, createdAt: Math.floor(user.createdAt.getTime() / 1000) },
+		welcome,
+		byEmail: codeMailer() !== null,
 		zones: await listZones(sql, user.id),
 		recovery: { ...(await recoveryStatus(sql, user.id)), size: RECOVERY_CODES },
 		served: await servedCodes(),
@@ -66,6 +78,67 @@ async function signedIn(cookies: Parameters<PageServerLoad>[0]['cookies'], url: 
 }
 
 export const actions: Actions = {
+	// The name the account shows, chosen at the welcome or later.
+	rename: async ({ cookies, url, request }) => {
+		if (!accountsEnabled()) error(404);
+		const { sql, user } = await signedIn(cookies, url);
+		const name = cleanName((await request.formData()).get('name'));
+		if (!name) return fail(400, { nameError: true });
+		await sql`update users set name = ${name} where id = ${user.id}`;
+		return { nameSaved: true };
+	},
+	// An address to add or to change to: a code is sent to it, and the address is the account's once it is typed.
+	emailCode: async ({ cookies, url, request, locals, getClientAddress }) => {
+		const mailer = codeMailer();
+		if (!accountsEnabled() || !mailer) error(404);
+		const { sql, user } = await signedIn(cookies, url);
+		const typed = String((await request.formData()).get('email') ?? '').slice(0, 320);
+		try {
+			const { id, email } = await sendCode(
+				sql,
+				typed,
+				{ lang: locals.lang, userId: user.id },
+				{
+					mailer,
+					host: url.hostname,
+					perDay: mailsPerDay(),
+					tryAllowed: () => codeRequests.take(getClientAddress())
+				}
+			);
+			return { emailStep: 'code' as const, emailId: id, emailTo: email };
+		} catch (e) {
+			if (e instanceof SignInError) return fail(400, { emailError: e.code, emailTo: typed });
+			throw e;
+		}
+	},
+	emailVerify: async ({ cookies, url, request, locals, getClientAddress }) => {
+		if (!accountsEnabled() || !codeMailer()) error(404);
+		const { sql, user } = await signedIn(cookies, url);
+		const form = await request.formData();
+		const id = String(form.get('id') ?? '');
+		const email = String(form.get('email') ?? '').slice(0, 320);
+		const again = (code: string, left?: number) =>
+			fail(400, {
+				emailStep: 'code' as const,
+				emailId: id,
+				emailTo: email,
+				emailError: code,
+				emailLeft: left
+			});
+		if (!codeChecks.take(getClientAddress())) return again('slow');
+		try {
+			await checkCode(sql, id, form.get('code'), {
+				lang: locals.lang,
+				// A code of the account signed in proves an address; it never opens an account.
+				newAccounts: { config: signupSettings(), makeAllowed: () => false },
+				signedIn: user.id
+			});
+		} catch (e) {
+			if (e instanceof SignInError) return again(e.code, e.left);
+			throw e;
+		}
+		return { emailSaved: true };
+	},
 	logout: async ({ cookies, url }) => {
 		if (!accountsEnabled()) error(404);
 		await closeSession(await db(), cookies, url.protocol === 'https:');
