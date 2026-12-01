@@ -1,5 +1,5 @@
 // Travel advice: the Vigie API's `/v1/travel`, `/v1/travel/{cc}` and `/v1/travel/health`. Pure functions: no network, no clock.
-// Two kinds of values, never mixed: what a ministry or the ECDC publishes, shown in its own words and language, and what
+// Two kinds of values, never mixed: what a ministry, the ECDC or the CDC publishes, shown in its own words and language, and what
 // Vigie works out (the common scale, the comparison, the colours of the map, the labels of the FCDO's statuses, the
 // countries an ECDC item names), always said to be Vigie's. A value the API did not give stays null.
 import type { Lang } from './i18n';
@@ -112,13 +112,21 @@ export interface Change {
 }
 
 export interface HealthItem {
+	/** The agency that published it (`ecdc`, `cdc`): each agency's items are shown and credited apart. */
+	source: string;
 	kind: string;
 	title: string;
 	url: string;
+	/** The ECDC's summary; always empty for a CDC notice (Vigie relays its title, level, date and link, never its text). */
 	summary: Block[];
 	published: number | null;
+	/** A CDC notice only: the CDC's own level, 1 to 4, and its words for it (not comparable with a ministry's level). */
+	level: number | null;
+	levelText: string | null;
 	/** Vigie's: the countries whose name the title or the summary contains. */
 	countries: string[] | null;
+	/** The credit of its agency. */
+	attribution: string | null;
 }
 
 export interface Agency {
@@ -128,6 +136,7 @@ export interface Agency {
 	read: boolean;
 	whyNotRead: string | null;
 	state: string | null;
+	attribution: string | null;
 }
 
 export interface Health {
@@ -363,7 +372,8 @@ export function healthFromApi(body: unknown): Health {
 							url: str(x.url),
 							read: x.read === true,
 							whyNotRead: str(x.why_not_read),
-							state: str(x.state)
+							state: str(x.state),
+							attribution: str(x.attribution)
 						}
 					: null;
 			})
@@ -375,18 +385,53 @@ export function healthFromApi(body: unknown): Health {
 				const url = str(x.url);
 				if (!title || !url) return null;
 				const summary = str(obj(x.summary).content);
+				const level = num(x.level);
 				return {
+					source: str(x.source) ?? 'ecdc',
 					kind: str(x.kind) ?? '',
 					title,
 					url,
 					summary: summary ? textBlocks(summary) : [],
 					published: num(x.published_utc),
-					countries: Array.isArray(x.countries) ? strings(x.countries) : null
+					level: level !== null && Number.isInteger(level) && level >= 1 && level <= 4 ? level : null,
+					levelText: str(x.level_text),
+					countries: Array.isArray(x.countries) ? strings(x.countries) : null,
+					attribution: str(x.attribution)
 				};
 			})
 			.filter((i): i is HealthItem => i !== null),
 		attribution: str(o.attribution)
 	};
+}
+
+/** The agencies the instance reads, each with its own items (newest first, as the API gives them) and its own credit: the
+ * ECDC's publications and the CDC's notices are never mixed under one title. An item whose agency is not among the ones
+ * read is not shown. */
+export interface HealthGroup {
+	id: string;
+	name: string;
+	items: HealthItem[];
+	attribution: string | null;
+}
+
+export function healthGroups(health: Health): HealthGroup[] {
+	return health.agencies
+		.filter((a) => a.read)
+		.map((a) => {
+			const items = health.items.filter((i) => i.source === a.id);
+			const fromItem = items.find((i) => i.attribution)?.attribution ?? null;
+			return {
+				id: a.id,
+				name: a.name,
+				items,
+				attribution: a.attribution ?? fromItem ?? (a.id === 'ecdc' ? health.attribution : null)
+			};
+		});
+}
+
+/** The credits of the health part: the one of every agency read (the API's top-level credit is the ECDC's only). */
+export function healthCredits(health: Health | null): (string | null)[] {
+	return health ? [health.attribution, ...healthGroups(health).map((g) => g.attribution)] : [];
 }
 
 const isCode = (v: string | null): v is string => v !== null && /^[A-Z]{2}$/.test(v);
@@ -560,6 +605,29 @@ export function whyNotRead(lang: Lang, item: { id: string; whyNotRead: string | 
 	return key in TEXT.fr ? travel(lang, key as TravelKey) : (item.whyNotRead ?? '');
 }
 
+/** A sentence of the health part for one agency, in the page's language; for an agency the site has no words for, its name
+ * as a title and nothing else. */
+export function healthText(
+	lang: Lang,
+	base: 'healthTitle' | 'healthIntro' | 'healthCountry' | 'healthNone',
+	group: { id: string; name: string }
+): string {
+	const key = `${base}.${group.id}`;
+	if (key in TEXT.fr) return travel(lang, key as TravelKey);
+	return base === 'healthTitle' || base === 'healthCountry' ? group.name : '';
+}
+
+/** What follows a health item's title: its date, then the CDC's own level and words (in English, `english`) for a CDC
+ * notice, or the kind of publication for the ECDC's. */
+export function healthItemNote(lang: Lang, item: HealthItem): { text: string; english: string | null } {
+	const date = travelDate(lang, item.published);
+	if (item.level === null) return { text: `· ${date} · ${kindLabel(lang, item.kind)}`, english: null };
+	const level = travel(lang, 'cdcLevel', { level: item.level });
+	return item.levelText
+		? { text: `· ${date} · ${level}${travel(lang, 'colon')}`, english: item.levelText }
+		: { text: `· ${date} · ${level}`, english: null };
+}
+
 /** The kind of an ECDC publication, in the page's language; the API's word when the site does not know it. */
 export function kindLabel(lang: Lang, kind: string): string {
 	const key = `kind.${kind}`;
@@ -625,12 +693,20 @@ const TEXT = {
 		stale: 'dernière version relue (le ministère ne répond pas)',
 		down: 'ne répond pas pour l’instant',
 		health: 'Santé',
-		healthIntro:
-			"Les publications récentes de l'ECDC (Centre européen de prévention et de contrôle des maladies) sur les menaces de maladies transmissibles, dans leurs mots.",
-		healthCountry: 'Publications récentes de l’ECDC qui nomment ce pays',
+		'healthTitle.ecdc': 'Centre européen de prévention et de contrôle des maladies (ECDC)',
+		'healthTitle.cdc': 'Centers for Disease Control and Prevention des États-Unis (CDC)',
+		'healthIntro.ecdc':
+			'Ses publications récentes sur les menaces de maladies transmissibles, dans ses mots.',
+		'healthIntro.cdc':
+			'Ses avis aux voyageurs, par leur titre, leur niveau et leur date : leur texte est sur le site du CDC. Le niveau est celui du CDC, de 1 à 4 ; il ne se compare pas à ceux des ministères.',
+		'healthCountry.ecdc': 'Publications récentes de l’ECDC qui nomment ce pays',
+		'healthCountry.cdc': 'Avis du CDC qui nomment ce pays',
+		cdcLevel: 'niveau {level} du CDC',
+		colon: ' : ',
 		healthMatched:
 			'Pays repérés par Vigie d’après leur nom dans le titre ou le résumé : un pays peut être nommé pour une autre raison qu’une menace sur place.',
-		healthNone: 'Aucune publication récente de l’ECDC ne nomme ce pays.',
+		'healthNone.ecdc': 'Aucune publication récente de l’ECDC ne nomme ce pays.',
+		'healthNone.cdc': 'Aucun avis du CDC ne nomme ce pays.',
 		healthAlso: 'À consulter aussi (lien seulement) :',
 		'notRead.who': 'Ses conditions n’autorisent pas une reprise commerciale de son site.',
 		'notRead.cdc':
@@ -694,12 +770,19 @@ const TEXT = {
 		stale: 'last version read (the ministry does not answer)',
 		down: 'does not answer for now',
 		health: 'Health',
-		healthIntro:
-			'The recent publications of the ECDC (European Centre for Disease Prevention and Control) on communicable disease threats, in its words.',
-		healthCountry: 'Recent ECDC publications that name this country',
+		'healthTitle.ecdc': 'European Centre for Disease Prevention and Control (ECDC)',
+		'healthTitle.cdc': 'U.S. Centers for Disease Control and Prevention (CDC)',
+		'healthIntro.ecdc': 'Its recent publications on communicable disease threats, in its words.',
+		'healthIntro.cdc':
+			"Its travel notices, by their title, level and date: their text is on the CDC's site. The level is the CDC's own, 1 to 4; it does not compare with the ministries'.",
+		'healthCountry.ecdc': 'Recent ECDC publications that name this country',
+		'healthCountry.cdc': 'CDC notices that name this country',
+		cdcLevel: 'CDC level {level}',
+		colon: ': ',
 		healthMatched:
 			'Countries found by Vigie from their name in the title or the summary: a country can be named for another reason than a threat there.',
-		healthNone: 'No recent ECDC publication names this country.',
+		'healthNone.ecdc': 'No recent ECDC publication names this country.',
+		'healthNone.cdc': 'No CDC notice names this country.',
 		healthAlso: 'See also (linked only):',
 		'notRead.who': 'Its terms do not allow a commercial reuse of its website.',
 		'notRead.cdc': 'Most of its pages are free to reuse, but not all, and a notice does not say which.',

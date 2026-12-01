@@ -4,7 +4,11 @@ import {
 	countryFromApi,
 	decodeEntities,
 	feedState,
+	healthCredits,
 	healthFromApi,
+	healthGroups,
+	healthItemNote,
+	healthText,
 	legend,
 	mapLevel,
 	overviewFromApi,
@@ -15,7 +19,8 @@ import {
 	wholeCountry
 } from './travel';
 
-// Real answers of the API (2026-10-29): every country, Uganda (the ministries disagree), and the ECDC's publications.
+// Real answers of the API: every country (2026-10-29); Uganda (the ministries disagree) and the health publications, the
+// ECDC's and the CDC's travel notices (2026-12-01, vigie-api 2f7de1d; Smartraveller is off by default since 2026-11-01).
 const recorded = JSON.parse(readFileSync('e2e/fixtures/travel.json', 'utf-8'));
 const uganda = JSON.parse(readFileSync('e2e/fixtures/travel-UG.json', 'utf-8'));
 const health = JSON.parse(readFileSync('e2e/fixtures/travel-health.json', 'utf-8'));
@@ -89,10 +94,10 @@ describe('the overview', () => {
 });
 
 describe('one country', () => {
-	it('keeps the advices, their words, the archive and the ECDC items that name it', () => {
+	it('keeps the advices, their words, the archive and the health items that name it', () => {
 		const d = countryFromApi(uganda)!;
 		expect(d.country).toBe('UG');
-		expect(d.advices.map((a) => a.ministry).sort()).toEqual(['au', 'ca', 'gb', 'nl', 'us']);
+		expect(d.advices.map((a) => a.ministry).sort()).toEqual(['ca', 'gb', 'nl', 'us']);
 		const ca = d.advices.find((a) => a.ministry === 'ca')!;
 		expect(ca.texts.map((t) => t.language)).toEqual(['en', 'fr']);
 		expect(ca.levelTexts.fr).toBe('Éviter tout voyage non-essentiel (avec avertissements régionaux)');
@@ -109,16 +114,71 @@ describe('one country', () => {
 });
 
 describe('the health answer', () => {
-	it('keeps the ECDC’s items and says why the WHO and the CDC are linked only', () => {
+	it('keeps the ECDC’s items and the CDC’s notices, and says why the WHO is linked only', () => {
 		const h = healthFromApi(health);
 		expect(h.items.length).toBe(health.items.length);
 		expect(h.agencies.map((a) => [a.id, a.read])).toEqual([
 			['ecdc', true],
 			['who', false],
-			['cdc', false]
+			['cdc', true]
 		]);
 		expect(whyNotRead('fr', h.agencies[1])).toContain('commerciale');
 		expect(h.items.every((i) => i.countries === null || Array.isArray(i.countries))).toBe(true);
+	});
+
+	it('keeps each agency apart, with its own title and credit, and a CDC notice by its level, never its text', () => {
+		const h = healthFromApi(health);
+		const groups = healthGroups(h);
+		expect(groups.map((g) => g.id)).toEqual(['ecdc', 'cdc']);
+		const [ecdc, cdc] = groups;
+		expect(ecdc.items.length + cdc.items.length).toBe(h.items.length);
+		expect(ecdc.items.every((i) => i.source === 'ecdc' && i.level === null)).toBe(true);
+		expect(cdc.items.length).toBeGreaterThan(0);
+		for (const item of cdc.items) {
+			expect(item.summary).toEqual([]);
+			expect(item.title.startsWith(`Level ${item.level} - `)).toBe(true);
+			expect(item.levelText).not.toBeNull();
+		}
+		// The API's top-level credit is the ECDC's only: the CDC's comes from its agency, and both are shown.
+		expect(ecdc.attribution).toMatch(/^Source: European Centre for Disease Prevention and Control/);
+		expect(cdc.attribution).toMatch(/^Source: U\.S\. Centers for Disease Control and Prevention/);
+		expect(healthCredits(h)).toEqual([h.attribution, ecdc.attribution, cdc.attribution]);
+		expect(healthText('fr', 'healthTitle', cdc)).toBe(
+			'Centers for Disease Control and Prevention des États-Unis (CDC)'
+		);
+		expect(healthText('en', 'healthNone', cdc)).toBe('No CDC notice names this country.');
+		// The CDC's words stay in English, apart; the French colon has its space.
+		const notice = { ...cdc.items[0], published: null, level: 2, levelText: 'Practice Enhanced Precautions' };
+		expect(healthItemNote('fr', notice).text).toMatch(/^· .* · niveau 2 du CDC : $/);
+		expect(healthItemNote('en', notice)).toEqual({
+			text: expect.stringMatching(/ · CDC level 2: $/),
+			english: 'Practice Enhanced Precautions'
+		});
+		expect(healthItemNote('fr', ecdc.items[0]).english).toBeNull();
+	});
+
+	it('shows no item of an agency the instance does not read, and names an agency it has no words for', () => {
+		const h = healthFromApi({
+			agencies: [
+				{ id: 'ecdc', name: 'ECDC', read: true },
+				{ id: 'cdc', name: 'CDC', read: false },
+				{ id: 'xyz', name: 'Some agency', read: true, attribution: 'Source: some agency' }
+			],
+			items: [
+				{ source: 'cdc', kind: 'travel_notice', title: 'Level 2 - x', url: 'https://a', level: 2 },
+				{ title: 'Old answer, no source', url: 'https://b' },
+				{ source: 'xyz', kind: 'x', title: 'y', url: 'https://c', level: 7 }
+			]
+		});
+		const groups = healthGroups(h);
+		expect(groups.map((g) => [g.id, g.items.map((i) => i.url)])).toEqual([
+			['ecdc', ['https://b']],
+			['xyz', ['https://c']]
+		]);
+		expect(groups[1].items[0].level).toBeNull(); // not a level of 1 to 4
+		expect(healthText('fr', 'healthTitle', groups[1])).toBe('Some agency');
+		expect(healthText('fr', 'healthIntro', groups[1])).toBe('');
+		expect(groups[1].attribution).toBe('Source: some agency');
 	});
 });
 

@@ -1,13 +1,24 @@
 <script lang="ts">
 	// Travel advice: each ministry's advice for every country, on a map (one ministry at a time) and in a list, the
-	// countries where the ministries disagree (Vigie's comparison), and the ECDC's recent publications.
+	// countries where the ministries disagree (Vigie's comparison), and the recent publications of the ECDC and the CDC's
+	// travel notices, each agency under its own title and with its own credit.
 	import { goto } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
 	import MapView from '#lib/components/MapView.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import { countryName, t } from '#lib/i18n.js';
 	import type { Borders } from '#lib/near.js';
-	import { feedState, kindLabel, legend, travel, travelDate, whyNotRead } from '#lib/travel.js';
+	import {
+		feedState,
+		healthCredits,
+		healthGroups,
+		healthItemNote,
+		healthText,
+		legend,
+		travel,
+		travelDate,
+		whyNotRead
+	} from '#lib/travel.js';
 	import type { FeatureCollection } from 'geojson';
 
 	let { data } = $props();
@@ -187,17 +198,25 @@
 	{#if data.health}
 		<section class="block">
 			<h2>{travel(lang, 'health')}</h2>
-			<p class="muted small">{travel(lang, 'healthIntro')}</p>
-			<ul class="plain">
-				{#each data.health.items.slice(0, 8) as item (item.url)}
-					<li>
-						<a href={item.url} rel="noopener" lang="en">{item.title}</a>
-						<span class="muted small"
-							>· {travelDate(lang, item.published)} · {kindLabel(lang, item.kind)}</span
-						>
-					</li>
-				{/each}
-			</ul>
+			{#each healthGroups(data.health) as group (group.id)}
+				<h3 class="sub">{healthText(lang, 'healthTitle', group)}</h3>
+				{#if healthText(lang, 'healthIntro', group)}
+					<p class="muted small">{healthText(lang, 'healthIntro', group)}</p>
+				{/if}
+				{#if group.items.length}
+					<ul class="plain">
+						{#each group.items.slice(0, 8) as item (item.url)}
+							{@const note = healthItemNote(lang, item)}
+							<li>
+								<a href={item.url} rel="noopener" lang="en">{item.title}</a>
+								<span class="muted small"
+									>{note.text}{#if note.english}<span lang="en">{note.english}</span>{/if}</span
+								>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			{/each}
 			{#if linked.length}
 				<p class="small">
 					{travel(lang, 'healthAlso')}
@@ -211,7 +230,7 @@
 	{#if data.generated}<p class="muted small">
 			{travel(lang, 'checked')} : {travelDate(lang, data.generated)}
 		</p>{/if}
-	<Credits {lang} credits={[data.attribution, data.health?.attribution]} />
+	<Credits {lang} credits={[data.attribution, ...healthCredits(data.health)]} />
 </div>
 
 <style>
@@ -225,6 +244,10 @@
 		flex-direction: column;
 		gap: 10px;
 		min-width: 0;
+	}
+	.sub {
+		font-size: 16px;
+		margin: 0;
 	}
 	.note {
 		background: var(--accent-soft);

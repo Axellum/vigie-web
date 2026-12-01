@@ -458,7 +458,7 @@ test('the sky page shows the oval, the Kp and, for a place, the estimate said to
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
-test('the travel pages show each ministry in its words, the disagreements and the ECDC, said to be matched by Vigie', async ({
+test('the travel pages show each ministry in its words, the disagreements, the ECDC and the CDC apart, said to be matched by Vigie', async ({
 	page
 }) => {
 	const errors = collectErrors(page);
@@ -468,6 +468,24 @@ test('the travel pages show each ministry in its words, the disagreements and th
 	await page.getByRole('radio', { name: 'États-Unis' }).click();
 	await expect(page.getByText('Level 4: Do Not Travel')).toBeVisible();
 	await expect(page.getByRole('heading', { name: /Les ministères ne sont pas d’accord/ })).toBeVisible();
+	// The health publications: each agency under its own title, a CDC notice by its own level, never mixed with the ECDC's.
+	await expect(
+		page.getByRole('heading', {
+			level: 3,
+			name: 'Centre européen de prévention et de contrôle des maladies (ECDC)'
+		})
+	).toBeVisible();
+	await expect(
+		page.getByRole('heading', {
+			level: 3,
+			name: 'Centers for Disease Control and Prevention des États-Unis (CDC)'
+		})
+	).toBeVisible();
+	await expect(page.getByText(/niveau [1-4] du CDC/).first()).toBeVisible();
+	await page.getByText('Sources de cette page').click();
+	await expect(
+		page.getByText(/^Source : Centers for Disease Control and Prevention des États-Unis \(CDC\)/)
+	).toBeVisible();
 	await page.getByLabel('Chercher un pays').fill('Ouganda');
 	await page.getByRole('cell', { name: 'Ouganda' }).click();
 
@@ -482,10 +500,18 @@ test('the travel pages show each ministry in its words, the disagreements and th
 	).toBeVisible();
 	await expect(page.getByText('Ne déconseille pas de voyager', { exact: true })).toBeVisible();
 	await expect(page.getByText(/Pays repérés par Vigie/)).toBeVisible();
+	await expect(
+		page.getByRole('heading', { level: 3, name: 'Avis du CDC qui nomment ce pays' })
+	).toBeVisible();
+	await expect(page.getByRole('link', { name: /^Level 2 - Ebola Bundibugyo/ })).toBeVisible();
+	await expect(page.getByText('niveau 2 du CDC')).toBeVisible();
 	await expect(page.getByRole('link', { name: /Auswärtiges Amt/ })).toBeVisible();
 	await page.getByText('Sources de cette page').click();
 	await expect(
 		page.getByText(/^Source : Centre européen de prévention et de contrôle des maladies/)
+	).toBeVisible();
+	await expect(
+		page.getByText(/^Source : Centers for Disease Control and Prevention des États-Unis \(CDC\)/)
 	).toBeVisible();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
