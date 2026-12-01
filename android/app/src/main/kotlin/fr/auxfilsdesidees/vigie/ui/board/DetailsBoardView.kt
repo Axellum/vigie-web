@@ -152,8 +152,13 @@ internal fun Bloc(title: String, right: String, pal: BoardPalette, content: @Com
   }
 }
 
-/** Writes [text] with its left edge ([align] −1), its centre (0) or its right edge (1) at [x] (card px), its line from [top]. */
-internal fun DrawScope.textAt(
+/**
+ * Writes [text] with its left edge ([align] −1), its centre (0) or its right edge (1) at [x] (card px), in a line
+ * [lineHeight] × [sizePx] tall whose top is at [top]: the card's HTML labels (`top:` and `line-height`). For an SVG
+ * `<text y>`, a baseline, use [textAt]. The two had the same name once, and Kotlin chose the baseline one for nearly every
+ * call: the labels of the Détails were drawn a line too high.
+ */
+internal fun DrawScope.textTop(
   m: TextMeasurer,
   text: String,
   x: Float,
@@ -222,7 +227,7 @@ private fun MinutesBlock(m: DetailsBoard.Minutes, w: Float, pal: BoardPalette) {
       val dash = PathEffect.dashPathEffect(floatArrayOf(3 * k, 3 * k))
       listOf(14f to "forte", 38f to "modérée").forEach { (y, word) ->
         drawLine(pal.hollow, Offset(0f, y * k), Offset(bw * k, y * k), strokeWidth = k, pathEffect = dash)
-        textAt(measurer, word, bw + 4, y - 7, 10f, pal.t4, align = -1)
+        textTop(measurer, word, bw + 4, y - 7, 10f, pal.t4, align = -1)
       }
       val n = m.bars.size
       val gap = 4f
@@ -233,7 +238,7 @@ private fun MinutesBlock(m: DetailsBoard.Minutes, w: Float, pal: BoardPalette) {
       m.labels.forEachIndexed { i, l ->
         if (l.text.isEmpty()) return@forEachIndexed
         val colour = when (l.role) { "accent" -> pal.accent; "first" -> pal.rainLight; else -> pal.t3 }
-        textAt(measurer, l.text, i * (each + gap) + each / 2, 56f, 10f, colour, if (l.role == "plain") FontWeight.Medium else FontWeight.Bold)
+        textTop(measurer, l.text, i * (each + gap) + each / 2, 56f, 10f, colour, if (l.role == "plain") FontWeight.Medium else FontWeight.Bold)
       }
     }
   }
@@ -280,7 +285,7 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
         q.gusts?.let { g ->
           val hot = pal.gust(g.peak.v) ?: pal.text
           if (bells == null) {
-            if (g.unitOnLeft) textAt(measurer, "rafales km/h", 0f, 0f, 10f, pal.t4, align = -1) else textAt(measurer, "rafales km/h", w, 0f, 10f, pal.t4, align = 1)
+            if (g.unitOnLeft) textTop(measurer, "rafales km/h", 0f, 0f, 10f, pal.t4, align = -1) else textTop(measurer, "rafales km/h", w, 0f, 10f, pal.t4, align = 1)
           }
           g.y80?.let { y ->
             drawLine(pal.orange.copy(alpha = 0.6f), Offset(0f, y * k), Offset(w * k, y * k), strokeWidth = k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * k, 4 * k)))
@@ -300,8 +305,8 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
           drawCircle(Color.Black, 4.5f * k, Offset(g.peak.x * k, g.peak.y * k), blendMode = BlendMode.Clear)
           drawContext.canvas.restore()
           drawCircle(hot, 4.5f * k, Offset(g.peak.x * k, g.peak.y * k), style = Stroke(2.5f * k))
-          if (g.peakLeft != null) textAt(measurer, g.peakText, g.peakLeft, g.peakTop, 12f, hot, FontWeight.Bold, align = -1)
-          else textAt(measurer, g.peakText, g.peakRight ?: 0f, g.peakTop, 12f, hot, FontWeight.Bold, align = 1)
+          if (g.peakLeft != null) textTop(measurer, g.peakText, g.peakLeft, g.peakTop, 12f, hot, FontWeight.Bold, align = -1)
+          else textTop(measurer, g.peakText, g.peakRight ?: 0f, g.peakTop, 12f, hot, FontWeight.Bold, align = 1)
         }
         q.runs.forEach { r ->
           val left = (r.i0 * cw + 1) * k
@@ -309,14 +314,14 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
           val corner = CornerRadius(5 * k)
           if (r.wet) drawRoundRect(pal.rain, Offset(left, 52 * k), Size(width, 20 * k), corner)
           else drawRoundRect(pal.rule, Offset(left + k / 2, 52 * k + k / 2), Size(width - k, 20 * k - k), corner, style = Stroke(k))
-          if (r.text.isNotEmpty()) textAt(measurer, r.text, r.i0 * cw + 1 + (r.n * cw - 2) / 2, 52f, 10f, if (r.wet) pal.onPill else pal.t4, FontWeight.Bold, lineHeight = 2f)
+          if (r.text.isNotEmpty()) textTop(measurer, r.text, r.i0 * cw + 1 + (r.n * cw - 2) / 2, 52f, 10f, if (r.wet) pal.onPill else pal.t4, FontWeight.Bold, lineHeight = 2f)
         }
         // The rain of each quarter hour (the card's `.q15`) and the amount of each rain over it (`.qmm`).
         q.bars.forEach { b -> bar(if (b.rate != null) pal.rainOf(b.rate) else pal.hollow, b.left, b.top + b.height, b.width, b.height, 3f, 1f) }
-        q.amounts.forEach { a -> textAt(measurer, a.text, a.x, 45f, 10f, pal.rain, FontWeight.Bold, align = -1) }
+        q.amounts.forEach { a -> textTop(measurer, a.text, a.x, 45f, 10f, pal.rain, FontWeight.Bold, align = -1) }
         q.marks.forEach { (i, text) ->
           val cx = (cw * (i + 0.5f) - 22).coerceIn(0f, maxOf(0f, w - 44)) + 22
-          textAt(measurer, text, cx, 76f + shift, 10f, pal.t3, FontWeight.Bold)
+          textTop(measurer, text, cx, 76f + shift, 10f, pal.t3, FontWeight.Bold)
         }
       }
       if (bells != null) {
@@ -347,12 +352,12 @@ private fun Hours48Block(h: DetailsBoard.Hours48, w: Float, pal: BoardPalette) {
       }
       h.days.forEach { (i, name) ->
         drawLine(pal.hollow, Offset(i * cw * k, 0f), Offset(i * cw * k, 92 * k), strokeWidth = k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * k, 3 * k)))
-        textAt(measurer, name, i * cw + 3, 0f, 10f, pal.t2, FontWeight.Bold, align = -1)
+        textTop(measurer, name, i * cw + 3, 0f, 10f, pal.t2, FontWeight.Bold, align = -1)
       }
       if (h.hasChance) {
         val pts = h.hours.mapIndexedNotNull { i, x -> x.chance?.let { Offset(cw * (i + 0.5f) * k, DetailsBoard.chanceY(it) * k) } }
         if (pts.size >= 2) drawPath(smoothPath(pts), pal.t2.copy(alpha = 0.8f), style = Stroke(1.5f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * k, 3 * k))))
-        textAt(measurer, "chance", 4f, 30f, 9f, pal.t3, align = -1)
+        textTop(measurer, "chance", 4f, 30f, 9f, pal.t3, align = -1)
       }
       val bw = minOf(6f, cw * 0.7f)
       h.hours.forEachIndexed { i, x ->
@@ -370,7 +375,7 @@ private fun Hours48Block(h: DetailsBoard.Hours48, w: Float, pal: BoardPalette) {
       }
       h.hourLabels.forEach { (i, text) ->
         val cx = (cw * (i + 0.5f) - 15).coerceIn(0f, maxOf(0f, w - 30)) + 15
-        textAt(measurer, text, cx, 108f, 10f, if (i == 0) pal.accent else pal.t3, FontWeight.Bold)
+        textTop(measurer, text, cx, 108f, 10f, if (i == 0) pal.accent else pal.t3, FontWeight.Bold)
       }
     }
   }
