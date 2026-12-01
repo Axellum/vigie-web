@@ -541,16 +541,16 @@ private fun SnowBlock(s: PlaceBoard.SnowPage, pal: BoardPalette) {
       s.rows.forEachIndexed { i, r ->
         val y = pad + i * rowH
         drawLine(pal.rule, Offset(labW * k, y * k), Offset((wide - 4) * k, y * k), k)
-        textAt(measurer, r.elevation, labW - 8, y - 6.6f, 11f, if (r.measured) pal.rain else pal.t2, FontWeight.Medium, 1)
+        textAt(measurer, r.elevation, labW - 8, y + 4f, 11f, if (r.measured) pal.rain else pal.t2, FontWeight.Medium, 1)
         if (r.depthCm > 0) {
           val col = if (r.measured) pal.rain else snowColour
           drawRoundRect(col, Offset(labW * k, (y - 7) * k), Size(maxOf(3f, x(r.depthCm) - labW) * k, 14 * k), androidx.compose.ui.geometry.CornerRadius(4 * k))
-          textAt(measurer, r.words, x(r.depthCm) + 6, y - 7.2f, 12f, if (r.measured) pal.rain else pal.text, FontWeight.Bold, -1)
+          textAt(measurer, r.words, x(r.depthCm) + 6, y + 4f, 12f, if (r.measured) pal.rain else pal.text, FontWeight.Bold, -1)
         } else if (r.measured) {
           drawCircle(pal.rain, 5 * k, Offset((labW + 6) * k, y * k))
-          textAt(measurer, r.words, labW + 16, y - 7.2f, 12f, pal.rain, FontWeight.Bold, -1)
+          textAt(measurer, r.words, labW + 16, y + 4f, 12f, pal.rain, FontWeight.Bold, -1)
         } else {
-          textAt(measurer, "pas de neige", labW + 4, y - 7.2f, 12f, pal.t4, FontWeight.Medium, -1)
+          textAt(measurer, "pas de neige", labW + 4, y + 4f, 12f, pal.t4, FontWeight.Medium, -1)
         }
       }
     }
