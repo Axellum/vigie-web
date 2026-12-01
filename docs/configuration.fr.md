@@ -116,8 +116,10 @@ Chacune affiche un lien, valable 7 jours et une seule fois. Ce que garde la base
 
 ### Inscription ouverte
 
-Par défaut, seule une invitation ouvre un compte. `VIGIE_SIGNUP=open` laisse n'importe qui en créer un sur `/join`, avec
-un nom et une passkey, dans trois limites qui ne demandent rien au visiteur (pas de casse-tête, pas de script tiers) :
+Par défaut, seule une invitation ouvre un compte. `VIGIE_SIGNUP=open` laisse n'importe qui en créer un en se connectant
+une première fois avec un code par e-mail ou avec Google (plus bas) : l'adresse d'abord, une passkey ensuite si l'on
+veut (`/join`, l'ancienne voie d'un nom et d'une passkey seuls, mène à la page de connexion). Dans trois limites qui ne
+demandent rien au visiteur (pas de casse-tête, pas de script tiers) :
 
 | Variable                | Par défaut | Sens                                                                                                                                                      |
 | ----------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |

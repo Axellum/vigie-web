@@ -39,5 +39,5 @@ export const GET: RequestHandler = async ({ cookies, url, locals, getClientAddre
 		if (e instanceof SignInError) redirect(303, `/login?error=${e.code}`);
 		throw e;
 	}
-	redirect(303, created ? '/account?welcome' : '/account');
+	redirect(303, created ? '/account?welcome=google' : '/account');
 };

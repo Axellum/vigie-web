@@ -20,5 +20,6 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
 		secure,
 		maxAge: GOOGLE_COOKIE_SECONDS
 	});
-	redirect(303, start.url);
+	// SvelteKit 3 refuses a redirect to another site unless it is named: only Google's sign-in host is.
+	redirect(303, start.url, { external: [config.authorizationEndpoint] });
 };

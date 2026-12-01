@@ -33,6 +33,9 @@ export const actions: Actions = {
 		if (!accountsEnabled() || !mailer) error(404, 'Codes by e-mail are not open on this server');
 		const form = await request.formData();
 		const typed = String(form.get('email') ?? '').slice(0, 320);
+		// "Send another code" from the screen of the code: a refusal keeps that screen and its code.
+		const resend = form.get('resend') === '1';
+		const shownId = String(form.get('id') ?? '');
 		try {
 			const { id, email } = await sendCode(
 				await db(),
@@ -45,9 +48,12 @@ export const actions: Actions = {
 					tryAllowed: () => codeRequests.take(getClientAddress())
 				}
 			);
-			return { step: 'code' as const, id, email };
+			return { step: 'code' as const, id, email, resent: resend };
 		} catch (e) {
-			if (e instanceof SignInError) return fail(400, { step: 'email' as const, error: e.code, email: typed });
+			if (e instanceof SignInError)
+				return resend && shownId
+					? fail(400, { step: 'code' as const, id: shownId, email: typed, error: e.code })
+					: fail(400, { step: 'email' as const, error: e.code, email: typed });
 			throw e;
 		}
 	},

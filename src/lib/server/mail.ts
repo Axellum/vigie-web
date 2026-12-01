@@ -35,9 +35,9 @@ export function smtpMailer(url: string, from: string): Mailer {
 
 /** The messages written to a folder, for the tests: nothing leaves the machine. */
 export function outboxMailer(dir: string, from: string): Mailer {
-	mkdirSync(dir, { recursive: true });
 	return {
 		async send(message) {
+			mkdirSync(dir, { recursive: true });
 			const at = new Date().toISOString();
 			writeFileSync(
 				join(dir, `${at.replace(/[:.]/g, '-')}-${randomUUID()}.json`),

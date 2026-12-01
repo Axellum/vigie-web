@@ -108,8 +108,10 @@ Each prints a link, valid 7 days and once. What the database keeps, and for how 
 
 ### Open sign-up
 
-By default only an invitation opens an account. `VIGIE_SIGNUP=open` lets anyone create one at `/join`, with a name
-and a passkey, within three limits that ask nothing of the visitor (no puzzle, no third-party script):
+By default only an invitation opens an account. `VIGIE_SIGNUP=open` lets anyone create one by signing in a first
+time with a code by e-mail or with Google (below): the address comes first, a passkey may be added after (`/join`, the
+old way of a name and a passkey alone, leads to the sign-in page). Within three limits that ask nothing of the visitor
+(no puzzle, no third-party script):
 
 | Variable                | Default | Meaning                                                                                                             |
 | ----------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |

@@ -10,7 +10,7 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cleanUp, deleteUser, exportUser, readInvitation } from './accounts';
-import { PasskeyError, register, registrationOptions, type OpenSignup } from './passkeys';
+import { PasskeyError, register, registrationOptions } from './passkeys';
 import {
 	makeRecoveryCodes,
 	normalizeCode,
@@ -62,11 +62,6 @@ const open = (over: Partial<SignupConfig> = {}): SignupConfig => ({
 	maxAccounts: 100_000,
 	perDay: 100_000,
 	...over
-});
-const signupOf = (config: SignupConfig, tries = true, makes = true): OpenSignup => ({
-	config,
-	tryAllowed: () => tries,
-	makeAllowed: () => makes
 });
 const url = new URL('http://localhost');
 
@@ -167,51 +162,21 @@ describe('the share of tries of an address', () => {
 	});
 });
 
-describe('the options of a passkey for a new account, without an invitation', () => {
-	const ask = (signup: OpenSignup | undefined, name: string | null = 'Marie') =>
-		registrationOptions(sql, url, { name, lang: 'fr', user: null, signup });
-	const code = async (promise: Promise<unknown>) =>
-		promise.then(
+describe('a passkey without an invitation', () => {
+	it('opens no account: only an invitation or the account signed in gets options (e-mail and Google open the others)', async () => {
+		const refused = await registrationOptions(sql, url, { name: 'Marie', lang: 'fr', user: null }).then(
 			() => 'ok',
 			(e) => (e instanceof PasskeyError ? e.code : String(e))
 		);
-
-	it('are refused to someone with nothing to show, and where the site keeps its invitations', async () => {
-		expect(await code(ask(undefined))).toBe('refused');
-		expect(await code(ask(signupOf(signupConfig({}))))).toBe('closed');
-	});
-
-	it('are refused when the site is full, when the address has used its tries, or without a name', async () => {
-		expect(await code(ask(signupOf(open({ maxAccounts: 0 }))))).toBe('full');
-		expect(await code(ask(signupOf(open(), false)))).toBe('slow');
-		expect(await code(ask(signupOf(open()), null))).toBe('name');
-	});
-
-	it('are given on an open site: a challenge for a new account that no invitation backs', async () => {
-		const before = Number((await sql`select count(*) as n from challenges`)[0].n);
-		const { id, options } = await ask(signupOf(open()), 'Marie');
-		expect(options.user.name).toBe('Marie');
-		const [row] = await sql<
-			{ kind: string; invitation_hash: Buffer | null; name: string; new_user_id: string }[]
-		>`
-			select kind, invitation_hash, name, new_user_id from challenges where id = ${id}`;
-		expect(row).toMatchObject({ kind: 'register', invitation_hash: null, name: 'Marie' });
-		expect(row.new_user_id).toBeTruthy();
-		expect(Number((await sql`select count(*) as n from challenges`)[0].n)).toBe(before + 1);
-	});
-
-	it('cannot be finished by a request that does not carry the settings, or by an address out of tries', async () => {
-		const { id } = await ask(signupOf(open()), 'Marie');
+		expect(refused).toBe('refused');
+		const before = Number((await sql`select count(*) as n from users`)[0].n);
 		const response = { id: 'x', rawId: 'x', type: 'public-key', response: {}, clientExtensionResults: {} };
+		const [{ id: userId }] =
+			await sql`insert into users (id, name) values (gen_random_uuid(), 'Léa') returning id`;
+		const user = { id: userId, name: 'Léa', lang: 'fr' as const, email: null, createdAt: new Date() };
+		const { id } = await registrationOptions(sql, url, { lang: 'fr', user });
 		await expect(register(sql, url, id, response as never, null)).rejects.toMatchObject({ code: 'refused' });
-		const second = await ask(signupOf(open()), 'Marie');
-		await expect(
-			register(sql, url, second.id, response as never, null, signupOf(open(), true, false))
-		).rejects.toMatchObject({ code: 'slow' });
-		// A challenge is taken once, whatever happens next.
-		await expect(
-			register(sql, url, second.id, response as never, null, signupOf(open()))
-		).rejects.toMatchObject({ code: 'expired' });
+		expect(Number((await sql`select count(*) as n from users`)[0].n)).toBe(before + 1);
 	});
 });
 

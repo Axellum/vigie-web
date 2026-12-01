@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { refreshAll } from '$app/navigation';
+	import { goto, refreshAll } from '$app/navigation';
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import { countryName, translator, type Key } from '#lib/i18n.js';
@@ -28,7 +28,9 @@
 		try {
 			await createPasskey({});
 			added = true;
-			await refreshAll();
+			// From the welcome, the account page itself once the passkey is made.
+			if (data.welcome) await goto('/account', { replaceState: true, refreshAll: true });
+			else await refreshAll();
 		} catch (e) {
 			problem = e instanceof PasskeyProblem ? e.code : 'refused';
 		} finally {
@@ -81,6 +83,30 @@
 		return code === 'rate' ? 'push.app.rate' : code === 'invalid' ? 'push.app.invalid' : null;
 	});
 
+	// The address of the account: a code sent to the new one, then typed here.
+	type EmailAnswer = {
+		emailStep?: 'code';
+		emailId?: string;
+		emailTo?: string;
+		emailError?: string;
+		emailLeft?: number;
+		emailSaved?: boolean;
+		nameSaved?: boolean;
+		nameError?: boolean;
+	} | null;
+	const emailAnswer = $derived(form as EmailAnswer);
+	const emailError = $derived.by((): string | null => {
+		const code = emailAnswer?.emailError;
+		if (!code) return null;
+		if (code === 'wrong')
+			return emailAnswer?.emailLeft
+				? tr('signin.wrong', { n: String(emailAnswer.emailLeft) })
+				: tr('signin.wrongLast');
+		return tr(`signin.${code}` as Key);
+	});
+	// The last passkey can go when the account has an address to sign in with.
+	const canRemove = $derived(data.passkeys.length > 1 || Boolean(data.user.email));
+
 	const formError = $derived.by((): Key | null => {
 		const code = (form as { error?: string } | null)?.error;
 		if (code === 'confirm') return 'account.deleteMissing';
@@ -125,244 +151,362 @@
 </svelte:head>
 
 <div class="page narrow">
-	<header class="intro">
-		<p class="eyebrow">{tr('account.title')}</p>
-		<h1>{data.user.name}</h1>
-		<p class="muted small">{tr('account.since')} <Time {lang} unix={data.user.createdAt} /></p>
-	</header>
-
-	<section class="card stack" id="zones">
-		<h2>{tr('zones.title')}</h2>
-		{#if !data.push.publicKey}<p class="note">{tr('zones.notYet')}</p>{/if}
-		{#if data.zones.length}
-			<ul class="zones">
-				{#each data.zones as z (z.id)}
-					<li>
-						<div>
-							<p><b>{z.name}</b></p>
-							<p class="small">{describe(z)}</p>
-							<p class="muted small">{rules(z)}</p>
-						</div>
-						<div class="btn-row">
-							{#if view(z)}<a href={view(z)}>{tr('zones.view')}</a>{/if}
-							<form method="POST" action="?/removeZone" use:enhance>
-								<input type="hidden" name="id" value={z.id} />
-								<button type="submit" class="btn quiet">{tr('zones.remove')}</button>
-							</form>
-						</div>
-					</li>
-				{/each}
-			</ul>
+	{#if data.welcome}
+		<h1>{tr('welcome.title')}</h1>
+		<p class="note" role="status">
+			{data.welcome === 'google' ? tr('welcome.createdGoogle') : tr('welcome.created')}
+		</p>
+		<!-- The welcome stays in the address the form lands on (?/rename&welcome), with or without JavaScript. -->
+		<form
+			method="POST"
+			action={data.welcome === 'google' ? '?/rename&welcome=google' : '?/rename&welcome'}
+			class="form"
+			use:enhance={() =>
+				({ update }) =>
+					update({ reset: false })}
+		>
+			<label class="form-field">
+				<span>{tr('welcome.name')}</span>
+				<input
+					class="input"
+					name="name"
+					value={data.user.name}
+					maxlength="60"
+					autocomplete="nickname"
+					required
+				/>
+				<span class="muted small">{tr('welcome.nameHelp')}</span>
+			</label>
+			<button type="submit" class="btn quiet">{tr('welcome.save')}</button>
+			{#if emailAnswer?.nameSaved}<p role="status">{tr('welcome.saved')}</p>{/if}
+			{#if emailAnswer?.nameError}<p class="error" role="alert">{tr('pk.name')}</p>{/if}
+		</form>
+		{#if data.passkeys.length === 0}
+			<div class="card stack offer">
+				<b>{tr('welcome.passkeyTitle')}</b>
+				<span class="muted small">{tr('welcome.passkeyText')}</span>
+				<div class="btn-row">
+					<button type="button" class="btn" onclick={addPasskey} disabled={busy || blocked}>
+						{busy ? tr('join.busy') : tr('welcome.addPasskey')}
+					</button>
+					<a class="btn quiet" href="/account" data-sveltekit-replacestate>{tr('welcome.later')}</a>
+				</div>
+				{#if problem}<p class="error" role="alert">{tr(`pk.${problem}`)}</p>{/if}
+			</div>
 		{:else}
-			<p class="muted">{tr('zones.none')}</p>
+			<p><a class="btn" href="/account" data-sveltekit-replacestate>{tr('account.title')}</a></p>
 		{/if}
-		{#if (form as { zoneRemoved?: boolean } | null)?.zoneRemoved}<p role="status">
-				{tr('zones.removed')}
-			</p>{/if}
-		{#if data.zones.length < data.maxZones}
-			<div><a class="btn" href="/account/zones/new">{tr('zones.add')}</a></div>
-		{:else}
-			<p class="muted small">{tr('zones.full', { n: data.maxZones })}</p>
-		{/if}
-	</section>
+	{:else}
+		<header class="intro">
+			<p class="eyebrow">{tr('account.title')}</p>
+			<h1>{data.user.name}</h1>
+			{#if data.user.email}<p class="muted">{data.user.email}</p>{/if}
+			<p class="muted small">{tr('account.since')} <Time {lang} unix={data.user.createdAt} /></p>
+		</header>
 
-	<section class="card stack" id="notifications">
-		<h2>{tr('push.title')}</h2>
-		{#if !data.push.publicKey && !data.push.appLink}
-			<p class="muted">{tr('push.off')}</p>
-		{:else}
-			{#if data.push.publicKey}
-				<p>{tr('push.intro')}</p>
-				{#if !canPush}
-					<p class="note">{tr('push.unsupported')}</p>
-				{:else}
-					{#if deviceId}<p role="status">{tr('push.enabled')}</p>{/if}
-					<div class="btn-row">
-						{#if deviceId}
-							<button type="button" class="btn" onclick={sendTest} disabled={pushBusy}
-								>{tr('push.test')}</button
-							>
-							<button type="button" class="btn quiet" onclick={turnOff} disabled={pushBusy}
-								>{tr('push.disable')}</button
-							>
-						{:else}
-							<button type="button" class="btn" onclick={turnOn} disabled={pushBusy}
-								>{pushBusy ? tr('join.busy') : tr('push.enable')}</button
-							>
-						{/if}
-					</div>
-					{#if pushNote}<p role={pushNote === 'push.testSent' ? 'status' : 'alert'}>{tr(pushNote)}</p>{/if}
-				{/if}
-			{/if}
-			{#if data.push.appLink}
-				<form
-					method="POST"
-					action="?/linkApp"
-					class="stack"
-					id="app"
-					use:enhance={() =>
-						async ({ result, update }) => {
-							await update();
-							if (result.type === 'success') appCode = '';
-						}}
-				>
-					<h3>{tr('push.app.title')}</h3>
-					<p class="small">{tr('push.app.intro')}</p>
-					<label class="form-field">
-						<span>{tr('push.app.code')}</span>
-						<input
-							class="input"
-							type="text"
-							name="code"
-							bind:value={appCode}
-							maxlength="24"
-							placeholder="XXXX-XXXX"
-							autocomplete="off"
-							autocapitalize="characters"
-							spellcheck="false"
-							required
-						/>
-					</label>
-					<div><button type="submit" class="btn">{tr('push.app.link')}</button></div>
-				</form>
-				{#if appLinked}<p role="status">{tr('push.app.linked')}</p>{/if}
-				{#if appLinkError}<p role="alert">{tr(appLinkError)}</p>{/if}
-			{/if}
-			<h3>{tr('push.devices')}</h3>
-			{#if data.push.devices.length}
-				<ul class="keys">
-					{#each data.push.devices as d (d.id)}
+		<section class="card stack" id="zones">
+			<h2>{tr('zones.title')}</h2>
+			{#if !data.push.publicKey}<p class="note">{tr('zones.notYet')}</p>{/if}
+			{#if data.zones.length}
+				<ul class="zones">
+					{#each data.zones as z (z.id)}
 						<li>
 							<div>
-								<p>
-									{d.service ? tr('push.device', { service: d.service }) : tr('push.deviceApp')}
-									<Time {lang} unix={d.createdAt} />
-									{#if d.id === deviceId}<span class="muted small">· {tr('push.thisDevice')}</span>{/if}
-								</p>
-								{#if d.lastSentAt}<p class="muted small">
-										{tr('push.lastSent')} : <Time {lang} unix={d.lastSentAt} />
-									</p>{/if}
+								<p><b>{z.name}</b></p>
+								<p class="small">{describe(z)}</p>
+								<p class="muted small">{rules(z)}</p>
 							</div>
-							<form method="POST" action="?/removeDevice" use:enhance>
-								<input type="hidden" name="id" value={d.id} />
-								<button type="submit" class="btn quiet">{tr('account.remove')}</button>
-							</form>
+							<div class="btn-row">
+								{#if view(z)}<a href={view(z)}>{tr('zones.view')}</a>{/if}
+								<form method="POST" action="?/removeZone" use:enhance>
+									<input type="hidden" name="id" value={z.id} />
+									<button type="submit" class="btn quiet">{tr('zones.remove')}</button>
+								</form>
+							</div>
 						</li>
 					{/each}
 				</ul>
 			{:else}
-				<p class="muted">{tr('push.noDevice')}</p>
+				<p class="muted">{tr('zones.none')}</p>
 			{/if}
-			<form method="POST" action="?/quiet" use:enhance class="stack">
-				<label class="check"
-					><input type="checkbox" name="quiet" checked={data.push.quietHours} /> {tr('push.quiet')}</label
-				>
-				<div><button type="submit" class="btn quiet">{tr('push.save')}</button></div>
-			</form>
-			{#if (form as { quietSaved?: boolean } | null)?.quietSaved}<p role="status">{tr('push.saved')}</p>{/if}
-		{/if}
-	</section>
+			{#if (form as { zoneRemoved?: boolean } | null)?.zoneRemoved}<p role="status">
+					{tr('zones.removed')}
+				</p>{/if}
+			{#if data.zones.length < data.maxZones}
+				<div><a class="btn" href="/account/zones/new">{tr('zones.add')}</a></div>
+			{:else}
+				<p class="muted small">{tr('zones.full', { n: data.maxZones })}</p>
+			{/if}
+		</section>
 
-	<section class="card stack" id="history">
-		<h2>{tr('push.history')}</h2>
-		{#if data.alerts.length}
-			<ul class="history">
-				{#each data.alerts as a, i (i)}
+		<section class="card stack" id="notifications">
+			<h2>{tr('push.title')}</h2>
+			{#if !data.push.publicKey && !data.push.appLink}
+				<p class="muted">{tr('push.off')}</p>
+			{:else}
+				{#if data.push.publicKey}
+					<p>{tr('push.intro')}</p>
+					{#if !canPush}
+						<p class="note">{tr('push.unsupported')}</p>
+					{:else}
+						{#if deviceId}<p role="status">{tr('push.enabled')}</p>{/if}
+						<div class="btn-row">
+							{#if deviceId}
+								<button type="button" class="btn" onclick={sendTest} disabled={pushBusy}
+									>{tr('push.test')}</button
+								>
+								<button type="button" class="btn quiet" onclick={turnOff} disabled={pushBusy}
+									>{tr('push.disable')}</button
+								>
+							{:else}
+								<button type="button" class="btn" onclick={turnOn} disabled={pushBusy}
+									>{pushBusy ? tr('join.busy') : tr('push.enable')}</button
+								>
+							{/if}
+						</div>
+						{#if pushNote}<p role={pushNote === 'push.testSent' ? 'status' : 'alert'}>{tr(pushNote)}</p>{/if}
+					{/if}
+				{/if}
+				{#if data.push.appLink}
+					<form
+						method="POST"
+						action="?/linkApp"
+						class="stack"
+						id="app"
+						use:enhance={() =>
+							async ({ result, update }) => {
+								await update();
+								if (result.type === 'success') appCode = '';
+							}}
+					>
+						<h3>{tr('push.app.title')}</h3>
+						<p class="small">{tr('push.app.intro')}</p>
+						<label class="form-field">
+							<span>{tr('push.app.code')}</span>
+							<input
+								class="input"
+								type="text"
+								name="code"
+								bind:value={appCode}
+								maxlength="24"
+								placeholder="XXXX-XXXX"
+								autocomplete="off"
+								autocapitalize="characters"
+								spellcheck="false"
+								required
+							/>
+						</label>
+						<div><button type="submit" class="btn">{tr('push.app.link')}</button></div>
+					</form>
+					{#if appLinked}<p role="status">{tr('push.app.linked')}</p>{/if}
+					{#if appLinkError}<p role="alert">{tr(appLinkError)}</p>{/if}
+				{/if}
+				<h3>{tr('push.devices')}</h3>
+				{#if data.push.devices.length}
+					<ul class="keys">
+						{#each data.push.devices as d (d.id)}
+							<li>
+								<div>
+									<p>
+										{d.service ? tr('push.device', { service: d.service }) : tr('push.deviceApp')}
+										<Time {lang} unix={d.createdAt} />
+										{#if d.id === deviceId}<span class="muted small">· {tr('push.thisDevice')}</span>{/if}
+									</p>
+									{#if d.lastSentAt}<p class="muted small">
+											{tr('push.lastSent')} : <Time {lang} unix={d.lastSentAt} />
+										</p>{/if}
+								</div>
+								<form method="POST" action="?/removeDevice" use:enhance>
+									<input type="hidden" name="id" value={d.id} />
+									<button type="submit" class="btn quiet">{tr('account.remove')}</button>
+								</form>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="muted">{tr('push.noDevice')}</p>
+				{/if}
+				<form method="POST" action="?/quiet" use:enhance class="stack">
+					<label class="check"
+						><input type="checkbox" name="quiet" checked={data.push.quietHours} /> {tr('push.quiet')}</label
+					>
+					<div><button type="submit" class="btn quiet">{tr('push.save')}</button></div>
+				</form>
+				{#if (form as { quietSaved?: boolean } | null)?.quietSaved}<p role="status">
+						{tr('push.saved')}
+					</p>{/if}
+			{/if}
+		</section>
+
+		<section class="card stack" id="history">
+			<h2>{tr('push.history')}</h2>
+			{#if data.alerts.length}
+				<ul class="history">
+					{#each data.alerts as a, i (i)}
+						<li>
+							<LevelPill {lang} level={a.level} />
+							<div>
+								<p><a href={a.url}>{a.title}</a></p>
+								<p class="muted small">
+									{a.zone} · <Time {lang} unix={a.matchedAt} /> · {tr(`push.outcome.${a.outcome}` as Key)}
+								</p>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="muted">{tr('push.historyNone')}</p>
+			{/if}
+		</section>
+
+		<section class="card stack" id="email">
+			<h2>{tr('email.title')}</h2>
+			{#if data.user.email}
+				<p><b>{data.user.email}</b></p>
+				<p class="muted small">{tr('email.help')}</p>
+			{:else}
+				<p class="note">{tr('email.none')}</p>
+			{/if}
+			{#if data.byEmail}
+				{#if emailAnswer?.emailStep === 'code'}
+					<p>{tr('code.sentTo')} <b>{emailAnswer.emailTo}</b>. {tr('code.valid')}</p>
+					<form method="POST" action="?/emailVerify" class="form" use:enhance>
+						<input type="hidden" name="id" value={emailAnswer.emailId} />
+						<input type="hidden" name="email" value={emailAnswer.emailTo} />
+						<label class="form-field">
+							<span>{tr('code.label')}</span>
+							<input
+								class="input digits"
+								name="code"
+								inputmode="numeric"
+								autocomplete="one-time-code"
+								maxlength="7"
+								required
+							/>
+						</label>
+						<div class="btn-row">
+							<button type="submit" class="btn">{tr('email.confirm')}</button>
+							<a href="/account#email">{tr('code.change')}</a>
+						</div>
+					</form>
+				{:else}
+					<form
+						method="POST"
+						action="?/emailCode"
+						class="form"
+						use:enhance={() =>
+							({ update }) =>
+								update({ reset: false })}
+					>
+						<label class="form-field">
+							<span>{data.user.email ? tr('email.new') : tr('email.add')}</span>
+							<input
+								class="input"
+								type="email"
+								name="email"
+								value={emailAnswer?.emailTo ?? ''}
+								autocomplete="email"
+								required
+							/>
+						</label>
+						<button type="submit" class="btn quiet">{tr('login.sendCode')}</button>
+					</form>
+				{/if}
+				{#if emailAnswer?.emailSaved}<p role="status">{tr('email.saved')}</p>{/if}
+				{#if emailError}<p class="error" role="alert">{emailError}</p>{/if}
+			{/if}
+		</section>
+
+		<section class="card stack">
+			<h2>{tr('account.passkeys')}</h2>
+			{#if data.passkeys.length === 0}<p class="muted">{tr('account.noPasskey')}</p>{/if}
+			<ul class="keys">
+				{#each data.passkeys as key (key.id)}
 					<li>
-						<LevelPill {lang} level={a.level} />
 						<div>
-							<p><a href={a.url}>{a.title}</a></p>
+							<p>
+								{tr('account.passkeyCreated')}
+								<Time {lang} unix={key.createdAt} />
+								{#if key.backedUp}<span class="muted small">· {tr('account.synced')}</span>{/if}
+							</p>
 							<p class="muted small">
-								{a.zone} · <Time {lang} unix={a.matchedAt} /> · {tr(`push.outcome.${a.outcome}` as Key)}
+								{tr('account.passkeyUsed')} :
+								{#if key.lastUsedAt}<Time {lang} unix={key.lastUsedAt} />{:else}{tr('account.never')}{/if}
 							</p>
 						</div>
+						{#if canRemove}
+							<form method="POST" action="?/removePasskey" use:enhance>
+								<input type="hidden" name="id" value={key.id} />
+								<button type="submit" class="btn quiet">{tr('account.remove')}</button>
+							</form>
+						{/if}
 					</li>
 				{/each}
 			</ul>
-		{:else}
-			<p class="muted">{tr('push.historyNone')}</p>
-		{/if}
-	</section>
+			<div class="btn-row">
+				<button type="button" class="btn" onclick={addPasskey} disabled={busy || blocked}>
+					{busy ? tr('join.busy') : tr('account.add')}
+				</button>
+			</div>
+			{#if added}<p role="status">{tr('account.added')}</p>{/if}
+			{#if (form as { removed?: boolean } | null)?.removed}<p role="status">{tr('account.removed')}</p>{/if}
+			{#if problem}<p class="error" role="alert">{tr(`pk.${problem}`)}</p>{/if}
+			<p class="muted small">{tr('account.lostHelp')}</p>
+		</section>
 
-	<section class="card stack">
-		<h2>{tr('account.passkeys')}</h2>
-		<ul class="keys">
-			{#each data.passkeys as key (key.id)}
-				<li>
-					<div>
-						<p>
-							{tr('account.passkeyCreated')}
-							<Time {lang} unix={key.createdAt} />
-							{#if key.backedUp}<span class="muted small">· {tr('account.synced')}</span>{/if}
-						</p>
-						<p class="muted small">
-							{tr('account.passkeyUsed')} :
-							{#if key.lastUsedAt}<Time {lang} unix={key.lastUsedAt} />{:else}{tr('account.never')}{/if}
-						</p>
-					</div>
-					{#if data.passkeys.length > 1}
-						<form method="POST" action="?/removePasskey" use:enhance>
-							<input type="hidden" name="id" value={key.id} />
-							<button type="submit" class="btn quiet">{tr('account.remove')}</button>
-						</form>
-					{/if}
-				</li>
-			{/each}
-		</ul>
-		<div class="btn-row">
-			<button type="button" class="btn" onclick={addPasskey} disabled={busy || blocked}>
-				{busy ? tr('join.busy') : tr('account.add')}
-			</button>
-		</div>
-		{#if added}<p role="status">{tr('account.added')}</p>{/if}
-		{#if (form as { removed?: boolean } | null)?.removed}<p role="status">{tr('account.removed')}</p>{/if}
-		{#if problem}<p class="error" role="alert">{tr(`pk.${problem}`)}</p>{/if}
-		<p class="muted small">{tr('account.lostHelp')}</p>
-	</section>
+		<section class="card stack" id="recovery">
+			<h2>{tr('recovery.title')}</h2>
+			{#if recoveryCodes}
+				<p class="note" role="status">{tr('recovery.shownOnce')}</p>
+				<ol class="codes">
+					{#each recoveryCodes as code (code)}<li><code>{code}</code></li>{/each}
+				</ol>
+			{:else if data.recovery.remaining === 0}
+				<!-- Without a recovery code, an account with an address still signs in by a code: a note, not an alarm. -->
+				{#if data.user.email}
+					<p class="note" role="status">{tr('recovery.noneWithEmail')}</p>
+				{:else}
+					<p class="note" role="alert">{tr('recovery.none')}</p>
+				{/if}
+			{:else}
+				<p>
+					{tr('recovery.left', { n: String(data.recovery.remaining), total: String(data.recovery.size) })}
+				</p>
+			{/if}
+			<p class="muted small">{tr('recovery.help')}</p>
+			<form method="POST" action="?/recoveryCodes" use:enhance>
+				<button type="submit" class="btn">
+					{data.recovery.total === 0 ? tr('recovery.make') : tr('recovery.remake')}
+				</button>
+			</form>
+			{#if data.recovery.total > 0 && !recoveryCodes}<p class="muted small">
+					{tr('recovery.remakeHelp')}
+				</p>{/if}
+		</section>
 
-	<section class="card stack" id="recovery">
-		<h2>{tr('recovery.title')}</h2>
-		{#if recoveryCodes}
-			<p class="note" role="status">{tr('recovery.shownOnce')}</p>
-			<ol class="codes">
-				{#each recoveryCodes as code (code)}<li><code>{code}</code></li>{/each}
-			</ol>
-		{:else if data.recovery.remaining === 0}
-			<p class="note" role="alert">{tr('recovery.none')}</p>
-		{:else}
-			<p>{tr('recovery.left', { n: String(data.recovery.remaining), total: String(data.recovery.size) })}</p>
-		{/if}
-		<p class="muted small">{tr('recovery.help')}</p>
-		<form method="POST" action="?/recoveryCodes" use:enhance>
-			<button type="submit" class="btn">
-				{data.recovery.total === 0 ? tr('recovery.make') : tr('recovery.remake')}
-			</button>
-		</form>
-		{#if data.recovery.total > 0 && !recoveryCodes}<p class="muted small">{tr('recovery.remakeHelp')}</p>{/if}
-	</section>
+		<section class="card stack">
+			<h2>{tr('account.data')}</h2>
+			<p>
+				<a href="/account/export.json" download>{tr('account.export')}</a> ·
+				<a href="/privacy">{tr('nav.privacy')}</a>
+			</p>
+			<form method="POST" action="?/logout">
+				<button type="submit" class="btn quiet">{tr('account.logout')}</button>
+			</form>
+		</section>
 
-	<section class="card stack">
-		<h2>{tr('account.data')}</h2>
-		<p>
-			<a href="/account/export.json" download>{tr('account.export')}</a> ·
-			<a href="/privacy">{tr('nav.privacy')}</a>
-		</p>
-		<form method="POST" action="?/logout">
-			<button type="submit" class="btn quiet">{tr('account.logout')}</button>
-		</form>
-	</section>
-
-	<section class="card stack danger">
-		<h2>{tr('account.delete')}</h2>
-		<p>{tr('account.deleteHelp')}</p>
-		<form method="POST" action="?/delete" class="stack">
-			<label class="check"
-				><input type="checkbox" name="confirm" value="yes" /> {tr('account.deleteConfirm')}</label
-			>
-			<div><button type="submit" class="btn danger">{tr('account.delete')}</button></div>
-		</form>
-	</section>
-	{#if formError}<p class="error" role="alert">{tr(formError)}</p>{/if}
+		<section class="card stack danger">
+			<h2>{tr('account.delete')}</h2>
+			<p>{tr('account.deleteHelp')}</p>
+			<form method="POST" action="?/delete" class="stack">
+				<label class="check"
+					><input type="checkbox" name="confirm" value="yes" /> {tr('account.deleteConfirm')}</label
+				>
+				<div><button type="submit" class="btn danger">{tr('account.delete')}</button></div>
+			</form>
+		</section>
+		{#if formError}<p class="error" role="alert">{tr(formError)}</p>{/if}
+	{/if}
 </div>
 
 <style>
@@ -445,5 +589,14 @@
 	}
 	.danger {
 		border-color: var(--sev-red);
+	}
+	.offer {
+		max-width: 360px;
+	}
+	.digits {
+		font-family: var(--font-data);
+		font-size: 20px;
+		letter-spacing: 0.25em;
+		max-width: 12rem;
 	}
 </style>
