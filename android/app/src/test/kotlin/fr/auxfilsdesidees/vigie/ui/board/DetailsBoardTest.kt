@@ -7,6 +7,8 @@ import fr.auxfilsdesidees.vigie.data.Probabilities
 import fr.auxfilsdesidees.vigie.data.RainNowcast
 import fr.auxfilsdesidees.vigie.data.ShortStep
 import fr.auxfilsdesidees.vigie.data.ShortTerm
+import fr.auxfilsdesidees.vigie.data.StormHour
+import fr.auxfilsdesidees.vigie.data.VigieParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -225,5 +227,109 @@ class DetailsBoardTest {
       )
     assertEquals("Données$nb: Météo-France, Open-Meteo, Copernicus (PIAF, AROME-PI, PE-AROME) · relayées par Vigie", DetailsBoard.credits(p))
     assertNull(DetailsBoard.credits(point()))
+  }
+
+  // ----------------------------------------------------------------------------- since 01/12/2026 (vigie-api#166, #189, #237)
+
+  /** AROME-PI by quarter hour from 11 h 15 UTC with the amounts: (gust, precipitation, mm). */
+  private fun amounts(vararg s: Triple<Double?, String, Double?>) = ShortTerm(15, s.mapIndexed { i, (g, p, mm) -> ShortStep(hour + 900 + i * 900L, g, p, mm) })
+
+  /** A real answer of the public API: Brest on 01/12/2026 at 14 h at the place, trimmed. */
+  private val brest by lazy { VigieParser.point(requireNotNull(javaClass.classLoader?.getResource("point_brest_details.json")).readText()) }
+
+  @Test
+  fun `with the amounts, a bar per quarter hour and the amount of each rain over them`() {
+    val st =
+      amounts(
+        Triple(20.0, "none", 0.0), Triple(25.0, "none", 0.0), Triple(40.0, "rain", 0.4), Triple(55.0, "rain", 1.2),
+        Triple(30.0, "none", 0.0), Triple(20.0, "none", 0.0), Triple(18.0, "snow", 0.3), Triple(15.0, "none", 0.1),
+      )
+    val q = DetailsBoard.quarter(point(shortTerm = st), now, w)!!
+    // The curve leaves the amounts room under it: down to 44, on 34 px.
+    val g = q.gusts!!
+    assertEquals(44f, g.base, 0f)
+    assertEquals(11.4f, g.peak.y, 0.01f)
+    assertTrue(q.runs.isEmpty())
+    assertEquals(8, q.bars.size)
+    val cw = w / 8
+    // A dry quarter hour: 2 px, hollow; a wet one: 3 + its root up to 2 mm, coloured by its rate (mm in 15 min × 4).
+    assertEquals(2f, q.bars[0].height, 0f)
+    assertNull(q.bars[0].rate)
+    assertEquals(8.8f, q.bars[2].height, 0f)
+    assertEquals(1.6, q.bars[2].rate!!, 1e-9)
+    assertEquals(2 * cw + 1.5f, q.bars[2].left, 0.001f)
+    assertEquals(cw - 3, q.bars[2].width, 0.001f)
+    assertEquals(74f - 8.8f, q.bars[2].top, 0.001f)
+    assertEquals(13.1f, q.bars[3].height, 0f)
+    assertEquals(4.8, q.bars[3].rate!!, 1e-9)
+    // 0.1 mm while the model says « none »: a bar all the same, with no amount written.
+    assertEquals(5.9f, q.bars[7].height, 0f)
+    assertEquals(0.4, q.bars[7].rate!!, 1e-9)
+    assertEquals(listOf(2 * cw + 1.5f to "1,6 mm", 6 * cw + 1.5f to "neige · 0,3 mm"), q.amounts.map { it.x to it.text })
+    // Two rains too close: the second amount is left out, never written over the first.
+    val close = amounts(*Array(20) { i -> Triple(20.0, if (i == 2 || i == 4) "rain" else "none", if (i == 2 || i == 4) 0.4 else 0.0) })
+    assertEquals(listOf("0,4 mm"), DetailsBoard.quarter(point(shortTerm = close), now, w)!!.amounts.map { it.text })
+    // Without the amounts (an older API or run): the periods, as before.
+    assertTrue(DetailsBoard.quarter(point(shortTerm = steps(20.0 to "none", 30.0 to "rain")), now, w)!!.bars.isEmpty())
+  }
+
+  @Test
+  fun `the sky by level over the 48 hours, and the lightning of AROME under it`() {
+    val sky = hours().map { it.copy(cloudHighPct = 100.0, cloudMidPct = 50.0, cloudLowPct = null) }
+    val h = DetailsBoard.hours48(point(hours = sky), now, w)!!
+    assertEquals("ciel · mm · vent", h.legend)
+    val rows = h.sky!!
+    assertEquals(3, rows.size) // high, middle, low
+    assertEquals(0.86f, rows[0][0], 1e-6f)
+    assertEquals(0.46f, rows[1][0], 1e-6f)
+    assertEquals(0.06f, rows[2][0], 1e-6f) // unknown: a clear cell
+    assertNull(h.bolts) // no `storms` in the answer
+    // AROME's hours end at `to_utc`: the hour under way strong, the one of 13 h UTC likely, a past one left out.
+    val storms = listOf(StormHour(hour, 9.0, "strong"), StormHour(hour + 3600, 6.0, "strong"), StormHour(hour + 3 * 3600, 2.0, "likely"))
+    val withBolts = DetailsBoard.hours48(point(hours = sky).copy(storms = storms), now, w)!!
+    assertEquals(listOf(3, 0, 2, 0), withBolts.bolts!!.take(4))
+    // Without the clouds by level, no sky and no bolts, the legend of before.
+    val plain = DetailsBoard.hours48(point(hours = hours()).copy(storms = storms), now, w)!!
+    assertNull(plain.sky)
+    assertNull(plain.bolts)
+    assertEquals("mm · chance de pluie · vent", plain.legend)
+  }
+
+  @Test
+  fun `the hours of sunshine of the days, golden for a day of sun`() {
+    val sun = DetailsBoard.sunDays(brest, brest.serverUtc, w)!!
+    assertEquals(listOf("Auj.", "Mer", "Jeu", "Ven", "Sam", "Dim", "Lun"), sun.map { it.name })
+    assertEquals(listOf(true, false, false, false, false, false, false), sun.map { it.today })
+    assertEquals(listOf("0 h", "0 h", "1 h", "0 h", "8 h", "7 h", "8 h"), sun.map { it.text })
+    // 8 hours of a day of about 8 h 40 of daylight in December: golden; 1.3 hours: grey.
+    assertEquals(listOf(0, 0, 0, 0, 2, 2, 2), sun.map { it.tone })
+    // Half an hour: « 30 min », « 0,5 h » in a column under 52 px.
+    val half = brest.copy(days = brest.days.take(2).map { it.copy(sunshineH = 0.5) })
+    assertEquals("30 min", DetailsBoard.sunDays(half, brest.serverUtc, w)!![0].text)
+    assertEquals("0,5 h", DetailsBoard.sunDays(half, brest.serverUtc, 100f)!![0].text)
+    assertNull(DetailsBoard.sunDays(brest.copy(days = brest.days.take(1)), brest.serverUtc, w))
+  }
+
+  @Test
+  fun `a real answer with the amounts, the clouds by level and the lightning`() {
+    val q = DetailsBoard.quarter(brest, brest.serverUtc, w)!!
+    assertEquals(20, q.bars.size)
+    assertTrue(q.amounts.isEmpty()) // a dry evening
+    val h = DetailsBoard.hours48(brest, brest.serverUtc, w)!!
+    assertEquals("ciel · mm · vent", h.legend)
+    assertEquals(48, h.sky!![0].size)
+    assertTrue(h.bolts!!.all { it == 0 }) // `storms` served, no lightning
+  }
+
+  @Test
+  fun `a wide page has the card's two columns`() {
+    assertFalse(DetailsBoard.wide(355f)) // a Pixel 6 Pro upright
+    assertFalse(DetailsBoard.wide(595f))
+    assertTrue(DetailsBoard.wide(596f)) // a card of 640 px
+    assertEquals(403f, DetailsBoard.half(835f), 0f)
+    val windows = (1..8).map { ChanceWindow(hour + it * 3 * 3600L, mapOf("rain_1mm_pct" to 10.0, "gust_30kt_pct" to 0.0, "storm_pct" to 0.0)) }
+    val c = DetailsBoard.chances(point(probabilities = Probabilities(35, 3, windows, null)), now, 403f, wide = true)!!
+    assertEquals(104f, c.labelWidth, 0f)
+    assertEquals(8, c.hours.size)
   }
 }

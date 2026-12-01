@@ -87,32 +87,56 @@ fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
 }
 
 /**
- * The Details page of the Home Assistant card, drawn natively in its narrow layout (one column): the rain until noon in a few
- * periods, the hour to come by 5 minutes, AROME-PI by quarter hour (gusts, precipitation, hail, visibility), the next 48
- * hours, the chances of the ensembles, and who the values are from. The logic is `DetailsBoard`'s; the sizes are the card's
- * px in dp, the texts keep their size whatever the phone's font scale (as `HomeBoardView`). [rainAlert]: the app's button of
- * a rain alert (D2, « Me prévenir avant la pluie »), under the rain until noon and the hour by 5 minutes; [gustBells]: the
- * app's bells of the gusts and of the hail (G2), in the block by quarter hour; none in the card.
+ * The Details page of the Home Assistant card, drawn natively: the rain until noon in a few periods, the hour to come by 5
+ * minutes, AROME-PI by quarter hour (gusts, the rain of each quarter hour, hail, visibility), the next 48 hours with the sky by
+ * level and the lightning of AROME, the hours of sunshine of the days, the chances of the ensembles, and who the values are
+ * from. On a wide page (a phone in landscape, [DetailsBoard.wide]) the card's two columns: the hour and the quarter hours on
+ * the left, the 48 hours, the sunshine and the chances on the right, under the rain until noon. The logic is `DetailsBoard`'s;
+ * the sizes are the card's px in dp, the texts keep their size whatever the phone's font scale (as `HomeBoardView`).
+ * [rainAlert]: the app's button of a rain alert (D2, « Me prévenir avant la pluie »), under the rain until noon and the hour by
+ * 5 minutes; [gustBells]: the app's bells of the gusts and of the hail (G2), in the block by quarter hour; none in the card.
  */
 @Composable
 fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, rainAlert: (@Composable () -> Unit)? = null, gustBells: GustBells? = null) {
   val pal = BoardPalette.Dark
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
+    val wide = DetailsBoard.wide(w)
     Column {
       Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         DetailsBoard.chips(p, now)?.let { ChipsBlock(it, pal) }
-        DetailsBoard.minutes(p, now)?.let { MinutesBlock(it, w, pal) }
-        rainAlert?.invoke()
-        DetailsBoard.quarter(p, now, w)?.let { QuarterBlock(it, w, pal, gustBells) }
-        DetailsBoard.hours48(p, now, w)?.let { Hours48Block(it, w, pal) }
-        DetailsBoard.chances(p, now, w)?.let { ChancesBlock(it, pal) }
+        if (wide) {
+          val half = DetailsBoard.half(w)
+          Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.width(half.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { HourBlocks(p, now, half, pal, rainAlert, gustBells) }
+            Column(Modifier.width(half.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { DayBlocks(p, now, half, true, pal) }
+          }
+        } else {
+          HourBlocks(p, now, w, pal, rainAlert, gustBells)
+          DayBlocks(p, now, w, false, pal)
+        }
       }
       DetailsBoard.credits(p)?.let {
         Text(it, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
       }
     }
   }
+}
+
+/** The hour to come and the quarter hours, [w] dp wide (the left column of a wide page), with the app's alert button and bells. */
+@Composable
+private fun HourBlocks(p: PointNow, now: Long, w: Float, pal: BoardPalette, rainAlert: (@Composable () -> Unit)?, gustBells: GustBells?) {
+  DetailsBoard.minutes(p, now)?.let { MinutesBlock(it, w, pal) }
+  rainAlert?.invoke()
+  DetailsBoard.quarter(p, now, w)?.let { QuarterBlock(it, w, pal, gustBells) }
+}
+
+/** The 48 hours, the sunshine of the days and the chances, [w] dp wide (the right column of a [wide] page). */
+@Composable
+private fun DayBlocks(p: PointNow, now: Long, w: Float, wide: Boolean, pal: BoardPalette) {
+  DetailsBoard.hours48(p, now, w)?.let { Hours48Block(it, w, pal) }
+  DetailsBoard.sunDays(p, now, w)?.let { SunDaysBlock(it, pal) }
+  DetailsBoard.chances(p, now, w, wide)?.let { ChancesBlock(it, pal) }
 }
 
 /** A block of the page: its title in capitals, a legend on the right, then [content]. */
@@ -265,12 +289,12 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
           val curve = smoothPath(pts)
           val area = Path().apply {
             addPath(curve)
-            lineTo(pts.last().x, 48 * k)
-            lineTo(pts.first().x, 48 * k)
+            lineTo(pts.last().x, g.base * k)
+            lineTo(pts.first().x, g.base * k)
             close()
           }
           // The curve in a layer of its own, so that the ring of the peak is hollow (the card fills it with its background).
-          drawContext.canvas.saveLayer(Rect(0f, 0f, size.width, 48 * k), Paint())
+          drawContext.canvas.saveLayer(Rect(0f, 0f, size.width, g.base * k), Paint())
           drawPath(area, pal.wind.copy(alpha = 0.14f))
           drawPath(curve, pal.wind, style = Stroke(2.5f * k, cap = StrokeCap.Round))
           drawCircle(Color.Black, 4.5f * k, Offset(g.peak.x * k, g.peak.y * k), blendMode = BlendMode.Clear)
@@ -287,6 +311,9 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
           else drawRoundRect(pal.rule, Offset(left + k / 2, 52 * k + k / 2), Size(width - k, 20 * k - k), corner, style = Stroke(k))
           if (r.text.isNotEmpty()) textAt(measurer, r.text, r.i0 * cw + 1 + (r.n * cw - 2) / 2, 52f, 10f, if (r.wet) pal.onPill else pal.t4, FontWeight.Bold, lineHeight = 2f)
         }
+        // The rain of each quarter hour (the card's `.q15`) and the amount of each rain over it (`.qmm`).
+        q.bars.forEach { b -> bar(if (b.rate != null) pal.rainOf(b.rate) else pal.hollow, b.left, b.top + b.height, b.width, b.height, 3f, 1f) }
+        q.amounts.forEach { a -> textAt(measurer, a.text, a.x, 45f, 10f, pal.rain, FontWeight.Bold, align = -1) }
         q.marks.forEach { (i, text) ->
           val cx = (cw * (i + 0.5f) - 22).coerceIn(0f, maxOf(0f, w - 44)) + 22
           textAt(measurer, text, cx, 76f + shift, 10f, pal.t3, FontWeight.Bold)
@@ -310,6 +337,7 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
 private fun Hours48Block(h: DetailsBoard.Hours48, w: Float, pal: BoardPalette) {
   val measurer = rememberTextMeasurer()
   Bloc(h.title, h.legend, pal) {
+    if (h.sky != null) SkyRows(h, w, pal)
     Canvas(Modifier.width(w.dp).height(122.dp)) {
       val k = density
       val n = h.hours.size
@@ -343,6 +371,71 @@ private fun Hours48Block(h: DetailsBoard.Hours48, w: Float, pal: BoardPalette) {
       h.hourLabels.forEach { (i, text) ->
         val cx = (cw * (i + 0.5f) - 15).coerceIn(0f, maxOf(0f, w - 30)) + 15
         textAt(measurer, text, cx, 108f, 10f, if (i == 0) pal.accent else pal.t3, FontWeight.Bold)
+      }
+    }
+  }
+}
+
+/**
+ * The sky by level over the 48 hours (the card's `.skyl` and `.sk`): its legend, a row per level of clouds (high on top, 9 px
+ * high, 11 apart), denser as it is covered; under them a bolt on each hour of lightning of AROME, by level.
+ */
+@Composable
+private fun SkyRows(h: DetailsBoard.Hours48, w: Float, pal: BoardPalette) {
+  val sky = h.sky ?: return
+  Column {
+    Row(Modifier.width(w.dp).padding(top = 2.dp, bottom = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+      Text("nuages hauts · moyens · bas", color = pal.t3, fontSize = fs(10f), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+      if (h.bolts != null) Text("⚡ éclairs AROME", color = pal.yellow, fontSize = fs(10f), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
+    }
+    Canvas(Modifier.width(w.dp).height((if (h.bolts != null) 42 else 31).dp)) {
+      val k = density
+      val cw = w / h.hours.size
+      sky.forEachIndexed { r, row ->
+        row.forEachIndexed { i, a ->
+          drawRoundRect(pal.text.copy(alpha = a), Offset((i * cw + 0.5f) * k, r * 11 * k), Size(maxOf(1f, cw - 1) * k, 9 * k), CornerRadius(2 * k))
+        }
+      }
+      h.bolts?.forEachIndexed { i, rank ->
+        if (rank > 0) bolt(i * cw + cw / 2 - 5, 32f, 10f, if (rank >= 3) pal.orange else if (rank == 2) pal.yellow else pal.yellow.copy(alpha = 0.45f))
+      }
+    }
+    Spacer(Modifier.height(4.dp))
+  }
+}
+
+/** The card's bolt (a box of 24), [s] px wide from ([left], [top]). */
+private fun DrawScope.bolt(left: Float, top: Float, s: Float, colour: Color) {
+  val k = density * s / 24
+  val path = Path().apply {
+    fun at(x: Float, y: Float) = Offset(left * density + x * k, top * density + y * k)
+    at(13f, 2f).let { moveTo(it.x, it.y) }
+    listOf(4f to 14f, 11f to 14f, 10f to 22f, 20f to 9f, 13f to 9f).forEach { (x, y) -> at(x, y).let { lineTo(it.x, it.y) } }
+    close()
+  }
+  drawPath(path, colour)
+}
+
+// ----------------------------------------------------------------------------------------------------- the sunshine
+
+/**
+ * The hours of sunshine of the days (the card's `.sund`): a column per day, its name (« Auj. » in the green of the hour), then
+ * a dot and its hours, golden for a day of sun, half-way, or grey.
+ */
+@Composable
+private fun SunDaysBlock(days: List<DetailsBoard.SunDay>, pal: BoardPalette) {
+  val sun = pal.iconRoles["vs"] ?: pal.yellow
+  Bloc("Soleil · heures par jour", "", pal) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      days.forEach { d ->
+        val col = when (d.tone) { 2 -> sun; 1 -> mixSrgb(pal.t3, sun, 0.55f); else -> pal.t3 }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+          Text(d.name, color = if (d.today) pal.accent else pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Box(Modifier.size(6.dp).background(col, CircleShape))
+            Text(d.text, color = col, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+          }
+        }
       }
     }
   }
