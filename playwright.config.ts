@@ -16,6 +16,8 @@ const DB_PORT = 15433;
 const SITE = `http://localhost:${SITE_PORT}`;
 const DATABASE_URL = `postgres://postgres@127.0.0.1:${DB_PORT}/postgres`;
 const VAPID = webpush.generateVAPIDKeys();
+// The codes sent by e-mail are written here, one JSON file a message (e2e/accounts.spec.ts reads them back).
+const OUTBOX = join(tmpdir(), 'vigie-e2e-outbox');
 const FCM_ACCOUNT = join(mkdtempSync(join(tmpdir(), 'vigie-e2e-')), 'fcm-service-account.json');
 writeFileSync(
 	FCM_ACCOUNT,
@@ -104,7 +106,14 @@ export default defineConfig({
 				// src/lib/server/signup.db.test.ts, not by making the end-to-end run wait for them.
 				VIGIE_SIGNUP: 'open',
 				VIGIE_MAX_ACCOUNTS: '100000',
-				VIGIE_SIGNUPS_PER_DAY: '100000'
+				VIGIE_SIGNUPS_PER_DAY: '100000',
+				// Sign-in by a code (into the outbox, nothing sent) and with Google (e2e/mock-push.mjs stands in for it).
+				// An address may open 3 accounts a day by them: the tests open fewer.
+				VIGIE_MAIL_FROM: 'Vigie <vigie@example.org>',
+				VIGIE_MAIL_OUTBOX: OUTBOX,
+				VIGIE_GOOGLE_CLIENT_ID: 'vigie-e2e.apps.googleusercontent.com',
+				VIGIE_GOOGLE_CLIENT_SECRET: 'e2e-secret',
+				VIGIE_GOOGLE_BASE_URL: `http://127.0.0.1:${PUSH_PORT}/google`
 			},
 			reuseExistingServer: !process.env.CI
 		}

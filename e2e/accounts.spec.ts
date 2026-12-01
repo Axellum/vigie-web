@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { createECDH, randomBytes, type ECDH } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import postgres from 'postgres';
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
 
@@ -39,6 +42,39 @@ async function authenticator(page: Page): Promise<void> {
 			automaticPresenceSimulation: true
 		}
 	});
+}
+
+// The codes sent by e-mail: written by the site into this folder (VIGIE_MAIL_OUTBOX of playwright.config.ts).
+const OUTBOX = join(tmpdir(), 'vigie-e2e-outbox');
+
+/** The code of the last message sent to this address, as the person reads it in the subject ("482 713 est…"). */
+async function codeSentTo(email: string): Promise<string> {
+	let code = '';
+	await expect
+		.poll(() => {
+			if (!existsSync(OUTBOX)) return '';
+			const messages = readdirSync(OUTBOX)
+				.filter((f) => f.endsWith('.json'))
+				.map(
+					(f) =>
+						JSON.parse(readFileSync(join(OUTBOX, f), 'utf-8')) as { to: string; at: string; subject: string }
+				)
+				.filter((m) => m.to === email)
+				.sort((a, b) => a.at.localeCompare(b.at));
+			code = messages.at(-1)?.subject.slice(0, 7).replace(' ', '') ?? '';
+			return code;
+		})
+		.toMatch(/^\d{6}$/);
+	return code;
+}
+
+/** Asks for a code on the sign-in page and types it; the page then goes where the site sends it. */
+async function signInByCode(page: Page, email: string): Promise<void> {
+	await page.goto('/login');
+	await page.getByLabel('Adresse e-mail').fill(email);
+	await page.getByRole('button', { name: 'Recevoir un code' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Votre code' })).toBeVisible();
+	await page.getByLabel('Code à 6 chiffres reçu par e-mail').fill(await codeSentTo(email));
 }
 
 async function createAccount(page: Page, name: string): Promise<void> {
@@ -683,21 +719,51 @@ test('a recovery invitation adds a passkey to an account; the last one cannot be
 	await other.close();
 });
 
-test('an open site lets anyone make an account with a passkey, and asks for recovery codes', async ({
+test('a code by e-mail opens an account, which offers a passkey and asks for recovery codes, and signs in again', async ({
 	page
 }) => {
 	await authenticator(page);
+	const email = `noor-${randomBytes(3).toString('hex')}@exemple.fr`;
 	const name = unique('Noor');
 	await page.goto('/login');
-	await page.getByRole('link', { name: 'Créer un compte' }).click();
-	await expect(page).toHaveURL(/\/join$/);
-	await expect(page.getByRole('heading', { level: 1, name: 'Créer votre compte' })).toBeVisible();
-	await expect(page.getByText('Une fois le compte créé, faites vos codes de secours')).toBeVisible();
-	await page.getByLabel('Votre nom dans Vigie').fill(name);
-	await page.getByRole('button', { name: 'Créer le compte avec une passkey' }).click();
-	await expect(page).toHaveURL(/\/account(#recovery)?$/);
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Se connecter ou créer un compte' })
+	).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Continuer avec Google' })).toBeVisible();
+	await expect(page.getByText('Pas encore de compte ? Il se crée tout seul la première fois.')).toBeVisible();
+	await page.getByLabel('Adresse e-mail').fill(email.toUpperCase());
+	await page.getByRole('button', { name: 'Recevoir un code' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Votre code' })).toBeVisible();
+	await expect(page.getByText(email)).toBeVisible();
+	const code = await codeSentTo(email);
+
+	// A wrong code says how many tries are left and is cleared, and the wait before another code goes on (the page is
+	// drawn anew after each answer); the right one, typed, is sent by itself.
+	const waitLeft = async () =>
+		Number((await page.locator('form.again').textContent())?.match(/dans (\d+) s/)?.[1] ?? Number.NaN);
+	await expect.poll(waitLeft).toBeLessThan(44);
+	const before = await waitLeft();
+	const field = page.getByLabel('Code à 6 chiffres reçu par e-mail');
+	await field.fill(code === '000000' ? '111111' : '000000');
+	await expect(page.getByText('Ce n’est pas le bon code. Essais restants : 4.')).toBeVisible();
+	await expect(field).toHaveValue('');
+	expect(await waitLeft()).toBeLessThanOrEqual(before);
+	await field.fill(code);
+
+	// A new account: the welcome, a name, a passkey offered.
+	await expect(page).toHaveURL(/\/account\?welcome$/);
+	await expect(page.getByRole('heading', { level: 1, name: 'Bienvenue sur Vigie' })).toBeVisible();
+	await expect(page.getByText('Votre compte est créé.')).toBeVisible();
+	await page.getByLabel('Comment vous appeler ?').fill(name);
+	await page.getByRole('button', { name: 'Enregistrer' }).click();
+	await expect(page.getByText('C’est noté.')).toBeVisible();
+	await page.getByRole('button', { name: 'Ajouter une passkey' }).click();
+	await expect(page).toHaveURL(/\/account$/);
 	await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+	await expect(page.locator('#email').getByText(email)).toBeVisible();
 	await expect(page.locator('.keys li')).toHaveCount(1);
+	// The account has an address to sign in with: its only passkey may go.
+	await expect(page.getByRole('button', { name: 'Retirer' })).toHaveCount(1);
 
 	// A new account has no recovery code, and the page says what that costs.
 	const recovery = page.locator('#recovery');
@@ -705,15 +771,89 @@ test('an open site lets anyone make an account with a passkey, and asks for reco
 	await recovery.getByRole('button', { name: 'Faire mes codes de secours' }).click();
 	await expect(recovery.getByText('ils ne seront plus affichés')).toBeVisible();
 	await expect(recovery.locator('.codes code')).toHaveCount(8);
-
-	// Shown once: after a reload only the count is left.
 	await page.reload();
 	await expect(recovery.locator('.codes code')).toHaveCount(0);
 	await expect(recovery.getByText('Codes de secours encore valables : 8 sur 8.')).toBeVisible();
 
-	// Someone signed in has no use for the form.
-	await page.goto('/join');
+	// Signed out, the same address finds the same account, with no welcome.
+	await page.getByRole('button', { name: 'Se déconnecter' }).click();
+	await signInByCode(page, email);
 	await expect(page).toHaveURL(/\/account$/);
+	await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+
+	// The old form of a name and a passkey alone leads to the sign-in page.
+	await page.getByRole('button', { name: 'Se déconnecter' }).click();
+	await page.goto('/join');
+	await expect(page).toHaveURL(/\/login$/);
+});
+
+test('continue with Google opens an account, finds it again, and meets the one of a code; a refusal is said', async ({
+	page
+}) => {
+	// Google's way back and the site's own redirects after it are redirects, which a route does not see: the header
+	// goes on every request of this test instead (this page loads no map tile, which it would make cross-origin).
+	await page.context().setExtraHTTPHeaders(PROXY);
+	const email = `leo-${randomBytes(3).toString('hex')}@gmail.com`;
+	const google = async (answer: 'Continuer' | 'Refuser') => {
+		await page.goto('/login');
+		await page.getByRole('link', { name: 'Continuer avec Google' }).click();
+		await expect(page.getByRole('heading', { name: 'Google (tests)' })).toBeVisible();
+		await page.getByLabel('Adresse du compte Google').fill(email);
+		await page.getByRole('button', { name: answer }).click();
+	};
+
+	await google('Refuser');
+	await expect(page).toHaveURL(/\/login\?error=cancelled$/);
+	await expect(page.getByText('Connexion avec Google annulée.')).toBeVisible();
+
+	await google('Continuer');
+	await expect(page).toHaveURL(/\/account\?welcome=google$/);
+	await expect(page.getByText('Votre compte est créé avec votre compte Google.')).toBeVisible();
+	await page.getByRole('link', { name: 'Plus tard' }).click();
+	await expect(page).toHaveURL(/\/account$/);
+	await expect(page.locator('#email').getByText(email)).toBeVisible();
+	await expect(page.getByText('Aucune passkey pour le moment')).toBeVisible();
+	// The cookie of the sign-in is gone; only the session is left.
+	expect(await cookieNames(page.context())).not.toContain('vigie-google');
+
+	const sql = postgres(DATABASE_URL, { max: 1 });
+	try {
+		const [user] = await sql`select id from users where email = ${email}`;
+		const [link] = await sql`select provider, user_id from identities where email = ${email}`;
+		expect(link).toMatchObject({ provider: 'google', user_id: user.id });
+	} finally {
+		await sql.end();
+	}
+
+	// Signed out: Google finds the account at once, and a code to the same address finds the same one.
+	await page.getByRole('button', { name: 'Se déconnecter' }).click();
+	await google('Continuer');
+	await expect(page).toHaveURL(/\/account$/);
+	const name = await page.getByRole('heading', { level: 1 }).textContent();
+	await page.getByRole('button', { name: 'Se déconnecter' }).click();
+	await signInByCode(page, email);
+	await expect(page).toHaveURL(/\/account$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(name ?? '');
+});
+
+test('an account opened by an invitation adds an address by a code, and its last passkey may then go', async ({
+	page
+}) => {
+	await authenticator(page);
+	const name = unique('Inès');
+	await createAccount(page, name);
+	const section = page.locator('#email');
+	await expect(section.getByText('Pas encore d’adresse')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Retirer' })).toHaveCount(0);
+	const email = `ines-${randomBytes(3).toString('hex')}@exemple.fr`;
+	await section.getByLabel('Adresse à ajouter').fill(email);
+	await section.getByRole('button', { name: 'Recevoir un code' }).click();
+	await expect(section.getByText(email)).toBeVisible();
+	await section.getByLabel('Code à 6 chiffres reçu par e-mail').fill(await codeSentTo(email));
+	await section.getByRole('button', { name: 'Valider l’adresse' }).click();
+	await expect(section.getByText('Adresse enregistrée.')).toBeVisible();
+	await expect(page.getByRole('main').getByText(email).first()).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Retirer' })).toHaveCount(1);
 });
 
 test('a recovery code adds a passkey to an account once, and a wrong one tells nothing', async ({
@@ -776,8 +916,12 @@ test('without an account: sign-in page, invalid invitation, links, and no cross-
 }) => {
 	await page.goto('/account');
 	await expect(page).toHaveURL(/\/login$/);
-	// This server is open: the page offers to create an account, and a way back for a lost passkey.
-	await expect(page.getByRole('link', { name: 'Créer un compte' })).toBeVisible();
+	// This server is open: the one door signs in or opens an account, and keeps a way back for a lost passkey.
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Se connecter ou créer un compte' })
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Recevoir un code' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Se connecter avec une passkey' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Utiliser un code de secours' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Compte', exact: true })).toBeVisible();
 
