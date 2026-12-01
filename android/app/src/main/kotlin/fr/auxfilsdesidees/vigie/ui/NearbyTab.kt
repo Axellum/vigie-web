@@ -21,8 +21,11 @@ import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.PlaceAsks
+import fr.auxfilsdesidees.vigie.data.PlaceParser
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.board.AreasListView
 import fr.auxfilsdesidees.vigie.ui.board.AroundBoardView
@@ -197,12 +200,15 @@ private fun SkiPage(
           val topAsk = NearbyReader.height(base, a, a.topM)
           val footAsk = a.footM?.takeIf { a.topM != null && it < a.topM }?.let { NearbyReader.height(base, a, it) }
           val avAsk = NearbyReader.avalanches(base, a)
+          // The snow on the ground from the foot to the top (Météo-France's model, once a day): read every hour.
+          val snowAsk = a.footM?.let { f -> a.topM?.takeIf { f in 0 until it }?.let { t -> PlaceAsks.snow(base, a, f, t) } }
           // F2: under the sentence of the area, to be told of its fresh snow.
           val link = LocalSpotAlerts.current
           LaunchedEffect(a.id, again) {
             nearby.ask(topAsk, age(15 * MIN), VigieParser::point)
             footAsk?.let { nearby.ask(it, age(15 * MIN), VigieParser::point) }
             nearby.ask(avAsk, age(30 * MIN), NearbyParser::bulletin)
+            snowAsk?.let { nearby.ask(it, age(60 * MIN), PlaceParser::snow) }
           }
           SkiBoardView(
             area = a,
@@ -215,6 +221,7 @@ private fun SkiPage(
             onBulletin = { url -> runCatching { uri.openUri(url) } },
             now = now,
             snowAlert = link?.let { snowButton(it, a) },
+            snow = snowAsk?.let { reads[it.first].of<SnowDepth>() },
           )
         }
 }

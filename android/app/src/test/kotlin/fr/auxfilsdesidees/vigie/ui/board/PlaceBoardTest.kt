@@ -44,7 +44,7 @@ class PlaceBoardTest {
   }
 
   @Test
-  fun `Normal? at Nîmes - close to the normals, the thermometer of December and yesterday at the station`() {
+  fun `the Normal page at Nîmes - close to the normals, the thermometer of December and yesterday at the station`() {
     val n = PlaceBoard.normal(normals, recent, point(), now, 330f)
     assertEquals(listOf(PlaceBoard.Answer("jauge", 11.1, false, "Proche des normales")), n.answers)
     assertNull(n.mostly)
@@ -103,10 +103,10 @@ class PlaceBoardTest {
   fun `the station's day is yesterday, the day before yesterday said so, an older one not shown`() {
     val older = recent.copy(day = recent.day!!.copy(date = "2026-11-29"))
     assertEquals("Avant-hier à Nimes-Courbessac", PlaceBoard.normal(normals, older, point(), now, 330f).measured!!.title)
-    assertNull(PlaceBoard.normal(normals, recent.copy(day = recent.day!!.copy(date = "2026-11-28")), point(), now, 330f).measured)
+    assertNull(PlaceBoard.normal(normals, recent.copy(day = recent.day.copy(date = "2026-11-28")), point(), now, 330f).measured)
     // In a narrow column the distance goes.
     assertEquals("", PlaceBoard.normal(normals, recent, point(), now, 300f).measured!!.note)
-    val doubt = recent.copy(day = recent.day!!.copy(doubtful = true, rainMm = 12.4))
+    val doubt = recent.copy(day = recent.day.copy(doubtful = true, rainMm = 12.4))
     val m = PlaceBoard.normal(normals, doubt, point(), now, 330f).measured!!
     assertEquals("12${nb}mm de pluie · vent moyen 8${nb}km/h", m.said)
     assertTrue(m.notes.endsWith("Des mesures en cours de vérification ne sont pas montrées."))
@@ -242,5 +242,43 @@ class PlaceBoardTest {
     assertEquals(22 * 3600L, sinceNoonUtc(1_796_083_200L + 10 * 3600))
     // Just past noon: at least a minute.
     assertEquals(60L, sinceNoonUtc(1_796_083_200L + 12 * 3600 + 5))
+  }
+
+  @Test
+  fun `Snow on the ground at the Brévent - from the top down on a 2 m scale, yesterday's model`() {
+    val s = PlaceParser.snow(fixture("place_snow_brevent.json"))!!
+    val b = PlaceBoard.snow(s, now, 3600)!!
+    assertEquals("hier", b.day)
+    assertEquals(200, b.scaleCm)
+    assertEquals(listOf("2${nb}514${nb}m", "2${nb}400${nb}m", "2${nb}100${nb}m", "1${nb}800${nb}m", "1${nb}500${nb}m", "1${nb}200${nb}m", "1${nb}053${nb}m"), b.rows.map { it.elevation })
+    assertEquals(listOf("1,37${nb}m", "1,19${nb}m", "97${nb}cm", "64${nb}cm", "46${nb}cm", "0${nb}cm", "0${nb}cm"), b.rows.map { it.words })
+    assertTrue(b.rows.none { it.measured })
+    assertEquals(
+      "Barres${nb}: modèle de Météo-France pour le massif Mont-Blanc, terrain plat (hier). Une barre pleine = 2${nb}m, un pointillé par mètre. " +
+        "Entre deux paliers de 300${nb}m, la hauteur est interpolée.",
+      b.notes,
+    )
+    assertEquals("neige au sol${nb}: Météo-France (modèle nivologique)", PlaceBoard.snowCredit(s))
+    assertNull(PlaceBoard.snowCredit(null))
+  }
+
+  @Test
+  fun `the station that measured takes its place among the heights, a deeper snow widens the scale, an older model says its day`() {
+    val station = """"station": {"name": "LE TOUR", "lat": 46.0, "lon": 6.95, "elevation_m": 1850, "distance_km": 9.1, "observed_utc": ${now - 6 * 3600}, "depth_cm": 70}"""
+    val s = PlaceParser.snow(fixture("place_snow_brevent.json").replace(""""station":null""", station))!!
+    val b = PlaceBoard.snow(s, now, 3600)!!
+    assertEquals(8, b.rows.size)
+    assertEquals(PlaceBoard.SnowRow("1${nb}850${nb}m", 70.0, "mesuré${nb}: 70${nb}cm", true), b.rows[3])
+    assertEquals("1${nb}800${nb}m", b.rows[4].elevation)
+    assertTrue(b.notes, b.notes.endsWith("En bleu${nb}: hauteur mesurée aujourd’hui 8${nb}h${nb}03 par le poste LE TOUR."))
+    // 3.1 m at the top: a full bar is the next whole metre.
+    val deep = PlaceParser.snow(fixture("place_snow_brevent.json").replace(""""depth_cm":137""", """"depth_cm":310"""))!!
+    val d = PlaceBoard.snow(deep, now, 3600)!!
+    assertEquals(400, d.scaleCm)
+    assertEquals("3,1${nb}m", d.rows.first().words)
+    assertTrue(d.notes, "Une barre pleine = 4${nb}m" in d.notes)
+    // The model of three days ago says its day.
+    val old = PlaceParser.snow(fixture("place_snow_brevent.json").replace("2026-11-30", "2026-11-28"))!!
+    assertEquals("28 nov.", PlaceBoard.snow(old, now, 3600)!!.day)
   }
 }
