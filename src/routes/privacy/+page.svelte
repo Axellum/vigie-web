@@ -76,6 +76,10 @@
 				faits et celle où chacun a servi. Les codes eux-mêmes ne vous sont montrés qu'une fois ; le site ne peut
 				pas les relire.
 			</li>
+			<li>
+				<b>Votre abonnement</b> : s'il y en a un (des jours ou des mois offerts, ou un code utilisé ; aucun paiement
+				n'est ouvert), l'offre, son état, son origine, ses dates (début, échéance, fin) et l'historique de ses changements.
+			</li>
 		</ul>
 		<p>
 			Pas d'adresse e-mail, pas de mot de passe, pas d'adresse IP dans la base. Aucune donnée n'est vendue, ni
@@ -155,6 +159,7 @@
 				Un code de secours : jusqu'à ce que vous en fassiez d'autres, ou 30 jours après son utilisation.
 			</li>
 			<li>La vérification d'une passkey en cours : 5 minutes.</li>
+			<li>L'abonnement et son historique : autant que le compte.</li>
 			<li>
 				Un appareil : jusqu'à ce que vous le retiriez, que son navigateur s'en désabonne, ou après 5 envois
 				échoués de suite.
@@ -253,6 +258,10 @@
 				and the date each was used. The codes themselves are shown to you once; the site cannot read them
 				back.
 			</li>
+			<li>
+				<b>Your subscription</b>: if there is one (days or months given, or a code used; no payment is open),
+				its plan, status, origin, dates (start, due date, end) and the history of its changes.
+			</li>
 		</ul>
 		<p>
 			No e-mail address, no password, no IP address in the database. No data is sold, shared, or used for
@@ -328,6 +337,7 @@
 			<li>An invitation: 30 days after it expired.</li>
 			<li>A recovery code: until you make new ones, or 30 days after it was used.</li>
 			<li>The check of a passkey in progress: 5 minutes.</li>
+			<li>The subscription and its history: as long as the account.</li>
 			<li>
 				A device: until you remove it, its browser unsubscribes it, or after 5 failed sendings in a row.
 			</li>

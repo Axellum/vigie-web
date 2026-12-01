@@ -7,6 +7,7 @@ export { cleanName } from '#lib/names.js';
 import type { Sql } from './db';
 import { listPages } from './pages';
 import { listPlaces } from './savedPlaces';
+import { exportSubscriptions } from './subscriptions';
 import { listZones } from './zones';
 
 export const SESSION_COOKIE = 'vigie-session';
@@ -138,17 +139,20 @@ export async function exportUser(sql: Sql, userId: string): Promise<Record<strin
 			select e.kind, coalesce(z.name, r.target_name) as zone, e.event_utc, e.event_end_utc, e.amount, e.source,
 				e.read_utc, e.max_mm_h, e.told_at, e.outcome
 			from alert_events e join alert_rules r on r.id = e.rule_id left join zones z on z.id = r.zone_id
-			where e.user_id = ${userId} order by e.told_at`
+			where e.user_id = ${userId} order by e.told_at`,
+		...(await exportSubscriptions(sql, userId))
 	};
 }
 
-/** Deletes a person and everything attached to them (passkeys, sessions, invitations, challenges). */
+/** Deletes a person and everything attached to them (passkeys, sessions, invitations, challenges, subscriptions and their
+ *  history). A payment a provider reported stays without the person (migration 015). */
 export async function deleteUser(sql: Sql, userId: string): Promise<void> {
 	await sql`delete from users where id = ${userId}`;
 }
 
-/** Removes what has expired (the history of the zones after 30 days), the accounts unused for two years, and the
- *  devices of the app silent for 60 days, with their places (appDevices.ts). */
+/** Removes what has expired (the history of the zones after 30 days), the accounts unused for two years, the
+ *  devices of the app silent for 60 days, with their places (appDevices.ts), and the codes of the subscriptions over
+ *  for 90 days. */
 export async function cleanUp(sql: Sql): Promise<void> {
 	await sql`delete from app_devices where seen_at < now() - interval '60 days'`;
 	await sql`delete from sessions where expires_at < now()`;
@@ -157,5 +161,8 @@ export async function cleanUp(sql: Sql): Promise<void> {
 	await sql`delete from recovery_codes where used_at < now() - interval '30 days'`;
 	await sql`delete from tv_pairing where expires_at < now()`;
 	await sql`delete from app_link_codes where expires_at < now()`;
+	await sql`
+		delete from access_codes
+		where expires_at < now() - interval '90 days' or revoked_at < now() - interval '90 days'`;
 	await sql`delete from users where last_seen_at < now() - interval '2 years'`;
 }
