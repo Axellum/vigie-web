@@ -25,6 +25,8 @@ COPY --from=build /app/scripts/invite.mjs ./scripts/invite.mjs
 # The rain soon on a zone, until the app sets it itself: podman exec vigie-web node scripts/rain-alerts.mjs --list.
 COPY --from=build /app/scripts/rain-alerts.mjs ./scripts/rain-alerts.mjs
 COPY --from=build /app/scripts/subscription.mjs ./scripts/subscription.mjs
+# How many phones use the Android app, a day: podman exec vigie-web node scripts/usage.mjs.
+COPY --from=build /app/scripts/usage.mjs ./scripts/usage.mjs
 USER node
 EXPOSE 3000
 CMD ["node", "build"]

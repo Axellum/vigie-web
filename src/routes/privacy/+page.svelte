@@ -168,6 +168,14 @@
 			lieux quand Google dit que l'appli n'y est plus, après 5 envois échoués de suite, ou après 60 jours sans
 			que l'appli se manifeste.
 		</p>
+		<p id="compteur">
+			Une fois par jour, l'appli et ses widgets disent bonjour au site, chacun de son côté, avec trois choses
+			seulement : « Android », la version de l'appli, et « appli » ou « widget ». Le site ajoute un au compte
+			de ce jour et ne garde rien d'autre : ni jeton, ni secret, ni adresse IP, rien qui distingue un
+			téléphone d'un autre. Ce compte dit combien de téléphones ont ouvert Vigie ce jour-là, pas lesquels ; il
+			est gardé tant que le site existe. Contre les abus, l'adresse IP compte les bonjours en mémoire pendant
+			une heure, puis elle est oubliée.
+		</p>
 		<h2>Combien de temps</h2>
 		<ul>
 			<li>Le compte : jusqu'à ce que vous le supprimiez, ou deux ans sans aucune utilisation.</li>
@@ -371,6 +379,13 @@
 			Turning every bell off erases all this at once. Otherwise the phone is forgotten with its places when
 			Google says the app is no longer there, after 5 failed sendings in a row, or after 60 days without a
 			sign from the app.
+		</p>
+		<p id="count">
+			Once a day, the app and its widgets each say hello to the site with three things only: "Android", the
+			app's version, and "app" or "widget". The site adds one to that day's count and keeps nothing else: no
+			token, no secret, no IP address, nothing that tells one phone from another. The count says how many
+			phones opened Vigie that day, not which ones; it is kept as long as the site runs. Against abuse, the IP
+			address counts the hellos in memory for an hour, then it is forgotten.
 		</p>
 		<h2>For how long</h2>
 		<ul>

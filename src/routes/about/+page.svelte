@@ -32,11 +32,14 @@
 		</p>
 		<h2>Vie privée</h2>
 		<p>
-			Pas d'inscription obligatoire, pas de publicité, pas de mesure d'audience, aucun script ni police d'un
-			tiers. Le seul cookie retient la langue choisie ; le thème est gardé dans votre navigateur. Le fond de
-			carte est chargé depuis OpenFreeMap, et le relief, la photo aérienne et les plages de la France depuis
-			l'IGN : ils reçoivent donc votre adresse IP comme tout site que vous visitez (les calques de l'IGN
-			s'éteignent dans la famille « Carte »).
+			Pas d'inscription obligatoire, pas de publicité, pas de mesure d'audience sur le site, aucun script ni
+			police d'un tiers. Le seul cookie retient la langue choisie ; le thème est gardé dans votre navigateur.
+			Le fond de carte est chargé depuis OpenFreeMap, et le relief, la photo aérienne et les plages de la
+			France depuis l'IGN : ils reçoivent donc votre adresse IP comme tout site que vous visitez (les calques
+			de l'IGN s'éteignent dans la famille « Carte »). L'appli Android, elle, compte seulement combien de
+			téléphones l'ouvrent chaque jour, sans savoir lesquels (voir <a href="/privacy#compteur"
+				>Confidentialité</a
+			>).
 		</p>
 		{#if data.accounts}
 			<p>
@@ -81,10 +84,12 @@
 		</p>
 		<h2>Privacy</h2>
 		<p>
-			No sign-up needed, no advertising, no audience measurement, no third-party script or font. The only
-			cookie keeps the language you chose; the theme is kept in your browser. The base map is loaded from
-			OpenFreeMap, and the relief, aerial photo and beaches of France from the IGN: they therefore receive
-			your IP address like any site you visit (the IGN's layers can be turned off in the "Map" family).
+			No sign-up needed, no advertising, no audience measurement on the site, no third-party script or font.
+			The only cookie keeps the language you chose; the theme is kept in your browser. The base map is loaded
+			from OpenFreeMap, and the relief, aerial photo and beaches of France from the IGN: they therefore
+			receive your IP address like any site you visit (the IGN's layers can be turned off in the "Map"
+			family). The Android app only counts how many phones open it each day, without knowing which (see
+			<a href="/privacy#count">Privacy</a>).
 		</p>
 		{#if data.accounts}
 			<p>
