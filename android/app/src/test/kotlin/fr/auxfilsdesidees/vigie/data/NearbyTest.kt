@@ -95,6 +95,19 @@ class NearbyTest {
   }
 
   @Test
+  fun `the bounds of an EAWS bulletin are strings of digits, the treeline has no height`() {
+    // As the API gives a bulletin of the Euregio (Tyrol) and the card reads it (`boundText`).
+    val eaws =
+      """{"status":"active","covered_by":"euregio_avalanche","bulletins":[{"max_danger_level":3,"regions":[{"name":"Glockturm Group"}],
+        "danger_ratings":[{"main_value":"moderate","level":2,"valid_time_period":"all_day","elevation":{"lower_bound":null,"upper_bound":"2600"}},
+        {"main_value":"considerable","level":3,"valid_time_period":"all_day","elevation":{"lower_bound":"2600","upper_bound":null}},
+        {"main_value":"low","level":1,"valid_time_period":"all_day","elevation":{"lower_bound":null,"upper_bound":"treeline"}}],
+        "avalanche_problems":[]}]}"""
+    val b = NearbyParser.bulletin(eaws)!!
+    assertEquals(listOf(DangerBand(2, null, 2600), DangerBand(3, 2600, null), DangerBand(1, null, null)), b.bands)
+  }
+
+  @Test
   fun `the tide says the next waters, the bathing water is the nearest site within a kilometre`() {
     val t = NearbyParser.tide("""{"now":{"time_utc":1,"height_m":0.2,"trend":"rising","next_high":{"time_utc":5000,"kind":"high","height_m":2.0},"next_low":{"time_utc":9000,"kind":"low","height_m":-2.0}},"coefficients_estimated":[{"brest_high_water_utc":4000,"value":85}]}""")!!
     assertEquals(true, t.rising)
