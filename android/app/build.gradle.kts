@@ -119,6 +119,9 @@ android {
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+    // java.time (and the other Java 8+ APIs) on Android 7, which lacks them: the app runs from minSdk 24 and its code reads
+    // days and hours with java.time. Without it, a phone under Android 7 stops at the first such call.
+    isCoreLibraryDesugaringEnabled = true
   }
   buildFeatures {
     compose = true
@@ -145,6 +148,9 @@ dependencies {
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
   androidTestImplementation(composeBom)
+
+  // The Java 8+ APIs for Android 7 (compileOptions above).
+  coreLibraryDesugaring(libs.desugar.jdk.libs)
 
   // Core Android dependencies
   implementation(libs.androidx.core.ktx)
