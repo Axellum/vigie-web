@@ -18,6 +18,7 @@ import gustHailAlerts from './migrations/013_gust_hail_alerts.sql?raw';
 import auroraAlerts from './migrations/014_aurora_alerts.sql?raw';
 import subscriptions from './migrations/015_subscriptions.sql?raw';
 import emailSignIn from './migrations/016_email_sign_in.sql?raw';
+import appUsage from './migrations/017_app_usage.sql?raw';
 
 const MIGRATIONS = [
 	{ id: '001_accounts', sql: accounts },
@@ -35,7 +36,8 @@ const MIGRATIONS = [
 	{ id: '013_gust_hail_alerts', sql: gustHailAlerts },
 	{ id: '014_aurora_alerts', sql: auroraAlerts },
 	{ id: '015_subscriptions', sql: subscriptions },
-	{ id: '016_email_sign_in', sql: emailSignIn }
+	{ id: '016_email_sign_in', sql: emailSignIn },
+	{ id: '017_app_usage', sql: appUsage }
 ];
 
 export type Sql = postgres.Sql;
