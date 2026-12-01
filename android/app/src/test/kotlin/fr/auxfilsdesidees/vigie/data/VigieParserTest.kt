@@ -346,6 +346,43 @@ class VigieParserTest {
   }
 
   @Test
+  fun `point reads the rain and the sky of each hour up to the days, the storms and the rain of each quarter hour`() {
+    val p =
+      VigieParser.point(
+        """
+        {"server_utc": 1796126400,
+         "hourly": [{"time_utc": 1796126400, "temp_c": 9, "cloud_low_pct": 80, "cloud_mid_pct": 20, "cloud_high_pct": null, "shortwave_wm2": 112}],
+         "short_term": {"interval_minutes": 15, "steps": [{"time_utc": 1796126400, "wind_gust_kmh": 40, "precipitation": "rain", "rain_mm": 0.3},
+                                                          {"time_utc": 1796127300, "precipitation": "none"}]},
+         "rain_hourly": {"start_utc": 1796126400, "interval_minutes": 60, "mm_per_step": [0.4, 0, null]},
+         "sky_hourly": {"start_utc": 1796126400, "cloud_low_pct": [80, null], "cloud_mid_pct": [20, 0], "cloud_high_pct": [0, 0],
+                        "shortwave_wm2": [112, 0]},
+         "storms": {"run_utc": 1796115600, "hours": [{"to_utc": 1796130000, "lightning_per_100km2": 1.4, "level": "likely"},
+                                                     {"to_utc": 1796133600, "level": "none"}]}}
+        """
+      )
+    val h = p.hours.single()
+    assertEquals(80.0, h.cloudLowPct!!, 0.0)
+    assertEquals(20.0, h.cloudMidPct!!, 0.0)
+    assertNull(h.cloudHighPct)
+    assertEquals(112.0, h.shortwaveWm2!!, 0.0)
+    assertEquals(0.3, p.shortTerm!!.steps[0].rainMm!!, 0.0)
+    assertNull(p.shortTerm.steps[1].rainMm)
+    // An hour no source gives stays unknown, never dry.
+    assertEquals(RainHourly(1796126400L, 60, listOf(0.4, 0.0, null)), p.rainHourly)
+    val sky = p.skyHourly!!
+    assertEquals(60, sky.intervalMinutes)
+    assertEquals(listOf(80.0, null), sky.cloudLowPct)
+    assertEquals(listOf(112.0, 0.0), sky.shortwaveWm2)
+    // An hour without its number of strikes is left out.
+    assertEquals(listOf(StormHour(1796130000L, 1.4, "likely")), p.storms)
+    val bare = VigieParser.point("""{"server_utc": 10}""")
+    assertNull(bare.rainHourly)
+    assertNull(bare.skyHourly)
+    assertNull(bare.storms)
+  }
+
+  @Test
   fun `a day reads its hours of sunshine, absent when the API does not give them`() {
     val p =
       VigieParser.point(

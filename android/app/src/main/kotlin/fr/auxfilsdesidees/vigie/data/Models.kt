@@ -213,7 +213,35 @@ data class PointNow(
   val marine: Marine? = null,
   /** `coordinates.elevation_m`: the height the weather is read at, asked with `elevation=` (the Pistes tab) or the model's. */
   val elevationM: Double? = null,
+  /** `rain_hourly`: the rain of each hour up to the 14 days of `daily`; null when the API does not serve it. */
+  val rainHourly: RainHourly? = null,
+  /** `sky_hourly`: the clouds by level and the light of each hour up to the 14 days; null when the API does not serve it. */
+  val skyHourly: SkyHourly? = null,
+  /** `storms.hours`: the lightning AROME forecasts around the place (France); null without the block, empty without hours. */
+  val storms: List<StormHour>? = null,
 )
+
+/**
+ * `rain_hourly` of `/v1/point` (`compact=false`): the rain in mm of each step of [intervalMinutes] from [startUtc], the hour
+ * under way; null an hour no source gives (never 0).
+ */
+data class RainHourly(val startUtc: Long, val intervalMinutes: Int, val mmPerStep: List<Double?>)
+
+/**
+ * `sky_hourly` of `/v1/point` (`compact=false`): for each step of [intervalMinutes] from [startUtc], the cloud cover of each
+ * level in % (the forecast at its start) and the mean solar radiation over it in W/m²; null a value no source gives.
+ */
+data class SkyHourly(
+  val startUtc: Long,
+  val intervalMinutes: Int,
+  val cloudLowPct: List<Double?>,
+  val cloudMidPct: List<Double?>,
+  val cloudHighPct: List<Double?>,
+  val shortwaveWm2: List<Double?>,
+)
+
+/** One hour of `storms.hours`, ending at [toUtc]: AROME's lightning per 100 km² and its level (`none`, `possible`, `likely`, `strong`). */
+data class StormHour(val toUtc: Long, val lightningPer100km2: Double, val level: String)
 
 /**
  * `marine` of `/v1/point`: the waves, the swell, the current and the water at the sea cell nearest to the point. The
@@ -295,8 +323,14 @@ data class ShortTerm(
   val attribution: String? = null,
 )
 
-/** One step of AROME-PI: its strongest gust and its precipitation (`none`, `rain`, `snow`, `drizzle`, `freezing`…). */
-data class ShortStep(val timeUtc: Long, val gustKmh: Double?, val precipitation: String?)
+/** One step of AROME-PI: its strongest gust, its precipitation (`none`, `rain`, `snow`, `drizzle`, `freezing`…) and its rain. */
+data class ShortStep(
+  val timeUtc: Long,
+  val gustKmh: Double?,
+  val precipitation: String?,
+  /** Its rain in mm (`rain_mm`, the mean of AROME-PI over a few km around the place); null from an API before the amounts. */
+  val rainMm: Double? = null,
+)
 
 /**
  * The parts of `/v1/point` the home page reads for the season: avalanches (`avalanche`), drought (`drought`, VigiEau) and
@@ -329,6 +363,12 @@ data class HourWeather(
   val feelsLikeC: Double? = null,
   /** The height of the 0 °C isotherm in m (`freezing_level_m`), where the model gives it. */
   val freezingLevelM: Double? = null,
+  /** The cloud cover of each level in % (`cloud_low_pct`, `cloud_mid_pct`, `cloud_high_pct`), where the model gives it. */
+  val cloudLowPct: Double? = null,
+  val cloudMidPct: Double? = null,
+  val cloudHighPct: Double? = null,
+  /** The mean solar radiation in W/m² over the hour that ends at [timeUtc] (`shortwave_wm2`, Open-Meteo's rule). */
+  val shortwaveWm2: Double? = null,
 )
 
 /** One spot of `/v1/activities/overview` with its verdicts for the next 24 hours. */
