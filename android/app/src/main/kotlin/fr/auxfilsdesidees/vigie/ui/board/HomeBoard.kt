@@ -21,7 +21,7 @@ import kotlin.math.sqrt
  * the card's French ones.
  */
 object HomeBoard {
-  private const val NBSP = ' '
+  private const val NBSP = '\u00A0'
 
   // ------------------------------------------------------------------------------------------------------- numbers, clock
 

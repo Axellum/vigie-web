@@ -16,7 +16,7 @@ import kotlin.math.sqrt
  * only draws. The words are the card's French ones. One column on a phone, two on a wide page ([wide]) as the card.
  */
 object DetailsBoard {
-  private const val NBSP = ' '
+  private const val NBSP = '\u00A0'
 
   /** Is the point read by Météo-France? The card's `inFrance`, without the climate normals the app does not read. */
   fun inFrance(p: PointNow): Boolean = p.provider?.startsWith("Météo-France") == true

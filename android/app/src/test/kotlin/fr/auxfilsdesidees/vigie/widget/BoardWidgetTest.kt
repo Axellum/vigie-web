@@ -23,7 +23,7 @@ import org.junit.Test
  * in Bordeaux (UTC+1), rain within forty minutes.
  */
 class BoardWidgetTest {
-  private val nb = ' '
+  private val nb = '\u00A0'
   private val midnight = 1_795_737_600L // 27/11/2026 at 0 h UTC
   private val server = midnight + 14 * 3600 + 10 * 60
   private val bordeaux = Place("Bordeaux", 44.84, -0.58)

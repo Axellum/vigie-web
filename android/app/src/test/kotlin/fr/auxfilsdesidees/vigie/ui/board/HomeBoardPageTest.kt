@@ -22,7 +22,7 @@ import org.junit.Test
  * and the moon are the card's own functions run on the same date (node, 2026-12-01).
  */
 class HomeBoardPageTest {
-  private val nb = ' '
+  private val nb = '\u00A0'
   private val midnight = 1_795_737_600L // 27/11/2026 at 0 h UTC
   private val now = midnight + 11 * 3600 + 20 * 60
   private val hour = midnight + 11 * 3600

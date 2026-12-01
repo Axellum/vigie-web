@@ -12,7 +12,7 @@ import org.junit.Test
  * The `rain_nowcast` block has the shape `/v1/point?compact=false` served on 22/11/2026 (Lorient, Sydney).
  */
 class RainHourTest {
-  private val nb = ' '
+  private val nb = '\u00A0'
   private val server = 1795373156L
 
   private fun point(steps: String?, provider: String = "Météo-France (AROME, ARPEGE)"): fr.auxfilsdesidees.vigie.data.PointNow {
