@@ -137,6 +137,40 @@ codes de secours, montré une fois, gardé sous forme d'empreinte, chacun ne ser
 un en une invitation de 30 minutes qui ajoute une passkey à son compte). Avant d'ouvrir l'inscription au public, relisez
 les mentions légales de `/about` (éditeur, contact, hébergeur).
 
+### Abonnements
+
+Les comptes portent un modèle d'abonnement, prêt avant tout paiement (`src/lib/server/subscriptions.ts`, migration
+`015_subscriptions`). Un compte sans abonnement en cours est sur l'offre `free` ; un abonnement donne une offre jusqu'à
+son échéance. Les offres et leurs limites (`places`, `beaches`, `ski_areas`, et les modules qu'une offre ouvre) sont des
+lignes de la base, changées avec le script ci-dessous, pas dans le code. Aucun prestataire de paiement n'est branché :
+les prix sont vides, et `src/lib/server/billing.ts` contient les règles que suivra le webhook d'un prestataire (testées
+avec un faux prestataire).
+
+| Variable            | Par défaut | Sens                                                                                                                        |
+| ------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `VIGIE_PLAN_LIMITS` | –          | `on` applique les limites des offres ; toute autre valeur (ou rien) les montre seulement, et chaque compte peut tout faire. |
+
+La personne qui tient le site donne des jours ou des mois d'une offre, retire des jours, met fin à ce qui a été donné, et
+fait des codes qu'une personne utilise, dans le conteneur du site :
+
+```
+podman exec vigie-web node scripts/subscription.mjs --plans                       # offres et limites
+podman exec vigie-web node scripts/subscription.mjs --set-plan free places=1 beaches=2 ski_areas=2
+podman exec vigie-web node scripts/subscription.mjs --list                        # comptes et leur offre
+podman exec vigie-web node scripts/subscription.mjs --give <id> 3m "un cadeau"    # 15d, 3m ou 1y
+podman exec vigie-web node scripts/subscription.mjs --shorten <id> 10d
+podman exec vigie-web node scripts/subscription.mjs --end <id>
+podman exec vigie-web node scripts/subscription.mjs --show <id>                   # l'historique
+podman exec vigie-web node scripts/subscription.mjs --code 30d --uses 10 "testeurs" # montré une fois
+podman exec vigie-web node scripts/subscription.mjs --codes
+podman exec vigie-web node scripts/subscription.mjs --revoke-code <id du code>
+```
+
+Les jours donnés s'ajoutent à partir de l'échéance (à partir de maintenant quand elle est passée). Toutes les 6 heures,
+avec le ménage, un abonnement dont l'échéance est passée sans renouvellement expire ; un abonnement qui devait se
+renouveler et dont le prestataire n'a rien dit un jour après l'échéance attend 7 jours en retard de paiement, puis
+expire. Un abonnement payé chez un prestataire appartient au prestataire : le script le lit et ne le change jamais.
+
 ## Notifications
 
 Avec les comptes, le site compare les zones des comptes avec les alertes en vigueur toutes les `VIGIE_MATCH_INTERVAL_S`

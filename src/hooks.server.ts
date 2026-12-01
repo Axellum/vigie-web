@@ -12,6 +12,7 @@ import { cleanUp } from '#lib/server/accounts.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
 import { matchAndNotify } from '#lib/server/notify.js';
 import { pushEnabled } from '#lib/server/push.js';
+import { settleSubscriptions } from '#lib/server/subscriptions.js';
 import { auroraAlertsInterval, runAuroraAlerts } from '#lib/server/auroraAlerts.js';
 import { gustAlertsInterval, runGustAlerts } from '#lib/server/gustAlerts.js';
 import { rainInterval, runRainAlerts } from '#lib/server/rainAlerts.js';
@@ -29,13 +30,19 @@ function matchInterval(): number {
 	return (Number.isFinite(s) && s >= 5 ? s : 120) * 1000;
 }
 
-// With accounts, the database is migrated at start, and what has expired is removed every 6 hours. A database
-// that does not answer does not stop the public site: the account pages fail until it answers.
+// With accounts, the database is migrated at start, and every 6 hours what has expired is removed and the subscriptions
+// whose due date passed are settled (subscriptions.ts). A database that does not answer does not stop the public site:
+// the account pages fail until it answers.
 export const init: ServerInit = async () => {
 	if (!accountsEnabled()) return;
 	const run = () =>
 		db()
-			.then(cleanUp)
+			.then(async (sql) => {
+				await cleanUp(sql);
+				const settled = await settleSubscriptions(sql);
+				const changed = settled.expired + settled.overdue + settled.graceOver;
+				if (changed) console.log(`subscriptions: ${changed} settled (${JSON.stringify(settled)})`);
+			})
 			.catch((e) => console.error(`accounts: database not ready (${(e as Error).message})`));
 	await run();
 	setInterval(run, CLEAN_UP_MS).unref();

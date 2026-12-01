@@ -33,6 +33,7 @@ export const variables = defineEnvVars({
 	VIGIE_SIGNUP: { schema: (input) => input },
 	VIGIE_MAX_ACCOUNTS: { schema: (input) => input },
 	VIGIE_SIGNUPS_PER_DAY: { schema: (input) => input },
+	VIGIE_PLAN_LIMITS: { schema: (input) => input },
 	VIGIE_MAX_APP_DEVICES: { schema: (input) => input },
 	VIGIE_BASEMAP: { schema: (input) => input }
 });

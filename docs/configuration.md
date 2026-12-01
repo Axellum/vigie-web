@@ -127,6 +127,39 @@ A person who loses every passkey has no e-mail to fall back on: the account page
 shown once, kept as a fingerprint, each working once (`/recover` turns one into a 30-minute invitation that adds a
 passkey to its account). Before opening sign-up to the public, read the legal notice of `/about` again (publisher, contact, host).
 
+### Subscriptions
+
+The accounts carry a subscription model, ready before any payment (`src/lib/server/subscriptions.ts`, migration
+`015_subscriptions`). An account without a live subscription is on the plan `free`; a subscription gives a plan until
+its due date. The plans and their limits (`places`, `beaches`, `ski_areas`, and the modules a plan opens) are rows of
+the database, changed with the script below, not in the code. No payment provider is wired: the prices are empty, and
+`src/lib/server/billing.ts` holds the rules a provider's webhook will follow (tested with a fake provider).
+
+| Variable            | Default | Meaning                                                                                                         |
+| ------------------- | ------- | --------------------------------------------------------------------------------------------------------------- |
+| `VIGIE_PLAN_LIMITS` | –       | `on` applies the limits of the plans; anything else (or nothing) shows them only, and every account may do all. |
+
+The person who runs the site gives days or months of a plan, takes days off, ends what was given, and makes codes that
+a person redeems, in the site's container:
+
+```
+podman exec vigie-web node scripts/subscription.mjs --plans                       # plans and limits
+podman exec vigie-web node scripts/subscription.mjs --set-plan free places=1 beaches=2 ski_areas=2
+podman exec vigie-web node scripts/subscription.mjs --list                        # accounts and their plan
+podman exec vigie-web node scripts/subscription.mjs --give <id> 3m "a gift"       # 15d, 3m or 1y
+podman exec vigie-web node scripts/subscription.mjs --shorten <id> 10d
+podman exec vigie-web node scripts/subscription.mjs --end <id>
+podman exec vigie-web node scripts/subscription.mjs --show <id>                   # the history
+podman exec vigie-web node scripts/subscription.mjs --code 30d --uses 10 "testers" # printed once
+podman exec vigie-web node scripts/subscription.mjs --codes
+podman exec vigie-web node scripts/subscription.mjs --revoke-code <code id>
+```
+
+Days given are added from the due date (from now when it has passed). Every 6 hours, with the cleaning, a subscription
+whose due date passed without renewal expires; one that should renew and was not reported a day after its due date waits
+7 days as past due, then expires. A subscription paid through a provider is the provider's: the script reads it and
+never changes it.
+
 ## Notifications
 
 With accounts, the site compares the zones of the accounts with the alerts in force every
