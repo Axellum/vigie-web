@@ -1,7 +1,7 @@
 <script lang="ts">
 	// One country's travel advice: each ministry's advice side by side, in its words and language, with the date it
 	// published it and the time Vigie read it; whether the ministries disagree (Vigie's comparison); the versions the API
-	// archived; and the ECDC's publications that name the country.
+	// archived; and the ECDC's publications and the CDC's travel notices that name the country, each agency apart.
 	import Credits from '#lib/components/Credits.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import Time from '#lib/components/Time.svelte';
@@ -9,8 +9,11 @@
 	import { communesNear, highestOf, islandParts, sargassumColour, sargassumText } from '#lib/sargassum.js';
 	import { countryName, t } from '#lib/i18n.js';
 	import {
+		healthCredits,
+		healthGroups,
+		healthItemNote,
+		healthText,
 		inLanguage,
-		kindLabel,
 		languageName,
 		mapLevel,
 		statusLabel,
@@ -246,24 +249,29 @@
 		{#if health}
 			<section class="block">
 				<h2>{travel(lang, 'health')}</h2>
-				<h3 class="sub">{travel(lang, 'healthCountry')}</h3>
+				{#each healthGroups(health) as group (group.id)}
+					<h3 class="sub">{healthText(lang, 'healthCountry', group)}</h3>
+					{#if group.items.length}
+						<ul class="plain">
+							{#each group.items as item (item.url)}
+								{@const note = healthItemNote(lang, item)}
+								<li>
+									<a href={item.url} rel="noopener" lang="en">{item.title}</a>
+									<span class="muted small"
+										>{note.text}{#if note.english}<span lang="en">{note.english}</span>{/if}</span
+									>
+									{#if item.summary.length}
+										<p class="small" lang="en">{item.summary.map((b) => b.text).join(' ')}</p>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{:else if healthText(lang, 'healthNone', group)}
+						<p class="small">{healthText(lang, 'healthNone', group)}</p>
+					{/if}
+				{/each}
 				{#if health.items.length}
-					<ul class="plain">
-						{#each health.items as item (item.url)}
-							<li>
-								<a href={item.url} rel="noopener" lang="en">{item.title}</a>
-								<span class="muted small"
-									>· {travelDate(lang, item.published)} · {kindLabel(lang, item.kind)}</span
-								>
-								{#if item.summary.length}
-									<p class="small" lang="en">{item.summary.map((b) => b.text).join(' ')}</p>
-								{/if}
-							</li>
-						{/each}
-					</ul>
 					<p class="muted small">{travel(lang, 'healthMatched')}</p>
-				{:else}
-					<p class="small">{travel(lang, 'healthNone')}</p>
 				{/if}
 				{#if linked.length}
 					<p class="small">{travel(lang, 'healthAlso')}</p>
@@ -283,7 +291,7 @@
 	{/if}
 
 	<p class="small"><a href="/travel">{travel(lang, 'allTravel')}</a></p>
-	<Credits {lang} credits={[detail?.attribution, health?.attribution, sargassum?.attribution]} />
+	<Credits {lang} credits={[detail?.attribution, ...healthCredits(health), sargassum?.attribution]} />
 </div>
 
 <style>

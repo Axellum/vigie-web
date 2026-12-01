@@ -32,6 +32,9 @@ export const CREDITS_FR: Record<string, string> = {
 	// glofas
 	'River discharge: Global Flood Awareness System (GloFAS)':
 		'Débit des rivières : Global Flood Awareness System (GloFAS)',
+	// health_cdc
+	"Source: U.S. Centers for Disease Control and Prevention (CDC), Travel Health Notices, https://wwwnc.cdc.gov/travel/notices (title, level, date and link only, as published; the notices are on the CDC's website at no charge). Use of this material does not imply endorsement by the CDC, HHS or the U.S. Government; the countries a title names are matched by Vigie":
+		'Source : Centers for Disease Control and Prevention des États-Unis (CDC), Travel Health Notices, https://wwwnc.cdc.gov/travel/notices (titre, niveau, date et lien seulement, tels que publiés ; les avis sont sur le site du CDC, sans frais). L’usage de ces contenus ne signifie pas que le CDC, le HHS ou le gouvernement des États-Unis les approuvent ; les pays que nomme un titre sont repérés par Vigie',
 	// health_ecdc
 	'Source: European Centre for Disease Prevention and Control (ECDC), https://www.ecdc.europa.eu. Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); the countries an item names are matched by Vigie':
 		'Source : Centre européen de prévention et de contrôle des maladies (ECDC), https://www.ecdc.europa.eu. Sous licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) ; les pays que nomme chaque article sont retrouvés par Vigie',
