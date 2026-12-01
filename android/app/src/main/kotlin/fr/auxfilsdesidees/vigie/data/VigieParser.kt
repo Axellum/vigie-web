@@ -52,6 +52,10 @@ object VigieParser {
           cloudCoverPct = h["cloud_cover_pct"].dbl(),
           feelsLikeC = h["feels_like_c"].dbl(),
           freezingLevelM = h["freezing_level_m"].dbl(),
+          cloudLowPct = h["cloud_low_pct"].dbl(),
+          cloudMidPct = h["cloud_mid_pct"].dbl(),
+          cloudHighPct = h["cloud_high_pct"].dbl(),
+          shortwaveWm2 = h["shortwave_wm2"].dbl(),
         )
       }
     // A step without a number makes the whole hour unread rather than dry: nothing is claimed without data.
@@ -81,7 +85,7 @@ object VigieParser {
           intervalMinutes = st["interval_minutes"].int()?.takeIf { it > 0 } ?: 15,
           steps =
             st["steps"].arr().mapNotNull { it.objOrNull() }.mapNotNull { s ->
-              ShortStep(s["time_utc"].long() ?: return@mapNotNull null, s["wind_gust_kmh"].dbl(), s["precipitation"].str())
+              ShortStep(s["time_utc"].long() ?: return@mapNotNull null, s["wind_gust_kmh"].dbl(), s["precipitation"].str(), s["rain_mm"].dbl())
             },
           hailLevel = st["hail"].objOrNull()?.get("level").str(),
           visibilityLevel = st["visibility"].objOrNull()?.get("level").str(),
@@ -130,6 +134,27 @@ object VigieParser {
       weatherAttribution = root["weather_attribution"].str(),
       marine = root["marine"].objOrNull()?.let(::marine),
       elevationM = coordinates?.get("elevation_m").dbl(),
+      rainHourly =
+        root["rain_hourly"].objOrNull()?.let { r ->
+          RainHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["mm_per_step"].arr().map { it.dbl() })
+        },
+      skyHourly =
+        root["sky_hourly"].objOrNull()?.let { r ->
+          SkyHourly(
+            startUtc = r["start_utc"].long() ?: return@let null,
+            intervalMinutes = r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60,
+            cloudLowPct = r["cloud_low_pct"].arr().map { it.dbl() },
+            cloudMidPct = r["cloud_mid_pct"].arr().map { it.dbl() },
+            cloudHighPct = r["cloud_high_pct"].arr().map { it.dbl() },
+            shortwaveWm2 = r["shortwave_wm2"].arr().map { it.dbl() },
+          )
+        },
+      storms =
+        root["storms"].objOrNull()?.let { st ->
+          st["hours"].arr().mapNotNull { it.objOrNull() }.mapNotNull { h ->
+            StormHour(h["to_utc"].long() ?: return@mapNotNull null, h["lightning_per_100km2"].dbl() ?: return@mapNotNull null, h["level"].str() ?: "none")
+          }
+        },
     )
   }
 
