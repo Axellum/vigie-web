@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.BundledMap
+import fr.auxfilsdesidees.vigie.data.Hello
 import fr.auxfilsdesidees.vigie.data.MapWarm
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.Bells
@@ -92,6 +93,12 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun debuggable(): Boolean = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+  /** The app's hello of the day, each time it comes to the front: one more phone in the site's count, not which. */
+  override fun onStart() {
+    super.onStart()
+    lifecycleScope.launch { Hello.once(this@MainActivity, Hello.APP) }
+  }
 
   /** A widget or a notification touched while the app is open: the same activity shows its place. */
   override fun onNewIntent(intent: Intent) {

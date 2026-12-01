@@ -19,6 +19,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import fr.auxfilsdesidees.vigie.data.AppData
+import fr.auxfilsdesidees.vigie.data.Hello
 import fr.auxfilsdesidees.vigie.data.MapWarm
 import java.util.concurrent.TimeUnit
 import kotlin.reflect.KClass
@@ -156,6 +157,8 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     WidgetRefresh.refresh(applicationContext)
     // While the phone is awake for the widgets, what the sea map shows first is read too, when old.
     MapWarm.warm(applicationContext)
+    // The widgets' hello of the day: one more phone with a widget in the site's count, nothing that says which.
+    Hello.once(applicationContext, Hello.WIDGET)
     return Result.success()
   }
 }
