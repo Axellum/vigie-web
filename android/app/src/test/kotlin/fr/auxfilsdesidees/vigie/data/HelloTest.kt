@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.data
 
 import fr.auxfilsdesidees.vigie.notify.Answer
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -26,7 +27,7 @@ class HelloTest {
   private val prefs = Memory()
   private val calls = mutableListOf<Triple<String, String, String?>>()
   private var status = 204
-  private var day = LocalDate.of(2026, 12, 1)
+  private var day = LocalDate.of(2026, 12, 1).toEpochDay()
   private val hello =
     Hello(prefs, "https://vigie.example/", "1.0", send = { method, url, secret, body ->
       assertEquals(null, secret)
@@ -54,7 +55,7 @@ class HelloTest {
     assertTrue(hello.say(Hello.WIDGET))
     assertFalse(hello.say(Hello.WIDGET))
     assertEquals(2, calls.size)
-    day = day.plusDays(1)
+    day += 1
     assertTrue(hello.say(Hello.APP))
     assertEquals(3, calls.size)
   }
@@ -69,6 +70,15 @@ class HelloTest {
     assertFalse(hello.say(Hello.APP))
     assertFalse(hello.say(Hello.APP))
     assertEquals(3, calls.size)
+  }
+
+  @Test
+  fun theDayIsTheUtcDayWithoutJavaTime() {
+    val first = Instant.parse("2026-12-01T00:00:00Z").toEpochMilli()
+    assertEquals(LocalDate.of(2026, 12, 1).toEpochDay(), Hello.utcDay(first))
+    assertEquals(LocalDate.of(2026, 12, 1).toEpochDay(), Hello.utcDay(first + 86_399_999))
+    assertEquals(LocalDate.of(2026, 12, 2).toEpochDay(), Hello.utcDay(first + 86_400_000))
+    assertEquals(-1, Hello.utcDay(-1))
   }
 
   @Test
