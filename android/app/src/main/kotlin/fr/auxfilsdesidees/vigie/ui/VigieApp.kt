@@ -77,6 +77,7 @@ import fr.auxfilsdesidees.vigie.ui.board.BoardPages
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoardView
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
+import fr.auxfilsdesidees.vigie.ui.board.HomeClock
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.PlaceBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
@@ -373,6 +374,7 @@ private fun CardHead(
   dots: Dots?,
   onSettings: () -> Unit,
   onWarnings: () -> Unit,
+  clock: Boolean = false,
   board: (@Composable () -> Unit)? = null,
 ) {
   val snap = state.snapshot
@@ -433,6 +435,8 @@ private fun CardHead(
       }
       // A read kept on the phone says how old it is: « Données d'hier 18 h 05 · Pas de réponse du serveur… », on its own line.
       if (read.ownLine) Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium)
+      // The Accueil in France has the clock of the place and its date over the tabs, as the card's home page (clockTop).
+      if (clock) HomeClock(p.utcOffsetS)
       if (vigil.state == Vigil.State.Warnings && (tab == Tab.Home || tab == Tab.Details)) WarningBanner(vigil, p.serverUtc, p.utcOffsetS, onWarnings)
       val fourth = LocalFourth.current
       BoardPages(tabs.map { stringResource(if (it == Tab.Sea) fourthLabel(fourth) else it.label) }, tabs.indexOf(shown), { onTab(tabs[it]) })
@@ -519,7 +523,7 @@ private fun HomeTab(
   val button: (@Composable () -> Unit)? = openRain?.let { open -> { RainButton(lead) { open(place.key) } } }
   // G2: the bells of the gusts and of the hail in the block by quarter hour.
   val gusts = LocalOpenGust.current?.let { gustBells(place, it) }
-  CardHead(state, tab, onTab, dots, onSettings, onWarnings) {
+  CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = !(hasDetails && tab == Tab.Details) && DetailsBoard.inFrance(p)) {
     journey?.invoke()
     if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now, rainAlert = button, gustBells = gusts)
     else HomeBoardView(p, now, onRain = if (hasDetails) ({ onTab(Tab.Details) }) else null, rainAlert = pill)
