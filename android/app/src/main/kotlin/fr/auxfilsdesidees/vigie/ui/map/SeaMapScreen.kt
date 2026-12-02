@@ -62,8 +62,10 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -588,8 +590,10 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
         if (locateFailed) Small(stringResource(R.string.map_locate_none), VigieColors.Warning)
         if (sheet != null) credits()
         else {
-          val menuHeight = LocalConfiguration.current.screenHeightDp.dp * (if (wide) 0.8f else 0.62f)
+          // Sideways, the menu has the map's height but for the bars, its lines a little closer: all of them fit.
+          val menuHeight = LocalConfiguration.current.screenHeightDp.let { if (wide) it.dp - 40.dp else it.dp * 0.62f }
           val menu: @Composable (Modifier) -> Unit = { m ->
+            CompositionLocalProvider(LocalMenuLine provides if (wide) 44.dp else 48.dp) {
             MapMenu(
               page,
               ui,
@@ -612,6 +616,7 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
                 menuOpen = false
               },
             )
+            }
           }
           // Upright, the menu opens above the buttons; sideways, left of them.
           if (menuOpen && !wide) menu(Modifier.align(Alignment.End))
@@ -1159,22 +1164,20 @@ private fun MenuRow(
   onToggle: ((Boolean) -> Unit)? = null,
   onOpen: (() -> Unit)? = null,
 ) {
-  Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+  // Without a page, the whole line (its switch included) switches; with one, the name opens the page, the switch switches.
+  val whole = onOpen == null && on != null && onToggle != null
+  val line = LocalMenuLine.current
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = line).then(if (whole) Modifier.toggleable(on!!, role = Role.Switch, onValueChange = onToggle!!) else Modifier),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
     Row(
-      Modifier.weight(1f)
-        .heightIn(min = 48.dp)
-        .then(
-          when {
-            onOpen != null -> Modifier.clickable(role = Role.Button, onClick = onOpen)
-            on != null && onToggle != null -> Modifier.toggleable(on, role = Role.Switch, onValueChange = onToggle)
-            else -> Modifier
-          }
-        ),
+      Modifier.weight(1f).heightIn(min = line).then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { icon() }
       Spacer(Modifier.size(12.dp))
-      Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+      Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
         Text(name, color = VigieColors.Text, fontSize = 15.sp, lineHeight = 19.sp)
         detail?.let { Text(it, color = VigieColors.Text3, fontSize = 12.sp, lineHeight = 15.sp) }
       }
@@ -1186,8 +1189,8 @@ private fun MenuRow(
     if (on != null && onToggle != null) {
       Switch(
         checked = on,
-        // The line's own toggle when it has no page; else the switch alone.
-        onCheckedChange = if (onOpen != null) onToggle else null,
+        // Without a page, the line switches (above); else the switch alone.
+        onCheckedChange = if (whole) null else onToggle,
         colors =
           SwitchDefaults.colors(
             checkedThumbColor = VigieColors.OnPill,
@@ -1232,7 +1235,7 @@ private fun MenuHead(title: String, onBack: () -> Unit) {
 @Composable
 private fun ChoiceRow(on: Boolean, name: String, detail: String? = null, busy: Boolean = false, icon: (@Composable () -> Unit)? = null, onChoose: () -> Unit) {
   Row(
-    Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = on, role = Role.RadioButton, onClick = onChoose).padding(end = 8.dp),
+    Modifier.fillMaxWidth().heightIn(min = LocalMenuLine.current).selectable(selected = on, role = Role.RadioButton, onClick = onChoose).padding(end = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     if (icon != null) {
@@ -1664,6 +1667,9 @@ private const val FAR = 1e6f
 
 /** The width of the map's menu. */
 private val MENU_WIDTH = 300.dp
+
+/** The least height of a line of the menu: 48 dp, 44 on a phone held sideways (all the first page's lines fit). */
+private val LocalMenuLine = compositionLocalOf { 48.dp }
 
 /** The site's `--map-land` (dark), under the map while it loads. */
 private const val LAND = 0xFF1B2A33
