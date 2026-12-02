@@ -21,6 +21,7 @@ export const STATIC_PATHS = [
 	'/screens',
 	'/sources',
 	'/about',
+	'/testers',
 	'/privacy'
 ] as const;
 
