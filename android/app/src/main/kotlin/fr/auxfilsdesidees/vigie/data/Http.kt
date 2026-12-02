@@ -42,8 +42,9 @@ object Http {
     }
   }
 
-  /** MapLibre's client: the same connections and threads, without the app's cache, answering from [bundle] first. */
-  fun forMapLibre(bundle: BundledMap): OkHttpClient = client.newBuilder().cache(null).addInterceptor(BundledMap.Interceptor(bundle)).build()
+  /** MapLibre's client: the same connections and threads, without the app's cache, answering from [bundle] first; the tiles of the site's base map from the site or OpenFreeMap ([BaseTiles]). */
+  fun forMapLibre(bundle: BundledMap): OkHttpClient =
+    client.newBuilder().cache(null).addInterceptor(BundledMap.Interceptor(bundle)).addInterceptor(BaseTiles.Interceptor()).build()
 
   /** The bytes of [url], asked with [accept]; an [ApiException] for an answer that is not a success. */
   fun get(url: String, accept: String): ByteArray {

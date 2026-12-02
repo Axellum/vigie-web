@@ -88,10 +88,13 @@ contract; a client that draws OpenFreeMap's styles itself can do the same:
   `pmtiles://https://<site>/data/basemap/<date>/<theme>.pmtiles` up to `maxzoom` 8, and OpenFreeMap's source from zoom 9).
   The site's own style already carries the protocol address: a client that registers the protocol can read
   `https://<site>/data/basemap/<theme>.json` as it is.
-- **Android (MapLibre Native)**: the files `vigie-base-<theme>-<date>.mbtiles` that `--mbtiles` writes (not served: put
-  them in the app's assets, or download them once), as a source `mbtiles://<path>` up to zoom 8 next to OpenFreeMap's from
-  zoom 9, with the sprites and glyphs from the folder (`https://<site>/data/basemap/<date>/sprites/...`,
-  `.../fonts/{fontstack}/{range}.pbf`) or from the assets (check that the app's MapLibre Native version reads
-  `mbtiles://` sources).
+- **Android (MapLibre Native)**: MapLibre Native asks nothing for a `vigie-base://` address (its log says "Unable to
+  parse resourceUrl"), so the app of this repository rewrites the site's style as it reads it
+  (`android/.../data/BaseTiles.kt`): the tiles become `https://<site>/data/basemap/<date>/<theme>/{z}/{x}/{y}.pbf?then=<OpenFreeMap>`,
+  and an interceptor of MapLibre's HTTP client asks the site for a tile the copy holds and OpenFreeMap otherwise, or when
+  the site does not answer 200. The copy's sprites and glyphs are answered from the app's own copy of OpenFreeMap's. The
+  zooms and boxes are written again there, and a test compares them with `src/lib/basemap-coverage.json`: change both.
+  The `.mbtiles` files that `--mbtiles` writes are another way (a source `mbtiles://<path>` up to zoom 8 next to
+  OpenFreeMap's from zoom 9), not used by the app.
 - **The date**: the current folder is the one the site's style names (`glyphs` in `/data/basemap/<theme>.json`); a
   client that keeps a date keeps working while the server keeps that folder (the three latest).

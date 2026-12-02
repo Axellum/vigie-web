@@ -230,10 +230,18 @@ object SeaMap {
   /**
    * The site's dark style (`/data/basemap/dark.json`) changed as the site changes it once loaded (`MapView.svelte`): every
    * label that names a place in English takes its French name where the tiles have one (`name:fr`), and the land and the
-   * water take the site's colours. The rest is kept as served.
+   * water take the site's colours. Its tiles, named by the site's own protocol (`vigie-base://`, which MapLibre Native does
+   * not know), are asked by `https` ([BaseTiles.tilesForApp], the site at [siteUrl] for its low zooms). The rest is kept as
+   * served.
    */
-  fun styleForApp(style: String): String {
+  fun styleForApp(style: String, siteUrl: String? = null): String {
     val root = Json.parseToJsonElement(style).obj()
+    val sources =
+      root["sources"].objOrNull()?.mapValues { (_, source) ->
+        val s = source.objOrNull() ?: return@mapValues source
+        val tiles = s["tiles"] as? JsonArray ?: return@mapValues source
+        JsonObject(s + ("tiles" to JsonArray(tiles.map { t -> t.str()?.let { JsonPrimitive(BaseTiles.tilesForApp(it, siteUrl)) } ?: t })))
+      }
     val layers =
       root["layers"].arr().map { element ->
         val layer = element.objOrNull() ?: return@map element
@@ -244,7 +252,8 @@ object SeaMap {
           else -> layer
         }
       }
-    return JsonObject(root + ("layers" to JsonArray(layers))).toString()
+    val changed = root + ("layers" to JsonArray(layers))
+    return JsonObject(if (sources != null) changed + ("sources" to JsonObject(sources)) else changed).toString()
   }
 
   /**
@@ -447,7 +456,7 @@ class SeaMapReader(
   /** The dark style the phone has at once (the last read, else the app's), changed as [style]; null without one. */
   suspend fun keptStyle(): String? = onDisk { styles?.kept(MapStyles.DARK)?.let(::forApp) }
 
-  private fun forApp(raw: String): String = SeaMap.withLocalSources(SeaMap.styleForApp(raw), localSources)
+  private fun forApp(raw: String): String = SeaMap.withLocalSources(SeaMap.styleForApp(raw, siteUrl), localSources)
 
   /** The IGN's plan, its style as the IGN serves it; an [Exception] when the answer is not a style (a page of maintenance). */
   suspend fun planIgn(): String =
