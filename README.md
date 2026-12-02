@@ -40,8 +40,8 @@ Public instance: <https://vigie.auxfilsdesidees.fr>
 
 The [`android/`](android/) folder holds a first, small native app, in French (Kotlin and Jetpack Compose), that
 reads the same public Vigie API: the weather and the official warnings of the places chosen, the next 24 hours,
-the sea, the beaches and the ski areas around them, and two home screen widgets. It is in testing and not on any
-store yet. To build it: [`android/README.md`](android/README.md).
+the sea, the beaches and the ski areas around them, and two home screen widgets. It is in closed testing on Google Play (France, Belgium, Switzerland, Luxembourg, Monaco
+and Turkey): to try it, see the [testers' page](https://vigie.auxfilsdesidees.fr/testers). To build it: [`android/README.md`](android/README.md).
 
 ## Run it
 
