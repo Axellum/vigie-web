@@ -18,6 +18,12 @@
 			météo officielles que l'<a href="https://github.com/Axellum/vigie-api">API Vigie</a> rassemble à partir de
 			sources publiques.
 		</p>
+		<h2>L'appli Android en test</h2>
+		<p>
+			Vigie existe aussi en appli Android, en test fermé sur Google Play avant sa sortie. Pour l'essayer :
+			rejoignez le groupe des testeurs avec le compte Google de votre téléphone, acceptez le test, puis
+			installez l'appli et gardez-la 14 jours. <a href="/testers">Devenir testeur</a>
+		</p>
 		<h2>Ce que Vigie n'est pas</h2>
 		<p>
 			Vigie n'est pas un service d'alerte officiel. Les alertes sont relayées depuis des flux publics : elles
@@ -69,6 +75,12 @@
 			Vigie is a personal, non-commercial project, made with the help of AI and shared in case it helps
 			someone. It shows on maps the world natural hazards and the official weather warnings that the
 			<a href="https://github.com/Axellum/vigie-api">Vigie API</a> gathers from public sources.
+		</p>
+		<h2>The Android app in testing</h2>
+		<p>
+			Vigie also exists as an Android app, in closed testing on Google Play before its release. To try it:
+			join the testers' group with your phone's Google account, accept the test, then install the app and keep
+			it for 14 days. <a href="/testers">Become a tester</a>
 		</p>
 		<h2>What Vigie is not</h2>
 		<p>

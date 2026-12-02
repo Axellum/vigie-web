@@ -1,0 +1,1 @@
+- The home page's panel, the About page and the README point to the testers' page of the Android app.

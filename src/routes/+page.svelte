@@ -1752,6 +1752,7 @@
 			{#if ign.photo}<p class="credit">{tr('photo.credit')}</p>{/if}
 			{#if ign.details}<p class="credit">{tr('details.credit')}</p>{/if}
 			<p class="credit">{tr('site.personal')} <a href="/about">{tr('nav.about')}</a></p>
+			<p class="credit">{tr('site.app')} <a href="/testers">{tr('site.appLink')}</a></p>
 		</section>
 	</aside>
 	<div class="frame" bind:this={frame}>
