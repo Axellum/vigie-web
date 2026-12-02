@@ -467,6 +467,9 @@ const fr = {
 	'about.title': 'À propos',
 	'about.description':
 		"Vigie, projet personnel et non commercial : ce qu'il montre, ses limites et l'origine des données.",
+	'testers.title': "Tester l'appli Android",
+	'testers.description':
+		"Essayer l'appli Android de Vigie pendant son test fermé sur Google Play : rejoindre le groupe, devenir testeur, installer.",
 	'error.title': 'Page introuvable',
 	'error.gone': "Cette alerte n'est plus en cours",
 	'error.generic': "Une erreur s'est produite.",
@@ -1925,6 +1928,9 @@ const en: Record<Key, string> = {
 	'about.title': 'About',
 	'about.description':
 		'Vigie, a personal, non-commercial project: what it shows, its limits and where the data come from.',
+	'testers.title': 'Test the Android app',
+	'testers.description':
+		"Try Vigie's Android app during its closed test on Google Play: join the group, become a tester, install.",
 	'error.title': 'Page not found',
 	'error.gone': 'This alert is no longer in force',
 	'error.generic': 'Something went wrong.',
