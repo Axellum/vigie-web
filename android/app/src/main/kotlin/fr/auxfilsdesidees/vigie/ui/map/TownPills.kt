@@ -101,6 +101,22 @@ internal object TownPicker {
 
   private class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
+  /** A part of the screen under the map's controls or cards, px from the map's top left: a pill there is not read. */
+  data class Cover(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+  /**
+   * Whether the pill of a town at [at] (dp), [pillWidth] dp wide, lies in the map ([width] x [height] dp) and under none of
+   * [covers] (px, at [density]).
+   */
+  fun readable(at: At, pillWidth: Float, width: Float, height: Float, covers: Collection<Cover>, density: Float): Boolean {
+    val top = at.y + POINT_FROM_BOTTOM - PILL_H
+    val bottom = at.y + POINT_FROM_BOTTOM
+    if (at.x < 0 || at.x > width || top < 0 || bottom > height) return false
+    val left = at.x - pillWidth / 2
+    val right = at.x + pillWidth / 2
+    return covers.none { c -> left < c.right / density && c.left / density < right && top < c.bottom / density && c.top / density < bottom }
+  }
+
   /** The towns kept, the most important first ([list] is in that order), one whose box would touch a box kept left out. */
   fun <T> layout(list: List<T>, xy: (T) -> At, widthOf: (T) -> Float): List<T> {
     val kept = ArrayList<Pair<T, Box>>()
@@ -118,14 +134,13 @@ internal object TownPicker {
     a.left < b.right + PILL_GAP && b.left < a.right + PILL_GAP && a.top < b.bottom + PILL_GAP && b.top < a.bottom + PILL_GAP
 
   /**
-   * The towns in view the base map names at this zoom, the most important first; [width] × [height] the map, px. A pill must lie
-   * between [top] and [bottom] (px from the map's top): under the search and the chips above, or the cards below, it is not read.
+   * The towns in view the base map names at this zoom, the most important first; [width] × [height] the map, px. A pill under
+   * one of [covers] (the search and the chips above, the cards below; beside each other on a phone held sideways) is not read.
    */
-  fun inView(map: MapLibreMap, style: Style, width: Int, height: Int, density: Float, top: Float, bottom: Float): List<TownInView> {
+  fun inView(map: MapLibreMap, style: Style, width: Int, height: Int, density: Float, covers: Collection<Cover>): List<TownInView> {
     val zoom = map.cameraPosition.zoom
     val w = width / density
-    val above = top / density
-    val below = min(height.toFloat(), bottom) / density
+    val h = height / density
     val sources =
       style.layers.filterIsInstance<SymbolLayer>().mapNotNull { l -> l.sourceLayer.takeIf { it == PLACES || it == IGN_PLACES }?.let { l.sourceId to it } }.distinct()
     val seen = LinkedHashMap<String, Pair<TownInView, At>>()
@@ -136,7 +151,7 @@ internal object TownPicker {
         val c = candidate({ key -> value(f, key) }, point.latitude(), point.longitude(), zoom) ?: continue
         val px = map.projection.toScreenLocation(LatLng(c.lat, c.lon))
         val at = At(px.x / density, px.y / density)
-        if (at.x < 0 || at.x > w || at.y + POINT_FROM_BOTTOM - PILL_H < above || at.y + POINT_FROM_BOTTOM > below) continue
+        if (!readable(at, pillWidth(null, c.name), w, h, covers, density)) continue
         val id = String.format(Locale.ROOT, "%s@%.3f,%.3f", c.raw, c.lat, c.lon)
         if (id !in seen) seen[id] = TownInView(id, c.name, c.lat, c.lon, c.order) to at
       }

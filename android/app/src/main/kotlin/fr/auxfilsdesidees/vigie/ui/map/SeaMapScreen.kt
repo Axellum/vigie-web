@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -82,6 +83,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
@@ -249,8 +251,8 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
   // The towns in view, read from the tiles once the map is drawn after a move or a new style (not again for the same view).
   val styleNow by rememberUpdatedState(style)
   val townsSeen = remember { arrayOfNulls<Any>(1) }
-  // The part of the map not under the search and the chips (above) nor the cards (below), px from its top: the towns' pills go there.
-  val free = remember { floatArrayOf(0f, Float.MAX_VALUE) }
+  // The parts of the map under the search and the chips (above) and the cards (below), px: the towns' pills go elsewhere.
+  val covers = remember { HashMap<String, TownPicker.Cover>() }
   LaunchedEffect(mapView) {
     mapView.addOnDidFinishRenderingFrameListener { _, _, _ -> if (styleNow != null) timing.mark("first frame with the style") }
     mapView.addOnDidFinishRenderingMapListener { fully -> if (fully && styleNow != null) timing.mark("drawn with every tile") }
@@ -262,7 +264,7 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
       if (seen == townsSeen[0]) return@addOnDidBecomeIdleListener
       townsSeen[0] = seen
       viewModel.townWeather.towns(
-        if (c.zoom < TownWeather.MIN_ZOOM) emptyList() else TownPicker.inView(m, s, mapView.width, mapView.height, density.density, free[0], free[1])
+        if (c.zoom < TownWeather.MIN_ZOOM) emptyList() else TownPicker.inView(m, s, mapView.width, mapView.height, density.density, covers.values.toList())
       )
     }
     m.uiSettings.apply {
@@ -511,7 +513,7 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
         if (flow.on) FlowCard(flow, weather.unit, onHide = { viewModel.windField.show(false) }, Modifier.padding(horizontal = 12.dp))
         if (weather.wind) WindCard(weather, onUnit = viewModel.weather::setUnit, onHide = { viewModel.weather.showWind(false) }, Modifier.padding(horizontal = 12.dp))
         // The foot of the controls above the map, where the towns' pills may begin.
-        Spacer(Modifier.height(0.dp).onGloballyPositioned { free[0] = it.positionInRoot().y })
+        Spacer(Modifier.height(0.dp).onGloballyPositioned { covers[TOP] = TownPicker.Cover(-FAR, -FAR, FAR, it.positionInRoot().y) })
       }
     }
 
@@ -531,22 +533,27 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
       }
     }
 
+    // A phone held sideways is too short for the cards, the legend and the credits in one pile (it went over the search
+    // and under the status bar): the legend and the credits go left, the rain's card, the moments and the button right.
+    val wide = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+    val sideBySide = wide && sheet == null
     Column(
-      Modifier.align(Alignment.BottomStart).fillMaxWidth().onGloballyPositioned { free[1] = it.positionInRoot().y }.windowInsetsPadding(WindowInsets.navigationBars),
+      Modifier.align(Alignment.BottomStart)
+        .fillMaxWidth()
+        .onGloballyPositioned {
+          // Side by side, each column covers its own part; else the whole width from the top of the pile.
+          if (sideBySide) covers.remove(BOTTOM)
+          else {
+            covers[BOTTOM] = TownPicker.Cover(-FAR, it.positionInRoot().y, FAR, FAR)
+            covers.remove(LEFT)
+            covers.remove(RIGHT)
+          }
+        }
+        .windowInsetsPadding(WindowInsets.navigationBars),
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      Column(Modifier.padding(horizontal = 8.dp).padding(bottom = if (sheet == null) 8.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        note?.let { n -> NoteBar(n) { note = null } }
-        if (sheet == null && weather.rain && weather.area != null) RadarCard(weather, viewModel.weather)
-        if (sheet == null && towns.on && towns.near) MomentBar(towns, viewModel.townWeather::choose)
-        if (sheet == null) {
-          Row(verticalAlignment = Alignment.Bottom) {
-            Legend(Modifier.weight(1f))
-            Round(R.drawable.ic_locate, stringResource(R.string.map_locate)) { if (Locator.granted(context)) locate() else askPosition.launch(Locator.PERMISSION) }
-          }
-          if (locateFailed) Small(stringResource(R.string.map_locate_none), VigieColors.Warning)
-        }
-        // On the legend's glass, so that a pin under them never makes them hard to read; above the sheet when it is open.
+      // The credits, on the legend's glass, always shown: under the legend, or alone above the sheet when it is open.
+      val creditLines: @Composable () -> Unit = {
         val (credits, licence) =
           when (ui.background) {
             MapBackground.Dark -> R.string.map_credits to OSM_COPYRIGHT
@@ -587,6 +594,43 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
               }
               .padding(horizontal = 8.dp, vertical = 4.dp),
           )
+        }
+      }
+      val locateButton: @Composable () -> Unit = {
+        Round(R.drawable.ic_locate, stringResource(R.string.map_locate)) { if (Locator.granted(context)) locate() else askPosition.launch(Locator.PERMISSION) }
+      }
+      Column(Modifier.padding(horizontal = 8.dp).padding(bottom = if (sheet == null) 8.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        note?.let { n -> NoteBar(n) { note = null } }
+        when {
+          sheet != null -> creditLines()
+          wide ->
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              Column(Modifier.weight(1f).onGloballyPositioned { covers[LEFT] = it.cover() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Legend(Modifier)
+                if (locateFailed) Small(stringResource(R.string.map_locate_none), VigieColors.Warning)
+                creditLines()
+              }
+              // Only as wide as its widest card: the map beside it stays free for the towns.
+              Column(
+                Modifier.weight(1f).wrapContentWidth(Alignment.End).onGloballyPositioned { covers[RIGHT] = it.cover() },
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = Alignment.End,
+              ) {
+                if (weather.rain && weather.area != null) RadarCard(weather, viewModel.weather)
+                if (towns.on && towns.near) MomentBar(towns, viewModel.townWeather::choose)
+                locateButton()
+              }
+            }
+          else -> {
+            if (weather.rain && weather.area != null) RadarCard(weather, viewModel.weather)
+            if (towns.on && towns.near) MomentBar(towns, viewModel.townWeather::choose)
+            Row(verticalAlignment = Alignment.Bottom) {
+              Legend(Modifier.weight(1f))
+              locateButton()
+            }
+            if (locateFailed) Small(stringResource(R.string.map_locate_none), VigieColors.Warning)
+            creditLines()
+          }
         }
       }
       sheet?.let { shown ->
@@ -1129,7 +1173,8 @@ private fun UnitChoice(unit: WindUnit, onUnit: (WindUnit) -> Unit, modifier: Mod
 private fun RadarCard(weather: MapWeatherModel.State, model: MapWeatherModel) {
   val radar = weather.radar
   val hide = stringResource(R.string.map_rain_hide)
-  WeatherCard(Modifier.fillMaxWidth().widthIn(max = 360.dp)) {
+  // At most 360 dp wide, else as wide as there is room (the order matters: a width filled first is never narrowed again).
+  WeatherCard(Modifier.widthIn(max = 360.dp).fillMaxWidth()) {
     val epoch = weather.epoch
     if (radar == null || epoch == null) {
       CardHead(stringResource(R.string.map_rain_title), hide) { model.showRain(false) }
@@ -1443,6 +1488,16 @@ private tailrec fun Context.activity(): Activity? =
   }
 
 private suspend fun MapView.awaitMap(): MapLibreMap = suspendCancellableCoroutine { cont -> getMapAsync { cont.resume(it) } }
+
+/** Where a part of the screen lies, as the towns' pills avoid it. */
+private fun androidx.compose.ui.layout.LayoutCoordinates.cover(): TownPicker.Cover = boundsInRoot().let { TownPicker.Cover(it.left, it.top, it.right, it.bottom) }
+
+/** The keys of the parts of the screen the towns' pills avoid, and a length beyond any screen. */
+private const val TOP = "top"
+private const val BOTTOM = "bottom"
+private const val LEFT = "left"
+private const val RIGHT = "right"
+private const val FAR = 1e6f
 
 /** The site's `--map-land` (dark), under the map while it loads. */
 private const val LAND = 0xFF1B2A33
