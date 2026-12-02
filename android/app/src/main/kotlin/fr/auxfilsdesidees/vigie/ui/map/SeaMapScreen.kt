@@ -15,6 +15,7 @@ import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,10 +27,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,12 +39,14 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -51,14 +54,18 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -77,11 +84,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -122,6 +130,7 @@ import fr.auxfilsdesidees.vigie.data.MapActivity
 import fr.auxfilsdesidees.vigie.data.MapBackground
 import fr.auxfilsdesidees.vigie.data.MapWeather
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.Radar
 import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.TownWeather
@@ -138,9 +147,9 @@ import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoardView
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.TimeZone
+import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -157,10 +166,11 @@ import org.maplibre.android.maps.Style
  * The sea map, as the site's `/sea` (the sketches chosen by the author on 28/11/2026): the site's dark base map
  * (OpenFreeMap) in full screen, a pin per spot for the activity of the chip chosen, the search of a beach or a town, the
  * phone's position when asked for, and the credits of the base map, always shown. It opens on the place shown by the
- * tabs; the system's back, or the arrow, goes back to them. The layers button, right of the search, puts the IGN's plan
- * or its photographs under the pins instead, with their credits; the choice is kept. Its menu also turns on, as the site's
- * `/sea`, the wind measured (a badge per station or buoy, its card at the top) and the rain radar (the last 35 minutes,
- * its card at the bottom, with Play, a slider and the legend); both are off at first, the choice is kept.
+ * tabs; the system's back, or the arrow, goes back to them. Only the search stays at the top: everything else is under
+ * one button at the foot of the map (the author's sketch « B revu », 02/12/2026), whose menu has a page for each part — the
+ * activity, the rain radar, the wind measured and forecast, the towns' weather, the base map (the IGN's plan or its
+ * photographs instead of the dark plan) and the legend with every source. Its lines turn a layer on or off; the radar's
+ * frise of time (Play and the slider) shows at the foot of the map only when chosen there. Each choice is kept.
  *
  * A touch on a spot, a followed place or a town of the base map opens its sheet from the bottom: the beach as the Mer tab
  * draws it, or the town's weather as the Accueil. Its star follows it ([Favourites]): the Accueil, the Mer tab and the
@@ -193,6 +203,9 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
   var tall by rememberSaveable { mutableStateOf(false) }
   var note by remember { mutableStateOf<Note?>(null) }
   var starring by remember { mutableStateOf(false) }
+  // The map's menu, over the foot of the map: open or not, on its first page (null) or one of its pages.
+  var menuOpen by rememberSaveable { mutableStateOf(false) }
+  var page by rememberSaveable { mutableStateOf<MenuPage?>(null) }
   // Where the wind's badges were laid out last: the view and the zoom (again after each move, and while zooming).
   var windView by remember { mutableStateOf<Pair<GeoBox, Double>?>(null) }
   // The forecast wind's trails, still when the phone's animations are off (the site's "reduce motion"), or on a phone too old to
@@ -244,7 +257,11 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
           val lines = WeatherWords.windLines(p, TimeZone.getDefault().getOffset(now) / 1000, viewModel.weather.state.value.unit)
           note = Note(lines.joinToString("\n"), title = WeatherWords.windName(p))
         }
-      null -> viewModel.close()
+      // The map touched elsewhere: the sheet and the menu close.
+      null -> {
+        viewModel.close()
+        menuOpen = false
+      }
     }
   }
 
@@ -331,7 +348,6 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
       bars?.isAppearanceLightNavigationBars = false
     }
   }
-  var layersOpen by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(ui.pinsFailed) { if (ui.pinsFailed) note = Note(context.getString(R.string.map_pins_failed), null) }
   LaunchedEffect(ui.pinsReadAt) {
     val at = ui.pinsReadAt ?: return@LaunchedEffect
@@ -415,6 +431,9 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
     }
   }
   BackHandler(enabled = sheet != null) { viewModel.close() }
+  // Back from a page of the menu goes to its first page, from there it closes the menu.
+  BackHandler(enabled = sheet == null && menuOpen) { if (page != null) page = null else menuOpen = false }
+  LaunchedEffect(sheet) { if (sheet != null) menuOpen = false }
 
   fun locate() {
     scope.launch {
@@ -484,37 +503,17 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
       )
     }
 
-    // Above the cards and the bar at the foot of the map while the menu is open: it is long enough to reach them.
-    Column(Modifier.zIndex(if (layersOpen) 1f else 0f).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      TopBar(viewModel, onBack, onLayers = { layersOpen = !layersOpen }) { hit ->
-        layersOpen = false
+    // Only the search at the top: every other control is under the menu's button, at the foot of the map.
+    val wide = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+    Column(Modifier.zIndex(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 6.dp)) {
+      TopBar(viewModel, onBack, if (wide) Modifier.widthIn(max = 480.dp) else Modifier) { hit ->
+        menuOpen = false
         goTo(hit.lat, hit.lon, if (hit.spot) SPOT_ZOOM else TOWN_ZOOM, open = true)
         val spot = hit.id?.let(viewModel::spot)
         viewModel.open(if (spot != null) SeaMapViewModel.Sheet.Spot(spot) else SeaMapViewModel.Sheet.Town(Place(hit.name, hit.lat, hit.lon, hit.detail)))
       }
-      if (layersOpen)
-        BackgroundMenu(
-          ui,
-          weather,
-          towns,
-          flow,
-          Modifier.align(Alignment.End),
-          onTowns = viewModel.townWeather::show,
-          onRain = viewModel.weather::showRain,
-          onWind = viewModel.weather::showWind,
-          onFlow = viewModel.windField::show,
-        ) {
-          viewModel.chooseBackground(it)
-          layersOpen = false
-        }
-      // While the menu is open, the chips and the wind's legend would be pushed under it, over the cards at the foot of the map.
-      if (!layersOpen) {
-        Chips(ui.activity, viewModel::choose)
-        if (flow.on) FlowCard(flow, weather.unit, onHide = { viewModel.windField.show(false) }, Modifier.padding(horizontal = 12.dp))
-        if (weather.wind) WindCard(weather, onUnit = viewModel.weather::setUnit, onHide = { viewModel.weather.showWind(false) }, Modifier.padding(horizontal = 12.dp))
-        // The foot of the controls above the map, where the towns' pills may begin.
-        Spacer(Modifier.height(0.dp).onGloballyPositioned { covers[TOP] = TownPicker.Cover(-FAR, -FAR, FAR, it.positionInRoot().y) })
-      }
+      // The foot of the search, where the towns' pills may begin.
+      Spacer(Modifier.height(8.dp).onGloballyPositioned { covers[TOP] = TownPicker.Cover(-FAR, -FAR, FAR, it.positionInRoot().y) })
     }
 
     if (ui.style == null || ui.failed) {
@@ -533,103 +532,107 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
       }
     }
 
-    // A phone held sideways is too short for the cards, the legend and the credits in one pile (it went over the search
-    // and under the status bar): the legend and the credits go left, the rain's card, the moments and the button right.
-    val wide = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
-    val sideBySide = wide && sheet == null
     Column(
       Modifier.align(Alignment.BottomStart)
         .fillMaxWidth()
         .onGloballyPositioned {
-          // Side by side, each column covers its own part; else the whole width from the top of the pile.
-          if (sideBySide) covers.remove(BOTTOM)
-          else {
+          // With a sheet, the whole width from its top; else the frise and the buttons cover only their own parts (below).
+          if (sheet != null) {
             covers[BOTTOM] = TownPicker.Cover(-FAR, it.positionInRoot().y, FAR, FAR)
             covers.remove(LEFT)
             covers.remove(RIGHT)
-          }
+          } else covers.remove(BOTTOM)
         }
         .windowInsetsPadding(WindowInsets.navigationBars),
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      // The credits, on the legend's glass, always shown: under the legend, or alone above the sheet when it is open.
-      val creditLines: @Composable () -> Unit = {
-        val (credits, licence) =
-          when (ui.background) {
-            MapBackground.Dark -> R.string.map_credits to OSM_COPYRIGHT
-            MapBackground.PlanIgn -> R.string.map_credits_plan_ign to LICENCE_OUVERTE
-            // The names and the sea come from the dark plan: OpenStreetMap's licence asks for the link.
-            MapBackground.PhotoIgn -> R.string.map_credits_photo_ign to OSM_COPYRIGHT
-          }
-        Small(
-          stringResource(credits),
-          VigieColors.Text2,
-          Modifier.background(VigieColors.Bar, RoundedCornerShape(10.dp))
-            .clickable {
-              try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(licence)))
-              } catch (err: ActivityNotFoundException) {
-                // No browser: the credits stay on screen all the same.
-              }
-            }
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-        val rainShown = weather.rain && weather.area != null
-        val meteo = WeatherWords.meteoFranceLayers(rain = rainShown, wind = weather.wind, flow = flowGrids != null)
-        val townsCredit = if (towns.on && towns.near) stringResource(R.string.map_credits_towns) else null
-        val meteoCredit = meteo?.let { stringResource(R.string.map_credits_meteo_france, it) }
-        // The forecast's own credit, without a licence: the one of PIAF is not checked yet (the API's `SOURCES.md`).
-        val piafCredit = if (rainShown && weather.radar?.hasNowcast == true) stringResource(R.string.map_credits_piaf) else null
-        listOfNotNull(townsCredit, meteoCredit, piafCredit).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
-          Small(
-            it,
-            VigieColors.Text2,
-            Modifier.background(VigieColors.Bar, RoundedCornerShape(10.dp))
-              .clickable {
-                try {
-                  context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LICENCE_OUVERTE)))
-                } catch (err: ActivityNotFoundException) {
-                  // No browser: the credits stay on screen all the same.
-                }
-              }
-              .padding(horizontal = 8.dp, vertical = 4.dp),
-          )
+      val rainShown = weather.rain && weather.area != null
+      val meteo = WeatherWords.meteoFranceLayers(rain = rainShown, wind = weather.wind, flow = flowGrids != null)
+      val townsShown = towns.on && towns.near
+      val piaf = rainShown && weather.radar?.hasNowcast == true
+      // Every credit, each with its licence, on the menu's page « Légende et sources ».
+      val (baseCredits, baseLicence) =
+        when (ui.background) {
+          MapBackground.Dark -> R.string.map_credits to OSM_COPYRIGHT
+          MapBackground.PlanIgn -> R.string.map_credits_plan_ign to LICENCE_OUVERTE
+          // The names and the sea come from the dark plan: OpenStreetMap's licence asks for the link.
+          MapBackground.PhotoIgn -> R.string.map_credits_photo_ign to OSM_COPYRIGHT
         }
-      }
-      val locateButton: @Composable () -> Unit = {
-        Round(R.drawable.ic_locate, stringResource(R.string.map_locate)) { if (Locator.granted(context)) locate() else askPosition.launch(Locator.PERMISSION) }
+      val sources =
+        listOfNotNull(
+          stringResource(baseCredits) to baseLicence,
+          if (townsShown) stringResource(R.string.map_credits_towns) to LICENCE_OUVERTE else null,
+          meteo?.let { stringResource(R.string.map_credits_meteo_france, it) to LICENCE_OUVERTE },
+          // The forecast's own credit, without a licence: the one of PIAF is not checked yet (the API's `SOURCES.md`).
+          if (piaf) stringResource(R.string.map_credits_piaf) to null else null,
+        )
+      // The credits in short, always on screen; touched, the menu opens on all of them.
+      val shortCredits =
+        listOfNotNull(
+          stringResource(
+            when (ui.background) {
+              MapBackground.Dark -> R.string.map_credits_short
+              MapBackground.PlanIgn -> R.string.map_credits_short_plan_ign
+              MapBackground.PhotoIgn -> R.string.map_credits_short_photo_ign
+            }
+          ),
+          if (meteo != null || piaf || townsShown) stringResource(R.string.map_credits_short_meteo) else null,
+          if (townsShown) stringResource(R.string.map_credits_short_towns) else null,
+        ).joinToString(" · ")
+      val credits: @Composable () -> Unit = {
+        ShortCredits(shortCredits) {
+          menuOpen = true
+          page = MenuPage.Info
+        }
       }
       Column(Modifier.padding(horizontal = 8.dp).padding(bottom = if (sheet == null) 8.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         note?.let { n -> NoteBar(n) { note = null } }
-        when {
-          sheet != null -> creditLines()
-          wide ->
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              Column(Modifier.weight(1f).onGloballyPositioned { covers[LEFT] = it.cover() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Legend(Modifier)
-                if (locateFailed) Small(stringResource(R.string.map_locate_none), VigieColors.Warning)
-                creditLines()
-              }
-              // Only as wide as its widest card: the map beside it stays free for the towns.
-              Column(
-                Modifier.weight(1f).wrapContentWidth(Alignment.End).onGloballyPositioned { covers[RIGHT] = it.cover() },
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                horizontalAlignment = Alignment.End,
-              ) {
-                if (weather.rain && weather.area != null) RadarCard(weather, viewModel.weather)
-                if (towns.on && towns.near) MomentBar(towns, viewModel.townWeather::choose)
-                locateButton()
+        if (locateFailed) Small(stringResource(R.string.map_locate_none), VigieColors.Warning)
+        if (sheet != null) credits()
+        else {
+          // Sideways, the menu has the map's height but for the bars, its lines a little closer: all of them fit.
+          val menuHeight = LocalConfiguration.current.screenHeightDp.let { if (wide) it.dp - 40.dp else it.dp * 0.62f }
+          val menu: @Composable (Modifier) -> Unit = { m ->
+            CompositionLocalProvider(LocalMenuLine provides if (wide) 44.dp else 48.dp) {
+            MapMenu(
+              page,
+              ui,
+              weather,
+              towns,
+              flow,
+              sources,
+              viewModel,
+              m.width(MENU_WIDTH).heightIn(max = menuHeight),
+              onPage = { page = it },
+              onLink = { url ->
+                try {
+                  context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (err: ActivityNotFoundException) {
+                  // No browser: the credits stay on screen all the same.
+                }
+              },
+              onBackground = {
+                viewModel.chooseBackground(it)
+                menuOpen = false
+              },
+            )
+            }
+          }
+          // Upright, the menu opens above the buttons; sideways, left of them.
+          if (menuOpen && !wide) menu(Modifier.align(Alignment.End))
+          Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f).onGloballyPositioned { covers[LEFT] = it.cover() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              if (weather.timeline && rainShown) TimeBar(weather, viewModel.weather, Modifier.widthIn(max = 560.dp).fillMaxWidth())
+              credits()
+            }
+            if (menuOpen && wide) menu(Modifier)
+            Column(Modifier.onGloballyPositioned { covers[RIGHT] = it.cover() }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+              Round(R.drawable.ic_locate, stringResource(R.string.map_locate)) { if (Locator.granted(context)) locate() else askPosition.launch(Locator.PERMISSION) }
+              MenuButton(open = menuOpen, lit = weather.rain || weather.wind || flow.on || towns.on) {
+                menuOpen = !menuOpen
+                page = null
               }
             }
-          else -> {
-            if (weather.rain && weather.area != null) RadarCard(weather, viewModel.weather)
-            if (towns.on && towns.near) MomentBar(towns, viewModel.townWeather::choose)
-            Row(verticalAlignment = Alignment.Bottom) {
-              Legend(Modifier.weight(1f))
-              locateButton()
-            }
-            if (locateFailed) Small(stringResource(R.string.map_locate_none), VigieColors.Warning)
-            creditLines()
           }
         }
       }
@@ -817,7 +820,7 @@ private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
 }
 /** The back arrow and the search: the spots of the map first, then the towns of the site's search (two letters at least). */
 @Composable
-private fun TopBar(viewModel: SeaMapViewModel, onBack: () -> Unit, onLayers: () -> Unit, onHit: (SeaMapViewModel.Hit) -> Unit) {
+private fun TopBar(viewModel: SeaMapViewModel, onBack: () -> Unit, modifier: Modifier, onHit: (SeaMapViewModel.Hit) -> Unit) {
   val search by viewModel.search.collectAsStateWithLifecycle()
   var text by rememberSaveable { mutableStateOf("") }
   // A line touched closes the list until the next letter typed (its name may be the very word searched: « Capbreton »).
@@ -829,7 +832,7 @@ private fun TopBar(viewModel: SeaMapViewModel, onBack: () -> Unit, onLayers: () 
     onHit(hit)
     focus.clearFocus()
   }
-  Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  Column(modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Round(R.drawable.ic_back, stringResource(R.string.back), onBack)
       Spacer(Modifier.size(8.dp))
@@ -870,11 +873,6 @@ private fun TopBar(viewModel: SeaMapViewModel, onBack: () -> Unit, onLayers: () 
           )
         }
       }
-      Spacer(Modifier.size(8.dp))
-      Round(R.drawable.ic_layers, stringResource(R.string.map_layers)) {
-        focus.clearFocus()
-        onLayers()
-      }
     }
     val current = !closed && search.query == text && text.trim().length >= 2
     if (current && (search.hits.isNotEmpty() || search.done)) {
@@ -900,137 +898,489 @@ private fun TopBar(viewModel: SeaMapViewModel, onBack: () -> Unit, onLayers: () 
   }
 }
 
+/** The pages of the map's menu, after its first one. */
+private enum class MenuPage {
+  Activity,
+  Rain,
+  Wind,
+  Towns,
+  Base,
+  Info,
+}
+
 /**
- * The backgrounds of the map, under the layers button: the dark plan, the IGN's plan and its photographs, the one shown
- * with its mark, a wheel on the one being read. Under them, the weather layers, each with a box to tick: the wind measured
- * and the rain radar, with what they show (the menu stays open when one is ticked).
+ * The map's menu (the author's sketch « B revu »): on its first page a line per part, with its switch and a chevron to its
+ * page, the frise of time, the base map and the legend; on each page, its choices, its legend and its notes, and an arrow
+ * back to the first page.
  */
 @Composable
-private fun BackgroundMenu(
+private fun MapMenu(
+  page: MenuPage?,
   ui: SeaMapViewModel.Ui,
   weather: MapWeatherModel.State,
   towns: TownWeatherModel.State,
   flow: WindFieldModel.State,
+  sources: List<Pair<String, String?>>,
+  viewModel: SeaMapViewModel,
   modifier: Modifier,
-  onTowns: (Boolean) -> Unit,
-  onRain: (Boolean) -> Unit,
-  onWind: (Boolean) -> Unit,
-  onFlow: (Boolean) -> Unit,
-  onChoose: (MapBackground) -> Unit,
+  onPage: (MenuPage?) -> Unit,
+  onLink: (String) -> Unit,
+  onBackground: (MapBackground) -> Unit,
 ) {
+  val shape = RoundedCornerShape(22.dp)
+  // A new page starts at its top.
+  val scroll = remember(page) { ScrollState(0) }
   Column(
-    modifier.padding(horizontal = 12.dp).widthIn(max = 320.dp).background(VigieColors.Bar.copy(alpha = 1f), RoundedCornerShape(18.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)
+    modifier.clip(shape).background(VigieColors.Bar.copy(alpha = 0.97f)).border(1.dp, VigieColors.GlassBorder, shape).verticalScroll(scroll).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 8.dp)
   ) {
-    Text(stringResource(R.string.map_background_title), color = VigieColors.Text3, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-    MapBackground.entries.forEach { b ->
-      val (name, detail) =
-        when (b) {
-          MapBackground.Dark -> R.string.map_background_dark to R.string.map_background_dark_detail
-          MapBackground.PlanIgn -> R.string.map_background_plan_ign to R.string.map_background_plan_ign_detail
-          MapBackground.PhotoIgn -> R.string.map_background_photo_ign to R.string.map_background_photo_ign_detail
-        }
-      val on = b == ui.chosen
-      Row(
-        Modifier.fillMaxWidth().clickable(role = Role.RadioButton) { onChoose(b) }.padding(horizontal = 16.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-          when {
-            on && ui.backgroundBusy -> CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-            on -> Box(Modifier.size(18.dp).border(2.dp, VigieColors.Accent, CircleShape).padding(4.dp).clip(CircleShape).background(VigieColors.Accent))
-            else -> Box(Modifier.size(18.dp).border(2.dp, VigieColors.Text3, CircleShape))
+    val model = viewModel.weather
+    when (page) {
+      null -> {
+        MenuRow({ ActivityGlyph(ui.activity.id, VigieColors.Accent, 20.dp) }, stringResource(R.string.map_activity), value = Words.activity(ui.activity.id), onOpen = { onPage(MenuPage.Activity) })
+        MenuRule()
+        MenuRow({ MenuIcon(R.drawable.ic_drop, weather.rain) }, stringResource(R.string.map_menu_rain), on = weather.rain, onToggle = model::showRain, onOpen = { onPage(MenuPage.Rain) })
+        // The wind's switch: off turns off both winds, on turns on the wind measured.
+        val windOn = weather.wind || flow.on
+        MenuRow(
+          { MenuIcon(R.drawable.ic_wind, windOn) },
+          stringResource(R.string.map_menu_wind),
+          on = windOn,
+          onToggle = { on ->
+            model.showWind(on)
+            if (!on) viewModel.windField.show(false)
+          },
+          onOpen = { onPage(MenuPage.Wind) },
+        )
+        MenuRow({ MenuIcon(R.drawable.ic_city, towns.on) }, stringResource(R.string.map_menu_towns), on = towns.on, onToggle = viewModel.townWeather::show, onOpen = { onPage(MenuPage.Towns) })
+        MenuRule()
+        MenuRow(
+          { MenuIcon(R.drawable.ic_clock, weather.timeline && weather.rain) },
+          stringResource(R.string.map_timeline),
+          detail = if (!weather.rain) stringResource(R.string.map_timeline_needs_rain) else null,
+          on = weather.timeline,
+          onToggle = model::showTimeline,
+        )
+        MenuRow({ MenuIcon(R.drawable.ic_layers, true) }, stringResource(R.string.map_background_title), value = stringResource(backgroundName(ui.chosen)), onOpen = { onPage(MenuPage.Base) })
+        MenuRow({ MenuIcon(R.drawable.ic_info, true) }, stringResource(R.string.map_info), onOpen = { onPage(MenuPage.Info) })
+      }
+      MenuPage.Activity -> {
+        MenuHead(stringResource(R.string.map_activity)) { onPage(null) }
+        Column(Modifier.selectableGroup()) {
+          MapActivity.entries.forEach { a ->
+            val on = a == ui.activity
+            ChoiceRow(on, Words.activity(a.id), icon = { ActivityGlyph(a.id, if (on) VigieColors.Accent else VigieColors.Text3, 20.dp) }) { viewModel.choose(a) }
           }
         }
-        Spacer(Modifier.size(12.dp))
-        Column(Modifier.weight(1f)) {
-          Text(stringResource(name), color = VigieColors.Text, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
-          Text(stringResource(detail), color = VigieColors.Text3, fontSize = 12.sp, lineHeight = 15.sp)
+        MenuNote(stringResource(R.string.map_legend))
+      }
+      MenuPage.Rain -> {
+        MenuHead(stringResource(R.string.map_menu_rain)) { onPage(null) }
+        RainPage(weather, model)
+      }
+      MenuPage.Wind -> {
+        MenuHead(stringResource(R.string.map_menu_wind)) { onPage(null) }
+        WindPage(weather, flow, model, viewModel.windField::show)
+      }
+      MenuPage.Towns -> {
+        MenuHead(stringResource(R.string.map_menu_towns)) { onPage(null) }
+        MenuRow({ MenuIcon(R.drawable.ic_city, towns.on) }, stringResource(R.string.map_towns), detail = stringResource(R.string.map_towns_detail), on = towns.on, onToggle = viewModel.townWeather::show)
+        if (towns.on) {
+          if (towns.near) {
+            MomentBar(towns, viewModel.townWeather::choose)
+            MenuNote(stringResource(R.string.map_towns_hint))
+          } else MenuNote(stringResource(R.string.map_towns_zoom_in))
+          if (towns.paused) MenuNote(stringResource(R.string.map_towns_paused))
+          if (towns.failed) MenuNote(stringResource(R.string.map_towns_failed))
+        }
+      }
+      MenuPage.Base -> {
+        MenuHead(stringResource(R.string.map_background_title)) { onPage(null) }
+        Column(Modifier.selectableGroup()) {
+          MapBackground.entries.forEach { b ->
+            val detail =
+              when (b) {
+                MapBackground.Dark -> R.string.map_background_dark_detail
+                MapBackground.PlanIgn -> R.string.map_background_plan_ign_detail
+                MapBackground.PhotoIgn -> R.string.map_background_photo_ign_detail
+              }
+            val on = b == ui.chosen
+            ChoiceRow(on, stringResource(backgroundName(b)), detail = stringResource(detail), busy = on && ui.backgroundBusy) { onBackground(b) }
+          }
+        }
+      }
+      MenuPage.Info -> {
+        MenuHead(stringResource(R.string.map_info)) { onPage(null) }
+        MenuLabel(stringResource(R.string.map_info_spots))
+        Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+          listOf("good", "possible", "poor").forEach { v ->
+            Box(Modifier.size(10.dp).clip(CircleShape).background(hexColour(SeaMap.BAND_COLOURS.getValue(SeaMap.band(v)))).border(1.dp, VigieColors.Rule, CircleShape))
+            Text(Words.verdict(v), color = VigieColors.Text2, fontSize = 13.sp)
+            Spacer(Modifier.size(6.dp))
+          }
+        }
+        MenuNote(stringResource(R.string.map_legend), indent = false)
+        MenuLabel(stringResource(R.string.map_info_sources))
+        sources.forEach { (text, link) ->
+          Text(
+            text,
+            color = if (link != null) VigieColors.Text2 else VigieColors.Text3,
+            fontSize = 12.5.sp,
+            lineHeight = 16.sp,
+            modifier = Modifier.fillMaxWidth().then(if (link != null) Modifier.clickable(role = Role.Button) { onLink(link) } else Modifier).padding(end = 8.dp, top = 5.dp, bottom = 5.dp),
+          )
         }
       }
     }
-    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(1.dp).background(VigieColors.GlassBorder))
-    Text(stringResource(R.string.map_layers_title), color = VigieColors.Text3, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-    LayerRow(stringResource(R.string.map_towns), stringResource(R.string.map_towns_detail), towns.on) { onTowns(!towns.on) }
-    if (towns.on) {
-      MenuNote(stringResource(if (towns.near) R.string.map_towns_hint else R.string.map_towns_zoom_in))
-      if (towns.paused) MenuNote(stringResource(R.string.map_towns_paused))
-      if (towns.failed) MenuNote(stringResource(R.string.map_towns_failed))
-    }
-    // The forecast wind, then the wind measured, as in the site's menu.
-    LayerRow(stringResource(R.string.map_flow), stringResource(R.string.map_flow_detail), flow.on) { onFlow(!flow.on) }
-    if (flow.on) {
-      val valid = flow.valid
-      when {
-        flow.answer?.status == "off" -> MenuNote(stringResource(R.string.map_flow_off))
-        flow.answer?.status == "unavailable" || (flow.status == WindFieldModel.Status.Failed && flow.answer == null) -> MenuNote(stringResource(R.string.map_flow_failed))
-        valid != null -> {
-          val now = System.currentTimeMillis()
-          val old = flow.answer?.stale == true || valid != WindField.nearestHour(now)
-          MenuNote(stringResource(if (old) R.string.map_flow_legend_old else R.string.map_flow_legend, Words.clock(valid, TimeZone.getDefault().getOffset(valid * 1000) / 1000)))
-          FlowScale(weather.unit, Modifier.padding(start = 48.dp, end = 16.dp, bottom = 6.dp))
-          MenuNote(stringResource(R.string.map_flow_note))
-        }
-        else -> MenuNote(stringResource(R.string.map_flow_loading))
-      }
-    }
-    LayerRow(stringResource(R.string.map_wind), stringResource(R.string.map_wind_detail), weather.wind) { onWind(!weather.wind) }
-    if (weather.wind) MenuNote(stringResource(R.string.map_wind_note))
-    LayerRow(stringResource(R.string.map_rain), stringResource(R.string.map_rain_detail), weather.rain) { onRain(!weather.rain) }
-    if (weather.rain) MenuNote(stringResource(if (weather.area != null) R.string.map_rain_hint else R.string.map_rain_none))
   }
 }
 
-/** A weather layer of the menu: its box ticked when it is shown, its name and what it is. */
+/** The rain's page: its switch, then the choice of the measured or the forecast images, the legend and the notes. */
 @Composable
-private fun LayerRow(name: String, detail: String, on: Boolean, onToggle: () -> Unit) {
+private fun RainPage(weather: MapWeatherModel.State, model: MapWeatherModel) {
+  val radar = weather.radar
+  val epoch = weather.epoch
+  val lead = weather.frame?.leadMinutes
+  val title =
+    when {
+      !weather.rain || radar == null || epoch == null -> stringResource(R.string.map_rain)
+      lead != null -> stringResource(R.string.map_rain_nowcast_at, WeatherWords.lead(lead), Words.clock(epoch, TimeZone.getDefault().getOffset(epoch * 1000) / 1000))
+      else -> stringResource(R.string.map_rain_at, Words.clock(epoch, TimeZone.getDefault().getOffset(epoch * 1000) / 1000))
+    }
+  MenuRow({ MenuIcon(R.drawable.ic_drop, weather.rain) }, title, detail = stringResource(R.string.map_rain_detail), on = weather.rain, onToggle = model::showRain)
+  if (!weather.rain) return
+  when {
+    weather.area == null -> MenuNote(stringResource(R.string.map_rain_none))
+    radar == null || epoch == null -> MenuNote(stringResource(if (weather.radarStatus == MapWeatherModel.Status.Failed) R.string.map_rain_failed else R.string.map_rain_loading))
+    else -> {
+      if (radar.hasNowcast) {
+        // How far the forecast reaches, in minutes: the lead of its last image (« +90 min »), not a fixed hour.
+        val reach = WeatherWords.lead(radar.timeline.last().leadMinutes ?: 60)
+        Box(Modifier.padding(vertical = 4.dp)) {
+          PhaseChoice(reach, forecast = lead != null, onObserved = { model.choose(radar.observedCount - 1) }, onForecast = { model.choose(radar.observedCount) })
+        }
+      }
+      RainScale(radar)
+      MenuNote(stringResource(if (lead != null) R.string.map_rain_nowcast_note else R.string.map_rain_measured), indent = false)
+      if (!weather.timeline) MenuNote(stringResource(R.string.map_timeline_hint), indent = false)
+    }
+  }
+}
+
+/** The legend of the rain's intensities: a bar of their colours and some of their limits, in mm/h. */
+@Composable
+private fun RainScale(radar: Radar) {
+  val classes = radar.legend
+  val legend = stringResource(R.string.map_rain_legend)
+  val unit = stringResource(R.string.map_rain_unit)
+  Column(Modifier.padding(end = 8.dp, top = 4.dp, bottom = 2.dp).semantics { contentDescription = legend + " : " + classes.joinToString(", ") { "≥ " + WeatherWords.rate(it.minMmH) } + " " + unit }) {
+    Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
+      classes.forEach { c -> Box(Modifier.weight(1f).fillMaxHeight().background(hexColour(c.color).copy(alpha = c.alpha.toFloat()))) }
+    }
+    Spacer(Modifier.height(2.dp))
+    Marks(
+      WeatherWords.radarMarks(classes.size).map { i ->
+        if (i == classes.lastIndex) Mark(1f, WeatherWords.rate(classes[i].minMmH) + " " + unit, 1) else Mark(i / classes.size.toFloat(), WeatherWords.rate(classes[i].minMmH), -1)
+      }
+    )
+  }
+}
+
+/** The wind's page: the wind measured and the wind forecast, each with its switch and its legend, then the unit of both. */
+@Composable
+private fun WindPage(weather: MapWeatherModel.State, flow: WindFieldModel.State, model: MapWeatherModel, onFlow: (Boolean) -> Unit) {
+  val data = weather.windMap
+  val unit = weather.unit
+  val offset = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000
+  MenuRow(
+    { MenuIcon(R.drawable.ic_wind, weather.wind) },
+    data?.measured?.let { stringResource(R.string.map_wind_at, Words.clock(it, offset)) } ?: stringResource(R.string.map_wind),
+    detail = stringResource(R.string.map_wind_detail),
+    on = weather.wind,
+    onToggle = model::showWind,
+  )
+  if (weather.wind) {
+    val legend = WeatherWords.windLegend(unit)
+    Column(Modifier.padding(end = 8.dp, top = 2.dp, bottom = 4.dp).semantics { contentDescription = legend }) {
+      Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
+        (1..5).forEach { step -> Box(Modifier.weight(1f).fillMaxHeight().background(hexColour(MapWeather.WIND_COLOURS.getValue(step)))) }
+      }
+      Spacer(Modifier.height(2.dp))
+      Marks(WeatherWords.windMarks(unit).mapIndexed { i, v -> Mark((i + 1) / 5f, v.toString(), 0) } + Mark(1f, WeatherWords.unitName(unit), 1))
+    }
+    when {
+      weather.windStatus == MapWeatherModel.Status.Failed && data == null -> MenuNote(stringResource(R.string.map_wind_failed), indent = false)
+      data == null -> MenuNote(stringResource(R.string.map_wind_loading), indent = false)
+      data.points.isEmpty() -> MenuNote(stringResource(R.string.map_wind_empty), indent = false)
+      else -> MenuNote(stringResource(R.string.map_wind_note), indent = false)
+    }
+  }
+  MenuRule()
+  val valid = flow.valid
+  MenuRow(
+    { MenuIcon(R.drawable.ic_wind, flow.on) },
+    if (flow.on && valid != null) stringResource(R.string.map_flow_at, Words.clock(valid, TimeZone.getDefault().getOffset(valid * 1000) / 1000)) else stringResource(R.string.map_flow),
+    detail = stringResource(R.string.map_flow_detail),
+    on = flow.on,
+    onToggle = onFlow,
+  )
+  if (flow.on) {
+    when {
+      flow.answer?.status == "off" -> MenuNote(stringResource(R.string.map_flow_off), indent = false)
+      flow.answer?.status == "unavailable" || (flow.status == WindFieldModel.Status.Failed && flow.answer == null) -> MenuNote(stringResource(R.string.map_flow_failed), indent = false)
+      valid != null -> {
+        val old = flow.answer?.stale == true || valid != WindField.nearestHour(System.currentTimeMillis())
+        FlowScale(unit, Modifier.padding(vertical = 4.dp))
+        MenuNote(stringResource(if (old) R.string.map_flow_legend_old else R.string.map_flow_legend, Words.clock(valid, TimeZone.getDefault().getOffset(valid * 1000) / 1000)), indent = false)
+        MenuNote(stringResource(R.string.map_flow_note), indent = false)
+      }
+      else -> MenuNote(stringResource(R.string.map_flow_loading), indent = false)
+    }
+  }
+  if (weather.wind || flow.on) {
+    MenuRule()
+    UnitChoice(unit, model::setUnit, Modifier.padding(end = 8.dp, top = 6.dp, bottom = 4.dp))
+  }
+}
+
+/** The name of a base map, as its line in the menu. */
+private fun backgroundName(b: MapBackground): Int =
+  when (b) {
+    MapBackground.Dark -> R.string.map_background_dark
+    MapBackground.PlanIgn -> R.string.map_background_plan_ign
+    MapBackground.PhotoIgn -> R.string.map_background_photo_ign
+  }
+
+/**
+ * A line of the menu: its pictogram, its name (and a line under it), a value; a switch when it turns a layer on or off, a
+ * chevron when it has a page (the name opens it then, the switch only switches).
+ */
+@Composable
+private fun MenuRow(
+  icon: @Composable () -> Unit,
+  name: String,
+  detail: String? = null,
+  value: String? = null,
+  on: Boolean? = null,
+  onToggle: ((Boolean) -> Unit)? = null,
+  onOpen: (() -> Unit)? = null,
+) {
+  // Without a page, the whole line (its switch included) switches; with one, the name opens the page, the switch switches.
+  val whole = onOpen == null && on != null && onToggle != null
+  val line = LocalMenuLine.current
   Row(
-    Modifier.fillMaxWidth().clickable(role = Role.Checkbox, onClick = onToggle).padding(horizontal = 16.dp, vertical = 9.dp),
+    Modifier.fillMaxWidth().heightIn(min = line).then(if (whole) Modifier.toggleable(on!!, role = Role.Switch, onValueChange = onToggle!!) else Modifier),
     verticalAlignment = Alignment.CenterVertically,
   ) {
+    Row(
+      Modifier.weight(1f).heightIn(min = line).then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { icon() }
+      Spacer(Modifier.size(12.dp))
+      Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+        Text(name, color = VigieColors.Text, fontSize = 15.sp, lineHeight = 19.sp)
+        detail?.let { Text(it, color = VigieColors.Text3, fontSize = 12.sp, lineHeight = 15.sp) }
+      }
+      value?.let {
+        Text(it, color = VigieColors.Text3, fontSize = 13.sp, maxLines = 1)
+        Spacer(Modifier.size(4.dp))
+      }
+    }
+    if (on != null && onToggle != null) {
+      Switch(
+        checked = on,
+        // Without a page, the line switches (above); else the switch alone.
+        onCheckedChange = if (whole) null else onToggle,
+        colors =
+          SwitchDefaults.colors(
+            checkedThumbColor = VigieColors.OnPill,
+            checkedTrackColor = VigieColors.Accent,
+            checkedBorderColor = VigieColors.Accent,
+            uncheckedThumbColor = VigieColors.Text3,
+            uncheckedTrackColor = VigieColors.Rule.copy(alpha = 0.35f),
+            uncheckedBorderColor = VigieColors.Rule,
+          ),
+        modifier = Modifier.padding(start = 6.dp),
+      )
+    }
+    if (onOpen != null) {
+      Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onOpen), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
+      }
+    } else Spacer(Modifier.size(8.dp))
+  }
+}
+
+/** The pictogram of a line of the menu: in the accent colour while its layer is on. */
+@Composable
+private fun MenuIcon(icon: Int, on: Boolean) {
+  Icon(painterResource(icon), contentDescription = null, tint = if (on) VigieColors.Accent else VigieColors.Text3, modifier = Modifier.size(22.dp))
+}
+
+/** The head of a page of the menu: an arrow back to its first page, and the page's name. */
+@Composable
+private fun MenuHead(title: String, onBack: () -> Unit) {
+  val back = stringResource(R.string.map_menu_back)
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = back, onClick = onBack),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(painterResource(R.drawable.ic_back), back, tint = VigieColors.Text2, modifier = Modifier.size(22.dp))
+    Spacer(Modifier.size(12.dp))
+    Text(title, color = VigieColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+  }
+}
+
+/** One choice of a page (an activity, a base map): its mark when chosen, a wheel while it is read. */
+@Composable
+private fun ChoiceRow(on: Boolean, name: String, detail: String? = null, busy: Boolean = false, icon: (@Composable () -> Unit)? = null, onChoose: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = LocalMenuLine.current).selectable(selected = on, role = Role.RadioButton, onClick = onChoose).padding(end = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    if (icon != null) {
+      Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { icon() }
+      Spacer(Modifier.size(12.dp))
+    }
+    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+      Text(name, color = if (on) VigieColors.Accent else VigieColors.Text, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+      detail?.let { Text(it, color = VigieColors.Text3, fontSize = 12.sp, lineHeight = 15.sp) }
+    }
+    Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+      when {
+        busy -> CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+        on -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = VigieColors.Accent, modifier = Modifier.size(20.dp))
+      }
+    }
+  }
+}
+
+@Composable
+private fun MenuRule() {
+  Box(Modifier.padding(vertical = 4.dp).padding(end = 8.dp).fillMaxWidth().height(1.dp).background(VigieColors.GlassBorder))
+}
+
+/** The name of a part of a page, in small capitals' place: quiet. */
+@Composable
+private fun MenuLabel(text: String) {
+  Text(text.uppercase(), color = VigieColors.Text3, fontSize = 11.5.sp, letterSpacing = 0.6.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+}
+
+/** A note of the menu, under the line it explains ([indent]: under its name, past the pictogram). */
+@Composable
+private fun MenuNote(text: String, indent: Boolean = true) {
+  Text(text, color = VigieColors.Text3, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(start = if (indent) 36.dp else 0.dp, end = 8.dp, bottom = 6.dp))
+}
+
+/** The menu's button, at the foot of the map: its border and pictogram in the accent colour while the menu is open, a dot while a layer is on. */
+@Composable
+private fun MenuButton(open: Boolean, lit: Boolean, onClick: () -> Unit) {
+  val label = stringResource(R.string.map_menu)
+  Box(
+    Modifier.size(54.dp).clip(CircleShape).background(VigieColors.Bar).border(1.dp, if (open) VigieColors.Accent else VigieColors.GlassBorder, CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(painterResource(R.drawable.ic_tune), contentDescription = null, tint = if (open) VigieColors.Accent else VigieColors.Text, modifier = Modifier.size(26.dp))
+    if (lit) Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 11.dp).size(9.dp).clip(CircleShape).background(VigieColors.Accent))
+  }
+}
+
+/** The credits in short, on the map itself: touched, they open the menu's page of every source. */
+@Composable
+private fun ShortCredits(text: String, onOpen: () -> Unit) {
+  val label = stringResource(R.string.map_info)
+  Row(
+    Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = label, onClick = onOpen).padding(horizontal = 6.dp, vertical = 3.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = VigieColors.Text2, modifier = Modifier.size(14.dp))
+    Spacer(Modifier.size(5.dp))
+    Text(text, color = VigieColors.Text2, fontSize = 10.5.sp, lineHeight = 13.sp, maxLines = 2, style = TextStyle(shadow = Shadow(Color.Black, blurRadius = 6f)))
+  }
+}
+
+/**
+ * The radar's frise of time at the foot of the map, when chosen in the menu: Play or Pause, the time of the image and
+ * whether it is measured or the PIAF forecast, the slider (a mark between the measured and the forecast) and how far the
+ * forecast reaches.
+ */
+@Composable
+private fun TimeBar(weather: MapWeatherModel.State, model: MapWeatherModel, modifier: Modifier) {
+  val radar = weather.radar
+  val epoch = weather.epoch
+  val shape = RoundedCornerShape(26.dp)
+  Row(
+    modifier.height(52.dp).clip(shape).background(VigieColors.Bar).border(1.dp, VigieColors.GlassBorder, shape).padding(start = 6.dp, end = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    if (radar == null || epoch == null) {
+      Text(
+        stringResource(if (weather.radarStatus == MapWeatherModel.Status.Failed) R.string.map_rain_failed else R.string.map_rain_loading),
+        color = VigieColors.Text3,
+        fontSize = 13.sp,
+        modifier = Modifier.padding(start = 10.dp),
+      )
+      return@Row
+    }
+    val frames = radar.timeline
+    val time = Words.clock(epoch, TimeZone.getDefault().getOffset(epoch * 1000) / 1000)
+    val lead = weather.frame?.leadMinutes
     Box(
-      Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)).background(if (on) VigieColors.Accent else Color.Transparent).border(2.dp, if (on) VigieColors.Accent else VigieColors.Text3, RoundedCornerShape(5.dp)),
+      Modifier.size(40.dp).clip(CircleShape).background(VigieColors.Accent).clickable(enabled = frames.size > 1, role = Role.Button) { model.togglePlay() },
       contentAlignment = Alignment.Center,
     ) {
-      if (on) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = VigieColors.OnPill, modifier = Modifier.size(16.dp))
+      Icon(
+        painterResource(if (weather.playing) R.drawable.ic_pause else R.drawable.ic_play),
+        stringResource(if (weather.playing) R.string.map_rain_pause else R.string.map_rain_play),
+        tint = VigieColors.OnPill,
+        modifier = Modifier.size(20.dp),
+      )
     }
-    Spacer(Modifier.size(12.dp))
-    Column(Modifier.weight(1f)) {
-      Text(name, color = VigieColors.Text, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
-      Text(detail, color = VigieColors.Text3, fontSize = 12.sp, lineHeight = 15.sp)
+    Spacer(Modifier.size(10.dp))
+    Column {
+      Text(time, color = VigieColors.Text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp, maxLines = 1)
+      Text(
+        if (lead != null) stringResource(R.string.map_time_nowcast, WeatherWords.lead(lead)) else stringResource(R.string.map_time_observed),
+        color = VigieColors.Text3,
+        fontSize = 10.5.sp,
+        lineHeight = 13.sp,
+        maxLines = 1,
+      )
+    }
+    Spacer(Modifier.size(8.dp))
+    if (frames.size > 1) {
+      // Where the measured images end on the slider, as the site's mark between « Observé » and the forecast.
+      val split = if (radar.hasNowcast) (radar.observedCount - 1) / (frames.size - 1).toFloat() else null
+      val slider = stringResource(R.string.map_rain_slider)
+      Slider(
+        value = weather.index.toFloat(),
+        onValueChange = { model.choose(it.roundToInt()) },
+        valueRange = 0f..(frames.size - 1).toFloat(),
+        steps = frames.size - 2,
+        // A quiet track: the thumb, in the accent, says which image is shown; a tick per image.
+        colors =
+          SliderDefaults.colors(
+            thumbColor = VigieColors.Accent,
+            activeTrackColor = VigieColors.Accent.copy(alpha = 0.35f),
+            inactiveTrackColor = VigieColors.Rule.copy(alpha = 0.45f),
+            activeTickColor = VigieColors.Accent,
+            inactiveTickColor = VigieColors.Text3,
+          ),
+        modifier =
+          Modifier.weight(1f)
+            .height(32.dp)
+            .drawBehind { split?.let { splitMark(it) } }
+            .semantics {
+              contentDescription = slider
+              stateDescription = if (lead != null) "$time (${WeatherWords.lead(lead)})" else time
+            },
+      )
+    } else Spacer(Modifier.weight(1f))
+    if (radar.hasNowcast) {
+      Spacer(Modifier.size(6.dp))
+      Text(WeatherWords.lead(radar.timeline.last().leadMinutes ?: 60), color = VigieColors.Text3, fontSize = 11.sp, maxLines = 1)
     }
   }
-}
-
-@Composable
-private fun MenuNote(text: String) {
-  Text(text, color = VigieColors.Text3, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(start = 48.dp, end = 16.dp, bottom = 6.dp))
-}
-
-/** A card over the map (the site's `.card`): dark glass, a thin border, its parts close together. */
-@Composable
-private fun WeatherCard(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-  Column(
-    modifier.background(VigieColors.Bar, RoundedCornerShape(14.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(14.dp)).padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 8.dp),
-    verticalArrangement = Arrangement.spacedBy(5.dp),
-    content = content,
-  )
-}
-
-/** The head of a card: its title, and a cross that turns its layer off. */
-@Composable
-private fun CardHead(title: String, hide: String, onHide: () -> Unit) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(title, color = VigieColors.Text2, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onHide), contentAlignment = Alignment.Center) {
-      Icon(painterResource(R.drawable.ic_close), hide, tint = VigieColors.Text3, modifier = Modifier.size(16.dp))
-    }
-  }
-}
-
-/** A line of a card: what is being read, what failed, what is missing. */
-@Composable
-private fun CardNote(text: String) {
-  Text(text, color = VigieColors.Text3, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(end = 8.dp))
 }
 
 /** The two inks of the forecast wind's trails, each with the strength from which it is drawn in the [unit] chosen (the site's `FlowScale`). */
@@ -1046,24 +1396,6 @@ private fun FlowScale(unit: WindUnit, modifier: Modifier) {
         Spacer(Modifier.size(6.dp))
         Text(text, color = VigieColors.Text3, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 1)
       }
-    }
-  }
-}
-
-/**
- * The card of the forecast wind, under the chips while the layer is on: the hour of the forecast drawn, the two inks of a strong
- * wind and a cross that turns the layer off. Its legend in full is in the layers' menu, as on the site.
- */
-@Composable
-private fun FlowCard(flow: WindFieldModel.State, unit: WindUnit, onHide: () -> Unit, modifier: Modifier) {
-  val valid = flow.valid
-  WeatherCard(modifier.widthIn(max = 300.dp)) {
-    CardHead(valid?.let { stringResource(R.string.map_flow_at, Words.clock(it, TimeZone.getDefault().getOffset(it * 1000) / 1000)) } ?: stringResource(R.string.map_flow), stringResource(R.string.map_flow_hide), onHide)
-    when {
-      flow.answer?.status == "off" -> CardNote(stringResource(R.string.map_flow_off))
-      flow.answer?.status == "unavailable" || (flow.status == WindFieldModel.Status.Failed && flow.answer == null) -> CardNote(stringResource(R.string.map_flow_failed))
-      valid == null || flow.shown == null -> CardNote(stringResource(R.string.map_flow_loading))
-      else -> FlowScale(unit, Modifier.padding(end = 8.dp))
     }
   }
 }
@@ -1104,36 +1436,6 @@ private fun flowView(m: MapLibreMap, view: View, density: Float): FlowView? {
   return FlowView(p0.x.toDouble(), p0.y.toDouble(), target.longitude, target.latitude, pxPerDeg, view.width, view.height, density.toDouble())
 }
 
-/**
- * The card of the wind measured, under the chips while the layer is on (the site's `WindCard`): the time of the newest
- * observation, the unit (km/h or knots, kept on the phone), the legend of the five colours and their limits in that unit, a
- * cross that turns the layer off.
- */
-@Composable
-private fun WindCard(weather: MapWeatherModel.State, onUnit: (WindUnit) -> Unit, onHide: () -> Unit, modifier: Modifier) {
-  val data = weather.windMap
-  val now = System.currentTimeMillis()
-  val offset = TimeZone.getDefault().getOffset(now) / 1000
-  val unit = weather.unit
-  val legend = WeatherWords.windLegend(unit)
-  WeatherCard(modifier.widthIn(max = 240.dp)) {
-    CardHead(data?.measured?.let { stringResource(R.string.map_wind_at, Words.clock(it, offset)) } ?: stringResource(R.string.map_wind), stringResource(R.string.map_wind_hide), onHide)
-    UnitChoice(unit, onUnit, Modifier.padding(end = 8.dp))
-    Column(Modifier.padding(end = 8.dp).semantics { contentDescription = legend }) {
-      Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
-        (1..5).forEach { step -> Box(Modifier.weight(1f).fillMaxHeight().background(hexColour(MapWeather.WIND_COLOURS.getValue(step)))) }
-      }
-      Spacer(Modifier.height(2.dp))
-      Marks(WeatherWords.windMarks(unit).mapIndexed { i, v -> Mark((i + 1) / 5f, v.toString(), 0) } + Mark(1f, WeatherWords.unitName(unit), 1))
-    }
-    when {
-      weather.windStatus == MapWeatherModel.Status.Failed && data == null -> CardNote(stringResource(R.string.map_wind_failed))
-      data == null -> CardNote(stringResource(R.string.map_wind_loading))
-      data.points.isEmpty() -> CardNote(stringResource(R.string.map_wind_empty))
-    }
-  }
-}
-
 /** The two buttons of the wind's unit (the site's `.units`): the one chosen ringed and written in the accent colour. */
 @Composable
 private fun UnitChoice(unit: WindUnit, onUnit: (WindUnit) -> Unit, modifier: Modifier) {
@@ -1159,98 +1461,6 @@ private fun UnitChoice(unit: WindUnit, onUnit: (WindUnit) -> Unit, modifier: Mod
         )
       }
     }
-  }
-}
-
-/**
- * The card of the rain radar, above the legend while the layer is on and the map on an area of the radar (the site's
- * `RadarCard`): the time of the image, Play or Pause, a slider over the last 35 minutes, the legend of the intensities,
- * and « Mesuré par radar, pas une prévision. ». On France the slider goes on into the rain nowcast PIAF of the next hour:
- * two buttons go to the newest image measured or to the first forecast, a mark on the slider parts them, and the title
- * and the note say when an image is a forecast.
- */
-@Composable
-private fun RadarCard(weather: MapWeatherModel.State, model: MapWeatherModel) {
-  val radar = weather.radar
-  val hide = stringResource(R.string.map_rain_hide)
-  // At most 360 dp wide, else as wide as there is room (the order matters: a width filled first is never narrowed again).
-  WeatherCard(Modifier.widthIn(max = 360.dp).fillMaxWidth()) {
-    val epoch = weather.epoch
-    if (radar == null || epoch == null) {
-      CardHead(stringResource(R.string.map_rain_title), hide) { model.showRain(false) }
-      CardNote(stringResource(if (weather.radarStatus == MapWeatherModel.Status.Failed) R.string.map_rain_failed else R.string.map_rain_loading))
-      return@WeatherCard
-    }
-    val offset = TimeZone.getDefault().getOffset(epoch * 1000) / 1000
-    val time = Words.clock(epoch, offset)
-    val lead = weather.frame?.leadMinutes
-    CardHead(if (lead != null) stringResource(R.string.map_rain_nowcast_at, WeatherWords.lead(lead), time) else stringResource(R.string.map_rain_at, time), hide) {
-      model.showRain(false)
-    }
-    if (radar.hasNowcast) {
-      // How far the forecast reaches, in minutes: the lead of its last image (« +90 min »), not a fixed hour.
-      val reach = WeatherWords.lead(radar.timeline.last().leadMinutes ?: 60)
-      PhaseChoice(reach, forecast = lead != null, onObserved = { model.choose(radar.observedCount - 1) }, onForecast = { model.choose(radar.observedCount) })
-    }
-    val frames = radar.timeline
-    // Where the measured images end on the slider, as the site's mark between « Observé » and the forecast.
-    val split = if (radar.hasNowcast) (radar.observedCount - 1) / (frames.size - 1).toFloat() else null
-    Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-      Row(
-        Modifier.height(32.dp)
-          .clip(RoundedCornerShape(16.dp))
-          .border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(16.dp))
-          .clickable(enabled = frames.size > 1, role = Role.Button) { model.togglePlay() }
-          .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Icon(painterResource(if (weather.playing) R.drawable.ic_pause else R.drawable.ic_play), contentDescription = null, tint = VigieColors.Accent, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.size(5.dp))
-        Text(stringResource(if (weather.playing) R.string.map_rain_pause else R.string.map_rain_play), color = VigieColors.Text, fontSize = 13.sp)
-      }
-      Spacer(Modifier.size(8.dp))
-      if (frames.size > 1) {
-        val slider = stringResource(R.string.map_rain_slider)
-        Slider(
-          value = weather.index.toFloat(),
-          onValueChange = { model.choose(it.roundToInt()) },
-          valueRange = 0f..(frames.size - 1).toFloat(),
-          steps = frames.size - 2,
-          // A quiet track: the thumb, in the accent, says which image is shown; a tick per image.
-          colors =
-            SliderDefaults.colors(
-              thumbColor = VigieColors.Accent,
-              activeTrackColor = VigieColors.Accent.copy(alpha = 0.35f),
-              inactiveTrackColor = VigieColors.Rule.copy(alpha = 0.45f),
-              activeTickColor = VigieColors.Accent,
-              inactiveTickColor = VigieColors.Text3,
-            ),
-          modifier =
-            Modifier.weight(1f)
-              .height(32.dp)
-              .drawBehind { split?.let { splitMark(it) } }
-              .semantics {
-                contentDescription = slider
-                stateDescription = if (lead != null) "$time (${WeatherWords.lead(lead)})" else time
-              },
-        )
-      }
-    }
-    val classes = radar.legend
-    val legend = stringResource(R.string.map_rain_legend)
-    val unit = stringResource(R.string.map_rain_unit)
-    Column(Modifier.padding(end = 8.dp).semantics { contentDescription = legend + " : " + classes.joinToString(", ") { "≥ " + WeatherWords.rate(it.minMmH) } + " " + unit }) {
-      Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
-        classes.forEach { c -> Box(Modifier.weight(1f).fillMaxHeight().background(hexColour(c.color).copy(alpha = c.alpha.toFloat()))) }
-      }
-      Spacer(Modifier.height(2.dp))
-      Marks(
-        WeatherWords.radarMarks(classes.size).map { i ->
-          if (i == classes.lastIndex) Mark(1f, WeatherWords.rate(classes[i].minMmH) + " " + unit, 1) else Mark(i / classes.size.toFloat(), WeatherWords.rate(classes[i].minMmH), -1)
-        }
-      )
-    }
-    CardNote(stringResource(if (lead != null) R.string.map_rain_nowcast_note else R.string.map_rain_measured))
   }
 }
 
@@ -1347,31 +1557,6 @@ private fun viewOf(m: MapLibreMap): GeoBox {
   return GeoBox(b.longitudeWest, b.latitudeSouth, b.longitudeEast, b.latitudeNorth)
 }
 
-/** The four activities, as the chips of `/sea`: the one chosen in the accent colour. */
-@Composable
-private fun Chips(chosen: MapActivity, onChoose: (MapActivity) -> Unit) {
-  // Compact, so that the four fit across a phone at the usual text size; they scroll when the text is larger.
-  Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-    MapActivity.entries.forEach { a ->
-      val on = a == chosen
-      val ink = if (on) VigieColors.OnPill else VigieColors.Text
-      Row(
-        Modifier.height(34.dp)
-          .clip(RoundedCornerShape(17.dp))
-          .background(if (on) VigieColors.Accent else VigieColors.Bar)
-          .border(1.dp, if (on) VigieColors.Accent else VigieColors.GlassBorder, RoundedCornerShape(17.dp))
-          .clickable(role = Role.Tab) { onChoose(a) }
-          .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        ActivityGlyph(a.id, ink, 15.dp)
-        Spacer(Modifier.size(5.dp))
-        Text(Words.activity(a.id), color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-      }
-    }
-  }
-}
-
 /**
  * The bar under the map while the towns' layer is on (the site's `MomentBar`): the moment the pills show, now, in 3, 6 and 9
  * hours, tomorrow at 8 and 14 h at each town's clock, the two days after; one pressed at a time, the hours at the phone's clock.
@@ -1403,25 +1588,6 @@ private fun MomentBar(towns: TownWeatherModel.State, onChoose: (Int) -> Unit) {
             .padding(horizontal = 10.dp, vertical = 6.dp),
       )
     }
-  }
-}
-
-/** The colours of the dots, each with its word (the charter: never a colour alone). */
-@Composable
-private fun Legend(modifier: Modifier) {
-  Column(modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Row(
-      Modifier.background(VigieColors.Bar, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-      listOf("good", "possible", "poor").forEach { v ->
-        Box(Modifier.size(9.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(SeaMap.BAND_COLOURS.getValue(SeaMap.band(v))))))
-        Text(Words.verdict(v), color = VigieColors.Text2, fontSize = 11.sp)
-        Spacer(Modifier.size(3.dp))
-      }
-    }
-    Small(stringResource(R.string.map_legend), VigieColors.Text2, Modifier.background(VigieColors.Bar, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
   }
 }
 
@@ -1498,6 +1664,12 @@ private const val BOTTOM = "bottom"
 private const val LEFT = "left"
 private const val RIGHT = "right"
 private const val FAR = 1e6f
+
+/** The width of the map's menu. */
+private val MENU_WIDTH = 300.dp
+
+/** The least height of a line of the menu: 48 dp, 44 on a phone held sideways (all the first page's lines fit). */
+private val LocalMenuLine = compositionLocalOf { 48.dp }
 
 /** The site's `--map-land` (dark), under the map while it loads. */
 private const val LAND = 0xFF1B2A33

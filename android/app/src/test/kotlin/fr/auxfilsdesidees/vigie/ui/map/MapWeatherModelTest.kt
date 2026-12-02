@@ -246,6 +246,20 @@ class MapWeatherModelTest {
   }
 
   @Test
+  fun `the frise of time is hidden at first, shown when chosen, kept on the phone, and hiding it stops the animation`() = runTest {
+    val kept = Memory()
+    val m = MapWeatherModel(backgroundScope, reader, { now }, kept)
+    assertFalse(m.state.value.timeline)
+    m.showTimeline(true)
+    assertTrue(m.state.value.timeline)
+    assertEquals("on", kept.map[MapWeatherModel.TIMELINE_KEY])
+    assertTrue(MapWeatherModel(backgroundScope, reader, { now }, kept).state.value.timeline)
+    m.showTimeline(false)
+    assertFalse(m.state.value.playing)
+    assertEquals("off", kept.map[MapWeatherModel.TIMELINE_KEY])
+  }
+
+  @Test
   fun `the wind's unit is km per hour at first, and the knots chosen are kept on the phone`() = runTest {
     val kept = Memory()
     val m = MapWeatherModel(backgroundScope, reader, { now }, kept)

@@ -15,7 +15,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   (`?lat&lon`, the nearest town); for the sea map, `GET /v1/activities/overview`, `GET /v1/surf/overview` and the site's
   base map `GET /data/basemap/dark.json`, whose tiles, fonts and icons come from `tiles.openfreemap.org` (it sees the
   area shown, as any web map does), or, when chosen, the IGN's plan and photographs from `data.geopf.fr` (the same);
-  when turned on in its layers' menu, the site's wind measured `GET /data/wind.json?bbox=` (whole degrees around the
+  when turned on in its menu, the site's wind measured `GET /data/wind.json?bbox=` (whole degrees around the
   view, again after 6 minutes) and rain radar `GET /data/radar.json?area=` with its tiles `GET /data/radar/…` (again
   after 5 minutes), on France with the rain nowcast PIAF of the next hour `GET /data/radar/france/nowcast` and its
   tiles `GET /data/radar/france/nowcast/tiles/…` (asked with the radar), all Météo-France's, never `/v1/point`; unless turned off there, the weather of the towns in view,
@@ -130,8 +130,11 @@ The user chooses the places and their spots; two home screen widgets show one of
   joins the nearest followed place within 60 km, else it comes with its town (the site's, as « Ici »), which becomes a
   followed place; a town is followed alone. The Accueil, the Mer tab and the widgets read it as any other; a note says
   where it went, with « Annuler » for 6 seconds. A followed spot has a star in place of its dot, a followed place a pill
-  with its name. The map's reads of `/v1/point` keep to 4 a minute (`data/PointGate.kt`), under the server's 10. The
-  layers button, right of the search, puts another base map under the pins: the IGN's plan (its own style and colours,
+  with its name. The map's reads of `/v1/point` keep to 4 a minute (`data/PointGate.kt`), under the server's 10. Only
+  the search stays at the top: everything else is under one button at the foot of the map, whose menu has a page for
+  each part (the activity, the rain radar, the wind measured and forecast, the towns' weather, the base map, the legend
+  with every source); the radar's frise of time (Play and the slider) shows at the foot of the map only when chosen
+  there, and the credits stay on the map in short. The menu's page « Fond de carte » puts another base map under the pins: the IGN's plan (its own style and colours,
   France and its overseas departments), or its aerial photographs under the dark plan's names, the dark sea over them
   (out at sea the IGN serves white pictures). Licence Ouverte 2.0, no key; the credits follow the base map. The choice
   is kept on the phone; when the IGN cannot be read, the map stays on the dark plan and says so.

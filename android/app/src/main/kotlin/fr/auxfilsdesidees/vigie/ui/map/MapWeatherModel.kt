@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The two weather layers of the sea map, as the site's `/sea` (`radarLayer.svelte.ts`, `windLayer.svelte.ts`): off until
- * turned on in the layers' menu, the choice kept on the phone ([kept]). The radar's images are asked for the area in view
+ * turned on in the map's menu, the choice kept on the phone ([kept]). The radar's images are asked for the area in view
  * once it is close enough ([MapWeather.radarAreaOf]), again after [MapWeather.RADAR_REFRESH_MS] or for another area; the
  * wind for a box a little wider than the view ([MapWeather.windQueryBox]), again when the map leaves it or after
  * [MapWeather.WIND_REFRESH_MS]. A read that fails keeps what was read before and is tried again after a minute. Nothing is
@@ -43,6 +43,8 @@ class MapWeatherModel(
   data class State(
     val rain: Boolean = false,
     val wind: Boolean = false,
+    /** The radar's frise of time (Play and the slider) at the foot of the map: hidden at first, shown from the map's menu. */
+    val timeline: Boolean = false,
     val view: GeoBox? = null,
     val zoom: Double = 0.0,
     /** The radar's images read last, maybe of another area than the one in view. */
@@ -89,7 +91,12 @@ class MapWeatherModel(
 
   private val _state =
     MutableStateFlow(
-      State(rain = kept?.read(RAIN_KEY) == ON, wind = kept?.read(WIND_KEY) == ON, unit = if (kept?.read(UNIT_KEY) == KNOTS) WindUnit.Kn else WindUnit.Kmh)
+      State(
+        rain = kept?.read(RAIN_KEY) == ON,
+        wind = kept?.read(WIND_KEY) == ON,
+        timeline = kept?.read(TIMELINE_KEY) == ON,
+        unit = if (kept?.read(UNIT_KEY) == KNOTS) WindUnit.Kn else WindUnit.Kmh,
+      )
     )
   val state: StateFlow<State> = _state.asStateFlow()
 
@@ -107,6 +114,13 @@ class MapWeatherModel(
     if (!on) pause()
     _state.update { it.copy(rain = on) }
     sync()
+  }
+
+  /** Shows or hides the radar's frise of time, kept on the phone; hidden, the animation stops on the image shown. */
+  fun showTimeline(on: Boolean) {
+    kept?.write(TIMELINE_KEY, if (on) ON else OFF)
+    if (!on) pause()
+    _state.update { it.copy(timeline = on) }
   }
 
   fun showWind(on: Boolean) {
@@ -230,6 +244,7 @@ class MapWeatherModel(
     const val RAIN_KEY = "map_rain"
     const val WIND_KEY = "map_wind"
     const val UNIT_KEY = "map_wind_unit"
+    const val TIMELINE_KEY = "map_timeline"
     private const val KMH = "kmh"
     private const val KNOTS = "kn"
     private const val ON = "on"
