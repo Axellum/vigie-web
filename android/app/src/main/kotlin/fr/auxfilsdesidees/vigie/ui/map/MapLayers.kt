@@ -65,7 +65,7 @@ import org.maplibre.geojson.Point
  * of its dot; a followed place, a pill with a star and its name, under the pins. Over them, the phone's position when
  * asked for.
  *
- * Under them all, the weather layers of the layers' menu ([MapWeatherModel]): the badges of the wind measured, and lower,
+ * Under them all, the weather layers of the map's menu ([MapWeatherModel]): the badges of the wind measured, and lower,
  * under the names of the base map so that they stay readable, the images of the rain radar. Under the wind, the pills of the
  * towns' weather ([TownWeatherModel]): MapLibre places them before the names of the base map and the spots' labels (the
  * lowest of the app's), so that a name or a label a pill would cover is not written (the pill writes its town's name), and

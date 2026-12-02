@@ -26,7 +26,7 @@ data class TownPill(val town: TownInView, val reading: TownReading)
 /**
  * The « Météo des villes » layer of the sea map, as the site's home map (`townLayer.svelte.ts`): a pill for each town the base
  * map names in view ([TownPicker]), with the weather of the town's cell read through the site's `/data/towns.json`, at the
- * moment chosen in the bar under the map. On until it is turned off in the layers' menu, the choice kept on the phone ([kept]).
+ * moment chosen in the map's menu. On until it is turned off there, the choice kept on the phone ([kept]).
  * A cell is asked again after a quarter of an hour, one not read after a minute; the towns of a view are asked in one request.
  */
 class TownWeatherModel(

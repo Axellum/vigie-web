@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * The « Vent prévu » layer of the sea map, as the site's (`windFieldLayer.svelte.ts`): off until it is turned on in the
- * layers' menu, the choice kept on the phone ([kept]). It asks the site for the grids of the hour (`/data/wind-field.json`)
+ * map's menu, the choice kept on the phone ([kept]). It asks the site for the grids of the hour (`/data/wind-field.json`)
  * and loads only the images the view needs: the world's always, Europe's from zoom 3, France's from zoom 5. The list is asked
  * again every 10 minutes and when the hour turns; an image is read once (its address holds its hour), on [work], by [decode]
  * (its pixels as Android's `Bitmap.getPixels` gives them). While a new hour's image loads, the grid of the hour before stays drawn.
