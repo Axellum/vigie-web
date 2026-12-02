@@ -30,3 +30,20 @@ test('the French address of the testers page leads to it', async ({ request }) =
 	expect(res.status()).toBe(301);
 	expect(res.headers()['location']).toBe('/testers');
 });
+
+// On a computer the page shows a QR code of itself, to go on with the phone; on a phone it is hidden.
+test('the testers page shows its QR code on a computer only', async ({ page, request, isMobile }) => {
+	const svg = await request.get('/testers-qr.svg');
+	expect(svg.status()).toBe(200);
+	expect(svg.headers()['content-type']).toContain('image/svg+xml');
+	await page.goto('/testers?lang=fr');
+	if (isMobile) {
+		// A touch screen (no hover): the phone is already in hand.
+		await expect(page.locator('figure.qr')).toBeHidden();
+		return;
+	}
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await expect(page.locator('figure.qr img')).toBeVisible();
+	await page.setViewportSize({ width: 375, height: 812 });
+	await expect(page.locator('figure.qr')).toBeHidden();
+});

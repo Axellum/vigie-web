@@ -1,0 +1,1 @@
+- The testers' page shows a QR code of itself on a computer, to open it on the phone.
