@@ -13,6 +13,14 @@
 	const STORE = 'https://play.google.com/store/apps/details?id=fr.auxfilsdesidees.vigie';
 </script>
 
+<!-- Read on a computer, the page is easier on the phone: a QR code of /testeurs, shown on wide screens only. -->
+{#snippet qr(caption: string)}
+	<figure class="qr">
+		<img src="/testers-qr.svg" width="180" height="180" alt="" />
+		<figcaption>{caption}</figcaption>
+	</figure>
+{/snippet}
+
 <Seo title={tr('testers.title')} description={tr('testers.description')} />
 
 <div class="page prose">
@@ -29,6 +37,9 @@
 			(outre-mer compris), en Belgique, en Suisse, au Luxembourg, à Monaco et en Turquie. L'appli est en
 			français.
 		</p>
+		{@render qr(
+			"Sur un ordinateur ? Scannez ce code avec l'appareil photo du téléphone pour ouvrir cette page dessus."
+		)}
 		<ol class="steps">
 			<li>
 				<h2>Rejoindre le groupe</h2>
@@ -78,6 +89,7 @@
 			You need a phone with Android 7 or later and a Google account. The test is open in France (overseas
 			included), Belgium, Switzerland, Luxembourg, Monaco and Türkiye. The app is in French.
 		</p>
+		{@render qr("On a computer? Scan this code with your phone's camera to open this page on it.")}
 		<ol class="steps">
 			<li>
 				<h2>Join the group</h2>
@@ -145,5 +157,26 @@
 	a.btn {
 		display: inline-block;
 		text-decoration: none;
+	}
+	.qr {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		margin: 0;
+	}
+	.qr img {
+		flex: none;
+		border-radius: 10px;
+		/* White in both themes: a QR code reads badly light on dark. */
+		background: #fff;
+	}
+	.qr figcaption {
+		max-width: 32ch;
+		color: var(--muted);
+	}
+	@media (max-width: 760px), (hover: none) {
+		.qr {
+			display: none;
+		}
 	}
 </style>
