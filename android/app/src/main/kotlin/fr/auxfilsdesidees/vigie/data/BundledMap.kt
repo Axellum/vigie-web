@@ -23,12 +23,18 @@ class BundledMap(private val files: Set<String>, private val read: (String) -> B
   /** The bytes the app keeps for [url], or null when it is asked from the network. */
   fun bytes(url: String): ByteArray? = pathOf(url)?.let { read("$ROOT/files/$it") }
 
-  /** `https://host/a%20b/c.pbf` -> `host/a b/c.pbf` when the app keeps it; an address with a query is never kept. */
+  /**
+   * `https://host/a%20b/c.pbf` -> `host/a b/c.pbf` when the app keeps it; an address with a query is never kept. The
+   * sprites and glyphs of the site's own base map (`/data/basemap/<date>/sprites/…`, `…/fonts/…`) are OpenFreeMap's as
+   * they are (`docs/basemap.md`): the app answers them with its copy of OpenFreeMap's.
+   */
   fun pathOf(url: String): String? {
     val uri = runCatching { URI(url) }.getOrNull() ?: return null
     if (uri.scheme != "https" || uri.rawQuery != null || uri.host == null) return null
     val path = uri.host + uri.path
-    return path.takeIf { it in files }
+    if (path in files) return path
+    val site = SITE_BASEMAP.find(uri.path) ?: return null
+    return "$OPENFREEMAP/${site.groupValues[1]}".takeIf { it in files }
   }
 
   /** Answers MapLibre's requests for what the app keeps, the others go to the network. */
@@ -52,6 +58,8 @@ class BundledMap(private val files: Set<String>, private val read: (String) -> B
 
   companion object {
     const val ROOT = "map"
+    private const val OPENFREEMAP = "tiles.openfreemap.org"
+    private val SITE_BASEMAP = Regex("""^/data/basemap/[^/]+/((?:sprites|fonts)/.+)$""")
 
     /** The base maps of the app's own assets. */
     fun of(context: Context): BundledMap {

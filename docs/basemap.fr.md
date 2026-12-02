@@ -92,10 +92,13 @@ est tout le contrat ; un client qui dessine lui-même les styles d'OpenFreeMap 
   `pmtiles://https://<site>/data/basemap/<date>/<theme>.pmtiles` jusqu'à `maxzoom` 8, et la source d'OpenFreeMap à partir
   du zoom 9). Le style propre au site porte déjà l'adresse du protocole : un client qui enregistre le protocole peut lire
   `https://<site>/data/basemap/<theme>.json` tel quel.
-- **Android (MapLibre Native)** : les fichiers `vigie-base-<theme>-<date>.mbtiles` qu'écrit `--mbtiles` (non servis : mettez-les
-  dans les assets de l'appli, ou téléchargez-les une fois), comme source `mbtiles://<path>` jusqu'au zoom 8 à côté de celle
-  d'OpenFreeMap à partir du zoom 9, avec les sprites et les glyphes du dossier (`https://<site>/data/basemap/<date>/sprites/...`,
-  `.../fonts/{fontstack}/{range}.pbf`) ou des assets (vérifiez que la version de MapLibre Native de l'appli lit les sources
-  `mbtiles://`).
+- **Android (MapLibre Native)** : MapLibre Native ne demande rien pour une adresse `vigie-base://` (son journal dit « Unable
+  to parse resourceUrl ») ; l'appli de ce dépôt réécrit donc le style du site en le lisant (`android/.../data/BaseTiles.kt`) :
+  les tuiles deviennent `https://<site>/data/basemap/<date>/<theme>/{z}/{x}/{y}.pbf?then=<OpenFreeMap>`, et un intercepteur
+  du client HTTP de MapLibre demande au site une tuile que la copie contient, à OpenFreeMap sinon, ou quand le site ne
+  répond pas 200. Les sprites et les glyphes de la copie sont servis par la copie de ceux d'OpenFreeMap que l'appli emporte.
+  Les zooms et les boîtes y sont réécrits, et un test les compare à `src/lib/basemap-coverage.json` : changer les deux.
+  Les fichiers `.mbtiles` qu'écrit `--mbtiles` sont une autre voie (une source `mbtiles://<path>` jusqu'au zoom 8 à côté de
+  celle d'OpenFreeMap à partir du zoom 9), que l'appli n'utilise pas.
 - **La date** : le dossier courant est celui que nomme le style du site (`glyphs` dans `/data/basemap/<theme>.json`) ; un
   client qui garde une date continue de fonctionner tant que le serveur garde ce dossier (les trois derniers).
