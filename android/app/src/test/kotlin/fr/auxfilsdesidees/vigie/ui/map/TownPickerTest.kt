@@ -69,4 +69,27 @@ class TownPickerTest {
     assertEquals("1010990.0", p["order"]!!.jsonPrimitive.content)
     assertEquals("[-3.078,47.584]", (f["geometry"] as JsonObject)["coordinates"].toString())
   }
+
+  @Test
+  fun `a pill is read beside the cards of a phone held sideways, never under them nor under the search`() {
+    // A phone held sideways, 891 x 411 dp at 3.5: the search and the chips above 120 dp, the rain's card right from 470 dp
+    // and 230 dp down, the legend and the credits left to 380 dp and from 270 dp down.
+    val d = 3.5f
+    val covers =
+      listOf(
+        TownPicker.Cover(-1e6f, -1e6f, 1e6f, 120 * d),
+        TownPicker.Cover(470 * d, 230 * d, 883 * d, 403 * d),
+        TownPicker.Cover(8 * d, 270 * d, 380 * d, 403 * d),
+      )
+    fun ok(x: Float, y: Float) = TownPicker.readable(TownPicker.At(x, y), 80f, 891f, 411f, covers, d)
+    // Above the legend and left of the card: the band left free on this screen, which the pile of before left empty.
+    assertEquals(true, ok(300f, 220f))
+    assertEquals(true, ok(600f, 200f))
+    assertEquals(false, ok(600f, 300f))
+    assertEquals(false, ok(200f, 320f))
+    assertEquals(false, ok(300f, 140f))
+    // Off the map.
+    assertEquals(false, ok(900f, 220f))
+    assertEquals(false, ok(-5f, 220f))
+  }
 }
