@@ -25,6 +25,7 @@ import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.theme.VigieTheme
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -32,6 +33,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
   /** The place a widget or a notification was touched for: the app opens on it (see [MainNavigation]). */
   private val placeAsked = MutableStateFlow<Asked?>(null)
+  private val nextAskedId = AtomicLong(1L)
 
   /** A debug build only: the notification permission, then the token in the log (see [debugToken]). */
   private val askNotifications =
@@ -116,24 +118,26 @@ class MainActivity : ComponentActivity() {
    */
   private fun asked(intent: Intent?): Asked? {
     intent ?: return null
-    intent.getStringExtra(EXTRA_PLACE)?.let { return Asked(it) }
+    intent.getStringExtra(EXTRA_PLACE)?.let { return Asked(it, fromNotification = false, id = nextAskedId.getAndIncrement()) }
     val kind = intent.getStringExtra(VigieNotifications.EXTRA_KIND)
     val target = intent.getStringExtra(VigieNotifications.EXTRA_TARGET)
     if (target != null && (kind == Bells.ACTIVITY_SLOT || kind == Bells.FRESH_SNOW)) {
       val choices = AppData.places(this).load()
       return if (kind == Bells.ACTIVITY_SLOT) {
-        Bells.slotPlaceOf(choices, target)?.let { Asked(it.key, spot = target) } ?: Asked(null, alerts = true)
+        Bells.slotPlaceOf(choices, target)?.let { Asked(it.key, spot = target, fromNotification = true, id = nextAskedId.getAndIncrement()) }
+          ?: Asked(null, alerts = true, fromNotification = true, id = nextAskedId.getAndIncrement())
       } else {
-        Bells.snowPlaceOf(choices, target, NearbyBoard.SKI_KM)?.let { Asked(it.key, area = target) } ?: Asked(null, alerts = true)
+        Bells.snowPlaceOf(choices, target, NearbyBoard.SKI_KM)?.let { Asked(it.key, area = target, fromNotification = true, id = nextAskedId.getAndIncrement()) }
+          ?: Asked(null, alerts = true, fromNotification = true, id = nextAskedId.getAndIncrement())
       }
     }
-    if (kind == Bells.AURORA_VISIBLE) return Asked(null, alerts = true)
+    if (kind == Bells.AURORA_VISIBLE) return Asked(null, alerts = true, fromNotification = true, id = nextAskedId.getAndIncrement())
     val point = intent.getStringExtra(VigieNotifications.EXTRA_POINT) ?: return null
     // The rain, the gusts and the hail open the Détails of their place; a bell, its warnings.
     val rain = Bells.onPlace(kind)
     val choices = AppData.places(this).load()
     val place = if (rain) Bells.rainPlaceOf(choices, point, kind ?: Bells.RAIN_SOON) else Bells.placeOf(choices, point)
-    return place?.let { Asked(it.key, warnings = !rain, rain = rain) }
+    return place?.let { Asked(it.key, warnings = !rain, rain = rain, fromNotification = true, id = nextAskedId.getAndIncrement()) }
   }
 
   /**

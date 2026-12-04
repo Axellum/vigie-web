@@ -42,7 +42,7 @@ class VigieRepository(
         }
       // The official warnings at the place's exact point (an area that holds it, a river section within 5 km).
       val vigilances = async { orNull { fetch("$baseUrl/v1/vigilances?$q&lang=fr,en") } }
-      RawRead(point.await(), overview.await(), favourite.await(), vigilances.await())
+      RawRead(point.await(), overview.await(), favourite.await(), vigilances.await(), fetchedAtUtc = clock() / 1000)
     }
     // An unreadable point fails the read here, before anything is kept; a point without the server's time is shown but
     // not kept. Either way the last good copy stays.

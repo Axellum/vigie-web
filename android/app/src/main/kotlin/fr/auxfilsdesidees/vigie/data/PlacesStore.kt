@@ -189,7 +189,7 @@ data class Choices(
 
   /** The places the server is told about: those with a bell or an alert on (rain, gusts, hail, aurora), in their order. */
   val sent: List<FollowedPlace>
-    get() = places.filter { it.bell != null || (!it.place.here && (it.rain?.on == true || it.gusts?.on == true || it.hail?.on == true || it.aurora?.on == true)) }
+    get() = places.filter { it.told }
 
   /** Where the place « Ici » is in the list; -1 without one. */
   val hereIndex: Int

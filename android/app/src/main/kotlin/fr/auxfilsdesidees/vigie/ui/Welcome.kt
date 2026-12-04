@@ -73,6 +73,19 @@ object Welcome {
       Vigil.State.Warnings -> "${Vigil.levelTitle(view.level)} : ${view.labels.joinToString(", ")}"
     }
 
+  /** Freshness-aware warning summary for the welcome card; never claims all-clear when [report] is stale. */
+  fun vigil(report: Vigil.Report): String? =
+    when (report.status) {
+      Vigil.Status.None -> "Vigilance : rien à signaler"
+      Vigil.Status.NoSource -> "Pas de vigilance officielle ici"
+      Vigil.Status.Unread -> null
+      Vigil.Status.Warnings -> "${Vigil.levelTitle(report.view.level)} : ${report.view.labels.joinToString(", ")}"
+      Vigil.Status.LastKnownWarnings ->
+        "Dernière vigilance connue · ${Vigil.levelTitle(report.view.level)} : ${report.view.labels.joinToString(", ")}"
+      Vigil.Status.ExpiredUnknown -> "Vigilances : état actuel inconnu (dernière connue expirée)"
+      Vigil.Status.StatusUnknown -> "Vigilances : état actuel inconnu"
+    }
+
   /**
    * What there is around, for the fourth tab of the place: « 24 plages à moins de 14 km », « 1 domaine skiable à 8,2 km »;
    * null when the tab is « Mer » or the catalogue was not read.

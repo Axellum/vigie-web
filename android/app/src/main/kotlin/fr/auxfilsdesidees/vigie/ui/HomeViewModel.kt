@@ -127,6 +127,7 @@ class HomeViewModel(
   private val onChange: suspend () -> Unit = {},
   private val bellLink: BellLink = BellLink.NONE,
   private val phone: suspend () -> Pair<Double, Double>? = { null },
+  private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
   private val _app = MutableStateFlow(AppState(store.load()))
   val app: StateFlow<AppState> = _app.asStateFlow()
@@ -141,6 +142,8 @@ class HomeViewModel(
   val bells: StateFlow<BellsUi> = _bells.asStateFlow()
 
   private val jobs = mutableMapOf<String, Job>()
+  private val readAtMs = mutableMapOf<String, Long>()
+  private val startedAtMs = mutableMapOf<String, Long>()
   private var searchJob: Job? = null
   private var hereJob: Job? = null
 
@@ -155,6 +158,9 @@ class HomeViewModel(
 
   // ---------------------------------------------------------------------------------------------------- reading places
 
+  /** Current phone UTC seconds from [clock]. */
+  fun nowUtc(): Long = clock() / 1000
+
   /** Show the place at [index] (the Accueil's pages, the settings' list); read it if it was never read. */
   fun select(index: Int) {
     val choices = _app.value.choices
@@ -162,10 +168,37 @@ class HomeViewModel(
     _app.value.choices.currentPlace?.let { if (it.key !in _app.value.states) load(it) }
   }
 
-  /** Show the followed place of this [key] (a widget touched); nothing when it is no longer followed. */
-  fun show(key: String) {
+  /**
+   * Show the followed place of this [key] (a widget or notification touched); nothing when it is no longer followed.
+   * When [refresh] is true, reload the place even if it is already in [AppState.states], skipping only an active
+   * cold-start load started within [COLD_START_GRACE_MS].
+   */
+  fun show(key: String, refresh: Boolean = false) {
     val index = _app.value.choices.places.indexOfFirst { it.key == key }
-    if (index >= 0) select(index)
+    if (index < 0) return
+    val choices = _app.value.choices
+    if (index != choices.current) save(choices.select(index))
+    val place = _app.value.choices.currentPlace ?: return
+    if (place.key !in _app.value.states) {
+      load(place)
+    } else if (refresh) {
+      val active = jobs[place.key]?.isActive == true
+      val started = startedAtMs[place.key]
+      if (active && started != null && clock() - started < COLD_START_GRACE_MS) return
+      load(place)
+    }
+  }
+
+  /** Reload the current place on resume when its state is missing, errored, or older than [maxAgeMs]. */
+  fun refreshIfStale(maxAgeMs: Long = STALE_AFTER_MS) {
+    val place = _app.value.choices.currentPlace ?: return
+    val key = place.key
+    if (jobs[key]?.isActive == true) return
+    val state = _app.value.states[key]
+    val readAt = readAtMs[key]
+    if (state !is HomeState.Ready || state.error != null || readAt == null || clock() - readAt >= maxAgeMs) {
+      load(place)
+    }
   }
 
   fun refresh() {
@@ -176,6 +209,7 @@ class HomeViewModel(
     val key = place.key
     val previous = (_app.value.states[key] as? HomeState.Ready)?.snapshot
     jobs[key]?.cancel()
+    startedAtMs[key] = clock()
     setState(key, if (previous == null) HomeState.Loading else HomeState.Ready(previous, refreshing = true))
     jobs[key] =
       viewModelScope.launch {
@@ -192,6 +226,7 @@ class HomeViewModel(
           }
         setState(key, next.namedNow(key))
         if (next.isFresh()) {
+          readAtMs[key] = clock()
           if (key == FollowedPlace.HERE_KEY) keepOffset((next as HomeState.Ready).snapshot)
           tell()
         }
@@ -252,12 +287,16 @@ class HomeViewModel(
       val catalogue = (_catalogue.value as? CatalogueState.Ready)?.spots
       val next = choices.useHere(place, spots, catalogue)
       save(next)
-      if (before != null && far(before.place, place)) _app.update { it.copy(states = it.states - FollowedPlace.HERE_KEY) }
+      if (before != null && far(before.place, place)) {
+        readAtMs.remove(FollowedPlace.HERE_KEY)
+        startedAtMs.remove(FollowedPlace.HERE_KEY)
+        _app.update { it.copy(states = it.states - FollowedPlace.HERE_KEY) }
+      }
       next.herePlace?.let(::load)
       hereJob?.cancel()
       hereJob = viewModelScope.launch { moveHere(place.lat, place.lon) }
       viewModelScope.launch { repository.keepOnly(next.places.map { it.place }) }
-      if (before?.bell != null) syncBells()
+      if (before?.told == true) syncBells()
       return true
     }
     val next = choices.add(FollowedPlace(place, spots)) ?: return false
@@ -312,7 +351,11 @@ class HomeViewModel(
     if (placed.places == choices.places) return
     if (moved) {
       // Far away, the old page would show another sky under the new name: it waits for the new read instead.
-      if (far(before.place, here.place)) _app.update { it.copy(states = it.states - FollowedPlace.HERE_KEY) }
+      if (far(before.place, here.place)) {
+        readAtMs.remove(FollowedPlace.HERE_KEY)
+        startedAtMs.remove(FollowedPlace.HERE_KEY)
+        _app.update { it.copy(states = it.states - FollowedPlace.HERE_KEY) }
+      }
       load(here)
       repository.keepOnly(next.places.map { it.place })
     } else {
@@ -343,6 +386,8 @@ class HomeViewModel(
     val choices = _app.value.choices
     val gone = choices.places.getOrNull(index) ?: return
     jobs.remove(gone.key)?.cancel()
+    readAtMs.remove(gone.key)
+    startedAtMs.remove(gone.key)
     val next = choices.remove(index)
     save(next)
     _app.update { it.copy(states = it.states - gone.key) }
@@ -351,7 +396,7 @@ class HomeViewModel(
       tell()
     }
     next.currentPlace?.let { if (it.key !in _app.value.states) load(it) }
-    if (gone.told()) syncBells()
+    if (gone.told) syncBells()
   }
 
   fun follow(spot: String) = changeSpots { c, i -> c.follow(i, spot) }
@@ -421,7 +466,7 @@ class HomeViewModel(
     save(u.before)
     val back = u.before.places.firstOrNull { it.key == u.place } ?: return true
     load(back)
-    if (back.told()) syncBells()
+    if (back.told) syncBells()
     return true
   }
 
@@ -738,16 +783,15 @@ class HomeViewModel(
       else -> "Réponse illisible du serveur de Vigie."
     }
 
-  private companion object {
-    const val SEARCH_PAUSE_MS = 300L
+  companion object {
+    const val STALE_AFTER_MS = 90_000L
+    private const val COLD_START_GRACE_MS = 2_000L
+    private const val SEARCH_PAUSE_MS = 300L
 
     /** Two rounded positions closer than this are the same point. */
-    const val SAME_POINT = 1e-6
+    private const val SAME_POINT = 1e-6
 
     /** A move shorter than this keeps the page of « Ici » on screen while it is read again. */
-    const val KEEP_SHOWN_KM = 5.0
+    private const val KEEP_SHOWN_KM = 5.0
   }
 }
-
-/** Whether the server is told about [this] place: it has a bell, or a rain alert switched on. */
-private fun FollowedPlace.told(): Boolean = bell != null || (rain?.on == true && !place.here)

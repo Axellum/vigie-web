@@ -316,7 +316,15 @@ object VigieParser {
     val (spots, stale) = raw.overview?.takeIf { spotIds.isNotEmpty() }?.let { orNull { overview(it, spotIds) } } ?: (emptyList<Spot>() to false)
     val favourite = raw.favourite?.let { orNull { spotHours(it) } }?.takeIf { it.id == spotIds.firstOrNull() }
     val vigilances = raw.vigilances?.let { orNull { vigilances(it) } }
-    return Snapshot(place = place, point = point, spots = spots, spotsStale = stale, favourite = favourite, vigilances = vigilances)
+    return Snapshot(
+      place = place,
+      point = point,
+      spots = spots,
+      spotsStale = stale,
+      favourite = favourite,
+      vigilances = vigilances,
+      fetchedAtUtc = raw.fetchedAtUtc,
+    )
   }
 
   private inline fun <T> orNull(read: () -> T): T? =
@@ -376,6 +384,7 @@ object VigieParser {
       unavailable = statuses.isNotEmpty() && statuses.all { it == "unavailable" },
       items = items,
       disclaimer = root["disclaimer"].str(),
+      serverUtc = root["server_utc"].long() ?: 0L,
     )
   }
 

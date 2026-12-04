@@ -60,16 +60,30 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
  * when [travel] has no card.
  */
 @Composable
-internal fun TravelCardView(travel: Travel, here: FollowedPlace, snap: Snapshot, nearby: NearbyViewModel, viewModel: HomeViewModel) {
+internal fun TravelCardView(
+  travel: Travel,
+  here: FollowedPlace,
+  snap: Snapshot,
+  nearby: NearbyViewModel,
+  viewModel: HomeViewModel,
+  hasError: Boolean = false,
+) {
   when (travel.card) {
     TravelCard.NONE -> Unit
-    TravelCard.WELCOME -> WelcomeCard(travel, here, snap, nearby, viewModel)
+    TravelCard.WELCOME -> WelcomeCard(travel, here, snap, nearby, viewModel, hasError)
     TravelCard.BACK -> BackCard(travel, viewModel)
   }
 }
 
 @Composable
-private fun WelcomeCard(travel: Travel, here: FollowedPlace, snap: Snapshot, nearby: NearbyViewModel, viewModel: HomeViewModel) {
+private fun WelcomeCard(
+  travel: Travel,
+  here: FollowedPlace,
+  snap: Snapshot,
+  nearby: NearbyViewModel,
+  viewModel: HomeViewModel,
+  hasError: Boolean,
+) {
   val there = travel.there ?: return
   val context = LocalContext.current
   // A build without a Firebase config (the CI's) has no bell at all.
@@ -89,8 +103,10 @@ private fun WelcomeCard(travel: Travel, here: FollowedPlace, snap: Snapshot, nea
     }
   }
   val p = snap.point
-  val now = System.currentTimeMillis() / 1000
-  val vigil = Vigil.view(snap.vigilances, p.serverUtc)
+  val now = rememberWallNowUtc()
+  val vigilNow = Vigil.effectiveNowUtc(now, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
+  val stale = Vigil.isStale(snap, vigilNow, hasError)
+  val report = Vigil.report(snap.vigilances, vigilNow, stale)
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val place = here.place
   val beaches = reads[NearbyReader.beaches(nearby.baseUrl, place.lat, place.lon).first].of<Catalogue<NearBeach>>()?.items
@@ -99,12 +115,17 @@ private fun WelcomeCard(travel: Travel, here: FollowedPlace, snap: Snapshot, nea
   CardFrame {
     Text(Welcome.title(there), color = VigieColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     Line(R.drawable.ic_clock, VigieColors.Accent, Welcome.clock(now, p.utcOffsetS, travel.home))
-    Welcome.vigil(vigil)?.let { words ->
+    Welcome.vigil(report)?.let { words ->
       val (icon, tint) =
-        when (vigil.state) {
-          Vigil.State.Warnings -> R.drawable.ic_warning to VigieColors.warning(vigil.level)
-          Vigil.State.None -> R.drawable.ic_check to VigieColors.Good
-          else -> R.drawable.ic_check to VigieColors.Text3
+        when (report.status) {
+          Vigil.Status.Warnings -> R.drawable.ic_warning to VigieColors.warning(report.view.level)
+          Vigil.Status.LastKnownWarnings ->
+            R.drawable.ic_warning to if (report.view.level == "GREEN") VigieColors.Warning else VigieColors.warning(report.view.level)
+          Vigil.Status.ExpiredUnknown,
+          Vigil.Status.StatusUnknown -> R.drawable.ic_warning to VigieColors.Text3
+          Vigil.Status.None -> R.drawable.ic_check to VigieColors.Good
+          Vigil.Status.NoSource -> R.drawable.ic_check to VigieColors.Text3
+          Vigil.Status.Unread -> R.drawable.ic_warning to VigieColors.Text3
         }
       Line(icon, tint, words)
     }

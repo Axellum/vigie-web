@@ -160,8 +160,10 @@ class VigieParserTest {
   fun `the warnings of a point keep the French text, the times, the area and the credit`() {
     // Ajaccio, 22/11/2026 at 19 h 45: orange wind and yellow waves-flooding of Météo-France, one bulletin in French.
     val v = VigieParser.vigilances(fixture("vigilances_ajaccio.json"))
+    assertEquals(1795373156L, v.serverUtc)
     assertTrue(v.covered)
     assertFalse(v.unavailable)
+    assertEquals(0L, VigieParser.vigilances("""{"countries":["FR"],"vigilances":[]}""").serverUtc)
     assertEquals(listOf("ORANGE", "YELLOW"), v.items.map { it.level })
     val wind = v.items[0]
     assertEquals("wind", wind.phenomenon)

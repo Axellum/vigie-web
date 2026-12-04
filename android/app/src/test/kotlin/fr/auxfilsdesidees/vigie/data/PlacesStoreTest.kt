@@ -1,7 +1,9 @@
 package fr.auxfilsdesidees.vigie.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The user's choices: kept as they were given, changed without ever losing or doubling a place or a spot. */
@@ -223,5 +225,38 @@ class PlacesStoreTest {
     assertEquals(journey, choices.remove(0).travel)
     assertEquals(Travel.NONE, choices.remove(1).travel)
     assertEquals(journey, choices.useHere(Place("", 14.6, -61.07, here = true), emptyList()).travel)
+  }
+
+  @Test
+  fun `FollowedPlace told matches Choices sent across bells and all place alerts`() {
+    val base = Place("Lorient", 47.75, -3.37)
+    val none = FollowedPlace(base, emptyList())
+    val belled = FollowedPlace(base, emptyList(), bell = Bell.YELLOW)
+    val rainOn = FollowedPlace(base, emptyList(), rain = RainAlert(on = true))
+    val rainOff = FollowedPlace(base, emptyList(), rain = RainAlert(on = false))
+    val gustsOn = FollowedPlace(base, emptyList(), gusts = GustAlert(on = true))
+    val gustsOff = FollowedPlace(base, emptyList(), gusts = GustAlert(on = false))
+    val hailOn = FollowedPlace(base, emptyList(), hail = HailAlert(on = true))
+    val hailOff = FollowedPlace(base, emptyList(), hail = HailAlert(on = false))
+    val auroraOn = FollowedPlace(base, emptyList(), aurora = AuroraAlert(on = true))
+    val auroraOff = FollowedPlace(base, emptyList(), aurora = AuroraAlert(on = false))
+    val hereAlerted = FollowedPlace(Place("Ici", 47.75, -3.37, here = true), emptyList(), gusts = GustAlert(on = true))
+    val hereBelled = FollowedPlace(Place("Ici", 47.75, -3.37, here = true), emptyList(), bell = Bell.ORANGE)
+
+    assertFalse(none.told)
+    assertTrue(belled.told)
+    assertTrue(rainOn.told)
+    assertFalse(rainOff.told)
+    assertTrue(gustsOn.told)
+    assertFalse(gustsOff.told)
+    assertTrue(hailOn.told)
+    assertFalse(hailOff.told)
+    assertTrue(auroraOn.told)
+    assertFalse(auroraOff.told)
+    assertFalse(hereAlerted.told)
+    assertTrue(hereBelled.told)
+
+    val all = listOf(none, belled, rainOn, rainOff, gustsOn, gustsOff, hailOn, hailOff, auroraOn, auroraOff, hereAlerted, hereBelled)
+    assertEquals(all.filter { it.told }, Choices(all, 0).sent)
   }
 }
