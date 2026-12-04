@@ -30,6 +30,7 @@ import java.io.IOException
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -128,6 +129,8 @@ class HomeViewModel(
   private val bellLink: BellLink = BellLink.NONE,
   private val phone: suspend () -> Pair<Double, Double>? = { null },
   private val clock: () -> Long = System::currentTimeMillis,
+  private val initialForceRefresh: Boolean = false,
+  private val describeError: (Exception) -> String = Companion::describe,
 ) : ViewModel() {
   private val _app = MutableStateFlow(AppState(store.load()))
   val app: StateFlow<AppState> = _app.asStateFlow()
@@ -144,6 +147,8 @@ class HomeViewModel(
   private val jobs = mutableMapOf<String, Job>()
   private val readAtMs = mutableMapOf<String, Long>()
   private val startedAtMs = mutableMapOf<String, Long>()
+  private val lastForcedAtMs = mutableMapOf<String, Long>()
+  private val activeForced = mutableSetOf<String>()
   private var searchJob: Job? = null
   private var hereJob: Job? = null
   private var lastFollowAtMs: Long? = null
@@ -153,7 +158,7 @@ class HomeViewModel(
   private var syncsWaiting = 0
 
   init {
-    _app.value.choices.currentPlace?.let(::load)
+    _app.value.choices.currentPlace?.let { load(it, forceRefresh = initialForceRefresh) }
     viewModelScope.launch { repository.keepOnly(_app.value.choices.places.map { it.place }) }
   }
 
@@ -181,12 +186,12 @@ class HomeViewModel(
     if (index != choices.current) save(choices.select(index))
     val place = _app.value.choices.currentPlace ?: return
     if (place.key !in _app.value.states) {
-      load(place)
+      load(place, forceRefresh = refresh)
     } else if (refresh) {
       val active = jobs[place.key]?.isActive == true
       val started = startedAtMs[place.key]
       if (active && started != null && clock() - started < COLD_START_GRACE_MS) return
-      load(place)
+      load(place, forceRefresh = true)
     }
   }
 
@@ -203,33 +208,67 @@ class HomeViewModel(
   }
 
   fun refresh() {
-    _app.value.choices.currentPlace?.let(::load)
+    val place = _app.value.choices.currentPlace ?: return
+    val key = place.key
+    val current = _app.value.states[key]
+    val hasError = current !is HomeState.Ready || current.error != null
+    val lastForced = lastForcedAtMs[key]
+    val force = hasError || lastForced == null || clock() - lastForced >= REFRESH_COOLDOWN_MS
+    if (jobs[key]?.isActive == true && (!force || key in activeForced)) return
+    load(place, forceRefresh = force)
   }
 
-  private fun load(place: FollowedPlace) {
+  private fun load(place: FollowedPlace, forceRefresh: Boolean = false) {
     val key = place.key
     val previous = (_app.value.states[key] as? HomeState.Ready)?.snapshot
     jobs[key]?.cancel()
     startedAtMs[key] = clock()
+    if (forceRefresh) activeForced += key else activeForced -= key
     setState(key, if (previous == null) HomeState.Loading else HomeState.Ready(previous, refreshing = true))
     jobs[key] =
       viewModelScope.launch {
-        // The last good read kept on the phone shows at once while the network answers, and stays when it does not.
-        val kept = previous ?: repository.saved(place.place, place.spots)?.also { setState(key, HomeState.Ready(it, refreshing = true).namedNow(key)) }
-        val next =
-          try {
-            HomeState.Ready(repository.load(place.place, place.spots))
-          } catch (err: CancellationException) {
-            throw err
-          } catch (err: Exception) {
-            val message = describe(err)
-            if (kept != null) HomeState.Ready(kept, error = message) else HomeState.Failed(message)
+        try {
+          // The last good read kept on the phone shows at once while the network answers, and stays when it does not.
+          val kept =
+            previous
+              ?: repository.saved(place.place, place.spots)?.also {
+                setState(key, HomeState.Ready(it, refreshing = true).namedNow(key))
+              }
+          val next =
+            try {
+              val finalSnap =
+                repository.loadProgressive(place.place, place.spots, forceRefresh) { core ->
+                  val merged =
+                    if (kept == null) core
+                    else
+                      core.copy(
+                        spots = kept.spots.filter { it.id in place.spots },
+                        spotsStale = kept.spotsStale,
+                        favourite = kept.favourite?.takeIf { it.id == place.spots.firstOrNull() },
+                      )
+                  val coreState = HomeState.Ready(merged, refreshing = false, error = null).namedNow(key)
+                  setState(key, coreState)
+                  readAtMs[key] = clock()
+                  if (forceRefresh) lastForcedAtMs[key] = clock()
+                  if (key == FollowedPlace.HERE_KEY) keepOffset((coreState as HomeState.Ready).snapshot)
+                  tell()
+                }
+              HomeState.Ready(finalSnap, refreshing = false, error = null)
+            } catch (err: CancellationException) {
+              throw err
+            } catch (err: Exception) {
+              val message = errorMessage(err)
+              if (kept != null) HomeState.Ready(kept, error = message) else HomeState.Failed(message)
+            }
+          setState(key, next.namedNow(key))
+          if (next.isFresh()) {
+            readAtMs[key] = clock()
+            if (forceRefresh) lastForcedAtMs[key] = clock()
+            if (key == FollowedPlace.HERE_KEY) keepOffset((next as HomeState.Ready).snapshot)
+            tell()
           }
-        setState(key, next.namedNow(key))
-        if (next.isFresh()) {
-          readAtMs[key] = clock()
-          if (key == FollowedPlace.HERE_KEY) keepOffset((next as HomeState.Ready).snapshot)
-          tell()
+        } finally {
+          if (jobs[key]?.isActive != true || jobs[key] === currentCoroutineContext()[Job]) activeForced -= key
         }
       }
   }
@@ -291,6 +330,8 @@ class HomeViewModel(
       if (before != null && far(before.place, place)) {
         readAtMs.remove(FollowedPlace.HERE_KEY)
         startedAtMs.remove(FollowedPlace.HERE_KEY)
+        lastForcedAtMs.remove(FollowedPlace.HERE_KEY)
+        activeForced.remove(FollowedPlace.HERE_KEY)
         _app.update { it.copy(states = it.states - FollowedPlace.HERE_KEY) }
       }
       next.herePlace?.let(::load)
@@ -359,6 +400,8 @@ class HomeViewModel(
       if (far(before.place, here.place)) {
         readAtMs.remove(FollowedPlace.HERE_KEY)
         startedAtMs.remove(FollowedPlace.HERE_KEY)
+        lastForcedAtMs.remove(FollowedPlace.HERE_KEY)
+        activeForced.remove(FollowedPlace.HERE_KEY)
         _app.update { it.copy(states = it.states - FollowedPlace.HERE_KEY) }
       }
       load(here)
@@ -393,6 +436,8 @@ class HomeViewModel(
     jobs.remove(gone.key)?.cancel()
     readAtMs.remove(gone.key)
     startedAtMs.remove(gone.key)
+    lastForcedAtMs.remove(gone.key)
+    activeForced.remove(gone.key)
     val next = choices.remove(index)
     save(next)
     _app.update { it.copy(states = it.states - gone.key) }
@@ -636,7 +681,7 @@ class HomeViewModel(
           if (list == null || (list.rules.isEmpty() && choices.ruled) || Bells.targetsMissing(choices, list)) syncBells()
           else _bells.update { it.copy(alerts = list, rainError = null) }
         },
-        { err -> _bells.update { it.copy(rainError = err.message ?: describe(err as? Exception ?: IOException())) } },
+        { err -> _bells.update { it.copy(rainError = err.message ?: errorMessage(err as? Exception ?: IOException())) } },
       )
     }
   }
@@ -680,7 +725,7 @@ class HomeViewModel(
         } catch (err: CancellationException) {
           throw err
         } catch (err: Exception) {
-          BellState.Failed(describe(err))
+          BellState.Failed(errorMessage(err))
         } finally {
           syncsWaiting--
         }
@@ -729,7 +774,7 @@ class HomeViewModel(
               else -> TestNote.Sent
             }
           },
-          { TestNote.Failed(it.message ?: "Pas de réponse du serveur de Vigie. Vérifiez la connexion.") },
+          { TestNote.Failed(it.message ?: errorMessage(it as? Exception ?: IOException())) },
         )
       _bells.update { it.copy(testing = false, test = note) }
       if (note == TestNote.Forgotten) syncBells()
@@ -749,7 +794,7 @@ class HomeViewModel(
         } catch (err: CancellationException) {
           throw err
         } catch (err: Exception) {
-          CatalogueState.Failed(describe(err))
+          CatalogueState.Failed(errorMessage(err))
         }
     }
   }
@@ -771,7 +816,7 @@ class HomeViewModel(
           } catch (err: CancellationException) {
             throw err
           } catch (err: Exception) {
-            SearchState(query = query, done = true, error = describe(err))
+            SearchState(query = query, done = true, error = errorMessage(err))
           }
       }
   }
@@ -781,16 +826,12 @@ class HomeViewModel(
     _search.value = SearchState()
   }
 
-  private fun describe(err: Exception): String =
-    when (err) {
-      is ApiException -> "Le serveur de Vigie a répondu une erreur (${err.status})."
-      is IOException -> "Pas de réponse du serveur de Vigie. Vérifiez la connexion."
-      else -> "Réponse illisible du serveur de Vigie."
-    }
+  private fun errorMessage(err: Exception): String = describeError(err)
 
   companion object {
     const val STALE_AFTER_MS = 90_000L
     internal const val FOLLOW_COOLDOWN_MS = 60_000L
+    internal const val REFRESH_COOLDOWN_MS = 20_000L
     private const val COLD_START_GRACE_MS = 2_000L
     private const val SEARCH_PAUSE_MS = 300L
 
@@ -799,5 +840,12 @@ class HomeViewModel(
 
     /** A move shorter than this keeps the page of « Ici » on screen while it is read again. */
     private const val KEEP_SHOWN_KM = 5.0
+
+    internal fun describe(err: Exception): String =
+      when (err) {
+        is ApiException -> "Le serveur de Vigie a répondu une erreur (${err.status})."
+        is IOException -> "Pas de réponse du serveur de Vigie. Vérifiez la connexion."
+        else -> "Réponse illisible du serveur de Vigie."
+      }
   }
 }

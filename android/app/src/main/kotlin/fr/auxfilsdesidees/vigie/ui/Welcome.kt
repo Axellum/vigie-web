@@ -74,16 +74,32 @@ object Welcome {
     }
 
   /** Freshness-aware warning summary for the welcome card; never claims all-clear when [report] is stale. */
-  fun vigil(report: Vigil.Report): String? =
+  fun vigil(report: Vigil.Report, english: Boolean = false): String? =
     when (report.status) {
-      Vigil.Status.None -> "Vigilance : rien à signaler"
-      Vigil.Status.NoSource -> "Pas de vigilance officielle ici"
+      Vigil.Status.None -> if (english) "Warnings: nothing to report" else "Vigilance : rien à signaler"
+      Vigil.Status.NoSource -> if (english) "No official warnings here" else "Pas de vigilance officielle ici"
       Vigil.Status.Unread -> null
-      Vigil.Status.Warnings -> "${Vigil.levelTitle(report.view.level)} : ${report.view.labels.joinToString(", ")}"
+      Vigil.Status.Warnings ->
+        if (english) "${levelTitleEn(report.view.level)}: ${report.view.labels.joinToString(", ")}"
+        else "${Vigil.levelTitle(report.view.level)} : ${report.view.labels.joinToString(", ")}"
       Vigil.Status.LastKnownWarnings ->
-        "Dernière vigilance connue · ${Vigil.levelTitle(report.view.level)} : ${report.view.labels.joinToString(", ")}"
-      Vigil.Status.ExpiredUnknown -> "Vigilances : état actuel inconnu (dernière connue expirée)"
-      Vigil.Status.StatusUnknown -> "Vigilances : état actuel inconnu"
+        if (english) "Last known warning · ${levelTitleEn(report.view.level)}: ${report.view.labels.joinToString(", ")}"
+        else "Dernière vigilance connue · ${Vigil.levelTitle(report.view.level)} : ${report.view.labels.joinToString(", ")}"
+      Vigil.Status.ExpiredUnknown ->
+        if (english) "Warnings: current status unknown (last known expired)"
+        else "Vigilances : état actuel inconnu (dernière connue expirée)"
+      Vigil.Status.StatusUnknown ->
+        if (english) "Warnings: current status unknown"
+        else "Vigilances : état actuel inconnu"
+    }
+
+  private fun levelTitleEn(level: String?): String =
+    when (level) {
+      "GREEN" -> "Green warning"
+      "YELLOW" -> "Yellow warning"
+      "ORANGE" -> "Orange warning"
+      "RED" -> "Red warning"
+      else -> "Warning"
     }
 
   /**

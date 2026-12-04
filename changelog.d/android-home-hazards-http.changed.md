@@ -1,0 +1,1 @@
+- Android app: decouple home loading from `/v1/activities/overview`, show `/v1/point` hazard coverage honestly with bilingual FR/EN strings, make OkHttp calls cancellable with unified `Http.kt` client, and bypass HTTP cache on manual refresh and notification touch with cooldown.

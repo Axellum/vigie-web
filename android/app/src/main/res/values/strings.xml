@@ -1,6 +1,6 @@
 <resources>
     <!-- French first (the family's frame: France first). Other languages come as values-xx folders. -->
-    <string name="app_name">Vigie</string>
+    <string name="app_name" translatable="false">Vigie</string>
     <string name="tab_home">Accueil</string>
     <string name="tab_details">Détails</string>
     <string name="tab_hours">Heures</string>
@@ -303,4 +303,31 @@
     <string name="travel_back_title">Vous êtes rentrés ?</string>
     <string name="travel_back_stop">Arrêter</string>
     <string name="travel_back_keep">Garder</string>
+
+    <!-- Global hazard coverage (/v1/point) and localized UI / error states (M4.3) -->
+    <string name="hazard_section_title">Dangers dans un rayon de 500 km</string>
+    <string name="hazard_complete_clear_counts">Aucun danger signalé (%1$d/%2$d sources)</string>
+    <string name="hazard_complete_clear">Aucun danger signalé</string>
+    <string name="hazard_complete_level_counts">Niveau %1$s (%2$d/%3$d sources)</string>
+    <string name="hazard_complete_level">Niveau %1$s</string>
+    <string name="hazard_partial_counts">Couverture des dangers partielle (%1$d/%2$d sources)</string>
+    <string name="hazard_partial">Couverture des dangers partielle</string>
+    <string name="hazard_unavailable_counts">Couverture des dangers indisponible (%1$d/%2$d sources)</string>
+    <string name="hazard_unavailable">Couverture des dangers indisponible</string>
+    <string name="hazard_unavailable_alert">Couverture des dangers indisponible · niveau %1$s (mer ou air)</string>
+    <string name="hazard_unavailable_alert_counts">Couverture des dangers indisponible (%1$d/%2$d sources) · niveau %3$s (mer ou air)</string>
+    <string name="hazard_with_level">%1$s · niveau %2$s</string>
+    <string name="hazard_unverified">Couverture des dangers non vérifiée</string>
+    <string name="hazard_level_yellow">jaune</string>
+    <string name="hazard_level_orange">orange</string>
+    <string name="hazard_level_red">rouge</string>
+    <string name="error_server_status">Le serveur de Vigie a répondu une erreur (%1$d).</string>
+    <string name="error_network">Pas de réponse du serveur de Vigie. Vérifiez la connexion.</string>
+    <string name="error_unreadable">Réponse illisible du serveur de Vigie.</string>
+    <string name="place_no_data">Vigie n’a pas de données sur ce lieu.</string>
+    <string name="welcome_vigil_none">Vigilance : rien à signaler</string>
+    <string name="welcome_vigil_nosource">Pas de vigilance officielle ici</string>
+    <string name="welcome_vigil_last_known">Dernière vigilance connue · %1$s</string>
+    <string name="welcome_vigil_expired_unknown">Vigilances : état actuel inconnu (dernière connue expirée)</string>
+    <string name="welcome_vigil_status_unknown">Vigilances : état actuel inconnu</string>
 </resources>

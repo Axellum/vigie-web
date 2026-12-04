@@ -451,6 +451,14 @@ private fun CardHead(
         val readTime = if (ref > 0L) Words.readTime(ref, vigilNow, p.utcOffsetS) else null
         WarningBanner(vigilReport, vigilNow, p.utcOffsetS, readTime, onWarnings)
       }
+      val hazardReport = HazardCoverage.assess(p)
+      val showHazardNotice =
+        hazardReport.status == HazardCoverage.Status.Unavailable ||
+          hazardReport.status == HazardCoverage.Status.Partial ||
+          hazardReport.hasElevatedAlert
+      if (showHazardNotice && (tab == Tab.Home || tab == Tab.Details)) {
+        HazardNotice(hazardReport, onWarnings)
+      }
       val fourth = LocalFourth.current
       BoardPages(tabs.map { stringResource(if (it == Tab.Sea) fourthLabel(fourth) else it.label) }, tabs.indexOf(shown), { onTab(tabs[it]) })
     }

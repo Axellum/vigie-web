@@ -5,15 +5,12 @@ import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Geo
+import fr.auxfilsdesidees.vigie.data.Http
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.SlotAlert
 import fr.auxfilsdesidees.vigie.data.SnowAlert
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.math.abs
 import kotlin.math.roundToLong
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -417,31 +414,9 @@ class BellServer(
   private fun check(answer: Answer): Answer = if (answer.status in 200..299) answer else throw ApiException(answer.status)
 
   companion object {
-    private const val USER_AGENT = "vigie-android (+https://github.com/Axellum/vigie-web)"
-
     /** Every request says it sends JSON, even without a body: the site refuses a write without a type. */
     suspend fun http(method: String, url: String, secret: String?, body: String?): Answer =
-      withContext(Dispatchers.IO) {
-        val c = URL(url).openConnection() as HttpURLConnection
-        try {
-          c.requestMethod = method
-          c.connectTimeout = 15_000
-          c.readTimeout = 30_000
-          c.setRequestProperty("User-Agent", USER_AGENT)
-          c.setRequestProperty("Accept", "application/json")
-          c.setRequestProperty("Content-Type", "application/json")
-          secret?.let { c.setRequestProperty("Authorization", "Bearer $it") }
-          if (body != null) {
-            c.doOutput = true
-            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-          }
-          val status = c.responseCode
-          val stream = if (status in 200..299) c.inputStream else c.errorStream
-          Answer(status, stream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty())
-        } finally {
-          c.disconnect()
-        }
-      }
+      Http.send(method, url, secret, body)
   }
 }
 

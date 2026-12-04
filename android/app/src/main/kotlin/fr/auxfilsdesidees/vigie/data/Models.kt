@@ -223,6 +223,12 @@ data class PointNow(
   val skyHourly: SkyHourly? = null,
   /** `storms.hours`: the lightning AROME forecasts around the place (France); null without the block, empty without hours. */
   val storms: List<StormHour>? = null,
+  /** `hazards_coverage` of `/v1/point`: `"complete"`, `"partial"`, `"unavailable"`, or null on legacy responses. */
+  val hazardsCoverage: String? = null,
+  /** `hazards_sources_ok` of `/v1/point`: number of hazard sources that answered (`>= 0`), or null. */
+  val hazardsSourcesOk: Int? = null,
+  /** `hazards_sources_total` of `/v1/point`: total hazard sources expected (`>= 0`), or null. */
+  val hazardsSourcesTotal: Int? = null,
 )
 
 /**

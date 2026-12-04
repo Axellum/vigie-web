@@ -255,6 +255,15 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     if (report.status == Vigil.Status.ExpiredUnknown) {
       report.expired.forEach { WarningCard(it, now, off, expired = true) }
     }
+    val hazardReport = HazardCoverage.assess(snap.point)
+    Text(
+      stringResource(R.string.hazard_section_title),
+      color = VigieColors.Text,
+      style = MaterialTheme.typography.titleMedium,
+      modifier = Modifier.padding(top = 6.dp),
+    )
+    val hazardView = hazardPresentation(hazardReport)
+    StatusLine(hazardView.icon, hazardView.tint, hazardView.text)
     val shown = Vigil.credited(report)
     if (shown.isNotEmpty()) {
       // One short French line, as the Home Assistant card writes it; the issuers' own credits (in English, with the date of
@@ -344,4 +353,92 @@ private fun TextLink(text: String, onClick: () -> Unit) {
     style = MaterialTheme.typography.titleSmall,
     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 40.dp).padding(vertical = 10.dp),
   )
+}
+
+internal class HazardCoveragePresentation(val icon: Int, val tint: Color, val text: String)
+
+@Composable
+internal fun hazardPresentation(report: HazardCoverage.Report): HazardCoveragePresentation {
+  val levelWord =
+    when (report.alertLevel) {
+      "YELLOW" -> stringResource(R.string.hazard_level_yellow)
+      "ORANGE" -> stringResource(R.string.hazard_level_orange)
+      "RED" -> stringResource(R.string.hazard_level_red)
+      else -> report.alertLevel.orEmpty()
+    }
+  val ok = report.sourcesOk
+  val total = report.sourcesTotal
+  val hasCounts = ok != null && total != null
+  return when (report.status) {
+    HazardCoverage.Status.Complete ->
+      when {
+        report.isAllClear ->
+          HazardCoveragePresentation(
+            icon = R.drawable.ic_check,
+            tint = VigieColors.Good,
+            text =
+              if (hasCounts) stringResource(R.string.hazard_complete_clear_counts, ok, total)
+              else stringResource(R.string.hazard_complete_clear),
+          )
+        report.hasElevatedAlert ->
+          HazardCoveragePresentation(
+            icon = R.drawable.ic_warning,
+            tint = VigieColors.warning(report.alertLevel),
+            text =
+              if (hasCounts) stringResource(R.string.hazard_complete_level_counts, levelWord, ok, total)
+              else stringResource(R.string.hazard_complete_level, levelWord),
+          )
+        else -> HazardCoveragePresentation(R.drawable.ic_warning, VigieColors.Text3, stringResource(R.string.hazard_unverified))
+      }
+    HazardCoverage.Status.Partial -> {
+      val base =
+        if (hasCounts) stringResource(R.string.hazard_partial_counts, ok, total)
+        else stringResource(R.string.hazard_partial)
+      val text = if (report.hasElevatedAlert) stringResource(R.string.hazard_with_level, base, levelWord) else base
+      val tint = if (report.hasElevatedAlert) VigieColors.warning(report.alertLevel) else VigieColors.Warning
+      HazardCoveragePresentation(R.drawable.ic_warning, tint, text)
+    }
+    HazardCoverage.Status.Unavailable -> {
+      val text =
+        when {
+          report.hasElevatedAlert && hasCounts ->
+            stringResource(R.string.hazard_unavailable_alert_counts, ok, total, levelWord)
+          report.hasElevatedAlert ->
+            stringResource(R.string.hazard_unavailable_alert, levelWord)
+          hasCounts ->
+            stringResource(R.string.hazard_unavailable_counts, ok, total)
+          else ->
+            stringResource(R.string.hazard_unavailable)
+        }
+      val tint = if (report.hasElevatedAlert) VigieColors.warning(report.alertLevel) else VigieColors.Text3
+      HazardCoveragePresentation(R.drawable.ic_warning, tint, text)
+    }
+    HazardCoverage.Status.Unknown -> {
+      val base = stringResource(R.string.hazard_unverified)
+      val text = if (report.hasElevatedAlert) stringResource(R.string.hazard_with_level, base, levelWord) else base
+      val tint = if (report.hasElevatedAlert) VigieColors.warning(report.alertLevel) else VigieColors.Text3
+      HazardCoveragePresentation(R.drawable.ic_warning, tint, text)
+    }
+  }
+}
+
+@Composable
+internal fun HazardNotice(report: HazardCoverage.Report, onClick: () -> Unit) {
+  val view = hazardPresentation(report)
+  val shape = RoundedCornerShape(14.dp)
+  Row(
+    Modifier.fillMaxWidth()
+      .clip(shape)
+      .background(VigieColors.Glass)
+      .border(1.dp, VigieColors.GlassBorder, shape)
+      .clickable(role = Role.Button, onClick = onClick)
+      .padding(horizontal = 12.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(painterResource(view.icon), contentDescription = null, tint = view.tint, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(8.dp))
+    Text(view.text, color = VigieColors.Text2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+    Spacer(Modifier.width(6.dp))
+    Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(16.dp))
+  }
 }

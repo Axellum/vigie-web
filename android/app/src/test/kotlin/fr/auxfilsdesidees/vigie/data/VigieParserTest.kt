@@ -443,6 +443,45 @@ class VigieParserTest {
     }
   }
 
+  @Test
+  fun `point parses hazards_coverage, sources counts, and null or elevated local_alert_level`() {
+    val complete =
+      VigieParser.point(
+        """{"server_utc":10,"local_alert_level":"GREEN","hazards_coverage":"complete","hazards_sources_ok":9,"hazards_sources_total":9}""",
+      )
+    assertEquals("GREEN", complete.alertLevel)
+    assertEquals("complete", complete.hazardsCoverage)
+    assertEquals(9, complete.hazardsSourcesOk)
+    assertEquals(9, complete.hazardsSourcesTotal)
+
+    val partial =
+      VigieParser.point(
+        """{"server_utc":10,"local_alert_level":"ORANGE","hazards_coverage":"partial","hazards_sources_ok":7,"hazards_sources_total":9}""",
+      )
+    assertEquals("ORANGE", partial.alertLevel)
+    assertEquals("partial", partial.hazardsCoverage)
+    assertEquals(7, partial.hazardsSourcesOk)
+    assertEquals(9, partial.hazardsSourcesTotal)
+
+    val unavailable =
+      VigieParser.point(
+        """{"server_utc":10,"local_alert_level":null,"hazards_coverage":"unavailable","hazards_sources_ok":0,"hazards_sources_total":9}""",
+      )
+    assertNull(unavailable.alertLevel)
+    assertEquals("unavailable", unavailable.hazardsCoverage)
+    assertEquals(0, unavailable.hazardsSourcesOk)
+    assertEquals(9, unavailable.hazardsSourcesTotal)
+
+    // Negative counts are clamped to null rather than leaking invalid values.
+    val invalid =
+      VigieParser.point(
+        """{"server_utc":10,"hazards_coverage":null,"hazards_sources_ok":-1,"hazards_sources_total":-3}""",
+      )
+    assertNull(invalid.hazardsCoverage)
+    assertNull(invalid.hazardsSourcesOk)
+    assertNull(invalid.hazardsSourcesTotal)
+  }
+
   private companion object {
     val LORIENT = Place("Lorient", 47.75, -3.37)
     val SPOTS = listOf("plouharnel-la-grande-plage", "le-pouldu-plage-du-kerou", "portivy-plage-de-l-isthme", "beuzec-plage-de-la-torche")

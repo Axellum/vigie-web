@@ -1,0 +1,184 @@
+package fr.auxfilsdesidees.vigie.data
+
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class VigieRepositoryProgressiveTest {
+  private class Memory : Shelf {
+    val files = mutableMapOf<String, String>()
+
+    override fun read(name: String) = files[name]
+
+    override fun write(name: String, text: String) {
+      files[name] = text
+    }
+
+    override fun delete(name: String) {
+      files.remove(name)
+    }
+
+    override fun names() = files.keys.toList()
+  }
+
+  private fun fixture(name: String): String =
+    requireNotNull(javaClass.classLoader?.getResource(name)) { "missing fixture $name" }.readText()
+
+  @Test
+  fun `loadProgressive emits core point and vigilances while overview and favourite are still suspended`() = runTest {
+    val overviewGate = CompletableDeferred<Unit>()
+    val favGate = CompletableDeferred<Unit>()
+    val shelf = Memory()
+    val copies = OfflineCopies(shelf)
+
+    val repo =
+      VigieRepository.forTest(
+        baseUrl = "https://example.test",
+        copies = copies,
+        io = UnconfinedTestDispatcher(testScheduler),
+      ) { url, _ ->
+        when {
+          "/v1/point" in url -> fixture("point_lorient.json")
+          "/v1/vigilances" in url -> fixture("vigilances_ajaccio.json")
+          "/v1/activities/overview" in url -> {
+            overviewGate.await()
+            fixture("overview_three_spots.json")
+          }
+          else -> {
+            favGate.await()
+            fixture("activities_plouharnel.json")
+          }
+        }
+      }
+
+    // Seed prior offline copy so Stage 1 preserves cached spots/favourite until Stage 2 finishes.
+    copies.save(
+      LORIENT,
+      RawRead(
+        point = fixture("point_lorient.json"),
+        overview = VigieParser.cutOverview(fixture("overview_three_spots.json"), SPOTS),
+        favourite = fixture("activities_plouharnel.json"),
+        vigilances = null,
+        fetchedAtUtc = 1_795_353_500L,
+      ),
+    )
+
+    val coreSnapshots = mutableListOf<Snapshot>()
+    val task = async {
+      repo.loadProgressive(LORIENT, SPOTS) { core ->
+        coreSnapshots += core
+      }
+    }
+    advanceUntilIdle()
+
+    assertEquals(1, coreSnapshots.size)
+    assertEquals(14.0, coreSnapshots[0].point.tempC!!, 0.0)
+    assertEquals(2, coreSnapshots[0].vigilances?.items?.size)
+    assertTrue(coreSnapshots[0].spots.isEmpty())
+    assertNull(coreSnapshots[0].favourite)
+    // Stage 1 preserved prior cached overview/favourite on disk while saving fresh point + vigilances.
+    val stage1Saved = repo.saved(LORIENT, SPOTS)
+    assertNotNull(stage1Saved)
+    assertEquals(2, stage1Saved!!.vigilances?.items?.size)
+    assertEquals(2, stage1Saved.spots.size)
+    assertEquals("La Grande Plage", stage1Saved.favourite?.name)
+
+    overviewGate.complete(Unit)
+    favGate.complete(Unit)
+    val finalSnap = task.await()
+    assertEquals(2, finalSnap.spots.size)
+    assertEquals("La Grande Plage", finalSnap.favourite?.name)
+    assertEquals(finalSnap, repo.saved(LORIENT, SPOTS))
+  }
+
+  @Test
+  fun `overview HTTP 503 or IOException is non-fatal for both load and loadProgressive`() = runTest {
+    val shelf = Memory()
+    val copies = OfflineCopies(shelf)
+    var failWithIo = false
+    val repo =
+      VigieRepository(baseUrl = "https://example.test", copies = copies) { url ->
+        when {
+          "/v1/point" in url -> fixture("point_lorient.json")
+          "/v1/vigilances" in url -> fixture("vigilances_ajaccio.json")
+          "/v1/activities/overview" in url -> if (failWithIo) throw IOException("timeout") else throw ApiException(503)
+          else -> fixture("activities_plouharnel.json")
+        }
+      }
+
+    val snap503 = repo.load(LORIENT, SPOTS)
+    assertTrue(snap503.spots.isEmpty())
+    assertEquals("La Grande Plage", snap503.favourite?.name)
+    assertEquals(2, snap503.vigilances?.items?.size)
+    assertNotNull(repo.saved(LORIENT, SPOTS))
+
+    failWithIo = true
+    val snapIo = repo.loadProgressive(LORIENT, SPOTS)
+    assertTrue(snapIo.spots.isEmpty())
+    assertEquals(14.0, snapIo.point.tempC!!, 0.0)
+  }
+
+  @Test
+  fun `forceRefresh false reuses overviewCache within 10 min TTL and forceRefresh true bypasses it`() = runTest {
+    var nowMs = 1_000_000L
+    val requested = mutableListOf<Pair<String, Boolean>>()
+    val repo =
+      VigieRepository.forTest(baseUrl = "https://example.test", clock = { nowMs }) { url, force ->
+        requested += url to force
+        when {
+          "/v1/point" in url -> fixture("point_lorient.json")
+          "/v1/vigilances" in url -> fixture("vigilances_ajaccio.json")
+          "/v1/activities/overview" in url -> fixture("overview_three_spots.json")
+          else -> fixture("activities_plouharnel.json")
+        }
+      }
+
+    repo.load(LORIENT, SPOTS, forceRefresh = false)
+    assertEquals(1, requested.count { "/v1/activities/overview" in it.first })
+    assertTrue(requested.none { it.second })
+
+    // Within 10-min TTL: overviewCache is reused.
+    nowMs += 5 * 60_000L
+    repo.load(LORIENT, SPOTS, forceRefresh = false)
+    assertEquals(1, requested.count { "/v1/activities/overview" in it.first })
+
+    // Explicit forceRefresh = true bypasses overviewCache and propagates forceNetwork = true.
+    repo.load(LORIENT, SPOTS, forceRefresh = true)
+    val overviewCalls = requested.filter { "/v1/activities/overview" in it.first }
+    assertEquals(2, overviewCalls.size)
+    assertTrue(overviewCalls.last().second)
+  }
+
+  @Test
+  fun `synchronous fast path skips onCore callback when enrichment already completed`() = runTest {
+    val repo =
+      VigieRepository(baseUrl = "https://example.test") { url ->
+        when {
+          "/v1/point" in url -> fixture("point_lorient.json")
+          "/v1/vigilances" in url -> fixture("vigilances_ajaccio.json")
+          "/v1/activities/overview" in url -> fixture("overview_three_spots.json")
+          else -> fixture("activities_plouharnel.json")
+        }
+      }
+
+    var coreCalls = 0
+    val snap = repo.loadProgressive(LORIENT, SPOTS) { coreCalls++ }
+    assertEquals(0, coreCalls)
+    assertEquals(2, snap.spots.size)
+    assertEquals("La Grande Plage", snap.favourite?.name)
+  }
+
+  private companion object {
+    val LORIENT = Place("Lorient", 47.75, -3.37)
+    val SPOTS = listOf("plouharnel-la-grande-plage", "le-pouldu-plage-du-kerou")
+  }
+}

@@ -156,6 +156,9 @@ object VigieParser {
             StormHour(h["to_utc"].long() ?: return@mapNotNull null, h["lightning_per_100km2"].dbl() ?: return@mapNotNull null, h["level"].str() ?: "none")
           }
         },
+      hazardsCoverage = root["hazards_coverage"].str(),
+      hazardsSourcesOk = root["hazards_sources_ok"].int()?.takeIf { it >= 0 },
+      hazardsSourcesTotal = root["hazards_sources_total"].int()?.takeIf { it >= 0 },
     )
   }
 

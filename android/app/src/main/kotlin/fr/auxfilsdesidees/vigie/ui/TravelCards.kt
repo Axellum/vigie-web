@@ -52,6 +52,7 @@ import fr.auxfilsdesidees.vigie.data.TravelCard
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import java.util.Locale
 
 /**
  * The card of a journey of « Ici » at the top of its Accueil (sketch B of the voyage plan): « Bienvenue en Martinique » on
@@ -115,7 +116,7 @@ private fun WelcomeCard(
   CardFrame {
     Text(Welcome.title(there), color = VigieColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     Line(R.drawable.ic_clock, VigieColors.Accent, Welcome.clock(now, p.utcOffsetS, travel.home))
-    Welcome.vigil(report)?.let { words ->
+    welcomeVigilText(report)?.let { words ->
       val (icon, tint) =
         when (report.status) {
           Vigil.Status.Warnings -> R.drawable.ic_warning to VigieColors.warning(report.view.level)
@@ -156,6 +157,23 @@ private fun BackCard(travel: Travel, viewModel: HomeViewModel) {
       Box(Modifier.weight(1f)) { Pill(stringResource(R.string.travel_back_stop), viewModel::backStop) }
       Box(Modifier.weight(1f)) { Quiet(stringResource(R.string.travel_back_keep), viewModel::backKeep) }
     }
+  }
+}
+
+@Composable
+private fun welcomeVigilText(report: Vigil.Report): String? {
+  val english = Locale.getDefault().language == "en"
+  return when (report.status) {
+    Vigil.Status.None -> stringResource(R.string.welcome_vigil_none)
+    Vigil.Status.NoSource -> stringResource(R.string.welcome_vigil_nosource)
+    Vigil.Status.Unread -> null
+    Vigil.Status.Warnings -> Welcome.vigil(report, english = english)
+    Vigil.Status.LastKnownWarnings -> {
+      val summary = Welcome.vigil(Vigil.Report(report.view, Vigil.Status.Warnings, emptyList()), english = english).orEmpty()
+      stringResource(R.string.welcome_vigil_last_known, summary)
+    }
+    Vigil.Status.ExpiredUnknown -> stringResource(R.string.welcome_vigil_expired_unknown)
+    Vigil.Status.StatusUnknown -> stringResource(R.string.welcome_vigil_status_unknown)
   }
 }
 

@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.AuroraAlert
 import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
@@ -22,6 +23,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -49,14 +52,18 @@ class HomeViewModelFreshnessTest {
   private var syncCalls = 0
   private var failReads = false
   private var pointGate: CompletableDeferred<Unit>? = null
+  private var overviewGate: CompletableDeferred<Unit>? = null
+  private var failOverview = false
   private val pointRequests = mutableListOf<String>()
+  private val forcedPointRequests = mutableListOf<Boolean>()
   private var vigilJson = """{"server_utc": 1795373156, "countries": ["FR"], "vigilances": [], "coverage": [{"status": "ok"}]}"""
 
   private fun repository(): VigieRepository =
-    VigieRepository(baseUrl = "https://api.test", clock = { nowMs }) { url ->
+    VigieRepository.forTest(baseUrl = "https://api.test", clock = { nowMs }) { url, force ->
       when {
         "/v1/point" in url -> {
           pointRequests += url
+          forcedPointRequests += force
           pointGate?.await()
           if (failReads) throw IOException("offline")
           fixture("point_lorient.json")
@@ -65,14 +72,18 @@ class HomeViewModelFreshnessTest {
           if (failReads) throw IOException("offline")
           vigilJson
         }
-        else -> fixture("overview_three_spots.json")
+        else -> {
+          overviewGate?.await()
+          if (failOverview) throw ApiException(503)
+          fixture("overview_three_spots.json")
+        }
       }
     }
 
-  private fun viewModel(choices: Choices): HomeViewModel {
+  private fun viewModel(choices: Choices, initialForceRefresh: Boolean = false): HomeViewModel {
     val store = PlacesStore(Memory()).apply { save(choices) }
     val bells = BellLink({ syncCalls++; BellState.Off }, { Result.success(null) })
-    return HomeViewModel(repository(), store, bellLink = bells, clock = { nowMs })
+    return HomeViewModel(repository(), store, bellLink = bells, clock = { nowMs }, initialForceRefresh = initialForceRefresh)
   }
 
   @Before
@@ -247,5 +258,119 @@ class HomeViewModelFreshnessTest {
     vm.removePlace(offIndex)
     advanceUntilIdle()
     assertEquals(4, syncCalls)
+  }
+
+  @Test
+  fun `manual refresh forces network outside cooldown, downgrades inside cooldown, and bypasses cooldown on notification or failure`() =
+    runTest {
+      val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
+      val vm = viewModel(Choices(listOf(lorient), 0))
+      advanceUntilIdle()
+      assertEquals(listOf(false), forcedPointRequests)
+
+      // 1st manual pull-to-refresh forces network.
+      vm.refresh()
+      advanceUntilIdle()
+      assertEquals(listOf(false, true), forcedPointRequests)
+
+      // 5s later (inside 20s cooldown): pull-to-refresh downgrades to forceRefresh = false (cache hit).
+      nowMs += 5_000L
+      vm.refresh()
+      advanceUntilIdle()
+      assertEquals(listOf(false, true, false), forcedPointRequests)
+
+      // Notification touch bypasses cooldown unconditionally even 3s later.
+      nowMs += 3_000L
+      vm.show(lorient.key, refresh = true)
+      advanceUntilIdle()
+      assertEquals(listOf(false, true, false, true), forcedPointRequests)
+
+      // 20s later (past cooldown): manual pull-to-refresh forces network again.
+      nowMs += HomeViewModel.REFRESH_COOLDOWN_MS
+      vm.refresh()
+      advanceUntilIdle()
+      assertEquals(listOf(false, true, false, true, true), forcedPointRequests)
+
+      // Failed refresh clears/bypasses cooldown so immediate retry forces network.
+      nowMs += 2_000L
+      failReads = true
+      vm.refresh() // downgraded to false while healthy within cooldown
+      advanceUntilIdle()
+      assertTrue((vm.app.value.states[lorient.key] as HomeState.Ready).error != null)
+
+      failReads = false
+      nowMs += 1_000L
+      vm.refresh() // immediate retry after error forces network!
+      advanceUntilIdle()
+      assertTrue(forcedPointRequests.last())
+      assertNull((vm.app.value.states[lorient.key] as HomeState.Ready).error)
+    }
+
+  @Test
+  fun `cold-start initialForceRefresh sends forceRefresh true and still deduplicates notification within grace window`() =
+    runTest {
+      val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
+      val gate = CompletableDeferred<Unit>()
+      pointGate = gate
+      val vm = viewModel(Choices(listOf(lorient), 0), initialForceRefresh = true)
+      assertEquals(listOf(true), forcedPointRequests)
+
+      nowMs += 500L
+      vm.show(lorient.key, refresh = true)
+      assertEquals(1, pointRequests.size)
+
+      gate.complete(Unit)
+      advanceUntilIdle()
+      pointGate = null
+    }
+
+  @Test
+  fun `progressive overview publishes Ready immediately before overview finishes and cancels old Stage 2 on refresh`() =
+    runTest {
+      val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), listOf("plouharnel-la-grande-plage"))
+      val gate1 = CompletableDeferred<Unit>()
+      overviewGate = gate1
+      val vm = viewModel(Choices(listOf(lorient), 0))
+      advanceUntilIdle()
+
+      // HomeState is already Ready (refreshing = false) with point + vigilances while overview is still pending!
+      val stage1 = vm.app.value.states[lorient.key] as HomeState.Ready
+      assertFalse(stage1.refreshing)
+      assertNull(stage1.error)
+      assertEquals(14.0, stage1.snapshot.point.tempC!!, 0.0)
+      assertTrue(stage1.snapshot.spots.isEmpty())
+
+      // A newer refresh starts before old Stage 2 finishes: old job is cancelled and cannot overwrite newer state.
+      val gate2 = CompletableDeferred<Unit>()
+      overviewGate = gate2
+      vm.refresh()
+      advanceUntilIdle()
+      gate1.complete(Unit)
+      advanceUntilIdle()
+
+      // Still waiting on gate2's Stage 2 (spots still empty until gate2 completes).
+      assertTrue((vm.app.value.states[lorient.key] as HomeState.Ready).snapshot.spots.isEmpty())
+
+      gate2.complete(Unit)
+      advanceUntilIdle()
+      val finalState = vm.app.value.states[lorient.key] as HomeState.Ready
+      assertEquals(1, finalState.snapshot.spots.size)
+      assertNull(finalState.error)
+      overviewGate = null
+    }
+
+  @Test
+  fun `overview failure in Stage 2 leaves HomeState Ready without error banner`() = runTest {
+    val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), listOf("plouharnel-la-grande-plage"))
+    failOverview = true
+    val vm = viewModel(Choices(listOf(lorient), 0))
+    advanceUntilIdle()
+
+    val ready = vm.app.value.states[lorient.key] as HomeState.Ready
+    assertFalse(ready.refreshing)
+    assertNull(ready.error)
+    assertEquals(14.0, ready.snapshot.point.tempC!!, 0.0)
+    assertTrue(ready.snapshot.spots.isEmpty())
+    failOverview = false
   }
 }
