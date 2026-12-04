@@ -10,7 +10,7 @@ import {
 } from '$app/env/private';
 import { cleanUp } from '#lib/server/accounts.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
-import { matchAndNotify } from '#lib/server/notify.js';
+import { dispatchDeliveries, matchAndNotify } from '#lib/server/notify.js';
 import { pushEnabled } from '#lib/server/push.js';
 import { settleSubscriptions } from '#lib/server/subscriptions.js';
 import { auroraAlertsInterval, runAuroraAlerts } from '#lib/server/auroraAlerts.js';
@@ -48,13 +48,16 @@ export const init: ServerInit = async () => {
 	setInterval(run, CLEAN_UP_MS).unref();
 
 	// The zones of the accounts against the alerts in force: one run at a time.
+	const every = matchInterval();
+	const retryBaseMs = Math.min(30_000, every);
 	let matching = false;
+	let dispatching = false;
 	const match = async () => {
 		if (matching) return;
 		matching = true;
 		try {
-			const done = await matchAndNotify(await db());
-			if (done.matched)
+			const done = await matchAndNotify(await db(), { baseDelayMs: retryBaseMs });
+			if (done.matched || done.sent)
 				console.log(`notify: ${done.matched} new match(es), ${done.sent} notification(s) sent`);
 		} catch (e) {
 			console.error(`notify: run failed (${(e as Error).message})`);
@@ -62,8 +65,21 @@ export const init: ServerInit = async () => {
 			matching = false;
 		}
 	};
-	setInterval(match, matchInterval()).unref();
+	const dispatch = async () => {
+		if (dispatching) return;
+		dispatching = true;
+		try {
+			const sent = await dispatchDeliveries(await db(), { baseDelayMs: retryBaseMs });
+			if (sent) console.log(`notify: ${sent} queued notification(s) sent`);
+		} catch (e) {
+			console.error(`notify: retry dispatch failed (${(e as Error).message})`);
+		} finally {
+			dispatching = false;
+		}
+	};
+	setInterval(match, every).unref();
 	setTimeout(match, 5_000).unref();
+	setInterval(dispatch, Math.min(15_000, every)).unref();
 
 	// The alerts on criteria: the rain soon at the places of the rules (VIGIE_RAIN_INTERVAL_S, 300 s by default, 0 turns them
 	// off), only where a notification can be sent. One run at a time; each says what it cost (§ 6 of the plan of the alerts).

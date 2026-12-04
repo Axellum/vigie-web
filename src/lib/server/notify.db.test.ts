@@ -1,0 +1,1000 @@
+// End-to-end integration tests for notify.ts + outbox migration 018 against real PostgreSQL/PostGIS (PGlite):
+// - 503 -> 200 recovery without zone_alerts blocking retries, honoring Retry-After and exponential backoff
+// - Crash/restart recovery (pending + stale sending leases, never duplicating sent rows)
+// - Level escalation (YELLOW -> ORANGE both after sent and while YELLOW is still pending)
+// - Stop retrying on alert expiry (expires_at <= now and disappeared alert when complete=true)
+// - Device preservation across 6+ transient errors vs immediate cleanup on permanent token errors
+// - Stable tag & collision-resistant collapse_key across retries and escalations
+// - No PG transaction held open during collectAlerts/fetch, concurrency safety, and 018 down/up migration
+import { createECDH, generateKeyPairSync, randomBytes } from 'node:crypto';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { PGlite } from '@electric-sql/pglite';
+import { postgis } from '@electric-sql/pglite-postgis';
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+import postgres from 'postgres';
+import webpush from 'web-push';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Alert } from './notify';
+
+const env: Record<string, string | undefined> = {};
+vi.mock('$app/env/private', () => {
+	const out: Record<string, unknown> = {};
+	for (const name of [
+		'VIGIE_API_URL',
+		'VIGIE_FCM_SERVICE_ACCOUNT',
+		'VIGIE_FCM_BASE_URL',
+		'VIGIE_VAPID_PUBLIC_KEY',
+		'VIGIE_VAPID_PRIVATE_KEY',
+		'VIGIE_VAPID_SUBJECT',
+		'VIGIE_PUSH_EXTRA_HOSTS',
+		'ORIGIN'
+	]) {
+		Object.defineProperty(out, name, { enumerable: true, get: () => env[name] });
+	}
+	return out;
+});
+
+const { collapseKey, resetFcm } = await import('./fcm');
+const { AppDeviceError, parseAppDevice, registerAppDevice } = await import('./appDevices');
+const { saveNativeDevice, saveSubscription } = await import('./push');
+const { collectAlerts, dispatchDeliveries, matchAndNotify, nextRetryDelayMs, resolveAlertExpiry } =
+	await import('./notify');
+const { serializeBatches } = (await import(
+	pathToFileURL(join(import.meta.dirname, '../../../e2e/pglite-batches.mjs')).href
+)) as { serializeBatches: (s: PGLiteSocketServer) => void };
+
+const MIGRATIONS = join(import.meta.dirname, 'migrations');
+const files = readdirSync(MIGRATIONS)
+	.filter((f) => f.endsWith('.sql'))
+	.sort();
+const read = (...p: string[]) => readFileSync(join(MIGRATIONS, ...p), 'utf-8');
+
+let pg: PGlite;
+let server: PGLiteSocketServer;
+let sql: postgres.Sql;
+let dbUrl: string;
+let saDir: string;
+
+const SA_URI = 'https://oauth2.example.org/token';
+const vapid = webpush.generateVAPIDKeys();
+
+async function freePort(): Promise<number> {
+	return new Promise((resolve, reject) => {
+		const probe = createServer();
+		probe.once('error', reject);
+		probe.listen(0, '127.0.0.1', () => {
+			const { port } = probe.address() as { port: number };
+			probe.close(() => resolve(port));
+		});
+	});
+}
+
+let tokenSeq = 0;
+const makeToken = (prefix = 'ok') => `${prefix}${++tokenSeq}:APA91b${'x'.repeat(140)}`;
+const corte = { name: 'Corte', lat: 42.3061, lon: 9.1503, radiusKm: 10, minLevel: 'YELLOW' as const };
+
+function makeAlert(overrides: Partial<Alert> & { key: string; level: 'YELLOW' | 'ORANGE' | 'RED' }): Alert {
+	return {
+		kind: 'VIGILANCE',
+		cc: 'FR',
+		areaSlug: null,
+		url: '/warning/fr/1',
+		geometry: null,
+		box: null,
+		expiresAt: new Date(Date.UTC(2026, 11, 4, 18, 0, 0)),
+		title: () => `Alert ${overrides.level}`,
+		...overrides
+	};
+}
+
+function makeWebSub(label: string) {
+	const ecdh = createECDH('prime256v1');
+	ecdh.generateKeys();
+	return {
+		endpoint: `https://updates.push.services.mozilla.com/wpush/v2/${label}-${randomBytes(4).toString('hex')}`,
+		keys: { p256dh: ecdh.getPublicKey('base64url'), auth: randomBytes(16).toString('base64url') }
+	};
+}
+
+beforeAll(async () => {
+	saDir = mkdtempSync(join(tmpdir(), 'vigie-notify-db-'));
+	const saPath = join(saDir, 'sa.json');
+	writeFileSync(
+		saPath,
+		JSON.stringify({
+			type: 'service_account',
+			project_id: 'vigie-test',
+			client_email: 'push@vigie-test.iam.gserviceaccount.com',
+			private_key: generateKeyPairSync('rsa', { modulusLength: 2048 })
+				.privateKey.export({ type: 'pkcs8', format: 'pem' })
+				.toString(),
+			token_uri: SA_URI
+		})
+	);
+	env.VIGIE_FCM_SERVICE_ACCOUNT = saPath;
+	env.VIGIE_FCM_BASE_URL = 'https://fcm.example.org';
+	env.VIGIE_VAPID_PUBLIC_KEY = vapid.publicKey;
+	env.VIGIE_VAPID_PRIVATE_KEY = vapid.privateKey;
+	env.VIGIE_VAPID_SUBJECT = 'https://vigie.example.org';
+
+	pg = await PGlite.create({ extensions: { postgis } });
+	const port = await freePort();
+	server = new PGLiteSocketServer({ db: pg, port, host: '127.0.0.1', maxConnections: 4 });
+	serializeBatches(server);
+	await server.start();
+	dbUrl = `postgres://postgres@127.0.0.1:${port}/postgres`;
+	sql = postgres(dbUrl, { max: 2, onnotice: () => {} });
+	await sql.unsafe(
+		'create table schema_migrations (id text primary key, applied_at timestamptz default now())'
+	);
+	for (const f of files) {
+		await sql.unsafe(read(f));
+		await sql.unsafe('insert into schema_migrations (id) values ($1)', [f.replace(/\.sql$/, '')]);
+	}
+}, 120_000);
+
+beforeEach(async () => {
+	await sql`truncate notification_deliveries, zone_alerts, zones, push_subscriptions, app_devices, users cascade`;
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+	delete env.VIGIE_API_URL;
+	env.VIGIE_FCM_BASE_URL = 'https://fcm.example.org';
+	delete env.VIGIE_PUSH_EXTRA_HOSTS;
+	resetFcm();
+});
+
+afterAll(async () => {
+	await sql?.end({ timeout: 2 });
+	await server?.stop();
+	await pg?.close();
+	if (saDir) rmSync(saDir, { recursive: true, force: true });
+});
+
+async function seedBaselinedUserZone(country = 'FR') {
+	const [{ id: userId }] = await sql<{ id: string }[]>`
+		insert into users (id, name, lang) values (gen_random_uuid(), 'TestUser', 'en') returning id`;
+	const [{ id: zoneId }] = await sql<{ id: string }[]>`
+		insert into zones (id, user_id, name, kind, country, min_level, kinds, baseline_done)
+		values (gen_random_uuid(), ${userId}, 'France', 'country', ${country}, 'YELLOW', '{VIGILANCE}', true)
+		returning id`;
+	return { userId, zoneId };
+}
+
+async function seedBaselinedDeviceZone(tok = makeToken()) {
+	const parsed = parseAppDevice({ token: tok, places: [corte] });
+	if (parsed instanceof AppDeviceError) throw parsed;
+	await registerAppDevice(sql, parsed, 100);
+	const [{ id: deviceId }] = await sql<{ id: string }[]>`
+		select id from app_devices where fcm_token = ${tok}`;
+	await sql`update zones set baseline_done = true where device_id = ${deviceId}`;
+	await sql`update zones set kind = 'country', country = 'FR' where device_id = ${deviceId}`;
+	return { deviceId, token: tok };
+}
+
+describe('notify durable delivery outbox', () => {
+	it('1. recovers from 503 -> 200 without zone_alerts blocking retries, honoring Retry-After and backoff', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { userId, zoneId } = await seedBaselinedUserZone();
+		const tok = makeToken();
+		await saveNativeDevice(sql, userId, tok);
+
+		const t0 = new Date(Date.UTC(2026, 11, 4, 12, 0, 0));
+		let now = t0;
+		const fcmCalls: { at: Date; body: Record<string, unknown> }[] = [];
+		let failWith503 = true;
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+				if (String(url) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				fcmCalls.push({ at: now, body: JSON.parse(String(init.body)) });
+				if (failWith503) return new Response(null, { status: 503, headers: { 'retry-after': '45' } });
+				return Response.json({ name: 'projects/vigie-test/messages/1' });
+			})
+		);
+
+		const alert = makeAlert({
+			key: 'w:FR:503',
+			level: 'ORANGE',
+			expiresAt: new Date(t0.getTime() + 3600_000)
+		});
+		const runAt = async (d: Date) => {
+			now = d;
+			return matchAndNotify(sql, {
+				now: () => now,
+				jitter: () => 0,
+				readServed: async () => ['FR'],
+				readAlerts: async () => ({ alerts: [alert], complete: true })
+			});
+		};
+
+		// Cycle t0: 503 with Retry-After: 45 -> pending, attempts = 1, next_retry_at = t0 + 45s.
+		const r1 = await runAt(t0);
+		expect(r1).toEqual({ zones: 1, alerts: 1, matched: 1, sent: 0 });
+		expect(fcmCalls).toHaveLength(1);
+		const [za1] = await sql<{ outcome: string }[]>`select outcome from zone_alerts where zone_id = ${zoneId}`;
+		expect(za1.outcome).toBe('pending');
+		const [del1] = await sql<{ status: string; attempts: number; next_retry_at: Date }[]>`
+			select status, attempts, next_retry_at from notification_deliveries where user_id = ${userId}`;
+		expect(del1.status).toBe('pending');
+		expect(del1.attempts).toBe(1);
+		expect(del1.next_retry_at.getTime()).toBe(t0.getTime() + 45_000);
+
+		// Cycle t0 + 20s: before next_retry_at -> zero fetch calls.
+		await runAt(new Date(t0.getTime() + 20_000));
+		expect(fcmCalls).toHaveLength(1);
+
+		// Cycle t0 + 46s: Retry-After elapsed -> succeeds once, zone_alerts transitions to 'sent'.
+		failWith503 = false;
+		const r2 = await runAt(new Date(t0.getTime() + 46_000));
+		expect(r2.sent).toBe(1);
+		expect(fcmCalls).toHaveLength(2);
+		const [za2] = await sql<{ outcome: string }[]>`select outcome from zone_alerts where zone_id = ${zoneId}`;
+		expect(za2.outcome).toBe('sent');
+		const [del2] = await sql<{ status: string; sent_at: Date | null }[]>`
+			select status, sent_at from notification_deliveries where user_id = ${userId}`;
+		expect(del2.status).toBe('sent');
+		expect(del2.sent_at).not.toBeNull();
+
+		// Cycle t0 + 180s: already sent -> zero additional calls.
+		await runAt(new Date(t0.getTime() + 180_000));
+		expect(fcmCalls).toHaveLength(2);
+
+		// Even if a zone_alerts row was previously recorded as 'failed', matchAndNotify retries it.
+		await sql`update zone_alerts set outcome = 'failed' where zone_id = ${zoneId}`;
+		await sql`delete from notification_deliveries where user_id = ${userId}`;
+		const r3 = await runAt(new Date(t0.getTime() + 240_000));
+		expect(r3.sent).toBe(1);
+		expect(fcmCalls).toHaveLength(3);
+	});
+
+	it('2. recovers pending and stale sending deliveries after crash/restart without duplicating sent rows', async () => {
+		const { userId } = await seedBaselinedUserZone();
+		await saveNativeDevice(sql, userId, makeToken('crash'));
+
+		const t0 = new Date(Date.UTC(2026, 11, 4, 12, 0, 0));
+		const deliveredTags: string[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+				if (String(url) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				const payload = JSON.parse(String(init.body)) as { message: { data: { tag: string } } };
+				deliveredTags.push(payload.message.data.tag);
+				return Response.json({ name: 'projects/vigie-test/messages/1' });
+			})
+		);
+
+		const alerts = [
+			makeAlert({ key: 'w:FR:stale', level: 'ORANGE', expiresAt: new Date(t0.getTime() + 3600_000) }),
+			makeAlert({ key: 'w:FR:pending', level: 'YELLOW', expiresAt: new Date(t0.getTime() + 3600_000) }),
+			makeAlert({ key: 'w:FR:already', level: 'RED', expiresAt: new Date(t0.getTime() + 3600_000) }),
+			makeAlert({ key: 'w:FR:active', level: 'ORANGE', expiresAt: new Date(t0.getTime() + 3600_000) })
+		];
+
+		// Enqueue without dispatching (simulating process exit right after match TX commit).
+		await matchAndNotify(sql, {
+			now: () => t0,
+			dispatch: false,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts, complete: true })
+		});
+
+		// Simulate state across crash/restart:
+		// - w:FR:stale left 'sending' with expired lease (claimed 120s ago > 90s lease)
+		// - w:FR:already already 'sent'
+		// - w:FR:active actively 'sending' by another worker (claimed 10s ago < 90s lease)
+		// - w:FR:pending still 'pending'
+		await sql`
+			update notification_deliveries set status = 'sending', claimed_at = ${new Date(t0.getTime() - 120_000)}
+			where alert_key = 'w:FR:stale'`;
+		await sql`
+			update notification_deliveries set status = 'sent', sent_at = ${new Date(t0.getTime() - 60_000)}
+			where alert_key = 'w:FR:already'`;
+		await sql`
+			update notification_deliveries set status = 'sending', claimed_at = ${new Date(t0.getTime() - 10_000)}
+			where alert_key = 'w:FR:active'`;
+
+		const sent = await dispatchDeliveries(sql, { now: () => t0, jitter: () => 0 });
+		expect(sent).toBe(2);
+		expect(deliveredTags.sort()).toEqual(['w:FR:pending', 'w:FR:stale']);
+
+		// Subsequent restart tick sends nothing again while w:FR:active still holds lease.
+		expect(await dispatchDeliveries(sql, { now: () => t0, jitter: () => 0 })).toBe(0);
+		expect(deliveredTags).toHaveLength(2);
+	});
+
+	it('3. handles level escalation YELLOW -> ORANGE both after sent and while YELLOW is still pending', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { userId } = await seedBaselinedUserZone();
+		await saveNativeDevice(sql, userId, makeToken('esc'));
+
+		const t0 = new Date(Date.UTC(2026, 11, 4, 12, 0, 0));
+		let now = t0;
+		const sentMessages: { title: string; tag: string; collapseKey: string }[] = [];
+		let failSend = false;
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+				if (String(url) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				if (failSend) return new Response(null, { status: 503 });
+				const m = JSON.parse(String(init.body)).message;
+				sentMessages.push({
+					title: m.notification.title,
+					tag: m.data.tag,
+					collapseKey: m.android.collapse_key
+				});
+				return Response.json({ name: 'projects/vigie-test/messages/1' });
+			})
+		);
+
+		// Case A: YELLOW sent, then escalates to ORANGE.
+		const aYellow = makeAlert({
+			key: 'w:FR:escA',
+			level: 'YELLOW',
+			expiresAt: new Date(t0.getTime() + 3600_000)
+		});
+		await matchAndNotify(sql, {
+			now: () => now,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [aYellow], complete: true })
+		});
+		const aOrange = makeAlert({
+			key: 'w:FR:escA',
+			level: 'ORANGE',
+			expiresAt: new Date(t0.getTime() + 3600_000)
+		});
+		now = new Date(t0.getTime() + 60_000);
+		await matchAndNotify(sql, {
+			now: () => now,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [aOrange], complete: true })
+		});
+		expect(sentMessages).toHaveLength(2);
+		expect(sentMessages[0].tag).toBe('w:FR:escA');
+		expect(sentMessages[1].tag).toBe('w:FR:escA');
+		expect(sentMessages[0].collapseKey).toBe(sentMessages[1].collapseKey);
+		expect(sentMessages[1].title).toContain('Orange');
+
+		// Case B: YELLOW is still pending after 503, then escalates to ORANGE -> stale YELLOW cancelled!
+		sentMessages.length = 0;
+		failSend = true;
+		const bYellow = makeAlert({
+			key: 'w:FR:escB',
+			level: 'YELLOW',
+			expiresAt: new Date(t0.getTime() + 3600_000)
+		});
+		now = new Date(t0.getTime() + 120_000);
+		await matchAndNotify(sql, {
+			now: () => now,
+			jitter: () => 0,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [bYellow], complete: true })
+		});
+		const [pendingYellow] = await sql<{ status: string }[]>`
+			select status from notification_deliveries where alert_key = 'w:FR:escB' and level = 'YELLOW'`;
+		expect(pendingYellow.status).toBe('pending');
+
+		failSend = false;
+		const bOrange = makeAlert({
+			key: 'w:FR:escB',
+			level: 'ORANGE',
+			expiresAt: new Date(t0.getTime() + 3600_000)
+		});
+		now = new Date(t0.getTime() + 180_000);
+		await matchAndNotify(sql, {
+			now: () => now,
+			jitter: () => 0,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [bOrange], complete: true })
+		});
+
+		const [cancelledYellow] = await sql<{ status: string }[]>`
+			select status from notification_deliveries where alert_key = 'w:FR:escB' and level = 'YELLOW'`;
+		expect(cancelledYellow.status).toBe('cancelled');
+		const [zaYellow] = await sql<{ outcome: string }[]>`
+			select outcome from zone_alerts where alert_key = 'w:FR:escB' and level = 'YELLOW'`;
+		expect(zaYellow.outcome).toBe('failed');
+		expect(sentMessages).toHaveLength(1);
+		expect(sentMessages[0].title).toContain('Orange');
+		expect(sentMessages[0].tag).toBe('w:FR:escB');
+	});
+
+	it('4. stops retrying when alert expires (expires_at <= now or disappeared when complete=true)', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { userId } = await seedBaselinedUserZone();
+		await saveNativeDevice(sql, userId, makeToken('exp'));
+
+		const t0 = new Date(Date.UTC(2026, 11, 4, 12, 0, 0));
+		let now = t0;
+		let fcmCalls = 0;
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL) => {
+				if (String(url) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				fcmCalls++;
+				return new Response(null, { status: 503 });
+			})
+		);
+
+		// Case A: explicit expiresAt at t0 + 10 min.
+		const timed = makeAlert({ key: 'w:FR:exp1', level: 'RED', expiresAt: new Date(t0.getTime() + 600_000) });
+		await matchAndNotify(sql, {
+			now: () => now,
+			jitter: () => 0,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [timed], complete: true })
+		});
+		expect(fcmCalls).toBe(1);
+
+		// Advance clock past expiry -> zero fetch calls, status transitions to expired.
+		now = new Date(t0.getTime() + 660_000);
+		await dispatchDeliveries(sql, { now: () => now, jitter: () => 0 });
+		expect(fcmCalls).toBe(1);
+		const [delA] = await sql<{ status: string }[]>`
+			select status from notification_deliveries where alert_key = 'w:FR:exp1'`;
+		expect(delA.status).toBe('expired');
+		const [zaA] = await sql<{ outcome: string }[]>`
+			select outcome from zone_alerts where alert_key = 'w:FR:exp1'`;
+		expect(zaA.outcome).toBe('failed');
+
+		// Case B: alert without explicit end (24h fallback) disappears from API with complete=true.
+		const vigicrues = makeAlert({
+			key: 'w:FR:vigicrues',
+			level: 'ORANGE',
+			expiresAt: resolveAlertExpiry(null, null, now)
+		});
+		await matchAndNotify(sql, {
+			now: () => now,
+			jitter: () => 0,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [vigicrues], complete: true })
+		});
+		expect(fcmCalls).toBe(2);
+
+		now = new Date(now.getTime() + 120_000);
+		await matchAndNotify(sql, {
+			now: () => now,
+			jitter: () => 0,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [], complete: true })
+		});
+		expect(fcmCalls).toBe(2);
+		const [delB] = await sql<{ status: string }[]>`
+			select status from notification_deliveries where alert_key = 'w:FR:vigicrues'`;
+		expect(delB.status).toBe('expired');
+
+		// Case C: resolveAlertExpiry rejects expired feeds (even when >24h old) unless allowStaleSnapshot is enabled.
+		const nowS = Math.floor(t0.getTime() / 1000);
+		expect(resolveAlertExpiry(1792533600, 1792505600, t0).getTime()).toBeLessThanOrEqual(t0.getTime());
+		expect(resolveAlertExpiry(nowS - 10, nowS - 86_405, t0).getTime()).toBeLessThanOrEqual(t0.getTime());
+		expect(resolveAlertExpiry(1792533600, 1792505600, t0, true).getTime()).toBe(t0.getTime() + 86_400_000);
+		const liveExpired = resolveAlertExpiry(nowS - 60, nowS - 120, t0, true);
+		expect(liveExpired.getTime()).toBeLessThanOrEqual(t0.getTime());
+	});
+
+	it('5. preserves app_devices and zones across 6+ transient errors and deletes immediately on permanent token error', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { deviceId } = await seedBaselinedDeviceZone(makeToken('keepdev'));
+		const { deviceId: goneDevId } = await seedBaselinedDeviceZone(makeToken('gonedev'));
+
+		const t0 = new Date(Date.UTC(2026, 11, 4, 12, 0, 0));
+		let now = t0;
+		let step = 0;
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+				if (String(url) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				const tok = JSON.parse(String(init.body)).message.token as string;
+				if (tok.startsWith('gonedev')) {
+					return Response.json(
+						{ error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } },
+						{ status: 404 }
+					);
+				}
+				const mode = step % 4;
+				if (mode === 0) return new Response(null, { status: 429, headers: { 'retry-after': '5' } });
+				if (mode === 1) return new Response(null, { status: 503 });
+				if (mode === 2) throw Object.assign(new Error('timeout'), { name: 'TimeoutError' });
+				throw new TypeError('network error');
+			})
+		);
+
+		const alert = makeAlert({
+			key: 'w:FR:preserve',
+			level: 'RED',
+			expiresAt: new Date(t0.getTime() + 12 * 3600_000)
+		});
+		await matchAndNotify(sql, {
+			now: () => now,
+			jitter: () => 0,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [alert], complete: true })
+		});
+
+		// goneDev deleted immediately on 404 UNREGISTERED.
+		expect(await sql`select id from app_devices where id = ${goneDevId}`).toHaveLength(0);
+
+		// keepdev survives 6 consecutive transient errors with failures = 0 and zones intact.
+		for (step = 1; step <= 6; step++) {
+			now = new Date(now.getTime() + 2_000_000);
+			await dispatchDeliveries(sql, { now: () => now, jitter: () => 0 });
+		}
+		const [dev] = await sql<{ failures: number }[]>`select failures from app_devices where id = ${deviceId}`;
+		expect(dev.failures).toBe(0);
+		expect(await sql`select id from zones where device_id = ${deviceId}`).toHaveLength(1);
+	});
+
+	it('6. keeps tag and collapse_key identical across retries and prevents collisions on long tags', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { userId } = await seedBaselinedUserZone();
+		const sub = makeWebSub('tag');
+		await saveSubscription(sql, userId, sub);
+		await saveNativeDevice(sql, userId, makeToken('tag'));
+
+		const longPrefix = `w:FR:2.49.0.0.250.0.FR.${'9'.repeat(55)}`;
+		const keyA = `${longPrefix}~FR089`;
+		const keyB = `${longPrefix}~FR090`;
+		expect(collapseKey(keyA).length).toBeLessThanOrEqual(64);
+		expect(collapseKey(keyB).length).toBeLessThanOrEqual(64);
+		expect(collapseKey(keyA)).not.toBe(collapseKey(keyB));
+
+		const t0 = new Date(Date.UTC(2026, 11, 4, 12, 0, 0));
+		let failFirst = true;
+		const fcmTags: { dataTag: string; notifTag: string; collapse: string }[] = [];
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+				const s = String(url);
+				if (s === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				if (s.includes('fcm.example.org')) {
+					const m = JSON.parse(String(init.body)).message;
+					fcmTags.push({
+						dataTag: m.data.tag,
+						notifTag: m.android.notification.tag,
+						collapse: m.android.collapse_key
+					});
+					if (failFirst) {
+						failFirst = false;
+						return new Response(null, { status: 503 });
+					}
+					return Response.json({ name: 'projects/vigie-test/messages/1' });
+				}
+				return new Response(null, { status: 201 });
+			})
+		);
+
+		const alertA = makeAlert({ key: keyA, level: 'RED', expiresAt: new Date(t0.getTime() + 3600_000) });
+		await matchAndNotify(sql, {
+			now: () => t0,
+			jitter: () => 0,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [alertA], complete: true })
+		});
+		await dispatchDeliveries(sql, {
+			now: () => new Date(t0.getTime() + 35_000),
+			jitter: () => 0
+		});
+
+		expect(fcmTags).toHaveLength(2);
+		expect(fcmTags[0]).toEqual(fcmTags[1]);
+		expect(fcmTags[0].dataTag).toBe(keyA);
+		expect(fcmTags[0].notifTag).toBe(keyA);
+		expect(fcmTags[0].collapse).toBe(collapseKey(keyA));
+	});
+
+	it('7. holds no PG transaction open during collectAlerts/fetch, handles concurrency, and rolls back 018 cleanly', async () => {
+		const { userId } = await seedBaselinedUserZone();
+		await saveNativeDevice(sql, userId, makeToken('conc'));
+		const observerSql = postgres(dbUrl, { max: 1, onnotice: () => {} });
+
+		const t0 = new Date(Date.UTC(2026, 11, 4, 12, 0, 0));
+		let txStatesDuringAlerts = 0;
+		let txStatesDuringFetch = 0;
+		let fcmCount = 0;
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL) => {
+				if (String(url) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				fcmCount++;
+				// Verify no connection on the pool is inside an open transaction while FCM HTTP is in flight.
+				const [{ open }] = await observerSql<{ open: number }[]>`
+					select count(*)::int as open from pg_stat_activity where state like '%transaction%'`;
+				txStatesDuringFetch = open;
+				return Response.json({ name: 'projects/vigie-test/messages/1' });
+			})
+		);
+
+		const alert = makeAlert({ key: 'w:FR:conc', level: 'RED', expiresAt: new Date(t0.getTime() + 3600_000) });
+		const run = () =>
+			matchAndNotify(sql, {
+				now: () => t0,
+				readServed: async () => ['FR'],
+				readAlerts: async () => {
+					const [{ open }] = await observerSql<{ open: number }[]>`
+						select count(*)::int as open from pg_stat_activity where state like '%transaction%'`;
+					txStatesDuringAlerts = open;
+					return { alerts: [alert], complete: true };
+				}
+			});
+
+		try {
+			const [a, b] = await Promise.all([run(), run()]);
+			expect(txStatesDuringAlerts).toBe(0);
+			expect(txStatesDuringFetch).toBe(0);
+			expect(a.sent + b.sent).toBe(1);
+			expect(fcmCount).toBe(1);
+		} finally {
+			await observerSql.end({ timeout: 2 });
+		}
+
+		// Verify nextRetryDelayMs math.
+		expect(nextRetryDelayMs(1, null, 0)).toBe(30_000);
+		expect(nextRetryDelayMs(2, null, 0)).toBe(60_000);
+		expect(nextRetryDelayMs(1, 120_000, 0)).toBe(120_000);
+		expect(nextRetryDelayMs(1, null, 1)).toBe(33_000);
+
+		// Verify 018_notification_outbox down/up round-trip.
+		await sql.unsafe(read('down', '018_notification_outbox.down.sql'));
+		expect(
+			await sql`select 1 from information_schema.tables where table_name = 'notification_deliveries'`
+		).toHaveLength(0);
+		expect(await sql`select 1 from schema_migrations where id = '018_notification_outbox'`).toHaveLength(0);
+		await expect(
+			sql`insert into zone_alerts (user_id, zone_id, alert_key, kind, level, title, url, outcome)
+				select user_id, id, 'w:FR:down', 'VIGILANCE', 'RED', 'T', '/', 'pending' from zones limit 1`
+		).rejects.toThrow();
+
+		await sql.unsafe(read('018_notification_outbox.sql'));
+		await sql.unsafe(`insert into schema_migrations (id) values ('018_notification_outbox')`);
+		expect(
+			await sql`select 1 from information_schema.tables where table_name = 'notification_deliveries'`
+		).toHaveLength(1);
+	});
+
+	it('8. fences stale worker lease updates so a stalled worker cannot clobber a reclaimed active lease', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { userId, zoneId } = await seedBaselinedUserZone();
+		await saveNativeDevice(sql, userId, makeToken('fence'));
+
+		const t0 = new Date(Date.UTC(2026, 11, 4, 12, 0, 0));
+		const tB = new Date(t0.getTime() + 1_500);
+		const tC = new Date(t0.getTime() + 35_000);
+
+		let releaseA!: (r: Response) => void;
+		let releaseB!: (r: Response) => void;
+		let fcmCalls = 0;
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn((url: string | URL) => {
+				if (String(url) === SA_URI)
+					return Promise.resolve(Response.json({ access_token: 'ya29.test', expires_in: 3599 }));
+				fcmCalls++;
+				if (fcmCalls === 1) {
+					return new Promise<Response>((resolve) => {
+						releaseA = resolve;
+					});
+				}
+				if (fcmCalls === 2) {
+					return new Promise<Response>((resolve) => {
+						releaseB = resolve;
+					});
+				}
+				return Promise.resolve(Response.json({ name: 'projects/vigie-test/messages/dup' }));
+			})
+		);
+
+		const alert = makeAlert({
+			key: 'w:FR:fence',
+			level: 'RED',
+			expiresAt: new Date(t0.getTime() + 3600_000)
+		});
+		await matchAndNotify(sql, {
+			now: () => t0,
+			dispatch: false,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [alert], complete: true })
+		});
+
+		// Worker A claims at t0 and stalls in-flight.
+		const workerA = dispatchDeliveries(sql, { now: () => t0, leaseMs: 1_000, jitter: () => 0 });
+		await vi.waitFor(() => expect(fcmCalls).toBe(1));
+
+		// Worker B reclaims the expired lease at tB and is in-flight.
+		const workerB = dispatchDeliveries(sql, { now: () => tB, leaseMs: 1_000, jitter: () => 0 });
+		await vi.waitFor(() => expect(fcmCalls).toBe(2));
+
+		// Worker A wakes up with 503 while Worker B is still in-flight: must be fenced by claimed_at.
+		releaseA(new Response(null, { status: 503, headers: { 'retry-after': '1' } }));
+		expect(await workerA).toBe(0);
+
+		const [midDel] = await sql<{ status: string; claimed_at: Date | null }[]>`
+			select status, claimed_at from notification_deliveries where alert_key = 'w:FR:fence'`;
+		expect(midDel.status).toBe('sending');
+		expect(midDel.claimed_at?.getTime()).toBe(tB.getTime());
+
+		// Worker B succeeds with 200: must commit 'sent' and transition zone_alerts to 'sent'.
+		releaseB(Response.json({ name: 'projects/vigie-test/messages/ok' }));
+		expect(await workerB).toBe(1);
+
+		const [finalDel] = await sql<{ status: string; attempts: number }[]>`
+			select status, attempts from notification_deliveries where alert_key = 'w:FR:fence'`;
+		expect(finalDel.status).toBe('sent');
+		expect(finalDel.attempts).toBe(1);
+		const [za] = await sql<{ outcome: string }[]>`
+			select outcome from zone_alerts where zone_id = ${zoneId} and alert_key = 'w:FR:fence'`;
+		expect(za.outcome).toBe('sent');
+
+		// Subsequent dispatch tick must not send a duplicate.
+		expect(await dispatchDeliveries(sql, { now: () => tC, leaseMs: 1_000, jitter: () => 0 })).toBe(0);
+		expect(fcmCalls).toBe(2);
+
+		// Also verify app_devices (device_id path) fences a late 200 from a stale worker.
+		await sql`delete from zones where user_id = ${userId}`;
+		const { deviceId } = await seedBaselinedDeviceZone(makeToken('fencedev'));
+		let releaseDevA!: (r: Response) => void;
+		let releaseDevB!: (r: Response) => void;
+		let devCalls = 0;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn((url: string | URL) => {
+				if (String(url) === SA_URI)
+					return Promise.resolve(Response.json({ access_token: 'ya29.test', expires_in: 3599 }));
+				devCalls++;
+				if (devCalls === 1) return new Promise<Response>((resolve) => (releaseDevA = resolve));
+				return new Promise<Response>((resolve) => (releaseDevB = resolve));
+			})
+		);
+
+		const devAlert = makeAlert({
+			key: 'w:FR:fencedev',
+			level: 'RED',
+			expiresAt: new Date(t0.getTime() + 3600_000)
+		});
+		await matchAndNotify(sql, {
+			now: () => t0,
+			dispatch: false,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [devAlert], complete: true })
+		});
+
+		const devWorkerA = dispatchDeliveries(sql, { now: () => t0, leaseMs: 1_000, jitter: () => 0 });
+		await vi.waitFor(() => expect(devCalls).toBe(1));
+		const devWorkerB = dispatchDeliveries(sql, { now: () => tB, leaseMs: 1_000, jitter: () => 0 });
+		await vi.waitFor(() => expect(devCalls).toBe(2));
+
+		// Stale Worker A finishes late with 200 while Worker B is still in-flight: must be fenced (sent=0) and leave lease active.
+		releaseDevA(Response.json({ name: 'projects/vigie-test/messages/stale' }));
+		expect(await devWorkerA).toBe(0);
+		const [devMid] = await sql<{ status: string; claimed_at: Date | null }[]>`
+			select status, claimed_at from notification_deliveries where device_id = ${deviceId} and alert_key = 'w:FR:fencedev'`;
+		expect(devMid.status).toBe('sending');
+		expect(devMid.claimed_at?.getTime()).toBe(tB.getTime());
+
+		releaseDevB(Response.json({ name: 'projects/vigie-test/messages/fresh' }));
+		expect(await devWorkerB).toBe(1);
+		const [devFinal] = await sql<{ status: string }[]>`
+			select status from notification_deliveries where device_id = ${deviceId} and alert_key = 'w:FR:fencedev'`;
+		expect(devFinal.status).toBe('sent');
+	});
+
+	it('9. preserves pending vigilance retries and baseline_done=false when served-countries fails', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { userId } = await seedBaselinedUserZone('FR');
+		await saveNativeDevice(sql, userId, makeToken('servedoutage'));
+
+		const [{ id: newZoneId }] = await sql<{ id: string }[]>`
+			insert into zones (id, user_id, name, kind, country, min_level, kinds, baseline_done)
+			values (gen_random_uuid(), ${userId}, 'France New', 'country', 'FR', 'YELLOW', '{VIGILANCE}', false)
+			returning id`;
+
+		const t0 = new Date(Date.UTC(2026, 11, 4, 12, 0, 0));
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL) => {
+				const s = String(url);
+				if (s === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				if (s.includes('/v1/vigilances/countries')) return new Response(null, { status: 503 });
+				if (s.includes('/v1/geojson/hazards')) {
+					return Response.json({ type: 'FeatureCollection', metadata: {}, features: [] });
+				}
+				return new Response(null, { status: 503, headers: { 'retry-after': '300' } });
+			})
+		);
+
+		// Seed a pending vigilance delivery via a normal cycle.
+		const alert = makeAlert({
+			key: 'w:FR:outage',
+			level: 'ORANGE',
+			expiresAt: new Date(t0.getTime() + 3600_000)
+		});
+		await matchAndNotify(sql, {
+			now: () => t0,
+			jitter: () => 0,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [alert], complete: true })
+		});
+		// Reset newZoneId back to baseline_done=false so we observe the outage cycle on both rows.
+		await sql`update zones set baseline_done = false where id = ${newZoneId}`;
+
+		// Case A: readServed returns [] (as servedCodes() did on ApiError) while readAlerts returns complete: true.
+		const t1 = new Date(t0.getTime() + 60_000);
+		await matchAndNotify(sql, {
+			now: () => t1,
+			jitter: () => 0,
+			readServed: async () => [],
+			readAlerts: async () => ({ alerts: [], complete: true })
+		});
+
+		const [delA] = await sql<{ status: string }[]>`
+			select status from notification_deliveries where alert_key = 'w:FR:outage'`;
+		expect(delA.status).toBe('pending');
+		const [zoneA] = await sql<{ baseline_done: boolean }[]>`
+			select baseline_done from zones where id = ${newZoneId}`;
+		expect(zoneA.baseline_done).toBe(false);
+
+		// Case B: default matchAndNotify path calling vigie.getServed() when /v1/vigilances/countries returns 503.
+		vi.resetModules();
+		env.VIGIE_API_URL = 'https://vigie-api.example.org';
+		const { matchAndNotify: freshMatchAndNotify } = await import('./notify');
+		await freshMatchAndNotify(sql, { now: () => new Date(t0.getTime() + 120_000), jitter: () => 0 });
+
+		const [delB] = await sql<{ status: string }[]>`
+			select status from notification_deliveries where alert_key = 'w:FR:outage'`;
+		expect(delB.status).toBe('pending');
+		const [zoneB] = await sql<{ baseline_done: boolean }[]>`
+			select baseline_done from zones where id = ${newZoneId}`;
+		expect(zoneB.baseline_done).toBe(false);
+	});
+
+	it('10. gates >24h snapshot expiry fallback behind mock/loopback marker in collectAlerts', async () => {
+		const t0 = new Date(Date.UTC(2026, 11, 4, 12, 0, 0));
+		const staleGenerated = Math.floor(t0.getTime() / 1000) - 5 * 86_400;
+		const staleEnds = staleGenerated + 28_000; // Active relative to stale snapshot, but < nowS.
+
+		const warningsPayload = {
+			type: 'FeatureCollection',
+			metadata: { server_utc: staleGenerated },
+			features: [
+				{
+					type: 'Feature',
+					id: 'meteoalarm:test-1',
+					geometry: null,
+					properties: {
+						source: 'meteoalarm',
+						country: 'FR',
+						identifier: '2.49.0.0.250.0.FR.1',
+						level: 'RED',
+						phenomenon: 'flood',
+						event: 'Extreme flood warning',
+						expires_utc: staleEnds,
+						ends_utc: null,
+						texts: [],
+						area: { description: 'Haute-Corse' }
+					}
+				}
+			]
+		};
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL) => {
+				const s = String(url);
+				if (s.includes('/v1/geojson/hazards')) {
+					return Response.json({ type: 'FeatureCollection', metadata: {}, features: [] });
+				}
+				if (s.includes('/v1/vigilances/countries')) {
+					return Response.json([{ country: 'FR', sources: ['meteoalarm'] }]);
+				}
+				if (s.includes('/v1/vigilances.geojson')) {
+					return Response.json(warningsPayload);
+				}
+				return new Response(null, { status: 404 });
+			})
+		);
+
+		// Production API URL: stale expired feed is NOT extended by 24h.
+		vi.resetModules();
+		env.VIGIE_API_URL = 'https://api.vigie.example.org';
+		delete env.VIGIE_FCM_BASE_URL;
+		delete env.VIGIE_PUSH_EXTRA_HOSTS;
+		const { collectAlerts: collectProd } = await import('./notify');
+		const prod = await collectProd(['FR'], t0);
+		expect(prod.alerts).toHaveLength(1);
+		expect(prod.alerts[0].expiresAt.getTime()).toBe(staleEnds * 1000);
+		expect(prod.alerts[0].expiresAt.getTime()).toBeLessThanOrEqual(t0.getTime());
+
+		// E2E mock API URL + mock push marker: snapshot replay window applies.
+		vi.resetModules();
+		env.VIGIE_API_URL = 'http://127.0.0.1:18181';
+		env.VIGIE_FCM_BASE_URL = 'http://127.0.0.1:18282';
+		const { collectAlerts: collectMock } = await import('./notify');
+		const mockRes = await collectMock(['FR'], t0);
+		expect(mockRes.alerts).toHaveLength(1);
+		expect(mockRes.alerts[0].expiresAt.getTime()).toBe(t0.getTime() + 86_400_000);
+	});
+
+	it('11. cancels lower-level pending deliveries on escalation during quiet hours even when complete=false', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const [{ id: userId }] = await sql<{ id: string }[]>`
+			insert into users (id, name, lang, quiet_hours, time_zone)
+			values (gen_random_uuid(), 'QuietUser', 'en', true, 'Europe/Paris')
+			returning id`;
+		const [{ id: zoneId }] = await sql<{ id: string }[]>`
+			insert into zones (id, user_id, name, kind, country, min_level, kinds, baseline_done)
+			values (gen_random_uuid(), ${userId}, 'France', 'country', 'FR', 'YELLOW', '{VIGILANCE}', true)
+			returning id`;
+		await saveNativeDevice(sql, userId, makeToken('quietesc'));
+
+		const sentTitles: string[] = [];
+		let failWith503 = true;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+				if (String(url) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				if (failWith503) return new Response(null, { status: 503, headers: { 'retry-after': '1' } });
+				const m = JSON.parse(String(init.body)).message;
+				sentTitles.push(m.notification.title);
+				return Response.json({ name: 'projects/vigie-test/messages/1' });
+			})
+		);
+
+		// 21:55 Europe/Paris (UTC+1 in Dec -> 20:55 UTC): outside quiet hours, YELLOW fails 503 -> pending.
+		const tDay = new Date(Date.UTC(2026, 11, 4, 20, 55, 0));
+		const yellow = makeAlert({
+			key: 'w:FR:quietesc',
+			level: 'YELLOW',
+			expiresAt: new Date(tDay.getTime() + 3600_000)
+		});
+		await matchAndNotify(sql, {
+			now: () => tDay,
+			jitter: () => 0,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [yellow], complete: true })
+		});
+		const [pendingYellow] = await sql<{ status: string }[]>`
+			select status from notification_deliveries where alert_key = 'w:FR:quietesc' and level = 'YELLOW'`;
+		expect(pendingYellow.status).toBe('pending');
+
+		// 22:01 Europe/Paris (21:01 UTC): quiet hours active, ORANGE arrives on a partial cycle (complete=false).
+		failWith503 = false;
+		const tNight = new Date(Date.UTC(2026, 11, 4, 21, 1, 0));
+		const orange = makeAlert({
+			key: 'w:FR:quietesc',
+			level: 'ORANGE',
+			expiresAt: new Date(tDay.getTime() + 3600_000)
+		});
+		await matchAndNotify(sql, {
+			now: () => tNight,
+			jitter: () => 0,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [orange], complete: false })
+		});
+
+		const [cancelledYellow] = await sql<{ status: string }[]>`
+			select status from notification_deliveries where alert_key = 'w:FR:quietesc' and level = 'YELLOW'`;
+		expect(cancelledYellow.status).toBe('cancelled');
+
+		const zaRows = await sql<{ level: string; outcome: string }[]>`
+			select level, outcome from zone_alerts
+			where zone_id = ${zoneId} and alert_key = 'w:FR:quietesc'
+			order by level`;
+		expect(zaRows.map((r) => ({ ...r }))).toEqual([
+			{ level: 'ORANGE', outcome: 'quiet' },
+			{ level: 'YELLOW', outcome: 'failed' }
+		]);
+		expect(sentTitles).toEqual([]);
+	});
+});

@@ -353,27 +353,76 @@ describe('what is sent to a device', () => {
 		expect(row.failures).toBe(0);
 	});
 
-	it('forgets a token FCM no longer knows, and a device failing five times in a row', async () => {
-		useFcm((t) =>
-			t.startsWith('gone')
-				? Response.json(
-						{ error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } },
-						{ status: 404 }
-					)
-				: new Response(null, { status: 500 })
-		);
+	it('forgets a token only on permanent token errors and preserves devices across transient or payload errors', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		useFcm((t) => {
+			if (t.startsWith('gone')) {
+				return Response.json(
+					{ error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } },
+					{ status: 404 }
+				);
+			}
+			if (t.startsWith('badtok')) {
+				return Response.json(
+					{
+						error: {
+							status: 'INVALID_ARGUMENT',
+							message: 'The registration token is not a valid FCM registration token'
+						}
+					},
+					{ status: 400 }
+				);
+			}
+			if (t.startsWith('payload')) {
+				return Response.json(
+					{ error: { status: 'INVALID_ARGUMENT', message: 'Invalid TTL' } },
+					{ status: 400 }
+				);
+			}
+			if (t.startsWith('rate')) return new Response(null, { status: 429 });
+			return new Response(null, { status: 503 });
+		});
+
 		const gone = parseAppDevice({ token: token('gone'), places: [corte] });
 		if (gone instanceof AppDeviceError) throw gone;
 		const goneId = await idOf(await registerAppDevice(sql, gone, 100));
 		expect(await sendToDevice(sql, goneId, message)).toEqual({ sent: 0, failed: 1 });
 		expect(await zonesOf(goneId)).toEqual([]);
 
+		const badTok = parseAppDevice({ token: token('badtok'), places: [corte] });
+		if (badTok instanceof AppDeviceError) throw badTok;
+		const badTokSecret = await registerAppDevice(sql, badTok, 100);
+		const badTokId = await idOf(badTokSecret);
+		expect(await sendToDevice(sql, badTokId, message)).toEqual({ sent: 0, failed: 1 });
+		expect(await deviceBySecret(sql, badTokSecret)).toBeNull();
+
 		const flaky = await registerAppDevice(sql, device([corte]), 100);
 		const flakyId = await idOf(flaky);
-		for (let i = 0; i < 4; i++) await sendToDevice(sql, flakyId, message);
+		for (let i = 0; i < 6; i++) {
+			expect(await sendToDevice(sql, flakyId, message)).toEqual({ sent: 0, failed: 1 });
+		}
 		expect(await deviceBySecret(sql, flaky)).not.toBeNull();
-		await sendToDevice(sql, flakyId, message);
-		expect(await deviceBySecret(sql, flaky)).toBeNull();
+		expect(await zonesOf(flakyId)).toHaveLength(1);
+		const [flakyRow] = await sql`select failures from app_devices where id = ${flakyId}`;
+		expect(flakyRow.failures).toBe(0);
+
+		const rate = parseAppDevice({ token: token('rate'), places: [corte] });
+		if (rate instanceof AppDeviceError) throw rate;
+		const rateSecret = await registerAppDevice(sql, rate, 100);
+		const rateId = await idOf(rateSecret);
+		for (let i = 0; i < 6; i++) {
+			expect(await sendToDevice(sql, rateId, message)).toEqual({ sent: 0, failed: 1 });
+		}
+		expect(await deviceBySecret(sql, rateSecret)).not.toBeNull();
+
+		const payloadBad = parseAppDevice({ token: token('payload'), places: [corte] });
+		if (payloadBad instanceof AppDeviceError) throw payloadBad;
+		const payloadSecret = await registerAppDevice(sql, payloadBad, 100);
+		const payloadId = await idOf(payloadSecret);
+		for (let i = 0; i < 6; i++) {
+			expect(await sendToDevice(sql, payloadId, message)).toEqual({ sent: 0, failed: 1 });
+		}
+		expect(await deviceBySecret(sql, payloadSecret)).not.toBeNull();
 	});
 
 	it('does not blame the device for the server’s own fault (no access token)', async () => {
@@ -397,7 +446,8 @@ describe('the way back of 009', () => {
 			values (gen_random_uuid(), ${uid}, 'France', 'country', 'FR', '{VIGILANCE}')`;
 		await registerAppDevice(sql, device([lorient]), 100);
 
-		// The rules of 011 to 013 hang on the devices: rolled back first, newest first.
+		// The rules of 011 to 013 and outbox of 018 hang on the devices: rolled back first, newest first.
+		await sql.unsafe(read('down', '018_notification_outbox.down.sql'));
 		await sql.unsafe(read('down', '013_gust_hail_alerts.down.sql'));
 		await sql.unsafe(read('down', '012_spot_alerts.down.sql'));
 		await sql.unsafe(read('down', '011_alert_rules.down.sql'));
@@ -419,6 +469,7 @@ describe('the way back of 009', () => {
 		await sql.unsafe(read('011_alert_rules.sql'));
 		await sql.unsafe(read('012_spot_alerts.sql'));
 		await sql.unsafe(read('013_gust_hail_alerts.sql'));
+		await sql.unsafe(read('018_notification_outbox.sql'));
 		expect(await sql`select 1 from information_schema.tables where table_name = 'app_devices'`).toHaveLength(
 			1
 		);
