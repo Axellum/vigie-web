@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_forecast">Widget forecast</string>
+    <string name="widget_forecast_hours">Hour by hour</string>
+    <string name="widget_forecast_days">Day by day</string>
+    <string name="widget_forecast_hint">When large enough, \"my place\" shows the full home page of the card, hours and days; \"timeline\", when tall enough, shows hours then days.</string>
+    <string name="widget_frise_about">Hourly rain in twelve steps, then the next hours or next days for a followed place; when tall enough, hours and days.</string>
+</resources>

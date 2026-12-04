@@ -13,12 +13,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.KeptNearby
 import fr.auxfilsdesidees.vigie.data.PointGate
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.VigieRepository
+import java.io.IOException
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.ui.AlertsScreen
 import fr.auxfilsdesidees.vigie.ui.BellLink
@@ -55,6 +57,14 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
       onChange = { WidgetRefresh.redraw(context) },
       bellLink = BellLink({ PhoneBells.run(context) }, { PhoneBells.test(context) }, { PhoneBells.alerts(context) }),
       phone = { if (Locator.granted(context)) Locator.locate(context)?.let { it.latitude to it.longitude } else null },
+      initialForceRefresh = placeAsked.value?.fromNotification == true,
+      describeError = { err ->
+        when (err) {
+          is ApiException -> context.getString(R.string.error_server_status, err.status)
+          is IOException -> context.getString(R.string.error_network)
+          else -> context.getString(R.string.error_unreadable)
+        }
+      },
     )
   }
   LifecycleStartEffect(viewModel) {

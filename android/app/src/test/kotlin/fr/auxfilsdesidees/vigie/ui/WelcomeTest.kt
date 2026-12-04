@@ -116,6 +116,24 @@ class WelcomeTest {
     assertEquals("Dernière vigilance connue · Vigilance jaune : Pluie, Orages", Welcome.vigil(Vigil.report(two, now, stale = true)))
     assertEquals("Pas de vigilance officielle ici", Welcome.vigil(Vigil.report(Vigilances(false, false, emptyList(), null), now, stale = true)))
     assertNull(Welcome.vigil(Vigil.report(null, now, stale = true)))
+
+    // Bilingual English degraded and live summaries.
+    assertEquals("Warnings: nothing to report", Welcome.vigil(Vigil.report(Vigilances(true, false, emptyList(), null), now, stale = false), english = true))
+    assertEquals("No official warnings here", Welcome.vigil(Vigil.report(Vigilances(false, false, emptyList(), null), now, stale = false), english = true))
+    assertEquals("Warnings: current status unknown", Welcome.vigil(Vigil.report(Vigilances(true, false, emptyList(), null), now, stale = true), english = true))
+    assertEquals(
+      "Warnings: current status unknown (last known expired)",
+      Welcome.vigil(Vigil.report(ended, now, stale = true), english = true),
+    )
+    assertEquals(
+      "Last known warning · Yellow warning: Pluie, Orages",
+      Welcome.vigil(Vigil.report(two, now, stale = true), english = true),
+    )
+    assertEquals(
+      "Yellow warning: Pluie, Orages",
+      Welcome.vigil(Vigil.report(two, now, stale = false), english = true),
+    )
+    assertNull(Welcome.vigil(Vigil.report(null, now, stale = true), english = true))
   }
 
   private fun beach(km: Double) = NearBeach("b$km", "Plage", 0.0, 0.0, true, km)

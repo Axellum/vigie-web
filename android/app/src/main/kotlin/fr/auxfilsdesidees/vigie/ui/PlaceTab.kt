@@ -76,7 +76,7 @@ internal fun PlacePage(snap: Snapshot, nearby: NearbyViewModel) {
     point = snap.point,
     vigilances = snap.vigilances,
     now = now,
-    status = if (names.all { reads[it]?.known == true }) "Vigie n’a pas de données sur ce lieu." else stringResource(if (failed) R.string.sea_unread else R.string.sea_loading),
+    status = if (names.all { reads[it]?.known == true }) stringResource(R.string.place_no_data) else stringResource(if (failed) R.string.sea_unread else R.string.sea_loading),
     chosen = chosen,
     onChoose = { chosen = it },
     onLink = { url -> openHttpsUri(uri, url) },

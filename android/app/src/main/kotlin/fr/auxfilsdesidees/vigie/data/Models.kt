@@ -223,6 +223,12 @@ data class PointNow(
   val skyHourly: SkyHourly? = null,
   /** `storms.hours`: the lightning AROME forecasts around the place (France); null without the block, empty without hours. */
   val storms: List<StormHour>? = null,
+  /** `hazards_coverage` of `/v1/point`: `"complete"`, `"partial"`, `"unavailable"`, or null on legacy responses. */
+  val hazardsCoverage: String? = null,
+  /** `hazards_sources_ok` of `/v1/point`: number of hazard sources that answered (`>= 0`), or null. */
+  val hazardsSourcesOk: Int? = null,
+  /** `hazards_sources_total` of `/v1/point`: total hazard sources expected (`>= 0`), or null. */
+  val hazardsSourcesTotal: Int? = null,
 )
 
 /**
@@ -453,8 +459,10 @@ data class Vigilances(
 
 /**
  * Everything one refresh reads. [favourite] is null when its hours could not be read, [vigilances] when the official
- * warnings could not be read (the rest still shows). [fetchedAtUtc] records the phone's UTC seconds when this snapshot
- * was fetched so clock-skewed devices can still measure elapsed age since [PointNow.serverUtc] / [Vigilances.serverUtc].
+ * warnings could not be read (the rest still shows). [spotsLoaded] is false when followed spots were requested but the
+ * overview could not be read (or is still loading in Stage 1), distinguishing a missing overview from a valid 200
+ * response with zero matching spots. [fetchedAtUtc] records the phone's UTC seconds when this snapshot was fetched so
+ * clock-skewed devices can still measure elapsed age since [PointNow.serverUtc] / [Vigilances.serverUtc].
  */
 data class Snapshot(
   val place: Place,
@@ -464,4 +472,5 @@ data class Snapshot(
   val favourite: SpotHours? = null,
   val vigilances: Vigilances? = null,
   val fetchedAtUtc: Long? = null,
+  val spotsLoaded: Boolean = true,
 )

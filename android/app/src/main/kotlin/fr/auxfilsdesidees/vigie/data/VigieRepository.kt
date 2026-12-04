@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.data
 import java.net.URLEncoder
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -20,35 +21,116 @@ import kotlinx.coroutines.withContext
  * Every good read of a place is kept on the phone ([copies]): [saved] gives it back, to show the place at once and when
  * the network is missing.
  */
-class VigieRepository(
-  private val baseUrl: String = BASE_URL,
-  private val siteUrl: String = BASE_URL,
-  private val clock: () -> Long = System::currentTimeMillis,
-  private val copies: OfflineCopies? = null,
-  private val fetch: suspend (String) -> String = ::httpGet,
+class VigieRepository private constructor(
+  private val baseUrl: String,
+  private val siteUrl: String,
+  private val clock: () -> Long,
+  private val copies: OfflineCopies?,
+  private val fetchWithFresh: suspend (String, Boolean) -> String,
+  private val io: CoroutineDispatcher,
+  @Suppress("UNUSED_PARAMETER") marker: Unit,
 ) {
+  constructor(
+    baseUrl: String = BASE_URL,
+    siteUrl: String = BASE_URL,
+    clock: () -> Long = System::currentTimeMillis,
+    copies: OfflineCopies? = null,
+  ) : this(baseUrl, siteUrl, clock, copies, ::httpGet, Dispatchers.IO, Unit)
+
+  constructor(
+    baseUrl: String = BASE_URL,
+    siteUrl: String = BASE_URL,
+    clock: () -> Long = System::currentTimeMillis,
+    copies: OfflineCopies? = null,
+    fetch: suspend (String) -> String,
+  ) : this(baseUrl, siteUrl, clock, copies, { url, _ -> fetch(url) }, Dispatchers.IO, Unit)
+
   // The overview is the same for every place: one read serves the refresh and the spot choices for a few minutes.
   @Volatile private var overviewCache: Pair<Long, String>? = null
 
-  suspend fun load(place: Place, spotIds: List<String>): Snapshot {
-    val raw = coroutineScope {
-      val q = String.format(Locale.ROOT, "lat=%.4f&lon=%.4f", place.lat, place.lon)
-      val point = async { fetch("$baseUrl/v1/point?$q&compact=false") }
-      val overview = async { if (spotIds.isEmpty()) null else VigieParser.cutOverview(overviewText(fresh = true), spotIds) }
-      val favourite =
-        async {
-          val id = spotIds.firstOrNull() ?: return@async null
-          orNull { fetch("$baseUrl/v1/activities/$id?days=3") }
-        }
+  suspend fun load(place: Place, spotIds: List<String>, forceRefresh: Boolean = false): Snapshot =
+    loadProgressive(place, spotIds, forceRefresh)
+
+  /**
+   * Loads [place] in up to two stages so the home weather and official warnings render as soon as `/v1/point` and
+   * `/v1/vigilances` arrive, without blocking on `/v1/activities/overview` or `/v1/activities/{spot}`.
+   *
+   * When [spotIds] is empty or both enrichment requests have already completed by the time the core pair finishes,
+   * returns a single complete [Snapshot] without invoking [onCore]. Otherwise, invokes [onCore] with the core snapshot,
+   * persists core data while preserving prior cached `overview`/`favourite`, then awaits enrichment and saves the
+   * complete read. Failures in `overview`, `favourite`, or `vigilances` are non-fatal (`orNull`).
+   */
+  suspend fun loadProgressive(
+    place: Place,
+    spotIds: List<String>,
+    forceRefresh: Boolean = false,
+    onCore: suspend (Snapshot) -> Unit = {},
+  ): Snapshot {
+    val q = String.format(Locale.ROOT, "lat=%.4f&lon=%.4f", place.lat, place.lon)
+    return coroutineScope {
+      val pointTask = async { fetchWithFresh("$baseUrl/v1/point?$q&compact=false", forceRefresh) }
       // The official warnings at the place's exact point (an area that holds it, a river section within 5 km).
-      val vigilances = async { orNull { fetch("$baseUrl/v1/vigilances?$q&lang=fr,en") } }
-      RawRead(point.await(), overview.await(), favourite.await(), vigilances.await(), fetchedAtUtc = clock() / 1000)
+      val vigilancesTask = async { orNull { fetchWithFresh("$baseUrl/v1/vigilances?$q&lang=fr,en", forceRefresh) } }
+      val overviewTask =
+        if (spotIds.isEmpty()) null
+        else async { orNull { VigieParser.cutOverview(overviewText(fresh = forceRefresh), spotIds) } }
+      val favouriteTask =
+        spotIds.firstOrNull()?.let { id ->
+          async { orNull { fetchWithFresh("$baseUrl/v1/activities/$id?days=3", forceRefresh) } }
+        }
+
+      val pointText = pointTask.await()
+      val vigilText = vigilancesTask.await()
+      val fetchedAtUtc = clock() / 1000
+
+      var prior: RawRead? = null
+      var priorLoaded = false
+      val enrichmentPending = (overviewTask != null && !overviewTask.isCompleted) || (favouriteTask != null && !favouriteTask.isCompleted)
+      if (enrichmentPending) {
+        val coreRaw = RawRead(pointText, null, null, vigilText, fetchedAtUtc = fetchedAtUtc)
+        val coreSnapshot = VigieParser.snapshot(place, spotIds, coreRaw).copy(spotsLoaded = spotIds.isEmpty())
+        onCore(coreSnapshot)
+        if (coreSnapshot.point.serverUtc > 0) {
+          copies?.let { c ->
+            onDisk {
+              c.read(place).also { p ->
+                prior = p
+                priorLoaded = true
+                c.save(place, coreRaw.copy(overview = p?.overview, favourite = p?.favourite))
+              }
+            }
+          }
+        }
+      }
+
+      val overviewText = overviewTask?.await()
+      val favouriteText = favouriteTask?.await()
+      if (spotIds.isNotEmpty() && (overviewText == null || favouriteText == null) && !priorLoaded) {
+        copies?.let { c ->
+          onDisk {
+            prior = c.read(place)
+            priorLoaded = true
+          }
+        }
+      }
+      val keptOverview = if (spotIds.isNotEmpty()) overviewText ?: prior?.overview else null
+      val keptFavourite = if (spotIds.isNotEmpty()) favouriteText ?: prior?.favourite else null
+      // An unreadable point fails the read here, before anything is kept; a point without the server's time is shown but
+      // not kept. Either way the last good copy stays.
+      val raw = RawRead(pointText, keptOverview, keptFavourite, vigilText, fetchedAtUtc = fetchedAtUtc)
+      val parsedSnapshot = VigieParser.snapshot(place, spotIds, raw)
+      val snapshot =
+        if (spotIds.isNotEmpty() && overviewText == null) {
+          parsedSnapshot.copy(
+            spotsStale = parsedSnapshot.spotsStale || parsedSnapshot.spots.isNotEmpty(),
+            spotsLoaded = false,
+          )
+        } else {
+          parsedSnapshot
+        }
+      if (snapshot.point.serverUtc > 0) copies?.let { c -> onDisk { c.save(place, raw) } }
+      snapshot
     }
-    // An unreadable point fails the read here, before anything is kept; a point without the server's time is shown but
-    // not kept. Either way the last good copy stays.
-    val snapshot = VigieParser.snapshot(place, spotIds, raw)
-    if (snapshot.point.serverUtc > 0) copies?.let { c -> onDisk { c.save(place, raw) } }
-    return snapshot
   }
 
   /** The last good read of [place] kept on the phone, with the spots followed now; null without one. */
@@ -69,7 +151,7 @@ class VigieRepository(
 
   /** The phone's storage, off the screen's thread; a copy that cannot be read or kept is no reason to fail a read. */
   private suspend fun <T> onDisk(work: () -> T): T? =
-    withContext(Dispatchers.IO) {
+    withContext(io) {
       try {
         work()
       } catch (err: Exception) {
@@ -97,7 +179,7 @@ class VigieRepository(
   suspend fun searchPlaces(query: String): Pair<List<PlaceHit>, String?> {
     val q = query.trim()
     if (q.length < 2) return emptyList<PlaceHit>() to null
-    val (hits, credit) = VigieParser.places(fetch("$siteUrl/data/places.json?q=${URLEncoder.encode(q, "UTF-8")}"))
+    val (hits, credit) = VigieParser.places(fetchWithFresh("$siteUrl/data/places.json?q=${URLEncoder.encode(q, "UTF-8")}", false))
     return hits.sortedBy { if (it.country == "FR") 0 else 1 } to credit
   }
 
@@ -107,23 +189,36 @@ class VigieRepository(
    */
   suspend fun nearestPlace(lat: Double, lon: Double): PlaceHit? {
     val q = String.format(Locale.ROOT, "lat=%.2f&lon=%.2f", lat, lon)
-    return VigieParser.places(fetch("$siteUrl/data/places.json?$q")).first.firstOrNull()
+    return VigieParser.places(fetchWithFresh("$siteUrl/data/places.json?$q", false)).first.firstOrNull()
   }
 
   private suspend fun overviewText(fresh: Boolean): String {
     val cached = overviewCache
     if (!fresh && cached != null && clock() - cached.first < OVERVIEW_TTL_MS) return cached.second
-    return fetch("$baseUrl/v1/activities/overview").also { overviewCache = clock() to it }
+    return fetchWithFresh("$baseUrl/v1/activities/overview", fresh).also { overviewCache = clock() to it }
   }
 
   companion object {
     const val BASE_URL = "https://vigie.auxfilsdesidees.fr"
     private const val OVERVIEW_TTL_MS = 10 * 60_000L
 
-    suspend fun httpGet(url: String): String = httpGetBytes(url, "application/json").toString(Charsets.UTF_8)
+    internal fun forTest(
+      baseUrl: String = BASE_URL,
+      siteUrl: String = BASE_URL,
+      clock: () -> Long = System::currentTimeMillis,
+      copies: OfflineCopies? = null,
+      io: CoroutineDispatcher = Dispatchers.IO,
+      fetch: suspend (String, Boolean) -> String,
+    ): VigieRepository = VigieRepository(baseUrl, siteUrl, clock, copies, fetch, io, Unit)
+
+    suspend fun httpGet(url: String): String = httpGet(url, forceNetwork = false)
+
+    suspend fun httpGet(url: String, forceNetwork: Boolean): String =
+      httpGetBytes(url, "application/json", forceNetwork).toString(Charsets.UTF_8)
 
     /** The bytes of an answer (an image of the forecast wind), through the app's client ([Http]). */
-    suspend fun httpGetBytes(url: String, accept: String = "image/png"): ByteArray = withContext(Dispatchers.IO) { Http.get(url, accept) }
+    suspend fun httpGetBytes(url: String, accept: String = "image/png", forceNetwork: Boolean = false): ByteArray =
+      Http.get(url, accept, forceNetwork)
   }
 }
 
