@@ -6,6 +6,7 @@
 // - A zone is compared once without notifying (`baseline_done`): what is in force when it is made is not news.
 // - An alert is told once per zone and level; it is told again only when its level rises.
 // - Quiet hours (22:00 to 07:00 in the person's time zone): only red alerts are sent; the others are kept.
+import { VIGIE_API_URL, VIGIE_FCM_BASE_URL, VIGIE_PUSH_EXTRA_HOSTS } from '$app/env/private';
 import type { Geometry } from 'geojson';
 import { boxesOverlap, coveredInView, geometryBox, type Box } from '#lib/geo.js';
 import { t, type Key, type Lang } from '#lib/i18n.js';
@@ -14,10 +15,11 @@ import { countryAt, type Borders } from '#lib/near.js';
 import { hazardHref, warningHref, warningTitle } from '#lib/rows.js';
 import { slug } from '#lib/transform.js';
 import type { Level, WarningSummary } from '#lib/types.js';
-import { sendToDevice } from './appDevices';
+import { deliverToAppDevice } from './appDevices';
 import type { Query, Sql } from './db';
-import { sendToUser } from './push';
-import { getHazards, getWarnings, servedCodes } from './vigie';
+import { fcmEnabled } from './fcm';
+import { deliverToAccount, webPushEnabled, type PushMessage } from './push';
+import { ApiError, getHazards, getServed, getWarnings } from './vigie';
 
 type Notifiable = Exclude<Level, 'GREEN'>;
 
@@ -31,6 +33,8 @@ export interface Alert {
 	url: string;
 	geometry: Geometry | null;
 	box: Box | null;
+	/** Expiry timestamp of the alert (or 24h fallback when the source gives none). */
+	expiresAt: Date;
 	/** The title in a language: an official warning keeps the issuer's words. */
 	title: (lang: Lang) => string;
 }
@@ -54,6 +58,7 @@ export interface ZoneRow {
 	lang: Lang;
 	quiet_hours: boolean;
 	time_zone: string | null;
+	has_target?: boolean;
 }
 
 let borders: Borders | null = null;
@@ -87,10 +92,55 @@ export async function mapLimit<T, R>(
 	return out;
 }
 
+const DEFAULT_TTL_MS = 24 * 3600 * 1000;
+
+/**
+ * True only in local test/E2E mock runs where `VIGIE_API_URL` points to loopback alongside mock push settings.
+ * Production deployments (including local dev against a real `vigie-api`) never enable the snapshot replay fallback.
+ */
+function isMockSnapshotSource(): boolean {
+	const api = VIGIE_API_URL ?? '';
+	let isLoopback = false;
+	try {
+		const host = new URL(api).hostname;
+		isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]';
+	} catch {
+		isLoopback = false;
+	}
+	return isLoopback && Boolean(VIGIE_FCM_BASE_URL || VIGIE_PUSH_EXTRA_HOSTS);
+}
+
+/**
+ * Computes when an alert stops retrying: `ends ?? expires` when present, or a 24h fallback when absent.
+ * Only when `allowStaleSnapshot` is enabled (E2E mock replay fixtures such as `warnings-FR.json`) are warnings
+ * that were active relative to a >24h-old snapshot (`endS > generatedS`) given a 24h replay window; live feeds
+ * with `endS <= nowS` always stay expired.
+ */
+export function resolveAlertExpiry(
+	endS: number | null,
+	generatedS: number | null,
+	now = new Date(),
+	allowStaleSnapshot = false
+): Date {
+	const nowS = Math.floor(now.getTime() / 1000);
+	const fallback = new Date(now.getTime() + DEFAULT_TTL_MS);
+	if (endS == null) return fallback;
+	if (endS > nowS) return new Date(endS * 1000);
+	if (allowStaleSnapshot && generatedS != null && endS > generatedS && nowS - generatedS > 86_400) {
+		return fallback;
+	}
+	return new Date(endS * 1000);
+}
+
 /** The alerts in force, as the site's cache has them; `complete` is false when a source could not be read. */
-export async function collectAlerts(countries: string[]): Promise<{ alerts: Alert[]; complete: boolean }> {
+export async function collectAlerts(
+	countries: string[],
+	now = new Date(),
+	opts?: { allowStaleSnapshot?: boolean }
+): Promise<{ alerts: Alert[]; complete: boolean }> {
 	const alerts: Alert[] = [];
 	let complete = true;
+	const allowStaleSnapshot = opts?.allowStaleSnapshot ?? isMockSnapshotSource();
 	const world = await loadBorders();
 	try {
 		for (const h of (await getHazards()).value.items) {
@@ -105,6 +155,7 @@ export async function collectAlerts(countries: string[]): Promise<{ alerts: Aler
 				url: hazardHref(h),
 				geometry: { type: 'Point', coordinates: [h.lon, h.lat] },
 				box: [h.lon, h.lat, h.lon, h.lat],
+				expiresAt: resolveAlertExpiry(null, null, now),
 				title: () => h.title
 			});
 		}
@@ -117,7 +168,7 @@ export async function collectAlerts(countries: string[]): Promise<{ alerts: Aler
 		try {
 			const result = await getWarnings(cc);
 			if (!result) return { found, ok: true };
-			const { shapes, warnings } = result.value.data;
+			const { shapes, warnings, generated } = result.value.data;
 			for (const w of warnings as WarningSummary[]) {
 				const level = notifiable(w.level);
 				if (!level) continue;
@@ -131,6 +182,7 @@ export async function collectAlerts(countries: string[]): Promise<{ alerts: Aler
 					url: warningHref(w),
 					geometry,
 					box: geometry ? geometryBox(geometry) : null,
+					expiresAt: resolveAlertExpiry(w.ends ?? w.expires, generated, now, allowStaleSnapshot),
 					title: (lang) => warningTitle(w, lang)
 				});
 			}
@@ -205,18 +257,334 @@ export function inQuietHours(timeZone: string | null, now = new Date()): boolean
 	return hour >= 22 || hour < 7;
 }
 
-type Outcome = 'sent' | 'quiet' | 'baseline' | 'none' | 'failed';
+type Outcome = 'sent' | 'quiet' | 'baseline' | 'none' | 'failed' | 'pending';
 
-/** One run: match, keep, notify. Returns what it did, for the log and the tests. */
+const CLAIM_LEASE_MS = 90_000;
+const DISPATCH_BATCH_SIZE = 20;
+const SEND_CONCURRENCY = 5;
+const MAX_DISPATCH_BATCHES = 10;
+const BASE_RETRY_MS = 30_000;
+const MAX_RETRY_MS = 1_800_000;
+
+export interface DispatchOptions {
+	now?: () => Date;
+	leaseMs?: number;
+	batchSize?: number;
+	maxBatches?: number;
+	baseDelayMs?: number;
+	jitter?: () => number;
+}
+
+export interface MatchOptions extends DispatchOptions {
+	readServed?: () => Promise<string[]>;
+	readAlerts?: (countries: string[]) => Promise<{ alerts: Alert[]; complete: boolean }>;
+	dispatch?: boolean;
+	allowStaleSnapshot?: boolean;
+}
+
+/** Exponential backoff with `Retry-After` floor and bounded jitter. */
+export function nextRetryDelayMs(
+	attemptsAfterFailure: number,
+	retryAfterMs: number | null,
+	jitterFactor = 0,
+	baseDelayMs = BASE_RETRY_MS
+): number {
+	const backoff = Math.min(MAX_RETRY_MS, baseDelayMs * 2 ** Math.max(0, attemptsAfterFailure - 1));
+	const base = Math.max(backoff, retryAfterMs ?? 0);
+	const clampedJitter = Math.max(0, Math.min(1, jitterFactor));
+	return base + Math.round(base * 0.1 * clampedJitter);
+}
+
+interface DeliveryRow {
+	id: string;
+	user_id: string | null;
+	device_id: string | null;
+	alert_key: string;
+	level: Notifiable;
+	title: string;
+	body: string;
+	url: string;
+	tag: string;
+	place: string | null;
+	succeeded_targets: string[];
+	attempts: number;
+	expires_at: Date;
+	claimed_at: Date;
+}
+
+async function markPendingZoneAlertsOutcome(
+	tx: Query,
+	row: { user_id: string | null; device_id: string | null; alert_key: string; level: string },
+	outcome: 'sent' | 'failed' | 'none'
+): Promise<void> {
+	if (row.user_id) {
+		await tx`
+			update zone_alerts set outcome = ${outcome}
+			where user_id = ${row.user_id}
+				and alert_key = ${row.alert_key}
+				and level = ${row.level}
+				and outcome = 'pending'`;
+	} else if (row.device_id) {
+		await tx`
+			update zone_alerts set outcome = ${outcome}
+			where device_id = ${row.device_id}
+				and alert_key = ${row.alert_key}
+				and level = ${row.level}
+				and outcome = 'pending'`;
+	}
+}
+
+/**
+ * Claims due outbox deliveries in short transactions (`FOR UPDATE SKIP LOCKED`), dispatches HTTP pushes
+ * strictly outside any PostgreSQL transaction, and records outcomes / retries in short transactions.
+ */
+export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Promise<number> {
+	const nowFn = opts?.now ?? (() => new Date());
+	const leaseMs = Math.max(0, opts?.leaseMs ?? CLAIM_LEASE_MS);
+	const batchSize = opts?.batchSize ?? DISPATCH_BATCH_SIZE;
+	const maxBatches = opts?.maxBatches ?? MAX_DISPATCH_BATCHES;
+	const baseDelayMs = opts?.baseDelayMs ?? BASE_RETRY_MS;
+	const jitter = opts?.jitter ?? Math.random;
+
+	let sentTotal = 0;
+
+	for (let batch = 0; batch < maxBatches; batch++) {
+		const now = nowFn();
+		const staleBefore = new Date(now.getTime() - leaseMs);
+
+		const claimed = await sql.begin(async (tx) => {
+			const expired = await tx<
+				{ user_id: string | null; device_id: string | null; alert_key: string; level: string }[]
+			>`
+				update notification_deliveries
+				set status = 'expired', updated_at = ${now}, claimed_at = null,
+					last_error = coalesce(last_error, 'expired')
+				where expires_at <= ${now}
+					and (status = 'pending' or (status = 'sending' and claimed_at < ${staleBefore}))
+				returning user_id, device_id, alert_key, level`;
+
+			for (const exp of expired) {
+				await markPendingZoneAlertsOutcome(tx, exp, 'failed');
+			}
+
+			return tx<DeliveryRow[]>`
+				with due as (
+					select id from notification_deliveries
+					where expires_at > ${now}
+						and (
+							(status = 'pending' and next_retry_at <= ${now})
+							or (status = 'sending' and claimed_at < ${staleBefore})
+						)
+					order by next_retry_at asc, created_at asc
+					limit ${batchSize}
+					for update skip locked
+				)
+				update notification_deliveries d
+				set status = 'sending', claimed_at = ${now}, updated_at = ${now}
+				from due
+				where d.id = due.id
+				returning d.id, d.user_id, d.device_id, d.alert_key, d.level, d.title, d.body, d.url, d.tag, d.place,
+					d.succeeded_targets, d.attempts, d.expires_at, d.claimed_at`;
+		});
+
+		if (!claimed.length) break;
+
+		const counts = await mapLimit(claimed, SEND_CONCURRENCY, async (row) => {
+			const attemptNow = nowFn();
+			const ttlSeconds = Math.max(1, Math.floor((row.expires_at.getTime() - attemptNow.getTime()) / 1000));
+			const message: PushMessage = {
+				title: row.title,
+				body: row.body,
+				url: row.url,
+				tag: row.tag,
+				level: row.level,
+				ttlSeconds,
+				...(row.place ? { place: row.place } : {})
+			};
+
+			if (row.device_id) {
+				const res = await deliverToAppDevice(sql, row.device_id, message);
+				const doneAt = nowFn();
+				return sql.begin(async (tx) => {
+					if (!res) {
+						if (!fcmEnabled()) {
+							const updated = await tx`
+								update notification_deliveries
+								set status = 'failed', updated_at = ${doneAt}, claimed_at = null, last_error = 'fcm disabled'
+								where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
+								returning id`;
+							if (updated.length) await markPendingZoneAlertsOutcome(tx, row, 'none');
+						}
+						return 0;
+					}
+					if (res.disposition === 'sent') {
+						const updated = await tx`
+							update notification_deliveries
+							set status = 'sent', attempts = attempts + 1, sent_at = ${doneAt}, updated_at = ${doneAt},
+								claimed_at = null, last_error = null
+							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
+							returning id`;
+						if (updated.length) {
+							await markPendingZoneAlertsOutcome(tx, row, 'sent');
+							return 1;
+						}
+						return 0;
+					}
+					if (res.disposition === 'gone') {
+						// deliverToAppDevice already deleted the app_devices row (cascading to deliveries/alerts).
+						return 0;
+					}
+					if (res.disposition === 'permanent') {
+						const updated = await tx`
+							update notification_deliveries
+							set status = 'failed', attempts = attempts + 1, updated_at = ${doneAt},
+								claimed_at = null, last_error = ${String(res.status)}
+							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
+							returning id`;
+						if (updated.length) await markPendingZoneAlertsOutcome(tx, row, 'failed');
+						return 0;
+					}
+					// Transient error: reschedule with exponential backoff + Retry-After.
+					const nextAttempts = row.attempts + 1;
+					const delayMs = nextRetryDelayMs(nextAttempts, res.retryAfterMs, jitter(), baseDelayMs);
+					const nextRetryAt = new Date(doneAt.getTime() + delayMs);
+					await tx`
+						update notification_deliveries
+						set status = 'pending', attempts = ${nextAttempts}, next_retry_at = ${nextRetryAt},
+							updated_at = ${doneAt}, claimed_at = null, last_error = ${String(res.status)}
+						where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}`;
+					return 0;
+				});
+			}
+
+			if (row.user_id) {
+				const res = await deliverToAccount(sql, row.user_id, message, row.succeeded_targets);
+				const doneAt = nowFn();
+				const allSucceeded = [...new Set([...row.succeeded_targets, ...res.sentIds])];
+				const firstSuccess = !row.succeeded_targets.length && res.sentIds.length > 0;
+				return sql.begin(async (tx) => {
+					if (res.enabledTargetCount === 0 && allSucceeded.length === 0) {
+						const updated = await tx`
+							update notification_deliveries
+							set status = 'failed', updated_at = ${doneAt}, claimed_at = null, last_error = 'no target'
+							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
+							returning id`;
+						if (updated.length) await markPendingZoneAlertsOutcome(tx, row, 'none');
+						return 0;
+					}
+					if (res.transient) {
+						const nextAttempts = row.attempts + 1;
+						const delayMs = nextRetryDelayMs(nextAttempts, res.retryAfterMs, jitter(), baseDelayMs);
+						const nextRetryAt = new Date(doneAt.getTime() + delayMs);
+						const updated = await tx`
+							update notification_deliveries
+							set status = 'pending', attempts = ${nextAttempts}, next_retry_at = ${nextRetryAt},
+								succeeded_targets = ${allSucceeded}::uuid[], updated_at = ${doneAt},
+								claimed_at = null, last_error = ${res.lastError}
+							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
+							returning id`;
+						if (updated.length && allSucceeded.length > 0) {
+							await markPendingZoneAlertsOutcome(tx, row, 'sent');
+						}
+						return updated.length && firstSuccess ? 1 : 0;
+					}
+					if (allSucceeded.length > 0) {
+						const updated = await tx`
+							update notification_deliveries
+							set status = 'sent', attempts = attempts + 1, succeeded_targets = ${allSucceeded}::uuid[],
+								sent_at = ${doneAt}, updated_at = ${doneAt}, claimed_at = null, last_error = null
+							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
+							returning id`;
+						if (updated.length) await markPendingZoneAlertsOutcome(tx, row, 'sent');
+						return updated.length && firstSuccess ? 1 : 0;
+					}
+					const updated = await tx`
+						update notification_deliveries
+						set status = 'failed', attempts = attempts + 1, updated_at = ${doneAt},
+							claimed_at = null, last_error = ${res.lastError ?? 'failed'}
+						where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
+						returning id`;
+					if (updated.length) await markPendingZoneAlertsOutcome(tx, row, 'failed');
+					return 0;
+				});
+			}
+
+			return 0;
+		});
+
+		for (const c of counts) sentTotal += c;
+		if (claimed.length < batchSize) break;
+	}
+
+	return sentTotal;
+}
+
+/** One run: match outside any long TX, enqueue deliveries in a short TX, and dispatch due outbox items. */
 export async function matchAndNotify(
-	sql: Sql
+	sql: Sql,
+	opts?: MatchOptions
 ): Promise<{ zones: number; alerts: number; matched: number; sent: number }> {
-	return sql.begin(async (tx) => {
-		// One run at a time, whatever the number of processes of the site.
+	const nowFn = opts?.now ?? (() => new Date());
+	const now = nowFn();
+
+	// Phase 1: determine countries and fetch alerts strictly outside any PostgreSQL transaction.
+	const zoneMeta = await sql<{ country: string | null; box: [number, number, number, number] | null }[]>`
+		select country,
+			case when geom is null then null else array[
+				st_xmin(geom::geometry), st_ymin(geom::geometry), st_xmax(geom::geometry), st_ymax(geom::geometry)
+			] end as box
+		from zones`;
+	if (!zoneMeta.length) {
+		await sql`
+			update notification_deliveries
+			set status = 'cancelled', updated_at = ${now}, last_error = 'no zones'
+			where status = 'pending'`;
+		return { zones: 0, alerts: 0, matched: 0, sent: 0 };
+	}
+
+	let served: string[];
+	let servedOk = true;
+	if (opts?.readServed) {
+		try {
+			served = await opts.readServed();
+		} catch {
+			served = [];
+			servedOk = false;
+		}
+	} else {
+		try {
+			served = (await getServed()).value.map((c) => c.country);
+		} catch (e) {
+			if (e instanceof ApiError) {
+				served = [];
+				servedOk = false;
+			} else {
+				throw e;
+			}
+		}
+	}
+	if (!served.length) servedOk = false;
+
+	const countries = new Set<string>();
+	for (const z of zoneMeta) {
+		if (z.country && served.includes(z.country)) countries.add(z.country);
+		if (z.box) for (const cc of coveredInView(z.box, served)) countries.add(cc);
+	}
+	const fetchedCountries = [...countries];
+	const fetchedSet = new Set(fetchedCountries);
+	const { alerts, complete: alertsComplete } = await (
+		opts?.readAlerts ?? ((ccs) => collectAlerts(ccs, now, { allowStaleSnapshot: opts?.allowStaleSnapshot }))
+	)(fetchedCountries);
+	const complete = alertsComplete && servedOk;
+
+	// Phase 2: short transaction under advisory lock to match zones, deduplicate, and enqueue outbox rows.
+	const matchResult = await sql.begin(async (tx) => {
+		// One matcher run at a time, whatever the number of processes of the site.
 		const [{ locked }] = await tx<
 			{ locked: boolean }[]
 		>`select pg_try_advisory_xact_lock(20261026) as locked`;
-		if (!locked) return { zones: 0, alerts: 0, matched: 0, sent: 0 };
+		if (!locked) return { zones: 0, alerts: 0, matched: 0 };
+
 		const zones = await tx<ZoneRow[]>`
 			select z.id, z.user_id, z.device_id, z.name, z.kind, z.lat, z.lon, z.country, z.area, z.min_level, z.kinds,
 				z.baseline_done,
@@ -224,24 +592,27 @@ export async function matchAndNotify(
 					st_xmin(z.geom::geometry), st_ymin(z.geom::geometry), st_xmax(z.geom::geometry), st_ymax(z.geom::geometry)
 				] end as box,
 				coalesce(u.lang, d.lang) as lang, coalesce(u.quiet_hours, d.quiet_hours) as quiet_hours,
-				coalesce(u.time_zone, d.time_zone) as time_zone
+				coalesce(u.time_zone, d.time_zone) as time_zone,
+				case when z.user_id is not null then exists (
+					select 1 from push_subscriptions p
+					where p.user_id = z.user_id
+						and ((p.endpoint is not null and ${webPushEnabled()}) or (p.fcm_token is not null and ${fcmEnabled()}))
+				) else ${fcmEnabled()} end as has_target
 			from zones z
 			left join users u on u.id = z.user_id
 			left join app_devices d on d.id = z.device_id`;
-		if (!zones.length) return { zones: 0, alerts: 0, matched: 0, sent: 0 };
-		const served = await servedCodes();
-		const countries = new Set<string>();
-		for (const z of zones) {
-			if (z.country && served.includes(z.country)) countries.add(z.country);
-			if (z.box) for (const cc of coveredInView(z.box, served)) countries.add(cc);
-		}
-		const { alerts, complete } = await collectAlerts([...countries]);
+		if (!zones.length) return { zones: 0, alerts: 0, matched: 0 };
+
 		const pairs = await matchZones(tx, zones, alerts);
 
 		// What each zone was already told, per alert: its highest level.
+		// Exclude outcome = 'failed' so temporarily failed alerts can be retried.
 		const told = new Map<string, number>();
+		const zoneIds = zones.map((z) => z.id);
 		const previous = await tx<{ zone_id: string; alert_key: string; level: Level }[]>`
-			select zone_id, alert_key, level from zone_alerts where zone_id in ${tx(zones.map((z) => z.id))}`;
+			select zone_id, alert_key, level from zone_alerts
+			where zone_id = any(${zoneIds}::uuid[])
+				and outcome <> 'failed'`;
 		for (const p of previous) {
 			const k = `${p.zone_id}|${p.alert_key}`;
 			told.set(k, Math.max(told.get(k) ?? -1, rank(p.level)));
@@ -249,64 +620,169 @@ export async function matchAndNotify(
 		const fresh = pairs.filter(([z, a]) => (told.get(`${z.id}|${a.key}`) ?? -1) < rank(a.level));
 
 		// One notification per person (an account, or a device of the app) and alert, naming every zone it falls in.
-		const owner = (z: ZoneRow) => z.user_id ?? `device:${z.device_id}`;
+		const owner = (z: ZoneRow) => (z.user_id ? `u:${z.user_id}` : `d:${z.device_id}`);
 		const byPerson = new Map<string, { zone: ZoneRow; alert: Alert }[]>();
 		for (const [zone, alert] of fresh) {
 			const k = `${owner(zone)}|${alert.key}|${alert.level}`;
 			byPerson.set(k, [...(byPerson.get(k) ?? []), { zone, alert }]);
 		}
-		let sent = 0;
-		const now = new Date();
+
 		for (const group of byPerson.values()) {
 			const { alert } = group[0];
 			const person = group[0].zone;
 			const news = group.filter((g) => g.zone.baseline_done);
 			let outcome: Outcome = 'baseline';
 			if (news.length) {
-				if (person.quiet_hours && alert.level !== 'RED' && inQuietHours(person.time_zone, now))
+				if (person.quiet_hours && alert.level !== 'RED' && inQuietHours(person.time_zone, now)) {
 					outcome = 'quiet';
-				else {
-					const lang = person.lang;
-					const names = news.map((g) => g.zone.name).join(', ');
-					const first = news[0].zone;
-					const message = {
-						title: `${t(lang, `level.${alert.level}` as Key)} · ${alert.title(lang)}`,
-						// An account's zones are named « Zone : … »; the app's places by their names alone.
-						body: person.user_id ? t(lang, 'notify.body', { zones: names }) : names,
-						url: alert.url,
-						tag: alert.key,
-						level: alert.level,
-						// The app opens the warnings of its first place the alert falls in.
-						place: !person.user_id && first.lat != null ? `${first.lat},${first.lon}` : undefined
-					};
-					const result = person.user_id
-						? await sendToUser(tx, person.user_id, message)
-						: await sendToDevice(tx, person.device_id!, message);
-					outcome = !result || result.sent + result.failed === 0 ? 'none' : result.sent ? 'sent' : 'failed';
-					if (result?.sent) sent++;
+				} else if (alert.expiresAt.getTime() <= now.getTime()) {
+					// Already expired before delivery: do not queue retries.
+					continue;
+				} else if (!person.has_target) {
+					outcome = 'none';
+				} else {
+					outcome = 'pending';
 				}
 			}
+
 			for (const { zone } of group) {
 				await tx`
-					insert into zone_alerts (user_id, device_id, zone_id, alert_key, kind, level, title, url, outcome)
+					insert into zone_alerts (user_id, device_id, zone_id, alert_key, kind, level, title, url, matched_at, outcome)
 					values (${zone.user_id}, ${zone.device_id}, ${zone.id}, ${alert.key}, ${alert.kind}, ${alert.level},
-						${alert.title(zone.lang)}, ${alert.url}, ${zone.baseline_done ? outcome : 'baseline'})
-					on conflict do nothing`;
+						${alert.title(zone.lang)}, ${alert.url}, ${now}, ${zone.baseline_done ? outcome : 'baseline'})
+					on conflict (zone_id, alert_key, level) do update
+						set matched_at = excluded.matched_at,
+							title = excluded.title,
+							url = excluded.url,
+							outcome = excluded.outcome
+						where zone_alerts.outcome = 'failed'`;
+			}
+
+			const recipientKey = owner(person);
+			// Escalation supersedes any pending/in-flight lower-level delivery even in quiet hours or partial-fetch cycles.
+			if (news.length) {
+				const lowerLevels =
+					alert.level === 'RED' ? ['YELLOW', 'ORANGE'] : alert.level === 'ORANGE' ? ['YELLOW'] : [];
+				if (lowerLevels.length) {
+					await tx`
+						update notification_deliveries
+						set status = 'cancelled', updated_at = ${now}, last_error = 'superseded'
+						where recipient_key = ${recipientKey}
+							and alert_key = ${alert.key}
+							and level = any(${lowerLevels}::text[])
+							and status in ('pending', 'sending')`;
+					if (person.user_id) {
+						await tx`
+							update zone_alerts set outcome = 'failed'
+							where user_id = ${person.user_id}
+								and alert_key = ${alert.key}
+								and level = any(${lowerLevels}::text[])
+								and outcome = 'pending'`;
+					} else if (person.device_id) {
+						await tx`
+							update zone_alerts set outcome = 'failed'
+							where device_id = ${person.device_id}
+								and alert_key = ${alert.key}
+								and level = any(${lowerLevels}::text[])
+								and outcome = 'pending'`;
+					}
+				}
+			}
+
+			if (outcome === 'pending') {
+				const lang = person.lang;
+				const names = news.map((g) => g.zone.name).join(', ');
+				const first = news[0].zone;
+				const title = `${t(lang, `level.${alert.level}` as Key)} · ${alert.title(lang)}`;
+				// An account's zones are named « Zone : … »; the app's places by their names alone.
+				const body = person.user_id ? t(lang, 'notify.body', { zones: names }) : names;
+				// The app opens the warnings of its first place the alert falls in.
+				const place = !person.user_id && first.lat != null ? `${first.lat},${first.lon}` : null;
+
+				await tx`
+					insert into notification_deliveries (
+						user_id, device_id, recipient_key, alert_key, level, title, body, url, tag, place,
+						status, attempts, next_retry_at, expires_at, created_at, updated_at
+					)
+					values (
+						${person.user_id}, ${person.device_id}, ${recipientKey}, ${alert.key}, ${alert.level},
+						${title}, ${body}, ${alert.url}, ${alert.key}, ${place},
+						'pending', 0, ${now}, ${alert.expiresAt}, ${now}, ${now}
+					)
+					on conflict (recipient_key, alert_key, level) do update
+						set title = excluded.title,
+							body = excluded.body,
+							url = excluded.url,
+							tag = excluded.tag,
+							place = excluded.place,
+							succeeded_targets = '{}',
+							status = 'pending',
+							attempts = 0,
+							next_retry_at = excluded.next_retry_at,
+							expires_at = excluded.expires_at,
+							claimed_at = null,
+							last_error = null,
+							sent_at = null,
+							updated_at = excluded.updated_at
+						where notification_deliveries.status in ('sent', 'failed', 'expired', 'cancelled')`;
 			}
 		}
+
 		// A zone's first comparison is its baseline, if every source could be read. The history is what the
 		// zones were told: an alert is forgotten 30 days after it matched, unless it is still in force (it would
 		// be told again).
 		if (complete) {
-			const firsts = zones.filter((z) => !z.baseline_done).map((z) => z.id);
-			if (firsts.length) await tx`update zones set baseline_done = true where id in ${tx(firsts)}`;
+			const activeKeys = [
+				...new Set(
+					pairs
+						.filter(([, a]) => a.expiresAt.getTime() > now.getTime())
+						.map(([z, a]) => `${owner(z)}|${a.key}|${a.level}`)
+				)
+			];
+			const ended = await tx<
+				{ user_id: string | null; device_id: string | null; alert_key: string; level: string }[]
+			>`
+				update notification_deliveries
+				set status = 'expired', updated_at = ${now}, last_error = 'alert ended'
+				where status = 'pending'
+					and not (recipient_key || '|' || alert_key || '|' || level = any(${activeKeys}::text[]))
+				returning user_id, device_id, alert_key, level`;
+			for (const exp of ended) {
+				await markPendingZoneAlertsOutcome(tx, exp, 'failed');
+			}
+
+			const readyFirsts = zones
+				.filter((z) => {
+					if (z.baseline_done) return false;
+					const needed: string[] = [];
+					if (z.country && served.includes(z.country)) needed.push(z.country);
+					if (z.box) needed.push(...coveredInView(z.box, served));
+					return needed.every((cc) => fetchedSet.has(cc));
+				})
+				.map((z) => z.id);
+			if (readyFirsts.length) {
+				await tx`update zones set baseline_done = true where id = any(${readyFirsts}::uuid[])`;
+			}
+
 			const current = [...new Set(pairs.map(([z, a]) => `${z.id}|${a.key}`))];
+			const cutoff = new Date(now.getTime() - 30 * 86_400_000);
 			await tx`
-				delete from zone_alerts where matched_at < now() - interval '30 days'
-				and not (zone_id::text || '|' || alert_key = any(${current}::text[]))`;
+				delete from zone_alerts
+				where matched_at < ${cutoff}
+					and outcome <> 'pending'
+					and not (zone_id::text || '|' || alert_key = any(${current}::text[]))`;
+			await tx`
+				delete from notification_deliveries
+				where status in ('sent', 'failed', 'expired', 'cancelled')
+					and updated_at < ${cutoff}`;
 		}
-		return { zones: zones.length, alerts: alerts.length, matched: fresh.length, sent };
+
+		return { zones: zones.length, alerts: alerts.length, matched: fresh.length };
 	});
+
+	// Phase 3: dispatch due deliveries strictly outside the matching transaction.
+	const sent = opts?.dispatch === false ? 0 : await dispatchDeliveries(sql, opts);
+	return { ...matchResult, sent };
 }
 
 /** The account's history: what its zones matched in the last 30 days, the latest first. */

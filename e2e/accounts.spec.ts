@@ -1550,6 +1550,61 @@ test('the app without an account: a device, its places, a test, an alert told on
 	}
 });
 
+test('transient FCM 503 recovers on retry without deleting the device or duplicating alerts', async ({
+	request
+}) => {
+	const device = '/account/app/device';
+	const token = `flaky503-${randomBytes(48).toString('base64url')}`;
+	const auth = (secret: string) => ({
+		...PROXY,
+		'content-type': 'application/json',
+		authorization: `Bearer ${secret}`
+	});
+
+	const registered = await request.post(device, {
+		data: { token, lang: 'fr', timeZone: 'Europe/Paris', places: [corte] },
+		headers: PROXY
+	});
+	expect(registered.status()).toBe(201);
+	const { secret } = (await registered.json()) as { secret: string };
+
+	const sql = postgres(DATABASE_URL, { max: 1 });
+	try {
+		const [{ id }] = await sql`select id from app_devices where fcm_token = ${token}`;
+		const baselined = async () =>
+			(await sql`select bool_and(baseline_done) as done from zones where device_id = ${id}`)[0].done;
+		await expect.poll(baselined, { timeout: 20_000 }).toBe(true);
+
+		const baseline = await sql`select id from zone_alerts where device_id = ${id}`;
+		expect(baseline.length).toBeGreaterThan(0);
+
+		// Trigger a live notification: first FCM attempt gets 503 Retry-After: 1, next retry gets 200.
+		await sql`delete from zone_alerts where device_id = ${id}`;
+		const count = async () => (await messages(request, token)).length;
+		await expect.poll(count, { timeout: 25_000 }).toBe(baseline.length);
+
+		const outcomes = async () =>
+			(await sql`select outcome from zone_alerts where device_id = ${id}`).map((a) => a.outcome);
+		await expect.poll(outcomes).toEqual(baseline.map(() => 'sent'));
+
+		const [dev] = await sql<{ failures: number }[]>`select failures from app_devices where id = ${id}`;
+		expect(dev.failures).toBe(0);
+
+		const [del] = await sql<{ status: string; attempts: number }[]>`
+			select status, attempts from notification_deliveries where device_id = ${id}`;
+		expect(del.status).toBe('sent');
+		expect(del.attempts).toBe(2);
+
+		// No duplicate send on subsequent cycles.
+		await new Promise((resolve) => setTimeout(resolve, 6_000));
+		expect(await count()).toBe(baseline.length);
+
+		expect((await request.delete(device, { headers: auth(secret) })).status()).toBe(200);
+	} finally {
+		await sql.end();
+	}
+});
+
 // The rain soon of the app (/account/app/alerts, rainAlerts.ts): a device puts the rule on its places, the loop reads
 // e2e/mock-api.mjs's `/v1/rain/soon` (Lorient: a shower in 5 to 10 minutes; Corte: unknown; Brest: dry) every 5 seconds here.
 // A new rule does not tell the rain already in sight; after 40 dry minutes (written in the rules, as if the places had been

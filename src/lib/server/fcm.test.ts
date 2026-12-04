@@ -15,8 +15,18 @@ vi.mock('$app/env/private', () => ({
 	}
 }));
 
-const { assertion, fcmMessage, isFcmToken, resetFcm, sendFcm, CHANNEL_OTHER, CHANNEL_RED } =
-	await import('./fcm');
+const {
+	assertion,
+	collapseKey,
+	fcmMessage,
+	isFcmToken,
+	parseRetryAfter,
+	resetFcm,
+	sendFcm,
+	sendFcmDetailed,
+	CHANNEL_OTHER,
+	CHANNEL_RED
+} = await import('./fcm');
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const SA = {
@@ -189,5 +199,170 @@ describe('sendFcm', () => {
 		const calls = fakeFetch();
 		expect(await sendFcm(TOKEN, MESSAGE)).toBe('server');
 		expect(calls).toHaveLength(0);
+	});
+});
+
+describe('collapseKey and parseRetryAfter', () => {
+	it('keeps short tags unchanged and hashes long tags deterministically within 64 chars without collisions', () => {
+		expect(collapseKey('w:FR:1')).toBe('w:FR:1');
+		const prefix = `w:FR:2.49.0.0.250.0.FR.${'0'.repeat(50)}`;
+		const a = collapseKey(`${prefix}~FR089`);
+		const b = collapseKey(`${prefix}~FR090`);
+		expect(a.length).toBeLessThanOrEqual(64);
+		expect(b.length).toBeLessThanOrEqual(64);
+		expect(a).not.toBe(b);
+		expect(collapseKey(`${prefix}~FR089`)).toBe(a);
+	});
+
+	it('parses Retry-After integer seconds and HTTP dates, bounded to 1 hour', () => {
+		const now = Date.UTC(2026, 11, 4, 12, 0, 0);
+		expect(parseRetryAfter(null, now)).toBeNull();
+		expect(parseRetryAfter('', now)).toBeNull();
+		expect(parseRetryAfter('invalid', now)).toBeNull();
+		expect(parseRetryAfter('-5', now)).toBeNull();
+		expect(parseRetryAfter('-120', now)).toBeNull();
+		expect(parseRetryAfter('1.5', now)).toBeNull();
+		expect(parseRetryAfter('+5', now)).toBeNull();
+		expect(parseRetryAfter('0', now)).toBe(0);
+		expect(parseRetryAfter('45', now)).toBe(45_000);
+		expect(parseRetryAfter('99999', now)).toBe(3_600_000);
+		expect(parseRetryAfter(new Date(now + 90_000).toUTCString(), now)).toBe(90_000);
+		expect(parseRetryAfter(new Date(now - 10_000).toUTCString(), now)).toBe(0);
+	});
+
+	it('respects ttlSeconds and collapseKey in fcmMessage', () => {
+		const longTag = `w:FR:${'x'.repeat(80)}`;
+		const built = fcmMessage(TOKEN, { ...MESSAGE, tag: longTag, ttlSeconds: 300 }) as {
+			message: {
+				data: { tag: string };
+				android: { ttl: string; collapse_key: string; notification: { tag: string } };
+			};
+		};
+		expect(built.message.android.ttl).toBe('300s');
+		expect(built.message.android.collapse_key).toBe(collapseKey(longTag));
+		expect(built.message.android.collapse_key.length).toBeLessThanOrEqual(64);
+		expect(built.message.data.tag).toBe(longTag);
+		expect(built.message.android.notification.tag).toBe(longTag);
+	});
+});
+
+describe('sendFcmDetailed', () => {
+	it('classifies permanent token errors as gone', async () => {
+		useAccount();
+		fakeFetch(
+			Response.json(
+				{ error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } },
+				{ status: 404 }
+			),
+			new Response(null, { status: 410 }),
+			Response.json(
+				{ error: { status: 'PERMISSION_DENIED', details: [{ errorCode: 'SENDER_ID_MISMATCH' }] } },
+				{ status: 403 }
+			),
+			Response.json(
+				{
+					error: {
+						status: 'INVALID_ARGUMENT',
+						message: 'The registration token is not a valid FCM registration token',
+						details: [{ fieldViolations: [{ field: 'message.token', description: 'Invalid' }] }]
+					}
+				},
+				{ status: 400 }
+			)
+		);
+		expect(await sendFcmDetailed(TOKEN, MESSAGE)).toEqual({
+			disposition: 'gone',
+			status: 404,
+			retryAfterMs: null
+		});
+		expect(await sendFcmDetailed(TOKEN, MESSAGE)).toEqual({
+			disposition: 'gone',
+			status: 410,
+			retryAfterMs: null
+		});
+		expect(await sendFcmDetailed(TOKEN, MESSAGE)).toEqual({
+			disposition: 'gone',
+			status: 403,
+			retryAfterMs: null
+		});
+		expect(await sendFcmDetailed(TOKEN, MESSAGE)).toEqual({
+			disposition: 'gone',
+			status: 400,
+			retryAfterMs: null
+		});
+	});
+
+	it('classifies payload 400 INVALID_ARGUMENT as permanent without blaming the token', async () => {
+		useAccount();
+		fakeFetch(
+			Response.json({ error: { status: 'INVALID_ARGUMENT', message: 'Invalid TTL' } }, { status: 400 })
+		);
+		expect(await sendFcmDetailed(TOKEN, MESSAGE)).toEqual({
+			disposition: 'permanent',
+			status: 400,
+			retryAfterMs: null
+		});
+	});
+
+	it('classifies 429, 5xx, timeouts, network errors, 401, and THIRD_PARTY_AUTH_ERROR as transient with Retry-After', async () => {
+		useAccount();
+		fakeFetch(
+			new Response(null, { status: 429, headers: { 'retry-after': '45' } }),
+			new Response(null, { status: 503, headers: { 'retry-after': '12' } }),
+			new Response(null, { status: 500 }),
+			new Response(null, { status: 401 }),
+			Response.json(
+				{ error: { status: 'UNAUTHENTICATED', details: [{ errorCode: 'THIRD_PARTY_AUTH_ERROR' }] } },
+				{ status: 401 }
+			)
+		);
+		expect(await sendFcmDetailed(TOKEN, MESSAGE)).toEqual({
+			disposition: 'transient',
+			status: 429,
+			retryAfterMs: 45_000
+		});
+		expect(await sendFcmDetailed(TOKEN, MESSAGE)).toEqual({
+			disposition: 'transient',
+			status: 503,
+			retryAfterMs: 12_000
+		});
+		expect(await sendFcmDetailed(TOKEN, MESSAGE)).toEqual({
+			disposition: 'transient',
+			status: 500,
+			retryAfterMs: null
+		});
+		expect(await sendFcmDetailed(TOKEN, MESSAGE)).toEqual({
+			disposition: 'transient',
+			status: 'server',
+			retryAfterMs: null
+		});
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL) => {
+				if (String(url) === SA.tokenUri)
+					return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				throw new TypeError('fetch failed');
+			})
+		);
+		expect(await sendFcmDetailed(TOKEN, MESSAGE)).toEqual({
+			disposition: 'transient',
+			status: 'TypeError',
+			retryAfterMs: null
+		});
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL) => {
+				if (String(url) === SA.tokenUri)
+					return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+			})
+		);
+		expect(await sendFcmDetailed(TOKEN, MESSAGE)).toEqual({
+			disposition: 'transient',
+			status: 'TimeoutError',
+			retryAfterMs: null
+		});
 	});
 });

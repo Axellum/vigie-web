@@ -15,7 +15,7 @@ import {
 
 import type { Level } from '#lib/types.js';
 import type { Query, Sql } from './db';
-import { fcmEnabled, sendFcm } from './fcm';
+import { fcmEnabled, parseRetryAfter, sendFcmDetailed, type DeliveryResult } from './fcm';
 
 /** What a notification shows; the service worker draws it. */
 export interface PushMessage {
@@ -26,6 +26,8 @@ export interface PushMessage {
 	tag: string;
 	/** The alert's level, for the app's notification channel (a test has none). */
 	level?: Level;
+	/** Remaining lifetime in seconds until the alert expires (capped at 24h). */
+	ttlSeconds?: number;
 	/** For a place of the app without an account: its point (`lat,lon`, two decimals), so that the app opens its
 	 *  warnings when the notification is touched. */
 	place?: string;
@@ -158,6 +160,112 @@ export async function listDevices(
 	return rows.map(({ endpoint, ...r }) => ({ ...r, service: endpoint ? new URL(endpoint).hostname : null }));
 }
 
+function vapidSubject(): string {
+	// Who sends, for the push service: an https: or mailto: address (a site on plain http gives the project's).
+	const origin = ORIGIN?.startsWith('https://') ? ORIGIN : null;
+	return VIGIE_VAPID_SUBJECT || origin || 'https://github.com/Axellum/vigie-web';
+}
+
+export interface AccountDeliveryResult {
+	sentIds: string[];
+	goneIds: string[];
+	enabledTargetCount: number;
+	transient: boolean;
+	permanentFailure: boolean;
+	retryAfterMs: number | null;
+	lastError: string | null;
+}
+
+/**
+ * Delivers one notification to an account's remaining devices outside any PostgreSQL transaction,
+ * skipping `alreadySucceededIds`. Only permanent token errors delete subscriptions.
+ */
+export async function deliverToAccount(
+	sql: Sql,
+	userId: string,
+	message: PushMessage,
+	alreadySucceededIds: readonly string[] = []
+): Promise<AccountDeliveryResult> {
+	if (!pushEnabled()) {
+		return {
+			sentIds: [],
+			goneIds: [],
+			enabledTargetCount: 0,
+			transient: false,
+			permanentFailure: false,
+			retryAfterMs: null,
+			lastError: null
+		};
+	}
+	const subject = vapidSubject();
+	const rows = await sql<
+		{
+			id: string;
+			endpoint: string | null;
+			p256dh: string;
+			auth: string;
+			fcm_token: string | null;
+		}[]
+	>`
+		select id, endpoint, p256dh, auth, fcm_token from push_subscriptions
+		where user_id = ${userId}`;
+
+	const enabled = rows.filter(
+		(row) => (row.fcm_token && fcmEnabled()) || (!row.fcm_token && row.endpoint && webPushEnabled())
+	);
+	const doneSet = new Set(alreadySucceededIds);
+	const sentIds: string[] = [];
+	const goneIds: string[] = [];
+	let transient = false;
+	let permanentFailure = false;
+	let retryAfterMs: number | null = null;
+	let lastError: string | null = null;
+
+	for (const row of enabled) {
+		if (doneSet.has(row.id)) continue;
+		const res = row.fcm_token
+			? await sendFcmDetailed(row.fcm_token, message)
+			: await sendWebPushDetailed(row as WebRow, message, subject);
+
+		if (res.disposition === 'sent') {
+			sentIds.push(row.id);
+			continue;
+		}
+		if (res.disposition === 'gone') {
+			goneIds.push(row.id);
+			console.error(`push: a device of an account unsubscribed (${res.status})`);
+			continue;
+		}
+		if (res.disposition === 'transient') {
+			transient = true;
+			if (res.retryAfterMs !== null) {
+				retryAfterMs = retryAfterMs === null ? res.retryAfterMs : Math.max(retryAfterMs, res.retryAfterMs);
+			}
+		} else {
+			permanentFailure = true;
+		}
+		lastError ??= String(res.status);
+		console.error(`push: a device of an account failed (${res.status})`);
+	}
+
+	if (sentIds.length) {
+		await sql`update push_subscriptions set last_sent_at = now(), failures = 0 where id = any(${sentIds}::uuid[])`;
+	}
+	if (goneIds.length) {
+		await sql`delete from push_subscriptions where id = any(${goneIds}::uuid[])`;
+	}
+
+	return {
+		sentIds,
+		goneIds,
+		enabledTargetCount: enabled.length,
+		transient,
+		permanentFailure,
+		retryAfterMs,
+		lastError
+	};
+}
+
 /** Every device of an account, or one; null when push is off. A device whose kind is off is left out. */
 export async function sendToUser(
 	sql: Query,
@@ -166,10 +274,7 @@ export async function sendToUser(
 	device?: Device
 ): Promise<{ sent: number; failed: number } | null> {
 	if (!pushEnabled()) return null;
-	// Who sends, for the push service: an https: or mailto: address (a site on plain http gives the project's).
-	const origin = ORIGIN?.startsWith('https://') ? ORIGIN : null;
-
-	const subject = VIGIE_VAPID_SUBJECT || origin || 'https://github.com/Axellum/vigie-web';
+	const subject = vapidSubject();
 
 	const rows = await sql<
 		{
@@ -185,43 +290,42 @@ export async function sendToUser(
 	let sent = 0;
 	let failed = 0;
 	for (const row of rows) {
-		let status: number | string;
+		let res: DeliveryResult;
 		if (row.fcm_token) {
 			if (!fcmEnabled()) continue;
-			const result = await sendFcm(row.fcm_token, message);
-			// The server's own fault (no access token) does not count against the device.
-			if (result === 'server') {
-				failed++;
-				continue;
-			}
-			status = result === 'sent' ? 200 : result === 'gone' ? 404 : result;
+			res = await sendFcmDetailed(row.fcm_token, message);
 		} else if (row.endpoint && webPushEnabled()) {
-			status = await sendWebPush(row as WebRow, message, subject);
+			res = await sendWebPushDetailed(row as WebRow, message, subject);
 		} else continue;
-		if (typeof status === 'number' && status >= 200 && status < 300) {
+
+		if (res.disposition === 'sent') {
 			sent++;
 			await sql`update push_subscriptions set last_sent_at = now(), failures = 0 where id = ${row.id}`;
 			continue;
 		}
 		failed++;
-		// 404 and 410: the device unsubscribed; it is forgotten. Other errors count, and five in a row too.
-		if (status === 404 || status === 410) await sql`delete from push_subscriptions where id = ${row.id}`;
-		else {
-			const [after] = await sql<{ failures: number }[]>`
-				update push_subscriptions set failures = failures + 1 where id = ${row.id} returning failures`;
-			if ((after?.failures ?? 0) >= 5) await sql`delete from push_subscriptions where id = ${row.id}`;
-		}
-		console.error(`push: a device of an account failed (${status})`);
+		// Only permanent token errors (404 / 410 / UNREGISTERED / bad token) remove the subscription;
+		// transient errors (429 / 5xx / timeouts) and payload errors never blame or delete the device.
+		if (res.disposition === 'gone') await sql`delete from push_subscriptions where id = ${row.id}`;
+		console.error(`push: a device of an account failed (${res.status})`);
 	}
 	return { sent, failed };
 }
 
 type WebRow = { endpoint: string; p256dh: string; auth: string };
 
-/** One Web Push message: the push service's HTTP status, or the error's name. */
-async function sendWebPush(row: WebRow, message: PushMessage, subject: string): Promise<number | string> {
+/** One Web Push message, classified with Retry-After support. */
+export async function sendWebPushDetailed(
+	row: WebRow,
+	message: PushMessage,
+	subject = vapidSubject()
+): Promise<DeliveryResult> {
 	// The browser's message keeps its four fields; the level only chooses the app's channel.
 	const payload = { title: message.title, body: message.body, url: message.url, tag: message.tag };
+	const ttl =
+		message.ttlSeconds !== undefined
+			? Math.max(1, Math.min(24 * 3600, Math.floor(message.ttlSeconds)))
+			: 24 * 3600;
 	try {
 		// web-push encrypts and signs; the request itself is sent here, without following a redirect.
 		const request = webpush.generateRequestDetails(
@@ -234,7 +338,7 @@ async function sendWebPush(row: WebRow, message: PushMessage, subject: string): 
 					privateKey: VIGIE_VAPID_PRIVATE_KEY!
 				},
 				// An alert that waited a day on a phone that was off is no longer news.
-				TTL: 24 * 3600,
+				TTL: ttl,
 				urgency: 'high'
 			}
 		);
@@ -245,9 +349,19 @@ async function sendWebPush(row: WebRow, message: PushMessage, subject: string): 
 			redirect: 'manual',
 			signal: AbortSignal.timeout(15_000)
 		});
+		const retryAfterMs = parseRetryAfter(answer.headers.get('retry-after'));
 		await answer.body?.cancel();
-		return answer.status;
+		if (answer.status >= 200 && answer.status < 300) {
+			return { disposition: 'sent', status: answer.status, retryAfterMs: null };
+		}
+		if (answer.status === 404 || answer.status === 410) {
+			return { disposition: 'gone', status: answer.status, retryAfterMs: null };
+		}
+		if (answer.status === 408 || answer.status === 429 || answer.status >= 500) {
+			return { disposition: 'transient', status: answer.status, retryAfterMs };
+		}
+		return { disposition: 'permanent', status: answer.status, retryAfterMs: null };
 	} catch (err) {
-		return (err as Error).name;
+		return { disposition: 'transient', status: (err as Error).name, retryAfterMs: null };
 	}
 }

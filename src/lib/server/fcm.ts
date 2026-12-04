@@ -4,7 +4,7 @@
 //
 // Unlike Web Push, the message is not encrypted for the device: Google carries its title and body in clear, as
 // it does for the notifications of any Android app. The privacy page says so.
-import { createSign } from 'node:crypto';
+import { createHash, createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { VIGIE_FCM_SERVICE_ACCOUNT, VIGIE_FCM_BASE_URL } from '$app/env/private';
 import type { PushMessage } from './push';
@@ -103,8 +103,41 @@ async function accessToken(sa: ServiceAccount): Promise<string> {
 	return inFlight;
 }
 
+export type DeliveryDisposition = 'sent' | 'gone' | 'transient' | 'permanent';
+
+export interface DeliveryResult {
+	disposition: DeliveryDisposition;
+	status: number | string;
+	retryAfterMs: number | null;
+}
+
+const MAX_RETRY_AFTER_MS = 3_600_000;
+
+/** Parses an HTTP Retry-After header (integer seconds or HTTP-date), bounded to one hour. */
+export function parseRetryAfter(header: string | null, nowMs = Date.now()): number | null {
+	if (!header) return null;
+	const trimmed = header.trim();
+	if (!trimmed) return null;
+	if (/^\d+$/.test(trimmed)) return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, Number(trimmed) * 1000));
+	// Reject signed or decimal numeric strings (e.g. "-5") before Date.parse, which V8 parses as negative years.
+	if (/^[+-]?\d+(?:\.\d+)?$/.test(trimmed)) return null;
+	const ts = Date.parse(trimmed);
+	if (!Number.isFinite(ts)) return null;
+	return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, ts - nowMs));
+}
+
+/** Deterministic FCM collapse key (at most 64 chars), collision-resistant when tags share a long prefix. */
+export function collapseKey(tag: string): string {
+	if (tag.length <= 64) return tag;
+	return `${tag.slice(0, 51)}:${createHash('sha256').update(tag).digest('hex').slice(0, 12)}`;
+}
+
 /** The FCM message for one device: shown by Android itself when the app is closed, its page in `data`. */
 export function fcmMessage(token: string, message: PushMessage): Record<string, unknown> {
+	const ttl =
+		message.ttlSeconds !== undefined
+			? `${Math.max(1, Math.min(86_400, Math.floor(message.ttlSeconds)))}s`
+			: '86400s';
 	return {
 		message: {
 			token,
@@ -121,9 +154,9 @@ export function fcmMessage(token: string, message: PushMessage): Record<string, 
 			},
 			android: {
 				// An alert that waited a day on a phone that was off is no longer news (as for Web Push).
-				ttl: '86400s',
+				ttl,
 				priority: 'HIGH',
-				collapse_key: message.tag.slice(0, 64),
+				collapse_key: collapseKey(message.tag),
 				notification: {
 					tag: message.tag,
 					channel_id: message.level === 'RED' ? CHANNEL_RED : CHANNEL_OTHER
@@ -134,22 +167,21 @@ export function fcmMessage(token: string, message: PushMessage): Record<string, 
 }
 
 /**
- * Sends one message. The answer: 'sent'; 'gone' when FCM says the device no longer exists (it is then
- * forgotten); 'server' when the fault is this server's (no access token): the device is not blamed; else the
- * HTTP status or the error's name.
+ * Sends one FCM message and classifies the outcome:
+ * - 'sent': accepted by FCM.
+ * - 'gone': the registration token is invalid or unregistered (device may be removed).
+ * - 'transient': 429, 5xx, 408, network/timeout error, or server auth/config fault (retry; keep device).
+ * - 'permanent': invalid message payload (do not retry; keep device).
  */
-export async function sendFcm(
-	token: string,
-	message: PushMessage
-): Promise<'sent' | 'gone' | 'server' | number | string> {
+export async function sendFcmDetailed(token: string, message: PushMessage): Promise<DeliveryResult> {
 	const sa = serviceAccount();
-	if (!sa) return 'server';
+	if (!sa) return { disposition: 'transient', status: 'server', retryAfterMs: null };
 	let bearer: string;
 	try {
 		bearer = await accessToken(sa);
 	} catch (err) {
 		console.error(`fcm: no access token (${(err as Error).message})`);
-		return 'server';
+		return { disposition: 'transient', status: 'server', retryAfterMs: null };
 	}
 	const base = VIGIE_FCM_BASE_URL || 'https://fcm.googleapis.com';
 	try {
@@ -162,25 +194,74 @@ export async function sendFcm(
 		});
 		if (answer.ok) {
 			await answer.body?.cancel();
-			return 'sent';
+			return { disposition: 'sent', status: 200, retryAfterMs: null };
 		}
 
+		const retryAfterMs = parseRetryAfter(answer.headers.get('retry-after'));
 		const detail = (await answer.json().catch(() => null)) as {
-			error?: { status?: string; details?: { errorCode?: string }[] };
+			error?: {
+				status?: string;
+				message?: string;
+				details?: { errorCode?: string; fieldViolations?: { field?: string; description?: string }[] }[];
+			};
 		} | null;
 
 		const codes = [detail?.error?.status, ...(detail?.error?.details ?? []).map((d) => d.errorCode)];
+		const fields = (detail?.error?.details ?? [])
+			.flatMap((d) => d.fieldViolations ?? [])
+			.map((v) => v.field ?? '');
+		const errMsg = detail?.error?.message ?? '';
 
-		if (answer.status === 404 || codes.includes('UNREGISTERED')) return 'gone';
 		// A refused access token is this server's fault: the next send asks for another one.
 		if (answer.status === 401) {
 			cached = null;
-			return 'server';
+			return { disposition: 'transient', status: 'server', retryAfterMs };
 		}
-		return answer.status;
+		if (
+			answer.status === 404 ||
+			answer.status === 410 ||
+			codes.includes('UNREGISTERED') ||
+			codes.includes('SENDER_ID_MISMATCH')
+		) {
+			return { disposition: 'gone', status: answer.status, retryAfterMs: null };
+		}
+		if (answer.status === 400 || codes.includes('INVALID_ARGUMENT')) {
+			const isBadToken =
+				fields.some((f) => f === 'message.token' || f === 'token') || /registration token/i.test(errMsg);
+			if (isBadToken) return { disposition: 'gone', status: answer.status, retryAfterMs: null };
+			return { disposition: 'permanent', status: answer.status, retryAfterMs: null };
+		}
+		if (codes.includes('THIRD_PARTY_AUTH_ERROR')) {
+			return { disposition: 'transient', status: 'server', retryAfterMs };
+		}
+		if (
+			answer.status === 429 ||
+			answer.status === 408 ||
+			answer.status >= 500 ||
+			codes.some((c) => c === 'QUOTA_EXCEEDED' || c === 'UNAVAILABLE' || c === 'INTERNAL')
+		) {
+			return { disposition: 'transient', status: answer.status, retryAfterMs };
+		}
+		return { disposition: 'permanent', status: answer.status, retryAfterMs: null };
 	} catch (err) {
-		return (err as Error).name;
+		return { disposition: 'transient', status: (err as Error).name, retryAfterMs: null };
 	}
+}
+
+/**
+ * Sends one message. The answer: 'sent'; 'gone' when FCM says the device no longer exists (it is then
+ * forgotten); 'server' when the fault is this server's (no access token): the device is not blamed; else the
+ * HTTP status or the error's name.
+ */
+export async function sendFcm(
+	token: string,
+	message: PushMessage
+): Promise<'sent' | 'gone' | 'server' | number | string> {
+	const result = await sendFcmDetailed(token, message);
+	if (result.disposition === 'sent') return 'sent';
+	if (result.disposition === 'gone') return 'gone';
+	if (result.status === 'server') return 'server';
+	return result.status;
 }
 
 /** For the tests: forgets the service account and the access token. */

@@ -16,7 +16,7 @@ import type { Level } from '#lib/types.js';
 import { ALERT_KINDS, MAX_ZONES, MIN_LEVELS, ZONE_RADII_KM } from '#lib/zones.js';
 import { digest, newSecret } from './accounts';
 import type { Query, Sql } from './db';
-import { fcmEnabled, isFcmToken, sendFcm } from './fcm';
+import { fcmEnabled, isFcmToken, sendFcmDetailed, type DeliveryResult } from './fcm';
 import type { PushMessage } from './push';
 import { AddressLimits } from './signup';
 
@@ -232,9 +232,32 @@ export async function listAppPlaces(sql: Query, deviceId: string): Promise<AppPl
 }
 
 /**
- * One notification to a device; null when FCM is off. The same rules as the devices of an account (push.ts): a
- * token FCM no longer knows is forgotten with its places, five failures in a row too; the server's own fault does
- * not count.
+ * Delivers one notification to an app device outside any PostgreSQL transaction.
+ * Only permanent token errors (`disposition === 'gone'`) remove the device; transient and payload errors keep it.
+ */
+export async function deliverToAppDevice(
+	sql: Sql,
+	deviceId: string,
+	message: PushMessage
+): Promise<DeliveryResult | null> {
+	if (!fcmEnabled()) return null;
+	const [row] = await sql<{ fcm_token: string }[]>`select fcm_token from app_devices where id = ${deviceId}`;
+	if (!row) return null;
+	const result = await sendFcmDetailed(row.fcm_token, message);
+	if (result.disposition === 'sent') {
+		await sql`update app_devices set last_sent_at = now(), failures = 0 where id = ${deviceId}`;
+	} else if (result.disposition === 'gone') {
+		await sql`delete from app_devices where id = ${deviceId}`;
+		console.error(`push: a device of the app was removed (${result.status})`);
+	} else {
+		console.error(`push: a device of the app failed (${result.status})`);
+	}
+	return result;
+}
+
+/**
+ * One notification to a device; null when FCM is off. A token FCM no longer knows is forgotten with its
+ * places; transient errors (429, 5xx, timeouts, server auth) and payload errors never blame or delete it.
  */
 export async function sendToDevice(
 	sql: Query,
@@ -244,17 +267,12 @@ export async function sendToDevice(
 	if (!fcmEnabled()) return null;
 	const [row] = await sql<{ fcm_token: string }[]>`select fcm_token from app_devices where id = ${deviceId}`;
 	if (!row) return { sent: 0, failed: 0 };
-	const result = await sendFcm(row.fcm_token, message);
-	if (result === 'sent') {
+	const result = await sendFcmDetailed(row.fcm_token, message);
+	if (result.disposition === 'sent') {
 		await sql`update app_devices set last_sent_at = now(), failures = 0 where id = ${deviceId}`;
 		return { sent: 1, failed: 0 };
 	}
-	if (result === 'gone') await sql`delete from app_devices where id = ${deviceId}`;
-	else if (result !== 'server') {
-		const [after] = await sql<{ failures: number }[]>`
-			update app_devices set failures = failures + 1 where id = ${deviceId} returning failures`;
-		if ((after?.failures ?? 0) >= 5) await sql`delete from app_devices where id = ${deviceId}`;
-	}
-	console.error(`push: a device of the app failed (${result})`);
+	if (result.disposition === 'gone') await sql`delete from app_devices where id = ${deviceId}`;
+	console.error(`push: a device of the app failed (${result.status})`);
 	return { sent: 0, failed: 1 };
 }

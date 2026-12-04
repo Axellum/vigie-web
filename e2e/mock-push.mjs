@@ -12,6 +12,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
 const port = Number(process.env.MOCK_PUSH_PORT || 18282);
 const received = [];
+const flakyAttempts = new Map();
 
 const GOOGLE = `http://127.0.0.1:${port}/google`;
 const GOOGLE_SECRET = 'e2e-secret';
@@ -132,6 +133,15 @@ createServer((req, res) => {
 				res.writeHead(404, { 'content-type': 'application/json' });
 				res.end(JSON.stringify({ error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } }));
 				return;
+			}
+			if (token.includes('flaky503-')) {
+				const hits = (flakyAttempts.get(token) ?? 0) + 1;
+				flakyAttempts.set(token, hits);
+				if (hits === 1) {
+					res.writeHead(503, { 'retry-after': '1' });
+					res.end();
+					return;
+				}
 			}
 			received.push({ path: `/fcm/${token}`, headers: req.headers, body: body.toString('base64') });
 			res.writeHead(200, { 'content-type': 'application/json' });
