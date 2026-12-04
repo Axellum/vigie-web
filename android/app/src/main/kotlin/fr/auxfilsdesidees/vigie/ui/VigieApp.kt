@@ -255,7 +255,7 @@ private fun HomePager(app: AppState, viewModel: HomeViewModel, nearby: NearbyVie
         // The card of a journey, on the Accueil of « Ici » only (sketch B of the voyage plan).
         val travel = app.choices.travel
         val journey: (@Composable () -> Unit)? =
-          if (f.place.here && travel.card != TravelCard.NONE && tab == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel) }) else null
+          if (f.place.here && travel.card != TravelCard.NONE && tab == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel, hasError = it.error != null) }) else null
         // The warnings open for the place shown: its page is the current place once settled, select it anyway.
         HomeTab(it, f, Dots(page, places.size), tab, onTab, onSettings, journey) {
           viewModel.select(page)
@@ -410,7 +410,7 @@ private fun CardHead(
             PageDots(dots.page, dots.count, Modifier.semantics { contentDescription = label })
           }
         }
-        if (!read.ownLine) {
+        if (!read.ownLine && read.text.isNotEmpty()) {
           Spacer(Modifier.width(8.dp))
           Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
@@ -438,7 +438,7 @@ private fun CardHead(
         }
       }
       // A read kept on the phone says how old it is: « Données d'hier 18 h 05 · Pas de réponse du serveur… », on its own line.
-      if (read.ownLine) Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium)
+      if (read.ownLine && read.text.isNotEmpty()) Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium)
       // The Accueil in France has the clock of the place and its date over the tabs, as the card's home page (clockTop).
       if (clock) HomeClock(p.utcOffsetS)
       val showBanner =
@@ -508,16 +508,19 @@ internal class ReadNote(val text: String, val color: Color, val ownLine: Boolean
 @Composable
 internal fun readNote(state: HomeState.Ready, wallNowUtc: Long = rememberWallNowUtc()): ReadNote {
   val p = state.snapshot.point
+  val hasTime = p.serverUtc > 0L
   val now = Vigil.effectiveNowUtc(wallNowUtc, p.serverUtc, state.snapshot.fetchedAtUtc)
-  val readTime = Words.readTime(p.serverUtc, now, p.utcOffsetS)
-  val old = p.serverUtc > 0 && now - p.serverUtc >= Words.OLD_READ_S
+  val readTime = if (hasTime) Words.readTime(p.serverUtc, now, p.utcOffsetS) else null
+  val old = hasTime && now - p.serverUtc >= Words.OLD_READ_S
   return when {
-    state.error != null -> ReadNote(stringResource(R.string.old_data, readTime, state.error), VigieColors.Warning, true)
-    state.refreshing && old -> ReadNote(stringResource(R.string.old_data_refreshing, readTime), VigieColors.Text3, true)
-    state.refreshing && p.serverUtc > 0 ->
+    state.error != null && readTime != null -> ReadNote(stringResource(R.string.old_data, readTime, state.error), VigieColors.Warning, true)
+    state.error != null -> ReadNote(state.error, VigieColors.Warning, true)
+    state.refreshing && old && readTime != null -> ReadNote(stringResource(R.string.old_data_refreshing, readTime), VigieColors.Text3, true)
+    state.refreshing && hasTime ->
       ReadNote(stringResource(R.string.read_at_refreshing, Words.clock(p.serverUtc, p.utcOffsetS)), VigieColors.Text3, true)
     state.refreshing -> ReadNote(stringResource(R.string.refreshing), VigieColors.Text3, false)
-    else -> ReadNote(stringResource(R.string.read_at, Words.clock(p.serverUtc, p.utcOffsetS)), VigieColors.Text3, false)
+    hasTime -> ReadNote(stringResource(R.string.read_at, Words.clock(p.serverUtc, p.utcOffsetS)), VigieColors.Text3, false)
+    else -> ReadNote("", VigieColors.Text3, false)
   }
 }
 
@@ -552,7 +555,8 @@ private fun HomeTab(
   val p = snap.point
   val now = rememberWallNowUtc()
   val vigilNow = Vigil.effectiveNowUtc(now, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
-  val vigil = Vigil.view(snap.vigilances, vigilNow)
+  val stale = Vigil.isStale(snap, vigilNow, state.error != null)
+  val vigilReport = Vigil.report(snap.vigilances, vigilNow, stale)
   val hasDetails = DetailsBoard.available(p, now)
   val openRain = LocalOpenRain.current
   // The alert switched on: « Prévenu · 15 min »; off or none: « Me prévenir ».
@@ -567,7 +571,8 @@ private fun HomeTab(
     else HomeBoardView(p, now, onRain = if (hasDetails) ({ onTab(Tab.Details) }) else null, rainAlert = pill)
   }
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
-  if (vigil.live.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(vigil.live)))
+  val shownVigils = Vigil.credited(vigilReport)
+  if (shownVigils.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(shownVigils)))
 }
 
 /**

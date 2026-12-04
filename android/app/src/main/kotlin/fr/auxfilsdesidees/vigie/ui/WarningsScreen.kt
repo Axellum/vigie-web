@@ -221,9 +221,13 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     val ref = Vigil.referenceServerUtc(snap)
     val readTime = if (ref > 0L) Words.readTime(ref, now, off) else null
     val read = readNote(state, wallNowUtc)
-    if (snap.point.serverUtc > 0 || state.refreshing || state.error != null) {
+    if (read.text.isNotEmpty() || (state.error != null && !state.refreshing)) {
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+        if (read.text.isNotEmpty()) {
+          Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+        } else {
+          Spacer(Modifier.weight(1f))
+        }
         if (state.error != null && !state.refreshing) {
           TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
         }
@@ -239,7 +243,10 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
         val note = if (readTime != null) stringResource(R.string.vigil_expired_unknown, readTime) else stringResource(R.string.vigil_unknown_short)
         StatusLine(R.drawable.ic_warning, VigieColors.Text3, note)
       }
-      Vigil.Status.StatusUnknown,
+      Vigil.Status.StatusUnknown -> {
+        val note = if (readTime != null) stringResource(R.string.vigil_stale_unknown, readTime) else stringResource(R.string.vigil_unknown_short)
+        StatusLine(R.drawable.ic_warning, VigieColors.Text3, note)
+      }
       Vigil.Status.None,
       Vigil.Status.NoSource,
       Vigil.Status.Unread -> WarningBanner(report, now, off, readTime) {}
@@ -248,7 +255,7 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     if (report.status == Vigil.Status.ExpiredUnknown) {
       report.expired.forEach { WarningCard(it, now, off, expired = true) }
     }
-    val shown = if (view.live.isNotEmpty()) view.live else if (report.status == Vigil.Status.ExpiredUnknown) report.expired else emptyList()
+    val shown = Vigil.credited(report)
     if (shown.isNotEmpty()) {
       // One short French line, as the Home Assistant card writes it; the issuers' own credits (in English, with the date of
       // their last update) stay one touch away, word for word.

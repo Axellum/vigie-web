@@ -86,7 +86,9 @@ internal fun HoursTab(state: HomeState.Ready, followsSpots: Boolean) {
   val c = cursor.coerceIn(0, Frise.HOURS - 1)
   val wallNowUtc = rememberWallNowUtc()
   val vigilNow = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
-  val vigil = remember(snap, vigilNow) { Vigil.view(snap.vigilances, vigilNow) }
+  val stale = Vigil.isStale(snap, vigilNow, state.error != null)
+  val report = remember(snap, vigilNow, stale) { Vigil.report(snap.vigilances, vigilNow, stale) }
+  val vigil = report.view
 
   // The place and the time of the read are in the head of the card above (VigieApp); the sky now closes the row of days.
   Row(verticalAlignment = Alignment.CenterVertically) {
@@ -100,7 +102,7 @@ internal fun HoursTab(state: HomeState.Ready, followsSpots: Boolean) {
   daySentence(p, starts, d)?.let { Text(it, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge) }
   // No spot followed at the place: the rows of the sea (tide, coast, activities) would only say « non lue », so they go.
   val seaRows = spot != null || followsSpots
-  FriseCard(hours, c, today = d == 0, spot = spot, seaRows = seaRows, vigil = vigil, offsetS = off) { cursor = it }
+  FriseCard(hours, c, today = d == 0, spot = spot, seaRows = seaRows, report = report, offsetS = off) { cursor = it }
   Readout(hours[c], spot, seaRows, Vigil.at(vigil.live, hours[c].timeUtc), now, off)
   when {
     spot != null -> Mention(stringResource(R.string.hours_drag, spot.name))
@@ -163,6 +165,8 @@ private class FriseWords(
   val vigilNoSource: String,
   val vigilNotHere: String,
   val vigilUntimed: String,
+  val vigilUnknown: String,
+  val vigilExpiredUnknown: String,
 )
 
 // The frise's geometry, in dp, from the prototype (a card of 446 dp; label column of 62 dp; rows at fixed heights).
@@ -194,7 +198,7 @@ private fun FriseCard(
   today: Boolean,
   spot: SpotHours?,
   seaRows: Boolean,
-  vigil: Vigil.View,
+  report: Vigil.Report,
   offsetS: Int,
   onCursor: (Int) -> Unit,
 ) {
@@ -203,7 +207,7 @@ private fun FriseCard(
   val shift = if (hasWeather) 0f else NO_WEATHER_BLOCK - WEATHER_BLOCK
   val sea = if (seaRows) 0f else -SEA_BLOCK
   val t0 = hours.first().timeUtc
-  val lanes = remember(vigil, t0) { Vigil.lanes(vigil.live, t0, t0 + Frise.HOURS * 3600L) }
+  val lanes = remember(report, t0) { Vigil.lanes(report.view.live, t0, t0 + Frise.HOURS * 3600L) }
   // The rows under the warnings move down by as many lanes as there are warnings to draw.
   val vb = vigilBlock(lanes.size)
   val measurer = rememberTextMeasurer()
@@ -227,6 +231,8 @@ private fun FriseCard(
       vigilNoSource = stringResource(R.string.frise_vigil_nosource),
       vigilNotHere = stringResource(R.string.frise_vigil_not_here),
       vigilUntimed = stringResource(R.string.frise_vigil_untimed),
+      vigilUnknown = stringResource(R.string.frise_vigil_unknown),
+      vigilExpiredUnknown = stringResource(R.string.frise_vigil_expired_unknown),
     )
   val description = stringResource(R.string.frise_description)
   val update by rememberUpdatedState(onCursor)
@@ -245,7 +251,7 @@ private fun FriseCard(
         }
       }
   ) {
-    drawFrise(hours, cursor, today, spot, seaRows, vigil, lanes, offsetS, hasWeather, shift, vb, sea, measurer, words)
+    drawFrise(hours, cursor, today, spot, seaRows, report, lanes, offsetS, hasWeather, shift, vb, sea, measurer, words)
   }
 }
 
@@ -282,7 +288,7 @@ private fun DrawScope.drawFrise(
   today: Boolean,
   spot: SpotHours?,
   seaRows: Boolean,
-  vigil: Vigil.View,
+  report: Vigil.Report,
   lanes: List<Vigil.Lane>,
   offsetS: Int,
   hasWeather: Boolean,
@@ -458,16 +464,20 @@ private fun DrawScope.drawFrise(
       text(measurer, "+${lanes.size - VIGIL_LANES}", 12 * k, yv(VIGIL_TOP + 14f + VIGIL_LANE * (VIGIL_LANES - 1)), VigieColors.Text3)
     }
   } else {
-    val untimed = Vigil.untimed(vigil.live)
-    val line =
-      when (vigil.state) {
-        Vigil.State.Unread -> w.vigilUnread
-        Vigil.State.NoSource -> w.vigilNoSource
-        Vigil.State.None -> w.noAlert
-        Vigil.State.Warnings ->
-          if (untimed.isNotEmpty()) String.format(w.vigilUntimed, untimed.map(Vigil::label).distinct().joinToString(", ")) else w.vigilNotHere
+    val untimed = Vigil.untimed(report.view.live)
+    val (line, lineColor) =
+      when (report.status) {
+        Vigil.Status.Unread -> w.vigilUnread to VigieColors.Text3
+        Vigil.Status.NoSource -> w.vigilNoSource to VigieColors.Text3
+        Vigil.Status.None -> w.noAlert to VigieColors.Text3
+        Vigil.Status.Warnings ->
+          (if (untimed.isNotEmpty()) String.format(w.vigilUntimed, untimed.map(Vigil::label).distinct().joinToString(", ")) else w.vigilNotHere) to VigieColors.Text3
+        Vigil.Status.LastKnownWarnings ->
+          (if (untimed.isNotEmpty()) String.format(w.vigilUntimed, untimed.map(Vigil::label).distinct().joinToString(", ")) else w.vigilUnknown) to VigieColors.Warning
+        Vigil.Status.ExpiredUnknown -> w.vigilExpiredUnknown to VigieColors.Text3
+        Vigil.Status.StatusUnknown -> w.vigilUnknown to VigieColors.Text3
       }
-    text(measurer, line, lineX, yv(VIGIL_TOP + 14f), VigieColors.Text3)
+    text(measurer, line, lineX, yv(VIGIL_TOP + 14f), lineColor)
   }
 
   if (seaRows) drawSeaRows(hours, step, spot, offsetS, gx, gw, t0, t1, lineX, xc, { xT(it) }, { yb(it) }, measurer, w)

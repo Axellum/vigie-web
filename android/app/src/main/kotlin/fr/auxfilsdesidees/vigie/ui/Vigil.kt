@@ -34,7 +34,7 @@ object Vigil {
   /** Freshness-aware warning report combining [view] with [status] and any [expired] items from the cached read. */
   data class Report(val view: View, val status: Status, val expired: List<Vigilance>)
 
-  private const val SKEW_TOLERANCE_S = 120L
+  private const val SKEW_TOLERANCE_S = 600L
 
   /**
    * Computes a reliable current UTC time in seconds from [wallNowUtc], [serverUtc], and optional [fetchedAtUtc].
@@ -123,6 +123,14 @@ object Vigil {
     val ended = expired(v, nowUtc)
     return if (ended.isNotEmpty()) Report(view, Status.ExpiredUnknown, ended) else Report(view, Status.StatusUnknown, emptyList())
   }
+
+  /** Warnings whose issuers should be credited in the UI (live warnings, or expired ones under [Status.ExpiredUnknown]). */
+  fun credited(report: Report): List<Vigilance> =
+    when {
+      report.view.live.isNotEmpty() -> report.view.live
+      report.status == Status.ExpiredUnknown -> report.expired
+      else -> emptyList()
+    }
 
   private val PHENOMENA =
     mapOf(

@@ -115,15 +115,23 @@ class VigilTest {
   }
 
   @Test
-  fun `effectiveNowUtc handles normal, lagging, skewed, and legacy clocks`() {
+  fun `effectiveNowUtc handles normal, cached, lagging, skewed, and legacy clocks`() {
     assertEquals(now + 600, Vigil.effectiveNowUtc(now + 600, now, now))
     assertEquals(now, Vigil.effectiveNowUtc(now - 30, now, now - 30))
     assertEquals(now + 600, Vigil.effectiveNowUtc(now + 600, now, null))
     assertEquals(now + 50, Vigil.effectiveNowUtc(now + 50, 0L, null))
-    // Device clock skewed 2h behind server: 45 min elapsed on device -> serverUtc + 45 min.
+    // Normal /v1/point HTTP cache hit (max-age=450 <= 600s tolerance): must NOT subtract 450s as clock skew.
+    val cachedFetched = now + 450
+    assertEquals(now + 1950, Vigil.effectiveNowUtc(now + 1950, now, cachedFetched))
+    val pointOnly = PointNow(now, off, null, null, null, null, null, null, null, null, null, emptyList())
+    val cachedSnap = Snapshot(Place("Test", 48.0, -3.0), pointOnly, emptyList(), spotsStale = false, vigilances = null, fetchedAtUtc = cachedFetched)
+    val effAt1950 = Vigil.effectiveNowUtc(now + 1950, Vigil.referenceServerUtc(cachedSnap), cachedSnap.fetchedAtUtc)
+    assertEquals(now + 1950, effAt1950)
+    assertEquals(true, Vigil.isStale(cachedSnap, effAt1950, hasError = false))
+    // True device skew (> 600s): 601s ahead and 2h behind/ahead still adjust elapsed time from serverUtc.
+    assertEquals(now + 300, Vigil.effectiveNowUtc(now + 601 + 300, now, now + 601))
     val skewedFetched = now - 7200
     assertEquals(now + 2700, Vigil.effectiveNowUtc(skewedFetched + 2700, now, skewedFetched))
-    // Device clock skewed 2h ahead of server: 30 min elapsed on device -> serverUtc + 30 min.
     val aheadFetched = now + 7200
     assertEquals(now + 1800, Vigil.effectiveNowUtc(aheadFetched + 1800, now, aheadFetched))
   }
@@ -147,6 +155,11 @@ class VigilTest {
     assertEquals(Vigil.Status.NoSource, Vigil.report(fixture("vigilances_rabat.json"), now, stale = true).status)
     assertEquals(Vigil.Status.Unread, Vigil.report(null, now, stale = true).status)
     assertEquals(Vigil.Status.Unread, Vigil.report(Vigilances(true, true, emptyList(), null), now, stale = true).status)
+
+    assertEquals(emptyList<Vigilance>(), Vigil.credited(Vigil.report(emptyCovered, now, stale = true)))
+    assertEquals(listOf("ORANGE", "YELLOW"), Vigil.credited(expiredReport).map { it.level })
+    assertEquals(listOf("ORANGE"), Vigil.credited(Vigil.report(live, now, stale = true)).map { it.level })
+    assertEquals(listOf("ORANGE"), Vigil.credited(Vigil.report(live, now, stale = false)).map { it.level })
   }
 
   @Test

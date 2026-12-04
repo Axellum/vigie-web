@@ -107,6 +107,15 @@ class WelcomeTest {
     assertNull(Welcome.vigil(Vigil.view(null, now)))
     val two = Vigilances(true, false, listOf(warning("YELLOW", "rain"), warning("YELLOW", "thunderstorm")), null)
     assertEquals("Vigilance jaune : Pluie, Orages", Welcome.vigil(Vigil.view(two, now)))
+
+    // Freshness-aware report overloads never return green "rien à signaler" when stale or expired.
+    assertEquals("Vigilance : rien à signaler", Welcome.vigil(Vigil.report(Vigilances(true, false, emptyList(), null), now, stale = false)))
+    assertEquals("Vigilances : état actuel inconnu", Welcome.vigil(Vigil.report(Vigilances(true, false, emptyList(), null), now, stale = true)))
+    val ended = Vigilances(true, false, listOf(warning("ORANGE", "wind").copy(endUtc = now - 60)), null)
+    assertEquals("Vigilances : état actuel inconnu (dernière connue expirée)", Welcome.vigil(Vigil.report(ended, now, stale = true)))
+    assertEquals("Dernière vigilance connue · Vigilance jaune : Pluie, Orages", Welcome.vigil(Vigil.report(two, now, stale = true)))
+    assertEquals("Pas de vigilance officielle ici", Welcome.vigil(Vigil.report(Vigilances(false, false, emptyList(), null), now, stale = true)))
+    assertNull(Welcome.vigil(Vigil.report(null, now, stale = true)))
   }
 
   private fun beach(km: Double) = NearBeach("b$km", "Plage", 0.0, 0.0, true, km)

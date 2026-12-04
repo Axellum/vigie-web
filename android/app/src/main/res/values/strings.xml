@@ -36,6 +36,8 @@
     <string name="frise_vigil_nosource">pas de source officielle ici</string>
     <string name="frise_vigil_not_here">aucune sur ces heures</string>
     <string name="frise_vigil_untimed">%1$s, sans heure</string>
+    <string name="frise_vigil_unknown">état actuel inconnu</string>
+    <string name="frise_vigil_expired_unknown">expirée · état actuel inconnu</string>
     <!-- Official warnings: the words of the site's widget (vigie-web src/lib/widget/text.ts), so the family says the same. -->
     <string name="vigil_none">Aucune vigilance en cours</string>
     <string name="vigil_nosource">Pas de vigilance officielle lue ici</string>
