@@ -42,7 +42,11 @@ async function completion(text: string): Promise<Answer> {
 	const key = fold(text);
 	const now = Date.now();
 	const hit = kept.get(key);
-	if (hit && now - hit.at < hit.ttl) return hit.answer;
+	if (hit && now - hit.at < hit.ttl) {
+		kept.delete(key);
+		kept.set(key, hit);
+		return hit.answer;
+	}
 	let pending = asking.get(key);
 	if (!pending) {
 		pending = ask(url, text)
@@ -55,6 +59,7 @@ async function completion(text: string): Promise<Answer> {
 }
 
 function remember(key: string, answer: Answer, ttl: number): Answer {
+	kept.delete(key);
 	if (kept.size >= MAX_KEPT) kept.delete(kept.keys().next().value as string);
 	kept.set(key, { at: Date.now(), ttl, answer });
 	return answer;

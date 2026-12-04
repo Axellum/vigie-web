@@ -2,7 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { asLang, t } from '#lib/i18n.js';
 import { parseTitle } from '#lib/pageConfig.js';
 import { sessionUser } from '#lib/server/accounts.js';
-import { SlidingBudget } from '#lib/server/budget.js';
+import { BoundedBudgetMap } from '#lib/server/budget.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
 import { createLink, LinkError, listLinks, MAX_LINKS, revokeLink } from '#lib/server/pageLinks.js';
 import { claimPairing, PairingError } from '#lib/server/tvPairing.js';
@@ -18,19 +18,9 @@ import type { Actions, PageServerLoad } from './$types';
 // A private page: it is made for one account, so no shared cache and not the service worker's either.
 const PRIVATE = { 'cache-control': 'private, no-store' };
 
-const pairAttemptBudgets = new Map<string, SlidingBudget>();
+const pairAttemptBudgets = new BoundedBudgetMap(10, 10 * 60_000, Date.now, 5_000);
 function allowPairAttempt(userId: string): boolean {
-	if (pairAttemptBudgets.size > 5000) {
-		for (const [k, b] of pairAttemptBudgets) {
-			if (b.used() === 0) pairAttemptBudgets.delete(k);
-		}
-	}
-	let budget = pairAttemptBudgets.get(userId);
-	if (!budget) {
-		budget = new SlidingBudget(10, 10 * 60_000);
-		pairAttemptBudgets.set(userId, budget);
-	}
-	return budget.take();
+	return pairAttemptBudgets.take(userId);
 }
 
 export const load: PageServerLoad = async ({ cookies, url, setHeaders, locals }) => {

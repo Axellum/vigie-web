@@ -33,3 +33,99 @@ export class SlidingBudget {
 		return this.times.length;
 	}
 }
+
+export const DEFAULT_MAX_BUDGET_KEYS = 10_000;
+const PRUNE_BATCH = 4;
+
+interface BudgetNode {
+	key: string;
+	budget: SlidingBudget;
+	prev: BudgetNode | null;
+	next: BudgetNode | null;
+}
+
+/**
+ * Bounded per-key sliding budget map backed by a Map + intrusive doubly-linked list for true O(1) LRU promotion
+ * without V8 MapIterator tombstone scans, bounded expired-head pruning, and a hard entry ceiling.
+ */
+export class BoundedBudgetMap {
+	private readonly entries = new Map<string, BudgetNode>();
+	private head: BudgetNode | null = null;
+	private tail: BudgetNode | null = null;
+	private readonly maxEntries: number;
+
+	constructor(
+		private readonly limit: number,
+		private readonly windowMs = 86_400_000,
+		private readonly now: () => number = Date.now,
+		maxEntries = DEFAULT_MAX_BUDGET_KEYS
+	) {
+		this.maxEntries = Number.isFinite(maxEntries)
+			? Math.max(1, Math.floor(maxEntries))
+			: DEFAULT_MAX_BUDGET_KEYS;
+	}
+
+	get size(): number {
+		return this.entries.size;
+	}
+
+	private append(node: BudgetNode): void {
+		node.prev = this.tail;
+		node.next = null;
+		if (this.tail !== null) this.tail.next = node;
+		else this.head = node;
+		this.tail = node;
+	}
+
+	private unlink(node: BudgetNode): void {
+		if (node.prev !== null) node.prev.next = node.next;
+		else this.head = node.next;
+		if (node.next !== null) node.next.prev = node.prev;
+		else this.tail = node.prev;
+		node.prev = null;
+		node.next = null;
+	}
+
+	private touch(node: BudgetNode): void {
+		if (node === this.tail) return;
+		this.unlink(node);
+		this.append(node);
+	}
+
+	private remove(node: BudgetNode): void {
+		this.unlink(node);
+		this.entries.delete(node.key);
+	}
+
+	get(key: string, limit = this.limit): SlidingBudget {
+		const existing = this.entries.get(key);
+		if (existing) {
+			this.touch(existing);
+			return existing.budget;
+		}
+		let checked = 0;
+		let cur = this.head;
+		while (cur !== null && checked < PRUNE_BATCH) {
+			const next = cur.next;
+			checked++;
+			if (cur.budget.used() === 0) this.remove(cur);
+			cur = next;
+		}
+		while (this.entries.size >= this.maxEntries && this.head !== null) {
+			this.remove(this.head);
+		}
+		const node: BudgetNode = {
+			key,
+			budget: new SlidingBudget(limit, this.windowMs, this.now),
+			prev: null,
+			next: null
+		};
+		this.append(node);
+		this.entries.set(key, node);
+		return node.budget;
+	}
+
+	take(key: string): boolean {
+		return this.get(key).take();
+	}
+}

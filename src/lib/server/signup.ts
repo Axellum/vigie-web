@@ -6,7 +6,7 @@
 // configuration of their own.
 import type { TransactionSql } from 'postgres';
 import { addressKey } from './addressKey';
-import { SlidingBudget } from './budget';
+import { BoundedBudgetMap, DEFAULT_MAX_BUDGET_KEYS } from './budget';
 import type { Query } from './db';
 
 export type SignupMode = 'open' | 'invitation';
@@ -68,26 +68,24 @@ export async function claimSignup(tx: TransactionSql, config: SignupConfig): Pro
  * limit): enough to stop a script, not to know who anyone is. The addresses are forgotten with the window.
  */
 export class AddressLimits {
-	private readonly byAddress = new Map<string, SlidingBudget>();
+	private readonly budgets: BoundedBudgetMap;
 
 	constructor(
-		private readonly limit: number,
-		private readonly windowMs: number,
-		private readonly now: () => number = Date.now
-	) {}
+		limit: number,
+		windowMs: number,
+		now: () => number = Date.now,
+		maxEntries = DEFAULT_MAX_BUDGET_KEYS
+	) {
+		this.budgets = new BoundedBudgetMap(limit, windowMs, now, maxEntries);
+	}
+
+	get size(): number {
+		return this.budgets.size;
+	}
 
 	/** Counts one try for this address (an IPv6 one by its /64) and returns true, or false when its share is used up. */
 	take(address: string): boolean {
-		const key = addressKey(address);
-		let budget = this.byAddress.get(key);
-		if (!budget) {
-			if (this.byAddress.size >= 10_000) {
-				for (const [key, b] of this.byAddress) if (b.used() === 0) this.byAddress.delete(key);
-			}
-			budget = new SlidingBudget(this.limit, this.windowMs, this.now);
-			this.byAddress.set(key, budget);
-		}
-		return budget.take();
+		return this.budgets.take(addressKey(address));
 	}
 }
 

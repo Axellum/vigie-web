@@ -1,9 +1,17 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const envState = vi.hoisted(() => ({
+	mePointLookupsPerDay: '2'
+}));
 
 vi.mock('$app/env/private', () => ({
 	VIGIE_API_URL: 'http://vigie-api.test',
 	VIGIE_POINT_LOOKUPS_PER_DAY: '1',
-	VIGIE_ME_POINT_LOOKUPS_PER_DAY: '2',
+	get VIGIE_ME_POINT_LOOKUPS_PER_DAY() {
+		return envState.mePointLookupsPerDay;
+	},
 	VIGIE_TV_POINT_LOOKUPS_PER_DAY: '1',
 	VIGIE_TOWN_LOOKUPS_PER_DAY: '3'
 }));
@@ -283,5 +291,93 @@ describe('weather of the towns', () => {
 		expect(third.paused).toBe(true);
 		expect(third.towns[0].weather).toBeNull();
 		expect(third.towns[1].weather?.current?.tempC).toBe(10);
+	});
+});
+
+describe('bounded account budgets and in-flight cache preservation', () => {
+	afterEach(() => {
+		envState.mePointLookupsPerDay = '2';
+		vi.unstubAllGlobals();
+	});
+
+	it('preserves an in-flight getActivitiesOverview request even when >40 other ranges fill rangeCache', async () => {
+		vi.resetModules();
+		const overviewFixture = readFileSync(
+			join(import.meta.dirname, '..', '..', '..', 'e2e', 'fixtures', 'activities-overview.json'),
+			'utf-8'
+		);
+		let releaseSlow!: () => void;
+		const slowGate = new Promise<void>((resolve) => {
+			releaseSlow = resolve;
+		});
+		const counts = new Map<string, number>();
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: string | URL) => {
+				const url = new URL(String(input));
+				const key = `${url.searchParams.get('wind_min_kn')}-${url.searchParams.get('wind_max_kn')}`;
+				counts.set(key, (counts.get(key) ?? 0) + 1);
+				if (key === '10-20') await slowGate;
+				return new Response(overviewFixture, {
+					status: 200,
+					headers: { 'content-type': 'application/json' }
+				});
+			})
+		);
+
+		const { getActivitiesOverview } = await import('./vigie');
+		const p1 = getActivitiesOverview({ min: 10, max: 20 });
+
+		// Saturate rangeCache (maxEntries = 40) with 45 distinct wind ranges while 10-20 is still in flight.
+		for (let i = 1; i <= 45; i++) {
+			await getActivitiesOverview({ min: i, max: i === 10 ? 21 : i + 15 });
+		}
+
+		// A concurrent caller for 10-20 must still share the original in-flight promise.
+		const p2 = getActivitiesOverview({ min: 10, max: 20 });
+		expect(counts.get('10-20')).toBe(1);
+
+		releaseSlow();
+		const [r1, r2] = await Promise.all([p1, p2]);
+		expect(r1.value.spots.length).toBeGreaterThan(0);
+		expect(r2.value.spots.length).toBeGreaterThan(0);
+		expect(counts.get('10-20')).toBe(1);
+	});
+
+	it('bounds perUserPointBudgets in O(1) time across >2,000 accounts while keeping active per-account limits', async () => {
+		vi.resetModules();
+		envState.mePointLookupsPerDay = '5000';
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => {
+				return new Response(
+					JSON.stringify({
+						coordinates: { lat: 43.65, lon: -1.45 },
+						utc_offset_s: 3600,
+						current: { temp_c: 19 }
+					}),
+					{ status: 200, headers: { 'content-type': 'application/json' } }
+				);
+			})
+		);
+
+		const { BudgetError, getPoint } = await import('./vigie');
+		const start = performance.now();
+		for (let i = 0; i < 2_500; i++) {
+			const lat = 40 + (i % 50) * 0.1;
+			const lon = -2 + Math.floor(i / 50) * 0.1;
+			await getPoint(lat, lon, false, `acct-${i}`);
+		}
+		const elapsedMs = performance.now() - start;
+		expect(elapsedMs).toBeLessThan(2_000);
+
+		// A recently active account keeps its tracked individual budget usage (1 used + 499 more = 500 cap).
+		for (let j = 0; j < 499; j++) {
+			const lat = -30 - (j % 25) * 0.1;
+			const lon = -30 - Math.floor(j / 25) * 0.1;
+			await getPoint(lat, lon, false, 'acct-2499');
+		}
+		await expect(getPoint(-35, -35, false, 'acct-2499')).rejects.toBeInstanceOf(BudgetError);
 	});
 });

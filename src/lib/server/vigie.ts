@@ -107,7 +107,7 @@ import type {
 	ServedCountry,
 	UncoveredCountry
 } from '#lib/types.js';
-import { SlidingBudget } from './budget';
+import { BoundedBudgetMap, SlidingBudget } from './budget';
 import { TtlCache, type Cached } from './cache';
 
 /** Seconds each kind of answer is kept. The API caches its sources itself; this only spares it. */
@@ -382,7 +382,8 @@ function budget(): SlidingBudget {
  * One account cannot consume more than half of the pool (capped at 500/day by default) unless the pool is smaller.
  */
 let mePointBudget: SlidingBudget | null = null;
-const perUserPointBudgets = new Map<string, SlidingBudget>();
+const MAX_USER_POINT_BUDGETS = 2000;
+const perUserPointBudgets = new BoundedBudgetMap(500, 86_400_000, Date.now, MAX_USER_POINT_BUDGETS);
 function takeAccountPointBudget(accountId: string): boolean {
 	if (!mePointBudget) {
 		const raw = Number(VIGIE_ME_POINT_LOOKUPS_PER_DAY || 1000);
@@ -393,16 +394,7 @@ function takeAccountPointBudget(accountId: string): boolean {
 	const pool = Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 1000;
 	if (pool === 0) return false;
 	const perAccount = Math.min(pool, Math.max(1, Math.min(500, pool)));
-	let userBudget = perUserPointBudgets.get(accountId);
-	if (!userBudget) {
-		if (perUserPointBudgets.size > 2000) {
-			for (const [id, b] of perUserPointBudgets) {
-				if (b.used() === 0) perUserPointBudgets.delete(id);
-			}
-		}
-		userBudget = new SlidingBudget(perAccount);
-		perUserPointBudgets.set(accountId, userBudget);
-	}
+	const userBudget = perUserPointBudgets.get(accountId, perAccount);
 	// Check pool capacity before reserving an individual slot? Order: individual limit + pool limit.
 	if (userBudget.used() >= perAccount) return false;
 	if (!mePointBudget.take()) return false;

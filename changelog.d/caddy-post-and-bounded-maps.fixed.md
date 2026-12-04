@@ -1,0 +1,1 @@
+- Allow `POST` form actions on `/login`, `/recover`, `/me`, and `/me/*` through the VPS Caddyfile, bound in-memory rate-limit and account budget maps with O(1) LRU eviction, and preserve in-flight deduplication in the API cache.

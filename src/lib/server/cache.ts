@@ -22,12 +22,23 @@ export interface Cached<T> {
 
 export class TtlCache {
 	private entries = new Map<string, Entry<unknown>>();
+	private readonly maxEntries: number;
+	private inFlight = 0;
 
 	constructor(
 		private readonly now: () => number = Date.now,
 		private readonly errorTtlMs = 15_000,
-		private readonly maxEntries = 200
-	) {}
+		maxEntries = 200
+	) {
+		this.maxEntries = Number.isFinite(maxEntries) ? Math.max(1, Math.floor(maxEntries)) : 200;
+	}
+
+	private touch(key: string, entry: Entry<unknown>): void {
+		if (this.entries.get(key) === entry) {
+			this.entries.delete(key);
+			this.entries.set(key, entry);
+		}
+	}
 
 	/**
 	 * The value of a key, asked for when it is missing or older than its TTL. The TTL may depend on the value: an answer that
@@ -37,6 +48,7 @@ export class TtlCache {
 		const now = this.now();
 		let entry = this.entries.get(key) as Entry<T> | undefined;
 		if (entry?.value !== undefined && now < entry.expiresAt) {
+			this.touch(key, entry as Entry<unknown>);
 			return Promise.resolve({ value: entry.value, stale: entry.stale ?? false, fetchedAt: entry.fetchedAt });
 		}
 		if (entry?.pending) return entry.pending;
@@ -46,39 +58,76 @@ export class TtlCache {
 		if (!entry) {
 			entry = { fetchedAt: 0, expiresAt: 0 };
 			this.entries.set(key, entry as Entry<unknown>);
-			this.evict();
+		} else {
+			// Promote an expired entry being refreshed so active keys stay near the MRU tail.
+			this.touch(key, entry as Entry<unknown>);
 		}
 		const current = entry;
-		current.pending = load().then(
+		this.inFlight++;
+		let loaded: Promise<T>;
+		try {
+			loaded = load();
+		} catch (error) {
+			loaded = Promise.reject(error);
+		}
+		current.pending = loaded.then(
 			(value) => {
+				current.pending = undefined;
+				const active = this.entries.get(key) === current;
+				const fetchedAt = this.now();
+				let ttl: number;
+				try {
+					ttl = typeof ttlMs === 'function' ? ttlMs(value) : ttlMs;
+				} catch (error) {
+					if (active) {
+						this.inFlight--;
+						if (current.value === undefined) this.entries.delete(key);
+						this.evict();
+					}
+					throw error;
+				}
 				current.value = value;
-				current.fetchedAt = this.now();
-				current.expiresAt = current.fetchedAt + (typeof ttlMs === 'function' ? ttlMs(value) : ttlMs);
+				current.fetchedAt = fetchedAt;
+				current.expiresAt = fetchedAt + ttl;
 				current.stale = false;
 				current.error = undefined;
 				current.errorUntil = undefined;
-				current.pending = undefined;
-				return { value, stale: false, fetchedAt: current.fetchedAt };
+				if (active) {
+					this.inFlight--;
+					this.touch(key, current as Entry<unknown>);
+					this.evict();
+				}
+				return { value, stale: false, fetchedAt };
 			},
 			(error: unknown) => {
 				current.pending = undefined;
+				const active = this.entries.get(key) === current;
+				if (active) this.inFlight--;
 				if (current.value !== undefined) {
 					// Keep serving the last good value, and try again after a short while.
 					current.expiresAt = this.now() + this.errorTtlMs;
 					current.stale = true;
+					if (active) {
+						this.touch(key, current as Entry<unknown>);
+						this.evict();
+					}
 					return { value: current.value, stale: true, fetchedAt: current.fetchedAt };
 				}
 				current.error = error;
 				current.errorUntil = this.now() + this.errorTtlMs;
+				if (active) this.evict();
 				throw error;
 			}
 		);
+		this.evict();
 		return current.pending;
 	}
 
 	/** Put a value read elsewhere in the cache, as if `get` had loaded it now (a refresh made ahead of the expiry). */
 	put<T>(key: string, value: T, ttlMs: number): void {
 		const now = this.now();
+		const prev = this.entries.get(key);
+		if (prev?.pending !== undefined) this.inFlight--;
 		const entry: Entry<T> = { value, fetchedAt: now, expiresAt: now + ttlMs, stale: false };
 		// Re-inserted last, so that the eviction (oldest first) keeps what was just refreshed.
 		this.entries.delete(key);
@@ -100,9 +149,12 @@ export class TtlCache {
 	}
 
 	private evict(): void {
-		while (this.entries.size > this.maxEntries) {
-			const oldest = this.entries.keys().next().value as string;
-			this.entries.delete(oldest);
+		if (this.entries.size - this.inFlight <= this.maxEntries) return;
+		for (const [key, entry] of this.entries) {
+			if (this.entries.size - this.inFlight <= this.maxEntries) break;
+			// Never drop an in-flight entry: concurrent callers must still share the single pending request.
+			if (entry.pending !== undefined) continue;
+			this.entries.delete(key);
 		}
 	}
 }
