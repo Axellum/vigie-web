@@ -54,4 +54,37 @@ describe('AddressLimits', () => {
 		expect(limits.take('2001:db8:aa:2::1')).toBe(true);
 		expect(limits.take('203.0.113.7')).toBe(true);
 	});
+
+	it('normalizes IPv6 /64 prefixes while enforcing maxEntries via LRU eviction', () => {
+		const now = 1_000;
+		const limits = new AddressLimits(1, 60_000, () => now, 3);
+		expect(limits.take('2001:db8:aa:1::1')).toBe(true);
+		expect(limits.take('2001:db8:aa:2::1')).toBe(true);
+		expect(limits.take('2001:db8:aa:3::1')).toBe(true);
+		expect(limits.size).toBe(3);
+
+		// Touching the first /64 subnet via another host keeps it blocked and promotes it to MRU.
+		expect(limits.take('2001:db8:aa:1::99')).toBe(false);
+
+		// Adding a 4th /64 evicts subnet :2 (LRU), while subnet :1 remains blocked.
+		expect(limits.take('2001:db8:aa:4::1')).toBe(true);
+		expect(limits.size).toBe(3);
+		expect(limits.take('2001:db8:aa:1::abcd')).toBe(false);
+		expect(limits.take('2001:db8:aa:2::2')).toBe(true);
+	});
+
+	it('scales in O(1) amortized time across 25,000 distinct addresses in one window', () => {
+		const now = 1_000;
+		const limits = new AddressLimits(5, 60_000, () => now);
+		const addresses = Array.from({ length: 25_000 }, (_, i) => `192.0.${(i >> 8) & 255}.${i & 255}`);
+		let allowed = 0;
+		const start = performance.now();
+		for (const addr of addresses) {
+			if (limits.take(addr)) allowed++;
+		}
+		const elapsedMs = performance.now() - start;
+		expect(allowed).toBe(25_000);
+		expect(limits.size).toBe(10_000);
+		expect(elapsedMs).toBeLessThan(500);
+	});
 });

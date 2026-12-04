@@ -136,7 +136,11 @@ export async function readSharedPage(sql: Sql, token: string, now = Date.now()):
 	const hash = digest(token);
 	const key = hash.toString('hex');
 	const kept = cache.get(key);
-	if (kept && now - kept.at < CACHE_SECONDS * 1000) return kept.page;
+	if (kept && now - kept.at < CACHE_SECONDS * 1000) {
+		cache.delete(key);
+		cache.set(key, kept);
+		return kept.page;
+	}
 
 	const [row] = await sql<
 		{ page_id: string; title: string; blocks: Block[]; lang: Lang; prefs: unknown; user_id: string }[]
@@ -176,6 +180,7 @@ export async function readSharedPage(sql: Sql, token: string, now = Date.now()):
 			update page_links set last_opened_at = now()
 			where token_hash = ${hash} and (last_opened_at is null or last_opened_at < now() - interval '1 hour')`;
 	}
+	cache.delete(key);
 	if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
 	cache.set(key, { at: now, page });
 	return page;

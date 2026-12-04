@@ -1,10 +1,9 @@
 import { error } from '@sveltejs/kit';
 import { version } from '$app/env';
 import type { Lang } from '#lib/i18n.js';
-import { addressKey } from '#lib/server/addressKey.js';
-import { SlidingBudget } from '#lib/server/budget.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
 import { publicOrigin } from '#lib/server/origin.js';
+import { AddressLimits } from '#lib/server/signup.js';
 import {
 	PAIR_COOKIE,
 	PAIR_TTL_MS,
@@ -28,23 +27,12 @@ export interface PairPageData {
 	querySuffix: string;
 }
 
-const pairCreateBudgets = new Map<string, SlidingBudget>();
 const CREATE_LIMIT_PER_5M = 20;
 const CREATE_WINDOW_MS = 5 * 60_000;
+const pairCreateBudgets = new AddressLimits(CREATE_LIMIT_PER_5M, CREATE_WINDOW_MS, Date.now, 5_000);
 
 function allowCreate(address: string): boolean {
-	if (pairCreateBudgets.size > 5000) {
-		for (const [k, b] of pairCreateBudgets) {
-			if (b.used() === 0) pairCreateBudgets.delete(k);
-		}
-	}
-	const key = addressKey(address);
-	let budget = pairCreateBudgets.get(key);
-	if (!budget) {
-		budget = new SlidingBudget(CREATE_LIMIT_PER_5M, CREATE_WINDOW_MS);
-		pairCreateBudgets.set(key, budget);
-	}
-	return budget.take();
+	return pairCreateBudgets.take(address);
 }
 
 function querySuffix(params: TvParams): string {
