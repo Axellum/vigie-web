@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,23 +49,75 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 /**
  * The banner of the Accueil (sketch A, chosen by the author): the highest official warning of the place, the names of its
  * phenomena, until when, « +1 » when others are in force; touched, it opens [WarningsScreen]. Without a warning, one
- * discreet line, in the words of the site's widget.
+ * discreet line, in the words of the site's widget. When data is stale or offline, never claims green all-clear.
  */
 @Composable
-internal fun WarningBanner(view: Vigil.View, nowUtc: Long, offsetS: Int, onOpen: () -> Unit) {
-  if (view.state != Vigil.State.Warnings) {
-    val (icon, text, color) =
-      when (view.state) {
-        Vigil.State.None -> Triple(R.drawable.ic_check, R.string.vigil_none, VigieColors.Good)
-        Vigil.State.NoSource -> Triple(R.drawable.ic_check, R.string.vigil_nosource, VigieColors.Text3)
-        else -> Triple(R.drawable.ic_warning, R.string.vigil_unread, VigieColors.Text3)
-      }
-    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-      Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-      Spacer(Modifier.width(8.dp))
-      Text(stringResource(text), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+internal fun WarningBanner(
+  report: Vigil.Report,
+  nowUtc: Long,
+  offsetS: Int,
+  readTime: String? = null,
+  onOpen: () -> Unit,
+) {
+  val view = report.view
+  when (report.status) {
+    Vigil.Status.None -> {
+      StatusLine(R.drawable.ic_check, VigieColors.Good, stringResource(R.string.vigil_none))
+      return
     }
-    return
+    Vigil.Status.NoSource -> {
+      StatusLine(R.drawable.ic_check, VigieColors.Text3, stringResource(R.string.vigil_nosource))
+      return
+    }
+    Vigil.Status.Unread -> {
+      StatusLine(R.drawable.ic_warning, VigieColors.Text3, stringResource(R.string.vigil_unread))
+      return
+    }
+    Vigil.Status.ExpiredUnknown,
+    Vigil.Status.StatusUnknown -> {
+      val text =
+        when {
+          report.status == Vigil.Status.ExpiredUnknown && readTime != null ->
+            stringResource(R.string.vigil_expired_unknown, readTime)
+          report.status == Vigil.Status.StatusUnknown && readTime != null ->
+            stringResource(R.string.vigil_stale_unknown, readTime)
+          else -> stringResource(R.string.vigil_unknown_short)
+        }
+      val shape = RoundedCornerShape(18.dp)
+      val label = stringResource(R.string.vigil_open)
+      Column(
+        Modifier.fillMaxWidth()
+          .clip(shape)
+          .background(VigieColors.Glass)
+          .border(1.5.dp, VigieColors.GlassBorder, shape)
+          .clickable(role = Role.Button, onClick = onOpen)
+          .semantics { contentDescription = label }
+          .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(20.dp))
+          Spacer(Modifier.width(8.dp))
+          Text(text, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+          Spacer(Modifier.width(6.dp))
+          Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
+        }
+        if (report.expired.isNotEmpty()) {
+          val labels = report.expired.map(Vigil::bannerLabel).distinct().joinToString(" · ")
+          Text(
+            labels,
+            color = VigieColors.Text3,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(start = 28.dp),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+      return
+    }
+    Vigil.Status.Warnings,
+    Vigil.Status.LastKnownWarnings -> Unit
   }
   val color = VigieColors.warning(view.level)
   val shape = RoundedCornerShape(18.dp)
@@ -108,6 +162,19 @@ internal fun WarningBanner(view: Vigil.View, nowUtc: Long, offsetS: Int, onOpen:
       Spacer(Modifier.width(6.dp))
       Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
     }
+    if (report.status == Vigil.Status.LastKnownWarnings) {
+      val note = if (readTime != null) stringResource(R.string.vigil_last_known, readTime) else stringResource(R.string.vigil_last_known_short)
+      Text(note, color = VigieColors.Text2, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 28.dp))
+    }
+  }
+}
+
+@Composable
+private fun StatusLine(icon: Int, tint: Color, text: String) {
+  Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(8.dp))
+    Text(text, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
   }
 }
 
@@ -128,27 +195,70 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
         style = MaterialTheme.typography.headlineSmall,
       )
     }
-    val state = followed?.let { app.stateOf(it) }
-    if (state !is HomeState.Ready) {
-      Text(stringResource(R.string.loading), color = VigieColors.Text2)
-      return@SkyPage
+    val state = followed?.let { app.stateOf(it) } ?: HomeState.Loading
+    when (state) {
+      HomeState.Loading -> {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+          CircularProgressIndicator(color = VigieColors.Accent, modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
+          Text(stringResource(R.string.loading), color = VigieColors.Text2)
+        }
+        return@SkyPage
+      }
+      is HomeState.Failed -> {
+        Text(state.message, color = VigieColors.Warning, style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+        return@SkyPage
+      }
+      is HomeState.Ready -> Unit
     }
     val snap = state.snapshot
-    val now = snap.point.serverUtc
+    val wallNowUtc = rememberWallNowUtc()
+    val now = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
     val off = snap.point.utcOffsetS
-    val view = Vigil.view(snap.vigilances, now)
-    if (view.state != Vigil.State.Warnings) WarningBanner(view, now, off) {}
+    val stale = Vigil.isStale(snap, now, state.error != null)
+    val report = Vigil.report(snap.vigilances, now, stale)
+    val view = report.view
+    val ref = Vigil.referenceServerUtc(snap)
+    val readTime = if (ref > 0L) Words.readTime(ref, now, off) else null
+    val read = readNote(state, wallNowUtc)
+    if (snap.point.serverUtc > 0 || state.refreshing || state.error != null) {
+      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+        if (state.error != null && !state.refreshing) {
+          TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+        }
+      }
+    }
+    when (report.status) {
+      Vigil.Status.Warnings -> Unit
+      Vigil.Status.LastKnownWarnings -> {
+        val note = if (readTime != null) stringResource(R.string.vigil_last_known, readTime) else stringResource(R.string.vigil_last_known_short)
+        StatusLine(R.drawable.ic_warning, VigieColors.Warning, note)
+      }
+      Vigil.Status.ExpiredUnknown -> {
+        val note = if (readTime != null) stringResource(R.string.vigil_expired_unknown, readTime) else stringResource(R.string.vigil_unknown_short)
+        StatusLine(R.drawable.ic_warning, VigieColors.Text3, note)
+      }
+      Vigil.Status.StatusUnknown,
+      Vigil.Status.None,
+      Vigil.Status.NoSource,
+      Vigil.Status.Unread -> WarningBanner(report, now, off, readTime) {}
+    }
     view.live.forEach { WarningCard(it, now, off) }
-    if (view.live.isNotEmpty()) {
+    if (report.status == Vigil.Status.ExpiredUnknown) {
+      report.expired.forEach { WarningCard(it, now, off, expired = true) }
+    }
+    val shown = if (view.live.isNotEmpty()) view.live else if (report.status == Vigil.Status.ExpiredUnknown) report.expired else emptyList()
+    if (shown.isNotEmpty()) {
       // One short French line, as the Home Assistant card writes it; the issuers' own credits (in English, with the date of
       // their last update) stay one touch away, word for word.
       Text(stringResource(R.string.vigil_sources), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-      Credits(stringResource(R.string.vigil_credit_short, Vigil.issuers(view.live)))
-      val full = Vigil.fullCredits(view.live, snap.vigilances?.disclaimer)
+      Credits(stringResource(R.string.vigil_credit_short, Vigil.issuers(shown)))
+      val full = Vigil.fullCredits(shown, snap.vigilances?.disclaimer)
       if (full.isNotEmpty()) {
-        var shown by rememberSaveable { mutableStateOf(false) }
-        TextLink(stringResource(if (shown) R.string.vigil_credit_fold else R.string.vigil_credit_full)) { shown = !shown }
-        if (shown) full.forEach { Credits(it) }
+        var expanded by rememberSaveable { mutableStateOf(false) }
+        TextLink(stringResource(if (expanded) R.string.vigil_credit_fold else R.string.vigil_credit_full)) { expanded = !expanded }
+        if (expanded) full.forEach { Credits(it) }
       }
     }
   }
@@ -156,12 +266,13 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
 
 /** One warning: its level and phenomenon, its period, where, the bulletin folded under « Lire le bulletin ». */
 @Composable
-private fun WarningCard(w: Vigilance, nowUtc: Long, offsetS: Int) {
+private fun WarningCard(w: Vigilance, nowUtc: Long, offsetS: Int, expired: Boolean = false) {
   val color = VigieColors.warning(w.level)
+  val barColor = if (expired) VigieColors.Text3 else color
   var open by rememberSaveable(w.id) { mutableStateOf(false) }
   Glass {
     Row(Modifier.height(IntrinsicSize.Min)) {
-      Box(Modifier.width(4.dp).fillMaxHeight().background(color, RoundedCornerShape(2.dp)))
+      Box(Modifier.width(4.dp).fillMaxHeight().background(barColor, RoundedCornerShape(2.dp)))
       Spacer(Modifier.width(12.dp))
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -172,7 +283,16 @@ private fun WarningCard(w: Vigilance, nowUtc: Long, offsetS: Int) {
             modifier = Modifier.background(color, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
           )
           Spacer(Modifier.width(10.dp))
-          Text(Vigil.label(w), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
+          Text(Vigil.label(w), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+          if (expired) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+              stringResource(R.string.vigil_expired_tag),
+              color = VigieColors.Text2,
+              style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+              modifier = Modifier.background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+          }
         }
         Text(Vigil.period(w, nowUtc, offsetS), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
         Vigil.where(w)?.let { Text(it, color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium) }

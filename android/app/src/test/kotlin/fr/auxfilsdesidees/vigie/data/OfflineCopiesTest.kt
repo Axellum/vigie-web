@@ -140,6 +140,23 @@ class OfflineCopiesTest {
     assertNull(repo.saved(LORIENT, SPOTS))
   }
 
+  @Test
+  fun `fetched_at round-trips in v1 copies and legacy v1 copies without it still load`() = runTest {
+    val shelf = Memory()
+    val copies = OfflineCopies(shelf)
+    val nowMs = 1_795_373_156_000L
+    val read = VigieRepository(baseUrl = "https://example.test", clock = { nowMs }, copies = copies, fetch = online).load(LORIENT, SPOTS)
+    assertEquals(1_795_373_156L, read.fetchedAtUtc)
+    assertEquals(read, VigieRepository(baseUrl = "https://example.test", copies = copies, fetch = offline).saved(LORIENT, SPOTS))
+
+    // Legacy v1 payload without "fetched_at" keeps loading with fetchedAtUtc = null.
+    val name = OfflineCopies.nameOf(LORIENT)
+    shelf.write(name, """{"version": 1, "point": "{\"server_utc\": 1795353506}"}""")
+    val legacy = VigieRepository(baseUrl = "https://example.test", copies = copies, fetch = offline).saved(LORIENT, SPOTS)
+    assertNotNull(legacy)
+    assertNull(legacy!!.fetchedAtUtc)
+  }
+
   private companion object {
     val LORIENT = Place("Lorient", 47.75, -3.37)
     val AJACCIO = Place("Ajaccio", 41.9192, 8.7386)

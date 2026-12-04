@@ -48,6 +48,10 @@ data class FollowedPlace(
   val key: String
     get() = if (place.here) HERE_KEY else place.pointKey
 
+  /** Whether the server is told about this place: it has a bell, or an alert switched on (rain, gusts, hail, aurora). */
+  val told: Boolean
+    get() = bell != null || (!place.here && (rain?.on == true || gusts?.on == true || hail?.on == true || aurora?.on == true))
+
   companion object {
     const val HERE_KEY = "here"
   }
@@ -439,11 +443,18 @@ data class Vigilance(
  * The official warnings of a place. [covered] false = no official source is read for the place (a country without one,
  * or the open sea); [unavailable] = every source of the place failed at the API, so an empty list proves nothing.
  */
-data class Vigilances(val covered: Boolean, val unavailable: Boolean, val items: List<Vigilance>, val disclaimer: String?)
+data class Vigilances(
+  val covered: Boolean,
+  val unavailable: Boolean,
+  val items: List<Vigilance>,
+  val disclaimer: String?,
+  val serverUtc: Long = 0L,
+)
 
 /**
  * Everything one refresh reads. [favourite] is null when its hours could not be read, [vigilances] when the official
- * warnings could not be read (the rest still shows).
+ * warnings could not be read (the rest still shows). [fetchedAtUtc] records the phone's UTC seconds when this snapshot
+ * was fetched so clock-skewed devices can still measure elapsed age since [PointNow.serverUtc] / [Vigilances.serverUtc].
  */
 data class Snapshot(
   val place: Place,
@@ -452,4 +463,5 @@ data class Snapshot(
   val spotsStale: Boolean,
   val favourite: SpotHours? = null,
   val vigilances: Vigilances? = null,
+  val fetchedAtUtc: Long? = null,
 )

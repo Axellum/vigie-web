@@ -84,7 +84,9 @@ internal fun HoursTab(state: HomeState.Ready, followsSpots: Boolean) {
   val hours = remember(snap, d) { Frise.window(starts[d], p, spot) }
   val firstHour = remember(snap) { Frise.window(starts[0], p, spot).first() }
   val c = cursor.coerceIn(0, Frise.HOURS - 1)
-  val vigil = remember(snap) { Vigil.view(snap.vigilances, now) }
+  val wallNowUtc = rememberWallNowUtc()
+  val vigilNow = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
+  val vigil = remember(snap, vigilNow) { Vigil.view(snap.vigilances, vigilNow) }
 
   // The place and the time of the read are in the head of the card above (VigieApp); the sky now closes the row of days.
   Row(verticalAlignment = Alignment.CenterVertically) {

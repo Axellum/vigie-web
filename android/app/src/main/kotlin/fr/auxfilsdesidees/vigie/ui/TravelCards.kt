@@ -89,8 +89,9 @@ private fun WelcomeCard(travel: Travel, here: FollowedPlace, snap: Snapshot, nea
     }
   }
   val p = snap.point
-  val now = System.currentTimeMillis() / 1000
-  val vigil = Vigil.view(snap.vigilances, p.serverUtc)
+  val now = rememberWallNowUtc()
+  val vigilNow = Vigil.effectiveNowUtc(now, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
+  val vigil = Vigil.view(snap.vigilances, vigilNow)
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val place = here.place
   val beaches = reads[NearbyReader.beaches(nearby.baseUrl, place.lat, place.lon).first].of<Catalogue<NearBeach>>()?.items

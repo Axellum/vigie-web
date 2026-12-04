@@ -1,5 +1,8 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.Vigilances
@@ -109,5 +112,52 @@ class VigilTest {
     assertEquals("Dès mar. 24 nov. 6${nb}h · sans heure de fin", Vigil.period(warning("YELLOW", 1795496400L, null), now, off))
     assertEquals(11, Words.monthOf(Words.dayKey(now, off)))
     assertEquals("Vigilance", Vigil.levelTitle(null))
+  }
+
+  @Test
+  fun `effectiveNowUtc handles normal, lagging, skewed, and legacy clocks`() {
+    assertEquals(now + 600, Vigil.effectiveNowUtc(now + 600, now, now))
+    assertEquals(now, Vigil.effectiveNowUtc(now - 30, now, now - 30))
+    assertEquals(now + 600, Vigil.effectiveNowUtc(now + 600, now, null))
+    assertEquals(now + 50, Vigil.effectiveNowUtc(now + 50, 0L, null))
+    // Device clock skewed 2h behind server: 45 min elapsed on device -> serverUtc + 45 min.
+    val skewedFetched = now - 7200
+    assertEquals(now + 2700, Vigil.effectiveNowUtc(skewedFetched + 2700, now, skewedFetched))
+    // Device clock skewed 2h ahead of server: 30 min elapsed on device -> serverUtc + 30 min.
+    val aheadFetched = now + 7200
+    assertEquals(now + 1800, Vigil.effectiveNowUtc(aheadFetched + 1800, now, aheadFetched))
+  }
+
+  @Test
+  fun `report never returns green None when stale or offline`() {
+    val emptyCovered = Vigilances(covered = true, unavailable = false, items = emptyList(), disclaimer = null, serverUtc = now)
+    assertEquals(Vigil.Status.None, Vigil.report(emptyCovered, now, stale = false).status)
+    assertEquals(Vigil.Status.StatusUnknown, Vigil.report(emptyCovered, now, stale = true).status)
+
+    val ended = Vigilances(true, false, listOf(warning("ORANGE", now - 7200, now - 60), warning("YELLOW", now - 7200, now - 120)), null, now)
+    assertEquals(Vigil.Status.None, Vigil.report(ended, now, stale = false).status)
+    val expiredReport = Vigil.report(ended, now, stale = true)
+    assertEquals(Vigil.Status.ExpiredUnknown, expiredReport.status)
+    assertEquals(listOf("ORANGE", "YELLOW"), expiredReport.expired.map { it.level })
+
+    val live = Vigilances(true, false, listOf(warning("ORANGE", now - 3600, now + 3600)), null, now)
+    assertEquals(Vigil.Status.Warnings, Vigil.report(live, now, stale = false).status)
+    assertEquals(Vigil.Status.LastKnownWarnings, Vigil.report(live, now, stale = true).status)
+
+    assertEquals(Vigil.Status.NoSource, Vigil.report(fixture("vigilances_rabat.json"), now, stale = true).status)
+    assertEquals(Vigil.Status.Unread, Vigil.report(null, now, stale = true).status)
+    assertEquals(Vigil.Status.Unread, Vigil.report(Vigilances(true, true, emptyList(), null), now, stale = true).status)
+  }
+
+  @Test
+  fun `referenceServerUtc and isStale prefer vigilances serverUtc and flag errors or old reads`() {
+    val point = PointNow(now - 600, off, null, null, null, null, null, null, null, null, null, emptyList())
+    val vig = Vigilances(true, false, emptyList(), null, serverUtc = now)
+    val snap = Snapshot(Place("Test", 48.0, -3.0), point, emptyList(), spotsStale = false, vigilances = vig)
+    assertEquals(now, Vigil.referenceServerUtc(snap))
+    assertEquals(false, Vigil.isStale(snap, now + 60, hasError = false))
+    assertEquals(true, Vigil.isStale(snap, now + 60, hasError = true))
+    assertEquals(true, Vigil.isStale(snap, now + Words.OLD_READ_S, hasError = false))
+    assertEquals(point.serverUtc, Vigil.referenceServerUtc(snap.copy(vigilances = null)))
   }
 }

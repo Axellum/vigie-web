@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /** Where the copies are kept, one text per name: a folder of the app on the phone, a map in the tests. */
@@ -23,7 +24,13 @@ interface Shelf {
  * The texts of the last good read of a place, as the API served them: the point, the activities overview cut down to the
  * place's spots, the favourite spot's hours and the official warnings (the last three null when they were not read).
  */
-data class RawRead(val point: String, val overview: String?, val favourite: String?, val vigilances: String?)
+data class RawRead(
+  val point: String,
+  val overview: String?,
+  val favourite: String?,
+  val vigilances: String?,
+  val fetchedAtUtc: Long? = null,
+)
 
 /**
  * The last good read of every followed place, kept on the phone so that the place shows at once, and without network,
@@ -39,6 +46,7 @@ class OfflineCopies(private val shelf: Shelf) {
           put("overview", raw.overview)
           put("favourite", raw.favourite)
           put("vigilances", raw.vigilances)
+          raw.fetchedAtUtc?.let { put("fetched_at", it) }
         }
         .toString()
     shelf.write(nameOf(place), text)
@@ -49,7 +57,14 @@ class OfflineCopies(private val shelf: Shelf) {
       val root = shelf.read(nameOf(place))?.let { Json.parseToJsonElement(it) as? JsonObject }
       val point = root?.text("point")
       if (root == null || point == null || (root["version"] as? JsonPrimitive)?.contentOrNull != VERSION.toString()) null
-      else RawRead(point, root.text("overview"), root.text("favourite"), root.text("vigilances"))
+      else
+        RawRead(
+          point = point,
+          overview = root.text("overview"),
+          favourite = root.text("favourite"),
+          vigilances = root.text("vigilances"),
+          fetchedAtUtc = (root["fetched_at"] as? JsonPrimitive)?.longOrNull,
+        )
     } catch (err: Exception) {
       null
     }

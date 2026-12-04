@@ -11,6 +11,7 @@
     <string name="refresh">Actualiser</string>
     <string name="refreshing">Mise à jour…</string>
     <string name="read_at">Relevé à %1$s</string>
+    <string name="read_at_refreshing">Relevé à %1$s · mise à jour…</string>
     <!-- %1$s: « de 8 h 10, il y a 6 h », « d'hier 18 h 05 », « du sam. 21 nov., 18 h 05 » (Words.readTime). -->
     <string name="old_data">Données %1$s · %2$s</string>
     <string name="old_data_refreshing">Données %1$s · mise à jour…</string>
@@ -39,6 +40,12 @@
     <string name="vigil_none">Aucune vigilance en cours</string>
     <string name="vigil_nosource">Pas de vigilance officielle lue ici</string>
     <string name="vigil_unread">Vigilances non lues</string>
+    <string name="vigil_last_known">Dernière vigilance connue (données %1$s) · état actuel non vérifié</string>
+    <string name="vigil_last_known_short">Dernière vigilance connue · état actuel non vérifié</string>
+    <string name="vigil_expired_unknown">État actuel inconnu · la dernière vigilance connue (%1$s) a expiré</string>
+    <string name="vigil_expired_tag">Expirée</string>
+    <string name="vigil_stale_unknown">État actuel des vigilances inconnu · aucune dans les données %1$s</string>
+    <string name="vigil_unknown_short">État actuel des vigilances inconnu</string>
     <string name="vigil_no_end">sans heure de fin</string>
     <string name="vigil_open">Voir les vigilances en détail</string>
     <string name="vigil_title">Vigilances à %1$s</string>

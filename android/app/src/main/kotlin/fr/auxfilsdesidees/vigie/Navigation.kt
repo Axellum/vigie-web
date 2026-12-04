@@ -59,6 +59,7 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
   }
   LifecycleStartEffect(viewModel) {
     viewModel.followPhone()
+    if (placeAsked.value == null) viewModel.refreshIfStale()
     onStopOrDispose {}
   }
 
@@ -83,7 +84,7 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
   val asked by placeAsked.collectAsStateWithLifecycle()
   LaunchedEffect(asked) {
     val place = asked ?: return@LaunchedEffect
-    place.key?.let(viewModel::show)
+    place.key?.let { viewModel.show(it, refresh = place.fromNotification) }
     while (backStack.size > 1) backStack.removeLastOrNull()
     if (place.warnings) backStack.add(WarningsPage)
     if (place.rain) viewModel.askDetails()

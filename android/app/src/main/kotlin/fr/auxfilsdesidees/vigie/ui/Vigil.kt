@@ -1,7 +1,9 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -17,11 +19,46 @@ object Vigil {
   enum class State { Unread, NoSource, None, Warnings }
 
   /**
+   * User-facing freshness-aware warning status for the app screens: separates live confirmed states from cached
+   * last-known warnings, expired warnings whose current replacement is unknown, and stale/offline unknown status.
+   */
+  enum class Status { Warnings, LastKnownWarnings, ExpiredUnknown, StatusUnknown, None, NoSource, Unread }
+
+  /**
    * What the banner of the Accueil says: the highest level in force, the names of its phenomena, until when (the latest
    * end among them), and how many other phenomena are in force at lower levels. [live] = every warning in force or to
    * come, the strongest first.
    */
   data class View(val state: State, val level: String?, val labels: List<String>, val until: Long?, val more: Int, val live: List<Vigilance>)
+
+  /** Freshness-aware warning report combining [view] with [status] and any [expired] items from the cached read. */
+  data class Report(val view: View, val status: Status, val expired: List<Vigilance>)
+
+  private const val SKEW_TOLERANCE_S = 120L
+
+  /**
+   * Computes a reliable current UTC time in seconds from [wallNowUtc], [serverUtc], and optional [fetchedAtUtc].
+   * When the phone clock is within [SKEW_TOLERANCE_S] of [serverUtc] at fetch time (or [fetchedAtUtc] is absent),
+   * uses `maxOf(wallNowUtc, serverUtc)`. When the phone clock is skewed, anchors at [serverUtc] plus elapsed device
+   * time since [fetchedAtUtc].
+   */
+  fun effectiveNowUtc(wallNowUtc: Long, serverUtc: Long, fetchedAtUtc: Long? = null): Long {
+    if (serverUtc <= 0L) return wallNowUtc
+    if (fetchedAtUtc != null && fetchedAtUtc > 0L && abs(serverUtc - fetchedAtUtc) > SKEW_TOLERANCE_S) {
+      return serverUtc + (wallNowUtc - fetchedAtUtc).coerceAtLeast(0L)
+    }
+    return maxOf(wallNowUtc, serverUtc)
+  }
+
+  /** Returns the server timestamp that anchors vigilance freshness for [snapshot]. */
+  fun referenceServerUtc(snapshot: Snapshot): Long =
+    snapshot.vigilances?.serverUtc?.takeIf { it > 0L } ?: snapshot.point.serverUtc
+
+  /** Whether [snapshot] is too old or backed by a failed refresh to claim no warnings are in force. */
+  fun isStale(snapshot: Snapshot, nowUtc: Long, hasError: Boolean): Boolean {
+    val ref = referenceServerUtc(snapshot)
+    return hasError || (ref > 0L && nowUtc - ref >= Words.OLD_READ_S)
+  }
 
   fun rank(level: String?): Int =
     when (level) {
@@ -37,6 +74,12 @@ object Vigil {
     v.items
       .filter { it.endUtc == null || it.endUtc > nowUtc }
       .sortedWith(compareByDescending<Vigilance> { rank(it.level) }.thenBy { it.onsetUtc ?: Long.MIN_VALUE })
+
+  /** Warnings from [v] whose end has passed ([endUtc] <= [nowUtc]); the strongest first, then most recently ended. */
+  fun expired(v: Vigilances, nowUtc: Long): List<Vigilance> =
+    v.items
+      .filter { it.endUtc != null && it.endUtc <= nowUtc }
+      .sortedWith(compareByDescending<Vigilance> { rank(it.level) }.thenByDescending { it.endUtc ?: Long.MIN_VALUE })
 
   /** [v] null = the warnings could not be read; a place no source covers, or whose sources all failed, says so. */
   fun view(v: Vigilances?, nowUtc: Long): View {
@@ -56,6 +99,29 @@ object Vigil {
     val labels = highest.map(::bannerLabel).distinct()
     val others = live.filter { rank(it.level) != top }.map(::bannerLabel).filter { it !in labels }.distinct()
     return View(State.Warnings, highest.first().level, labels, highest.mapNotNull { it.endUtc }.maxOrNull(), others.size, live)
+  }
+
+  /**
+   * Evaluates [v] at [nowUtc] taking [stale] (offline or aged cache) into account.
+   * When [stale] is true, never returns [Status.None] (green all-clear).
+   */
+  fun report(v: Vigilances?, nowUtc: Long, stale: Boolean): Report {
+    val view = view(v, nowUtc)
+    if (!stale) {
+      val status =
+        when (view.state) {
+          State.Warnings -> Status.Warnings
+          State.None -> Status.None
+          State.NoSource -> Status.NoSource
+          State.Unread -> Status.Unread
+        }
+      return Report(view, status, emptyList())
+    }
+    if (v == null || v.unavailable) return Report(view, Status.Unread, emptyList())
+    if (!v.covered) return Report(view, Status.NoSource, emptyList())
+    if (view.live.isNotEmpty()) return Report(view, Status.LastKnownWarnings, emptyList())
+    val ended = expired(v, nowUtc)
+    return if (ended.isNotEmpty()) Report(view, Status.ExpiredUnknown, ended) else Report(view, Status.StatusUnknown, emptyList())
   }
 
   private val PHENOMENA =
