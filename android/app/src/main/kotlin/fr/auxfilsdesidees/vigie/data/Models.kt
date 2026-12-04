@@ -459,8 +459,10 @@ data class Vigilances(
 
 /**
  * Everything one refresh reads. [favourite] is null when its hours could not be read, [vigilances] when the official
- * warnings could not be read (the rest still shows). [fetchedAtUtc] records the phone's UTC seconds when this snapshot
- * was fetched so clock-skewed devices can still measure elapsed age since [PointNow.serverUtc] / [Vigilances.serverUtc].
+ * warnings could not be read (the rest still shows). [spotsLoaded] is false when followed spots were requested but the
+ * overview could not be read (or is still loading in Stage 1), distinguishing a missing overview from a valid 200
+ * response with zero matching spots. [fetchedAtUtc] records the phone's UTC seconds when this snapshot was fetched so
+ * clock-skewed devices can still measure elapsed age since [PointNow.serverUtc] / [Vigilances.serverUtc].
  */
 data class Snapshot(
   val place: Place,
@@ -470,4 +472,5 @@ data class Snapshot(
   val favourite: SpotHours? = null,
   val vigilances: Vigilances? = null,
   val fetchedAtUtc: Long? = null,
+  val spotsLoaded: Boolean = true,
 )

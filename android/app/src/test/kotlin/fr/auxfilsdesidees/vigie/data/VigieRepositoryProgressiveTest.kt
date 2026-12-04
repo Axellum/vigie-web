@@ -85,6 +85,7 @@ class VigieRepositoryProgressiveTest {
     assertEquals(14.0, coreSnapshots[0].point.tempC!!, 0.0)
     assertEquals(2, coreSnapshots[0].vigilances?.items?.size)
     assertTrue(coreSnapshots[0].spots.isEmpty())
+    assertFalse(coreSnapshots[0].spotsLoaded)
     assertNull(coreSnapshots[0].favourite)
     // Stage 1 preserved prior cached overview/favourite on disk while saving fresh point + vigilances.
     val stage1Saved = repo.saved(LORIENT, SPOTS)
@@ -97,6 +98,7 @@ class VigieRepositoryProgressiveTest {
     favGate.complete(Unit)
     val finalSnap = task.await()
     assertEquals(2, finalSnap.spots.size)
+    assertTrue(finalSnap.spotsLoaded)
     assertEquals("La Grande Plage", finalSnap.favourite?.name)
     assertEquals(finalSnap, repo.saved(LORIENT, SPOTS))
   }
@@ -118,6 +120,7 @@ class VigieRepositoryProgressiveTest {
 
     val snap503 = repo.load(LORIENT, SPOTS)
     assertTrue(snap503.spots.isEmpty())
+    assertFalse(snap503.spotsLoaded)
     assertEquals("La Grande Plage", snap503.favourite?.name)
     assertEquals(2, snap503.vigilances?.items?.size)
     assertNotNull(repo.saved(LORIENT, SPOTS))
@@ -125,6 +128,7 @@ class VigieRepositoryProgressiveTest {
     failWithIo = true
     val snapIo = repo.loadProgressive(LORIENT, SPOTS)
     assertTrue(snapIo.spots.isEmpty())
+    assertFalse(snapIo.spotsLoaded)
     assertEquals(14.0, snapIo.point.tempC!!, 0.0)
   }
 
@@ -227,6 +231,7 @@ class VigieRepositoryProgressiveTest {
 
     assertEquals(2, finalSnap.spots.size)
     assertTrue(finalSnap.spotsStale)
+    assertFalse(finalSnap.spotsLoaded)
     assertEquals("La Grande Plage", finalSnap.favourite?.name)
 
     val persisted = repo.saved(LORIENT, SPOTS)
@@ -238,6 +243,7 @@ class VigieRepositoryProgressiveTest {
     val fastSnap = repo.load(LORIENT, SPOTS)
     assertEquals(2, fastSnap.spots.size)
     assertTrue(fastSnap.spotsStale)
+    assertFalse(fastSnap.spotsLoaded)
     assertEquals("La Grande Plage", fastSnap.favourite?.name)
   }
 
@@ -337,6 +343,7 @@ class VigieRepositoryProgressiveTest {
     val snap = repo.loadProgressive(LORIENT, emptyList())
     assertTrue(snap.spots.isEmpty())
     assertFalse(snap.spotsStale)
+    assertTrue(snap.spotsLoaded)
     assertNull(snap.favourite)
     assertTrue(repo.saved(LORIENT, SPOTS)!!.spots.isEmpty())
     assertNull(repo.saved(LORIENT, SPOTS)!!.favourite)

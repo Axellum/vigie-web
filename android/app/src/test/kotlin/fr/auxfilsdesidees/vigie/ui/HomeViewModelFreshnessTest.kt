@@ -7,9 +7,11 @@ import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.GustAlert
 import fr.auxfilsdesidees.vigie.data.HailAlert
 import fr.auxfilsdesidees.vigie.data.KeyValue
+import fr.auxfilsdesidees.vigie.data.OfflineCopies
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlacesStore
 import fr.auxfilsdesidees.vigie.data.RainAlert
+import fr.auxfilsdesidees.vigie.data.Shelf
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.BellState
 import java.io.IOException
@@ -45,6 +47,22 @@ class HomeViewModelFreshnessTest {
     }
   }
 
+  private class InMemoryShelf : Shelf {
+    val files = mutableMapOf<String, String>()
+
+    override fun read(name: String) = files[name]
+
+    override fun write(name: String, text: String) {
+      files[name] = text
+    }
+
+    override fun delete(name: String) {
+      files.remove(name)
+    }
+
+    override fun names() = files.keys.toList()
+  }
+
   private fun fixture(name: String): String =
     requireNotNull(javaClass.classLoader?.getResource(name)) { "missing fixture $name" }.readText()
 
@@ -56,14 +74,20 @@ class HomeViewModelFreshnessTest {
   private var favGate: CompletableDeferred<Unit>? = null
   private var failOverview = false
   private var failFavourite = false
+  private var overviewJsonOverride: String? = null
   private var overviewSpotName = "Plage du Kerou"
   private var favouriteName = "La Grande Plage"
   private val pointRequests = mutableListOf<String>()
   private val forcedPointRequests = mutableListOf<Boolean>()
   private var vigilJson = """{"server_utc": 1795373156, "countries": ["FR"], "vigilances": [], "coverage": [{"status": "ok"}]}"""
 
-  private fun repository(): VigieRepository =
-    VigieRepository.forTest(baseUrl = "https://api.test", clock = { nowMs }) { url, force ->
+  private fun repository(copies: OfflineCopies? = null): VigieRepository =
+    VigieRepository.forTest(
+      baseUrl = "https://api.test",
+      clock = { nowMs },
+      copies = copies,
+      io = UnconfinedTestDispatcher(),
+    ) { url, force ->
       when {
         "/v1/point" in url -> {
           pointRequests += url
@@ -79,7 +103,7 @@ class HomeViewModelFreshnessTest {
         "/v1/activities/overview" in url -> {
           overviewGate?.await()
           if (failOverview) throw ApiException(503)
-          fixture("overview_three_spots.json").replace("Plage du Kerou", overviewSpotName)
+          overviewJsonOverride ?: fixture("overview_three_spots.json").replace("Plage du Kerou", overviewSpotName)
         }
         else -> {
           favGate?.await()
@@ -89,10 +113,14 @@ class HomeViewModelFreshnessTest {
       }
     }
 
-  private fun viewModel(choices: Choices, initialForceRefresh: Boolean = false): HomeViewModel {
+  private fun viewModel(
+    choices: Choices,
+    initialForceRefresh: Boolean = false,
+    repo: VigieRepository = repository(),
+  ): HomeViewModel {
     val store = PlacesStore(Memory()).apply { save(choices) }
     val bells = BellLink({ syncCalls++; BellState.Off }, { Result.success(null) })
-    return HomeViewModel(repository(), store, bellLink = bells, clock = { nowMs }, initialForceRefresh = initialForceRefresh)
+    return HomeViewModel(repo, store, bellLink = bells, clock = { nowMs }, initialForceRefresh = initialForceRefresh)
   }
 
   @Before
@@ -454,5 +482,99 @@ class HomeViewModelFreshnessTest {
     failFavourite = false
     overviewSpotName = "Plage du Kerou"
     favouriteName = "La Grande Plage"
+  }
+
+  @Test
+  fun `overview HTTP 200 with zero spots clears UI spots instead of falsely resurrecting prior spots`() = runTest {
+    val spots = listOf("plouharnel-la-grande-plage", "le-pouldu-plage-du-kerou")
+    val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), spots)
+
+    // Case 1: OfflineCopies == null
+    val vmNoCopies = viewModel(Choices(listOf(lorient), 0), repo = repository(copies = null))
+    advanceUntilIdle()
+    val initialNoCopies = vmNoCopies.app.value.states[lorient.key] as HomeState.Ready
+    assertEquals(2, initialNoCopies.snapshot.spots.size)
+    assertTrue(initialNoCopies.snapshot.spotsLoaded)
+
+    val gate1 = CompletableDeferred<Unit>()
+    overviewGate = gate1
+    overviewJsonOverride = """{"stale":false,"spots":[]}"""
+    nowMs += HomeViewModel.REFRESH_COOLDOWN_MS
+    vmNoCopies.refresh()
+    advanceUntilIdle()
+
+    // Stage 1 preserves prior spots while overview is still in flight.
+    val stage1NoCopies = vmNoCopies.app.value.states[lorient.key] as HomeState.Ready
+    assertEquals(2, stage1NoCopies.snapshot.spots.size)
+    assertFalse(stage1NoCopies.snapshot.spotsLoaded)
+
+    // Stage 2 completes with HTTP 200 {"stale":false,"spots":[]} -> UI spots are cleared, not resurrected!
+    gate1.complete(Unit)
+    advanceUntilIdle()
+    val afterNoCopies = vmNoCopies.app.value.states[lorient.key] as HomeState.Ready
+    assertTrue(afterNoCopies.snapshot.spots.isEmpty())
+    assertFalse(afterNoCopies.snapshot.spotsStale)
+    assertTrue(afterNoCopies.snapshot.spotsLoaded)
+
+    // Case 2: OfflineCopies != null
+    overviewGate = null
+    overviewJsonOverride = null
+    val copies = OfflineCopies(InMemoryShelf())
+    val repoWithCopies = repository(copies = copies)
+    val vmWithCopies = viewModel(Choices(listOf(lorient), 0), repo = repoWithCopies)
+    advanceUntilIdle()
+    assertEquals(2, (vmWithCopies.app.value.states[lorient.key] as HomeState.Ready).snapshot.spots.size)
+
+    overviewJsonOverride = """{"stale":false,"spots":[]}"""
+    nowMs += HomeViewModel.REFRESH_COOLDOWN_MS
+    vmWithCopies.refresh()
+    advanceUntilIdle()
+
+    val afterWithCopies = vmWithCopies.app.value.states[lorient.key] as HomeState.Ready
+    assertTrue(afterWithCopies.snapshot.spots.isEmpty())
+    assertFalse(afterWithCopies.snapshot.spotsStale)
+    assertTrue(afterWithCopies.snapshot.spotsLoaded)
+    assertTrue(repoWithCopies.saved(lorient.place, spots)!!.spots.isEmpty())
+
+    overviewJsonOverride = null
+  }
+
+  @Test
+  fun `spot reorder followed by Stage 2 overview failure with OfflineCopies null preserves spotIds order`() = runTest {
+    val firstSpot = "plouharnel-la-grande-plage"
+    val secondSpot = "le-pouldu-plage-du-kerou"
+    val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), listOf(firstSpot, secondSpot))
+    val vm = viewModel(Choices(listOf(lorient), 0), repo = repository(copies = null))
+    advanceUntilIdle()
+
+    val initial = vm.app.value.states[lorient.key] as HomeState.Ready
+    assertEquals(listOf(firstSpot, secondSpot), initial.snapshot.spots.map { it.id })
+    assertEquals("La Grande Plage", initial.snapshot.favourite?.name)
+
+    // Expire overviewCache (> 10 min TTL) so vm.star(secondSpot) hits the network and fails in Stage 2.
+    nowMs += 11 * 60_000L
+    val gate = CompletableDeferred<Unit>()
+    overviewGate = gate
+    failOverview = true
+
+    vm.star(secondSpot)
+    advanceUntilIdle()
+
+    // Stage 1 already presents spots in the new spotIds order and drops mismatched favourite.
+    val stage1 = vm.app.value.states[lorient.key] as HomeState.Ready
+    assertEquals(listOf(secondSpot, firstSpot), stage1.snapshot.spots.map { it.id })
+    assertNull(stage1.snapshot.favourite)
+
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    val afterStage2 = vm.app.value.states[lorient.key] as HomeState.Ready
+    assertEquals(listOf(secondSpot, firstSpot), afterStage2.snapshot.spots.map { it.id })
+    assertTrue(afterStage2.snapshot.spotsStale)
+    assertFalse(afterStage2.snapshot.spotsLoaded)
+    assertNull(afterStage2.snapshot.favourite)
+
+    failOverview = false
+    overviewGate = null
   }
 }

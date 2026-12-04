@@ -274,8 +274,14 @@ class HomeViewModel(
     markFallbackStale: Boolean,
   ): Snapshot {
     if (kept == null || spotIds.isEmpty()) return snap
-    val keepSpots = snap.spots.isEmpty()
-    val spots = if (keepSpots) kept.spots.filter { it.id in spotIds } else snap.spots
+    val keepSpots = !snap.spotsLoaded
+    val spots =
+      if (keepSpots) {
+        val byId = kept.spots.associateBy { it.id }
+        spotIds.mapNotNull(byId::get)
+      } else {
+        snap.spots
+      }
     val spotsStale =
       if (keepSpots && spots.isNotEmpty()) (if (markFallbackStale) true else kept.spotsStale)
       else snap.spotsStale

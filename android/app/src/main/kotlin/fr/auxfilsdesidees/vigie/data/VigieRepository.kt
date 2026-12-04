@@ -88,7 +88,7 @@ class VigieRepository private constructor(
       val enrichmentPending = (overviewTask != null && !overviewTask.isCompleted) || (favouriteTask != null && !favouriteTask.isCompleted)
       if (enrichmentPending) {
         val coreRaw = RawRead(pointText, null, null, vigilText, fetchedAtUtc = fetchedAtUtc)
-        val coreSnapshot = VigieParser.snapshot(place, spotIds, coreRaw)
+        val coreSnapshot = VigieParser.snapshot(place, spotIds, coreRaw).copy(spotsLoaded = spotIds.isEmpty())
         onCore(coreSnapshot)
         if (coreSnapshot.point.serverUtc > 0) {
           copies?.let { c ->
@@ -120,8 +120,14 @@ class VigieRepository private constructor(
       val raw = RawRead(pointText, keptOverview, keptFavourite, vigilText, fetchedAtUtc = fetchedAtUtc)
       val parsedSnapshot = VigieParser.snapshot(place, spotIds, raw)
       val snapshot =
-        if (spotIds.isNotEmpty() && overviewText == null && prior?.overview != null) parsedSnapshot.copy(spotsStale = true)
-        else parsedSnapshot
+        if (spotIds.isNotEmpty() && overviewText == null) {
+          parsedSnapshot.copy(
+            spotsStale = parsedSnapshot.spotsStale || parsedSnapshot.spots.isNotEmpty(),
+            spotsLoaded = false,
+          )
+        } else {
+          parsedSnapshot
+        }
       if (snapshot.point.serverUtc > 0) copies?.let { c -> onDisk { c.save(place, raw) } }
       snapshot
     }

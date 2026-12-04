@@ -317,7 +317,8 @@ object VigieParser {
    */
   fun snapshot(place: Place, spotIds: List<String>, raw: RawRead): Snapshot {
     val point = point(raw.point)
-    val (spots, stale) = raw.overview?.takeIf { spotIds.isNotEmpty() }?.let { orNull { overview(it, spotIds) } } ?: (emptyList<Spot>() to false)
+    val parsedOverview = raw.overview?.takeIf { spotIds.isNotEmpty() }?.let { orNull { overview(it, spotIds) } }
+    val (spots, stale) = parsedOverview ?: (emptyList<Spot>() to false)
     val favourite = raw.favourite?.let { orNull { spotHours(it) } }?.takeIf { it.id == spotIds.firstOrNull() }
     val vigilances = raw.vigilances?.let { orNull { vigilances(it) } }
     return Snapshot(
@@ -328,6 +329,7 @@ object VigieParser {
       favourite = favourite,
       vigilances = vigilances,
       fetchedAtUtc = raw.fetchedAtUtc,
+      spotsLoaded = spotIds.isEmpty() || parsedOverview != null,
     )
   }
 
