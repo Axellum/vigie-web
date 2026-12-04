@@ -11,6 +11,7 @@ import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.widget.BoardWidget.Forecast
 import fr.auxfilsdesidees.vigie.widget.BoardWidget.Look
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -233,5 +234,18 @@ class BoardWidgetTest {
     assertEquals("1970-01-01", BoardWidget.isoDate(0))
     assertEquals("2000-02-29", BoardWidget.isoDate(11_016))
     assertEquals("2026-11-27", BoardWidget.isoDate(midnight / 86_400))
+  }
+
+  @Test
+  fun `isoDate and sample keep ASCII digits under Arabic numeral locale`() {
+    val previous = Locale.getDefault()
+    try {
+      Locale.setDefault(Locale.forLanguageTag("ar-EG-u-nu-arab"))
+      assertEquals("2026-11-27", BoardWidget.isoDate(midnight / 86_400))
+      val sample = BoardWidget.sample(server, 3600)
+      assertTrue(sample.point.days.all { Regex("""^\d{4}-\d{2}-\d{2}$""").matches(it.date) })
+    } finally {
+      Locale.setDefault(previous)
+    }
   }
 }

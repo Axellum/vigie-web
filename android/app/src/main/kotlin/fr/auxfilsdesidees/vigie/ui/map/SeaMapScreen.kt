@@ -1,13 +1,10 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
 import android.graphics.Paint
 import android.graphics.PointF
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -142,10 +139,12 @@ import fr.auxfilsdesidees.vigie.ui.Credits
 import fr.auxfilsdesidees.vigie.ui.HomeViewModel
 import fr.auxfilsdesidees.vigie.ui.Locator
 import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoardView
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import java.util.Locale
 import java.util.TimeZone
 import kotlin.coroutines.resume
 import kotlin.math.abs
@@ -604,13 +603,7 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
               viewModel,
               m.width(MENU_WIDTH).heightIn(max = menuHeight),
               onPage = { page = it },
-              onLink = { url ->
-                try {
-                  context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                } catch (err: ActivityNotFoundException) {
-                  // No browser: the credits stay on screen all the same.
-                }
-              },
+              onLink = { url -> openExternalUri(context, url) },
               onBackground = {
                 viewModel.chooseBackground(it)
                 menuOpen = false
@@ -1263,7 +1256,7 @@ private fun MenuRule() {
 /** The name of a part of a page, in small capitals' place: quiet. */
 @Composable
 private fun MenuLabel(text: String) {
-  Text(text.uppercase(), color = VigieColors.Text3, fontSize = 11.5.sp, letterSpacing = 0.6.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+  Text(text.uppercase(Locale.FRENCH), color = VigieColors.Text3, fontSize = 11.5.sp, letterSpacing = 0.6.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
 }
 
 /** A note of the menu, under the line it explains ([indent]: under its name, past the pictogram). */

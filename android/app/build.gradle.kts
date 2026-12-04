@@ -96,6 +96,9 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      ndk {
+        debugSymbolLevel = "SYMBOL_TABLE"
+      }
     }
     // The release build that installs beside the app (`fr.auxfilsdesidees.vigie.bench`), signed with the debug key: to
     // measure the start and the map on a phone without touching the app installed there

@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.data
 
+import java.util.Locale
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -355,7 +356,7 @@ object VigieParser {
     val items =
       root["vigilances"].arr().mapNotNull { it.objOrNull() }.map { v ->
         val texts = v["texts"].arr().mapNotNull { it.objOrNull() }
-        val lang = { t: JsonObject -> t["language"].str().orEmpty().lowercase() }
+        val lang = { t: JsonObject -> t["language"].str().orEmpty().lowercase(Locale.ROOT) }
         val chosen = texts.firstOrNull { lang(it).startsWith("fr") } ?: texts.firstOrNull { lang(it).startsWith("en") } ?: texts.firstOrNull()
         val area = v["area"].objOrNull()
         val link = v["link"].str()?.takeUnless { DATA_FILE.containsMatchIn(it) }

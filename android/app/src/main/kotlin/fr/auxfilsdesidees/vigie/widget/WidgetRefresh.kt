@@ -11,10 +11,14 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -37,13 +41,25 @@ object WidgetRefresh {
   /** A copy younger than this is not read again by the refresh (the app may just have read it). */
   internal const val FRESH_S = 15 * 60L
 
+  internal fun networkConstraints(): Constraints =
+    Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+  internal fun periodicRequest(): PeriodicWorkRequest =
+    PeriodicWorkRequestBuilder<RefreshWorker>(30, TimeUnit.MINUTES)
+      .setConstraints(networkConstraints())
+      .build()
+
+  internal fun nowRequest(): OneTimeWorkRequest =
+    OneTimeWorkRequestBuilder<RefreshWorker>()
+      .setConstraints(networkConstraints())
+      .build()
+
   fun schedule(context: Context) {
-    val request = PeriodicWorkRequestBuilder<RefreshWorker>(30, TimeUnit.MINUTES).build()
-    WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+    WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, periodicRequest())
   }
 
   fun now(context: Context) {
-    WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<RefreshWorker>().build())
+    WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, nowRequest())
   }
 
   /** Stop the half-hourly read once no Vigie widget of either kind is left on the home screen. */

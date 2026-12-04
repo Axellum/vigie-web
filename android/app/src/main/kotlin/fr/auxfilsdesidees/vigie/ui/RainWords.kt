@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui
 import fr.auxfilsdesidees.vigie.data.RainAlert
 import fr.auxfilsdesidees.vigie.notify.AlertTold
 import fr.auxfilsdesidees.vigie.notify.RuleSeen
+import java.util.Locale
 
 /**
  * The words of the rain alerts (« Mes alertes » and its sheets, sketches B1, C1 and D chosen on 30/11/2026). The rules they
@@ -83,7 +84,7 @@ object RainWords {
       1L -> "Hier $time"
       else -> {
         val key = Words.dayKey(t, offsetS)
-        "%02d/%02d %s".format(Words.dayOfMonth(key), Words.monthOf(key), time)
+        "%02d/%02d %s".format(Locale.ROOT, Words.dayOfMonth(key), Words.monthOf(key), time)
       }
     }
   }

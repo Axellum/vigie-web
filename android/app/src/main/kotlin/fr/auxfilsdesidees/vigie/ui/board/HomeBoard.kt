@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
@@ -84,7 +85,7 @@ object HomeBoard {
   /** « demain », « après-demain », a day's short name in small letters, or nothing for today; then the hour when asked. */
   fun dayWord(ts: Long, now: Long, offsetS: Int, withHour: Boolean): String {
     val d = localDay(ts, offsetS) - localDay(now, offsetS)
-    val day = when (d) { 0L -> ""; 1L -> "demain"; 2L -> "après-demain"; else -> dayName(localDay(ts, offsetS)).lowercase() }
+    val day = when (d) { 0L -> ""; 1L -> "demain"; 2L -> "après-demain"; else -> dayName(localDay(ts, offsetS)).lowercase(Locale.FRENCH) }
     return listOf(day, if (withHour) hm(ts, offsetS) else "").filter { it.isNotEmpty() }.joinToString(" ")
   }
 

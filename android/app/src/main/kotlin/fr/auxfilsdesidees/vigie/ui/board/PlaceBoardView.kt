@@ -64,6 +64,7 @@ import fr.auxfilsdesidees.vigie.data.RiverReading
 import fr.auxfilsdesidees.vigie.data.SargassumGases
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.data.WaterLevels
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -90,12 +91,12 @@ private val PLACE_GLYPHS =
     "vent" to """<path d="M3 9 h11 a3 3 0 1 0 -3 -3"/><path d="M3 15 h15 a3 3 0 1 1 -3 3"/>""",
   )
 
-private val placeGlyphs = HashMap<String, SvgNode>()
+private val placeGlyphs = ConcurrentHashMap<String, SvgNode>()
 
 @Composable
 private fun Glyph(name: String, size: Int, colour: Color, width: Float = 2f) {
   Canvas(Modifier.size(size.dp)) {
-    val node = PLACE_GLYPHS[name]?.let { placeGlyphs.getOrPut(name) { SvgReader.read(it) } }
+    val node = PLACE_GLYPHS[name]?.let { raw -> placeGlyphs.computeIfAbsent(name) { SvgReader.read(raw) } }
     if (node != null) drawSvg(node, 24f, this.size.width / 2, this.size.height / 2, this.size.width, emptyMap(), SvgStyle0("none", "currentColor", width, colour))
     else cardGlyph(name, this.size.width / 2, this.size.height / 2, this.size.width, colour, width)
   }

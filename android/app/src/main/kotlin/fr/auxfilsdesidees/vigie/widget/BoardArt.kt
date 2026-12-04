@@ -635,7 +635,8 @@ object BoardArt {
     val image = ImageBitmap(pw, ph)
     // The picture's density is the screen's times the scale: the card's columns ([drawHours], [drawDays]) draw by it.
     val at = Density(dpScale, 1f)
-    measurer = TextMeasurer(createFontFamilyResolver(context), at, LayoutDirection.Ltr)
+    val app = context.applicationContext ?: context
+    measurer = TextMeasurer(createFontFamilyResolver(app), at, LayoutDirection.Ltr)
     CanvasDrawScope().draw(at, LayoutDirection.Ltr, Canvas(image), Size(pw.toFloat(), ph.toFloat())) { block() }
     return image.asAndroidBitmap()
   }

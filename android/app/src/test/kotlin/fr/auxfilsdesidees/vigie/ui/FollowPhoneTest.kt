@@ -71,10 +71,12 @@ class FollowPhoneTest {
     Dispatchers.resetMain()
   }
 
-  private fun model(choices: Choices, at: Pair<Double, Double>?): Pair<HomeViewModel, Memory> {
+  private var nowMs = 0L
+
+  private fun model(choices: Choices, at: Pair<Double, Double>?, clock: () -> Long = { nowMs }): Pair<HomeViewModel, Memory> {
     val kv = Memory()
     val store = PlacesStore(kv).apply { save(choices) }
-    return HomeViewModel(repository, store, phone = { at }) to kv
+    return HomeViewModel(repository, store, phone = { at }, clock = clock) to kv
   }
 
   @Test
@@ -104,6 +106,7 @@ class FollowPhoneTest {
     assertEquals("Ici", vm.app.value.choices.herePlace!!.place.label)
     siteNames = true
     asked.clear()
+    nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS
     vm.followPhone()
     advanceUntilIdle()
     assertEquals("Ici · Sainte-Anne", vm.app.value.choices.herePlace!!.place.label)
@@ -122,6 +125,7 @@ class FollowPhoneTest {
     // The first time only, its town is asked again for the territory of its journeys (the card « Bienvenue »).
     assertEquals(listOf("https://site.test/data/places.json?lat=47.75&lon=-3.37"), asked)
     asked.clear()
+    nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS
     vm.followPhone()
     advanceUntilIdle()
     assertEquals(emptyList<String>(), asked)
@@ -161,5 +165,75 @@ class FollowPhoneTest {
     weather.complete(Unit)
     advanceUntilIdle()
     assertEquals("Ici · Sainte-Anne", (vm.app.value.states[FollowedPlace.HERE_KEY] as HomeState.Ready).snapshot.place.label)
+  }
+
+  @Test
+  fun `followPhone skips within cooldown and runs again once cooldown elapses`() = runTest {
+    var reads = 0
+    var pos = 14.44 to -60.88
+    val kv = Memory()
+    val store = PlacesStore(kv).apply { save(Choices(listOf(home), 0)) }
+    val vm = HomeViewModel(repository, store, phone = { reads++; pos }, clock = { nowMs })
+
+    // First call runs even when clock is 0L.
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(1, reads)
+    assertEquals("Ici · Sainte-Anne", vm.app.value.choices.herePlace!!.place.label)
+
+    // Within cooldown: phone() is not called.
+    nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS - 1
+    pos = 47.75 to -3.37
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(1, reads)
+
+    // Once cooldown elapses: phone() runs again.
+    nowMs += 1
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(2, reads)
+  }
+
+  @Test
+  fun `followPhone returning null position does not consume cooldown`() = runTest {
+    var pos: Pair<Double, Double>? = null
+    var reads = 0
+    val kv = Memory()
+    val store = PlacesStore(kv).apply { save(Choices(listOf(home), 0)) }
+    val vm = HomeViewModel(repository, store, phone = { reads++; pos }, clock = { nowMs })
+
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(1, reads)
+
+    // User grants/enables location right away: not blocked by a cooldown.
+    pos = 14.44 to -60.88
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(2, reads)
+    assertEquals("Ici · Sainte-Anne", vm.app.value.choices.herePlace!!.place.label)
+  }
+
+  @Test
+  fun `addPlace with here true updates followPhone cooldown`() = runTest {
+    var reads = 0
+    val fixed = FollowedPlace(Place("Paris", 48.8534, 2.3488), emptyList())
+    val kv = Memory()
+    val store = PlacesStore(kv).apply { save(Choices(listOf(fixed), 0)) }
+    val vm = HomeViewModel(repository, store, phone = { reads++; 14.44 to -60.88 }, clock = { nowMs })
+
+    nowMs = 10_000L
+    assertTrue(vm.addPlace(Place("", 14.44, -60.88, here = true), emptyList()))
+    advanceUntilIdle()
+
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(0, reads)
+
+    nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(1, reads)
   }
 }

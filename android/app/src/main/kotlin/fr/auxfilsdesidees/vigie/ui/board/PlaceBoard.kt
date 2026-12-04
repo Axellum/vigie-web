@@ -99,7 +99,7 @@ internal object PlaceBoard {
   /** « 2026-11-30 », the local day of [t] at the place. */
   fun isoDay(t: Long, offsetS: Int): String {
     val (y, m, d) = civil(Math.floorDiv(t + offsetS, 86_400L))
-    return "%04d-%02d-%02d".format(y, m, d)
+    return "%04d-%02d-%02d".format(java.util.Locale.ROOT, y, m, d)
   }
 
   private fun isoParts(iso: String?): Triple<Int, Int, Int>? {

@@ -9,6 +9,7 @@ import fr.auxfilsdesidees.vigie.data.ShortTerm
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.sinceNoonUtc
+import java.util.Locale
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -280,5 +281,20 @@ class PlaceBoardTest {
     // The model of three days ago says its day.
     val old = PlaceParser.snow(fixture("place_snow_brevent.json").replace("2026-11-30", "2026-11-28"))!!
     assertEquals("28 nov.", PlaceBoard.snow(old, now, 3600)!!.day)
+  }
+
+  @Test
+  fun `isoDay and normal formatting keep ASCII digits under Arabic and Persian locales`() {
+    val previous = Locale.getDefault()
+    try {
+      for (tag in listOf("ar-EG-u-nu-arab", "fa-IR")) {
+        Locale.setDefault(Locale.forLanguageTag(tag))
+        assertEquals("2026-12-01", PlaceBoard.isoDay(now, 3600))
+        val page = PlaceBoard.normal(normals, recent, point(), now, 330f)
+        assertEquals(listOf(PlaceBoard.Answer("jauge", 11.1, false, "Proche des normales")), page.answers)
+      }
+    } finally {
+      Locale.setDefault(previous)
+    }
   }
 }

@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui
 import fr.auxfilsdesidees.vigie.notify.AlertTold
 import fr.auxfilsdesidees.vigie.notify.Bells
 import fr.auxfilsdesidees.vigie.notify.RuleSeen
+import java.util.Locale
 
 /**
  * The words of the alerts on a spot or a ski area (lot 4 of the plan of the alerts, sketches E and F): the good slot of an
@@ -105,7 +106,7 @@ object SpotWords {
       if (e.kind == Bells.ACTIVITY_SLOT) {
         val day = Words.dayKey(e.eventUtc, offsetS)
         val other = day != Words.dayKey(e.toldUtc, offsetS)
-        Words.activity(e.activity ?: "").lowercase() + " bon" + (if (other) " ${Words.dayShort(day).lowercase()}" else "") +
+        Words.activity(e.activity ?: "").lowercase(Locale.FRENCH) + " bon" + (if (other) " ${Words.dayShort(day).lowercase(Locale.FRENCH)}" else "") +
           (e.endUtc?.let { " de ${Words.hour(e.eventUtc, offsetS)} à ${Words.hour(it, offsetS)}" } ?: " à ${Words.hour(e.eventUtc, offsetS)}")
       } else {
         e.amount?.let { "${Math.round(it)}${NBSP}cm de neige en 48${NBSP}h" } ?: "neige fraîche"

@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -428,7 +429,7 @@ private fun DrawScope.drawFrise(
     if (gusts.isNotEmpty()) {
       val (iG, g) = gusts.maxBy { it.second }
       val xr = xC(iG).coerceIn(gx + 34 * k, gx + gw - 34 * k)
-      text(measurer, String.format(w.gusts, Words.kmh(g)), xr, y(190f), VigieColors.Text, Anchor.Middle, avoid = xc)
+      text(measurer, String.format(Locale.ROOT, w.gusts, Words.kmh(g)), xr, y(190f), VigieColors.Text, Anchor.Middle, avoid = xc)
     }
     for (i in 1 until Frise.HOURS step 3) {
       val deg = hours[i].weather?.windDeg ?: continue
@@ -471,9 +472,9 @@ private fun DrawScope.drawFrise(
         Vigil.Status.NoSource -> w.vigilNoSource to VigieColors.Text3
         Vigil.Status.None -> w.noAlert to VigieColors.Text3
         Vigil.Status.Warnings ->
-          (if (untimed.isNotEmpty()) String.format(w.vigilUntimed, untimed.map(Vigil::label).distinct().joinToString(", ")) else w.vigilNotHere) to VigieColors.Text3
+          (if (untimed.isNotEmpty()) String.format(Locale.ROOT, w.vigilUntimed, untimed.map(Vigil::label).distinct().joinToString(", ")) else w.vigilNotHere) to VigieColors.Text3
         Vigil.Status.LastKnownWarnings ->
-          (if (untimed.isNotEmpty()) String.format(w.vigilUntimed, untimed.map(Vigil::label).distinct().joinToString(", ")) else w.vigilUnknown) to VigieColors.Warning
+          (if (untimed.isNotEmpty()) String.format(Locale.ROOT, w.vigilUntimed, untimed.map(Vigil::label).distinct().joinToString(", ")) else w.vigilUnknown) to VigieColors.Warning
         Vigil.Status.ExpiredUnknown -> w.vigilExpiredUnknown to VigieColors.Text3
         Vigil.Status.StatusUnknown -> w.vigilUnknown to VigieColors.Text3
       }

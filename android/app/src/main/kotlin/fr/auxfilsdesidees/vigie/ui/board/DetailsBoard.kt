@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.ShortStep
 import fr.auxfilsdesidees.vigie.data.StormHour
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -260,7 +261,7 @@ object DetailsBoard {
       if (withAmounts) emptyList()
       else
         acc.map { r ->
-          val text = if (r.n * cw - 2 >= 34) (if (r.wet) kindWord(r.kind).lowercase() else "sec") else ""
+          val text = if (r.n * cw - 2 >= 34) (if (r.wet) kindWord(r.kind).lowercase(Locale.FRENCH) else "sec") else ""
           QuarterRun(r.wet, r.i0, r.n, text)
         }
     // The amounts: a bar per quarter hour, the mean of AROME-PI over the few km around the place.
@@ -279,7 +280,7 @@ object DetailsBoard {
       for (r in acc) {
         if (!r.wet) continue
         val amount = if (r.mm >= 0.05) "${HomeBoard.fmt(r.mm, if (r.mm < 10) 1 else 0)} mm" else ""
-        val kind = kindWord(r.kind ?: "rain").lowercase()
+        val kind = kindWord(r.kind ?: "rain").lowercase(Locale.FRENCH)
         val text = if (r.kind != null && r.kind != "rain" && amount.isNotEmpty()) "$kind · $amount" else amount.ifEmpty { kind }
         val tw = text.length * 6f
         val x = (r.i0 * cw + 1.5f).coerceIn(0f, maxOf(0f, w - tw))

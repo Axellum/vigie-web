@@ -301,6 +301,6 @@ object BoardWidget {
     val d = doy - (153 * mp + 2) / 5 + 1
     val m = if (mp < 10) mp + 3 else mp - 9
     val y = yoe + era * 400 + (if (m <= 2) 1 else 0)
-    return "%04d-%02d-%02d".format(y, m, d)
+    return "%04d-%02d-%02d".format(java.util.Locale.ROOT, y, m, d)
   }
 }

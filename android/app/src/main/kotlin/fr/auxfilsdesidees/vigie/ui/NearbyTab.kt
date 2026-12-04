@@ -218,7 +218,7 @@ private fun SkiPage(
             foot = footAsk?.let { point(it.first) },
             status = status(topAsk.first),
             bulletin = reads[avAsk.first].of<AvalancheBulletin>(),
-            onBulletin = { url -> runCatching { uri.openUri(url) } },
+            onBulletin = { url -> openHttpsUri(uri, url) },
             now = now,
             snowAlert = link?.let { snowButton(it, a) },
             snow = snowAsk?.let { reads[it.first].of<SnowDepth>() },

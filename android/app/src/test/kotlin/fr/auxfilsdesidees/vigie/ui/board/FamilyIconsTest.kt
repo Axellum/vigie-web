@@ -1,7 +1,12 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
 import androidx.compose.ui.graphics.vector.PathParser
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,6 +67,53 @@ class FamilyIconsTest {
       }
       assertTrue("$name draws nothing", shapes > 0)
       assertTrue("$name: masks $wanted not in $masks", masks.containsAll(wanted))
+    }
+  }
+
+  @Test
+  fun `concurrent reads of icons and glyphs share one parsed node per key`() {
+    val threads = 8
+    val rounds = 50
+    val pool = Executors.newFixedThreadPool(threads)
+    val start = CountDownLatch(1)
+    val done = CountDownLatch(threads)
+    val errors = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+    val iconNames = MERIDIEN_ICONS.keys.toList()
+    val glyphNames = CARD_GLYPHS.keys.toList()
+    val seenIcons = java.util.concurrent.ConcurrentHashMap<String, SvgNode>()
+    val seenGlyphs = java.util.concurrent.ConcurrentHashMap<String, SvgNode>()
+
+    try {
+      repeat(threads) {
+        pool.submit {
+          try {
+            start.await()
+            repeat(rounds) {
+              for (name in iconNames) {
+                val node = requireNotNull(FamilyIcons.icon(name)) { "missing icon $name" }
+                val first = seenIcons.putIfAbsent(name, node)
+                if (first != null) assertSame("icon $name parsed twice", first, node)
+              }
+              for (name in glyphNames) {
+                val node = requireNotNull(FamilyIcons.glyph(name)) { "missing glyph $name" }
+                val first = seenGlyphs.putIfAbsent(name, node)
+                if (first != null) assertSame("glyph $name parsed twice", first, node)
+              }
+              assertNull(FamilyIcons.icon("unknown-icon"))
+              assertNull(FamilyIcons.glyph("unknown-glyph"))
+            }
+          } catch (t: Throwable) {
+            errors += t
+          } finally {
+            done.countDown()
+          }
+        }
+      }
+      start.countDown()
+      assertTrue("timed out waiting for icon threads", done.await(15, TimeUnit.SECONDS))
+      assertTrue("unexpected errors: $errors", errors.isEmpty())
+    } finally {
+      pool.shutdownNow()
     }
   }
 }
