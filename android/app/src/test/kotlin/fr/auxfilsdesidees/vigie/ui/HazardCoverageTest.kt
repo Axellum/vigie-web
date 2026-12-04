@@ -110,4 +110,15 @@ class HazardCoverageTest {
     assertNull(report.sourcesTotal)
     assertTrue(report.isAllClear)
   }
+
+  @Test
+  fun `malformed complete payload with zero total or zero ok sources degrades to Unavailable`() {
+    val zeroZero = HazardCoverage.assess(point("GREEN", "complete", ok = 0, total = 0))
+    assertEquals(HazardCoverage.Status.Unavailable, zeroZero.status)
+    assertFalse(zeroZero.isAllClear)
+
+    val zeroOfNine = HazardCoverage.assess(point("GREEN", "complete", ok = 0, total = 9))
+    assertEquals(HazardCoverage.Status.Unavailable, zeroOfNine.status)
+    assertFalse(zeroOfNine.isAllClear)
+  }
 }

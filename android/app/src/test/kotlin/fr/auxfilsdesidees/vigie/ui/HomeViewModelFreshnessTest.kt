@@ -53,7 +53,11 @@ class HomeViewModelFreshnessTest {
   private var failReads = false
   private var pointGate: CompletableDeferred<Unit>? = null
   private var overviewGate: CompletableDeferred<Unit>? = null
+  private var favGate: CompletableDeferred<Unit>? = null
   private var failOverview = false
+  private var failFavourite = false
+  private var overviewSpotName = "Plage du Kerou"
+  private var favouriteName = "La Grande Plage"
   private val pointRequests = mutableListOf<String>()
   private val forcedPointRequests = mutableListOf<Boolean>()
   private var vigilJson = """{"server_utc": 1795373156, "countries": ["FR"], "vigilances": [], "coverage": [{"status": "ok"}]}"""
@@ -72,10 +76,15 @@ class HomeViewModelFreshnessTest {
           if (failReads) throw IOException("offline")
           vigilJson
         }
-        else -> {
+        "/v1/activities/overview" in url -> {
           overviewGate?.await()
           if (failOverview) throw ApiException(503)
-          fixture("overview_three_spots.json")
+          fixture("overview_three_spots.json").replace("Plage du Kerou", overviewSpotName)
+        }
+        else -> {
+          favGate?.await()
+          if (failFavourite) throw IOException("timeout")
+          fixture("activities_plouharnel.json").replace("La Grande Plage", favouriteName)
         }
       }
     }
@@ -372,5 +381,78 @@ class HomeViewModelFreshnessTest {
     assertEquals(14.0, ready.snapshot.point.tempC!!, 0.0)
     assertTrue(ready.snapshot.spots.isEmpty())
     failOverview = false
+  }
+
+  @Test
+  fun `Stage 2 enrichment failure retains cached spots and favourite without UI wipe`() = runTest {
+    val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), listOf("plouharnel-la-grande-plage", "le-pouldu-plage-du-kerou"))
+    val vm = viewModel(Choices(listOf(lorient), 0))
+    advanceUntilIdle()
+
+    val initial = vm.app.value.states[lorient.key] as HomeState.Ready
+    assertEquals(2, initial.snapshot.spots.size)
+    assertFalse(initial.snapshot.spotsStale)
+    assertEquals("La Grande Plage", initial.snapshot.favourite?.name)
+
+    // Start a progressive refresh where Stage 2 overview fails (503) and favourite fails (IOException).
+    val ovGate = CompletableDeferred<Unit>()
+    val fGate = CompletableDeferred<Unit>()
+    overviewGate = ovGate
+    favGate = fGate
+    failOverview = true
+    failFavourite = true
+
+    vm.refresh()
+    advanceUntilIdle()
+
+    // Stage 1 preserves spots + favourite.
+    val stage1 = vm.app.value.states[lorient.key] as HomeState.Ready
+    assertEquals(2, stage1.snapshot.spots.size)
+    assertEquals("La Grande Plage", stage1.snapshot.favourite?.name)
+
+    // Stage 2 completes with both enrichment failures -> spots + favourite remain intact (spotsStale = true).
+    ovGate.complete(Unit)
+    fGate.complete(Unit)
+    advanceUntilIdle()
+
+    val afterStage2 = vm.app.value.states[lorient.key] as HomeState.Ready
+    assertFalse(afterStage2.refreshing)
+    assertNull(afterStage2.error)
+    assertEquals(2, afterStage2.snapshot.spots.size)
+    assertTrue(afterStage2.snapshot.spotsStale)
+    assertEquals("La Grande Plage", afterStage2.snapshot.favourite?.name)
+
+    // Partial failure: overview fails while favourite succeeds -> spots preserved stale, favourite updated.
+    failOverview = true
+    failFavourite = false
+    favouriteName = "Plage Updated"
+    overviewGate = null
+    favGate = null
+    nowMs += HomeViewModel.REFRESH_COOLDOWN_MS
+    vm.refresh()
+    advanceUntilIdle()
+
+    val partial1 = vm.app.value.states[lorient.key] as HomeState.Ready
+    assertEquals(2, partial1.snapshot.spots.size)
+    assertTrue(partial1.snapshot.spotsStale)
+    assertEquals("Plage Updated", partial1.snapshot.favourite?.name)
+
+    // Partial failure: overview succeeds while favourite fails -> spots updated fresh, favourite preserved.
+    failOverview = false
+    failFavourite = true
+    overviewSpotName = "Plage du Kerou Updated"
+    nowMs += HomeViewModel.REFRESH_COOLDOWN_MS
+    vm.refresh()
+    advanceUntilIdle()
+
+    val partial2 = vm.app.value.states[lorient.key] as HomeState.Ready
+    assertEquals(2, partial2.snapshot.spots.size)
+    assertFalse(partial2.snapshot.spotsStale)
+    assertEquals("Plage du Kerou Updated", partial2.snapshot.spots[1].name)
+    assertEquals("Plage Updated", partial2.snapshot.favourite?.name)
+
+    failFavourite = false
+    overviewSpotName = "Plage du Kerou"
+    favouriteName = "La Grande Plage"
   }
 }

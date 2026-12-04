@@ -83,6 +83,8 @@ class VigieRepository private constructor(
       val vigilText = vigilancesTask.await()
       val fetchedAtUtc = clock() / 1000
 
+      var prior: RawRead? = null
+      var priorLoaded = false
       val enrichmentPending = (overviewTask != null && !overviewTask.isCompleted) || (favouriteTask != null && !favouriteTask.isCompleted)
       if (enrichmentPending) {
         val coreRaw = RawRead(pointText, null, null, vigilText, fetchedAtUtc = fetchedAtUtc)
@@ -91,8 +93,11 @@ class VigieRepository private constructor(
         if (coreSnapshot.point.serverUtc > 0) {
           copies?.let { c ->
             onDisk {
-              val prior = c.read(place)
-              c.save(place, coreRaw.copy(overview = prior?.overview, favourite = prior?.favourite))
+              c.read(place).also { p ->
+                prior = p
+                priorLoaded = true
+                c.save(place, coreRaw.copy(overview = p?.overview, favourite = p?.favourite))
+              }
             }
           }
         }
@@ -100,10 +105,23 @@ class VigieRepository private constructor(
 
       val overviewText = overviewTask?.await()
       val favouriteText = favouriteTask?.await()
+      if (spotIds.isNotEmpty() && (overviewText == null || favouriteText == null) && !priorLoaded) {
+        copies?.let { c ->
+          onDisk {
+            prior = c.read(place)
+            priorLoaded = true
+          }
+        }
+      }
+      val keptOverview = if (spotIds.isNotEmpty()) overviewText ?: prior?.overview else null
+      val keptFavourite = if (spotIds.isNotEmpty()) favouriteText ?: prior?.favourite else null
       // An unreadable point fails the read here, before anything is kept; a point without the server's time is shown but
       // not kept. Either way the last good copy stays.
-      val raw = RawRead(pointText, overviewText, favouriteText, vigilText, fetchedAtUtc = fetchedAtUtc)
-      val snapshot = VigieParser.snapshot(place, spotIds, raw)
+      val raw = RawRead(pointText, keptOverview, keptFavourite, vigilText, fetchedAtUtc = fetchedAtUtc)
+      val parsedSnapshot = VigieParser.snapshot(place, spotIds, raw)
+      val snapshot =
+        if (spotIds.isNotEmpty() && overviewText == null && prior?.overview != null) parsedSnapshot.copy(spotsStale = true)
+        else parsedSnapshot
       if (snapshot.point.serverUtc > 0) copies?.let { c -> onDisk { c.save(place, raw) } }
       snapshot
     }

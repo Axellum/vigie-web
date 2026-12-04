@@ -238,14 +238,7 @@ class HomeViewModel(
             try {
               val finalSnap =
                 repository.loadProgressive(place.place, place.spots, forceRefresh) { core ->
-                  val merged =
-                    if (kept == null) core
-                    else
-                      core.copy(
-                        spots = kept.spots.filter { it.id in place.spots },
-                        spotsStale = kept.spotsStale,
-                        favourite = kept.favourite?.takeIf { it.id == place.spots.firstOrNull() },
-                      )
+                  val merged = mergeEnrichment(core, kept, place.spots, markFallbackStale = false)
                   val coreState = HomeState.Ready(merged, refreshing = false, error = null).namedNow(key)
                   setState(key, coreState)
                   readAtMs[key] = clock()
@@ -253,7 +246,8 @@ class HomeViewModel(
                   if (key == FollowedPlace.HERE_KEY) keepOffset((coreState as HomeState.Ready).snapshot)
                   tell()
                 }
-              HomeState.Ready(finalSnap, refreshing = false, error = null)
+              val mergedFinal = mergeEnrichment(finalSnap, kept, place.spots, markFallbackStale = true)
+              HomeState.Ready(mergedFinal, refreshing = false, error = null)
             } catch (err: CancellationException) {
               throw err
             } catch (err: Exception) {
@@ -271,6 +265,22 @@ class HomeViewModel(
           if (jobs[key]?.isActive != true || jobs[key] === currentCoroutineContext()[Job]) activeForced -= key
         }
       }
+  }
+
+  private fun mergeEnrichment(
+    snap: Snapshot,
+    kept: Snapshot?,
+    spotIds: List<String>,
+    markFallbackStale: Boolean,
+  ): Snapshot {
+    if (kept == null || spotIds.isEmpty()) return snap
+    val keepSpots = snap.spots.isEmpty()
+    val spots = if (keepSpots) kept.spots.filter { it.id in spotIds } else snap.spots
+    val spotsStale =
+      if (keepSpots && spots.isNotEmpty()) (if (markFallbackStale) true else kept.spotsStale)
+      else snap.spotsStale
+    val favourite = snap.favourite ?: kept.favourite?.takeIf { it.id == spotIds.firstOrNull() }
+    return snap.copy(spots = spots, spotsStale = spotsStale, favourite = favourite)
   }
 
   private fun HomeState.isFresh(): Boolean = this is HomeState.Ready && error == null

@@ -26,13 +26,16 @@ object HazardCoverage {
   }
 
   fun assess(point: PointNow): Report {
-    val status =
+    val rawStatus =
       when (point.hazardsCoverage) {
         "complete" -> Status.Complete
         "partial" -> Status.Partial
         "unavailable" -> Status.Unavailable
         else -> Status.Unknown
       }
+    val status =
+      if (rawStatus == Status.Complete && (point.hazardsSourcesTotal == 0 || point.hazardsSourcesOk == 0)) Status.Unavailable
+      else rawStatus
     val level = point.alertLevel
     return Report(
       status = status,
