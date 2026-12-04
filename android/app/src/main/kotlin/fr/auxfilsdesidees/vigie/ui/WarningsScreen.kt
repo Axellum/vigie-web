@@ -318,9 +318,9 @@ private fun WarningCard(w: Vigilance, nowUtc: Long, offsetS: Int, expired: Boole
             TextLink(stringResource(if (open) R.string.vigil_fold else R.string.vigil_read)) { open = !open }
           }
         }
-        w.web?.let { url ->
+        w.web?.takeIf(::isSafeHttpsUri)?.let { url ->
           val uri = LocalUriHandler.current
-          TextLink(url.substringAfter("://").substringBefore('/')) { runCatching { uri.openUri(url) } }
+          TextLink(url.substringAfter("://").substringBefore('/')) { openHttpsUri(uri, url) }
         }
       }
     }

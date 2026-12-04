@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.data
 
+import java.util.Locale
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -423,6 +424,23 @@ class VigieParserTest {
     assertEquals(1795782600L, VigieParser.isoSeconds("2026-11-27T12:30"))
     assertEquals(1795746600L, VigieParser.isoSeconds("2026-11-27T00:00:00.123-0230"))
     assertNull(VigieParser.isoSeconds("27/11/2026"))
+  }
+
+  @Test
+  fun `vigilances language selection handles uppercase I codes under Turkish locale`() {
+    val previous = Locale.getDefault()
+    try {
+      Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+      val json =
+        """{"countries":["IT"],"coverage":[],"vigilances":[{"id":"v1","level":"YELLOW","phenomenon":"rain","texts":[
+          {"language":"IT","headline":"Allerta IT"},
+          {"language":"IE","headline":"Warning IE"},
+          {"language":"FR","headline":"Alerte FR"}
+        ]}]}"""
+      assertEquals("Alerte FR", VigieParser.vigilances(json).items.single().headline)
+    } finally {
+      Locale.setDefault(previous)
+    }
   }
 
   private companion object {

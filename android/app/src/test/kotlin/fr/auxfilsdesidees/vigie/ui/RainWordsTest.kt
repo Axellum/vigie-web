@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui
 import fr.auxfilsdesidees.vigie.data.RainAlert
 import fr.auxfilsdesidees.vigie.notify.AlertTold
 import fr.auxfilsdesidees.vigie.notify.RuleSeen
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -46,5 +47,16 @@ class RainWordsTest {
       RainWords.summary(15, "Lorient"),
     )
     assertEquals("Prévenu · 10${nb}min", RainWords.told(10))
+  }
+
+  @Test
+  fun `toldWhen keeps ASCII day and month digits under Arabic numeral locale`() {
+    val previous = Locale.getDefault()
+    try {
+      Locale.setDefault(Locale.forLanguageTag("ar-EG-u-nu-arab"))
+      assertEquals("28/11 16${nb}h${nb}05", RainWords.toldWhen(now - 41 * 3600 - 10 * 60, now, off))
+    } finally {
+      Locale.setDefault(previous)
+    }
   }
 }

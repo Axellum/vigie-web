@@ -594,7 +594,7 @@ private fun SeasonPillView(s: HomeBoard.SeasonPill, pal: BoardPalette) {
 @Composable
 internal fun SectionHeader(left: String, pal: BoardPalette, right: @Composable () -> Unit) {
   Row(Modifier.fillMaxWidth().height(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-    Text(left.uppercase(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 1)
+    Text(left.uppercase(Locale.FRENCH), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 1)
     right()
   }
 }

@@ -1,9 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
+import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
@@ -134,11 +132,6 @@ private fun levelOf(level: String): Bell =
     else -> Bell.YELLOW
   }
 
-/** The account page in the phone's browser; false when the phone has none. */
+/** The account page in the phone's browser; false when the phone has none or the URI is invalid. */
 private fun openPage(context: Context, url: String): Boolean =
-  try {
-    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    true
-  } catch (err: ActivityNotFoundException) {
-    false
-  }
+  openExternalUri(context, url, allowDebugLoopback = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0)

@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The weather icons of the Vigie family, drawn from the SVG of the Home Assistant card (`FamilyIconData.kt`, written by
@@ -157,13 +158,13 @@ internal fun DrawScope.drawSvg(root: SvgNode, box: Float, cx: Float, cy: Float, 
 internal class SvgStyle0(val fill: String, val stroke: String, val width: Float, val color: Color)
 
 internal object FamilyIcons {
-  private val icons = HashMap<String, SvgNode>()
-  private val glyphs = HashMap<String, SvgNode>()
+  private val icons = ConcurrentHashMap<String, SvgNode>()
+  private val glyphs = ConcurrentHashMap<String, SvgNode>()
 
   /** The drawing of an icon of the family by its name (`soleil`, `eclaircies`…), null for an unknown one. */
-  fun icon(name: String): SvgNode? = MERIDIEN_ICONS[name]?.let { icons.getOrPut(name) { SvgReader.read(it) } }
+  fun icon(name: String): SvgNode? = MERIDIEN_ICONS[name]?.let { raw -> icons.computeIfAbsent(name) { SvgReader.read(raw) } }
 
-  fun glyph(name: String): SvgNode? = CARD_GLYPHS[name]?.let { glyphs.getOrPut(name) { SvgReader.read(it) } }
+  fun glyph(name: String): SvgNode? = CARD_GLYPHS[name]?.let { raw -> glyphs.computeIfAbsent(name) { SvgReader.read(raw) } }
 }
 
 /** Draws the weather icon [kind] centred on ([cx], [cy]), [size] wide, in the colours of [palette]; nothing for null. */

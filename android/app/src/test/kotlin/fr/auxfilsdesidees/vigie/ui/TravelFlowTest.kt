@@ -60,6 +60,7 @@ class TravelFlowTest {
   private val home = FollowedPlace(Place("Lorient", 47.75, -3.37, "Bretagne", here = true), listOf("plouharnel-la-grande-plage"))
   private var at: Pair<Double, Double>? = 47.75 to -3.37
   private var syncs = 0
+  private var nowMs = 0L
 
   @Before
   fun main() {
@@ -75,7 +76,7 @@ class TravelFlowTest {
     val kv = Memory()
     val store = PlacesStore(kv).apply { save(Choices(listOf(home), 0)) }
     val bells = BellLink({ syncs++; BellState.Off }, { Result.success(null) })
-    return HomeViewModel(repository, store, bellLink = bells, phone = { at }) to kv
+    return HomeViewModel(repository, store, bellLink = bells, phone = { at }, clock = { nowMs }) to kv
   }
 
   /** At home, then in Martinique: the journey begins from home. */
@@ -84,6 +85,7 @@ class TravelFlowTest {
     vm.followPhone()
     advanceUntilIdle()
     at = 14.44 to -60.88
+    nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS
     vm.followPhone()
     advanceUntilIdle()
   }
@@ -100,6 +102,7 @@ class TravelFlowTest {
     assertEquals(TravelCard.NONE, vm.app.value.choices.travel.card)
 
     at = 14.44 to -60.88
+    nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS
     vm.followPhone()
     advanceUntilIdle()
     val there = vm.app.value.choices.travel
@@ -115,6 +118,7 @@ class TravelFlowTest {
     assertEquals(1, syncs)
 
     at = 47.75 to -3.37
+    nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS
     vm.followPhone()
     advanceUntilIdle()
     assertEquals(TravelCard.BACK, vm.app.value.choices.travel.card)
@@ -137,6 +141,7 @@ class TravelFlowTest {
     assertNull(vm.app.value.choices.herePlace?.bell)
     assertEquals(0, syncs)
     at = 47.75 to -3.37
+    nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS
     vm.followPhone()
     advanceUntilIdle()
     assertEquals(TravelCard.NONE, vm.app.value.choices.travel.card)
@@ -149,6 +154,7 @@ class TravelFlowTest {
     toMartinique(vm)
     vm.welcomeBell()
     at = 47.75 to -3.37
+    nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS
     vm.followPhone()
     advanceUntilIdle()
     vm.backKeep()

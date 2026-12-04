@@ -146,6 +146,7 @@ class HomeViewModel(
   private val startedAtMs = mutableMapOf<String, Long>()
   private var searchJob: Job? = null
   private var hereJob: Job? = null
+  private var lastFollowAtMs: Long? = null
 
   /** One talk with the bells' server at a time, in the order asked: the last change is the one the server keeps. */
   private val bellTalk = Mutex()
@@ -293,6 +294,7 @@ class HomeViewModel(
         _app.update { it.copy(states = it.states - FollowedPlace.HERE_KEY) }
       }
       next.herePlace?.let(::load)
+      lastFollowAtMs = clock()
       hereJob?.cancel()
       hereJob = viewModelScope.launch { moveHere(place.lat, place.lon) }
       viewModelScope.launch { repository.keepOnly(next.places.map { it.place }) }
@@ -314,9 +316,12 @@ class HomeViewModel(
    */
   fun followPhone() {
     if (_app.value.choices.herePlace == null || hereJob?.isActive == true) return
+    val last = lastFollowAtMs
+    if (last != null && clock() - last < FOLLOW_COOLDOWN_MS) return
     hereJob =
       viewModelScope.launch {
         val at = bonus { phone() } ?: return@launch
+        lastFollowAtMs = clock()
         moveHere(Geo.roundKm(at.first), Geo.roundKm(at.second))
       }
   }
@@ -785,6 +790,7 @@ class HomeViewModel(
 
   companion object {
     const val STALE_AFTER_MS = 90_000L
+    internal const val FOLLOW_COOLDOWN_MS = 60_000L
     private const val COLD_START_GRACE_MS = 2_000L
     private const val SEARCH_PAUSE_MS = 300L
 

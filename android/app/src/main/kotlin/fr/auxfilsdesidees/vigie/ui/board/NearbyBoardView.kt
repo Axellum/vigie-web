@@ -48,6 +48,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import java.util.Locale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import fr.auxfilsdesidees.vigie.R
@@ -142,7 +143,7 @@ private fun Star(kept: Boolean, size: Int, onClick: () -> Unit, pal: BoardPalett
 private fun Title(name: String, note: String, pal: BoardPalette) {
   Text(
     buildAnnotatedString {
-      withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Bold, letterSpacing = 0.06.em)) { append(name.uppercase()) }
+      withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Bold, letterSpacing = 0.06.em)) { append(name.uppercase(Locale.FRENCH)) }
       if (note.isNotEmpty()) withStyle(SpanStyle(color = pal.t4, fontWeight = FontWeight.Medium, fontSize = fs(11f))) { append(" · $note") }
     },
     fontSize = fs(11f),
@@ -358,7 +359,7 @@ fun BeachBoardView(
 @Composable
 private fun TileView(t: NearbyBoard.Tile, pal: BoardPalette, modifier: Modifier) {
   Column(modifier.border(1.5.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-    Text(t.key.uppercase(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.05.em, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(t.key.uppercase(Locale.FRENCH), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.05.em, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Text(
       buildAnnotatedString {
         withStyle(SpanStyle(color = pal.nearbyTone(t.tone, t.tempC))) { append(t.value) }

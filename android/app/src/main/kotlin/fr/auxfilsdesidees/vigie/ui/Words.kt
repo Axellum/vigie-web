@@ -89,7 +89,7 @@ object Words {
    * (« Espagne »). Null when the site gave no country, or no region in metropolitan France.
    */
   fun territory(region: String?, country: String?): String? {
-    val cc = country?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return null
+    val cc = country?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null
     OVERSEAS[cc]?.let { return it }
     if (cc == "FR") return region?.trim()?.takeIf { it.isNotEmpty() }?.let { REGIONS[it] ?: it }
     return country(cc)
@@ -423,7 +423,7 @@ object Words {
   private val MONTHS = listOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
 
   /** « mar. 24 nov. » for a local day key. */
-  fun dateShort(key: Long): String = "${dayShort(key).lowercase()} ${dayOfMonth(key)} ${MONTHS[monthOf(key) - 1]}"
+  fun dateShort(key: Long): String = "${dayShort(key).lowercase(Locale.FRENCH)} ${dayOfMonth(key)} ${MONTHS[monthOf(key) - 1]}"
 
   /** From this age on, a read is old: its time comes with its age, as [RainHour] no longer trusts it. */
   const val OLD_READ_S = RainHour.MAX_AGE_S

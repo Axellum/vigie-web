@@ -53,10 +53,40 @@ object Locator {
     return candidates.firstOrNull { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
   }
 
-  private fun lastKnown(lm: LocationManager): Location? =
-    try {
-      lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER)
-    } catch (err: SecurityException) {
-      null
+  internal fun lastKnownProviders(sdkInt: Int): List<String> = buildList {
+    add(LocationManager.NETWORK_PROVIDER)
+    if (sdkInt >= Build.VERSION_CODES.S) {
+      add(LocationManager.FUSED_PROVIDER)
+      add(LocationManager.GPS_PROVIDER)
     }
+    add(LocationManager.PASSIVE_PROVIDER)
+  }
+
+  internal fun <T> pickLastKnown(
+    providers: List<String>,
+    read: (String) -> T?,
+    timeMs: (T) -> Long,
+  ): T? {
+    var best: T? = null
+    var bestTime = Long.MIN_VALUE
+    for (provider in providers) {
+      val fix =
+        try {
+          read(provider)
+        } catch (_: SecurityException) {
+          null
+        }
+      if (fix != null) {
+        val t = timeMs(fix)
+        if (best == null || t > bestTime) {
+          best = fix
+          bestTime = t
+        }
+      }
+    }
+    return best
+  }
+
+  private fun lastKnown(lm: LocationManager): Location? =
+    pickLastKnown(lastKnownProviders(Build.VERSION.SDK_INT), lm::getLastKnownLocation, Location::getTime)
 }

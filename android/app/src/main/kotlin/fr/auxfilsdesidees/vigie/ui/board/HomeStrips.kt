@@ -48,6 +48,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import java.util.Locale
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.StormHour
 import fr.auxfilsdesidees.vigie.ui.smoothPath
@@ -430,8 +431,8 @@ internal fun DayStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) 
       fun width(text: String, size: Float, weight: FontWeight, spacing: Float = 0f) =
         measurer.measure(text, TextStyle(fontSize = with(density) { size.dp.toSp() }, fontWeight = weight, letterSpacing = spacing.em), softWrap = false).size.width / density.density
       val scale = { tight: Boolean -> RADAR_COLOURS.size * 9f + (RADAR_COLOURS.size - 1) * (if (tight) 1f else 2f) + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * (if (tight) 2f else 3f) + width("mm/h", 10f, FontWeight.Normal) + 3 }
-      val full = width("${days.size} jours · max et min".uppercase(), 11f, FontWeight.Bold, 0.06f)
-      val short = width("${days.size} jours".uppercase(), 11f, FontWeight.Bold, 0.06f)
+      val full = width("${days.size} jours · max et min".uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
+      val short = width("${days.size} jours".uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
       when {
         w < 352 -> if (short + 10 + scale(false) <= w) 1 else 2
         full + 10 + scale(false) <= w -> 0

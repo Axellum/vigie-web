@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.data.ActivityVerdict
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.TideExtreme
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -154,5 +155,18 @@ class WordsTest {
     assertEquals("Rafales très marquées", Words.reason("gust_gap.very_gusty"))
     assertNull(Words.reason("swell_period.new_state"))
     assertNull(Words.reason(null))
+  }
+
+  @Test
+  fun `territory uppercases ISO country codes with Locale ROOT under Turkish locale`() {
+    val previous = Locale.getDefault()
+    try {
+      Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+      assertEquals(Words.country("IE"), Words.territory(null, "ie"))
+      assertEquals(Words.country("IT"), Words.territory(null, "it"))
+      assertEquals("Bretagne", Words.territory("Brittany", "fr"))
+    } finally {
+      Locale.setDefault(previous)
+    }
   }
 }
