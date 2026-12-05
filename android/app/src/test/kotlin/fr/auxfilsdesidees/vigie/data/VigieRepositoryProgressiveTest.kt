@@ -349,6 +349,58 @@ class VigieRepositoryProgressiveTest {
     assertNull(repo.saved(LORIENT, SPOTS)!!.favourite)
   }
 
+  @Test
+  fun `malformed HTTP 200 overview does not poison overviewCache and preserves prior OfflineCopies`() = runTest {
+    var nowMs = 1_000_000L
+    var malformed = true
+    var overviewRequests = 0
+    val shelf = Memory()
+    val copies = OfflineCopies(shelf)
+    copies.save(
+      LORIENT,
+      RawRead(
+        point = fixture("point_lorient.json"),
+        overview = VigieParser.cutOverview(fixture("overview_three_spots.json"), SPOTS),
+        favourite = fixture("activities_plouharnel.json"),
+        vigilances = null,
+        fetchedAtUtc = 1_795_353_500L,
+      ),
+    )
+    val repo =
+      VigieRepository.forTest(
+        baseUrl = "https://example.test",
+        clock = { nowMs },
+        copies = copies,
+        io = UnconfinedTestDispatcher(testScheduler),
+      ) { url, _ ->
+        when {
+          "/v1/point" in url -> fixture("point_lorient.json")
+          "/v1/vigilances" in url -> fixture("vigilances_ajaccio.json")
+          "/v1/activities/overview" in url -> {
+            overviewRequests++
+            if (malformed) """{"error":"upstream"}""" else fixture("overview_three_spots.json")
+          }
+          else -> fixture("activities_plouharnel.json")
+        }
+      }
+
+    // First call gets a malformed HTTP 200 body: must NOT cache it and must preserve prior spots as stale.
+    val snapBad = repo.loadProgressive(LORIENT, SPOTS, forceRefresh = false)
+    assertEquals(1, overviewRequests)
+    assertFalse(snapBad.spotsLoaded)
+    assertTrue(snapBad.spotsStale)
+    assertEquals(2, snapBad.spots.size)
+
+    // Second non-forced call 1 minute later (inside 10-min TTL) must re-fetch because malformed body was never cached.
+    nowMs += 60_000L
+    malformed = false
+    val snapGood = repo.loadProgressive(LORIENT, SPOTS, forceRefresh = false)
+    assertEquals(2, overviewRequests)
+    assertTrue(snapGood.spotsLoaded)
+    assertFalse(snapGood.spotsStale)
+    assertEquals(2, snapGood.spots.size)
+  }
+
   private companion object {
     val LORIENT = Place("Lorient", 47.75, -3.37)
     val SPOTS = listOf("plouharnel-la-grande-plage", "le-pouldu-plage-du-kerou")

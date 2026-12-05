@@ -488,6 +488,16 @@ class VigieParserTest {
     assertNull(invalid.hazardsSourcesTotal)
   }
 
+  @Test
+  fun `overview and cutOverview reject malformed JSON shapes instead of treating them as empty spots`() {
+    val badBodies = listOf("{}", "[]", "null", """{"error":"upstream"}""", """{"stale":false,"spots":"oops"}""", """{"spots":null}""")
+    for (body in badBodies) {
+      assertTrue("overview should reject $body", runCatching { VigieParser.overview(body, SPOTS) }.isFailure)
+      assertTrue("cutOverview should reject $body", runCatching { VigieParser.cutOverview(body, SPOTS) }.isFailure)
+      assertTrue("catalogue should reject $body", runCatching { VigieParser.catalogue(body) }.isFailure)
+    }
+  }
+
   private companion object {
     val LORIENT = Place("Lorient", 47.75, -3.37)
     val SPOTS = listOf("plouharnel-la-grande-plage", "le-pouldu-plage-du-kerou", "portivy-plage-de-l-isthme", "beuzec-plage-de-la-torche")

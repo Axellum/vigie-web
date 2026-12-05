@@ -52,34 +52,44 @@ export const init: ServerInit = async () => {
 	const retryBaseMs = Math.min(30_000, every);
 	let matching = false;
 	let dispatching = false;
+	const dispatch = async (logIdle = true): Promise<number> => {
+		if (dispatching) return 0;
+		dispatching = true;
+		try {
+			const sent = await dispatchDeliveries(await db(), { baseDelayMs: retryBaseMs });
+			if (sent && logIdle) console.log(`notify: ${sent} queued notification(s) sent`);
+			return sent;
+		} catch (e) {
+			console.error(`notify: retry dispatch failed (${(e as Error).message})`);
+			return 0;
+		} finally {
+			dispatching = false;
+		}
+	};
 	const match = async () => {
 		if (matching) return;
 		matching = true;
 		try {
-			const done = await matchAndNotify(await db(), { baseDelayMs: retryBaseMs });
-			if (done.matched || done.sent)
-				console.log(`notify: ${done.matched} new match(es), ${done.sent} notification(s) sent`);
+			const done = await matchAndNotify(await db(), { baseDelayMs: retryBaseMs, dispatch: false });
+			const sent = done.matched || pushEnabled() ? await dispatch(false) : 0;
+			if (done.matched || sent)
+				console.log(`notify: ${done.matched} new match(es), ${sent} notification(s) sent`);
 		} catch (e) {
 			console.error(`notify: run failed (${(e as Error).message})`);
 		} finally {
 			matching = false;
 		}
 	};
-	const dispatch = async () => {
-		if (dispatching) return;
-		dispatching = true;
-		try {
-			const sent = await dispatchDeliveries(await db(), { baseDelayMs: retryBaseMs });
-			if (sent) console.log(`notify: ${sent} queued notification(s) sent`);
-		} catch (e) {
-			console.error(`notify: retry dispatch failed (${(e as Error).message})`);
-		} finally {
-			dispatching = false;
-		}
-	};
 	setInterval(match, every).unref();
 	setTimeout(match, 5_000).unref();
-	setInterval(dispatch, Math.min(15_000, every)).unref();
+	if (pushEnabled()) {
+		setInterval(
+			() => {
+				void dispatch(true);
+			},
+			Math.min(15_000, every)
+		).unref();
+	}
 
 	// The alerts on criteria: the rain soon at the places of the rules (VIGIE_RAIN_INTERVAL_S, 300 s by default, 0 turns them
 	// off), only where a notification can be sent. One run at a time; each says what it cost (§ 6 of the plan of the alerts).
