@@ -273,11 +273,26 @@ object VigieParser {
     )
   }
 
+  /**
+   * Validates that [text] is a JSON object with a `"spots"` JSON array (as `/v1/activities/overview` returns).
+   * Rejects empty objects, arrays, `null`, or error payloads so malformed HTTP 200 bodies are never cached or treated
+   * as an empty spot list (`spotsLoaded = true`).
+   */
+  internal fun overviewRoot(text: String): Pair<JsonObject, JsonArray> {
+    val root =
+      Json.parseToJsonElement(text) as? JsonObject
+        ?: throw IllegalArgumentException("overview payload is not a JSON object")
+    val spots =
+      root["spots"] as? JsonArray
+        ?: throw IllegalArgumentException("overview payload is missing a spots array")
+    return root to spots
+  }
+
   /** The spots of `/v1/activities/overview` whose id is in [ids], in the order of [ids]; and whether the API flags them stale. */
   fun overview(text: String, ids: List<String>): Pair<List<Spot>, Boolean> {
-    val root = Json.parseToJsonElement(text).obj()
+    val (root, spotsArray) = overviewRoot(text)
     val byId =
-      root["spots"].arr().mapNotNull { it.objOrNull() }.associateBy { it["id"].str() ?: "" }
+      spotsArray.mapNotNull { it.objOrNull() }.associateBy { it["id"].str() ?: "" }
     val spots =
       ids.mapNotNull { id ->
         val s = byId[id] ?: return@mapNotNull null
@@ -305,9 +320,9 @@ object VigieParser {
 
   /** The overview cut down to the spots [ids] and its `stale` flag: what the copy of a place keeps of it. */
   fun cutOverview(text: String, ids: List<String>): String {
-    val root = Json.parseToJsonElement(text).obj()
+    val (root, spotsArray) = overviewRoot(text)
     val wanted = ids.toSet()
-    val kept = root["spots"].arr().filter { it.objOrNull()?.get("id").str() in wanted }
+    val kept = spotsArray.filter { it.objOrNull()?.get("id").str() in wanted }
     return JsonObject(mapOf("stale" to (root["stale"] ?: JsonNull), "spots" to JsonArray(kept))).toString()
   }
 
@@ -342,8 +357,8 @@ object VigieParser {
 
   /** Every spot of `/v1/activities/overview` that has coordinates (a spot without them cannot be offered by distance). */
   fun catalogue(text: String): List<CatalogueSpot> {
-    val root = Json.parseToJsonElement(text).obj()
-    return root["spots"].arr().mapNotNull { it.objOrNull() }.mapNotNull { s ->
+    val (_, spotsArray) = overviewRoot(text)
+    return spotsArray.mapNotNull { it.objOrNull() }.mapNotNull { s ->
       val id = s["id"].str() ?: return@mapNotNull null
       val lat = s["lat"].dbl() ?: return@mapNotNull null
       val lon = s["lon"].dbl() ?: return@mapNotNull null

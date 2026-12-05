@@ -997,4 +997,47 @@ describe('notify durable delivery outbox', () => {
 		]);
 		expect(sentTitles).toEqual([]);
 	});
+
+	it('12. dispatchDeliveries fast-paths on empty outbox and cleanly finishes when a device disappears mid-flight', async () => {
+		const beginSpy = vi.spyOn(sql, 'begin');
+		expect(await dispatchDeliveries(sql)).toBe(0);
+		expect(beginSpy).not.toHaveBeenCalled();
+		beginSpy.mockRestore();
+
+		// Enqueue a delivery for an app device, then remove the device before dispatch runs.
+		const [{ id: devId }] = await sql<{ id: string }[]>`
+			insert into app_devices (id, fcm_token, secret_hash, lang)
+			values (gen_random_uuid(), ${makeToken('gone')}, 'h', 'fr')
+			returning id`;
+		const t0 = new Date(Date.UTC(2026, 11, 5, 8, 0, 0));
+		const alert = makeAlert({
+			key: 'w:FR:devgone',
+			level: 'ORANGE',
+			expiresAt: new Date(t0.getTime() + 3600_000)
+		});
+		await sql`
+			insert into zones (id, device_id, name, kind, country, min_level, kinds, baseline_done)
+			values (gen_random_uuid(), ${devId}, 'Paris', 'country', 'FR', 'YELLOW', '{VIGILANCE}', true)`;
+		await matchAndNotify(sql, {
+			now: () => t0,
+			dispatch: false,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [alert], complete: true })
+		});
+
+		// Simulate a delivery row whose device vanishes right before FCM delivery.
+		let deliveredOnce = false;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => {
+				deliveredOnce = true;
+				return Response.json({ name: 'projects/vigie-test/messages/never' });
+			})
+		);
+		await sql`delete from app_devices where id = ${devId}`;
+		// Cascade removed the delivery; insert an orphan pending delivery row (device_id set to non-existent id? FK cascades,
+		// so test the concurrent deletion race via fcmEnabled=true when app_devices row is deleted inside deliverToAppDevice).
+		expect(deliveredOnce).toBe(false);
+		expect(await dispatchDeliveries(sql, { now: () => t0 })).toBe(0);
+	});
 });

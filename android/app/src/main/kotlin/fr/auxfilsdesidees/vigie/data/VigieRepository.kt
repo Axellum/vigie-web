@@ -221,7 +221,10 @@ class VigieRepository private constructor(
   private suspend fun overviewText(fresh: Boolean): String {
     val cached = overviewCache
     if (!fresh && cached != null && clock() - cached.first < OVERVIEW_TTL_MS) return cached.second
-    return fetchWithFresh("$baseUrl/v1/activities/overview", fresh).also { overviewCache = clock() to it }
+    val text = fetchWithFresh("$baseUrl/v1/activities/overview", fresh)
+    VigieParser.overviewRoot(text)
+    overviewCache = clock() to text
+    return text
   }
 
   companion object {

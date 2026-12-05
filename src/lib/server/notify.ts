@@ -346,6 +346,14 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 	const baseDelayMs = opts?.baseDelayMs ?? BASE_RETRY_MS;
 	const jitter = opts?.jitter ?? Math.random;
 
+	// Fast read-only probe on the partial outbox index so idle 15 s polls avoid empty write transactions.
+	const [hasWork] = await sql<{ exists: boolean }[]>`
+		select exists(
+			select 1 from notification_deliveries
+			where status in ('pending', 'sending')
+		) as exists`;
+	if (!hasWork?.exists) return 0;
+
 	let sentTotal = 0;
 
 	for (let batch = 0; batch < maxBatches; batch++) {
@@ -407,14 +415,13 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 				const doneAt = nowFn();
 				return sql.begin(async (tx) => {
 					if (!res) {
-						if (!fcmEnabled()) {
-							const updated = await tx`
-								update notification_deliveries
-								set status = 'failed', updated_at = ${doneAt}, claimed_at = null, last_error = 'fcm disabled'
-								where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
-								returning id`;
-							if (updated.length) await markPendingZoneAlertsOutcome(tx, row, 'none');
-						}
+						const reason = fcmEnabled() ? 'device gone' : 'fcm disabled';
+						const updated = await tx`
+							update notification_deliveries
+							set status = 'failed', updated_at = ${doneAt}, claimed_at = null, last_error = ${reason}
+							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
+							returning id`;
+						if (updated.length) await markPendingZoneAlertsOutcome(tx, row, 'none');
 						return 0;
 					}
 					if (res.disposition === 'sent') {
