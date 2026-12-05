@@ -151,4 +151,29 @@ class WindFlowTest {
     assertEquals(0xA8D04A8C.toInt(), mesh.colors[4])
     assertEquals(listOf<Short>(0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7), mesh.indices.take(12))
   }
+
+  @Test
+  fun `light-map contrast multipliers widen streaks and boost alpha while clamping to opaque`() {
+    val mesh = FlowMesh()
+    // One quiet streak (head 0.30, tail 0.20) and one strong streak (head 0.80, tail 0.50) to exercise alpha clamping.
+    val segments = floatArrayOf(100f, 200f, 92f, 200f, 0.30f, 0.20f, 0f, 50f, 50f, 50f, 60f, 0.80f, 0.50f, 2f)
+    mesh.build(
+      segments,
+      2,
+      WindField.INKS_LIGHT,
+      3f,
+      alphaScale = WindField.LIGHT_FLOW_ALPHA_SCALE,
+      widthScale = WindField.LIGHT_FLOW_WIDTH_SCALE,
+    )
+    assertEquals(2, mesh.count)
+    // Quiet streak: 1.1 dp * 1.25 * 3 px / 2 = 2.0625 px half-width.
+    assertEquals(200f - 2.0625f, mesh.xy[1], 1e-4f)
+    assertEquals(200f + 2.0625f, mesh.xy[3], 1e-4f)
+    // Quiet streak alpha: 0.30 * 1.6 = 0.48 -> 122 (0x7A); tail 0.20 * 1.6 = 0.32 -> 82 (0x52).
+    assertEquals((0x7A shl 24) or (WindField.INKS_LIGHT[0] and 0xFFFFFF), mesh.colors[0])
+    assertEquals((0x52 shl 24) or (WindField.INKS_LIGHT[0] and 0xFFFFFF), mesh.colors[2])
+    // Strong streak: 0.80 * 1.6 = 1.28 -> clamped to 255 (0xFF); width 1.5 dp * 1.25 * 3 / 2 = 2.8125 px.
+    assertEquals(-2.8125f, mesh.xy[8] - 50f, 1e-4f)
+    assertEquals((0xFF shl 24) or (WindField.INKS_LIGHT[2] and 0xFFFFFF), mesh.colors[4])
+  }
 }

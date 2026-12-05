@@ -65,11 +65,11 @@ import org.maplibre.geojson.Point
  * of its dot; a followed place, a pill with a star and its name, under the pins. Over them, the phone's position when
  * asked for.
  *
- * Under them all, the weather layers of the map's menu ([MapWeatherModel]): the badges of the wind measured, and lower,
- * under the names of the base map so that they stay readable, the images of the rain radar. Under the wind, the pills of the
- * towns' weather ([TownWeatherModel]): MapLibre places them before the names of the base map and the spots' labels (the
- * lowest of the app's), so that a name or a label a pill would cover is not written (the pill writes its town's name), and
- * keeps the larger town where two would touch.
+ * Under the followed marks and measured wind badges, the pills of the towns' weather ([TownWeatherModel]) sit above the
+ * unfollowed spot dots and labels: MapLibre places them before the base map names and the spots' labels (the lowest of the
+ * app's), so that a name or a label a pill would cover is not written (the pill writes its town's name), and unfollowed
+ * coastal beach dots do not obscure a town pill. Followed stars, followed places, wind badges and the user's position stay
+ * above the town pills. Lower still, under the base map names so that they stay readable, sit the rain radar images.
  */
 internal object MapLayers {
   private const val PINS = "vigie-pins"
@@ -104,8 +104,8 @@ internal object MapLayers {
     val metrics = context.resources.displayMetrics
     style.addSource(GeoJsonSource(PINS, EMPTY))
     // The spots' labels, at the bottom of the app's layers: MapLibre places the layers above first, so a label that would touch a
-    // town's pill is not written (its spot's dot stays, above the pills). Without that, a city of the coast (Brest, Lorient) had
-    // no pill at the scale of a region: the label of a spot beside it was placed first, and its neighbours had been left out for it.
+    // town's pill is not written. Without that, a city of the coast (Brest, Lorient) had no pill at the scale of a region: the
+    // label of a spot beside it was placed first, and its neighbours had been left out for it.
     style.addLayer(
       SymbolLayer(LABELS, PINS)
         .withFilter(has("label"))
@@ -115,6 +115,23 @@ internal object MapLayers {
           iconOffset(arrayOf(-9f, 0f)),
           iconAllowOverlap(false),
           symbolSortKey(get("rank")),
+        )
+    )
+    // Unfollowed spot dots sit above spot labels but below town pills so coastal beach dots do not obscure town temperatures.
+    style.addLayer(
+      CircleLayer(DOTS, PINS)
+        .withFilter(not(has("followed")))
+        .withProperties(
+          circleRadius(6.5f),
+          circleColor(
+            match(
+              get("band"),
+              color(NO_VERDICT.toColorInt()),
+              *SeaMap.BAND_COLOURS.map { (band, hex) -> stop(band, color(hex.toColorInt())) }.toTypedArray(),
+            )
+          ),
+          circleStrokeWidth(2f),
+          circleStrokeColor("rgba(10, 18, 32, 0.85)"),
         )
     )
     // The towns' pills: placed by MapLibre, the most important first (`order`), 2 dp apart; a name of the base map they cover is not written.
@@ -142,22 +159,6 @@ internal object MapLayers {
     style.addSource(GeoJsonSource(PLACES, EMPTY))
     style.addLayer(
       SymbolLayer(PLACES, PLACES).withProperties(iconImage(get("image")), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconAllowOverlap(true), iconIgnorePlacement(true))
-    )
-    style.addLayer(
-      CircleLayer(DOTS, PINS)
-        .withFilter(not(has("followed")))
-        .withProperties(
-          circleRadius(6.5f),
-          circleColor(
-            match(
-              get("band"),
-              color(NO_VERDICT.toColorInt()),
-              *SeaMap.BAND_COLOURS.map { (band, hex) -> stop(band, color(hex.toColorInt())) }.toTypedArray(),
-            )
-          ),
-          circleStrokeWidth(2f),
-          circleStrokeColor("rgba(10, 18, 32, 0.85)"),
-        )
     )
     style.addLayer(
       SymbolLayer(STARS, PINS)
@@ -304,14 +305,19 @@ internal object MapLayers {
    */
   fun pick(map: MapLibreMap, townLayers: List<String>, at: PointF, slop: Float): Pick? {
     val box = RectF(at.x - slop, at.y - slop, at.x + slop, at.y + slop)
-    map.queryRenderedFeatures(box, STARS, DOTS, LABELS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Spot(it) }
+    map.queryRenderedFeatures(box, STARS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Spot(it) }
     map.queryRenderedFeatures(box, PLACES).firstNotNullOfOrNull { it.getStringProperty("key") }?.let { return Pick.Followed(it) }
     map.queryRenderedFeatures(box, BADGES).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Wind(it) }
-    // A town's pill: its sheet, as a touch on its name.
-    map.queryRenderedFeatures(box, TOWNS).firstNotNullOfOrNull { f ->
-      val name = if (f.hasProperty("name")) f.getStringProperty("name") else null
-      if (name == null || !f.hasProperty("lat") || !f.hasProperty("lon")) null else Pick.Town(name, f.getNumberProperty("lat").toDouble(), f.getNumberProperty("lon").toDouble())
-    }?.let { return it }
+    // A direct hit on a town pill wins over unfollowed spot dots hidden beneath it, while nearby dots keep their touch slop.
+    fun pickTown(features: List<org.maplibre.geojson.Feature>): Pick.Town? =
+      features.firstNotNullOfOrNull { f ->
+        val name = if (f.hasProperty("name")) f.getStringProperty("name") else null
+        if (name == null || !f.hasProperty("lat") || !f.hasProperty("lon")) null else Pick.Town(name, f.getNumberProperty("lat").toDouble(), f.getNumberProperty("lon").toDouble())
+      }
+    pickTown(map.queryRenderedFeatures(at, TOWNS))?.let { return it }
+    map.queryRenderedFeatures(box, DOTS, LABELS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Spot(it) }
+    // A town's pill within touch slop: its sheet, as a touch on its name.
+    pickTown(map.queryRenderedFeatures(box, TOWNS))?.let { return it }
     if (townLayers.isEmpty()) return null
     return map.queryRenderedFeatures(box, *townLayers.toTypedArray()).firstNotNullOfOrNull { f ->
       val point = f.geometry() as? Point ?: return@firstNotNullOfOrNull null
