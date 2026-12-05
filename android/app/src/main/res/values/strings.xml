@@ -64,6 +64,7 @@
     <string name="credits_weather">Météo : %1$s, lue par l\'API de Vigie.</string>
     <string name="credits_sea">Verdicts : règles de Vigie, à partir des données de la houle, du vent et de la marée.</string>
     <string name="credits_places">Lieux : GeoNames (www.geonames.org), CC BY 4.0, par la recherche du site de Vigie.</string>
+    <string name="credits_ski_areas">Domaines skiables : © contributeurs OpenStreetMap (ODbL) et IGN (BD TOPO, RGE ALTI, Licence Ouverte).</string>
     <string name="hours_no_spot">Aucun spot suivi ici : la frise montre seulement la météo.</string>
     <!-- %1$s = « près d'Ajaccio » / « près de Brest » (Words.near) -->
     <string name="sea_none_followed">Aucun spot suivi %1$s.</string>
@@ -93,9 +94,20 @@
     <string name="spot_starred">%1$s est dans la frise</string>
     <string name="spot_remove">Ne plus suivre %1$s</string>
     <string name="spot_add">Suivre %1$s</string>
+    <string name="ski_area_kind">Domaine skiable</string>
+    <string name="ski_areas_header">Domaines skiables %1$s</string>
+    <string name="ski_areas_hint">Les domaines suivis apparaissent en tête dans l\'onglet Pistes (et dans Mes alertes pour la neige fraîche).</string>
+    <string name="ski_areas_none">Aucun domaine skiable gardé : le plus proche s\'affiche dans Pistes.</string>
+    <string name="ski_areas_add_header">Ajouter un domaine skiable %1$s</string>
+    <string name="ski_areas_sea_hint">Des spots mer sont suivis sur ce lieu : retirez-les pour afficher l\'onglet Pistes.</string>
+    <string name="spots_show_far">Afficher les spots mer (%1$s)</string>
+    <plurals name="ski_lifts">
+        <item quantity="one">%1$d remontée</item>
+        <item quantity="other">%1$d remontées</item>
+    </plurals>
 
     <!-- The place search, shared by the settings and the first launch -->
-    <string name="search_hint">Ville ou village</string>
+    <string name="search_hint">Ville, village ou station de ski</string>
     <string name="search_short">Deux lettres au moins.</string>
     <string name="search_none">Aucun lieu trouvé.</string>
     <string name="search_busy">Recherche…</string>
@@ -192,8 +204,8 @@
 
     <!-- The sea map (the site's /sea page), opened by the map button of the head of the card -->
     <string name="map_open">Ouvrir la carte</string>
-    <string name="map_search_hint">Chercher une plage, une ville…</string>
-    <string name="map_search_none">Aucune plage ni ville trouvée.</string>
+    <string name="map_search_hint">Chercher une plage, une ville, un domaine…</string>
+    <string name="map_search_none">Aucune plage, ville ni domaine trouvé.</string>
     <string name="map_search_clear">Effacer la recherche</string>
     <string name="map_loading">Lecture de la carte…</string>
     <string name="map_failed">La carte n\'a pas pu être lue.</string>
@@ -220,6 +232,10 @@
     <string name="map_starred_joined">Suivi : %1$s, dans l\'onglet Mer de %2$s.</string>
     <string name="map_starred_with_place">Suivi : %1$s, avec son lieu %2$s, dans l\'Accueil et les widgets.</string>
     <string name="map_starred_town">Suivi : %1$s, dans l\'Accueil et les widgets.</string>
+    <string name="map_starred_ski_joined">Suivi : %1$s, dans l\'onglet Pistes de %2$s.</string>
+    <string name="map_starred_ski_place">Suivi : %1$s, dans l\'Accueil et l\'onglet Pistes.</string>
+    <string name="map_credits_ski">Domaines skiables : © contributeurs OpenStreetMap (ODbL) et IGN (BD TOPO, RGE ALTI)</string>
+    <string name="map_ski_legend">Point : domaine skiable (étoile : suivi). Touchez un domaine pour sa météo et l\'ajouter à Pistes.</string>
     <string name="map_unstarred">Plus suivi : %1$s.</string>
     <string name="map_unstarred_with_spots">Plus suivis : %1$s et ses spots.</string>
     <string name="map_undo">Annuler</string>

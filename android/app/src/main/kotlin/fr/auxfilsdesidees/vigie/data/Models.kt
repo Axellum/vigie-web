@@ -171,8 +171,22 @@ enum class Bell {
   }
 }
 
-/** One answer of the place search (`/data/places.json` of the site, from GeoNames). */
-data class PlaceHit(val name: String, val region: String?, val country: String?, val lat: Double, val lon: Double, val population: Long?)
+/**
+ * One answer of the place search (`/data/places.json` of the site, from GeoNames/IGN, or `/v1/ski/areas?q=` of the API
+ * when [skiAreaId] is non-null).
+ */
+data class PlaceHit(
+  val name: String,
+  val region: String?,
+  val country: String?,
+  val lat: Double,
+  val lon: Double,
+  val population: Long?,
+  val skiAreaId: String? = null,
+  val footM: Int? = null,
+  val topM: Int? = null,
+  val lifts: Int? = null,
+)
 
 /** One spot of the catalogue (`/v1/activities/overview`): its name and where it is. */
 data class CatalogueSpot(val id: String, val name: String, val place: String?, val lat: Double, val lon: Double)

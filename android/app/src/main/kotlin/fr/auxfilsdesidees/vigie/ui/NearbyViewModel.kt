@@ -109,6 +109,18 @@ class NearbyViewModel(
     viewModelScope.launch { _kept.value = withContext(Dispatchers.IO) { store.toggle(id) } }
   }
 
+  /** Keeps [id] in favourites if not already present (used when picking a ski area from search or map). */
+  fun keep(id: String) {
+    val store = keptStore ?: return
+    viewModelScope.launch { _kept.value = withContext(Dispatchers.IO) { store.keep(id) } }
+  }
+
+  /** Removes [id] from favourites if present. */
+  fun unkeep(id: String) {
+    val store = keptStore ?: return
+    viewModelScope.launch { _kept.value = withContext(Dispatchers.IO) { store.unkeep(id) } }
+  }
+
   /** The value parsed, in a box so that an answer with nothing to show (null) still counts as read; null when it does not parse. */
   private suspend fun parsed(s: Stamped, parse: (String) -> Any?): Pair<Any?, Unit>? =
     withContext(work) {

@@ -1,0 +1,234 @@
+package fr.auxfilsdesidees.vigie.data
+
+import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.map.SeaMapViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * Unit tests for adding ski resorts via place search, Settings (`KeptNearby`), and the Map (`MapActivity.Ski`).
+ * No network access: every API answer is replayed in memory.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SkiResortSearchTest {
+  private class MemoryPrefs : KeyValue {
+    private val map = mutableMapOf<String, String>()
+
+    override fun read(key: String) = map[key]
+
+    override fun write(key: String, value: String) {
+      map[key] = value
+    }
+  }
+
+  private fun fixture(name: String): String =
+    requireNotNull(javaClass.classLoader?.getResource(name)) { "missing fixture $name" }.readText()
+
+  @Before
+  fun setUpMain() {
+    Dispatchers.setMain(UnconfinedTestDispatcher())
+  }
+
+  @After
+  fun tearDownMain() {
+    Dispatchers.resetMain()
+  }
+
+  private val alpeResponse =
+    """{"count":2,"areas":[
+      {"id":"ski-alpe-cermis","name":"Alpe Cermis","lat":46.2568,"lon":11.4915,"distance_km":null,"foot_m":857,"top_m":2230,"lifts":8,"country":"IT"},
+      {"id":"ski-alpe-d-huez","name":"Alpe d'Huez Grand Domaine","lat":45.1084,"lon":6.1,"distance_km":null,"foot_m":1121,"top_m":3303,"lifts":67,"country":"FR"}
+    ],"attribution":"OSM + IGN"}"""
+
+  private val deuxAlpesResponse =
+    """{"count":1,"areas":[
+      {"id":"ski-les-deux-alpes","name":"Les Deux Alpes","lat":45.0089,"lon":6.155,"distance_km":null,"foot_m":1282,"top_m":3511,"lifts":40,"country":"FR"}
+    ],"attribution":"OSM + IGN"}"""
+
+  @Test
+  fun `skiAreaHits ranks French areas first then by lift count`() {
+    val (hits, credit) = VigieParser.skiAreaHits(alpeResponse)
+    assertEquals(listOf("ski-alpe-d-huez", "ski-alpe-cermis"), hits.map { it.skiAreaId })
+    assertEquals(1121, hits[0].footM)
+    assertEquals(3303, hits[0].topM)
+    assertEquals(67, hits[0].lifts)
+    assertEquals("OSM + IGN", credit)
+  }
+
+  @Test
+  fun `skiQueryVariant swaps common French numerals and words`() {
+    assertEquals("Les deux Alpes", VigieRepository.skiQueryVariant("Les 2 Alpes"))
+    assertEquals("Les 2 Alpes", VigieRepository.skiQueryVariant("Les Deux Alpes"))
+    assertEquals("Les trois Vallées", VigieRepository.skiQueryVariant("Les 3 Vallées"))
+    assertEquals("Les 3 Vallées", VigieRepository.skiQueryVariant("Les Trois Vallées"))
+    assertNull(VigieRepository.skiQueryVariant("Chamonix"))
+  }
+
+  @Test
+  fun `searchPlaces finds Alpe d Huez even when places json returns nothing`() = runTest {
+    val repo =
+      VigieRepository.forTest(
+        baseUrl = "https://api.test",
+        siteUrl = "https://site.test",
+        io = UnconfinedTestDispatcher(testScheduler),
+      ) { url, _ ->
+        when {
+          url.contains("/data/places.json") -> """{"places":[],"attribution":"GeoNames"}"""
+          url.contains("/v1/ski/areas") -> alpeResponse
+          else -> error("unexpected $url")
+        }
+      }
+    val (hits, credit) = repo.searchPlaces("Alpe d'Huez")
+    assertEquals(2, hits.size)
+    assertEquals("Alpe d'Huez Grand Domaine", hits[0].name)
+    assertEquals("ski-alpe-d-huez", hits[0].skiAreaId)
+    assertTrue(credit.orEmpty().contains("GeoNames"))
+    assertTrue(credit.orEmpty().contains("OSM + IGN"))
+  }
+
+  @Test
+  fun `searchPlaces retries Deux Alpes when 2 Alpes returns zero ski areas`() = runTest {
+    val asked = mutableListOf<String>()
+    val repo =
+      VigieRepository.forTest(
+        baseUrl = "https://api.test",
+        siteUrl = "https://site.test",
+        io = UnconfinedTestDispatcher(testScheduler),
+      ) { url, _ ->
+        asked += url
+        when {
+          url.contains("/data/places.json") -> """{"places":[],"attribution":"GeoNames"}"""
+          url.contains("q=Les+2+Alpes") -> """{"count":0,"areas":[],"attribution":"OSM"}"""
+          url.contains("q=Les+deux+Alpes") -> deuxAlpesResponse
+          else -> error("unexpected $url")
+        }
+      }
+    val (hits, _) = repo.searchPlaces("Les 2 Alpes")
+    assertEquals("Les Deux Alpes", hits.single().name)
+    assertEquals("ski-les-deux-alpes", hits.single().skiAreaId)
+    assertTrue(asked.any { it.contains("Les+deux+Alpes") })
+  }
+
+  @Test
+  fun `searchPlaces puts ski area ahead of IGN hamlets and right after a populated town`() {
+    val hamlets = listOf(PlaceHit("le Serre Chevalier", "Var", "FR", 43.2, 6.1, null))
+    val skiSerre = listOf(PlaceHit("Serre Chevalier", null, "FR", 44.94, 6.56, null, skiAreaId = "ski-serre", footM = 1200, topM = 2800, lifts = 55))
+    val mergedSerre = VigieRepository.mergePlaceAndSkiHits(hamlets, skiSerre)
+    assertEquals("ski-serre", mergedSerre.first().skiAreaId)
+
+    val varTown = listOf(
+      PlaceHit("Les Arcs", "Provence-Alpes-Côte d'Azur", "FR", 43.46, 6.47, 5910),
+      PlaceHit("les Arcs", "Loire", "FR", 45.54, 4.59, null),
+    )
+    val skiArcs = listOf(PlaceHit("Les Arcs / Peisey-Vallandry", null, "FR", 45.57, 6.82, null, skiAreaId = "ski-arcs", footM = 1200, topM = 3226, lifts = 52))
+    val mergedArcs = VigieRepository.mergePlaceAndSkiHits(varTown, skiArcs)
+    assertEquals(listOf("Les Arcs", "Les Arcs / Peisey-Vallandry", "les Arcs"), mergedArcs.map { it.name })
+    assertEquals("ski-arcs", mergedArcs[1].skiAreaId)
+  }
+
+  @Test
+  fun `searchPlaces keeps towns when ski areas endpoint fails`() = runTest {
+    val repo =
+      VigieRepository.forTest(
+        baseUrl = "https://api.test",
+        siteUrl = "https://site.test",
+        io = UnconfinedTestDispatcher(testScheduler),
+      ) { url, _ ->
+        when {
+          url.contains("/data/places.json") ->
+            """{"places":[{"name":"Brest","region":"Bretagne","cc":"FR","lat":48.39,"lon":-4.48,"population":139000}],"attribution":"GeoNames"}"""
+          url.contains("/v1/ski/areas") -> throw java.io.IOException("timeout")
+          else -> error("unexpected $url")
+        }
+      }
+    val (hits, _) = repo.searchPlaces("Brest")
+    assertEquals(listOf("Brest"), hits.map { it.name })
+    assertNull(hits[0].skiAreaId)
+  }
+
+  @Test
+  fun `KeptNearby keep and unkeep are idempotent`() {
+    val kept = KeptNearby(MemoryPrefs())
+    assertEquals(listOf("ski-a"), kept.keep("ski-a"))
+    assertEquals(listOf("ski-a"), kept.keep("ski-a"))
+    assertEquals(listOf("ski-a", "ski-b"), kept.keep("ski-b"))
+    assertEquals(listOf("ski-b"), kept.unkeep("ski-a"))
+    assertEquals(listOf("ski-b"), kept.unkeep("ski-a"))
+  }
+
+  @Test
+  fun `areasByBox parses null distance_km and ranks largest ski areas first`() {
+    val c = NearbyParser.areasByBox(alpeResponse)
+    assertEquals(listOf("ski-alpe-d-huez", "ski-alpe-cermis"), c.items.map { it.id })
+    assertEquals(0.0, c.items[0].distanceKm, 0.0)
+    assertEquals("FR", c.items[0].country)
+    val pins = SeaMap.skiPins(c.items)
+    assertEquals(0, pins[0].rank)
+    assertEquals(2, pins[1].rank)
+    assertTrue(pins[0].text.orEmpty().contains("Alpe"))
+    assertEquals("1\u00A0121 – 3\u00A0303\u00A0m", Words.skiRange(1121, 3303))
+  }
+
+  @Test
+  fun `map Ski activity loads areas in view, avoids redundant calls inside padded box, and opens Ski sheet`() = runTest {
+    val asked = mutableListOf<String>()
+    val reader =
+      SeaMapReader("https://api.test", "https://site.test") { url ->
+        asked += url
+        when {
+          url.contains("/v1/ski/areas?bbox=") -> alpeResponse
+          url.contains("/v1/point?") -> fixture("point_lorient.json")
+          else -> """{"spots":[]}"""
+        }
+      }
+    val vm =
+      SeaMapViewModel(
+        reader = reader,
+        searchPlaces = {
+          listOf(PlaceHit("Alpe d'Huez Grand Domaine", null, "FR", 45.1084, 6.1, null, skiAreaId = "ski-alpe-d-huez", footM = 1121, topM = 3303, lifts = 67))
+        },
+        work = UnconfinedTestDispatcher(testScheduler),
+      )
+    val box = GeoBox(west = 5.8, south = 44.9, east = 6.5, north = 45.4)
+    vm.moveMap(box)
+    // Not in Ski activity yet: zero ski API calls.
+    assertEquals(0, asked.count { it.contains("/v1/ski/areas") })
+
+    vm.choose(MapActivity.Ski)
+    advanceUntilIdle()
+    assertEquals(1, asked.count { it.contains("/v1/ski/areas?bbox=") })
+    assertEquals(2, vm.ui.value.pins.size)
+    val alpe = vm.skiArea("ski-alpe-d-huez")
+    assertNotNull(alpe)
+
+    // Small pan inside already padded box: no redundant network call.
+    vm.moveMap(GeoBox(west = 5.85, south = 44.95, east = 6.45, north = 45.35))
+    advanceUntilIdle()
+    assertEquals(1, asked.count { it.contains("/v1/ski/areas?bbox=") })
+
+    // Opening the Ski sheet reads /v1/point for its coordinates.
+    vm.open(SeaMapViewModel.Sheet.Ski(alpe!!))
+    advanceUntilIdle()
+    assertTrue(vm.sheet.value is SeaMapViewModel.Sheet.Ski)
+    assertNotNull(vm.towns.value[alpe.let { Place(it.name, it.lat, it.lon) }.pointKey]?.point)
+
+    // Map search exposes skiAreaId and elevation detail.
+    vm.search("Alpe")
+    advanceUntilIdle()
+    val hit = vm.search.value.hits.single()
+    assertEquals("ski-alpe-d-huez", hit.skiAreaId)
+    assertTrue(hit.detail.orEmpty().contains("3\u00A0303"))
+  }
+}

@@ -173,15 +173,41 @@ class VigieRepository private constructor(
   suspend fun catalogue(): List<CatalogueSpot> = VigieParser.catalogue(overviewText(fresh = false))
 
   /**
-   * The site's place search: at least two letters, else nothing is asked. France first, the site's order kept otherwise:
-   * the site ranks by population among equal matches, so « Brest » gave Brest in Belarus before Brest in Brittany.
+   * The site's place search merged with the API's ski areas (`/v1/ski/areas?q=`): at least two letters, else nothing is
+   * asked. France first, the site's order kept otherwise: the site ranks by population among equal matches, so « Brest »
+   * gave Brest in Belarus before Brest in Brittany. Ski areas are a bonus read: if `/v1/ski/areas` fails, towns still work.
    */
   suspend fun searchPlaces(query: String): Pair<List<PlaceHit>, String?> {
     val q = query.trim()
     if (q.length < 2) return emptyList<PlaceHit>() to null
-    val (hits, credit) = VigieParser.places(fetchWithFresh("$siteUrl/data/places.json?q=${URLEncoder.encode(q, "UTF-8")}", false))
-    return hits.sortedBy { if (it.country == "FR") 0 else 1 } to credit
+    return coroutineScope {
+      val townsJob = async {
+        VigieParser.places(fetchWithFresh("$siteUrl/data/places.json?q=${URLEncoder.encode(q, "UTF-8")}", false))
+      }
+      val skiJob = async { searchSkiAreas(q) }
+      val (rawTowns, placesCredit) = townsJob.await()
+      val (skiHits, skiCredit) = skiJob.await()
+      val towns = rawTowns.sortedBy { if (it.country == "FR") 0 else 1 }
+      val merged = mergePlaceAndSkiHits(towns, skiHits)
+      val credit =
+        when {
+          skiHits.isEmpty() || skiCredit.isNullOrBlank() -> placesCredit
+          placesCredit.isNullOrBlank() -> skiCredit
+          else -> "$placesCredit ; $skiCredit"
+        }
+      merged to credit
+    }
   }
+
+  /** Searches `/v1/ski/areas?q=`; retries common French numeral/word spellings (`2` ↔ `deux`, `3` ↔ `trois`) when empty. */
+  private suspend fun searchSkiAreas(q: String): Pair<List<PlaceHit>, String?> {
+    val first = orNull { VigieParser.skiAreaHits(fetchWithFresh(skiSearchUrl(q), false)) }
+    if (first != null && first.first.isNotEmpty()) return first
+    val alt = skiQueryVariant(q) ?: return first ?: (emptyList<PlaceHit>() to null)
+    return orNull { VigieParser.skiAreaHits(fetchWithFresh(skiSearchUrl(alt), false)) } ?: (emptyList<PlaceHit>() to null)
+  }
+
+  private fun skiSearchUrl(q: String): String = "$baseUrl/v1/ski/areas?q=${URLEncoder.encode(q, "UTF-8")}&limit=20"
 
   /**
    * The town that names a point, for the place « Ici » (`/data/places.json?lat&lon` of the site, GeoNames): the point is
@@ -201,6 +227,38 @@ class VigieRepository private constructor(
   companion object {
     const val BASE_URL = "https://vigie.auxfilsdesidees.fr"
     private const val OVERVIEW_TTL_MS = 10 * 60_000L
+    private const val MAX_SKI_HITS = 4
+    private const val MAJOR_TOWN_POP = 1_000L
+    private val WORD_2 = Regex("""\b2\b""")
+    private val WORD_DEUX = Regex("""\bdeux\b""", RegexOption.IGNORE_CASE)
+    private val WORD_3 = Regex("""\b3\b""")
+    private val WORD_TROIS = Regex("""\btrois\b""", RegexOption.IGNORE_CASE)
+
+    /** Alternate spelling for common French resort numerals (`Les 2 Alpes` ↔ `Les Deux Alpes`, `3 Vallées` ↔ `Trois Vallées`). */
+    internal fun skiQueryVariant(query: String): String? {
+      val swapped =
+        when {
+          WORD_2.containsMatchIn(query) -> WORD_2.replace(query, "deux")
+          WORD_DEUX.containsMatchIn(query) -> WORD_DEUX.replace(query, "2")
+          WORD_3.containsMatchIn(query) -> WORD_3.replace(query, "trois")
+          WORD_TROIS.containsMatchIn(query) -> WORD_TROIS.replace(query, "3")
+          else -> return null
+        }
+      return swapped.takeIf { it != query }
+    }
+
+    /**
+     * Merges town hits with ski-area hits so resorts are immediately visible without burying populated towns:
+     * when no ski area matched, [towns] is kept untouched; otherwise up to [MAX_SKI_HITS] ski areas follow the
+     * first populated town (if any) and precede minor localities/hamlets.
+     */
+    internal fun mergePlaceAndSkiHits(towns: List<PlaceHit>, skiAreas: List<PlaceHit>): List<PlaceHit> {
+      if (skiAreas.isEmpty()) return towns
+      val topSki = skiAreas.take(MAX_SKI_HITS)
+      val leadTown = towns.firstOrNull()?.takeIf { (it.population ?: 0L) >= MAJOR_TOWN_POP }
+      if (leadTown == null) return topSki + towns
+      return listOf(leadTown) + topSki + towns.drop(1)
+    }
 
     internal fun forTest(
       baseUrl: String = BASE_URL,

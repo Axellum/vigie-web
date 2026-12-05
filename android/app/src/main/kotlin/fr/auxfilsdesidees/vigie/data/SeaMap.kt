@@ -31,12 +31,13 @@ enum class MapBackground(val id: String) {
   }
 }
 
-/** The four activities of the sea map, as the chips of the site's `/sea` page (the API's ids). */
+/** The activities of the map: four sea activities (the site's `/sea` page) plus ski areas (`/v1/ski/areas`). */
 enum class MapActivity(val id: String) {
   Surf("surf"),
   Kite("kite"),
   Boat("boat"),
   ShoreFishing("shore_fishing"),
+  Ski("ski"),
 }
 
 /**
@@ -104,6 +105,7 @@ object SeaMap {
    * overview has the spot (without it, the pins keep their verdict and nothing else). A spot without a point is left out.
    */
   fun pins(overview: String, surf: String?, activity: MapActivity): List<MapPin> {
+    if (activity == MapActivity.Ski) return emptyList()
     val now: Map<String, JsonObject> =
       surf?.let { text ->
         runCatching {
@@ -165,7 +167,44 @@ object SeaMap {
           else -> tide["height_m"].dbl()?.let { h -> "${if (h >= 0) "+" else ""}${number(h, 1)}${NBSP}m" }
         }
       }
+      MapActivity.Ski -> null
     }
+  }
+
+  /**
+   * One pin per ski area of `/v1/ski/areas?bbox=...`: major resorts keep their label first where two would touch
+   * (`rank` from lift count), drawn in the light glacier blue of the ramp. No verdict is invented: the label holds the
+   * area's name (and summit height when short).
+   */
+  fun skiPins(areas: List<SkiArea>): List<MapPin> =
+    areas.map { a ->
+      val rank =
+        when {
+          (a.lifts ?: 0) >= 30 -> 0
+          (a.lifts ?: 0) >= 10 -> 1
+          (a.lifts ?: 0) >= 3 -> 2
+          else -> 3
+        }
+      MapPin(
+        id = a.id,
+        name = a.name,
+        place = null,
+        lat = a.lat,
+        lon = a.lon,
+        verdict = "good",
+        rank = rank,
+        text = skiPinLabel(a),
+        tide = null,
+      )
+    }
+
+  private val PARENS = Regex("""\s*\([^)]*\)$""")
+
+  internal fun skiPinLabel(area: SkiArea): String {
+    val clean = area.name.replace(PARENS, "").trim().ifEmpty { area.name }
+    val short = if (clean.length <= 22) clean else clean.take(21).trimEnd() + "…"
+    val top = area.topM
+    return if (top != null && short.length <= 15) "$short · ${top}${NBSP}m" else short
   }
 
   /** A direction to the nearest 15°, from 0 to 345. */
@@ -536,4 +575,14 @@ class SeaMapReader(
     } catch (err: Exception) {
       null
     }
+
+  /** Ski areas inside [box] (`/v1/ski/areas?bbox=...`), read from the API's in-memory catalogue. */
+  suspend fun skiAreas(box: GeoBox): Catalogue<SkiArea> {
+    val w = box.west.coerceIn(-180.0, 180.0)
+    val s = box.south.coerceIn(-90.0, 90.0)
+    val e = box.east.coerceIn(-180.0, 180.0)
+    val n = box.north.coerceIn(-90.0, 90.0)
+    val q = String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f,%.2f", w, s, e, n)
+    return NearbyParser.areasByBox(fetch("$baseUrl/v1/ski/areas?bbox=$q&limit=150"))
+  }
 }

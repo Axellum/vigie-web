@@ -45,6 +45,7 @@ data class SkiArea(
   val gondolas: Int = 0,
   val chairs: Int = 0,
   val drags: Int = 0,
+  val country: String? = null,
 )
 
 /** One of the two catalogues around a point, and its credit. */
@@ -119,9 +120,42 @@ object NearbyParser {
           gondolas = kinds?.get("gondola").int() ?: 0,
           chairs = kinds?.get("chair").int() ?: 0,
           drags = kinds?.get("drag").int() ?: 0,
+          country = a["country"].str(),
         )
       }
     return Catalogue(items.sortedBy { it.distanceKm }, root["attribution"].str())
+  }
+
+  /**
+   * Ski areas returned for a map bounding box (`/v1/ski/areas?bbox=...`), where `distance_km` is absent (`null`).
+   * Ordered largest first (`lifts`, then `top_m`, then name) so major resorts keep their labels on the map.
+   */
+  fun areasByBox(text: String): Catalogue<SkiArea> {
+    val root = Json.parseToJsonElement(text).obj()
+    val items =
+      root["areas"].arr().mapNotNull { it.objOrNull() }.mapNotNull { a ->
+        val kinds = a["lift_kinds"].objOrNull()
+        SkiArea(
+          id = a["id"].str() ?: return@mapNotNull null,
+          name = a["name"].str()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null,
+          lat = a["lat"].dbl() ?: return@mapNotNull null,
+          lon = a["lon"].dbl() ?: return@mapNotNull null,
+          distanceKm = a["distance_km"].dbl() ?: 0.0,
+          footM = a["foot_m"].int(),
+          topM = a["top_m"].int(),
+          lifts = a["lifts"].int(),
+          gondolas = kinds?.get("gondola").int() ?: 0,
+          chairs = kinds?.get("chair").int() ?: 0,
+          drags = kinds?.get("drag").int() ?: 0,
+          country = a["country"].str(),
+        )
+      }
+        .sortedWith(
+          compareByDescending<SkiArea> { it.lifts ?: -1 }
+            .thenByDescending { it.topM ?: -1 }
+            .thenBy { it.name.lowercase(Locale.ROOT) }
+        )
+    return Catalogue(items, root["attribution"].str())
   }
 
   /** The first bulletin of the answer; null without one (no service here, or out of the season). */
@@ -333,6 +367,24 @@ class KeptNearby(private val store: KeyValue) {
   fun toggle(id: String): List<String> {
     val now = load()
     val next = if (id in now) now - id else now + id
+    store.write(KEY, next.joinToString("\n"))
+    return next
+  }
+
+  /** Keeps [id] if not already kept; idempotent. */
+  fun keep(id: String): List<String> {
+    val now = load()
+    if (id in now) return now
+    val next = now + id
+    store.write(KEY, next.joinToString("\n"))
+    return next
+  }
+
+  /** Removes [id] if kept; idempotent. */
+  fun unkeep(id: String): List<String> {
+    val now = load()
+    if (id !in now) return now
+    val next = now - id
     store.write(KEY, next.joinToString("\n"))
     return next
   }

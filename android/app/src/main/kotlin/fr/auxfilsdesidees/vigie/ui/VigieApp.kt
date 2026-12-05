@@ -120,7 +120,7 @@ fun VigieApp(
 ) {
   val app by viewModel.app.collectAsStateWithLifecycle()
   if (app.firstLaunch) {
-    FirstLaunch(viewModel)
+    FirstLaunch(viewModel, nearby)
     return
   }
   var shown by rememberSaveable { mutableIntStateOf(0) }
