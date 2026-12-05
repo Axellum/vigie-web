@@ -129,9 +129,9 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
             onAlerts = { backStack.add(AlertsPage) },
           )
         }
-        entry<Settings> { SettingsScreen(viewModel) { backStack.removeLastOrNull() } }
+        entry<Settings> { SettingsScreen(viewModel, nearby) { backStack.removeLastOrNull() } }
         entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
-        entry<MapPage> { SeaMapScreen(seaMap, viewModel) { backStack.removeLastOrNull() } }
+        entry<MapPage> { SeaMapScreen(seaMap, viewModel, nearby) { backStack.removeLastOrNull() } }
         entry<AlertsPage> { AlertsScreen(viewModel, nearby) { backStack.removeLastOrNull() } }
       },
   )

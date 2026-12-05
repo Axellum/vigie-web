@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -64,10 +65,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Bell
+import fr.auxfilsdesidees.vigie.data.Catalogue
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.Geo
+import fr.auxfilsdesidees.vigie.data.NearbyParser
+import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceHit
+import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.notify.PhoneAccount
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -79,10 +84,12 @@ import kotlinx.coroutines.launch
  * marks the one drawn in the frise) and the nearest other spots to add.
  */
 @Composable
-internal fun SettingsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
+internal fun SettingsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? = null, onBack: () -> Unit) {
   val app by viewModel.app.collectAsStateWithLifecycle()
   val catalogue by viewModel.catalogue.collectAsStateWithLifecycle()
   val bells by viewModel.bells.collectAsStateWithLifecycle()
+  val nearbyReads = nearby?.reads?.collectAsStateWithLifecycle()?.value.orEmpty()
+  val keptNearby = nearby?.kept?.collectAsStateWithLifecycle()?.value.orEmpty()
   val context = LocalContext.current
   // A build without a Firebase config (the CI's) has no bell at all.
   val canNotify = remember { VigieNotifications.available(context) }
@@ -180,9 +187,21 @@ internal fun SettingsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
       AccentAction(R.drawable.ic_add, stringResource(R.string.place_add)) { adding = true }
     } else {
       Glass {
-        PlaceSearch(viewModel, picked = null) { place ->
-          val spots = (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.suggested(it, place.lat, place.lon) }.orEmpty()
+        PlaceSearch(viewModel, picked = null) { place, skiAreaId ->
+          val spots =
+            if (skiAreaId != null) emptyList()
+            else (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.suggested(it, place.lat, place.lon) }.orEmpty()
           if (viewModel.addPlace(place, spots)) {
+            if (skiAreaId != null) {
+              nearby?.keep(skiAreaId)
+              nearby?.askArea(skiAreaId)
+            }
+            adding = false
+            exists = false
+            viewModel.clearSearch()
+          } else if (skiAreaId != null) {
+            nearby?.keep(skiAreaId)
+            nearby?.askArea(skiAreaId)
             adding = false
             exists = false
             viewModel.clearSearch()
@@ -214,57 +233,113 @@ internal fun SettingsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     }
 
     val f = choices.currentPlace ?: return@SkyPage
-    val bySpot = (catalogue as? CatalogueState.Ready)?.spots?.associateBy { it.id }.orEmpty()
-    Section(stringResource(R.string.spots_header, Words.near(f.place.nearName)))
-    Text(stringResource(R.string.spots_star_hint), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-    Glass {
-      if (f.spots.isEmpty()) Text(stringResource(R.string.spots_none), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
-      f.spots.forEachIndexed { k, id ->
-        val spot = bySpot[id]
-        val name = spot?.name ?: id
-        SpotLine(spot, name, f.place) {
-          val starred = k == 0
-          // A curve, not a star: the star means « suivi », on the sea map (the author's choice of 28/11/2026).
-          IconButton(onClick = { viewModel.star(id) }) {
-            Icon(
-              painterResource(R.drawable.ic_frise),
-              stringResource(if (starred) R.string.spot_starred else R.string.spot_star, name),
-              tint = if (starred) VigieColors.Accent else VigieColors.Text3.copy(alpha = 0.55f),
-            )
-          }
-          IconButton(onClick = { viewModel.unfollow(id) }) {
-            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.spot_remove, name), tint = VigieColors.Text3)
+    val areasAsk = nearby?.let { NearbyReader.areas(it.baseUrl, f.place.lat, f.place.lon) }
+    LaunchedEffect(nearby, areasAsk?.first) {
+      if (nearby != null && areasAsk != null) nearby.ask(areasAsk, 24 * 60 * 60L, NearbyParser::areas)
+    }
+    val nearbyAreas = areasAsk?.let { nearbyReads[it.first].of<Catalogue<SkiArea>>()?.items }.orEmpty()
+
+    if (nearby != null && nearbyAreas.isNotEmpty()) {
+      val keptHere = keptNearby.mapNotNull { id -> nearbyAreas.firstOrNull { it.id == id } }
+      val otherAreas = nearbyAreas.filter { it.id !in keptNearby }
+      Section(stringResource(R.string.ski_areas_header, Words.near(f.place.nearName)))
+      Text(stringResource(R.string.ski_areas_hint), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+      if (f.spots.isNotEmpty()) {
+        Text(stringResource(R.string.ski_areas_sea_hint), color = VigieColors.Warning, style = MaterialTheme.typography.bodyMedium)
+      }
+      Glass {
+        if (keptHere.isEmpty()) Text(stringResource(R.string.ski_areas_none), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
+        keptHere.forEach { area ->
+          SkiAreaLine(area) {
+            IconButton(onClick = { nearby.unkeep(area.id) }) {
+              Icon(painterResource(R.drawable.ic_close), stringResource(R.string.spot_remove, area.name), tint = VigieColors.Text3)
+            }
           }
         }
       }
-    }
-
-    Section(stringResource(R.string.spots_add_header, Words.near(f.place.nearName)))
-    when (val c = catalogue) {
-      CatalogueState.Idle,
-      CatalogueState.Loading -> Text(stringResource(R.string.spots_loading), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-      is CatalogueState.Failed -> {
-        Text(c.message, color = VigieColors.Warning, style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = { viewModel.loadCatalogue(force = true) }) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
-      }
-      is CatalogueState.Ready -> {
-        var shownCount by rememberSaveable(f.key) { mutableIntStateOf(ADD_STEP) }
-        val others = Geo.nearest(c.spots, f.place.lat, f.place.lon).filter { it.first.id !in f.spots }
+      if (otherAreas.isNotEmpty()) {
+        var shownAreas by rememberSaveable(f.key, "ski") { mutableIntStateOf(ADD_STEP) }
+        Section(stringResource(R.string.ski_areas_add_header, Words.near(f.place.nearName)))
         Glass {
-          others.take(shownCount).forEach { (spot, _) ->
-            SpotLine(spot, spot.name, f.place) {
-              IconButton(onClick = { viewModel.follow(spot.id) }) {
-                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.spot_add, spot.name), tint = VigieColors.Accent)
+          otherAreas.take(shownAreas).forEach { area ->
+            SkiAreaLine(area) {
+              IconButton(onClick = {
+                nearby.keep(area.id)
+                nearby.askArea(area.id)
+              }) {
+                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.spot_add, area.name), tint = VigieColors.Accent)
               }
             }
           }
         }
-        if (others.size > shownCount) {
-          TextButton(onClick = { shownCount += ADD_STEP }) { Text(stringResource(R.string.spots_more), color = VigieColors.Accent) }
+        if (otherAreas.size > shownAreas) {
+          TextButton(onClick = { shownAreas += ADD_STEP }) { Text(stringResource(R.string.spots_more), color = VigieColors.Accent) }
         }
       }
+      Credits(stringResource(R.string.credits_ski_areas))
     }
-    Credits(stringResource(R.string.credits_sea))
+
+    val nearestSpotKm =
+      (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.nearest(it, f.place.lat, f.place.lon).firstOrNull()?.second }
+    var showFarSpots by rememberSaveable(f.key) { mutableStateOf(false) }
+    val hideFarSpots = nearbyAreas.isNotEmpty() && f.spots.isEmpty() && nearestSpotKm != null && nearestSpotKm > Geo.SUGGEST_KM && !showFarSpots
+    if (hideFarSpots) {
+      TextButton(onClick = { showFarSpots = true }) {
+        Text(stringResource(R.string.spots_show_far, Words.km(nearestSpotKm)), color = VigieColors.Text2)
+      }
+    } else {
+      val bySpot = (catalogue as? CatalogueState.Ready)?.spots?.associateBy { it.id }.orEmpty()
+      Section(stringResource(R.string.spots_header, Words.near(f.place.nearName)))
+      Text(stringResource(R.string.spots_star_hint), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+      Glass {
+        if (f.spots.isEmpty()) Text(stringResource(R.string.spots_none), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
+        f.spots.forEachIndexed { k, id ->
+          val spot = bySpot[id]
+          val name = spot?.name ?: id
+          SpotLine(spot, name, f.place) {
+            val starred = k == 0
+            // A curve, not a star: the star means « suivi », on the sea map (the author's choice of 28/11/2026).
+            IconButton(onClick = { viewModel.star(id) }) {
+              Icon(
+                painterResource(R.drawable.ic_frise),
+                stringResource(if (starred) R.string.spot_starred else R.string.spot_star, name),
+                tint = if (starred) VigieColors.Accent else VigieColors.Text3.copy(alpha = 0.55f),
+              )
+            }
+            IconButton(onClick = { viewModel.unfollow(id) }) {
+              Icon(painterResource(R.drawable.ic_close), stringResource(R.string.spot_remove, name), tint = VigieColors.Text3)
+            }
+          }
+        }
+      }
+
+      Section(stringResource(R.string.spots_add_header, Words.near(f.place.nearName)))
+      when (val c = catalogue) {
+        CatalogueState.Idle,
+        CatalogueState.Loading -> Text(stringResource(R.string.spots_loading), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+        is CatalogueState.Failed -> {
+          Text(c.message, color = VigieColors.Warning, style = MaterialTheme.typography.bodyMedium)
+          TextButton(onClick = { viewModel.loadCatalogue(force = true) }) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+        }
+        is CatalogueState.Ready -> {
+          var shownCount by rememberSaveable(f.key) { mutableIntStateOf(ADD_STEP) }
+          val others = Geo.nearest(c.spots, f.place.lat, f.place.lon).filter { it.first.id !in f.spots }
+          Glass {
+            others.take(shownCount).forEach { (spot, _) ->
+              SpotLine(spot, spot.name, f.place) {
+                IconButton(onClick = { viewModel.follow(spot.id) }) {
+                  Icon(painterResource(R.drawable.ic_add), stringResource(R.string.spot_add, spot.name), tint = VigieColors.Accent)
+                }
+              }
+            }
+          }
+          if (others.size > shownCount) {
+            TextButton(onClick = { shownCount += ADD_STEP }) { Text(stringResource(R.string.spots_more), color = VigieColors.Accent) }
+          }
+        }
+      }
+      Credits(stringResource(R.string.credits_sea))
+    }
   }
 }
 
@@ -275,7 +350,7 @@ private const val ADD_STEP = 6
  * its answers, and « Utiliser ma position » (the coarse permission, asked only when touched). [picked] is highlighted.
  */
 @Composable
-internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Place) -> Unit) {
+internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Place, String?) -> Unit) {
   val search by viewModel.search.collectAsStateWithLifecycle()
   var text by rememberSaveable { mutableStateOf(search.query) }
   val context = LocalContext.current
@@ -287,10 +362,10 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
   val myPosition = stringResource(R.string.my_position)
 
   // A place chosen: the keyboard goes away, so the next step (« Suivant », the spots) is in sight.
-  fun pick(place: Place) {
+  fun pick(place: Place, skiAreaId: String? = null) {
     focus.clearFocus()
     keyboard?.hide()
-    onPick(place)
+    onPick(place, skiAreaId)
   }
 
   fun locate() {
@@ -335,7 +410,11 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
     current && search.error != null -> Hint(search.error.orEmpty(), VigieColors.Warning)
     current && search.done && search.hits.isEmpty() -> Hint(stringResource(R.string.search_none))
   }
-  if (current) search.hits.forEach { hit -> HitLine(hit, picked != null && samePoint(picked, hit)) { pick(Place(hit.name, hit.lat, hit.lon, Words.placeWhere(hit.region, hit.country).ifEmpty { null })) } }
+  if (current) search.hits.forEach { hit ->
+    HitLine(hit, picked != null && samePoint(picked, hit)) {
+      pick(Place(hit.name, hit.lat, hit.lon, Words.placeWhere(hit.region, hit.country).ifEmpty { null }), hit.skiAreaId)
+    }
+  }
   if (picked != null && picked.here) HitLine(PlaceHit(myPosition, null, null, picked.lat, picked.lon, null), true) {}
 
   AccentAction(R.drawable.ic_location, stringResource(if (locating) R.string.locating else R.string.locate)) {
@@ -346,6 +425,7 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
   locateError?.let { Hint(stringResource(it), VigieColors.Warning) }
   if (picked?.here == true) Hint(stringResource(R.string.locate_follows))
   Credits(stringResource(R.string.credits_places))
+  if (current && search.hits.any { it.skiAreaId != null }) Credits(stringResource(R.string.credits_ski_areas))
 }
 
 /** A chosen line: an amber outline over a light amber tint (a tint alone reads grey over the dark glass). */
@@ -358,17 +438,48 @@ private fun samePoint(p: Place, h: PlaceHit): Boolean = p.name == h.name && p.la
 
 @Composable
 private fun HitLine(hit: PlaceHit, selected: Boolean, onClick: () -> Unit) {
-  Column(
+  Row(
     Modifier.fillMaxWidth()
       .chosen(selected)
       .clickable(onClick = onClick)
       .heightIn(min = 48.dp)
       .padding(horizontal = 10.dp, vertical = 6.dp),
-    verticalArrangement = Arrangement.Center,
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(hit.name, color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
-    val where = listOf(Words.placeWhere(hit.region, hit.country), hit.population?.takeIf { it > 0 }?.let(Words::population).orEmpty()).filter { it.isNotEmpty() }
-    if (where.isNotEmpty()) Text(where.joinToString(" · "), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
+    if (hit.skiAreaId != null) {
+      Icon(painterResource(R.drawable.ic_mountain), contentDescription = null, tint = VigieColors.Accent, modifier = Modifier.size(20.dp))
+      Spacer(Modifier.width(10.dp))
+    }
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+      Text(hit.name, color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
+      val where =
+        if (hit.skiAreaId != null) {
+          listOfNotNull(
+            stringResource(R.string.ski_area_kind),
+            Words.placeWhere(hit.region, hit.country).ifEmpty { null },
+            Words.skiRange(hit.footM, hit.topM),
+          )
+        } else {
+          listOf(Words.placeWhere(hit.region, hit.country), hit.population?.takeIf { it > 0 }?.let(Words::population).orEmpty()).filter { it.isNotEmpty() }
+        }
+      if (where.isNotEmpty()) Text(where.joinToString(" · "), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
+    }
+  }
+}
+
+/** One ski area of the settings list: its name, heights, lift count and distance to the shown place. */
+@Composable
+private fun SkiAreaLine(area: SkiArea, actions: @Composable () -> Unit) {
+  Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+    Icon(painterResource(R.drawable.ic_mountain), contentDescription = null, tint = VigieColors.Accent, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(10.dp))
+    Column(Modifier.weight(1f)) {
+      Text(area.name, color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
+      val lifts = area.lifts?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ski_lifts, it, it) }
+      val meta = listOfNotNull(Words.skiRange(area.footM, area.topM), lifts, Words.km(area.distanceKm))
+      if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
+    }
+    actions()
   }
 }
 

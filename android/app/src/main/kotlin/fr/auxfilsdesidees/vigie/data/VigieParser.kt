@@ -411,6 +411,40 @@ object VigieParser {
     return hits to root["attribution"].str()
   }
 
+  /**
+   * Ski areas returned by `/v1/ski/areas?q=...` as place-search hits, ranked France first, then by lift count and summit
+   * height so major resorts appear first.
+   */
+  fun skiAreaHits(text: String): Pair<List<PlaceHit>, String?> {
+    val root = Json.parseToJsonElement(text).obj()
+    val hits =
+      root["areas"].arr().mapNotNull { it.objOrNull() }.mapNotNull { a ->
+        val id = a["id"].str() ?: return@mapNotNull null
+        val name = a["name"].str()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val lat = a["lat"].dbl() ?: return@mapNotNull null
+        val lon = a["lon"].dbl() ?: return@mapNotNull null
+        PlaceHit(
+          name = name,
+          region = null,
+          country = a["country"].str(),
+          lat = lat,
+          lon = lon,
+          population = null,
+          skiAreaId = id,
+          footM = a["foot_m"].int(),
+          topM = a["top_m"].int(),
+          lifts = a["lifts"].int(),
+        )
+      }
+        .sortedWith(
+          compareBy<PlaceHit> { if (it.country == "FR") 0 else 1 }
+            .thenByDescending { it.lifts ?: -1 }
+            .thenByDescending { it.topM ?: -1 }
+            .thenBy { it.name.lowercase(Locale.ROOT) }
+        )
+    return hits to root["attribution"].str()
+  }
+
   private fun JsonElement.obj(): JsonObject = this as? JsonObject ?: JsonObject(emptyMap())
 
   private fun JsonElement?.objOrNull(): JsonObject? = this as? JsonObject

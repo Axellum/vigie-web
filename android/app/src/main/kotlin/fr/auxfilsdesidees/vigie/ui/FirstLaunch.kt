@@ -38,11 +38,12 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
  * settings page.
  */
 @Composable
-internal fun FirstLaunch(viewModel: HomeViewModel) {
+internal fun FirstLaunch(viewModel: HomeViewModel, nearby: NearbyViewModel? = null) {
   val catalogue by viewModel.catalogue.collectAsStateWithLifecycle()
   LaunchedEffect(Unit) { viewModel.loadCatalogue() }
   var step by rememberSaveable { mutableIntStateOf(1) }
   var picked by rememberSaveable(stateSaver = PlaceSaver) { mutableStateOf<Place?>(null) }
+  var pickedSkiAreaId by rememberSaveable { mutableStateOf<String?>(null) }
   // The ticked spots, null until the user touches one (the suggestion then stands).
   var ticked by rememberSaveable(picked?.lat, picked?.lon) { mutableStateOf<ArrayList<String>?>(null) }
   val place = picked
@@ -52,9 +53,25 @@ internal fun FirstLaunch(viewModel: HomeViewModel) {
     if (step == 1 || place == null) {
       Text(stringResource(R.string.first_where), color = VigieColors.Text, style = MaterialTheme.typography.headlineSmall)
       Text(stringResource(R.string.first_where_text), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-      Glass { PlaceSearch(viewModel, picked) { picked = it } }
+      Glass {
+        PlaceSearch(viewModel, picked) { chosenPlace, skiAreaId ->
+          picked = chosenPlace
+          pickedSkiAreaId = skiAreaId
+        }
+      }
       Spacer(Modifier.height(4.dp))
-      MainButton(stringResource(R.string.first_next), enabled = place != null) { step = 2 }
+      MainButton(stringResource(R.string.first_next), enabled = place != null) {
+        val chosen = place ?: return@MainButton
+        val skiId = pickedSkiAreaId
+        if (skiId != null) {
+          viewModel.clearSearch()
+          viewModel.addPlace(chosen, emptyList())
+          nearby?.keep(skiId)
+          nearby?.askArea(skiId)
+        } else {
+          step = 2
+        }
+      }
     } else {
       Text(stringResource(R.string.first_spots, Words.near(place.nearName)), color = VigieColors.Text, style = MaterialTheme.typography.headlineSmall)
       when (val c = catalogue) {

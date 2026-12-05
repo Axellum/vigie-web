@@ -61,6 +61,7 @@
     <string name="credits_weather">Weather: %1$s, read by the Vigie API.</string>
     <string name="credits_sea">Verdicts: Vigie rules, from swell, wind and tide data.</string>
     <string name="credits_places">Places: GeoNames (www.geonames.org), CC BY 4.0, via the Vigie site search.</string>
+    <string name="credits_ski_areas">Ski areas: © OpenStreetMap contributors (ODbL) and IGN (BD TOPO, RGE ALTI, Open Licence).</string>
     <string name="hours_no_spot">No spot followed here: the timeline shows weather only.</string>
     <string name="sea_none_followed">No spot followed %1$s.</string>
     <string name="sea_choose">Choose spots</string>
@@ -88,8 +89,19 @@
     <string name="spot_starred">%1$s is on the timeline</string>
     <string name="spot_remove">Unfollow %1$s</string>
     <string name="spot_add">Follow %1$s</string>
+    <string name="ski_area_kind">Ski area</string>
+    <string name="ski_areas_header">Ski areas %1$s</string>
+    <string name="ski_areas_hint">Followed ski areas appear first in the Slopes tab (and in My alerts for fresh snow).</string>
+    <string name="ski_areas_none">No ski area kept: the nearest one is shown in Slopes.</string>
+    <string name="ski_areas_add_header">Add a ski area %1$s</string>
+    <string name="ski_areas_sea_hint">Sea spots are followed for this place: remove them to show the Slopes tab.</string>
+    <string name="spots_show_far">Show sea spots (%1$s)</string>
+    <plurals name="ski_lifts">
+        <item quantity="one">%1$d lift</item>
+        <item quantity="other">%1$d lifts</item>
+    </plurals>
 
-    <string name="search_hint">Town or village</string>
+    <string name="search_hint">Town, village or ski area</string>
     <string name="search_short">At least two letters.</string>
     <string name="search_none">No place found.</string>
     <string name="search_busy">Searching…</string>
@@ -179,8 +191,8 @@
     <string name="account_privacy">Linked to an account: Vigie keeps this phone\'s notification token with the account until you unlink it here or on the account page.</string>
 
     <string name="map_open">Open map</string>
-    <string name="map_search_hint">Search a beach, a town…</string>
-    <string name="map_search_none">No beach or town found.</string>
+    <string name="map_search_hint">Search a beach, town or ski area…</string>
+    <string name="map_search_none">No beach, town or ski area found.</string>
     <string name="map_search_clear">Clear search</string>
     <string name="map_loading">Loading map…</string>
     <string name="map_failed">The map could not be loaded.</string>
@@ -206,6 +218,10 @@
     <string name="map_starred_joined">Followed: %1$s, in %2$s\'s Sea tab.</string>
     <string name="map_starred_with_place">Followed: %1$s, with its place %2$s, on Home and widgets.</string>
     <string name="map_starred_town">Followed: %1$s, on Home and widgets.</string>
+    <string name="map_starred_ski_joined">Followed: %1$s, in %2$s\'s Slopes tab.</string>
+    <string name="map_starred_ski_place">Followed: %1$s, on Home and the Slopes tab.</string>
+    <string name="map_credits_ski">Ski areas: © OpenStreetMap contributors (ODbL) and IGN (BD TOPO, RGE ALTI)</string>
+    <string name="map_ski_legend">Dot: ski area (star: followed). Tap a ski area for its weather and to add it to Slopes.</string>
     <string name="map_unstarred">Unfollowed: %1$s.</string>
     <string name="map_unstarred_with_spots">Unfollowed: %1$s and its spots.</string>
     <string name="map_undo">Undo</string>

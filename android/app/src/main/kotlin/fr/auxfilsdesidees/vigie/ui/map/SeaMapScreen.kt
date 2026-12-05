@@ -97,6 +97,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -121,6 +122,7 @@ import fr.auxfilsdesidees.vigie.data.BundledMap
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.Favourites
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Geo
 import fr.auxfilsdesidees.vigie.data.GeoBox
 import fr.auxfilsdesidees.vigie.data.MapActivity
@@ -129,6 +131,7 @@ import fr.auxfilsdesidees.vigie.data.MapWeather
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.Radar
 import fr.auxfilsdesidees.vigie.data.SeaMap
+import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import fr.auxfilsdesidees.vigie.data.WindField
@@ -138,9 +141,11 @@ import fr.auxfilsdesidees.vigie.ui.BeachState
 import fr.auxfilsdesidees.vigie.ui.Credits
 import fr.auxfilsdesidees.vigie.ui.HomeViewModel
 import fr.auxfilsdesidees.vigie.ui.Locator
+import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
+import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoardView
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -176,13 +181,14 @@ import org.maplibre.android.maps.Style
  * widgets read it, and a note says where it went, with « Annuler » for six seconds.
  */
 @Composable
-fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> Unit) {
+fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: NearbyViewModel? = null, onBack: () -> Unit) {
   val ui by viewModel.ui.collectAsStateWithLifecycle()
   val app by home.app.collectAsStateWithLifecycle()
   val sheet by viewModel.sheet.collectAsStateWithLifecycle()
   val weather by viewModel.weather.state.collectAsStateWithLifecycle()
   val towns by viewModel.townWeather.state.collectAsStateWithLifecycle()
   val flow by viewModel.windField.state.collectAsStateWithLifecycle()
+  val keptNearby = nearby?.kept?.collectAsStateWithLifecycle()?.value.orEmpty()
   val choices = app.choices
   val followedSpots = remember(choices) { Favourites.spots(choices) }
   val followedPlaces = remember(choices) { Favourites.places(choices) }
@@ -234,11 +240,18 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
   val onTap by rememberUpdatedState<(MapLibreMap, LatLng) -> Unit> { m, latLng ->
     val at = m.projection.toScreenLocation(latLng)
     when (val pick = MapLayers.pick(m, ui.townLayers, at, with(density) { TOUCH.toPx() })) {
-      is MapLayers.Pick.Spot ->
-        viewModel.spot(pick.id)?.let {
-          viewModel.open(SeaMapViewModel.Sheet.Spot(it))
-          reveal(m, at, it.lat, it.lon)
+      is MapLayers.Pick.Spot -> {
+        val ski = if (ui.activity == MapActivity.Ski) viewModel.skiArea(pick.id) else null
+        if (ski != null) {
+          viewModel.open(SeaMapViewModel.Sheet.Ski(ski))
+          reveal(m, at, ski.lat, ski.lon)
+        } else {
+          viewModel.spot(pick.id)?.let {
+            viewModel.open(SeaMapViewModel.Sheet.Spot(it))
+            reveal(m, at, it.lat, it.lon)
+          }
         }
+      }
       is MapLayers.Pick.Followed ->
         choices.places.firstOrNull { it.key == pick.key }?.let {
           viewModel.open(SeaMapViewModel.Sheet.Town(it.place))
@@ -295,6 +308,7 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
     m.addOnCameraIdleListener {
       m.cameraPosition.target?.let { camera = listOf(it.latitude, it.longitude, m.cameraPosition.zoom) }
       val view = viewOf(m)
+      viewModel.moveMap(view)
       viewModel.weather.move(view, m.cameraPosition.zoom)
       viewModel.townWeather.move(m.cameraPosition.zoom)
       viewModel.windField.move(view, m.cameraPosition.zoom)
@@ -314,6 +328,7 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
     }
     map = m
     val first = viewOf(m)
+    viewModel.moveMap(first)
     viewModel.weather.move(first, m.cameraPosition.zoom)
     viewModel.townWeather.move(m.cameraPosition.zoom)
     viewModel.windField.move(first, m.cameraPosition.zoom)
@@ -354,9 +369,10 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
     note = Note(context.getString(R.string.map_pins_old, Words.readTime(at / 1000, now / 1000, TimeZone.getDefault().getOffset(now) / 1000)), null)
   }
   LaunchedEffect(ui.backgroundFailed) { if (ui.backgroundFailed != null) note = Note(context.getString(R.string.map_background_failed), null) }
-  LaunchedEffect(style, ui.pins, followedSpots) {
+  val starredPins = remember(ui.activity, followedSpots, keptNearby) { if (ui.activity == MapActivity.Ski) keptNearby.toSet() else followedSpots }
+  LaunchedEffect(style, ui.pins, starredPins) {
     style?.let {
-      MapLayers.show(it, ui.pins, followedSpots, context)
+      MapLayers.show(it, ui.pins, starredPins, context)
       if (ui.pins.isNotEmpty()) timing.mark("pins shown")
     }
   }
@@ -453,7 +469,40 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
       is Starred.Town -> context.getString(R.string.map_starred_town, s.placeName)
     }
 
-  /** The star of the sheet: on, it follows the spot or the town; off, it takes them away. */
+  /** Toggle follow state for a ski area from its sheet (either joining a nearby mountain place or adding it as a place). */
+  fun starSki(skiId: String, place: Place) {
+    val c = home.app.value.choices
+    val heldPlace = Favourites.placeAt(c, place)
+    val holder = skiHolder(c, place.lat, place.lon)
+    val isFollowed = skiId in keptNearby && (heldPlace != null || holder != null)
+    if (isFollowed) {
+      nearby?.unkeep(skiId)
+      val unstarred = heldPlace?.let { home.unstarTown(it.key) }
+      note =
+        Note(context.getString(R.string.map_unstarred, place.name)) {
+          nearby?.keep(skiId)
+          unstarred?.let(home::undoUnstar)
+        }
+    } else {
+      nearby?.keep(skiId)
+      nearby?.askArea(skiId)
+      if (holder != null) {
+        note =
+          Note(context.getString(R.string.map_starred_ski_joined, place.name, holder.place.label)) {
+            nearby?.unkeep(skiId)
+          }
+      } else {
+        val added = home.starTown(place)
+        note =
+          Note(context.getString(R.string.map_starred_ski_place, place.name)) {
+            nearby?.unkeep(skiId)
+            added?.let(home::undoStar)
+          }
+      }
+    }
+  }
+
+  /** The star of the sheet: on, it follows the spot, ski area or town; off, it takes them away. */
   fun star(shown: SeaMapViewModel.Sheet) {
     if (starring) return
     val c = home.app.value.choices
@@ -473,13 +522,19 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
           }
         }
       }
+      is SeaMapViewModel.Sheet.Ski -> starSki(shown.area.id, shown.place)
       is SeaMapViewModel.Sheet.Town -> {
-        val held = Favourites.placeAt(c, shown.place)
-        if (held != null) {
-          val words = if (held.spots.isNotEmpty()) R.string.map_unstarred_with_spots else R.string.map_unstarred
-          home.unstarTown(held.key)?.let { u -> note = Note(context.getString(words, held.place.label)) { home.undoUnstar(u) } }
+        val skiId = shown.skiAreaId
+        if (skiId != null) {
+          starSki(skiId, shown.place)
         } else {
-          home.starTown(shown.place)?.let { s -> note = Note(starred(s)) { home.undoStar(s) } }
+          val held = Favourites.placeAt(c, shown.place)
+          if (held != null) {
+            val words = if (held.spots.isNotEmpty()) R.string.map_unstarred_with_spots else R.string.map_unstarred
+            home.unstarTown(held.key)?.let { u -> note = Note(context.getString(words, held.place.label)) { home.undoUnstar(u) } }
+          } else {
+            home.starTown(shown.place)?.let { s -> note = Note(starred(s)) { home.undoStar(s) } }
+          }
         }
       }
     }
@@ -509,7 +564,14 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
         menuOpen = false
         goTo(hit.lat, hit.lon, if (hit.spot) SPOT_ZOOM else TOWN_ZOOM, open = true)
         val spot = hit.id?.let(viewModel::spot)
-        viewModel.open(if (spot != null) SeaMapViewModel.Sheet.Spot(spot) else SeaMapViewModel.Sheet.Town(Place(hit.name, hit.lat, hit.lon, hit.detail)))
+        val ski = hit.skiAreaId?.let(viewModel::skiArea)
+        viewModel.open(
+          when {
+            spot != null -> SeaMapViewModel.Sheet.Spot(spot)
+            ski != null -> SeaMapViewModel.Sheet.Ski(ski)
+            else -> SeaMapViewModel.Sheet.Town(Place(hit.name, hit.lat, hit.lon, hit.detail), skiAreaId = hit.skiAreaId)
+          }
+        )
       }
       // The foot of the search, where the towns' pills may begin.
       Spacer(Modifier.height(8.dp).onGloballyPositioned { covers[TOP] = TownPicker.Cover(-FAR, -FAR, FAR, it.positionInRoot().y) })
@@ -560,6 +622,7 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
       val sources =
         listOfNotNull(
           stringResource(baseCredits) to baseLicence,
+          if (ui.activity == MapActivity.Ski) stringResource(R.string.map_credits_ski) to OSM_COPYRIGHT else null,
           if (townsShown) stringResource(R.string.map_credits_towns) to LICENCE_OUVERTE else null,
           meteo?.let { stringResource(R.string.map_credits_meteo_france, it) to LICENCE_OUVERTE },
           // The forecast's own credit, without a licence: the one of PIAF is not checked yet (the API's `SOURCES.md`).
@@ -633,7 +696,13 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
         val followed =
           when (shown) {
             is SeaMapViewModel.Sheet.Spot -> shown.spot.id in followedSpots
-            is SeaMapViewModel.Sheet.Town -> Favourites.placeAt(choices, shown.place) != null
+            is SeaMapViewModel.Sheet.Ski ->
+              shown.area.id in keptNearby && (Favourites.placeAt(choices, shown.place) != null || skiHolder(choices, shown.area.lat, shown.area.lon) != null)
+            is SeaMapViewModel.Sheet.Town -> {
+              val skiId = shown.skiAreaId
+              if (skiId != null) skiId in keptNearby && (Favourites.placeAt(choices, shown.place) != null || skiHolder(choices, shown.place.lat, shown.place.lon) != null)
+              else Favourites.placeAt(choices, shown.place) != null
+            }
           }
         SheetView(
           shown,
@@ -653,6 +722,15 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, onBack: () -> 
 
 /** A note of the map: what the star did, and « Annuler » while it shows; or what a wind's badge measured, under its [title]. */
 private class Note(val text: String, val title: String? = null, val undo: (() -> Unit)? = null)
+
+/** Nearest followed place without sea spots within [NearbyBoard.SKI_KM] whose Slopes tab covers ([lat], [lon]). */
+private fun skiHolder(choices: Choices, lat: Double, lon: Double): FollowedPlace? =
+  choices.places
+    .filter { !it.place.here && it.spots.isEmpty() }
+    .map { it to Geo.km(lat, lon, it.place.lat, it.place.lon) }
+    .filter { it.second <= NearbyBoard.SKI_KM }
+    .minByOrNull { it.second }
+    ?.first
 
 /**
  * The town of the base map touched: the followed place of that name a few kilometres away when there is one (its star is
@@ -706,6 +784,12 @@ private fun SheetView(
   val (name, where) =
     when (sheet) {
       is SeaMapViewModel.Sheet.Spot -> sheet.spot.name to sheet.spot.place
+      is SeaMapViewModel.Sheet.Ski -> {
+        val a = sheet.area
+        val lifts = a.lifts?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ski_lifts, it, it) }
+        val meta = listOfNotNull(stringResource(R.string.ski_area_kind), lifts, Words.skiRange(a.footM, a.topM)).joinToString(" · ")
+        a.name to meta
+      }
       is SeaMapViewModel.Sheet.Town -> sheet.place.name to Words.where(sheet.place.region)
     }
   val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
@@ -759,6 +843,7 @@ private fun SheetView(
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       when (sheet) {
         is SeaMapViewModel.Sheet.Spot -> SpotBody(sheet.spot, viewModel)
+        is SeaMapViewModel.Sheet.Ski -> TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.Town -> TownBody(sheet.place, viewModel)
       }
     }
@@ -878,7 +963,11 @@ private fun TopBar(viewModel: SeaMapViewModel, onBack: () -> Unit, modifier: Mod
               .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            if (hit.spot) ActivityGlyph("surf", VigieColors.Text3, 18.dp) else Icon(painterResource(R.drawable.ic_location), null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
+            when {
+              hit.spot -> ActivityGlyph("surf", VigieColors.Text3, 18.dp)
+              hit.skiAreaId != null -> Icon(painterResource(R.drawable.ic_mountain), null, tint = VigieColors.Accent, modifier = Modifier.size(18.dp))
+              else -> Icon(painterResource(R.drawable.ic_location), null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
+            }
             Spacer(Modifier.size(10.dp))
             Column(Modifier.weight(1f)) {
               Text(hit.name, color = VigieColors.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -964,7 +1053,7 @@ private fun MapMenu(
             ChoiceRow(on, Words.activity(a.id), icon = { ActivityGlyph(a.id, if (on) VigieColors.Accent else VigieColors.Text3, 20.dp) }) { viewModel.choose(a) }
           }
         }
-        MenuNote(stringResource(R.string.map_legend))
+        MenuNote(stringResource(if (ui.activity == MapActivity.Ski) R.string.map_ski_legend else R.string.map_legend))
       }
       MenuPage.Rain -> {
         MenuHead(stringResource(R.string.map_menu_rain)) { onPage(null) }

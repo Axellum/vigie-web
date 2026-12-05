@@ -232,8 +232,20 @@ object Words {
       "kite" -> "Kite / wing"
       "boat" -> "Bateau"
       "shore_fishing" -> "Pêche à pied"
+      "ski" -> "Ski"
       else -> id
     }
+
+  /** Altitude range of a ski area (`1 121 – 3 303 m`, or summit/foot alone when only one is known); null when neither is known. */
+  fun skiRange(footM: Int?, topM: Int?): String? {
+    fun fmt(m: Int): String = m.toString().reversed().chunked(3).joinToString(NBSP.toString()).reversed()
+    return when {
+      footM != null && topM != null -> "${fmt(footM)} – ${fmt(topM)}${NBSP}m"
+      topM != null -> "${fmt(topM)}${NBSP}m"
+      footM != null -> "${fmt(footM)}${NBSP}m"
+      else -> null
+    }
+  }
 
   /** The short name of an activity, for the rows of the frise. */
   fun activityShort(id: String): String = if (id == "shore_fishing") "Pêche" else activity(id)

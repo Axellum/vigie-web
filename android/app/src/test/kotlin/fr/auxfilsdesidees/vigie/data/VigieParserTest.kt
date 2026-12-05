@@ -245,7 +245,13 @@ class VigieParserTest {
     assertTrue(repo.searchPlaces(" q ").first.isEmpty())
     assertTrue(asked.isEmpty())
     assertEquals(2, repo.searchPlaces("Saint Pierre").first.size)
-    assertEquals("https://site.test/data/places.json?q=Saint+Pierre", asked.single())
+    assertEquals(
+      setOf(
+        "https://site.test/data/places.json?q=Saint+Pierre",
+        "http://127.0.0.1:8080/v1/ski/areas?q=Saint+Pierre&limit=20",
+      ),
+      asked.toSet(),
+    )
   }
 
   @Test

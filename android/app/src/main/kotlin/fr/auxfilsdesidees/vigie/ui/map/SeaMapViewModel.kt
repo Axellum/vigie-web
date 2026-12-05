@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
+import fr.auxfilsdesidees.vigie.data.GeoBox
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.MapActivity
 import fr.auxfilsdesidees.vigie.data.MapBackground
@@ -15,6 +16,7 @@ import fr.auxfilsdesidees.vigie.data.Radar
 import fr.auxfilsdesidees.vigie.data.RadarFrame
 import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
+import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.BeachState
 import fr.auxfilsdesidees.vigie.ui.Words
@@ -70,11 +72,16 @@ class SeaMapViewModel(
   /** The address of the tiles of one image of the radar's slider, measured or forecast. */
   fun radarTiles(radar: Radar, frame: RadarFrame): String = reader.radarTiles(radar, frame)
 
-  /** What the sheet shows: a spot of the map (its Mer page) or a town (its Accueil). */
+  /** What the sheet shows: a spot of the map (its Mer page), a ski area, or a town (its Accueil). */
   sealed interface Sheet {
     data class Spot(val spot: CatalogueSpot) : Sheet
 
-    data class Town(val place: Place) : Sheet
+    data class Ski(val area: SkiArea) : Sheet {
+      val place: Place
+        get() = Place(area.name, area.lat, area.lon, Words.placeWhere(null, area.country).ifEmpty { null })
+    }
+
+    data class Town(val place: Place, val skiAreaId: String? = null) : Sheet
   }
 
   /** The weather of a town's sheet: the last good read (null before one), whether it is being read, whether it failed. */
@@ -96,6 +103,7 @@ class SeaMapViewModel(
       viewModelScope.launch {
         when (sheet) {
           is Sheet.Spot -> readBeach(sheet.spot.id)
+          is Sheet.Ski -> readTown(sheet.place)
           is Sheet.Town -> readTown(sheet.place)
         }
       }
@@ -111,6 +119,7 @@ class SeaMapViewModel(
     val sheet = _sheet.value ?: return
     when (sheet) {
       is Sheet.Spot -> _beaches.update { it - sheet.spot.id }
+      is Sheet.Ski -> _towns.update { it - sheet.place.pointKey }
       is Sheet.Town -> _towns.update { it - sheet.place.pointKey }
     }
     open(sheet)
@@ -153,6 +162,9 @@ class SeaMapViewModel(
   /** The spot of the map of this [id], to open its sheet or to star it; null when the overview does not have it. */
   fun spot(id: String): CatalogueSpot? = catalogue.firstOrNull { it.id == id }
 
+  /** The ski area currently shown on the map with this [id]; null when absent. */
+  fun skiArea(id: String): SkiArea? = skiAreas.firstOrNull { it.id == id }
+
   data class Ui(
     val style: String? = null,
     val loading: Boolean = false,
@@ -176,8 +188,16 @@ class SeaMapViewModel(
     val backgroundFailed: MapBackground? = null,
   )
 
-  /** A line of the search: a spot of the map or a town of the site's search, and where to take the map. */
-  data class Hit(val name: String, val detail: String?, val lat: Double, val lon: Double, val spot: Boolean, val id: String? = null)
+  /** A line of the search: a spot of the map, a ski area, or a town of the site's search, and where to take the map. */
+  data class Hit(
+    val name: String,
+    val detail: String?,
+    val lat: Double,
+    val lon: Double,
+    val spot: Boolean,
+    val id: String? = null,
+    val skiAreaId: String? = null,
+  )
 
   data class Search(val query: String = "", val hits: List<Hit> = emptyList(), val busy: Boolean = false, val done: Boolean = false)
 
@@ -196,6 +216,10 @@ class SeaMapViewModel(
   private var overview: String? = null
   private var catalogue: List<CatalogueSpot> = emptyList()
   private var surf: String? = null
+  private var skiAreas: List<SkiArea> = emptyList()
+  private var skiBox: GeoBox? = null
+  private var lastBox: GeoBox? = null
+  private var skiJob: Job? = null
   private var readAt = 0L
   private var loadJob: Job? = null
   private var searchJob: Job? = null
@@ -256,8 +280,10 @@ class SeaMapViewModel(
     if (spots != null) catalogue = spots
     // A search typed before the spots were read is run again with them.
     if (first && catalogue.isNotEmpty() && _search.value.query.trim().length >= 2) search(_search.value.query)
-    val pins = pinsOf(_ui.value.activity)
-    _ui.update { it.copy(pins = pins) }
+    if (_ui.value.activity != MapActivity.Ski) {
+      val pins = pinsOf(_ui.value.activity)
+      _ui.update { it.copy(pins = pins) }
+    }
   }
 
   /** The verdicts and figures kept on the phone, when younger than [PINS_KEPT_MS]: the pins show before the API answers. */
@@ -344,13 +370,58 @@ class SeaMapViewModel(
   fun choose(activity: MapActivity) {
     if (activity == _ui.value.activity) return
     _ui.update { it.copy(activity = activity) }
+    if (activity == MapActivity.Ski) {
+      _ui.update { it.copy(pins = SeaMap.skiPins(skiAreas)) }
+      lastBox?.let(::loadSkiAreas)
+      return
+    }
+    skiJob?.cancel()
     viewModelScope.launch {
       val pins = pinsOf(activity)
       if (_ui.value.activity == activity) _ui.update { it.copy(pins = pins) }
     }
   }
 
+  /** Updates the visible map area so the Ski activity loads ski areas in view without extra calls on other activities. */
+  fun moveMap(box: GeoBox) {
+    lastBox = box
+    if (_ui.value.activity == MapActivity.Ski) loadSkiAreas(box)
+  }
+
+  private fun loadSkiAreas(box: GeoBox) {
+    if (box.west >= box.east) return
+    val covered = skiBox
+    if (covered != null && skiAreas.isNotEmpty() && contains(covered, box)) return
+    val padded = pad(box)
+    skiJob?.cancel()
+    skiJob =
+      viewModelScope.launch {
+        val loaded = orNull { reader.skiAreas(padded) } ?: return@launch
+        skiAreas = loaded.items
+        skiBox = padded
+        if (_ui.value.activity == MapActivity.Ski) {
+          val pins = withContext(work) { SeaMap.skiPins(loaded.items) }
+          if (_ui.value.activity == MapActivity.Ski) _ui.update { it.copy(pins = pins) }
+        }
+      }
+  }
+
+  private fun contains(outer: GeoBox, inner: GeoBox): Boolean =
+    inner.west >= outer.west && inner.east <= outer.east && inner.south >= outer.south && inner.north <= outer.north
+
+  private fun pad(box: GeoBox): GeoBox {
+    val dw = ((box.east - box.west) * 0.25).coerceIn(0.05, 4.0)
+    val dh = ((box.north - box.south) * 0.25).coerceIn(0.05, 4.0)
+    return GeoBox(
+      west = (box.west - dw).coerceAtLeast(-180.0),
+      south = (box.south - dh).coerceAtLeast(-85.0),
+      east = (box.east + dw).coerceAtMost(180.0),
+      north = (box.north + dh).coerceAtMost(85.0),
+    )
+  }
+
   private suspend fun pinsOf(activity: MapActivity): List<MapPin> {
+    if (activity == MapActivity.Ski) return SeaMap.skiPins(skiAreas)
     val o = overview ?: return emptyList()
     val s = surf
     return withContext(work) { runCatching { SeaMap.pins(o, s, activity) }.getOrDefault(emptyList()) }
@@ -378,7 +449,13 @@ class SeaMapViewModel(
             .map { Hit(it.name, it.place, it.lat, it.lon, spot = true, id = it.id) }
         val towns =
           try {
-            searchPlaces(query).take(TOWNS_SHOWN).map { Hit(it.name, Words.placeWhere(it.region, it.country).ifEmpty { null }, it.lat, it.lon, spot = false) }
+            searchPlaces(query).take(TOWNS_SHOWN).map { hit ->
+              val where = Words.placeWhere(hit.region, hit.country).ifEmpty { null }
+              val detail =
+                if (hit.skiAreaId != null) listOfNotNull(where, Words.skiRange(hit.footM, hit.topM)).joinToString(" · ").ifEmpty { null }
+                else where
+              Hit(hit.name, detail, hit.lat, hit.lon, spot = false, skiAreaId = hit.skiAreaId)
+            }
           } catch (err: CancellationException) {
             throw err
           } catch (err: Exception) {
@@ -399,7 +476,7 @@ class SeaMapViewModel(
     const val BACKGROUND_KEY = "map_background"
     private const val KEPT = 8
     private const val SPOTS_SHOWN = 4
-    private const val TOWNS_SHOWN = 4
+    private const val TOWNS_SHOWN = 6
     private val MARKS = Regex("\\p{M}+")
   }
 }
