@@ -544,7 +544,10 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
     AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
     // The forecast wind's trails, over the map and under its cards, with nothing to touch: a touch goes to the map below.
     if (flowGrids != null) {
-      val inks = if (ui.background == MapBackground.PlanIgn) WindField.INKS_LIGHT else WindField.INKS_DARK
+      val lightFlow = ui.background == MapBackground.PlanIgn
+      val inks = if (lightFlow) WindField.INKS_LIGHT else WindField.INKS_DARK
+      val alphaScale = if (lightFlow) WindField.LIGHT_FLOW_ALPHA_SCALE else 1f
+      val widthScale = if (lightFlow) WindField.LIGHT_FLOW_WIDTH_SCALE else 1f
       val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND } }
       val mesh = remember { FlowMesh() }
       Spacer(
@@ -552,7 +555,7 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
         Modifier.fillMaxSize().graphicsLayer().drawBehind {
           // Read here, so that each image only draws again, without composing the screen.
           if (flowTick < 0) return@drawBehind
-          drawFlow(drawContext.canvas.nativeCanvas, flowEngine, mesh, inks, density.density, paint)
+          drawFlow(drawContext.canvas.nativeCanvas, flowEngine, mesh, inks, density.density, paint, alphaScale, widthScale)
         }
       )
     }
@@ -641,8 +644,9 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
           if (meteo != null || piaf || townsShown) stringResource(R.string.map_credits_short_meteo) else null,
           if (townsShown) stringResource(R.string.map_credits_short_towns) else null,
         ).joinToString(" · ")
+      val lightMap = ui.background == MapBackground.PlanIgn
       val credits: @Composable () -> Unit = {
-        ShortCredits(shortCredits) {
+        ShortCredits(shortCredits, lightMap = lightMap) {
           menuOpen = true
           page = MenuPage.Info
         }
@@ -678,6 +682,12 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
           if (menuOpen && !wide) menu(Modifier.align(Alignment.End))
           Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f).onGloballyPositioned { covers[LEFT] = it.cover() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              if (townsShown && towns.moment > 0) {
+                TownMomentBadge(towns) {
+                  menuOpen = true
+                  page = MenuPage.Towns
+                }
+              }
               if (weather.timeline && rainShown) TimeBar(weather, viewModel.weather, Modifier.widthIn(max = 560.dp).fillMaxWidth())
               credits()
             }
@@ -1369,15 +1379,54 @@ private fun MenuButton(open: Boolean, lit: Boolean, onClick: () -> Unit) {
 
 /** The credits in short, on the map itself: touched, they open the menu's page of every source. */
 @Composable
-private fun ShortCredits(text: String, onOpen: () -> Unit) {
+private fun ShortCredits(text: String, lightMap: Boolean, onOpen: () -> Unit) {
   val label = stringResource(R.string.map_info)
+  val shape = RoundedCornerShape(8.dp)
+  val tint = if (lightMap) VigieColors.Text else VigieColors.Text2
+  val chrome = if (lightMap) Modifier.background(Color(0xCC0A1220), shape).border(1.dp, VigieColors.GlassBorder, shape) else Modifier
   Row(
-    Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = label, onClick = onOpen).padding(horizontal = 6.dp, vertical = 3.dp),
+    Modifier.clip(shape).then(chrome).clickable(role = Role.Button, onClickLabel = label, onClick = onOpen).padding(horizontal = 6.dp, vertical = 3.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = VigieColors.Text2, modifier = Modifier.size(14.dp))
+    Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
     Spacer(Modifier.size(5.dp))
-    Text(text, color = VigieColors.Text2, fontSize = 10.5.sp, lineHeight = 13.sp, maxLines = 2, style = TextStyle(shadow = Shadow(Color.Black, blurRadius = 6f)))
+    Text(
+      text,
+      color = tint,
+      fontSize = 10.5.sp,
+      lineHeight = 13.sp,
+      maxLines = 2,
+      style = if (lightMap) TextStyle.Default else TextStyle(shadow = Shadow(Color.Black, blurRadius = 6f)),
+    )
+  }
+}
+
+/** Compact pill shown on the map while town weather displays a future forecast moment; tapping opens the Towns page. */
+@Composable
+private fun TownMomentBadge(towns: TownWeatherModel.State, onOpen: () -> Unit) {
+  val choice = towns.choices.getOrNull(towns.moment) ?: return
+  val offset = TimeZone.getDefault().getOffset(towns.nowS * 1000) / 1000
+  val moment = WeatherWords.moment(choice, towns.nowS, offset)
+  val label = stringResource(R.string.map_towns_moment)
+  val shape = RoundedCornerShape(14.dp)
+  Row(
+    Modifier.clip(shape)
+      .background(VigieColors.Bar)
+      .border(1.dp, VigieColors.Accent.copy(alpha = 0.55f), shape)
+      .clickable(role = Role.Button, onClickLabel = label, onClick = onOpen)
+      .padding(horizontal = 10.dp, vertical = 5.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Icon(painterResource(R.drawable.ic_city), contentDescription = null, tint = VigieColors.Accent, modifier = Modifier.size(14.dp))
+    Text(
+      stringResource(R.string.map_towns_moment_badge, moment),
+      color = VigieColors.Text,
+      fontSize = 12.sp,
+      fontWeight = FontWeight.SemiBold,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
 }
 
@@ -1483,10 +1532,19 @@ private fun FlowScale(unit: WindUnit, modifier: Modifier) {
 }
 
 /** The trails of an image: in one go as triangles, or stroked one by one on Android 9 and before (still, drawn once a move). */
-private fun drawFlow(canvas: android.graphics.Canvas, flow: WindFlow, mesh: FlowMesh, inks: IntArray, density: Float, paint: Paint) {
+private fun drawFlow(
+  canvas: android.graphics.Canvas,
+  flow: WindFlow,
+  mesh: FlowMesh,
+  inks: IntArray,
+  density: Float,
+  paint: Paint,
+  alphaScale: Float = 1f,
+  widthScale: Float = 1f,
+) {
   val segments = flow.segments()
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-    mesh.build(segments, flow.segmentCount, inks, density)
+    mesh.build(segments, flow.segmentCount, inks, density, alphaScale, widthScale)
     var from = 0
     while (from < mesh.count) {
       val n = minOf(FlowMesh.CHUNK, mesh.count - from)
@@ -1499,8 +1557,8 @@ private fun drawFlow(canvas: android.graphics.Canvas, flow: WindFlow, mesh: Flow
     val o = k * WindFlow.SEGMENT_FLOATS
     val ink = segments[o + 6].toInt()
     paint.color = inks[ink]
-    paint.alpha = (segments[o + 4] * 255).roundToInt().coerceIn(0, 255)
-    paint.strokeWidth = WindFlow.widthDp(ink) * density
+    paint.alpha = (segments[o + 4] * alphaScale * 255).roundToInt().coerceIn(0, 255)
+    paint.strokeWidth = WindFlow.widthDp(ink) * widthScale * density
     canvas.drawLine(segments[o], segments[o + 1], segments[o + 2], segments[o + 3], paint)
   }
 }

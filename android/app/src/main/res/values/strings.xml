@@ -292,6 +292,7 @@
     <string name="map_towns_paused">La météo de nouvelles villes est en pause pour aujourd\'hui : celles déjà lues restent affichées.</string>
     <string name="map_towns_failed">La météo des villes ne répond pas pour l\'instant.</string>
     <string name="map_towns_moment">Échéance de la météo des villes</string>
+    <string name="map_towns_moment_badge">Villes · %1$s</string>
     <string name="map_menu">Menu de la carte</string>
     <string name="map_menu_back">Retour au menu</string>
     <string name="map_activity">Activité</string>

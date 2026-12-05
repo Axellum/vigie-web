@@ -1,0 +1,1 @@
+- Android map readability: add a dark backdrop pill behind map credits on Plan IGN, strengthen forecast wind trail contrast on light base maps, draw unfollowed spot dots below town weather pills, and display a tappable forecast-time pill when town weather shows a future moment.

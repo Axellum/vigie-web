@@ -101,8 +101,12 @@ object WindField {
   /** The inks of the trails over the dark plan and the photographs (the site's `--flow`, `--wind-4`, `--wind-5`). */
   val INKS_DARK = intArrayOf(0xFFD2E1EA.toInt(), 0xFF8D5FCF.toInt(), 0xFFD04A8C.toInt())
 
-  /** Over the IGN's plan, a light map: the site's light theme. */
-  val INKS_LIGHT = intArrayOf(0xFF23465B.toInt(), 0xFF6B3FA0.toInt(), 0xFFB0287A.toInt())
+  /** Over the IGN's plan, a light map: deeper inks than the site's light theme so trails stay clear over pale terrain. */
+  val INKS_LIGHT = intArrayOf(0xFF142E42.toInt(), 0xFF5A2D91.toInt(), 0xFF9E1E6B.toInt())
+
+  /** Opacity and width multipliers for forecast wind trails over a light base map (Plan IGN). */
+  const val LIGHT_FLOW_ALPHA_SCALE = 1.6f
+  const val LIGHT_FLOW_WIDTH_SCALE = 1.25f
 
   private val STAMP = Regex("""^/data/wind-field/(world|europe|france)/\d{10}-\d{10}\.png$""")
 

@@ -317,8 +317,18 @@ class FlowMesh {
       }
     }
 
-  /** The mesh of the first [segmentCount] [segments] in the three [inks] (RGB), [density] pixels to a dp. */
-  fun build(segments: FloatArray, segmentCount: Int, inks: IntArray, density: Float) {
+  /**
+   * The mesh of the first [segmentCount] [segments] in the three [inks] (RGB), [density] pixels to a dp.
+   * [alphaScale] and [widthScale] boost visibility on light base maps while leaving dark maps untouched at 1f.
+   */
+  fun build(
+    segments: FloatArray,
+    segmentCount: Int,
+    inks: IntArray,
+    density: Float,
+    alphaScale: Float = 1f,
+    widthScale: Float = 1f,
+  ) {
     if (xy.size < segmentCount * 8) {
       xy = FloatArray(segmentCount * 8)
       colors = IntArray(segmentCount * 4)
@@ -336,7 +346,7 @@ class FlowMesh {
       // A head that did not move: nothing to draw.
       if (length < 0.01f) continue
       val ink = segments[o + 6].toInt()
-      val half = WindFlow.widthDp(ink) * density / 2
+      val half = WindFlow.widthDp(ink) * widthScale * density / 2
       val nx = -dy / length * half
       val ny = dx / length * half
       val v = c * 8
@@ -349,8 +359,8 @@ class FlowMesh {
       xy[v + 6] = x1 - nx
       xy[v + 7] = y1 - ny
       val rgb = inks[ink] and 0xffffff
-      val a0 = ((segments[o + 4] * 255 + 0.5f).toInt().coerceIn(0, 255) shl 24) or rgb
-      val a1 = ((segments[o + 5] * 255 + 0.5f).toInt().coerceIn(0, 255) shl 24) or rgb
+      val a0 = ((segments[o + 4] * alphaScale * 255 + 0.5f).toInt().coerceIn(0, 255) shl 24) or rgb
+      val a1 = ((segments[o + 5] * alphaScale * 255 + 0.5f).toInt().coerceIn(0, 255) shl 24) or rgb
       colors[c * 4] = a0
       colors[c * 4 + 1] = a0
       colors[c * 4 + 2] = a1
