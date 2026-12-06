@@ -1,14 +1,21 @@
 package fr.auxfilsdesidees.vigie.notify
 
-import fr.auxfilsdesidees.vigie.data.ApiException
+import fr.auxfilsdesidees.vigie.data.CatalogueSpot
+import fr.auxfilsdesidees.vigie.data.Choices
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
+import fr.auxfilsdesidees.vigie.data.Geo
 import fr.auxfilsdesidees.vigie.data.KeyValue
+import fr.auxfilsdesidees.vigie.data.Place
+import kotlin.math.abs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -31,6 +38,26 @@ data class AuthConfig(
 
 /** A zone followed in the Vigie account. */
 data class AccountZone(val name: String, val minLevel: String)
+
+/** A saved place shared between the website and the Android app. */
+data class AccountPlace(
+  val id: String,
+  val name: String,
+  val kind: String,
+  val lat: Double,
+  val lon: Double,
+  val radiusKm: Int,
+  val profile: String?,
+)
+
+/** Outcome of syncing local places with `/account/app/places`. */
+data class PlacesSyncResult(
+  val added: Int,
+  val skippedFull: Int,
+  val places: List<AccountPlace>,
+  val maxPlaces: Int,
+  val enforced: Boolean,
+)
 
 /** Subscription entitlement as reported by the server (`entitlement()`). */
 data class AccountSubscription(
@@ -55,6 +82,8 @@ data class AccountProfile(
   val zones: List<AccountZone>,
   val subscription: AccountSubscription,
   val passkeysCount: Int,
+  val places: List<AccountPlace> = emptyList(),
+  val maxPlaces: Int = 20,
 )
 
 /** Returned after requesting a 6-digit e-mail code. */
@@ -207,6 +236,66 @@ class AccountServer(
     return parsed to raw
   }
 
+  /** Merges local phone places into the account's shared places (`POST /account/app/places`); null on 401. */
+  suspend fun mergePlaces(token: String, localPlaces: List<Place>): PlacesSyncResult? {
+    val body = buildJsonObject {
+        put(
+          "places",
+          buildJsonArray {
+            localPlaces.filterNot { it.here }.forEach { p ->
+              add(
+                buildJsonObject {
+                  put("name", p.name.ifBlank { p.label }.take(60))
+                  put("lat", p.lat)
+                  put("lon", p.lon)
+                  put("radiusKm", 25)
+                }
+              )
+            }
+          },
+        )
+      }
+      .toString()
+    val answer = send("POST", "$base/places", token, body)
+    if (answer.status == 401) return null
+    val o = parse(check(answer).body) ?: throw AccountServerException(answer.status)
+    return PlacesSyncResult(
+      added = o["added"]?.jsonPrimitive?.intOrNull ?: 0,
+      skippedFull = o["skippedFull"]?.jsonPrimitive?.intOrNull ?: 0,
+      places = parsePlaces(o["places"] as? JsonArray),
+      maxPlaces = o["maxPlaces"]?.jsonPrimitive?.intOrNull ?: 20,
+      enforced = o.bool("enforced") ?: false,
+    )
+  }
+
+  /** Adds a single place to the account (`POST /account/app/places`); null on 401. */
+  suspend fun addAccountPlace(token: String, place: Place): List<AccountPlace>? {
+    val body = buildJsonObject {
+        put("name", place.name.ifBlank { place.label }.take(60))
+        put("lat", place.lat)
+        put("lon", place.lon)
+        put("radiusKm", 25)
+      }
+      .toString()
+    val answer = send("POST", "$base/places", token, body)
+    if (answer.status == 401) return null
+    val o = parse(check(answer).body) ?: throw AccountServerException(answer.status)
+    return parsePlaces(o["places"] as? JsonArray)
+  }
+
+  /** Removes a place by coordinates from the account (`DELETE /account/app/places`); null on 401. */
+  suspend fun removeAccountPlace(token: String, lat: Double, lon: Double): List<AccountPlace>? {
+    val body = buildJsonObject {
+        put("lat", lat)
+        put("lon", lon)
+      }
+      .toString()
+    val answer = send("DELETE", "$base/places", token, body)
+    if (answer.status == 401) return null
+    val o = parse(check(answer).body) ?: throw AccountServerException(answer.status)
+    return parsePlaces(o["places"] as? JsonArray)
+  }
+
   private fun parseChallenge(answer: Answer): PasskeyChallenge {
     val o = parse(answer.body) ?: throw AccountServerException(answer.status)
     val id = o.text("id") ?: throw AccountServerException(answer.status)
@@ -267,8 +356,49 @@ class AccountServer(
           skiAreasLimit = limitsObj?.get("ski_areas")?.jsonPrimitive?.intOrNull,
         )
       val passkeysCount = o["passkeysCount"]?.jsonPrimitive?.intOrNull ?: 0
-      return AccountProfile(name, email, quiet, zones, sub, passkeysCount)
+      val places = parsePlaces(o["places"] as? JsonArray)
+      val maxPlaces = o["maxPlaces"]?.jsonPrimitive?.intOrNull ?: 20
+      return AccountProfile(name, email, quiet, zones, sub, passkeysCount, places, maxPlaces)
     }
+
+    internal fun parsePlaces(arr: JsonArray?): List<AccountPlace> =
+      arr.orEmpty().mapNotNull { item ->
+        val p = item as? JsonObject ?: return@mapNotNull null
+        val id = p.text("id") ?: return@mapNotNull null
+        val name = p.text("name") ?: return@mapNotNull null
+        val lat = p["lat"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
+        val lon = p["lon"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
+        AccountPlace(
+          id = id,
+          name = name,
+          kind = p.text("kind") ?: "place",
+          lat = lat,
+          lon = lon,
+          radiusKm = p["radiusKm"]?.jsonPrimitive?.intOrNull ?: 25,
+          profile = p.text("profile"),
+        )
+      }
+  }
+}
+
+/** Merges remote account places into local phone [Choices] without touching « Ici » or duplicating nearby points. */
+object AccountPlacesMerger {
+  private const val SAME_POINT_DEG = 0.005
+
+  fun samePoint(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Boolean =
+    abs(lat1 - lat2) <= SAME_POINT_DEG && abs(lon1 - lon2) <= SAME_POINT_DEG
+
+  fun mergeIntoChoices(local: Choices, remote: List<AccountPlace>, catalogue: List<CatalogueSpot>?): Choices {
+    var result = local
+    for (rp in remote) {
+      val exists = result.places.any { !it.place.here && samePoint(it.place.lat, it.place.lon, rp.lat, rp.lon) }
+      if (exists) continue
+      val place = Place(name = rp.name, lat = rp.lat, lon = rp.lon)
+      val spots = catalogue?.let { Geo.suggested(it, rp.lat, rp.lon) }.orEmpty()
+      val updated = result.copy(places = result.places + FollowedPlace(place, spots))
+      result = updated
+    }
+    return result
   }
 }
 
@@ -345,6 +475,42 @@ class AccountSession(
     val updated = server.redeemCode(known, code) ?: return forget()
     prefs.write(KEY_ACCOUNT, updated.second)
     return AccountState.SignedIn(updated.first)
+  }
+
+  /** Merges non-GPS local places onto the server and returns the unified account places list; null on 401. */
+  suspend fun mergeLocalPlaces(localPlaces: List<FollowedPlace>): PlacesSyncResult? {
+    val known = token ?: return null
+    val merged = server.mergePlaces(known, localPlaces.map { it.place })
+    if (merged == null) {
+      forget()
+      return null
+    }
+    return merged
+  }
+
+  /** Pushes a newly added non-GPS place to the signed-in account; returns false when plan limit is reached. */
+  suspend fun pushAddPlace(place: Place): Boolean? {
+    if (place.here) return true
+    val known = token ?: return null
+    return try {
+      val updated = server.addAccountPlace(known, place)
+      if (updated == null) {
+        forget()
+        null
+      } else {
+        true
+      }
+    } catch (err: AccountServerException) {
+      if (err.code == "full") false else throw err
+    }
+  }
+
+  /** Removes a non-GPS place from the signed-in account. */
+  suspend fun pushRemovePlace(place: Place) {
+    if (place.here) return
+    val known = token ?: return
+    val updated = server.removeAccountPlace(known, place.lat, place.lon)
+    if (updated == null) forget()
   }
 
   /** Sends a test push notification; returns null when the session was revoked remotely (401). */

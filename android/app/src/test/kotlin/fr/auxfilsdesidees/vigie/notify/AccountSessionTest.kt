@@ -1,6 +1,10 @@
 package fr.auxfilsdesidees.vigie.notify
 
+import fr.auxfilsdesidees.vigie.data.Bell
+import fr.auxfilsdesidees.vigie.data.Choices
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.KeyValue
+import fr.auxfilsdesidees.vigie.data.Place
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -116,5 +120,90 @@ class AccountSessionTest {
     assertTrue(cfg.passkey)
     assertTrue(cfg.email)
     assertEquals("open", cfg.signup)
+  }
+
+  @Test
+  fun mergeIntoChoicesPreservesHereAndAlertsAndSkipsNearbyDuplicates() {
+    val here = FollowedPlace(Place("Brest", 48.39, -4.49, here = true), emptyList(), bell = Bell.ORANGE)
+    val paris = FollowedPlace(Place("Paris", 48.8566, 2.3522), emptyList(), bell = Bell.YELLOW)
+    val local = Choices(listOf(here, paris), current = 0)
+    val remote =
+      listOf(
+        // Within ~500 m of existing Paris: must not duplicate or drop Paris's bell.
+        AccountPlace("p1", "Paris Centre", "place", 48.857, 2.352, 25, null),
+        // Remote place matching « Ici » coordinates: still added as a saved place because « Ici » follows GPS.
+        AccountPlace("p2", "Brest", "place", 48.39, -4.49, 25, null),
+        // Brand-new remote place from the website.
+        AccountPlace("p3", "Lyon", "place", 45.764, 4.8357, 25, null),
+      )
+
+    val merged = AccountPlacesMerger.mergeIntoChoices(local, remote, catalogue = null)
+    assertEquals(4, merged.places.size)
+    assertTrue(merged.places[0].place.here)
+    assertEquals(Bell.ORANGE, merged.places[0].bell)
+    assertEquals("Paris", merged.places[1].place.name)
+    assertEquals(Bell.YELLOW, merged.places[1].bell)
+    assertEquals("Brest", merged.places[2].place.name)
+    assertFalse(merged.places[2].place.here)
+    assertEquals("Lyon", merged.places[3].place.name)
+  }
+
+  @Test
+  fun mergeLocalPlacesAndIncrementalPushRespectSessionAndLimits() = runTest {
+    val prefs = MemoryPrefs()
+    val requests = mutableListOf<Triple<String, String, String?>>()
+    var full = false
+    val server =
+      AccountServer("https://vigie.example.test") { method, url, _, body ->
+        requests += Triple(method, url, body)
+        when {
+          method == "POST" && url.endsWith("/auth/google") ->
+            Answer(200, """{"token":"tok-places","created":false,"account":$sampleFreeAccount}""")
+          method == "PUT" && url.endsWith("/account") -> Answer(200, """{"ok":true}""")
+          method == "POST" && url.endsWith("/places") ->
+            if (body?.contains("\"places\"") == true) {
+              Answer(
+                200,
+                """{"added":1,"skippedFull":0,"maxPlaces":20,"enforced":false,"places":[{"id":"p1","name":"Rennes","kind":"place","lat":48.1173,"lon":-1.6778,"radiusKm":25,"profile":null},{"id":"p2","name":"Nice","kind":"place","lat":43.7102,"lon":7.262,"radiusKm":25,"profile":null}]}""",
+              )
+            } else if (full) {
+              Answer(400, """{"error":"full"}""")
+            } else {
+              Answer(
+                201,
+                """{"id":"p3","maxPlaces":20,"enforced":false,"places":[{"id":"p3","name":"Bordeaux","kind":"place","lat":44.8378,"lon":-0.5792,"radiusKm":25,"profile":null}]}""",
+              )
+            }
+          method == "DELETE" && url.endsWith("/places") ->
+            Answer(200, """{"places":[],"maxPlaces":20,"enforced":false}""")
+          else -> Answer(404, "{}")
+        }
+      }
+
+    val session = AccountSession(prefs, server)
+    session.signInWithGoogle("id-tok", "nonce")
+
+    val localPlaces =
+      listOf(
+        FollowedPlace(Place("Ici", 48.39, -4.49, here = true), emptyList()),
+        FollowedPlace(Place("Rennes", 48.1173, -1.6778), emptyList()),
+      )
+    val merged = session.mergeLocalPlaces(localPlaces)!!
+    assertEquals(1, merged.added)
+    assertEquals(0, merged.skippedFull)
+    assertEquals(listOf("Rennes", "Nice"), merged.places.map { it.name })
+    // « Ici » must never be pushed to the account places list.
+    val mergeBody = requests.first { it.first == "POST" && it.second.endsWith("/places") }.third.orEmpty()
+    assertTrue(mergeBody.contains("Rennes"))
+    assertFalse(mergeBody.contains("Ici"))
+
+    // Incremental add: succeeds when under limit, returns false on 400 limit.
+    assertEquals(true, session.pushAddPlace(Place("Bordeaux", 44.8378, -0.5792)))
+    full = true
+    assertEquals(false, session.pushAddPlace(Place("Toulouse", 43.6047, 1.4442)))
+
+    // Incremental remove sends DELETE /places with lat/lon.
+    session.pushRemovePlace(Place("Bordeaux", 44.8378, -0.5792))
+    assertTrue(requests.any { it.first == "DELETE" && it.second.endsWith("/places") && it.third?.contains("44.8378") == true })
   }
 }

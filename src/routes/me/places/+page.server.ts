@@ -7,6 +7,7 @@ import { accountsEnabled, db } from '#lib/server/db.js';
 import { appendStarterBlocks, ensureFirstPage } from '#lib/server/pages.js';
 import {
 	addPlace,
+	effectivePlacesLimit,
 	listPlaces,
 	PlaceError,
 	removePlace,
@@ -14,6 +15,8 @@ import {
 	setHome,
 	updatePlace
 } from '#lib/server/savedPlaces.js';
+import { planLimitsEnforced } from '#lib/server/subscriptionEnv.js';
+import { entitlement } from '#lib/server/subscriptions.js';
 import { ZoneError } from '#lib/server/zones.js';
 import { MAX_ZONES } from '#lib/zones.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -29,9 +32,12 @@ export const load: PageServerLoad = async ({ cookies, url, setHeaders, locals })
 	if (!user) redirect(303, '/login');
 	// Opened first, so that the zones already followed are offered as places before a first place is added by hand.
 	await ensureFirstPage(sql, user.id, t(locals.lang, 'nav.me'));
-	const places = await listPlaces(sql, user.id);
+	const [places, ent] = await Promise.all([
+		listPlaces(sql, user.id),
+		entitlement(sql, user.id, planLimitsEnforced())
+	]);
 	return {
-		max: MAX_PLACES,
+		max: effectivePlacesLimit(ent),
 		maxZones: MAX_ZONES,
 		places: places.map((p) => ({
 			id: p.id,
@@ -72,7 +78,8 @@ export const actions: Actions = {
 		const parsed = parseSavedPlace(form, 'place');
 		if (!parsed.ok) return fail(400, { error: parsed.error });
 		try {
-			const id = await addPlace(sql, user.id, parsed.place);
+			const limit = effectivePlacesLimit(await entitlement(sql, user.id, planLimitsEnforced()));
+			const id = await addPlace(sql, user.id, parsed.place, limit);
 			if (form.get('cards') === 'on') await appendStarterBlocks(sql, user.id, id);
 			return { done: 'added' as const, place: id };
 		} catch (e) {
@@ -124,13 +131,14 @@ export const actions: Actions = {
 		}
 		if (!Array.isArray(list) || list.length === 0 || list.length > MAX_FOLLOWED)
 			return fail(400, { error: 'shape' });
+		const limit = effectivePlacesLimit(await entitlement(sql, user.id, planLimitsEnforced()));
 		let count = 0;
 		for (const item of list) {
 			if (!item || typeof item !== 'object') continue;
 			const parsed = parseSavedPlace({ get: (key) => (item as Record<string, unknown>)[key] }, 'place');
 			if (!parsed.ok) continue;
 			try {
-				const id = await addPlace(sql, user.id, parsed.place);
+				const id = await addPlace(sql, user.id, parsed.place, limit);
 				count++;
 				if (form.get('cards') === 'on') await appendStarterBlocks(sql, user.id, id);
 			} catch (e) {

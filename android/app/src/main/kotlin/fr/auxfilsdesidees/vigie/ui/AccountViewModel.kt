@@ -3,6 +3,9 @@ package fr.auxfilsdesidees.vigie.ui
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
+import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.notify.AccountPlace
 import fr.auxfilsdesidees.vigie.notify.AccountSession
 import fr.auxfilsdesidees.vigie.notify.AccountState
 import fr.auxfilsdesidees.vigie.notify.AndroidCredentials
@@ -29,6 +32,8 @@ enum class AccountNote {
   TEST_SENT,
   TEST_NONE,
   CREDENTIAL_UNAVAILABLE,
+  PLACES_SYNCED,
+  PLACES_LIMIT_REACHED,
 }
 
 /** UI state of the "Compte Vigie" section inside Settings. */
@@ -48,6 +53,8 @@ data class AccountUi(
 class AccountViewModel(
   private val session: AccountSession,
   private val describe: (Exception) -> String,
+  private val localPlaces: () -> List<FollowedPlace> = { emptyList() },
+  private val onRemotePlaces: (List<AccountPlace>) -> Unit = {},
 ) : ViewModel() {
   private val _ui = MutableStateFlow(AccountUi(state = session.state()))
   val ui: StateFlow<AccountUi> = _ui.asStateFlow()
@@ -65,6 +72,9 @@ class AccountViewModel(
           val cfg = runCatching { session.authConfig() }.getOrNull()
           val before = _ui.value.state
           val after = if (before is AccountState.SignedIn) session.refresh() else before
+          if (after is AccountState.SignedIn) {
+            after.account?.places?.let(onRemotePlaces)
+          }
           val note = if (before is AccountState.SignedIn && after is AccountState.SignedOut) AccountNote.REVOKED else null
           _ui.update { it.copy(state = after, config = cfg ?: it.config, note = note ?: it.note) }
         }
@@ -100,12 +110,16 @@ class AccountViewModel(
           ) {
             is CredentialOutcome.Google -> {
               val (signedIn, created) = session.signInWithGoogle(outcome.idToken, outcome.nonce)
+              val afterMerge = mergeAfterSignIn(signedIn)
               _ui.update {
                 it.copy(
-                  state = signedIn,
+                  state = afterMerge.first,
                   emailStep = null,
                   busy = false,
-                  note = if (created) AccountNote.ACCOUNT_CREATED else AccountNote.SIGNED_IN,
+                  note =
+                    if (afterMerge.second) AccountNote.PLACES_LIMIT_REACHED
+                    else if (created) AccountNote.ACCOUNT_CREATED
+                    else AccountNote.SIGNED_IN,
                   error = null,
                 )
               }
@@ -113,12 +127,13 @@ class AccountViewModel(
             is CredentialOutcome.Passkey -> {
               val id = pkChallenge?.id ?: throw IllegalStateException("Missing passkey challenge")
               val signedIn = session.signInWithPasskey(id, outcome.responseJson)
+              val afterMerge = mergeAfterSignIn(signedIn)
               _ui.update {
                 it.copy(
-                  state = signedIn,
+                  state = afterMerge.first,
                   emailStep = null,
                   busy = false,
-                  note = AccountNote.SIGNED_IN,
+                  note = if (afterMerge.second) AccountNote.PLACES_LIMIT_REACHED else AccountNote.SIGNED_IN,
                   error = null,
                 )
               }
@@ -162,12 +177,16 @@ class AccountViewModel(
     viewModelScope.launch {
       try {
         val (signedIn, created) = talk.withLock { session.verifyEmailCode(step.id, digits) }
+        val afterMerge = talk.withLock { mergeAfterSignIn(signedIn) }
         _ui.update {
           it.copy(
-            state = signedIn,
+            state = afterMerge.first,
             emailStep = null,
             busy = false,
-            note = if (created) AccountNote.ACCOUNT_CREATED else AccountNote.SIGNED_IN,
+            note =
+              if (afterMerge.second) AccountNote.PLACES_LIMIT_REACHED
+              else if (created) AccountNote.ACCOUNT_CREATED
+              else AccountNote.SIGNED_IN,
             error = null,
           )
         }
@@ -266,5 +285,75 @@ class AccountViewModel(
         _ui.update { it.copy(busy = false, error = describe(err)) }
       }
     }
+  }
+
+  /** Manually merges local places and pulls account places now. */
+  fun syncPlacesNow() {
+    if (_ui.value.busy || _ui.value.state !is AccountState.SignedIn) return
+    _ui.update { it.copy(busy = true, note = null, error = null) }
+    viewModelScope.launch {
+      try {
+        val (after, skipped) =
+          talk.withLock {
+            val current = _ui.value.state as? AccountState.SignedIn ?: return@withLock _ui.value.state to false
+            mergeAfterSignIn(current)
+          }
+        _ui.update {
+          it.copy(
+            state = after,
+            busy = false,
+            note = if (skipped) AccountNote.PLACES_LIMIT_REACHED else AccountNote.PLACES_SYNCED,
+            error = null,
+          )
+        }
+      } catch (err: CancellationException) {
+        throw err
+      } catch (err: Exception) {
+        _ui.update { it.copy(busy = false, error = describe(err)) }
+      }
+    }
+  }
+
+  /** Pushes a newly added local place to the signed-in account in the background (offline-tolerant). */
+  fun syncPlaceAdded(place: Place) {
+    if (place.here || session.token == null) return
+    viewModelScope.launch {
+      runCatching {
+        talk.withLock {
+          val ok = session.pushAddPlace(place)
+          if (ok == false) {
+            _ui.update { it.copy(note = AccountNote.PLACES_LIMIT_REACHED) }
+          } else if (ok == true) {
+            val refreshed = session.refresh()
+            _ui.update { it.copy(state = refreshed) }
+          }
+        }
+      }
+    }
+  }
+
+  /** Removes a deleted local place from the signed-in account in the background. */
+  fun syncPlaceRemoved(place: Place) {
+    if (place.here || session.token == null) return
+    viewModelScope.launch {
+      runCatching {
+        talk.withLock {
+          session.pushRemovePlace(place)
+          val refreshed = session.refresh()
+          _ui.update { it.copy(state = refreshed) }
+        }
+      }
+    }
+  }
+
+  private suspend fun mergeAfterSignIn(signedIn: AccountState.SignedIn): Pair<AccountState, Boolean> {
+    val merged = runCatching { session.mergeLocalPlaces(localPlaces()) }.getOrNull()
+    if (merged != null) {
+      onRemotePlaces(merged.places)
+      val refreshed = runCatching { session.refresh() }.getOrDefault(signedIn)
+      return refreshed to (merged.skippedFull > 0)
+    }
+    signedIn.account?.places?.let(onRemotePlaces)
+    return signedIn to false
   }
 }

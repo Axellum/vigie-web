@@ -8,7 +8,15 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { appSessionUser, closeAppSession, createAppSession, listSessions, revokeSession } from './accounts';
-import { give } from './subscriptions';
+import {
+	addPlace,
+	effectivePlacesLimit,
+	listPlaces,
+	mergePlaces,
+	PlaceError,
+	removePlaceAt
+} from './savedPlaces';
+import { entitlement, give } from './subscriptions';
 
 const MIGRATIONS = join(import.meta.dirname, 'migrations');
 const files = readdirSync(MIGRATIONS)
@@ -95,5 +103,60 @@ describe('Android app sessions', () => {
 		const appSess = await createAppSession(sql, userId, 'Phone');
 		expect((await appSessionUser(sql, appSess.token))?.id).toBe(userId);
 		expect(await appSessionUser(sql, 'unknown-token')).toBeNull();
+	});
+});
+
+describe('shared places merge and entitlement limits', () => {
+	it('deduplicates points within ~500 m, honors free vs member limits when enforced, and removes by point', async () => {
+		const userId = await createUser('Malo', 'malo@example.test');
+
+		// Free plan: when not enforced, limit is MAX_PLACES (20); when enforced, limit is 1.
+		const freeUnenforced = await entitlement(sql, userId, false);
+		const freeEnforced = await entitlement(sql, userId, true);
+		expect(effectivePlacesLimit(freeUnenforced)).toBe(20);
+		expect(effectivePlacesLimit(freeEnforced)).toBe(1);
+
+		// Merging 2 distinct places under enforced free limit (1) adds 1 and skips 1.
+		const m1 = await mergePlaces(
+			sql,
+			userId,
+			[
+				{ name: 'Brest', lat: 48.39, lon: -4.486, radiusKm: 25, profile: null },
+				{ name: 'Brest Centre', lat: 48.391, lon: -4.487, radiusKm: 25, profile: null }, // duplicate within ~500 m
+				{ name: 'Nice', lat: 43.71, lon: 7.262, radiusKm: 25, profile: null }
+			],
+			effectivePlacesLimit(freeEnforced)
+		);
+		expect(m1.added).toBe(1);
+		expect(m1.skippedFull).toBe(1);
+		expect(m1.places.map((p) => p.name)).toEqual(['Brest']);
+
+		// Direct addPlace respects the enforced limit too.
+		await expect(
+			addPlace(sql, userId, { name: 'Lyon', lat: 45.764, lon: 4.835, radiusKm: 25, profile: null }, 1)
+		).rejects.toSatisfy((e) => e instanceof PlaceError && e.code === 'full');
+
+		// Upgrading to Member lifts the places limit even when enforced.
+		await give(sql, userId, 'member', { days: 30 }, 'upgrade');
+		const memberEnforced = await entitlement(sql, userId, true);
+		expect(effectivePlacesLimit(memberEnforced)).toBe(20);
+
+		const m2 = await mergePlaces(
+			sql,
+			userId,
+			[
+				{ name: 'Brest', lat: 48.39, lon: -4.486, radiusKm: 25, profile: null }, // already present
+				{ name: 'Nice', lat: 43.71, lon: 7.262, radiusKm: 25, profile: null }
+			],
+			effectivePlacesLimit(memberEnforced)
+		);
+		expect(m2.added).toBe(1);
+		expect(m2.skippedFull).toBe(0);
+		expect(m2.places.map((p) => p.name)).toEqual(['Brest', 'Nice']);
+
+		// Removing by point removes Nice and keeps Brest.
+		expect(await removePlaceAt(sql, userId, 43.711, 7.261)).toBe(true);
+		expect(await removePlaceAt(sql, userId, 10, 10)).toBe(false);
+		expect((await listPlaces(sql, userId)).map((p) => p.name)).toEqual(['Brest']);
 	});
 });
