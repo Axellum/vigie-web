@@ -1,10 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The widgets drawn as the site's (vigie-web /widget, 2026-11-27): the next hours or the next days, chosen per widget.
-         A file of their own while the app's strings.xml is changed by another pull request. -->
+    <!-- The widgets drawn as the site's (vigie-web /widget, 2026-11-27) and the pro glass widgets. -->
     <string name="widget_forecast">Prévisions du widget</string>
     <string name="widget_forecast_hours">Heure par heure</string>
     <string name="widget_forecast_days">Jour par jour</string>
     <string name="widget_forecast_hint">Assez grand, « mon lieu » montre toute la page d\'accueil de la carte, les heures et les jours ; « la frise », assez haute, les heures puis les jours.</string>
     <string name="widget_frise_about">La pluie de l\'heure en douze pas, puis les prochaines heures ou les prochains jours d\'un lieu suivi ; assez haute, les heures et les jours.</string>
+
+    <!-- New pro widgets: Horloge & Flash (4x2) and Ligne Express (4x1). -->
+    <string name="widget_clock_label">Vigie · Horloge &amp; Flash</string>
+    <string name="widget_clock_about">Remplace l\'horloge du téléphone : heure et date natives, météo, pluie dans l\'heure, vigilances, trajets et accès directs.</string>
+    <string name="widget_express_label">Vigie · Ligne Express</string>
+    <string name="widget_express_about">Une ligne épurée avec horloge optionnelle, météo, pluie ou alerte prioritaire et pages basculables (raccourcis, prochaines heures).</string>
+
+    <!-- Switchable widget page names. -->
+    <string name="widget_page_flash">Flash · pluie &amp; alertes</string>
+    <string name="widget_page_hours">Prochaines heures</string>
+    <string name="widget_page_days">Prochains jours</string>
+    <string name="widget_forecast_empty">Prévisions non disponibles</string>
+
+    <!-- Quick shortcuts. -->
+    <string name="widget_shortcut_beaches">Plages</string>
+    <string name="widget_shortcut_mountain">Montagne</string>
+    <string name="widget_shortcut_routes">Trajets</string>
+    <string name="widget_shortcut_map">Carte</string>
+    <string name="widget_shortcut_alerts">Alertes</string>
+
+    <!-- Live widget configurator. -->
+    <string name="widget_config_title">Configurer le widget</string>
+    <string name="widget_config_preview">Aperçu sur fond d\'écran</string>
+    <string name="widget_config_wp_dark">Fond sombre</string>
+    <string name="widget_config_wp_light">Fond clair</string>
+    <string name="widget_config_style">Style visuel</string>
+    <string name="widget_style_glass_dark">Verre sombre</string>
+    <string name="widget_style_transparent">Transparent</string>
+    <string name="widget_style_glass_light">Verre clair</string>
+    <string name="widget_style_sky">Ciel Vigie</string>
+    <string name="widget_style_system">Système</string>
+    <string name="widget_config_opacity">Opacité du fond</string>
+    <string name="widget_config_clock">Afficher l\'horloge et la date</string>
+    <string name="widget_config_clock_hint">Toucher l\'heure ouvre l\'horloge du téléphone ; toucher la météo ouvre Vigie.</string>
+    <string name="widget_config_shortcuts">Raccourcis rapides</string>
+    <string name="widget_config_shortcuts_auto">Automatique (selon le lieu)</string>
+    <string name="widget_config_shortcuts_custom">Personnalisés</string>
+    <string name="widget_config_place">Lieu suivi</string>
+    <string name="widget_config_apply">Enregistrer le widget</string>
+    <string name="widget_preview_date_short">dim. 6</string>
+    <string name="widget_preview_date_long">dim. 6 déc.</string>
+    <string name="widget_preview_rain">Pluie dans 15 min · modérée</string>
+    <string name="widget_preview_no_warning">Aucune vigilance</string>
+    <string name="widget_preview_feels">ressenti 11° · 18 km/h O</string>
 </resources>

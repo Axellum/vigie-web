@@ -745,6 +745,19 @@ class HomeViewModel(
     _sea.value = false
   }
 
+  private val _hours = MutableStateFlow(false)
+
+  /** A widget shortcut for upcoming hours was touched: the tabs show the Hours tab, once. */
+  val hoursAsked: StateFlow<Boolean> = _hours.asStateFlow()
+
+  fun askHours() {
+    _hours.value = true
+  }
+
+  fun hoursShown() {
+    _hours.value = false
+  }
+
   /** Tells the server the bells of now; a failure is tried again in the background by [BellLink.sync]. */
   fun syncBells() {
     syncsWaiting++

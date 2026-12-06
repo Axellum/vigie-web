@@ -2,65 +2,41 @@ package fr.auxfilsdesidees.vigie.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.PreviewSizeMode
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.appWidgetBackground
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.getAppWidgetState
-import androidx.glance.background
 import androidx.glance.currentState
-import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
-import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
-import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.height
-import androidx.glance.layout.padding
 import androidx.glance.layout.size
-import androidx.glance.layout.width
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
-import fr.auxfilsdesidees.vigie.MainActivity
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AppData
+import fr.auxfilsdesidees.vigie.data.NearbyParser
+import fr.auxfilsdesidees.vigie.data.NearbyReader
+import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.Snapshot
-import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 
 /**
  * « Vigie · mon lieu »: the home page of the Home Assistant card drawn smaller, as the site's medium and large widgets
@@ -86,7 +62,8 @@ class PlaceWidget : GlanceAppWidget() {
       val stamp = prefs[STAMP] ?: 0L
       LaunchedEffect(key, stamp) { if (content.key != key || content.stamp != stamp) content = load(context, prefs) }
       val forecast = BoardWidget.forecast(prefs[FORECAST])
-      Frame(content, appWidgetId) { WidgetReady(it, forecast, card = true) }
+      val appearance = WidgetPrefs.appearance(prefs)
+      Frame(content, appWidgetId, appearance) { ready, colors -> WidgetReady(ready, forecast, card = true, colors = colors) }
     }
   }
 
@@ -99,7 +76,11 @@ class PlaceWidget : GlanceAppWidget() {
   override suspend fun providePreview(context: Context, widgetCategory: Int) {
     val now = System.currentTimeMillis() / 1000
     val view = BoardWidget.sample(now, phoneOffsetS())
-    provideContent { Frame(Content.Ready("", 0L, view, null, now), AppWidgetManager.INVALID_APPWIDGET_ID) { WidgetReady(it, BoardWidget.Forecast.Hours, card = true) } }
+    provideContent {
+      Frame(Content.Ready("", 0L, view, null, now), AppWidgetManager.INVALID_APPWIDGET_ID, WidgetAppearance()) { ready, colors ->
+        WidgetReady(ready, BoardWidget.Forecast.Hours, card = true, colors = colors)
+      }
+    }
   }
 
   companion object {
@@ -117,10 +98,34 @@ class PlaceWidget : GlanceAppWidget() {
       val key = prefs[PLACE]
       val stamp = prefs[STAMP] ?: 0L
       if (key == null) return Content.NoPlace(stamp)
-      val followed = AppData.places(context).load().places.firstOrNull { it.key == key } ?: return Content.Gone(key, stamp, prefs[NAME])
+      val choices = AppData.places(context).load()
+      val followed = choices.places.firstOrNull { it.key == key } ?: return Content.Gone(key, stamp, prefs[NAME])
       val snapshot = AppData.repository(context).saved(followed.place, followed.spots) ?: return Content.Waiting(key, stamp, followed.place.label)
       val now = System.currentTimeMillis() / 1000
-      return Content.Ready(key, stamp, BoardWidget.view(followed.place.label, snapshot, now), snapshot, now)
+      val routeStore = RouteStore(AppData.settings(context))
+      val activeRoute = routeStore.activePreDeparture(now)
+      val firstRoute = routeStore.routes.value.firstOrNull()
+      val nearby = AppData.nearby(context)
+      val (beachesKey, _) = NearbyReader.beaches(nearby.baseUrl, followed.place.lat, followed.place.lon)
+      val (areasKey, _) = NearbyReader.areas(nearby.baseUrl, followed.place.lat, followed.place.lon)
+      val nearBeach =
+        runCatching { nearby.saved(beachesKey)?.text?.let(NearbyParser::beaches)?.items?.any { it.sea && it.distanceKm <= NearbyBoard.BEACH_KM } == true }
+          .getOrDefault(false)
+      val nearSki =
+        choices.snows.isNotEmpty() ||
+          runCatching { nearby.saved(areasKey)?.text?.let(NearbyParser::areas)?.items?.any { it.distanceKm <= NearbyBoard.SKI_KM } == true }
+            .getOrDefault(false)
+      val ctx =
+        WidgetContextInfo(
+          hasSpots = followed.spots.isNotEmpty(),
+          hasNearBeach = nearBeach,
+          hasNearSki = nearSki,
+          hasSavedRoutes = firstRoute != null,
+          hasAlerts = choices.alertsOn > 0,
+          activeRoute = activeRoute,
+          firstRoute = firstRoute,
+        )
+      return Content.Ready(key, stamp, BoardWidget.view(followed.place.label, snapshot, now), snapshot, now, ctx)
     }
   }
 }
@@ -148,86 +153,46 @@ internal sealed interface Content {
     val view: BoardWidget.View,
     val snapshot: Snapshot?,
     val nowUtc: Long,
+    val ctx: WidgetContextInfo = WidgetContextInfo(),
   ) : Content
 }
 
 // ------------------------------------------------------------------------------------------------------------- the frame
 
-internal fun color(c: Color) = ColorProvider(c)
-
-internal val TEXT = color(VigieColors.Text)
-internal val TEXT2 = color(VigieColors.Text2)
-
-internal fun style(size: TextUnit, c: ColorProvider = TEXT, weight: FontWeight = FontWeight.Normal, align: TextAlign = TextAlign.Start) =
-  TextStyle(color = c, fontSize = size, fontWeight = weight, textAlign = align)
-
 /**
- * What every Vigie widget shares: the card's background, the touch (the app on the place, or the choice of a place) and
- * the messages of a widget without its read; [ready] draws the read in the room left by the padding ([room]).
+ * What every board/frise Vigie widget shares: the translucent card surface (5 styles + opacity), the touch
+ * (the app on the place, or the choice of a place) and the messages of a widget without its read; [ready]
+ * draws the read in the room left by the padding ([room]).
  */
 @Composable
-internal fun Frame(content: Content, appWidgetId: Int, ready: @Composable (Content.Ready) -> Unit) {
+internal fun Frame(
+  content: Content,
+  appWidgetId: Int,
+  appearance: WidgetAppearance = WidgetAppearance(),
+  ready: @Composable (Content.Ready, WidgetColors) -> Unit,
+) {
   val context = LocalContext.current
+  val colors = remember(appearance, context.resources.configuration.uiMode) { WidgetColors.resolve(context, appearance) }
   val open =
     when (content) {
-      is Content.Ready -> placeIntent(context, content.key)
-      is Content.Waiting -> placeIntent(context, content.key)
-      else -> chooseIntent(context, appWidgetId)
+      is Content.Ready -> WidgetIntents.placeIntent(context, content.key)
+      is Content.Waiting -> WidgetIntents.placeIntent(context, content.key)
+      else -> WidgetIntents.chooseIntent(context, appWidgetId)
     }
-  Box(
-    GlanceModifier.fillMaxSize()
-      .appWidgetBackground()
-      .cornerRadius(24.dp)
-      .background(ImageProvider(R.drawable.widget_board))
-      .clickable(actionStartActivity(open))
-      .padding(horizontal = PADDING_H, vertical = PADDING_V)
+  TranslucentShell(
+    colors = colors,
+    cornerDp = 24.dp,
+    paddingH = PADDING_H,
+    paddingV = PADDING_V,
+    wholeClick = open,
   ) {
     when (content) {
-      is Content.Ready -> ready(content)
-      is Content.Waiting -> Message(content.name, context.getString(R.string.loading))
-      is Content.Gone -> Message(content.name, context.getString(R.string.widget_gone))
-      is Content.NoPlace -> Message(null, context.getString(R.string.widget_no_place))
+      is Content.Ready -> ready(content, colors)
+      is Content.Waiting -> WidgetFallbackMessage(content.name, context.getString(R.string.loading), colors)
+      is Content.Gone -> WidgetFallbackMessage(content.name, context.getString(R.string.widget_gone), colors)
+      is Content.NoPlace -> WidgetFallbackMessage(null, context.getString(R.string.widget_no_place), colors)
     }
   }
-}
-
-/** The app on the widget's place; one address per place, so that two widgets never share their touch. */
-private fun placeIntent(context: Context, key: String): Intent =
-  Intent(context, MainActivity::class.java)
-    .setData(Uri.parse("vigie-widget://place/$key"))
-    .putExtra(MainActivity.EXTRA_PLACE, key)
-    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-
-/** The choice of a place, for a widget without one (its place was removed from the app). */
-private fun chooseIntent(context: Context, appWidgetId: Int): Intent =
-  Intent(context, WidgetConfigActivity::class.java)
-    .setData(Uri.parse("vigie-widget://choose/$appWidgetId"))
-    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
-@Composable
-private fun Message(name: String?, text: String) {
-  Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-    if (name != null) {
-      PlaceName(name, 16.sp, 15.dp, TEXT)
-      Spacer(GlanceModifier.height(6.dp))
-    }
-    Text(text, style = style(14.sp, TEXT2), maxLines = 3)
-  }
-}
-
-@Composable
-internal fun PlaceName(name: String, size: TextUnit, icon: Dp, c: ColorProvider, modifier: GlanceModifier = GlanceModifier) {
-  Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-    Glyph(R.drawable.ic_location, icon, VigieColors.Text2)
-    Spacer(GlanceModifier.width(5.dp))
-    Text(name, style = style(size, c), maxLines = 1)
-  }
-}
-
-@Composable
-internal fun Glyph(res: Int, size: Dp, tint: Color) {
-  Image(ImageProvider(res), contentDescription = null, modifier = GlanceModifier.size(size), colorFilter = ColorFilter.tint(color(tint)))
 }
 
 private val PADDING_H = 12.dp
@@ -242,12 +207,14 @@ internal fun room(): DpSize = LocalSize.current.let { DpSize(it.width - PADDING_
  * ([card]) when it holds, else the frise; [forecast] the next hours or the next days.
  */
 @Composable
-internal fun WidgetReady(r: Content.Ready, forecast: BoardWidget.Forecast, card: Boolean) {
+internal fun WidgetReady(r: Content.Ready, forecast: BoardWidget.Forecast, card: Boolean, colors: WidgetColors) {
   val context = LocalContext.current
   val room = room()
+  val palette = remember(colors.isLight) { colors.boardPalette() }
   val picture =
-    remember(r.view, room, forecast, card) {
-      if (room.width < 40.dp || room.height < 30.dp) null else BoardArt.widget(context, r.view, room.width.value, room.height.value, forecast, card)
+    remember(r.view, room, forecast, card, colors.isLight) {
+      if (room.width < 40.dp || room.height < 30.dp) null
+      else BoardArt.widget(context, r.view, room.width.value, room.height.value, forecast, card, palette)
     }
   if (picture != null) {
     Image(ImageProvider(picture), contentDescription = BoardWidget.describe(r.view), modifier = GlanceModifier.size(room.width, room.height), contentScale = ContentScale.FillBounds)

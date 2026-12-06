@@ -146,6 +146,13 @@ fun VigieApp(
       viewModel.seaShown()
     }
   }
+  val hoursAsked by viewModel.hoursAsked.collectAsStateWithLifecycle()
+  LaunchedEffect(hoursAsked) {
+    if (hoursAsked) {
+      shown = Tab.Hours.ordinal
+      viewModel.hoursShown()
+    }
+  }
   val context = LocalContext.current
   val canNotify = remember { VigieNotifications.available(context) }
   var rainSheet by remember { mutableStateOf<RainAsk?>(null) }

@@ -1,0 +1,211 @@
+package fr.auxfilsdesidees.vigie.widget
+
+import androidx.compose.ui.graphics.Color
+import fr.auxfilsdesidees.vigie.data.Day
+import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RainNowcast
+import fr.auxfilsdesidees.vigie.data.RouteDirection
+import fr.auxfilsdesidees.vigie.data.RouteProfile
+import fr.auxfilsdesidees.vigie.data.RouteSchedule
+import fr.auxfilsdesidees.vigie.data.RouteWaypoint
+import fr.auxfilsdesidees.vigie.data.SavedRoute
+import fr.auxfilsdesidees.vigie.data.Snapshot
+import fr.auxfilsdesidees.vigie.data.Vigilance
+import fr.auxfilsdesidees.vigie.data.Vigilances
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WidgetFlashAndStyleTest {
+  private val midnight = 1_795_737_600L // 2026-11-27 00:00 UTC
+  private val now = midnight + 14 * 3600 + 10 * 60
+  private val brest = Place("Brest", 48.39, -4.49)
+
+  private fun basePoint(
+    rain: RainNowcast? = RainNowcast(15, listOf(0.0, 0.0, 0.0, 0.0), List(12) { 0.0 }, now),
+    gustMax: Double = 30.0,
+  ): PointNow =
+    PointNow(
+      serverUtc = now,
+      utcOffsetS = 3600,
+      provider = "Météo-France",
+      alertLevel = null,
+      tempC = 13.0,
+      feelsLikeC = 11.0,
+      windKmh = 18.0,
+      gustKmh = 28.0,
+      windDeg = 270.0,
+      rain1hMm = 0.0,
+      weatherCode = 2,
+      days = listOf(Day("2026-11-27", 2, 8.0, 14.0, 0.0, 10.0), Day("2026-11-28", 3, 7.0, 13.0, 0.0, 20.0)),
+      hours =
+        (0 until 12).map { i ->
+          HourWeather(midnight + (14 + i) * 3600L, 13.0 - i * 0.2, 0.0, 18.0, if (i == 2) gustMax else 25.0, 270.0, 2, i < 3)
+        },
+      rainSoon = rain,
+    )
+
+  private fun sampleRoute(): Pair<SavedRoute, RouteSchedule> {
+    val schedule =
+      RouteSchedule(
+        id = "sched-1",
+        direction = RouteDirection.OUTBOUND,
+        weekdays = listOf(1, 2, 3, 4, 5),
+        departureLocalTime = "08:15",
+        timeZone = "Europe/Paris",
+        leadMinutes = 30,
+        enabled = true,
+      )
+    val route =
+      SavedRoute(
+        id = "route-1",
+        name = "Brest → Le Conquet",
+        profile = RouteProfile.BIKE,
+        waypoints = listOf(RouteWaypoint(48.39, -4.49, "Brest"), RouteWaypoint(48.36, -4.77, "Le Conquet")),
+        geometry = emptyList(),
+        distanceM = 24_000,
+        nominalDurationS = 4_200,
+        samples = emptyList(),
+        schedules = listOf(schedule),
+      )
+    return route to schedule
+  }
+
+  // ----------------------------------------------------------------------------------------------- styles & opacity
+
+  @Test
+  fun `transparent style always resolves to 0 opacity with text shadow`() {
+    val appearance = WidgetAppearance(WidgetStyle.Transparent, 75)
+    assertEquals(0, appearance.effectiveOpacityPct)
+    val colors = WidgetColors.resolve(appearance, systemDark = true)
+    assertEquals(0f, colors.surfaceTop.alpha, 0.001f)
+    assertEquals(0f, colors.surfaceBottom.alpha, 0.001f)
+    assertEquals(0f, colors.border.alpha, 0.001f)
+    assertTrue(colors.useShadow)
+    assertFalse(colors.isLight)
+  }
+
+  @Test
+  fun `all 5 styles resolve cleanly including light glass and Material You system`() {
+    val darkGlass = WidgetColors.resolve(WidgetAppearance(WidgetStyle.GlassDark, 50), systemDark = true)
+    assertFalse(darkGlass.isLight)
+    assertFalse(darkGlass.useShadow)
+    assertTrue(darkGlass.surfaceBottom.alpha in 0.49f..0.51f)
+
+    val lightGlass = WidgetColors.resolve(WidgetAppearance(WidgetStyle.GlassLight, 60), systemDark = true)
+    assertTrue(lightGlass.isLight)
+    assertFalse(lightGlass.useShadow)
+
+    val sky = WidgetColors.resolve(WidgetAppearance(WidgetStyle.Sky, 20), systemDark = true)
+    assertFalse(sky.isLight)
+    assertTrue(sky.useShadow)
+
+    val dynLight =
+      WidgetColors.resolve(
+        WidgetAppearance(WidgetStyle.System, 55),
+        systemDark = false,
+        dynamicSurface = Color(0xFFF3EDF7),
+        dynamicAccent = Color(0xFF6750A4),
+        dynamicOnSurface = Color(0xFF1C1B1F),
+      )
+    assertTrue(dynLight.isLight)
+    assertEquals(Color(0xFF6750A4), dynLight.accent)
+
+    val dynDark =
+      WidgetColors.resolve(
+        WidgetAppearance(WidgetStyle.System, 55),
+        systemDark = true,
+        dynamicSurface = Color(0xFF1C1B1F),
+        dynamicAccent = Color(0xFFD0BCFF),
+        dynamicOnSurface = Color(0xFFE6E1E5),
+      )
+    assertFalse(dynDark.isLight)
+    assertEquals(Color(0xFFD0BCFF), dynDark.accent)
+  }
+
+  @Test
+  fun `opacity is clamped between 0 and 95`() {
+    assertEquals(0, WidgetAppearance.clampOpacity(-10))
+    assertEquals(95, WidgetAppearance.clampOpacity(120))
+    assertEquals(WidgetAppearance.DEFAULT_OPACITY_PCT, WidgetAppearance.clampOpacity(null))
+  }
+
+  // ----------------------------------------------------------------------------------------------- shortcuts
+
+  @Test
+  fun `auto shortcuts prioritize beaches, mountain, and saved routes from local context`() {
+    val auto = ShortcutConfig(enabled = true, auto = true)
+    val mountainFirst = auto.resolve(limit = 3, hasNearSki = true, hasSavedRoutes = true)
+    assertEquals(listOf(WidgetShortcut.Mountain, WidgetShortcut.Routes, WidgetShortcut.Beaches), mountainFirst)
+
+    val coastFirst = auto.resolve(limit = 4, hasSpots = true, hasSavedRoutes = true)
+    assertEquals(listOf(WidgetShortcut.Beaches, WidgetShortcut.Routes, WidgetShortcut.Mountain, WidgetShortcut.Map), coastFirst)
+
+    val disabled = ShortcutConfig(enabled = false, auto = true)
+    assertTrue(disabled.resolve(limit = 4, hasSpots = true).isEmpty())
+  }
+
+  @Test
+  fun `custom shortcuts preserve user selection and encode-decode roundtrip`() {
+    val custom = ShortcutConfig(enabled = true, auto = false, selected = listOf(WidgetShortcut.Routes, WidgetShortcut.Alerts, WidgetShortcut.Routes))
+    assertEquals(listOf(WidgetShortcut.Routes, WidgetShortcut.Alerts), custom.resolve(limit = 4, hasNearSki = true))
+    val encoded = WidgetShortcut.encodeList(listOf(WidgetShortcut.Mountain, WidgetShortcut.Routes, WidgetShortcut.Map))
+    assertEquals(listOf(WidgetShortcut.Mountain, WidgetShortcut.Routes, WidgetShortcut.Map), WidgetShortcut.decodeList(encoded))
+    assertEquals(WidgetShortcut.DEFAULT_ORDER, WidgetShortcut.decodeList(null))
+  }
+
+  // ----------------------------------------------------------------------------------------------- Flash priority
+
+  @Test
+  fun `orange or red official warning takes top priority over rain and upcoming route`() {
+    val wet = RainNowcast(15, listOf(0.2, 0.5, 0.5, 0.0), listOf(0.0, 0.0, 0.5, 1.4, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), now)
+    val warn = Vigilance("w", "meteofrance", "Météo-France", "ORANGE", "wind", null, "Finistère", false, null, now - 3600, now + 6 * 3600, null, null, null, null, null, null)
+    val v = BoardWidget.view("Brest", Snapshot(brest, basePoint(rain = wet), emptyList(), false, vigilances = Vigilances(true, false, listOf(warn), null)), now)
+    val flash = WidgetFlash.pick(v, activeRoute = sampleRoute(), french = true)
+    assertEquals(WidgetFlash.Kind.WarningHigh, flash.kind)
+    assertEquals(WidgetFlash.Tap.Warnings, flash.tap)
+    assertEquals("orange", flash.tone)
+    assertTrue(flash.title.contains("Vent orange"))
+  }
+
+  @Test
+  fun `rain within the hour beats upcoming route and displays rain bars`() {
+    val wet = RainNowcast(15, listOf(0.0, 0.4, 0.6, 0.0), listOf(0.0, 0.0, 0.0, 0.6, 1.5, 2.2, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0), now)
+    val v = BoardWidget.view("Brest", Snapshot(brest, basePoint(rain = wet), emptyList(), false, vigilances = Vigilances(true, false, emptyList(), null)), now)
+    val flash = WidgetFlash.pick(v, activeRoute = sampleRoute(), french = true)
+    assertEquals(WidgetFlash.Kind.RainSoon, flash.kind)
+    assertEquals(WidgetFlash.Tap.RainDetails, flash.tap)
+    assertTrue(flash.showRainBars)
+  }
+
+  @Test
+  fun `upcoming route surfaces when sky is dry and no high warning`() {
+    val v = BoardWidget.view("Brest", Snapshot(brest, basePoint(), emptyList(), false, vigilances = Vigilances(true, false, emptyList(), null)), now)
+    val flash = WidgetFlash.pick(v, activeRoute = sampleRoute(), french = true)
+    assertEquals(WidgetFlash.Kind.RouteSoon, flash.kind)
+    assertEquals(WidgetFlash.Tap.Route, flash.tap)
+    assertEquals("route-1", flash.routeId)
+    assertEquals(RouteDirection.OUTBOUND, flash.routeDirection)
+    assertEquals("08:15", flash.detail)
+  }
+
+  @Test
+  fun `strong gusts and calm weather fall through cleanly in FR and EN`() {
+    val gusty = BoardWidget.view("Brest", Snapshot(brest, basePoint(gustMax = 75.0), emptyList(), false, vigilances = Vigilances(true, false, emptyList(), null)), now)
+    val flashGust = WidgetFlash.pick(gusty, activeRoute = null, french = false)
+    assertEquals(WidgetFlash.Kind.GustsOrSeason, flashGust.kind)
+    assertTrue(flashGust.title.startsWith("Gusts "))
+    assertEquals("yellow", flashGust.tone)
+
+    val calm = BoardWidget.view("Brest", Snapshot(brest, basePoint(gustMax = 25.0), emptyList(), false, vigilances = Vigilances(true, false, emptyList(), null)), now)
+    val flashCalm = WidgetFlash.pick(calm, activeRoute = null, french = true)
+    assertEquals(WidgetFlash.Kind.Calm, flashCalm.kind)
+    assertEquals("green", flashCalm.tone)
+    assertEquals("18 km/h O", WidgetFlash.windLine(calm))
+    assertNull(flashCalm.routeId)
+  }
+}
