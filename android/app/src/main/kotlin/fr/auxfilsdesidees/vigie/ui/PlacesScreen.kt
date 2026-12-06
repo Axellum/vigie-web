@@ -124,30 +124,13 @@ internal fun SettingsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? =
     }
   }
 
-  // The account: the same permission before a code is asked.
-  val account: AccountViewModel? =
-    if (canNotify) viewModel { AccountViewModel(PhoneAccount.linking(context.applicationContext), PhoneAccount::describe) } else null
-  val accountUi = account?.ui?.collectAsStateWithLifecycle()
-  var accountDenied by rememberSaveable { mutableStateOf(false) }
-  val askForAccount =
-    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-      accountDenied = !ok
-      if (ok) {
-        VigieNotifications.makeChannels(context)
-        account?.begin()
-      }
-    }
-  LaunchedEffect(account) { account?.open() }
-
-  fun link() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !VigieNotifications.allowed(context)) {
-      askForAccount.launch(Manifest.permission.POST_NOTIFICATIONS)
-    } else {
-      accountDenied = false
-      VigieNotifications.makeChannels(context)
-      account?.begin()
-    }
+  // Vigie account: available even without Firebase notifications; syncs FCM token when notifications are allowed.
+  val account: AccountViewModel = viewModel {
+    val app = context.applicationContext
+    AccountViewModel(PhoneAccount.session(app)) { err -> PhoneAccount.describe(app, err) }
   }
+  val accountUi by account.ui.collectAsStateWithLifecycle()
+  LaunchedEffect(account) { account.open() }
 
   SkyPage {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -216,21 +199,23 @@ internal fun SettingsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? =
 
     if (canNotify) {
       NotificationsSection(bells, choices.belled.size, denied, viewModel::testBell)
-      if (account != null && accountUi != null) {
-        AccountSection(
-          accountUi.value,
-          accountDenied,
-          onLink = ::link,
-          onPoll = account::poll,
-          onCancel = account::cancel,
-          onUnlink = account::unlink,
-          onTest = account::test,
-        )
-      }
       bellFor?.let { i ->
         choices.places.getOrNull(i)?.let { f -> BellDialog(f.place.label, f.bell, onChoose = { chooseBell(i, it) }, onClose = { bellFor = null }) }
       }
     }
+
+    AccountSection(
+      ui = accountUi,
+      canNotify = canNotify,
+      onCredentialSignIn = account::signInWithCredentialManager,
+      onStartEmailCode = account::startEmailCode,
+      onVerifyEmailCode = account::verifyEmailCode,
+      onCancelEmailStep = account::cancelEmailStep,
+      onAddPasskey = account::addPasskey,
+      onRedeemCode = account::redeemCode,
+      onTestPush = account::testPush,
+      onSignOut = account::signOut,
+    )
 
     val f = choices.currentPlace ?: return@SkyPage
     val areasAsk = nearby?.let { NearbyReader.areas(it.baseUrl, f.place.lat, f.place.lon) }

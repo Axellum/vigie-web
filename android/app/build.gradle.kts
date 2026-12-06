@@ -224,4 +224,9 @@ dependencies {
   implementation(libs.okhttp)
   // Installs the baseline profile (src/main/baseline-prof.txt) when the app does not come from Google Play
   implementation(libs.androidx.profileinstaller)
+
+  // Account sign-in: Android Credential Manager (passkeys on API 28+ and Sign in with Google)
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services.auth)
+  implementation(libs.googleid)
 }

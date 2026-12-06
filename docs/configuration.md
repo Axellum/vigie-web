@@ -144,15 +144,17 @@ becomes the account's own, proven (a code received, or Google saying it has chec
   script of Google's on the site's pages. Only `openid email` is asked for. The identity token is checked on the server:
   Google's signature, the issuer, the site's client id as audience, the nonce of the sign-in, and `email_verified`.
 
-| Variable                     | Default | Meaning                                                                                                                                                                            |
-| ---------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VIGIE_SMTP_URL`             | –       | The relay that sends the codes, with its account: `smtps://user:password@host:465`, or `smtp://user:password@host:587` (STARTTLS required). In the server's environment file only. |
-| `VIGIE_MAIL_FROM`            | –       | The sender, such as `Vigie <vigie@example.org>`; its domain must let the relay send for it (SPF, DKIM). Without it, no code is sent.                                               |
-| `VIGIE_MAILS_PER_DAY`        | `250`   | The codes the site sends in 24 hours at most, all addresses together; beyond, the page asks to try later.                                                                          |
-| `VIGIE_MAIL_OUTBOX`          | –       | Tests only: a folder where each message is written as a JSON file instead of being sent.                                                                                           |
-| `VIGIE_GOOGLE_CLIENT_ID`     | –       | The OAuth client of type "Web application" of a Google Cloud project.                                                                                                              |
-| `VIGIE_GOOGLE_CLIENT_SECRET` | –       | Its secret. Google is offered only with both.                                                                                                                                      |
-| `VIGIE_GOOGLE_BASE_URL`      | –       | Tests only: a stand-in for Google's addresses.                                                                                                                                     |
+| Variable                     | Default                    | Meaning                                                                                                                                                                            |
+| ---------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VIGIE_SMTP_URL`             | –                          | The relay that sends the codes, with its account: `smtps://user:password@host:465`, or `smtp://user:password@host:587` (STARTTLS required). In the server's environment file only. |
+| `VIGIE_MAIL_FROM`            | –                          | The sender, such as `Vigie <vigie@example.org>`; its domain must let the relay send for it (SPF, DKIM). Without it, no code is sent.                                               |
+| `VIGIE_MAILS_PER_DAY`        | `250`                      | The codes the site sends in 24 hours at most, all addresses together; beyond, the page asks to try later.                                                                          |
+| `VIGIE_MAIL_OUTBOX`          | –                          | Tests only: a folder where each message is written as a JSON file instead of being sent.                                                                                           |
+| `VIGIE_GOOGLE_CLIENT_ID`     | –                          | The OAuth client of type "Web application" of a Google Cloud project.                                                                                                              |
+| `VIGIE_GOOGLE_CLIENT_SECRET` | –                          | Its secret. Google is offered only with both.                                                                                                                                      |
+| `VIGIE_GOOGLE_BASE_URL`      | –                          | Tests only: a stand-in for Google's addresses.                                                                                                                                     |
+| `VIGIE_ANDROID_APK_SHA256`   | –                          | Comma-separated SHA-256 certificate fingerprints of the Android app (upload key, Play App Signing, debug). Publishes `/.well-known/assetlinks.json` and allows Android passkeys.   |
+| `VIGIE_ANDROID_PACKAGE`      | `fr.auxfilsdesidees.vigie` | Android application id written into `/.well-known/assetlinks.json`.                                                                                                                |
 
 In the Google Cloud console, the redirect URI of the client is `https://<the site>/login/google/callback`. Until the
 consent screen is published and its brand verified, Google lets 100 people at most sign in, with a warning.

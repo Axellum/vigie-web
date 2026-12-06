@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.notify
 
 import android.content.Context
+import android.os.Build
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -9,29 +10,54 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import fr.auxfilsdesidees.vigie.data.ApiException
+import fr.auxfilsdesidees.vigie.R
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 
 /**
- * The link to an account on the phone ([AccountLinking] over the app's preferences, the same site as the bells): read
- * by the page of the places, and run again by WorkManager when Firebase gives a new token, so the account's alerts
- * follow it.
+ * The Vigie account session on the phone ([AccountSession] over the app's private preferences): read by the Settings
+ * page and refreshed in the background by WorkManager when Firebase rotates the push token.
  */
 object PhoneAccount {
   private const val NOW = "vigie-account"
 
-  fun linking(context: Context): AccountLinking =
-    AccountLinking(PhoneBells.prefs(context), AccountServer(PhoneBells.siteUrl(context))) { VigieNotifications.token(context) }
+  private fun deviceLabel(): String? {
+    val model = Build.MODEL?.trim().orEmpty()
+    val brand = Build.MANUFACTURER?.trim().orEmpty()
+    if (model.isEmpty()) return null
+    val label =
+      if (brand.isNotEmpty() && !model.startsWith(brand, ignoreCase = true)) "$brand $model" else model
+    return label.take(80)
+  }
 
-  /** Whether the phone is linked to an account (it has a secret). */
-  fun linked(context: Context): Boolean = linking(context).secret != null
+  private fun appLang(): String = if (Locale.getDefault().language == "en") "en" else "fr"
 
-  /** The account page that fills the code in: the part after `#` never leaves the phone's browser. */
-  fun pageUrl(context: Context, code: String): String = "${PhoneBells.siteUrl(context).trimEnd('/')}/account#link=$code"
+  fun session(context: Context): AccountSession {
+    val app = context.applicationContext
+    return AccountSession(
+      prefs = PhoneBells.prefs(app),
+      server = AccountServer(PhoneBells.siteUrl(app)),
+      fcmToken = {
+        if (VigieNotifications.available(app) && VigieNotifications.allowed(app)) {
+          runCatching { VigieNotifications.token(app) }.getOrNull()
+        } else {
+          null
+        }
+      },
+      deviceLabel = ::deviceLabel,
+      lang = ::appLang,
+    )
+  }
 
-  /** Gives the new token and reads the account again in the background, as soon as the network is there. */
+  /** Whether the phone holds an active Vigie account session token. */
+  fun signedIn(context: Context): Boolean = session(context).token != null
+
+  /** The web account page URL (for full management: zones, passkeys, connected devices, data export). */
+  fun pageUrl(context: Context): String = "${PhoneBells.siteUrl(context).trimEnd('/')}/account"
+
+  /** Refreshes the account and syncs a rotated FCM token in the background as soon as the network is available. */
   fun later(context: Context) {
     val request =
       OneTimeWorkRequestBuilder<AccountWorker>()
@@ -41,30 +67,51 @@ object PhoneAccount {
     WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
   }
 
-  fun describe(err: Exception): String =
+  fun describe(context: Context, err: Exception): String =
     when (err) {
-      is ApiException ->
-        when (err.status) {
-          404 -> "Le serveur de Vigie ne relie pas encore l'appli à un compte."
-          429 -> "Trop de codes demandés d'un coup : réessayez dans quelques minutes."
-          else -> "Le serveur de Vigie a répondu une erreur (${err.status})."
+      is AccountServerException ->
+        when (err.code) {
+          "address" -> context.getString(R.string.account_err_address)
+          "slow" -> context.getString(R.string.account_err_slow)
+          "busy" -> context.getString(R.string.account_err_busy)
+          "sending" -> context.getString(R.string.account_err_sending)
+          "expired" -> context.getString(R.string.account_err_expired)
+          "wrong" ->
+            if ((err.left ?: 0) > 0) context.getString(R.string.account_err_wrong, err.left)
+            else context.getString(R.string.account_err_wrong_last)
+          "closed" -> context.getString(R.string.account_err_closed)
+          "full" -> context.getString(R.string.account_err_full)
+          "unverified" -> context.getString(R.string.account_err_unverified)
+          "google" -> context.getString(R.string.account_err_google)
+          "refused", "unknown" -> context.getString(R.string.account_err_passkey)
+          "invalid" -> context.getString(R.string.account_sub_err_invalid)
+          "used" -> context.getString(R.string.account_sub_err_used)
+          "provider" -> context.getString(R.string.account_sub_err_provider)
+          "other_plan" -> context.getString(R.string.account_sub_err_other_plan)
+          "rate" -> context.getString(R.string.account_sub_err_rate)
+          else ->
+            when (err.status) {
+              404 -> context.getString(R.string.account_err_off)
+              429 -> context.getString(R.string.account_err_slow)
+              else -> context.getString(R.string.account_err_http, err.status)
+            }
         }
-      is IOException -> "Pas de réponse du serveur de Vigie. Vérifiez la connexion."
-      else -> "Le compte n'a pas pu être lu. Nouvel essai plus tard."
+      is IOException -> context.getString(R.string.account_err_network)
+      else -> context.getString(R.string.account_err_generic)
     }
 }
 
-/** The background read of the account (a new token first): tried again, with growing pauses, while the network fails. */
+/** Background account refresh (syncs rotated FCM token and reloads account snapshot). */
 class AccountWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
   override suspend fun doWork(): Result =
     try {
-      PhoneAccount.linking(applicationContext).refresh()
+      PhoneAccount.session(applicationContext).refresh()
       Result.success()
     } catch (err: CancellationException) {
       throw err
     } catch (err: IOException) {
       if (runAttemptCount < MAX_TRIES) Result.retry() else Result.failure()
-    } catch (err: Exception) {
+    } catch (_: Exception) {
       Result.failure()
     }
 

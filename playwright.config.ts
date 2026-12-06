@@ -113,7 +113,9 @@ export default defineConfig({
 				VIGIE_MAIL_OUTBOX: OUTBOX,
 				VIGIE_GOOGLE_CLIENT_ID: 'vigie-e2e.apps.googleusercontent.com',
 				VIGIE_GOOGLE_CLIENT_SECRET: 'e2e-secret',
-				VIGIE_GOOGLE_BASE_URL: `http://127.0.0.1:${PUSH_PORT}/google`
+				VIGIE_GOOGLE_BASE_URL: `http://127.0.0.1:${PUSH_PORT}/google`,
+				VIGIE_ANDROID_APK_SHA256:
+					'01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF'
 			},
 			reuseExistingServer: !process.env.CI
 		}

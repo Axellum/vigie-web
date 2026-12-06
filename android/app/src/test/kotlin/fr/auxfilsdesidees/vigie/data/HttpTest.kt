@@ -2,7 +2,6 @@ package fr.auxfilsdesidees.vigie.data
 
 import fr.auxfilsdesidees.vigie.notify.AccountServer
 import fr.auxfilsdesidees.vigie.notify.BellServer
-import fr.auxfilsdesidees.vigie.notify.LinkCode
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
@@ -207,11 +206,11 @@ class HttpTest {
       assertEquals("Bearer sec-1", rDelBell.getHeader("Authorization"))
       assertEquals(0L, rDelBell.bodySize)
 
-      accounts.unlink("sec-2")
+      accounts.signOut("sec-2", null)
       val rDelAcc = server.takeRequest()
       assertEquals("DELETE", rDelAcc.method)
       assertEquals("/account/app/account", rDelAcc.path)
-      assertEquals("application/json", rDelAcc.getHeader("Content-Type"))
+      assertTrue(rDelAcc.getHeader("Content-Type")?.startsWith("application/json") == true)
       assertEquals("Bearer sec-2", rDelAcc.getHeader("Authorization"))
 
       val prefs =
@@ -241,7 +240,7 @@ class HttpTest {
       }
       server.takeRequest()
 
-      // Coroutine cancellation cancels BellServer.alerts & AccountServer.poll promptly.
+      // Coroutine cancellation cancels BellServer.alerts & AccountServer.startEmailCode promptly.
       val delayed = CompletableDeferred<Unit>()
       server.dispatcher =
         object : Dispatcher() {
@@ -250,7 +249,7 @@ class HttpTest {
             return MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
           }
         }
-      val pollJob = async { accounts.poll(LinkCode("ABCD", "w1", 9_999_999L)) }
+      val pollJob = async { accounts.startEmailCode("axel@example.test", "fr") }
       delayed.await()
       val t0 = System.nanoTime()
       pollJob.cancelAndJoin()

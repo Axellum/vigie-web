@@ -2014,81 +2014,139 @@ test('the app’s aurora visible: told once a night through FCM, gone with its r
 	expect((await request.delete(device, { headers: auth(secret) })).status()).toBe(200);
 });
 
-// The app linked to an account by a code (/account/app/link): the app asks a code with its token, the person enters
-// it on the account page (the app opens it with the code after `#link=`), the app picks up its secret once, reads the
-// account's name and zones, gets a test through FCM, gives a new token and unlinks itself.
-test('the app linked to an account: a code entered on the account page, a secret once, the zones, unlinked', async ({
+// Android app sign-in (Lot 4): Digital Asset Links (`/.well-known/assetlinks.json`), sign-in config, e-mail code
+// sign-in opening an Android session, subscription gift code redemption from the app, FCM token registration + test,
+// visibility in "Connected devices" on /account, and remote revocation from the site.
+test('the Android app signs in to an account, redeems a gift code, syncs FCM, and can be signed out remotely', async ({
 	page,
 	request
 }) => {
-	const token = `link:APA91b${randomBytes(48).toString('base64url')}`;
-	const auth = (secret: string) => ({
-		...PROXY,
-		'content-type': 'application/json',
-		authorization: `Bearer ${secret}`
+	// Digital Asset Links published at /.well-known/assetlinks.json without redirect.
+	const links = await request.get('/.well-known/assetlinks.json', { headers: PROXY });
+	expect(links.status()).toBe(200);
+	expect(links.headers()['content-type']).toContain('application/json');
+	expect(await links.json()).toEqual([
+		{
+			relation: ['delegate_permission/common.get_login_creds'],
+			target: {
+				namespace: 'android_app',
+				package_name: 'fr.auxfilsdesidees.vigie',
+				sha256_cert_fingerprints: [
+					'01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF'
+				]
+			}
+		}
+	]);
+
+	// Sign-in config exposes non-secret capabilities.
+	const cfgRes = await request.get('/account/app/auth/config', { headers: PROXY });
+	expect(cfgRes.status()).toBe(200);
+	expect(await cfgRes.json()).toEqual({
+		googleClientId: 'vigie-e2e.apps.googleusercontent.com',
+		passkey: true,
+		email: true,
+		signup: 'open'
 	});
 
-	expect((await request.post('/account/app/link', { data: { token: 'no' }, headers: PROXY })).status()).toBe(
-		400
-	);
-	const asked = await request.post('/account/app/link', { data: { token }, headers: PROXY });
-	expect(asked.status()).toBe(201);
-	expect(asked.headers()['cache-control']).toContain('no-store');
-	const { code, wait, expiresAt } = (await asked.json()) as { code: string; wait: string; expiresAt: number };
-	expect(code).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
-	expect(expiresAt * 1000 - Date.now()).toBeGreaterThan(14 * 60_000);
-	const poll = async () =>
-		(await (
-			await request.post('/account/app/link/poll', { data: { wait, code }, headers: PROXY })
-		).json()) as {
-			status: string;
-			secret?: string;
-		};
-	expect(await poll()).toEqual({ status: 'pending' });
-
-	// The person, signed in, opens the account page with a code in its address; a wrong one is refused.
+	// Create an account with an e-mail via invitation (consumes 0 open-signup IP budget), then sign into it from the app.
 	await authenticator(page);
 	const name = unique('Lou');
+	const email = `app-${randomBytes(4).toString('hex')}@example.test`;
 	await createAccount(page, name);
-	await page.goto('about:blank');
-	await page.goto('/account#link=ZZZZ-ZZZZ');
-	const field = page.getByLabel('Code affiché par l’appli');
-	await expect(field).toHaveValue('ZZZZ-ZZZZ');
-	await page.getByRole('button', { name: 'Relier', exact: true }).click();
-	await expect(page.getByText('Code inconnu ou expiré')).toBeVisible();
-	await field.fill(code.toLowerCase());
-	await page.getByRole('button', { name: 'Relier', exact: true }).click();
-	await expect(page.getByText('L’appli est reliée')).toBeVisible();
-	await expect(page.locator('#notifications .keys li')).toContainText('Appli Android, ajoutée le');
+	const emailSection = page.locator('#email');
+	await emailSection.getByLabel('Adresse à ajouter').fill(email);
+	await emailSection.getByRole('button', { name: 'Recevoir un code' }).click();
+	await emailSection.getByLabel('Code à 6 chiffres reçu par e-mail').fill(await codeSentTo(email));
+	await emailSection.getByRole('button', { name: 'Valider l’adresse' }).click();
+	await expect(emailSection.getByText('Adresse enregistrée.')).toBeVisible();
 
-	// The secret comes once.
-	const ready = await poll();
-	expect(ready).toEqual({ status: 'ready', secret: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) });
-	expect(await poll()).toEqual({ status: 'expired' });
-	const secret = ready.secret!;
-
-	// What the app shows: the account's name, its quiet hours and its zones (none yet).
-	const account = '/account/app/account';
-	expect((await request.get(account, { headers: PROXY })).status()).toBe(401);
-	expect(await (await request.get(account, { headers: auth(secret) })).json()).toEqual({
-		name,
-		quietHours: false,
-		zones: []
+	// App requests an e-mail code and verifies it to open a real Android session.
+	const started = await request.post('/account/app/auth/email/start', {
+		data: { email, lang: 'fr' },
+		headers: PROXY
 	});
+	expect(started.status()).toBe(200);
+	const { id } = (await started.json()) as { id: string; email: string };
+	const code = await codeSentTo(email);
+	const verified = await request.post('/account/app/auth/email/verify', {
+		data: { id, code, label: 'Pixel 6 Pro', lang: 'fr' },
+		headers: PROXY
+	});
+	expect(verified.status()).toBe(200);
+	expect(verified.headers()['cache-control']).toContain('no-store');
+	const { token: sessionToken, account: signedAccount } = (await verified.json()) as {
+		token: string;
+		created: boolean;
+		account: {
+			name: string;
+			email: string;
+			subscription: { plan: string; daysLeft: number | null };
+			zones: unknown[];
+		};
+	};
+	expect(sessionToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+	expect(signedAccount.name).toBe(name);
+	expect(signedAccount.email).toBe(email);
+	expect(signedAccount.subscription.plan).toBe('free');
 
-	// A test through FCM, in the words of the account's notifications.
-	const tested = await request.post(`${account}/test`, { headers: auth(secret) });
+	const auth = {
+		...PROXY,
+		'content-type': 'application/json',
+		authorization: `Bearer ${sessionToken}`
+	};
+
+	// Unauthenticated access to /account/app/account is refused.
+	expect((await request.get('/account/app/account', { headers: PROXY })).status()).toBe(401);
+
+	// Redeem a gift subscription code from the app.
+	const giftCode = execFileSync(process.execPath, ['scripts/subscription.mjs', '--code', '30d'], {
+		env: { ...process.env, DATABASE_URL },
+		encoding: 'utf-8'
+	})
+		.trim()
+		.split('\n')[0]
+		.trim();
+	const redeemed = await request.post('/account/app/account/code', {
+		data: { code: giftCode },
+		headers: auth
+	});
+	expect(redeemed.status()).toBe(200);
+	const redeemedBody = (await redeemed.json()) as {
+		account: { subscription: { plan: string; daysLeft: number } };
+	};
+	expect(redeemedBody.account.subscription.plan).toBe('member');
+	expect(redeemedBody.account.subscription.daysLeft).toBe(30);
+
+	// Register FCM token and send a test notification through FCM.
+	const fcmToken = `app:APA91b${randomBytes(48).toString('base64url')}`;
+	expect((await request.put('/account/app/account', { data: { token: fcmToken }, headers: auth })).ok()).toBe(
+		true
+	);
+	const tested = await request.post('/account/app/account/test', {
+		data: { token: fcmToken },
+		headers: auth
+	});
 	expect(await tested.json()).toEqual({ sent: 1, failed: 0 });
-	const [test] = await messages(request, token);
-	expect(test.notification.body).toBe('Les alertes de vos zones arriveront comme celle-ci.');
+	const [testNotif] = await messages(request, fcmToken);
+	expect(testNotif.notification.body).toBe('Les alertes de vos zones arriveront comme celle-ci.');
 
-	// A new token, then unlinked by the app: gone from the account page too.
-	const fresh = `link:APA91b${randomBytes(48).toString('base64url')}`;
-	expect((await request.put(account, { data: { token: fresh }, headers: auth(secret) })).ok()).toBe(true);
-	expect((await request.delete(account, { headers: auth(secret) })).status()).toBe(200);
-	expect((await request.get(account, { headers: auth(secret) })).status()).toBe(401);
+	// Passkey options are served for Android Credential Manager.
+	const pkOpts = await request.post('/account/app/auth/passkey/options', { data: {}, headers: PROXY });
+	expect(pkOpts.status()).toBe(200);
+	const pkBody = (await pkOpts.json()) as { id: string; options: { challenge: string; rpId: string } };
+	expect(pkBody.options.challenge).toBeTruthy();
+	expect(pkBody.options.rpId).toBe('localhost');
+
+	// The Android session appears in "Connected devices" on /account and can be revoked remotely.
 	await page.goto('/account');
-	await expect(page.getByText('Aucun appareil pour l’instant.')).toBeVisible();
+	const sessionsSection = page.locator('#sessions');
+	await expect(sessionsSection).toContainText('Appli Android');
+	await expect(sessionsSection).toContainText('Pixel 6 Pro');
+	await sessionsSection.getByRole('button', { name: 'Déconnecter', exact: true }).click();
+	await expect(sessionsSection.getByText('Appareil déconnecté.')).toBeVisible();
+
+	// Immediately revoked on the server: 401 on the app token.
+	expect((await request.get('/account/app/account', { headers: auth })).status()).toBe(401);
 });
 
 test('my subscription: free plan, gift code redemption, history, and remote session sign-out', async ({

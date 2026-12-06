@@ -41,6 +41,8 @@ export const variables = defineEnvVars({
 	VIGIE_GOOGLE_CLIENT_ID: { schema: (input) => input },
 	VIGIE_GOOGLE_CLIENT_SECRET: { schema: (input) => input },
 	VIGIE_GOOGLE_BASE_URL: { schema: (input) => input },
+	VIGIE_ANDROID_APK_SHA256: { schema: (input) => input },
+	VIGIE_ANDROID_PACKAGE: { schema: (input) => input },
 	VIGIE_MAX_APP_DEVICES: { schema: (input) => input },
 	VIGIE_BASEMAP: { schema: (input) => input }
 });

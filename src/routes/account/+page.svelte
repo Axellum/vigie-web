@@ -67,22 +67,6 @@
 	const turnOff = () => pushAction(async () => (await disablePush(), null));
 	const sendTest = () => pushAction(async () => ((await testPush()) ? 'push.testSent' : 'push.testFailed'));
 
-	// The code the Android app shows, filled in when the app opened this page (`#link=XXXX-XXXX`): the address part
-	// after `#` never reaches the server.
-	let appCode = $state('');
-	onMount(() => {
-		const m = /^#link=([0-9A-Za-z-]+)$/.exec(window.location.hash);
-		if (m) {
-			appCode = m[1];
-			document.getElementById('app')?.scrollIntoView({ block: 'center' });
-		}
-	});
-	const appLinked = $derived((form as { appLinked?: boolean } | null)?.appLinked ?? false);
-	const appLinkError = $derived.by((): Key | null => {
-		const code = (form as { appLinkError?: string } | null)?.appLinkError;
-		return code === 'rate' ? 'push.app.rate' : code === 'invalid' ? 'push.app.invalid' : null;
-	});
-
 	// The address of the account: a code sent to the new one, then typed here.
 	type EmailAnswer = {
 		emailStep?: 'code';
@@ -385,7 +369,7 @@
 
 		<section class="card stack" id="notifications">
 			<h2>{tr('push.title')}</h2>
-			{#if !data.push.publicKey && !data.push.appLink}
+			{#if !data.push.publicKey && !data.push.devices.length}
 				<p class="muted">{tr('push.off')}</p>
 			{:else}
 				{#if data.push.publicKey}
@@ -410,40 +394,6 @@
 						</div>
 						{#if pushNote}<p role={pushNote === 'push.testSent' ? 'status' : 'alert'}>{tr(pushNote)}</p>{/if}
 					{/if}
-				{/if}
-				{#if data.push.appLink}
-					<form
-						method="POST"
-						action="?/linkApp"
-						class="stack"
-						id="app"
-						use:enhance={() =>
-							async ({ result, update }) => {
-								await update();
-								if (result.type === 'success') appCode = '';
-							}}
-					>
-						<h3>{tr('push.app.title')}</h3>
-						<p class="small">{tr('push.app.intro')}</p>
-						<label class="form-field">
-							<span>{tr('push.app.code')}</span>
-							<input
-								class="input"
-								type="text"
-								name="code"
-								bind:value={appCode}
-								maxlength="24"
-								placeholder="XXXX-XXXX"
-								autocomplete="off"
-								autocapitalize="characters"
-								spellcheck="false"
-								required
-							/>
-						</label>
-						<div><button type="submit" class="btn">{tr('push.app.link')}</button></div>
-					</form>
-					{#if appLinked}<p role="status">{tr('push.app.linked')}</p>{/if}
-					{#if appLinkError}<p role="alert">{tr(appLinkError)}</p>{/if}
 				{/if}
 				<h3>{tr('push.devices')}</h3>
 				{#if data.push.devices.length}
