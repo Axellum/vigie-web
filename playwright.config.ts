@@ -90,6 +90,9 @@ export default defineConfig({
 				VIGIE_API_URL: `http://127.0.0.1:${API_PORT}`,
 				// The IGN is not reached: the stand-in of the API answers its completion service.
 				VIGIE_IGN_COMPLETION: `http://127.0.0.1:${API_PORT}/geocodage/completion`,
+				VIGIE_IGN_ROUTING_URL: `http://127.0.0.1:${API_PORT}/ign/itineraire`,
+				VIGIE_IGN_ALTI_URL: `http://127.0.0.1:${API_PORT}/ign/alti`,
+				VIGIE_IGN_GEOCODE_URL: `http://127.0.0.1:${API_PORT}/ign/geocode`,
 				VIGIE_RATE_LIMIT_PER_MINUTE: '100000',
 				VIGIE_VAPID_PUBLIC_KEY: VAPID.publicKey,
 				VIGIE_VAPID_PRIVATE_KEY: VAPID.privateKey,

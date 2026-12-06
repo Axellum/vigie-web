@@ -268,7 +268,11 @@ describe('deploy/vps/Caddyfile routing and method enforcement', () => {
 			'/account/app/device',
 			'/account/app/hello',
 			'/account/app/link',
-			'/account/app/link/poll'
+			'/account/app/link/poll',
+			'/api/route/plan',
+			'/api/route/geocode',
+			'/api/route/weather',
+			'/api/route/parse-gmaps'
 		];
 		for (const path of paths) {
 			expect(simulateSite(parsed, 'POST', path), `POST ${path}`).toBe(200);
@@ -321,7 +325,11 @@ describe('deploy/vps/Caddyfile routing and method enforcement', () => {
 			'/me',
 			'/me?/save',
 			'/me/places',
-			'/me/places?/add'
+			'/me/places?/add',
+			'/api/route/plan',
+			'/api/route/geocode',
+			'/api/route/weather',
+			'/api/route/parse-gmaps'
 		];
 		for (const path of postOnlyPagePaths) {
 			for (const method of ['PUT', 'PATCH', 'DELETE', 'OPTIONS']) {

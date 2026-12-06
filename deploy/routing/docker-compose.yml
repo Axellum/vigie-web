@@ -1,0 +1,46 @@
+# Local / self-hosted multi-engine routing stack (Lot E):
+# - BRouter: native cycling (`fastbike`, `trekking`) and hiking (`hiking-mountain`) with SRTM elevation profiles.
+# - Valhalla: car (`auto`), cycling (`bicycle`), and pedestrian routing for France, Europe, and worldwide OSM extracts.
+# Both services bind strictly to 127.0.0.1 and are consumed exclusively by `vigie_web` server proxies.
+
+services:
+  brouter:
+    image: ghcr.io/nrenner/brouter-docker:latest
+    container_name: vigie-brouter
+    restart: unless-stopped
+    env_file:
+      - ./brouter.env.example
+    ports:
+      - '127.0.0.1:17777:17777'
+    volumes:
+      - brouter_segments:/segments4
+      - brouter_profiles:/profiles2
+    deploy:
+      resources:
+        limits:
+          memory: 2800m
+
+  valhalla:
+    image: ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+    container_name: vigie-valhalla
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8002:8002'
+    environment:
+      - use_tiles_ignore_pbf=True
+      - build_elevation=False
+      - build_admins=False
+      - build_time_zones=False
+      - serve_tiles=True
+    volumes:
+      - valhalla_tiles:/custom_files
+      - ./valhalla.json:/custom_files/valhalla.json:ro
+    deploy:
+      resources:
+        limits:
+          memory: 6144m
+
+volumes:
+  brouter_segments:
+  brouter_profiles:
+  valhalla_tiles:
