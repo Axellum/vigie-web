@@ -7,7 +7,7 @@ import { accountsEnabled, db, type Sql } from './db';
 import { AddressLimits } from './signup';
 import { effectivePlacesLimit, listPlaces, type SavedPlace } from './savedPlaces';
 import { planLimitsEnforced } from './subscriptionEnv';
-import { entitlement } from './subscriptions';
+import { entitlement, type LimitName } from './subscriptions';
 import { listZones } from './zones';
 
 export const APP_NO_STORE = {
@@ -72,7 +72,8 @@ export interface AppAccountSnapshot {
 		daysLeft: number | null;
 		autoRenew: boolean;
 		cancelAtPeriodEnd: boolean;
-		limits: Partial<Record<'places' | 'beaches' | 'ski_areas', number>>;
+		limits: Partial<Record<LimitName, number>>;
+		modules: string[];
 	};
 	passkeysCount: number;
 }
@@ -104,7 +105,8 @@ export async function appAccountSnapshot(sql: Sql, userId: string): Promise<AppA
 			daysLeft: ent.daysLeft,
 			autoRenew: ent.subscription?.autoRenew ?? false,
 			cancelAtPeriodEnd: ent.subscription?.cancelAtPeriodEnd ?? false,
-			limits: ent.limits
+			limits: ent.limits,
+			modules: ent.modules
 		},
 		passkeysCount: Number(pk?.count ?? 0)
 	};

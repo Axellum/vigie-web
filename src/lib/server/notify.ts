@@ -310,6 +310,8 @@ interface DeliveryRow {
 	attempts: number;
 	expires_at: Date;
 	claimed_at: Date;
+	payload: Record<string, unknown>;
+	route_occurrence_id: string | number | null;
 }
 
 async function markPendingZoneAlertsOutcome(
@@ -332,6 +334,18 @@ async function markPendingZoneAlertsOutcome(
 				and level = ${row.level}
 				and outcome = 'pending'`;
 	}
+}
+
+async function markRouteOccurrenceOutcome(
+	tx: Query,
+	routeOccurrenceId: string | number | null | undefined,
+	status: 'alerted' | 'failed' | 'none'
+): Promise<void> {
+	if (routeOccurrenceId == null) return;
+	await tx`
+		update route_alert_occurrences set status = ${status}
+		where id = ${routeOccurrenceId}
+			and status = 'pending'`;
 }
 
 /**
@@ -362,17 +376,24 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 
 		const claimed = await sql.begin(async (tx) => {
 			const expired = await tx<
-				{ user_id: string | null; device_id: string | null; alert_key: string; level: string }[]
+				{
+					user_id: string | null;
+					device_id: string | null;
+					alert_key: string;
+					level: string;
+					route_occurrence_id: string | number | null;
+				}[]
 			>`
 				update notification_deliveries
 				set status = 'expired', updated_at = ${now}, claimed_at = null,
 					last_error = coalesce(last_error, 'expired')
 				where expires_at <= ${now}
 					and (status = 'pending' or (status = 'sending' and claimed_at < ${staleBefore}))
-				returning user_id, device_id, alert_key, level`;
+				returning user_id, device_id, alert_key, level, route_occurrence_id`;
 
 			for (const exp of expired) {
 				await markPendingZoneAlertsOutcome(tx, exp, 'failed');
+				await markRouteOccurrenceOutcome(tx, exp.route_occurrence_id, 'failed');
 			}
 
 			return tx<DeliveryRow[]>`
@@ -392,7 +413,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 				from due
 				where d.id = due.id
 				returning d.id, d.user_id, d.device_id, d.alert_key, d.level, d.title, d.body, d.url, d.tag, d.place,
-					d.succeeded_targets, d.attempts, d.expires_at, d.claimed_at`;
+					d.succeeded_targets, d.attempts, d.expires_at, d.claimed_at, d.payload, d.route_occurrence_id`;
 		});
 
 		if (!claimed.length) break;
@@ -400,6 +421,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 		const counts = await mapLimit(claimed, SEND_CONCURRENCY, async (row) => {
 			const attemptNow = nowFn();
 			const ttlSeconds = Math.max(1, Math.floor((row.expires_at.getTime() - attemptNow.getTime()) / 1000));
+			const payload = row.payload && typeof row.payload === 'object' ? row.payload : {};
 			const message: PushMessage = {
 				title: row.title,
 				body: row.body,
@@ -407,7 +429,13 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 				tag: row.tag,
 				level: row.level,
 				ttlSeconds,
-				...(row.place ? { place: row.place } : {})
+				...(row.place ? { place: row.place } : {}),
+				...(typeof payload.kind === 'string' ? { kind: payload.kind } : {}),
+				...(typeof payload.target === 'string' ? { target: payload.target } : {}),
+				...(typeof payload.at === 'number' && Number.isFinite(payload.at) ? { at: payload.at } : {}),
+				...(typeof payload.offset_min === 'number' && Number.isFinite(payload.offset_min)
+					? { offsetMin: payload.offset_min }
+					: {})
 			};
 
 			if (row.device_id) {
@@ -421,7 +449,10 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 							set status = 'failed', updated_at = ${doneAt}, claimed_at = null, last_error = ${reason}
 							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
 							returning id`;
-						if (updated.length) await markPendingZoneAlertsOutcome(tx, row, 'none');
+						if (updated.length) {
+							await markPendingZoneAlertsOutcome(tx, row, 'none');
+							await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'none');
+						}
 						return 0;
 					}
 					if (res.disposition === 'sent') {
@@ -433,6 +464,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 							returning id`;
 						if (updated.length) {
 							await markPendingZoneAlertsOutcome(tx, row, 'sent');
+							await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'alerted');
 							return 1;
 						}
 						return 0;
@@ -448,7 +480,10 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 								claimed_at = null, last_error = ${String(res.status)}
 							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
 							returning id`;
-						if (updated.length) await markPendingZoneAlertsOutcome(tx, row, 'failed');
+						if (updated.length) {
+							await markPendingZoneAlertsOutcome(tx, row, 'failed');
+							await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'failed');
+						}
 						return 0;
 					}
 					// Transient error: reschedule with exponential backoff + Retry-After.
@@ -476,7 +511,10 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 							set status = 'failed', updated_at = ${doneAt}, claimed_at = null, last_error = 'no target'
 							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
 							returning id`;
-						if (updated.length) await markPendingZoneAlertsOutcome(tx, row, 'none');
+						if (updated.length) {
+							await markPendingZoneAlertsOutcome(tx, row, 'none');
+							await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'none');
+						}
 						return 0;
 					}
 					if (res.transient) {
@@ -492,6 +530,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 							returning id`;
 						if (updated.length && allSucceeded.length > 0) {
 							await markPendingZoneAlertsOutcome(tx, row, 'sent');
+							await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'alerted');
 						}
 						return updated.length && firstSuccess ? 1 : 0;
 					}
@@ -502,7 +541,10 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 								sent_at = ${doneAt}, updated_at = ${doneAt}, claimed_at = null, last_error = null
 							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
 							returning id`;
-						if (updated.length) await markPendingZoneAlertsOutcome(tx, row, 'sent');
+						if (updated.length) {
+							await markPendingZoneAlertsOutcome(tx, row, 'sent');
+							await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'alerted');
+						}
 						return updated.length && firstSuccess ? 1 : 0;
 					}
 					const updated = await tx`
@@ -511,7 +553,10 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 							claimed_at = null, last_error = ${res.lastError ?? 'failed'}
 						where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
 						returning id`;
-					if (updated.length) await markPendingZoneAlertsOutcome(tx, row, 'failed');
+					if (updated.length) {
+						await markPendingZoneAlertsOutcome(tx, row, 'failed');
+						await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'failed');
+					}
 					return 0;
 				});
 			}
@@ -545,7 +590,7 @@ export async function matchAndNotify(
 		await sql`
 			update notification_deliveries
 			set status = 'cancelled', updated_at = ${now}, last_error = 'no zones'
-			where status = 'pending'`;
+			where status = 'pending' and route_occurrence_id is null`;
 		return { zones: 0, alerts: 0, matched: 0, sent: 0 };
 	}
 
@@ -752,6 +797,7 @@ export async function matchAndNotify(
 				update notification_deliveries
 				set status = 'expired', updated_at = ${now}, last_error = 'alert ended'
 				where status = 'pending'
+					and route_occurrence_id is null
 					and not (recipient_key || '|' || alert_key || '|' || level = any(${activeKeys}::text[]))
 				returning user_id, device_id, alert_key, level`;
 			for (const exp of ended) {

@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url';
 import postgres from 'postgres';
 
 const ID = /^[0-9a-f-]{36}$/;
-const LIMITS = ['places', 'beaches', 'ski_areas'];
+const LIMITS = ['places', 'beaches', 'ski_areas', 'routes'];
 /** Crockford's base32 (no I, L, O or U), as src/lib/server/subscriptions.ts reads the codes. */
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const DAY_MS = 86_400_000;

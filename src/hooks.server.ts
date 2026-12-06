@@ -6,6 +6,7 @@ import {
 	VIGIE_GUST_ALERTS_INTERVAL_S,
 	VIGIE_MATCH_INTERVAL_S,
 	VIGIE_RAIN_INTERVAL_S,
+	VIGIE_ROUTE_ALERTS_INTERVAL_S,
 	VIGIE_SPOT_ALERTS_INTERVAL_S
 } from '$app/env/private';
 import { cleanUp } from '#lib/server/accounts.js';
@@ -16,6 +17,7 @@ import { settleSubscriptions } from '#lib/server/subscriptions.js';
 import { auroraAlertsInterval, runAuroraAlerts } from '#lib/server/auroraAlerts.js';
 import { gustAlertsInterval, runGustAlerts } from '#lib/server/gustAlerts.js';
 import { rainInterval, runRainAlerts } from '#lib/server/rainAlerts.js';
+import { routeAlertsInterval, runRouteAlerts } from '#lib/server/routeAlerts.js';
 import { runSpotAlerts, spotAlertsInterval } from '#lib/server/spotAlerts.js';
 import { startWarming } from '#lib/server/warm.js';
 import { allow } from '#lib/server/ratelimit.js';
@@ -189,6 +191,31 @@ export const init: ServerInit = async () => {
 		};
 		setInterval(aurora, auroraEvery).unref();
 		setTimeout(aurora, 13_000).unref();
+	}
+
+	// Pre-departure alerts for saved regular routes (VIGIE_ROUTE_ALERTS_INTERVAL_S, 300 s by default, 0 turns them off).
+	const routeEvery = routeAlertsInterval(VIGIE_ROUTE_ALERTS_INTERVAL_S);
+	if (routeEvery !== null && pushEnabled()) {
+		let running = false;
+		const routes = async () => {
+			if (running) return;
+			running = true;
+			try {
+				const done = await runRouteAlerts(await db());
+				if (done.alerted) void dispatch(false);
+				if (done.due)
+					console.log(
+						`routes: ${done.due}/${done.schedules} schedule(s), ${done.requests} request(s), ${done.ms} ms; ` +
+							`${done.alerted} queued, ${done.clear} clear, ${done.unknown} unknown, ${done.quiet} quiet`
+					);
+			} catch (e) {
+				console.error(`routes: run failed (${(e as Error).message})`);
+			} finally {
+				running = false;
+			}
+		};
+		setInterval(routes, routeEvery).unref();
+		setTimeout(routes, 15_000).unref();
 	}
 
 	// The weather of the places the server knows, kept warm (off unless VIGIE_WARM_PLACES=1; one pass at a time).

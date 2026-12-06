@@ -292,6 +292,21 @@ export async function exportUser(sql: Sql, userId: string): Promise<Record<strin
 				e.read_utc, e.max_mm_h, e.told_at, e.outcome
 			from alert_events e join alert_rules r on r.id = e.rule_id left join zones z on z.id = r.zone_id
 			where e.user_id = ${userId} order by e.told_at`,
+		routes: await sql`
+			select id, name, profile, waypoints, distance_m, nominal_duration_s, samples, is_private, created_at, updated_at
+			from routes where user_id = ${userId} order by created_at`,
+		route_schedules: await sql`
+			select s.id, s.route_id, s.direction, s.enabled, s.weekdays, s.skip_fr_holidays, s.departure_local_time,
+				s.time_zone, s.lead_minutes, s.rain_enabled, s.gust_threshold_kmh, s.hail_enabled,
+				s.vigilance_min_level, s.suggest_window_30m, s.allow_during_quiet_hours, s.created_at
+			from route_schedules s join routes r on r.id = s.route_id
+			where r.user_id = ${userId} order by s.created_at`,
+		route_alert_occurrences: await sql`
+			select o.id, o.schedule_id, o.route_id, o.direction, o.local_date, o.departure_utc,
+				o.evaluated_at, o.attempts, o.status, o.recommended_offset_min, o.summary
+			from route_alert_occurrences o join routes r on r.id = o.route_id
+			where r.user_id = ${userId} and o.evaluated_at >= now() - interval '30 days'
+			order by o.evaluated_at desc`,
 		...(await exportSubscriptions(sql, userId))
 	};
 }
@@ -313,6 +328,7 @@ export async function deleteUser(sql: Sql, userId: string): Promise<void> {
  *  the codes of the subscriptions over for 90 days. */
 export async function cleanUp(sql: Sql): Promise<void> {
 	await sql`delete from app_devices where seen_at < now() - interval '60 days'`;
+	await sql`delete from route_alert_occurrences where evaluated_at < now() - interval '30 days'`;
 	await sql`delete from sessions where expires_at < now()`;
 	await sql`delete from challenges where expires_at < now()`;
 	await sql`delete from invitations where expires_at < now() - interval '30 days'`;

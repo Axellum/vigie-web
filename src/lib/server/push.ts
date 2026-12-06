@@ -39,6 +39,8 @@ export interface PushMessage {
 	 *  slot, so that the app opens its tab (Mer, Pistes) on it. */
 	target?: string;
 	activity?: string;
+	/** Recommended departure offset in minutes for a route_alert (`-15..+15`). */
+	offsetMin?: number;
 }
 
 // The push services of the browsers. A subscription is a URL the server will POST to: only these hosts are

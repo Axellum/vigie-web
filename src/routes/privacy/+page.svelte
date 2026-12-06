@@ -53,6 +53,17 @@
 				ce lieu sur « Autour de moi » quand vous êtes connecté, et disparaît avec la zone ou le compte.
 			</li>
 			<li>
+				<b>Vos trajets réguliers</b> : si vous enregistrez un trajet pour recevoir une alerte avant le départ,
+				le site garde le nom, le mode (voiture, vélo, pied), les points d'étape nécessaires au calcul de
+				l'itinéraire et de sa météo, le tracé simplifié, les points d'échantillonnage arrondis à la grille
+				météo (seules ces mailles arrondies sont envoyées à l'API Vigie), les horaires et seuils choisis,
+				ainsi que les déclenchements des 30 derniers jours. Chaque trajet reste strictement privé (<code
+					>is_private = true</code
+				>, jamais exposé publiquement). Quand vous cherchez une adresse ou collez un lien Google Maps sur le
+				mode « Trajet », la requête passe en <code>POST</code> par le serveur sans aucune journalisation des adresses
+				ou liens.
+			</li>
+			<li>
 				<b>Vos lieux et votre page</b> : les lieux que « Ma page » garde pour vous (un nom, un point arrondi à une
 				centaine de mètres, un rayon et, si vous en choisissez un, un profil) et la page elle-même (son titre et
 				ses blocs : une carte, un lieu, une taille). La première fois que vous l'ouvrez, vos zones en cercle y sont
@@ -172,6 +183,14 @@
 			jours. Comme la pluie imminente, elles ne valent que pour un lieu enregistré avec son point.
 		</p>
 		<p>
+			Si vous enregistrez un trajet régulier dans l'appli sans compte, ce trajet privé (<code
+				>is_private = true</code
+			>), ses étapes nécessaires au calcul, ses horaires et ses déclenchements des 30 derniers jours sont
+			attachés à l'identifiant secret de votre téléphone. Ils sont effacés en cascade si vous supprimez le
+			trajet, si vous oubliez l'appareil ou après 60 jours sans signe de l'appli, et peuvent être transférés
+			vers votre compte lors de la connexion.
+		</p>
+		<p>
 			Éteindre toutes les cloches efface tout cela tout de suite. Sinon, le téléphone est oublié avec ses
 			lieux quand Google dit que l'appli n'y est plus, après 5 envois échoués de suite, ou après 60 jours sans
 			que l'appli se manifeste.
@@ -205,6 +224,10 @@
 			<li>Un créneau ou la neige fraîche : tant que vous le gardez ; ce qui a été annoncé : 30 jours.</li>
 			<li>Les rafales ou la grêle d'un lieu : tant que le lieu existe ; ce qui a été annoncé : 30 jours.</li>
 			<li>Les aurores d'un lieu : tant que le lieu existe ; ce qui a été annoncé : 30 jours.</li>
+			<li>
+				Vos trajets réguliers et leurs horaires : tant que vous les gardez (effacés avec le compte ou après 60
+				jours d'inactivité pour un appareil sans compte) ; les déclenchements : 30 jours.
+			</li>
 			<li>
 				Les sauvegardes de la base, faites chaque jour : 7 jours au plus. Un compte supprimé en disparaît dans
 				ce délai.
@@ -274,6 +297,15 @@
 				country or an official area), their rules (level, kinds of alert) and, if you choose one, their
 				profile (the order of the cards of "Near me"). A point may be your home: it only serves your alerts
 				and shows this place on "Near me" when you are signed in, and goes with the zone or the account.
+			</li>
+			<li>
+				<b>Your regular routes</b>: if you save a route for pre-departure alerts, the site keeps its name,
+				profile (car, bike, foot), the anchor waypoints needed to compute the route and its weather, the
+				simplified geometry, the weather grid samples (only snapped grid cells are sent to the Vigie API),
+				your schedules and thresholds, and the alert occurrences of the last 30 days. Every saved route stays
+				strictly private (<code>is_private = true</code>, never shown on any public page). When you search an
+				address or paste a Google Maps link in "Route" mode, the request goes over <code>POST</code>
+				through the server without logging the URL or address.
 			</li>
 			<li>
 				<b>Your places and your page</b>: the places "My page" keeps for you (a name, a point rounded to about
@@ -391,6 +423,13 @@
 			As the rain soon, it holds only for a place saved with its point.
 		</p>
 		<p>
+			If you save a regular route in the app without an account, that private route (<code
+				>is_private = true</code
+			>), its required waypoints, its schedules, and its alert occurrences of the last 30 days are linked to
+			your device's secret. They are deleted on cascade if you delete the route, remove the device, or after
+			60 days of inactivity from the app, and can be merged into your account when you sign in.
+		</p>
+		<p>
 			Turning every bell off erases all this at once. Otherwise the phone is forgotten with its places when
 			Google says the app is no longer there, after 5 failed sendings in a row, or after 60 days without a
 			sign from the app.
@@ -420,6 +459,10 @@
 			<li>A slot or fresh snow: as long as you keep it; what it told: 30 days.</li>
 			<li>The gusts or the hail of a place: as long as the place; what it told: 30 days.</li>
 			<li>The aurora of a place: as long as the place; what it told: 30 days.</li>
+			<li>
+				Your regular routes and schedules: as long as you keep them (erased on account deletion or after 60
+				days of inactivity on an unsigned device); alert occurrences: 30 days.
+			</li>
 			<li>
 				The daily backups of the database: 7 days at most. A deleted account is gone from them within that
 				time.
