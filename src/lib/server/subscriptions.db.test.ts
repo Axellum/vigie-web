@@ -110,13 +110,14 @@ afterAll(async () => {
 });
 
 describe('the plans', () => {
-	it('are those of 30/11/2026: one place, two beaches and two ski areas without a subscription', async () => {
+	it('are those of 30/11/2026 + routes: one place, two beaches, two ski areas and one route without a subscription', async () => {
 		const plans = await sql<
-			{ code: string; limits: unknown }[]
-		>`select code, limits from plans order by rank`;
+			{ code: string; limits: unknown; modules: string[] }[]
+		>`select code, limits, modules from plans order by rank`;
 		expect(plans.map((p) => p.code)).toEqual(['free', 'member']);
-		expect(readLimits(plans[0].limits)).toEqual({ places: 1, beaches: 2, ski_areas: 2 });
+		expect(readLimits(plans[0].limits)).toEqual({ places: 1, beaches: 2, ski_areas: 2, routes: 1 });
 		expect(readLimits(plans[1].limits)).toEqual({});
+		expect(plans[1].modules).toEqual(expect.arrayContaining(['route_alerts', 'route_window_30m']));
 	});
 
 	it('read only the known limits, as whole numbers of 0 or more', () => {
@@ -143,9 +144,11 @@ describe('the entitlement', () => {
 			daysLeft: null,
 			enforced: false
 		});
-		expect(ent.limits).toEqual({ places: 1, beaches: 2, ski_areas: 2 });
+		expect(ent.limits).toEqual({ places: 1, beaches: 2, ski_areas: 2, routes: 1 });
 		expect(mayAdd(ent, 'places', 5)).toBe(true);
+		expect(mayAdd(ent, 'routes', 5)).toBe(true);
 		expect(hasModule(ent, 'surf')).toBe(true);
+		expect(hasModule(ent, 'route_alerts')).toBe(true);
 	});
 
 	it('applies the limits when the server asks it', async () => {
@@ -155,7 +158,11 @@ describe('the entitlement', () => {
 		expect(mayAdd(ent, 'places', 1)).toBe(false);
 		expect(mayAdd(ent, 'beaches', 1)).toBe(true);
 		expect(mayAdd(ent, 'beaches', 2)).toBe(false);
+		expect(mayAdd(ent, 'routes', 0)).toBe(true);
+		expect(mayAdd(ent, 'routes', 1)).toBe(false);
 		expect(hasModule(ent, 'surf')).toBe(false);
+		expect(hasModule(ent, 'route_alerts')).toBe(false);
+		expect(hasModule(ent, 'route_window_30m')).toBe(false);
 	});
 
 	it('gives the plan of a live subscription until its due date, then the free plan even before it is settled', async () => {
@@ -167,6 +174,9 @@ describe('the entitlement', () => {
 		expect(ent.daysLeft).toBe(10);
 		expect(ent.limits).toEqual({});
 		expect(mayAdd(ent, 'places', 50)).toBe(true);
+		expect(mayAdd(ent, 'routes', 50)).toBe(true);
+		expect(hasModule(ent, 'route_alerts')).toBe(true);
+		expect(hasModule(ent, 'route_window_30m')).toBe(true);
 		const later = await entitlement(sql, u, true, new Date(now.getTime() + 11 * DAY));
 		expect(later).toMatchObject({ plan: 'free', subscription: null });
 	});
@@ -536,10 +546,10 @@ describe('the owner’s script', () => {
 	it('changes the limits of a plan', async () => {
 		lines.length = 0;
 		await run(sql, ['--set-plan', 'free', 'places=2', 'beaches=none', 'modules=surf,sky'], out);
-		expect(lines[0]).toBe('free  rank 0  places=2 beaches=none ski_areas=2  modules=surf,sky');
+		expect(lines[0]).toBe('free  rank 0  places=2 beaches=none ski_areas=2 routes=1  modules=surf,sky');
 		await run(sql, ['--set-plan', 'free', 'places=1', 'beaches=2', 'modules='], () => {});
 		const [free] = await sql`select limits, modules from plans where code = 'free'`;
-		expect(readLimits(free.limits)).toEqual({ places: 1, beaches: 2, ski_areas: 2 });
+		expect(readLimits(free.limits)).toEqual({ places: 1, beaches: 2, ski_areas: 2, routes: 1 });
 		expect(free.modules).toEqual([]);
 	});
 

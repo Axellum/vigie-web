@@ -1,0 +1,172 @@
+import { expect, test, type Page } from '@playwright/test';
+import { layerRail } from './layers';
+
+function collectErrors(page: Page, allowUrl: (url: string) => boolean = () => false): string[] {
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	page.on('console', (m) => {
+		if (
+			m.type() === 'error' &&
+			!m.location().url.includes('/data/warnings/') &&
+			!allowUrl(m.location().url)
+		) {
+			errors.push(m.text());
+		}
+	});
+	return errors;
+}
+
+test('route weather: map picking, address geocode, disclaimer, 30-min window, TimeRuler sync, and honest bike error', async ({
+	page
+}, info) => {
+	let expectPlan422 = false;
+	const errors = collectErrors(page, (url) => expectPlan422 && url.includes('/api/route/plan'));
+	const forbiddenDirectCalls: string[] = [];
+	page.on('request', (req) => {
+		const url = req.url();
+		if (
+			url.includes('data.geopf.fr/navigation') ||
+			url.includes('data.geopf.fr/geocodage') ||
+			url.includes('data.geopf.fr/altimetrie') ||
+			url.includes('open-meteo.com') ||
+			url.includes('openrouteservice.org')
+		) {
+			forbiddenDirectCalls.push(url);
+		}
+	});
+
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
+
+	// Deterministically center MapLibre on Paris before picking a waypoint on the canvas.
+	await page.evaluate(() =>
+		(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
+			center: [2.3522, 48.8566],
+			zoom: 11
+		})
+	);
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					() => (window as unknown as { vigieMap: { getCenter(): { lat: number } } }).vigieMap.getCenter().lat
+				),
+			{ timeout: 10_000 }
+		)
+		.toBeGreaterThan(48);
+
+	const routeBtn = layerRail(page).getByRole('button', { name: 'Trajet' });
+	await routeBtn.click();
+	await expect(routeBtn).toHaveAttribute('aria-pressed', 'true');
+	const panel = page.getByTestId('route-panel');
+	await expect(panel).toBeVisible();
+
+	// On mobile (< 900 px), the map remains visible above the sheet while picking a waypoint.
+	await page.getByTestId('route-pick-map-0').click();
+	await expect(page.getByTestId('route-picking-banner')).toBeVisible();
+	const mapBox = (await page.locator('.mapwrap').boundingBox())!;
+	expect(mapBox.height).toBeGreaterThan(200);
+
+	// Click on the map canvas to pick waypoint 0 (start).
+	await page
+		.locator('.mapwrap canvas')
+		.click({ position: { x: Math.round(mapBox.width / 2), y: Math.round(mapBox.height / 2) } });
+	await expect(page.getByTestId('route-picking-banner')).toHaveCount(0);
+
+	// Address geocode proxy for waypoint 1 (destination).
+	if (info.project.name === 'mobile' && (await page.getByTestId('route-wp-input-1').count()) === 0) {
+		await page.getByTestId('route-toggle-inputs').click();
+	}
+	await page.getByTestId('route-wp-input-1').fill('10 rue de Rivoli');
+	await page.getByTestId('route-geocode-1').click();
+	await expect(page.getByTestId('route-wp-results-1')).toBeVisible({ timeout: 10_000 });
+	await page.getByTestId('route-wp-results-1').getByRole('button').first().click();
+
+	// Compute route weather through real SvelteKit /api/route/plan -> /api/route/weather -> mock-api.mjs.
+	await page.getByTestId('route-compute').click();
+	await expect(page.getByTestId('route-summary-bar')).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByTestId('route-disclaimer')).toContainText('Calculé par Vigie');
+	await expect(page.getByTestId('route-disclaimer')).toContainText('vigilances officielles');
+	await expect(page.getByTestId('route-credits')).toContainText('IGN');
+	await expect(page.getByTestId('route-credits')).toContainText('OpenFreeMap');
+
+	// France precipitation_probability_pct == null is rendered honestly as '–', never 0%.
+	await expect(page.getByTestId('route-stop-0')).toContainText('prob. –');
+
+	// 30-min departure window comparison is shown with resolution disclosure.
+	await expect(page.getByTestId('route-window')).toBeVisible();
+	await expect(page.getByTestId('route-window-resolutions')).toContainText('Pluie :');
+	await expect(page.getByTestId('route-window-slots').getByRole('button')).toHaveCount(7);
+
+	// Clicking a stop's "Show on map at this time" moves the TimeRuler.
+	const mapRuler = page.getByTestId('map-ruler');
+	await expect(mapRuler).toBeVisible();
+	const secondStopBtn = page.getByTestId('route-stop-map-1');
+	await expect(secondStopBtn).toBeVisible();
+	await secondStopBtn.click();
+	const sliderVal = await mapRuler.getByRole('slider').getAttribute('aria-valuenow');
+	expect(Number(sliderVal)).toBeGreaterThan(0);
+
+	// Switching to bike when BRouter/Valhalla/ORS are not configured fails honestly (422 bike_routing_unavailable).
+	expectPlan422 = true;
+	await page.getByTestId('route-toggle-inputs').click();
+	await page.getByTestId('route-profile-bike').click();
+	await expect(page.getByTestId('route-bike-error')).toBeVisible({ timeout: 10_000 });
+	await expect(page.getByTestId('route-bike-error')).toContainText('GPX, KML ou GeoJSON');
+
+	expect(forbiddenDirectCalls).toEqual([]);
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
+test('route weather: local GPX trace import and Google Maps link confirmation flow', async ({
+	page,
+	context
+}) => {
+	const errors = collectErrors(page);
+	await context.grantPermissions(['geolocation']);
+	await context.setGeolocation({ latitude: 48.8566, longitude: 2.3522 });
+	await page.goto('/?lang=en');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
+
+	await layerRail(page).getByRole('button', { name: 'Route' }).click();
+	await expect(page.getByTestId('route-panel')).toBeVisible();
+
+	// 1. Local GPX trace import (works even for bike mode when BRouter is unavailable).
+	await page.getByTestId('route-profile-bike').click();
+	const gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1">
+  <trk><name>Test loop</name><trkseg>
+    <trkpt lat="48.8566" lon="2.3522"><ele>35</ele></trkpt>
+    <trkpt lat="48.8650" lon="2.3800"><ele>50</ele></trkpt>
+    <trkpt lat="48.8750" lon="2.4100"><ele>65</ele></trkpt>
+  </trkseg></trk>
+</gpx>`;
+	await page.getByTestId('route-import-file').setInputFiles({
+		name: 'loop.gpx',
+		mimeType: 'application/gpx+xml',
+		buffer: Buffer.from(gpx, 'utf8')
+	});
+
+	await expect(page.getByTestId('route-summary-bar')).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByTestId('route-disclaimer')).toContainText(
+		'Calculated by Vigie from model forecasts — does not replace official warnings.'
+	);
+
+	// 2. Google Maps link needing "My location" (`herePlace` starts null) resolves geolocation in-place without leaving Route mode.
+	await page.getByTestId('route-toggle-inputs').click();
+	await page
+		.getByTestId('route-gmaps-input')
+		.fill('https://www.google.com/maps/dir//48.88,2.46?travelmode=walking');
+	await page.getByTestId('route-gmaps-submit').click();
+	await expect(page.getByTestId('route-gmaps-confirm')).toBeVisible({ timeout: 10_000 });
+	await expect(page.getByTestId('route-gmaps-confirm')).toContainText('My position');
+	await expect(page.getByTestId('route-gmaps-confirm')).toContainText('On foot');
+	await page.getByTestId('route-gmaps-confirm-btn').click();
+	await expect(page.getByTestId('route-summary-bar')).toBeVisible({ timeout: 15_000 });
+	await expect(layerRail(page).getByRole('button', { name: 'Route' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});

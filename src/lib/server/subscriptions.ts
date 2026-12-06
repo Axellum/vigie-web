@@ -13,7 +13,7 @@ export type SubscriptionSource = 'manual' | 'code' | 'stripe' | 'paddle' | 'goog
 export const LIVE_STATUSES: readonly SubscriptionStatus[] = ['trialing', 'active', 'past_due'];
 
 /** What a plan may limit; a name that a plan does not give is not limited. */
-export const LIMIT_NAMES = ['places', 'beaches', 'ski_areas'] as const;
+export const LIMIT_NAMES = ['places', 'beaches', 'ski_areas', 'routes'] as const;
 export type LimitName = (typeof LIMIT_NAMES)[number];
 export type Limits = Partial<Record<LimitName, number>>;
 

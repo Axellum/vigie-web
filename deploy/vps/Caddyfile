@@ -149,15 +149,16 @@
 	import api
 	import basemap
 	encode zstd gzip
-	# The site only reads, except the account pages (forms, passkey steps), sign-in, recovery, and "my page"
-	# (forms). Anything else stops here; a new route that writes belongs under /account or in this list.
+	# The site only reads, except the account pages (forms, passkey steps), sign-in, recovery, "my page"
+	# (forms), and the route weather proxies (POST-only). Anything else stops here; a new route that writes
+	# belongs under /account or in this list.
 	@unexpected {
 		not method GET HEAD
-		not path /account /account/* /login /recover /me /me/*
+		not path /account /account/* /login /recover /me /me/* /api/route/*
 	}
 	@unexpected_page_write {
 		not method GET HEAD POST
-		path /login /recover /me /me/*
+		path /login /recover /me /me/* /api/route/*
 	}
 	respond @unexpected 405
 	respond @unexpected_page_write 405

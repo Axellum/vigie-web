@@ -32,6 +32,12 @@ export interface RainSoonPlace {
 	rainStartsUtc: number | null;
 	rainEndsUtc: number | null;
 	maxMmH: number | null;
+	/** UTC epoch seconds when the first 5-minute step starts, null unless `ok` and given by the API. */
+	startUtc?: number | null;
+	/** Duration of each step in minutes (typically 5), null unless `ok` and given by the API. */
+	intervalMinutes?: number | null;
+	/** 5-minute precipitation rates in mm/h (`[]` on `outside`/`unknown` or when absent). */
+	rate5mMmH?: number[];
 }
 
 export interface RainSoonAnswer {
@@ -48,10 +54,15 @@ export const UNKNOWN_PLACE: RainSoonPlace = {
 	wetNow: null,
 	rainStartsUtc: null,
 	rainEndsUtc: null,
-	maxMmH: null
+	maxMmH: null,
+	startUtc: null,
+	intervalMinutes: null,
+	rate5mMmH: []
 };
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const numArray = (v: unknown): number[] =>
+	Array.isArray(v) && v.every((x) => num(x) !== null) ? (v as number[]) : [];
 
 function placeFromApi(raw: unknown): RainSoonPlace {
 	const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
@@ -65,7 +76,10 @@ function placeFromApi(raw: unknown): RainSoonPlace {
 		wetNow: o.wet_now,
 		rainStartsUtc: num(o.rain_starts_utc),
 		rainEndsUtc: num(o.rain_ends_utc),
-		maxMmH: num(o.max_mm_h)
+		maxMmH: num(o.max_mm_h),
+		startUtc: num(o.start_utc),
+		intervalMinutes: num(o.interval_minutes),
+		rate5mMmH: numArray(o.rate_5m_mm_h)
 	};
 }
 

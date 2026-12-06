@@ -32,10 +32,53 @@ describe('the answer of /v1/rain/soon', () => {
 			wetNow: false,
 			rainStartsUtc: fixture.places[0].rain_starts_utc,
 			rainEndsUtc: fixture.places[0].rain_ends_utc,
-			maxMmH: 2.4
+			maxMmH: 2.4,
+			startUtc: fixture.places[0].start_utc,
+			intervalMinutes: 5,
+			rate5mMmH: fixture.places[0].rate_5m_mm_h
 		});
 		expect(corte).toEqual(UNKNOWN_PLACE);
-		expect(brest).toMatchObject({ status: 'ok', wetNow: false, rainStartsUtc: null, maxMmH: 0 });
+		expect(brest).toMatchObject({
+			status: 'ok',
+			wetNow: false,
+			rainStartsUtc: null,
+			maxMmH: 0,
+			startUtc: fixture.places[2].start_utc,
+			intervalMinutes: 5,
+			rate5mMmH: fixture.places[2].rate_5m_mm_h
+		});
+	});
+
+	it('falls back cleanly when 5-minute step fields are absent', () => {
+		const place = rainSoonFromApi(
+			{
+				...fixture,
+				places: [
+					{
+						status: 'ok',
+						source: 'meteofrance_piaf',
+						horizon_minutes: 60,
+						wet_now: false,
+						rain_starts_utc: null,
+						rain_ends_utc: null,
+						max_mm_h: 0
+					}
+				]
+			},
+			1
+		).places[0];
+		expect(place).toEqual({
+			status: 'ok',
+			source: 'meteofrance_piaf',
+			horizonMinutes: 60,
+			wetNow: false,
+			rainStartsUtc: null,
+			rainEndsUtc: null,
+			maxMmH: 0,
+			startUtc: null,
+			intervalMinutes: null,
+			rate5mMmH: []
+		});
 	});
 
 	it('is refused when it does not answer every place asked', () => {

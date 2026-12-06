@@ -76,12 +76,31 @@ describe('the answer of the API', () => {
 					runUtc: RUN,
 					stepEndUtc: [end(0), end(1)],
 					gustKmh: [41.2, 77],
-					hailKgM2: [0, 9.5]
+					hailKgM2: [0, 9.5],
+					rainMm: []
 				},
 				{ ...UNKNOWN_GUST_HAIL, status: 'outside' },
 				UNKNOWN_GUST_HAIL
 			]
 		});
+	});
+
+	it('parses rain_mm preserving null entries without marking the place unknown', () => {
+		const answer = gustHailFromApi(
+			{
+				generated_utc: NOW,
+				places: [
+					{ ...ok, rain_mm: [0.4, null] },
+					{ lat: 60, lon: 10, status: 'outside', rain_mm: [] }
+				]
+			},
+			2
+		);
+		expect(answer.places[0].status).toBe('ok');
+		expect(answer.places[0].rainMm).toEqual([0.4, null]);
+		expect(answer.places[1].rainMm).toEqual([]);
+		const sliced = usableGustHail(answer.places[0], end(0) + 1);
+		expect(sliced?.rainMm).toEqual([null]);
 	});
 
 	it('makes a place whose steps do not fit unknown, never calm', () => {

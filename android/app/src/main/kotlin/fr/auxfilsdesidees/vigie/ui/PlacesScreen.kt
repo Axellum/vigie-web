@@ -72,8 +72,15 @@ import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceHit
+import fr.auxfilsdesidees.vigie.data.RouteDirection
+import fr.auxfilsdesidees.vigie.data.RouteRepository
+import fr.auxfilsdesidees.vigie.data.RouteSchedule
+import fr.auxfilsdesidees.vigie.data.RouteStore
+import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.notify.AccountState
 import fr.auxfilsdesidees.vigie.notify.PhoneAccount
+import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlinx.coroutines.launch
@@ -84,18 +91,33 @@ import kotlinx.coroutines.launch
  * marks the one drawn in the frise) and the nearest other spots to add.
  */
 @Composable
-internal fun SettingsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? = null, onBack: () -> Unit) {
+internal fun SettingsScreen(
+  viewModel: HomeViewModel,
+  nearby: NearbyViewModel? = null,
+  routeStore: RouteStore? = null,
+  routeRepository: RouteRepository? = null,
+  onOpenRoute: (SavedRoute, RouteDirection) -> Unit = { _, _ -> },
+  onBack: () -> Unit,
+) {
   val app by viewModel.app.collectAsStateWithLifecycle()
   val catalogue by viewModel.catalogue.collectAsStateWithLifecycle()
   val bells by viewModel.bells.collectAsStateWithLifecycle()
   val nearbyReads = nearby?.reads?.collectAsStateWithLifecycle()?.value.orEmpty()
   val keptNearby = nearby?.kept?.collectAsStateWithLifecycle()?.value.orEmpty()
+  val savedRoutes = routeStore?.routes?.collectAsStateWithLifecycle()?.value.orEmpty()
   val context = LocalContext.current
+  val scope = rememberCoroutineScope()
   // A build without a Firebase config (the CI's) has no bell at all.
   val canNotify = remember { VigieNotifications.available(context) }
   LaunchedEffect(Unit) {
     viewModel.loadCatalogue()
     if (canNotify) viewModel.openBells()
+    if (routeStore != null && routeRepository != null) {
+      val bearer = PhoneAccount.session(context).token ?: PhoneBells.secret(context)
+      if (bearer != null) {
+        runCatching { routeRepository.listSavedRoutes(bearer) }.getOrNull()?.let(routeStore::replaceAll)
+      }
+    }
   }
   var adding by rememberSaveable { mutableStateOf(false) }
   var exists by remember { mutableStateOf(false) }
@@ -124,7 +146,7 @@ internal fun SettingsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? =
     }
   }
 
-  // Vigie account: available even without Firebase notifications; syncs FCM token and account places when signed in.
+  // Vigie account: available even without Firebase notifications; syncs FCM token, account places and routes when signed in.
   val account: AccountViewModel = viewModel {
     val appCtx = context.applicationContext
     AccountViewModel(
@@ -132,6 +154,8 @@ internal fun SettingsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? =
       describe = { err -> PhoneAccount.describe(appCtx, err) },
       localPlaces = { viewModel.app.value.choices.places },
       onRemotePlaces = viewModel::mergeAccountPlaces,
+      deviceSecret = { PhoneBells.secret(appCtx) },
+      onRemoteRoutes = { list -> routeStore?.replaceAll(list) },
     )
   }
   val accountUi by account.ui.collectAsStateWithLifecycle()
@@ -213,6 +237,31 @@ internal fun SettingsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? =
       bellFor?.let { i ->
         choices.places.getOrNull(i)?.let { f -> BellDialog(f.place.label, f.bell, onChoose = { chooseBell(i, it) }, onClose = { bellFor = null }) }
       }
+    }
+
+    if (routeStore != null) {
+      RegularRoutesSection(
+        routes = savedRoutes,
+        signedIn = accountUi.state is AccountState.SignedIn,
+        onOpenRoute = onOpenRoute,
+        onToggleSchedule = { saved, sched ->
+          val repo = routeRepository ?: return@RegularRoutesSection
+          scope.launch {
+            val bearer = PhoneAccount.session(context).token ?: PhoneBells.secret(context) ?: return@launch
+            val updated = runCatching { repo.upsertSchedule(bearer, saved.id, sched.copy(enabled = !sched.enabled)) }.getOrNull()
+            if (updated != null) routeStore.upsert(updated)
+          }
+        },
+        onDeleteRoute = { saved ->
+          val repo = routeRepository ?: return@RegularRoutesSection
+          scope.launch {
+            val bearer = PhoneAccount.session(context).token ?: PhoneBells.secret(context)
+            val updated = if (bearer != null) runCatching { repo.deleteRoute(bearer, saved.id) }.getOrNull() else null
+            if (updated != null) routeStore.replaceAll(updated)
+            else routeStore.remove(saved.id)
+          }
+        },
+      )
     }
 
     AccountSection(
@@ -529,6 +578,62 @@ internal fun SkyPage(content: @Composable ColumnScope.() -> Unit) {
     ) {
       content()
       Spacer(Modifier.height(12.dp))
+    }
+  }
+}
+
+@Composable
+private fun RegularRoutesSection(
+  routes: List<SavedRoute>,
+  signedIn: Boolean,
+  onOpenRoute: (SavedRoute, RouteDirection) -> Unit,
+  onToggleSchedule: (SavedRoute, RouteSchedule) -> Unit,
+  onDeleteRoute: (SavedRoute) -> Unit,
+) {
+  Section(stringResource(R.string.routes_header))
+  if (!signedIn) {
+    Text(stringResource(R.string.routes_anonymous_warning), color = VigieColors.Warning, style = MaterialTheme.typography.bodyMedium)
+  }
+  Glass {
+    if (routes.isEmpty()) {
+      Text(stringResource(R.string.routes_empty), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
+    }
+    routes.forEach { saved ->
+      Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f)) {
+            Text(saved.name, color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
+            val km = Words.km(saved.distanceM / 1000.0)
+            Text("${saved.profile.wire} · $km", color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
+          }
+          TextButton(onClick = { onOpenRoute(saved, RouteDirection.OUTBOUND) }) {
+            Text(stringResource(R.string.routes_open_map), color = VigieColors.Accent)
+          }
+          IconButton(onClick = { onDeleteRoute(saved) }) {
+            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.routes_delete, saved.name), tint = VigieColors.Text3)
+          }
+        }
+        saved.schedules.forEach { sched ->
+          val dirLabel = stringResource(if (sched.direction == RouteDirection.OUTBOUND) R.string.route_outbound else R.string.route_return)
+          Row(
+            Modifier.fillMaxWidth().clickable { onToggleSchedule(saved, sched) }.padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              stringResource(R.string.routes_schedule_line, dirLabel, sched.departureLocalTime, sched.leadMinutes),
+              color = if (sched.enabled) VigieColors.Text2 else VigieColors.Text3,
+              style = MaterialTheme.typography.bodyMedium,
+              modifier = Modifier.weight(1f),
+            )
+            Icon(
+              painterResource(if (sched.enabled) R.drawable.ic_bell else R.drawable.ic_bell_off),
+              contentDescription = null,
+              tint = if (sched.enabled) VigieColors.Accent else VigieColors.Text3,
+              modifier = Modifier.size(18.dp),
+            )
+          }
+        }
+      }
     }
   }
 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.notify.AccountPlace
 import fr.auxfilsdesidees.vigie.notify.AccountSession
 import fr.auxfilsdesidees.vigie.notify.AccountState
@@ -55,6 +56,8 @@ class AccountViewModel(
   private val describe: (Exception) -> String,
   private val localPlaces: () -> List<FollowedPlace> = { emptyList() },
   private val onRemotePlaces: (List<AccountPlace>) -> Unit = {},
+  private val deviceSecret: () -> String? = { null },
+  private val onRemoteRoutes: (List<SavedRoute>) -> Unit = {},
 ) : ViewModel() {
   private val _ui = MutableStateFlow(AccountUi(state = session.state()))
   val ui: StateFlow<AccountUi> = _ui.asStateFlow()
@@ -347,6 +350,10 @@ class AccountViewModel(
   }
 
   private suspend fun mergeAfterSignIn(signedIn: AccountState.SignedIn): Pair<AccountState, Boolean> {
+    val secret = deviceSecret()?.takeIf { it.isNotBlank() }
+    if (secret != null) {
+      runCatching { session.mergeDeviceRoutes(secret) }.getOrNull()?.let(onRemoteRoutes)
+    }
     val merged = runCatching { session.mergeLocalPlaces(localPlaces()) }.getOrNull()
     if (merged != null) {
       onRemotePlaces(merged.places)

@@ -1,0 +1,53 @@
+{
+	"mjolnir": {
+		"tile_dir": "/custom_files/valhalla_tiles",
+		"tile_extract": "/custom_files/valhalla_tiles.tar",
+		"max_cache_size": 1073741824,
+		"concurrency": 2
+	},
+	"loki": {
+		"actions": ["locate", "route", "sources_to_targets"],
+		"service_defaults": {
+			"minimum_reachability": 50,
+			"radius": 0,
+			"search_cutoff": 35000,
+			"node_snap_tolerance": 5,
+			"street_side_tolerance": 5,
+			"heading_tolerance": 60
+		}
+	},
+	"thor": {
+		"service_defaults": {
+			"source_to_target_algorithm": "select_optimal"
+		}
+	},
+	"odin": {
+		"markup_formatter": {
+			"markup_enabled": false
+		}
+	},
+	"service_limits": {
+		"auto": {
+			"max_distance": 5000000.0,
+			"max_locations": 20
+		},
+		"bicycle": {
+			"max_distance": 500000.0,
+			"max_locations": 20
+		},
+		"pedestrian": {
+			"max_distance": 250000.0,
+			"max_locations": 20,
+			"max_matrix_distance": 200000.0
+		},
+		"max_alternates": 0,
+		"max_radius": 200
+	},
+	"httpd": {
+		"service": {
+			"listen": "tcp://0.0.0.0:8002",
+			"loopback": "ipc:///tmp/loopback",
+			"interrupt": "ipc:///tmp/interrupt"
+		}
+	}
+}

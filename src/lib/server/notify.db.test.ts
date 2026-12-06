@@ -645,7 +645,8 @@ describe('notify durable delivery outbox', () => {
 		expect(nextRetryDelayMs(1, 120_000, 0)).toBe(120_000);
 		expect(nextRetryDelayMs(1, null, 1)).toBe(33_000);
 
-		// Verify 018_notification_outbox down/up round-trip.
+		// Verify 018_notification_outbox down/up round-trip (rolling back 020_routes first because it references notification_deliveries).
+		await sql.unsafe(read('down', '020_routes.down.sql'));
 		await sql.unsafe(read('down', '018_notification_outbox.down.sql'));
 		expect(
 			await sql`select 1 from information_schema.tables where table_name = 'notification_deliveries'`
@@ -658,6 +659,8 @@ describe('notify durable delivery outbox', () => {
 
 		await sql.unsafe(read('018_notification_outbox.sql'));
 		await sql.unsafe(`insert into schema_migrations (id) values ('018_notification_outbox')`);
+		await sql.unsafe(read('020_routes.sql'));
+		await sql.unsafe(`insert into schema_migrations (id) values ('020_routes')`);
 		expect(
 			await sql`select 1 from information_schema.tables where table_name = 'notification_deliveries'`
 		).toHaveLength(1);

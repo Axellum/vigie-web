@@ -45,6 +45,7 @@ test('the rail of the home map stands beside it, and each family opens its layer
 		'Mer',
 		'Ciel',
 		'Voyager',
+		'Trajet',
 		/^Carte/
 	]);
 	await expect(rail.getByRole('link')).toHaveCount(0);
@@ -121,6 +122,7 @@ test('the rail of the home map stands beside it, and each family opens its layer
 		'Sea',
 		'Sky',
 		'Travel',
+		'Route',
 		/^Map/
 	]);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);

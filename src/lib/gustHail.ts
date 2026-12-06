@@ -47,6 +47,8 @@ export interface GustHailPlace {
 	stepEndUtc: number[];
 	gustKmh: number[];
 	hailKgM2: number[];
+	/** Optional 15-minute AROME-PI precipitation in mm (null entries when absent from the gateway run; empty unless `ok`). */
+	rainMm?: (number | null)[];
 }
 
 export interface GustHailAnswer {
@@ -63,12 +65,15 @@ export const UNKNOWN_GUST_HAIL: GustHailPlace = {
 	runUtc: null,
 	stepEndUtc: [],
 	gustKmh: [],
-	hailKgM2: []
+	hailKgM2: [],
+	rainMm: []
 };
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const nums = (v: unknown): number[] | null =>
 	Array.isArray(v) && v.every((x) => num(x) !== null) ? (v as number[]) : null;
+const nullableNums = (v: unknown, expectedLength: number): (number | null)[] =>
+	Array.isArray(v) && v.length === expectedLength ? v.map((x) => num(x)) : [];
 
 function placeFromApi(raw: unknown): GustHailPlace {
 	const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
@@ -93,7 +98,8 @@ function placeFromApi(raw: unknown): GustHailPlace {
 		runUtc: run,
 		stepEndUtc: ends,
 		gustKmh: gusts,
-		hailKgM2: hail
+		hailKgM2: hail,
+		rainMm: nullableNums(o.rain_mm, ends.length)
 	};
 }
 
@@ -125,7 +131,8 @@ export function usableGustHail(place: GustHailPlace, nowS: number): GustHailPlac
 		...place,
 		stepEndUtc: place.stepEndUtc.slice(first),
 		gustKmh: place.gustKmh.slice(first),
-		hailKgM2: place.hailKgM2.slice(first)
+		hailKgM2: place.hailKgM2.slice(first),
+		...(place.rainMm !== undefined ? { rainMm: place.rainMm.length ? place.rainMm.slice(first) : [] } : {})
 	};
 }
 

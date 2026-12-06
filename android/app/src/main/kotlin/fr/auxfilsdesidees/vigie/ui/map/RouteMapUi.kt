@@ -1,0 +1,1060 @@
+package fr.auxfilsdesidees.vigie.ui.map
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.CriterionResolution
+import fr.auxfilsdesidees.vigie.data.HikingPace
+import fr.auxfilsdesidees.vigie.data.RouteDirection
+import fr.auxfilsdesidees.vigie.data.RouteGeocodeHit
+import fr.auxfilsdesidees.vigie.data.RouteGpxParser
+import fr.auxfilsdesidees.vigie.data.RouteMath
+import fr.auxfilsdesidees.vigie.data.RouteProfile
+import fr.auxfilsdesidees.vigie.data.RouteRiskLevel
+import fr.auxfilsdesidees.vigie.data.RouteSchedule
+import fr.auxfilsdesidees.vigie.data.RouteStore
+import fr.auxfilsdesidees.vigie.data.RouteWaypoint
+import fr.auxfilsdesidees.vigie.data.RouteWindowSlot
+import fr.auxfilsdesidees.vigie.data.SavedRoute
+import fr.auxfilsdesidees.vigie.notify.PhoneAccount
+import fr.auxfilsdesidees.vigie.notify.PhoneBells
+import fr.auxfilsdesidees.vigie.notify.VigieNotifications
+import fr.auxfilsdesidees.vigie.ui.Locator
+import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+internal fun RouteEntryChip(active: Boolean, onClick: () -> Unit) {
+  val shape = RoundedCornerShape(22.dp)
+  Row(
+    Modifier.heightIn(min = 44.dp)
+      .clip(shape)
+      .background(if (active) VigieColors.Accent else VigieColors.Bar, shape)
+      .border(1.dp, if (active) VigieColors.Accent else VigieColors.GlassBorder, shape)
+      .clickable(role = Role.Button, onClick = onClick)
+      .padding(horizontal = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Icon(
+      painterResource(R.drawable.ic_route),
+      contentDescription = null,
+      tint = if (active) VigieColors.OnPill else VigieColors.Text,
+      modifier = Modifier.size(18.dp),
+    )
+    Text(
+      stringResource(R.string.route_chip),
+      color = if (active) VigieColors.OnPill else VigieColors.Text,
+      fontSize = 13.sp,
+      fontWeight = FontWeight.SemiBold,
+      maxLines = 1,
+    )
+  }
+}
+
+@Composable
+internal fun RouteTopPanel(
+  route: SeaMapViewModel.RouteUi,
+  savedRoutes: List<SavedRoute>,
+  routeStore: RouteStore?,
+  viewModel: SeaMapViewModel,
+  onMe: (Double, Double) -> Unit,
+  onNote: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val context = LocalContext.current
+  val resources = LocalResources.current
+  val scope = rememberCoroutineScope()
+  val shape = RoundedCornerShape(18.dp)
+  var editingWaypointIdx by remember { mutableStateOf<Int?>(null) }
+
+  val openDoc =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      uri ?: return@rememberLauncherForActivityResult
+      scope.launch {
+        val parsed =
+          withContext(Dispatchers.IO) {
+            runCatching { RouteGpxParser.parseFromUri(context.contentResolver, uri) }
+          }
+        parsed
+          .onSuccess { viewModel.importLocalTrace(it) }
+          .onFailure { onNote(resources.getString(R.string.route_err_gmaps)) }
+      }
+    }
+
+  suspend fun locateHere(): Pair<Double, Double>? {
+    val loc = Locator.locate(context) ?: return null
+    onMe(loc.latitude, loc.longitude)
+    return loc.latitude to loc.longitude
+  }
+
+  val askLoc =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+      if (ok) {
+        scope.launch {
+          val coords = locateHere()
+          viewModel.calculateRoute(coords)
+        }
+      } else {
+        onNote(resources.getString(R.string.route_err_here))
+      }
+    }
+
+  fun launchCalculate() {
+    val needsHere = route.waypoints.any { it.isHere }
+    if (!needsHere) {
+      viewModel.calculateRoute(null)
+      return
+    }
+    if (!Locator.granted(context)) {
+      askLoc.launch(Locator.PERMISSION)
+      return
+    }
+    scope.launch {
+      val coords = locateHere()
+      viewModel.calculateRoute(coords)
+    }
+  }
+
+  Column(
+    modifier
+      .fillMaxWidth()
+      .padding(horizontal = 12.dp)
+      .clip(shape)
+      .background(VigieColors.Bar.copy(alpha = 0.96f))
+      .border(1.dp, VigieColors.GlassBorder, shape)
+      .padding(10.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    // Header row: title / collapse toggle / GPX import / close
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Icon(painterResource(R.drawable.ic_route), null, tint = VigieColors.Accent, modifier = Modifier.size(18.dp))
+      Text(
+        stringResource(R.string.route_chip),
+        color = VigieColors.Text,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.weight(1f),
+      )
+      if (route.plan != null) {
+        SmallPill(
+          label = stringResource(if (route.collapsed) R.string.route_expand else R.string.route_collapse),
+          selected = false,
+          onClick = { viewModel.setRouteCollapsed(!route.collapsed) },
+        )
+      }
+      SmallPill(
+        label = stringResource(R.string.route_import_trace),
+        selected = false,
+        iconRes = R.drawable.ic_upload,
+        onClick = {
+          openDoc.launch(
+            arrayOf(
+              "application/gpx+xml",
+              "application/vnd.google-earth.kml+xml",
+              "application/geo+json",
+              "application/xml",
+              "text/xml",
+              "application/octet-stream",
+              "*/*",
+            )
+          )
+        },
+      )
+      Box(
+        Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button) { viewModel.setRouteMode(false) },
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.route_close), tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
+      }
+    }
+
+    // 1-tap quick-launch chips for saved regular routes
+    if (savedRoutes.isNotEmpty() && !route.collapsed) {
+      Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text(stringResource(R.string.route_saved_quick), color = VigieColors.Text3, fontSize = 11.sp)
+        savedRoutes.take(4).forEach { saved ->
+          val active = route.activeSavedRouteId == saved.id
+          val guessedDir = routeStore?.guessedDirection(saved) ?: RouteDirection.OUTBOUND
+          SmallPill(
+            label = saved.name,
+            selected = active,
+            onClick = { viewModel.openSavedRoute(saved, guessedDir) },
+          )
+        }
+      }
+    }
+
+    if (route.collapsed && route.plan != null) {
+      val firstLabel = waypointTitle(route.waypoints.firstOrNull(), stringResource(R.string.route_here))
+      val lastLabel = waypointTitle(route.waypoints.lastOrNull(), stringResource(R.string.route_here))
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+          "$firstLabel → $lastLabel",
+          color = VigieColors.Text2,
+          fontSize = 13.sp,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f),
+        )
+        if (route.activeSavedRouteId != null) {
+          val dir = route.activeDirection
+          SmallPill(
+            label = stringResource(if (dir == RouteDirection.OUTBOUND) R.string.route_outbound else R.string.route_return),
+            selected = true,
+            onClick = {
+              val saved = savedRoutes.firstOrNull { it.id == route.activeSavedRouteId } ?: return@SmallPill
+              val nextDir = if (dir == RouteDirection.OUTBOUND) RouteDirection.RETURN else RouteDirection.OUTBOUND
+              viewModel.openSavedRoute(saved, nextDir)
+            },
+          )
+        }
+      }
+    } else {
+      // Profile selector
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        ProfileChip(RouteProfile.CAR, R.drawable.ic_car, R.string.route_profile_car, route.profile == RouteProfile.CAR, Modifier.weight(1f)) {
+          viewModel.setRouteProfile(RouteProfile.CAR)
+        }
+        ProfileChip(RouteProfile.BIKE, R.drawable.ic_bike, R.string.route_profile_bike, route.profile == RouteProfile.BIKE, Modifier.weight(1f)) {
+          viewModel.setRouteProfile(RouteProfile.BIKE)
+        }
+        ProfileChip(RouteProfile.FOOT, R.drawable.ic_walk, R.string.route_profile_foot, route.profile == RouteProfile.FOOT, Modifier.weight(1f)) {
+          viewModel.setRouteProfile(RouteProfile.FOOT)
+        }
+      }
+      if (route.profile == RouteProfile.BIKE) {
+        Text(stringResource(R.string.route_bike_notice), color = VigieColors.Text3, fontSize = 11.5.sp, lineHeight = 14.sp)
+      }
+      if (route.profile == RouteProfile.FOOT) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          HikingPace.entries.forEach { p ->
+            val labelRes =
+              when (p) {
+                HikingPace.SLOW -> R.string.route_pace_slow
+                HikingPace.NORMAL -> R.string.route_pace_normal
+                HikingPace.FAST -> R.string.route_pace_fast
+              }
+            SmallPill(stringResource(labelRes), route.pace == p) { viewModel.setHikingPace(p) }
+          }
+        }
+      }
+
+      // Waypoints list (2..7)
+      route.waypoints.forEachIndexed { idx, wp ->
+        val hint =
+          when (idx) {
+            0 -> stringResource(R.string.route_start_hint)
+            route.waypoints.lastIndex -> stringResource(R.string.route_end_hint)
+            else -> stringResource(R.string.route_stop_hint, idx)
+          }
+        val display =
+          when {
+            wp.isHere -> stringResource(R.string.route_here)
+            !wp.label.isNullOrBlank() -> wp.label
+            wp.lat != 0.0 || wp.lon != 0.0 -> String.format(Locale.ROOT, "%.4f, %.4f", wp.lat, wp.lon)
+            else -> ""
+          }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          Box(
+            Modifier.weight(1f)
+              .clip(RoundedCornerShape(10.dp))
+              .background(Color.White.copy(alpha = 0.06f))
+              .border(
+                1.dp,
+                if (route.pickWaypointIndex == idx) VigieColors.Accent else VigieColors.GlassBorder,
+                RoundedCornerShape(10.dp),
+              )
+              .clickable { editingWaypointIdx = if (editingWaypointIdx == idx) null else idx }
+              .padding(horizontal = 10.dp, vertical = 8.dp),
+          ) {
+            Text(
+              display.ifEmpty { hint },
+              color = if (display.isEmpty()) VigieColors.Text3 else VigieColors.Text,
+              fontSize = 13.sp,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+          SmallPill(stringResource(R.string.route_here), wp.isHere) {
+            viewModel.setWaypoint(idx, RouteWaypoint(0.0, 0.0, isHere = true))
+          }
+          SmallPill(stringResource(R.string.route_pick_map), route.pickWaypointIndex == idx) {
+            viewModel.startPickWaypoint(if (route.pickWaypointIndex == idx) null else idx)
+          }
+          if (route.waypoints.size > 2 && idx in 1 until route.waypoints.lastIndex) {
+            Box(
+              Modifier.size(28.dp).clip(CircleShape).clickable { viewModel.removeWaypoint(idx) },
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(painterResource(R.drawable.ic_close), null, tint = VigieColors.Text3, modifier = Modifier.size(16.dp))
+            }
+          }
+        }
+        if (editingWaypointIdx == idx) {
+          WaypointSearchBox(
+            hint = hint,
+            search = viewModel::searchRouteLocations,
+            onPick = { hit ->
+              viewModel.setWaypoint(idx, RouteWaypoint(hit.lat, hit.lon, label = hit.label, isHere = false))
+              editingWaypointIdx = null
+            },
+          )
+        }
+      }
+
+      if (route.pickWaypointIndex != null) {
+        Text(stringResource(R.string.route_pick_hint), color = VigieColors.Accent, fontSize = 12.sp)
+      }
+
+      // Add stop / Swap / Departure offset / Calculate
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (route.waypoints.size < 7) {
+          SmallPill("+ " + stringResource(R.string.route_add_stop), false) { viewModel.addWaypoint() }
+        }
+        SmallPill(stringResource(R.string.route_swap), false, iconRes = R.drawable.ic_swap) { viewModel.swapWaypoints() }
+        Spacer(Modifier.weight(1f))
+        Box(
+          Modifier.clip(RoundedCornerShape(14.dp))
+            .background(VigieColors.Accent)
+            .clickable(enabled = !route.loadingPlan && !route.loadingWeather) { launchCalculate() }
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        ) {
+          Text(
+            stringResource(R.string.route_calculate),
+            color = VigieColors.OnPill,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+          )
+        }
+      }
+
+      Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        listOf(0, 15, 30, 60, 180).forEach { mins ->
+          val label =
+            when {
+              mins == 0 -> stringResource(R.string.route_dep_now)
+              mins >= 60 -> stringResource(R.string.route_dep_plus_h, mins / 60)
+              else -> stringResource(R.string.route_dep_plus, mins)
+            }
+          SmallPill(label, route.departureOffsetFromNowMin == mins) {
+            viewModel.setDepartureOffsetMinutes(mins)
+          }
+        }
+      }
+    }
+
+    if (route.loadingImport || route.loadingPlan || route.loadingWeather) {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+        Text(
+          stringResource(if (route.loadingWeather) R.string.route_weather_loading else R.string.route_calculating),
+          color = VigieColors.Text2,
+          fontSize = 12.sp,
+        )
+      }
+    }
+
+    route.errorCode?.let { code ->
+      val msg =
+        when (code) {
+          "bike_routing_unavailable" -> stringResource(R.string.route_err_bike_unavailable)
+          "gmaps_unreadable" -> stringResource(R.string.route_err_gmaps)
+          "here_unavailable" -> stringResource(R.string.route_err_here)
+          "missing_waypoints" -> stringResource(R.string.route_err_waypoints)
+          "weather_failed" -> stringResource(R.string.route_err_weather)
+          else -> stringResource(R.string.route_err_plan)
+        }
+      Text(msg, color = VigieColors.Warning, fontSize = 12.sp, lineHeight = 15.sp)
+    }
+  }
+}
+
+@Composable
+private fun WaypointSearchBox(
+  hint: String,
+  search: suspend (String) -> List<RouteGeocodeHit>,
+  onPick: (RouteGeocodeHit) -> Unit,
+) {
+  var q by remember { mutableStateOf("") }
+  var hits by remember { mutableStateOf<List<RouteGeocodeHit>>(emptyList()) }
+  LaunchedEffect(q) {
+    if (q.trim().length < 2) {
+      hits = emptyList()
+      return@LaunchedEffect
+    }
+    delay(250)
+    hits = search(q)
+  }
+  Column(
+    Modifier.fillMaxWidth()
+      .clip(RoundedCornerShape(10.dp))
+      .background(Color.White.copy(alpha = 0.05f))
+      .padding(8.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    BasicTextField(
+      value = q,
+      onValueChange = { q = it },
+      singleLine = true,
+      textStyle = TextStyle(color = VigieColors.Text, fontSize = 13.sp),
+      cursorBrush = SolidColor(VigieColors.Accent),
+      decorationBox = { inner ->
+        if (q.isEmpty()) Text(hint, color = VigieColors.Text3, fontSize = 13.sp)
+        inner()
+      },
+      modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    )
+    hits.forEach { hit ->
+      Text(
+        hit.label,
+        color = VigieColors.Text,
+        fontSize = 12.5.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().clickable { onPick(hit) }.padding(vertical = 4.dp),
+      )
+    }
+  }
+}
+
+@Composable
+internal fun RouteBottomSummary(
+  route: SeaMapViewModel.RouteUi,
+  viewModel: SeaMapViewModel,
+  onNote: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val plan = route.plan ?: return
+  val context = LocalContext.current
+  val resources = LocalResources.current
+  val scope = rememberCoroutineScope()
+  val shape = RoundedCornerShape(18.dp)
+  var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+
+  Column(
+    modifier
+      .fillMaxWidth()
+      .clip(shape)
+      .background(VigieColors.Bar.copy(alpha = 0.96f))
+      .border(1.dp, VigieColors.GlassBorder, shape)
+      .padding(12.dp),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    val kmText = formatKm(plan.distanceM)
+    val durText = formatDuration(plan.nominalDurationS)
+    val elevGain = computeGainLoss(plan.points)
+    val headText =
+      buildString {
+        append(stringResource(R.string.route_summary_dist_dur, kmText, durText))
+        if (elevGain != null) append(stringResource(R.string.route_summary_elev, elevGain.first, elevGain.second))
+      }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text(headText, color = VigieColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+      if (plan.canSave) {
+        SmallPill(stringResource(R.string.route_save_action), false) { showSaveDialog = true }
+      }
+    }
+
+    // Weather metrics for active slot
+    val shown = route.shownSamples
+    if (shown.isNotEmpty()) {
+      val temps = shown.mapNotNull { it.tempC }
+      val minT = temps.minOrNull()
+      val maxT = temps.maxOrNull()
+      val maxRain = shown.mapNotNull { it.rainMmH }.maxOrNull()
+      val maxGust = shown.mapNotNull { it.gustKmh }.maxOrNull()
+      val hasHail = shown.any { (it.hailKgM2 ?: 0.0) > 0.0 }
+      val hasUnknown = shown.any { it.risk == RouteRiskLevel.UNKNOWN }
+
+      val metrics = buildList {
+        if (minT != null && maxT != null) {
+          add(stringResource(R.string.route_summary_temp, "${minT.roundToInt()}..${maxT.roundToInt()} °C"))
+        }
+        if (maxRain != null) {
+          add(stringResource(R.string.route_summary_rain, String.format(Locale.FRANCE, "%.1f mm/h", maxRain)))
+        }
+        if (maxGust != null) {
+          add(stringResource(R.string.route_summary_gust, "${maxGust.roundToInt()} km/h"))
+        }
+        if (hasHail) add(stringResource(R.string.route_summary_hail))
+      }
+      if (metrics.isNotEmpty()) {
+        Text(metrics.joinToString(" · "), color = VigieColors.Text2, fontSize = 12.5.sp)
+      }
+      if (hasUnknown) {
+        Text(stringResource(R.string.route_summary_unknown), color = VigieColors.Text3, fontSize = 11.5.sp)
+      }
+    }
+
+    // Official warnings intersected along corridor (verbatim headline)
+    val warnings = route.weather?.warnings.orEmpty()
+    if (warnings.isNotEmpty()) {
+      warnings.take(2).forEach { w ->
+        val txt = w.headline ?: listOfNotNull(w.event, w.level).joinToString(" · ")
+        if (txt.isNotBlank()) {
+          Text("⚠ $txt", color = VigieColors.Warning, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+      }
+    }
+
+    // 30-min comparative timeline strip (zero extra API calls)
+    val window = route.window
+    if (window != null && window.slots.isNotEmpty()) {
+      val rainResText = resolutionLabel(window.rainResolution)
+      val gustResText = resolutionLabel(window.gustResolution)
+      Text(
+        "${stringResource(R.string.route_window_title)} · ${stringResource(R.string.route_window_res, rainResText, gustResText)}",
+        color = VigieColors.Text3,
+        fontSize = 11.sp,
+      )
+      Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        window.slots.forEach { slot ->
+          WindowSlotChip(
+            slot = slot,
+            selected = slot.deltaMin == route.selectedDeltaMin,
+            best = slot.deltaMin == window.bestDeltaMin,
+            onClick = { viewModel.selectWindowSlot(slot.deltaMin) },
+          )
+        }
+      }
+      if (window.allIncomplete) {
+        Text(stringResource(R.string.route_window_incomplete), color = VigieColors.Warning, fontSize = 11.5.sp)
+      }
+    }
+
+    // Mandatory Vigie calculated-forecast disclaimer + combined attributions
+    Text(stringResource(R.string.route_disclaimer), color = VigieColors.Text3, fontSize = 11.sp, lineHeight = 14.sp)
+    val weatherCredit = route.weather?.attribution?.takeIf { it.isNotBlank() } ?: "Météo-France / Open-Meteo"
+    Text(
+      stringResource(R.string.route_credits_combined, weatherCredit),
+      color = VigieColors.Text3,
+      fontSize = 10.5.sp,
+      lineHeight = 13.sp,
+    )
+  }
+
+  if (showSaveDialog) {
+    RouteSaveDialog(
+      defaultName =
+        listOfNotNull(
+            route.waypoints.firstOrNull()?.label?.takeIf { it.isNotBlank() },
+            route.waypoints.lastOrNull()?.label?.takeIf { it.isNotBlank() },
+          )
+          .joinToString(" → ")
+          .ifBlank { stringResource(R.string.route_chip) },
+      signedIn = PhoneAccount.signedIn(context),
+      canNotify = VigieNotifications.available(context),
+      onDismiss = { showSaveDialog = false },
+      onSave = { name, schedule ->
+        scope.launch {
+          val sessionToken = PhoneAccount.session(context).token
+          val bearer =
+            sessionToken
+              ?: runCatching { PhoneBells.ensureRouteDevice(context) }.getOrNull()
+          if (bearer == null) {
+            onNote(resources.getString(R.string.route_save_no_notify))
+            showSaveDialog = false
+            return@launch
+          }
+          viewModel
+            .saveCurrentRoute(name, schedule, bearer)
+            .onSuccess {
+              onNote(resources.getString(R.string.route_save_ok))
+              showSaveDialog = false
+            }
+            .onFailure {
+              onNote(resources.getString(R.string.route_save_ephemeral))
+            }
+        }
+      },
+    )
+  }
+}
+
+@Composable
+private fun WindowSlotChip(
+  slot: RouteWindowSlot,
+  selected: Boolean,
+  best: Boolean,
+  onClick: () -> Unit,
+) {
+  val offsetS = TimeZone.getDefault().getOffset(slot.departureUtc * 1000) / 1000
+  val clockStr = Words.clock(slot.departureUtc, offsetS)
+  val borderColor =
+    when {
+      selected -> VigieColors.Accent
+      best -> VigieColors.Good
+      else -> VigieColors.GlassBorder
+    }
+  val bg = if (selected) VigieColors.Accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.04f)
+  val dotColor =
+    when {
+      slot.incomplete -> Color(0xFF94A3B8)
+      slot.worstRisk == RouteRiskLevel.HIGH -> Color(0xFFEF4444)
+      slot.worstRisk == RouteRiskLevel.MODERATE -> Color(0xFFF59E0B)
+      else -> Color(0xFF22C55E)
+    }
+  Column(
+    Modifier.clip(RoundedCornerShape(10.dp))
+      .background(bg)
+      .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+      .clickable(onClick = onClick)
+      .padding(horizontal = 9.dp, vertical = 6.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(2.dp),
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+      Text(
+        if (best) "${stringResource(R.string.route_window_best)} $clockStr" else clockStr,
+        color = if (selected) VigieColors.Accent else VigieColors.Text,
+        fontSize = 12.sp,
+        fontWeight = if (selected || best) FontWeight.Bold else FontWeight.Medium,
+      )
+    }
+    val sub =
+      when {
+        slot.incomplete -> stringResource(R.string.route_window_incomplete)
+        slot.maxRainMmH != null && slot.maxRainMmH >= 0.2 -> String.format(Locale.FRANCE, "%.1f mm/h", slot.maxRainMmH)
+        slot.maxGustKmh != null -> "${slot.maxGustKmh.roundToInt()} km/h"
+        else -> "–"
+      }
+    Text(sub, color = VigieColors.Text3, fontSize = 10.5.sp)
+  }
+}
+
+@Composable
+internal fun RouteStopBody(index: Int, viewModel: SeaMapViewModel) {
+  val routeState by viewModel.route.collectAsStateWithLifecycle()
+  val sample = routeState.plan?.samples?.firstOrNull { it.index == index } ?: return
+  val weather = routeState.shownSamples.firstOrNull { it.index == index } ?: routeState.weather?.samples?.firstOrNull { it.index == index }
+  val now = weather?.timeUtc ?: (routeState.departureUtc + sample.offsetS)
+  val offsetS = TimeZone.getDefault().getOffset(now * 1000) / 1000
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(
+      stringResource(R.string.route_stop_title, Words.clock(now, offsetS)),
+      color = VigieColors.Text,
+      fontSize = 15.sp,
+      fontWeight = FontWeight.Bold,
+    )
+    Text(
+      stringResource(R.string.route_stop_km, String.format(Locale.FRANCE, "%.1f", sample.distM / 1000.0)),
+      color = VigieColors.Text3,
+      fontSize = 12.5.sp,
+    )
+    weather?.elevationCorrectedM?.let { ele ->
+      Text(stringResource(R.string.route_stop_elev, ele), color = VigieColors.Accent, fontSize = 12.5.sp)
+    }
+    weather?.tempC?.let { temp ->
+      Text("${temp.roundToInt()} °C", color = VigieColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    }
+    val rainTxt =
+      weather?.rainMmH?.let { String.format(Locale.FRANCE, "%.1f mm/h", it) }
+        ?: stringResource(R.string.route_stop_unavailable)
+    Text(stringResource(R.string.route_stop_rain, rainTxt, weather?.rainSource ?: "none"), color = VigieColors.Text2, fontSize = 13.sp)
+    val gustTxt = weather?.gustKmh?.let { "${it.roundToInt()} km/h" } ?: stringResource(R.string.route_stop_unavailable)
+    Text(stringResource(R.string.route_stop_gust, gustTxt, weather?.gustSource ?: "none"), color = VigieColors.Text2, fontSize = 13.sp)
+    weather?.hailKgM2?.takeIf { it > 0.0 }?.let { hail ->
+      Text(stringResource(R.string.route_stop_hail, String.format(Locale.FRANCE, "%.2f", hail)), color = VigieColors.Warning, fontSize = 13.sp)
+    }
+    weather?.warnings?.forEach { w ->
+      val txt = w.headline ?: w.event ?: return@forEach
+      Text("⚠ $txt", color = VigieColors.Warning, fontSize = 12.5.sp)
+    }
+    Text(stringResource(R.string.route_disclaimer), color = VigieColors.Text3, fontSize = 11.sp)
+  }
+}
+
+@Composable
+internal fun RouteImportConfirmDialog(
+  route: SeaMapViewModel.RouteUi,
+  viewModel: SeaMapViewModel,
+) {
+  val pending = route.pendingImport ?: return
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var waypoints by remember(pending) { mutableStateOf(pending.waypoints) }
+  var profile by remember(pending) { mutableStateOf(pending.profile ?: route.profile) }
+
+  val askLoc =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+      if (ok) {
+        scope.launch {
+          val loc = Locator.locate(context)
+          viewModel.confirmImport(waypoints, profile, loc?.let { it.latitude to it.longitude })
+        }
+      }
+    }
+
+  AlertDialog(
+    onDismissRequest = viewModel::dismissPendingImport,
+    containerColor = VigieColors.Bar,
+    title = { Text(stringResource(R.string.route_import_title), color = VigieColors.Text, fontWeight = FontWeight.Bold) },
+    text = {
+      Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (pending.singlePlace) {
+          Text(stringResource(R.string.route_import_single_hint), color = VigieColors.Text2, fontSize = 12.5.sp)
+        }
+        if (pending.unresolvedLabels.isNotEmpty()) {
+          Text(stringResource(R.string.route_import_unresolved), color = VigieColors.Warning, fontSize = 12.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          ProfileChip(RouteProfile.CAR, R.drawable.ic_car, R.string.route_profile_car, profile == RouteProfile.CAR, Modifier.weight(1f)) {
+            profile = RouteProfile.CAR
+          }
+          ProfileChip(RouteProfile.BIKE, R.drawable.ic_bike, R.string.route_profile_bike, profile == RouteProfile.BIKE, Modifier.weight(1f)) {
+            profile = RouteProfile.BIKE
+          }
+          ProfileChip(RouteProfile.FOOT, R.drawable.ic_walk, R.string.route_profile_foot, profile == RouteProfile.FOOT, Modifier.weight(1f)) {
+            profile = RouteProfile.FOOT
+          }
+        }
+        if (profile == RouteProfile.BIKE) {
+          Text(stringResource(R.string.route_bike_notice), color = VigieColors.Text3, fontSize = 11.5.sp)
+        }
+        waypoints.forEachIndexed { idx, wp ->
+          val text =
+            when {
+              wp.isHere -> stringResource(R.string.route_here)
+              !wp.label.isNullOrBlank() -> wp.label
+              else -> String.format(Locale.ROOT, "%.4f, %.4f", wp.lat, wp.lon)
+            }
+          OutlinedTextField(
+            value = text,
+            onValueChange = { nextLabel ->
+              waypoints = waypoints.mapIndexed { i, item ->
+                if (i == idx) item.copy(label = nextLabel, isHere = false) else item
+              }
+            },
+            label = {
+              Text(
+                when (idx) {
+                  0 -> stringResource(R.string.route_start_hint)
+                  waypoints.lastIndex -> stringResource(R.string.route_end_hint)
+                  else -> stringResource(R.string.route_stop_hint, idx)
+                },
+                color = VigieColors.Text3,
+              )
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
+    },
+    confirmButton = {
+      TextButton(
+        onClick = {
+          val needsHere = waypoints.any { it.isHere }
+          if (needsHere && !Locator.granted(context)) {
+            askLoc.launch(Locator.PERMISSION)
+          } else {
+            scope.launch {
+              val coords = if (needsHere) Locator.locate(context)?.let { it.latitude to it.longitude } else null
+              viewModel.confirmImport(waypoints, profile, coords)
+            }
+          }
+        }
+      ) {
+        Text(stringResource(R.string.route_import_confirm), color = VigieColors.Accent, fontWeight = FontWeight.Bold)
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = viewModel::dismissPendingImport) {
+        Text(stringResource(R.string.route_import_cancel), color = VigieColors.Text3)
+      }
+    },
+  )
+}
+
+@Composable
+private fun RouteSaveDialog(
+  defaultName: String,
+  signedIn: Boolean,
+  canNotify: Boolean,
+  onDismiss: () -> Unit,
+  onSave: (String, RouteSchedule?) -> Unit,
+) {
+  val context = LocalContext.current
+  var name by remember { mutableStateOf(defaultName.take(60)) }
+  var time by remember { mutableStateOf("08:00") }
+  var lead by remember { mutableIntStateOf(45) }
+  var skipHolidays by remember { mutableStateOf(false) }
+  var quietAllowed by remember { mutableStateOf(false) }
+  var suggestWindow by remember { mutableStateOf(true) }
+  var enableAlert by remember { mutableStateOf(true) }
+
+  val askPerm =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+      // Proceed even if denied or allowed; device provisioning handles availability cleanly.
+      val sched =
+        if (enableAlert) {
+          RouteSchedule(
+            direction = RouteDirection.OUTBOUND,
+            enabled = true,
+            weekdays = listOf(1, 2, 3, 4, 5),
+            skipFrHolidays = skipHolidays,
+            departureLocalTime = time.trim().ifEmpty { "08:00" },
+            timeZone = TimeZone.getDefault().id,
+            leadMinutes = lead,
+            suggestWindow30m = suggestWindow,
+            allowDuringQuietHours = quietAllowed,
+          )
+        } else null
+      onSave(name.trim().ifEmpty { defaultName }, sched)
+    }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    containerColor = VigieColors.Bar,
+    title = { Text(stringResource(R.string.route_save_title), color = VigieColors.Text, fontWeight = FontWeight.Bold) },
+    text = {
+      Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!signedIn) {
+          Text(stringResource(R.string.routes_anonymous_warning), color = VigieColors.Warning, fontSize = 12.sp, lineHeight = 15.sp)
+        }
+        OutlinedTextField(
+          value = name,
+          onValueChange = { name = it.take(60) },
+          label = { Text(stringResource(R.string.route_save_name), color = VigieColors.Text3) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+          Text(stringResource(R.string.route_save_enable_alert), color = VigieColors.Text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+          Switch(checked = enableAlert, onCheckedChange = { enableAlert = it })
+        }
+        if (enableAlert) {
+          OutlinedTextField(
+            value = time,
+            onValueChange = { time = it.take(5) },
+            label = { Text(stringResource(R.string.route_save_time), color = VigieColors.Text3) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+          )
+          Text(stringResource(R.string.route_save_lead, lead), color = VigieColors.Text2, fontSize = 12.sp)
+          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(30, 45, 60, 90).forEach { m ->
+              SmallPill("${m}m", lead == m) { lead = m }
+            }
+          }
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = skipHolidays, onCheckedChange = { skipHolidays = it })
+            Text(stringResource(R.string.route_save_holidays), color = VigieColors.Text2, fontSize = 12.5.sp)
+          }
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = quietAllowed, onCheckedChange = { quietAllowed = it })
+            Text(stringResource(R.string.route_save_quiet), color = VigieColors.Text2, fontSize = 12.5.sp)
+          }
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = suggestWindow, onCheckedChange = { suggestWindow = it })
+            Text(stringResource(R.string.route_save_window), color = VigieColors.Text2, fontSize = 12.5.sp)
+          }
+        }
+      }
+    },
+    confirmButton = {
+      TextButton(
+        onClick = {
+          if (!signedIn && canNotify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !VigieNotifications.allowed(context)) {
+            askPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+          } else {
+            val sched =
+              if (enableAlert) {
+                RouteSchedule(
+                  direction = RouteDirection.OUTBOUND,
+                  enabled = true,
+                  weekdays = listOf(1, 2, 3, 4, 5),
+                  skipFrHolidays = skipHolidays,
+                  departureLocalTime = time.trim().ifEmpty { "08:00" },
+                  timeZone = TimeZone.getDefault().id,
+                  leadMinutes = lead,
+                  suggestWindow30m = suggestWindow,
+                  allowDuringQuietHours = quietAllowed,
+                )
+              } else null
+            onSave(name.trim().ifEmpty { defaultName }, sched)
+          }
+        }
+      ) {
+        Text(stringResource(R.string.route_save_confirm), color = VigieColors.Accent, fontWeight = FontWeight.Bold)
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) {
+        Text(stringResource(R.string.route_import_cancel), color = VigieColors.Text3)
+      }
+    },
+  )
+}
+
+@Composable
+private fun ProfileChip(
+  profile: RouteProfile,
+  iconRes: Int,
+  labelRes: Int,
+  selected: Boolean,
+  modifier: Modifier = Modifier,
+  onClick: () -> Unit,
+) {
+  val shape = RoundedCornerShape(10.dp)
+  Row(
+    modifier
+      .clip(shape)
+      .background(if (selected) VigieColors.Accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.05f))
+      .border(1.dp, if (selected) VigieColors.Accent else VigieColors.GlassBorder, shape)
+      .clickable(onClick = onClick)
+      .padding(horizontal = 8.dp, vertical = 7.dp),
+    horizontalArrangement = Arrangement.Center,
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(painterResource(iconRes), null, tint = if (selected) VigieColors.Accent else VigieColors.Text2, modifier = Modifier.size(16.dp))
+    Spacer(Modifier.width(5.dp))
+    Text(
+      stringResource(labelRes),
+      color = if (selected) VigieColors.Accent else VigieColors.Text2,
+      fontSize = 12.sp,
+      fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+      maxLines = 1,
+    )
+  }
+}
+
+@Composable
+private fun SmallPill(label: String, selected: Boolean, iconRes: Int? = null, onClick: () -> Unit) {
+  val shape = RoundedCornerShape(12.dp)
+  Row(
+    Modifier.clip(shape)
+      .background(if (selected) VigieColors.Accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.06f))
+      .border(1.dp, if (selected) VigieColors.Accent else VigieColors.GlassBorder, shape)
+      .clickable(onClick = onClick)
+      .padding(horizontal = 9.dp, vertical = 5.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    if (iconRes != null) {
+      Icon(painterResource(iconRes), null, tint = if (selected) VigieColors.Accent else VigieColors.Text2, modifier = Modifier.size(13.dp))
+    }
+    Text(label, color = if (selected) VigieColors.Accent else VigieColors.Text2, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+  }
+}
+
+@Composable
+private fun resolutionLabel(res: CriterionResolution): String =
+  when (res) {
+    CriterionResolution.MIN_5 -> stringResource(R.string.route_res_5m)
+    CriterionResolution.MIN_15 -> stringResource(R.string.route_res_15m)
+    CriterionResolution.MIN_60 -> stringResource(R.string.route_res_60m)
+    CriterionResolution.MIXED -> stringResource(R.string.route_res_mixed)
+  }
+
+private fun waypointTitle(wp: RouteWaypoint?, hereLabel: String): String =
+  when {
+    wp == null -> "…"
+    wp.isHere -> hereLabel
+    !wp.label.isNullOrBlank() -> wp.label
+    else -> String.format(Locale.ROOT, "%.2f, %.2f", wp.lat, wp.lon)
+  }
+
+private fun formatKm(distanceM: Int): String =
+  if (distanceM >= 1000) String.format(Locale.FRANCE, "%.1f km", distanceM / 1000.0)
+  else "$distanceM m"
+
+private fun formatDuration(durationS: Int): String {
+  val totalMin = (durationS / 60).coerceAtLeast(1)
+  val h = totalMin / 60
+  val m = totalMin % 60
+  return if (h > 0) "${h}h${String.format(Locale.ROOT, "%02d", m)}" else "$m min"
+}
+
+private fun computeGainLoss(points: List<fr.auxfilsdesidees.vigie.data.RoutePoint3D>): Pair<Int, Int>? {
+  var hasEle = false
+  var gain = 0.0
+  var loss = 0.0
+  var prevEle: Double? = null
+  for (pt in points) {
+    val e = pt.eleM ?: continue
+    hasEle = true
+    prevEle?.let { p ->
+      val d = e - p
+      if (d > 0) gain += d else loss += -d
+    }
+    prevEle = e
+  }
+  return if (!hasEle) null else gain.roundToInt() to loss.roundToInt()
+}

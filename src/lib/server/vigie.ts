@@ -5,6 +5,7 @@ import {
 	VIGIE_AURORA_LOOKUPS_PER_DAY,
 	VIGIE_ME_POINT_LOOKUPS_PER_DAY,
 	VIGIE_POINT_LOOKUPS_PER_DAY,
+	VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY,
 	VIGIE_TOWN_LOOKUPS_PER_DAY,
 	VIGIE_TV_POINT_LOOKUPS_PER_DAY,
 	VIGIE_WARM_LOOKUPS_PER_DAY
@@ -16,7 +17,9 @@ import {
 	cellKey,
 	TOWN_DAYS,
 	TOWN_HOURS,
+	TOWNS_PER_REQUEST,
 	townsFromApi,
+	type TownHour,
 	type TownsAnswer,
 	type TownWeather
 } from '#lib/townWeather.js';
@@ -41,8 +44,21 @@ import {
 	type RadarNowcast
 } from '#lib/radar.js';
 import { rainFieldFromApi, type RainField, type RainLevelId } from '#lib/rainField.js';
-import { RAIN_SOON_MAX, rainSoonFromApi, type RainSoonAnswer } from '#lib/rainSoon.js';
-import { GUST_HAIL_SOON_MAX, gustHailFromApi, type GustHailAnswer } from '#lib/gustHail.js';
+import {
+	RAIN_SOON_MAX,
+	rainCell,
+	rainSoonFromApi,
+	type RainSoonAnswer,
+	type RainSoonPlace
+} from '#lib/rainSoon.js';
+import {
+	GUST_HAIL_SOON_MAX,
+	gustCell,
+	gustHailFromApi,
+	type GustHailAnswer,
+	type GustHailPlace
+} from '#lib/gustHail.js';
+import { quantizeElevation } from '#lib/route.js';
 import { observedRainFromApi, offObservedRain, type ObservedRain } from '#lib/observedRain.js';
 import { cloudFieldFromApi, offCloudField, type CloudField, type CloudLevelId } from '#lib/cloudField.js';
 import { pollensFromApi, type PollensResponse } from '#lib/pollens.js';
@@ -231,6 +247,9 @@ const MISSING_IMAGE_TTL_MS = 20_000;
 const rainSoonCache = new TtlCache(Date.now, 15_000, 20);
 // The gusts and hail soon: the same, for the loop of the gusts and the hail.
 const gustHailCache = new TtlCache(Date.now, 15_000, 20);
+// Route weather points (+1h..+72h) and selective relief-corrected points.
+const routePointCache = new TtlCache(Date.now, 15_000, 2000);
+const routeElevationCache = new TtlCache(Date.now, 15_000, 1000);
 const imageTtl = (seconds: number) => (image: Uint8Array | null) =>
 	image ? seconds * 1000 : MISSING_IMAGE_TTL_MS;
 
@@ -1311,4 +1330,284 @@ export function cacheHeaders(ttl: number): Record<string, string> {
 	return {
 		'cache-control': `public, max-age=${Math.round(ttl / 2)}, s-maxage=${ttl}, stale-while-revalidate=${ttl * 2}`
 	};
+}
+
+// --- Route weather (interactive `/api/route/weather` + background alert fallback) -----------------------------------------------
+
+const ROUTE_WEATHER_LOOKUPS_DEFAULT = 10_000;
+let routeWeatherBudgetPool: SlidingBudget | null = null;
+let routeAttribution: string | null = null;
+
+/** Daily cell lookup budget for interactive route weather (`VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY`, default 10,000). */
+export function routeWeatherBudget(): SlidingBudget {
+	if (!routeWeatherBudgetPool) {
+		const value = Number(VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY || ROUTE_WEATHER_LOOKUPS_DEFAULT);
+		routeWeatherBudgetPool = new SlidingBudget(
+			Number.isFinite(value) && value >= 0 ? Math.floor(value) : ROUTE_WEATHER_LOOKUPS_DEFAULT
+		);
+	}
+	return routeWeatherBudgetPool;
+}
+
+const ROUTE_HOUR_KEYS = [
+	't',
+	'tempC',
+	'feelsLikeC',
+	'precipMm',
+	'precipProbPct',
+	'windKmh',
+	'windGustKmh',
+	'windDeg',
+	'cloudCoverPct',
+	'weatherCode',
+	'isDay'
+] as const satisfies readonly (keyof TownHour)[];
+
+function routePointsFromApi(
+	body: unknown,
+	hours: number,
+	days: number
+): { places: (TownWeather | null)[]; attribution: string | null } {
+	const b = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+	const places = (Array.isArray(b.places) ? b.places : []).map((raw): TownWeather | null => {
+		const p = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+		const w = pointFromApi({ ...p, coordinates: { lat: p.lat, lon: p.lon } });
+		if (!Number.isFinite(w.lat) || !Number.isFinite(w.lon)) return null;
+		if (!w.current && !(w.hourly && w.hourly.length)) return null;
+		return {
+			lat: w.lat,
+			lon: w.lon,
+			utcOffsetS: w.utcOffsetS,
+			provider: w.provider,
+			current: w.current,
+			rain: w.rain,
+			daily: w.daily.slice(0, days),
+			hourly: (w.hourly ?? []).slice(0, hours).map((h) => {
+				const out = {} as Record<string, unknown>;
+				for (const k of ROUTE_HOUR_KEYS) out[k] = h[k];
+				return out as unknown as TownHour;
+			})
+		};
+	});
+	return { places, attribution: typeof b.attribution === 'string' ? b.attribution : null };
+}
+
+function townCacheCoversRoute(town: TownWeather, hours: number, maxTimestampUtc?: number): boolean {
+	if (hours <= TOWN_HOURS) return true;
+	if (maxTimestampUtc === undefined || !town.hourly.length) return false;
+	const lastT = town.hourly[town.hourly.length - 1].t;
+	return lastT + 3600 > maxTimestampUtc;
+}
+
+/**
+ * Fetches `/v1/points` for deduplicated `0.05°` route cells in sequential batches of `<= 40` cells.
+ * Only reuses a fresh `townCache` entry when `hours <= TOWN_HOURS` (`40`) or all route passage timestamps
+ * are covered by `town.hourly`; otherwise caches under `routePoints:<cell>:<hours>` so `+41h..+72h` routes
+ * are never truncated.
+ */
+export async function getRoutePoints(
+	cells: { lat: number; lon: number }[],
+	hours = 48,
+	days = 3,
+	maxTimestampUtc?: number
+): Promise<{
+	points: Map<string, TownWeather | null>;
+	attribution: string | null;
+	paused: boolean;
+	failed: boolean;
+}> {
+	const clampedHours = Math.min(72, Math.max(1, Math.ceil(hours)));
+	const clampedDays = Math.min(4, Math.max(1, Math.ceil(days)));
+	const unique = new Map<string, { lat: number; lon: number }>();
+	for (const c of cells) {
+		const snapped = snapToGrid(c);
+		unique.set(cellKey(snapped), snapped);
+	}
+	const result = new Map<string, TownWeather | null>();
+	if (unique.size === 0) {
+		return { points: result, attribution: routeAttribution, paused: false, failed: false };
+	}
+
+	const toFetch: { key: string; cell: { lat: number; lon: number } }[] = [];
+	for (const [key, cell] of unique) {
+		const town = townCache.peek<TownWeather | null>(`town:${key}`);
+		if (
+			town &&
+			!town.stale &&
+			town.value &&
+			townCacheCoversRoute(town.value, clampedHours, maxTimestampUtc)
+		) {
+			result.set(key, town.value);
+		} else {
+			toFetch.push({ key, cell });
+		}
+	}
+
+	let paused = false;
+	let failed = false;
+	if (toFetch.length > 0) {
+		const asked: { key: string; cell: { lat: number; lon: number } }[] = [];
+		let batchPromise: Promise<Map<string, TownWeather | null>> | null = null;
+		const runBatches = async (): Promise<Map<string, TownWeather | null>> => {
+			const loaded = new Map<string, TownWeather | null>();
+			for (let i = 0; i < asked.length; i += TOWNS_PER_REQUEST) {
+				const chunk = asked.slice(i, i + TOWNS_PER_REQUEST);
+				const query = new URLSearchParams(chunk.map((item) => ['at', `${item.cell.lat},${item.cell.lon}`]));
+				query.set('hours', String(clampedHours));
+				query.set('days', String(clampedDays));
+				const { places, attribution } = routePointsFromApi(
+					await getJson(`/v1/points?${query}`, 40_000),
+					clampedHours,
+					clampedDays
+				);
+				if (attribution) routeAttribution = attribution;
+				if (places.length !== chunk.length) {
+					throw new ApiError('Vigie API answered another number of places', null);
+				}
+				chunk.forEach((item, idx) => loaded.set(item.key, places[idx]));
+			}
+			return loaded;
+		};
+
+		const settled = await Promise.allSettled(
+			toFetch.map(({ key, cell }) =>
+				routePointCache.get<TownWeather | null>(
+					`routePoints:${key}:${clampedHours}`,
+					(value) => (value ? TTL_S.point * 1000 : TOWN_MISSING_TTL_MS),
+					() => {
+						if (!routeWeatherBudget().take()) {
+							paused = true;
+							return Promise.reject(new BudgetError('Route weather lookups of the day are used up'));
+						}
+						asked.push({ key, cell });
+						batchPromise ??= Promise.resolve().then(runBatches);
+						return batchPromise.then((map) => map.get(key) ?? null);
+					}
+				)
+			)
+		);
+
+		toFetch.forEach(({ key }, i) => {
+			const r = settled[i];
+			if (r.status === 'fulfilled') {
+				result.set(key, r.value.value);
+			} else {
+				if (!(r.reason instanceof BudgetError)) failed = true;
+				result.set(key, null);
+			}
+		});
+	}
+
+	return { points: result, attribution: routeAttribution, paused, failed };
+}
+
+/**
+ * Selective relief point weather (`GET /v1/point?elevation=<m>`), quantized to `50 m` and cached by `(cell, ele)`.
+ */
+export function getRouteElevationPoint(
+	lat: number,
+	lon: number,
+	elevationM: number
+): Promise<Cached<PointWeather>> {
+	const cell = snapToGrid({ lat, lon });
+	const ele = quantizeElevation(elevationM);
+	return routeElevationCache.get(`routeEle:${cell.lat},${cell.lon}:${ele}`, TTL_S.point * 1000, async () => {
+		if (!routeWeatherBudget().take()) {
+			throw new BudgetError('Route weather lookups of the day are used up');
+		}
+		const query = pointQuery(cell, false);
+		query.set('elevation', String(ele));
+		return pointFromApi(await getJson(`/v1/point?${query}`, 30_000));
+	});
+}
+
+/**
+ * Deduplicated `/v1/rain/soon` lookup for `0.01°` route cells (batched up to `RAIN_SOON_MAX = 100`).
+ */
+export async function getRouteRainSoon(cells: { lat: number; lon: number }[]): Promise<{
+	places: Map<string, RainSoonPlace>;
+	attribution: string | null;
+	generatedUtc: number | null;
+}> {
+	const unique = new Map<string, { lat: number; lon: number }>();
+	for (const c of cells) {
+		const cell = rainCell(c.lat, c.lon);
+		unique.set(`${cell.lat},${cell.lon}`, cell);
+	}
+	const places = new Map<string, RainSoonPlace>();
+	let attribution: string | null = null;
+	let generatedUtc: number | null = null;
+	const list = [...unique.values()];
+	for (let i = 0; i < list.length; i += RAIN_SOON_MAX) {
+		const batch = list.slice(i, i + RAIN_SOON_MAX);
+		const ans = await getRainSoon(batch);
+		if (ans.value.attribution) attribution = ans.value.attribution;
+		generatedUtc = ans.value.generatedUtc;
+		batch.forEach((cell, idx) => {
+			places.set(`${cell.lat},${cell.lon}`, ans.value.places[idx]);
+		});
+	}
+	return { places, attribution, generatedUtc };
+}
+
+/**
+ * Deduplicated `/v1/gusts-hail/soon` lookup for `0.05°` route cells (batched up to `GUST_HAIL_SOON_MAX = 100`).
+ */
+export async function getRouteGustHailSoon(cells: { lat: number; lon: number }[]): Promise<{
+	places: Map<string, GustHailPlace>;
+	attribution: string | null;
+	generatedUtc: number | null;
+	hailSmallKgM2: number | null;
+}> {
+	const unique = new Map<string, { lat: number; lon: number }>();
+	for (const c of cells) {
+		const cell = gustCell(c.lat, c.lon);
+		unique.set(`${cell.lat},${cell.lon}`, cell);
+	}
+	const places = new Map<string, GustHailPlace>();
+	let attribution: string | null = null;
+	let generatedUtc: number | null = null;
+	let hailSmallKgM2: number | null = null;
+	const list = [...unique.values()];
+	for (let i = 0; i < list.length; i += GUST_HAIL_SOON_MAX) {
+		const batch = list.slice(i, i + GUST_HAIL_SOON_MAX);
+		const ans = await getGustHailSoon(batch);
+		if (ans.value.attribution) attribution = ans.value.attribution;
+		generatedUtc = ans.value.generatedUtc;
+		hailSmallKgM2 = ans.value.hailSmallKgM2;
+		batch.forEach((cell, idx) => {
+			places.set(`${cell.lat},${cell.lon}`, ans.value.places[idx]);
+		});
+	}
+	return { places, attribution, generatedUtc, hailSmallKgM2 };
+}
+
+/**
+ * Direct `/v1/points` batch fetch for background route alerts (`runRouteAlerts` sequential fallback).
+ * Does not deduct from interactive `routeWeatherBudget`.
+ */
+export async function fetchAlertPointsBatch(
+	cells: { lat: number; lon: number }[],
+	hours = 48
+): Promise<{ places: Map<string, TownWeather | null>; attribution: string | null }> {
+	if (!cells.length || cells.length > TOWNS_PER_REQUEST) {
+		throw new RangeError(`1 to ${TOWNS_PER_REQUEST} cells, not ${cells.length}`);
+	}
+	const clampedHours = Math.min(72, Math.max(1, Math.ceil(hours)));
+	const clampedDays = Math.min(4, Math.max(1, Math.ceil(clampedHours / 24)));
+	const snapped = cells.map((c) => snapToGrid(c));
+	const query = new URLSearchParams(snapped.map((c) => ['at', `${c.lat},${c.lon}`]));
+	query.set('hours', String(clampedHours));
+	query.set('days', String(clampedDays));
+	const { places, attribution } = routePointsFromApi(
+		await getJson(`/v1/points?${query}`, 40_000),
+		clampedHours,
+		clampedDays
+	);
+	if (places.length !== snapped.length) {
+		throw new ApiError('Vigie API answered another number of places', null);
+	}
+	const map = new Map<string, TownWeather | null>();
+	snapped.forEach((c, idx) => map.set(cellKey(c), places[idx]));
+	return { places: map, attribution };
 }

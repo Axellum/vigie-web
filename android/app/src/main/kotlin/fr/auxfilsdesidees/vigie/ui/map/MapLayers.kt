@@ -14,6 +14,10 @@ import fr.auxfilsdesidees.vigie.data.MapPin
 import fr.auxfilsdesidees.vigie.data.MapWeather
 import fr.auxfilsdesidees.vigie.data.Radar
 import fr.auxfilsdesidees.vigie.data.RadarFrame
+import fr.auxfilsdesidees.vigie.data.RouteRiskLevel
+import fr.auxfilsdesidees.vigie.data.RouteSample
+import fr.auxfilsdesidees.vigie.data.RouteSegment
+import fr.auxfilsdesidees.vigie.data.RouteWeatherSample
 import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import fr.auxfilsdesidees.vigie.data.WindPoint
@@ -22,18 +26,27 @@ import java.util.WeakHashMap
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.color
 import org.maplibre.android.style.expressions.Expression.concat
+import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.has
 import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.match
+import org.maplibre.android.style.expressions.Expression.neq
 import org.maplibre.android.style.expressions.Expression.not
 import org.maplibre.android.style.expressions.Expression.stop
 import org.maplibre.android.style.expressions.Expression.toString
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.TransitionOptions
 import org.maplibre.android.style.layers.Property
@@ -49,6 +62,11 @@ import org.maplibre.android.style.layers.PropertyFactory.iconOffset
 import org.maplibre.android.style.layers.PropertyFactory.iconPadding
 import org.maplibre.android.style.layers.PropertyFactory.iconRotate
 import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
+import org.maplibre.android.style.layers.PropertyFactory.lineCap
+import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
+import org.maplibre.android.style.layers.PropertyFactory.lineJoin
+import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.layers.PropertyFactory.rasterFadeDuration
 import org.maplibre.android.style.layers.PropertyFactory.rasterOpacity
 import org.maplibre.android.style.layers.PropertyFactory.symbolSortKey
@@ -83,13 +101,23 @@ internal object MapLayers {
   private const val BADGES = "vigie-wind-badges"
   private const val RADAR = "vigie-radar-"
   private const val TOWNS = "vigie-towns"
+  private const val ROUTE_SEGMENTS = "vigie-route-segments"
+  private const val ROUTE_SOLID = "vigie-route-solid"
+  private const val ROUTE_DASHED = "vigie-route-dashed"
+  private const val ROUTE_STOPS = "vigie-route-stops"
+  private const val ROUTE_STOPS_LAYER = "vigie-route-stops-layer"
   private const val STAR = "vigie-star:"
   private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
+
+  private const val ROUTE_CALM = "#22c55e"
+  private const val ROUTE_MODERATE = "#f59e0b"
+  private const val ROUTE_HIGH = "#ef4444"
+  private const val ROUTE_UNKNOWN = "#94a3b8"
 
   /** The colour of a dot without a verdict: the charter's rule grey, never a verdict's blue. */
   private const val NO_VERDICT = "#5e738c"
 
-  /** What a touch on the map found: a spot's pin, a followed place's pill, or a town named by the base map. */
+  /** What a touch on the map found: a spot's pin, a followed place's pill, a route stop, or a town named by the base map. */
   sealed interface Pick {
     data class Spot(val id: String) : Pick
 
@@ -98,6 +126,8 @@ internal object MapLayers {
     data class Town(val name: String, val lat: Double, val lon: Double) : Pick
 
     data class Wind(val id: String) : Pick
+
+    data class RouteStop(val index: Int) : Pick
   }
 
   fun add(style: Style, context: Context) {
@@ -169,6 +199,145 @@ internal object MapLayers {
     style.addLayer(
       CircleLayer(ME, ME).withProperties(circleRadius(7f), circleColor("#4b9dff"), circleStrokeWidth(3f), circleStrokeColor("#ffffff"))
     )
+    // Route weather segments and clickable stops sit above hazards/radar/towns.
+    style.addSource(GeoJsonSource(ROUTE_SEGMENTS, EMPTY))
+    style.addLayer(
+      LineLayer(ROUTE_SOLID, ROUTE_SEGMENTS)
+        .withFilter(neq(get("risk"), literal("unknown")))
+        .withProperties(
+          lineWidth(5f),
+          lineCap(Property.LINE_CAP_ROUND),
+          lineJoin(Property.LINE_JOIN_ROUND),
+          lineColor(
+            match(
+              get("risk"),
+              color(ROUTE_UNKNOWN.toColorInt()),
+              stop("calm", color(ROUTE_CALM.toColorInt())),
+              stop("moderate", color(ROUTE_MODERATE.toColorInt())),
+              stop("high", color(ROUTE_HIGH.toColorInt())),
+            )
+          ),
+        )
+    )
+    style.addLayer(
+      LineLayer(ROUTE_DASHED, ROUTE_SEGMENTS)
+        .withFilter(eq(get("risk"), literal("unknown")))
+        .withProperties(
+          lineWidth(4.5f),
+          lineCap(Property.LINE_CAP_ROUND),
+          lineJoin(Property.LINE_JOIN_ROUND),
+          lineColor(ROUTE_UNKNOWN.toColorInt()),
+          lineDasharray(arrayOf(2.0f, 1.6f)),
+        )
+    )
+    style.addSource(GeoJsonSource(ROUTE_STOPS, EMPTY))
+    style.addLayer(
+      CircleLayer(ROUTE_STOPS_LAYER, ROUTE_STOPS)
+        .withProperties(
+          circleRadius(7f),
+          circleColor(
+            match(
+              get("risk"),
+              color(ROUTE_UNKNOWN.toColorInt()),
+              stop("calm", color(ROUTE_CALM.toColorInt())),
+              stop("moderate", color(ROUTE_MODERATE.toColorInt())),
+              stop("high", color(ROUTE_HIGH.toColorInt())),
+              stop("endpoint", color("#ffc857".toColorInt())),
+            )
+          ),
+          circleStrokeWidth(2.5f),
+          circleStrokeColor("#0a1220"),
+        )
+    )
+  }
+
+  /** Renders Lagrangian route segments and stop markers, or clears both when [segments] and [samples] are empty. */
+  fun showRoute(
+    style: Style,
+    segments: List<RouteSegment>,
+    samples: List<RouteSample>,
+    weathers: List<RouteWeatherSample>,
+  ) {
+    if (segments.isEmpty() && samples.isEmpty()) {
+      style.getSourceAs<GeoJsonSource>(ROUTE_SEGMENTS)?.setGeoJson(EMPTY)
+      style.getSourceAs<GeoJsonSource>(ROUTE_STOPS)?.setGeoJson(EMPTY)
+      return
+    }
+    val segGeoJson =
+      buildJsonObject {
+        put("type", "FeatureCollection")
+        put(
+          "features",
+          buildJsonArray {
+            segments.forEach { seg ->
+              if (seg.points.size >= 2) {
+                add(
+                  buildJsonObject {
+                    put("type", "Feature")
+                    put(
+                      "geometry",
+                      buildJsonObject {
+                        put("type", "LineString")
+                        put(
+                          "coordinates",
+                          buildJsonArray {
+                            seg.points.forEach { pt ->
+                              add(buildJsonArray { add(JsonPrimitive(pt.lon)); add(JsonPrimitive(pt.lat)) })
+                            }
+                          },
+                        )
+                      },
+                    )
+                    put(
+                      "properties",
+                      buildJsonObject {
+                        put("risk", seg.risk.wire)
+                        put("partial", seg.partial)
+                      },
+                    )
+                  }
+                )
+              }
+            }
+          },
+        )
+      }.toString()
+    val weatherByIndex = weathers.associateBy { it.index }
+    val stopsGeoJson =
+      buildJsonObject {
+        put("type", "FeatureCollection")
+        put(
+          "features",
+          buildJsonArray {
+            samples.forEachIndexed { idx, s ->
+              val w = weatherByIndex[s.index]
+              val isEndpoint = idx == 0 || idx == samples.lastIndex
+              val riskLabel = w?.risk?.wire ?: if (isEndpoint) "endpoint" else RouteRiskLevel.UNKNOWN.wire
+              add(
+                buildJsonObject {
+                  put("type", "Feature")
+                  put(
+                    "geometry",
+                    buildJsonObject {
+                      put("type", "Point")
+                      put("coordinates", buildJsonArray { add(JsonPrimitive(s.lon)); add(JsonPrimitive(s.lat)) })
+                    },
+                  )
+                  put(
+                    "properties",
+                    buildJsonObject {
+                      put("routeIndex", s.index)
+                      put("risk", riskLabel)
+                    },
+                  )
+                }
+              )
+            }
+          },
+        )
+      }.toString()
+    style.getSourceAs<GeoJsonSource>(ROUTE_SEGMENTS)?.setGeoJson(segGeoJson)
+    style.getSourceAs<GeoJsonSource>(ROUTE_STOPS)?.setGeoJson(stopsGeoJson)
   }
 
   /** The pins of the activity chosen, a star on the [followed] spots; the label pictures not drawn yet are drawn once. */
@@ -305,6 +474,9 @@ internal object MapLayers {
    */
   fun pick(map: MapLibreMap, townLayers: List<String>, at: PointF, slop: Float): Pick? {
     val box = RectF(at.x - slop, at.y - slop, at.x + slop, at.y + slop)
+    map.queryRenderedFeatures(box, ROUTE_STOPS_LAYER).firstNotNullOfOrNull {
+      if (it.hasProperty("routeIndex")) it.getNumberProperty("routeIndex").toInt() else null
+    }?.let { return Pick.RouteStop(it) }
     map.queryRenderedFeatures(box, STARS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Spot(it) }
     map.queryRenderedFeatures(box, PLACES).firstNotNullOfOrNull { it.getStringProperty("key") }?.let { return Pick.Followed(it) }
     map.queryRenderedFeatures(box, BADGES).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Wind(it) }

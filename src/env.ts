@@ -44,5 +44,14 @@ export const variables = defineEnvVars({
 	VIGIE_ANDROID_APK_SHA256: { schema: (input) => input },
 	VIGIE_ANDROID_PACKAGE: { schema: (input) => input },
 	VIGIE_MAX_APP_DEVICES: { schema: (input) => input },
-	VIGIE_BASEMAP: { schema: (input) => input }
+	VIGIE_BASEMAP: { schema: (input) => input },
+	VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY: { schema: (input) => input },
+	VIGIE_ROUTING_LOOKUPS_PER_DAY: { schema: (input) => input },
+	VIGIE_IGN_ROUTING_URL: { schema: (input) => input },
+	VIGIE_IGN_ALTI_URL: { schema: (input) => input },
+	VIGIE_IGN_GEOCODE_URL: { schema: (input) => input },
+	VIGIE_BROUTER_URL: { schema: (input) => input },
+	VIGIE_VALHALLA_URL: { schema: (input) => input },
+	VIGIE_ORS_API_KEY: { schema: (input) => input },
+	VIGIE_ROUTE_ALERTS_INTERVAL_S: { schema: (input) => input }
 });

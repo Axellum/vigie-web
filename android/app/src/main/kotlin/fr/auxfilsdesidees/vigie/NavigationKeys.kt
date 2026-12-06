@@ -1,6 +1,10 @@
 package fr.auxfilsdesidees.vigie
 
 import androidx.navigation3.runtime.NavKey
+import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
+import fr.auxfilsdesidees.vigie.data.RouteDirection
+import fr.auxfilsdesidees.vigie.notify.Bells
+import java.net.URI
 import kotlinx.serialization.Serializable
 
 @Serializable data object Main : NavKey
@@ -33,3 +37,82 @@ data class Asked(
   val fromNotification: Boolean = false,
   val id: Long = 0L,
 )
+
+/** Deep-link from a `route_alert` notification to open [MapPage] on the saved route and recommended 30-min slot. */
+data class RouteAlertAsked(
+  val routeId: String,
+  val direction: RouteDirection,
+  val atUtc: Long? = null,
+  val offsetMin: Int? = null,
+  val id: Long = 0L,
+)
+
+enum class RouteImportKind {
+  MAPS_TEXT,
+  MAPS_OR_GEO_URI,
+  TRACE_URI,
+}
+
+/** Incoming share (`ACTION_SEND`) or file/link view (`ACTION_VIEW`) to inspect on [MapPage] before calculating a route. */
+data class RouteImportAsked(
+  val kind: RouteImportKind,
+  val rawText: String? = null,
+  val uriString: String? = null,
+  val id: Long = 0L,
+)
+
+/** Pure JVM-testable parser for incoming route alerts and Google Maps / GPX / KML / GeoJSON intents. */
+object RouteIntentParser {
+  fun parseRouteAlert(
+    kind: String?,
+    target: String?,
+    at: String?,
+    offsetMin: String?,
+    id: Long = 0L,
+  ): RouteAlertAsked? {
+    if (kind != Bells.ROUTE_ALERT || target.isNullOrBlank()) return null
+    val parts = target.split(':')
+    val routeId = parts.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val direction = RouteDirection.of(parts.getOrNull(1))
+    val parsedOffset = offsetMin?.trim()?.toIntOrNull() ?: parts.getOrNull(2)?.trim()?.toIntOrNull()
+    val parsedAt = at?.trim()?.toLongOrNull()
+    return RouteAlertAsked(
+      routeId = routeId,
+      direction = direction,
+      atUtc = parsedAt,
+      offsetMin = parsedOffset,
+      id = id,
+    )
+  }
+
+  fun parseRouteImport(
+    action: String?,
+    mimeType: String?,
+    dataUriString: String?,
+    extraText: String?,
+    id: Long = 0L,
+  ): RouteImportAsked? {
+    if (action == "android.intent.action.SEND") {
+      val text = extraText?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+      if (mimeType != null && !mimeType.startsWith("text/", ignoreCase = true)) return null
+      if (GoogleMapsResolver.extractGeoUri(text) != null || GoogleMapsResolver.extractMapsUrl(text) != null) {
+        return RouteImportAsked(RouteImportKind.MAPS_TEXT, rawText = text, id = id)
+      }
+      return null
+    }
+    if (action == "android.intent.action.VIEW" && !dataUriString.isNullOrBlank()) {
+      val trimmed = dataUriString.trim()
+      if (trimmed.startsWith("geo:", ignoreCase = true)) {
+        return RouteImportAsked(RouteImportKind.MAPS_OR_GEO_URI, uriString = trimmed, id = id)
+      }
+      val scheme = runCatching { URI(trimmed).scheme?.lowercase() }.getOrNull()
+      if (scheme == "https" && GoogleMapsResolver.isAllowedUrl(trimmed)) {
+        return RouteImportAsked(RouteImportKind.MAPS_OR_GEO_URI, uriString = trimmed, id = id)
+      }
+      if (scheme == "content" || scheme == "file") {
+        return RouteImportAsked(RouteImportKind.TRACE_URI, uriString = trimmed, id = id)
+      }
+    }
+    return null
+  }
+}

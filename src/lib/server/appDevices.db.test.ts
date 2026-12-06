@@ -446,7 +446,8 @@ describe('the way back of 009', () => {
 			values (gen_random_uuid(), ${uid}, 'France', 'country', 'FR', '{VIGILANCE}')`;
 		await registerAppDevice(sql, device([lorient]), 100);
 
-		// The rules of 011 to 013 and outbox of 018 hang on the devices: rolled back first, newest first.
+		// The rules of 011 to 013, outbox of 018, and routes of 020 hang on the devices: rolled back first, newest first.
+		await sql.unsafe(read('down', '020_routes.down.sql'));
 		await sql.unsafe(read('down', '018_notification_outbox.down.sql'));
 		await sql.unsafe(read('down', '013_gust_hail_alerts.down.sql'));
 		await sql.unsafe(read('down', '012_spot_alerts.down.sql'));
@@ -470,6 +471,7 @@ describe('the way back of 009', () => {
 		await sql.unsafe(read('012_spot_alerts.sql'));
 		await sql.unsafe(read('013_gust_hail_alerts.sql'));
 		await sql.unsafe(read('018_notification_outbox.sql'));
+		await sql.unsafe(read('020_routes.sql'));
 		expect(await sql`select 1 from information_schema.tables where table_name = 'app_devices'`).toHaveLength(
 			1
 		);

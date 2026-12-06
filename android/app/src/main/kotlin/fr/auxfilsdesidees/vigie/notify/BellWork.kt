@@ -16,6 +16,7 @@ import androidx.work.WorkerParameters
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.KeyValue
+import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import java.io.IOException
 import java.util.TimeZone
@@ -52,13 +53,32 @@ object PhoneBells {
   fun useLocalSite(context: Context, url: String?) = prefs(context).write(KEY_SITE, url.orEmpty())
 
   private fun sync(context: Context): BellSync =
-    BellSync(prefs(context), BellServer(siteUrl(context))) { VigieNotifications.token(context) }
+    BellSync(
+      prefs(context),
+      BellServer(siteUrl(context)),
+      hasSavedRoutes = { RouteStore(AppData.settings(context)).hasRoutes() },
+    ) { VigieNotifications.token(context) }
+
+  fun secret(context: Context): String? = prefs(context).read(BellSync.KEY_SECRET)?.takeIf { it.isNotEmpty() }
+
+  /**
+   * Provisions an anonymous `device_secret` (`POST /account/app/device` with `places = []`) before saving a route
+   * while signed out, and keeps the daily WorkManager alive to avoid 60-day inactivity purge.
+   */
+  suspend fun ensureRouteDevice(context: Context): String? {
+    if (!VigieNotifications.available(context)) return null
+    VigieNotifications.makeChannels(context)
+    val s = sync(context).ensureSecret(TimeZone.getDefault().id)
+    WorkManager.getInstance(context).enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, daily())
+    return s
+  }
 
   /** Tells the server the bells of now; a failure is tried again in the background ([retry], the page's call). */
   suspend fun run(context: Context, retry: Boolean = true): BellState {
     val choices = AppData.places(context).load()
+    val hasRoutes = RouteStore(AppData.settings(context)).hasRoutes()
     // The categories exist before the first message: Android files a message of an unknown category elsewhere.
-    if (choices.needsServer && VigieNotifications.available(context)) VigieNotifications.makeChannels(context)
+    if ((choices.needsServer || hasRoutes) && VigieNotifications.available(context)) VigieNotifications.makeChannels(context)
     val state =
       try {
         if (choices.needsServer && !VigieNotifications.available(context)) BellState.Failed(NO_FIREBASE)
@@ -76,7 +96,10 @@ object PhoneBells {
         // Rain alerts that did not go for a passing reason go again soon; a server that does not take them, tomorrow.
         if (retry && (state.rain as? RainSync.Failed)?.later == true) later(context)
       }
-      BellState.Off -> work.cancelUniqueWork(DAILY)
+      BellState.Off -> {
+        if (hasRoutes) work.enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, daily())
+        else work.cancelUniqueWork(DAILY)
+      }
     }
     return state
   }

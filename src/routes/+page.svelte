@@ -54,6 +54,8 @@
 	import { TravelFamily } from '#lib/families/travelFamily.svelte.js';
 	import TravelCard from '#lib/families/TravelCard.svelte';
 	import TravelPanel from '#lib/families/TravelPanel.svelte';
+	import { RouteFamily } from '#lib/families/routeFamily.svelte.js';
+	import RoutePanel from '#lib/families/RoutePanel.svelte';
 	import SpotBubble from '#lib/sea/SpotBubble.svelte';
 	import { seaText } from '#lib/sea/text.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
@@ -196,6 +198,7 @@
 	);
 	// The places followed in this browser, and those of the account signed in: cards, shortcuts to "near me".
 	let places = $state<(FollowedPlace | AccountPlace)[]>([]);
+	let signedIn = $state(false);
 
 	async function loadWorld() {
 		worldStatus = 'loading';
@@ -216,7 +219,9 @@
 		try {
 			const response = await fetch('/account/places.json');
 			if (!response.ok) return;
-			const account = ((await response.json()) as { places: AccountPlace[] }).places;
+			const body = (await response.json()) as { signedIn?: boolean; places: AccountPlace[] };
+			signedIn = Boolean(body.signedIn);
+			const account = body.places;
 			places = [...account, ...own.filter((p) => !account.some((a) => sameSpot(a, p)))];
 		} catch {
 			// The places of this browser are enough.
@@ -434,7 +439,8 @@
 	$effect(() => moment.setNow(towns.now));
 	$effect(() => () => moment.destroy());
 	// The ruler is under the map while a layer that follows it is on.
-	const rulerShown = $derived(towns.on || radar.open || rainField.on || flow.on || clouds.on);
+	let routeOn = $state(false);
+	const rulerShown = $derived(towns.on || radar.open || rainField.on || flow.on || clouds.on || routeOn);
 	$effect(() => {
 		const times = radar.times;
 		untrack(() => moment.offer('radar', times));
@@ -576,6 +582,7 @@
 		leaveSea();
 		leaveSky();
 		leaveTravel();
+		leaveRoute();
 		locate = 'idle';
 		selection = null;
 		layerFamily = null;
@@ -604,6 +611,7 @@
 		leaveSea();
 		leaveSky();
 		leaveTravel();
+		leaveRoute();
 		selection = null;
 		layerFamily = null;
 		if (!navigator.geolocation) {
@@ -637,6 +645,7 @@
 		hereOn = false;
 		leaveSea();
 		leaveTravel();
+		leaveRoute();
 		selection = null;
 		layerFamily = null;
 		townPicked = null;
@@ -668,6 +677,7 @@
 		hereOn = false;
 		leaveSea();
 		leaveSky();
+		leaveRoute();
 		selection = null;
 		layerFamily = null;
 		townPicked = null;
@@ -679,6 +689,65 @@
 		travelOn = false;
 		trips.picked = null;
 	}
+
+	// --- route weather: A->B (up to 7 waypoints), GPX/KML/GeoJSON, Google Maps link, 30-min window, saved routes ---
+	const route = new RouteFamily();
+	$effect(() => {
+		route.nowUtc = towns.now;
+	});
+	function pickRoute() {
+		if (routeOn) {
+			leaveRoute();
+			return;
+		}
+		routeOn = true;
+		hereOn = false;
+		leaveSea();
+		leaveSky();
+		leaveTravel();
+		selection = null;
+		layerFamily = null;
+		townPicked = null;
+		if (signedIn && route.savedRoutesMeta.status === 'idle') {
+			void route.loadSavedRoutes();
+		}
+		showRail();
+	}
+	function leaveRoute() {
+		routeOn = false;
+		route.pickWaypointIndex = null;
+	}
+	function showRouteAtTime(t: number) {
+		if (t >= moment.now - 300 && t <= moment.now + 48 * 3600) {
+			moment.pause();
+			moment.selectTime(t);
+		}
+	}
+	function ensureHerePosition(): Promise<Place | null> {
+		if (herePlace) return Promise.resolve(herePlace);
+		if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null);
+		return new Promise((resolve) => {
+			navigator.geolocation.getCurrentPosition(
+				(pos) => {
+					const at: Place = { lat: round3(pos.coords.latitude), lon: round3(pos.coords.longitude) };
+					herePlace = at;
+					hereName = null;
+					resolve(at);
+				},
+				() => resolve(null),
+				{ enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 }
+			);
+		});
+	}
+	let lastFittedPlan: unknown = null;
+	$effect(() => {
+		const p = route.plan;
+		const f = route.routeFrame;
+		if (routeOn && p && f && p !== lastFittedPlan && mapView?.made()) {
+			lastFittedPlan = p;
+			mapView.show(f, 12);
+		}
+	});
 
 	// --- the sea: "should you go?" in the side panel, the pins of the spots on the map and the card of a spot over it ----------
 	// Ranked around the place of "here" when there is one; the verdicts are read when the family is first chosen.
@@ -724,6 +793,7 @@
 		hereOn = false;
 		leaveSky();
 		leaveTravel();
+		leaveRoute();
 		selection = null;
 		layerFamily = null;
 		townPicked = null;
@@ -854,6 +924,16 @@
 			on: travelOn,
 			current: travelOn,
 			onpick: pickTravel
+		},
+		{
+			id: 'route',
+			icon: 'route',
+			label: tr('frame.family.route'),
+			count: 0,
+			countSaid: '',
+			on: routeOn,
+			current: routeOn,
+			onpick: pickRoute
 		},
 		layerFamilyOf('map')
 	]);
@@ -1089,6 +1169,13 @@
 
 	// --- selection and detail ---------------------------------------------------------------------------
 	function onMapSelect(s: Selection) {
+		if (s.kind === 'route-stop') {
+			route.selectedSampleIndex = s.index;
+			const ws = route.displayedSamples[s.index];
+			if (ws) showRouteAtTime(ws.t);
+			showRail();
+			return;
+		}
 		if (travelOn && s.kind === 'zone') {
 			trips.picked = s.key;
 			townPicked = null;
@@ -1368,7 +1455,7 @@
 	</li>
 {/snippet}
 
-<div class="app">
+<div class="app" class:route-active={routeOn}>
 	<section class="briefing" aria-labelledby="home-title">
 		<div class="brief-title">
 			<h1 id="home-title">{tr('home.localTitle')}</h1>
@@ -1472,6 +1559,21 @@
 		{:else if travelOn}
 			<section class="block">
 				<TravelPanel {lang} {trips} />
+			</section>
+		{:else if routeOn}
+			<section class="block">
+				<RoutePanel
+					{lang}
+					{route}
+					accounts={data.accounts}
+					{signedIn}
+					here={herePlace}
+					now={moment.now}
+					onensurehere={ensureHerePosition}
+					onshowtime={showRouteAtTime}
+					onfit={() => route.routeFrame && mapView?.show(route.routeFrame, 12)}
+					onclose={leaveRoute}
+				/>
 			</section>
 		{:else if seaOn}
 			<section class="block">
@@ -1751,6 +1853,14 @@
 			{#if ign.on}<p class="credit">{tr('relief.credit')}</p>{/if}
 			{#if ign.photo}<p class="credit">{tr('photo.credit')}</p>{/if}
 			{#if ign.details}<p class="credit">{tr('details.credit')}</p>{/if}
+			{#if routeOn && route.plan?.attribution}
+				<p class="credit">{route.plan.attribution}</p>
+			{/if}
+			{#if routeOn && route.weather}
+				{#each route.weather.attributions as c (c)}
+					<p class="credit">{creditText(lang, c)}</p>
+				{/each}
+			{/if}
 			<p class="credit">{tr('site.personal')} <a href="/about">{tr('nav.about')}</a></p>
 			<p class="credit">{tr('site.app')} <a href="/testers">{tr('site.appLink')}</a></p>
 		</section>
@@ -1803,7 +1913,15 @@
 					ontownhover={onTownHover}
 					ontownpick={onTownPick}
 					place={hereOn ? hereState.mapPlace : null}
-					onpick={skyOn ? skyAt : hereOn && !herePlace ? (at) => setHere(at, null) : undefined}
+					routeLine={routeOn ? route.routeLine : null}
+					routeStops={routeOn ? route.routeStops : null}
+					onpick={routeOn && route.pickWaypointIndex !== null
+						? (at) => route.pickWaypointOnMap(at)
+						: skyOn
+							? skyAt
+							: hereOn && !herePlace
+								? (at) => setHere(at, null)
+								: undefined}
 					globe
 					onselect={onMapSelect}
 					onmove={(v, z) => {
@@ -2538,6 +2656,27 @@
 		}
 		.brief-title p {
 			display: none;
+		}
+		.app.route-active .briefing {
+			display: none;
+		}
+		.app.route-active .rail {
+			z-index: 3;
+			margin-top: -16px;
+			padding-top: 22px;
+			border-radius: 18px 18px 0 0;
+			box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.14);
+		}
+		.app.route-active .rail::before {
+			content: '';
+			position: absolute;
+			top: 8px;
+			left: 50%;
+			width: 40px;
+			height: 4px;
+			margin-left: -20px;
+			border-radius: 2px;
+			background: var(--line);
 		}
 		.mapwrap {
 			--map-lip: 16px;
