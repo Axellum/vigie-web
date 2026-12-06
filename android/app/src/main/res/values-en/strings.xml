@@ -426,6 +426,7 @@
     <string name="route_err_plan">Could not calculate this route.</string>
     <string name="route_err_weather">Route weather is unavailable right now.</string>
     <string name="route_disclaimer">Calculated by Vigie from model forecasts — does not replace official warnings.</string>
+    <string name="route_credits_toggle">Sources and credits</string>
     <string name="route_credits_combined">Routing: IGN BD TOPO® / OpenStreetMap ODbL / Valhalla / BRouter · Weather: %1$s</string>
     <string name="route_summary_dist_dur">%1$s · %2$s</string>
     <string name="route_summary_elev"> · +%1$d m / -%2$d m</string>

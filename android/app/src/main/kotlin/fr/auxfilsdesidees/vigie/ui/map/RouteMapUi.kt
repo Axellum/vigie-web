@@ -502,6 +502,7 @@ internal fun RouteBottomSummary(
   val scope = rememberCoroutineScope()
   val shape = RoundedCornerShape(18.dp)
   var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+  var showCredits by rememberSaveable { mutableStateOf(false) }
 
   Column(
     modifier
@@ -597,15 +598,26 @@ internal fun RouteBottomSummary(
       }
     }
 
-    // Mandatory Vigie calculated-forecast disclaimer + combined attributions
+    // Mandatory Vigie calculated-forecast disclaimer (always visible) + collapsible source credits
     Text(stringResource(R.string.route_disclaimer), color = VigieColors.Text3, fontSize = 11.sp, lineHeight = 14.sp)
     val weatherCredit = route.weather?.attribution?.takeIf { it.isNotBlank() } ?: "Météo-France / Open-Meteo"
     Text(
-      stringResource(R.string.route_credits_combined, weatherCredit),
-      color = VigieColors.Text3,
-      fontSize = 10.5.sp,
-      lineHeight = 13.sp,
+      text = "${stringResource(R.string.route_credits_toggle)} ${if (showCredits) "▾" else "▸"}",
+      color = VigieColors.Text2,
+      fontSize = 11.sp,
+      fontWeight = FontWeight.Medium,
+      modifier = Modifier.clickable { showCredits = !showCredits }.padding(vertical = 2.dp),
     )
+    if (showCredits) {
+      Box(Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState())) {
+        Text(
+          stringResource(R.string.route_credits_combined, weatherCredit),
+          color = VigieColors.Text3,
+          fontSize = 10.5.sp,
+          lineHeight = 13.sp,
+        )
+      }
+    }
   }
 
   if (showSaveDialog) {
@@ -1057,4 +1069,36 @@ private fun computeGainLoss(points: List<fr.auxfilsdesidees.vigie.data.RoutePoin
     prevEle = e
   }
   return if (!hasEle) null else gain.roundToInt() to loss.roundToInt()
+}
+
+internal data class RouteCameraPadding(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+/**
+ * Computes asymmetric pixel padding for `CameraUpdateFactory.newLatLngBounds` so a fitted route stays
+ * visible between the top route header and bottom summary sheet without collapsing the viewport on short screens.
+ */
+internal fun computeRouteCameraPadding(
+  mapWidthPx: Int,
+  mapHeightPx: Int,
+  topOverlayPx: Int,
+  bottomOverlayPx: Int,
+  sideMarginPx: Int,
+  verticalGapPx: Int,
+): RouteCameraPadding {
+  val safeW = mapWidthPx.coerceAtLeast(1)
+  val safeH = mapHeightPx.coerceAtLeast(1)
+  val maxSide = (safeW * 0.25f).toInt().coerceAtLeast(0)
+  val side = sideMarginPx.coerceIn(0, maxSide)
+  val desiredTop = topOverlayPx.coerceAtLeast(0) + verticalGapPx.coerceAtLeast(0)
+  val desiredBottom = bottomOverlayPx.coerceAtLeast(0) + verticalGapPx.coerceAtLeast(0)
+  val maxVertical = (safeH * 0.72f).toInt().coerceAtLeast(0)
+  val totalVertical = desiredTop + desiredBottom
+  val (top, bottom) =
+    if (totalVertical <= maxVertical || totalVertical == 0) {
+      desiredTop to desiredBottom
+    } else {
+      val scale = maxVertical.toFloat() / totalVertical.toFloat()
+      (desiredTop * scale).toInt() to (desiredBottom * scale).toInt()
+    }
+  return RouteCameraPadding(left = side, top = top, right = side, bottom = bottom)
 }

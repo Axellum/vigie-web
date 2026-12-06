@@ -1,0 +1,1 @@
+- Android route map: collapse source attributions behind a toggle by default (keeping the legal disclaimer always visible) and frame calculated routes between the top route header and bottom summary sheet using measured overlay padding.
