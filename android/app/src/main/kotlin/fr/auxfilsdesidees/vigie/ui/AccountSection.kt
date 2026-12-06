@@ -55,6 +55,7 @@ internal fun AccountSection(
   onCancelEmailStep: () -> Unit,
   onAddPasskey: (Context) -> Unit,
   onRedeemCode: (String) -> Unit,
+  onSyncPlaces: () -> Unit,
   onTestPush: () -> Unit,
   onSignOut: () -> Unit,
 ) {
@@ -77,6 +78,7 @@ internal fun AccountSection(
         context = context,
         onAddPasskey = onAddPasskey,
         onRedeemCode = onRedeemCode,
+        onSyncPlaces = onSyncPlaces,
         onTestPush = onTestPush,
         onSignOut = onSignOut,
       )
@@ -176,6 +178,7 @@ private fun SignedInContent(
   context: Context,
   onAddPasskey: (Context) -> Unit,
   onRedeemCode: (String) -> Unit,
+  onSyncPlaces: () -> Unit,
   onTestPush: () -> Unit,
   onSignOut: () -> Unit,
 ) {
@@ -232,6 +235,20 @@ private fun SignedInContent(
         )
       }
     }
+
+    if (account.places.isEmpty()) {
+      Line(stringResource(R.string.account_places_empty), VigieColors.Text2)
+    } else {
+      Line(
+        pluralStringResource(R.plurals.account_places_synced, account.places.size, account.places.size),
+        VigieColors.Text2,
+      )
+    }
+    GhostButton(
+      label = stringResource(R.string.account_places_sync_now),
+      enabled = !ui.busy,
+      onClick = onSyncPlaces,
+    )
 
     if (account.zones.isEmpty()) {
       Line(stringResource(R.string.account_no_zone), VigieColors.Text2)
@@ -355,6 +372,8 @@ private fun Notes(ui: AccountUi) {
     AccountNote.TEST_SENT -> Line(stringResource(R.string.notify_test_sent), VigieColors.Good)
     AccountNote.TEST_NONE -> Line(stringResource(R.string.notify_test_none), VigieColors.Warning)
     AccountNote.CREDENTIAL_UNAVAILABLE -> Line(stringResource(R.string.account_note_credential_unavailable), VigieColors.Text2)
+    AccountNote.PLACES_SYNCED -> Line(stringResource(R.string.account_note_places_synced), VigieColors.Good)
+    AccountNote.PLACES_LIMIT_REACHED -> Line(stringResource(R.string.account_note_places_limit), VigieColors.Warning)
     null -> Unit
   }
   ui.error?.let { Line(it, VigieColors.Warning) }

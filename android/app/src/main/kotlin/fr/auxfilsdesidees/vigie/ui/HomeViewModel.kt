@@ -23,6 +23,8 @@ import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.Travel
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.AlertList
+import fr.auxfilsdesidees.vigie.notify.AccountPlace
+import fr.auxfilsdesidees.vigie.notify.AccountPlacesMerger
 import fr.auxfilsdesidees.vigie.notify.BellState
 import fr.auxfilsdesidees.vigie.notify.Bells
 import fr.auxfilsdesidees.vigie.notify.RainSync
@@ -362,6 +364,19 @@ class HomeViewModel(
     save(next)
     next.currentPlace?.let(::load)
     return true
+  }
+
+  /** Merges places synced from the Vigie account into local choices without overwriting « Ici » or local alerts. */
+  fun mergeAccountPlaces(remote: List<AccountPlace>) {
+    if (remote.isEmpty()) return
+    val before = _app.value.choices
+    val catalogue = (_catalogue.value as? CatalogueState.Ready)?.spots
+    val merged = AccountPlacesMerger.mergeIntoChoices(before, remote, catalogue)
+    if (merged == before) return
+    save(merged)
+    merged.places.forEach { f ->
+      if (f.key !in _app.value.states) load(f)
+    }
   }
 
   // ------------------------------------------------------------------------------------------- the place « Ici »

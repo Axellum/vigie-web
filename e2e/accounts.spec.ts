@@ -2142,6 +2142,42 @@ test('the Android app signs in to an account, redeems a gift code, syncs FCM, an
 	const sessionsSection = page.locator('#sessions');
 	await expect(sessionsSection).toContainText('Appli Android');
 	await expect(sessionsSection).toContainText('Pixel 6 Pro');
+
+	// Shared places (Lot 5): Android app merges its local places into the account, they appear on /me/places,
+	// and deleting one from the app removes it from the account too.
+	const mergedRes = await request.post('/account/app/places', {
+		data: {
+			places: [
+				{ name: 'Brest', lat: 48.39, lon: -4.486, radiusKm: 25 },
+				{ name: 'Brest doublon', lat: 48.391, lon: -4.487, radiusKm: 25 },
+				{ name: 'Biarritz', lat: 43.483, lon: -1.558, radiusKm: 25 }
+			]
+		},
+		headers: auth
+	});
+	expect(mergedRes.status()).toBe(200);
+	const mergedBody = (await mergedRes.json()) as {
+		added: number;
+		skippedFull: number;
+		places: { id: string; name: string }[];
+	};
+	expect(mergedBody.added).toBe(2);
+	expect(mergedBody.skippedFull).toBe(0);
+	expect(mergedBody.places.map((p) => p.name)).toEqual(['Brest', 'Biarritz']);
+
+	await page.goto('/me/places');
+	await expect(page.getByText('Brest')).toBeVisible();
+	await expect(page.getByText('Biarritz')).toBeVisible();
+
+	const delPlace = await request.delete('/account/app/places', {
+		data: { lat: 43.483, lon: -1.558 },
+		headers: auth
+	});
+	expect(delPlace.status()).toBe(200);
+	const afterDel = (await delPlace.json()) as { places: { name: string }[] };
+	expect(afterDel.places.map((p) => p.name)).toEqual(['Brest']);
+
+	await page.goto('/account');
 	await sessionsSection.getByRole('button', { name: 'Déconnecter', exact: true }).click();
 	await expect(sessionsSection.getByText('Appareil déconnecté.')).toBeVisible();
 

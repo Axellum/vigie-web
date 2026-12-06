@@ -1,0 +1,1 @@
+- Shared account places (Lot 5): Android app and website share the same saved places (first sign-in merge, incremental add/remove sync via `/account/app/places`, and place limits read from subscription entitlements).

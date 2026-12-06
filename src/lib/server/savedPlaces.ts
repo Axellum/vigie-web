@@ -4,7 +4,21 @@ import { randomUUID } from 'node:crypto';
 import { ALERT_DEFAULTS, MAX_PLACES, type PlaceKind, type SavedPlaceInput } from '#lib/myPlaces.js';
 import type { Profile } from '#lib/profiles.js';
 import type { Query, Sql } from './db';
+import type { Entitlement } from './subscriptions';
 import { addZone, removeZone } from './zones';
+
+/** Effective places ceiling for an account: respects the plan's limit when `enforced`, capped by `MAX_PLACES`. */
+export function effectivePlacesLimit(ent: Entitlement): number {
+	if (!ent.enforced || ent.limits.places === undefined) return MAX_PLACES;
+	return Math.max(0, Math.min(MAX_PLACES, ent.limits.places));
+}
+
+/** Distance tolerance (~500 m) to treat two saved points as the same place when merging app & web lists. */
+const SAME_POINT_DEG = 0.005;
+
+function samePoint(a: { lat: number; lon: number }, b: { lat: number; lon: number }): boolean {
+	return Math.abs(a.lat - b.lat) <= SAME_POINT_DEG && Math.abs(a.lon - b.lon) <= SAME_POINT_DEG;
+}
 
 export interface SavedPlace {
 	id: string;
@@ -65,9 +79,15 @@ export async function listPlaces(sql: Sql, userId: string): Promise<SavedPlace[]
 	return rows.map(fromRow);
 }
 
-/** Adds a place at the end of the list. At most `MAX_PLACES` places besides the home. */
-export async function addPlace(sql: Sql, userId: string, place: SavedPlaceInput): Promise<string> {
+/** Adds a place at the end of the list. At most `limit` places (default `MAX_PLACES`) besides the home. */
+export async function addPlace(
+	sql: Sql,
+	userId: string,
+	place: SavedPlaceInput,
+	limit: number = MAX_PLACES
+): Promise<string> {
 	const id = randomUUID();
+	const cap = Math.max(0, Math.min(MAX_PLACES, limit));
 	await sql.begin(async (tx) => {
 		// One writer at a time per account, so that two requests cannot both pass the limit.
 		await tx.unsafe('select pg_advisory_xact_lock(hashtextextended($1, 6))', [userId]);
@@ -76,7 +96,7 @@ export async function addPlace(sql: Sql, userId: string, place: SavedPlaceInput)
 			from places where user_id = $1 and kind = 'place'`,
 			[userId]
 		);
-		if (n >= MAX_PLACES) throw new PlaceError('full');
+		if (n >= cap) throw new PlaceError('full');
 		await tx.unsafe(
 			`insert into places (id, user_id, name, kind, lat, lon, radius_km, profile, position)
 			values ($1, $2, $3, 'place', $4, $5, $6, $7, $8)`,
@@ -84,6 +104,58 @@ export async function addPlace(sql: Sql, userId: string, place: SavedPlaceInput)
 		);
 	});
 	return id;
+}
+
+/**
+ * Merges incoming places (e.g. from the Android app on first sign-in) into the account's places without duplicating
+ * points already kept (~500 m tolerance), stopping cleanly at `limit`.
+ */
+export async function mergePlaces(
+	sql: Sql,
+	userId: string,
+	incoming: readonly SavedPlaceInput[],
+	limit: number = MAX_PLACES
+): Promise<{ added: number; skippedFull: number; places: SavedPlace[] }> {
+	const cap = Math.max(0, Math.min(MAX_PLACES, limit));
+	let added = 0;
+	let skippedFull = 0;
+	await sql.begin(async (tx) => {
+		await tx.unsafe('select pg_advisory_xact_lock(hashtextextended($1, 6))', [userId]);
+		const existing = await tx.unsafe<{ kind: PlaceKind; lat: number; lon: number; position: number }[]>(
+			`select kind, lat, lon, position from places where user_id = $1`,
+			[userId]
+		);
+		let placeCount = existing.filter((r) => r.kind === 'place').length;
+		let nextPos = existing.reduce((m, r) => Math.max(m, r.position), 0) + 1;
+		const points = existing.map((r) => ({ lat: r.lat, lon: r.lon }));
+
+		for (const item of incoming) {
+			if (points.some((p) => samePoint(p, item))) continue;
+			if (placeCount >= cap) {
+				skippedFull++;
+				continue;
+			}
+			await tx.unsafe(
+				`insert into places (id, user_id, name, kind, lat, lon, radius_km, profile, position)
+				values ($1, $2, $3, 'place', $4, $5, $6, $7, $8)`,
+				[randomUUID(), userId, item.name, item.lat, item.lon, item.radiusKm, item.profile, nextPos]
+			);
+			points.push({ lat: item.lat, lon: item.lon });
+			placeCount++;
+			nextPos++;
+			added++;
+		}
+	});
+	return { added, skippedFull, places: await listPlaces(sql, userId) };
+}
+
+/** Removes the first place matching `lat`/`lon` within ~500 m (when the app deletes a place without its server id). */
+export async function removePlaceAt(sql: Sql, userId: string, lat: number, lon: number): Promise<boolean> {
+	const places = await listPlaces(sql, userId);
+	const match = places.find((p) => samePoint(p, { lat, lon }));
+	if (!match) return false;
+	await removePlace(sql, userId, match.id);
+	return true;
 }
 
 /** Changes what the person typed about a place (its name, point, radius, profile); not its kind. The database

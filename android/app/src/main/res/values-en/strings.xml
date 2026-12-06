@@ -196,6 +196,12 @@
     <string name="account_sub_have_code">I have a gift code</string>
     <string name="account_sub_code_label">Gift code</string>
     <string name="account_sub_code_submit">Redeem</string>
+    <plurals name="account_places_synced">
+        <item quantity="one">1 place shared with your account (website and app).</item>
+        <item quantity="other">%1$d places shared with your account (website and app).</item>
+    </plurals>
+    <string name="account_places_empty">No places saved in your account yet: sync this phone\'s places.</string>
+    <string name="account_places_sync_now">Sync my places</string>
     <plurals name="account_zones">
         <item quantity="one">This phone follows your account\'s zone:</item>
         <item quantity="other">This phone follows your account\'s %1$d zones:</item>
@@ -211,6 +217,8 @@
     <string name="account_note_passkey_added">Passkey saved on this phone.</string>
     <string name="account_note_code_redeemed">Code activated on your subscription.</string>
     <string name="account_note_credential_unavailable">No Google account or passkey available here: use an e-mail code.</string>
+    <string name="account_note_places_synced">Places synced with your Vigie account.</string>
+    <string name="account_note_places_limit">Account places limit reached: extra places stay on this phone only.</string>
     <string name="account_err_address">This e-mail address looks incomplete.</string>
     <string name="account_err_slow">Too many attempts: try again later.</string>
     <string name="account_err_busy">Too many e-mails sent today: try again tomorrow or use Google.</string>

@@ -5,6 +5,7 @@ import { appSessionUser, type User } from './accounts';
 import { bearer } from './appDevices';
 import { accountsEnabled, db, type Sql } from './db';
 import { AddressLimits } from './signup';
+import { effectivePlacesLimit, listPlaces, type SavedPlace } from './savedPlaces';
 import { planLimitsEnforced } from './subscriptionEnv';
 import { entitlement } from './subscriptions';
 import { listZones } from './zones';
@@ -33,11 +34,35 @@ export async function requireAppSession(request: Request): Promise<{ sql: Sql; u
 	return { sql, user, token };
 }
 
+export interface AppPlaceItem {
+	id: string;
+	name: string;
+	kind: 'place' | 'home';
+	lat: number;
+	lon: number;
+	radiusKm: number;
+	profile: string | null;
+}
+
+export function appPlaceOf(p: SavedPlace): AppPlaceItem {
+	return {
+		id: p.id,
+		name: p.name,
+		kind: p.kind,
+		lat: p.lat,
+		lon: p.lon,
+		radiusKm: p.radiusKm,
+		profile: p.profile
+	};
+}
+
 export interface AppAccountSnapshot {
 	name: string;
 	email: string | null;
 	quietHours: boolean;
 	zones: { name: string; minLevel: string }[];
+	places: AppPlaceItem[];
+	maxPlaces: number;
 	subscription: {
 		plan: string;
 		enforced: boolean;
@@ -54,10 +79,11 @@ export interface AppAccountSnapshot {
 
 /** Everything the Android app shows for a signed-in account (cached locally for offline display). */
 export async function appAccountSnapshot(sql: Sql, userId: string): Promise<AppAccountSnapshot> {
-	const [[row], zones, ent, [pk]] = await Promise.all([
+	const [[row], zones, places, ent, [pk]] = await Promise.all([
 		sql<{ name: string; email: string | null; quiet_hours: boolean }[]>`
 			select name, email, quiet_hours from users where id = ${userId}`,
 		listZones(sql, userId),
+		listPlaces(sql, userId),
 		entitlement(sql, userId, planLimitsEnforced()),
 		sql<{ count: string }[]>`select count(*)::text as count from passkeys where user_id = ${userId}`
 	]);
@@ -67,6 +93,8 @@ export async function appAccountSnapshot(sql: Sql, userId: string): Promise<AppA
 		email: row.email,
 		quietHours: row.quiet_hours,
 		zones: zones.map((z) => ({ name: z.name, minLevel: z.minLevel })),
+		places: places.map(appPlaceOf),
+		maxPlaces: effectivePlacesLimit(ent),
 		subscription: {
 			plan: ent.plan,
 			enforced: ent.enforced,

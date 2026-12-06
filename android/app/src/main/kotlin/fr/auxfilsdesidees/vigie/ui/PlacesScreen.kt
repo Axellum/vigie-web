@@ -124,10 +124,15 @@ internal fun SettingsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? =
     }
   }
 
-  // Vigie account: available even without Firebase notifications; syncs FCM token when notifications are allowed.
+  // Vigie account: available even without Firebase notifications; syncs FCM token and account places when signed in.
   val account: AccountViewModel = viewModel {
-    val app = context.applicationContext
-    AccountViewModel(PhoneAccount.session(app)) { err -> PhoneAccount.describe(app, err) }
+    val appCtx = context.applicationContext
+    AccountViewModel(
+      session = PhoneAccount.session(appCtx),
+      describe = { err -> PhoneAccount.describe(appCtx, err) },
+      localPlaces = { viewModel.app.value.choices.places },
+      onRemotePlaces = viewModel::mergeAccountPlaces,
+    )
   }
   val accountUi by account.ui.collectAsStateWithLifecycle()
   LaunchedEffect(account) { account.open() }
@@ -157,7 +162,12 @@ internal fun SettingsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? =
           }
           if (canNotify) BellPill(f.bell, f.place.label) { bellFor = i }
           if (choices.places.size > 1) {
-            IconButton(onClick = { viewModel.removePlace(i) }) {
+            IconButton(
+              onClick = {
+                viewModel.removePlace(i)
+                account.syncPlaceRemoved(f.place)
+              },
+            ) {
               Icon(painterResource(R.drawable.ic_close), stringResource(R.string.place_remove, f.place.label), tint = VigieColors.Text3)
             }
           }
@@ -175,6 +185,7 @@ internal fun SettingsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? =
             if (skiAreaId != null) emptyList()
             else (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.suggested(it, place.lat, place.lon) }.orEmpty()
           if (viewModel.addPlace(place, spots)) {
+            account.syncPlaceAdded(place)
             if (skiAreaId != null) {
               nearby?.keep(skiAreaId)
               nearby?.askArea(skiAreaId)
@@ -213,6 +224,7 @@ internal fun SettingsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? =
       onCancelEmailStep = account::cancelEmailStep,
       onAddPasskey = account::addPasskey,
       onRedeemCode = account::redeemCode,
+      onSyncPlaces = account::syncPlacesNow,
       onTestPush = account::testPush,
       onSignOut = account::signOut,
     )
