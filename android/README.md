@@ -6,7 +6,10 @@ it (Mer), or, where no spot is followed, the beaches around it (Plages) or its s
 The user chooses the places and their spots; two home screen widgets show one of them. It is not on any store.
 
 - Kotlin and Jetpack Compose, one module (`app`), package `fr.auxfilsdesidees.vigie`.
-- Minimum Android 7.0 (API 24), compiled and targeted for Android 17 (API 37).
+- Minimum Android 7.0 (API 24), compiled and targeted for Android 17 (API 37). OpenGL ES 3.0 required (the map;
+  without it MapLibre stops the app), so Google Play offers it only to the phones that have it. The app trusts
+  Let's Encrypt's roots ISRG Root X1 and X2 (`res/raw/`, `res/xml/network_security_config.xml`) beside the phone's:
+  the site's certificate comes from Let's Encrypt, and Android 7.0 does not carry ISRG Root X1.
 - Data: `GET /v1/point`, `GET /v1/vigilances?lat&lon&lang=fr,en`, `GET /v1/activities/overview` and
   `GET /v1/activities/{spot}?days=3` (the first spot) of `https://vigie.auxfilsdesidees.fr`; for the beach shown on the
   Mer tab, `GET /v1/surf/spots/{spot}?days=2`, `GET /v1/activities/{spot}`, and at its point `GET /v1/point` (the water,
