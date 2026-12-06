@@ -18,6 +18,7 @@ import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.BundledMap
 import fr.auxfilsdesidees.vigie.data.Hello
 import fr.auxfilsdesidees.vigie.data.MapWarm
+import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.Bells
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
@@ -156,7 +157,27 @@ class MainActivity : ComponentActivity() {
    */
   private fun asked(intent: Intent?): Asked? {
     intent ?: return null
-    intent.getStringExtra(EXTRA_PLACE)?.let { return Asked(it, fromNotification = false, id = nextAskedId.getAndIncrement()) }
+    val widgetDest = intent.getStringExtra(EXTRA_WIDGET_DEST)
+    val widgetPlace = intent.getStringExtra(EXTRA_PLACE)
+    if (widgetDest != null || widgetPlace != null) {
+      val routeId = intent.getStringExtra(EXTRA_ROUTE_ID)?.takeIf { it.isNotBlank() }
+      val routeDir = intent.getStringExtra(EXTRA_ROUTE_DIRECTION)?.let(RouteDirection::of)
+      return Asked(
+        key = widgetPlace,
+        warnings = widgetDest == DEST_WARNINGS,
+        rain = widgetDest == DEST_RAIN,
+        hours = widgetDest == DEST_HOURS,
+        beaches = widgetDest == DEST_BEACHES,
+        mountain = widgetDest == DEST_MOUNTAIN,
+        map = widgetDest == DEST_MAP,
+        route = widgetDest == DEST_ROUTES,
+        routeId = routeId,
+        routeDirection = routeDir,
+        alerts = widgetDest == DEST_ALERTS,
+        fromNotification = false,
+        id = nextAskedId.getAndIncrement(),
+      )
+    }
     val kind = intent.getStringExtra(VigieNotifications.EXTRA_KIND)
     val target = intent.getStringExtra(VigieNotifications.EXTRA_TARGET)
     if (target != null && (kind == Bells.ACTIVITY_SLOT || kind == Bells.FRESH_SNOW)) {
@@ -203,6 +224,21 @@ class MainActivity : ComponentActivity() {
 
     /** The key of a followed place ([fr.auxfilsdesidees.vigie.data.FollowedPlace.key]) to show at once. */
     const val EXTRA_PLACE = "vigie_place"
+
+    /** Optional widget deep-link destination inside Vigie (rain, warnings, hours, beaches, mountain, routes, map, alerts). */
+    const val EXTRA_WIDGET_DEST = "vigie_widget_dest"
+    const val EXTRA_ROUTE_ID = "vigie_widget_route_id"
+    const val EXTRA_ROUTE_DIRECTION = "vigie_widget_route_direction"
+
+    const val DEST_RAIN = "rain"
+    const val DEST_WARNINGS = "warnings"
+    const val DEST_HOURS = "hours"
+    const val DEST_BEACHES = "beaches"
+    const val DEST_MOUNTAIN = "mountain"
+    const val DEST_ROUTES = "routes"
+    const val DEST_MAP = "map"
+    const val DEST_ALERTS = "alerts"
+
     private val LOOPBACK = Regex("""http://(127\.0\.0\.1|localhost):\d{2,5}""")
   }
 }

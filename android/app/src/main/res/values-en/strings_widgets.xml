@@ -5,4 +5,48 @@
     <string name="widget_forecast_days">Day by day</string>
     <string name="widget_forecast_hint">When large enough, \"my place\" shows the full home page of the card, hours and days; \"timeline\", when tall enough, shows hours then days.</string>
     <string name="widget_frise_about">Hourly rain in twelve steps, then the next hours or next days for a followed place; when tall enough, hours and days.</string>
+
+    <!-- New pro widgets: Clock & Flash (4x2) and Express Line (4x1). -->
+    <string name="widget_clock_label">Vigie · Clock &amp; Flash</string>
+    <string name="widget_clock_about">Replaces the home-screen clock: native time and date, weather, hourly rain, warnings, trips, and quick shortcuts.</string>
+    <string name="widget_express_label">Vigie · Express Line</string>
+    <string name="widget_express_about">Clean single-row bar with optional clock, weather, priority rain or warning status, and switchable pages.</string>
+
+    <!-- Switchable widget page names. -->
+    <string name="widget_page_flash">Flash · rain &amp; alerts</string>
+    <string name="widget_page_hours">Next hours</string>
+    <string name="widget_page_days">Next days</string>
+    <string name="widget_forecast_empty">Forecast unavailable</string>
+
+    <!-- Quick shortcuts. -->
+    <string name="widget_shortcut_beaches">Beaches</string>
+    <string name="widget_shortcut_mountain">Mountain</string>
+    <string name="widget_shortcut_routes">Routes</string>
+    <string name="widget_shortcut_map">Map</string>
+    <string name="widget_shortcut_alerts">Alerts</string>
+
+    <!-- Live widget configurator. -->
+    <string name="widget_config_title">Configure widget</string>
+    <string name="widget_config_preview">Wallpaper preview</string>
+    <string name="widget_config_wp_dark">Dark wall</string>
+    <string name="widget_config_wp_light">Light wall</string>
+    <string name="widget_config_style">Visual style</string>
+    <string name="widget_style_glass_dark">Dark glass</string>
+    <string name="widget_style_transparent">Transparent</string>
+    <string name="widget_style_glass_light">Light glass</string>
+    <string name="widget_style_sky">Vigie sky</string>
+    <string name="widget_style_system">System</string>
+    <string name="widget_config_opacity">Background opacity</string>
+    <string name="widget_config_clock">Show clock and date</string>
+    <string name="widget_config_clock_hint">Tapping the clock opens your phone\'s Clock app; tapping weather opens Vigie.</string>
+    <string name="widget_config_shortcuts">Quick shortcuts</string>
+    <string name="widget_config_shortcuts_auto">Automatic (by place)</string>
+    <string name="widget_config_shortcuts_custom">Custom</string>
+    <string name="widget_config_place">Followed place</string>
+    <string name="widget_config_apply">Save widget</string>
+    <string name="widget_preview_date_short">Sun 6</string>
+    <string name="widget_preview_date_long">Sun, Dec 6</string>
+    <string name="widget_preview_rain">Rain in 15 min · moderate</string>
+    <string name="widget_preview_no_warning">No warning</string>
+    <string name="widget_preview_feels">feels like 11° · 18 km/h W</string>
 </resources>

@@ -43,7 +43,8 @@ class FriseWidget : GlanceAppWidget() {
       val stamp = prefs[PlaceWidget.STAMP] ?: 0L
       LaunchedEffect(key, stamp) { if (content.key != key || content.stamp != stamp) content = PlaceWidget.load(context, prefs) }
       val forecast = BoardWidget.forecast(prefs[PlaceWidget.FORECAST])
-      Frame(content, appWidgetId) { WidgetReady(it, forecast, card = false) }
+      val appearance = WidgetPrefs.appearance(prefs)
+      Frame(content, appWidgetId, appearance) { ready, colors -> WidgetReady(ready, forecast, card = false, colors = colors) }
     }
   }
 
@@ -53,6 +54,10 @@ class FriseWidget : GlanceAppWidget() {
   override suspend fun providePreview(context: Context, widgetCategory: Int) {
     val now = System.currentTimeMillis() / 1000
     val view = BoardWidget.sample(now, phoneOffsetS())
-    provideContent { Frame(Content.Ready("", 0L, view, null, now), AppWidgetManager.INVALID_APPWIDGET_ID) { WidgetReady(it, BoardWidget.Forecast.Hours, card = false) } }
+    provideContent {
+      Frame(Content.Ready("", 0L, view, null, now), AppWidgetManager.INVALID_APPWIDGET_ID, WidgetAppearance()) { ready, colors ->
+        WidgetReady(ready, BoardWidget.Forecast.Hours, card = false, colors = colors)
+      }
+    }
   }
 }

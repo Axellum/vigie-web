@@ -50,7 +50,7 @@ import kotlin.math.roundToInt
  * the app's home page, the texts keep their size whatever the phone's font scale, so that nothing overlaps.
  */
 object BoardArt {
-  private val pal = BoardPalette.Dark
+  private var pal: BoardPalette = BoardPalette.Dark
 
   /** The background of the widgets, the card's (its dark theme): `res/drawable/widget_board.xml` holds the same. */
   val Background = Color(0xFF19232E)
@@ -59,19 +59,35 @@ object BoardArt {
    * A widget's picture, [w] × [h] dp: the card's page, whole or with the block of [forecast], when [card] (the place widget)
    * and the room holds it; else the frise ([BoardWidget.look]).
    */
-  fun widget(context: Context, v: BoardWidget.View, w: Float, h: Float, forecast: BoardWidget.Forecast, card: Boolean): Bitmap {
+  internal fun widget(
+    context: Context,
+    v: BoardWidget.View,
+    w: Float,
+    h: Float,
+    forecast: BoardWidget.Forecast,
+    card: Boolean,
+    palette: BoardPalette = BoardPalette.Dark,
+  ): Bitmap {
     val medium = BoardWidget.cardPlan(v.point, v.now, false, forecast)
     val large = BoardWidget.cardPlan(v.point, v.now, true, forecast)
     return when (val look = BoardWidget.look(card, w, h, medium.need, large.need)) {
-      BoardWidget.Look.Large -> card(context, v, large, BoardWidget.cardFrame(large.need, w, h)!!, w, h)
-      BoardWidget.Look.Medium -> card(context, v, medium, BoardWidget.cardFrame(medium.need, w, h)!!, w, h)
-      else -> frise(context, v, w, h, look, forecast)
+      BoardWidget.Look.Large -> card(context, v, large, BoardWidget.cardFrame(large.need, w, h)!!, w, h, palette)
+      BoardWidget.Look.Medium -> card(context, v, medium, BoardWidget.cardFrame(medium.need, w, h)!!, w, h, palette)
+      else -> frise(context, v, w, h, look, forecast, palette)
     }
   }
 
   /** The frise in [look] ([BoardWidget.Look.Line], [BoardWidget.Look.Frise] or [BoardWidget.Look.FriseTall]), [w] × [h] dp. */
-  fun frise(context: Context, v: BoardWidget.View, w: Float, h: Float, look: BoardWidget.Look, forecast: BoardWidget.Forecast): Bitmap =
-    draw(context, w, h, 1f) {
+  internal fun frise(
+    context: Context,
+    v: BoardWidget.View,
+    w: Float,
+    h: Float,
+    look: BoardWidget.Look,
+    forecast: BoardWidget.Forecast,
+    palette: BoardPalette = BoardPalette.Dark,
+  ): Bitmap =
+    draw(context, w, h, 1f, palette) {
       when (look) {
         BoardWidget.Look.Line -> friseLine(v, w, h, forecast)
         BoardWidget.Look.FriseTall -> friseTall(v, w, h, forecast)
@@ -80,8 +96,101 @@ object BoardArt {
     }
 
   /** The card's page of [plan] in [frame] ([BoardWidget.cardFrame]), in a room of [w] × [h] dp. */
-  fun card(context: Context, v: BoardWidget.View, plan: BoardWidget.CardPlan, frame: BoardWidget.CardFrame, w: Float, h: Float): Bitmap =
-    draw(context, w, h, frame.scale) { at(frame.left / frame.scale, frame.top) { page(v, plan, frame.width) } }
+  internal fun card(
+    context: Context,
+    v: BoardWidget.View,
+    plan: BoardWidget.CardPlan,
+    frame: BoardWidget.CardFrame,
+    w: Float,
+    h: Float,
+    palette: BoardPalette = BoardPalette.Dark,
+  ): Bitmap =
+    draw(context, w, h, frame.scale, palette) { at(frame.left / frame.scale, frame.top) { page(v, plan, frame.width) } }
+
+  /**
+   * Translucent rounded card surface with subtle vertical glass gradient and 1 dp highlight stroke.
+   * Returns null for fully transparent widgets (0 bytes in RemoteViews IPC). Dimensions are capped
+   * at 512 px on the longest side to stay well below Android's RemoteViews bitmap memory limit.
+   */
+  @Synchronized
+  fun surfaceBitmap(context: Context, wDp: Float, hDp: Float, colors: WidgetColors, cornerDp: Float = 24f): Bitmap? {
+    if (colors.surfaceTop.alpha <= 0.01f && colors.surfaceBottom.alpha <= 0.01f && colors.border.alpha <= 0.01f) {
+      return null
+    }
+    if (wDp <= 2f || hDp <= 2f) return null
+    val rawDensity = context.resources.displayMetrics.density
+    val maxSide = maxOf(wDp, hDp) * rawDensity
+    val effDensity = if (maxSide > 512f) rawDensity * (512f / maxSide) else rawDensity
+    val pw = (wDp * effDensity).roundToInt().coerceAtLeast(2)
+    val ph = (hDp * effDensity).roundToInt().coerceAtLeast(2)
+    val image = ImageBitmap(pw, ph)
+    val at = Density(effDensity, 1f)
+    CanvasDrawScope().draw(at, LayoutDirection.Ltr, Canvas(image), Size(pw.toFloat(), ph.toFloat())) {
+      val radius = CornerRadius(cornerDp * effDensity)
+      val brush =
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+          0f to colors.surfaceTop,
+          1f to colors.surfaceBottom,
+          startY = 0f,
+          endY = ph.toFloat(),
+        )
+      drawRoundRect(brush, Offset.Zero, Size(pw.toFloat(), ph.toFloat()), radius)
+      if (colors.border.alpha > 0.01f) {
+        val strokePx = maxOf(1f, 1f * effDensity)
+        val inset = strokePx / 2f
+        drawRoundRect(
+          colors.border,
+          Offset(inset, inset),
+          Size((pw - strokePx).coerceAtLeast(1f), (ph - strokePx).coerceAtLeast(1f)),
+          CornerRadius((cornerDp * effDensity - inset).coerceAtLeast(0f)),
+          style = Stroke(strokePx),
+        )
+      }
+    }
+    return image.asAndroidBitmap()
+  }
+
+  /** Renders a single Vigie family weather icon as a crisp small bitmap adapted to [colors]. */
+  @Synchronized
+  fun weatherIconBitmap(context: Context, kind: String, sizeDp: Float, colors: WidgetColors): Bitmap {
+    val rawDensity = context.resources.displayMetrics.density
+    val maxPx = 144f
+    val effDensity = minOf(rawDensity, maxPx / sizeDp.coerceAtLeast(1f))
+    val px = (sizeDp * effDensity).roundToInt().coerceAtLeast(8)
+    val image = ImageBitmap(px, px)
+    val at = Density(effDensity, 1f)
+    val palette = colors.boardPalette()
+    CanvasDrawScope().draw(at, LayoutDirection.Ltr, Canvas(image), Size(px.toFloat(), px.toFloat())) {
+      familyIcon(kind, px / 2f, px / 2f, px * 0.92f, palette)
+    }
+    return image.asAndroidBitmap()
+  }
+
+  /** Renders compact 5-minute PIAF rain bars for the Flash banner. */
+  @Synchronized
+  fun miniRainBarsBitmap(context: Context, bars: List<HomeBoard.Bar>, wDp: Float, hDp: Float, colors: WidgetColors): Bitmap {
+    val effDensity = minOf(context.resources.displayMetrics.density, 2.5f)
+    val pw = (wDp * effDensity).roundToInt().coerceAtLeast(12)
+    val ph = (hDp * effDensity).roundToInt().coerceAtLeast(6)
+    val image = ImageBitmap(pw, ph)
+    val at = Density(effDensity, 1f)
+    CanvasDrawScope().draw(at, LayoutDirection.Ltr, Canvas(image), Size(pw.toFloat(), ph.toFloat())) {
+      if (bars.isEmpty()) return@draw
+      val gap = 2f * effDensity
+      val bw = ((pw - gap * (bars.size - 1)) / bars.size).coerceAtLeast(1.5f)
+      bars.forEachIndexed { i, b ->
+        val hh = BoardWidget.barHeight(b.r, hDp, dry = 2.5f) * effDensity
+        val barColor = if (b.r > 0) colors.rainOf(b.r) else colors.hollow
+        drawRoundRect(
+          barColor,
+          Offset(i * (bw + gap), (ph - hh).coerceAtLeast(0f)),
+          Size(bw, hh.coerceAtMost(ph.toFloat())),
+          CornerRadius(minOf(2f * effDensity, bw / 2f)),
+        )
+      }
+    }
+    return image.asAndroidBitmap()
+  }
 
   // ========================================================================================================== the frise
 
@@ -627,7 +736,15 @@ object BoardArt {
   }
 
   @Synchronized
-  private fun draw(context: Context, w: Float, h: Float, scale: Float, block: DrawScope.() -> Unit): Bitmap {
+  private fun draw(
+    context: Context,
+    w: Float,
+    h: Float,
+    scale: Float,
+    palette: BoardPalette = BoardPalette.Dark,
+    block: DrawScope.() -> Unit,
+  ): Bitmap {
+    pal = palette
     val density = context.resources.displayMetrics.density
     dpScale = density * scale
     val pw = (w * density).roundToInt().coerceAtLeast(1)

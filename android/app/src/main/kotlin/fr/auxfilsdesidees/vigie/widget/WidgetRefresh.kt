@@ -69,16 +69,31 @@ object WidgetRefresh {
     if (left == 0) WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
   }
 
-  /** The two kinds of widget: the place ([PlaceWidget]) and the frise ([FriseWidget]). */
-  private val RECEIVERS: List<KClass<out GlanceAppWidgetReceiver>> = listOf(PlaceWidgetReceiver::class, FriseWidgetReceiver::class)
+  /** All Vigie home-screen widget kinds. */
+  private val RECEIVERS: List<KClass<out GlanceAppWidgetReceiver>> =
+    listOf(PlaceWidgetReceiver::class, FriseWidgetReceiver::class, ClockWidgetReceiver::class, ExpressWidgetReceiver::class)
 
-  private fun widgets(): List<GlanceAppWidget> = listOf(PlaceWidget(), FriseWidget())
+  private fun widgets(): List<GlanceAppWidget> = listOf(PlaceWidget(), FriseWidget(), ClockWidget(), ExpressWidget())
 
-  /** The widget behind a home screen's widget id: the frise or the place. */
-  fun widgetOf(context: Context, appWidgetId: Int): GlanceAppWidget {
-    val provider = AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId)?.provider?.className
-    return if (provider == FriseWidgetReceiver::class.java.name) FriseWidget() else PlaceWidget()
-  }
+  /** The widget behind a home screen's widget id. */
+  fun widgetOf(context: Context, appWidgetId: Int): GlanceAppWidget =
+    when (AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId)?.provider?.className) {
+      FriseWidgetReceiver::class.java.name -> FriseWidget()
+      ClockWidgetReceiver::class.java.name -> ClockWidget()
+      ExpressWidgetReceiver::class.java.name -> ExpressWidget()
+      else -> PlaceWidget()
+    }
+
+  /** Identifies which widget family an [appWidgetId] belongs to (for tailored config options). */
+  enum class Kind { Place, Frise, Clock, Express }
+
+  fun kindOf(context: Context, appWidgetId: Int): Kind =
+    when (AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId)?.provider?.className) {
+      FriseWidgetReceiver::class.java.name -> Kind.Frise
+      ClockWidgetReceiver::class.java.name -> Kind.Clock
+      ExpressWidgetReceiver::class.java.name -> Kind.Express
+      else -> Kind.Place
+    }
 
   /**
    * Give the home screen's widget list its pictures of the widgets (Android 15 and later), once per install or update
@@ -206,4 +221,12 @@ class PlaceWidgetReceiver : VigieWidgetReceiver() {
 
 class FriseWidgetReceiver : VigieWidgetReceiver() {
   override val glanceAppWidget: GlanceAppWidget = FriseWidget()
+}
+
+class ClockWidgetReceiver : VigieWidgetReceiver() {
+  override val glanceAppWidget: GlanceAppWidget = ClockWidget()
+}
+
+class ExpressWidgetReceiver : VigieWidgetReceiver() {
+  override val glanceAppWidget: GlanceAppWidget = ExpressWidget()
 }

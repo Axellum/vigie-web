@@ -20,6 +20,7 @@ import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
 import fr.auxfilsdesidees.vigie.data.KeptNearby
+import fr.auxfilsdesidees.vigie.data.MapActivity
 import fr.auxfilsdesidees.vigie.data.PointGate
 import fr.auxfilsdesidees.vigie.data.RouteGpxParser
 import fr.auxfilsdesidees.vigie.data.RouteRepository
@@ -127,6 +128,39 @@ fun MainNavigation(
     while (backStack.size > 1) backStack.removeLastOrNull()
     if (place.warnings) backStack.add(WarningsPage)
     if (place.rain) viewModel.askDetails()
+    if (place.hours) viewModel.askHours()
+    if (place.beaches) {
+      val followed = place.key?.let { k -> viewModel.app.value.choices.places.firstOrNull { it.key == k } }
+      if (followed != null && followed.spots.isNotEmpty()) {
+        viewModel.askSea()
+      } else {
+        seaMap.setRouteMode(false)
+        seaMap.choose(MapActivity.Surf)
+        backStack.add(MapPage)
+      }
+    }
+    if (place.mountain) {
+      seaMap.setRouteMode(false)
+      seaMap.choose(MapActivity.Ski)
+      backStack.add(MapPage)
+    }
+    if (place.map) {
+      seaMap.setRouteMode(false)
+      backStack.add(MapPage)
+    }
+    if (place.route) {
+      backStack.add(MapPage)
+      val target =
+        place.routeId?.let(routeStore::findById)
+          ?: routeStore.activePreDeparture()?.first
+          ?: routeStore.routes.value.firstOrNull()
+      if (target != null) {
+        val dir = place.routeDirection ?: routeStore.guessedDirection(target)
+        seaMap.openSavedRoute(target, dir)
+      } else {
+        seaMap.setRouteMode(true)
+      }
+    }
     place.spot?.let {
       sea.askSpot(it)
       viewModel.askSea()
