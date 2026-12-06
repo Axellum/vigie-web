@@ -220,6 +220,9 @@ fun SeaMapScreen(
   var tall by rememberSaveable { mutableStateOf(false) }
   var note by remember { mutableStateOf<Note?>(null) }
   var starring by remember { mutableStateOf(false) }
+  // Measured overlay heights (px) so fitting a calculated route frames it between top bar and bottom summary sheet.
+  var routeTopOverlayPx by remember { mutableIntStateOf(0) }
+  var routeBottomOverlayPx by remember { mutableIntStateOf(0) }
   // The map's menu, over the foot of the map: open or not, on its first page (null) or one of its pages.
   var menuOpen by rememberSaveable { mutableStateOf(false) }
   var page by rememberSaveable { mutableStateOf<MenuPage?>(null) }
@@ -482,7 +485,16 @@ fun SeaMapScreen(
     val builder = LatLngBounds.Builder()
     pts.forEach { builder.include(LatLng(it.lat, it.lon)) }
     val bounds = runCatching { builder.build() }.getOrNull() ?: return@LaunchedEffect
-    m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, with(density) { 48.dp.roundToPx() }))
+    // Wait one composition frame when the bottom summary sheet has just mounted so its measured height is available.
+    if (routeBottomOverlayPx == 0) withFrameNanos { }
+    val fallbackTop = with(density) { 140.dp.roundToPx() }
+    val fallbackBottom = with(density) { 260.dp.roundToPx() }
+    val sideMargin = with(density) { 36.dp.roundToPx() }
+    val verticalGap = with(density) { 24.dp.roundToPx() }
+    val topPx = if (routeTopOverlayPx > 0) routeTopOverlayPx else fallbackTop
+    val bottomPx = if (routeBottomOverlayPx > 0) routeBottomOverlayPx else fallbackBottom
+    val pad = computeRouteCameraPadding(mapView.width, mapView.height, topPx, bottomPx, sideMargin, verticalGap)
+    m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad.left, pad.top, pad.right, pad.bottom))
   }
   LaunchedEffect(note) {
     if (note != null) {
@@ -640,7 +652,13 @@ fun SeaMapScreen(
         }
       }
       // The foot of the search, where the towns' pills may begin.
-      Spacer(Modifier.height(8.dp).onGloballyPositioned { covers[TOP] = TownPicker.Cover(-FAR, -FAR, FAR, it.positionInRoot().y) })
+      Spacer(
+        Modifier.height(8.dp).onGloballyPositioned {
+          val y = it.positionInRoot().y
+          covers[TOP] = TownPicker.Cover(-FAR, -FAR, FAR, y)
+          routeTopOverlayPx = y.toInt().coerceAtLeast(0)
+        }
+      )
     }
 
     if (ui.style == null || ui.failed) {
@@ -663,8 +681,11 @@ fun SeaMapScreen(
       Modifier.align(Alignment.BottomStart)
         .fillMaxWidth()
         .onGloballyPositioned {
-          // With a sheet, the whole width from its top; else the frise and the buttons cover only their own parts (below).
-          if (sheet != null) {
+          // With a sheet or route summary, the whole width from its top; else the frise and buttons cover only their own parts.
+          val routeSummaryVisible = routeState.active && routeState.plan != null && sheet == null
+          if (routeSummaryVisible) routeBottomOverlayPx = it.size.height
+          else if (!routeState.active || routeState.plan == null) routeBottomOverlayPx = 0
+          if (sheet != null || routeSummaryVisible) {
             covers[BOTTOM] = TownPicker.Cover(-FAR, it.positionInRoot().y, FAR, FAR)
             covers.remove(LEFT)
             covers.remove(RIGHT)

@@ -188,4 +188,39 @@ class SeaMapViewModelRouteTest {
     assertNotNull(activeSlot)
     assertEquals(shiftedAlertAt, activeSlot!!.departureUtc)
   }
+
+  @Test
+  fun `computeRouteCameraPadding keeps top and bottom overlay clearances on portrait screens`() {
+    val pad =
+      computeRouteCameraPadding(
+        mapWidthPx = 1440,
+        mapHeightPx = 3120,
+        topOverlayPx = 440,
+        bottomOverlayPx = 860,
+        sideMarginPx = 126,
+        verticalGapPx = 84,
+      )
+    assertEquals(126, pad.left)
+    assertEquals(126, pad.right)
+    assertEquals(524, pad.top)
+    assertEquals(944, pad.bottom)
+  }
+
+  @Test
+  fun `computeRouteCameraPadding scales down proportionally on short screens to preserve viewport`() {
+    val pad =
+      computeRouteCameraPadding(
+        mapWidthPx = 800,
+        mapHeightPx = 900,
+        topOverlayPx = 350,
+        bottomOverlayPx = 500,
+        sideMarginPx = 300,
+        verticalGapPx = 50,
+      )
+    assertEquals(200, pad.left)
+    assertEquals(200, pad.right)
+    // maxVertical = 900 * 0.72 = 648; desiredTop=400, desiredBottom=550 -> scaled down proportionally
+    assertEquals(true, pad.top + pad.bottom <= 648)
+    assertEquals(true, pad.bottom > pad.top)
+  }
 }

@@ -442,6 +442,7 @@
     <string name="route_err_plan">Impossible de calculer cet itinéraire.</string>
     <string name="route_err_weather">Météo du trajet indisponible pour l\'instant.</string>
     <string name="route_disclaimer">Calculé par Vigie à partir de prévisions de modèles — ne remplace pas les vigilances officielles.</string>
+    <string name="route_credits_toggle">Sources et mentions</string>
     <string name="route_credits_combined">Routage : IGN BD TOPO® / OpenStreetMap ODbL / Valhalla / BRouter · Météo : %1$s</string>
     <string name="route_summary_dist_dur">%1$s · %2$s</string>
     <string name="route_summary_elev"> · +%1$d m / -%2$d m</string>
