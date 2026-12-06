@@ -95,6 +95,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -130,6 +131,7 @@ import fr.auxfilsdesidees.vigie.data.MapBackground
 import fr.auxfilsdesidees.vigie.data.MapWeather
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.Radar
+import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.Starred
@@ -162,6 +164,7 @@ import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -181,18 +184,27 @@ import org.maplibre.android.maps.Style
  * widgets read it, and a note says where it went, with « Annuler » for six seconds.
  */
 @Composable
-fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: NearbyViewModel? = null, onBack: () -> Unit) {
+fun SeaMapScreen(
+  viewModel: SeaMapViewModel,
+  home: HomeViewModel,
+  nearby: NearbyViewModel? = null,
+  routeStore: RouteStore? = null,
+  onBack: () -> Unit,
+) {
   val ui by viewModel.ui.collectAsStateWithLifecycle()
   val app by home.app.collectAsStateWithLifecycle()
   val sheet by viewModel.sheet.collectAsStateWithLifecycle()
   val weather by viewModel.weather.state.collectAsStateWithLifecycle()
   val towns by viewModel.townWeather.state.collectAsStateWithLifecycle()
   val flow by viewModel.windField.state.collectAsStateWithLifecycle()
+  val routeState by viewModel.route.collectAsStateWithLifecycle()
+  val savedRoutes = routeStore?.routes?.collectAsStateWithLifecycle()?.value.orEmpty()
   val keptNearby = nearby?.kept?.collectAsStateWithLifecycle()?.value.orEmpty()
   val choices = app.choices
   val followedSpots = remember(choices) { Favourites.spots(choices) }
   val followedPlaces = remember(choices) { Favourites.places(choices) }
   val context = LocalContext.current
+  val resources = LocalResources.current
   val density = LocalDensity.current
   val scope = rememberCoroutineScope()
   LaunchedEffect(viewModel) { viewModel.load() }
@@ -269,6 +281,12 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
           val lines = WeatherWords.windLines(p, TimeZone.getDefault().getOffset(now) / 1000, viewModel.weather.state.value.unit)
           note = Note(lines.joinToString("\n"), title = WeatherWords.windName(p))
         }
+      is MapLayers.Pick.RouteStop -> {
+        viewModel.open(SeaMapViewModel.Sheet.RouteStop(pick.index))
+        viewModel.route.value.plan?.samples?.firstOrNull { it.index == pick.index }?.let { s ->
+          reveal(m, at, s.lat, s.lon)
+        }
+      }
       // The map touched elsewhere: the sheet and the menu close.
       null -> {
         viewModel.close()
@@ -326,6 +344,14 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
       onTap(m, latLng)
       true
     }
+    m.addOnMapLongClickListener { latLng ->
+      if (viewModel.route.value.pickWaypointIndex != null) {
+        viewModel.onMapPickedWaypoint(latLng.latitude, latLng.longitude)
+        true
+      } else {
+        false
+      }
+    }
     map = m
     val first = viewOf(m)
     viewModel.moveMap(first)
@@ -362,13 +388,13 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
       bars?.isAppearanceLightNavigationBars = false
     }
   }
-  LaunchedEffect(ui.pinsFailed) { if (ui.pinsFailed) note = Note(context.getString(R.string.map_pins_failed), null) }
+  LaunchedEffect(ui.pinsFailed) { if (ui.pinsFailed) note = Note(resources.getString(R.string.map_pins_failed), null) }
   LaunchedEffect(ui.pinsReadAt) {
     val at = ui.pinsReadAt ?: return@LaunchedEffect
     val now = System.currentTimeMillis()
-    note = Note(context.getString(R.string.map_pins_old, Words.readTime(at / 1000, now / 1000, TimeZone.getDefault().getOffset(now) / 1000)), null)
+    note = Note(resources.getString(R.string.map_pins_old, Words.readTime(at / 1000, now / 1000, TimeZone.getDefault().getOffset(now) / 1000)), null)
   }
-  LaunchedEffect(ui.backgroundFailed) { if (ui.backgroundFailed != null) note = Note(context.getString(R.string.map_background_failed), null) }
+  LaunchedEffect(ui.backgroundFailed) { if (ui.backgroundFailed != null) note = Note(resources.getString(R.string.map_background_failed), null) }
   val starredPins = remember(ui.activity, followedSpots, keptNearby) { if (ui.activity == MapActivity.Ski) keptNearby.toSet() else followedSpots }
   LaunchedEffect(style, ui.pins, starredPins) {
     style?.let {
@@ -439,6 +465,25 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
     val s = style ?: return@LaunchedEffect
     me?.let { (lat, lon) -> MapLayers.showMe(s, lat, lon) }
   }
+  LaunchedEffect(style, routeState.active, routeState.segments, routeState.plan, routeState.shownSamples) {
+    val s = style ?: return@LaunchedEffect
+    val plan = routeState.plan
+    if (!routeState.active || plan == null) {
+      MapLayers.showRoute(s, emptyList(), emptyList(), emptyList())
+    } else {
+      MapLayers.showRoute(s, routeState.segments, plan.samples, routeState.shownSamples)
+    }
+  }
+  LaunchedEffect(map, routeState.fitBoundsId) {
+    val m = map ?: return@LaunchedEffect
+    if (routeState.fitBoundsId == 0L) return@LaunchedEffect
+    val pts = routeState.plan?.points.orEmpty()
+    if (pts.size < 2) return@LaunchedEffect
+    val builder = LatLngBounds.Builder()
+    pts.forEach { builder.include(LatLng(it.lat, it.lon)) }
+    val bounds = runCatching { builder.build() }.getOrNull() ?: return@LaunchedEffect
+    m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, with(density) { 48.dp.roundToPx() }))
+  }
   LaunchedEffect(note) {
     if (note != null) {
       delay(NOTE_MS)
@@ -464,9 +509,9 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
 
   fun starred(s: Starred): String =
     when (s) {
-      is Starred.Joined -> context.getString(R.string.map_starred_joined, s.spotName, s.placeName)
-      is Starred.WithPlace -> context.getString(R.string.map_starred_with_place, s.spotName, s.placeName)
-      is Starred.Town -> context.getString(R.string.map_starred_town, s.placeName)
+      is Starred.Joined -> resources.getString(R.string.map_starred_joined, s.spotName, s.placeName)
+      is Starred.WithPlace -> resources.getString(R.string.map_starred_with_place, s.spotName, s.placeName)
+      is Starred.Town -> resources.getString(R.string.map_starred_town, s.placeName)
     }
 
   /** Toggle follow state for a ski area from its sheet (either joining a nearby mountain place or adding it as a place). */
@@ -479,7 +524,7 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
       nearby?.unkeep(skiId)
       val unstarred = heldPlace?.let { home.unstarTown(it.key) }
       note =
-        Note(context.getString(R.string.map_unstarred, place.name)) {
+        Note(resources.getString(R.string.map_unstarred, place.name)) {
           nearby?.keep(skiId)
           unstarred?.let(home::undoUnstar)
         }
@@ -488,13 +533,13 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
       nearby?.askArea(skiId)
       if (holder != null) {
         note =
-          Note(context.getString(R.string.map_starred_ski_joined, place.name, holder.place.label)) {
+          Note(resources.getString(R.string.map_starred_ski_joined, place.name, holder.place.label)) {
             nearby?.unkeep(skiId)
           }
       } else {
         val added = home.starTown(place)
         note =
-          Note(context.getString(R.string.map_starred_ski_place, place.name)) {
+          Note(resources.getString(R.string.map_starred_ski_place, place.name)) {
             nearby?.unkeep(skiId)
             added?.let(home::undoStar)
           }
@@ -510,7 +555,7 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
       is SeaMapViewModel.Sheet.Spot -> {
         val spot = shown.spot
         if (spot.id in Favourites.spots(c)) {
-          home.unstarSpot(spot.id)?.let { u -> note = Note(context.getString(R.string.map_unstarred, spot.name)) { home.undoUnstar(u) } }
+          home.unstarSpot(spot.id)?.let { u -> note = Note(resources.getString(R.string.map_unstarred, spot.name)) { home.undoUnstar(u) } }
         } else {
           starring = true
           scope.launch {
@@ -531,12 +576,13 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
           val held = Favourites.placeAt(c, shown.place)
           if (held != null) {
             val words = if (held.spots.isNotEmpty()) R.string.map_unstarred_with_spots else R.string.map_unstarred
-            home.unstarTown(held.key)?.let { u -> note = Note(context.getString(words, held.place.label)) { home.undoUnstar(u) } }
+            home.unstarTown(held.key)?.let { u -> note = Note(resources.getString(words, held.place.label)) { home.undoUnstar(u) } }
           } else {
             home.starTown(shown.place)?.let { s -> note = Note(starred(s)) { home.undoStar(s) } }
           }
         }
       }
+      is SeaMapViewModel.Sheet.RouteStop -> Unit
     }
   }
 
@@ -563,18 +609,35 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
     // Only the search at the top: every other control is under the menu's button, at the foot of the map.
     val wide = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
     Column(Modifier.zIndex(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 6.dp)) {
-      TopBar(viewModel, onBack, if (wide) Modifier.widthIn(max = 480.dp) else Modifier) { hit ->
-        menuOpen = false
-        goTo(hit.lat, hit.lon, if (hit.spot) SPOT_ZOOM else TOWN_ZOOM, open = true)
-        val spot = hit.id?.let(viewModel::spot)
-        val ski = hit.skiAreaId?.let(viewModel::skiArea)
-        viewModel.open(
-          when {
-            spot != null -> SeaMapViewModel.Sheet.Spot(spot)
-            ski != null -> SeaMapViewModel.Sheet.Ski(ski)
-            else -> SeaMapViewModel.Sheet.Town(Place(hit.name, hit.lat, hit.lon, hit.detail), skiAreaId = hit.skiAreaId)
-          }
+      if (routeState.active) {
+        RouteTopPanel(
+          route = routeState,
+          savedRoutes = savedRoutes,
+          routeStore = routeStore,
+          viewModel = viewModel,
+          onMe = { lat, lon -> me = lat to lon },
+          onNote = { msg -> note = Note(msg) },
+          modifier = if (wide) Modifier.widthIn(max = 520.dp) else Modifier,
         )
+      } else {
+        TopBar(
+          viewModel = viewModel,
+          onBack = onBack,
+          modifier = if (wide) Modifier.widthIn(max = 540.dp) else Modifier,
+          trailing = { RouteEntryChip(active = false) { viewModel.setRouteMode(true) } },
+        ) { hit ->
+          menuOpen = false
+          goTo(hit.lat, hit.lon, if (hit.spot) SPOT_ZOOM else TOWN_ZOOM, open = true)
+          val spot = hit.id?.let(viewModel::spot)
+          val ski = hit.skiAreaId?.let(viewModel::skiArea)
+          viewModel.open(
+            when {
+              spot != null -> SeaMapViewModel.Sheet.Spot(spot)
+              ski != null -> SeaMapViewModel.Sheet.Ski(ski)
+              else -> SeaMapViewModel.Sheet.Town(Place(hit.name, hit.lat, hit.lon, hit.detail), skiAreaId = hit.skiAreaId)
+            }
+          )
+        }
       }
       // The foot of the search, where the towns' pills may begin.
       Spacer(Modifier.height(8.dp).onGloballyPositioned { covers[TOP] = TownPicker.Cover(-FAR, -FAR, FAR, it.positionInRoot().y) })
@@ -655,7 +718,9 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
         note?.let { n -> NoteBar(n) { note = null } }
         if (locateFailed) Small(stringResource(R.string.map_locate_none), VigieColors.Warning)
         if (sheet != null) credits()
-        else {
+        else if (routeState.active && routeState.plan != null) {
+          RouteBottomSummary(routeState, viewModel, onNote = { msg -> note = Note(msg) })
+        } else {
           // Sideways, the menu has the map's height but for the bars, its lines a little closer: all of them fit.
           val menuHeight = LocalConfiguration.current.screenHeightDp.let { if (wide) it.dp - 40.dp else it.dp * 0.62f }
           val menu: @Composable (Modifier) -> Unit = { m ->
@@ -713,6 +778,7 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
               if (skiId != null) skiId in keptNearby && (Favourites.placeAt(choices, shown.place) != null || skiHolder(choices, shown.place.lat, shown.place.lon) != null)
               else Favourites.placeAt(choices, shown.place) != null
             }
+            is SeaMapViewModel.Sheet.RouteStop -> false
           }
         SheetView(
           shown,
@@ -726,6 +792,9 @@ fun SeaMapScreen(viewModel: SeaMapViewModel, home: HomeViewModel, nearby: Nearby
           modifier = Modifier.height(LocalConfiguration.current.screenHeightDp.dp * (if (tall) SHEET_TALL else SHEET_SHORT)),
         )
       }
+    }
+    if (routeState.pendingImport != null) {
+      RouteImportConfirmDialog(routeState, viewModel)
     }
   }
 }
@@ -801,6 +870,7 @@ private fun SheetView(
         a.name to meta
       }
       is SeaMapViewModel.Sheet.Town -> sheet.place.name to Words.where(sheet.place.region)
+      is SeaMapViewModel.Sheet.RouteStop -> stringResource(R.string.route_chip) to null
     }
   val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
   var pulled by remember { mutableStateOf(0f) }
@@ -833,18 +903,20 @@ private fun SheetView(
         Text(name, color = VigieColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         where?.takeIf { it.isNotBlank() }?.let { Text(it, color = VigieColors.Text3, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
       }
-      Box(
-        Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !starring, role = Role.Button, onClick = onStar),
-        contentAlignment = Alignment.Center,
-      ) {
-        if (starring) CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-        else
-          Icon(
-            painterResource(if (followed) R.drawable.ic_star else R.drawable.ic_star_outline),
-            stringResource(if (followed) R.string.map_unstar else R.string.map_star, name),
-            tint = VigieColors.Accent,
-            modifier = Modifier.size(26.dp),
-          )
+      if (sheet !is SeaMapViewModel.Sheet.RouteStop) {
+        Box(
+          Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !starring, role = Role.Button, onClick = onStar),
+          contentAlignment = Alignment.Center,
+        ) {
+          if (starring) CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+          else
+            Icon(
+              painterResource(if (followed) R.drawable.ic_star else R.drawable.ic_star_outline),
+              stringResource(if (followed) R.string.map_unstar else R.string.map_star, name),
+              tint = VigieColors.Accent,
+              modifier = Modifier.size(26.dp),
+            )
+        }
       }
       Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = viewModel::close), contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_close), stringResource(R.string.map_sheet_close), tint = VigieColors.Text3, modifier = Modifier.size(22.dp))
@@ -855,6 +927,7 @@ private fun SheetView(
         is SeaMapViewModel.Sheet.Spot -> SpotBody(sheet.spot, viewModel)
         is SeaMapViewModel.Sheet.Ski -> TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.Town -> TownBody(sheet.place, viewModel)
+        is SeaMapViewModel.Sheet.RouteStop -> RouteStopBody(sheet.index, viewModel)
       }
     }
   }
@@ -908,7 +981,13 @@ private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
 }
 /** The back arrow and the search: the spots of the map first, then the towns of the site's search (two letters at least). */
 @Composable
-private fun TopBar(viewModel: SeaMapViewModel, onBack: () -> Unit, modifier: Modifier, onHit: (SeaMapViewModel.Hit) -> Unit) {
+private fun TopBar(
+  viewModel: SeaMapViewModel,
+  onBack: () -> Unit,
+  modifier: Modifier,
+  trailing: @Composable () -> Unit = {},
+  onHit: (SeaMapViewModel.Hit) -> Unit,
+) {
   val search by viewModel.search.collectAsStateWithLifecycle()
   var text by rememberSaveable { mutableStateOf("") }
   // A line touched closes the list until the next letter typed (its name may be the very word searched: « Capbreton »).
@@ -921,9 +1000,8 @@ private fun TopBar(viewModel: SeaMapViewModel, onBack: () -> Unit, modifier: Mod
     focus.clearFocus()
   }
   Column(modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Round(R.drawable.ic_back, stringResource(R.string.back), onBack)
-      Spacer(Modifier.size(8.dp))
       Row(
         Modifier.weight(1f).height(44.dp).background(VigieColors.Bar, RoundedCornerShape(22.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(22.dp)).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -961,6 +1039,7 @@ private fun TopBar(viewModel: SeaMapViewModel, onBack: () -> Unit, modifier: Mod
           )
         }
       }
+      trailing()
     }
     val current = !closed && search.query == text && text.trim().length >= 2
     if (current && (search.hits.isNotEmpty() || search.done)) {

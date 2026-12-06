@@ -71,6 +71,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
+import fr.auxfilsdesidees.vigie.data.RouteDirection
+import fr.auxfilsdesidees.vigie.data.RouteStore
+import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.TravelCard
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.board.BeachStar
@@ -117,6 +120,8 @@ fun VigieApp(
   onWarnings: () -> Unit,
   onMap: () -> Unit,
   onAlerts: () -> Unit = {},
+  routeStore: RouteStore? = null,
+  onOpenRoute: (SavedRoute, RouteDirection) -> Unit = { _, _ -> },
 ) {
   val app by viewModel.app.collectAsStateWithLifecycle()
   if (app.firstLaunch) {
@@ -150,12 +155,15 @@ fun VigieApp(
   val spots = if (canNotify) SpotAlertLink(app.choices) { spotSheet = it } else null
   var gustSheet by remember { mutableStateOf<GustAsk?>(null) }
   val openGust: ((GustAsk) -> Unit)? = if (canNotify) ({ gustSheet = it }) else null
+  val savedRoutes = routeStore?.routes?.collectAsStateWithLifecycle()?.value.orEmpty()
   CompositionLocalProvider(
     LocalOpenMap provides onMap,
     LocalHeadBell provides bell,
     LocalOpenRain provides openRain,
     LocalSpotAlerts provides spots,
     LocalOpenGust provides openGust,
+    LocalActiveRoute provides (if (savedRoutes.isEmpty()) null else routeStore?.activePreDeparture()?.let { (r, s) -> r to s } ?: savedRoutes.firstOrNull()?.let { r -> r to null }),
+    LocalOpenSavedRoute provides onOpenRoute,
   ) {
     Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
   }
@@ -181,6 +189,9 @@ private val LocalOpenMap = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** What the fourth tab is at the place shown (« Mer », « Plages », « Pistes »): its name in the bar of every tab. */
 private val LocalFourth = staticCompositionLocalOf { NearbyBoard.Fourth.Sea }
+
+private val LocalActiveRoute = staticCompositionLocalOf<Pair<SavedRoute, fr.auxfilsdesidees.vigie.data.RouteSchedule?>?> { null }
+private val LocalOpenSavedRoute = staticCompositionLocalOf<(SavedRoute, RouteDirection) -> Unit> { { _, _ -> } }
 
 @Composable
 private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
@@ -573,8 +584,34 @@ private fun HomeTab(
   val button: (@Composable () -> Unit)? = openRain?.let { open -> { RainButton(lead) { open(place.key) } } }
   // G2: the bells of the gusts and of the hail in the block by quarter hour.
   val gusts = LocalOpenGust.current?.let { gustBells(place, it) }
+  val activeRoute = if (tab == Tab.Home) LocalActiveRoute.current else null
+  val openSavedRoute = LocalOpenSavedRoute.current
   CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = !(hasDetails && tab == Tab.Details) && DetailsBoard.inFrance(p)) {
     journey?.invoke()
+    activeRoute?.let { (saved, sched) ->
+      val dir = sched?.direction ?: RouteDirection.OUTBOUND
+      val dirText = stringResource(if (dir == RouteDirection.OUTBOUND) R.string.route_outbound else R.string.route_return)
+      val sub =
+        if (sched != null) stringResource(R.string.routes_home_card_sub, dirText, sched.departureLocalTime)
+        else dirText
+      Row(
+        Modifier.fillMaxWidth()
+          .clip(RoundedCornerShape(14.dp))
+          .background(Color.White.copy(alpha = 0.06f))
+          .border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(14.dp))
+          .clickable { openSavedRoute(saved, dir) }
+          .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(painterResource(R.drawable.ic_route), null, tint = VigieColors.Accent, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+          Text(stringResource(R.string.routes_home_card_title, saved.name), color = VigieColors.Text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text(sub, color = VigieColors.Text3, fontSize = 11.5.sp)
+        }
+        Text(stringResource(R.string.routes_home_card_open), color = VigieColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+      }
+    }
     if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now, rainAlert = button, gustBells = gusts)
     else HomeBoardView(p, now, onRain = if (hasDetails) ({ onTab(Tab.Details) }) else null, rainAlert = pill)
   }

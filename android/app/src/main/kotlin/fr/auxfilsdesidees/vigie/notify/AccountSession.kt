@@ -6,6 +6,8 @@ import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Geo
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.RouteRepository
+import fr.auxfilsdesidees.vigie.data.SavedRoute
 import kotlin.math.abs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -72,6 +74,8 @@ data class AccountSubscription(
   val placesLimit: Int?,
   val beachesLimit: Int?,
   val skiAreasLimit: Int?,
+  val routesLimit: Int? = null,
+  val modules: List<String> = emptyList(),
 )
 
 /** Snapshot of the signed-in account, cached locally for offline display. */
@@ -296,6 +300,15 @@ class AccountServer(
     return parsePlaces(o["places"] as? JsonArray)
   }
 
+  /** Merges anonymous device routes (`POST /account/app/routes` `{ mergeDeviceSecret }`) on sign-in; null on 401. */
+  suspend fun mergeDeviceRoutes(token: String, deviceSecret: String): List<SavedRoute>? {
+    val body = buildJsonObject { put("mergeDeviceSecret", deviceSecret) }.toString()
+    val answer = send("POST", "$base/routes", token, body)
+    if (answer.status == 401) return null
+    val o = parse(check(answer).body) ?: throw AccountServerException(answer.status)
+    return RouteRepository.parseSavedRoutes(o["routes"] as? JsonArray)
+  }
+
   private fun parseChallenge(answer: Answer): PasskeyChallenge {
     val o = parse(answer.body) ?: throw AccountServerException(answer.status)
     val id = o.text("id") ?: throw AccountServerException(answer.status)
@@ -354,6 +367,8 @@ class AccountServer(
           placesLimit = limitsObj?.get("places")?.jsonPrimitive?.intOrNull,
           beachesLimit = limitsObj?.get("beaches")?.jsonPrimitive?.intOrNull,
           skiAreasLimit = limitsObj?.get("ski_areas")?.jsonPrimitive?.intOrNull,
+          routesLimit = limitsObj?.get("routes")?.jsonPrimitive?.intOrNull,
+          modules = (subObj?.get("modules") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
         )
       val passkeysCount = o["passkeysCount"]?.jsonPrimitive?.intOrNull ?: 0
       val places = parsePlaces(o["places"] as? JsonArray)
@@ -511,6 +526,17 @@ class AccountSession(
     val known = token ?: return
     val updated = server.removeAccountPlace(known, place.lat, place.lon)
     if (updated == null) forget()
+  }
+
+  /** Transfers anonymous device routes onto the signed-in account (`POST /account/app/routes` `{ mergeDeviceSecret }`); null on 401. */
+  suspend fun mergeDeviceRoutes(deviceSecret: String): List<SavedRoute>? {
+    val known = token ?: return null
+    val merged = server.mergeDeviceRoutes(known, deviceSecret)
+    if (merged == null) {
+      forget()
+      return null
+    }
+    return merged
   }
 
   /** Sends a test push notification; returns null when the session was revoked remotely (401). */

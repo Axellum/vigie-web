@@ -6,7 +6,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -16,11 +18,15 @@ import androidx.navigation3.ui.NavDisplay
 import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.BeachReader
+import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
 import fr.auxfilsdesidees.vigie.data.KeptNearby
 import fr.auxfilsdesidees.vigie.data.PointGate
+import fr.auxfilsdesidees.vigie.data.RouteGpxParser
+import fr.auxfilsdesidees.vigie.data.RouteRepository
+import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.VigieRepository
-import java.io.IOException
+import fr.auxfilsdesidees.vigie.notify.PhoneAccount
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.ui.AlertsScreen
 import fr.auxfilsdesidees.vigie.ui.BellLink
@@ -34,8 +40,10 @@ import fr.auxfilsdesidees.vigie.ui.WarningsScreen
 import fr.auxfilsdesidees.vigie.ui.map.SeaMapScreen
 import fr.auxfilsdesidees.vigie.ui.map.SeaMapViewModel
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 
 /**
  * Five destinations: the tabs ([Main]), the page « Mes lieux et mes spots » ([Settings]), the official warnings of the
@@ -47,8 +55,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * (with the permission already given: it is never asked here).
  */
 @Composable
-fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlow<Asked?>) {
+fun MainNavigation(
+  baseUrl: String,
+  siteUrl: String,
+  placeAsked: MutableStateFlow<Asked?>,
+  routeAlertAsked: MutableStateFlow<RouteAlertAsked?> = MutableStateFlow(null),
+  routeImportAsked: MutableStateFlow<RouteImportAsked?> = MutableStateFlow(null),
+) {
   val context = LocalContext.current.applicationContext
+  val routeStore = remember { RouteStore(AppData.settings(context)) }
+  val routeRepository = remember { RouteRepository(siteUrl) }
+  val mapsResolver = remember { GoogleMapsResolver(siteUrl) }
+
   val viewModel: HomeViewModel = viewModel {
     HomeViewModel(
       AppData.repository(context, baseUrl, siteUrl),
@@ -73,6 +91,14 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
     onStopOrDispose {}
   }
 
+  // Sync saved regular routes from the server once on start when signed in or holding an anonymous device secret.
+  LaunchedEffect(routeStore, routeRepository) {
+    val bearer = PhoneAccount.session(context).token ?: PhoneBells.secret(context)
+    if (bearer != null) {
+      runCatching { routeRepository.listSavedRoutes(bearer) }.getOrNull()?.let(routeStore::replaceAll)
+    }
+  }
+
   // The beaches of the Sea page, read when it shows one.
   val sea: SeaViewModel = viewModel { SeaViewModel(AppData.beaches(context, baseUrl)) }
   // The Plages and Pistes tab, where the fourth tab is not « Mer »: its reads on a share of `/v1/point` of their own, three a minute.
@@ -87,6 +113,9 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
       { q -> places.searchPlaces(q).first },
       BeachReader(baseUrl, fetch = gate.gated(VigieRepository::httpGet)),
       kept = AppData.settings(context),
+      routeRepository = routeRepository,
+      mapsResolver = mapsResolver,
+      routeStore = routeStore,
     )
   }
   val backStack = rememberNavBackStack(Main)
@@ -110,6 +139,51 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
     placeAsked.value = null
   }
 
+  // Pre-departure route_alert notification deep-link: opens MapPage centered on the saved route and recommended 30-min slot.
+  val routeAlert by routeAlertAsked.collectAsStateWithLifecycle()
+  LaunchedEffect(routeAlert) {
+    val alert = routeAlert ?: return@LaunchedEffect
+    while (backStack.size > 1) backStack.removeLastOrNull()
+    backStack.add(MapPage)
+    var saved = routeStore.findById(alert.routeId)
+    if (saved == null) {
+      val bearer = PhoneAccount.session(context).token ?: PhoneBells.secret(context)
+      if (bearer != null) {
+        runCatching { routeRepository.listSavedRoutes(bearer) }.getOrNull()?.let { list ->
+          routeStore.replaceAll(list)
+          saved = routeStore.findById(alert.routeId)
+        }
+      }
+    }
+    saved?.let {
+      seaMap.openSavedRoute(it, alert.direction, alert.atUtc, alert.offsetMin)
+    } ?: seaMap.setRouteMode(true)
+    routeAlertAsked.value = null
+  }
+
+  // Incoming Google Maps share / geo: / GPX / KML / GeoJSON intent: opens MapPage with confirmation sheet before calculation.
+  val routeImport by routeImportAsked.collectAsStateWithLifecycle()
+  LaunchedEffect(routeImport) {
+    val req = routeImport ?: return@LaunchedEffect
+    while (backStack.size > 1) backStack.removeLastOrNull()
+    backStack.add(MapPage)
+    when (req.kind) {
+      RouteImportKind.MAPS_TEXT -> req.rawText?.let(seaMap::importGoogleMaps)
+      RouteImportKind.MAPS_OR_GEO_URI -> req.uriString?.let(seaMap::importGoogleMaps)
+      RouteImportKind.TRACE_URI -> {
+        val parsed =
+          req.uriString?.let { rawUri ->
+            withContext(Dispatchers.IO) {
+              runCatching { RouteGpxParser.parseFromUri(context.contentResolver, rawUri.toUri()) }.getOrNull()
+            }
+          }
+        if (parsed != null) seaMap.importLocalTrace(parsed)
+        else seaMap.setRouteMode(true)
+      }
+    }
+    routeImportAsked.value = null
+  }
+
   NavDisplay(
     backStack = backStack,
     onBack = { backStack.removeLastOrNull() },
@@ -127,11 +201,28 @@ fun MainNavigation(baseUrl: String, siteUrl: String, placeAsked: MutableStateFlo
             onWarnings = { backStack.add(WarningsPage) },
             onMap = { backStack.add(MapPage) },
             onAlerts = { backStack.add(AlertsPage) },
+            routeStore = routeStore,
+            onOpenRoute = { saved, dir ->
+              backStack.add(MapPage)
+              seaMap.openSavedRoute(saved, dir)
+            },
           )
         }
-        entry<Settings> { SettingsScreen(viewModel, nearby) { backStack.removeLastOrNull() } }
+        entry<Settings> {
+          SettingsScreen(
+            viewModel = viewModel,
+            nearby = nearby,
+            routeStore = routeStore,
+            routeRepository = routeRepository,
+            onOpenRoute = { saved, dir ->
+              while (backStack.size > 1) backStack.removeLastOrNull()
+              backStack.add(MapPage)
+              seaMap.openSavedRoute(saved, dir)
+            },
+          ) { backStack.removeLastOrNull() }
+        }
         entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
-        entry<MapPage> { SeaMapScreen(seaMap, viewModel, nearby) { backStack.removeLastOrNull() } }
+        entry<MapPage> { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } }
         entry<AlertsPage> { AlertsScreen(viewModel, nearby) { backStack.removeLastOrNull() } }
       },
   )

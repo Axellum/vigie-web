@@ -44,6 +44,8 @@ object VigieNotifications {
   /** The spot or the ski area of a notification of a slot or of the snow (`data.target`), and the activity of a slot. */
   const val EXTRA_TARGET = "target"
   const val EXTRA_ACTIVITY = "activity"
+  const val EXTRA_AT = "at"
+  const val EXTRA_OFFSET_MIN = "offset_min"
 
   private const val PREFS = "notifications"
   private const val KEY_TOKEN = "fcm_token"
@@ -112,6 +114,8 @@ object VigieNotifications {
     kind: String? = null,
     target: String? = null,
     activity: String? = null,
+    at: String? = null,
+    offsetMin: String? = null,
   ) {
     if (!allowed(context)) return
     makeChannels(context)
@@ -125,6 +129,8 @@ object VigieNotifications {
         kind?.let { putExtra(EXTRA_KIND, it) }
         target?.let { putExtra(EXTRA_TARGET, it) }
         activity?.let { putExtra(EXTRA_ACTIVITY, it) }
+        at?.let { putExtra(EXTRA_AT, it) }
+        offsetMin?.let { putExtra(EXTRA_OFFSET_MIN, it) }
       }
     val pending =
       PendingIntent.getActivity(

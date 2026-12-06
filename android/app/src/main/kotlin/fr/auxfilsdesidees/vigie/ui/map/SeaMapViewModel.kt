@@ -5,15 +5,37 @@ import androidx.lifecycle.viewModelScope
 import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.GeoBox
+import fr.auxfilsdesidees.vigie.data.GoogleMapsImportResult
+import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
+import fr.auxfilsdesidees.vigie.data.HikingPace
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.MapActivity
 import fr.auxfilsdesidees.vigie.data.MapBackground
 import fr.auxfilsdesidees.vigie.data.MapPin
+import fr.auxfilsdesidees.vigie.data.ParsedRouteTrace
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.Radar
 import fr.auxfilsdesidees.vigie.data.RadarFrame
+import fr.auxfilsdesidees.vigie.data.RouteApiException
+import fr.auxfilsdesidees.vigie.data.RouteDirection
+import fr.auxfilsdesidees.vigie.data.RouteGeocodeHit
+import fr.auxfilsdesidees.vigie.data.RouteMath
+import fr.auxfilsdesidees.vigie.data.RoutePlan
+import fr.auxfilsdesidees.vigie.data.RoutePoint3D
+import fr.auxfilsdesidees.vigie.data.RouteProfile
+import fr.auxfilsdesidees.vigie.data.RouteRepository
+import fr.auxfilsdesidees.vigie.data.RouteSchedule
+import fr.auxfilsdesidees.vigie.data.RouteSegment
+import fr.auxfilsdesidees.vigie.data.RouteStore
+import fr.auxfilsdesidees.vigie.data.RouteWaypoint
+import fr.auxfilsdesidees.vigie.data.RouteWeatherResponse
+import fr.auxfilsdesidees.vigie.data.RouteWeatherSample
+import fr.auxfilsdesidees.vigie.data.RouteWindow
+import fr.auxfilsdesidees.vigie.data.RouteWindowMode
+import fr.auxfilsdesidees.vigie.data.RouteWindowResult
+import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.SkiArea
@@ -59,6 +81,9 @@ class SeaMapViewModel(
   private val work: CoroutineContext = Dispatchers.Default,
   /** Where the background chosen is kept (the app's settings); nowhere in a test. */
   private val kept: KeyValue? = null,
+  private val routeRepository: RouteRepository = RouteRepository(),
+  private val mapsResolver: GoogleMapsResolver = GoogleMapsResolver(),
+  private val routeStore: RouteStore? = null,
 ) : ViewModel() {
   /** The weather layers of the map: the rain radar and the wind measured, off until chosen, the choice kept on the phone. */
   val weather = MapWeatherModel(viewModelScope, reader, clock, kept)
@@ -72,7 +97,7 @@ class SeaMapViewModel(
   /** The address of the tiles of one image of the radar's slider, measured or forecast. */
   fun radarTiles(radar: Radar, frame: RadarFrame): String = reader.radarTiles(radar, frame)
 
-  /** What the sheet shows: a spot of the map (its Mer page), a ski area, or a town (its Accueil). */
+  /** What the sheet shows: a spot of the map (its Mer page), a ski area, a town (its Accueil), or a route stop. */
   sealed interface Sheet {
     data class Spot(val spot: CatalogueSpot) : Sheet
 
@@ -82,7 +107,37 @@ class SeaMapViewModel(
     }
 
     data class Town(val place: Place, val skiAreaId: String? = null) : Sheet
+
+    data class RouteStop(val index: Int) : Sheet
   }
+
+  /** State for the "Trajet" / Route weather mode on the map. */
+  data class RouteUi(
+    val active: Boolean = false,
+    val collapsed: Boolean = false,
+    val profile: RouteProfile = RouteProfile.CAR,
+    val pace: HikingPace = HikingPace.NORMAL,
+    val waypoints: List<RouteWaypoint> = listOf(RouteWaypoint(0.0, 0.0, isHere = true), RouteWaypoint(0.0, 0.0)),
+    val pickWaypointIndex: Int? = null,
+    val departureUtc: Long = 0L,
+    val departureOffsetFromNowMin: Int = 0,
+    val plan: RoutePlan? = null,
+    val weather: RouteWeatherResponse? = null,
+    val window: RouteWindowResult? = null,
+    val selectedDeltaMin: Int = 0,
+    val segments: List<RouteSegment> = emptyList(),
+    val shownSamples: List<RouteWeatherSample> = emptyList(),
+    val pendingImport: GoogleMapsImportResult? = null,
+    val loadingImport: Boolean = false,
+    val loadingPlan: Boolean = false,
+    val loadingWeather: Boolean = false,
+    val savingRoute: Boolean = false,
+    val errorCode: String? = null,
+    val errorMessage: String? = null,
+    val activeSavedRouteId: String? = null,
+    val activeDirection: RouteDirection = RouteDirection.OUTBOUND,
+    val fitBoundsId: Long = 0L,
+  )
 
   /** The weather of a town's sheet: the last good read (null before one), whether it is being read, whether it failed. */
   data class TownState(val point: PointNow? = null, val readAt: Long = 0, val reading: Boolean = false, val failed: Boolean = false)
@@ -99,12 +154,14 @@ class SeaMapViewModel(
   fun open(sheet: Sheet) {
     _sheet.value = sheet
     sheetJob?.cancel()
+    if (sheet is Sheet.RouteStop) return
     sheetJob =
       viewModelScope.launch {
         when (sheet) {
           is Sheet.Spot -> readBeach(sheet.spot.id)
           is Sheet.Ski -> readTown(sheet.place)
           is Sheet.Town -> readTown(sheet.place)
+          is Sheet.RouteStop -> Unit
         }
       }
   }
@@ -121,6 +178,7 @@ class SeaMapViewModel(
       is Sheet.Spot -> _beaches.update { it - sheet.spot.id }
       is Sheet.Ski -> _towns.update { it - sheet.place.pointKey }
       is Sheet.Town -> _towns.update { it - sheet.place.pointKey }
+      is Sheet.RouteStop -> return
     }
     open(sheet)
   }
@@ -205,6 +263,9 @@ class SeaMapViewModel(
   val ui: StateFlow<Ui> = _ui.asStateFlow()
   private val _search = MutableStateFlow(Search())
   val search: StateFlow<Search> = _search.asStateFlow()
+  private val _route = MutableStateFlow(RouteUi())
+  val route: StateFlow<RouteUi> = _route.asStateFlow()
+  private var routeJob: Job? = null
 
   private var dark: String? = null
   /** The dark style was read from the site while the app runs (else it is the phone's copy, or none). */
@@ -466,6 +527,413 @@ class SeaMapViewModel(
   }
 
   private fun fold(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT)
+
+  // ---------------------------------------------------------------------------------------------------- route weather
+
+  fun setRouteMode(open: Boolean) {
+    _route.update { cur ->
+      if (open == cur.active) cur
+      else if (open) cur.copy(active = true, errorCode = null, errorMessage = null)
+      else cur.copy(active = false, pickWaypointIndex = null)
+    }
+    if (!open && _sheet.value is Sheet.RouteStop) close()
+  }
+
+  fun clearRoute() {
+    routeJob?.cancel()
+    _route.value = RouteUi(active = _route.value.active)
+    if (_sheet.value is Sheet.RouteStop) close()
+  }
+
+  fun setRouteCollapsed(collapsed: Boolean) {
+    _route.update { it.copy(collapsed = collapsed) }
+  }
+
+  fun setRouteProfile(profile: RouteProfile) {
+    _route.update { it.copy(profile = profile, errorCode = null, errorMessage = null) }
+  }
+
+  fun setHikingPace(pace: HikingPace) {
+    val cur = _route.value
+    _route.update { it.copy(pace = pace) }
+    val plan = cur.plan
+    if (plan != null && plan.profile == RouteProfile.FOOT && plan.engine.startsWith("local:")) {
+      val retimed = RouteMath.withHikingTiming(plan.points, pace)
+      val dur = (retimed.lastOrNull()?.offsetS ?: plan.nominalDurationS).coerceAtLeast(1)
+      val samples = RouteMath.sampleRoute(retimed, dur, RouteProfile.FOOT)
+      val updatedPlan = plan.copy(nominalDurationS = dur, points = retimed, samples = samples)
+      _route.update { it.copy(plan = updatedPlan) }
+      refreshRouteWeather(updatedPlan)
+    }
+  }
+
+  fun setDepartureOffsetMinutes(minutes: Int) {
+    val dep = (clock() / 1000) + minutes.coerceAtLeast(0) * 60L
+    _route.update { it.copy(departureOffsetFromNowMin = minutes, departureUtc = dep) }
+    _route.value.plan?.let(::refreshRouteWeather)
+  }
+
+  fun setDepartureUtc(epochUtc: Long) {
+    _route.update { it.copy(departureUtc = epochUtc, departureOffsetFromNowMin = -1) }
+    _route.value.plan?.let(::refreshRouteWeather)
+  }
+
+  fun setWaypoint(index: Int, waypoint: RouteWaypoint) {
+    _route.update { cur ->
+      if (index !in cur.waypoints.indices) cur
+      else cur.copy(waypoints = cur.waypoints.mapIndexed { i, w -> if (i == index) waypoint else w }, errorCode = null, errorMessage = null)
+    }
+  }
+
+  fun addWaypoint() {
+    _route.update { cur ->
+      if (cur.waypoints.size >= 7) cur
+      else {
+        val next = cur.waypoints.dropLast(1) + RouteWaypoint(0.0, 0.0) + cur.waypoints.last()
+        cur.copy(waypoints = next)
+      }
+    }
+  }
+
+  fun removeWaypoint(index: Int) {
+    _route.update { cur ->
+      if (cur.waypoints.size <= 2 || index !in cur.waypoints.indices) cur
+      else cur.copy(waypoints = cur.waypoints.filterIndexed { i, _ -> i != index })
+    }
+  }
+
+  fun swapWaypoints() {
+    _route.update { cur -> cur.copy(waypoints = cur.waypoints.reversed()) }
+  }
+
+  fun startPickWaypoint(index: Int?) {
+    _route.update { it.copy(pickWaypointIndex = index) }
+  }
+
+  fun onMapPickedWaypoint(lat: Double, lon: Double) {
+    val idx = _route.value.pickWaypointIndex ?: return
+    val label = String.format(Locale.ROOT, "%.4f, %.4f", lat, lon)
+    setWaypoint(idx, RouteWaypoint(lat, lon, label = label, isHere = false))
+    _route.update { it.copy(pickWaypointIndex = null) }
+  }
+
+  /** Searches places via `/data/places.json` first and `/api/route/geocode` for full street addresses. */
+  suspend fun searchRouteLocations(query: String): List<RouteGeocodeHit> {
+    val q = query.trim()
+    if (q.length < 2) return emptyList()
+    val hasAddressHint = q.contains(',') || q.any { it.isDigit() }
+    val placesDeferred = if (!hasAddressHint) orNull { searchPlaces(q) }.orEmpty() else emptyList()
+    val geocodeHits = orNull { routeRepository.geocode(q) }.orEmpty()
+    val fromPlaces = placesDeferred.take(4).map { h ->
+      val where = Words.placeWhere(h.region, h.country).ifEmpty { null }
+      RouteGeocodeHit(label = if (where != null) "${h.name} ($where)" else h.name, lat = h.lat, lon = h.lon, kind = "place")
+    }
+    return (geocodeHits + fromPlaces).distinctBy { "${RouteMath.snapToGrid(it.lat, it.lon, 0.01)}:${it.label}" }.take(6)
+  }
+
+  /** Prepares a local GPX/KML/GeoJSON trace confirmation sheet before computing weather. */
+  fun importLocalTrace(parsed: ParsedRouteTrace, profile: RouteProfile? = null) {
+    val chosenProfile = profile ?: _route.value.profile
+    val localPlan = parsed.toRoutePlan(chosenProfile, _route.value.pace)
+    _route.update {
+      it.copy(
+        active = true,
+        pendingImport =
+          GoogleMapsImportResult(
+            waypoints = parsed.waypoints,
+            profile = chosenProfile,
+            singlePlace = false,
+            localPlan = localPlan,
+          ),
+        errorCode = null,
+        errorMessage = null,
+      )
+    }
+  }
+
+  /** Resolves an incoming Google Maps share or `geo:` URI and opens the confirmation sheet before routing. */
+  fun importGoogleMaps(rawInput: String) {
+    routeJob?.cancel()
+    _route.update { it.copy(active = true, loadingImport = true, errorCode = null, errorMessage = null) }
+    routeJob =
+      viewModelScope.launch {
+        try {
+          val resolved = mapsResolver.resolve(rawInput)
+          if (resolved == null || resolved.waypoints.isEmpty()) {
+            _route.update { it.copy(loadingImport = false, errorCode = "gmaps_unreadable") }
+            return@launch
+          }
+          val enrichedWaypoints =
+            resolved.waypoints.map { wp ->
+              if (!wp.isHere && wp.lat == 0.0 && wp.lon == 0.0 && !wp.label.isNullOrBlank()) {
+                val hit = orNull { routeRepository.geocode(wp.label).firstOrNull() }
+                if (hit != null) wp.copy(lat = hit.lat, lon = hit.lon) else wp
+              } else {
+                wp
+              }
+            }
+          _route.update {
+            it.copy(
+              loadingImport = false,
+              pendingImport = resolved.copy(waypoints = enrichedWaypoints),
+            )
+          }
+        } catch (err: CancellationException) {
+          throw err
+        } catch (_: Exception) {
+          _route.update { it.copy(loadingImport = false, errorCode = "gmaps_unreadable") }
+        }
+      }
+  }
+
+  fun dismissPendingImport() {
+    _route.update { it.copy(pendingImport = null) }
+  }
+
+  fun confirmImport(
+    waypoints: List<RouteWaypoint>,
+    profile: RouteProfile,
+    hereCoords: Pair<Double, Double>? = null,
+  ) {
+    val pending = _route.value.pendingImport
+    _route.update {
+      it.copy(
+        pendingImport = null,
+        waypoints = waypoints,
+        profile = profile,
+        activeSavedRouteId = null,
+      )
+    }
+    val localPlan = pending?.localPlan
+    if (localPlan != null && waypoints == pending.waypoints) {
+      val updatedPlan =
+        if (localPlan.profile != profile) {
+          val retimed = RouteMath.withNominalTiming(localPlan.points, profile)
+          val dur = (retimed.lastOrNull()?.offsetS ?: localPlan.nominalDurationS).coerceAtLeast(1)
+          localPlan.copy(
+            profile = profile,
+            nominalDurationS = dur,
+            points = retimed,
+            samples = RouteMath.sampleRoute(retimed, dur, profile),
+          )
+        } else {
+          localPlan
+        }
+      _route.update { it.copy(plan = updatedPlan, collapsed = true, fitBoundsId = it.fitBoundsId + 1) }
+      refreshRouteWeather(updatedPlan)
+    } else {
+      calculateRoute(hereCoords)
+    }
+  }
+
+  fun calculateRoute(hereCoords: Pair<Double, Double>? = null) {
+    val cur = _route.value
+    val resolvedWaypoints =
+      cur.waypoints.map { wp ->
+        if (wp.isHere && hereCoords != null) wp.copy(lat = hereCoords.first, lon = hereCoords.second)
+        else wp
+      }
+    if (resolvedWaypoints.size < 2 || resolvedWaypoints.any { (it.lat == 0.0 && it.lon == 0.0) }) {
+      _route.update { it.copy(errorCode = if (resolvedWaypoints.any { it.isHere } && hereCoords == null) "here_unavailable" else "missing_waypoints") }
+      return
+    }
+    val depUtc = cur.departureUtc.takeIf { it > 0L } ?: ((clock() / 1000) + cur.departureOffsetFromNowMin.coerceAtLeast(0) * 60L)
+    routeJob?.cancel()
+    _route.update {
+      it.copy(
+        loadingPlan = true,
+        loadingWeather = false,
+        waypoints = resolvedWaypoints,
+        departureUtc = depUtc,
+        errorCode = null,
+        errorMessage = null,
+        activeSavedRouteId = null,
+      )
+    }
+    routeJob =
+      viewModelScope.launch {
+        try {
+          val plan = routeRepository.plan(resolvedWaypoints, cur.profile, cur.pace, ephemeral = true)
+          _route.update { it.copy(loadingPlan = false, plan = plan, collapsed = true, fitBoundsId = it.fitBoundsId + 1) }
+          loadWeatherAndWindow(plan, depUtc, RouteWindowMode.SOON, preferredOffsetMin = 0)
+        } catch (err: CancellationException) {
+          throw err
+        } catch (err: RouteApiException) {
+          _route.update { it.copy(loadingPlan = false, errorCode = err.code ?: "plan_failed", errorMessage = err.message) }
+        } catch (err: Exception) {
+          _route.update { it.copy(loadingPlan = false, errorCode = "network", errorMessage = err.message) }
+        }
+      }
+  }
+
+  fun openSavedRoute(
+    saved: SavedRoute,
+    direction: RouteDirection,
+    atUtc: Long? = null,
+    preferredOffsetMin: Int? = null,
+  ) {
+    val pts =
+      if (direction == RouteDirection.RETURN) {
+        RouteMath.withNominalTiming(saved.geometry.reversed(), saved.profile, saved.nominalDurationS)
+      } else {
+        RouteMath.withNominalTiming(saved.geometry, saved.profile, saved.nominalDurationS)
+      }
+    val samples =
+      if (direction == RouteDirection.RETURN) {
+        saved.samples.reversed().mapIndexed { idx, s ->
+          s.copy(
+            index = idx,
+            offsetS = (saved.nominalDurationS - s.offsetS).coerceAtLeast(0),
+            distM = (saved.distanceM - s.distM).coerceAtLeast(0.0),
+          )
+        }
+      } else {
+        saved.samples
+      }
+    val wps = if (direction == RouteDirection.RETURN) saved.waypoints.reversed() else saved.waypoints
+    val plan =
+      RoutePlan(
+        distanceM = saved.distanceM,
+        nominalDurationS = saved.nominalDurationS,
+        points = pts.ifEmpty { samples.map { RoutePoint3D(it.lat, it.lon, it.eleM, it.distM, it.offsetS) } },
+        samples = samples,
+        engine = "saved",
+        profile = saved.profile,
+        canSave = true,
+        attribution = "Saved Vigie route",
+      )
+    val nowUtc = clock() / 1000
+    // route_alert passes `at` already shifted by `offset_min`; recover the nominal departure before AROUND slot evaluation.
+    val depUtc =
+      when {
+        atUtc == null -> nowUtc
+        preferredOffsetMin != null && preferredOffsetMin != 0 -> atUtc - preferredOffsetMin * 60L
+        else -> atUtc
+      }
+    val mode = if (atUtc != null) RouteWindowMode.AROUND else RouteWindowMode.SOON
+    routeJob?.cancel()
+    _route.update {
+      it.copy(
+        active = true,
+        collapsed = true,
+        profile = saved.profile,
+        waypoints = wps,
+        departureUtc = depUtc,
+        plan = plan,
+        activeSavedRouteId = saved.id,
+        activeDirection = direction,
+        fitBoundsId = it.fitBoundsId + 1,
+        errorCode = null,
+        errorMessage = null,
+      )
+    }
+    routeJob =
+      viewModelScope.launch {
+        loadWeatherAndWindow(plan, depUtc, mode, preferredOffsetMin = preferredOffsetMin)
+      }
+  }
+
+  private fun refreshRouteWeather(plan: RoutePlan) {
+    val depUtc = _route.value.departureUtc.takeIf { it > 0L } ?: (clock() / 1000)
+    routeJob?.cancel()
+    routeJob =
+      viewModelScope.launch {
+        loadWeatherAndWindow(plan, depUtc, RouteWindowMode.SOON, preferredOffsetMin = 0)
+      }
+  }
+
+  private suspend fun loadWeatherAndWindow(
+    plan: RoutePlan,
+    departureUtc: Long,
+    mode: RouteWindowMode,
+    preferredOffsetMin: Int?,
+  ) {
+    _route.update { it.copy(loadingWeather = true, errorCode = null, errorMessage = null) }
+    try {
+      val weather = routeRepository.weather(plan.samples, departureUtc, plan.profile)
+      val nowUtc = clock() / 1000
+      val window =
+        if (weather.rainSoonByCell.isNotEmpty() || weather.gustHailSoonByCell.isNotEmpty() || weather.hourlyByCell.isNotEmpty()) {
+          RouteWindow.evaluate(
+            samples = plan.samples,
+            profile = plan.profile,
+            baseDepartureUtc = departureUtc,
+            nowUtc = nowUtc,
+            mode = mode,
+            rainSoonByCell = weather.rainSoonByCell,
+            gustHailSoonByCell = weather.gustHailSoonByCell,
+            hourlyByCell = weather.hourlyByCell,
+            warnings = weather.warnings,
+          )
+        } else {
+          null
+        }
+      val chosenDelta =
+        when {
+          preferredOffsetMin != null && window?.slots?.any { it.deltaMin == preferredOffsetMin } == true -> preferredOffsetMin
+          window?.bestDeltaMin != null -> window.bestDeltaMin
+          else -> 0
+        }
+      val slot = window?.slots?.firstOrNull { it.deltaMin == chosenDelta }
+      val shownSamples = slot?.sampleWeathers?.takeIf { it.size == plan.samples.size } ?: weather.samples
+      val segments = RouteMath.buildSegments(plan.points, shownSamples, plan.samples)
+      _route.update {
+        it.copy(
+          loadingWeather = false,
+          weather = weather,
+          window = window,
+          selectedDeltaMin = chosenDelta,
+          shownSamples = shownSamples,
+          segments = segments,
+        )
+      }
+    } catch (err: CancellationException) {
+      throw err
+    } catch (err: RouteApiException) {
+      _route.update { it.copy(loadingWeather = false, errorCode = err.code ?: "weather_failed", errorMessage = err.message) }
+    } catch (err: Exception) {
+      _route.update { it.copy(loadingWeather = false, errorCode = "weather_failed", errorMessage = err.message) }
+    }
+  }
+
+  /** Switches active 30-min departure slot purely in memory (zero extra API calls). */
+  fun selectWindowSlot(deltaMin: Int) {
+    val cur = _route.value
+    val plan = cur.plan ?: return
+    val slot = cur.window?.slots?.firstOrNull { it.deltaMin == deltaMin } ?: return
+    val shown = slot.sampleWeathers.takeIf { it.size == plan.samples.size } ?: cur.weather?.samples.orEmpty()
+    val segments = RouteMath.buildSegments(plan.points, shown, plan.samples)
+    _route.update {
+      it.copy(
+        selectedDeltaMin = deltaMin,
+        shownSamples = shown,
+        segments = segments,
+      )
+    }
+  }
+
+  suspend fun saveCurrentRoute(
+    name: String,
+    schedule: RouteSchedule?,
+    bearerSecret: String,
+  ): Result<SavedRoute> {
+    val cur = _route.value
+    val plan = cur.plan ?: return Result.failure(IllegalStateException("No computed route"))
+    if (!plan.canSave) return Result.failure(RouteApiException(422, "ephemeral_route"))
+    _route.update { it.copy(savingRoute = true) }
+    return try {
+      val saved = routeRepository.createRoute(bearerSecret, name, plan, cur.waypoints, schedule)
+        ?: return Result.failure(RouteApiException(401, "unauthorized"))
+      routeStore?.upsert(saved)
+      _route.update { it.copy(savingRoute = false, activeSavedRouteId = saved.id) }
+      Result.success(saved)
+    } catch (err: CancellationException) {
+      throw err
+    } catch (err: Exception) {
+      _route.update { it.copy(savingRoute = false) }
+      Result.failure(err)
+    }
+  }
 
   companion object {
     /** The verdicts and the figures of the hour, read again when the map opens later than this. */

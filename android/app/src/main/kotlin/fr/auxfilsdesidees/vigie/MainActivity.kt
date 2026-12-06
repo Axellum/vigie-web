@@ -33,6 +33,8 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
   /** The place a widget or a notification was touched for: the app opens on it (see [MainNavigation]). */
   private val placeAsked = MutableStateFlow<Asked?>(null)
+  private val routeAlertAsked = MutableStateFlow<RouteAlertAsked?>(null)
+  private val routeImportAsked = MutableStateFlow<RouteImportAsked?>(null)
   private val nextAskedId = AtomicLong(1L)
 
   /** A debug build only: the notification permission, then the token in the log (see [debugToken]). */
@@ -54,10 +56,20 @@ class MainActivity : ComponentActivity() {
     // What the sea map shows first, read in the background once per install or update: the map opens with its pins.
     lifecycleScope.launch(Dispatchers.IO) { runCatching { MapWarm.once(this@MainActivity) } }
     if (savedInstanceState == null) {
-      placeAsked.value = asked(intent)
+      handleIncomingIntent(intent)
       if (debuggable()) PhoneBells.useLocalSite(this, localSite())
     }
-    setContent { VigieTheme { MainNavigation(baseUrl, siteUrl, placeAsked) } }
+    setContent {
+      VigieTheme {
+        MainNavigation(
+          baseUrl = baseUrl,
+          siteUrl = siteUrl,
+          placeAsked = placeAsked,
+          routeAlertAsked = routeAlertAsked,
+          routeImportAsked = routeImportAsked,
+        )
+      }
+    }
     // MapLibre made once the screen is idle after its first frame: the sea map opens without waiting for it.
     Looper.myQueue().addIdleHandler {
       runCatching { BundledMap.install(applicationContext) }
@@ -106,6 +118,32 @@ class MainActivity : ComponentActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
+    handleIncomingIntent(intent)
+  }
+
+  private fun handleIncomingIntent(intent: Intent?) {
+    intent ?: return
+    val id = nextAskedId.getAndIncrement()
+    RouteIntentParser.parseRouteAlert(
+      kind = intent.getStringExtra(VigieNotifications.EXTRA_KIND),
+      target = intent.getStringExtra(VigieNotifications.EXTRA_TARGET),
+      at = intent.getStringExtra(VigieNotifications.EXTRA_AT),
+      offsetMin = intent.getStringExtra(VigieNotifications.EXTRA_OFFSET_MIN),
+      id = id,
+    )?.let {
+      routeAlertAsked.value = it
+      return
+    }
+    RouteIntentParser.parseRouteImport(
+      action = intent.action,
+      mimeType = intent.type,
+      dataUriString = intent.data?.toString(),
+      extraText = intent.getStringExtra(Intent.EXTRA_TEXT),
+      id = id,
+    )?.let {
+      routeImportAsked.value = it
+      return
+    }
     asked(intent)?.let { placeAsked.value = it }
   }
 

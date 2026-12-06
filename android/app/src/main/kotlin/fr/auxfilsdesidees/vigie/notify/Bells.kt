@@ -308,6 +308,9 @@ object Bells {
   /** The kinds of the alerts on a spot and on a ski area; their notifications name it in `target` (and `activity`). */
   const val ACTIVITY_SLOT = "activity_slot"
   const val FRESH_SNOW = "fresh_snow"
+
+  /** Pre-departure route alert notification (`data.kind`). */
+  const val ROUTE_ALERT = "route_alert"
 }
 
 /**
@@ -448,15 +451,40 @@ sealed interface RainSync {
  * Tells the server what the bells and the rain alerts are now. The secret stays in [prefs] (the app's private
  * preferences); [token] gives the Firebase token, asked only when a bell or an alert is on.
  */
-class BellSync(private val prefs: KeyValue, private val server: BellServer, private val token: suspend () -> String) {
+class BellSync(
+  private val prefs: KeyValue,
+  private val server: BellServer,
+  private val hasSavedRoutes: () -> Boolean = { false },
+  private val token: suspend () -> String,
+) {
   val secret: String?
     get() = prefs.read(KEY_SECRET)?.takeIf { it.isNotEmpty() }
 
+  /**
+   * Ensures an anonymous `device_secret` exists for signed-out saved routes by provisioning
+   * `POST /account/app/device` with `places = []` when absent.
+   */
+  suspend fun ensureSecret(timeZone: String?): String {
+    secret?.let { return it }
+    val tok = token()
+    tell(null, Bells.body(tok, timeZone, emptyList()))
+    return requireNotNull(secret) { "Missing device secret after registration" }
+  }
+
   suspend fun sync(choices: Choices, timeZone: String?): BellState {
     val known = secret
-    // The alerts on the spots and the areas need the phone on the server, with no place: nothing at all, it forgets the phone.
+    // The alerts on the spots and the areas need the phone on the server, with no place: nothing at all, it forgets the phone,
+    // UNLESS saved regular routes exist on the device (otherwise DELETE /account/app/device would ON DELETE CASCADE them).
     if (!choices.needsServer) {
-      forget(known)
+      if (!hasSavedRoutes()) {
+        forget(known)
+      } else if (known != null) {
+        // Keep the device alive on the server with empty places so seen_at refreshes without wiping routes.
+        runCatching {
+          val tok = token()
+          tell(known, Bells.body(tok, timeZone, emptyList()))
+        }
+      }
       return BellState.Off
     }
     val token = token()
