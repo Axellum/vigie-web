@@ -99,9 +99,11 @@
 			pour de la publicité ou de la mesure d'audience.
 		</p>
 		<p>
-			Un code part par le service d'envoi d'e-mails du site, qui voit votre adresse, le message et l'heure. Si
-			vous vous connectez avec Google, Google sait que vous vous connectez à Vigie, comme pour tout site où
-			l'on se connecte avec Google.
+			Un code part par Brevo, le service d'envoi d'e-mails du site, qui voit votre adresse, le message et
+			l'heure. Brevo garde la trace de l'envoi (adresse, objet, heure) un mois, et pas le message lui-même ;
+			il ajoute au message une image invisible qui lui dit s'il a été ouvert. Si vous vous connectez avec
+			Google, Google sait que vous vous connectez à Vigie, comme pour tout site où l'on se connecte avec
+			Google.
 		</p>
 		<h2>Pourquoi</h2>
 		<p>
@@ -313,9 +315,10 @@
 			measurement.
 		</p>
 		<p>
-			A code leaves through the site's e-mail sending service, which sees your address, the message and the
-			time. If you sign in with Google, Google knows you sign in to Vigie, as for any site where one signs in
-			with Google.
+			A code leaves through Brevo, the site's e-mail sending service, which sees your address, the message and
+			the time. Brevo keeps the record of the sending (address, subject, time) for a month, not the message
+			itself; it adds to the message an invisible image that tells it whether it was opened. If you sign in
+			with Google, Google knows you sign in to Vigie, as for any site where one signs in with Google.
 		</p>
 		<h2>Why</h2>
 		<p>

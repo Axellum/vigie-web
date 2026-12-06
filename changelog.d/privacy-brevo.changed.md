@@ -1,0 +1,1 @@
+- Privacy page and records of processing: the codes by e-mail leave through Brevo, named with what it keeps (the record of the sending for a month, not the message) and its open-tracking image.
