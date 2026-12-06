@@ -24,6 +24,11 @@
         <intent>
             <action android:name="android.intent.action.SHOW_ALARMS" />
         </intent>
+        <package android:name="com.google.android.deskclock" />
+        <package android:name="com.sec.android.app.clockpackage" />
+        <package android:name="com.android.deskclock" />
+        <package android:name="com.miui.clock" />
+        <package android:name="com.oneplus.deskclock" />
     </queries>
 
     <application

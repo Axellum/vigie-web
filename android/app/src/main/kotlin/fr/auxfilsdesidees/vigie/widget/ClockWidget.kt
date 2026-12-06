@@ -216,7 +216,7 @@ private fun ClockReady(
         modifier = GlanceModifier.defaultWeight().clickable(CycleWidgetPageAction.action(totalPages)),
         maxLines = 1,
       )
-      PageDots(current = safePage, count = totalPages, colors = colors, vertical = false)
+      HorizontalPageSwitch(current = safePage, count = totalPages, colors = colors)
     }
   }
 }

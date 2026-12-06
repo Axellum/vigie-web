@@ -69,11 +69,38 @@ object WidgetRefresh {
     if (left == 0) WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
   }
 
-  /** All Vigie home-screen widget kinds. */
-  private val RECEIVERS: List<KClass<out GlanceAppWidgetReceiver>> =
-    listOf(PlaceWidgetReceiver::class, FriseWidgetReceiver::class, ClockWidgetReceiver::class, ExpressWidgetReceiver::class)
+  /** All Vigie home-screen widget kinds paired with their receiver. */
+  private val ENTRIES: List<Pair<KClass<out GlanceAppWidgetReceiver>, () -> GlanceAppWidget>> =
+    listOf(
+      PlaceWidgetReceiver::class to { PlaceWidget() },
+      FriseWidgetReceiver::class to { FriseWidget() },
+      ClockWidgetReceiver::class to { ClockWidget() },
+      ExpressWidgetReceiver::class to { ExpressWidget() },
+    )
 
-  private fun widgets(): List<GlanceAppWidget> = listOf(PlaceWidget(), FriseWidget(), ClockWidget(), ExpressWidget())
+  private val RECEIVERS: List<KClass<out GlanceAppWidgetReceiver>> = ENTRIES.map { it.first }
+
+  /**
+   * Lists every active `(GlanceAppWidget, GlanceId)` pair resolved strictly via each receiver's own
+   * [AppWidgetManager.getAppWidgetIds], so two widget types can never overwrite each other even if a
+   * minifier or Glance state cache ever gets out of sync.
+   */
+  private fun activeWidgets(context: Context): List<Pair<GlanceAppWidget, androidx.glance.GlanceId>> {
+    val appWidgetManager = AppWidgetManager.getInstance(context)
+    val glanceManager = GlanceAppWidgetManager(context)
+    val out = ArrayList<Pair<GlanceAppWidget, androidx.glance.GlanceId>>()
+    for ((receiver, factory) in ENTRIES) {
+      val ids = appWidgetManager.getAppWidgetIds(ComponentName(context, receiver.java))
+      if (ids.isEmpty()) continue
+      val widget = factory()
+      for (appWidgetId in ids) {
+        runCatching { glanceManager.getGlanceIdBy(appWidgetId) }.getOrNull()?.let { gid ->
+          out += widget to gid
+        }
+      }
+    }
+    return out
+  }
 
   /** The widget behind a home screen's widget id. */
   fun widgetOf(context: Context, appWidgetId: Int): GlanceAppWidget =
@@ -123,13 +150,10 @@ object WidgetRefresh {
     } catch (_: Exception) {
       // The widget list keeps its plain picture; the widgets are drawn all the same.
     }
-    val manager = GlanceAppWidgetManager(context)
     val stamp = System.currentTimeMillis()
-    for (widget in widgets()) {
-      for (id in manager.getGlanceIds(widget.javaClass)) {
-        updateAppWidgetState(context, id) { it[PlaceWidget.STAMP] = stamp }
-        widget.update(context, id)
-      }
+    for ((widget, id) in activeWidgets(context)) {
+      updateAppWidgetState(context, id) { it[PlaceWidget.STAMP] = stamp }
+      widget.update(context, id)
     }
   }
 
@@ -142,16 +166,13 @@ object WidgetRefresh {
     val here = choices.herePlace ?: return
     val old = here.place.pointKey
     if (choices.places.any { it.key == old }) return
-    val manager = GlanceAppWidgetManager(context)
-    for (widget in widgets()) {
-      for (id in manager.getGlanceIds(widget.javaClass)) {
-        if (getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] != old) continue
-        updateAppWidgetState(context, id) {
-          it[PlaceWidget.PLACE] = here.key
-          it[PlaceWidget.NAME] = here.place.label
-        }
-        widget.update(context, id)
+    for ((widget, id) in activeWidgets(context)) {
+      if (getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] != old) continue
+      updateAppWidgetState(context, id) {
+        it[PlaceWidget.PLACE] = here.key
+        it[PlaceWidget.NAME] = here.place.label
       }
+      widget.update(context, id)
     }
   }
 
@@ -159,11 +180,9 @@ object WidgetRefresh {
   internal suspend fun refresh(context: Context) {
     AppData.adoptHere(context)
     rekeyHere(context)
-    val manager = GlanceAppWidgetManager(context)
     val keys =
-      widgets()
-        .flatMap { manager.getGlanceIds(it.javaClass) }
-        .mapNotNull { getAppWidgetState(context, PreferencesGlanceStateDefinition, it)[PlaceWidget.PLACE] }
+      activeWidgets(context)
+        .mapNotNull { (_, id) -> getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] }
         .toSet()
     if (keys.isEmpty()) return
     val repository = AppData.repository(context)

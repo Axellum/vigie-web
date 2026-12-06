@@ -496,36 +496,43 @@ private fun LiveWidgetPreview(
         .padding(horizontal = 14.dp, vertical = if (kind == WidgetRefresh.Kind.Express) 10.dp else 12.dp)
 
     if (kind == WidgetRefresh.Kind.Express) {
-      Row(cardMod, verticalAlignment = Alignment.CenterVertically) {
-        if (showClock) {
-          Column(Modifier.padding(end = 10.dp)) {
-            Text("21:14", style = TextStyle(color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, shadow = textShadow))
-            Text(stringResource(R.string.widget_preview_date_short), style = TextStyle(color = colors.textSecondary, fontSize = 11.sp, shadow = textShadow))
+      Column(cardMod, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          if (showClock) {
+            Column(Modifier.padding(end = 10.dp)) {
+              Text("21:14", style = TextStyle(color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, shadow = textShadow))
+              Text(stringResource(R.string.widget_preview_date_short), style = TextStyle(color = colors.textSecondary, fontSize = 11.sp, shadow = textShadow))
+            }
+            Box(Modifier.width(1.dp).height(30.dp).background(colors.divider))
+            Spacer(Modifier.width(10.dp))
           }
-          Box(Modifier.width(1.dp).height(30.dp).background(colors.divider))
-          Spacer(Modifier.width(10.dp))
-        }
-        Column(Modifier.weight(1f)) {
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("13°", style = TextStyle(color = colors.temperature(13.0), fontSize = 16.sp, fontWeight = FontWeight.Bold, shadow = textShadow))
-            Text(placeName, style = TextStyle(color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, shadow = textShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              Text("13°", style = TextStyle(color = colors.temperature(13.0), fontSize = 16.sp, fontWeight = FontWeight.Bold, shadow = textShadow))
+              Text(placeName, style = TextStyle(color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, shadow = textShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(
+              stringResource(R.string.widget_preview_rain),
+              style = TextStyle(color = colors.rain, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, shadow = textShadow),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
-          Text(
-            stringResource(R.string.widget_preview_rain),
-            style = TextStyle(color = colors.rain, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, shadow = textShadow),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
         }
-        Spacer(Modifier.width(8.dp))
-        Column(
-          Modifier.clip(RoundedCornerShape(10.dp)).background(colors.chipBg).padding(horizontal = 5.dp, vertical = 5.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-          Box(Modifier.size(width = 4.dp, height = 9.dp).clip(CircleShape).background(colors.dotActive))
-          Box(Modifier.size(4.dp).clip(CircleShape).background(colors.dotInactive))
-          if (showShortcuts) Box(Modifier.size(4.dp).clip(CircleShape).background(colors.dotInactive))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+          Text(stringResource(R.string.widget_page_flash), style = TextStyle(color = colors.textMuted, fontSize = 9.5.sp, shadow = textShadow))
+          Row(
+            Modifier.clip(RoundedCornerShape(10.dp)).background(colors.chipBg).padding(horizontal = 7.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            Text("‹", color = colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.size(width = 10.dp, height = 4.dp).clip(CircleShape).background(colors.dotActive))
+            Box(Modifier.size(4.dp).clip(CircleShape).background(colors.dotInactive))
+            if (showShortcuts) Box(Modifier.size(4.dp).clip(CircleShape).background(colors.dotInactive))
+            Box(Modifier.size(4.dp).clip(CircleShape).background(colors.dotInactive))
+            Text("›", color = colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+          }
         }
       }
     } else {
