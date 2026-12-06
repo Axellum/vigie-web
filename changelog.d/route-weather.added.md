@@ -1,0 +1,1 @@
+- Route weather mode on the map: compute car, bike, or elevation-aware hiking weather along a route from map clicks, address search, Google Maps links, or GPX/KML/GeoJSON traces, compare ±30-minute departure slots, sync stops with the time ruler, and save private regular routes with pre-departure alerts.

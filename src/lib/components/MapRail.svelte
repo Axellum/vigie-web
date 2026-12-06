@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	/** The drawing of a family's button. */
 	export type RailIcon =
-		'spots' | 'weather' | 'wind' | 'rain' | 'alerts' | 'tide' | 'map' | 'here' | 'sky' | 'travel';
+		'spots' | 'weather' | 'wind' | 'rain' | 'alerts' | 'tide' | 'map' | 'here' | 'sky' | 'travel' | 'route';
 	export interface RailFamily {
 		id: string;
 		icon: RailIcon;
@@ -60,6 +60,10 @@
 			{:else if f.icon === 'travel'}
 				<circle cx="12" cy="12" r="9" /><path
 					d="M3 12h18M12 3c2.6 2.8 2.6 15.2 0 18M12 3c-2.6 2.8-2.6 15.2 0 18"
+				/>
+			{:else if f.icon === 'route'}
+				<circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path
+					d="M8.2 18H13a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h4.8"
 				/>
 			{:else if f.icon === 'map'}
 				<path d="M2.5 19.5L9 8l3.6 6.2L15 10.5l6.5 9z" /><path d="M7.4 10.8l1.6 1.4 1.5-1.3" />

@@ -4,7 +4,8 @@
 		| { kind: 'zone'; key: string }
 		| { kind: 'fire'; lon: number; lat: number; props: Record<string, unknown> }
 		| { kind: 'tide'; lon: number; lat: number; props: Record<string, unknown> }
-		| { kind: 'spot'; id: string };
+		| { kind: 'spot'; id: string }
+		| { kind: 'route-stop'; index: number };
 </script>
 
 <script lang="ts">
@@ -125,6 +126,10 @@
 		/** The "Sargassum" layer of the sea ($lib/sargassum): a marker per commune of Madininair's bulletin, at its centre, with a
 		 *  dot per sensor; hidden below `SARGASSUM_FROM_ZOOM`, where the island is too small for them. Null: off. */
 		sargassum?: SargassumPin[] | null;
+		/** Route line segments colored by Lagrangian weather risk (`properties.risk`). */
+		routeLine?: FeatureCollection | null;
+		/** Route timed stops / placed waypoints (`properties.index`, `kind`, `risk`, `selected`). */
+		routeStops?: FeatureCollection | null;
 		onselect?: (selection: Selection) => void;
 		onmove?: (view: Box, zoom: number) => void;
 		/** When given, a click on the map chooses a place. */
@@ -170,6 +175,8 @@
 		spots = null,
 		pins = null,
 		sargassum = null,
+		routeLine = null,
+		routeStops = null,
 		onselect,
 		onmove,
 		onpick,
@@ -353,6 +360,8 @@
 	const auroraData = () => aurora ?? EMPTY;
 	const eclipseData = () => eclipse ?? EMPTY;
 	const tideData = () => tides ?? EMPTY;
+	const routeLineData = () => routeLine ?? EMPTY;
+	const routeStopsData = () => routeStops ?? EMPTY;
 	// The dots of the sea map's spots are thinned as its labels are (`layoutSpots`): `dotsKept` holds the ids drawn, null while
 	// the spots have no pins (the surf map draws every one of its spots).
 	let dotsKept: Set<string> | null = null;
@@ -649,12 +658,18 @@
 	const RAIN_FIELD_OPACITY = 0.72;
 	const OBSERVED_RAIN_OPACITY = 0.72;
 
+	function firstRouteOrLabels(): string | undefined {
+		if (!map) return labelsFrom;
+		return map.getLayer('vigie-route-line-casing') ? 'vigie-route-line-casing' : labelsFrom;
+	}
+
 	/** First radar layer currently on the map (or `labelsFrom` when none): global rain layers go right under it. */
-	/** First rain or radar layer on the map (or `labelsFrom`): the clouds go right under it, so that the rain stays in sight. */
+	/** First rain or radar layer on the map (or route/labels): the clouds go right under it, so that the rain stays in sight. */
 	function underRain(): string | undefined {
 		if (!map) return labelsFrom;
 		return (
-			map.getStyle().layers.find((l) => /^(rain-field-|observed-rain|radar-)/.test(l.id))?.id ?? labelsFrom
+			map.getStyle().layers.find((l) => /^(rain-field-|observed-rain|radar-)/.test(l.id))?.id ??
+			firstRouteOrLabels()
 		);
 	}
 
@@ -667,7 +682,7 @@
 	function beforeRadarOrLabels(): string | undefined {
 		if (!map) return labelsFrom;
 		const firstRadar = map.getStyle().layers.find((l) => l.id.startsWith('radar-'))?.id;
-		return firstRadar ?? labelsFrom;
+		return firstRadar ?? firstRouteOrLabels();
 	}
 
 	// What the `zones` source holds, by key (null: a list without keys, which is only replaced whole).
@@ -890,7 +905,7 @@
 						'raster-fade-duration': 0
 					}
 				},
-				labelsFrom
+				firstRouteOrLabels()
 			);
 			radarIds.add(id);
 			radarTilesOf.set(id, f.tiles);
@@ -1089,6 +1104,69 @@
 		syncObservedRain();
 		syncRainField();
 		syncRadar();
+		map.addSource('route-line', { type: 'geojson', data: routeLineData() });
+		map.addSource('route-stops', { type: 'geojson', data: routeStopsData() });
+		addUnderRain({
+			id: 'vigie-route-line-casing',
+			type: 'line',
+			source: 'route-line',
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: { 'line-color': css('--surface'), 'line-width': 7.5, 'line-opacity': 0.9 }
+		});
+		addUnderRain({
+			id: 'vigie-route-line',
+			type: 'line',
+			source: 'route-line',
+			filter: ['!=', ['get', 'risk'], 'unknown'],
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: {
+				'line-color': [
+					'match',
+					['get', 'risk'],
+					'high',
+					css('--sev-red'),
+					'moderate',
+					css('--sev-orange'),
+					'calm',
+					css('--calm-ink'),
+					css('--sev-none')
+				],
+				'line-width': 4.5
+			}
+		});
+		addUnderRain({
+			id: 'vigie-route-line-unknown',
+			type: 'line',
+			source: 'route-line',
+			filter: ['==', ['get', 'risk'], 'unknown'],
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: {
+				'line-color': css('--sev-none'),
+				'line-width': 4.5,
+				'line-dasharray': [2, 2]
+			}
+		});
+		addUnderRain({
+			id: 'vigie-route-stops',
+			type: 'circle',
+			source: 'route-stops',
+			paint: {
+				'circle-radius': ['case', ['in', ['get', 'kind'], ['literal', ['start', 'end']]], 7.5, 5],
+				'circle-color': [
+					'match',
+					['get', 'risk'],
+					'high',
+					css('--sev-red'),
+					'moderate',
+					css('--sev-orange'),
+					'calm',
+					css('--calm-ink'),
+					css('--sev-none')
+				],
+				'circle-stroke-color': ['case', ['==', ['get', 'selected'], true], css('--ink'), css('--surface')],
+				'circle-stroke-width': ['case', ['==', ['get', 'selected'], true], 3, 2]
+			}
+		});
 		map.addLayer({
 			id: 'place-radius',
 			type: 'line',
@@ -1626,6 +1704,7 @@
 				});
 				const pick = (layer: string, read: (p: Record<string, unknown>) => Selection) =>
 					map!.on('click', layer, (e) => {
+						if (onpick) return;
 						const f = e.features?.[0];
 						if (f) onselect?.(read(f.properties as Record<string, unknown>));
 					});
@@ -1635,16 +1714,25 @@
 				pick('spot-dot', (p) => ({ kind: 'spot', id: String(p.id) }));
 				for (const layer of ['fire-cell', 'fire-dot'])
 					map.on('click', layer, (e) => {
+						if (onpick) return;
 						const f = e.features?.[0];
 						if (f?.geometry.type !== 'Point') return;
 						const [lon, lat] = f.geometry.coordinates;
 						onselect?.({ kind: 'fire', lon, lat, props: { ...f.properties } });
 					});
 				map.on('click', 'tide-dot', (e) => {
+					if (onpick) return;
 					const f = e.features?.[0];
 					if (f?.geometry.type !== 'Point') return;
 					const [lon, lat] = f.geometry.coordinates;
 					onselect?.({ kind: 'tide', lon, lat, props: { ...f.properties } });
+				});
+				map.on('click', 'vigie-route-stops', (e) => {
+					if (onpick) return;
+					const f = e.features?.[0];
+					if (!f) return;
+					const idx = Number(f.properties?.index);
+					if (Number.isInteger(idx)) onselect?.({ kind: 'route-stop', index: idx });
 				});
 				for (const layer of [
 					'quake',
@@ -1653,21 +1741,21 @@
 					'fire-cell',
 					'fire-dot',
 					'tide-dot',
-					'spot-dot'
+					'spot-dot',
+					'vigie-route-stops'
 				]) {
 					map.on('mouseenter', layer, () => (map!.getCanvas().style.cursor = 'pointer'));
 					map.on('mouseleave', layer, () => (map!.getCanvas().style.cursor = onpick ? 'crosshair' : ''));
 				}
-				if (onpick) {
-					map.getCanvas().style.cursor = 'crosshair';
-					map.on('click', (e) => {
-						const at = e.lngLat.wrap();
-						onpick?.({ lat: at.lat, lon: at.lng });
-					});
-				}
+				map.on('click', (e) => {
+					if (!onpick) return;
+					const at = e.lngLat.wrap();
+					onpick({ lat: at.lat, lon: at.lng });
+				});
 				if (ontown) {
 					// A click on the canvas only (a pin's click is its own), and not on a spot's dot.
 					map.on('click', (e) => {
+						if (onpick) return;
 						if (e.originalEvent.target !== map!.getCanvas()) return;
 						if (
 							map!.getLayer('spot-dot') &&
@@ -1679,6 +1767,7 @@
 					});
 					let overTown = false;
 					map.on('mousemove', (e) => {
+						if (onpick) return;
 						const over = townAt(e.point) !== null;
 						if (over === overTown) return;
 						overTown = over;
@@ -1848,6 +1937,20 @@
 		if (ready && map?.getSource('drawing'))
 			(map.getSource('drawing') as GeoJSONSource).setData(drawingData());
 	});
+	$effect(() => {
+		void routeLine;
+		if (ready && map?.getSource('route-line'))
+			(map.getSource('route-line') as GeoJSONSource).setData(routeLineData());
+	});
+	$effect(() => {
+		void routeStops;
+		if (ready && map?.getSource('route-stops'))
+			(map.getSource('route-stops') as GeoJSONSource).setData(routeStopsData());
+	});
+	$effect(() => {
+		const picking = Boolean(onpick);
+		if (ready && map) map.getCanvas().style.cursor = picking ? 'crosshair' : '';
+	});
 	// A new frame given after the map started (data loaded later): move to it once. A frame taken back (null)
 	// leaves the map where it is, so the last one given is kept: a map that arrives after its frame was taken back
 	// (a drawn zone chosen before MapLibre loaded) opens on it, where it would be had it been there from the start.
@@ -1882,7 +1985,7 @@
 </svelte:head>
 
 <!-- data-ready: the base map is loaded and the map answers clicks (the end-to-end tests wait for it). -->
-<div class="wrap" data-ready={ready || undefined}>
+<div class="wrap" class:picking={Boolean(onpick)} data-ready={ready || undefined}>
 	<div class="map" bind:this={container} role="region" aria-label={label ?? tr('map.label')}></div>
 	{#if preview && !drawn && !moved && !failed}
 		<div class="preview" aria-hidden="true">
@@ -1907,6 +2010,9 @@
 		height: 100%;
 		min-height: inherit;
 		background: var(--map-land);
+	}
+	.wrap.picking :global(.maplibregl-marker) {
+		pointer-events: none;
 	}
 	.map {
 		position: absolute;

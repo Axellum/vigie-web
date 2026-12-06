@@ -1,0 +1,398 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+	buildRouteLineGeoJson,
+	buildRouteStopsGeoJson,
+	projectRouteWeatherAt,
+	RouteFamily,
+	type PlannedRouteResponse,
+	type RouteWeatherResponse
+} from './routeFamily.svelte';
+import type { RoutePoint3D, RouteSample } from '../route';
+import type { TownHour, TownWeather } from '../townWeather';
+
+const T0 = 1_796_032_800;
+
+function makeTownHour(t: number, tempC: number, precipMm: number, windGustKmh: number): TownHour {
+	return {
+		t,
+		tempC,
+		feelsLikeC: tempC,
+		precipMm,
+		precipProbPct: null,
+		windKmh: 15,
+		windGustKmh,
+		windDeg: 180,
+		cloudCoverPct: 50,
+		weatherCode: precipMm > 0 ? 61 : 2,
+		isDay: true
+	};
+}
+
+function makeTownWeather(lat: number, lon: number, tempC: number, hourly: TownHour[]): TownWeather {
+	return {
+		lat,
+		lon,
+		utcOffsetS: 3600,
+		provider: 'Open-Meteo',
+		current: {
+			tempC,
+			feelsLikeC: tempC,
+			humidityPct: 70,
+			pressureHpa: 1015,
+			windKmh: 15,
+			gustKmh: 25,
+			windDeg: 180,
+			rainMm: 0,
+			code: 2,
+			uv: null
+		},
+		rain: null,
+		daily: [],
+		hourly
+	};
+}
+
+function makePlan(): PlannedRouteResponse {
+	const points: RoutePoint3D[] = [
+		{ lat: 48.85, lon: 2.35, eleM: 35, distM: 0, offsetS: 0 },
+		{ lat: 48.86, lon: 2.38, eleM: 45, distM: 2500, offsetS: 300 },
+		{ lat: 48.87, lon: 2.42, eleM: 55, distM: 5000, offsetS: 600 },
+		{ lat: 48.88, lon: 2.46, eleM: 60, distM: 7500, offsetS: 900 }
+	];
+	const samples: RouteSample[] = [
+		{
+			index: 0,
+			lat: 48.85,
+			lon: 2.35,
+			eleM: 35,
+			distM: 0,
+			offsetS: 0,
+			cell005: '48.85,2.35',
+			cell001: '48.85,2.35'
+		},
+		{
+			index: 1,
+			lat: 48.87,
+			lon: 2.42,
+			eleM: 55,
+			distM: 5000,
+			offsetS: 600,
+			cell005: '48.85,2.4',
+			cell001: '48.87,2.42'
+		},
+		{
+			index: 2,
+			lat: 48.88,
+			lon: 2.46,
+			eleM: 60,
+			distM: 7500,
+			offsetS: 900,
+			cell005: '48.9,2.45',
+			cell001: '48.88,2.46'
+		}
+	];
+	return {
+		distanceM: 7500,
+		nominalDurationS: 900,
+		points,
+		samples,
+		engine: 'ign',
+		profile: 'car',
+		canSave: true,
+		attribution: 'IGN Géoplateforme'
+	};
+}
+
+function makeWeather(rainAtStart = 6.0): RouteWeatherResponse {
+	return {
+		samples: [
+			{
+				index: 0,
+				t: T0,
+				tempC: 14,
+				rainMmH: rainAtStart,
+				rainSource: 'piaf',
+				precipProbPct: null,
+				gustKmh: 25,
+				gustSource: 'arome_pi',
+				hailKgM2: 0,
+				elevationCorrectedM: null,
+				warnings: [],
+				risk: rainAtStart >= 4 ? 'high' : 'calm'
+			},
+			{
+				index: 1,
+				t: T0 + 600,
+				tempC: 15,
+				rainMmH: 0,
+				rainSource: 'piaf',
+				precipProbPct: null,
+				gustKmh: 20,
+				gustSource: 'arome_pi',
+				hailKgM2: 0,
+				elevationCorrectedM: null,
+				warnings: [],
+				risk: 'calm'
+			},
+			{
+				index: 2,
+				t: T0 + 900,
+				tempC: 15,
+				rainMmH: null,
+				rainSource: 'none',
+				precipProbPct: null,
+				gustKmh: null,
+				gustSource: 'none',
+				hailKgM2: null,
+				elevationCorrectedM: null,
+				warnings: [],
+				risk: 'unknown'
+			}
+		],
+		segments: [
+			{ fromIndex: 0, toIndex: 1, risk: rainAtStart >= 4 ? 'high' : 'calm', partial: false },
+			{ fromIndex: 1, toIndex: 2, risk: 'unknown', partial: true }
+		],
+		warnings: [],
+		cellSeries: {
+			points: {
+				'48.85,2.35': makeTownWeather(48.85, 2.35, 14, [
+					makeTownHour(T0, 14, 2, 25),
+					makeTownHour(T0 + 3600, 15, 0, 20)
+				]),
+				'48.85,2.4': makeTownWeather(48.85, 2.4, 15, [makeTownHour(T0, 15, 0, 20)])
+			},
+			rainSoon: {
+				'48.85,2.35': {
+					status: 'ok',
+					source: 'meteofrance_piaf',
+					horizonMinutes: 60,
+					wetNow: true,
+					rainStartsUtc: T0,
+					rainEndsUtc: T0 + 600,
+					maxMmH: rainAtStart,
+					startUtc: T0,
+					intervalMinutes: 5,
+					rate5mMmH: [rainAtStart, rainAtStart, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+				},
+				'48.87,2.42': {
+					status: 'ok',
+					source: 'meteofrance_piaf',
+					horizonMinutes: 60,
+					wetNow: false,
+					rainStartsUtc: null,
+					rainEndsUtc: null,
+					maxMmH: 0,
+					startUtc: T0,
+					intervalMinutes: 5,
+					rate5mMmH: new Array(12).fill(0)
+				}
+			},
+			gustHailSoon: {
+				'48.85,2.35': {
+					status: 'ok',
+					source: 'meteofrance_shortterm',
+					runUtc: T0 - 1800,
+					stepEndUtc: [T0 + 900, T0 + 1800, T0 + 2700, T0 + 3600],
+					gustKmh: [25, 25, 20, 20],
+					hailKgM2: [0, 0, 0, 0],
+					rainMm: [0.5, 0, 0, 0]
+				},
+				'48.85,2.4': {
+					status: 'ok',
+					source: 'meteofrance_shortterm',
+					runUtc: T0 - 1800,
+					stepEndUtc: [T0 + 900, T0 + 1800, T0 + 2700, T0 + 3600],
+					gustKmh: [20, 20, 20, 20],
+					hailKgM2: [0, 0, 0, 0],
+					rainMm: [0, 0, 0, 0]
+				},
+				'48.9,2.45': {
+					status: 'outside',
+					source: null,
+					runUtc: null,
+					stepEndUtc: [],
+					gustKmh: [],
+					hailKgM2: [],
+					rainMm: []
+				}
+			}
+		},
+		attributions: ['Météo-France'],
+		disclaimer: 'Calculated by Vigie from model forecasts — does not replace official warnings.',
+		paused: false
+	};
+}
+
+describe('RouteFamily GeoJSON and window projection helpers', () => {
+	it('builds routeLine GeoJSON preserving road geometry slices and unknown segment state', () => {
+		const plan = makePlan();
+		const weather = makeWeather();
+		const fc = buildRouteLineGeoJson(plan.points, plan.samples, weather.segments);
+		expect(fc.features).toHaveLength(2);
+		expect(fc.features[0].properties).toEqual({ index: 0, risk: 'high', partial: false });
+		expect((fc.features[0].geometry as { coordinates: number[][] }).coordinates).toHaveLength(3);
+		expect(fc.features[1].properties).toEqual({ index: 1, risk: 'unknown', partial: true });
+	});
+
+	it('builds routeStops GeoJSON for both planned samples and pre-plan waypoints', () => {
+		const pre = buildRouteStopsGeoJson([], [], [{ lat: 48.85, lon: 2.35 }, null], null);
+		expect(pre.features).toHaveLength(1);
+		expect(pre.features[0].properties?.kind).toBe('start');
+
+		const plan = makePlan();
+		const weather = makeWeather();
+		const planned = buildRouteStopsGeoJson(plan.samples, weather.samples, [], 1);
+		expect(planned.features).toHaveLength(3);
+		expect(planned.features[0].properties?.kind).toBe('start');
+		expect(planned.features[1].properties?.selected).toBe(true);
+		expect(planned.features[2].properties?.risk).toBe('unknown');
+	});
+
+	it('projects departure offset +15 min in memory with 0 extra API calls and keeps unknown missing', () => {
+		const plan = makePlan();
+		const weather = makeWeather(6.0);
+		const shifted = projectRouteWeatherAt(plan.samples, weather, T0 + 15 * 60, 'car');
+		expect(shifted.samples[0].rainMmH).toBe(0);
+		expect(shifted.samples[0].risk).toBe('calm');
+		// Sample 2 remains unknown (never coerced to calm).
+		expect(shifted.samples[2].risk).toBe('unknown');
+		expect(shifted.segments[0].risk).toBe('calm');
+		expect(shifted.segments[1].risk).toBe('unknown');
+	});
+});
+
+describe('RouteFamily actions and safety invariants', () => {
+	it('computes route plan then weather, and surfaces 422 bike_routing_unavailable without fallback', async () => {
+		const plan = makePlan();
+		const weather = makeWeather();
+		const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = String(input);
+			if (url === '/api/route/plan') {
+				const body = JSON.parse(String(init?.body ?? '{}'));
+				if (body.profile === 'bike') {
+					return Response.json({ error: 'bike_routing_unavailable' }, { status: 422 });
+				}
+				return Response.json(plan);
+			}
+			if (url === '/api/route/weather') {
+				return Response.json(weather);
+			}
+			return new Response(null, { status: 404 });
+		}) as unknown as typeof fetch;
+
+		const rf = new RouteFamily(fetcher);
+		rf.nowUtc = T0;
+		rf.setWaypoint(0, { lat: 48.85, lon: 2.35, label: 'Paris' });
+		rf.setWaypoint(1, { lat: 48.88, lon: 2.46, label: 'East' });
+		await rf.computeRoute();
+
+		expect(rf.planStatus).toBe('ok');
+		expect(rf.weatherStatus).toBe('ok');
+		expect(rf.inputsExpanded).toBe(false);
+		expect(rf.worstRisk).toBe('high');
+
+		// Switching to bike must fail honestly with 422 bike_routing_unavailable (never fall back to car/foot).
+		rf.setProfile('bike');
+		await vi.waitFor(() => expect(rf.planStatus).toBe('error'));
+		expect(rf.planError).toBe('bike_routing_unavailable');
+		expect(rf.plan).toBeNull();
+	});
+
+	it('imports local GPX trace and computes weather without calling /api/route/plan', async () => {
+		const weather = makeWeather(0);
+		const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+			expect(String(input)).toBe('/api/route/weather');
+			return Response.json(weather);
+		}) as unknown as typeof fetch;
+
+		const gpx = `<?xml version="1.0"?>
+			<gpx version="1.1"><trk><trkseg>
+				<trkpt lat="48.85" lon="2.35"><ele>35</ele></trkpt>
+				<trkpt lat="48.87" lon="2.42"><ele>120</ele></trkpt>
+			</trkseg></trk></gpx>`;
+
+		const rf = new RouteFamily(fetcher);
+		rf.nowUtc = T0;
+		await rf.importTraceFile({
+			name: 'morning.gpx',
+			size: gpx.length,
+			text: async () => gpx
+		});
+
+		expect(rf.planStatus).toBe('ok');
+		expect(rf.plan?.engine).toBe('trace');
+		expect(rf.plan?.format).toBe('gpx');
+		expect(rf.weatherStatus).toBe('ok');
+		expect(fetcher).toHaveBeenCalledTimes(1);
+	});
+
+	it('parses Google Maps link into confirmation state before planning and handles 401 on /me/routes', async () => {
+		const plan = makePlan();
+		const weather = makeWeather(0);
+		const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url === '/me/routes') return new Response(null, { status: 401 });
+			if (url === '/api/route/parse-gmaps') {
+				return Response.json({
+					kind: 'directions',
+					origin: { kind: 'coords', lat: 48.85, lon: 2.35, label: 'Start' },
+					destination: { kind: 'coords', lat: 48.88, lon: 2.46, label: 'End' },
+					waypoints: [],
+					profile: 'foot'
+				});
+			}
+			if (url === '/api/route/plan') return Response.json(plan);
+			if (url === '/api/route/weather') return Response.json(weather);
+			return new Response(null, { status: 404 });
+		}) as unknown as typeof fetch;
+
+		const rf = new RouteFamily(fetcher);
+		await rf.loadSavedRoutes();
+		expect(rf.savedRoutesMeta.status).toBe('unauthorized');
+		expect(rf.savedRoutes).toEqual([]);
+
+		await rf.parseGoogleMaps('https://maps.app.goo.gl/abc');
+		expect(rf.gmapsImport.status).toBe('confirm');
+		// Planning does NOT run until user confirms.
+		expect(rf.plan).toBeNull();
+
+		await rf.confirmGoogleMapsImport(null);
+		expect(rf.profile).toBe('foot');
+		expect(rf.planStatus).toBe('ok');
+		expect(rf.weatherStatus).toBe('ok');
+	});
+
+	it('resolves here origin via async callback on Google Maps single_place confirmation and errors honestly when unavailable', async () => {
+		const plan = makePlan();
+		const weather = makeWeather(0);
+		const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url === '/api/route/parse-gmaps') {
+				return Response.json({
+					kind: 'single_place',
+					origin: { kind: 'here' },
+					destination: { kind: 'coords', lat: 48.88, lon: 2.46, label: 'Dest' },
+					waypoints: [],
+					profile: null
+				});
+			}
+			if (url === '/api/route/plan') return Response.json(plan);
+			if (url === '/api/route/weather') return Response.json(weather);
+			return new Response(null, { status: 404 });
+		}) as unknown as typeof fetch;
+
+		const rf = new RouteFamily(fetcher);
+		await rf.parseGoogleMaps('https://maps.google.com/?q=48.88,2.46');
+		expect(rf.gmapsImport.status).toBe('confirm');
+
+		await rf.confirmGoogleMapsImport(async () => null);
+		expect(rf.gmapsImport.status).toBe('error');
+		expect(rf.gmapsImport.error).toBe('need_here');
+
+		await rf.confirmGoogleMapsImport(async () => ({ lat: 48.85, lon: 2.35 }));
+		expect(rf.gmapsImport.status).toBe('idle');
+		expect(rf.planStatus).toBe('ok');
+		expect(rf.weatherStatus).toBe('ok');
+	});
+});

@@ -105,6 +105,69 @@ const answer = (req, res) => {
 		res.end(JSON.stringify(body));
 		return;
 	}
+	if (url.pathname === '/ign/itineraire') {
+		const parseCoord = (raw) => {
+			const [lon, lat] = (raw ?? '').split(',').map(Number);
+			return Number.isFinite(lon) && Number.isFinite(lat) ? [lon, lat] : null;
+		};
+		const start = parseCoord(url.searchParams.get('start'));
+		const end = parseCoord(url.searchParams.get('end'));
+		const mids = (url.searchParams.get('intermediates') ?? '').split('|').map(parseCoord).filter(Boolean);
+		if (!start || !end) {
+			res.writeHead(400, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ error: 'bad_coords' }));
+			return;
+		}
+		const pts = [start, ...mids, end];
+		const coordinates = [];
+		for (let i = 0; i < pts.length - 1; i++) {
+			const [x0, y0] = pts[i];
+			const [x1, y1] = pts[i + 1];
+			if (i === 0) coordinates.push([x0, y0]);
+			coordinates.push([(x0 + x1) / 2, (y0 + y1) / 2], [x1, y1]);
+		}
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(
+			JSON.stringify({
+				geometry: { type: 'LineString', coordinates },
+				distance: 18500,
+				duration: 1200
+			})
+		);
+		return;
+	}
+	if (url.pathname === '/ign/alti') {
+		const chunks = [];
+		req.on('data', (c) => chunks.push(c));
+		req.on('end', () => {
+			let body = {};
+			try {
+				body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+			} catch {
+				body = {};
+			}
+			const count = String(body.lon ?? '')
+				.split('|')
+				.filter(Boolean).length;
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ elevations: Array.from({ length: count }, (_, i) => 120 + i * 25) }));
+		});
+		return;
+	}
+	if (url.pathname === '/ign/geocode') {
+		const q = (url.searchParams.get('q') ?? '').trim();
+		const features = q
+			? [
+					{
+						geometry: { type: 'Point', coordinates: [2.3522, 48.8566] },
+						properties: { label: `${q}, Paris`, name: q, type: 'housenumber' }
+					}
+				]
+			: [];
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ features }));
+		return;
+	}
 	if (url.pathname === '/v1/radar/france/nowcast') {
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(readFileSync(join(dir, 'radar-france-nowcast.json')));
@@ -327,6 +390,7 @@ const answer = (req, res) => {
 				step_end_utc: [],
 				gust_kmh: [],
 				hail_kg_m2: [],
+				rain_mm: [],
 				gust_max_kmh: null,
 				gust_max_at_utc: null,
 				hail_level: null,
@@ -389,12 +453,14 @@ const answer = (req, res) => {
 		const hours = Number(url.searchParams.get('hours') || 36);
 		const places = at.map(([lat, lon], i) => {
 			const warmer = (i % 5) - 2;
+			const inFr = lat >= 41 && lat <= 51.5 && lon >= -5.5 && lon <= 10;
 			const hourly = shifted.hourly
 				.filter((h) => h.time_utc + 3600 > now)
 				.slice(0, hours)
 				.map((h, k) => {
 					const out = Object.fromEntries(keys.map((key) => [key, h[key]]));
 					out.temp_c = h.temp_c + warmer;
+					if (inFr) out.precipitation_probability_pct = null;
 					if (i === 1 && k < 3) out.precipitation_mm = 1.2;
 					if (i === 2) out.wind_gust_kmh = 58;
 					return out;
