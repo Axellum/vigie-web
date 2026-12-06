@@ -14,6 +14,7 @@
 
     <!-- Switchable widget page names. -->
     <string name="widget_page_flash">Flash · rain &amp; alerts</string>
+    <string name="widget_page_frise">Timeline · rain &amp; hours</string>
     <string name="widget_page_hours">Next hours</string>
     <string name="widget_page_days">Next days</string>
     <string name="widget_forecast_empty">Forecast unavailable</string>

@@ -15,6 +15,7 @@
 
     <!-- Switchable widget page names. -->
     <string name="widget_page_flash">Flash · pluie &amp; alertes</string>
+    <string name="widget_page_frise">Frise · pluie &amp; heures</string>
     <string name="widget_page_hours">Prochaines heures</string>
     <string name="widget_page_days">Prochains jours</string>
     <string name="widget_forecast_empty">Prévisions non disponibles</string>

@@ -33,9 +33,9 @@ import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -53,13 +53,11 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 
 /**
- * « Vigie · Ligne Express »: clean single-row home-screen widget (4×1) designed to stay minimal and
- * readable at a glance:
- * - Optional compact native [android.widget.TextClock] + short date on the left (tapping opens system Clock).
- * - Multi-page center zone switched instantly via the discreet page dots on the right:
- *   - Page 0: current weather icon + temperature + place + priority Flash line (warnings, 5-min rain, upcoming route, or calm).
- *   - Page 1: configurable / auto quick shortcuts (Beaches, Mountain, Routes, Map, Alerts).
- *   - Page 2: next 4 forecast hours with icon and temperature.
+ * « Vigie · Ligne Express »: clean single-row home-screen widget (4×1) with horizontal page switcher (`‹ ● ○ ○ ○ ›`):
+ * - Page 0: optional compact native [android.widget.TextClock] + date (opens phone Clock) alongside current weather + priority Flash.
+ * - Page 1: compact single-row rain & hours frise (the 1-row timeline look, translucent and crisp).
+ * - Page 2: configurable / automatic quick shortcuts (Beaches, Mountain, Routes, Map, Alerts).
+ * - Page 3: next 4 forecast hours with icon and temperature.
  */
 class ExpressWidget : GlanceAppWidget() {
   override val sizeMode: SizeMode = SizeMode.Exact
@@ -78,12 +76,13 @@ class ExpressWidget : GlanceAppWidget() {
       val appearance = WidgetPrefs.appearance(prefs)
       val showClock = WidgetPrefs.showClock(prefs, default = true)
       val shortcutCfg = WidgetPrefs.shortcuts(prefs)
-      val page = WidgetPrefs.page(prefs, PAGE_COUNT)
+      val pageCount = if (shortcutCfg.enabled) PAGE_COUNT else PAGE_COUNT - 1
+      val page = WidgetPrefs.page(prefs, pageCount)
       ExpressBody(content, appWidgetId, appearance, showClock, shortcutCfg, page)
     }
   }
 
-  override val previewSizeMode: PreviewSizeMode = SizeMode.Responsive(setOf(DpSize(320.dp, 68.dp)))
+  override val previewSizeMode: PreviewSizeMode = SizeMode.Responsive(setOf(DpSize(320.dp, 86.dp)))
 
   override suspend fun providePreview(context: Context, widgetCategory: Int) {
     val now = System.currentTimeMillis() / 1000
@@ -101,9 +100,11 @@ class ExpressWidget : GlanceAppWidget() {
   }
 
   companion object {
-    const val PAGE_COUNT = 3
+    const val PAGE_COUNT = 4
   }
 }
+
+private enum class ExpressPage { Flash, Frise, Shortcuts, Hours }
 
 @Composable
 private fun ExpressBody(
@@ -125,9 +126,9 @@ private fun ExpressBody(
 
   TranslucentShell(
     colors = colors,
-    cornerDp = 20.dp,
+    cornerDp = 22.dp,
     paddingH = 11.dp,
-    paddingV = 7.dp,
+    paddingV = 6.dp,
     wholeClick = fallbackClick,
   ) {
     when (content) {
@@ -148,13 +149,60 @@ private fun ExpressReady(
   page: Int,
 ) {
   val context = LocalContext.current
-  val widthDp = LocalSize.current.width
+  val size = LocalSize.current
   val french = remember { isFrenchLocale(context) }
   val flash = remember(ready.view, ready.ctx.activeRoute, french) { WidgetFlash.pick(ready.view, ready.ctx.activeRoute, french) }
-  val effectivePageCount = if (shortcutCfg.enabled) ExpressWidget.PAGE_COUNT else 2
-  val safePage = Math.floorMod(page, effectivePageCount)
+  val pages =
+    remember(shortcutCfg.enabled) {
+      if (shortcutCfg.enabled) listOf(ExpressPage.Flash, ExpressPage.Frise, ExpressPage.Shortcuts, ExpressPage.Hours)
+      else listOf(ExpressPage.Flash, ExpressPage.Frise, ExpressPage.Hours)
+    }
+  val safeIndex = Math.floorMod(page, pages.size)
+  val activePage = pages[safeIndex]
 
-  Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+  Column(GlanceModifier.fillMaxSize()) {
+    // Top / main content area.
+    Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.CenterStart) {
+      when (activePage) {
+        ExpressPage.Flash -> ExpressFlashPage(ready, flash, colors, showClock)
+        ExpressPage.Frise -> ExpressFriseLinePage(ready, colors, widthDp = (size.width.value - 22f).coerceAtLeast(140f), heightDp = (size.height.value - 34f).coerceAtLeast(44f))
+        ExpressPage.Shortcuts -> ExpressShortcutsPage(ready, shortcutCfg, colors, showClock, compactLabels = size.width < 300.dp)
+        ExpressPage.Hours -> ExpressHoursPage(ready, colors)
+      }
+    }
+
+    Spacer(GlanceModifier.height(3.dp))
+
+    // Bottom horizontal bar with page label + horizontal switcher (`‹ ● ○ ○ ○ ›`).
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      val pageLabel =
+        context.getString(
+          when (activePage) {
+            ExpressPage.Flash -> R.string.widget_page_flash
+            ExpressPage.Frise -> R.string.widget_page_frise
+            ExpressPage.Shortcuts -> R.string.widget_config_shortcuts
+            ExpressPage.Hours -> R.string.widget_page_hours
+          },
+        )
+      Text(
+        pageLabel,
+        style = TextStyle(color = ColorProvider(colors.textMuted), fontSize = 9.5.sp, fontWeight = FontWeight.Medium),
+        modifier = GlanceModifier.defaultWeight().clickable(CycleWidgetPageAction.action(pages.size, step = 1)),
+        maxLines = 1,
+      )
+      HorizontalPageSwitch(current = safeIndex, count = pages.size, colors = colors)
+    }
+  }
+}
+
+@Composable
+private fun ExpressFlashPage(ready: Content.Ready, flash: WidgetFlash.Item, colors: WidgetColors, showClock: Boolean) {
+  val context = LocalContext.current
+  val view = ready.view
+  val intent = WidgetIntents.flashIntent(context, flash, ready.key)
+  val accentColor = colors.tone(flash.tone)
+
+  Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     if (showClock) {
       NativeClock(
         colors = colors,
@@ -162,85 +210,82 @@ private fun ExpressReady(
         onClick = WidgetIntents.clockIntent(context, ready.key),
         modifier = GlanceModifier.padding(end = 9.dp),
       )
-      Box(GlanceModifier.width(1.dp).height(34.dp).background(ColorProvider(colors.divider))) {}
+      Box(GlanceModifier.width(1.dp).height(30.dp).background(ColorProvider(colors.divider))) {}
       Spacer(GlanceModifier.width(9.dp))
     }
 
-    // Center switchable page area.
-    Box(GlanceModifier.defaultWeight().fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
-      when {
-        safePage == 0 -> ExpressFlashPage(ready, flash, colors)
-        safePage == 1 && shortcutCfg.enabled -> ExpressShortcutsPage(ready, shortcutCfg, colors, compactLabels = showClock && widthDp < 320.dp)
-        else -> ExpressHoursPage(ready, colors)
+    Row(
+      GlanceModifier.defaultWeight().clickable(actionStartActivity(intent)),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      WeatherGlyph(view.kind, 28.dp, colors)
+      Spacer(GlanceModifier.width(7.dp))
+      Column(GlanceModifier.defaultWeight()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          view.tempC?.let { temp ->
+            Text(
+              "${HomeBoard.fmt(temp)}°",
+              style = TextStyle(color = ColorProvider(colors.temperature(temp)), fontSize = 16.sp, fontWeight = FontWeight.Bold),
+              maxLines = 1,
+            )
+            Spacer(GlanceModifier.width(6.dp))
+          }
+          Text(
+            view.name,
+            style = TextStyle(color = ColorProvider(colors.text), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+          )
+        }
+        Spacer(GlanceModifier.height(1.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          val statusIcon =
+            when (flash.kind) {
+              WidgetFlash.Kind.WarningHigh, WidgetFlash.Kind.WarningLow -> R.drawable.ic_warning
+              WidgetFlash.Kind.RainSoon -> R.drawable.ic_umbrella
+              WidgetFlash.Kind.RouteSoon -> R.drawable.ic_route
+              else -> null
+            }
+          if (statusIcon != null) {
+            Image(
+              ImageProvider(statusIcon),
+              contentDescription = null,
+              modifier = GlanceModifier.size(12.dp),
+              colorFilter = ColorFilter.tint(ColorProvider(accentColor)),
+            )
+            Spacer(GlanceModifier.width(4.dp))
+          }
+          val statusColor = if (flash.kind == WidgetFlash.Kind.Calm) colors.textSecondary else accentColor
+          Text(
+            flash.singleLine,
+            style =
+              TextStyle(
+                color = ColorProvider(statusColor),
+                fontSize = 11.5.sp,
+                fontWeight = if (flash.kind == WidgetFlash.Kind.Calm) FontWeight.Normal else FontWeight.Medium,
+              ),
+            maxLines = 1,
+          )
+        }
       }
     }
-
-    Spacer(GlanceModifier.width(6.dp))
-    PageDots(current = safePage, count = effectivePageCount, colors = colors, vertical = true)
   }
 }
 
+/** Single-row rain & hours frise view embedded as a dedicated Express page. */
 @Composable
-private fun ExpressFlashPage(ready: Content.Ready, flash: WidgetFlash.Item, colors: WidgetColors) {
+private fun ExpressFriseLinePage(ready: Content.Ready, colors: WidgetColors, widthDp: Float, heightDp: Float) {
   val context = LocalContext.current
-  val view = ready.view
-  val intent = WidgetIntents.flashIntent(context, flash, ready.key)
-  val accentColor = colors.tone(flash.tone)
-
-  Row(
-    GlanceModifier.fillMaxWidth().clickable(actionStartActivity(intent)),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    WeatherGlyph(view.kind, 28.dp, colors)
-    Spacer(GlanceModifier.width(7.dp))
-    Column(GlanceModifier.defaultWeight()) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        view.tempC?.let { temp ->
-          Text(
-            "${HomeBoard.fmt(temp)}°",
-            style = TextStyle(color = ColorProvider(colors.temperature(temp)), fontSize = 16.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-          )
-          Spacer(GlanceModifier.width(6.dp))
-        }
-        Text(
-          view.name,
-          style = TextStyle(color = ColorProvider(colors.text), fontSize = 13.sp, fontWeight = FontWeight.Bold),
-          maxLines = 1,
-        )
-      }
-      Spacer(GlanceModifier.height(1.dp))
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        val statusIcon =
-          when (flash.kind) {
-            WidgetFlash.Kind.WarningHigh, WidgetFlash.Kind.WarningLow -> R.drawable.ic_warning
-            WidgetFlash.Kind.RainSoon -> R.drawable.ic_umbrella
-            WidgetFlash.Kind.RouteSoon -> R.drawable.ic_route
-            else -> null
-          }
-        if (statusIcon != null) {
-          Image(
-            ImageProvider(statusIcon),
-            contentDescription = null,
-            modifier = GlanceModifier.size(12.dp),
-            colorFilter = ColorFilter.tint(ColorProvider(accentColor)),
-          )
-          Spacer(GlanceModifier.width(4.dp))
-        }
-        val statusColor = if (flash.kind == WidgetFlash.Kind.Calm) colors.textSecondary else accentColor
-        Text(
-          flash.singleLine,
-          style =
-            TextStyle(
-              color = ColorProvider(statusColor),
-              fontSize = 11.5.sp,
-              fontWeight = if (flash.kind == WidgetFlash.Kind.Calm) FontWeight.Normal else FontWeight.Medium,
-            ),
-          maxLines = 1,
-        )
-      }
+  val palette = remember(colors.isLight) { colors.boardPalette() }
+  val bmp =
+    remember(ready.view, widthDp, heightDp, colors.isLight) {
+      BoardArt.frise(context, ready.view, widthDp, heightDp, BoardWidget.Look.Line, BoardWidget.Forecast.Hours, palette)
     }
-  }
+  Image(
+    ImageProvider(bmp),
+    contentDescription = BoardWidget.describe(ready.view),
+    modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(WidgetIntents.placeIntent(context, ready.key))),
+    contentScale = ContentScale.FillBounds,
+  )
 }
 
 @Composable
@@ -248,10 +293,11 @@ private fun ExpressShortcutsPage(
   ready: Content.Ready,
   shortcutCfg: ShortcutConfig,
   colors: WidgetColors,
+  showClock: Boolean,
   compactLabels: Boolean,
 ) {
   val context = LocalContext.current
-  val maxItems = if (compactLabels) 3 else 4
+  val maxItems = if (showClock && compactLabels) 3 else 4
   val list =
     remember(shortcutCfg, ready.ctx, maxItems) {
       shortcutCfg.resolve(
@@ -267,19 +313,29 @@ private fun ExpressShortcutsPage(
   val routeId = activeRoute?.first?.id ?: ready.ctx.firstRoute?.id
   val routeDir = activeRoute?.second?.direction
 
-  Row(
-    GlanceModifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    list.forEachIndexed { i, shortcut ->
-      ShortcutPill(
-        shortcut = shortcut,
+  Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    if (showClock && !compactLabels) {
+      NativeClock(
         colors = colors,
-        intent = WidgetIntents.shortcutIntent(context, shortcut, ready.key, routeId, routeDir),
-        showLabel = !compactLabels && list.size <= 3,
-        modifier = GlanceModifier.defaultWeight(),
+        compact = true,
+        onClick = WidgetIntents.clockIntent(context, ready.key),
+        modifier = GlanceModifier.padding(end = 8.dp),
       )
-      if (i < list.lastIndex) Spacer(GlanceModifier.width(5.dp))
+      Box(GlanceModifier.width(1.dp).height(28.dp).background(ColorProvider(colors.divider))) {}
+      Spacer(GlanceModifier.width(8.dp))
+    }
+    Row(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+      list.forEachIndexed { i, shortcut ->
+        val showText = !compactLabels && list.size <= 3
+        ShortcutPill(
+          shortcut = shortcut,
+          colors = colors,
+          intent = WidgetIntents.shortcutIntent(context, shortcut, ready.key, routeId, routeDir),
+          showLabel = showText,
+          modifier = GlanceModifier.defaultWeight(),
+        )
+        if (i < list.lastIndex) Spacer(GlanceModifier.width(5.dp))
+      }
     }
   }
 }

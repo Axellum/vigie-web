@@ -294,8 +294,14 @@ object BoardArt {
     val ix = x + 5
     val iw = w - 10
     val my = y + 3 + 6.5f
-    if (bars[0].known) textMid(HomeBoard.hm(bars[0].at, offsetS), ix, my, pal.rain, 10.5f, Weight.Bold, Paint.Align.LEFT)
-    textMid("+1 h", ix + iw, my, pal.t3, 10.5f, Weight.Medium, Paint.Align.RIGHT)
+    val tight = iw < 76f
+    val labelSize = if (tight) 9.5f else 10.5f
+    val t0 = if (bars[0].known) HomeBoard.hm(bars[0].at, offsetS).let { if (tight) it.replace("\u00A0", "").replace(" ", "") else it } else ""
+    val plus = if (tight) "+1h" else "+1\u00A0h"
+    if (t0.isNotEmpty()) textMid(t0, ix, my, pal.rain, labelSize, Weight.Bold, Paint.Align.LEFT)
+    val t0W = if (t0.isNotEmpty()) measure(t0, labelSize, Weight.Bold) else 0f
+    val plusW = measure(plus, labelSize, Weight.Medium)
+    if (t0W + plusW + 4f <= iw) textMid(plus, ix + iw, my, pal.t3, labelSize, Weight.Medium, Paint.Align.RIGHT)
     val by = y + 3 + 13 + 2
     val bh = y + h - 3 - by
     if (bh < 4) return
@@ -316,12 +322,13 @@ object BoardArt {
   private fun DrawScope.friseColumns(list: List<BoardWidget.FriseColumn>, w: Float, h: Float, big: Boolean, offsetS: Int) {
     val n = list.size
     val cw = w / n
-    val ic = if (big) 28f else 19f
-    val ts = if (big) 17f else 13f
-    val ls = if (big) 12f else 10.5f
-    val yLab = ls + 2
-    val yIcon = yLab + 3 + ic / 2
-    val yTemp = minOf(h - 4, yIcon + ic / 2 + ts + 1)
+    val compact = !big && h < 52f
+    val ic = if (big) 28f else if (compact) 13f else 19f
+    val ts = if (big) 17f else if (compact) 11.5f else 13f
+    val ls = if (big) 12f else if (compact) 9.5f else 10.5f
+    val yLab = ls + if (compact) 1.5f else 2f
+    val yIcon = yLab + (if (compact) 2f else 3f) + ic / 2
+    val yTemp = minOf(h - (if (compact) 3f else 4f), yIcon + ic / 2 + ts + (if (compact) 0f else 1f))
     val room = h - yTemp >= ts - 1
     val stacked = room && cw < 46 && list.any { it.low != null }
     val footBase = h - FOOT_TEXT - 2
@@ -745,12 +752,16 @@ object BoardArt {
     block: DrawScope.() -> Unit,
   ): Bitmap {
     pal = palette
-    val density = context.resources.displayMetrics.density
-    dpScale = density * scale
-    val pw = (w * density).roundToInt().coerceAtLeast(1)
-    val ph = (h * density).roundToInt().coerceAtLeast(1)
+    val rawDensity = context.resources.displayMetrics.density
+    val rawPixels = (w * rawDensity) * (h * rawDensity)
+    // Keep large widget bitmaps crisp while staying comfortably under Android's RemoteViews IPC memory cap.
+    val maxPixels = 1_100_000f
+    val effDensity = if (rawPixels > maxPixels) rawDensity * kotlin.math.sqrt(maxPixels / rawPixels) else rawDensity
+    dpScale = effDensity * scale
+    val pw = (w * effDensity).roundToInt().coerceAtLeast(1)
+    val ph = (h * effDensity).roundToInt().coerceAtLeast(1)
     val image = ImageBitmap(pw, ph)
-    // The picture's density is the screen's times the scale: the card's columns ([drawHours], [drawDays]) draw by it.
+    // The picture's density is the effective bitmap density times the scale: the card's columns draw by it.
     val at = Density(dpScale, 1f)
     val app = context.applicationContext ?: context
     measurer = TextMeasurer(createFontFamilyResolver(app), at, LayoutDirection.Ltr)

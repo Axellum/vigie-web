@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.widget
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -70,12 +71,38 @@ internal data class WidgetContextInfo(
 
 /** Deep-link intents and Glance callbacks shared across all Vigie home-screen widgets. */
 object WidgetIntents {
-  /** Opens the phone's system Clock/Alarms app when tapping the time block, falling back to Vigie if unavailable. */
+  private val KNOWN_CLOCK_PACKAGES =
+    listOf(
+      "com.google.android.deskclock",
+      "com.sec.android.app.clockpackage",
+      "com.android.deskclock",
+      "com.miui.clock",
+      "com.oneplus.deskclock",
+    )
+
+  /**
+   * Opens the phone's Clock app directly via its launcher activity (reliable across Android 12–17 where
+   * DeskClock's HandleApiCalls may ignore widget PendingIntents for ACTION_SHOW_ALARMS), falling back
+   * to ACTION_SHOW_ALARMS and finally to Vigie if no clock app is installed.
+   */
   fun clockIntent(context: Context, fallbackPlaceKey: String?): Intent {
-    val alarm = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    return if (alarm.resolveActivity(context.packageManager) != null) {
-      alarm
-    } else if (fallbackPlaceKey != null) {
+    val pm = context.packageManager
+    val showAlarms = Intent(AlarmClock.ACTION_SHOW_ALARMS)
+    val resolvedPkg = showAlarms.resolveActivity(pm)?.packageName
+    if (!resolvedPkg.isNullOrBlank()) {
+      pm.getLaunchIntentForPackage(resolvedPkg)?.let { launch ->
+        return launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+      }
+    }
+    for (pkg in KNOWN_CLOCK_PACKAGES) {
+      pm.getLaunchIntentForPackage(pkg)?.let { launch ->
+        return launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+      }
+    }
+    if (showAlarms.resolveActivity(pm) != null) {
+      return showAlarms.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    return if (fallbackPlaceKey != null) {
       placeIntent(context, fallbackPlaceKey)
     } else {
       Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -152,7 +179,7 @@ object WidgetIntents {
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 }
 
-/** Glance callback that cycles a widget's active page (e.g. Flash -> Shortcuts -> Hours) without opening the app. */
+/** Glance callback that cycles a widget's active page (e.g. Flash -> Frise -> Shortcuts -> Hours) without opening the app. */
 class CycleWidgetPageAction : ActionCallback {
   override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
     val count = (parameters[KEY_COUNT] ?: 3).coerceAtLeast(1)
@@ -160,6 +187,7 @@ class CycleWidgetPageAction : ActionCallback {
     updateAppWidgetState(context, glanceId) { prefs ->
       val current = prefs[WidgetPrefs.PAGE] ?: 0
       prefs[WidgetPrefs.PAGE] = Math.floorMod(current + step, count)
+      prefs[PlaceWidget.STAMP] = System.currentTimeMillis()
     }
     val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
     WidgetRefresh.widgetOf(context, appWidgetId).update(context, glanceId)
@@ -259,10 +287,20 @@ internal fun NativeClock(
       else -> R.layout.widget_clock_large
     }
   val rv =
-    remember(layoutId, colors.text, colors.textSecondary) {
+    remember(layoutId, colors.text, colors.textSecondary, onClick.component, onClick.action) {
+      val pi =
+        PendingIntent.getActivity(
+          context,
+          if (compact) 4101 else 4102,
+          onClick,
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
       RemoteViews(context.packageName, layoutId).apply {
         setTextColor(R.id.widget_clock_time, colors.text.toArgb())
         setTextColor(R.id.widget_clock_date, colors.textSecondary.toArgb())
+        setOnClickPendingIntent(R.id.widget_clock_root, pi)
+        setOnClickPendingIntent(R.id.widget_clock_time, pi)
+        setOnClickPendingIntent(R.id.widget_clock_date, pi)
       }
     }
   Box(modifier.clickable(actionStartActivity(onClick))) {
@@ -329,58 +367,59 @@ internal fun ShortcutPill(
   }
 }
 
-/** Subtle vertical or horizontal page dots with an easy touch target to cycle pages on the home screen. */
+/**
+ * Horizontal page switcher (`‹ ● ○ ○ ›`) with generous touch targets for cycling previous/next pages
+ * directly on the home screen without opening the app.
+ */
 @Composable
-internal fun PageDots(
+internal fun HorizontalPageSwitch(
   current: Int,
   count: Int,
   colors: WidgetColors,
-  vertical: Boolean,
   modifier: GlanceModifier = GlanceModifier,
 ) {
   if (count <= 1) return
-  val action = CycleWidgetPageAction.action(count = count, step = 1)
-  if (vertical) {
-    Column(
-      modifier =
-        modifier
-          .cornerRadius(12.dp)
-          .background(ColorProvider(if (colors.useShadow) Color(0x4D0A1220) else colors.chipBg))
-          .clickable(action)
-          .padding(horizontal = 6.dp, vertical = 6.dp),
+  val pillBg = if (colors.useShadow) Color(0x5A0A1220) else colors.chipBg
+  Row(
+    modifier = modifier.cornerRadius(12.dp).background(ColorProvider(pillBg)),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Box(
+      GlanceModifier.clickable(CycleWidgetPageAction.action(count = count, step = -1))
+        .padding(start = 8.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        "‹",
+        style = TextStyle(color = ColorProvider(colors.textSecondary), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+        maxLines = 1,
+      )
+    }
+    Row(
+      GlanceModifier.clickable(CycleWidgetPageAction.action(count = count, step = 1))
+        .padding(horizontal = 2.dp, vertical = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       for (i in 0 until count) {
         val active = i == current
         Box(
-          GlanceModifier.size(width = 5.dp, height = if (active) 10.dp else 5.dp)
+          GlanceModifier.size(width = if (active) 11.dp else 5.dp, height = 5.dp)
             .cornerRadius(3.dp)
             .background(ColorProvider(if (active) colors.dotActive else colors.dotInactive)),
         ) {}
-        if (i < count - 1) Spacer(GlanceModifier.height(3.dp))
+        if (i < count - 1) Spacer(GlanceModifier.width(3.dp))
       }
     }
-  } else {
-    Row(
-      modifier =
-        modifier
-          .cornerRadius(12.dp)
-          .background(ColorProvider(if (colors.useShadow) Color(0x4D0A1220) else colors.chipBg))
-          .clickable(action)
-          .padding(horizontal = 8.dp, vertical = 5.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalAlignment = Alignment.CenterHorizontally,
+    Box(
+      GlanceModifier.clickable(CycleWidgetPageAction.action(count = count, step = 1))
+        .padding(start = 6.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+      contentAlignment = Alignment.Center,
     ) {
-      for (i in 0 until count) {
-        val active = i == current
-        Box(
-          GlanceModifier.size(width = if (active) 12.dp else 5.dp, height = 5.dp)
-            .cornerRadius(3.dp)
-            .background(ColorProvider(if (active) colors.dotActive else colors.dotInactive)),
-        ) {}
-        if (i < count - 1) Spacer(GlanceModifier.width(4.dp))
-      }
+      Text(
+        "›",
+        style = TextStyle(color = ColorProvider(colors.textSecondary), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+        maxLines = 1,
+      )
     }
   }
 }

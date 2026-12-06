@@ -1,0 +1,1 @@
+- Android widgets: prevent R8 from merging distinct `GlanceAppWidget` subclasses and resolve updates per receiver, fix tapping the native `TextClock` to open the phone's Clock app directly, move the widget page switcher to a horizontal `‹ ● ○ ○ ›` bar, add the 1-row rain/hours frise as an Express page, and allow resizing `Vigie · la frise` down to a single row.
