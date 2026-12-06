@@ -1,0 +1,1 @@
+- Account page: "My subscription" section (current plan, due date, days remaining, limits, gift code redemption, history) and "Connected devices" section with remote session sign-out.

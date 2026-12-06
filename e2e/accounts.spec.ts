@@ -2090,3 +2090,86 @@ test('the app linked to an account: a code entered on the account page, a secret
 	await page.goto('/account');
 	await expect(page.getByText('Aucun appareil pour l’instant.')).toBeVisible();
 });
+
+test('my subscription: free plan, gift code redemption, history, and remote session sign-out', async ({
+	browser,
+	page
+}) => {
+	await authenticator(page);
+	const name = unique('Sasha');
+	await createAccount(page, name);
+
+	// Subscription section shows free plan, free-period notice and planned limits.
+	const sub = page.locator('#subscription');
+	await expect(sub).toContainText('Gratuit');
+	await expect(sub).toContainText('Gratuité en cours');
+	await expect(sub).toContainText('Lieux météo : 1');
+	await expect(sub).toContainText('Plages suivies : 2');
+	await expect(sub).toContainText('Domaines skiables : 2');
+
+	// Invalid gift code is refused.
+	await sub.getByLabel('Code offert').fill('AAAA-BBBB-CCCC');
+	await sub.getByRole('button', { name: 'Utiliser ce code' }).click();
+	await expect(sub.getByText('Ce code n’est pas valable')).toBeVisible();
+
+	// A real gift code made by scripts/subscription.mjs opens the Member plan and records history.
+	const codeOut = execFileSync(
+		process.execPath,
+		['scripts/subscription.mjs', '--code', '30d', '--uses', '2'],
+		{
+			env: { ...process.env, DATABASE_URL },
+			encoding: 'utf-8'
+		}
+	);
+	const giftCode = codeOut.trim().split('\n')[0].trim();
+	expect(giftCode).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+
+	await sub.getByLabel('Code offert').fill(giftCode.toLowerCase());
+	await sub.getByRole('button', { name: 'Utiliser ce code' }).click();
+	await expect(sub.getByText('Code activé : offre Membre')).toBeVisible();
+	await expect(sub.locator('.sub-plan')).toHaveText('Membre');
+	await expect(sub).toContainText('30 jours restants');
+	await expect(sub).toContainText('Sans limite de lieux, plages ni domaines skiables.');
+	await expect(sub.locator('.sub-history li')).toHaveCount(1);
+	await expect(sub.locator('.sub-history li').first()).toContainText('Abonnement ouvert');
+
+	// Reusing the same code on the same account is refused with 'used'.
+	await sub.getByLabel('Code offert').fill(giftCode);
+	await sub.getByRole('button', { name: 'Utiliser ce code' }).click();
+	await expect(sub.getByText('Ce compte a déjà utilisé ce code.')).toBeVisible();
+
+	// Connected devices: opening a second browser context creates a second session that can be signed out remotely.
+	const sessionsSection = page.locator('#sessions');
+	await expect(sessionsSection.locator('.sessions li')).toHaveCount(1);
+	await expect(sessionsSection.locator('.sessions li').first()).toContainText('cet appareil');
+
+	const sql = postgres(DATABASE_URL, { max: 1 });
+	const [owner] = await sql<{ id: string }[]>`select id from users where name = ${name}`;
+	await sql.end();
+
+	const secondContext = await browser.newContext();
+	try {
+		await forwardedProto(secondContext);
+		const secondPage = await secondContext.newPage();
+		await authenticator(secondPage);
+		await secondPage.goto(invite('--recover', owner.id, 'second browser'));
+		await secondPage.getByRole('button', { name: 'Ajouter une passkey sur cet appareil' }).click();
+		await expect(secondPage).toHaveURL(/\/account$/);
+
+		await page.goto('/account');
+		await expect(sessionsSection.locator('.sessions li')).toHaveCount(2);
+		await expect(
+			sessionsSection.getByRole('button', { name: 'Déconnecter les autres appareils' })
+		).toBeVisible();
+
+		// Revoking the other session kicks out the second browser immediately.
+		await sessionsSection.getByRole('button', { name: 'Déconnecter', exact: true }).click();
+		await expect(sessionsSection.getByText('Appareil déconnecté.')).toBeVisible();
+		await expect(sessionsSection.locator('.sessions li')).toHaveCount(1);
+
+		await secondPage.goto('/account');
+		await expect(secondPage).toHaveURL(/\/login$/);
+	} finally {
+		await secondContext.close();
+	}
+});

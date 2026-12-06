@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
 import type { Lang } from '#lib/i18n.js';
 export { cleanName } from '#lib/names.js';
-import type { Sql } from './db';
+import type { Query, Sql } from './db';
 import { listPages } from './pages';
 import { listPlaces } from './savedPlaces';
 import { exportSubscriptions } from './subscriptions';
@@ -17,6 +17,8 @@ const DAY_MS = 86_400_000;
 export const newSecret = (bytes = 32): string => randomBytes(bytes).toString('base64url');
 export const digest = (secret: string): Buffer => createHash('sha256').update(secret).digest();
 
+export type SessionKind = 'web' | 'android';
+
 export interface User {
 	id: string;
 	name: string;
@@ -24,6 +26,18 @@ export interface User {
 	/** The address the account has proven, or null (an account opened by an invitation, before any address). */
 	email: string | null;
 	createdAt: Date;
+	/** The public id of the session that authenticated this request, when read from a session. */
+	sessionId?: string;
+}
+
+export interface SessionInfo {
+	id: string;
+	kind: SessionKind;
+	label: string | null;
+	createdAt: Date;
+	lastUsedAt: Date;
+	expiresAt: Date;
+	current: boolean;
 }
 
 /** An invitation code as it appears in a link: 16 to 64 characters of base64url. */
@@ -53,9 +67,18 @@ export async function sessionUser(sql: Sql, cookies: Cookies, secure: boolean): 
 	if (!token) return null;
 	const hash = digest(token);
 	const [row] = await sql<
-		{ id: string; name: string; lang: Lang; email: string | null; created_at: Date; expires_at: Date }[]
+		{
+			id: string;
+			name: string;
+			lang: Lang;
+			email: string | null;
+			created_at: Date;
+			expires_at: Date;
+			session_id: string;
+			last_used_at: Date;
+		}[]
 	>`
-		select u.id, u.name, u.lang, u.email, u.created_at, s.expires_at
+		select u.id, u.name, u.lang, u.email, u.created_at, s.expires_at, s.id as session_id, s.last_used_at
 		from sessions s join users u on u.id = s.user_id
 		where s.token_hash = ${hash} and s.expires_at > now()`;
 	if (!row) {
@@ -64,11 +87,73 @@ export async function sessionUser(sql: Sql, cookies: Cookies, secure: boolean): 
 	}
 	if (row.expires_at.getTime() - Date.now() < (SESSION_DAYS / 2) * DAY_MS) {
 		const expires = new Date(Date.now() + SESSION_DAYS * DAY_MS);
-		await sql`update sessions set expires_at = ${expires} where token_hash = ${hash}`;
+		await sql`update sessions set expires_at = ${expires}, last_used_at = now() where token_hash = ${hash}`;
 		setSessionCookie(cookies, token, expires, secure);
+	} else if (Date.now() - row.last_used_at.getTime() > 3_600_000) {
+		await sql`update sessions set last_used_at = now() where token_hash = ${hash}`;
 	}
 	await sql`update users set last_seen_at = now() where id = ${row.id} and last_seen_at < now() - interval '1 hour'`;
-	return { id: row.id, name: row.name, lang: row.lang, email: row.email, createdAt: row.created_at };
+	return {
+		id: row.id,
+		name: row.name,
+		lang: row.lang,
+		email: row.email,
+		createdAt: row.created_at,
+		sessionId: row.session_id
+	};
+}
+
+/** Live sessions of an account, newest activity first, marking `currentSessionId` when given. */
+export async function listSessions(
+	q: Query,
+	userId: string,
+	currentSessionId: string | null = null
+): Promise<SessionInfo[]> {
+	const rows = await q<
+		{
+			id: string;
+			kind: SessionKind;
+			label: string | null;
+			created_at: Date;
+			last_used_at: Date;
+			expires_at: Date;
+		}[]
+	>`
+		select id, kind, label, created_at, last_used_at, expires_at
+		from sessions
+		where user_id = ${userId} and expires_at > now()
+		order by last_used_at desc, created_at desc`;
+	return rows.map((r) => ({
+		id: r.id,
+		kind: r.kind,
+		label: r.label,
+		createdAt: r.created_at,
+		lastUsedAt: r.last_used_at,
+		expiresAt: r.expires_at,
+		current: currentSessionId !== null && r.id === currentSessionId
+	}));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Ends one session of this account by its public id. Returns true when a session was removed. */
+export async function revokeSession(q: Query, userId: string, sessionId: string): Promise<boolean> {
+	if (!UUID.test(sessionId)) return false;
+	const res = await q`delete from sessions where id = ${sessionId} and user_id = ${userId}`;
+	return res.count > 0;
+}
+
+/** Ends every live session of this account except `currentSessionId`. Returns how many were removed. */
+export async function revokeOtherSessions(
+	q: Query,
+	userId: string,
+	currentSessionId: string
+): Promise<number> {
+	if (!UUID.test(currentSessionId)) return 0;
+	const res = await q`
+		delete from sessions
+		where user_id = ${userId} and id <> ${currentSessionId} and expires_at > now()`;
+	return res.count;
 }
 
 export async function closeSession(sql: Sql, cookies: Cookies, secure: boolean): Promise<void> {
@@ -104,7 +189,7 @@ export async function exportUser(sql: Sql, userId: string): Promise<Record<strin
 	const passkeys = await sql`
 		select id, backed_up, created_at, last_used_at from passkeys where user_id = ${userId} order by created_at`;
 	const sessions = await sql`
-		select created_at, expires_at from sessions where user_id = ${userId} order by created_at`;
+		select kind, label, created_at, last_used_at, expires_at from sessions where user_id = ${userId} order by created_at`;
 	const devices = await sql`
 		select endpoint, fcm_token, created_at, last_sent_at from push_subscriptions
 		where user_id = ${userId} order by created_at`;

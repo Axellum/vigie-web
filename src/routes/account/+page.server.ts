@@ -1,5 +1,13 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { cleanName, closeSession, deleteUser, sessionUser } from '#lib/server/accounts.js';
+import {
+	cleanName,
+	closeSession,
+	deleteUser,
+	listSessions,
+	revokeOtherSessions,
+	revokeSession,
+	sessionUser
+} from '#lib/server/accounts.js';
 import { AppLinkError, claimAppLink, linkTries } from '#lib/server/appLinks.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
 import { checkCode, codeChecks, codeRequests, sendCode } from '#lib/server/emailCodes.js';
@@ -11,6 +19,15 @@ import { makeRecoveryCodes, recoveryStatus, RECOVERY_CODES } from '#lib/server/r
 import { SignInError } from '#lib/server/signIn.js';
 import { codeMailer, mailsPerDay } from '#lib/server/signInEnv.js';
 import { signupSettings } from '#lib/server/signupEnv.js';
+import { planLimitsEnforced } from '#lib/server/subscriptionEnv.js';
+import {
+	entitlement,
+	hasActivePrices,
+	listSubscriptionEvents,
+	redeemCode,
+	redeemTries,
+	SubscriptionError
+} from '#lib/server/subscriptions.js';
 import { servedCodes } from '#lib/server/vigie.js';
 import { listZones, removeZone, ZoneError } from '#lib/server/zones.js';
 import { MAX_ZONES } from '#lib/zones.js';
@@ -33,6 +50,12 @@ export const load: PageServerLoad = async ({ cookies, url, setHeaders }) => {
 		{ quiet_hours: boolean }[]
 	>`select quiet_hours from users where id = ${user.id}`;
 	const unix = (d: Date | null) => (d ? Math.floor(d.getTime() / 1000) : null);
+	const [ent, subEvents, pricesOpen, sessions] = await Promise.all([
+		entitlement(sql, user.id, planLimitsEnforced()),
+		listSubscriptionEvents(sql, user.id),
+		hasActivePrices(sql),
+		listSessions(sql, user.id, user.sessionId)
+	]);
 	// Just opened by a code (?welcome) or by Google (?welcome=google): the page greets and offers a passkey.
 	const welcome = url.searchParams.has('welcome')
 		? url.searchParams.get('welcome') === 'google'
@@ -43,6 +66,44 @@ export const load: PageServerLoad = async ({ cookies, url, setHeaders }) => {
 		user: { name: user.name, email: user.email, createdAt: Math.floor(user.createdAt.getTime() / 1000) },
 		welcome,
 		byEmail: codeMailer() !== null,
+		subscription: {
+			plan: ent.plan,
+			enforced: ent.enforced,
+			until: unix(ent.until),
+			daysLeft: ent.daysLeft,
+			limits: ent.limits,
+			modules: ent.modules,
+			hasPrices: pricesOpen,
+			live: ent.subscription
+				? {
+						status: ent.subscription.status,
+						source: ent.subscription.source,
+						periodEnd: unix(ent.subscription.periodEnd)!,
+						autoRenew: ent.subscription.autoRenew,
+						cancelAtPeriodEnd: ent.subscription.cancelAtPeriodEnd,
+						graceUntil: unix(ent.subscription.graceUntil)
+					}
+				: null,
+			events: subEvents.map((e) => ({
+				id: e.id,
+				kind: e.kind,
+				actor: e.actor,
+				days: e.days,
+				months: e.months,
+				periodEnd: unix(e.periodEnd),
+				note: e.note,
+				at: unix(e.at)!
+			}))
+		},
+		sessions: sessions.map((s) => ({
+			id: s.id,
+			kind: s.kind,
+			label: s.label,
+			createdAt: unix(s.createdAt)!,
+			lastUsedAt: unix(s.lastUsedAt)!,
+			expiresAt: unix(s.expiresAt)!,
+			current: s.current
+		})),
 		zones: await listZones(sql, user.id),
 		recovery: { ...(await recoveryStatus(sql, user.id)), size: RECOVERY_CODES },
 		served: await servedCodes(),
@@ -196,6 +257,44 @@ export const actions: Actions = {
 			throw e;
 		}
 		return { appLinked: true };
+	},
+	// An access code given by the owner: adds days or months of a plan to this account.
+	redeemCode: async ({ cookies, url, request }) => {
+		if (!accountsEnabled()) error(404);
+		const { sql, user } = await signedIn(cookies, url);
+		if (!redeemTries.take(user.id)) return fail(429, { subCodeError: 'rate' });
+		const raw = (await request.formData()).get('code');
+		try {
+			const sub = await redeemCode(sql, user.id, raw);
+			return {
+				subCodeRedeemed: {
+					plan: sub.plan,
+					periodEnd: Math.floor(sub.periodEnd.getTime() / 1000)
+				}
+			};
+		} catch (e) {
+			if (e instanceof SubscriptionError) return fail(400, { subCodeError: e.code });
+			throw e;
+		}
+	},
+	revokeSession: async ({ cookies, url, request }) => {
+		if (!accountsEnabled()) error(404);
+		const { sql, user } = await signedIn(cookies, url);
+		const id = (await request.formData()).get('id');
+		if (typeof id !== 'string') return fail(400, { sessionError: 'unknown' });
+		const removed = await revokeSession(sql, user.id, id);
+		if (!removed) return fail(400, { sessionError: 'unknown' });
+		if (id === user.sessionId) {
+			cookies.delete('vigie-session', { path: '/', secure: url.protocol === 'https:' });
+			redirect(303, '/login');
+		}
+		return { sessionRevoked: true };
+	},
+	revokeOtherSessions: async ({ cookies, url }) => {
+		if (!accountsEnabled()) error(404);
+		const { sql, user } = await signedIn(cookies, url);
+		const count = user.sessionId ? await revokeOtherSessions(sql, user.id, user.sessionId) : 0;
+		return { otherSessionsRevoked: count };
 	},
 	quiet: async ({ cookies, url, request }) => {
 		if (!accountsEnabled()) error(404);
