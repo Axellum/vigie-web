@@ -126,6 +126,12 @@
 			de vous si cela vous gêne. Vous pouvez arrêter les notifications de l'appli depuis votre compte ou dans les
 			réglages d'Android.
 		</p>
+		<p>
+			Si l'appli Android plante, un rapport de plantage part vers Google (Firebase Crashlytics) : l'endroit du
+			code où elle s'est arrêtée, le modèle du téléphone, sa version d'Android, sa mémoire, son espace de
+			stockage et un identifiant tiré au hasard à l'installation. Il ne contient ni vos lieux, ni votre
+			position, ni votre compte. Il sert seulement à corriger l'appli ; Google le garde 90 jours.
+		</p>
 		<h2 id="appli">L'appli Android sans compte</h2>
 		<p>
 			Dans l'appli, la cloche d'un lieu demande les alertes de ce lieu sans compte. Quand une cloche est
@@ -339,6 +345,12 @@
 			app, and it is <b>not</b> encrypted for your device: Google sees its title (the level and title of the alert)
 			and its text (the names of your zones). Choose zone names that say nothing about you if that bothers you.
 			You can stop the app's notifications from your account or in Android's settings.
+		</p>
+		<p>
+			If the Android app crashes, a crash report goes to Google (Firebase Crashlytics): the place in the code
+			where it stopped, the phone's model, its Android version, its memory, its storage and an identifier
+			drawn at random when the app is installed. It holds none of your places, your position or your account.
+			It only serves to fix the app; Google keeps it 90 days.
 		</p>
 		<h2 id="app">The Android app without an account</h2>
 		<p>

@@ -28,7 +28,9 @@ The user chooses the places and their spots; two home screen widgets show one of
   `GET /v1/sea/places?type=bathing` at a beach of mainland France, `GET /v1/point?elevation=` at the top and the foot of
   an area shown and `GET /v1/avalanches` there.
   Nothing is sent but the search typed and the coordinates of the places; the choices stay
-  on the phone (the app's private preferences); no account, no tracking. A place with a bell (below) is one
+  on the phone (the app's private preferences); no account, no tracking. A crash of the release build sends a crash
+  report to Firebase Crashlytics (the stack, the phone's model and Android version, an identifier drawn at install;
+  never a place nor an account), only when built with the Firebase config below. A place with a bell (below) is one
   exception: its name and point go to the site, with the phone's notification address. A phone linked to an account
   (below) is the other: the site keeps its notification address with the account.
 - The frame, as the Home Assistant card (chosen by the author on 27/11/2026 among three sketches): nothing fixed around
@@ -271,7 +273,18 @@ how long the map took, from its screen to its style, its first frame, its pins a
 
 The release and the benchmark builds are shrunk and optimized by R8 (`isMinifyEnabled`; the app's own keep rules in
 `app/proguard-rules.pro`, the libraries bring theirs); the CI builds the release to check that R8 still passes. The
-bundle sent to Google Play carries R8's mapping file, which Play uses to read a crash's stack trace.
+bundle sent to Google Play carries R8's mapping file, which Play uses to read a crash's stack trace. Firebase
+Crashlytics needs it too, and its Gradle plugin uploads it only beside the Google Services plugin, which this build does
+without: after undleRelease, upload it by hand with the Firebase CLI,
+
+```sh
+npx firebase-tools crashlytics:mappingfile:upload --app=<the app's Firebase id> \
+  --resource-file=app/build/generated/res/injectCrashlyticsMappingFileIdRelease/values/com_google_firebase_crashlytics_mappingfileid.xml \
+  app/build/outputs/mapping/release/mapping.txt
+```
+
+Crashlytics collects only from the release build made with the Firebase config (irebase_crashlytics_collection_enabled,
+set in `app/build.gradle.kts`): never from the debug, benchmark or profiling builds.
 
 The app carries a baseline profile (`app/src/main/baseline-prof.txt`): the classes and methods of its start, of the
 first place chosen and of the sea map, which the phone compiles ahead of time when it installs the app (Google Play
