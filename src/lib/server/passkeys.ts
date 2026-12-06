@@ -153,7 +153,8 @@ export async function register(
 	url: URL,
 	id: unknown,
 	response: RegistrationResponseJSON,
-	signedIn: User | null
+	signedIn: User | null,
+	extraOrigins: readonly string[] = []
 ): Promise<string> {
 	const c = await takeChallenge(sql, id);
 	if (c.kind === 'login') throw new PasskeyError('expired');
@@ -161,12 +162,13 @@ export async function register(
 	if (!c.invitation_hash && (c.kind !== 'add' || !signedIn || signedIn.id !== c.user_id))
 		throw new PasskeyError('refused');
 	const { rpID, origin } = party(url);
+	const expectedOrigin = extraOrigins.length > 0 ? [origin, ...extraOrigins] : origin;
 	let verified;
 	try {
 		verified = await verifyRegistrationResponse({
 			response,
 			expectedChallenge: c.challenge,
-			expectedOrigin: origin,
+			expectedOrigin,
 			expectedRPID: rpID,
 			requireUserVerification: false
 		});
@@ -224,7 +226,8 @@ export async function authenticate(
 	sql: Sql,
 	url: URL,
 	id: unknown,
-	response: AuthenticationResponseJSON
+	response: AuthenticationResponseJSON,
+	extraOrigins: readonly string[] = []
 ): Promise<string> {
 	const c = await takeChallenge(sql, id);
 	if (c.kind !== 'login') throw new PasskeyError('expired');
@@ -235,12 +238,13 @@ export async function authenticate(
 		select id, user_id, public_key, counter, transports from passkeys where id = ${response.id}`;
 	if (!key) throw new PasskeyError('unknown');
 	const { rpID, origin } = party(url);
+	const expectedOrigin = extraOrigins.length > 0 ? [origin, ...extraOrigins] : origin;
 	let verified;
 	try {
 		verified = await verifyAuthenticationResponse({
 			response,
 			expectedChallenge: c.challenge,
-			expectedOrigin: origin,
+			expectedOrigin,
 			expectedRPID: rpID,
 			credential: {
 				id: key.id,

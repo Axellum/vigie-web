@@ -1,0 +1,1 @@
+- Android app sign-in (Lot 4): Digital Asset Links (`/.well-known/assetlinks.json`), Android passkey origin verification, Credential Manager sign-in (Google + passkeys on API 28+), 6-digit e-mail code sign-in, per-device app sessions, in-app subscription and gift code redemption, replacing legacy code pairing.

@@ -12,6 +12,7 @@ import { listZones } from './zones';
 
 export const SESSION_COOKIE = 'vigie-session';
 export const SESSION_DAYS = 30;
+export const APP_SESSION_DAYS = 90;
 const DAY_MS = 86_400_000;
 
 export const newSecret = (bytes = 32): string => randomBytes(bytes).toString('base64url');
@@ -160,6 +161,65 @@ export async function closeSession(sql: Sql, cookies: Cookies, secure: boolean):
 	const token = cookies.get(SESSION_COOKIE);
 	if (token) await sql`delete from sessions where token_hash = ${digest(token)}`;
 	cookies.delete(SESSION_COOKIE, { path: '/', secure });
+}
+
+/** Opens a session for the Android app: returns the bearer token once; only its SHA-256 is stored. */
+export async function createAppSession(
+	sql: Sql,
+	userId: string,
+	label: string | null = null
+): Promise<{ token: string; sessionId: string; expiresAt: Date }> {
+	const token = newSecret();
+	const expires = new Date(Date.now() + APP_SESSION_DAYS * DAY_MS);
+	const [row] = await sql<{ id: string }[]>`
+		insert into sessions (token_hash, user_id, kind, label, expires_at)
+		values (${digest(token)}, ${userId}, 'android', ${label}, ${expires})
+		returning id`;
+	return { token, sessionId: row.id, expiresAt: expires };
+}
+
+/** The person signed in with an Android bearer token, or null. Sliding extension in its second half. */
+export async function appSessionUser(sql: Sql, token: string): Promise<User | null> {
+	if (!token) return null;
+	const hash = digest(token);
+	const [row] = await sql<
+		{
+			id: string;
+			name: string;
+			lang: Lang;
+			email: string | null;
+			created_at: Date;
+			expires_at: Date;
+			session_id: string;
+			last_used_at: Date;
+		}[]
+	>`
+		select u.id, u.name, u.lang, u.email, u.created_at, s.expires_at, s.id as session_id, s.last_used_at
+		from sessions s join users u on u.id = s.user_id
+		where s.token_hash = ${hash} and s.kind = 'android' and s.expires_at > now()`;
+	if (!row) return null;
+	if (row.expires_at.getTime() - Date.now() < (APP_SESSION_DAYS / 2) * DAY_MS) {
+		const expires = new Date(Date.now() + APP_SESSION_DAYS * DAY_MS);
+		await sql`update sessions set expires_at = ${expires}, last_used_at = now() where token_hash = ${hash}`;
+	} else if (Date.now() - row.last_used_at.getTime() > 3_600_000) {
+		await sql`update sessions set last_used_at = now() where token_hash = ${hash}`;
+	}
+	await sql`update users set last_seen_at = now() where id = ${row.id} and last_seen_at < now() - interval '1 hour'`;
+	return {
+		id: row.id,
+		name: row.name,
+		lang: row.lang,
+		email: row.email,
+		createdAt: row.created_at,
+		sessionId: row.session_id
+	};
+}
+
+/** Ends an Android app session by its bearer token. */
+export async function closeAppSession(sql: Sql, token: string): Promise<boolean> {
+	if (!token) return false;
+	const res = await sql`delete from sessions where token_hash = ${digest(token)} and kind = 'android'`;
+	return res.count > 0;
 }
 
 export interface Invitation {

@@ -1,9 +1,14 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import fr.auxfilsdesidees.vigie.notify.AccountLinking
+import fr.auxfilsdesidees.vigie.notify.AccountSession
 import fr.auxfilsdesidees.vigie.notify.AccountState
+import fr.auxfilsdesidees.vigie.notify.AndroidCredentials
+import fr.auxfilsdesidees.vigie.notify.AuthConfig
+import fr.auxfilsdesidees.vigie.notify.CredentialOutcome
+import fr.auxfilsdesidees.vigie.notify.EmailCodeStart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,91 +18,116 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** What the part « Compte Vigie » says after an action, besides the state. */
+/** Short feedback notes shown inside the Account card after an action. */
 enum class AccountNote {
-  /** The code expired before it was entered. */
-  EXPIRED,
-
-  /** The server no longer knew the phone: it was removed on the account page, or the account deleted. */
-  DROPPED,
-
-  /** The person unlinked the phone here. */
-  UNLINKED,
-
-  /** Just linked: the phone now gets the alerts of the account's zones. */
-  LINKED,
+  SIGNED_IN,
+  ACCOUNT_CREATED,
+  SIGNED_OUT,
+  REVOKED,
+  PASSKEY_ADDED,
+  CODE_REDEEMED,
   TEST_SENT,
-
-  /** The server knew the phone but Firebase did not take the message. */
   TEST_NONE,
+  CREDENTIAL_UNAVAILABLE,
 }
 
-/** The part « Compte Vigie » of the page of the places: [busy] while an action runs, [error] when it failed. */
+/** UI state of the "Compte Vigie" section inside Settings. */
 data class AccountUi(
-  val state: AccountState = AccountState.Unlinked,
+  val state: AccountState = AccountState.SignedOut,
+  val config: AuthConfig? = null,
+  val emailStep: EmailCodeStart? = null,
   val busy: Boolean = false,
   val note: AccountNote? = null,
   val error: String? = null,
 )
 
 /**
- * The link of the app to an account, for the page of the places: ask a code, ask the server where it stands while the
- * page is shown, read the account, send a test, unlink. One talk with the server at a time.
+ * Manages Vigie account sign-in (Google, passkey via Credential Manager, or 6-digit e-mail code), subscription gift
+ * code redemption, passkey addition, and sign-out on the Settings screen.
  */
-class AccountViewModel(private val linking: AccountLinking, private val describe: (Exception) -> String) : ViewModel() {
-  private val _ui = MutableStateFlow(AccountUi(linking.state()))
+class AccountViewModel(
+  private val session: AccountSession,
+  private val describe: (Exception) -> String,
+) : ViewModel() {
+  private val _ui = MutableStateFlow(AccountUi(state = session.state()))
   val ui: StateFlow<AccountUi> = _ui.asStateFlow()
 
   private val talk = Mutex()
-  private var read = false
+  private var opened = false
 
-  /** The page opens: a linked phone reads its account once (its zones may have changed, or it was unlinked). */
+  /** Loads server sign-in capabilities (when signed out) or refreshes the account snapshot (when signed in). */
   fun open() {
-    if (read || _ui.value.state !is AccountState.Linked) return
-    read = true
-    act(quiet = true) { linking.refresh() }
-  }
-
-  /** A new code to show. */
-  fun begin() = act { linking.begin() }
-
-  /** The code is no longer shown. */
-  fun cancel() {
-    linking.cancel()
-    _ui.value = AccountUi(AccountState.Unlinked)
-  }
-
-  /** One question to the server while a code is shown (the page asks every few seconds); a network failure is said. */
-  suspend fun poll() {
-    if (_ui.value.state !is AccountState.Waiting || _ui.value.busy) return
-    val before = _ui.value.state
-    val after =
+    if (opened) return
+    opened = true
+    viewModelScope.launch {
       try {
-        talk.withLock { linking.poll() }
+        talk.withLock {
+          val cfg = runCatching { session.authConfig() }.getOrNull()
+          val before = _ui.value.state
+          val after = if (before is AccountState.SignedIn) session.refresh() else before
+          val note = if (before is AccountState.SignedIn && after is AccountState.SignedOut) AccountNote.REVOKED else null
+          _ui.update { it.copy(state = after, config = cfg ?: it.config, note = note ?: it.note) }
+        }
       } catch (err: CancellationException) {
         throw err
-      } catch (err: Exception) {
-        _ui.update { it.copy(error = describe(err)) }
-        return
+      } catch (_: Exception) {
+        // Offline open keeps cached state silently.
       }
-    _ui.update { it.copy(state = after, note = noteOf(before, after) ?: it.note, error = null) }
+    }
   }
 
-  fun unlink() = act(after = { AccountNote.UNLINKED }) { linking.unlink() }
-
-  fun test() {
+  /** Opens Android Credential Manager with Google and passkeys (API 28+) in one system sheet. */
+  fun signInWithCredentialManager(activityContext: Context) {
     if (_ui.value.busy) return
     _ui.update { it.copy(busy = true, note = null, error = null) }
     viewModelScope.launch {
       try {
-        val sent = talk.withLock { linking.test() }
-        val note =
-          when (sent) {
-            null -> AccountNote.DROPPED
-            0 -> AccountNote.TEST_NONE
-            else -> AccountNote.TEST_SENT
+        talk.withLock {
+          val cfg = _ui.value.config ?: session.authConfig().also { c -> _ui.update { it.copy(config = c) } }
+          val pkChallenge =
+            if (AndroidCredentials.supportsPasskeys && cfg.passkey) {
+              runCatching { session.passkeyLoginOptions() }.getOrNull()
+            } else {
+              null
+            }
+          when (
+            val outcome =
+              AndroidCredentials.signIn(
+                activityContext = activityContext,
+                googleClientId = cfg.googleClientId,
+                passkeyOptionsJson = pkChallenge?.optionsJson,
+              )
+          ) {
+            is CredentialOutcome.Google -> {
+              val (signedIn, created) = session.signInWithGoogle(outcome.idToken, outcome.nonce)
+              _ui.update {
+                it.copy(
+                  state = signedIn,
+                  emailStep = null,
+                  busy = false,
+                  note = if (created) AccountNote.ACCOUNT_CREATED else AccountNote.SIGNED_IN,
+                  error = null,
+                )
+              }
+            }
+            is CredentialOutcome.Passkey -> {
+              val id = pkChallenge?.id ?: throw IllegalStateException("Missing passkey challenge")
+              val signedIn = session.signInWithPasskey(id, outcome.responseJson)
+              _ui.update {
+                it.copy(
+                  state = signedIn,
+                  emailStep = null,
+                  busy = false,
+                  note = AccountNote.SIGNED_IN,
+                  error = null,
+                )
+              }
+            }
+            CredentialOutcome.Cancelled -> _ui.update { it.copy(busy = false) }
+            CredentialOutcome.Unavailable ->
+              _ui.update { it.copy(busy = false, note = AccountNote.CREDENTIAL_UNAVAILABLE) }
           }
-        _ui.update { it.copy(state = linking.state(), busy = false, note = note) }
+        }
       } catch (err: CancellationException) {
         throw err
       } catch (err: Exception) {
@@ -106,29 +136,135 @@ class AccountViewModel(private val linking: AccountLinking, private val describe
     }
   }
 
-  /** Runs [step]; [quiet]: no « busy » while it runs (the account read on opening). */
-  private fun act(quiet: Boolean = false, after: (() -> AccountNote)? = null, step: suspend () -> AccountState) {
-    if (_ui.value.busy) return
-    val before = _ui.value.state
-    if (!quiet) _ui.update { it.copy(busy = true, note = null, error = null) }
+  /** Step 1 of e-mail sign-in: requests a 6-digit code sent to [email]. */
+  fun startEmailCode(email: String) {
+    val trimmed = email.trim()
+    if (trimmed.isEmpty() || _ui.value.busy) return
+    _ui.update { it.copy(busy = true, note = null, error = null) }
     viewModelScope.launch {
       try {
-        val state = talk.withLock { step() }
-        _ui.update { it.copy(state = state, busy = false, note = after?.invoke() ?: noteOf(before, state), error = null) }
+        val started = talk.withLock { session.startEmailCode(trimmed) }
+        _ui.update { it.copy(emailStep = started, busy = false, error = null) }
       } catch (err: CancellationException) {
         throw err
       } catch (err: Exception) {
-        // The quiet read keeps the last account shown: offline, the page says nothing more.
-        _ui.update { it.copy(busy = false, error = if (quiet) it.error else describe(err)) }
+        _ui.update { it.copy(busy = false, error = describe(err)) }
       }
     }
   }
 
-  private fun noteOf(before: AccountState, after: AccountState): AccountNote? =
-    when {
-      before is AccountState.Waiting && after is AccountState.Linked -> AccountNote.LINKED
-      before is AccountState.Waiting && after is AccountState.Unlinked -> AccountNote.EXPIRED
-      before is AccountState.Linked && after is AccountState.Unlinked -> AccountNote.DROPPED
-      else -> null
+  /** Step 2 of e-mail sign-in: verifies the 6-digit [code] and opens the phone session. */
+  fun verifyEmailCode(code: String) {
+    val step = _ui.value.emailStep ?: return
+    val digits = code.trim()
+    if (digits.isEmpty() || _ui.value.busy) return
+    _ui.update { it.copy(busy = true, note = null, error = null) }
+    viewModelScope.launch {
+      try {
+        val (signedIn, created) = talk.withLock { session.verifyEmailCode(step.id, digits) }
+        _ui.update {
+          it.copy(
+            state = signedIn,
+            emailStep = null,
+            busy = false,
+            note = if (created) AccountNote.ACCOUNT_CREATED else AccountNote.SIGNED_IN,
+            error = null,
+          )
+        }
+      } catch (err: CancellationException) {
+        throw err
+      } catch (err: Exception) {
+        _ui.update { it.copy(busy = false, error = describe(err)) }
+      }
     }
+  }
+
+  fun cancelEmailStep() {
+    _ui.update { it.copy(emailStep = null, error = null, note = null) }
+  }
+
+  /** Adds a passkey to the signed-in account via Android Credential Manager (API 28+). */
+  fun addPasskey(activityContext: Context) {
+    if (_ui.value.busy) return
+    _ui.update { it.copy(busy = true, note = null, error = null) }
+    viewModelScope.launch {
+      try {
+        talk.withLock {
+          val challenge = session.passkeyRegisterOptions()
+          if (challenge == null) {
+            _ui.update { it.copy(state = AccountState.SignedOut, busy = false, note = AccountNote.REVOKED) }
+            return@withLock
+          }
+          val responseJson = AndroidCredentials.createPasskey(activityContext, challenge.optionsJson)
+          if (responseJson == null) {
+            _ui.update { it.copy(busy = false) }
+            return@withLock
+          }
+          val after = session.finishAddPasskey(challenge.id, responseJson)
+          val note = if (after is AccountState.SignedIn) AccountNote.PASSKEY_ADDED else AccountNote.REVOKED
+          _ui.update { it.copy(state = after, busy = false, note = note, error = null) }
+        }
+      } catch (err: CancellationException) {
+        throw err
+      } catch (err: Exception) {
+        _ui.update { it.copy(busy = false, error = describe(err)) }
+      }
+    }
+  }
+
+  /** Redeems a 12-character gift subscription code for the signed-in account. */
+  fun redeemCode(code: String) {
+    val trimmed = code.trim()
+    if (trimmed.isEmpty() || _ui.value.busy) return
+    _ui.update { it.copy(busy = true, note = null, error = null) }
+    viewModelScope.launch {
+      try {
+        val after = talk.withLock { session.redeemCode(trimmed) }
+        val note = if (after is AccountState.SignedIn) AccountNote.CODE_REDEEMED else AccountNote.REVOKED
+        _ui.update { it.copy(state = after, busy = false, note = note, error = null) }
+      } catch (err: CancellationException) {
+        throw err
+      } catch (err: Exception) {
+        _ui.update { it.copy(busy = false, error = describe(err)) }
+      }
+    }
+  }
+
+  /** Sends a test push notification to this phone. */
+  fun testPush() {
+    if (_ui.value.busy) return
+    _ui.update { it.copy(busy = true, note = null, error = null) }
+    viewModelScope.launch {
+      try {
+        val sent = talk.withLock { session.testPush() }
+        val note =
+          when (sent) {
+            null -> AccountNote.REVOKED
+            0 -> AccountNote.TEST_NONE
+            else -> AccountNote.TEST_SENT
+          }
+        _ui.update { it.copy(state = session.state(), busy = false, note = note) }
+      } catch (err: CancellationException) {
+        throw err
+      } catch (err: Exception) {
+        _ui.update { it.copy(busy = false, error = describe(err)) }
+      }
+    }
+  }
+
+  /** Signs out this phone session on the server and clears local state. */
+  fun signOut() {
+    if (_ui.value.busy) return
+    _ui.update { it.copy(busy = true, note = null, error = null) }
+    viewModelScope.launch {
+      try {
+        val after = talk.withLock { session.signOut() }
+        _ui.update { it.copy(state = after, emailStep = null, busy = false, note = AccountNote.SIGNED_OUT, error = null) }
+      } catch (err: CancellationException) {
+        throw err
+      } catch (err: Exception) {
+        _ui.update { it.copy(busy = false, error = describe(err)) }
+      }
+    }
+  }
 }

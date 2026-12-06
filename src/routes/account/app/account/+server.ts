@@ -1,57 +1,36 @@
 import { error, json } from '@sveltejs/kit';
-import {
-	AppLinkError,
-	linkedAccount,
-	linkedPhone,
-	unlinkPhone,
-	updateLinkedToken
-} from '#lib/server/appLinks.js';
-import { bearer } from '#lib/server/appDevices.js';
-import { accountsEnabled, db } from '#lib/server/db.js';
-import { fcmEnabled } from '#lib/server/fcm.js';
+import { closeAppSession } from '#lib/server/accounts.js';
+import { APP_NO_STORE, appAccountSnapshot, requireAppSession } from '#lib/server/appAuth.js';
+import { fcmEnabled, isFcmToken } from '#lib/server/fcm.js';
+import { removeDevice, saveNativeDevice } from '#lib/server/push.js';
 import type { RequestHandler } from './$types';
 
-// A phone linked to an account by a code (appLinks.ts), with `Authorization: Bearer <secret>`:
-// GET the account's name, quiet hours and zones; PUT `{ token }` a new Firebase token; DELETE unlinks the phone.
-// 401 when the secret is unknown: the phone was unlinked on the site, or replaced (the app shows it unlinked).
-const NO_STORE = { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow' };
-
-function open(): void {
-	if (!accountsEnabled() || !fcmEnabled()) error(404, 'The app’s notifications are not open on this server');
-}
-
-function secretOf(request: Request): string {
-	const secret = bearer(request.headers.get('authorization'));
-	if (!secret) error(401, 'A phone secret is expected');
-	return secret;
-}
-
+// A signed-in Android phone (`Authorization: Bearer <session token>`):
+// GET the account's name, email, quiet hours, zones and subscription;
+// PUT `{ token }` to register or refresh its Firebase Cloud Messaging token;
+// DELETE signs out this phone session (and removes its optional FCM `{ token }` when passed).
 export const GET: RequestHandler = async ({ request }) => {
-	open();
-	const sql = await db();
-	const phone = await linkedPhone(sql, secretOf(request));
-	const account = phone ? await linkedAccount(sql, phone.userId) : null;
-	if (!account) error(401, 'Unknown phone');
-	return json(account, { headers: NO_STORE });
+	const { sql, user } = await requireAppSession(request);
+	return json(await appAccountSnapshot(sql, user.id), { headers: APP_NO_STORE });
 };
 
 export const PUT: RequestHandler = async ({ request }) => {
-	open();
-	const secret = secretOf(request);
+	const { sql, user } = await requireAppSession(request);
+	if (!fcmEnabled()) return json({ ok: false }, { headers: APP_NO_STORE });
 	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-	const token = body?.token;
-	if (typeof token !== 'string') error(400, 'Bad request (token)');
-	try {
-		if (!(await updateLinkedToken(await db(), secret, token))) error(401, 'Unknown phone');
-	} catch (err) {
-		if (err instanceof AppLinkError) error(400, 'Bad request (token)');
-		throw err;
-	}
-	return json({ ok: true }, { headers: NO_STORE });
+	const fcmToken = body?.token;
+	if (!isFcmToken(fcmToken)) error(400, 'Bad request (token)');
+	await saveNativeDevice(sql, user.id, fcmToken);
+	return json({ ok: true }, { headers: APP_NO_STORE });
 };
 
 export const DELETE: RequestHandler = async ({ request }) => {
-	open();
-	if (!(await unlinkPhone(await db(), secretOf(request)))) error(401, 'Unknown phone');
-	return json({ ok: true }, { headers: NO_STORE });
+	const { sql, user, token } = await requireAppSession(request);
+	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+	const fcmToken = body?.token;
+	if (typeof fcmToken === 'string' && isFcmToken(fcmToken)) {
+		await removeDevice(sql, user.id, { token: fcmToken });
+	}
+	await closeAppSession(sql, token);
+	return json({ ok: true }, { headers: APP_NO_STORE });
 };

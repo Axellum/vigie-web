@@ -8,10 +8,8 @@ import {
 	revokeSession,
 	sessionUser
 } from '#lib/server/accounts.js';
-import { AppLinkError, claimAppLink, linkTries } from '#lib/server/appLinks.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
 import { checkCode, codeChecks, codeRequests, sendCode } from '#lib/server/emailCodes.js';
-import { fcmEnabled } from '#lib/server/fcm.js';
 import { listZoneAlerts } from '#lib/server/notify.js';
 import { PasskeyError, removePasskey } from '#lib/server/passkeys.js';
 import { listDevices, vapidPublicKey } from '#lib/server/push.js';
@@ -122,9 +120,7 @@ export const load: PageServerLoad = async ({ cookies, url, setHeaders }) => {
 				createdAt: unix(d.created_at),
 				lastSentAt: unix(d.last_sent_at)
 			})),
-			quietHours: settings?.quiet_hours ?? false,
-			// The Android app can be linked by a code when the server sends through Firebase.
-			appLink: fcmEnabled()
+			quietHours: settings?.quiet_hours ?? false
 		},
 		alerts: (await listZoneAlerts(sql, user.id)).map((a) => ({ ...a, matchedAt: unix(a.matched_at) })),
 		now: Math.floor(Date.now() / 1000)
@@ -244,19 +240,6 @@ export const actions: Actions = {
 		if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) return fail(400, { error: 'unknown' });
 		await sql`delete from push_subscriptions where id = ${id} and user_id = ${user.id}`;
 		return { deviceRemoved: true };
-	},
-	// The code the Android app shows (appLinks.ts): the phone becomes a device of this account.
-	linkApp: async ({ cookies, url, request }) => {
-		if (!accountsEnabled() || !fcmEnabled()) error(404);
-		const { sql, user } = await signedIn(cookies, url);
-		if (!linkTries.take(user.id)) return fail(429, { appLinkError: 'rate' });
-		try {
-			await claimAppLink(sql, user.id, (await request.formData()).get('code'));
-		} catch (e) {
-			if (e instanceof AppLinkError) return fail(400, { appLinkError: 'invalid' });
-			throw e;
-		}
-		return { appLinked: true };
 	},
 	// An access code given by the owner: adds days or months of a plan to this account.
 	redeemCode: async ({ cookies, url, request }) => {
