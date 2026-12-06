@@ -4,6 +4,7 @@
 // (scripts/subscription.mjs) and the site write the same rows; the events of a payment provider are applied by billing.ts.
 import { digest } from './accounts';
 import type { Query, Sql } from './db';
+import { AddressLimits } from './signup';
 
 export const FREE_PLAN = 'free';
 export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired';
@@ -339,6 +340,83 @@ export async function settleSubscriptions(sql: Sql, now: Date = new Date()): Pro
 			select id, user_id, 'expired', 'system', current_period_end from changed`;
 		return { expired: expired.count, overdue: overdue.count, graceOver: graceOver.count };
 	});
+}
+
+/** Access codes tried on the account page: 10 an hour for an account (60 bits of code against guessing). */
+export const redeemTries = new AddressLimits(10, 3_600_000);
+
+export type SubscriptionEventKind =
+	| 'started'
+	| 'extended'
+	| 'shortened'
+	| 'renewed'
+	| 'payment_failed'
+	| 'renewal_overdue'
+	| 'cancel_requested'
+	| 'resumed'
+	| 'canceled'
+	| 'expired'
+	| 'refunded'
+	| 'replaced';
+
+export type SubscriptionEventActor = 'system' | 'owner' | 'provider' | 'person';
+
+export interface SubscriptionEvent {
+	id: number;
+	kind: SubscriptionEventKind;
+	actor: SubscriptionEventActor;
+	days: number | null;
+	months: number | null;
+	periodEnd: Date | null;
+	amountCents: number | null;
+	currency: string | null;
+	note: string | null;
+	at: Date;
+}
+
+/** Recent history of an account's subscriptions, newest first. */
+export async function listSubscriptionEvents(
+	q: Query,
+	userId: string,
+	limit = 50
+): Promise<SubscriptionEvent[]> {
+	const rows = await q<
+		{
+			id: string | number;
+			kind: SubscriptionEventKind;
+			actor: SubscriptionEventActor;
+			days: number | null;
+			months: number | null;
+			period_end: Date | null;
+			amount_cents: number | null;
+			currency: string | null;
+			note: string | null;
+			at: Date;
+		}[]
+	>`
+		select id, kind, actor, days, months, period_end, amount_cents, currency, note, at
+		from subscription_events
+		where user_id = ${userId}
+		order by at desc, id desc
+		limit ${limit}`;
+	return rows.map((r) => ({
+		id: Number(r.id),
+		kind: r.kind,
+		actor: r.actor,
+		days: r.days,
+		months: r.months,
+		periodEnd: r.period_end,
+		amountCents: r.amount_cents,
+		currency: r.currency,
+		note: r.note,
+		at: r.at
+	}));
+}
+
+/** Whether at least one active price is configured (no "Subscribe" button while payment is closed). */
+export async function hasActivePrices(q: Query): Promise<boolean> {
+	const [row] = await q<{ ok: boolean }[]>`select exists (select 1 from prices where active) as ok`;
+	return Boolean(row?.ok);
 }
 
 /** What the database keeps about a person's subscriptions, for the export of the account. */

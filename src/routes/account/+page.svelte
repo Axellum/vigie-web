@@ -115,6 +115,47 @@
 		return null;
 	});
 
+	// Subscription section helpers.
+	let subCode = $state('');
+	const subAnswer = $derived(
+		form as {
+			subCodeRedeemed?: { plan: string; periodEnd: number };
+			subCodeError?: string;
+			sessionRevoked?: boolean;
+			otherSessionsRevoked?: number;
+			sessionError?: string;
+		} | null
+	);
+	const planLabel = (code: string): string =>
+		code === 'free' || code === 'member' ? tr(`sub.plan.${code}` as Key) : code;
+	const subCodeError = $derived.by((): Key | null => {
+		const code = subAnswer?.subCodeError;
+		if (!code) return null;
+		if (
+			code === 'invalid' ||
+			code === 'used' ||
+			code === 'provider' ||
+			code === 'other_plan' ||
+			code === 'rate'
+		)
+			return `sub.err.${code}` as Key;
+		return 'sub.err.invalid';
+	});
+	const subLimits = $derived.by((): string[] => {
+		const out: string[] = [];
+		const l = data.subscription.limits;
+		if (l.places !== undefined) out.push(tr('sub.limit.places', { n: String(l.places) }));
+		if (l.beaches !== undefined) out.push(tr('sub.limit.beaches', { n: String(l.beaches) }));
+		if (l.ski_areas !== undefined) out.push(tr('sub.limit.ski_areas', { n: String(l.ski_areas) }));
+		return out;
+	});
+	const otherSessionsCount = $derived(data.sessions.filter((s) => !s.current).length);
+	function formatSpan(days: number | null, months: number | null): string | null {
+		if (months !== null) return tr('sub.span.months', { n: months > 0 ? `+${months}` : String(months) });
+		if (days !== null) return tr('sub.span.days', { n: days > 0 ? `+${days}` : String(days) });
+		return null;
+	}
+
 	type Zone = (typeof data.zones)[number];
 	const fmt = (v: number | null) => (v == null ? '–' : v.toFixed(3));
 	function describe(z: Zone): string {
@@ -203,6 +244,109 @@
 			{#if data.user.email}<p class="muted">{data.user.email}</p>{/if}
 			<p class="muted small">{tr('account.since')} <Time {lang} unix={data.user.createdAt} /></p>
 		</header>
+
+		<section class="card stack" id="subscription">
+			<h2>{tr('sub.title')}</h2>
+			<div class="sub-head">
+				<span class="sub-plan">{planLabel(data.subscription.plan)}</span>
+				{#if data.subscription.live}
+					<span class="muted small">
+						{tr(`sub.status.${data.subscription.live.status}` as Key)} ·
+						{tr(`sub.source.${data.subscription.live.source}` as Key)}
+					</span>
+				{/if}
+			</div>
+			{#if data.subscription.live && data.subscription.until}
+				<p>
+					{data.subscription.live.status === 'past_due' ? tr('sub.graceUntil') : tr('sub.until')}
+					<b><Time {lang} unix={data.subscription.until} /></b>
+					{#if data.subscription.daysLeft !== null}
+						<span class="muted small">
+							· {data.subscription.daysLeft === 1
+								? tr('sub.daysLeftOne')
+								: tr('sub.daysLeftMany', { n: String(data.subscription.daysLeft) })}
+						</span>
+					{/if}
+				</p>
+				{#if data.subscription.live.autoRenew}
+					<p class="muted small">
+						{data.subscription.live.cancelAtPeriodEnd ? tr('sub.stopsAtEnd') : tr('sub.autoRenew')}
+					</p>
+				{/if}
+			{/if}
+			{#if !data.subscription.enforced}
+				<p class="note">{tr('sub.freePeriod')}</p>
+			{/if}
+			<div class="stack">
+				<h3>{data.subscription.enforced ? tr('sub.includes') : tr('sub.includesFuture')}</h3>
+				{#if subLimits.length}
+					<ul class="sub-limits">
+						{#each subLimits as item (item)}<li>{item}</li>{/each}
+					</ul>
+				{:else}
+					<p class="small">{tr('sub.unlimited')}</p>
+				{/if}
+			</div>
+			<form
+				method="POST"
+				action="?/redeemCode"
+				class="stack"
+				use:enhance={() =>
+					async ({ result, update }) => {
+						await update();
+						if (result.type === 'success') subCode = '';
+					}}
+			>
+				<h3>{tr('sub.codeTitle')}</h3>
+				<label class="form-field">
+					<span>{tr('sub.codeLabel')}</span>
+					<input
+						class="input"
+						type="text"
+						name="code"
+						bind:value={subCode}
+						maxlength="40"
+						placeholder="XXXX-XXXX-XXXX"
+						autocomplete="off"
+						autocapitalize="characters"
+						spellcheck="false"
+						required
+					/>
+					<span class="muted small">{tr('sub.codeHelp')}</span>
+				</label>
+				<div><button type="submit" class="btn quiet">{tr('sub.codeSubmit')}</button></div>
+			</form>
+			{#if subAnswer?.subCodeRedeemed}
+				<p role="status">
+					{tr('sub.codeRedeemed', { plan: planLabel(subAnswer.subCodeRedeemed.plan) })}
+					<b><Time {lang} unix={subAnswer.subCodeRedeemed.periodEnd} /></b>.
+				</p>
+			{/if}
+			{#if subCodeError}<p class="error" role="alert">{tr(subCodeError)}</p>{/if}
+			{#if data.subscription.events.length}
+				<div class="stack">
+					<h3>{tr('sub.historyTitle')}</h3>
+					<ul class="sub-history">
+						{#each data.subscription.events as ev (ev.id)}
+							{@const span = formatSpan(ev.days, ev.months)}
+							<li>
+								<p>
+									<b>{tr(`sub.event.${ev.kind}` as Key)}</b>
+									{#if span}<span class="muted small"> ({span})</span>{/if}
+								</p>
+								<p class="muted small">
+									<Time {lang} unix={ev.at} /> · {tr(`sub.actor.${ev.actor}` as Key)}
+									{#if ev.periodEnd}
+										· {tr('sub.until')} <Time {lang} unix={ev.periodEnd} />
+									{/if}
+								</p>
+								{#if ev.note}<p class="muted small">{ev.note}</p>{/if}
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
+		</section>
 
 		<section class="card stack" id="zones">
 			<h2>{tr('zones.title')}</h2>
@@ -454,6 +598,51 @@
 			<p class="muted small">{tr('account.lostHelp')}</p>
 		</section>
 
+		<section class="card stack" id="sessions">
+			<h2>{tr('sessions.title')}</h2>
+			<p class="muted small">{tr('sessions.intro')}</p>
+			<ul class="sessions">
+				{#each data.sessions as s (s.id)}
+					<li>
+						<div>
+							<p>
+								<b>{tr(`sessions.kind.${s.kind}` as Key)}</b>
+								{#if s.label}<span> · {s.label}</span>{/if}
+								{#if s.current}<span class="muted small"> · {tr('sessions.current')}</span>{/if}
+							</p>
+							<p class="muted small">
+								{tr('sessions.created')}
+								<Time {lang} unix={s.createdAt} /> ·
+								{tr('sessions.lastUsed')} : <Time {lang} unix={s.lastUsedAt} />
+							</p>
+							<p class="muted small">
+								{tr('sessions.expires')}
+								<Time {lang} unix={s.expiresAt} />
+							</p>
+						</div>
+						{#if !s.current}
+							<form method="POST" action="?/revokeSession" use:enhance>
+								<input type="hidden" name="id" value={s.id} />
+								<button type="submit" class="btn quiet">{tr('sessions.revoke')}</button>
+							</form>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+			{#if otherSessionsCount > 0}
+				<form method="POST" action="?/revokeOtherSessions" use:enhance>
+					<button type="submit" class="btn quiet">{tr('sessions.revokeOthers')}</button>
+				</form>
+			{/if}
+			{#if subAnswer?.sessionRevoked}<p role="status">{tr('sessions.revoked')}</p>{/if}
+			{#if subAnswer?.otherSessionsRevoked}
+				<p role="status">
+					{tr('sessions.othersRevoked', { n: String(subAnswer.otherSessionsRevoked) })}
+				</p>
+			{/if}
+			{#if subAnswer?.sessionError}<p class="error" role="alert">{tr('sessions.unknown')}</p>{/if}
+		</section>
+
 		<section class="card stack" id="recovery">
 			<h2>{tr('recovery.title')}</h2>
 			{#if recoveryCodes}
@@ -598,5 +787,47 @@
 		font-size: 20px;
 		letter-spacing: 0.25em;
 		max-width: 12rem;
+	}
+	.sub-head {
+		display: flex;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: 8px 12px;
+	}
+	.sub-plan {
+		font-size: 1.15rem;
+		font-weight: 600;
+	}
+	.sub-limits {
+		margin: 0;
+		padding-left: 1.2rem;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.sub-history,
+	.sessions {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.sub-history li {
+		padding: 8px 0;
+		border-bottom: 1px solid var(--line);
+	}
+	.sessions li {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px 12px;
+		padding: 10px 0;
+		border-bottom: 1px solid var(--line);
+	}
+	.sessions li > div:first-child {
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 </style>

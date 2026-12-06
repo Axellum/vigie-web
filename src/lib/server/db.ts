@@ -20,6 +20,7 @@ import subscriptions from './migrations/015_subscriptions.sql?raw';
 import emailSignIn from './migrations/016_email_sign_in.sql?raw';
 import appUsage from './migrations/017_app_usage.sql?raw';
 import notificationOutbox from './migrations/018_notification_outbox.sql?raw';
+import sessionDevices from './migrations/019_session_devices.sql?raw';
 
 const MIGRATIONS = [
 	{ id: '001_accounts', sql: accounts },
@@ -39,7 +40,8 @@ const MIGRATIONS = [
 	{ id: '015_subscriptions', sql: subscriptions },
 	{ id: '016_email_sign_in', sql: emailSignIn },
 	{ id: '017_app_usage', sql: appUsage },
-	{ id: '018_notification_outbox', sql: notificationOutbox }
+	{ id: '018_notification_outbox', sql: notificationOutbox },
+	{ id: '019_session_devices', sql: sessionDevices }
 ];
 
 export type Sql = postgres.Sql;
