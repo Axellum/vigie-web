@@ -17,6 +17,8 @@ lifecycleViewmodelNav3 = "2.10.0"
 glance = "1.2.0"
 work = "2.12.0"
 firebaseBom = "35.2.0"
+# Uploads the release build's R8 mapping, so the crash reports read with the names of the code.
+firebaseCrashlyticsPlugin = "3.0.8"
 androidxFragment = "1.9.1"
 maplibre = "13.8.0"
 # The HTTP client MapLibre Native uses (its own dependency, at its version): the app gives it the base maps it carries.
@@ -56,6 +58,7 @@ androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", versi
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
+firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
 androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "androidxFragment" }
 maplibre-android = { module = "org.maplibre.gl:android-sdk-opengl", version.ref = "maplibre" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
@@ -69,3 +72,4 @@ android-application = { id = "com.android.application", version.ref = "androidGr
 android-test = { id = "com.android.test", version.ref = "androidGradlePlugin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlyticsPlugin" }

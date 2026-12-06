@@ -1,0 +1,1 @@
+- Android app: crash reports through Firebase Crashlytics, from the release build only (the stack, the phone's model and Android version; never a place nor an account); the privacy page says so.
