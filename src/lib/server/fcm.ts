@@ -7,6 +7,7 @@
 import { createHash, createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { VIGIE_FCM_SERVICE_ACCOUNT, VIGIE_FCM_BASE_URL } from '$app/env/private';
+import { recordPushDelivery } from './metrics';
 import type { PushMessage } from './push';
 
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -175,14 +176,18 @@ export function fcmMessage(token: string, message: PushMessage): Record<string, 
  * - 'permanent': invalid message payload (do not retry; keep device).
  */
 export async function sendFcmDetailed(token: string, message: PushMessage): Promise<DeliveryResult> {
+	const finish = (result: DeliveryResult): DeliveryResult => {
+		recordPushDelivery('fcm', result.disposition);
+		return result;
+	};
 	const sa = serviceAccount();
-	if (!sa) return { disposition: 'transient', status: 'server', retryAfterMs: null };
+	if (!sa) return finish({ disposition: 'transient', status: 'server', retryAfterMs: null });
 	let bearer: string;
 	try {
 		bearer = await accessToken(sa);
 	} catch (err) {
 		console.error(`fcm: no access token (${(err as Error).message})`);
-		return { disposition: 'transient', status: 'server', retryAfterMs: null };
+		return finish({ disposition: 'transient', status: 'server', retryAfterMs: null });
 	}
 	const base = VIGIE_FCM_BASE_URL || 'https://fcm.googleapis.com';
 	try {
@@ -195,7 +200,7 @@ export async function sendFcmDetailed(token: string, message: PushMessage): Prom
 		});
 		if (answer.ok) {
 			await answer.body?.cancel();
-			return { disposition: 'sent', status: 200, retryAfterMs: null };
+			return finish({ disposition: 'sent', status: 200, retryAfterMs: null });
 		}
 
 		const retryAfterMs = parseRetryAfter(answer.headers.get('retry-after'));
@@ -216,7 +221,7 @@ export async function sendFcmDetailed(token: string, message: PushMessage): Prom
 		// A refused access token is this server's fault: the next send asks for another one.
 		if (answer.status === 401) {
 			cached = null;
-			return { disposition: 'transient', status: 'server', retryAfterMs };
+			return finish({ disposition: 'transient', status: 'server', retryAfterMs });
 		}
 		if (
 			answer.status === 404 ||
@@ -224,16 +229,16 @@ export async function sendFcmDetailed(token: string, message: PushMessage): Prom
 			codes.includes('UNREGISTERED') ||
 			codes.includes('SENDER_ID_MISMATCH')
 		) {
-			return { disposition: 'gone', status: answer.status, retryAfterMs: null };
+			return finish({ disposition: 'gone', status: answer.status, retryAfterMs: null });
 		}
 		if (answer.status === 400 || codes.includes('INVALID_ARGUMENT')) {
 			const isBadToken =
 				fields.some((f) => f === 'message.token' || f === 'token') || /registration token/i.test(errMsg);
-			if (isBadToken) return { disposition: 'gone', status: answer.status, retryAfterMs: null };
-			return { disposition: 'permanent', status: answer.status, retryAfterMs: null };
+			if (isBadToken) return finish({ disposition: 'gone', status: answer.status, retryAfterMs: null });
+			return finish({ disposition: 'permanent', status: answer.status, retryAfterMs: null });
 		}
 		if (codes.includes('THIRD_PARTY_AUTH_ERROR')) {
-			return { disposition: 'transient', status: 'server', retryAfterMs };
+			return finish({ disposition: 'transient', status: 'server', retryAfterMs });
 		}
 		if (
 			answer.status === 429 ||
@@ -241,11 +246,11 @@ export async function sendFcmDetailed(token: string, message: PushMessage): Prom
 			answer.status >= 500 ||
 			codes.some((c) => c === 'QUOTA_EXCEEDED' || c === 'UNAVAILABLE' || c === 'INTERNAL')
 		) {
-			return { disposition: 'transient', status: answer.status, retryAfterMs };
+			return finish({ disposition: 'transient', status: answer.status, retryAfterMs });
 		}
-		return { disposition: 'permanent', status: answer.status, retryAfterMs: null };
+		return finish({ disposition: 'permanent', status: answer.status, retryAfterMs: null });
 	} catch (err) {
-		return { disposition: 'transient', status: (err as Error).name, retryAfterMs: null };
+		return finish({ disposition: 'transient', status: (err as Error).name, retryAfterMs: null });
 	}
 }
 

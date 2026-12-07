@@ -1,0 +1,1 @@
+- Internal Prometheus metrics endpoint (`/internal/metrics`, blocked from public access by Caddy with zero visitor access logs and zero PII), HTTP/budget/cache/upstream/loop/DB observability, and Podman memory/CPU resource limits for `vigie-api` and `vigie-web`.

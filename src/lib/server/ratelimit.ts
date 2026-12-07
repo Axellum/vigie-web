@@ -2,6 +2,7 @@
 // script hammering it would also hammer the API through the cache misses of rare keys.
 import { VIGIE_RATE_LIMIT_PER_MINUTE } from '$app/env/private';
 import { addressKey } from './addressKey';
+import { registerActiveBucketsProvider } from './metrics';
 
 export const WINDOW_MS = 60_000;
 export const DEFAULT_MAX_BUCKETS = 10_000;
@@ -110,6 +111,12 @@ export class RequestRateLimiter {
 }
 
 const defaultLimiter = new RequestRateLimiter();
+registerActiveBucketsProvider(() => defaultLimiter.size);
+
+/** Current number of active rate-limit buckets tracked by the default limiter. */
+export function activeBucketCount(): number {
+	return defaultLimiter.size;
+}
 
 /** Whether this address (an IPv6 one by its /64) may make one more request now. Static files are not counted. */
 export function allow(address: string, path: string, now = Date.now()): boolean {

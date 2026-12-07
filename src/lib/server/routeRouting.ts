@@ -24,6 +24,13 @@ import {
 } from '#lib/route.js';
 import { SlidingBudget } from './budget';
 import { TtlCache } from './cache';
+import {
+	recordBudgetExhausted,
+	recordUpstreamRequest,
+	registerBudgetProvider,
+	registerIgnQueueProvider,
+	type UpstreamService
+} from './metrics';
 
 export type RoutingEngine = 'ign' | 'brouter' | 'valhalla' | 'ors';
 
@@ -139,24 +146,31 @@ function orsApiKey(): string | null {
 // --- Budgets, Rate Limiter, and LRU Caches ----------------------------------------------------------------------------------
 
 let routingBudgetPool: SlidingBudget | null = null;
+let routingBudgetLimit = ROUTING_LOOKUPS_DEFAULT;
 function routingBudget(): SlidingBudget {
 	if (!routingBudgetPool) {
 		const raw = Number(VIGIE_ROUTING_LOOKUPS_PER_DAY || ROUTING_LOOKUPS_DEFAULT);
-		routingBudgetPool = new SlidingBudget(
-			Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : ROUTING_LOOKUPS_DEFAULT
-		);
+		routingBudgetLimit = Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : ROUTING_LOOKUPS_DEFAULT;
+		routingBudgetPool = new SlidingBudget(routingBudgetLimit);
 	}
 	return routingBudgetPool;
 }
 
-function takeRoutingBudget(): void {
+function takeRoutingBudget(service: UpstreamService, operation: string): void {
 	if (!routingBudget().take()) {
+		recordBudgetExhausted('routing');
+		recordUpstreamRequest(service, operation, 'budget');
 		throw new RoutingError('budget', 503, 'Daily routing lookups are used up');
 	}
 }
 
 const orsMinuteBudget = new SlidingBudget(ORS_MAX_PER_MIN, 60_000);
 const orsDayBudget = new SlidingBudget(ORS_MAX_PER_DAY, 86_400_000);
+
+function classifyTimeout(error: unknown): 'timeout' | 'error' {
+	const name = error instanceof Error ? error.name : '';
+	return name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'error';
+}
 
 /**
  * Serialized sliding-window limiter ensuring outgoing IGN requests never exceed 4 requests per second
@@ -165,6 +179,7 @@ const orsDayBudget = new SlidingBudget(ORS_MAX_PER_DAY, 86_400_000);
 export class IgnRateLimiter {
 	private timestamps: number[] = [];
 	private queue: Promise<void> = Promise.resolve();
+	private waiting = 0;
 
 	constructor(
 		private readonly maxPerSecond = IGN_MAX_RPS,
@@ -172,17 +187,26 @@ export class IgnRateLimiter {
 		private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
 	) {}
 
+	get queueDepth(): number {
+		return this.waiting;
+	}
+
 	acquire(): Promise<void> {
+		this.waiting++;
 		const run = this.queue.then(async () => {
-			for (;;) {
-				const t = this.now();
-				this.timestamps = this.timestamps.filter((x) => t - x < 1000);
-				if (this.timestamps.length < this.maxPerSecond) {
-					this.timestamps.push(t);
-					return;
+			try {
+				for (;;) {
+					const t = this.now();
+					this.timestamps = this.timestamps.filter((x) => t - x < 1000);
+					if (this.timestamps.length < this.maxPerSecond) {
+						this.timestamps.push(t);
+						return;
+					}
+					const waitMs = Math.max(1, 1000 - (t - this.timestamps[0]));
+					await this.sleep(waitMs);
 				}
-				const waitMs = Math.max(1, 1000 - (t - this.timestamps[0]));
-				await this.sleep(waitMs);
+			} finally {
+				this.waiting--;
 			}
 		});
 		this.queue = run.catch(() => {});
@@ -191,9 +215,13 @@ export class IgnRateLimiter {
 }
 
 const ignLimiter = new IgnRateLimiter();
-const routeCache = new TtlCache(Date.now, 15_000, CACHE_MAX_ENTRIES);
-const geocodeCache = new TtlCache(Date.now, 15_000, CACHE_MAX_ENTRIES);
-const elevationCache = new TtlCache(Date.now, 15_000, CACHE_MAX_ENTRIES);
+const routeCache = new TtlCache(Date.now, 15_000, CACHE_MAX_ENTRIES, 'route');
+const geocodeCache = new TtlCache(Date.now, 15_000, CACHE_MAX_ENTRIES, 'geocode');
+const elevationCache = new TtlCache(Date.now, 15_000, CACHE_MAX_ENTRIES, 'elevation');
+
+registerIgnQueueProvider(() => ignLimiter.queueDepth);
+registerBudgetProvider('routing', () => ({ used: routingBudget().used(), limit: routingBudgetLimit }));
+registerBudgetProvider('ors', () => ({ used: orsDayBudget.used(), limit: ORS_MAX_PER_DAY }));
 
 // --- Geometry & Elevation Helpers -------------------------------------------------------------------------------------------
 
@@ -257,26 +285,33 @@ async function enrichIgnElevation(
 	let sampledElevations: (number | null)[] | null = null;
 	try {
 		const cached = await elevationCache.get(cacheKey, CACHE_TTL_MS, async () => {
-			takeRoutingBudget();
+			takeRoutingBudget('ign', 'elevation');
 			await ignLimiter.acquire();
-			const response = await fetch(url, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				body: JSON.stringify({
-					lon: lons.join('|'),
-					lat: lats.join('|'),
-					resource: 'ign_rge_alti_wld',
-					delimiter: '|',
-					zonly: true
-				}),
-				signal: AbortSignal.timeout(8000)
-			});
-			if (!response.ok) throw new Error(`IGN altimetry ${response.status}`);
-			const body = (await response.json()) as { elevations?: unknown };
-			if (!Array.isArray(body.elevations) || body.elevations.length !== sampleIndices.length) {
-				throw new Error('IGN altimetry shape mismatch');
+			const started = performance.now();
+			try {
+				const response = await fetch(url, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json', accept: 'application/json' },
+					body: JSON.stringify({
+						lon: lons.join('|'),
+						lat: lats.join('|'),
+						resource: 'ign_rge_alti_wld',
+						delimiter: '|',
+						zonly: true
+					}),
+					signal: AbortSignal.timeout(8000)
+				});
+				if (!response.ok) throw new Error(`IGN altimetry ${response.status}`);
+				const body = (await response.json()) as { elevations?: unknown };
+				if (!Array.isArray(body.elevations) || body.elevations.length !== sampleIndices.length) {
+					throw new Error('IGN altimetry shape mismatch');
+				}
+				recordUpstreamRequest('ign', 'elevation', 'ok', (performance.now() - started) / 1000);
+				return body.elevations.map(normalizeIgnElevation);
+			} catch (err) {
+				recordUpstreamRequest('ign', 'elevation', classifyTimeout(err), (performance.now() - started) / 1000);
+				throw err;
 			}
-			return body.elevations.map(normalizeIgnElevation);
 		});
 		sampledElevations = cached.value;
 	} catch {
@@ -343,7 +378,7 @@ async function fetchIgnRoute(
 ): Promise<PlannedRoute> {
 	const url = ignRoutingUrl();
 	if (!url) throw new RoutingError('routing_unavailable', 503, 'IGN routing is disabled');
-	takeRoutingBudget();
+	takeRoutingBudget('ign', 'route');
 	await ignLimiter.acquire();
 
 	const ignProfile = profile === 'car' ? 'car' : 'pedestrian';
@@ -367,16 +402,19 @@ async function fetchIgnRoute(
 		);
 	}
 
+	const started = performance.now();
 	let response: Response;
 	try {
 		response = await fetch(`${url}?${params}`, {
 			headers: { accept: 'application/json' },
 			signal: AbortSignal.timeout(12_000)
 		});
-	} catch {
+	} catch (err) {
+		recordUpstreamRequest('ign', 'route', classifyTimeout(err), (performance.now() - started) / 1000);
 		throw new RoutingError('upstream', 502, 'IGN routing unreachable');
 	}
 	if (!response.ok) {
+		recordUpstreamRequest('ign', 'route', 'error', (performance.now() - started) / 1000);
 		throw new RoutingError('upstream', 502, `IGN routing answered ${response.status}`);
 	}
 	const body = (await response.json()) as {
@@ -386,8 +424,10 @@ async function fetchIgnRoute(
 	};
 	const rawCoords = Array.isArray(body.geometry?.coordinates) ? body.geometry!.coordinates : [];
 	if (rawCoords.length < 2) {
+		recordUpstreamRequest('ign', 'route', 'error', (performance.now() - started) / 1000);
 		throw new RoutingError('upstream', 502, 'IGN routing returned an empty geometry');
 	}
+	recordUpstreamRequest('ign', 'route', 'ok', (performance.now() - started) / 1000);
 
 	let coords = rawCoords
 		.filter(
@@ -448,7 +488,7 @@ async function fetchBrouterRoute(
 ): Promise<PlannedRoute> {
 	const base = brouterUrl();
 	if (!base) throw new RoutingError('routing_unavailable', 503, 'BRouter is not configured');
-	takeRoutingBudget();
+	takeRoutingBudget('brouter', 'route');
 
 	const brouterProfile = profile === 'bike' ? 'fastbike' : 'hiking-mountain';
 	const params = new URLSearchParams({
@@ -457,16 +497,19 @@ async function fetchBrouterRoute(
 		alternativeidx: '0',
 		format: 'geojson'
 	});
+	const started = performance.now();
 	let response: Response;
 	try {
 		response = await fetch(`${base}/brouter?${params}`, {
 			headers: { accept: 'application/json' },
 			signal: AbortSignal.timeout(12_000)
 		});
-	} catch {
+	} catch (err) {
+		recordUpstreamRequest('brouter', 'route', classifyTimeout(err), (performance.now() - started) / 1000);
 		throw new RoutingError('upstream', 502, 'BRouter unreachable');
 	}
 	if (!response.ok) {
+		recordUpstreamRequest('brouter', 'route', 'error', (performance.now() - started) / 1000);
 		throw new RoutingError('upstream', 502, `BRouter answered ${response.status}`);
 	}
 	const body = (await response.json()) as {
@@ -475,8 +518,10 @@ async function fetchBrouterRoute(
 	const feat = body.features?.[0];
 	const rawCoords = Array.isArray(feat?.geometry?.coordinates) ? feat!.geometry!.coordinates : [];
 	if (rawCoords.length < 2) {
+		recordUpstreamRequest('brouter', 'route', 'error', (performance.now() - started) / 1000);
 		throw new RoutingError('upstream', 502, 'BRouter returned an empty geometry');
 	}
+	recordUpstreamRequest('brouter', 'route', 'ok', (performance.now() - started) / 1000);
 	const coords = rawCoords
 		.filter(
 			(c): c is number[] =>
@@ -535,9 +580,10 @@ async function fetchValhallaRoute(
 ): Promise<PlannedRoute> {
 	const base = valhallaUrl();
 	if (!base) throw new RoutingError('routing_unavailable', 503, 'Valhalla is not configured');
-	takeRoutingBudget();
+	takeRoutingBudget('valhalla', 'route');
 
 	const costing = profile === 'car' ? 'auto' : profile === 'bike' ? 'bicycle' : 'pedestrian';
+	const started = performance.now();
 	let response: Response;
 	try {
 		response = await fetch(`${base}/route`, {
@@ -550,10 +596,12 @@ async function fetchValhallaRoute(
 			}),
 			signal: AbortSignal.timeout(12_000)
 		});
-	} catch {
+	} catch (err) {
+		recordUpstreamRequest('valhalla', 'route', classifyTimeout(err), (performance.now() - started) / 1000);
 		throw new RoutingError('upstream', 502, 'Valhalla unreachable');
 	}
 	if (!response.ok) {
+		recordUpstreamRequest('valhalla', 'route', 'error', (performance.now() - started) / 1000);
 		throw new RoutingError('upstream', 502, `Valhalla answered ${response.status}`);
 	}
 	const body = (await response.json()) as {
@@ -573,8 +621,10 @@ async function fetchValhallaRoute(
 		}
 	}
 	if (coords.length < 2) {
+		recordUpstreamRequest('valhalla', 'route', 'error', (performance.now() - started) / 1000);
 		throw new RoutingError('upstream', 502, 'Valhalla returned an empty route');
 	}
+	recordUpstreamRequest('valhalla', 'route', 'ok', (performance.now() - started) / 1000);
 
 	if (profile === 'foot') {
 		const hiking = applyHikingTiming(coords, pace);
@@ -616,10 +666,13 @@ async function fetchOrsBikeRoute(waypoints: readonly RouteWaypoint[]): Promise<P
 	const apiKey = orsApiKey();
 	if (!apiKey) throw new RoutingError('bike_routing_unavailable', 422, 'ORS bike routing not configured');
 	if (!orsMinuteBudget.take() || !orsDayBudget.take()) {
+		recordBudgetExhausted('ors');
+		recordUpstreamRequest('ors', 'route', 'budget');
 		throw new RoutingError('bike_routing_unavailable', 422, 'ORS bike preview rate limit reached');
 	}
-	takeRoutingBudget();
+	takeRoutingBudget('ors', 'route');
 
+	const started = performance.now();
 	let response: Response;
 	try {
 		response = await fetch(DEFAULT_ORS_BIKE_URL, {
@@ -635,10 +688,12 @@ async function fetchOrsBikeRoute(waypoints: readonly RouteWaypoint[]): Promise<P
 			}),
 			signal: AbortSignal.timeout(12_000)
 		});
-	} catch {
+	} catch (err) {
+		recordUpstreamRequest('ors', 'route', classifyTimeout(err), (performance.now() - started) / 1000);
 		throw new RoutingError('bike_routing_unavailable', 422, 'ORS bike routing unreachable');
 	}
 	if (!response.ok) {
+		recordUpstreamRequest('ors', 'route', 'error', (performance.now() - started) / 1000);
 		throw new RoutingError('bike_routing_unavailable', 422, `ORS bike routing answered ${response.status}`);
 	}
 	const body = (await response.json()) as {
@@ -650,8 +705,10 @@ async function fetchOrsBikeRoute(waypoints: readonly RouteWaypoint[]): Promise<P
 	const feat = body.features?.[0];
 	const rawCoords = Array.isArray(feat?.geometry?.coordinates) ? feat!.geometry!.coordinates : [];
 	if (rawCoords.length < 2) {
+		recordUpstreamRequest('ors', 'route', 'error', (performance.now() - started) / 1000);
 		throw new RoutingError('bike_routing_unavailable', 422, 'ORS bike routing returned empty geometry');
 	}
+	recordUpstreamRequest('ors', 'route', 'ok', (performance.now() - started) / 1000);
 	const coords = rawCoords
 		.filter(
 			(c): c is number[] =>
@@ -775,23 +832,26 @@ export async function geocodeAddress(
 		cacheKey,
 		CACHE_TTL_MS,
 		async () => {
-			takeRoutingBudget();
+			takeRoutingBudget('ign', 'geocode');
 			await ignLimiter.acquire();
 			const params = new URLSearchParams({
 				q: trimmed,
 				index: 'address,poi',
 				limit: '5'
 			});
+			const started = performance.now();
 			let response: Response;
 			try {
 				response = await fetch(`${url}?${params}`, {
 					headers: { accept: 'application/json' },
 					signal: AbortSignal.timeout(5000)
 				});
-			} catch {
+			} catch (err) {
+				recordUpstreamRequest('ign', 'geocode', classifyTimeout(err), (performance.now() - started) / 1000);
 				throw new RoutingError('upstream', 502, 'IGN geocoding unreachable');
 			}
 			if (!response.ok) {
+				recordUpstreamRequest('ign', 'geocode', 'error', (performance.now() - started) / 1000);
 				throw new RoutingError('upstream', 502, `IGN geocoding answered ${response.status}`);
 			}
 			const body = (await response.json()) as {
@@ -800,6 +860,7 @@ export async function geocodeAddress(
 					properties?: { label?: unknown; name?: unknown; type?: unknown };
 				}[];
 			};
+			recordUpstreamRequest('ign', 'geocode', 'ok', (performance.now() - started) / 1000);
 			const results: GeocodeResult[] = [];
 			for (const f of Array.isArray(body.features) ? body.features : []) {
 				const coords = f.geometry?.coordinates;

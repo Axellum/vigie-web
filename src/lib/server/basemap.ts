@@ -29,7 +29,7 @@ const TILE_FIELDS = ['tiles', 'minzoom', 'maxzoom', 'attribution', 'bounds', 'sc
 
 type Json = Record<string, unknown>;
 
-const styles = new TtlCache(Date.now, 15_000, 4);
+const styles = new TtlCache(Date.now, 15_000, 4, 'basemap_styles');
 
 async function readJson(url: string): Promise<Json> {
 	let response: Response;

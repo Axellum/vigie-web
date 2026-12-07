@@ -125,6 +125,12 @@ import type {
 } from '#lib/types.js';
 import { BoundedBudgetMap, SlidingBudget } from './budget';
 import { TtlCache, type Cached } from './cache';
+import {
+	recordBudgetExhausted,
+	recordUpstreamRequest,
+	registerBudgetProvider,
+	type BudgetName
+} from './metrics';
 
 /** Seconds each kind of answer is kept. The API caches its sources itself; this only spares it. */
 // A point's weather: the API's forecast changes every 15 minutes at most.
@@ -213,30 +219,30 @@ export const TTL_S = {
 	skiSnowfall: 900
 } as const;
 
-const cache = new TtlCache();
+const cache = new TtlCache(Date.now, 15_000, 200, 'main');
 // Points have their own cache, so that many places cannot push the shared answers out. So do the tiles of fires.
-const pointCache = new TtlCache(Date.now, 15_000, 2000);
+const pointCache = new TtlCache(Date.now, 15_000, 2000, 'point');
 // The whole answers of `/v1/point` that the Home Assistant card draws (`getPointAnswer`): much larger than the site's reading,
 // and asked only by the home face of the widget page, so fewer are kept.
-const pointAnswerCache = new TtlCache(Date.now, 15_000, 200);
-const fireCache = new TtlCache(Date.now, 15_000, 400);
-const tideCache = new TtlCache(Date.now, 15_000, 2000);
+const pointAnswerCache = new TtlCache(Date.now, 15_000, 200, 'point_answer');
+const fireCache = new TtlCache(Date.now, 15_000, 400, 'fire');
+const tideCache = new TtlCache(Date.now, 15_000, 2000, 'tide');
 // The images of the forecast wind: three a step, about 600 kB together (every hour to +48 h since ADR 0062 of the API); the steps
 // of the hours visitors look at are kept, a few hours of the three grids.
-const windFieldImages = new TtlCache(Date.now, 15_000, 48);
+const windFieldImages = new TtlCache(Date.now, 15_000, 48, 'wind_field_images');
 // Forecast rain overlays (9-23 kB each): every hour to +48 h and every quarter of an hour to +6 h (ADR 0062 of the API); keep
 // up to 192 recent level/stamp images in memory (about 4 MB at most).
-const rainFieldImages = new TtlCache(Date.now, 15_000, 192);
+const rainFieldImages = new TtlCache(Date.now, 15_000, 192, 'rain_field_images');
 // The tiles of the map's rain layers (256x256 PNG; measured on 2026-11-25: radar 6 kB on average, 9 kB at most; PIAF the
 // same; observed rain 4 kB). A tile of an image never changes, and every visitor on the same area asks for the same ones:
 // one playing the radar over France asks for about 25 tiles a frame, that is 200 for its 8 frames and 450 for the 18 of
 // PIAF. Kept: 4,000 radar tiles (about 24 MB), 2,000 of each other layer (12 and 8 MB). Until 2026-11-25: 400 and 256,
 // and the PIAF tiles not kept at all.
-const radarTiles = new TtlCache(Date.now, 15_000, 4000);
-const observedRainTiles = new TtlCache(Date.now, 15_000, 2000);
+const radarTiles = new TtlCache(Date.now, 15_000, 4000, 'radar_tiles');
+const observedRainTiles = new TtlCache(Date.now, 15_000, 2000, 'observed_rain_tiles');
 // A PIAF tile drawn with the run of its address is kept; one drawn with the newest run instead is only shared by the
 // visitors asking for it at the same moment.
-const nowcastTiles = new TtlCache(Date.now, 15_000, 2000);
+const nowcastTiles = new TtlCache(Date.now, 15_000, 2000, 'nowcast_tiles');
 /**
  * An image the API answers 404 for is asked again after this delay, not after the day an image is kept: the API holds its
  * images in memory, so one it lists may be missing for a moment (the API was just restarted, or is still making it). Kept as
@@ -244,12 +250,12 @@ const nowcastTiles = new TtlCache(Date.now, 15_000, 2000);
  */
 const MISSING_IMAGE_TTL_MS = 20_000;
 // The rain soon: one entry per batch of cells the alerts read (a few at most).
-const rainSoonCache = new TtlCache(Date.now, 15_000, 20);
+const rainSoonCache = new TtlCache(Date.now, 15_000, 20, 'rain_soon');
 // The gusts and hail soon: the same, for the loop of the gusts and the hail.
-const gustHailCache = new TtlCache(Date.now, 15_000, 20);
+const gustHailCache = new TtlCache(Date.now, 15_000, 20, 'gust_hail');
 // Route weather points (+1h..+72h) and selective relief-corrected points.
-const routePointCache = new TtlCache(Date.now, 15_000, 2000);
-const routeElevationCache = new TtlCache(Date.now, 15_000, 1000);
+const routePointCache = new TtlCache(Date.now, 15_000, 2000, 'route_point');
+const routeElevationCache = new TtlCache(Date.now, 15_000, 1000, 'route_elevation');
 const imageTtl = (seconds: number) => (image: Uint8Array | null) =>
 	image ? seconds * 1000 : MISSING_IMAGE_TTL_MS;
 
@@ -267,7 +273,64 @@ function apiUrl(path: string): string {
 	return base + path;
 }
 
+function vigieOperation(path: string): string {
+	const pathname = path.split('?')[0];
+	if (pathname === '/v1/events') return 'events';
+	if (pathname === '/v1/geojson/hazards') return 'hazards';
+	if (/^\/v1\/geojson\/hazards\/[^/]+\/forecast$/.test(pathname)) return 'hazard_forecast';
+	if (pathname === '/v1/vigilances/countries') return 'vigilances_countries';
+	if (pathname === '/v1/vigilances.geojson') return 'vigilances';
+	if (pathname === '/v1/providers') return 'providers';
+	if (pathname === '/v1/point') return 'point';
+	if (pathname === '/v1/points') return 'points';
+	if (pathname === '/v1/rain/soon') return 'rain_soon';
+	if (pathname === '/v1/gusts-hail/soon') return 'gusts_hail_soon';
+	if (pathname === '/v1/ski/snowfall') return 'ski_snowfall';
+	if (pathname === '/v1/fires' || pathname === '/v1/fires/grid') return 'fires';
+	if (pathname === '/v1/sky/aurora' || pathname === '/v1/sky/aurora.geojson') return 'aurora';
+	if (pathname.startsWith('/v1/sky/eclipses')) return 'eclipses';
+	if (pathname === '/v1/tides/coast') return 'tides_coast';
+	if (pathname === '/v1/tides') return 'tides';
+	if (pathname.startsWith('/v1/radar/france/nowcast/tiles/')) return 'radar_nowcast_tile';
+	if (pathname === '/v1/radar/france/nowcast') return 'radar_nowcast';
+	if (/^\/v1\/radar\/[^/]+\/tiles\//.test(pathname)) return 'radar_tile';
+	if (pathname.startsWith('/v1/radar/')) return 'radar';
+	if (pathname === '/v1/travel/health') return 'travel_health';
+	if (pathname.startsWith('/v1/travel')) return 'travel';
+	if (/^\/v1\/surf\/spots\/[^/]+\/station$/.test(pathname)) return 'surf_station';
+	if (pathname === '/v1/surf/overview') return 'surf_overview';
+	if (pathname === '/v1/surf/buoys') return 'surf_buoys';
+	if (pathname.startsWith('/v1/surf/spots')) return 'surf_spots';
+	if (pathname === '/v1/activities/overview') return 'activities_overview';
+	if (pathname.startsWith('/v1/activities/')) return 'activities';
+	if (pathname.startsWith('/v1/sea/places')) return 'sea_places';
+	if (pathname === '/v1/sea/buoys') return 'sea_buoys';
+	if (pathname === '/v1/stations/wind') return 'stations_wind';
+	if (pathname.startsWith('/v1/wind/field/')) return 'wind_field_image';
+	if (pathname === '/v1/wind/field') return 'wind_field';
+	if (pathname.startsWith('/v1/rain/field/')) return 'rain_field_image';
+	if (pathname === '/v1/rain/field') return 'rain_field';
+	if (pathname.startsWith('/v1/rain/observed/tiles/')) return 'observed_rain_tile';
+	if (pathname === '/v1/rain/observed') return 'observed_rain';
+	if (pathname.startsWith('/v1/cloud/field/')) return 'cloud_field_image';
+	if (pathname === '/v1/cloud/field') return 'cloud_field';
+	if (pathname === '/v1/drought') return 'drought';
+	if (pathname === '/v1/pollens') return 'pollens';
+	if (pathname === '/v1/sargassum/gases') return 'sargassum';
+	if (pathname === '/v1/history/catnat') return 'catnat';
+	if (pathname === '/v1/climate/normals') return 'climate';
+	if (pathname === '/v1/avalanches') return 'avalanches';
+	return 'other';
+}
+
+function classifyUpstreamError(error: unknown): 'timeout' | 'error' {
+	const name = error instanceof Error ? error.name : '';
+	return name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'error';
+}
+
 async function getJson(path: string, timeoutMs = 60_000): Promise<unknown> {
+	const op = vigieOperation(path);
+	const started = performance.now();
 	let response: Response;
 	try {
 		response = await fetch(apiUrl(path), {
@@ -275,10 +338,60 @@ async function getJson(path: string, timeoutMs = 60_000): Promise<unknown> {
 			signal: AbortSignal.timeout(timeoutMs)
 		});
 	} catch (error) {
+		recordUpstreamRequest(
+			'vigie_api',
+			op,
+			classifyUpstreamError(error),
+			(performance.now() - started) / 1000
+		);
 		throw new ApiError(`Vigie API unreachable (${(error as Error).name})`, null);
 	}
-	if (!response.ok) throw new ApiError(`Vigie API answered ${response.status} for ${path}`, response.status);
-	return response.json();
+	if (!response.ok) {
+		recordUpstreamRequest('vigie_api', op, 'error', (performance.now() - started) / 1000);
+		throw new ApiError(`Vigie API answered ${response.status} for ${path}`, response.status);
+	}
+	try {
+		const data = await response.json();
+		recordUpstreamRequest('vigie_api', op, 'ok', (performance.now() - started) / 1000);
+		return data;
+	} catch (error) {
+		recordUpstreamRequest('vigie_api', op, 'error', (performance.now() - started) / 1000);
+		throw error;
+	}
+}
+
+async function fetchPngResponse(
+	path: string,
+	op: string,
+	errorLabel: string,
+	timeoutMs = 15_000
+): Promise<Response | null> {
+	const started = performance.now();
+	let response: Response;
+	try {
+		response = await fetch(apiUrl(path), {
+			headers: { accept: 'image/png' },
+			signal: AbortSignal.timeout(timeoutMs)
+		});
+	} catch (error) {
+		recordUpstreamRequest(
+			'vigie_api',
+			op,
+			classifyUpstreamError(error),
+			(performance.now() - started) / 1000
+		);
+		throw new ApiError(`Vigie API unreachable (${(error as Error).name})`, null);
+	}
+	if (response.status === 404) {
+		recordUpstreamRequest('vigie_api', op, 'ok', (performance.now() - started) / 1000);
+		return null;
+	}
+	if (!response.ok) {
+		recordUpstreamRequest('vigie_api', op, 'error', (performance.now() - started) / 1000);
+		throw new ApiError(`Vigie API answered ${response.status} for ${errorLabel}`, response.status);
+	}
+	recordUpstreamRequest('vigie_api', op, 'ok', (performance.now() - started) / 1000);
+	return response;
 }
 
 // A world view asks every source the API serves: the first one after a quiet spell can take a minute.
@@ -387,10 +500,12 @@ export function getTsunamiWarnings(): Promise<Cached<ParsedWarnings>> {
 
 /** The site's daily share of the weather requests (`VIGIE_POINT_LOOKUPS_PER_DAY`, 0 turns the weather off). */
 let pointBudget: SlidingBudget | null = null;
+let pointBudgetLimit = 200;
 function budget(): SlidingBudget {
 	if (!pointBudget) {
 		const value = Number(VIGIE_POINT_LOOKUPS_PER_DAY || 200);
-		pointBudget = new SlidingBudget(Number.isFinite(value) && value >= 0 ? Math.floor(value) : 200);
+		pointBudgetLimit = Number.isFinite(value) && value >= 0 ? Math.floor(value) : 200;
+		pointBudget = new SlidingBudget(pointBudgetLimit);
 	}
 	return pointBudget;
 }
@@ -401,22 +516,25 @@ function budget(): SlidingBudget {
  * One account cannot consume more than half of the pool (capped at 500/day by default) unless the pool is smaller.
  */
 let mePointBudget: SlidingBudget | null = null;
+let mePointBudgetLimit = 1000;
+function meBudget(): SlidingBudget {
+	if (!mePointBudget) {
+		const raw = Number(VIGIE_ME_POINT_LOOKUPS_PER_DAY || 1000);
+		mePointBudgetLimit = Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 1000;
+		mePointBudget = new SlidingBudget(mePointBudgetLimit);
+	}
+	return mePointBudget;
+}
 const MAX_USER_POINT_BUDGETS = 2000;
 const perUserPointBudgets = new BoundedBudgetMap(500, 86_400_000, Date.now, MAX_USER_POINT_BUDGETS);
 function takeAccountPointBudget(accountId: string): boolean {
-	if (!mePointBudget) {
-		const raw = Number(VIGIE_ME_POINT_LOOKUPS_PER_DAY || 1000);
-		const pool = Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 1000;
-		mePointBudget = new SlidingBudget(pool);
-	}
-	const raw = Number(VIGIE_ME_POINT_LOOKUPS_PER_DAY || 1000);
-	const pool = Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 1000;
-	if (pool === 0) return false;
-	const perAccount = Math.min(pool, Math.max(1, Math.min(500, pool)));
+	const pool = meBudget();
+	if (mePointBudgetLimit === 0) return false;
+	const perAccount = Math.min(mePointBudgetLimit, Math.max(1, Math.min(500, mePointBudgetLimit)));
 	const userBudget = perUserPointBudgets.get(accountId, perAccount);
 	// Check pool capacity before reserving an individual slot? Order: individual limit + pool limit.
 	if (userBudget.used() >= perAccount) return false;
-	if (!mePointBudget.take()) return false;
+	if (!pool.take()) return false;
 	userBudget.take();
 	return true;
 }
@@ -452,15 +570,20 @@ export function getPoint(
 	}
 	const key = `point:${cell.lat},${cell.lon}:${marine ? 'marine' : 'land'}`;
 	return pointCache.get(key, TTL_S.point * 1000, async () => {
-		takePointBudget(accountId);
+		takePointBudget(accountId, 'point');
 		return pointFromApi(await getJson(`/v1/point?${pointQuery(cell, marine)}`, 30_000));
 	});
 }
 
 /** A request of the weather of a point counts against the day's share; none left: `BudgetError`. */
-function takePointBudget(accountId: string | undefined): void {
+function takePointBudget(accountId: string | undefined, operation = 'point'): void {
 	const allowed = accountId ? takeAccountPointBudget(accountId) : budget().take();
-	if (!allowed) throw new BudgetError('The weather requests of the day are used up');
+	if (!allowed) {
+		const b: BudgetName = accountId ? 'me_point' : 'point';
+		recordBudgetExhausted(b);
+		recordUpstreamRequest('vigie_api', operation, 'budget');
+		throw new BudgetError('The weather requests of the day are used up');
+	}
 }
 
 /** The query of `/v1/point` for a cell of the grid, the same for the site's reading and for the whole answer. */
@@ -497,7 +620,7 @@ export function getPointAnswer(lat: number, lon: number, accountId?: string): Pr
 
 // A town's weather is kept as long as a point's: the same forecast, read the same way by the API (its `/v1/points`, ADR 0047).
 // A map of France names about forty towns; 3,000 cells cover the towns of many views.
-const townCache = new TtlCache(Date.now, 15_000, 3000);
+const townCache = new TtlCache(Date.now, 15_000, 3000, 'town');
 /** A town the API could not read is asked again after a minute, not after the quarter of an hour of a weather. */
 const TOWN_MISSING_TTL_MS = 60_000;
 
@@ -507,10 +630,12 @@ const TOWN_MISSING_TTL_MS = 60_000;
  * of "near me" must not stop for it. Each cell asked of the API counts, whether or not the API had it in its own cache.
  */
 let townBudget: SlidingBudget | null = null;
+let townBudgetLimit = 4000;
 function townShare(): SlidingBudget {
 	if (!townBudget) {
 		const value = Number(VIGIE_TOWN_LOOKUPS_PER_DAY || 4000);
-		townBudget = new SlidingBudget(Number.isFinite(value) && value >= 0 ? Math.floor(value) : 4000);
+		townBudgetLimit = Number.isFinite(value) && value >= 0 ? Math.floor(value) : 4000;
+		townBudget = new SlidingBudget(townBudgetLimit);
 	}
 	return townBudget;
 }
@@ -543,6 +668,8 @@ export async function getTowns(cells: { lat: number; lon: number }[]): Promise<T
 				() => {
 					if (!townShare().take()) {
 						paused = true;
+						recordBudgetExhausted('town');
+						recordUpstreamRequest('vigie_api', 'points', 'budget');
 						return Promise.reject(new BudgetError('The towns of the day are used up'));
 					}
 					const index = asked.push(cell) - 1;
@@ -642,7 +769,7 @@ export function getAuroraPlace(lat: number, lon: number): Promise<Cached<Aurora>
 	const tvFresh = pointCache.peek<Aurora>(`tvaurora:${cell.lat},${cell.lon}`);
 	if (tvFresh && !tvFresh.stale) return Promise.resolve(tvFresh);
 	return pointCache.get(`aurora:${cell.lat},${cell.lon}`, TTL_S.auroraPlace * 1000, async () => {
-		if (!budget().take()) throw new BudgetError('The weather requests of the day are used up');
+		takePointBudget(undefined, 'aurora');
 		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
 		return auroraFromApi(await getJson(`/v1/sky/aurora?${query}`, 30_000));
 	});
@@ -654,10 +781,12 @@ export function getAuroraPlace(lat: number, lon: number): Promise<Cached<Aurora>
  * the pages nor be stopped by it. 0 pauses the alerts on the aurora.
  */
 let auroraAlertBudget: SlidingBudget | null = null;
+let auroraAlertBudgetLimit = 2000;
 function auroraAlertShare(): SlidingBudget {
 	if (!auroraAlertBudget) {
 		const value = Number(VIGIE_AURORA_LOOKUPS_PER_DAY || 2000);
-		auroraAlertBudget = new SlidingBudget(Number.isFinite(value) && value >= 0 ? Math.floor(value) : 2000);
+		auroraAlertBudgetLimit = Number.isFinite(value) && value >= 0 ? Math.floor(value) : 2000;
+		auroraAlertBudget = new SlidingBudget(auroraAlertBudgetLimit);
 	}
 	return auroraAlertBudget;
 }
@@ -670,8 +799,11 @@ function auroraAlertShare(): SlidingBudget {
 export function getAuroraForAlert(lat: number, lon: number): Promise<Cached<Aurora>> {
 	const cell = snapToGrid({ lat, lon });
 	return pointCache.get(`aurora:${cell.lat},${cell.lon}`, TTL_S.auroraPlace * 1000, async () => {
-		if (!auroraAlertShare().take())
+		if (!auroraAlertShare().take()) {
+			recordBudgetExhausted('aurora_alert');
+			recordUpstreamRequest('vigie_api', 'aurora', 'budget');
 			throw new BudgetError('The aurora readings of the alerts are used up for the day');
+		}
 		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
 		return auroraFromApi(await getJson(`/v1/sky/aurora?${query}`, 30_000));
 	});
@@ -708,7 +840,7 @@ export function getEclipsePlace(date: string, lat: number, lon: number): Promise
 		`eclipse:${date}:${at.lat},${at.lon}`,
 		(soon ? TTL_S.eclipseSoon : TTL_S.eclipsePlace) * 1000,
 		async () => {
-			if (soon && !budget().take()) throw new BudgetError('The weather requests of the day are used up');
+			if (soon) takePointBudget(undefined, 'eclipses');
 			const query = new URLSearchParams({ lat: String(at.lat), lon: String(at.lon) });
 			const eclipse = eclipseFromApi(await getJson(`/v1/sky/eclipses/${date}?${query}`, 30_000));
 			if (!eclipse) throw new ApiError(`Vigie API gave no eclipse for ${date}`, null);
@@ -769,19 +901,12 @@ export async function getRadarTile(
 		`${area}:${epoch}:${z}:${x}:${y}`,
 		imageTtl(TTL_S.radarTile),
 		async () => {
-			let response: Response;
-			try {
-				response = await fetch(apiUrl(`/v1/radar/${area}/tiles/${epoch}/${z}/${x}/${y}.png`), {
-					headers: { accept: 'image/png' },
-					signal: AbortSignal.timeout(15_000)
-				});
-			} catch (error) {
-				throw new ApiError(`Vigie API unreachable (${(error as Error).name})`, null);
-			}
-			if (response.status === 404) return null;
-			if (!response.ok)
-				throw new ApiError(`Vigie API answered ${response.status} for a radar tile`, response.status);
-			return new Uint8Array(await response.arrayBuffer());
+			const response = await fetchPngResponse(
+				`/v1/radar/${area}/tiles/${epoch}/${z}/${x}/${y}.png`,
+				'radar_tile',
+				'a radar tile'
+			);
+			return response ? new Uint8Array(await response.arrayBuffer()) : null;
 		}
 	);
 	return cached.value;
@@ -817,18 +942,12 @@ export async function getRadarNowcastTile(
 		`${epoch}:${z}:${x}:${y}:${run ?? ''}`,
 		ttl,
 		async () => {
-			let response: Response;
-			try {
-				response = await fetch(apiUrl(`/v1/radar/france/nowcast/tiles/${epoch}/${z}/${x}/${y}.png${query}`), {
-					headers: { accept: 'image/png' },
-					signal: AbortSignal.timeout(15_000)
-				});
-			} catch (error) {
-				throw new ApiError(`Vigie API unreachable (${(error as Error).name})`, null);
-			}
-			if (response.status === 404) return null;
-			if (!response.ok)
-				throw new ApiError(`Vigie API answered ${response.status} for a nowcast tile`, response.status);
+			const response = await fetchPngResponse(
+				`/v1/radar/france/nowcast/tiles/${epoch}/${z}/${x}/${y}.png${query}`,
+				'radar_nowcast_tile',
+				'a nowcast tile'
+			);
+			if (!response) return null;
 			const immutable = /\bimmutable\b/.test(response.headers.get('cache-control') ?? '');
 			return { tile: new Uint8Array(await response.arrayBuffer()), immutable };
 		}
@@ -914,8 +1033,12 @@ export async function getActivities(id: string): Promise<Cached<ActivitiesForeca
 // small cache, and the API is asked at most RANGE_ASKS_PER_DAY times a day for one, so that a made-up address cannot make it
 // work out the verdicts of 51 spots over and over. Past that, the page keeps the default range and says so.
 const RANGE_ASKS_PER_DAY = 120;
-const rangeCache = new TtlCache(Date.now, 15_000, 40);
+const rangeCache = new TtlCache(Date.now, 15_000, 40, 'range');
 let rangeBudget: SlidingBudget | null = null;
+function rangeShare(): SlidingBudget {
+	rangeBudget ??= new SlidingBudget(RANGE_ASKS_PER_DAY);
+	return rangeBudget;
+}
 
 /**
  * The headline of the four activities of every spot (surf, kite, boat, shore fishing), for the default wind range of the kite
@@ -933,15 +1056,18 @@ export function getActivitiesOverview(
 	const min = Math.round(range.min);
 	const max = Math.round(range.max);
 	return rangeCache.get(`sea-overview:${min}-${max}`, TTL_S.seaOverview * 1000, async () => {
-		rangeBudget ??= new SlidingBudget(RANGE_ASKS_PER_DAY);
-		if (!rangeBudget.take()) throw new BudgetError('The wind ranges asked for today are used up');
+		if (!rangeShare().take()) {
+			recordBudgetExhausted('range');
+			recordUpstreamRequest('vigie_api', 'activities_overview', 'budget');
+			throw new BudgetError('The wind ranges asked for today are used up');
+		}
 		return read(`?wind_min_kn=${min}&wind_max_kn=${max}`);
 	});
 }
 
 // The catalogue of the coast reads a file of the API, whatever is asked: its own small cache keeps a visitor's search words from
 // pushing the shared answers out, and what it holds is bounded.
-const placesCache = new TtlCache(Date.now, 15_000, 400);
+const placesCache = new TtlCache(Date.now, 15_000, 400, 'places');
 
 /** The places of the coast that answer a question (kind, distance from a point, words), as the API gives them. */
 export function getSeaPlaces(query: PlacesQuery): Promise<Cached<SeaPlaceList>> {
@@ -1004,19 +1130,12 @@ export function getWindField(): Promise<Cached<WindField | null>> {
 /** One image of the forecast wind, relayed as the API sends it; null for one the API no longer keeps. */
 export function getWindFieldImage(level: FieldLevelId, stamp: string): Promise<Cached<Uint8Array | null>> {
 	return windFieldImages.get(`${level}:${stamp}`, imageTtl(TTL_S.windFieldImage), async () => {
-		let response: Response;
-		try {
-			response = await fetch(apiUrl(`/v1/wind/field/${level}/${stamp}.png`), {
-				headers: { accept: 'image/png' },
-				signal: AbortSignal.timeout(15_000)
-			});
-		} catch (error) {
-			throw new ApiError(`Vigie API unreachable (${(error as Error).name})`, null);
-		}
-		if (response.status === 404) return null;
-		if (!response.ok)
-			throw new ApiError(`Vigie API answered ${response.status} for an image of the wind`, response.status);
-		return new Uint8Array(await response.arrayBuffer());
+		const response = await fetchPngResponse(
+			`/v1/wind/field/${level}/${stamp}.png`,
+			'wind_field_image',
+			'an image of the wind'
+		);
+		return response ? new Uint8Array(await response.arrayBuffer()) : null;
 	});
 }
 
@@ -1044,19 +1163,12 @@ export function getRainField(): Promise<Cached<RainField | null>> {
 /** One RGBA PNG overlay of the forecast rain field, cached by level and stamp; null when unknown. */
 export function getRainFieldImage(level: RainLevelId, stamp: string): Promise<Cached<Uint8Array | null>> {
 	return rainFieldImages.get(`${level}:${stamp}`, imageTtl(TTL_S.rainFieldImage), async () => {
-		let response: Response;
-		try {
-			response = await fetch(apiUrl(`/v1/rain/field/${level}/${stamp}.png`), {
-				headers: { accept: 'image/png' },
-				signal: AbortSignal.timeout(15_000)
-			});
-		} catch (error) {
-			throw new ApiError(`Vigie API unreachable (${(error as Error).name})`, null);
-		}
-		if (response.status === 404) return null;
-		if (!response.ok)
-			throw new ApiError(`Vigie API answered ${response.status} for a rain field image`, response.status);
-		return new Uint8Array(await response.arrayBuffer());
+		const response = await fetchPngResponse(
+			`/v1/rain/field/${level}/${stamp}.png`,
+			'rain_field_image',
+			'a rain field image'
+		);
+		return response ? new Uint8Array(await response.arrayBuffer()) : null;
 	});
 }
 
@@ -1080,19 +1192,12 @@ export function getObservedRainTile(
 	y: number
 ): Promise<Cached<Uint8Array | null>> {
 	return observedRainTiles.get(`${stamp}:${z}:${x}:${y}`, imageTtl(TTL_S.observedRainTile), async () => {
-		let response: Response;
-		try {
-			response = await fetch(apiUrl(`/v1/rain/observed/tiles/${stamp}/${z}/${x}/${y}.png`), {
-				headers: { accept: 'image/png' },
-				signal: AbortSignal.timeout(15_000)
-			});
-		} catch (error) {
-			throw new ApiError(`Vigie API unreachable (${(error as Error).name})`, null);
-		}
-		if (response.status === 404) return null;
-		if (!response.ok)
-			throw new ApiError(`Vigie API answered ${response.status} for an observed rain tile`, response.status);
-		return new Uint8Array(await response.arrayBuffer());
+		const response = await fetchPngResponse(
+			`/v1/rain/observed/tiles/${stamp}/${z}/${x}/${y}.png`,
+			'observed_rain_tile',
+			'an observed rain tile'
+		);
+		return response ? new Uint8Array(await response.arrayBuffer()) : null;
 	});
 }
 
@@ -1101,7 +1206,7 @@ export function getObservedRainTile(
 // second node of AROME) is about 4 times the test images of the west of France (55 kB, 2026-11-29): about 0.2 MB; the last 12
 // are kept, about 2.5 MB.
 export const CLOUD_TTL_S = { field: 300, image: 86_400 } as const;
-const cloudFieldImages = new TtlCache(Date.now, 15_000, 12);
+const cloudFieldImages = new TtlCache(Date.now, 15_000, 12, 'cloud_field_images');
 
 /** The forecast clouds (`/v1/cloud/field`); an API without the route answers `off`. */
 export function getCloudField(): Promise<Cached<CloudField | null>> {
@@ -1118,19 +1223,12 @@ export function getCloudField(): Promise<Cached<CloudField | null>> {
 /** One image of the forecast clouds, cached by level and stamp; null when unknown. */
 export function getCloudFieldImage(level: CloudLevelId, stamp: string): Promise<Cached<Uint8Array | null>> {
 	return cloudFieldImages.get(`${level}:${stamp}`, imageTtl(CLOUD_TTL_S.image), async () => {
-		let response: Response;
-		try {
-			response = await fetch(apiUrl(`/v1/cloud/field/${level}/${stamp}.png`), {
-				headers: { accept: 'image/png' },
-				signal: AbortSignal.timeout(15_000)
-			});
-		} catch (error) {
-			throw new ApiError(`Vigie API unreachable (${(error as Error).name})`, null);
-		}
-		if (response.status === 404) return null;
-		if (!response.ok)
-			throw new ApiError(`Vigie API answered ${response.status} for an image of the clouds`, response.status);
-		return new Uint8Array(await response.arrayBuffer());
+		const response = await fetchPngResponse(
+			`/v1/cloud/field/${level}/${stamp}.png`,
+			'cloud_field_image',
+			'an image of the clouds'
+		);
+		return response ? new Uint8Array(await response.arrayBuffer()) : null;
 	});
 }
 
@@ -1236,10 +1334,12 @@ export function getAvalanches(lat: number, lon: number): Promise<Cached<Avalanch
  */
 const TV_POINT_TTL_S = 900;
 let tvPointBudget: SlidingBudget | null = null;
+let tvPointBudgetLimit = 5000;
 function tvBudget(): SlidingBudget {
 	if (!tvPointBudget) {
 		const value = Number(VIGIE_TV_POINT_LOOKUPS_PER_DAY || 5000);
-		tvPointBudget = new SlidingBudget(Number.isFinite(value) && value >= 0 ? Math.floor(value) : 5000);
+		tvPointBudgetLimit = Number.isFinite(value) && value >= 0 ? Math.floor(value) : 5000;
+		tvPointBudget = new SlidingBudget(tvPointBudgetLimit);
 	}
 	return tvPointBudget;
 }
@@ -1249,8 +1349,11 @@ export function getTvPoint(lat: number, lon: number): Promise<Cached<PointWeathe
 	const marineFresh = pointCache.peek<PointWeather>(`point:${cell.lat},${cell.lon}:marine`);
 	if (marineFresh && !marineFresh.stale) return Promise.resolve(marineFresh);
 	return pointCache.get(`tvpoint:${cell.lat},${cell.lon}`, TV_POINT_TTL_S * 1000, async () => {
-		if (!tvBudget().take())
+		if (!tvBudget().take()) {
+			recordBudgetExhausted('tv_point');
+			recordUpstreamRequest('vigie_api', 'point', 'budget');
 			throw new BudgetError('The weather requests of the television screens of the day are used up');
+		}
 		const query = new URLSearchParams({
 			lat: String(cell.lat),
 			lon: String(cell.lon),
@@ -1272,12 +1375,12 @@ export function getTvPoint(lat: number, lon: number): Promise<Cached<PointWeathe
  */
 export const WARM_LOOKUPS_DEFAULT = 2200;
 let warmBudgetCount: SlidingBudget | null = null;
+let warmBudgetLimit = WARM_LOOKUPS_DEFAULT;
 function warmBudget(): SlidingBudget {
 	if (!warmBudgetCount) {
 		const value = Number(VIGIE_WARM_LOOKUPS_PER_DAY || WARM_LOOKUPS_DEFAULT);
-		warmBudgetCount = new SlidingBudget(
-			Number.isFinite(value) && value >= 0 ? Math.floor(value) : WARM_LOOKUPS_DEFAULT
-		);
+		warmBudgetLimit = Number.isFinite(value) && value >= 0 ? Math.floor(value) : WARM_LOOKUPS_DEFAULT;
+		warmBudgetCount = new SlidingBudget(warmBudgetLimit);
 	}
 	return warmBudgetCount;
 }
@@ -1295,7 +1398,11 @@ export async function warmPoint(lat: number, lon: number, maxAgeMs: number): Pro
 	const key = `point:${cell.lat},${cell.lon}:land`;
 	const held = pointCache.peek<PointWeather>(key);
 	if (held && !held.stale && Date.now() - held.fetchedAt < maxAgeMs) return 'fresh';
-	if (!warmBudget().take()) return 'budget';
+	if (!warmBudget().take()) {
+		recordBudgetExhausted('warm');
+		recordUpstreamRequest('vigie_api', 'point', 'budget');
+		return 'budget';
+	}
 	const query = new URLSearchParams({
 		lat: String(cell.lat),
 		lon: String(cell.lon),
@@ -1318,8 +1425,11 @@ export function getTvAurora(lat: number, lon: number): Promise<Cached<Aurora>> {
 	const placeFresh = pointCache.peek<Aurora>(`aurora:${cell.lat},${cell.lon}`);
 	if (placeFresh && !placeFresh.stale) return Promise.resolve(placeFresh);
 	return pointCache.get(`tvaurora:${cell.lat},${cell.lon}`, TTL_S.auroraPlace * 1000, async () => {
-		if (!tvBudget().take())
+		if (!tvBudget().take()) {
+			recordBudgetExhausted('tv_point');
+			recordUpstreamRequest('vigie_api', 'aurora', 'budget');
 			throw new BudgetError('The weather requests of the television screens of the day are used up');
+		}
 		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
 		return auroraFromApi(await getJson(`/v1/sky/aurora?${query}`, 30_000));
 	});
@@ -1336,15 +1446,16 @@ export function cacheHeaders(ttl: number): Record<string, string> {
 
 const ROUTE_WEATHER_LOOKUPS_DEFAULT = 10_000;
 let routeWeatherBudgetPool: SlidingBudget | null = null;
+let routeWeatherBudgetLimit = ROUTE_WEATHER_LOOKUPS_DEFAULT;
 let routeAttribution: string | null = null;
 
 /** Daily cell lookup budget for interactive route weather (`VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY`, default 10,000). */
 export function routeWeatherBudget(): SlidingBudget {
 	if (!routeWeatherBudgetPool) {
 		const value = Number(VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY || ROUTE_WEATHER_LOOKUPS_DEFAULT);
-		routeWeatherBudgetPool = new SlidingBudget(
-			Number.isFinite(value) && value >= 0 ? Math.floor(value) : ROUTE_WEATHER_LOOKUPS_DEFAULT
-		);
+		routeWeatherBudgetLimit =
+			Number.isFinite(value) && value >= 0 ? Math.floor(value) : ROUTE_WEATHER_LOOKUPS_DEFAULT;
+		routeWeatherBudgetPool = new SlidingBudget(routeWeatherBudgetLimit);
 	}
 	return routeWeatherBudgetPool;
 }
@@ -1477,6 +1588,8 @@ export async function getRoutePoints(
 					() => {
 						if (!routeWeatherBudget().take()) {
 							paused = true;
+							recordBudgetExhausted('route_weather');
+							recordUpstreamRequest('vigie_api', 'points', 'budget');
 							return Promise.reject(new BudgetError('Route weather lookups of the day are used up'));
 						}
 						asked.push({ key, cell });
@@ -1513,6 +1626,8 @@ export function getRouteElevationPoint(
 	const ele = quantizeElevation(elevationM);
 	return routeElevationCache.get(`routeEle:${cell.lat},${cell.lon}:${ele}`, TTL_S.point * 1000, async () => {
 		if (!routeWeatherBudget().take()) {
+			recordBudgetExhausted('route_weather');
+			recordUpstreamRequest('vigie_api', 'point', 'budget');
 			throw new BudgetError('Route weather lookups of the day are used up');
 		}
 		const query = pointQuery(cell, false);
@@ -1611,3 +1726,18 @@ export async function fetchAlertPointsBatch(
 	snapped.forEach((c, idx) => map.set(cellKey(c), places[idx]));
 	return { places: map, attribution };
 }
+
+registerBudgetProvider('point', () => ({ used: budget().used(), limit: pointBudgetLimit }));
+registerBudgetProvider('me_point', () => ({ used: meBudget().used(), limit: mePointBudgetLimit }));
+registerBudgetProvider('town', () => ({ used: townShare().used(), limit: townBudgetLimit }));
+registerBudgetProvider('aurora_alert', () => ({
+	used: auroraAlertShare().used(),
+	limit: auroraAlertBudgetLimit
+}));
+registerBudgetProvider('tv_point', () => ({ used: tvBudget().used(), limit: tvPointBudgetLimit }));
+registerBudgetProvider('warm', () => ({ used: warmBudget().used(), limit: warmBudgetLimit }));
+registerBudgetProvider('range', () => ({ used: rangeShare().used(), limit: RANGE_ASKS_PER_DAY }));
+registerBudgetProvider('route_weather', () => ({
+	used: routeWeatherBudget().used(),
+	limit: routeWeatherBudgetLimit
+}));

@@ -33,6 +33,8 @@ HealthStartPeriod=20s
 Restart=always
 RestartSec=10
 TimeoutStartSec=180
+MemoryMax=1536M
+CPUQuota=150%
 
 [Install]
 WantedBy=default.target

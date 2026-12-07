@@ -2,7 +2,8 @@
 # No access log: without an account, the site keeps nothing about its visitors (about page).
 # The image is Caddy with the rate limit module (caddy/Containerfile, deploy.sh caddy).
 {
-	admin off
+	admin 127.0.0.1:2019
+	metrics
 }
 
 # The API's reads, open to everybody under /v1 (Home Assistant, the Tab5, other clients): GET, HEAD and the
@@ -162,6 +163,8 @@
 	}
 	respond @unexpected 405
 	respond @unexpected_page_write 405
+	@internal_metrics path /internal/metrics /internal/metrics/*
+	respond @internal_metrics 403
 	reverse_proxy 127.0.0.1:3000
 }
 

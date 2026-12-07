@@ -9,6 +9,7 @@ import type { Lang } from '#lib/i18n.js';
 import { digest } from './accounts';
 import type { Sql } from './db';
 import { codeMessage, type Mailer } from './mail';
+import { recordMailSend } from './metrics';
 import { AddressLimits } from './signup';
 import {
 	accountForEmail,
@@ -83,7 +84,9 @@ export async function sendCode(
 	});
 	try {
 		await sending.mailer.send({ to: email, ...codeMessage(options.lang, code, sending.host, CODE_MINUTES) });
+		recordMailSend('ok');
 	} catch (e) {
+		recordMailSend('error');
 		// The row stays, spent, so that a relay that refuses is not asked again and again.
 		await sql`update email_codes set expires_at = now() where id = ${id}`;
 		console.error('[mail] sending a code failed:', e instanceof Error ? e.message : e);

@@ -16,6 +16,7 @@ import {
 import type { Level } from '#lib/types.js';
 import type { Query, Sql } from './db';
 import { fcmEnabled, parseRetryAfter, sendFcmDetailed, type DeliveryResult } from './fcm';
+import { recordPushDelivery } from './metrics';
 
 /** What a notification shows; the service worker draws it. */
 export interface PushMessage {
@@ -322,6 +323,10 @@ export async function sendWebPushDetailed(
 	message: PushMessage,
 	subject = vapidSubject()
 ): Promise<DeliveryResult> {
+	const finish = (result: DeliveryResult): DeliveryResult => {
+		recordPushDelivery('webpush', result.disposition);
+		return result;
+	};
 	// The browser's message keeps its four fields; the level only chooses the app's channel.
 	const payload = { title: message.title, body: message.body, url: message.url, tag: message.tag };
 	const ttl =
@@ -354,16 +359,16 @@ export async function sendWebPushDetailed(
 		const retryAfterMs = parseRetryAfter(answer.headers.get('retry-after'));
 		await answer.body?.cancel();
 		if (answer.status >= 200 && answer.status < 300) {
-			return { disposition: 'sent', status: answer.status, retryAfterMs: null };
+			return finish({ disposition: 'sent', status: answer.status, retryAfterMs: null });
 		}
 		if (answer.status === 404 || answer.status === 410) {
-			return { disposition: 'gone', status: answer.status, retryAfterMs: null };
+			return finish({ disposition: 'gone', status: answer.status, retryAfterMs: null });
 		}
 		if (answer.status === 408 || answer.status === 429 || answer.status >= 500) {
-			return { disposition: 'transient', status: answer.status, retryAfterMs };
+			return finish({ disposition: 'transient', status: answer.status, retryAfterMs });
 		}
-		return { disposition: 'permanent', status: answer.status, retryAfterMs: null };
+		return finish({ disposition: 'permanent', status: answer.status, retryAfterMs: null });
 	} catch (err) {
-		return { disposition: 'transient', status: (err as Error).name, retryAfterMs: null };
+		return finish({ disposition: 'transient', status: (err as Error).name, retryAfterMs: null });
 	}
 }
