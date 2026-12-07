@@ -1,0 +1,1 @@
+- Allow direct localhost scrapes of `/internal/metrics` without `X-Forwarded-For` by skipping per-client rate limiting on that internal route.

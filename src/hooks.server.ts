@@ -286,7 +286,9 @@ function chooseLang(event: Parameters<Handle>[0]['event']): Lang {
 export const handle: Handle = async ({ event, resolve }) => {
 	const started = performance.now();
 	const route = event.route.id ?? '__unmatched__';
-	if (!allow(event.getClientAddress(), event.url.pathname)) {
+	const isInternalMetrics =
+		event.url.pathname === '/internal/metrics' || event.url.pathname.startsWith('/internal/metrics/');
+	if (!isInternalMetrics && !allow(event.getClientAddress(), event.url.pathname)) {
 		recordRateLimit429('global');
 		recordHttpRequest(event.request.method, route, 429, (performance.now() - started) / 1000);
 		return new Response('Too many requests. Try again in a minute.', {
