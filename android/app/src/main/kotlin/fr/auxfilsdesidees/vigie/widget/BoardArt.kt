@@ -30,10 +30,14 @@ import androidx.compose.ui.unit.LayoutDirection
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
+import fr.auxfilsdesidees.vigie.ui.board.DayPlan
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+import fr.auxfilsdesidees.vigie.ui.board.HourPlan
 import fr.auxfilsdesidees.vigie.ui.board.cardGlyph
 import fr.auxfilsdesidees.vigie.ui.board.column
+import fr.auxfilsdesidees.vigie.ui.board.drawDayStrip
 import fr.auxfilsdesidees.vigie.ui.board.drawDays
+import fr.auxfilsdesidees.vigie.ui.board.drawHourStrip
 import fr.auxfilsdesidees.vigie.ui.board.drawHours
 import fr.auxfilsdesidees.vigie.ui.board.familyIcon
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -108,9 +112,21 @@ object BoardArt {
     draw(context, w, h, frame.scale, palette) { at(frame.left / frame.scale, frame.top) { page(v, plan, frame.width) } }
 
   /**
+   * Scales per-block pixel caps to stay strictly below Android's `6 * displayW * displayH`
+   * RemoteViews bitmap memory limit across all screen sizes (even when Glance packs portrait and
+   * landscape variants together under `SizeMode.Exact`).
+   */
+  private fun pixelBudgetScale(context: Context): Float {
+    val dm = context.resources.displayMetrics
+    val maxBytes = 6f * dm.widthPixels * dm.heightPixels
+    // Reference budget is tuned for QHD+ (~27 MB); scale proportionally down on 1080p / 720p screens.
+    return (maxBytes / 26_000_000f).coerceIn(0.28f, 1f)
+  }
+
+  /**
    * Translucent rounded card surface with subtle vertical glass gradient and 1 dp highlight stroke.
    * Returns null for fully transparent widgets (0 bytes in RemoteViews IPC). Dimensions are capped
-   * at 512 px on the longest side to stay well below Android's RemoteViews bitmap memory limit.
+   * at 256 px on the longest side (a smooth vertical gradient stretches cleanly) to save IPC memory.
    */
   @Synchronized
   fun surfaceBitmap(context: Context, wDp: Float, hDp: Float, colors: WidgetColors, cornerDp: Float = 24f): Bitmap? {
@@ -120,7 +136,7 @@ object BoardArt {
     if (wDp <= 2f || hDp <= 2f) return null
     val rawDensity = context.resources.displayMetrics.density
     val maxSide = maxOf(wDp, hDp) * rawDensity
-    val effDensity = if (maxSide > 512f) rawDensity * (512f / maxSide) else rawDensity
+    val effDensity = if (maxSide > 256f) rawDensity * (256f / maxSide) else rawDensity
     val pw = (wDp * effDensity).roundToInt().coerceAtLeast(2)
     val ph = (hDp * effDensity).roundToInt().coerceAtLeast(2)
     val image = ImageBitmap(pw, ph)
@@ -150,11 +166,16 @@ object BoardArt {
     return image.asAndroidBitmap()
   }
 
+  /** Bounded in-memory cache for small weather glyph bitmaps reused across LazyColumn rows. */
+  private val iconCache = LinkedHashMap<String, Bitmap>(32, 0.75f, true)
+
   /** Renders a single Vigie family weather icon as a crisp small bitmap adapted to [colors]. */
   @Synchronized
   fun weatherIconBitmap(context: Context, kind: String, sizeDp: Float, colors: WidgetColors): Bitmap {
+    val key = "$kind|${sizeDp.roundToInt()}|${colors.isLight}"
+    iconCache[key]?.takeIf { !it.isRecycled }?.let { return it }
     val rawDensity = context.resources.displayMetrics.density
-    val maxPx = 144f
+    val maxPx = if (sizeDp <= 24f) 64f else 96f
     val effDensity = minOf(rawDensity, maxPx / sizeDp.coerceAtLeast(1f))
     val px = (sizeDp * effDensity).roundToInt().coerceAtLeast(8)
     val image = ImageBitmap(px, px)
@@ -163,8 +184,125 @@ object BoardArt {
     CanvasDrawScope().draw(at, LayoutDirection.Ltr, Canvas(image), Size(px.toFloat(), px.toFloat())) {
       familyIcon(kind, px / 2f, px / 2f, px * 0.92f, palette)
     }
-    return image.asAndroidBitmap()
+    val bmp = image.asAndroidBitmap()
+    iconCache[key] = bmp
+    if (iconCache.size > 48) {
+      val oldest = iconCache.entries.firstOrNull()?.key
+      if (oldest != null) iconCache.remove(oldest)
+    }
+    return bmp
   }
+
+  /** Rendered modular technical block with its exact dp height for vertical LazyColumn widgets. */
+  data class DrawnBlock(val bitmap: Bitmap, val heightDp: Float, val title: String = "")
+
+  /** Renders the app's technical header + now block (optionally with right-side facts) at full width [wDp]. */
+  @Synchronized
+  internal fun nowBlockBitmap(context: Context, v: BoardWidget.View, wDp: Float, facts: Boolean, colors: WidgetColors): DrawnBlock {
+    val safeW = wDp.coerceAtLeast(180f)
+    val h = BoardWidget.HEAD + BoardWidget.HEAD_GAP + BoardWidget.NOW
+    val bmp =
+      drawCapped(context, safeW, h, 1f, colors.boardPalette(), maxPixels = 115_000f * pixelBudgetScale(context)) {
+        val ww = minOf(warningWidth(v, 11f) + 6f, safeW * 0.62f)
+        val cy = BoardWidget.HEAD / 2
+        pin(6f, cy, 12f, pal.t2, 2.2f)
+        textMid(fit(v.name, safeW - 15 - ww - 8, 12.5f, Weight.Bold), 15f, cy, pal.text, 12.5f, Weight.Bold, Paint.Align.LEFT)
+        warning(v, safeW - ww, cy, ww, 11f)
+        at(0f, BoardWidget.HEAD + BoardWidget.HEAD_GAP) { nowBlock(v.point, v.now, safeW, facts) }
+      }
+    return DrawnBlock(bmp, h)
+  }
+
+  /** Renders the app's 5-minute PIAF rain tile at full width [wDp], or null outside France. */
+  @Synchronized
+  internal fun rainTileBitmap(context: Context, v: BoardWidget.View, wDp: Float, colors: WidgetColors): DrawnBlock? {
+    val rain = v.rain ?: return null
+    val safeW = wDp.coerceAtLeast(180f)
+    val h = BoardWidget.TILE
+    val bmp =
+      drawCapped(context, safeW, h, 1f, colors.boardPalette(), maxPixels = 80_000f * pixelBudgetScale(context)) {
+        rainTile(rain, v.age, safeW)
+      }
+    return DrawnBlock(bmp, h)
+  }
+
+  /** Renders the app's seasonal alert pill (avalanche, drought, pollen…) at full width [wDp], or null when none. */
+  @Synchronized
+  internal fun seasonPillBitmap(context: Context, v: BoardWidget.View, wDp: Float, colors: WidgetColors): DrawnBlock? {
+    val pill = HomeBoard.seasonPill(v.point, v.now) ?: return null
+    val safeW = wDp.coerceAtLeast(180f)
+    val h = BoardWidget.SEASON
+    val bmp =
+      drawCapped(context, safeW, h, 1f, colors.boardPalette(), maxPixels = 55_000f * pixelBudgetScale(context)) {
+        seasonPill(pill, safeW)
+      }
+    return DrawnBlock(bmp, h)
+  }
+
+  /**
+   * Renders one modern hourly strip slice using the app's [drawHourStrip] (3-level clouds, temperature curve,
+   * light curve in W/m², logarithmic radar-colored rain columns, lightning bolts, wind arrows & colored gusts).
+   */
+  @Synchronized
+  internal fun hourStripBitmap(
+    context: Context,
+    v: BoardWidget.View,
+    slice: HomeBoard.HourStrip,
+    wDp: Float,
+    colors: WidgetColors,
+    french: Boolean,
+    highlightFirst: Boolean = true,
+  ): DrawnBlock {
+    val safeW = wDp.coerceAtLeast(180f)
+    val cw = safeW / slice.slots.size
+    val plan = HourPlan(v.point, v.now, slice, cw)
+    val h = plan.height
+    val bmp =
+      drawCapped(context, safeW, h, 1f, colors.boardPalette(), maxPixels = 135_000f * pixelBudgetScale(context)) {
+        drawHourStrip(measurer, plan, pal, highlightFirst = highlightFirst)
+      }
+    return DrawnBlock(bmp, h, WidgetLayout.hourChunkTitle(slice, v.offsetS, french))
+  }
+
+  /**
+   * Renders one modern daily strip slice using the app's [drawDayStrip] (3-level clouds, max/min temperature
+   * curves + gradient band, light curve, radar-colored rain columns, wind & gusts).
+   */
+  @Synchronized
+  internal fun dayStripBitmap(
+    context: Context,
+    v: BoardWidget.View,
+    days: List<HomeBoard.DayColumn>,
+    wDp: Float,
+    colors: WidgetColors,
+    highlightFirst: Boolean = true,
+  ): DrawnBlock {
+    val safeW = wDp.coerceAtLeast(180f)
+    val cw = safeW / days.size
+    val plan = DayPlan(v.point, v.now, days, cw)
+    val h = plan.height
+    val bmp =
+      drawCapped(context, safeW, h, 1f, colors.boardPalette(), maxPixels = 145_000f * pixelBudgetScale(context)) {
+        drawDayStrip(measurer, plan, pal, highlightFirst = highlightFirst)
+      }
+    return DrawnBlock(bmp, h, WidgetLayout.dayChunkTitle(days))
+  }
+
+  /** Renders a compact single-row or two-row frise filling [wDp] × [hDp] with capped bitmap memory. */
+  @Synchronized
+  internal fun friseFittedBitmap(
+    context: Context,
+    v: BoardWidget.View,
+    wDp: Float,
+    hDp: Float,
+    oneRow: Boolean,
+    forecast: BoardWidget.Forecast,
+    colors: WidgetColors,
+  ): Bitmap =
+    drawCapped(context, wDp.coerceAtLeast(140f), hDp.coerceAtLeast(48f), 1f, colors.boardPalette(), maxPixels = 160_000f * pixelBudgetScale(context)) {
+      if (oneRow) friseLine(v, wDp.coerceAtLeast(140f), hDp.coerceAtLeast(48f), forecast)
+      else friseSmall(v, wDp.coerceAtLeast(140f), hDp.coerceAtLeast(48f), forecast)
+    }
 
   /** Renders compact 5-minute PIAF rain bars for the Flash banner. */
   @Synchronized
@@ -750,12 +888,22 @@ object BoardArt {
     scale: Float,
     palette: BoardPalette = BoardPalette.Dark,
     block: DrawScope.() -> Unit,
+  ): Bitmap = drawCapped(context, w, h, scale, palette, maxPixels = 1_100_000f, block = block)
+
+  @Synchronized
+  private fun drawCapped(
+    context: Context,
+    w: Float,
+    h: Float,
+    scale: Float,
+    palette: BoardPalette = BoardPalette.Dark,
+    maxPixels: Float = 1_100_000f,
+    block: DrawScope.() -> Unit,
   ): Bitmap {
     pal = palette
     val rawDensity = context.resources.displayMetrics.density
     val rawPixels = (w * rawDensity) * (h * rawDensity)
-    // Keep large widget bitmaps crisp while staying comfortably under Android's RemoteViews IPC memory cap.
-    val maxPixels = 1_100_000f
+    // Keep widget bitmaps crisp while staying comfortably under Android's RemoteViews IPC memory cap.
     val effDensity = if (rawPixels > maxPixels) rawDensity * kotlin.math.sqrt(maxPixels / rawPixels) else rawDensity
     dpScale = effDensity * scale
     val pw = (w * effDensity).roundToInt().coerceAtLeast(1)

@@ -4,14 +4,14 @@
     <string name="widget_forecast">Prévisions du widget</string>
     <string name="widget_forecast_hours">Heure par heure</string>
     <string name="widget_forecast_days">Jour par jour</string>
-    <string name="widget_forecast_hint">Assez grand, « mon lieu » montre toute la page d\'accueil de la carte, les heures et les jours ; « la frise », assez haute, les heures puis les jours.</string>
-    <string name="widget_frise_about">La pluie de l\'heure en douze pas, puis les prochaines heures ou les prochains jours d\'un lieu suivi ; assez haute, les heures et les jours.</string>
+    <string name="widget_forecast_hint">Choisit quel bloc apparaît en premier (heures ou jours). Défilez vers le bas au doigt pour parcourir toutes les heures et tous les jours ; plus le widget est haut, plus d\'infos s\'affichent.</string>
+    <string name="widget_frise_about">Pluie dans l\'heure et bandes détaillées de l\'appli (nuages, courbes, pluie radar, vent). Défilez vers le bas pour toutes les heures et tous les jours.</string>
 
     <!-- New pro widgets: Horloge & Flash (4x2) and Ligne Express (4x1). -->
     <string name="widget_clock_label">Vigie · Horloge &amp; Flash</string>
-    <string name="widget_clock_about">Remplace l\'horloge du téléphone : heure et date natives, météo, pluie dans l\'heure, vigilances, trajets et accès directs.</string>
+    <string name="widget_clock_about">Remplace l\'horloge du téléphone : heure/date natives, météo, pluie, vigilances, raccourcis et toutes les heures/jours en défilant vers le bas.</string>
     <string name="widget_express_label">Vigie · Ligne Express</string>
-    <string name="widget_express_about">Une ligne épurée avec horloge optionnelle, météo, pluie ou alerte prioritaire et pages basculables (raccourcis, prochaines heures).</string>
+    <string name="widget_express_about">Ligne design épurée avec horloge optionnelle, météo, alerte ou pluie prioritaire, frise, raccourcis et toutes les heures/jours en défilant vers le bas.</string>
 
     <!-- Switchable widget page names. -->
     <string name="widget_page_flash">Flash · pluie &amp; alertes</string>

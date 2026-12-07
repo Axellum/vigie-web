@@ -3,14 +3,14 @@
     <string name="widget_forecast">Widget forecast</string>
     <string name="widget_forecast_hours">Hour by hour</string>
     <string name="widget_forecast_days">Day by day</string>
-    <string name="widget_forecast_hint">When large enough, \"my place\" shows the full home page of the card, hours and days; \"timeline\", when tall enough, shows hours then days.</string>
-    <string name="widget_frise_about">Hourly rain in twelve steps, then the next hours or next days for a followed place; when tall enough, hours and days.</string>
+    <string name="widget_forecast_hint">Chooses which forecast block comes first (hours or days). Scroll down with a finger to browse all upcoming hours and days; taller widgets show more details immediately.</string>
+    <string name="widget_frise_about">Hourly rain and the app\'s detailed strips (clouds, curves, radar rain, wind). Scroll down for all upcoming hours and days.</string>
 
     <!-- New pro widgets: Clock & Flash (4x2) and Express Line (4x1). -->
     <string name="widget_clock_label">Vigie · Clock &amp; Flash</string>
-    <string name="widget_clock_about">Replaces the home-screen clock: native time and date, weather, hourly rain, warnings, trips, and quick shortcuts.</string>
+    <string name="widget_clock_about">Replaces the home-screen clock: native time/date, weather, rain, warnings, shortcuts, and all upcoming hours and days by scrolling down.</string>
     <string name="widget_express_label">Vigie · Express Line</string>
-    <string name="widget_express_about">Clean single-row bar with optional clock, weather, priority rain or warning status, and switchable pages.</string>
+    <string name="widget_express_about">Clean design bar with optional clock, weather, priority rain or alert status, timeline, shortcuts, and all upcoming hours and days by scrolling down.</string>
 
     <!-- Switchable widget page names. -->
     <string name="widget_page_flash">Flash · rain &amp; alerts</string>

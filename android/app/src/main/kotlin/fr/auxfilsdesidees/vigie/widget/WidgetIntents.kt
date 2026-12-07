@@ -9,29 +9,21 @@ import android.provider.AlarmClock
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
-import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
-import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -177,31 +169,6 @@ object WidgetIntents {
     Intent(context, MainActivity::class.java)
       .setData(Uri.parse(uri))
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-}
-
-/** Glance callback that cycles a widget's active page (e.g. Flash -> Frise -> Shortcuts -> Hours) without opening the app. */
-class CycleWidgetPageAction : ActionCallback {
-  override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-    val count = (parameters[KEY_COUNT] ?: 3).coerceAtLeast(1)
-    val step = parameters[KEY_STEP] ?: 1
-    updateAppWidgetState(context, glanceId) { prefs ->
-      val current = prefs[WidgetPrefs.PAGE] ?: 0
-      prefs[WidgetPrefs.PAGE] = Math.floorMod(current + step, count)
-      prefs[PlaceWidget.STAMP] = System.currentTimeMillis()
-    }
-    val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
-    WidgetRefresh.widgetOf(context, appWidgetId).update(context, glanceId)
-  }
-
-  companion object {
-    val KEY_COUNT = ActionParameters.Key<Int>("page_count")
-    val KEY_STEP = ActionParameters.Key<Int>("page_step")
-
-    fun action(count: Int, step: Int = 1) =
-      actionRunCallback<CycleWidgetPageAction>(
-        actionParametersOf(KEY_COUNT to count, KEY_STEP to step),
-      )
-  }
 }
 
 internal fun isFrenchLocale(context: Context): Boolean {
@@ -361,63 +328,6 @@ internal fun ShortcutPill(
       Text(
         label,
         style = TextStyle(color = ColorProvider(colors.chipText), fontSize = 11.sp, fontWeight = FontWeight.Medium),
-        maxLines = 1,
-      )
-    }
-  }
-}
-
-/**
- * Horizontal page switcher (`‹ ● ○ ○ ›`) with generous touch targets for cycling previous/next pages
- * directly on the home screen without opening the app.
- */
-@Composable
-internal fun HorizontalPageSwitch(
-  current: Int,
-  count: Int,
-  colors: WidgetColors,
-  modifier: GlanceModifier = GlanceModifier,
-) {
-  if (count <= 1) return
-  val pillBg = if (colors.useShadow) Color(0x5A0A1220) else colors.chipBg
-  Row(
-    modifier = modifier.cornerRadius(12.dp).background(ColorProvider(pillBg)),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Box(
-      GlanceModifier.clickable(CycleWidgetPageAction.action(count = count, step = -1))
-        .padding(start = 8.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
-      contentAlignment = Alignment.Center,
-    ) {
-      Text(
-        "‹",
-        style = TextStyle(color = ColorProvider(colors.textSecondary), fontSize = 13.sp, fontWeight = FontWeight.Bold),
-        maxLines = 1,
-      )
-    }
-    Row(
-      GlanceModifier.clickable(CycleWidgetPageAction.action(count = count, step = 1))
-        .padding(horizontal = 2.dp, vertical = 4.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      for (i in 0 until count) {
-        val active = i == current
-        Box(
-          GlanceModifier.size(width = if (active) 11.dp else 5.dp, height = 5.dp)
-            .cornerRadius(3.dp)
-            .background(ColorProvider(if (active) colors.dotActive else colors.dotInactive)),
-        ) {}
-        if (i < count - 1) Spacer(GlanceModifier.width(3.dp))
-      }
-    }
-    Box(
-      GlanceModifier.clickable(CycleWidgetPageAction.action(count = count, step = 1))
-        .padding(start = 6.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-      contentAlignment = Alignment.Center,
-    ) {
-      Text(
-        "›",
-        style = TextStyle(color = ColorProvider(colors.textSecondary), fontSize = 13.sp, fontWeight = FontWeight.Bold),
         maxLines = 1,
       )
     }
