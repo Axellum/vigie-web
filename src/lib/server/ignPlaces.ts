@@ -5,6 +5,7 @@
 import { VIGIE_IGN_COMPLETION } from '$app/env/private';
 import { fold, type PlaceMatch } from '#lib/places.js';
 import { ignPlaces, type IgnCompletion, type IgnPlace } from '#lib/ignPlaces.js';
+import { recordUpstreamRequest } from './metrics';
 
 const DEFAULT_URL = 'https://data.geopf.fr/geocodage/completion';
 const TIMEOUT_MS = 2_000;
@@ -25,14 +26,23 @@ function serviceUrl(): string | null {
 }
 
 async function ask(url: string, text: string): Promise<IgnCompletion[]> {
+	const started = performance.now();
 	const params = new URLSearchParams({ text, type: 'PositionOfInterest', maximumResponses: '15' });
-	const response = await fetch(`${url}?${params}`, {
-		headers: { accept: 'application/json' },
-		signal: AbortSignal.timeout(TIMEOUT_MS)
-	});
-	if (!response.ok) throw new Error(`IGN completion: ${response.status}`);
-	const body = (await response.json()) as { results?: IgnCompletion[] };
-	return Array.isArray(body.results) ? body.results : [];
+	try {
+		const response = await fetch(`${url}?${params}`, {
+			headers: { accept: 'application/json' },
+			signal: AbortSignal.timeout(TIMEOUT_MS)
+		});
+		if (!response.ok) throw new Error(`IGN completion: ${response.status}`);
+		const body = (await response.json()) as { results?: IgnCompletion[] };
+		recordUpstreamRequest('ign', 'completion', 'ok', (performance.now() - started) / 1000);
+		return Array.isArray(body.results) ? body.results : [];
+	} catch (error) {
+		const name = error instanceof Error ? error.name : '';
+		const status = name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'error';
+		recordUpstreamRequest('ign', 'completion', status, (performance.now() - started) / 1000);
+		throw error;
+	}
 }
 
 /** The answers of the service for a query: kept a day (a minute when it failed), one request in flight per query. */

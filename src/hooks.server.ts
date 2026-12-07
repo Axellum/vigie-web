@@ -21,7 +21,15 @@ import { routeAlertsInterval, runRouteAlerts } from '#lib/server/routeAlerts.js'
 import { runSpotAlerts, spotAlertsInterval } from '#lib/server/spotAlerts.js';
 import { startWarming } from '#lib/server/warm.js';
 import { allow } from '#lib/server/ratelimit.js';
+import {
+	recordAlertLoopRun,
+	recordHttpRequest,
+	recordRateLimit429,
+	registerRuntimeDeps,
+	setAlertLoopInterval
+} from '#lib/server/metrics.js';
 import { applySecurityHeaders } from '#lib/server/securityHeaders.js';
+import { mailsPerDay } from '#lib/server/signInEnv.js';
 import { lowerCasePath } from '#lib/seo.js';
 
 const CLEAN_UP_MS = 6 * 60 * 60 * 1000;
@@ -36,6 +44,7 @@ function matchInterval(): number {
 // whose due date passed are settled (subscriptions.ts). A database that does not answer does not stop the public site:
 // the account pages fail until it answers.
 export const init: ServerInit = async () => {
+	registerRuntimeDeps({ accountsEnabled, db, mailsPerDay });
 	if (!accountsEnabled()) return;
 	const run = () =>
 		db()
@@ -51,6 +60,7 @@ export const init: ServerInit = async () => {
 
 	// The zones of the accounts against the alerts in force: one run at a time.
 	const every = matchInterval();
+	setAlertLoopInterval('notify', every / 1000);
 	const retryBaseMs = Math.min(30_000, every);
 	let matching = false;
 	let dispatching = false;
@@ -71,12 +81,15 @@ export const init: ServerInit = async () => {
 	const match = async () => {
 		if (matching) return;
 		matching = true;
+		const started = performance.now();
 		try {
 			const done = await matchAndNotify(await db(), { baseDelayMs: retryBaseMs, dispatch: false });
 			const sent = done.matched || pushEnabled() ? await dispatch(false) : 0;
+			recordAlertLoopRun('notify', 'ok', (performance.now() - started) / 1000, { rules: done.zones });
 			if (done.matched || sent)
 				console.log(`notify: ${done.matched} new match(es), ${sent} notification(s) sent`);
 		} catch (e) {
+			recordAlertLoopRun('notify', 'error', (performance.now() - started) / 1000);
 			console.error(`notify: run failed (${(e as Error).message})`);
 		} finally {
 			matching = false;
@@ -97,18 +110,25 @@ export const init: ServerInit = async () => {
 	// off), only where a notification can be sent. One run at a time; each says what it cost (§ 6 of the plan of the alerts).
 	const rainEvery = rainInterval(VIGIE_RAIN_INTERVAL_S);
 	if (rainEvery !== null && pushEnabled()) {
+		setAlertLoopInterval('rain', rainEvery / 1000);
 		let raining = false;
 		const rain = async () => {
 			if (raining) return;
 			raining = true;
+			const started = performance.now();
 			try {
 				const done = await runRainAlerts(await db());
+				recordAlertLoopRun('rain', 'ok', (performance.now() - started) / 1000, {
+					rules: done.rules,
+					requests: done.requests
+				});
 				if (done.rules)
 					console.log(
 						`rain: ${done.rules} rule(s), ${done.cells} cell(s), ${done.requests} request(s) to the API, ${done.ms} ms; ` +
 							`${done.unknown} paused, ${done.told} told, ${done.sent} notification(s) sent`
 					);
 			} catch (e) {
+				recordAlertLoopRun('rain', 'error', (performance.now() - started) / 1000);
 				console.error(`rain: run failed (${(e as Error).message})`);
 			} finally {
 				raining = false;
@@ -122,18 +142,25 @@ export const init: ServerInit = async () => {
 	// (VIGIE_SPOT_ALERTS_INTERVAL_S, 300 s by default, 0 turns them off), only where a notification can be sent.
 	const spotsEvery = spotAlertsInterval(VIGIE_SPOT_ALERTS_INTERVAL_S);
 	if (spotsEvery !== null && pushEnabled()) {
+		setAlertLoopInterval('spots', spotsEvery / 1000);
 		let running = false;
 		const spots = async () => {
 			if (running) return;
 			running = true;
+			const started = performance.now();
 			try {
 				const done = await runSpotAlerts(await db());
+				recordAlertLoopRun('spots', 'ok', (performance.now() - started) / 1000, {
+					rules: done.rules,
+					requests: done.requests
+				});
 				if (done.rules)
 					console.log(
 						`spots: ${done.rules} rule(s), ${done.requests} request(s) to the API, ${done.ms} ms; ` +
 							`${done.unknown} paused, ${done.told} told, ${done.sent} notification(s) sent`
 					);
 			} catch (e) {
+				recordAlertLoopRun('spots', 'error', (performance.now() - started) / 1000);
 				console.error(`spots: run failed (${(e as Error).message})`);
 			} finally {
 				running = false;
@@ -147,18 +174,25 @@ export const init: ServerInit = async () => {
 	// 300 s by default, 0 turns them off), only where a notification can be sent.
 	const gustsEvery = gustAlertsInterval(VIGIE_GUST_ALERTS_INTERVAL_S);
 	if (gustsEvery !== null && pushEnabled()) {
+		setAlertLoopInterval('gusts', gustsEvery / 1000);
 		let running = false;
 		const gusts = async () => {
 			if (running) return;
 			running = true;
+			const started = performance.now();
 			try {
 				const done = await runGustAlerts(await db());
+				recordAlertLoopRun('gusts', 'ok', (performance.now() - started) / 1000, {
+					rules: done.rules,
+					requests: done.requests
+				});
 				if (done.rules)
 					console.log(
 						`gusts: ${done.rules} rule(s), ${done.cells} cell(s), ${done.requests} request(s) to the API, ${done.ms} ms; ` +
 							`${done.unknown} paused, ${done.told} told, ${done.sent} notification(s) sent`
 					);
 			} catch (e) {
+				recordAlertLoopRun('gusts', 'error', (performance.now() - started) / 1000);
 				console.error(`gusts: run failed (${(e as Error).message})`);
 			} finally {
 				running = false;
@@ -172,18 +206,25 @@ export const init: ServerInit = async () => {
 	// 900 s by default, 0 turns them off), only where a notification can be sent.
 	const auroraEvery = auroraAlertsInterval(VIGIE_AURORA_ALERTS_INTERVAL_S);
 	if (auroraEvery !== null && pushEnabled()) {
+		setAlertLoopInterval('aurora', auroraEvery / 1000);
 		let running = false;
 		const aurora = async () => {
 			if (running) return;
 			running = true;
+			const started = performance.now();
 			try {
 				const done = await runAuroraAlerts(await db());
+				recordAlertLoopRun('aurora', 'ok', (performance.now() - started) / 1000, {
+					rules: done.rules,
+					requests: done.requests
+				});
 				if (done.rules)
 					console.log(
 						`aurora: ${done.rules} rule(s), ${done.cells} cell(s), ${done.requests} request(s) to the API, ${done.ms} ms; ` +
 							`${done.unknown} paused, ${done.told} told, ${done.sent} notification(s) sent`
 					);
 			} catch (e) {
+				recordAlertLoopRun('aurora', 'error', (performance.now() - started) / 1000);
 				console.error(`aurora: run failed (${(e as Error).message})`);
 			} finally {
 				running = false;
@@ -196,12 +237,18 @@ export const init: ServerInit = async () => {
 	// Pre-departure alerts for saved regular routes (VIGIE_ROUTE_ALERTS_INTERVAL_S, 300 s by default, 0 turns them off).
 	const routeEvery = routeAlertsInterval(VIGIE_ROUTE_ALERTS_INTERVAL_S);
 	if (routeEvery !== null && pushEnabled()) {
+		setAlertLoopInterval('routes', routeEvery / 1000);
 		let running = false;
 		const routes = async () => {
 			if (running) return;
 			running = true;
+			const started = performance.now();
 			try {
 				const done = await runRouteAlerts(await db());
+				recordAlertLoopRun('routes', 'ok', (performance.now() - started) / 1000, {
+					rules: done.schedules,
+					requests: done.requests
+				});
 				if (done.alerted) void dispatch(false);
 				if (done.due)
 					console.log(
@@ -209,6 +256,7 @@ export const init: ServerInit = async () => {
 							`${done.alerted} queued, ${done.clear} clear, ${done.unknown} unknown, ${done.quiet} quiet`
 					);
 			} catch (e) {
+				recordAlertLoopRun('routes', 'error', (performance.now() - started) / 1000);
 				console.error(`routes: run failed (${(e as Error).message})`);
 			} finally {
 				running = false;
@@ -236,7 +284,11 @@ function chooseLang(event: Parameters<Handle>[0]['event']): Lang {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+	const started = performance.now();
+	const route = event.route.id ?? '__unmatched__';
 	if (!allow(event.getClientAddress(), event.url.pathname)) {
+		recordRateLimit429('global');
+		recordHttpRequest(event.request.method, route, 429, (performance.now() - started) / 1000);
 		return new Response('Too many requests. Try again in a minute.', {
 			status: 429,
 			headers: { 'retry-after': '60', 'content-type': 'text/plain; charset=utf-8' }
@@ -246,6 +298,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// One address per page: /country/FR is a copy of /country/fr for a search engine.
 	const lower = lowerCasePath(event.url.pathname);
 	if (lower) {
+		recordHttpRequest(event.request.method, route, 301, (performance.now() - started) / 1000);
 		return new Response(null, { status: 301, headers: { location: lower + event.url.search } });
 	}
 
@@ -255,6 +308,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event, {
 		transformPageChunk: ({ html }) => html.replace('%vigie.lang%', lang)
 	});
+
+	if (response.status === 429 && event.route.id !== '/account/app/hello') {
+		recordRateLimit429('route');
+	}
+	recordHttpRequest(event.request.method, route, response.status, (performance.now() - started) / 1000);
 
 	applySecurityHeaders(response.headers, event.url.protocol === 'https:', event.url.pathname);
 	// The language the answer was made in: the service worker keeps its copies by it (src/lib/swRoutes.ts), so that a

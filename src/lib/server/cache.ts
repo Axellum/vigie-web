@@ -4,6 +4,8 @@
 // - a failure with nothing to fall back on is remembered for a short while, so that a down API is not
 //   asked once per visitor.
 
+import { recordCacheEviction, recordCacheRequest, registerCacheProvider } from './metrics';
+
 interface Entry<T> {
 	value?: T;
 	fetchedAt: number;
@@ -28,9 +30,13 @@ export class TtlCache {
 	constructor(
 		private readonly now: () => number = Date.now,
 		private readonly errorTtlMs = 15_000,
-		maxEntries = 200
+		maxEntries = 200,
+		private readonly name?: string
 	) {
 		this.maxEntries = Number.isFinite(maxEntries) ? Math.max(1, Math.floor(maxEntries)) : 200;
+		if (this.name) {
+			registerCacheProvider(this.name, () => this.entries.size);
+		}
 	}
 
 	private touch(key: string, entry: Entry<unknown>): void {
@@ -49,10 +55,15 @@ export class TtlCache {
 		let entry = this.entries.get(key) as Entry<T> | undefined;
 		if (entry?.value !== undefined && now < entry.expiresAt) {
 			this.touch(key, entry as Entry<unknown>);
+			if (this.name) recordCacheRequest(this.name, entry.stale ? 'stale' : 'hit');
 			return Promise.resolve({ value: entry.value, stale: entry.stale ?? false, fetchedAt: entry.fetchedAt });
 		}
-		if (entry?.pending) return entry.pending;
+		if (entry?.pending) {
+			if (this.name) recordCacheRequest(this.name, 'coalesced_hit');
+			return entry.pending;
+		}
 		if (entry?.value === undefined && entry?.errorUntil !== undefined && now < entry.errorUntil) {
+			if (this.name) recordCacheRequest(this.name, 'miss');
 			return Promise.reject(entry.error);
 		}
 		if (!entry) {
@@ -72,6 +83,7 @@ export class TtlCache {
 		}
 		current.pending = loaded.then(
 			(value) => {
+				if (this.name) recordCacheRequest(this.name, 'miss');
 				current.pending = undefined;
 				const active = this.entries.get(key) === current;
 				const fetchedAt = this.now();
@@ -104,6 +116,7 @@ export class TtlCache {
 				const active = this.entries.get(key) === current;
 				if (active) this.inFlight--;
 				if (current.value !== undefined) {
+					if (this.name) recordCacheRequest(this.name, 'stale');
 					// Keep serving the last good value, and try again after a short while.
 					current.expiresAt = this.now() + this.errorTtlMs;
 					current.stale = true;
@@ -113,6 +126,7 @@ export class TtlCache {
 					}
 					return { value: current.value, stale: true, fetchedAt: current.fetchedAt };
 				}
+				if (this.name) recordCacheRequest(this.name, 'miss');
 				current.error = error;
 				current.errorUntil = this.now() + this.errorTtlMs;
 				if (active) this.evict();
@@ -155,6 +169,7 @@ export class TtlCache {
 			// Never drop an in-flight entry: concurrent callers must still share the single pending request.
 			if (entry.pending !== undefined) continue;
 			this.entries.delete(key);
+			if (this.name) recordCacheEviction(this.name);
 		}
 	}
 }

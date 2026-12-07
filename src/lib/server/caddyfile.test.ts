@@ -204,13 +204,32 @@ describe('deploy/vps/Caddyfile routing and method enforcement', () => {
 		const proxyIdx = cleanLines.indexOf('reverse_proxy 127.0.0.1:3000');
 		const unexpectedIdx = cleanLines.indexOf('respond @unexpected 405');
 		const pageWriteIdx = cleanLines.indexOf('respond @unexpected_page_write 405');
+		const internalMetricsIdx = cleanLines.indexOf('respond @internal_metrics 403');
 
 		expect(apiIdx).toBeGreaterThan(0);
 		expect(basemapIdx).toBeGreaterThan(apiIdx);
 		expect(unexpectedIdx).toBeGreaterThan(basemapIdx);
 		expect(pageWriteIdx).toBeGreaterThan(basemapIdx);
+		expect(internalMetricsIdx).toBeGreaterThan(pageWriteIdx);
 		expect(proxyIdx).toBeGreaterThan(unexpectedIdx);
 		expect(proxyIdx).toBeGreaterThan(pageWriteIdx);
+		expect(proxyIdx).toBeGreaterThan(internalMetricsIdx);
+	});
+
+	it('enables localhost-only Caddy metrics with zero access logs and blocks /internal/metrics', () => {
+		const globalBlock = source.match(/^\{\r?\n([\s\S]*?)\r?\n\}/m)?.[1] ?? '';
+		expect(globalBlock).toMatch(/^\s*admin\s+127\.0\.0\.1:2019\s*$/m);
+		expect(globalBlock).toMatch(/^\s*metrics\s*$/m);
+		expect(globalBlock).not.toMatch(/^\s*admin\s+off\s*$/m);
+
+		const nonCommentLines = source.split(/\r?\n/).map(stripComment).filter(Boolean);
+		for (const line of nonCommentLines) {
+			expect(line, 'Caddyfile must not enable access logs').not.toMatch(/^log(?:\s|$|\{)/);
+		}
+
+		expect(simulateSite(parsed, 'GET', '/internal/metrics')).toBe(403);
+		expect(simulateSite(parsed, 'HEAD', '/internal/metrics')).toBe(403);
+		expect(simulateSite(parsed, 'GET', '/internal/metrics/extra')).toBe(403);
 	});
 
 	it('allows GET and HEAD across site, data, and API routes', () => {
