@@ -318,6 +318,39 @@ describe('Prometheus metrics & /internal/metrics endpoint', () => {
 		expect(text).toContain('vigie_web_ign_queue_depth 0');
 		assertZeroPii(text);
 	});
+
+	it('serves GET /internal/metrics via handle when X-Forwarded-For is absent (direct localhost scrape)', async () => {
+		const { handle } = await import('../../hooks.server');
+		const { renderMetrics } = await import('./metrics');
+		const { GET } = await import('../../routes/internal/metrics/+server');
+
+		const res = await handle({
+			event: {
+				url: new URL('http://127.0.0.1:3000/internal/metrics'),
+				request: new Request('http://127.0.0.1:3000/internal/metrics', { method: 'GET' }),
+				route: { id: '/internal/metrics' },
+				locals: {} as App.Locals,
+				cookies: { get: () => undefined, set: () => {} },
+				getClientAddress: () => {
+					throw new Error(
+						'Address header was specified with ADDRESS_HEADER=x-forwarded-for but is absent from request'
+					);
+				}
+			} as never,
+			resolve: async () => await GET({} as Parameters<typeof GET>[0])
+		});
+
+		expect(res.status).toBe(200);
+		const body = await res.text();
+		expect(body).toContain('vigie_web_budget_fill_percent{budget="point"} 0');
+		expect(body).toContain('vigie_web_rate_limit_active_buckets 0');
+		assertZeroPii(body);
+
+		const after = await renderMetrics();
+		expect(after).toContain(
+			'vigie_web_http_requests_total{method="GET",route="/internal/metrics",status="200"} 1'
+		);
+	});
 });
 
 describe('PostgreSQL metrics collector (PGlite) with 30s cache and dynamic-label reset()', () => {
