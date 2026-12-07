@@ -174,12 +174,12 @@ internal class HourPlan(p: PointNow, now: Long, val strip: HomeBoard.HourStrip, 
 }
 
 /** The hours strip, the whole of it (the scroll shows [HourPlan.strip] `shown` slots of it). */
-internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPalette) {
+internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPalette, highlightFirst: Boolean = true) {
   val k = density
   val list = h.slots
   val cw = h.cw
   val height = h.height
-  list.forEachIndexed { i, x -> column(pal, cw * i, cw, height, pal.glow(x.sun, x.day, height * k), i == 0, 9f) }
+  list.forEachIndexed { i, x -> column(pal, cw * i, cw, height, pal.glow(x.sun, x.day, height * k), highlightFirst && i == 0, 9f) }
   h.newDay.forEachIndexed { i, d -> if (d) dayLine(pal, cw * i, height) }
   list.forEachIndexed { i, x -> familyIcon(x.kind, cw * (i + 0.5f) * k, 14f * k, 24f * k, pal) }
   if (h.storms.isNotEmpty()) {
@@ -249,7 +249,7 @@ internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPal
   // The hour; the first slot of a day says the day's name, after a dashed line.
   list.forEachIndexed { i, x ->
     val txt = if (h.newDay[i]) HomeBoard.dayName(HomeBoard.localDay(x.ts, h.offsetS)) else HomeBoard.hourOnly(x.ts, h.offsetS)
-    label(m, txt, cw * (i + 0.5f) * k, height - 17, 11f, if (h.newDay[i]) pal.text else if (i == 0) pal.accent else pal.t2)
+    label(m, txt, cw * (i + 0.5f) * k, height - 17, 11f, if (h.newDay[i]) pal.text else if (highlightFirst && i == 0) pal.accent else pal.t2)
   }
 }
 
@@ -279,15 +279,15 @@ internal class DayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayColum
 }
 
 /** The days strip, the whole of it. */
-internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalette) {
+internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalette, highlightFirst: Boolean = true) {
   val k = density
   val days = h.days
   val cw = h.cw
   val height = h.height
-  days.forEachIndexed { i, d -> column(pal, cw * i, cw, height, pal.glow(d.sun, true, height * k), i == 0, 10f) }
+  days.forEachIndexed { i, d -> column(pal, cw * i, cw, height, pal.glow(d.sun, true, height * k), highlightFirst && i == 0, 10f) }
   days.forEachIndexed { i, d ->
     val cx = cw * (i + 0.5f) * k
-    label(m, if (i == 0 || h.tight) d.nameShort else d.name, cx, 3f, 13f, if (i == 0) pal.accent else pal.text)
+    label(m, if ((highlightFirst && i == 0) || h.tight) d.nameShort else d.name, cx, 3f, 13f, if (highlightFirst && i == 0) pal.accent else pal.text)
     familyIcon(d.kind, cx, (3 + 15.2f + 1 + 15) * k, 30f * k, pal)
   }
   // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column.

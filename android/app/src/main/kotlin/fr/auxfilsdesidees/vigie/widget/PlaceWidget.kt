@@ -14,11 +14,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
-import androidx.glance.GlanceModifier
-import androidx.glance.Image
-import androidx.glance.ImageProvider
-import androidx.glance.LocalContext
-import androidx.glance.LocalSize
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.PreviewSizeMode
@@ -26,11 +21,8 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.currentState
-import androidx.glance.layout.ContentScale
-import androidx.glance.layout.size
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
-import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
@@ -63,7 +55,7 @@ class PlaceWidget : GlanceAppWidget() {
       LaunchedEffect(key, stamp) { if (content.key != key || content.stamp != stamp) content = load(context, prefs) }
       val forecast = BoardWidget.forecast(prefs[FORECAST])
       val appearance = WidgetPrefs.appearance(prefs)
-      Frame(content, appWidgetId, appearance) { ready, colors -> WidgetReady(ready, forecast, card = true, colors = colors) }
+      TechnicalAdaptiveBody(content, appWidgetId, appearance, forecast, preferFullCard = true)
     }
   }
 
@@ -77,9 +69,13 @@ class PlaceWidget : GlanceAppWidget() {
     val now = System.currentTimeMillis() / 1000
     val view = BoardWidget.sample(now, phoneOffsetS())
     provideContent {
-      Frame(Content.Ready("", 0L, view, null, now), AppWidgetManager.INVALID_APPWIDGET_ID, WidgetAppearance()) { ready, colors ->
-        WidgetReady(ready, BoardWidget.Forecast.Hours, card = true, colors = colors)
-      }
+      TechnicalAdaptiveBody(
+        content = Content.Ready("", 0L, view, null, now),
+        appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID,
+        appearance = WidgetAppearance(),
+        forecast = BoardWidget.Forecast.Hours,
+        preferFullCard = true,
+      )
     }
   }
 
@@ -155,68 +151,4 @@ internal sealed interface Content {
     val nowUtc: Long,
     val ctx: WidgetContextInfo = WidgetContextInfo(),
   ) : Content
-}
-
-// ------------------------------------------------------------------------------------------------------------- the frame
-
-/**
- * What every board/frise Vigie widget shares: the translucent card surface (5 styles + opacity), the touch
- * (the app on the place, or the choice of a place) and the messages of a widget without its read; [ready]
- * draws the read in the room left by the padding ([room]).
- */
-@Composable
-internal fun Frame(
-  content: Content,
-  appWidgetId: Int,
-  appearance: WidgetAppearance = WidgetAppearance(),
-  ready: @Composable (Content.Ready, WidgetColors) -> Unit,
-) {
-  val context = LocalContext.current
-  val colors = remember(appearance, context.resources.configuration.uiMode) { WidgetColors.resolve(context, appearance) }
-  val open =
-    when (content) {
-      is Content.Ready -> WidgetIntents.placeIntent(context, content.key)
-      is Content.Waiting -> WidgetIntents.placeIntent(context, content.key)
-      else -> WidgetIntents.chooseIntent(context, appWidgetId)
-    }
-  TranslucentShell(
-    colors = colors,
-    cornerDp = 24.dp,
-    paddingH = PADDING_H,
-    paddingV = PADDING_V,
-    wholeClick = open,
-  ) {
-    when (content) {
-      is Content.Ready -> ready(content, colors)
-      is Content.Waiting -> WidgetFallbackMessage(content.name, context.getString(R.string.loading), colors)
-      is Content.Gone -> WidgetFallbackMessage(content.name, context.getString(R.string.widget_gone), colors)
-      is Content.NoPlace -> WidgetFallbackMessage(null, context.getString(R.string.widget_no_place), colors)
-    }
-  }
-}
-
-private val PADDING_H = 12.dp
-private val PADDING_V = 10.dp
-
-/** The room a widget draws its read in: what the home screen gives, less the frame's padding. */
-@Composable
-internal fun room(): DpSize = LocalSize.current.let { DpSize(it.width - PADDING_H * 2, it.height - PADDING_V * 2) }
-
-/**
- * The read drawn as one picture, in the look the room asks for ([BoardWidget.look]): the card's page for the place widget
- * ([card]) when it holds, else the frise; [forecast] the next hours or the next days.
- */
-@Composable
-internal fun WidgetReady(r: Content.Ready, forecast: BoardWidget.Forecast, card: Boolean, colors: WidgetColors) {
-  val context = LocalContext.current
-  val room = room()
-  val palette = remember(colors.isLight) { colors.boardPalette() }
-  val picture =
-    remember(r.view, room, forecast, card, colors.isLight) {
-      if (room.width < 40.dp || room.height < 30.dp) null
-      else BoardArt.widget(context, r.view, room.width.value, room.height.value, forecast, card, palette)
-    }
-  if (picture != null) {
-    Image(ImageProvider(picture), contentDescription = BoardWidget.describe(r.view), modifier = GlanceModifier.size(room.width, room.height), contentScale = ContentScale.FillBounds)
-  }
 }

@@ -44,7 +44,7 @@ class FriseWidget : GlanceAppWidget() {
       LaunchedEffect(key, stamp) { if (content.key != key || content.stamp != stamp) content = PlaceWidget.load(context, prefs) }
       val forecast = BoardWidget.forecast(prefs[PlaceWidget.FORECAST])
       val appearance = WidgetPrefs.appearance(prefs)
-      Frame(content, appWidgetId, appearance) { ready, colors -> WidgetReady(ready, forecast, card = false, colors = colors) }
+      TechnicalAdaptiveBody(content, appWidgetId, appearance, forecast, preferFullCard = false)
     }
   }
 
@@ -55,9 +55,13 @@ class FriseWidget : GlanceAppWidget() {
     val now = System.currentTimeMillis() / 1000
     val view = BoardWidget.sample(now, phoneOffsetS())
     provideContent {
-      Frame(Content.Ready("", 0L, view, null, now), AppWidgetManager.INVALID_APPWIDGET_ID, WidgetAppearance()) { ready, colors ->
-        WidgetReady(ready, BoardWidget.Forecast.Hours, card = false, colors = colors)
-      }
+      TechnicalAdaptiveBody(
+        content = Content.Ready("", 0L, view, null, now),
+        appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID,
+        appearance = WidgetAppearance(),
+        forecast = BoardWidget.Forecast.Hours,
+        preferFullCard = false,
+      )
     }
   }
 }
