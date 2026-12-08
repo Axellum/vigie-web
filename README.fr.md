@@ -39,11 +39,16 @@ Instance publique : <https://vigie.auxfilsdesidees.fr>
 
 ## L'appli Android
 
-Le dossier [`android/`](android/) contient une première petite appli native, en français (Kotlin et Jetpack
-Compose), qui lit la même API Vigie publique : la météo et les vigilances officielles des lieux choisis, les
-24 prochaines heures, la mer, les plages et les stations de ski autour, et deux widgets pour l'écran d'accueil. Elle
-est en test et n'est encore sur aucun store. Pour la construire : [`android/README.md`](android/README.md) (en
-anglais).
+Le dossier [`android/`](android/) contient une appli native (Kotlin et Jetpack Compose) qui lit la même API Vigie
+publique : la météo et les vigilances officielles des lieux choisis, la pluie à 5 minutes dans l'heure, les frises sur
+72 heures et 14 jours, la mer, les plages et les stations de ski autour, les créneaux d'activités, des alertes sur
+critères et des widgets pour l'écran d'accueil. Elle est en test fermé sur Google Play (France, Belgique, Suisse,
+Luxembourg, Monaco et Turquie) : pour l'essayer, voir la [page des testeurs](https://vigie.auxfilsdesidees.fr/testeurs).
+Pour la construire : [`android/README.md`](android/README.md) (en anglais).
+
+|                                                                          Accueil : météo, pluie dans l'heure, 72 h et 14 jours                                                                           |                                                                                   Mer : vagues, marée et créneaux d'activités                                                                                   |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| <img src="docs/images/android-home.png" alt="Écran d'accueil de l'appli Android Vigie : conditions actuelles, jauges, arc solaire, pluie à 5 minutes dans l'heure, frises 72 h et 14 jours" width="280"> | <img src="docs/images/android-sea.png" alt="Écran Mer de l'appli Android Vigie : vagues, houle, vent, baïnes, qualité de l'eau, créneaux surf, kite, bateau, pêche à pied et courbe de marée 24 h" width="280"> |
 
 ## Lancer
 
