@@ -38,10 +38,15 @@ Public instance: <https://vigie.auxfilsdesidees.fr>
 
 ## The Android app
 
-The [`android/`](android/) folder holds a first, small native app, in French (Kotlin and Jetpack Compose), that
-reads the same public Vigie API: the weather and the official warnings of the places chosen, the next 24 hours,
-the sea, the beaches and the ski areas around them, and two home screen widgets. It is in closed testing on Google Play (France, Belgium, Switzerland, Luxembourg, Monaco
-and Turkey): to try it, see the [testers' page](https://vigie.auxfilsdesidees.fr/testers). To build it: [`android/README.md`](android/README.md).
+The [`android/`](android/) folder holds a native app (Kotlin and Jetpack Compose) that reads the same public Vigie API:
+the weather and official warnings of the places chosen, 5-minute rain for the next hour, 72-hour and 14-day strips,
+the sea, beaches and ski areas around them, activity verdicts, criteria-based notifications and home screen widgets. It
+is in closed testing on Google Play (France, Belgium, Switzerland, Luxembourg, Monaco and Turkey): to try it, see the
+[testers' page](https://vigie.auxfilsdesidees.fr/testers). To build it: [`android/README.md`](android/README.md).
+
+|                                                                    Home: weather, rain in the next hour, 72 h & 14 days                                                                    |                                                                                Sea: waves, tides and activity verdicts                                                                                |
+| :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| <img src="docs/images/android-home.png" alt="Vigie Android app home screen: current conditions, gauges, solar arc, 5-minute rain in the next hour, 72-hour and 14-day strips" width="280"> | <img src="docs/images/android-sea.png" alt="Vigie Android app sea screen: waves, swell, wind, rip currents, water quality, surf/kite/boat/shore fishing verdicts and 24-hour tide curve" width="280"> |
 
 ## Run it
 
