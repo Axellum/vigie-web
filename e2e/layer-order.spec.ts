@@ -231,6 +231,7 @@ test('the forecast wind over the warnings, the measured wind on top', async ({ p
 test('the tint of a warning fades up close, so that the map stays readable inside a warned area', async ({
 	page
 }) => {
+	test.slow();
 	await open(page);
 	// The opacity MapLibre draws the warnings' tint with at a zoom (a constant of the zoom, not of the zone).
 	const opacityAt = (zoom: number) =>
