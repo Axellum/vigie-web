@@ -1,7 +1,57 @@
 import { describe, expect, it } from 'vitest';
-import { asLang, langFromHeader, t } from './i18n';
+import { asLang, langFromHeader, t, type Key } from './i18n';
 import { relative } from './format';
 import { byLevelThenTime, maxLevel } from './levels';
+
+const SHELL_KEYS: Key[] = [
+	'shell.brandReset',
+	'shell.layers',
+	'shell.layersCount',
+	'shell.modes',
+	'shell.pureMap',
+	'shell.exitPureMap',
+	'shell.gpsHere',
+	'shell.gpsLocating',
+	'shell.followed',
+	'shell.followedEmpty',
+	'shell.followedManage',
+	'shell.followedSignIn',
+	'shell.selection',
+	'shell.viewportAlerts',
+	'shell.viewportEmpty',
+	'shell.viewportWorldHint',
+	'shell.filters',
+	'shell.views',
+	'shell.menu',
+	'shell.menuLabel',
+	'shell.language',
+	'shell.theme',
+	'shell.close',
+	'shell.sources',
+	'shell.sourcesCount',
+	'shell.allSources',
+	'shell.disclaimerShort',
+	'shell.installApp',
+	'shell.installTitle',
+	'shell.installDesc',
+	'shell.installPrompt',
+	'shell.installDesktop',
+	'shell.installAndroid',
+	'shell.installIos',
+	'shell.installNativeHint',
+	'shell.drawerPeek',
+	'shell.drawerToggle',
+	'shell.drawerShow',
+	'shell.drawerHide',
+	'shell.timelineShow',
+	'shell.timelineHide',
+	'shell.shortcuts.title',
+	'shell.shortcuts.search',
+	'shell.shortcuts.pureMap',
+	'shell.shortcuts.close',
+	'shell.shortcuts.playPause',
+	'shell.shortcuts.stepTime'
+];
 
 describe('i18n', () => {
 	it('reads the language from the Accept-Language header', () => {
@@ -15,6 +65,17 @@ describe('i18n', () => {
 	it('fills parameters', () => {
 		expect(t('fr', 'detail.zoneWarnings', { n: 3 })).toBe('3 vigilance(s) sur cette zone');
 		expect(t('en', 'time.ago', { d: '3 h' })).toBe('3 h ago');
+	});
+
+	it('provides non-empty FR and EN translations for all App-First shell keys', () => {
+		for (const key of SHELL_KEYS) {
+			expect(t('fr', key, { count: 2 }).trim().length).toBeGreaterThan(0);
+			expect(t('en', key, { count: 2 }).trim().length).toBeGreaterThan(0);
+		}
+		expect(t('fr', 'shell.layersCount', { count: 3 })).toBe('3 actif(s)');
+		expect(t('en', 'shell.layersCount', { count: 3 })).toBe('3 active');
+		expect(t('fr', 'shell.sourcesCount', { count: 4 })).toBe('4 source(s)');
+		expect(t('en', 'shell.sourcesCount', { count: 4 })).toBe('4 source(s)');
 	});
 
 	it('writes relative times', () => {

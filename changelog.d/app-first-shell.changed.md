@@ -1,0 +1,1 @@
+- App-First home map shell: replaced the fixed top chrome, briefing block, and left rail on `/` with a full-bleed 100dvh map, floating search/actions pills, collapsible contextual drawer and timeline island, discrete bottom sources bar/modal, `Carte pure` Zen mode, "Atlas Tactile Clair" light/dark tokens, and PWA `window-controls-overlay` manifest support.

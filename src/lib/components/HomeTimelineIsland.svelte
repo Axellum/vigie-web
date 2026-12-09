@@ -1,0 +1,247 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import TimeRuler from '#lib/components/TimeRuler.svelte';
+	import { translator, type Lang } from '#lib/i18n.js';
+	import type { MapMoment } from '#lib/mapMoment.svelte.js';
+	import { fromNow, momentTitle } from '#lib/timeRuler.js';
+
+	let {
+		lang,
+		moment,
+		timelineOpen = true,
+		drawerOpen = true,
+		offsetS = undefined,
+		source = undefined,
+		height = $bindable(0),
+		ontoggle,
+		loupe
+	}: {
+		lang: Lang;
+		moment: MapMoment;
+		timelineOpen?: boolean;
+		drawerOpen?: boolean;
+		offsetS?: number;
+		source?: string;
+		height?: number;
+		ontoggle: () => void;
+		loupe?: Snippet;
+	} = $props();
+
+	const tr = $derived(translator(lang));
+	const offset = $derived(offsetS ?? -new Date(moment.now * 1000).getTimezoneOffset() * 60);
+</script>
+
+<div
+	class="timeline-island"
+	class:expanded={timelineOpen}
+	class:drawer-open={drawerOpen}
+	data-testid="timeline-island"
+	bind:clientHeight={height}
+>
+	{#if timelineOpen}
+		<div class="island-card">
+			<button
+				type="button"
+				class="collapse-btn"
+				data-testid="timeline-toggle"
+				aria-expanded="true"
+				aria-label={tr('shell.timelineHide')}
+				title={tr('shell.timelineHide')}
+				onclick={ontoggle}
+			>
+				<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+					<path
+						d="M3.5 6L8 10.5 12.5 6"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.8"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
+			</button>
+			{#if loupe}
+				<div class="loupe-slot">
+					{@render loupe()}
+				</div>
+			{/if}
+			<div class="ruler-slot" data-testid="map-ruler">
+				<TimeRuler {lang} {moment} {offsetS} {source} />
+			</div>
+		</div>
+	{:else}
+		<div class="collapsed-chip">
+			<button
+				type="button"
+				class="play-mini"
+				aria-label={moment.playing ? tr('ruler.pause') : tr('ruler.play')}
+				aria-pressed={moment.playing}
+				onclick={() => moment.toggle()}
+			>
+				{#if moment.playing}
+					<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+						<path d="M4 2h3v12H4zM9 2h3v12H9z" />
+					</svg>
+				{:else}
+					<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+						<path d="M4 2l10 6-10 6z" />
+					</svg>
+				{/if}
+			</button>
+			<span class="mini-moment">
+				<strong>{momentTitle(lang, moment.t, moment.now, offset)}</strong>
+				<small>{fromNow(lang, moment.t, moment.now)}</small>
+			</span>
+			<button
+				type="button"
+				class="expand-btn"
+				data-testid="timeline-toggle"
+				aria-expanded="false"
+				aria-label={tr('shell.timelineShow')}
+				title={tr('shell.timelineShow')}
+				onclick={ontoggle}
+			>
+				<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+					<path
+						d="M3.5 10L8 5.5 12.5 10"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.8"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
+			</button>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.timeline-island {
+		position: absolute;
+		bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+		left: 8px;
+		right: 8px;
+		z-index: 22;
+		display: flex;
+		justify-content: center;
+		pointer-events: none;
+	}
+	@media (min-width: 900px) {
+		.timeline-island {
+			left: 12px;
+			right: 12px;
+			margin-inline: auto;
+			max-width: min(960px, calc(100vw - 24px));
+		}
+		.timeline-island.drawer-open {
+			left: 344px;
+			right: 12px;
+			max-width: min(860px, calc(100vw - 360px));
+		}
+	}
+	.island-card {
+		position: relative;
+		width: 100%;
+		pointer-events: auto;
+		background: var(--island-bg);
+		border: 1px solid var(--island-border);
+		border-radius: var(--island-radius);
+		box-shadow: var(--island-shadow);
+		color: var(--island-ink);
+		overflow: hidden;
+	}
+	.collapse-btn {
+		position: absolute;
+		top: 6px;
+		right: 8px;
+		z-index: 2;
+		width: 26px;
+		height: 26px;
+		display: grid;
+		place-items: center;
+		border: 1px solid var(--island-border);
+		border-radius: 50%;
+		background: var(--island-bg-strong);
+		color: var(--island-ink);
+		cursor: pointer;
+	}
+	.collapse-btn:hover {
+		border-color: var(--island-accent);
+		color: var(--island-accent);
+	}
+	.loupe-slot :global(.loupe) {
+		position: static;
+		left: auto;
+		right: auto;
+		bottom: auto;
+		border: 0;
+		border-bottom: 1px solid var(--island-border);
+		border-radius: 0;
+		box-shadow: none;
+		background: transparent;
+		padding-right: 40px;
+	}
+	.ruler-slot :global(.ruler) {
+		background: transparent;
+		border-top: 0;
+		padding-right: 42px;
+	}
+	.collapsed-chip {
+		pointer-events: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		max-width: 100%;
+		padding: 5px 8px 5px 6px;
+		background: var(--island-bg);
+		border: 1px solid var(--island-border);
+		border-radius: 999px;
+		box-shadow: var(--island-shadow);
+		color: var(--island-ink);
+	}
+	.play-mini {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 28px;
+		border: 0;
+		border-radius: 50%;
+		background: var(--island-accent);
+		color: var(--island-accent-ink);
+		cursor: pointer;
+	}
+	.play-mini svg {
+		fill: currentColor;
+	}
+	.mini-moment {
+		display: block;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 13px;
+	}
+	.mini-moment small {
+		margin-left: 6px;
+		color: var(--island-muted);
+		font-size: 12px;
+	}
+	.expand-btn {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 28px;
+		border: 1px solid var(--island-border);
+		border-radius: 50%;
+		background: var(--island-bg-subtle);
+		color: var(--island-ink);
+		cursor: pointer;
+	}
+	.expand-btn:hover {
+		border-color: var(--island-accent);
+		color: var(--island-accent);
+	}
+</style>

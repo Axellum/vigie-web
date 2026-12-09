@@ -141,9 +141,10 @@
 <style>
 	.card {
 		position: absolute;
-		left: 10px;
+		left: var(--radar-left, 10px);
+		right: var(--radar-right, auto);
 		/* Over the bar of the moments of the towns' weather when the page shows it (`--map-foot`). */
-		bottom: calc(34px + var(--map-foot, 0px));
+		bottom: var(--radar-bottom, calc(34px + var(--map-foot, 0px)));
 		z-index: 3;
 		width: min(300px, calc(100% - 20px));
 		box-sizing: border-box;
@@ -160,7 +161,7 @@
 	   rain stays in sight (the scale is still said by the colours' label). */
 	@media (max-width: 520px) {
 		.card {
-			bottom: calc(54px + var(--map-foot, 0px) + var(--map-lip, 0px));
+			bottom: var(--radar-bottom, calc(54px + var(--map-foot, 0px) + var(--map-lip, 0px)));
 			gap: 4px;
 		}
 		.card .marks,
@@ -282,8 +283,9 @@
 	}
 	.fold {
 		position: absolute;
-		left: 10px;
-		bottom: calc(26px + var(--map-foot, 0px));
+		left: var(--radar-left, 10px);
+		right: var(--radar-right, auto);
+		bottom: var(--radar-bottom, calc(26px + var(--map-foot, 0px)));
 		z-index: 3;
 		padding: 5px 10px;
 		border: 1px solid var(--line);
@@ -298,7 +300,7 @@
 		/* On a phone the credits of the map take the whole foot and the bar of the moments stands over them (54px): with the bar,
 		   the button stands where the card does; without it (`--map-foot` unset), where it always stood (26px). */
 		.fold {
-			bottom: calc(54px + var(--map-foot, -28px));
+			bottom: var(--radar-bottom, calc(54px + var(--map-foot, -28px)));
 		}
 	}
 </style>

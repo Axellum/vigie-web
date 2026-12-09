@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { layerRail } from './layers';
+import { openLayers } from './layers';
 
 // The gases of the stranded sargassum in Martinique (Madininair, `/v1/sargassum/gases`): the bulletin of 2026-11-29 replayed by the
 // mock (16 sites in 7 communes, "medium" at Le Robert, Le François and Le Vauclin). A line and the communes in the detail of a
@@ -63,7 +63,7 @@ test('the sea layer puts a marker per commune on Martinique, with the island in 
 	page
 }) => {
 	await page.goto('/');
-	await layerRail(page).getByRole('button', { name: /^Mer/ }).click();
+	await openLayers(page, 'Mer');
 	await page.getByTestId('sargassum-toggle').check();
 	await expect(page.getByTestId('sargassum-island')).toContainText(
 		'Gaz moyen dans 3 communes sur 7, très faible ou faible ailleurs.'

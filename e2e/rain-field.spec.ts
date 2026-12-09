@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { closeLayers, openLayers } from './layers';
+import { closeLayers, closeSources, expandTimeline, openLayers, openSources } from './layers';
 import { positionOf, rulerAnchor } from '../src/lib/timeRuler';
 
 const rainFixture = JSON.parse(
@@ -60,30 +60,36 @@ test('global forecast rain layer is off by default, follows the ruler of time, s
 	await expect(page.getByTestId('rain-field-legend')).toContainText('(+1 h)', { timeout: 15_000 });
 	await expect(page.getByTestId('rain-field-disclaimer')).toContainText('Prévision, pas un radar.');
 	await expect(page.getByTestId('rain-field-scale')).toContainText('mm/h');
-	await expect(page.locator('.credits')).toContainText('Licence Ouverte 2.0');
-	// The badge of the layer is over the map once its family is folded; on a phone, between the map and the ruler of time, off
-	// the map's top left where it hid the beaches' pins.
+	// The badge of the layer is over the map once its family is folded; above the timeline island and below top controls.
 	await closeLayers(page);
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).toContainText('Licence Ouverte 2.0');
+	await closeSources(page);
+	await expandTimeline(page);
 	await expect(page.getByTestId('rain-field-badge')).toBeVisible();
 	const badge = await page.getByTestId('rain-field-badge').boundingBox();
 	const ruler = await page.getByTestId('map-ruler').boundingBox();
 	const map = await page.locator('.maplibregl-canvas').boundingBox();
 	if (!badge || !ruler || !map) throw new Error('badge, ruler or map not laid out');
 	if (isMobile) {
-		expect(badge.y).toBeGreaterThanOrEqual(map.y + map.height - 1);
+		expect(badge.y).toBeGreaterThanOrEqual(60);
 		expect(badge.y + badge.height).toBeLessThanOrEqual(ruler.y + 1);
 	} else {
+		expect(badge.y + badge.height).toBeLessThanOrEqual(ruler.y + 1);
 		expect(badge.y + badge.height).toBeLessThanOrEqual(map.y + map.height);
 	}
 	await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
 	expect(asked[0]).toMatch(/^\/data\/rain-field\/world\/\d{10}-\d{10}\.png$/);
 
 	// The ruler on + 5 h: the image of +6 h; at its end (+48 h), none: the map says so rather than show another time's.
-	await openLayers(page, 'Pluie');
 	await rulerToSixHours(page);
+	await openLayers(page, 'Pluie');
 	await expect(page.getByTestId('rain-field-legend')).toContainText('(+6 h)');
 	await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+	await closeLayers(page);
+	await page.getByTestId('map-ruler').getByRole('slider').focus();
 	await page.keyboard.press('End');
+	await openLayers(page, 'Pluie');
 	await expect(page.getByTestId('rain-field-no-frame')).toBeVisible();
 	await expect(page.getByTestId('rain-field-legend')).toHaveCount(0);
 
@@ -155,7 +161,10 @@ test('the forecast rain shows the world around the Europe grid, and stays on the
 		requestAnimationFrame(tick);
 	});
 	const before = asked.length;
+	await closeLayers(page);
+	await expandTimeline(page);
 	await rulerToSixHours(page);
+	await openLayers(page, 'Pluie');
 	await expect(page.getByTestId('rain-field-legend')).toContainText('(+6 h)');
 	await expect.poll(() => asked.length - before, { timeout: 15_000 }).toBe(2);
 	await page.waitForTimeout(800);
@@ -188,16 +197,19 @@ test('over France, close in, the ruler of time reaches the quarters of the AROME
 	await openLayers(page, 'Pluie');
 	await page.getByTestId('rain-field-toggle').check();
 	// Over France from the nowcast's zoom (5): its quarters are on the ruler only where it is drawn.
+	await closeLayers(page);
 	await page.evaluate(() =>
 		(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
 			center: [2.5, 46.5],
 			zoom: 6
 		})
 	);
+	await expandTimeline(page);
 	const slider = page.getByTestId('map-ruler').getByRole('slider');
 	await slider.focus();
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
+	await openLayers(page, 'Pluie');
 	await expect(page.getByTestId('rain-field-legend')).toContainText('pluie du quart d’heure', {
 		timeout: 15_000
 	});

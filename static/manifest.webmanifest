@@ -4,6 +4,7 @@
 	"description": "World hazards and official weather warnings on maps. A personal project.",
 	"start_url": "/",
 	"display": "standalone",
+	"display_override": ["window-controls-overlay", "standalone"],
 	"background_color": "#e9eef1",
 	"theme_color": "#1d5a85",
 	"icons": [

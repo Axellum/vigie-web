@@ -207,6 +207,7 @@
 	let globeOn = $state(false);
 	let markers = new Map<string, { marker: Marker; el: HTMLButtonElement }>();
 	let observer: MutationObserver | null = null;
+	let resizeObserver: ResizeObserver | null = null;
 	let media: MediaQueryList | null = null;
 	let currentTheme: 'light' | 'dark' = 'light';
 
@@ -1795,6 +1796,19 @@
 				observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 				media = matchMedia('(prefers-color-scheme: dark)');
 				media.addEventListener('change', onThemeChange);
+				let lastW = container.clientWidth;
+				let lastH = container.clientHeight;
+				if (typeof ResizeObserver !== 'undefined') {
+					resizeObserver = new ResizeObserver(() => {
+						const w = container.clientWidth;
+						const h = container.clientHeight;
+						if (w <= 0 || h <= 0 || (w === lastW && h === lastH)) return;
+						lastW = w;
+						lastH = h;
+						map?.resize();
+					});
+					resizeObserver.observe(container);
+				}
 			} catch {
 				failed = true;
 			}
@@ -1808,6 +1822,8 @@
 		clouds?.detach();
 		rainPainter.destroy();
 		observer?.disconnect();
+		resizeObserver?.disconnect();
+		resizeObserver = null;
 		media?.removeEventListener('change', onThemeChange);
 		flowEngine?.destroy();
 		flowEngine = null;
@@ -2058,7 +2074,7 @@
 	}
 	.globe {
 		position: absolute;
-		top: 84px;
+		top: calc(84px + var(--map-top, 0px));
 		right: 10px;
 		z-index: 2;
 		border: 1px solid var(--line);
@@ -2068,6 +2084,16 @@
 		font-size: 12px;
 		font-weight: 600;
 		cursor: pointer;
+	}
+	.wrap :global(.maplibregl-ctrl-top-right) {
+		top: var(--map-top, 0px);
+	}
+	.wrap :global(.maplibregl-ctrl-bottom-left) {
+		left: var(--map-ctrl-left, 0px);
+		bottom: var(--map-foot, 0px);
+	}
+	.wrap :global(.maplibregl-ctrl-bottom-right) {
+		bottom: var(--map-foot, 0px);
 	}
 	.globe[aria-pressed='true'] {
 		background: var(--accent-soft);

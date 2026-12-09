@@ -12,8 +12,14 @@
 	let {
 		lang,
 		id = 'place-search',
+		compact = false,
 		onpick
-	}: { lang: Lang; id?: string; onpick: (place: Place, label: string) => void } = $props();
+	}: {
+		lang: Lang;
+		id?: string;
+		compact?: boolean;
+		onpick: (place: Place, label: string) => void;
+	} = $props();
 	const tr = $derived(translator(lang));
 
 	let ready = $state(false);
@@ -93,17 +99,29 @@
 		found = [];
 		search = 'idle';
 	}
+
+	function onKeyDown(e: KeyboardEvent) {
+		if (compact && e.key === 'Escape' && (found.length > 0 || search !== 'idle')) {
+			e.stopPropagation();
+			found = [];
+			search = 'idle';
+			document.getElementById(id)?.focus();
+		}
+	}
 </script>
 
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <form
 	class="search"
+	class:compact
 	role="search"
+	onkeydown={onKeyDown}
 	onsubmit={(e) => {
 		e.preventDefault();
 		if (found[0]) pick(found[0]);
 	}}
 >
-	<label for={id}>{tr('near.search')}</label>
+	<label for={id} class:sr-only={compact}>{tr('near.search')}</label>
 	<input
 		{id}
 		type="search"
@@ -135,16 +153,43 @@
 					</li>
 				{/each}
 			{/if}
+			{#if compact}
+				<li class="credit-row">
+					<p class="credit">
+						{tr('near.placesCredit')}{#if ign.length}<br />{tr('near.ignCredit')}{/if}
+					</p>
+				</li>
+			{/if}
 		</ul>
-		<p class="credit">
-			{tr('near.placesCredit')}{#if ign.length}<br />{tr('near.ignCredit')}{/if}
-		</p>
+		{#if !compact}
+			<p class="credit">
+				{tr('near.placesCredit')}{#if ign.length}<br />{tr('near.ignCredit')}{/if}
+			</p>
+		{/if}
 	{:else if search === 'busy'}
-		<p class="muted small" role="status">{tr('near.searching')}</p>
+		{#if compact}
+			<div class="status-dropdown" role="status">
+				<p class="muted small">{tr('near.searching')}</p>
+			</div>
+		{:else}
+			<p class="muted small" role="status">{tr('near.searching')}</p>
+		{/if}
 	{:else if search === 'none'}
-		<p class="muted small">{tr('near.searchNone')}</p>
+		{#if compact}
+			<div class="status-dropdown">
+				<p class="muted small">{tr('near.searchNone')}</p>
+			</div>
+		{:else}
+			<p class="muted small">{tr('near.searchNone')}</p>
+		{/if}
 	{:else if search === 'failed'}
-		<p class="note">{tr('near.searchFailed')}</p>
+		{#if compact}
+			<div class="status-dropdown">
+				<p class="note">{tr('near.searchFailed')}</p>
+			</div>
+		{:else}
+			<p class="note">{tr('near.searchFailed')}</p>
+		{/if}
 	{/if}
 </form>
 
@@ -159,6 +204,17 @@
 		font-weight: 600;
 		font-size: 14px;
 	}
+	.search label.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+		border: 0;
+	}
 	.search input {
 		font: inherit;
 		padding: 9px 11px;
@@ -167,6 +223,61 @@
 		background: var(--surface);
 		color: var(--ink);
 		min-width: 0;
+	}
+	.search.compact {
+		position: static;
+		flex-direction: row;
+		align-items: center;
+		gap: 0;
+		max-width: none;
+		flex: 1;
+		min-width: 0;
+	}
+	.search.compact input {
+		width: 0;
+		min-width: 72px;
+		flex: 1;
+		background: transparent;
+		border: none;
+		border-radius: 999px;
+		padding: 4px 6px;
+		color: var(--island-ink, var(--ink));
+		font-size: 13.5px;
+	}
+	.search.compact input::placeholder {
+		color: var(--island-muted, var(--muted));
+		opacity: 0.85;
+	}
+	.search.compact .results {
+		position: absolute;
+		top: calc(100% + 10px);
+		left: 0;
+		width: min(360px, calc(100vw - 24px));
+		max-height: 50dvh;
+		overflow-y: auto;
+		z-index: 35;
+		background: var(--island-bg-strong, var(--surface));
+		border: 1px solid var(--island-border, var(--line));
+		border-radius: var(--island-radius, 14px);
+		box-shadow: var(--island-shadow, 0 8px 24px rgba(0, 0, 0, 0.22));
+		color: var(--island-ink, var(--ink));
+	}
+	.search.compact .credit-row {
+		padding: 8px 11px;
+		background: var(--island-bg-subtle, var(--bg));
+	}
+	.status-dropdown {
+		position: absolute;
+		top: calc(100% + 10px);
+		left: 0;
+		width: min(320px, calc(100vw - 24px));
+		z-index: 35;
+		padding: 9px 12px;
+		background: var(--island-bg-strong, var(--surface));
+		border: 1px solid var(--island-border, var(--line));
+		border-radius: var(--island-radius, 14px);
+		box-shadow: var(--island-shadow, 0 8px 24px rgba(0, 0, 0, 0.22));
+		color: var(--island-ink, var(--ink));
 	}
 	.results {
 		list-style: none;

@@ -1,15 +1,25 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeLayers, layerRail, openLayers } from './layers';
-
-// The home map in the frame of the sea map: the rail of the families of layers beside the map, never over it, and the choices of
-// a family in a panel opened from that rail, over the map. Nothing to tick is left in the side panel.
+import {
+	closeLayers,
+	closeSources,
+	collapseDrawer,
+	expandDrawer,
+	expandTimeline,
+	jumpView,
+	layerRail,
+	openLayers,
+	openSources
+} from './layers';
 
 function collectErrors(page: Page): string[] {
 	const errors: string[] = [];
 	page.on('pageerror', (e) => errors.push(e.message));
 	page.on('console', (m) => {
 		// The warnings of a country that was not recorded: 502, expected when the map moves over it (e2e/site.spec.ts).
-		if (m.type() === 'error' && !m.location().url.includes('/data/warnings/')) errors.push(m.text());
+		// Over the sea inside a French IGN box, IGN's TMS intentionally returns 404 (empty tile).
+		const url = m.location().url;
+		if (m.type() === 'error' && !url.includes('/data/warnings/') && !url.includes('data.geopf.fr/tms/'))
+			errors.push(m.text());
 	});
 	return errors;
 }
@@ -20,50 +30,58 @@ const TOGGLES = [
 	'radar-toggle',
 	'observed-rain-toggle',
 	'rain-field-toggle',
+	'clouds-toggle',
 	'flow-toggle',
 	'wind-toggle',
-	'tide-toggle',
+	'beaches-toggle',
 	'relief-toggle',
 	'contours-toggle',
 	'photo-toggle',
 	'details-toggle'
 ];
 
-test('the rail of the home map stands beside it, and each family opens its layers over the map', async ({
+function boxesOverlap(
+	a: { x: number; y: number; width: number; height: number },
+	b: { x: number; y: number; width: number; height: number }
+): boolean {
+	return !(
+		a.x + a.width <= b.x + 1 ||
+		b.x + b.width <= a.x + 1 ||
+		a.y + a.height <= b.y + 1 ||
+		b.y + b.height <= a.y + 1
+	);
+}
+
+test('the app-first home map fills the viewport without top chrome or fixed rail, and opens layers in #home-layers', async ({
 	page
 }) => {
 	const errors = collectErrors(page);
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
-	const rail = layerRail(page);
-	// The weather of the towns, the relief and the details of the IGN are on at first: their families say so.
-	// "Here", the sea, the sky and travel act on the side panel; the others open their layers over the map.
-	await expect(rail.getByRole('button')).toHaveText([
-		'Ici',
-		'Alertes',
-		'Météo1(1 couche affichée)',
-		'Mer',
-		'Ciel',
-		'Voyager',
-		'Trajet',
-		/^Carte/
-	]);
-	await expect(rail.getByRole('link')).toHaveCount(0);
-	await expect(rail.getByRole('button', { name: /^Carte/ })).toHaveAccessibleName(
-		'Carte (2 couches affichées)'
-	);
-	// The rail does not cover the map.
-	const r = (await rail.boundingBox())!;
-	const m = (await page.locator('.mapwrap').boundingBox())!;
-	expect(r.x + r.width <= m.x + 1 || r.y + r.height <= m.y + 1).toBe(true);
-	// Folded, no box of a layer is on the page.
-	for (const id of TOGGLES) await expect(page.getByTestId(id)).toHaveCount(0);
 
-	// The alerts: what the map shows, each kind can be hidden, and the fires seen by satellite.
-	const alerts = rail.getByRole('button', { name: /^Alertes/ });
+	// Zero legacy header, notice, briefing, or fixed 76px MapRail on `/`.
+	await expect(page.locator('header.top')).toHaveCount(0);
+	await expect(page.locator('.notice')).toHaveCount(0);
+	await expect(page.locator('section.briefing')).toHaveCount(0);
+	await expect(layerRail(page)).toHaveCount(0);
+
+	// The map fills 100dvh of the viewport.
+	const viewport = page.viewportSize()!;
+	const mapBox = (await page.locator('.mapwrap').boundingBox())!;
+	expect(mapBox.height).toBeGreaterThanOrEqual(viewport.height - 1);
+	expect(mapBox.width).toBeGreaterThanOrEqual(viewport.width - 1);
+
+	// Folded, no layer toggle is in the DOM; the Calques button reflects the 3 active default layers (towns, relief, details).
+	for (const id of TOGGLES) await expect(page.getByTestId(id)).toHaveCount(0);
+	const layersBtn = page.getByTestId('layers-toggle');
+	await expect(layersBtn).toHaveAttribute('aria-expanded', 'false');
+	await expect(layersBtn.locator('.badge')).toHaveText('3');
+
+	// Open #home-layers and test Alertes, Météo, Mer, and Carte groups.
 	await openLayers(page, 'Alertes');
-	await expect(alerts).toHaveAttribute('aria-expanded', 'true');
+	await expect(layersBtn).toHaveAttribute('aria-expanded', 'true');
 	const panel = page.locator('#home-layers');
+	await expect(panel).toBeVisible();
 	await expect(panel.getByRole('heading', { name: 'Alertes' })).toBeVisible();
 	const kind = panel.getByRole('group', { name: 'Ce que montre la carte' }).getByRole('button').first();
 	await expect(kind).toHaveAttribute('aria-pressed', 'true');
@@ -71,60 +89,60 @@ test('the rail of the home map stands beside it, and each family opens its layer
 	await expect(kind).toHaveAttribute('aria-pressed', 'false');
 	await kind.click();
 	await expect(kind).toHaveAttribute('aria-pressed', 'true');
-	await expect(alerts.locator('.count')).toHaveCount(0);
 	await page.getByTestId('fires-toggle').check();
-	// The rail says how many layers of the family are shown.
-	await expect(alerts.locator('.count')).toHaveText('1');
-	await expect(alerts).toHaveAccessibleName('Alertes (1 couche affichée)');
+	await expect(layersBtn.locator('.badge')).toHaveText('4');
 	await page.getByTestId('fires-toggle').uncheck();
-	await closeLayers(page);
-	await expect(panel).toHaveCount(0);
+	await expect(layersBtn.locator('.badge')).toHaveText('3');
 
 	await openLayers(page, 'Météo');
 	await expect(panel.getByRole('heading', { name: 'Météo' })).toBeVisible();
 	await expect(page.getByTestId('towns-toggle')).toBeChecked();
-
-	// The rain and the wind are in the weather family, under their own headings.
-	await expect(panel.getByRole('heading', { name: 'Pluie' })).toBeVisible();
-	await expect(panel.getByRole('heading', { name: 'Vent' })).toBeVisible();
 	for (const id of [
 		'radar-toggle',
 		'observed-rain-toggle',
 		'rain-field-toggle',
+		'clouds-toggle',
 		'flow-toggle',
-		'wind-toggle'
-	])
+		'wind-toggle',
+		'beaches-toggle'
+	]) {
 		await expect(page.getByTestId(id)).toBeAttached();
-	// One family at a time; its own button folds it again. The sea takes the side panel, with the tide and the sea page.
-	const seaButton = rail.getByRole('button', { name: 'Mer' });
-	await seaButton.click();
-	await expect(seaButton).toHaveAttribute('aria-pressed', 'true');
-	await expect(rail.getByRole('button', { name: /^Météo/ })).toHaveAttribute('aria-expanded', 'false');
+	}
+
+	await openLayers(page, 'Carte');
+	for (const id of ['relief-toggle', 'contours-toggle', 'photo-toggle', 'details-toggle']) {
+		await expect(page.getByTestId(id)).toBeAttached();
+	}
+	await expect(panel.getByRole('heading', { name: 'Vues' })).toBeVisible();
+
+	// Modes: Mer opens SeaPanel inside the contextual drawer with tide-toggle and link to /sea.
+	const modes = panel.getByRole('group', { name: 'Modes' });
+	await expect(modes.getByRole('button')).toHaveText(['Ici', 'Mer', 'Ciel', 'Voyager', 'Trajet']);
+	const seaModeBtn = modes.getByRole('button', { name: 'Mer' });
+	await seaModeBtn.click();
+	await expect(seaModeBtn).toHaveAttribute('aria-pressed', 'true');
+	await closeLayers(page);
 	await expect(panel).toHaveCount(0);
+
 	const sea = page.locator('section.sea');
 	await expect(sea.getByRole('heading', { level: 2, name: 'Aller à l’eau ?' })).toBeVisible();
 	await expect(page.getByTestId('tide-toggle')).toBeVisible();
 	await expect(sea.getByRole('link', { name: /page Mer/ })).toHaveAttribute('href', '/sea');
-	await seaButton.click();
-	await expect(seaButton).toHaveAttribute('aria-pressed', 'false');
-	await expect(sea).toHaveCount(0);
-	await openLayers(page, 'Carte');
-	for (const id of ['relief-toggle', 'contours-toggle', 'photo-toggle', 'details-toggle'])
-		await expect(page.getByTestId(id)).toBeVisible();
-	await rail.getByRole('button', { name: /^Carte/ }).click();
-	await expect(panel).toHaveCount(0);
 
+	// Toggle Mer off again from #home-layers.
+	await layersBtn.click();
+	await panel.getByRole('group', { name: 'Modes' }).getByRole('button', { name: 'Mer' }).click();
+	await closeLayers(page);
+	await expect(sea).toHaveCount(0);
+
+	// English check.
 	await page.goto('/?lang=en');
-	await expect(layerRail(page).getByRole('button')).toHaveText([
-		'Here',
-		'Alerts',
-		/^Weather1/,
-		'Sea',
-		'Sky',
-		'Travel',
-		'Route',
-		/^Map/
-	]);
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByTestId('layers-toggle')).toContainText('Layers');
+	await page.getByTestId('layers-toggle').click();
+	await expect(
+		page.locator('#home-layers').getByRole('group', { name: 'Modes' }).getByRole('button')
+	).toHaveText(['Here', 'Sea', 'Sky', 'Travel', 'Route']);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
@@ -136,6 +154,7 @@ test('the bar of every forecast of the place: finer near now, the moment of the 
 	// steps of 5 and 15 minutes that Météo-France's models give in France.
 	await page.goto('/#46.16,-1.15,50');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await expandTimeline(page);
 	const loupe = page.getByTestId('time-loupe');
 	if (info.project.name === 'mobile') {
 		// Folded at first on a phone, where it would hide the map.
@@ -162,6 +181,7 @@ test('the bar of every forecast of the place: finer near now, the moment of the 
 	await expect(strip).toHaveCount(0);
 	await page.reload();
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await expandTimeline(page);
 	await expect(loupe.getByRole('button', { name: 'Déplier les prévisions' })).toBeVisible({
 		timeout: 15_000
 	});
@@ -175,16 +195,15 @@ test('"here" puts the map on a place of the address, its cards in short beside i
 	const errors = collectErrors(page);
 	await page.goto('/#42.306,9.15,50');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
-	const here = layerRail(page).getByRole('button', { name: 'Ici' });
-	await expect(here).toHaveAttribute('aria-pressed', 'true');
-	// The side panel holds the place: what counts there, the cards of "near me" in short, and the way to all of them.
+	const hereBtn = page.getByTestId('gps-here-btn');
+	await expect(hereBtn).toHaveAttribute('aria-pressed', 'true');
+
+	// The contextual drawer opens automatically for `#lat,lon,km` and holds HerePanel.
 	const panel = page.locator('section.here');
 	await expect(panel.getByText('Autour de moi')).toBeVisible();
 	await expect(panel.locator('.said')).not.toBeEmpty();
 	await expect(panel.locator('.near-card').first()).toBeVisible();
 	await expect(panel.getByRole('heading', { name: 'Vigilances officielles' })).toBeVisible();
-	// The weather drawn as a dashboard: the temperature in large, a tile for the wind and the air; its subjects no longer have a
-	// card of their own. The recorded days are in the past by now, so the row of the next days is rightly left out.
 	const board = panel.getByTestId('here-board');
 	await expect(board.locator('.hero .t')).toHaveText(/^-?\d+°$/, { timeout: 15_000 });
 	await expect(board.getByRole('heading', { name: 'Vent' })).toBeVisible();
@@ -197,60 +216,63 @@ test('"here" puts the map on a place of the address, its cards in short beside i
 		'href',
 		'/near#42.306,9.15,50'
 	);
-	// The list of the world is not there while the place is.
-	await expect(page.getByRole('heading', { level: 2, name: 'Le point' })).toHaveCount(0);
-	// The map went to the place.
 	await expect.poll(async () => page.evaluate(() => location.hash)).toBe('#42.306,9.15,50');
 
-	// The same button goes back to the world, and the address forgets the place.
-	await here.click();
-	await expect(here).toHaveAttribute('aria-pressed', 'false');
-	await expect(page.getByRole('heading', { level: 2, name: 'Le point' })).toBeVisible();
+	// Leaving Here clears the selection and hash.
+	await hereBtn.click();
+	await expect(hereBtn).toHaveAttribute('aria-pressed', 'false');
+	await expect(panel).toHaveCount(0);
 	await expect.poll(async () => page.evaluate(() => location.hash)).toBe('');
-	// And comes back to the place, kept in the page.
-	await here.click();
+
+	// Re-entering Here mode via Calques restores the remembered place.
+	await openLayers(page, 'Ici');
 	await expect(panel.getByRole('heading', { name: 'Vigilances officielles' })).toBeVisible();
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
 test('the sea family says where to go in the side panel, pins the spots on the map, and opens the card of a spot over it', async ({
 	page
-}) => {
+}, info) => {
 	const errors = collectErrors(page);
 	const hossegor = 'soorts-hossegor-plage-sud-point-d-or';
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
-	await layerRail(page).getByRole('button', { name: 'Mer' }).click();
+	await openLayers(page, 'Mer');
 	const sea = page.locator('section.sea');
 	await expect(sea.locator('.said')).not.toBeEmpty();
-	// The activities as chips, the surf first; another is kept for the sea page too.
 	const chips = sea.getByRole('group', { name: 'Mon activité' }).getByRole('button');
 	await expect(chips).toHaveCount(4);
 	await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
 	await expect(sea.getByRole('heading', { name: 'Les meilleurs maintenant' })).toBeVisible();
 	await expect(sea.locator('.spots li').first()).toBeVisible();
-	// The board: how many spots are good out of all, the bar of the verdicts, then each card with its slot on the next 24 hours.
 	await expect(sea.locator('.board .count')).toContainText(/\d+ bons? sur \d+ spots/);
 	await expect(sea.locator('.board .vkey li').first()).toBeVisible();
 	const firstCard = sea.locator('.spots li').first();
 	await expect(firstCard.getByRole('img', { name: /24 prochaines heures/ })).toBeVisible();
 	await expect(firstCard.locator('.card')).toHaveClass(/\bv-(good|possible|poor|none)\b/);
 
-	// A pin opens the card of its spot over the map; Escape closes it.
-	await page.evaluate(() =>
-		(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
-			center: [-1.44, 43.66],
-			zoom: 11
-		})
+	// A pin opens the card of its spot over the map; on mobile, keep the pin in the upper part above the drawer so it is clickable,
+	// and verify the drawer hides automatically once SpotBubble opens so sheets never collide.
+	await page.evaluate(
+		(mobile) =>
+			(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
+				center: [-1.4448, mobile ? 43.65 : 43.66],
+				zoom: mobile ? 13 : 11
+			}),
+		info.project.name === 'mobile'
 	);
 	const pin = page.locator(`[data-testid="sea-pin"][data-spot="${hossegor}"]`);
 	await expect(pin).toBeVisible();
 	await pin.click();
 	const card = page.getByTestId('spot-bubble');
 	await expect(card).toBeVisible();
+	if (info.project.name === 'mobile') {
+		await expect(page.getByTestId('context-drawer')).toBeHidden();
+	}
 	await expect(card.getByRole('img', { name: /^Les 72 prochaines heures/ })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(card).toHaveCount(0);
+	await expect(page.getByTestId('context-drawer')).toBeVisible();
 
 	// Another activity: the chip is pressed, and the sea page reads it next time.
 	await chips.nth(1).click();
@@ -265,10 +287,8 @@ test('the sky family puts the NOAA oval on the map and the aurora tonight of the
 	const errors = collectErrors(page);
 	await page.goto('/#42.306,9.15,50');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
-	const sky = layerRail(page).getByRole('button', { name: 'Ciel' });
-	await sky.click();
-	await expect(sky).toHaveAttribute('aria-pressed', 'true');
-	await expect(layerRail(page).getByRole('button', { name: 'Ici' })).toHaveAttribute('aria-pressed', 'false');
+	await openLayers(page, 'Ciel');
+	await expect(page.getByTestId('gps-here-btn')).toHaveAttribute('aria-pressed', 'false');
 	const panel = page.locator('section.sky');
 	await expect(panel.getByText(/^Ciel · Ce soir d.ici/)).toBeVisible();
 	await expect(panel.getByRole('link', { name: /page Ciel/ })).toHaveAttribute('href', '/sky');
@@ -289,19 +309,26 @@ test('the sky family puts the NOAA oval on the map and the aurora tonight of the
 			})
 		)
 		.toBeGreaterThan(0);
-	// The same button leaves the sky; the oval goes with it.
-	await sky.click();
+
+	// Toggle Ciel off from #home-layers; the panel closes.
+	await page.getByTestId('layers-toggle').click();
+	await page
+		.locator('#home-layers')
+		.getByRole('group', { name: 'Modes' })
+		.getByRole('button', { name: 'Ciel' })
+		.click();
+	await closeLayers(page);
 	await expect(panel).toHaveCount(0);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
 test('the travel family colours the countries by one ministry, counts them, and a country opens its card over the map', async ({
 	page
-}) => {
+}, info) => {
 	const errors = collectErrors(page);
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
-	await layerRail(page).getByRole('button', { name: 'Voyager' }).click();
+	await openLayers(page, 'Voyager');
 	const panel = page.locator('section.trips');
 	await expect(panel.getByRole('heading', { level: 2, name: 'Partir à l’étranger' })).toBeVisible();
 	const ministries = panel.getByRole('radiogroup', { name: 'Carte des avis de :' }).getByRole('radio');
@@ -310,16 +337,18 @@ test('the travel family colours the countries by one ministry, counts them, and 
 	await ministries.nth(1).click();
 	await expect(ministries.nth(1)).toHaveAttribute('aria-checked', 'true');
 	await expect(panel.getByRole('link', { name: /page Voyager/ })).toHaveAttribute('href', '/travel');
+	const ministryCount = await ministries.count();
 
-	// A country touched on the map: its card, each ministry side by side, and its page.
+	// On a phone, fold the bottom contextual drawer so the centre of the map is uncovered before tapping Morocco.
+	if (info.project.name === 'mobile') {
+		await collapseDrawer(page);
+	}
 	await page.evaluate(() =>
 		(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
 			center: [-6.5, 31.5],
 			zoom: 3.5
 		})
 	);
-	// On a phone the map is under the panel: brought on screen first.
-	await page.locator('.mapwrap').scrollIntoViewIfNeeded();
 	await page.waitForTimeout(1500);
 	const box = (await page.locator('.mapwrap').boundingBox())!;
 	const [x, y] = await page.evaluate(() => {
@@ -331,12 +360,275 @@ test('the travel family colours the countries by one ministry, counts them, and 
 	await page.mouse.click(box.x + x, box.y + y);
 	const card = page.getByTestId('travel-card');
 	await expect(card.getByRole('heading', { name: 'Maroc' })).toBeVisible();
-	await expect(card.locator('.marks li')).toHaveCount(await ministries.count());
+	await expect(card.locator('.marks li')).toHaveCount(ministryCount);
 	await expect(card.getByRole('link', { name: 'Ouvrir la fiche du pays' })).toHaveAttribute(
 		'href',
 		'/travel/ma'
 	);
 	await page.keyboard.press('Escape');
 	await expect(card).toHaveCount(0);
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
+async function verifyLot1Acceptance(
+	page: import('@playwright/test').Page,
+	size: { name: 'desktop' | 'mobile'; width: number; height: number }
+) {
+	const errors = collectErrors(page);
+	await page.setViewportSize({ width: size.width, height: size.height });
+
+	for (const scheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme: scheme });
+		for (const lang of ['fr', 'en'] as const) {
+			await page.goto(`/?lang=${lang}`);
+			await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+
+			// 100dvh map & zero horizontal overflow.
+			const mapBox = (await page.locator('.mapwrap').boundingBox())!;
+			expect(mapBox.height).toBeGreaterThanOrEqual(size.height - 1);
+			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+
+			// Required floating islands visible, non-overlapping.
+			const searchPill = page.getByTestId('top-search-pill');
+			const actionsPill = page.getByTestId('top-actions-pill');
+			const drawer = page.getByTestId('context-drawer');
+			const drawerToggle = page.getByTestId('context-drawer-toggle');
+			const timeline = page.getByTestId('timeline-island');
+			const creditsBar = page.getByTestId('bottom-credits-bar');
+
+			await expect(searchPill).toBeVisible();
+			await expect(actionsPill).toBeVisible();
+			await expect(drawer).toBeVisible();
+			await expect(timeline).toBeVisible();
+			await expect(creditsBar).toBeVisible();
+
+			const searchBox = (await searchPill.boundingBox())!;
+			const actionsBox = (await actionsPill.boundingBox())!;
+			const timelineBox = (await timeline.boundingBox())!;
+			const creditsBox = (await creditsBar.boundingBox())!;
+			expect(boxesOverlap(searchBox, actionsBox)).toBe(false);
+			expect(timelineBox.y + timelineBox.height).toBeLessThanOrEqual(creditsBox.y + 1);
+
+			if (size.name === 'desktop') {
+				await expect(drawerToggle).toHaveAttribute('aria-expanded', 'true');
+				const drawerBox = (await drawer.boundingBox())!;
+				expect(drawerBox.width).toBeGreaterThanOrEqual(310);
+				expect(drawerBox.width).toBeLessThanOrEqual(330);
+				await expect(page.getByTestId('timeline-toggle')).toHaveAttribute('aria-expanded', 'true');
+			} else {
+				await expect(drawerToggle).toHaveAttribute('aria-expanded', 'false');
+				await expect(page.getByTestId('timeline-toggle')).toHaveAttribute('aria-expanded', 'false');
+			}
+
+			// Theme token values ("Atlas Tactile Clair" vs Dark).
+			const islandTokens = await page.evaluate(() => {
+				const cs = getComputedStyle(document.documentElement);
+				return {
+					bg: cs.getPropertyValue('--island-bg').trim(),
+					ink: cs.getPropertyValue('--island-ink').trim()
+				};
+			});
+			if (scheme === 'light') {
+				expect(islandTokens.ink).toBe('#1f2421');
+			} else {
+				expect(islandTokens.ink).toBe('#e8eef2');
+			}
+		}
+	}
+
+	// Verify Sources modal & More menu on current viewport in French.
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.goto('/?lang=fr');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+
+	await openSources(page);
+	const sources = page.getByTestId('sources-popover');
+	await expect(sources).toContainText(
+		'Vigie ne remplace pas les alertes officielles : suivez les consignes de vos autorités.'
+	);
+	await expect(sources).toContainText('OpenFreeMap');
+	await expect(sources.locator('a[href="/sources"]')).toBeVisible();
+	await closeSources(page);
+
+	await page.getByTestId('more-menu-toggle').click();
+	const menu = page.getByTestId('more-menu');
+	await expect(menu).toBeVisible();
+	for (const href of ['/countries', '/sources', '/about', '/sea', '/sky', '/travel', '/near']) {
+		await expect(menu.locator(`a[href="${href}"]`)).toBeVisible();
+	}
+	await page.getByTestId('install-pwa-btn').click();
+	const installModal = page.getByTestId('install-pwa-modal');
+	await expect(installModal).toBeVisible();
+	await installModal.getByRole('button', { name: 'Fermer' }).click();
+	await expect(installModal).toHaveCount(0);
+
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+}
+
+test('Lot 1 acceptance: desktop geometry, zero overlap/overflow, light/dark themes, FR/EN, sources & overflow menu', async ({
+	page
+}) => {
+	test.slow();
+	await verifyLot1Acceptance(page, { name: 'desktop', width: 1280, height: 800 });
+});
+
+test('Lot 1 acceptance: mobile geometry, zero overlap/overflow, light/dark themes, FR/EN, sources & overflow menu', async ({
+	page
+}) => {
+	test.slow();
+	await verifyLot1Acceptance(page, { name: 'mobile', width: 375, height: 812 });
+});
+
+test('Lot 1 acceptance: independent panel collapse, pure-map Zen snapshot/restore, and keyboard shortcuts', async ({
+	page
+}, info) => {
+	test.skip(info.project.name !== 'desktop', 'desktop layout starts with drawer and timeline open');
+	const errors = collectErrors(page);
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+
+	const drawerToggle = page.getByTestId('context-drawer-toggle');
+	const timelineToggle = page.getByTestId('timeline-toggle');
+	const layersToggle = page.getByTestId('layers-toggle');
+	const pureToggle = page.getByTestId('pure-map-toggle');
+
+	// Independent collapse & re-open of each panel.
+	await expect(drawerToggle).toHaveAttribute('aria-expanded', 'true');
+	await drawerToggle.click();
+	await expect(drawerToggle).toHaveAttribute('aria-expanded', 'false');
+	await expect(page.locator('#home-context-body')).toHaveCount(0);
+	await drawerToggle.click();
+	await expect(drawerToggle).toHaveAttribute('aria-expanded', 'true');
+	await expect(page.locator('#home-context-body')).toBeVisible();
+
+	// Mixed state before Pure Map: drawer=true, timeline=false, layers=true.
+	await timelineToggle.click();
+	await expect(timelineToggle).toHaveAttribute('aria-expanded', 'false');
+	await expect(page.getByTestId('map-ruler')).toHaveCount(0);
+	await layersToggle.click();
+	await expect(page.getByTestId('layers-drawer')).toBeVisible();
+
+	// Enter Carte pure: hides all floating islands except restore pill.
+	await pureToggle.click();
+	await expect(pureToggle).toHaveAttribute('aria-pressed', 'true');
+	await expect(pureToggle).toContainText('Quitter Carte pure');
+	await expect(page.getByTestId('top-search-pill')).toHaveCount(0);
+	await expect(page.getByTestId('context-drawer')).toHaveCount(0);
+	await expect(page.getByTestId('timeline-island')).toHaveCount(0);
+	await expect(page.getByTestId('bottom-credits-bar')).toHaveCount(0);
+	await expect(page.getByTestId('layers-drawer')).toHaveCount(0);
+
+	// Exit Carte pure: restores exact prior state (drawer=open, timeline=collapsed, layers=open).
+	await pureToggle.click();
+	await expect(pureToggle).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.getByTestId('top-search-pill')).toBeVisible();
+	await expect(page.getByTestId('context-drawer')).toBeVisible();
+	await expect(drawerToggle).toHaveAttribute('aria-expanded', 'true');
+	await expect(timelineToggle).toHaveAttribute('aria-expanded', 'false');
+	await expect(page.getByTestId('map-ruler')).toHaveCount(0);
+	await expect(page.getByTestId('layers-drawer')).toBeVisible();
+
+	// Keyboard shortcuts: Escape closes layers -> more-menu -> sources -> install -> pureMap; F toggles pureMap; / focuses search.
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('layers-drawer')).toHaveCount(0);
+
+	await page.getByTestId('more-menu-toggle').click();
+	await expect(page.getByTestId('more-menu')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('more-menu')).toHaveCount(0);
+
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('sources-popover')).toHaveCount(0);
+
+	await page.getByTestId('more-menu-toggle').click();
+	await page.getByTestId('install-pwa-btn').click();
+	await expect(page.getByTestId('install-pwa-modal')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('install-pwa-modal')).toHaveCount(0);
+
+	await page.keyboard.press('f');
+	await expect(pureToggle).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('Escape');
+	await expect(pureToggle).toHaveAttribute('aria-pressed', 'false');
+
+	await page.keyboard.press('/');
+	await expect(page.locator('#place-search')).toBeFocused();
+
+	// View jump helper works from Calques -> Vues.
+	await jumpView(page, 'France');
+	await expect(page.getByTestId('radar-card')).toBeVisible({ timeout: 15_000 });
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
+test('manifest.webmanifest exposes PWA standalone and window-controls-overlay display_override', async ({
+	request
+}) => {
+	const res = await request.get('/manifest.webmanifest');
+	expect(res.status()).toBe(200);
+	const manifest = await res.json();
+	expect(manifest.display).toBe('standalone');
+	expect(manifest.display_override).toEqual(['window-controls-overlay', 'standalone']);
+});
+
+test('Lot 1 regression: top pills never overlap at 320px/720px and PlaceSearch dropdown is unclipped on 375px mobile', async ({
+	page
+}) => {
+	const errors = collectErrors(page);
+	for (const size of [
+		{ width: 320, height: 640 },
+		{ width: 720, height: 800 }
+	]) {
+		await page.setViewportSize(size);
+		await page.goto('/');
+		await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+		const searchBox = (await page.getByTestId('top-search-pill').boundingBox())!;
+		const actionsBox = (await page.getByTestId('top-actions-pill').boundingBox())!;
+		expect(boxesOverlap(searchBox, actionsBox)).toBe(false);
+		expect(searchBox.x).toBeGreaterThanOrEqual(0);
+		expect(searchBox.x + searchBox.width).toBeLessThanOrEqual(size.width);
+		expect(actionsBox.x).toBeGreaterThanOrEqual(0);
+		expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(size.width);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+	}
+
+	await page.setViewportSize({ width: 375, height: 812 });
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await page.locator('#place-search').fill('Corte');
+	const dropdown = page.locator('.lookup .results');
+	await expect(dropdown).toBeVisible();
+	const dropBox = (await dropdown.boundingBox())!;
+	expect(dropBox.x).toBeGreaterThanOrEqual(0);
+	expect(dropBox.x + dropBox.width).toBeLessThanOrEqual(375);
+	await dropdown.getByRole('button', { name: /Corte/ }).first().click();
+	await expect(page.getByTestId('gps-here-btn')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('section.here h2')).toContainText('Corte');
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
+test('Lot 1 regression: Escape in Carte pure with an active selection exits Carte pure in 1 keypress without clearing selection', async ({
+	page
+}, info) => {
+	test.skip(info.project.name !== 'desktop', 'desktop opens contextual drawer by default');
+	const errors = collectErrors(page);
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+
+	const marker = page.locator('.vigie-marker').first();
+	await expect(marker).toBeAttached({ timeout: 15_000 });
+	await marker.dispatchEvent('click');
+	await expect(page.getByTestId('drawer-selection')).toBeVisible();
+
+	const pureToggle = page.getByTestId('pure-map-toggle');
+	await page.keyboard.press('f');
+	await expect(pureToggle).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByTestId('drawer-selection')).toHaveCount(0);
+
+	// Single Escape exits Carte pure without clearing the underlying active selection.
+	await page.keyboard.press('Escape');
+	await expect(pureToggle).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.getByTestId('drawer-selection')).toBeVisible();
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeLayers, openLayers } from './layers';
+import { closeLayers, collapseDrawer, jumpView, openLayers } from './layers';
 
 // The measured wind on the map (`GET /v1/stations/wind` of the API, e2e/fixtures/stations-wind.json: the 687 stations of
 // metropolitan France recorded on 2026-11-21 at 23:12, Paris time; plus the offshore buoys of e2e/fixtures/sea-buoys.json).
@@ -29,15 +29,13 @@ test('the wind is off at first, then badges over France, strongest kept, with a 
 }) => {
 	const errors = collectErrors(page);
 	await open(page);
+	await jumpView(page, 'France');
 	await openLayers(page, 'Vent');
 	await expect(toggle(page)).not.toBeChecked();
 	await expect(card(page)).toHaveCount(0);
 	await expect(badges(page)).toHaveCount(0);
 
-	await page.getByRole('button', { name: 'France', exact: true }).click();
 	await toggle(page).check();
-	// The card of the wind holds the top left, where the layers of the family open: it is there once they are folded.
-	await expect(card(page)).toHaveCount(0);
 	await closeLayers(page);
 	await expect(card(page)).toBeVisible();
 	await expect(card(page)).toContainText(`Vent mesuré · ${at}`, { timeout: 15_000 });
@@ -54,6 +52,7 @@ test('the wind is off at first, then badges over France, strongest kept, with a 
 	// A buoy is a square.
 	await expect(page.locator('[data-testid="wind-badge"] svg rect').first()).toBeAttached();
 
+	await collapseDrawer(page);
 	await ouessant.click();
 	const popup = page.locator('.vigie-wind-popup');
 	await expect(popup).toContainText('Ouessant-Stiff');
@@ -65,7 +64,7 @@ test('the wind is off at first, then badges over France, strongest kept, with a 
 
 test('knots and "on" are kept for the next visit; the card turns the wind off', async ({ page }) => {
 	await open(page);
-	await page.getByRole('button', { name: 'France', exact: true }).click();
+	await jumpView(page, 'France');
 	await openLayers(page, 'Vent');
 	await toggle(page).check();
 	await closeLayers(page);
@@ -91,8 +90,9 @@ test('knots and "on" are kept for the next visit; the card turns the wind off', 
 // 2026-11-22: past zoom 6 the badges grow and are drawn again; the class written over took MapLibre's off them, and
 // they left their station as the map moved. Every badge stays a placed marker, zoomed in and in knots.
 test('badges stay on their station when the map zooms in and the unit changes', async ({ page }) => {
+	test.slow();
 	await open(page);
-	await page.getByRole('button', { name: 'France', exact: true }).click();
+	await jumpView(page, 'France');
 	await openLayers(page, 'Vent');
 	await toggle(page).check();
 	await closeLayers(page);

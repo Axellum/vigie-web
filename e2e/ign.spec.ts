@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { IGN_TERRITORIES } from '../src/lib/ign';
-import { openLayers } from './layers';
+import { closeLayers, closeSources, openLayers, openSources } from './layers';
 
 // The IGN's layers of France on the home map (src/lib/ign.ts), the "Carte" family: the relief (shading and LiDAR HD, on by
 // default; the contour lines when ticked), the aerial photo (when ticked) and the details of the BD TOPO (foreshores,
@@ -217,7 +217,10 @@ test('the aerial photo, when ticked, lies under the relief with the water of the
 	expect(place.index('photo-water-water')).toBeGreaterThan(place.index('photo-fr'));
 	expect(place.last).toBeLessThan(place.index('relief-shade-fr'));
 	expect(place.last).toBeLessThan(place.firstLine);
-	await expect(page.getByText('Photo © IGN').first()).toBeAttached();
+	await closeLayers(page);
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).toContainText('Photo © IGN');
+	await closeSources(page);
 	// The base map's buildings would hide the roofs: hidden while the photo is on.
 	const shown = await buildings(page);
 	expect(shown.length).toBeGreaterThan(0);
@@ -246,7 +249,10 @@ test('the aerial photo, when ticked, lies under the relief with the water of the
 	await expect.poll(async () => (await placeOf(page, 'photo-')).ids).toContain('photo-fr');
 	await page.getByTestId('photo-toggle').uncheck();
 	await expect.poll(async () => (await placeOf(page, 'photo-')).ids).toEqual([]);
-	await expect(page.getByText('Photo © IGN')).toHaveCount(0);
+	await closeLayers(page);
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).not.toContainText('Photo © IGN');
+	await closeSources(page);
 	expect((await buildings(page)).every((b) => b.visibility !== 'none')).toBe(true);
 });
 
@@ -265,7 +271,9 @@ test('the foreshores, beaches and ski lifts are on at first and asked of the IGN
 	const labels = (await layers(page)).findIndex((l) => l.type === 'symbol' && !IGN_PREFIX.test(l.id));
 	expect(place.index('details-fr-beach')).toBeGreaterThan(labels);
 	expect(place.index('details-fr-lift-name')).toBeLessThan(place.index('zone-selected'));
-	await expect(page.getByText('BD TOPO © IGN').first()).toBeAttached();
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).toContainText('BD TOPO © IGN');
+	await closeSources(page);
 
 	// Zoom 12: the relief only.
 	await jumpTo(page, SAINT_MALO, 12);
@@ -285,7 +293,10 @@ test('the foreshores, beaches and ski lifts are on at first and asked of the IGN
 	await openLayers(page, 'Carte');
 	await page.getByTestId('details-toggle').uncheck();
 	await expect.poll(async () => (await placeOf(page, 'details-')).ids).toEqual([]);
-	await expect(page.getByText('BD TOPO © IGN')).toHaveCount(0);
+	await closeLayers(page);
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).not.toContainText('BD TOPO © IGN');
+	await closeSources(page);
 	await page.reload();
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
 	await openLayers(page, 'Carte');

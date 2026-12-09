@@ -1,7 +1,4 @@
 <script lang="ts">
-	import { creditText } from '#lib/credits.js';
-	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
-	import Time from '#lib/components/Time.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -11,18 +8,20 @@
 	import AlertRow from '#lib/components/AlertRow.svelte';
 	import FireDetails from '#lib/components/FireDetails.svelte';
 	import TideSection from '#lib/components/TideSection.svelte';
-	import FlowScale from '#lib/components/FlowScale.svelte';
 	import LayerRow from '#lib/components/LayerRow.svelte';
-	import LayersPanel from '#lib/components/LayersPanel.svelte';
-	import MapRail, { type RailFamily } from '#lib/components/MapRail.svelte';
-	import TimeRuler from '#lib/components/TimeRuler.svelte';
 	import TimeLoupe from '#lib/components/TimeLoupe.svelte';
 	import TownCard from '#lib/components/TownCard.svelte';
 	import TownTip from '#lib/components/TownTip.svelte';
 	import RadarCard from '#lib/components/RadarCard.svelte';
-	import RainScale from '#lib/components/RainScale.svelte';
-	import CloudLegend from '#lib/components/CloudLegend.svelte';
 	import WindCard from '#lib/components/WindCard.svelte';
+	import HomeTopSearchPill from '#lib/components/HomeTopSearchPill.svelte';
+	import HomeTopActionsPill, { type AlertBadgeCounts } from '#lib/components/HomeTopActionsPill.svelte';
+	import HomeLayersPopover, { type HomeModeKey } from '#lib/components/HomeLayersPopover.svelte';
+	import HomeContextDrawer from '#lib/components/HomeContextDrawer.svelte';
+	import HomeTimelineIsland from '#lib/components/HomeTimelineIsland.svelte';
+	import HomeSourcesModal from '#lib/components/HomeSourcesModal.svelte';
+	import HomeInstallModal from '#lib/components/HomeInstallModal.svelte';
+	import { HomeShellState } from '#lib/homeShell.svelte.js';
 	import { number } from '#lib/format.js';
 	import { TideLayer } from '#lib/tideLayer.svelte.js';
 	import { tideSourceText } from '#lib/tideSource.js';
@@ -41,9 +40,9 @@
 	import { CLOUD_FRAME_OPTIONS, CloudFieldLayer } from '#lib/cloudFieldLayer.svelte.js';
 	import { ObservedRainLayer } from '#lib/observedRainLayer.svelte.js';
 	import { formatObservedLatency } from '#lib/observedRain.js';
-	import { radarTime, rate } from '#lib/radar.js';
+	import { radarTime } from '#lib/radar.js';
 	import { WindLayer } from '#lib/windLayer.svelte.js';
-	import { nearestHour, WindFieldLayer } from '#lib/windFieldLayer.svelte.js';
+	import { WindFieldLayer } from '#lib/windFieldLayer.svelte.js';
 	import { windTime } from '#lib/wind.js';
 	import ForecastDetails from '#lib/components/ForecastDetails.svelte';
 	import HerePanel from '#lib/components/HerePanel.svelte';
@@ -83,16 +82,10 @@
 		folded,
 		foldedSummary,
 		isFiltered,
-		KINDS,
-		NO_FILTER,
 		parseFilter,
-		PERIODS,
-		PROFILE_FILTERS,
-		profileOf,
 		type EventFilter
 	} from '#lib/filters.js';
 	import { readFollowed, sameSpot, type AccountPlace, type FollowedPlace } from '#lib/followed.js';
-	import { PROFILES } from '#lib/profiles.js';
 	import {
 		countriesNear,
 		countryAt,
@@ -118,6 +111,7 @@
 		type Box
 	} from '#lib/geo.js';
 	import { countryName, t, tOr, translator, type Key } from '#lib/i18n.js';
+	import { pointCredits } from '#lib/credits.js';
 	import { byLevelThenTime, LEVELS } from '#lib/levels.js';
 	import { hazardHref, hazardRow, warningHref, warningRow, warningTitle, type Row } from '#lib/rows.js';
 	import type { FireTile, Hazard, HazardForecast, Level, WarningDetail, WarningsData } from '#lib/types.js';
@@ -148,6 +142,7 @@
 	let zoom = $state(0);
 	// The zoom that chooses a model's grid (rain and wind forecast): a phone's map, narrower, reaches AROME over France whole too.
 	let viewportWidth = $state(LEVEL_ZOOM_WIDTH);
+	let topBarHeight = $state(0);
 	const gridZoom = $derived(levelZoom(zoom, viewportWidth));
 	let world = $derived<WorldEvents | null>(data.events);
 	let worldStatus = $state<'ok' | 'loading' | 'failed'>('ok');
@@ -264,8 +259,28 @@
 		null
 	);
 	let mapView: MapView | undefined = $state();
-	let rail: HTMLElement | undefined = $state();
-	let frame: HTMLDivElement | undefined = $state();
+
+	const shell = new HomeShellState();
+	let timelineHeight = $state(0);
+
+	interface BeforeInstallPromptEvent extends Event {
+		prompt(): Promise<void>;
+		userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+	}
+	let deferredInstallPrompt = $state<BeforeInstallPromptEvent | null>(null);
+
+	async function promptInstall() {
+		const promptEvent = deferredInstallPrompt;
+		if (!promptEvent) return;
+		deferredInstallPrompt = null;
+		try {
+			await promptEvent.prompt();
+			await promptEvent.userChoice;
+		} catch {
+			// User dismissed or browser aborted.
+		}
+		shell.closeInstall();
+	}
 
 	// --- active fires (off until asked: a detection is not an alert) -------------------------------------
 	/** A tile of fires is asked again after this delay (the API reads the fires at most every hour). */
@@ -378,12 +393,6 @@
 		untrack(() => observedRain.sync());
 	});
 	$effect(() => pollWhileVisible(() => observedRain.sync(), 60_000));
-	const observedRainMarks = $derived.by(() => {
-		const classes = observedRain.data?.legend ?? [];
-		const n = classes.length;
-		const picks = [0, 2, 5, n - 1].filter((i, k, all) => i >= 0 && i < n && all.indexOf(i) === k);
-		return picks.map((i) => ({ i, text: rate(lang, classes[i].minMmH) }));
-	});
 	const observedRainMeta = $derived.by(() => ({
 		km: observedRain.data?.resolutionKm ?? null,
 		delay:
@@ -575,7 +584,7 @@
 		}
 		return best?.name ?? null;
 	});
-	function setHere(at: Place, name: string | null) {
+	function setHere(at: Place, name: string | null, openDrawer = true) {
 		herePlace = { lat: round3(at.lat), lon: round3(at.lon) };
 		hereName = name;
 		hereOn = true;
@@ -585,12 +594,11 @@
 		leaveRoute();
 		locate = 'idle';
 		selection = null;
-		layerFamily = null;
 		goto(`/${filterQuery(filter)}${placeHash(herePlace, HERE_KM)}`, { shallow: true, replace: true });
 		// The map may not be drawn yet (a place in the address): it goes to the place on its first move.
 		hereToShow = true;
 		showHere();
-		showRail();
+		if (openDrawer) showDrawerTop();
 	}
 	// The bar of every forecast of the place at the foot of the map (`TimeLoupe`), once its weather is read with its hours.
 	const loupeW = $derived(hereOn && hereState.w?.hourly?.some((h) => h.t > towns.now) ? hereState.w : null);
@@ -608,12 +616,14 @@
 	}
 	function locateMe() {
 		hereOn = true;
+		herePlace = null;
+		hereName = null;
 		leaveSea();
 		leaveSky();
 		leaveTravel();
 		leaveRoute();
 		selection = null;
-		layerFamily = null;
+		showDrawerTop();
 		if (!navigator.geolocation) {
 			locate = 'unsupported';
 			return;
@@ -647,7 +657,6 @@
 		leaveTravel();
 		leaveRoute();
 		selection = null;
-		layerFamily = null;
 		townPicked = null;
 		void sky.load();
 		if (!skyPlace && herePlace) {
@@ -655,7 +664,7 @@
 			skyName = hereName ?? hereTown;
 		}
 		mapView?.show(skyFrame(skyPlace), 5);
-		showRail();
+		showDrawerTop();
 	}
 	function skyAt(at: Place) {
 		skyPlace = { lat: round3(at.lat), lon: round3(at.lon) };
@@ -679,11 +688,10 @@
 		leaveSky();
 		leaveRoute();
 		selection = null;
-		layerFamily = null;
 		townPicked = null;
 		void trips.load();
 		mapView?.show([-130, -50, 150, 70], 2);
-		showRail();
+		showDrawerTop();
 	}
 	function leaveTravel() {
 		travelOn = false;
@@ -706,12 +714,11 @@
 		leaveSky();
 		leaveTravel();
 		selection = null;
-		layerFamily = null;
 		townPicked = null;
 		if (signedIn && route.savedRoutesMeta.status === 'idle') {
 			void route.loadSavedRoutes();
 		}
-		showRail();
+		showDrawerTop();
 	}
 	function leaveRoute() {
 		routeOn = false;
@@ -795,12 +802,11 @@
 		leaveTravel();
 		leaveRoute();
 		selection = null;
-		layerFamily = null;
 		townPicked = null;
 		void sea.load();
 		seaToShow = true;
 		showSea();
-		showRail();
+		showDrawerTop();
 	}
 	function showSea() {
 		if (!seaToShow || !seaOn || !sea.frame || !mapView?.made()) return;
@@ -840,103 +846,78 @@
 		else if (herePlace) setHere(herePlace, hereName);
 		else locateMe();
 	}
+	function handleTopHere() {
+		if (hereOn) leaveHere();
+		else locateMe();
+	}
+	function pickMode(mode: HomeModeKey) {
+		if (mode === 'here') pickHere();
+		else if (mode === 'sea') pickSea();
+		else if (mode === 'sky') pickSky();
+		else if (mode === 'travel') pickTravel();
+		else pickRoute();
+	}
+	function resetToWorld() {
+		if (hereOn) leaveHere();
+		leaveSea();
+		leaveSky();
+		leaveTravel();
+		leaveRoute();
+		selection = null;
+		townPicked = null;
+		mapView?.show(VIEWS[0].box, 2);
+	}
 	onMount(() => {
 		const at = parsePlace(location.hash);
-		if (at) setHere(at, readFollowed().find((f) => sameSpot(f, at))?.name ?? null);
+		if (at) setHere(at, readFollowed().find((f) => sameSpot(f, at))?.name ?? null, false);
+		shell.hydrate({
+			innerWidth: window.innerWidth,
+			forceDrawerOpen: Boolean(at || isFiltered(filter) || selection || seaOn || skyOn || travelOn || routeOn)
+		});
+		const onBeforeInstall = (e: Event) => {
+			e.preventDefault();
+			deferredInstallPrompt = e as BeforeInstallPromptEvent;
+		};
+		const onAppInstalled = () => {
+			deferredInstallPrompt = null;
+			shell.closeInstall();
+		};
+		window.addEventListener('beforeinstallprompt', onBeforeInstall);
+		window.addEventListener('appinstalled', onAppInstalled);
+		return () => {
+			window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+			window.removeEventListener('appinstalled', onAppInstalled);
+		};
 	});
 
-	// --- the frame of the map: the families on its rail; those of layers open their choices over the map (as on the sea map) --
-	// "Here" and the sea change the side panel; the sky and travel are still pages of their own.
-	type MapFamily = 'alerts' | 'weather' | 'map';
-	let layerFamily = $state<MapFamily | null>(null);
-	// The badges of the rain layers (forecast, satellite estimate) say what is drawn. Over a phone's map they hid the beaches'
-	// pins of its top left (seen at 375 px on 2026-11-30): there they stand between the map and the ruler of time, one line each,
-	// and the map gives up their height (the ruler stays where it was).
-	const badgesUnderRuler = $derived(rulerShown && viewportWidth <= 520);
+	// --- App-First floating islands state & dynamic offsets --------------------------------------------------
+	const timelineVisible = $derived(!shell.pureMap && rulerShown);
+	const mapFootCss = $derived(
+		shell.pureMap
+			? '0px'
+			: timelineVisible && timelineHeight > 0
+				? `calc(${timelineHeight}px + 28px + env(safe-area-inset-bottom, 0px))`
+				: 'calc(28px + env(safe-area-inset-bottom, 0px))'
+	);
 	const rainBadgesShown = $derived(
-		!layerFamily &&
-			!wind.on &&
+		!shell.pureMap &&
+			!shell.layersOpen &&
 			((observedRain.on && !!observedRain.activeFrame) || (rainField.on && !!rainField.active))
 	);
-	// How many layers of a family are shown; the warnings and the hazards are always there, the fires are counted.
-	const layerCount = (f: MapFamily): number =>
-		f === 'alerts'
-			? Number(showFires)
-			: f === 'weather'
-				? Number(towns.on) +
-					Number(beachesOn) +
-					Number(radar.open && radar.covered) +
-					Number(observedRain.on) +
-					Number(rainField.on) +
-					Number(flow.on) +
-					Number(wind.on) +
-					Number(clouds.on)
-				: ign.count;
-	const layerFamilyOf = (f: MapFamily): RailFamily => ({
-		id: f,
-		icon: f,
-		label: tr(`frame.family.${f}` as Key),
-		count: layerCount(f),
-		countSaid: tr(layerCount(f) > 1 ? 'frame.countMany' : 'frame.count', { count: layerCount(f) }),
-		on: f === 'alerts' || layerCount(f) > 0
-	});
-	const railFamilies = $derived<RailFamily[]>([
-		{
-			id: 'here',
-			icon: 'here',
-			label: tr('frame.family.here'),
-			count: 0,
-			countSaid: '',
-			on: hereOn,
-			current: hereOn,
-			onpick: pickHere
-		},
-		layerFamilyOf('alerts'),
-		layerFamilyOf('weather'),
-		{
-			id: 'sea',
-			icon: 'tide',
-			label: tr('frame.family.sea'),
-			count: Number(tides.on) + Number(sargassum.on),
-			countSaid: tr(Number(tides.on) + Number(sargassum.on) > 1 ? 'frame.countMany' : 'frame.count', {
-				count: Number(tides.on) + Number(sargassum.on)
-			}),
-			on: seaOn || tides.on || sargassum.on,
-			current: seaOn,
-			onpick: pickSea
-		},
-		{
-			id: 'sky',
-			icon: 'sky',
-			label: tr('frame.family.sky'),
-			count: 0,
-			countSaid: '',
-			on: skyOn,
-			current: skyOn,
-			onpick: pickSky
-		},
-		{
-			id: 'travel',
-			icon: 'travel',
-			label: tr('frame.family.travel'),
-			count: 0,
-			countSaid: '',
-			on: travelOn,
-			current: travelOn,
-			onpick: pickTravel
-		},
-		{
-			id: 'route',
-			icon: 'route',
-			label: tr('frame.family.route'),
-			count: 0,
-			countSaid: '',
-			on: routeOn,
-			current: routeOn,
-			onpick: pickRoute
-		},
-		layerFamilyOf('map')
-	]);
+	const activeLayersCount = $derived(
+		Number(showFires) +
+			Number(towns.on) +
+			Number(beachesOn) +
+			Number(radar.open && radar.covered) +
+			Number(observedRain.on) +
+			Number(rainField.on) +
+			Number(flow.on) +
+			Number(wind.on) +
+			Number(clouds.on) +
+			Number(tides.on) +
+			Number(sargassum.on) +
+			ign.count
+	);
 
 	// --- warnings of the countries in view -------------------------------------------------------------
 	// The same list as long as the same countries are in view: a move of the map inside them starts nothing again.
@@ -1168,12 +1149,27 @@
 	});
 
 	// --- selection and detail ---------------------------------------------------------------------------
+	function showDrawerTop() {
+		shell.openDrawer();
+		void tick().then(() => document.getElementById('home-context-body')?.scrollTo({ top: 0 }));
+	}
+	async function openAlertsInDrawer() {
+		shell.openDrawer();
+		await tick();
+		const behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches
+			? 'auto'
+			: 'smooth';
+		document
+			.querySelector('[data-testid="drawer-viewport-alerts"]')
+			?.scrollIntoView({ block: 'start', behavior });
+	}
+
 	function onMapSelect(s: Selection) {
 		if (s.kind === 'route-stop') {
 			route.selectedSampleIndex = s.index;
 			const ws = route.displayedSamples[s.index];
 			if (ws) showRouteAtTime(ws.t);
-			showRail();
+			showDrawerTop();
 			return;
 		}
 		if (travelOn && s.kind === 'zone') {
@@ -1185,6 +1181,7 @@
 			void openSpot(s.id);
 			return;
 		}
+		townPicked = null;
 		if (s.kind === 'hazard') selection = { kind: 'hazard', id: s.id };
 		else if (s.kind === 'fire') selection = { ...s, cellDeg: fireLevelNow.cellDeg };
 		else if (s.kind === 'tide') selection = { kind: 'tide', lon: s.lon, lat: s.lat };
@@ -1193,10 +1190,11 @@
 			const inZone = countries.get(cc)?.data?.warnings.filter((w) => w.shape === key) ?? [];
 			selection = inZone.length === 1 ? { kind: 'warning', cc, id: inZone[0].id } : { kind: 'zone', cc, key };
 		}
-		showRail();
+		showDrawerTop();
 	}
 
 	function pick(row: Row) {
+		townPicked = null;
 		if (row.kind === 'hazard') {
 			selection = { kind: 'hazard', id: row.hazard.id };
 			mapView?.show([row.hazard.lon, row.hazard.lat]);
@@ -1207,15 +1205,7 @@
 				: undefined;
 			if (box) mapView?.show(box);
 		}
-		showRail();
-	}
-
-	function showRail() {
-		if (!rail) return;
-		// On a phone the families come to the top of the screen, the map under them and the sheet of the panel pulled half over
-		// the screen's foot, as when the page opens.
-		if (window.innerWidth < 900) (frame ?? rail).scrollIntoView({ behavior: 'smooth', block: 'start' });
-		else rail.scrollTop = 0;
+		showDrawerTop();
 	}
 
 	$effect(() => {
@@ -1319,6 +1309,161 @@
 		)
 	] as string[]);
 
+	const allCredits = $derived.by(() => {
+		const list: (string | null | undefined)[] = [...credits];
+		if (hereOn) {
+			if (hereState.w) list.push(...pointCredits(hereState.w));
+			if (hereState.tide.value?.attribution) list.push(hereState.tide.value.attribution);
+			if (hereState.skyCredit) list.push(hereState.skyCredit);
+			if (hereState.drought?.attribution) list.push(hereState.drought.attribution);
+			if (hereState.catnat?.attribution) list.push(hereState.catnat.attribution);
+			if (hereState.avalanches?.attribution) list.push(hereState.avalanches.attribution);
+			if (hereState.climate?.attribution) list.push(hereState.climate.attribution);
+			if (hereState.pollens?.attribution) list.push(hereState.pollens.attribution);
+			if (hereState.sargassum?.attribution) list.push(hereState.sargassum.attribution);
+			if (hereState.nearestMeasured?.attribution) list.push(hereState.nearestMeasured.attribution);
+			if (hereState.withSurf && hereState.surfNear.length && hereState.surfAll?.value?.attribution)
+				list.push(hereState.surfAll.value.attribution);
+		}
+		if (seaOn && sea.overview?.attribution) list.push(sea.overview.attribution);
+		if (skyOn) {
+			if (sky.aurora?.attribution) list.push(sky.aurora.attribution);
+			if (sky.oval?.attribution) list.push(sky.oval.attribution);
+		}
+		if (travelOn && trips.attribution) list.push(trips.attribution);
+		if (showFires && fireFirst?.attribution) list.push(fireFirst.attribution);
+		if (towns.on && towns.attribution) list.push(towns.attribution);
+		if (tides.on && tides.attribution) list.push(tides.attribution);
+		if (sargassum.attribution) list.push(sargassum.attribution);
+		if (observedRain.on && observedRain.data?.attribution) list.push(observedRain.data.attribution);
+		if (rainField.on && rainField.field?.attribution) list.push(rainField.field.attribution);
+		if (flow.on && flow.field?.attribution) list.push(flow.field.attribution);
+		if (wind.on && wind.data?.attribution) list.push(wind.data.attribution);
+		if (radar.open && radar.covered && radar.data?.attribution) list.push(radar.data.attribution);
+		if (radar.open && radar.covered && radar.nowcastAttribution) list.push(radar.nowcastAttribution);
+		if (ign.on) list.push(tr('relief.credit'));
+		if (ign.photo) list.push(tr('photo.credit'));
+		if (ign.details) list.push(tr('details.credit'));
+		if (routeOn && route.plan?.attribution) list.push(route.plan.attribution);
+		if (routeOn && route.weather) {
+			for (const c of route.weather.attributions) list.push(c);
+		}
+		return list;
+	});
+	const allDisclaimers = $derived(
+		[
+			...disclaimers,
+			hereOn && hereState.hasFireNear ? hazardsDisclaimer : null,
+			showFires ? fireFirst?.disclaimer : null
+		].filter(Boolean) as string[]
+	);
+	const missingSourcesText = $derived(
+		world?.missing.length
+			? tr('point.missing', {
+					sources: [
+						...new Set(
+							world.missing.map((m) =>
+								m.country ? `${m.source} (${countryName(lang, m.country)})` : m.source
+							)
+						)
+					].join(', ')
+				})
+			: null
+	);
+	const viewportAlertCounts = $derived.by((): AlertBadgeCounts => {
+		const counts: AlertBadgeCounts = { RED: 0, ORANGE: 0, YELLOW: 0 };
+		const countLevel = (l: Level | null) => {
+			if (l === 'RED') counts.RED++;
+			else if (l === 'ORANGE') counts.ORANGE++;
+			else if (l === 'YELLOW') counts.YELLOW++;
+		};
+		if (worldScale || !view) {
+			if (world) {
+				return {
+					RED: world.counts.RED,
+					ORANGE: world.counts.ORANGE,
+					YELLOW: world.counts.YELLOW
+				};
+			}
+			for (const h of hazards) countLevel(h.level);
+			return counts;
+		}
+		const loadedWarningCountries = new Set<string>();
+		for (const cc of visibleCountries) {
+			const state = countries.get(cc);
+			if (state?.status !== 'ok' || !state.data) continue;
+			loadedWarningCountries.add(cc);
+			for (const w of state.data.warnings) {
+				const box = w.shape ? state.boxes?.get(w.shape) : undefined;
+				if (!box || boxesOverlap(view, box)) countLevel(w.level);
+			}
+		}
+		if (world) {
+			for (const e of zoneEvents) {
+				if (e.kind === 'warnings' && e.country && loadedWarningCountries.has(e.country)) continue;
+				countLevel(e.level);
+			}
+		} else {
+			for (const h of hazards) {
+				if (pointInBox(view, h.lon, h.lat)) countLevel(h.level);
+			}
+		}
+		return counts;
+	});
+	const drawerModes = $derived<Record<HomeModeKey, boolean>>({
+		here: hereOn,
+		sea: seaOn,
+		sky: skyOn,
+		travel: travelOn,
+		route: routeOn
+	});
+	const hasDetailCard = $derived(
+		!shell.pureMap &&
+			Boolean(townPicked || (spotsOn && sea.chosen) || (travelOn && trips.picked) || selection)
+	);
+	function closeDetailCard() {
+		if (townPicked) townPicked = null;
+		else if (spotsOn && sea.chosen) closeSpot();
+		else if (travelOn && trips.picked) trips.picked = null;
+		else if (selection) selection = null;
+	}
+	function onWindowKeyDown(e: KeyboardEvent) {
+		const target = e.target as HTMLElement | null;
+		const isTyping =
+			target?.matches('input, textarea, select, [contenteditable="true"]') || target?.isContentEditable;
+		if (e.key === 'Escape') {
+			if (shell.handleEscape(hasDetailCard, closeDetailCard)) e.preventDefault();
+			return;
+		}
+		if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (e.key === 'f' || e.key === 'F') {
+			e.preventDefault();
+			shell.togglePureMap();
+			return;
+		}
+		if (e.key === ' ' && rulerShown) {
+			const active = document.activeElement as HTMLElement | null;
+			if (
+				active === document.body ||
+				active?.matches('.mapwrap canvas') ||
+				active?.classList.contains('app-viewport')
+			) {
+				e.preventDefault();
+				moment.toggle();
+			}
+			return;
+		}
+		if (
+			(e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+			rulerShown &&
+			(target === document.body || target?.matches('.mapwrap canvas'))
+		) {
+			e.preventDefault();
+			moment.pause();
+			moment.step(e.key === 'ArrowRight' ? 1 : -1);
+		}
+	}
+
 	onMount(() => {
 		if (!world) void loadWorld();
 		void loadPlaces();
@@ -1379,13 +1524,7 @@
 	{/if}
 {/snippet}
 
-<svelte:window
-	bind:innerWidth={viewportWidth}
-	onkeydown={(e) => {
-		if (e.key === 'Escape' && spotsOn && sea.chosen) closeSpot();
-		else if (e.key === 'Escape' && travelOn && trips.picked) trips.picked = null;
-	}}
-/>
+<svelte:window bind:innerWidth={viewportWidth} onkeydown={onWindowKeyDown} />
 
 <!-- What the site is, for search engines: a WebSite in schema.org terms. -->
 <svelte:head>
@@ -1455,950 +1594,646 @@
 	</li>
 {/snippet}
 
-<div class="app" class:route-active={routeOn}>
-	<section class="briefing" aria-labelledby="home-title">
-		<div class="brief-title">
-			<h1 id="home-title">{tr('home.localTitle')}</h1>
-			<p>{tr('home.localDescription')}</p>
-		</div>
-		<div class="lookup">
-			<PlaceSearch
+<div
+	class="app-viewport"
+	class:pure={shell.pureMap}
+	class:drawer-open={shell.drawerOpen}
+	class:top-wrapped={!shell.pureMap && topBarHeight > 56}
+	style:--map-foot={mapFootCss}
+	style:--top-bar-h={topBarHeight > 0 ? `${topBarHeight}px` : undefined}
+>
+	<h1 id="home-title" class="visually-hidden">{tr('home.localTitle')}</h1>
+	<div class="mapwrap" bind:this={mapwrap}>
+		<MapView
+			bind:this={mapView}
+			{lang}
+			hazards={mapHazards}
+			zones={travelOn ? trips.zones : zones}
+			zonesFrom={travelOn ? 0 : WARNINGS_MIN_ZOOM}
+			countries={tints}
+			aurora={skyOn ? (sky.oval?.features ?? null) : null}
+			selected={spotsOn && sea.chosen
+				? { kind: 'spot', id: sea.chosen }
+				: travelOn
+					? trips.picked
+						? { kind: 'zone', key: trips.picked }
+						: null
+					: mapSelected}
+			spots={spotsOn ? sea.dots : null}
+			pins={spotsOn ? sea.pins : null}
+			forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
+			{fires}
+			tides={tides.features}
+			sargassum={sargassum.pins(lang)}
+			radar={radar.onMap(tr(radar.creditKey))}
+			rainField={rainField.onMap(tr('rainField.credit'))}
+			{clouds}
+			observedRain={observedRain.onMap(tr('observedRain.credit'))}
+			relief={ign.reliefOnMap(tr('relief.credit'))}
+			photo={ign.photoOnMap(tr('photo.credit'))}
+			details={ign.detailsOnMap(tr('details.credit'), {
+				chairlift: tr('details.chairlift'),
+				gondola: tr('details.gondola'),
+				other: tr('details.lift')
+			})}
+			wind={wind.data ? { points: wind.data.points, unit: wind.unit } : null}
+			flow={flow.grids}
+			towns={quietTowns ? null : townPills}
+			ontowns={(list) => (towns.towns = list)}
+			ontownhover={onTownHover}
+			ontownpick={onTownPick}
+			place={hereOn ? hereState.mapPlace : null}
+			routeLine={routeOn ? route.routeLine : null}
+			routeStops={routeOn ? route.routeStops : null}
+			onpick={routeOn && route.pickWaypointIndex !== null
+				? (at) => route.pickWaypointOnMap(at)
+				: skyOn
+					? skyAt
+					: hereOn && !herePlace
+						? (at) => setHere(at, null)
+						: undefined}
+			globe
+			onselect={onMapSelect}
+			onmove={(v, z) => {
+				view = v;
+				zoom = z;
+				showHere();
+				showSea();
+			}}
+		/>
+
+		{#if !shell.pureMap}
+			<RadarCard {lang} {radar} />
+
+			{#if tintsShown && !shell.layersOpen}
+				<div class="tints-key" data-testid="country-tints-key">
+					<p class="eyebrow">{tr('map.tints.title')}</p>
+					<ul>
+						{#each ['RED', 'ORANGE', 'YELLOW'] as const as level (level)}
+							<li>
+								<span class="swatch" style:background="var(--sev-{level.toLowerCase()})"></span>{tr(
+									`level.${level}`
+								)}
+							</li>
+						{/each}
+						{#if tintsQuiet}<li><span class="swatch quiet"></span>{tr('card.nothing')}</li>{/if}
+						{#if tintsNone}<li><span class="swatch none"></span>{tr('card.noSource')}</li>{/if}
+					</ul>
+				</div>
+			{/if}
+
+			{#if rainBadgesShown}
+				<div
+					class="map-badges"
+					class:above-radar={radar.shown && !(radar.ruled && radar.none)}
+					class:above-tints={tintsShown &&
+						!shell.layersOpen &&
+						!(radar.shown && !(radar.ruled && radar.none))}
+				>
+					{@render rainBadges()}
+				</div>
+			{/if}
+
+			{#if townHover && townHoverWeather}
+				<TownTip
+					{lang}
+					name={townHover.town.name}
+					weather={townHoverWeather}
+					now={towns.now}
+					{dark}
+					left={townHover.left}
+					top={townHover.top}
+					above={townHover.above}
+				/>
+			{/if}
+
+			{#if travelOn && trips.picked}
+				<TravelCard {lang} {trips} onclose={() => (trips.picked = null)} />
+			{/if}
+
+			{#if spotsOn && sea.chosenSpot}
+				<div class="bubble-slot" bind:this={bubbleBox}>
+					{#key sea.chosenSpot.id}
+						<SpotBubble
+							{lang}
+							spot={sea.chosenSpot}
+							surf={sea.chosenSurf}
+							activity={sea.active}
+							unit={sea.choice.unit}
+							onpick={(id) => sea.choose(id)}
+							onclose={closeSpot}
+						/>
+					{/key}
+				</div>
+			{/if}
+
+			{#if townPicked}
+				<TownCard
+					{lang}
+					name={townPicked.name}
+					lat={townPicked.lat}
+					lon={townPicked.lon}
+					{dark}
+					warnings={townWarnings}
+					onclose={() => (townPicked = null)}
+				/>
+			{/if}
+
+			<WindCard {lang} {wind} />
+		{/if}
+	</div>
+
+	<div class="ui-overlay">
+		<div class="home-top-bar" bind:clientHeight={topBarHeight}>
+			{#if !shell.pureMap}
+				<HomeTopSearchPill
+					{lang}
+					{hereOn}
+					locating={locate === 'busy'}
+					onreset={resetToWorld}
+					onpick={(p, label) => setHere(p, places.find((f) => sameSpot(f, p))?.name ?? label)}
+					onhere={handleTopHere}
+				/>
+			{/if}
+
+			<HomeTopActionsPill
 				{lang}
-				onpick={(p, label) => setHere(p, places.find((f) => sameSpot(f, p))?.name ?? label)}
+				pureMap={shell.pureMap}
+				layersOpen={shell.layersOpen}
+				moreMenuOpen={shell.moreMenuOpen}
+				{activeLayersCount}
+				alertCounts={viewportAlertCounts}
+				accounts={data.accounts}
+				{signedIn}
+				onopenalerts={() => void openAlertsInDrawer()}
+				ontogglelayers={() => shell.toggleLayers()}
+				ontogglemore={() => shell.toggleMoreMenu()}
+				onclosemore={() => shell.closeMoreMenu()}
+				ontogglepure={() => shell.togglePureMap()}
+				oninstall={() => shell.openInstall()}
 			/>
 		</div>
-		<button type="button" class="local-link" onclick={locateMe} disabled={locate === 'busy'}
-			>{locate === 'busy' ? tr('here.locating') : tr('nav.near')}</button
-		>
-	</section>
-	<aside class="rail" bind:this={rail} aria-label={tr('list.title')}>
-		{#if selection}
-			<section class="detail">
-				<button type="button" class="back" onclick={() => (selection = null)}>{tr('detail.back')}</button>
-				{#if selection.kind === 'hazard' && selectedHazard}
-					<div class="head">
-						<LevelPill {lang} level={selectedHazard.level} />
-						<h2>{selectedHazard.title}</h2>
-						<p class="muted">{tOr(lang, `cat1.${selectedHazard.category}`, selectedHazard.category)}</p>
-					</div>
-					<HazardFacts
-						{lang}
-						hazard={selectedHazard}
-						disclaimer={selectedHasFireNear ? hazardsDisclaimer : null}
-					/>
-					{#if selectedHazard.hasForecast}
-						{#if forecast?.status === 'ok' && forecast.value}
-							<ForecastDetails {lang} forecast={forecast.value} credited={selectedHazard.attribution} />
-						{:else if forecast?.status === 'error'}
-							<p class="muted">{tr('fc.failed')}</p>
-						{:else}
-							<p class="muted">{tr('fc.loading')}</p>
-						{/if}
-					{/if}
-					<a href={hazardHref(selectedHazard)}>{tr('detail.open')}</a>
-				{:else if selection.kind === 'fire'}
-					<FireDetails
-						{lang}
-						lon={selection.lon}
-						lat={selection.lat}
-						props={selection.props}
-						cellDeg={selection.cellDeg}
-						windowHours={fireFirst?.windowHours ?? null}
-					/>
-				{:else if selection.kind === 'tide'}
-					<!-- The dots are the model's tide; the curve of the point can be a national service's ($lib/tideSource). -->
-					<p class="eyebrow">
-						{tidePointCurve ? tideSourceText(lang, tidePointCurve).title : tr('frame.tides')}
-					</p>
-					<p class="muted small">
-						{tr('tide.point', { lat: number(lang, selection.lat, 3), lon: number(lang, selection.lon, 3) })}
-					</p>
-					<TideSection {lang} at={{ lat: selection.lat, lon: selection.lon }} bind:curve={tidePointCurve} />
-				{:else if selection.kind === 'zone'}
-					<div class="head">
-						<p class="eyebrow">{tr('detail.zone')} · {countryName(lang, selection.cc)}</p>
-						<h2>{tr('detail.zoneWarnings', { n: zoneWarnings.length })}</h2>
-					</div>
-					<div class="list">
-						{#each zoneWarnings as row (row.key)}
-							<AlertRow {lang} {row} {now} onpick={pick} />
-						{/each}
-					</div>
-				{:else if selection.kind === 'warning' && selectedWarning}
-					<div class="head">
-						<LevelPill {lang} level={selectedWarning.level} />
-						<h2>{warningTitle(selectedWarning, lang)}</h2>
-						<p class="muted">
-							{[selectedWarning.area, countryName(lang, selectedWarning.cc)].filter(Boolean).join(' · ')}
-						</p>
-					</div>
-					{#if detail?.status === 'ok' && detail.value}
-						<WarningBody {lang} detail={detail.value} />
-					{:else if detail?.status === 'error'}
-						<p class="muted">{tr('detail.failed')}</p>
-					{:else}
-						<p class="muted">{tr('detail.loading')}</p>
-					{/if}
-					<a href={warningHref(selectedWarning)}>{tr('detail.open')}</a>
-					{#if sameArea.length}
-						<div class="list">
-							<p class="small muted">{tr('detail.alsoHere', { area: selectedWarning.area ?? '' })}</p>
-							{#each sameArea as row (row.key)}
-								<AlertRow {lang} {row} {now} onpick={pick} />
-							{/each}
-						</div>
-					{/if}
-				{:else}
-					<p class="muted">{tr('detail.failed')}</p>
-				{/if}
-			</section>
-		{:else if skyOn}
-			<section class="block">
-				<SkyPanel {lang} {sky} place={skyPlace} name={skyName} />
-			</section>
-		{:else if travelOn}
-			<section class="block">
-				<TravelPanel {lang} {trips} />
-			</section>
-		{:else if routeOn}
-			<section class="block">
-				<RoutePanel
-					{lang}
-					{route}
-					accounts={data.accounts}
-					{signedIn}
-					here={herePlace}
-					now={moment.now}
-					onensurehere={ensureHerePosition}
-					onshowtime={showRouteAtTime}
-					onfit={() => route.routeFrame && mapView?.show(route.routeFrame, 12)}
-					onclose={leaveRoute}
-				/>
-			</section>
-		{:else if seaOn}
-			<section class="block">
-				<SeaPanel {lang} {sea} place={seaPlace}>
-					{#snippet layers()}
-						<LayerRow
-							name={tr('frame.tides')}
-							source={tr('frame.tidesSub')}
-							testid="tide-toggle"
-							bind:checked={tides.on}
-						/>
-						{#if tides.on}
-							<p class="muted small">{tides.tooFar ? tr('tide.zoomIn') : tr('tide.legend')}</p>
-							{#if tides.failed}<p class="muted small">{tr('tide.layerFailed')}</p>{/if}
-							<p class="muted small">{tr('tide.limits')}</p>
-						{/if}
-						<LayerRow
-							name={sargassumText(lang, 'layer')}
-							source={sargassumText(lang, 'layerSub')}
-							testid="sargassum-toggle"
-							bind:checked={sargassum.on}
-						/>
-						{#if sargassum.on}
-							{#if sargassum.value}
-								<div class="sargassum-island" data-testid="sargassum-island">
-									<p class="sentence">{islandSentence(lang, sargassum.value, 'island')}</p>
-									<SargassumPanel {lang} value={sargassum.value} communes={sargassum.communes} />
-									<p class="muted small">
-										{sargassumText(lang, 'islandMarkers')}
-										{sargassumText(lang, 'elsewhere')}
-									</p>
-								</div>
-							{:else if sargassum.failed}
-								<p class="muted small">{sargassumText(lang, 'unavailable')}</p>
-							{:else}
-								<p class="muted small">{sargassumText(lang, 'loading')}</p>
-							{/if}
-						{/if}
-					{/snippet}
-				</SeaPanel>
-			</section>
-		{:else if hereOn}
-			<section class="block">
-				{#if herePlace}
-					<HerePanel
-						state={hereState}
-						name={hereName ?? hereTown}
-						radiusKm={HERE_KM}
-						{dark}
-						onback={leaveHere}
-					/>
-				{:else}
-					<p class="eyebrow">{tr('here.eyebrow')}</p>
-					<p class="muted">
-						{locate === 'busy'
-							? tr('here.locating')
-							: locate === 'denied'
-								? tr('near.denied')
-								: locate === 'unsupported'
-									? tr('near.unsupported')
-									: tr('near.choose')}
-					</p>
-					<button type="button" class="btn quiet" onclick={leaveHere}>{tr('here.back')}</button>
-				{/if}
-			</section>
-		{:else}
-			<section class="block point" aria-labelledby="point-title">
-				<h2 id="point-title" class="eyebrow">{tr('point.title')}</h2>
-				{#if world}
-					<p class="said">{said.join(' ')}</p>
-					{#if world.generated != null}
-						<p class="stamp">{tr('home.asOf')} <Time {lang} unix={world.generated} /></p>
-					{/if}
-					{#if worldStatus === 'failed'}<p class="hint">{tr('home.refreshFailed')}</p>{/if}
-					{#if world.missing.length}
-						<p class="hint">
-							{tr('point.missing', {
-								sources: [
-									...new Set(
-										world.missing.map((m) =>
-											m.country ? `${m.source} (${countryName(lang, m.country)})` : m.source
-										)
-									)
-								].join(', ')
-							})}
-						</p>
-					{/if}
-				{:else if worldStatus === 'failed'}
-					<p class="muted">{tr('point.failed')}</p>
-				{:else}
-					<p class="muted">{tr('point.loading')}</p>
-				{/if}
-				{#if cards.length}
-					<nav class="places" aria-label={tr('near.followed')}>
-						{#each cards as { p, status, line }, i (i)}
-							<a class="place {cardClass(status)}" href="/near{placeHash(p, p.radiusKm, p.profile)}">
-								<span class="name"
-									><i class="dot" aria-hidden="true"></i>{p.name ?? `${p.lat}, ${p.lon}`}</span
-								>
-								<span class="line">{line}</span>
-							</a>
-						{/each}
-					</nav>
-				{/if}
-			</section>
-			{#if world}
-				<section class="block" aria-labelledby="point-list">
-					<h2 id="point-list" class="eyebrow">
-						{tr('point.list')} · <span class="data">{listed.length}</span>
-					</h2>
-					<div class="chips" role="group" aria-label={tr('filter.profiles')}>
-						{#each PROFILES as p (p)}
-							<button
-								type="button"
-								class="chip"
-								aria-pressed={profileOf(filter) === p}
-								onclick={() => setFilter(profileOf(filter) === p ? NO_FILTER : PROFILE_FILTERS[p])}
-								>{tr(`profile.${p}` as Key)}</button
-							>
-						{/each}
-					</div>
-					<details class="filters" open={isFiltered(filter) && !profileOf(filter)}>
-						<summary>{tr('filter.title')}{isFiltered(filter) ? ` · ${tr('filter.active')}` : ''}</summary>
-						<div class="stack">
-							<div class="chips" role="group" aria-label={tr('filter.families')}>
-								{#each families as { f, n } (f)}
-									<button
-										type="button"
-										class="chip"
-										aria-pressed={filter.families.includes(f)}
-										onclick={() => toggleFamily(f)}
-										>{familyLabel(lang, f)} <span class="count">{n}</span></button
-									>
-								{/each}
-							</div>
-							<label class="check">
-								{tr('filter.level')}
-								<select
-									value={filter.level ?? ''}
-									onchange={(e) =>
-										setFilter({ ...filter, level: (e.currentTarget.value || null) as EventFilter['level'] })}
-								>
-									<option value="">{tr('filter.level.all')}</option>
-									<option value="orange">{tr('filter.level.orange')}</option>
-									<option value="red">{tr('filter.level.red')}</option>
-								</select>
-							</label>
-							<div class="chips" role="group" aria-label={tr('filter.period')}>
-								{#each [null, ...PERIODS] as p (p ?? 'all')}
-									<button
-										type="button"
-										class="chip"
-										aria-pressed={filter.period === p}
-										onclick={() => setFilter({ ...filter, period: p })}
-										>{tr(`filter.period.${p ?? 'all'}` as Key)}</button
-									>
-								{/each}
-							</div>
-							<div class="chips" role="group" aria-label={tr('filter.kind')}>
-								{#each [null, ...KINDS] as k (k ?? 'all')}
-									<button
-										type="button"
-										class="chip"
-										aria-pressed={filter.kind === k}
-										onclick={() => setFilter({ ...filter, kind: k })}
-										>{tr(`filter.kind.${k ?? 'all'}` as Key)}</button
-									>
-								{/each}
-							</div>
-						</div>
-					</details>
-					{#if isFiltered(filter)}
-						<button type="button" class="btn quiet" onclick={() => setFilter(NO_FILTER)}
-							>{tr('filter.clear')}</button
-						>
-					{/if}
-					<ol class="events">
-						{#each pointRows as e (e.id)}{@render eventItem(e)}{/each}
-					</ol>
-					{#if !listed.length}
-						<p class="muted">{isFiltered(filter) ? tr('filter.none') : tr('point.nothing')}</p>
-					{:else if !strong.length}
-						<p class="muted">{tr('point.noStrong')}</p>
-					{/if}
-					{#if strong.length > POINT_ROWS}
-						<button type="button" class="btn quiet" onclick={() => (allEvents = !allEvents)}>
-							{allEvents ? tr('point.less') : tr('point.more', { n: strong.length })}
-						</button>
-					{/if}
-					{#if weak.length}
-						<button type="button" class="fold" aria-expanded={unfold} onclick={() => (unfold = !unfold)}>
-							<span aria-hidden="true">{unfold ? '−' : '+'}</span>
-							{tr(unfold ? 'point.foldedOpen' : 'point.folded', { what: foldedSummary(lang, weak) })}
-						</button>
-						{#if unfold}
-							<ol class="events">
-								{#each weak as e (e.id)}{@render eventItem(e)}{/each}
-							</ol>
-						{/if}
-					{/if}
-					{#if unknown}<p class="hint">{tr('point.unknown', { n: unknown })}</p>{/if}
-					{#if data.hazards === null}<p class="muted">{tr('error.api')}</p>{/if}
-					{#if loading.length}
-						<p class="hint">
-							{tr('list.loadingWarnings', {
-								countries: loading.map((cc) => countryName(lang, cc)).join(', ')
-							})}
-						</p>
-					{/if}
-					{#if failedCountries.length}
-						<p class="hint">
-							{tr('list.failedWarnings', {
-								countries: failedCountries.map((cc) => countryName(lang, cc)).join(', ')
-							})}
-						</p>
-					{/if}
-					<p class="hint">{tr('point.note')}</p>
-				</section>
-			{/if}
-			<section class="block">
-				<h2 class="eyebrow">{tr('levels.title')}</h2>
-				<div class="levels">
-					<!-- No green counter: green is nothing in force (the audit); green zones stay drawn on the map. -->
-					{#each LEVELS.filter((l) => l !== 'GREEN') as level (level)}
-						<button
-							type="button"
-							class="level sev-{level}"
-							aria-pressed={levels.has(level)}
-							title={tr('levels.toggle', { level: t(lang, `level.${level}` as Key) })}
-							onclick={() => (levels.has(level) ? levels.delete(level) : levels.add(level))}
-						>
-							<span class="n data">{world ? levelCounts[level] : '–'}</span>
-							<span class="t">{t(lang, `level.${level}` as Key)}</span>
-						</button>
-					{/each}
-				</div>
-			</section>
-			<section class="block">
-				<h2 class="eyebrow">{tr('views.title')}</h2>
-				<div class="chips">
-					{#each VIEWS as v (v.key)}
-						<button type="button" class="chip" onclick={() => mapView?.show(v.box, 6)}>{tr(v.key)}</button>
-					{/each}
-				</div>
-			</section>
-		{/if}
-		<section class="credits">
-			<h2 class="eyebrow">{tr('nav.sources')}</h2>
-			{#each credits as credit (credit)}<p class="credit">{creditText(lang, credit)}</p>{/each}
-			{#each disclaimers as d (d)}<p class="credit">{d}</p>{/each}
-			{#if showFires && fireFirst}
-				{#if fireFirst.attribution}<p class="credit">{creditText(lang, fireFirst.attribution)}</p>{/if}
-				{#if fireFirst.disclaimer && !disclaimers.includes(fireFirst.disclaimer)}
-					<p class="credit">{fireFirst.disclaimer}</p>
-				{/if}
-			{/if}
-			{#if towns.on && towns.attribution}<p class="credit">{creditText(lang, towns.attribution)}</p>{/if}
-			{#if tides.on && tides.attribution}<p class="credit">{creditText(lang, tides.attribution)}</p>{/if}
-			{#if sargassum.attribution}<p class="credit">{creditText(lang, sargassum.attribution)}</p>{/if}
-			{#if observedRain.on && observedRain.data?.attribution}<p class="credit">
-					{creditText(lang, observedRain.data.attribution)}
-				</p>{/if}
-			{#if rainField.on && rainField.field?.attribution}<p class="credit">
-					{creditText(lang, rainField.field.attribution)}
-				</p>{/if}
-			{#if flow.on && flow.field?.attribution}<p class="credit">
-					{creditText(lang, flow.field.attribution)}
-				</p>{/if}
-			{#if wind.on && wind.data?.attribution}<p class="credit">{wind.data.attribution}</p>{/if}
-			{#if radar.open && radar.covered && radar.data?.attribution}<p class="credit">
-					{radar.data.attribution}
-				</p>{/if}
-			{#if radar.open && radar.covered && radar.nowcastAttribution}<p class="credit">
-					{radar.nowcastAttribution}
-				</p>{/if}
-			<p class="credit">{tr('map.credit')}</p>
-			{#if ign.on}<p class="credit">{tr('relief.credit')}</p>{/if}
-			{#if ign.photo}<p class="credit">{tr('photo.credit')}</p>{/if}
-			{#if ign.details}<p class="credit">{tr('details.credit')}</p>{/if}
-			{#if routeOn && route.plan?.attribution}
-				<p class="credit">{route.plan.attribution}</p>
-			{/if}
-			{#if routeOn && route.weather}
-				{#each route.weather.attributions as c (c)}
-					<p class="credit">{creditText(lang, c)}</p>
-				{/each}
-			{/if}
-			<p class="credit">{tr('site.personal')} <a href="/about">{tr('nav.about')}</a></p>
-			<p class="credit">{tr('site.app')} <a href="/testers">{tr('site.appLink')}</a></p>
-		</section>
-	</aside>
-	<div class="frame" bind:this={frame}>
-		<MapRail
-			label={tr('frame.layers')}
-			families={railFamilies}
-			bind:open={() => layerFamily, (next) => (layerFamily = next as MapFamily | null)}
-			controls="home-layers"
+
+		<HomeLayersPopover
+			{lang}
+			open={shell.layersOpen}
+			pureMap={shell.pureMap}
+			{dark}
+			modes={drawerModes}
+			onpickmode={pickMode}
+			{towns}
+			{radar}
+			{observedRain}
+			{rainField}
+			{clouds}
+			{flow}
+			{wind}
+			momentIsNow={moment.isNow}
+			bind:beachesOn
+			onsetbeaches={setBeaches}
+			{beachesRuled}
+			seaStatus={sea.status}
+			{categories}
+			{hidden}
+			{categoryCount}
+			{levels}
+			{levelCounts}
+			worldLoaded={Boolean(world)}
+			bind:showFires
+			{fireOff}
+			{fireFirst}
+			fireLoading={fireShown.some((f) => f.status === 'loading')}
+			fireError={fireShown.some((f) => f.status === 'error')}
+			fireTruncated={fireShown.some((f) => f.value?.truncated)}
+			fireCellDeg={fireLevelNow.cellDeg}
+			{ign}
+			views={VIEWS}
+			onview={(box) => mapView?.show(box, 6)}
+			onclose={() => shell.closeLayers()}
 		/>
-		<div class="mapcol">
-			<div class="mapwrap" bind:this={mapwrap} style:--map-foot={loupeW ? `${loupeHeight + 6}px` : null}>
-				<MapView
-					bind:this={mapView}
-					{lang}
-					hazards={mapHazards}
-					zones={travelOn ? trips.zones : zones}
-					zonesFrom={travelOn ? 0 : WARNINGS_MIN_ZOOM}
-					countries={tints}
-					aurora={skyOn ? (sky.oval?.features ?? null) : null}
-					selected={spotsOn && sea.chosen
-						? { kind: 'spot', id: sea.chosen }
-						: travelOn
-							? trips.picked
-								? { kind: 'zone', key: trips.picked }
-								: null
-							: mapSelected}
-					spots={spotsOn ? sea.dots : null}
-					pins={spotsOn ? sea.pins : null}
-					forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
-					{fires}
-					tides={tides.features}
-					sargassum={sargassum.pins(lang)}
-					radar={radar.onMap(tr(radar.creditKey))}
-					rainField={rainField.onMap(tr('rainField.credit'))}
-					{clouds}
-					observedRain={observedRain.onMap(tr('observedRain.credit'))}
-					relief={ign.reliefOnMap(tr('relief.credit'))}
-					photo={ign.photoOnMap(tr('photo.credit'))}
-					details={ign.detailsOnMap(tr('details.credit'), {
-						chairlift: tr('details.chairlift'),
-						gondola: tr('details.gondola'),
-						other: tr('details.lift')
-					})}
-					wind={wind.data ? { points: wind.data.points, unit: wind.unit } : null}
-					flow={flow.grids}
-					towns={quietTowns ? null : townPills}
-					ontowns={(list) => (towns.towns = list)}
-					ontownhover={onTownHover}
-					ontownpick={onTownPick}
-					place={hereOn ? hereState.mapPlace : null}
-					routeLine={routeOn ? route.routeLine : null}
-					routeStops={routeOn ? route.routeStops : null}
-					onpick={routeOn && route.pickWaypointIndex !== null
-						? (at) => route.pickWaypointOnMap(at)
-						: skyOn
-							? skyAt
-							: hereOn && !herePlace
-								? (at) => setHere(at, null)
-								: undefined}
-					globe
-					onselect={onMapSelect}
-					onmove={(v, z) => {
-						view = v;
-						zoom = z;
-						showHere();
-						showSea();
-					}}
-				/>
-				<RadarCard {lang} {radar} />
-				{#if tintsShown && !layerFamily}
-					<div class="tints-key" data-testid="country-tints-key">
-						<p class="eyebrow">{tr('map.tints.title')}</p>
-						<ul>
-							{#each ['RED', 'ORANGE', 'YELLOW'] as const as level (level)}
-								<li>
-									<span class="swatch" style:background="var(--sev-{level.toLowerCase()})"></span>{tr(
-										`level.${level}`
-									)}
-								</li>
-							{/each}
-							{#if tintsQuiet}<li><span class="swatch quiet"></span>{tr('card.nothing')}</li>{/if}
-							{#if tintsNone}<li><span class="swatch none"></span>{tr('card.noSource')}</li>{/if}
-						</ul>
-					</div>
-				{/if}
-				{#if loupeW}
-					<TimeLoupe
-						{lang}
-						w={loupeW}
-						now={towns.now}
-						units={hereState.units}
-						{dark}
-						name={hereName ?? hereTown}
-						mapAt={moment.isNow ? null : moment.t}
-						onpick={(t) => {
-							moment.pause();
-							moment.selectTime(t);
-						}}
-						bind:height={loupeHeight}
-					/>
-				{/if}
-				{#if townHover && townHoverWeather}
-					<TownTip
-						{lang}
-						name={townHover.town.name}
-						weather={townHoverWeather}
-						now={towns.now}
-						{dark}
-						left={townHover.left}
-						top={townHover.top}
-						above={townHover.above}
-					/>
-				{/if}
-				{#if travelOn && trips.picked}
-					<TravelCard {lang} {trips} onclose={() => (trips.picked = null)} />
-				{/if}
-				{#if spotsOn && sea.chosenSpot}
-					<div class="bubble-slot" bind:this={bubbleBox}>
-						{#key sea.chosenSpot.id}
-							<SpotBubble
+
+		{#if !shell.pureMap}
+			{#snippet drawerSelection()}
+				{#if selection}
+					<section class="detail">
+						<button type="button" class="back" onclick={() => (selection = null)}>{tr('detail.back')}</button>
+						{#if selection.kind === 'hazard' && selectedHazard}
+							<div class="head">
+								<LevelPill {lang} level={selectedHazard.level} />
+								<h2>{selectedHazard.title}</h2>
+								<p class="muted">{tOr(lang, `cat1.${selectedHazard.category}`, selectedHazard.category)}</p>
+							</div>
+							<HazardFacts
 								{lang}
-								spot={sea.chosenSpot}
-								surf={sea.chosenSurf}
-								activity={sea.active}
-								unit={sea.choice.unit}
-								onpick={(id) => sea.choose(id)}
-								onclose={closeSpot}
+								hazard={selectedHazard}
+								disclaimer={selectedHasFireNear ? hazardsDisclaimer : null}
 							/>
-						{/key}
-					</div>
-				{/if}
-				{#if townPicked}
-					<TownCard
-						{lang}
-						name={townPicked.name}
-						lat={townPicked.lat}
-						lon={townPicked.lon}
-						{dark}
-						warnings={townWarnings}
-						onclose={() => (townPicked = null)}
-					/>
-				{/if}
-				<!-- The card of the measured wind holds the top left, where the layers of a family open: it comes back once folded. -->
-				{#if !layerFamily}<WindCard {lang} {wind} />{/if}
-				{#if !badgesUnderRuler && rainBadgesShown}
-					<div class="map-badges">{@render rainBadges()}</div>
-				{/if}
-				{#if layerFamily}
-					<LayersPanel
-						id="home-layers"
-						title={tr(`frame.family.${layerFamily}` as Key)}
-						closeLabel={tr('frame.close')}
-						onclose={() => (layerFamily = null)}
-					>
-						{#if layerFamily === 'alerts'}
-							<p class="small">{tr('frame.alertsDesc')}</p>
-							<p class="muted small">{tr('frame.types')}</p>
-							<div class="chips" role="group" aria-label={tr('frame.types')}>
-								{#each categories as c (c)}
-									<button
-										type="button"
-										class="chip"
-										aria-pressed={!hidden.has(c)}
-										onclick={() => (hidden.has(c) ? hidden.delete(c) : hidden.add(c))}
-									>
-										{tOr(lang, `cat.${c}`, c)} <span class="count">{categoryCount(c)}</span>
-									</button>
+							{#if selectedHazard.hasForecast}
+								{#if forecast?.status === 'ok' && forecast.value}
+									<ForecastDetails {lang} forecast={forecast.value} credited={selectedHazard.attribution} />
+								{:else if forecast?.status === 'error'}
+									<p class="muted">{tr('fc.failed')}</p>
+								{:else}
+									<p class="muted">{tr('fc.loading')}</p>
+								{/if}
+							{/if}
+							<a href={hazardHref(selectedHazard)}>{tr('detail.open')}</a>
+						{:else if selection.kind === 'fire'}
+							<FireDetails
+								{lang}
+								lon={selection.lon}
+								lat={selection.lat}
+								props={selection.props}
+								cellDeg={selection.cellDeg}
+								windowHours={fireFirst?.windowHours ?? null}
+							/>
+						{:else if selection.kind === 'tide'}
+							<!-- The dots are the model's tide; the curve of the point can be a national service's ($lib/tideSource). -->
+							<p class="eyebrow">
+								{tidePointCurve ? tideSourceText(lang, tidePointCurve).title : tr('frame.tides')}
+							</p>
+							<p class="muted small">
+								{tr('tide.point', {
+									lat: number(lang, selection.lat, 3),
+									lon: number(lang, selection.lon, 3)
+								})}
+							</p>
+							<TideSection
+								{lang}
+								at={{ lat: selection.lat, lon: selection.lon }}
+								bind:curve={tidePointCurve}
+							/>
+						{:else if selection.kind === 'zone'}
+							<div class="head">
+								<p class="eyebrow">{tr('detail.zone')} · {countryName(lang, selection.cc)}</p>
+								<h2>{tr('detail.zoneWarnings', { n: zoneWarnings.length })}</h2>
+							</div>
+							<div class="list">
+								{#each zoneWarnings as row (row.key)}
+									<AlertRow {lang} {row} {now} onpick={pick} />
 								{/each}
 							</div>
-							<LayerRow
-								name={tr('frame.fires')}
-								source={tr('frame.firesSub')}
-								testid="fires-toggle"
-								bind:checked={showFires}
-							/>
-							{#if showFires}
-								{#if fireOff}
-									<p class="muted small">{tr('fires.off')}</p>
-								{:else}
-									<p class="muted small">
-										{tr('fires.legend', { h: fireFirst?.windowHours ?? 24 })}
-										{#if fireLevelNow.cellDeg != null}{tr('fires.zoomIn')}{/if}
-									</p>
-									{#if fireShown.some((f) => f.status === 'loading')}<p class="muted small">
-											{tr('fires.loading')}
-										</p>{/if}
-									{#if fireShown.some((f) => f.status === 'error')}<p class="muted small">
-											{tr('fires.failed')}
-										</p>{/if}
-									{#if fireShown.some((f) => f.value?.truncated)}<p class="muted small">
-											{tr('fires.truncated')}
-										</p>{/if}
-									<p class="muted small">{tr('fires.notAlert')}</p>
-								{/if}
-							{/if}
-						{:else if layerFamily === 'weather'}
-							<p class="small">{tr('frame.weatherDesc')}</p>
-							<LayerRow
-								name={tr('towns.layer')}
-								source={tr('towns.layerSub')}
-								testid="towns-toggle"
-								bind:checked={towns.on}
-							/>
-							{#if towns.on}
-								<p class="muted small">{towns.near ? tr('towns.hint') : tr('towns.zoomIn')}</p>
-								{#if towns.paused}<p class="muted small">{tr('towns.paused')}</p>{/if}
-								{#if towns.failed}<p class="muted small">{tr('towns.failed')}</p>{/if}
-							{/if}
-							<LayerRow
-								name={tr('beaches.layer')}
-								source={tr('beaches.layerSub')}
-								testid="beaches-toggle"
-								bind:checked={() => beachesOn, setBeaches}
-							/>
-							{#if beachesOn}
-								<p class="muted small">
-									{sea.status === 'failed' ? tr('beaches.failed') : tr('beaches.hint')}
+						{:else if selection.kind === 'warning' && selectedWarning}
+							<div class="head">
+								<LevelPill {lang} level={selectedWarning.level} />
+								<h2>{warningTitle(selectedWarning, lang)}</h2>
+								<p class="muted">
+									{[selectedWarning.area, countryName(lang, selectedWarning.cc)].filter(Boolean).join(' · ')}
 								</p>
-								{#if beachesRuled}
-									<p class="muted small" data-testid="beaches-not-ruled">{tr('beaches.notRuled')}</p>
-								{/if}
+							</div>
+							{#if detail?.status === 'ok' && detail.value}
+								<WarningBody {lang} detail={detail.value} />
+							{:else if detail?.status === 'error'}
+								<p class="muted">{tr('detail.failed')}</p>
+							{:else}
+								<p class="muted">{tr('detail.loading')}</p>
 							{/if}
-							<h3 class="eyebrow layer-group">{tr('frame.rainTitle')}</h3>
-							<p class="small">{tr('frame.rainDesc')}</p>
-							<LayerRow
-								name={tr('frame.radar')}
-								source={tr('frame.radarSub')}
-								testid="radar-toggle"
-								bind:checked={radar.open}
-							/>
-							{#if radar.open}
-								<p class="muted small" data-testid="radar-coverage">
-									{tr(radar.covered ? 'frame.radarHint' : 'frame.radarNone')}
-								</p>
-							{/if}
-							<LayerRow
-								name={tr('frame.observed')}
-								source={tr('frame.observedSub')}
-								testid="observed-rain-toggle"
-								bind:checked={observedRain.on}
-							/>
-							{#if observedRain.on}
-								{#if observedRain.data?.status === 'off'}
-									<p class="muted small">{tr('observedRain.off')}</p>
-								{:else if observedRain.data?.status === 'unavailable' || (observedRain.status === 'failed' && !observedRain.data)}
-									<p class="muted small">{tr('observedRain.failed')}</p>
-								{:else if observedRain.activeFrame && observedRain.data}
-									<div
-										class="chips observed-frames"
-										role="group"
-										aria-label={tr('observedRain.frames')}
-										data-testid="observed-rain-frames"
-									>
-										{#each observedRain.frames as f (f.stamp)}
-											<button
-												type="button"
-												class="chip"
-												aria-pressed={observedRain.activeFrame.stamp === f.stamp}
-												data-stamp={f.stamp}
-												onclick={() => observedRain.selectFrame(f.stamp)}
-											>
-												{radarTime(lang, f.timeUtc)}
-											</button>
-										{/each}
-									</div>
-									<p class="muted small" data-testid="observed-rain-legend">
-										{#if observedRainMeta.km !== null && observedRainMeta.delay !== null}
-											{tr('observedRain.legendMeta', {
-												time: radarTime(lang, observedRain.activeFrame.timeUtc),
-												km: observedRainMeta.km,
-												delay: observedRainMeta.delay
-											})}
-										{:else}
-											{tr('observedRain.legend', {
-												time: radarTime(lang, observedRain.activeFrame.timeUtc)
-											})}
-										{/if}
-									</p>
-									{#if observedRain.data.legend.length}
-										{@const hasSnow = observedRain.data.snowLegend.length > 0}
-										<div class="rf-scale" class:with-label={hasSnow} data-testid="observed-rain-scale">
-											{#if hasSnow}
-												<div class="rf-scale-row">
-													<span class="rf-scale-label">{tr('observedRain.rainScale')}</span>
-													<div
-														class="rf-bar"
-														role="img"
-														aria-label="{tr('observedRain.rainScale')}: {observedRain.data.legend
-															.map((c) => `≥ ${rate(lang, c.minMmH)}`)
-															.join(', ')}"
-													>
-														{#each observedRain.data.legend as c (c.minMmH)}<i style:background={c.color}
-															></i>{/each}
-													</div>
-												</div>
-												<div class="rf-scale-row">
-													<span class="rf-scale-label">{tr('observedRain.snowScale')}</span>
-													<div
-														class="rf-bar"
-														role="img"
-														aria-label="{tr('observedRain.snowScale')}: {observedRain.data.snowLegend
-															.map((c) => `≥ ${rate(lang, c.minMmH)}`)
-															.join(', ')}"
-													>
-														{#each observedRain.data.snowLegend as c (c.minMmH)}<i style:background={c.color}
-															></i>{/each}
-													</div>
-												</div>
-												<div class="rf-scale-row">
-													<span class="rf-scale-label" aria-hidden="true"></span>
-													<div
-														class="rf-marks"
-														style:--n={observedRain.data.legend.length}
-														aria-hidden="true"
-													>
-														{#each observedRainMarks as m (m.i)}
-															<span
-																class:last={m.i === observedRain.data.legend.length - 1}
-																style:grid-column={m.i === observedRain.data.legend.length - 1
-																	? `${Math.max(1, m.i - 1)} / ${m.i + 2}`
-																	: m.i + 1}
-																>{m.text}{m.i === observedRain.data.legend.length - 1
-																	? ` ${tr('radar.unit')}`
-																	: ''}</span
-															>
-														{/each}
-													</div>
-												</div>
-											{:else}
-												<div
-													class="rf-bar"
-													role="img"
-													aria-label="{tr('radar.legend')}: {observedRain.data.legend
-														.map((c) => `≥ ${rate(lang, c.minMmH)}`)
-														.join(', ')}"
-												>
-													{#each observedRain.data.legend as c (c.minMmH)}<i style:background={c.color}
-														></i>{/each}
-												</div>
-												<div class="rf-marks" style:--n={observedRain.data.legend.length} aria-hidden="true">
-													{#each observedRainMarks as m (m.i)}
-														<span
-															class:last={m.i === observedRain.data.legend.length - 1}
-															style:grid-column={m.i === observedRain.data.legend.length - 1
-																? `${Math.max(1, m.i - 1)} / ${m.i + 2}`
-																: m.i + 1}
-															>{m.text}{m.i === observedRain.data.legend.length - 1
-																? ` ${tr('radar.unit')}`
-																: ''}</span
-														>
-													{/each}
-												</div>
-											{/if}
-										</div>
-									{/if}
-									<p class="muted small" data-testid="observed-rain-disclaimer">
-										{#if observedRainMeta.km !== null && observedRainMeta.delay !== null}
-											{tr('observedRain.notRadar', {
-												km: observedRainMeta.km,
-												delay: observedRainMeta.delay
-											})}
-										{:else}
-											{tr('observedRain.notRadarPlain')}
-										{/if}
-									</p>
-								{:else}
-									<p class="muted small">{tr('observedRain.loading')}</p>
-								{/if}
-							{/if}
-							<LayerRow
-								name={tr('frame.rainField')}
-								source={tr('frame.rainFieldSub')}
-								testid="rain-field-toggle"
-								bind:checked={rainField.on}
-							/>
-							{#if rainField.on}
-								{#if rainField.field?.status === 'off'}
-									<p class="muted small">{tr('rainField.off')}</p>
-								{:else if rainField.field?.status === 'unavailable' || (rainField.status === 'failed' && !rainField.field)}
-									<p class="muted small">{tr('rainField.failed')}</p>
-								{:else if rainField.none && rainField.field}
-									<p class="muted small" data-testid="rain-field-no-frame">{tr('rainField.noFrame')}</p>
-									<p class="muted small">{tr('rainField.ruled')}</p>
-								{:else if rainField.active && rainField.field}
-									<p class="muted small" data-testid="rain-field-legend">
-										{tr(rainField.quarter ? 'rainField.legendQuarter' : 'rainField.legend', {
-											model: rainField.active.level.model,
-											time: windTime(lang, rainField.active.frame.validUtc),
-											lead: rainField.active.frame.leadHours
-										})}
-									</p>
-									<RainScale {lang} legend={rainField.field.legend} testid="rain-field-scale" />
-									<p class="muted small" data-testid="rain-field-disclaimer">{tr('rainField.notRadar')}</p>
-								{:else}
-									<p class="muted small">{tr('rainField.loading')}</p>
-								{/if}
-							{/if}
-							<h3 class="eyebrow layer-group">{tr('frame.windTitle')}</h3>
-							<p class="small">{tr('frame.windDesc')}</p>
-							<LayerRow
-								name={tr('frame.flow')}
-								source={tr('frame.flowSub')}
-								testid="flow-toggle"
-								bind:checked={flow.on}
-							/>
-							{#if flow.on}
-								{#if flow.field?.status === 'off'}
-									<p class="muted small">{tr('flow.off')}</p>
-								{:else if flow.field?.status === 'unavailable' || (flow.status === 'failed' && !flow.field)}
-									<p class="muted small">{tr('flow.failed')}</p>
-								{:else if flow.none}
-									<p class="muted small" data-testid="flow-no-frame">{tr('flow.noFrame')}</p>
-								{:else if flow.valid !== null}
-									<p class="muted small" data-testid="flow-legend">
-										{tr(
-											flow.field?.stale || (moment.isNow && flow.valid !== nearestHour(Date.now()))
-												? 'flow.legendOld'
-												: 'flow.legend',
-											{
-												time: windTime(lang, flow.valid)
-											}
-										)}
-									</p>
-									<FlowScale {lang} unit={wind.unit} />
-									<p class="muted small">{tr('flow.note')}</p>
-								{:else}
-									<p class="muted small">{tr('flow.loading')}</p>
-								{/if}
-							{/if}
-							<LayerRow
-								name={tr('frame.measured')}
-								source={tr('frame.measuredSub')}
-								testid="wind-toggle"
-								bind:checked={wind.on}
-							/>
-							{#if wind.on}
-								<p class="muted small">{tr('wind.hint')}</p>
-								<p class="muted small">{tr('wind.note')}</p>
-							{/if}
-							<LayerRow
-								name={tr('clouds.layer')}
-								source={tr('clouds.layerSub')}
-								testid="clouds-toggle"
-								bind:checked={clouds.on}
-							/>
-							{#if clouds.on}
-								<CloudLegend
-									{lang}
-									field={clouds.field}
-									frame={clouds.frame}
-									tiers={clouds.tiers}
-									theme={dark ? 'dark' : 'light'}
-									status={clouds.status}
-									ontoggle={(tier, on) => clouds.setTier(tier, on)}
-								/>
+							<a href={warningHref(selectedWarning)}>{tr('detail.open')}</a>
+							{#if sameArea.length}
+								<div class="list">
+									<p class="small muted">{tr('detail.alsoHere', { area: selectedWarning.area ?? '' })}</p>
+									{#each sameArea as row (row.key)}
+										<AlertRow {lang} {row} {now} onpick={pick} />
+									{/each}
+								</div>
 							{/if}
 						{:else}
-							<p class="small">{tr('frame.mapDesc')}</p>
-							<LayerRow
-								name={tr('frame.relief')}
-								source={tr('frame.reliefSub')}
-								testid="relief-toggle"
-								bind:checked={ign.on}
-							/>
-							<LayerRow
-								name={tr('frame.contours')}
-								source={tr('frame.contoursSub')}
-								testid="contours-toggle"
-								disabled={!ign.on}
-								bind:checked={ign.contours}
-							/>
-							<LayerRow
-								name={tr('frame.photo')}
-								source={tr('frame.photoSub')}
-								testid="photo-toggle"
-								bind:checked={ign.photo}
-							/>
-							<LayerRow
-								name={tr('frame.details')}
-								source={tr('frame.detailsSub')}
-								testid="details-toggle"
-								bind:checked={ign.details}
-							/>
-							<p class="muted small">{tr('relief.note')}</p>
+							<p class="muted">{tr('detail.failed')}</p>
 						{/if}
-					</LayersPanel>
+					</section>
+				{:else if skyOn}
+					<section class="block">
+						<SkyPanel {lang} {sky} place={skyPlace} name={skyName} />
+					</section>
+				{:else if travelOn}
+					<section class="block">
+						<TravelPanel {lang} {trips} />
+					</section>
+				{:else if routeOn}
+					<section class="block">
+						<RoutePanel
+							{lang}
+							{route}
+							accounts={data.accounts}
+							{signedIn}
+							here={herePlace}
+							now={moment.now}
+							onensurehere={ensureHerePosition}
+							onshowtime={showRouteAtTime}
+							onfit={() => route.routeFrame && mapView?.show(route.routeFrame, 12)}
+							onclose={leaveRoute}
+						/>
+					</section>
+				{:else if seaOn}
+					<section class="block">
+						<SeaPanel {lang} {sea} place={seaPlace}>
+							{#snippet layers()}
+								<LayerRow
+									name={tr('frame.tides')}
+									source={tr('frame.tidesSub')}
+									testid="tide-toggle"
+									bind:checked={tides.on}
+								/>
+								{#if tides.on}
+									<p class="muted small">{tides.tooFar ? tr('tide.zoomIn') : tr('tide.legend')}</p>
+									{#if tides.failed}<p class="muted small">{tr('tide.layerFailed')}</p>{/if}
+									<p class="muted small">{tr('tide.limits')}</p>
+								{/if}
+								<LayerRow
+									name={sargassumText(lang, 'layer')}
+									source={sargassumText(lang, 'layerSub')}
+									testid="sargassum-toggle"
+									bind:checked={sargassum.on}
+								/>
+								{#if sargassum.on}
+									{#if sargassum.value}
+										<div class="sargassum-island" data-testid="sargassum-island">
+											<p class="sentence">{islandSentence(lang, sargassum.value, 'island')}</p>
+											<SargassumPanel {lang} value={sargassum.value} communes={sargassum.communes} />
+											<p class="muted small">
+												{sargassumText(lang, 'islandMarkers')}
+												{sargassumText(lang, 'elsewhere')}
+											</p>
+										</div>
+									{:else if sargassum.failed}
+										<p class="muted small">{sargassumText(lang, 'unavailable')}</p>
+									{:else}
+										<p class="muted small">{sargassumText(lang, 'loading')}</p>
+									{/if}
+								{/if}
+							{/snippet}
+						</SeaPanel>
+					</section>
+				{:else if hereOn}
+					<section class="block">
+						{#if herePlace}
+							<HerePanel
+								state={hereState}
+								name={hereName ?? hereTown}
+								radiusKm={HERE_KM}
+								{dark}
+								onback={leaveHere}
+							/>
+						{:else}
+							<p class="eyebrow">{tr('here.eyebrow')}</p>
+							<p class="muted">
+								{locate === 'busy'
+									? tr('here.locating')
+									: locate === 'denied'
+										? tr('near.denied')
+										: locate === 'unsupported'
+											? tr('near.unsupported')
+											: tr('near.choose')}
+							</p>
+							<button type="button" class="btn quiet" onclick={leaveHere}>{tr('here.back')}</button>
+						{/if}
+					</section>
 				{/if}
-			</div>
-			{#if badgesUnderRuler && rainBadgesShown}
-				<div class="ruler-badges">{@render rainBadges()}</div>
+			{/snippet}
+
+			{#snippet drawerAlertsList()}
+				{#if world}
+					<section class="block" aria-labelledby="point-list">
+						<h3 id="point-list" class="eyebrow">
+							{tr('point.list')} · <span class="data">{listed.length}</span>
+						</h3>
+						<ol class="events">
+							{#each pointRows as e (e.id)}{@render eventItem(e)}{/each}
+						</ol>
+						{#if !listed.length}
+							<p class="muted">{isFiltered(filter) ? tr('filter.none') : tr('point.nothing')}</p>
+						{:else if !strong.length}
+							<p class="muted">{tr('point.noStrong')}</p>
+						{/if}
+						{#if strong.length > POINT_ROWS}
+							<button type="button" class="btn quiet" onclick={() => (allEvents = !allEvents)}>
+								{allEvents ? tr('point.less') : tr('point.more', { n: strong.length })}
+							</button>
+						{/if}
+						{#if weak.length}
+							<button type="button" class="fold" aria-expanded={unfold} onclick={() => (unfold = !unfold)}>
+								<span aria-hidden="true">{unfold ? '−' : '+'}</span>
+								{tr(unfold ? 'point.foldedOpen' : 'point.folded', { what: foldedSummary(lang, weak) })}
+							</button>
+							{#if unfold}
+								<ol class="events">
+									{#each weak as e (e.id)}{@render eventItem(e)}{/each}
+								</ol>
+							{/if}
+						{/if}
+						{#if unknown}<p class="hint">{tr('point.unknown', { n: unknown })}</p>{/if}
+						{#if data.hazards === null}<p class="muted">{tr('error.api')}</p>{/if}
+						{#if loading.length}
+							<p class="hint">
+								{tr('list.loadingWarnings', {
+									countries: loading.map((cc) => countryName(lang, cc)).join(', ')
+								})}
+							</p>
+						{/if}
+						{#if failedCountries.length}
+							<p class="hint">
+								{tr('list.failedWarnings', {
+									countries: failedCountries.map((cc) => countryName(lang, cc)).join(', ')
+								})}
+							</p>
+						{/if}
+						<p class="hint">{tr('point.note')}</p>
+					</section>
+				{:else if data.hazards === null}
+					<p class="muted">{tr('error.api')}</p>
+				{/if}
+			{/snippet}
+
+			<HomeContextDrawer
+				{lang}
+				drawerOpen={shell.drawerOpen}
+				hideOnMobile={Boolean(townPicked || (spotsOn && sea.chosenSpot) || (travelOn && trips.picked))}
+				ontoggledrawer={() => shell.toggleDrawer()}
+				followed={cards}
+				accounts={data.accounts}
+				{signedIn}
+				hasSelection={Boolean(selection || skyOn || travelOn || routeOn || seaOn || hereOn)}
+				selection={drawerSelection}
+				alertSummary={viewportAlertCounts}
+				{worldScale}
+				worldLoaded={Boolean(world)}
+				{worldStatus}
+				{said}
+				generated={world?.generated ?? null}
+				{missingSourcesText}
+				listedCount={listed.length}
+				{filter}
+				{families}
+				{levels}
+				{levelCounts}
+				onsetfilter={setFilter}
+				ontogglefamily={toggleFamily}
+				ontogglelevel={(level) => (levels.has(level) ? levels.delete(level) : levels.add(level))}
+				alertsList={drawerAlertsList}
+			/>
+
+			{#if timelineVisible}
+				{#snippet loupeStrip()}
+					{#if loupeW}
+						<TimeLoupe
+							{lang}
+							w={loupeW}
+							now={towns.now}
+							units={hereState.units}
+							{dark}
+							name={hereName ?? hereTown}
+							mapAt={moment.isNow ? null : moment.t}
+							onpick={(t) => {
+								moment.pause();
+								moment.selectTime(t);
+							}}
+							bind:height={loupeHeight}
+						/>
+					{/if}
+				{/snippet}
+				<HomeTimelineIsland
+					{lang}
+					{moment}
+					timelineOpen={shell.timelineOpen}
+					drawerOpen={shell.drawerOpen}
+					ontoggle={() => shell.toggleTimeline()}
+					bind:height={timelineHeight}
+					loupe={loupeW ? loupeStrip : undefined}
+				/>
 			{/if}
-			{#if rulerShown}
-				<div class="ruler-slot" data-testid="map-ruler"><TimeRuler {lang} {moment} /></div>
-			{/if}
-		</div>
+
+			<HomeSourcesModal
+				{lang}
+				sourcesOpen={shell.sourcesOpen}
+				credits={allCredits}
+				disclaimers={allDisclaimers}
+				ontogglesources={() => shell.toggleSources()}
+				onclosesources={() => shell.closeSources()}
+			/>
+		{/if}
+
+		<HomeInstallModal
+			{lang}
+			open={shell.installOpen}
+			canPrompt={Boolean(deferredInstallPrompt)}
+			onpromptinstall={promptInstall}
+			onclose={() => shell.closeInstall()}
+		/>
 	</div>
 </div>
 
 <style>
-	.briefing {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(240px, 24rem) auto;
-		align-items: center;
-		gap: 1rem 2rem;
-		padding: clamp(1rem, 2vw, 2rem) var(--gutter-r) clamp(1rem, 2vw, 2rem) var(--gutter);
-		border-bottom: 1px solid var(--line);
-		background: linear-gradient(108deg, var(--accent-soft), var(--surface) 72%);
-	}
-	.brief-title h1 {
-		font: 700 clamp(1.8rem, 3vw, 3rem)/1 var(--font-display);
-		margin: 0;
-	}
-	.brief-title p,
-	.stamp {
-		color: var(--muted);
-		margin: 0.4rem 0 0;
-	}
-	.lookup {
+	.app-viewport {
 		position: relative;
+		width: 100%;
+		height: 100vh;
+		height: 100dvh;
+		min-height: 100dvh;
+		overflow: hidden;
+		--map-top: 58px;
+		--map-ctrl-left: 0px;
+		--wind-left: 12px;
+		--wind-top: 64px;
+		--tints-left: 12px;
+		--tints-bottom: calc(10px + var(--map-foot, 0px));
+		--radar-left: 12px;
+		--radar-right: auto;
+		--radar-bottom: calc(10px + var(--map-foot, 0px));
 	}
-	.lookup :global(.results) {
+	@media (max-width: 639px) {
+		.app-viewport:not(.pure) {
+			--map-top: 106px;
+			--wind-top: 108px;
+		}
+	}
+	.app-viewport.top-wrapped {
+		--map-top: calc(var(--top-bar-h, 96px) + 18px);
+		--wind-top: calc(var(--top-bar-h, 96px) + 20px);
+	}
+	.app-viewport.top-wrapped :global(.layers-popover) {
+		top: calc(var(--top-bar-h, 96px) + 20px);
+		max-height: calc(100dvh - var(--top-bar-h, 96px) - 96px);
+	}
+	@media (min-width: 900px) {
+		.app-viewport.top-wrapped :global(.context-drawer) {
+			top: calc(var(--top-bar-h, 96px) + 24px);
+			max-height: calc(100dvh - var(--top-bar-h, 96px) - 110px);
+		}
+	}
+	@media (max-width: 899px) {
+		.app-viewport:not(.pure) {
+			--tints-bottom: calc(52px + var(--map-foot, 0px));
+			--radar-bottom: calc(52px + var(--map-foot, 0px));
+		}
+	}
+	@media (min-width: 900px) {
+		.app-viewport:not(.pure) {
+			--radar-left: auto;
+			--radar-right: 12px;
+			--radar-bottom: calc(34px + var(--map-foot, 0px));
+		}
+		.app-viewport.drawer-open:not(.pure) {
+			--map-ctrl-left: 336px;
+			--wind-left: 344px;
+			--wind-top: 64px;
+			--tints-left: 344px;
+		}
+		.app-viewport.drawer-open.top-wrapped:not(.pure) {
+			--wind-top: calc(var(--top-bar-h, 96px) + 20px);
+		}
+		.app-viewport:not(.drawer-open):not(.pure) {
+			--wind-left: 12px;
+			--wind-top: 112px;
+		}
+		.app-viewport.top-wrapped:not(.drawer-open):not(.pure) {
+			--wind-top: calc(var(--top-bar-h, 96px) + 64px);
+		}
+	}
+	.mapwrap {
 		position: absolute;
-		z-index: 5;
-		top: 100%;
-		inset-inline: 0;
-		max-height: 40vh;
-		overflow-y: auto;
+		inset: 0;
+		min-width: 0;
+		min-height: 0;
 	}
-	/* "Near me" acts on this map now ("here"): a button that reads as the link it was. */
+	.ui-overlay {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.home-top-bar {
+		position: absolute;
+		top: max(10px, env(safe-area-inset-top, 10px), calc(env(titlebar-area-y, 0px) + 4px));
+		left: max(12px, env(safe-area-inset-left, 12px), env(titlebar-area-x, 0px));
+		right: max(
+			12px,
+			env(safe-area-inset-right, 12px),
+			calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px)
+		);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 8px;
+		pointer-events: none;
+		z-index: 34;
+	}
+	.home-top-bar > :global(.actions-wrap) {
+		margin-left: auto;
+	}
+	.mapwrap :global(.tip) {
+		z-index: 35;
+	}
+	.mapwrap :global(.townCard),
+	.mapwrap :global(.travelCard) {
+		z-index: 35;
+	}
 	/* The card of a spot: over the right of the map on a computer, a sheet at the bottom of the screen on a phone. */
 	.bubble-slot {
 		position: fixed;
 		left: 0;
 		right: 0;
 		bottom: 0;
-		z-index: 30;
+		z-index: 35;
 		max-height: 62dvh;
 		display: flex;
 		flex-direction: column;
@@ -2408,61 +2243,36 @@
 		padding-bottom: env(safe-area-inset-bottom, 0px);
 	}
 	@media (min-width: 900px) {
+		.mapwrap :global(.townCard) {
+			top: 62px;
+			right: 12px;
+			bottom: calc(10px + var(--map-foot, 0px));
+		}
+		.mapwrap :global(.travelCard) {
+			top: 62px;
+			right: 52px;
+			max-height: calc(100% - 72px - var(--map-foot, 0px));
+		}
 		.bubble-slot {
 			position: absolute;
 			left: auto;
-			top: 10px;
+			top: 62px;
 			right: 52px;
-			bottom: 12px;
+			bottom: calc(10px + var(--map-foot, 0px));
 			width: min(480px, calc(100% - 120px));
 			max-height: none;
-			z-index: 7;
+			z-index: 35;
 			justify-content: flex-start;
 		}
 		.bubble-slot :global(.bubble) {
 			border-radius: 14px;
 		}
 	}
-	.local-link {
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--accent);
-		font: inherit;
-		font-weight: 600;
-		text-decoration: underline;
-		cursor: pointer;
-	}
-	/* The groups of the weather family's layers: the towns, then the rain, then the wind. */
-	.layer-group {
-		margin-top: 10px;
-		padding-top: 10px;
-		border-top: 1px solid var(--line);
-	}
-	.stamp {
-		font-size: 0.875rem;
-	}
-	.point {
-		padding: 1rem;
-		border: 1px solid var(--line);
-		border-top: 3px solid var(--accent);
-		border-radius: var(--radius);
-	}
-	@media (max-width: 720px) {
-		.briefing {
-			grid-template-columns: minmax(0, 1fr) auto;
-			gap: 0.75rem 1rem;
-		}
-		.brief-title {
-			grid-column: 1/-1;
-		}
-	}
-	.said {
-		font-family: var(--font-display);
-		font-weight: 600;
-		font-size: 19px;
-		line-height: 1.25;
-		text-wrap: pretty;
+	.block,
+	.detail {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
 	}
 	.events {
 		list-style: none;
@@ -2500,14 +2310,6 @@
 		font-size: 12.5px;
 		color: var(--muted);
 	}
-	.filters summary {
-		cursor: pointer;
-		font-size: 13.5px;
-		color: var(--accent);
-	}
-	.filters .stack {
-		padding-top: 10px;
-	}
 	.origin {
 		display: flex;
 		flex-direction: column;
@@ -2532,391 +2334,55 @@
 		cursor: pointer;
 		text-align: left;
 	}
-	.places {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-		gap: 8px;
-	}
-	.place {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-		padding: 8px 10px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius);
-		background: var(--bg);
-		color: var(--ink);
-		text-decoration: none;
-	}
-	.place:hover {
-		border-color: var(--accent);
-	}
-	.place .name {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		font-weight: 600;
-		overflow-wrap: anywhere;
-	}
-	.place .dot {
-		flex: none;
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		background: var(--c, var(--sev-none));
-	}
-	.place.none .dot {
-		background: transparent;
-		box-shadow: inset 0 0 0 2px var(--calm-ink);
-	}
-	.place.nosource .dot {
-		background: repeating-linear-gradient(135deg, var(--nosource-bg) 0 2px, var(--nosource-line) 2px 4px);
-		box-shadow: inset 0 0 0 1px var(--nosource-line);
-	}
-	.place .line {
-		font-size: 12.5px;
-		color: var(--muted);
-	}
-	.app {
-		display: flex;
-		flex-direction: column;
-		flex: 1;
-		min-height: 0;
-	}
-	.rail {
-		order: 2;
-		min-width: 0;
-		background: var(--surface);
-		padding-block: 14px 24px;
-		padding-left: var(--gutter);
-		padding-right: var(--gutter-r);
-		display: flex;
-		flex-direction: column;
-		gap: 18px;
-	}
-	/* The frame of the map: the rail of the families of layers (`MapRail`), a row over the map on a phone, a column on its left on
-	   a computer; their choices open over the map. */
-	.frame {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-	}
-	.mapwrap {
-		height: 58vh;
-		min-height: 320px;
-		position: relative;
-		min-width: 0;
-	}
-	/* The map and the ruler of time under it (TimeRuler). */
-	.mapcol {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-	}
-	.ruler-slot {
-		position: relative;
-		z-index: 1;
-	}
-	/* On a phone the families and the map come first; what the map says is a sheet over its foot, with a handle: the search, then
-	   the panel of the family shown, which scrolls with the page. */
-	@media (max-width: 899px) {
-		.frame {
-			order: 0;
-		}
-		.briefing,
-		.rail {
-			position: relative;
-			z-index: 2;
-		}
-		/* Above the panel that follows it: the list of the search's results overflows over it. */
-		.briefing {
-			order: 1;
-			z-index: 3;
-			margin-top: -16px;
-			padding-top: 24px;
-			border-radius: 18px 18px 0 0;
-			border-bottom: 0;
-			box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.14);
-			background: var(--surface);
-		}
-		.briefing::before {
-			content: '';
-			position: absolute;
-			top: 8px;
-			left: 50%;
-			width: 40px;
-			height: 4px;
-			margin-left: -20px;
-			border-radius: 2px;
-			background: var(--line);
-		}
-		.brief-title h1 {
-			font-size: 1.4rem;
-		}
-		.brief-title p {
-			display: none;
-		}
-		.app.route-active .briefing {
-			display: none;
-		}
-		.app.route-active .rail {
-			z-index: 3;
-			margin-top: -16px;
-			padding-top: 22px;
-			border-radius: 18px 18px 0 0;
-			box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.14);
-		}
-		.app.route-active .rail::before {
-			content: '';
-			position: absolute;
-			top: 8px;
-			left: 50%;
-			width: 40px;
-			height: 4px;
-			margin-left: -20px;
-			border-radius: 2px;
-			background: var(--line);
-		}
-		.mapwrap {
-			--map-lip: 16px;
-			height: 56svh;
-			min-height: 300px;
-		}
-		/* The ruler stays above the sheet's lip, and then the map's credits need no lift. */
-		.ruler-slot {
-			padding-bottom: 16px;
-			background: var(--surface);
-		}
-		.mapcol:has(.ruler-slot) .mapwrap {
-			--map-lip: 0px;
-		}
-		/* The lines of the rain layers' badges (a phone) are taken from the map, so the ruler stays where it was. */
-		.mapcol:has(.ruler-badges) .mapwrap {
-			height: calc(56svh - 24px);
-		}
-		.mapcol:has(.ruler-badges .rf-badge + .rf-badge) .mapwrap {
-			height: calc(56svh - 44px);
-		}
-		/* The credits of the map stay above the sheet's lip. */
-		.mapwrap :global(.maplibregl-ctrl-bottom-left),
-		.mapwrap :global(.maplibregl-ctrl-bottom-right) {
-			bottom: var(--map-lip);
-		}
-	}
-	@media (min-width: 900px) {
-		.app {
-			display: grid;
-			grid-template-columns: 410px minmax(0, 1fr);
-			grid-template-rows: auto minmax(0, 1fr);
-			grid-template-areas: 'briefing map' 'rail map';
-		}
-		.briefing {
-			grid-area: briefing;
-			grid-template-columns: minmax(0, 1fr) auto;
-			padding: 1rem;
-			gap: 0.65rem;
-			border-right: 1px solid var(--line);
-		}
-		.brief-title {
-			grid-column: 1/-1;
-		}
-		.brief-title h1 {
-			font-size: 2rem;
-		}
-		.rail {
-			grid-area: rail;
-		}
-		.frame {
-			grid-area: map;
-			flex-direction: row;
-			min-height: 0;
-		}
-		.rail {
-			overflow-y: auto;
-			border-right: 1px solid var(--line);
-			padding-left: 16px;
-			padding-right: 16px;
-		}
-		.mapcol {
-			flex: 1;
-			min-height: 0;
-		}
-		.mapwrap {
-			flex: 1;
-			height: auto;
-			min-height: 0;
-		}
-	}
-	.block,
-	.detail,
-	.credits {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-	}
-	.credits {
-		border-top: 1px solid var(--line);
-		padding-top: 12px;
-		gap: 6px;
-	}
-	.levels {
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 6px;
-	}
-	.level {
-		position: relative;
-		overflow: hidden;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 2px;
-		padding: 9px 9px 7px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius);
-		background: var(--bg);
-		cursor: pointer;
-		text-align: left;
-	}
-	.level::before {
-		content: '';
-		position: absolute;
-		inset: 0 0 auto 0;
-		height: 4px;
-		background: var(--c);
-	}
-	.level .n {
-		font-size: 22px;
-		font-weight: 500;
-		line-height: 1.1;
-	}
-	.level .t {
-		font-size: 12px;
-		color: var(--muted);
-	}
-	.level[aria-pressed='false'] {
-		opacity: 0.45;
-	}
-	.level[aria-pressed='false'] .n {
-		text-decoration: line-through;
-	}
-	.check {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-size: 13px;
-		color: var(--muted);
-		cursor: pointer;
-	}
-	.observed-frames .chip {
-		padding: 3px 8px;
-		font-size: 12px;
-		font-family: var(--font-data);
-	}
-	.rf-scale {
-		display: flex;
-		flex-direction: column;
-		gap: 3px;
-	}
-	.rf-scale-row {
-		display: grid;
-		grid-template-columns: 3.1rem minmax(0, 1fr);
-		align-items: center;
-		gap: 6px;
-	}
-	.rf-scale-label {
-		font-size: 11px;
-		color: var(--muted);
-		line-height: 1.2;
-	}
-	.rf-bar {
-		display: flex;
-		height: 9px;
-		border-radius: 5px;
-		overflow: hidden;
-		border: 1px solid var(--line);
-	}
-	.rf-bar i {
-		flex: 1;
-	}
-	.rf-marks {
-		display: grid;
-		grid-template-columns: repeat(var(--n, 9), 1fr);
-		font-size: 11px;
-		color: var(--muted);
-		line-height: 1.2;
-	}
-	.rf-marks .last {
-		text-align: right;
-		white-space: nowrap;
-	}
 	.map-badges {
 		position: absolute;
-		left: 10px;
-		top: 10px;
+		left: var(--tints-left, 12px);
+		bottom: var(--tints-bottom, calc(10px + var(--map-foot, 0px)));
 		z-index: 3;
-		max-width: calc(100% - 70px);
+		max-width: calc(100% - 24px);
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+		pointer-events: none;
+	}
+	@media (min-width: 900px) {
+		.map-badges.above-tints {
+			left: calc(var(--tints-left, 12px) + 312px);
+		}
+	}
+	@media (max-width: 899px) {
+		.map-badges.above-tints {
+			bottom: calc(114px + var(--map-foot, 0px));
+		}
+		.map-badges.above-radar {
+			bottom: calc(194px + var(--map-foot, 0px));
+		}
 	}
 	.rf-badge {
 		padding: 6px 10px;
-		background: color-mix(in srgb, var(--surface) 93%, transparent);
-		border: 1px solid var(--line);
+		background: var(--island-bg, color-mix(in srgb, var(--surface) 93%, transparent));
+		border: 1px solid var(--island-border, var(--line));
 		border-radius: var(--radius);
-		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+		box-shadow: var(--island-shadow, 0 1px 4px rgba(0, 0, 0, 0.25));
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
 	}
 	.rf-badge-note {
 		font-size: 11.5px;
-		color: var(--muted);
-	}
-	/* On a phone, between the map and the ruler of time: one line each, without the card, so the map keeps its pins. */
-	.ruler-badges {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		padding: 6px 12px 0;
-		background: var(--surface);
-	}
-	.ruler-badges .rf-badge {
-		padding: 0;
-		background: none;
-		border: 0;
-		border-radius: 0;
-		box-shadow: none;
-		flex-direction: row;
-		align-items: baseline;
-		gap: 6px;
-		min-width: 0;
-		white-space: nowrap;
-		line-height: 18px;
-	}
-	.ruler-badges .eyebrow {
-		margin: 0;
-		flex: none;
-		font-size: 12px;
-	}
-	.ruler-badges .rf-badge-note {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		color: var(--island-muted, var(--muted));
 	}
 	/* The key of the countries tinted at world scale, where the radar's card stands closer in (it only shows over France). */
 	.tints-key {
 		position: absolute;
-		left: 10px;
-		bottom: calc(26px + var(--map-foot, 0px));
+		left: var(--tints-left, 12px);
+		bottom: var(--tints-bottom, calc(10px + var(--map-foot, 0px)));
 		z-index: 3;
 		padding: 7px 10px 8px;
-		background: color-mix(in srgb, var(--surface) 93%, transparent);
-		border: 1px solid var(--line);
+		background: var(--island-bg, color-mix(in srgb, var(--surface) 93%, transparent));
+		border: 1px solid var(--island-border, var(--line));
 		border-radius: var(--radius);
-		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+		box-shadow: var(--island-shadow, 0 1px 4px rgba(0, 0, 0, 0.25));
 		pointer-events: none;
 	}
 	.tints-key .eyebrow {
@@ -2945,11 +2411,9 @@
 		background: repeating-linear-gradient(135deg, var(--nosource-line) 0 1.5px, var(--nosource-bg) 1.5px 5px);
 		opacity: 1;
 	}
-	/* On a phone, over the credit of the base map (as the radar's card), the colours side by side so that the world stays in sight. */
 	@media (max-width: 520px) {
 		.tints-key {
-			bottom: calc(54px + var(--map-foot, 0px) + var(--map-lip, 0px));
-			max-width: calc(100% - 20px);
+			max-width: calc(100% - 24px);
 			padding: 5px 8px 6px;
 		}
 		.tints-key ul {
@@ -2969,14 +2433,6 @@
 		display: flex;
 		flex-direction: column;
 		border-top: 1px solid var(--line);
-	}
-	.group {
-		padding: 12px 0 4px;
-		font-size: 12.5px;
-		color: var(--muted);
-	}
-	.empty {
-		padding: 14px 0;
 	}
 	.hint {
 		font-size: 13px;
