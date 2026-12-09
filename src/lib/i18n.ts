@@ -1731,7 +1731,34 @@ const fr = {
 	'shell.shortcuts.pureMap': 'Basculer Carte pure (F)',
 	'shell.shortcuts.close': 'Fermer le panneau ouvert (Échap)',
 	'shell.shortcuts.playPause': 'Lire ou mettre en pause la carte (Espace)',
-	'shell.shortcuts.stepTime': 'Reculer ou avancer d’un cran (← / →)'
+	'shell.shortcuts.stepTime': 'Reculer ou avancer d’un cran (← / →)',
+	// Lot 3: Beach flags catalog and snow-proportional ski areas layers & cards.
+	'calques.beachesCatalog': 'Plages (drapeaux)',
+	'calques.seaSpots': 'Spots mer & surf',
+	'calques.skiAreas': 'Domaines skiables',
+	'calques.mountainGroup': 'Montagne & Neige',
+	'beaches.zoomIn': 'Zoomez pour voir les plages.',
+	'beaches.offSeason': 'Hors saison / surveillance non publiée',
+	'beaches.surveillanceUnknown': 'Hors saison / Aucune donnée de surveillance officielle disponible',
+	'beaches.waterSea': 'Mer / océan',
+	'beaches.waterInland': 'Plan d’eau / rivière',
+	'beaches.nearestSpot': 'Spot le plus proche : {name} ({km} km)',
+	'ski.zoomIn': 'Zoomez pour voir les domaines skiables.',
+	'ski.altitudeRange': '{foot} m – {top} m',
+	'ski.lifts': '{count} remontée(s)',
+	'ski.snowline': 'Limite d’enneigement (modèle) : {m} m',
+	'ski.snowFoot': 'En bas ({m} m) : {cm} cm',
+	'ski.snowTop': 'Au sommet ({m} m) : {cm} cm',
+	'ski.freshSnow24': 'Neige fraîche 24 h : +{cm} cm',
+	'ski.freshSnow48': 'Neige fraîche 48 h : +{cm} cm',
+	'ski.outsideCoverage': 'Hors couverture nivologique Météo-France (35 massifs)',
+	'ski.unavailable': 'Modèle d’enneigement indisponible pour ce domaine',
+	'ski.summitWeather': 'Météo au sommet ({m} m)',
+	'ski.summitLoading': 'Chargement de la météo au sommet…',
+	'ski.summitFailed': 'Impossible de charger la météo au sommet.',
+	'ski.openNear': 'Ouvrir dans Autour de moi',
+	'ski.disclaimer':
+		'Modèle de neige en terrain plat par massif, pas l’enneigement des pistes ni l’état d’ouverture. Ne pas utiliser pour la sécurité.'
 } as const;
 
 export type Key = keyof typeof fr;
@@ -3415,7 +3442,34 @@ const en: Record<Key, string> = {
 	'shell.shortcuts.pureMap': 'Toggle clean map (F)',
 	'shell.shortcuts.close': 'Close open panel (Esc)',
 	'shell.shortcuts.playPause': 'Play or pause the map (Space)',
-	'shell.shortcuts.stepTime': 'Step backward or forward (← / →)'
+	'shell.shortcuts.stepTime': 'Step backward or forward (← / →)',
+	// Lot 3: Beach flags catalog and snow-proportional ski areas layers & cards.
+	'calques.beachesCatalog': 'Beaches (flags)',
+	'calques.seaSpots': 'Sea & surf spots',
+	'calques.skiAreas': 'Ski areas',
+	'calques.mountainGroup': 'Mountain & Snow',
+	'beaches.zoomIn': 'Zoom in to see beaches.',
+	'beaches.offSeason': 'Off season / surveillance not published',
+	'beaches.surveillanceUnknown': 'Off season / No official surveillance data available',
+	'beaches.waterSea': 'Sea / ocean',
+	'beaches.waterInland': 'Inland water / river',
+	'beaches.nearestSpot': 'Nearest spot: {name} ({km} km)',
+	'ski.zoomIn': 'Zoom in to see ski areas.',
+	'ski.altitudeRange': '{foot} m – {top} m',
+	'ski.lifts': '{count} lift(s)',
+	'ski.snowline': 'Model snowline: {m} m',
+	'ski.snowFoot': 'Base ({m} m): {cm} cm',
+	'ski.snowTop': 'Summit ({m} m): {cm} cm',
+	'ski.freshSnow24': 'Fresh snow 24h: +{cm} cm',
+	'ski.freshSnow48': 'Fresh snow 48h: +{cm} cm',
+	'ski.outsideCoverage': 'Outside Météo-France snow model coverage (35 massifs)',
+	'ski.unavailable': 'Snow model unavailable for this ski area',
+	'ski.summitWeather': 'Summit weather ({m} m)',
+	'ski.summitLoading': 'Loading summit weather…',
+	'ski.summitFailed': 'Could not load summit weather.',
+	'ski.openNear': 'Open in Near me',
+	'ski.disclaimer':
+		'Massif flat-ground snow model depth, not piste snowpack and not resort opening status. Not for safety.'
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { fr, en };

@@ -422,6 +422,18 @@ const answer = (req, res) => {
 		);
 		return;
 	}
+	// Compact positional catalog of all beaches for the map (`GET /v1/beaches/map`, vigie-api#263).
+	if (url.pathname === '/v1/beaches/map') {
+		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' });
+		res.end(readFileSync(join(dir, 'beaches-map.json')));
+		return;
+	}
+	// Precomputed snow model summary for ski areas (`GET /v1/ski/snow-summary`, vigie-api#263).
+	if (url.pathname === '/v1/ski/snow-summary') {
+		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=900' });
+		res.end(readFileSync(join(dir, 'ski-snow-summary.json')));
+		return;
+	}
 	// Synthesizes extended hourly (+48h..+72h), 3-hour medium-range (+72h..+168h), and 14/15-day daily forecasts
 	// in memory from `point.json` without mutating the fixture on disk (preserving `e2e/site.spec.ts` and `e2e/widget.spec.ts`).
 	const POINT_HOUR_KEYS = [
@@ -769,9 +781,20 @@ const answer = (req, res) => {
 		res.end(JSON.stringify({ detail: 'not recorded' }));
 		return;
 	}
-	res.writeHead(200, { 'content-type': 'application/json' });
 	// The ensemble probabilities are Météo-France's: the recorded ones are for a point in France, and the API gives none elsewhere.
 	if (url.pathname === '/v1/point' && file === 'point.json') {
+		const rawEle = url.searchParams.get('elevation');
+		let elevation = null;
+		if (rawEle !== null) {
+			const parsedEle = rawEle.trim() === '' ? NaN : Number(rawEle);
+			if (!Number.isFinite(parsedEle) || parsedEle < 0 || parsedEle > 4800) {
+				res.writeHead(422, { 'content-type': 'application/json' });
+				res.end(JSON.stringify({ detail: 'bad elevation' }));
+				return;
+			}
+			elevation = parsedEle;
+		}
+		res.writeHead(200, { 'content-type': 'application/json' });
 		const lat = Number(url.searchParams.get('lat'));
 		const lon = Number(url.searchParams.get('lon'));
 		let body = read(file);
@@ -795,6 +818,16 @@ const answer = (req, res) => {
 					d.date = new Date(Date.parse(`${d.date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 			}
 		}
+		if (elevation !== null) {
+			body.elevation_m = elevation;
+			if (body.current) {
+				body.current = {
+					...body.current,
+					temp_c: Math.round((body.current.temp_c - elevation * 0.0065) * 10) / 10,
+					feels_like_c: Math.round((body.current.feels_like_c - elevation * 0.0065) * 10) / 10
+				};
+			}
+		}
 		if (!(lat >= 41 && lat <= 51.5 && lon >= -5.5 && lon <= 10)) delete body.probabilities;
 		// Compact mode (or far-south test coordinates) omits hourly series, mirroring the API's honest null behavior.
 		if (url.searchParams.get('compact') !== 'false' || lat < -50) {
@@ -805,6 +838,7 @@ const answer = (req, res) => {
 		res.end(JSON.stringify(body));
 		return;
 	}
+	res.writeHead(200, { 'content-type': 'application/json' });
 	// The aurora estimate around Abisko (68.35, 18.83, a place no page asks for), for the alerts on the aurora (auroraAlerts.ts):
 	// Tromsø's recorded answer moved to begin its night at the current hour and read now, so that its best hour (32 %, possible,
 	// clouds known) is three hours ahead.

@@ -1,0 +1,22 @@
+{
+  "status": "ok",
+  "generated_utc": 1796059340,
+  "osm_data_utc": "2026-11-28T00:00:00Z",
+  "ign_read_utc": "2026-11-28T00:00:00Z",
+  "count": 10,
+  "fields": ["id", "name", "lat", "lon", "water", "country", "flag"],
+  "beaches": [
+    ["beach-hossegor-sud-1001", "Plage Sud d'Hossegor", 43.6605, -1.4445, "sea", "FR", null],
+    ["beach-hossegor-centrale-1002", "Plage Centrale d'Hossegor", 43.675, -1.442, "sea", "FR", null],
+    ["beach-capbreton-santocha-1003", "Plage de la Savane", 43.642, -1.448, "sea", "FR", null],
+    ["beach-biarritz-grande-1004", "Grande Plage de Biarritz", 43.4833, -1.5586, "sea", "FR", null],
+    ["beach-lacanau-centrale-1005", "Plage Centrale de Lacanau", 45.0012, -1.202, "sea", "FR", null],
+    ["beach-saint-malo-sillon-1006", "Plage du Sillon", 48.654, -2.012, "sea", "FR", null],
+    ["beach-nice-beau-rivage-1007", "Plage Beau Rivage", 43.6945, 7.269, "sea", "FR", null],
+    ["beach-annecy-albigny-2001", "Plage d'Albigny", 45.9012, 6.143, "inland", "FR", null],
+    ["beach-aix-bourget-2002", "Plage du Lido", 45.695, 5.889, "inland", "FR", null],
+    ["beach-san-sebastian-concha-3001", "Playa de la Concha", 43.3175, -1.988, "sea", "ES", null]
+  ],
+  "attribution": "Beaches, lifts and coastline: IGN, BD TOPO, read through the Géoplateforme (data.geopf.fr) on 2026-11-28, Licence Ouverte 2.0; whether a beach is by the sea, the lifts of each ski area and its lowest and highest points worked out by Vigie | Beaches and ski areas: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); merged with the IGN's beaches by Vigie",
+  "note": "A catalogue of beaches for a map, not a forecast and not a statement that a beach is monitored, open or safe today. `water` says whether the beach is by the sea or on a lake or a river, as worked out by Vigie from a coastline: the IGN's land and sea limit in France, OpenStreetMap's coastline elsewhere. `flag` is always null today (no official surveillance feed). Outside France the beaches are OpenStreetMap's alone."
+}

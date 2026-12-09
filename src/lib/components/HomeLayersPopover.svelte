@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { CloudFieldLayer } from '#lib/cloudFieldLayer.svelte.js';
+	import { BEACHES_MIN_ZOOM } from '#lib/beachesMap.js';
 	import CloudLegend from '#lib/components/CloudLegend.svelte';
 	import FlowScale from '#lib/components/FlowScale.svelte';
 	import LayerRow from '#lib/components/LayerRow.svelte';
@@ -13,6 +14,7 @@
 	import { radarTime, rate } from '#lib/radar.js';
 	import type { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import type { RainFieldLayer } from '#lib/rainFieldLayer.svelte.js';
+	import { SKI_MIN_ZOOM } from '#lib/skiAreas.js';
 	import type { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { FireTile, Level } from '#lib/types.js';
 	import { windTime } from '#lib/wind.js';
@@ -42,10 +44,17 @@
 		flow,
 		wind,
 		momentIsNow = true,
+		zoom = 0,
 		beachesOn = $bindable(false),
 		onsetbeaches,
 		beachesRuled = false,
 		seaStatus = 'idle',
+		beachFlagsOn = $bindable(false),
+		onsetbeachflags,
+		beachFlagsStatus = 'idle',
+		skiOn = $bindable(false),
+		onsetski,
+		skiStatus = 'idle',
 		categories,
 		hidden,
 		categoryCount,
@@ -78,10 +87,17 @@
 		flow: WindFieldLayer;
 		wind: WindLayer;
 		momentIsNow?: boolean;
+		zoom?: number;
 		beachesOn: boolean;
 		onsetbeaches?: (on: boolean) => void;
 		beachesRuled?: boolean;
 		seaStatus?: 'idle' | 'loading' | 'ok' | 'failed';
+		beachFlagsOn?: boolean;
+		onsetbeachflags?: (on: boolean) => void;
+		beachFlagsStatus?: 'idle' | 'loading' | 'ok' | 'failed';
+		skiOn?: boolean;
+		onsetski?: (on: boolean) => void;
+		skiStatus?: 'idle' | 'loading' | 'ok' | 'failed';
 		categories: string[];
 		hidden: SvelteSet<string>;
 		categoryCount: (category: string) => number;
@@ -409,7 +425,7 @@
 		<div class="group">
 			<h3 class="eyebrow">{tr('nav.sea')}</h3>
 			<LayerRow
-				name={tr('beaches.layer')}
+				name={tr('calques.seaSpots')}
 				source={tr('beaches.layerSub')}
 				testid="beaches-toggle"
 				bind:checked={
@@ -426,6 +442,53 @@
 				</p>
 				{#if beachesRuled}
 					<p class="muted small" data-testid="beaches-not-ruled">{tr('beaches.notRuled')}</p>
+				{/if}
+			{/if}
+
+			<LayerRow
+				name={tr('calques.beachesCatalog')}
+				source="OpenStreetMap · IGN"
+				testid="beach-flags-toggle"
+				bind:checked={
+					() => beachFlagsOn,
+					(v) => {
+						beachFlagsOn = v;
+						onsetbeachflags?.(v);
+					}
+				}
+			/>
+			{#if beachFlagsOn}
+				{#if beachFlagsStatus === 'loading'}
+					<p class="muted small">{tr('detail.loading')}</p>
+				{:else if beachFlagsStatus === 'failed'}
+					<p class="muted small">{tr('beaches.failed')}</p>
+				{:else if zoom < BEACHES_MIN_ZOOM}
+					<p class="muted small" data-testid="beach-flags-zoom-hint">{tr('beaches.zoomIn')}</p>
+				{/if}
+			{/if}
+		</div>
+
+		<div class="group">
+			<h3 class="eyebrow">{tr('calques.mountainGroup')}</h3>
+			<LayerRow
+				name={tr('calques.skiAreas')}
+				source="Météo-France · OpenStreetMap · IGN"
+				testid="ski-toggle"
+				bind:checked={
+					() => skiOn,
+					(v) => {
+						skiOn = v;
+						onsetski?.(v);
+					}
+				}
+			/>
+			{#if skiOn}
+				{#if skiStatus === 'loading'}
+					<p class="muted small">{tr('detail.loading')}</p>
+				{:else if skiStatus === 'failed'}
+					<p class="muted small">{tr('ski.unavailable')}</p>
+				{:else if zoom < SKI_MIN_ZOOM}
+					<p class="muted small" data-testid="ski-zoom-hint">{tr('ski.zoomIn')}</p>
 				{/if}
 			{/if}
 		</div>

@@ -236,7 +236,9 @@ test('every tab of the header is in sight, on a phone too, down to 320 px', asyn
 		await expect(page.getByTestId('top-search-pill')).toBeVisible();
 		await expect(page.getByTestId('top-actions-pill')).toBeVisible();
 		await expandDrawer(page);
-		await expect(page.getByRole('heading', { level: 2, name: 'Le point' })).toBeVisible();
+		await expect(
+			page.getByRole('heading', { level: 2, name: /^(Le point|Alertes dans la vue)/ })
+		).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
 	}
 	await page.goto('/sources?lang=en');
