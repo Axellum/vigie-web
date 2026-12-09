@@ -1,9 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
+import { recordedBasemap } from './basemap-tiles';
 import { closeLayers, openLayers } from './layers';
 
 // The order of the map's layers, from the bottom: the base map, the warnings, the rain radar (under the names of the base map),
 // the forecast wind's trails, then the badges of the measured wind on top. The map is read through `window.vigieMap`, set only
 // in a browser driven by tests (MapView.svelte).
+
+// The close tiles of the base map from the recordings (e2e/basemap-tiles.ts), which the service worker would fetch itself.
+test.use({ serviceWorkers: 'block' });
+test.beforeEach(({ page }) => recordedBasemap(page));
 
 const open = async (page: Page) => {
 	await page.goto('/');
