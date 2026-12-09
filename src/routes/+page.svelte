@@ -2134,7 +2134,10 @@
 		--map-ctrl-left: 0px;
 		--wind-left: 12px;
 		--wind-top: 64px;
+		--tints-left: 12px;
+		--tints-bottom: calc(10px + var(--map-foot, 0px));
 		--radar-left: 12px;
+		--radar-right: auto;
 		--radar-bottom: calc(10px + var(--map-foot, 0px));
 	}
 	@media (max-width: 639px) {
@@ -2159,15 +2162,21 @@
 	}
 	@media (max-width: 899px) {
 		.app-viewport:not(.pure) {
+			--tints-bottom: calc(52px + var(--map-foot, 0px));
 			--radar-bottom: calc(52px + var(--map-foot, 0px));
 		}
 	}
 	@media (min-width: 900px) {
+		.app-viewport:not(.pure) {
+			--radar-left: auto;
+			--radar-right: 12px;
+			--radar-bottom: calc(34px + var(--map-foot, 0px));
+		}
 		.app-viewport.drawer-open:not(.pure) {
 			--map-ctrl-left: 336px;
 			--wind-left: 344px;
 			--wind-top: 64px;
-			--radar-left: 344px;
+			--tints-left: 344px;
 		}
 		.app-viewport.drawer-open.top-wrapped:not(.pure) {
 			--wind-top: calc(var(--top-bar-h, 96px) + 20px);
@@ -2327,8 +2336,8 @@
 	}
 	.map-badges {
 		position: absolute;
-		left: var(--radar-left, 12px);
-		bottom: var(--radar-bottom, calc(10px + var(--map-foot, 0px)));
+		left: var(--tints-left, 12px);
+		bottom: var(--tints-bottom, calc(10px + var(--map-foot, 0px)));
 		z-index: 3;
 		max-width: calc(100% - 24px);
 		display: flex;
@@ -2337,9 +2346,8 @@
 		pointer-events: none;
 	}
 	@media (min-width: 900px) {
-		.map-badges.above-radar,
 		.map-badges.above-tints {
-			left: calc(var(--radar-left, 12px) + 312px);
+			left: calc(var(--tints-left, 12px) + 312px);
 		}
 	}
 	@media (max-width: 899px) {
@@ -2367,8 +2375,8 @@
 	/* The key of the countries tinted at world scale, where the radar's card stands closer in (it only shows over France). */
 	.tints-key {
 		position: absolute;
-		left: var(--radar-left, 12px);
-		bottom: var(--radar-bottom, calc(10px + var(--map-foot, 0px)));
+		left: var(--tints-left, 12px);
+		bottom: var(--tints-bottom, calc(10px + var(--map-foot, 0px)));
 		z-index: 3;
 		padding: 7px 10px 8px;
 		background: var(--island-bg, color-mix(in srgb, var(--surface) 93%, transparent));

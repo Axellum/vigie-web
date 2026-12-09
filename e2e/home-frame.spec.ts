@@ -369,106 +369,113 @@ test('the travel family colours the countries by one ministry, counts them, and 
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
-test('Lot 1 acceptance: desktop & mobile geometry, zero overlap/overflow, light/dark themes, FR/EN, sources & overflow menu', async ({
-	page
-}) => {
+async function verifyLot1Acceptance(
+	page: import('@playwright/test').Page,
+	size: { name: 'desktop' | 'mobile'; width: number; height: number }
+) {
 	const errors = collectErrors(page);
+	await page.setViewportSize({ width: size.width, height: size.height });
 
-	for (const size of [
-		{ name: 'desktop', width: 1280, height: 800 },
-		{ name: 'mobile', width: 375, height: 812 }
-	]) {
-		await page.setViewportSize({ width: size.width, height: size.height });
+	for (const scheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme: scheme });
+		for (const lang of ['fr', 'en'] as const) {
+			await page.goto(`/?lang=${lang}`);
+			await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
 
-		for (const scheme of ['light', 'dark'] as const) {
-			await page.emulateMedia({ colorScheme: scheme });
-			for (const lang of ['fr', 'en'] as const) {
-				await page.goto(`/?lang=${lang}`);
-				await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+			// 100dvh map & zero horizontal overflow.
+			const mapBox = (await page.locator('.mapwrap').boundingBox())!;
+			expect(mapBox.height).toBeGreaterThanOrEqual(size.height - 1);
+			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
 
-				// 100dvh map & zero horizontal overflow.
-				const mapBox = (await page.locator('.mapwrap').boundingBox())!;
-				expect(mapBox.height).toBeGreaterThanOrEqual(size.height - 1);
-				expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-					size.width
-				);
+			// Required floating islands visible, non-overlapping.
+			const searchPill = page.getByTestId('top-search-pill');
+			const actionsPill = page.getByTestId('top-actions-pill');
+			const drawer = page.getByTestId('context-drawer');
+			const drawerToggle = page.getByTestId('context-drawer-toggle');
+			const timeline = page.getByTestId('timeline-island');
+			const creditsBar = page.getByTestId('bottom-credits-bar');
 
-				// Required floating islands visible, non-overlapping.
-				const searchPill = page.getByTestId('top-search-pill');
-				const actionsPill = page.getByTestId('top-actions-pill');
-				const drawer = page.getByTestId('context-drawer');
-				const drawerToggle = page.getByTestId('context-drawer-toggle');
-				const timeline = page.getByTestId('timeline-island');
-				const creditsBar = page.getByTestId('bottom-credits-bar');
+			await expect(searchPill).toBeVisible();
+			await expect(actionsPill).toBeVisible();
+			await expect(drawer).toBeVisible();
+			await expect(timeline).toBeVisible();
+			await expect(creditsBar).toBeVisible();
 
-				await expect(searchPill).toBeVisible();
-				await expect(actionsPill).toBeVisible();
-				await expect(drawer).toBeVisible();
-				await expect(timeline).toBeVisible();
-				await expect(creditsBar).toBeVisible();
+			const searchBox = (await searchPill.boundingBox())!;
+			const actionsBox = (await actionsPill.boundingBox())!;
+			const timelineBox = (await timeline.boundingBox())!;
+			const creditsBox = (await creditsBar.boundingBox())!;
+			expect(boxesOverlap(searchBox, actionsBox)).toBe(false);
+			expect(timelineBox.y + timelineBox.height).toBeLessThanOrEqual(creditsBox.y + 1);
 
-				const searchBox = (await searchPill.boundingBox())!;
-				const actionsBox = (await actionsPill.boundingBox())!;
-				const timelineBox = (await timeline.boundingBox())!;
-				const creditsBox = (await creditsBar.boundingBox())!;
-				expect(boxesOverlap(searchBox, actionsBox)).toBe(false);
-				expect(timelineBox.y + timelineBox.height).toBeLessThanOrEqual(creditsBox.y + 1);
+			if (size.name === 'desktop') {
+				await expect(drawerToggle).toHaveAttribute('aria-expanded', 'true');
+				const drawerBox = (await drawer.boundingBox())!;
+				expect(drawerBox.width).toBeGreaterThanOrEqual(310);
+				expect(drawerBox.width).toBeLessThanOrEqual(330);
+				await expect(page.getByTestId('timeline-toggle')).toHaveAttribute('aria-expanded', 'true');
+			} else {
+				await expect(drawerToggle).toHaveAttribute('aria-expanded', 'false');
+				await expect(page.getByTestId('timeline-toggle')).toHaveAttribute('aria-expanded', 'false');
+			}
 
-				if (size.name === 'desktop') {
-					await expect(drawerToggle).toHaveAttribute('aria-expanded', 'true');
-					const drawerBox = (await drawer.boundingBox())!;
-					expect(drawerBox.width).toBeGreaterThanOrEqual(310);
-					expect(drawerBox.width).toBeLessThanOrEqual(330);
-					await expect(page.getByTestId('timeline-toggle')).toHaveAttribute('aria-expanded', 'true');
-				} else {
-					await expect(drawerToggle).toHaveAttribute('aria-expanded', 'false');
-					await expect(page.getByTestId('timeline-toggle')).toHaveAttribute('aria-expanded', 'false');
-				}
-
-				// Theme token values ("Atlas Tactile Clair" vs Dark).
-				const islandTokens = await page.evaluate(() => {
-					const cs = getComputedStyle(document.documentElement);
-					return {
-						bg: cs.getPropertyValue('--island-bg').trim(),
-						ink: cs.getPropertyValue('--island-ink').trim()
-					};
-				});
-				if (scheme === 'light') {
-					expect(islandTokens.ink).toBe('#1f2421');
-				} else {
-					expect(islandTokens.ink).toBe('#e8eef2');
-				}
+			// Theme token values ("Atlas Tactile Clair" vs Dark).
+			const islandTokens = await page.evaluate(() => {
+				const cs = getComputedStyle(document.documentElement);
+				return {
+					bg: cs.getPropertyValue('--island-bg').trim(),
+					ink: cs.getPropertyValue('--island-ink').trim()
+				};
+			});
+			if (scheme === 'light') {
+				expect(islandTokens.ink).toBe('#1f2421');
+			} else {
+				expect(islandTokens.ink).toBe('#e8eef2');
 			}
 		}
-
-		// Verify Sources modal & More menu on current viewport in French.
-		await page.emulateMedia({ colorScheme: 'light' });
-		await page.goto('/?lang=fr');
-		await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
-
-		await openSources(page);
-		const sources = page.getByTestId('sources-popover');
-		await expect(sources).toContainText(
-			'Vigie ne remplace pas les alertes officielles : suivez les consignes de vos autorités.'
-		);
-		await expect(sources).toContainText('OpenFreeMap');
-		await expect(sources.locator('a[href="/sources"]')).toBeVisible();
-		await closeSources(page);
-
-		await page.getByTestId('more-menu-toggle').click();
-		const menu = page.getByTestId('more-menu');
-		await expect(menu).toBeVisible();
-		for (const href of ['/countries', '/sources', '/about', '/sea', '/sky', '/travel', '/near']) {
-			await expect(menu.locator(`a[href="${href}"]`)).toBeVisible();
-		}
-		await page.getByTestId('install-pwa-btn').click();
-		const installModal = page.getByTestId('install-pwa-modal');
-		await expect(installModal).toBeVisible();
-		await installModal.getByRole('button', { name: 'Fermer' }).click();
-		await expect(installModal).toHaveCount(0);
 	}
 
+	// Verify Sources modal & More menu on current viewport in French.
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.goto('/?lang=fr');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+
+	await openSources(page);
+	const sources = page.getByTestId('sources-popover');
+	await expect(sources).toContainText(
+		'Vigie ne remplace pas les alertes officielles : suivez les consignes de vos autorités.'
+	);
+	await expect(sources).toContainText('OpenFreeMap');
+	await expect(sources.locator('a[href="/sources"]')).toBeVisible();
+	await closeSources(page);
+
+	await page.getByTestId('more-menu-toggle').click();
+	const menu = page.getByTestId('more-menu');
+	await expect(menu).toBeVisible();
+	for (const href of ['/countries', '/sources', '/about', '/sea', '/sky', '/travel', '/near']) {
+		await expect(menu.locator(`a[href="${href}"]`)).toBeVisible();
+	}
+	await page.getByTestId('install-pwa-btn').click();
+	const installModal = page.getByTestId('install-pwa-modal');
+	await expect(installModal).toBeVisible();
+	await installModal.getByRole('button', { name: 'Fermer' }).click();
+	await expect(installModal).toHaveCount(0);
+
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+}
+
+test('Lot 1 acceptance: desktop geometry, zero overlap/overflow, light/dark themes, FR/EN, sources & overflow menu', async ({
+	page
+}) => {
+	test.slow();
+	await verifyLot1Acceptance(page, { name: 'desktop', width: 1280, height: 800 });
+});
+
+test('Lot 1 acceptance: mobile geometry, zero overlap/overflow, light/dark themes, FR/EN, sources & overflow menu', async ({
+	page
+}) => {
+	test.slow();
+	await verifyLot1Acceptance(page, { name: 'mobile', width: 375, height: 812 });
 });
 
 test('Lot 1 acceptance: independent panel collapse, pure-map Zen snapshot/restore, and keyboard shortcuts', async ({

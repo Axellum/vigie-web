@@ -142,6 +142,7 @@
 	.card {
 		position: absolute;
 		left: var(--radar-left, 10px);
+		right: var(--radar-right, auto);
 		/* Over the bar of the moments of the towns' weather when the page shows it (`--map-foot`). */
 		bottom: var(--radar-bottom, calc(34px + var(--map-foot, 0px)));
 		z-index: 3;
@@ -283,6 +284,7 @@
 	.fold {
 		position: absolute;
 		left: var(--radar-left, 10px);
+		right: var(--radar-right, auto);
 		bottom: var(--radar-bottom, calc(26px + var(--map-foot, 0px)));
 		z-index: 3;
 		padding: 5px 10px;
