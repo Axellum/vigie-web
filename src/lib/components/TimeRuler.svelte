@@ -1,9 +1,9 @@
 <script lang="ts">
 	// The ruler of time under the home map (the sketch A chosen on 29/11/2026): ▶, the moment in big letters with how far it
-	// is and where its rain comes from, the shortcuts, then a track of three coloured stretches (5 min, 15 min, 1 h) with its
-	// notches and a handle one drags with the mouse, the finger or the keys, and under it the sources of each stretch. Every
-	// layer of the map follows the instant it chooses (`MapMoment`). On a phone it takes the whole width and folds the
-	// shortcuts.
+	// is and where its rain comes from, the shortcuts, then a track of four coloured stretches (5 min, 15 min, 1 h, 6 h / 1 d)
+	// with its notches and a handle one drags with the mouse, the finger or the keys, and under it the sources of each
+	// stretch. Every layer of the map follows the instant it chooses (`MapMoment`). On a phone it takes the whole width and
+	// folds the shortcuts.
 	import { translator, type Key, type Lang } from '#lib/i18n.js';
 	import type { MapMoment } from '#lib/mapMoment.svelte.js';
 	import {
@@ -50,14 +50,24 @@
 		now: 'ruler.shortcut.now',
 		inOneHour: 'ruler.shortcut.inOneHour',
 		tomorrowMorning: 'ruler.shortcut.tomorrowMorning',
-		tomorrowAfternoon: 'ruler.shortcut.tomorrowAfternoon'
+		tomorrowAfternoon: 'ruler.shortcut.tomorrowAfternoon',
+		d3: 'ruler.shortcut.d3',
+		d7: 'ruler.shortcut.d7',
+		d14: 'ruler.shortcut.d14'
 	};
-	const colour = { nowcast: 'var(--ruler-5)', short: 'var(--ruler-15)', hourly: 'var(--ruler-60)' };
+	const colour: Record<RulerZoneKey, string> = {
+		nowcast: 'var(--ruler-5)',
+		short: 'var(--ruler-15)',
+		hourly: 'var(--ruler-60)',
+		extended: 'var(--ruler-ext)'
+	};
 	const zoneText: Record<RulerZoneKey, [Key, Key]> = {
 		nowcast: ['ruler.zone.nowcast', 'ruler.zoneShort.nowcast'],
 		short: ['ruler.zone.short', 'ruler.zoneShort.short'],
-		hourly: ['ruler.zone.hourly', 'ruler.zoneShort.hourly']
+		hourly: ['ruler.zone.hourly', 'ruler.zoneShort.hourly'],
+		extended: ['ruler.zone.extended', 'ruler.zoneShort.extended']
 	};
+	const outOfRange = $derived(moment.t > moment.now + 48 * 3600);
 
 	let unfolded = $state(false);
 	let track: HTMLDivElement | undefined = $state();
@@ -173,7 +183,7 @@
 		</div>
 		<div class="notches" aria-hidden="true">
 			{#each moment.notches as n (n.t)}
-				<i class:major={isMajor(n, offset)} style:left="{at(n.t)}%"></i>
+				<i class:major={isMajor(n, offset, anchor)} style:left="{at(n.t)}%"></i>
 			{/each}
 		</div>
 		{#each ticks as k (k.t)}
@@ -195,14 +205,19 @@
 			</p>
 		{/each}
 	</div>
+
+	{#if outOfRange}
+		<p class="out-of-range" data-testid="ruler-out-of-range" role="status">{tr('ruler.outOfRange')}</p>
+	{/if}
 </div>
 
 <style>
 	.ruler {
-		/* The three stretches: the site's blue, then two of the wind's colours, never a level colour. */
+		/* The four stretches: the site's blue, two of the wind's colours, and emerald for medium-range, never a level colour. */
 		--ruler-5: var(--accent);
 		--ruler-15: var(--wind-4);
 		--ruler-60: var(--wind-1);
+		--ruler-ext: #059669;
 		padding: 10px 18px 12px;
 		background: var(--surface);
 		border-top: 1px solid var(--line);
@@ -213,7 +228,8 @@
 	.head {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		flex-wrap: wrap;
+		gap: 8px 12px;
 		margin-bottom: 4px;
 	}
 	.play {
@@ -241,6 +257,7 @@
 		outline-offset: 2px;
 	}
 	.when {
+		flex: 1 1 200px;
 		min-width: 0;
 		margin: 0;
 		display: flex;
@@ -262,16 +279,18 @@
 	.jumps {
 		margin-left: auto;
 		display: flex;
-		gap: 6px;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 4px;
 	}
 	.jumps button,
 	.fold {
-		padding: 4px 10px;
+		padding: 3px 9px;
 		border: 1px solid var(--line);
 		border-radius: 14px;
 		background: none;
 		color: var(--muted);
-		font: 500 12.5px/1.2 var(--font-body);
+		font: 500 12px/1.2 var(--font-body);
 		white-space: nowrap;
 		cursor: pointer;
 	}
@@ -371,15 +390,27 @@
 		display: flex;
 	}
 	.sources p {
+		min-width: 0;
 		margin: 0;
 		padding: 3px 6px 0 0;
 		border-top: 2px solid;
 		color: var(--muted);
 		font-size: 11.5px;
 		line-height: 1.3;
+		overflow-wrap: break-word;
 	}
 	.sources .short {
 		display: none;
+	}
+	.out-of-range {
+		margin: 6px 0 0;
+		padding: 4px 9px;
+		border: 1px solid color-mix(in srgb, var(--ruler-ext) 42%, transparent);
+		border-radius: 8px;
+		background: color-mix(in srgb, var(--ruler-ext) 10%, transparent);
+		color: var(--ink);
+		font-size: 11.5px;
+		line-height: 1.3;
 	}
 
 	@media (max-width: 640px) {
@@ -407,6 +438,7 @@
 			order: 3;
 			flex-basis: 100%;
 			flex-wrap: wrap;
+			justify-content: flex-start;
 			margin-left: 0;
 		}
 		.jumps.unfolded {

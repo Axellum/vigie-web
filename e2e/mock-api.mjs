@@ -422,6 +422,95 @@ const answer = (req, res) => {
 		);
 		return;
 	}
+	// Synthesizes extended hourly (+48h..+72h), 3-hour medium-range (+72h..+168h), and 14/15-day daily forecasts
+	// in memory from `point.json` without mutating the fixture on disk (preserving `e2e/site.spec.ts` and `e2e/widget.spec.ts`).
+	const POINT_HOUR_KEYS = [
+		'time_utc',
+		'temp_c',
+		'precipitation_mm',
+		'precipitation_probability_pct',
+		'wind_kmh',
+		'wind_gust_kmh',
+		'wind_deg',
+		'cloud_cover_pct',
+		'weather_code',
+		'is_day'
+	];
+
+	function synthesizeHourly(
+		shiftedHourly,
+		now,
+		targetCount,
+		{ keys = null, warmer = 0, inFr = false, townIndex = -1 } = {}
+	) {
+		if (!shiftedHourly.length) return [];
+		const spanS = Math.max(3600, shiftedHourly.length * 3600);
+		const pool = [...shiftedHourly];
+		let cycle = 1;
+		while (pool.filter((h) => h.time_utc + 3600 > now).length < targetCount && cycle < 4) {
+			const shift = cycle * spanS;
+			for (const h of shiftedHourly) pool.push({ ...h, time_utc: h.time_utc + shift });
+			cycle++;
+		}
+		return pool
+			.filter((h) => h.time_utc + 3600 > now)
+			.slice(0, targetCount)
+			.map((h, k) => {
+				const out = keys ? Object.fromEntries(keys.map((key) => [key, h[key]])) : { ...h };
+				out.temp_c = Math.round((h.temp_c + warmer) * 10) / 10;
+				if (inFr) out.precipitation_probability_pct = null;
+				if (townIndex === 1 && k < 3) out.precipitation_mm = 1.2;
+				if (townIndex === 2) out.wind_gust_kmh = 58;
+				return out;
+			});
+	}
+
+	function synthesizeMediumHourly(
+		shiftedHourly,
+		lastHourlyUtc,
+		now,
+		{ keys = null, warmer = 0, inFr = false, townIndex = -1 } = {}
+	) {
+		if (!shiftedHourly.length) return [];
+		const step = 3 * 3600;
+		const firstT = Math.floor(lastHourlyUtc / step) * step + step;
+		const endT = now + 168 * 3600;
+		const out = [];
+		for (let t = firstT, k = 0; t <= endT; t += step, k++) {
+			const src = shiftedHourly[(k * 3) % shiftedHourly.length];
+			const entry = keys ? Object.fromEntries(keys.map((key) => [key, src[key]])) : { ...src };
+			entry.time_utc = t;
+			entry.temp_c = Math.round((src.temp_c + warmer + ((k % 3) - 1) * 0.8) * 10) / 10;
+			if (inFr) entry.precipitation_probability_pct = null;
+			if (townIndex === 1 && k % 4 === 0) entry.precipitation_mm = 1.4;
+			if (townIndex === 2 && k % 3 === 0) entry.wind_gust_kmh = 56;
+			out.push(entry);
+		}
+		return out;
+	}
+
+	function extendDailySeries(shiftedDaily, targetDays, now, warmer = 0) {
+		if (!shiftedDaily.length) return [];
+		const todayMs = Date.parse(`${new Date(now * 1000).toISOString().slice(0, 10)}T00:00:00Z`);
+		const out = [];
+		for (let k = 0; k < targetDays; k++) {
+			const tpl = shiftedDaily[k % shiftedDaily.length];
+			const delta = k >= shiftedDaily.length ? ((k % 5) - 2) * 0.7 : 0;
+			const wetDay = k >= shiftedDaily.length && k % 4 === 2;
+			const windyDay = k >= shiftedDaily.length && k % 5 === 3;
+			out.push({
+				...tpl,
+				date: new Date(todayMs + k * 86_400_000).toISOString().slice(0, 10),
+				code: wetDay ? 63 : tpl.code,
+				tmin: Math.round((tpl.tmin + warmer + delta) * 10) / 10,
+				tmax: Math.round((tpl.tmax + warmer + delta) * 10) / 10,
+				rain_mm: wetDay ? 6.4 : tpl.rain_mm,
+				wind_max: windyDay ? 38 : tpl.wind_max
+			});
+		}
+		return out;
+	}
+
 	// The weather of the towns of the home map: the recorded point for every place, moved by whole days to look read today (its hours
 	// from the current one on), a little warmer or colder from a place to the next; the second place gets rain within the hour and
 	// the third a strong wind, so that the pills show their drop and their arrow.
@@ -434,37 +523,35 @@ const answer = (req, res) => {
 		}
 		const point = read('point.json');
 		const now = Math.floor(Date.now() / 1000);
-		const days = Math.floor((now - point.server_utc) / 86400);
-		const shifted = moved(point, days * 86400);
+		const daysShift = Math.floor((now - point.server_utc) / 86400);
+		const shifted = moved(point, daysShift * 86400);
 		const day = (iso) =>
-			new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-		const keys = [
-			'time_utc',
-			'temp_c',
-			'precipitation_mm',
-			'precipitation_probability_pct',
-			'wind_kmh',
-			'wind_gust_kmh',
-			'wind_deg',
-			'cloud_cover_pct',
-			'weather_code',
-			'is_day'
-		];
-		const hours = Number(url.searchParams.get('hours') || 36);
+			new Date(Date.parse(`${iso}T00:00:00Z`) + daysShift * 86_400_000).toISOString().slice(0, 10);
+		const hours = Math.min(72, Math.max(1, Number(url.searchParams.get('hours') || 36)));
+		const daysParam = Math.min(14, Math.max(1, Number(url.searchParams.get('days') || 5)));
+		const mediumRange = url.searchParams.get('medium_range') === 'true';
 		const places = at.map(([lat, lon], i) => {
 			const warmer = (i % 5) - 2;
 			const inFr = lat >= 41 && lat <= 51.5 && lon >= -5.5 && lon <= 10;
-			const hourly = shifted.hourly
-				.filter((h) => h.time_utc + 3600 > now)
-				.slice(0, hours)
-				.map((h, k) => {
-					const out = Object.fromEntries(keys.map((key) => [key, h[key]]));
-					out.temp_c = h.temp_c + warmer;
-					if (inFr) out.precipitation_probability_pct = null;
-					if (i === 1 && k < 3) out.precipitation_mm = 1.2;
-					if (i === 2) out.wind_gust_kmh = 58;
-					return out;
-				});
+			const hourly = synthesizeHourly(shifted.hourly, now, hours, {
+				keys: POINT_HOUR_KEYS,
+				warmer,
+				inFr,
+				townIndex: i
+			});
+			const lastHourlyUtc = hourly.at(-1)?.time_utc ?? Math.floor(now / 3600) * 3600;
+			const mediumHourly = mediumRange
+				? synthesizeMediumHourly(shifted.hourly, lastHourlyUtc, now, {
+						keys: POINT_HOUR_KEYS,
+						warmer,
+						inFr,
+						townIndex: i
+					})
+				: undefined;
+			const daily =
+				daysParam > 5
+					? extendDailySeries(shifted.daily, daysParam, now, warmer)
+					: shifted.daily.slice(0, daysParam).map((d) => ({ ...d, date: day(d.date) }));
 			const { radar_tile_url_template, radar_timestamp_utc, ...nowcast } = shifted.rain_nowcast;
 			if (i === 1) nowcast.mm_per_step = [0, 0.3, 0.6, 0.4];
 			return {
@@ -480,7 +567,8 @@ const answer = (req, res) => {
 				},
 				rain_nowcast: nowcast,
 				hourly,
-				daily: shifted.daily.slice(0, 5).map((d) => ({ ...d, date: day(d.date) }))
+				...(mediumHourly ? { medium_hourly: mediumHourly } : {}),
+				daily
 			};
 		});
 		res.writeHead(200, { 'content-type': 'application/json' });
@@ -489,7 +577,7 @@ const answer = (req, res) => {
 				version: '1.0',
 				server_utc: now,
 				hours,
-				days: 5,
+				days: daysParam,
 				places,
 				attribution: point.weather_attribution
 			})
@@ -688,12 +776,24 @@ const answer = (req, res) => {
 		const lon = Number(url.searchParams.get('lon'));
 		let body = read(file);
 		// Around La Rochelle (a place no other test asks for), the point moved by whole days to look read today, so that the bar of
-		// every forecast has hours and days to come (e2e/home-frame.spec.ts).
+		// every forecast has hours and days to come (e2e/home-frame.spec.ts). Full web responses also receive 72h hourly, 3h medium
+		// range (+72h..+168h), and 14/15-day daily forecasts dynamically without altering `point.json`.
 		if (lat >= 46 && lat <= 46.3 && lon >= -1.3 && lon <= -1) {
-			const days = Math.floor((Date.now() / 1000 - body.server_utc) / 86400);
+			const now = Math.floor(Date.now() / 1000);
+			const days = Math.floor((now - body.server_utc) / 86400);
 			body = moved(body, days * 86400);
-			for (const d of body.daily)
-				d.date = new Date(Date.parse(`${d.date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+			const deviceType = url.searchParams.get('device_type') ?? 'web';
+			if (deviceType === 'web' && url.searchParams.get('compact') === 'false') {
+				const baseHourly = body.hourly;
+				const hourly = synthesizeHourly(baseHourly, now, 72);
+				const lastHourlyUtc = hourly.at(-1)?.time_utc ?? Math.floor(now / 3600) * 3600;
+				body.hourly = hourly;
+				body.medium_hourly = synthesizeMediumHourly(baseHourly, lastHourlyUtc, now);
+				body.daily = extendDailySeries(body.daily, 15, now);
+			} else {
+				for (const d of body.daily)
+					d.date = new Date(Date.parse(`${d.date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+			}
 		}
 		if (!(lat >= 41 && lat <= 51.5 && lon >= -5.5 && lon <= 10)) delete body.probabilities;
 		// Compact mode (or far-south test coordinates) omits hourly series, mirroring the API's honest null behavior.

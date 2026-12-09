@@ -1,0 +1,1 @@
+- Extend the home map timeline and town weather up to 14 days with a 4-segment progressive ruler, 3-hour medium-range steps (+72 h to +168 h), daily fallback up to day 14, and an explicit out-of-range notice beyond +48 h.

@@ -644,6 +644,7 @@ async function readTowns(cells: { lat: number; lon: number }[]): Promise<(TownWe
 	const query = new URLSearchParams(cells.map((c) => ['at', `${c.lat},${c.lon}`]));
 	query.set('hours', String(TOWN_HOURS));
 	query.set('days', String(TOWN_DAYS));
+	query.set('medium_range', 'true');
 	const { places, attribution } = townsFromApi(await getJson(`/v1/points?${query}`, 40_000));
 	if (attribution) townAttribution = attribution;
 	if (places.length !== cells.length) throw new ApiError('Vigie API answered another number of places', null);
@@ -1504,17 +1505,17 @@ function routePointsFromApi(
 }
 
 function townCacheCoversRoute(town: TownWeather, hours: number, maxTimestampUtc?: number): boolean {
-	if (hours <= TOWN_HOURS) return true;
-	if (maxTimestampUtc === undefined || !town.hourly.length) return false;
+	if (town.hourly.length < hours) return false;
+	if (maxTimestampUtc === undefined) return true;
+	if (!town.hourly.length) return false;
 	const lastT = town.hourly[town.hourly.length - 1].t;
 	return lastT + 3600 > maxTimestampUtc;
 }
 
 /**
  * Fetches `/v1/points` for deduplicated `0.05°` route cells in sequential batches of `<= 40` cells.
- * Only reuses a fresh `townCache` entry when `hours <= TOWN_HOURS` (`40`) or all route passage timestamps
- * are covered by `town.hourly`; otherwise caches under `routePoints:<cell>:<hours>` so `+41h..+72h` routes
- * are never truncated.
+ * Only reuses a fresh `townCache` entry when `town.hourly` covers `hours` and all route passage timestamps;
+ * otherwise caches under `routePoints:<cell>:<hours>` so long routes are never served truncated data.
  */
 export async function getRoutePoints(
 	cells: { lat: number; lon: number }[],

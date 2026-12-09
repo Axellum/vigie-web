@@ -352,6 +352,8 @@ export interface PointWeather {
 	drought: DroughtStatus | null;
 	/** Optional hourly weather forecast series (up to 72 hours); null when absent. */
 	hourly?: HourlyWeatherPoint[] | null;
+	/** Optional 3-hour medium-range forecast series (+72 h to +168 h); empty when absent. */
+	mediumHourly?: HourlyWeatherPoint[];
 	/** Optional past barometric pressure series (up to 24 hours); null when absent. */
 	pressureHistory?: PressureHistoryPoint[] | null;
 	/** Optional hourly air quality series (up to 72 hours); null when absent. */

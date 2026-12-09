@@ -1,11 +1,12 @@
 // The ruler of time under the home map: one instant for every layer of the map (the rain, the wind, the clouds, the towns'
 // weather). Its notches go 5 minutes apart for the first hour (Météo-France's radar, observed then forecast by PIAF), 15
-// minutes apart up to 6 hours (AROME-PI), then an hour apart up to 48 hours (AROME, then ARPEGE). Each stretch takes a
-// fixed share of the ruler, so that the next hour reads as wide as the two days. Pure: TimeRuler.svelte draws what these
-// functions place, and mapMoment.svelte.ts keeps the instant chosen.
+// minutes apart up to 6 hours (AROME-PI), an hour apart up to 48 hours (AROME, then ARPEGE), then 6-hour steps up to day 7
+// and daily steps up to day 14 (ARPEGE / ECMWF IFS). Each stretch takes a fixed share of the ruler, so that the next hour
+// reads wide while reaching two weeks ahead. Pure: TimeRuler.svelte draws what these functions place, and mapMoment.svelte.ts
+// keeps the instant chosen.
 import { t as tr, type Key, type Lang } from './i18n';
 
-export type RulerZoneKey = 'nowcast' | 'short' | 'hourly';
+export type RulerZoneKey = 'nowcast' | 'short' | 'hourly' | 'extended';
 
 export interface RulerZone {
 	key: RulerZoneKey;
@@ -17,11 +18,15 @@ export interface RulerZone {
 	share: number;
 }
 
-/** The three stretches of the ruler, in order. */
+const EXTENDED_MID_S = 7 * 86_400;
+const EXTENDED_MID_SHARE = 0.2;
+
+/** The four stretches of the ruler, in order. */
 export const RULER_ZONES: readonly RulerZone[] = [
-	{ key: 'nowcast', stepS: 300, endS: 3600, share: 0.28 },
-	{ key: 'short', stepS: 900, endS: 6 * 3600, share: 0.3 },
-	{ key: 'hourly', stepS: 3600, endS: 48 * 3600, share: 0.42 }
+	{ key: 'nowcast', stepS: 300, endS: 3600, share: 0.16 },
+	{ key: 'short', stepS: 900, endS: 6 * 3600, share: 0.18 },
+	{ key: 'hourly', stepS: 3600, endS: 48 * 3600, share: 0.3 },
+	{ key: 'extended', stepS: 6 * 3600, endS: 14 * 86_400, share: 0.36 }
 ];
 
 export interface Notch {
@@ -38,31 +43,52 @@ export const rulerAnchor = (now: number) => Math.floor(now / 300) * 300;
 
 /**
  * The notches of the ruler from `now` (epoch seconds): every 5 minutes up to the anchor + 1 h (13 notches, now
- * included), then on the quarter hours up to + 6 h (about 20), then on the whole hours up to + 48 h (42). The quarters and
- * the hours are those of UTC, which are those of the forecasts' images.
+ * included), on the quarter hours up to + 6 h (20), on the whole hours up to + 48 h (42), every 6 h UTC up to + 7 d (20),
+ * and daily at 12:00 UTC from + 7 d to + 14 d (7). Total: 102 notches.
  */
 export function rulerNotches(now: number): Notch[] {
 	const anchor = rulerAnchor(now);
 	const out: Notch[] = [];
 	for (const z of RULER_ZONES) {
+		if (z.key !== 'extended') {
+			const end = anchor + z.endS;
+			const last = out.at(-1);
+			let t = last ? Math.floor(last.t / z.stepS) * z.stepS + z.stepS : anchor;
+			for (; t <= end; t += z.stepS) out.push({ t, zone: z.key });
+			continue;
+		}
+		const midEnd = anchor + EXTENDED_MID_S;
+		const lastHourly = out.at(-1);
+		let t = lastHourly ? Math.floor(lastHourly.t / (6 * 3600)) * (6 * 3600) + 6 * 3600 : anchor;
+		for (; t <= midEnd; t += 6 * 3600) out.push({ t, zone: 'extended' });
 		const end = anchor + z.endS;
-		const last = out.at(-1);
-		let t = last ? Math.floor(last.t / z.stepS) * z.stepS + z.stepS : anchor;
-		for (; t <= end; t += z.stepS) out.push({ t, zone: z.key });
+		const noonFirst = Math.floor((midEnd - 12 * 3600) / 86_400) * 86_400 + 12 * 3600 + 86_400;
+		for (let d = noonFirst; d <= end; d += 86_400) out.push({ t: d, zone: 'extended' });
 	}
 	return out;
 }
 
-/** The bounds in time of each stretch (epoch seconds) and in share of the ruler. */
+/** The bounds in time of each stretch (epoch seconds) and in share of the ruler, splitting 'extended' at +7 d. */
 function stretches(anchor: number) {
 	let start = anchor;
 	let x = 0;
-	return RULER_ZONES.map((z) => {
-		const s = { key: z.key, from: start, to: anchor + z.endS, x0: x, x1: x + z.share };
-		start = s.to;
-		x = s.x1;
-		return s;
-	});
+	const out: { key: RulerZoneKey; from: number; to: number; x0: number; x1: number }[] = [];
+	for (const z of RULER_ZONES) {
+		if (z.key === 'extended') {
+			const mid = anchor + EXTENDED_MID_S;
+			const xMid = Math.round((x + EXTENDED_MID_SHARE) * 1e9) / 1e9;
+			out.push({ key: 'extended', from: start, to: mid, x0: x, x1: xMid });
+			out.push({ key: 'extended', from: mid, to: anchor + z.endS, x0: xMid, x1: 1 });
+			start = anchor + z.endS;
+			x = 1;
+		} else {
+			const x1 = Math.round((x + z.share) * 1e9) / 1e9;
+			out.push({ key: z.key, from: start, to: anchor + z.endS, x0: x, x1 });
+			start = anchor + z.endS;
+			x = x1;
+		}
+	}
+	return out;
 }
 
 /** Where an instant stands on the ruler of `anchor`, from 0 (left) to 1 (right); before or after it, at its edge. */
@@ -157,7 +183,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * The day of an instant as one says it from `now`: "Ce soir", "Cet après-midi", "Ce matin", "Cette nuit" for today (and for
- * the small hours after an evening), "Demain", then the day's name.
+ * the small hours after an evening), "Demain", the weekday name within the week, then weekday + short calendar date from +7 d.
  */
 export function dayWord(lang: Lang, t: number, now: number, offsetS: number): string {
 	const at = parts(t, offsetS);
@@ -170,6 +196,15 @@ export function dayWord(lang: Lang, t: number, now: number, offsetS: number): st
 		return tr(lang, 'ruler.day.evening');
 	}
 	if (days === 1) return tr(lang, 'ruler.day.tomorrow');
+	if (days >= 7) {
+		const s = new Intl.DateTimeFormat(LOCALE[lang], {
+			weekday: 'short',
+			day: 'numeric',
+			month: 'short',
+			timeZone: 'UTC'
+		}).format(at.date);
+		return capital(s);
+	}
 	return capital(weekday(lang, t, offsetS, 'long'));
 }
 
@@ -177,9 +212,10 @@ export function dayWord(lang: Lang, t: number, now: number, offsetS: number): st
 export const momentTitle = (lang: Lang, t: number, now: number, offsetS: number) =>
 	`${dayWord(lang, t, now, offsetS)} ${clockTime(lang, t, offsetS)}`;
 
-/** A span of minutes: "20 min", "1 h 15", "14 h" (English: "1 h 15 min"). */
+/** A span of minutes: "20 min", "1 h 15", "14 h", or "3 j" beyond 48 h (English: "1 h 15 min", "3 d"). */
 function span(lang: Lang, minutes: number): string {
 	if (minutes < 60) return `${minutes} min`;
+	if (minutes > 48 * 60) return tr(lang, 'time.d', { n: Math.round(minutes / 1440) });
 	const h = Math.floor(minutes / 60);
 	const m = minutes % 60;
 	if (!m || minutes >= 6 * 60) return `${h} h`;
@@ -188,7 +224,7 @@ function span(lang: Lang, minutes: number): string {
 
 /**
  * How far an instant is from now: "maintenant" within 5 minutes before (the last radar image is that old), "dans 20
- * min", "dans 1 h 15", "dans 14 h"; earlier, "il y a 10 min".
+ * min", "dans 1 h 15", "dans 14 h", "dans 3 j"; earlier, "il y a 10 min".
  */
 export function fromNow(lang: Lang, t: number, now: number): string {
 	const minutes = Math.round((t - now) / 60);
@@ -197,13 +233,14 @@ export function fromNow(lang: Lang, t: number, now: number): string {
 	return tr(lang, 'ruler.in', { d: span(lang, minutes) });
 }
 
-/** What draws the map's rain at an instant of the ruler: the observed radar, its forecast (PIAF), AROME-PI or AROME/ARPEGE. */
+/** What draws the map's weather at an instant of the ruler: observed radar, PIAF, AROME-PI, AROME/ARPEGE, or medium range. */
 export function sourceKey(t: number, now: number): Key {
 	const anchor = rulerAnchor(now);
 	if (t <= now) return 'ruler.src.observed';
 	if (t <= anchor + 3600) return 'ruler.src.nowcast';
 	if (t <= anchor + 6 * 3600) return 'ruler.src.short';
-	return 'ruler.src.hourly';
+	if (t <= anchor + 48 * 3600) return 'ruler.src.hourly';
+	return 'ruler.src.extended';
 }
 
 /** The words a screen reader says for the instant: "Ce soir 23 h 00, dans 20 min, prévision du radar". */
@@ -236,11 +273,17 @@ export function rulerTicks(
 	widthPx?: number
 ): RulerTick[] {
 	const anchor = rulerAnchor(now);
+	const dayMark = (d: number) => (lang === 'fr' ? `J+${d}` : `D+${d}`);
 	const cands: { t: number; text: string }[] = [
 		{ t: anchor, text: tr(lang, 'ruler.tick.now') },
 		{ t: anchor + 3600, text: '+1 h' },
 		{ t: anchor + 6 * 3600, text: '+6 h' },
 		{ t: anchor + 48 * 3600, text: '+48 h' },
+		{ t: anchor + 14 * 86_400, text: dayMark(14) },
+		{ t: anchor + 7 * 86_400, text: dayMark(7) },
+		{ t: anchor + 5 * 86_400, text: dayMark(5) },
+		{ t: anchor + 10 * 86_400, text: dayMark(10) },
+		{ t: anchor + 3 * 86_400, text: dayMark(3) },
 		{ t: anchor + 15 * 60, text: '+15 min' },
 		{ t: anchor + 30 * 60, text: '+30' },
 		{ t: anchor + 45 * 60, text: '+45' },
@@ -259,8 +302,9 @@ export function rulerTicks(
 		else if (h % 6 === 0) hours.push({ t, text: clockHour(lang, t, offsetS) });
 	}
 	cands.push(...hours);
+	for (const d of [4, 6, 8, 9, 11, 12, 13]) cands.push({ t: anchor + d * 86_400, text: dayMark(d) });
 	const kept: RulerTick[] = [];
-	const span = (text: string, pos: number): [number, number] => {
+	const spanPx = (text: string, pos: number): [number, number] => {
 		const w = widthPx ?? 0;
 		const len = text.length * TICK_CHAR_PX;
 		const x = pos * w;
@@ -269,8 +313,8 @@ export function rulerTicks(
 	const apart = (a: RulerTick, text: string, pos: number): boolean => {
 		if (Math.abs(a.pos - pos) < minGap) return false;
 		if (widthPx === undefined) return true;
-		const [a0, a1] = span(a.text, a.pos);
-		const [b0, b1] = span(text, pos);
+		const [a0, a1] = spanPx(a.text, a.pos);
+		const [b0, b1] = spanPx(text, pos);
 		return a1 + TICK_SPACE_PX <= b0 || b1 + TICK_SPACE_PX <= a0;
 	};
 	for (const c of cands) {
@@ -280,28 +324,34 @@ export function rulerTicks(
 	return kept.sort((a, b) => a.pos - b.pos);
 }
 
-/** Whether a notch gets a long mark: the quarters of the first hour, the hours of the next ones, every 6 hours after. */
-export function isMajor(n: Notch, offsetS: number): boolean {
+/** Whether a notch gets a long mark: quarters in nowcast, hours in short, every 6h in hourly, midnights/noons & days in extended. */
+export function isMajor(n: Notch, offsetS: number, anchor?: number): boolean {
 	const { h, m } = parts(n.t, offsetS);
 	if (n.zone === 'nowcast') return m % 15 === 0;
 	if (n.zone === 'short') return m === 0;
-	return h % 6 === 0 && m === 0;
+	if (n.zone === 'hourly') return h % 6 === 0 && m === 0;
+	if (anchor !== undefined && n.t > anchor + EXTENDED_MID_S) return true;
+	return n.t % 43_200 === 0 || ((h === 0 || h === 12) && m === 0 && offsetS % (6 * 3600) !== 0);
 }
 
-export type ShortcutKey = 'now' | 'inOneHour' | 'tomorrowMorning' | 'tomorrowAfternoon';
+export type ShortcutKey = 'now' | 'inOneHour' | 'tomorrowMorning' | 'tomorrowAfternoon' | 'd3' | 'd7' | 'd14';
 
-/** The shortcuts of the ruler and the notch each one goes to: now, in 1 h, tomorrow at 8 h and at 14 h (the place's clock). */
+/** The shortcuts of the ruler and the notch each one goes to: now, in 1 h, tomorrow morning/afternoon, +3 d, +7 d and +14 d. */
 export function rulerShortcuts(
 	notches: readonly Notch[],
 	now: number,
 	offsetS: number
 ): { key: ShortcutKey; index: number }[] {
 	if (!notches.length) return [];
-	const tomorrow = (parts(now, offsetS).day + 1) * 86_400 - offsetS;
+	const today = parts(now, offsetS).day * 86_400 - offsetS;
+	const tomorrow = today + 86_400;
 	return [
 		{ key: 'now', index: 0 },
 		{ key: 'inOneHour', index: notchAtTime(notches, notches[0].t + 3600) },
 		{ key: 'tomorrowMorning', index: notchAtTime(notches, tomorrow + 8 * 3600) },
-		{ key: 'tomorrowAfternoon', index: notchAtTime(notches, tomorrow + 14 * 3600) }
+		{ key: 'tomorrowAfternoon', index: notchAtTime(notches, tomorrow + 14 * 3600) },
+		{ key: 'd3', index: notchAtTime(notches, today + 3 * 86_400 + 12 * 3600) },
+		{ key: 'd7', index: notchAtTime(notches, today + 7 * 86_400 + 12 * 3600) },
+		{ key: 'd14', index: notches.length - 1 }
 	];
 }

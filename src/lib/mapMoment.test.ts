@@ -61,7 +61,7 @@ describe('the moment of the map', () => {
 		expect(m.t).toBe(ANCHOR);
 		expect(m.isNow).toBe(true);
 		expect(m.zone).toBe('nowcast');
-		expect(m.notches).toHaveLength(75);
+		expect(m.notches).toHaveLength(102);
 	});
 
 	it('moves a notch, a stretch, or to a notch chosen', () => {
@@ -78,7 +78,12 @@ describe('the moment of the map', () => {
 		m.stepZone(1);
 		expect(m.zone).toBe('hourly');
 		m.stepZone(1);
-		expect(m.index).toBe(74);
+		expect(m.zone).toBe('extended');
+		expect(m.index).toBe(75);
+		m.stepZone(1);
+		expect(m.index).toBe(101);
+		m.stepZone(-1);
+		expect(m.index).toBe(75);
 		m.stepZone(-1);
 		expect(m.t).toBe(at(4, 0, 30));
 		m.stepZone(-1);
@@ -87,7 +92,7 @@ describe('the moment of the map', () => {
 		m.stepZone(-1);
 		expect(m.t).toBe(at(22, 45));
 		m.select(999);
-		expect(m.index).toBe(74);
+		expect(m.index).toBe(101);
 		m.selectTime(at(12, 20, 30));
 		expect(m.t).toBe(at(12, 0, 30));
 	});
@@ -128,18 +133,28 @@ describe('the moment of the map', () => {
 		expect(m.index).toBe(1);
 	});
 
-	it('plays the hourly stretch once, to + 48 h, and starts it again from its end', () => {
+	it('advances cleanly from hourly into extended and pauses at the last extended notch (+14 d)', () => {
 		vi.useFakeTimers();
 		const m = new MapMoment(NOW, 700);
-		m.select(72);
+		m.select(73);
 		m.play();
-		vi.advanceTimersByTime(1400);
+		vi.advanceTimersByTime(700);
 		expect(m.index).toBe(74);
+		expect(m.zone).toBe('hourly');
+		vi.advanceTimersByTime(700);
+		expect(m.index).toBe(75);
+		expect(m.zone).toBe('extended');
+		expect(m.playing).toBe(true);
+		// Play through the remaining 26 extended notches (75 -> 101).
+		vi.advanceTimersByTime(26 * 700);
+		expect(m.index).toBe(101);
+		expect(m.playing).toBe(true);
 		vi.advanceTimersByTime(700);
 		expect(m.playing).toBe(false);
-		expect(m.index).toBe(74);
+		expect(m.index).toBe(101);
+		// Starting play again from the end of extended restarts at the beginning of extended.
 		m.play();
-		expect(m.index).toBe(33);
+		expect(m.index).toBe(75);
 		m.destroy();
 		expect(m.playing).toBe(false);
 	});

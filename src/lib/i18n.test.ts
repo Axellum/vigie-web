@@ -53,6 +53,17 @@ const SHELL_KEYS: Key[] = [
 	'shell.shortcuts.stepTime'
 ];
 
+const TIMELINE_14D_KEYS: Key[] = [
+	'ruler.shortcut.d3',
+	'ruler.shortcut.d7',
+	'ruler.shortcut.d14',
+	'ruler.zone.extended',
+	'ruler.zoneShort.extended',
+	'ruler.src.extended',
+	'ruler.outOfRange',
+	'route.beyondForecast'
+];
+
 describe('i18n', () => {
 	it('reads the language from the Accept-Language header', () => {
 		expect(langFromHeader('en-GB,en;q=0.9,fr;q=0.8')).toBe('en');
@@ -76,6 +87,13 @@ describe('i18n', () => {
 		expect(t('en', 'shell.layersCount', { count: 3 })).toBe('3 active');
 		expect(t('fr', 'shell.sourcesCount', { count: 4 })).toBe('4 source(s)');
 		expect(t('en', 'shell.sourcesCount', { count: 4 })).toBe('4 source(s)');
+	});
+
+	it('provides non-empty FR and EN translations for all 14-day timeline keys', () => {
+		for (const key of TIMELINE_14D_KEYS) {
+			expect(t('fr', key).trim().length).toBeGreaterThan(0);
+			expect(t('en', key).trim().length).toBeGreaterThan(0);
+		}
 	});
 
 	it('writes relative times', () => {

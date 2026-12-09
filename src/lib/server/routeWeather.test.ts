@@ -52,13 +52,13 @@ describe('route weather server helpers (vigie.ts)', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('reuses fresh townCache for <= 40h routes, but fetches full hours into routePointCache for +41h..+72h routes', async () => {
+	it('reuses fresh townCache within 72h, but fetches fresh hours into routePointCache when route extends beyond townCache', async () => {
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (input: string | URL) => {
 				const url = new URL(String(input));
 				fetches.push(url);
-				const hours = Number(url.searchParams.get('hours') ?? 40);
+				const hours = Number(url.searchParams.get('hours') ?? 72);
 				const places = url.searchParams.getAll('at').map((at) => {
 					const [lat, lon] = at.split(',').map(Number);
 					return {
@@ -77,23 +77,26 @@ describe('route weather server helpers (vigie.ts)', () => {
 		const { getTowns, getRoutePoints } = await import('./vigie');
 		const cell = { lat: 48.85, lon: 2.35 };
 
-		// Populate townCache (40 hours).
+		// Populate townCache (72 hours, 14 days, medium_range=true).
 		await getTowns([cell]);
 		expect(fetches).toHaveLength(1);
+		expect(fetches[0].searchParams.get('hours')).toBe('72');
+		expect(fetches[0].searchParams.get('days')).toBe('14');
+		expect(fetches[0].searchParams.get('medium_range')).toBe('true');
 
-		// Route within 40h reuses townCache with 0 fetches.
+		// Route within 72h reuses townCache with 0 fetches.
 		const shortRoute = await getRoutePoints([cell], 24, 2, T0 + 20 * 3600);
 		expect(fetches).toHaveLength(1);
-		expect(shortRoute.points.get('48.85,2.35')?.hourly).toHaveLength(24 <= 40 ? 40 : 24);
+		expect(shortRoute.points.get('48.85,2.35')?.hourly).toHaveLength(72);
 
-		// Route at +60h MUST NOT reuse 40h truncated townCache; fetches /v1/points?hours=60&days=3.
-		const longRoute = await getRoutePoints([cell], 60, 3, T0 + 55 * 3600);
+		// Route extending past townCache horizon (> 72h, e.g. +84h) MUST NOT reuse townCache; fetches into routePointCache.
+		const longRoute = await getRoutePoints([cell], 84, 4, T0 + 78 * 3600);
 		expect(fetches).toHaveLength(2);
-		expect(fetches[1].searchParams.get('hours')).toBe('60');
-		expect(longRoute.points.get('48.85,2.35')?.hourly).toHaveLength(60);
+		expect(fetches[1].searchParams.get('hours')).toBe('72');
+		expect(longRoute.points.get('48.85,2.35')?.hourly).toHaveLength(72);
 
-		// Subsequent call for the same 60h route hits routePointCache (0 extra fetches).
-		await getRoutePoints([cell], 60, 3, T0 + 55 * 3600);
+		// Subsequent call for the same 84h route hits routePointCache (0 extra fetches).
+		await getRoutePoints([cell], 84, 4, T0 + 78 * 3600);
 		expect(fetches).toHaveLength(2);
 	});
 

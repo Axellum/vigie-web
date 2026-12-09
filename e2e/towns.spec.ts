@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeLayers, jumpView, openLayers } from './layers';
+import { positionOf, rulerAnchor } from '../src/lib/timeRuler';
+import { closeLayers, expandTimeline, jumpView, openLayers } from './layers';
 
 // The weather of the towns on the home map (`/data/towns.json`, read from the API's `/v1/points`; the mock gives the recorded point
 // of e2e/fixtures/point.json for every town, moved to today, with rain at the second town and a strong wind at the third). On at
@@ -129,4 +130,43 @@ test('on a phone, a tap on a pill opens the whole card as a sheet from the botto
 	expect(Math.round(box.y + box.height)).toBe(screen.height);
 	await card.getByRole('button', { name: 'Fermer la météo de la ville' }).click();
 	await expect(card).toHaveCount(0);
+});
+
+test('town pills update cleanly at medium range (J+5, medium_hourly) and extended range (J+10, daily summary)', async ({
+	page
+}, info) => {
+	test.skip(info.project.name !== 'desktop', 'desktop ruler keeps all shortcuts visible');
+	const errors = collectErrors(page);
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await jumpView(page, 'France');
+
+	const paris = page.locator('[data-testid="town-pill"][data-town="Paris"]');
+	await expect(paris).toBeVisible({ timeout: 20_000 });
+	await expect(paris.locator('.lo')).toHaveCount(0);
+
+	await expandTimeline(page);
+	const slider = ruler(page).getByRole('slider', { name: 'Moment montré sur la carte' });
+	const box = (await slider.boundingBox())!;
+	const now = Math.floor(Date.now() / 1000);
+	const anchor = rulerAnchor(now);
+
+	// Medium range (J+5, inside +72h..+168h medium_hourly): sub-daily forecast without daily min/max span.
+	await slider.click({
+		position: { x: positionOf(anchor + 5 * 86_400, anchor) * box.width, y: box.height / 2 }
+	});
+	await expect(page.getByTestId('ruler-out-of-range')).toBeVisible();
+	await expect(paris).toBeVisible();
+	await expect(paris).toHaveAccessibleName(/^Paris : -?\d+°/);
+	await expect(paris.locator('.lo')).toHaveCount(0);
+
+	// Extended range (J+10, beyond +7d): falls back cleanly to daily min/max summary.
+	await slider.click({
+		position: { x: positionOf(anchor + 10 * 86_400, anchor) * box.width, y: box.height / 2 }
+	});
+	await expect(paris).toBeVisible();
+	await expect(paris.locator('.lo')).toHaveText(/^-?\d+°$/);
+	await expect(paris).toHaveAccessibleName(/^Paris : -?\d+°/);
+
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });

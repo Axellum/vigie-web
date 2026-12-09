@@ -199,9 +199,12 @@ test('the trails follow the ruler of time: the hour of AROME over France, none w
 		.toBe(true);
 	await expect.poll(async () => (await trails(page)).inked, { timeout: 15_000 }).toBeGreaterThan(300);
 
-	// At the end of the ruler (+48 h) the recorded forecast has no image: the panel says so, nothing else is drawn.
+	// At the end of the ruler (J+14, beyond +48 h) the recorded forecast has no image: the canvas clears cleanly, the ruler
+	// shows its out-of-range notice, and the layer panel says so.
 	await slider.focus();
 	await page.keyboard.press('End');
+	await expect(page.getByTestId('ruler-out-of-range')).toBeVisible();
+	await expect(canvas(page)).toHaveCount(0);
 	await expect(page.getByTestId('flow-no-frame')).toHaveText('Pas de vent prévu à ce moment.');
 	await expect(page.getByTestId('flow-legend')).toHaveCount(0);
 	expect(errors).toEqual([]);

@@ -192,7 +192,7 @@ export function projectRouteWeatherAt(
 		const candidateWarnings = base?.warnings ?? weather.warnings;
 		const activeWarnings = candidateWarnings.filter((w) => warningActiveAt(w, t));
 		const precipProbPct = hourly?.precipProbPct ?? null;
-		const tempC = hourly?.tempC ?? base?.tempC ?? null;
+		const tempC = hourly?.tempC ?? null;
 
 		const risk = classifySampleRisk(
 			{
@@ -351,6 +351,8 @@ function toDatetimeLocalValue(unixS: number): string {
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+const ROUTE_FORECAST_HORIZON_S = 48 * 3600;
+
 export class RouteFamily {
 	profile = $state<RouteProfile>('car');
 	pace = $state<RoutePace>('normal');
@@ -359,6 +361,7 @@ export class RouteFamily {
 	departureOffsetMin = $state(0);
 	departureCustomLocal = $state(toDatetimeLocalValue(Math.floor(Date.now() / 1000)));
 	nowUtc = $state(Math.floor(Date.now() / 1000));
+	timelineT = $state<number | null>(null);
 
 	pickWaypointIndex = $state<number | null>(null);
 	selectedSampleIndex = $state<number | null>(null);
@@ -449,8 +452,42 @@ export class RouteFamily {
 		return projectRouteWeatherAt(this.plan.samples, this.weather, this.effectiveDepartureUtc, this.profile);
 	});
 
-	readonly displayedSamples = $derived(this.projected.samples);
-	readonly displayedSegments = $derived(this.projected.segments);
+	readonly maxHourlyUtc = $derived.by<number | null>(() => {
+		const pts = this.weather?.cellSeries.points;
+		if (!pts) return null;
+		let maxT = -Infinity;
+		for (const p of Object.values(pts)) {
+			const last = p.hourly?.at(-1);
+			if (last && last.t + 3600 > maxT) maxT = last.t + 3600;
+		}
+		return Number.isFinite(maxT) ? maxT : null;
+	});
+
+	readonly beyondForecast = $derived.by(() => {
+		if (!this.plan || !this.weather) return false;
+		const limit = this.nowUtc + ROUTE_FORECAST_HORIZON_S;
+		if (this.effectiveDepartureUtc > limit) return true;
+		return this.displayedSamples.some(
+			(s) => s.t > limit || (this.maxHourlyUtc !== null && s.t > this.maxHourlyUtc)
+		);
+	});
+
+	readonly displayedSamples = $derived.by(() => {
+		const raw = this.projected.samples;
+		if (!raw.length) return raw;
+		const limit = this.nowUtc + ROUTE_FORECAST_HORIZON_S;
+		const maxH = this.maxHourlyUtc;
+		const timelineOutOfRange = this.timelineT !== null && this.timelineT > limit;
+		return raw.map((s) => {
+			const outOfSpan = s.t > limit && (s.rainSource === 'none' || s.gustSource === 'none');
+			const pastHourly = maxH !== null && s.t > maxH;
+			if (!timelineOutOfRange && !outOfSpan && !pastHourly) return s;
+			return { ...s, risk: 'unknown' as RouteRiskLevel };
+		});
+	});
+	readonly displayedSegments = $derived.by(() =>
+		this.displayedSamples.length ? colorRouteSegments(this.displayedSamples) : this.projected.segments
+	);
 
 	readonly worstRisk = $derived.by((): RouteRiskLevel => {
 		if (!this.displayedSamples.length) return 'unknown';

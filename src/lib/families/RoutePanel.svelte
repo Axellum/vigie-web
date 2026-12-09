@@ -28,6 +28,7 @@
 		signedIn = false,
 		here = null,
 		now,
+		timelineT = null,
 		onensurehere,
 		onshowtime,
 		onfit,
@@ -39,11 +40,20 @@
 		signedIn?: boolean;
 		here?: Place | null;
 		now: number;
+		timelineT?: number | null;
 		onensurehere?: () => Promise<Place | null>;
 		onshowtime: (t: number) => void;
 		onfit: () => void;
 		onclose: () => void;
 	} = $props();
+
+	const beyondForecast = $derived(
+		Boolean(
+			route.plan &&
+			route.weather &&
+			(route.beyondForecast || (timelineT !== null && timelineT > now + 48 * 3600))
+		)
+	);
 
 	const tr = $derived(translator(lang));
 
@@ -751,6 +761,10 @@
 
 	{#if route.weather?.paused}
 		<p class="note small" role="status">{tr('route.paused')}</p>
+	{/if}
+
+	{#if beyondForecast}
+		<p class="note small" role="status" data-testid="route-beyond-forecast">{tr('route.beyondForecast')}</p>
 	{/if}
 
 	<!-- Mandatory Vigie disclaimer -->
