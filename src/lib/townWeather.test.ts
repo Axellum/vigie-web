@@ -8,6 +8,7 @@ import {
 	readAt,
 	TOWN_DAYS,
 	TOWN_HOURS,
+	TOWN_MEDIUM_HOURS_MAX,
 	townsFromApi,
 	type TownWeather
 } from './townWeather';
@@ -25,7 +26,7 @@ function apiPlace(over: Record<string, unknown> = {}) {
 		fallback_used: false,
 		current: { temp_c: 9.4, feels_like_c: 7, wind_kmh: 12, gust_kmh: 20, wind_deg: 250, weather_code: 3 },
 		rain_nowcast: { interval_minutes: 15, mm_per_step: [0, 0, 0, 0], rain_expected_60m: false, max_mm_h: 0 },
-		hourly: Array.from({ length: 48 }, (_, k) => ({
+		hourly: Array.from({ length: 80 }, (_, k) => ({
 			time_utc: HOUR0 + k * 3600,
 			temp_c: 9 + (k % 6),
 			precipitation_mm: k >= 4 && k < 6 ? 0.5 : 0,
@@ -37,12 +38,24 @@ function apiPlace(over: Record<string, unknown> = {}) {
 			weather_code: k >= 4 && k < 6 ? 61 : 2,
 			is_day: true
 		})),
-		daily: ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02'].map((date, k) => ({
-			date,
+		medium_hourly: Array.from({ length: 44 }, (_, k) => ({
+			time_utc: HOUR0 + (72 + k * 3) * 3600,
+			temp_c: 15 + (k % 4),
+			precipitation_mm: k === 2 ? 1.4 : 0,
+			precipitation_probability_pct: 30,
+			wind_kmh: 14,
+			wind_gust_kmh: k === 2 ? 48 : 22,
+			wind_deg: 240,
+			cloud_cover_pct: 60,
+			weather_code: k === 2 ? 61 : 2,
+			is_day: true
+		})),
+		daily: Array.from({ length: 14 }, (_, k) => ({
+			date: new Date(Date.UTC(2026, 10, 28 + k)).toISOString().slice(0, 10),
 			code: k === 2 ? 63 : 1,
 			tmin: 2 + k,
 			tmax: 10 + k,
-			rain_mm: k === 2 ? 8.4 : 0,
+			rain_mm: k === 2 ? 8.4 : k === 10 ? 4.2 : 0,
 			rain_probability_pct: 20,
 			wind_max: k === 3 ? 41 : 15
 		})),
@@ -68,6 +81,7 @@ describe('townsFromApi', () => {
 		expect(t.current?.tempC).toBe(9.4);
 		expect(t.current?.gustKmh).toBe(20);
 		expect(t.hourly).toHaveLength(TOWN_HOURS);
+		expect(t.mediumHourly).toHaveLength(TOWN_MEDIUM_HOURS_MAX);
 		expect(t.daily).toHaveLength(TOWN_DAYS);
 		expect(Object.keys(t.hourly[0]).sort()).toEqual(
 			[
@@ -141,8 +155,45 @@ describe('readAt', () => {
 	});
 
 	it('gives nothing for a moment the forecast does not reach', () => {
-		expect(readAt(town(), { kind: 'hour', t: HOUR0 + 60 * 3600 }, NOW)).toBeNull();
+		expect(readAt(town(), { kind: 'hour', t: HOUR0 + 16 * 86_400 }, NOW)).toBeNull();
+		expect(
+			readAt(town({ hourly: [], medium_hourly: [], daily: [] }), { kind: 'hour', t: HOUR0 + 60 * 3600 }, NOW)
+		).toBeNull();
 		expect(readAt(town({ daily: [] }), { kind: 'day', days: 2 }, NOW)).toBeNull();
+	});
+
+	it('uses rate5mMmH in the first hour without double-counting hourly[0]', () => {
+		const withPiaf = town({
+			rain_nowcast: {
+				interval_minutes: 15,
+				mm_per_step: [1, 0, 0, 0],
+				rain_expected_60m: true,
+				max_mm_h: 12,
+				start_utc: HOUR0,
+				rate_5m_mm_h: [0, 0, 0, 0, 12, 12, 0, 0, 0, 0, 0, 0]
+			}
+		});
+		const r = readAt(withPiaf, { kind: 'now' }, NOW)!;
+		expect(r.rainMm).toBeCloseTo(2.0);
+		expect(rainShown(r)).toBe(true);
+		const rHour = readAt(withPiaf, { kind: 'hour', t: HOUR0 + 600 }, NOW)!;
+		expect(rHour.rainMm).toBeCloseTo(2.0);
+	});
+
+	it('reads +72 h .. +168 h from mediumHourly within ±3 h and falls back to daily when mediumHourly is empty or beyond', () => {
+		// k = 2 in mediumHourly is HOUR0 + 78h: temp 17, precip 1.4, gust 48
+		const medReading = readAt(town(), { kind: 'hour', t: HOUR0 + 79 * 3600 }, NOW)!;
+		expect(medReading).toMatchObject({ temp: 17, tempMin: null, rainMm: 1.4, wind: 48, day: true });
+
+		// When mediumHourly is absent/empty, never fabricate sub-daily temp/wind: fall back to calendar daily summary.
+		const noMed = readAt(town({ medium_hourly: [] }), { kind: 'hour', t: HOUR0 + 79 * 3600 }, NOW)!;
+		expect(noMed.day).toBe(true);
+		expect(noMed.tempMin).not.toBeNull();
+		expect(noMed.temp).toBe(13); // day +3 (2026-12-01): tmax 10 + 3
+
+		// Beyond mediumHourly (+10 d): falls back to daily summary up to J+14.
+		const day10 = readAt(town(), { kind: 'hour', t: HOUR0 + 10 * 86_400 + 2 * 3600 }, NOW)!;
+		expect(day10).toMatchObject({ day: true, temp: 20, tempMin: 12, rainMm: 4.2 });
 	});
 });
 

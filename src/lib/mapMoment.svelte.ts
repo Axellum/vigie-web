@@ -86,7 +86,7 @@ export class MapMoment {
 	/** The stretch of the ruler being played: the one the instant was in when ▶ was pressed. */
 	#playing = $state<RulerZoneKey | null>(null);
 
-	/** The notches of the ruler from now: 5 min for 1 h, 15 min to 6 h, 1 h to 48 h. */
+	/** The notches of the ruler from now: 5 min for 1 h, 15 min to 6 h, 1 h to 48 h, 6 h to 7 d, daily to 14 d. */
 	readonly notches = $derived<Notch[]>(rulerNotches(this.#now));
 	/** The index of the notch chosen. */
 	readonly index = $derived(Math.max(0, notchAtTime(this.notches, this.#chosen)));
@@ -141,7 +141,7 @@ export class MapMoment {
 	 * back, the start of the current stretch, or of the previous one when already there.
 	 */
 	stepZone(by: 1 | -1): void {
-		const keys: RulerZoneKey[] = ['nowcast', 'short', 'hourly'];
+		const keys: RulerZoneKey[] = ['nowcast', 'short', 'hourly', 'extended'];
 		const z = keys.indexOf(this.zone);
 		const [first] = zoneRange(this.notches, this.zone);
 		if (by > 0) {
@@ -155,13 +155,13 @@ export class MapMoment {
 	}
 
 	/**
-	 * ▶: moves a notch every `stepMs`, looping over the stretch the instant is in (the radar's hour, AROME-PI's 6 hours);
-	 * the hourly stretch plays once and stops at + 48 h. From the end of a stretch, starts again from its beginning.
+	 * ▶: moves a notch every `stepMs`, looping over the short stretches (`nowcast`, `short`); from `hourly`, plays
+	 * seamlessly into `extended` and pauses at + 14 d (`J+14`). From the end of `extended`, starts again from its beginning.
 	 */
 	play(): void {
 		if (this.#playing) return;
 		const [first, last] = zoneRange(this.notches, this.zone);
-		if (this.index >= last) this.select(first);
+		if (this.zone !== 'hourly' && this.index >= last) this.select(first);
 		this.#playing = this.zone;
 		this.#schedule();
 	}
@@ -188,9 +188,18 @@ export class MapMoment {
 		if (!zone) return;
 		const [first, last] = zoneRange(this.notches, zone);
 		if (first < 0 || this.index < first || this.index > last) return this.pause();
-		if (this.index < last) this.select(this.index + 1);
-		else if (zone === 'hourly') return this.pause();
-		else this.select(first);
+		if (this.index < last) {
+			this.select(this.index + 1);
+		} else if (zone === 'hourly') {
+			const [extFirst] = zoneRange(this.notches, 'extended');
+			if (extFirst < 0) return this.pause();
+			this.#playing = 'extended';
+			this.select(extFirst);
+		} else if (zone === 'extended') {
+			return this.pause();
+		} else {
+			this.select(first);
+		}
 		this.#schedule();
 	}
 

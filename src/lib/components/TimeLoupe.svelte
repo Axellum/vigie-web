@@ -11,6 +11,7 @@
 	import { translator, type Lang } from '#lib/i18n.js';
 	import {
 		dayStart,
+		loupeHourlySeries,
 		loupeSegments,
 		loupeT,
 		loupeX,
@@ -111,10 +112,12 @@
 	const gustFig = (kmh: number) => `${Math.round(speed(kmh, units.wind))}`;
 	const localHour = (t: number) => new Date((t + off) * 1000).getUTCHours();
 	const localDate = (t: number) => new Date((t + off) * 1000).toISOString().slice(0, 10);
+	const series = $derived(loupeHourlySeries(w));
+	const lastBaseT = $derived(w.hourly?.length ? w.hourly[w.hourly.length - 1].t : -Infinity);
 
-	// The hourly value of a series at any instant, between its hours.
+	// The hourly + 3-hour medium-range value of a series at any instant, interpolated between points.
 	function at(key: 'tempC' | 'windGustKmh', t: number): number | null {
-		const hs = w.hourly ?? [];
+		const hs = series;
 		for (let i = 0; i < hs.length - 1; i++) {
 			const a = hs[i],
 				b = hs[i + 1];
@@ -208,24 +211,25 @@
 			tr('loupe.gustUnit', { unit: speedLabel(lang, units.wind) })
 		);
 
-		// --- the sky: one icon every hour in the first hours, every three hours after, one a day at the end
-		const hs = (w.hourly ?? []).filter((h) => h.t >= now - 1800);
+		// --- the sky: one icon every hour in the first hours, every three hours after (hourly + mediumHourly), one a day at the end
+		const hs = series.filter((h) => h.t >= now - 1800);
 		const hourEnd = segs.find((g) => g.key === 'hourly')?.to ?? now;
 		const c = w.current;
 		const kindNow = atNight(wmoKind(c?.code ?? hs[0]?.weatherCode), hs[0]?.isDay !== false);
 		s += iconSvg(P, kindNow, 22, { x: x(now) + 14, y: Y.icon + 11 });
 		let lastIcon = x(now) + 14;
 		for (const h of hs) {
-			if (h.t + 3600 > hourEnd || h.t < now + 1800) continue;
-			const px = x(h.t + 1800);
+			const step = h.t > lastBaseT ? 3 * 3600 : 3600;
+			if (h.t + step > hourEnd || h.t < now + 1800) continue;
+			const px = x(Math.min(h.t + step / 2, hourEnd));
 			if (px - lastIcon < 34) continue;
-			if (h.t - now > 6 * 3600 && localHour(h.t) % 3 !== 0) continue;
+			if (h.t <= lastBaseT && h.t - now > 6 * 3600 && localHour(h.t) % 3 !== 0) continue;
 			s += iconSvg(P, atNight(wmoKind(h.weatherCode), h.isDay !== false), 20, { x: px, y: Y.icon + 11 });
 			lastIcon = px;
 		}
 		for (const e of days) s += iconSvg(P, wmoKind(e.d.code), 20, { x: (e.x0 + e.x1) / 2, y: Y.icon + 11 });
 
-		// --- the temperature: a curve over the hours, each day's low and high after
+		// --- the temperature: a curve over the hours and 3h medium range, each day's low and high after
 		const temps: number[] = [];
 		hs.forEach((h) => h.tempC != null && h.t <= hourEnd && temps.push(h.tempC));
 		days.forEach((e) => {
@@ -249,7 +253,9 @@
 			if (first != null) s += txt(x(now) + 4, ty(first) - 5, 11.5, P.orange, deg(first), { weight: 700 });
 			let lastLabel = x(now) + 30;
 			for (const h of hs) {
-				if (h.tempC == null || h.t > hourEnd - 3600 || h.t < now + 3600 || localHour(h.t) % 6 !== 0) continue;
+				const isMed = h.t > lastBaseT;
+				if (h.tempC == null || h.t > hourEnd - 3600 || h.t < now + 3600) continue;
+				if (isMed ? Math.round(h.t / 3600) % 6 !== 0 : localHour(h.t) % 6 !== 0) continue;
 				const px = x(h.t);
 				if (px - lastLabel < 36) continue;
 				s += txt(px, ty(h.tempC) - 5, 10.5, P.orange, deg(h.tempC), { anchor: 'middle' });
@@ -286,39 +292,48 @@
 					s += bar(x(p.t - 900), x(p.t), p.rainMm * 4);
 		const hg = segs.find((g) => g.key === 'hourly');
 		if (hg)
-			for (const h of w.hourly ?? [])
-				if (h.t >= hg.from - 1 && h.t + 3600 <= hg.to && h.precipMm != null)
-					s += bar(x(h.t), x(h.t + 3600), h.precipMm);
+			for (const h of series) {
+				const step = h.t > lastBaseT ? 3 * 3600 : 3600;
+				if (h.t >= hg.from - 1 && h.t < hg.to && h.precipMm != null)
+					s += bar(x(h.t), x(Math.min(h.t + step, hg.to)), h.precipMm);
+			}
 		for (const e of days) {
 			const mm = e.d.rainMm ?? 0;
 			const h = mm < 0.5 ? 1.5 : Math.max(3, Math.sqrt(Math.min(mm, 30) / 30) * (Y.rainH - 12));
-			s += `<rect x="${r1(e.x0 + 8)}" y="${r1(base - h)}" width="${r1(e.x1 - e.x0 - 16)}" height="${r1(h)}" rx="2" fill="${mm < 0.5 ? P.hollow : rainColour(P, mm / 6)}"/>`;
+			const pad = Math.min(8, (e.x1 - e.x0) * 0.25);
+			const bw = Math.max(4, e.x1 - e.x0 - 2 * pad);
+			s += `<rect x="${r1(e.x0 + pad)}" y="${r1(base - h)}" width="${r1(bw)}" height="${r1(h)}" rx="2" fill="${mm < 0.5 ? P.hollow : rainColour(P, mm / 6)}"/>`;
 			if (mm >= 0.5)
-				s += txt(Math.min((e.x0 + e.x1) / 2, W - 16), base - h - 3, 9.5, P.rain, `${Math.round(mm)} mm`, {
-					anchor: 'middle'
-				});
+				s += txt(
+					Math.min((e.x0 + e.x1) / 2, W - 16),
+					base - h - 3,
+					9.5,
+					P.rain,
+					narrowDays ? `${Math.round(mm)}` : `${Math.round(mm)} mm`,
+					{ anchor: 'middle' }
+				);
 		}
 		s += txt(x(now) + 4, Y.rain + 6, 9.5, P.rain, tr('loupe.mmH'));
 
-		// --- the gusts: AROME-PI's steps then the hours, a dot a day after
+		// --- the gusts: AROME-PI's steps then the hours and 3h medium range, a dot a day after
 		const gy = (v: number) => Y.gust + Y.gustH - (Math.min(v, 100) / 100) * Y.gustH;
 		let g = '';
 		const short = st ? (w.shortTerm?.steps ?? []).filter((p) => p.gustKmh != null && p.t <= st.to) : [];
 		for (const p of short) g += `${g ? 'L' : 'M'}${r1(x(p.t))} ${r1(gy(p.gustKmh as number))}`;
 		const fromH = st ? st.to : now;
-		for (const h of w.hourly ?? [])
+		for (const h of series)
 			if (h.t >= fromH && h.t <= hourEnd && h.windGustKmh != null)
 				g += `${g ? 'L' : 'M'}${r1(x(h.t))} ${r1(gy(h.windGustKmh))}`;
 		if (g) s += `<path d="${g}" fill="none" stroke="${P.wind}" stroke-width="1.8" stroke-linejoin="round"/>`;
 		const gustMax = Math.max(
 			0,
 			...short.map((p) => p.gustKmh as number),
-			...(w.hourly ?? []).filter((h) => h.t >= now && h.t <= hourEnd).map((h) => h.windGustKmh ?? 0)
+			...series.filter((h) => h.t >= now && h.t <= hourEnd).map((h) => h.windGustKmh ?? 0)
 		);
 		if (gustMax > 0) {
 			const peak =
 				short.find((p) => p.gustKmh === gustMax)?.t ??
-				(w.hourly ?? []).find((h) => h.t >= now && h.windGustKmh === gustMax)?.t;
+				series.find((h) => h.t >= now && h.windGustKmh === gustMax)?.t;
 			if (peak != null)
 				s += txt(x(peak), gy(gustMax) - 3, 9.5, P.wind, gustFig(gustMax), { anchor: 'middle', weight: 700 });
 		}
@@ -347,7 +362,7 @@
 		let lastStrong = false;
 		const tick = (px: number, words: string, strong = false) => {
 			// A day's name is wider than an hour: the next label keeps further from it.
-			if (px - lastAxis < (strong ? 30 : lastStrong ? 50 : 34)) return;
+			if (px - lastAxis < (strong ? 40 : lastStrong ? 50 : 34)) return;
 			lastStrong = strong;
 			s += txt(px + 2, Y.axis, strong ? 10.5 : 9.5, strong ? P.text : P.t3, words, {
 				weight: strong ? 700 : 500

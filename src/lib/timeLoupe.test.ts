@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { dayStart, fitText, loupeSegments, loupeT, loupeX, nearestChoice, rainHeight } from './timeLoupe';
+import {
+	dayStart,
+	fitText,
+	loupeHourlySeries,
+	loupeSegments,
+	loupeT,
+	loupeX,
+	nearestChoice,
+	rainHeight
+} from './timeLoupe';
 import type { PointWeather } from './types';
 
 // 29 November 2026, 05:00 UTC, in Paris (UTC+1).
@@ -68,6 +77,33 @@ describe('the magnifier of time', () => {
 		expect(rainHeight(0, 40)).toBe(1.5);
 		expect(rainHeight(0.1, 40)).toBeGreaterThanOrEqual(3);
 		expect(rainHeight(50, 40)).toBe(40);
+	});
+
+	it('extends hourly seamlessly through mediumHourly up to day 7 before daily takes over to day 14', () => {
+		const w = weather({
+			mediumHourly: Array.from({ length: 32 }, (_, i) => ({
+				t: NOW + (72 + i * 3) * 3600
+			})) as PointWeather['mediumHourly']
+		});
+		const series = loupeHourlySeries(w);
+		expect(series).toHaveLength(71 + 32);
+		expect(series[0].t).toBe(NOW);
+		expect(series.at(-1)!.t).toBe(NOW + (72 + 31 * 3) * 3600);
+
+		const segs = loupeSegments(w, NOW, 1000);
+		expect(segs.map((s) => s.key)).toEqual(['nowcast', 'short', 'hourly', 'daily']);
+		expect(segs[2].to).toBe(dayStart('2026-12-06', OFF));
+		expect(segs[3].from).toBe(dayStart('2026-12-06', OFF));
+		expect(segs[3].to).toBe(dayStart('2026-12-12', OFF) + 86_400);
+		expect(segs[3].x1).toBeCloseTo(1000);
+		// Density per second stays strictly finer near now across all 4 segments.
+		const perS = (s: (typeof segs)[number]) => (s.x1 - s.x0) / (s.to - s.from);
+		expect(perS(segs[0])).toBeGreaterThan(perS(segs[1]));
+		expect(perS(segs[1])).toBeGreaterThan(perS(segs[2]));
+		expect(perS(segs[2])).toBeGreaterThan(perS(segs[3]));
+		for (const t of [NOW + 80 * 3600, NOW + 150 * 3600, NOW + 11 * 86_400]) {
+			expect(loupeT(segs, loupeX(segs, t))).toBeCloseTo(t, 0);
+		}
 	});
 
 	it('cuts a text that does not fit with an ellipsis', () => {

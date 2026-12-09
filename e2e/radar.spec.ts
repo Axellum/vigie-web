@@ -108,17 +108,29 @@ test('the ruler of time under the map chooses the image off "now", and the card 
 	await view(page, 'France');
 	await expect(card(page)).toBeVisible({ timeout: 15_000 });
 	await expect(card(page).getByRole('slider')).toBeVisible();
-	// Far ahead (+48 h), the radar has no image: the card steps aside rather than show another time's, or cover a fifth of a
-	// phone's map only to say it has nothing (seen at 375 px on 2026-11-30).
+	// Beyond +48 h (up to J+14), the radar has no image: the card steps aside, MapLibre removes radar layers cleanly,
+	// and the ruler displays its honest out-of-range notice.
 	await expandTimeline(page);
 	const ruler = page.getByTestId('map-ruler').getByRole('slider');
 	await ruler.focus();
 	await page.keyboard.press('End');
 	await expect(card(page)).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Radar de pluie' })).toHaveCount(0);
+	await expect(page.getByTestId('ruler-out-of-range')).toBeVisible();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(window as unknown as { vigieMap: { getStyle(): { layers: { id: string }[] } } }).vigieMap
+						.getStyle()
+						.layers.filter((l) => l.id.startsWith('radar-')).length
+			)
+		)
+		.toBe(0);
 	// Back on "now", the card comes back and plays its last half hour again.
 	await page.keyboard.press('Home');
 	await expect(card(page)).toBeVisible();
+	await expect(page.getByTestId('ruler-out-of-range')).toHaveCount(0);
 	await expect(card(page).getByRole('slider')).toHaveValue(String(kept.length - 1));
 });
 

@@ -167,15 +167,20 @@ test('the bar of every forecast of the place: finer near now, the moment of the 
 	await expect(strip).toBeVisible({ timeout: 15_000 });
 	await expect(strip).toHaveAttribute('aria-label', /Heure par heure \(1 h\), Jusqu’au .+ \(1 jour\)$/);
 	await expect(loupe.locator('svg text').filter({ hasText: 'Heure par heure' })).toHaveCount(1);
-	// The moment of the map is the ruler's, under it (on now); a click far right in the strip takes it to its end.
+	await expect(loupe.locator('svg text').filter({ hasText: /^Jusqu’au / })).toHaveCount(1);
+	// Hourly + 3h medium range covers up to J+7, then daily range bars cover J+7..J+14 (>= 7 daily columns).
+	expect(await loupe.locator('svg line[stroke-width="6"]').count()).toBeGreaterThanOrEqual(7);
+	// The moment of the map is the ruler's, under it (on now); a click far right in the strip takes it to its end (J+14).
 	await expect(loupe.getByTestId('town-moments')).toHaveCount(0);
 	const slider = page.getByTestId('map-ruler').getByRole('slider');
 	await expect(slider).toHaveAttribute('aria-valuenow', '0');
+	await expect(slider).toHaveAttribute('aria-valuemax', '101');
 	// (On a phone the strip scrolls sideways: its end brought into view first.)
 	await loupe.locator('.strip').evaluate((e) => (e.scrollLeft = e.scrollWidth));
 	const box = (await strip.boundingBox())!;
 	await strip.click({ position: { x: box.width - 30, y: 60 } });
-	await expect(slider).toHaveAttribute('aria-valuenow', (await slider.getAttribute('aria-valuemax'))!);
+	await expect(slider).toHaveAttribute('aria-valuenow', '101');
+	await expect(page.getByTestId('ruler-out-of-range')).toBeVisible();
 	// Folded, then still folded on the next visit.
 	await loupe.getByRole('button', { name: 'Replier les prévisions' }).click();
 	await expect(strip).toHaveCount(0);
@@ -630,5 +635,86 @@ test('Lot 1 regression: Escape in Carte pure with an active selection exits Cart
 	await page.keyboard.press('Escape');
 	await expect(pureToggle).toHaveAttribute('aria-pressed', 'false');
 	await expect(page.getByTestId('drawer-selection')).toBeVisible();
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
+test('Lot 2 acceptance: 4-segment 14-day timeline (End -> J+14, J+3/J+7/J+14 shortcuts, out-of-range notice, desktop & mobile)', async ({
+	page
+}, info) => {
+	const errors = collectErrors(page);
+	const mobile = info.project.name === 'mobile';
+	await page.setViewportSize(mobile ? { width: 375, height: 812 } : { width: 1280, height: 800 });
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await expandTimeline(page);
+
+	const ruler = page.getByTestId('map-ruler');
+	const slider = ruler.getByRole('slider', { name: 'Moment montré sur la carte' });
+	await expect(ruler.locator('.zones i')).toHaveCount(4);
+	await expect(ruler.locator('.sources p')).toHaveCount(4);
+	await expect(slider).toHaveAttribute('aria-valuemin', '0');
+	await expect(slider).toHaveAttribute('aria-valuemax', '101');
+	await expect(slider).toHaveAttribute('aria-valuenow', '0');
+	await expect(page.getByTestId('ruler-out-of-range')).toHaveCount(0);
+
+	const openShortcuts = async () => {
+		if (mobile) {
+			const foldBtn = ruler.getByRole('button', { name: 'Autres moments' });
+			if ((await foldBtn.getAttribute('aria-expanded')) !== 'true') await foldBtn.click();
+		}
+	};
+	const pickShortcut = async (name: string) => {
+		await openShortcuts();
+		const btn = ruler.getByRole('button', { name, exact: true });
+		await btn.click();
+		await openShortcuts();
+		return btn;
+	};
+
+	const d3Btn = await pickShortcut('J+3');
+	await expect(d3Btn).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByTestId('ruler-out-of-range')).toHaveText(
+		'Hors portée radar et modèles fins (+48 h) · prévisions moyen terme ARPEGE / ECMWF IFS'
+	);
+	await expect(slider).toHaveAttribute('aria-valuetext', /prévision ARPEGE ou ECMWF IFS$/);
+
+	const d7Btn = await pickShortcut('J+7');
+	await expect(d7Btn).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByTestId('ruler-out-of-range')).toBeVisible();
+
+	const d14Btn = await pickShortcut('J+14');
+	await expect(d14Btn).toHaveAttribute('aria-pressed', 'true');
+	if (mobile) {
+		await ruler.getByRole('button', { name: 'Autres moments' }).click();
+	}
+	await expect(slider).toHaveAttribute('aria-valuenow', '101');
+	await expect(slider).toHaveAttribute('aria-valuetext', /dans 1[34] j, prévision ARPEGE ou ECMWF IFS$/);
+
+	// Zero horizontal overflow and bounded ruler on desktop (1280x800) & mobile (375x812).
+	const viewport = page.viewportSize()!;
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+	const rulerBox = (await ruler.boundingBox())!;
+	expect(rulerBox.x).toBeGreaterThanOrEqual(0);
+	expect(rulerBox.x + rulerBox.width).toBeLessThanOrEqual(viewport.width + 1);
+
+	// Home resets back inside +48 h and clears the out-of-range notice; End jumps to J+14 again.
+	await slider.focus();
+	await page.keyboard.press('Home');
+	await expect(slider).toHaveAttribute('aria-valuenow', '0');
+	await expect(page.getByTestId('ruler-out-of-range')).toHaveCount(0);
+	await page.keyboard.press('End');
+	await expect(slider).toHaveAttribute('aria-valuenow', '101');
+	await expect(page.getByTestId('ruler-out-of-range')).toBeVisible();
+
+	// English check.
+	await page.goto('/?lang=en');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await expandTimeline(page);
+	const enSlider = page.getByTestId('map-ruler').getByRole('slider', { name: 'Moment shown on the map' });
+	await enSlider.focus();
+	await page.keyboard.press('End');
+	await expect(page.getByTestId('ruler-out-of-range')).toHaveText(
+		'Outside radar & high-res range (> +48 h) · medium-range ARPEGE / ECMWF IFS forecast'
+	);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });

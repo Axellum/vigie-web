@@ -703,6 +703,9 @@
 	$effect(() => {
 		route.nowUtc = towns.now;
 	});
+	$effect(() => {
+		route.timelineT = routeOn ? moment.t : null;
+	});
 	function pickRoute() {
 		if (routeOn) {
 			leaveRoute();
@@ -1918,6 +1921,7 @@
 							{signedIn}
 							here={herePlace}
 							now={moment.now}
+							timelineT={moment.t}
 							onensurehere={ensureHerePosition}
 							onshowtime={showRouteAtTime}
 							onfit={() => route.routeFrame && mapView?.show(route.routeFrame, 12)}

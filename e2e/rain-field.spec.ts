@@ -81,7 +81,7 @@ test('global forecast rain layer is off by default, follows the ruler of time, s
 	await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
 	expect(asked[0]).toMatch(/^\/data\/rain-field\/world\/\d{10}-\d{10}\.png$/);
 
-	// The ruler on + 5 h: the image of +6 h; at its end (+48 h), none: the map says so rather than show another time's.
+	// The ruler on + 5 h: the image of +6 h; at its end (J+14, beyond +48 h), none: the map clears rain-field layers cleanly and says so.
 	await rulerToSixHours(page);
 	await openLayers(page, 'Pluie');
 	await expect(page.getByTestId('rain-field-legend')).toContainText('(+6 h)');
@@ -89,6 +89,9 @@ test('global forecast rain layer is off by default, follows the ruler of time, s
 	await closeLayers(page);
 	await page.getByTestId('map-ruler').getByRole('slider').focus();
 	await page.keyboard.press('End');
+	await expect(page.getByTestId('ruler-out-of-range')).toBeVisible();
+	await expect(page.getByTestId('rain-field-badge')).toHaveCount(0);
+	await expect.poll(() => rainLayers(page), { timeout: 15_000 }).toEqual([]);
 	await openLayers(page, 'Pluie');
 	await expect(page.getByTestId('rain-field-no-frame')).toBeVisible();
 	await expect(page.getByTestId('rain-field-legend')).toHaveCount(0);

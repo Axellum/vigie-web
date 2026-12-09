@@ -13,10 +13,14 @@ import type { IconKind } from './widget/familyIcons';
 export const TOWNS_PER_REQUEST = 40;
 /** Towns given a pill in one view of the map, at most. */
 export const TOWNS_IN_VIEW = 60;
-/** Hours of forecast kept for each town: enough for tomorrow afternoon at any hour of today. */
-export const TOWN_HOURS = 40;
-/** Days of forecast kept for each town: today and the next three. */
-export const TOWN_DAYS = 4;
+/** Hours of forecast kept for each town: 3 days (72 h) at hourly resolution. */
+export const TOWN_HOURS = 72;
+/** Days of forecast kept for each town: 14 days (J+0..J+13). */
+export const TOWN_DAYS = 14;
+/** Maximum 3-hour medium-range entries kept per town (+72 h .. +168 h). */
+export const TOWN_MEDIUM_HOURS_MAX = 40;
+/** Maximum distance (seconds) for matching a 3-hour medium-range entry (±3 h). */
+const MEDIUM_MATCH_MAX_S = 10_800;
 /** Below this zoom the base map names countries, not towns: no pill. */
 export const TOWNS_MIN_ZOOM = 3;
 /** The rain of the next 3 hours (or of the day) from which a pill shows its drop, mm. */
@@ -51,6 +55,7 @@ export interface TownWeather {
 	rain: PointWeather['rain'];
 	daily: PointWeather['daily'];
 	hourly: TownHour[];
+	mediumHourly?: TownHour[];
 }
 
 /** The answer of `/data/towns.json`: for each cell asked, in order, its weather (null: not read). */
@@ -81,6 +86,12 @@ export const cellKey = (p: { lat: number; lon: number }) => {
 	return `${c.lat},${c.lon}`;
 };
 
+const pickTownHour = (h: HourlyWeatherPoint): TownHour => {
+	const out = {} as Record<string, unknown>;
+	for (const k of HOUR_KEYS) out[k] = h[k];
+	return out as unknown as TownHour;
+};
+
 /** The places of the API's `/v1/points`, read with the same rules as `/v1/point`: null for a place without weather. */
 export function townsFromApi(body: unknown): { places: (TownWeather | null)[]; attribution: string | null } {
 	const b = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
@@ -96,15 +107,23 @@ export function townsFromApi(body: unknown): { places: (TownWeather | null)[]; a
 			current: w.current,
 			rain: w.rain,
 			daily: w.daily.slice(0, TOWN_DAYS),
-			hourly: (w.hourly ?? []).slice(0, TOWN_HOURS).map((h) => {
-				const out = {} as Record<string, unknown>;
-				for (const k of HOUR_KEYS) out[k] = h[k];
-				return out as unknown as TownHour;
-			})
+			hourly: (w.hourly ?? []).slice(0, TOWN_HOURS).map(pickTownHour),
+			mediumHourly: (w.mediumHourly ?? []).slice(0, TOWN_MEDIUM_HOURS_MAX).map(pickTownHour)
 		};
 	});
 	return { places, attribution: typeof b.attribution === 'string' ? b.attribution : null };
 }
+
+const expandTownHour = (h: TownHour): HourlyWeatherPoint => ({
+	dewPointC: null,
+	cloudLowPct: null,
+	cloudMidPct: null,
+	cloudHighPct: null,
+	pressureHpa: null,
+	uvIndex: null,
+	shortwaveWm2: null,
+	...h
+});
 
 /** A town's weather as the whole reading of a point, for the helpers of the card (`widget/board`): the other blocks empty. */
 export function asPoint(t: TownWeather): PointWeather {
@@ -127,16 +146,8 @@ export function asPoint(t: TownWeather): PointWeather {
 		space: null,
 		fires: null,
 		drought: null,
-		hourly: t.hourly.map((h) => ({
-			dewPointC: null,
-			cloudLowPct: null,
-			cloudMidPct: null,
-			cloudHighPct: null,
-			pressureHpa: null,
-			uvIndex: null,
-			shortwaveWm2: null,
-			...h
-		})),
+		hourly: t.hourly.map(expandTownHour),
+		mediumHourly: (t.mediumHourly ?? []).map(expandTownHour),
 		disclaimer: null
 	};
 }
@@ -203,27 +214,45 @@ export function momentTime(m: Moment, nowS: number, offsetS: number | null): num
 	return midnight + m.days * 86_400 + m.hour * 3600;
 }
 
-/** What a town shows at a moment. */
+function nowcastRainMm(t: TownWeather, fromUtc: number, hourlyNext: TownHour[]): number {
+	const rate = t.rain?.rate5mMmH;
+	const start = t.rain?.startUtc ?? null;
+	if (!rate?.length || start == null) return sumOf(hourlyNext);
+	const end = start + rate.length * 300;
+	if (end <= fromUtc) return sumOf(hourlyNext);
+	let rainMm = 0;
+	for (let k = 0; k < rate.length; k++) {
+		const stepEnd = start + (k + 1) * 300;
+		if (stepEnd > fromUtc && stepEnd <= fromUtc + 3600) rainMm += (rate[k] * 5) / 60;
+	}
+	const rest = hourlyNext.filter((h) => h.t >= end - 300);
+	return rainMm + sumOf(rest);
+}
+
+function readDailySummary(t: TownWeather, date: string): TownReading | null {
+	const d = t.daily.find((x) => x.date === date);
+	if (!d || !finite(d.tmaxC)) return null;
+	return {
+		kind: wmoKind(d.code),
+		temp: d.tmaxC,
+		tempMin: d.tminC,
+		rainMm: d.rainMm ?? 0,
+		wind: finite(d.windMaxKmh) && d.windMaxKmh >= WIND_SHOWN_KMH ? d.windMaxKmh : null,
+		windDeg: null,
+		day: true
+	};
+}
+
+/** What a town shows at a moment (now, hourly up to +72 h, 3h medium range up to +168 h, or daily summary up to J+14). */
 export function readAt(t: TownWeather, m: Moment, nowS: number): TownReading | null {
 	const off = t.utcOffsetS ?? 0;
-	if (m.kind === 'day') {
-		const date = localDay(nowS + m.days * 86_400, off);
-		const d = t.daily.find((x) => x.date === date);
-		if (!d || !finite(d.tmaxC)) return null;
-		return {
-			kind: wmoKind(d.code),
-			temp: d.tmaxC,
-			tempMin: d.tminC,
-			rainMm: d.rainMm ?? 0,
-			wind: finite(d.windMaxKmh) && d.windMaxKmh >= WIND_SHOWN_KMH ? d.windMaxKmh : null,
-			windDeg: null,
-			day: true
-		};
-	}
+	if (m.kind === 'day') return readDailySummary(t, localDay(nowS + m.days * 86_400, off));
+
 	const at = momentTime(m, nowS, t.utcOffsetS) as number;
 	const i = t.hourly.findIndex((h) => h.t <= at && at < h.t + 3600);
 	const hour = i >= 0 ? t.hourly[i] : null;
 	const next3 = i >= 0 ? t.hourly.slice(i, i + 3) : [];
+
 	if (m.kind === 'now') {
 		const c = t.current;
 		const day = hour?.isDay !== false;
@@ -233,23 +262,84 @@ export function readAt(t: TownWeather, m: Moment, nowS: number): TownReading | n
 			kind: atNight(wmoKind(c?.code ?? hour?.weatherCode), day),
 			temp,
 			tempMin: null,
-			rainMm: sumOf(next3),
+			rainMm: nowcastRainMm(t, nowS, next3),
 			wind: strong(c?.gustKmh ?? hour?.windGustKmh ?? null, c?.windKmh ?? hour?.windKmh ?? null),
 			windDeg: c?.windDeg ?? hour?.windDeg ?? null,
 			day
 		};
 	}
-	if (!hour || !finite(hour.tempC)) return null;
-	const day = hour.isDay !== false;
-	return {
-		kind: atNight(wmoKind(hour.weatherCode), day),
-		temp: hour.tempC,
-		tempMin: null,
-		rainMm: sumOf(next3),
-		wind: strong(maxOf(next3.map((h) => h.windGustKmh)), maxOf(next3.map((h) => h.windKmh))),
-		windDeg: hour.windDeg,
-		day
-	};
+
+	if (at <= nowS + 3600) {
+		if (hour) {
+			if (!finite(hour.tempC)) return null;
+			const day = hour.isDay !== false;
+			return {
+				kind: atNight(wmoKind(hour.weatherCode), day),
+				temp: hour.tempC,
+				tempMin: null,
+				rainMm: nowcastRainMm(t, at, next3),
+				wind: strong(maxOf(next3.map((h) => h.windGustKmh)), maxOf(next3.map((h) => h.windKmh))),
+				windDeg: hour.windDeg,
+				day
+			};
+		}
+		if (t.current && finite(t.current.tempC)) {
+			const nearHours = t.hourly.filter((h) => h.t >= at && h.t < at + 10_800).slice(0, 3);
+			return {
+				kind: wmoKind(t.current.code),
+				temp: t.current.tempC,
+				tempMin: null,
+				rainMm: nowcastRainMm(t, at, nearHours),
+				wind: strong(t.current.gustKmh, t.current.windKmh),
+				windDeg: t.current.windDeg,
+				day: true
+			};
+		}
+	}
+
+	const lastHourlyT = t.hourly.length ? t.hourly[t.hourly.length - 1].t : -Infinity;
+	if (at <= lastHourlyT + 1800) {
+		if (!hour || !finite(hour.tempC)) return null;
+		const day = hour.isDay !== false;
+		return {
+			kind: atNight(wmoKind(hour.weatherCode), day),
+			temp: hour.tempC,
+			tempMin: null,
+			rainMm: sumOf(next3),
+			wind: strong(maxOf(next3.map((h) => h.windGustKmh)), maxOf(next3.map((h) => h.windKmh))),
+			windDeg: hour.windDeg,
+			day
+		};
+	}
+
+	const med = t.mediumHourly ?? [];
+	const lastMedT = med.length ? med[med.length - 1].t : -Infinity;
+	if (med.length > 0 && at <= lastMedT + 5400) {
+		let best: TownHour | null = null;
+		let gap = Infinity;
+		for (const h of med) {
+			const d = Math.abs(h.t - at);
+			if (d <= MEDIUM_MATCH_MAX_S && d < gap) {
+				gap = d;
+				best = h;
+			}
+		}
+		if (best) {
+			if (!finite(best.tempC)) return null;
+			const day = best.isDay !== false;
+			return {
+				kind: atNight(wmoKind(best.weatherCode), day),
+				temp: best.tempC,
+				tempMin: null,
+				rainMm: finite(best.precipMm) ? best.precipMm : 0,
+				wind: strong(best.windGustKmh, best.windKmh),
+				windDeg: best.windDeg,
+				day
+			};
+		}
+	}
+
+	return readDailySummary(t, localDay(at, off));
 }
 
 /** Whether a pill shows its drop. */

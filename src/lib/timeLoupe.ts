@@ -1,8 +1,8 @@
 // The "magnifier of time": one strip for every forecast of a place, its scale finer near now. The hour in steps of 5 minutes
-// (Météo-France's radar and PIAF), the next hours in steps of 15 minutes (AROME-PI), about three days hour by hour, then the
-// days up to the last one the API gives. Each stretch takes a fixed share of the width, so the next hour reads as large as the
-// two weeks. Pure: the component draws what these functions place.
-import type { PointWeather } from '#lib/types.js';
+// (Météo-France's radar and PIAF), the next hours in steps of 15 minutes (AROME-PI), hourly up to +72 h seamlessly merged with
+// 3-hour medium-range points up to day 7 when present, then the remaining days up to day 14. Each stretch takes a fixed share of
+// the width, so the next hour reads wide across two weeks. Pure: the component draws what these functions place.
+import type { HourlyWeatherPoint, PointWeather } from '#lib/types.js';
 
 export type LoupeKey = 'nowcast' | 'short' | 'hourly' | 'daily';
 
@@ -29,6 +29,15 @@ export const LOUPE_SHARE: Record<LoupeKey, number> = {
 /** The local midnight (epoch seconds) that starts a date `YYYY-MM-DD` at a fixed UTC offset. */
 export const dayStart = (date: string, offsetS: number) => Date.parse(`${date}T00:00:00Z`) / 1000 - offsetS;
 
+/** Combined hourly (+72 h) and 3-hour medium-range (+72 h .. +168 h) series without overlap, chronological. */
+export function loupeHourlySeries(w: PointWeather): HourlyWeatherPoint[] {
+	const hourly = w.hourly ?? [];
+	const med = w.mediumHourly ?? [];
+	if (!med.length) return hourly;
+	const lastHourlyT = hourly.length ? hourly[hourly.length - 1].t : -Infinity;
+	return [...hourly, ...med.filter((h) => h.t > lastHourlyT)].sort((a, b) => a.t - b.t);
+}
+
 /** The stretches the answer can fill, from now on, and where each one stands on a strip `width` pixels wide. */
 export function loupeSegments(w: PointWeather, now: number, width: number): LoupeSegment[] {
 	const off = w.utcOffsetS ?? 0;
@@ -49,10 +58,13 @@ export function loupeSegments(w: PointWeather, now: number, width: number): Loup
 		raw.push({ key: 'short', from: at, to: lastStep, stepS: 900 });
 		at = lastStep;
 	}
-	const hours = (w.hourly ?? []).filter((h) => h.t + 3600 > at);
+	const baseHours = w.hourly ?? [];
+	const lastBaseT = baseHours.length ? baseHours[baseHours.length - 1].t : -Infinity;
+	const hours = baseHours.filter((h) => h.t + 3600 > at);
+	const med = (w.mediumHourly ?? []).filter((h) => h.t > lastBaseT && h.t + 3 * 3600 > at);
 	const days = w.daily.map((d) => ({ d, t: dayStart(d.date, off) }));
-	if (hours.length > 1) {
-		const lastHour = hours[hours.length - 1].t + 3600;
+	if (hours.length + med.length > 1) {
+		const lastHour = med.length ? med[med.length - 1].t + 3 * 3600 : hours[hours.length - 1].t + 3600;
 		// The days take over at a midnight: the first one after the last hour when it is near, else the last one before it (the
 		// hours after it are then the first day's column).
 		const next = days.find((x) => x.t >= lastHour);

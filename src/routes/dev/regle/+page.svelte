@@ -32,22 +32,33 @@
 		moment.destroy();
 	});
 
-	// Three made-up layers: the radar's images every 5 minutes up to + 1 h, AROME-PI's every 15 minutes up to + 6 h, the
-	// hourly ones up to + 48 h.
+	// Four made-up layers: the radar's images every 5 minutes up to + 1 h, AROME-PI's every 15 minutes up to + 6 h, the
+	// hourly ones up to + 48 h, and medium-range 6-hourly / daily steps up to + 14 d.
 	const base = Math.floor(moment.now / 300) * 300;
 	const range = (from: number, to: number, step: number) => {
 		const out: number[] = [];
 		for (let t = Math.ceil(from / step) * step; t <= to; t += step) out.push(t);
 		return out;
 	};
+	const midEnd = base + 7 * 86_400;
+	const noonFirst = Math.floor((midEnd - 12 * 3600) / 86_400) * 86_400 + 12 * 3600 + 86_400;
 	const layers = [
 		{ id: 'radar', name: 'PIAF', times: range(base - 1800, base + 3600, 300) },
 		{ id: 'short', name: 'AROME-PI', times: range(base, base + 6 * 3600, 900) },
-		{ id: 'hourly', name: 'AROME', times: range(base, base + 48 * 3600, 3600) }
+		{ id: 'hourly', name: 'AROME', times: range(base, base + 48 * 3600, 3600) },
+		{
+			id: 'extended',
+			name: 'ARPEGE / IFS',
+			times: [
+				...range(base + 48 * 3600 + 6 * 3600, midEnd, 6 * 3600),
+				...range(noonFirst, base + 14 * 86_400, 86_400)
+			]
+		}
 	];
 	moment.offer('radar', layers[0].times, { maxAgeS: 900 });
 	moment.offer('short', layers[1].times);
 	moment.offer('hourly', layers[2].times);
+	moment.offer('extended', layers[3].times);
 	const offset = $derived(offsetS ?? -new Date(moment.now * 1000).getTimezoneOffset() * 60);
 </script>
 
@@ -60,8 +71,8 @@
 	<h1>{fr ? 'Règle du temps' : 'Ruler of time'}</h1>
 	<p class="lead">
 		{fr
-			? 'La règle qui ira sous la carte d’accueil, seule. Les trois calques sont factices : ils montrent quelle image chaque sorte de calque recevrait.'
-			: 'The ruler that will go under the home map, alone. The three layers are made up: they show which image each kind of layer would get.'}
+			? 'La règle qui ira sous la carte d’accueil, seule. Les quatre calques sont factices : ils montrent quelle image chaque sorte de calque recevrait.'
+			: 'The ruler that will go under the home map, alone. The four layers are made up: they show which image each kind of layer would get.'}
 	</p>
 
 	<div class="frame">

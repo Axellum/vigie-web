@@ -556,6 +556,7 @@ export function pointFromApi(body: unknown): PointWeather {
 		},
 		drought: droughtStatusFromApi(p.drought),
 		hourly: hourlyFromApi(p.hourly),
+		mediumHourly: hourlyFromApi(p.medium_hourly) ?? [],
 		pressureHistory: pressureHistoryFromApi(p.pressure_history),
 		airHourly: airHourlyFromApi(p.air_hourly),
 		disclaimer: str(p.disclaimer)

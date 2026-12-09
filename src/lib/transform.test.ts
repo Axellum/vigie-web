@@ -585,4 +585,40 @@ describe('point drought and disclaimer metadata', () => {
 		expect(parsed.drought?.status).toBe('available');
 		expect(parsed.drought?.zones).toHaveLength(2);
 	});
+
+	it('parses medium_hourly when present and defaults to [] when absent', () => {
+		const withoutMed = pointFromApi({ coordinates: { lat: 48.85, lon: 2.35 }, daily: [] });
+		expect(withoutMed.mediumHourly).toEqual([]);
+
+		const t0 = 1795400000;
+		const withMed = pointFromApi({
+			coordinates: { lat: 48.85, lon: 2.35 },
+			daily: [],
+			medium_hourly: [
+				{
+					time_utc: t0 + 10800,
+					temp_c: 11.2,
+					precipitation_mm: 0.4,
+					wind_kmh: 18,
+					wind_gust_kmh: 32,
+					wind_deg: 210,
+					weather_code: 3,
+					is_day: true
+				},
+				{
+					time_utc: t0,
+					temp_c: 13.5,
+					precipitation_mm: 0,
+					wind_kmh: 12,
+					wind_gust_kmh: 22,
+					wind_deg: 190,
+					weather_code: 2,
+					is_day: true
+				}
+			]
+		});
+		expect(withMed.mediumHourly?.map((h) => h.t)).toEqual([t0, t0 + 10800]);
+		expect(withMed.mediumHourly?.[0]).toMatchObject({ tempC: 13.5, windGustKmh: 22, weatherCode: 2 });
+		expect(withMed.mediumHourly?.[1]).toMatchObject({ tempC: 11.2, precipMm: 0.4, windDeg: 210 });
+	});
 });
