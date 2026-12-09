@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { recordedBasemap } from './basemap-tiles';
-import { closeLayers, layerRail, openLayers } from './layers';
+import { closeLayers, expandTimeline, jumpView, openLayers } from './layers';
 
 // The beaches as a layer of the home map's weather family: the pins of the spots of the sea among the pills of the towns, the dots
 // of the spots one per zone (never two that touch), and the sea family that no longer takes the weather away. The verdicts come from
@@ -67,6 +67,7 @@ test('ticking the beaches in the weather family puts the pins of the spots among
 	const pin = page.locator(`[data-testid="sea-pin"][data-spot="${HOSSEGOR}"]`);
 	await expect(pin).toBeVisible({ timeout: 20_000 });
 	await expect.poll(async () => pills(page).count(), { timeout: 20_000 }).toBeGreaterThan(0);
+	await expandTimeline(page);
 	await expect(page.getByTestId('map-ruler')).toBeVisible();
 
 	// The card of the spot, as in the sea family.
@@ -106,11 +107,12 @@ test('the sea family keeps the weather of the towns and the ruler of time under 
 	page
 }) => {
 	await home(page);
-	await page.getByRole('button', { name: 'France', exact: true }).click();
-	await layerRail(page).getByRole('button', { name: /^Mer/ }).click();
+	await jumpView(page, 'France');
+	await openLayers(page, 'Mer');
 	await jump(page, hossegor.lon, hossegor.lat, 10);
 	await expect(pins(page).first()).toBeVisible({ timeout: 20_000 });
 	await expect.poll(async () => pills(page).count(), { timeout: 20_000 }).toBeGreaterThan(0);
+	await expandTimeline(page);
 	await expect(page.getByTestId('map-ruler')).toBeVisible();
 });
 

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { closeSources, expandTimeline, jumpView, openSources } from './layers';
 
 // The rain radar of Météo-France on the map (`GET /v1/radar/france` of the API, e2e/fixtures/radar-france.json, recorded on
 // 2026-11-18): a card over the map, on France only, with the last 35 minutes. The mock API draws every tile with one recorded tile.
@@ -29,7 +30,7 @@ function collectErrors(page: Page): string[] {
 
 const card = (page: Page) => page.getByTestId('radar-card');
 const view = async (page: Page, name: string) => {
-	await page.getByRole('button', { name, exact: true }).click();
+	await jumpView(page, name);
 };
 const open = async (page: Page, path = '/') => {
 	await page.goto(path);
@@ -83,9 +84,11 @@ test('the card has a button, a slider over the last 35 minutes, a legend, and sa
 	await expect(legend).toHaveAttribute('aria-label', /≥ 0,1, .*≥ 64$/);
 	await expect(card(page)).toContainText('mm/h');
 	await expect(card(page)).toContainText('Mesuré par radar, pas une prévision.');
-	// The credit: in the map's attribution and in the credits of the page.
+	// The credit: in the map's attribution and in the sources modal of the page.
 	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('Source : Météo-France');
-	await expect(page.getByText(/Source: Météo-France, mosaïque radar/)).toBeVisible();
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).toContainText(/Source ?: Météo-France, mosaïque radar/);
+	await closeSources(page);
 
 	// The slider chooses an image: its time is the title of the card, and sliding into PIAF switches badge & note.
 	await slider.fill('0');
@@ -107,6 +110,7 @@ test('the ruler of time under the map chooses the image off "now", and the card 
 	await expect(card(page).getByRole('slider')).toBeVisible();
 	// Far ahead (+48 h), the radar has no image: the card steps aside rather than show another time's, or cover a fifth of a
 	// phone's map only to say it has nothing (seen at 375 px on 2026-11-30).
+	await expandTimeline(page);
 	const ruler = page.getByTestId('map-ruler').getByRole('slider');
 	await ruler.focus();
 	await page.keyboard.press('End');
@@ -209,10 +213,12 @@ test('outside France the card shows the radar of Europe (OPERA) or of North Amer
 	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText(
 		'Environnement et Changement climatique Canada'
 	);
-	// The map's credit is short; the whole credit of the API, with the sentence of ECCC's licence, is in the credits of the page.
-	await expect(
-		page.getByText(/Contains information licenced under the Data Server End-use Licence/)
-	).toBeVisible();
+	// The map's credit is short; the whole credit of the API, with the sentence of ECCC's licence, is in the sources modal.
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).toContainText(
+		/Contains information licenced under the Data Server End-use Licence/
+	);
+	await closeSources(page);
 	await expect.poll(() => tiles.has('north-america')).toBe(true);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });

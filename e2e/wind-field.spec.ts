@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { softwareRenderer } from '../src/lib/windFlowGl';
-import { openLayers } from './layers';
+import { closeLayers, closeSources, expandTimeline, jumpView, openLayers, openSources } from './layers';
 import { positionOf, rulerAnchor } from '../src/lib/timeRuler';
 
 // The forecast wind of the map (`GET /v1/wind/field` of the API, e2e/fixtures/wind-field.json and its three images: ARPEGE over the
@@ -77,7 +77,13 @@ test('off at first, then moving trails over the world with the hour and the cred
 	await toggle(page).check();
 	await expect(page.getByTestId('flow-legend')).toContainText('Prévision de Météo-France pour 01:00');
 	await expect(page.locator('.flow-scale')).toContainText('40 km/h et plus');
-	await expect(page.locator('.credits')).toContainText('modèles de prévision AROME (France) et ARPEGE');
+	await closeLayers(page);
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).toContainText(
+		'modèles de prévision AROME (France) et ARPEGE'
+	);
+	await closeSources(page);
+	await openLayers(page, 'Vent');
 	await expect.poll(async () => (await trails(page)).inked, { timeout: 15_000 }).toBeGreaterThan(300);
 	expect(images).toEqual(['/data/wind-field/world/2026112200-2026112118.png']);
 	expect((await trails(page)).webgl).toBe(await graphicsCard(page));
@@ -91,7 +97,7 @@ test('off at first, then moving trails over the world with the hour and the cred
 	).toBe('vigie-flow');
 
 	// Over France, close in: Europe's grid, then AROME's.
-	await page.getByRole('button', { name: 'France', exact: true }).click();
+	await jumpView(page, 'France');
 	await expect.poll(() => images.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
 	// AROME from zoom 5, a phone's narrow map counted as the computer's showing the same span: one step closer on a wide
 	// screen, France whole on a phone.
@@ -108,6 +114,7 @@ test('off at first, then moving trails over the world with the hour and the cred
 		]);
 	await expect.poll(async () => (await trails(page)).inked, { timeout: 15_000 }).toBeGreaterThan(300);
 
+	await openLayers(page, 'Vent');
 	await toggle(page).uncheck();
 	await expect(canvas(page)).toHaveCount(0);
 	expect(errors).toEqual([]);
@@ -177,12 +184,15 @@ test('the trails follow the ruler of time: the hour of AROME over France, none w
 	);
 	await expect.poll(() => images.some((p) => p.includes('/france/')), { timeout: 15_000 }).toBe(true);
 
-	// The ruler on 01:00 UTC (02:00 in Paris): AROME's image of that hour, not the one of midnight.
+	// At the end of the ruler (+48 h) the recorded forecast has no image: the panel says so, nothing else is drawn.
+	await closeLayers(page);
+	await expandTimeline(page);
 	const slider = page.getByTestId('map-ruler').getByRole('slider');
 	const box = (await slider.boundingBox())!;
 	await slider.click({
 		position: { x: positionOf(NOW + 55 * 60, rulerAnchor(NOW)) * box.width, y: box.height / 2 }
 	});
+	await openLayers(page, 'Vent');
 	await expect(page.getByTestId('flow-legend')).toContainText('pour 02:00');
 	await expect
 		.poll(() => images.includes('/data/wind-field/france/2026112201-2026112118.png'), { timeout: 15_000 })

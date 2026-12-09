@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { closeLayers, openLayers } from './layers';
+import { closeLayers, closeSources, openLayers, openSources } from './layers';
 
 const observedFixture = JSON.parse(
 	readFileSync(join(import.meta.dirname, 'fixtures', 'rain-observed.json'), 'utf-8')
@@ -51,10 +51,14 @@ test('global observed satellite rain layer is off by default, switches frames, p
 	await expect(page.getByTestId('observed-rain-scale')).toContainText('Neige');
 	await expect(page.getByTestId('observed-rain-disclaimer')).toContainText('Estimation satellite');
 	await expect(page.getByTestId('observed-rain-disclaimer')).toContainText('pas un radar au sol');
-	await expect(page.locator('.credits')).toContainText("NASA's Global Imagery Browse Services (GIBS)");
-	// The badge of the layer is over the map, once its family is folded.
+	// The badge of the layer is over the map, once its family is folded, and its credit is in the sources modal.
 	await closeLayers(page);
 	await expect(page.getByTestId('observed-rain-badge')).toBeVisible();
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).toContainText(
+		"NASA's Global Imagery Browse Services (GIBS)"
+	);
+	await closeSources(page);
 
 	const latestStamp = observedFixture.frames[observedFixture.frames.length - 1].stamp;
 	await expect

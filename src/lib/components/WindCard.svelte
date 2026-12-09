@@ -64,8 +64,8 @@
 <style>
 	.card {
 		position: absolute;
-		left: 10px;
-		top: 10px;
+		left: var(--wind-left, 10px);
+		top: var(--wind-top, 10px);
 		z-index: 3;
 		width: min(220px, calc(100% - 70px));
 		box-sizing: border-box;

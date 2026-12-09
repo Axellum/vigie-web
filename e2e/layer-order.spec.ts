@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { recordedBasemap } from './basemap-tiles';
-import { closeLayers, openLayers } from './layers';
+import { closeLayers, jumpView, openLayers } from './layers';
 
 // The order of the map's layers, from the bottom: the base map, the warnings, the rain radar (under the names of the base map),
 // the forecast wind's trails, then the badges of the measured wind on top. The map is read through `window.vigieMap`, set only
@@ -64,7 +64,7 @@ async function expectOrder(page: Page, radarLayers: number) {
 async function openFrance(page: Page) {
 	await open(page);
 	await expect(page.locator('.vigie-marker').first()).toBeAttached({ timeout: 15_000 });
-	await page.getByRole('button', { name: 'France', exact: true }).click();
+	await jumpView(page, 'France');
 	await expect(page.getByTestId('radar-card')).toBeVisible({ timeout: 15_000 });
 }
 

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { openLayers } from './layers';
+import { closeLayers, closeSources, expandDrawer, jumpView, openLayers, openSources } from './layers';
 import { creditText } from '../src/lib/credits';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -84,6 +84,7 @@ test('the search adds, under the towns, the localities and resorts the IGN names
 test('the world map draws the recorded hazards', async ({ page }) => {
 	const errors = collectErrors(page);
 	await page.goto('/');
+	await expandDrawer(page);
 	await expect(page.getByRole('heading', { level: 2, name: 'Le point' })).toBeVisible();
 	await expect(page.locator('.vigie-marker')).toHaveCount(marked.length, { timeout: 15_000 });
 	const red = marked.find((f: Json) => f.properties.severity === 'RED') ?? marked[0];
@@ -102,6 +103,7 @@ test('the home page opens on the point of the world: what is red, then what coun
 	};
 	const counted = events.events.filter((e) => e.impact >= 20);
 	await page.goto('/');
+	await expandDrawer(page);
 	const point = page.getByRole('region', { name: 'Le point' });
 	await expect(point.getByText(/en orange, \d+ en jaune\./)).toBeVisible({ timeout: 15_000 });
 	await expect(
@@ -130,7 +132,7 @@ test('the home page opens on the point of the world: what is red, then what coun
 	await expect(list.locator('.events .t').filter({ hasText: /Tropical|earthquakes|volcano/ })).toHaveCount(0);
 	await expect(list.getByText('Cyclone CHAMPI-26 · Pacifique nord', { exact: true })).toBeVisible();
 	// Green is not a counter (nothing in force), and the answer for the browser is cacheable.
-	await expect(page.locator('.levels button')).toHaveCount(3);
+	await expect(point.locator('.levels button')).toHaveCount(3);
 	const answer = await request.get('/data/events.json');
 	expect(answer.headers()['cache-control']).toMatch(/public, max-age=\d+/);
 	expect((await answer.json()).events).toHaveLength(events.events.length);
@@ -155,19 +157,20 @@ test('the fine filters of what counts live in the address, and a profile is a sh
 	const orange = counted.filter((e) => e.level === 'RED' || e.level === 'ORANGE');
 	const heading = (n: number) => page.getByRole('heading', { name: `Ce qui compte · ${n}`, exact: true });
 	await page.goto('/?families=earthquake');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
 	await expect(heading(quakes.length)).toBeVisible({ timeout: 15_000 });
-	const list = page.getByRole('region', { name: /Ce qui compte/ });
+	const point = page.getByTestId('drawer-viewport-alerts');
 	// A profile gives its filters, kept in the address.
-	const surf = list.getByRole('button', { name: 'Surf', exact: true });
+	const surf = point.getByRole('button', { name: 'Surf', exact: true });
 	await surf.click();
 	await expect(page).toHaveURL(/\/\?families=wind,coastal,cyclone,tsunami$/);
 	await expect(surf).toHaveAttribute('aria-pressed', 'true');
-	await list.getByRole('button', { name: 'Effacer les filtres' }).click();
+	await point.getByRole('button', { name: 'Effacer les filtres' }).click();
 	await expect(page).toHaveURL(/:\d+\/$/);
 	await expect(heading(counted.length)).toBeVisible();
 	// The lowest level, from the panel of filters.
-	await list.locator('summary').click();
-	await list.getByLabel('Niveau').selectOption('orange');
+	await point.locator('summary').click();
+	await point.getByRole('combobox', { name: 'Niveau' }).selectOption('orange');
 	await expect(page).toHaveURL(/\/\?level=orange$/);
 	await expect(heading(orange.length)).toBeVisible();
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
@@ -230,6 +233,9 @@ test('every tab of the header is in sight, on a phone too, down to 320 px', asyn
 			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
 		}
 		await page.goto('/?lang=fr');
+		await expect(page.getByTestId('top-search-pill')).toBeVisible();
+		await expect(page.getByTestId('top-actions-pill')).toBeVisible();
+		await expandDrawer(page);
 		await expect(page.getByRole('heading', { level: 2, name: 'Le point' })).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
 	}
@@ -260,7 +266,7 @@ test('a warning page shows the official text unchanged', async ({ page }) => {
 
 test('the site speaks English on demand', async ({ page }) => {
 	await page.goto('/?lang=en');
-	await expect(page.getByRole('link', { name: 'World map' })).toBeVisible();
+	await expect(page.getByTestId('layers-toggle')).toContainText('Layers');
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 	// The choice is kept in a cookie for the next pages.
 	await page.goto('/sources');
@@ -302,17 +308,17 @@ test('the point follows the map: the world, then the area shown, then the world 
 }, info) => {
 	test.skip(info.project.name !== 'desktop', 'one viewport is enough for the map');
 	const counted = (fixture('events').events as Json[]).filter((e) => e.impact >= 20);
-	const heading = (name: string | RegExp) => page.getByRole('heading', { level: 2, name });
-	const point = page.getByRole('region', { name: 'Le point' });
+	const heading = (name: string | RegExp) => page.getByRole('heading', { level: 3, name });
+	const point = page.getByTestId('drawer-viewport-alerts');
 	await page.goto('/');
 	await expect(page.locator('.maplibregl-canvas')).toBeVisible();
 	await expect(heading(`Ce qui compte · ${counted.length}`)).toBeVisible({ timeout: 15_000 });
 	await expect(point.getByText(/^Dans la zone affichée/)).toHaveCount(0);
 	// On France, only the events whose box, or whose country, touches the area shown.
-	await page.getByRole('button', { name: 'France', exact: true }).click();
+	await jumpView(page, 'France');
 	await expect(point.getByText(/^Dans la zone affichée : /)).toBeVisible({ timeout: 15_000 });
 	await expect(heading(/^Ce qui compte · \d+$/)).not.toHaveText(`Ce qui compte · ${counted.length}`);
-	await page.getByRole('button', { name: 'Monde', exact: true }).click();
+	await jumpView(page, 'Monde');
 	await expect(heading(`Ce qui compte · ${counted.length}`)).toBeVisible({ timeout: 15_000 });
 });
 
@@ -341,8 +347,8 @@ test("an event unfolds into its official warnings, which open with the issuer's 
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/');
 	await expect(page.locator('.maplibregl-canvas')).toBeVisible();
-	await page.getByRole('button', { name: 'Europe' }).click();
-	const point = page.getByRole('region', { name: 'Le point' });
+	await jumpView(page, 'Europe');
+	const point = page.getByTestId('drawer-viewport-alerts');
 	await expect(point.getByText(/^Dans la zone affichée : /)).toBeVisible({ timeout: 15_000 });
 	const list = page.getByRole('region', { name: /Ce qui compte/ });
 	// Yellow is folded at first.
@@ -381,6 +387,7 @@ test('the places followed in this browser are cards with what is in force there,
 		)
 	);
 	await page.goto('/');
+	await expandDrawer(page);
 	const card = page.getByRole('navigation', { name: 'Mes lieux' }).getByRole('link', { name: /Corte/ });
 	await expect(card).toHaveClass(/sev-RED/, { timeout: 15_000 });
 	await expect(card).toContainText(/rouge/i);
@@ -656,6 +663,7 @@ test('the fires seen by satellite are off until asked, then drawn with their cre
 	const errors = collectErrors(page);
 	const grid = fixture('fires-grid');
 	await page.goto('/');
+	await expandDrawer(page);
 	await expect(page.getByRole('heading', { level: 2, name: 'Le point' })).toBeVisible();
 	await expect(page.getByText(creditText('fr', grid.metadata.attribution))).toHaveCount(0);
 	// The world, far away: the one tile of the coarsest grid.
@@ -666,10 +674,21 @@ test('the fires seen by satellite are off until asked, then drawn with their cre
 	expect(answer.status()).toBe(200);
 	expect((await answer.json()).features.features).toHaveLength(grid.features.length);
 	await expect(page.getByText(/Une détection n’est pas une alerte/).first()).toBeVisible();
-	await expect(page.getByText(creditText('fr', grid.metadata.attribution))).toBeVisible();
-	await expect(page.getByText(grid.metadata.disclaimer)).toBeVisible();
+	await closeLayers(page);
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).toContainText(
+		creditText('fr', grid.metadata.attribution)
+	);
+	await expect(page.getByTestId('sources-popover')).toContainText(grid.metadata.disclaimer);
+	await closeSources(page);
+	await openLayers(page, 'Alertes');
 	await page.getByTestId('fires-toggle').uncheck();
-	await expect(page.getByText(creditText('fr', grid.metadata.attribution))).toHaveCount(0);
+	await closeLayers(page);
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).not.toContainText(
+		creditText('fr', grid.metadata.attribution)
+	);
+	await closeSources(page);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
@@ -983,7 +1002,14 @@ test('a spot the API does not know is not found, and the tide links to the surf 
 
 test('the tide layer is off until asked, and asks to come closer on the world map', async ({ page }) => {
 	const coast = fixture('tides-coast');
+	const tideRequests: string[] = [];
+	page.on('request', (req) => {
+		if (req.url().includes('/data/tides/')) {
+			tideRequests.push(req.url());
+		}
+	});
 	await page.goto('/');
+	await expandDrawer(page);
 	await expect(page.getByRole('heading', { level: 2, name: 'Le point' })).toBeVisible();
 	await expect(page.getByText(/Pas pour la navigation/)).toHaveCount(0);
 	// The tide is in the side panel of the sea family, which puts the map on the coast: back to the world before asking.
@@ -995,6 +1021,12 @@ test('the tide layer is off until asked, and asks to come closer on the world ma
 			page.evaluate(() => (window as unknown as { vigieMap: { getZoom(): number } }).vigieMap.getZoom())
 		)
 		.toBeGreaterThan(4);
+	// Sea verdicts already credit the EOT20 tide model in the sources modal; toggling tide on at zoom 2 must not fetch coastal tide tiles or duplicate the credit.
+	await openSources(page);
+	await expect(
+		page.getByTestId('sources-popover').getByText(creditText('fr', coast.metadata.attribution))
+	).toHaveCount(1);
+	await closeSources(page);
 	await page.evaluate(() =>
 		(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
 			center: [0, 20],
@@ -1004,11 +1036,12 @@ test('the tide layer is off until asked, and asks to come closer on the world ma
 	await page.getByTestId('tide-toggle').check();
 	await expect(page.getByText('Rapprochez la carte pour voir la marée le long des côtes.')).toBeVisible();
 	await expect(page.getByText(/^Pas pour la navigation/)).toBeVisible();
-	// No tile at this distance, so no credit of the layer yet (the verdicts of the sea panel credit the tide model themselves).
-	const credited = page.getByText(creditText('fr', coast.metadata.attribution));
-	await expect(credited).toHaveCount(
-		await page.locator('section.sea').getByText(creditText('fr', coast.metadata.attribution)).count()
-	);
+	expect(tideRequests).toEqual([]);
+	await openSources(page);
+	await expect(
+		page.getByTestId('sources-popover').getByText(creditText('fr', coast.metadata.attribution))
+	).toHaveCount(1);
+	await closeSources(page);
 });
 
 test('the tide of a point and a tile of the coast check what they are asked, and are cacheable', async ({

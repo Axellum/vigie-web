@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { openLayers } from './layers';
+import { closeLayers, expandTimeline, openLayers } from './layers';
 
 const fixture = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'cloud-field.json'), 'utf-8'));
 
@@ -69,11 +69,17 @@ test('the clouds on the home map: a row of the weather family, at the moment of 
 	await expect(legend).toContainText('Météo-France, modèle AROME, run du 29/11');
 	await expect(page.getByTestId('cloud-hour')).toContainText('Prévision AROME pour');
 	// At the end of the ruler (+48 h) there is no image: the legend says so rather than show another hour's.
+	await closeLayers(page);
+	await expandTimeline(page);
 	const ruler = page.getByTestId('map-ruler').getByRole('slider');
 	await ruler.focus();
 	await page.keyboard.press('End');
+	await openLayers(page, 'Météo');
 	await expect(page.getByTestId('cloud-hour')).toHaveText('Pas de nuages prévus pour cette heure.');
+	await closeLayers(page);
+	await ruler.focus();
 	await page.keyboard.press('Home');
+	await openLayers(page, 'Météo');
 	await expect(page.getByTestId('cloud-hour')).toContainText('Prévision AROME pour');
 	// The choice is kept for the next visit.
 	await page.reload();

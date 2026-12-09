@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeLayers, openLayers } from './layers';
+import { closeLayers, jumpView, openLayers } from './layers';
 
 // The weather of the towns on the home map (`/data/towns.json`, read from the API's `/v1/points`; the mock gives the recorded point
 // of e2e/fixtures/point.json for every town, moved to today, with rain at the second town and a strong wind at the third). On at
@@ -25,7 +25,7 @@ test('a pill for each town over France, the gist on hover, the whole card on a c
 	const errors = collectErrors(page);
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
-	await page.getByRole('button', { name: 'France', exact: true }).click();
+	await jumpView(page, 'France');
 
 	// The towns the map names, never more than 40, each with the sky and its temperature.
 	await expect.poll(async () => pills(page).count(), { timeout: 20_000 }).toBeGreaterThan(5);
@@ -103,7 +103,7 @@ test('a pill for each town over France, the gist on hover, the whole card on a c
 	await expect(pills(page)).toHaveCount(0);
 	await page.reload();
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
-	await page.getByRole('button', { name: 'France', exact: true }).click();
+	await jumpView(page, 'France');
 	await page.waitForTimeout(500);
 	await expect(pills(page)).toHaveCount(0);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
@@ -115,7 +115,7 @@ test('on a phone, a tap on a pill opens the whole card as a sheet from the botto
 	test.skip(info.project.name !== 'mobile', 'the sheet is the phone layout');
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
-	await page.getByRole('button', { name: 'France', exact: true }).click();
+	await jumpView(page, 'France');
 	await expect.poll(async () => pills(page).count(), { timeout: 20_000 }).toBeGreaterThan(2);
 	await pills(page).first().tap();
 	await expect(page.getByTestId('town-tip')).toHaveCount(0);

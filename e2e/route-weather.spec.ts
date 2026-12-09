@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { layerRail } from './layers';
+import { expandTimeline, openLayers } from './layers';
 
 function collectErrors(page: Page, allowUrl: (url: string) => boolean = () => false): string[] {
 	const errors: string[] = [];
@@ -35,6 +35,12 @@ test('route weather: map picking, address geocode, disclaimer, 30-min window, Ti
 		}
 	});
 
+	await page.addInitScript(() =>
+		localStorage.setItem(
+			'vigie-relief-map',
+			JSON.stringify({ on: false, contours: false, photo: false, details: false })
+		)
+	);
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
 
@@ -55,9 +61,7 @@ test('route weather: map picking, address geocode, disclaimer, 30-min window, Ti
 		)
 		.toBeGreaterThan(48);
 
-	const routeBtn = layerRail(page).getByRole('button', { name: 'Trajet' });
-	await routeBtn.click();
-	await expect(routeBtn).toHaveAttribute('aria-pressed', 'true');
+	await openLayers(page, 'Trajet');
 	const panel = page.getByTestId('route-panel');
 	await expect(panel).toBeVisible();
 
@@ -67,10 +71,13 @@ test('route weather: map picking, address geocode, disclaimer, 30-min window, Ti
 	const mapBox = (await page.locator('.mapwrap').boundingBox())!;
 	expect(mapBox.height).toBeGreaterThan(200);
 
-	// Click on the map canvas to pick waypoint 0 (start).
-	await page
-		.locator('.mapwrap canvas')
-		.click({ position: { x: Math.round(mapBox.width / 2), y: Math.round(mapBox.height / 2) } });
+	// Click on the map canvas above the bottom drawer on mobile (or center on desktop) to pick waypoint 0 (start).
+	await page.locator('.mapwrap canvas').click({
+		position: {
+			x: Math.round(mapBox.width / 2),
+			y: info.project.name === 'mobile' ? Math.round(mapBox.height * 0.25) : Math.round(mapBox.height / 2)
+		}
+	});
 	await expect(page.getByTestId('route-picking-banner')).toHaveCount(0);
 
 	// Address geocode proxy for waypoint 1 (destination).
@@ -99,6 +106,7 @@ test('route weather: map picking, address geocode, disclaimer, 30-min window, Ti
 	await expect(page.getByTestId('route-window-slots').getByRole('button')).toHaveCount(7);
 
 	// Clicking a stop's "Show on map at this time" moves the TimeRuler.
+	await expandTimeline(page);
 	const mapRuler = page.getByTestId('map-ruler');
 	await expect(mapRuler).toBeVisible();
 	const secondStopBtn = page.getByTestId('route-stop-map-1');
@@ -128,7 +136,7 @@ test('route weather: local GPX trace import and Google Maps link confirmation fl
 	await page.goto('/?lang=en');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
 
-	await layerRail(page).getByRole('button', { name: 'Route' }).click();
+	await openLayers(page, 'Route');
 	await expect(page.getByTestId('route-panel')).toBeVisible();
 
 	// 1. Local GPX trace import (works even for bike mode when BRouter is unavailable).
@@ -163,10 +171,7 @@ test('route weather: local GPX trace import and Google Maps link confirmation fl
 	await expect(page.getByTestId('route-gmaps-confirm')).toContainText('On foot');
 	await page.getByTestId('route-gmaps-confirm-btn').click();
 	await expect(page.getByTestId('route-summary-bar')).toBeVisible({ timeout: 15_000 });
-	await expect(layerRail(page).getByRole('button', { name: 'Route' })).toHaveAttribute(
-		'aria-pressed',
-		'true'
-	);
+	await expect(page.getByTestId('route-panel')).toBeVisible();
 
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
