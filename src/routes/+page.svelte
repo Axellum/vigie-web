@@ -17,6 +17,7 @@
 	import RadarCard from '#lib/components/RadarCard.svelte';
 	import WindCard from '#lib/components/WindCard.svelte';
 	import HomeTopSearchPill from '#lib/components/HomeTopSearchPill.svelte';
+	import HomeQuickDock, { type QuickLayerItem } from '#lib/components/HomeQuickDock.svelte';
 	import HomeTopActionsPill, { type AlertBadgeCounts } from '#lib/components/HomeTopActionsPill.svelte';
 	import HomeLayersPopover, { type HomeModeKey } from '#lib/components/HomeLayersPopover.svelte';
 	import HomeContextDrawer from '#lib/components/HomeContextDrawer.svelte';
@@ -546,7 +547,20 @@
 	function onTownPick(id: string) {
 		townHover = null;
 		sea.chosen = null;
+		if (selection?.kind === 'beach' || selection?.kind === 'skiArea') selection = null;
 		townPicked = towns.towns.find((t) => t.id === id) ?? null;
+	}
+	function onBaseMapTownPick(town: { name: string; lat: number; lon: number }) {
+		townHover = null;
+		sea.chosen = null;
+		if (selection?.kind === 'beach' || selection?.kind === 'skiArea') selection = null;
+		townPicked = {
+			id: `${town.name}@${town.lat.toFixed(3)},${town.lon.toFixed(3)}`,
+			name: town.name,
+			raw: town.name,
+			lat: town.lat,
+			lon: town.lon
+		};
 	}
 	const townHoverWeather = $derived(townHover ? towns.weatherOf(townHover.town) : null);
 	// The palette of the cards follows the site's theme (the visitor's choice, else the system's).
@@ -1302,7 +1316,7 @@
 			sea.chosen = null;
 			trips.picked = null;
 			selection = { kind: 'beach', id: s.id };
-			showDrawerTop();
+			shell.closeLayers();
 			return;
 		}
 		if (s.kind === 'skiArea') {
@@ -1310,7 +1324,7 @@
 			sea.chosen = null;
 			trips.picked = null;
 			selection = { kind: 'skiArea', id: s.id };
-			showDrawerTop();
+			shell.closeLayers();
 			return;
 		}
 		townPicked = null;
@@ -1554,6 +1568,76 @@
 		travel: travelOn,
 		route: routeOn
 	});
+	const quickDockItems = $derived<QuickLayerItem[]>([
+		{
+			id: 'weather',
+			labelKey: 'frame.family.weather',
+			icon: 'weather',
+			active: towns.on,
+			onclick: () => (towns.on = !towns.on)
+		},
+		{
+			id: 'rain',
+			labelKey: 'frame.rainTitle',
+			icon: 'rain',
+			active: radar.open || rainField.on,
+			onclick: () => {
+				const next = !(radar.open || rainField.on);
+				radar.open = next;
+				rainField.on = next;
+			}
+		},
+		{
+			id: 'wind',
+			labelKey: 'frame.windTitle',
+			icon: 'wind',
+			active: flow.on || wind.on,
+			onclick: () => {
+				flow.on = !flow.on;
+			}
+		},
+		{
+			id: 'beaches',
+			labelKey: 'nav.sea',
+			icon: 'beaches',
+			active: beachesOn || beachFlagsOn || seaOn,
+			onclick: () => {
+				const next = !(beachesOn || beachFlagsOn);
+				setBeaches(next);
+				setBeachFlags(next);
+			}
+		},
+		{
+			id: 'ski',
+			labelKey: 'calques.mountainGroup',
+			icon: 'ski',
+			active: skiOn,
+			onclick: () => setSkiAreas(!skiOn)
+		},
+		{
+			id: 'route',
+			labelKey: 'frame.family.route',
+			icon: 'route',
+			active: routeOn,
+			onclick: pickRoute
+		},
+		{
+			id: 'sky',
+			labelKey: 'frame.family.sky',
+			icon: 'sky',
+			active: skyOn,
+			onclick: pickSky
+		}
+	]);
+	const hasRightDetail = $derived(
+		Boolean(
+			townPicked ||
+			(spotsOn && sea.chosenSpot) ||
+			(travelOn && trips.picked) ||
+			(selection?.kind === 'beach' && selectedBeach) ||
+			(selection?.kind === 'skiArea' && selectedSkiArea)
+		)
+	);
 	const hasDetailCard = $derived(
 		!shell.pureMap &&
 			Boolean(townPicked || (spotsOn && sea.chosen) || (travelOn && trips.picked) || selection)
@@ -1778,6 +1862,7 @@
 			wind={wind.data ? { points: wind.data.points, unit: wind.unit } : null}
 			flow={flow.grids}
 			towns={quietTowns ? null : townPills}
+			ontown={quietTowns ? undefined : onBaseMapTownPick}
 			ontowns={(list) => (towns.towns = list)}
 			ontownhover={onTownHover}
 			ontownpick={onTownPick}
@@ -1878,6 +1963,30 @@
 				/>
 			{/if}
 
+			{#if selection?.kind === 'beach' && selectedBeach}
+				<div class="poi-card-slot">
+					<BeachCard
+						{lang}
+						beach={selectedBeach}
+						seaSpots={sea.overview?.spots ?? null}
+						attribution={beachesMap?.attribution}
+						note={beachesMap?.note}
+						onclose={() => (selection = null)}
+					/>
+				</div>
+			{:else if selection?.kind === 'skiArea' && selectedSkiArea}
+				<div class="poi-card-slot">
+					<SkiAreaCard
+						{lang}
+						area={selectedSkiArea}
+						modelDate={skiSummary?.modelDate ?? null}
+						attribution={skiSummary?.attribution}
+						note={skiSummary?.note}
+						onclose={() => (selection = null)}
+					/>
+				</div>
+			{/if}
+
 			<WindCard {lang} {wind} />
 		{/if}
 	</div>
@@ -1893,6 +2002,7 @@
 					onpick={(p, label) => setHere(p, places.find((f) => sameSpot(f, p))?.name ?? label)}
 					onhere={handleTopHere}
 				/>
+				<HomeQuickDock {lang} items={quickDockItems} />
 			{/if}
 
 			<HomeTopActionsPill
@@ -1960,117 +2070,93 @@
 
 		{#if !shell.pureMap}
 			{#snippet drawerSelection()}
-				{#if selection}
-					{#if selection.kind === 'beach' && selectedBeach}
-						<BeachCard
-							{lang}
-							beach={selectedBeach}
-							seaSpots={sea.overview?.spots ?? null}
-							attribution={beachesMap?.attribution}
-							note={beachesMap?.note}
-							onclose={() => (selection = null)}
-						/>
-					{:else if selection.kind === 'skiArea' && selectedSkiArea}
-						<SkiAreaCard
-							{lang}
-							area={selectedSkiArea}
-							modelDate={skiSummary?.modelDate ?? null}
-							attribution={skiSummary?.attribution}
-							note={skiSummary?.note}
-							onclose={() => (selection = null)}
-						/>
-					{:else}
-						<section class="detail">
-							<button type="button" class="back" onclick={() => (selection = null)}
-								>{tr('detail.back')}</button
-							>
-							{#if selection.kind === 'hazard' && selectedHazard}
-								<div class="head">
-									<LevelPill {lang} level={selectedHazard.level} />
-									<h2>{selectedHazard.title}</h2>
-									<p class="muted">{tOr(lang, `cat1.${selectedHazard.category}`, selectedHazard.category)}</p>
-								</div>
-								<HazardFacts
-									{lang}
-									hazard={selectedHazard}
-									disclaimer={selectedHasFireNear ? hazardsDisclaimer : null}
-								/>
-								{#if selectedHazard.hasForecast}
-									{#if forecast?.status === 'ok' && forecast.value}
-										<ForecastDetails {lang} forecast={forecast.value} credited={selectedHazard.attribution} />
-									{:else if forecast?.status === 'error'}
-										<p class="muted">{tr('fc.failed')}</p>
-									{:else}
-										<p class="muted">{tr('fc.loading')}</p>
-									{/if}
+				{#if selection && selection.kind !== 'beach' && selection.kind !== 'skiArea'}
+					<section class="detail">
+						<button type="button" class="back" onclick={() => (selection = null)}>{tr('detail.back')}</button>
+						{#if selection.kind === 'hazard' && selectedHazard}
+							<div class="head">
+								<LevelPill {lang} level={selectedHazard.level} />
+								<h2>{selectedHazard.title}</h2>
+								<p class="muted">{tOr(lang, `cat1.${selectedHazard.category}`, selectedHazard.category)}</p>
+							</div>
+							<HazardFacts
+								{lang}
+								hazard={selectedHazard}
+								disclaimer={selectedHasFireNear ? hazardsDisclaimer : null}
+							/>
+							{#if selectedHazard.hasForecast}
+								{#if forecast?.status === 'ok' && forecast.value}
+									<ForecastDetails {lang} forecast={forecast.value} credited={selectedHazard.attribution} />
+								{:else if forecast?.status === 'error'}
+									<p class="muted">{tr('fc.failed')}</p>
+								{:else}
+									<p class="muted">{tr('fc.loading')}</p>
 								{/if}
-								<a href={hazardHref(selectedHazard)}>{tr('detail.open')}</a>
-							{:else if selection.kind === 'fire'}
-								<FireDetails
-									{lang}
-									lon={selection.lon}
-									lat={selection.lat}
-									props={selection.props}
-									cellDeg={selection.cellDeg}
-									windowHours={fireFirst?.windowHours ?? null}
-								/>
-							{:else if selection.kind === 'tide'}
-								<!-- The dots are the model's tide; the curve of the point can be a national service's ($lib/tideSource). -->
-								<p class="eyebrow">
-									{tidePointCurve ? tideSourceText(lang, tidePointCurve).title : tr('frame.tides')}
+							{/if}
+							<a href={hazardHref(selectedHazard)}>{tr('detail.open')}</a>
+						{:else if selection.kind === 'fire'}
+							<FireDetails
+								{lang}
+								lon={selection.lon}
+								lat={selection.lat}
+								props={selection.props}
+								cellDeg={selection.cellDeg}
+								windowHours={fireFirst?.windowHours ?? null}
+							/>
+						{:else if selection.kind === 'tide'}
+							<!-- The dots are the model's tide; the curve of the point can be a national service's ($lib/tideSource). -->
+							<p class="eyebrow">
+								{tidePointCurve ? tideSourceText(lang, tidePointCurve).title : tr('frame.tides')}
+							</p>
+							<p class="muted small">
+								{tr('tide.point', {
+									lat: number(lang, selection.lat, 3),
+									lon: number(lang, selection.lon, 3)
+								})}
+							</p>
+							<TideSection
+								{lang}
+								at={{ lat: selection.lat, lon: selection.lon }}
+								bind:curve={tidePointCurve}
+							/>
+						{:else if selection.kind === 'zone'}
+							<div class="head">
+								<p class="eyebrow">{tr('detail.zone')} · {countryName(lang, selection.cc)}</p>
+								<h2>{tr('detail.zoneWarnings', { n: zoneWarnings.length })}</h2>
+							</div>
+							<div class="list">
+								{#each zoneWarnings as row (row.key)}
+									<AlertRow {lang} {row} {now} onpick={pick} />
+								{/each}
+							</div>
+						{:else if selection.kind === 'warning' && selectedWarning}
+							<div class="head">
+								<LevelPill {lang} level={selectedWarning.level} />
+								<h2>{warningTitle(selectedWarning, lang)}</h2>
+								<p class="muted">
+									{[selectedWarning.area, countryName(lang, selectedWarning.cc)].filter(Boolean).join(' · ')}
 								</p>
-								<p class="muted small">
-									{tr('tide.point', {
-										lat: number(lang, selection.lat, 3),
-										lon: number(lang, selection.lon, 3)
-									})}
-								</p>
-								<TideSection
-									{lang}
-									at={{ lat: selection.lat, lon: selection.lon }}
-									bind:curve={tidePointCurve}
-								/>
-							{:else if selection.kind === 'zone'}
-								<div class="head">
-									<p class="eyebrow">{tr('detail.zone')} · {countryName(lang, selection.cc)}</p>
-									<h2>{tr('detail.zoneWarnings', { n: zoneWarnings.length })}</h2>
-								</div>
+							</div>
+							{#if detail?.status === 'ok' && detail.value}
+								<WarningBody {lang} detail={detail.value} />
+							{:else if detail?.status === 'error'}
+								<p class="muted">{tr('detail.failed')}</p>
+							{:else}
+								<p class="muted">{tr('detail.loading')}</p>
+							{/if}
+							<a href={warningHref(selectedWarning)}>{tr('detail.open')}</a>
+							{#if sameArea.length}
 								<div class="list">
-									{#each zoneWarnings as row (row.key)}
+									<p class="small muted">{tr('detail.alsoHere', { area: selectedWarning.area ?? '' })}</p>
+									{#each sameArea as row (row.key)}
 										<AlertRow {lang} {row} {now} onpick={pick} />
 									{/each}
 								</div>
-							{:else if selection.kind === 'warning' && selectedWarning}
-								<div class="head">
-									<LevelPill {lang} level={selectedWarning.level} />
-									<h2>{warningTitle(selectedWarning, lang)}</h2>
-									<p class="muted">
-										{[selectedWarning.area, countryName(lang, selectedWarning.cc)]
-											.filter(Boolean)
-											.join(' · ')}
-									</p>
-								</div>
-								{#if detail?.status === 'ok' && detail.value}
-									<WarningBody {lang} detail={detail.value} />
-								{:else if detail?.status === 'error'}
-									<p class="muted">{tr('detail.failed')}</p>
-								{:else}
-									<p class="muted">{tr('detail.loading')}</p>
-								{/if}
-								<a href={warningHref(selectedWarning)}>{tr('detail.open')}</a>
-								{#if sameArea.length}
-									<div class="list">
-										<p class="small muted">{tr('detail.alsoHere', { area: selectedWarning.area ?? '' })}</p>
-										{#each sameArea as row (row.key)}
-											<AlertRow {lang} {row} {now} onpick={pick} />
-										{/each}
-									</div>
-								{/if}
-							{:else}
-								<p class="muted">{tr('detail.failed')}</p>
 							{/if}
-						</section>
-					{/if}
+						{:else}
+							<p class="muted">{tr('detail.failed')}</p>
+						{/if}
+					</section>
 				{:else if skyOn}
 					<section class="block">
 						<SkyPanel {lang} {sky} place={skyPlace} name={skyName} />
@@ -2208,7 +2294,7 @@
 								})}
 							</p>
 						{/if}
-						<p class="hint">{tr('point.note')}</p>
+						<p class="muted small">{tr('point.note')}</p>
 					</section>
 				{:else if data.hazards === null}
 					<p class="muted">{tr('error.api')}</p>
@@ -2218,12 +2304,19 @@
 			<HomeContextDrawer
 				{lang}
 				drawerOpen={shell.drawerOpen}
-				hideOnMobile={Boolean(townPicked || (spotsOn && sea.chosenSpot) || (travelOn && trips.picked))}
+				hideOnMobile={hasRightDetail}
 				ontoggledrawer={() => shell.toggleDrawer()}
 				followed={cards}
 				accounts={data.accounts}
 				{signedIn}
-				hasSelection={Boolean(selection || skyOn || travelOn || routeOn || seaOn || hereOn)}
+				hasSelection={Boolean(
+					(selection && selection.kind !== 'beach' && selection.kind !== 'skiArea') ||
+					skyOn ||
+					travelOn ||
+					routeOn ||
+					seaOn ||
+					hereOn
+				)}
 				selection={drawerSelection}
 				alertSummary={viewportAlertCounts}
 				{worldScale}
@@ -2344,10 +2437,10 @@
 			--radar-bottom: calc(34px + var(--map-foot, 0px));
 		}
 		.app-viewport.drawer-open:not(.pure) {
-			--map-ctrl-left: 336px;
-			--wind-left: 344px;
+			--map-ctrl-left: 316px;
+			--wind-left: 324px;
 			--wind-top: 64px;
-			--tints-left: 344px;
+			--tints-left: 324px;
 		}
 		.app-viewport.drawer-open.top-wrapped:not(.pure) {
 			--wind-top: calc(var(--top-bar-h, 96px) + 20px);
@@ -2382,21 +2475,21 @@
 		);
 		display: flex;
 		flex-wrap: wrap;
-		align-items: flex-start;
+		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
 		pointer-events: none;
-		z-index: 34;
+		z-index: 38;
 	}
 	.home-top-bar > :global(.actions-wrap) {
 		margin-left: auto;
 	}
 	.mapwrap :global(.tip) {
-		z-index: 35;
+		z-index: 34;
 	}
 	.mapwrap :global(.townCard),
 	.mapwrap :global(.travelCard) {
-		z-index: 35;
+		z-index: 33;
 	}
 	/* The card of a spot: over the right of the map on a computer, a sheet at the bottom of the screen on a phone. */
 	.bubble-slot {
@@ -2404,7 +2497,7 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		z-index: 35;
+		z-index: 33;
 		max-height: 62dvh;
 		display: flex;
 		flex-direction: column;
@@ -2432,11 +2525,41 @@
 			bottom: calc(10px + var(--map-foot, 0px));
 			width: min(480px, calc(100% - 120px));
 			max-height: none;
-			z-index: 35;
+			z-index: 33;
 			justify-content: flex-start;
 		}
 		.bubble-slot :global(.bubble) {
 			border-radius: 14px;
+		}
+	}
+	.poi-card-slot {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 33;
+		max-height: 68dvh;
+		overflow-y: auto;
+		padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+		background: var(--island-bg-strong);
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border: 1px solid var(--island-border-outer, var(--island-border));
+		border-radius: 18px 18px 0 0;
+		box-shadow: var(--island-shadow);
+		color: var(--island-ink);
+	}
+	@media (min-width: 900px) {
+		.poi-card-slot {
+			position: absolute;
+			left: auto;
+			top: 62px;
+			right: 12px;
+			bottom: auto;
+			width: min(390px, calc(100% - 360px));
+			max-height: calc(100% - 76px - var(--map-foot, 0px));
+			padding: 14px;
+			border-radius: var(--island-radius);
 		}
 	}
 	.block,
@@ -2532,7 +2655,9 @@
 	.rf-badge {
 		padding: 6px 10px;
 		background: var(--island-bg, color-mix(in srgb, var(--surface) 93%, transparent));
-		border: 1px solid var(--island-border, var(--line));
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border: 1px solid var(--island-border-outer, var(--line));
 		border-radius: var(--radius);
 		box-shadow: var(--island-shadow, 0 1px 4px rgba(0, 0, 0, 0.25));
 		display: flex;
@@ -2551,7 +2676,9 @@
 		z-index: 3;
 		padding: 7px 10px 8px;
 		background: var(--island-bg, color-mix(in srgb, var(--surface) 93%, transparent));
-		border: 1px solid var(--island-border, var(--line));
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border: 1px solid var(--island-border-outer, var(--line));
 		border-radius: var(--radius);
 		box-shadow: var(--island-shadow, 0 1px 4px rgba(0, 0, 0, 0.25));
 		pointer-events: none;

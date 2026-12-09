@@ -619,21 +619,21 @@
 			layout: {
 				'icon-image': ['get', 'icon'],
 				'icon-anchor': 'right',
-				'icon-offset': [-3, 0],
+				'icon-offset': [-1, 0],
 				'icon-allow-overlap': false,
 				'text-field': ['get', 'name'],
 				'text-font': ['Noto Sans Regular'],
 				'text-size': 11.5,
 				'text-anchor': 'left',
-				'text-offset': [0.35, 0],
+				'text-offset': [0.2, 0],
 				'text-allow-overlap': false,
 				'symbol-sort-key': ['get', 'priority']
 			},
 			paint: {
 				'text-color': css('--ink'),
 				'text-halo-color': css('--surface'),
-				'text-halo-width': 1.5,
-				'text-halo-blur': 0.5
+				'text-halo-width': 2.2,
+				'text-halo-blur': 0.3
 			}
 		});
 		map.addLayer({
@@ -648,15 +648,15 @@
 				'text-font': ['Noto Sans Regular'],
 				'text-size': 11.5,
 				'text-anchor': 'top',
-				'text-offset': [0, 0.25],
+				'text-offset': [0, 0.15],
 				'text-allow-overlap': false,
 				'symbol-sort-key': ['get', 'sortKey']
 			},
 			paint: {
 				'text-color': css('--ink'),
 				'text-halo-color': css('--surface'),
-				'text-halo-width': 1.5,
-				'text-halo-blur': 0.5
+				'text-halo-width': 2.2,
+				'text-halo-blur': 0.3
 			}
 		});
 	}
@@ -1445,6 +1445,17 @@
 		string,
 		{ marker: Marker; el: HTMLButtonElement; key: string; side: 'left' | 'right' }
 	>();
+	const BEACH_FLAG_HEX: Record<string, string> = {
+		green: '#16a34a',
+		yellow: '#f59e0b',
+		red: '#dc2626',
+		purple: '#7e22ce',
+		none: '#94a3b8'
+	};
+	const flagSvg = (flag?: string | null) => {
+		const fill = (flag && BEACH_FLAG_HEX[flag]) || BEACH_FLAG_HEX.none;
+		return `<svg class="bf" viewBox="0 0 14 15" aria-hidden="true"><path d="M2.5 13.5V1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 2.2L12.5 5L3 8.2Z" fill="${fill}" stroke="currentColor" stroke-width="0.7" stroke-linejoin="round"/></svg>`;
+	};
 	const ARROW = '<path d="M8 13V3M4 7l4-4 4 4"/>';
 	// The swell: a filled arrow, so that it is not taken for the wind's, drawn with a stroke.
 	const SWELL = '<path d="M8 2l4.5 11L8 10.5 3.5 13z"/>';
@@ -1509,6 +1520,7 @@
 			for (const c of ['v-good', 'v-possible', 'v-poor', 'v-none']) el.classList.remove(c);
 			el.classList.add(verdictClass(p.verdict));
 			el.innerHTML =
+				flagSvg(p.flag) +
 				(p.swellFrom != null
 					? `<svg class="sw" viewBox="0 0 16 16" style="transform:rotate(${Math.round(p.swellFrom + 180)}deg)">${SWELL}</svg>`
 					: '') +
@@ -2328,18 +2340,18 @@
 		align-items: center;
 		gap: 5px;
 		height: 26px;
-		max-width: 206px;
-		padding: 0 9px 0 7px;
+		max-width: 220px;
+		padding: 0 9px 0 6px;
 		border: 1.5px solid var(--vc);
-		border-left-width: 6px;
+		border-left-width: 5px;
 		border-radius: 13px;
-		background: color-mix(in srgb, var(--surface) 94%, transparent);
+		background: var(--island-bg-strong, color-mix(in srgb, var(--surface) 92%, transparent));
 		color: var(--ink);
 		font: 600 13px/1 var(--font-body);
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 		cursor: pointer;
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
 	}
 	:global(.vigie-pin.v-good) {
 		--vc: var(--sev-green);
@@ -2388,6 +2400,13 @@
 		stroke-width: 2.2;
 		stroke-linecap: round;
 		stroke-linejoin: round;
+	}
+	:global(.vigie-pin .bf) {
+		flex: none;
+		width: 13px;
+		height: 14px;
+		fill: none;
+		stroke: none;
 	}
 	:global(.vigie-pin .td) {
 		color: var(--accent);
@@ -2447,12 +2466,12 @@
 		display: flex;
 		align-items: center;
 		gap: 3px;
-		height: 28px;
-		padding: 0 8px 0 3px;
-		border: 1px solid var(--line);
-		border-radius: 14px;
-		background: color-mix(in srgb, var(--surface) 94%, transparent);
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+		height: 26px;
+		padding: 0 7px 0 3px;
+		border: 1px solid var(--island-border-outer, var(--line));
+		border-radius: 13px;
+		background: var(--island-bg-strong, color-mix(in srgb, var(--surface) 92%, transparent));
+		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
 	}

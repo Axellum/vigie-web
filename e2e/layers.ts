@@ -167,7 +167,11 @@ export async function collapseDrawer(page: Page) {
 		await page.locator('.wrap[data-ready]').waitFor({ state: 'visible', timeout: 15_000 });
 	}
 	const toggle = page.getByTestId('context-drawer-toggle');
-	if ((await toggle.count()) > 0 && (await toggle.getAttribute('aria-expanded')) === 'true') {
+	if (
+		(await toggle.count()) > 0 &&
+		(await toggle.isVisible()) &&
+		(await toggle.getAttribute('aria-expanded')) === 'true'
+	) {
 		await toggle.click();
 		await page.locator('#home-context-body').waitFor({ state: 'detached' });
 	}

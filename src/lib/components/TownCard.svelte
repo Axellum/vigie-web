@@ -224,10 +224,12 @@
 		width: min(452px, calc(100% - 20px));
 		display: flex;
 		flex-direction: column;
-		background: var(--surface);
-		border: 1px solid var(--line);
-		border-radius: 14px;
-		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+		background: var(--island-bg-strong, var(--surface));
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border: 1px solid var(--island-border-outer, var(--line));
+		border-radius: var(--island-radius, 14px);
+		box-shadow: var(--island-shadow, 0 10px 30px rgba(0, 0, 0, 0.28));
 		overflow: hidden;
 	}
 	header {
@@ -263,10 +265,10 @@
 		height: 32px;
 		display: grid;
 		place-items: center;
-		border: 1px solid var(--line);
+		border: 1px solid var(--island-border-outer, var(--line));
 		border-radius: 8px;
-		background: var(--surface);
-		color: var(--ink);
+		background: var(--island-bg-subtle, var(--surface));
+		color: var(--island-ink, var(--ink));
 		cursor: pointer;
 	}
 	.x svg {
@@ -298,6 +300,14 @@
 	.own :global(.part) {
 		margin: 0;
 	}
+	.own :global(.card),
+	.more :global(.card),
+	.more > .part {
+		background: var(--island-bg-subtle, var(--surface));
+		border: 1px solid var(--island-border-outer, var(--line));
+		border-radius: 12px;
+		padding: 12px;
+	}
 	.more {
 		display: flex;
 		flex-direction: column;
@@ -316,8 +326,10 @@
 		z-index: 2;
 		width: 250px;
 		padding: 8px 10px;
-		background: var(--surface);
-		border: 1px solid var(--line);
+		background: var(--island-bg-strong, var(--surface));
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border: 1px solid var(--island-border-outer, var(--line));
 		border-radius: 10px;
 		box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
 		font: 400 12px/1.35 var(--font-body);
@@ -341,7 +353,7 @@
 		/* A sheet over the page, from the bottom of the screen: the map is too short on a phone for the whole card. */
 		.townCard {
 			position: fixed;
-			z-index: 40;
+			z-index: 33;
 			top: auto;
 			left: 0;
 			right: 0;

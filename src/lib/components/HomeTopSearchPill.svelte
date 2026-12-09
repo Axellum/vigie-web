@@ -107,17 +107,19 @@
 <style>
 	.search-pill {
 		position: relative;
-		flex: 1 1 230px;
+		flex: 1 1 200px;
 		z-index: 35;
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		max-width: 440px;
+		max-width: 360px;
 		min-width: 0;
 		height: 44px;
 		padding: 4px 6px 4px 8px;
 		background: var(--island-bg);
-		border: 1px solid var(--island-border);
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border: 1px solid var(--island-border-outer, var(--island-border));
 		border-radius: 999px;
 		box-shadow: var(--island-shadow);
 		color: var(--island-ink);

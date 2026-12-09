@@ -264,7 +264,9 @@
 		max-width: 100%;
 		padding: 4px 6px;
 		background: var(--island-bg);
-		border: 1px solid var(--island-border);
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border: 1px solid var(--island-border-outer, var(--island-border));
 		border-radius: 999px;
 		box-shadow: var(--island-shadow);
 		color: var(--island-ink);
@@ -374,7 +376,9 @@
 		overflow-y: auto;
 		padding: 10px;
 		background: var(--island-bg-strong);
-		border: 1px solid var(--island-border);
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border: 1px solid var(--island-border-outer, var(--island-border));
 		border-radius: var(--island-radius);
 		box-shadow: var(--island-shadow);
 		color: var(--island-ink);

@@ -105,7 +105,9 @@
 		gap: 8px;
 		padding: 0 10px;
 		background: var(--island-bg);
-		border-top: 1px solid var(--island-border);
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border-top: 1px solid var(--island-border-outer, var(--island-border));
 		color: var(--island-muted);
 		font-size: 11.5px;
 		line-height: 1;
@@ -150,7 +152,7 @@
 	.modal-backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 40;
+		z-index: 45;
 		background: rgba(12, 21, 27, 0.45);
 		display: grid;
 		place-items: center;
@@ -163,7 +165,9 @@
 		overflow-y: auto;
 		padding: 16px;
 		background: var(--island-bg-strong);
-		border: 1px solid var(--island-border);
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border: 1px solid var(--island-border-outer, var(--island-border));
 		border-radius: var(--island-radius);
 		box-shadow: var(--island-shadow);
 		color: var(--island-ink);
