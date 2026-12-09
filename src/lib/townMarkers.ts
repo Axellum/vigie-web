@@ -28,23 +28,23 @@ export interface TownPill extends TownInView {
 }
 
 /** The zoom from which the base map names each kind of place (its `label_city`, `label_town`, `label_village` layers). */
-const FROM_ZOOM: Record<string, number> = { city: 3, town: 6, village: 8 };
+const FROM_ZOOM: Record<string, number> = { city: 3, town: 5, village: 6.5 };
 const CLASS_ORDER: Record<string, number> = { city: 0, town: 1, village: 2 };
 /** A pill and its name under it, px: the box kept free around each when they are laid out. */
-const PILL_H = 44;
+const PILL_H = 38;
 const PILL_GAP = 0;
 /** The town's point is under its pill, above its name (the name is 13 px high). */
 const POINT_FROM_BOTTOM = 7;
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-/** The width of a pill with what it shows, px (the drawing's own measures, a little generous). */
+/** The width of a pill with what it shows, px (compact footprint so medium/small towns fit comfortably). */
 export function pillWidth(r: TownReading | null, name: string): number {
-	let w = 62; // the icon, the temperature and the padding
-	if (r?.tempMin != null) w += 22;
-	if (r && r.rainMm >= 0.2) w += 36;
-	if (r?.wind != null) w += 34;
-	return Math.max(w, Math.min(150, name.length * 6 + 8));
+	let w = 54; // the icon, the temperature and the padding
+	if (r?.tempMin != null) w += 20;
+	if (r && r.rainMm >= 0.2) w += 32;
+	if (r?.wind != null) w += 30;
+	return Math.max(w, Math.min(126, name.length * 5.6 + 6));
 }
 
 type Box = [number, number, number, number];

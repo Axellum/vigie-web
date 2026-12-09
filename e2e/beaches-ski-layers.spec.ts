@@ -309,6 +309,7 @@ test('ski areas layer: snow-proportional icons, decluttering by lifts, SkiAreaCa
 	expect(requests.some((u) => u.includes(':18181') || u.includes('open-meteo.com'))).toBe(false);
 
 	// Click Zermatt (outside_coverage): never fabricates snow depth.
+	await page.keyboard.press('Escape');
 	await collapseDrawer(page);
 	await jump(page, 7.7491, 46.0207, 9.5);
 	await clickRenderedFeature(page, 'ski-pin', 'ski-zermatt-ch01', 7.7491, 46.0207);
@@ -316,6 +317,7 @@ test('ski areas layer: snow-proportional icons, decluttering by lifts, SkiAreaCa
 	await expect(page.getByTestId('ski-outside-coverage')).toBeVisible();
 
 	// Attributions and disclaimer are present in `sources-popover`.
+	await page.keyboard.press('Escape');
 	await openSources(page);
 	const sourcesPopover = page.getByTestId('sources-popover');
 	await expect(sourcesPopover).toContainText('Météo-France');
@@ -382,6 +384,7 @@ test('beach flags and ski areas work in English and survive Light/Dark Atlas Tac
 		.toBe(true);
 
 	// Check SkiAreaCard in English while in Dark theme.
+	await page.keyboard.press('Escape');
 	await collapseDrawer(page);
 	await jump(page, 6.9188, 45.458, 9.5);
 	await clickRenderedFeature(page, 'ski-pin', 'ski-tignes-val-d-isere-7747', 6.9188, 45.458);

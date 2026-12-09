@@ -28,9 +28,9 @@ test('a pill for each town over France, the gist on hover, the whole card on a c
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
 	await jumpView(page, 'France');
 
-	// The towns the map names, never more than 40, each with the sky and its temperature.
+	// The towns the map names, never more than 95 (`TOWNS_IN_VIEW`), each with the sky and its temperature.
 	await expect.poll(async () => pills(page).count(), { timeout: 20_000 }).toBeGreaterThan(5);
-	expect(await pills(page).count()).toBeLessThanOrEqual(40);
+	expect(await pills(page).count()).toBeLessThanOrEqual(95);
 	const paris = page.locator('[data-testid="town-pill"][data-town="Paris"]');
 	await expect(paris).toHaveCount(1);
 	await expect(paris).toHaveAccessibleName(/^Paris : -?\d+°/);

@@ -595,11 +595,13 @@
 		flex-direction: column;
 		min-height: 0;
 		max-height: 100%;
-		background: var(--surface);
+		background: var(--island-bg-strong, var(--surface));
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
 		color: var(--ink);
-		border: 1px solid var(--line);
-		border-radius: 14px;
-		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+		border: 1px solid var(--island-border-outer, var(--line));
+		border-radius: var(--island-radius, 14px);
+		box-shadow: var(--island-shadow, 0 10px 30px rgba(0, 0, 0, 0.25));
 		overflow: hidden;
 	}
 	.head {

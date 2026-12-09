@@ -20,6 +20,8 @@ export interface SeaPin {
 	verdict: Verdict | null;
 	/** 0 good, 1 possible, 2 poor, 3 no verdict: where pins would touch, the best is kept. */
 	rank: number;
+	/** Surveillance flag colour when officially published in season; null otherwise (grey flag). */
+	flag?: 'green' | 'yellow' | 'red' | 'purple' | null;
 	/** The figures of the current hour for the activity, in a few characters: `1,2 m · 9 s`, `18 nœuds`, `tiers bas`. */
 	text: string | null;
 	/** The wind of the hour after the figures, on the pins of the surf and shore fishing when it is asked for (`18 km/h`). */
@@ -146,7 +148,7 @@ export function labelSize(pin: LabelOf): [number, number] {
 	const words = pin.text ?? pin.name;
 	return [
 		Math.round(
-			30 +
+			44 +
 				(pin.swellFrom != null ? 16 : 0) +
 				Math.min(words.length, 22) * 7.2 +
 				(pin.wind ? 14 + pin.wind.length * 7.2 : 0) +

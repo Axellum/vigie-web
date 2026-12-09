@@ -132,12 +132,12 @@
 			left: 12px;
 			right: 12px;
 			margin-inline: auto;
-			max-width: min(960px, calc(100vw - 24px));
+			max-width: min(920px, calc(100vw - 24px));
 		}
 		.timeline-island.drawer-open {
-			left: 344px;
+			left: 324px;
 			right: 12px;
-			max-width: min(860px, calc(100vw - 360px));
+			max-width: min(860px, calc(100vw - 340px));
 		}
 	}
 	.island-card {
@@ -145,7 +145,9 @@
 		width: 100%;
 		pointer-events: auto;
 		background: var(--island-bg);
-		border: 1px solid var(--island-border);
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border: 1px solid var(--island-border-outer, var(--island-border));
 		border-radius: var(--island-radius);
 		box-shadow: var(--island-shadow);
 		color: var(--island-ink);
@@ -185,7 +187,62 @@
 	.ruler-slot :global(.ruler) {
 		background: transparent;
 		border-top: 0;
-		padding-right: 42px;
+		padding: 6px 40px 7px 14px;
+	}
+	.ruler-slot :global(.ruler .head) {
+		gap: 6px 10px;
+		margin-bottom: 1px;
+	}
+	.ruler-slot :global(.ruler .play) {
+		width: 30px;
+		height: 30px;
+	}
+	.ruler-slot :global(.ruler .play svg) {
+		width: 12px;
+		height: 12px;
+	}
+	.ruler-slot :global(.ruler .when strong) {
+		font-size: 15.5px;
+	}
+	.ruler-slot :global(.ruler .when small) {
+		font-size: 11.5px;
+	}
+	.ruler-slot :global(.ruler .jumps button) {
+		padding: 2px 7px;
+		font-size: 11px;
+	}
+	.ruler-slot :global(.ruler .track) {
+		height: 38px;
+	}
+	.ruler-slot :global(.ruler .zones) {
+		top: 9px;
+		height: 7px;
+	}
+	.ruler-slot :global(.ruler .notches) {
+		top: 6px;
+		height: 13px;
+	}
+	.ruler-slot :global(.ruler .notches i) {
+		top: 3px;
+		height: 6px;
+	}
+	.ruler-slot :global(.ruler .notches i.major) {
+		top: 0;
+		height: 13px;
+	}
+	.ruler-slot :global(.ruler .handle) {
+		top: 1px;
+		width: 13px;
+		height: 23px;
+		margin-left: -6.5px;
+		border-radius: 6px;
+	}
+	.ruler-slot :global(.ruler .tick) {
+		top: 22px;
+		font-size: 10.5px;
+	}
+	.ruler-slot :global(.ruler .sources) {
+		display: none;
 	}
 	.collapsed-chip {
 		pointer-events: auto;
@@ -195,7 +252,9 @@
 		max-width: 100%;
 		padding: 5px 8px 5px 6px;
 		background: var(--island-bg);
-		border: 1px solid var(--island-border);
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border: 1px solid var(--island-border-outer, var(--island-border));
 		border-radius: 999px;
 		box-shadow: var(--island-shadow);
 		color: var(--island-ink);

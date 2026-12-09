@@ -55,17 +55,19 @@
 	--radius: 6px;
 	--gutter: max(16px, env(safe-area-inset-left, 0px));
 	--gutter-r: max(16px, env(safe-area-inset-right, 0px));
-	/* Home App-First floating islands ("Atlas Tactile Clair": warm paper translucency without heavy blur). */
-	--island-bg: rgba(252, 250, 245, 0.9);
-	--island-bg-strong: rgba(252, 250, 245, 0.96);
-	--island-bg-subtle: rgba(244, 240, 232, 0.85);
-	--island-border: rgba(168, 159, 142, 0.45);
-	--island-shadow: 0 4px 16px rgba(45, 38, 26, 0.1);
+	/* Home App-First floating islands (translucent frosted glass over the map, light & fast). */
+	--island-bg: rgba(250, 252, 254, 0.72);
+	--island-bg-strong: rgba(250, 252, 254, 0.84);
+	--island-bg-subtle: rgba(235, 242, 248, 0.62);
+	--island-border: rgba(255, 255, 255, 0.72);
+	--island-border-outer: rgba(24, 48, 66, 0.16);
+	--island-shadow: 0 8px 26px rgba(18, 34, 44, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+	--island-blur: blur(12px) saturate(140%);
 	--island-ink: #1f2421;
-	--island-muted: #525a55;
+	--island-muted: #425663;
 	--island-accent: #1d5a85;
 	--island-accent-ink: #ffffff;
-	--island-radius: 14px;
+	--island-radius: 16px;
 	color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -110,16 +112,18 @@
 		--sky-clear: #f2c14e;
 		--sky-between: #6f8796;
 		--sky-cloudy: #3c4d58;
-		--island-bg: rgba(19, 32, 42, 0.9);
-		--island-bg-strong: rgba(19, 32, 42, 0.96);
-		--island-bg-subtle: rgba(27, 44, 57, 0.85);
-		--island-border: rgba(74, 101, 120, 0.55);
-		--island-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+		--island-bg: rgba(14, 24, 33, 0.7);
+		--island-bg-strong: rgba(14, 24, 33, 0.84);
+		--island-bg-subtle: rgba(26, 44, 58, 0.58);
+		--island-border: rgba(126, 192, 230, 0.24);
+		--island-border-outer: rgba(126, 192, 230, 0.22);
+		--island-shadow: 0 10px 30px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+		--island-blur: blur(14px) saturate(150%);
 		--island-ink: #e8eef2;
-		--island-muted: #9db0bd;
+		--island-muted: #9eb4c3;
 		--island-accent: #7ec0e6;
 		--island-accent-ink: #0b161e;
-		--island-radius: 14px;
+		--island-radius: 16px;
 		color-scheme: dark;
 	}
 }
@@ -164,16 +168,18 @@
 	--sky-clear: #f2c14e;
 	--sky-between: #6f8796;
 	--sky-cloudy: #3c4d58;
-	--island-bg: rgba(19, 32, 42, 0.9);
-	--island-bg-strong: rgba(19, 32, 42, 0.96);
-	--island-bg-subtle: rgba(27, 44, 57, 0.85);
-	--island-border: rgba(74, 101, 120, 0.55);
-	--island-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+	--island-bg: rgba(14, 24, 33, 0.7);
+	--island-bg-strong: rgba(14, 24, 33, 0.84);
+	--island-bg-subtle: rgba(26, 44, 58, 0.58);
+	--island-border: rgba(126, 192, 230, 0.24);
+	--island-border-outer: rgba(126, 192, 230, 0.22);
+	--island-shadow: 0 10px 30px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+	--island-blur: blur(14px) saturate(150%);
 	--island-ink: #e8eef2;
-	--island-muted: #9db0bd;
+	--island-muted: #9eb4c3;
 	--island-accent: #7ec0e6;
 	--island-accent-ink: #0b161e;
-	--island-radius: 14px;
+	--island-radius: 16px;
 	color-scheme: dark;
 }
 
@@ -511,6 +517,19 @@ body:has(.home-shell) {
 	min-height: 0;
 	position: relative;
 	overflow: hidden;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	:root {
+		--island-bg: rgba(252, 250, 245, 0.95);
+		--island-bg-strong: rgba(252, 250, 245, 0.98);
+		--island-blur: none;
+	}
+	:root[data-theme='dark'] {
+		--island-bg: rgba(18, 30, 38, 0.95);
+		--island-bg-strong: rgba(18, 30, 38, 0.98);
+		--island-blur: none;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {

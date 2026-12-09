@@ -12,7 +12,7 @@ import type { IconKind } from './widget/familyIcons';
 /** Towns asked in one request: the API's limit (`/v1/points` takes 1 to 40 places). A view with more is asked in several. */
 export const TOWNS_PER_REQUEST = 40;
 /** Towns given a pill in one view of the map, at most. */
-export const TOWNS_IN_VIEW = 60;
+export const TOWNS_IN_VIEW = 95;
 /** Hours of forecast kept for each town: 3 days (72 h) at hourly resolution. */
 export const TOWN_HOURS = 72;
 /** Days of forecast kept for each town: 14 days (J+0..J+13). */

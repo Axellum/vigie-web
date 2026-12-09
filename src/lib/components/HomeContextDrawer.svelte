@@ -174,25 +174,18 @@
 				<div class="section-head">
 					<h2 id="drawer-alerts-title" class="eyebrow">
 						{worldScale ? tr('point.title') : tr('shell.viewportAlerts')}
-						{#if worldLoaded}· <span class="data">{listedCount}</span>{/if}
 					</h2>
+					{#if worldLoaded && generated != null}
+						<span class="stamp-inline"><Time {lang} unix={generated} /></span>
+					{/if}
 				</div>
 
 				{#if worldLoaded}
 					{#if said.length}
 						<p class="said">{said.join(' ')}</p>
 					{/if}
-					{#if generated != null}
-						<p class="stamp">{tr('home.asOf')} <Time {lang} unix={generated} /></p>
-					{/if}
 					{#if worldStatus === 'failed'}
 						<p class="hint">{tr('home.refreshFailed')}</p>
-					{/if}
-					{#if missingSourcesText}
-						<p class="hint">{missingSourcesText}</p>
-					{/if}
-					{#if worldScale}
-						<p class="muted small">{tr('shell.viewportWorldHint')}</p>
 					{/if}
 				{:else if worldStatus === 'failed'}
 					<p class="muted small">{tr('point.failed')}</p>
@@ -322,9 +315,11 @@
 			width: auto;
 		}
 		.context-drawer.open {
-			width: 320px;
+			width: 312px;
 			background: var(--island-bg);
-			border: 1px solid var(--island-border);
+			backdrop-filter: var(--island-blur, none);
+			-webkit-backdrop-filter: var(--island-blur, none);
+			border: 1px solid var(--island-border-outer, var(--island-border));
 			border-radius: var(--island-radius);
 			box-shadow: var(--island-shadow);
 			color: var(--island-ink);
@@ -341,7 +336,9 @@
 		}
 		.context-drawer.open {
 			background: var(--island-bg-strong);
-			border: 1px solid var(--island-border);
+			backdrop-filter: var(--island-blur, none);
+			-webkit-backdrop-filter: var(--island-blur, none);
+			border: 1px solid var(--island-border-outer, var(--island-border));
 			border-radius: var(--island-radius);
 			box-shadow: var(--island-shadow);
 			color: var(--island-ink);
@@ -365,9 +362,11 @@
 		align-items: center;
 		gap: 8px;
 		padding: 7px 12px;
-		border: 1px solid var(--island-border);
+		border: 1px solid var(--island-border-outer, var(--island-border));
 		border-radius: 999px;
 		background: var(--island-bg);
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
 		box-shadow: var(--island-shadow);
 		color: var(--island-ink);
 		font-size: 12.5px;
@@ -379,6 +378,8 @@
 		border: 0;
 		border-radius: 0;
 		background: transparent;
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
 		box-shadow: none;
 		padding: 9px 12px;
 	}
@@ -509,16 +510,17 @@
 		font-size: 11.5px;
 		color: var(--island-muted);
 	}
+	.stamp-inline {
+		font-size: 11px;
+		color: var(--island-muted);
+		font-variant-numeric: tabular-nums;
+	}
 	.said {
 		font-family: var(--font-display);
 		font-weight: 600;
-		font-size: 16px;
+		font-size: 14.5px;
 		line-height: 1.25;
 		text-wrap: pretty;
-	}
-	.stamp {
-		font-size: 12px;
-		color: var(--island-muted);
 	}
 	.hint {
 		font-size: 12.5px;

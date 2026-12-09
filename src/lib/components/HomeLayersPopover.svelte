@@ -595,14 +595,16 @@
 			env(safe-area-inset-right, 12px),
 			calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px)
 		);
-		z-index: 32;
+		z-index: 36;
 		width: min(350px, calc(100vw - 24px));
 		max-height: calc(100dvh - 140px);
 		overflow-y: auto;
 		scroll-padding-top: 52px;
 		padding: 0 14px 16px;
 		background: var(--island-bg-strong);
-		border: 1px solid var(--island-border);
+		backdrop-filter: var(--island-blur, none);
+		-webkit-backdrop-filter: var(--island-blur, none);
+		border: 1px solid var(--island-border-outer, var(--island-border));
 		border-radius: var(--island-radius);
 		box-shadow: var(--island-shadow);
 		color: var(--island-ink);
