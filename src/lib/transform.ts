@@ -6,6 +6,9 @@ import { asLevel } from './levels';
 import { droughtStatusFromApi } from './drought';
 import type {
 	AirHourlyPoint,
+	BeachFlag,
+	BeachMapData,
+	BeachMapEntry,
 	Coverage,
 	Hazard,
 	HazardForecast,
@@ -17,6 +20,10 @@ import type {
 	PointWeather,
 	PressureHistoryPoint,
 	ServedCountry,
+	SkiAreaSummary,
+	SkiLiftKinds,
+	SkiSnowSummaryData,
+	SnowModelStatus,
 	UncoveredCountry,
 	WarningDetail,
 	WarningsData,
@@ -656,5 +663,202 @@ export function forecastFromApi(hazardId: string, body: unknown): HazardForecast
 		bbox,
 		features: { type: 'FeatureCollection', features },
 		messages: [...messages]
+	};
+}
+
+const BEACH_FLAGS = new Set<BeachFlag>(['green', 'yellow', 'red', 'purple']);
+const DEFAULT_BEACH_FIELDS = ['id', 'name', 'lat', 'lon', 'water', 'country', 'flag'] as const;
+
+function asBeachFlag(value: unknown): BeachFlag | null {
+	return typeof value === 'string' && BEACH_FLAGS.has(value as BeachFlag) ? (value as BeachFlag) : null;
+}
+
+/**
+ * Unpacks compact positional `/v1/beaches/map` rows into typed entries.
+ * Preserves `flag: null` whenever missing or unknown (never guesses surveillance status).
+ */
+export function beachesMapFromApi(raw: unknown): BeachMapData {
+	const r = obj(raw);
+	if (r.status !== 'ok' || !Array.isArray(r.beaches)) {
+		return {
+			status: 'unavailable',
+			generatedUtc: null,
+			osmDataUtc: null,
+			ignReadUtc: null,
+			count: 0,
+			beaches: [],
+			attribution: str(r.attribution),
+			note: str(r.note)
+		};
+	}
+
+	const fields =
+		Array.isArray(r.fields) && r.fields.length > 0 && r.fields.every((f) => typeof f === 'string')
+			? (r.fields as string[])
+			: [...DEFAULT_BEACH_FIELDS];
+	const idx = (name: string) => fields.indexOf(name);
+	const iId = idx('id');
+	const iName = idx('name');
+	const iLat = idx('lat');
+	const iLon = idx('lon');
+	const iWater = idx('water');
+	const iCountry = idx('country');
+	const iFlag = idx('flag');
+
+	const beaches: BeachMapEntry[] = [];
+	for (const row of r.beaches) {
+		if (!Array.isArray(row)) continue;
+		const id = iId >= 0 ? str(row[iId]) : null;
+		const lat = iLat >= 0 ? num(row[iLat]) : null;
+		const lon = iLon >= 0 ? num(row[iLon]) : null;
+		if (!id || lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180) continue;
+		const name = (iName >= 0 ? str(row[iName]) : null) ?? '';
+		const water = (iWater >= 0 ? str(row[iWater]) : null) ?? '';
+		const country = iCountry >= 0 ? str(row[iCountry]) : null;
+		const flag = iFlag >= 0 ? asBeachFlag(row[iFlag]) : null;
+		beaches.push({ id, name, lat, lon, water, country, flag });
+	}
+
+	return {
+		status: 'ok',
+		generatedUtc: num(r.generated_utc),
+		osmDataUtc: str(r.osm_data_utc),
+		ignReadUtc: str(r.ign_read_utc),
+		count: num(r.count) ?? beaches.length,
+		beaches,
+		attribution: str(r.attribution),
+		note: str(r.note)
+	};
+}
+
+/**
+ * Computes the vertical snow-covered fraction between `footM` and `topM` given `snowlineM`.
+ * Returns `0` when bare rock (`snowlineM > topM`), `0.05..1` when snow reaches the top, and `null` when missing or invalid.
+ */
+export function snowFillRatio(
+	topM: number | null | undefined,
+	footM: number | null | undefined,
+	snowlineM: number | null | undefined
+): number | null {
+	if (
+		topM == null ||
+		footM == null ||
+		snowlineM == null ||
+		!Number.isFinite(topM) ||
+		!Number.isFinite(footM) ||
+		!Number.isFinite(snowlineM) ||
+		topM <= footM
+	) {
+		return null;
+	}
+	if (snowlineM > topM) return 0;
+	if (snowlineM <= footM) return 1;
+	const raw = (topM - snowlineM) / (topM - footM);
+	return Math.round(Math.max(0.05, Math.min(1, raw)) * 1000) / 1000;
+}
+
+const SNOW_MODEL_STATUSES = new Set<SnowModelStatus>(['available', 'outside_coverage', 'unavailable']);
+
+function asSnowModelStatus(value: unknown): SnowModelStatus {
+	return typeof value === 'string' && SNOW_MODEL_STATUSES.has(value as SnowModelStatus)
+		? (value as SnowModelStatus)
+		: 'unavailable';
+}
+
+function liftKindsFromApi(value: unknown): SkiLiftKinds | null {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+	const k = value as Json;
+	return {
+		drag: num(k.drag) ?? 0,
+		chair: num(k.chair) ?? 0,
+		gondola: num(k.gondola) ?? 0,
+		other: num(k.other) ?? 0
+	};
+}
+
+/**
+ * Parses `GET /v1/ski/snow-summary` into typed ski area records without fabricating missing snow data.
+ */
+export function skiSummaryFromApi(raw: unknown): SkiSnowSummaryData {
+	const r = obj(raw);
+	if (r.status !== 'ok' || !Array.isArray(r.areas)) {
+		return {
+			status: 'unavailable',
+			generatedUtc: null,
+			generatedAt: null,
+			modelDate: null,
+			osmDataUtc: null,
+			ignReadUtc: null,
+			count: 0,
+			areas: [],
+			derived: [],
+			attribution: str(r.attribution),
+			note: str(r.note)
+		};
+	}
+
+	const areas: SkiAreaSummary[] = [];
+	for (const item of r.areas) {
+		const a = obj(item);
+		const id = str(a.id);
+		const name = str(a.name);
+		const lat = num(a.lat);
+		const lon = num(a.lon);
+		if (!id || !name || lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+			continue;
+		}
+		const footM = num(a.foot_m);
+		const topM = num(a.top_m);
+		const snowModelStatus = asSnowModelStatus(a.snow_model_status);
+		const footDepthCm = snowModelStatus === 'available' ? num(a.foot_depth_cm) : null;
+		const topDepthCm = snowModelStatus === 'available' ? num(a.top_depth_cm) : null;
+		const snowlineM = snowModelStatus === 'available' ? num(a.snowline_m) : null;
+		let ratio: number | null = null;
+		if (snowModelStatus === 'available') {
+			const apiRatio = num(a.snow_fill_ratio);
+			if (apiRatio !== null && apiRatio >= 0 && apiRatio <= 1) {
+				ratio = apiRatio;
+			} else if (topDepthCm === 0 && snowlineM === null) {
+				ratio = 0;
+			} else {
+				ratio = snowFillRatio(topM, footM, snowlineM);
+			}
+		}
+		const s24 = num(a.snowfall_24h_cm);
+		const s48 = num(a.snowfall_48h_cm);
+		areas.push({
+			id,
+			name,
+			lat,
+			lon,
+			country: str(a.country),
+			footM,
+			topM,
+			lifts: num(a.lifts),
+			liftKinds: liftKindsFromApi(a.lift_kinds),
+			massifCode: num(a.massif_code),
+			massifName: str(a.massif_name),
+			snowModelStatus,
+			footDepthCm,
+			topDepthCm,
+			snowlineM,
+			snowFillRatio: ratio,
+			snowfall24hCm: s24 !== null && s24 >= 0 ? s24 : null,
+			snowfall48hCm: s48 !== null && s48 >= 0 ? s48 : null
+		});
+	}
+
+	return {
+		status: 'ok',
+		generatedUtc: num(r.generated_utc),
+		generatedAt: str(r.generated_at),
+		modelDate: str(r.model_date),
+		osmDataUtc: str(r.osm_data_utc),
+		ignReadUtc: str(r.ign_read_utc),
+		count: num(r.count) ?? areas.length,
+		areas,
+		derived: Array.isArray(r.derived) ? r.derived.filter((d): d is string => typeof d === 'string') : [],
+		attribution: str(r.attribution),
+		note: str(r.note)
 	};
 }

@@ -5,6 +5,8 @@
 		| { kind: 'fire'; lon: number; lat: number; props: Record<string, unknown> }
 		| { kind: 'tide'; lon: number; lat: number; props: Record<string, unknown> }
 		| { kind: 'spot'; id: string }
+		| { kind: 'beach'; id: string }
+		| { kind: 'skiArea'; id: string }
 		| { kind: 'route-stop'; index: number };
 </script>
 
@@ -48,6 +50,7 @@
 	import { buildingsOverPhoto, photoPieces, waterOverPhoto, type PhotoOnMap } from '#lib/aerialPhoto.js';
 	import { detailsPieces, type DetailsOnMap } from '#lib/mapDetails.js';
 	import { dotRadius, layoutSpots, LABEL_OFFSET, verdictClass, type SeaPin } from '#lib/sea/map.js';
+	import { registerPoiIcons } from '#lib/poiIcons.js';
 	import { levelLabel, sargassumColour, type SargassumPin } from '#lib/sargassum.js';
 	import { townOf, type Town } from '#lib/sea/town.js';
 	import { TownMarkers, type TownInView, type TownPill } from '#lib/townMarkers.js';
@@ -130,7 +133,13 @@
 		routeLine?: FeatureCollection | null;
 		/** Route timed stops / placed waypoints (`properties.index`, `kind`, `risk`, `selected`). */
 		routeStops?: FeatureCollection | null;
+		/** Viewport-filtered beach surveillance flag pins (`beachesMap.ts`). */
+		beachPins?: FeatureCollection | null;
+		/** Viewport-filtered snow-proportional ski area pins (`skiAreas.ts`). */
+		skiPins?: FeatureCollection | null;
 		onselect?: (selection: Selection) => void;
+		onbeachpick?: (id: string) => void;
+		onskiarea?: (id: string) => void;
 		onmove?: (view: Box, zoom: number) => void;
 		/** When given, a click on the map chooses a place. */
 		onpick?: (place: Place) => void;
@@ -177,7 +186,11 @@
 		sargassum = null,
 		routeLine = null,
 		routeStops = null,
+		beachPins = null,
+		skiPins = null,
 		onselect,
+		onbeachpick,
+		onskiarea,
 		onmove,
 		onpick,
 		ontown,
@@ -363,6 +376,8 @@
 	const tideData = () => tides ?? EMPTY;
 	const routeLineData = () => routeLine ?? EMPTY;
 	const routeStopsData = () => routeStops ?? EMPTY;
+	const beachPinsData = () => beachPins ?? EMPTY;
+	const skiPinsData = () => skiPins ?? EMPTY;
 	// The dots of the sea map's spots are thinned as its labels are (`layoutSpots`): `dotsKept` holds the ids drawn, null while
 	// the spots have no pins (the surf map draws every one of its spots).
 	let dotsKept: Set<string> | null = null;
@@ -596,6 +611,53 @@
 				'text-optional': true
 			},
 			paint: { 'text-color': css('--ink'), 'text-halo-color': css('--surface'), 'text-halo-width': 1.5 }
+		});
+		map.addLayer({
+			id: 'beach-pin',
+			type: 'symbol',
+			source: 'beach-pins',
+			layout: {
+				'icon-image': ['get', 'icon'],
+				'icon-anchor': 'right',
+				'icon-offset': [-3, 0],
+				'icon-allow-overlap': false,
+				'text-field': ['get', 'name'],
+				'text-font': ['Noto Sans Regular'],
+				'text-size': 11.5,
+				'text-anchor': 'left',
+				'text-offset': [0.35, 0],
+				'text-allow-overlap': false,
+				'symbol-sort-key': ['get', 'priority']
+			},
+			paint: {
+				'text-color': css('--ink'),
+				'text-halo-color': css('--surface'),
+				'text-halo-width': 1.5,
+				'text-halo-blur': 0.5
+			}
+		});
+		map.addLayer({
+			id: 'ski-pin',
+			type: 'symbol',
+			source: 'ski-pins',
+			layout: {
+				'icon-image': ['get', 'icon'],
+				'icon-anchor': 'bottom',
+				'icon-allow-overlap': false,
+				'text-field': ['get', 'label'],
+				'text-font': ['Noto Sans Regular'],
+				'text-size': 11.5,
+				'text-anchor': 'top',
+				'text-offset': [0, 0.25],
+				'text-allow-overlap': false,
+				'symbol-sort-key': ['get', 'sortKey']
+			},
+			paint: {
+				'text-color': css('--ink'),
+				'text-halo-color': css('--surface'),
+				'text-halo-width': 1.5,
+				'text-halo-blur': 0.5
+			}
 		});
 	}
 
@@ -987,6 +1049,9 @@
 		});
 		map.addSource('tides', { type: 'geojson', data: tideData() });
 		map.addSource('spots', { type: 'geojson', data: spotData() });
+		registerPoiIcons(map, currentTheme === 'dark');
+		map.addSource('beach-pins', { type: 'geojson', data: beachPinsData() });
+		map.addSource('ski-pins', { type: 'geojson', data: skiPinsData() });
 		// The countries at world scale, under the zones (which take over from `zonesFrom`): hatched without a source, veiled with
 		// nothing in force, in the colour of their highest level otherwise (the highest drawn last).
 		map.addSource('countries', { type: 'geojson', data: countries ?? NO_COUNTRIES });
@@ -1713,6 +1778,24 @@
 				pick('zone-fill', (p) => ({ kind: 'zone', key: String(p.key) }));
 				pick('zone-river', (p) => ({ kind: 'zone', key: String(p.key) }));
 				pick('spot-dot', (p) => ({ kind: 'spot', id: String(p.id) }));
+				map.on('click', 'beach-pin', (e) => {
+					if (onpick) return;
+					const f = e.features?.[0];
+					const id = f?.properties?.id;
+					if (typeof id === 'string' && id) {
+						if (onbeachpick) onbeachpick(id);
+						else onselect?.({ kind: 'beach', id });
+					}
+				});
+				map.on('click', 'ski-pin', (e) => {
+					if (onpick) return;
+					const f = e.features?.[0];
+					const id = f?.properties?.id;
+					if (typeof id === 'string' && id) {
+						if (onskiarea) onskiarea(id);
+						else onselect?.({ kind: 'skiArea', id });
+					}
+				});
 				for (const layer of ['fire-cell', 'fire-dot'])
 					map.on('click', layer, (e) => {
 						if (onpick) return;
@@ -1743,6 +1826,8 @@
 					'fire-dot',
 					'tide-dot',
 					'spot-dot',
+					'beach-pin',
+					'ski-pin',
 					'vigie-route-stops'
 				]) {
 					map.on('mouseenter', layer, () => (map!.getCanvas().style.cursor = 'pointer'));
@@ -1754,15 +1839,12 @@
 					onpick({ lat: at.lat, lon: at.lng });
 				});
 				if (ontown) {
-					// A click on the canvas only (a pin's click is its own), and not on a spot's dot.
+					// A click on the canvas only (a pin's click is its own), and not on a spot/beach/ski pin.
 					map.on('click', (e) => {
 						if (onpick) return;
 						if (e.originalEvent.target !== map!.getCanvas()) return;
-						if (
-							map!.getLayer('spot-dot') &&
-							map!.queryRenderedFeatures(e.point, { layers: ['spot-dot'] }).length
-						)
-							return;
+						const pinLayers = ['spot-dot', 'beach-pin', 'ski-pin'].filter((id) => map!.getLayer(id));
+						if (pinLayers.length && map!.queryRenderedFeatures(e.point, { layers: pinLayers }).length) return;
 						const town = townAt(e.point);
 						if (town) ontown?.(town);
 					});
@@ -1962,6 +2044,16 @@
 		void routeStops;
 		if (ready && map?.getSource('route-stops'))
 			(map.getSource('route-stops') as GeoJSONSource).setData(routeStopsData());
+	});
+	$effect(() => {
+		void beachPins;
+		if (ready && map?.getSource('beach-pins'))
+			(map.getSource('beach-pins') as GeoJSONSource).setData(beachPinsData());
+	});
+	$effect(() => {
+		void skiPins;
+		if (ready && map?.getSource('ski-pins'))
+			(map.getSource('ski-pins') as GeoJSONSource).setData(skiPinsData());
 	});
 	$effect(() => {
 		const picking = Boolean(onpick);

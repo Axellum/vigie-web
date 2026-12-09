@@ -64,6 +64,34 @@ const TIMELINE_14D_KEYS: Key[] = [
 	'route.beyondForecast'
 ];
 
+const LOT3_KEYS: Key[] = [
+	'calques.beachesCatalog',
+	'calques.seaSpots',
+	'calques.skiAreas',
+	'calques.mountainGroup',
+	'beaches.zoomIn',
+	'beaches.offSeason',
+	'beaches.surveillanceUnknown',
+	'beaches.waterSea',
+	'beaches.waterInland',
+	'beaches.nearestSpot',
+	'ski.zoomIn',
+	'ski.altitudeRange',
+	'ski.lifts',
+	'ski.snowline',
+	'ski.snowFoot',
+	'ski.snowTop',
+	'ski.freshSnow24',
+	'ski.freshSnow48',
+	'ski.outsideCoverage',
+	'ski.unavailable',
+	'ski.summitWeather',
+	'ski.summitLoading',
+	'ski.summitFailed',
+	'ski.openNear',
+	'ski.disclaimer'
+];
+
 describe('i18n', () => {
 	it('reads the language from the Accept-Language header', () => {
 		expect(langFromHeader('en-GB,en;q=0.9,fr;q=0.8')).toBe('en');
@@ -93,6 +121,26 @@ describe('i18n', () => {
 		for (const key of TIMELINE_14D_KEYS) {
 			expect(t('fr', key).trim().length).toBeGreaterThan(0);
 			expect(t('en', key).trim().length).toBeGreaterThan(0);
+		}
+	});
+
+	it('provides non-empty FR and EN translations for all Lot 3 beaches & ski keys', () => {
+		const params = {
+			name: 'Lacanau',
+			km: 4,
+			foot: 1450,
+			top: 3230,
+			count: 42,
+			m: 1800,
+			cm: 25
+		};
+		for (const key of LOT3_KEYS) {
+			const frText = t('fr', key, params).trim();
+			const enText = t('en', key, params).trim();
+			expect(frText.length).toBeGreaterThan(0);
+			expect(enText.length).toBeGreaterThan(0);
+			expect(frText).not.toContain('{');
+			expect(enText).not.toContain('{');
 		}
 	});
 

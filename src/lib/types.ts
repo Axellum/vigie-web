@@ -374,3 +374,75 @@ export interface FireTile {
 	attribution: string | null;
 	disclaimer: string | null;
 }
+
+/** Official beach surveillance flag colour; null when off-season or unpublished. */
+export type BeachFlag = 'green' | 'yellow' | 'red' | 'purple';
+
+/** One beach entry unpacked from `/v1/beaches/map`. */
+export interface BeachMapEntry {
+	id: string;
+	name: string;
+	lat: number;
+	lon: number;
+	water: string;
+	country: string | null;
+	flag: BeachFlag | null;
+}
+
+/** Full compact beaches catalog from `/v1/beaches/map` (or `unavailable` fallback). */
+export interface BeachMapData {
+	status: 'ok' | 'unavailable';
+	generatedUtc: number | null;
+	osmDataUtc: string | null;
+	ignReadUtc: string | null;
+	count: number;
+	beaches: BeachMapEntry[];
+	attribution: string | null;
+	note: string | null;
+}
+
+export type SnowModelStatus = 'available' | 'outside_coverage' | 'unavailable';
+
+export interface SkiLiftKinds {
+	drag: number;
+	chair: number;
+	gondola: number;
+	other: number;
+}
+
+/** Precomputed snow model summary and snowfall forecast for one ski area (`/v1/ski/snow-summary`). */
+export interface SkiAreaSummary {
+	id: string;
+	name: string;
+	lat: number;
+	lon: number;
+	country: string | null;
+	footM: number | null;
+	topM: number | null;
+	lifts: number | null;
+	liftKinds: SkiLiftKinds | null;
+	massifCode: number | null;
+	massifName: string | null;
+	snowModelStatus: SnowModelStatus;
+	footDepthCm: number | null;
+	topDepthCm: number | null;
+	snowlineM: number | null;
+	snowFillRatio: number | null;
+	snowfall24hCm: number | null;
+	snowfall48hCm: number | null;
+}
+
+/** Full ski areas snow summary payload from `/v1/ski/snow-summary` (or `unavailable` fallback). */
+export interface SkiSnowSummaryData {
+	status: 'ok' | 'unavailable';
+	generatedUtc: number | null;
+	generatedAt: string | null;
+	modelDate: string | null;
+	osmDataUtc: string | null;
+	ignReadUtc: string | null;
+	count: number;
+	areas: SkiAreaSummary[];
+	derived: string[];
+	attribution: string | null;
+	note: string | null;
+}

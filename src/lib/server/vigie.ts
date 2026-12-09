@@ -105,22 +105,26 @@ import {
 	type Overview
 } from '#lib/travel.js';
 import {
+	beachesMapFromApi,
 	firesFromApi,
 	forecastFromApi,
 	hazardsFromApi,
 	pointFromApi,
 	servedFromApi,
+	skiSummaryFromApi,
 	uncoveredFromApi,
 	warningsFromApi,
 	type ParsedWarnings
 } from '#lib/transform.js';
 import type {
+	BeachMapData,
 	FireTile,
 	HazardForecast,
 	HazardsData,
 	PointWeather,
 	Provider,
 	ServedCountry,
+	SkiSnowSummaryData,
 	UncoveredCountry
 } from '#lib/types.js';
 import { BoundedBudgetMap, SlidingBudget } from './budget';
@@ -216,7 +220,11 @@ export const TTL_S = {
 	gustHailSoon: 60,
 	// The fresh snow of the ski areas (`/v1/ski/snowfall`, read again by the API every hour): its only reader is the loop of the
 	// alerts on spots and ski areas (spotAlerts.ts), every 5 minutes.
-	skiSnowfall: 900
+	skiSnowfall: 900,
+	// Precomputed snow summary for every ski area (`/v1/ski/snow-summary`): refreshed every 15 minutes.
+	skiSnowSummary: 900,
+	// Compact beaches catalog (`/v1/beaches/map`): bundled in the API, kept 12 hours.
+	beachesMap: 43_200
 } as const;
 
 const cache = new TtlCache(Date.now, 15_000, 200, 'main');
@@ -285,7 +293,9 @@ function vigieOperation(path: string): string {
 	if (pathname === '/v1/points') return 'points';
 	if (pathname === '/v1/rain/soon') return 'rain_soon';
 	if (pathname === '/v1/gusts-hail/soon') return 'gusts_hail_soon';
+	if (pathname === '/v1/beaches/map') return 'beaches_map';
 	if (pathname === '/v1/ski/snowfall') return 'ski_snowfall';
+	if (pathname === '/v1/ski/snow-summary') return 'ski_snow_summary';
 	if (pathname === '/v1/fires' || pathname === '/v1/fires/grid') return 'fires';
 	if (pathname === '/v1/sky/aurora' || pathname === '/v1/sky/aurora.geojson') return 'aurora';
 	if (pathname.startsWith('/v1/sky/eclipses')) return 'eclipses';
@@ -542,36 +552,46 @@ function takeAccountPointBudget(accountId: string): boolean {
 /** The weather requests of the last 24 hours are used up: the page says so instead of asking. */
 export class BudgetError extends Error {}
 
+function quantizePointElevation(elevation: number | undefined): number | null {
+	if (elevation === undefined || elevation === null || !Number.isFinite(elevation)) return null;
+	const clamped = Math.max(0, Math.min(4800, elevation));
+	return Math.round(clamped / 50) * 50 + 0;
+}
+
 /**
  * Weather at the grid point nearest to a position. A request that is not in the cache counts against the
  * site's daily share (or the signed-in accounts' share when `accountId` is provided), whether or not the API
  * had the answer in its own cache: the count stays on the safe side. Reuses fresh marine/TV cache entries of
- * the same grid cell without spending another request.
+ * the same grid cell without spending another request when no custom elevation is asked.
  */
 export function getPoint(
 	lat: number,
 	lon: number,
 	marine: boolean,
-	accountId?: string
+	accountId?: string,
+	elevation?: number
 ): Promise<Cached<PointWeather>> {
 	const cell = snapToGrid({ lat, lon });
-	const tvFresh = pointCache.peek<PointWeather>(`tvpoint:${cell.lat},${cell.lon}`);
-	if (tvFresh && !tvFresh.stale) return Promise.resolve(tvFresh);
-	if (!marine) {
-		const marineFresh = pointCache.peek<PointWeather>(`point:${cell.lat},${cell.lon}:marine`);
-		if (marineFresh && !marineFresh.stale) return Promise.resolve(marineFresh);
+	const ele = quantizePointElevation(elevation);
+	if (ele === null) {
+		const tvFresh = pointCache.peek<PointWeather>(`tvpoint:${cell.lat},${cell.lon}`);
+		if (tvFresh && !tvFresh.stale) return Promise.resolve(tvFresh);
+		if (!marine) {
+			const marineFresh = pointCache.peek<PointWeather>(`point:${cell.lat},${cell.lon}:marine:ground`);
+			if (marineFresh && !marineFresh.stale) return Promise.resolve(marineFresh);
+		}
+		// The whole answer of the same cell is on its way (the widget page asks for it and for the summary's weather at the same
+		// time): wait for it, it holds this reading, instead of asking the API a second time.
+		const answering = marine ? null : pointAnswerCache.pending(`answer:${cell.lat},${cell.lon}`);
+		if (answering) {
+			const again = () => getPoint(lat, lon, marine, accountId, elevation);
+			return answering.then(again, again);
+		}
 	}
-	// The whole answer of the same cell is on its way (the widget page asks for it and for the summary's weather at the same
-	// time): wait for it, it holds this reading, instead of asking the API a second time.
-	const answering = marine ? null : pointAnswerCache.pending(`answer:${cell.lat},${cell.lon}`);
-	if (answering) {
-		const again = () => getPoint(lat, lon, marine, accountId);
-		return answering.then(again, again);
-	}
-	const key = `point:${cell.lat},${cell.lon}:${marine ? 'marine' : 'land'}`;
+	const key = `point:${cell.lat},${cell.lon}:${marine ? 'marine' : 'land'}:${ele ?? 'ground'}`;
 	return pointCache.get(key, TTL_S.point * 1000, async () => {
 		takePointBudget(accountId, 'point');
-		return pointFromApi(await getJson(`/v1/point?${pointQuery(cell, marine)}`, 30_000));
+		return pointFromApi(await getJson(`/v1/point?${pointQuery(cell, marine, ele)}`, 30_000));
 	});
 }
 
@@ -587,8 +607,12 @@ function takePointBudget(accountId: string | undefined, operation = 'point'): vo
 }
 
 /** The query of `/v1/point` for a cell of the grid, the same for the site's reading and for the whole answer. */
-function pointQuery(cell: { lat: number; lon: number }, marine: boolean): URLSearchParams {
-	return new URLSearchParams({
+function pointQuery(
+	cell: { lat: number; lon: number },
+	marine: boolean,
+	ele: number | null = null
+): URLSearchParams {
+	const query = new URLSearchParams({
 		lat: String(cell.lat),
 		lon: String(cell.lon),
 		marine: String(marine),
@@ -598,6 +622,8 @@ function pointQuery(cell: { lat: number; lon: number }, marine: boolean): URLSea
 		max_hazards: '1',
 		radius_km: '1'
 	});
+	if (ele !== null) query.set('elevation', String(ele));
+	return query;
 }
 
 /**
@@ -611,7 +637,7 @@ export function getPointAnswer(lat: number, lon: number, accountId?: string): Pr
 	return pointAnswerCache.get(`answer:${cell.lat},${cell.lon}`, TTL_S.point * 1000, async () => {
 		takePointBudget(accountId);
 		const body: unknown = await getJson(`/v1/point?${pointQuery(cell, true)}`, 30_000);
-		pointCache.put(`point:${cell.lat},${cell.lon}:marine`, pointFromApi(body), TTL_S.point * 1000);
+		pointCache.put(`point:${cell.lat},${cell.lon}:marine:ground`, pointFromApi(body), TTL_S.point * 1000);
 		return body;
 	});
 }
@@ -730,6 +756,127 @@ export function getSkiSnowfall(): Promise<Cached<SnowAnswer>> {
 		if (!answer) throw new ApiError('Vigie API gave no snowfall for the ski areas', null);
 		return answer;
 	});
+}
+
+const unavailableBeachesMap = (): BeachMapData => ({
+	status: 'unavailable',
+	generatedUtc: null,
+	osmDataUtc: null,
+	ignReadUtc: null,
+	count: 0,
+	beaches: [],
+	attribution: null,
+	note: null
+});
+
+/**
+ * Compact catalog of all beaches (`/v1/beaches/map`), cached 12 hours on the server.
+ * Falls back cleanly to `status: 'unavailable'` when an older API returns 404 or fails with no prior cache.
+ */
+export function readBeachesMap(): Promise<Cached<BeachMapData>> {
+	return cache.get(
+		'beaches-map',
+		(data) => (data.status === 'ok' ? TTL_S.beachesMap * 1000 : 60_000),
+		async () => {
+			try {
+				return beachesMapFromApi(await getJson('/v1/beaches/map', 30_000));
+			} catch (e) {
+				if (e instanceof ApiError) {
+					if (e.status === 404 || !cache.peek('beaches-map')) return unavailableBeachesMap();
+				}
+				throw e;
+			}
+		}
+	);
+}
+
+const unavailableSkiSummary = (): SkiSnowSummaryData => ({
+	status: 'unavailable',
+	generatedUtc: null,
+	generatedAt: null,
+	modelDate: null,
+	osmDataUtc: null,
+	ignReadUtc: null,
+	count: 0,
+	areas: [],
+	derived: [],
+	attribution: null,
+	note: null
+});
+
+/**
+ * Precomputed snow model summary for all ski areas (`/v1/ski/snow-summary`), cached 15 minutes.
+ * Optionally merges `/v1/ski/snowfall` when `snowfall_24h_cm`/`48h_cm` are not yet attached, and falls back
+ * cleanly to `status: 'unavailable'` on 404 or failure when uncached.
+ */
+export function readSkiSnowSummary(): Promise<Cached<SkiSnowSummaryData>> {
+	return cache.get(
+		'ski-snow-summary',
+		(data) => (data.status === 'ok' ? TTL_S.skiSnowSummary * 1000 : 60_000),
+		async () => {
+			let summary: SkiSnowSummaryData;
+			try {
+				summary = skiSummaryFromApi(await getJson('/v1/ski/snow-summary', 30_000));
+			} catch (e) {
+				if (e instanceof ApiError) {
+					if (e.status === 404 || !cache.peek('ski-snow-summary')) return unavailableSkiSummary();
+				}
+				throw e;
+			}
+			if (
+				summary.status === 'ok' &&
+				summary.areas.length > 0 &&
+				!summary.areas.some((a) => a.snowfall24hCm !== null || a.snowfall48hCm !== null)
+			) {
+				try {
+					const rawSnow = await getJson('/v1/ski/snowfall', 15_000);
+					if (
+						rawSnow &&
+						typeof rawSnow === 'object' &&
+						Array.isArray((rawSnow as Record<string, unknown>).areas)
+					) {
+						const byId = new Map<string, { s24: number | null; s48: number | null }>();
+						for (const item of (rawSnow as Record<string, unknown>).areas as unknown[]) {
+							if (!item || typeof item !== 'object') continue;
+							const a = item as Record<string, unknown>;
+							const id = typeof a.id === 'string' && a.id.trim() ? a.id : null;
+							if (!id) continue;
+							const s24 =
+								typeof a.snowfall_24h_cm === 'number' &&
+								Number.isFinite(a.snowfall_24h_cm) &&
+								a.snowfall_24h_cm >= 0
+									? a.snowfall_24h_cm
+									: null;
+							const s48 =
+								typeof a.snowfall_48h_cm === 'number' &&
+								Number.isFinite(a.snowfall_48h_cm) &&
+								a.snowfall_48h_cm >= 0
+									? a.snowfall_48h_cm
+									: null;
+							byId.set(id, { s24, s48 });
+						}
+						if (byId.size > 0) {
+							summary = {
+								...summary,
+								areas: summary.areas.map((area) => {
+									const sf = byId.get(area.id);
+									if (!sf) return area;
+									return {
+										...area,
+										snowfall24hCm: area.snowfall24hCm ?? sf.s24,
+										snowfall48hCm: area.snowfall48hCm ?? sf.s48
+									};
+								})
+							};
+						}
+					}
+				} catch {
+					// Snowfall enrichment is optional; keep the snow-summary payload intact when snowfall fails.
+				}
+			}
+			return summary;
+		}
+	);
 }
 
 /**
@@ -1347,7 +1494,7 @@ function tvBudget(): SlidingBudget {
 
 export function getTvPoint(lat: number, lon: number): Promise<Cached<PointWeather>> {
 	const cell = snapToGrid({ lat, lon });
-	const marineFresh = pointCache.peek<PointWeather>(`point:${cell.lat},${cell.lon}:marine`);
+	const marineFresh = pointCache.peek<PointWeather>(`point:${cell.lat},${cell.lon}:marine:ground`);
 	if (marineFresh && !marineFresh.stale) return Promise.resolve(marineFresh);
 	return pointCache.get(`tvpoint:${cell.lat},${cell.lon}`, TV_POINT_TTL_S * 1000, async () => {
 		if (!tvBudget().take()) {
@@ -1396,7 +1543,7 @@ export type WarmResult = 'fetched' | 'fresh' | 'budget';
  */
 export async function warmPoint(lat: number, lon: number, maxAgeMs: number): Promise<WarmResult> {
 	const cell = snapToGrid({ lat, lon });
-	const key = `point:${cell.lat},${cell.lon}:land`;
+	const key = `point:${cell.lat},${cell.lon}:land:ground`;
 	const held = pointCache.peek<PointWeather>(key);
 	if (held && !held.stale && Date.now() - held.fetchedAt < maxAgeMs) return 'fresh';
 	if (!warmBudget().take()) {

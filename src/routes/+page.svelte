@@ -6,7 +6,9 @@
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { Feature, FeatureCollection } from 'geojson';
 	import AlertRow from '#lib/components/AlertRow.svelte';
+	import BeachCard from '#lib/components/BeachCard.svelte';
 	import FireDetails from '#lib/components/FireDetails.svelte';
+	import SkiAreaCard from '#lib/components/SkiAreaCard.svelte';
 	import TideSection from '#lib/components/TideSection.svelte';
 	import LayerRow from '#lib/components/LayerRow.svelte';
 	import TimeLoupe from '#lib/components/TimeLoupe.svelte';
@@ -111,10 +113,21 @@
 		type Box
 	} from '#lib/geo.js';
 	import { countryName, t, tOr, translator, type Key } from '#lib/i18n.js';
+	import { filterBeachesForMap } from '#lib/beachesMap.js';
+	import { filterSkiAreasForMap } from '#lib/skiAreas.js';
 	import { pointCredits } from '#lib/credits.js';
 	import { byLevelThenTime, LEVELS } from '#lib/levels.js';
 	import { hazardHref, hazardRow, warningHref, warningRow, warningTitle, type Row } from '#lib/rows.js';
-	import type { FireTile, Hazard, HazardForecast, Level, WarningDetail, WarningsData } from '#lib/types.js';
+	import type {
+		BeachMapData,
+		FireTile,
+		Hazard,
+		HazardForecast,
+		Level,
+		SkiSnowSummaryData,
+		WarningDetail,
+		WarningsData
+	} from '#lib/types.js';
 	import { countryLevels, tintFeatures, tintStates, type WorldBorders } from '#lib/worldTints.js';
 	import { zoneFeatures } from '#lib/zoneFeatures.js';
 
@@ -253,6 +266,8 @@
 		| { kind: 'warning'; cc: string; id: string }
 		| { kind: 'fire'; lon: number; lat: number; props: Record<string, unknown>; cellDeg: number | null }
 		| { kind: 'tide'; lon: number; lat: number }
+		| { kind: 'beach'; id: string }
+		| { kind: 'skiArea'; id: string }
 		| null
 	>(null);
 	let detail = $state<{ key: string; status: 'loading' | 'ok' | 'error'; value?: WarningDetail } | null>(
@@ -790,6 +805,96 @@
 	$effect(() => {
 		if (beachesOn) untrack(() => void sea.load());
 	});
+
+	// --- beach surveillance flags catalog & snow-proportional ski areas (lazy-loaded on toggle, cached client-side) ---------
+	const BEACH_FLAGS_KEY = 'vigie-beach-flags-map';
+	const SKI_AREAS_KEY = 'vigie-ski-map';
+	let beachFlagsOn = $state(false);
+	let skiOn = $state(false);
+	let beachesMap = $state<BeachMapData | null>(null);
+	let beachFlagsStatus = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
+	let skiSummary = $state<SkiSnowSummaryData | null>(null);
+	let skiStatus = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
+
+	function readBoolLayerChoice(key: string): boolean {
+		try {
+			const raw = localStorage.getItem(key);
+			if (!raw) return false;
+			if (raw === '1' || raw === 'true') return true;
+			return JSON.parse(raw)?.on === true;
+		} catch {
+			return false;
+		}
+	}
+	function writeBoolLayerChoice(key: string, on: boolean) {
+		try {
+			localStorage.setItem(key, JSON.stringify({ on }));
+		} catch {
+			// storage unavailable
+		}
+	}
+	function setBeachFlags(on: boolean) {
+		beachFlagsOn = on;
+		if (!on && selection?.kind === 'beach') selection = null;
+		writeBoolLayerChoice(BEACH_FLAGS_KEY, on);
+	}
+	function setSkiAreas(on: boolean) {
+		skiOn = on;
+		if (!on && selection?.kind === 'skiArea') selection = null;
+		writeBoolLayerChoice(SKI_AREAS_KEY, on);
+	}
+	onMount(() => {
+		beachFlagsOn = readBoolLayerChoice(BEACH_FLAGS_KEY);
+		skiOn = readBoolLayerChoice(SKI_AREAS_KEY);
+	});
+	async function loadBeachesMap() {
+		if (beachFlagsStatus === 'loading' || beachFlagsStatus === 'ok') return;
+		beachFlagsStatus = 'loading';
+		try {
+			const response = await fetch('/data/beaches.json');
+			if (!response.ok) throw new Error(String(response.status));
+			const body = (await response.json()) as BeachMapData;
+			beachesMap = body;
+			beachFlagsStatus = body.status === 'ok' ? 'ok' : 'failed';
+		} catch {
+			beachFlagsStatus = 'failed';
+		}
+	}
+	async function loadSkiSummary() {
+		if (skiStatus === 'loading' || skiStatus === 'ok') return;
+		skiStatus = 'loading';
+		try {
+			const response = await fetch('/data/ski.json');
+			if (!response.ok) throw new Error(String(response.status));
+			const body = (await response.json()) as SkiSnowSummaryData;
+			skiSummary = body;
+			skiStatus = body.status === 'ok' ? 'ok' : 'failed';
+		} catch {
+			skiStatus = 'failed';
+		}
+	}
+	$effect(() => {
+		if (beachFlagsOn) untrack(() => void loadBeachesMap());
+	});
+	$effect(() => {
+		if (skiOn) untrack(() => void loadSkiSummary());
+	});
+	const beachPins = $derived(
+		beachFlagsOn && beachesMap?.status === 'ok' ? filterBeachesForMap(beachesMap.beaches, view, zoom) : null
+	);
+	const skiPins = $derived(
+		skiOn && skiSummary?.status === 'ok' ? filterSkiAreasForMap(skiSummary.areas, view, zoom) : null
+	);
+	const selectedBeach = $derived(
+		selection?.kind === 'beach'
+			? (beachesMap?.beaches.find((b) => b.id === (selection as { id: string }).id) ?? null)
+			: null
+	);
+	const selectedSkiArea = $derived(
+		selection?.kind === 'skiArea'
+			? (skiSummary?.areas.find((a) => a.id === (selection as { id: string }).id) ?? null)
+			: null
+	);
 	const sea = new SeaFamily(() => ({ lang, at: herePlace }));
 	const seaPlace = $derived(herePlace ? (hereName ?? hereTown ?? seaText(lang, 'myPosition')) : null);
 	let seaToShow = false;
@@ -911,6 +1016,8 @@
 		Number(showFires) +
 			Number(towns.on) +
 			Number(beachesOn) +
+			Number(beachFlagsOn) +
+			Number(skiOn) +
 			Number(radar.open && radar.covered) +
 			Number(observedRain.on) +
 			Number(rainField.on) +
@@ -1143,7 +1250,13 @@
 	const mapSelected = $derived.by((): Selection | null => {
 		if (!selection) return null;
 		if (selection.kind === 'hazard') return { kind: 'hazard', id: selection.id };
-		if (selection.kind === 'fire' || selection.kind === 'tide') return null;
+		if (
+			selection.kind === 'fire' ||
+			selection.kind === 'tide' ||
+			selection.kind === 'beach' ||
+			selection.kind === 'skiArea'
+		)
+			return null;
 		if (selection.kind === 'zone') return { kind: 'zone', key: `${selection.cc}|${selection.key}` };
 		const w = countries
 			.get(selection.cc)
@@ -1182,6 +1295,22 @@
 		}
 		if (s.kind === 'spot') {
 			void openSpot(s.id);
+			return;
+		}
+		if (s.kind === 'beach') {
+			townPicked = null;
+			sea.chosen = null;
+			trips.picked = null;
+			selection = { kind: 'beach', id: s.id };
+			showDrawerTop();
+			return;
+		}
+		if (s.kind === 'skiArea') {
+			townPicked = null;
+			sea.chosen = null;
+			trips.picked = null;
+			selection = { kind: 'skiArea', id: s.id };
+			showDrawerTop();
 			return;
 		}
 		townPicked = null;
@@ -1351,13 +1480,18 @@
 		if (routeOn && route.weather) {
 			for (const c of route.weather.attributions) list.push(c);
 		}
+		if (beachFlagsOn && beachesMap?.attribution) list.push(beachesMap.attribution);
+		if (skiOn && skiSummary?.attribution) list.push(skiSummary.attribution);
 		return list;
 	});
 	const allDisclaimers = $derived(
 		[
 			...disclaimers,
 			hereOn && hereState.hasFireNear ? hazardsDisclaimer : null,
-			showFires ? fireFirst?.disclaimer : null
+			showFires ? fireFirst?.disclaimer : null,
+			beachFlagsOn ? beachesMap?.note : null,
+			skiOn ? skiSummary?.note : null,
+			skiOn ? tr('ski.disclaimer') : null
 		].filter(Boolean) as string[]
 	);
 	const missingSourcesText = $derived(
@@ -1624,6 +1758,8 @@
 					: mapSelected}
 			spots={spotsOn ? sea.dots : null}
 			pins={spotsOn ? sea.pins : null}
+			{beachPins}
+			{skiPins}
 			forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
 			{fires}
 			tides={tides.features}
@@ -1792,10 +1928,17 @@
 			{flow}
 			{wind}
 			momentIsNow={moment.isNow}
+			{zoom}
 			bind:beachesOn
 			onsetbeaches={setBeaches}
 			{beachesRuled}
 			seaStatus={sea.status}
+			bind:beachFlagsOn
+			onsetbeachflags={setBeachFlags}
+			{beachFlagsStatus}
+			bind:skiOn
+			onsetski={setSkiAreas}
+			{skiStatus}
 			{categories}
 			{hidden}
 			{categoryCount}
@@ -1818,92 +1961,116 @@
 		{#if !shell.pureMap}
 			{#snippet drawerSelection()}
 				{#if selection}
-					<section class="detail">
-						<button type="button" class="back" onclick={() => (selection = null)}>{tr('detail.back')}</button>
-						{#if selection.kind === 'hazard' && selectedHazard}
-							<div class="head">
-								<LevelPill {lang} level={selectedHazard.level} />
-								<h2>{selectedHazard.title}</h2>
-								<p class="muted">{tOr(lang, `cat1.${selectedHazard.category}`, selectedHazard.category)}</p>
-							</div>
-							<HazardFacts
-								{lang}
-								hazard={selectedHazard}
-								disclaimer={selectedHasFireNear ? hazardsDisclaimer : null}
-							/>
-							{#if selectedHazard.hasForecast}
-								{#if forecast?.status === 'ok' && forecast.value}
-									<ForecastDetails {lang} forecast={forecast.value} credited={selectedHazard.attribution} />
-								{:else if forecast?.status === 'error'}
-									<p class="muted">{tr('fc.failed')}</p>
-								{:else}
-									<p class="muted">{tr('fc.loading')}</p>
+					{#if selection.kind === 'beach' && selectedBeach}
+						<BeachCard
+							{lang}
+							beach={selectedBeach}
+							seaSpots={sea.overview?.spots ?? null}
+							attribution={beachesMap?.attribution}
+							note={beachesMap?.note}
+							onclose={() => (selection = null)}
+						/>
+					{:else if selection.kind === 'skiArea' && selectedSkiArea}
+						<SkiAreaCard
+							{lang}
+							area={selectedSkiArea}
+							modelDate={skiSummary?.modelDate ?? null}
+							attribution={skiSummary?.attribution}
+							note={skiSummary?.note}
+							onclose={() => (selection = null)}
+						/>
+					{:else}
+						<section class="detail">
+							<button type="button" class="back" onclick={() => (selection = null)}
+								>{tr('detail.back')}</button
+							>
+							{#if selection.kind === 'hazard' && selectedHazard}
+								<div class="head">
+									<LevelPill {lang} level={selectedHazard.level} />
+									<h2>{selectedHazard.title}</h2>
+									<p class="muted">{tOr(lang, `cat1.${selectedHazard.category}`, selectedHazard.category)}</p>
+								</div>
+								<HazardFacts
+									{lang}
+									hazard={selectedHazard}
+									disclaimer={selectedHasFireNear ? hazardsDisclaimer : null}
+								/>
+								{#if selectedHazard.hasForecast}
+									{#if forecast?.status === 'ok' && forecast.value}
+										<ForecastDetails {lang} forecast={forecast.value} credited={selectedHazard.attribution} />
+									{:else if forecast?.status === 'error'}
+										<p class="muted">{tr('fc.failed')}</p>
+									{:else}
+										<p class="muted">{tr('fc.loading')}</p>
+									{/if}
 								{/if}
-							{/if}
-							<a href={hazardHref(selectedHazard)}>{tr('detail.open')}</a>
-						{:else if selection.kind === 'fire'}
-							<FireDetails
-								{lang}
-								lon={selection.lon}
-								lat={selection.lat}
-								props={selection.props}
-								cellDeg={selection.cellDeg}
-								windowHours={fireFirst?.windowHours ?? null}
-							/>
-						{:else if selection.kind === 'tide'}
-							<!-- The dots are the model's tide; the curve of the point can be a national service's ($lib/tideSource). -->
-							<p class="eyebrow">
-								{tidePointCurve ? tideSourceText(lang, tidePointCurve).title : tr('frame.tides')}
-							</p>
-							<p class="muted small">
-								{tr('tide.point', {
-									lat: number(lang, selection.lat, 3),
-									lon: number(lang, selection.lon, 3)
-								})}
-							</p>
-							<TideSection
-								{lang}
-								at={{ lat: selection.lat, lon: selection.lon }}
-								bind:curve={tidePointCurve}
-							/>
-						{:else if selection.kind === 'zone'}
-							<div class="head">
-								<p class="eyebrow">{tr('detail.zone')} · {countryName(lang, selection.cc)}</p>
-								<h2>{tr('detail.zoneWarnings', { n: zoneWarnings.length })}</h2>
-							</div>
-							<div class="list">
-								{#each zoneWarnings as row (row.key)}
-									<AlertRow {lang} {row} {now} onpick={pick} />
-								{/each}
-							</div>
-						{:else if selection.kind === 'warning' && selectedWarning}
-							<div class="head">
-								<LevelPill {lang} level={selectedWarning.level} />
-								<h2>{warningTitle(selectedWarning, lang)}</h2>
-								<p class="muted">
-									{[selectedWarning.area, countryName(lang, selectedWarning.cc)].filter(Boolean).join(' · ')}
+								<a href={hazardHref(selectedHazard)}>{tr('detail.open')}</a>
+							{:else if selection.kind === 'fire'}
+								<FireDetails
+									{lang}
+									lon={selection.lon}
+									lat={selection.lat}
+									props={selection.props}
+									cellDeg={selection.cellDeg}
+									windowHours={fireFirst?.windowHours ?? null}
+								/>
+							{:else if selection.kind === 'tide'}
+								<!-- The dots are the model's tide; the curve of the point can be a national service's ($lib/tideSource). -->
+								<p class="eyebrow">
+									{tidePointCurve ? tideSourceText(lang, tidePointCurve).title : tr('frame.tides')}
 								</p>
-							</div>
-							{#if detail?.status === 'ok' && detail.value}
-								<WarningBody {lang} detail={detail.value} />
-							{:else if detail?.status === 'error'}
-								<p class="muted">{tr('detail.failed')}</p>
-							{:else}
-								<p class="muted">{tr('detail.loading')}</p>
-							{/if}
-							<a href={warningHref(selectedWarning)}>{tr('detail.open')}</a>
-							{#if sameArea.length}
+								<p class="muted small">
+									{tr('tide.point', {
+										lat: number(lang, selection.lat, 3),
+										lon: number(lang, selection.lon, 3)
+									})}
+								</p>
+								<TideSection
+									{lang}
+									at={{ lat: selection.lat, lon: selection.lon }}
+									bind:curve={tidePointCurve}
+								/>
+							{:else if selection.kind === 'zone'}
+								<div class="head">
+									<p class="eyebrow">{tr('detail.zone')} · {countryName(lang, selection.cc)}</p>
+									<h2>{tr('detail.zoneWarnings', { n: zoneWarnings.length })}</h2>
+								</div>
 								<div class="list">
-									<p class="small muted">{tr('detail.alsoHere', { area: selectedWarning.area ?? '' })}</p>
-									{#each sameArea as row (row.key)}
+									{#each zoneWarnings as row (row.key)}
 										<AlertRow {lang} {row} {now} onpick={pick} />
 									{/each}
 								</div>
+							{:else if selection.kind === 'warning' && selectedWarning}
+								<div class="head">
+									<LevelPill {lang} level={selectedWarning.level} />
+									<h2>{warningTitle(selectedWarning, lang)}</h2>
+									<p class="muted">
+										{[selectedWarning.area, countryName(lang, selectedWarning.cc)]
+											.filter(Boolean)
+											.join(' · ')}
+									</p>
+								</div>
+								{#if detail?.status === 'ok' && detail.value}
+									<WarningBody {lang} detail={detail.value} />
+								{:else if detail?.status === 'error'}
+									<p class="muted">{tr('detail.failed')}</p>
+								{:else}
+									<p class="muted">{tr('detail.loading')}</p>
+								{/if}
+								<a href={warningHref(selectedWarning)}>{tr('detail.open')}</a>
+								{#if sameArea.length}
+									<div class="list">
+										<p class="small muted">{tr('detail.alsoHere', { area: selectedWarning.area ?? '' })}</p>
+										{#each sameArea as row (row.key)}
+											<AlertRow {lang} {row} {now} onpick={pick} />
+										{/each}
+									</div>
+								{/if}
+							{:else}
+								<p class="muted">{tr('detail.failed')}</p>
 							{/if}
-						{:else}
-							<p class="muted">{tr('detail.failed')}</p>
-						{/if}
-					</section>
+						</section>
+					{/if}
 				{:else if skyOn}
 					<section class="block">
 						<SkyPanel {lang} {sky} place={skyPlace} name={skyName} />

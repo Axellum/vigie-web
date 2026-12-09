@@ -53,7 +53,15 @@ async function expectOrder(page: Page, radarLayers: number) {
 	expect(Math.max(...warnings)).toBeLessThan(Math.min(...radar));
 	expect(Math.max(...radar)).toBeLessThan(firstLabel);
 	// What the visitor picked and the site's own points stay over the rain.
-	for (const id of ['zone-selected', 'quake-selected', 'place-dot', 'fc-label', 'spot-dot'])
+	for (const id of [
+		'zone-selected',
+		'quake-selected',
+		'place-dot',
+		'fc-label',
+		'spot-dot',
+		'beach-pin',
+		'ski-pin'
+	])
 		expect(at(id), id).toBeGreaterThan(firstLabel);
 }
 
@@ -252,4 +260,108 @@ test('the tint of a warning fades up close, so that the map stays readable insid
 	expect(await opacityAt(6)).toBeCloseTo(0.4);
 	expect(await opacityAt(10)).toBeCloseTo(0.26);
 	expect(await opacityAt(14)).toBeCloseTo(0.12);
+});
+
+test('beach-pin and ski-pin sit above base labels, below HTML markers, and survive light/dark style switches', async ({
+	page
+}) => {
+	await openFrance(page);
+	await page.evaluate(() => {
+		(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
+			center: [6.8, 45.0],
+			zoom: 6.5
+		});
+	});
+	await openLayers(page, 'Plages');
+	await page.getByTestId('beach-flags-toggle').check();
+	await page.getByTestId('ski-toggle').check();
+	await closeLayers(page);
+
+	// Wait for both layers to load their data and render above base labels.
+	await expect
+		.poll(
+			() =>
+				page.evaluate(() => {
+					const m = (window as unknown as { vigieMap: { queryRenderedFeatures(o: object): unknown[] } })
+						.vigieMap;
+					return (
+						m.queryRenderedFeatures({ layers: ['beach-pin'] }).length > 0 &&
+						m.queryRenderedFeatures({ layers: ['ski-pin'] }).length > 0
+					);
+				}),
+			{ timeout: 15_000 }
+		)
+		.toBe(true);
+
+	const checkStackAndIcons = async () => {
+		const info = await page.evaluate(() => {
+			const m = (
+				window as unknown as {
+					vigieMap: {
+						getStyle(): { layers: { id: string; type: string }[] } | undefined;
+						hasImage(id: string): boolean;
+						getCanvas(): HTMLCanvasElement;
+					};
+				}
+			).vigieMap;
+			const all = m.getStyle()?.layers ?? [];
+			const ids = all.map((l) => l.id);
+			const firstLabel = all.findIndex((l) => l.type === 'symbol');
+			const container = document.querySelector('.maplibregl-canvas-container');
+			const canvas = m.getCanvas();
+			const children = container ? [...container.children] : [];
+			const canvasIdx = children.indexOf(canvas);
+			const markerIdx = children.findIndex((el) => el.classList.contains('vigie-marker'));
+			const townIdx = children.findIndex((el) => el.classList.contains('vigie-town'));
+			return {
+				beachIdx: ids.indexOf('beach-pin'),
+				skiIdx: ids.indexOf('ski-pin'),
+				firstLabel,
+				canvasIdx,
+				markerIdx,
+				townIdx,
+				icons: [
+					'beach-flag-none',
+					'beach-flag-green',
+					'beach-flag-yellow',
+					'beach-flag-red',
+					'beach-flag-purple',
+					'ski-mtn-unknown',
+					'ski-mtn-0',
+					'ski-mtn-11',
+					'ski-mtn-20'
+				].map((id) => ({ id, ok: m.hasImage(id) }))
+			};
+		});
+		expect(info.beachIdx).toBeGreaterThan(info.firstLabel);
+		expect(info.skiIdx).toBeGreaterThan(info.firstLabel);
+		expect(info.canvasIdx).toBeGreaterThanOrEqual(0);
+		if (info.markerIdx >= 0) expect(info.markerIdx).toBeGreaterThan(info.canvasIdx);
+		if (info.townIdx >= 0) expect(info.townIdx).toBeGreaterThan(info.canvasIdx);
+		for (const icon of info.icons) expect(icon.ok, icon.id).toBe(true);
+	};
+
+	await checkStackAndIcons();
+
+	// Switch Light -> Dark (`setStyle()`) and verify both layers and icons survive.
+	const lightLayers = (await layers(page)).ids.join();
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await expect
+		.poll(async () => {
+			const now = await layers(page);
+			return now.ids.join() !== lightLayers && now.ids.includes('beach-pin') && now.ids.includes('ski-pin');
+		})
+		.toBe(true);
+	await checkStackAndIcons();
+
+	// Switch back Dark -> Light and verify again.
+	const darkLayers = (await layers(page)).ids.join();
+	await page.emulateMedia({ colorScheme: 'light' });
+	await expect
+		.poll(async () => {
+			const now = await layers(page);
+			return now.ids.join() !== darkLayers && now.ids.includes('beach-pin') && now.ids.includes('ski-pin');
+		})
+		.toBe(true);
+	await checkStackAndIcons();
 });

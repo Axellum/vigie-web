@@ -14,6 +14,15 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 		lon = read('lon');
 	if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)) error(400, 'lat and lon are required');
 	const marine = url.searchParams.get('marine') === '1';
+	const rawEle = url.searchParams.get('elevation');
+	let elevation: number | undefined;
+	if (rawEle !== null) {
+		const parsed = rawEle.trim() === '' ? NaN : Number(rawEle);
+		if (!Number.isFinite(parsed) || parsed < 0 || parsed > 4800) {
+			error(400, 'elevation must be between 0 and 4800');
+		}
+		elevation = parsed;
+	}
 	let accountId: string | undefined;
 	if (accountsEnabled() && cookies.get(SESSION_COOKIE)) {
 		try {
@@ -24,7 +33,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 		}
 	}
 	try {
-		const { value, stale } = await getPoint(lat, lon, marine, accountId);
+		const { value, stale } = await getPoint(lat, lon, marine, accountId, elevation);
 		return json({ ...value, stale }, { headers: cacheHeaders(TTL_S.point) });
 	} catch (e) {
 		if (e instanceof BudgetError) {
