@@ -2,6 +2,8 @@ package fr.auxfilsdesidees.vigie.notify
 
 import android.content.Context
 import android.os.Build
+import androidx.credentials.exceptions.CreateCredentialException
+import androidx.credentials.exceptions.GetCredentialException
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -96,6 +98,10 @@ object PhoneAccount {
               else -> context.getString(R.string.account_err_http, err.status)
             }
         }
+      // Credential Manager failures other than "cancelled" or "nothing saved": typically the phone has no Google
+      // account, or the app's signing certificate is not registered for Google sign-in. The e-mail code always works.
+      is GetCredentialException -> context.getString(R.string.account_err_credential)
+      is CreateCredentialException -> context.getString(R.string.account_err_passkey)
       is IOException -> context.getString(R.string.account_err_network)
       else -> context.getString(R.string.account_err_generic)
     }

@@ -242,6 +242,7 @@
     <string name="account_err_full">Les inscriptions sont complètes pour le moment.</string>
     <string name="account_err_unverified">Google n\'a pas confirmé cette adresse : utilisez un code par e-mail.</string>
     <string name="account_err_google">La connexion avec Google n\'a pas abouti. Réessayez.</string>
+    <string name="account_err_credential">La connexion avec Google n\'est pas disponible sur ce téléphone pour le moment : recevez plutôt un code par e-mail.</string>
     <string name="account_err_passkey">La passkey n\'a pas pu être vérifiée.</string>
     <string name="account_sub_err_invalid">Ce code n\'est pas valable, a expiré ou n\'est plus disponible.</string>
     <string name="account_sub_err_used">Ce compte a déjà utilisé ce code.</string>
