@@ -127,7 +127,9 @@ export async function closeSources(page: Page) {
 
 /** Expands the bottom floating timeline island on `/` when it starts collapsed (mobile < 640px). */
 export async function expandTimeline(page: Page) {
-	await page.locator('.wrap[data-ready]').waitFor({ state: 'visible', timeout: 15_000 });
+	if (await page.locator('.wrap').count()) {
+		await page.locator('.wrap[data-ready]').waitFor({ state: 'visible', timeout: 15_000 });
+	}
 	const toggle = page.getByTestId('timeline-toggle');
 	if ((await toggle.count()) > 0 && (await toggle.getAttribute('aria-expanded')) === 'false') {
 		await toggle.click();
@@ -135,9 +137,23 @@ export async function expandTimeline(page: Page) {
 	}
 }
 
+/** Collapses the bottom floating timeline island on `/` if it is expanded. */
+export async function collapseTimeline(page: Page) {
+	if (await page.locator('.wrap').count()) {
+		await page.locator('.wrap[data-ready]').waitFor({ state: 'visible', timeout: 15_000 });
+	}
+	const toggle = page.getByTestId('timeline-toggle');
+	if ((await toggle.count()) > 0 && (await toggle.getAttribute('aria-expanded')) === 'true') {
+		await toggle.click();
+		await page.getByTestId('map-ruler').waitFor({ state: 'detached' });
+	}
+}
+
 /** Expands the contextual drawer on `/` if it is collapsed (default on mobile < 900px). */
 export async function expandDrawer(page: Page) {
-	await page.locator('.wrap[data-ready]').waitFor({ state: 'visible', timeout: 15_000 });
+	if (await page.locator('.wrap').count()) {
+		await page.locator('.wrap[data-ready]').waitFor({ state: 'visible', timeout: 15_000 });
+	}
 	const toggle = page.getByTestId('context-drawer-toggle');
 	if ((await toggle.count()) > 0 && (await toggle.getAttribute('aria-expanded')) === 'false') {
 		await toggle.click();
@@ -147,7 +163,9 @@ export async function expandDrawer(page: Page) {
 
 /** Collapses the contextual drawer on `/` if it is expanded. */
 export async function collapseDrawer(page: Page) {
-	await page.locator('.wrap[data-ready]').waitFor({ state: 'visible', timeout: 15_000 });
+	if (await page.locator('.wrap').count()) {
+		await page.locator('.wrap[data-ready]').waitFor({ state: 'visible', timeout: 15_000 });
+	}
 	const toggle = page.getByTestId('context-drawer-toggle');
 	if ((await toggle.count()) > 0 && (await toggle.getAttribute('aria-expanded')) === 'true') {
 		await toggle.click();

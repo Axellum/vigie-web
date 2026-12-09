@@ -137,6 +137,7 @@ test('the app-first home map fills the viewport without top chrome or fixed rail
 
 	// English check.
 	await page.goto('/?lang=en');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByTestId('layers-toggle')).toContainText('Layers');
 	await page.getByTestId('layers-toggle').click();
 	await expect(

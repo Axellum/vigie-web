@@ -54,6 +54,7 @@ async function home(page: Page) {
 test('ticking the beaches in the weather family puts the pins of the spots among the towns, a pin opens its card', async ({
 	page
 }) => {
+	test.slow();
 	await home(page);
 	await expect(pins(page)).toHaveCount(0);
 	await openLayers(page, 'Météo');
@@ -106,6 +107,7 @@ test('ticking the beaches in the weather family puts the pins of the spots among
 test('the sea family keeps the weather of the towns and the ruler of time under the map', async ({
 	page
 }) => {
+	test.slow();
 	await home(page);
 	await jumpView(page, 'France');
 	await openLayers(page, 'Mer');

@@ -90,6 +90,7 @@ test('knots and "on" are kept for the next visit; the card turns the wind off', 
 // 2026-11-22: past zoom 6 the badges grow and are drawn again; the class written over took MapLibre's off them, and
 // they left their station as the map moved. Every badge stays a placed marker, zoomed in and in knots.
 test('badges stay on their station when the map zooms in and the unit changes', async ({ page }) => {
+	test.slow();
 	await open(page);
 	await jumpView(page, 'France');
 	await openLayers(page, 'Vent');

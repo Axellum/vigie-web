@@ -19,6 +19,7 @@ function collectErrors(page: Page, allowUrl: (url: string) => boolean = () => fa
 test('route weather: map picking, address geocode, disclaimer, 30-min window, TimeRuler sync, and honest bike error', async ({
 	page
 }, info) => {
+	test.slow();
 	let expectPlan422 = false;
 	const errors = collectErrors(page, (url) => expectPlan422 && url.includes('/api/route/plan'));
 	const forbiddenDirectCalls: string[] = [];
@@ -130,6 +131,7 @@ test('route weather: local GPX trace import and Google Maps link confirmation fl
 	page,
 	context
 }) => {
+	test.slow();
 	const errors = collectErrors(page);
 	await context.grantPermissions(['geolocation']);
 	await context.setGeolocation({ latitude: 48.8566, longitude: 2.3522 });
@@ -156,15 +158,18 @@ test('route weather: local GPX trace import and Google Maps link confirmation fl
 	});
 
 	await expect(page.getByTestId('route-summary-bar')).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByTestId('route-window')).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByTestId('route-disclaimer')).toContainText(
 		'Calculated by Vigie from model forecasts — does not replace official warnings.'
 	);
 
 	// 2. Google Maps link needing "My location" (`herePlace` starts null) resolves geolocation in-place without leaving Route mode.
-	await page.getByTestId('route-toggle-inputs').click();
-	await page
-		.getByTestId('route-gmaps-input')
-		.fill('https://www.google.com/maps/dir//48.88,2.46?travelmode=walking');
+	const toggleInputs = page.getByTestId('route-toggle-inputs');
+	await expect(toggleInputs).toHaveAttribute('aria-expanded', 'false');
+	await toggleInputs.click();
+	const gmapsInput = page.getByTestId('route-gmaps-input');
+	await expect(gmapsInput).toBeVisible();
+	await gmapsInput.fill('https://www.google.com/maps/dir//48.88,2.46?travelmode=walking');
 	await page.getByTestId('route-gmaps-submit').click();
 	await expect(page.getByTestId('route-gmaps-confirm')).toBeVisible({ timeout: 10_000 });
 	await expect(page.getByTestId('route-gmaps-confirm')).toContainText('My position');

@@ -536,7 +536,8 @@
 		width: min(350px, calc(100vw - 24px));
 		max-height: calc(100dvh - 140px);
 		overflow-y: auto;
-		padding: 12px 14px 16px;
+		scroll-padding-top: 52px;
+		padding: 0 14px 16px;
 		background: var(--island-bg-strong);
 		border: 1px solid var(--island-border);
 		border-radius: var(--island-radius);
@@ -559,12 +560,12 @@
 		justify-content: space-between;
 		gap: 8px;
 		position: sticky;
-		top: -12px;
-		margin: -12px -14px 0;
+		top: 0;
+		margin: 0 -14px;
 		padding: 10px 14px 8px;
 		background: var(--island-bg-strong);
 		border-bottom: 1px solid var(--island-border);
-		z-index: 1;
+		z-index: 2;
 	}
 	.popover-head h2 {
 		font-size: 17px;

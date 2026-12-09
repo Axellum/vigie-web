@@ -193,18 +193,25 @@ test('the forecast wind over the warnings, the measured wind on top', async ({ p
 			);
 		})
 	).toBe(true);
-	// On a phone the radar card covers the bottom of the map, and which badge comes first depends on the data: click the first
-	// badge that nothing covers, as a visitor would (a trial click scrolls to it and checks that it would get the click).
+	// On a phone or under the floating timeline island, check elementFromPoint at the badge center so no .ui-overlay control intercepts the click.
 	const badges = page.getByTestId('wind-badge');
 	let free = -1;
 	for (let i = 0, n = await badges.count(); i < n && free < 0; i++) {
-		const clickable = await badges
-			.nth(i)
-			.click({ trial: true, timeout: 1_000 })
-			.then(
-				() => true,
-				() => false
-			);
+		const b = badges.nth(i);
+		const centerFree = await b.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			if (r.width <= 0 || r.height <= 0) return false;
+			const cx = r.left + r.width / 2;
+			const cy = r.top + r.height / 2;
+			if (cx < 0 || cy < 0 || cx >= window.innerWidth || cy >= window.innerHeight) return false;
+			const hit = document.elementFromPoint(cx, cy);
+			return Boolean(hit && (hit === el || el.contains(hit)));
+		});
+		if (!centerFree) continue;
+		const clickable = await b.click({ trial: true, timeout: 1_000 }).then(
+			() => true,
+			() => false
+		);
 		if (clickable) free = i;
 	}
 	expect(free).toBeGreaterThanOrEqual(0);
