@@ -256,7 +256,15 @@ internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPal
 // ------------------------------------------------------------------------------------------------------------- the days
 
 /** What the days strip draws, worked out once. */
-internal class DayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayColumn>, val cw: Float) {
+internal class DayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayColumn>, val cw: Float, all: List<HomeBoard.DayColumn> = days) {
+  /**
+   * The one curve of the hours ([DayCurve]) of the columns this plan shows: the series is worked out over [all] (a widget cuts
+   * the days in slices, the curve must stay the same in each), [first] is the rank of the first column in it. Null where it
+   * has no line to draw here: the plan keeps the two curves.
+   */
+  val first = all.indexOfFirst { it.date == days[0].date }.coerceAtLeast(0)
+  val curve: DayCurve.Series? = CurveFrame.usable(DayCurve.prepare(p, all, now), first, days.size)
+
   val n = days.size
   val wa = cw * n
   val tight = cw < 50
@@ -284,7 +292,11 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
   val days = h.days
   val cw = h.cw
   val height = h.height
+  val (lo, hi) = HomeBoard.dayScale(days, h.curve, h.first)
+  fun yOf(t: Double) = (150 - (t - lo) / (hi - lo) * 76 + h.dC).toFloat()
+  val frame = h.curve?.let { CurveFrame(it, h.first, days.size, cw, ::yOf, yOf(hi) - 24, yOf(lo) + 22) }?.takeIf { it.cols > 0 }
   days.forEachIndexed { i, d -> column(pal, cw * i, cw, height, pal.glow(d.sun, true, height * k), highlightFirst && i == 0, 10f) }
+  frame?.let { drawNights(pal, it) }
   days.forEachIndexed { i, d ->
     val cx = cw * (i + 0.5f) * k
     label(m, if ((highlightFirst && i == 0) || h.tight) d.nameShort else d.name, cx, 3f, 13f, if (highlightFirst && i == 0) pal.accent else pal.text)
@@ -292,30 +304,7 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
   }
   // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column.
   if (h.dC > 0) h.bins.forEachIndexed { i, list -> list.forEach { b -> cloudStrokes(pal, h.xIn(i, b.k * 3 + 1.5), (cw - 12) / 8, 50f, b.sky) } }
-  val (lo, hi) = HomeBoard.dayScale(days)
-  fun yOf(t: Double) = (150 - (t - lo) / (hi - lo) * 76 + h.dC).toFloat()
-  val mx = days.mapIndexed { i, d -> Offset(cw * (i + 0.5f) * k, yOf(d.tmax) * k) }
-  val mn = days.mapIndexed { i, d -> Offset(cw * (i + 0.5f) * k, yOf(d.tmin) * k) }
-  // The curves in a layer of their own, so that the dots are hollow: the columns show through them.
-  drawContext.canvas.saveLayer(Rect(0f, 0f, h.wa * k, height * k), Paint())
-  drawPath(
-    bandOutline(mx, mn),
-    Brush.verticalGradient(
-      listOf(pal.temperature(days.map { it.tmax }.average()).copy(alpha = 0.2f), pal.temperature(days.map { it.tmin }.average()).copy(alpha = 0.16f)),
-      startY = (mx + mn).minOf { it.y },
-      endY = (mx + mn).maxOf { it.y },
-    ),
-  )
-  drawPath(smoothPath(mx), tempBrush(pal, days.map { it.tmax }, h.wa * k), style = Stroke(4f * k, cap = StrokeCap.Round))
-  drawPath(smoothPath(mn), tempBrush(pal, days.map { it.tmin }, h.wa * k), style = Stroke(3f * k, cap = StrokeCap.Round))
-  (mx + mn).forEach { drawCircle(Color.Black, 3.75f * k, it, blendMode = BlendMode.Clear) }
-  drawContext.canvas.restore()
-  days.forEachIndexed { i, d ->
-    drawCircle(pal.temperature(d.tmax), 3.75f * k, mx[i], style = Stroke(2.5f * k))
-    drawCircle(pal.temperature(d.tmin), 3.75f * k, mn[i], style = Stroke(2.5f * k))
-    label(m, "${HomeBoard.fmt(d.tmax)}°", mx[i].x, yOf(d.tmax) - 26, 15f, pal.temperature(d.tmax), lineHeight = 1.2f)
-    label(m, "${HomeBoard.fmt(d.tmin)}°", mn[i].x, yOf(d.tmin) + 7, 13f, pal.temperature(d.tmin), FontWeight.Medium, 1.2f)
-  }
+  drawTemps(m, pal, days, cw, h.wa, height, ::yOf, frame)
   // The light: its band reaches 2 px into the top of the zone of the rain.
   if (h.dL > 0) lightLine(pal, h.lit.map { it.first to it.second }, h.top, 173 + h.dC + 2, h.dL - 1, h.wa)
   // The rain: a bin of 3 hours at its place in the day, over the hours it knows; a day the answer gives no hour of writes its amount.
@@ -360,14 +349,6 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
     }
   }
 }
-
-/** The band between the highest and the lowest: along the highest, then back along the lowest. */
-private fun bandOutline(mx: List<Offset>, mn: List<Offset>): Path =
-  Path().apply {
-    smoothInto(this, mx, true)
-    smoothInto(this, mn.reversed(), false)
-    close()
-  }
 
 // --------------------------------------------------------------------------------------------------- the blocks, scrolled
 
@@ -418,7 +399,8 @@ internal fun HourStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette)
 
 /**
  * The days: the title and the scale of the rain on one line (the title without « max et min » where they do not fit beside each
- * other, then the scale tighter, as the card measures it), then the strip, 7 days in view.
+ * other, then the scale tighter, as the card measures it), then the strip, 7 days in view. Where the one curve of the hours is
+ * drawn ([DayPlan.curve]) the title never says « max et min »: the curve has no highest and lowest of the day to name.
  */
 @Composable
 internal fun DayStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) {
@@ -426,8 +408,9 @@ internal fun DayStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) 
   val plan = remember(days, p, now, w) { DayPlan(p, now, days, w / minOf(days.size, 7)) }
   val measurer = rememberTextMeasurer()
   val density = androidx.compose.ui.platform.LocalDensity.current
+  val maxMin = plan.curve == null
   val level =
-    remember(w, days.size) {
+    remember(w, days.size, maxMin) {
       fun width(text: String, size: Float, weight: FontWeight, spacing: Float = 0f) =
         measurer.measure(text, TextStyle(fontSize = with(density) { size.dp.toSp() }, fontWeight = weight, letterSpacing = spacing.em), softWrap = false).size.width / density.density
       val scale = { tight: Boolean -> RADAR_COLOURS.size * 9f + (RADAR_COLOURS.size - 1) * (if (tight) 1f else 2f) + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * (if (tight) 2f else 3f) + width("mm/h", 10f, FontWeight.Normal) + 3 }
@@ -435,13 +418,13 @@ internal fun DayStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) 
       val short = width("${days.size} jours".uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
       when {
         w < 352 -> if (short + 10 + scale(false) <= w) 1 else 2
-        full + 10 + scale(false) <= w -> 0
+        maxMin && full + 10 + scale(false) <= w -> 0
         short + 10 + scale(false) <= w -> 1
         else -> 2
       }
     }
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    SectionHeader(if (level > 0) "${days.size} jours" else "${days.size} jours · max et min", pal) { RainScale(pal, level >= 2) }
+    SectionHeader(if (level > 0 || !maxMin) "${days.size} jours" else "${days.size} jours · max et min", pal) { RainScale(pal, level >= 2) }
     ScrollStrip(w, plan.wa, plan.height) { drawDayStrip(measurer, plan, pal) }
   }
 }

@@ -632,6 +632,17 @@ object HomeBoard {
   fun dayScale(days: List<DayColumn>): Pair<Double, Double> =
     (floor(days.minOf { it.tmin }) - 1) to (ceil(days.maxOf { it.tmax }) + 1)
 
+  /**
+   * The same where the [curve] crosses the first columns: for a column it goes through, the lowest and highest of its HOURS
+   * (the column is the one at [first] + its rank in [days]), for the others the day's lowest and highest.
+   */
+  internal fun dayScale(days: List<DayColumn>, curve: DayCurve.Series?, first: Int = 0): Pair<Double, Double> {
+    if (curve == null) return dayScale(days)
+    val lows = days.mapIndexed { i, d -> curve.extremes(first + i)?.lo ?: d.tmin }
+    val highs = days.mapIndexed { i, d -> curve.extremes(first + i)?.hi ?: d.tmax }
+    return (floor(lows.min()) - 1) to (ceil(highs.max()) + 1)
+  }
+
   // ============================================================================================ the home page since 01/12
   // The card's home page of 2026-12-01 (vigie-api #237, #244, #246, #247): the clock and the date, now with four gauges, the
   // band of the sky, the rain tile with AROME-PI's six hours or the storm tile, and the strips of the hours (72 h) and of the

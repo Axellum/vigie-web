@@ -1,0 +1,1 @@
+- Android: the 14-day strip, the nearby-place week and the widgets now draw one hour-by-hour temperature curve with day and night bands and labels only at the tops and bottoms, as on the Meridien screen; days beyond the hourly data keep the max and min curves.

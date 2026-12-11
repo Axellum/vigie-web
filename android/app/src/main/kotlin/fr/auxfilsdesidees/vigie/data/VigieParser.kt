@@ -139,6 +139,10 @@ object VigieParser {
         root["rain_hourly"].objOrNull()?.let { r ->
           RainHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["mm_per_step"].arr().map { it.dbl() })
         },
+      tempHourly =
+        root["temp_hourly"].objOrNull()?.let { r ->
+          TempHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["temp_c"].arr().map { it.dbl() })
+        },
       skyHourly =
         root["sky_hourly"].objOrNull()?.let { r ->
           SkyHourly(

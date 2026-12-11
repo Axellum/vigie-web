@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -184,9 +185,10 @@ private fun HoursColumns(title: String, note: String, p: PointNow, now: Long, w:
 private fun DaysColumns(title: String, note: String, p: PointNow, now: Long, w: Float, pal: BoardPalette, under: (String) -> String, underColour: Color) {
   val days = HomeBoard.days(p, now, 7).takeIf { it.size >= 2 } ?: return
   val measurer = rememberTextMeasurer()
+  val curve = remember(p, now, days) { DayCurve.prepare(p, days, now) }
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Title(title, note, pal)
-    Canvas(Modifier.width(w.dp).height(daysHeight(days).dp)) { drawDays(measurer, days, w, pal) }
+    Canvas(Modifier.width(w.dp).height(daysHeight(days).dp)) { drawDays(measurer, days, w, pal, curve) }
     UnderColumns(days.map { under(it.date) }, underColour)
   }
 }

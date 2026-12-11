@@ -233,6 +233,8 @@ data class PointNow(
   val elevationM: Double? = null,
   /** `rain_hourly`: the rain of each hour up to the 14 days of `daily`; null when the API does not serve it. */
   val rainHourly: RainHourly? = null,
+  /** `temp_hourly`: the temperature at 2 m at the start of each hour up to the 14 days; null when the API does not serve it. */
+  val tempHourly: TempHourly? = null,
   /** `sky_hourly`: the clouds by level and the light of each hour up to the 14 days; null when the API does not serve it. */
   val skyHourly: SkyHourly? = null,
   /** `storms.hours`: the lightning AROME forecasts around the place (France); null without the block, empty without hours. */
@@ -250,6 +252,12 @@ data class PointNow(
  * under way; null an hour no source gives (never 0).
  */
 data class RainHourly(val startUtc: Long, val intervalMinutes: Int, val mmPerStep: List<Double?>)
+
+/**
+ * `temp_hourly` of `/v1/point` (`compact=false`): the temperature at 2 m in °C at the start of each step of
+ * [intervalMinutes] from [startUtc], the hour under way; null a step no source gives.
+ */
+data class TempHourly(val startUtc: Long, val intervalMinutes: Int, val tempC: List<Double?>)
 
 /**
  * `sky_hourly` of `/v1/point` (`compact=false`): for each step of [intervalMinutes] from [startUtc], the cloud cover of each
