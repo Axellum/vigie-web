@@ -168,8 +168,13 @@ test('the bar of every forecast of the place: finer near now, the moment of the 
 	await expect(strip).toHaveAttribute('aria-label', /Heure par heure \(1 h\), Jusqu’au .+ \(1 jour\)$/);
 	await expect(loupe.locator('svg text').filter({ hasText: 'Heure par heure' })).toHaveCount(1);
 	await expect(loupe.locator('svg text').filter({ hasText: /^Jusqu’au / })).toHaveCount(1);
-	// Hourly + 3h medium range covers up to J+7, then daily range bars cover J+7..J+14 (>= 7 daily columns).
-	expect(await loupe.locator('svg line[stroke-width="6"]').count()).toBeGreaterThanOrEqual(7);
+	// Hourly + 3h medium range covers up to J+7; the temperature of each hour (`temp_hourly`, known 10 days in the mock) goes
+	// on as one curve through the days it covers whole, its peaks and dips written; the days after keep their low-high bar.
+	await expect(loupe.locator('svg path[data-curve="days"]')).toHaveCount(1);
+	expect(await loupe.locator('svg circle[r="2.6"]').count()).toBeGreaterThanOrEqual(2);
+	const bars = await loupe.locator('svg line[stroke-width="6"]').count();
+	expect(bars).toBeGreaterThanOrEqual(3);
+	expect(bars).toBeLessThanOrEqual(6);
 	// The moment of the map is the ruler's, under it (on now); a click far right in the strip takes it to its end (J+14).
 	await expect(loupe.getByTestId('town-moments')).toHaveCount(0);
 	const slider = page.getByTestId('map-ruler').getByRole('slider');

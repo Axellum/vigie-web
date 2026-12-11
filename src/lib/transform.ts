@@ -24,6 +24,7 @@ import type {
 	SkiLiftKinds,
 	SkiSnowSummaryData,
 	SnowModelStatus,
+	StepSeries,
 	UncoveredCountry,
 	WarningDetail,
 	WarningsData,
@@ -335,6 +336,16 @@ function epochFromApi(v: unknown): number | null {
 }
 
 /** Optional hourly weather forecast series from `/v1/point`; null when absent or empty. */
+/** A series at a fixed step (`temp_hourly`): its values under `key`, null for each one not a number; null without a start. */
+function stepSeriesFromApi(raw: unknown, key: string): StepSeries | null {
+	const o = obj(raw);
+	const start = num(o.start_utc);
+	const list = o[key];
+	if (start === null || !Array.isArray(list) || list.length === 0) return null;
+	const minutes = num(o.interval_minutes);
+	return { startUtc: start, stepS: (minutes && minutes > 0 ? minutes : 60) * 60, values: list.map(num) };
+}
+
 function hourlyFromApi(raw: unknown): HourlyWeatherPoint[] | null {
 	if (!Array.isArray(raw) || raw.length === 0) return null;
 	const out: HourlyWeatherPoint[] = [];
@@ -564,6 +575,7 @@ export function pointFromApi(body: unknown): PointWeather {
 		drought: droughtStatusFromApi(p.drought),
 		hourly: hourlyFromApi(p.hourly),
 		mediumHourly: hourlyFromApi(p.medium_hourly) ?? [],
+		tempHourly: stepSeriesFromApi(p.temp_hourly, 'temp_c'),
 		pressureHistory: pressureHistoryFromApi(p.pressure_history),
 		airHourly: airHourlyFromApi(p.air_hourly),
 		disclaimer: str(p.disclaimer)

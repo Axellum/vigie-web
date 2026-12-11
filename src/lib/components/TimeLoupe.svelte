@@ -2,7 +2,8 @@
 	// The bar of the forecasts at the foot of the home map once a place is chosen: every forecast of the API in one strip whose
 	// scale gets finer near now (`timeLoupe.ts`). The hour in 5-minute steps, the next hours in 15-minute steps (AROME-PI), the
 	// hours of about three days, then the days to the last one. Rows: the sky, the temperature (a curve, then each day's low and
-	// high), the rain (bars in mm/h, then mm a day), the gusts, the chance of rain of the ensemble forecasts. The moment the map's
+	// high, or one curve through their hours where the answer gives them: `temp_hourly`), the rain (bars in mm/h, then mm a day),
+	// the gusts, the chance of rain of the ensemble forecasts. The moment the map's
 	// pills show stays chosen here: its buttons above the strip, its yellow cursor in it, a click in the strip picks the nearest.
 	// Folded, only the buttons are left; the choice is kept in this browser.
 	import { onMount } from 'svelte';
@@ -10,13 +11,16 @@
 	import { calendarDay } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import {
+		dayCurve,
 		dayStart,
 		loupeHourlySeries,
 		loupeSegments,
 		loupeT,
 		loupeX,
 		nearestChoice,
+		nightsOf,
 		fitText,
+		turningPoints,
 		rainHeight,
 		type LoupeSegment
 	} from '#lib/timeLoupe.js';
@@ -164,6 +168,15 @@
 			.map((e) => ({ ...e, x0: x(e.t), x1: x(e.t + 86_400) }));
 	});
 
+	// The days as one temperature curve through their hours (`temp_hourly`), as on the Meridien screen: the days it goes through
+	// whole, from the start of the daily stretch; the days after it keep their low and high.
+	const curve = $derived(
+		days.length
+			? dayCurve(w.tempHourly, days[0].t, [...days.map((e) => e.t), days[days.length - 1].t + 86_400])
+			: null
+	);
+	const onCurve = (i: number) => !!curve && i < curve.days && !!curve.ext[i];
+
 	// A narrow day column writes its day as "J 3" and its rain without "mm".
 	const narrowDays = $derived(days.length > 0 && days[0].x1 - days[0].x0 < 46);
 	const dayAxis = (date: string) => {
@@ -229,18 +242,28 @@
 		}
 		for (const e of days) s += iconSvg(P, wmoKind(e.d.code), 20, { x: (e.x0 + e.x1) / 2, y: Y.icon + 11 });
 
-		// --- the temperature: a curve over the hours and 3h medium range, each day's low and high after
+		// --- the temperature: a curve over the hours and 3h medium range, then over the hours of the days where the answer gives
+		// them (`temp_hourly`: the nights in bands behind it, a point and the temperature at its peaks and dips, at their hour),
+		// each other day's low and high as a bar
 		const temps: number[] = [];
 		hs.forEach((h) => h.tempC != null && h.t <= hourEnd && temps.push(h.tempC));
-		days.forEach((e) => {
-			if (e.d.tminC != null) temps.push(e.d.tminC);
-			if (e.d.tmaxC != null) temps.push(e.d.tmaxC);
+		days.forEach((e, i) => {
+			const lo = onCurve(i) ? curve!.ext[i]!.lo : e.d.tminC,
+				hi = onCurve(i) ? curve!.ext[i]!.hi : e.d.tmaxC;
+			if (lo != null) temps.push(lo);
+			if (hi != null) temps.push(hi);
 		});
 		if (c?.tempC != null) temps.push(c.tempC);
 		if (temps.length) {
 			const lo = Math.min(...temps) - 0.5,
 				hi = Math.max(...temps) + 0.5;
 			const ty = (v: number) => Y.temp + Y.tempH - ((v - lo) / (hi - lo || 1)) * Y.tempH;
+			if (curve && w.lat != null && w.lon != null)
+				for (let i = 0; i < curve.days; i++) {
+					if (!onCurve(i)) continue;
+					for (const [a, b] of nightsOf(w.lat, w.lon, days[i].t, days[i].t + 86_400))
+						s += `<rect x="${r1(x(a))}" y="${Y.temp - 14}" width="${r1(x(b) - x(a))}" height="${Y.tempH + 30}" fill="${dark ? '#0A1120' : '#12171C'}" fill-opacity="${dark ? 0.3 : 0.07}"/>`;
+				}
 			let d = '';
 			const first = c?.tempC ?? at('tempC', now);
 			if (first != null) d = `M${r1(x(now))} ${r1(ty(first))}`;
@@ -261,13 +284,50 @@
 				s += txt(px, ty(h.tempC) - 5, 10.5, P.orange, deg(h.tempC), { anchor: 'middle' });
 				lastLabel = px;
 			}
-			for (const e of days) {
-				if (e.d.tminC == null || e.d.tmaxC == null) continue;
+			if (curve) {
+				// The curve of the days goes on from the end of the hours (that joint is never written), in the same line.
+				const joint = at('tempC', hourEnd);
+				const pts = [
+					...(joint != null && curve.pts[0].t - hourEnd <= 4 * 3600 ? [{ t: hourEnd, v: joint }] : []),
+					...curve.pts
+				];
+				s += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${r1(x(p.t))} ${r1(ty(p.v))}`).join('')}" fill="none" stroke="${P.orange}" stroke-width="2.4" stroke-linejoin="round" data-curve="days"/>`;
+				// Its peaks above, its dips below, in the order of the hours, inside the strip; one over another is left out.
+				const laid: { x: number; y: number; w: number; h: number }[] = [];
+				for (const tp of turningPoints(pts.map((p) => p.v))) {
+					const p = pts[tp.i],
+						px = x(p.t),
+						py = ty(p.v),
+						words = deg(p.v),
+						size = tp.top ? 10 : 9.5,
+						bw = words.length * size * 0.6 + 2;
+					const box = {
+						x: Math.min(Math.max(px - bw / 2, days[0].x0), W - bw),
+						y: tp.top ? py - 6 - size : py + 13 - size,
+						w: bw,
+						h: size + 2
+					};
+					if (
+						laid.some(
+							(q) => box.x < q.x + q.w && q.x < box.x + box.w && box.y < q.y + q.h && q.y < box.y + box.h
+						)
+					)
+						continue;
+					laid.push(box);
+					s += `<circle cx="${r1(px)}" cy="${r1(py)}" r="2.6" fill="${P.card}" stroke="${P.orange}" stroke-width="1.6"/>`;
+					s += txt(box.x + bw / 2, tp.top ? py - 6 : py + 13, size, tp.top ? P.orange : P.t3, words, {
+						anchor: 'middle',
+						weight: tp.top ? 700 : 500
+					});
+				}
+			}
+			days.forEach((e, i) => {
+				if (onCurve(i) || e.d.tminC == null || e.d.tmaxC == null) return;
 				const cx = (e.x0 + e.x1) / 2;
 				s += `<line x1="${r1(cx)}" x2="${r1(cx)}" y1="${r1(ty(e.d.tmaxC))}" y2="${r1(ty(e.d.tminC))}" stroke="${tempColour(P, (e.d.tminC + e.d.tmaxC) / 2)}" stroke-width="6" stroke-linecap="round"/>`;
 				s += txt(cx, ty(e.d.tmaxC) - 6, 10, P.orange, deg(e.d.tmaxC), { anchor: 'middle', weight: 700 });
 				s += txt(cx, ty(e.d.tminC) + 13, 9.5, P.t3, deg(e.d.tminC), { anchor: 'middle' });
-			}
+			});
 		}
 
 		// --- the rain: mm/h in bars, finer near now; mm a day at the end
