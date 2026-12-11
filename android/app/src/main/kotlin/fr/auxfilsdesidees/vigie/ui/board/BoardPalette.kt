@@ -34,6 +34,8 @@ internal class BoardPalette(
   val iconRoles: Map<String, Color>,
   /** The violet of the card (the extreme UV of the band of the sky). */
   val violet: Color = Color(0xFFC39BFF),
+  /** The tint of a night behind the curve of the days (the dark theme's #0A1120 at 30 %); the light theme's is #12171C at 7 %. */
+  val night: Color = Color(0xFF0A1120).copy(alpha = 0.30f),
 ) {
   /** The colour of a temperature on the ramp of the card (−10, 0, 12, 24, 36 °C); [t2] without one. */
   fun temperature(t: Double?): Color {

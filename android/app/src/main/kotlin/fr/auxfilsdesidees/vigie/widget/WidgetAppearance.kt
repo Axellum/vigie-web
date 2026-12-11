@@ -276,6 +276,7 @@ data class WidgetColors(
             "vx" to Color(0xFFD97706),
             "vb" to Color(0xFF64748B),
           ),
+        night = Color(0xFF12171C).copy(alpha = 0.07f),
       )
     }
 

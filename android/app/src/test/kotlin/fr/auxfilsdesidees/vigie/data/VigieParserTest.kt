@@ -502,4 +502,20 @@ class VigieParserTest {
     val LORIENT = Place("Lorient", 47.75, -3.37)
     val SPOTS = listOf("plouharnel-la-grande-plage", "le-pouldu-plage-du-kerou", "portivy-plage-de-l-isthme", "beuzec-plage-de-la-torche")
   }
+
+  @Test
+  fun `temp_hourly reads the temperature of each hour, absent on an older answer`() {
+    // A trimmed real answer (Paris, 2026-12-11): 336 hours from the one under way.
+    val p = VigieParser.point(fixture("point_paris_temp_hourly.json"))
+    val t = p.tempHourly!!
+    assertEquals(1796972400L, t.startUtc)
+    assertEquals(60, t.intervalMinutes)
+    assertEquals(336, t.tempC.size)
+    assertEquals(listOf(10.2, 9.5, 9.5, 9.6), t.tempC.take(4))
+    // An hour no source gives stays unknown, never 0; a block without a start is left out.
+    val q = VigieParser.point("""{"server_utc": 10, "temp_hourly": {"start_utc": 3600, "interval_minutes": 60, "temp_c": [1.5, null, -2]}}""")
+    assertEquals(TempHourly(3600L, 60, listOf(1.5, null, -2.0)), q.tempHourly)
+    assertNull(VigieParser.point("""{"server_utc": 10, "temp_hourly": {"temp_c": [1]}}""").tempHourly)
+    assertNull(VigieParser.point("""{"server_utc": 10}""").tempHourly)
+  }
 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
+import fr.auxfilsdesidees.vigie.ui.board.DayCurve
 import fr.auxfilsdesidees.vigie.ui.board.DayPlan
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.HourPlan
@@ -279,7 +280,7 @@ object BoardArt {
   ): DrawnBlock {
     val safeW = wDp.coerceAtLeast(180f)
     val cw = safeW / days.size
-    val plan = DayPlan(v.point, v.now, days, cw)
+    val plan = DayPlan(v.point, v.now, days, cw, all = HomeBoard.days(v.point, v.now, 14))
     val h = plan.height
     val bmp =
       drawCapped(context, safeW, h, 1f, colors.boardPalette(), maxPixels = 145_000f * pixelBudgetScale(context)) {
@@ -598,7 +599,7 @@ object BoardArt {
     }
     if (plan.days.isNotEmpty()) {
       y += BoardWidget.GAP
-      at(0f, y) { drawDays(measurer, plan.days, w, pal) }
+      at(0f, y) { drawDays(measurer, plan.days, w, pal, DayCurve.prepare(v.point, plan.days, v.now)) }
     }
   }
 

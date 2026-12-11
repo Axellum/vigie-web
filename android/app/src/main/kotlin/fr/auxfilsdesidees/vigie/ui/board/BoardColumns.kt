@@ -87,11 +87,12 @@ internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: I
 }
 
 /**
- * The days in [w] (title left out): a column per day tinted by its sun, the highest and lowest as two curves around a band,
- * rain, chance, wind. Where the answer gives the hours of sunshine, a line under the icon says them (« 7 h », « 30 min ») and
+ * The days in [w] (title left out): a column per day tinted by its sun, the temperature as the one curve of the hours ([curve],
+ * [DayCurve]) over the days it crosses and, for the others, the highest and lowest as two curves around a band, then rain,
+ * chance, wind. Where the answer gives the hours of sunshine, a line under the icon says them (« 7 h », « 30 min ») and
  * everything under it goes 14 px down, as in the card.
  */
-internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>, w: Float, pal: BoardPalette) {
+internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>, w: Float, pal: BoardPalette, curve: DayCurve.Series? = null) {
   val n = days.size
   val cw = w / n
   val tight = cw < 50
@@ -100,7 +101,13 @@ internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>
   val height = daysHeight(days)
   val sunColour = pal.iconRoles["vs"] ?: pal.yellow
   val k = density
+  // The one curve of the hours where there is one (the columns it crosses), with the scale of the hours; else the two curves.
+  val usable = CurveFrame.usable(curve, 0, n)
+  val (lo, hi) = HomeBoard.dayScale(days, usable)
+  fun yOf(t: Double) = (150 + sh - (t - lo) / (hi - lo) * 76).toFloat()
+  val frame = usable?.let { CurveFrame(it, 0, n, cw, ::yOf, yOf(hi) - 24, yOf(lo) + 22) }?.takeIf { it.cols > 0 }
   days.forEachIndexed { i, d -> column(pal, cw * i, cw, height, pal.glow(d.sun, true, height * k), i == 0, 10f) }
+  frame?.let { drawNights(pal, it) }
   days.forEachIndexed { i, d ->
     val cx = cw * (i + 0.5f) * k
     label(m, if (tight) d.nameShort else d.name, cx, 3f, 13f, if (i == 0) pal.accent else pal.text)
@@ -120,38 +127,7 @@ internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>
       drawText(r, topLeft = Offset(left + 8 * k, mid - r.size.height / 2f))
     }
   }
-  val (lo, hi) = HomeBoard.dayScale(days)
-  fun yOf(t: Double) = (150 + sh - (t - lo) / (hi - lo) * 76).toFloat()
-  val mx = days.mapIndexed { i, d -> Offset(cw * (i + 0.5f) * k, yOf(d.tmax) * k) }
-  val mn = days.mapIndexed { i, d -> Offset(cw * (i + 0.5f) * k, yOf(d.tmin) * k) }
-  // One outline: along the highest, then back along the lowest (the card's band).
-  val band =
-    Path().apply {
-      smoothInto(this, mx, start = true)
-      smoothInto(this, mn.reversed(), start = false)
-      close()
-    }
-  val bounds = band.getBounds()
-  // The curves in a layer of their own, so that the dots are hollow: the columns show through them.
-  drawContext.canvas.saveLayer(Rect(0f, 0f, w * k, height * k), Paint())
-  drawPath(
-    band,
-    Brush.verticalGradient(
-      listOf(pal.temperature(days.map { it.tmax }.average()).copy(alpha = 0.2f), pal.temperature(days.map { it.tmin }.average()).copy(alpha = 0.16f)),
-      startY = bounds.top,
-      endY = bounds.bottom,
-    ),
-  )
-  drawPath(smoothPath(mx), tempBrush(pal, days.map { it.tmax }, w * k), style = Stroke(4f * k, cap = StrokeCap.Round))
-  drawPath(smoothPath(mn), tempBrush(pal, days.map { it.tmin }, w * k), style = Stroke(3f * k, cap = StrokeCap.Round))
-  (mx + mn).forEach { drawCircle(Color.Black, 3.75f * k, it, blendMode = BlendMode.Clear) }
-  drawContext.canvas.restore()
-  days.forEachIndexed { i, d ->
-    drawCircle(pal.temperature(d.tmax), 3.75f * k, mx[i], style = Stroke(2.5f * k))
-    drawCircle(pal.temperature(d.tmin), 3.75f * k, mn[i], style = Stroke(2.5f * k))
-    label(m, "${HomeBoard.fmt(d.tmax)}°", mx[i].x, yOf(d.tmax) - 26, 15f, pal.temperature(d.tmax), lineHeight = 1.2f)
-    label(m, "${HomeBoard.fmt(d.tmin)}°", mn[i].x, yOf(d.tmin) + 7, 13f, pal.temperature(d.tmin), FontWeight.Medium, 1.2f)
-  }
+  drawTemps(m, pal, days, cw, w, height, ::yOf, frame)
   // Rain, chance and wind, stacked as the card stacks them.
   val textSize = if (tight) 11f else 12f
   days.forEachIndexed { i, d ->
