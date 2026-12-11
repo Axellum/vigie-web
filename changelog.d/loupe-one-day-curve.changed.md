@@ -1,0 +1,1 @@
+- The bar of every forecast of a place draws the days as one temperature curve through their hours (`temp_hourly` of the API) instead of a low-high bar a day, as on the Meridien screen: the nights in bands behind it, a point and the temperature at its peaks and dips, at their hour. The days after a hole of more than 3 unknown hours keep their bar.

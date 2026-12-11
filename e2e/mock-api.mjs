@@ -501,6 +501,23 @@ const answer = (req, res) => {
 		return out;
 	}
 
+	// The temperature of each hour from the hour under way (`temp_hourly`), made up around the recorded hours with a day's swing,
+	// known for `knownHours` (the days after keep their low and high: e2e/home-frame.spec.ts), null after, 336 in all.
+	function synthesizeTempHourly(shiftedHourly, now, knownHours) {
+		const start = Math.floor(now / 3600) * 3600;
+		const mean = shiftedHourly.length
+			? shiftedHourly.reduce((a, h) => a + h.temp_c, 0) / shiftedHourly.length
+			: 12;
+		const temp_c = Array.from({ length: 336 }, (_, i) =>
+			i < knownHours
+				? Math.round(
+						(mean + 4 * Math.sin((((start / 3600 + i) % 24) - 9) * (Math.PI / 12)) + ((i / 24) % 3)) * 10
+					) / 10
+				: null
+		);
+		return { start_utc: start, interval_minutes: 60, temp_c };
+	}
+
 	function extendDailySeries(shiftedDaily, targetDays, now, warmer = 0) {
 		if (!shiftedDaily.length) return [];
 		const todayMs = Date.parse(`${new Date(now * 1000).toISOString().slice(0, 10)}T00:00:00Z`);
@@ -813,6 +830,7 @@ const answer = (req, res) => {
 				body.hourly = hourly;
 				body.medium_hourly = synthesizeMediumHourly(baseHourly, lastHourlyUtc, now);
 				body.daily = extendDailySeries(body.daily, 15, now);
+				body.temp_hourly = synthesizeTempHourly(baseHourly, now, 10 * 24);
 			} else {
 				for (const d of body.daily)
 					d.date = new Date(Date.parse(`${d.date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);

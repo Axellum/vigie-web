@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	dayCurve,
 	dayStart,
 	fitText,
 	loupeHourlySeries,
@@ -7,7 +8,9 @@ import {
 	loupeT,
 	loupeX,
 	nearestChoice,
-	rainHeight
+	nightsOf,
+	rainHeight,
+	turningPoints
 } from './timeLoupe';
 import type { PointWeather } from './types';
 
@@ -109,5 +112,71 @@ describe('the magnifier of time', () => {
 	it('cuts a text that does not fit with an ellipsis', () => {
 		expect(fitText('5 min · Météo-France', 200)).toBe('5 min · Météo-France');
 		expect(fitText('5 min · Météo-France', 56)).toBe('5 min · M…');
+	});
+});
+
+// The one temperature curve of the days (the Meridien screen's rules, chosen on 2026-12-10). Series made up for the tests.
+describe('the curve of the days', () => {
+	const DAY0 = 1_797_030_000; // a midnight (2026-12-12 00:00 in Paris, UTC+1)
+	const starts = (n: number) => Array.from({ length: n + 1 }, (_, i) => DAY0 + i * 86_400);
+	const series = (values: (number | null)[], start = DAY0) => ({ startUtc: start, stepS: 3600, values });
+	const wave = (hours: number) =>
+		Array.from({ length: hours }, (_, i) => 10 + 4 * Math.sin((((i % 24) - 9) / 24) * 2 * Math.PI));
+
+	it('goes through the days the hours cover whole, and keeps the low and high of each', () => {
+		const c = dayCurve(series(wave(7 * 24)), DAY0, starts(7))!;
+		expect(c.days).toBe(7);
+		expect(c.pts).toHaveLength(7 * 24);
+		expect(c.ext[0]!.hi).toBeCloseTo(14, 1);
+		expect(c.ext[0]!.lo).toBeCloseTo(6, 1);
+	});
+
+	it('crosses a hole of three unknown hours and stops at one of four, after the last whole day', () => {
+		const three = wave(7 * 24).map((v, i) => (i >= 3 * 24 + 10 && i < 3 * 24 + 13 ? null : v));
+		expect(dayCurve(series(three), DAY0, starts(7))!.days).toBe(7);
+		const four = wave(7 * 24).map((v, i) => (i >= 3 * 24 + 10 && i < 3 * 24 + 14 ? null : v));
+		const c = dayCurve(series(four), DAY0, starts(7))!;
+		expect(c.days).toBe(3);
+		expect(c.pts.at(-1)!.t).toBe(DAY0 + 3 * 86_400 - 3600);
+	});
+
+	it('takes a day whose last three hours are unknown, not one whose last four are', () => {
+		expect(dayCurve(series(wave(2 * 24 - 3)), DAY0, starts(2))!.days).toBe(2);
+		expect(dayCurve(series(wave(2 * 24 - 4)), DAY0, starts(2))!.days).toBe(1);
+	});
+
+	it('draws nothing when the series starts more than three hours late, or covers no whole day', () => {
+		expect(dayCurve(series(wave(48), DAY0 + 4 * 3600), DAY0, starts(2))).toBeNull();
+		expect(dayCurve(series(wave(48), DAY0 + 3 * 3600), DAY0, starts(2))).not.toBeNull();
+		expect(dayCurve(series(wave(12)), DAY0, starts(2))).toBeNull();
+		expect(dayCurve(null, DAY0, starts(2))).toBeNull();
+	});
+
+	it('stops at a day that does not follow the one before', () => {
+		const gapped = [...starts(3).slice(0, 2), DAY0 + 3 * 86_400, DAY0 + 4 * 86_400];
+		expect(dayCurve(series(wave(5 * 24)), DAY0, gapped)!.days).toBe(1);
+	});
+
+	it('writes a peak or a dip once the curve has moved 1.5° away, never the first point nor the last extreme', () => {
+		expect(turningPoints([10, 11.4, 10, 11.4, 10])).toEqual([]);
+		expect(turningPoints([10, 11.5, 10, 11.5, 10])).toEqual([
+			{ i: 1, top: true },
+			{ i: 2, top: false },
+			{ i: 3, top: true }
+		]);
+		expect(turningPoints([12, 8, 13])).toEqual([{ i: 1, top: false }]); // 12, the first, is never written
+		expect(turningPoints([10, 12, 12, 9])).toEqual([{ i: 1, top: true }]); // a tie: the first reached
+	});
+
+	it('finds the nights at the place: before sunrise and after sunset, all day in a polar night, none in a polar day', () => {
+		const paris = nightsOf(48.85, 2.35, DAY0, DAY0 + 86_400);
+		expect(paris).toHaveLength(2);
+		const hour = (t: number) => (t - DAY0) / 3600;
+		expect(hour(paris[0][1])).toBeGreaterThan(8.5); // sunrise about 08:38 in mid-December
+		expect(hour(paris[0][1])).toBeLessThan(8.9);
+		expect(hour(paris[1][0])).toBeGreaterThan(16.8); // sunset about 16:54
+		expect(hour(paris[1][0])).toBeLessThan(17.1);
+		expect(nightsOf(78.2, 15.6, DAY0, DAY0 + 86_400)).toEqual([[DAY0, DAY0 + 86_400]]);
+		expect(nightsOf(-78, 166, DAY0, DAY0 + 86_400)).toEqual([]);
 	});
 });

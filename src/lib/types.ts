@@ -217,6 +217,15 @@ export interface AirHourlyPoint {
 	europeanAqi: number | null;
 }
 
+/** A series of the API at a fixed step from `startUtc` (`/v1/point` `temp_hourly`): a value an instant, null when unknown. */
+export interface StepSeries {
+	/** Epoch seconds (UTC) of the first step: the hour under way. */
+	startUtc: number;
+	/** Length of a step (seconds). */
+	stepS: number;
+	values: (number | null)[];
+}
+
 /** Weather at one point of the API's grid (`/v1/point`). Every value the API did not give stays null. */
 export interface PointWeather {
 	/** The grid point that was asked: the visitor's position rounded to the weather grid. */
@@ -354,6 +363,8 @@ export interface PointWeather {
 	hourly?: HourlyWeatherPoint[] | null;
 	/** Optional 3-hour medium-range forecast series (+72 h to +168 h); empty when absent. */
 	mediumHourly?: HourlyWeatherPoint[];
+	/** Optional temperature at the start of each hour over the 14 days (`temp_hourly`, °C); null when absent. */
+	tempHourly?: StepSeries | null;
 	/** Optional past barometric pressure series (up to 24 hours); null when absent. */
 	pressureHistory?: PressureHistoryPoint[] | null;
 	/** Optional hourly air quality series (up to 72 hours); null when absent. */
