@@ -3,18 +3,15 @@
 // where it can, ADR 0044), and it asks its data of Home Assistant (WebSocket command `vigie/card/data`), never of the instance; the
 // last answer is kept, so the card draws at once while it asks again. A value the data does not give is not drawn:
 // no empty box, no guess. The Mountain page asks for the stations chosen in the editor the same way (`vigie/card/mountain`).
-// The Sea page asks for its beaches the same way (`vigie/card/beach`). The Map page asks for the spots and the places of the coast
-// (`vigie/card/map`, `vigie/card/places`), and its star keeps a beach for the Sea page of every screen (`vigie/card/favorites`).
+// The Sea page asks for its beaches the same way (`vigie/card/beach`).
 // Colours: the "Sombre uni" and "Clair" themes of the Vigie family, chosen by the dark mode of Home
 // Assistant (the background of the card stays the dashboard's own). Weather icons: the icon set of the Vigie family (ADR 0045), in
 // the style chosen in the editor (`icon_style`), coloured by the same themes.
 
 const TAG = 'vigie-card';
 const EDITOR_TAG = 'vigie-card-editor';
-const PAGE_IDS = ['home', 'details', 'alerts', 'place', 'sea', 'map', 'mountain', 'normal'];
-// The integration reads the weather every 10 minutes, but the warnings of `vigie/card/data` as often as its option says (5
-// minutes unless changed, 1 at least): asked again every 5 minutes, not 10, so a warning is not drawn up to 10 minutes late.
-const REFRESH_MS = 5 * 60 * 1000;
+const PAGE_IDS = ['home', 'details', 'alerts', 'sea', 'mountain', 'normal'];
+const REFRESH_MS = 5 * 60 * 1000; // the integration reads the instance every 10 minutes
 const IDLE_RETURN_MS = 60 * 1000;
 const CYCLE_MS = 20 * 1000;
 const WIDE_PX = 640;
@@ -49,22 +46,18 @@ function keepAnswer(key, data) {
 const PALETTES = {
   dark: {
     texte: '#F4F7FA', t2: '#CBD5DF', t3: '#A3B1C0', t4: '#7D8B9B', filet: '#2C3947', accent: '#3DDC97', sur: '#10151C',
-    vert: '#6FE3B0', jaune: '#FFD25C', orange: '#FFA24D', rouge: '#FF6B5E', violet: '#C39BFF', inconnu: '#A3B1C0',
-    cielDegage: '#F2C14E', cielEntre: '#6F8796', cielCouvert: '#3C4D58',
+    vert: '#6FE3B0', jaune: '#FFD25C', orange: '#FFA24D', rouge: '#FF6B5E', inconnu: '#A3B1C0',
     vent: '#7FD1FF', pluie: '#58B4FF', pluieFaible: '#7FD1FF', pluieForte: '#3A8CF0',
     ramp: ['#7FB2FF', '#5CD6FF', '#7BE495', '#FFC94A', '#FF6B4A'],
     lueurNuit: '#6F8FE0', lueurCouvert: '#A9B6C4', lueurSoleil: '#FFC94A', lueurA: 1, creux: '#3A4654',
-    nuitJours: '#0A1120', nuitJoursA: 0.3,  // the nights behind the curve of the days (Meridien's)
     icon: { soleil: '#FFC83D', lune: '#EFE9CF', nuage: '#E3EAF2', nuageSombre: '#8F9DB2', eau: '#58B4FF', neige: '#FFFFFF', eclair: '#FFD93D', brume: '#AAB6C4' },
   },
   light: {
     texte: '#12171C', t2: '#37424E', t3: '#4F5C6A', t4: '#5F6B78', filet: '#D5DBE2', accent: '#0E8F5F', sur: '#FFFFFF',
-    vert: '#1B8A5A', jaune: '#8A6400', orange: '#B45309', rouge: '#C22F2F', violet: '#7C3AED', inconnu: '#4F5C6A',
-    cielDegage: '#E9B949', cielEntre: '#A7B6C0', cielCouvert: '#5B6B76',
+    vert: '#1B8A5A', jaune: '#8A6400', orange: '#B45309', rouge: '#C22F2F', inconnu: '#4F5C6A',
     vent: '#0F78B0', pluie: '#1E78D6', pluieFaible: '#4A9BE8', pluieForte: '#155DB0',
     ramp: ['#2F6FDB', '#0A88B8', '#2E9E55', '#C77A00', '#D0391E'],
     lueurNuit: '#4A68C4', lueurCouvert: '#8C9AAA', lueurSoleil: '#F0B400', lueurA: 0.8, creux: '#C9D1DA',
-    nuitJours: '#12171C', nuitJoursA: 0.07,
     icon: { soleil: '#F2A900', lune: '#B9A642', nuage: '#B8C3CF', nuageSombre: '#7D8B9B', eau: '#1E78D6', neige: '#7FA6CC', eclair: '#E0A800', brume: '#8C99A8' },
   },
 };
@@ -76,48 +69,6 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 const TEXT = {
   fr: {
     page_home: 'Accueil', page_details: 'Détails', page_alerts: 'Alertes', page_sea: 'Mer', page_mountain: 'Montagne', page_normal: 'Normal ?',
-    page_place: 'Lieu', pl_water: 'Eau', pl_risks: 'Risques', pl_sargassum: 'Sargasses', pl_eclipse: 'Éclipse', pl_swipe: 'glisser', pl_groundwater: 'Nappe', pl_natural: 'Naturels', pl_technological: 'Technologiques',
-    pl_falling: 'baisse depuis avant-hier', pl_rising: 'hausse depuis avant-hier', pl_steady: 'stable depuis avant-hier',
-    pl_falling_now: 'en baisse', pl_rising_now: 'en hausse', pl_steady_now: 'stable', pl_ago2: 'avant-hier', pl_yesterday: 'hier', pl_now: 'maintenant',
-    pl_flow_below: 'Débit sous la normale de {m} ({q}&nbsp;m³/s)', pl_flow_above: 'Débit au-dessus de la normale de {m} ({q}&nbsp;m³/s)',
-    pl_flow_near: 'Débit proche de la normale de {m} ({q}&nbsp;m³/s)', pl_vigicrues: 'Vigicrues&nbsp;: vigilance {level}', pl_vigicrues_none: 'Vigicrues&nbsp;: pas de vigilance',
-    pl_read_at: 'relevé à {t}', pl_season_very_low: 'Très basse pour la saison', pl_season_low: 'Basse pour la saison', pl_season_normal: 'Normale pour la saison',
-    pl_season_high: 'Haute pour la saison', pl_season_very_high: 'Très haute pour la saison', pl_season_none: 'Niveau de la nappe',
-    pl_depth: '{d}&nbsp;m sous le sol', pl_level: '{l}&nbsp;m d’altitude', pl_g_low: 'Très bas', pl_g_normal: 'Normal', pl_g_high: 'Très haut',
-    pl_measured_on: 'relevé du {d}', pl_share: '{p}&nbsp;% des relevés de cette saison depuis {y} étaient plus bas',
-    pl_at_place: 'à l’adresse', pl_in_commune: 'dans la commune', pl_here_commune: '{a} ici, {b} dans la commune', pl_lv_here: '{a} à l’adresse',
-    pl_lv_very_low: 'très faible', pl_lv_low: 'faible', pl_lv_moderate: 'moyen', pl_lv_high: 'fort', pl_lv_very_high: 'très fort',
-    pl_zone: '{w} (zone {n})', pl_zone_1: 'très faible', pl_zone_2: 'faible', pl_zone_3: 'modéré', pl_zone_4: 'moyen', pl_zone_5: 'fort',
-    pl_class: '{w} (classe {n})', pl_radon_1: 'faible', pl_radon_2: 'faible', pl_radon_3: 'significatif',
-    pl_sites: '{n} à moins de {r}&nbsp;km, aucune Seveso', pl_sites_seveso: '{n} à moins de {r}&nbsp;km, dont {s} Seveso', pl_report: 'Le rapport complet sur Géorisques',
-    rk_flood: 'Inondation', rk_groundwater_flooding: 'Remontée de nappe', rk_coastal: 'Risques côtiers', rk_earthquake: 'Séisme', rk_ground_movement: 'Mouvements de terrain',
-    rk_coastline_retreat: 'Recul du trait de côte', rk_clay_shrink_swell: 'Argiles (retrait-gonflement)', rk_avalanche: 'Avalanche', rk_forest_fire: 'Feux de forêt',
-    rk_volcano: 'Éruption volcanique', rk_cyclone: 'Cyclone', rk_radon: 'Radon', rk_industrial_sites: 'Installations classées', rk_nuclear: 'Nucléaire',
-    rk_hazardous_pipelines: 'Canalisations de matières dangereuses', rk_soil_pollution: 'Pollution des sols', rk_dam_failure: 'Rupture de barrage', rk_mining: 'Risques miniers',
-    page_map: 'Carte', ma_surf: 'Surf', ma_kite: 'Kite', ma_boat: 'Bateau', ma_shore_fishing: 'Pêche', mp_swell: 'houle', mp_wind: 'vent',
-    mp_rising: 'monte', mp_falling: 'descend', mp_stage_high: 'tiers haut', mp_stage_mid: 'mi-marée', mp_stage_low: 'tiers bas', mp_facing: 'tournée vers {d}°',
-    mp_keep: 'Garder', mp_kept: 'Gardée', mp_keep_help: 'Garder cette plage dans la page Mer, sur tous les écrans', mp_unkeep_help: 'Retirer cette plage de la page Mer',
-    mp_full: '6 plages au plus : retirez-en une pour garder celle-ci.', mp_keep_error: 'L’étoile n’a pas été enregistrée.', mp_open: 'Page Mer', mp_close: 'Fermer',
-    mp_no_verdict: 'non évalué', mp_near: 'près de {n}', mp_place_note: 'Un lieu de la côte, sans prévision.', pl_port: 'Port', pl_slipway: 'Cale de mise à l’eau',
-    pl_anchorage: 'Mouillage', pl_dive: 'Site de plongée', pl_bathing: 'Site de baignade', mp_loading: 'Chargement de la carte…',
-    mp_no_gl: 'Carte indisponible sur cet appareil', mp_error: 'La carte ne s’est pas chargée.',
-    mp_layers: 'Calques', mp_l_towns: 'Météo des villes', mp_towns_paused: 'En pause : le serveur public limite les lectures de l’heure.',
-    mp_moment: 'Échéance', mp_now: 'Maintenant', mp_tomorrow: 'Demain {h}', mp_town_now: 'Maintenant · {t}', mp_today: 'Aujourd’hui',
-    mp_dry: 'sec', mp_humidity: 'humidité {n}&nbsp;%', mp_rain_mm: 'pluie {v} mm',
-    mp_l_flow: 'Vent prévu (animé)', mp_l_wind: 'Vent mesuré', mp_flow_at: 'Vent prévu pour {t}',
-    mp_flow_at_old: 'Vent prévu pour {t} (le suivant n’est pas encore lu)', mp_flow_strong: '{s} et plus',
-    mp_flow_loading: 'Chargement du vent prévu…', mp_flow_failed: 'Le vent prévu n’a pas pu être chargé.',
-    mp_flow_off: 'Le vent prévu n’est pas disponible pour le moment.', mp_wind_at: 'Vent mesuré à {t}',
-    mp_wind_loading: 'Chargement du vent…', mp_wind_failed: 'Le vent n’a pas pu être chargé.',
-    mp_wind_empty: 'Aucune mesure de vent dans cette zone.', mp_wind_from: 'Vent {s} {d}', mp_wind_calm: 'Vent {s}, sans direction',
-    mp_wind_gusts: 'Rafales {s}', mp_station_at: 'Station à {a} m · mesure de {t}', mp_station_at_noalt: 'Station · mesure de {t}',
-    mp_buoy_at: 'Bouée au large · mesure de {t}', mp_station: 'Station de Météo-France', mp_buoy_name: 'Bouée {name}',
-    mp_wind_note: 'Mesuré, pas une prévision : la moyenne sur 10 minutes ; le bec montre où va le vent.',
-    mp_l_radar: 'Pluie au radar', mp_radar_at: 'Radar de pluie · {t}', mp_radar_play: 'Lecture', mp_radar_pause: 'Pause',
-    mp_radar_slider: 'Image du radar, de la plus ancienne à la plus récente', mp_radar_legend: 'Intensité de la pluie en millimètres par heure',
-    mp_radar_note: 'Mesuré par radar, pas une prévision.', mp_radar_loading: 'Chargement du radar de pluie…',
-    mp_radar_failed: 'Le radar de pluie n’a pas pu être chargé.', mp_radar_off: 'Le radar de pluie n’est pas disponible pour le moment.',
-    mp_radar_none: 'Pas de radar sur cette zone : France, Antilles, La Réunion et Nouvelle-Calédonie seulement.',
     station_n: 'Station {n}', mtn_now: 'en ce moment', mtn_from: 'dès {t}', mtn_snow_down: 'Neige {w} jusqu’au pied',
     mtn_snow_top: 'Neige {w} en haut, pluie en bas', mtn_rain: 'Pluie {w} jusqu’en haut', mtn_snow: 'Neige {w}', mtn_rain_only: 'Pluie {w}',
     mtn_dry: 'Sec pour 24&nbsp;h', mtn_fine: 'grand beau {d}', iso0: 'Iso 0', iso_up: 'jusqu’à {v} {d}', iso_down: 'descend à {v} {d}',
@@ -132,38 +83,27 @@ const TEXT = {
     mtn_24h: '24&nbsp;h · en haut et en bas', mtn_top: 'en haut', mtn_base: 'en bas', snow_word: 'neige', rain_word: 'pluie',
     mtn_phase_note: 'Neige ou pluie estimée d’après la température de l’heure.', mtn_days: '{n} jours · en haut', mtn_days_legend: 'neige fraîche · max / min · vent',
     mtn_days_legend_nosnow: 'max / min · vent',
-    snow_ground: 'Neige au sol · du pied au sommet', snow_none_here: 'pas de neige', snow_measured: 'mesuré&nbsp;: {v}',
-    snow_day0: 'aujourd’hui', snow_day1: 'hier',
-    snow_note: 'Barres : modèle de Météo-France pour le massif {m}, terrain plat ({d}).',
-    snow_note_between: 'Entre deux paliers de 300&nbsp;m, la hauteur est interpolée.',
-    snow_note_scale: 'Une barre pleine = {s}, un pointillé par mètre.',
-    snow_note_station: 'En bleu : hauteur mesurée {w} par le poste {n}.',
     mtn_old: 'L’instance Vigie ne donne pas encore la météo à l’altitude choisie : la page Montagne attend sa mise à jour.',
     loading: 'Chargement…', not_found: 'Aucune entrée Vigie chargée dans Home Assistant.',
     weather_off: 'L’option « Météo du lieu et carte du tableau de bord » de cette entrée est décochée.',
     error: 'Les données de Vigie ne répondent pas pour le moment.',
     updated: 'Mis à jour à {t}', feels: 'ressenti {t}°', gusts: 'rafales', kmh: 'km/h',
     warning: 'Vigilance {level}', level_yellow: 'jaune', level_orange: 'orange', level_red: 'rouge',
-    rain_in: 'Pluie dans {n}&nbsp;min', rain_now: 'Il pleut', rain_none: 'Pas de pluie dans l’heure', rain_none_half: 'Pas de pluie dans la demi-heure',
+    rain_in: 'Pluie dans {n}&nbsp;min', rain_now: 'Il pleut', rain_none: 'Pas de pluie dans l’heure',
     until: 'jusqu’à {t}', from: 'dès {t}',
     no_warning: 'Aucune vigilance en cours', warnings_unknown: 'Vigilances inconnues', dry: 'sec',
     data: 'Données', relayed: 'relayées par Vigie', warning_of: '{p} {level}',
-    gusts_abbr: 'raf.', updated_short: 'màj {t}', daylight: '{d} de jour', moon_lit: 'lune {n}&nbsp;%', moon_waxing: 'croissante', moon_waning: 'décroissante',
-    air_k: 'air', clouds_k: 'nuages', freezing_k: 'isotherme 0', cloud_levels: ['H', 'M', 'B'], uv_words: ['faible', 'modéré', 'élevé', 'très élevé', 'extrême'],
-    baro_words: ['tempête', 'pluie', 'variable', 'beau temps', 'très sec'], hum_words: ['sec', 'confort', 'humide', 'très humide'],
+    gusts_abbr: 'raf.', gust_peak: 'Rafales {v} vers {t}', air: 'Air {w}', uv: 'UV {v}',
     aqi_word: ['bon', 'assez bon', 'moyen', 'dégradé', 'mauvais', 'très mauvais'],
-    snow_in: 'Neige dans {n}&nbsp;min', snow_now: 'Il neige', rain_at: 'Pluie {d}à {t}', snow_at: 'Neige {d}à {t}', amount_until: '{mm} jusqu’à {d}{t}', int_light: 'faible', int_moderate: 'modérée', int_heavy: 'forte',
+    snow_in: 'Neige dans {n}&nbsp;min', snow_now: 'Il neige', int_light: 'faible', int_moderate: 'modérée', int_heavy: 'forte',
     then: '{a}, puis {b}', next_rain: 'Prochaine pluie {d}vers {t}', dry_until: 'Sec jusqu’à {d}{t}',
-    hours_by: '{h}&nbsp;h · par {n}&nbsp;h', hours_each: '{h}&nbsp;h · heure par heure', night: 'nuit', sun: 'soleil',
-    days_title: '{n} jours · max et min', days_title_short: '{n} jours', sun_days: 'Soleil · heures par jour', sun_h: '{n} h', sun_min: '{n} min', today_short: 'Auj.',
+    hours_by: '24&nbsp;h · par {n}&nbsp;h', hours_each: '24&nbsp;h · heure par heure', night: 'nuit', sun: 'soleil',
+    days_title: '{n} jours · max et min', days_legend: 'pluie · vent', days_legend_gusts: 'pluie · vent / rafales',
+    days_legend_sun: 'soleil · pluie · vent', days_legend_sun_gusts: 'soleil · pluie · vent / rafales', sun_h: '{n} h', sun_min: '{n} min', today_short: 'Auj.',
     rain_until: 'La pluie d’ici {t}', noon: 'midi', dry_word: 'Sec', lull: 'Accalmie', light_kind: '{k} faible',
-    in_hour: 'Dans l’heure · toutes les {n}&nbsp;min', in_half_hour: 'Dans la demi-heure · toutes les {n}&nbsp;min', now_short: 'maint.', radar_piaf: 'radar PIAF',
-    radar_extended: 'radar prolongé par Vigie',
-    quarter_until: 'Jusqu’à {t} · par quart d’heure', in_all: '{mm} en tout', gusts_unit: 'rafales km/h', peak_at: '{v} à {t}',
+    in_hour: 'Dans l’heure · toutes les {n}&nbsp;min', now_short: 'maint.', radar_piaf: 'radar PIAF',
+    quarter_until: 'Jusqu’à {t} · par quart d’heure', gusts_unit: 'rafales km/h', peak_at: '{v} à {t}',
     h48: '{n}&nbsp;h · heure par heure', h48_legend: 'mm · chance de pluie · vent', h48_legend_nop: 'mm · vent', chance: 'chance',
-    h48_legend_sky: 'ciel · mm · vent', sky_rows: 'nuages hauts · moyens · bas', bolts_arome: 'éclairs AROME',
-    storm_possible: 'Orage possible', storm_likely: 'Orage probable', storm_span: '{w} {d}de {a} à {b}', storm_until: '{w} jusqu’à {d}{b}',
-    storm_peak: 'Le plus fort vers {t} · {v} éclairs / 100&nbsp;km²', storm_peak_now: 'Le plus fort maintenant · {v} éclairs / 100&nbsp;km²',
     hail: 'Grêle', hail_none: 'non', hail_small_hail: 'petite grêle', hail_hail: 'grêle',
     visibility: 'Visibilité', vis_none: 'bonne', vis_reduced: 'réduite', vis_very_reduced: 'très réduite',
     chances: 'Chances par {h}&nbsp;h', chances_src: '{n} scénarios PE-AROME · fin du créneau', chances_src_plain: 'PE-AROME · fin du créneau',
@@ -188,19 +128,10 @@ const TEXT = {
     tide_note: 'Marée du large calculée par Vigie, pas pour la navigation ; dans une baie, la marée réelle peut arriver plus d’une heure après.',
     milder: 'Plus doux que la normale', cooler: 'Plus frais que la normale', near_normal: 'Proche des normales',
     gust_near_record: 'Rafales proches du record de {month}', gust_record: 'Rafales au niveau du record de {month}',
-    today_vs: 'Aujourd’hui, comparé à {month}', station_at: 'station à {km}&nbsp;km',
-    gusts_kmh: 'Rafales, en km/h', measured_lbl: 'mesuré {v}', forecast_lbl: 'prévu {v}', record_lbl: 'record {v} ({y})',
+    today_vs: 'Aujourd’hui, comparé à {month}', station_at: 'station à {km}&nbsp;km', maximum: 'Maximum', minimum: 'Minimum',
+    normal_lbl: 'normale {v}°', gusts_kmh: 'Rafales, en km/h', measured_lbl: 'mesuré {v}', forecast_lbl: 'prévu {v}', record_lbl: 'record {v} ({y})',
     forecast_src: 'prévu : {src}', measured_wind: 'Vent mesuré', ago: 'il y a {n}&nbsp;min', station: 'Station {n}',
     normal_foot: 'Données : Météo-France (fiches climatologiques, observations) · comparaison calculée par Vigie',
-    st_yesterday: 'Hier', st_ago2: 'Avant-hier', st_day_at: '{d} à {n}', st_rain: '{mm} de pluie', st_dry: 'sec', st_wind: 'vent moyen {v}&nbsp;km/h',
-    st_normal: 'Normale de {month}&nbsp;: {a}° / {b}°', st_doubtful: 'Des mesures en cours de vérification ne sont pas montrées.',
-    normal_foot_since: 'Données : Météo-France (fiches climatologiques, records depuis {y}, observations) · comparaison calculée par Vigie',
-    heat_record: 'Au-dessus du record de chaleur de {month}', cold_record: 'Sous le record de froid de {month}',
-    mostly_night: 'Surtout la nuit&nbsp;: minimum {d}° {where}', mostly_day: 'Surtout le jour&nbsp;: maximum {d}° {where}',
-    above_normal: 'au-dessus de la normale', below_normal: 'sous la normale', month_span: '{month}, records et normales',
-    heat_record_lbl: 'record de chaleur', cold_record_lbl: 'record de froid', day_max_lbl: 'maximum du jour', day_min_lbl: 'minimum du jour',
-    normal_max_lbl: 'normale du maximum', normal_min_lbl: 'normale du minimum', rain_day: 'Pluie du jour', forecast_word: 'prévue',
-    rain_month_normal: 'normale du mois {v}&nbsp;mm', record_on: 'record {v} · {d}',
     weather_title: 'Météo', home_entity: 'entité météo de la maison, pas Vigie',
     season: 'De saison', tomorrow: 'demain', day_after: 'après-demain',
     aval: 'Avalanches', aval_word: ['', 'faible', 'limité', 'marqué', 'fort', 'très fort'], aval_pill: 'Avalanches · risque {l} ({w})',
@@ -217,30 +148,6 @@ const TEXT = {
     pollen_note: 'Pic du jour en grains par m³ d’air, prévision du modèle européen CAMS, pas un comptage.',
     species_alder: 'aulne', species_birch: 'bouleau', species_grass: 'graminées', species_mugwort: 'armoise', species_olive: 'olivier',
     species_ragweed: 'ambroisie',
-    pollen_word: ['', 'très faible', 'faible', 'modéré', 'élevé', 'très élevé', 'extrêmement élevé'], today: 'aujourd’hui',
-    pollen_atmo_note: 'Indice d’Atmo France pour la commune ({n}), sur {d} jours.',
-    soil: 'Sols', soil_note: 'Humidité du sol sur 10 jours, comparée aux années 1991-2020 (Météo-France, maille de 8 km).',
-    soil_class: { extremely_dry: 'Extrêmement sec', very_dry: 'Très sec', moderately_dry: 'Modérément sec', normal: 'Autour de la normale',
-      moderately_wet: 'Modérément humide', very_wet: 'Très humide', extremely_wet: 'Extrêmement humide' },
-    soil_dry: 'sec', soil_normal: 'normal', soil_wet: 'humide',
-    soil_back_dry: 'Un sol aussi sec revient {p} en cette saison.', soil_back_wet: 'Un sol aussi humide revient {p} en cette saison.',
-    soil_period: ['moins d’une année sur 25', 'une année sur 10 à 25', 'une année sur 5 à 10'],
-    sarg: 'Sargasses', sarg_word: ['', 'très faible', 'faible', 'moyen', 'élevé', 'très élevé'], sarg_pill: 'Sargasses · H2S {w}',
-    sarg_line: 'Gaz des algues échouées, moyenne des 24 h publiée {d} à midi.', sarg_sensor: '{h} capteur sur {n} · {w}',
-    sarg_sensors: '{h} capteurs sur {n} · {w}', sarg_note: 'Mesuré par Madininair près du rivage : une mesure, pas une prévision des échouements.',
-    sarg_title: 'Gaz des sargasses échouées', sarg_when: '{d}, midi', sarg_sub: 'H2S, moyenne des 24 h, un point par capteur de Madininair.',
-    sarg_view_note: 'Une mesure de l’air près du rivage, pas une prévision des échouements.',
-    ecl: 'Éclipse', ecl_kind: { total: 'totale', annular: 'annulaire', partial: 'partielle' }, ecl_today: 'aujourd’hui', ecl_tomorrow: 'demain',
-    ecl_pill: 'Éclipse {d} · {p}', ecl_pill_central: 'Éclipse {k} {d}', ecl_hidden: '{p} du Soleil caché à {t}', ecl_span: 'de {a} à {b}',
-    ecl_sun_at: 'Soleil à {a}°', ecl_sun_down: 'Soleil couché', ecl_here: 'Éclipse {k} ici', ecl_here_hidden: '{p} du Soleil caché',
-    ecl_total_for: '{d} de totalité', ecl_annular_for: '{d} d’anneau', ecl_begin: 'Début', ecl_max: 'Maximum', ecl_end: 'Fin',
-    ecl_rise: 'Le Soleil se lève éclipsé à {t}', ecl_set: 'Le Soleil se couche éclipsé à {t}', ecl_rise_short: 'lever', ecl_set_short: 'coucher',
-    ecl_clouds: 'Les nuages à l’heure du maximum', ecl_hourly: 'Prévision heure par heure', ecl_cover: '{p} de nuages',
-    ecl_ens: 'Prévision · {n} scénarios ECMWF', ecl_ens_later: 'Prévision · scénarios ECMWF', ecl_ens_clear: '{k}/{n} dégagés', ecl_from: 'dès le {d}',
-    ecl_past: 'Années passées · {y}', ecl_past_clear: '{p} dégagé', ecl_clear: 'dégagé (≤ 25 %)', ecl_between: 'entre les deux', ecl_cloudy: 'couvert (≥ 75 %)',
-    ecl_later: 'La prévision d’ensemble s’ajoutera 14 jours avant l’éclipse.',
-    ecl_uncertain: 'Plusieurs jours avant, la prévision des nuages reste incertaine : les scénarios se contredisent souvent.',
-    ecl_safety: 'Ne jamais regarder le Soleil sans lunettes d’éclipse.', ecl_elsewhere: '{k} ailleurs sur sa bande',
     fire: 'Feux de forêt', fire_word: ['', 'faible', 'modéré', 'élevé', 'très élevé'], fire_pill: 'Feux de forêt · danger {w}',
     fire_note: 'Météo des forêts : un danger pour tout le département, publié de juin à septembre.', dept: 'Département : {n}',
     dir_from: ['du nord', 'du nord-est', 'd’est', 'du sud-est', 'du sud', 'du sud-ouest', 'd’ouest', 'du nord-ouest'],
@@ -249,60 +156,14 @@ const TEXT = {
     wind_offshore: 'de terre', wind_cross_shore: 'le long de la côte', baines: 'Baïnes', baines_now: 'En cours', baines_until: 'jusqu’à {t}',
     baines_tip: 'Courant des baïnes le plus fort de {a} à {b} (basse mer à {low})', water_quality: 'Qualité de l’eau', water_quality_short: 'Qualité',
     quality_excellent: 'Excellente', quality_good: 'Bonne', quality_sufficient: 'Suffisante', quality_poor: 'Insuffisante', quality_unclassified: 'Non classée',
-    quality_d: 'classe sur 4 ans', quality_d_short: 'sur 4 ans', guard_k: 'Plage surveillée', guard_k_short: 'Surveillance', guard_v: 'En saison', guard_d: 'pas tous les jours', guard_d_short: 'selon les jours', sunset_k: 'Coucher du soleil',
+    quality_d: 'classe sur 4 ans', guard_k: 'Plage surveillée', guard_v: 'En saison', guard_d: 'pas tous les jours', sunset_k: 'Coucher du soleil',
     sunrise_k: 'Lever du soleil', sunrise_d: 'lever {t}', sunset_d: 'coucher {t}', activities: 'Activités', next_24h: 'dans les 24&nbsp;h',
     best_from: 'au mieux {a}–{b}', best_until: 'au mieux jusqu’à {b}', tide_24: 'Marée · 24&nbsp;h', tide_nav: 'pas pour la navigation',
     next_hours: 'Les prochaines heures', every_3h: 'toutes les 3&nbsp;h', row_waves: 'Vagues <small>m</small>', row_period: 'Période <small>s</small>',
-    row_wind: 'Vent <small>km/h</small>', sea_at: 'La mer à {t}', part_swell1: 'Houle principale', part_swell2: 'Houle secondaire',
-    part_wind: 'Mer du vent', part_long: 'longue, du large', part_medium: 'période moyenne', part_short: 'période courte', part_chop: 'clapot local', part_from: 'de {d}', part_dirs: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
-    part_none: 'presque rien', wind_from: 'vent {d}', parts_note: 'Longueur des traits = hauteur ; la mer du vent suit le vent.',
-    hmax_note: 'Vague max probable : {m} (une vague sur environ mille).', parts_note_short: 'Mer du vent : sens du vent · vague max probable {m}',
-    parts_note_short_nomax: 'Mer du vent : dans le sens du vent', bathing_source: 'ministère de la Santé (data.gouv.fr)',
+    row_wind: 'Vent <small>km/h</small>', bathing_source: 'ministère de la Santé (data.gouv.fr)',
   },
   en: {
     page_home: 'Home', page_details: 'Details', page_alerts: 'Alerts', page_sea: 'Sea', page_mountain: 'Mountain', page_normal: 'Normal?',
-    page_place: 'Place', pl_water: 'Water', pl_risks: 'Risks', pl_sargassum: 'Sargassum', pl_eclipse: 'Eclipse', pl_swipe: 'swipe', pl_groundwater: 'Groundwater', pl_natural: 'Natural', pl_technological: 'Technological',
-    pl_falling: 'falling for two days', pl_rising: 'rising for two days', pl_steady: 'steady for two days',
-    pl_falling_now: 'falling', pl_rising_now: 'rising', pl_steady_now: 'steady', pl_ago2: '2 days ago', pl_yesterday: 'yesterday', pl_now: 'now',
-    pl_flow_below: 'Flow below the {m} normal ({q}&nbsp;m³/s)', pl_flow_above: 'Flow above the {m} normal ({q}&nbsp;m³/s)',
-    pl_flow_near: 'Flow near the {m} normal ({q}&nbsp;m³/s)', pl_vigicrues: 'Vigicrues: {level} warning', pl_vigicrues_none: 'Vigicrues: no warning',
-    pl_read_at: 'read at {t}', pl_season_very_low: 'Very low for the season', pl_season_low: 'Low for the season', pl_season_normal: 'Normal for the season',
-    pl_season_high: 'High for the season', pl_season_very_high: 'Very high for the season', pl_season_none: 'Groundwater level',
-    pl_depth: '{d}&nbsp;m below ground', pl_level: '{l}&nbsp;m above sea level', pl_g_low: 'Very low', pl_g_normal: 'Normal', pl_g_high: 'Very high',
-    pl_measured_on: 'measured on {d}', pl_share: '{p}&nbsp;% of the levels of this season since {y} were lower',
-    pl_at_place: 'at the address', pl_in_commune: 'in the commune', pl_here_commune: '{a} here, {b} in the commune', pl_lv_here: '{a} at the address',
-    pl_lv_very_low: 'very low', pl_lv_low: 'low', pl_lv_moderate: 'medium', pl_lv_high: 'high', pl_lv_very_high: 'very high',
-    pl_zone: '{w} (zone {n})', pl_zone_1: 'very low', pl_zone_2: 'low', pl_zone_3: 'moderate', pl_zone_4: 'medium', pl_zone_5: 'strong',
-    pl_class: '{w} (class {n})', pl_radon_1: 'low', pl_radon_2: 'low', pl_radon_3: 'significant',
-    pl_sites: '{n} within {r}&nbsp;km, no Seveso', pl_sites_seveso: '{n} within {r}&nbsp;km, {s} Seveso', pl_report: 'The full report on Géorisques',
-    rk_flood: 'Flooding', rk_groundwater_flooding: 'Groundwater flooding', rk_coastal: 'Coastal hazards', rk_earthquake: 'Earthquake', rk_ground_movement: 'Ground movement',
-    rk_coastline_retreat: 'Coastline retreat', rk_clay_shrink_swell: 'Clays (shrink-swell)', rk_avalanche: 'Avalanche', rk_forest_fire: 'Forest fire',
-    rk_volcano: 'Volcano', rk_cyclone: 'Cyclone', rk_radon: 'Radon', rk_industrial_sites: 'Classified installations', rk_nuclear: 'Nuclear',
-    rk_hazardous_pipelines: 'Hazardous material pipelines', rk_soil_pollution: 'Soil pollution', rk_dam_failure: 'Dam failure', rk_mining: 'Mining',
-    page_map: 'Map', ma_surf: 'Surf', ma_kite: 'Kite', ma_boat: 'Boat', ma_shore_fishing: 'Fishing', mp_swell: 'swell', mp_wind: 'wind',
-    mp_rising: 'rising', mp_falling: 'falling', mp_stage_high: 'upper third', mp_stage_mid: 'mid-tide', mp_stage_low: 'lower third', mp_facing: 'facing {d}°',
-    mp_keep: 'Keep', mp_kept: 'Kept', mp_keep_help: 'Keep this beach on the Sea page, on every screen', mp_unkeep_help: 'Remove this beach from the Sea page',
-    mp_full: 'Six beaches at most: remove one to keep this one.', mp_keep_error: 'The star was not saved.', mp_open: 'Sea page', mp_close: 'Close',
-    mp_no_verdict: 'not rated', mp_near: 'near {n}', mp_place_note: 'A place of the coast, without a forecast.', pl_port: 'Port', pl_slipway: 'Slipway',
-    pl_anchorage: 'Anchorage', pl_dive: 'Dive site', pl_bathing: 'Bathing site', mp_loading: 'Loading the map…',
-    mp_no_gl: 'Map not available on this device', mp_error: 'The map did not load.',
-    mp_layers: 'Layers', mp_l_towns: 'Weather in towns', mp_towns_paused: 'Paused: the public server limits the reads of the hour.',
-    mp_moment: 'Time', mp_now: 'Now', mp_tomorrow: 'Tomorrow {h}', mp_town_now: 'Now · {t}', mp_today: 'Today',
-    mp_dry: 'dry', mp_humidity: 'humidity {n}&nbsp;%', mp_rain_mm: 'rain {v} mm',
-    mp_l_flow: 'Forecast wind (animated)', mp_l_wind: 'Measured wind', mp_flow_at: 'Forecast wind for {t}',
-    mp_flow_at_old: 'Forecast wind for {t} (the next one not read yet)', mp_flow_strong: '{s} and more',
-    mp_flow_loading: 'Loading the forecast wind…', mp_flow_failed: 'The forecast wind could not be loaded.',
-    mp_flow_off: 'The forecast wind is not available at the moment.', mp_wind_at: 'Wind measured at {t}',
-    mp_wind_loading: 'Loading the wind…', mp_wind_failed: 'The wind could not be loaded.',
-    mp_wind_empty: 'No wind measure in this area.', mp_wind_from: 'Wind {s} {d}', mp_wind_calm: 'Wind {s}, no direction',
-    mp_wind_gusts: 'Gusts {s}', mp_station_at: 'Station at {a} m · measured at {t}', mp_station_at_noalt: 'Station · measured at {t}',
-    mp_buoy_at: 'Offshore buoy · measured at {t}', mp_station: 'Météo-France station', mp_buoy_name: '{name} buoy',
-    mp_wind_note: 'Measured, not a forecast: the mean over 10 minutes; the beak shows where the wind goes.',
-    mp_l_radar: 'Rain radar', mp_radar_at: 'Rain radar · {t}', mp_radar_play: 'Play', mp_radar_pause: 'Pause',
-    mp_radar_slider: 'Radar image, from the oldest to the newest', mp_radar_legend: 'Rain intensity in millimetres per hour',
-    mp_radar_note: 'Measured by radar, not a forecast.', mp_radar_loading: 'Loading the rain radar…',
-    mp_radar_failed: 'The rain radar could not be loaded.', mp_radar_off: 'The rain radar is not available at the moment.',
-    mp_radar_none: 'No radar over this area: France, the Antilles, La Réunion and New Caledonia only.',
     station_n: 'Station {n}', mtn_now: 'now', mtn_from: 'from {t}', mtn_snow_down: 'Snow {w}, down to the base',
     mtn_snow_top: 'Snow {w} up high, rain at the base', mtn_rain: 'Rain {w}, up to the top', mtn_snow: 'Snow {w}', mtn_rain_only: 'Rain {w}',
     mtn_dry: 'Dry for 24&nbsp;h', mtn_fine: 'sunny {d}', iso0: 'Freezing level', iso_up: 'up to {v} {d}', iso_down: 'down to {v} {d}',
@@ -317,38 +178,27 @@ const TEXT = {
     mtn_24h: '24&nbsp;h · top and base', mtn_top: 'top', mtn_base: 'base', snow_word: 'snow', rain_word: 'rain',
     mtn_phase_note: 'Snow or rain estimated from the temperature of the hour.', mtn_days: '{n} days · top', mtn_days_legend: 'fresh snow · high / low · wind',
     mtn_days_legend_nosnow: 'high / low · wind',
-    snow_ground: 'Snow on the ground · base to top', snow_none_here: 'no snow', snow_measured: 'measured: {v}',
-    snow_day0: 'today', snow_day1: 'yesterday',
-    snow_note: 'Bars: Météo-France’s model for the {m} massif, flat ground ({d}).',
-    snow_note_between: 'Between two 300&nbsp;m levels, the depth is interpolated.',
-    snow_note_scale: 'A full bar = {s}, a dotted line per metre.',
-    snow_note_station: 'In blue: depth measured {w} by the {n} station.',
     mtn_old: 'The Vigie instance does not give the weather at a chosen altitude yet: the Mountain page waits for its update.',
     loading: 'Loading…', not_found: 'No Vigie entry is loaded in Home Assistant.',
     weather_off: 'The option “Weather of the place and dashboard card” of this entry is unticked.',
     error: 'The data of Vigie do not answer for now.',
     updated: 'Updated at {t}', feels: 'feels like {t}°', gusts: 'gusts', kmh: 'km/h',
     warning: '{level} warning', level_yellow: 'Yellow', level_orange: 'Orange', level_red: 'Red',
-    rain_in: 'Rain in {n}&nbsp;min', rain_now: 'Raining', rain_none: 'No rain in the next hour', rain_none_half: 'No rain in the next half hour',
+    rain_in: 'Rain in {n}&nbsp;min', rain_now: 'Raining', rain_none: 'No rain in the next hour',
     until: 'until {t}', from: 'from {t}',
     no_warning: 'No warning in force', warnings_unknown: 'Warnings unknown', dry: 'dry',
     data: 'Data', relayed: 'relayed by Vigie', warning_of: '{level} {p}',
-    gusts_abbr: 'gusts', updated_short: 'updated {t}', daylight: '{d} of daylight', moon_lit: 'moon {n}&nbsp;%', moon_waxing: 'waxing', moon_waning: 'waning',
-    air_k: 'air', clouds_k: 'clouds', freezing_k: 'freezing level', cloud_levels: ['H', 'M', 'L'], uv_words: ['low', 'moderate', 'high', 'very high', 'extreme'],
-    baro_words: ['stormy', 'rain', 'change', 'fair', 'very dry'], hum_words: ['dry', 'comfortable', 'humid', 'very humid'],
+    gusts_abbr: 'gusts', gust_peak: 'Gusts {v} around {t}', air: 'Air {w}', uv: 'UV {v}',
     aqi_word: ['good', 'fair', 'moderate', 'poor', 'very poor', 'extremely poor'],
-    snow_in: 'Snow in {n}&nbsp;min', snow_now: 'Snowing', rain_at: 'Rain {d}at {t}', snow_at: 'Snow {d}at {t}', amount_until: '{mm} until {d}{t}', int_light: 'light', int_moderate: 'moderate', int_heavy: 'heavy',
+    snow_in: 'Snow in {n}&nbsp;min', snow_now: 'Snowing', int_light: 'light', int_moderate: 'moderate', int_heavy: 'heavy',
     then: '{a}, then {b}', next_rain: 'Next rain {d}around {t}', dry_until: 'Dry until {d}{t}',
-    hours_by: '{h}&nbsp;h · every {n}&nbsp;h', hours_each: '{h}&nbsp;h · hour by hour', night: 'night', sun: 'sun',
-    days_title: '{n} days · high and low', days_title_short: '{n} days', sun_days: 'Sunshine · hours a day', sun_h: '{n} h', sun_min: '{n} min', today_short: 'Today',
+    hours_by: '24&nbsp;h · every {n}&nbsp;h', hours_each: '24&nbsp;h · hour by hour', night: 'night', sun: 'sun',
+    days_title: '{n} days · high and low', days_legend: 'rain · wind', days_legend_gusts: 'rain · wind / gusts',
+    days_legend_sun: 'sun · rain · wind', days_legend_sun_gusts: 'sun · rain · wind / gusts', sun_h: '{n} h', sun_min: '{n} min', today_short: 'Today',
     rain_until: 'Rain until {t}', noon: 'noon', dry_word: 'Dry', lull: 'Lull', light_kind: 'Light {k}',
-    in_hour: 'Within the hour · every {n}&nbsp;min', in_half_hour: 'Within the half hour · every {n}&nbsp;min', now_short: 'now', radar_piaf: 'PIAF radar',
-    radar_extended: 'radar extended by Vigie',
-    quarter_until: 'Until {t} · by quarter hour', in_all: '{mm} in all', gusts_unit: 'gusts km/h', peak_at: '{v} at {t}',
+    in_hour: 'Within the hour · every {n}&nbsp;min', now_short: 'now', radar_piaf: 'PIAF radar',
+    quarter_until: 'Until {t} · by quarter hour', gusts_unit: 'gusts km/h', peak_at: '{v} at {t}',
     h48: '{n}&nbsp;h · hour by hour', h48_legend: 'mm · chance of rain · wind', h48_legend_nop: 'mm · wind', chance: 'chance',
-    h48_legend_sky: 'sky · mm · wind', sky_rows: 'high · middle · low clouds', bolts_arome: 'AROME lightning',
-    storm_possible: 'Storm possible', storm_likely: 'Storm likely', storm_span: '{w} {d}from {a} to {b}', storm_until: '{w} until {d}{b}',
-    storm_peak: 'Strongest about {t} · {v} strikes / 100&nbsp;km²', storm_peak_now: 'Strongest now · {v} strikes / 100&nbsp;km²',
     hail: 'Hail', hail_none: 'no', hail_small_hail: 'small hail', hail_hail: 'hail',
     visibility: 'Visibility', vis_none: 'good', vis_reduced: 'reduced', vis_very_reduced: 'very reduced',
     chances: 'Chances per {h}&nbsp;h', chances_src: '{n} PE-AROME scenarios · end of the window', chances_src_plain: 'PE-AROME · end of the window',
@@ -373,19 +223,10 @@ const TEXT = {
     tide_note: 'Open-sea tide computed by Vigie, not for navigation; inside a bay the real tide can come an hour or more later.',
     milder: 'Milder than normal', cooler: 'Cooler than normal', near_normal: 'Close to normal',
     gust_near_record: 'Gusts close to the {month} record', gust_record: 'Gusts at the {month} record',
-    today_vs: 'Today, compared with {month}', station_at: 'station {km}&nbsp;km away',
-    gusts_kmh: 'Gusts, in km/h', measured_lbl: 'measured {v}', forecast_lbl: 'forecast {v}', record_lbl: 'record {v} ({y})',
+    today_vs: 'Today, compared with {month}', station_at: 'station {km}&nbsp;km away', maximum: 'Maximum', minimum: 'Minimum',
+    normal_lbl: 'normal {v}°', gusts_kmh: 'Gusts, in km/h', measured_lbl: 'measured {v}', forecast_lbl: 'forecast {v}', record_lbl: 'record {v} ({y})',
     forecast_src: 'forecast: {src}', measured_wind: 'Measured wind', ago: '{n}&nbsp;min ago', station: 'Station {n}',
     normal_foot: 'Data: Météo-France (climate sheets, observations) · comparison computed by Vigie',
-    st_yesterday: 'Yesterday', st_ago2: 'The day before yesterday', st_day_at: '{d} at {n}', st_rain: '{mm} of rain', st_dry: 'dry', st_wind: 'mean wind {v}&nbsp;km/h',
-    st_normal: 'Normal for {month}: {a}° / {b}°', st_doubtful: 'Measures under verification are not shown.',
-    normal_foot_since: 'Data: Météo-France (climate sheets, records since {y}, observations) · comparison computed by Vigie',
-    heat_record: 'Above the {month} heat record', cold_record: 'Below the {month} cold record',
-    mostly_night: 'Mostly at night: minimum {d}° {where}', mostly_day: 'Mostly by day: maximum {d}° {where}',
-    above_normal: 'above normal', below_normal: 'below normal', month_span: '{month} records and normals',
-    heat_record_lbl: 'heat record', cold_record_lbl: 'cold record', day_max_lbl: 'maximum of the day', day_min_lbl: 'minimum of the day',
-    normal_max_lbl: 'normal maximum', normal_min_lbl: 'normal minimum', rain_day: 'Rain of the day', forecast_word: 'forecast',
-    rain_month_normal: 'monthly normal {v}&nbsp;mm', record_on: 'record {v} · {d}',
     weather_title: 'Weather', home_entity: 'weather entity of the home, not Vigie',
     season: 'Seasonal', tomorrow: 'tomorrow', day_after: 'the day after',
     aval: 'Avalanches', aval_word: ['', 'low', 'moderate', 'considerable', 'high', 'very high'], aval_pill: 'Avalanches · danger {l} ({w})',
@@ -402,30 +243,6 @@ const TEXT = {
     pollen_note: 'Peak of the day in grains per m³ of air, a forecast of the European CAMS model, not a count.',
     species_alder: 'alder', species_birch: 'birch', species_grass: 'grass', species_mugwort: 'mugwort', species_olive: 'olive',
     species_ragweed: 'ragweed',
-    pollen_word: ['', 'very low', 'low', 'moderate', 'high', 'very high', 'extremely high'], today: 'today',
-    pollen_atmo_note: 'Atmo France index for the commune ({n}), over {d} days.',
-    soil: 'Soil', soil_note: 'Moisture of the soil over 10 days, compared with the years 1991-2020 (Météo-France, 8 km grid).',
-    soil_class: { extremely_dry: 'Extremely dry', very_dry: 'Very dry', moderately_dry: 'Moderately dry', normal: 'Around normal',
-      moderately_wet: 'Moderately wet', very_wet: 'Very wet', extremely_wet: 'Extremely wet' },
-    soil_dry: 'dry', soil_normal: 'normal', soil_wet: 'wet',
-    soil_back_dry: 'A soil this dry comes back {p} at this time of year.', soil_back_wet: 'A soil this wet comes back {p} at this time of year.',
-    soil_period: ['less than one year in 25', 'one year in 10 to 25', 'one year in 5 to 10'],
-    sarg: 'Sargassum', sarg_word: ['', 'very low', 'low', 'medium', 'high', 'very high'], sarg_pill: 'Sargassum · H2S {w}',
-    sarg_line: 'Gases of the stranded seaweed, mean of the 24 hours published {d} at noon.', sarg_sensor: '{h} sensor of {n} · {w}',
-    sarg_sensors: '{h} sensors of {n} · {w}', sarg_note: 'Measured by Madininair near the shore: a measure, not a forecast of strandings.',
-    sarg_title: 'Gases of the stranded sargassum', sarg_when: '{d}, noon', sarg_sub: 'H2S, mean of the 24 hours, a dot per Madininair sensor.',
-    sarg_view_note: 'A measure of the air near the shore, not a forecast of strandings.',
-    ecl: 'Eclipse', ecl_kind: { total: 'total', annular: 'annular', partial: 'partial' }, ecl_today: 'today', ecl_tomorrow: 'tomorrow',
-    ecl_pill: 'Eclipse {d} · {p}', ecl_pill_central: '{K} eclipse {d}', ecl_hidden: '{p} of the Sun hidden at {t}', ecl_span: 'from {a} to {b}',
-    ecl_sun_at: 'Sun at {a}°', ecl_sun_down: 'Sun set', ecl_here: '{K} eclipse here', ecl_here_hidden: '{p} of the Sun hidden',
-    ecl_total_for: '{d} of totality', ecl_annular_for: '{d} of ring', ecl_begin: 'Begins', ecl_max: 'Peak', ecl_end: 'Ends',
-    ecl_rise: 'The Sun rises eclipsed at {t}', ecl_set: 'The Sun sets eclipsed at {t}', ecl_rise_short: 'sunrise', ecl_set_short: 'sunset',
-    ecl_clouds: 'The clouds at the hour of the peak', ecl_hourly: 'Hourly forecast', ecl_cover: '{p} cloud cover',
-    ecl_ens: 'Forecast · {n} ECMWF scenarios', ecl_ens_later: 'Forecast · ECMWF scenarios', ecl_ens_clear: '{k}/{n} clear', ecl_from: 'from {d}',
-    ecl_past: 'Past years · {y}', ecl_past_clear: '{p} clear', ecl_clear: 'clear (≤ 25 %)', ecl_between: 'in between', ecl_cloudy: 'cloudy (≥ 75 %)',
-    ecl_later: 'The ensemble forecast will be added 14 days before the eclipse.',
-    ecl_uncertain: 'Several days ahead, the cloud forecast stays uncertain: the scenarios often disagree.',
-    ecl_safety: 'Never look at the Sun without eclipse glasses.', ecl_elsewhere: '{k} elsewhere along its path',
     fire: 'Forest fires', fire_word: ['', 'low', 'moderate', 'high', 'very high'], fire_pill: 'Forest fires · {w} danger',
     fire_note: 'Météo des forêts: a danger for the whole department, published from June to September.', dept: 'Department: {n}',
     dir_from: ['from the north', 'from the north-east', 'from the east', 'from the south-east', 'from the south', 'from the south-west', 'from the west', 'from the north-west'],
@@ -434,15 +251,11 @@ const TEXT = {
     wind_offshore: 'offshore', wind_cross_shore: 'cross-shore', baines: 'Rip currents', baines_now: 'Now', baines_until: 'until {t}',
     baines_tip: 'Strongest rip current from {a} to {b} (low water at {low})', water_quality: 'Water quality', water_quality_short: 'Quality',
     quality_excellent: 'Excellent', quality_good: 'Good', quality_sufficient: 'Sufficient', quality_poor: 'Poor', quality_unclassified: 'Unclassified',
-    quality_d: 'class over 4 years', quality_d_short: 'over 4 years', guard_k: 'Lifeguarded beach', guard_k_short: 'Lifeguards', guard_v: 'In season', guard_d: 'not every day', guard_d_short: 'some days', sunset_k: 'Sunset',
+    quality_d: 'class over 4 years', guard_k: 'Lifeguarded beach', guard_v: 'In season', guard_d: 'not every day', sunset_k: 'Sunset',
     sunrise_k: 'Sunrise', sunrise_d: 'sunrise {t}', sunset_d: 'sunset {t}', activities: 'Activities', next_24h: 'next 24&nbsp;h',
     best_from: 'best {a}–{b}', best_until: 'best until {b}', tide_24: 'Tide · 24&nbsp;h', tide_nav: 'not for navigation',
     next_hours: 'The next hours', every_3h: 'every 3&nbsp;h', row_waves: 'Waves <small>m</small>', row_period: 'Period <small>s</small>',
-    row_wind: 'Wind <small>km/h</small>', sea_at: 'The sea at {t}', part_swell1: 'Primary swell', part_swell2: 'Secondary swell',
-    part_wind: 'Wind sea', part_long: 'long, from offshore', part_medium: 'medium period', part_short: 'short period', part_chop: 'local chop', part_from: 'from {d}', part_dirs: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
-    part_none: 'next to nothing', wind_from: 'wind {d}', parts_note: 'Length of the lines = height; the wind sea follows the wind.',
-    hmax_note: 'Likely highest wave: {m} (about one wave in a thousand).', parts_note_short: 'Wind sea: along the wind · likely highest wave {m}',
-    parts_note_short_nomax: 'Wind sea: along the wind', bathing_source: 'French Ministry of Health (data.gouv.fr)',
+    row_wind: 'Wind <small>km/h</small>', bathing_source: 'French Ministry of Health (data.gouv.fr)',
   },
 };
 const PHENOMENON = {
@@ -514,7 +327,6 @@ const EDITOR_TEXT = {
     start_page: 'Page d’ouverture', idle: 'Écran qu’on ne touche pas', idle_return: 'Retour à la page d’ouverture après une minute', idle_cycle: 'Faire défiler les pages toutes les 20 secondes',
     idle_none: 'Rester sur la page choisie', beaches: 'Plages de la page Mer',
     beaches_help: 'Jusqu’à 6 spots à moins de 60 km, chacun dans un onglet de la page Mer ; sans plage cochée, la page Mer montre le spot ci-dessous.',
-    beaches_kept_help: 'Jusqu’à 6 plages, chacune dans un onglet de la page Mer : les spots à moins de 60 km, et ceux gardés d’une étoile sur la page Carte. La liste vaut pour tous les écrans de ce lieu et s’enregistre tout de suite ; sans plage, la page Mer montre le spot ci-dessous.',
     spot: 'Sans plage cochée : spot de la page Mer', spot_auto: 'Le plus proche (moins de 20 km)', spot_none: 'Aucun',
     weather_entity: 'Hors de France : entité météo de la maison', weather_entity_help: 'Pour l’accueil d’un lieu hors de France ; sans elle, l’accueil montre les alertes, les séismes et la marée.',
     icon_style: 'Style des icônes météo', icon_style_help: 'Les icônes de l’écran Meridien, en quatre styles ; leurs couleurs suivent le thème clair ou sombre.',
@@ -526,7 +338,6 @@ const EDITOR_TEXT = {
     start_page: 'Opening page', idle: 'Screen nobody touches', idle_return: 'Back to the opening page after a minute', idle_cycle: 'Go through the pages every 20 seconds',
     idle_none: 'Stay on the page chosen', beaches: 'Beaches of the Sea page',
     beaches_help: 'Up to 6 spots within 60 km, each in a tab of the Sea page; with no beach ticked, the Sea page shows the spot below.',
-    beaches_kept_help: 'Up to 6 beaches, each in a tab of the Sea page: the spots within 60 km, and those kept with a star on the Map page. The list is the same on every screen of this place and is saved at once; with no beach, the Sea page shows the spot below.',
     spot: 'With no beach ticked: spot of the Sea page', spot_auto: 'The nearest (within 20 km)', spot_none: 'None',
     weather_entity: 'Outside France: weather entity of the home', weather_entity_help: 'For the home page of a place outside France; without it the home page shows the warnings, the earthquakes and the tide.',
     icon_style: 'Style of the weather icons', icon_style_help: 'The icons of the Meridien screen, in four styles; their colours follow the light or dark theme.',
@@ -554,14 +365,6 @@ function tempColour(P, t) {
   return P.ramp[4];
 }
 const rainColour = (P, mmh) => (mmh >= 3 ? P.pluieForte : mmh >= 1 ? P.pluie : P.pluieFaible);
-// The rain of the columns of the home page (sketch C of 2026-12-01), in the colours of the radar of the Vigie website: its classes
-// in mm/h, each from its lower bound (`RAIN_LEGEND` of app/collectors/meteofrance_rain_field.py; its last one, 64 mm/h, is in
-// "32+" here), the same in both themes.
-const RAIN_SCALE = [[0.1, '#a6cee3'], [0.5, '#60a5fa'], [1, '#2563eb'], [2, '#22c55e'], [4, '#facc15'], [8, '#f97316'], [16, '#dc2626'], [32, '#a21caf']];
-const radarColour = (r) => RAIN_SCALE.reduce((col, [m, k]) => (r >= m ? k : col), null);
-// The height of a column of rain, logarithmic: from 0.5 mm/h each class (they double) one notch higher, 32 mm/h and more the
-// whole zone; under 0.1 mm/h (no colour on the radar) nothing, 3 px at least.
-const rainHeight = (r, full) => (r >= 0.1 ? Math.max(3, clamp(Math.log2(r / 0.05) / Math.log2(32 / 0.05), 0, 1) * full) : 0);
 // Monotone curve (Fritsch-Carlson): never a bump that is not in the data between two points.
 function smooth(p) {
   const n = p.length, dx = [], m = [], t = new Array(n).fill(0);
@@ -579,17 +382,15 @@ function smooth(p) {
   for (let i = 0; i < n - 1; i++) { const h = dx[i] / 3; d += ` C${r1(p[i].x + h)} ${r1(p[i].y + t[i] * h)} ${r1(p[i + 1].x - h)} ${r1(p[i + 1].y - t[i + 1] * h)} ${r1(p[i + 1].x)} ${r1(p[i + 1].y)}`; }
   return d;
 }
-// The height of the sun at a place and a time, in degrees (the almanac's short formulas: about 0.1°).
-function sunElevation(lat, lon, ts) {
+// Is the sun up at a place (refraction and the sun's radius: -0.833°)? Enough to draw a moon instead of a sun.
+function sunUp(lat, lon, ts) {
   const d = ts / 86400 - 10957.5;
   const g = rad(357.529 + 0.98560028 * d), q = 280.459 + 0.98564736 * d;
   const L = rad(q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)), e = rad(23.439 - 0.00000036 * d);
   const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
   const gmst = (18.697374558 + 24.06570982441908 * d) % 24, ha = rad(gmst * 15 + lon) - ra;
-  return Math.asin(Math.sin(rad(lat)) * Math.sin(dec) + Math.cos(rad(lat)) * Math.cos(dec) * Math.cos(ha)) / rad(1);
+  return Math.asin(Math.sin(rad(lat)) * Math.sin(dec) + Math.cos(rad(lat)) * Math.cos(dec) * Math.cos(ha)) > rad(-0.833);
 }
-// Is the sun up at a place (refraction and the sun's radius: -0.833°)? Enough to draw a moon instead of a sun.
-const sunUp = (lat, lon, ts) => sunElevation(lat, lon, ts) > -0.833;
 
 // ---------------------------------------------------------------------------------------------------------- weather icons
 // <icons: drawn by scripts/card_icons.py, edit the script and run it, never this block by hand>
@@ -751,7 +552,6 @@ const GLYPHS = {
   horloge: '<circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 15.5,14"/>',
   jauge: '<path d="M4 17 a8 8 0 1 1 16 0"/><line x1="12" y1="17" x2="16" y2="10"/>',
   accueil: '<path d="M3 11 L12 3 L21 11"/><path d="M5 10 V20 H19 V10"/>',
-  lieu: '<path d="M3 11 L12 3 L21 11"/><path d="M5 10 V20 H19 V10"/><path d="M8.5 16 c1.2 -1.3 2.3 -1.3 3.5 0 s2.3 1.3 3.5 0"/>',
   goutte: '<path d="M12 3 C12 3 5 11 5 15 a7 7 0 0 0 14 0 C19 11 12 3 12 3 Z"/>',
   ok: '<circle cx="12" cy="12" r="9"/><polyline points="8,12.5 11,15.5 16,9"/>',
   info: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.8" r="0.6"/>',
@@ -766,21 +566,15 @@ const GLYPHS = {
   secheresse: '<path d="M12 3 C12 3 5 11 5 15 a7 7 0 0 0 14 0 C19 11 12 3 12 3 Z"/><line x1="4" y1="4" x2="20" y2="20"/>',
   fleur: '<circle cx="12" cy="7" r="3"/><circle cx="17" cy="12" r="3"/><circle cx="12" cy="17" r="3"/><circle cx="7" cy="12" r="3"/><circle cx="12" cy="12" r="1.4"/>',
   brume: '<line x1="4" y1="9" x2="20" y2="9"/><line x1="3" y1="13" x2="21" y2="13"/><line x1="5" y1="17" x2="19" y2="17"/>',
-  carte: '<path d="M3 6.5 L9 4 L15 6.5 L21 4 V17.5 L15 20 L9 17.5 L3 20 Z"/><line x1="9" y1="4" x2="9" y2="17.5"/><line x1="15" y1="6.5" x2="15" y2="20"/>',
-  croix: '<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>',
-  calques: '<path d="M12 3 L21 8 L12 13 L3 8 Z"/><path d="M3 12.5 L12 17.5 L21 12.5"/><path d="M3 16.5 L12 21.5 L21 16.5"/>',
-  coche: '<polyline points="5,12.5 10,17 19,7"/>',
-  // The Sun's ring and the Moon over it, a disc drawn as a thick stroke (the glyphs have only the stroke's colour).
-  eclipse: '<circle cx="11" cy="13" r="8"/><circle cx="15" cy="9.5" r="3.25" stroke-width="6.5"/>',
 };
 const glyph = (name, s, c, sw = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="flex:none" aria-hidden="true">${GLYPHS[name] || ''}</svg>`;
 // Wind arrow: it points where the wind GOES.
 const arrow = (s, fromDeg, c) => `<svg width="${s}" height="${s}" viewBox="-1.1 -1.1 2.2 2.2" style="flex:none" aria-hidden="true"><g transform="rotate(${(fromDeg + 180) % 360})"><path d="M0 -1 L0.62 0.85 L0 0.42 L-0.62 0.85 Z" fill="${c}"/></g></svg>`;
 const ACTIVITY_GLYPH = { surf: 'planche', kite: 'cerfVolant', boat: 'voilier', shore_fishing: 'seau' };
-const PAGE_GLYPH = { home: 'accueil', details: 'horloge', alerts: 'danger', place: 'lieu', sea: 'vagues', map: 'carte', mountain: 'montagne', normal: 'jauge' };
+const PAGE_GLYPH = { home: 'accueil', details: 'horloge', alerts: 'danger', sea: 'vagues', mountain: 'montagne', normal: 'jauge' };
 
 // The providers named in the credits the data give, in the order of the list: the pages say who the values are from.
-const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques', 'Madininair', 'NASA'];
+const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD'];
 function providers(...credits) {
   const text = credits.filter((c) => typeof c === 'string').join(' ');
   return PROVIDERS.filter((p) => text.includes(p));
@@ -918,9 +712,6 @@ function currentHours(c) {
 // the Details page both read it, so that they never say two different things about the hour.
 // The steps start at `rain_nowcast.start_utc`: a step already over is skipped (with Open-Meteo the first one always is) and the
 // minutes count from now. An answer without it (an older API) counts from its first step.
-// Whether the nowcast covers only the next half hour (`horizon_minutes` 30: Météo-France's radar extended by Vigie in
-// Martinique and Guadeloupe), which says nothing of the rain after it; an older API without the field covers the hour.
-const halfHour = (rn) => num(rn?.horizon_minutes) && rn.horizon_minutes < 60;
 function nowcastFirst(c) {
   const rn = c.point?.rain_nowcast;
   const rates = Array.isArray(rn?.rate_5m_mm_h) && rn.rate_5m_mm_h.length && rn.rate_5m_mm_h.every(num) ? rn.rate_5m_mm_h : null;
@@ -977,13 +768,6 @@ const avalancheTone = (l) => (l <= 1 ? 'vert' : l === 2 ? 'jaune' : l === 3 ? 'o
 const fireTone = (l) => (l <= 1 ? 'vert' : l === 2 ? 'jaune' : l === 3 ? 'orange' : 'rouge');
 const TONE_RANK = { neutre: 0, vert: 0, jaune: 1, orange: 2, rouge: 3 };
 const POLLEN_SPECIES = ['alder', 'birch', 'grass', 'mugwort', 'olive', 'ragweed'];
-// The official index of Atmo France (metropolitan France and Corsica, ADR 0058 of the API): six levels, the colours of the site.
-const pollenTone = (l) => (l <= 2 ? 'vert' : l === 3 ? 'jaune' : l === 4 ? 'orange' : 'rouge');
-// Météo-France's seven classes of the standardized soil index, driest first: the colour, and the return period of the class.
-const SOIL = [
-  ['extremely_dry', 'rouge', 0], ['very_dry', 'orange', 1], ['moderately_dry', 'jaune', 2], ['normal', 'neutre', -1],
-  ['moderately_wet', 'pluieFaible', 2], ['very_wet', 'pluie', 1], ['extremely_wet', 'pluieForte', 0],
-];
 const AVALANCHE_ISSUER = { meteofrance_bra: 'Météo-France', slf_avalanche: 'SLF', euregio_avalanche: 'Avalanche.report' };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const httpUrl = (u) => typeof u === 'string' && /^https?:\/\//.test(u);
@@ -999,18 +783,6 @@ const dateWord = (c, iso) => {
   return Number.isFinite(v) ? new Intl.DateTimeFormat(c.lang, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(v)) : '';
 };
 
-// The index of Atmo France from today: its days, the highest, and the taxa of that day above "very low", the highest first.
-function pollenOfficial(c) {
-  const pi = c.data?.pollen_index;
-  if (!pi || pi.status !== 'available' || !Array.isArray(pi.days)) return null;
-  const today = c.dayKey(c.now);
-  const days = pi.days.filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.level) && d.level >= 1 && d.level <= 6).slice(0, 3);
-  if (!days.length) return null;
-  const top = days.reduce((a, d) => (d.level > a.level ? d : a), days[0]);
-  const taxa = Object.entries(top.taxa || {}).filter(([s, v]) => POLLEN_SPECIES.includes(s) && num(v?.level) && v.level >= 2 && v.level <= 6)
-    .sort((a, b) => b[1].level - a[1].level);
-  return { pi, days, top, taxa };
-}
 // The species whose peak reaches the threshold over the days from today, the highest first.
 function pollenPeaks(c, p) {
   const today = c.dayKey(c.now);
@@ -1021,193 +793,6 @@ function pollenPeaks(c, p) {
     if (peak >= SEASON.pollenFrom) out.push({ s, peak });
   }
   return { days: days.slice(0, 4), peaks: out.sort((a, b) => b.peak - a.peak) };
-}
-
-// The gases of the stranded sargassum (API ADR 0060, Madininair, Martinique): the bulletin of the day before noon there, its sites
-// grouped by commune (the distance is the commune centre's), the highest H2S level of each commune and its site that measured the
-// most. Madininair's five levels: 1-2 green, 3 yellow, 4 orange, 5 red.
-const SARG_NEAR_KM = 10;  // the communes said in the season: within this distance of the place
-const SARG_FROM = 3;      // and only from "medium"
-const sargTone = (l) => (l <= 2 ? 'vert' : l === 3 ? 'jaune' : l === 4 ? 'orange' : 'rouge');
-const sargColour = (c, l) => (l === 1 ? alpha(c.P.vert, 0.55) : c.P[sargTone(l)]);
-const sargLevel = (g) => (num(g?.level) && g.level >= 1 && g.level <= 5 ? g.level : null);
-function sargPpm(c, g) {
-  if (typeof g?.shown === 'string' && g.shown.startsWith('<') && Number.isFinite(Number(g.shown.slice(1)))) return `&lt;&nbsp;${c.fmt(Number(g.shown.slice(1)), 2)}`;
-  return num(g?.ppm) ? c.fmt(g.ppm, g.ppm < 1 ? 2 : 1) : '';
-}
-const sargPlace = (s) => esc(String(s.name).split(' - ')[0]);
-function sargassum(c) {
-  const g = c.data?.sargassum_gases;
-  if (!g || g.status !== 'available' || !Array.isArray(g.sites) || !g.sites.length) return null;
-  const byCommune = new Map();
-  for (const s of g.sites) {
-    if (!s || typeof s.name !== 'string') continue;
-    const k = s.commune?.code || s.commune?.name || s.name;
-    if (!byCommune.has(k)) byCommune.set(k, { name: s.commune?.name || '', km: num(s.commune?.distance_km) ? s.commune.distance_km : null, sites: [] });
-    byCommune.get(k).sites.push(s);
-  }
-  const communes = [...byCommune.values()].map((x) => {
-    const levels = x.sites.map((s) => sargLevel(s.h2s)).filter(num);
-    const peak = x.sites.reduce((a, s) => (num(s.h2s?.ppm) && (!a || s.h2s.ppm > a.h2s.ppm) ? s : a), null);
-    return { ...x, top: levels.length ? Math.max(...levels) : null, peak };
-  }).sort((a, b) => (a.km ?? 999) - (b.km ?? 999));
-  const near = communes.filter((x) => x.km !== null && x.km <= SARG_NEAR_KM);
-  const nearTop = Math.max(0, ...near.map((x) => x.top || 0));
-  const when = Date.parse(`${g.date}T12:00:00-04:00`);
-  const day = Number.isFinite(when) ? new Intl.DateTimeFormat(c.lang, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Martinique' }).format(new Date(when)) : '';
-  return { g, communes, near, nearTop, day };
-}
-// Madininair's scale of five, the level of the place full.
-function sargScale(c, level, w) {
-  const gap = 4, n = 5, cw = (w - gap * (n - 1)) / n, h = 10, words = c.t('sarg_word');
-  let s = `<svg width="${w}" height="${h + 16}" viewBox="0 0 ${w} ${h + 16}" style="display:block;margin-top:6px" aria-hidden="true">`;
-  for (let i = 1; i <= n; i++) s += `<rect x="${r1((i - 1) * (cw + gap))}" y="1" width="${r1(cw)}" height="${h}" rx="${h / 2}" fill="${sargColour(c, i)}" opacity="${i === level ? 1 : 0.22}"/>`;
-  const label = (x, a, t) => `<text x="${r1(x)}" y="${h + 14}" font-size="11" font-weight="700" fill="${c.P.t3}" text-anchor="${a}">${t}</text>`;
-  return s + label(0, 'start', words[1]) + label(w / 2, 'middle', words[3]) + label(w, 'end', words[5]) + '</svg>';
-}
-const sargDot = (c, l) => `<i style="display:inline-block;width:10px;height:10px;border-radius:5px;flex:none;background:${num(l) ? sargColour(c, l) : c.P.creux}"></i>`;
-// The line of the season (sketch A): from "medium" in a commune within 10 km, the nearest communes and their sensors.
-function sargassumItem(c) {
-  const d = sargassum(c);
-  if (!d || d.nearTop < SARG_FROM) return null;
-  const words = c.t('sarg_word'), w = words[d.nearTop];
-  const rows = d.near.slice(0, 4).map((x) => {
-    const hit = x.sites.filter((s) => (sargLevel(s.h2s) || 0) >= SARG_FROM).length;
-    return {
-      tone: x.top >= SARG_FROM ? sargTone(x.top) : 'vert', a: esc(x.name),
-      b: x.top >= SARG_FROM ? c.t(hit > 1 ? 'sarg_sensors' : 'sarg_sensor', { h: hit, n: x.sites.length, w: words[x.top] }) : (num(x.top) ? words[x.top] : ''),
-      c: x.peak && sargPpm(c, x.peak.h2s) ? `${sargPpm(c, x.peak.h2s)}&nbsp;ppm` : '',
-    };
-  });
-  return {
-    id: 'sargassum', tone: sargTone(d.nearTop), glyph: 'vagues', name: c.t('sarg'), word: `H2S ${w}`, pill: c.t('sarg_pill', { w }),
-    det: d.near[0] ? esc(d.near[0].name) : '', sarg: d.nearTop, lines: [d.day ? c.t('sarg_line', { d: d.day }) : ''], rows,
-    note: c.t('sarg_note'), attribution: d.g.attribution,
-  };
-}
-
-// ---------------------------------------------------------------------------------------------------------------- the eclipse
-// The next solar eclipse seen from the place (API ADR 0061; sketches A and C chosen on 2026-11-29), read by the integration every
-// 3 hours (`eclipse`: NASA's eclipse, what the place sees of it, the frame of its maximum, the clouds). A: a line of the season
-// the month before. C: an "Eclipse" view of the Place page until it is over, the Sun drawn at the maximum. The clouds of the
-// maximum as the website says them (vigie-web's EclipseClouds): a bar for the same hours of the ten past years, one for the 51
-// scenarios of the ECMWF ensemble (within about 14 days, dashed before), clear (25 % or less), in between, cloudy (75 % or
-// more); within 48 hours the hourly forecast's cover too. No single "chance" is made up.
-const ECLIPSE_SEASON_S = 30 * 86400;   // the line of the season: the month before
-const ECLIPSE_ENSEMBLE_S = 14 * 86400; // how far the ensemble forecast reaches
-const eclOdds = (o) => (o && num(o.clear_share) && num(o.cloudy_share) && num(o.samples) && o.samples > 0 ? o : null);
-function eclipse(c) {
-  const e = c.data?.eclipse, h = e?.here;
-  if (!e || !h || h.visible !== true || !num(e.greatest_utc) || typeof e.id !== 'string') return null;
-  const end = num(e.end_utc) ? e.end_utc : e.greatest_utc + 3 * 3600;
-  if (end <= c.now) return null;
-  const contacts = (Array.isArray(h.contacts) ? h.contacts : []).filter((x) => x && num(x.time_utc));
-  const at = (n) => contacts.find((x) => x.name === n) || null;
-  const max = at('maximum'), kind = ['total', 'annular', 'partial'].includes(h.kind) ? h.kind : 'partial';
-  return { e, h, kind, max, peak: max ? max.time_utc : e.greatest_utc, begin: at('partial_begin'), finish: at('partial_end'),
-    past: eclOdds(h.clouds_past_years), ens: eclOdds(h.clouds_ensemble), cover: num(h.clouds?.cloud_cover_pct) ? h.clouds.cloud_cover_pct : null };
-}
-const eclPct = (c, share) => `${c.fmt(share * 100)}&nbsp;%`;
-// The clocks of the place on the day of the eclipse, months away (summer time may have started or ended since): the offset the
-// integration gives (`utc_offset_s`, from Home Assistant's time zone when it is the place's); without it, UTC, said.
-const eclOffset = (x) => (num(x.e.utc_offset_s) ? x.e.utc_offset_s : 0);
-const eclDate = (x, ts) => new Date((ts + eclOffset(x)) * 1000); // read with the getUTC* methods
-function eclHm(c, x, ts) {
-  const d = eclDate(x, ts), h = d.getUTCHours(), m = d.getUTCMinutes();
-  const s = c.lang === 'fr' ? (m ? `${h}&nbsp;h&nbsp;${pad2(m)}` : `${h}&nbsp;h`) : `${pad2(h)}:${pad2(m)}`;
-  return num(x.e.utc_offset_s) ? s : `${s}&nbsp;UTC`;
-}
-// "aujourd'hui", "demain", else "lundi 2 août" (with the year when asked, or when it is not this year's).
-function eclDay(c, x, ts, year = false) {
-  const key = (v) => eclDate(x, v).toISOString().slice(0, 10);
-  const d = Math.round((Date.parse(`${key(ts)}T00:00:00Z`) - Date.parse(`${key(c.now)}T00:00:00Z`)) / 86400000);
-  if (d === 0) return c.t('ecl_today');
-  if (d === 1) return c.t('ecl_tomorrow');
-  const other = eclDate(x, ts).getUTCFullYear() !== eclDate(x, c.now).getUTCFullYear();
-  return new Intl.DateTimeFormat(c.lang, { weekday: 'long', day: 'numeric', month: 'long', ...(year || other ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(eclDate(x, ts));
-}
-const eclDuration = (s) => (s >= 60 ? `${Math.floor(s / 60)}&nbsp;min&nbsp;${pad2(Math.round(s % 60))}&nbsp;s` : `${Math.round(s)}&nbsp;s`);
-// What the place sees, in one line: the share hidden at the maximum and when, from when to when, the Sun's height then.
-function eclLine(c, x) {
-  const h = x.h, parts = [];
-  if (num(h.obscuration)) parts.push(`<b style="color:${c.P.texte}">${c.t('ecl_hidden', { p: eclPct(c, h.obscuration), t: eclHm(c, x, x.peak) })}</b>`);
-  if (x.begin && x.finish) parts.push(c.t('ecl_span', { a: eclHm(c, x, x.begin.time_utc), b: eclHm(c, x, x.finish.time_utc) }));
-  if (x.max?.sun_up && num(x.max.sun_altitude_deg)) parts.push(c.t('ecl_sun_at', { a: c.fmt(x.max.sun_altitude_deg) }));
-  return parts.join(' · ');
-}
-function eclBar(c, o) {
-  const P = c.P, clear = clamp(o.clear_share, 0, 1), cloudy = clamp(o.cloudy_share, 0, 1 - clear), between = 1 - clear - cloudy;
-  const part = (share, col) => (share > 0 ? `<span style="width:${r1(share * 100)}%;background:${col}"></span>` : '');
-  return `<div class="ebar">${part(clear, P.cielDegage)}${part(between, P.cielEntre)}${part(cloudy, P.cielCouvert)}</div>`;
-}
-const eclRow = (left, right, inner) => `<div class="erow"><div class="lig" style="font-size:13px;margin:0"><span class="t2">${left}</span><b style="margin-left:auto;white-space:nowrap">${right}</b></div>${inner}</div>`;
-// The clouds of the maximum (sketch B of the website): the past years, the ensemble (dashed until it reaches the eclipse), the hour.
-function eclClouds(c, x) {
-  const P = c.P, rows = [];
-  if (x.cover !== null) rows.push(eclRow(c.t('ecl_hourly'), c.t('ecl_cover', { p: `${c.fmt(x.cover)}&nbsp;%` }), ''));
-  if (x.past) rows.push(eclRow(c.t('ecl_past', { y: esc(x.past.years || '') }), c.t('ecl_past_clear', { p: eclPct(c, x.past.clear_share) }), eclBar(c, x.past)));
-  const later = !x.ens && x.peak - c.now > ECLIPSE_ENSEMBLE_S;
-  if (x.ens) {
-    const n = x.ens.samples;
-    rows.push(eclRow(c.t('ecl_ens', { n }), c.t('ecl_ens_clear', { k: Math.round(x.ens.clear_share * n), n }), eclBar(c, x.ens)));
-  } else if (later) {
-    const from = new Intl.DateTimeFormat(c.lang, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(eclDate(x, x.peak - ECLIPSE_ENSEMBLE_S));
-    rows.push(eclRow(c.t('ecl_ens_later'), `<span class="t3" style="font-weight:500">${c.t('ecl_from', { d: from })}</span>`, `<div class="ebar" style="border:1px dashed ${P.t4};box-sizing:border-box"></div>`));
-  }
-  if (!rows.length) return '';
-  const key = (col, w) => `<span><i style="background:${col}"></i>${c.t(w)}</span>`;
-  const legend = x.past || x.ens ? `<div class="eleg">${key(P.cielDegage, 'ecl_clear')}${key(P.cielEntre, 'ecl_between')}${key(P.cielCouvert, 'ecl_cloudy')}</div>` : '';
-  const note = later ? c.t('ecl_later') : x.ens && x.cover === null ? c.t('ecl_uncertain') : '';
-  return `<div class="eclouds"><div class="st"><b>${c.t('ecl_clouds')}</b></div>${rows.join('')}${legend}${note ? `<div class="note">${note}</div>` : ''}</div>`;
-}
-// The line of the season (sketch A): the month before, neutral (an eclipse is not a danger).
-function eclipseItem(c) {
-  const x = eclipse(c);
-  if (!x || x.peak - c.now > ECLIPSE_SEASON_S) return null;
-  const k = c.t('ecl_kind')[x.kind], day = eclDay(c, x, x.peak);
-  const pill = x.kind === 'partial' && num(x.h.obscuration) ? c.t('ecl_pill', { d: day, p: eclPct(c, x.h.obscuration) }) : c.t('ecl_pill_central', { k, K: cap(k), d: day });
-  const det = x.cover !== null ? c.t('ecl_cover', { p: `${c.fmt(x.cover)}&nbsp;%` })
-    : x.ens ? c.t('ecl_ens_clear', { k: Math.round(x.ens.clear_share * x.ens.samples), n: x.ens.samples })
-      : x.past ? c.t('ecl_past_clear', { p: eclPct(c, x.past.clear_share) }) : '';
-  return {
-    id: 'eclipse', tone: 'neutre', glyph: 'eclipse', name: c.t('ecl'), word: day, pill, det, lines: [eclLine(c, x)], ecl: x,
-    note: c.t('ecl_safety'), attribution: x.e.attribution,
-  };
-}
-// The Sun at the maximum as the place sees it (the frame of the API: the Sun's radius 1, east to the left, north up, turned so
-// that the zenith is up), the Moon in the colour of the card.
-function eclDisc(c, x, size) {
-  const f = x.h.frame_max, P = c.P, m = size / 2, r = m / 1.12;
-  if (!f || !num(f.moon_east) || !num(f.moon_north) || !num(f.moon_radius)) return '';
-  const id = `es${String(x.e.id).replace(/\D/g, '')}`, turn = num(f.zenith_angle_deg) ? -f.zenith_angle_deg : 0;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="flex:none" aria-hidden="true"><defs><clipPath id="${id}"><circle cx="${m}" cy="${m}" r="${r1(r)}"/></clipPath></defs>` +
-    `<g transform="rotate(${r1(turn)} ${m} ${m})"><circle cx="${m}" cy="${m}" r="${r1(r)}" fill="${P.icon.soleil}"/>` +
-    `<circle cx="${r1(m - f.moon_east * r)}" cy="${r1(m - f.moon_north * r)}" r="${r1(f.moon_radius * r)}" fill="${P.sur}" clip-path="url(#${id})"/></g></svg>`;
-}
-// The Eclipse view of the Place page (sketch C): the Sun at the maximum, the day, what the place sees, the three times, the clouds.
-function eclipseView(c, chips) {
-  const x = eclipse(c);
-  if (!x) return '';
-  const P = c.P, h = x.h, k = c.t('ecl_kind')[x.kind], K = cap(k), disc = eclDisc(c, x, c.W < 340 ? 84 : 104);
-  let sub = '';
-  if (x.kind === 'total' && num(h.central_duration_s)) sub = c.t('ecl_total_for', { d: eclDuration(h.central_duration_s) });
-  else if (x.kind === 'annular' && num(h.central_duration_s)) sub = c.t('ecl_annular_for', { d: eclDuration(h.central_duration_s) });
-  else if (num(h.obscuration)) sub = c.t('ecl_here_hidden', { p: `<b style="color:${P.texte}">${eclPct(c, h.obscuration)}</b>` });
-  const other = c.t('ecl_kind')[x.e.kind];
-  const wider = x.kind === 'partial' && x.e.kind !== 'partial' && other ? c.t('ecl_elsewhere', { k: cap(other) }) : '';
-  const head = `<div class="ehead">${disc}<div class="eh-t"><b>${cap(eclDay(c, x, x.peak, true))}</b>` +
-    `<span class="t2">${c.t('ecl_here', { k, K })}${sub ? ` · ${sub}` : ''}</span>${wider ? `<span class="t3" style="font-size:12px">${wider}</span>` : ''}</div></div>`;
-  const rise = num(h.sunrise_utc) ? { t: h.sunrise_utc, w: 'ecl_rise_short' } : null, set = num(h.sunset_utc) ? { t: h.sunset_utc, w: 'ecl_set_short' } : null;
-  const col = (label, ct, edge, main) => {
-    const time = ct ? eclHm(c, x, ct.time_utc) : edge ? eclHm(c, x, edge.t) : '–';
-    const below = ct ? (ct.sun_up && num(ct.sun_altitude_deg) ? c.t('ecl_sun_at', { a: c.fmt(ct.sun_altitude_deg) }) : c.t('ecl_sun_down')) : edge ? c.t(edge.w) : '';
-    return `<div class="ecol"><span class="k">${c.t(label)}</span><b style="font-size:${main ? 20 : 17}px">${time}</b><span class="t3">${below}</span></div>`;
-  };
-  const times = `<div class="ecols">${col('ecl_begin', x.begin, x.begin ? null : rise)}${col('ecl_max', x.max, null, true)}${col('ecl_end', x.finish, x.finish ? null : set)}</div>`;
-  const edges = [rise && !x.begin ? c.t('ecl_rise', { t: eclHm(c, x, rise.t) }) : '', set && !x.finish ? c.t('ecl_set', { t: eclHm(c, x, set.t) }) : ''].filter(Boolean)
-    .map((l) => `<div class="t2" style="font-size:13px">${l}</div>`).join('');
-  return `<div class="pile" style="gap:12px">${chips}${head}${times}${edges}${eclClouds(c, x)}<div class="eprudence">${c.t('ecl_safety')}</div></div>` +
-    foot(c, providers(x.e.attribution));
 }
 
 // The lines worth saying, the strongest first. Nothing is shown from an answer that is not there or not in season.
@@ -1241,30 +826,14 @@ function seasonItems(c) {
       link: ['https://vigieau.gouv.fr', c.t('drought_link')],
     });
   }
-  const atmo = pollenOfficial(c);
-  if (atmo && atmo.top.level >= 2) {
-    const w = c.t('pollen_word')[atmo.top.level], lead = atmo.taxa[0] ? c.t(`species_${atmo.taxa[0][0]}`) : '';
-    out.push({
-      id: 'pollen', tone: pollenTone(atmo.top.level), glyph: 'fleur', name: c.t('pollen'), word: cap(w), pill: c.t('pollen_pill', { s: w }),
-      det: lead, atmo, note: c.t('pollen_atmo_note', { n: esc(atmo.pi.commune?.name || ''), d: atmo.days.length }), attribution: atmo.pi.attribution,
-    });
-  }
   const pollens = pt.air_quality?.pollens;
-  const pol = atmo ? { peaks: [] } : pollenPeaks(c, pollens); // where Atmo answers, its index says it, not CAMS
+  const pol = pollenPeaks(c, pollens);
   if (pol.peaks.length) {
     const top = pol.peaks[0], name = c.t(`species_${top.s}`);
     out.push({
       id: 'pollen', tone: 'neutre', glyph: 'fleur', name: c.t('pollen'), word: cap(name), pill: c.t('pollen_pill', { s: name }),
       det: c.t('pollen_det', { p: c.fmt(top.peak, 1) }), pollen: { peaks: pol.peaks.slice(0, 3), days: pol.days }, note: c.t('pollen_note'),
       attribution: pollens.attribution,
-    });
-  }
-  const sm = c.data?.soil_moisture, k = SOIL.find((x) => x[0] === sm?.sswi_class);
-  if (sm && sm.status === 'available' && k && k[0] !== 'normal') {
-    out.push({
-      id: 'soil', tone: ['rouge', 'orange', 'jaune'].includes(k[1]) ? k[1] : 'neutre', glyph: 'secheresse', name: c.t('soil'),
-      word: c.t('soil_class')[k[0]], pill: `${c.t('soil')} · ${c.t('soil_class')[k[0]].toLowerCase()}`, det: '', soil: k,
-      note: c.t('soil_note'), attribution: sm.attribution,
     });
   }
   const ff = c.data?.forest_fire;
@@ -1282,10 +851,6 @@ function seasonItems(c) {
       });
     }
   }
-  const sarg = sargassumItem(c);
-  if (sarg) out.push(sarg);
-  const ecl = eclipseItem(c);
-  if (ecl) out.push(ecl);
   return out.sort((a, b) => TONE_RANK[b.tone] - TONE_RANK[a.tone]);
 }
 
@@ -1328,32 +893,6 @@ function pollenDays(c, p, w) {
   });
   return s + '</svg>';
 }
-// Six boxes of the index, the level of the day full; then the level of each day and the taxa of the highest.
-function pollenScale(c, level, w) {
-  const gap = 4, n = 6, cw = (w - gap * (n - 1)) / n, h = 10;
-  let s = `<svg width="${w}" height="${h + 2}" viewBox="0 0 ${w} ${h + 2}" style="margin-top:6px" aria-hidden="true">`;
-  for (let i = 1; i <= n; i++) s += `<rect x="${r1((i - 1) * (cw + gap))}" y="1" width="${r1(cw)}" height="${h}" rx="${h / 2}" fill="${c.P[pollenTone(i)]}" opacity="${i === level ? 1 : 0.22}"/>`;
-  return s + '</svg>';
-}
-function pollenAtmo(c, o, w) {
-  let s = pollenScale(c, o.top.level, Math.min(w, 300)) + `<div class="chips" style="margin-top:8px">` + o.days.map((d) => {
-    const col = c.P[pollenTone(d.level)], when = dayWord(c, Date.parse(`${d.date}T12:00:00Z`) / 1000 - c.offset, false) || c.t('today');
-    return `<span class="chip" style="font-size:13px;border-color:${alpha(col, 0.65)};background:${alpha(col, 0.16)}">${cap(when)}${c.lang === 'fr' ? '&nbsp;: ' : ': '}<b>${c.t('pollen_word')[d.level]}</b></span>`;
-  }).join('') + `</div>`;
-  if (o.taxa.length) s += `<div class="t2" style="font-size:13px;margin-top:6px">${cap(o.taxa.slice(0, 3).map(([k, v]) => `${c.t(`species_${k}`)} ${c.t('pollen_word')[v.level]}`).join(', '))}</div>`;
-  return s;
-}
-// Météo-France's seven classes, the class of the day full, dry on the left; then how often a soil like this comes back.
-function soilScale(c, k, w) {
-  const gap = 3, n = SOIL.length, cw = (w - gap * (n - 1)) / n, h = 10;
-  const col = (tone) => (tone === 'neutre' ? c.P.t3 : c.P[tone]);
-  let s = `<svg width="${w}" height="${h + 16}" viewBox="0 0 ${w} ${h + 16}" style="margin-top:6px" aria-hidden="true">`;
-  SOIL.forEach((x, i) => { s += `<rect x="${r1(i * (cw + gap))}" y="1" width="${r1(cw)}" height="${h}" rx="${h / 2}" fill="${col(x[1])}" opacity="${x[0] === k[0] ? 1 : 0.22}"/>`; });
-  const label = (x, a, t) => `<text x="${r1(x)}" y="${h + 14}" font-size="11" font-weight="700" fill="${c.P.t3}" text-anchor="${a}">${t}</text>`;
-  s += label(0, 'start', c.t('soil_dry')) + label(w / 2, 'middle', c.t('soil_normal')) + label(w, 'end', c.t('soil_wet')) + '</svg>';
-  if (k[2] >= 0) s += `<div class="t2" style="font-size:13px;margin-top:5px">${c.t(k[0].endsWith('dry') ? 'soil_back_dry' : 'soil_back_wet', { p: c.t('soil_period')[k[2]] })}</div>`;
-  return s;
-}
 function fireDays(c, days) {
   return `<div class="chips" style="margin-top:8px">` + days.map((d) => {
     const col = c.P[fireTone(d.level)], when = d.ts !== null ? dayWord(c, d.ts, false) : '';
@@ -1366,11 +905,7 @@ function seasonEntry(c, it, w) {
   let s = `<div class="frise-l" style="font-size:15px;margin-top:0">${glyph(it.glyph, 19, col, 2.2)}<span>${it.name}</span><span class="fin" style="font-weight:700;color:${col};font-size:14px">${it.word}</span></div>`;
   if (it.scale) s += dangerScale(c, it.scale, Math.min(w, 300));
   if (it.fire) s += fireDays(c, it.fire);
-  if (it.atmo) s += pollenAtmo(c, it.atmo, w);
-  if (it.soil) s += soilScale(c, it.soil, Math.min(w, 300));
-  if (it.sarg) s += sargScale(c, it.sarg, Math.min(w, 300));
   for (const l of (it.lines || []).filter(Boolean)) s += `<div class="t2" style="font-size:13px;margin-top:5px">${l}</div>`;
-  if (it.ecl) s += `<div style="margin-top:10px">${eclClouds(c, it.ecl)}</div>`;
   for (const r of it.rows || []) s += `<div class="lig" style="padding:3px 0;font-size:13px"><b style="color:${c.P[r.tone]}">${r.a}</b>${r.b ? `<span>${r.b}</span>` : ''}${r.c ? `<span class="t3" style="margin-left:auto">${r.c}</span>` : ''}</div>`;
   if (it.pollen) s += pollenDays(c, it.pollen, Math.min(w, 420));
   if (it.note) s += `<div class="note" style="margin-top:5px">${it.note}</div>`;
@@ -1424,181 +959,62 @@ function isDayAt(c, h, mid = 1800) {
   return num(co?.lat) && num(co?.lon) ? sunUp(co.lat, co.lon, h.time_utc + mid) : true;
 }
 
-// The hours from now, as far as the answer gives them (72 hours), by 1, 2 or 3 hours as the width allows (a column of at least
-// 34 px by hour, 28 px by 2 hours): the card shows 24 hours of them (`shown` slots) and the others are scrolled to (`.defil`, see
-// `_render`). A slot: the temperature at its start, its most significant weather (the highest WMO code), its highest chance of
-// rain, its mean wind and its highest gust.
+// The hours from now by 1, 2 or 3 hours, as the width allows (a column of at least 34 px by hour, 28 px by 2 hours): the
+// temperature at the start of the slot, its most significant weather (the highest WMO code), the sum of its rain, its highest
+// chance of rain, its mean wind and its highest gust.
 function hourSlots(c, w) {
   const hours = currentHours(c).filter((h) => num(h.temp_c));
   const step = w / 24 >= 34 ? 1 : w / 12 >= 28 ? 2 : 3;
-  const n = Math.floor(hours.length / step);
+  const n = Math.min(Math.floor(hours.length / step), 24 / step);
   if (n < 4) return null;
   const slots = [];
   for (let i = 0; i < n; i++) {
     const g = hours.slice(i * step, (i + 1) * step), codes = vals(g, 'weather_code'), code = codes.length ? Math.max(...codes) : null;
     const day = isDayAt(c, g[0], step * 1800);
-    const p = vals(g, 'precipitation_probability_pct'), wind = vals(g, 'wind_kmh'), gust = vals(g, 'wind_gust_kmh');
+    const mm = vals(g, 'precipitation_mm'), p = vals(g, 'precipitation_probability_pct'), wind = vals(g, 'wind_kmh'), gust = vals(g, 'wind_gust_kmh');
     slots.push({
       ts: g[0].time_utc, t: g[0].temp_c, kind: atNight(wmoKind(code), day), day, sun: day ? (sunOfHours(g) ?? sunOfCode(code)) : null,
-      p: p.length ? Math.max(...p) : null, wind: wind.length ? sum(wind) / wind.length : null,
+      mm: mm.length ? sum(mm) : null, p: p.length ? Math.max(...p) : null, wind: wind.length ? sum(wind) / wind.length : null,
       gust: gust.length ? Math.max(...gust) : null, deg: windFrom(g),
     });
   }
-  return { step, slots, shown: Math.min(n, 24 / step) };
+  return { step, slots };
 }
 
 // The legend of the glow: night, then grey to gold.
 const glowLegend = (c) => `${c.t('night')}<span class="ramp" style="background:linear-gradient(to right,${alpha(c.P.lueurNuit, 0.55)} 0%,${alpha(c.P.lueurNuit, 0.55)} 22%,${alpha(c.P.lueurCouvert, 0.45)} 30%,${alpha(c.P.lueurSoleil, 0.85)} 100%)"></span>${c.t('sun')}`;
-// The scale of the columns of rain, in the title of the days (sketch C of 2026-12-01, no line of its own): a swatch per class of
-// the radar, every other bound written, and the unit.
-const rainScale = (c, tighter) => `<span class="rli${tighter ? ' serree' : ''}">${RAIN_SCALE.map(([m, col], i) => `<i style="background:${col}"></i>` +
-  (i % 2 === 0 || i === RAIN_SCALE.length - 1 ? `<small>${i === RAIN_SCALE.length - 1 ? `${c.fmt(m)}+` : c.fmt(m, m < 1 ? 1 : 0)}</small>` : '')).join('')}<small class="u">mm/h</small></span>`;
-// A strip that goes on past its left or right side fades there (`fg`, `fd`): there is more to scroll to.
-const defilEdges = (strip) => {
-  strip.classList.toggle('fg', strip.scrollLeft > 1);
-  strip.classList.toggle('fd', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1);
-};
-// A thin line under the columns of rain of a slot or a day: what it spans is known (dry where no column stands on it).
-const rainBase = (P, x, w, y) => `<rect class="rb" x="${r1(x)}" y="${y}" width="${r1(Math.max(0, w))}" height="1.2" rx=".6" fill="${P.creux}"/>`;
-const rainColumn = (x, w, h, zone, r) => `<rect class="rc" x="${r1(x)}" y="${r1(zone - h + 1.2)}" width="${r1(w)}" height="${r1(h)}" rx="${w > 4 ? 1.5 : 0.5}" fill="${radarColour(r)}"/>`;
 
-// The clouds by level and the light of the hours and of the days (sketch C, "Traits", chosen on 2026-12-01 with a card one row
-// higher, 824 px): under the icons, three rows of small strokes, the high clouds on top, the middle ones, the low ones, one per
-// step as for the rain (an hour, 3 hours in the days), more opaque as the sky is more covered, the strokes of covered hours
-// joined; under the lowest temperatures, a dotted line of the solar radiation to come, grey to gold with its strength, its
-// scale a clear sky (full: the sun of a cloudless noon of the season), for the peaks of light of each day (solar panels); the
-// hours write each day's peak in W/m². Nothing is drawn where the answer gives none (no row, no line, no room taken).
-// The sky of each hour from the current one, by the time it starts: its clouds by level (0 to 1, the forecast at its start) and
-// its mean solar radiation over it (W/m²). `sky_hourly` of the answer (up to 14 days); else the hours of `hourly` (72 hours: an
-// API from before it, a recorded answer), whose radiation at a time is the mean of the hour before it (Open-Meteo's rule, read
-// in Biarritz on 2026-12-01: 6 W/m² at 18:00 with the sun set at about 17:30).
-function skyHours(c) {
-  const from = c.now - (c.now % 3600), out = new Map(), sh = c.point?.sky_hourly;
-  const cover = (v) => (num(v) ? clamp(v, 0, 100) / 100 : null), wm2 = (v) => (num(v) ? Math.max(0, v) : null);
-  if (num(sh?.start_utc) && Array.isArray(sh.cloud_low_pct)) {
-    const s = (num(sh.interval_minutes) && sh.interval_minutes > 0 ? sh.interval_minutes : 60) * 60;
-    const at = (key, i) => (Array.isArray(sh[key]) ? sh[key][i] : null);
-    const n = Math.max(...['cloud_low_pct', 'cloud_mid_pct', 'cloud_high_pct', 'shortwave_wm2'].map((k) => (Array.isArray(sh[k]) ? sh[k].length : 0)));
-    for (let i = 0; i < n; i++) {
-      const t = sh.start_utc + i * s;
-      if (t + s > from) out.set(t, { high: cover(at('cloud_high_pct', i)), mid: cover(at('cloud_mid_pct', i)), low: cover(at('cloud_low_pct', i)), sw: wm2(at('shortwave_wm2', i)) });
-    }
-    return out;
-  }
-  const hours = new Map();
-  for (const h of Array.isArray(c.point?.hourly) ? c.point.hourly : []) if (h && num(h.time_utc)) hours.set(h.time_utc, h);
-  for (const [t, h] of hours) {
-    if (t >= from) out.set(t, { high: cover(h.cloud_high_pct), mid: cover(h.cloud_mid_pct), low: cover(h.cloud_low_pct), sw: wm2(hours.get(t + 3600)?.shortwave_wm2) });
-  }
-  return out;
-}
-// The radiation of a clear sky (Haurwitz's formula, W/m²) averaged over [a, b), by 10 minutes: the top of the scale of the light.
-function clearSky(c, a, b) {
-  const co = c.point?.coordinates;
-  if (!num(co?.lat) || !num(co?.lon)) return 0;
-  let s = 0, n = 0;
-  for (let t = a + 300; t < b; t += 600, n++) {
-    const z = Math.sin(rad(sunElevation(co.lat, co.lon, t)));
-    if (z > 0) s += 1098 * z * Math.exp(-0.057 / z);
-  }
-  return n ? s / n : 0;
-}
-// The three rows of clouds of a step centred on x, `wd` wide (the strokes of two covered steps meet), in an svg whose rows start
-// at y 3, 4.8 px apart; a level the answer does not give draws nothing.
-const CLOUD_ROWS = 16;
-const cloudStrokes = (P, x, wd, sky) => [sky.high, sky.mid, sky.low].map((v, r) => (v === null ? ''
-  : `<rect class="nu" x="${r1(x - wd / 2)}" y="${r1(1.4 + r * 4.8)}" width="${r1(Math.max(1, wd))}" height="3.2" rx="1.6" fill="${P.texte}" fill-opacity="${r1((0.07 + v * 0.78) * 100) / 100}"/>`)).join('');
-// The dotted line of the light through points {x, v} (W/m²), `top` the full height of the band (`hb` px from y0), grey to gold
-// with its strength; `peaks`: the indexes of the points to mark.
-function lightLine(P, pts, top, y0, hb, wa, id, peaks = []) {
-  const xy = pts.map((p) => ({ x: p.x, y: y0 + hb - clamp(p.v / top, 0, 1.08) * hb }));
-  const gold = P.lueurSoleil;
-  return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">` +
-    pts.map((p) => `<stop offset="${r1(clamp(p.x / wa, 0, 1) * 100)}%" stop-color="${mix(P.t4, gold, clamp(p.v / top, 0, 1) ** 0.7)}"/>`).join('') + '</linearGradient></defs>' +
-    `<path class="lum" d="${smooth(xy)}" fill="none" stroke="url(#${id})" stroke-width="2.3" stroke-dasharray="0.1 4.2" stroke-linecap="round" opacity=".95"/>` +
-    peaks.map((i) => `<circle cx="${r1(xy[i].x)}" cy="${r1(xy[i].y)}" r="2.8" fill="${gold}"/>`).join('');
-}
-const LIGHT_ROWS = 17;
-
-// The hours from now (72 hours), 24 of them in view and the others scrolled to, by a finger or the mouse: a column per slot, its
-// icon, the temperature curve (its scale over all the hours: it does not change while scrolling), the rain, its chance (when the
-// forecast gives one), the wind, the gusts when they are strong (60 km/h or more, in their colour), the hour; the first slot of a
-// day says the day's name in place of its hour, after a dashed line. The rain is a small column per step of the answer, the
-// finest it gives (sketch C of 2026-12-01, no amount written): the quarter hours of the nowcast and of AROME-PI, then the hours,
-// their height and colour by the scale of the radar (`RAIN_SCALE`), over a thin line. The clouds by level under the icons and
-// the dotted line of the light under the temperatures, an hour each (see `skyHours`), the peak of each day written in W/m²
-// (not the peak of a day already lit when the strip starts: its light is already there). `cut`: a flatter curve, that many px
-// less (the card has a fixed size; at most 26). Colour only where it says something (the "Calme" sketch of 2026-11-27): the
-// temperatures, the rain, a strong gust, the light; the wind is grey.
+// The next 24 hours: a column per slot, its icon, the temperature curve, the rain, its chance (when the forecast gives one), the
+// wind, the gusts when they are strong (60 km/h or more, in their colour), the hour. `cut`: a flatter curve, that many px less
+// (the card has a fixed size; at most 26). Colour only where it says something (the "Calme" sketch of 2026-11-27): the
+// temperatures, the rain, a strong gust; the wind is grey.
 function hoursBlock(c, w, cut = 0) {
   const S = hourSlots(c, w);
   if (!S) return '';
-  const P = c.P, list = S.slots, n = list.length, cw = w / S.shown, wa = cw * n, hasP = list.some((x) => num(x.p));
-  const L = S.step * 3600, t0 = list[0].ts, sky = skyHours(c);
-  // The light of each hour of the strip at the middle of that hour, its scale the clear sky of the brightest of them.
-  const lit = [];
-  for (let t = t0; t < t0 + n * L; t += 3600) if (num(sky.get(t)?.sw)) lit.push({ t, x: ((t + 1800 - t0) / L) * cw, v: sky.get(t).sw });
-  const hasC = list.some((x) => { for (let j = 0; j < S.step; j++) { const k = sky.get(x.ts + j * 3600); if (k && (k.high !== null || k.mid !== null || k.low !== null)) return true; } return false; });
-  const dC = hasC ? CLOUD_ROWS : 0, dL = lit.length > 2 ? LIGHT_ROWS : 0, D = dC + (dL ? dL - 4 : 0);
-  const H = (hasP ? 198 : 184) - cut + D, yWind = (hasP ? 150 : 136) - cut + D;
+  const P = c.P, list = S.slots, n = list.length, cw = w / n, hasP = list.some((x) => num(x.p));
+  const H = (hasP ? 206 : 192) - cut, yWind = (hasP ? 158 : 144) - cut;
   const temps = list.map((x) => x.t), mn = Math.min(...temps), mx = Math.max(...temps);
   const amp = Math.max(4, mx - mn), low = (mn + mx) / 2 - amp / 2; // at least 4 °C from top to bottom: 2° must not look like a fall
   const pts = temps.map((t, i) => ({ x: cw * (i + 0.5), y: 66 - cut - ((t - low) / amp) * (44 - cut) }));
-  const id = uid(), newDay = list.map((x, i) => i > 0 && c.dayKey(x.ts) !== c.dayKey(list[i - 1].ts));
-  let s = section(c.t(S.step === 1 ? 'hours_each' : 'hours_by', { n: S.step, h: n * S.step }), glowLegend(c)) +
-    `<div class="defil" data-defil="h"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
-    list.map((x, i) => column(c, cw * i, cw, H, glow(P, x.sun, x.day), i === 0, 9)).join('') +
-    newDay.map((d, i) => (d ? `<div class="ml" style="left:${r1(cw * i - 0.5)}px;height:${H}px"></div>` : '')).join('');
+  const id = uid(), top = 2.5 * S.step;
+  let s = section(S.step === 1 ? c.t('hours_each') : c.t('hours_by', { n: S.step }), glowLegend(c)) +
+    `<div class="cols" style="width:${r1(w)}px;height:${H}px">` + list.map((x, i) => column(c, cw * i, cw, H, glow(P, x.sun, x.day), i === 0, 9)).join('');
   s += cells(n, 2, list.map((x) => icon(P, x.kind, 24)));
-  const storms = stormHours(c);
-  list.forEach((x, i) => {
-    const r = storms.length ? stormRankIn(storms, x.ts, x.ts + L) : 0;
-    if (r) s += `<div class="bo" style="left:${r1(cw * (i + 1) - 15)}px;top:3px">${bolt(13, stormColour(P, r))}</div>`;
-  });
-  // The clouds: an hour at its place in its slot, 4 px off the sides of the column, as the rain.
-  if (dC) {
-    let cl = `<svg class="ov nuages" style="top:28px" width="${r1(wa)}" height="${dC}" viewBox="0 0 ${r1(wa)} ${dC}" aria-hidden="true">`;
-    list.forEach((x, i) => {
-      const lo = cw * i + 4, hw = (cw - 8) / S.step;
-      for (let j = 0; j < S.step; j++) { const k = sky.get(x.ts + j * 3600); if (k) cl += cloudStrokes(P, lo + (j + 0.5) * hw, hw, k); }
-    });
-    s += `${cl}</svg>`;
-  }
-  s += `<svg class="ov" style="top:${26 + dC}px" width="${r1(wa)}" height="${74 - cut}" viewBox="0 0 ${r1(wa)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, wa)}</defs>` +
+  s += `<svg class="ov" style="top:26px" width="${r1(w)}" height="${74 - cut}" viewBox="0 0 ${r1(w)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, w)}</defs>` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id})" stroke-width="4" stroke-linecap="round"/></svg>`;
-  s += list.map((x, i) => `<span class="lb" style="left:${r1(pts[i].x - 20)}px;top:${r1(pts[i].y + 7 + dC)}px;width:40px;font-size:13px;color:${tempColour(P, x.t)}">${c.fmt(x.t)}°</span>`).join('');
-  // The light: its band reaches 4 px into the top of the zone of the rain (a column of rain that high is a dark sky anyway).
-  if (dL) {
-    const yL = 94 - cut + dC, hb = dL + 6, top = Math.max(60, ...lit.map((p) => clearSky(c, p.t, p.t + 3600)));
-    const best = new Map(), day = (p) => c.dayKey(p.t);
-    lit.forEach((p, i) => { if (!best.has(day(p)) || p.v > lit[best.get(day(p))].v) best.set(day(p), i); });
-    const peaks = [...best.values()].filter((i) => lit[i].v >= 25 && i > 0 && !(day(lit[0]) === day(lit[i]) && lit[0].v >= 10));
-    s += `<svg class="ov lumiere" style="top:${yL}px" width="${r1(wa)}" height="${hb + 4}" viewBox="0 0 ${r1(wa)} ${hb + 4}" aria-hidden="true">${lightLine(P, lit, top, 2, hb, wa, `${id}l`, peaks)}</svg>`;
-    s += peaks.map((i) => {
-      const p = lit[i], y = yL + 2 + hb - clamp(p.v / top, 0, 1.08) * hb;
-      return `<span class="lb2 wm" style="left:${r1(clamp(p.x - 28, 0, wa - 56))}px;top:${r1(y - 13)}px;color:${P.lueurSoleil}">${c.fmt(p.v)}&nbsp;W/m²</span>`;
-    }).join('');
-  }
-  // The rain: each step in the slot it falls in, 4 px off the sides of its column; the quarter hour under way from its start.
-  const zone = 30;
-  let g = `<svg class="ov" style="top:${104 - cut + D}px" width="${r1(wa)}" height="${zone + 2}" viewBox="0 0 ${r1(wa)} ${zone + 2}" aria-hidden="true">` +
-    list.map((x, i) => rainBase(P, cw * i + 5, cw - 10, zone)).join('');
-  for (const b of rainSteps(c)) {
-    if (b.to <= t0 || b.from >= t0 + n * L || !(b.r >= 0.1)) continue;
-    const i = Math.floor((Math.max(b.from, t0) - t0) / L), lo = cw * i + 4, hi = cw * (i + 1) - 4, s0 = t0 + i * L;
-    const at = (t) => lo + clamp((t - s0) / L, 0, 1) * (hi - lo), x0 = at(Math.max(b.start, s0)), x1 = at(b.to), bw = x1 - x0 - (x1 - x0 > 3 ? 1 : 0.4);
-    if (bw > 0.3) g += rainColumn(x0 + 0.5, bw, rainHeight(b.r, zone), zone, b.r);
-  }
-  s += `${g}</svg>`;
-  if (hasP) s += cells(n, 136 - cut + D, list.map((x) => `<span class="pc">${num(x.p) ? `${x.p}&nbsp;%` : ''}</span>`));
+  s += list.map((x, i) => `<span class="lb" style="left:${r1(pts[i].x - 20)}px;top:${r1(pts[i].y + 7)}px;width:40px;font-size:13px;color:${tempColour(P, x.t)}">${c.fmt(x.t)}°</span>`).join('');
+  s += cells(n, 104 - cut, list.map((x) => {
+    const mm = num(x.mm) && x.mm >= 0.1 ? x.mm : 0, bh = mm ? Math.max(4, Math.sqrt(Math.min(mm, top) / top) * 22) : 0;
+    return `<div class="pl">${mm ? `<span style="color:${P.pluieFaible}">${c.fmt(mm, mm < 10 ? 1 : 0)}</span><i style="height:${r1(bh)}px;background:${rainColour(P, mm / S.step)}"></i>` : ''}</div>`;
+  }));
+  if (hasP) s += cells(n, 144 - cut, list.map((x) => `<span class="pc">${num(x.p) ? `${x.p}&nbsp;%` : ''}</span>`));
   s += cells(n, yWind, list.map((x) => {
-    const gc = num(x.gust) ? gustColour(P, x.gust) : null;
-    return `<div class="vt"><span>${num(x.deg) ? arrow(11, x.deg, P.t3) : ''}${c.fmt(x.wind)}</span>${gc ? `<small style="color:${gc};font-weight:700">${c.fmt(x.gust)}</small>` : ''}</div>`;
+    const g = num(x.gust) ? gustColour(P, x.gust) : null;
+    return `<div class="vt"><span>${num(x.deg) ? arrow(11, x.deg, P.t3) : ''}${c.fmt(x.wind)}</span>${g ? `<small style="color:${g};font-weight:700">${c.fmt(x.gust)}</small>` : ''}</div>`;
   }));
   // Under 36 px a column has no room for "21:00" (English): the hour alone, the title says what the row is.
-  s += cells(n, H - 17, list.map((x, i) => (newDay[i] ? `<span class="hr jr" style="color:${P.texte}">${c.dayName(c.dayKey(x.ts))}</span>`
-    : `<span class="hr" style="color:${i === 0 ? P.accent : P.t2}">${cw < 36 ? c.hourOnly(x.ts).replace(/:00$/, '') : c.hourOnly(x.ts)}</span>`)));
-  return `<div class="bloc">${s}</div></div></div>`;
+  s += cells(n, H - 17, list.map((x, i) => `<span class="hr" style="color:${i === 0 ? P.accent : P.t2}">${cw < 36 ? c.hourOnly(x.ts).replace(/:00$/, '') : c.hourOnly(x.ts)}</span>`));
+  return `<div class="bloc">${s}</div></div>`;
 }
 
 // The hours of daylight of a local day, counted by 10 minutes (a day's share of sun is its hours of sunshine over them).
@@ -1616,171 +1032,23 @@ function sunHoursText(c, h, tight) {
   return tight ? c.t('sun_h', { n: c.fmt(Math.max(0.1, h), 1) }) : c.t('sun_min', { n: Math.max(10, Math.round(h * 6) * 10) });
 }
 
-// The rain of the hours to come, for the columns of the days: `rain_hourly` of the answer (the hours of the API, then Open-Meteo's,
-// up to 14 days; null an hour unknown), else the hours of `hourly` (72 hours: an API from before it, a recorded answer). The known
-// steps from the current hour: {at, s, mm}, `s` their length in seconds.
-function rainAhead(c) {
-  const from = c.now - (c.now % 3600), rh = c.point?.rain_hourly;
-  if (num(rh?.start_utc) && Array.isArray(rh.mm_per_step)) {
-    const s = (num(rh.interval_minutes) && rh.interval_minutes > 0 ? rh.interval_minutes : 60) * 60;
-    return rh.mm_per_step.map((mm, i) => ({ at: rh.start_utc + i * s, s, mm })).filter((x) => num(x.mm) && x.at + x.s > from);
-  }
-  return currentHours(c).filter((h) => num(h.precipitation_mm)).map((h) => ({ at: h.time_utc, s: 3600, mm: h.precipitation_mm }));
-}
-// The rain of a local day by 3 hours, from the steps of `rainAhead`: the hours of the day they cover ({from, to}, 0 to 24) and a
-// bin per 3 hours with its mean rate over its known hours ({a, b, r}, hours of the day, r in mm per hour); null when no step of
-// the day is known.
-function dayRainBins(c, date, steps) {
-  const start = Date.parse(`${date}T00:00:00Z`) / 1000 - c.offset;
-  const bins = new Map();
-  for (const x of steps) {
-    if (x.at < start || x.at >= start + 86400) continue;
-    const a = (x.at - start) / 3600, b = Math.min(24, a + x.s / 3600), k = clamp(Math.floor(a / 3), 0, 7);
-    const bin = bins.get(k) || { a: 24, b: 0, mm: 0, h: 0 };
-    bin.a = Math.min(bin.a, a); bin.b = Math.max(bin.b, b); bin.mm += x.mm; bin.h += b - a;
-    bins.set(k, bin);
-  }
-  if (!bins.size) return null;
-  const list = [...bins.values()].map((x) => ({ a: x.a, b: x.b, r: x.h > 0 ? x.mm / x.h : 0 }));
-  return { from: Math.min(...list.map((x) => x.a)), to: Math.max(...list.map((x) => x.b)), bins: list };
-}
-
-// The one temperature curve of the days (the Meridien screen's, chosen by the owner on 2026-12-10 and asked for here on
-// 2026-12-11): `temp_hourly` of the answer, the temperature at the start of each hour over 14 days, so that the days say WHEN
-// they are coldest and warmest, which their low and high do not. The known hours from the hour under way, linked up to the first
-// hole of more than 3 unknown hours in a row (a curve over it would make up hours); the days from today it goes through WHOLE
-// (their end at most 3 unknown hours after its last hour), each hour placed in its day at its share of the day; the days after
-// keep their high and low. Its peaks and dips (zigzag: kept once the curve has moved 1.5 °C away from them; never the first
-// point, the temperature of now, nor the last extreme, which nothing confirms yet); the nights of its days at the place. Nothing
-// is made up from a day's low and high (Paris on 2026-12-10: up to 3.9 °C off, 3 days of 7 at their extreme at midnight or
-// 11 pm). null without a series (an answer from before 2026-12-10) or when it covers no day: then the days are as before.
-const CURVE_GAP_H = 3, CURVE_TURN_C = 1.5;
-function dayCurve(c, list) {
-  const th = c.point?.temp_hourly;
-  if (!num(th?.start_utc) || !Array.isArray(th.temp_c) || !list.length) return null;
-  const s = (num(th.interval_minutes) && th.interval_minutes > 0 ? th.interval_minutes : 60) * 60, gap = (CURVE_GAP_H + 1) * 3600;
-  const start = Date.parse(`${list[0].date}T00:00:00Z`) / 1000 - c.offset;
-  let n = 1;  // the days one after the other from today (a day the answer left out stops the curve there)
-  while (n < list.length && Date.parse(`${list[n].date}T00:00:00Z`) / 1000 - c.offset === start + n * 86400) n++;
-  const from = Math.max(c.now, start), known = [];
-  th.temp_c.forEach((v, i) => { const t = th.start_utc + i * s; if (num(v) && t + s > from && t < start + n * 86400) known.push({ t, v }); });
-  if (known.length < 2 || known[0].t - from > CURVE_GAP_H * 3600) return null;
-  let m = 1;
-  while (m < known.length && known[m].t - known[m - 1].t <= gap) m++;
-  let k = 0;
-  while (k < n && known[m - 1].t >= start + (k + 1) * 86400 - gap) k++;
-  const pts = known.slice(0, m).filter((p) => p.t < start + k * 86400);
-  if (pts.length < 2) return null;
-  // The low and high of the hours of each day it goes through; a day with none of them (a series that starts after it) keeps
-  // its high and low.
-  const ext = Array.from({ length: k }, (_, j) => {
-    const v = pts.filter((p) => p.t >= start + j * 86400 && p.t < start + (j + 1) * 86400).map((p) => p.v);
-    return v.length ? { lo: Math.min(...v), hi: Math.max(...v) } : null;
-  });
-  const turns = [];
-  let hi = 0, lo = 0, dir = 0;  // 1: looking for a peak; -1: for a dip; 0: not yet
-  for (let i = 1; i < pts.length; i++) {
-    if (pts[i].v > pts[hi].v) hi = i;
-    if (pts[i].v < pts[lo].v) lo = i;
-    if (dir >= 0 && pts[hi].v - pts[i].v >= CURVE_TURN_C) { if (hi) turns.push({ i: hi, top: true }); dir = -1; hi = i; lo = i; }
-    else if (dir <= 0 && pts[i].v - pts[lo].v >= CURVE_TURN_C) { if (lo) turns.push({ i: lo, top: false }); dir = 1; hi = i; lo = i; }
-  }
-  const co = c.point?.coordinates, nights = [];
-  if (num(co?.lat) && num(co?.lon)) for (let j = 0; j < k; j++) if (ext[j]) nights.push(...nightsOf(co.lat, co.lon, start + j * 86400, start + (j + 1) * 86400));
-  return { start, k, pts, ext, turns, nights };
-}
-// The parts of [a, b) when the sun is down at a place (its centre under -0.833°), by 5 minutes then to 20 s: before sunrise and
-// after sunset, the whole of it in a polar night, nothing in a polar day.
-function nightsOf(lat, lon, a, b) {
-  const up = (ts) => sunElevation(lat, lon, ts) > -0.833, edge = (x, y, was) => { while (y - x > 20) { const m = (x + y) / 2; if (up(m) === was) x = m; else y = m; } return Math.round(y); };
-  const out = [];
-  let was = up(a), from = was ? null : a;
-  for (let t = a + 300; t <= b; t += 300) {
-    const u = up(Math.min(t, b - 1));
-    if (u === was) continue;
-    const at = edge(t - 300, Math.min(t, b - 1), was);
-    if (u) { out.push([from, at]); from = null; } else from = at;
-    was = u;
-  }
-  if (from !== null) out.push([from, b]);
-  return out;
-}
-
-// The temperatures of the days over the one curve (`dayCurve`), the drawing chosen on 2026-12-10 for Meridien: the nights in dark
-// bands behind it (from under the clouds to the bottom of the zone of the temperatures), a veil of its colour under it, the curve
-// in the colours of its temperatures, a circled point and the temperature at each peak (above, as the highs were) and each dip
-// (below, as the lows were), at their hour. The labels are laid in the order of the hours, kept inside the strip; one that would
-// overlap one already laid is left out, with its point. The days after the curve keep their two curves, their band and their
-// points, as before. `g`: the geometry of `daysBlock`.
-function oneCurve(c, C, list, g) {
-  const P = c.P, { cw, wa, cut, dC, yOf, mx, mn, id, dot, on } = g, H = 170 - cut + dC;
-  const xOf = (t) => (cw * (t - C.start)) / 86400, xy = C.pts.map((p) => ({ x: xOf(p.t), y: yOf(p.v) }));
-  const meanT = sum(C.pts.map((p) => p.v)) / C.pts.length, base = yOf(Math.min(...C.pts.map((p) => p.v))) + 26, top = Math.min(...xy.map((p) => p.y));
-  const every = Math.ceil(C.pts.length / 112);
-  let defs = `<linearGradient id="${id}v" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${r1(top)}" y2="${r1(base)}"><stop offset="0" stop-color="${tempColour(P, meanT)}" stop-opacity=".26"/><stop offset="1" stop-color="${tempColour(P, meanT)}" stop-opacity="0"/></linearGradient>` +
-    `<linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">` +
-    C.pts.filter((p, i) => i % every === 0 || i === C.pts.length - 1).map((p) => `<stop offset="${r1(clamp(xOf(p.t) / wa, 0, 1) * 100)}%" stop-color="${tempColour(P, p.v)}"/>`).join('') + '</linearGradient>';
-  let s = C.nights.map(([a, b]) => `<rect x="${r1(xOf(a))}" y="${50 + dC}" width="${r1(xOf(b) - xOf(a))}" height="${H - 50 - dC}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}"/>`).join('');
-  const line = smooth(xy);
-  s += `<path d="${line} L${r1(xy[xy.length - 1].x)} ${r1(base)} L${r1(xy[0].x)} ${r1(base)} Z" fill="url(#${id}v)"/>` +
-    `<path d="${line}" fill="none" stroke="url(#${id}c)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-  // The days off the curve, in runs of days one after the other: their two curves and their band, as before.
-  const runs = [];
-  list.forEach((d, i) => { if (on(i)) return; if (runs.length && runs[runs.length - 1][runs[runs.length - 1].length - 1] === i - 1) runs[runs.length - 1].push(i); else runs.push([i]); });
-  if (runs.length) {
-    defs += tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa);
-    runs.forEach((r, k) => {
-      const a = r.map((i) => mx[i]), b = r.map((i) => mn[i]), m = (key) => sum(r.map((i) => list[i][key])) / r.length;
-      if (r.length > 1) {
-        defs += `<linearGradient id="${id}b${k}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, m('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, m('tmin'))}" stop-opacity=".16"/></linearGradient>`;
-        s += `<path d="${smooth(a)}${smooth(b.slice().reverse()).replace(/^M/, ' L')} Z" fill="url(#${id}b${k})"/><path d="${smooth(a)}" fill="none" stroke="url(#${id}x)" stroke-width="4" stroke-linecap="round"/>` +
-          `<path d="${smooth(b)}" fill="none" stroke="url(#${id}n)" stroke-width="3" stroke-linecap="round"/>`;
-      }
-      s += r.map((i) => dot(mx[i], tempColour(P, list[i].tmax)) + dot(mn[i], tempColour(P, list[i].tmin))).join('');
-    });
-  }
-  // The peaks and dips: their label as wide as its characters (Roboto: a digit 0.56 of the size, the minus 0.55, the degree 0.38,
-  // and 2 px), inside the strip, never over another.
-  const laid = [];
-  let labels = '';
-  for (const tp of C.turns) {
-    const p = xy[tp.i], v = C.pts[tp.i].v, txt = `${c.fmt(v)}°`, fs = tp.top ? 15 : 13, h = fs + 3;
-    const w = fs * (0.56 * txt.replace(/[^0-9]/g, '').length + (txt.startsWith('-') ? 0.55 : 0) + 0.38) + 2;
-    const box = { x: clamp(p.x - w / 2, 0, wa - w), y: tp.top ? p.y - 26 : p.y + 7, w, h };
-    if (laid.some((q) => box.x < q.x + q.w && q.x < box.x + box.w && box.y < q.y + q.h && q.y < box.y + box.h)) continue;
-    laid.push(box);
-    s += dot(p, tempColour(P, v));
-    labels += `<span class="lb" style="left:${r1(box.x + w / 2 - 22)}px;top:${r1(box.y)}px;width:44px;font-size:${fs}px;${tp.top ? '' : 'font-weight:500;'}color:${tempColour(P, v)}">${txt}</span>`;
-  }
-  for (const r of runs) for (const i of r) {
-    const d = list[i];
-    labels += `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 26)}px;width:44px;font-size:15px;color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
-      `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:13px;font-weight:500;color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span>`;
-  }
-  return `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${defs}</defs>${s}</svg>${labels}`;
-}
-
-// The days, as far as the answer gives them (14 days), 7 in view (10 on a wide card) and the others scrolled to: a column per
-// day, tinted by its sun (its hours of sunshine over its daylight where the answer gives them, else the cloud cover of its hours,
-// then its weather code); one temperature curve through the hours of the days the answer gives them for (`dayCurve`: a veil under
-// it, the nights in dark bands behind it, its peaks and dips written at their hour), the highest and lowest of the other days as
-// two curves around a band (their scale over all the days); the rain as small
-// columns, one per 3 hours, as in the hours (sketch C of 2026-12-01: the scale of the radar in the title, no amount written), over
-// a thin line as long as the hours known; a day the answer gives no hour of writes its amount in small instead, so that it never
-// looks dry. Then the strongest wind with its unit (and its direction where the hours of the answer cover the day), the gusts
-// below it, in their colour when strong. The clouds by level and the light by 3 hours, as the rain (see `skyHours`; no peak
-// written). `cut`: flatter curves, that many px less (at most 52); `rest`: px still missing with the curves at their flattest,
-// which leaves out the line of the gusts.
+// The days: a column per day, tinted by its sun; the highest and lowest as two curves around a band; the rain (a gauge and its
+// amount), its chance, the strongest wind with its unit (and its direction where the hours of the answer cover the day), the
+// gusts below it, in their colour when strong. Where the answer gives the hours of sunshine of a day, they are said under its
+// icon and tint its column (their share of the daylight); else the cloud cover of its hours, then its weather code. `cut`:
+// flatter curves, that many px less (at most 52); `rest`: px still missing with the curves at their flattest, which leaves out the
+// line of the gusts.
 function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const P = c.P, today = c.dayKey(c.now);
-  const list = (Array.isArray(c.point?.daily) ? c.point.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.tmax) && num(d.tmin));
+  const list = (Array.isArray(c.point?.daily) ? c.point.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.tmax) && num(d.tmin)).slice(0, nMax);
   const n = list.length;
   if (n < 2) return '';
   // Under 50 px a column has no room for "Mar 24" nor "0,5 mm" beside its neighbour: the day name alone, smaller amounts.
   // "↖ 28 km/h" is 50 px wide (57 with three digits): its arrow only where it stays 4 px off the ring of today's column (a
   // 412 px phone has 54 px columns); else the wind with its unit alone (its direction is in the hours and on Details).
-  const cw = w / Math.min(n, nMax), wa = cw * n, tight = cw < 50;
+  const cw = w / n, tight = cw < 50, hasP = list.some((d) => num(d.rain_probability_pct));
   const roomy = (v) => cw >= (v >= 100 ? 66 : 58);
+  const hasSun = list.some((d) => num(d.sunshine_h)), sh = hasSun ? 14 : 0; // sh: the line of sunshine
   const hourly = Array.isArray(c.point?.hourly) ? c.point.hourly.filter((h) => h && num(h.time_utc)) : [];
   const info = list.map((d) => {
     const hrs = hourly.filter((h) => c.dayKey(h.time_utc) === d.date && h.time_utc >= c.now - (c.now % 3600));
@@ -1789,85 +1057,57 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
     // Today the gust is the one of the hours still to come, sometimes below the wind of the whole day: then none (not "33/24").
     const gusts = vals(hrs, 'wind_gust_kmh'), gust = whole && gusts.length ? Math.max(...gusts) : null;
     const light = num(d.sunshine_h) ? daylightHours(c, d.date) : null, share = light > 0 ? clamp(d.sunshine_h / light, 0, 1) : null;
-    return { sun: share ?? sunOfHours(hrs.filter((h) => h.is_day === true)) ?? sunOfCode(d.code), gust: num(gust) && !(num(d.wind_max) && gust <= d.wind_max) ? gust : null, deg: whole ? windFrom(hrs) : null };
+    return { share, sun: share ?? sunOfHours(hrs.filter((h) => h.is_day === true)) ?? sunOfCode(d.code), gust: num(gust) && !(num(d.wind_max) && gust <= d.wind_max) ? gust : null, deg: whole ? windFrom(hrs) : null };
   });
-  const steps = rainAhead(c), rain = list.map((d) => dayRainBins(c, d.date, steps));
-  // The sky of each day by 3 hours from the current hour: the mean of the clouds of its hours, the mean of their light.
-  const sky = skyHours(c), from = c.now - (c.now % 3600), xIn = (i, hour) => cw * i + 6 + (hour / 24) * (cw - 12);
-  const mean3 = (l, key) => { const v = vals(l, key); return v.length ? sum(v) / v.length : null; };
-  const bins = list.map((d, i) => {
-    const start = Date.parse(`${d.date}T00:00:00Z`) / 1000 - c.offset, out = [];
-    for (let k = 0; k < 8; k++) {
-      const a = start + k * 10800, hs = [];
-      for (let t = Math.max(a, from); t < a + 10800; t += 3600) if (sky.has(t)) hs.push(sky.get(t));
-      if (hs.length) out.push({ x: xIn(i, k * 3 + 1.5), a, high: mean3(hs, 'high'), mid: mean3(hs, 'mid'), low: mean3(hs, 'low'), sw: mean3(hs, 'sw') });
-    }
-    return out;
-  });
-  const lit = bins.flat().filter((b) => num(b.sw)).map((b) => ({ x: b.x, v: b.sw, a: b.a }));
-  const hasC = bins.some((B) => B.some((b) => b.high !== null || b.mid !== null || b.low !== null));
-  const dC = hasC ? CLOUD_ROWS : 0, dL = lit.length > 2 ? LIGHT_ROWS : 0, D = dC + (dL ? dL - 2 : 0);
   // The line of the gusts under the wind (14 px and its gap) where a day has some: without it, it went past the bottom of the
   // columns (seen on 2026-11-27 in Biarritz, 5 px past, the ring of today's column across it).
-  const hasG = rest <= 0 && info.some((x) => num(x.gust)), H = 235 + (hasG ? 16 : 0) - cut + D;
-  // The one curve through the hours of the days it goes through whole, their scale the low and high of those hours.
-  const C = dayCurve(c, list), on = (i) => !!C && i < C.k && !!C.ext[i];
-  const lows = list.map((d, i) => (on(i) ? C.ext[i].lo : d.tmin)), highs = list.map((d, i) => (on(i) ? C.ext[i].hi : d.tmax));
-  const lo = Math.floor(Math.min(...lows)) - 1, hi = Math.ceil(Math.max(...highs)) + 1;
-  const yOf = (t) => 150 - cut - ((t - lo) / (hi - lo)) * (76 - cut) + dC;
+  const hasG = rest <= 0 && info.some((x) => num(x.gust)), H = (hasP ? 250 : 236) + sh + (hasG ? 16 : 0) - cut;
+  const lo = Math.floor(Math.min(...list.map((d) => d.tmin))) - 1, hi = Math.ceil(Math.max(...list.map((d) => d.tmax))) + 1;
+  const yOf = (t) => 150 + sh - cut - ((t - lo) / (hi - lo)) * (76 - cut);
   const mx = list.map((d, i) => ({ x: cw * (i + 0.5), y: yOf(d.tmax) })), mn = list.map((d, i) => ({ x: cw * (i + 0.5), y: yOf(d.tmin) }));
   const maxD = smooth(mx), minD = smooth(mn), band = `${maxD}${smooth(mn.slice().reverse()).replace(/^M/, ' L')} Z`, id = uid();
   const mean = (key) => sum(list.map((d) => d[key])) / n;
-  // The title and the scale on one line: the title without "max and min" where they do not fit beside each other (measured 344 px
-  // in French, 352 in English, Roboto), then the scale tighter (`c.daysTitle`, raised by `_render` when it measures the line cut);
-  // never "max and min" over the one curve.
-  const level = Math.max(c.daysTitle || 0, w < 352 || C ? 1 : 0);
-  let s = section(c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2)) + `<div class="defil" data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
+  const legend = c.t(`days_legend${hasSun ? '_sun' : ''}${hasG ? '_gusts' : ''}`);
+  const sunLine = (d, i) => {
+    if (!num(d.sunshine_h)) return '<span class="ds"></span>';
+    const k = info[i].share ?? d.sunshine_h / 9, col = k >= 0.45 ? P.icon.soleil : k >= 0.2 ? mix(P.t3, P.icon.soleil, 0.55) : P.t3;
+    return `<span class="ds" style="color:${col}"><i style="background:${col}"></i>${sunHoursText(c, d.sunshine_h, tight)}</span>`;
+  };
+  let s = section(c.t('days_title', { n }), legend) + `<div class="cols" style="width:${r1(w)}px;height:${H}px">` +
     list.map((d, i) => column(c, cw * i, cw, H, glow(P, info[i].sun, true), i === 0, 10)).join('');
-  s += cells(n, 3, list.map((d, i) => `<div class="dh"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}</b>${icon(P, wmoKind(d.code), 30)}</div>`));
-  // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column, as the rain.
-  if (dC) s += `<svg class="ov nuages" style="top:50px" width="${r1(wa)}" height="${dC}" viewBox="0 0 ${r1(wa)} ${dC}" aria-hidden="true">${bins.map((B) => B.map((b) => cloudStrokes(P, b.x, (cw - 12) / 8, b)).join('')).join('')}</svg>`;
+  s += cells(n, 3, list.map((d, i) => `<div class="dh"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}</b>${icon(P, wmoKind(d.code), 30)}${hasSun ? sunLine(d, i) : ''}</div>`));
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.75" fill="var(--vc-carte)" stroke="${col}" stroke-width="2.5"/>`;
-  if (C) s += oneCurve(c, C, list, { cw, wa, n, cut, dC, yOf, mx, mn, id, dot, on });
-  else s += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${170 - cut + dC}" viewBox="0 0 ${r1(wa)} ${170 - cut + dC}" aria-hidden="true"><defs>` +
+  s += `<svg class="ov" style="top:0" width="${r1(w)}" height="${170 + sh - cut}" viewBox="0 0 ${r1(w)} ${170 + sh - cut}" aria-hidden="true"><defs>` +
     `<linearGradient id="${id}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, mean('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, mean('tmin'))}" stop-opacity=".16"/></linearGradient>` +
-    tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa) + '</defs>' +
+    tempStops(P, `${id}x`, list.map((d) => d.tmax), w) + tempStops(P, `${id}n`, list.map((d) => d.tmin), w) + '</defs>' +
     `<path d="${band}" fill="url(#${id}b)"/><path d="${maxD}" fill="none" stroke="url(#${id}x)" stroke-width="4" stroke-linecap="round"/>` +
     `<path d="${minD}" fill="none" stroke="url(#${id}n)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(P, d.tmax)) + dot(mn[i], tempColour(P, d.tmin))).join('') + '</svg>';
-  if (!C) s += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 26)}px;width:44px;font-size:15px;color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
+  s += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 26)}px;width:44px;font-size:15px;color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
     `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:13px;font-weight:500;color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span>`).join('');
-  // The light: its band reaches 2 px into the top of the zone of the rain.
-  if (dL) {
-    const yL = 173 - cut + dC, hb = dL - 1, top = Math.max(60, ...lit.map((p) => clearSky(c, p.a, p.a + 10800)));
-    s += `<svg class="ov lumiere" style="top:${yL}px" width="${r1(wa)}" height="${hb + 4}" viewBox="0 0 ${r1(wa)} ${hb + 4}" aria-hidden="true">${lightLine(P, lit, top, 2, hb, wa, `${id}l`)}</svg>`;
-  }
-  // The rain: a bin of 3 hours at its place in the day, 6 px off the sides of the column, over the hours it knows.
-  const zone = 24, yR = 176 - cut + D;
-  let g = `<svg class="ov" style="top:${yR}px" width="${r1(wa)}" height="${zone + 2}" viewBox="0 0 ${r1(wa)} ${zone + 2}" aria-hidden="true">`;
-  list.forEach((d, i) => {
-    const R = rain[i];
-    if (!R) return;
-    const x = (hour) => cw * i + 6 + (hour / 24) * (cw - 12);
-    g += rainBase(P, x(R.from), x(R.to) - x(R.from), zone);
-    for (const b of R.bins) {
-      const h = rainHeight(b.r, zone), x0 = x(b.a), bw = x(b.b) - x0 - (x(b.b) - x0 > 4 ? 1 : 0.35);
-      if (h && bw > 0.3) g += rainColumn(x0, bw, h, zone, b.r);
-    }
-  });
-  s += `${g}</svg>`;
-  s += cells(n, yR, list.map((d, i) => {
-    const mm = !rain[i] && num(d.rain_mm) ? d.rain_mm : null, wet = mm !== null && mm >= 0.5;
+  s += cells(n, 176 + sh - cut, list.map((d, i) => {
+    const mm = num(d.rain_mm) ? d.rain_mm : null, wet = mm !== null && mm >= 0.5;
+    // The rain as a gauge filled up to 30 mm (a square root, so that a few mm still show), the same width every day.
+    const fill = wet ? Math.max(12, Math.sqrt(Math.min(mm, 30) / 30) * 100) : 0;
     const txt = mm === null ? '' : wet ? `${mm < 1 ? c.fmt(mm, 1) : c.fmt(mm)}&nbsp;mm` : c.t('dry');
-    const gc = num(info[i].gust) ? gustColour(P, info[i].gust) : null;
-    return `<div class="db"><span class="rz">${txt ? `<b style="color:${wet ? P.pluieFaible : P.t3}">${txt}</b>` : ''}</span>` +
+    const g = num(info[i].gust) ? gustColour(P, info[i].gust) : null;
+    return `<div class="db"><div class="bw"><span class="gauge">${fill ? `<i style="width:${r1(fill)}%;background:${rainColour(P, mm / 6)}"></i>` : ''}</span></div>` +
+      `<b style="color:${wet ? P.pluieFaible : P.t3}">${txt}</b>` + (hasP ? `<span class="pc">${num(d.rain_probability_pct) ? `${d.rain_probability_pct}&nbsp;%` : ''}</span>` : '') +
       `<span class="vt2">${num(info[i].deg) && roomy(d.wind_max) ? arrow(9, info[i].deg, P.t3) : ''}${num(d.wind_max) ? `${c.fmt(d.wind_max)}<small>${c.t('kmh')}</small>` : ''}</span>` +
-      (hasG && num(info[i].gust) ? `<span class="pc rf"${gc ? ` style="color:${gc};font-weight:700"` : ''}>${c.t('gusts_abbr')} ${c.fmt(info[i].gust)}</span>` : '') + '</div>';
+      (hasG && num(info[i].gust) ? `<span class="pc rf"${g ? ` style="color:${g};font-weight:700"` : ''}>${c.t('gusts_abbr')} ${c.fmt(info[i].gust)}</span>` : '') + '</div>';
   }));
-  return `<div class="bloc${tight ? ' serre' : ''}">${s}</div></div></div>`;
+  return `<div class="bloc${tight ? ' serre' : ''}">${s}</div></div>`;
 }
 
 // ------------------------------------------------------------------------------------------------------------------ now
+// The highest gust of the next hours: AROME-PI's 15-minute steps where there are, else the hours of the answer (12 hours).
+function gustPeak(c) {
+  const steps = (Array.isArray(c.point?.short_term?.steps) ? c.point.short_term.steps : []).filter((s) => num(s.time_utc) && num(s.wind_gust_kmh) && s.time_utc + 900 > c.now);
+  const list = steps.length ? steps : currentHours(c).slice(0, 12).filter((h) => num(h.wind_gust_kmh));
+  if (!list.length) return null;
+  const best = list.reduce((a, b) => (b.wind_gust_kmh > a.wind_gust_kmh ? b : a));
+  return { v: best.wind_gust_kmh, at: best.time_utc };
+}
 // The trend of the pressure, the rule of the Vigie site: a change of 1 hPa or more in 3 hours, read on the history of the answer.
 function pressureTrend(c) {
   const ph = (Array.isArray(c.point?.pressure_history) ? c.point.pressure_history : []).filter((x) => x && num(x.time_utc) && num(x.pressure_hpa)).sort((a, b) => a.time_utc - b.time_utc);
@@ -1880,247 +1120,59 @@ function pressureTrend(c) {
   const per3 = ((last.pressure_hpa - old.pressure_hpa) * 3) / hours;
   return per3 >= 1 ? '↗' : per3 <= -1 ? '↘' : '→';
 }
+// The next sunrise and sunset, to the minute (none in a polar day or night).
+function sunTimes(c) {
+  const co = c.point?.coordinates;
+  if (!num(co?.lat) || !num(co?.lon)) return null;
+  const up = (ts) => sunUp(co.lat, co.lon, ts), out = { up: up(c.now) };
+  let prev = out.up;
+  for (let i = 1; i <= 156 && !(out.rise && out.set); i++) {
+    const ts = c.now + i * 600, u = up(ts);
+    if (u === prev) continue;
+    let a = ts - 600, b = ts;
+    while (b - a > 60) { const m = Math.floor((a + b) / 2); if (up(m) === prev) a = m; else b = m; }
+    if (u && !out.rise) out.rise = b;
+    if (!u && !out.set) out.set = b;
+    prev = u;
+  }
+  return out;
+}
 // The European air quality index in the bands of the site, and their colours.
 const AQI_FROM = [20, 40, 60, 80, 100];
 const AQI_TONE = ['vert', 'vert', 'jaune', 'orange', 'rouge', 'rouge'];
-
-// ---------------------------------------------------------------------------------------------------- the sky, the gauges
-// The home page in France since 2026-12-01 (sketch A, "arc and gauges", chosen by the author with its colours): the clock and
-// the date head the card, four gauges stand beside now (the wind, the pressure, the humidity, the air; in a row on a wide card,
-// with the clouds by level and the freezing level), and a band of the sky draws the course of the sun over the day, the UV and
-// the moon. The bands of colour of the gauges (the UV's are the WHO's, the air's the site's):
-const WIND_FROM = [20, 40, 60, 80], WIND_TONE = ['vert', 'vent', 'jaune', 'orange', 'rouge'];
-const BARO_FROM = [990, 1005, 1020, 1035], BARO_TONE = ['rouge', 'pluie', 't2', 'jaune', 'orange'];
-const HUM_FROM = [30, 60, 80], HUM_TONE = ['orange', 'vert', 'vent', 'pluie'];
-const UV_FROM = [3, 6, 8, 11], UV_TONE = ['vert', 'jaune', 'orange', 'rouge', 'violet'];
-const notch = (from, v) => from.filter((b) => v >= b).length;
-const windTone = (P, v) => P[WIND_TONE[notch(WIND_FROM, v)]];
-const capital = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-
-// The local day of now (`back` days before): its start, sunrise, sunset and length to 20 s (none in a polar day or night), the
-// highest the sun goes, and the height of the sun at any time.
-function sunDay(c, back = 0) {
-  const co = c.point?.coordinates;
-  if (!num(co?.lat) || !num(co?.lon)) return null;
-  const start = Date.parse(`${c.dayKey(c.now - back * 86400)}T00:00:00Z`) / 1000 - c.offset;
-  const el = (ts) => sunElevation(co.lat, co.lon, ts), up = (ts) => el(ts) > -0.833;
-  let rise = null, set = null, prev = up(start), top = -90;
-  for (let ts = start + 300; ts <= start + 86400; ts += 300) {
-    const e = el(ts), u = e > -0.833;
-    top = Math.max(top, e);
-    if (u !== prev) {
-      let a = ts - 300, b = ts;
-      while (b - a > 20) { const m = (a + b) / 2; if (up(m) === prev) a = m; else b = m; }
-      if (u && rise === null) rise = Math.round(b);
-      if (!u && set === null) set = Math.round(b);
-    }
-    prev = u;
+function nowFacts(c) {
+  const P = c.P, cur = c.point?.current || {}, out = [];
+  const peak = gustPeak(c);
+  if (peak) out.push(c.t('gust_peak', { v: `<b style="color:${gustColour(P, peak.v) || P.texte}">${c.fmt(peak.v)}</b>`, t: c.hm(peak.at) }));
+  if (num(cur.pressure_hpa)) { const tr = pressureTrend(c); out.push(`<b style="color:${P.texte}">${c.fmt(cur.pressure_hpa)}</b>&nbsp;hPa${tr ? ` ${tr}` : ''}`); }
+  const air = [];
+  if (num(cur.aqi_eu)) { const i = AQI_FROM.filter((b) => cur.aqi_eu >= b).length; air.push(c.t('air', { w: `<b style="color:${P[AQI_TONE[i]]}">${c.t('aqi_word')[i]}</b>` })); }
+  if (num(cur.uv_index)) air.push(c.t('uv', { v: c.fmt(cur.uv_index) }));
+  if (air.length) out.push(air.join(' · '));
+  const sun = sunTimes(c);
+  if (sun && (sun.rise || sun.set)) {
+    const set = sun.set ? `↓&nbsp;${c.hm(sun.set)}` : '', rise = sun.rise ? `↑&nbsp;${c.hm(sun.rise)}` : '';
+    out.push(`<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="${P.jaune}"/></svg>${(sun.up ? [set, rise] : [rise, set]).filter(Boolean).join(' · ')}`);
   }
-  return { start, rise, set, top, el, len: rise !== null && set !== null && set > rise ? set - rise : null };
+  return out;
 }
-// The moon at a time: the part of it lit and whether it grows (Meeus, Astronomical Algorithms, ch. 48, its short series: about
-// 1 % of the disc), and its phase angle to draw the disc.
-function moonPhase(ts) {
-  const T = (ts / 86400 + 2440587.5 - 2451545) / 36525;
-  const D = 297.8501921 + 445267.1114034 * T, M = 357.5291092 + 35999.0502909 * T, Mp = 134.9633964 + 477198.8675055 * T;
-  const s = (deg) => Math.sin(rad(deg));
-  const i = 180 - D - 6.289 * s(Mp) + 2.1 * s(M) - 1.274 * s(2 * D - Mp) - 0.658 * s(2 * D) - 0.214 * s(2 * Mp) - 0.11 * s(D);
-  return { lit: (1 + Math.cos(rad(i))) / 2, waxing: ((D % 360) + 360) % 360 < 180, cos: Math.cos(rad(i)) };
-}
-// The disc of the moon, its lit part in the colour of the moon icon, the rest faint.
-function moonDisc(P, s, m) {
-  const r = s / 2 - 1, cx = s / 2, cy = s / 2, k = -m.cos, rx = Math.abs(k) * r, right = m.waxing;
-  const d = `M${cx} ${r1(cy - r)} A${r1(r)} ${r1(r)} 0 0 ${right ? 1 : 0} ${cx} ${r1(cy + r)} A${r1(rx)} ${r1(r)} 0 0 ${(k > 0) === right ? 0 : 1} ${cx} ${r1(cy - r)}Z`;
-  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true" style="flex:none"><circle cx="${cx}" cy="${cy}" r="${r1(r)}" fill="${alpha(P.t4, 0.35)}"/><path d="${d}" fill="${P.icon.lune}"/></svg>`;
-}
-const dayLength = (c, s) => { const m = Math.round(s / 60), h = Math.floor(m / 60); return c.lang === 'fr' ? `${h}&nbsp;h&nbsp;${pad2(m % 60)}` : `${h}h&nbsp;${pad2(m % 60)}m`; };
-
-// The band of the sky: the height of the sun over the local day (gold above the horizon, dotted at night), the sun (or the moon
-// below the horizon) at the time it is, sunrise and sunset where the curve crosses the horizon, the length of the day and what it
-// gained on yesterday, the UV now and its highest of the day, and the moon. `h`: its height, border included. A narrow band
-// leaves out the highest UV, then the word of the UV and what the day gained (300 px: they ran into each other).
-function skyBand(c, w, h) {
-  const P = c.P, D = sunDay(c);
-  if (!D) return '';
-  if (h === 'ligne') return skyLine(c, w, D);
-  const Y = sunDay(c, 1), id = uid(), m = moonPhase(c.now);
-  const gw = w - 18 - 70, sh = h - 8, base = Math.round(sh * 0.64), up = base - 6, down = sh - base - 14;
-  const scale = Math.max(50, D.top);
-  const X = (ts) => 4 + ((ts - D.start) / 86400) * (gw - 8);
-  const Yv = (e) => (e >= 0 ? base - Math.min(e / scale, 1) * up : base + Math.min(-e / 40, 1) * down);
-  const pts = [];
-  for (let k = 0; k <= 96; k++) { const ts = D.start + k * 900; pts.push([X(ts), Yv(D.el(ts))]); }
-  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${r1(p[0])} ${r1(p[1])}`).join('');
-  const nowX = X(c.now), nowE = D.el(c.now), nowY = Yv(nowE);
-  let s = `<svg width="${gw}" height="${sh}" viewBox="0 0 ${gw} ${sh}" aria-hidden="true" style="flex:none;overflow:visible"><defs>` +
-    `<clipPath id="${id}u"><rect x="0" y="-20" width="${gw}" height="${base + 20}"/></clipPath><clipPath id="${id}d"><rect x="0" y="${base}" width="${gw}" height="${sh}"/></clipPath>` +
-    `<linearGradient id="${id}g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${P.lueurSoleil}" stop-opacity=".55"/><stop offset="1" stop-color="${P.lueurSoleil}" stop-opacity=".04"/></linearGradient></defs>` +
-    `<path d="${path} L${r1(pts[pts.length - 1][0])} ${base} L${r1(pts[0][0])} ${base}Z" fill="url(#${id}g)" clip-path="url(#${id}u)"/>` +
-    `<path class="course" d="${path}" fill="none" stroke="${P.lueurSoleil}" stroke-width="2.5" clip-path="url(#${id}u)"/>` +
-    `<path d="${path}" fill="none" stroke="${alpha(P.lueurNuit, 0.8)}" stroke-width="1.6" stroke-dasharray="3 3" clip-path="url(#${id}d)"/>` +
-    `<line x1="0" x2="${gw}" y1="${base}" y2="${base}" stroke="${P.t4}" stroke-width="1"/>`;
-  for (const hh of [6, 12, 18]) {
-    const x = r1(X(D.start + hh * 3600));
-    s += `<line x1="${x}" x2="${x}" y1="${base - 3}" y2="${base + 3}" stroke="${P.t4}"/><text x="${x}" y="${sh - 1}" font-size="9.5" fill="${P.t4}" text-anchor="middle">${c.lang === 'fr' ? `${hh}&#8239;h` : `${pad2(hh)}:00`}</text>`;
-  }
-  if (nowE > -0.833) s += `<circle cx="${r1(nowX)}" cy="${r1(nowY)}" r="11" fill="${alpha(P.icon.soleil, 0.22)}"/><circle class="astre" cx="${r1(nowX)}" cy="${r1(nowY)}" r="6.5" fill="${P.icon.soleil}"/>`;
-  else s += `<circle class="astre" cx="${r1(nowX)}" cy="${r1(nowY)}" r="5" fill="${P.icon.lune}" stroke="${alpha(P.lueurNuit, 0.9)}" stroke-width="1.5"/>`;
-  const label = (ts, txt, anchor, dx) => `<text x="${r1(X(ts) + dx)}" y="${base - 5}" font-size="11.5" font-weight="700" fill="${P.texte}" text-anchor="${anchor}">${txt}</text>`;
-  if (D.rise !== null) s += `<circle cx="${r1(X(D.rise))}" cy="${base}" r="3.2" fill="${P.jaune}"/>` + label(D.rise, `↑&nbsp;${c.hm(D.rise)}`, 'end', -5);
-  if (D.set !== null) s += `<circle cx="${r1(X(D.set))}" cy="${base}" r="3.2" fill="${P.orange}"/>` + label(D.set, `↓&nbsp;${c.hm(D.set)}`, 'start', 5);
-  const uv = c.point?.current?.uv_index, uvMax = c.point?.daily?.[0]?.uv_max;
-  if (num(uv)) {
-    const n = notch(UV_FROM, uv), col = P[UV_TONE[n]];
-    s += `<rect x="${gw - 22}" y="1" width="20" height="16" rx="5" fill="${col}"/><text x="${gw - 12}" y="13" font-size="11" font-weight="800" fill="${P.sur}" text-anchor="middle">${c.fmt(uv)}</text>` +
-      `<text x="${gw - 26}" y="13" font-size="10.5" fill="${P.t2}" text-anchor="end">UV${gw >= 220 ? ` <tspan font-weight="700" fill="${col}">${c.t('uv_words')[n]}</tspan>` : ''}${num(uvMax) && gw >= 270 ? ` · max ${c.fmt(uvMax)}` : ''}</text>`;
-  }
-  if (D.len) {
-    const gain = Y?.len ? Math.round((D.len - Y.len) / 60) : 0;
-    s += `<text x="2" y="13" font-size="11" fill="${P.t2}">${c.t('daylight', { d: `<tspan font-weight="700" fill="${P.texte}">${dayLength(c, D.len)}</tspan>` })}${gain && gw >= 200 ? ` · ${gain > 0 ? '+' : '−'}${Math.abs(gain)}&nbsp;min` : ''}</text>`;
-  }
-  const moon = `<div class="lune">${moonDisc(P, 30, m)}<b>${c.t('moon_lit', { n: c.fmt(m.lit * 100) })}</b><small>${c.t(m.waxing ? 'moon_waxing' : 'moon_waning')}</small></div>`;
-  return `<div class="ciel" style="height:${h}px">${s}</svg>${moon}</div>`;
-}
-
-// The band of the sky on one line, when the home page would not fit the card otherwise: the course of the day in small, sunrise
-// and sunset, the length of the day where there is room, the UV and the moon. On the narrowest cards (under 320 px inside) the
-// course is shorter, the blocks closer and the two times without their dot: at 300 px the line was 11 px too wide for the band
-// (measured in Roboto, 2026-12-01). Should the times still not fit, they are cut rather than the moon pushed past the edge.
-function skyLine(c, w, D) {
-  const P = c.P, m = moonPhase(c.now), tight = w < 320, aw = tight ? 40 : 54, ah = 18, cur = c.point?.current || {};
-  const X = (ts) => 2 + ((ts - D.start) / 86400) * (aw - 4), Yv = (e) => ah - 2 - Math.max(0, e / Math.max(50, D.top)) * (ah - 6);
-  const pts = [];
-  for (let k = 0; k <= 48; k++) { const ts = D.start + k * 1800; pts.push(`${k ? 'L' : 'M'}${r1(X(ts))} ${r1(Yv(D.el(ts)))}`); }
-  const up = D.el(c.now) > -0.833;
-  const arc = `<svg width="${aw}" height="${ah}" viewBox="0 0 ${aw} ${ah}" aria-hidden="true" style="flex:none"><line x1="0" x2="${aw}" y1="${ah - 2}" y2="${ah - 2}" stroke="${P.t4}"/>` +
-    `<path class="course" d="${pts.join('')}" fill="none" stroke="${P.lueurSoleil}" stroke-width="2"/><circle cx="${r1(X(c.now))}" cy="${r1(up ? Yv(D.el(c.now)) : ah - 2)}" r="3.5" fill="${up ? P.icon.soleil : P.icon.lune}"/></svg>`;
-  const times = [D.rise !== null ? `↑&nbsp;${c.hm(D.rise)}` : '', D.set !== null ? `↓&nbsp;${c.hm(D.set)}` : ''].filter(Boolean).join(tight ? ' ' : ' · ');
-  const len = D.len && w >= 420 ? `<span class="dj">${c.t('daylight', { d: dayLength(c, D.len) })}</span>` : '';
-  const uv = num(cur.uv_index) ? `<span class="uvb" style="background:${P[UV_TONE[notch(UV_FROM, cur.uv_index)]]};color:${P.sur}">UV&nbsp;${c.fmt(cur.uv_index)}</span>` : '';
-  return `<div class="ciel ligne${tight ? ' serre' : ''}">${arc}<b>${times}</b>${len}${uv}<span class="ml2">${moonDisc(P, 16, m)}${c.fmt(m.lit * 100)}&nbsp;%</span></div>`;
-}
-
-// The gauges. The compass: a ring in the colour of the wind's strength, the arrow going where the wind goes, the north up.
-function compass(P, s, deg, v) {
-  const col = windTone(P, v), r = s / 2 - 2;
-  let t = `<svg width="${s}" height="${s}" viewBox="${-s / 2} ${-s / 2} ${s} ${s}" aria-hidden="true" style="flex:none"><circle r="${r}" fill="${alpha(col, 0.14)}" stroke="${col}" stroke-width="1.8"/>`;
-  for (let a = 0; a < 360; a += 45) t += `<line x1="0" y1="${-r}" x2="0" y2="${-r + (a % 90 ? 2 : 4)}" stroke="${alpha(P.t3, 0.9)}" transform="rotate(${a})"/>`;
-  t += `<text y="${r1(-r + 10.5)}" font-size="7.5" font-weight="700" fill="${P.t3}" text-anchor="middle">N</text>`;
-  if (num(deg)) t += `<g transform="rotate(${(deg + 180) % 360})"><path d="M0 ${r1(-r + 5)} L${r1(r * 0.32)} ${r1(r * 0.55)} L0 ${r1(r * 0.3)} L${r1(-r * 0.32)} ${r1(r * 0.55)}Z" fill="${col}"/></g>`;
-  return `${t}</svg>`;
-}
-// The barometer: a half dial from 970 to 1050 hPa in its five bands, and the needle.
-function baroDial(P, w, hpa) {
-  const h = Math.round(w * 0.58), cx = w / 2, cy = h - 3, r = w / 2 - 4, lo = 970, hi = 1050;
-  const ang = (v) => Math.PI * (1 - (clamp(v, lo, hi) - lo) / (hi - lo)), pt = (v, rr) => [cx + rr * Math.cos(ang(v)), cy - rr * Math.sin(ang(v))];
-  let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="flex:none">`;
-  [lo, ...BARO_FROM].forEach((from, i) => {
-    const to = BARO_FROM[i] ?? hi, [x0, y0] = pt(from, r), [x1, y1] = pt(to, r), key = BARO_TONE[i];
-    s += `<path d="M${r1(x0)} ${r1(y0)} A${r} ${r} 0 0 1 ${r1(x1)} ${r1(y1)}" fill="none" stroke="${key === 't2' ? alpha(P.t3, 0.7) : P[key]}" stroke-width="5"/>`;
-  });
-  const [nx, ny] = pt(hpa, r - 7);
-  return `${s}<line x1="${cx}" y1="${cy}" x2="${r1(nx)}" y2="${r1(ny)}" stroke="${P.texte}" stroke-width="2.2" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="3" fill="${P.texte}"/></svg>`;
-}
-// A drop filled to the humidity.
-function dropGauge(P, s, pct, col) {
-  const id = uid(), y = r1(s * (1 - clamp(pct, 0, 100) / 100));
-  const d = `M${s / 2} 1 C${s / 2} 1 ${r1(s * 0.12)} ${r1(s * 0.46)} ${r1(s * 0.12)} ${r1(s * 0.64)} A${r1(s * 0.38)} ${r1(s * 0.36)} 0 0 0 ${r1(s * 0.88)} ${r1(s * 0.64)} C${r1(s * 0.88)} ${r1(s * 0.46)} ${s / 2} 1 ${s / 2} 1Z`;
-  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true" style="flex:none"><defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs>` +
-    `<path d="${d}" fill="${alpha(col, 0.14)}" stroke="${col}" stroke-width="1.5"/><rect x="0" y="${y}" width="${s}" height="${s}" fill="${col}" clip-path="url(#${id})" opacity=".85"/></svg>`;
-}
-// The ring of the air: the six bands of the European index, the one of now full.
-function airRing(P, s, i) {
-  const r = s / 2 - 3, cx = s / 2, cy = s / 2, a0 = 135, span = 270, n = 6, gap = 6;
-  let t = `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true" style="flex:none">`;
-  for (let k = 0; k < n; k++) {
-    const a = rad(a0 + (span / n) * k + gap / 2), b = rad(a0 + (span / n) * (k + 1) - gap / 2), col = P[AQI_TONE[k]];
-    t += `<path d="M${r1(cx + r * Math.cos(a))} ${r1(cy + r * Math.sin(a))} A${r} ${r} 0 0 1 ${r1(cx + r * Math.cos(b))} ${r1(cy + r * Math.sin(b))}" fill="none" stroke="${k === i ? col : alpha(col, 0.28)}" stroke-width="${k === i ? 5 : 3.5}" stroke-linecap="round"/>`;
-  }
-  return `${t}<circle cx="${cx}" cy="${cy}" r="${r1(r * 0.35)}" fill="${P[AQI_TONE[i]]}"/></svg>`;
-}
-// The clouds by level, high, middle and low, in three bars.
-function cloudBars(c, w, low, mid, high) {
-  const P = c.P, h = 30;
-  let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="flex:none">`;
-  [high, mid, low].forEach((v, i) => {
-    const y = i * 10 + 1;
-    s += `<text x="0" y="${y + 7.5}" font-size="8" font-weight="700" fill="${P.t4}">${c.t('cloud_levels')[i]}</text><rect x="10" y="${y}" width="${w - 10}" height="7" rx="3.5" fill="${alpha(P.t4, 0.25)}"/>` +
-      (num(v) ? `<rect x="10" y="${y}" width="${r1(((w - 10) * clamp(v, 0, 100)) / 100)}" height="7" rx="3.5" fill="${P.icon.nuage}" opacity=".9"/>` : '');
-  });
-  return `${s}</svg>`;
-}
-// The freezing level: a mountain, the line of the frost at its height (0 to 4 000 m).
-function frostLine(P, s, m) {
-  const y = r1(s - 2 - (clamp(m, 0, 4000) / 4000) * (s - 6));
-  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true" style="flex:none"><path d="M1 ${s - 1} L${r1(s * 0.42)} ${r1(s * 0.12)} L${r1(s * 0.62)} ${r1(s * 0.45)} L${r1(s * 0.74)} ${r1(s * 0.3)} L${s - 1} ${s - 1}Z" fill="${alpha(P.t3, 0.35)}" stroke="${P.t3}" stroke-width="1"/>` +
-    `<line x1="0" x2="${s}" y1="${y}" y2="${y}" stroke="${P.vent}" stroke-width="1.6" stroke-dasharray="3 2"/></svg>`;
-}
-// The gauges of now: the wind, the pressure and its trend, the humidity, the air; with `row` (a wide card) the clouds and the
-// freezing level of the hour too. 2 x 2 beside now on a phone, in a row under it when there is no room beside.
-function gauges(c, row, width = 0) {
-  const P = c.P, cur = c.point?.current || {}, h0 = currentHours(c)[0] || {}, g = [], z = row === 'petites mini' ? 0.7 : row === 'petites' ? 0.82 : 1, sz = (n) => Math.round(n * z);
-  const one = (key, gfx, v, sub, col) => `<div class="jauge" data-g="${key}" style="border-color:${alpha(col, 0.4)};background:${alpha(col, 0.08)}">${gfx}<span><b style="color:${col}">${v}</b><small>${sub}</small></span></div>`;
-  if (num(cur.wind_kmh)) {
-    const dir = num(cur.wind_deg) ? c.t('part_dirs')[c.sector(cur.wind_deg)] : '';
-    const gust = num(cur.gust_kmh) ? `${c.t('gusts_abbr')} ${c.fmt(cur.gust_kmh)}` : '';
-    g.push(one('wind', compass(P, sz(28), cur.wind_deg, cur.wind_kmh), `${c.fmt(cur.wind_kmh)}<small> km/h</small>`, [dir, gust].filter(Boolean).join(' · '), windTone(P, cur.wind_kmh)));
-  }
-  if (num(cur.pressure_hpa)) {
-    const n = notch(BARO_FROM, cur.pressure_hpa), tr = pressureTrend(c);
-    g.push(one('pressure', baroDial(P, sz(30), cur.pressure_hpa), `${c.fmt(cur.pressure_hpa)}${tr ? `&nbsp;${tr}` : ''}`, c.t('baro_words')[n], P[BARO_TONE[n]]));
-  }
-  if (num(cur.humidity_pct)) {
-    const n = notch(HUM_FROM, cur.humidity_pct), col = P[HUM_TONE[n]];
-    g.push(one('humidity', dropGauge(P, sz(24), cur.humidity_pct, col), `${c.fmt(cur.humidity_pct)}&nbsp;%`, c.t('hum_words')[n], col));
-  }
-  if (num(cur.aqi_eu)) {
-    const n = notch(AQI_FROM, cur.aqi_eu);
-    g.push(one('air', airRing(P, sz(26), n), capital(c.t('aqi_word')[n]), c.t('air_k'), P[AQI_TONE[n]]));
-  }
-  if (row === 'rang') {
-    if (num(h0.cloud_cover_pct)) g.push(one('clouds', cloudBars(c, 40, h0.cloud_low_pct, h0.cloud_mid_pct, h0.cloud_high_pct), `${c.fmt(h0.cloud_cover_pct)}&nbsp;%`, c.t('clouds_k'), P.t2));
-    if (num(h0.freezing_level_m)) g.push(one('freezing', frostLine(P, 24, h0.freezing_level_m), `${c.fmt(h0.freezing_level_m)}&nbsp;m`, c.t('freezing_k'), P.vent));
-  }
-  return g.length ? `<div class="jauges${row ? ` ${row}` : ''}"${width ? ` style="width:${width}px"` : ''}>${g.join('')}</div>` : '';
-}
-
-// Now on the home page: icon, temperature in its colour, the weather (on two lines at most) and the feeling; the gauges beside
-// it, 2 x 2. A phone's card (under 448 px inside) puts now in a column, icon and temperature over the words, to leave the gauges
-// the room of their words; when a text is still cut (measured in `_render`, `c.nowLess`), the gauges go under now, in a row.
-function homeNow(c, w, withGauges = true) {
-  const P = c.P, m = momentOfPoint(c), less = c.nowLess || 0;
+// Now: icon, temperature in its colour, the weather, feeling and humidity, the wind; beside it the gusts to come, the pressure, the
+// air and the UV, the sun. So that nothing is cut on a narrow card (measured on 2026-11-27 with Home Assistant's fonts): under
+// 370 px inside, the gust of now is left out (the gusts to come stay beside); under 340, the humidity too, and the icon and the
+// temperature are smaller. The wind and the gusts are in the colour of the text, a gust of 60 km/h or more in its own.
+function nowBlock(c, w) {
+  const P = c.P, m = momentOfPoint(c), cur = c.point?.current || {}, less = Math.max(c.nowLess || 0, w < 340 ? 2 : w < 370 ? 1 : 0);
+  const narrow = less >= 1, narrower = less >= 2;
   c.nowLevel = less; // what the card measures after drawing starts from (_render)
-  const words = (k) => `${m.label ? `<b class="wx" style="font-size:${Math.round(15 * Math.min(k, 1.1))}px">${esc(m.label)}</b>` : ''}${num(m.feels) ? `<span>${c.t('feels', { t: c.fmt(m.feels) })}</span>` : ''}`;
-  const temp = (fs) => (num(m.temp) ? `<span class="temp" style="font-size:${fs}px;color:${tempColour(P, m.temp)}">${c.fmt(m.temp)}°</span>` : '');
-  if (withGauges && !less && !c.wide && w < 448) {
-    const tiny = w < 308, col = tiny ? 90 : clamp(Math.round(w * 0.32), 100, 128); // under 340 px, all a little smaller
-    return `<div class="now col"><div class="now-t" style="width:${col}px"><div class="nt">${icon(P, m.kind, tiny ? 30 : 34)}${temp(tiny ? 32 : 36)}</div>${words(tiny ? 0.8 : 0.87)}</div>` +
-      `${gauges(c, tiny ? 'petites mini' : 'petites', w - col - 8)}</div>`;
-  }
-  const k = clamp(w / 448, 0.8, c.wide ? 1.25 : 1);
-  const beside = withGauges && !less ? gauges(c, '', 212) : '';
-  const now = `<div class="now" style="min-height:${Math.round(64 * k)}px">${icon(P, m.kind, Math.round(54 * k))}${temp(Math.round(52 * k))}<div class="now-t">${words(k)}</div>${beside}</div>`;
-  return withGauges && less ? `${now}${gauges(c, 'quatre')}` : now;
-}
-
-// The head of the home page: the clock (the time of the place, kept by `_clockSync`) and the date, the place and the time of the
-// answer smaller (or the pill of the warning, the place under it). Narrower, measured in `_render` (`c.clockLess`): without the
-// time of the answer, then a smaller clock and a short date.
-function clockTop(c, head, bar) {
-  const P = c.P, less = c.clockLess || 0, d = c.local(c.now), day = d.getUTCDate();
-  const wd = new Intl.DateTimeFormat(c.lang, { weekday: less >= 2 ? 'short' : 'long', timeZone: 'UTC' }).format(d).replace('.', '');
-  const mo = new Intl.DateTimeFormat(c.lang, { month: less >= 2 ? 'short' : 'long', timeZone: 'UTC' }).format(d).replace('.', '');
-  const date = c.lang === 'fr' ? `${day === 1 ? '1<sup>er</sup>' : day}&nbsp;${mo}` : `${mo}&nbsp;${day}`;
-  const big = Math.round((c.wide ? 46 : 40) * (less >= 2 ? 0.85 : 1));
-  const clock = `<div class="horloge"><span class="hh" data-tz="${c.offset}" data-day="${c.dayKey(c.now)}" style="font-size:${big}px">${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}</span>` +
-    `<span class="jd"><b>${esc(capital(wd))}</b><span>${date}</span></span></div>`;
-  const warn = LEVEL_COLOUR[c.data?.warnings?.max_level] ? (c.wide ? head.right : head.right.replace('class="pastille"', 'class="pastille petite"')) : '';
-  const read = c.data?.read_utc, upd = num(read) && !warn && less < 1 ? `<small> · ${c.t('updated_short', { t: c.hm(read) })}</small>` : '';
-  const name = esc(c.config.name || placeName(c.data?.title));
-  const place = `<span class="lh">${glyph('repere', 13, P.t3)}<b>${name}</b>${upd}</span>`;
-  const side = `<div class="cote">${warn}${place}</div>`;
-  return c.wide ? `<div class="entete mur horloge-tete">${clock}${side}${bar}</div><div style="height:16px"></div>`
-    : `<div class="entete horloge-tete">${clock}${side}</div>${bar || '<div style="height:12px"></div>'}`;
+  const k = clamp(w / 448, narrower ? 0.72 : 0.8, c.wide ? 1.25 : 1), fs = k < 0.9 ? 11 : 12;
+  const hum = num(cur.humidity_pct) && !narrower ? `${c.fmt(cur.humidity_pct)}&nbsp;%` : '';
+  const feels = [num(m.feels) ? c.t('feels', { t: c.fmt(m.feels) }) : '', hum].filter(Boolean).join(' · ');
+  const wind = num(m.wind) ? `<span class="nl">${num(m.deg) ? arrow(13, m.deg, P.vent) : ''}<span><b style="color:${P.texte}">${c.fmt(m.wind)}</b>&nbsp;km/h${num(m.gust) && !narrow ? ` · ${c.t('gusts_abbr')} <b style="color:${gustColour(P, m.gust) || P.texte}">${c.fmt(m.gust)}</b>` : ''}</span></span>` : '';
+  const facts = nowFacts(c);
+  return `<div class="now" style="min-height:${Math.round(68 * k)}px">${icon(P, m.kind, Math.round(54 * k))}` +
+    (num(m.temp) ? `<span class="temp" style="font-size:${Math.round(52 * k)}px;color:${tempColour(P, m.temp)}">${c.fmt(m.temp)}°</span>` : '') +
+    `<div class="now-t">${m.label ? `<b style="font-size:${Math.round(15 * Math.min(k, 1.1))}px">${esc(m.label)}</b>` : ''}${feels ? `<span>${feels}</span>` : ''}${wind}</div>` +
+    (facts.length ? `<div class="now-f" style="width:${Math.round(146 * Math.max(k, 0.8))}px;font-size:${fs}px">${facts.map((f) => `<span>${f}</span>`).join('')}</div>` : '') + '</div>';
 }
 
 // ----------------------------------------------------------------------------------------------------------------- rain
@@ -2160,23 +1212,9 @@ function rainSlots(c) {
   for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.r);
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   for (const s of Array.isArray(st?.steps) ? st.steps : []) {
-    if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc, s.time_utc + m, s.precipitation !== 'none', s.precipitation === 'none' ? null : s.precipitation, num(s.rain_mm) ? s.rain_mm * 3600 / m : null);
+    if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc, s.time_utc + m, s.precipitation !== 'none', s.precipitation === 'none' ? null : s.precipitation, null);
   }
   for (const h of currentHours(c)) if (num(h.precipitation_mm)) push(h.time_utc, h.time_utc + 3600, h.precipitation_mm >= 0.1, wmoPrecip(h.weather_code), h.precipitation_mm);
-  return out;
-}
-// The same rain at the finest step the answer gives, for the columns of the hours: the nowcast (5 minutes) by quarter hour, then
-// AROME-PI's quarter hours, then the hours. A step: {start, from, to, r}, r in mm per hour (0 dry; wet without an amount, an
-// API from before the amounts, at the bottom of the scale), `start` where its column starts (a quarter hour under way: its start).
-function rainSteps(c) {
-  const out = [];
-  for (const s of rainSlots(c)) {
-    const r = num(s.r) ? s.r : s.wet ? 0.1 : 0;
-    if (s.to - s.from >= 900) { out.push({ start: s.from, from: s.from, to: s.to, r }); continue; }
-    const q = s.from - (s.from % 900), last = out[out.length - 1];
-    if (last && last.acc !== undefined && last.start === q) { last.acc += r * (s.to - s.from); last.to = s.to; last.r = last.acc / (last.to - last.from); }
-    else out.push({ start: q, from: s.from, to: s.to, acc: r * (s.to - s.from), r });
-  }
   return out;
 }
 const intensity = (r) => (r >= 3 ? 'int_heavy' : r >= 1 ? 'int_moderate' : 'int_light');
@@ -2188,84 +1226,24 @@ function nextRain(c, after) {
   const last = slots[slots.length - 1];
   return last && last.to > after ? c.t('dry_until', dayAndHour(c, last.to)) : '';
 }
-// The first rain of AROME-PI's quarter hours that goes on after `after`, with its amount: {from, to, mm, kind, steps, m}; null
-// when the answer gives no amounts (an API from before them) or AROME-PI sees no rain in its six hours.
-function nextShower(c, after) {
-  const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
-  const steps = (Array.isArray(st?.steps) ? st.steps : []).filter((x) => num(x.time_utc) && x.time_utc + m > c.now);
-  if (!steps.some((x) => num(x.rain_mm))) return null;
-  const wet = (x) => (typeof x.precipitation === 'string' && x.precipitation !== 'none') || (num(x.rain_mm) && x.rain_mm >= 0.05);
-  const i0 = steps.findIndex((x) => x.time_utc + m > after && wet(x));
-  if (i0 < 0) return null;
-  let i1 = i0, mm = 0;
-  for (; i1 < steps.length && wet(steps[i1]); i1++) mm += num(steps[i1].rain_mm) ? steps[i1].rain_mm : 0;
-  const kind = steps[i0].precipitation && steps[i0].precipitation !== 'none' ? steps[i0].precipitation : 'rain';
-  return { from: Math.max(steps[i0].time_utc, c.now), to: steps[i1 - 1].time_utc + m, mm, kind, steps, m };
-}
-const mmText = (c, v) => `${c.fmt(v, v < 10 ? 1 : 0)}&nbsp;mm`;
-// The lightning that AROME forecasts around the place (`storms` of the answer, France only, ADR 0055): the hours not past, each
-// with its level. A model forecast, never a warning: the words say "possible" and "likely".
-const STORM_RANK = { possible: 1, likely: 2, strong: 3 };
-function stormHours(c) {
-  const st = c.point?.storms;
-  return (Array.isArray(st?.hours) ? st.hours : []).filter((h) => h && num(h.to_utc) && h.to_utc > c.now && num(h.lightning_per_100km2));
-}
-const stormRank = (h) => STORM_RANK[h.level] || 0;
-// The highest level of the hours that overlap [from, to).
-const stormRankIn = (list, from, to) => list.reduce((r, h) => (h.to_utc > from && h.to_utc - 3600 < to ? Math.max(r, stormRank(h)) : r), 0);
-const stormColour = (P, rank) => (rank >= 3 ? P.orange : rank === 2 ? P.jaune : alpha(P.jaune, 0.45));
-const bolt = (s, col) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="display:block;flex:none" aria-hidden="true"><path d="M13 2 L4 14 H11 L10 22 L20 9 H13 Z" fill="${col}"/></svg>`;
-// The storm of the next 24 hours, for the home tile: its first and last hours at "possible" or above, the peak; null when none.
-function nextStorm(c) {
-  const list = stormHours(c).filter((h) => h.to_utc - 3600 < c.now + 24 * 3600), on = list.filter((h) => stormRank(h) > 0);
-  if (!on.length) return null;
-  const peak = on.reduce((a, h) => (h.lightning_per_100km2 > a.lightning_per_100km2 ? h : a));
-  return { from: on[0].to_utc - 3600, to: on[on.length - 1].to_utc, peak, rank: Math.max(...on.map(stormRank)) };
-}
-// The storm tile (sketch C of 2026-11-29): when, how strong at the peak. It takes the place of the rain tile when a storm is
-// forecast now, or within 24 hours when no rain comes within the hour.
-function stormTile(c, sm) {
-  const P = c.P, col = sm.rank >= 3 ? P.orange : P.jaune, w = c.t(sm.rank >= 2 ? 'storm_likely' : 'storm_possible');
-  const b = dayAndHour(c, sm.to);
-  const head = sm.from <= c.now ? c.t('storm_until', { w, d: b.d, b: b.t }) : c.t('storm_span', { w, d: dayAndHour(c, sm.from).d, a: c.hm(sm.from), b: c.hm(sm.to) });
-  const v = sm.peak.lightning_per_100km2, vt = v >= 1 ? c.fmt(Math.round(v)) : c.fmt(v, 1), pk = sm.peak.to_utc - 3600;
-  const sub = pk <= c.now ? c.t('storm_peak_now', { v: vt }) : c.t('storm_peak', { t: c.hm(pk), v: vt });
-  const go = c.config._pages.includes('details') ? ' data-go="details"' : '';
-  return `<button class="tuile"${go} style="background:${alpha(col, 0.1)};border-color:${alpha(col, 0.7)}">${bolt(24, col)}` +
-    `<span class="tt" style="flex:1 1 auto"><b>${head}</b><small>${sub}</small></span></button>`;
-}
-// The rain of the next hour (the nowcast of the place, PIAF in France): when it comes, how strong, a bar per step, and the amount
-// of that rain when AROME-PI gives it. When the hour stays dry but AROME-PI sees rain within its six hours, the tile says when it
-// comes and how much, a bar per quarter hour up to the six hours. It opens Details. The words of the hour are the ones the Details
-// page reads too (nowcastFirst), so the two never say two things about the hour.
+// The rain of the next hour (the nowcast of the place, PIAF in France): when it comes, how strong, a bar per step. It opens
+// Details. The words are the ones the Details page reads too (nowcastFirst), so the two never say two things about the hour.
 function rainTile(c, w) {
-  const first = nowcastFirst(c), sm = nextStorm(c);
-  if (sm && (sm.from <= c.now || !(first >= 0))) return stormTile(c, sm);
+  const first = nowcastFirst(c);
   if (first === null) return '';
-  const P = c.P, hour = nowcastBars(c), wet = hour.filter((b) => b.r > 0);
+  const P = c.P, bars = nowcastBars(c), wet = bars.filter((b) => b.r > 0);
   const snow = first >= 0 && SNOWY.includes(kindAt(c, c.now + first * 60));
-  const half = halfHour(c.point?.rain_nowcast);
-  let head = first < 0 ? c.t(half ? 'rain_none_half' : 'rain_none') : first === 0 ? c.t(snow ? 'snow_now' : 'rain_now') : c.t(snow ? 'snow_in' : 'rain_in', { n: first });
-  let sub, bars = hour;
-  const hourEnd = hour.length && hour[0].known ? hour[hour.length - 1].at + hour[hour.length - 1].minutes * 60 : c.now + 3600;
+  const head = first < 0 ? c.t('rain_none') : first === 0 ? c.t(snow ? 'snow_now' : 'rain_now') : c.t(snow ? 'snow_in' : 'rain_in', { n: first });
+  let sub;
   if (wet.length) {
     const a = intensity(wet[0].r), b = intensity(Math.max(...wet.map((x) => x.r)));
     sub = a === b ? c.t(a) : c.t('then', { a: c.t(a), b: c.t(b) });
-    const sh = nextShower(c, c.now);
-    if (sh && sh.mm >= 0.05) sub += ` · ${mmText(c, sh.mm)}`;
-  } else {
-    const sh = nextShower(c, hourEnd);
-    if (sh) {
-      head = c.t(SNOWY.includes(sh.kind) ? 'snow_at' : 'rain_at', dayAndHour(c, sh.from));
-      sub = sh.mm >= 0.05 ? c.t('amount_until', { mm: mmText(c, sh.mm), ...dayAndHour(c, sh.to) }) : '';
-      bars = sh.steps.map((x) => ({ r: num(x.rain_mm) ? (x.rain_mm * 3600) / sh.m : 0, at: x.time_utc, known: true, minutes: sh.m / 60 }));
-    } else sub = nextRain(c, half ? hourEnd : c.now + 3600);
-  }
+  } else sub = nextRain(c, c.now + 3600);
   const marks = bars.length && bars[0].known ? [...new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1])] : [];
   const go = c.config._pages.includes('details') ? ' data-go="details"' : '';
   return `<button class="tuile"${go} style="background:${alpha(P.pluie, 0.12)};border-color:${alpha(P.pluie, 0.45)}">${glyph('parapluie', 22, P.pluie, 2.2)}` +
     `<span class="tt" style="max-width:${Math.round(w * 0.6)}px"><b>${head}</b>${sub ? `<small>${sub}</small>` : ''}</span>` +
-    `<span class="tb"><span class="bars"${bars.length > 14 ? ' style="gap:2px"' : ''}>${bars.map((x) => `<i style="height:${x.r > 0 ? r1(5 + Math.sqrt(Math.min(x.r, 4) / 4) * 25) : 3}px;background:${x.r > 0 ? rainColour(P, x.r) : P.creux}"></i>`).join('')}</span>` +
+    `<span class="tb"><span class="bars">${bars.map((x) => `<i style="height:${x.r > 0 ? r1(5 + Math.sqrt(Math.min(x.r, 4) / 4) * 25) : 3}px;background:${x.r > 0 ? rainColour(P, x.r) : P.creux}"></i>`).join('')}</span>` +
     (marks.length > 1 ? `<span class="tl">${marks.map((i) => `<span>${c.hm(bars[i].at)}</span>`).join('')}</span>` : '') + '</span></button>';
 }
 
@@ -2309,9 +1287,8 @@ function minutesBlock(c, w) {
   const bars = nowcastBars(c);
   if (!bars.length || nowcastFirst(c) === null) return '';
   const P = c.P, rn = c.point.rain_nowcast, n = bars.length, bw = w - 52, firstWet = bars.findIndex((b) => b.r > 0);
-  const half = halfHour(rn);
-  const src = half ? c.t('radar_extended') : typeof rn.attribution === 'string' && rn.attribution.includes('PIAF') ? c.t('radar_piaf') : 'Open-Meteo';
-  let s = section(c.t(half ? 'in_half_hour' : 'in_hour', { n: bars[0].minutes }), `${src} · mm/h`) + `<div class="cols" style="width:${r1(w)}px;height:72px">`;
+  const src = typeof rn.attribution === 'string' && rn.attribution.includes('PIAF') ? c.t('radar_piaf') : 'Open-Meteo';
+  let s = section(c.t('in_hour', { n: bars[0].minutes }), `${src} · mm/h`) + `<div class="cols" style="width:${r1(w)}px;height:72px">`;
   [[14, 'int_heavy'], [38, 'int_moderate']].forEach(([y, key]) => { s += `<div class="dl" style="top:${y}px;width:${bw}px"></div><span class="lb2" style="left:${bw + 4}px;top:${y - 7}px">${c.t(key)}</span>`; });
   s += `<div class="bars5" style="width:${bw}px">${bars.map((b) => `<i style="height:${b.r > 0 ? r1(Math.max(5, Math.min(b.r, 4) * 12)) : 3}px;background:${b.r > 0 ? rainColour(P, b.r) : P.creux}"></i>`).join('')}</div>`;
   s += `<div class="bars5 lbl" style="width:${bw}px;top:56px">` + bars.map((b, i) => {
@@ -2322,59 +1299,37 @@ function minutesBlock(c, w) {
   }).join('') + '</div></div>';
   return `<div class="bloc">${s}</div>`;
 }
-// Until the evening by quarter hour (AROME-PI): the gusts as a curve with their peak, the rain (a bar per quarter hour and the
-// amount of each rain when the answer gives the amounts, else its periods), hail and visibility.
+// Until the evening by quarter hour (AROME-PI): the gusts as a curve with their peak, the periods of rain, hail and visibility.
 function quarterBlock(c, w) {
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   const steps = (Array.isArray(st?.steps) ? st.steps : []).filter((s) => num(s.time_utc) && s.time_utc + m > c.now).slice(0, 20);
   if (steps.length < 2) return '';
-  const P = c.P, n = steps.length, cw = w / n, colon = colonOf(c), amounts = steps.some((x) => num(x.rain_mm));
-  const gy = amounts ? 42 : 46, gh = amounts ? 34 : 36;  // with the amounts the curve leaves them room under it
+  const P = c.P, n = steps.length, cw = w / n, colon = colonOf(c);
   const said = (level) => level && (level !== 'none' || w >= 420);
   const right = [said(st.hail?.level) ? `${c.t('hail').toLowerCase()}${colon}${c.t(`hail_${st.hail.level}`)}` : '', said(st.visibility?.level) ? `${c.t('visibility').toLowerCase()}${colon}${c.t(`vis_${st.visibility.level}`)}` : ''].filter(Boolean).join(' · ');
   let s = section(c.t('quarter_until', { t: c.hm(steps[n - 1].time_utc + m) }), right) + `<div class="cols" style="width:${r1(w)}px;height:92px">`;
   const g = steps.map((x) => (num(x.wind_gust_kmh) ? x.wind_gust_kmh : null)), gv = g.filter(num);
   if (gv.length >= 2) {
     const lo = Math.max(0, Math.floor((Math.min(...gv) - 5) / 10) * 10), hi = Math.max(lo + 30, Math.ceil((Math.max(...gv) + 5) / 10) * 10);
-    const Y = (v) => gy - ((v - lo) / (hi - lo)) * gh;
+    const Y = (v) => 46 - ((v - lo) / (hi - lo)) * 36;
     const pts = g.map((v, i) => (num(v) ? { x: cw * (i + 0.5), y: Y(v), v, ts: steps[i].time_utc } : null)).filter(Boolean);
     const d = smooth(pts), best = pts.reduce((a, b) => (b.v > a.v ? b : a)), hot = gustColour(P, best.v) || P.texte;
     s += `<span class="lb2" style="${best.x > w / 2 ? 'left:0' : 'right:0'};top:0">${c.t('gusts_unit')}</span>` +
-      `<svg class="ov" style="top:0" width="${r1(w)}" height="${gy + 2}" viewBox="0 0 ${r1(w)} ${gy + 2}" aria-hidden="true">` +
+      `<svg class="ov" style="top:0" width="${r1(w)}" height="48" viewBox="0 0 ${r1(w)} 48" aria-hidden="true">` +
       (lo < 80 && 80 < hi ? `<line x1="0" x2="${r1(w)}" y1="${r1(Y(80))}" y2="${r1(Y(80))}" stroke="${P.orange}" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/>` : '') +
-      `<path d="${d} L${r1(pts[pts.length - 1].x)} ${gy + 2} L${r1(pts[0].x)} ${gy + 2} Z" fill="${alpha(P.vent, 0.14)}"/><path d="${d}" fill="none" stroke="${P.vent}" stroke-width="2.5" stroke-linecap="round"/>` +
+      `<path d="${d} L${r1(pts[pts.length - 1].x)} 48 L${r1(pts[0].x)} 48 Z" fill="${alpha(P.vent, 0.14)}"/><path d="${d}" fill="none" stroke="${P.vent}" stroke-width="2.5" stroke-linecap="round"/>` +
       `<circle cx="${r1(best.x)}" cy="${r1(best.y)}" r="4.5" fill="var(--vc-carte)" stroke="${hot}" stroke-width="2.5"/></svg>` +
       `<span class="lb2 pk" style="${best.x > w - 100 ? `right:${r1(w - best.x - 6)}px` : `left:${r1(Math.max(0, best.x - 6))}px`};top:${r1(best.y >= 22 ? best.y - 22 : best.y + 7)}px;color:${hot}">${c.t('peak_at', { v: c.fmt(best.v), t: c.hm(best.ts) })}</span>`;
   }
-  const wetAt = (x) => typeof x.precipitation === 'string' && x.precipitation !== 'none', mmOf = (x) => (num(x.rain_mm) ? x.rain_mm : 0);
   const runs = [];
   steps.forEach((x, i) => {
-    const wet = wetAt(x), r = runs[runs.length - 1];
-    if (r && r.wet === wet) { r.n += 1; r.mm += mmOf(x); } else runs.push({ wet, n: 1, i0: i, kind: wet ? x.precipitation : null, mm: mmOf(x) });
+    const wet = typeof x.precipitation === 'string' && x.precipitation !== 'none', r = runs[runs.length - 1];
+    if (r && r.wet === wet) r.n += 1; else runs.push({ wet, n: 1, i0: i, kind: wet ? x.precipitation : null });
   });
-  if (amounts) {
-    // A bar per quarter hour: its height by the amount (the mean of AROME-PI over the few km around the place), its colour by
-    // the rate; over each rain its amount, with its kind when it is not rain. A label that would touch the one before is left out.
-    s += steps.map((x, i) => {
-      const v = mmOf(x), wet = wetAt(x) || v >= 0.05, h = wet ? r1(3 + Math.sqrt(Math.min(v, 2) / 2) * 13) : 2;
-      return `<i class="q15" style="left:${r1(i * cw + 1.5)}px;width:${r1(Math.max(1, cw - 3))}px;top:${r1(74 - h)}px;height:${h}px;background:${wet ? rainColour(P, (v * 3600) / m) : P.creux}"></i>`;
-    }).join('');
-    let end = -Infinity;
-    for (const r of runs) {
-      if (!r.wet) continue;
-      const amount = r.mm >= 0.05 ? `${c.fmt(r.mm, r.mm < 10 ? 1 : 0)} mm` : '', kind = kindWord(c, r.kind || 'rain').toLowerCase();
-      const txt = r.kind && r.kind !== 'rain' && amount ? `${kind} · ${amount}` : amount || kind, tw = txt.length * 6;
-      const x = clamp(r.i0 * cw + 1.5, 0, Math.max(0, w - tw));
-      if (x < end) continue;
-      s += `<span class="lb2 qmm" style="left:${r1(x)}px;top:45px;color:${P.pluie}">${txt}</span>`;
-      end = x + tw + 6;
-    }
-  } else {
-    s += runs.map((r) => {
-      const wd = r.n * cw - 2, txt = wd >= 34 ? (r.wet ? kindWord(c, r.kind).toLowerCase() : c.t('dry')) : '';
-      return `<div class="run" style="left:${r1(r.i0 * cw + 1)}px;width:${r1(wd)}px;${r.wet ? `background:${P.pluie};border-color:${P.pluie};color:${P.sur}` : `border-color:${P.filet};color:${P.t4}`}">${txt}</div>`;
-    }).join('');
-  }
+  s += runs.map((r) => {
+    const wd = r.n * cw - 2, txt = wd >= 34 ? (r.wet ? kindWord(c, r.kind).toLowerCase() : c.t('dry')) : '';
+    return `<div class="run" style="left:${r1(r.i0 * cw + 1)}px;width:${r1(wd)}px;${r.wet ? `background:${P.pluie};border-color:${P.pluie};color:${P.sur}` : `border-color:${P.filet};color:${P.t4}`}">${txt}</div>`;
+  }).join('');
   const marks = [];
   steps.forEach((x, i) => { if ((i === 0 || c.local(x.time_utc).getUTCMinutes() === 0) && (!marks.length || i - marks[marks.length - 1] >= 3)) marks.push(i); });
   s += marks.map((i) => `<span class="lb2 tk" style="left:${r1(clamp(cw * (i + 0.5) - 22, 0, w - 44))}px;top:76px;width:44px">${c.hm(steps[i].time_utc)}</span>`).join('');
@@ -2386,26 +1341,7 @@ function hours48Block(c, w) {
   const hrs = currentHours(c).slice(0, 48);
   if (hrs.length < 12) return '';
   const P = c.P, n = hrs.length, cw = w / n, hasP = hrs.some((h) => num(h.precipitation_probability_pct));
-  const sky = hrs.some((h) => num(h.cloud_low_pct) || num(h.cloud_mid_pct) || num(h.cloud_high_pct));
-  let s = section(c.t('h48', { n }), c.t(sky ? 'h48_legend_sky' : hasP ? 'h48_legend' : 'h48_legend_nop'));
-  if (sky) {
-    // The sky by level (sketch A of 2026-11-29): a row per level of clouds, high on top, denser as it is covered; under it a bolt
-    // on each hour of lightning of AROME, by level (France only).
-    const storms = c.point?.storms ? stormHours(c) : null;
-    s += `<div class="skyl"><span>${c.t('sky_rows')}</span>${storms ? `<span style="color:${P.jaune}">⚡ ${c.t('bolts_arome')}</span>` : ''}</div>` +
-      `<div class="cols" style="width:${r1(w)}px;height:${storms ? 42 : 31}px;margin-bottom:4px">`;
-    ['cloud_high_pct', 'cloud_mid_pct', 'cloud_low_pct'].forEach((k, r) => {
-      s += hrs.map((h, i) => `<i class="sk" style="left:${r1(i * cw + 0.5)}px;top:${r * 11}px;width:${r1(Math.max(1, cw - 1))}px;background:${alpha(P.texte, 0.06 + (num(h[k]) ? clamp(h[k], 0, 100) / 100 : 0) * 0.8)}"></i>`).join('');
-    });
-    if (storms) {
-      hrs.forEach((h, i) => {
-        const r = stormRankIn(storms, h.time_utc, h.time_utc + 3600);
-        if (r) s += `<div class="bo" style="left:${r1(i * cw + cw / 2 - 5)}px;top:32px">${bolt(10, stormColour(P, r))}</div>`;
-      });
-    }
-    s += '</div>';
-  }
-  s += `<div class="cols" style="width:${r1(w)}px;height:122px">`;
+  let s = section(c.t('h48', { n }), c.t(hasP ? 'h48_legend' : 'h48_legend_nop')) + `<div class="cols" style="width:${r1(w)}px;height:122px">`;
   s += hrs.map((h, i) => {
     const day = isDayAt(c, h);
     return `<div class="cl" style="left:${r1(i * cw + 0.5)}px;width:${r1(Math.max(1, cw - 1))}px;height:92px;border-radius:3px;background:${glow(P, day ? (sunOfHours([h]) ?? sunOfCode(h.weather_code)) : null, day)}"></div>`;
@@ -2457,26 +1393,24 @@ function chancesBlock(c, w) {
 }
 
 // ------------------------------------------------------------------------------------------------------------------- pages
-// The home page in France: the clock and the date at the top (clockTop), now with its gauges (sketch A of 2026-12-01; the rain tile
-// is the one of piste A of 2026-11), the band of the sky, the rain of the hour, the strongest line of the season, the hours and the
-// days (they scroll sideways). The credits are on the other pages; since 2026-12-01 the strip of AROME-PI's quarter hours and the
-// hours of sunshine of the days are on the Details page only, and the gust to come with them. It has to fit the card: with the pill
-// of the season on a narrow card, or when the card measures it too tall (`c.squeeze`, px, see `_render`), the curves of the hours
-// and of the days are flattened, a third and two thirds of what is missing: 78 px at most. Past that (the line of the gusts of the
-// days on top, 16 px), the days leave out that line: the gusts stay on the Details page; past that again, the band of the sky
-// goes on one line (36 px less) and the blocks 2 px closer. A wide card has its gauges in a row under the band of the sky, with the clouds and the freezing
-// level.
+// The home page in France (piste B of the sketches, with the rain tile of piste A): now, the rain of the hour, the strongest line
+// of the season, the next 24 hours and the days. The credits are on the other pages. It has to fit the card: with the pill of
+// the season on a narrow card, or when the card measures it too tall (`c.squeeze`, px, see `_render`), the curves of the hours
+// and of the days are flattened, a third and two thirds of what is missing: 78 px at most, since the line of sunshine of the days
+// (14 px) and a pill of the season on two lines (16 px, "Avalanches · risque 3 (marqué) · Mont-Blanc" under 360 px) came on top
+// of the 60 px it was drawn for (Chamonix scrolled by 13 px from 300 to 380 px wide, and by 3 px at 480). Past that (the line of
+// the gusts of the days on top, 16 px), the days leave out that line: the gusts stay on the Details page.
 function pageHome(c) {
   if (!c.inFrance) return pageHomeWorld(c);
   const W = c.W, season = seasonPill(c, 13, 18, true, '7px 12px');
   const less = (season && !c.wide ? 38 : 0) + (c.squeeze || 0), cutH = Math.min(26, Math.round(less / 3)), cutD = Math.min(52, less - cutH);
-  const rest = less - cutH - cutD, line = rest > 16; // past the line of the gusts of the days, the band of the sky on one line
+  const rest = less - cutH - cutD;
   if (c.wide) {
     const left = Math.round(W * 0.52), right = W - left - 20;
-    return `<div class="pile" style="gap:10px"><div class="duo" style="grid-template-columns:${left}px ${right}px">${homeNow(c, left, false)}` +
-      `<div class="pile" style="gap:8px">${rainTile(c, right)}${season}</div></div>${skyBand(c, W, line ? 'ligne' : 64)}${gauges(c, 'rang')}${hoursBlock(c, W, cutH)}${daysBlock(c, W, 10, cutD, rest)}</div>`;
+    return `<div class="pile" style="gap:10px"><div class="duo" style="grid-template-columns:${left}px ${right}px">${nowBlock(c, left)}` +
+      `<div class="pile" style="gap:8px">${rainTile(c, right)}${season}</div></div>${hoursBlock(c, W, cutH)}${daysBlock(c, W, 10, cutD, rest)}</div>`;
   }
-  return `<div class="pile" style="gap:${line ? 6 : 8}px">${homeNow(c, W)}${skyBand(c, W, line ? 'ligne' : 60)}${rainTile(c, W)}${season}${hoursBlock(c, W, cutH)}${daysBlock(c, W, 7, cutD, rest)}</div>`;
+  return `<div class="pile" style="gap:8px">${nowBlock(c, W)}${rainTile(c, W)}${season}${hoursBlock(c, W, cutH)}${daysBlock(c, W, 7, cutD, rest)}</div>`;
 }
 
 // Outside France: the weather of the home's own entity when one is chosen; else the warnings, the earthquakes and the tide.
@@ -2535,27 +1469,14 @@ function pageDetails(c) {
   const W = c.W, st = c.point?.short_term, pr = c.point?.probabilities, rn = c.point?.rain_nowcast;
   const until = nextNoon(c), chips = rainChips(c, until), day = dayWord(c, until, false);
   const chipsBlock = chips ? `<div class="bloc">${section(c.t('rain_until', { t: `${day ? `${day} ` : ''}${c.t('noon')}` }))}${chips}</div>` : '';
-  const models = [halfHour(rn) ? c.t('radar_extended') : typeof rn?.attribution === 'string' && rn.attribution.includes('PIAF') ? 'PIAF' : '', st?.steps?.length ? 'AROME-PI' : '', pr?.short_range?.windows?.length ? 'PE-AROME' : ''].filter(Boolean);
+  const models = [typeof rn?.attribution === 'string' && rn.attribution.includes('PIAF') ? 'PIAF' : '', st?.steps?.length ? 'AROME-PI' : '', pr?.short_range?.windows?.length ? 'PE-AROME' : ''].filter(Boolean);
   const credit = foot(c, providers(rn?.attribution, st?.attribution, pr?.attribution, c.point?.weather_attribution), models.length ? ` (${models.join(', ')})` : '');
   if (c.wide) {
     const half = Math.floor((W - 28) / 2);
     return `<div class="pile" style="gap:14px">${chipsBlock}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px">` +
-      `<div class="pile" style="gap:14px">${minutesBlock(c, half)}${quarterBlock(c, half)}</div><div class="pile" style="gap:14px">${hours48Block(c, half)}${sunDaysBlock(c, half)}${chancesBlock(c, half)}</div></div></div>${credit}`;
+      `<div class="pile" style="gap:14px">${minutesBlock(c, half)}${quarterBlock(c, half)}</div><div class="pile" style="gap:14px">${hours48Block(c, half)}${chancesBlock(c, half)}</div></div></div>${credit}`;
   }
-  return `<div class="pile" style="gap:14px">${chipsBlock}${minutesBlock(c, W)}${quarterBlock(c, W)}${hours48Block(c, W)}${sunDaysBlock(c, W)}${chancesBlock(c, W)}</div>${credit}`;
-}
-// The hours of sunshine of the days (`daily[].sunshine_h`), here since 2026-12-01 (the home page keeps them as the tint of its
-// columns): the name of each day and "● 4 h", the dot golden for a day of sun (its share of the daylight), grey for a day without.
-function sunDaysBlock(c, w) {
-  const P = c.P, today = c.dayKey(c.now);
-  const list = (Array.isArray(c.point?.daily) ? c.point.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.sunshine_h)).slice(0, 7);
-  if (list.length < 2) return '';
-  const tight = w / list.length < 52; // "30 min" beside its neighbour: "0,5 h"
-  return `<div class="bloc">${section(c.t('sun_days'))}<div class="sund" style="grid-template-columns:repeat(${list.length},minmax(0,1fr))">` + list.map((d) => {
-    const light = daylightHours(c, d.date), k = light > 0 ? clamp(d.sunshine_h / light, 0, 1) : d.sunshine_h / 9;
-    const col = k >= 0.45 ? P.icon.soleil : k >= 0.2 ? mix(P.t3, P.icon.soleil, 0.55) : P.t3, on = d.date === today;
-    return `<span><b style="color:${on ? P.accent : P.t2}">${on ? c.t('today_short') : c.dayName(d.date)}</b><span class="ds" style="color:${col}"><i style="background:${col}"></i>${sunHoursText(c, d.sunshine_h, tight)}</span></span>`;
-  }).join('') + '</div></div>';
+  return `<div class="pile" style="gap:14px">${chipsBlock}${minutesBlock(c, W)}${quarterBlock(c, W)}${hours48Block(c, W)}${chancesBlock(c, W)}</div>${credit}`;
 }
 
 function pageAlerts(c) {
@@ -2624,22 +1545,14 @@ function frieze(c, groups, w) {
 
 // ------------------------------------------------------------------------------------------------------------------ the sea
 // The Sea page (sketch "Mer · sous-menu des plages" of 2026-11-27, without the flag of the beach, which no open source gives):
-// the beaches kept (a star of the Map page or the editor, `vigie/card/favorites`; before any, the `beaches` of the configuration),
-// and the one a sheet of the Map page opened without keeping it, or without them the spot of `spot` (the nearest within
+// the beaches chosen in the editor (`beaches`, spots near the place), or without them the spot of `spot` (the nearest within
 // 20 km by default), each asked with `vigie/card/beach`: its name, the tide and the water, six tiles (waves, swell, wind, the
 // baïnes, the class of the water, the lifeguards or the sun), the verdicts of the activities hour by hour, the tide of 24 hours
 // and the next hours by 3 hours. A tile without its value is not drawn. Without a beach, while the spot of `spot` is asked, or
 // with an integration that does not answer `vigie/card/beach` (the online demo): the page of before, the tide of the place, its
 // sea and the verdicts of its spot.
 const MAX_BEACHES = 6;
-// The beaches kept: the list of the entry once one was written (`_kept`, followed by the card), else the configuration's.
-const keptOf = (config) => [...new Set((Array.isArray(config?._kept) ? config._kept : Array.isArray(config?.beaches) ? config.beaches : [])
-  .filter((b) => typeof b === 'string' && b))].slice(0, MAX_BEACHES);
-// The tabs of the Sea page: the beaches kept, and last the spot a sheet of the Map page opened without keeping it (`_temp`).
-const beachesOf = (config) => {
-  const kept = keptOf(config), temp = config?._temp;
-  return typeof temp === 'string' && temp && !kept.includes(temp) ? [...kept, temp] : kept;
-};
+const beachesOf = (config) => [...new Set((Array.isArray(config?.beaches) ? config.beaches : []).filter((b) => typeof b === 'string' && b))].slice(0, MAX_BEACHES);
 // The beaches of the page, with the names the card knows of them (the spots of the editor's list, or the spot of the data).
 function beachList(config, data, spots) {
   const ids = beachesOf(config), known = Array.isArray(spots) ? spots : [];
@@ -2683,18 +1596,14 @@ function baineWindow(extremes, now, horizon = 24 * 3600) {
 }
 
 const hourFrom = (c) => c.now - (c.now % 3600);
-// The hour an item of the forecast or of the verdicts stands for: the nearest whole hour (the API gives whole hours; a replay
-// moves them by the seconds the clock moved, and a slot is then found all the same).
-const hourOf = (t) => Math.round(t / 3600) * 3600;
 function beachHours(c, B) {
   const from = hourFrom(c);
-  return (Array.isArray(B?.forecast?.hours) ? B.forecast.hours : []).filter((h) => h && num(h.time_utc) && hourOf(h.time_utc) >= from).sort((a, b) => a.time_utc - b.time_utc);
+  return (Array.isArray(B?.forecast?.hours) ? B.forecast.hours : []).filter((h) => h && num(h.time_utc) && h.time_utc >= from).sort((a, b) => a.time_utc - b.time_utc);
 }
 const extremesOf = (B) => (Array.isArray(B?.activities?.tide?.extremes) ? B.activities.tide.extremes : [])
   .filter((e) => e && num(e.time_utc) && (e.kind === 'high' || e.kind === 'low')).sort((a, b) => a.time_utc - b.time_utc);
 
-// The name, the tide (rising or falling, the next high or low water, the coefficient where there is one) and the water. The star
-// of the beach is in its tab (`pageSea`): beside the water, it cut "Plage de la Côte des Basques" on a phone (2026-11-28).
+// The name, the tide (rising or falling, the next high or low water, the coefficient where there is one) and the water.
 function beachHead(c, B, name, H0) {
   const next = extremesOf(B).find((e) => e.time_utc > c.now);
   const trend = H0?.tide?.trend === 'rising' || H0?.tide?.trend === 'falling' ? H0.tide.trend : next ? (next.kind === 'high' ? 'rising' : 'falling') : null;
@@ -2710,32 +1619,24 @@ function beachHead(c, B, name, H0) {
 
 // The six tiles: what the sea, the swell and the wind do in the hour under way, then the baïnes, the class of the water and the
 // lifeguards, the sun on the tiles left. `level`: the shorter words, when the card measured a word cut (1: without the
-// directions in words, the arrows keep them; 2: without the state of the sea either, and the shorter names). `pad`: the padding
-// above and below the words of a tile (less on a phone's card that is over, see `pageSea`).
-function beachTiles(c, B, H0, level = 0, pad = 6, toParts = false) {
+// directions in words, the arrows keep them; 2: without the state of the sea either, and the shorter names).
+function beachTiles(c, B, H0, level = 0) {
   const P = c.P, tiles = [], tight = level >= 2;
-  // `toParts`: the waves and the swell open what the sea is made of in place of the activities (a phone, `pageSea`).
-  const open = toParts ? ` data-sea-parts role="button" tabindex="0" aria-pressed="${!!c.seaParts}"` : '';
   const dir = (deg) => (level < 1 && num(deg) ? c.t('dir_from')[c.sector(deg)] : '');
   const line = (...parts) => parts.filter(Boolean).join(' · ');
-  const tile = (k, v, d, col = P.texte, deg = null, tip = '', attr = '') => `<div class="bt${attr ? ' bto' : ''}${attr && c.seaParts ? ' on' : ''}"${attr}${pad < 6 ? ` style="padding-block:${pad}px"` : ''}${tip ? ` title="${tip}"` : ''}><span class="k">${k}</span>` +
+  const tile = (k, v, d, col = P.texte, deg = null, tip = '') => `<div class="bt"${tip ? ` title="${tip}"` : ''}><span class="k">${k}</span>` +
     `<b class="v" style="color:${col}">${num(deg) ? arrow(13, deg, col) : ''}<span>${v}</span></b>${d ? `<span class="d">${d}</span>` : ''}</div>`;
   const wv = H0?.waves;
   if (num(wv?.height_m)) {
     tiles.push(tile(tight ? c.t('waves') : `${c.t('waves')} · ${c.t(`sea_${seaState(wv.height_m)}`)}`, `${c.fmt(wv.height_m, 1)}&nbsp;m`,
-      line(num(wv.period_s) && `${c.fmt(wv.period_s)}&nbsp;s`, dir(wv.from_deg)), P.texte, wv.from_deg, '', open));
+      line(num(wv.period_s) && `${c.fmt(wv.period_s)}&nbsp;s`, dir(wv.from_deg)), P.texte, wv.from_deg));
   }
   const sw = H0?.swell;
-  if (num(sw?.height_m)) {
-    tiles.push(tile(open ? `${c.t('swell_k')} <span class="chev">›</span>` : c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m`,
-      line(num(sw.period_s) && `${c.fmt(sw.period_s)}&nbsp;s`, dir(sw.from_deg)), P.texte, sw.from_deg, '', open));
-  }
+  if (num(sw?.height_m)) tiles.push(tile(c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m`, line(num(sw.period_s) && `${c.fmt(sw.period_s)}&nbsp;s`, dir(sw.from_deg)), P.texte, sw.from_deg));
   const wd = H0?.wind;
   if (num(wd?.speed_kmh)) {
-    // The API says `cross-shore` (app/models/surf.py); the words of the card are keyed `cross_shore`.
-    const rk = typeof wd.relative === 'string' ? wd.relative.replace('-', '_') : null;
-    const rel = { onshore: ['wind_onshore', P.orange], offshore: ['wind_offshore', P.vert], cross_shore: ['wind_cross_shore', P.t2] }[rk];
-    const k = rel && !(tight && rk === 'cross_shore') ? `${c.t('wind_k')} <b style="color:${rel[1]}">${c.t(rel[0])}</b>` : c.t('wind_k');
+    const rel = { onshore: ['wind_onshore', P.orange], offshore: ['wind_offshore', P.vert], cross_shore: ['wind_cross_shore', P.t2] }[wd.relative];
+    const k = rel && !(tight && wd.relative === 'cross_shore') ? `${c.t('wind_k')} <b style="color:${rel[1]}">${c.t(rel[0])}</b>` : c.t('wind_k');
     const gc = num(wd.gust_kmh) ? gustColour(P, wd.gust_kmh) : null;
     const g = num(wd.gust_kmh) ? `${c.t('gusts')} <b${gc ? ` style="color:${gc}"` : ''}>${c.fmt(wd.gust_kmh)}</b>` : '';
     tiles.push(tile(k, `${c.fmt(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, line(g, dir(wd.from_deg)), P.vent, wd.from_deg));
@@ -2749,10 +1650,10 @@ function beachTiles(c, B, H0, level = 0, pad = 6, toParts = false) {
   }
   const q = B?.bathing?.quality;
   if (QUALITY_TONE[q]) {
-    tiles.push(tile(tight ? c.t('water_quality_short') : c.t('water_quality'), c.t(`quality_${q}`), c.t(tight ? 'quality_d_short' : 'quality_d'), P[QUALITY_TONE[q]], null,
+    tiles.push(tile(tight ? c.t('water_quality_short') : c.t('water_quality'), c.t(`quality_${q}`), c.t('quality_d'), P[QUALITY_TONE[q]], null,
       esc([B.bathing.name, B.bathing.commune].filter((x) => typeof x === 'string' && x).join(', '))));
   }
-  if (B?.spot?.lifeguarded === true) tiles.push(tile(c.t(tight ? 'guard_k_short' : 'guard_k'), c.t('guard_v'), c.t(tight ? 'guard_d_short' : 'guard_d')));
+  if (B?.spot?.lifeguarded === true) tiles.push(tile(c.t('guard_k'), c.t('guard_v'), c.t('guard_d')));
   if (tiles.length < 6) {
     const days = (Array.isArray(B?.activities?.sun) ? B.activities.sun : []).filter((d) => d && num(d.sunrise_utc) && num(d.sunset_utc)).sort((a, b) => a.sunrise_utc - b.sunrise_utc);
     const today = days.find((d) => d.sunrise_utc <= c.now && c.now < d.sunset_utc), next = days.find((d) => d.sunrise_utc > c.now);
@@ -2769,14 +1670,7 @@ function beachActivities(c, B, w, rowH) {
   if (!acts.length) return '';
   const from = hourFrom(c), nameW = Math.round(clamp(w * 0.24, 88, 120)), verdW = Math.round(clamp(w * 0.27, 100, 150));
   const grid = `grid-template-columns:${nameW + 8 + verdW}px minmax(0,1fr)`, pair = `grid-template-columns:${nameW}px ${verdW}px`;
-  // An hour every quarter of the strip (what the row leaves after its words and its gap of 8 px). Under 30 px a quarter has no
-  // room for "13:00" (English), which went past the edge of a 340 px card on Linux (2026-11-27): the hour alone, as the next
-  // hours do in narrow columns.
-  const quarter = (w - nameW - 8 - verdW - 8) / 4;
-  const ticks = [0, 6, 12, 18].map((i) => {
-    const h = c.hourOnly(from + i * 3600);
-    return `<span style="left:${r1((i / 24) * 100)}%">${quarter < 30 ? h.replace(/:00$/, '') : h}</span>`;
-  }).join('');
+  const ticks = [0, 6, 12, 18].map((i) => `<span style="left:${r1((i / 24) * 100)}%">${c.hourOnly(from + i * 3600)}</span>`).join('');
   const rows = acts.map((a) => {
     let word, col, why = '';
     if (!a.available) { word = c.t('cannot_judge'); col = P.t3; } else if (!a.verdict) { word = c.t('no_verdict'); col = P.t3; } else {
@@ -2785,7 +1679,7 @@ function beachActivities(c, B, w, rowH) {
       if (a.verdict === 'good' && num(s?.start_utc) && num(s?.end_utc)) why = s.start_utc <= c.now ? c.t('best_until', { b: c.hm(s.end_utc) }) : c.t('best_from', { a: c.hm(s.start_utc), b: c.hm(s.end_utc) });
       else if (a.verdict !== 'good') why = reasonText(c, a.reason);
     }
-    const byTs = new Map((Array.isArray(a.hours) ? a.hours : []).filter((h) => h && num(h.time_utc)).map((h) => [hourOf(h.time_utc), h]));
+    const byTs = new Map((Array.isArray(a.hours) ? a.hours : []).filter((h) => h && num(h.time_utc)).map((h) => [h.time_utc, h]));
     const strip = a.available ? Array.from({ length: 24 }, (_, i) => {
       const h = byTs.get(from + i * 3600), tone = h && h.daylight !== false ? VERDICT_COLOUR[h.verdict] : null;
       return `<i style="background:${tone ? P[tone] : P.filet}"></i>`;
@@ -2809,66 +1703,19 @@ function beachTide(c, B, w, h) {
 
 // The next hours by 3 hours: the waves, their period and the wind, coloured by their strength.
 function beachTable(c, B, cellH) {
-  const P = c.P, from = hourFrom(c), byTs = new Map(beachHours(c, B).map((h) => [hourOf(h.time_utc), h]));
-  const slots = Array.from({ length: 8 }, (_, i) => from + i * 3 * 3600).filter((t) => byTs.has(t)), list = slots.map((t) => byTs.get(t));
+  const P = c.P, from = hourFrom(c), byTs = new Map(beachHours(c, B).map((h) => [h.time_utc, h]));
+  const list = Array.from({ length: 8 }, (_, i) => byTs.get(from + i * 3 * 3600)).filter(Boolean);
   if (list.length < 4) return '';
   const tone = (col, a) => `background:${alpha(col, a)}`;
   const waveBg = (m) => (m >= 4 ? tone(P.rouge, 0.42) : m >= 3 ? tone(P.orange, 0.4) : m >= 2 ? tone(P.jaune, 0.34) : m >= 1 ? tone(P.pluie, 0.3) : tone(P.pluie, 0.14));
   const windBg = (v) => (v >= 80 ? tone(P.rouge, 0.42) : v >= 60 ? tone(P.orange, 0.4) : v >= 40 ? tone(P.jaune, 0.34) : v >= 20 ? tone(P.vent, 0.28) : tone(P.vent, 0.12));
   const cell = (style, inner) => `<span class="c" style="height:${cellH}px;${style}">${inner}</span>`;
-  let s = '<span></span>' + slots.map((t, i) => `<span class="h"${i === 0 ? ` style="color:${P.accent}"` : ''}>${c.hourOnly(t)}</span>`).join('');
+  let s = '<span></span>' + list.map((x, i) => `<span class="h"${i === 0 ? ` style="color:${P.accent}"` : ''}>${c.hourOnly(x.time_utc)}</span>`).join('');
   s += `<span class="l">${c.t('row_waves')}</span>` + list.map((x) => (num(x.waves?.height_m) ? cell(waveBg(x.waves.height_m), c.fmt(x.waves.height_m, 1)) : cell('', '–'))).join('');
   s += `<span class="l">${c.t('row_period')}</span>` + list.map((x) => cell(tone(P.t4, 0.12), num(x.waves?.period_s) ? c.fmt(x.waves.period_s) : '–')).join('');
   s += `<span class="l">${c.t('row_wind')}</span>` + list.map((x) => (num(x.wind?.speed_kmh)
     ? cell(windBg(x.wind.speed_kmh), `${num(x.wind.from_deg) ? arrow(9, x.wind.from_deg, P.texte) : ''}${c.fmt(x.wind.speed_kmh)}`) : cell('', '–'))).join('');
   return `<div class="bloc">${section(c.t('next_hours'), c.t('every_3h'))}<div class="btab" style="grid-template-columns:62px repeat(${list.length},minmax(0,1fr))">${s}</div></div>`;
-}
-
-// What the sea is made of in the hour under way (sketch B "La mer décomposée", chosen on 2026-11-29): the primary swell, the
-// secondary swell and the wind sea, each with its height, its period and where it comes from, and a rose where each is a line
-// from the centre towards where it goes, as long as it is high. The model gives no direction nor period of the wind sea: it is
-// drawn along the wind, and said so. The likely highest wave is the one of a thousand of a Rayleigh sea, 1.86 times the
-// significant height (sqrt(ln(1000) / 2)). On a phone (`bodyH`, the height of the rows of the activities it stands in for, chosen
-// on 2026-11-29 so that the page does not scroll) the rose and the three rows fill that height, the head has the way back to the
-// activities and the note is one line.
-const PART_MIN_M = 0.1;  // lower, a part is "next to nothing" and has no line
-const HMAX_FACTOR = 1.86;
-function beachParts(c, B, H0, w, bodyH = 0) {
-  const P = c.P, sw1 = H0?.swell, sw2 = H0?.secondary_swell, ww = H0?.wind_wave_height_m, wd = H0?.wind;
-  if (!num(sw1?.height_m) || !num(sw2?.height_m) || !num(ww)) return '';
-  const kind = (s) => (s >= 10 ? 'part_long' : s >= 7 ? 'part_medium' : 'part_short');
-  const from = (deg) => (num(deg) ? c.t('part_from', { d: c.t('part_dirs')[c.sector(deg)] }) : '');
-  const parts = [
-    { k: 'part_swell1', m: sw1.height_m, d: num(sw1.period_s) ? c.t(kind(sw1.period_s)) : '', s: sw1.period_s, deg: sw1.from_deg, col: P.pluie },
-    { k: 'part_swell2', m: sw2.height_m, d: num(sw2.period_s) ? c.t(kind(sw2.period_s)) : '', s: sw2.period_s, deg: sw2.from_deg, col: P.lueurNuit },
-    { k: 'part_wind', m: ww, d: c.t('part_chop'), s: null, deg: wd?.from_deg, wind: true, col: P.jaune },
-  ];
-  const R = bodyH ? Math.round(clamp(Math.min(bodyH / 2 - 14, w * 0.2 - 30), 28, 66)) : Math.round(clamp(w * 0.2 - 26, 38, 66)), S = R * 2 + 28, o = S / 2, top = Math.max(3, Math.ceil(Math.max(...parts.map((p) => p.m)))), len = (m) => (m / top) * R;
-  let g = `<circle cx="${o}" cy="${o}" r="${R}" fill="none" stroke="${P.filet}" stroke-width="1.2"/>` +
-    `<circle cx="${o}" cy="${o}" r="${R / 2}" fill="none" stroke="${P.filet}" stroke-width="1" stroke-dasharray="2 3"/>`;
-  [0, 2, 4, 6].forEach((k) => {
-    const l = c.t('part_dirs')[k], a = k * 45;
-    const x = o + Math.sin((a * Math.PI) / 180) * (R + 9), y = o - Math.cos((a * Math.PI) / 180) * (R + 9) + 4;
-    g += `<text x="${r1(x)}" y="${r1(y)}" font-size="10" fill="${P.t3}" text-anchor="middle">${l}</text>`;
-  });
-  parts.forEach((p) => {
-    if (p.m < PART_MIN_M || !num(p.deg)) return;
-    const a = (((p.deg + 180) % 360) * Math.PI) / 180, x = o + Math.sin(a) * len(p.m), y = o - Math.cos(a) * len(p.m);
-    g += `<line x1="${o}" y1="${o}" x2="${r1(x)}" y2="${r1(y)}" stroke="${p.col}" stroke-width="5" stroke-linecap="round"/><circle cx="${r1(x)}" cy="${r1(y)}" r="5" fill="${p.col}"/>`;
-  });
-  const rows = parts.map((p) => {
-    const none = p.m < PART_MIN_M;
-    const right = none ? '' : [num(p.s) && `${c.fmt(p.s)}&nbsp;s`, p.wind ? num(p.deg) && c.t('wind_from', { d: from(p.deg) }) : from(p.deg)].filter(Boolean).join(' · ');
-    return `<div class="bpr"${bodyH ? ` style="height:${r1(bodyH / 3)}px;padding:0"` : ''}><i class="bpd" style="background:${none ? P.filet : p.col}"></i><span class="bpn"><b>${c.t(p.k)}</b><small>${none ? c.t('part_none') : p.d}</small></span>` +
-      `<span class="bpv"><b${none ? ` style="color:${P.t3}"` : ''}>${none ? '–' : `${c.fmt(p.m, 1)}&nbsp;m`}</b>${right ? `<small>${right}</small>` : ''}</span></div>`;
-  }).join('');
-  const hs = H0?.waves?.height_m, hmax = num(hs) && hs >= PART_MIN_M ? `${c.fmt(hs * HMAX_FACTOR, 1)}&nbsp;m` : null;
-  const notes = bodyH ? [c.t(hmax ? 'parts_note_short' : 'parts_note_short_nomax', { m: hmax })] : [c.t('parts_note'), ...(hmax ? [c.t('hmax_note', { m: hmax })] : [])];
-  const model = typeof B?.forecast?.swell_model === 'string' && /MFWAM/.test(B.forecast.swell_model) ? 'Météo-France' : '';
-  const right = bodyH ? `<button class="bback" data-sea-parts aria-pressed="true">${c.t('activities')} ›</button>` : model;
-  return `<div class="bloc bmer">${section(c.t('sea_at', { t: c.hourOnly(H0.time_utc) }), right)}<div class="bparts"${bodyH ? ` style="height:${bodyH}px"` : ''}>` +
-    `<svg viewBox="0 0 ${S} ${S}" width="${S}" height="${S}" role="img" aria-label="${c.t('sea_at', { t: c.hourOnly(H0.time_utc) })}" style="flex:none">${g}</svg>` +
-    `<div class="bprs">${rows}</div></div><div class="note${bodyH ? ' one' : ''}" style="margin-top:4px">${notes.join(' ')}</div></div>`;
 }
 
 function pageSea(c) {
@@ -2877,22 +1724,14 @@ function pageSea(c) {
   if (!list.length || c.beachError === 'unknown_command' || (!chosen && !ready)) return pageSeaHome(c);
   const i = clamp(c.config._beach || 0, 0, list.length - 1), name = (ready && B.spot?.name) || beachName(c, list[i], i);
   const chipName = (x, j) => (j === i && ready && B.spot?.name ? shortBeach(B.spot.name) : shortBeach(x.name)) || c.t('beach_n', { n: j + 1 });
-  // The tabs of the beaches. The tab of the one shown carries its star (sketch B "dans l'onglet", chosen on 2026-11-28): one pill
-  // of two buttons, as high as the other tabs. In the head of the beach, beside the water, the star cut a long name on a phone
-  // and on a wide card (job "fit"). With the star, a beach alone has its tab too.
-  const starred = !!(c.keptReady && list[i]?.id);
-  const tab = (x, j, cut) => `<button role="tab" aria-selected="${j === i}" class="sch${j === i ? ' on' : ''}" data-beach="${j}"${cut ? ` style="padding-block:${5 - cut}px"` : ''}>${esc(chipName(x, j))}</button>`;
-  const tabs = (cut = 0) => (list.length > 1 || starred ? `<div class="schs" role="tablist">${list.map((x, j) => (j === i && starred
-    ? `<span class="schx">${tab(x, j, cut)}${keepButton(c, x.id, true)}</span>` : tab(x, j, cut))).join('')}</div>` : '');
+  const chips = list.length > 1 ? `<div class="schs" role="tablist">${list.map((x, j) => `<button role="tab" aria-selected="${j === i}" class="sch${j === i ? ' on' : ''}" data-beach="${j}">${esc(chipName(x, j))}</button>`).join('')}</div>` : '';
   if (!ready) {
-    const chips = tabs();
     const words = c.beachError || B ? c.t('error') : c.t('loading');
     return `<div class="pile" style="gap:10px">${chips}<div class="bh"><div class="bht"><b>${esc(name)}</b></div></div><div class="vide">${words}</div></div>`;
   }
   const H0 = beachHours(c, B)[0] || null;
-  // The card has a fixed size: on a phone, the tide, the rows of the activities (two lines need 30 px), the cells of the table,
-  // the gaps between the blocks, and last the tabs of the beaches and the tiles (their padding) give back what the page is over
-  // (`c.squeeze`, measured by the card). With two beaches, the row of their tabs left a phone's card 10 px over (2026-11-27).
+  // The card has a fixed size: on a phone, the tide, the rows of the activities (two lines need 30 px), the cells of the table
+  // and last the gaps between the blocks give back what the page is over (`c.squeeze`, measured by the card).
   const nActs = Array.isArray(B.activities?.activities) ? B.activities.activities.length : 0;
   let over = c.wide ? 0 : c.squeeze || 0;
   const tideCut = clamp(over, 0, 24);
@@ -2901,30 +1740,17 @@ function pageSea(c) {
   over -= rowCut * nActs;
   const cellCut = clamp(Math.ceil(over / 3), 0, 4);
   over -= cellCut * 3;
-  const gapCut = clamp(Math.ceil(over / 5), 0, 2);
-  over -= gapCut * 5;
-  const gap = 8 - gapCut;
-  const tabCut = list.length > 1 || starred ? clamp(Math.ceil(over / 2), 0, 3) : 0;
-  over -= tabCut * 2;
-  const tilePad = 6 - clamp(Math.ceil(over / 4), 0, 2);  // two rows of tiles: 4 px for each px of padding
-  const chips = tabs(tabCut);
+  const gap = 8 - clamp(Math.ceil(over / 5), 0, 2);
   const rowH = c.wide ? 44 : 34 - rowCut, tideH = c.wide ? 190 : 84 - tideCut, cellH = c.wide ? 30 : 20 - cellCut;
   const names = providers(B.forecast?.attribution, B.activities?.attribution, B.water?.attribution);
   const spotCredit = [B.forecast?.attribution, B.activities?.attribution].filter((x) => typeof x === 'string').join(' ');
   names.push(...SEA_PROVIDERS.filter((p) => spotCredit.includes(p)));
   if (QUALITY_TONE[B.bathing?.quality]) names.push(c.t('bathing_source'));
   const credit = foot(c, names);
-  // On a phone what the sea is made of stands in for the activities, at their height, when a tile of the waves or the swell asks for
-  // it (`c.seaParts`); on a wide card it is at the top of the right column, the tide 20 px lower to keep the page in the card.
-  const bodyH = Math.max(3 * rowH, nActs * rowH), partsAt = (w) => beachParts(c, B, H0, w, c.wide ? 0 : bodyH);
-  const hasParts = !!partsAt(c.W), toParts = hasParts && !c.wide;
-  c.beachTilesAt = (level) => beachTiles(c, B, H0, level, tilePad, toParts);  // drawn again by the card when a word of the tiles is cut
-  const tiles = beachTiles(c, B, H0, c.tilesLevel || 0, tilePad, toParts);
-  // The parts of the sea under the tiles on a phone; on a wide card at the top of the right column, which has the room (the left one
-  // would scroll), the next hours still under them.
-  const lower = (w) => (toParts && c.seaParts ? partsAt(w) : beachActivities(c, B, w, rowH));
-  const left = (w) => beachHead(c, B, name, H0) + tiles + lower(w);
-  const right = (w) => (c.wide && hasParts ? partsAt(w) + beachTide(c, B, w, tideH - 20) : beachTide(c, B, w, tideH)) + beachTable(c, B, cellH);
+  c.beachTilesAt = (level) => beachTiles(c, B, H0, level);  // drawn again by the card when a word of the tiles is cut
+  const tiles = beachTiles(c, B, H0, c.tilesLevel || 0);
+  const left = (w) => beachHead(c, B, name, H0) + tiles + beachActivities(c, B, w, rowH);
+  const right = (w) => beachTide(c, B, w, tideH) + beachTable(c, B, cellH);
   if (c.wide) {
     const half = Math.floor((c.W - 28) / 2);
     return `<div class="pile" style="gap:12px">${chips}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px">` +
@@ -3016,56 +1842,34 @@ function reasonText(c, reason) {
   return esc(crit ? `${crit}${c.lang === 'fr' ? ' : ' : ': '}${state}` : state);
 }
 
-// The Normal? page (sketch D "le thermomètre du mois", chosen by Axel on 2026-11-29): a thermometer of the month, from the cold
-// record of the station to its heat record, the band of the normals in grey and the day forecast in colour, each mark named;
-// then the rain of the day against the record of rain in one day, and the gusts against their record. Météo-France's sheets
-// give the records of a month, never of a day: the page says "record of November", not "record of the day".
 function pageNormal(c) {
   const P = c.P, N = c.normals, day = Array.isArray(c.point?.daily) ? c.point.daily[0] : null;
   if (!N || N.status !== 'available') return '';
   const month = num(N.month) ? c.monthName(N.month) : '';
   const nMax = N.normals?.tmax_mean_c?.value, nMin = N.normals?.tmin_mean_c?.value;
   const dMax = day?.tmax, dMin = day?.tmin;
-  const rec = N.records || {};
-  const hot = num(rec.tmax_c?.value) ? rec.tmax_c : null, cold = num(rec.tmin_c?.value) ? rec.tmin_c : null;
-  // The records of a station that stopped measuring do not move any more: a value past them beats nothing.
-  const active = N.station?.active !== false;
-  const big = c.wide ? 26 : 22;
-  const line = (g, colour, words) => `<div class="ligne" style="font-size:${big}px">${glyph(g, 26, colour, 2.3)}<span>${words}</span></div>`;
   const lines = [];
-  if (active && hot && num(dMax) && dMax > hot.value) lines.push(line('thermo', tempColour(P, dMax), c.t('heat_record', { month })));
-  if (active && cold && num(dMin) && dMin < cold.value) lines.push(line('thermo', tempColour(P, dMin), c.t('cold_record', { month })));
-  const upMax = num(dMax) && num(nMax) ? dMax - nMax : null, upMin = num(dMin) && num(nMin) ? dMin - nMin : null;
-  const diffs = [upMax, upMin].filter(num);
+  const diffs = [num(dMax) && num(nMax) ? dMax - nMax : null, num(dMin) && num(nMin) ? dMin - nMin : null].filter(num);
   // A rule of the card, not of Météo-France: more than 1 °C on average from the normals is "milder" or "cooler".
-  let mostly = '';
   if (diffs.length) {
     const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-    lines.push(line('jauge', tempColour(P, num(dMax) ? dMax : nMax), mean > 1 ? c.t('milder') : mean < -1 ? c.t('cooler') : c.t('near_normal')));
-    // Said only when the night and the day differ by a degree or more, the larger of the two past the degree.
-    if (Math.abs(mean) > 1 && num(upMax) && num(upMin) && Math.abs(Math.abs(upMin) - Math.abs(upMax)) >= 1) {
-      const night = Math.abs(upMin) > Math.abs(upMax), d = night ? upMin : upMax;
-      mostly = `<div class="sous">${c.t(night ? 'mostly_night' : 'mostly_day', { d: c.fmt(Math.abs(d), 1), where: c.t(d >= 0 ? 'above_normal' : 'below_normal') })}</div>`;
-    }
+    const words = mean > 1 ? c.t('milder') : mean < -1 ? c.t('cooler') : c.t('near_normal');
+    lines.push(`<div class="ligne" style="font-size:${c.wide ? 26 : 22}px">${glyph('jauge', 26, tempColour(P, num(dMax) ? dMax : nMax), 2.3)}<span>${words}</span></div>`);
   }
   const recordMs = N.records?.gust_ms?.value, record = num(recordMs) ? recordMs * 3.6 : null;
   const st = c.point?.short_term, forecast = num(st?.gusts?.max_kmh) ? st.gusts.max_kmh : null;
   const fcSrc = 'AROME-PI';
   if (num(record) && num(forecast) && forecast >= 0.85 * record) {
-    lines.push(line('vent', P.vent, c.t(forecast >= record ? 'gust_record' : 'gust_near_record', { month })));
+    lines.push(`<div class="ligne" style="font-size:${c.wide ? 26 : 22}px">${glyph('vent', 26, P.vent, 2.3)}<span>${c.t(forecast >= record ? 'gust_record' : 'gust_near_record', { month })}</span></div>`);
   }
-  const answer = lines.length ? `<div class="rep">${lines.join('')}${mostly}</div>` : '';
-  const stationAt = num(N.station?.distance_km) ? c.t('station_at', { km: c.fmt(N.station.distance_km, 1) }) : '';
-  const thermoBlock = (w, h) => ([dMax, dMin, nMax, nMin, hot?.value, cold?.value].some(num)
-    ? title(c, '', c.t(hot && cold ? 'month_span' : 'today_vs', { month: hot && cold ? month.charAt(0).toUpperCase() + month.slice(1) : month }), stationAt) +
-      monthThermometer(c, w, h, { dMax, dMin, nMax, nMin, hot, cold })
-    : '');
-  const rainRec = num(rec.rain_day_mm?.value) ? rec.rain_day_mm : null, rainToday = num(day?.rain_mm) ? day.rain_mm : null;
-  const nRain = N.normals?.rain_mm?.value;
-  const rainBlock = (w) => (rainRec && num(rainToday)
-    ? `<div class="ligne2">${c.t('rain_day')}<span style="color:${P.pluie}">${c.fmt(rainToday, 1)}&nbsp;mm</span><span class="ecart t3" style="font-size:13px">${c.wide && num(nRain) ? c.t('rain_month_normal', { v: c.fmt(nRain) }) : c.t('forecast_word')}</span></div>` +
-      recordRuler(c, w, rainToday, rainRec.value, c.t('record_on', { v: `${c.fmt(rainRec.value, 1)}&nbsp;mm`, d: recordDay(c, rainRec.date, w < 260) }), P.pluie)
-    : '');
+  const answer = lines.length ? `<div class="rep">${lines.join('')}</div>` : '';
+  const ruler = (w, today, normal) => tempRuler(c, w, today, normal, [dMax, dMin, nMax, nMin].filter(num));
+  const tempsBlock = (w) => {
+    let s = title(c, '', c.t('today_vs', { month }), num(N.station?.distance_km) ? c.t('station_at', { km: c.fmt(N.station.distance_km, 1) }) : '');
+    if (num(dMax) && num(nMax)) s += `<div class="ligne2">${c.t('maximum')}<span class="ecart" style="color:${tempColour(P, dMax)}">${dMax - nMax >= 0 ? '+' : '−'}${c.fmt(Math.abs(dMax - nMax), 1)}°</span></div>${ruler(w, dMax, nMax)}`;
+    if (num(dMin) && num(nMin)) s += `<div style="height:8px"></div><div class="ligne2">${c.t('minimum')}<span class="ecart" style="color:${tempColour(P, dMin)}">${dMin - nMin >= 0 ? '+' : '−'}${c.fmt(Math.abs(dMin - nMin), 1)}°</span></div>${ruler(w, dMin, nMin)}`;
+    return s;
+  };
   const sw = c.data?.station_wind;
   const measured = sw && num(sw.wind_gust_kmh) ? sw.wind_gust_kmh : null;
   const gustBlock = (w) => (num(record) || num(forecast) ? title(c, 'vent', c.t('gusts_kmh'), num(forecast) ? c.t('forecast_src', { src: fcSrc }) : '') + gustRuler(c, w, forecast, measured, record, N.records?.gust_ms?.date) : '');
@@ -3077,116 +1881,24 @@ function pageNormal(c) {
       `<div style="display:flex;align-items:center;gap:8px;font-size:16px">${num(sw.wind_from_deg) ? arrow(18, sw.wind_from_deg, P.vent) : ''}<span><b style="color:${P.vent}">${c.fmt(sw.wind_speed_kmh)}</b>&nbsp;km/h${num(sw.wind_gust_kmh) ? ` · ${c.t('gusts')} <b style="color:${P.vent}">${c.fmt(sw.wind_gust_kmh)}</b>` : ''}${dir ? ` · ${dir}` : ''}</span></div>` +
       (sw.name ? `<div class="t3" style="font-size:13px;margin-top:4px">${c.t('station', { n: esc(titleCase(sw.name)) })}</div>` : '');
   }
-  const since = [hot, cold].map((r) => (typeof r?.since === 'string' ? r.since.slice(0, 4) : '')).find((y) => /^\d{4}$/.test(y));
-  const credit = `<div class="pied">${since ? c.t('normal_foot_since', { y: since }) : c.t('normal_foot')}</div>`;
-  const parts = (...xs) => xs.filter(Boolean).join(sep());
-  const past = yesterdayBlock(c, c.wide ? Math.floor((c.W - 28) / 2) : c.W);
+  const credit = `<div class="pied">${c.t('normal_foot')}</div>`;
   if (c.wide) {
     const half = Math.floor((c.W - 28) / 2);
-    return `<div class="grille" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div>${parts(answer, thermoBlock(half, 430))}</div><div>${parts(rainBlock(half), gustBlock(half), windBlock, past)}</div></div>${credit}`;
+    return `<div class="grille" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div>${answer}${answer ? sep() : ''}${tempsBlock(half)}</div><div>${gustBlock(half)}${windBlock ? sep() + windBlock : ''}</div></div>${credit}`;
   }
-  // On a phone the gusts and the measured wind leave their room to the thermometer, as on the sketch (a gust near its record
-  // is still said by the answer). The thermometer is shorter when the answer takes more lines.
-  // What the station measured yesterday goes under the rain, the thermometer shorter by its height. Measured too tall by the card
-  // (`c.squeeze`, see `_render`: a narrower card wraps the answer and the credit on more lines), it is shorter again.
-  const h = Math.max(150, (lines.length + (mostly ? 1 : 0) > 2 ? 270 : 310) - (past ? (c.W < 320 ? 140 : c.W < 360 ? 130 : 90) : 0) - (c.squeeze || 0));
-  return parts(answer, thermoBlock(c.W, h), rainBlock(c.W), past) + credit;
+  return answer + (answer ? sep() : '') + tempsBlock(c.W) + (gustBlock(c.W) ? sep() + gustBlock(c.W) : '') + (windBlock ? sep() + windBlock : '') + credit;
 }
-// "1er nov. 2020" (French), "Nov 1, 2020" (English) of a date of the sheet; its year only when `short`. A year alone (a record of
-// the whole year) stays a year.
-function recordDay(c, iso, short) {
-  if (typeof iso !== 'string') return '';
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!m) return /^\d{4}$/.test(iso) ? iso : '';
-  if (short) return m[1];
-  const s = new Intl.DateTimeFormat(c.lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])));
-  return c.lang === 'fr' && +m[3] === 1 ? s.replace(/^1 /, '1er ') : s;
-}
-// The thermometer of the month: a tube from below the cold record to above the heat record (a scale on its left), the normals as
-// a grey band, the day as a bar from its minimum to its maximum, and on its right a name for each mark, pushed apart when two
-// are close (a short line joins a name to its mark). On a narrow card the date of a record goes on a line of its own.
-function monthThermometer(c, w, h, m) {
-  const P = c.P, fs = c.wide ? 13 : 12;
-  const all = [m.dMax, m.dMin, m.nMax, m.nMin, m.hot?.value, m.cold?.value].filter(num);
-  const lo = Math.floor(Math.min(...all) - 2), hi = Math.ceil(Math.max(...all) + 2);
-  const top = 8, bot = h - 8, Y = (v) => bot - ((v - lo) / (hi - lo)) * (bot - top), x = 44, id = `m${Math.random().toString(36).slice(2, 8)}`;
-  const step = hi - lo > 45 ? 10 : 5;
-  let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs>` +
-    `<linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${tempColour(P, lo)}"/><stop offset=".5" stop-color="${tempColour(P, (lo + hi) / 2)}"/><stop offset="1" stop-color="${tempColour(P, hi)}"/></linearGradient>` +
-    (num(m.dMax) && num(m.dMin) ? `<linearGradient id="${id}d" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${tempColour(P, m.dMin)}"/><stop offset="1" stop-color="${tempColour(P, m.dMax)}"/></linearGradient>` : '') + '</defs>';
-  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
-    s += `<text x="${x - 14}" y="${r1(Y(v) + 4)}" font-size="11" fill="${P.t4}" text-anchor="end">${c.fmt(v)}°</text>`;
-  }
-  s += `<rect x="${x - 7}" y="${top}" width="14" height="${bot - top}" rx="7" fill="url(#${id})" opacity=".35"/>`;
-  if (num(m.nMax) && num(m.nMin)) s += `<rect x="${x - 7}" y="${r1(Y(m.nMax))}" width="14" height="${r1(Math.max(2, Y(m.nMin) - Y(m.nMax)))}" rx="3" fill="${P.t3}" opacity=".55"/>`;
-  if (num(m.dMax) && num(m.dMin)) s += `<rect x="${x - 5}" y="${r1(Y(m.dMax))}" width="10" height="${r1(Math.max(4, Y(m.dMin) - Y(m.dMax)))}" rx="5" fill="url(#${id}d)"/>`;
-  else for (const v of [m.dMax, m.dMin].filter(num)) s += `<circle cx="${x}" cy="${r1(Y(v))}" r="6" fill="${tempColour(P, v)}" stroke="var(--vc-carte)" stroke-width="2"/>`;
-  const deg = (v) => `<tspan font-weight="700">${c.fmt(v, 1)}°</tspan>`;
-  const signed = (d) => `${d >= 0 ? '+' : '−'}${c.fmt(Math.abs(d), 1)}°`;
-  const marks = [];
-  if (m.hot) marks.push({ v: m.hot.value, colour: tempColour(P, m.hot.value), text: `${deg(m.hot.value)} ${c.t('heat_record_lbl')}`, date: recordDay(c, m.hot.date, false) });
-  if (num(m.dMax)) marks.push({ v: m.dMax, colour: P.texte, text: `${deg(m.dMax)} ${c.t('day_max_lbl')}${num(m.nMax) ? ` · ${signed(m.dMax - m.nMax)}` : ''}` });
-  if (num(m.nMax)) marks.push({ v: m.nMax, colour: P.t3, text: `${c.fmt(m.nMax, 1)}° ${c.t('normal_max_lbl')}` });
-  if (num(m.dMin)) marks.push({ v: m.dMin, colour: P.texte, text: `${deg(m.dMin)} ${c.t('day_min_lbl')}${num(m.nMin) ? ` · ${signed(m.dMin - m.nMin)}` : ''}` });
-  if (num(m.nMin)) marks.push({ v: m.nMin, colour: P.t3, text: `${c.fmt(m.nMin, 1)}° ${c.t('normal_min_lbl')}` });
-  if (m.cold) marks.push({ v: m.cold.value, colour: tempColour(P, m.cold.value), text: `${deg(m.cold.value)} ${c.t('cold_record_lbl')}`, date: recordDay(c, m.cold.date, false) });
-  for (const k of marks) k.plain = k.text.replace(/<[^>]+>/g, '');
-  // From the top down, each name at least a line below the one above; then up from the bottom, so that none leaves the picture.
-  marks.sort((a, b) => b.v - a.v);
-  const gap = fs + 4, two = (k) => !!k.date && x + 30 + (k.plain.length + k.date.length + 3) * fs * 0.56 > w, tall = (k) => (two(k) ? gap - 2 : 0);
-  let below = -Infinity;
-  for (const k of marks) { k.y = Math.max(Y(k.v), below + gap); below = k.y + tall(k); }
-  let floor = h - 4 - fs / 3;
-  for (let i = marks.length - 1; i >= 0; i--) {
-    const k = marks[i];
-    if (k.y + tall(k) > floor) k.y = floor - tall(k);
-    floor = k.y - gap;
-  }
-  const tx = x + 30;
-  for (const k of marks) {
-    s += `<path d="M${x + 10} ${r1(Y(k.v))} H${x + 18} L${tx - 4} ${r1(k.y)}" fill="none" stroke="${k.colour}" stroke-width="1.6"/>`;
-    s += `<text x="${tx}" y="${r1(k.y + fs / 3)}" font-size="${fs}" fill="${k.colour}">${k.text}${k.date && !two(k) ? ` · ${k.date}` : ''}</text>`;
-    if (two(k)) s += `<text x="${tx}" y="${r1(k.y + fs / 3 + gap - 2)}" font-size="${fs - 1}" fill="${P.t3}">${k.date}</text>`;
-  }
-  return s + '</svg>';
-}
-// A bar from 0 to a value of the day, the record of the month as a tick, and its label under the bar on the right.
-function recordRuler(c, w, value, record, label, colour) {
-  const P = c.P, top = Math.max(record, value) * 1.08, X = (v) => 6 + (Math.max(0, v) / top) * (w - 12);
-  return `<svg width="${w}" height="44" viewBox="0 0 ${w} 44" aria-hidden="true"><rect x="6" y="14" width="${w - 12}" height="8" rx="4" fill="${P.filet}"/>` +
-    `<rect x="6" y="14" width="${r1(Math.max(8, X(value) - 6))}" height="8" rx="4" fill="${colour}"/>` +
-    `<line x1="${r1(X(record))}" y1="7" x2="${r1(X(record))}" y2="29" stroke="${P.t2}" stroke-width="3" stroke-linecap="round"/>` +
-    `<text x="${w - 2}" y="42" font-size="12" fill="${P.t3}" text-anchor="end" font-weight="700">${label}</text></svg>`;
-}
-// What the nearest Météo-France station measured yesterday (`climate_recent`, sketch A of the station readings, 2026-11-29): its
-// lowest and highest, its rain and its mean wind in a line, and the normals of the month at that station. Yesterday is published
-// from 11:30 UTC: until then the day before yesterday, said as such; an older day is not shown. A measure Météo-France marks as
-// under verification is left out by the API (null) and named: a line says some are not shown.
-function yesterdayBlock(c, w) {
-  const R = c.data?.climate_recent, P = c.P, days = Array.isArray(R?.days) ? R.days : [];
-  if (R?.status !== 'available' || !days.length) return '';
-  const d = days[days.length - 1], ago = d?.date === c.dayKey(c.now - 86400) ? 1 : d?.date === c.dayKey(c.now - 2 * 86400) ? 2 : 0;
-  if (!ago || !(num(d.tmin_c) || num(d.tmax_c))) return '';
-  const name = stationPlace(R.station?.name), word = c.t(ago === 1 ? 'st_yesterday' : 'st_ago2');
-  const temp = (v) => (num(v) ? `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>` : '–');
-  const said = [num(d.rain_mm) ? (d.rain_mm >= 0.1 ? c.t('st_rain', { mm: mmText(c, d.rain_mm) }) : c.t('st_dry')) : '',
-    num(d.wind_mean_ms) ? c.t('st_wind', { v: c.fmt(d.wind_mean_ms * 3.6) }) : ''].filter(Boolean).join(' · ');
-  const N = R.normals_month, normal = num(N?.tmin_mean_c) && num(N?.tmax_mean_c) && num(N?.month)
-    ? c.t('st_normal', { month: c.monthName(N.month), a: c.fmt(N.tmin_mean_c), b: c.fmt(N.tmax_mean_c) }) : '';
-  const notes = [normal, Array.isArray(d.doubtful) && d.doubtful.length ? c.t('st_doubtful') : ''].filter(Boolean).join(' ');
-  // In a narrow column the distance of the station is left out, so that its name keeps to one line.
-  return title(c, 'thermo', name ? c.t('st_day_at', { d: word, n: esc(name) }) : word, num(R.station?.distance_km) && w >= 330 ? c.t('station_at', { km: c.fmt(R.station.distance_km, 1) }) : '') +
-    `<div class="hier"><b>${temp(d.tmin_c)} / ${temp(d.tmax_c)}</b>${said ? `<span>${said}</span>` : ''}</div>` +
-    (notes ? `<div class="t3" style="font-size:13px;margin-top:4px">${notes}</div>` : '');
-}
-// The name of a Météo-France station as its files write it ("HOUCHES (LES) (74)") said as a place: "Les Houches" (the casing of
-// mfStationName, without the department and with the article first).
-const stationPlace = (s) => {
-  if (typeof s !== 'string' || !s.trim()) return '';
-  const bare = s.trim().replace(/\s*\((\d{2,3}|2[AB])\)$/i, ''), m = bare.match(/^(.*?)\s*\((LE|LA|LES|L')\)$/i);
-  return mfStationName(m ? `${m[2]}${m[2].endsWith("'") ? '' : ' '}${m[1]}` : bare);
-};
 const titleCase = (s) => String(s).toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+// "Is it normal?": the normal (a line) and the value of the day (a dot), on a common scale.
+function tempRuler(c, w, today, normal, all) {
+  const P = c.P, fs = 12, a = Math.floor(Math.min(...all) - 3), b = Math.ceil(Math.max(...all) + 3), X = (v) => 6 + ((v - a) / (b - a)) * (w - 12), id = `t${Math.random().toString(36).slice(2, 8)}`;
+  return `<svg width="${w}" height="46" viewBox="0 0 ${w} 46" aria-hidden="true"><defs><linearGradient id="${id}"><stop offset="0" stop-color="${tempColour(P, a)}"/><stop offset="1" stop-color="${tempColour(P, b)}"/></linearGradient></defs>` +
+    `<rect x="6" y="20" width="${w - 12}" height="8" rx="4" fill="url(#${id})" opacity=".5"/>` +
+    `<line x1="${r1(X(normal))}" y1="13" x2="${r1(X(normal))}" y2="35" stroke="${P.t2}" stroke-width="3" stroke-linecap="round"/>` +
+    `<text x="${r1(clamp(X(normal), 40, w - 40))}" y="45" font-size="${fs}" fill="${P.t3}" text-anchor="middle" font-weight="700">${c.t('normal_lbl', { v: c.fmt(normal, 1) })}</text>` +
+    `<circle cx="${r1(X(today))}" cy="24" r="8" fill="${tempColour(P, today)}" stroke="var(--vc-carte)" stroke-width="3"/>` +
+    `<text x="${r1(clamp(X(today), 16, w - 16))}" y="10" font-size="${fs + 1}" fill="${P.texte}" text-anchor="middle" font-weight="700">${c.fmt(today, 1)}°</text></svg>`;
+}
 function gustRuler(c, w, forecast, measured, record, recordDate) {
   const P = c.P, fs = 12, top = Math.max(60, ...[forecast, measured, record].filter(num)) * 1.1, X = (v) => 6 + (v / top) * (w - 12), id = `q${Math.random().toString(36).slice(2, 8)}`;
   let s = `<svg width="${w}" height="50" viewBox="0 0 ${w} 50" aria-hidden="true"><defs><linearGradient id="${id}"><stop offset="0" stop-color="${P.filet}"/><stop offset="1" stop-color="${P.vent}"/></linearGradient></defs>` +
@@ -3435,50 +2147,6 @@ function mountainDays(c, top, w) {
     `<div class="mjs" style="grid-template-columns:repeat(${list.length},minmax(0,1fr))">${cellsHtml}</div></div>`;
 }
 
-// The snow on the ground from the top down (ADR 0053): one bar per level of Météo-France's snow model, the base and the top included,
-// and the nearest snow station that measured on a row of its own, in blue, at its place among the altitudes.
-const snowDepth = (c, cm) => (cm >= 100 ? `${c.fmt(cm / 100, 2)}&nbsp;m` : `${c.fmt(cm)}&nbsp;cm`);
-function snowDayWord(c, ts) {
-  const d = Math.round((Date.parse(`${c.dayKey(c.now)}T00:00:00Z`) - Date.parse(`${c.dayKey(ts)}T00:00:00Z`)) / 86400000);
-  return d === 0 ? c.t('snow_day0') : d === 1 ? c.t('snow_day1') : dateWord(c, new Date(ts * 1000).toISOString());
-}
-const SNOW_SCALE_CM = 200;  // the full width of a bar of the snow on the ground, unless deeper
-
-function snowBlock(c, N, w) {
-  const L = Array.isArray(N?.levels) ? N.levels.filter((l) => l && num(l.elevation_m) && num(l.depth_cm)) : [];
-  if (N?.status !== 'available' || L.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(N.model_date || '')) return '';
-  const P = c.P, S = N.station && num(N.station.elevation_m) && num(N.station.depth_cm) ? N.station : null;
-  const rows = L.map((l) => ({ ...l, measured: false }));
-  if (S) {
-    const at = rows.findIndex((r) => r.elevation_m < S.elevation_m);
-    rows.splice(at < 0 ? rows.length : at, 0, { elevation_m: S.elevation_m, depth_cm: S.depth_cm, measured: true });
-  }
-  const rowH = 26, pad = 10, labW = 66, right = 92, W = Math.max(240, Math.round(w)), H = pad * 2 + rowH * (rows.length - 1);
-  // A fixed scale, so that 11 cm looks small and 1.5 m deep (owner's choice, 2026-11-29): 2 m, or the next whole metre above the deepest.
-  const max = Math.max(SNOW_SCALE_CM, Math.ceil(Math.max(...rows.map((r) => r.depth_cm)) / 100) * 100), x = (cm) => labW + (cm / max) * (W - labW - right);
-  let g = '';
-  for (let m = 100; m <= max; m += 100) g += `<line x1="${r1(x(m))}" x2="${r1(x(m))}" y1="${pad - 9}" y2="${H - pad + 9}" stroke="${P.filet}" stroke-width="1" stroke-dasharray="2 3"/>`;
-  rows.forEach((r, i) => {
-    const y = pad + i * rowH, col = r.measured ? P.pluie : P.icon.neige, words = r.measured ? c.t('snow_measured', { v: snowDepth(c, r.depth_cm) }) : snowDepth(c, r.depth_cm);
-    g += `<line x1="${labW}" x2="${W - 4}" y1="${y}" y2="${y}" stroke="${P.filet}" stroke-width="1"/>` +
-      `<text x="${labW - 8}" y="${y + 4}" font-size="11" fill="${r.measured ? P.pluie : P.t2}" text-anchor="end">${metres(c, r.elevation_m)}</text>`;
-    if (r.depth_cm > 0) {
-      g += `<rect x="${labW}" y="${y - 7}" width="${r1(Math.max(3, x(r.depth_cm) - labW))}" height="14" rx="4" fill="${col}"/>` +
-        `<text x="${r1(x(r.depth_cm) + 6)}" y="${y + 4}" font-size="12" font-weight="700" fill="${r.measured ? P.pluie : P.texte}">${words}</text>`;
-    } else {
-      g += r.measured ? `<circle cx="${labW + 6}" cy="${y}" r="5" fill="${P.pluie}"/><text x="${labW + 16}" y="${y + 4}" font-size="12" font-weight="700" fill="${P.pluie}">${words}</text>`
-        : `<text x="${labW + 4}" y="${y + 4}" font-size="12" fill="${P.t4}">${c.t('snow_none_here')}</text>`;
-    }
-  });
-  const day = Date.parse(`${N.model_date}T12:00:00Z`) / 1000, when = snowDayWord(c, day);
-  const notes = [c.t('snow_note', { m: esc(N.massif?.name || '–'), d: when }), c.t('snow_note_scale', { s: snowDepth(c, max) })];
-  if (L.some((l) => l.interpolated)) notes.push(c.t('snow_note_between'));
-  if (S && num(S.observed_utc)) notes.push(c.t('snow_note_station', { w: `${snowDayWord(c, S.observed_utc)} ${c.hm(S.observed_utc)}`, n: esc(S.name), a: metres(c, S.elevation_m) }));
-  return `<div class="bloc">${section(c.t('snow_ground'), when)}<div class="mt" style="padding:10px 12px;gap:6px">` +
-    `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${c.t('snow_ground')}">${g}</svg>` +
-    `<div style="font-size:11px;color:${P.t4};line-height:1.35">${notes.join(' ')}</div></div></div>`;
-}
-
 function pageMountain(c) {
   const st = stationsOf(c.config);
   if (!st.length) return '';
@@ -3493,8 +2161,8 @@ function pageMountain(c) {
   // The station's own clock and place (its answer), for the hours, the days and the night.
   const mc = makeContext(c.lang, c.dark, c.width, { ...c.data, point: M.top || M.base }, c.config);
   const top = M.top || null, base = M.base || null;
-  const credit = foot(c, providers(top?.weather_attribution, base?.weather_attribution, M.avalanches?.attribution, M.snow?.attribution));
-  const left = (w) => [head(top ? mountainSentence(mc, top, base) : ''), mountainTiles(mc, M, S), snowBlock(mc, M.snow, w), bulletinBlock(mc, M.avalanches, w)].join('');
+  const credit = foot(c, providers(top?.weather_attribution, base?.weather_attribution, M.avalanches?.attribution));
+  const left = (w) => [head(top ? mountainSentence(mc, top, base) : ''), mountainTiles(mc, M, S), bulletinBlock(mc, M.avalanches, w)].join('');
   c.mountainTilesNarrow = () => mountainTiles(mc, M, S, true);  // drawn again by the card when a word of the tiles is cut
   const right = (w) => (top ? mountainHours(mc, top, base, w) + mountainDays(mc, top, w) : '');
   if (c.wide) {
@@ -3505,222 +2173,6 @@ function pageMountain(c) {
   return `<div class="pile" style="gap:12px">${chips}${left(c.W)}${right(c.W)}</div>${credit}`;
 }
 
-// ------------------------------------------------------------------------------------------------------------- Place page
-// The Place page (ADR 0057 of the API, sketch D "page Lieu" chosen on 2026-11-29): two views swiped left and right, Water (the
-// river station nearest the place that measures a flow, its 48 hours, and the groundwater) then Risks (what Géorisques knows of
-// the place). France only: the answers come from `vigie/card/place`.
-const RISK_GLYPH = {
-  flood: 'goutte', groundwater_flooding: 'goutte', coastal: 'vagues', earthquake: 'onde', ground_movement: 'montagne',
-  coastline_retreat: 'vagues', clay_shrink_swell: 'secheresse', avalanche: 'flocon', forest_fire: 'flamme', volcano: 'flamme',
-  cyclone: 'vent', radon: 'info',
-};
-const LEVEL_TONE = { very_low: 'vert', low: 'vert', moderate: 'orange', high: 'rouge', very_high: 'rouge' };
-const SEISMIC_TONE = { 1: 'vert', 2: 'vert', 3: 'orange', 4: 'rouge', 5: 'rouge' };
-const RADON_TONE = { 1: 'vert', 2: 'jaune', 3: 'orange' };
-const SEASON_TONE = { very_low: 'orange', low: 'jaune', normal: 'vert', high: 'pluie', very_high: 'pluieForte' };
-// Months of a flow against the median of its month: a rule of the card, not of Hub'Eau (a fifth under or a quarter over).
-const FLOW_BELOW = 0.8, FLOW_ABOVE = 1.25;
-// A height that moved by 2 cm or more over the 48 hours is rising or falling (the API's own rule for its trend).
-const TREND_M = 0.02;
-
-const placeWanted = (config, data) => (config?._pages || []).includes('place') &&
-  (data?.normals?.status === 'available' || (typeof data?.point?.weather_provider === 'string' && data.point.weather_provider.startsWith('Météo-France')));
-const placeKey = (config) => `p|${config?.entry_id || ''}`;
-const placeHasRisks = (r) => r?.status === 'available' && ((r.natural || []).length + (r.technological || []).length) > 0;
-const placeHasWater = (w) => w?.status === 'available' && ((w.rivers || []).length > 0 || !!w.groundwater);
-// The views of the Place page that have something to show, in their order.
-// The gases of the sargassum (Martinique) and the next eclipse come with the weather, not with the page: views of their own, last.
-const placeViews = (p, c) => [placeHasWater(p?.water) ? 'water' : null, placeHasRisks(p?.risks) ? 'risks' : null,
-  c && sargassum(c) ? 'sargassum' : null, c && eclipse(c) ? 'eclipse' : null].filter(Boolean);
-
-function placeChips(c, views, view) {
-  const chips = views.map((v) => `<button role="tab" aria-selected="${v === view}" class="sch${v === view ? ' on' : ''}" data-pview="${v}">${c.t(`pl_${v}`)}</button>`).join('');
-  const hint = views.length > 1 ? `<span class="glisse">‹ ${c.t('pl_swipe')} ›</span>` : '';
-  return `<div class="vues"><div class="schs" role="tablist">${chips}</div>${hint}</div>`;
-}
-
-// The 48 hours of the main station: its height, a point an hour, the last one marked.
-function riverCurve(c, series, w, h) {
-  const pts = series.filter((p) => num(p.t) && num(p.height_m));
-  if (pts.length < 2) return '';
-  const P = c.P, t0 = pts[0].t, t1 = pts[pts.length - 1].t;
-  let lo = Math.min(...pts.map((p) => p.height_m)), hi = Math.max(...pts.map((p) => p.height_m));
-  const span = Math.max(hi - lo, 0.05);  // a flat river is drawn flat in the middle, not stretched
-  lo -= span * 0.15; hi = lo + span * 1.3;
-  const x = (t) => 2 + ((t - t0) / Math.max(t1 - t0, 1)) * (w - 8), y = (v) => 4 + (1 - (v - lo) / (hi - lo)) * (h - 8);
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.height_m).toFixed(1)}`).join(' ');
-  const last = pts[pts.length - 1];
-  const svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="display:block">` +
-    `<path d="${line} L${x(last.t).toFixed(1)} ${h} L${x(t0).toFixed(1)} ${h} Z" fill="${alpha(P.pluie, 0.22)}"/>` +
-    `<path d="${line}" fill="none" stroke="${P.pluie}" stroke-width="2" stroke-linejoin="round"/>` +
-    `<circle cx="${x(last.t).toFixed(1)}" cy="${y(last.height_m).toFixed(1)}" r="3.5" fill="${P.pluie}"/></svg>`;
-  return `${svg}<div class="axe"><span>${c.t('pl_ago2')}</span><span>${c.t('pl_yesterday')}</span><span>${c.t('pl_now')}</span></div>`;
-}
-
-// A height to the centimetre, its zeros kept ("1,00 m").
-const fixed = (c, v, d) => (c.lang === 'fr' ? v.toFixed(d).replace('.', ',') : v.toFixed(d));
-
-// A station named as Hub'Eau names it, without the bridge in brackets nor the part after a dash ("L'Arve à Chamonix-Mont-Blanc
-// [Pont de l'Aiguille] - Station amont"): the river and the town, as on the sketch.
-const riverName = (s) => String(s || '').replace(/\s*\[[^\]]*\]/g, '').replace(/\s+-\s+.*$/, '').trim();
-const kmText = (c, km) => (km < 10 ? c.fmt(km, 1) : c.fmt(km));
-
-function riverBlock(c, W, w) {
-  const P = c.P, main = W.main, rivers = W.rivers || [];
-  const R = (main && rivers.find((r) => r.code === main.code)) || rivers[0];
-  if (!R) return '';
-  const series = Array.isArray(main?.series) && main.code === R.code ? main.series.filter((p) => num(p.height_m)) : [];
-  let trend = '';
-  if (series.length >= 2) {
-    const d = series[series.length - 1].height_m - series[0].height_m;
-    const [key, col, sign] = d <= -TREND_M ? ['pl_falling', P.vert, '↘'] : d >= TREND_M ? ['pl_rising', P.orange, '↗'] : ['pl_steady', P.t2, '→'];
-    trend = `<span class="tend" style="color:${col}">${sign} ${c.t(key)}</span>`;
-  } else if (R.trend) {
-    const [key, col, sign] = R.trend === 'falling' ? ['pl_falling_now', P.vert, '↘'] : R.trend === 'rising' ? ['pl_rising_now', P.orange, '↗'] : ['pl_steady_now', P.t2, '→'];
-    trend = `<span class="tend" style="color:${col}">${sign} ${c.t(key)}</span>`;
-  }
-  const height = num(R.height_m) ? `<b class="haut">${fixed(c, R.height_m, 2)}&nbsp;m</b>` : '';
-  const flow = num(R.flow_m3s) ? `<span class="debit">${c.fmt(R.flow_m3s, R.flow_m3s < 10 ? 2 : 1)}&nbsp;m³/s</span>` : '';
-  const km = num(R.distance_km) ? `<span class="src" style="flex:none">${kmText(c, R.distance_km)}&nbsp;km</span>` : '';
-  let s = `<div class="titre">${glyph('goutte', 15, P.t3)}<span>${esc(riverName(R.name) || R.river || '')}</span>${km}</div>` +
-    `<div class="riv">${height}${flow}${trend}</div>`;
-  s += series.length >= 2 ? riverCurve(c, series, w, c.wide ? 96 : 64) : '';
-  const notes = [];
-  const q = R.flow_m3s, m = main?.code === R.code ? main.month_mean_flow_m3s : null;
-  if (num(q) && num(m) && m > 0 && num(main.month)) {
-    const key = q < m * FLOW_BELOW ? 'pl_flow_below' : q > m * FLOW_ABOVE ? 'pl_flow_above' : 'pl_flow_near';
-    notes.push(c.t(key, { m: c.monthName(main.month), q: c.fmt(m, m < 10 ? 1 : 0) }));
-  }
-  const floods = (c.data?.warnings?.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]);
-  if (c.data?.warnings) {
-    const top = floods.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level])[0];
-    notes.push(top ? c.t('pl_vigicrues', { level: c.t(`level_${top.level}`).toLowerCase() }) : c.t('pl_vigicrues_none'));
-  }
-  if (num(R.observed_utc) && c.now - R.observed_utc > 3 * 3600) notes.push(c.t('pl_read_at', { t: c.hm(R.observed_utc) }));
-  if (notes.length) s += `<div class="note">${notes.join(' · ')}</div>`;
-  return s;
-}
-
-// Where the level of the well stands among the same season of the other years: a bar from very low to very high.
-function seasonGauge(c, share, w) {
-  const P = c.P, x = (f) => 6 + f * (w - 12);
-  const mark = num(share) ? `<circle cx="${x(clamp(share, 0, 1)).toFixed(1)}" cy="9" r="6" fill="${P.pluie}" stroke="${P.sur}" stroke-width="2"/>` : '';
-  return `<svg width="${w}" height="18" viewBox="0 0 ${w} 18" aria-hidden="true" style="display:block">` +
-    `<line x1="${x(0)}" y1="9" x2="${x(1)}" y2="9" stroke="${P.filet}" stroke-width="6" stroke-linecap="round"/>` +
-    `<line x1="${x(0.3).toFixed(1)}" y1="9" x2="${x(0.7).toFixed(1)}" y2="9" stroke="${alpha(P.pluie, 0.55)}" stroke-width="6"/>` +
-    `<line x1="${x(0.5).toFixed(1)}" y1="3" x2="${x(0.5).toFixed(1)}" y2="15" stroke="${P.t3}" stroke-width="1.5"/>${mark}</svg>` +
-    `<div class="axe"><span>${c.t('pl_g_low')}</span><span>${c.t('pl_g_normal')}</span><span>${c.t('pl_g_high')}</span></div>`;
-}
-
-function wellBlock(c, W, w) {
-  const G = W.groundwater;
-  if (!G) return '';
-  const P = c.P, cls = G.season_class;
-  const words = cls ? `<span style="color:${P[SEASON_TONE[cls]] || P.texte}">${c.t(`pl_season_${cls}`)}</span>` : `<span>${c.t('pl_season_none')}</span>`;
-  const depth = num(G.depth_m) ? c.t('pl_depth', { d: c.fmt(G.depth_m, 1) }) : num(G.level_m) ? c.t('pl_level', { l: c.fmt(G.level_m, 1) }) : '';
-  let s = title(c, 'vagues', c.t('pl_groundwater'), "Hub'Eau") + `<div class="ligne2">${words}<span class="ecart">${depth}</span></div>`;
-  if (cls) s += seasonGauge(c, G.season_share_below, w);
-  // A well named in words ("NÎMES COURBESSAC (PIEZO)") keeps its name; one named by a code ("PZ1", "B-FC01BIS"), its commune.
-  const named = String(G.name || '').replace(/\s*\(piezo\)\s*/i, '').trim();
-  const name = /\s/.test(named) ? titleCase(named) : G.commune || named;
-  const when = num(G.observed_utc) ? c.t('pl_measured_on', { d: dateWords(c, G.observed_utc) }) : '';
-  const rank = cls && num(G.season_share_below) && G.first_year ? c.t('pl_share', { p: Math.round(G.season_share_below * 100), y: esc(G.first_year) }) : '';
-  s += `<div class="note">${[`${esc(name)}${when ? `, ${when}` : ''}`, rank].filter(Boolean).join(' · ')}</div>`;
-  return s;
-}
-const dateWords = (c, ts) => new Intl.DateTimeFormat(c.lang, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(c.local(ts));
-
-// One row of the Risks view: what Géorisques says at the position first, then for the commune.
-function riskRow(c, r, R) {
-  const P = c.P, at = r.at_place || {}, inC = r.in_commune || {};
-  const here = at.status === 'existing' || at.status === 'concerned';
-  let text, tone;
-  if (r.id === 'earthquake' && num(R.seismic_zone?.zone)) {
-    const z = R.seismic_zone.zone;
-    text = c.t('pl_zone', { w: c.t(`pl_zone_${z}`), n: z }); tone = SEISMIC_TONE[z];
-  } else if (r.id === 'radon' && num(R.radon_class)) {
-    text = c.t('pl_class', { w: c.t(`pl_radon_${R.radon_class}`), n: R.radon_class }); tone = RADON_TONE[R.radon_class];
-  } else if (here && at.level && inC.level && inC.level !== at.level) {
-    text = c.t('pl_here_commune', { a: c.t(`pl_lv_${at.level}`), b: c.t(`pl_lv_${inC.level}`) }); tone = LEVEL_TONE[at.level];
-  } else if (here && at.level) {
-    text = c.t('pl_lv_here', { a: c.t(`pl_lv_${at.level}`) }); tone = LEVEL_TONE[at.level];
-  } else if (here) {
-    text = c.t('pl_at_place'); tone = 'orange';
-  } else {
-    text = c.t('pl_in_commune'); tone = null;
-  }
-  if (r.id === 'industrial_sites' && R.industrial_sites && num(R.industrial_sites.total)) {
-    const S = R.industrial_sites, n = (S.seveso_high || 0) + (S.seveso_low || 0);
-    text += ` (${c.t(n ? 'pl_sites_seveso' : 'pl_sites', { n: S.total, r: c.fmt(S.radius_km), s: n })})`;
-    if (S.seveso_high) tone = 'orange';
-  }
-  const g = RISK_GLYPH[r.id] || 'danger';
-  return { here, html: `<div class="risque">${glyph(g, 16, P.t3, 2.1)}<b>${c.t(`rk_${r.id}`)}</b><span style="color:${tone ? P[tone] : P.t3}">${text}</span></div>` };
-}
-
-function riskList(c, R, kind) {
-  const rows = (R[kind] || []).map((r) => riskRow(c, r, R));
-  if (!rows.length) return '';
-  // At the position first, then the commune; each in Géorisques' order.
-  const html = [...rows.filter((x) => x.here), ...rows.filter((x) => !x.here)].map((x) => x.html).join('');
-  return title(c, kind === 'natural' ? 'montagne' : 'danger', c.t(`pl_${kind}`), kind === 'natural' ? 'Géorisques' : '') + html;
-}
-
-// The Sargassum view of the Place page (sketch B): a line per commune of the bulletin, the nearest first, a dot per sensor, the
-// highest level and value, and under it the sites from "medium".
-function sargassumView(c, chips) {
-  const d = sargassum(c);
-  if (!d) return '';
-  // On a narrow card the word of the level goes and the value takes its colour (the row would overflow at 360 px).
-  const words = c.t('sarg_word'), narrow = c.W < 400;
-  let s = `<div class="frise-l" style="font-size:15px;margin-top:0">${glyph('vagues', 19, c.P.t2, 2.2)}<span>${c.t('sarg_title')}</span>` +
-    (d.day ? `<span class="fin t3" style="font-size:13px">${c.t('sarg_when', { d: d.day })}</span>` : '') + '</div>' +
-    `<div class="t2" style="font-size:13px;margin-top:4px">${c.t('sarg_sub')}</div>`;
-  for (const x of d.communes) {
-    const dots = x.sites.slice().sort((a, b) => (sargLevel(b.h2s) || 0) - (sargLevel(a.h2s) || 0)).map((st) => sargDot(c, sargLevel(st.h2s))).join('');
-    const col = num(x.top) && x.top >= SARG_FROM ? c.P[sargTone(x.top)] : c.P.t2, v = x.peak ? sargPpm(c, x.peak.h2s) : '';
-    s += `<div class="lig" style="margin-top:6px;font-size:14px;align-items:center"><b style="min-width:${c.W > 420 ? 110 : 92}px">${esc(x.name)}</b>` +
-      `<span class="t3" style="font-size:12px;width:40px;flex:none">${x.km !== null ? `${c.fmt(x.km, 0)}&nbsp;km` : ''}</span>` +
-      `<span style="display:flex;gap:3px;align-items:center">${dots}</span>` +
-      (narrow ? '' : `<span style="margin-left:auto;font-weight:700;color:${col};white-space:nowrap">${num(x.top) ? words[x.top] : ''}</span>`) +
-      `<span class="t3" style="${narrow ? 'margin-left:auto;' : 'width:70px;'}flex:none;text-align:right;font-size:13px;white-space:nowrap${narrow && num(x.top) && x.top >= SARG_FROM ? `;font-weight:700;color:${col}` : ''}">${v ? `${v}&nbsp;ppm` : ''}</span></div>`;
-    const hot = x.sites.filter((st) => (sargLevel(st.h2s) || 0) >= SARG_FROM);
-    if (hot.length) s += `<div class="t3" style="font-size:12px;margin-top:-3px">${hot.map(sargPlace).join(', ')}</div>`;
-  }
-  s += `<div style="margin-top:12px">${sargScale(c, d.nearTop || 1, Math.min(c.W, 300))}</div>` +
-    `<div class="note" style="margin-top:6px">${c.t('sarg_view_note')}</div>`;
-  return `<div class="pile" style="gap:12px">${chips}<div>${s}</div></div>${foot(c, providers(d.g.attribution))}`;
-}
-
-function pagePlace(c) {
-  const p = c.place, views = placeViews(p, c);
-  c.placeViews = views;
-  if (!views.length) return `<div class="vide">${c.placeError ? c.t('error') : c.t('loading')}</div>`;
-  const view = views.includes(c.placeView) ? c.placeView : views[0];
-  const chips = placeChips(c, views, view);
-  if (view === 'sargassum') return sargassumView(c, chips); // its answer comes with the weather, not with the page
-  if (view === 'eclipse') return eclipseView(c, chips);
-  const names = [];
-  if (c.data?.warnings && placeHasWater(p.water)) names.push('Vigicrues');
-  if (placeHasWater(p.water)) names.push("Hub'Eau (OFB, BRGM)");
-  if (placeHasRisks(p.risks)) names.push('Géorisques (BRGM)');
-  const credit = foot(c, names);
-  const half = Math.floor((c.W - 28) / 2);
-  if (view === 'water') {
-    const W = p.water;
-    const river = (w) => riverBlock(c, W, w), well = (w) => wellBlock(c, W, w);
-    if (c.wide) return `<div class="pile" style="gap:12px">${chips}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div>${river(half)}</div><div>${well(half)}</div></div></div>${credit}`;
-    const a = river(c.W), b = well(c.W);
-    return `<div class="pile" style="gap:12px">${chips}${a}${a && b ? sep('4px 0') : ''}${b}</div>${credit}`;
-  }
-  const R = p.risks;
-  const nat = riskList(c, R, 'natural'), tech = riskList(c, R, 'technological');
-  const link = typeof R.report_url === 'string' && R.report_url.startsWith('https://www.georisques.gouv.fr/')
-    ? `<a class="lien" href="${esc(R.report_url)}" target="_blank" rel="noopener noreferrer">${glyph('lien', 15, c.P.t2, 2.2)}${c.t('pl_report')}</a>` : '';
-  if (c.wide) return `<div class="pile" style="gap:12px">${chips}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div>${nat}</div><div>${tech}${link ? `<div style="height:14px"></div>${link}` : ''}</div></div></div>${credit}`;
-  return `<div class="pile" style="gap:12px">${chips}${nat}${nat && tech ? sep('2px 0') : ''}${tech}${link}</div>${credit}`;
-}
-
 // Which pages have something to show for this place (a page without data is not shown, even ticked).
 function availablePages(c, wanted) {
   const pt = c.point, d = c.data;
@@ -3729,22 +2181,20 @@ function availablePages(c, wanted) {
     details: !!(pt?.short_term?.steps?.length || pt?.probabilities?.short_range?.windows?.length ||
       (c.inFrance && (nowcastFirst(c) !== null || currentHours(c).length >= 12))),
     alerts: true,
-    place: c.inFrance && c.placeAvailable !== false && placeViews(c.place, c).length > 0,
     sea: !!(d?.tides || (d?.spot && d?.activities)) || beachesOf(c.config).length > 0,
     mountain: stationsOf(c.config).length > 0,
     normal: c.normals?.status === 'available',
-    map: c.mapAvailable !== false, // not with an integration that does not answer `vigie/card/map`
   };
   return wanted.filter((p) => has[p]);
 }
-const PAGE_RENDER = { home: pageHome, details: pageDetails, alerts: pageAlerts, place: pagePlace, sea: pageSea, map: pageMap, mountain: pageMountain, normal: pageNormal };
+const PAGE_RENDER = { home: pageHome, details: pageDetails, alerts: pageAlerts, sea: pageSea, mountain: pageMountain, normal: pageNormal };
 
 // ------------------------------------------------------------------------------------------------------------------- style
 // The home and Details pages (`.pile`) set their own line height: Home Assistant gives its text 1.6, which made their blocks
 // taller than drawn and the card of fixed height overflow on a phone (seen on 2026-11-27). The other pages keep Home Assistant's.
 const STYLE = `
 :host{display:block}
-ha-card{height:824px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;--vc-carte:var(--ha-card-background,var(--card-background-color,#19232E))}
+ha-card{height:760px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;--vc-carte:var(--ha-card-background,var(--card-background-color,#19232E))}
 .root{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:var(--vc-pad);font-weight:500;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 svg{display:block;overflow:visible} svg text{font-family:inherit}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
@@ -3787,7 +2237,6 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .rep{display:flex;flex-direction:column;gap:10px}
 .rep .ligne{display:flex;align-items:center;gap:12px;font-weight:700;line-height:1.15}
 .rep em{font-style:normal}
-.rep .sous{font-size:14px;color:var(--vc-t2);margin:-4px 0 0 38px;line-height:1.3}
 .em-pluie em{color:var(--vc-pluie)} .em-vent em{color:var(--vc-vent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1.5px solid var(--vc-filet);border-radius:999px;padding:4px 11px;color:var(--vc-t2)}
@@ -3807,36 +2256,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .ligne2 .ecart{margin-left:auto}
 .t2{color:var(--vc-t2)} .t3{color:var(--vc-t3)} .b{font-weight:700}
 .vide{color:var(--vc-t2);font-size:14px;padding:8px 0}
-.vues{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.glisse{font-size:12px;color:var(--vc-t4);white-space:nowrap}
-.riv{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px;margin:0 0 8px;min-width:0}
-.riv .haut{font-size:24px;line-height:1.1}
-.riv .debit{font-size:15px;font-weight:700;color:var(--vc-t2)}
-.riv .tend{margin-left:auto;font-size:14px;font-weight:700;white-space:nowrap}
-.axe{display:flex;justify-content:space-between;font-size:11px;color:var(--vc-t4);margin:3px 0 6px}
-.risque{display:grid;grid-template-columns:18px minmax(0,1.15fr) minmax(0,1fr);align-items:center;column-gap:8px;padding:3px 0;font-size:14px;line-height:1.25}
-.risque b{color:var(--vc-texte)}
-.risque span{text-align:right;font-size:13px;font-weight:700}
 .pile{display:flex;flex-direction:column;min-width:0;line-height:normal}
 .duo{display:grid;gap:20px;align-items:center}
 .bloc{display:flex;flex-direction:column;gap:4px;min-width:0}
 .st{display:flex;justify-content:space-between;align-items:center;gap:10px;height:16px;min-width:0}
 .st b{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--vc-t3);white-space:nowrap}
-.eclouds{display:flex;flex-direction:column;gap:8px;min-width:0}
-.erow{display:flex;flex-direction:column;gap:4px;min-width:0}
-.ebar{display:flex;height:14px;border-radius:3px;overflow:hidden}
-.ebar span{display:block;height:100%}
-.eleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11px;color:var(--vc-t3)}
-.eleg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
-.ehead{display:flex;align-items:center;gap:16px;min-width:0}
-.eh-t{display:flex;flex-direction:column;gap:3px;min-width:0}
-.eh-t>b{font-size:19px}
-.eh-t>.t2{font-size:14px}
-.ecols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:10px 0;border-top:1px solid var(--vc-filet);border-bottom:1px solid var(--vc-filet)}
-.ecol{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;text-align:center}
-.ecol .k{font-size:11px;color:var(--vc-t3);text-transform:uppercase;letter-spacing:.05em}
-.ecol .t3{font-size:12px}
-.eprudence{font-size:12px;color:var(--vc-t3);border:1px solid var(--vc-filet);border-radius:10px;padding:8px 10px}
 .st>span{display:block;font-size:10.5px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ramp{display:inline-block;width:72px;height:8px;border-radius:4px;vertical-align:middle;margin:0 6px}
 .now{display:flex;align-items:center;gap:8px;min-width:0;flex:none}
@@ -3845,51 +2269,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .now-t>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now-t>span{font-size:12px;color:var(--vc-t2)}
 .now-t .nl{display:flex;align-items:center;gap:4px;font-size:13px}
-.now-t>.wx{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.15}
-.horloge-tete{align-items:center}
-.horloge{display:flex;align-items:center;gap:10px;flex:none;min-width:0}
-.hh{font-weight:700;letter-spacing:-1px;color:var(--vc-texte);font-variant-numeric:tabular-nums;line-height:1}
-.jd{display:flex;flex-direction:column;gap:1px;line-height:1.15;min-width:0}
-.jd b{font-size:15px;color:var(--vc-texte);white-space:nowrap}
-.jd>span{font-size:14px;color:var(--vc-t2);white-space:nowrap}
-.jd sup{font-size:.62em;vertical-align:.5em;line-height:0}
-.cote{display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0}
-.entete.mur .cote{align-items:flex-start}
-.lh{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--vc-t2);white-space:nowrap;min-width:0;max-width:100%}
-.lh b{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.lh small{font-size:11.5px;color:var(--vc-t4);flex:none}
-.ciel{display:flex;align-items:stretch;gap:6px;border:1px solid var(--vc-filet);border-radius:14px;padding:4px 8px;background:var(--vc-piste);box-sizing:border-box;flex:none}
-.lune{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:64px;flex:none;border-left:1px solid var(--vc-filet);line-height:1.1}
-.lune b{font-size:12px;color:var(--vc-texte);white-space:nowrap}
-.lune small{font-size:9.5px;color:var(--vc-t3);white-space:nowrap}
-.jauges{display:grid;grid-template-columns:1fr 1fr;gap:4px;flex:none}
-.jauges.quatre{grid-template-columns:repeat(4,minmax(0,1fr))}
-.jauges.rang{display:flex;flex-wrap:wrap}
-.jauges.rang .jauge{flex:1 1 118px}
-.jauge{display:flex;align-items:center;gap:5px;border:1px solid;border-radius:10px;padding:3px 5px;min-width:0;height:38px;box-sizing:border-box}
-.jauge>span{display:flex;flex-direction:column;line-height:1.1;min-width:0}
-.jauge b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.jauge b small{font-size:9.5px;font-weight:500;color:var(--vc-t3)}
-.jauge>span>small{font-size:9.5px;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.jauges.quatre .jauge{flex-direction:column;justify-content:center;height:auto;padding:4px 2px;gap:2px}
-.jauges.quatre .jauge>span{align-items:center;max-width:100%}
-.jauges.petites .jauge{height:36px;padding:3px 4px;gap:4px}
-.jauges.petites .jauge b{font-size:12px}
-.jauges.petites .jauge>span>small{font-size:9px}
-.jauges.mini .jauge{padding:3px;gap:3px}
-.jauges.mini .jauge b{font-size:11px}
-.jauges.mini .jauge b small{font-size:8.5px}
-.jauges.mini .jauge>span>small{font-size:8.5px}
-.now.col{align-items:center;gap:8px}
-.now.col .now-t{flex:none;gap:2px}
-.now.col .nt{display:flex;align-items:center;gap:4px;overflow:visible}
-.ciel.ligne{align-items:center;gap:8px;height:24px;padding:0 10px;font-size:12px;color:var(--vc-t2);white-space:nowrap;overflow:hidden}
-.ciel.ligne.serre{gap:6px}
-.ciel.ligne b{color:var(--vc-texte);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.ciel.ligne .dj{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.ciel.ligne .uvb{border-radius:5px;padding:1px 5px;font-weight:800;font-size:11px;flex:none}
-.ciel.ligne .ml2{display:flex;align-items:center;gap:4px;margin-left:auto;flex:none}
-.pastille.petite{font-size:12px!important;padding:3px 9px 3px 7px;gap:4px}
+.now-f{display:flex;flex-direction:column;gap:2px;flex:none;color:var(--vc-t2);white-space:nowrap}
+.now-f>span{display:block;overflow:hidden;text-overflow:ellipsis}
+.now-f svg{display:inline-block;vertical-align:-1px;margin-right:4px}
 .tuile{display:flex;align-items:center;gap:10px;height:56px;box-sizing:border-box;padding:0 12px;border-radius:12px;border:1px solid;width:100%;color:var(--vc-texte);flex:none}
 .tuile .tt{display:flex;flex-direction:column;gap:1px;flex:0 1 auto;min-width:0}
 .tuile .tt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3897,12 +2279,6 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .tuile .tb{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:60px;container-type:inline-size}
 .tuile .bars{height:30px;display:flex;align-items:flex-end;gap:4px}
 .tuile .bars i,.bars5 i{flex:1 1 0;border-radius:3px;display:block}
-.hier{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
-.hier b{font-size:24px;font-weight:700}
-.hier span{font-size:15px;color:var(--vc-t2)}
-.skyl{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:var(--vc-t3);margin:2px 0 3px;white-space:nowrap}
-.cols .sk{position:absolute;height:9px;border-radius:2px;display:block}
-.cols .bo{position:absolute;pointer-events:none}
 .tuile .tl{display:flex;justify-content:space-between;font-size:10px;color:var(--vc-t3);font-weight:500;white-space:nowrap}
 @container (max-width:130px){.tuile .tl span:nth-child(2){display:none}}
 @container (max-width:80px){.tuile .tl{display:none}}
@@ -3913,11 +2289,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .lb{position:absolute;text-align:center;font-weight:700;line-height:1.2;white-space:nowrap}
 .lb2{position:absolute;font-size:10px;color:var(--vc-t4);white-space:nowrap;line-height:1.2}
 .lb2.pk{font-size:12px;font-weight:700}
-.lb2.wm{width:56px;text-align:center;font-size:9.5px;font-weight:700}
-.lb2.qmm{font-weight:700}
-.q15{position:absolute;border-radius:3px 3px 1px 1px}
 .lb2.tk{text-align:center;font-weight:700;color:var(--vc-t3)}
 .lb2.dn{font-weight:700;color:var(--vc-t2)}
+.pl{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;height:38px;width:100%;font-size:10px;font-weight:700}
+.pl i{display:block;width:min(18px,70%);border-radius:4px}
 .pc{font-size:10px;color:var(--vc-t3);white-space:nowrap}.rf{line-height:14px}
 .vt{display:flex;flex-direction:column;align-items:center;line-height:1.25}
 .vt span{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:700;color:var(--vc-t2)}
@@ -3925,19 +2300,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .hr{font-size:11px;font-weight:700;white-space:nowrap}
 .dh{display:flex;flex-direction:column;align-items:center;gap:1px}
 .dh b{font-size:13px;white-space:nowrap}
+.dh .ds{display:flex;align-items:center;gap:3px;height:13px;font-size:11px;font-weight:600;white-space:nowrap}
+.dh .ds i{display:block;width:5px;height:5px;border-radius:50%}
 .db{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
-.db .rz{display:flex;align-items:flex-end;justify-content:center;height:26px;width:100%}
-.db b{font-size:12px;line-height:1;padding-bottom:1px;white-space:nowrap}
-.defil{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-user-select:none;user-select:none}
-.defil::-webkit-scrollbar{display:none}
-@media (hover:hover) and (pointer:fine){.defil{cursor:grab}.defil.tire{cursor:grabbing}}
-.defil.fd{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 14px),transparent)}
-.defil.fg{-webkit-mask-image:linear-gradient(to right,transparent,#000 14px);mask-image:linear-gradient(to right,transparent,#000 14px)}
-.defil.fg.fd{-webkit-mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
-.rli{display:inline-flex;align-items:center;gap:2px;vertical-align:middle}.rli i{display:block;flex:none;width:9px;height:9px;border-radius:2px}.rli small{font-size:10px;margin:0 2px 0 1px}.rli .u{margin-left:3px}
-.rli.serree{gap:1px}.rli.serree i{width:8px;height:8px}.rli.serree small{margin:0 1px}.rli.serree .u{margin-left:2px}
-.sund{display:grid;gap:4px;line-height:normal}.sund>span{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}.sund b{font-size:13px;white-space:nowrap}
-.sund .ds{display:flex;align-items:center;gap:3px;font-size:12px;font-weight:600;white-space:nowrap}.sund .ds i{display:block;flex:none;width:6px;height:6px;border-radius:50%}
+.db .bw{height:8px;width:100%;display:flex;align-items:center;justify-content:center}
+.gauge{display:block;width:70%;height:5px;border-radius:3px;background:var(--vc-creux);overflow:hidden}
+.gauge i{display:block;height:100%;border-radius:3px}
+.db b{font-size:12px;white-space:nowrap}
 .vt2{display:flex;align-items:center;gap:2px;margin-top:3px;font-size:12px;font-weight:700;color:var(--vc-t2);white-space:nowrap}
 .vt2 small{font-size:9px;font-weight:500;color:var(--vc-t3);margin-left:2px}
 .serre .db b{font-size:11px}.serre .vt2{font-size:11px;gap:1px}.serre .vt2 small{font-size:8px;margin-left:1px}
@@ -3962,12 +2331,6 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .sch{border:1.5px solid var(--vc-filet);border-radius:999px;padding:5px 13px;font-size:14px;font-weight:700;color:var(--vc-t2);white-space:nowrap}
 .sch.on{border-color:var(--vc-accent);color:var(--vc-accent);background:color-mix(in srgb,var(--vc-accent) 14%,transparent)}
 .sch:focus-visible{outline:2px solid var(--vc-accent);outline-offset:2px}
-/* the tab of the beach shown and its star: one pill, whose star stretches to the height of the tab (the tabs give back their
-   padding on a phone, see pageSea) */
-.schx{display:inline-flex;align-items:stretch;border:1.5px solid var(--vc-accent);border-radius:999px;background:color-mix(in srgb,var(--vc-accent) 14%,transparent)}
-.schx .sch{border:0;background:none;padding-right:4px}
-.bstar{width:26px;margin-right:3px;border-radius:999px;display:grid;place-items:center;flex:none}
-.bstar:focus-visible{outline:2px solid var(--vc-accent);outline-offset:-2px}
 .mth{display:flex;align-items:baseline;gap:10px;min-width:0}
 .mth b{font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mth span{font-size:13px;color:var(--vc-t3);white-space:nowrap;margin-left:auto}
@@ -4026,877 +2389,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .bw small{font-size:11px;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bstrip{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:1px;height:14px}
 .bstrip i{display:block;border-radius:2px}
-.bparts{display:flex;align-items:center;gap:12px;min-width:0}
-.bprs{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
-.bpr{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;column-gap:8px;padding:5px 0;border-top:1px solid var(--vc-filet)}
-.bpr:first-child{border-top:0}
-.bto{cursor:pointer}
-.bto.on{border-color:var(--vc-accent)}
-.bt .chev{color:var(--vc-accent);font-weight:700}
-.bback{font-size:11px;font-weight:700;color:var(--vc-accent);white-space:nowrap}
-.bmer .note.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bpr>.bpd{width:10px;height:10px;border-radius:50%}
-.bpn,.bpv{display:flex;flex-direction:column;min-width:0;line-height:1.2}
-.bpv{align-items:flex-end}
-.bpn b{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bpv b{font-size:14px;font-weight:700;white-space:nowrap}
-.bpn small,.bpv small{font-size:11px;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btab{display:grid;gap:3px;align-items:center}
 .btab .h{font-size:10px;font-weight:700;color:var(--vc-t3);text-align:center;white-space:nowrap}
 .btab .l{font-size:11px;font-weight:700;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btab .l small{font-size:10px;font-weight:500;color:var(--vc-t3)}
 .btab .c{border-radius:5px;display:flex;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;min-width:0}
-.carte-page{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0}
-.carte-page .pied{margin-top:0}
-.macts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:none}
-.mact{display:flex;align-items:center;justify-content:center;gap:5px;border:1.5px solid var(--vc-filet);border-radius:999px;padding:6px 4px;font-size:13px;font-weight:700;color:var(--vc-t2);white-space:nowrap;overflow:hidden;min-width:0}
-.mact span{overflow:hidden;text-overflow:ellipsis}
-.mact.on{background:var(--vc-accent);border-color:var(--vc-accent);color:var(--vc-sur)}
-.carte-zone{position:relative;flex:1 1 auto;min-height:200px;border-radius:14px;overflow:hidden;border:1.5px solid var(--vc-filet)}
-.carte-box,.carte-box .carte-gl{position:absolute;inset:0}.carte-box.off{visibility:hidden}
-.carte-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
-.vigie-pin{position:absolute;pointer-events:auto;z-index:2;display:flex;align-items:center;gap:5px;height:26px;max-width:190px;padding:0 9px 0 7px;border:1px solid var(--s-line);border-radius:13px;box-sizing:border-box;background:color-mix(in srgb,var(--s-surface) 94%,transparent);color:var(--s-ink);font-size:13px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-.vigie-pin.selected{border-color:var(--s-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--s-accent) 35%,transparent);z-index:3}
-.vigie-pin .pd{flex:none;width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--s-ink) 30%,transparent)}
-.vigie-pin .pd.none{border:1px dashed var(--s-muted);box-shadow:none;box-sizing:border-box}
-.vigie-pin .pt{overflow:hidden;text-overflow:ellipsis}
-.vigie-pin svg.pi{flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.vigie-pin .ptd{color:var(--s-accent)}
-.fav{position:absolute;pointer-events:none;z-index:4;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
-.fiche{position:absolute;left:8px;right:8px;bottom:8px;z-index:5;max-width:440px;box-sizing:border-box;background:var(--vc-carte);border:1.5px solid var(--vc-filet);border-radius:14px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.35);line-height:normal;color:var(--vc-texte)}
-.fiche .fh{display:flex;align-items:flex-start;gap:8px}
-.fiche .fn{flex:1 1 auto;min-width:0}
-.fiche .fn b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fiche .fn small{display:block;font-size:13px;color:var(--vc-t3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fiche .x{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--vc-filet);display:grid;place-items:center;flex:none}
-.fiche .fvds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.fiche .fvds span{display:flex;align-items:center;justify-content:center;gap:4px;border-radius:9px;padding:5px 2px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;min-width:0}
-.fiche .fnow{font-size:13px;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fiche .fnow b{color:var(--vc-texte)}
-.fiche .fw{display:inline-flex;align-items:center;gap:3px;vertical-align:-2px}
-.fiche .acts{display:flex;gap:8px}
-.fiche .acts button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:11px;padding:8px 12px;font-size:14px;font-weight:700;border:1.5px solid var(--vc-filet);white-space:nowrap}
-.fiche .acts button.go{flex:1 1 auto;background:var(--vc-accent);border-color:var(--vc-accent);color:var(--vc-sur)}
-.fiche .plein{font-size:12px;color:var(--vc-t2)}
-.keep[disabled],.bstar[disabled]{opacity:.45;cursor:default}
-.carte-msg{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:16px;text-align:center;color:var(--vc-t3);font-size:14px;pointer-events:none}
-.carte-zone .maplibregl-ctrl-attrib{font-size:10px}
-/* the weather of the towns: the pills of the home map of the website (vigie-web MapView.svelte), its bar of moments */
-.carte-towns{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
-.vigie-town{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--s-ink);font-size:12px;font-weight:600;line-height:1;text-align:center}
-.vigie-town .tpl{display:flex;align-items:center;gap:3px;height:28px;box-sizing:border-box;padding:0 8px 0 3px;border:1px solid var(--s-line);border-radius:14px;background:color-mix(in srgb,var(--s-surface) 94%,transparent);box-shadow:0 1px 3px rgba(0,0,0,.22);white-space:nowrap;font-variant-numeric:tabular-nums}
-.vigie-town.selected .tpl,.vigie-town:focus-visible .tpl{border-color:var(--s-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--s-accent) 30%,transparent)}
-.vigie-town:focus-visible{outline:none}
-.vigie-town .tpl b{font-size:15px;font-weight:700}
-.vigie-town .tpl .lo{font-size:12px;opacity:.9}
-.vigie-town .tpl .rn,.vigie-town .tpl .wd{display:flex;align-items:center;gap:1px;margin-left:2px;padding-left:4px;border-left:1px solid var(--s-line);font-size:11.5px}
-.vigie-town .dr,.vigie-town .ar{width:10px;height:11px;fill:currentColor;display:block}
-.vigie-town .nm{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;line-height:13px;text-shadow:0 0 2px var(--s-surface),0 0 3px var(--s-surface),0 0 4px var(--s-surface)}
-.clq{position:absolute;left:8px;top:8px;z-index:4;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--vc-carte);border:1.5px solid var(--vc-filet);box-shadow:0 1px 4px rgba(0,0,0,.25)}
-.clq.open{border-color:var(--vc-accent)}
-.clq-menu{position:absolute;left:8px;top:48px;z-index:6;width:236px;max-width:calc(100% - 16px);box-sizing:border-box;background:var(--vc-carte);border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px;box-shadow:0 6px 18px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:2px;color:var(--vc-texte)}
-.clq-menu .t{font-size:11px;font-weight:700;color:var(--vc-t3);text-transform:uppercase;letter-spacing:.04em;padding:4px 8px 2px}
-.clq-menu button{display:flex;align-items:flex-start;gap:9px;padding:8px;border-radius:8px;font-size:14px;font-weight:600;line-height:18px}
-.clq-menu button .bx{width:18px;height:18px;box-sizing:border-box;border-radius:5px;border:1.5px solid var(--vc-t3);display:grid;place-items:center;flex:none}
-.clq-menu button[aria-checked="true"] .bx{background:var(--vc-accent);border-color:var(--vc-accent)}
-.clq-menu small{display:block;font-size:12px;font-weight:500;line-height:1.3;color:var(--vc-t3);margin-top:2px}
-.vt-moments{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;align-items:center;gap:4px;max-width:calc(100% - 52px);box-sizing:border-box;overflow-x:auto;padding:5px 6px;background:var(--vc-carte);border:1px solid var(--vc-filet);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);scrollbar-width:none;touch-action:pan-x}
-.vt-moments::-webkit-scrollbar{display:none}
-.vt-moments button{flex:none;padding:6px 9px;border:1px solid transparent;border-radius:8px;color:var(--vc-texte);font-size:13px;font-weight:600;line-height:1;white-space:nowrap}
-.vt-moments button[aria-pressed="true"]{background:var(--vc-accent);color:var(--vc-sur)}
-.carte-flow{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
-.carte-wind{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
-.vigie-wind{position:absolute;left:0;top:0;pointer-events:auto;padding:0;border:0;background:none;line-height:0;cursor:pointer}
-.vigie-wind svg{display:block;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
-.vigie-wind svg text{font-family:inherit}
-.vigie-wind .gust{position:absolute;left:calc(50% + var(--r) * .55);top:calc(50% - var(--r) * 1.25);font-size:calc(var(--r) * .7);font-weight:700;line-height:1;color:var(--s-ink);text-shadow:0 0 2px var(--s-surface),0 0 2px var(--s-surface),0 0 3px var(--s-surface);pointer-events:none}
-.vigie-wind.selected::after{content:'';position:absolute;left:50%;top:50%;width:calc(var(--r) * 2 + 8px);height:calc(var(--r) * 2 + 8px);box-sizing:border-box;border:2px solid var(--s-accent);border-radius:50%;transform:translate(-50%,-50%)}
-.carte-legend{flex:none;display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:1.35;color:var(--vc-t3);margin-top:-2px}
-.carte-legend .lg{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px}
-.carte-legend b{color:var(--vc-t2);font-weight:600}
-.carte-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.carte-legend .ink{width:16px;height:2px;border-radius:1px}
-.carte-legend .dot{width:9px;height:9px;border-radius:50%}
-.carte-radar{position:absolute;left:8px;bottom:8px;z-index:4;width:min(300px,calc(100% - 16px));box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:7px 10px 6px;background:var(--vc-carte);border:1px solid var(--vc-filet);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);color:var(--vc-texte)}
-.carte-radar .rt{font-size:13px;font-weight:600;line-height:1.25}
-.carte-radar .rc{display:flex;align-items:center;gap:8px}
-.carte-radar .rp{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:72px;padding:6px 10px;border-radius:999px;background:var(--vc-accent);color:var(--vc-sur);font-size:12px;font-weight:600;line-height:1}
-.carte-radar .rp svg{width:11px;height:11px;fill:currentColor}
-.carte-radar input[type=range]{flex:1 1 auto;min-width:0;margin:0;accent-color:var(--vc-accent);touch-action:pan-y}
-.carte-radar .rl{display:flex;height:8px;border-radius:4px;overflow:hidden;border:1px solid var(--vc-filet)}
-.carte-radar .rl i{flex:1 1 0}
-.carte-radar .rk{position:relative;height:13px;font-size:10.5px;line-height:13px;color:var(--vc-t3)}
-.carte-radar .rk span{position:absolute;top:0;white-space:nowrap}
-.carte-radar .rn{font-size:11px;line-height:1.3;color:var(--vc-t3)}
-.fiche .wnow{display:flex;align-items:center;gap:10px}
-.fiche .wnow .wb{flex:none;line-height:0}
-.fiche .wnow .wb svg{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
-.fiche .wnow div{display:flex;flex-direction:column;gap:2px;font-size:14px;min-width:0}
-.fiche .wnow small{color:var(--vc-t2);font-size:13px}
-.fiche .wnote{font-size:12px;color:var(--vc-t3)}
-.fiche .tnow{display:flex;align-items:center;gap:8px;min-width:0}
-.fiche .tnow .tt{font-size:30px;font-weight:700;line-height:1;flex:none}
-.fiche .tnow .tf{display:flex;flex-direction:column;gap:2px;min-width:0}
-.fiche .tnow .tf b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fiche .tnow .tf small{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--vc-t2);white-space:nowrap;overflow:hidden}
-.fiche .tuile{height:50px}
-.fiche .thrs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
-.fiche .thr{display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 0 4px;border-radius:6px;font-size:11px;color:var(--vc-t2);min-width:0}
-.fiche .thr.first{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--vc-accent) 60%,transparent)}
-.fiche .thr b{font-size:14px;line-height:1.1}
-.fiche .thr i{font-style:normal;min-height:13px;display:flex;align-items:center;gap:1px;white-space:nowrap}
-.fiche .tday{display:flex;align-items:baseline;gap:8px;font-size:13px;color:var(--vc-t2);border-top:1px solid var(--vc-filet);padding-top:6px}
-.fiche .tday b{font-size:15px}
-.fiche .tday .mm{margin-left:auto}
 `;
-
-// ------------------------------------------------------------------------------------------------------------------ the map
-// The Map page (ADR 0048 of the API; sketch "Carte · fiche d'abord" of 2026-11-28): the spots of the instance on a map of the
-// coast, each coloured by the verdict of the activity chosen (the best of the daylight hours of the next 24, as on the pins of
-// the website's `/sea` page) with a figure of its hour beside it, and the places of the coast (bathing sites, ports, slipways,
-// anchorages, dive sites). A touch on a spot opens its sheet: its four verdicts, its hour, a star that keeps it among the
-// beaches of the Sea page (`vigie/card/favorites/set`: six at most, shared by every screen of the entry) and its Sea page. A
-// place that is not a spot has a sheet without them (no surf forecast there). MapLibre GL JS is served by the integration
-// beside the card and loaded only when the page opens; the background is OpenFreeMap's, in the website's two styles, with
-// the names in French where the tiles have them (vigie-web `src/lib/basemap.ts`).
-const MAPLIBRE_VERSION = '6.14.0'; // the integration's `frontend/maplibre/`, its digests checked by `tests_ha/test_map.py`
-// Where the card was loaded from (`/local/vigie/`, where the integration copies it with compressed copies of MapLibre, or
-// `/vigie/`): read from the stack of an error thrown while the file runs. A module has no `document.currentScript`, and
-// `import.meta` would make the file one that the tests' Node cannot run; `/vigie/` when the stack does not say.
-const CARD_HOME = (() => {
-  try { throw new Error('where'); } catch (err) {
-    const m = String(err?.stack || '').match(/(https?:\/\/[^\s'"()]*?\/)vigie-card\.js/);
-    return m ? m[1] : '/vigie/';
-  }
-})();
-const MAP_LIB = `${CARD_HOME}maplibre/maplibre-gl.mjs?v=${MAPLIBRE_VERSION}`;
-const MAP_CSS = `${CARD_HOME}maplibre/maplibre-gl.css?v=${MAPLIBRE_VERSION}`;
-let mapLib = null;
-const loadMapLib = () => (mapLib ||= import(MAP_LIB).catch((err) => { mapLib = null; throw err; }));
-// MapLibre 6 draws with WebGL 2: a screen without it keeps the other pages, and this one says that the map is not available.
-let webgl2 = null;
-function hasWebgl2() {
-  if (webgl2 !== null) return webgl2;
-  try {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    webgl2 = !!gl;
-    gl?.getExtension('WEBGL_lose_context')?.loseContext(); // the test does not keep a context of the few a page has
-  } catch (err) { webgl2 = false; }
-  return webgl2;
-}
-const MAP_STYLE_URL = { dark: 'https://tiles.openfreemap.org/styles/dark', light: 'https://tiles.openfreemap.org/styles/positron' };
-// Vigie's own base map (vigie-web `docs/basemap.md`): the website's style, given by the integration (`vigie/card/basemap`,
-// `basemap.py`), names its tiles with the protocol `vigie-base://tile/{z}/{x}/{y}?local=<folder>&then=<OpenFreeMap's tile>`.
-// A tile the copy holds (the world up to zoom 5, France and its overseas departments up to 8: vigie-web
-// `src/lib/basemap-coverage.json`) is read there, a few times lighter and kept a year by the browser; any other, or one the copy
-// cannot give, is OpenFreeMap's. One source and one set of layers: the map and the towns read from its tiles work as before.
-// An instance without the copy gives no style, and the map draws OpenFreeMap's as before.
-const BASEMAP_PROTOCOL = 'vigie-base';
-const BASEMAP_WORLD_ZOOM = 5, BASEMAP_MAX_ZOOM = 8;
-const BASEMAP_BOXES = [ // west, south, east, north: mainland France, Guadeloupe, Martinique, Guyane, La Réunion, Mayotte
-  [-5.6, 41.2, 9.9, 51.3], [-63.2, 15.8, -60.9, 18.2], [-61.3, 14.3, -60.7, 14.95], [-54.7, 2.1, -51.5, 5.9],
-  [55.1, -21.45, 55.9, -20.8], [44.9, -13.1, 45.35, -12.6],
-];
-const BASEMAP_WAIT_MS = 3000; // the map does not wait longer for the integration's style: OpenFreeMap's then, ours next time
-let basemapProtocolAdded = false;
-const basemapStyles = new Map(); // `entry|theme` -> the promise of the integration's style (null: OpenFreeMap's)
-// Whether Vigie's copy holds a tile (vigie-web `heldTile`).
-function basemapHeld(z, x, y) {
-  if (!Number.isInteger(z) || z < 0 || z > BASEMAP_MAX_ZOOM) return false;
-  if (z <= BASEMAP_WORLD_ZOOM) return true;
-  const n = 2 ** z, at = (v) => Math.min(n - 1, Math.max(0, Math.floor(v * n)));
-  const mx = (lon) => (lon + 180) / 360;
-  const my = (lat) => { const r = (lat * Math.PI) / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
-  return BASEMAP_BOXES.some(([w, s, e, nn]) => x >= at(mx(w)) && x <= at(mx(e)) && y >= at(my(nn)) && y <= at(my(s)));
-}
-// The tile, where Vigie's copy of it is (null when the copy does not hold it), and OpenFreeMap's address of it.
-function basemapAddresses(url) {
-  const parsed = new URL(url);
-  const [z, x, y] = parsed.pathname.split('/').filter(Boolean).map(Number);
-  const local = parsed.searchParams.get('local'), then = parsed.searchParams.get('then');
-  if (parsed.protocol !== `${BASEMAP_PROTOCOL}:` || ![z, x, y].every(Number.isInteger) || !then) throw new Error(`Vigie card: not a tile of the base map: ${url}`);
-  return { local: local && basemapHeld(z, x, y) ? `${local}/${z}/${x}/${y}.pbf` : null, then };
-}
-// A tile for MapLibre (`addProtocol`): Vigie's when its copy holds it, else (or when the copy cannot give it) OpenFreeMap's.
-async function basemapTileFetch(params, abort) {
-  const { local, then } = basemapAddresses(params.url), signal = abort?.signal;
-  if (local) {
-    try {
-      const response = await fetch(local, { signal });
-      if (response.ok) return { data: await response.arrayBuffer() };
-    } catch (err) {
-      if (signal?.aborted) throw err;
-    }
-  }
-  const response = await fetch(then, { signal });
-  if (response.status === 204 || response.status === 404) return { data: new ArrayBuffer(0) }; // no tile there: an empty one
-  if (!response.ok) throw new Error(`Vigie card base map: ${then} answered ${response.status}`);
-  return { data: await response.arrayBuffer(), cacheControl: response.headers.get('cache-control') ?? undefined, expires: response.headers.get('expires') ?? undefined };
-}
-// The website's map: a spot in four steps of blue by its verdict (`--surf-q0` to `--surf-q3` of vigie-web `src/app.css`),
-// the bathing sites in teal, the pins on its surface colour.
-const MAP_COLOURS = {
-  dark: { ink: '#e2e9ed', muted: '#8b9ea9', line: '#22323c', surface: '#121e26', accent: '#72b4e2', q: ['#2a3b46', '#2f6185', '#4f97c9', '#9fd3f5'], bath: '#5fd0c4' },
-  light: { ink: '#12222c', muted: '#566873', line: '#d2dbe1', surface: '#f9fbfc', accent: '#1d5a85', q: ['#d5e0e7', '#9fc0d6', '#4f8fbd', '#1b5582'], bath: '#13857a' },
-};
-const MAP_BAND = { good: 3, possible: 2, poor: 0 };
-const MAP_ACTS = ['surf', 'kite', 'boat', 'shore_fishing'];
-const MAP_PINS = 12; // spots drawn with their figure at once, the best first; the other spots shown keep their dot
-const MAP_GAP = 34; // px between two spots shown: one in each zone of the map, the others appear closer in
-const MAP_PLACES_MS = 6 * 3600 * 1000; // the integration reads the places once a day
-const MAP_LAYERS = ['spot-dot', 'bath-dot', 'place-dot'];
-const MAP_TIDE = {
-  rising: '<path d="M1.5 14c1.6-1.2 3-1.2 4.4 0s2.8 1.2 4.2 0 2.8-1.2 4.4 0"/><path d="M8 10.5V2.5M5 5.5l3-3 3 3"/>',
-  falling: '<path d="M1.5 14c1.6-1.2 3-1.2 4.4 0s2.8 1.2 4.2 0 2.8-1.2 4.4 0"/><path d="M8 2.5v8M5 7.5l3 3 3-3"/>',
-};
-const MAP_ARROW = '<path d="M8 13V3M4 7l4-4 4 4"/>';
-const MAP_LOCALE_FR = {
-  'CooperativeGesturesHandler.WindowsHelpText': 'Ctrl + molette pour zoomer',
-  'CooperativeGesturesHandler.MacHelpText': '⌘ + molette pour zoomer',
-  'CooperativeGesturesHandler.MobileHelpText': 'Deux doigts pour déplacer la carte',
-  'NavigationControl.ZoomIn': 'Zoomer', 'NavigationControl.ZoomOut': 'Dézoomer',
-  'AttributionControl.ToggleAttribution': 'Afficher les crédits', 'AttributionControl.MapFeedback': 'Signaler une erreur de la carte',
-};
-// The star of a kept beach: filled when it is kept.
-const star = (on, s, col, line) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill="${on ? col : 'none'}" stroke="${on ? col : line}" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
-const mapAct = (c) => (MAP_ACTS.includes(c.mapAct) ? c.mapAct : 'surf');
-const mapBand = (s, act) => MAP_BAND[s?.verdicts?.[act]] ?? -1;
-
-// The figure of a pin, for the activity chosen: the swell and its period for the surf, the wind for the kite and the boat, the
-// stage of the tide for the fishing on foot (as the website's pins).
-function mapPinText(c, s, act) {
-  const n = s?.now || {};
-  if (act === 'surf') return num(n.swell_m) ? `${c.fmt(n.swell_m, 1)} m${num(n.period_s) ? ` · ${c.fmt(n.period_s)} s` : ''}` : null;
-  if (act === 'kite' || act === 'boat') return num(n.wind_kmh) ? `${c.fmt(n.wind_kmh)} km/h` : null;
-  return ['high', 'mid', 'low'].includes(n.tide_stage) ? c.t(`mp_stage_${n.tide_stage}`) : null;
-}
-
-// The places of `vigie/card/places` (short lists, in the order of its `fields`) as objects.
-function placesOf(answer) {
-  const f = Array.isArray(answer?.fields) ? answer.fields : [], list = Array.isArray(answer?.places) ? answer.places : [];
-  const [i, t, la, lo, n, ne, q] = ['id', 'type', 'lat', 'lon', 'name', 'near', 'quality'].map((k) => f.indexOf(k));
-  if (i < 0 || t < 0 || la < 0 || lo < 0) return [];
-  const text = (p, k) => (k >= 0 && typeof p[k] === 'string' && p[k] ? p[k] : null);
-  return list.filter((p) => Array.isArray(p) && typeof p[i] === 'string' && num(p[la]) && num(p[lo]))
-    .map((p) => ({ id: p[i], type: p[t], lat: p[la], lon: p[lo], name: text(p, n), near: text(p, ne), quality: text(p, q) }));
-}
-
-// The button of the star: with its words in a sheet, alone in the tab of the beach shown on the Sea page. Disabled when six
-// beaches are kept already, with the reason in its title.
-function keepButton(c, id, alone = false) {
-  const P = c.P, kept = keptOf(c.config), on = kept.includes(id), full = !on && kept.length >= MAX_BEACHES;
-  const words = c.t(on ? 'mp_kept' : 'mp_keep'), why = full ? c.t('mp_full') : c.t(on ? 'mp_unkeep_help' : 'mp_keep_help');
-  return `<button class="${alone ? 'bstar' : 'keep'}${on ? ' on' : ''}" data-keep="${esc(id)}" aria-pressed="${on}" title="${esc(why)}"` +
-    `${alone ? ` aria-label="${esc(why)}"` : ''}${full ? ' disabled' : ''}>${star(on, 16, P.jaune, P.t2)}${alone ? '' : `<span>${words}</span>`}</button>`;
-}
-
-// The hour of a spot in its sheet: its time, the swell, the wind and the tide. `short`: without the words, when the line was
-// cut (a phone's card of 339 px).
-function mapNowLine(c, s, short = false) {
-  const P = c.P, n = s?.now || {}, parts = [];
-  if (num(n.time_utc)) parts.push(`<b>${c.hourOnly(n.time_utc)}</b>`);
-  if (num(n.swell_m)) parts.push(`${short ? '' : `${c.t('mp_swell')} `}${c.fmt(n.swell_m, 1)}&nbsp;m${num(n.period_s) ? ` · ${c.fmt(n.period_s)}&nbsp;s` : ''}`);
-  if (num(n.wind_kmh)) parts.push(`<span class="fw">${num(n.wind_from_deg) ? arrow(12, n.wind_from_deg, P.vent) : ''}${short ? '' : `${c.t('mp_wind')} `}${c.fmt(n.wind_kmh)}&nbsp;km/h</span>`);
-  if (n.tide_trend === 'rising' || n.tide_trend === 'falling') parts.push(c.t(short ? `mp_${n.tide_trend}` : n.tide_trend === 'rising' ? 'sea_rising' : 'sea_falling'));
-  return parts.length > (num(n.time_utc) ? 1 : 0) ? `<div class="fnow">${parts.join(' · ')}</div>` : '';
-}
-
-function mapSpotSheet(c, s) {
-  const P = c.P;
-  const vds = MAP_ACTS.map((a) => {
-    const v = s.verdicts?.[a], col = VERDICT_COLOUR[v] ? P[VERDICT_COLOUR[v]] : P.t4;
-    const said = `${c.t(`ma_${a}`)}${c.lang === 'fr' ? '&nbsp;: ' : ': '}${VERDICT_COLOUR[v] ? c.t(`verdict_${v}`) : c.t('mp_no_verdict')}`;
-    return `<span title="${said}" aria-label="${said}" style="background:${alpha(col, 0.16)};color:${col}">${glyph(ACTIVITY_GLYPH[a], 13, col, 2.2)}${c.t(`ma_${a}`)}</span>`;
-  }).join('');
-  const sub = [s.place, num(s.facing_deg) ? c.t('mp_facing', { d: s.facing_deg }) : null].filter(Boolean).map(esc).join(' · ');
-  const full = !keptOf(c.config).includes(s.id) && keptOf(c.config).length >= MAX_BEACHES;
-  const open = c.seaWanted ? `<button class="go" data-open-sea="${esc(s.id)}">${glyph('vagues', 16, P.sur, 2.2)}<span>${c.t('mp_open')}</span></button>` : '';
-  const acts = c.keptReady || open ? `<div class="acts">${c.keptReady ? keepButton(c, s.id) : ''}${open}</div>` : '';
-  return `<div class="fiche" role="dialog" aria-label="${esc(s.name || '')}"><div class="fh"><div class="fn"><b>${esc(s.name || s.id)}</b>${sub ? `<small>${sub}</small>` : ''}</div>` +
-    `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>` +
-    `<div class="fvds">${vds}</div>${mapNowLine(c, s)}${full && c.keptReady ? `<div class="plein">${c.t('mp_full')}</div>` : ''}` +
-    `${c.keepError ? `<div class="plein">${c.t('mp_keep_error')}</div>` : ''}${acts}</div>`;
-}
-
-function mapPlaceSheet(c, p) {
-  const P = c.P, kind = TEXT[c.lang]?.[`pl_${p.type}`] ? c.t(`pl_${p.type}`) : p.type;
-  const sub = [p.name ? kind : null, p.near ? c.t('mp_near', { n: p.near }) : null].filter(Boolean).map(esc).join(' · ');
-  const tone = QUALITY_TONE[p.quality];
-  const quality = tone ? `<div class="fnow">${c.t('water_quality')}${c.lang === 'fr' ? '&nbsp;: ' : ': '}<b style="color:${P[tone]}">${c.t(`quality_${p.quality}`)}</b> · ${c.t('quality_d')}</div>` : '';
-  return `<div class="fiche" role="dialog" aria-label="${esc(p.name || kind)}"><div class="fh"><div class="fn"><b>${esc(p.name || kind)}</b>${sub ? `<small>${sub}</small>` : ''}</div>` +
-    `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>${quality}<div class="note">${c.t('mp_place_note')}</div></div>`;
-}
-
-// Who the points come from: the credits of the spots, of their hour and of the places (the background says its own, in the
-// map's corner).
-function mapCredit(c) {
-  const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution, c.townsAttribution, c.flowAttribution, c.windAttribution, c.radarAttribution].filter((x) => typeof x === 'string').join(' ');
-  const names = providers(text);
-  names.push(...[...SEA_PROVIDERS, 'Sandre'].filter((p) => text.includes(p)));
-  if (c.places?.by_type?.bathing) names.push(c.t('bathing_source'));
-  return foot(c, names);
-}
-
-// ------------------------------------------------------------------------------------------------ the weather of the towns
-// The pills of the website's home map (its "Weather" layer, vigie-web#164, sketch B of 2026-11-28), drawn the same way: for each
-// town the background names in view (40 at most, the most important first, none over another), the sky and the temperature in
-// its colour; a drop and the millimetres when rain is due within 3 hours; the gust when the wind blows hard. A bar picks the
-// moment shown; a touch opens the town's sheet. The weather comes through the integration (`vigie/card/towns`), which asks the
-// instance's `/v1/points` for every screen of the house at the pace the public server allows (`towns.py`).
-const TOWN_GRID = 0.05; // the API's weather grid: two towns of a cell share one reading
-const TOWNS_PER_ASK = 40;
-const TOWN_FROM_ZOOM = { city: 3, town: 6, village: 9 }; // the zoom from which the background names each kind of place
-const TOWN_ORDER = { city: 0, town: 1, village: 2 };
-const PILL_H = 44, PILL_GAP = 4, PILL_POINT = 7; // a pill and its name under it, px; its town's point is 7 px above its bottom
-const RAIN_SHOWN_MM = 0.2, GUST_SHOWN_KMH = 45, WIND_SHOWN_KMH = 30;
-const TOWN_FRESH_MS = 15 * 60 * 1000; // a town's weather read again after this (the integration keeps it as long)
-const MAP_LAYER_IDS = ['towns', 'flow', 'wind', 'radar']; // the wind's two and the radar, off at first
-const MAP_LAYERS_ON = { towns: true }; // the layers shown at first
-const MAP_LAYERS_KEY = 'vigie-card-map-layers'; // the layers chosen, kept by the browser of each screen
-const townsKept = new Map(); // `entry|cell`: { at, weather } of the towns read, for every card of the page
-function townCell(lat, lon) {
-  const snap = (v) => Math.round(Math.round(v / TOWN_GRID) * TOWN_GRID * 1e4) / 1e4 + 0;
-  let lo = snap(lon);
-  if (lo > 180) lo -= 360; else if (lo < -180) lo += 360;
-  return [clamp(snap(lat), -90, 90), lo];
-}
-const cellKey = (cell) => `${cell[0].toFixed(2)},${cell[1].toFixed(2)}`;
-// A town of the background (OpenMapTiles' `place` layer): its name as the map writes it, in the card's language when the tiles
-// have it; null for a country, a region, a suburb or a hamlet (vigie-web `townOf`).
-function townOf(props, coords, lang) {
-  if (!props || !(String(props.class) in TOWN_FROM_ZOOM)) return null;
-  const text = (k) => (typeof props[k] === 'string' && props[k] ? props[k] : null);
-  const name = (lang === 'en' ? text('name_en') : text(`name:${lang}`)) ?? text('name:latin') ?? text('name');
-  const [lon, lat] = Array.isArray(coords) ? coords : [];
-  return name && num(lat) && num(lon) ? { name, lat, lon } : null;
-}
-// The moments of the bar: now, in 3, 6 and 9 hours, tomorrow at 8 and 14 h, the two days after (vigie-web `moments`).
-function townMoments(nowS) {
-  const next = nowS - (nowS % 3600) + 3600;
-  return [{ kind: 'now' }, ...[2, 5, 8].map((k) => ({ kind: 'hour', t: next + k * 3600 })), { kind: 'local', days: 1, hour: 8 },
-    { kind: 'local', days: 1, hour: 14 }, { kind: 'day', days: 2 }, { kind: 'day', days: 3 }];
-}
-const townDay = (t, off) => new Date((t + off) * 1000).toISOString().slice(0, 10);
-// The instant of a moment at a town (the start of its hour): a coming hour is the same everywhere, tomorrow's is the town's own.
-function townMomentTime(m, nowS, off) {
-  if (m.kind === 'now') return nowS - (nowS % 3600);
-  if (m.kind === 'hour') return m.t;
-  const midnight = Math.floor((nowS + off) / 86400) * 86400 - off;
-  return midnight + m.days * 86400 + m.hour * 3600;
-}
-const strongWind = (gust, wind) => ((gust ?? 0) >= GUST_SHOWN_KMH || (wind ?? 0) >= WIND_SHOWN_KMH ? (gust ?? wind) : null);
-const maxOf = (list) => { const v = list.filter(num); return v.length ? Math.max(...v) : null; };
-const either = (a, b) => (num(a) ? a : num(b) ? b : null);
-// What a town shows at a moment (vigie-web `readAt`): the sky, the temperature (the highest of the day for a day, with the
-// lowest), the rain of the 3 hours from then (of the day for a day), the wind when it blows hard; null when its forecast does not
-// reach the moment.
-function townReadAt(w, m, nowS) {
-  const off = num(w?.utc_offset_s) ? w.utc_offset_s : 0, hours = Array.isArray(w?.hourly) ? w.hourly.filter((h) => h && num(h.time_utc)) : [];
-  if (m.kind === 'day') {
-    const date = townDay(nowS + m.days * 86400, off), d = (Array.isArray(w?.daily) ? w.daily : []).find((x) => x && x.date === date);
-    if (!d || !num(d.tmax)) return null;
-    return { kind: wmoKind(d.code), temp: d.tmax, low: num(d.tmin) ? d.tmin : null, rain: num(d.rain_mm) ? d.rain_mm : 0,
-      wind: num(d.wind_max) && d.wind_max >= WIND_SHOWN_KMH ? d.wind_max : null, deg: null };
-  }
-  const at = townMomentTime(m, nowS, off), i = hours.findIndex((h) => h.time_utc <= at && at < h.time_utc + 3600);
-  const hour = i >= 0 ? hours[i] : null, next3 = i >= 0 ? hours.slice(i, i + 3) : [];
-  const rain = next3.reduce((a, h) => a + (num(h.precipitation_mm) ? h.precipitation_mm : 0), 0);
-  if (m.kind === 'now') {
-    const cur = w?.current || {}, temp = either(cur.temp_c, hour?.temp_c);
-    if (temp === null) return null;
-    return { kind: atNight(wmoKind(either(cur.weather_code, hour?.weather_code)), hour?.is_day !== false), temp, low: null, rain,
-      wind: strongWind(either(cur.gust_kmh, hour?.wind_gust_kmh), either(cur.wind_kmh, hour?.wind_kmh)), deg: either(cur.wind_deg, hour?.wind_deg) };
-  }
-  if (!hour || !num(hour.temp_c)) return null;
-  return { kind: atNight(wmoKind(hour.weather_code), hour.is_day !== false), temp: hour.temp_c, low: null, rain,
-    wind: strongWind(maxOf(next3.map((h) => h.wind_gust_kmh)), maxOf(next3.map((h) => h.wind_kmh))), deg: num(hour.wind_deg) ? hour.wind_deg : null };
-}
-// The width of a pill with what it shows, px (the website's measures, a little generous), and the box kept free around it.
-function pillWidth(r, name) {
-  let w = 62; // the icon, the temperature and the padding
-  if (r && num(r.low)) w += 22;
-  if (r && r.rain >= RAIN_SHOWN_MM) w += 36;
-  if (r && num(r.wind)) w += 34;
-  return Math.max(w, Math.min(150, name.length * 6.6 + 8));
-}
-const pillBox = (x, y, w) => [x - w / 2, y + PILL_POINT - PILL_H, x + w / 2, y + PILL_POINT];
-const boxesTouch = (a, b) => a[0] < b[2] + PILL_GAP && b[0] < a[2] + PILL_GAP && a[1] < b[3] + PILL_GAP && b[1] < a[3] + PILL_GAP;
-const PILL_DROP = '<svg class="dr" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1Z"/></svg>';
-const pillArrow = (from) => (num(from) ? `<svg class="ar" viewBox="0 0 16 16" style="transform:rotate(${Math.round(from + 180)}deg)" aria-hidden="true"><path d="M8 1.5 L12.5 12 L8 9.6 L3.5 12 Z"/></svg>` : '');
-// The inside of a pill: the icon of the sky, the temperature in its colour (and the lowest, for a day), the rain, a strong wind;
-// the town's name under it (vigie-web `pillHtml`).
-function pillHtml(c, name, r) {
-  const P = c.P;
-  const low = num(r.low) ? `<span class="lo" style="color:${tempColour(P, r.low)}">${c.fmt(r.low)}°</span>` : '';
-  const rain = r.rain >= RAIN_SHOWN_MM ? `<span class="rn" style="color:${P.pluie}">${PILL_DROP}${c.fmt(r.rain, r.rain < 10 ? 1 : 0)}</span>` : '';
-  const wind = num(r.wind) ? `<span class="wd" style="color:${P.vent}">${pillArrow(r.deg)}${Math.round(r.wind)}</span>` : '';
-  return `<span class="tpl">${icon(P, r.kind, 24)}<b style="color:${tempColour(P, r.temp)}">${c.fmt(r.temp)}°</b>${low}${rain}${wind}</span><span class="nm">${esc(name)}</span>`;
-}
-// What a screen reader says of a pill.
-function pillLabel(c, name, r) {
-  const parts = [`${c.fmt(r.temp)}°${num(r.low) ? ` / ${c.fmt(r.low)}°` : ''}`];
-  if (r.rain >= RAIN_SHOWN_MM) parts.push(c.t('mp_rain_mm', { v: c.fmt(r.rain, 1) }));
-  if (num(r.wind)) parts.push(`${c.t('gusts')} ${Math.round(r.wind)} km/h`);
-  return `${name}${c.lang === 'fr' ? ' : ' : ': '}${parts.join(', ')}`;
-}
-// The words of a moment of the bar, at the clock of the place of the card.
-function momentLabel(c, m) {
-  if (m.kind === 'now') return c.t('mp_now');
-  if (m.kind === 'hour') return c.hourOnly(m.t);
-  if (m.kind === 'local') return c.t('mp_tomorrow', { h: c.lang === 'fr' ? `${m.hour} h` : `${pad2(m.hour)}:00` });
-  const iso = c.dayKey(c.now + m.days * 86400);
-  return `${c.dayName(iso)} ${Number(iso.slice(8))}`;
-}
-function momentsBar(c) {
-  return `<div class="vt-moments" role="group" aria-label="${c.t('mp_moment')}">` + townMoments(c.now).map((m, i) =>
-    `<button aria-pressed="${i === (c.townMoment || 0)}" data-moment="${i}">${momentLabel(c, m)}</button>`).join('') + '</div>';
-}
-// The sheet of a town (the website's short card of a pill, `TownTip`): now, the rain of the hour, the next six hours, the day.
-function mapTownSheet(c, t) {
-  const w = t.weather || {}, P = c.P;
-  const point = { coordinates: { lat: t.lat, lon: t.lon }, utc_offset_s: w.utc_offset_s, current: w.current || {}, rain_nowcast: w.rain_nowcast, hourly: w.hourly || [], daily: w.daily || [] };
-  const tc = makeContext(c.lang, c.dark, c.width, { point }, { ...c.config, _pages: [] }); // the clock of the town; its rain opens nothing
-  const m = momentOfPoint(tc), cur = point.current;
-  const feel = [num(m.feels) ? c.t('feels', { t: c.fmt(m.feels) }) : '', num(cur.humidity_pct) ? c.t('mp_humidity', { n: Math.round(cur.humidity_pct) }) : ''].filter(Boolean).join(' · ');
-  const wind = num(m.wind) ? `<small>${num(m.deg) ? arrow(11, m.deg, P.vent) : ''}<span>${c.fmt(m.wind)}&nbsp;km/h${num(m.deg) ? ` ${c.t('dir_from')[c.sector(m.deg)]}` : ''}${num(m.gust) ? ` · ${c.t('gusts')} ${c.fmt(m.gust)}` : ''}</span></small>` : '';
-  const now = `<div class="tnow">${icon(P, m.kind, 44)}<span class="tt" style="color:${tempColour(P, m.temp)}">${c.fmt(m.temp)}°</span>` +
-    `<div class="tf">${m.label ? `<b>${esc(m.label)}</b>` : ''}${feel ? `<small>${feel}</small>` : ''}${wind}</div></div>`;
-  const rain = rainTile(tc, Math.min(c.W, 400)).replace('<button class="tuile"', '<div class="tuile"').replace(/<\/button>$/, '</div>');
-  const hours = currentHours(tc).filter((h) => num(h.temp_c)).slice(0, 6).map((h, i) => {
-    const day = h.is_day !== false, sun = day ? (num(h.cloud_cover_pct) ? 1 - h.cloud_cover_pct / 100 : sunOfCode(h.weather_code)) : null;
-    const mm = num(h.precipitation_mm) && h.precipitation_mm >= 0.1 ? c.fmt(h.precipitation_mm, 1) : '';
-    return `<div class="thr${i ? '' : ' first'}" style="background:${glow(P, sun, day)}"><span>${tc.hourOnly(h.time_utc)}</span>${icon(P, atNight(wmoKind(h.weather_code), day), 22)}` +
-      `<b style="color:${tempColour(P, h.temp_c)}">${c.fmt(h.temp_c)}°</b><i style="color:${P.pluie}">${mm}</i>` +
-      `<i>${num(h.wind_deg) ? arrow(9, h.wind_deg, P.t3) : ''}${c.fmt(h.wind_kmh)}</i></div>`;
-  }).join('');
-  const today = (point.daily || []).find((d) => d && d.date === tc.dayKey(tc.now));
-  const day = today && num(today.tmax) ? `<div class="tday"><span>${c.t('mp_today')}</span><b style="color:${tempColour(P, today.tmax)}">${c.fmt(today.tmax)}°</b>` +
-    `<span style="color:${tempColour(P, today.tmin)}">${c.fmt(today.tmin)}°</span><span class="mm">${num(today.rain_mm) && today.rain_mm >= 0.1 ? `${c.fmt(today.rain_mm, 1)} mm` : c.t('mp_dry')}</span></div>` : '';
-  return `<div class="fiche" role="dialog" aria-label="${esc(t.name)}"><div class="fh"><div class="fn"><b>${esc(t.name)}</b><small>${c.t('mp_town_now', { t: tc.hm(tc.now) })}</small></div>` +
-    `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>${now}${rain}` +
-    `${hours ? `<div class="thrs">${hours}</div>` : ''}${day}</div>`;
-}
-
-// ------------------------------------------------------------------------------------------------ the wind of the map
-// The two wind layers of the website's map, drawn the same way (vigie-web `windField.ts`, `windFlow.ts`, `wind.ts`), both off
-// until a screen turns them on. The forecast wind: thin trails that follow the wind of Météo-France's models for the whole hour
-// nearest to now (ARPEGE over the world and Europe, AROME over France), on a canvas over the map's, under the pins; three grids
-// sent as PNG images whose red and green bytes are the east and north components, read through the integration
-// (`vigie/card/wind_field`, the images at an address of Home Assistant that asks for its login). The wind measured now: a badge
-// per Météo-France station or offshore buoy in the five colours of the site, the strongest kept where two would touch
-// (`vigie/card/wind`). Measured is never a forecast, a forecast never a measure, and neither is a warning.
-const FIELD_ORDER = { france: 0, europe: 1, world: 2 }; // the finest first: the order in which a point is looked for
-const FIELD_RAMP_STEPS = 8; // a grid fades into the coarser one over this many of its own steps from its edge
-const FLOW_STRONG_KMH = [40, 60]; // the trails take the colours of the badges' steps 4 and 5 from these speeds
-const FLOW_PX_PER_S = 8; // pixels a trail's head moves per second for a wind of 1 m/s, the same at every zoom
-const FLOW_HISTORY = 12, FLOW_FRAME_MS = 1000 / 30, FLOW_LIFE_MIN = 45, FLOW_LIFE_SPREAD = 60;
-const FLOW_ALPHA_STEPS = 6, FLOW_ALPHA_MAX = 0.66, FLOW_WIDTHS = [1.1, 1.5], FLOW_MAX_DPR = 2;
-const FLOW_FRESH_MS = 10 * 60 * 1000, LAYER_RETRY_MS = 60 * 1000, WIND_FRESH_MS = 6 * 60 * 1000;
-const WIND_STEPS = [20, 30, 40, 60]; // km/h: the five colours of a badge
-const WIND_GUST_ABOVE_KMH = 15; // the gust written on a badge when it is this much above the mean
-// The site's tokens (`--wind-1` … `--wind-5`, `--on-wind-1`, `--flow` of vigie-web `src/app.css`), light and dark.
-const WIND_COLOURS = {
-  light: { w: ['#8fc3a6', '#3f9fb8', '#2f5fa8', '#6b3fa0', '#b0287a'], on1: '#12222c', flow: '#23465b' },
-  dark: { w: ['#7cc39b', '#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'], on1: '#0c151b', flow: '#d2e1ea' },
-};
-const flowGridsKept = new Map(); // the address of an image -> its grid, for every card of the page (the newest six)
-
-const wrapLon = (lon) => ((((lon + 180) % 360) + 360) % 360) - 180;
-const nearestHour = (ms) => Math.round(ms / 3600000) * 3600;
-// The grids worth loading for a view: the world always, a finer one once the map is close enough and over its box.
-function levelsWanted(field, view, zoom) {
-  if (!field || field.status !== 'ok' || !Array.isArray(field.levels)) return [];
-  return field.levels.filter((l) => l && (l.whole_world || (zoom >= (l.min_zoom || 0) && view && view[0] <= l.bbox[2] && view[2] >= l.bbox[0] && view[1] <= l.bbox[3] && view[3] >= l.bbox[1])));
-}
-// The grid of an image from its pixels (RGBA): east and north components in m/s, NaN where the model has no value.
-function gridFromPixels(level, rgba) {
-  const n = level.width * level.height;
-  if (rgba.length !== n * 4) throw new Error(`the image of ${level.id} is not ${level.width} x ${level.height}`);
-  const u = new Float32Array(n), v = new Float32Array(n), k = level.scale_ms / 127.5;
-  for (let i = 0; i < n; i++) {
-    const p = i * 4;
-    if (rgba[p + 2] < 128) { u[i] = NaN; v[i] = NaN; } else { u[i] = (rgba[p] - 127.5) * k; v[i] = (rgba[p + 1] - 127.5) * k; }
-  }
-  const [west, south, east, north] = level.bbox;
-  return { id: level.id, image: level.image, west, south, east, north, step: level.step_deg, width: level.width, height: level.height,
-    wholeWorld: !!level.whole_world, ramp: level.whole_world ? 0 : FIELD_RAMP_STEPS * level.step_deg, u, v };
-}
-const finestFirst = (grids) => [...grids].sort((a, b) => FIELD_ORDER[a.id] - FIELD_ORDER[b.id]);
-// The wind of one grid at a point, bilinear between the four nodes around it, into `out` ([east, north] m/s); false outside or
-// where a node around it has no value.
-function sampleGrid(g, lon, lat, out) {
-  const fy = (g.north - lat) / g.step;
-  if (!(fy >= 0) || fy > g.height - 1) return false;
-  let fx;
-  if (g.wholeWorld) { fx = (wrapLon(lon) - g.west) / g.step; fx = ((fx % g.width) + g.width) % g.width; } else {
-    fx = (lon - g.west) / g.step;
-    if (!(fx >= 0) || fx > g.width - 1) return false;
-  }
-  const i0 = Math.floor(fx), j0 = Math.min(Math.floor(fy), g.height - 2);
-  const i1 = g.wholeWorld ? (i0 + 1) % g.width : Math.min(i0 + 1, g.width - 1);
-  const tx = fx - i0, ty = fy - j0, a = j0 * g.width, b = a + g.width;
-  const u = (g.u[a + i0] * (1 - tx) + g.u[a + i1] * tx) * (1 - ty) + (g.u[b + i0] * (1 - tx) + g.u[b + i1] * tx) * ty;
-  if (Number.isNaN(u)) return false; // outside AROME's domain: the coarser grid is taken
-  const v = (g.v[a + i0] * (1 - tx) + g.v[a + i1] * tx) * (1 - ty) + (g.v[b + i0] * (1 - tx) + g.v[b + i1] * tx) * ty;
-  if (Number.isNaN(v)) return false;
-  out[0] = u; out[1] = v;
-  return true;
-}
-// How much a grid counts at a point: 1 inside, down to 0 at its edge over `ramp` degrees.
-function edgeWeight(g, lon, lat) {
-  if (g.wholeWorld || g.ramp <= 0) return 1;
-  const d = Math.min(lon - g.west, g.east - lon, lat - g.south, g.north - lat);
-  return d <= 0 ? 0 : d >= g.ramp ? 1 : d / g.ramp;
-}
-const sampleScratch = new Float32Array(2);
-// The wind at a point from the grids (finest first), each faded into the next over its edge; false where none has a value.
-function sampleWind(grids, lon, lat, out) {
-  let left = 1, u = 0, v = 0;
-  for (let i = 0; i < grids.length; i++) {
-    const g = grids[i];
-    if (!sampleGrid(g, lon, lat, sampleScratch)) continue;
-    const take = left * (i === grids.length - 1 ? 1 : edgeWeight(g, lon, lat));
-    if (take <= 0) continue;
-    u += take * sampleScratch[0]; v += take * sampleScratch[1]; left -= take;
-    if (left < 1e-3) break;
-  }
-  if (left >= 1) return false;
-  out[0] = u / (1 - left); out[1] = v / (1 - left);
-  return true;
-}
-const flowClass = (ms) => (ms * 3.6 >= FLOW_STRONG_KMH[1] ? 2 : ms * 3.6 >= FLOW_STRONG_KMH[0] ? 1 : 0);
-const flowAlpha = (ms) => 0.2 + 0.46 * Math.min(1, ms / 15); // a calm breeze barely shows, a strong wind reads clearly
-const flowCount = (w, h) => Math.round(Math.min(3000, Math.max(150, (w * h) / 650))); // one trail per 25 x 25 px
-
-// The trails of the forecast wind on a 2D canvas laid right after the map's (the website draws them with WebGL and strokes them
-// on a 2D canvas where it lacks it; on a card's small map the 2D canvas is enough). About 30 images a second; each trail lives
-// 1.5 to 3.5 s, then starts again at a random place of the screen. While the map moves the canvas is empty (no trail lags behind
-// the background); it stops altogether while the page, the card or the trails are not shown. "Reduce motion": drawn once, still.
-class WindFlow {
-  constructor(map, colours, still) {
-    this.map = map; this.colours = colours; this.still = still;
-    this.grids = []; this.n = 0; this.w = 0; this.h = 0; this.raf = 0; this.last = 0; this.running = false;
-    this.wind = new Float32Array(2);
-    const canvas = (this.canvas = document.createElement('canvas'));
-    canvas.className = 'carte-flow';
-    canvas.setAttribute('aria-hidden', 'true');
-    this.ctx = canvas.getContext('2d');
-    map.getCanvas().after(canvas);
-    this.moving = map.isMoving();
-    this.onMoveStart = () => { this.moving = true; this.clear(); };
-    this.onMoveEnd = () => { this.moving = false; this.len.fill(0); if (this.still) this.drawStill(); };
-    this.onResize = () => { this.resize(); if (this.still) this.drawStill(); };
-    map.on('movestart', this.onMoveStart); map.on('moveend', this.onMoveEnd); map.on('resize', this.onResize);
-    this.frame = this.frame.bind(this);
-    this.resize();
-  }
-  // The grids to follow, the finest first; the same again (the map moved): nothing changes.
-  setGrids(grids) {
-    const same = grids.length === this.grids.length && grids.every((g, i) => g === this.grids[i]);
-    this.grids = grids;
-    if (same) return;
-    this.age.set(this.life); // every trail starts again on the new wind
-    this.len.fill(0);
-    if (this.still) this.drawStill(); else if (!grids.length) this.clear();
-  }
-  recolour(colours) { this.colours = colours; if (this.still) this.drawStill(); }
-  // Drawn while the page and the card are shown; stopped, nothing runs.
-  run(on) {
-    if (on === this.running) return;
-    this.running = on;
-    if (on && !this.still) { this.last = 0; this.raf = requestAnimationFrame(this.frame); } else { cancelAnimationFrame(this.raf); this.raf = 0; }
-    if (on && this.still) this.drawStill();
-  }
-  destroy() {
-    this.run(false);
-    this.map.off('movestart', this.onMoveStart); this.map.off('moveend', this.onMoveEnd); this.map.off('resize', this.onResize);
-    this.canvas.remove();
-  }
-  resize() {
-    const box = this.map.getContainer(), w = box.clientWidth, h = box.clientHeight, dpr = Math.min(FLOW_MAX_DPR, window.devicePixelRatio || 1);
-    this.w = w; this.h = h;
-    this.canvas.width = Math.max(1, Math.round(w * dpr)); this.canvas.height = Math.max(1, Math.round(h * dpr));
-    this.ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = flowCount(w, h);
-    if (n === this.n) return;
-    this.n = n;
-    this.lon = new Float64Array(n); this.lat = new Float64Array(n); this.speed = new Float32Array(n);
-    this.age = new Uint16Array(n); this.life = new Uint16Array(n); // all at 0: each trail is placed at the first image
-    this.hx = new Float32Array(n * FLOW_HISTORY); this.hy = new Float32Array(n * FLOW_HISTORY);
-    this.len = new Uint8Array(n); this.head = new Uint8Array(n);
-  }
-  clear() { this.ctx?.clearRect(0, 0, this.w, this.h); }
-  frame(now) {
-    this.raf = requestAnimationFrame(this.frame);
-    if (now - this.last < FLOW_FRAME_MS - 2) return;
-    const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : FLOW_FRAME_MS / 1000;
-    this.last = now;
-    if (this.moving && !this.map.isMoving()) this.onMoveEnd(); // a move whose end was not heard
-    if (this.moving || !this.grids.length || this.w < 2 || this.h < 2) return;
-    this.step(dt);
-    this.draw();
-  }
-  drawStill() {
-    this.clear();
-    if (this.moving || !this.grids.length || this.w < 2) return;
-    for (let i = 0; i < this.n; i++) this.place(i);
-    for (let k = 0; k < FLOW_HISTORY; k++) this.step(FLOW_FRAME_MS / 1000, false);
-    this.draw();
-  }
-  // A new start for trail `i`, at a random place of the screen where the model has a wind.
-  place(i) {
-    const spread = !this.still && this.life[i] === 0; // the first trails do not all end together
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const x = Math.random() * this.w, y = Math.random() * this.h, at = this.map.unproject([x, y]);
-      if (!Number.isFinite(at.lat) || Math.abs(at.lat) > 85) continue;
-      if (!sampleWind(this.grids, wrapLon(at.lng), at.lat, this.wind)) continue;
-      this.lon[i] = at.lng; this.lat[i] = at.lat;
-      this.speed[i] = Math.hypot(this.wind[0], this.wind[1]);
-      this.life[i] = FLOW_LIFE_MIN + Math.floor(Math.random() * FLOW_LIFE_SPREAD);
-      this.age[i] = spread ? Math.floor(Math.random() * this.life[i]) : 0;
-      this.len[i] = 0;
-      this.push(i, x, y);
-      return true;
-    }
-    this.len[i] = 0; this.life[i] = 1; this.age[i] = 1;
-    return false;
-  }
-  push(i, x, y) {
-    const head = (this.head[i] + 1) % FLOW_HISTORY;
-    this.head[i] = head;
-    this.hx[i * FLOW_HISTORY + head] = x; this.hy[i * FLOW_HISTORY + head] = y;
-    if (this.len[i] < FLOW_HISTORY) this.len[i]++;
-  }
-  // Every head moves with the wind of its place for `dt` seconds: the same speed on screen at every zoom (Mercator).
-  step(dt, respawn = true) {
-    const map = this.map, f = (FLOW_PX_PER_S * dt * 360) / (512 * 2 ** map.getZoom()), w = this.w, h = this.h;
-    for (let i = 0; i < this.n; i++) {
-      if (this.age[i] >= this.life[i]) { if (respawn) this.place(i); continue; }
-      const lat = this.lat[i];
-      if (!sampleWind(this.grids, wrapLon(this.lon[i]), lat, this.wind)) { this.age[i] = this.life[i]; this.len[i] = 0; continue; }
-      const u = this.wind[0], v = this.wind[1];
-      this.speed[i] = Math.hypot(u, v);
-      const lon = this.lon[i] + u * f, next = lat + v * f * Math.max(0.05, Math.cos((lat * Math.PI) / 180));
-      this.age[i]++;
-      if (Math.abs(next) > 85) { this.age[i] = this.life[i]; continue; }
-      this.lon[i] = lon; this.lat[i] = next;
-      const p = map.project([lon, next]);
-      if (p.x < 0 || p.y < 0 || p.x > w || p.y > h) { this.age[i] = this.life[i]; continue; }
-      this.push(i, p.x, p.y);
-    }
-  }
-  // The trails stroked by steps of opacity and colour: one stroke per step, not one per segment.
-  draw() {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    ctx.clearRect(0, 0, this.w, this.h);
-    const paths = new Array(3 * FLOW_ALPHA_STEPS);
-    for (let i = 0; i < this.n; i++) {
-      const len = this.len[i];
-      if (len < 2) continue;
-      const base = flowAlpha(this.speed[i]), offset = flowClass(this.speed[i]) * FLOW_ALPHA_STEPS;
-      let at = this.head[i], x = this.hx[i * FLOW_HISTORY + at], y = this.hy[i * FLOW_HISTORY + at];
-      for (let k = 0; k < len - 1; k++) {
-        at = (at + FLOW_HISTORY - 1) % FLOW_HISTORY;
-        const px = this.hx[i * FLOW_HISTORY + at], py = this.hy[i * FLOW_HISTORY + at];
-        const step = Math.min(FLOW_ALPHA_STEPS - 1, Math.floor(((base * (1 - k / (FLOW_HISTORY - 1))) / FLOW_ALPHA_MAX) * FLOW_ALPHA_STEPS));
-        const path = (paths[offset + step] ??= new Path2D());
-        path.moveTo(x, y); path.lineTo(px, py);
-        x = px; y = py;
-      }
-    }
-    const inks = [this.colours.flow, this.colours.w[3], this.colours.w[4]];
-    ctx.lineCap = 'round';
-    for (let p = 0; p < paths.length; p++) {
-      if (!paths[p]) continue;
-      const cls = Math.floor(p / FLOW_ALPHA_STEPS);
-      ctx.strokeStyle = inks[cls];
-      ctx.globalAlpha = (((p % FLOW_ALPHA_STEPS) + 0.5) / FLOW_ALPHA_STEPS) * FLOW_ALPHA_MAX;
-      ctx.lineWidth = FLOW_WIDTHS[cls ? 1 : 0];
-      ctx.stroke(paths[p]);
-    }
-    ctx.globalAlpha = 1;
-  }
-}
-
-// The pixels of an image as they are in the file (no colour management: they are numbers, not colours).
-async function imagePixels(blob, level) {
-  const bitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  try {
-    const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(level.width, level.height) : Object.assign(document.createElement('canvas'), { width: level.width, height: level.height });
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(bitmap, 0, 0);
-    return ctx.getImageData(0, 0, level.width, level.height).data;
-  } finally { bitmap.close(); }
-}
-
-// ---- the wind measured: a badge per station or buoy
-// "OUESSANT-STIFF" -> "Ouessant-Stiff": the station names of Météo-France are in capitals.
-const mfStationName = (raw) => (raw ? raw.toLocaleLowerCase('fr-FR').replace(/(^|[\s\-'’(])(\p{L})/gu, (_, sep, l) => sep + l.toLocaleUpperCase('fr-FR')) : null);
-const windStep = (kmh) => { const i = WIND_STEPS.findIndex((x) => kmh < x); return i === -1 ? 5 : i + 1; };
-const windGustShown = (p) => num(p.gust_kmh) && p.gust_kmh >= p.kmh + WIND_GUST_ABOVE_KMH;
-const badgeRadius = (zoom) => (zoom < 6 ? 10 : zoom < 8 ? 12 : 14); // small over a whole country, larger close in
-// The box asked for a view: whole degrees with a margin, so that a small move asks nothing new.
-function windQueryBox(view) {
-  const [w, s, e, n] = view, pad = Math.max(1, (n - s) * 0.25);
-  return [clamp(Math.floor(w - pad), -180, 180), clamp(Math.floor(s - pad), -90, 90), clamp(Math.ceil(e + pad), -180, 180), clamp(Math.ceil(n + pad), -90, 90)];
-}
-const boxHolds = (outer, inner) => !!outer && inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3];
-// The points kept on screen: the strongest first; one whose badge would touch a badge kept is left out (every point counts,
-// summits too). `at` gives a point's place in pixels, or null off screen.
-function declutter(points, at, radius) {
-  const gap = 2 * radius + 2, grid = new Map(), kept = [];
-  const sorted = [...points].sort((a, b) => b.kmh - a.kmh || (a.id < b.id ? -1 : 1));
-  for (const point of sorted) {
-    const xy = at(point);
-    if (!xy) continue;
-    const [x, y] = xy, cx = Math.floor(x / gap), cy = Math.floor(y / gap);
-    let touches = false;
-    for (let i = cx - 1; i <= cx + 1 && !touches; i++) for (let j = cy - 1; j <= cy + 1 && !touches; j++) {
-      for (const q of grid.get(`${i}:${j}`) || []) if ((q.x - x) ** 2 + (q.y - y) ** 2 < gap * gap) { touches = true; break; }
-    }
-    if (touches) continue;
-    const key = `${cx}:${cy}`;
-    grid.set(key, [...(grid.get(key) || []), { x, y }]);
-    kept.push({ point, x, y });
-  }
-  return kept;
-}
-// A badge: a disc (a rounded square for a buoy) of the colour of the mean wind, the mean in it, a beak toward where the wind
-// goes (none when calm), `2 * radius` wide plus room for the beak all round (vigie-web `windBadgeSvg`).
-function windBadgeSvg(p, radius) {
-  const r = radius, size = Math.ceil(2 * r * 1.9), c = size / 2, step = windStep(p.kmh), fill = `var(--w${step})`;
-  const ink = step === 1 ? 'var(--won1)' : '#fff', value = Math.round(p.kmh);
-  const beak = num(p.from_deg) ? `<path transform="rotate(${(p.from_deg + 180) % 360} ${c} ${c})" d="M${c - r * 0.62} ${c - r * 0.6}L${c} ${c - r * 1.78}L${c + r * 0.62} ${c - r * 0.6}Z" fill="${fill}"/>` : '';
-  const shape = p.buoy ? `<rect x="${c - r}" y="${c - r}" width="${2 * r}" height="${2 * r}" rx="${r * 0.3}" fill="${fill}" stroke="var(--s-surface)" stroke-width="1.3"/>`
-    : `<circle cx="${c}" cy="${c}" r="${r}" fill="${fill}" stroke="var(--s-surface)" stroke-width="1.3"/>`;
-  const font = value >= 100 ? r * 0.82 : r * 0.98;
-  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">${beak}${shape}` +
-    `<text x="${c}" y="${c + font * 0.36}" text-anchor="middle" font-size="${font.toFixed(1)}" font-weight="700" fill="${ink}">${value}</text></svg>`;
-}
-const windPointName = (c, p) => (p.buoy ? c.t('mp_buoy_name', { name: p.name || '' }) : mfStationName(p.name) || c.t('mp_station'));
-// What a badge says, and its sheet: the wind and where it comes from, the gusts, the station or the buoy and the time of the measure.
-function windLines(c, p) {
-  const speed = (kmh) => `${Math.round(kmh)}&nbsp;km/h`, time = c.hm(p.measured_utc);
-  return [num(p.from_deg) ? c.t('mp_wind_from', { s: speed(p.kmh), d: c.t('dir_from')[c.sector(p.from_deg)] }) : c.t('mp_wind_calm', { s: speed(p.kmh) }),
-    ...(num(p.gust_kmh) ? [c.t('mp_wind_gusts', { s: speed(p.gust_kmh) })] : []),
-    p.buoy ? c.t('mp_buoy_at', { t: time }) : num(p.alt_m) ? c.t('mp_station_at', { a: Math.round(p.alt_m), t: time }) : c.t('mp_station_at_noalt', { t: time })];
-}
-function mapWindSheet(c, p) {
-  const P = c.P, lines = windLines(c, p);
-  return `<div class="fiche" role="dialog" aria-label="${esc(windPointName(c, p))}"><div class="fh"><div class="fn"><b>${esc(windPointName(c, p))}</b><small>${lines[lines.length - 1]}</small></div>` +
-    `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>` +
-    `<div class="wnow"><span class="wb">${windBadgeSvg(p, 14)}</span><div>` +
-    lines.slice(0, -1).map((l, i) => (i ? `<small>${l}</small>` : `<b>${l}</b>`)).join('') + `</div></div>` +
-    `<div class="wnote">${c.t('mp_wind_note')}</div></div>`;
-}
-// Under the map while a wind layer is shown: the hour and the inks of the forecast, the hour and the five colours of the measure.
-function mapLegend(c) {
-  const on = c.mapLayers || {}, rows = [];
-  if (on.flow && !c.flowOff) {
-    const f = c.flow || {};
-    const head = f.status === 'ok' && num(f.valid) ? c.t(f.stale ? 'mp_flow_at_old' : 'mp_flow_at', { t: c.hm(f.valid) }) : c.t(f.status === 'off' ? 'mp_flow_off' : f.status === 'failed' ? 'mp_flow_failed' : 'mp_flow_loading');
-    const inks = f.status === 'ok' ? FLOW_STRONG_KMH.map((k, i) => `<span><i class="ink" style="background:var(--w${i + 4})"></i>${c.t('mp_flow_strong', { s: `${k}&nbsp;km/h` })}</span>`).join('') : '';
-    rows.push(`<div class="lg"><b>${head}</b>${inks}</div>`);
-  }
-  if (on.wind && !c.windOff) {
-    const w = c.wind || {};
-    const head = w.status === 'ok' ? (w.count ? c.t('mp_wind_at', { t: num(w.measured) ? c.hm(w.measured) : '' }) : c.t('mp_wind_empty')) : c.t(w.status === 'failed' ? 'mp_wind_failed' : 'mp_wind_loading');
-    const steps = w.status === 'ok' && w.count ? [0, ...WIND_STEPS].map((k, i) => `<span><i class="dot" style="background:var(--w${i + 1})"></i>${i === 0 ? `&lt;${WIND_STEPS[0]}` : i === 4 ? `${k}+` : `${k}–${WIND_STEPS[i]}`}</span>`).join('') + '<span>km/h</span>' : '';
-    rows.push(`<div class="lg"><b>${head}</b>${steps}</div>`);
-  }
-  return rows.length ? `<div class="carte-legend">${rows.join('')}</div>` : '';
-}
-
-// ------------------------------------------------------------------------------------------------------------ the rain radar
-// The rain the Météo-France radars measured, as on the website's map and the app's (vigie-web `radar.ts`, `radarLayer.svelte.ts`,
-// `RadarCard.svelte`; the app's `MapWeather.kt`): the last 8 images of the area in view (35 minutes), the newest shown at first;
-// a button plays them in a loop (600 ms each, 1.5 s on the newest), a slider picks one; the legend of the instance under them.
-// The list comes through the integration (`vigie/card/radar`), the tiles through its view, read with the login of the screen.
-const RADAR_AREAS = { // France when the view overlaps the mainland, an area overseas when the centre of the view is in its box
-  france: [-5.5, 41.2, 9.8, 51.3], antilles: [-66, 10.59, -57, 21], reunion: [51, -25.02, 62.02, -16], 'new-caledonia': [159.7, -27.27, 171.58, -16.2],
-};
-const RADAR_MIN_ZOOM = 3, RADAR_STEP_MS = 600, RADAR_LAST_MS = 1500, RADAR_OPACITY = 0.85, RADAR_FRESH_MS = 5 * 60 * 1000;
-const RADAR_PROTOCOL = 'vigie-ha'; // `vigie-ha:///api/vigie/…`: a tile of the integration, read by `radarTileFetch`
-const RADAR_LAYER = 'vigie-radar-';
-let radarHass = null; // the Home Assistant of the last card drawn: its login reads the tiles of every card of the page
-let radarProtocolAdded = false; // once for the page (a module of MapLibre takes no property of ours)
-// MapLibre asks its tiles without the login of Home Assistant: they are read here with it (`fetchWithAuth` renews it).
-async function radarTileFetch(params, abort) {
-  const hass = radarHass, path = params.url.slice(`${RADAR_PROTOCOL}://`.length), init = { signal: abort?.signal };
-  if (!hass) throw new Error('Vigie card radar: no Home Assistant');
-  const response = hass.fetchWithAuth ? await hass.fetchWithAuth(path, init)
-    : await fetch(path, { ...init, headers: { authorization: `Bearer ${hass.auth?.data?.access_token || ''}` } });
-  if (!response.ok) throw new Error(`Vigie card radar: HTTP ${response.status}`);
-  return { data: await response.arrayBuffer() };
-}
-function radarAreaOf(view, centre, zoom) {
-  if (!(zoom >= RADAR_MIN_ZOOM)) return null;
-  const [w, s, e, n] = view, f = RADAR_AREAS.france;
-  if (w < f[2] && e > f[0] && s < f[3] && n > f[1]) return 'france';
-  const [lon, lat] = centre;
-  for (const [id, b] of Object.entries(RADAR_AREAS)) if (id !== 'france' && lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3]) return id;
-  return null;
-}
-const radarDelay = (i, n) => (i >= n - 1 ? RADAR_LAST_MS : RADAR_STEP_MS);
-function radarRgba(hex, alpha) {
-  const v = parseInt(hex.slice(1), 16);
-  return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${num(alpha) ? alpha : 1})`;
-}
-function radarTitle(c, r) {
-  return c.t('mp_radar_at', { t: c.hm(r.list.frames[r.index]) });
-}
-const RADAR_PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg>';
-const RADAR_PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>';
-function radarButton(c, r) {
-  return `<button class="rp" data-radar-play aria-pressed="${!!r.playing}">${r.playing ? RADAR_PAUSE : RADAR_PLAY}<span>${c.t(r.playing ? 'mp_radar_pause' : 'mp_radar_play')}</span></button>`;
-}
-// The classes of the instance as a bar of equal cells (their colour and opacity, as on the map), four of them named under it.
-function radarLegend(c, legend) {
-  const classes = (Array.isArray(legend) ? legend : []).filter((l) => l && num(l.min_mm_h) && /^#[0-9a-f]{6}$/i.test(l.color || ''));
-  if (!classes.length) return '';
-  const n = classes.length, named = [...new Set([0, 2, 5, n - 1].filter((i) => i < n))];
-  const value = (v) => c.fmt(v, v < 1 ? 1 : 0);
-  const label = `${c.t('mp_radar_legend')}${c.lang === 'fr' ? ' : ' : ': '}${classes.map((l) => `≥ ${value(l.min_mm_h)}`).join(', ')}`;
-  return `<div class="rl" role="img" aria-label="${esc(label)}">${classes.map((l) => `<i style="background:${radarRgba(l.color, l.alpha)}"></i>`).join('')}</div>` +
-    `<div class="rk" aria-hidden="true">${named.map((i) => (i === n - 1 ? `<span style="right:0">${value(classes[i].min_mm_h)}&nbsp;mm/h</span>`
-      : `<span style="left:${((i / n) * 100).toFixed(1)}%">${value(classes[i].min_mm_h)}</span>`)).join('')}</div>`;
-}
-// Over the map, at the bottom left (above the bar of moments): the time of the image, the button and the slider, the legend.
-function radarPanel(c) {
-  const r = c.radar || {};
-  const words = r.area === undefined ? 'mp_radar_loading' : !r.area ? 'mp_radar_none' : r.status === 'ok' ? null : r.status === 'off' ? 'mp_radar_off' : r.status === 'failed' ? 'mp_radar_failed' : 'mp_radar_loading';
-  if (words) return `<div class="carte-radar"><div class="rt">${c.t(words)}</div></div>`;
-  const n = r.list.frames.length;
-  return `<div class="carte-radar" role="group" aria-label="${c.t('mp_l_radar')}"><div class="rt">${radarTitle(c, r)}</div>` +
-    `<div class="rc">${radarButton(c, r)}<input type="range" min="0" max="${n - 1}" step="1" value="${r.index}" data-radar-frame ${n < 2 ? 'disabled ' : ''}aria-label="${c.t('mp_radar_slider')}"></div>` +
-    `${radarLegend(c, r.list.legend)}<div class="rn">${c.t('mp_radar_note')}</div></div>`;
-}
-
-function pageMap(c) {
-  const P = c.P, act = mapAct(c);
-  const chips = MAP_ACTS.map((a) => {
-    const on = a === act;
-    return `<button class="mact${on ? ' on' : ''}" role="tab" aria-selected="${on}" data-mact="${a}">${glyph(ACTIVITY_GLYPH[a], 15, on ? P.sur : P.t2, 2.2)}<span>${c.t(`ma_${a}`)}</span></button>`;
-  }).join('');
-  const words = { nogl: 'mp_no_gl', error: 'mp_error', loading: 'mp_loading' }[c.mapState];
-  const sel = c.mapSelected;
-  const sheet = sel?.spot ? mapSpotSheet(c, sel.spot) : sel?.place ? mapPlaceSheet(c, sel.place) : sel?.town ? mapTownSheet(c, sel.town) : sel?.wind ? mapWindSheet(c, sel.wind) : '';
-  // The layers over the map (the website's rail, the app's menu): a button at the top left, its menu under it; the bar of the
-  // moments at the bottom while the towns are shown and no sheet covers it.
-  const on = c.mapLayers || MAP_LAYERS_ON, ready = !c.mapState, layers = MAP_LAYER_IDS.filter((id) => (id !== 'towns' || c.townsAvailable !== false) && (id !== 'flow' || !c.flowOff) && (id !== 'wind' || !c.windOff) && (id !== 'radar' || !c.radarOff));
-  const button = ready && layers.length ? `<button class="clq${c.mapMenu ? ' open' : ''}" data-layers aria-expanded="${!!c.mapMenu}" aria-label="${c.t('mp_layers')}" title="${c.t('mp_layers')}">${glyph('calques', 18, c.mapMenu ? P.accent : P.t2, 2)}</button>` : '';
-  const menu = button && c.mapMenu ? `<div class="clq-menu" role="menu" aria-label="${c.t('mp_layers')}"><div class="t">${c.t('mp_layers')}</div>` + layers.map((id) =>
-    `<button role="menuitemcheckbox" aria-checked="${!!on[id]}" data-layer="${id}"><span class="bx">${on[id] ? glyph('coche', 13, P.sur, 3) : ''}</span>` +
-    `<span>${c.t(`mp_l_${id}`)}${id === 'towns' && on.towns && c.townsPaused ? `<small>${c.t('mp_towns_paused')}</small>` : ''}</span></button>`).join('') + '</div>' : '';
-  const bar = ready && on.towns && c.townsAvailable !== false && !sheet ? momentsBar(c) : '';
-  const radar = ready && on.radar && !c.radarOff && !sheet ? radarPanel(c) : '';
-  const W = WIND_COLOURS[c.dark ? 'dark' : 'light'], S = MAP_COLOURS[c.dark ? 'dark' : 'light'];
-  const inks = W.w.map((x, i) => `--w${i + 1}:${x}`).join(';') + `;--won1:${W.on1};--s-surface:${S.surface};--s-ink:${S.ink};--s-accent:${S.accent}`;
-  return `<div class="carte-page" style="${inks}"><div class="macts" role="tablist">${chips}</div><div class="carte-zone">` +
-    `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${button}${menu}${radar}${bar}${sheet}</div>${ready ? mapLegend(c) : ''}${mapCredit(c)}</div>`;
-}
-const placesKept = new Map(); // the places of each entry, for every card of the page
 
 // -------------------------------------------------------------------------------------------------------------------- card
 class VigieCard extends HTMLElement {
@@ -4909,13 +2407,12 @@ class VigieCard extends HTMLElement {
     if (!pages.length) throw new Error(`pages: at least one of ${PAGE_IDS.join(', ')}`);
     if (config.stations !== undefined && !Array.isArray(config.stations)) throw new Error('stations: a list of {name, latitude, longitude, base_m, top_m}');
     if (config.beaches !== undefined && !Array.isArray(config.beaches)) throw new Error('beaches: a list of spot ids (the spots near the place)');
-    this._config = { ...config, _pages: pages, _kept: this._kept ?? null, _temp: this._temp ?? null };
+    this._config = { ...config, _pages: pages };
     if (!this._page || !pages.includes(this._page)) this._page = pages.includes(config.start_page) ? config.start_page : pages[0];
     const key = lastKey(this._config);
     if (key !== this._dataKey) { this._dataKey = key; this._data = lastAnswer(key); this._error = null; }
     if (this._hass) this._fetch();
     this._subscribeForecast();
-    this._subscribeKept();
     this._render();
   }
 
@@ -5000,34 +2497,25 @@ class VigieCard extends HTMLElement {
     } finally {
       this._askingSpots = false;
     }
-    this._namesOfBeaches();
     this._render();
-  }
-  // A beach kept far from the place (a star of the Map page): its name from the spots of the map, asked for it.
-  _namesOfBeaches() {
-    const known = [...(this._spotNames || []), ...(Array.isArray(this._mapData?.spots) ? this._mapData.spots : [])];
-    if (this._askingSpots || this._mapData || this._askingMap || Date.now() - (this._mapAt || 0) < REFRESH_MS) return;
-    if (beachesOf(this._config).some((id) => !known.some((s) => s && s.id === id))) this._fetchMap();
   }
 
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
-    radarHass = hass;
     const lang = String(hass?.locale?.language || hass?.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
     const dark = !!hass?.themes?.darkMode;
     const ent = this._config?.weather_entity ? hass?.states?.[this._config.weather_entity] : null;
     const changed = lang !== this._lang || dark !== this._dark || ent !== this._entity;
     this._lang = lang; this._dark = dark; this._entity = ent;
-    if (first) { this._fetch(); this._subscribeForecast(); this._subscribeKept(); }
+    if (first) { this._fetch(); this._subscribeForecast(); }
     if (changed || first) this._render();
   }
 
-  // A fixed size, the one of the sketches (480 x 824 px; 760 until the clouds and the light of the strips, 2026-12-01): 13 rows
-  // and the whole width of a section of the sections grid (half of it, about 240 px, cuts its texts), 16 units of 50 px
-  // elsewhere; a page longer than the card scrolls inside it.
-  getCardSize() { return 16; }
-  getGridOptions() { return { columns: 12, min_columns: 12, rows: 13, min_rows: 13, max_rows: 13 }; }
+  // A fixed size, the one of the sketches (480 x 760 px): 12 rows and the whole width of a section of the sections grid (half
+  // of it, about 240 px, cuts its texts), 15 units of 50 px elsewhere; a page longer than the card scrolls inside it.
+  getCardSize() { return 15; }
+  getGridOptions() { return { columns: 12, min_columns: 12, rows: 12, min_rows: 12, max_rows: 12 }; }
 
   connectedCallback() {
     this._timer = setInterval(() => this._fetch(), REFRESH_MS);
@@ -5044,41 +2532,12 @@ class VigieCard extends HTMLElement {
     document.fonts?.ready?.then(() => { if (this.isConnected) this._render(); });
     if (this._hass && this._data) this._fetch();
     this._subscribeForecast();
-    this._subscribeKept();
-    clearTimeout(this._glDropTimer);
-    this._onVisible ??= () => { this._flowSync(); this._windSync(); this._radarSync(); };
-    document.addEventListener('visibilitychange', this._onVisible);
   }
 
   disconnectedCallback() {
     clearInterval(this._timer); clearInterval(this._tick);
     this._resize?.disconnect();
     this._unsubscribeForecast();
-    this._unsubscribeKept();
-    if (this._gl) this._glDropTimer = setTimeout(() => this._mapDrop(), 60 * 1000);
-    if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
-    this._flowEngine?.run(false); this._radarStop(); // nothing drawn nor played for a card that is not on the screen
-  }
-
-  // The Place page (France only): the known risks of the place and the rivers and groundwater near it, asked like the card's data.
-  async _fetchPlace() {
-    if (!this._hass || !placeWanted(this._config, this._data) || this._askingPlace || this._placeOff) return;
-    const key = placeKey(this._config);
-    if (key !== this._pKey) { this._pKey = key; this._place = lastAnswer(key); this._pError = null; }
-    const msg = { type: 'vigie/card/place' };
-    if (this._config.entry_id) msg.entry_id = this._config.entry_id;
-    this._askingPlace = true;
-    try {
-      const data = await this._hass.callWS(msg);
-      keepAnswer(key, data);
-      if (key === this._pKey) { this._place = data; this._pError = null; }
-    } catch (err) {
-      if (key === this._pKey) this._pError = err?.code || 'error';
-      if (err?.code === 'unknown_command') this._placeOff = true; // an integration older than the page: not asked again
-    } finally {
-      this._askingPlace = false;
-    }
-    this._render();
   }
 
   async _fetch() {
@@ -5086,7 +2545,6 @@ class VigieCard extends HTMLElement {
     this._fetchMountain();
     this._fetchBeach();
     this._fetchSpotNames();
-    if (this._page === 'map') { this._fetchMap(); this._fetchPlaces(); }
     if (this._asking) return;
     const key = this._dataKey;
     const spot = this._config.spot === 'none' ? null : this._config.spot || 'auto';
@@ -5104,11 +2562,9 @@ class VigieCard extends HTMLElement {
     }
     if (key !== this._dataKey) { this._fetch(); return; } // the editor changed the entry or the spot meanwhile
     this._render();
-    this._mapWarm();
     // The spot of the data is the beach of the Sea page when none is chosen: asked once the data says which it is.
     const b = this._beachNow();
     if (b && (beachKey(this._config, b.id) !== this._bKey || (!this._beach && !this._bError))) this._fetchBeach();
-    this._fetchPlace(); // once the data says the place is in France
   }
 
   // Outside France, the home page shows the weather entity of the home chosen in the editor, with its days.
@@ -5131,872 +2587,24 @@ class VigieCard extends HTMLElement {
   }
 
   _idle() {
-    this._clockSync();
-    if (this._page === 'map' && this._gl && this._mapLayersOn().towns && Date.now() >= (this._townsNextAt || Infinity) && !document.hidden) this._fetchTowns(true);
-    if (this._gl) { this._flowSync(); this._windSync(); this._radarSync(); } // the wind, the radar's images; stopped off the page
     const idle = this._config?.idle || 'return';
     const quiet = Date.now() - (this._touched || 0);
     if (idle === 'cycle' && quiet >= CYCLE_MS && Date.now() - (this._cycled || 0) >= CYCLE_MS) {
       const pages = this._visible || [];
-      if (pages.length > 1) { this._page = pages[(pages.indexOf(this._page) + 1) % pages.length]; this._cycled = Date.now(); this._defil = {}; this._render(); }
+      if (pages.length > 1) { this._page = pages[(pages.indexOf(this._page) + 1) % pages.length]; this._cycled = Date.now(); this._render(); }
     } else if (idle === 'return' && quiet >= IDLE_RETURN_MS) {
-      // Back to the opening page, its strips back to now.
-      const start = this._startPage(), scrolled = Object.values(this._defil || {}).some(Boolean);
-      if (start && (this._page !== start || scrolled)) { this._page = start; this._defil = {}; this._render(); }
+      const start = this._startPage();
+      if (start && this._page !== start) { this._page = start; this._render(); }
     }
-  }
-  // The clock of the home page, the time of the place: its minute as it changes, the whole card at midnight (the date, the band of
-  // the sky); every 5 s with the other checks of `_idle`.
-  _clockSync() {
-    const el = this.shadowRoot?.querySelector?.('.hh[data-tz]');
-    if (!el?.dataset?.tz) return;
-    const d = new Date(Date.now() + Number(el.dataset.tz) * 1000);
-    if (d.toISOString().slice(0, 10) !== el.dataset.day) { this._render(); return; }
-    const t = `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
-    if (el.textContent !== t) el.textContent = t;
   }
   _startPage() {
     const pages = this._visible || [];
     return pages.includes(this._config?.start_page) ? this._config.start_page : pages[0];
   }
 
-  // ---- the beaches kept (`vigie/card/favorites`): the list of the entry, followed by every open card
-  _subscribeKept() {
-    const entry = this._config?.entry_id || '';
-    if (!this._hass?.connection || !this._config || !this.isConnected) return;
-    if (this._keptFor === entry && (this._keptUnsub || this._keptAsking)) return;
-    this._unsubscribeKept();
-    this._keptFor = entry;
-    this._kept = null; this._keptReady = false;
-    this._config = { ...this._config, _kept: null };
-    const msg = { type: 'vigie/card/favorites/subscribe' };
-    if (entry) msg.entry_id = entry;
-    this._keptAsking = true;
-    this._hass.connection.subscribeMessage((m) => { if (this._keptFor === entry) { this._keptReady = true; this._applyKept(m?.spots); } }, msg)
-      .then((unsub) => { if (this._keptFor === entry) this._keptUnsub = unsub; else unsub(); })
-      .catch(() => { /* an integration without the command: the beaches of the configuration, no star */ })
-      .finally(() => { this._keptAsking = false; });
-  }
-  _unsubscribeKept() {
-    if (this._keptUnsub) { try { this._keptUnsub(); } catch (err) { /* already closed */ } }
-    this._keptUnsub = null; this._keptFor = null;
-  }
-  // A new list of kept beaches (`null`: none written yet, the configuration's): the beach shown on the Sea page stays shown.
-  _applyKept(spots, shownId = this._page === 'sea' ? this._beachNow()?.id : null) {
-    this._kept = Array.isArray(spots) ? spots.filter((b) => typeof b === 'string' && b) : null;
-    this._config = { ...this._config, _kept: this._kept, _temp: this._temp || null };
-    if (shownId) { const i = beachesOf(this._config).indexOf(shownId); if (i >= 0) this._beachIdx = i; }
-    this._fetchSpotNames();
-    this._namesOfBeaches(); // a beach kept on another screen, far from the place: its name
-    this._render();
-  }
-  // The star of a beach: kept or not, for every screen of the entry. Drawn at once, put back if Home Assistant refuses it.
-  async _keep(id) {
-    if (!this._hass || !id || !this._keptReady) return;
-    this._touched = Date.now();
-    const kept = keptOf(this._config), on = !kept.includes(id);
-    if (on && kept.length >= MAX_BEACHES) return;
-    const next = on ? [...kept, id] : kept.filter((b) => b !== id);
-    const shown = this._page === 'sea' ? this._beachNow()?.id : null;
-    if (!on && shown === id) this._temp = id; // the beach shown stays, its star empty, until another page is chosen
-    if (on && this._temp === id) this._temp = null;
-    const before = this._kept;
-    this._keepError = null;
-    this._applyKept(next, shown);
-    const msg = { type: 'vigie/card/favorites/set', spots: next };
-    if (this._config.entry_id) msg.entry_id = this._config.entry_id;
-    try {
-      const answer = await this._hass.callWS(msg);
-      if (Array.isArray(answer?.spots)) this._applyKept(answer.spots);
-    } catch (err) {
-      this._keepError = err?.code || 'error';
-      if (!on && this._temp === id) this._temp = null;
-      this._applyKept(before);
-    }
-  }
-
-  // ---- the Map page
-  _mapKey() { return `m|${this._config?.entry_id || ''}`; }
-  _mapActNow() { return MAP_ACTS.includes(this._mapActivity) ? this._mapActivity : 'surf'; }
-  // The spots and their verdicts, asked when the page is shown, again every REFRESH_MS while it is (the integration keeps them
-  // 30 minutes for every screen); the last answer is kept, so the page draws at once.
-  async _fetchMap() {
-    if (!this._hass || !this._config || this._askingMap) return;
-    const key = this._mapKey();
-    if (key !== this._mapFor) { this._mapFor = key; this._mapData = lastAnswer(key); this._mapError = null; this._mapSel = null; }
-    const msg = { type: 'vigie/card/map' };
-    if (this._config.entry_id) msg.entry_id = this._config.entry_id;
-    this._askingMap = true;
-    try {
-      const data = await this._hass.callWS(msg);
-      keepAnswer(key, data);
-      if (key === this._mapFor) { this._mapData = data; this._mapError = null; }
-    } catch (err) {
-      if (key === this._mapFor) this._mapError = err?.code || 'error';
-    } finally {
-      this._askingMap = false;
-      this._mapAt = Date.now();
-    }
-    if (this._mapKey() !== key) { this._fetchMap(); return; } // another entry was chosen meanwhile
-    this._mapDraw();
-    this._render();
-  }
-  // The places of the coast, asked once for every card of the page (the integration reads them once a day).
-  async _fetchPlaces() {
-    const key = this._mapKey(), kept = placesKept.get(key);
-    if (kept && Date.now() - kept.at < MAP_PLACES_MS) { if (this._places !== kept) { this._places = kept; this._mapDraw(); } return; }
-    if (!this._hass || this._askingPlaces) return;
-    const msg = { type: 'vigie/card/places' };
-    if (this._config.entry_id) msg.entry_id = this._config.entry_id;
-    this._askingPlaces = true;
-    let answer = null;
-    try { answer = await this._hass.callWS(msg); } catch (err) { answer = null; } finally { this._askingPlaces = false; }
-    // An instance without the route, or a failure: no places, asked again after the same time (the spots are drawn all the same).
-    const { places, ...about } = answer && typeof answer === 'object' ? answer : {};
-    const got = { at: Date.now(), about: answer ? about : null, list: placesOf(answer) };
-    placesKept.set(key, got);
-    if (this._mapKey() === key) { this._places = got; this._mapDraw(); this._render(); }
-  }
-  // The Map page made ready while another page is shown: once the card has drawn its data, when the browser has nothing else
-  // to do, MapLibre is loaded and the spots and the places are asked, so the page opens on them. The map itself (its WebGL
-  // context, the background's style and tiles) is made only when the page opens. Once for each card on the screen.
-  _mapWarm() {
-    if (this._mapWarmed || !this._hass || !this._data || !this.isConnected || this._page === 'map') return;
-    if (!(this._visible || this._config?._pages || []).includes('map')) return;
-    this._mapWarmed = true;
-    const go = () => {
-      if (!this.isConnected || this._page === 'map' || !hasWebgl2()) { this._mapWarmed = false; return; }
-      loadMapLib().catch(() => null); // a failure is said when the page opens, which asks again
-      if (!this._mapData || Date.now() - (this._mapAt || 0) > REFRESH_MS) this._fetchMap();
-      this._fetchPlaces();
-    };
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 8000 });
-    else setTimeout(go, 1500); // Safari has no idle callback
-  }
-  _mapSpot(id) { return Array.isArray(this._mapData?.spots) ? this._mapData.spots.find((s) => s && s.id === id) || null : null; }
-
-  // The map itself: one element kept across the drawings of the card (the page is drawn again with `innerHTML`, the map moves
-  // into the new page), its pins drawn over it as buttons.
-  _mapMount(zone, c) {
-    if (!zone) return;
-    this._mapC = c;
-    if (c.mapState === 'nogl') return;
-    if (!this._mapBox) {
-      const box = (this._mapBox = document.createElement('div'));
-      box.className = 'carte-box';
-      box.innerHTML = '<div class="carte-gl"></div><div class="carte-towns"></div><div class="carte-pins"></div><div class="carte-wind"></div>';
-      box.addEventListener('click', (ev) => {
-        const badge = ev.target.closest('[data-wind]'), w = badge ? (this._windShown || []).find((x) => x.id === badge.dataset.wind) : null;
-        if (w) { ev.stopPropagation(); this._mapSelect('wind', w.id, { wind: w }); return; }
-        const pin = ev.target.closest('[data-pin]');
-        if (pin) { ev.stopPropagation(); this._mapSelect('spot', pin.dataset.pin); return; }
-        const pill = ev.target.closest('[data-town]'), t = pill ? (this._pills || []).find((x) => x.id === pill.dataset.town) : null;
-        if (t) { ev.stopPropagation(); this._mapSelect('town', t.id, { town: { name: t.name, lat: t.lat, lon: t.lon } }); }
-      });
-    }
-    zone.prepend(this._mapBox); // under the sheet and the words
-    const S = MAP_COLOURS[c.dark ? 'dark' : 'light'];
-    this._mapBox.style.cssText = `--s-ink:${S.ink};--s-muted:${S.muted};--s-line:${S.line};--s-surface:${S.surface};--s-accent:${S.accent}`;
-    this._mapBox.classList.toggle('off', !!c.mapState); // loading or failed: its words alone, no pin over an empty map
-    const retry = this._glRetry;
-    this._glRetry = false;
-    if (retry && this._glError) this._glError = false; // MapLibre that did not load, asked again when the page opens again
-    if (this._gl) {
-      if (retry && this._glStyleError && !this._glReady) { this._glStyleError = false; this._mapSetStyle(); }
-      this._gl.resize();
-      const look = `${c.dark ? 'dark' : 'light'}|${c.lang}`;
-      if (look !== this._glLook) { this._glLook = look; this._glTheme = c.dark ? 'dark' : 'light'; this._drawn = null; this._mapSetStyle(); }
-      this._mapDraw();
-      this._mapPinsLayout();
-      return;
-    }
-    if (this._glLoading || this._glError) return;
-    this._glLoading = true;
-    if (!this.shadowRoot.getElementById('carte-css')) {
-      const link = document.createElement('link');
-      link.id = 'carte-css'; link.rel = 'stylesheet'; link.href = MAP_CSS;
-      this.shadowRoot.appendChild(link);
-    }
-    // The background's style asked with MapLibre's code. The theme is the one of the moment the map is made, not when it was
-    // asked: the card draws its last answer before Home Assistant gives its dark mode (seen on 2026-11-28: a light background in
-    // a dark card); its style is then asked again, or found asked already.
-    const themeNow = () => (this._dark ? 'dark' : 'light');
-    Promise.all([loadMapLib(), this._mapData ? null : this._fetchMap(), this._mapStyle(themeNow())]).then(([ml]) => {
-      const theme = themeNow();
-      return this._mapStyle(theme).then((style) => [ml, theme, style]);
-    }).then(([ml, theme, style]) => {
-      if (!this._mapBox) return; // dropped meanwhile
-      if (!radarProtocolAdded && typeof ml.addProtocol === 'function') { ml.addProtocol(RADAR_PROTOCOL, radarTileFetch); radarProtocolAdded = true; }
-      if (!basemapProtocolAdded && typeof ml.addProtocol === 'function') { ml.addProtocol(BASEMAP_PROTOCOL, basemapTileFetch); basemapProtocolAdded = true; }
-      this._glTheme = theme;
-      this._glLook = `${this._glTheme}|${this._lang}`;
-      const map = (this._gl = new ml.Map({
-        container: this._mapBox.querySelector('.carte-gl'),
-        style,
-        ...this._mapView(),
-        attributionControl: { compact: true },
-        // One finger moves the dashboard, two move the map (the card is on a page that scrolls); Ctrl and the wheel zoom.
-        cooperativeGestures: true,
-        dragRotate: false, pitchWithRotate: false, touchPitch: false,
-        keyboard: false, // the arrows change the pages of the card
-        locale: this._lang === 'fr' ? MAP_LOCALE_FR : {},
-      }));
-      map.touchZoomRotate.disableRotation();
-      map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
-      map.on('style.load', () => { this._mapLocalize(); this._drawn = null; this._mapLayers(); this._radarIds = new Map(); this._radarLayers(this._radarState); });
-      map.on('load', () => {
-        // The credit folded on its "i": unfolded, it covers the bottom of a small map (seen at 339 px).
-        this._mapBox?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
-        this._glReady = true;
-        this._glStyleError = false;
-        this._render();
-      });
-      map.on('move', () => { this._mapPinsLayout(); this._mapTownsMove(); this._mapWindMove(); });
-      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._radarSync(); });
-      // The towns once the map rests with its tiles (a gesture's end, a tile come late): read from the tiles, not from the names.
-      map.on('idle', () => this._mapTowns());
-      map.on('click', (e) => this._mapClick(e));
-      // A background that cannot be read before the map is drawn (a screen without the Internet): said, and asked again when
-      // the page opens again; a tile missing later is only written to the console.
-      map.on('error', (e) => {
-        console.warn('Vigie card map:', e?.error?.message || e?.error || e);
-        if (!this._glReady && !this._glStyleError) { this._glStyleError = true; this._render(); }
-      });
-    }).catch((err) => {
-      console.error('Vigie card map:', err);
-      this._glError = true;
-      this._render();
-    }).finally(() => { this._glLoading = false; });
-  }
-  // The background's style of a theme: the website's with Vigie's own tiles (`vigie/card/basemap`), asked once for the page and
-  // waited for BASEMAP_WAIT_MS at most, else OpenFreeMap's. An integration or an instance without it answers null: OpenFreeMap's.
-  _mapStyle(theme) {
-    if (!this._hass?.callWS) return Promise.resolve(MAP_STYLE_URL[theme]);
-    const key = `${this._config?.entry_id || ''}|${theme}`;
-    let asked = basemapStyles.get(key);
-    if (!asked) {
-      const msg = { type: 'vigie/card/basemap', theme };
-      if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
-      // A failure or no style is not kept: asked again when the map is made again (the integration keeps the style an hour).
-      asked = this._hass.callWS(msg).then((answer) => (answer?.style && typeof answer.style === 'object' ? answer.style : null), () => null)
-        .then((style) => { if (!style) basemapStyles.delete(key); return style; });
-      basemapStyles.set(key, asked);
-    }
-    const late = new Promise((resolve) => { setTimeout(() => resolve(null), BASEMAP_WAIT_MS); });
-    return Promise.race([asked, late]).then((style) => style || MAP_STYLE_URL[theme]);
-  }
-  // The background of the theme now, once its style is known (a change of theme, a background asked again).
-  _mapSetStyle() {
-    const theme = this._glTheme;
-    this._mapStyle(theme).then((style) => { if (this._gl && this._glTheme === theme) this._gl.setStyle(style, { diff: false }); });
-  }
-  // Where the map opens: on the beaches kept, or on the place, or on France.
-  _mapView() {
-    const kept = keptOf(this._config).map((id) => this._mapSpot(id)).filter(Boolean).map((s) => [s.lon, s.lat]);
-    const co = this._data?.point?.coordinates;
-    const pts = kept.length ? kept : num(co?.lon) && num(co?.lat) ? [[co.lon, co.lat]] : [];
-    if (pts.length === 1) return { center: pts[0], zoom: 9.6 };
-    if (!pts.length) return { center: [-2.2, 46.6], zoom: 4.6 };
-    const lons = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
-    return { bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], fitBoundsOptions: { padding: 56, maxZoom: 10.5 } };
-  }
-  // The names of the background in French where the tiles have them, as on the website (vigie-web `localizedTextField`).
-  _mapLocalize() {
-    const map = this._gl;
-    if (!map || this._lang !== 'fr') return;
-    for (const layer of map.getStyle()?.layers || []) {
-      if (layer.type !== 'symbol') continue;
-      const field = map.getLayoutProperty(layer.id, 'text-field');
-      if (field == null || !JSON.stringify(field).includes('"name_en"')) continue;
-      map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', 'name:fr'], field]);
-    }
-  }
-  _mapFeatures() {
-    const act = this._mapActNow(), spots = Array.isArray(this._mapData?.spots) ? this._mapData.spots.filter((s) => s && num(s.lat) && num(s.lon)) : [];
-    const ids = new Set(spots.map((s) => s.id));
-    const point = (lon, lat, properties) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties });
-    return {
-      spots: { type: 'FeatureCollection', features: spots.map((s) => point(s.lon, s.lat, { id: s.id, name: s.name || '', q: mapBand(s, act) })) },
-      places: { type: 'FeatureCollection', features: (this._places?.list || []).filter((p) => !ids.has(p.id)).map((p) => point(p.lon, p.lat, { id: p.id, t: p.type, name: p.name || '' })) },
-    };
-  }
-  _mapLayers() {
-    const map = this._gl;
-    if (!map || map.getSource('spots')) return;
-    const S = MAP_COLOURS[this._glTheme || 'dark'], { spots, places } = this._mapFeatures();
-    map.addSource('places', { type: 'geojson', data: places });
-    map.addSource('spots', { type: 'geojson', data: spots });
-    map.addLayer({ id: 'bath-dot', type: 'circle', source: 'places', minzoom: 8.5, filter: ['==', ['get', 't'], 'bathing'],
-      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 13, 5], 'circle-color': S.bath, 'circle-opacity': 0.85, 'circle-stroke-color': S.surface, 'circle-stroke-width': 1 } });
-    map.addLayer({ id: 'place-dot', type: 'circle', source: 'places', minzoom: 10.5, filter: ['!=', ['get', 't'], 'bathing'],
-      paint: { 'circle-radius': 3, 'circle-color': S.muted, 'circle-stroke-color': S.surface, 'circle-stroke-width': 1 } });
-    map.addLayer({ id: 'spot-dot', type: 'circle', source: 'spots',
-      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 5, 8, 7, 12, 10],
-        'circle-color': ['match', ['get', 'q'], 0, S.q[0], 1, S.q[1], 2, S.q[2], 3, S.q[3], S.surface],
-        'circle-stroke-color': S.ink, 'circle-stroke-width': 1, 'circle-stroke-opacity': 0.55 } });
-    // A name goes below its point, else above, right or left of it, where neither a pin nor another name is; else it is not
-    // shown (the sheet says it).
-    const name = (size, offset) => ({ 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': size,
-      'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': offset, 'text-justify': 'auto', 'text-padding': 1,
-      'text-optional': true });
-    map.addLayer({ id: 'spot-label', type: 'symbol', source: 'spots', minzoom: 8, layout: name(12, 0.9),
-      paint: { 'text-color': S.ink, 'text-halo-color': S.surface, 'text-halo-width': 1.5 } });
-    map.addLayer({ id: 'bath-label', type: 'symbol', source: 'places', minzoom: 11.5, filter: ['==', ['get', 't'], 'bathing'], layout: name(11, 0.7),
-      paint: { 'text-color': S.muted, 'text-halo-color': S.surface, 'text-halo-width': 1.5 } });
-    // The room of the pins and of the stars (HTML over the map): invisible icons of their size, on top, so that MapLibre
-    // places no name under them (the names of the spots and of the background alike).
-    map.addSource('pins', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'pin-room', type: 'symbol', source: 'pins',
-      layout: { 'icon-image': ['get', 'img'], 'icon-anchor': ['get', 'anchor'], 'icon-offset': ['get', 'off'], 'icon-allow-overlap': true, 'icon-ignore-placement': false },
-      paint: { 'icon-opacity': 0 } });
-    this._roomKey = null;
-    this._thinKey = null;
-    this._townsKey = null; // a new style: the towns read again from its tiles
-    this._pillKey = null;
-    this._placeSource = undefined;
-    this._mapThin();
-    this._drawn = this._mapDrawKey();
-    this._mapPinsLayout();
-  }
-  _mapDrawKey() { return `${this._mapActNow()}|${this._mapAt || 0}|${this._places?.at || 0}`; }
-  // The spots and the places given to the map again, only when they or the activity changed.
-  _mapDraw() {
-    const map = this._gl;
-    if (!map || !map.getSource('spots')) return;
-    const key = this._mapDrawKey();
-    if (key !== this._drawn) {
-      this._drawn = key;
-      const { spots, places } = this._mapFeatures();
-      map.getSource('spots').setData(spots);
-      map.getSource('places').setData(places);
-    }
-    this._mapThin();
-    this._mapPinsLayout();
-    this._mapTownsLayout();
-  }
-  // The spots shown: one in each zone of MAP_GAP px at this zoom, the spot of the sheet and the kept beaches always, then the
-  // best verdicts of the activity; the others, and their names, appear closer in. Worked out again when a gesture ends, not at
-  // each of its frames; the map is given a new filter only when the spots shown changed.
-  _mapThin() {
-    const map = this._gl;
-    if (!map || !map.getLayer('spot-dot')) return;
-    const act = this._mapActNow(), kept = keptOf(this._config), sel = this._mapSel?.kind === 'spot' ? this._mapSel.id : null;
-    const spots = Array.isArray(this._mapData?.spots) ? this._mapData.spots.filter((s) => s && num(s.lat) && num(s.lon)) : [];
-    const first = (s) => (s.id === sel ? 2 : kept.includes(s.id) ? 1 : 0);
-    const shown = [];
-    for (const s of [...spots].sort((a, b) => first(b) - first(a) || mapBand(b, act) - mapBand(a, act))) {
-      const p = map.project([s.lon, s.lat]);
-      if (first(s) || !shown.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < MAP_GAP)) shown.push({ id: s.id, x: p.x, y: p.y });
-    }
-    this._shown = new Set(shown.map((q) => q.id));
-    const ids = [...this._shown].sort(), key = ids.join('|');
-    if (key === this._thinKey) return;
-    this._thinKey = key;
-    const filter = ['in', ['get', 'id'], ['literal', ids]];
-    map.setFilter('spot-dot', filter);
-    map.setFilter('spot-label', filter);
-  }
-  // The pins: the figure of the hour of the spots shown in view, the best verdicts first, never over one another; a star on the
-  // beaches kept.
-  _mapPinsLayout() {
-    const map = this._gl, box = this._mapBox?.querySelector('.carte-pins'), c = this._mapC;
-    if (!map || !box || !c) return;
-    const spots = Array.isArray(this._mapData?.spots) ? this._mapData.spots.filter((s) => s && num(s.lat) && num(s.lon)) : [];
-    const W = box.clientWidth, H = box.clientHeight, act = this._mapActNow(), S = MAP_COLOURS[this._glTheme || 'dark'];
-    const kept = keptOf(this._config), sel = this._mapSel?.kind === 'spot' ? this._mapSel.id : null;
-    let html = '';
-    const room = []; // [spot, width, height, anchor, offset] of each pin and star drawn
-    if (W && H && map.getZoom() >= 8) {
-      const taken = [];
-      const order = [...spots].sort((a, b) => (b.id === sel) - (a.id === sel) || kept.includes(b.id) - kept.includes(a.id) || mapBand(b, act) - mapBand(a, act));
-      for (const s of order) {
-        if (taken.length >= MAP_PINS) break;
-        if (this._shown && !this._shown.has(s.id)) continue; // its dot is left out at this zoom
-        const p = map.project([s.lon, s.lat]);
-        if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
-        const text = mapPinText(c, s, act) || s.name || '';
-        const n = s.now || {}, wind = (act === 'kite' || act === 'boat') && num(n.wind_from_deg), tide = MAP_TIDE[n.tide_trend]; // the arrow of the tide on every pin, as on the website
-        const w = Math.round(26 + Math.min(text.length, 22) * 7.2 + (wind ? 16 : 0) + (tide ? 14 : 0));
-        const r = { x0: p.x - 9 - w, x1: p.x - 9, y0: p.y - 13, y1: p.y + 13 };
-        let right = true;
-        if (r.x0 < 4) { r.x0 = p.x + 9; r.x1 = p.x + 9 + w; right = false; }
-        if (r.x1 > W - 4 || r.y0 < 2 || r.y1 > H - 2 - (this._mapFoot || 0) || (r.x0 < 50 && r.y0 < 50)) continue; // nor under the layers' button or the bar of moments
-        if (taken.some((q) => !(r.x1 + 4 < q.x0 || r.x0 > q.x1 + 4 || r.y1 + 3 < q.y0 || r.y0 > q.y1 + 3))) continue;
-        taken.push(r);
-        room.push([s, w, 26, right ? 'right' : 'left', [right ? -9 : 9, 0]]);
-        const band = mapBand(s, act);
-        const dot = `<span class="pd${band < 0 ? ' none' : ''}"${band < 0 ? '' : ` style="background:${S.q[band]}"`}></span>`;
-        const arrowSvg = wind ? `<svg class="pi" viewBox="0 0 16 16" style="transform:rotate(${Math.round(n.wind_from_deg + 180)}deg)">${MAP_ARROW}</svg>` : '';
-        const tideSvg = tide ? `<svg class="pi ptd" viewBox="0 0 16 16">${tide}</svg>` : '';
-        const at = right ? `right:${Math.round(W - r.x1)}px` : `left:${Math.round(r.x0)}px`;
-        html += `<button class="vigie-pin${s.id === sel ? ' selected' : ''}" data-pin="${esc(s.id)}" aria-label="${esc(s.name || s.id)}" style="${at};top:${Math.round(r.y0)}px">${dot}<span class="pt">${esc(text)}</span>${arrowSvg}${tideSvg}</button>`;
-      }
-    }
-    for (const id of kept) {
-      const s = spots.find((x) => x.id === id);
-      if (!s) continue;
-      const p = map.project([s.lon, s.lat]);
-      if (p.x < -10 || p.y < -10 || p.x > W + 10 || p.y > H + 10) continue;
-      html += `<span class="fav" style="left:${Math.round(p.x + 3)}px;top:${Math.round(p.y - 24)}px">${star(true, 17, c.P.jaune, c.P.t2)}</span>`;
-      room.push([s, 14, 10, 'bottom-left', [4, -13]]); // the top of the star: the name of its beach fits below it, at the level of its point
-    }
-    box.innerHTML = html;
-    this._pinRoom = room;
-    this._pinBoxes = room.map(([s, w, h, anchor, off]) => {
-      const p = map.project([s.lon, s.lat]), x = p.x + off[0], y = p.y + off[1];
-      return anchor === 'right' ? [x - w, y - h / 2, x, y + h / 2] : anchor === 'left' ? [x, y - h / 2, x + w, y + h / 2] : [x, y - h, x + w, y];
-    });
-    this._mapRoom([...room, ...(this._windRoom || []), ...(this._townRoom || [])]);
-  }
-  // The pins and stars given to MapLibre as obstacles, only when they changed (a move redraws them, rarely changes them).
-  _mapRoom(room) {
-    const map = this._gl, source = map?.getSource('pins');
-    if (!source) return;
-    const features = room.map(([s, w, h, anchor, off]) => {
-      const width = Math.ceil(w / 8) * 8, img = `vigie-room-${width}x${h}`; // a few sizes, each made once
-      if (!map.hasImage(img)) map.addImage(img, { width, height: h, data: new Uint8Array(width * h * 4) });
-      return { type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { img, anchor, off } };
-    });
-    const key = JSON.stringify(features.map((f) => [f.geometry.coordinates, f.properties.img, f.properties.anchor]));
-    if (key === this._roomKey) return;
-    this._roomKey = key;
-    source.setData({ type: 'FeatureCollection', features });
-  }
-  // A touch on the map: the spot or the place under it (10 px around, for a finger), or none, which closes the sheet.
-  _mapClick(e) {
-    if (this._mapMenu) { this._mapMenu = false; this._render(); return; } // a touch beside the menu of the layers closes it
-    const map = this._gl, p = e.point, layers = MAP_LAYERS.filter((l) => map.getLayer(l));
-    const f = layers.length ? map.queryRenderedFeatures([[p.x - 10, p.y - 10], [p.x + 10, p.y + 10]], { layers })[0] : null;
-    if (!f) { if (this._mapSel) this._mapSelect(null); return; }
-    this._mapSelect(f.layer.id === 'spot-dot' ? 'spot' : 'place', f.properties?.id);
-  }
-  _mapSelect(kind, id, more = null) {
-    this._touched = Date.now();
-    this._keepError = null;
-    this._mapMenu = false;
-    this._mapSel = kind && id ? { kind, id, ...more } : null;
-    this._pillKey = null; // the pill of the sheet is drawn chosen
-    this._windKey = null;
-    this._mapPanned = null;
-    this._render();
-  }
-  // The point of the sheet kept in view above it.
-  _mapKeepInView(root) {
-    const sel = this._mapSel, map = this._gl, sheet = root.querySelector('.fiche'), zone = root.querySelector('.carte-zone');
-    if (!sel || !map || !sheet || !zone || this._mapPanned === sel.id) return;
-    this._mapPanned = sel.id;
-    const at = sel.kind === 'spot' ? this._mapSpot(sel.id) : sel.kind === 'town' ? sel.town : sel.kind === 'wind' ? sel.wind : (this._places?.list || []).find((x) => x.id === sel.id);
-    if (!at) return;
-    const p = map.project([at.lon, at.lat]), free = zone.clientHeight - sheet.offsetHeight - 8;
-    if (free > 60 && (p.y > free - 16 || p.y < 16)) map.panBy([0, Math.round(p.y - free / 2)], { duration: 200 });
-  }
-  // "Sea page" in a sheet: the Sea page of that spot, in a tab of its own when it is not kept (an empty star, until another page).
-  _mapOpenSea(id) {
-    if (!id) return;
-    this._touched = Date.now();
-    this._temp = keptOf(this._config).includes(id) ? null : id;
-    this._config = { ...this._config, _temp: this._temp };
-    this._beachIdx = Math.max(0, beachesOf(this._config).indexOf(id));
-    this._page = 'sea';
-    this._fetchBeach();
-    this._render();
-  }
-  // A card left for a while (another dashboard) gives back its map, a WebGL context of the few a page has.
-  _mapDrop() {
-    try { this._gl?.remove(); } catch (err) { /* already gone */ }
-    this._gl = null; this._glReady = false; this._mapBox = null; this._drawn = null; this._shown = null;
-    this._towns = []; this._pills = []; this._townsKey = null; this._pillKey = null; this._townRoom = []; this._pinRoom = []; this._pinBoxes = [];
-    this._flowEngine?.destroy(); this._flowEngine = null; this._windShown = []; this._windBoxes = []; this._windRoom = []; this._windKey = null;
-    this._radarStop(); this._radarIds = null;
-  }
-
-  // ---- the weather of the towns
-  // The layers shown: the ones chosen on this screen, else the towns alone.
-  _mapLayersOn() {
-    if (!this._mapOn) {
-      let saved = null;
-      try { saved = JSON.parse(localStorage.getItem(MAP_LAYERS_KEY) || 'null'); } catch (err) { saved = null; }
-      this._mapOn = { ...MAP_LAYERS_ON };
-      for (const id of MAP_LAYER_IDS) if (typeof saved?.[id] === 'boolean') this._mapOn[id] = saved[id];
-    }
-    return this._mapOn;
-  }
-  _mapToggle(id) {
-    if (!MAP_LAYER_IDS.includes(id)) return;
-    const on = this._mapLayersOn();
-    on[id] = !on[id];
-    try { localStorage.setItem(MAP_LAYERS_KEY, JSON.stringify(on)); } catch (err) { /* a browser that keeps nothing: for this visit */ }
-    this._touched = Date.now();
-    if (id === 'towns') { this._townsKey = null; if (!on.towns && this._mapSel?.kind === 'town') this._mapSel = null; this._mapTowns(); }
-    if (id === 'wind' && !on.wind && this._mapSel?.kind === 'wind') this._mapSel = null;
-    if (id === 'radar') this._radarSync();
-    if (id === 'flow' || id === 'wind') { this._flowSync(); this._windSync(); this._windKey = null; this._mapWindLayout(); this._mapTownsLayout(); }
-    this._render();
-  }
-  // The towns the background names in view at this zoom, the most important first (the capital, the cities, the towns, the
-  // villages), none whose pill would touch another's (vigie-web `TownMarkers.inView`); their weather asked when one is new.
-  _mapTowns() {
-    const map = this._gl, box = this._mapBox?.querySelector('.carte-towns');
-    if (!map || !box) return;
-    const W = box.clientWidth, H = box.clientHeight, zoom = map.getZoom(), seen = new Map();
-    // The source of the background's places, read once a style (`getStyle` copies the whole style).
-    if (this._placeSource === undefined) this._placeSource = (map.getStyle()?.layers || []).find((l) => l.type === 'symbol' && l['source-layer'] === 'place')?.source || null;
-    const source = this._mapLayersOn().towns && !this._townsOff ? this._placeSource : null;
-    if (source && W && H) {
-      for (const f of map.querySourceFeatures(source, { sourceLayer: 'place' })) {
-        const p = f.properties || {}, cls = String(p.class);
-        if (!(cls in TOWN_FROM_ZOOM) || zoom < TOWN_FROM_ZOOM[cls] || f.geometry?.type !== 'Point' || typeof p.name !== 'string') continue;
-        const town = townOf(p, f.geometry.coordinates, this._lang);
-        if (!town) continue;
-        const xy = map.project([town.lon, town.lat]);
-        if (xy.x < 0 || xy.y < PILL_H || xy.x > W || xy.y > H) continue;
-        const id = `${p.name}@${town.lat.toFixed(3)},${town.lon.toFixed(3)}`;
-        if (seen.has(id)) continue;
-        seen.set(id, { id, name: town.name, lat: town.lat, lon: town.lon, x: xy.x, y: xy.y,
-          order: (p.capital === 2 ? 0 : 1) * 1e6 + TOWN_ORDER[cls] * 1e4 + (num(p.rank) ? p.rank : 99) * 10 });
-      }
-    }
-    const kept = [];
-    for (const t of [...seen.values()].sort((a, b) => a.order - b.order || (a.name < b.name ? -1 : 1))) {
-      const b = pillBox(t.x, t.y, pillWidth(null, t.name));
-      if (kept.some((k) => boxesTouch(k.b, b))) continue;
-      kept.push({ t, b });
-      if (kept.length >= TOWNS_PER_ASK) break;
-    }
-    const key = kept.map((k) => k.t.id).join('|');
-    if (key === this._townsKey) return;
-    this._townsKey = key;
-    this._towns = kept.map(({ t }) => ({ id: t.id, name: t.name, lat: t.lat, lon: t.lon }));
-    this._fetchTowns();
-    this._mapTownsLayout();
-  }
-  // Their weather: the cells of the towns in view, asked of the integration when one is new or old, else when it said
-  // (`retry_s`: a cell to read again, or one it could not ask yet), while the page and the layer are shown.
-  async _fetchTowns(due = false) {
-    if (!this._hass || !this._config || this._townsOff || !this._towns?.length) return;
-    if (this._askingTowns) { this._townsAgain = true; return; }
-    const key = this._mapKey(), now = Date.now(), cells = new Map(this._towns.map((t) => { const cell = townCell(t.lat, t.lon); return [cellKey(cell), cell]; }));
-    const old = [...cells.keys()].some((k) => { const e = townsKept.get(`${key}|${k}`); return !e || now - e.at > TOWN_FRESH_MS; });
-    if (!old && !(due && now >= (this._townsNextAt || 0))) return;
-    const msg = { type: 'vigie/card/towns', at: [...cells.values()] };
-    if (this._config.entry_id) msg.entry_id = this._config.entry_id;
-    this._askingTowns = true;
-    let answer = null;
-    try { answer = await this._hass.callWS(msg); } catch (err) {
-      if (['unknown_command', 'not_found'].includes(err?.code)) this._townsOff = true; // an older integration, or no weather
-    } finally { this._askingTowns = false; }
-    const at = Date.now();
-    if (answer && Array.isArray(answer.towns)) {
-      for (const t of answer.towns) {
-        if (!t || !num(t.lat) || !num(t.lon)) continue;
-        const k = `${key}|${cellKey([t.lat, t.lon])}`, was = townsKept.get(k);
-        if (t.weather && typeof t.weather === 'object') townsKept.set(k, { at, weather: t.weather });
-        else townsKept.set(k, { at: was?.weather ? was.at : at, weather: was?.weather || null }); // kept as it was, asked again when it says
-      }
-      if (typeof answer.attribution === 'string') this._townsAttr = answer.attribution;
-      this._townsPaused = !!answer.paused;
-      this._townsNextAt = at + 1000 * (num(answer.retry_s) ? clamp(answer.retry_s, 5, 900) : 900);
-    } else this._townsNextAt = at + 60 * 1000;
-    if (this._townsAgain) { this._townsAgain = false; this._fetchTowns(); }
-    this._pillKey = null;
-    this._mapTownsLayout();
-    if (this._page === 'map') this._render();
-  }
-  // The pills drawn: the towns whose weather reaches the moment chosen, none over another, a pin, a star or a spot's point, nor
-  // past the edge; their room given to MapLibre with the pins', so that no name of the background is written under them (a pill
-  // writes its town's name under it). Their elements are made again only when what they show changed.
-  _mapTownsLayout() {
-    const map = this._gl, box = this._mapBox?.querySelector('.carte-towns'), c = this._mapC;
-    if (!map || !box || !c) return;
-    const key = this._mapKey(), nowS = Math.floor(Date.now() / 1000), m = townMoments(nowS)[this._townMoment || 0];
-    const W = box.clientWidth, H = box.clientHeight, sel = this._mapSel?.kind === 'town' ? this._mapSel.id : null;
-    const spots = Array.isArray(this._mapData?.spots) ? this._mapData.spots.filter((s) => s && this._shown?.has(s.id) && num(s.lat) && num(s.lon)) : [];
-    const taken = [...(this._pinBoxes || []), ...(this._windBoxes || []), ...spots.map((s) => { const p = map.project([s.lon, s.lat]); return [p.x - 7, p.y - 7, p.x + 7, p.y + 7]; }),
-      [0, 0, 46, 46], [W - 46, 0, W, 76], [0, H - (this._mapFoot || 0), W, H]]; // the layers' button, the zoom's, the bar of moments
-    const shown = [], room = [];
-    if (this._mapLayersOn().towns && !this._townsOff) {
-      for (const t of this._towns || []) {
-        const e = townsKept.get(`${key}|${cellKey(townCell(t.lat, t.lon))}`), r = e?.weather ? townReadAt(e.weather, m, nowS) : null;
-        if (!r) continue;
-        const p = map.project([t.lon, t.lat]), w = pillWidth(r, t.name);
-        // A town near a side keeps its pill whole: moved in, its point still under it (a narrow card cut Bayonne at 412 px).
-        const dx = clamp(clamp(p.x, 2 + w / 2, W - 2 - w / 2) - p.x, -(w / 2 - 12), w / 2 - 12), b = pillBox(p.x + dx, p.y, w);
-        if (b[0] < 2 || b[2] > W - 2 || b[1] < 2 || b[3] > H - 2 || taken.some((q) => boxesTouch(q, b))) continue;
-        taken.push(b);
-        shown.push({ t: { ...t, dx: Math.round(dx) }, r });
-        room.push([t, Math.ceil(w), PILL_H, 'bottom', [Math.round(dx), PILL_POINT]]);
-      }
-    }
-    this._townRoom = room;
-    this._mapRoom([...(this._pinRoom || []), ...(this._windRoom || []), ...room]);
-    const look = `${c.dark}|${c.lang}|${c.P.iconStyle || ''}|${sel}|${JSON.stringify(shown.map((s) => [s.t.id, s.t.dx, s.r]))}`;
-    if (look !== this._pillKey) {
-      this._pillKey = look;
-      this._pills = shown.map((s) => s.t);
-      box.innerHTML = shown.map(({ t, r }) => `<button class="vigie-town${t.id === sel ? ' selected' : ''}" data-town="${esc(t.id)}" aria-label="${esc(pillLabel(c, t.name, r))}">${pillHtml(c, t.name, r)}</button>`).join('');
-    }
-    this._mapTownsMove();
-  }
-  // ---- the wind of the map
-  _windColours() { return WIND_COLOURS[this._dark ? 'dark' : 'light']; }
-  // The forecast wind's trails: drawn while the layer is on and the map page of a card on the screen is shown; stopped while the
-  // page, the card or the browser's tab is not seen; taken away when the layer is turned off or the map is dropped. The list of
-  // the grids is asked again every 10 minutes and when the hour turns; an image is read once for every card of the page.
-  _flowSync() {
-    const map = this._gl, on = this._mapLayersOn().flow && !this._flowOff;
-    if (!on || !map) { this._flowEngine?.destroy(); this._flowEngine = null; return; }
-    if (!this._glReady || this._page !== 'map' || !this.isConnected || document.hidden) { this._flowEngine?.run(false); return; }
-    const f = (this._flowState ??= { field: null, status: 'idle', at: 0, asking: new Set(), failed: new Map(), grids: {} });
-    const now = Date.now(), age = now - f.at, otherHour = num(f.field?.valid_utc) && f.field.valid_utc !== nearestHour(now);
-    if (f.status !== 'loading' && (f.status === 'idle' || age > (f.status === 'failed' ? LAYER_RETRY_MS : FLOW_FRESH_MS) || (otherHour && age > LAYER_RETRY_MS))) this._fetchFlow();
-    const b = map.getBounds(), wanted = levelsWanted(f.field, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], map.getZoom());
-    for (const level of wanted) {
-      const grid = flowGridsKept.get(level.image);
-      if (grid) { f.grids[level.id] = grid; continue; } // else the grid held (the hour before) stays drawn until it comes
-      if (!f.asking.has(level.image) && now - (f.failed.get(level.image) ?? -Infinity) >= LAYER_RETRY_MS) this._flowImage(level);
-    }
-    const grids = finestFirst(wanted.map((l) => f.grids[l.id]).filter(Boolean));
-    if (!this._flowEngine) {
-      if (!grids.length) return;
-      try { this._flowEngine = new WindFlow(map, this._windColours(), !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch (err) {
-        console.warn('Vigie card wind:', err);
-        this._flowOff = true;
-        return;
-      }
-      this._flowDark = this._dark;
-    }
-    if (this._flowDark !== this._dark) { this._flowDark = this._dark; this._flowEngine.recolour(this._windColours()); }
-    this._flowEngine.setGrids(grids);
-    this._flowEngine.run(true);
-  }
-  async _fetchFlow() {
-    const f = this._flowState;
-    if (!this._hass || !f) return;
-    const msg = { type: 'vigie/card/wind_field' };
-    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
-    f.status = 'loading'; f.at = Date.now();
-    try {
-      const field = await this._hass.callWS(msg);
-      if (field?.status === 'ok' && Array.isArray(field.levels)) { f.field = field; f.status = 'ok'; } else if (field?.status === 'off') { f.field = null; f.grids = {}; f.status = 'off'; } else f.status = f.field ? 'ok' : 'failed';
-    } catch (err) {
-      if (['unknown_command', 'not_found'].includes(err?.code)) this._flowOff = true; // an older integration, or no weather
-      f.status = f.field ? 'ok' : 'failed';
-      if (f.field) f.at = Date.now() - FLOW_FRESH_MS + LAYER_RETRY_MS; // the grids held stay drawn; asked again in a minute
-    }
-    this._flowSync();
-    if (this._page === 'map') this._render();
-  }
-  // An image of the forecast wind, at its address of Home Assistant (with the login of the screen), read into its grid.
-  async _flowImage(level) {
-    const f = this._flowState, hass = this._hass;
-    f.asking.add(level.image);
-    try {
-      const response = hass.fetchWithAuth ? await hass.fetchWithAuth(level.image) : await fetch(level.image, { headers: { authorization: `Bearer ${hass.auth?.data?.access_token || ''}` } });
-      if (response.status === 404) f.at = 0; // no longer listed (the hour turned): the list is asked again
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      flowGridsKept.set(level.image, gridFromPixels(level, await imagePixels(await response.blob(), level)));
-      while (flowGridsKept.size > 6) flowGridsKept.delete(flowGridsKept.keys().next().value);
-      f.failed.delete(level.image);
-    } catch (err) {
-      console.warn('Vigie card wind:', err?.message || err);
-      f.failed.set(level.image, Date.now());
-    } finally { f.asking.delete(level.image); }
-    this._flowSync();
-  }
-  // The wind measured: the stations and the buoys of a box a little larger than the view, asked again when the view leaves it
-  // and every 6 minutes (as they measure); a read that fails keeps what was read and is tried again a minute later.
-  _windSync() {
-    const map = this._gl;
-    if (!map || !this._glReady || !this._mapLayersOn().wind || this._windOff || this._page !== 'map' || !this.isConnected || document.hidden) return;
-    const w = (this._windState ??= { box: null, at: 0, asking: false, read: false, error: false, points: [], measured: null, attribution: null });
-    const b = map.getBounds(), view = [clamp(b.getWest(), -180, 180), clamp(b.getSouth(), -90, 90), clamp(b.getEast(), -180, 180), clamp(b.getNorth(), -90, 90)];
-    const age = Date.now() - w.at;
-    if (!w.asking && (!w.at || age > (w.error ? LAYER_RETRY_MS : WIND_FRESH_MS) || (!w.error && !boxHolds(w.box, view)))) this._fetchWind(windQueryBox(view));
-  }
-  async _fetchWind(box) {
-    const w = this._windState;
-    if (!this._hass || !w) return;
-    const msg = { type: 'vigie/card/wind', bbox: box };
-    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
-    w.asking = true; w.at = Date.now();
-    try {
-      const a = await this._hass.callWS(msg);
-      w.points = (Array.isArray(a?.points) ? a.points : []).filter((p) => p && typeof p.id === 'string' && num(p.lat) && num(p.lon) && num(p.kmh));
-      w.box = box; w.measured = num(a?.measured_utc) ? a.measured_utc : null;
-      w.attribution = typeof a?.attribution === 'string' ? a.attribution : null;
-      w.error = a?.available === false && !w.points.length;
-      w.read = w.read || !w.error;
-    } catch (err) {
-      if (['unknown_command', 'not_found'].includes(err?.code)) this._windOff = true;
-      w.error = true;
-    } finally { w.asking = false; }
-    this._windKey = null;
-    this._mapWindLayout();
-    this._mapTownsLayout();
-    if (this._page === 'map') this._render();
-  }
-  // The badges in view, the strongest kept where two would touch, none under the layers' button, the zoom or the bar of moments;
-  // their elements made again only when what they show changed, then moved with the map like the pills.
-  _mapWindLayout() {
-    const map = this._gl, box = this._mapBox?.querySelector('.carte-wind'), c = this._mapC;
-    if (!map || !box || !c) return;
-    const on = this._mapLayersOn().wind && !this._windOff, W = box.clientWidth, H = box.clientHeight, r = badgeRadius(map.getZoom());
-    const off = [[0, 0, 46, 46], [W - 46, 0, W, 76], [W - 40, H - 40, W, H], [0, H - (this._mapFoot || 0), W, H]]; // + the credits' button
-    const kept = on ? declutter(this._windState?.points || [], (p) => {
-      const xy = map.project([p.lon, p.lat]), b = [xy.x - r, xy.y - r, xy.x + r, xy.y + r];
-      return b[0] < 0 || b[1] < 0 || b[2] > W || b[3] > H || off.some((q) => boxesTouch(q, b)) ? null : [xy.x, xy.y];
-    }, r) : [];
-    const sel = this._mapSel?.kind === 'wind' ? this._mapSel.id : null;
-    this._windShown = kept.map((k) => k.point);
-    this._windBoxes = kept.map(({ x, y }) => [x - r - 2, y - r - 2, x + r + 2, y + r + 2]);
-    this._windRoom = kept.map(({ point }) => [point, 2 * r + 4, 2 * r + 4, 'center', [0, 0]]); // no name of the background under a badge
-    const key = `${r}|${sel}|${c.lang}|${kept.map(({ point: p }) => `${p.id}:${Math.round(p.kmh)}:${p.from_deg}:${p.gust_kmh}:${p.measured_utc}`).join(',')}`;
-    if (key !== this._windKey) {
-      this._windKey = key;
-      box.innerHTML = kept.map(({ point: p }) => {
-        const label = `${windPointName(c, p)} : ${windLines(c, p).slice(0, -1).join(', ')}`.replace(/&nbsp;/g, ' ');
-        return `<button class="vigie-wind${p.id === sel ? ' selected' : ''}" data-wind="${esc(p.id)}" style="--r:${r}px" aria-label="${esc(label)}">${windBadgeSvg(p, r)}` +
-          `${windGustShown(p) ? `<span class="gust">${Math.round(p.gust_kmh)}</span>` : ''}</button>`;
-      }).join('');
-    }
-    this._mapWindMove();
-  }
-  _mapWindMove() {
-    const map = this._gl, box = this._mapBox?.querySelector('.carte-wind'), list = this._windShown || [];
-    if (!map || !box) return;
-    const els = box.children;
-    for (let i = 0; i < els.length && i < list.length; i++) {
-      const p = map.project([list[i].lon, list[i].lat]);
-      els[i].style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px) translate(-50%,-50%)`;
-    }
-  }
-  // ---- the rain radar
-  // The images of the area in view: asked when the layer is turned on, every 5 minutes after (a minute after a failure) and when
-  // the view goes to another area; drawn while the layer is on; played only while the map page of a card on the screen is seen.
-  _radarSync() {
-    const map = this._gl, on = this._mapLayersOn().radar && !this._radarOff;
-    if (!on || !map) { this._radarStop(); this._radarLayers(null); if (!on) this._radarState = null; return; }
-    if (!this._glReady || this._page !== 'map' || !this.isConnected || document.hidden) { this._radarStop(); return; }
-    const b = map.getBounds(), centre = map.getCenter();
-    const area = radarAreaOf([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], [centre.lng, centre.lat], map.getZoom());
-    const r = (this._radarState ??= { area: undefined, status: 'idle', at: 0, asking: false, list: null, index: 0, playing: false, preload: false });
-    if (area !== r.area) {
-      this._radarStop();
-      Object.assign(r, { area, status: 'idle', at: 0, list: null, index: 0, preload: false });
-      this._radarLayers(r);
-      Promise.resolve().then(() => { if (this._page === 'map') this._render(); }); // its panel says it (after the drawing under way)
-    }
-    const age = Date.now() - r.at;
-    if (area && !r.asking && (r.status === 'idle' || age > (r.status === 'failed' ? LAYER_RETRY_MS : RADAR_FRESH_MS))) this._fetchRadar(area);
-  }
-  async _fetchRadar(area) {
-    const r = this._radarState;
-    if (!this._hass || !r) return;
-    const msg = { type: 'vigie/card/radar', area };
-    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
-    r.asking = true; r.at = Date.now();
-    let a = null;
-    try { a = await this._hass.callWS(msg); } catch (err) {
-      if (['unknown_command', 'not_found'].includes(err?.code)) this._radarOff = true; // an older integration, or no weather
-    } finally { r.asking = false; }
-    if (this._radarState !== r || r.area !== area) return; // the layer was turned off, or the view went elsewhere meanwhile
-    const frames = Array.isArray(a?.frames) ? a.frames.filter((e) => num(e) && e > 0) : [];
-    if (a?.status === 'ok' && frames.length && typeof a.tiles === 'string') {
-      const held = r.list?.frames || [], shown = held[r.index], atEnd = !held.length || r.index >= held.length - 1;
-      r.list = { frames, tiles: a.tiles, legend: a.legend, attribution: typeof a.attribution === 'string' ? a.attribution : null,
-        bounds: Array.isArray(a.bounds) && a.bounds.length === 4 ? a.bounds : null, min: num(a.min_zoom) ? a.min_zoom : 3, max: num(a.max_zoom) ? a.max_zoom : 10 };
-      // The newest image when the newest was shown and nothing plays; else the same one while it is listed.
-      const i = frames.indexOf(shown);
-      r.index = (atEnd && !r.playing) || i < 0 ? frames.length - 1 : i;
-      r.status = 'ok';
-    } else if (a?.status === 'off') { r.list = null; r.status = 'off'; }
-    else {
-      r.status = r.list ? 'ok' : 'failed';
-      if (r.list) r.at = Date.now() - RADAR_FRESH_MS + LAYER_RETRY_MS; // the images held stay drawn; asked again in a minute
-    }
-    this._radarLayers(r);
-    if (this._page === 'map') this._render();
-  }
-  // One raster layer per image drawn, under the first name of the background (the names stay readable over the rain): the image
-  // shown alone at first, all of them once the radar plays or its slider moves (so that they do not wait for their tiles).
-  _radarLayers(r) {
-    const map = this._gl, ids = (this._radarIds ??= new Map());
-    if (!map || !this._glReady) return;
-    const list = r?.status === 'ok' ? r.list : null, shown = list ? list.frames[r.index] : null;
-    const wanted = new Set(list ? list.frames.filter((e) => r.preload || e === shown) : []);
-    for (const [id, tiles] of [...ids]) {
-      if (wanted.has(Number(id.slice(RADAR_LAYER.length))) && tiles === list.tiles) continue;
-      if (map.getLayer(id)) map.removeLayer(id);
-      if (map.getSource(id)) map.removeSource(id);
-      ids.delete(id);
-    }
-    if (!list) return;
-    const before = map.getStyle()?.layers?.find((l) => l.type === 'symbol')?.id;
-    for (const e of wanted) {
-      const id = `${RADAR_LAYER}${e}`, opacity = e === shown ? RADAR_OPACITY : 0;
-      if (ids.has(id)) { map.setPaintProperty(id, 'raster-opacity', opacity); continue; }
-      map.addSource(id, { type: 'raster', tiles: [`${RADAR_PROTOCOL}://${list.tiles.replace('{epoch}', String(e))}`], tileSize: 256,
-        minzoom: list.min, maxzoom: list.max, ...(list.bounds ? { bounds: list.bounds } : {}) });
-      map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': opacity, 'raster-opacity-transition': { duration: 0 }, 'raster-fade-duration': 0 } }, before);
-      ids.set(id, list.tiles);
-    }
-  }
-  _radarPlay(on) {
-    const r = this._radarState;
-    if (!on) { this._radarStop(); return; }
-    if (!r || r.status !== 'ok' || r.list.frames.length < 2) return;
-    if (r.index >= r.list.frames.length - 1) r.index = 0; // from the oldest, as the website
-    r.playing = true; r.preload = true;
-    this._radarLayers(r); this._radarShow(); this._radarTick();
-  }
-  _radarTick() {
-    clearTimeout(this._radarTimer);
-    const r = this._radarState;
-    if (!r?.playing || !r.list) return;
-    this._radarTimer = setTimeout(() => {
-      const s = this._radarState;
-      if (!s?.playing || !s.list) return;
-      s.index = (s.index + 1) % s.list.frames.length;
-      this._radarLayers(s); this._radarShow(); this._radarTick();
-    }, radarDelay(r.index, r.list.frames.length));
-  }
-  _radarStop() {
-    clearTimeout(this._radarTimer); this._radarTimer = null;
-    const r = this._radarState;
-    if (r?.playing) { r.playing = false; this._radarShow(); }
-  }
-  // An image picked on the slider: the radar stops and every image is drawn, so that the next ones come at once.
-  _radarChoose(i) {
-    const r = this._radarState;
-    if (!r?.list || !num(i)) return;
-    this._radarStop();
-    r.index = clamp(Math.round(i), 0, r.list.frames.length - 1); r.preload = true;
-    this._radarLayers(r); this._radarShow();
-  }
-  // The panel changed in place while the radar plays (the page is not drawn again for each image, nor under a finger on the slider).
-  _radarShow() {
-    const panel = this.shadowRoot?.querySelector('.carte-radar'), r = this._radarState, c = this._mapC;
-    if (!panel || !r?.list || !c) return;
-    const title = panel.querySelector('.rt'), slider = panel.querySelector('[data-radar-frame]'), button = panel.querySelector('[data-radar-play]');
-    if (title) title.innerHTML = radarTitle(c, r);
-    if (slider && slider.value !== String(r.index)) slider.value = String(r.index);
-    if (button) button.outerHTML = radarButton(c, r);
-  }
-  // The pills follow the map at each frame of a gesture: only their place changes.
-  _mapTownsMove() {
-    const map = this._gl, box = this._mapBox?.querySelector('.carte-towns'), list = this._pills || [];
-    if (!map || !box) return;
-    const els = box.children;
-    for (let i = 0; i < els.length && i < list.length; i++) {
-      const p = map.project([list[i].lon, list[i].lat]);
-      els[i].style.transform = `translate(${Math.round(p.x + (list[i].dx || 0))}px,${Math.round(p.y + PILL_POINT)}px) translate(-50%,-100%)`;
-    }
-  }
-
   _go(page) {
     if (!this._visible?.includes(page)) return;
-    if (page === 'map') this._glRetry = true; // a map that could not load is tried again
-    this._page = page; this._touched = Date.now(); this._defil = {}; this._render(); // a page shows its strips from now
+    this._page = page; this._touched = Date.now(); this._render();
   }
 
   _render() {
@@ -6008,73 +2616,16 @@ class VigieCard extends HTMLElement {
       root.addEventListener('click', (ev) => {
         const bt = ev.target.closest('[data-beach]');
         if (bt) { ev.stopPropagation(); this._beachIdx = Number(bt.dataset.beach) || 0; this._touched = Date.now(); this._fetchBeach(); this._render(); return; }
-        if (ev.target.closest('[data-sea-parts]')) { ev.stopPropagation(); this._seaParts = !this._seaParts; this._touched = Date.now(); this._render(); return; }
-        const pv = ev.target.closest('[data-pview]');
-        if (pv) { ev.stopPropagation(); this._placeView = pv.dataset.pview; this._touched = Date.now(); this._render(); return; }
         const st = ev.target.closest('[data-station]');
         if (st) { ev.stopPropagation(); this._station = Number(st.dataset.station) || 0; this._touched = Date.now(); this._fetchMountain(); this._render(); return; }
-        const ma = ev.target.closest('[data-mact]');
-        if (ma) { ev.stopPropagation(); this._mapActivity = ma.dataset.mact; this._touched = Date.now(); this._render(); return; }
-        if (ev.target.closest('[data-radar-play]')) { ev.stopPropagation(); this._touched = Date.now(); this._radarPlay(!this._radarState?.playing); return; }
-        if (ev.target.closest('[data-layers]')) { ev.stopPropagation(); this._mapMenu = !this._mapMenu; this._touched = Date.now(); this._render(); return; }
-        const ly = ev.target.closest('[data-layer]');
-        if (ly) { ev.stopPropagation(); this._mapToggle(ly.dataset.layer); return; }
-        const mo = ev.target.closest('[data-moment]');
-        if (mo) { ev.stopPropagation(); this._townMoment = Number(mo.dataset.moment) || 0; this._touched = Date.now(); this._pillKey = null; this._render(); return; }
-        const kp = ev.target.closest('[data-keep]');
-        if (kp) { ev.stopPropagation(); this._keep(kp.dataset.keep); return; }
-        const os = ev.target.closest('[data-open-sea]');
-        if (os) { ev.stopPropagation(); this._mapOpenSea(os.dataset.openSea); return; }
-        if (ev.target.closest('[data-sheet-close]')) { ev.stopPropagation(); this._mapSelect(null); return; }
         const el = ev.target.closest('[data-go]'); if (el) { ev.stopPropagation(); this._go(el.dataset.go); }
       });
-      root.addEventListener('input', (ev) => {
-        const s = ev.target.closest?.('[data-radar-frame]');
-        if (s) { this._touched = Date.now(); this._radarChoose(Number(s.value)); }
-      });
-      // The strips of the hours and of the days scroll sideways (`.defil`): a finger scrolls them by itself, the mouse drags them
-      // here; a swipe that starts on them is theirs, never a change of page.
-      root.addEventListener('pointerdown', (ev) => {
-        this._touched = Date.now();
-        const strip = ev.target.closest('.defil');
-        this._swipe = ev.target.closest('.carte-zone') || strip ? null : { x: ev.clientX, y: ev.clientY };
-        if (strip && ev.pointerType === 'mouse' && ev.button === 0) {
-          this._drag = { key: strip.dataset.defil, x: ev.clientX, left: strip.scrollLeft, id: ev.pointerId };
-          strip.setPointerCapture?.(ev.pointerId);
-          strip.classList.add('tire');
-          ev.preventDefault(); // no text selected on the way
-        }
-      });
-      root.addEventListener('pointermove', (ev) => {
-        const d = this._drag;
-        if (!d || ev.pointerId !== d.id) return;
-        const strip = root.querySelector(`.defil[data-defil="${d.key}"]`); // drawn again meanwhile: the new one
-        if (strip) strip.scrollLeft = d.left - (ev.clientX - d.x);
-      });
-      const drop = () => { if (this._drag) root.querySelector(`.defil[data-defil="${this._drag.key}"]`)?.classList.remove('tire'); this._drag = null; };
-      root.addEventListener('pointercancel', drop);
-      // Where each strip is scrolled to, kept for the next drawing of the page; a scroll the card makes itself (that same place)
-      // is no touch.
-      root.addEventListener('scroll', (ev) => {
-        const strip = ev.target;
-        if (!strip?.classList?.contains('defil')) return;
-        defilEdges(strip);
-        const kept = (this._defil ||= {});
-        if (kept[strip.dataset.defil] === strip.scrollLeft) return;
-        kept[strip.dataset.defil] = strip.scrollLeft;
-        this._touched = Date.now();
-      }, true);
+      root.addEventListener('pointerdown', (ev) => { this._touched = Date.now(); this._swipe = { x: ev.clientX, y: ev.clientY }; });
       root.addEventListener('pointerup', (ev) => {
-        drop();
         const s = this._swipe; this._swipe = null;
         if (!s) return;
         const dx = ev.clientX - s.x, dy = ev.clientY - s.y;
         if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-        // The views of the Place page come before the pages: Water, then Risks, then the next page.
-        const views = this._page === 'place' ? this._placeViews || [] : [], v = views.indexOf(this._placeView || views[0]);
-        if (views.length > 1 && v + (dx < 0 ? 1 : -1) >= 0 && v + (dx < 0 ? 1 : -1) < views.length) {
-          this._placeView = views[v + (dx < 0 ? 1 : -1)]; this._touched = Date.now(); this._render(); return;
-        }
         const pages = this._visible || [], i = pages.indexOf(this._page);
         const next = pages[clamp(i + (dx < 0 ? 1 : -1), 0, pages.length - 1)];
         if (next && next !== this._page) this._go(next);
@@ -6085,8 +2636,6 @@ class VigieCard extends HTMLElement {
     // The blocks are drawn to the pixel: the width inside the border of ha-card (1 px each side by default).
     const width = (this._width || this.getBoundingClientRect().width || 380) - 2;
     const lang = this._lang || 'en';
-    // The beach a sheet of the Map page opened stays a tab of the Sea page only while the Sea page is shown.
-    if (this._temp && this._page !== 'sea') { this._temp = null; this._config = { ...this._config, _temp: null }; }
     const S = this._stationNow();
     if (S && stationKey(this._config, S) !== this._mKey) { this._mKey = stationKey(this._config, S); this._mountain = lastAnswer(this._mKey); this._mError = null; }
     const Bn = this._beachNow();
@@ -6097,44 +2646,7 @@ class VigieCard extends HTMLElement {
     c.mountainError = S ? this._mError : null;
     c.beach = Bn ? this._beach : null;
     c.beachError = Bn ? this._bError : null;
-    if (this._pKey !== placeKey(this._config)) { this._pKey = placeKey(this._config); this._place = lastAnswer(this._pKey); this._pError = null; }
-    c.place = this._place || null;
-    c.placeError = this._pError || null;
-    c.placeView = this._placeView || null;
-    c.placeAvailable = !this._placeOff;
-    c.spots = this._mapData?.spots ? [...(this._spotNames || []), ...this._mapData.spots] : this._spotNames || null;
-    c.keptReady = !!this._keptReady;
-    c.seaParts = !!this._seaParts;
-    c.keepError = this._keepError || null;
-    c.mapAvailable = !['unknown_command', 'not_found'].includes(this._mapError);
-    if (this._page === 'map') {
-      if (Date.now() - (this._mapAt || 0) > REFRESH_MS) this._fetchMap();
-      this._fetchPlaces();
-      c.mapAct = this._mapActNow();
-      c.map = this._mapData || null;
-      c.places = this._places?.about || null;
-      c.seaWanted = (this._config._pages || []).includes('sea');
-      c.mapState = !hasWebgl2() ? 'nogl' : this._glError || (this._glStyleError && !this._glReady) || (this._mapError && !this._mapData) ? 'error' : this._glReady && this._mapData ? null : 'loading';
-      const sel = this._mapSel, spot = sel?.kind === 'spot' ? this._mapSpot(sel.id) : null;
-      const place = sel?.kind === 'place' ? (this._places?.list || []).find((p) => p.id === sel.id) : null;
-      const read = sel?.kind === 'town' ? townsKept.get(`${this._mapKey()}|${cellKey(townCell(sel.town.lat, sel.town.lon))}`) : null;
-      c.mapSelected = spot ? { spot } : place ? { place } : read?.weather ? { town: { ...sel.town, weather: read.weather } } : null;
-      c.mapLayers = this._mapLayersOn();
-      c.mapMenu = !!this._mapMenu;
-      c.townMoment = this._townMoment || 0;
-      c.townsAvailable = !this._townsOff;
-      c.townsPaused = !!this._townsPaused;
-      c.townsAttribution = c.mapLayers.towns ? this._townsAttr || null : null;
-      const f = this._flowState, w = this._windState;
-      c.flowOff = !!this._flowOff; c.windOff = !!this._windOff;
-      c.flow = { status: !f || f.status === 'idle' || (f.status === 'loading' && !f.field) ? 'loading' : f.field ? 'ok' : f.status, valid: f?.field?.valid_utc, stale: !!f?.field?.stale };
-      c.wind = { status: !w || (!w.read && !w.error) ? 'loading' : w.read ? 'ok' : 'failed', count: (this._windShown || []).length, measured: w?.measured };
-      c.flowAttribution = c.mapLayers.flow ? f?.field?.attribution || null : null;
-      c.windAttribution = c.mapLayers.wind ? w?.attribution || null : null;
-      c.radarOff = !!this._radarOff; c.radar = this._radarState || {};
-      c.radarAttribution = c.mapLayers.radar ? this._radarState?.list?.attribution || null : null;
-      if (sel?.kind === 'wind' && c.mapLayers.wind) c.mapSelected = { wind: (w?.points || []).find((p) => p.id === sel.id) || sel.wind };
-    }
+    c.spots = this._spotNames || null;
     const P = c.P;
     const vars = { carte: null, texte: P.texte, t2: P.t2, t3: P.t3, t4: P.t4, filet: P.filet, accent: P.accent, sur: P.sur, pluie: P.pluie, vent: P.vent, creux: P.creux, piste: this._dark ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.03)' };
     root.style.cssText = Object.entries(vars).filter(([, v]) => v).map(([k, v]) => `--vc-${k}:${v}`).join(';') + `;--vc-pad:${c.pad}px`;
@@ -6149,42 +2661,15 @@ class VigieCard extends HTMLElement {
     if (!visible.includes(this._page)) this._page = this._startPage() || visible[0];
     const head = header(c);
     const bar = visible.length > 1 ? nav(c, visible, this._page) : '';
-    const clockHead = this._page === 'home' && c.inFrance; // the home page in France has the clock (clockTop)
-    const top = clockHead ? clockTop(c, head, bar) : c.wide ? `<div class="entete mur">${head.name}${head.right}${bar}</div><div style="height:22px"></div>` : `<div class="entete">${head.name}${head.right}</div>${bar || '<div style="height:12px"></div>'}`;
+    const top = c.wide ? `<div class="entete mur">${head.name}${head.right}${bar}</div><div style="height:22px"></div>` : `<div class="entete">${head.name}${head.right}</div>${bar || '<div style="height:12px"></div>'}`;
     let body = '';
     try {
       body = PAGE_RENDER[this._page](c) || '';
-      if (this._page === 'place') { this._placeViews = c.placeViews || []; if (!this._placeViews.includes(this._placeView)) this._placeView = this._placeViews[0] || null; }
     } catch (err) {
       console.error('Vigie card:', err);
       body = `<div class="vide">${c.t('error')}</div>`;
     }
     root.innerHTML = `${top}<div class="page" tabindex="0">${body}</div>`;
-    // The head of the home page cut (a long name of the place, a narrow card, a longer date in English): drawn again without
-    // the time of the answer, then with a smaller clock and a short date.
-    const headCut = () => { const h = root.querySelector('.horloge-tete'); return !!h && ([...h.querySelectorAll('.lh b,.jd>*')].some((e) => e.scrollWidth > e.clientWidth + 0.5) || h.scrollWidth > h.clientWidth + 0.5); };
-    for (let i = 0; i < 2 && clockHead && headCut(); i++) {
-      c.clockLess = (c.clockLess || 0) + 1;
-      root.innerHTML = `${clockTop(c, head, bar)}<div class="page" tabindex="0">${body}</div>`;
-    }
-    if (this._page !== 'map') { this._flowEngine?.run(false); this._radarStop(); } // the trails and the radar stop on another page
-    if (this._page === 'map') {
-      const foot = root.querySelector('.vt-moments'), panel = root.querySelector('.carte-radar');
-      this._mapFoot = foot ? foot.offsetHeight + 10 : 0; // the pins and the pills stay above the bar of moments
-      if (panel) { // and above the radar's panel, itself over the bar
-        panel.style.bottom = `${foot ? foot.offsetHeight + 14 : 8}px`;
-        this._mapFoot = (foot ? foot.offsetHeight + 14 : 8) + panel.offsetHeight + 4;
-      }
-      this._mapMount(root.querySelector('.carte-zone'), c);
-      this._flowSync(); this._windSync(); this._radarSync();
-      // The hour of the sheet cut (a phone's card of 339 px): without its words.
-      const line = root.querySelector('.fiche .fnow');
-      if (line && c.mapSelected?.spot && line.scrollWidth > line.clientWidth + 0.5) line.outerHTML = mapNowLine(c, c.mapSelected.spot, true);
-      this._mapKeepInView(root);
-      // The moment chosen in view in its bar, which scrolls sideways on a phone and is drawn again with the page.
-      const bar = root.querySelector('.vt-moments'), pressed = bar?.querySelector('[aria-pressed="true"]');
-      if (bar && pressed && pressed.offsetLeft + pressed.offsetWidth > bar.clientWidth) bar.scrollLeft = pressed.offsetLeft - (bar.clientWidth - pressed.offsetWidth) / 2;
-    }
     // The names of the pages that do not fit their tab (six pages on a phone, a longer word in English): the icons alone. A name
     // is centred in its tab, so it overflows on both sides and `scrollWidth` misses its left half: its own width is measured,
     // with 4 px kept on each side (seen in a real Home Assistant: "Montagne" cut at both ends of its tab, on a phone). A wide
@@ -6200,36 +2685,21 @@ class VigieCard extends HTMLElement {
     const tiles = root.querySelector('.mts:not([data-narrow])');
     if (tiles && c.mountainTilesNarrow && [...tiles.querySelectorAll('.k,.v')].some((e) => e.scrollWidth > e.clientWidth + 0.5)) tiles.outerHTML = c.mountainTilesNarrow();
     // The tiles of the Sea page cut a word (a longer word in English, a wider font): drawn again with shorter words, a level at a
-    // time (the directions in words first, then the state of the sea and the long names). A word is measured by its own width:
-    // `scrollWidth` is rounded and missed "pas tous les jours" cut by half a pixel, its ellipsis shown (seen on 2026-11-27).
-    const wider = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.05; };
+    // time (the directions in words first, then the state of the sea and the long names).
     for (let i = 0; i < 2 && c.beachTilesAt; i++) {
       const seaTiles = root.querySelector('.bts');
-      if (!seaTiles || ![...seaTiles.querySelectorAll('.k,.v>span,.d')].some(wider)) break;
+      if (!seaTiles || ![...seaTiles.querySelectorAll('.k,.v>span,.d')].some((e) => e.scrollWidth > e.clientWidth + 0.5)) break;
       c.tilesLevel = (c.tilesLevel || 0) + 1;
       seaTiles.outerHTML = c.beachTilesAt(c.tilesLevel);
     }
     // The home page fits the card without scrolling: drawn a few px too tall (fonts, a long header, a pill of the season), it is
     // drawn again with flatter curves, by what it is over as measured here, at most three times (the blocks round their
     // heights; nothing to measure while the card is hidden).
-    // The lines of "now" and its gauges are measured the same way: one cut (a longer word than in French, a wider font) draws
-    // the gauges under now, in a row (under 340 px, the gauges may end a word with an ellipsis rather than take that height).
-    const page = root.querySelector('.page'), cut = () => [...page.querySelectorAll(c.W >= 308 ? '.now-t>*,.jauge b,.jauge>span>small' : '.now-t>*')].some((e) => e.scrollWidth > e.clientWidth + 0.5) ||
-      [...page.querySelectorAll('.now-t>.wx')].some((e) => e.scrollHeight > e.clientHeight + 1);
+    // The lines of "now" are measured the same way: one cut (a longer word than in French, a wider font) draws the block again
+    // without the gust of now, then without the humidity.
+    const page = root.querySelector('.page'), cut = () => [...page.querySelectorAll('.now-t>*')].some((e) => e.scrollWidth > e.clientWidth + 0.5);
     for (let i = 0; i < 2 && this._page === 'home' && c.inFrance && cut(); i++) {
       c.nowLess = (c.nowLevel || 0) + 1;
-      try { page.innerHTML = pageHome(c); } catch (err) { console.error('Vigie card:', err); break; }
-    }
-    // The title of the days and the scale of the rain beside it, measured cut (another font, a longer word): drawn again with the
-    // title short, then the scale tighter.
-    const scaleCut = () => {
-      const e = page.querySelector('.st>span>.rli')?.parentElement;
-      if (!e) return false;
-      const r = document.createRange(); r.selectNodeContents(e);
-      return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.5;
-    };
-    for (let i = 0; i < 2 && this._page === 'home' && c.inFrance && scaleCut(); i++) {
-      c.daysTitle = Math.max(c.daysTitle || 0, c.W < 352 ? 1 : 0) + 1;
       try { page.innerHTML = pageHome(c); } catch (err) { console.error('Vigie card:', err); break; }
     }
     for (let i = 0; i < 3 && this._page === 'home' && c.inFrance; i++) {
@@ -6239,26 +2709,12 @@ class VigieCard extends HTMLElement {
       try { page.innerHTML = pageHome(c); } catch (err) { console.error('Vigie card:', err); break; }
     }
     // The Sea page of a beach fits a phone's card the same way: the rows of its activities, its tide and its table give back
-    // what it is over (what the sea is made of fills the height of the activities it stands in for).
-    for (let i = 0; i < 3 && this._page === 'sea' && !c.wide && page.querySelector('.bts,.bact,.bmer'); i++) {
+    // what it is over.
+    for (let i = 0; i < 3 && this._page === 'sea' && !c.wide && page.querySelector('.bts,.bact'); i++) {
       const over = page.scrollHeight - page.clientHeight;
       if (over <= 0) break;
       c.squeeze = (c.squeeze || 0) + over;
       try { page.innerHTML = pageSea(c); } catch (err) { console.error('Vigie card:', err); break; }
-    }
-    // The Normal? page on a phone's card: its thermometer gives back what the page is over (13 px at 300 px in French, without the
-    // line of yesterday, seen on 2026-11-29).
-    for (let i = 0; i < 3 && this._page === 'normal' && !c.wide; i++) {
-      const over = page.scrollHeight - page.clientHeight;
-      if (over <= 0) break;
-      c.squeeze = (c.squeeze || 0) + over;
-      try { page.innerHTML = pageNormal(c); } catch (err) { console.error('Vigie card:', err); break; }
-    }
-    // The strips where they were scrolled to before this drawing, and the fade of the side they go on past.
-    for (const strip of root.querySelectorAll('.defil')) {
-      const left = this._defil?.[strip.dataset.defil];
-      if (left) strip.scrollLeft = left;
-      defilEdges(strip);
     }
   }
 }
@@ -6293,39 +2749,6 @@ class VigieCardEditor extends HTMLElement {
     const msg = { type: 'vigie/card/spots' };
     if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
     try { this._spots = await this._hass.callWS(msg); } catch (err) { this._spots = []; }
-    await this._loadKept();
-  }
-  // The beaches kept for the entry (`vigie/card/favorites`, the stars of the Map page), and the names of those far from the place.
-  async _loadKept() {
-    const entry = this._config?.entry_id, msg = { type: 'vigie/card/favorites' };
-    if (entry) msg.entry_id = entry;
-    try { const answer = await this._hass.callWS(msg); this._kept = Array.isArray(answer?.spots) ? answer.spots : null; this._keptOk = true; }
-    catch (err) { this._kept = null; this._keptOk = false; }
-    const near = new Set((this._spots || []).map((s) => s.id)), far = (this._kept || []).filter((id) => !near.has(id));
-    this._far = far.map((id) => ({ id }));
-    if (!far.length) return;
-    const ask = { type: 'vigie/card/map' };
-    if (entry) ask.entry_id = entry;
-    try { const map = await this._hass.callWS(ask); this._far = far.map((id) => (map?.spots || []).find((s) => s && s.id === id) || { id }); } catch (err) { /* the ids */ }
-  }
-  // A change of the form. With the list of the entry, the beaches go there at once, for every screen (a dashboard's
-  // configuration would keep them for one card only): the configuration then loses its own `beaches`.
-  _fromForm(value) {
-    const config = { ...this._config, ...value };
-    if (this._keptOk) {
-      const next = [...new Set(Array.isArray(value.beaches) ? value.beaches : [])].slice(0, MAX_BEACHES);
-      const shown = this._kept ?? (Array.isArray(this._config.beaches) ? this._config.beaches : []);
-      if (next.join('\n') === shown.join('\n')) config.beaches = this._config.beaches;
-      else { delete config.beaches; this._writeKept(next); }
-    }
-    this._changed(config);
-  }
-  async _writeKept(spots) {
-    const msg = { type: 'vigie/card/favorites/set', spots }, before = this._kept;
-    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
-    this._kept = spots;
-    try { const answer = await this._hass.callWS(msg); this._kept = Array.isArray(answer?.spots) ? answer.spots : spots; } catch (err) { this._kept = before; }
-    this._render();
   }
   _t(key) { return EDITOR_TEXT[this._lang || 'en'][key] ?? key; }
   _changed(config) {
@@ -6360,32 +2783,29 @@ class VigieCardEditor extends HTMLElement {
     if (!this._formReady) { holder.innerHTML = this._formReady === false ? `<div class="fallback">${this._t('no_form')}</div>` : ''; return; }
     if (!this._form) {
       this._form = document.createElement('ha-form');
-      this._form.addEventListener('value-changed', (ev) => this._fromForm(ev.detail.value));
+      this._form.addEventListener('value-changed', (ev) => this._changed({ ...this._config, ...ev.detail.value }));
       holder.appendChild(this._form);
     }
     const lang = this._lang || 'en', T = TEXT[lang];
     const entries = (this._entries || []).filter((e) => e.weather_and_card);
     const spots = this._spots || [];
     const order = this._order();
-    const spotLabel = (s) => `${s.name || s.id}${s.place ? `, ${s.place}` : ''}${num(s.distance_km) ? ` (${String(s.distance_km).replace('.', lang === 'fr' ? ',' : '.')} km)` : ''}`;
-    const beaches = [...spots, ...(this._far || []).filter((f) => !spots.some((s) => s.id === f.id))];
+    const spotLabel = (s) => `${s.name || s.id}${s.place ? `, ${s.place}` : ''} (${String(s.distance_km).replace('.', lang === 'fr' ? ',' : '.')} km)`;
     this._form.hass = this._hass;
     this._form.schema = [
       { name: 'entry_id', selector: { select: { mode: 'dropdown', options: entries.map((e) => ({ value: e.entry_id, label: e.title })) } } },
       { name: 'name', selector: { text: {} } },
       { name: 'start_page', selector: { select: { mode: 'dropdown', options: order.filter((p) => this._shown().includes(p)).map((p) => ({ value: p, label: T[`page_${p}`] })) } } },
       { name: 'idle', selector: { select: { mode: 'dropdown', options: ['return', 'cycle', 'none'].map((v) => ({ value: v, label: this._t(`idle_${v}`) })) } } },
-      { name: 'beaches', selector: { select: { multiple: true, mode: 'list', options: beaches.map((s) => ({ value: s.id, label: spotLabel(s) })) } } },
+      { name: 'beaches', selector: { select: { multiple: true, mode: 'list', options: spots.map((s) => ({ value: s.id, label: spotLabel(s) })) } } },
       { name: 'spot', selector: { select: { mode: 'dropdown', options: [{ value: 'auto', label: this._t('spot_auto') }, { value: 'none', label: this._t('spot_none') },
         ...spots.map((s) => ({ value: s.id, label: spotLabel(s) }))] } } },
       { name: 'weather_entity', selector: { entity: { domain: 'weather' } } },
       { name: 'icon_style', selector: { select: { mode: 'dropdown', options: ICON_STYLES.map((v) => ({ value: v, label: this._t(`icons_${v}`) })) } } },
     ];
-    this._form.data = { idle: 'return', spot: 'auto', beaches: [], start_page: 'home', icon_style: 'meridien', ...this._config,
-      ...(this._keptOk && this._kept ? { beaches: this._kept } : {}) };
+    this._form.data = { idle: 'return', spot: 'auto', beaches: [], start_page: 'home', icon_style: 'meridien', ...this._config };
     this._form.computeLabel = (s) => this._t(s.name);
-    this._form.computeHelper = (s) => (s.name === 'beaches' && this._keptOk ? this._t('beaches_kept_help')
-      : ['weather_entity', 'icon_style', 'beaches'].includes(s.name) ? this._t(`${s.name}_help`) : undefined);
+    this._form.computeHelper = (s) => (['weather_entity', 'icon_style', 'beaches'].includes(s.name) ? this._t(`${s.name}_help`) : undefined);
   }
   // The stations of the Mountain page: one small form each (rebuilt only when their number changes, so typing keeps its focus).
   _renderStations() {
