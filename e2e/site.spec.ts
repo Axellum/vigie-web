@@ -237,7 +237,7 @@ test('every tab of the header is in sight, on a phone too, down to 320 px', asyn
 		await expect(page.getByTestId('top-actions-pill')).toBeVisible();
 		await expandDrawer(page);
 		await expect(
-			page.getByRole('heading', { level: 2, name: /^(Le point|Alertes dans la vue)/ })
+			page.getByRole('heading', { level: 2, name: /^(Le point|Alertes dans la zone visible)/ })
 		).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
 	}
