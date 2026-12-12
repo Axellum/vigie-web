@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.em
 import java.util.Locale
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.StormHour
+import fr.auxfilsdesidees.vigie.ui.curveTop
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.windArrow
 import kotlin.math.pow
@@ -92,6 +93,17 @@ internal fun DrawScope.textWidth(m: TextMeasurer, text: AnnotatedString, sizePx:
   m.measure(text, TextStyle(fontSize = sizePx.dp.toSp(), fontWeight = weight), softWrap = false, maxLines = 1).size.width / density
 
 private val BOLT = PathParser().parsePathString("M13 2 L4 14 H11 L10 22 L20 9 H13 Z").toPath()
+
+/**
+ * The tops (the card's px) of the temperatures written over the points [pts] (px) of a curve drawn 4 px thick: 19 px over
+ * the highest point of the curve under the width of the label (13 px, bold), not only over its own point. Where the curve
+ * climbs steeply beside a low point (the first hour, colder than the next ones), it no longer runs through the label.
+ */
+internal fun DrawScope.curveLabelTops(m: TextMeasurer, pts: List<Offset>, labels: List<String>): List<Float> =
+  pts.mapIndexed { i, p ->
+    val half = (textWidth(m, AnnotatedString(labels[i]), 13f, FontWeight.Bold) / 2 + 3) * density
+    minOf(p.y, curveTop(pts, p.x - half, p.x + half) ?: p.y) / density - 19
+  }
 
 /** The bolt of the lightning of AROME, [s] px with its top left at ([x], [y]). */
 internal fun DrawScope.cardBolt(x: Float, y: Float, s: Float, colour: Color) {
@@ -205,7 +217,8 @@ internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPal
   val yRel = temps.map { (66 - (it - low) / amp * 44).toFloat() }
   val pts = yRel.mapIndexed { i, y -> Offset(cw * (i + 0.5f) * k, (26 + h.dC + y) * k) }
   drawPath(smoothPath(pts), tempBrush(pal, temps, h.wa * k), style = Stroke(4f * k, cap = StrokeCap.Round))
-  list.forEachIndexed { i, x -> label(m, "${HomeBoard.fmt(x.temp)}°", pts[i].x, yRel[i] + 7 + h.dC, 13f, pal.temperature(x.temp), lineHeight = 1.2f) }
+  val tops = curveLabelTops(m, pts, list.map { "${HomeBoard.fmt(it.temp)}°" })
+  list.forEachIndexed { i, x -> label(m, "${HomeBoard.fmt(x.temp)}°", pts[i].x, tops[i], 13f, pal.temperature(x.temp), lineHeight = 1.2f) }
   // The light: its band reaches 4 px into the top of the zone of the rain.
   if (h.dL > 0) {
     val yL = 94 + h.dC

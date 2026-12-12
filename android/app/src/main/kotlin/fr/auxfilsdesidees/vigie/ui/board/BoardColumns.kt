@@ -57,7 +57,8 @@ internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: I
   val yRel = temps.map { (66 - (it - low) / amp * 44).toFloat() }
   val pts = yRel.mapIndexed { i, y -> Offset(cw * (i + 0.5f) * k, (26 + y) * k) }
   drawPath(smoothPath(pts), tempBrush(pal, temps, w * k), style = Stroke(4f * k, cap = StrokeCap.Round))
-  list.forEachIndexed { i, x -> label(m, "${HomeBoard.fmt(x.temp)}°", pts[i].x, yRel[i] + 7, 13f, pal.temperature(x.temp), lineHeight = 1.2f) }
+  val tops = curveLabelTops(m, pts, list.map { "${HomeBoard.fmt(it.temp)}°" })
+  list.forEachIndexed { i, x -> label(m, "${HomeBoard.fmt(x.temp)}°", pts[i].x, tops[i], 13f, pal.temperature(x.temp), lineHeight = 1.2f) }
   // The rain: its amount over the bar, the bars standing on the same line.
   list.forEachIndexed { i, x ->
     val mm = x.mm?.takeIf { it >= 0.1 } ?: return@forEachIndexed

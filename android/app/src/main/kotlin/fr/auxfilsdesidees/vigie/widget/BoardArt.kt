@@ -201,18 +201,83 @@ object BoardArt {
   @Synchronized
   internal fun nowBlockBitmap(context: Context, v: BoardWidget.View, wDp: Float, facts: Boolean, colors: WidgetColors): DrawnBlock {
     val safeW = wDp.coerceAtLeast(180f)
-    val h = BoardWidget.HEAD + BoardWidget.HEAD_GAP + BoardWidget.NOW
+    val under = if (facts) factsUnder(v.point, v.now, safeW) else null
+    val h = BoardWidget.HEAD + BoardWidget.HEAD_GAP + BoardWidget.NOW + (under?.height ?: 0f)
     val bmp =
-      drawCapped(context, safeW, h, 1f, colors.boardPalette(), maxPixels = 115_000f * pixelBudgetScale(context)) {
+      drawCapped(context, safeW, h, 1f, colors.boardPalette(), maxPixels = 115_000f * pixelBudgetScale(context) * h / NOW_BLOCK) {
         val ww = minOf(warningWidth(v, 11f) + 6f, safeW * 0.62f)
         val cy = BoardWidget.HEAD / 2
         pin(6f, cy, 12f, pal.t2, 2.2f)
         textMid(fit(v.name, safeW - 15 - ww - 8, 12.5f, Weight.Bold), 15f, cy, pal.text, 12.5f, Weight.Bold, Paint.Align.LEFT)
         warning(v, safeW - ww, cy, ww, 11f)
-        at(0f, BoardWidget.HEAD + BoardWidget.HEAD_GAP) { nowBlock(v.point, v.now, safeW, facts) }
+        at(0f, BoardWidget.HEAD + BoardWidget.HEAD_GAP) { nowBlock(v.point, v.now, safeW, facts, under) }
       }
     return DrawnBlock(bmp, h)
   }
+
+  /**
+   * Whether now's facts are worth drawing in a widget room of [wDp] × [hDp]: beside now, always; under it, only when the
+   * rain tile still shows under them without scrolling (on the Pixel a widget two rows tall, 181 dp of room, keeps now and
+   * the rain, as it did when the facts stood beside now).
+   */
+  @Synchronized
+  internal fun nowFactsFit(v: BoardWidget.View, wDp: Float, hDp: Float): Boolean {
+    val under = factsUnder(v.point, v.now, wDp.coerceAtLeast(180f)) ?: return true
+    val rain = if (v.rain != null) BoardWidget.GAP + BoardWidget.TILE else 0f
+    return hDp >= NOW_BLOCK + under.height + rain
+  }
+
+  /** The height of the block of now with its facts beside it (the card's). */
+  private const val NOW_BLOCK = BoardWidget.HEAD + BoardWidget.HEAD_GAP + BoardWidget.NOW
+
+  /** Under this width the words of now (the weather, the feeling, the wind) would be cut short beside the facts. */
+  private const val NOW_WORDS_MIN = 118f
+
+  /** The facts of now written under it rather than beside it: in [columns] columns, [height] more for the block. */
+  private class FactsUnder(val columns: Int, val height: Float)
+
+  private const val FACTS_GAP = 6f
+  private const val FACTS_COLUMN_GAP = 10f
+
+  /**
+   * Where now's facts go in a room of [w]: beside now (null) when its words keep [NOW_WORDS_MIN] at least, else under it, in
+   * two columns when every line holds in half the width, one otherwise (a widget of four cells, 272 dp of room on the Pixel,
+   * left « Bruin… » and « resse… » between the temperature and the facts).
+   */
+  private fun factsUnder(p: PointNow, now: Long, w: Float): FactsUnder? {
+    val m = HomeBoard.now(p, now)
+    val k = nowScale(w)
+    val small = if (k < 0.9f) 11f else 12f
+    val lines = nowFacts(p, now, small)
+    if (lines.isEmpty()) return null
+    if (w - nowWordsX(m, k) - factsWidth(k) - 8 >= NOW_WORDS_MIN) return null
+    val half = (w - FACTS_COLUMN_GAP) / 2
+    val fitsHalf = lines.all { (sunDot, runs) -> (if (sunDot) 16f else 0f) + runs.sumOf { measure(it.s, it.size, it.weight).toDouble() }.toFloat() <= half }
+    val columns = if (fitsHalf) 2 else 1
+    val rows = (lines.size + columns - 1) / columns
+    val lh = small * 1.3f
+    return FactsUnder(columns, FACTS_GAP + rows * lh + (rows - 1) * 2 + 2)
+  }
+
+  /** How many of now's words go (`less`: 1 the gust, 2 the humidity too) and the scale of its icon and temperature. */
+  private fun nowLess(w: Float): Int = if (w < 340) 2 else if (w < 370) 1 else 0
+
+  private fun nowScale(w: Float): Float = (w / 448f).coerceIn(if (nowLess(w) >= 2) 0.72f else 0.8f, 1f)
+
+  /** Where now's words start: after the icon and the temperature at the scale [k]. */
+  private fun nowWordsX(m: HomeBoard.Now, k: Float): Float {
+    val icon = (54 * k).roundToInt().toFloat()
+    var x = icon + 8
+    m.temp?.let {
+      val s = "${HomeBoard.fmt(it)}°"
+      val size = (52 * k).roundToInt().toFloat()
+      x += measure(s, size, Weight.Bold, -1f / size) + 8
+    }
+    return x
+  }
+
+  /** The width of the facts beside now at the scale [k]. */
+  private fun factsWidth(k: Float): Float = (146 * maxOf(k, 0.8f)).roundToInt().toFloat()
 
   /** Renders the app's 5-minute PIAF rain tile at full width [wDp], or null outside France. */
   @Synchronized
@@ -422,7 +487,9 @@ object BoardArt {
     }
     val room = x + w - cx
     val most = if (bars.isNotEmpty()) 5 else 6
-    val count = (room / (if (big) 40f else 34f)).toInt().coerceIn(3, most)
+    // Two columns at least, three only where each keeps 30 dp: on one row three cells wide, three columns of 21 dp wrote
+    // « 11°12°13° » as one word.
+    val count = (room / (if (big) 40f else 34f)).toInt().coerceIn(if (room >= 90f) 3 else 2, most)
     val cols = BoardWidget.friseColumns(v.point, v.now, forecast, count, bars.isNotEmpty())
     if (cols.isNotEmpty()) at(cx, y) { friseColumns(cols, room, h, big, v.offsetS) }
   }
@@ -608,23 +675,22 @@ object BoardArt {
    * beside it the gusts to come, the pressure, the air and the UV, the sun. Under 370 the gust of now goes, under 340 the
    * humidity too, and the icon and the temperature are smaller: the card's rule.
    */
-  private fun DrawScope.nowBlock(p: PointNow, now: Long, w: Float, facts: Boolean) {
+  private fun DrawScope.nowBlock(p: PointNow, now: Long, w: Float, facts: Boolean, under: FactsUnder? = null) {
     val m = HomeBoard.now(p, now)
-    val less = if (w < 340) 2 else if (w < 370) 1 else 0
-    val k = (w / 448f).coerceIn(if (less >= 2) 0.72f else 0.8f, 1f)
+    val less = nowLess(w)
+    val k = nowScale(w)
     val small = if (k < 0.9f) 11f else 12f
     val cy = BoardWidget.NOW / 2
     val icon = (54 * k).roundToInt().toFloat()
     familyIcon(m.kind, (icon / 2).px, cy.px, icon.px, pal)
-    var x = icon + 8
     m.temp?.let {
       val s = "${HomeBoard.fmt(it)}°"
       val size = (52 * k).roundToInt().toFloat()
-      textMid(s, x, cy, pal.temperature(it), size, Weight.Bold, Paint.Align.LEFT, spacing = -1f / size)
-      x += measure(s, size, Weight.Bold, -1f / size) + 8
+      textMid(s, icon + 8, cy, pal.temperature(it), size, Weight.Bold, Paint.Align.LEFT, spacing = -1f / size)
     }
+    val x = nowWordsX(m, k)
     val factLines = if (facts) nowFacts(p, now, small) else emptyList()
-    val fw = if (factLines.isNotEmpty()) (146 * maxOf(k, 0.8f)).roundToInt().toFloat() else 0f
+    val fw = if (factLines.isNotEmpty() && under == null) factsWidth(k) else 0f
     val midW = w - x - (if (fw > 0) fw + 8 else 0f)
     // The middle column: the weather, the feeling and the humidity, the wind.
     val lines = ArrayList<Pair<Double?, List<Run>>>()
@@ -664,6 +730,21 @@ object BoardArt {
         }
         writeRuns(runs, rx, mid, fx + fw - rx)
         fy += lh + 2
+      }
+    }
+    if (under != null && factLines.isNotEmpty()) {
+      // Under now, from its left edge: row by row, in one or two columns.
+      val lh = small * 1.3f
+      val cellW = (w - FACTS_COLUMN_GAP * (under.columns - 1)) / under.columns
+      factLines.forEachIndexed { i, (sunDot, runs) ->
+        val fx = (i % under.columns) * (cellW + FACTS_COLUMN_GAP)
+        val mid = BoardWidget.NOW + FACTS_GAP + (i / under.columns) * (lh + 2) + lh / 2
+        var rx = fx
+        if (sunDot) {
+          drawCircle(pal.yellow, 2.5f.px, Offset((rx + 6).px, mid.px))
+          rx += 16
+        }
+        writeRuns(runs, rx, mid, fx + cellW - rx)
       }
     }
   }

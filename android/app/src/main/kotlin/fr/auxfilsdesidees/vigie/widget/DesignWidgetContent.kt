@@ -176,12 +176,14 @@ private fun DesignAdaptiveReady(
     // Fixed top header: Clock (opens Phone Clock) + Current weather (opens Vigie).
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       if (showClock) {
+        // The clock at its own width, first: given the room left by the weather (« Ici · Saint-Vincent-de-Tyrosse ·
+        // 10 km/h S » is wider than half the widget), it was cut to « 0 » and « sam. ».
         NativeClock(
           colors = colors,
           compact = false,
           onClick = WidgetIntents.clockIntent(context, ready.key),
-          modifier = GlanceModifier.defaultWeight(),
         )
+        Spacer(GlanceModifier.width(8.dp))
       } else {
         Column(
           GlanceModifier.defaultWeight().clickable(actionStartActivity(WidgetIntents.placeIntent(context, ready.key))),
@@ -201,11 +203,15 @@ private fun DesignAdaptiveReady(
         }
       }
       Row(
-        GlanceModifier.clickable(actionStartActivity(WidgetIntents.placeIntent(context, ready.key))),
+        (if (showClock) GlanceModifier.defaultWeight() else GlanceModifier).clickable(actionStartActivity(WidgetIntents.placeIntent(context, ready.key))),
+        horizontalAlignment = Alignment.End,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        WeatherGlyph(view.kind, if (tier == WidgetLayout.HeightTier.TwoRows) 34.dp else 40.dp, colors)
-        Spacer(GlanceModifier.width(7.dp))
+        // Beside the whole clock, on a widget three cells wide, the glyph left the temperature cut to « 1… »: it goes.
+        if (!showClock || roomW >= HEADER_GLYPH_FROM) {
+          WeatherGlyph(view.kind, if (tier == WidgetLayout.HeightTier.TwoRows) 34.dp else 40.dp, colors)
+          Spacer(GlanceModifier.width(7.dp))
+        }
         Column(horizontalAlignment = Alignment.End) {
           view.tempC?.let { temp ->
             Text(
@@ -259,7 +265,7 @@ private fun DesignAdaptiveReady(
     // Vertically scrollable deck taking 100% of remaining height: Flash -> Shortcuts -> All Hours -> All Days.
     LazyColumn(GlanceModifier.fillMaxWidth().defaultWeight()) {
       item(itemId = 10L) {
-        DesignFlashBanner(ready, flash, colors)
+        DesignFlashBanner(ready, flash, colors, showBars = roomW >= BANNER_BARS_FROM)
       }
       if (shortcuts.isNotEmpty()) {
         item(itemId = 20L) {
@@ -375,8 +381,17 @@ private fun DesignCompactTopRow(
   }
 }
 
+/**
+ * Under this room (dp) the banner leaves out its rain bars: beside them, on a widget three cells wide, its words were cut to
+ * « Pluie dan… » and « faible, puis f… ».
+ */
+private const val BANNER_BARS_FROM = 250f
+
+/** Under this room (dp) the header beside the clock leaves out its weather glyph, for the temperature to stay whole. */
+private const val HEADER_GLYPH_FROM = 250f
+
 @Composable
-private fun DesignFlashBanner(ready: Content.Ready, flash: WidgetFlash.Item, colors: WidgetColors) {
+private fun DesignFlashBanner(ready: Content.Ready, flash: WidgetFlash.Item, colors: WidgetColors, showBars: Boolean) {
   val context = LocalContext.current
   val toneColor = colors.tone(flash.tone)
   val bannerIcon =
@@ -417,7 +432,7 @@ private fun DesignFlashBanner(ready: Content.Ready, flash: WidgetFlash.Item, col
       }
     }
     val rainBars = ready.view.rain?.bars
-    if (flash.showRainBars && !rainBars.isNullOrEmpty()) {
+    if (showBars && flash.showRainBars && !rainBars.isNullOrEmpty()) {
       Spacer(GlanceModifier.width(8.dp))
       MiniRainBars(rainBars, widthDp = 56.dp, heightDp = 18.dp, colors = colors)
     } else if (!flash.badge.isNullOrBlank()) {
@@ -471,6 +486,9 @@ private fun DesignSectionTitle(title: String, colors: WidgetColors, topPad: andr
 @Composable
 private fun DesignHoursRow(ready: Content.Ready, cols: List<BoardWidget.FriseColumn>, colors: WidgetColors) {
   val context = LocalContext.current
+  // When one hour of the row has its rain, every tile keeps the line: a dry hour's tile was shorter and stood lower, in
+  // the middle of the row.
+  val rainLine = cols.any { (it.mm ?: 0.0) >= 0.1 }
   Row(
     GlanceModifier.fillMaxWidth()
       .padding(bottom = 5.dp)
@@ -500,9 +518,9 @@ private fun DesignHoursRow(ready: Content.Ready, cols: List<BoardWidget.FriseCol
           maxLines = 1,
         )
         val mm = col.mm
-        if (mm != null && mm >= 0.1) {
+        if (rainLine) {
           Text(
-            "${HomeBoard.fmt(mm, if (mm < 10) 1 else 0)} mm",
+            if (mm != null && mm >= 0.1) "${HomeBoard.fmt(mm, if (mm < 10) 1 else 0)} mm" else " ",
             style = TextStyle(color = ColorProvider(colors.rainLight), fontSize = 9.5.sp, textAlign = TextAlign.Center),
             maxLines = 1,
           )

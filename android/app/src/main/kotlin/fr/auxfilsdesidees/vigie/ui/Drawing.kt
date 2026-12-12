@@ -219,6 +219,17 @@ fun smoothPath(pts: List<Offset>): Path {
   if (n == 0) return path
   path.moveTo(pts[0].x, pts[0].y)
   if (n == 1) return path
+  val t = monotoneTangents(pts)
+  for (i in 0 until n - 1) {
+    val h = (pts[i + 1].x - pts[i].x) / 3
+    path.cubicTo(pts[i].x + h, pts[i].y + t[i] * h, pts[i + 1].x - h, pts[i + 1].y - t[i + 1] * h, pts[i + 1].x, pts[i + 1].y)
+  }
+  return path
+}
+
+/** The slopes [smoothPath] gives its curve at each of [pts] (at least two, x rising): Fritsch–Carlson's. */
+private fun monotoneTangents(pts: List<Offset>): FloatArray {
+  val n = pts.size
   val dx = FloatArray(n - 1) { pts[it + 1].x - pts[it].x }
   val m = FloatArray(n - 1) { (pts[it + 1].y - pts[it].y) / dx[it] }
   val t = FloatArray(n)
@@ -240,9 +251,35 @@ fun smoothPath(pts: List<Offset>): Path {
       }
     }
   }
-  for (i in 0 until n - 1) {
-    val h = dx[i] / 3
-    path.cubicTo(pts[i].x + h, pts[i].y + t[i] * h, pts[i + 1].x - h, pts[i + 1].y - t[i + 1] * h, pts[i + 1].x, pts[i + 1].y)
+  return t
+}
+
+/**
+ * The highest point (the smallest y) of [smoothPath]'s curve through [pts] between [from] and [to] (in the units of [pts],
+ * clamped to the curve's ends): where a value's label stands above its point, the curve must not cross the label where it
+ * climbs beside the point. Null for fewer than two points.
+ */
+fun curveTop(pts: List<Offset>, from: Float, to: Float): Float? {
+  if (pts.size < 2) return null
+  val t = monotoneTangents(pts)
+  val a = maxOf(minOf(from, to), pts.first().x)
+  val b = minOf(maxOf(from, to), pts.last().x)
+  if (a > b) return null
+  var top = Float.MAX_VALUE
+  val steps = 16
+  for (s in 0..steps) {
+    val x = a + (b - a) * s / steps
+    var i = 0
+    while (i < pts.size - 2 && x > pts[i + 1].x) i++
+    val dx = pts[i + 1].x - pts[i].x
+    val u = if (dx > 0) ((x - pts[i].x) / dx).coerceIn(0f, 1f) else 0f
+    // The cubic Hermite of the segment, as drawn by smoothPath's cubicTo.
+    val h00 = 2 * u * u * u - 3 * u * u + 1
+    val h10 = u * u * u - 2 * u * u + u
+    val h01 = -2 * u * u * u + 3 * u * u
+    val h11 = u * u * u - u * u
+    val y = h00 * pts[i].y + h10 * dx * t[i] + h01 * pts[i + 1].y + h11 * dx * t[i + 1]
+    top = minOf(top, y)
   }
-  return path
+  return top
 }
