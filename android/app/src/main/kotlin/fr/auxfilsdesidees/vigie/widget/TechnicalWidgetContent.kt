@@ -94,7 +94,9 @@ private fun TechnicalAdaptiveReady(
   val context = LocalContext.current
   val french = remember { isFrenchLocale(context) }
   val view = ready.view
-  val showFacts = tier == WidgetLayout.HeightTier.ThreeRows || tier == WidgetLayout.HeightTier.FourPlusRows
+  val showFacts =
+    (tier == WidgetLayout.HeightTier.ThreeRows || tier == WidgetLayout.HeightTier.FourPlusRows) &&
+      remember(view, roomW, roomH) { BoardArt.nowFactsFit(view, roomW, roomH) }
   val hourChunks = remember(view, roomW) { WidgetLayout.hourStripChunks(view.point, view.now, roomW, maxChunks = 4) }
   val dayChunks = remember(view, roomW) { WidgetLayout.dayStripChunks(view.point, view.now, roomW, maxChunks = 3) }
   val daysFirst = forecast == BoardWidget.Forecast.Days && dayChunks.isNotEmpty()
