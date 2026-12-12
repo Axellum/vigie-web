@@ -54,6 +54,7 @@
 	import { levelLabel, sargassumColour, type SargassumPin } from '#lib/sargassum.js';
 	import { townOf, type Town } from '#lib/sea/town.js';
 	import { TownMarkers, type TownInView, type TownPill } from '#lib/townMarkers.js';
+	import { whenBaseLoaded } from '#lib/baseLoaded.js';
 	import { compass } from '#lib/surf.js';
 	import {
 		badgeRadius,
@@ -1595,13 +1596,20 @@
 	}
 
 	// The pills of the "Weather" layer: drawn again after each move (their boxes keep them apart), the towns in view told to the
-	// page once the tiles of the view are there.
+	// page once the base map's tiles of the view are there ($lib/baseLoaded: not the map's `idle`, which a tile of another layer
+	// left unanswered can keep from ever coming).
 	let townMarkers: TownMarkers | null = null;
 	function syncTowns() {
 		if (map && ready) townMarkers?.draw(towns, lang, currentTheme, spotBoxes);
 	}
 	function reportTowns() {
 		if (map && townMarkers && towns) ontowns?.(townMarkers.inView(lang));
+	}
+	let stopTownsWait: (() => void) | null = null;
+	let stopDrawnWait: (() => void) | null = null;
+	function reportTownsWhenBaseLoaded() {
+		stopTownsWait?.();
+		stopTownsWait = map ? whenBaseLoaded(map, reportTowns) : null;
 	}
 
 	// The forecast wind: a canvas of its own over the map's (`WindFlow`), made when there is a wind to draw and taken away after.
@@ -1875,16 +1883,16 @@
 					syncWind();
 					syncPins();
 					showSargassum();
-					map!.once('idle', reportTowns);
+					reportTownsWhenBaseLoaded();
 				});
-				map.once('idle', () => (drawn = true));
+				stopDrawnWait = whenBaseLoaded(map, () => (drawn = true));
 				map.on('movestart', (e) => {
 					if (e.originalEvent) moved = true;
 				});
 				map.on('load', () => {
 					syncMarkers();
 					onmove?.(view(), map!.getZoom());
-					map!.once('idle', reportTowns);
+					reportTownsWhenBaseLoaded();
 				});
 				observer = new MutationObserver(onThemeChange);
 				observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -1921,6 +1929,8 @@
 		media?.removeEventListener('change', onThemeChange);
 		flowEngine?.destroy();
 		flowEngine = null;
+		stopTownsWait?.();
+		stopDrawnWait?.();
 		map?.remove();
 		map = null;
 	});
