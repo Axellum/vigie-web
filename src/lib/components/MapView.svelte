@@ -105,6 +105,8 @@
 		/** Global/Europe/France forecast rain RGBA PNG overlays (ARPEGE/AROME), the coarsest first (`pickRainStack`), drawn above
 		 * warnings and below radar & labels. Null or empty: off. */
 		rainField?: RainFieldOnMap[] | null;
+		/** One of the images of `rainField` could not be had (most often one the site no longer lists): the page asks the list again. */
+		onrainmissing?: () => void;
 		/** Global observed satellite precipitation raster tiles (NASA GIBS IMERG), drawn above warnings and below radar & labels. Null: off. */
 		observedRain?: ObservedRainOnMap | null;
 		/** The forecast clouds ($lib/cloudFieldLayer): the layer draws itself; the map gives it its place, under the rain and the
@@ -175,6 +177,7 @@
 		tides = null,
 		radar = null,
 		rainField = null,
+		onrainmissing,
 		observedRain = null,
 		clouds = null,
 		relief = null,
@@ -714,7 +717,7 @@
 	const radarTilesOf = new Map<string, string>();
 	// The forecast rain: canvas layers (`rain-field-<level>-<n>`), a coarser level in pieces around a finer one ($lib/rainFieldPainter).
 	const rainLevels = new Set<string>();
-	const rainPainter = new RainFieldPainter(drawRain);
+	const rainPainter = new RainFieldPainter(drawRain, () => onrainmissing?.());
 	let rainAgain = false;
 	let observedRainKey: string | null = null;
 	let overlayAdded = false;

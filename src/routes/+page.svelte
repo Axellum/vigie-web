@@ -1850,6 +1850,7 @@
 			sargassum={sargassum.pins(lang)}
 			radar={radar.onMap(tr(radar.creditKey))}
 			rainField={rainField.onMap(tr('rainField.credit'))}
+			onrainmissing={() => rainField.missing()}
 			{clouds}
 			observedRain={observedRain.onMap(tr('observedRain.credit'))}
 			relief={ign.reliefOnMap(tr('relief.credit'))}
