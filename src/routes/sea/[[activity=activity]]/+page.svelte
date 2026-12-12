@@ -391,6 +391,7 @@
 					label={t('map')}
 					radar={radar.onMap(tr(radar.creditKey))}
 					rainField={rainField.onMap(tr('rainField.credit'))}
+					onrainmissing={() => rainField.missing()}
 					wind={wind.data ? { points: wind.data.points, unit: wind.unit } : null}
 					flow={flow.grids}
 					onselect={(s) => {

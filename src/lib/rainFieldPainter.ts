@@ -2,7 +2,9 @@
 // around the finer ones, a finer one fading into the coarser one on its edges. A new stack (another lead time, a move from Europe
 // to France) is handed to the map only once all its images are loaded, so that the rain on screen stays until the next one
 // replaces it, instead of vanishing while it loads; with no rain on screen yet, each level is drawn as soon as its image is
-// there. An image that fails (the API restarted and has not made it again yet) is left out, and asked again a little later.
+// there. An image that fails is left out, the page told (it is most often one the site no longer lists, a newer run having
+// replaced it: the page then asks the list again), and the image asked again a few times, ever more spaced, never while the
+// page is hidden, then no more until the stack changes.
 import { cutPixels, fadingEdges, featherInto, rainPieces, type RainFieldOnMap } from './rainField';
 
 /** A piece of a level of the stack, painted: `rain-field-<level>-<n>`. */
@@ -25,13 +27,16 @@ interface Level {
 
 /** Images kept, so that going back to a lead time already seen draws at once (3 levels x 6 lead times, and some room). */
 const KEPT_IMAGES = 24;
-/** A failed image is asked again after this delay. */
-const RETRY_MS = 20_000;
+/** A stack with a failed image is asked again after these delays, one after the other, then no more. */
+const RETRY_MS = [20_000, 60_000, 180_000];
+/** A failed image is forgotten after this delay, so that the next stack that needs it asks it again. */
+const FORGET_FAILED_MS = RETRY_MS[0] - 1000;
 /** A piece of a coarser image is drawn at twice its size: its pixels then stay close to the image's own. */
 const PIECE_SCALE = 2;
 
 export class RainFieldPainter {
 	readonly #ready: (pieces: PaintedRain[]) => void;
+	readonly #missing: () => void;
 	readonly #images = new Map<string, Promise<HTMLImageElement | null>>();
 	readonly #canvases = new Map<string, { canvas: HTMLCanvasElement; drawn: string }>();
 	/** By level: its image faded into the levels under it. */
@@ -39,12 +44,20 @@ export class RainFieldPainter {
 	#wanted = '';
 	#generation = 0;
 	#retry: ReturnType<typeof setTimeout> | null = null;
+	/** The ask again of a hidden page, made when it is shown again. */
+	#onShown: (() => void) | null = null;
+	/** The times the stack asked for was asked again. */
+	#tries = 0;
 	/** Some rain is on the map: a new stack then waits for all its images, the rain shown staying until it is ready. */
 	#shown = false;
 
-	/** `ready` is called with the pieces to draw, the coarsest level first, each time a stack asked for is ready. */
-	constructor(ready: (pieces: PaintedRain[]) => void) {
+	/**
+	 * `ready` is called with the pieces to draw, the coarsest level first, each time a stack asked for is ready; `missing` each
+	 * time one of its images could not be had.
+	 */
+	constructor(ready: (pieces: PaintedRain[]) => void, missing: () => void = () => {}) {
 		this.#ready = ready;
+		this.#missing = missing;
 	}
 
 	/**
@@ -55,14 +68,14 @@ export class RainFieldPainter {
 		const key = stack.map((l) => `${l.id}|${l.bounds.join()}`).join(' ');
 		if (key === this.#wanted && !again) return;
 		if (again) this.#shown = false;
+		if (key !== this.#wanted) this.#tries = 0;
 		this.#wanted = key;
 		this.#ask(stack);
 	}
 
 	#ask(stack: readonly RainFieldOnMap[]) {
 		const generation = ++this.#generation;
-		if (this.#retry) clearTimeout(this.#retry);
-		this.#retry = null;
+		this.#stopWaiting();
 		if (!stack.length) {
 			this.#draw([]);
 			return;
@@ -81,10 +94,8 @@ export class RainFieldPainter {
 					return;
 				}
 				if (loaded.length < stack.length) {
-					this.#retry = setTimeout(() => {
-						this.#retry = null;
-						if (generation === this.#generation) this.#ask(stack);
-					}, RETRY_MS);
+					this.#later(stack, generation);
+					this.#missing();
 				}
 				this.#draw(loaded);
 			});
@@ -104,10 +115,38 @@ export class RainFieldPainter {
 		this.#ready(pieces);
 	}
 
-	destroy() {
-		this.#generation++;
+	/** The stack asked again after the next delay, or when the page is shown again if it is hidden then; none after the last. */
+	#later(stack: readonly RainFieldOnMap[], generation: number) {
+		const delay = RETRY_MS[this.#tries];
+		if (delay === undefined) return;
+		this.#tries++;
+		this.#retry = setTimeout(() => {
+			this.#retry = null;
+			if (generation !== this.#generation) return;
+			if (typeof document === 'undefined' || !document.hidden) {
+				this.#ask(stack);
+				return;
+			}
+			const onShown = () => {
+				if (document.hidden) return;
+				this.#stopWaiting();
+				if (generation === this.#generation) this.#ask(stack);
+			};
+			this.#onShown = onShown;
+			document.addEventListener('visibilitychange', onShown);
+		}, delay);
+	}
+
+	#stopWaiting() {
 		if (this.#retry) clearTimeout(this.#retry);
 		this.#retry = null;
+		if (this.#onShown) document.removeEventListener('visibilitychange', this.#onShown);
+		this.#onShown = null;
+	}
+
+	destroy() {
+		this.#generation++;
+		this.#stopWaiting();
 	}
 
 	/**
@@ -130,7 +169,7 @@ export class RainFieldPainter {
 			() => element,
 			() => {
 				// Not kept: the next stack that needs it asks again.
-				setTimeout(() => this.#images.delete(url), RETRY_MS - 1000);
+				setTimeout(() => this.#images.delete(url), FORGET_FAILED_MS);
 				return null;
 			}
 		);

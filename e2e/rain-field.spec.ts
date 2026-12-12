@@ -225,6 +225,66 @@ test('over France, close in, the ruler of time reaches the quarters of the AROME
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
+test.describe('an image the site no longer has', () => {
+	// The service worker would answer the image itself, before `page.route`.
+	test.use({ serviceWorkers: 'block' });
+
+	test('an image of the forecast rain the site no longer has is asked again a few times, then no more, and the list again', async ({
+		page,
+		isMobile
+	}) => {
+		test.skip(isMobile, 'the same code on every screen: one run is enough');
+		const errors = collectErrors(page);
+		const firstQuarter = rainFixture.nowcast.frames[0].valid_utc as number;
+		await page.clock.install({ time: new Date((firstQuarter - 600) * 1000) });
+		// The first quarter of the nowcast is gone from the site, as when a newer run replaced it and the page's list is older.
+		const gone = `/data/rain-field/france_pi/${rainFixture.nowcast.frames[0].stamp}.png`;
+		await page.route(`**${gone}`, (route) => route.fulfill({ status: 404, body: 'No such image' }));
+		let goneAsked = 0;
+		let lists = 0;
+		page.on('request', (r) => {
+			const path = new URL(r.url()).pathname;
+			if (path === gone) goneAsked++;
+			if (path === '/data/rain-field') lists++;
+		});
+		await open(page);
+		await openLayers(page, 'Pluie');
+		await page.getByTestId('rain-field-toggle').check();
+		await closeLayers(page);
+		await page.evaluate(() =>
+			(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
+				center: [2.5, 46.5],
+				zoom: 6
+			})
+		);
+		await expandTimeline(page);
+		const slider = page.getByTestId('map-ruler').getByRole('slider');
+		await slider.focus();
+		await page.keyboard.press('ArrowRight');
+		await page.keyboard.press('ArrowRight');
+		await expect.poll(() => goneAsked, { timeout: 15_000 }).toBe(1);
+		const listsBefore = lists;
+
+		// Asked again 20 s, then 1 min, then 3 min later (the page's clock); the list is asked again meanwhile.
+		const later = async (ms: number) => {
+			await page.waitForTimeout(500);
+			await page.clock.fastForward(ms);
+		};
+		await later(21_000);
+		await expect.poll(() => goneAsked, { timeout: 10_000 }).toBe(2);
+		await later(61_000);
+		await expect.poll(() => goneAsked, { timeout: 10_000 }).toBe(3);
+		await expect.poll(() => lists, { timeout: 10_000 }).toBeGreaterThan(listsBefore);
+		await later(181_000);
+		await expect.poll(() => goneAsked, { timeout: 10_000 }).toBe(4);
+		// Then no more.
+		for (let i = 0; i < 3; i++) await later(600_000);
+		await page.waitForTimeout(1_000);
+		expect(goneAsked).toBe(4);
+		expect(errors.filter((e) => !/WebGL|webgl|status of 404/.test(e))).toEqual([]);
+	});
+});
+
 test('server proxy routes validate rain-field and PIAF nowcast requests cleanly', async ({ request }) => {
 	const rf = await request.get('/data/rain-field');
 	expect(rf.status()).toBe(200);

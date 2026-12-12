@@ -17,6 +17,8 @@ export const RAIN_FIELD_KEY = 'vigie-rain-field';
 const BUTTON_LEADS = [1, 2, 3, 6, 12, 24, 48];
 const REFRESH_MS = 600_000;
 const RETRY_MS = 60_000;
+/** After an image went missing, the list is asked again once it is at least this old. */
+const MISSING_MS = 30_000;
 
 /** Reads stored toggle preference; defaults to OFF. */
 export function parseRainFieldChoice(raw: string | null): boolean {
@@ -36,6 +38,8 @@ export class RainFieldLayer {
 	/** Chosen lead time in hours (defaults to the first available, typically +1 h). */
 	#lead = $state<number | null>(null);
 	#at = 0;
+	/** An image of the list went missing: the list is asked again, past the browser's copy. */
+	#stale = false;
 
 	get on() {
 		return this.#on;
@@ -144,17 +148,30 @@ export class RainFieldLayer {
 		if (
 			this.status === 'idle' ||
 			(this.status === 'failed' && age > RETRY_MS) ||
-			(this.status === 'ok' && age > REFRESH_MS)
+			(this.status === 'ok' && (age > REFRESH_MS || (this.#stale && age > MISSING_MS)))
 		) {
 			void this.#load();
 		}
 	}
 
+	/**
+	 * The map could not have an image of the list: most often one the site no longer lists, a newer run having replaced it. The
+	 * list is then asked again, now if it is old enough, else at the next `sync`.
+	 */
+	missing() {
+		this.#stale = true;
+		this.sync();
+	}
+
 	async #load() {
 		this.status = 'loading';
 		this.#at = Date.now();
+		const fresh = this.#stale;
+		this.#stale = false;
 		try {
-			const response = await fetch('/data/rain-field');
+			const response = await (fresh
+				? fetch('/data/rain-field', { cache: 'no-cache' })
+				: fetch('/data/rain-field'));
 			if (!response.ok) throw new Error(String(response.status));
 			this.field = (await response.json()) as RainField;
 			this.status = 'ok';

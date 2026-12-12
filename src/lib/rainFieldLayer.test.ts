@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rainFieldFromApi } from './rainField';
 import { RainFieldLayer } from './rainFieldLayer.svelte';
 
@@ -53,5 +53,39 @@ describe('the forecast rain on the ruler of time', () => {
 		l.follow(at(22, 14));
 		expect(l.none).toBe(false);
 		expect(l.leadHours).toBe(1);
+	});
+});
+
+describe('an image of the list that went missing', () => {
+	let fetcher: ReturnType<typeof vi.fn>;
+	beforeEach(() => {
+		vi.useFakeTimers();
+		fetcher = vi.fn(async () => new Response(JSON.stringify(field)));
+		vi.stubGlobal('fetch', fetcher);
+		vi.stubGlobal('document', { hidden: false });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	it('has the list asked again past the browser’s copy, once it is 30 s old, and only once', async () => {
+		const l = new RainFieldLayer();
+		l.on = true;
+		l.sync();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fetcher).toHaveBeenCalledTimes(1);
+		expect(fetcher).toHaveBeenLastCalledWith('/data/rain-field');
+		l.missing();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fetcher).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(31_000);
+		l.sync();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fetcher).toHaveBeenCalledTimes(2);
+		expect(fetcher).toHaveBeenLastCalledWith('/data/rain-field', { cache: 'no-cache' });
+		await vi.advanceTimersByTimeAsync(31_000);
+		l.sync();
+		expect(fetcher).toHaveBeenCalledTimes(2);
 	});
 });
