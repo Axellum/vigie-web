@@ -339,6 +339,30 @@ class VigieParserTest {
   }
 
   @Test
+  fun `point reads the weather code of each hour and the passes of the moon`() {
+    val p =
+      VigieParser.point(
+        """
+        {"server_utc": 1795778400, "utc_offset_s": 3600,
+         "code_hourly": {"start_utc": 1795777200, "interval_minutes": 60, "code": [61, null, 95]},
+         "moon": {"illuminated": 0.4, "waxing": true,
+                  "passes": [{"rise_utc": 1795750000, "transit_utc": 1795772000, "set_utc": 1795800000, "illuminated": 0.41, "waxing": true, "bright_limb_deg": 250.5},
+                             {"rise_utc": null, "transit_utc": 1795860000, "set_utc": 1795890000, "illuminated": 1.2},
+                             {"rise_utc": 1795900000, "set_utc": 1795950000, "illuminated": 0.5}]}}
+        """
+      )
+    assertEquals(CodeHourly(1795777200L, 60, listOf(61, null, 95)), p.codeHourly)
+    assertEquals(2, p.moonPasses.size) // a pass without its transit is left out
+    assertEquals(MoonPass(1795750000L, 1795772000L, 1795800000L, 0.41, true, 250.5), p.moonPasses[0])
+    assertNull(p.moonPasses[1].riseUtc)
+    assertEquals(1.0, p.moonPasses[1].illuminated, 0.0) // kept between 0 and 1
+    assertNull(p.moonPasses[1].waxing)
+    val old = VigieParser.point("""{"server_utc": 10}""")
+    assertNull(old.codeHourly)
+    assertTrue(old.moonPasses.isEmpty())
+  }
+
+  @Test
   fun `point reads what the Details page shows`() {
     val p =
       VigieParser.point(

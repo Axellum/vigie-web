@@ -162,6 +162,21 @@ object VigieParser {
             StormHour(h["to_utc"].long() ?: return@mapNotNull null, h["lightning_per_100km2"].dbl() ?: return@mapNotNull null, h["level"].str() ?: "none")
           }
         },
+      codeHourly =
+        root["code_hourly"].objOrNull()?.let { r ->
+          CodeHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["code"].arr().map { it.int() })
+        },
+      moonPasses =
+        root["moon"].objOrNull()?.get("passes").arr().mapNotNull { it.objOrNull() }.mapNotNull { m ->
+          MoonPass(
+            riseUtc = m["rise_utc"].long(),
+            transitUtc = m["transit_utc"].long() ?: return@mapNotNull null,
+            setUtc = m["set_utc"].long(),
+            illuminated = m["illuminated"].dbl()?.coerceIn(0.0, 1.0) ?: return@mapNotNull null,
+            waxing = m["waxing"].bool(),
+            brightLimbDeg = m["bright_limb_deg"].dbl(),
+          )
+        },
       hazardsCoverage = root["hazards_coverage"].str(),
       hazardsSourcesOk = root["hazards_sources_ok"].int()?.takeIf { it >= 0 },
       hazardsSourcesTotal = root["hazards_sources_total"].int()?.takeIf { it >= 0 },

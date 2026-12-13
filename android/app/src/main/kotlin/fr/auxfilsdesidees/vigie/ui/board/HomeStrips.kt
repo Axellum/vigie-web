@@ -371,6 +371,12 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
  */
 @Composable
 internal fun ScrollStrip(w: Float, wa: Float, height: Float, draw: DrawScope.() -> Unit) {
+  ScrollStripBox(w, height) { Canvas(Modifier.width(wa.dp).height(height.dp)) { draw() } }
+}
+
+/** The window of [ScrollStrip] around any [content] (the drawn sky stacks three canvases in it). */
+@Composable
+internal fun ScrollStripBox(w: Float, height: Float, content: @Composable () -> Unit) {
   val state = rememberScrollState()
   Box(
     Modifier.width(w.dp)
@@ -393,7 +399,7 @@ internal fun ScrollStrip(w: Float, wa: Float, height: Float, draw: DrawScope.() 
       }
       .horizontalScroll(state)
   ) {
-    Canvas(Modifier.width(wa.dp).height(height.dp)) { draw() }
+    content()
   }
 }
 
@@ -449,15 +455,18 @@ internal fun scaleLabels(): List<String> =
     if (i % 2 == 0 || last) (if (last) "${HomeBoard.fmt(v)}+" else HomeBoard.fmt(v, if (v < 1) 1 else 0)) else null
   }
 
-/** The scale of the columns of rain, in the title of the days: a swatch per class of the radar, every other bound, the unit. */
+/**
+ * The scale of the columns of rain, in the title of the days: a swatch per class of the radar (or of [colours], the blues of the
+ * drawn sky), every other bound, the unit.
+ */
 @Composable
-internal fun RainScale(pal: BoardPalette, tighter: Boolean) {
+internal fun RainScale(pal: BoardPalette, tighter: Boolean, colours: List<Color> = RADAR_COLOURS) {
   val gap = if (tighter) 1.dp else 2.dp
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
     val labels = scaleLabels()
     var l = 0
     HomeBoard.RAIN_SCALE.forEachIndexed { i, _ ->
-      Box(Modifier.size(9.dp).background(RADAR_COLOURS[i], RoundedCornerShape(2.dp)))
+      Box(Modifier.size(9.dp).background(colours[i], RoundedCornerShape(2.dp)))
       if (i % 2 == 0 || i == HomeBoard.RAIN_SCALE.size - 1) {
         Text(labels[l++], color = pal.t4, fontSize = fs(10f), modifier = Modifier.padding(start = if (tighter) 1.dp else 1.dp, end = if (tighter) 1.dp else 2.dp), maxLines = 1)
       }
