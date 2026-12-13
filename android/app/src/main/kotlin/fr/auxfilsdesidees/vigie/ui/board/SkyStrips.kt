@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -20,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -27,10 +30,14 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.PointNow
@@ -232,8 +239,8 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
   val k = density
   if (h.rib > 0) {
     val cases = (0 until h.n).map { h.left(it) to h.width(it) }
-    rainRibbon(cases.take(1), h.first.under, h.first::xOf, h.base + 6, h.first.clipPath)
-    rainRibbon(cases.drop(1), h.rest.under, h.rest::xOf, h.base + 6, h.rest.clipPath)
+    rainRibbon(cases.take(1), h.first.under, h.first::xOf, h.base + 6, h.first.clip)
+    rainRibbon(cases.drop(1), h.rest.under, h.rest::xOf, h.base + 6, h.rest.clip)
   }
   scale(k, Offset.Zero) {
     h.heads.forEachIndexed { i, c -> drawRoundRect(c, Offset(h.left(i) + 2, 0f), Size(h.width(i) - 4, h.hh - 3), CornerRadius(7f)) }
@@ -451,7 +458,7 @@ internal class DaysClear(val lines: List<Path>, val boxes: List<Box>)
 /** The drawing of the days over the falls: the ribbon, the headers, the wind, the signs, the curve, the rain of each day. */
 internal fun DrawScope.drawSkyDaysTop(tm: TextMeasurer, h: SkyDaysPlan, pal: BoardPalette, moving: Boolean, clear: MutableList<Any>?) {
   val k = density
-  if (h.rib > 0) rainRibbon((0 until h.n).map { h.cw * it to h.cw }, h.shown, h::xOf, h.base + 6, h.sky.clipPath)
+  if (h.rib > 0) rainRibbon((0 until h.n).map { h.cw * it to h.cw }, h.shown, h::xOf, h.base + 6, h.sky.clip)
   scale(k, Offset.Zero) { h.heads.forEachIndexed { i, c -> drawRoundRect(c, Offset(h.cw * i + 2, 0f), Size(h.cw - 4, h.hh - 4), CornerRadius(8f)) } }
   drawSkyWind(tm, pal, h.look.skyWind, h.wind, { h.cw * it }, { h.cw }, h.yWind)
   drawSigns(h.signs, moving)
@@ -478,41 +485,95 @@ private fun lessMotion(): Boolean {
   return remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
 }
 
-/** The seconds since the strip was shown, at each frame while [on]; 0 otherwise. */
+/**
+ * The seconds the drops have fallen, at each frame while [on]; it stops where it is when [on] turns false (the strip out of
+ * sight) and goes on from there.
+ */
 @Composable
 private fun skyClock(on: Boolean): () -> Float {
   var t by remember { mutableFloatStateOf(0f) }
   if (on) {
     LaunchedEffect(Unit) {
-      val start = withFrameNanos { it }
+      val start = withFrameNanos { it } - (t * 1e9).toLong()
       while (true) withFrameNanos { t = (it - start) / 1e9f }
     }
   }
   return { t }
 }
 
-/** The hours in the sky style, in three layers when the drops fall: the sky, the falling drops, the rest over them. */
+/**
+ * One layer of the drawn sky, [draw] over the whole strip ([wa] wide). [window]: kept as a picture of the part under the window
+ * only (an offscreen layer [w] wide that stays under the window), which the phone draws again when the strip scrolls but not at
+ * each frame of the drops falling between two such layers. Without it each frame of the drops drew the whole sky again; a picture
+ * of the whole strip instead would be about 12 700 px wide for the hours on a phone, 34 MB a layer (2026-12-13, Pixel 6 Pro).
+ */
+@Composable
+private fun SkyLayer(scroll: ScrollState, w: Float, wa: Float, height: Float, window: Boolean, draw: DrawScope.() -> Unit) {
+  if (!window) {
+    Canvas(Modifier.width(wa.dp).height(height.dp).graphicsLayer()) { draw() }
+    return
+  }
+  Box(
+    Modifier.layout { m, _ ->
+        val p = m.measure(Constraints.fixed(w.dp.roundToPx(), height.dp.roundToPx()))
+        layout(p.width, p.height) { p.place(scroll.value, 0) }
+      }
+      .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+  ) {
+    Canvas(
+      Modifier.layout { m, c ->
+          val p = m.measure(Constraints.fixed(wa.dp.roundToPx(), height.dp.roundToPx()))
+          layout(c.maxWidth, p.height) { p.place(-scroll.value, 0) }
+        }
+        .graphicsLayer()
+    ) {
+      draw()
+    }
+  }
+}
+
+/** Whether the node is on the screen at all (not scrolled out of the page), into [seen]: the drops stop falling out of sight. */
+private fun Modifier.inSight(seen: (Boolean) -> Unit): Modifier = onGloballyPositioned { seen(!it.boundsInWindow().isEmpty) }
+
+/** The part of the strip under the window, in dp: from [ScrollState.value] (px), [w] wide. */
+private fun DrawScope.shownPart(scroll: ScrollState, w: Float): ClosedFloatingPointRange<Float> = (scroll.value / density).let { it..it + w }
+
+/**
+ * The hours in the sky style: one picture of the sky still, or, when the drops fall, the sky, the falling drops (only those under
+ * the window, redrawn at each frame), then a picture of the rest over them.
+ */
 @Composable
 internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette) {
   val tm = rememberTextMeasurer()
   val moving = h.look.skyAnimation && !lessMotion() && (h.falls.any { it.isNotEmpty() } || h.flashes.isNotEmpty())
-  val clock = skyClock(moving)
-  val clips = remember(h) { listOf(h.first.clipPath, h.rest.clipPath) }
+  var seen by remember { mutableStateOf(true) }
+  val clock = skyClock(moving && seen)
+  val clips = remember(h) { listOf(h.first.clip, h.rest.clip) }
   val lines = remember(h) { listOf(h.clearLine) }
   val dark = BoardPalette.Dark
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SectionHeader("${h.n}${NB}h · heure par heure", pal) {}
-    ScrollStripBox(w, h.height) {
-      Box(Modifier.width(h.wa.dp).height(h.height.dp)) {
-        Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) {
-          drawSkyUnder(h.first)
-          drawSkyUnder(h.rest)
-        }
-        if (moving) Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) { drawFalls(h.falls, clips, lines, h.clearBoxes, h.flashes, clock()) }
-        Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) {
-          drawSkyOver(h.first)
-          drawSkyOver(h.rest)
-          drawSkyHoursTop(tm, h, dark, pal.accent, moving)
+    ScrollStripBox(w, h.height) { scroll ->
+      Box(Modifier.width(h.wa.dp).height(h.height.dp).inSight { seen = it }) {
+        if (moving) {
+          SkyLayer(scroll, w, h.wa, h.height, true) {
+            drawSkyUnder(h.first)
+            drawSkyUnder(h.rest)
+          }
+          Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) { drawFalls(h.falls, clips, lines, h.clearBoxes, h.flashes, clock(), shownPart(scroll, w)) }
+          SkyLayer(scroll, w, h.wa, h.height, true) {
+            drawSkyOver(h.first)
+            drawSkyOver(h.rest)
+            drawSkyHoursTop(tm, h, dark, pal.accent, true)
+          }
+        } else {
+          SkyLayer(scroll, w, h.wa, h.height, false) {
+            drawSkyUnder(h.first)
+            drawSkyUnder(h.rest)
+            drawSkyOver(h.first)
+            drawSkyOver(h.rest)
+            drawSkyHoursTop(tm, h, dark, pal.accent, false)
+          }
         }
       }
     }
@@ -527,24 +588,31 @@ internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette) {
 internal fun SkyDaysView(h: SkyDaysPlan, w: Float, pal: BoardPalette, tighter: Boolean) {
   val tm = rememberTextMeasurer()
   val moving = h.look.skyAnimation && !lessMotion() && (h.falls.any { it.isNotEmpty() } || h.flashes.isNotEmpty())
-  val clock = skyClock(moving)
+  var seen by remember { mutableStateOf(true) }
+  val clock = skyClock(moving && seen)
   val clear = remember(h) { ArrayList<Any>() }
-  val clips = remember(h) { listOf(h.sky.clipPath) }
+  val clips = remember(h) { listOf(h.sky.clip) }
   val dark = BoardPalette.Dark
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SectionHeader(if (w < 352 || h.curve != null) "${h.n}${NB}jours" else "${h.n}${NB}jours · max et min", pal) { RainScale(pal, tighter, SKY_RAIN.map { it.second }) }
-    ScrollStripBox(w, h.height) {
-      Box(Modifier.width(h.wa.dp).height(h.height.dp)) {
-        Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) { drawSkyUnder(h.sky) }
+    ScrollStripBox(w, h.height) { scroll ->
+      Box(Modifier.width(h.wa.dp).height(h.height.dp).inSight { seen = it }) {
         if (moving) {
+          SkyLayer(scroll, w, h.wa, h.height, true) { drawSkyUnder(h.sky) }
           Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) {
             val c = clear.firstOrNull() as? DaysClear
-            drawFalls(h.falls, clips, c?.lines.orEmpty(), c?.boxes.orEmpty(), h.flashes, clock())
+            drawFalls(h.falls, clips, c?.lines.orEmpty(), c?.boxes.orEmpty(), h.flashes, clock(), shownPart(scroll, w))
           }
-        }
-        Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) {
-          drawSkyOver(h.sky)
-          drawSkyDaysTop(tm, h, dark, moving, clear)
+          SkyLayer(scroll, w, h.wa, h.height, true) {
+            drawSkyOver(h.sky)
+            drawSkyDaysTop(tm, h, dark, true, clear)
+          }
+        } else {
+          SkyLayer(scroll, w, h.wa, h.height, false) {
+            drawSkyUnder(h.sky)
+            drawSkyOver(h.sky)
+            drawSkyDaysTop(tm, h, dark, false, clear)
+          }
         }
       }
     }
