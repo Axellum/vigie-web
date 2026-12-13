@@ -97,6 +97,7 @@ internal fun SettingsScreen(
   routeStore: RouteStore? = null,
   routeRepository: RouteRepository? = null,
   onOpenRoute: (SavedRoute, RouteDirection) -> Unit = { _, _ -> },
+  onHomeLook: (() -> Unit)? = null,
   onBack: () -> Unit,
 ) {
   val app by viewModel.app.collectAsStateWithLifecycle()
@@ -231,6 +232,7 @@ internal fun SettingsScreen(
         Text(stringResource(R.string.place_add_hint), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
       }
     }
+    onHomeLook?.let { AccentAction(R.drawable.ic_tune, stringResource(R.string.look_open), it) }
 
     if (canNotify) {
       NotificationsSection(bells, choices.belled.size, denied, viewModel::testBell)

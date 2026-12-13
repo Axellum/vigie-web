@@ -57,6 +57,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.auxfilsdesidees.vigie.data.HomeBlock
+import fr.auxfilsdesidees.vigie.data.HomeLook
+import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.PointNow
 import java.util.Locale
 import kotlin.math.PI
@@ -67,27 +72,33 @@ import kotlin.math.sin
 import kotlinx.coroutines.delay
 
 /**
- * The home page of the Home Assistant card, drawn natively (its `pageHome` of 2026-12-01): now, beside it the gauges of the
- * wind, the pressure, the humidity and the air; the band of the sky; the storm or rain tile; the strongest line of the season;
- * the hours from now (72 hours, 24 in view) and the days (14, 7 in view), which scroll sideways. The sizes are the card's, in
- * dp for its px. The texts keep their size whatever the phone's font scale, as in a drawing: the board is laid out to the dp,
- * and a bigger font would overlap its columns. The page of the app scrolls, so nothing is made smaller to fit a height (the
- * card's `squeeze`). [onRain]: what a tap on the rain or storm tile does (the card opens its Details page), none when null.
- * [rainAlert]: the app's button of a rain alert (D1, « Me prévenir »), under the words of the tile; none in the card.
+ * The home page of the Home Assistant card, drawn natively (its `pageHome`): now, beside it the gauges of the wind, the
+ * pressure, the humidity and the air; the band of the sky; the storm or rain tile; the strongest line of the season; the hours
+ * from now (72 hours) and the days (14), which scroll sideways. Since 2026-12-13 as the card's settings (vigie-api #275): only
+ * the blocks of [look], the hours and the days each in its style ([HoursBlock], [DaysBlock]); null: the look kept on the
+ * phone. The sizes are the card's, in dp for its px. The texts keep their size whatever the phone's font scale, as in a
+ * drawing: the board is laid out to the dp, and a bigger font would overlap its columns. The page of the app scrolls, so
+ * nothing is made smaller to fit a height (the card's `squeeze`). [onRain]: what a tap on the rain or storm tile does (the card
+ * opens its Details page), none when null. [rainAlert]: the app's button of a rain alert (D1, « Me prévenir »), under the words
+ * of the tile; none in the card.
  */
 @Composable
-fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null) {
+fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null) {
   val pal = BoardPalette.Dark
+  val kept by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
+  val l = look ?: kept
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      NowBlock(p, now, w, pal)
-      SkyBand(p, now, w, 60f, pal)
-      val storm = HomeBoard.stormTile(p, now)
-      if (storm != null) StormTileView(storm, pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
-      HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
-      HourStripBlock(p, now, w, pal)
-      DayStripBlock(p, now, w, pal)
+      if (l.shows(HomeBlock.Now)) NowBlock(p, now, w, pal)
+      if (l.shows(HomeBlock.SkyBand)) SkyBand(p, now, w, 60f, pal)
+      if (l.shows(HomeBlock.RainHour)) {
+        val storm = HomeBoard.stormTile(p, now)
+        if (storm != null) StormTileView(storm, pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
+      }
+      if (l.shows(HomeBlock.Season)) HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
+      if (l.shows(HomeBlock.Hours)) HoursBlock(p, now, w, pal, l.hours)
+      if (l.shows(HomeBlock.Days)) DaysBlock(p, now, w, pal, l.days)
     }
   }
 }

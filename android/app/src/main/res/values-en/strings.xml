@@ -473,4 +473,22 @@
     <string name="routes_home_card_title">Upcoming route: %1$s</string>
     <string name="routes_home_card_sub">%1$s · departs %2$s</string>
     <string name="routes_home_card_open">Open</string>
+    <!-- The page « Home page display » (the card's settings of 2026-12-13, vigie-api #275). -->
+    <string name="look_open">Home page display</string>
+    <string name="look_title">Home page display</string>
+    <string name="look_hours">Style of the hours</string>
+    <string name="look_days">Style of the days</string>
+    <string name="look_clouds">Clouds</string>
+    <string name="look_classic">Classic</string>
+    <string name="look_styles_hint">Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind.</string>
+    <string name="look_blocks">Blocks of the home page</string>
+    <string name="look_blocks_order">in this order</string>
+    <string name="look_block_now">Now and its gauges</string>
+    <string name="look_block_sky_band">Course of the sun and moon</string>
+    <string name="look_block_rain_hour">Rain of the hour (or storm)</string>
+    <string name="look_block_season">Line of the season</string>
+    <string name="look_block_hours">Hours</string>
+    <string name="look_block_days">Days</string>
+    <string name="look_blocks_hint">A block removed leaves its room to the others; one always stays.</string>
+    <string name="look_hint">The same settings for every place, kept on this phone. Without a setting, the home page is the Home Assistant card\'s.</string>
 </resources>

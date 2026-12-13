@@ -67,7 +67,7 @@ private const val BOTTOM_SIZE = 13f
  * strip (its [width] wide), and not kept when it would overlap one already placed (its dot goes too). A top's label is above
  * the curve, a bottom's under it, as the highest and the lowest of a day were.
  */
-internal fun DrawScope.placeTurns(m: TextMeasurer, f: CurveFrame, width: Float): List<PlacedTurn> {
+internal fun DrawScope.placeTurns(m: TextMeasurer, f: CurveFrame, width: Float, peak: Float = PEAK_SIZE, bottom: Float = BOTTOM_SIZE, above: Float = 26f): List<PlacedTurn> {
   val byTime = f.hours.withIndex().associate { (i, h) -> h.t to i }
   val all = f.s.hours
   val wanted =
@@ -79,8 +79,8 @@ internal fun DrawScope.placeTurns(m: TextMeasurer, f: CurveFrame, width: Float):
   val boxes =
     wanted.map { (t, h, at) ->
       val text = "${HomeBoard.fmt(h.c)}°"
-      val w = textWidth(m, AnnotatedString(text), if (t.peak) PEAK_SIZE else BOTTOM_SIZE, if (t.peak) FontWeight.Bold else FontWeight.Medium)
-      if (t.peak) DayCurve.Box(at.x - w / 2, at.y - 26, w, PEAK_SIZE * 1.2f) else DayCurve.Box(at.x - w / 2, at.y + 7, w, BOTTOM_SIZE * 1.2f)
+      val w = textWidth(m, AnnotatedString(text), if (t.peak) peak else bottom, if (t.peak) FontWeight.Bold else FontWeight.Medium)
+      if (t.peak) DayCurve.Box(at.x - w / 2, at.y - above, w, peak * 1.2f) else DayCurve.Box(at.x - w / 2, at.y + 7, w, bottom * 1.2f)
     }
   val placed = DayCurve.placeLabels(boxes, 0f, width)
   return wanted.mapIndexedNotNull { i, (t, h, at) -> placed[i]?.let { PlacedTurn(t.peak, at, it, "${HomeBoard.fmt(h.c)}°", h.c) } }
@@ -142,14 +142,28 @@ internal fun DrawScope.drawCurveLine(pal: BoardPalette, f: CurveFrame) {
  * The temperatures of the [days] (a column each, [cw] wide, in a strip [w] wide and [height] tall): the highest and the lowest
  * as two curves around a band, a hollow dot and a label each, for the columns the one curve of [frame] does not cross; the
  * curve for those it crosses, with a hollow dot and a label on each top and bottom it has room to say. Without [frame], the
- * two curves of every day, as before. [yOf] is the ordinate (dp) of a temperature.
+ * two curves of every day, as before. [yOf] is the ordinate (dp) of a temperature. [peak] and [bottom]: the sizes of the
+ * labels of the highest and the lowest, the highest's top [above] px over its point (the Accueil: 16, 14 and 27, the card's
+ * since 2026-12-12).
  */
-internal fun DrawScope.drawTemps(m: TextMeasurer, pal: BoardPalette, days: List<HomeBoard.DayColumn>, cw: Float, w: Float, height: Float, yOf: (Double) -> Float, frame: CurveFrame?) {
+internal fun DrawScope.drawTemps(
+  m: TextMeasurer,
+  pal: BoardPalette,
+  days: List<HomeBoard.DayColumn>,
+  cw: Float,
+  w: Float,
+  height: Float,
+  yOf: (Double) -> Float,
+  frame: CurveFrame?,
+  peak: Float = PEAK_SIZE,
+  bottom: Float = BOTTOM_SIZE,
+  above: Float = 26f,
+) {
   val k = density
   val nc = frame?.cols ?: 0
   val mx = days.mapIndexed { i, d -> Offset(cw * (i + 0.5f) * k, yOf(d.tmax) * k) }
   val mn = days.mapIndexed { i, d -> Offset(cw * (i + 0.5f) * k, yOf(d.tmin) * k) }
-  val placed = frame?.let { placeTurns(m, it, w) }.orEmpty()
+  val placed = frame?.let { placeTurns(m, it, w, peak, bottom, above) }.orEmpty()
   // The curves in a layer of their own, so that the dots are hollow: the columns show through them.
   drawContext.canvas.saveLayer(Rect(0f, 0f, w * k, height * k), Paint())
   if (nc < days.size) {
@@ -179,13 +193,13 @@ internal fun DrawScope.drawTemps(m: TextMeasurer, pal: BoardPalette, days: List<
     if (i < nc) return@forEachIndexed
     drawCircle(pal.temperature(d.tmax), 3.75f * k, mx[i], style = Stroke(2.5f * k))
     drawCircle(pal.temperature(d.tmin), 3.75f * k, mn[i], style = Stroke(2.5f * k))
-    label(m, "${HomeBoard.fmt(d.tmax)}°", mx[i].x, yOf(d.tmax) - 26, 15f, pal.temperature(d.tmax), lineHeight = 1.2f)
-    label(m, "${HomeBoard.fmt(d.tmin)}°", mn[i].x, yOf(d.tmin) + 7, 13f, pal.temperature(d.tmin), FontWeight.Medium, 1.2f)
+    label(m, "${HomeBoard.fmt(d.tmax)}°", mx[i].x, yOf(d.tmax) - above, peak, pal.temperature(d.tmax), lineHeight = 1.2f)
+    label(m, "${HomeBoard.fmt(d.tmin)}°", mn[i].x, yOf(d.tmin) + 7, bottom, pal.temperature(d.tmin), FontWeight.Medium, 1.2f)
   }
   placed.forEach { t ->
     val c = pal.temperature(t.value)
     drawCircle(c, 3.75f * k, Offset(t.at.x * k, t.at.y * k), style = Stroke(2.5f * k))
     val cx = (t.box.x + t.box.w / 2) * k
-    if (t.peak) label(m, t.text, cx, t.box.y, PEAK_SIZE, c, lineHeight = 1.2f) else label(m, t.text, cx, t.box.y, BOTTOM_SIZE, c, FontWeight.Medium, 1.2f)
+    if (t.peak) label(m, t.text, cx, t.box.y, peak, c, lineHeight = 1.2f) else label(m, t.text, cx, t.box.y, bottom, c, FontWeight.Medium, 1.2f)
   }
 }

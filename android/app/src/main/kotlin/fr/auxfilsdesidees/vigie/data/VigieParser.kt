@@ -34,6 +34,8 @@ object VigieParser {
           sunshineH = d["sunshine_h"].dbl(),
           uvMax = d["uv_max"].dbl(),
           snowfallCm = d["snowfall_cm"].dbl(),
+          windDeg = d["wind_deg"].dbl(),
+          gustMax = d["gust_max"].dbl(),
         )
       }
     // `hourly` is absent from the compact payload and from an API older than ADR 0040: the list then stays empty.

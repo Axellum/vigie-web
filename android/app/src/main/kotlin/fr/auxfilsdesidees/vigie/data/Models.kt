@@ -327,6 +327,10 @@ data class Day(
   val uvMax: Double? = null,
   /** The fresh snow of the day in cm (`snowfall_cm`). */
   val snowfallCm: Double? = null,
+  /** Where its wind comes from, in degrees (`wind_deg`, worked out by the API from its 14 days of hours; vigie-api #277). */
+  val windDeg: Double? = null,
+  /** Its strongest gust (`gust_max`, the same). */
+  val gustMax: Double? = null,
 )
 
 data class PressureReading(val timeUtc: Long, val hpa: Double)

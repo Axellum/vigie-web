@@ -72,8 +72,8 @@ internal val RADAR_COLOURS =
 
 internal fun radarColour(r: Double): Color = RADAR_COLOURS[HomeBoard.radarClass(r).coerceIn(0, 7)]
 
-private const val CLOUD_ROWS = 16f
-private const val LIGHT_ROWS = 17f
+internal const val CLOUD_ROWS = 16f
+internal const val LIGHT_ROWS = 17f
 
 /**
  * Writes [text] with its first baseline at [baseline] (px of the card), from [x] by [align] (−1 start, 0 middle, 1 end): the
@@ -115,7 +115,7 @@ internal fun DrawScope.cardBolt(x: Float, y: Float, s: Float, colour: Color) {
 internal fun stormColour(pal: BoardPalette, rank: Int): Color = if (rank >= 3) pal.orange else if (rank == 2) pal.yellow else pal.yellow.copy(alpha = 0.45f)
 
 /** The three rows of clouds of a step centred on [x] (px), [wd] wide, in rows from [top]: high, middle, low; a level not given draws nothing. */
-private fun DrawScope.cloudStrokes(pal: BoardPalette, x: Float, wd: Float, top: Float, sky: HomeBoard.Sky) {
+internal fun DrawScope.cloudStrokes(pal: BoardPalette, x: Float, wd: Float, top: Float, sky: HomeBoard.Sky) {
   val k = density
   listOf(sky.high, sky.mid, sky.low).forEachIndexed { r, v ->
     if (v == null) return@forEachIndexed
@@ -129,7 +129,7 @@ private fun DrawScope.cloudStrokes(pal: BoardPalette, x: Float, wd: Float, top: 
  * The dotted line of the light through points ([x] px, [v] W/m²), [top] the full height of the band ([hb] px from [y0]), grey
  * to gold with its strength; [peaks] the points marked by a dot.
  */
-private fun DrawScope.lightLine(pal: BoardPalette, pts: List<Pair<Float, Double>>, top: Double, y0: Float, hb: Float, wa: Float, peaks: List<Int> = emptyList()): List<Offset> {
+internal fun DrawScope.lightLine(pal: BoardPalette, pts: List<Pair<Float, Double>>, top: Double, y0: Float, hb: Float, wa: Float, peaks: List<Int> = emptyList()): List<Offset> {
   val k = density
   val xy = pts.map { (x, v) -> Offset(x * k, (y0 + hb - (v / top).coerceIn(0.0, 1.08).toFloat() * hb) * k) }
   if (xy.size < 2) return xy
@@ -142,19 +142,19 @@ private fun DrawScope.lightLine(pal: BoardPalette, pts: List<Pair<Float, Double>
 }
 
 /** The thin line under the columns of rain of a slot or a day: what it spans is known. */
-private fun DrawScope.rainBase(pal: BoardPalette, x: Float, w: Float, y: Float) {
+internal fun DrawScope.rainBase(pal: BoardPalette, x: Float, w: Float, y: Float) {
   val k = density
   drawRoundRect(pal.hollow, Offset(x * k, y * k), Size(maxOf(0f, w) * k, 1.2f * k), CornerRadius(0.6f * k))
 }
 
 /** A small column of rain of [r] mm/h, [h] high, standing on the base line of a zone [zone] high from [top]. */
-private fun DrawScope.rainColumn(x: Float, w: Float, h: Float, top: Float, zone: Float, r: Double) {
+internal fun DrawScope.rainColumn(x: Float, w: Float, h: Float, top: Float, zone: Float, r: Double) {
   val k = density
   drawRoundRect(radarColour(r), Offset(x * k, (top + zone - h + 1.2f) * k), Size(w * k, h * k), CornerRadius((if (w > 4) 1.5f else 0.5f) * k))
 }
 
 /** A dashed line down the strip where a day starts. */
-private fun DrawScope.dayLine(pal: BoardPalette, x: Float, h: Float) {
+internal fun DrawScope.dayLine(pal: BoardPalette, x: Float, h: Float) {
   val k = density
   drawLine(pal.hollow, Offset(x * k, 0f), Offset(x * k, h * k), strokeWidth = 1f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * k, 3f * k)))
 }
@@ -443,7 +443,7 @@ internal fun DayStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) 
 }
 
 /** Every other bound of the scale written, and the last with « + » (« 0,1 », « 1 », « 4 », « 16 », « 32+ »). */
-private fun scaleLabels(): List<String> =
+internal fun scaleLabels(): List<String> =
   HomeBoard.RAIN_SCALE.toList().mapIndexedNotNull { i, v ->
     val last = i == HomeBoard.RAIN_SCALE.size - 1
     if (i % 2 == 0 || last) (if (last) "${HomeBoard.fmt(v)}+" else HomeBoard.fmt(v, if (v < 1) 1 else 0)) else null
@@ -451,7 +451,7 @@ private fun scaleLabels(): List<String> =
 
 /** The scale of the columns of rain, in the title of the days: a swatch per class of the radar, every other bound, the unit. */
 @Composable
-private fun RainScale(pal: BoardPalette, tighter: Boolean) {
+internal fun RainScale(pal: BoardPalette, tighter: Boolean) {
   val gap = if (tighter) 1.dp else 2.dp
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
     val labels = scaleLabels()

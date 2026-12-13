@@ -546,6 +546,8 @@ object HomeBoard {
     val today: Boolean = false,
     /** Its date at the place (`2026-11-28`), to find what the column does not draw (the UV, the snow of the Plages and Pistes tab). */
     val date: String = "",
+    /** Its fresh snow in cm (`snowfall_cm`), for the tiles of the classic style. */
+    val snowCm: Double? = null,
   )
 
   /** The hours of daylight of a local [day] (days since 1970 at the place), counted by 10 minutes; null without the place. */
@@ -576,7 +578,8 @@ object HomeBoard {
    * The days from today ([max] at most, none under 2). « Auj. » only names today: where the answer has no today any more (the
    * days of AROME Outre-mer start the next day in the afternoon at the place, seen in Martinique on 28/11/2026), the first day
    * is named by its date. The gust and the direction come from the hours when they cover the day (today: the hours still to
-   * come); a gust no stronger than the wind of the day is left out (not « 33/24 »). Where the
+   * come), else from the day itself (`gust_max`, `wind_deg`); a gust no stronger than the wind of the day is left out (not
+   * « 33/24 »). Where the
    * answer gives a day's hours of sunshine, their share of its daylight tints its column; else the cloud cover of its hours,
    * then its weather code (the card's `daysBlock`).
    */
@@ -593,7 +596,9 @@ object HomeBoard {
       val need = ((start + 86_400 - maxOf(start, nowHour)) / 3600.0).roundToInt()
       val whole = need > 0 && hrs.size >= need - 1 // an hour of slack for the change of time
       val gusts = hrs.mapNotNull { it.gustKmh }
-      val gust = if (whole && gusts.isNotEmpty()) gusts.max() else null
+      // Where the hours do not cover the day (from the fourth day on), the day's own strongest gust and direction (`gust_max`,
+      // `wind_deg` of the answer, vigie-api #277): the same rule, no gust that is not above the wind.
+      val gust = if (whole) gusts.maxOrNull() else d.gustMax
       val light = d.sunshineH?.let { daylightHours(p, day) }
       val share = if (light != null && light > 0) (d.sunshineH!! / light).coerceIn(0.0, 1.0) else null
       DayColumn(
@@ -607,11 +612,12 @@ object HomeBoard {
         chance = d.rainProbabilityPct,
         windMax = d.windMaxKmh,
         gust = gust?.takeUnless { d.windMaxKmh != null && it <= d.windMaxKmh },
-        deg = if (whole) windFrom(hrs) else null,
+        deg = if (whole) windFrom(hrs) else d.windDeg,
         sun = share ?: sunOfHours(hrs.filter { it.isDay == true }) ?: sunOfCode(d.code),
         sunshineH = d.sunshineH,
         share = share,
         date = d.date,
+        snowCm = d.snowfallCm,
       )
     }
   }
@@ -949,6 +955,24 @@ object HomeBoard {
     if (n < 4) return null
     return HourStrip(step, slotsOf(p, hours, step, n), minOf(n, 24 / step))
   }
+
+  /** The narrowest column of an hour of the Accueil, and of a day (the card's `HOUR_COL_PX` and `DAY_COL_PX` since 2026-12-12). */
+  const val HOUR_COL = 52f
+  const val DAY_COL = 72f
+
+  /**
+   * The hours of the Accueil since 2026-12-12 (the card's `hourSlots`, « a little clearer, like Meridien »): an hour a column,
+   * as far as the answer gives them (72 hours), 5 to 18 of them in view as the width [w] allows (6 on a phone), the others
+   * scrolled to; null under 4 hours. The widgets keep [hourStrip].
+   */
+  fun homeHours(p: PointNow, now: Long, w: Float): HourStrip? {
+    val hours = currentHours(p, now).filter { it.tempC != null }
+    if (hours.size < 4) return null
+    return HourStrip(1, slotsOf(p, hours, 1, hours.size), minOf(hours.size, (w / HOUR_COL).toInt().coerceIn(5, 18)))
+  }
+
+  /** The days in view on the Accueil: a column of at least [DAY_COL], 4 to 9 of them (4 on a phone). */
+  fun dayCols(w: Float): Int = (w / DAY_COL).toInt().coerceIn(4, 9)
 
   /** The sky of an hour: its clouds by level (0 to 1, the forecast at its start) and its mean light over it (W/m²); null what is not given. */
   data class Sky(val high: Double?, val mid: Double?, val low: Double?, val sw: Double?) {
