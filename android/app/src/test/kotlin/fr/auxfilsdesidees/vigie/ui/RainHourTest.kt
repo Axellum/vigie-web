@@ -25,6 +25,21 @@ class RainHourTest {
   }
 
   @Test
+  fun `the radar says whether it rains now, the steps say the rest`() {
+    fun radar(steps: String, wet: Boolean, mmH: Double) =
+      VigieParser.point(
+        "{\"server_utc\": $server, \"current\": {\"temp_c\": 9.0}, \"daily\": [], \"rain_nowcast\": {\"interval_minutes\": 15, " +
+          "\"mm_per_step\": $steps, \"wet_now\": $wet, \"wet_now_source\": \"radar\", \"radar_mm_h\": $mmH}}"
+      )
+    val wet = RainHour.view(radar("[0.0, 0.0, 0.0, 0.0]", true, 2.4), server + 60)
+    assertEquals(RainHour.Status.Now, wet.status)
+    assertEquals(2.4, wet.maxMmH!!, 1e-9)
+    val dry = RainHour.view(radar("[0.2, 0.2, 0.0, 0.0]", false, 0.0), server + 60)
+    assertEquals(RainHour.Status.Soon, dry.status)
+    assertEquals(15, dry.inMin)
+  }
+
+  @Test
   fun `a dry hour says so, as the widget`() {
     val v = RainHour.view(point("[0.0, 0.0, 0.05, 0.0]"), server + 60)
     assertEquals(RainHour.Status.None, v.status)

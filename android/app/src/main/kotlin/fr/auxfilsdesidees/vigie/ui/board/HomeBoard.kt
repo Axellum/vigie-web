@@ -281,19 +281,29 @@ object HomeBoard {
     return if (rn.halfHour) start + rn.horizonMinutes * 60L else null
   }
 
-  /** Minutes to the first rain of the hour: 0 when it rains now, −1 for none in the hour, null without a nowcast. */
+  /**
+   * Minutes to the first rain of the hour: 0 when it rains now, −1 for none in the hour, null without a nowcast. Whether it
+   * rains now is the radar's where the API measures it (`wet_now`, vigie-api ADR 0082); the rain to come is the first step
+   * that starts after now.
+   */
   fun nowcastFirst(p: PointNow, now: Long): Int? {
     val rn = p.rainSoon ?: return null
     val rates = rn.rate5mMmH?.takeIf { it.isNotEmpty() }
     val series = rates ?: rn.mmPerStep
     if (series.isEmpty()) return null
+    if (rn.wetNow == true) return 0
     val minutes = if (rates != null) 5 else rn.stepMinutes
     val start = rn.startUtc
     for (i in series.indices) {
       if (!(series[i] > 0)) continue
-      if (start == null) return i * minutes
+      if (start == null) {
+        if (i == 0 && rn.wetNow == false) continue
+        return i * minutes
+      }
       val from = start + i * minutes * 60L
       if (from + minutes * 60 <= now) continue
+      // The radar measures it dry now: the step under way is not rain yet.
+      if (from <= now && rn.wetNow == false) continue
       return maxOf(0, ceil((from - now) / 60.0).toInt())
     }
     return -1
@@ -395,6 +405,9 @@ object HomeBoard {
         val b = intensity(wet.maxOf { it.r })
         val sh = nextShower(p, now, now)
         (if (a == b) a else "$a, puis $b") + if (sh != null && sh.mm >= 0.05) " · ${mmText(sh.mm)}" else ""
+      } else if (first == 0) {
+        // Measured by the radar, not yet in the late steps: its rate, when it gives one.
+        p.rainSoon?.radarMmH?.takeIf { it > 0 }?.let { intensity(it) }.orEmpty()
       } else {
         val sh = nextShower(p, now, hourEnd)
         if (sh != null) {
