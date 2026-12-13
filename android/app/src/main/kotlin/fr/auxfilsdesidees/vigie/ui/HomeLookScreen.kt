@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -42,13 +44,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
+import fr.auxfilsdesidees.vigie.data.SkyRain
+import fr.auxfilsdesidees.vigie.data.SkyWind
 import fr.auxfilsdesidees.vigie.data.StripStyle
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
  * « Affichage de l'Accueil », opened from « Mes lieux et mes spots »: the settings of the Home Assistant card of 2026-12-13
  * (vigie-api #275) for the app, the same for every place and applied at once: the style of the hours and of the days, and the
- * blocks the Accueil shows, in its order.
+ * blocks the Accueil shows, in its order; with the drawn sky, its rain, its wind and its motion (the card's `sky_rain`, `sky_wind`
+ * and `sky_animation`).
  */
 @Composable
 internal fun HomeLookScreen(onBack: () -> Unit) {
@@ -66,6 +71,16 @@ internal fun HomeLookScreen(onBack: () -> Unit) {
       Text(stringResource(R.string.look_styles_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
     }
 
+    if (look.drawsSky) {
+      Glass {
+        Text(stringResource(R.string.look_sky_title), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
+        OptionGroup(R.string.look_sky_rain, SkyRain.entries, look.skyRain, ::rainLabel) { store.set(look.copy(skyRain = it)) }
+        OptionGroup(R.string.look_sky_wind, SkyWind.entries, look.skyWind, ::windLabel) { store.set(look.copy(skyWind = it)) }
+        SwitchRow(R.string.look_sky_animation, look.skyAnimation, enabled = true) { store.set(look.copy(skyAnimation = it)) }
+        Text(stringResource(R.string.look_sky_animation_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+      }
+    }
+
     Glass {
       Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.look_blocks), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
@@ -74,34 +89,7 @@ internal fun HomeLookScreen(onBack: () -> Unit) {
       Column {
         HomeBlock.entries.forEach { b ->
           val on = look.shows(b)
-          val last = on && look.blocks.size == 1
-          Row(
-            Modifier.fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
-              .toggleable(value = on, enabled = !last, role = Role.Switch) { store.set(look.show(b, it)) }
-              .heightIn(min = 48.dp)
-              .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(stringResource(blockLabel(b)), color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Switch(
-              checked = on,
-              onCheckedChange = null,
-              enabled = !last,
-              colors =
-                SwitchDefaults.colors(
-                  checkedThumbColor = VigieColors.OnPill,
-                  checkedTrackColor = VigieColors.Accent,
-                  checkedBorderColor = VigieColors.Accent,
-                  uncheckedThumbColor = VigieColors.Text3,
-                  uncheckedTrackColor = Color(0xFF46586C),
-                  uncheckedBorderColor = Color(0xFF46586C),
-                  disabledCheckedThumbColor = VigieColors.OnPill,
-                  disabledCheckedTrackColor = VigieColors.Accent.copy(alpha = 0.6f),
-                  disabledCheckedBorderColor = VigieColors.Accent.copy(alpha = 0.6f),
-                ),
-            )
-          }
+          SwitchRow(blockLabel(b), on, enabled = !(on && look.blocks.size == 1)) { store.set(look.show(b, it)) }
         }
       }
       Text(stringResource(R.string.look_blocks_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
@@ -127,7 +115,84 @@ private fun styleLabel(s: StripStyle): Int =
   when (s) {
     StripStyle.Clouds -> R.string.look_clouds
     StripStyle.Classic -> R.string.look_classic
+    StripStyle.Sky -> R.string.look_sky
   }
+
+@StringRes
+private fun rainLabel(r: SkyRain): Int =
+  when (r) {
+    SkyRain.Veil -> R.string.look_rain_veil
+    SkyRain.Ribbon -> R.string.look_rain_ribbon
+    SkyRain.Columns -> R.string.look_rain_columns
+  }
+
+@StringRes
+private fun windLabel(w: SkyWind): Int =
+  when (w) {
+    SkyWind.Band -> R.string.look_wind_band
+    SkyWind.Pills -> R.string.look_wind_pills
+    SkyWind.Line -> R.string.look_wind_line
+  }
+
+/** A setting on or off: its name and its switch, the whole row to tap; [enabled] false keeps it as it is (the last block). */
+@Composable
+private fun SwitchRow(@StringRes label: Int, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+  Row(
+    Modifier.fillMaxWidth()
+      .clip(RoundedCornerShape(12.dp))
+      .toggleable(value = on, enabled = enabled, role = Role.Switch) { onChange(it) }
+      .heightIn(min = 48.dp)
+      .padding(horizontal = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(stringResource(label), color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    Switch(
+      checked = on,
+      onCheckedChange = null,
+      enabled = enabled,
+      colors =
+        SwitchDefaults.colors(
+          checkedThumbColor = VigieColors.OnPill,
+          checkedTrackColor = VigieColors.Accent,
+          checkedBorderColor = VigieColors.Accent,
+          uncheckedThumbColor = VigieColors.Text3,
+          uncheckedTrackColor = Color(0xFF46586C),
+          uncheckedBorderColor = Color(0xFF46586C),
+          disabledCheckedThumbColor = VigieColors.OnPill,
+          disabledCheckedTrackColor = VigieColors.Accent.copy(alpha = 0.6f),
+          disabledCheckedBorderColor = VigieColors.Accent.copy(alpha = 0.6f),
+        ),
+    )
+  }
+}
+
+/** One choice among [options] under its [title]: a row each, its name and a dot, the one chosen in amber. */
+@Composable
+private fun <T> OptionGroup(@StringRes title: Int, options: List<T>, chosen: T, label: (T) -> Int, onChoose: (T) -> Unit) {
+  Text(stringResource(title), color = VigieColors.Text2, style = MaterialTheme.typography.labelLarge)
+  Column {
+    options.forEach { o ->
+      val on = o == chosen
+      Row(
+        Modifier.fillMaxWidth()
+          .clip(RoundedCornerShape(12.dp))
+          .selectable(selected = on, role = Role.RadioButton) { onChoose(o) }
+          .heightIn(min = 44.dp)
+          .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Canvas(Modifier.padding(start = 2.dp).size(18.dp)) {
+          val r = size.height / 2
+          val c = Offset(r, r)
+          drawCircle(if (on) VigieColors.Accent else Color(0xFF8193A6), r - 1.dp.toPx(), c, style = Stroke(2.dp.toPx()))
+          if (on) drawCircle(VigieColors.Accent, r - 5.dp.toPx(), c)
+        }
+        Text(stringResource(label(o)), color = if (on) VigieColors.Accent else VigieColors.Text, style = MaterialTheme.typography.bodyLarge)
+      }
+    }
+  }
+}
 
 /** A style to choose for a strip: a small picture of each style and its name, the one chosen in an amber outline. */
 @Composable
@@ -168,6 +233,12 @@ private fun DrawScope.vignette(s: StripStyle) {
         drawRoundRect(Color(0x33A9B6C4), Offset(x, 0f), Size(w, h), CornerRadius(5 * k))
         for (r in 0 until 3) drawRoundRect(Color.White.copy(alpha = 0.25f + 0.2f * ((i + r) % 3)), Offset(x + 4 * k, (4 + r * 4) * k), Size(w - 8 * k, 2.5f * k), CornerRadius(1.25f * k))
       }
+      StripStyle.Sky -> {
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF46566E), Color(0xFF5FA0E0)), startY = 0f, endY = h * 0.8f), Offset(x, 0f), Size(w, h * 0.8f), CornerRadius(5 * k))
+        drawRoundRect(Color(0xFF0E1624), Offset(x, h * 0.8f), Size(w, h * 0.2f), CornerRadius(2 * k))
+        drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(x + 3 * k, 3 * k), Size(w - 6 * k, (3.5f + i) * k), CornerRadius(2 * k))
+        drawArc(Color(0xFFFFC94A).copy(alpha = 0.6f), 180f, 180f, true, Offset(x + 4 * k, h * 0.8f - 9 * k), Size(w - 8 * k, 18 * k))
+      }
       StripStyle.Classic -> {
         drawRoundRect(Color(0x1AF4F7FA), Offset(x, 0f), Size(w, h), CornerRadius(5 * k))
         drawCircle(Color(0xFFFFC83D), 4 * k, Offset(x + w / 2, 9 * k))
@@ -176,7 +247,7 @@ private fun DrawScope.vignette(s: StripStyle) {
       }
     }
   }
-  if (s == StripStyle.Clouds) {
+  if (s == StripStyle.Clouds || s == StripStyle.Sky) {
     val path = Path().apply {
       moveTo(cw * 0.5f, h * 0.72f)
       cubicTo(cw * 1.0f, h * 0.55f, cw * 1.2f, h * 0.62f, cw * 1.5f, h * 0.62f)

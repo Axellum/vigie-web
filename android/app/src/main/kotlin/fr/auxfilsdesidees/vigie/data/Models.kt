@@ -239,6 +239,10 @@ data class PointNow(
   val skyHourly: SkyHourly? = null,
   /** `storms.hours`: the lightning AROME forecasts around the place (France); null without the block, empty without hours. */
   val storms: List<StormHour>? = null,
+  /** `code_hourly`: the WMO weather code of each hour up to the 14 days (vigie-api #276); null when the API does not serve it. */
+  val codeHourly: CodeHourly? = null,
+  /** `moon.passes`: the passes of the Moon over the place from the day before to 15 days ahead (vigie-api #279); empty without them. */
+  val moonPasses: List<MoonPass> = emptyList(),
   /** `hazards_coverage` of `/v1/point`: `"complete"`, `"partial"`, `"unavailable"`, or null on legacy responses. */
   val hazardsCoverage: String? = null,
   /** `hazards_sources_ok` of `/v1/point`: number of hazard sources that answered (`>= 0`), or null. */
@@ -271,6 +275,19 @@ data class SkyHourly(
   val cloudHighPct: List<Double?>,
   val shortwaveWm2: List<Double?>,
 )
+
+/**
+ * `code_hourly` of `/v1/point` (`compact=false`): the WMO weather code of each step of [intervalMinutes] from [startUtc], the
+ * hour under way; null an hour no source gives (never 0, a clear sky).
+ */
+data class CodeHourly(val startUtc: Long, val intervalMinutes: Int, val code: List<Int?>)
+
+/**
+ * One pass of the Moon over the place (`moon.passes` of `/v1/point`, `compact=false`), computed by Vigie: its rise, its transit
+ * (at its highest) and its set; [riseUtc] or [setUtc] null far north or south. [illuminated]: the lit fraction of the disc at the
+ * transit (0 to 1); [brightLimbDeg]: where its lit side faces, seen from the place, in degrees clockwise from the top of the disc.
+ */
+data class MoonPass(val riseUtc: Long?, val transitUtc: Long, val setUtc: Long?, val illuminated: Double, val waxing: Boolean?, val brightLimbDeg: Double?)
 
 /** One hour of `storms.hours`, ending at [toUtc]: AROME's lightning per 100 km² and its level (`none`, `possible`, `likely`, `strong`). */
 data class StormHour(val toUtc: Long, val lightningPer100km2: Double, val level: String)

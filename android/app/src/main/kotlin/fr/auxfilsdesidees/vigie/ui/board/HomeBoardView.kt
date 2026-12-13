@@ -97,8 +97,8 @@ fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain:
         if (storm != null) StormTileView(storm, pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
       }
       if (l.shows(HomeBlock.Season)) HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
-      if (l.shows(HomeBlock.Hours)) HoursBlock(p, now, w, pal, l.hours)
-      if (l.shows(HomeBlock.Days)) DaysBlock(p, now, w, pal, l.days)
+      if (l.shows(HomeBlock.Hours)) HoursBlock(p, now, w, pal, l.hours, l)
+      if (l.shows(HomeBlock.Days)) DaysBlock(p, now, w, pal, l.days, l)
     }
   }
 }
@@ -370,6 +370,7 @@ private fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalett
   val day = remember(p, now / 60) { HomeBoard.sunDay(p, now) } ?: return
   val yesterday = remember(p, now / 3600) { HomeBoard.sunDay(p, now, 1) }
   val moon = remember(now / 600) { HomeBoard.moonPhase(now) }
+  val right = remember(p, moon.waxing) { moonRight(p, now, moon.waxing) }
   val measurer = rememberTextMeasurer()
   val gw = w - 18 - 70
   val sh = h - 8
@@ -386,7 +387,7 @@ private fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalett
         verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        Canvas(Modifier.size(30.dp)) { moonDisc(pal, 30f, moon) }
+        Canvas(Modifier.size(30.dp)) { moonDisc(pal, 30f, moon, right) }
         val (lit, phase) = HomeBoard.moonWords(moon)
         Text(lit, color = pal.text, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.1.em)
         Text(phase, color = pal.t3, fontSize = fs(9.5f), maxLines = 1, lineHeight = 1.1.em)
@@ -468,13 +469,12 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
   }
 }
 
-/** The disc of the moon, [s] dp, its lit part in the colour of the moon icon, the rest faint. */
-private fun DrawScope.moonDisc(pal: BoardPalette, s: Float, mo: HomeBoard.Moon) {
+/** The disc of the moon, [s] dp, its lit part in the colour of the moon icon, the rest faint; lit on its [right] as seen from the place ([moonRight]). */
+private fun DrawScope.moonDisc(pal: BoardPalette, s: Float, mo: HomeBoard.Moon, right: Boolean) {
   val r = s / 2 - 1
   val c = s / 2
   val kk = -mo.cos
   val rx = maxOf(abs(kk) * r, 0.01)
-  val right = mo.waxing
   val d = "M${n(c)} ${n(c - r)} A${n(r)} ${n(r)} 0 0 ${if (right) 1 else 0} ${n(c)} ${n(c + r)} A${n(rx)} ${n(r)} 0 0 ${if ((kk > 0) == right) 0 else 1} ${n(c)} ${n(c - r)}Z"
   scale(density, density, Offset.Zero) {
     drawCircle(pal.t4.copy(alpha = 0.35f), r, Offset(c, c))

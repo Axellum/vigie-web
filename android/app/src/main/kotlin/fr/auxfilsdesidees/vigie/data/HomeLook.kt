@@ -9,13 +9,15 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 /*
  * How the Accueil is drawn: the settings of the Home Assistant card of 2026-12-12 and 13 (vigie-api #270 to #275), kept on the
- * phone, the same for every place. Without a setting the Accueil is the card's: both strips in « Nuages », every block shown.
+ * phone, the same for every place. Without a setting the Accueil is the card's: both strips in « Nuages », every block shown,
+ * and the drawn sky still, its rain in a veil and its wind in a band.
  */
 
 /** The style of a strip of the Accueil: the card's `hours_style` and `days_style`. */
@@ -24,10 +26,45 @@ enum class StripStyle(val key: String) {
   Clouds("clouds"),
 
   /** A tile for each hour and each day, its icon and its figures (the card's `classic`). */
-  Classic("classic");
+  Classic("classic"),
+
+  /** The sky drawn as a picture: its colour, its clouds, what falls from them, the sun and the moon (the card's `sky`). */
+  Sky("sky");
 
   companion object {
     fun of(key: String?): StripStyle? = entries.firstOrNull { it.key == key }
+  }
+}
+
+/** How the drawn sky shows the rain: the card's `sky_rain`. */
+enum class SkyRain(val key: String) {
+  /** A blue veil under the arc of the sun. */
+  Veil("veil"),
+
+  /** A ribbon under the sky. */
+  Ribbon("ribbon"),
+
+  /** Thin blue columns under the arc. */
+  Columns("columns");
+
+  companion object {
+    fun of(key: String?): SkyRain? = entries.firstOrNull { it.key == key }
+  }
+}
+
+/** How the drawn sky shows the wind: the card's `sky_wind`. */
+enum class SkyWind(val key: String) {
+  /** A band under each case, tinted by its force. */
+  Band("band"),
+
+  /** A pill under each case. */
+  Pills("pills"),
+
+  /** The curve of the wind over the band of its gusts. */
+  Line("line");
+
+  companion object {
+    fun of(key: String?): SkyWind? = entries.firstOrNull { it.key == key }
   }
 }
 
@@ -47,14 +84,22 @@ enum class HomeBlock(val key: String) {
 
 /**
  * The look of the Accueil: the style of its hours and of its days, and the blocks it shows (at least one; their order is
- * the page's, whatever the order they were ticked in).
+ * the page's, whatever the order they were ticked in); for the drawn sky, its rain, its wind and whether it moves (the drops
+ * fall and the bolt lights the cloud, never when the phone asks for less motion).
  */
 data class HomeLook(
   val hours: StripStyle = StripStyle.Clouds,
   val days: StripStyle = StripStyle.Clouds,
   val blocks: Set<HomeBlock> = HomeBlock.entries.toSet(),
+  val skyRain: SkyRain = SkyRain.Veil,
+  val skyWind: SkyWind = SkyWind.Band,
+  val skyAnimation: Boolean = false,
 ) {
   fun shows(block: HomeBlock): Boolean = block in blocks
+
+  /** Whether a strip is in the drawn sky: its own settings apply. */
+  val drawsSky: Boolean
+    get() = hours == StripStyle.Sky || days == StripStyle.Sky
 
   /** With [block] shown or not; the last block shown stays. */
   fun show(block: HomeBlock, on: Boolean): HomeLook {
@@ -72,6 +117,10 @@ data class HomeLook(
           put("hours", l.hours.key)
           put("days", l.days.key)
           put("blocks", buildJsonArray { HomeBlock.entries.filter { it in l.blocks }.forEach { add(JsonPrimitive(it.key)) } })
+          // The defaults of the drawn sky are not written, as the card's (a look of before reads the same).
+          if (l.skyRain != DEFAULT.skyRain) put("sky_rain", l.skyRain.key)
+          if (l.skyWind != DEFAULT.skyWind) put("sky_wind", l.skyWind.key)
+          if (l.skyAnimation) put("sky_animation", true)
         }
         .toString()
 
@@ -87,6 +136,9 @@ data class HomeLook(
         hours = StripStyle.of(key("hours")) ?: DEFAULT.hours,
         days = StripStyle.of(key("days")) ?: DEFAULT.days,
         blocks = blocks.ifEmpty { DEFAULT.blocks },
+        skyRain = SkyRain.of(key("sky_rain")) ?: DEFAULT.skyRain,
+        skyWind = SkyWind.of(key("sky_wind")) ?: DEFAULT.skyWind,
+        skyAnimation = (o["sky_animation"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.skyAnimation,
       )
     }
   }

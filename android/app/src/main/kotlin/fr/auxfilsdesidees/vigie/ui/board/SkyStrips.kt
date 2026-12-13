@@ -1,0 +1,496 @@
+package fr.auxfilsdesidees.vigie.ui.board
+
+import android.provider.Settings
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import fr.auxfilsdesidees.vigie.data.HomeLook
+import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.SkyRain
+import fr.auxfilsdesidees.vigie.ui.smoothPath
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/*
+ * The hours and the days of the Accueil in the drawn sky (the card's `hoursSky` and `daysSky`): their plans, laid out once, and
+ * their blocks. The sky moving (`sky_animation`), the drops fall in a layer of their own, drawn again at each frame; never when
+ * the phone asks for less motion.
+ */
+
+private const val NB = '\u00A0'
+
+/** The hours from now in the sky style: a case per hour, the first twice as wide with the details of now. */
+internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, val strip: HomeBoard.HourStrip, val w: Float, val look: HomeLook, val m: SkyModel) {
+  val g = SkyRows.HOURS
+  val list = strip.slots
+  val n = list.size
+  val cw = w / strip.shown
+  val w1 = (2 * cw).roundToInt().toFloat()
+  val wa = w1 + cw * (n - 1)
+  val h0 = list[0].ts
+  val t1 = h0 + n * 3600L
+  val hh = 22f
+  val yT = hh + g.signs[1] + 22
+  val hT = 18f
+  val band = SKY_SUN_HOURS
+  val rib = if (look.skyRain == SkyRain.Ribbon) SKY_RIBBON else 0f
+  val base = yT + hT + 6 + band
+  val hs = base + 3 - hh
+  val yWind = base + 5 + rib
+  val height = yWind + windHeight(look.skyWind)
+
+  fun left(i: Int): Float = if (i == 0) 0f else w1 + cw * (i - 1)
+
+  fun width(i: Int): Float = if (i == 0) w1 else cw
+
+  fun mid(i: Int): Float = left(i) + width(i) / 2
+
+  fun xAt(t: Long): Float = if (t < h0 + 3600) (t - h0) * (w1 / 3600f) else w1 + (t - h0 - 3600) * (cw / 3600f)
+
+  private val moon = moonArcs(p.moonPasses)
+  private val slots = HomeBoard.rainSlots(p, now).map { RainSpan(it.from, it.to, it.r ?: if (it.wet) 0.1 else 0.0) }.filter { it.from < h0 + 3600 }
+  private val steps = HomeBoard.rainSteps(p, now).filter { it.to > h0 + 3600 }.map { RainSpan(max(it.start, h0 + 3600), it.to, it.r) }
+
+  private fun rr(x: Float, y: Float, w: Float, h: Float, r: Float) = RoundRect(x, y, x + max(0f, w), y + max(0f, h), CornerRadius(r))
+
+  val first =
+    SkyPaintSpec(m, h0, w1 / 3600.0, 0f, w1, hh, hs, g, base, band, height, listOf(rr(2f, hh, w1 - 4, height - hh, 10f)), slots, slots, band - 13, 1f, look.skyRain, now, moon)
+  val rest =
+    SkyPaintSpec(m, h0 + 3600, cw / 3600.0, w1, wa - w1, hh, hs, g, base, band, height, (1 until n).map { rr(left(it) + 2, hh, width(it) - 4, height - hh, 9f) }, steps, steps, band - 6, 1f, look.skyRain, now, moon)
+
+  /** The sign of each hour, in its case; the first case's drops fall in its own sky. */
+  val signs: List<SignAt> =
+    hourCodes(p, now).let { codes ->
+      list.mapIndexedNotNull { i, x ->
+        val c = codes[x.ts] ?: return@mapIndexedNotNull null
+        val s = signOf(c.code, c.mm)
+        if (!s.shows) null else SignAt(s, left(i) + 4, hh + g.signs[0], width(i) - 8, g.signs[1] - g.signs[0], g.u, (x.ts / 3600).toInt(), base - 13, 16f, if (i == 0) 0 else 1)
+      }
+    }
+
+  /** The headers, coloured by the sunshine of their hour; the first says the time of now, the first hour of a day its name. */
+  val heads: List<Color> = list.map { headGlass(hourSun(m, it.ts)) }
+  val newDay: List<Boolean> = list.mapIndexed { i, x -> i > 0 && HomeBoard.localDay(x.ts, p.utcOffsetS) != HomeBoard.localDay(list[i - 1].ts, p.utcOffsetS) }
+
+  /** The temperatures over their curve: now's to a tenth in the first case. */
+  val temps: List<Double> = list.mapIndexed { i, x -> if (i == 0) p.tempC ?: x.temp else x.temp }
+  val points: List<Offset> =
+    temps.let { t ->
+      val mn = t.min()
+      val mx = t.max()
+      val amp = max(4.0, mx - mn)
+      val low = (mn + mx) / 2 - amp / 2
+      t.mapIndexed { i, v -> Offset(mid(i), (yT + hT - (v - low) / amp * hT).toFloat()) }
+    }
+
+  /** The sunrise and the sunset, then the moonrise and the moonset (a line higher near a time of the sun): their x, text, colour, top. */
+  class Mark(val x: Float, val up: Boolean, val text: String, val colour: Color, val top: Float, val dot: Boolean)
+
+  val marks: List<Mark> =
+    run {
+      val out = ArrayList<Mark>()
+      val from = max(now, h0)
+      val sunX = ArrayList<Float>()
+      for (d in m.days) for ((e, up) in listOf(d.rise to true, d.set to false)) {
+        if (e == null || e <= from || e >= t1) continue
+        val x = xAt(e)
+        sunX += x
+        out += Mark(x, up, "${if (up) "↑" else "↓"}\u200A${HomeBoard.hm(e, p.utcOffsetS)}", SkyColours.gold, base - 15, true)
+      }
+      for (a in moon) for ((e, up) in listOf(a.rise to true, a.set to false)) {
+        if (e <= from || e >= t1) continue
+        val x = xAt(e)
+        val near = sunX.any { abs(it - x) < 70 }
+        out += Mark(x, up, "☾${if (up) "↑" else "↓"}\u200A${HomeBoard.hm(e + 30, p.utcOffsetS)}", SkyColours.moonLit, base - 15 - (if (near) 13 else 0), false)
+      }
+      out
+    }
+
+  /** The first case: the cover of each layer, the light of the hour, the rain to come in it. */
+  val covers: List<Pair<Int, Double>> = HomeBoard.skyHours(p, now)[h0]?.let { k -> listOf(k.high, k.mid, k.low).mapIndexedNotNull { i, v -> v?.takeIf { it >= 0.05 }?.let { i to it } } }.orEmpty()
+  val wm2: Double? = HomeBoard.skyHours(p, now)[h0]?.sw?.takeIf { it >= 1 }
+  val mm0: Double = slots.filter { it.to > now }.sumOf { it.r * (it.to - it.from) / 3600 }
+
+  /** The wind under each case: now's and the strongest gust of its quarter hours in the first. */
+  val wind: List<WindCase> =
+    run {
+      val qg = p.shortTerm?.steps.orEmpty().filter { it.timeUtc >= h0 && it.timeUtc < h0 + 3600 }.mapNotNull { it.gustKmh }
+      val gust0 = qg.maxOrNull() ?: p.gustKmh ?: list[0].gust
+      list.mapIndexed { i, x -> if (i == 0) WindCase(p.windKmh ?: x.wind, gust0, p.windDeg ?: x.deg, first = true) else WindCase(x.wind, x.gust, x.deg) }
+    }
+
+  /** Where the falling drops give way: the curve, and each figure and time written on the sky. */
+  val clearLine: Path by lazy { smoothPath(points) }
+  val clearBoxes: List<Box> =
+    run {
+      val out = ArrayList<Box>()
+      marks.forEach { mk -> out += if (mk.dot) Box(if (mk.up) mk.x + 4 else mk.x - 50, base - 14, 46f, 14f) else Box(if (mk.up) mk.x + 4 else mk.x - 60, mk.top + 1, 56f, 14f) }
+      points.forEachIndexed { i, pt -> out += Box(pt.x - (if (i > 0) 16 else 26), pt.y - (if (i > 0) 19 else 22), if (i > 0) 32f else 52f, if (i > 0) 18f else 22f) }
+      if (wm2 != null) out += Box(7f, base - 14, 52f, 14f)
+      if (mm0 >= 0.05) out += Box(w1 - 50, base - band + 2, 44f, 14f)
+      out
+    }
+
+  val falls: List<List<Fall>> = if (look.skyAnimation) fallsOf(signs, base) else emptyList()
+  val flashes: List<Pair<Offset, Int>> = if (look.skyAnimation) signs.filter { it.s.bolt }.map { Offset(it.x + it.w / 2, it.y - 4) to it.seed } else emptyList()
+
+  companion object {
+    /** The plan of the hours in the sky style; null without the place (the clouds style then) or with too few hours. */
+    fun of(p: PointNow, now: Long, w: Float, look: HomeLook): SkyHoursPlan? {
+      val strip = HomeBoard.homeHours(p, now, w) ?: return null
+      val h0 = strip.slots[0].ts
+      val m = SkyModel.of(p, HomeBoard.skyHours(p, now), h0, h0 + strip.slots.size * 3600L) ?: return null
+      return SkyHoursPlan(p, now, strip, w, look, m)
+    }
+  }
+}
+
+/** The drawing of the hours over the falls: the ribbon, the headers, the signs, the times, the curve, the first case's figures, the wind. */
+internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: BoardPalette, accent: Color, moving: Boolean) {
+  val k = density
+  if (h.rib > 0) {
+    val cases = (0 until h.n).map { h.left(it) to h.width(it) }
+    rainRibbon(cases.take(1), h.first.under, h.first::xOf, h.base + 6, h.first.clipPath)
+    rainRibbon(cases.drop(1), h.rest.under, h.rest::xOf, h.base + 6, h.rest.clipPath)
+  }
+  scale(k, Offset.Zero) {
+    h.heads.forEachIndexed { i, c -> drawRoundRect(c, Offset(h.left(i) + 2, 0f), Size(h.width(i) - 4, h.hh - 3), CornerRadius(7f)) }
+  }
+  drawSigns(h.signs, moving)
+  scale(k, Offset.Zero) {
+    h.marks.filter { it.dot }.forEach {
+      drawCircle(SkyColours.gold, 3f, Offset(it.x, h.base))
+      drawCircle(SkyColours.halo, 3f, Offset(it.x, h.base), style = Stroke(1f))
+    }
+    h.newDay.forEachIndexed { i, d ->
+      if (d) drawLine(Color.White.copy(alpha = 0.35f), Offset(h.left(i), h.hh + 4), Offset(h.left(i), h.height - 4), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 3f)))
+    }
+    drawRoundRect(accent.copy(alpha = 0.8f), Offset(2.75f, 0.75f), Size(h.w1 - 5.5f, h.height - 1.5f), CornerRadius(10f), style = Stroke(1.5f))
+    // The curve of the temperatures, its colour along it.
+    val stops = h.points.mapIndexed { i, pt -> (pt.x / h.wa).coerceIn(0f, 1f) to pal.temperature(h.temps[i]) }.distinctBy { it.first }
+    val line = smoothPath(h.points)
+    drawPath(line, SkyColours.halo.copy(alpha = 0.55f), style = Stroke(7f, cap = StrokeCap.Round))
+    drawPath(line, if (stops.size > 1) androidx.compose.ui.graphics.Brush.horizontalGradient(*stops.toTypedArray(), startX = 0f, endX = h.wa) else androidx.compose.ui.graphics.SolidColor(pal.temperature(h.temps[0])), style = Stroke(3.2f, cap = StrokeCap.Round))
+  }
+  // The texts on the sky.
+  h.marks.forEach { mk -> if (mk.up) skyLabel(tm, mk.text, mk.x + 4, mk.top, 11f, mk.colour, align = -1) else skyLabel(tm, mk.text, mk.x - 4, mk.top, 11f, mk.colour, align = 1) }
+  h.points.forEachIndexed { i, pt -> skyLabel(tm, "${HomeBoard.fmt(h.temps[i], if (i == 0) 1 else 0)}°", pt.x, pt.y - (if (i > 0) 21 else 24), if (i > 0) 15f else 18f, pal.temperature(h.temps[i])) }
+  val levels = listOf("H", "M", "B")
+  h.covers.forEach { (lv, v) -> skyLabel(tm, "${levels[lv]} ${(v * 100).roundToInt()}$NB%", h.w1 - 6, h.hh + h.g.centre[lv] - 6, 11f, pal.t2, align = 1) }
+  h.wm2?.let { skyLabel(tm, "${it.roundToInt()}${NB}W/m²", 7f, h.base - 15, 11f, SkyColours.gold, align = -1) }
+  if (h.mm0 >= 0.05) skyLabel(tm, HomeBoard.mmText(h.mm0), h.w1 - 6, h.base - h.band + 1, 11f, pal.rainLight, align = 1)
+  h.list.forEachIndexed { i, x ->
+    val (text, colour) =
+      when {
+        i == 0 -> HomeBoard.hm(max(h.now, h.h0), h.p.utcOffsetS) to SkyColours.accent
+        h.newDay[i] -> HomeBoard.dayName(HomeBoard.localDay(x.ts, h.p.utcOffsetS)) to SkyColours.accent
+        else -> HomeBoard.hourOnly(x.ts, h.p.utcOffsetS) to SkyColours.text
+      }
+    skyLabel(tm, text, h.mid(i), 2f, 13f, colour, lineHeight = 1.17f)
+  }
+  drawSkyWind(tm, pal, h.look.skyWind, h.wind, h::left, h::width, h.yWind)
+}
+
+/** The days from tomorrow in the sky style: a case per day, its sky from midnight to midnight. */
+internal class SkyDaysPlan private constructor(val p: PointNow, val now: Long, val list: List<HomeBoard.DayColumn>, val w: Float, val look: HomeLook, val m: SkyModel, val start: Long) {
+  val g = SkyRows.DAYS
+  val n = list.size
+  val cw = w / max(2, minOf(n, HomeBoard.dayCols(w) - 1))
+  val wa = cw * n
+  val tight = cw < 50
+  val t1 = start + n * 86_400L
+  val hh = 26f
+  val yT = hh + g.signs[1] + 29
+  val hT = 26f
+  val band = SKY_SUN_DAYS
+  val rib = if (look.skyRain == SkyRain.Ribbon) SKY_RIBBON else 0f
+  val base = yT + hT + 18 + band
+  val yh = base + 3
+  val hs = yh - hh
+  val yRain = base + 6 + rib
+  val yWind = yRain + 19
+  val height = yWind + windHeight(look.skyWind)
+  private val pps = cw / 86_400.0
+
+  fun xOf(t: Long): Float = ((t - start) * pps).toFloat()
+
+  private val steps =
+    HomeBoard.rainAhead(p, now).map { x -> RainSpan(maxOf(x.at, now, start), x.at + x.s, x.mm / (x.s / 3600.0)) }.filter { it.to > it.from }
+  val shown = steps.filter { it.from < t1 }
+
+  val sky =
+    SkyPaintSpec(
+      m, start, pps, 0f, wa, hh, hs, g, base, band, height,
+      (0 until n).map { RoundRect(cw * it + 2, hh, cw * it + cw - 2, height, CornerRadius(10f)) },
+      steps,
+      if (look.skyRain == SkyRain.Columns) byThree(shown, start) else shown,
+      band - 6, 2f, look.skyRain, null, moonArcs(p.moonPasses),
+    )
+
+  /** Under the cloud, by the hour: the runs of hours with the same sign in their day. */
+  val signs: List<SignAt> =
+    run {
+      val codes = hourCodes(p, now)
+      val sy0 = hh + g.signs[0]
+      val sy1 = hh + g.signs[1]
+      val from = now - Math.floorMod(now, 3600L)
+      val out = ArrayList<SignAt>()
+      for (i in 0 until n) {
+        val a = max(start + i * 86_400L, from)
+        val b = start + (i + 1) * 86_400L
+        var runT = 0L
+        var runS: Sign? = null
+        fun flush(end: Long) {
+          val s = runS
+          if (s != null && s.shows) out += SignAt(s, xOf(runT) + 0.5f, sy0, xOf(end) - xOf(runT) - 1, sy1 - sy0, g.u, (runT / 3600).toInt(), yh - 16, 16f, 0)
+          runS = null
+        }
+        var t = a - Math.floorMod(a, 3600L)
+        while (t < b) {
+          val c = codes[t]
+          val s = if (c != null) signOf(c.code, c.mm) else Sign.NONE
+          if (runS == null || runS != s) {
+            flush(t)
+            runT = max(t, a)
+            runS = s
+          }
+          t += 3600
+        }
+        flush(b)
+      }
+      out
+    }
+
+  val heads: List<Color> = list.map { headGlass(it.share) }
+
+  /** The one curve of the days (or their high and low), and where the falling drops give way. */
+  val curve: DayCurve.Series? = CurveFrame.usable(DayCurve.prepare(p, list, now), 0, n)
+  private fun on(i: Int) = curve != null && i < curve.curveColumns && curve.extremes(i) != null
+  val lo: Double = floor(list.indices.minOf { if (on(it)) curve!!.extremes(it)!!.lo else list[it].tmin }) - 1
+  val hi: Double = ceil(list.indices.maxOf { if (on(it)) curve!!.extremes(it)!!.hi else list[it].tmax }) + 1
+
+  fun yOf(t: Double): Float = (yT + hT - (t - lo) / (hi - lo) * hT).toFloat()
+
+  val frame: CurveFrame? = curve?.let { CurveFrame(it, 0, n, cw, ::yOf, yT - 30, base) }
+
+  val wind: List<WindCase> = list.map { WindCase(it.windMax, it.gust, it.deg, day = true) }
+
+  val falls: List<List<Fall>> = if (look.skyAnimation) fallsOf(signs, base) else emptyList()
+  val flashes: List<Pair<Offset, Int>> = if (look.skyAnimation) signs.filter { it.s.bolt }.map { Offset(it.x + it.w / 2, it.y - 4) to it.seed } else emptyList()
+
+  companion object {
+    fun of(p: PointNow, now: Long, w: Float, look: HomeLook): SkyDaysPlan? {
+      val today = HomeBoard.localDay(now, p.utcOffsetS)
+      val list = HomeBoard.days(p, now, 15).filter { d -> HomeBoard.dayOf(d.date)?.let { it > today } == true }
+      if (list.size < 2) return null
+      val start = HomeBoard.dayOf(list[0].date)!! * 86_400 - p.utcOffsetS
+      val m = SkyModel.of(p, HomeBoard.skyHours(p, now), start, start + list.size * 86_400L) ?: return null
+      return SkyDaysPlan(p, now, list, w, look, m, start)
+    }
+  }
+}
+
+/** The temperatures of the days on the sky: the one curve with a halo (no veil, no nights), or their high and low; the dots filled. */
+private fun DrawScope.skyTemps(tm: TextMeasurer, h: SkyDaysPlan, pal: BoardPalette, boxes: MutableList<Box>?, lines: MutableList<Path>?) {
+  val k = density
+  val f = h.frame
+  val nc = f?.cols ?: 0
+  val mx = h.list.mapIndexed { i, d -> Offset(h.cw * (i + 0.5f), h.yOf(d.tmax)) }
+  val mn = h.list.mapIndexed { i, d -> Offset(h.cw * (i + 0.5f), h.yOf(d.tmin)) }
+  fun dot(o: Offset, c: Color) {
+    drawCircle(SkyColours.halo, 3.5f * k, Offset(o.x * k, o.y * k))
+    drawCircle(c, 3.5f * k, Offset(o.x * k, o.y * k), style = Stroke(2.3f * k))
+  }
+  val placed = f?.let { placeTurns(tm, it, h.wa, 16f, 14f, 27f) }.orEmpty()
+  scale(k, Offset.Zero) {
+    if (nc < h.n) {
+      val a = mx.drop(nc)
+      val b = mn.drop(nc)
+      if (a.size > 1) {
+        drawPath(
+          Path().apply { smoothInto(this, a, true); smoothInto(this, b.reversed(), false); close() },
+          androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(pal.temperature(h.list.drop(nc).map { it.tmax }.average()).copy(alpha = 0.2f), pal.temperature(h.list.drop(nc).map { it.tmin }.average()).copy(alpha = 0.16f)),
+            startY = (a + b).minOf { it.y },
+            endY = (a + b).maxOf { it.y },
+          ),
+        )
+        drawPath(smoothPath(a), tempBrush(pal, h.list.map { it.tmax }, h.wa), style = Stroke(if (f == null) 3.5f else 4f, cap = StrokeCap.Round))
+        drawPath(smoothPath(b), tempBrush(pal, h.list.map { it.tmin }, h.wa), style = Stroke(3f, cap = StrokeCap.Round))
+        lines?.add(smoothPath(a))
+        lines?.add(smoothPath(b))
+      }
+    }
+    if (f != null) {
+      val line = smoothPath(f.points)
+      lines?.add(line)
+      drawPath(line, SkyColours.halo.copy(alpha = 0.55f), style = Stroke(7f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+      val x0 = f.points.first().x
+      val x1 = f.points.last().x
+      val every = max(1, (f.hours.size + 47) / 48)
+      val stops = f.hours.indices.filter { it == 0 || it == f.hours.size - 1 || it % every == 0 }.map { ((f.points[it].x - x0) / max(1f, x1 - x0)) to pal.temperature(f.hours[it].c) }
+      drawPath(line, androidx.compose.ui.graphics.Brush.horizontalGradient(*stops.toTypedArray(), startX = x0, endX = x1), style = Stroke(3.5f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    }
+  }
+  h.list.forEachIndexed { i, d ->
+    if (i < nc) return@forEachIndexed
+    dot(mx[i], pal.temperature(d.tmax))
+    dot(mn[i], pal.temperature(d.tmin))
+    val big = if (f == null) 15f to 13f else 16f to 14f
+    val up = if (f == null) 23f else 27f
+    val down = if (f == null) 6f else 7f
+    skyLabel(tm, "${HomeBoard.fmt(d.tmax)}°", mx[i].x, mx[i].y - up, big.first, pal.temperature(d.tmax))
+    skyLabel(tm, "${HomeBoard.fmt(d.tmin)}°", mn[i].x, mn[i].y + down, big.second, pal.temperature(d.tmin), FontWeight.Medium)
+    if (f == null) {
+      boxes?.add(Box(mx[i].x - 15, mx[i].y - 21, 30f, 18f))
+      boxes?.add(Box(mn[i].x - 15, mn[i].y + 8, 30f, 16f))
+    } else {
+      boxes?.add(Box(mx[i].x - 16, mx[i].y - 26, 32f, 19f))
+      boxes?.add(Box(mn[i].x - 16, mn[i].y + 8, 32f, 17f))
+    }
+  }
+  placed.forEach { t ->
+    val c = pal.temperature(t.value)
+    dot(t.at, c)
+    val cx = t.box.x + t.box.w / 2
+    if (t.peak) skyLabel(tm, t.text, cx, t.box.y, 16f, c) else skyLabel(tm, t.text, cx, t.box.y, 14f, c, FontWeight.Medium)
+    boxes?.add(Box(t.box.x, t.box.y, t.box.w, t.box.h))
+  }
+}
+
+/** The lanes and the boxes the falling drops of the days give way to: those of [skyTemps], gathered without drawing. */
+internal class DaysClear(val lines: List<Path>, val boxes: List<Box>)
+
+/** The drawing of the days over the falls: the ribbon, the headers, the wind, the signs, the curve, the rain of each day. */
+internal fun DrawScope.drawSkyDaysTop(tm: TextMeasurer, h: SkyDaysPlan, pal: BoardPalette, moving: Boolean, clear: MutableList<Any>?) {
+  val k = density
+  if (h.rib > 0) rainRibbon((0 until h.n).map { h.cw * it to h.cw }, h.shown, h::xOf, h.base + 6, h.sky.clipPath)
+  scale(k, Offset.Zero) { h.heads.forEachIndexed { i, c -> drawRoundRect(c, Offset(h.cw * i + 2, 0f), Size(h.cw - 4, h.hh - 4), CornerRadius(8f)) } }
+  drawSkyWind(tm, pal, h.look.skyWind, h.wind, { h.cw * it }, { h.cw }, h.yWind)
+  drawSigns(h.signs, moving)
+  val boxes = ArrayList<Box>()
+  val lines = ArrayList<Path>()
+  skyTemps(tm, h, pal, boxes, lines)
+  clear?.let {
+    it.clear()
+    it += DaysClear(lines, boxes)
+  }
+  h.list.forEachIndexed { i, d ->
+    skyLabel(tm, if (h.tight) d.nameShort else d.name, h.cw * (i + 0.5f), 2f, 15f, SkyColours.text, lineHeight = 1.17f)
+    val mm = d.rainMm
+    if (mm != null) skyLabel(tm, HomeBoard.dayRainText(mm)!!, h.cw * (i + 0.5f), h.yRain, if (h.tight) 11f else 13f, if (mm >= 0.5) pal.rainLight else pal.t3, lineHeight = 1f)
+  }
+}
+
+// ----------------------------------------------------------------------------------------------------------- blocks
+
+/** Whether the phone asks for less motion (the animations turned off in its settings). */
+@Composable
+private fun lessMotion(): Boolean {
+  val context = LocalContext.current
+  return remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+}
+
+/** The seconds since the strip was shown, at each frame while [on]; 0 otherwise. */
+@Composable
+private fun skyClock(on: Boolean): () -> Float {
+  var t by remember { mutableFloatStateOf(0f) }
+  if (on) {
+    LaunchedEffect(Unit) {
+      val start = withFrameNanos { it }
+      while (true) withFrameNanos { t = (it - start) / 1e9f }
+    }
+  }
+  return { t }
+}
+
+/** The hours in the sky style, in three layers when the drops fall: the sky, the falling drops, the rest over them. */
+@Composable
+internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette) {
+  val tm = rememberTextMeasurer()
+  val moving = h.look.skyAnimation && !lessMotion() && (h.falls.any { it.isNotEmpty() } || h.flashes.isNotEmpty())
+  val clock = skyClock(moving)
+  val clips = remember(h) { listOf(h.first.clipPath, h.rest.clipPath) }
+  val lines = remember(h) { listOf(h.clearLine) }
+  val dark = BoardPalette.Dark
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    SectionHeader("${h.n}${NB}h · heure par heure", pal) {}
+    ScrollStripBox(w, h.height) {
+      Box(Modifier.width(h.wa.dp).height(h.height.dp)) {
+        Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) {
+          drawSkyUnder(h.first)
+          drawSkyUnder(h.rest)
+        }
+        if (moving) Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) { drawFalls(h.falls, clips, lines, h.clearBoxes, h.flashes, clock()) }
+        Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) {
+          drawSkyOver(h.first)
+          drawSkyOver(h.rest)
+          drawSkyHoursTop(tm, h, dark, pal.accent, moving)
+        }
+      }
+    }
+  }
+}
+
+/**
+ * The days in the sky style: the title (« max et min » from 352 dp where the one curve is not drawn) and the scale of the rain in
+ * the blues of the sky, [tighter] where the title leaves little room, then the strip.
+ */
+@Composable
+internal fun SkyDaysView(h: SkyDaysPlan, w: Float, pal: BoardPalette, tighter: Boolean) {
+  val tm = rememberTextMeasurer()
+  val moving = h.look.skyAnimation && !lessMotion() && (h.falls.any { it.isNotEmpty() } || h.flashes.isNotEmpty())
+  val clock = skyClock(moving)
+  val clear = remember(h) { ArrayList<Any>() }
+  val clips = remember(h) { listOf(h.sky.clipPath) }
+  val dark = BoardPalette.Dark
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    SectionHeader(if (w < 352 || h.curve != null) "${h.n}${NB}jours" else "${h.n}${NB}jours · max et min", pal) { RainScale(pal, tighter, SKY_RAIN.map { it.second }) }
+    ScrollStripBox(w, h.height) {
+      Box(Modifier.width(h.wa.dp).height(h.height.dp)) {
+        Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) { drawSkyUnder(h.sky) }
+        if (moving) {
+          Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) {
+            val c = clear.firstOrNull() as? DaysClear
+            drawFalls(h.falls, clips, c?.lines.orEmpty(), c?.boxes.orEmpty(), h.flashes, clock())
+          }
+        }
+        Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) {
+          drawSkyOver(h.sky)
+          drawSkyDaysTop(tm, h, dark, moving, clear)
+        }
+      }
+    }
+  }
+}

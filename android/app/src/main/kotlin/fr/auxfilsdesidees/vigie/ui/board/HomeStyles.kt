@@ -35,6 +35,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.StripStyle
 import fr.auxfilsdesidees.vigie.ui.curveTop
@@ -482,16 +483,27 @@ private fun DrawScope.pill(m: TextMeasurer, pal: BoardPalette, cx: Float, mid: F
 
 // ------------------------------------------------------------------------------------------------------------ blocks
 
-/** The hours of the Accueil in [style]: the title and its legend, then the strip, 6 hours in view on a phone. */
+/**
+ * The hours of the Accueil in [style]: the title and its legend, then the strip, 6 hours in view on a phone. The drawn sky takes
+ * its rain, its wind and its motion from [look]; without the place (no sky to draw), the clouds style.
+ */
 @Composable
-internal fun HoursBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle) {
+internal fun HoursBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT) {
+  if (style == StripStyle.Sky) {
+    val sky = remember(p, now, w, look) { SkyHoursPlan.of(p, now, w, look) }
+    if (sky != null) {
+      SkyHoursView(sky, w, pal)
+      return
+    }
+  }
   val strip = remember(p, now, w) { HomeBoard.homeHours(p, now, w) } ?: return
   val cw = w / strip.shown
   val measurer = rememberTextMeasurer()
   val title = "${strip.slots.size}${NBSP}h · heure par heure"
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     when (style) {
-      StripStyle.Clouds -> {
+      StripStyle.Clouds,
+      StripStyle.Sky -> {
         val plan = remember(strip, p, now) { AiryHourPlan(p, now, strip, cw) }
         SectionHeader(title, pal) { GlowLegend(pal) }
         ScrollStrip(w, plan.wa, plan.height) { drawAiryHours(measurer, plan, pal) }
@@ -520,29 +532,39 @@ private fun DropLegend(pal: BoardPalette) {
  * tighter, as the card measures it). « Classique »: the title alone, « max et min » from 352 px.
  */
 @Composable
-internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle) {
-  val days = remember(p, now) { HomeBoard.days(p, now, 14) }.takeIf { it.size >= 2 } ?: return
-  val cw = w / minOf(days.size, HomeBoard.dayCols(w))
+internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT) {
   val measurer = rememberTextMeasurer()
   val density = LocalDensity.current
+  // How the title and the scale of the rain share the line: 0 both in full, 1 the title short, 2 the scale tighter too.
+  fun level(n: Int, maxMin: Boolean): Int {
+    fun width(text: String, size: Float, weight: FontWeight, spacing: Float = 0f) =
+      measurer.measure(text, TextStyle(fontSize = with(density) { size.dp.toSp() }, fontWeight = weight, letterSpacing = spacing.em), softWrap = false).size.width / density.density
+    val scale = RADAR_COLOURS.size * 9f + (RADAR_COLOURS.size - 1) * 2f + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * 3f + width("mm/h", 10f, FontWeight.Normal) + 3
+    val full = width("$n jours · max et min".uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
+    val short = width("$n jours".uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
+    return when {
+      w >= 352 && maxMin && full + 10 + scale <= w -> 0
+      short + 10 + scale <= w -> 1
+      else -> 2
+    }
+  }
+  if (style == StripStyle.Sky) {
+    val sky = remember(p, now, w, look) { SkyDaysPlan.of(p, now, w, look) }
+    if (sky != null) {
+      val tighter = remember(w, sky.n, sky.curve == null) { level(sky.n, sky.curve == null) >= 2 }
+      SkyDaysView(sky, w, pal, tighter)
+      return
+    }
+  }
+  val days = remember(p, now) { HomeBoard.days(p, now, 14) }.takeIf { it.size >= 2 } ?: return
+  val cw = w / minOf(days.size, HomeBoard.dayCols(w))
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     when (style) {
-      StripStyle.Clouds -> {
+      StripStyle.Clouds,
+      StripStyle.Sky -> {
         val plan = remember(days, p, now, w) { AiryDayPlan(p, now, days, cw) }
         val maxMin = plan.curve == null
-        val level =
-          remember(w, days.size, maxMin) {
-            fun width(text: String, size: Float, weight: FontWeight, spacing: Float = 0f) =
-              measurer.measure(text, TextStyle(fontSize = with(density) { size.dp.toSp() }, fontWeight = weight, letterSpacing = spacing.em), softWrap = false).size.width / density.density
-            val scale = RADAR_COLOURS.size * 9f + (RADAR_COLOURS.size - 1) * 2f + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * 3f + width("mm/h", 10f, FontWeight.Normal) + 3
-            val full = width("${days.size} jours · max et min".uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
-            val short = width("${days.size} jours".uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
-            when {
-              w >= 352 && maxMin && full + 10 + scale <= w -> 0
-              short + 10 + scale <= w -> 1
-              else -> 2
-            }
-          }
+        val level = remember(w, days.size, maxMin) { level(days.size, maxMin) }
         SectionHeader(if (level > 0 || !maxMin) "${days.size}${NBSP}jours" else "${days.size}${NBSP}jours · max et min", pal) { RainScale(pal, level >= 2) }
         ScrollStrip(w, plan.wa, plan.height) { drawAiryDays(measurer, plan, pal) }
       }
