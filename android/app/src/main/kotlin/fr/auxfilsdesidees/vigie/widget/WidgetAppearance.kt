@@ -10,7 +10,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
-import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import kotlin.math.roundToInt
 
 /**
@@ -324,7 +324,7 @@ data class WidgetColors(
             border = Color.Transparent,
             chipBg = Color(0x6E0A1220),
             chipBorder = Color(0x2EFFFFFF),
-            accent = VigieColors.Accent,
+            accent = AppPalette.Sky.accent,
             useShadow = true,
           )
 
@@ -335,7 +335,7 @@ data class WidgetColors(
             border = Color.White.copy(alpha = if (a < 0.04f) 0f else maxOf(0.11f, a * 0.24f)),
             chipBg = Color.White.copy(alpha = if (useShadow) 0.16f else 0.10f),
             chipBorder = Color.White.copy(alpha = 0.14f),
-            accent = VigieColors.Accent,
+            accent = AppPalette.Sky.accent,
             useShadow = useShadow,
           )
 
@@ -350,12 +350,12 @@ data class WidgetColors(
 
         WidgetStyle.Sky ->
           darkTokens(
-            surfaceTop = VigieColors.SkyTop.copy(alpha = minOf(0.97f, a + 0.12f)),
-            surfaceBottom = VigieColors.SkyBottom.copy(alpha = a),
+            surfaceTop = AppPalette.Sky.skyTop.copy(alpha = minOf(0.97f, a + 0.12f)),
+            surfaceBottom = AppPalette.Sky.skyBottom.copy(alpha = a),
             border = Color.White.copy(alpha = if (a < 0.04f) 0f else maxOf(0.14f, a * 0.28f)),
             chipBg = Color(0xFF0A1220).copy(alpha = 0.28f),
             chipBorder = Color.White.copy(alpha = 0.18f),
-            accent = VigieColors.Accent,
+            accent = AppPalette.Sky.accent,
             useShadow = useShadow,
           )
 

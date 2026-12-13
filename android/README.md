@@ -247,6 +247,11 @@ The user chooses the places and their spots; two home screen widgets show one of
   (WorkManager).
 - Colours and words follow the visual charter shared by the Vigie tools (sky gradient, dark glass cards, one colour per
   meaning, a word always next to a colour).
+- « Couleurs de l'appli », under « Affichage de l'Accueil » in « Mes lieux et mes spots », chooses the theme of every page:
+  « Ciel Vigie » (the charter, by default), « Nuit » (the widgets' dark glass), « Clair » (the light theme of the Home
+  Assistant card) or Material You (the wallpaper's colours from Android 12, a water green before; light or dark as the
+  phone, or always one of them). Every page reads `VigieColors`, a state set by `VigieTheme`; the drawn sky keeps its own
+  colours, the widgets and the notifications keep « Ciel Vigie ».
 
 ## Build
 
@@ -429,8 +434,8 @@ caption on top and the status bar cut; the notifications drawn on the first one 
 | `ui/board/SeaBoardView.kt` | the Sea page drawn: the tabs of the beaches, the head, the tiles, the activities, the tide, the table |
 | `ui/board/NearbyBoard.kt` | what Plages and Pistes say: the fourth tab, the sea around, a beach's tiles, an area's line and sentence, the avalanche level at its heights (tested on the JVM) |
 | `ui/board/NearbyBoardView.kt` | Plages and Pistes drawn: the chips, « Autour », a beach, an area, its bulletin with the band of heights and the slopes |
-| `ui/board/BoardPalette.kt` | the card's dark colours: temperature ramp, rain and wind blues, the « Lueur » of a column |
+| `ui/board/BoardPalette.kt` | the card's dark and light colours: temperature ramp, rain and wind blues, the « Lueur » of a column |
 | `ui/board/BoardColumns.kt` | the hours and the days of the home page and their heights, drawn once for the app and the widgets |
 | `ui/board/FamilyIcons.kt` | the family's weather icons and the card's glyphs, drawn from their SVG (tested on the JVM) |
 | `ui/board/FamilyIconData.kt` | those SVG, written by `tools/family_icons.py` from the card; not edited by hand |
-| `ui/theme/` | the charter's « Ciel » colours and type scale |
+| `ui/theme/` | the four themes of « Couleurs de l'appli » (`AppPalette`, read through `VigieColors`) and the type scale |

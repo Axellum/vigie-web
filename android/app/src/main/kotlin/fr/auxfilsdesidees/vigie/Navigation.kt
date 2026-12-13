@@ -35,6 +35,7 @@ import fr.auxfilsdesidees.vigie.ui.HomeViewModel
 import fr.auxfilsdesidees.vigie.ui.Locator
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
 import fr.auxfilsdesidees.vigie.ui.SeaViewModel
+import fr.auxfilsdesidees.vigie.ui.AppColorsScreen
 import fr.auxfilsdesidees.vigie.ui.HomeLookScreen
 import fr.auxfilsdesidees.vigie.ui.SettingsScreen
 import fr.auxfilsdesidees.vigie.ui.VigieApp
@@ -256,9 +257,11 @@ fun MainNavigation(
               seaMap.openSavedRoute(saved, dir)
             },
             onHomeLook = { backStack.add(HomeLookPage) },
+            onAppColors = { backStack.add(AppColorsPage) },
           ) { backStack.removeLastOrNull() }
         }
         entry<HomeLookPage> { HomeLookScreen { backStack.removeLastOrNull() } }
+        entry<AppColorsPage> { AppColorsScreen { backStack.removeLastOrNull() } }
         entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
         entry<MapPage> { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } }
         entry<AlertsPage> { AlertsScreen(viewModel, nearby) { backStack.removeLastOrNull() } }

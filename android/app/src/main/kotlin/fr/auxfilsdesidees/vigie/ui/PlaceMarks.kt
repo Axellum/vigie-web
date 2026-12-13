@@ -172,8 +172,8 @@ internal fun NamingForm(
           focusedBorderColor = VigieColors.Accent,
           unfocusedBorderColor = VigieColors.Rule,
           cursorColor = VigieColors.Accent,
-          focusedContainerColor = Color.White.copy(alpha = 0.06f),
-          unfocusedContainerColor = Color.White.copy(alpha = 0.06f),
+          focusedContainerColor = VigieColors.Ink.copy(alpha = 0.06f),
+          unfocusedContainerColor = VigieColors.Ink.copy(alpha = 0.06f),
         ),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -199,7 +199,7 @@ internal fun NamingForm(
           Modifier.weight(1f)
             .heightIn(min = 44.dp)
             .clip(box)
-            .background(if (on) VigieColors.Accent else Color.White.copy(alpha = 0.06f), box)
+            .background(if (on) VigieColors.Accent else VigieColors.Ink.copy(alpha = 0.06f), box)
             .border(1.dp, if (on) VigieColors.Accent else VigieColors.Rule, box)
             .selectable(selected = on, role = Role.RadioButton) { onIcon(choice) }
             .padding(vertical = 10.dp),
@@ -286,7 +286,7 @@ internal fun PlacesMenuItems(app: AppState, shownKey: String?, onPick: (Int) -> 
       Row(
         Modifier.fillMaxWidth()
           .clip(shape)
-          .then(if (on) Modifier.background(Color.White.copy(alpha = 0.06f), shape).border(1.5.dp, VigieColors.Accent, shape) else Modifier)
+          .then(if (on) Modifier.background(VigieColors.Ink.copy(alpha = 0.06f), shape).border(1.5.dp, VigieColors.Accent, shape) else Modifier)
           .selectable(selected = on, role = Role.RadioButton) { onPick(i) }
           .heightIn(min = 56.dp)
           .padding(horizontal = 10.dp, vertical = 6.dp),

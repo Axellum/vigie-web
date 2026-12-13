@@ -132,7 +132,7 @@ private fun DayChip(text: String, selected: Boolean, onClick: () -> Unit) {
       style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
       modifier =
         Modifier.clip(RoundedCornerShape(50))
-          .background(if (selected) VigieColors.Accent.copy(alpha = 0.95f) else Color.White.copy(alpha = 0.12f))
+          .background(if (selected) VigieColors.Accent.copy(alpha = 0.95f) else VigieColors.Ink.copy(alpha = 0.12f))
           .clickable(onClick = onClick)
           .padding(horizontal = 16.dp, vertical = 8.dp),
     )
@@ -326,7 +326,7 @@ private fun DrawScope.drawFrise(
   hours.forEachIndexed { i, h ->
     if (i > 0 && Math.floorMod(h.timeUtc + offsetS, 86_400L) < 3600) {
       val x = gx + step * i
-      drawLine(Color.White.copy(alpha = 0.25f), Offset(x, y(30f)), Offset(x, gridBottom), k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * k, 4 * k)))
+      drawLine(VigieColors.Ink.copy(alpha = 0.25f), Offset(x, y(30f)), Offset(x, gridBottom), k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * k, 4 * k)))
       tags += Tag(x + 2 * k, Words.dayShort(Words.dayKey(h.timeUtc, offsetS)), true)
     }
   }
@@ -389,7 +389,7 @@ private fun DrawScope.drawFrise(
 
     // rain: pill bars on a square-root scale, the day's total; « sec » only when every hour is known and dry
     rowName(w.rain, y(166f))
-    drawRect(Color.White.copy(alpha = 0.1f), Offset(gx, y(179f)), Size(gw, 1.5f * k))
+    drawRect(VigieColors.Ink.copy(alpha = 0.1f), Offset(gx, y(179f)), Size(gw, 1.5f * k))
     val rains = hours.map { it.weather?.rainMm }
     val known = rains.filterNotNull()
     if (known.isNotEmpty()) {
@@ -629,7 +629,7 @@ private fun Readout(h: FriseHour, spot: SpotHours?, seaRows: Boolean, warnings: 
     }
     // without a followed spot, the tide and the activities of the reading are left out, as their rows of the frise
     if (seaRows) {
-      Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+      Box(Modifier.fillMaxWidth().height(1.dp).background(VigieColors.Ink.copy(alpha = 0.08f)))
       Row(Modifier.fillMaxWidth()) {
         Frise.ACTIVITIES.forEach { id ->
           val v = h.verdicts[id]

@@ -490,7 +490,7 @@ private fun CardHead(
         LocalOpenMap.current?.let { onMap ->
           Spacer(Modifier.width(6.dp))
           Box(
-            Modifier.size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onMap),
+            Modifier.size(30.dp).clip(CircleShape).background(VigieColors.Ink.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onMap),
             contentAlignment = Alignment.Center,
           ) {
             Icon(painterResource(R.drawable.ic_map), stringResource(R.string.map_open), tint = VigieColors.Text, modifier = Modifier.size(18.dp))
@@ -498,7 +498,7 @@ private fun CardHead(
         }
         Spacer(Modifier.width(6.dp))
         Box(
-          Modifier.size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onSettings),
+          Modifier.size(30.dp).clip(CircleShape).background(VigieColors.Ink.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onSettings),
           contentAlignment = Alignment.Center,
         ) {
           Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title), tint = VigieColors.Text, modifier = Modifier.size(18.dp))
@@ -653,7 +653,7 @@ private fun HomeTab(
       Row(
         Modifier.fillMaxWidth()
           .clip(RoundedCornerShape(14.dp))
-          .background(Color.White.copy(alpha = 0.06f))
+          .background(VigieColors.Ink.copy(alpha = 0.06f))
           .border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(14.dp))
           .clickable { openSavedRoute(saved, dir) }
           .padding(horizontal = 12.dp, vertical = 8.dp),

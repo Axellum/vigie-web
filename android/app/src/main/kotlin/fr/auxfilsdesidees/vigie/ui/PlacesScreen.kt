@@ -98,6 +98,7 @@ internal fun SettingsScreen(
   routeRepository: RouteRepository? = null,
   onOpenRoute: (SavedRoute, RouteDirection) -> Unit = { _, _ -> },
   onHomeLook: (() -> Unit)? = null,
+  onAppColors: (() -> Unit)? = null,
   onBack: () -> Unit,
 ) {
   val app by viewModel.app.collectAsStateWithLifecycle()
@@ -246,6 +247,7 @@ internal fun SettingsScreen(
       }
     }
     onHomeLook?.let { AccentAction(R.drawable.ic_tune, stringResource(R.string.look_open), it) }
+    onAppColors?.let { AccentAction(R.drawable.ic_palette, stringResource(R.string.colors_open), it) }
 
     if (canNotify) {
       NotificationsSection(bells, choices.belled.size, denied, viewModel::testBell)
@@ -460,8 +462,8 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
         focusedBorderColor = VigieColors.Accent,
         unfocusedBorderColor = VigieColors.Rule,
         cursorColor = VigieColors.Accent,
-        focusedContainerColor = Color.White.copy(alpha = 0.06f),
-        unfocusedContainerColor = Color.White.copy(alpha = 0.06f),
+        focusedContainerColor = VigieColors.Ink.copy(alpha = 0.06f),
+        unfocusedContainerColor = VigieColors.Ink.copy(alpha = 0.06f),
       ),
   )
   val current = search.query == text

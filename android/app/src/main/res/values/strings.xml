@@ -520,6 +520,25 @@
     <string name="look_blocks_hint">Un bloc retiré laisse sa place aux autres ; il en reste toujours un.</string>
     <string name="look_hint">Les mêmes réglages pour tous les lieux, gardés sur ce téléphone. Sans réglage, l\'Accueil est celui de la carte Home Assistant.</string>
 
+    <!-- « Couleurs de l'appli »: the theme of every page -->
+    <string name="colors_open">Couleurs de l\'appli</string>
+    <string name="colors_title">Couleurs de l\'appli</string>
+    <string name="colors_intro">Le thème de toutes les pages de l\'appli. Le ciel dessiné de l\'Accueil reste un ciel de nuit ou de jour, quel que soit le thème.</string>
+    <string name="colors_sky">Ciel Vigie</string>
+    <string name="colors_sky_tag">le ciel bleu, par défaut</string>
+    <string name="colors_night">Nuit</string>
+    <string name="colors_night_tag">sombre</string>
+    <string name="colors_light">Clair</string>
+    <string name="colors_light_tag">clair, en plein soleil</string>
+    <string name="colors_you">Material You</string>
+    <string name="colors_you_tag">couleurs du fond d\'écran</string>
+    <string name="colors_mode">Clair ou sombre (Material You)</string>
+    <string name="colors_mode_system">Comme le téléphone</string>
+    <string name="colors_mode_light">Clair</string>
+    <string name="colors_mode_dark">Sombre</string>
+    <string name="colors_you_old">Les couleurs du fond d\'écran viennent avec Android 12 ; avant, un vert d\'eau.</string>
+    <string name="colors_hint">Gardé sur ce téléphone. Les widgets gardent leur propre style, choisi quand on les pose.</string>
+
     <!-- Places kept from the map and their pictures (as the Home Assistant card's places) -->
     <string name="icon_pin">Repère</string>
     <string name="icon_home">Maison</string>

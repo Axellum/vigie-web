@@ -14,6 +14,9 @@ import kotlinx.serialization.Serializable
 /** « Affichage de l'Accueil », opened from « Mes lieux et mes spots ». */
 @Serializable data object HomeLookPage : NavKey
 
+/** « Couleurs de l'appli », opened from « Mes lieux et mes spots », under « Affichage de l'Accueil ». */
+@Serializable data object AppColorsPage : NavKey
+
 /** The official warnings of the place shown, in full (opened from the banner of the Accueil, or by a notification). */
 @Serializable data object WarningsPage : NavKey
 

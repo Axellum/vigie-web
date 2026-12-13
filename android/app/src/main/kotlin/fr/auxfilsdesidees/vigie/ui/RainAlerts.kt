@@ -80,7 +80,7 @@ sealed interface RainAsk {
   data class Of(val key: String) : RainAsk
 }
 
-internal val SheetColor = Color(0xFF14243A)
+internal val SheetColor get() = VigieColors.Sheet
 private val DROP = R.drawable.ic_umbrella
 
 /**
@@ -92,7 +92,7 @@ internal fun HeadBell(on: Int, onClick: () -> Unit) {
   val label = if (on > 0) "Mes alertes, $on allumée${if (on > 1) "s" else ""}" else "Mes alertes"
   Box(Modifier.size(30.dp)) {
     Box(
-      Modifier.matchParentSize().clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onClick).semantics {
+      Modifier.matchParentSize().clip(CircleShape).background(VigieColors.Ink.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onClick).semantics {
         contentDescription = label
       },
       contentAlignment = Alignment.Center,
@@ -160,7 +160,7 @@ internal fun AlertButton(label: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 internal fun Chip(label: String, chosen: Boolean, enabled: Boolean = true, soon: Boolean = false, onClick: () -> Unit = {}) {
   val shape = RoundedCornerShape(50)
-  val border = if (chosen) VigieColors.Accent else Color.White.copy(alpha = if (enabled) 0.28f else 0.14f)
+  val border = if (chosen) VigieColors.Accent else VigieColors.Ink.copy(alpha = if (enabled) 0.28f else 0.14f)
   Box(
     Modifier.heightIn(min = 40.dp).clip(shape).clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick),
     contentAlignment = Alignment.Center,
@@ -209,7 +209,7 @@ internal fun SummaryBox(text: String) {
     text,
     color = VigieColors.Text,
     style = MaterialTheme.typography.bodyMedium,
-    modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.05f), shape).border(1.dp, Color.White.copy(alpha = 0.18f), shape).padding(12.dp),
+    modifier = Modifier.fillMaxWidth().background(VigieColors.Ink.copy(alpha = 0.05f), shape).border(1.dp, VigieColors.Ink.copy(alpha = 0.18f), shape).padding(12.dp),
   )
 }
 
@@ -554,8 +554,8 @@ private fun AlertLine(f: FollowedPlace, rule: fr.auxfilsdesidees.vigie.notify.Ru
           checkedTrackColor = VigieColors.Accent,
           checkedBorderColor = VigieColors.Accent,
           uncheckedThumbColor = VigieColors.Text3,
-          uncheckedTrackColor = Color(0xFF46586C),
-          uncheckedBorderColor = Color(0xFF46586C),
+          uncheckedTrackColor = VigieColors.Track,
+          uncheckedBorderColor = VigieColors.Track,
         ),
     )
   }

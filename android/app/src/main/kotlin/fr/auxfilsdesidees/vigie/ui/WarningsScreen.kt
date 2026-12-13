@@ -156,7 +156,7 @@ internal fun WarningBanner(
           "+${view.more}",
           color = VigieColors.Text,
           style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-          modifier = Modifier.background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 2.dp),
+          modifier = Modifier.background(VigieColors.Ink.copy(alpha = 0.14f), RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 2.dp),
         )
       }
       Spacer(Modifier.width(6.dp))
@@ -306,7 +306,7 @@ private fun WarningCard(w: Vigilance, nowUtc: Long, offsetS: Int, expired: Boole
               stringResource(R.string.vigil_expired_tag),
               color = VigieColors.Text2,
               style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-              modifier = Modifier.background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+              modifier = Modifier.background(VigieColors.Ink.copy(alpha = 0.12f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
             )
           }
         }

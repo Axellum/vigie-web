@@ -70,6 +70,7 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
  * The home page of the Home Assistant card, drawn natively (its `pageHome`): now, beside it the gauges of the wind, the
@@ -84,7 +85,7 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null) {
-  val pal = BoardPalette.Dark
+  val pal = BoardPalette.current
   val kept by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
   val l = look ?: kept
   BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -126,7 +127,7 @@ internal fun toneColour(pal: BoardPalette, key: String): Color =
  */
 @Composable
 internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
-  val pal = BoardPalette.Dark
+  val pal = BoardPalette.current
   val now by
     produceState(System.currentTimeMillis() / 1000) {
       while (true) {
@@ -376,7 +377,7 @@ private fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalett
   val sh = h - 8
   val shape = RoundedCornerShape(14.dp)
   Row(
-    Modifier.fillMaxWidth().height(h.dp).background(Color.White.copy(alpha = 0.04f), shape).border(1.dp, pal.rule, shape).padding(horizontal = 8.dp, vertical = 4.dp),
+    Modifier.fillMaxWidth().height(h.dp).background(VigieColors.Ink.copy(alpha = 0.04f), shape).border(1.dp, pal.rule, shape).padding(horizontal = 8.dp, vertical = 4.dp),
     horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     Canvas(Modifier.width(gw.dp).fillMaxHeight()) { skyCourse(measurer, p, now, day, yesterday, gw, sh, pal) }

@@ -35,7 +35,7 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 // of the aurora yet: the notification opens « Mes alertes ». The server decides (`auroraAlerts.ts` of the site).
 
 /** The colour of the line of « Mes alertes »: the green of an aurora. */
-private val AURORA_TINT = VigieColors.Good
+private val AURORA_TINT get() = VigieColors.Good
 
 /**
  * The questions of the sheet I for the place [place]: the levels, the box of the night, the summary, the button and, when the

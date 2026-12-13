@@ -156,8 +156,8 @@ private fun SwitchRow(@StringRes label: Int, on: Boolean, enabled: Boolean, onCh
           checkedTrackColor = VigieColors.Accent,
           checkedBorderColor = VigieColors.Accent,
           uncheckedThumbColor = VigieColors.Text3,
-          uncheckedTrackColor = Color(0xFF46586C),
-          uncheckedBorderColor = Color(0xFF46586C),
+          uncheckedTrackColor = VigieColors.Track,
+          uncheckedBorderColor = VigieColors.Track,
           disabledCheckedThumbColor = VigieColors.OnPill,
           disabledCheckedTrackColor = VigieColors.Accent.copy(alpha = 0.6f),
           disabledCheckedBorderColor = VigieColors.Accent.copy(alpha = 0.6f),
@@ -185,7 +185,7 @@ private fun <T> OptionGroup(@StringRes title: Int, options: List<T>, chosen: T, 
         Canvas(Modifier.padding(start = 2.dp).size(18.dp)) {
           val r = size.height / 2
           val c = Offset(r, r)
-          drawCircle(if (on) VigieColors.Accent else Color(0xFF8193A6), r - 1.dp.toPx(), c, style = Stroke(2.dp.toPx()))
+          drawCircle(if (on) VigieColors.Accent else VigieColors.Text3, r - 1.dp.toPx(), c, style = Stroke(2.dp.toPx()))
           if (on) drawCircle(VigieColors.Accent, r - 5.dp.toPx(), c)
         }
         Text(stringResource(label(o)), color = if (on) VigieColors.Accent else VigieColors.Text, style = MaterialTheme.typography.bodyLarge)
@@ -205,8 +205,8 @@ private fun StyleChoice(@StringRes title: Int, chosen: StripStyle, onChoose: (St
       Column(
         Modifier.weight(1f)
           .clip(shape)
-          .background(if (on) VigieColors.Accent.copy(alpha = 0.12f) else Color(0x1FFFFFFF), shape)
-          .border(1.5.dp, if (on) VigieColors.Accent else Color(0x29FFFFFF), shape)
+          .background(if (on) VigieColors.Accent.copy(alpha = 0.12f) else VigieColors.Ink.copy(alpha = 0.12f), shape)
+          .border(1.5.dp, if (on) VigieColors.Accent else VigieColors.Ink.copy(alpha = 0.16f), shape)
           .selectable(selected = on, role = Role.RadioButton) { onChoose(s) }
           .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -231,7 +231,7 @@ private fun DrawScope.vignette(s: StripStyle) {
     when (s) {
       StripStyle.Clouds -> {
         drawRoundRect(Color(0x33A9B6C4), Offset(x, 0f), Size(w, h), CornerRadius(5 * k))
-        for (r in 0 until 3) drawRoundRect(Color.White.copy(alpha = 0.25f + 0.2f * ((i + r) % 3)), Offset(x + 4 * k, (4 + r * 4) * k), Size(w - 8 * k, 2.5f * k), CornerRadius(1.25f * k))
+        for (r in 0 until 3) drawRoundRect(VigieColors.Ink.copy(alpha = 0.25f + 0.2f * ((i + r) % 3)), Offset(x + 4 * k, (4 + r * 4) * k), Size(w - 8 * k, 2.5f * k), CornerRadius(1.25f * k))
       }
       StripStyle.Sky -> {
         drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF46566E), Color(0xFF5FA0E0)), startY = 0f, endY = h * 0.8f), Offset(x, 0f), Size(w, h * 0.8f), CornerRadius(5 * k))
@@ -240,10 +240,10 @@ private fun DrawScope.vignette(s: StripStyle) {
         drawArc(Color(0xFFFFC94A).copy(alpha = 0.6f), 180f, 180f, true, Offset(x + 4 * k, h * 0.8f - 9 * k), Size(w - 8 * k, 18 * k))
       }
       StripStyle.Classic -> {
-        drawRoundRect(Color(0x1AF4F7FA), Offset(x, 0f), Size(w, h), CornerRadius(5 * k))
+        drawRoundRect(VigieColors.Ink.copy(alpha = 0.10f), Offset(x, 0f), Size(w, h), CornerRadius(5 * k))
         drawCircle(Color(0xFFFFC83D), 4 * k, Offset(x + w / 2, 9 * k))
         drawRoundRect(Color(0xFF7BE495), Offset(x + w / 2 - 5 * k, 18 * k), Size(10 * k, 4 * k), CornerRadius(2 * k))
-        drawRoundRect(Color(0x99CBD5DF), Offset(x + w / 2 - 6 * k, 26 * k), Size(12 * k, 3 * k), CornerRadius(1.5f * k))
+        drawRoundRect(VigieColors.Text2.copy(alpha = 0.6f), Offset(x + w / 2 - 6 * k, 26 * k), Size(12 * k, 3 * k), CornerRadius(1.5f * k))
       }
     }
   }

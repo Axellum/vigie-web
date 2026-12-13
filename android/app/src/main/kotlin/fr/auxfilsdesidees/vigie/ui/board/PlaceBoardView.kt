@@ -68,6 +68,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /*
  * The « Lieu » tab in the card of the head (sketch A chosen by the author on 01/12/2026): a chip per view that has something to
@@ -117,9 +118,10 @@ private fun BoardPalette.placeTone(t: String?): Color =
     else -> t3
   }
 
-private val SKY_CLEAR = Color(0xFFF2C14E)
-private val SKY_BETWEEN = Color(0xFF6F8796)
-private val SKY_CLOUDY = Color(0xFF3C4D58)
+// The sky of a place by its clouds, in the card's colours of the theme (its `cielDegage`, `cielEntre`, `cielCouvert`).
+private val SKY_CLEAR get() = Color(if (VigieColors.light) 0xFFE9B949 else 0xFFF2C14E)
+private val SKY_BETWEEN get() = Color(if (VigieColors.light) 0xFFA7B6C0 else 0xFF6F8796)
+private val SKY_CLOUDY get() = Color(if (VigieColors.light) 0xFF5B6B76 else 0xFF3C4D58)
 
 /** The colour of a level of Madininair (the lowest a paler green). */
 private fun BoardPalette.sargColour(level: Int): Color = if (level == 1) green.copy(alpha = 0.55f) else placeTone(PlaceBoard.sargTone(level))
@@ -144,7 +146,7 @@ fun PlaceBoardView(
   onChoose: (String) -> Unit,
   onLink: (String) -> Unit,
 ) {
-  val pal = BoardPalette.Dark
+  val pal = BoardPalette.current
   val views = PlaceBoard.views(normals, water, risks, sargassum, eclipse, now)
   if (views.isEmpty()) {
     if (status != null) Text(status, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
