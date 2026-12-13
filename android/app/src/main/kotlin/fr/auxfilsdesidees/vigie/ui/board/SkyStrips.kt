@@ -89,14 +89,77 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
   val rest =
     SkyPaintSpec(m, h0 + 3600, cw / 3600.0, w1, wa - w1, hh, hs, g, base, band, height, (1 until n).map { rr(left(it) + 2, hh, width(it) - 4, height - hh, 9f) }, steps, steps, band - 6, 1f, look.skyRain, now, moon)
 
-  /** The sign of each hour, in its case; the first case's drops fall in its own sky. */
+  /** A segment of the bar of the slices at the foot of the sky: from [a] to [b], [r] its rain in mm/h (0 dry). */
+  class BarPiece(val a: Float, val b: Float, val r: Double)
+
+  /** Under each case but the first (which says its own rain), the amount of its slices: its middle, its mm. */
+  val amounts = ArrayList<Pair<Float, Double>>()
+  val bar = ArrayList<BarPiece>()
+
+  /**
+   * The sign of each hour, in its case; the first case's drops fall in its own sky. The rain is drawn slice by slice at the
+   * finest step the answer gives (the card's `hoursSky`, sketch B of 2026-12-13: [HomeBoard.rainSlices]): the drops of each wet
+   * slice over its own minutes, drizzle where AROME-PI or the hour's code says drizzle, flakes where AROME-PI says snow, a slice
+   * too narrow for its drops widened to them. A case wholly in the hours keeps the sign of its code, and any case its fog and
+   * its bolt.
+   */
   val signs: List<SignAt> =
-    hourCodes(p, now).let { codes ->
-      list.mapIndexedNotNull { i, x ->
-        val c = codes[x.ts] ?: return@mapIndexedNotNull null
-        val s = signOf(c.code, c.mm)
-        if (!s.shows) null else SignAt(s, left(i) + 4, hh + g.signs[0], width(i) - 8, g.signs[1] - g.signs[0], g.u, (x.ts / 3600).toInt(), base - 13, 16f, if (i == 0) 0 else 1)
+    run {
+      val codes = hourCodes(p, now)
+      val all = HomeBoard.rainSlices(p, now)
+      val out = ArrayList<SignAt>()
+      list.forEachIndexed { i, x ->
+        val k = codes[x.ts]
+        val sg = k?.let { signOf(it.code, it.mm) }
+        val seed = (x.ts / 3600).toInt()
+        val t2 = x.ts + 3600
+        val lo = left(i) + 4
+        val hi = left(i) + width(i) - 4
+        fun at(s: Sign, x0: Float, w: Float, n: Int = 0) = SignAt(s, x0, hh + g.signs[0], w, g.signs[1] - g.signs[0], g.u, seed + n, base - 13, 16f, if (i == 0) 0 else 1)
+        val mine = all.filter { it.to > x.ts && it.from < t2 }
+        if (i > 0) {
+          val mm = mine.sumOf { it.r * (minOf(it.to, t2) - maxOf(it.from, x.ts)) / 3600 }
+          if (mm >= 0.05) amounts += mid(i) to mm
+        }
+        val c0 = left(i) + 2
+        val c1 = left(i) + width(i) - 2
+        for (q in mine) bar += BarPiece(xAt(maxOf(q.from, x.ts)).coerceIn(c0, c1), xAt(minOf(q.to, t2)).coerceIn(c0, c1), q.r)
+        if (mine.any { it.to - it.from < 3600 } && (sg == null || sg.p == "" || sg.p == "rain" || sg.p == "drizzle")) {
+          if (sg != null && (sg.fog || sg.bolt)) out += at(sg.copy(p = "", n = 0), lo, hi - lo)
+          var run: Triple<Sign, Float, Float>? = null
+          var n = 0
+          fun flush() {
+            val r = run ?: return
+            val s = r.first
+            val need = if (s.k == 0) 5f else if (s.k in 1 until DROP_SIZE.size) 2 * (DROP_SIZE[s.k] * g.u + 1) + 1 else 0f
+            var a = r.second
+            var b = r.third
+            if (b - a < need) {
+              a = ((a + b) / 2 - need / 2).coerceIn(lo, max(lo, hi - need))
+              b = a + need
+            }
+            out += at(s, a, b - a, ++n)
+            run = null
+          }
+          for (q in mine) {
+            val code = if (q.kind in HomeBoard.SNOWY) 71 else if (q.kind == "drizzle" || (q.kind == null && sg?.p == "drizzle")) 53 else 61
+            val a = xAt(maxOf(q.from, x.ts)).coerceIn(lo, hi)
+            val b = xAt(minOf(q.to, t2)).coerceIn(lo, hi)
+            val wet = if (q.r > 0) signOf(code, q.r) else null
+            val cur = run
+            if (cur != null && wet != null && cur.first == wet && abs(cur.third - a) < 0.5f) {
+              run = Triple(cur.first, cur.second, b)
+              continue
+            }
+            flush()
+            if (wet != null && b > a) run = Triple(wet, a, b)
+          }
+          flush()
+          return@forEachIndexed
+        }
+        if (sg != null && sg.shows) out += at(sg, lo, hi - lo)
       }
+      out
     }
 
   /** The headers, coloured by the sunshine of their hour; the first says the time of now, the first hour of a day its name. */
@@ -114,31 +177,17 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
       t.mapIndexed { i, v -> Offset(mid(i), (yT + hT - (v - low) / amp * hT).toFloat()) }
     }
 
-  /** The sunrise and the sunset, then the moonrise and the moonset (a line higher near a time of the sun): their x, text, colour, top. */
-  class Mark(val x: Float, val up: Boolean, val text: String, val colour: Color, val top: Float, val dot: Boolean)
+  /**
+   * The sunrise and the sunset: a point on the line of the sun, without their time (the owner, 2026-12-13: fewer figures on the
+   * sky; the moon's arc says its rise and set).
+   */
+  val sunDots: List<Float> =
+    m.days.flatMap { d -> listOfNotNull(d.rise, d.set) }.filter { it > max(now, h0) && it < t1 }.map { xAt(it) }
 
-  val marks: List<Mark> =
-    run {
-      val out = ArrayList<Mark>()
-      val from = max(now, h0)
-      val sunX = ArrayList<Float>()
-      for (d in m.days) for ((e, up) in listOf(d.rise to true, d.set to false)) {
-        if (e == null || e <= from || e >= t1) continue
-        val x = xAt(e)
-        sunX += x
-        out += Mark(x, up, "${if (up) "↑" else "↓"}\u200A${HomeBoard.hm(e, p.utcOffsetS)}", SkyColours.gold, base - 15, true)
-      }
-      for (a in moon) for ((e, up) in listOf(a.rise to true, a.set to false)) {
-        if (e <= from || e >= t1) continue
-        val x = xAt(e)
-        val near = sunX.any { abs(it - x) < 70 }
-        out += Mark(x, up, "☾${if (up) "↑" else "↓"}\u200A${HomeBoard.hm(e + 30, p.utcOffsetS)}", SkyColours.moonLit, base - 15 - (if (near) 13 else 0), false)
-      }
-      out
-    }
-
-  /** The first case: the cover of each layer, the light of the hour, the rain to come in it. */
-  val covers: List<Pair<Int, Double>> = HomeBoard.skyHours(p, now)[h0]?.let { k -> listOf(k.high, k.mid, k.low).mapIndexedNotNull { i, v -> v?.takeIf { it >= 0.05 }?.let { i to it } } }.orEmpty()
+  /**
+   * The first case: the light of the hour, the rain to come in it (the cover of each layer is no longer written beside its cloud,
+   * the owner on 2026-12-13: the cloud itself says it).
+   */
   val wm2: Double? = HomeBoard.skyHours(p, now)[h0]?.sw?.takeIf { it >= 1 }
   val mm0: Double = slots.filter { it.to > now }.sumOf { it.r * (it.to - it.from) / 3600 }
 
@@ -155,7 +204,7 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
   val clearBoxes: List<Box> =
     run {
       val out = ArrayList<Box>()
-      marks.forEach { mk -> out += if (mk.dot) Box(if (mk.up) mk.x + 4 else mk.x - 50, base - 14, 46f, 14f) else Box(if (mk.up) mk.x + 4 else mk.x - 60, mk.top + 1, 56f, 14f) }
+      amounts.forEach { (x, _) -> out += Box(x - 20, base - 14, 40f, 14f) }
       points.forEachIndexed { i, pt -> out += Box(pt.x - (if (i > 0) 16 else 26), pt.y - (if (i > 0) 19 else 22), if (i > 0) 32f else 52f, if (i > 0) 18f else 22f) }
       if (wm2 != null) out += Box(7f, base - 14, 52f, 14f)
       if (mm0 >= 0.05) out += Box(w1 - 50, base - band + 2, 44f, 14f)
@@ -189,9 +238,9 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
   }
   drawSigns(h.signs, moving)
   scale(k, Offset.Zero) {
-    h.marks.filter { it.dot }.forEach {
-      drawCircle(SkyColours.gold, 3f, Offset(it.x, h.base))
-      drawCircle(SkyColours.halo, 3f, Offset(it.x, h.base), style = Stroke(1f))
+    h.sunDots.forEach {
+      drawCircle(SkyColours.gold, 3f, Offset(it, h.base))
+      drawCircle(SkyColours.halo, 3f, Offset(it, h.base), style = Stroke(1f))
     }
     h.newDay.forEachIndexed { i, d ->
       if (d) drawLine(Color.White.copy(alpha = 0.35f), Offset(h.left(i), h.hh + 4), Offset(h.left(i), h.height - 4), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 3f)))
@@ -204,12 +253,17 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
     drawPath(line, if (stops.size > 1) androidx.compose.ui.graphics.Brush.horizontalGradient(*stops.toTypedArray(), startX = 0f, endX = h.wa) else androidx.compose.ui.graphics.SolidColor(pal.temperature(h.temps[0])), style = Stroke(3.2f, cap = StrokeCap.Round))
   }
   // The texts on the sky.
-  h.marks.forEach { mk -> if (mk.up) skyLabel(tm, mk.text, mk.x + 4, mk.top, 11f, mk.colour, align = -1) else skyLabel(tm, mk.text, mk.x - 4, mk.top, 11f, mk.colour, align = 1) }
   h.points.forEachIndexed { i, pt -> skyLabel(tm, "${HomeBoard.fmt(h.temps[i], if (i == 0) 1 else 0)}°", pt.x, pt.y - (if (i > 0) 21 else 24), if (i > 0) 15f else 18f, pal.temperature(h.temps[i])) }
-  val levels = listOf("H", "M", "B")
-  h.covers.forEach { (lv, v) -> skyLabel(tm, "${levels[lv]} ${(v * 100).roundToInt()}$NB%", h.w1 - 6, h.hh + h.g.centre[lv] - 6, 11f, pal.t2, align = 1) }
   h.wm2?.let { skyLabel(tm, "${it.roundToInt()}${NB}W/m²", 7f, h.base - 15, 11f, SkyColours.gold, align = -1) }
   if (h.mm0 >= 0.05) skyLabel(tm, HomeBoard.mmText(h.mm0), h.w1 - 6, h.base - h.band + 1, 11f, pal.rainLight, align = 1)
+  h.amounts.forEach { (x, mm) -> skyLabel(tm, HomeBoard.mmText(mm), x, h.base - 15, 11f, pal.rainLight) }
+  // At the foot of the sky, a bar of the slices in the colours of the rain (dry: a faint white).
+  scale(k, Offset.Zero) {
+    h.bar.filter { it.b - it.a > 1.5f }.forEach { q ->
+      val c = if (q.r > 0) skyRainColour(max(q.r, 0.1)).copy(alpha = 0.95f) else Color.White.copy(alpha = 0.12f)
+      drawRoundRect(c, Offset(q.a + 0.5f, h.base + 1), Size(q.b - q.a - 1, 3f), CornerRadius(1f))
+    }
+  }
   h.list.forEachIndexed { i, x ->
     val (text, colour) =
       when {
@@ -332,7 +386,7 @@ private fun DrawScope.skyTemps(tm: TextMeasurer, h: SkyDaysPlan, pal: BoardPalet
     drawCircle(SkyColours.halo, 3.5f * k, Offset(o.x * k, o.y * k))
     drawCircle(c, 3.5f * k, Offset(o.x * k, o.y * k), style = Stroke(2.3f * k))
   }
-  val placed = f?.let { placeTurns(tm, it, h.wa, 16f, 14f, 27f) }.orEmpty()
+  val placed = f?.let { placeDaily(tm, it, 16f, 14f, 27f) }.orEmpty()
   scale(k, Offset.Zero) {
     if (nc < h.n) {
       val a = mx.drop(nc)

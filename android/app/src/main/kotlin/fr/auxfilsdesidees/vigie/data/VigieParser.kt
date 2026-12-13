@@ -77,6 +77,9 @@ object VigieParser {
           horizonMinutes = nowcast["horizon_minutes"].int()?.takeIf { it > 0 } ?: 60,
           wetNow = nowcast["wet_now"].bool(),
           radarMmH = nowcast["radar_mm_h"].dbl()?.takeIf { it.isFinite() && it >= 0 },
+          wetNowSource = nowcast["wet_now_source"].str(),
+          radarUtc = nowcast["radar_utc"].long(),
+          radarNearMmH = nowcast["radar_near_mm_h"].dbl()?.takeIf { it.isFinite() && it >= 0 },
         )
     val coordinates = root["coordinates"].objOrNull()
     val pressureHistory =

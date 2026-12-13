@@ -29,7 +29,7 @@ class RainHourTest {
     fun radar(steps: String, wet: Boolean, mmH: Double) =
       VigieParser.point(
         "{\"server_utc\": $server, \"current\": {\"temp_c\": 9.0}, \"daily\": [], \"rain_nowcast\": {\"interval_minutes\": 15, " +
-          "\"mm_per_step\": $steps, \"wet_now\": $wet, \"wet_now_source\": \"radar\", \"radar_mm_h\": $mmH}}"
+          "\"mm_per_step\": $steps, \"wet_now\": $wet, \"wet_now_source\": \"radar\", \"radar_utc\": $server, \"radar_mm_h\": $mmH}}"
       )
     val wet = RainHour.view(radar("[0.0, 0.0, 0.0, 0.0]", true, 2.4), server + 60)
     assertEquals(RainHour.Status.Now, wet.status)

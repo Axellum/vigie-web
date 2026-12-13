@@ -267,8 +267,11 @@ object HomeBoard {
     val minutes = if (rates != null) 5 else rn.stepMinutes
     val start = rn.startUtc
     val series = rates ?: rn.mmPerStep.map { it * 60 / minutes }
+    // The step of now is the radar's when it was read (the card's `measuredNow`).
+    val measured = rn.measuredNow(now)
     return series.mapIndexed { i, r -> Bar(r, minutes, start != null, (start ?: now) + i * minutes * 60L) }
       .filter { !it.known || it.at + it.minutes * 60 > now }
+      .map { b -> if (measured != null && b.known && b.at <= now) b.copy(r = if (measured) maxOf(b.r, rn.radarRate) else 0.0) else b }
   }
 
   /**
@@ -283,33 +286,34 @@ object HomeBoard {
 
   /**
    * Minutes to the first rain of the hour: 0 when it rains now, −1 for none in the hour, null without a nowcast. Whether it
-   * rains now is the radar's where the API measures it (`wet_now`, vigie-api ADR 0082); the rain to come is the first step
-   * that starts after now.
+   * rains now is the radar's where the API measured it lately (`wet_now`, vigie-api ADR 0082; [RainNowcast.measuredNow]); the
+   * rain to come is the first step that starts after now.
    */
   fun nowcastFirst(p: PointNow, now: Long): Int? {
     val rn = p.rainSoon ?: return null
     val rates = rn.rate5mMmH?.takeIf { it.isNotEmpty() }
     val series = rates ?: rn.mmPerStep
     if (series.isEmpty()) return null
-    if (rn.wetNow == true) return 0
+    val measured = rn.measuredNow(now)
+    if (measured == true) return 0
     val minutes = if (rates != null) 5 else rn.stepMinutes
     val start = rn.startUtc
     for (i in series.indices) {
       if (!(series[i] > 0)) continue
       if (start == null) {
-        if (i == 0 && rn.wetNow == false) continue
+        if (i == 0 && measured == false) continue
         return i * minutes
       }
       val from = start + i * minutes * 60L
       if (from + minutes * 60 <= now) continue
       // The radar measures it dry now: the step under way is not rain yet.
-      if (from <= now && rn.wetNow == false) continue
+      if (from <= now && measured == false) continue
       return maxOf(0, ceil((from - now) / 60.0).toInt())
     }
     return -1
   }
 
-  private val SNOWY = setOf("snow", "wet_snow", "snow_pellets")
+  internal val SNOWY = setOf("snow", "wet_snow", "snow_pellets")
 
   /** The kind of precipitation of a WMO code, in the words of AROME-PI. */
   fun wmoPrecip(code: Int?): String =
@@ -347,6 +351,34 @@ object HomeBoard {
     val m = (st?.intervalMinutes ?: 15) * 60L
     for (s in st?.steps.orEmpty()) if (s.precipitation != null) push(s.timeUtc, s.timeUtc + m, s.precipitation != "none", s.rainMm?.let { it * 3600 / m }, s.precipitation.takeIf { it != "none" })
     for (h in currentHours(p, now)) if (h.rainMm != null) push(h.timeUtc, h.timeUtc + 3600, h.rainMm >= 0.1, h.rainMm, wmoPrecip(h.weatherCode))
+    return out
+  }
+
+  /** A slice of the rain to come at the finest step the answer gives: [r] in mm/h (0 dry), [kind] in the words of AROME-PI. */
+  data class Slice(val from: Long, val to: Long, val r: Double, val kind: String? = null)
+
+  /**
+   * The card's `rainSlices`, for the drops of the cases of the drawn sky: the nowcast by 5 minutes (the step of now as the radar
+   * measured it), then AROME-PI's quarter hours (about 5 hours; wet without an amount: 0,1 mm/h), then the hours of
+   * `rain_hourly`; each source from where the one before ends.
+   */
+  fun rainSlices(p: PointNow, now: Long): List<Slice> {
+    val out = ArrayList<Slice>()
+    var end = now
+    fun push(from: Long, to: Long, r: Double, kind: String?) {
+      if (to <= end || !r.isFinite()) return
+      out += Slice(maxOf(from, end), to, maxOf(0.0, r), kind)
+      end = to
+    }
+    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r, null)
+    val st = p.shortTerm
+    val m = (st?.intervalMinutes ?: 15) * 60L
+    for (s in st?.steps.orEmpty()) {
+      val kind = s.precipitation ?: continue
+      val wet = kind != "none"
+      push(s.timeUtc, s.timeUtc + m, s.rainMm?.let { it * 3600 / m } ?: if (wet) 0.1 else 0.0, kind.takeIf { wet })
+    }
+    for (h in rainAhead(p, now)) push(h.at, h.at + h.s, h.mm * 3600 / h.s, null)
     return out
   }
 
@@ -407,7 +439,7 @@ object HomeBoard {
         (if (a == b) a else "$a, puis $b") + if (sh != null && sh.mm >= 0.05) " · ${mmText(sh.mm)}" else ""
       } else if (first == 0) {
         // Measured by the radar, not yet in the late steps: its rate, when it gives one.
-        p.rainSoon?.radarMmH?.takeIf { it > 0 }?.let { intensity(it) }.orEmpty()
+        p.rainSoon?.let { intensity(it.radarRate) }.orEmpty()
       } else {
         val sh = nextShower(p, now, hourEnd)
         if (sh != null) {

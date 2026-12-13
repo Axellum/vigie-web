@@ -356,7 +356,28 @@ data class RainNowcast(
   val wetNow: Boolean? = null,
   /** The rate the radar measures at the point, in mm/h (null without a fresh radar image). */
   val radarMmH: Double? = null,
+  /** Where [wetNow] comes from: `radar`, or `forecast` when the radar was not read. */
+  val wetNowSource: String? = null,
+  /** The time of the radar image [wetNow] was read on. */
+  val radarUtc: Long? = null,
+  /** The strongest rate the radar measures within 1 km, in mm/h. */
+  val radarNearMmH: Double? = null,
 ) {
+  /**
+   * Whether it rains now as the radar measured it, while its image is at most 20 minutes old (the card's `measuredNow`): it says
+   * the step of now, which in the forecast is a forecast made a quarter of an hour before. Null when the radar was not read.
+   */
+  fun measuredNow(now: Long): Boolean? =
+    if (wetNowSource != "radar" || wetNow == null || radarUtc == null || now - radarUtc > MEASURED_FOR_S) null else wetNow
+
+  /** The rate of the step of now when the radar measured rain: on the place, else the strongest within 1 km, at least 0,1 mm/h. */
+  val radarRate: Double
+    get() = maxOf(radarMmH?.takeIf { it > 0 } ?: radarNearMmH ?: 0.0, 0.1)
+
+  companion object {
+    const val MEASURED_FOR_S = 1200L
+  }
+
   /** Only the next half hour is known: the words say « dans la demi-heure », never « dans l’heure ». */
   val halfHour: Boolean get() = horizonMinutes < 60
 }
