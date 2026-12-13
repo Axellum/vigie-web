@@ -1,0 +1,1 @@
+- Android app: AROME-PI's quarter hours are read from their start (the API dates each by its end), so their rain, their snow and their gusts no longer come a quarter of an hour late on the home page, the Details and the hours.

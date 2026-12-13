@@ -86,11 +86,14 @@ object VigieParser {
       }
     val shortTerm =
       root["short_term"].objOrNull()?.let { st ->
+        val interval = st["interval_minutes"].int()?.takeIf { it > 0 } ?: 15
         ShortTerm(
-          intervalMinutes = st["interval_minutes"].int()?.takeIf { it > 0 } ?: 15,
+          intervalMinutes = interval,
+          // The API dates a step by its end (from `time_utc` − the interval to `time_utc`); the app counts from its start.
           steps =
             st["steps"].arr().mapNotNull { it.objOrNull() }.mapNotNull { s ->
-              ShortStep(s["time_utc"].long() ?: return@mapNotNull null, s["wind_gust_kmh"].dbl(), s["precipitation"].str(), s["rain_mm"].dbl())
+              val end = s["time_utc"].long() ?: return@mapNotNull null
+              ShortStep(end - interval * 60L, s["wind_gust_kmh"].dbl(), s["precipitation"].str(), s["rain_mm"].dbl())
             },
           hailLevel = st["hail"].objOrNull()?.get("level").str(),
           visibilityLevel = st["visibility"].objOrNull()?.get("level").str(),

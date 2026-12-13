@@ -315,7 +315,8 @@ class VigieParserTest {
     assertEquals(12, p.rainSoon!!.rate5mMmH!!.size)
     assertEquals(1795778100L, p.rainSoon!!.startUtc)
     assertEquals(listOf(1795764000L, 1795774800L), p.pressureHistory.map { it.timeUtc }) // oldest first
-    assertEquals(ShortStep(1795778100L, 38.0, "rain"), p.shortTerm!!.steps.single())
+    // The API dates the quarter hour by its end: the app keeps its start.
+    assertEquals(ShortStep(1795778100L - 900, 38.0, "rain"), p.shortTerm!!.steps.single())
     assertEquals(Avalanche("active", 2, 1795878000L, "Aspe-Ossau"), p.season.avalanche)
     assertEquals(Drought("available", "alerte", true), p.season.drought)
     assertEquals(mapOf("grass" to 3.5), p.season.pollen!!.now)
