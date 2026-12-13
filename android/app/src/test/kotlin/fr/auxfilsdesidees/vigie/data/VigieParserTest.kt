@@ -323,6 +323,22 @@ class VigieParserTest {
   }
 
   @Test
+  fun `point reads the direction of the wind and the strongest gust of each day`() {
+    val p =
+      VigieParser.point(
+        """
+        {"server_utc": 1795778400, "utc_offset_s": 3600,
+         "daily": [{"date": "2026-11-27", "tmin": 4.0, "tmax": 12.0, "wind_max": 24.5, "wind_deg": 225, "gust_max": 61.2},
+                   {"date": "2026-11-28", "tmin": 5.0, "tmax": 11.0, "wind_max": 20.0}]}
+        """
+      )
+    assertEquals(225.0, p.days[0].windDeg!!, 0.0)
+    assertEquals(61.2, p.days[0].gustMax!!, 0.0)
+    assertNull(p.days[1].windDeg)
+    assertNull(p.days[1].gustMax)
+  }
+
+  @Test
   fun `point reads what the Details page shows`() {
     val p =
       VigieParser.point(
