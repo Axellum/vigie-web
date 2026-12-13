@@ -14,6 +14,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -39,6 +40,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -66,6 +69,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -130,6 +134,8 @@ import fr.auxfilsdesidees.vigie.data.MapActivity
 import fr.auxfilsdesidees.vigie.data.MapBackground
 import fr.auxfilsdesidees.vigie.data.MapWeather
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.PlaceHit
+import fr.auxfilsdesidees.vigie.data.PlaceIcon
 import fr.auxfilsdesidees.vigie.data.Radar
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.SeaMap
@@ -143,6 +149,8 @@ import fr.auxfilsdesidees.vigie.ui.BeachState
 import fr.auxfilsdesidees.vigie.ui.Credits
 import fr.auxfilsdesidees.vigie.ui.HomeViewModel
 import fr.auxfilsdesidees.vigie.ui.Locator
+import fr.auxfilsdesidees.vigie.ui.NamingForm
+import fr.auxfilsdesidees.vigie.ui.coordsText
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
@@ -220,6 +228,14 @@ fun SeaMapScreen(
   var tall by rememberSaveable { mutableStateOf(false) }
   var note by remember { mutableStateOf<Note?>(null) }
   var starring by remember { mutableStateOf(false) }
+  // The name typed for the point picked (null: not naming it) and the picture chosen for it.
+  var naming by rememberSaveable { mutableStateOf<String?>(null) }
+  var namingIcon by rememberSaveable { mutableStateOf(PlaceIcon.Pin.key) }
+  val pickHint by viewModel.pickHint.collectAsStateWithLifecycle()
+  // The town the point picked is near (the site's, as for « Ici »): its sheet says it, and the place kept takes its region.
+  val pickedPlace = (sheet as? SeaMapViewModel.Sheet.Point)?.place
+  val near by produceState<PlaceHit?>(null, pickedPlace) { value = pickedPlace?.let { home.nearTown(it.lat, it.lon) } }
+  LaunchedEffect(pickedPlace) { if (pickedPlace == null) naming = null }
   // Measured overlay heights (px) so fitting a calculated route frames it between top bar and bottom summary sheet.
   var routeTopOverlayPx by remember { mutableIntStateOf(0) }
   var routeBottomOverlayPx by remember { mutableIntStateOf(0) }
@@ -298,6 +314,15 @@ fun SeaMapScreen(
     }
   }
 
+  // A long press anywhere: the weather of that point, in a sheet with its pin, to keep under a name.
+  val onPick by rememberUpdatedState<(MapLibreMap, LatLng) -> Unit> { m, latLng ->
+    menuOpen = false
+    naming = null
+    val place = Place("", round4(latLng.latitude), round4(latLng.longitude))
+    viewModel.open(SeaMapViewModel.Sheet.Point(place))
+    reveal(m, m.projection.toScreenLocation(latLng), place.lat, place.lon)
+  }
+
   // The towns in view, read from the tiles once the map is drawn after a move or a new style (not again for the same view).
   val styleNow by rememberUpdatedState(style)
   val townsSeen = remember { arrayOfNulls<Any>(1) }
@@ -350,6 +375,9 @@ fun SeaMapScreen(
     m.addOnMapLongClickListener { latLng ->
       if (viewModel.route.value.pickWaypointIndex != null) {
         viewModel.onMapPickedWaypoint(latLng.latitude, latLng.longitude)
+        true
+      } else if (!viewModel.route.value.active) {
+        onPick(m, latLng)
         true
       } else {
         false
@@ -406,6 +434,7 @@ fun SeaMapScreen(
     }
   }
   LaunchedEffect(style, followedPlaces) { style?.let { MapLayers.showPlaces(it, followedPlaces, context) } }
+  LaunchedEffect(style, pickedPlace) { style?.let { MapLayers.showPicked(it, pickedPlace?.let { p -> p.lat to p.lon }) } }
   // The rain radar: the image shown, all of them once played or slid.
   LaunchedEffect(style, weather.radar, weather.epoch, weather.preload) {
     val s = style ?: return@LaunchedEffect
@@ -594,8 +623,24 @@ fun SeaMapScreen(
           }
         }
       }
+      is SeaMapViewModel.Sheet.Point,
       is SeaMapViewModel.Sheet.RouteStop -> Unit
     }
+  }
+
+  /** « Garder » of the point picked: followed under its name and picture, with the region of the town it is near. */
+  fun keep(point: Place) {
+    val name = naming?.trim().orEmpty()
+    if (name.isEmpty()) return
+    val region = near?.let { Words.placeWhere(it.region, it.country).ifEmpty { null } }
+    val kept = home.keepPlace(point.copy(name = name, region = region), PlaceIcon.of(namingIcon) ?: PlaceIcon.Pin)
+    if (kept == null) {
+      note = Note(resources.getString(R.string.map_kept_exists))
+      return
+    }
+    naming = null
+    note = Note(resources.getString(R.string.map_kept, name)) { home.undoStar(kept) }
+    home.app.value.choices.places.firstOrNull { it.key == kept.place }?.let { viewModel.open(SeaMapViewModel.Sheet.Town(it.place)) }
   }
 
   Box(Modifier.fillMaxSize().background(Color(LAND))) {
@@ -651,6 +696,7 @@ fun SeaMapScreen(
           )
         }
       }
+      if (pickHint && !routeState.active && sheet == null && ui.style != null) PickHint(viewModel::pickHintDone)
       // The foot of the search, where the towns' pills may begin.
       Spacer(
         Modifier.height(8.dp).onGloballyPositioned {
@@ -691,7 +737,7 @@ fun SeaMapScreen(
             covers.remove(RIGHT)
           } else covers.remove(BOTTOM)
         }
-        .windowInsetsPadding(WindowInsets.navigationBars),
+        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       val rainShown = weather.rain && weather.area != null
@@ -799,6 +845,7 @@ fun SeaMapScreen(
               if (skiId != null) skiId in keptNearby && (Favourites.placeAt(choices, shown.place) != null || skiHolder(choices, shown.place.lat, shown.place.lon) != null)
               else Favourites.placeAt(choices, shown.place) != null
             }
+            is SeaMapViewModel.Sheet.Point,
             is SeaMapViewModel.Sheet.RouteStop -> false
           }
         SheetView(
@@ -809,6 +856,18 @@ fun SeaMapScreen(
           tall = tall,
           onTall = { tall = it },
           onStar = { star(shown) },
+          point =
+            (shown as? SeaMapViewModel.Sheet.Point)?.let { p ->
+              PointActions(
+                naming = naming,
+                icon = PlaceIcon.of(namingIcon) ?: PlaceIcon.Pin,
+                near = near?.name,
+                onName = { naming = it },
+                onIcon = { namingIcon = it.key },
+                onKeep = { keep(p.place) },
+                onAll = { tall = true },
+              )
+            },
           // A share of the screen, the same with or without a note above it.
           modifier = Modifier.height(LocalConfiguration.current.screenHeightDp.dp * (if (tall) SHEET_TALL else SHEET_SHORT)),
         )
@@ -879,6 +938,7 @@ private fun SheetView(
   tall: Boolean,
   onTall: (Boolean) -> Unit,
   onStar: () -> Unit,
+  point: PointActions? = null,
   modifier: Modifier,
 ) {
   val (name, where) =
@@ -891,6 +951,9 @@ private fun SheetView(
         a.name to meta
       }
       is SeaMapViewModel.Sheet.Town -> sheet.place.name to Words.where(sheet.place.region)
+      is SeaMapViewModel.Sheet.Point ->
+        stringResource(R.string.map_point) to
+          listOfNotNull(point?.near?.let { stringResource(R.string.map_point_near, it) }, coordsText(sheet.place.lat, sheet.place.lon)).joinToString(" · ")
       is SeaMapViewModel.Sheet.RouteStop -> stringResource(R.string.route_chip) to null
     }
   val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
@@ -924,7 +987,7 @@ private fun SheetView(
         Text(name, color = VigieColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         where?.takeIf { it.isNotBlank() }?.let { Text(it, color = VigieColors.Text3, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
       }
-      if (sheet !is SeaMapViewModel.Sheet.RouteStop) {
+      if (sheet !is SeaMapViewModel.Sheet.RouteStop && sheet !is SeaMapViewModel.Sheet.Point) {
         Box(
           Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !starring, role = Role.Button, onClick = onStar),
           contentAlignment = Alignment.Center,
@@ -948,6 +1011,7 @@ private fun SheetView(
         is SeaMapViewModel.Sheet.Spot -> SpotBody(sheet.spot, viewModel)
         is SeaMapViewModel.Sheet.Ski -> TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.Town -> TownBody(sheet.place, viewModel)
+        is SeaMapViewModel.Sheet.Point -> if (point != null) PointBody(sheet.place, point, viewModel) else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.RouteStop -> RouteStopBody(sheet.index, viewModel)
       }
     }
@@ -980,6 +1044,76 @@ private fun SpotBody(spot: CatalogueSpot, viewModel: SeaMapViewModel) {
     named = false,
   )
   if (b.failed && !b.reading) TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+}
+
+/** What the sheet of a point picked can do, and the name being typed ([naming]; null while it is not named). */
+private class PointActions(
+  val naming: String?,
+  val icon: PlaceIcon,
+  val near: String?,
+  val onName: (String?) -> Unit,
+  val onIcon: (PlaceIcon) -> Unit,
+  val onKeep: () -> Unit,
+  val onAll: () -> Unit,
+)
+
+/**
+ * A point picked on the map, as the Home Assistant card's (ADR 0081 of the API): « Garder ce lieu » and « Tout son
+ * Accueil » (the sheet at its full height), then its weather as a town's; while it is named, the form of its name and its
+ * picture instead.
+ */
+@Composable
+private fun PointBody(place: Place, actions: PointActions, viewModel: SeaMapViewModel) {
+  val naming = actions.naming
+  if (naming != null) {
+    Text(stringResource(R.string.map_keep_place), color = VigieColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+    NamingForm(naming, actions.onName, actions.icon, actions.onIcon, stringResource(R.string.place_keep), onCancel = { actions.onName(null) }, onKeep = actions.onKeep)
+    return
+  }
+  Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    SheetButton(R.drawable.ic_star_outline, stringResource(R.string.map_keep_place), filled = true, Modifier.weight(1f)) { actions.onName("") }
+    SheetButton(R.drawable.ic_home, stringResource(R.string.map_all_home), filled = false, Modifier.weight(1f), actions.onAll)
+  }
+  TownBody(place, viewModel)
+}
+
+@Composable
+private fun SheetButton(@DrawableRes icon: Int, label: String, filled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+  val shape = RoundedCornerShape(14.dp)
+  val ink = if (filled) VigieColors.OnPill else VigieColors.Text
+  Row(
+    modifier
+      .clip(shape)
+      .then(if (filled) Modifier.background(VigieColors.Accent, shape) else Modifier.border(1.dp, VigieColors.Rule, shape))
+      .clickable(role = Role.Button, onClick = onClick)
+      .heightIn(min = 46.dp)
+      .padding(horizontal = 10.dp),
+    horizontalArrangement = Arrangement.Center,
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(6.dp))
+    Text(label, color = ink, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+  }
+}
+
+/** The hint of the long press, under the search until a point is first picked; touched, it goes. */
+@Composable
+private fun PickHint(onDone: () -> Unit) {
+  Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+    val shape = RoundedCornerShape(50)
+    Text(
+      stringResource(R.string.map_pick_hint),
+      color = VigieColors.Text,
+      fontSize = 14.sp,
+      modifier =
+        Modifier.clip(shape)
+          .background(VigieColors.Bar, shape)
+          .border(1.dp, VigieColors.Accent, shape)
+          .clickable(role = Role.Button, onClick = onDone)
+          .padding(horizontal = 14.dp, vertical = 7.dp),
+    )
+  }
 }
 
 /** A town's weather, as the Accueil draws it (`/v1/point`, through the map's share): read when the sheet opens, again after ten minutes. */

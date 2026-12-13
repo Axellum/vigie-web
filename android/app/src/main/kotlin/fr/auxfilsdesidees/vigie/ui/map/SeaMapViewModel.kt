@@ -97,7 +97,7 @@ class SeaMapViewModel(
   /** The address of the tiles of one image of the radar's slider, measured or forecast. */
   fun radarTiles(radar: Radar, frame: RadarFrame): String = reader.radarTiles(radar, frame)
 
-  /** What the sheet shows: a spot of the map (its Mer page), a ski area, a town (its Accueil), or a route stop. */
+  /** What the sheet shows: a spot of the map (its Mer page), a ski area, a town (its Accueil), a point picked, or a route stop. */
   sealed interface Sheet {
     data class Spot(val spot: CatalogueSpot) : Sheet
 
@@ -107,6 +107,9 @@ class SeaMapViewModel(
     }
 
     data class Town(val place: Place, val skiAreaId: String? = null) : Sheet
+
+    /** A point picked by a long press on the map: its weather as a town's, to keep under a name ([place] has none yet). */
+    data class Point(val place: Place) : Sheet
 
     data class RouteStop(val index: Int) : Sheet
   }
@@ -161,9 +164,21 @@ class SeaMapViewModel(
           is Sheet.Spot -> readBeach(sheet.spot.id)
           is Sheet.Ski -> readTown(sheet.place)
           is Sheet.Town -> readTown(sheet.place)
+          is Sheet.Point -> readTown(sheet.place)
           is Sheet.RouteStop -> Unit
         }
       }
+    if (sheet is Sheet.Point) pickHintDone()
+  }
+
+  /** The hint of the long press, over the map until a point is first picked on this phone (or the hint touched). */
+  private val _pickHint = MutableStateFlow(kept?.read(PICK_HINT_KEY) == null)
+  val pickHint: StateFlow<Boolean> = _pickHint.asStateFlow()
+
+  fun pickHintDone() {
+    if (!_pickHint.value) return
+    _pickHint.value = false
+    kept?.write(PICK_HINT_KEY, "1")
   }
 
   fun close() {
@@ -178,6 +193,7 @@ class SeaMapViewModel(
       is Sheet.Spot -> _beaches.update { it - sheet.spot.id }
       is Sheet.Ski -> _towns.update { it - sheet.place.pointKey }
       is Sheet.Town -> _towns.update { it - sheet.place.pointKey }
+      is Sheet.Point -> _towns.update { it - sheet.place.pointKey }
       is Sheet.RouteStop -> return
     }
     open(sheet)
@@ -942,6 +958,9 @@ class SeaMapViewModel(
     const val PINS_KEPT_MS = 3 * 3_600_000L
     /** The key of the background chosen, in the app's settings. */
     const val BACKGROUND_KEY = "map_background"
+
+    /** Set once a point was picked by a long press: the hint of the gesture no longer shows. */
+    const val PICK_HINT_KEY = "map_pick_hint_done"
     private const val KEPT = 8
     private const val SPOTS_SHOWN = 4
     private const val TOWNS_SHOWN = 6

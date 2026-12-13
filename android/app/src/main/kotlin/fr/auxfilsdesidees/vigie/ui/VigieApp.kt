@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +40,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,6 +55,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -165,6 +169,7 @@ fun VigieApp(
   val savedRoutes = routeStore?.routes?.collectAsStateWithLifecycle()?.value.orEmpty()
   CompositionLocalProvider(
     LocalOpenMap provides onMap,
+    LocalPlacesMenu provides PlacesMenuLink(app, viewModel::select, onMap, onSettings),
     LocalHeadBell provides bell,
     LocalOpenRain provides openRain,
     LocalSpotAlerts provides spots,
@@ -190,6 +195,12 @@ private val LocalOpenRain = staticCompositionLocalOf<((String) -> Unit)?> { null
 
 /** Opens the sheet of the gusts and the hail of a place (G2); null without notifications. */
 private val LocalOpenGust = staticCompositionLocalOf<((GustAsk) -> Unit)?> { null }
+
+/** The menu of the places under the name in the head: the places with their weather, the map and « Mes lieux ». */
+private class PlacesMenuLink(val app: AppState, val select: (Int) -> Unit, val onMap: () -> Unit, val onManage: () -> Unit)
+
+/** The menu of the places, on every tab; none in a preview. */
+private val LocalPlacesMenu = compositionLocalOf<PlacesMenuLink?> { null }
 
 /** The map button of the head of the card, on every tab: given once here rather than through every page. */
 private val LocalOpenMap = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -410,22 +421,60 @@ private fun CardHead(
   Glass(padding = 12.dp) {
     Column(if (board != null) Modifier.padding(bottom = 6.dp) else Modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-          Icon(painterResource(R.drawable.ic_location), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
-          Spacer(Modifier.width(6.dp))
-          Text(
-            snap.place.label,
-            color = VigieColors.Text,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-          )
-          if (dots != null && dots.count > 1) {
-            val label = stringResource(R.string.page_of, dots.page + 1, dots.count)
-            Spacer(Modifier.width(8.dp))
-            PageDots(dots.page, dots.count, Modifier.semantics { contentDescription = label })
+        // The name, with the picture of the place: touched, the menu of the places opens under it.
+        val menu = LocalPlacesMenu.current
+        val followed = menu?.app?.choices?.places?.firstOrNull { it.place.here == snap.place.here && (it.place.here || it.place.pointKey == snap.place.pointKey) }
+        var open by remember { mutableStateOf(false) }
+        Box(Modifier.weight(1f)) {
+          Row(
+            Modifier.clip(RoundedCornerShape(10.dp))
+              .then(if (menu != null) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.places_menu)) { open = true } else Modifier)
+              .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(painterResource(placeIcon(followed)), contentDescription = null, tint = if (followed?.home == true) VigieColors.Accent else VigieColors.Text3, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+              snap.place.label,
+              color = VigieColors.Text,
+              fontSize = 18.sp,
+              fontWeight = FontWeight.Bold,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f, fill = false),
+            )
+            if (menu != null) Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.padding(start = 2.dp).size(16.dp).rotate(90f))
+            if (dots != null && dots.count > 1) {
+              val label = stringResource(R.string.page_of, dots.page + 1, dots.count)
+              Spacer(Modifier.width(8.dp))
+              PageDots(dots.page, dots.count, Modifier.semantics { contentDescription = label })
+            }
+          }
+          if (menu != null) {
+            DropdownMenu(
+              expanded = open,
+              onDismissRequest = { open = false },
+              modifier = Modifier.widthIn(min = 300.dp, max = 380.dp),
+              shape = RoundedCornerShape(18.dp),
+              containerColor = VigieColors.Bar.copy(alpha = 1f),
+            ) {
+              PlacesMenuItems(
+                menu.app,
+                followed?.key,
+                onPick = {
+                  open = false
+                  menu.select(it)
+                },
+                onMap = {
+                  open = false
+                  menu.onMap()
+                },
+                onManage = {
+                  open = false
+                  menu.onManage()
+                },
+              )
+            }
           }
         }
         if (!read.ownLine && read.text.isNotEmpty()) {
