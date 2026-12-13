@@ -140,7 +140,7 @@ internal fun TickBox(label: String, note: String, checked: Boolean, enabled: Boo
       colors =
         CheckboxDefaults.colors(
           checkedColor = VigieColors.Accent,
-          uncheckedColor = Color.White.copy(alpha = 0.5f),
+          uncheckedColor = VigieColors.Ink.copy(alpha = 0.5f),
           checkmarkColor = VigieColors.OnPill,
           disabledCheckedColor = VigieColors.Accent.copy(alpha = 0.6f),
         ),
@@ -428,8 +428,8 @@ internal fun AlertRow(icon: Int, tint: Color, title: String, rule: String, state
           checkedTrackColor = VigieColors.Accent,
           checkedBorderColor = VigieColors.Accent,
           uncheckedThumbColor = VigieColors.Text3,
-          uncheckedTrackColor = Color(0xFF46586C),
-          uncheckedBorderColor = Color(0xFF46586C),
+          uncheckedTrackColor = VigieColors.Track,
+          uncheckedBorderColor = VigieColors.Track,
         ),
     )
   }

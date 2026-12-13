@@ -95,7 +95,7 @@ fun SeaBoardView(
   bells: SlotBells? = null,
   star: BeachStar? = null,
 ) {
-  val pal = BoardPalette.Dark
+  val pal = BoardPalette.current
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
       val w = maxWidth.value

@@ -101,7 +101,7 @@ private fun parts(list: List<NearbyBoard.Part>, pal: BoardPalette): AnnotatedStr
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NearbyChips(chips: List<NearbyChip>, selected: Int, onSelect: (Int) -> Unit) {
-  val pal = BoardPalette.Dark
+  val pal = BoardPalette.current
   FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     chips.forEachIndexed { i, c ->
       val on = i == selected
@@ -156,7 +156,7 @@ private fun Title(name: String, note: String, pal: BoardPalette) {
 /** A framed block (the card's tiles: a line of 1.5 px, corners of 12). */
 @Composable
 private fun Frame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-  val pal = BoardPalette.Dark
+  val pal = BoardPalette.current
   Column(modifier.border(1.5.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { content() }
 }
 
@@ -231,7 +231,7 @@ fun AroundBoardView(
   onStar: (NearBeach) -> Unit,
   now: Long,
 ) {
-  val pal = BoardPalette.Dark
+  val pal = BoardPalette.current
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
       val w = maxWidth.value
@@ -313,7 +313,7 @@ fun BeachBoardView(
   quality: String?,
   now: Long,
 ) {
-  val pal = BoardPalette.Dark
+  val pal = BoardPalette.current
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
       val w = maxWidth.value
@@ -381,7 +381,7 @@ private fun TileView(t: NearbyBoard.Tile, pal: BoardPalette, modifier: Modifier)
 /** The list of the areas around, opened by « + n autour »: one row each, its lifts and heights, its star. */
 @Composable
 fun AreasListView(areas: List<SkiArea>, kept: List<String>, onOpen: (SkiArea) -> Unit, onStar: (SkiArea) -> Unit) {
-  val pal = BoardPalette.Dark
+  val pal = BoardPalette.current
   Frame(Modifier.fillMaxWidth()) {
     Title("${areas.size} domaine${if (areas.size > 1) "s" else ""} à moins de 15 km", "", pal)
     areas.forEachIndexed { i, a ->
@@ -431,7 +431,7 @@ fun SkiBoardView(
   snowAlert: SnowButton? = null,
   snow: SnowDepth? = null,
 ) {
-  val pal = BoardPalette.Dark
+  val pal = BoardPalette.current
   val any = top ?: foot
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {

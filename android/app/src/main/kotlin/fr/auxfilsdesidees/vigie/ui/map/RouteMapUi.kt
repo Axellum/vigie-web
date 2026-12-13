@@ -327,7 +327,7 @@ internal fun RouteTopPanel(
           Box(
             Modifier.weight(1f)
               .clip(RoundedCornerShape(10.dp))
-              .background(Color.White.copy(alpha = 0.06f))
+              .background(VigieColors.Ink.copy(alpha = 0.06f))
               .border(
                 1.dp,
                 if (route.pickWaypointIndex == idx) VigieColors.Accent else VigieColors.GlassBorder,
@@ -460,7 +460,7 @@ private fun WaypointSearchBox(
   Column(
     Modifier.fillMaxWidth()
       .clip(RoundedCornerShape(10.dp))
-      .background(Color.White.copy(alpha = 0.05f))
+      .background(VigieColors.Ink.copy(alpha = 0.05f))
       .padding(8.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
@@ -673,7 +673,7 @@ private fun WindowSlotChip(
       best -> VigieColors.Good
       else -> VigieColors.GlassBorder
     }
-  val bg = if (selected) VigieColors.Accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.04f)
+  val bg = if (selected) VigieColors.Accent.copy(alpha = 0.16f) else VigieColors.Ink.copy(alpha = 0.04f)
   val dotColor =
     when {
       slot.incomplete -> Color(0xFF94A3B8)
@@ -988,7 +988,7 @@ private fun ProfileChip(
   Row(
     modifier
       .clip(shape)
-      .background(if (selected) VigieColors.Accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.05f))
+      .background(if (selected) VigieColors.Accent.copy(alpha = 0.18f) else VigieColors.Ink.copy(alpha = 0.05f))
       .border(1.dp, if (selected) VigieColors.Accent else VigieColors.GlassBorder, shape)
       .clickable(onClick = onClick)
       .padding(horizontal = 8.dp, vertical = 7.dp),
@@ -1012,7 +1012,7 @@ private fun SmallPill(label: String, selected: Boolean, iconRes: Int? = null, on
   val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.clip(shape)
-      .background(if (selected) VigieColors.Accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.06f))
+      .background(if (selected) VigieColors.Accent.copy(alpha = 0.18f) else VigieColors.Ink.copy(alpha = 0.06f))
       .border(1.dp, if (selected) VigieColors.Accent else VigieColors.GlassBorder, shape)
       .clickable(onClick = onClick)
       .padding(horizontal = 9.dp, vertical = 5.dp),

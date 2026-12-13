@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
  * The drawings of the frise, ported from the family's sketch library (`android-esquisses/lib.js`): weather icons on a
@@ -42,14 +43,17 @@ fun skyOf(code: Int?, day: Boolean): Sky? =
     else -> Sky.Cloud
   }
 
-private val SUN = Color(0xFFFFC83D)
-private val MOON = Color(0xFFEFE9CF)
-private val CLOUD = Color(0xFFE6EDF5)
-private val CLOUD_DARK = Color(0xFFA9B7CB)
-private val DROP = Color(0xFF62BCFF)
-private val BOLT = Color(0xFFFFD93D)
-private val SNOW = Color(0xFFFFFFFF)
-private val MIST = Color(0xFFB4C0CE)
+// The colours of the icons: as the theme, light ones over a dark theme, the card's light ones over a light theme.
+private fun tone(dark: Long, light: Long) = Color(if (VigieColors.light) light else dark)
+
+private val SUN get() = tone(0xFFFFC83D, 0xFFF2A900)
+private val MOON get() = tone(0xFFEFE9CF, 0xFFB9A642)
+private val CLOUD get() = tone(0xFFE6EDF5, 0xFFB8C3CF)
+private val CLOUD_DARK get() = tone(0xFFA9B7CB, 0xFF7D8B9B)
+private val DROP get() = tone(0xFF62BCFF, 0xFF1E78D6)
+private val BOLT get() = tone(0xFFFFD93D, 0xFFE0A800)
+private val SNOW get() = tone(0xFFFFFFFF, 0xFF7FA6CC)
+private val MIST get() = tone(0xFFB4C0CE, 0xFF8C99A8)
 
 private val MOON_PATH: Path by lazy { PathParser().parsePathString("M12 -26 A28 28 0 1 0 26 12 A22 22 0 1 1 12 -26 Z").toPath() }
 

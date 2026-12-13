@@ -37,8 +37,8 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 // « Grêle », which open the same questions after « Où ? ». The server decides (`gustAlerts.ts` of the site).
 
 /** The colours of the lines of « Mes alertes »: the gusts in orange, as the curve of the Détails; the hail in pale blue. */
-private val GUST_TINT = VigieColors.Orange
-private val HAIL_TINT = VigieColors.Text
+private val GUST_TINT get() = VigieColors.Orange
+private val HAIL_TINT get() = VigieColors.Text
 
 /**
  * The questions of the sheet G for the place [place]: the two boxes, the thresholds, the summary, the button and, when an

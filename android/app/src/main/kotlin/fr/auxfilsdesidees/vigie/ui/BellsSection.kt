@@ -124,8 +124,8 @@ internal fun BellDialog(place: String, bell: Bell?, onChoose: (Bell?) -> Unit, o
                 checkedTrackColor = VigieColors.Accent,
                 checkedBorderColor = VigieColors.Accent,
                 uncheckedThumbColor = VigieColors.Text3,
-                uncheckedTrackColor = Color(0xFF46586C),
-                uncheckedBorderColor = Color(0xFF46586C),
+                uncheckedTrackColor = VigieColors.Track,
+                uncheckedBorderColor = VigieColors.Track,
               ),
           )
         }
@@ -197,7 +197,7 @@ internal fun GhostButton(label: String, enabled: Boolean, modifier: Modifier = M
     modifier
       .heightIn(min = 48.dp)
       .clip(shape)
-      .border(1.5.dp, Color.White.copy(alpha = if (enabled) 0.22f else 0.10f), shape)
+      .border(1.5.dp, VigieColors.Ink.copy(alpha = if (enabled) 0.22f else 0.10f), shape)
       .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
       .padding(horizontal = 12.dp),
     contentAlignment = Alignment.Center,

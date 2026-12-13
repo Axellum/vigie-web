@@ -3,13 +3,14 @@ package fr.auxfilsdesidees.vigie.ui.board
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
  * The colours of the home page: the dark palette of the Home Assistant card (`PALETTES.dark` of `vigie-card.js`), so the
  * home of the app and the card's look the same: the temperature ramp, the rain and wind blues, the green accent of the hour
  * and the day under way, and the « Lueur » of the columns (grey to gold with the sun, navy at night).
  */
-internal class BoardPalette(
+internal data class BoardPalette(
   val text: Color,
   val t2: Color,
   val t3: Color,
@@ -74,6 +75,17 @@ internal class BoardPalette(
   companion object {
     private val STOPS = doubleArrayOf(-10.0, 0.0, 12.0, 24.0, 36.0)
 
+    /**
+     * The palette of the boards in the theme of the app (« Couleurs de l'appli »): [Light] over a light theme, else [Dark];
+     * with the accent of Material You when it is chosen. The drawn sky keeps [Dark] on the sky itself, as the card.
+     */
+    val current: BoardPalette
+      get() {
+        val p = VigieColors.palette
+        val base = if (p.light) Light else Dark
+        return p.boardAccent?.let { base.copy(accent = it) } ?: base
+      }
+
     private fun c(hex: Long) = Color(0xFF000000 or hex)
 
     val Dark =
@@ -110,6 +122,45 @@ internal class BoardPalette(
             "vx" to c(0xFFD93D),
             "vb" to c(0xAAB6C4),
           ),
+      )
+
+    /** The light theme of the card (`PALETTES.light`), for « Clair » and Material You in light. */
+    val Light =
+      BoardPalette(
+        text = c(0x12171C),
+        t2 = c(0x37424E),
+        t3 = c(0x4F5C6A),
+        t4 = c(0x5F6B78),
+        rule = c(0xD5DBE2),
+        accent = c(0x0E8F5F),
+        onPill = c(0xFFFFFF),
+        green = c(0x1B8A5A),
+        yellow = c(0x8A6400),
+        orange = c(0xB45309),
+        red = c(0xC22F2F),
+        wind = c(0x0F78B0),
+        rain = c(0x1E78D6),
+        rainLight = c(0x4A9BE8),
+        rainHeavy = c(0x155DB0),
+        ramp = listOf(c(0x2F6FDB), c(0x0A88B8), c(0x2E9E55), c(0xC77A00), c(0xD0391E)),
+        glowNight = c(0x4A68C4),
+        glowCloud = c(0x8C9AAA),
+        glowSun = c(0xF0B400),
+        glowStrength = 0.8f,
+        hollow = c(0xC9D1DA),
+        iconRoles =
+          mapOf(
+            "vs" to c(0xF2A900),
+            "vl" to c(0xB9A642),
+            "vn" to c(0xB8C3CF),
+            "vm" to c(0x7D8B9B),
+            "ve" to c(0x1E78D6),
+            "vg" to c(0x7FA6CC),
+            "vx" to c(0xE0A800),
+            "vb" to c(0x8C99A8),
+          ),
+        violet = c(0x7C3AED),
+        night = c(0x12171C).copy(alpha = 0.07f),
       )
   }
 }

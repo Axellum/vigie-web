@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.windArrow
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
  * The bar of pages of the Home Assistant card (« Accueil | Détails »), its narrow look: a track, the page shown in the green
@@ -60,10 +61,10 @@ import fr.auxfilsdesidees.vigie.ui.windArrow
  */
 @Composable
 fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-  val pal = BoardPalette.Dark
+  val pal = BoardPalette.current
   val track = RoundedCornerShape(14.dp)
   Row(
-    modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.04f), track).border(1.5.dp, pal.rule, track).padding(3.dp),
+    modifier.fillMaxWidth().background(VigieColors.Ink.copy(alpha = 0.04f), track).border(1.5.dp, pal.rule, track).padding(3.dp),
     horizontalArrangement = Arrangement.spacedBy(3.dp),
   ) {
     labels.forEachIndexed { i, label ->
@@ -98,7 +99,7 @@ fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
  */
 @Composable
 fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, rainAlert: (@Composable () -> Unit)? = null, gustBells: GustBells? = null) {
-  val pal = BoardPalette.Dark
+  val pal = BoardPalette.current
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
     val wide = DetailsBoard.wide(w)

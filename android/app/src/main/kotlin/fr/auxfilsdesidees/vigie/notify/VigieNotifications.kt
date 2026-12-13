@@ -153,7 +153,7 @@ object VigieNotifications {
     NotificationManagerCompat.from(context).notify(tag, 0, notification)
   }
 
-  /** The accent of the charter (`VigieColors.Accent`), which Android gives the small icon. */
+  /** The accent of the charter (`AppPalette.Sky.accent`), which Android gives the small icon. */
   private const val ACCENT = 0xFFFFC857.toInt()
 }
 

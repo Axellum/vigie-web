@@ -41,7 +41,7 @@ import fr.auxfilsdesidees.vigie.ui.board.drawDays
 import fr.auxfilsdesidees.vigie.ui.board.drawHourStrip
 import fr.auxfilsdesidees.vigie.ui.board.drawHours
 import fr.auxfilsdesidees.vigie.ui.board.familyIcon
-import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.windArrow
 import kotlin.math.roundToInt
 
@@ -605,7 +605,7 @@ object BoardArt {
     val sub = v.age ?: v.saySub
     if (sub.isEmpty()) return
     val sx = hx + measure(head, 13f, Weight.Bold) + 5
-    if (x + w - sx > 24) textMid(fit(sub, x + w - sx, 11.5f, Weight.Medium), sx, cy, if (v.age != null) VigieColors.Warning else pal.t2, 11.5f, Weight.Medium, Paint.Align.LEFT)
+    if (x + w - sx > 24) textMid(fit(sub, x + w - sx, 11.5f, Weight.Medium), sx, cy, if (v.age != null) AppPalette.Sky.warning else pal.t2, 11.5f, Weight.Medium, Paint.Align.LEFT)
   }
 
   /** The width of the warning's words at [size], its sign or its dot included. */
@@ -800,7 +800,7 @@ object BoardArt {
     if (sub.isEmpty()) textMid(fit(r.head, textW, 15f, Weight.Bold), tx, cy, pal.text, 15f, Weight.Bold, Paint.Align.LEFT)
     else {
       textMid(fit(r.head, textW, 15f, Weight.Bold), tx, cy - 8, pal.text, 15f, Weight.Bold, Paint.Align.LEFT)
-      textMid(fit(sub, textW, 12f, Weight.Medium), tx, cy + 9.5f, if (age != null) VigieColors.Warning else pal.t2, 12f, Weight.Medium, Paint.Align.LEFT)
+      textMid(fit(sub, textW, 12f, Weight.Medium), tx, cy + 9.5f, if (age != null) AppPalette.Sky.warning else pal.t2, 12f, Weight.Medium, Paint.Align.LEFT)
     }
     if (!withBars) return
     val bx = tx + textW + 10

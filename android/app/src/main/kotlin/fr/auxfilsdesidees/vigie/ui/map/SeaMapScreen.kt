@@ -176,6 +176,7 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 
 /**
  * The sea map, as the site's `/sea` (the sketches chosen by the author on 28/11/2026): the site's dark base map
@@ -407,7 +408,7 @@ fun SeaMapScreen(
       style = loaded
     }
   }
-  // On the IGN's plan, light, the clock and the icons of the system's bars are drawn dark; light again when the map closes.
+  // On the IGN's plan, light, the clock and the icons of the system's bars are drawn dark; as the theme again when the map closes.
   val view = LocalView.current
   DisposableEffect(ui.background, view) {
     val bars = view.context.activity()?.window?.let { WindowCompat.getInsetsController(it, view) }
@@ -415,8 +416,8 @@ fun SeaMapScreen(
     bars?.isAppearanceLightStatusBars = light
     bars?.isAppearanceLightNavigationBars = light
     onDispose {
-      bars?.isAppearanceLightStatusBars = false
-      bars?.isAppearanceLightNavigationBars = false
+      bars?.isAppearanceLightStatusBars = VigieColors.light
+      bars?.isAppearanceLightNavigationBars = VigieColors.light
     }
   }
   LaunchedEffect(ui.pinsFailed) { if (ui.pinsFailed) note = Note(resources.getString(R.string.map_pins_failed), null) }
@@ -1616,8 +1617,9 @@ private fun MenuButton(open: Boolean, lit: Boolean, onClick: () -> Unit) {
 private fun ShortCredits(text: String, lightMap: Boolean, onOpen: () -> Unit) {
   val label = stringResource(R.string.map_info)
   val shape = RoundedCornerShape(8.dp)
-  val tint = if (lightMap) VigieColors.Text else VigieColors.Text2
-  val chrome = if (lightMap) Modifier.background(Color(0xCC0A1220), shape).border(1.dp, VigieColors.GlassBorder, shape) else Modifier
+  // On the map itself, in light with a shadow whatever the theme; on the light plan of the IGN, on a pill of the theme.
+  val tint = if (lightMap) VigieColors.Text else AppPalette.Sky.text2
+  val chrome = if (lightMap) Modifier.background(VigieColors.Bar, shape).border(1.dp, VigieColors.GlassBorder, shape) else Modifier
   Row(
     Modifier.clip(shape).then(chrome).clickable(role = Role.Button, onClickLabel = label, onClick = onOpen).padding(horizontal = 6.dp, vertical = 3.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -1972,7 +1974,7 @@ private fun Small(text: String, color: Color, modifier: Modifier = Modifier) {
     color = color,
     fontSize = 10.5.sp,
     lineHeight = 13.sp,
-    modifier = modifier.widthIn(max = 320.dp).background(Color(0x9E0A1220), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+    modifier = modifier.widthIn(max = 320.dp).background(VigieColors.Bar.copy(alpha = 0.62f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
   )
 }
 

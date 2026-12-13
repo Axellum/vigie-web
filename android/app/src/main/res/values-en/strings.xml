@@ -504,6 +504,25 @@
     <string name="look_blocks_hint">A block removed leaves its room to the others; one always stays.</string>
     <string name="look_hint">The same settings for every place, kept on this phone. Without a setting, the home page is the Home Assistant card\'s.</string>
 
+    <!-- « Couleurs de l'appli »: the theme of every page -->
+    <string name="colors_open">App colours</string>
+    <string name="colors_title">App colours</string>
+    <string name="colors_intro">The theme of every page of the app. The drawn sky of the home page stays a night or day sky, whatever the theme.</string>
+    <string name="colors_sky">Vigie sky</string>
+    <string name="colors_sky_tag">the blue sky, by default</string>
+    <string name="colors_night">Night</string>
+    <string name="colors_night_tag">dark</string>
+    <string name="colors_light">Light</string>
+    <string name="colors_light_tag">light, for full sun</string>
+    <string name="colors_you">Material You</string>
+    <string name="colors_you_tag">the wallpaper\'s colours</string>
+    <string name="colors_mode">Light or dark (Material You)</string>
+    <string name="colors_mode_system">As the phone</string>
+    <string name="colors_mode_light">Light</string>
+    <string name="colors_mode_dark">Dark</string>
+    <string name="colors_you_old">The wallpaper\'s colours come with Android 12; before it, a water green.</string>
+    <string name="colors_hint">Kept on this phone. The widgets keep their own style, chosen when they are placed.</string>
+
     <!-- Places kept from the map and their pictures (as the Home Assistant card's places) -->
     <string name="icon_pin">Pin</string>
     <string name="icon_home">Home</string>
