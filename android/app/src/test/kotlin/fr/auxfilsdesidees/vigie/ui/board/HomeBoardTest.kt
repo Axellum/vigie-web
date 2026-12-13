@@ -244,11 +244,6 @@ class HomeBoardTest {
   }
 
   /**
-   * The bars of the tile after a dry hour light the quarter hours that rain only, by the one rule of the card (vigie-api #289,
-   * the owner on 2026-12-13: the bars lit at 0,01 mm while the hours stayed dry): a quarter of 0,01 mm that AROME-PI calls dry
-   * stays dark, a quarter of light rain (0,02 mm) or of drizzle without an amount lights at the first class (0,1 mm/h).
-   */
-  /**
    * The amount under an hour of the drawn sky adds its quarter hours, as the card writes it: the answer the card read on
    * 2026-12-13 at 19 h 17 (here from 12 h, the hour under way), 0,2 mm in the hour of 15 h and 1,7 mm in that of 16 h.
    */
@@ -262,14 +257,21 @@ class HomeBoardTest {
     assertEquals(4, s.count { it.wet && it.from >= hour + 3 * 3600 && it.to <= hour + 4 * 3600 })
   }
 
+  /**
+   * The bars of the tile after a dry hour light the quarter hours that rain only, by the one rule of the card (vigie-api #289,
+   * the owner on 2026-12-13: the bars lit at 0,01 mm while the hours stayed dry): a quarter of 0,01 mm that AROME-PI calls dry
+   * stays dark, a quarter of light rain (0,02 mm) or of drizzle without an amount lights at the first class (0,1 mm/h). The
+   * radar's hour here ends at 12 h 19 UTC: the quarters that end before it are dark, as the head skips them, even 0,4 mm of rain;
+   * the one across its end (12 h 15 to 12 h 30) keeps its rain, and the head says it.
+   */
   @Test
   fun `the bars of the rain tile light the quarter hours that rain only`() {
-    val kinds = listOf<Pair<String, Double?>>("rain" to 0.05, "none" to 0.01, "drizzle" to null, "none" to 0.0, "none" to 0.01, "rain" to 0.02, "rain" to 0.5, "none" to 0.0)
+    val kinds = listOf<Pair<String, Double?>>("rain" to 0.05, "none" to 0.01, "rain" to 0.4, "none" to 0.0, "rain" to 0.03, "rain" to 0.02, "rain" to 0.5, "drizzle" to null)
     val st = ShortTerm(15, kinds.mapIndexed { i, (k, mm) -> ShortStep(hour + 900L * (i + 1), null, k, mm) })
     val tile = HomeBoard.rainTile(point(hours(), rain = piaf(), shortTerm = st), now)!!
-    assertEquals("Pluie à 13${nb}h${nb}30", tile.head)
-    assertEquals(listOf(0.2, 0.0, 0.1, 0.0, 0.0, 0.1, 2.0, 0.0), tile.bars.map { it.r })
-    assertEquals(listOf(true, false, true, false, false, true, true, false), HomeBoard.rainSlots(point(hours(), shortTerm = st), now).take(8).map { it.wet })
+    assertEquals("Pluie à 13${nb}h${nb}15", tile.head)
+    assertEquals(listOf(0.0, 0.0, 0.0, 0.0, 0.12, 0.1, 2.0, 0.1), tile.bars.map { it.r })
+    assertEquals(listOf(true, false, true, false, true, true, true, true), HomeBoard.rainSlots(point(hours(), shortTerm = st), now).take(8).map { it.wet })
   }
 
   @Test

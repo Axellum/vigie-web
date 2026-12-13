@@ -460,10 +460,11 @@ object HomeBoard {
         if (sh != null) {
           head = (if (sh.kind in SNOWY) "Neige " else "Pluie ") + "${day(sh.from)}à ${hm(sh.from, p.utcOffsetS)}"
           // A bar lit for a quarter hour that rains only ([rainsAt], the one rule of the card since vigie-api #289), at least at
-          // the first class.
+          // the first class; a quarter that ends within the radar's hour is dark, as the head skips it (the radar, newer, saw that
+          // hour dry); one across its end keeps its rain, as in [nextShower].
           bars =
             sh.steps.map { x ->
-              val r = if (rainsAt(x)) maxOf(x.rainMm?.let { it * 3600 / sh.m } ?: 0.0, 0.1) else 0.0
+              val r = if (x.timeUtc + sh.m > hourEnd && rainsAt(x)) maxOf(x.rainMm?.let { it * 3600 / sh.m } ?: 0.0, 0.1) else 0.0
               Bar(r, (sh.m / 60).toInt(), true, x.timeUtc)
             }
           if (sh.mm >= 0.05) "${mmText(sh.mm)} jusqu’à ${day(sh.to)}${hm(sh.to, p.utcOffsetS)}" else ""
