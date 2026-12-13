@@ -211,7 +211,36 @@ class HomeBoardTest {
     assertEquals(0.0, s[13].r, 0.0)
     assertEquals(0.1, s[14].r, 0.0) // snow without an amount: the bottom of the scale
     assertEquals("snow", s[14].kind)
+    assertEquals(listOf(true, false, true), listOf(s[12].wet, s[13].wet, s[14].wet))
     assertTrue(s.zipWithNext().all { (a, b) -> b.from >= a.to })
+  }
+
+  /**
+   * The card's one rule of where it rains (vigie-api #288, the owner on 2026-12-13: "why don't we have the same thing on the
+   * detection of the rain?"): a quarter of 0,01 mm that AROME-PI calls dry shows nowhere (no drops, a white bar, no veil, no
+   * amount); a quarter of light rain (0,02 mm) that the rain tile counts shows at the first class in the bar and the veil, with
+   * its drops; its amount, under 0,05 mm, is not written.
+   */
+  @Test
+  fun `one rule says where it rains, for the bar, the drops, the veil and the amount`() {
+    val h13 = hour + 2 * 3600
+    val st = ShortTerm(15, listOf(ShortStep(h13, null, "none", 0.01), ShortStep(h13 + 900, null, "none", 0.0), ShortStep(h13 + 1800, null, "rain", 0.02), ShortStep(h13 + 2700, null, "none", 0.0)))
+    val s = HomeBoard.rainSlices(point(hours(), rain = piaf(), shortTerm = st), now).filter { it.from >= h13 && it.to <= h13 + 3600 }
+    assertEquals(listOf(false, false, true, false), s.map { it.wet })
+    assertEquals(listOf(0.0, 0.0, 0.1, 0.0), s.map { it.shown })
+    assertEquals(0.04, s[0].r, 1e-9) // the rate is kept, but a dry slice shows none of it
+    val mm = s.sumOf { it.mmIn(h13, h13 + 3600) }
+    assertEquals(0.02, mm, 1e-9)
+    assertTrue(mm < 0.05)
+    assertEquals(0.0, s[2].mmIn(h13, h13 + 1800), 0.0)
+    assertTrue(HomeBoard.rainsAt(ShortStep(h13, null, "none", 0.05)))
+    assertFalse(HomeBoard.rainsAt(ShortStep(h13, null, "none", 0.04)))
+    assertTrue(HomeBoard.rainsAt(ShortStep(h13, null, "drizzle")))
+    // A radar step from any rate, an hour of `rain_hourly` from 0,1 mm.
+    val wet = HomeBoard.rainSlices(point(hours(rain = { if (it == 6) 0.1 else if (it == 7) 0.09 else 0.0 }), rain = piaf(0.05)), now)
+    assertTrue(wet.first { it.r > 0 && it.to - it.from <= 300 }.wet)
+    assertTrue(wet.first { it.from == hour + 6 * 3600 }.wet)
+    assertFalse(wet.first { it.from == hour + 7 * 3600 }.wet)
   }
 
   @Test

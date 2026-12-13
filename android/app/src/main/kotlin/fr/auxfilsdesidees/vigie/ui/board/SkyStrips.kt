@@ -79,8 +79,11 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
   fun xAt(t: Long): Float = if (t < h0 + 3600) (t - h0) * (w1 / 3600f) else w1 + (t - h0 - 3600) * (cw / 3600f)
 
   private val moon = moonArcs(p.moonPasses)
-  private val slots = HomeBoard.rainSlots(p, now).map { RainSpan(it.from, it.to, it.r ?: if (it.wet) 0.1 else 0.0) }.filter { it.from < h0 + 3600 }
-  private val steps = HomeBoard.rainSteps(p, now).filter { it.to > h0 + 3600 }.map { RainSpan(max(it.start, h0 + 3600), it.to, it.r) }
+  /** The rain slice by slice; the veil and the ribbon get the same slices as the drops and the bar, a wet one at least at the first class. */
+  private val all = HomeBoard.rainSlices(p, now)
+  private fun veil(q: HomeBoard.Slice, from: Long, to: Long) = RainSpan(from, to, q.shown)
+  private val slots = all.filter { it.from < h0 + 3600 }.map { veil(it, it.from, minOf(it.to, h0 + 3600)) }
+  private val steps = all.filter { it.to > h0 + 3600 }.map { veil(it, max(it.from, h0 + 3600), it.to) }
 
   private fun rr(x: Float, y: Float, w: Float, h: Float, r: Float) = RoundRect(x, y, x + max(0f, w), y + max(0f, h), CornerRadius(r))
 
@@ -106,7 +109,6 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
   val signs: List<SignAt> =
     run {
       val codes = hourCodes(p, now)
-      val all = HomeBoard.rainSlices(p, now)
       val out = ArrayList<SignAt>()
       list.forEachIndexed { i, x ->
         val k = codes[x.ts]
@@ -118,12 +120,12 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
         fun at(s: Sign, x0: Float, w: Float, n: Int = 0) = SignAt(s, x0, hh + g.signs[0], w, g.signs[1] - g.signs[0], g.u, seed + n, base - 13, 16f, if (i == 0) 0 else 1)
         val mine = all.filter { it.to > x.ts && it.from < t2 }
         if (i > 0) {
-          val mm = mine.sumOf { it.r * (minOf(it.to, t2) - maxOf(it.from, x.ts)) / 3600 }
+          val mm = mine.sumOf { it.mmIn(x.ts, t2) }
           if (mm >= 0.05) amounts += mid(i) to mm
         }
         val c0 = left(i) + 2
         val c1 = left(i) + width(i) - 2
-        for (q in mine) bar += BarPiece(xAt(maxOf(q.from, x.ts)).coerceIn(c0, c1), xAt(minOf(q.to, t2)).coerceIn(c0, c1), q.r)
+        for (q in mine) bar += BarPiece(xAt(maxOf(q.from, x.ts)).coerceIn(c0, c1), xAt(minOf(q.to, t2)).coerceIn(c0, c1), q.shown)
         if (mine.any { it.to - it.from < 3600 } && (sg == null || sg.p == "" || sg.p == "rain" || sg.p == "drizzle")) {
           if (sg != null && (sg.fog || sg.bolt)) out += at(sg.copy(p = "", n = 0), lo, hi - lo)
           var run: Triple<Sign, Float, Float>? = null
@@ -145,7 +147,7 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
             val code = if (q.kind in HomeBoard.SNOWY) 71 else if (q.kind == "drizzle" || (q.kind == null && sg?.p == "drizzle")) 53 else 61
             val a = xAt(maxOf(q.from, x.ts)).coerceIn(lo, hi)
             val b = xAt(minOf(q.to, t2)).coerceIn(lo, hi)
-            val wet = if (q.r > 0) signOf(code, q.r) else null
+            val wet = if (q.wet) signOf(code, q.r) else null
             val cur = run
             if (cur != null && wet != null && cur.first == wet && abs(cur.third - a) < 0.5f) {
               run = Triple(cur.first, cur.second, b)

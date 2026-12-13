@@ -1,0 +1,1 @@
+- Android app: one rule says where it rains in the drawn sky of the hours, the rain tile's: a quarter hour of AROME-PI rains when it says a kind of precipitation or 0.05 mm at least. The bar of the slices no longer marks a dry quarter of 0.01 mm, the veil and the ribbon show the light rain the drops and the tile count, and the amount under an hour adds only the slices that rain.
