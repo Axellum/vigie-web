@@ -35,6 +35,7 @@ import fr.auxfilsdesidees.vigie.ui.HomeViewModel
 import fr.auxfilsdesidees.vigie.ui.Locator
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
 import fr.auxfilsdesidees.vigie.ui.SeaViewModel
+import fr.auxfilsdesidees.vigie.ui.HomeLookScreen
 import fr.auxfilsdesidees.vigie.ui.SettingsScreen
 import fr.auxfilsdesidees.vigie.ui.VigieApp
 import fr.auxfilsdesidees.vigie.ui.WarningsScreen
@@ -47,8 +48,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 
 /**
- * Five destinations: the tabs ([Main]), the page « Mes lieux et mes spots » ([Settings]), the official warnings of the
- * place shown ([WarningsPage]), the sea map ([MapPage]), which opens on the place shown, and « Mes alertes » ([AlertsPage]). One view model for all, held by the activity, so a choice made in the settings is
+ * Six destinations: the tabs ([Main]), the page « Mes lieux et mes spots » ([Settings]) and its « Affichage de l'Accueil »
+ * ([HomeLookPage]), the official warnings of the place shown ([WarningsPage]), the sea map ([MapPage]), which opens on the
+ * place shown, and « Mes alertes » ([AlertsPage]). One view model for all, held by the activity, so a choice made in the settings is
  * on the tabs when the user comes back. Instant, by taste.
  *
  * [placeAsked] is the place a widget or a notification was touched for: the tabs come back and show it (with its warnings
@@ -253,8 +255,10 @@ fun MainNavigation(
               backStack.add(MapPage)
               seaMap.openSavedRoute(saved, dir)
             },
+            onHomeLook = { backStack.add(HomeLookPage) },
           ) { backStack.removeLastOrNull() }
         }
+        entry<HomeLookPage> { HomeLookScreen { backStack.removeLastOrNull() } }
         entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
         entry<MapPage> { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } }
         entry<AlertsPage> { AlertsScreen(viewModel, nearby) { backStack.removeLastOrNull() } }

@@ -312,6 +312,26 @@ class HomeBoardTest {
     }
 
   @Test
+  fun `a day the hours do not cover takes its own gust and direction, a gust no stronger than its wind left out`() {
+    // The hours cover today (from the hour under way) but not tomorrow: tomorrow and after read `gust_max` and `wind_deg`.
+    val list =
+      listOf(
+        Day(today, 3, 4.0, 13.0, 0.0, 20.0, 30.0, windDeg = 90.0, gustMax = 70.0),
+        Day("2026-11-28", 3, 4.0, 13.0, 0.0, 20.0, 30.0, windDeg = 200.0, gustMax = 45.0),
+        Day("2026-11-29", 3, 4.0, 13.0, 0.0, 20.0, 30.0, windDeg = 310.0, gustMax = 25.0),
+        Day("2026-11-30", 3, 4.0, 13.0, 0.0, 20.0, 30.0),
+      )
+    val d = HomeBoard.days(point(hours(), list), now, 7)
+    assertEquals(270.0, d[0].deg!!, 0.5) // today: from its hours, not from the day
+    assertEquals(45.0, d[1].gust!!, 0.0)
+    assertEquals(200.0, d[1].deg!!, 0.0)
+    assertNull(d[2].gust) // 25 km/h of gusts under 30 of wind: none
+    assertEquals(310.0, d[2].deg!!, 0.0)
+    assertNull(d[3].gust)
+    assertNull(d[3].deg)
+  }
+
+  @Test
   fun `the days start today and name themselves as the card does`() {
     val d = HomeBoard.days(point(hours(), days(30.0)), now, 7)
     assertEquals(7, d.size)

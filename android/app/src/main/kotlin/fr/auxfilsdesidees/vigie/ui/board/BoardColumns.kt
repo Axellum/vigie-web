@@ -163,10 +163,10 @@ internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>
 }
 
 /** One column of the hours, the days or the widget's frise: its glow, and a green line around the one under way. */
-internal fun DrawScope.column(pal: BoardPalette, left: Float, width: Float, height: Float, glow: Brush, ring: Boolean, radius: Float) {
+internal fun DrawScope.column(pal: BoardPalette, left: Float, width: Float, height: Float, glow: Brush, ring: Boolean, radius: Float, gap: Float = 1f) {
   val k = density
-  val x = (left + 1) * k
-  val cw = maxOf(1f, width - 2) * k
+  val x = (left + gap) * k
+  val cw = maxOf(1f, width - 2 * gap) * k
   drawRoundRect(glow, Offset(x, 0f), Size(cw, height * k), CornerRadius(radius * k))
   if (ring) {
     val s = 1.5f * k

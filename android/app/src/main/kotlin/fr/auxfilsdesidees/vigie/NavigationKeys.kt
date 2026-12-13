@@ -11,6 +11,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Settings : NavKey
 
+/** « Affichage de l'Accueil », opened from « Mes lieux et mes spots ». */
+@Serializable data object HomeLookPage : NavKey
+
 /** The official warnings of the place shown, in full (opened from the banner of the Accueil, or by a notification). */
 @Serializable data object WarningsPage : NavKey
 
