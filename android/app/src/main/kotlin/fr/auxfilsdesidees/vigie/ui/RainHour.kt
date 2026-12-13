@@ -39,13 +39,14 @@ object RainHour {
     if (STALE.containsMatchIn(p.provider.orEmpty())) return UNKNOWN
     if (p.serverUtc > 0 && nowUtc - p.serverUtc > MAX_AGE_S) return UNKNOWN
     val step = rain.stepMinutes
-    // Whether it rains now is the radar's where the API measures it (vigie-api ADR 0082); the steps tell the rest.
-    val wet = rain.mmPerStep.mapIndexed { i, mm -> if (i == 0 && rain.wetNow != null) rain.wetNow else mm > WET_STEP_MM }
+    // Whether it rains now is the radar's where the API measured it lately (vigie-api ADR 0082); the steps tell the rest.
+    val measured = rain.measuredNow(nowUtc)
+    val wet = rain.mmPerStep.mapIndexed { i, mm -> if (i == 0 && measured != null) measured else mm > WET_STEP_MM }
     val first = wet.indexOf(true)
     if (first < 0) return View(Status.None, maxMmH = 0.0, halfHour = rain.halfHour)
     var last = first
     while (last + 1 < wet.size && wet[last + 1]) last++
-    val rates = rain.mmPerStep.mapIndexed { i, mm -> if (i == 0 && rain.wetNow == true) maxOf(mm * 60 / step, rain.radarMmH ?: 0.0) else mm * 60 / step }
+    val rates = rain.mmPerStep.mapIndexed { i, mm -> if (i == 0 && measured == true) maxOf(mm * 60 / step, rain.radarRate) else mm * 60 / step }
     return View(
       status = if (first == 0) Status.Now else Status.Soon,
       inMin = first * step,

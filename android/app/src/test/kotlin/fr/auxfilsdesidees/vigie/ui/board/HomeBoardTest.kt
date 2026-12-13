@@ -171,20 +171,47 @@ class HomeBoardTest {
     assertEquals("modérée", t.sub)
   }
 
+  /** The radar read [ago] seconds before now, as the API gives it (`wet_now` from the `radar`). */
+  private fun RainNowcast.radar(wet: Boolean, mmH: Double, ago: Long = 120) = copy(wetNow = wet, radarMmH = mmH, wetNowSource = "radar", radarUtc = now - ago)
+
   @Test
   fun `the radar measuring rain now says it rains, though the late steps are dry`() {
-    val p = point(hours(), rain = piaf().copy(wetNow = true, radarMmH = 1.2))
+    val p = point(hours(), rain = piaf().radar(true, 1.2))
     assertEquals(0, HomeBoard.nowcastFirst(p, now))
     val t = HomeBoard.rainTile(p, now)!!
     assertEquals("Il pleut", t.head)
     assertEquals("modérée", t.sub)
+    assertEquals(1.2, HomeBoard.nowcastBars(p, now)[0].r, 1e-9)
   }
 
   @Test
   fun `the radar measuring it dry now leaves the step under way, the rain comes with the next`() {
-    val p = point(hours(), rain = piaf(1.5, 1.5).copy(wetNow = false, radarMmH = 0.0))
+    val p = point(hours(), rain = piaf(1.5, 1.5).radar(false, 0.0))
     assertEquals(4, HomeBoard.nowcastFirst(p, now))
     assertEquals("Pluie dans 4${nb}min", HomeBoard.rainTile(p, now)!!.head)
+    assertEquals(0.0, HomeBoard.nowcastBars(p, now)[0].r, 0.0)
+  }
+
+  @Test
+  fun `an old radar image, or a wet now from the forecast, leaves the steps to say it`() {
+    assertEquals(-1, HomeBoard.nowcastFirst(point(hours(), rain = piaf().radar(true, 1.2, ago = 1500)), now))
+    assertEquals(-1, HomeBoard.nowcastFirst(point(hours(), rain = piaf().radar(true, 1.2).copy(wetNowSource = "forecast")), now))
+  }
+
+  @Test
+  fun `the slices of the rain go by 5 minutes, then by AROME-PI's quarter hours, then by the hour`() {
+    val st = ShortTerm(15, listOf(ShortStep(now + 3540, null, "drizzle", 0.1), ShortStep(now + 4440, null, "none", 0.0), ShortStep(now + 5340, null, "snow")))
+    val s = HomeBoard.rainSlices(point(hours(), rain = piaf(0.0, 2.0), shortTerm = st), now)
+    assertEquals(now, s[0].from)
+    assertEquals(now + 240, s[0].to)
+    assertEquals(2.0, s[1].r, 0.0)
+    assertEquals(12, s.indexOfFirst { it.kind == "drizzle" })
+    assertEquals(now + 3540, s[12].from)
+    assertEquals(0.4, s[12].r, 1e-9) // 0,1 mm in 15 minutes
+    assertEquals(0.0, s[13].r, 0.0)
+    assertEquals(0.1, s[14].r, 0.0) // snow without an amount: the bottom of the scale
+    assertEquals("snow", s[14].kind)
+    assertTrue(s.zipWithNext().all { (a, b) -> b.from >= a.to })
   }
 
   @Test

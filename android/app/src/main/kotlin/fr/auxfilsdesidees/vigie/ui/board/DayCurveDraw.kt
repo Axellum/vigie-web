@@ -86,6 +86,37 @@ internal fun DrawScope.placeTurns(m: TextMeasurer, f: CurveFrame, width: Float, 
   return wanted.mapIndexedNotNull { i, (t, h, at) -> placed[i]?.let { PlacedTurn(t.peak, at, it, "${HomeBoard.fmt(h.c)}°", h.c) } }
 }
 
+/**
+ * The drawn sky's labels of the curve (the card's `daily`, vigie-api #285): the high and the low of each day at their hour (the
+ * first of the hours that reach it), each inside the column of its day, for the same two figures every day; one not kept when it
+ * would overlap one already placed.
+ */
+internal fun DrawScope.placeDaily(m: TextMeasurer, f: CurveFrame, peak: Float, bottom: Float, above: Float): List<PlacedTurn> {
+  val laid = ArrayList<DayCurve.Box>()
+  val out = ArrayList<PlacedTurn>()
+  for (j in 0 until f.cols) {
+    val from = f.s.starts[f.first + j]
+    val to = f.s.starts[f.first + j + 1]
+    val day = f.hours.indices.filter { f.hours[it].t >= from && f.hours[it].t < to }
+    if (day.isEmpty()) continue
+    val top = day.maxBy { f.hours[it].c }
+    val dip = day.minBy { f.hours[it].c }
+    for ((i, isPeak) in if (dip == top) listOf(top to true) else listOf(top to true, dip to false)) {
+      val v = f.hours[i].c
+      val text = "${HomeBoard.fmt(v)}°"
+      val size = if (isPeak) peak else bottom
+      val w = textWidth(m, AnnotatedString(text), size, if (isPeak) FontWeight.Bold else FontWeight.Medium)
+      val at = f.points[i]
+      val x = (at.x - w / 2).coerceIn(f.cw * j + 2, maxOf(f.cw * j + 2, f.cw * (j + 1) - 2 - w))
+      val box = DayCurve.Box(x, if (isPeak) at.y - above else at.y + 7, w, size * 1.2f)
+      if (laid.any { box.x < it.x + it.w && it.x < box.x + box.w && box.y < it.y + it.h && it.y < box.y + box.h }) continue
+      laid += box
+      out += PlacedTurn(isPeak, at, box, text, v)
+    }
+  }
+  return out
+}
+
 /** The nights behind the curve: a dark band from sunset to sunrise of each column, over the height of the temperatures' zone, labels included. */
 internal fun DrawScope.drawNights(pal: BoardPalette, f: CurveFrame) {
   val k = density
