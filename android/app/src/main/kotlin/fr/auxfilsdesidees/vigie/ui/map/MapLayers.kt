@@ -96,6 +96,7 @@ internal object MapLayers {
   private const val LABELS = "vigie-labels"
   private const val PLACES = "vigie-places"
   private const val ME = "vigie-me"
+  private const val PICKED = "vigie-picked"
   private const val WIND = "vigie-wind"
   private const val BEAKS = "vigie-wind-beaks"
   private const val BADGES = "vigie-wind-badges"
@@ -195,6 +196,10 @@ internal object MapLayers {
         .withFilter(has("followed"))
         .withProperties(iconImage(concat(literal(STAR), toString(get("band")))), iconAllowOverlap(true), iconIgnorePlacement(true))
     )
+    // The point picked by a long press: a yellow pin, its tip on the point.
+    style.addImage(PICKED, Marks.pin(metrics.density, metrics.densityDpi))
+    style.addSource(GeoJsonSource(PICKED, EMPTY))
+    style.addLayer(SymbolLayer(PICKED, PICKED).withProperties(iconImage(PICKED), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconAllowOverlap(true), iconIgnorePlacement(true)))
     style.addSource(GeoJsonSource(ME, EMPTY))
     style.addLayer(
       CircleLayer(ME, ME).withProperties(circleRadius(7f), circleColor("#4b9dff"), circleStrokeWidth(3f), circleStrokeColor("#ffffff"))
@@ -464,6 +469,11 @@ internal object MapLayers {
   private const val KEPT_TOWN_IMAGES = 200
 
   /** The phone's position, a blue dot (it never leaves the phone). */
+  /** The pin of the point picked on the map by a long press; none for null. */
+  fun showPicked(style: Style, at: Pair<Double, Double>?) {
+    style.getSourceAs<GeoJsonSource>(PICKED)?.setGeoJson(at?.let { (lat, lon) -> """{"type":"Point","coordinates":[$lon,$lat]}""" } ?: EMPTY)
+  }
+
   fun showMe(style: Style, lat: Double, lon: Double) {
     style.getSourceAs<GeoJsonSource>(ME)?.setGeoJson("""{"type":"Point","coordinates":[$lon,$lat]}""")
   }
@@ -522,6 +532,31 @@ internal object Marks {
     canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; style = Paint.Style.STROKE; strokeWidth = 3.5f * density; strokeJoin = Paint.Join.ROUND })
     canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = hex.toColorInt() })
     canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ACCENT; style = Paint.Style.STROKE; strokeWidth = 1.6f * density; strokeJoin = Paint.Join.ROUND })
+    return bitmap
+  }
+
+  /** The point picked by a long press: a yellow map pin with a dark ring and a dark eye, its tip at the bottom middle. */
+  fun pin(density: Float, densityDpi: Int): Bitmap {
+    val d = density
+    val w = 30f * d
+    val h = 38f * d
+    val bitmap = Bitmap.createBitmap(ceil(w).toInt(), ceil(h).toInt(), Bitmap.Config.ARGB_8888)
+    bitmap.density = densityDpi
+    val canvas = Canvas(bitmap)
+    val cx = w / 2
+    val r = 12f * d
+    val cy = r + 2f * d
+    // A round head and two sides that meet at the tip.
+    val body = Path().apply {
+      addCircle(cx, cy, r, Path.Direction.CW)
+      moveTo(cx - r * 0.86f, cy + r * 0.5f)
+      lineTo(cx, h - 1.5f * d)
+      lineTo(cx + r * 0.86f, cy + r * 0.5f)
+      close()
+    }
+    canvas.drawPath(body, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; style = Paint.Style.STROKE; strokeWidth = 3f * d; strokeJoin = Paint.Join.ROUND })
+    canvas.drawPath(body, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ACCENT })
+    canvas.drawCircle(cx, cy, 4.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK })
     return bitmap
   }
 

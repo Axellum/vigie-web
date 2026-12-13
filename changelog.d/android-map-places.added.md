@@ -1,0 +1,1 @@
+- Android app: a long press on the map shows the weather of that point, to keep under a name with one of six pictures; the house makes it « ma maison », first of the list. The name of the place in the head lists the places with their weather, and « Mes lieux » changes a place's name and picture.

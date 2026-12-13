@@ -73,7 +73,7 @@
     <string name="settings_title">My places and spots</string>
     <string name="back">Back</string>
     <string name="places_header">Followed places</string>
-    <string name="places_hint">The selected place is shown on Home, Hours and Sea. On Home, swipe to switch between places.</string>
+    <string name="places_hint">The selected place is shown on Home, Hours and Sea. On Home, swipe to switch between places, or touch its name. The pencil changes the name and the picture of a place; the house makes it my home, first of the list.</string>
     <string name="place_shown">shown</string>
     <string name="place_remove">Remove %1$s</string>
     <string name="place_add">Add a place</string>
@@ -503,4 +503,44 @@
     <string name="look_block_days">Days</string>
     <string name="look_blocks_hint">A block removed leaves its room to the others; one always stays.</string>
     <string name="look_hint">The same settings for every place, kept on this phone. Without a setting, the home page is the Home Assistant card\'s.</string>
+
+    <!-- Places kept from the map and their pictures (as the Home Assistant card's places) -->
+    <string name="icon_pin">Pin</string>
+    <string name="icon_home">Home</string>
+    <string name="icon_fish">Fish</string>
+    <string name="icon_mountain">Mountain</string>
+    <string name="icon_waves">Waves</string>
+    <string name="icon_star">Star</string>
+    <string name="place_sub_home">my home</string>
+    <string name="place_sub_here">my position</string>
+    <string name="place_sub_kept">kept on %1$s from the map</string>
+    <string name="place_sub_followed">followed place</string>
+    <string name="coord_north">N</string>
+    <string name="coord_south">S</string>
+    <string name="coord_east">E</string>
+    <string name="coord_west">W</string>
+    <string name="place_name_label">Name</string>
+    <string name="place_name_count">%1$d / %2$d</string>
+    <string name="place_name_hint">Fishing spot</string>
+    <string-array name="place_name_ideas">
+        <item>Home</item>
+        <item>Country house</item>
+        <item>Fishing spot</item>
+        <item>Chalet</item>
+    </string-array>
+    <string name="place_home_note">The house makes this place my home: first of the list, only one.</string>
+    <string name="place_keep">Keep</string>
+    <string name="place_save">Save</string>
+    <string name="place_edit">Name and picture of %1$s</string>
+    <string name="place_edit_title">Name and picture</string>
+    <string name="map_point">Point picked</string>
+    <string name="map_point_near">near %1$s</string>
+    <string name="map_keep_place">Keep this place</string>
+    <string name="map_all_home">Its whole home page</string>
+    <string name="map_kept">« %1$s » is in your places: its home page, its bell and the widgets.</string>
+    <string name="map_kept_exists">A followed place is already at this point.</string>
+    <string name="map_pick_hint">Long press: the weather of this point</string>
+    <string name="places_menu">My places: choose the place shown</string>
+    <string name="places_put">Put a place on the map</string>
+    <string name="places_manage">Manage my places</string>
 </resources>

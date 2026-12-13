@@ -11,6 +11,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /** Where the choices are kept: the app's private preferences on the phone, an in-memory map in the tests. */
@@ -41,6 +42,41 @@ data class Choices(
   /** The place added at the end and shown; null when a place at the same point is already followed. */
   fun add(place: FollowedPlace): Choices? =
     if (places.any { it.key == place.key }) null else copy(places = places + place.copy(spots = place.spots.distinct()), current = places.size)
+
+  /**
+   * A point of the map kept under a name with its [icon] (« Garder ce lieu »), at [atUtc]: followed alone, without spots,
+   * and shown. Null when a place at the same point is followed already. The house makes it « ma maison » ([mark]).
+   */
+  fun keep(place: Place, icon: PlaceIcon, atUtc: Long): Choices? {
+    val kept = FollowedPlace(place.copy(name = place.name.trim().take(NAME_MAX), here = false), emptyList(), icon = icon, keptUtc = atUtc)
+    return add(kept)?.homed(kept.key, kept.key)
+  }
+
+  /**
+   * The name and the picture of the place [key] (« Nom et icône »); a blank name keeps the name it had. The place « Ici »
+   * takes neither: its name is the phone's town and its picture the phone's. The house makes the place « ma maison »: the
+   * one of before goes back to the pin, and the new one goes first; the place shown stays shown.
+   */
+  fun mark(key: String, name: String, icon: PlaceIcon): Choices {
+    val index = places.indexOfFirst { it.key == key }
+    if (index < 0 || places[index].place.here) return this
+    val clean = name.trim().take(NAME_MAX)
+    val marked = places.mapIndexed { k, f -> if (k != index) f else f.copy(place = if (clean.isEmpty()) f.place else f.place.copy(name = clean), icon = icon) }
+    return copy(places = marked).homed(key, currentPlace?.key)
+  }
+
+  /**
+   * « Ma maison » first of the list, and only one: when [chosen] has the house, any other goes back to the pin. The place
+   * [shown] stays the one shown.
+   */
+  private fun homed(chosen: String, shown: String?): Choices {
+    var list = places
+    if (list.any { it.key == chosen && it.home }) list = list.map { if (it.key != chosen && it.home) it.copy(icon = PlaceIcon.Pin) else it }
+    val home = list.indexOfFirst { it.home }
+    if (home > 0) list = listOf(list[home]) + list.filterIndexed { k, _ -> k != home }
+    val at = shown?.let { key -> list.indexOfFirst { it.key == key } }?.takeIf { it >= 0 } ?: current
+    return copy(places = list, current = at.coerceIn(0, (list.size - 1).coerceAtLeast(0)))
+  }
 
   /**
    * Without the place at [index]; the shown place stays the same one when it can, else its neighbour. Without « Ici », its
@@ -246,7 +282,7 @@ data class Choices(
     return copy(
       places =
         places.mapIndexed { k, f ->
-          if (k == index) f.copy(place = f.place.copy(name = "", region = null, here = true), rain = null, gusts = null, hail = null, aurora = null)
+          if (k == index) f.copy(place = f.place.copy(name = "", region = null, here = true), rain = null, gusts = null, hail = null, aurora = null, icon = null, keptUtc = null)
           else f
         }
     )
@@ -268,6 +304,9 @@ data class Choices(
 
   companion object {
     val EMPTY = Choices(emptyList(), 0)
+
+    /** The longest name of a place kept from the map, as the card's (`SAVED_NAME_MAX`). */
+    const val NAME_MAX = 40
   }
 }
 
@@ -300,6 +339,8 @@ class PlacesStore(private val kv: KeyValue) {
                     f.bell?.let { put("bell", it.name) }
                     if (f.place.here) put("here", true)
                     if (f.parked.isNotEmpty()) put("parked", JsonArray(f.parked.map(::JsonPrimitive)))
+                    f.icon?.let { put("icon", it.key) }
+                    f.keptUtc?.let { put("kept", it) }
                     f.rain?.let { r ->
                       put(
                         "rain",
@@ -486,7 +527,10 @@ class PlacesStore(private val kv: KeyValue) {
                     on = (a["on"] as? JsonPrimitive)?.booleanOrNull != false,
                   )
                 }
-            FollowedPlace(Place(name, lat, lon, region, here), spots, bell, parked, rain, gusts, hail, aurora)
+            // A place that follows the phone has the phone's picture.
+            val icon = PlaceIcon.of((o["icon"] as? JsonPrimitive)?.contentOrNull)?.takeIf { !here }
+            val kept = (o["kept"] as? JsonPrimitive)?.longOrNull?.takeIf { !here }
+            FollowedPlace(Place(name, lat, lon, region, here), spots, bell, parked, rain, gusts, hail, aurora, icon, kept)
           }
         val current = root["current"]?.jsonPrimitive?.intOrNull ?: 0
         val travel = if (hereSeen) travel(root["travel"] as? JsonObject) else Travel.NONE

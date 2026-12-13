@@ -29,7 +29,8 @@ data class Place(val name: String, val lat: Double, val lon: Double, val region:
  * spots of the place « Ici » left behind by a journey: they come back to [spots] when the phone comes back near them.
  * [rain] is its rain alert (« Mes alertes »), null without one; [gusts] and [hail] its alerts of strong gusts and of hail
  * possible; [aurora] its alert of the aurora visible. The place « Ici » never has one: Vigie does not follow the phone for
- * its alerts.
+ * its alerts. [icon] is the picture chosen for it (null, none: the pin), [PlaceIcon.Home] making it « ma maison », first of
+ * the list and the only one; [keptUtc] when it was kept from a point of the map (null for a place found by its name).
  */
 data class FollowedPlace(
   val place: Place,
@@ -40,7 +41,13 @@ data class FollowedPlace(
   val gusts: GustAlert? = null,
   val hail: HailAlert? = null,
   val aurora: AuroraAlert? = null,
+  val icon: PlaceIcon? = null,
+  val keptUtc: Long? = null,
 ) {
+  /** Whether this place is « ma maison »: the house was chosen for it. */
+  val home: Boolean
+    get() = icon == PlaceIcon.Home
+
   /**
    * Two followed places never share a key: the app refuses a second place at the same point. The place « Ici » keeps the
    * same key wherever the phone goes, so that its widgets and its page follow it.
@@ -54,6 +61,24 @@ data class FollowedPlace(
 
   companion object {
     const val HERE_KEY = "here"
+  }
+}
+
+/**
+ * The picture of a followed place, the six of the Home Assistant card's places (ADR 0081 of the API), under the same [key]:
+ * the pin (the default), the house (« ma maison »), a fish, a mountain, waves, a star.
+ */
+enum class PlaceIcon(val key: String) {
+  Pin("pin"),
+  Home("home"),
+  Fish("fish"),
+  Mountain("mountain"),
+  Waves("waves"),
+  Star("star");
+
+  companion object {
+    /** The picture of [key]; null for none or one this version does not know. */
+    fun of(key: String?): PlaceIcon? = entries.firstOrNull { it.key == key }
   }
 }
 

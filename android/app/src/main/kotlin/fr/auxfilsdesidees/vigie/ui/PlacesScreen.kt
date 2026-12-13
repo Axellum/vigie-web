@@ -121,6 +121,8 @@ internal fun SettingsScreen(
     }
   }
   var adding by rememberSaveable { mutableStateOf(false) }
+  // The place whose name and picture are being changed (its key), null when none.
+  var editing by rememberSaveable { mutableStateOf<String?>(null) }
   var exists by remember { mutableStateOf(false) }
   val choices = app.choices
 
@@ -180,10 +182,18 @@ internal fun SettingsScreen(
             .padding(start = 10.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          Icon(painterResource(placeIcon(f)), contentDescription = null, tint = placeTint(f), modifier = Modifier.size(20.dp))
+          Spacer(Modifier.width(10.dp))
           Column(Modifier.weight(1f)) {
             Text(f.place.label, color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
-            val where = listOfNotNull(Words.where(f.place.region), if (shown) stringResource(R.string.place_shown) else null).joinToString(" · ")
-            if (where.isNotEmpty()) Text(where, color = if (shown) VigieColors.Accent else VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
+            val where = listOfNotNull(placeSub(f), if (shown) stringResource(R.string.place_shown) else null).joinToString(" · ")
+            Text(where, color = if (shown) VigieColors.Accent else VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
+          }
+          // The place « Ici » has the phone's name and picture.
+          if (!f.place.here) {
+            IconButton(onClick = { editing = f.key }) {
+              Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.place_edit, f.place.label), tint = VigieColors.Text3, modifier = Modifier.size(20.dp))
+            }
           }
           if (canNotify) BellPill(f.bell, f.place.label) { bellFor = i }
           if (choices.places.size > 1) {
@@ -200,6 +210,9 @@ internal fun SettingsScreen(
       }
     }
     Text(stringResource(R.string.places_hint), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+    editing?.let { key ->
+      choices.places.firstOrNull { it.key == key }?.let { f -> PlaceNameDialog(f, { name, icon -> viewModel.markPlace(f.key, name, icon) }) { editing = null } } ?: run { editing = null }
+    }
 
     if (!adding) {
       AccentAction(R.drawable.ic_add, stringResource(R.string.place_add)) { adding = true }

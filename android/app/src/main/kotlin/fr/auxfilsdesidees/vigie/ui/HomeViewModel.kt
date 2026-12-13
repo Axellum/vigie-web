@@ -14,6 +14,7 @@ import fr.auxfilsdesidees.vigie.data.GustAlert
 import fr.auxfilsdesidees.vigie.data.HailAlert
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceHit
+import fr.auxfilsdesidees.vigie.data.PlaceIcon
 import fr.auxfilsdesidees.vigie.data.PlacesStore
 import fr.auxfilsdesidees.vigie.data.RainAlert
 import fr.auxfilsdesidees.vigie.data.SlotAlert
@@ -512,6 +513,31 @@ class HomeViewModel(
     afterStar(next, starred.place)
     return starred
   }
+
+  /**
+   * « Garder ce lieu » on a point of the map: followed alone under its name, with its [icon], and shown; « Annuler » takes
+   * it away ([undoStar]). Null when a place at that point is followed already.
+   */
+  fun keepPlace(place: Place, icon: PlaceIcon): Starred? {
+    val next = _app.value.choices.keep(place, icon, clock() / 1000) ?: return null
+    val kept = next.currentPlace ?: return null
+    afterStar(next, kept.key)
+    return Starred.Town(kept.key, kept.place.label)
+  }
+
+  /** « Nom et icône » of a followed place ([Choices.mark]): the house makes it « ma maison », first of the list. */
+  fun markPlace(key: String, name: String, icon: PlaceIcon) {
+    val choices = _app.value.choices
+    val next = choices.mark(key, name, icon)
+    if (next == choices) return
+    save(next)
+    // The new name is the one of its page at once, and of its widgets.
+    _app.value.states[key]?.let { setState(key, it.namedNow(key)) }
+    viewModelScope.launch { tell() }
+  }
+
+  /** The town nearest to a point (the site's, as for « Ici »): what a point picked on the map is « près de »; null when none. */
+  suspend fun nearTown(lat: Double, lon: Double): PlaceHit? = bonus { repository.nearestPlace(lat, lon) }
 
   /**
    * What a star taken away on the map changed, for its « Annuler »: the choices before and after, and the place to read
