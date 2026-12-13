@@ -443,6 +443,20 @@ class VigieParserTest {
   }
 
   @Test
+  fun `the radar's rain now is read, and an older API says nothing of it`() {
+    val p =
+      VigieParser.point(
+        """{"server_utc": 10, "rain_nowcast": {"mm_per_step": [0, 0, 0, 0], "wet_now": true, "wet_now_source": "radar",
+            "radar_utc": 5, "radar_mm_h": 1.8, "radar_near_mm_h": 2.1}}"""
+      )
+    assertEquals(true, p.rainSoon!!.wetNow)
+    assertEquals(1.8, p.rainSoon!!.radarMmH!!, 0.0)
+    val old = VigieParser.point("""{"server_utc": 10, "rain_nowcast": {"mm_per_step": [0, 0, 0, 0]}}""")
+    assertNull(old.rainSoon!!.wetNow)
+    assertNull(old.rainSoon!!.radarMmH)
+  }
+
+  @Test
   fun `a rate without a number leaves the 5-minute rates out, the steps stay`() {
     val p = VigieParser.point("""{"server_utc": 10, "rain_nowcast": {"mm_per_step": [0, 0, 0, 0], "rate_5m_mm_h": [0, null, 0]}}""")
     assertNull(p.rainSoon!!.rate5mMmH)

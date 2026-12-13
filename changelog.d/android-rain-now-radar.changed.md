@@ -1,0 +1,1 @@
+- Android app: « Il pleut » on the home page and in the widget follows the rain the radar measures now, where the API gives it (`wet_now`), and the rain to come is counted from the next step; an older API reads as before.

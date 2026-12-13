@@ -172,6 +172,22 @@ class HomeBoardTest {
   }
 
   @Test
+  fun `the radar measuring rain now says it rains, though the late steps are dry`() {
+    val p = point(hours(), rain = piaf().copy(wetNow = true, radarMmH = 1.2))
+    assertEquals(0, HomeBoard.nowcastFirst(p, now))
+    val t = HomeBoard.rainTile(p, now)!!
+    assertEquals("Il pleut", t.head)
+    assertEquals("modérée", t.sub)
+  }
+
+  @Test
+  fun `the radar measuring it dry now leaves the step under way, the rain comes with the next`() {
+    val p = point(hours(), rain = piaf(1.5, 1.5).copy(wetNow = false, radarMmH = 0.0))
+    assertEquals(4, HomeBoard.nowcastFirst(p, now))
+    assertEquals("Pluie dans 4${nb}min", HomeBoard.rainTile(p, now)!!.head)
+  }
+
+  @Test
   fun `a dry hour tells when the next rain comes, or until when it stays dry`() {
     val wet = HomeBoard.rainTile(point(hours(rain = { if (it == 4) 0.8 else 0.0 }), rain = piaf()), now)!!
     assertEquals("Pas de pluie dans l’heure", wet.head)

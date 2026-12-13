@@ -349,6 +349,13 @@ data class RainNowcast(
   val attribution: String? = null,
   /** How long the steps cover, in minutes: 60, or 30 with the radar extended by Vigie (an older API: 60). */
   val horizonMinutes: Int = 60,
+  /**
+   * Whether it rains now, measured by Météo-France's radar where its last image is fresh (vigie-api ADR 0082): the steps of
+   * PIAF come out a quarter of an hour late and may miss a shower under way. Null when the API does not say (an older API).
+   */
+  val wetNow: Boolean? = null,
+  /** The rate the radar measures at the point, in mm/h (null without a fresh radar image). */
+  val radarMmH: Double? = null,
 ) {
   /** Only the next half hour is known: the words say « dans la demi-heure », never « dans l’heure ». */
   val halfHour: Boolean get() = horizonMinutes < 60
