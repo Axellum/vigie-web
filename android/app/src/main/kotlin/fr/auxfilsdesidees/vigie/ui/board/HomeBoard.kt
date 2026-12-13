@@ -349,7 +349,7 @@ object HomeBoard {
     for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r > 0, b.r, null)
     val st = p.shortTerm
     val m = (st?.intervalMinutes ?: 15) * 60L
-    for (s in st?.steps.orEmpty()) if (s.precipitation != null) push(s.timeUtc, s.timeUtc + m, s.precipitation != "none", s.rainMm?.let { it * 3600 / m }, s.precipitation.takeIf { it != "none" })
+    for (s in st?.steps.orEmpty()) if (s.precipitation != null) push(s.timeUtc, s.timeUtc + m, rainsAt(s), s.rainMm?.let { it * 3600 / m }, s.precipitation.takeIf { it != "none" })
     for (h in currentHours(p, now)) if (h.rainMm != null) push(h.timeUtc, h.timeUtc + 3600, h.rainMm >= 0.1, h.rainMm, wmoPrecip(h.weatherCode))
     return out
   }
@@ -459,7 +459,13 @@ object HomeBoard {
         val sh = nextShower(p, now, hourEnd)
         if (sh != null) {
           head = (if (sh.kind in SNOWY) "Neige " else "Pluie ") + "${day(sh.from)}à ${hm(sh.from, p.utcOffsetS)}"
-          bars = sh.steps.map { x -> Bar(x.rainMm?.let { it * 3600 / sh.m } ?: 0.0, (sh.m / 60).toInt(), true, x.timeUtc) }
+          // A bar lit for a quarter hour that rains only ([rainsAt], the one rule of the card since vigie-api #289), at least at
+          // the first class.
+          bars =
+            sh.steps.map { x ->
+              val r = if (rainsAt(x)) maxOf(x.rainMm?.let { it * 3600 / sh.m } ?: 0.0, 0.1) else 0.0
+              Bar(r, (sh.m / 60).toInt(), true, x.timeUtc)
+            }
           if (sh.mm >= 0.05) "${mmText(sh.mm)} jusqu’à ${day(sh.to)}${hm(sh.to, p.utcOffsetS)}" else ""
         } else nextRain(p, now, nowcastEnd(p) ?: (now + 3600))
       }

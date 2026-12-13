@@ -262,10 +262,10 @@ class DetailsBoardTest {
     assertEquals(74f - 8.8f, q.bars[2].top, 0.001f)
     assertEquals(13.1f, q.bars[3].height, 0f)
     assertEquals(4.8, q.bars[3].rate!!, 1e-9)
-    // 0.1 mm while the model says « none »: a bar all the same, with no amount written.
+    // 0.1 mm while the model says « none »: it rains by the one rule of the card (0,05 mm at least), so it joins the snow before it.
     assertEquals(5.9f, q.bars[7].height, 0f)
     assertEquals(0.4, q.bars[7].rate!!, 1e-9)
-    assertEquals(listOf(2 * cw + 1.5f to "1,6 mm", 6 * cw + 1.5f to "neige · 0,3 mm"), q.amounts.map { it.x to it.text })
+    assertEquals(listOf(2 * cw + 1.5f to "1,6 mm", 6 * cw + 1.5f to "neige · 0,4 mm"), q.amounts.map { it.x to it.text })
     // Two rains too close: the second amount is left out, never written over the first.
     val close = amounts(*Array(20) { i -> Triple(20.0, if (i == 2 || i == 4) "rain" else "none", if (i == 2 || i == 4) 0.4 else 0.0) })
     assertEquals(listOf("0,4 mm"), DetailsBoard.quarter(point(shortTerm = close), now, w)!!.amounts.map { it.text })

@@ -243,6 +243,35 @@ class HomeBoardTest {
     assertFalse(wet.first { it.from == hour + 7 * 3600 }.wet)
   }
 
+  /**
+   * The bars of the tile after a dry hour light the quarter hours that rain only, by the one rule of the card (vigie-api #289,
+   * the owner on 2026-12-13: the bars lit at 0,01 mm while the hours stayed dry): a quarter of 0,01 mm that AROME-PI calls dry
+   * stays dark, a quarter of light rain (0,02 mm) or of drizzle without an amount lights at the first class (0,1 mm/h).
+   */
+  /**
+   * The amount under an hour of the drawn sky adds its quarter hours, as the card writes it: the answer the card read on
+   * 2026-12-13 at 19 h 17 (here from 12 h, the hour under way), 0,2 mm in the hour of 15 h and 1,7 mm in that of 16 h.
+   */
+  @Test
+  fun `the amount of an hour adds its quarter hours, as the card writes it`() {
+    val q = mapOf(4 to ("drizzle" to 0.06), 5 to ("rain" to 0.02), 12 to ("rain" to 0.06), 13 to ("rain" to 0.04), 14 to ("drizzle" to 0.05), 15 to ("drizzle" to 0.05), 16 to ("drizzle" to 0.24), 17 to ("rain" to 1.17), 18 to ("rain" to 0.3))
+    val st = ShortTerm(15, (1..19).map { k -> (q[k] ?: ("none" to 0.0)).let { (kind, mm) -> ShortStep(hour + 900L * k, null, kind, mm) } })
+    val s = HomeBoard.rainSlices(point(hours(rain = { if (it == 3) 0.1 else if (it == 4) 1.7 else 0.0 }), rain = piaf(), shortTerm = st), now)
+    assertEquals(0.2, s.sumOf { it.mmIn(hour + 3 * 3600, hour + 4 * 3600) }, 1e-9)
+    assertEquals(1.71, s.sumOf { it.mmIn(hour + 4 * 3600, hour + 5 * 3600) }, 1e-9)
+    assertEquals(4, s.count { it.wet && it.from >= hour + 3 * 3600 && it.to <= hour + 4 * 3600 })
+  }
+
+  @Test
+  fun `the bars of the rain tile light the quarter hours that rain only`() {
+    val kinds = listOf<Pair<String, Double?>>("rain" to 0.05, "none" to 0.01, "drizzle" to null, "none" to 0.0, "none" to 0.01, "rain" to 0.02, "rain" to 0.5, "none" to 0.0)
+    val st = ShortTerm(15, kinds.mapIndexed { i, (k, mm) -> ShortStep(hour + 900L * (i + 1), null, k, mm) })
+    val tile = HomeBoard.rainTile(point(hours(), rain = piaf(), shortTerm = st), now)!!
+    assertEquals("Pluie à 13${nb}h${nb}30", tile.head)
+    assertEquals(listOf(0.2, 0.0, 0.1, 0.0, 0.0, 0.1, 2.0, 0.0), tile.bars.map { it.r })
+    assertEquals(listOf(true, false, true, false, false, true, true, false), HomeBoard.rainSlots(point(hours(), shortTerm = st), now).take(8).map { it.wet })
+  }
+
   @Test
   fun `a dry hour tells when the next rain comes, or until when it stays dry`() {
     val wet = HomeBoard.rainTile(point(hours(rain = { if (it == 4) 0.8 else 0.0 }), rain = piaf()), now)!!

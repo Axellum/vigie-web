@@ -245,8 +245,9 @@ object DetailsBoard {
           base = gy + 2,
         )
       }
-    // The periods: a box per run of the same precipitation, its word when the box is 34 px wide or more.
-    fun wetAt(s: ShortStep) = s.precipitation != null && s.precipitation != "none"
+    // The periods: a box per run of the same precipitation, its word when the box is 34 px wide or more. A quarter rains by the
+    // one rule of the card ([HomeBoard.rainsAt]): its kind, or 0,05 mm at least (then its word is « pluie »).
+    fun wetAt(s: ShortStep) = HomeBoard.rainsAt(s)
     data class Acc(val wet: Boolean, val i0: Int, var n: Int, val kind: String?, var mm: Double)
     val acc = ArrayList<Acc>()
     steps.forEachIndexed { i, s ->
@@ -255,13 +256,13 @@ object DetailsBoard {
       if (last != null && last.wet == wet) {
         last.n += 1
         last.mm += s.rainMm ?: 0.0
-      } else acc += Acc(wet, i, 1, if (wet) s.precipitation else null, s.rainMm ?: 0.0)
+      } else acc += Acc(wet, i, 1, if (wet) s.precipitation?.takeIf { it != "none" } else null, s.rainMm ?: 0.0)
     }
     val runs =
       if (withAmounts) emptyList()
       else
         acc.map { r ->
-          val text = if (r.n * cw - 2 >= 34) (if (r.wet) kindWord(r.kind).lowercase(Locale.FRENCH) else "sec") else ""
+          val text = if (r.n * cw - 2 >= 34) (if (r.wet) kindWord(r.kind ?: "rain").lowercase(Locale.FRENCH) else "sec") else ""
           QuarterRun(r.wet, r.i0, r.n, text)
         }
     // The amounts: a bar per quarter hour, the mean of AROME-PI over the few km around the place.
@@ -270,7 +271,7 @@ object DetailsBoard {
       else
         steps.mapIndexed { i, s ->
           val v = s.rainMm ?: 0.0
-          val wet = wetAt(s) || v >= 0.05
+          val wet = wetAt(s)
           val h = if (wet) quarterBarHeight(v) else 2f
           QuarterBar(i * cw + 1.5f, maxOf(1f, cw - 3), 74 - h, h, if (wet) v * 3600 / m else null)
         }
