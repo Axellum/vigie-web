@@ -397,7 +397,8 @@ data class Probabilities(val members: Int?, val windowHours: Int?, val windows: 
 data class ChanceWindow(val toUtc: Long, val pct: Map<String, Double>)
 
 /**
- * AROME-PI of `short_term`: a step every [intervalMinutes] from its [ShortStep.timeUtc]. [hailLevel] (`none`, `small_hail`,
+ * AROME-PI of `short_term`: a step every [intervalMinutes] from its [ShortStep.timeUtc], the start of the step (the API
+ * gives its end: the parser reads it so). [hailLevel] (`none`, `small_hail`,
  * `hail`) and [visibilityLevel] (`none`, `reduced`, `very_reduced`) are the worst the API worked out over the steps.
  */
 data class ShortTerm(
