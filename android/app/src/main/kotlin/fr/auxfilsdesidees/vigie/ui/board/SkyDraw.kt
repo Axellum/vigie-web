@@ -11,13 +11,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -89,7 +91,8 @@ internal class SkyPaintSpec(
 
   fun inView(t: Double): Boolean = xOf(t).let { it > x1 && it < x2 }
 
-  val clipPath: Path = Path().apply { clip.forEach { addRoundRect(it) } }
+  /** The box around all the cases. */
+  val clipBounds: Rect = if (clip.isEmpty()) Rect.Zero else Rect(clip.minOf { it.left }, clip.minOf { it.top }, clip.maxOf { it.right }, clip.maxOf { it.bottom })
 
   /** The marks of the colour of the sky: the middle of each hour and around each sunrise and sunset, in view, in order. */
   val marks: List<Double> by lazy {
@@ -118,7 +121,7 @@ internal data class Box(val x: Float, val y: Float, val w: Float, val h: Float)
 /** The sky under the falls: its colour, its two veils, its stars, the glow of the dawn and the dusk, the veil of the rain, the clouds, the ground. */
 internal fun DrawScope.drawSkyUnder(o: SkyPaintSpec) {
   scale(density, Offset.Zero) {
-    clipPath(o.clipPath) {
+    inCases(o) {
       val m = o.m
       val top = o.top
       val hs = o.hs
@@ -285,7 +288,7 @@ internal fun DrawScope.drawSkyOver(o: SkyPaintSpec) {
     val m = o.m
     val base = o.base
     val moonDiscs = ArrayList<() -> Unit>()
-    clipPath(o.clipPath) {
+    inCases(o) {
       // The moon: its arc filled in silver dots with the moonlight to expect, its stroke brighter where it is seen.
       val hm = o.sunH * 0.8f
       val step = (4 / o.pps).coerceIn(300.0, 1800.0)
@@ -395,22 +398,11 @@ private fun smoothFrom(path: Path, pts: List<Offset>) = smoothInto(path, pts, st
 
 /** The silver dots of the moonlight inside [area]: two dots in each square of 4 dp, the second fainter. */
 private fun DrawScope.moonDots(area: Path, xa: Float, xb: Float, ya: Float, yb: Float) {
-  val a = ArrayList<Offset>()
-  val b = ArrayList<Offset>()
-  var y = floor(ya / 4) * 4
-  while (y < yb) {
-    var x = floor(xa / 4) * 4
-    while (x < xb) {
-      a += Offset(x + 1, y + 1)
-      b += Offset(x + 3, y + 3)
-      x += 4
-    }
-    y += 4
-  }
-  clipPath(area) {
-    drawPoints(a, PointMode.Points, SkyColours.moonLit, strokeWidth = 1.6f, cap = StrokeCap.Round, alpha = 0.9f)
-    drawPoints(b, PointMode.Points, SkyColours.moonLit, strokeWidth = 1.6f, cap = StrokeCap.Round, alpha = 0.63f)
-  }
+  // The squares from the one of (xa, ya) to those that start before (xb, yb), filled with the tile of their dots ([moonTile]).
+  val x0 = floor(xa / 4) * 4
+  val y0 = floor(ya / 4) * 4
+  if (x0 >= xb || y0 >= yb) return
+  clipRect(x0, y0, ceil(xb / 4) * 4, ceil(yb / 4) * 4) { drawPath(area, moonTile(density)) }
 }
 
 /** The disc of the moon in its phase: the lit part turned to its side seen from the place, the rest dark; a halo as bright as [glow]. */
@@ -501,14 +493,18 @@ internal fun byThree(list: List<RainSpan>, start: Long): List<RainSpan> {
 }
 
 /** The rain in a ribbon under the sky: a dark lane in each case, a step of rain in its blue on it. */
-internal fun DrawScope.rainRibbon(cases: List<Pair<Float, Float>>, list: List<RainSpan>, xOf: (Long) -> Float, y: Float, clip: Path) {
+internal fun DrawScope.rainRibbon(cases: List<Pair<Float, Float>>, list: List<RainSpan>, xOf: (Long) -> Float, y: Float, clip: List<RoundRect>) {
   scale(density, Offset.Zero) {
     for ((x, w) in cases) drawRect(Color(0xFF1B2537), Offset(x + 2, y), Size(w - 4, 7f))
-    clipPath(clip) {
-      for (b in list) {
-        val xa = xOf(b.from)
-        val xb = xOf(b.to)
-        if (b.r >= 0.1 && xb - xa > 0.2f) drawRect(skyRainColour(b.r), Offset(xa, y), Size(xb - xa + 0.4f, 7f))
+    // The ribbon is far from the round corners of the sky's cases (more than their radius from their top and their foot): each
+    // case cuts it as its rectangle, which the GPU clips without a mask.
+    for (c in clip) {
+      clipRect(c.left, c.top, c.right, c.bottom) {
+        for (b in list) {
+          val xa = xOf(b.from)
+          val xb = xOf(b.to)
+          if (b.r >= 0.1 && xb - xa > 0.2f && xb + 0.4f > c.left && xa < c.right) drawRect(skyRainColour(b.r), Offset(xa, y), Size(xb - xa + 0.4f, 7f))
+        }
       }
     }
   }
@@ -529,20 +525,84 @@ private fun DrawScope.boltAt(x: Float, y: Float, k: Float) {
   drawPath(path, mixSrgb(SkyColours.bolt, Color.Black, 0.6f), style = Stroke(1f, join = StrokeJoin.Round))
 }
 
+/**
+ * [content] cut to the rounded cases of the sky [o], with the same pixels as a clip to the path of all of them: drawn in a layer,
+ * then kept only where the cases are, each drawn as a rounded rectangle, which the GPU covers by itself. A clip to that path (70
+ * cases in the hours) made the phone trace it on its processor at each frame (2026-12-13, Pixel 6 Pro: a third of a frame).
+ */
+private inline fun DrawScope.inCases(o: SkyPaintSpec, content: DrawScope.() -> Unit) {
+  val b = o.clipBounds
+  drawContext.canvas.saveLayer(b, Paint())
+  content()
+  keepInCases(o.clip)
+  drawContext.canvas.restore()
+}
+
+/** Keeps what the layer under way holds only inside the rounded [cases] (the union of them). */
+private fun DrawScope.keepInCases(cases: List<RoundRect>) {
+  if (cases.isEmpty()) return
+  val b = Rect(cases.minOf { it.left }, cases.minOf { it.top }, cases.maxOf { it.right }, cases.maxOf { it.bottom })
+  drawContext.canvas.saveLayer(b, Paint().apply { blendMode = BlendMode.DstIn })
+  for (c in cases) drawRoundRect(Color.Black, Offset(c.left, c.top), Size(c.width, c.height), CornerRadius(c.topLeftCornerRadius.x, c.topLeftCornerRadius.y))
+  drawContext.canvas.restore()
+}
+
+/**
+ * The dots of the moonlight ([moonDots]) as a tile of 8 dp, four squares of 4 dp, drawn once at the phone's pixels and repeated
+ * by the GPU over the moon's arc: the same dots as a point each, which were thousands to draw at each frame (2026-12-13, Pixel
+ * 6 Pro: two thirds of a frame of the drawn sky). Kept for the last density.
+ */
+private var moonTileOf: Pair<Float, ShaderBrush>? = null
+
+private fun moonTile(density: Float): ShaderBrush {
+  moonTileOf?.let { if (it.first == density) return it.second }
+  val n = max(1, (8 * density).roundToInt())
+  val k = n / 8f
+  val tile = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+  val canvas = android.graphics.Canvas(tile)
+  val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+  // Two dots in each square of 4 dp: at (1, 1), and fainter at (3, 3); round, 1.6 dp across.
+  for ((alpha, at) in listOf(0.9f to 1f, 0.63f to 3f)) {
+    paint.color = SkyColours.moonLit.copy(alpha = SkyColours.moonLit.alpha * alpha).toArgb()
+    for (dx in floatArrayOf(0f, 4f)) for (dy in floatArrayOf(0f, 4f)) canvas.drawCircle((at + dx) * k, (at + dy) * k, 0.8f * k, paint)
+  }
+  val shader = android.graphics.BitmapShader(tile, android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT)
+  shader.setLocalMatrix(android.graphics.Matrix().apply { setScale(1 / k, 1 / k) })
+  val brush = object : ShaderBrush() {
+    override fun createShader(size: Size): Shader = shader
+  }
+  moonTileOf = density to brush
+  return brush
+}
+
+/**
+ * The outline of a drop of belly [r] at (0, 0), kept for each size: every drop of a size is the same path moved, which the phone
+ * traces once instead of once a drop and a frame. Drawn on the main thread only.
+ */
+private val dropShapes = HashMap<Float, Path>()
+
+private fun dropShape(r: Float): Path =
+  dropShapes.getOrPut(r) {
+    if (dropShapes.size >= 32) dropShapes.clear()
+    val yc = r * 0.55f
+    val top = -r * 1.75f
+    Path().apply {
+      moveTo(0f, top)
+      cubicTo(r * 0.35f, top + r * 0.9f, r, yc - r * 0.55f, r, yc)
+      arcTo(Rect(-r, yc - r, r, yc + r), 0f, 180f, false)
+      cubicTo(-r, yc - r * 0.55f, -r * 0.35f, top + r * 0.9f, 0f, top)
+      close()
+    }
+  }
+
 /** One drop, its point up at (x, y − 1.75 r), its belly of radius [r], a dark rim and, from 2 dp, a light glint. */
 private fun DrawScope.skyDrop(x: Float, y: Float, r: Float, col: Color, alpha: Float = 1f) {
-  val yc = y + r * 0.55f
-  val top = y - r * 1.75f
-  val path = Path().apply {
-    moveTo(x, top)
-    cubicTo(x + r * 0.35f, top + r * 0.9f, x + r, yc - r * 0.55f, x + r, yc)
-    arcTo(Rect(x - r, yc - r, x + r, yc + r), 0f, 180f, false)
-    cubicTo(x - r, yc - r * 0.55f, x - r * 0.35f, top + r * 0.9f, x, top)
-    close()
+  val path = dropShape(r)
+  translate(x, y) {
+    drawPath(path, col, alpha = alpha)
+    drawPath(path, SkyColours.dropRim, alpha = 0.45f * alpha, style = Stroke(0.7f))
+    if (r >= 2) drawOval(Color.White, Offset(-r * 0.38f - r * 0.24f, r * 0.55f - r * 0.15f - r * 0.42f), Size(r * 0.48f, r * 0.84f), alpha = 0.6f * alpha)
   }
-  drawPath(path, col, alpha = alpha)
-  drawPath(path, SkyColours.dropRim, alpha = 0.45f * alpha, style = Stroke(0.7f))
-  if (r >= 2) drawOval(Color.White, Offset(x - r * 0.38f - r * 0.24f, yc - r * 0.15f - r * 0.42f), Size(r * 0.48f, r * 0.84f), alpha = 0.6f * alpha)
 }
 
 /** The drops of a sign, still in their row, or as falls to the ground at [gy] (the sky moving). */
@@ -624,23 +684,38 @@ internal fun DrawScope.drawSigns(signs: List<SignAt>, moving: Boolean) {
 /**
  * The drops falling to the ground at [time] (s): each leaves its place in the row, falls in the time of its level at its own
  * phase and fades at the ground; they give way to a lane along each curve ([lines]) and to each [boxes] written on the sky. The
- * flash of a storm's bolt now and then. [clips]: the sky of each group of falls.
+ * flash of a storm's bolt now and then. [cases]: the cases of the sky of each group of falls. [shown]: the part of the strip (dp) under the
+ * window of a scrolled strip, the only drops drawn (all of them without it).
  */
-internal fun DrawScope.drawFalls(falls: List<List<Fall>>, clips: List<Path>, lines: List<Path>, boxes: List<Box>, flashes: List<Pair<Offset, Int>>, time: Float) {
+internal fun DrawScope.drawFalls(
+  falls: List<List<Fall>>,
+  cases: List<List<RoundRect>>,
+  lines: List<Path>,
+  boxes: List<Box>,
+  flashes: List<Pair<Offset, Int>>,
+  time: Float,
+  shown: ClosedFloatingPointRange<Float>? = null,
+) {
+  // A drop or a flash is at most 16 dp wide: those whose middle is that far out of the window are not seen.
+  val from = (shown?.start ?: Float.NEGATIVE_INFINITY) - 16
+  val to = (shown?.endInclusive ?: Float.POSITIVE_INFINITY) + 16
   scale(density, Offset.Zero) {
-    drawContext.canvas.saveLayer(Rect(Offset.Zero, size / density), Paint())
+    val all = Rect(Offset.Zero, size / density)
+    drawContext.canvas.saveLayer(if (shown == null) all else Rect(max(0f, from), 0f, min(all.right, to), all.bottom), Paint())
     falls.forEachIndexed { j, list ->
-      val clip = clips.getOrNull(j) ?: return@forEachIndexed
-      clipPath(clip) {
-        for (f in list) {
-          val tt = DROP_DOWN[f.k]
-          val p = ((time + f.d * tt) % tt) / tt
-          val a = if (p < 0.08f) p / 0.08f else if (p < 0.88f) 1f else (1 - p) / 0.12f
-          val y = f.y + p * f.dist
-          if (f.drizzle) drawCircle(SkyColours.drizzle, f.r, Offset(f.x, y), alpha = 0.85f * a) else skyDrop(f.x, y, f.r, f.tone, a)
-        }
+      if (j >= cases.size) return@forEachIndexed
+      for (f in list) {
+        if (f.x < from || f.x > to) continue
+        val tt = DROP_DOWN[f.k]
+        val p = ((time + f.d * tt) % tt) / tt
+        val a = if (p < 0.08f) p / 0.08f else if (p < 0.88f) 1f else (1 - p) / 0.12f
+        val y = f.y + p * f.dist
+        if (f.drizzle) drawCircle(SkyColours.drizzle, f.r, Offset(f.x, y), alpha = 0.85f * a) else skyDrop(f.x, y, f.r, f.tone, a)
       }
     }
+    // Each drop stays in its own sky: kept only where the cases are (a drop is at most 3.2 dp wide and its middle 4 dp inside
+    // its case, so the cases of all the groups at once cut each group as its own would).
+    keepInCases(cases.flatten().filter { it.right > from && it.left < to })
     for (l in lines) {
       drawPath(l, Color.Black.copy(alpha = 0.5f), style = Stroke(22f, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.DstOut)
       drawPath(l, Color.Black, style = Stroke(13f, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.DstOut)
@@ -651,6 +726,7 @@ internal fun DrawScope.drawFalls(falls: List<List<Fall>>, clips: List<Path>, lin
     }
     drawContext.canvas.restore()
     for ((c, seed) in flashes) {
+      if (c.x < from || c.x > to) continue
       val p = ((time + (seed % 11) / 2f) % 6f) / 6f
       val a = when {
         p < 0.88f -> 0f

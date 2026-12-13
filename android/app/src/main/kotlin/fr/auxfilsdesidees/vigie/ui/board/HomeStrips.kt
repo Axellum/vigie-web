@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -374,9 +375,12 @@ internal fun ScrollStrip(w: Float, wa: Float, height: Float, draw: DrawScope.() 
   ScrollStripBox(w, height) { Canvas(Modifier.width(wa.dp).height(height.dp)) { draw() } }
 }
 
-/** The window of [ScrollStrip] around any [content] (the drawn sky stacks three canvases in it). */
+/**
+ * The window of [ScrollStrip] around any [content] (the drawn sky stacks its canvases in it), which gets the scroll: where the
+ * window is over the strip.
+ */
 @Composable
-internal fun ScrollStripBox(w: Float, height: Float, content: @Composable () -> Unit) {
+internal fun ScrollStripBox(w: Float, height: Float, content: @Composable (ScrollState) -> Unit) {
   val state = rememberScrollState()
   Box(
     Modifier.width(w.dp)
@@ -399,7 +403,7 @@ internal fun ScrollStripBox(w: Float, height: Float, content: @Composable () -> 
       }
       .horizontalScroll(state)
   ) {
-    content()
+    content(state)
   }
 }
 
