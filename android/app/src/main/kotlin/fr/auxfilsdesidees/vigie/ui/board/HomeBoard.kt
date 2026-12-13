@@ -349,38 +349,53 @@ object HomeBoard {
     for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r > 0, b.r, null)
     val st = p.shortTerm
     val m = (st?.intervalMinutes ?: 15) * 60L
-    for (s in st?.steps.orEmpty()) if (s.precipitation != null) push(s.timeUtc, s.timeUtc + m, s.precipitation != "none", s.rainMm?.let { it * 3600 / m }, s.precipitation.takeIf { it != "none" })
+    for (s in st?.steps.orEmpty()) if (s.precipitation != null) push(s.timeUtc, s.timeUtc + m, rainsAt(s), s.rainMm?.let { it * 3600 / m }, s.precipitation.takeIf { it != "none" })
     for (h in currentHours(p, now)) if (h.rainMm != null) push(h.timeUtc, h.timeUtc + 3600, h.rainMm >= 0.1, h.rainMm, wmoPrecip(h.weatherCode))
     return out
   }
 
-  /** A slice of the rain to come at the finest step the answer gives: [r] in mm/h (0 dry), [kind] in the words of AROME-PI. */
-  data class Slice(val from: Long, val to: Long, val r: Double, val kind: String? = null)
+  /**
+   * A slice of the rain to come at the finest step the answer gives: [r] in mm/h (0 dry), [kind] in the words of AROME-PI, [wet]
+   * whether it rains there by the one rule of the rain tile ([rainsAt]).
+   */
+  data class Slice(val from: Long, val to: Long, val r: Double, val kind: String? = null, val wet: Boolean = r > 0) {
+    /** Its rate for the veil, the ribbon and the bar of the drawn sky: a wet slice at least at the first class, a dry one none. */
+    val shown: Double get() = if (wet) maxOf(r, 0.1) else 0.0
+
+    /** Its rain between [a] and [b], in mm: only a wet slice counts in the amount of a case. */
+    fun mmIn(a: Long, b: Long): Double = if (wet) r * maxOf(0L, minOf(to, b) - maxOf(from, a)) / 3600 else 0.0
+  }
 
   /**
    * The card's `rainSlices`, for the drops of the cases of the drawn sky: the nowcast by 5 minutes (the step of now as the radar
    * measured it), then AROME-PI's quarter hours (about 5 hours; wet without an amount: 0,1 mm/h), then the hours of
-   * `rain_hourly`; each source from where the one before ends.
+   * `rain_hourly`; each source from where the one before ends. Whether a slice rains is the one rule of the card (vigie-api #288,
+   * the owner on 2026-12-13: "why don't we have the same thing on the detection of the rain?"): a step of the radar from any rate,
+   * a quarter hour of AROME-PI as the rain tile says it ([rainsAt]), an hour from 0,1 mm; the drops, the bar of the slices, the veil
+   * and the amount of a case all follow it.
    */
   fun rainSlices(p: PointNow, now: Long): List<Slice> {
     val out = ArrayList<Slice>()
     var end = now
-    fun push(from: Long, to: Long, r: Double, kind: String?) {
+    fun push(from: Long, to: Long, r: Double, kind: String?, wet: Boolean) {
       if (to <= end || !r.isFinite()) return
-      out += Slice(maxOf(from, end), to, maxOf(0.0, r), kind)
+      out += Slice(maxOf(from, end), to, maxOf(0.0, r), kind, wet)
       end = to
     }
-    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r, null)
+    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r, null, b.r > 0)
     val st = p.shortTerm
     val m = (st?.intervalMinutes ?: 15) * 60L
     for (s in st?.steps.orEmpty()) {
       val kind = s.precipitation ?: continue
-      val wet = kind != "none"
-      push(s.timeUtc, s.timeUtc + m, s.rainMm?.let { it * 3600 / m } ?: if (wet) 0.1 else 0.0, kind.takeIf { wet })
+      val wet = rainsAt(s)
+      push(s.timeUtc, s.timeUtc + m, s.rainMm?.let { it * 3600 / m } ?: if (wet) 0.1 else 0.0, kind.takeIf { it != "none" }, wet)
     }
-    for (h in rainAhead(p, now)) push(h.at, h.at + h.s, h.mm * 3600 / h.s, null)
+    for (h in rainAhead(p, now)) push(h.at, h.at + h.s, h.mm * 3600 / h.s, null, h.mm >= 0.1)
     return out
   }
+
+  /** Whether a quarter hour of AROME-PI rains: its kind, or an amount of 0,05 mm at least (as the rain tile says it, [nextShower]). */
+  fun rainsAt(s: fr.auxfilsdesidees.vigie.data.ShortStep): Boolean = (s.precipitation != null && s.precipitation != "none") || (s.rainMm != null && s.rainMm >= 0.05)
 
   private fun intensity(r: Double): String = if (r >= 3) "forte" else if (r >= 1) "modérée" else "faible"
 
@@ -444,7 +459,14 @@ object HomeBoard {
         val sh = nextShower(p, now, hourEnd)
         if (sh != null) {
           head = (if (sh.kind in SNOWY) "Neige " else "Pluie ") + "${day(sh.from)}à ${hm(sh.from, p.utcOffsetS)}"
-          bars = sh.steps.map { x -> Bar(x.rainMm?.let { it * 3600 / sh.m } ?: 0.0, (sh.m / 60).toInt(), true, x.timeUtc) }
+          // A bar lit for a quarter hour that rains only ([rainsAt], the one rule of the card since vigie-api #289), at least at
+          // the first class; a quarter that ends within the radar's hour is dark, as the head skips it (the radar, newer, saw that
+          // hour dry); one across its end keeps its rain, as in [nextShower].
+          bars =
+            sh.steps.map { x ->
+              val r = if (x.timeUtc + sh.m > hourEnd && rainsAt(x)) maxOf(x.rainMm?.let { it * 3600 / sh.m } ?: 0.0, 0.1) else 0.0
+              Bar(r, (sh.m / 60).toInt(), true, x.timeUtc)
+            }
           if (sh.mm >= 0.05) "${mmText(sh.mm)} jusqu’à ${day(sh.to)}${hm(sh.to, p.utcOffsetS)}" else ""
         } else nextRain(p, now, nowcastEnd(p) ?: (now + 3600))
       }
@@ -931,7 +953,7 @@ object HomeBoard {
     val m = st.intervalMinutes * 60L
     val steps = st.steps.filter { it.timeUtc + m > now }
     if (steps.none { it.rainMm != null }) return null
-    fun wet(x: fr.auxfilsdesidees.vigie.data.ShortStep) = (x.precipitation != null && x.precipitation != "none") || (x.rainMm != null && x.rainMm >= 0.05)
+    fun wet(x: fr.auxfilsdesidees.vigie.data.ShortStep) = rainsAt(x)
     val i0 = steps.indexOfFirst { it.timeUtc + m > after && wet(it) }
     if (i0 < 0) return null
     var i1 = i0
