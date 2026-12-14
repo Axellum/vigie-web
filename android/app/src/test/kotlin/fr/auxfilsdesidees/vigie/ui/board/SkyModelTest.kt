@@ -126,6 +126,23 @@ class SkyModelTest {
   }
 
   @Test
+  fun `the layer of the drops holds every drop at every moment of its fall`() {
+    assertNull(fallBand(emptyList()))
+    assertNull(fallBand(listOf(emptyList(), emptyList())))
+    val tone = SkyColours.drizzle
+    val high = Fall(10f, 30f, 2, 2.5f, tone, 0.3f, 40f, false)
+    val low = Fall(50f, 52f, 0, 1.05f, tone, 0.7f, 18f, true)
+    val band = fallBand(listOf(listOf(high), listOf(low)))!!
+    // A drop reaches 1.75 r over its point and 1.55 r under it (its rim 0.35 dp more), from its row down to its ground.
+    for (f in listOf(high, low)) {
+      assertTrue(band.start <= f.y - 1.75f * f.r - 0.35f)
+      assertTrue(band.endInclusive >= f.y + f.dist + 1.55f * f.r + 0.35f)
+    }
+    assertEquals(30f - 2 * 2.5f - 1, band.start)
+    assertEquals(30f + 40f + 2 * 2.5f + 1, band.endInclusive)
+  }
+
+  @Test
   fun `the drawn sky is kept with its rain, its wind and its motion, their defaults not written`() {
     val l = HomeLook(hours = StripStyle.Sky, skyRain = SkyRain.Columns, skyWind = SkyWind.Line, skyAnimation = true)
     val text = HomeLook.encode(l)

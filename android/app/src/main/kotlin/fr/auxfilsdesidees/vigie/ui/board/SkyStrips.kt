@@ -549,6 +549,7 @@ internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette) {
   var seen by remember { mutableStateOf(true) }
   val clock = skyClock(moving && seen)
   val clips = remember(h) { listOf(h.first.clip, h.rest.clip) }
+  val band = remember(h) { fallBand(h.falls) }
   val lines = remember(h) { listOf(h.clearLine) }
   val dark = BoardPalette.Dark
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -560,7 +561,7 @@ internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette) {
             drawSkyUnder(h.first)
             drawSkyUnder(h.rest)
           }
-          Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) { drawFalls(h.falls, clips, lines, h.clearBoxes, h.flashes, clock(), shownPart(scroll, w)) }
+          Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) { drawFalls(h.falls, band, clips, lines, h.clearBoxes, h.flashes, clock(), shownPart(scroll, w)) }
           SkyLayer(scroll, w, h.wa, h.height, true) {
             drawSkyOver(h.first)
             drawSkyOver(h.rest)
@@ -592,6 +593,7 @@ internal fun SkyDaysView(h: SkyDaysPlan, w: Float, pal: BoardPalette, tighter: B
   val clock = skyClock(moving && seen)
   val clear = remember(h) { ArrayList<Any>() }
   val clips = remember(h) { listOf(h.sky.clip) }
+  val band = remember(h) { fallBand(h.falls) }
   val dark = BoardPalette.Dark
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SectionHeader(if (w < 352 || h.curve != null) "${h.n}${NB}jours" else "${h.n}${NB}jours · max et min", pal) { RainScale(pal, tighter, SKY_RAIN.map { it.second }) }
@@ -601,7 +603,7 @@ internal fun SkyDaysView(h: SkyDaysPlan, w: Float, pal: BoardPalette, tighter: B
           SkyLayer(scroll, w, h.wa, h.height, true) { drawSkyUnder(h.sky) }
           Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) {
             val c = clear.firstOrNull() as? DaysClear
-            drawFalls(h.falls, clips, c?.lines.orEmpty(), c?.boxes.orEmpty(), h.flashes, clock(), shownPart(scroll, w))
+            drawFalls(h.falls, band, clips, c?.lines.orEmpty(), c?.boxes.orEmpty(), h.flashes, clock(), shownPart(scroll, w))
           }
           SkyLayer(scroll, w, h.wa, h.height, true) {
             drawSkyOver(h.sky)
