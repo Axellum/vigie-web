@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.Build
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -164,7 +165,7 @@ object BoardArt {
         )
       }
     }
-    return image.asAndroidBitmap()
+    return shared(image.asAndroidBitmap())
   }
 
   /** Bounded in-memory cache for small weather glyph bitmaps reused across LazyColumn rows. */
@@ -185,7 +186,7 @@ object BoardArt {
     CanvasDrawScope().draw(at, LayoutDirection.Ltr, Canvas(image), Size(px.toFloat(), px.toFloat())) {
       familyIcon(kind, px / 2f, px / 2f, px * 0.92f, palette)
     }
-    val bmp = image.asAndroidBitmap()
+    val bmp = shared(image.asAndroidBitmap())
     iconCache[key] = bmp
     if (iconCache.size > 48) {
       val oldest = iconCache.entries.firstOrNull()?.key
@@ -393,7 +394,7 @@ object BoardArt {
         )
       }
     }
-    return image.asAndroidBitmap()
+    return shared(image.asAndroidBitmap())
   }
 
   // ========================================================================================================== the frise
@@ -996,6 +997,19 @@ object BoardArt {
     val app = context.applicationContext ?: context
     measurer = TextMeasurer(createFontFamilyResolver(app), at, LayoutDirection.Ltr)
     CanvasDrawScope().draw(at, LayoutDirection.Ltr, Canvas(image), Size(pw.toFloat(), ph.toFloat())) { block() }
-    return image.asAndroidBitmap()
+    return shared(image.asAndroidBitmap())
+  }
+
+  /**
+   * A drawn picture moved to shared memory (Android 12 and later), its first copy freed. The home screen gets a widget's
+   * pictures in shared memory: given a picture of the app's own memory, the widget kept both copies as long as its session
+   * lived (on a Pixel 6 Pro, four widgets held 29 MB of pictures twice for about a minute after each read). Without shared
+   * memory for it, the picture stays as it is.
+   */
+  private fun shared(bitmap: Bitmap): Bitmap {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return bitmap
+    val out = runCatching { bitmap.asShared() }.getOrNull() ?: return bitmap
+    if (out !== bitmap) bitmap.recycle()
+    return out
   }
 }
