@@ -682,13 +682,29 @@ internal fun DrawScope.drawSigns(signs: List<SignAt>, moving: Boolean) {
 }
 
 /**
+ * The band of a strip (dp, from its top) where the drops of [falls] ever are: from the highest of them to the lowest ground, a drop
+ * reaching 1.75 r over its point and 1.55 r under it, its rim 0.35 dp more. Null without a drop.
+ */
+internal fun fallBand(falls: List<List<Fall>>): ClosedFloatingPointRange<Float>? {
+  var top = Float.POSITIVE_INFINITY
+  var bottom = Float.NEGATIVE_INFINITY
+  for (list in falls) for (f in list) {
+    top = min(top, f.y - 2 * f.r - 1)
+    bottom = max(bottom, f.y + f.dist + 2 * f.r + 1)
+  }
+  return if (top < bottom) top..bottom else null
+}
+
+/**
  * The drops falling to the ground at [time] (s): each leaves its place in the row, falls in the time of its level at its own
  * phase and fades at the ground; they give way to a lane along each curve ([lines]) and to each [boxes] written on the sky. The
- * flash of a storm's bolt now and then. [cases]: the cases of the sky of each group of falls. [shown]: the part of the strip (dp) under the
- * window of a scrolled strip, the only drops drawn (all of them without it).
+ * flash of a storm's bolt now and then. [band]: where the drops are ([fallBand]), the only part of the strip the layer of the drops
+ * holds. [cases]: the cases of the sky of each group of falls. [shown]: the part of the strip (dp) under the window of a scrolled
+ * strip, the only drops drawn (all of them without it).
  */
 internal fun DrawScope.drawFalls(
   falls: List<List<Fall>>,
+  band: ClosedFloatingPointRange<Float>?,
   cases: List<List<RoundRect>>,
   lines: List<Path>,
   boxes: List<Box>,
@@ -701,30 +717,33 @@ internal fun DrawScope.drawFalls(
   val to = (shown?.endInclusive ?: Float.POSITIVE_INFINITY) + 16
   scale(density, Offset.Zero) {
     val all = Rect(Offset.Zero, size / density)
-    drawContext.canvas.saveLayer(if (shown == null) all else Rect(max(0f, from), 0f, min(all.right, to), all.bottom), Paint())
-    falls.forEachIndexed { j, list ->
-      if (j >= cases.size) return@forEachIndexed
-      for (f in list) {
-        if (f.x < from || f.x > to) continue
-        val tt = DROP_DOWN[f.k]
-        val p = ((time + f.d * tt) % tt) / tt
-        val a = if (p < 0.08f) p / 0.08f else if (p < 0.88f) 1f else (1 - p) / 0.12f
-        val y = f.y + p * f.dist
-        if (f.drizzle) drawCircle(SkyColours.drizzle, f.r, Offset(f.x, y), alpha = 0.85f * a) else skyDrop(f.x, y, f.r, f.tone, a)
+    // The layer of the drops holds their band only (of the part under the window), not the strip's whole height.
+    if (band != null) {
+      drawContext.canvas.saveLayer(Rect(max(0f, from), max(0f, band.start), min(all.right, to), min(all.bottom, band.endInclusive)), Paint())
+      falls.forEachIndexed { j, list ->
+        if (j >= cases.size) return@forEachIndexed
+        for (f in list) {
+          if (f.x < from || f.x > to) continue
+          val tt = DROP_DOWN[f.k]
+          val p = ((time + f.d * tt) % tt) / tt
+          val a = if (p < 0.08f) p / 0.08f else if (p < 0.88f) 1f else (1 - p) / 0.12f
+          val y = f.y + p * f.dist
+          if (f.drizzle) drawCircle(SkyColours.drizzle, f.r, Offset(f.x, y), alpha = 0.85f * a) else skyDrop(f.x, y, f.r, f.tone, a)
+        }
       }
+      // Each drop stays in its own sky: kept only where the cases are (a drop is at most 3.2 dp wide and its middle 4 dp inside
+      // its case, so the cases of all the groups at once cut each group as its own would).
+      keepInCases(cases.flatten().filter { it.right > from && it.left < to })
+      for (l in lines) {
+        drawPath(l, Color.Black.copy(alpha = 0.5f), style = Stroke(22f, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.DstOut)
+        drawPath(l, Color.Black, style = Stroke(13f, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.DstOut)
+      }
+      for (q in boxes) {
+        drawRoundRect(Color.Black.copy(alpha = 0.5f), Offset(q.x - 3, q.y - 3), Size(q.w + 6, q.h + 6), CornerRadius(6f), blendMode = BlendMode.DstOut)
+        drawRoundRect(Color.Black, Offset(q.x, q.y), Size(q.w, q.h), CornerRadius(4f), blendMode = BlendMode.DstOut)
+      }
+      drawContext.canvas.restore()
     }
-    // Each drop stays in its own sky: kept only where the cases are (a drop is at most 3.2 dp wide and its middle 4 dp inside
-    // its case, so the cases of all the groups at once cut each group as its own would).
-    keepInCases(cases.flatten().filter { it.right > from && it.left < to })
-    for (l in lines) {
-      drawPath(l, Color.Black.copy(alpha = 0.5f), style = Stroke(22f, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.DstOut)
-      drawPath(l, Color.Black, style = Stroke(13f, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.DstOut)
-    }
-    for (q in boxes) {
-      drawRoundRect(Color.Black.copy(alpha = 0.5f), Offset(q.x - 3, q.y - 3), Size(q.w + 6, q.h + 6), CornerRadius(6f), blendMode = BlendMode.DstOut)
-      drawRoundRect(Color.Black, Offset(q.x, q.y), Size(q.w, q.h), CornerRadius(4f), blendMode = BlendMode.DstOut)
-    }
-    drawContext.canvas.restore()
     for ((c, seed) in flashes) {
       if (c.x < from || c.x > to) continue
       val p = ((time + (seed % 11) / 2f) % 6f) / 6f
