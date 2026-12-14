@@ -405,13 +405,20 @@ class HomeViewModel(
   }
 
   /**
-   * The place « Ici » at the point [lat], [lon] (rounded already): named by the site's nearest town, its spots following
-   * it ([Choices.moveHere]), read again. A point that did not change only asks again for a town it does not have yet, or
-   * for the territory of its journeys ([Travel]) when it has none (the first opening after an update). The territory of the
-   * town may begin or end a journey ([Travel.arrive]): the card of the Accueil then shows.
+   * The place « Ici » at the phone's point [phoneLat], [phoneLon] (rounded already), or where it is when that point is
+   * within [SAME_PLACE_KM] of it: named by the site's nearest town, its spots following it ([Choices.moveHere]), read
+   * again. A point that did not change only asks again for a town it does not have yet, or for the territory of its
+   * journeys ([Travel]) when it has none (the first opening after an update). The territory of the town may begin or end
+   * a journey ([Travel.arrive]): the card of the Accueil then shows.
    */
-  private suspend fun moveHere(lat: Double, lon: Double) {
+  private suspend fun moveHere(phoneLat: Double, phoneLon: Double) {
     val before = _app.value.choices.herePlace ?: return
+    // The position the app may read is approximate: steps of about 2 km, which the system shifts now and then. Without
+    // this, « Ici » could go back and forth between two points about 2 km apart from one opening to the next, read again
+    // and its widgets drawn again each time.
+    val near = Geo.km(before.place.lat, before.place.lon, phoneLat, phoneLon) <= SAME_PLACE_KM
+    val lat = if (near) before.place.lat else phoneLat
+    val lon = if (near) before.place.lon else phoneLon
     val moved = abs(before.place.lat - lat) > SAME_POINT || abs(before.place.lon - lon) > SAME_POINT
     if (!moved && before.place.name.isNotBlank() && _app.value.choices.travel.last != null) return
     val town = bonus { repository.nearestPlace(lat, lon) }
@@ -912,6 +919,12 @@ class HomeViewModel(
 
     /** Two rounded positions closer than this are the same point. */
     private const val SAME_POINT = 1e-6
+
+    /**
+     * A phone's position this close to the point of « Ici » leaves it there: one or two steps of the approximate
+     * position (about 2 km each, and the rounding to about 1 km on both points).
+     */
+    private const val SAME_PLACE_KM = 3.5
 
     /** A move shorter than this keeps the page of « Ici » on screen while it is read again. */
     private const val KEEP_SHOWN_KM = 5.0
