@@ -25,6 +25,21 @@ test('the testers page gives the three steps in both languages, with no form', a
 	}
 });
 
+// Joining the group is not enough: a visitor who skipped step 2 sees an empty listing, so the page says so and helps.
+test('the testers page says that step 2 is required and helps when the listing is empty', async ({
+	page
+}) => {
+	for (const [lang, required, help] of [
+		['fr', 'Rejoindre le groupe ne suffit pas', 'La fiche est vide ou introuvable ?'],
+		['en', 'Joining the group is not enough', 'The listing is empty or not found?']
+	] as const) {
+		await page.goto(`/testers?lang=${lang}`);
+		await expect(page.locator('ol.steps')).toContainText(required);
+		await expect(page.locator('#testers-help')).toHaveText(help);
+		await expect(page.locator('ul.help li')).toHaveCount(3);
+	}
+});
+
 test('the French address of the testers page leads to it', async ({ request }) => {
 	const res = await request.get('/testeurs', { maxRedirects: 0 });
 	expect(res.status()).toBe(301);

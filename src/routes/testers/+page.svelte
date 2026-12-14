@@ -52,8 +52,9 @@
 			<li>
 				<h2>Devenir testeur</h2>
 				<p>
-					Avec le même compte, ouvrez la page du test et acceptez de devenir testeur. Si elle ne vous
-					reconnaît pas, vérifiez le compte Google avec lequel vous êtes connecté.
+					Avec le même compte, ouvrez la page du test et touchez « Devenir testeur ». Rejoindre le groupe ne
+					suffit pas : sans ce bouton, la fiche de l'appli reste vide pour vous. Si la page ne vous reconnaît
+					pas, vérifiez le compte Google avec lequel vous êtes connecté.
 				</p>
 				<p><a class="btn" id="testers-opt-in" href={OPT_IN}>Devenir testeur</a></p>
 			</li>
@@ -67,6 +68,26 @@
 				<p><a class="btn" id="testers-store" href={STORE}>Ouvrir Vigie sur Google Play</a></p>
 			</li>
 		</ol>
+		<h2 id="testers-help">La fiche est vide ou introuvable ?</h2>
+		<p>
+			Tant que Google ne vous reconnaît pas comme testeur, le lien de l'étape 3 ne montre rien, comme si
+			l'appli n'existait pas, et elle n'apparaît pas dans la recherche. Dans l'ordre :
+		</p>
+		<ul class="help">
+			<li>
+				Avez-vous touché « Devenir testeur » (étape 2) ? La page doit dire que vous êtes testeur. Ensuite,
+				Google peut mettre un moment avant d'ouvrir la fiche.
+			</li>
+			<li>
+				Le compte est-il le même partout ? Le groupe, la page de l'étape 2 et le Google Play du téléphone
+				doivent utiliser le même compte Google. Sur un téléphone qui en a plusieurs, changez de compte depuis
+				l'icône de profil en haut de Google Play.
+			</li>
+			<li>
+				En dernier recours, videz les données de Google Play (Réglages, Applications, Google Play Store,
+				Stockage ; les noms varient selon la marque), puis rouvrez le lien. Vos applis ne sont pas supprimées.
+			</li>
+		</ul>
 		<h2>Un souci, une idée</h2>
 		<p>
 			Le bouton « Envoyer des commentaires » de la fiche Google Play, ou un e-mail à
@@ -102,7 +123,8 @@
 			<li>
 				<h2>Become a tester</h2>
 				<p>
-					With the same account, open the test's page and accept to become a tester. If it does not recognise
+					With the same account, open the test's page and tap "Become a tester". Joining the group is not
+					enough: without this button, the app's listing stays empty for you. If the page does not recognise
 					you, check which Google account you are signed in with.
 				</p>
 				<p><a class="btn" id="testers-opt-in" href={OPT_IN}>Become a tester</a></p>
@@ -116,6 +138,26 @@
 				<p><a class="btn" id="testers-store" href={STORE}>Open Vigie on Google Play</a></p>
 			</li>
 		</ol>
+		<h2 id="testers-help">The listing is empty or not found?</h2>
+		<p>
+			As long as Google does not recognise you as a tester, the link of step 3 shows nothing, as if the app
+			did not exist, and it does not appear in search. In order:
+		</p>
+		<ul class="help">
+			<li>
+				Did you tap "Become a tester" (step 2)? The page must say you are a tester. After that, Google may
+				take a while before it opens the listing.
+			</li>
+			<li>
+				Is the account the same everywhere? The group, the page of step 2 and the phone's Google Play must use
+				the same Google account. On a phone that has several, switch account from the profile icon at the top
+				of Google Play.
+			</li>
+			<li>
+				As a last resort, clear the data of Google Play (Settings, Apps, Google Play Store, Storage; the names
+				vary by brand), then open the link again. Your apps are not removed.
+			</li>
+		</ul>
 		<h2>A problem, an idea</h2>
 		<p>
 			The "Send feedback" button of the Google Play listing, or an e-mail to
@@ -153,6 +195,13 @@
 	}
 	.steps p {
 		margin: 6px 0;
+	}
+	.help {
+		display: grid;
+		gap: 8px;
+		margin: 0;
+		padding-left: 1.4em;
+		max-width: 68ch;
 	}
 	a.btn {
 		display: inline-block;
