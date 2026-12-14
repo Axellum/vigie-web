@@ -216,6 +216,29 @@ class FollowPhoneTest {
   }
 
   @Test
+  fun `a position one step of the approximate position away leaves « Ici » where it is, a farther one moves it`() =
+    runTest {
+      // 0.03° of longitude here, about 2.3 km: what the phone gives back and forth for the same place.
+      var at = 47.75 to -3.34
+      val store = PlacesStore(Memory()).apply { save(Choices(listOf(home), 0)) }
+      val vm = HomeViewModel(repository, store, phone = { at }, clock = { nowMs })
+      advanceUntilIdle()
+      asked.clear()
+      vm.followPhone()
+      advanceUntilIdle()
+      assertEquals(47.75 to -3.37, vm.app.value.choices.herePlace!!.place.let { it.lat to it.lon })
+      assertFalse(asked.any { "/v1/point" in it })
+
+      // About 5 km: « Ici » goes there and is read there.
+      at = 47.75 to -3.30
+      nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS
+      vm.followPhone()
+      advanceUntilIdle()
+      assertEquals(47.75 to -3.30, vm.app.value.choices.herePlace!!.place.let { it.lat to it.lon })
+      assertTrue(asked.any { it.startsWith("https://api.test/v1/point?lat=47.7500&lon=-3.3000") })
+    }
+
+  @Test
   fun `addPlace with here true updates followPhone cooldown`() = runTest {
     var reads = 0
     val fixed = FollowedPlace(Place("Paris", 48.8534, 2.3488), emptyList())
