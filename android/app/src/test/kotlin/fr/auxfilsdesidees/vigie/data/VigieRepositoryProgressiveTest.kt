@@ -164,6 +164,48 @@ class VigieRepositoryProgressiveTest {
   }
 
   @Test
+  fun `onCore comes once the first stage is kept, so a widget drawn then reads the new point`() = runTest {
+    val overviewGate = CompletableDeferred<Unit>()
+    val copies = OfflineCopies(Memory())
+    val repo =
+      VigieRepository.forTest(
+        baseUrl = "https://example.test",
+        copies = copies,
+        io = UnconfinedTestDispatcher(testScheduler),
+      ) { url, _ ->
+        when {
+          "/v1/point" in url -> fixture("point_lorient.json")
+          "/v1/vigilances" in url -> fixture("vigilances_ajaccio.json")
+          "/v1/activities/overview" in url -> {
+            overviewGate.await()
+            fixture("overview_three_spots.json")
+          }
+          else -> fixture("activities_plouharnel.json")
+        }
+      }
+    // The copy of before: the same point without its warnings.
+    copies.save(
+      LORIENT,
+      RawRead(
+        point = fixture("point_lorient.json"),
+        overview = null,
+        favourite = null,
+        vigilances = null,
+        fetchedAtUtc = 1_795_353_500L,
+      ),
+    )
+
+    val keptAtCore = mutableListOf<Snapshot?>()
+    val task = async { repo.loadProgressive(LORIENT, SPOTS) { keptAtCore += repo.saved(LORIENT, SPOTS) } }
+    advanceUntilIdle()
+
+    assertEquals(1, keptAtCore.size)
+    assertEquals(2, keptAtCore[0]?.vigilances?.items?.size)
+    overviewGate.complete(Unit)
+    task.await()
+  }
+
+  @Test
   fun `synchronous fast path skips onCore callback when enrichment already completed`() = runTest {
     val repo =
       VigieRepository(baseUrl = "https://example.test") { url ->
