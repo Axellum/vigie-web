@@ -117,10 +117,18 @@ class HomeViewModelFreshnessTest {
     choices: Choices,
     initialForceRefresh: Boolean = false,
     repo: VigieRepository = repository(),
+    onChange: suspend () -> Unit = {},
   ): HomeViewModel {
     val store = PlacesStore(Memory()).apply { save(choices) }
     val bells = BellLink({ syncCalls++; BellState.Off }, { Result.success(null) })
-    return HomeViewModel(repo, store, bellLink = bells, clock = { nowMs }, initialForceRefresh = initialForceRefresh)
+    return HomeViewModel(
+      repo,
+      store,
+      onChange = onChange,
+      bellLink = bells,
+      clock = { nowMs },
+      initialForceRefresh = initialForceRefresh,
+    )
   }
 
   @Before
@@ -395,6 +403,30 @@ class HomeViewModelFreshnessTest {
       assertNull(finalState.error)
       overviewGate = null
     }
+
+  @Test
+  fun `a read in two stages redraws the widgets once, when its first stage is kept`() = runTest {
+    val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), listOf("plouharnel-la-grande-plage"))
+    val gate = CompletableDeferred<Unit>()
+    overviewGate = gate
+    var redraws = 0
+    val vm = viewModel(Choices(listOf(lorient), 0), onChange = { redraws++ })
+    advanceUntilIdle()
+    assertEquals(1, redraws)
+    assertTrue((vm.app.value.states[lorient.key] as HomeState.Ready).snapshot.spots.isEmpty())
+
+    // The spots and the favourite of the second stage are not on the widgets: no second drawing.
+    gate.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(1, (vm.app.value.states[lorient.key] as HomeState.Ready).snapshot.spots.size)
+    assertEquals(1, redraws)
+
+    // A read in one stage (the second stage already done) redraws them once too.
+    overviewGate = null
+    vm.refresh()
+    advanceUntilIdle()
+    assertEquals(2, redraws)
+  }
 
   @Test
   fun `overview failure in Stage 2 leaves HomeState Ready without error banner`() = runTest {

@@ -230,6 +230,10 @@ class HomeViewModel(
     setState(key, if (previous == null) HomeState.Loading else HomeState.Ready(previous, refreshing = true))
     jobs[key] =
       viewModelScope.launch {
+        // The widgets show the point and the warnings only: once drawn from the first stage, the spots and the
+        // favourite of the second change nothing on them, and they are not drawn again (each drawing holds tens of MB
+        // of pictures for a while; the second stage may also end 20 s later, when one of its reads times out).
+        var told = false
         try {
           // The last good read kept on the phone shows at once while the network answers, and stays when it does not.
           val kept =
@@ -248,6 +252,7 @@ class HomeViewModel(
                   if (forceRefresh) lastForcedAtMs[key] = clock()
                   if (key == FollowedPlace.HERE_KEY) keepOffset((coreState as HomeState.Ready).snapshot)
                   tell()
+                  told = true
                 }
               val mergedFinal = mergeEnrichment(finalSnap, kept, place.spots, markFallbackStale = true)
               HomeState.Ready(mergedFinal, refreshing = false, error = null)
@@ -262,7 +267,7 @@ class HomeViewModel(
             readAtMs[key] = clock()
             if (forceRefresh) lastForcedAtMs[key] = clock()
             if (key == FollowedPlace.HERE_KEY) keepOffset((next as HomeState.Ready).snapshot)
-            tell()
+            if (!told) tell()
           }
         } finally {
           if (jobs[key]?.isActive != true || jobs[key] === currentCoroutineContext()[Job]) activeForced -= key

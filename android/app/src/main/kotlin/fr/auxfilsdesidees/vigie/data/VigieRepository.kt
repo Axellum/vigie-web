@@ -56,9 +56,10 @@ class VigieRepository private constructor(
    * `/v1/vigilances` arrive, without blocking on `/v1/activities/overview` or `/v1/activities/{spot}`.
    *
    * When [spotIds] is empty or both enrichment requests have already completed by the time the core pair finishes,
-   * returns a single complete [Snapshot] without invoking [onCore]. Otherwise, invokes [onCore] with the core snapshot,
-   * persists core data while preserving prior cached `overview`/`favourite`, then awaits enrichment and saves the
-   * complete read. Failures in `overview`, `favourite`, or `vigilances` are non-fatal (`orNull`).
+   * returns a single complete [Snapshot] without invoking [onCore]. Otherwise, persists core data while preserving
+   * prior cached `overview`/`favourite`, then invokes [onCore] with the core snapshot (what [saved] gives back is then
+   * that read: the home-screen widgets drawn from it show the new point), then awaits enrichment and saves the complete
+   * read. Failures in `overview`, `favourite`, or `vigilances` are non-fatal (`orNull`).
    */
   suspend fun loadProgressive(
     place: Place,
@@ -89,7 +90,6 @@ class VigieRepository private constructor(
       if (enrichmentPending) {
         val coreRaw = RawRead(pointText, null, null, vigilText, fetchedAtUtc = fetchedAtUtc)
         val coreSnapshot = VigieParser.snapshot(place, spotIds, coreRaw).copy(spotsLoaded = spotIds.isEmpty())
-        onCore(coreSnapshot)
         if (coreSnapshot.point.serverUtc > 0) {
           copies?.let { c ->
             onDisk {
@@ -101,6 +101,7 @@ class VigieRepository private constructor(
             }
           }
         }
+        onCore(coreSnapshot)
       }
 
       val overviewText = overviewTask?.await()
