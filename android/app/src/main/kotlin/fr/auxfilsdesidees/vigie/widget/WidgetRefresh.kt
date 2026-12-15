@@ -27,12 +27,16 @@ import fr.auxfilsdesidees.vigie.data.Hello
 import fr.auxfilsdesidees.vigie.data.MapWarm
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.reflect.KClass
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Keeps the widgets current. Every half hour, and at once after a place is chosen, the places shown by a widget are read
@@ -180,8 +184,23 @@ object WidgetRefresh {
     if (later.changed()) redraw(context)
   }
 
-  /** Draw every widget again from the copies on the phone, without the network. */
-  suspend fun redraw(context: Context) {
+  /**
+   * Two refreshes could meet: the half-hourly one and the one asked when a widget is placed. Each read the places on its
+   * own, then drew every widget with its own stamp, 155 ms apart; Glance then composed some widgets three times, their
+   * state going back to the first stamp after the second (Pixel 6 Pro, 2026-12-15). The places are now read by one
+   * refresh at a time, and the drawings asked close together are made once ([OneDrawing]).
+   */
+  private val reading = Mutex()
+
+  private val drawings = OneDrawing(SETTLE_MS)
+
+  /** How long a drawing waits for the asks close behind it: the second of two refreshes asks within ~0.2 s. */
+  internal const val SETTLE_MS = 400L
+
+  /** Draw every widget again from the copies on the phone, without the network; once for the asks close together. */
+  suspend fun redraw(context: Context) = drawings.ask { drawAll(context) }
+
+  private suspend fun drawAll(context: Context) {
     try {
       publishPreview(context)
     } catch (err: CancellationException) {
@@ -215,15 +234,23 @@ object WidgetRefresh {
     }
   }
 
-  /** Read the places of the widgets that need it, then draw them all again. */
+  /**
+   * Read the places of the widgets that need it, then draw them all again. One refresh reads at a time: the second finds
+   * the copies the first one read fresh, and its drawing joins the first one's.
+   */
   internal suspend fun refresh(context: Context) {
+    if (reading.withLock { readPlaces(context) }) afterChange(context)
+  }
+
+  /** Read again the places of the widgets whose copy is old; false when no widget shows a place. */
+  private suspend fun readPlaces(context: Context): Boolean {
     AppData.adoptHere(context)
     rekeyHere(context)
     val keys =
       activeWidgets(context)
         .mapNotNull { (_, id) -> getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] }
         .toSet()
-    if (keys.isEmpty()) return
+    if (keys.isEmpty()) return false
     val repository = AppData.repository(context)
     val now = System.currentTimeMillis() / 1000
     for (followed in AppData.places(context).load().places.filter { it.key in keys }) {
@@ -237,7 +264,31 @@ object WidgetRefresh {
         // No network, or the API failed: the copy stays, with its age.
       }
     }
-    afterChange(context)
+    return true
+  }
+}
+
+/**
+ * One drawing for the asks that come close together. An ask waits for the drawing that covers it: one that starts after
+ * it, and gathers the asks that come within [settleMs] of its start. An ask that comes while a drawing is under way is
+ * drawn again after it, once for all such asks.
+ */
+internal class OneDrawing(private val settleMs: Long) {
+  private val drawing = Mutex()
+  private val asked = AtomicLong()
+
+  /** The last ask a finished drawing covers. */
+  @Volatile private var covered = 0L
+
+  suspend fun ask(draw: suspend () -> Unit) {
+    val mine = asked.incrementAndGet()
+    drawing.withLock {
+      if (covered >= mine) return
+      delay(settleMs)
+      val upTo = asked.get()
+      draw()
+      covered = upTo
+    }
   }
 }
 
