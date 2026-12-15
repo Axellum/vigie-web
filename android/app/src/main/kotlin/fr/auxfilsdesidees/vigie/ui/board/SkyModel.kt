@@ -4,6 +4,9 @@ import androidx.compose.ui.graphics.Color
 import fr.auxfilsdesidees.vigie.data.MoonPass
 import fr.auxfilsdesidees.vigie.data.PointNow
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
@@ -67,9 +70,21 @@ internal class SkyRows(val centre: FloatArray, val thick: FloatArray, val signs:
   }
 }
 
-/** The height of the arc of the sun at noon, dp. */
-internal const val SKY_SUN_HOURS = 34f
+/**
+ * The band of the sun at the foot of a case, dp (the card's `SKY_SUN`, 2026-12-14: the arc is the real height of the sun, so the
+ * hours' band is taller to read it; the page scrolls here, so it never gives up room as the card's does). The moon's arc is on the
+ * same band.
+ */
+internal const val SKY_SUN_HOURS = 62f
 internal const val SKY_SUN_DAYS = 36f
+
+/** The two days of reference dotted behind the arc: the sun of the highest day of the year here (golden) and of the lowest (blue). */
+internal val SKY_SUN_REF_HIGH = Color(0xFFFFD27A)
+internal val SKY_SUN_REF_LOW = Color(0xFF8FB4FF)
+
+/** 21 June and 21 December 2026 at 0 h UTC, seconds: the days of reference of the arc (the card's `sunReferences`). */
+private const val JUNE_21 = 1_782_000_000L
+private const val DECEMBER_21 = 1_797_811_200L
 
 /** The room of the ribbon of the rain under the sky: 7 dp and its gaps. */
 internal const val SKY_RIBBON = 11f
@@ -147,7 +162,15 @@ internal class SkyHour(val t: Long, val layer: DoubleArray, val share: Double, v
  * What the sky of [t0, t1) is made of, hour by hour from the hour before t0 to the hour after t1, and the local days around
  * with their sunrise and sunset (the card's `skyModel`). Null without the place.
  */
-internal class SkyModel private constructor(val t0Hour: Long, val n: Int, val hours: List<SkyHour>, val days: List<SunSpan>) {
+internal class SkyModel private constructor(
+  val t0Hour: Long,
+  val n: Int,
+  val hours: List<SkyHour>,
+  val days: List<SunSpan>,
+  private val lat: Double,
+  private val lon: Double,
+  private val utcOffsetS: Int,
+) {
   /** Between the middles of two hours: their indexes and the weight of the second, eased (an edge has no corner). */
   private fun at(t: Double): Triple<Int, Int, Double> {
     val x = (t - t0Hour - 1800) / 3600
@@ -215,6 +238,32 @@ internal class SkyModel private constructor(val t0Hour: Long, val n: Int, val ho
     return -1.0
   }
 
+  /**
+   * The highest the sun goes in the year here, degrees (the solstice's): the scale of the arcs of the sun and the moon, so that the
+   * two are read against each other. At most 90.
+   */
+  val ref: Double = min(90.0, 90 - abs(lat) + 23.44)
+
+  /** The real height of the sun at [t], degrees (the card's `elev`). */
+  fun elev(t: Double): Double = HomeBoard.sunElevation(lat, lon, t)
+
+  /** The height of the sun, 0 to 1 of [ref], 0 under the horizon: the arc is drawn with it, a measure ([arc] only says whether the sun is up). */
+  fun height(t: Double): Double = (elev(t) / ref).coerceIn(0.0, 1.0)
+
+  /**
+   * The heights of the two days of reference (the solstices) every quarter of an hour from the local midnight, 0 to 1 as [height]:
+   * the highest day of the year here, then the lowest.
+   */
+  val references: Pair<DoubleArray, DoubleArray> by lazy {
+    fun curve(utcMidnight: Long): DoubleArray {
+      val t0 = (utcMidnight - utcOffsetS).toDouble()
+      return DoubleArray(97) { k -> height(t0 + k * 900) }
+    }
+    val june = curve(JUNE_21)
+    val december = curve(DECEMBER_21)
+    if (lat >= 0) june to december else december to june
+  }
+
   companion object {
     fun of(p: PointNow, sky: Map<Long, HomeBoard.Sky>, t0: Long, t1: Long): SkyModel? {
       val lat = p.lat ?: return null
@@ -241,7 +290,7 @@ internal class SkyModel private constructor(val t0Hour: Long, val n: Int, val ho
         days += sunTimes(lat, lon, d)
         d += 86_400
       }
-      return SkyModel(tH, n, hours, days)
+      return SkyModel(tH, n, hours, days, lat, lon, off)
     }
   }
 }
@@ -437,7 +486,7 @@ internal fun signSeeds(p: String, strength: Int, w: Float, h: Float, u: Float, s
 }
 
 /** A pass of the moon that can be drawn: its rise, its top (the transit), its set, its lit part, where its lit side faces. */
-internal data class MoonArc(val rise: Long, val top: Long, val set: Long, val lit: Double, val psi: Double)
+internal data class MoonArc(val rise: Long, val top: Long, val set: Long, val lit: Double, val psi: Double, val alt: Double? = null)
 
 /** The passes of the moon with a rise and a set (the card's `moonPasses`): nothing is drawn of the others, nor without them. */
 internal fun moonArcs(passes: List<MoonPass>): List<MoonArc> =
@@ -445,7 +494,7 @@ internal fun moonArcs(passes: List<MoonPass>): List<MoonArc> =
     val rise = p.riseUtc ?: return@mapNotNull null
     val set = p.setUtc ?: return@mapNotNull null
     if (rise >= p.transitUtc || p.transitUtc >= set) return@mapNotNull null
-    MoonArc(rise, p.transitUtc, set, p.illuminated.coerceIn(0.0, 1.0), p.brightLimbDeg ?: if (p.waxing == true) 90.0 else 270.0)
+    MoonArc(rise, p.transitUtc, set, p.illuminated.coerceIn(0.0, 1.0), p.brightLimbDeg ?: if (p.waxing == true) 90.0 else 270.0, p.altitudeDeg)
   }
 
 /** The height of the moon on its arc, 0 to 1: two half parabolas meeting at its top (the transit is not always halfway). */
@@ -453,6 +502,29 @@ internal fun moonShape(p: MoonArc, t: Double): Double {
   if (t <= p.rise || t >= p.set) return 0.0
   val k = if (t < p.top) (p.top - t) / (p.top - p.rise).toDouble() else (t - p.top) / (p.set - p.top).toDouble()
   return 1 - k * k
+}
+
+/** The hour angle of the moon, radians a second (14.49 degrees an hour). */
+private const val MOON_TURN = 14.49 * PI / 180 / 3600
+
+/**
+ * The real height of the moon, 0 to 1 of [ref] (the highest the sun goes in the year here, the same scale as the sun's arc), 0 at
+ * its rise and its set (the card's `moonHeight`). The API gives its height at the transit ([MoonArc.alt]); between, the sine of its
+ * height is the one of the transit times (cos H − cos H0) / (1 − cos H0), H its hour angle, which turns 14.49 degrees an hour, H0
+ * its value at the rise and at the set (half the time from one to the other): the height of a body of a fixed declination. A pass
+ * without its height keeps the old picture (two half parabolas, four fifths of the band). Over the band it is held at the top.
+ */
+internal fun moonHeight(ref: Double, p: MoonArc, t: Double): Double {
+  if (t <= p.rise || t >= p.set) return 0.0
+  val up = t < p.top
+  val half = (if (up) p.top - p.rise else p.set - p.top).toDouble()
+  val k = (if (up) p.top - t else t - p.top) / half
+  val alt = p.alt ?: return moonShape(p, t) * 0.8
+  val h0 = min(PI * 0.999, MOON_TURN * half)
+  val den = 1 - cos(h0)
+  if (den < 1e-3) return moonShape(p, t) * min(1.0, alt / ref)
+  val u = (cos(h0 * k) - cos(h0)) / den
+  return (asin((sin(alt * PI / 180) * u).coerceIn(0.0, 1.0)) * 180 / PI / ref).coerceIn(0.0, 1.0)
 }
 
 /**

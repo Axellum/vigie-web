@@ -95,9 +95,9 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
   private fun rr(x: Float, y: Float, w: Float, h: Float, r: Float) = RoundRect(x, y, x + max(0f, w), y + max(0f, h), CornerRadius(r))
 
   val first =
-    SkyPaintSpec(m, h0, w1 / 3600.0, 0f, w1, hh, hs, g, base, band, height, listOf(rr(2f, hh, w1 - 4, height - hh, 10f)), slots, slots, band - 13, 1f, look.skyRain, now, moon)
+    SkyPaintSpec(m, h0, w1 / 3600.0, 0f, w1, hh, hs, g, base, band, height, listOf(rr(2f, hh, w1 - 4, height - hh, 10f)), slots, slots, band - 13, 1f, look.skyRain, now, moon, degrees = true)
   val rest =
-    SkyPaintSpec(m, h0 + 3600, cw / 3600.0, w1, wa - w1, hh, hs, g, base, band, height, (1 until n).map { rr(left(it) + 2, hh, width(it) - 4, height - hh, 9f) }, steps, steps, band - 6, 1f, look.skyRain, now, moon)
+    SkyPaintSpec(m, h0 + 3600, cw / 3600.0, w1, wa - w1, hh, hs, g, base, band, height, (1 until n).map { rr(left(it) + 2, hh, width(it) - 4, height - hh, 9f) }, steps, steps, band - 6, 1f, look.skyRain, now, moon, degrees = true)
 
   /** A segment of the bar of the slices at the foot of the sky: from [a] to [b], [r] its rain in mm/h (0 dry). */
   class BarPiece(val a: Float, val b: Float, val r: Double)
@@ -171,6 +171,10 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
       out
     }
 
+  /** The heights in degrees written on the band: the highest of each day and each moon's (once each, the two skies overlap), the first case's graduations. */
+  val peaks: List<SkyLabel> = (first.peaks + rest.peaks).distinctBy { it.x.roundToInt() }
+  val moonDegrees: List<SkyLabel> = (first.moonDegrees + rest.moonDegrees).distinctBy { it.x.roundToInt() }
+
   /** The headers, coloured by the sunshine of their hour; the first says the time of now, the first hour of a day its name. */
   val heads: List<Color> = list.map { headGlass(hourSun(m, it.ts)) }
   val newDay: List<Boolean> = list.mapIndexed { i, x -> i > 0 && HomeBoard.localDay(x.ts, p.utcOffsetS) != HomeBoard.localDay(list[i - 1].ts, p.utcOffsetS) }
@@ -215,6 +219,8 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
       val out = ArrayList<Box>()
       amounts.forEach { (x, _) -> out += Box(x - 20, base - 14, 40f, 14f) }
       points.forEachIndexed { i, pt -> out += Box(pt.x - (if (i > 0) 16 else 26), pt.y - (if (i > 0) 19 else 22), if (i > 0) 32f else 52f, if (i > 0) 18f else 22f) }
+      peaks.forEach { out += Box(it.x - 12, it.baseline - it.size, 24f, it.size + 2) }
+      moonDegrees.forEach { out += Box(it.x - 1, it.baseline - it.size, 22f, it.size + 2) }
       if (wm2 != null) out += Box(7f, base - 14, 52f, 14f)
       if (mm0 >= 0.05) out += Box(w1 - 50, base - band + 2, 44f, 14f)
       out
@@ -263,6 +269,10 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
   }
   // The texts on the sky.
   h.points.forEachIndexed { i, pt -> skyLabel(tm, "${HomeBoard.fmt(h.temps[i], if (i == 0) 1 else 0)}°", pt.x, pt.y - (if (i > 0) 21 else 24), if (i > 0) 15f else 18f, pal.temperature(h.temps[i])) }
+  // The heights of the sun and the moon in degrees, and the graduations of the band (the first case's: its left edge).
+  h.peaks.forEach { skyLabel(tm, it) }
+  h.moonDegrees.forEach { skyLabel(tm, it, align = -1) }
+  h.first.graduations.forEach { (deg, y) -> skyLabel(tm, SkyLabel(6f, y - 2, "$deg°", 7.5f * h.g.u, Color.White.copy(alpha = 0.6f)), align = -1) }
   h.wm2?.let { skyLabel(tm, "${it.roundToInt()}${NB}W/m²", 7f, h.base - 15, 11f, SkyColours.gold, align = -1) }
   if (h.mm0 >= 0.05) skyLabel(tm, HomeBoard.mmText(h.mm0), h.w1 - 6, h.base - h.band + 1, 11f, pal.rainLight, align = 1)
   h.amounts.forEach { (x, mm) -> skyLabel(tm, HomeBoard.mmText(mm), x, h.base - 15, 11f, pal.rainLight) }
