@@ -1,0 +1,66 @@
+name: Vigie
+
+# The Xcode project is generated from this file (XcodeGen: `xcodegen generate` in ios/), so that nothing but text is
+# kept in git and the project can be written on a machine without Xcode. `.github/workflows/ios.yml` does it.
+
+options:
+  bundleIdPrefix: fr.auxfilsdesidees
+  deploymentTarget:
+    iOS: '17.0'
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    MARKETING_VERSION: '0.1'
+    CURRENT_PROJECT_VERSION: '1'
+
+packages:
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    from: 7.1.0
+
+targets:
+  Vigie:
+    type: application
+    platform: iOS
+    sources:
+      - Vigie
+    dependencies:
+      - package: MapLibre
+    info:
+      path: Config/Info.plist
+      properties:
+        CFBundleDisplayName: Vigie
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.auxfilsdesidees.vigie
+        TARGETED_DEVICE_FAMILY: '1'
+
+  VigieTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - VigieTests
+      # A recorded answer of the API, the same file the site's tests replay (rule 7 of AGENTS.md: no network in tests).
+      - path: ../e2e/fixtures/point.json
+        buildPhase: resources
+    dependencies:
+      - target: Vigie
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.auxfilsdesidees.vigie.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Vigie:
+    build:
+      targets:
+        Vigie: all
+    test:
+      targets:
+        - VigieTests

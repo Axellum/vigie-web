@@ -1,0 +1,108 @@
+name: iOS
+
+# The iPhone app of ios/ (a foundation: the home page and the map): generated project, unit tests on a simulator, and two
+# screenshots of the app running on it. Not a required check: a pull request that does not touch ios/ does not run it.
+# It runs on a macOS runner, which is free for a public repository.
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'e2e/fixtures/point.json', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', 'e2e/fixtures/point.json', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: iOS app, unit tests and simulator screenshots
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: What the runner has
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devices available | head -40
+
+      # The project is generated from ios/project.yml (nothing but text is kept in git).
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      # The newest iPhone of the newest iOS runtime the runner has.
+      - name: Pick a simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          best = None
+          for runtime, items in devices.items():
+              if "iOS" not in runtime:
+                  continue
+              version = tuple(int(n) for n in runtime.rsplit("iOS-", 1)[1].split("-") if n.isdigit())
+              for d in items:
+                  if "iPhone" in d["name"] and d.get("isAvailable", True):
+                      key = (version, d["name"])
+                      if best is None or key > best[0]:
+                          best = (key, d["udid"])
+          print(best[1])
+          ')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          echo "Simulator: $UDID"
+
+      - name: Unit tests
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Vigie.xcodeproj -scheme Vigie \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath build/dd -resultBundlePath build/tests.xcresult \
+            CODE_SIGNING_ALLOWED=NO | tail -n 150
+
+      # The app on the simulator: the home page from a recorded answer (no network), the map from OpenFreeMap's.
+      - name: Screenshots
+        working-directory: ios
+        run: |
+          APP=build/dd/Build/Products/Debug-iphonesimulator/Vigie.app
+          test -d "$APP"
+          mkdir -p ../screenshots
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" fr.auxfilsdesidees.vigie -vigieFixturePoint "$GITHUB_WORKSPACE/e2e/fixtures/point.json"
+          sleep 8
+          xcrun simctl io "$UDID" screenshot ../screenshots/home.png
+          xcrun simctl terminate "$UDID" fr.auxfilsdesidees.vigie
+          xcrun simctl launch "$UDID" fr.auxfilsdesidees.vigie -vigieTab map -vigieFixturePoint "$GITHUB_WORKSPACE/e2e/fixtures/point.json"
+          sleep 20
+          xcrun simctl io "$UDID" screenshot ../screenshots/map.png
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Keep the test results when something fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results
+          path: ios/build/tests.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
