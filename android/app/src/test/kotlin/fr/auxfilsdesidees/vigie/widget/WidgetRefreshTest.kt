@@ -16,7 +16,13 @@ class WidgetRefreshTest {
   fun `widget refresh constraints and requests require a connected network`() {
     assertEquals(NetworkType.CONNECTED, WidgetRefresh.networkConstraints().requiredNetworkType)
     assertEquals(NetworkType.CONNECTED, WidgetRefresh.periodicRequest().workSpec.constraints.requiredNetworkType)
-    assertEquals(NetworkType.CONNECTED, WidgetRefresh.nowRequest().workSpec.constraints.requiredNetworkType)
+    assertEquals(NetworkType.CONNECTED, WidgetRefresh.nowRequest(21).workSpec.constraints.requiredNetworkType)
+  }
+
+  @Test
+  fun `the read of a placed widget names that widget`() {
+    assertEquals(21, WidgetRefresh.nowRequest(21).workSpec.input.getInt(RefreshWorker.PLACED, -1))
+    assertEquals(-1, WidgetRefresh.periodicRequest().workSpec.input.getInt(RefreshWorker.PLACED, -1))
   }
 
   @Test
@@ -58,9 +64,9 @@ class WidgetRefreshTest {
     val drawings = OneDrawing(WidgetRefresh.SETTLE_MS)
     var draws = 0
     val drawn = mutableListOf<Long>()
-    launch { drawings.ask { draws++; delay(150) }; drawn += currentTime }
+    launch { drawings.ask(null) { draws++; delay(150) }; drawn += currentTime }
     delay(155)
-    launch { drawings.ask { draws++; delay(150) }; drawn += currentTime }
+    launch { drawings.ask(null) { draws++; delay(150) }; drawn += currentTime }
     advanceUntilIdle()
     assertEquals(1, draws)
     // Both wait for the drawing that covers them.
@@ -71,9 +77,9 @@ class WidgetRefreshTest {
   fun `the asks that come while a drawing is under way are drawn once after it`() = runTest {
     val drawings = OneDrawing(WidgetRefresh.SETTLE_MS)
     var draws = 0
-    launch { drawings.ask { draws++; delay(1_000) } }
+    launch { drawings.ask(null) { draws++; delay(1_000) } }
     delay(WidgetRefresh.SETTLE_MS + 100)
-    repeat(3) { launch { drawings.ask { draws++; delay(1_000) } } }
+    repeat(3) { launch { drawings.ask(null) { draws++; delay(1_000) } } }
     advanceUntilIdle()
     assertEquals(2, draws)
   }
@@ -82,8 +88,43 @@ class WidgetRefreshTest {
   fun `an ask after the drawing is drawn again`() = runTest {
     val drawings = OneDrawing(WidgetRefresh.SETTLE_MS)
     var draws = 0
-    drawings.ask { draws++ }
-    drawings.ask { draws++ }
+    drawings.ask(null) { draws++ }
+    drawings.ask(null) { draws++ }
     assertEquals(2, draws)
+  }
+
+  @Test
+  fun `the asks of one place and of every widget close together draw every widget once`() = runTest {
+    val drawings = OneDrawing(WidgetRefresh.SETTLE_MS)
+    val drawn = mutableListOf<Set<String>?>()
+    launch { drawings.ask(setOf("a")) { drawn += it } }
+    delay(155)
+    launch { drawings.ask(null) { drawn += it } }
+    advanceUntilIdle()
+    assertEquals(listOf<Set<String>?>(null), drawn)
+  }
+
+  @Test
+  fun `the asks of two places close together draw the widgets of both once`() = runTest {
+    val drawings = OneDrawing(WidgetRefresh.SETTLE_MS)
+    val drawn = mutableListOf<Set<String>?>()
+    launch { drawings.ask(setOf("a")) { drawn += it } }
+    delay(155)
+    launch { drawings.ask(setOf("b")) { drawn += it } }
+    advanceUntilIdle()
+    assertEquals(listOf<Set<String>?>(setOf("a", "b")), drawn)
+  }
+
+  @Test
+  fun `the places of a drawing that failed are drawn with the next ask`() = runTest {
+    val drawings = OneDrawing(WidgetRefresh.SETTLE_MS)
+    val drawn = mutableListOf<Set<String>?>()
+    try {
+      drawings.ask(setOf("a")) { error("no drawing") }
+    } catch (_: IllegalStateException) {
+      // The widgets keep what they show.
+    }
+    drawings.ask(setOf("b")) { drawn += it }
+    assertEquals(listOf<Set<String>?>(setOf("a", "b")), drawn)
   }
 }

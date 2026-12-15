@@ -22,6 +22,7 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.Hello
 import fr.auxfilsdesidees.vigie.data.MapWarm
@@ -39,9 +40,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Keeps the widgets current. Every half hour, and at once after a place is chosen, the places shown by a widget are read
- * again when their copy is older than a quarter of an hour; then every widget is drawn again, network or not, so that the
- * age of an old copy stays true. The app calls [afterChange] after each read it keeps.
+ * Keeps the widgets current. Every half hour the places shown by a widget are read again when their copy is older than a
+ * quarter of an hour; then every widget is drawn again, network or not, so that the age of an old copy stays true. A
+ * widget just placed reads its own place the same way, and only the widgets of that place are drawn again, when it was
+ * read. The app calls [afterChange] after each read it keeps.
  */
 object WidgetRefresh {
   private const val PERIODIC = "vigie-widgets"
@@ -58,17 +60,32 @@ object WidgetRefresh {
       .setConstraints(networkConstraints())
       .build()
 
-  internal fun nowRequest(): OneTimeWorkRequest =
+  /** The read of the place of the widget [appWidgetId], just placed or set again. */
+  internal fun nowRequest(appWidgetId: Int): OneTimeWorkRequest =
     OneTimeWorkRequestBuilder<RefreshWorker>()
       .setConstraints(networkConstraints())
+      .setInputData(workDataOf(RefreshWorker.PLACED to appWidgetId))
       .build()
 
   fun schedule(context: Context) {
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, periodicRequest())
   }
 
-  fun now(context: Context) {
-    WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, nowRequest())
+  /** One read per widget: two widgets placed one after the other each read their place. */
+  private fun now(context: Context, appWidgetId: Int) {
+    WorkManager.getInstance(context).enqueueUniqueWork("$NOW-$appWidgetId", ExistingWorkPolicy.REPLACE, nowRequest(appWidgetId))
+  }
+
+  /**
+   * A widget was placed, or set again, and its state saved: it is drawn at once from the copy on the phone, then its place
+   * is read when the copy is old. The other widgets keep their drawing: it used to be drawn again with them all after the
+   * read, read or not, five widgets for one (Pixel 6 Pro, 2026-12-15).
+   */
+  suspend fun placed(context: Context, appWidgetId: Int) {
+    val id = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
+    widgetOf(context, appWidgetId).update(context, id)
+    schedule(context)
+    now(context, appWidgetId)
   }
 
   /** Stop the half-hourly read once no Vigie widget of either kind is left on the home screen. */
@@ -184,6 +201,11 @@ object WidgetRefresh {
     if (later.changed()) redraw(context)
   }
 
+  /** After the read of one place: its widgets are drawn now, or every widget once the app goes when it is in front. */
+  private suspend fun afterRead(context: Context, place: String) {
+    if (later.changed()) drawings.ask(setOf(place)) { drawAll(context, it) }
+  }
+
   /**
    * Two refreshes could meet: the half-hourly one and the one asked when a widget is placed. Each read the places on its
    * own, then drew every widget with its own stamp, 155 ms apart; Glance then composed some widgets three times, their
@@ -198,9 +220,10 @@ object WidgetRefresh {
   internal const val SETTLE_MS = 400L
 
   /** Draw every widget again from the copies on the phone, without the network; once for the asks close together. */
-  suspend fun redraw(context: Context) = drawings.ask { drawAll(context) }
+  suspend fun redraw(context: Context) = drawings.ask(null) { drawAll(context, it) }
 
-  private suspend fun drawAll(context: Context) {
+  /** Draw again the widgets that show one of the [places] (their keys), or every widget when null. */
+  private suspend fun drawAll(context: Context, places: Set<String>?) {
     try {
       publishPreview(context)
     } catch (err: CancellationException) {
@@ -210,6 +233,7 @@ object WidgetRefresh {
     }
     val stamp = System.currentTimeMillis()
     for ((widget, id) in activeWidgets(context)) {
+      if (places != null && getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] !in places) continue
       updateAppWidgetState(context, id) { it[PlaceWidget.STAMP] = stamp }
       widget.update(context, id)
     }
@@ -239,18 +263,31 @@ object WidgetRefresh {
    * the copies the first one read fresh, and its drawing joins the first one's.
    */
   internal suspend fun refresh(context: Context) {
-    if (reading.withLock { readPlaces(context) }) afterChange(context)
+    val keys =
+      reading.withLock {
+        AppData.adoptHere(context)
+        rekeyHere(context)
+        val keys =
+          activeWidgets(context)
+            .mapNotNull { (_, id) -> getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] }
+            .toSet()
+        readPlaces(context, keys)
+        keys
+      }
+    if (keys.isNotEmpty()) afterChange(context)
   }
 
-  /** Read again the places of the widgets whose copy is old; false when no widget shows a place. */
-  private suspend fun readPlaces(context: Context): Boolean {
-    AppData.adoptHere(context)
-    rekeyHere(context)
-    val keys =
-      activeWidgets(context)
-        .mapNotNull { (_, id) -> getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] }
-        .toSet()
+  /** Read the place of the widget [appWidgetId] when its copy is old, then draw again the widgets of that place. */
+  internal suspend fun refreshPlaced(context: Context, appWidgetId: Int) {
+    val id = runCatching { GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId) }.getOrNull() ?: return
+    val place = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] ?: return
+    if (reading.withLock { readPlaces(context, setOf(place)) }) afterRead(context, place)
+  }
+
+  /** Read again those of the [keys] whose copy is old; true when a read was kept. */
+  private suspend fun readPlaces(context: Context, keys: Set<String>): Boolean {
     if (keys.isEmpty()) return false
+    var read = false
     val repository = AppData.repository(context)
     val now = System.currentTimeMillis() / 1000
     for (followed in AppData.places(context).load().places.filter { it.key in keys }) {
@@ -258,20 +295,22 @@ object WidgetRefresh {
       if (copy != null && now - copy.point.serverUtc < FRESH_S) continue
       try {
         repository.load(followed.place, followed.spots)
+        read = true
       } catch (err: CancellationException) {
         throw err
       } catch (_: Exception) {
         // No network, or the API failed: the copy stays, with its age.
       }
     }
-    return true
+    return read
   }
 }
 
 /**
  * One drawing for the asks that come close together. An ask waits for the drawing that covers it: one that starts after
  * it, and gathers the asks that come within [settleMs] of its start. An ask that comes while a drawing is under way is
- * drawn again after it, once for all such asks.
+ * drawn again after it, once for all such asks. An ask names the places whose widgets it draws, or null for every widget:
+ * the drawing gets the places of all the asks it gathers.
  */
 internal class OneDrawing(private val settleMs: Long) {
   private val drawing = Mutex()
@@ -280,16 +319,31 @@ internal class OneDrawing(private val settleMs: Long) {
   /** The last ask a finished drawing covers. */
   @Volatile private var covered = 0L
 
-  suspend fun ask(draw: suspend () -> Unit) {
-    val mine = asked.incrementAndGet()
+  /** The places of the asks not drawn yet, null for every widget. */
+  private var wanted: Set<String>? = emptySet()
+
+  suspend fun ask(places: Set<String>?, draw: suspend (Set<String>?) -> Unit) {
+    val mine =
+      synchronized(this) {
+        wanted = join(wanted, places)
+        asked.incrementAndGet()
+      }
     drawing.withLock {
       if (covered >= mine) return
       delay(settleMs)
-      val upTo = asked.get()
-      draw()
+      val (upTo, these) = synchronized(this) { (asked.get() to wanted).also { wanted = emptySet() } }
+      try {
+        draw(these)
+      } catch (err: Throwable) {
+        // Not drawn: the next ask draws these places too.
+        synchronized(this) { wanted = join(wanted, these) }
+        throw err
+      }
       covered = upTo
     }
   }
+
+  private fun join(a: Set<String>?, b: Set<String>?): Set<String>? = if (a == null || b == null) null else a + b
 }
 
 /**
@@ -321,12 +375,22 @@ internal class LaterWhileInFront {
 
 class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
   override suspend fun doWork(): Result {
-    WidgetRefresh.refresh(applicationContext)
+    val placed = inputData.getInt(PLACED, AppWidgetManager.INVALID_APPWIDGET_ID)
+    if (placed != AppWidgetManager.INVALID_APPWIDGET_ID) {
+      WidgetRefresh.refreshPlaced(applicationContext, placed)
+    } else {
+      WidgetRefresh.refresh(applicationContext)
+    }
     // While the phone is awake for the widgets, what the sea map shows first is read too, when old.
     MapWarm.warm(applicationContext)
     // The widgets' hello of the day: one more phone with a widget in the site's count, nothing that says which.
     Hello.once(applicationContext, Hello.WIDGET)
     return Result.success()
+  }
+
+  companion object {
+    /** The widget whose place this read is for (just placed); absent for the half-hourly read of every widget. */
+    const val PLACED = "placed"
   }
 }
 

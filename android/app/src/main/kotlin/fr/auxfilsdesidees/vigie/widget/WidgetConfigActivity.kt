@@ -183,9 +183,7 @@ class WidgetConfigActivity : ComponentActivity() {
         it[WidgetPrefs.SHORTCUTS_LIST] = WidgetShortcut.encodeList(selectedShortcuts)
         it[PlaceWidget.STAMP] = System.currentTimeMillis()
       }
-      WidgetRefresh.widgetOf(applicationContext, appWidgetId).update(applicationContext, id)
-      WidgetRefresh.schedule(applicationContext)
-      WidgetRefresh.now(applicationContext)
+      WidgetRefresh.placed(applicationContext, appWidgetId)
       setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
       finish()
     }
