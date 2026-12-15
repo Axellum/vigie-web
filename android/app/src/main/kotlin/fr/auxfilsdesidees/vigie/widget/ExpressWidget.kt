@@ -3,10 +3,6 @@ package fr.auxfilsdesidees.vigie.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
@@ -34,12 +30,14 @@ class ExpressWidget : GlanceAppWidget() {
   override suspend fun provideGlance(context: Context, id: GlanceId) {
     val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
     val first = PlaceWidget.load(context, getAppWidgetState(context, PreferencesGlanceStateDefinition, id))
+    // One read and one painting of each block for all the widget's sizes ([WidgetShared]).
+    val shared = WidgetShared(first)
     provideContent {
       val prefs = currentState<Preferences>()
-      var content by remember { mutableStateOf(first) }
       val key = prefs[PlaceWidget.PLACE]
       val stamp = prefs[PlaceWidget.STAMP] ?: 0L
-      LaunchedEffect(key, stamp) { if (content.key != key || content.stamp != stamp) content = PlaceWidget.load(context, prefs) }
+      LaunchedEffect(key, stamp) { shared.follow(key, stamp) { PlaceWidget.load(context, prefs) } }
+      val content = shared.content
       val appearance = WidgetPrefs.appearance(prefs)
       val showClock = WidgetPrefs.showClock(prefs, default = true)
       val shortcutCfg = WidgetPrefs.shortcuts(prefs)
