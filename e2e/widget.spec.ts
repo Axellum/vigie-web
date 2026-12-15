@@ -390,6 +390,26 @@ test('the home face: the Home Assistant card with the place, and the summary for
 	expect(errors).toEqual([]);
 });
 
+// The home face draws the hours and the days in the drawn sky, where the sun is at its real height: its arc is that height, the two
+// days of the year with the most and the fewest hours behind it, dotted (gold on 21 June, blue on 21 December), and the hours
+// write the height of the day's highest point and the scale (30° and 60°). Named Météo-France's and the clock set in the day.
+test('the home face draws the sun at its real height, with the two seasons dotted and the degrees in the hours', async ({
+	page
+}) => {
+	const errors = collectErrors(page);
+	await asFrance(page);
+	await page.clock.setFixedTime(new Date((RECORDED_AT + 60 + 14 * 3600) * 1000));
+	await page.setViewportSize({ width: 480, height: 760 });
+	await page.goto(`/widget?face=home&theme=dark${PLACE}`);
+	await expect(page.locator('.home')).toHaveAttribute('data-ready', 'yes');
+	const card = page.locator('vigie-card');
+	await expect(card.locator('path[stroke="#FFD27A"][stroke-dasharray]').first()).toBeAttached();
+	await expect(card.locator('path[stroke="#8FB4FF"][stroke-dasharray]').first()).toBeAttached();
+	await expect(card.locator('svg text', { hasText: /^30°$/ }).first()).toBeAttached();
+	await expect(card.locator('svg text', { hasText: /^60°$/ }).first()).toBeAttached();
+	expect(errors).toEqual([]);
+});
+
 // The Details page of the card, as in Home Assistant: from its bar, and by a swipe from the home page; it scrolls inside the card,
 // never the page of the flyout.
 test('the home face: the Details page of the card from its bar and by a swipe', async ({ page }) => {
