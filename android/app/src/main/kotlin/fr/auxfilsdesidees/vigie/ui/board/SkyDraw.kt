@@ -171,8 +171,8 @@ internal class SkyPaintSpec(
 
   fun moonDiscRadius(): Float = if (hourPx > 10) 7f else 5.5f
 
-  /** The row of the middle of the disc of a moon at its top: kept inside the band (a high moon's top is then a disc's radius under its arc's). */
-  fun moonDiscY(p: MoonArc): Float = (base - min(moonHeight(m.ref, p, p.top.toDouble()) * sunH, sunH - moonDiscRadius().toDouble())).toFloat()
+  /** The row of the middle of the disc of a moon at its top: on the top of its arc, whatever its height (over the band for a moon higher than the sun's highest day). */
+  fun moonDiscY(p: MoonArc): Float = (base - moonHeight(m.ref, p, p.top.toDouble()) * sunH).toFloat()
 }
 
 /** A point of the arc of the sun: [x], its height [a] (0 to 1 of the band) and the light forecast [l] (−1 unknown). */

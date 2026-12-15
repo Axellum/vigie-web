@@ -504,6 +504,9 @@ internal fun moonShape(p: MoonArc, t: Double): Double {
   return 1 - k * k
 }
 
+/** The most the moon's height goes to, of the scale of the sun: a tenth over the band for a full moon in winter, never flattened. */
+private const val MOON_MOST = 1.2
+
 /** The hour angle of the moon, radians a second (14.49 degrees an hour). */
 private const val MOON_TURN = 14.49 * PI / 180 / 3600
 
@@ -512,7 +515,9 @@ private const val MOON_TURN = 14.49 * PI / 180 / 3600
  * its rise and its set (the card's `moonHeight`). The API gives its height at the transit ([MoonArc.alt]); between, the sine of its
  * height is the one of the transit times (cos H − cos H0) / (1 − cos H0), H its hour angle, which turns 14.49 degrees an hour, H0
  * its value at the rise and at the set (half the time from one to the other): the height of a body of a fixed declination. A pass
- * without its height keeps the old picture (two half parabolas, four fifths of the band). Over the band it is held at the top.
+ * without its height keeps the old picture (two half parabolas, four fifths of the band). It is not held at the top of the band:
+ * the moon goes up to 28.6 degrees from the equator against the sun's 23.44, so a high moon (a full moon in winter) goes a tenth
+ * over the band, and its disc stays on its arc (held in the band it sat under the arc's top: asked by the owner, 2026-12-15).
  */
 internal fun moonHeight(ref: Double, p: MoonArc, t: Double): Double {
   if (t <= p.rise || t >= p.set) return 0.0
@@ -522,9 +527,9 @@ internal fun moonHeight(ref: Double, p: MoonArc, t: Double): Double {
   val alt = p.alt ?: return moonShape(p, t) * 0.8
   val h0 = min(PI * 0.999, MOON_TURN * half)
   val den = 1 - cos(h0)
-  if (den < 1e-3) return moonShape(p, t) * min(1.0, alt / ref)
+  if (den < 1e-3) return moonShape(p, t) * (alt / ref)
   val u = (cos(h0 * k) - cos(h0)) / den
-  return (asin((sin(alt * PI / 180) * u).coerceIn(0.0, 1.0)) * 180 / PI / ref).coerceIn(0.0, 1.0)
+  return (asin((sin(alt * PI / 180) * u).coerceIn(0.0, 1.0)) * 180 / PI / ref).coerceIn(0.0, MOON_MOST)
 }
 
 /**

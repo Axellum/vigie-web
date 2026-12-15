@@ -82,10 +82,11 @@ class SkyHeightTest {
   }
 
   @Test
-  fun `a moon higher than the sun ever goes is held at the top of the band`() {
+  fun `a moon higher than the sun's highest day is not flattened`() {
+    // A full moon of December goes to 69.3 degrees at Lorient, the sun's highest day to 65.7: the arc goes on over the band's top.
     val dec24 = heights(1_798_039_610L, 1_798_070_974L, 1_798_102_014L, 69.3)
-    assertEquals(scale, dec24.max(), 0.01) // 69.3 degrees at the transit, the scale stops at 65.69
-    listOf(12.9, 37.2, 69.3, 37.8, 13.3).forEachIndexed { i, want -> assertEquals("dec 24 #$i", minOf(want, scale), dec24[i], 1.0) }
+    assertEquals(69.3, dec24.max(), 0.1)
+    listOf(12.9, 37.2, 69.3, 37.8, 13.3).forEachIndexed { i, want -> assertEquals("dec 24 #$i", want, dec24[i], 1.0) }
   }
 
   @Test
@@ -98,10 +99,12 @@ class SkyHeightTest {
   }
 
   @Test
-  fun `the disc stays inside the band of the sun`() {
+  fun `the disc sits on the top of its arc at every height`() {
     val spec = SkyPaintSpec(model(), 1_797_033_600L, 50.0 / 3600, 0f, 600f, 22f, 100f, SkyRows.HOURS, 120f, 62f, 140f, emptyList(), emptyList(), emptyList(), 0f, 0f, fr.auxfilsdesidees.vigie.data.SkyRain.Veil, null, emptyList(), degrees = true)
-    val high = moonArcs(listOf(MoonPass(1_797_033_600L, 1_797_033_600L + 6 * 3600, 1_797_033_600L + 12 * 3600, 1.0, true, 90.0, 69.3))).single()
-    val y = spec.moonDiscY(high)
-    assertTrue("the disc is a radius under the top of the band", y >= 120f - 62f + spec.moonDiscRadius() - 0.01f)
+    for (alt in listOf(14.4, 40.0, 58.0, 69.3)) {
+      val pass = moonArcs(listOf(MoonPass(1_797_033_600L, 1_797_033_600L + 6 * 3600, 1_797_033_600L + 12 * 3600, 1.0, true, 90.0, alt))).single()
+      // Its centre is where the arc reaches its height, from a low moon to one above the sun's highest day (a tenth over the band).
+      assertEquals("at $alt", 120f - (alt / scale * 62).toFloat(), spec.moonDiscY(pass), 0.5f)
+    }
   }
 }
