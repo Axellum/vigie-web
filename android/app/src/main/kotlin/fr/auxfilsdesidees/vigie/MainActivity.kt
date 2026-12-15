@@ -115,6 +115,18 @@ class MainActivity : ComponentActivity() {
     lifecycleScope.launch { Hello.once(this@MainActivity, Hello.APP) }
   }
 
+  /** The screen in front: the widgets are drawn when it goes, not after each read ([WidgetRefresh.afterChange]). */
+  override fun onResume() {
+    super.onResume()
+    WidgetRefresh.cameToFront()
+  }
+
+  /** The screen goes (home, recent apps, back, another app): the widgets are drawn now if a read waited. Not for a rotation. */
+  override fun onPause() {
+    super.onPause()
+    if (!isChangingConfigurations) WidgetRefresh.wentAway(this)
+  }
+
   /** A widget or a notification touched while the app is open: the same activity shows its place. */
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)

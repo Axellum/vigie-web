@@ -26,13 +26,18 @@ import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.Hello
 import fr.auxfilsdesidees.vigie.data.MapWarm
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.reflect.KClass
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Keeps the widgets current. Every half hour, and at once after a place is chosen, the places shown by a widget are read
  * again when their copy is older than a quarter of an hour; then every widget is drawn again, network or not, so that the
- * age of an old copy stays true. The app calls [redraw] after each read it keeps.
+ * age of an old copy stays true. The app calls [afterChange] after each read it keeps.
  */
 object WidgetRefresh {
   private const val PERIODIC = "vigie-widgets"
@@ -141,6 +146,40 @@ object WidgetRefresh {
   private const val PREVIEW_PREFS = "widgets"
   private const val PREVIEW_DONE = "preview_published_for"
 
+  /**
+   * Glance draws a widget on the main thread (its session's worker runs there), each picture painted by the processor: four
+   * widgets took that thread for 100 to 140 ms twice or three times after each read, and the app's page stood still meanwhile
+   * (Pixel 6 Pro, 2026-12-15). The home screen and its widgets are not on the screen while the app is in front, so the
+   * widgets wait for the app to go, and are drawn once then however many reads it kept.
+   */
+  private val later = LaterWhileInFront()
+
+  /** The drawing asked when the app goes outlives its screen: going back closes the screen at once. */
+  private val drawing = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+  /** The app's screen is in front ([MainActivity] resumed): the widgets wait for it to go. */
+  fun cameToFront() = later.cameToFront()
+
+  /** The app's screen goes (paused, not for a rotation): the widgets are drawn now if a read waited for it. */
+  fun wentAway(context: Context) {
+    if (!later.away()) return
+    val app = context.applicationContext
+    drawing.launch {
+      try {
+        redraw(app)
+      } catch (err: CancellationException) {
+        throw err
+      } catch (_: Exception) {
+        // The widgets keep what they show; the next read or refresh draws them again.
+      }
+    }
+  }
+
+  /** After the app kept a read or removed a place: the widgets are drawn now, or once the app goes when it is in front. */
+  suspend fun afterChange(context: Context) {
+    if (later.changed()) redraw(context)
+  }
+
   /** Draw every widget again from the copies on the phone, without the network. */
   suspend fun redraw(context: Context) {
     try {
@@ -198,7 +237,34 @@ object WidgetRefresh {
         // No network, or the API failed: the copy stays, with its age.
       }
     }
-    redraw(context)
+    afterChange(context)
+  }
+}
+
+/**
+ * When the widgets are drawn after a change: at once while the app's screen is not in front, else once when it goes. A
+ * change that comes while the screen goes is drawn at once, or by that going, never lost.
+ */
+internal class LaterWhileInFront {
+  @Volatile private var front = false
+  private val waiting = AtomicBoolean(false)
+
+  fun cameToFront() {
+    front = true
+  }
+
+  /** A change: true when the widgets are to be drawn now; false when it waits for [away]. */
+  fun changed(): Boolean {
+    if (!front) return true
+    waiting.set(true)
+    // The screen went between the two lines above: its going may have found nothing waiting.
+    return !front && waiting.getAndSet(false)
+  }
+
+  /** The screen goes: true when a change waited for it, once. */
+  fun away(): Boolean {
+    front = false
+    return waiting.getAndSet(false)
   }
 }
 

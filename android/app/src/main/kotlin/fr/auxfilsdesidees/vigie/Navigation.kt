@@ -75,8 +75,8 @@ fun MainNavigation(
     HomeViewModel(
       AppData.repository(context, baseUrl, siteUrl),
       AppData.places(context),
-      // The widgets show what the app reads: a new read or a place removed redraws them.
-      onChange = { WidgetRefresh.redraw(context) },
+      // The widgets show what the app reads: a new read or a place removed redraws them, once the app goes.
+      onChange = { WidgetRefresh.afterChange(context) },
       bellLink = BellLink({ PhoneBells.run(context) }, { PhoneBells.test(context) }, { PhoneBells.alerts(context) }),
       phone = { if (Locator.granted(context)) Locator.locate(context)?.let { it.latitude to it.longitude } else null },
       initialForceRefresh = placeAsked.value?.fromNotification == true,
