@@ -16,11 +16,25 @@
 
 	let host: HTMLDivElement;
 	let card = $state<Card | null>(null);
+	// The card is as high as its own page (824 px for its longest ones), whatever the page it is in: when the page is lower, as
+	// the flyout of the Windows app is (760 px), the card is drawn smaller, to the page's height, never larger.
+	let hostHeight = $state(0);
+	let cardHeight = $state(0);
+	const scale = $derived(hostHeight > 0 && cardHeight > hostHeight ? hostHeight / cardHeight : 1);
 	let failed = $state(false);
-	const config = $derived({ pages: ['home', 'details'], name, spot: 'none', idle: 'return' });
+	// The hours and the days in the drawn sky (`sky`): there the sun and the moon are drawn at their real height, as in Home Assistant.
+	const config = $derived({
+		pages: ['home', 'details'],
+		name,
+		spot: 'none',
+		idle: 'return',
+		hours_style: 'sky',
+		days_style: 'sky'
+	});
 
 	onMount(() => {
 		let gone = false;
+		let heightWatch: ResizeObserver | undefined;
 		import(/* @vite-ignore */ HA_CARD_URL)
 			.then(() => customElements.whenDefined('vigie-card'))
 			.then(() => {
@@ -29,10 +43,14 @@
 				el.setConfig(config);
 				host.append(el);
 				card = el;
+				// Its height as laid out, which a scale does not change.
+				heightWatch = new ResizeObserver(() => (cardHeight = el.offsetHeight));
+				heightWatch.observe(el);
 			})
 			.catch(() => (failed = true));
 		return () => {
 			gone = true;
+			heightWatch?.disconnect();
 			card?.remove();
 		};
 	});
@@ -41,6 +59,14 @@
 	$effect(() => {
 		if (card) card.hass = fakeHass(lang, dark, () => data);
 	});
+	// Smaller than its own height: the card is scaled from its top left corner and given the width that scales back to the page's.
+	$effect(() => {
+		if (!card) return;
+		card.style.display = 'block';
+		card.style.transformOrigin = '0 0';
+		card.style.transform = scale < 1 ? `scale(${scale})` : '';
+		card.style.width = scale < 1 ? `${100 / scale}%` : '';
+	});
 	// New data, or another name: read again.
 	$effect(() => {
 		void data;
@@ -48,7 +74,7 @@
 	});
 </script>
 
-<div class="host" class:dark bind:this={host} data-card={card ? 'yes' : 'no'}>
+<div class="host" class:dark bind:this={host} bind:clientHeight={hostHeight} data-card={card ? 'yes' : 'no'}>
 	{#if failed}
 		<p class="failed">{lang === 'fr' ? 'La carte ne s’est pas chargée.' : 'The card did not load.'}</p>
 	{/if}
