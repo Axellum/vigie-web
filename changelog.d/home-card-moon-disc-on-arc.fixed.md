@@ -1,0 +1,1 @@
+- The copy of the card of vigie-api is taken again at `90bd69e`: on the home face, the disc of the moon sits on its arc at any height (the arc is no longer flattened at the height of the sun's highest day), at the moment of its transit.
