@@ -37,7 +37,14 @@
 	let card = $state<Card | null>(null);
 	let sheet = $state<HTMLStyleElement | null>(null);
 	let failed = $state(false);
-	const config = $derived({ pages: ['home'], name, spot: 'none', idle: 'none' });
+	const config = $derived({
+		pages: ['home'],
+		name,
+		spot: 'none',
+		idle: 'none',
+		hours_style: 'sky',
+		days_style: 'sky'
+	});
 	const fitted = $derived(width > 0 && height > 0 ? cardFrame(size, forecast, frame, width, height) : null);
 	const style = $derived(fitted ? cardStyle(fitted, size, forecast, theme) : '');
 

@@ -1,0 +1,1 @@
+- The medium and large widgets of a place draw the card in its "Ciel dessiné" style, as the home face does: the sun and the moon at their real height, the two seasons dotted, the degrees in the strips. The room they need was measured again (`CARD_NEED`: 400 for the hours, 470 for the days, 620 for the large one).
