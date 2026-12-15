@@ -144,18 +144,25 @@ test('the medium and large widgets are the card: the medium one with the hours o
 		name: false,
 		height: SIZES.medium[1]
 	});
+	expect((await cardPage(page)).over).toBeLessThanOrEqual(0);
 	expect(await overflow(page)).toBe(0);
 
 	await page.goto(`/widget?size=medium&theme=sky&frame=bare&fc=days${PLACE}`);
 	await expect(page.locator('.widget')).toHaveAttribute('data-ready', 'yes');
 	await expect.poll(async () => (await cardPage(page)).days).toBe(true);
 	expect(await cardPage(page)).toMatchObject({ hours: false, facts: false });
+	// The style the widgets draw the card in is « Ciel dessiné »: the sun at its real height, the two seasons dotted, and the
+	// last line of the days (their wind) still inside the card.
+	await expect(page.locator('vigie-card path[stroke="#FFD27A"][stroke-dasharray]').first()).toBeAttached();
+	await expect(page.locator('vigie-card path[stroke="#8FB4FF"][stroke-dasharray]').first()).toBeAttached();
+	expect((await cardPage(page)).over).toBeLessThanOrEqual(0);
 
 	await page.setViewportSize({ width: SIZES.large[0], height: SIZES.large[1] });
 	await page.goto(`/widget?size=large&theme=light&frame=bare${PLACE}`);
 	await expect(page.locator('.widget')).toHaveAttribute('data-ready', 'yes');
 	await expect.poll(async () => (await cardPage(page)).days).toBe(true);
 	expect(await cardPage(page)).toMatchObject({ hours: true, name: false, height: SIZES.large[1] });
+	expect((await cardPage(page)).over).toBeLessThanOrEqual(0);
 	// The whole answer of the cell for the card; never the exact position.
 	expect(asked.some((u) => u.includes('/data/card.json?lat=42.3&lon=9.15'))).toBe(true);
 	expect(asked.filter((u) => u.includes('42.306') || u.includes('9.149'))).toEqual([]);

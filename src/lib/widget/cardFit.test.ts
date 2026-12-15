@@ -4,15 +4,15 @@ import { cardFrame, cardStyle } from './cardFit';
 describe('the card in a widget', () => {
 	it('fills the whole frames of the Windows widgets board, room left for its menu', () => {
 		const medium = cardFrame('medium', 'hours', 'bare', 300, 303);
-		expect(medium.scale).toBe(0.74);
-		expect(medium.width).toBe(405);
-		expect(medium.top).toBe(11);
-		expect(cardFrame('medium', 'days', 'bare', 300, 303).scale).toBe(0.68);
+		expect(medium.scale).toBe(0.72);
+		expect(medium.width).toBe(417);
+		expect(medium.top).toBe(12);
+		expect(cardFrame('medium', 'days', 'bare', 300, 303).scale).toBe(0.61);
 		const large = cardFrame('large', 'hours', 'bare', 300, 462);
-		expect(large.scale).toBe(0.68);
+		expect(large.scale).toBe(0.69);
 		// The facts of now sit in the top right corner, under the board's « ··· ».
 		expect(large.top).toBe(41);
-		expect(large.height).toBe(680);
+		expect(large.height).toBe(670);
 	});
 
 	it('leaves the band of the board empty, and stays under the wide layout in a wide page', () => {

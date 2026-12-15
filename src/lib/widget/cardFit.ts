@@ -7,14 +7,15 @@ import type { WidgetForecast, WidgetFrame, WidgetTheme } from './params';
 export type CardSize = 'medium' | 'large';
 
 /**
- * The height the card's home page needs at scale 1 (card pixels, its padding of the top and the bottom left out), measured on
- * 2026-11-27 with the real card and the data of Bordeaux: the medium widget without the facts of now and with the block of the
- * hours (351) or of the days (415 with the gusts of three days under their wind), the large one with everything (610); a few
- * pixels more for a longer word. Given less, the card flattens its curves and shortens its columns of the days, whose last line
- * then goes over their foot. The hours are given more than they need: drawn larger than 0.74, the card is narrower than about
- * 405 px and leaves out the gust of now. At 300 × 303 and 300 × 462, the board's whole frames, this gives 0.74, 0.68 and 0.68.
+ * The height the card's home page needs at scale 1 (card pixels, its padding of the top and the bottom left out), for the style
+ * the widgets draw it in, « Ciel dessiné » (`sky`, 2026-12-15), measured with the real card and the data of the recorded answer
+ * (a point in Corsica, drawn as France's): the medium widget without the facts of now and with the block of the hours or of the
+ * days, the large one with everything. Given less, the card flattens its curves (first the hours' band of the sun down to one
+ * line, which loses the arc of the sun this style is for: seen at 360 for the hours) and the last line of the days goes over
+ * their foot (at 440 for the days, 14 px over at 425); given more, it spreads its strips. The numbers keep the arc at its height
+ * and leave a few pixels for a longer word. At 300 × 303 and 300 × 462, the board's whole frames, this gives 0.72, 0.61 and 0.69.
  */
-export const CARD_NEED = { hours: 390, days: 425, large: 625 } as const;
+export const CARD_NEED = { hours: 400, days: 470, large: 620 } as const;
 
 export const cardNeed = (size: CardSize, forecast: WidgetForecast) =>
 	size === 'large' ? CARD_NEED.large : CARD_NEED[forecast];
@@ -58,7 +59,8 @@ export function cardFrame(
 		width: Math.round(cardWidth),
 		height: Math.ceil(height / scale),
 		left: Math.max(0, Math.round((width - cardWidth * scale) / 2)),
-		top: Math.round(top / scale),
+		// Rounded up: the room above the card never comes out under what the board's band asks.
+		top: Math.ceil(top / scale),
 		bottom: Math.round(bottom / scale)
 	};
 }
