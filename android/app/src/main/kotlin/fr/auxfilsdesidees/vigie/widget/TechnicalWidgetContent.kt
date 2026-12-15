@@ -40,6 +40,7 @@ internal fun TechnicalAdaptiveBody(
   appearance: WidgetAppearance,
   forecast: BoardWidget.Forecast,
   preferFullCard: Boolean,
+  pictures: WidgetPictures,
 ) {
   val context = LocalContext.current
   val size = LocalSize.current
@@ -76,6 +77,7 @@ internal fun TechnicalAdaptiveBody(
           preferFullCard = preferFullCard,
           roomW = (size.width.value - padH.value * 2).coerceAtLeast(140f),
           roomH = (size.height.value - padV.value * 2).coerceAtLeast(48f),
+          pictures = pictures,
         )
     }
   }
@@ -90,6 +92,7 @@ private fun TechnicalAdaptiveReady(
   preferFullCard: Boolean,
   roomW: Float,
   roomH: Float,
+  pictures: WidgetPictures,
 ) {
   val context = LocalContext.current
   val french = remember { isFrenchLocale(context) }
@@ -103,18 +106,29 @@ private fun TechnicalAdaptiveReady(
 
   val hourBlocks =
     remember(view, hourChunks, roomW, colors.isLight, french) {
-      hourChunks.mapIndexed { idx, slice ->
-        BoardArt.hourStripBitmap(context, view, slice, roomW, colors, french, highlightFirst = idx == 0)
+      // The blocks hang on the width only: the sizes of the same width share them ([WidgetPictures]).
+      pictures.of(view, listOf("hours", roomW, colors, french)) {
+        hourChunks.mapIndexed { idx, slice ->
+          BoardArt.hourStripBitmap(context, view, slice, roomW, colors, french, highlightFirst = idx == 0)
+        }
       }
     }
   val dayBlocks =
     remember(view, dayChunks, roomW, colors.isLight) {
-      dayChunks.map { days ->
-        BoardArt.dayStripBitmap(context, view, days, roomW, colors, highlightFirst = days.firstOrNull()?.today == true)
+      pictures.of(view, listOf("days", roomW, colors)) {
+        dayChunks.map { days ->
+          BoardArt.dayStripBitmap(context, view, days, roomW, colors, highlightFirst = days.firstOrNull()?.today == true)
+        }
       }
     }
-  val rainBlock = remember(view, roomW, colors.isLight) { BoardArt.rainTileBitmap(context, view, roomW, colors) }
-  val seasonBlock = remember(view, roomW, colors.isLight) { BoardArt.seasonPillBitmap(context, view, roomW, colors) }
+  val rainBlock =
+    remember(view, roomW, colors.isLight) {
+      pictures.of(view, listOf("rain", roomW, colors)) { BoardArt.rainTileBitmap(context, view, roomW, colors) }
+    }
+  val seasonBlock =
+    remember(view, roomW, colors.isLight) {
+      pictures.of(view, listOf("season", roomW, colors)) { BoardArt.seasonPillBitmap(context, view, roomW, colors) }
+    }
 
   val useFriseHero =
     tier == WidgetLayout.HeightTier.OneRow ||
@@ -126,15 +140,17 @@ private fun TechnicalAdaptiveReady(
       item(itemId = 10L) {
         val heroBmp =
           remember(view, roomW, roomH, tier, forecast, colors.isLight) {
-            BoardArt.friseFittedBitmap(
-              context = context,
-              v = view,
-              wDp = roomW,
-              hDp = roomH,
-              oneRow = tier == WidgetLayout.HeightTier.OneRow,
-              forecast = forecast,
-              colors = colors,
-            )
+            pictures.of(view, listOf("frise", roomW, roomH, tier, forecast, colors)) {
+              BoardArt.friseFittedBitmap(
+                context = context,
+                v = view,
+                wDp = roomW,
+                hDp = roomH,
+                oneRow = tier == WidgetLayout.HeightTier.OneRow,
+                forecast = forecast,
+                colors = colors,
+              )
+            }
           }
         Image(
           ImageProvider(heroBmp),
@@ -156,7 +172,12 @@ private fun TechnicalAdaptiveReady(
       // 2-row PlaceWidget, or 3+/4+ rows (both widgets): modular technical dashboard filling 100% width,
       // with full weather facts surfaced automatically from 3 rows upwards.
       item(itemId = 10L) {
-        val nowBlock = remember(view, roomW, showFacts, colors.isLight) { BoardArt.nowBlockBitmap(context, view, roomW, showFacts, colors) }
+        val nowBlock =
+          remember(view, roomW, showFacts, colors.isLight) {
+            pictures.of(view, listOf("now", roomW, showFacts, colors)) {
+              BoardArt.nowBlockBitmap(context, view, roomW, showFacts, colors)
+            }
+          }
         TechnicalImageBlock(nowBlock, WidgetIntents.placeIntent(context, ready.key), topPad = 0.dp)
       }
       if (rainBlock != null) {
@@ -211,7 +232,12 @@ private fun TechnicalAdaptiveReady(
     // For compact hero modes, also surface full Now + facts at the bottom of the scroll deck.
     if (useFriseHero) {
       item(itemId = 300L) {
-        val fullNow = remember(view, roomW, colors.isLight) { BoardArt.nowBlockBitmap(context, view, roomW, facts = true, colors = colors) }
+        val fullNow =
+          remember(view, roomW, colors.isLight) {
+            pictures.of(view, listOf("now", roomW, true, colors)) {
+              BoardArt.nowBlockBitmap(context, view, roomW, facts = true, colors = colors)
+            }
+          }
         TechnicalImageBlock(fullNow, WidgetIntents.placeIntent(context, ready.key), topPad = 10.dp)
       }
       if (rainBlock != null) {

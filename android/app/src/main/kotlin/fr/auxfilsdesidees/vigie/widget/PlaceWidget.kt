@@ -4,10 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
@@ -46,16 +42,18 @@ class PlaceWidget : GlanceAppWidget() {
   override suspend fun provideGlance(context: Context, id: GlanceId) {
     val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
     val first = load(context, getAppWidgetState(context, PreferencesGlanceStateDefinition, id))
+    // One read and one painting of each block for all the widget's sizes ([WidgetShared]).
+    val shared = WidgetShared(first)
     provideContent {
       // A new place or a new read changes the widget's state (its place, its stamp): the content is read again.
       val prefs = currentState<Preferences>()
-      var content by remember { mutableStateOf(first) }
       val key = prefs[PLACE]
       val stamp = prefs[STAMP] ?: 0L
-      LaunchedEffect(key, stamp) { if (content.key != key || content.stamp != stamp) content = load(context, prefs) }
+      LaunchedEffect(key, stamp) { shared.follow(key, stamp) { load(context, prefs) } }
+      val content = shared.content
       val forecast = BoardWidget.forecast(prefs[FORECAST])
       val appearance = WidgetPrefs.appearance(prefs)
-      TechnicalAdaptiveBody(content, appWidgetId, appearance, forecast, preferFullCard = true)
+      TechnicalAdaptiveBody(content, appWidgetId, appearance, forecast, preferFullCard = true, pictures = shared.pictures)
     }
   }
 
@@ -68,6 +66,7 @@ class PlaceWidget : GlanceAppWidget() {
   override suspend fun providePreview(context: Context, widgetCategory: Int) {
     val now = System.currentTimeMillis() / 1000
     val view = BoardWidget.sample(now, phoneOffsetS())
+    val pictures = WidgetPictures()
     provideContent {
       TechnicalAdaptiveBody(
         content = Content.Ready("", 0L, view, null, now),
@@ -75,6 +74,7 @@ class PlaceWidget : GlanceAppWidget() {
         appearance = WidgetAppearance(),
         forecast = BoardWidget.Forecast.Hours,
         preferFullCard = true,
+        pictures = pictures,
       )
     }
   }
