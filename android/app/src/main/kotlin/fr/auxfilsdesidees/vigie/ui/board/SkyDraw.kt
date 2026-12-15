@@ -80,6 +80,8 @@ internal class SkyPaintSpec(
   val skyRain: SkyRain,
   val past: Long?,
   val moon: List<MoonArc>,
+  /** The hours write the heights in degrees (the highest of each day, the moon's) and graduate the band; the days do not. */
+  val degrees: Boolean = false,
 ) {
   fun xOf(t: Double): Float = (x0 + (t - t0) * pps).toFloat()
 
@@ -105,7 +107,79 @@ internal class SkyPaintSpec(
 
   val yh: Float
     get() = top + hs
+
+  private val step: Double = (4 / pps).coerceIn(300.0, 1800.0)
+
+  /** The points of the arc of a day from its sunrise to its sunset: where, how high (0 to 1 of the band) and how much of it is lit. */
+  fun sunPoints(rise: Long, set: Long): List<SunPoint> {
+    val pts = ArrayList<SunPoint>()
+    var t = rise.toDouble()
+    val dt = min(step, (set - rise) / 12.0)
+    while (true) {
+      val tt = min(t, set.toDouble())
+      pts += SunPoint(tt, xOf(tt), m.height(tt), m.light(tt))
+      if (tt >= set) break
+      t += dt
+    }
+    return pts
+  }
+
+  /** The days whose arc is in view, with their sunrise and sunset. */
+  fun daysInView(): List<Triple<SunSpan, Long, Long>> =
+    m.days.mapNotNull { d ->
+      val rise = d.rise ?: return@mapNotNull null
+      val set = d.set ?: return@mapNotNull null
+      if (set <= rise || xOf(set) < x1 || xOf(rise) > x2) null else Triple(d, rise, set)
+    }
+
+  /**
+   * The highest the sun goes each day, in degrees, over its arc (inside it when the arc is high), where its top is in view: the
+   * card's `peaks`. [SkyLabel.baseline] is the row of the text's foot.
+   */
+  val peaks: List<SkyLabel> by lazy {
+    if (!degrees) return@lazy emptyList()
+    daysInView().mapNotNull { (_, rise, set) ->
+      val pk = sunPoints(rise, set).maxByOrNull { it.a } ?: return@mapNotNull null
+      if (pk.a <= 0.03 || pk.x <= x1 + 10 || pk.x >= x2 - 10) return@mapNotNull null
+      var best = -90.0
+      var t = pk.t - step
+      while (t <= pk.t + step) {
+        best = max(best, m.elev(t))
+        t += step / 12
+      }
+      val top = base - pk.a * sunH
+      SkyLabel(pk.x, (if (pk.a > 0.62) top + 12 * g.u else top - 3).toFloat(), "${Math.round(best)}°", 9.5f * g.u, Color.White.copy(alpha = 0.95f))
+    }
+  }
+
+  /** The graduations of the band, 30° and 60° where the sun gets there: their height over the base. */
+  val graduations: List<Pair<Int, Float>> by lazy {
+    if (!degrees) emptyList() else listOf(30, 60).filter { it < m.ref - 2 }.map { it to (base - it / m.ref * sunH).toFloat() }
+  }
+
+  /** The height of each moon at its transit, in degrees, beside its disc, where the hours write the sun's. */
+  val moonDegrees: List<SkyLabel> by lazy {
+    if (!degrees) return@lazy emptyList()
+    moon.mapNotNull { p ->
+      val alt = p.alt ?: return@mapNotNull null
+      val xt = xOf(p.top)
+      if (xt < x0 - 0.5f || xt > x0 + wa + 0.5f) return@mapNotNull null
+      val yd = moonDiscY(p)
+      SkyLabel(xt + moonDiscRadius() + 3, (yd + 3.2 * g.u).toFloat(), "${Math.round(alt)}°", 9f * g.u, SkyColours.moonLine.copy(alpha = 0.95f))
+    }
+  }
+
+  fun moonDiscRadius(): Float = if (hourPx > 10) 7f else 5.5f
+
+  /** The row of the middle of the disc of a moon at its top: kept inside the band (a high moon's top is then a disc's radius under its arc's). */
+  fun moonDiscY(p: MoonArc): Float = (base - min(moonHeight(m.ref, p, p.top.toDouble()) * sunH, sunH - moonDiscRadius().toDouble())).toFloat()
 }
+
+/** A point of the arc of the sun: [x], its height [a] (0 to 1 of the band) and the light forecast [l] (−1 unknown). */
+internal class SunPoint(val t: Double, val x: Float, val a: Double, val l: Double)
+
+/** A text written on the sky at [x] (its middle, or its left for the moon), its foot on the row [baseline], dp. */
+internal class SkyLabel(val x: Float, val baseline: Float, val text: String, val size: Float, val colour: Color)
 
 /** A sign under the cloud of a case or a run of hours: where, its seed, the zone of the fog, whether its drops fall and where. */
 internal class SignAt(val s: Sign, val x: Float, val y: Float, val w: Float, val h: Float, val u: Float, val seed: Int, val fy: Float, val fh: Float, val fall: Int)
@@ -290,9 +364,9 @@ internal fun DrawScope.drawSkyOver(o: SkyPaintSpec) {
     val moonDiscs = ArrayList<() -> Unit>()
     inCases(o) {
       // The moon: its arc filled in silver dots with the moonlight to expect, its stroke brighter where it is seen.
-      val hm = o.sunH * 0.8f
+      val hm = o.sunH
       val step = (4 / o.pps).coerceIn(300.0, 1800.0)
-      val rD = if (o.hourPx > 10) 7f else 5.5f
+      val rD = o.moonDiscRadius()
       for (p in o.moon) {
         if (o.xOf(p.set) < o.x1 || o.xOf(p.rise) > o.x2) continue
         fun seen(t: Double) = p.lit * (1 - 0.95 * m.cover(t)) * (1 - m.dawn(t))
@@ -306,7 +380,7 @@ internal fun DrawScope.drawSkyOver(o: SkyPaintSpec) {
         ts += p.top.toDouble()
         ts += p.set.toDouble()
         ts.sort()
-        val fill = ts.map { Offset(o.xOf(it), (base - moonShape(p, it) * hm * seen(it)).toFloat()) }
+        val fill = ts.map { Offset(o.xOf(it), (base - moonHeight(m.ref, p, it) * hm * seen(it)).toFloat()) }
         val area = Path().apply {
           moveTo(o.xOf(p.rise), base)
           smoothFrom(this, fill)
@@ -314,7 +388,7 @@ internal fun DrawScope.drawSkyOver(o: SkyPaintSpec) {
           close()
         }
         moonDots(area, o.xOf(p.rise), o.xOf(p.set), base - hm - 2, base)
-        val line = ts.map { Offset(o.xOf(it), (base - moonShape(p, it) * hm).toFloat()) }
+        val line = ts.map { Offset(o.xOf(it), (base - moonHeight(m.ref, p, it) * hm).toFloat()) }
         val xa = o.xOf(p.rise)
         val xb = o.xOf(p.set)
         val every = max(1, ceil(ts.size / 32.0).toInt())
@@ -324,26 +398,25 @@ internal fun DrawScope.drawSkyOver(o: SkyPaintSpec) {
           }
         drawPath(smoothPath(line), Brush.horizontalGradient(*stops.toTypedArray(), startX = xa, endX = xb), style = Stroke(1.6f * o.g.u, cap = StrokeCap.Round))
         val xt = o.xOf(p.top)
-        if (xt >= o.x0 - 0.5f && xt <= o.x0 + o.wa + 0.5f) moonDiscs += { moonFace(xt, base - hm, rD, p, seen(p.top.toDouble())) }
+        if (xt >= o.x0 - 0.5f && xt <= o.x0 + o.wa + 0.5f) moonDiscs += { moonFace(xt, o.moonDiscY(p), rD, p, seen(p.top.toDouble())) }
       }
       // The arc of the sun filled with its light, then the rain under its strokes, then its strokes.
       val strokes = ArrayList<() -> Unit>()
-      val sunStep = (4 / o.pps).coerceIn(300.0, 1800.0)
-      for (d in m.days) {
-        val rise = d.rise ?: continue
-        val set = d.set ?: continue
-        if (set <= rise || o.xOf(set) < o.x1 || o.xOf(rise) > o.x2) continue
-        class P(val t: Double, val x: Float, val a: Double, val l: Double)
-        val pts = ArrayList<P>()
-        var t = rise.toDouble()
-        val dt = min(sunStep, (set - rise) / 12.0)
-        while (true) {
-          val tt = min(t, set.toDouble())
-          pts += P(tt, o.xOf(tt), m.arc(tt), m.light(tt))
-          if (tt >= set) break
-          t += dt
+      // The graduations of the band (30° and 60° when the sun gets there); their figures are written with the texts of the strip.
+      for ((_, y) in o.graduations) strokes += { drawRect(Color.White.copy(alpha = 0.2f), Offset(o.x1, y), Size(o.x2 - o.x1, 0.7f)) }
+      for ((d, rise, set) in o.daysInView()) {
+        val pts = o.sunPoints(rise, set)
+        // The two days of reference, dotted behind the arc, over the whole day.
+        val (high, low) = m.references
+        for ((v, col) in listOf(low to SKY_SUN_REF_LOW, high to SKY_SUN_REF_HIGH)) {
+          val q = ArrayList<Offset>()
+          v.forEachIndexed { k, e -> if (e > 0.004) q += Offset(o.xOf(d.start + k * 900L), (base - e * o.sunH).toFloat()) }
+          if (q.size > 1) {
+            val u = o.g.u
+            drawPath(smoothPath(q), col.copy(alpha = 0.6f), style = Stroke(1.1f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * u, 3 * u))))
+          }
         }
-        var run = ArrayList<P>()
+        var run = ArrayList<SunPoint>()
         fun flush() {
           if (run.size > 1) {
             val line = run.map { Offset(it.x, (base - max(0.0, it.l) * max(0.0, it.a) * o.sunH).toFloat()) }
@@ -392,6 +465,10 @@ internal fun DrawScope.drawSkyOver(o: SkyPaintSpec) {
     moonDiscs.forEach { it() }
   }
 }
+
+/** A text of [SkyLabel] written over the sky (its foot on its row; [align] 0 centred on its x, −1 starting there). */
+internal fun DrawScope.skyLabel(m: TextMeasurer, l: SkyLabel, align: Int = 0) =
+  skyLabel(m, l.text, l.x, l.baseline - 0.845f * l.size, l.size, l.colour, FontWeight.Bold, align, 1f)
 
 /** The monotone curve through [pts] appended to [path] by a line to its first point. */
 private fun smoothFrom(path: Path, pts: List<Offset>) = smoothInto(path, pts, start = false)

@@ -310,9 +310,18 @@ data class CodeHourly(val startUtc: Long, val intervalMinutes: Int, val code: Li
 /**
  * One pass of the Moon over the place (`moon.passes` of `/v1/point`, `compact=false`), computed by Vigie: its rise, its transit
  * (at its highest) and its set; [riseUtc] or [setUtc] null far north or south. [illuminated]: the lit fraction of the disc at the
- * transit (0 to 1); [brightLimbDeg]: where its lit side faces, seen from the place, in degrees clockwise from the top of the disc.
+ * transit (0 to 1); [brightLimbDeg]: where its lit side faces, seen from the place, in degrees clockwise from the top of the disc;
+ * [altitudeDeg]: its height over the horizon at the transit, in degrees (null from an answer that does not give it).
  */
-data class MoonPass(val riseUtc: Long?, val transitUtc: Long, val setUtc: Long?, val illuminated: Double, val waxing: Boolean?, val brightLimbDeg: Double?)
+data class MoonPass(
+  val riseUtc: Long?,
+  val transitUtc: Long,
+  val setUtc: Long?,
+  val illuminated: Double,
+  val waxing: Boolean?,
+  val brightLimbDeg: Double?,
+  val altitudeDeg: Double? = null,
+)
 
 /** One hour of `storms.hours`, ending at [toUtc]: AROME's lightning per 100 km² and its level (`none`, `possible`, `likely`, `strong`). */
 data class StormHour(val toUtc: Long, val lightningPer100km2: Double, val level: String)

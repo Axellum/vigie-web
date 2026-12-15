@@ -183,6 +183,7 @@ object VigieParser {
             illuminated = m["illuminated"].dbl()?.coerceIn(0.0, 1.0) ?: return@mapNotNull null,
             waxing = m["waxing"].bool(),
             brightLimbDeg = m["bright_limb_deg"].dbl(),
+            altitudeDeg = m["altitude_deg"].dbl(),
           )
         },
       hazardsCoverage = root["hazards_coverage"].str(),
