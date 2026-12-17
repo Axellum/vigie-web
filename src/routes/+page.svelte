@@ -473,7 +473,8 @@
 	});
 	$effect(() => {
 		const times = rainField.times;
-		untrack(() => moment.offer('rainField', times));
+		const options = rainField.frameOptions;
+		untrack(() => moment.offer('rainField', times, options));
 	});
 	$effect(() => {
 		const times = flow.times;
@@ -1736,7 +1737,7 @@
 	{#if rainField.on && rainField.active}
 		<div class="rf-badge" role="status" data-testid="rain-field-badge">
 			<span class="eyebrow">
-				{tr(rainField.quarter ? 'rainField.badgeQuarter' : 'rainField.badge', {
+				{tr(rainField.badgeKey, {
 					model: rainField.active.level.model,
 					lead: rainField.active.frame.leadHours,
 					time: windTime(lang, rainField.active.frame.validUtc)
