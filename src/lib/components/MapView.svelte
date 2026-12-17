@@ -105,6 +105,8 @@
 		/** Global/Europe/France forecast rain RGBA PNG overlays (ARPEGE/AROME), the coarsest first (`pickRainStack`), drawn above
 		 * warnings and below radar & labels. Null or empty: off. */
 		rainField?: RainFieldOnMap[] | null;
+		/** The addresses of the coarser images of the forecast rain, asked before a zoom out needs them (`RainFieldLayer.warm`). */
+		rainWarm?: string[];
 		/** One of the images of `rainField` could not be had (most often one the site no longer lists): the page asks the list again. */
 		onrainmissing?: () => void;
 		/** Global observed satellite precipitation raster tiles (NASA GIBS IMERG), drawn above warnings and below radar & labels. Null: off. */
@@ -144,6 +146,8 @@
 		onbeachpick?: (id: string) => void;
 		onskiarea?: (id: string) => void;
 		onmove?: (view: Box, zoom: number) => void;
+		/** While the map moves, where it is now, at most every 150 ms: for what must follow the map on the way (the forecast rain). */
+		onmoving?: (view: Box, zoom: number) => void;
 		/** When given, a click on the map chooses a place. */
 		onpick?: (place: Place) => void;
 		/** When given, the names of the towns, cities and villages of the base map can be clicked (the sea map). */
@@ -177,6 +181,7 @@
 		tides = null,
 		radar = null,
 		rainField = null,
+		rainWarm = [],
 		onrainmissing,
 		observedRain = null,
 		clouds = null,
@@ -196,6 +201,7 @@
 		onbeachpick,
 		onskiarea,
 		onmove,
+		onmoving,
 		onpick,
 		ontown,
 		towns = null,
@@ -722,6 +728,8 @@
 	let observedRainKey: string | null = null;
 	let overlayAdded = false;
 	const RADAR_OPACITY = 0.85;
+	/** The shortest delay between two positions sent by `onmoving`. */
+	const MOVING_MS = 150;
 	const RAIN_FIELD_OPACITY = 0.72;
 	const OBSERVED_RAIN_OPACITY = 0.72;
 
@@ -1885,7 +1893,26 @@
 					});
 				}
 				map.on('movestart', () => ontownhover?.(null, null));
+				// Where the map is while it moves, at most every MOVING_MS: the last position always arrives, `moveend` sends the exact one.
+				let movingAt = 0;
+				let movingTimer: ReturnType<typeof setTimeout> | null = null;
+				const stopMoving = () => {
+					if (movingTimer) clearTimeout(movingTimer);
+					movingTimer = null;
+				};
+				const sendMoving = () => {
+					movingTimer = null;
+					movingAt = performance.now();
+					if (map) onmoving?.(view(), map.getZoom());
+				};
+				map.on('move', () => {
+					if (!onmoving || movingTimer) return;
+					const wait = MOVING_MS - (performance.now() - movingAt);
+					if (wait <= 0) sendMoving();
+					else movingTimer = setTimeout(sendMoving, wait);
+				});
 				map.on('moveend', () => {
+					stopMoving();
 					onmove?.(view(), map!.getZoom());
 					syncWind();
 					syncPins();
@@ -1987,6 +2014,7 @@
 		void rainField;
 		if (ready) syncRainField();
 	});
+	$effect(() => rainPainter.warm(rainWarm));
 	$effect(() => {
 		void observedRain;
 		if (ready) syncObservedRain();

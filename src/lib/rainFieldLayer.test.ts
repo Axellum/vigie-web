@@ -56,6 +56,45 @@ describe('the forecast rain on the ruler of time', () => {
 	});
 });
 
+describe('the forecast rain while the map moves', () => {
+	const layer = () => {
+		const l = new RainFieldLayer();
+		l.on = true;
+		l.field = field;
+		l.move([-2, 44, 6, 49], 6);
+		return l;
+	};
+
+	it('follows the map on the way: a zoom out from France draws the coarser levels before the move ends', () => {
+		const l = layer();
+		expect(l.onMap('credit')?.map((o) => o.level)).toEqual(['france_pi']);
+		// Europe whole: the level of Europe alone covers it, the nowcast of France is gone.
+		l.moving([-30, 30, 40, 70], 3);
+		expect(l.onMap('credit')?.map((o) => o.level)).toEqual(['europe']);
+		// The world: the one image of the world, under no finer level.
+		l.moving([-180, -80, 180, 80], 1.4);
+		expect(l.onMap('credit')?.map((o) => o.level)).toEqual(['world']);
+	});
+
+	it('leaves the ruler of time to the end of the move, so that the instant chosen does not jump on the way', () => {
+		const l = layer();
+		const times = l.times;
+		l.moving([-30, 30, 40, 70], 3);
+		expect(l.times).toEqual(times);
+		expect(l.quarter).toBe(true);
+		l.move([-30, 30, 40, 70], 3);
+		expect(l.times).not.toEqual(times);
+	});
+
+	it('names the images of the two coarsest levels at the chosen lead time, to ask them before they are needed', () => {
+		const l = layer();
+		expect(l.warm.length).toBeGreaterThan(0);
+		expect(l.warm.every((u) => /world|europe/.test(u))).toBe(true);
+		l.on = false;
+		expect(l.warm).toEqual([]);
+	});
+});
+
 describe('an image of the list that went missing', () => {
 	let fetcher: ReturnType<typeof vi.fn>;
 	beforeEach(() => {

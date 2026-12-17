@@ -35,6 +35,12 @@ export class RainFieldLayer {
 	#on = $state(false);
 	#view = $state<Box | null>(null);
 	#zoom = $state(0);
+	/**
+	 * The view and zoom the images are chosen for: those of `#view` once a move is over, and, while the map moves (`moving`),
+	 * where it is now, so that the levels follow the map instead of staying those of where it started.
+	 */
+	#drawView = $state<Box | null>(null);
+	#drawZoom = $state(0);
 	field = $state<RainField | null>(null);
 	status = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
 	/** Chosen lead time in hours (defaults to the first available, typically +1 h). */
@@ -123,11 +129,22 @@ export class RainFieldLayer {
 	/** The image shown is of the AROME-PI nowcast (a quarter of an hour), not of a model's hour. */
 	readonly quarter = $derived(this.active?.level.id === 'france_pi');
 
-	readonly #stack = $derived(pickRainStack(this.field, this.#view, this.#zoom, this.leadHours, ''));
+	readonly #stack = $derived(pickRainStack(this.field, this.#drawView, this.#drawZoom, this.leadHours, ''));
+
+	/**
+	 * The images of the two coarsest levels at the chosen lead time, asked before any zoom needs them: leaving a finer level (a
+	 * zoom out from France) the map draws the coarser one at once, with no wait for its image, and so no bare map.
+	 */
+	readonly warm = $derived.by<string[]>(() => {
+		if (!this.#on || this.none || this.field?.status !== 'ok') return [];
+		return this.field.levels
+			.filter((l) => l.id === 'world' || l.id === 'europe')
+			.flatMap((l) => l.frames.filter((f) => f.leadHours === this.leadHours).map((f) => f.url));
+	});
 
 	onMap(credit: string): RainFieldOnMap[] | null {
 		if (!this.#on || this.none) return null;
-		return pickRainStack(this.field, this.#view, this.#zoom, this.leadHours, credit);
+		return pickRainStack(this.field, this.#drawView, this.#drawZoom, this.leadHours, credit);
 	}
 
 	restore() {
@@ -138,9 +155,22 @@ export class RainFieldLayer {
 		}
 	}
 
+	/** The map stopped on this view: the levels, the ruler of time and the legend follow it. */
 	move(view: Box | null, zoom: number) {
 		this.#view = view;
 		this.#zoom = zoom;
+		this.#drawView = view;
+		this.#drawZoom = zoom;
+	}
+
+	/**
+	 * The map is moving, now here: only the images drawn follow it (the ruler of time and the legend wait for the end of the move,
+	 * so that the instant chosen does not jump on the way). Without it, a zoom out from France kept the one image of France on
+	 * a bare world until the end of the move, and a zoom in kept the world's coarse image until it.
+	 */
+	moving(view: Box | null, zoom: number) {
+		this.#drawView = view;
+		this.#drawZoom = zoom;
 	}
 
 	sync() {

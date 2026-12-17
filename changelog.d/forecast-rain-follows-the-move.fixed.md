@@ -1,0 +1,1 @@
+- The forecast rain follows the map while it moves: zooming out of France no longer leaves one patch of rain on a bare map until the move ends, and a zoom in draws the finer levels as soon as their zoom is reached; the coarser images are asked beforehand.
