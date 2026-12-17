@@ -411,7 +411,7 @@
 				{#if rainField.on && rainField.active && !wind.on && family !== 'rain'}
 					<div class="rf-badge" role="status" data-testid="rain-field-badge">
 						<span class="eyebrow">
-							{tr(rainField.quarter ? 'rainField.badgeQuarter' : 'rainField.badge', {
+							{tr(rainField.badgeKey, {
 								model: rainField.active.level.model,
 								lead: rainField.active.frame.leadHours,
 								time: windTime(lang, rainField.active.frame.validUtc)
@@ -520,7 +520,7 @@
 										{/each}
 									</div>
 									<p class="muted small" data-testid="rain-field-legend">
-										{tr(rainField.quarter ? 'rainField.legendQuarter' : 'rainField.legend', {
+										{tr(rainField.legendKey, {
 											model: rainField.active.level.model,
 											time: windTime(lang, rainField.active.frame.validUtc),
 											lead: rainField.active.frame.leadHours

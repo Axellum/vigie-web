@@ -2,6 +2,7 @@
 // Fetches `/data/rain-field` (cached 5 min on the server) and stacks the models (ARPEGE World, ARPEGE Europe, AROME France)
 // that reach the current zoom and view for the chosen lead time (+1 h .. +24 h); the legend names the finest of them.
 import { boxesOverlap, type Box } from './geo';
+import type { FrameOptions } from './mapMoment.svelte';
 import {
 	availableLeadHours,
 	pickRainOverlay,
@@ -128,6 +129,42 @@ export class RainFieldLayer {
 
 	/** The image shown is of the AROME-PI nowcast (a quarter of an hour), not of a model's hour. */
 	readonly quarter = $derived(this.active?.level.id === 'france_pi');
+
+	/**
+	 * The texts of the badge and of the legend: with the lead time (+3 h) for a model's later hour, without it for a quarter of the
+	 * nowcast and for the step in progress of a 3-hourly level (a lead of 0 or less), which is no "+0 h".
+	 */
+	readonly badgeKey = $derived(
+		this.quarter
+			? 'rainField.badgeQuarter'
+			: (this.active?.frame.leadHours ?? 1) <= 0
+				? 'rainField.badgeNow'
+				: 'rainField.badge'
+	);
+	readonly legendKey = $derived(
+		this.quarter
+			? 'rainField.legendQuarter'
+			: (this.active?.frame.leadHours ?? 1) <= 0
+				? 'rainField.legendNow'
+				: 'rainField.legend'
+	);
+
+	/**
+	 * How the ruler of time reads `times`: each instant stands for half the step of the coarsest level that has an image of it
+	 * (the ARPEGE of 3 hours, not the 30 minutes to the next quarter of the AROME-PI), so that no instant falls between two images.
+	 */
+	readonly frameOptions = $derived.by<FrameOptions>(() => {
+		const step = new Map<number, number>();
+		for (const l of this.field?.levels ?? []) {
+			if (!this.#usable(l)) continue;
+			let own = Infinity;
+			for (let i = 1; i < l.frames.length; i++)
+				own = Math.min(own, l.frames[i].validUtc - l.frames[i - 1].validUtc);
+			if (!Number.isFinite(own) || own <= 0) continue;
+			for (const f of l.frames) step.set(f.validUtc, Math.max(step.get(f.validUtc) ?? 0, own));
+		}
+		return { stepOfS: (t) => step.get(t) };
+	});
 
 	readonly #stack = $derived(pickRainStack(this.field, this.#drawView, this.#drawZoom, this.leadHours, ''));
 

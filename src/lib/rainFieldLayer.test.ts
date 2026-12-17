@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pickFrame } from './mapMoment.svelte';
 import { rainFieldFromApi } from './rainField';
 import { RainFieldLayer } from './rainFieldLayer.svelte';
 
@@ -167,5 +168,95 @@ describe('a list the API gave while it still made the frames', () => {
 		await vi.advanceTimersByTimeAsync(120_000);
 		l.sync();
 		expect(fetcher).toHaveBeenCalledTimes(3);
+	});
+});
+
+// An answer shaped as the API gives it since the step in progress is listed: ARPEGE every 3 hours from the step at or before
+// base + 1 h (a lead of 0, or of -1 or -2 later in the cycle), AROME every hour from base + 1 h, the AROME-PI quarters from
+// base + 30 min.
+const liveAnswer = (baseHour: number) => {
+	const base = Date.UTC(2026, 11, 17, baseHour) / 1000;
+	const frame = (id: string, valid: number, lead?: number) => ({
+		stamp: `${valid}-${base}`.replace(/\D/g, '').slice(0, 12) + '-2026121712',
+		valid_utc: valid,
+		...(lead === undefined ? {} : { lead_hours: lead }),
+		url: `/v1/rain/field/${id}/x.png`
+	});
+	const firstStep = Math.floor((base + 3600) / 10800) * 10800;
+	const coarse = (id: string, model: string, minZoom: number) => ({
+		id,
+		model,
+		bounds: id === 'world' ? [-180, -85, 180, 85] : [-32, 20, 42, 72],
+		min_zoom: minZoom,
+		frames: [0, 1, 2, 3].map((i) => {
+			const valid = firstStep + i * 10800;
+			return frame(id, valid, (valid - base) / 3600);
+		})
+	});
+	return {
+		status: 'ok',
+		base_utc: base,
+		complete: true,
+		levels: [
+			coarse('world', 'ARPEGE', 0),
+			coarse('europe', 'ARPEGE', 3),
+			{
+				id: 'france',
+				model: 'AROME',
+				bounds: [-8, 40, 12, 52],
+				min_zoom: 5,
+				frames: Array.from({ length: 6 }, (_, i) => frame('france', base + 3600 * (i + 1), i + 1))
+			}
+		],
+		nowcast: {
+			id: 'france_pi',
+			model: 'AROME-PI',
+			bounds: [-5.5, 41, 10, 51.5],
+			min_zoom: 5,
+			frames: Array.from({ length: 12 }, (_, i) => frame('france_pi', base + 1800 + 900 * i))
+		}
+	};
+};
+
+describe('the forecast rain at every minute of the cycle', () => {
+	// A visitor at any minute sees an image of the forecast rain, wherever he looks: the 3-hourly levels list the step in
+	// progress, the site keeps a lead of 0 or less, and the ruler gives every image the step of its level.
+	const minutesWithoutImage = (baseHour: number, view: [number, number, number, number], zoom: number) => {
+		const l = new RainFieldLayer();
+		l.on = true;
+		l.field = rainFieldFromApi(liveAnswer(baseHour));
+		l.move(view, zoom);
+		const base = Date.UTC(2026, 11, 17, baseHour) / 1000;
+		const none: number[] = [];
+		for (let m = 0; m < 90; m++) if (pickFrame(l.times, base + m * 60, l.frameOptions) === null) none.push(m);
+		return none;
+	};
+
+	it.each([21, 22, 23])('has an image at every minute over Europe, the list of %i h UTC', (hour) => {
+		expect(minutesWithoutImage(hour, [-10, 38, 20, 56], 4)).toEqual([]);
+	});
+
+	it.each([21, 22, 23])('has an image at every minute over France, the list of %i h UTC', (hour) => {
+		expect(minutesWithoutImage(hour, [-5.8, 43.2, 10.6, 49.6], 6)).toEqual([]);
+	});
+
+	it('keeps the step in progress when it began before the hour of the list (a lead of -1)', () => {
+		const field = rainFieldFromApi(liveAnswer(22))!;
+		const world = field.levels.find((l) => l.id === 'world')!;
+		expect(world.frames.map((f) => f.leadHours).slice(0, 2)).toEqual([-1, 2]);
+		const l = new RainFieldLayer();
+		l.on = true;
+		l.field = field;
+		l.move([-170, -58, 190, 75], 1.4);
+		l.follow(Date.UTC(2026, 11, 17, 21) / 1000);
+		expect(l.leadHours).toBe(-1);
+		expect(l.onMap('c')?.map((o) => o.level)).toEqual(['world']);
+		// Neither the legend nor the badge says "+-1 h".
+		expect(l.badgeKey).toBe('rainField.badgeNow');
+		expect(l.legendKey).toBe('rainField.legendNow');
+		// A lead of a later hour keeps the text with its lead time.
+		l.follow(Date.UTC(2026, 11, 18, 0) / 1000);
+		expect(l.leadHours).toBe(2);
+		expect(l.badgeKey).toBe('rainField.badge');
 	});
 });

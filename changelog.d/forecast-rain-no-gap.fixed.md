@@ -1,0 +1,1 @@
+- The forecast rain no longer disappears for a few minutes of each hour when the map is on France, and shows the ARPEGE step in progress over the world and Europe (a lead of 0 or less is kept, and written without a "+0 h").

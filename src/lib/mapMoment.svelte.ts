@@ -32,11 +32,24 @@ export interface FrameOptions {
 	 * radar image is 5 to 15 minutes old when "now" is chosen: its layer gives more.
 	 */
 	maxAgeS?: number;
+	/**
+	 * The step of the image at an instant, when the images of the list do not all have the same one (the 3-hourly ARPEGE beside
+	 * the quarters of the AROME-PI): it replaces the gap to the nearest neighbour, which would make a 3-hour image stand for
+	 * only a few minutes and leave holes between it and a quarter.
+	 */
+	stepOfS?: (t: number) => number | undefined;
 }
 
 /** The step of the image `i` of a sorted list: the gap to its nearest neighbour, or `stepS` when given. */
-function stepAt(times: readonly number[], i: number, stepS?: number): number {
+function stepAt(
+	times: readonly number[],
+	i: number,
+	stepS?: number,
+	stepOfS?: (t: number) => number | undefined
+): number {
 	if (stepS != null) return stepS;
+	const own = stepOfS?.(times[i]);
+	if (own != null) return own;
 	const before = i > 0 ? times[i] - times[i - 1] : Infinity;
 	const after = i + 1 < times.length ? times[i + 1] - times[i] : Infinity;
 	const gap = Math.min(before, after);
@@ -55,7 +68,7 @@ export function pickFrame(times: readonly number[], chosen: number, opts: FrameO
 	let gap = Infinity;
 	for (let i = 0; i < order.length; i++) {
 		const o = order[i];
-		const half = stepAt(sorted, i, opts.stepS) / 2;
+		const half = stepAt(sorted, i, opts.stepS, opts.stepOfS) / 2;
 		const ahead = o.t - chosen;
 		if (ahead > half || -ahead > (opts.maxAgeS ?? half)) continue;
 		// Sorted, so on a tie the earlier one is already kept.

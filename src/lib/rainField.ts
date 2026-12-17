@@ -84,7 +84,8 @@ export function rainFieldLevelFromApi(raw: unknown): RainFieldLevel | null {
 		const stamp = str(item.stamp) ?? /\/([^/]+)\.png$/.exec(str(item.url) ?? '')?.[1] ?? '';
 		const validUtc = num(item.valid_utc);
 		const leadHours = num(item.lead_hours);
-		if (!RAIN_FIELD_STAMP.test(stamp) || validUtc === null || leadHours === null || leadHours < 0) continue;
+		// A lead may be 0 or negative: the 3-hourly levels list the step in progress, which began before the hour of the list.
+		if (!RAIN_FIELD_STAMP.test(stamp) || validUtc === null || leadHours === null) continue;
 		frames.push({
 			stamp,
 			validUtc,
