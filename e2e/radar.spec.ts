@@ -235,6 +235,40 @@ test('outside France the card shows the radar of Europe (OPERA) or of North Amer
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
+test('a wide view over the Atlantic draws the radar of Europe and of North America together', async ({
+	page,
+	isMobile
+}) => {
+	test.skip(isMobile, 'a full-screen map is dragged with a mouse: one run on the desktop is enough');
+	const tiles = new Set<string>();
+	page.on('request', (r) => {
+		const tile = /^\/data\/radar\/(europe|north-america|france)\/\d+\//.exec(new URL(r.url()).pathname);
+		if (tile) tiles.add(tile[1]);
+	});
+	const errors = collectErrors(page);
+	// A full-screen map: wide enough that the "United States" view is close enough for the tiles.
+	await page.setViewportSize({ width: 1400, height: 800 });
+	await open(page);
+	await view(page, 'États-Unis');
+	await expect(card(page)).toBeVisible({ timeout: 15_000 });
+	await expect.poll(() => tiles.has('north-america')).toBe(true);
+	expect(tiles.has('europe')).toBe(false);
+	// Pan the map east, over the ocean, until its centre is in neither mosaic: the view still reaches both of them.
+	const y = 400;
+	await page.mouse.move(1350, y);
+	await page.mouse.down();
+	// The pointer is released over the map, not over the side panel (which would keep the drag going).
+	await page.mouse.move(380, y, { steps: 15 });
+	await page.mouse.up();
+	await expect.poll(() => tiles.has('europe'), { timeout: 15_000 }).toBe(true);
+	// Both are drawn and credited at once.
+	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('EUMETNET OPERA');
+	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText(
+		'Environnement et Changement climatique Canada'
+	);
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
 test('a place in Madrid, Vienna or Rome gets the radar of Europe, drawn over the place', async ({ page }) => {
 	const tiles: [number, number, number][] = [];
 	page.on('request', (r) => {

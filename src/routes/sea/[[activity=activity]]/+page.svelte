@@ -22,6 +22,7 @@
 	import { LEVEL_ZOOM_WIDTH, levelZoom, type Box } from '#lib/geo.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
+	import { radarCreditKey } from '#lib/radar.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import { RainFieldLayer } from '#lib/rainFieldLayer.svelte.js';
 	import { answerText } from '#lib/sea/answer.js';
@@ -205,6 +206,7 @@
 	$effect(() => {
 		void radar.wanted;
 		void radar.area;
+		void radar.otherAreas;
 		untrack(() => radar.sync());
 	});
 	$effect(() => pollWhileVisible(() => radar.sync(), 60_000));
@@ -225,7 +227,7 @@
 		f === 'wind'
 			? Number(windOnPins || choice.beachWind) + Number(flow.on) + Number(wind.on)
 			: f === 'rain'
-				? Number(radar.open && radar.covered) + Number(rainField.on)
+				? Number(radar.open && radar.reaches) + Number(rainField.on)
 				: 0;
 	const familyOn = (f: Family): boolean => f === 'spots' || countOf(f) > 0;
 	const familyName = (f: Family): string =>
@@ -340,6 +342,7 @@
 					flow.on ? flow.field?.attribution : null,
 					radar.open && radar.covered ? radar.data?.attribution : null,
 					radar.open && radar.covered ? radar.nowcastAttribution : null,
+					...radar.otherAttributions,
 					rainField.on ? rainField.field?.attribution : null
 				]}
 			/>
@@ -389,7 +392,7 @@
 					place={town ? { lat: town.lat, lon: town.lon, radiusKm: null } : null}
 					ontown={(next) => void openTown(next)}
 					label={t('map')}
-					radar={radar.onMap(tr(radar.creditKey))}
+					radar={radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
 					rainField={rainField.onMap(tr('rainField.credit'))}
 					onrainmissing={() => rainField.missing()}
 					wind={wind.data ? { points: wind.data.points, unit: wind.unit } : null}
@@ -486,7 +489,7 @@
 							/>
 							{#if radar.open}
 								<p class="muted small" data-testid="radar-coverage">
-									{tr(radar.covered ? 'frame.radarHint' : 'frame.radarNone')}
+									{tr(radar.reaches ? 'frame.radarHint' : 'frame.radarNone')}
 								</p>
 							{/if}
 							<LayerRow

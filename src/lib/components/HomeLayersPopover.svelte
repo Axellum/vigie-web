@@ -199,7 +199,7 @@
 			/>
 			{#if radar.open}
 				<p class="muted small" data-testid="radar-coverage">
-					{tr(radar.covered ? 'frame.radarHint' : 'frame.radarNone')}
+					{tr(radar.reaches ? 'frame.radarHint' : 'frame.radarNone')}
 				</p>
 			{/if}
 

@@ -125,6 +125,62 @@ describe('RadarLayer', () => {
 		expect(layer.index).toBe(1);
 	});
 
+	it('draws Europe and North America together on a wide view whose centre is in neither', async () => {
+		const asked = stubFetch();
+		const layer = new RadarLayer();
+		layer.move([-140, 20, 50, 62], 3); // the Atlantic, full screen
+		expect(layer.area).toBeNull();
+		expect(layer.otherAreas).toEqual(['north-america', 'europe']);
+		expect(layer.reaches).toBe(true);
+		expect(layer.shown).toBe(false); // no card: the centre is in no mosaic
+		layer.sync();
+		await vi.waitFor(() => expect(layer.drawnOthers).toHaveLength(2));
+		expect(asked.sort()).toEqual(['/data/radar.json?area=europe', '/data/radar.json?area=north-america']);
+		const onMap = layer.onMap('credit', (area) => `credit ${area}`);
+		expect(onMap?.frames.map((f) => f.tiles)).toEqual([
+			'/data/radar/north-america/1794995400/{z}/{x}/{y}.png',
+			'/data/radar/europe/1794995400/{z}/{x}/{y}.png'
+		]);
+		expect(onMap?.frames.map((f) => f.other?.key)).toEqual(['north-america-1794995400', 'europe-1794995400']);
+		expect(onMap?.frames.map((f) => f.other?.credit)).toEqual(['credit north-america', 'credit europe']);
+		expect(layer.otherAttributions).toHaveLength(2);
+		// Folded away: nothing drawn. Asked again later only at the usual rhythm: no new ask now.
+		layer.sync();
+		expect(asked).toHaveLength(2);
+		layer.open = false;
+		expect(layer.onMap('credit')).toBeNull();
+	});
+
+	it('draws the other mosaic beside the card of the one the centre is in, and follows the ruler of time', async () => {
+		stubFetch(false);
+		const layer = new RadarLayer();
+		layer.move([-110, 25, 90, 65], 3); // centred on Europe, North America at the left edge
+		expect(layer.area).toBe('europe');
+		layer.sync();
+		await vi.waitFor(() => expect(layer.drawnOthers).toEqual(['north-america']));
+		await vi.waitFor(() => expect(layer.data).not.toBeNull());
+		const now = layer.onMap('credit');
+		expect(now?.frames.filter((f) => f.other)).toHaveLength(1);
+		expect(now?.frames.filter((f) => !f.other)).toHaveLength(2);
+		// The ruler on the older image: the other mosaic draws its image of that instant; on none it has, nothing of it.
+		layer.follow(1_794_995_100);
+		expect(layer.onMap('credit')?.frames.find((f) => f.other)?.epoch).toBe(1_794_995_100);
+		layer.follow(1_794_990_000);
+		expect(layer.onMap('credit')?.frames.find((f) => f.other)).toBeUndefined();
+	});
+
+	it('asks nothing of the other mosaics when the view is too far out or reaches none', () => {
+		const asked = stubFetch();
+		const layer = new RadarLayer();
+		layer.move([-140, 20, 50, 62], 2);
+		layer.sync();
+		layer.move([100, -10, 150, 20], 4);
+		layer.sync();
+		expect(layer.otherAreas).toEqual([]);
+		expect(layer.reaches).toBe(false);
+		expect(asked).toEqual([]);
+	});
+
 	it('shows nothing and asks nothing where the radar has no mosaic', () => {
 		const asked = stubFetch();
 		const layer = new RadarLayer();

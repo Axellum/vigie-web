@@ -8,6 +8,7 @@ import {
 	radarFromApi,
 	radarNowcastFromApi,
 	radarNowcastTiles,
+	radarOtherAreas,
 	radarTiles,
 	radarTime,
 	rate,
@@ -107,6 +108,30 @@ describe('radar', () => {
 		expect(radarAreaOf([139.4, 35.5, 140, 35.9], 9, 3)).toBeNull();
 		expect(radarAreaOf([150.9, -34.1, 151.5, -33.7], 9, 3)).toBeNull();
 		expect(radarAreaOf([-58.7, -34.8, -58.2, -34.4], 9, 3)).toBeNull();
+	});
+
+	it('draws every mosaic a wide view reaches, not only the one the centre is in', () => {
+		// A full-screen view over the Atlantic: its centre is in no mosaic, it reaches Europe's and North America's.
+		const atlantic: [number, number, number, number] = [-140, 20, 50, 62];
+		expect(radarAreaOf(atlantic, 3, 3)).toBeNull();
+		expect(radarOtherAreas(atlantic, 3, 3, null)).toEqual(['north-america', 'europe']);
+		// Centred on Europe, the card is Europe's and North America's is drawn beside it.
+		const europeWide: [number, number, number, number] = [-110, 25, 90, 65];
+		expect(radarOtherAreas(europeWide, 3, 3, 'europe')).toEqual(['north-america']);
+		// Too far out for the tiles, or no view: nothing.
+		expect(radarOtherAreas(atlantic, 2, 3, null)).toEqual([]);
+		expect(radarOtherAreas(null, 6, 3, null)).toEqual([]);
+		// One mosaic only where the view holds one.
+		expect(radarOtherAreas([-10, 35, 4, 44], 6, 3, 'europe')).toEqual([]);
+		expect(radarOtherAreas([-74, 45.3, -73.2, 45.7], 9, 3, 'north-america')).toEqual([]);
+		// Never two drawn on each other: Europe's and Météo-France's overlap, so the other one is left out; the Antilles and North America too.
+		expect(radarOtherAreas([-6, 41, 10, 51.5], 5, 3, 'france')).toEqual([]);
+		expect(radarOtherAreas([-80, 5, -50, 30], 4, 3, 'antilles')).toEqual([]);
+		expect(radarOtherAreas([-80, 5, -50, 30], 4, 3, null)).toEqual(['north-america']);
+		// A map panned round the world (longitudes past 180) still reaches North America's.
+		expect(radarOtherAreas([200, 30, 260, 50], 4, 3, null)).toEqual(['north-america']);
+		// A view that holds nothing of any mosaic.
+		expect(radarOtherAreas([100, -10, 150, 20], 4, 3, null)).toEqual([]);
 	});
 
 	it('credits the radar of each area', () => {

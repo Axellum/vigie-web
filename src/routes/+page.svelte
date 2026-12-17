@@ -43,7 +43,7 @@
 	import { CLOUD_FRAME_OPTIONS, CloudFieldLayer } from '#lib/cloudFieldLayer.svelte.js';
 	import { ObservedRainLayer } from '#lib/observedRainLayer.svelte.js';
 	import { formatObservedLatency } from '#lib/observedRain.js';
-	import { radarTime } from '#lib/radar.js';
+	import { radarCreditKey, radarTime } from '#lib/radar.js';
 	import { WindLayer } from '#lib/windLayer.svelte.js';
 	import { WindFieldLayer } from '#lib/windFieldLayer.svelte.js';
 	import { windTime } from '#lib/wind.js';
@@ -375,6 +375,7 @@
 	$effect(() => {
 		void radar.wanted;
 		void radar.area; // another area: its images are asked now
+		void radar.otherAreas; // the view reaches another mosaic: its images are asked too
 		untrack(() => radar.sync());
 	});
 	// An image comes every 5 minutes: the list is asked again then, not before (`RadarLayer.sync` keeps the delay).
@@ -1032,7 +1033,7 @@
 			Number(beachesOn) +
 			Number(beachFlagsOn) +
 			Number(skiOn) +
-			Number(radar.open && radar.covered) +
+			Number(radar.open && radar.reaches) +
 			Number(observedRain.on) +
 			Number(rainField.on) +
 			Number(flow.on) +
@@ -1487,6 +1488,7 @@
 		if (wind.on && wind.data?.attribution) list.push(wind.data.attribution);
 		if (radar.open && radar.covered && radar.data?.attribution) list.push(radar.data.attribution);
 		if (radar.open && radar.covered && radar.nowcastAttribution) list.push(radar.nowcastAttribution);
+		for (const credit of radar.otherAttributions) list.push(credit);
 		if (ign.on) list.push(tr('relief.credit'));
 		if (ign.photo) list.push(tr('photo.credit'));
 		if (ign.details) list.push(tr('details.credit'));
@@ -1848,7 +1850,7 @@
 			{fires}
 			tides={tides.features}
 			sargassum={sargassum.pins(lang)}
-			radar={radar.onMap(tr(radar.creditKey))}
+			radar={radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
 			rainField={rainField.onMap(tr('rainField.credit'))}
 			onrainmissing={() => rainField.missing()}
 			{clouds}
