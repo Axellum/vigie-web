@@ -8,6 +8,7 @@ import {
 	RADAR_REFRESH_MS,
 	radarAreaOf,
 	radarCreditKey,
+	radarOtherAreas,
 	radarNowcastTiles,
 	radarTiles,
 	type Radar,
@@ -47,6 +48,25 @@ export class RadarLayer {
 	readonly creditKey = $derived(radarCreditKey(this.area));
 	/** The map is on an area of the radar. */
 	readonly covered = $derived(this.area !== null);
+	/** The other mosaics the view reaches (Europe's and North America's on a wide view over the Atlantic), drawn beside the card's. */
+	readonly otherAreas = $derived(
+		radarOtherAreas(this.#view, this.#zoom, this.#loaded?.radar.minZoom ?? 3, this.area)
+	);
+	/** The images of the other mosaics asked so far, by area (`radar` null: the last ask failed, asked again after `RETRY_MS`). */
+	#others = $state<Partial<Record<RadarArea, { radar: Radar | null; at: number }>>>({});
+	/** The other mosaics of the view whose images are here. */
+	readonly drawnOthers = $derived(
+		this.open ? this.otherAreas.filter((a) => this.#others[a]?.radar != null) : []
+	);
+	/** The map shows a radar somewhere: on the card's mosaic or on another the view reaches. */
+	readonly reaches = $derived(this.covered || this.otherAreas.length > 0);
+	/** The credits of the other mosaics drawn (the text the API gave), for the map's list of sources. */
+	readonly otherAttributions = $derived(
+		this.drawnOthers.flatMap((a) => {
+			const text = this.#others[a]?.radar?.attribution;
+			return text ? [text] : [];
+		})
+	);
 	/** The observed images of the area in view; null while they are asked, and for the images of another area. */
 	readonly data = $derived(this.#loaded && this.#loaded.area === this.area ? this.#loaded.radar : null);
 	/** Optional PIAF +1h rain nowcast frames (France only); null when absent or on another area. */
@@ -119,12 +139,63 @@ export class RadarLayer {
 	);
 	readonly epoch = $derived(this.activeFrame?.epoch ?? null);
 
-	/** What the map draws (`credit`: the short credit of the radar for the map's attribution); null when nothing is to be seen. */
-	onMap(credit: string): RadarOnMap | null {
+	/**
+	 * The image of another mosaic for the instant the card is on: the newest on "now", else the one nearest the instant the ruler
+	 * chose within the interval of the images (none when it has none: nothing is drawn rather than another time's).
+	 */
+	#otherEpoch(radar: Radar): number | null {
+		const chosen = this.ruled ? this.#chosen : null;
+		if (chosen === null) return radar.frames.at(-1) ?? null;
+		const near = radar.frames.reduce<number | null>(
+			(best, e) => (best === null || Math.abs(e - chosen) < Math.abs(best - chosen) ? e : best),
+			null
+		);
+		return near !== null && Math.abs(near - chosen) <= radar.intervalMinutes * 60 ? near : null;
+	}
+
+	/**
+	 * What the map draws (`credit`: the short credit of the radar for the map's attribution, `creditOf` that of another mosaic);
+	 * null when nothing is to be seen.
+	 */
+	onMap(credit: string, creditOf: (area: RadarArea) => string = () => credit): RadarOnMap | null {
+		if (!this.open || this.#none) return null;
+		const others: RadarOnMap['frames'] = [];
+		for (const other of this.drawnOthers) {
+			const radar = this.#others[other]?.radar;
+			const epoch = radar ? this.#otherEpoch(radar) : null;
+			if (!radar || epoch === null) continue;
+			others.push({
+				epoch,
+				tiles: radarTiles(other, epoch),
+				kind: 'observed',
+				bounds: radar.bounds,
+				minZoom: radar.minZoom,
+				maxZoom: radar.maxZoom,
+				other: { key: `${other}-${epoch}`, credit: creditOf(other) }
+			});
+		}
+		const own = this.#onMapOwn(credit);
+		if (own === null) {
+			const first = this.drawnOthers.map((a) => this.#others[a]?.radar).find((r) => r != null);
+			if (others.length === 0 || !first) return null;
+			return {
+				frames: others,
+				active: others[0].epoch,
+				preload: false,
+				minZoom: first.minZoom,
+				maxZoom: first.maxZoom,
+				bounds: first.bounds,
+				attribution: others[0].other?.credit ?? credit
+			};
+		}
+		return others.length === 0 ? own : { ...own, frames: [...own.frames, ...others] };
+	}
+
+	#onMapOwn(credit: string): RadarOnMap | null {
 		const d = this.data;
 		const nc = this.nowcast;
 		const area = this.area;
-		if (!d || !area || !this.open || this.epoch === null || this.#none) return null;
+		if (!d || !area || this.epoch === null) return null;
 		return {
 			frames: this.timeline.map((f) =>
 				f.kind === 'nowcast' && nc
@@ -197,6 +268,7 @@ export class RadarLayer {
 
 	/** Load the list of images when it is missing or old. Call it from an effect of the page, and from a timer. */
 	sync() {
+		this.#syncOthers();
 		const area = this.area;
 		if (!this.wanted || area === null || this.status === 'loading') return;
 		if (typeof document !== 'undefined' && document.hidden) return;
@@ -204,6 +276,41 @@ export class RadarLayer {
 		if (this.#loaded?.area !== area) return void this.#load(area);
 		const wait = this.status === 'failed' ? RETRY_MS : RADAR_REFRESH_MS;
 		if (this.status === 'idle' || Date.now() - this.#at > wait) void this.#load(area);
+	}
+
+	/** Ask the images of the other mosaics the view reaches, when they are missing or old (one ask each at a time). */
+	#syncOthers() {
+		if (!this.open || (typeof document !== 'undefined' && document.hidden)) return;
+		for (const area of this.otherAreas) {
+			const held = this.#others[area];
+			if (this.#asking.has(area)) continue;
+			const wait = held?.radar == null && held ? RETRY_MS : RADAR_REFRESH_MS;
+			if (held && Date.now() - held.at <= wait) continue;
+			void this.#loadOther(area);
+		}
+	}
+
+	#asking = new Set<RadarArea>();
+
+	async #loadOther(area: RadarArea) {
+		this.#asking.add(area);
+		const before = this.#others[area]?.radar ?? null;
+		let radar: Radar | null = before;
+		try {
+			const response = await fetch(`/data/radar.json?area=${area}`);
+			if (!response.ok) throw new Error(String(response.status));
+			const body = (await response.json()) as Radar;
+			if (!Array.isArray(body.frames) || body.frames.length === 0) throw new Error('no image');
+			radar = body;
+		} catch {
+			// The images held stay (the next ask comes at the usual rhythm), or none: asked again in a minute.
+		}
+		const failed = radar === before;
+		this.#others = {
+			...this.#others,
+			[area]: { radar, at: failed && before !== null ? Date.now() - RADAR_REFRESH_MS + RETRY_MS : Date.now() }
+		};
+		this.#asking.delete(area);
 	}
 
 	async #loadNowcast(): Promise<RadarNowcast | null> {

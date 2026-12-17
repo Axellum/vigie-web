@@ -929,8 +929,12 @@
 
 	function syncRadar() {
 		if (!map || !overlayAdded) return;
-		const wanted = radar ? radar.frames.filter((f) => radar!.preload || f.epoch === radar!.active) : [];
-		const keep = new Set(wanted.map((f) => `radar-${f.epoch}`));
+		// The images of another mosaic than the card's are drawn whatever the instant of the card: each has its own name and credit.
+		const nameOf = (f: { epoch: number; other?: { key: string } }) => `radar-${f.other?.key ?? f.epoch}`;
+		const wanted = radar
+			? radar.frames.filter((f) => f.other || radar!.preload || f.epoch === radar!.active)
+			: [];
+		const keep = new Set(wanted.map(nameOf));
 		for (const id of [...radarIds]) {
 			if (keep.has(id)) continue;
 			if (map.getLayer(id)) map.removeLayer(id);
@@ -940,8 +944,8 @@
 		}
 		if (!radar) return;
 		for (const f of wanted) {
-			const id = `radar-${f.epoch}`;
-			const opacity = f.epoch === radar.active ? RADAR_OPACITY : 0;
+			const id = nameOf(f);
+			const opacity = f.other || f.epoch === radar.active ? RADAR_OPACITY : 0;
 			if (radarIds.has(id) && radarTilesOf.get(id) !== f.tiles) {
 				// The same time drawn by a newer PIAF run: the old run's tiles go, the layer is added again below.
 				if (map.getLayer(id)) map.removeLayer(id);
@@ -959,7 +963,7 @@
 				minzoom: f.minZoom ?? radar.minZoom,
 				maxzoom: f.maxZoom ?? radar.maxZoom,
 				bounds: f.bounds ?? radar.bounds,
-				attribution: radar.attribution
+				attribution: f.other?.credit ?? radar.attribution
 			});
 			map.addLayer(
 				{

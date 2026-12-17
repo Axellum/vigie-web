@@ -183,6 +183,8 @@ export interface RadarOnMap {
 		bounds?: Box;
 		minZoom?: number;
 		maxZoom?: number;
+		/** The image of another mosaic than the card's, drawn whatever the instant the card has chosen: its own name and credit. */
+		other?: { key: string; credit: string };
 	}[];
 	/** The epoch of the image shown. */
 	active: number;
@@ -212,6 +214,49 @@ export function radarAreaOf(view: Box | null, zoom: number, minZoom: number): Ra
 		if (lon >= w && lon <= e && lat >= s && lat <= n) return area;
 	}
 	return null;
+}
+
+/** The order the other mosaics of a wide view are tried in: the widest first, so that a view over the Atlantic gets Europe's and North America's. */
+const WIDEST_FIRST: readonly RadarArea[] = [
+	'north-america',
+	'europe',
+	'france',
+	'antilles',
+	'reunion',
+	'new-caledonia'
+];
+
+/** Whether a view reaches a box, the view having its longitudes shifted by whole turns when the map is panned round the world. */
+function reaches(view: Box, box: Box): boolean {
+	const [west, south, east, north] = view;
+	if (east - west >= 360) return north >= box[1] && south <= box[3];
+	return [-360, 0, 360].some(
+		(turn) => west + turn <= box[2] && east + turn >= box[0] && north >= box[1] && south <= box[3]
+	);
+}
+
+/**
+ * The mosaics a view reaches besides `primary` (the one the centre of the view is in, which the card shows): close enough for the
+ * tiles, each drawn on its own part of the map and never on another's (the API's ADR 0068), so a mosaic that overlaps one already
+ * kept is left out. A view over the Atlantic that holds both Europe and North America draws both, instead of the one the centre is
+ * in. Empty when the view is too far out.
+ */
+export function radarOtherAreas(
+	view: Box | null,
+	zoom: number,
+	minZoom: number,
+	primary: RadarArea | null
+): RadarArea[] {
+	if (view === null || zoom < minZoom) return [];
+	const kept: RadarArea[] = primary === null ? [] : [primary];
+	const overlaps = (a: Box, b: Box) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+	for (const area of WIDEST_FIRST) {
+		const box = RADAR_AREAS[area];
+		if (kept.includes(area) || !reaches(view, box)) continue;
+		if (kept.some((other) => overlaps(RADAR_AREAS[other], box))) continue;
+		kept.push(area);
+	}
+	return primary === null ? kept : kept.slice(1);
 }
 
 /** A rain rate for a label: "0,1" in French, "0.1" in English; whole numbers without a decimal. */
