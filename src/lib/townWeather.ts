@@ -11,6 +11,12 @@ import type { IconKind } from './widget/familyIcons';
 
 /** Towns asked in one request: the API's limit (`/v1/points` takes 1 to 40 places). A view with more is asked in several. */
 export const TOWNS_PER_REQUEST = 40;
+/**
+ * Towns the page asks in one request. Far below the limit above: the API works out a cell it has not read for about 50 ms of
+ * processor, on one thread, and a request answers when its last cell is done, so 40 cells (4.6 s measured) hide their first
+ * pills behind the last. Ten cells answer in about a second, and the most important towns are in the first request.
+ */
+export const TOWNS_PER_PAGE_REQUEST = 10;
 /** Towns given a pill in one view of the map, at most. */
 export const TOWNS_IN_VIEW = 95;
 /** Hours of forecast kept for each town: 3 days (72 h) at hourly resolution. */
