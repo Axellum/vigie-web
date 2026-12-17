@@ -47,6 +47,12 @@ describe('the AROME-PI nowcast of the answer', () => {
 const threeGrids = { ...fixture, nowcast: null };
 
 describe('rainField', () => {
+	it('says the list is incomplete only when the API says so (an API that does not say it is read as complete)', () => {
+		expect(rainFieldFromApi(threeGrids)!.complete).toBe(true);
+		expect(rainFieldFromApi({ ...threeGrids, complete: true })!.complete).toBe(true);
+		expect(rainFieldFromApi({ ...threeGrids, complete: false })!.complete).toBe(false);
+	});
+
 	it('parses the recorded rain-field payload and rewrites frame URLs to the site proxy', () => {
 		const rf = rainFieldFromApi(threeGrids);
 		expect(rf?.status).toBe('ok');

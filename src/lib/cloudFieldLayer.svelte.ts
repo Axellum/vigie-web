@@ -43,6 +43,8 @@ export function frameAt(field: CloudField | null, t: number): CloudFieldFrame | 
 export const CLOUD_FIELD_KEY = 'vigie-cloud-field';
 const REFRESH_MS = 600_000;
 const RETRY_MS = 60_000;
+/** The list the API gave while it still made the frames (`complete` false) is asked again after this long, not after `REFRESH_MS`. */
+const INCOMPLETE_MS = 30_000;
 
 export type CloudTiers = Record<CloudTier, boolean>;
 
@@ -152,7 +154,7 @@ export class CloudFieldLayer {
 		if (
 			this.status === 'idle' ||
 			(this.status === 'failed' && age > RETRY_MS) ||
-			(this.status === 'ok' && age > REFRESH_MS)
+			(this.status === 'ok' && (age > REFRESH_MS || (this.field?.complete === false && age > INCOMPLETE_MS)))
 		) {
 			void this.#load();
 		}
@@ -174,7 +176,11 @@ export class CloudFieldLayer {
 		this.status = 'loading';
 		this.#at = Date.now();
 		try {
-			const response = await fetch('/data/cloud-field');
+			// An incomplete list is not taken from the browser's copy: the next one has more frames.
+			const response = await fetch(
+				'/data/cloud-field',
+				this.field?.complete === false ? { cache: 'no-cache' } : undefined
+			);
 			if (!response.ok) throw new Error(String(response.status));
 			this.field = (await response.json()) as CloudField;
 			this.status = 'ok';

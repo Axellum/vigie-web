@@ -1289,23 +1289,28 @@ export function getWindFieldImage(level: FieldLevelId, stamp: string): Promise<C
 
 /** Global/Europe/France forecast rain overlays (`/v1/rain/field`, ADR 0041); older APIs without the route return `off`. */
 export function getRainField(): Promise<Cached<RainField | null>> {
-	return cache.get('rain-field', TTL_S.rainField * 1000, async () => {
-		try {
-			return rainFieldFromApi(await getJson('/v1/rain/field', 15_000));
-		} catch (e) {
-			if (e instanceof ApiError && e.status === 404)
-				return {
-					status: 'off',
-					baseUtc: null,
-					stale: false,
-					levels: [],
-					legend: [],
-					attribution: null,
-					note: null
-				};
-			throw e;
+	return cache.get(
+		'rain-field',
+		(v: RainField | null) => forecastListTtlMs(v?.complete, TTL_S.rainField),
+		async () => {
+			try {
+				return rainFieldFromApi(await getJson('/v1/rain/field', 15_000));
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404)
+					return {
+						status: 'off',
+						baseUtc: null,
+						stale: false,
+						complete: true,
+						levels: [],
+						legend: [],
+						attribution: null,
+						note: null
+					};
+				throw e;
+			}
 		}
-	});
+	);
 }
 
 /** One RGBA PNG overlay of the forecast rain field, cached by level and stamp; null when unknown. */
@@ -1354,18 +1359,30 @@ export function getObservedRainTile(
 // second node of AROME) is about 4 times the test images of the west of France (55 kB, 2026-11-29): about 0.2 MB; the last 12
 // are kept, about 2.5 MB.
 export const CLOUD_TTL_S = { field: 300, image: 86_400 } as const;
+
+/**
+ * How long the list of a forecast map (rain, clouds) is kept: the API says `complete` false while it still makes the frames (a first
+ * read after a quiet while, a new run), and the list is then kept this long only, so that the visitors get the rest within the minute.
+ */
+export const INCOMPLETE_FIELD_TTL_S = 30;
+const forecastListTtlMs = (complete: boolean | undefined, ttlS: number) =>
+	(complete === false ? INCOMPLETE_FIELD_TTL_S : ttlS) * 1000;
 const cloudFieldImages = new TtlCache(Date.now, 15_000, 12, 'cloud_field_images');
 
 /** The forecast clouds (`/v1/cloud/field`); an API without the route answers `off`. */
 export function getCloudField(): Promise<Cached<CloudField | null>> {
-	return cache.get('cloud-field', CLOUD_TTL_S.field * 1000, async () => {
-		try {
-			return cloudFieldFromApi(await getJson('/v1/cloud/field', 15_000));
-		} catch (e) {
-			if (e instanceof ApiError && e.status === 404) return offCloudField();
-			throw e;
+	return cache.get(
+		'cloud-field',
+		(v: CloudField | null) => forecastListTtlMs(v?.complete, CLOUD_TTL_S.field),
+		async () => {
+			try {
+				return cloudFieldFromApi(await getJson('/v1/cloud/field', 15_000));
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) return offCloudField();
+				throw e;
+			}
 		}
-	});
+	);
 }
 
 /** One image of the forecast clouds, cached by level and stamp; null when unknown. */

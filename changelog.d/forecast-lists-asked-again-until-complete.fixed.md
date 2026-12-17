@@ -1,0 +1,1 @@
+- The forecast rain and cloud maps no longer stay empty for ten minutes after a first read on a quiet server: while the API says its list is incomplete, the site keeps it for 30 seconds only and the page asks it again every 30 seconds, until every hour is there.
