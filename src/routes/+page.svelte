@@ -1852,6 +1852,7 @@
 			sargassum={sargassum.pins(lang)}
 			radar={radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
 			rainField={rainField.onMap(tr('rainField.credit'))}
+			rainWarm={rainField.warm}
 			onrainmissing={() => rainField.missing()}
 			{clouds}
 			observedRain={observedRain.onMap(tr('observedRain.credit'))}
@@ -1881,6 +1882,7 @@
 						: undefined}
 			globe
 			onselect={onMapSelect}
+			onmoving={(v, z) => rainField.moving(v, levelZoom(z, viewportWidth))}
 			onmove={(v, z) => {
 				view = v;
 				zoom = z;
