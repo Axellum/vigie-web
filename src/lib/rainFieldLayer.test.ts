@@ -89,3 +89,44 @@ describe('an image of the list that went missing', () => {
 		expect(fetcher).toHaveBeenCalledTimes(2);
 	});
 });
+
+describe('a list the API gave while it still made the frames', () => {
+	let fetcher: ReturnType<typeof vi.fn>;
+	let answers: object[];
+	beforeEach(() => {
+		vi.useFakeTimers();
+		answers = [{ ...field, complete: false }, { ...field, complete: false }, { ...field }];
+		fetcher = vi.fn(async () => new Response(JSON.stringify(answers.shift() ?? { ...field })));
+		vi.stubGlobal('fetch', fetcher);
+		vi.stubGlobal('document', { hidden: false });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	it('is asked again after 30 s, past the browser’s copy, until it is complete, then at the usual rhythm', async () => {
+		const l = new RainFieldLayer();
+		l.on = true;
+		l.sync();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fetcher).toHaveBeenCalledTimes(1);
+		expect(l.field?.complete).toBe(false);
+		await vi.advanceTimersByTimeAsync(20_000);
+		l.sync();
+		expect(fetcher).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(11_000);
+		l.sync();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fetcher).toHaveBeenCalledTimes(2);
+		expect(fetcher).toHaveBeenLastCalledWith('/data/rain-field', { cache: 'no-cache' });
+		await vi.advanceTimersByTimeAsync(31_000);
+		l.sync();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fetcher).toHaveBeenCalledTimes(3);
+		expect(l.field?.complete).toBe(true);
+		await vi.advanceTimersByTimeAsync(120_000);
+		l.sync();
+		expect(fetcher).toHaveBeenCalledTimes(3);
+	});
+});

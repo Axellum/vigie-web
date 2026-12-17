@@ -17,6 +17,8 @@ export const RAIN_FIELD_KEY = 'vigie-rain-field';
 const BUTTON_LEADS = [1, 2, 3, 6, 12, 24, 48];
 const REFRESH_MS = 600_000;
 const RETRY_MS = 60_000;
+/** The list the API gave while it still made the frames (`complete` false) is asked again after this long, not after `REFRESH_MS`. */
+const INCOMPLETE_MS = 30_000;
 /** After an image went missing, the list is asked again once it is at least this old. */
 const MISSING_MS = 30_000;
 
@@ -148,7 +150,10 @@ export class RainFieldLayer {
 		if (
 			this.status === 'idle' ||
 			(this.status === 'failed' && age > RETRY_MS) ||
-			(this.status === 'ok' && (age > REFRESH_MS || (this.#stale && age > MISSING_MS)))
+			(this.status === 'ok' &&
+				(age > REFRESH_MS ||
+					(this.#stale && age > MISSING_MS) ||
+					(this.field?.complete === false && age > INCOMPLETE_MS)))
 		) {
 			void this.#load();
 		}
@@ -166,7 +171,8 @@ export class RainFieldLayer {
 	async #load() {
 		this.status = 'loading';
 		this.#at = Date.now();
-		const fresh = this.#stale;
+		// An incomplete list is not taken from the browser's copy either: the next one has more frames.
+		const fresh = this.#stale || this.field?.complete === false;
 		this.#stale = false;
 		try {
 			const response = await (fresh

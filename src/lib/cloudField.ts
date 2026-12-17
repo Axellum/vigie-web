@@ -32,6 +32,8 @@ export interface CloudField {
 	bounds: Box | null;
 	runUtc: number | null;
 	stale: boolean;
+	/** The grid has every step of its run: false while the API still makes the frames (a first read after a quiet while, a new run). */
+	complete: boolean;
 	frames: CloudFieldFrame[];
 	attribution: string | null;
 	note: string | null;
@@ -68,6 +70,7 @@ export function offCloudField(): CloudField {
 		bounds: null,
 		runUtc: null,
 		stale: false,
+		complete: true,
 		frames: [],
 		attribution: null,
 		note: null
@@ -119,6 +122,7 @@ export function cloudFieldFromApi(body: unknown): CloudField | null {
 		bounds: usable ? bounds : null,
 		runUtc: num(level.run_utc),
 		stale: raw.stale === true,
+		complete: raw.complete !== false,
 		frames: usable ? frames : [],
 		attribution: str(raw.attribution),
 		note: str(raw.note)

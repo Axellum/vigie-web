@@ -38,6 +38,11 @@ describe('cloudFieldFromApi', () => {
 		expect(field.note).toContain('not an observation');
 	});
 
+	it('says the list is incomplete only when the API says so (an API that does not say it is read as complete)', () => {
+		expect(cloudFieldFromApi(fixture)?.complete).toBe(true);
+		expect(cloudFieldFromApi({ ...fixture, complete: false })?.complete).toBe(false);
+	});
+
 	it('says off for an API that has none, and refuses an answer it cannot read', () => {
 		expect(cloudFieldFromApi({ status: 'not_configured', levels: [] })?.status).toBe('off');
 		expect(cloudFieldFromApi({ status: 'weird' })).toBeNull();

@@ -33,6 +33,8 @@ export interface RainField {
 	status: 'ok' | 'off' | 'unavailable';
 	baseUtc: number | null;
 	stale: boolean;
+	/** Every grid has every step of its run: false while the API still makes the frames (a first read after a quiet while, a new run). */
+	complete: boolean;
 	levels: RainFieldLevel[];
 	legend: RadarClass[];
 	attribution: string | null;
@@ -144,6 +146,7 @@ export function rainFieldFromApi(body: unknown): RainField | null {
 			status: 'off',
 			baseUtc: null,
 			stale: false,
+			complete: true,
 			levels: [],
 			legend: [],
 			attribution: null,
@@ -168,6 +171,8 @@ export function rainFieldFromApi(body: unknown): RainField | null {
 		status: raw.status === 'ok' && levels.length > 0 ? 'ok' : 'unavailable',
 		baseUtc: num(raw.base_utc),
 		stale: raw.stale === true,
+		// An API that does not say it (older) is taken as complete: the list is asked again at the usual rhythm.
+		complete: raw.complete !== false,
 		levels,
 		legend,
 		attribution: str(raw.attribution),
