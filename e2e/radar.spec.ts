@@ -236,8 +236,10 @@ test('outside France the card shows the radar of Europe (OPERA) or of North Amer
 });
 
 test('a wide view over the Atlantic draws the radar of Europe and of North America together', async ({
-	page
+	page,
+	isMobile
 }) => {
+	test.skip(isMobile, 'a full-screen map is dragged with a mouse: one run on the desktop is enough');
 	const tiles = new Set<string>();
 	page.on('request', (r) => {
 		const tile = /^\/data\/radar\/(europe|north-america|france)\/\d+\//.exec(new URL(r.url()).pathname);
