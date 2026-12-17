@@ -1,7 +1,7 @@
 // The "Weather" layer of the home map: a pill for each town the base map names in view (MapView tells which), with the weather
 // of the town's cell read through `/data/towns.json`, at the moment chosen in the bar under the map. On until the visitor turns
 // it off; the choice stays in this browser (localStorage, never sent to the site). A town's weather is asked again after a quarter
-// of an hour, as a point's; the towns of a view are asked in one request.
+// of an hour, as a point's; the towns of a view are asked ten at a time, the most important first.
 import { SvelteMap } from 'svelte/reactivity';
 import type { TownInView, TownPill } from './townMarkers';
 import {
@@ -9,7 +9,7 @@ import {
 	moments,
 	readAt,
 	TOWNS_MIN_ZOOM,
-	TOWNS_PER_REQUEST,
+	TOWNS_PER_PAGE_REQUEST,
 	type Moment,
 	type TownsAnswer,
 	type TownWeather
@@ -116,8 +116,9 @@ export class TownLayer {
 			due.set(key, t);
 		}
 		const list = [...due.entries()];
-		for (let i = 0; i < list.length; i += TOWNS_PER_REQUEST)
-			void this.#load(list.slice(i, i + TOWNS_PER_REQUEST));
+		// `towns` is in order of importance, and so is `due`: the first request holds the towns the visitor looks at first.
+		for (let i = 0; i < list.length; i += TOWNS_PER_PAGE_REQUEST)
+			void this.#load(list.slice(i, i + TOWNS_PER_PAGE_REQUEST));
 	}
 
 	async #load(list: [string, { lat: number; lon: number }][]) {
