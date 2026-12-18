@@ -36,8 +36,7 @@ test('Briançon shows the bulletin of the Queyras, where it is, not the Thabor o
 
 test('on the home map, Briançon asks the answer of its cell, the weather’s one line being the Thabor’s', async ({
 	page
-}, info) => {
-	test.skip(info.project.name !== 'desktop', 'the requests do not depend on the viewport');
+}) => {
 	const asked = dataRequests(page);
 	await page.goto('/?lang=fr#44.898,6.644,50');
 	await expect(page.getByText('Avalanches : danger 3 · Marqué')).toBeVisible({ timeout: 15_000 });
