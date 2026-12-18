@@ -17,8 +17,9 @@ import kotlinx.serialization.json.longOrNull
 
 /** A cell of the weather grid (0.05°, about 5 km) a town falls in: its row and column, the same key wherever it is asked from. */
 data class TownCell(val i: Long, val j: Long) {
-  val lat: Double get() = i * TownWeather.GRID
-  val lon: Double get() = j * TownWeather.GRID
+  /** The node, as the API writes it: 43.3, not 43.300000000000004. */
+  val lat: Double get() = plain(i).toDouble()
+  val lon: Double get() = plain(j).toDouble()
 
   /** As the site's `cellKey` asks it: `47.6,-3.05`. */
   val query: String get() = "${plain(i)},${plain(j)}"
@@ -106,12 +107,10 @@ object TownWeather {
   const val GUST_SHOWN_KMH = 45.0
   const val WIND_SHOWN_KMH = 30.0
 
-  /** The cell a point falls in (the site's `snapToGrid`). */
+  /** The cell a point falls in: the API's node of it ([Geo.gridNode], the site's `snapToGrid`). */
   fun cellOf(lat: Double, lon: Double): TownCell {
-    val i = Math.round(lat / GRID).coerceIn(-1800L, 1800L)
-    var j = Math.round(lon / GRID)
-    if (j > 3600) j -= 7200 else if (j < -3600) j += 7200
-    return TownCell(i, j)
+    val (nodeLat, nodeLon) = Geo.gridNode(lat, lon, GRID)
+    return TownCell(Math.rint(nodeLat / GRID).toLong(), Math.rint(nodeLon / GRID).toLong())
   }
 
   /** The address of the weather of [cells] at the site. */

@@ -1,7 +1,8 @@
 """Write e2e/fixtures/grid-nodes.json: points and the nodes the API's own `snap_to_grid` gives them.
 
 The site works out the node of a point in TypeScript (`snapToGrid` of src/lib/near.ts) and promises the node of the API:
-src/lib/grid-nodes.test.ts checks every point of the file against it. The nodes come from the API's code itself, never from a
+src/lib/grid-nodes.test.ts checks every point of the file against it. The Android app does the same in Kotlin (`gridNode` of
+android/.../data/Geo.kt), and its GridNodesTest reads this same file. The nodes come from the API's code itself, never from a
 copy: this script reads `app/collectors/grid.py` and the list of towns (`app/data/towns.json.gz`) of a vigie-api checkout
 with `git show`, and changes nothing there. Run it again when the API's rounding or its list of towns changes:
 

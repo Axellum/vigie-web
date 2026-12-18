@@ -6,7 +6,6 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
 /** Routing profile supported by Vigie's route weather engine. */
@@ -235,11 +234,10 @@ object RouteMath {
     return if (bd.compareTo(BigDecimal.ZERO) == 0) "0" else bd.toPlainString()
   }
 
-  /** Snaps coordinates to the forecast grid using JS-identical compact decimal keys without trailing zeros. */
+  /** The key of the API's node of the point on the grid of [stepDeg] ([Geo.gridNode]), as the site writes it: `48.8,2.3`. */
   fun snapToGrid(lat: Double, lon: Double, stepDeg: Double): String {
-    val sLat = (lat / stepDeg).roundToLong() * stepDeg
-    val sLon = (lon / stepDeg).roundToLong() * stepDeg
-    return "${formatGridCoord(sLat)},${formatGridCoord(sLon)}"
+    val (nodeLat, nodeLon) = Geo.gridNode(lat, lon, stepDeg)
+    return "${formatGridCoord(nodeLat)},${formatGridCoord(nodeLon)}"
   }
 
   /** Normalizes an incoming cell key (e.g. `"48.80,2.30"` -> `"48.8,2.3"`) for defensive map lookup. */
