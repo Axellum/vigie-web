@@ -27,7 +27,11 @@
 		travelCard: new LazyComponent(() => import('#lib/families/TravelCard.svelte')),
 		routePanel: new LazyComponent(() => import('#lib/families/RoutePanel.svelte')),
 		seaPanel: new LazyComponent(() => import('#lib/sea/SeaPanel.svelte')),
-		sargassumPanel: new LazyComponent(() => import('#lib/components/SargassumPanel.svelte'))
+		sargassumPanel: new LazyComponent(() => import('#lib/components/SargassumPanel.svelte')),
+		// What the timeline and the radar show over the map: the bar of every forecast of the place here (it comes with the place's
+		// weather) and the radar's card (it comes with the radar's images). The radar's state and its images stay with the page.
+		timeLoupe: new LazyComponent(() => import('#lib/components/TimeLoupe.svelte')),
+		radarCard: new LazyComponent(() => import('#lib/components/RadarCard.svelte'))
 	};
 </script>
 
@@ -45,8 +49,6 @@
 	import { tideUrl } from '#lib/tideAt.svelte.js';
 	import { warmTownCard } from '#lib/townCardRequests.js';
 	import { warmSpot } from '#lib/sea/spotRequests.js';
-	import TimeLoupe from '#lib/components/TimeLoupe.svelte';
-	import RadarCard from '#lib/components/RadarCard.svelte';
 	import HomeTopSearchPill from '#lib/components/HomeTopSearchPill.svelte';
 	import HomeQuickDock, { type QuickLayerItem } from '#lib/components/HomeQuickDock.svelte';
 	import HomeTopActionsPill, { type AlertBadgeCounts } from '#lib/components/HomeTopActionsPill.svelte';
@@ -390,6 +392,10 @@
 
 	// --- the rain radar (a card over the map, on while the map is on France or an overseas area it covers) ---------------------------
 	const radar = new RadarLayer();
+	// The radar's card: its code is asked when the radar asks for its images (the map on an area it covers), or has some to show.
+	$effect(() => {
+		if (radar.wanted || radar.shown) void lazy.radarCard.load();
+	});
 	$effect(() => radar.move(view, zoom));
 	$effect(() => {
 		void radar.wanted;
@@ -614,6 +620,8 @@
 	const RoutePanel = $derived(lazy.routePanel.current);
 	const SeaPanel = $derived(lazy.seaPanel.current);
 	const SargassumPanel = $derived(lazy.sargassumPanel.current);
+	const TimeLoupe = $derived(lazy.timeLoupe.current);
+	const RadarCard = $derived(lazy.radarCard.current);
 	/** The list of alerts reached by the pointer or the keyboard: the code of what an alert of it opens comes now. */
 	function preloadDetails() {
 		for (const code of [lazy.warningBody, lazy.hazardFacts, lazy.forecastDetails]) void code.load();
@@ -657,6 +665,10 @@
 		// The home panel draws short lines: what the weather already summarises is not asked again in full.
 		compact: true
 	}));
+	// The bar of every forecast of the place: its code is asked with the place's weather.
+	$effect(() => {
+		if (hereOn && herePlace) void lazy.timeLoupe.load();
+	});
 	const round3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
 	// A position has no name: the town the map names nearest to it, when there is one within a few kilometres.
 	const HERE_NAME_KM = 8;
@@ -2005,7 +2017,11 @@
 		/>
 
 		{#if !shell.pureMap}
-			<RadarCard {lang} {radar} />
+			{#if RadarCard}
+				<RadarCard {lang} {radar} />
+			{:else if radar.shown && !(radar.ruled && radar.none)}
+				<div class="card-wait radar-wait"><LazyNote code={lazy.radarCard} {lang} /></div>
+			{/if}
 
 			{#if tintsShown && !shell.layersOpen}
 				<div class="tints-key" data-testid="country-tints-key">
@@ -2561,20 +2577,24 @@
 			{#if timelineVisible}
 				{#snippet loupeStrip()}
 					{#if loupeW}
-						<TimeLoupe
-							{lang}
-							w={loupeW}
-							now={towns.now}
-							units={hereState.units}
-							{dark}
-							name={hereName ?? hereTown}
-							mapAt={moment.isNow ? null : moment.t}
-							onpick={(t) => {
-								moment.pause();
-								moment.selectTime(t);
-							}}
-							bind:height={loupeHeight}
-						/>
+						{#if TimeLoupe}
+							<TimeLoupe
+								{lang}
+								w={loupeW}
+								now={towns.now}
+								units={hereState.units}
+								{dark}
+								name={hereName ?? hereTown}
+								mapAt={moment.isNow ? null : moment.t}
+								onpick={(t) => {
+									moment.pause();
+									moment.selectTime(t);
+								}}
+								bind:height={loupeHeight}
+							/>
+						{:else}
+							<LazyNote code={lazy.timeLoupe} {lang} />
+						{/if}
 					{/if}
 				{/snippet}
 				<HomeTimelineIsland
@@ -2759,6 +2779,14 @@
 		left: 50%;
 		top: 50%;
 		transform: translate(-50%, -50%);
+	}
+	/* Where the radar's card will be: at the foot of the map, as the card. */
+	.radar-wait {
+		position: absolute;
+		z-index: 3;
+		left: var(--radar-left, 10px);
+		right: var(--radar-right, auto);
+		bottom: var(--radar-bottom, calc(34px + var(--map-foot, 0px)));
 	}
 	.wind-wait {
 		position: absolute;
