@@ -171,8 +171,9 @@ test('the dark theme builds the map again with the same order', async ({ page })
 });
 
 test('a pointer over the map while the dark theme builds it again breaks nothing', async ({ page }) => {
-	// The map has no style while another one loads: a pointer over it then threw "Cannot read properties of undefined (reading
-	// 'layers')" in the search for the town under it.
+	// The map has no style while one loads: a pointer over it then threw "Cannot read properties of undefined (reading 'layers')"
+	// in the search for the town under it. On the CI's runs, where the first style loads slowly, the browser's own pointer at the
+	// corner of a new page, over the map, was enough. Here the other theme's style is held, which leaves the map without one.
 	const errors: string[] = [];
 	page.on('pageerror', (e) => errors.push(e.message));
 	await open(page);
