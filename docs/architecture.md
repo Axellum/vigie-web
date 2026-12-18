@@ -13,10 +13,12 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   everybody. The number of requests to the API depends on the number of distinct keys (hazards, one
   country's warnings, the providers' state) and on the cache times, not on the number of visitors.
 - **What is the same for everybody is rendered on the server**: the list of hazards, the pages of a country,
-  an area, an alert. The warnings of the map are loaded by the browser, country by country, for the
-  countries in view (from zoom 2.3), from `/data/warnings/<cc>.json`, which carries short texts and shared
-  shapes (one shape per territory, not one per warning). The full texts come with the alert's page or
-  `/data/warning/<cc>/<id>.json`.
+  an area, an alert. The warnings of the map are loaded by the browser for the countries in view (from
+  zoom 2.3), the countries asked for together in one request, `/data/warnings.json?cc=AD,BE,…` (sorted codes;
+  a country the source cannot give is `null` and named in `failed`, the others are given; `src/lib/warningsFeed.ts`).
+  Each country's answer is the one of `/data/warnings/<cc>.json`, which the country pages and the widget read on
+  their own: short texts and shared shapes (one shape per territory, not one per warning). The full texts come with
+  the alert's page or `/data/warning/<cc>/<id>.json`.
 - **Near me** (`/near`). The place is chosen in the browser (its position, a click on the map, or the page's
   address, `#lat,lon,radius[,profile]`) and the matching is done there, on the data every visitor loads: the warnings of
   the countries around it (an area that holds it, a river section within 5 km, the areas within 2 km when a

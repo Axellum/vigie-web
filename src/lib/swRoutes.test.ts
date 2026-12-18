@@ -60,6 +60,17 @@ describe('the route of a request in the service worker', () => {
 		expect(route('/data/wind-field/surface/2026112912.png')).toBe('image');
 	});
 
+	it('keeps the warnings of several countries as data, by the sorted list the page asks for', () => {
+		expect(route('/data/warnings.json?cc=AD,BE,CH')).toBe('data');
+		// Another list is another copy (the page sorts its codes, warningsUrl), and the answer of one country is still data.
+		expect(route('/data/warnings/FR.json')).toBe('data');
+		// A copy of the batch stands in for the network as long as the answer allows: 60 s, then 240 s while the next comes.
+		const whole = lifetimeOf('public, max-age=60, s-maxage=120, stale-while-revalidate=240');
+		expect(whole).toEqual({ fresh: 60, stale: 240 });
+		// An answer with a country missing, or served from an old copy, is kept 5 s and never served stale.
+		expect(lifetimeOf('public, max-age=5, s-maxage=5')).toEqual({ fresh: 5, stale: 0 });
+	});
+
 	it('treats the style of the base map as data and the rest of /data/basemap/ as the base map', () => {
 		expect(route('/data/basemap/dark.json')).toBe('data');
 		expect(route('/data/basemap/light.json')).toBe('data');

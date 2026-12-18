@@ -372,6 +372,52 @@ test("an event unfolds into its official warnings, which open with the issuer's 
 	await expect(page.getByText(/Vigilances indisponibles pour le moment/)).toBeVisible();
 });
 
+test('the warnings of the countries in view are read in one request, and draw the zones of each country', async ({
+	page,
+	request
+}, info) => {
+	test.skip(info.project.name !== 'desktop', 'one viewport is enough for the map');
+	const asked: string[] = [];
+	page.on('request', (r) => {
+		if (new URL(r.url()).pathname.startsWith('/data/warnings')) asked.push(r.url());
+	});
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/');
+	await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+	await jumpView(page, 'Europe');
+	await expect(page.getByTestId('drawer-viewport-alerts').getByText(/^Dans la zone affichée : /)).toBeVisible(
+		{ timeout: 15_000 }
+	);
+	// Every country in view is in the same request, the codes sorted; none is asked for on its own.
+	await expect.poll(() => asked.length).toBeGreaterThan(0);
+	await page.waitForTimeout(1500);
+	const paths = asked.map((u) => new URL(u).pathname);
+	expect(paths.filter((p) => p !== '/data/warnings.json')).toEqual([]);
+	expect(asked).toHaveLength(1);
+	const codes = new URL(asked[0]).searchParams.get('cc')!.split(',');
+	expect(codes).toEqual([...codes].sort());
+	expect(codes.length).toBeGreaterThan(10);
+	expect(codes).toEqual(expect.arrayContaining(['ES', 'FR', 'HR']));
+	// The zones drawn for a country are those of its own page: the same shapes, the same keys.
+	const drawn = await page.evaluate(async () => {
+		const map = (
+			window as unknown as { vigieMap: { getSource(id: string): { getData(): Promise<unknown> } } }
+		).vigieMap;
+		const data = (await map.getSource('zones').getData()) as { features: { properties: { key: string } }[] };
+		return data.features.map((f) => f.properties.key);
+	});
+	for (const cc of [...recorded].filter((cc) => codes.includes(cc as string))) {
+		const own = await (await request.get(`/data/warnings/${cc}.json`)).json();
+		const expected = new Set<string>(
+			own.warnings.filter((w: Json) => w.shape && own.shapes[w.shape]).map((w: Json) => `${cc}|${w.shape}`)
+		);
+		expect(drawn.filter((key) => key.startsWith(`${cc}|`)).sort(), `zones of ${cc}`).toEqual(
+			[...expected].sort()
+		);
+	}
+	expect(drawn.length).toBeGreaterThan(0);
+});
+
 test('the places followed in this browser are cards with what is in force there, matched in the browser', async ({
 	page
 }) => {
