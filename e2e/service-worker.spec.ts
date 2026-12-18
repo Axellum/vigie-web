@@ -65,8 +65,12 @@ test('a place and a medium widget opened once open again without a network', asy
 	// A place in France whose point is Météo-France's in the mock API, so that the medium widget is the Home Assistant card.
 	const place = '48.11,-1.68';
 	const widget = `/widget?size=medium&frame=bare#${place}/Rennes`;
-	// The warnings of a place need its country, from the detailed borders: without them they would say « Chargement… ».
 	const verdict = page.locator('.verdict', { hasText: /Aucune vigilance ici|en cours/ }).first();
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	page.on('console', (m) => {
+		if (m.type() === 'error') errors.push(m.text());
+	});
 	await page.goto('/sources');
 	await controlled(page);
 	await page.goto(`/near#${place},25`);
@@ -79,9 +83,18 @@ test('a place and a medium widget opened once open again without a network', asy
 	await expect.poll(() => kept(page, 'vigie-first-use-', '/ha-card/vigie-card.js')).toBe(true);
 	await page.setViewportSize({ width: 1280, height: 800 });
 
+	// The browser's own cache serves `immutable` files without a network too: emptied, what opens comes from the worker.
+	await (await context.newCDPSession(page)).send('Network.clearBrowserCache');
 	await context.setOffline(true);
+	errors.length = 0;
 	await page.goto(`/near#${place},25`);
 	await expect(verdict).toBeVisible({ timeout: 15_000 });
+	// The borders come from the copy the worker kept (its header), and the page imported them.
+	await page.waitForLoadState('networkidle');
+	expect(
+		await page.evaluate(async (path) => (await fetch(path)).headers.get('x-vigie-kept-at') !== null, BORDERS)
+	).toBe(true);
+	expect(errors.filter((e) => e.includes('dynamically imported module'))).toEqual([]);
 	await page.setViewportSize({ width: 300, height: 303 });
 	await page.goto(widget);
 	await expect(page.locator('.widget')).toHaveAttribute('data-ready', 'yes');
