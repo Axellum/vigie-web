@@ -151,6 +151,60 @@ describe('RadarLayer', () => {
 		expect(layer.onMap('credit')).toBeNull();
 	});
 
+	it('leaves out an area the API has no image for, and lets Europe take its place until France has images again', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		try {
+			let franceBack = false;
+			const asked: string[] = [];
+			vi.stubGlobal('fetch', async (address: string) => {
+				asked.push(address);
+				if (address === '/data/radar/france/nowcast') return new Response('none', { status: 404 });
+				const area = new URL(address, 'http://site').searchParams.get('area') ?? '';
+				if (area === 'france' && !franceBack) return new Response('none', { status: 404 });
+				return new Response(JSON.stringify(list(area)), { status: 200 });
+			});
+			const layer = new RadarLayer();
+			layer.move(FRANCE, 7);
+			expect(layer.area).toBe('france');
+			layer.sync();
+			// France has none: the view of France gets Europe's mosaic, and no other one beside it.
+			await vi.waitFor(() => expect(layer.area).toBe('europe'));
+			await vi.waitFor(() => expect(layer.status).toBe('ok'));
+			expect(layer.data?.attribution).toBe('Source: Météo-France (europe)');
+			expect(layer.otherAreas).toEqual([]);
+			expect(asked).toContain('/data/radar.json?area=europe');
+			// Not asked again at once, however often the page syncs.
+			const before = asked.length;
+			layer.sync();
+			layer.sync();
+			expect(asked).toHaveLength(before);
+			// After five minutes France is asked off to the side; still none: Europe's stays, and nothing flickers.
+			vi.setSystemTime(Date.now() + 301_000);
+			layer.sync();
+			await vi.waitFor(() =>
+				expect(asked.filter((a) => a === '/data/radar.json?area=france')).toHaveLength(2)
+			);
+			expect(layer.area).toBe('europe');
+			// France has images again: the next probe brings it back.
+			franceBack = true;
+			vi.setSystemTime(Date.now() + 301_000);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.area).toBe('france'));
+			await vi.waitFor(() => expect(layer.data?.attribution).toBe('Source: Météo-France (france)'));
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('keeps the area on a failure that is not "no image" (a 502 is asked again in a minute, nothing is left out)', async () => {
+		vi.stubGlobal('fetch', async () => new Response('bad gateway', { status: 502 }));
+		const layer = new RadarLayer();
+		layer.move(FRANCE, 7);
+		layer.sync();
+		await vi.waitFor(() => expect(layer.status).toBe('failed'));
+		expect(layer.area).toBe('france');
+	});
+
 	it('draws the other mosaic beside the card of the one the centre is in, and follows the ruler of time', async () => {
 		stubFetch(false);
 		const layer = new RadarLayer();

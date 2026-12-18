@@ -42,6 +42,11 @@ export function radarCreditKey(
 
 /** The refresh of the list of images: an image comes every 5 minutes, so the list is not asked again before. */
 export const RADAR_REFRESH_MS = 300_000;
+/**
+ * An area the API has no image for (a gateway that stopped reading the files of its source) is left out of `radarAreaOf` for this long,
+ * then asked again: a view centred on France then gets Europe's mosaic instead of nothing (one mosaic at a time, ADR 0068).
+ */
+export const RADAR_GONE_MS = 300_000;
 
 export interface RadarClass {
 	/** The class starts at this rain rate (mm/h). */
@@ -200,9 +205,15 @@ export interface RadarOnMap {
  * The area whose radar the card shows: close enough for the tiles (they start at `minZoom`), and the mosaic that holds the centre of
  * the view, Météo-France's first: France's box, then an overseas grid, then Europe's (OPERA) or North America's (ECCC). One mosaic at
  * a time, never two drawn on each other (the API's ADR 0068): a view of Madrid that shows a corner of France gets Europe's, a view
- * of France gets Météo-France's. Null when the card is not shown.
+ * of France gets Météo-France's. Null when the card is not shown. The areas of `gone` (the API has no image of them now) are not
+ * tried: a view centred on France then gets Europe's mosaic.
  */
-export function radarAreaOf(view: Box | null, zoom: number, minZoom: number): RadarArea | null {
+export function radarAreaOf(
+	view: Box | null,
+	zoom: number,
+	minZoom: number,
+	gone: readonly RadarArea[] = []
+): RadarArea | null {
 	if (view === null || zoom < minZoom) return null;
 	const [west, south, east, north] = view;
 	const lat = (south + north) / 2;
@@ -210,6 +221,7 @@ export function radarAreaOf(view: Box | null, zoom: number, minZoom: number): Ra
 	let lon = (west + east) / 2;
 	if (lon > 180) lon -= 360;
 	for (const area of AREA_ORDER) {
+		if (gone.includes(area)) continue;
 		const [w, s, e, n] = RADAR_AREAS[area];
 		if (lon >= w && lon <= e && lat >= s && lat <= n) return area;
 	}
@@ -245,14 +257,15 @@ export function radarOtherAreas(
 	view: Box | null,
 	zoom: number,
 	minZoom: number,
-	primary: RadarArea | null
+	primary: RadarArea | null,
+	gone: readonly RadarArea[] = []
 ): RadarArea[] {
 	if (view === null || zoom < minZoom) return [];
 	const kept: RadarArea[] = primary === null ? [] : [primary];
 	const overlaps = (a: Box, b: Box) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 	for (const area of WIDEST_FIRST) {
 		const box = RADAR_AREAS[area];
-		if (kept.includes(area) || !reaches(view, box)) continue;
+		if (kept.includes(area) || gone.includes(area) || !reaches(view, box)) continue;
 		if (kept.some((other) => overlaps(RADAR_AREAS[other], box))) continue;
 		kept.push(area);
 	}
