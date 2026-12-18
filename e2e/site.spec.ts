@@ -1455,6 +1455,9 @@ test('VigiEau drought restrictions show in France with Etalab credit and stay hi
 		'href',
 		'https://regleau.example.org/arrete/44102.pdf'
 	);
+	// The decree's end is the day the API gives (2026-11-30T00:00:00.000Z), written as a date.
+	await expect(page.getByText('Valable jusqu’au 30 nov. 2026')).toBeVisible();
+	await expect(page.locator('section.drought').first()).not.toContainText(/T00:00|\.000Z/);
 	await expect(page.getByText(/VigiEau, Ministère de la Transition écologique/)).toBeAttached();
 
 	await page.goto('/near?lang=en', { waitUntil: 'networkidle' });
@@ -1465,6 +1468,7 @@ test('VigiEau drought restrictions show in France with Etalab credit and stay hi
 		.click();
 	await expect(page.getByRole('heading', { name: /Drought restrictions \(VigiEau\)/ })).toBeVisible();
 	await expect(page.getByText('Reinforced alert', { exact: true }).first()).toBeVisible();
+	await expect(page.getByText('Valid until 30 Nov 2026')).toBeVisible();
 });
 
 test('where VigiEau answers for some water types only, the place tells them one by one, never as free of restrictions', async ({

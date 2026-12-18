@@ -1,0 +1,1 @@
+- Drought (VigiEau): the end of a prefectural decree is written as a date ("Valable jusqu’au 31 janv. 2027", "Valid until 31 Jan 2027"), no longer as the timestamp the API gives (`2027-01-31T00:00:00.000Z`); an end the site cannot read stays hidden.

@@ -16,6 +16,7 @@
 		type DroughtStatus,
 		type DroughtWaterType
 	} from '#lib/drought.js';
+	import { calendarDay } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
 
 	let {
@@ -47,6 +48,12 @@
 	const byType = $derived(droughtWaterBreakdown(availability));
 	const formatTypes = (types: readonly DroughtWaterType[]) =>
 		types.map((wt) => waterTypeLabel(lang, wt)).join(', ');
+	/** The day a decree ends, as the API gives it (`2027-01-31T00:00:00.000Z`), written as a date; null when it gave
+	 *  none or one that does not start with a day, so that the line stays hidden. */
+	const decreeEnd = (iso: string | null | undefined) => {
+		const day = calendarDay(lang, iso ?? null);
+		return day === '–' ? null : day;
+	};
 </script>
 
 {#if !hidden}
@@ -107,6 +114,7 @@
 			<ul class="zones">
 				{#each zones as z (z.id + ':' + z.waterType)}
 					{@const zTone = droughtSeverityTone(z.level)}
+					{@const until = decreeEnd(z.decree?.validUntil)}
 					<li class="zone">
 						<div class="zhead">
 							<span class="zname">
@@ -120,10 +128,10 @@
 						{#if z.influencedResource}
 							<p class="muted small">{droughtText(lang, 'influencedResource')}</p>
 						{/if}
-						{#if z.decree?.pdfUrl || z.decree?.frameworkPdfUrl || z.municipalDecreeUrl || z.decree?.validUntil}
+						{#if z.decree?.pdfUrl || z.decree?.frameworkPdfUrl || z.municipalDecreeUrl || until}
 							<p class="links small">
-								{#if z.decree?.validUntil}
-									<span class="muted">{droughtText(lang, 'validUntil', { date: z.decree.validUntil })}</span>
+								{#if until}
+									<span class="muted">{droughtText(lang, 'validUntil', { date: until })}</span>
 								{/if}
 								{#if z.decree?.pdfUrl}
 									<a href={z.decree.pdfUrl} target="_blank" rel="noopener noreferrer"
