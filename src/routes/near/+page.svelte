@@ -313,7 +313,7 @@
 					{#if PlaceCard}
 						{#each s.order as name (name)}<PlaceCard state={s} {name} />{/each}
 					{:else}
-						<LazyNote code={lazyPlaceCard} {lang} />
+						<LazyNote code={lazyPlaceCard} {lang} warm={() => s.warmCards()} />
 					{/if}
 				</div>
 			{/if}

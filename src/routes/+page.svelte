@@ -2340,7 +2340,7 @@
 									onback={leaveHere}
 								/>
 							{:else}
-								<LazyNote code={lazy.herePanel} {lang} />
+								<LazyNote code={lazy.herePanel} {lang} warm={() => hereState.warmCards()} />
 							{/if}
 						{:else}
 							<p class="eyebrow">{tr('here.eyebrow')}</p>
