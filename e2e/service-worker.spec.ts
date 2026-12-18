@@ -147,6 +147,40 @@ test('never shows a page in the language the visit has left', async ({ page, con
 	await context.setOffline(false);
 });
 
+test('a page seen once in English opens without a network in English, and runs', async ({
+	page,
+	context
+}) => {
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	page.on('console', (m) => {
+		if (m.type() === 'error') errors.push(m.text());
+	});
+	await page.goto('/sources?lang=en');
+	await controlled(page);
+	await page.goto('/sources');
+	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+	await expect.poll(() => kept(page, 'vigie-pages-en-', '/sources')).toBe(true);
+	const heading = await page.locator('h1').first().innerText();
+
+	// Nothing from the browser's own cache: the page, its code and its dictionary (src/lib/i18n.ts) come from the worker.
+	await (await context.newCDPSession(page)).send('Network.clearBrowserCache');
+	await context.setOffline(true);
+	errors.length = 0;
+	await page.reload();
+	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+	await expect(page.locator('h1').first()).toHaveText(heading);
+	await expect(page.getByRole('link', { name: 'Français' })).toBeVisible();
+	// The page started in English: the theme button answers, and names the theme in English.
+	const theme = page.getByRole('button', { name: 'Change theme (light, dark, system)' });
+	const before = await theme.innerText();
+	await theme.click();
+	await expect(theme).not.toHaveText(before);
+	expect(['System', 'Light', 'Dark']).toContain((await theme.innerText()).trim());
+	expect(errors).toEqual([]);
+	await context.setOffline(false);
+});
+
 test('keeps nothing of an account, its sign-in or its invitations', async ({ page, context }) => {
 	await page.goto('/sources');
 	await controlled(page);

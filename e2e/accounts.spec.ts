@@ -575,9 +575,14 @@ test('the units and the language are kept in the account, and the cards of the p
 		await page.getByLabel('Vent').selectOption('kn');
 		await page.getByLabel('Langue').selectOption('en');
 		await expect(page.getByText(/d °F/)).toHaveCount(0);
+		// The page is not reloaded: the site's code changes its language (and fetches the English texts first).
+		await page.evaluate(() => ((window as unknown as { vigieStayed?: boolean }).vigieStayed = true));
 		await page.getByRole('button', { name: 'Enregistrer les réglages' }).click();
 		await expect(page.getByRole('link', { name: 'My page' })).toBeVisible();
 		await expect(page.getByText('Settings saved.')).toBeVisible();
+		expect(await page.evaluate(() => (window as unknown as { vigieStayed?: boolean }).vigieStayed)).toBe(
+			true
+		);
 		await expect(page.getByText(/\d °F/).first()).toBeVisible({ timeout: 15_000 });
 		// The first knots in the page may be a current in the sea details of a place, folded away: the one that is shown is meant.
 		await expect(
