@@ -33,6 +33,16 @@ export function parseRainFieldChoice(raw: string | null): boolean {
 	}
 }
 
+/**
+ * Asks the painter of the rain ($lib/rainFieldPainter) as soon as the rain is on: it loads while the list of images does, and the
+ * map, which imports it with the first stack, has it at once. A visit that never turns the rain on never loads it.
+ */
+function warmPainter() {
+	import('./rainFieldPainter').catch(() => {
+		// the map asks it again with the first stack
+	});
+}
+
 export class RainFieldLayer {
 	#on = $state(false);
 	#view = $state<Box | null>(null);
@@ -56,6 +66,7 @@ export class RainFieldLayer {
 	}
 	set on(value: boolean) {
 		this.#on = value;
+		if (value) warmPainter();
 		try {
 			localStorage.setItem(RAIN_FIELD_KEY, JSON.stringify({ on: value }));
 		} catch {
@@ -194,6 +205,7 @@ export class RainFieldLayer {
 		} catch {
 			// storage blocked: stay off
 		}
+		if (this.#on) warmPainter();
 	}
 
 	/** The map stopped on this view: the levels, the ruler of time and the legend follow it. */

@@ -3,20 +3,24 @@ import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
-	edgeWeight,
 	fieldLevelFromApi,
 	finestFirst,
-	flowAlpha,
-	flowClass,
-	flowCount,
+	FLOW_STRONG_KMH,
 	gridFromPixels,
 	levelsWanted,
-	sampleGrid,
-	sampleWind,
 	windFieldFromApi,
 	type FieldGrid,
 	type FieldLevel
 } from './windField';
+import {
+	edgeWeight,
+	flowAlpha,
+	flowClass,
+	flowCount,
+	sampleGrid,
+	sampleWind,
+	TRAIL_STRONG_KMH
+} from './windFlowMath';
 import { frameOf, nearestHour, parseWindFieldChoice } from './windFieldLayer.svelte';
 
 // A real answer of the API and its three images (e2e/fixtures/index.json says which): ARPEGE and AROME, 2026-11-22 00 UTC.
@@ -267,6 +271,11 @@ describe('reading the wind of a point', () => {
 });
 
 describe('how the trails look', () => {
+	it('takes the colours of the strong wind at the speeds the legend says', () => {
+		// The trails keep their own copy, so that their code shares no file with the page's ($lib/windFlowMath).
+		expect(TRAIL_STRONG_KMH).toEqual(FLOW_STRONG_KMH);
+	});
+
 	it('stays quiet below 40 km/h, then takes the colours of the strong wind', () => {
 		expect(flowClass(39.9 / 3.6)).toBe(0);
 		expect(flowClass(40 / 3.6)).toBe(1);

@@ -8,7 +8,8 @@
 // before, which costs much more on a large screen. So does a computer without a graphics card, where WebGL runs on the processor
 // and the 2D canvas is the faster one.
 import type { Map as MlMap } from 'maplibre-gl';
-import { FLOW_PX_PER_S, flowAlpha, flowClass, flowCount, sampleWind, type FieldGrid } from './windField';
+import type { FieldGrid } from './windField';
+import { FLOW_PX_PER_S, flowAlpha, flowClass, flowCount, sampleWind } from './windFlowMath';
 import { SEGMENT_FLOATS, TrailPainter } from './windFlowGl';
 
 /** Positions kept per trail: at 30 images a second, 0.4 s of its way. */
