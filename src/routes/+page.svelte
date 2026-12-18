@@ -1018,14 +1018,27 @@
 		else if (at?.closest('[data-testid="quick-route"]')) void lazy.routePanel.load();
 		else if (at?.closest('[data-testid="quick-sky"]')) void lazy.skyPanel.load();
 	}
-	// A panel that closes while the focus is in it gives the focus back to the button that opens it, rather than to the page
-	// (its content leaves with it). Read before the page drops the panel ($effect.pre).
-	function focusBackOnClose(isOpen: () => boolean, inside: string, opener: string) {
+	// A panel that closes while the focus is in it gives the focus back to the button that opened it, rather than to the page
+	// (its content leaves with it): the button that had the focus as it opened, or else the first of its buttons still shown
+	// (the menu that held it may have closed). Read before the page drops the panel ($effect.pre).
+	function focusBackOnClose(isOpen: () => boolean, inside: string, openers: string) {
 		let was = false;
+		let opener: HTMLElement | null = null;
 		$effect.pre(() => {
 			const open = isOpen();
-			if (was && !open && document.activeElement?.closest(inside))
-				void tick().then(() => document.querySelector<HTMLElement>(opener)?.focus());
+			if (open && !was)
+				opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+			if (was && !open && document.activeElement?.closest(inside)) {
+				const from = opener;
+				void tick().then(() => {
+					const shown = (el: Element | null): el is HTMLElement =>
+						el instanceof HTMLElement && el.getClientRects().length > 0 && !el.closest(inside);
+					const to = shown(from)
+						? from
+						: [...document.querySelectorAll(openers)].find((el): el is HTMLElement => shown(el));
+					to?.focus();
+				});
+			}
 			was = open;
 		});
 	}
@@ -1039,7 +1052,11 @@
 		'.install-modal, .install-wait',
 		'[data-testid="more-menu-toggle"]'
 	);
-	focusBackOnClose(() => routeOn, '[data-panel="route"]', '[data-testid="quick-route"]');
+	focusBackOnClose(
+		() => routeOn,
+		'[data-panel="route"]',
+		'[data-testid="quick-route"], [data-testid="layers-toggle"]'
+	);
 	async function openSpot(id: string) {
 		sea.chosen = id;
 		townPicked = null;
