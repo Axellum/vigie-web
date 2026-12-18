@@ -16,7 +16,18 @@
 		fireDetails: new LazyComponent(() => import('#lib/components/FireDetails.svelte')),
 		tideSection: new LazyComponent(() => import('#lib/components/TideSection.svelte')),
 		warningBody: new LazyComponent(() => import('#lib/components/WarningBody.svelte')),
-		herePanel: new LazyComponent(() => import('#lib/components/HerePanel.svelte'))
+		herePanel: new LazyComponent(() => import('#lib/components/HerePanel.svelte')),
+		// The panels that open on demand (the layers, a family's panel and its card, the install sheet): their code comes when the
+		// button that opens them is pointed at or reached, or when they open, at the same time as the data they show. The
+		// controllers of the layers and of the families stay with the page: a layer kept on from a past visit turns on without them.
+		layers: new LazyComponent(() => import('#lib/components/HomeLayersPopover.svelte')),
+		install: new LazyComponent(() => import('#lib/components/HomeInstallModal.svelte')),
+		skyPanel: new LazyComponent(() => import('#lib/families/SkyPanel.svelte')),
+		travelPanel: new LazyComponent(() => import('#lib/families/TravelPanel.svelte')),
+		travelCard: new LazyComponent(() => import('#lib/families/TravelCard.svelte')),
+		routePanel: new LazyComponent(() => import('#lib/families/RoutePanel.svelte')),
+		seaPanel: new LazyComponent(() => import('#lib/sea/SeaPanel.svelte')),
+		sargassumPanel: new LazyComponent(() => import('#lib/components/SargassumPanel.svelte'))
 	};
 </script>
 
@@ -39,11 +50,10 @@
 	import HomeTopSearchPill from '#lib/components/HomeTopSearchPill.svelte';
 	import HomeQuickDock, { type QuickLayerItem } from '#lib/components/HomeQuickDock.svelte';
 	import HomeTopActionsPill, { type AlertBadgeCounts } from '#lib/components/HomeTopActionsPill.svelte';
-	import HomeLayersPopover, { type HomeModeKey } from '#lib/components/HomeLayersPopover.svelte';
+	import type { HomeModeKey } from '#lib/components/HomeLayersPopover.svelte';
 	import HomeContextDrawer from '#lib/components/HomeContextDrawer.svelte';
 	import HomeTimelineIsland from '#lib/components/HomeTimelineIsland.svelte';
 	import HomeSourcesModal from '#lib/components/HomeSourcesModal.svelte';
-	import HomeInstallModal from '#lib/components/HomeInstallModal.svelte';
 	import { HomeShellState } from '#lib/homeShell.svelte.js';
 	import { number } from '#lib/format.js';
 	import { TideLayer } from '#lib/tideLayer.svelte.js';
@@ -51,7 +61,6 @@
 	import type { TideCurve } from '#lib/tides.js';
 	import { SargassumLayer } from '#lib/sargassumLayer.svelte.js';
 	import { islandSentence, MARTINIQUE_BOX, sargassumText } from '#lib/sargassum.js';
-	import SargassumPanel from '#lib/components/SargassumPanel.svelte';
 	import { IgnLayers } from '#lib/ignLayers.svelte.js';
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
@@ -69,14 +78,9 @@
 	import { WindFieldLayer } from '#lib/windFieldLayer.svelte.js';
 	import { windTime } from '#lib/wind.js';
 	import { SeaFamily } from '#lib/sea/seaFamily.svelte.js';
-	import SeaPanel from '#lib/sea/SeaPanel.svelte';
 	import { SkyFamily } from '#lib/families/skyFamily.svelte.js';
-	import SkyPanel from '#lib/families/SkyPanel.svelte';
 	import { TravelFamily } from '#lib/families/travelFamily.svelte.js';
-	import TravelCard from '#lib/families/TravelCard.svelte';
-	import TravelPanel from '#lib/families/TravelPanel.svelte';
 	import { RouteFamily } from '#lib/families/routeFamily.svelte.js';
-	import RoutePanel from '#lib/families/RoutePanel.svelte';
 	import { seaText } from '#lib/sea/text.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
 	import LevelPill from '#lib/components/LevelPill.svelte';
@@ -602,6 +606,14 @@
 	const TideSection = $derived(lazy.tideSection.current);
 	const WarningBody = $derived(lazy.warningBody.current);
 	const HerePanel = $derived(lazy.herePanel.current);
+	const HomeLayersPopover = $derived(lazy.layers.current);
+	const HomeInstallModal = $derived(lazy.install.current);
+	const SkyPanel = $derived(lazy.skyPanel.current);
+	const TravelPanel = $derived(lazy.travelPanel.current);
+	const TravelCard = $derived(lazy.travelCard.current);
+	const RoutePanel = $derived(lazy.routePanel.current);
+	const SeaPanel = $derived(lazy.seaPanel.current);
+	const SargassumPanel = $derived(lazy.sargassumPanel.current);
 	/** The list of alerts reached by the pointer or the keyboard: the code of what an alert of it opens comes now. */
 	function preloadDetails() {
 		for (const code of [lazy.warningBody, lazy.hazardFacts, lazy.forecastDetails]) void code.load();
@@ -733,6 +745,7 @@
 		selection = null;
 		townPicked = null;
 		void sky.load();
+		void lazy.skyPanel.load();
 		if (!skyPlace && herePlace) {
 			skyPlace = herePlace;
 			skyName = hereName ?? hereTown;
@@ -764,6 +777,9 @@
 		selection = null;
 		townPicked = null;
 		void trips.load();
+		// The card of a country comes with the panel: the next touch on the map opens it.
+		void lazy.travelPanel.load();
+		void lazy.travelCard.load();
 		mapView?.show([-130, -50, 150, 70], 2);
 		showDrawerTop();
 	}
@@ -786,6 +802,7 @@
 			return;
 		}
 		routeOn = true;
+		void lazy.routePanel.load();
 		hereOn = false;
 		leaveSea();
 		leaveSky();
@@ -971,6 +988,7 @@
 		selection = null;
 		townPicked = null;
 		void sea.load();
+		void lazy.seaPanel.load();
 		seaToShow = true;
 		showSea();
 		showDrawerTop();
@@ -988,6 +1006,57 @@
 		seaOn = false;
 		if (!beachesOn) sea.chosen = null;
 	}
+	// The sargassum of the island, in the sea's panel: its code comes with the layer, as its data does.
+	$effect(() => {
+		if (seaOn && sargassum.on) void lazy.sargassumPanel.load();
+	});
+	// The intent: the pointer over, or the focus on, the button that opens a panel.
+	function warmPanel(e: Event) {
+		const at = e.target instanceof Element ? e.target : null;
+		if (at?.closest('[data-testid="layers-toggle"]')) void lazy.layers.load();
+		else if (at?.closest('[data-testid="install-pwa-btn"]')) void lazy.install.load();
+		else if (at?.closest('[data-testid="quick-route"]')) void lazy.routePanel.load();
+		else if (at?.closest('[data-testid="quick-sky"]')) void lazy.skyPanel.load();
+	}
+	// A panel that closes while the focus is in it gives the focus back to the button that opened it, rather than to the page
+	// (its content leaves with it): the button that had the focus as it opened, or else the first of its buttons still shown
+	// (the menu that held it may have closed). Read before the page drops the panel ($effect.pre).
+	function focusBackOnClose(isOpen: () => boolean, inside: string, openers: string) {
+		let was = false;
+		let opener: HTMLElement | null = null;
+		$effect.pre(() => {
+			const open = isOpen();
+			if (open && !was)
+				opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+			if (was && !open && document.activeElement?.closest(inside)) {
+				const from = opener;
+				void tick().then(() => {
+					const shown = (el: Element | null): el is HTMLElement =>
+						el instanceof HTMLElement && el.getClientRects().length > 0 && !el.closest(inside);
+					const to = shown(from)
+						? from
+						: [...document.querySelectorAll(openers)].find((el): el is HTMLElement => shown(el));
+					to?.focus();
+				});
+			}
+			was = open;
+		});
+	}
+	focusBackOnClose(
+		() => shell.layersOpen && !shell.pureMap,
+		'#home-layers, .layers-wait',
+		'[data-testid="layers-toggle"]'
+	);
+	focusBackOnClose(
+		() => shell.installOpen,
+		'.install-modal, .install-wait',
+		'[data-testid="more-menu-toggle"]'
+	);
+	focusBackOnClose(
+		() => routeOn,
+		'[data-panel="route"]',
+		'[data-testid="quick-route"], [data-testid="layers-toggle"]'
+	);
 	async function openSpot(id: string) {
 		sea.chosen = id;
 		townPicked = null;
@@ -1985,7 +2054,11 @@
 			{/if}
 
 			{#if travelOn && trips.picked}
-				<TravelCard {lang} {trips} onclose={() => (trips.picked = null)} />
+				{#if TravelCard}
+					<TravelCard {lang} {trips} onclose={() => (trips.picked = null)} />
+				{:else}
+					<div class="card-wait town-wait"><LazyNote code={lazy.travelCard} {lang} /></div>
+				{/if}
 			{/if}
 
 			{#if spotsOn && sea.chosenSpot}
@@ -2075,7 +2148,14 @@
 	</div>
 
 	<div class="ui-overlay">
-		<div class="home-top-bar" bind:clientHeight={topBarHeight}>
+		<!-- The pointer and the focus only ask for the code of a panel here (warmPanel); the buttons are the controls. -->
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div
+			class="home-top-bar"
+			bind:clientHeight={topBarHeight}
+			onpointerover={warmPanel}
+			onfocusin={warmPanel}
+		>
 			{#if !shell.pureMap}
 				<HomeTopSearchPill
 					{lang}
@@ -2106,50 +2186,56 @@
 			/>
 		</div>
 
-		<HomeLayersPopover
-			{lang}
-			open={shell.layersOpen}
-			pureMap={shell.pureMap}
-			{dark}
-			modes={drawerModes}
-			onpickmode={pickMode}
-			{towns}
-			{radar}
-			{observedRain}
-			{rainField}
-			{clouds}
-			{flow}
-			{wind}
-			momentIsNow={moment.isNow}
-			{zoom}
-			bind:beachesOn
-			onsetbeaches={setBeaches}
-			{beachesRuled}
-			seaStatus={sea.status}
-			bind:beachFlagsOn
-			onsetbeachflags={setBeachFlags}
-			{beachFlagsStatus}
-			bind:skiOn
-			onsetski={setSkiAreas}
-			{skiStatus}
-			{categories}
-			{hidden}
-			{categoryCount}
-			{levels}
-			{levelCounts}
-			worldLoaded={Boolean(world)}
-			bind:showFires
-			{fireOff}
-			{fireFirst}
-			fireLoading={fireShown.some((f) => f.status === 'loading')}
-			fireError={fireShown.some((f) => f.status === 'error')}
-			fireTruncated={fireShown.some((f) => f.value?.truncated)}
-			fireCellDeg={fireLevelNow.cellDeg}
-			{ign}
-			views={VIEWS}
-			onview={(box) => mapView?.show(box, 6)}
-			onclose={() => shell.closeLayers()}
-		/>
+		{#if shell.layersOpen && !shell.pureMap}
+			{#if HomeLayersPopover}
+				<HomeLayersPopover
+					{lang}
+					open={shell.layersOpen}
+					pureMap={shell.pureMap}
+					{dark}
+					modes={drawerModes}
+					onpickmode={pickMode}
+					{towns}
+					{radar}
+					{observedRain}
+					{rainField}
+					{clouds}
+					{flow}
+					{wind}
+					momentIsNow={moment.isNow}
+					{zoom}
+					bind:beachesOn
+					onsetbeaches={setBeaches}
+					{beachesRuled}
+					seaStatus={sea.status}
+					bind:beachFlagsOn
+					onsetbeachflags={setBeachFlags}
+					{beachFlagsStatus}
+					bind:skiOn
+					onsetski={setSkiAreas}
+					{skiStatus}
+					{categories}
+					{hidden}
+					{categoryCount}
+					{levels}
+					{levelCounts}
+					worldLoaded={Boolean(world)}
+					bind:showFires
+					{fireOff}
+					{fireFirst}
+					fireLoading={fireShown.some((f) => f.status === 'loading')}
+					fireError={fireShown.some((f) => f.status === 'error')}
+					fireTruncated={fireShown.some((f) => f.value?.truncated)}
+					fireCellDeg={fireLevelNow.cellDeg}
+					{ign}
+					views={VIEWS}
+					onview={(box) => mapView?.show(box, 6)}
+					onclose={() => shell.closeLayers()}
+				/>
+			{:else}
+				<div class="card-wait layers-wait"><LazyNote code={lazy.layers} {lang} /></div>
+			{/if}
+		{/if}
 
 		{#if !shell.pureMap}
 			{#snippet drawerSelection()}
@@ -2266,67 +2352,87 @@
 					</section>
 				{:else if skyOn}
 					<section class="block">
-						<SkyPanel {lang} {sky} place={skyPlace} name={skyName} />
+						{#if SkyPanel}
+							<SkyPanel {lang} {sky} place={skyPlace} name={skyName} />
+						{:else}
+							<LazyNote code={lazy.skyPanel} {lang} />
+						{/if}
 					</section>
 				{:else if travelOn}
 					<section class="block">
-						<TravelPanel {lang} {trips} />
+						{#if TravelPanel}
+							<TravelPanel {lang} {trips} />
+						{:else}
+							<LazyNote code={lazy.travelPanel} {lang} />
+						{/if}
 					</section>
 				{:else if routeOn}
-					<section class="block">
-						<RoutePanel
-							{lang}
-							{route}
-							accounts={data.accounts}
-							{signedIn}
-							here={herePlace}
-							now={moment.now}
-							timelineT={moment.t}
-							onensurehere={ensureHerePosition}
-							onshowtime={showRouteAtTime}
-							onfit={() => route.routeFrame && mapView?.show(route.routeFrame, 12)}
-							onclose={leaveRoute}
-						/>
+					<section class="block" data-panel="route">
+						{#if RoutePanel}
+							<RoutePanel
+								{lang}
+								{route}
+								accounts={data.accounts}
+								{signedIn}
+								here={herePlace}
+								now={moment.now}
+								timelineT={moment.t}
+								onensurehere={ensureHerePosition}
+								onshowtime={showRouteAtTime}
+								onfit={() => route.routeFrame && mapView?.show(route.routeFrame, 12)}
+								onclose={leaveRoute}
+							/>
+						{:else}
+							<LazyNote code={lazy.routePanel} {lang} />
+						{/if}
 					</section>
 				{:else if seaOn}
 					<section class="block">
-						<SeaPanel {lang} {sea} place={seaPlace}>
-							{#snippet layers()}
-								<LayerRow
-									name={tr('frame.tides')}
-									source={tr('frame.tidesSub')}
-									testid="tide-toggle"
-									bind:checked={tides.on}
-								/>
-								{#if tides.on}
-									<p class="muted small">{tides.tooFar ? tr('tide.zoomIn') : tr('tide.legend')}</p>
-									{#if tides.failed}<p class="muted small">{tr('tide.layerFailed')}</p>{/if}
-									<p class="muted small">{tr('tide.limits')}</p>
-								{/if}
-								<LayerRow
-									name={sargassumText(lang, 'layer')}
-									source={sargassumText(lang, 'layerSub')}
-									testid="sargassum-toggle"
-									bind:checked={sargassum.on}
-								/>
-								{#if sargassum.on}
-									{#if sargassum.value}
-										<div class="sargassum-island" data-testid="sargassum-island">
-											<p class="sentence">{islandSentence(lang, sargassum.value, 'island')}</p>
-											<SargassumPanel {lang} value={sargassum.value} communes={sargassum.communes} />
-											<p class="muted small">
-												{sargassumText(lang, 'islandMarkers')}
-												{sargassumText(lang, 'elsewhere')}
-											</p>
-										</div>
-									{:else if sargassum.failed}
-										<p class="muted small">{sargassumText(lang, 'unavailable')}</p>
-									{:else}
-										<p class="muted small">{sargassumText(lang, 'loading')}</p>
+						{#if SeaPanel}
+							<SeaPanel {lang} {sea} place={seaPlace}>
+								{#snippet layers()}
+									<LayerRow
+										name={tr('frame.tides')}
+										source={tr('frame.tidesSub')}
+										testid="tide-toggle"
+										bind:checked={tides.on}
+									/>
+									{#if tides.on}
+										<p class="muted small">{tides.tooFar ? tr('tide.zoomIn') : tr('tide.legend')}</p>
+										{#if tides.failed}<p class="muted small">{tr('tide.layerFailed')}</p>{/if}
+										<p class="muted small">{tr('tide.limits')}</p>
 									{/if}
-								{/if}
-							{/snippet}
-						</SeaPanel>
+									<LayerRow
+										name={sargassumText(lang, 'layer')}
+										source={sargassumText(lang, 'layerSub')}
+										testid="sargassum-toggle"
+										bind:checked={sargassum.on}
+									/>
+									{#if sargassum.on}
+										{#if sargassum.value}
+											<div class="sargassum-island" data-testid="sargassum-island">
+												<p class="sentence">{islandSentence(lang, sargassum.value, 'island')}</p>
+												{#if SargassumPanel}
+													<SargassumPanel {lang} value={sargassum.value} communes={sargassum.communes} />
+												{:else}
+													<LazyNote code={lazy.sargassumPanel} {lang} />
+												{/if}
+												<p class="muted small">
+													{sargassumText(lang, 'islandMarkers')}
+													{sargassumText(lang, 'elsewhere')}
+												</p>
+											</div>
+										{:else if sargassum.failed}
+											<p class="muted small">{sargassumText(lang, 'unavailable')}</p>
+										{:else}
+											<p class="muted small">{sargassumText(lang, 'loading')}</p>
+										{/if}
+									{/if}
+								{/snippet}
+							</SeaPanel>
+						{:else}
+							<LazyNote code={lazy.seaPanel} {lang} />
+						{/if}
 					</section>
 				{:else if hereOn}
 					<section class="block">
@@ -2492,13 +2598,19 @@
 			/>
 		{/if}
 
-		<HomeInstallModal
-			{lang}
-			open={shell.installOpen}
-			canPrompt={Boolean(deferredInstallPrompt)}
-			onpromptinstall={promptInstall}
-			onclose={() => shell.closeInstall()}
-		/>
+		{#if shell.installOpen}
+			{#if HomeInstallModal}
+				<HomeInstallModal
+					{lang}
+					open={shell.installOpen}
+					canPrompt={Boolean(deferredInstallPrompt)}
+					onpromptinstall={promptInstall}
+					onclose={() => shell.closeInstall()}
+				/>
+			{:else}
+				<div class="card-wait install-wait"><LazyNote code={lazy.install} {lang} /></div>
+			{/if}
+		{/if}
 	</div>
 </div>
 
@@ -2627,6 +2739,26 @@
 		bottom: 0;
 		border-radius: 18px 18px 0 0;
 		padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+	}
+	/* Where the layers will be: at the top right, as their panel. */
+	.layers-wait {
+		position: absolute;
+		z-index: 36;
+		top: max(62px, calc(env(safe-area-inset-top, 10px) + 52px));
+		right: 12px;
+	}
+	@media (max-width: 639px) {
+		.layers-wait {
+			top: max(110px, calc(env(safe-area-inset-top, 10px) + 100px));
+		}
+	}
+	/* Where the install sheet will be: in the middle of the screen. */
+	.install-wait {
+		position: fixed;
+		z-index: 40;
+		left: 50%;
+		top: 50%;
+		transform: translate(-50%, -50%);
 	}
 	.wind-wait {
 		position: absolute;

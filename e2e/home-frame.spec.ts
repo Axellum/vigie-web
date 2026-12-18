@@ -572,6 +572,88 @@ test('Lot 1 acceptance: independent panel collapse, pure-map Zen snapshot/restor
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
+test('the layers, the route and the install sheet open from the keyboard and give the focus back to a button as they close', async ({
+	page
+}) => {
+	const errors = collectErrors(page);
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+
+	// The layers: Escape from inside the panel, then its close button, each give the focus back to the button of the layers.
+	const layersToggle = page.getByTestId('layers-toggle');
+	const layers = page.locator('#home-layers');
+	await layersToggle.focus();
+	await page.keyboard.press('Enter');
+	await expect(layers).toBeVisible();
+	await layers.locator('.close-btn').focus();
+	await page.keyboard.press('Escape');
+	await expect(layers).toHaveCount(0);
+	await expect(layersToggle).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(layers).toBeVisible();
+	await layers.locator('.close-btn').focus();
+	await page.keyboard.press('Enter');
+	await expect(layers).toHaveCount(0);
+	await expect(layersToggle).toBeFocused();
+
+	// The route: from its button in the dock on a computer, closed from its panel, the focus back on that button. On a phone the
+	// dock is hidden: from its button among the modes of the layers, gone once the layers close, the focus goes to the layers'.
+	const dockRoute = page.getByTestId('quick-route');
+	const route = page.getByTestId('route-panel');
+	let opener = dockRoute;
+	if (await dockRoute.isVisible()) {
+		await dockRoute.focus();
+		await page.keyboard.press('Enter');
+	} else {
+		opener = layersToggle;
+		await layersToggle.focus();
+		await page.keyboard.press('Enter');
+		await layers
+			.getByRole('group', { name: /^Modes$/ })
+			.getByRole('button', { name: 'Trajet' })
+			.focus();
+		await page.keyboard.press('Enter');
+		await layers.locator('.close-btn').focus();
+		await page.keyboard.press('Escape');
+		await expect(layers).toHaveCount(0);
+	}
+	await expect(route).toBeVisible();
+	await route.getByRole('button', { name: 'Fermer', exact: true }).focus();
+	await page.keyboard.press('Enter');
+	await expect(route).toHaveCount(0);
+	await expect(opener).toBeFocused();
+
+	// The install sheet takes the focus as it opens (its button was in the menu, gone with it), and gives it to the menu's button.
+	const more = page.getByTestId('more-menu-toggle');
+	const sheet = page.getByTestId('install-pwa-modal');
+	await more.focus();
+	await page.keyboard.press('Enter');
+	await page.getByTestId('install-pwa-btn').focus();
+	await page.keyboard.press('Enter');
+	await expect(sheet).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(sheet).toHaveCount(0);
+	await expect(more).toBeFocused();
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
+test('a layer kept on from a past visit turns on again with the page, the panel of the layers still closed', async ({
+	page
+}) => {
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await page.getByTestId('layers-toggle').click();
+	await page.locator('#home-layers').getByTestId('beaches-toggle').check();
+	await page.locator('#home-layers .close-btn').click();
+	await page.reload();
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	// The button of the sea in the dock (hidden on a phone) says the layer is on; the panel of the layers was not opened.
+	await expect(page.getByTestId('quick-beaches')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('#home-layers')).toHaveCount(0);
+	await page.getByTestId('layers-toggle').click();
+	await expect(page.locator('#home-layers').getByTestId('beaches-toggle')).toBeChecked();
+});
+
 test('manifest.webmanifest exposes PWA standalone and window-controls-overlay display_override', async ({
 	request
 }) => {

@@ -16,6 +16,12 @@
 	} = $props();
 
 	const tr = $derived(translator(lang));
+	// A modal dialog takes the focus as it opens (the button that opened it was in a menu, gone with it): the keyboard is then
+	// in the sheet, and Escape gives the focus back to the menu's button (src/routes/+page.svelte).
+	let dialog = $state<HTMLDivElement>();
+	$effect(() => {
+		if (open) dialog?.focus();
+	});
 </script>
 
 {#if open}
@@ -28,6 +34,7 @@
 			aria-modal="true"
 			aria-labelledby="home-install-title"
 			tabindex="-1"
+			bind:this={dialog}
 			onclick={(e) => e.stopPropagation()}
 		>
 			<header class="modal-head">
