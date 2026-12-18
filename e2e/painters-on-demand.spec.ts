@@ -94,15 +94,18 @@ const rainLayers = (page: Page) =>
 	);
 
 /**
- * Holds the scripts the page asks from now on (the painter of a layer just turned on) until `release` is called; `asked` settles
- * once one is asked.
+ * Holds the next script the page asks (the painter of a layer just turned on: the map, asking it too, waits for the same file)
+ * until `release` is called; `asked` settles once it is asked. The scripts after it come as usual.
  */
-async function holdNextScripts(page: Page) {
+async function holdNextScript(page: Page) {
 	let release!: () => void;
 	const gate = new Promise<void>((r) => (release = r));
 	let onAsked!: () => void;
 	const asked = new Promise<void>((r) => (onAsked = r));
+	let first = true;
 	await page.route('**/_app/immutable/**/*.js', async (route: Route) => {
+		if (!first) return route.continue();
+		first = false;
 		onAsked();
 		await gate;
 		await route.continue();
@@ -146,7 +149,7 @@ test('the wind turned off while the code of its trails loads draws nothing, and 
 	const errors = collectErrors(page);
 	await open(page, WIND_NOW);
 	await openLayers(page, 'Vent');
-	const held = await holdNextScripts(page);
+	const held = await holdNextScript(page);
 	// The layer asks the code as it turns on; the map asks it too once the first grid is made from its image.
 	const image = page.waitForResponse((r) => new URL(r.url()).pathname.startsWith('/data/wind-field/'));
 	await windToggle(page).check();
@@ -168,7 +171,7 @@ test('the rain turned off while its painter loads draws nothing, and draws once 
 	const errors = collectErrors(page);
 	await open(page, RAIN_NOW);
 	await openLayers(page, 'Pluie');
-	const held = await holdNextScripts(page);
+	const held = await holdNextScript(page);
 	// The layer asks the painter as it turns on; the map asks it too once the list gives the first stack.
 	const list = page.waitForResponse((r) => new URL(r.url()).pathname === '/data/rain-field');
 	await rainToggle(page).check();
@@ -191,7 +194,7 @@ test('the theme changed while the painter of the rain loads: the rain is drawn, 
 	await open(page, RAIN_NOW);
 	const light = await styleKey(page);
 	await openLayers(page, 'Pluie');
-	const held = await holdNextScripts(page);
+	const held = await holdNextScript(page);
 	await rainToggle(page).check();
 	await held.asked;
 	// The map takes the dark style while the painter loads: a new style has none of the rain's layers until it draws them.
@@ -215,12 +218,30 @@ test('the theme changed while the code of the trails loads: the trails are drawn
 	await open(page, WIND_NOW);
 	const light = await styleKey(page);
 	await openLayers(page, 'Vent');
-	const held = await holdNextScripts(page);
+	const held = await holdNextScript(page);
 	await windToggle(page).check();
 	await held.asked;
 	await page.emulateMedia({ colorScheme: 'dark' });
 	await expect.poll(() => styleKey(page), { timeout: 15_000 }).not.toBe(light);
 	held.release();
 	await expect.poll(() => inked(page), { timeout: 15_000 }).toBeGreaterThan(300);
+	expect(errors).toEqual([]);
+});
+
+test('the map taken away while the code of the trails loads: no error', async ({ page }) => {
+	const errors = collectErrors(page);
+	await open(page, WIND_NOW);
+	await openLayers(page, 'Vent');
+	const held = await holdNextScript(page);
+	const image = page.waitForResponse((r) => new URL(r.url()).pathname.startsWith('/data/wind-field/'));
+	await windToggle(page).check();
+	await held.asked;
+	await image;
+	await page.waitForTimeout(500);
+	// Another page of the site, by its link: the home map is taken away while the code of the trails is held.
+	await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href="/near"]')!.click());
+	await page.waitForURL('**/near');
+	held.release();
+	await page.waitForTimeout(1000);
 	expect(errors).toEqual([]);
 });
