@@ -2,11 +2,16 @@
 	// VigiEau French drought restrictions for a place (`GET /v1/point.drought` + `GET /v1/drought`).
 	// Renders FR + EN restriction levels, affected water types (`AEP`, `SUP`, `SOU`), ambiguous zone/water-type note,
 	// prefectural decree PDFs and usages. Omitted cleanly outside covered FR/DROM zones (`outside_coverage`).
+	// When VigiEau answers for some water types and not for others, each is told: those without restriction, and those
+	// it could not read, with the warning that nothing shown for them means nothing.
 	import {
+		droughtAvailabilityOf,
 		droughtLevelLabel,
 		droughtSeverityTone,
 		droughtText,
+		droughtWaterBreakdown,
 		waterTypeLabel,
+		waterTypeList,
 		type DroughtResponse,
 		type DroughtStatus,
 		type DroughtWaterType
@@ -33,11 +38,13 @@
 	const zones = $derived(detail?.zones ?? []);
 	const summaryZones = $derived(status?.zones ?? []);
 	const ambiguousTypes = $derived(detail?.ambiguousWaterTypes ?? []);
+	const availability = $derived(droughtAvailabilityOf(detail, status));
 	const unavailableTypes = $derived(
-		Object.entries(detail?.availability ?? status?.availability ?? {})
+		Object.entries(availability)
 			.filter(([, a]) => a.status === 'unavailable')
 			.map(([wt]) => wt as DroughtWaterType)
 	);
+	const byType = $derived(droughtWaterBreakdown(availability));
 	const formatTypes = (types: readonly DroughtWaterType[]) =>
 		types.map((wt) => waterTypeLabel(lang, wt)).join(', ');
 </script>
@@ -75,11 +82,22 @@
 			</p>
 		{:else if effectiveStatus === 'confirmed_none'}
 			<p class="muted small">{droughtText(lang, 'noneInForce')}</p>
-		{:else if effectiveStatus === 'unavailable'}
+		{:else if effectiveStatus === 'unavailable' && !byType.partial}
 			<p class="note small">{droughtText(lang, 'unavailableNote')}</p>
 		{/if}
 
-		{#if unavailableTypes.length && effectiveStatus !== 'unavailable'}
+		{#if byType.partial}
+			{#if byType.none.length}
+				<p class="muted small" data-testid="drought-none-for">
+					{droughtText(lang, 'noneForTypes', { types: waterTypeList(lang, byType.none, 'panel') })}
+				</p>
+			{/if}
+			<p class="note small" data-testid="drought-unavailable-for">
+				{droughtText(lang, byType.unavailable.length > 1 ? 'unavailableForTypes' : 'unavailableForType', {
+					types: waterTypeList(lang, byType.unavailable, 'panel')
+				})}
+			</p>
+		{:else if unavailableTypes.length && effectiveStatus !== 'unavailable'}
 			<p class="muted small">
 				{droughtText(lang, 'partialUnavailable', { types: formatTypes(unavailableTypes) })}
 			</p>

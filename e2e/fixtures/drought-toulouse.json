@@ -1,0 +1,41 @@
+{
+  "version": "1.1",
+  "server_utc": 1797604200,
+  "query": { "lat": 43.6, "lon": 1.44 },
+  "status": "unavailable",
+  "note": null,
+  "ambiguous_water_types": [],
+  "max_level": null,
+  "restrictions_in_force": null,
+  "department": null,
+  "zones": [],
+  "availability": {
+    "AEP": {
+      "status": "confirmed_none",
+      "as_of": "2026-12-18T13:45:28Z",
+      "source_revision": null,
+      "official_url": null,
+      "freshness": null,
+      "pending_since": null
+    },
+    "SUP": {
+      "status": "confirmed_none",
+      "as_of": "2026-12-18T13:45:28Z",
+      "source_revision": null,
+      "official_url": null,
+      "freshness": null,
+      "pending_since": null
+    },
+    "SOU": {
+      "status": "unavailable",
+      "as_of": "2026-08-20T09:43:35Z",
+      "source_revision": null,
+      "official_url": null,
+      "freshness": null,
+      "pending_since": null
+    }
+  },
+  "as_of": "2026-12-18T13:45:28Z",
+  "stale": false,
+  "attribution": "Source: VigiEau, Ministère de la Transition écologique (https://vigieau.gouv.fr). Licence Ouverte 2.0"
+}

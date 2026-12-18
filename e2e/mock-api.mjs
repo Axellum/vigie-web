@@ -15,6 +15,8 @@ const {
 	recorded = {}
 } = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf-8'));
 const read = (file) => JSON.parse(readFileSync(join(dir, file), 'utf-8'));
+// Toulouse, where VigiEau answered for some water types and not for groundwater (drought-toulouse.json).
+const nearToulouse = (lat, lon) => Math.abs(lat - 43.6) < 0.3 && Math.abs(lon - 1.44) < 0.3;
 
 // The cells of the weather grid of the towns that the base map names at the views of the tests (fixtures/towns-now-cells.json, the
 // first the most important), then the eight around each (a town a node off the recorded one is held too). The snapshot of the
@@ -857,7 +859,9 @@ const answer = (req, res) => {
 		const lon = Number(url.searchParams.get('lon'));
 		const inFr = lat >= 41 && lat <= 51.5 && lon >= -5.5 && lon <= 10;
 		res.writeHead(200, { 'content-type': 'application/json' });
-		if (inFr && index['/v1/drought?fr']) {
+		if (nearToulouse(lat, lon)) {
+			res.end(readFileSync(join(dir, index['/v1/drought?toulouse'])));
+		} else if (inFr && index['/v1/drought?fr']) {
 			res.end(readFileSync(join(dir, index['/v1/drought?fr'])));
 		} else {
 			res.end(
@@ -974,6 +978,21 @@ const answer = (req, res) => {
 				bulletin_url: 'https://example.invalid/bulletin',
 				stale: b.stale,
 				attribution: b.attribution
+			};
+		}
+		// Around Toulouse the point carries the summary of VigiEau's answer there: no restriction for drinking and surface water,
+		// groundwater unknown (drought-toulouse.json); elsewhere none, as in the recorded point.
+		if (nearToulouse(lat, lon)) {
+			const d = read(index['/v1/drought?toulouse']);
+			body.drought = {
+				status: d.status,
+				max_level: d.max_level,
+				restrictions_in_force: d.restrictions_in_force,
+				department: d.department,
+				zones: [],
+				availability: d.availability,
+				as_of: d.as_of,
+				attribution: d.attribution
 			};
 		}
 		// Compact mode (or far-south test coordinates) omits hourly series, mirroring the API's honest null behavior.

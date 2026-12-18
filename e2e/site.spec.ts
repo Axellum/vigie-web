@@ -1467,6 +1467,54 @@ test('VigiEau drought restrictions show in France with Etalab credit and stay hi
 	await expect(page.getByText('Reinforced alert', { exact: true }).first()).toBeVisible();
 });
 
+test('where VigiEau answers for some water types only, the place tells them one by one, never as free of restrictions', async ({
+	page
+}) => {
+	// Toulouse (e2e/fixtures/drought-toulouse.json): drinking and surface water without restriction, groundwater unknown.
+	const errors = collectErrors(page);
+	// The home map: the line comes from the summary the weather carries.
+	await page.goto('/?lang=fr#43.6,1.44,50');
+	await expect(page.getByTestId('drought-summary')).toHaveText(
+		'Sécheresse (VigiEau) : aucune restriction pour eau potable, eaux superficielles ; indisponible pour eaux souterraines',
+		{ timeout: 15_000 }
+	);
+	// Near me: the same line, and the panel tells each type, the warning kept on the one VigiEau could not read.
+	await page.goto('/near?lang=fr#43.6,1.44,50');
+	const summary = page.getByTestId('drought-summary');
+	await expect(summary).toHaveText(
+		'Sécheresse (VigiEau) : aucune restriction pour eau potable, eaux superficielles ; indisponible pour eaux souterraines',
+		{ timeout: 15_000 }
+	);
+	const card = page.locator('section.near-card').filter({ has: summary });
+	await card.locator(':scope > details').evaluate((d: HTMLDetailsElement) => (d.open = true));
+	await expect(card.getByTestId('drought-none-for')).toHaveText(
+		'Aucune restriction en cours pour : eau potable, eaux superficielles (rivières, plans d’eau).'
+	);
+	await expect(card.getByTestId('drought-unavailable-for')).toHaveText(
+		'Indisponible pour : eaux souterraines (nappes). Pour ce type d’eau, l’absence affichée ne garantit pas l’absence de restriction.'
+	);
+	await expect(card.getByText(/La disponibilité VigiEau est incomplète/)).toHaveCount(0);
+	await expect(
+		card.getByText('Aucune zone de restriction sécheresse active signalée par VigiEau ici.')
+	).toHaveCount(0);
+
+	await page.goto('/near?lang=en#43.6,1.44,50');
+	const summaryEn = page.getByTestId('drought-summary');
+	await expect(summaryEn).toHaveText(
+		'Drought (VigiEau): no restriction for drinking water, surface water; unavailable for groundwater',
+		{ timeout: 15_000 }
+	);
+	const cardEn = page.locator('section.near-card').filter({ has: summaryEn });
+	await cardEn.locator(':scope > details').evaluate((d: HTMLDetailsElement) => (d.open = true));
+	await expect(cardEn.getByTestId('drought-none-for')).toHaveText(
+		'No restriction in force for: drinking water, surface water (rivers, lakes).'
+	);
+	await expect(cardEn.getByTestId('drought-unavailable-for')).toHaveText(
+		'Unavailable for: groundwater (aquifers). For this water type, no restriction shown does not guarantee none applies.'
+	);
+	expect(errors).toEqual([]);
+});
+
 test('an active wildfire alert renders near_places fire items and NASA FIRMS disclaimer', async ({
 	page
 }) => {
