@@ -5,7 +5,7 @@ import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from './i18n';
 import { townOf } from './sea/town';
 import type { TownReading } from './townWeather';
-import { TOWNS_IN_VIEW } from './townWeather';
+import { rainShown, TOWNS_IN_VIEW } from './townWeather';
 import { boardPalette, tempColour, type BoardPalette } from './widget/board';
 import { fmt, iconSvg } from './widget/boardArt';
 
@@ -42,7 +42,7 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
 export function pillWidth(r: TownReading | null, name: string): number {
 	let w = 54; // the icon, the temperature and the padding
 	if (r?.tempMin != null) w += 20;
-	if (r && r.rainMm >= 0.2) w += 32;
+	if (r && rainShown(r)) w += 32;
 	if (r?.wind != null) w += 30;
 	return Math.max(w, Math.min(126, name.length * 5.6 + 6));
 }
@@ -244,10 +244,9 @@ export function pillHtml(pill: TownPill, P: BoardPalette, lang: Lang): string {
 	const r = pill.reading;
 	if (!r) return '';
 	const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-	const rain =
-		r.rainMm >= 0.2
-			? `<span class="rn" style="color:${P.rain}">${DROP}${fmt(lang, r.rainMm, r.rainMm < 10 ? 1 : 0)}</span>`
-			: '';
+	const rain = rainShown(r)
+		? `<span class="rn" style="color:${P.rain}">${DROP}${fmt(lang, r.rainMm, r.rainMm < 10 ? 1 : 0)}</span>`
+		: '';
 	const wind =
 		r.wind != null
 			? `<span class="wd" style="color:${P.wind}">${ARROW(r.windDeg)}${Math.round(r.wind)}</span>`

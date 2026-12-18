@@ -3,12 +3,13 @@ import { SNAPSHOT_REFRESH_MS, TownLayer } from './townLayer.svelte';
 import type { TownInView } from './townMarkers';
 import {
 	cellKey,
+	rainShown,
 	TOWNS_PER_PAGE_REQUEST,
 	TOWNS_PER_REQUEST,
 	type TownsAnswer,
 	type TownWeather
 } from './townWeather';
-import { TOWNS_NOW_FIELDS, type TownsNowAnswer } from './townsNow';
+import { TOWNS_NOW_FIELDS, TOWNS_NOW_MAX_AGE_S, type TownsNowAnswer } from './townsNow';
 
 /** `count` towns on distinct cells of the weather grid (0.05 degree), the first the most important. */
 const townsOn = (count: number): TownInView[] =>
@@ -227,7 +228,9 @@ describe('the pills at "now", drawn from the snapshot of the towns', () => {
 		layer.sync();
 		await flush();
 		expect(layer.pills![0].reading?.rainMm).toBe(1.4);
-		expect(layer.pills![1].reading?.rainMm).toBe(0);
+		// Unknown, not zero: no drop is drawn, and no figure of rain is made up.
+		expect(layer.pills![1].reading?.rainMm).toBeNull();
+		expect(rainShown(layer.pills![1].reading!)).toBe(false);
 		expect(towns(asked)).toEqual([]);
 	});
 
@@ -303,6 +306,117 @@ describe('the pills at "now", drawn from the snapshot of the towns', () => {
 		await flush();
 		expect(layer.pills![0].reading?.temp).toBe(12);
 		expect(towns(asked)).toHaveLength(1);
+	});
+
+	it.each([
+		[
+			'says it is not usable any more',
+			() => new Response(JSON.stringify({ usable: false, reason: 'stale' }))
+		],
+		[
+			'cannot be reached',
+			(): Response => {
+				throw new TypeError('network');
+			}
+		]
+	])(
+		'stops drawing the pills of an old snapshot past its age, and reads the towns in full, when the site then %s',
+		async (_name, then) => {
+			const list = townsOn(4);
+			holds(list);
+			const layer = layerOn(list);
+			layer.sync();
+			await flush();
+			expect(layer.pills!.every((p) => p.reading?.temp === 12)).toBe(true);
+			expect(towns(asked)).toEqual([]);
+			snapshot = then;
+			// The page stays open past the age of the rows, the snapshot asked again (and failing) every 5 minutes.
+			const t0 = Date.now();
+			while (Date.now() - t0 <= TOWNS_NOW_MAX_AGE_S * 1000 + SNAPSHOT_REFRESH_MS) {
+				vi.setSystemTime(Date.now() + SNAPSHOT_REFRESH_MS);
+				layer.sync();
+				await flush();
+			}
+			expect(layer.pills!.some((p) => p.reading?.temp === 12)).toBe(false);
+			expect(new Set(towns(asked).flatMap(cellsOf))).toEqual(new Set(list.map((t) => `${t.lat},${t.lon}`)));
+			expect(layer.pills!.every((p) => p.reading?.temp === 20)).toBe(true);
+		}
+	);
+
+	it('draws no pill from a snapshot past its age, even when the towns cannot be read in full either', async () => {
+		const list = townsOn(3);
+		holds(list);
+		const layer = layerOn(list);
+		layer.sync();
+		await flush();
+		expect(layer.pills!.every((p) => p.reading?.temp === 12)).toBe(true);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				asked.push(url);
+				if (url.startsWith('/data/towns-now.json')) throw new TypeError('network');
+				return new Response('down', { status: 502 });
+			})
+		);
+		vi.setSystemTime(Date.now() + TOWNS_NOW_MAX_AGE_S * 1000 + 60_000);
+		layer.sync();
+		await flush();
+		expect(layer.pills!.every((p) => p.reading === null)).toBe(true);
+		expect(towns(asked).flatMap(cellsOf)).toHaveLength(3);
+	});
+
+	it('drops the snapshot at once when the site says it is not usable any more, and reads the towns in full', async () => {
+		const list = townsOn(3);
+		holds(list);
+		const layer = layerOn(list);
+		layer.sync();
+		await flush();
+		snapshot = () => new Response(JSON.stringify({ usable: false, reason: 'stale' }));
+		vi.setSystemTime(Date.now() + SNAPSHOT_REFRESH_MS);
+		layer.sync();
+		await flush();
+		expect(towns(asked).flatMap(cellsOf)).toEqual(list.map((t) => `${t.lat},${t.lon}`));
+		expect(layer.pills!.every((p) => p.reading?.temp === 20)).toBe(true);
+	});
+
+	it('reads a cell again for the short card after a failure (a minute on) or once its reading is old (a quarter of an hour on)', async () => {
+		const list = townsOn(1);
+		holds(list);
+		const layer = layerOn(list);
+		layer.sync();
+		await flush();
+		const normal = globalThis.fetch;
+		let down = true;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				if (down && url.startsWith('/data/towns.json')) {
+					asked.push(url);
+					return new Response('down', { status: 502 });
+				}
+				return normal(url);
+			})
+		);
+		layer.ensure(list[0]);
+		await flush();
+		expect(towns(asked)).toHaveLength(1);
+		expect(layer.weatherOf(list[0])).toBeNull();
+		layer.ensure(list[0]); // the pointer comes back at once: not asked again
+		await flush();
+		expect(towns(asked)).toHaveLength(1);
+		down = false;
+		vi.setSystemTime(Date.now() + 60_000); // RETRY_MS
+		layer.ensure(list[0]);
+		await flush();
+		expect(towns(asked)).toHaveLength(2);
+		expect(layer.weatherOf(list[0])?.current?.tempC).toBe(20);
+		layer.ensure(list[0]);
+		await flush();
+		expect(towns(asked)).toHaveLength(2);
+		vi.setSystemTime(Date.now() + 900_000); // REFRESH_MS
+		layer.ensure(list[0]);
+		await flush();
+		expect(towns(asked)).toHaveLength(3);
 	});
 
 	it('reads a cell once for the short card, however many times the pointer comes back', async () => {
