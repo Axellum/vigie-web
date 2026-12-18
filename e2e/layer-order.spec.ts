@@ -170,6 +170,42 @@ test('the dark theme builds the map again with the same order', async ({ page })
 	await expectOrder(page, 1);
 });
 
+test('a pointer over the map while the dark theme builds it again breaks nothing', async ({ page }) => {
+	// The map has no style while another one loads: a pointer over it then threw "Cannot read properties of undefined (reading
+	// 'layers')" in the search for the town under it.
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	await open(page);
+	// The dark style is held until the pointer has moved over the map, so that the map is without a style meanwhile.
+	let release!: () => void;
+	const held = new Promise<void>((ok) => (release = ok));
+	let asked = false;
+	await page.route('**/data/basemap/dark.json', async (route) => {
+		asked = true;
+		await held;
+		await route.continue();
+	});
+	const canvas = page.locator('.mapwrap canvas');
+	const box = (await canvas.boundingBox())!;
+	const x = box.x + box.width / 2;
+	const y = box.y + box.height / 3;
+	// The point is on the map itself, not under a panel.
+	expect(await canvas.evaluate((el, [px, py]) => document.elementFromPoint(px, py) === el, [x, y])).toBe(
+		true
+	);
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await expect.poll(() => asked).toBe(true);
+	const loaded = () =>
+		page.evaluate(() =>
+			(window as unknown as { vigieMap: { isStyleLoaded(): boolean } }).vigieMap.isStyleLoaded()
+		);
+	expect(await loaded()).toBe(false);
+	for (let i = 0; i < 5; i++) await page.mouse.move(x + i * 8, y + i * 6);
+	release();
+	await expect.poll(loaded).toBe(true);
+	expect(errors).toEqual([]);
+});
+
 test('the forecast wind over the warnings, the measured wind on top', async ({ page }) => {
 	// The forecast wind recorded is of 22/11 at 00:00 UTC: its trails are drawn only when the ruler of time is on its hour.
 	await page.clock.install({ time: new Date('2026-11-22T00:05:00Z') });
