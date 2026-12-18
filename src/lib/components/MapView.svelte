@@ -35,7 +35,7 @@
 	import type { Hazard } from '#lib/types.js';
 	import type { RadarOnMap } from '#lib/radar.js';
 	import type { RainFieldOnMap } from '#lib/rainField.js';
-	import { RainFieldPainter, type PaintedRain } from '#lib/rainFieldPainter.js';
+	import type { PaintedRain, RainFieldPainter } from '#lib/rainFieldPainter.js';
 	import type { ObservedRainOnMap } from '#lib/observedRain.js';
 	import {
 		DETAILS_PREFIX,
@@ -68,7 +68,7 @@
 	} from '#lib/wind.js';
 	import type { FieldGrid } from '#lib/windField.js';
 	import type { CloudFieldLayer } from '#lib/cloudFieldLayer.svelte.js';
-	import { WindFlow, type FlowColors } from '#lib/windFlow.js';
+	import type { FlowColors, WindFlow } from '#lib/windFlow.js';
 	import { byKey, featureChanges } from '#lib/zoneFeatures.js';
 
 	interface Props {
@@ -220,6 +220,8 @@
 	let ml: typeof import('maplibre-gl') | null = null;
 	let failed = $state(false);
 	let ready = $state(false);
+	// The map is taken away: code loaded after that (the painters of the rain and the wind) is not used.
+	let gone = false;
 	// The base map has drawn its first tiles: until then, the map says it is loading (on a slow phone connection,
 	// its first tiles take a few seconds).
 	let drawn = $state(false);
@@ -723,7 +725,10 @@
 	const radarTilesOf = new Map<string, string>();
 	// The forecast rain: canvas layers (`rain-field-<level>-<n>`), a coarser level in pieces around a finer one ($lib/rainFieldPainter).
 	const rainLevels = new Set<string>();
-	const rainPainter = new RainFieldPainter(drawRain, () => onrainmissing?.());
+	// The painter's code is loaded with the first stack or the first images to warm, not with the page: most visits draw no rain
+	// (the layer asks it as it turns on, $lib/rainFieldLayer, so that it loads while the images do).
+	let rainPainter: RainFieldPainter | null = null;
+	let rainPainterLoading = false;
 	let rainAgain = false;
 	let observedRainKey: string | null = null;
 	let overlayAdded = false;
@@ -884,8 +889,30 @@
 		observedRainKey = nextKey;
 	}
 
+	/**
+	 * Loads the painter of the forecast rain, once, then hands it what the map has now: the images to warm and the stack (which
+	 * may have changed, or gone, while it loaded). A load that fails (no network, or a page older than the site, whose file is
+	 * gone) is tried again at the next stack.
+	 */
+	function loadRainPainter() {
+		if (rainPainter || rainPainterLoading) return;
+		rainPainterLoading = true;
+		import('#lib/rainFieldPainter.js').then(
+			(m) => {
+				if (gone) return;
+				rainPainter = new m.RainFieldPainter(drawRain, () => onrainmissing?.());
+				rainPainter.warm(rainWarm);
+				syncRainField();
+			},
+			() => {
+				rainPainterLoading = false;
+			}
+		);
+	}
+
 	function syncRainField() {
-		if (!map || !overlayAdded) return;
+		// Without its painter, no rain was drawn: the painter, once loaded, draws the stack of then.
+		if (!map || !overlayAdded || !rainPainter) return;
 		rainPainter.want(rainField ?? [], rainAgain);
 		rainAgain = false;
 	}
@@ -1628,12 +1655,35 @@
 	}
 
 	// The forecast wind: a canvas of its own over the map's (`WindFlow`), made when there is a wind to draw and taken away after.
+	// Its code, with the WebGL painter of the trails, is loaded with the first grid, not with the page (the layer asks it as it
+	// turns on, $lib/windFieldLayer, so that it loads while the grids do).
 	let flowEngine: WindFlow | null = null;
+	let Flow: typeof WindFlow | null = null;
+	let flowLoading = false;
 	const flowColors = (): FlowColors => ({
 		quiet: css('--flow'),
 		strong: css('--wind-4'),
 		stronger: css('--wind-5')
 	});
+
+	/**
+	 * Loads the code of the trails, once, then draws the grids the map has now (none if the wind was turned off while it loaded),
+	 * in the colours of the theme of then. A load that fails is tried again at the next grids.
+	 */
+	function loadFlow() {
+		if (Flow || flowLoading) return;
+		flowLoading = true;
+		import('#lib/windFlow.js').then(
+			(m) => {
+				if (gone) return;
+				Flow = m.WindFlow;
+				if (ready) syncFlow();
+			},
+			() => {
+				flowLoading = false;
+			}
+		);
+	}
 
 	function syncFlow() {
 		if (!map) return;
@@ -1642,7 +1692,8 @@
 			flowEngine = null;
 			return;
 		}
-		flowEngine ??= new WindFlow(map, flowColors(), matchMedia('(prefers-reduced-motion: reduce)').matches);
+		if (!Flow) return;
+		flowEngine ??= new Flow(map, flowColors(), matchMedia('(prefers-reduced-motion: reduce)').matches);
 		flowEngine.setGrids(flow);
 	}
 
@@ -1955,8 +2006,10 @@
 	});
 
 	onDestroy(() => {
+		gone = true;
 		clouds?.detach();
-		rainPainter.destroy();
+		rainPainter?.destroy();
+		rainPainter = null;
 		observer?.disconnect();
 		resizeObserver?.disconnect();
 		resizeObserver = null;
@@ -2014,7 +2067,11 @@
 		void rainField;
 		if (ready) syncRainField();
 	});
-	$effect(() => rainPainter.warm(rainWarm));
+	// The painter's code is asked as soon as there is rain to draw or images to warm, while the map may still be loading.
+	$effect(() => {
+		if (rainField?.length || rainWarm.length) loadRainPainter();
+	});
+	$effect(() => rainPainter?.warm(rainWarm));
 	$effect(() => {
 		void observedRain;
 		if (ready) syncObservedRain();
@@ -2043,6 +2100,10 @@
 	$effect(() => {
 		void flow;
 		if (ready) syncFlow();
+	});
+	// The code of the trails is asked with the first grid, while the map may still be loading.
+	$effect(() => {
+		if (flow?.length) loadFlow();
 	});
 	$effect(() => {
 		void spots;

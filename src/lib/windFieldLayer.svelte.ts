@@ -62,6 +62,16 @@ async function readPixels(blob: Blob, level: FieldLevel): Promise<Uint8ClampedAr
 	}
 }
 
+/**
+ * Asks the code of the trails ($lib/windFlow) as soon as the wind is on: it loads while the grids do, and the map, which imports
+ * it with the first grid, has it at once. A visit that never turns the wind on never loads it.
+ */
+function warmTrails() {
+	import('./windFlow').catch(() => {
+		// the map asks it again with the first grid
+	});
+}
+
 export class WindFieldLayer {
 	#on = $state(false);
 	#view = $state<Box | null>(null);
@@ -80,6 +90,7 @@ export class WindFieldLayer {
 	}
 	set on(value: boolean) {
 		this.#on = value;
+		if (value) warmTrails();
 		try {
 			localStorage.setItem(WIND_FIELD_KEY, JSON.stringify({ on: value }));
 		} catch {
@@ -139,6 +150,7 @@ export class WindFieldLayer {
 		} catch {
 			// a storage that refuses: off
 		}
+		if (this.#on) warmTrails();
 	}
 
 	move(view: Box | null, zoom: number) {
