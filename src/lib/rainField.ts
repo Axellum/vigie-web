@@ -215,6 +215,25 @@ export function imageCoordinates(
 }
 
 /**
+ * The image of `level` for the lead `leadHours`: the one of exactly that lead, else the nearest one when it is within half of the
+ * level's own step (its images' spacing). A level of 3-hourly images thus still draws, at the quarter of an hour the nowcast
+ * asks for, the image of the step it is in, instead of leaving a bare map around the finer one; a level whose nearest image is
+ * further than half its step has nothing for that instant.
+ */
+export function frameNear(level: RainFieldLevel, leadHours: number): RainFieldFrame | null {
+	let step = Infinity;
+	for (let i = 1; i < level.frames.length; i++)
+		step = Math.min(step, Math.abs(level.frames[i].leadHours - level.frames[i - 1].leadHours));
+	const within = Number.isFinite(step) && step > 0 ? step / 2 : 0;
+	let best: RainFieldFrame | null = null;
+	for (const f of level.frames) {
+		const d = Math.abs(f.leadHours - leadHours);
+		if (d <= within + 1e-9 && (best === null || d < Math.abs(best.leadHours - leadHours))) best = f;
+	}
+	return best;
+}
+
+/**
  * Picks the single finest level covering the current map view at `zoom` that offers `leadHours`,
  * falling back to coarser levels (up to `world`) so we never double-blend two different models.
  */
@@ -236,7 +255,7 @@ export function pickRainOverlay(
 			: null;
 
 	const match = (l: RainFieldLevel) => {
-		const frame = l.frames.find((f) => f.leadHours === leadHours);
+		const frame = frameNear(l, leadHours);
 		if (!frame) return null;
 		if (l.id === 'world') return frame;
 		if (zoom < l.minZoom || !view || !center) return null;
@@ -283,7 +302,7 @@ export function pickRainStack(
 	if (!field || field.status !== 'ok') return [];
 	const stack: RainFieldOnMap[] = [];
 	for (const level of [...field.levels].sort((a, b) => FINEST_FIRST[a.id] - FINEST_FIRST[b.id])) {
-		const frame = level.frames.find((f) => f.leadHours === leadHours);
+		const frame = frameNear(level, leadHours);
 		if (!frame) continue;
 		if (level.id !== 'world' && (zoom < level.minZoom || !view || !boxesOverlap(view, level.bounds)))
 			continue;

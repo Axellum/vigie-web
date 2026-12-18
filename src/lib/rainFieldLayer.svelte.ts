@@ -5,6 +5,7 @@ import { boxesOverlap, type Box } from './geo';
 import type { FrameOptions } from './mapMoment.svelte';
 import {
 	availableLeadHours,
+	frameNear,
 	pickRainOverlay,
 	pickRainStack,
 	type RainField,
@@ -176,7 +177,10 @@ export class RainFieldLayer {
 		if (!this.#on || this.none || this.field?.status !== 'ok') return [];
 		return this.field.levels
 			.filter((l) => l.id === 'world' || l.id === 'europe')
-			.flatMap((l) => l.frames.filter((f) => f.leadHours === this.leadHours).map((f) => f.url));
+			.flatMap((l) => {
+				const frame = frameNear(l, this.leadHours);
+				return frame ? [frame.url] : [];
+			});
 	});
 
 	onMap(credit: string): RainFieldOnMap[] | null {
