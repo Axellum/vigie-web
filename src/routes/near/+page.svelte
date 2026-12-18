@@ -1,9 +1,15 @@
 <script module lang="ts">
+	import { browser } from '$app/env';
+	import { nearWithPlace } from '#lib/earlyPlace.js';
 	import { LazyComponent } from '#lib/lazy.svelte.js';
 
 	// The cards of a place: their code comes once a place is chosen (or read from the address), with the place's data, not with
 	// the page ($lib/lazy.svelte).
 	const lazyPlaceCard = new LazyComponent(() => import('#lib/components/PlaceCard.svelte'));
+	// Opened with a place in its address, the page asks for them as its code runs, before it starts (the app's start has
+	// already asked for the file, src/hooks.client.ts): the cards are then drawn with the page, not after the map's engine
+	// has run (about 60 ms later on a fast connection, 2026-12-18).
+	if (browser && nearWithPlace(location.pathname, location.hash)) void lazyPlaceCard.load();
 </script>
 
 <script lang="ts">
