@@ -8,6 +8,7 @@ import {
 	radarFromApi,
 	radarNowcastFromApi,
 	radarNowcastTiles,
+	radarNowcastWanted,
 	radarOtherAreas,
 	radarTiles,
 	radarTime,
@@ -69,17 +70,18 @@ describe('radar', () => {
 			expect(radarAreaFrom(bad)).toBeNull();
 	});
 
-	it('shows the card on France, or on an overseas area the view is centred on, close enough for the tiles', () => {
-		expect(radarAreaOf([-6, 41, 10, 51.5], 5, 3)).toBe('france');
+	it('shows the card on Europe (France included), or on an overseas area the view is centred on, close enough for the tiles', () => {
+		expect(radarAreaOf([-6, 41, 10, 51.5], 5, 3)).toBe('europe');
 		expect(radarAreaOf([-170, -58, 190, 75], 1.4, 3)).toBeNull();
 		expect(radarAreaOf([-6, 41, 10, 51.5], 2, 3)).toBeNull();
 		expect(radarAreaOf([100, -10, 120, 10], 6, 3)).toBeNull();
 		expect(radarAreaOf(null, 6, 3)).toBeNull();
 		// Martinique and Guadeloupe, La Reunion, Noumea.
-		// An area the API has no image of is left out: the mosaic of Europe under France's takes the centre of France.
+		// An area the API has no image of is left out: France's own mosaic takes the centre of France when Europe's is the one missing
+		// (the API's ADR 0088), and Europe's when France's is.
+		expect(radarAreaOf([-6, 41, 10, 51.5], 5, 3, ['europe'])).toBe('france');
 		expect(radarAreaOf([-6, 41, 10, 51.5], 5, 3, ['france'])).toBe('europe');
-		expect(radarAreaOf([-6, 41, 10, 51.5], 5, 3, ['antilles'])).toBe('france');
-		expect(radarOtherAreas([-6, 41, 10, 51.5], 5, 3, 'europe', ['france'])).toEqual([]);
+		expect(radarOtherAreas([-6, 41, 10, 51.5], 5, 3, 'france', ['europe'])).toEqual([]);
 		expect(radarAreaOf([-62.5, 14, -60.5, 16.5], 7, 3)).toBe('antilles');
 		expect(radarAreaOf([55, -21.5, 56, -20.8], 9, 3)).toBe('reunion');
 		expect(radarAreaOf([166, -23, 167, -22], 9, 3)).toBe('new-caledonia');
@@ -99,9 +101,9 @@ describe('radar', () => {
 		expect(radarAreaOf([-4.2, 40.1, -3.2, 40.7], 9, 3)).toBe('europe');
 		expect(radarAreaOf([15.9, 47.9, 16.9, 48.5], 9, 3)).toBe('europe');
 		expect(radarAreaOf([12, 41.6, 13, 42.2], 9, 3)).toBe('europe');
-		// A view of Spain that shows a corner of France is Europe's; a view of France that shows Spain is Météo-France's.
+		// A view of Spain that shows a corner of France, and a view of France that shows Spain: the same mosaic.
 		expect(radarAreaOf([-10, 35, 4, 44], 6, 3)).toBe('europe');
-		expect(radarAreaOf([-6, 41, 10, 51.5], 5, 3)).toBe('france');
+		expect(radarAreaOf([-6, 41, 10, 51.5], 5, 3)).toBe('europe');
 		// The "Europe" shortcut of the map, centred on Germany.
 		expect(radarAreaOf([-25, 34, 45, 71], 3.5, 3)).toBe('europe');
 		// Montreal, New York, and the "United States" shortcut.
@@ -112,6 +114,29 @@ describe('radar', () => {
 		expect(radarAreaOf([139.4, 35.5, 140, 35.9], 9, 3)).toBeNull();
 		expect(radarAreaOf([150.9, -34.1, 151.5, -33.7], 9, 3)).toBeNull();
 		expect(radarAreaOf([-58.7, -34.8, -58.2, -34.4], 9, 3)).toBeNull();
+	});
+
+	it('draws the same picture of a place whatever the centre of the view, on both sides of 9.8° E (the video of 18/12 over Italy)', () => {
+		// The east edge of the box of France: the choice used to swap France's mosaic for Europe's there, at every zoom, and left Italy
+		// without a radar while the centre stayed west of it.
+		for (const zoom of [4, 5, 6, 7]) {
+			const half = 90 / 2 ** zoom;
+			for (const lon of [6, 9.5, 9.7, 9.9, 10.5, 13]) {
+				const view: [number, number, number, number] = [lon - half, 45 - half / 2, lon + half, 45 + half / 2];
+				expect(radarAreaOf(view, zoom, 3), `${lon} z${zoom}`).toBe('europe');
+				expect(radarOtherAreas(view, zoom, 3, 'europe'), `${lon} z${zoom}`).toEqual([]);
+			}
+		}
+	});
+
+	it('has the PIAF forecast frames only on Europe or France with the centre of the view in France', () => {
+		expect(radarNowcastWanted([-6, 41, 10, 51.5], 'europe')).toBe(true);
+		expect(radarNowcastWanted([-6, 41, 10, 51.5], 'france')).toBe(true);
+		expect(radarNowcastWanted([-4.2, 40.1, -3.2, 40.7], 'europe')).toBe(false); // Madrid
+		expect(radarNowcastWanted([12, 41.6, 13, 42.2], 'europe')).toBe(false); // Rome
+		expect(radarNowcastWanted([-62.5, 14, -60.5, 16.5], 'antilles')).toBe(false);
+		expect(radarNowcastWanted(null, 'europe')).toBe(false);
+		expect(radarNowcastWanted([-6, 41, 10, 51.5], null)).toBe(false);
 	});
 
 	it('draws every mosaic a wide view reaches, not only the one the centre is in', () => {

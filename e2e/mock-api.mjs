@@ -76,13 +76,13 @@ const radarOverseas = {
 	'new-caledonia': [159.7, -27.27, 171.58, -16.2]
 };
 // The radars of other services (the API's ADR 0068), not recorded either (not deployed yet): the same list, with their source, box,
-// step and credit as the API gives them.
+// step and credit as the API gives them (Europe's credits Météo-France too since its ADR 0088: the mosaic joins both).
 const radarWorld = {
 	europe: {
 		bounds: [-39.54, 31.74, 57.82, 73.93],
 		interval_minutes: 5,
 		attribution:
-			"Source: EUMETNET OPERA, composite radar européen (https://eumetnet.github.io/openradardata-documentation/, CC BY 4.0), read through MeteoGate's Open Radar Data API and drawn as tiles by a vigie-meteo gateway"
+			"Source: EUMETNET OPERA, composite radar européen (https://eumetnet.github.io/openradardata-documentation/, CC BY 4.0), read through MeteoGate's Open Radar Data API and drawn as tiles by a vigie-meteo gateway; Source: Météo-France, mosaïque radar lame d'eau (Licence Ouverte 2.0)"
 	},
 	'north-america': {
 		bounds: [-170.33, 16.91, -49.99, 67.2],

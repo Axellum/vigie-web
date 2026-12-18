@@ -64,7 +64,7 @@ describe('RadarLayer', () => {
 		expect(layer.onMap('credit')?.frames[0].tiles).toBe('/data/radar/antilles/1794995100/{z}/{x}/{y}.png');
 	});
 
-	it('appends PIAF nowcast frames on France while defaulting to the latest observed frame', async () => {
+	it("appends PIAF nowcast frames on France (Europe's mosaic) while defaulting to the latest observed frame", async () => {
 		const asked = stubFetch(true);
 		const layer = new RadarLayer();
 		layer.move(MARTINIQUE, 7);
@@ -72,25 +72,46 @@ describe('RadarLayer', () => {
 		await vi.waitFor(() => expect(layer.data?.attribution).toContain('antilles'));
 
 		layer.move(FRANCE, 5);
-		expect(layer.area).toBe('france');
+		expect(layer.area).toBe('europe');
 		expect(layer.data).toBeNull();
 		expect(layer.onMap('credit')).toBeNull();
 		layer.sync();
-		await vi.waitFor(() => expect(layer.data?.attribution).toContain('france'));
+		await vi.waitFor(() => expect(layer.data?.attribution).toContain('europe'));
 		expect(layer.hasNowcast).toBe(true);
 		expect(layer.timeline).toHaveLength(4);
 		// Default frame stays the newest observed frame (index 1), not the +10 min forecast.
 		expect(layer.index).toBe(1);
 		expect(layer.activeFrame?.kind).toBe('observed');
-		expect(layer.onMap('credit')?.frames[0].tiles).toBe('/data/radar/france/1794995100/{z}/{x}/{y}.png');
+		expect(layer.onMap('credit')?.frames[0].tiles).toBe('/data/radar/europe/1794995100/{z}/{x}/{y}.png');
 		expect(layer.onMap('credit')?.frames[2].tiles).toBe(
 			'/data/radar/france/nowcast/tiles/1794995700/{z}/{x}/{y}.png?run=1794995400'
 		);
 		expect(asked).toEqual([
 			'/data/radar.json?area=antilles',
-			'/data/radar.json?area=france',
+			'/data/radar.json?area=europe',
 			'/data/radar/france/nowcast'
 		]);
+	});
+
+	it('adds or drops the PIAF frames when the centre of the view crosses the border of France, the images staying', async () => {
+		const asked = stubFetch(true);
+		const layer = new RadarLayer();
+		layer.move(FRANCE, 5);
+		layer.sync();
+		await vi.waitFor(() => expect(layer.hasNowcast).toBe(true));
+		expect(asked).toEqual(['/data/radar.json?area=europe', '/data/radar/france/nowcast']);
+		// Rome: the same mosaic, no forecast frames, and the list of images is not asked again.
+		layer.move([12, 41.6, 13, 42.2], 9);
+		expect(layer.area).toBe('europe');
+		layer.sync();
+		await vi.waitFor(() => expect(layer.hasNowcast).toBe(false));
+		expect(layer.data).not.toBeNull();
+		expect(asked).toEqual(['/data/radar.json?area=europe', '/data/radar/france/nowcast']);
+		// Back in France: the forecast frames come again, the images still not asked again.
+		layer.move(FRANCE, 5);
+		layer.sync();
+		await vi.waitFor(() => expect(layer.hasNowcast).toBe(true));
+		expect(asked.filter((a) => a.startsWith('/data/radar.json'))).toHaveLength(1);
 	});
 
 	it('follows the ruler of time of the map off "now", and gives the card back its player on "now"', async () => {
@@ -151,46 +172,46 @@ describe('RadarLayer', () => {
 		expect(layer.onMap('credit')).toBeNull();
 	});
 
-	it('leaves out an area the API has no image for, and lets Europe take its place until France has images again', async () => {
+	it("leaves out an area the API has no image for, and lets France's own mosaic take its place until Europe has images again", async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		try {
-			let franceBack = false;
+			let europeBack = false;
 			const asked: string[] = [];
 			vi.stubGlobal('fetch', async (address: string) => {
 				asked.push(address);
 				if (address === '/data/radar/france/nowcast') return new Response('none', { status: 404 });
 				const area = new URL(address, 'http://site').searchParams.get('area') ?? '';
-				if (area === 'france' && !franceBack) return new Response('none', { status: 404 });
+				if (area === 'europe' && !europeBack) return new Response('none', { status: 404 });
 				return new Response(JSON.stringify(list(area)), { status: 200 });
 			});
 			const layer = new RadarLayer();
 			layer.move(FRANCE, 7);
-			expect(layer.area).toBe('france');
+			expect(layer.area).toBe('europe');
 			layer.sync();
-			// France has none: the view of France gets Europe's mosaic, and no other one beside it.
-			await vi.waitFor(() => expect(layer.area).toBe('europe'));
+			// Europe has none: the view of France gets France's own mosaic, and no other one beside it.
+			await vi.waitFor(() => expect(layer.area).toBe('france'));
 			await vi.waitFor(() => expect(layer.status).toBe('ok'));
-			expect(layer.data?.attribution).toBe('Source: Météo-France (europe)');
+			expect(layer.data?.attribution).toBe('Source: Météo-France (france)');
 			expect(layer.otherAreas).toEqual([]);
-			expect(asked).toContain('/data/radar.json?area=europe');
+			expect(asked).toContain('/data/radar.json?area=france');
 			// Not asked again at once, however often the page syncs.
 			const before = asked.length;
 			layer.sync();
 			layer.sync();
 			expect(asked).toHaveLength(before);
-			// After five minutes France is asked off to the side; still none: Europe's stays, and nothing flickers.
+			// After five minutes Europe is asked off to the side; still none: France's stays, and nothing flickers.
 			vi.setSystemTime(Date.now() + 301_000);
 			layer.sync();
 			await vi.waitFor(() =>
-				expect(asked.filter((a) => a === '/data/radar.json?area=france')).toHaveLength(2)
+				expect(asked.filter((a) => a === '/data/radar.json?area=europe')).toHaveLength(2)
 			);
-			expect(layer.area).toBe('europe');
-			// France has images again: the next probe brings it back.
-			franceBack = true;
+			expect(layer.area).toBe('france');
+			// Europe has images again: the next probe brings it back.
+			europeBack = true;
 			vi.setSystemTime(Date.now() + 301_000);
 			layer.sync();
-			await vi.waitFor(() => expect(layer.area).toBe('france'));
-			await vi.waitFor(() => expect(layer.data?.attribution).toBe('Source: Météo-France (france)'));
+			await vi.waitFor(() => expect(layer.area).toBe('europe'));
+			await vi.waitFor(() => expect(layer.data?.attribution).toBe('Source: Météo-France (europe)'));
 		} finally {
 			vi.useRealTimers();
 		}
@@ -202,7 +223,7 @@ describe('RadarLayer', () => {
 		layer.move(FRANCE, 7);
 		layer.sync();
 		await vi.waitFor(() => expect(layer.status).toBe('failed'));
-		expect(layer.area).toBe('france');
+		expect(layer.area).toBe('europe');
 	});
 
 	it('draws the other mosaic beside the card of the one the centre is in, and follows the ruler of time', async () => {
