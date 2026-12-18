@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WARNINGS_BATCH_MS, WARNINGS_REFRESH_MS, WarningsFeed, warningsUrl } from './warningsFeed';
+import { WARNINGS_REFRESH_MS, WarningsFeed, warningsUrl } from './warningsFeed';
+
+// A frame of a screen at 60 Hz: what a request may be held back by, at the most, to leave with the others.
+const FRAME_MS = 16;
 
 const data = (cc: string, attribution = `Source ${cc}`) => ({
 	cc,
@@ -48,13 +51,21 @@ describe('the feed of warnings', () => {
 	});
 	afterEach(() => vi.useRealTimers());
 
-	const settle = () => vi.advanceTimersByTimeAsync(WARNINGS_BATCH_MS);
+	// What the page would wait for a read to leave and come back: one frame, with the default feed.
+	const settle = () => vi.advanceTimersByTimeAsync(FRAME_MS);
 
-	it('sends the countries asked for at about the same time in one request, sorted', async () => {
+	it('sends a lone read within a frame, with the default feed, not after a wait', async () => {
+		const fr = feed.read('FR', WARNINGS_REFRESH_MS);
+		expect(asked).toEqual([]);
+		await vi.advanceTimersByTimeAsync(FRAME_MS);
+		expect(asked).toEqual(['/data/warnings.json?cc=FR']);
+		expect((await fr)?.data.cc).toBe('FR');
+	});
+
+	it('sends the countries asked for in the same instant in one request, sorted', async () => {
+		// The map and the places read their countries one after the other in the same turn of the page.
 		const fr = feed.read('FR', WARNINGS_REFRESH_MS);
 		const be = feed.read('BE', WARNINGS_REFRESH_MS);
-		await vi.advanceTimersByTimeAsync(WARNINGS_BATCH_MS - 1);
-		// Still waiting for the others: a move of the map starts its countries one after the other.
 		const ch = feed.read('CH', WARNINGS_REFRESH_MS);
 		expect(asked).toEqual([]);
 		await settle();
@@ -64,9 +75,29 @@ describe('the feed of warnings', () => {
 		expect((await ch)?.data.cc).toBe('CH');
 	});
 
+	it('sends the forty countries of a view of Europe in one request', async () => {
+		const codes = Array.from({ length: 40 }, (_, i) =>
+			String.fromCharCode(65 + (i % 26), 65 + Math.floor(i / 26))
+		);
+		const reads = codes.map((cc) => feed.read(cc, WARNINGS_REFRESH_MS));
+		await settle();
+		expect(asked).toHaveLength(1);
+		expect(asked[0]).toBe(warningsUrl(codes));
+		expect((await Promise.all(reads)).every((r) => r !== null)).toBe(true);
+	});
+
+	it('does not hold a country back for another that may be asked for later', async () => {
+		const fr = feed.read('FR', WARNINGS_REFRESH_MS);
+		await settle();
+		const ch = feed.read('CH', WARNINGS_REFRESH_MS);
+		await settle();
+		expect(asked).toEqual(['/data/warnings.json?cc=FR', '/data/warnings.json?cc=CH']);
+		await Promise.all([fr, ch]);
+	});
+
 	it('reads a country asked for by two askers once, and dates it by when it came', async () => {
 		const first = feed.read('FR', WARNINGS_REFRESH_MS);
-		await vi.advanceTimersByTimeAsync(WARNINGS_BATCH_MS + 10);
+		await vi.advanceTimersByTimeAsync(FRAME_MS + 10);
 		// The second asker comes while the request is in flight, or just after it.
 		const second = feed.read('FR', WARNINGS_REFRESH_MS);
 		expect(await first).toBe(await second);
