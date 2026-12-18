@@ -1,0 +1,1 @@
+- The request for the official warnings no longer waits 80 ms to leave: the countries asked for in the same instant still leave in one request, but a lone one, or the first, goes at once. On "near me" it was starting about 95 ms after the weather of the place (80 to 149 ms over ten visits on the recorded answers).

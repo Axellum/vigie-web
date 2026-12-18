@@ -1,7 +1,8 @@
-// How the browser reads the official warnings of the countries it needs: one request for all the countries asked for at about
-// the same time (`/data/warnings.json?cc=…`, src/routes/data/warnings.json), instead of one request per country. The home map
+// How the browser reads the official warnings of the countries it needs: one request for all the countries asked for in the same
+// instant (`/data/warnings.json?cc=…`, src/routes/data/warnings.json), instead of one request per country. The home map
 // (every country in view) and the state of a place (the countries around it) read through the same feed, so a country asked
-// for by both is read once.
+// for by both is read once. The request leaves as soon as the turn of the page that asked is over (a microtask): the countries
+// of a view are asked for one after the other in the same turn, so they leave together, and a lone one is not held back.
 //
 // Nothing here makes a warning look fresher than it is: a reading carries the time the browser received it (its own clock),
 // is shared only while it is younger than what the asker accepts, never when the server said it came from an old copy, and a
@@ -10,9 +11,6 @@ import type { WarningsData } from './types';
 
 /** How long a reading may stand in for a new request: the time the site keeps a country's warnings (`TTL_S.warnings`) as the map's. */
 export const WARNINGS_REFRESH_MS = 120_000;
-
-/** How long requests for countries wait to leave together (a move of the map starts them one after the other). */
-export const WARNINGS_BATCH_MS = 80;
 
 /** One country's warnings as read, with when the browser read them. */
 export interface WarningsReading {
@@ -37,29 +35,26 @@ interface Batch {
 export class WarningsFeed {
 	readonly #fetch: (input: string) => Promise<Response>;
 	readonly #now: () => number;
-	readonly #batchMs: number;
 	/** The last good reading of each country. */
 	readonly #kept = new Map<string, WarningsReading>();
 	/** The countries asked for and not yet read, whoever asked. */
 	readonly #pending = new Map<string, Promise<WarningsReading | null>>();
 	/** The countries waiting to leave in the next request, and who waits for them. */
 	#queue = new Map<string, (reading: WarningsReading | null) => void>();
-	#timer: ReturnType<typeof setTimeout> | null = null;
+	#scheduled = false;
 
 	constructor(
 		fetcher: (input: string) => Promise<Response> = (input) => globalThis.fetch(input),
-		now: () => number = Date.now,
-		batchMs = WARNINGS_BATCH_MS
+		now: () => number = Date.now
 	) {
 		this.#fetch = fetcher;
 		this.#now = now;
-		this.#batchMs = batchMs;
 	}
 
 	/**
 	 * The warnings of a country, read at most `maxAgeMs` ago by this browser: the reading kept when it is that recent, the one in
-	 * flight when there is one, else a request that leaves with the other countries asked for within a few milliseconds. Null
-	 * when the country could not be read or has no source: the caller keeps what it had.
+	 * flight when there is one, else a request that leaves, as soon as this turn of the page is over, with the other countries
+	 * asked for in it. Null when the country could not be read or has no source: the caller keeps what it had.
 	 */
 	read(cc: string, maxAgeMs: number): Promise<WarningsReading | null> {
 		const kept = this.#kept.get(cc);
@@ -72,14 +67,17 @@ export class WarningsFeed {
 		if (pending) return pending;
 		const promise = new Promise<WarningsReading | null>((resolve) => this.#queue.set(cc, resolve));
 		this.#pending.set(cc, promise);
-		this.#timer ??= setTimeout(() => this.#flush(), this.#batchMs);
+		if (!this.#scheduled) {
+			this.#scheduled = true;
+			queueMicrotask(() => this.#flush());
+		}
 		return promise;
 	}
 
 	async #flush() {
 		const queue = this.#queue;
 		this.#queue = new Map();
-		this.#timer = null;
+		this.#scheduled = false;
 		const codes = [...queue.keys()];
 		let batch: Batch | null = null;
 		try {
