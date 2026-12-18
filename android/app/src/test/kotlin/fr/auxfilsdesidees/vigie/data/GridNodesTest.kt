@@ -74,8 +74,12 @@ class GridNodesTest {
   }
 
   @Test
-  fun `the cell of a town of the map is the API's node, as asked and as held`() {
+  fun `the cell of a town of the map is asked at the API's node`() {
     assertNone("TownWeather.cellOf, query", { it.n005 }) { lat, lon -> fromKey(TownWeather.cellOf(lat, lon).query) }
+  }
+
+  @Test
+  fun `the cell of a town of the map holds the API's node`() {
     assertNone("TownWeather.cellOf, lat and lon", { it.n005 }) { lat, lon -> TownWeather.cellOf(lat, lon).let { Node(it.lat, it.lon) } }
   }
 
