@@ -139,7 +139,7 @@ test('Play goes through the images, and a whole animation asks for a few hundred
 }) => {
 	const asked: string[] = [];
 	page.on('request', (r) => {
-		if (/\/data\/radar\/france\/(?:\d+|nowcast\/tiles\/\d+)\/.*\.png(?:\?run=\d+)?$/.test(r.url()))
+		if (/\/data\/radar\/(?:europe\/\d+|france\/nowcast\/tiles\/\d+)\/.*\.png(?:\?run=\d+)?$/.test(r.url()))
 			asked.push(r.url());
 	});
 	await open(page);
@@ -168,7 +168,7 @@ test('Play goes through the images, and a whole animation asks for a few hundred
 	const epochsCount = () =>
 		new Set(
 			asked.map((u) => {
-				const m = /\/(?:france|tiles)\/(\d+)\//.exec(u);
+				const m = /\/(?:europe|tiles)\/(\d+)\//.exec(u);
 				return m?.[1] ?? '';
 			})
 		).size;
@@ -205,19 +205,22 @@ test('outside France the card shows the radar of Europe (OPERA) or of North Amer
 		if (tile) tiles.add(tile[1]);
 	});
 	const errors = collectErrors(page);
-	// Madrid: Europe's radar, its credit and not Météo-France's, and no PIAF forecast after the observed images.
+	// Madrid: Europe's radar (one mosaic, Météo-France's rain joined to OPERA's: both credited), and no PIAF forecast after the observed
+	// images.
 	await openPlace(page, 40.42, -3.7);
 	await expect(card(page)).toBeVisible({ timeout: 15_000 });
 	await expect(card(page)).toContainText(`Radar de pluie · ${paris(newest)}`);
 	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('EUMETNET OPERA');
-	await expect(page.locator('.maplibregl-ctrl-attrib')).not.toContainText('Source : Météo-France');
 	await expect(card(page).getByRole('slider')).toHaveAttribute('max', String(kept.length - 1));
 	await expect.poll(() => tiles.has('europe')).toBe(true);
-	// Paris: Météo-France's radar again.
+	// Paris: the same mosaic (the API's ADR 0088), with the PIAF forecast after the observed images; France's own mosaic is not asked.
+	tiles.clear();
 	await openPlace(page, 48.85, 2.35);
 	await expect(card(page)).toBeVisible({ timeout: 15_000 });
 	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('Source : Météo-France');
-	await expect.poll(() => tiles.has('france')).toBe(true);
+	await expect(card(page).getByRole('slider')).toHaveAttribute('max', String(totalTimeline - 1));
+	await expect.poll(() => tiles.has('europe')).toBe(true);
+	expect(tiles.has('france')).toBe(false);
 
 	// Montreal: North America's radar (ECCC).
 	await openPlace(page, 45.5, -73.57);
@@ -267,6 +270,26 @@ test('a wide view over the Atlantic draws the radar of Europe and of North Ameri
 		'Environnement et Changement climatique Canada'
 	);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
+test("Turin and Venice, on both sides of 9.8° E, get the same mosaic and never France's own", async ({
+	page
+}) => {
+	const tiles = new Set<string>();
+	page.on('request', (r) => {
+		const tile = /^\/data\/radar\/(europe|north-america|france)\/\d+\//.exec(new URL(r.url()).pathname);
+		if (tile) tiles.add(tile[1]);
+	});
+	for (const [lat, lon] of [
+		[45.07, 7.69],
+		[45.44, 12.33]
+	]) {
+		tiles.clear();
+		await openPlace(page, lat, lon);
+		await expect(card(page)).toBeVisible({ timeout: 15_000 });
+		await expect.poll(() => tiles.has('europe'), { timeout: 15_000 }).toBe(true);
+		expect(tiles.has('france')).toBe(false);
+	}
 });
 
 test('a place in Madrid, Vienna or Rome gets the radar of Europe, drawn over the place', async ({ page }) => {

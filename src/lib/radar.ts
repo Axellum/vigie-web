@@ -21,13 +21,17 @@ export const RADAR_AREAS: Record<RadarArea, Box> = {
 	'north-america': [-170.33, 16.91, -49.99, 67.2]
 };
 
-/** The areas tried for the centre of a view, in this order: Météo-France's first (finer, and the rain at the ground), then the others. */
+/**
+ * The areas tried for the centre of a view, in this order. Europe's is one mosaic that holds Météo-France's rain over France and OPERA's
+ * around it (the API's ADR 0088), so it comes before France's: a view centred in France or in Italy shows the same picture. France's own
+ * mosaic stays the way back when the API has no image of Europe's (`gone`).
+ */
 const AREA_ORDER: readonly RadarArea[] = [
+	'europe',
 	'france',
 	'antilles',
 	'reunion',
 	'new-caledonia',
-	'europe',
 	'north-america'
 ];
 
@@ -203,10 +207,11 @@ export interface RadarOnMap {
 
 /**
  * The area whose radar the card shows: close enough for the tiles (they start at `minZoom`), and the mosaic that holds the centre of
- * the view, Météo-France's first: France's box, then an overseas grid, then Europe's (OPERA) or North America's (ECCC). One mosaic at
- * a time, never two drawn on each other (the API's ADR 0068): a view of Madrid that shows a corner of France gets Europe's, a view
- * of France gets Météo-France's. Null when the card is not shown. The areas of `gone` (the API has no image of them now) are not
- * tried: a view centred on France then gets Europe's mosaic.
+ * the view: Europe's (Météo-France's rain over France joined to OPERA's, the API's ADR 0088), an overseas grid, or North America's
+ * (ECCC). One mosaic at a time, never two drawn on each other (ADR 0068), and the same picture of a place whatever the centre of the
+ * view: the choice no longer swaps between France's mosaic and Europe's at 9.8° E. Null when the card is not shown. The areas of
+ * `gone` (the API has no image of them now) are not tried: a view of France then gets France's own mosaic if Europe's is the one
+ * missing, and the other way round.
  */
 export function radarAreaOf(
 	view: Box | null,
@@ -226,6 +231,20 @@ export function radarAreaOf(
 		if (lon >= w && lon <= e && lat >= s && lat <= n) return area;
 	}
 	return null;
+}
+
+/**
+ * Whether the card has the PIAF forecast frames (+5 min to +1 h, France only, `GET /v1/radar/france/nowcast`) to add after the
+ * observed ones: the mosaic is Europe's or France's and the centre of the view is in France, as when France's mosaic was the one chosen.
+ */
+export function radarNowcastWanted(view: Box | null, area: RadarArea | null): boolean {
+	if (view === null || (area !== 'europe' && area !== 'france')) return false;
+	const [west, south, east, north] = view;
+	const lat = (south + north) / 2;
+	let lon = (west + east) / 2;
+	if (lon > 180) lon -= 360;
+	const [w, s, e, n] = RADAR_FRANCE;
+	return lon >= w && lon <= e && lat >= s && lat <= n;
 }
 
 /** The order the other mosaics of a wide view are tried in: the widest first, so that a view over the Atlantic gets Europe's and North America's. */

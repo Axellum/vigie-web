@@ -9,8 +9,9 @@ import {
 	RADAR_REFRESH_MS,
 	radarAreaOf,
 	radarCreditKey,
-	radarOtherAreas,
 	radarNowcastTiles,
+	radarNowcastWanted,
+	radarOtherAreas,
 	radarTiles,
 	type Radar,
 	type RadarArea,
@@ -27,7 +28,14 @@ const LAST_STEP_MS = 1500;
 export class RadarLayer {
 	/** The card is open (the rain is drawn); a reader can fold it away. */
 	open = $state(true);
-	#loaded = $state<{ area: RadarArea; radar: Radar; nowcast: RadarNowcast | null } | null>(null);
+	/** `nowcastAsked`: the PIAF frames were asked with these images (the centre of the view was in France), whether or not they came. */
+	#loaded = $state<{
+		area: RadarArea;
+		radar: Radar;
+		nowcast: RadarNowcast | null;
+		nowcastAsked: boolean;
+	} | null>(null);
+	#nowcastBusy = false;
 	status = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
 	/** The image chosen with the slider or by the animation; null follows the newest observed frame. */
 	#chosen = $state<number | null>(null);
@@ -283,6 +291,8 @@ export class RadarLayer {
 		if (typeof document !== 'undefined' && document.hidden) return;
 		// The images held are those of another area (or none): ask for this one now.
 		if (this.#loaded?.area !== area) return void this.#load(area);
+		// The centre of the view crossed the border of France on Europe's mosaic: the PIAF frames come or go, the images stay.
+		if (this.#loaded.nowcastAsked !== radarNowcastWanted(this.#view, area)) void this.#syncNowcast(area);
 		const wait = this.status === 'failed' ? RETRY_MS : RADAR_REFRESH_MS;
 		if (this.status === 'idle' || Date.now() - this.#at > wait) void this.#load(area);
 	}
@@ -364,15 +374,29 @@ export class RadarLayer {
 		}
 	}
 
+	/** The PIAF forecast frames only, when the centre of the view moves into or out of France on a mosaic that holds both. */
+	async #syncNowcast(area: RadarArea) {
+		if (this.#nowcastBusy) return;
+		this.#nowcastBusy = true;
+		const wanted = radarNowcastWanted(this.#view, area);
+		const nowcast = wanted ? await this.#loadNowcast() : null;
+		this.#nowcastBusy = false;
+		const held = this.#loaded;
+		if (held && held.area === area && radarNowcastWanted(this.#view, area) === wanted) {
+			this.#loaded = { ...held, nowcast, nowcastAsked: wanted };
+		}
+	}
+
 	async #load(area: RadarArea) {
 		this.status = 'loading';
 		this.#at = Date.now();
 		this.#chosen = null;
 		let missing = false;
+		const nowcastAsked = radarNowcastWanted(this.#view, area);
 		try {
 			const [radarRes, nowcast] = await Promise.all([
 				fetch(`/data/radar.json?area=${area}`),
-				area === 'france' ? this.#loadNowcast() : Promise.resolve(null)
+				nowcastAsked ? this.#loadNowcast() : Promise.resolve(null)
 			]);
 			// 404: the API has no image of this area now (its gateway stopped reading the files of its source): the area is left
 			// out of the view, and the mosaic under it (Europe's under France's) takes its place, until the area has images again.
@@ -381,7 +405,7 @@ export class RadarLayer {
 			const body = (await radarRes.json()) as Radar;
 			if (!Array.isArray(body.frames) || body.frames.length === 0) throw new Error('no image');
 			// An image that is no longer listed is not chosen any more: the slider goes back to the newest observed.
-			this.#loaded = { area, radar: body, nowcast };
+			this.#loaded = { area, radar: body, nowcast, nowcastAsked };
 			this.status = 'ok';
 		} catch {
 			if (missing) {

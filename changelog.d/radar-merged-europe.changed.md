@@ -1,0 +1,1 @@
+- The rain radar draws one Europe mosaic (Météo-France's rain over France joined to OPERA's around it, vigie-api ADR 0088) instead of choosing between France's mosaic and Europe's from the centre of the view: panning or zooming over Italy, Greece or Turkey no longer swaps the whole picture, and the PIAF forecast frames still follow a view centred on France.
