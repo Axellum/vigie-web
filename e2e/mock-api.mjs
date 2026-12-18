@@ -15,6 +15,26 @@ const {
 	recorded = {}
 } = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf-8'));
 const read = (file) => JSON.parse(readFileSync(join(dir, file), 'utf-8'));
+
+// The cells of the weather grid of the towns that the base map names at the views of the tests (fixtures/towns-now-cells.json, the
+// first the most important), then the eight around each (a town a node off the recorded one is held too). The snapshot of the
+// towns (`/v1/towns/weather`) has a row for each; `/v1/points` gives such a cell the same temperature, rain and wind, so that a
+// pill looks the same whichever of the two it is drawn from. The index of a cell in the list decides them: a cell is a little
+// warmer or colder than the next, every tenth has rain within 3 hours and the one after a strong wind.
+const townsNowCells = (() => {
+	const round = (v) => Math.round(v * 1e4) / 1e4;
+	const recorded = read('towns-now-cells.json');
+	const cells = [...recorded];
+	const held = new Set(cells.map(([lat, lon]) => `${lat},${lon}`));
+	for (const [lat, lon] of recorded)
+		for (const [dLat, dLon] of [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => [a, b]))) {
+			const cell = [round(lat + dLat * 0.05), round(lon + dLon * 0.05)];
+			if (held.has(cell.join(','))) continue;
+			held.add(cell.join(','));
+			cells.push(cell);
+		}
+	return { cells, index: new Map(cells.map(([lat, lon], i) => [`${lat},${lon}`, i])) };
+})();
 const today = new Set([
 	'sky-aurora.json',
 	'sky-aurora-oval.json',
@@ -540,6 +560,85 @@ const answer = (req, res) => {
 		return out;
 	}
 
+	// The snapshot of the weather of the towns that the API keeps ready (`GET /v1/towns/weather`, ADR 0052 of vigie-api): one row per
+	// cell of `townsNowCells`, the recorded point's conditions as `/v1/points` gives them below. Its fields are those of the API,
+	// `rain_3h_mm` at the end. To record the cells of a new view: ask the towns of the view of `/data/towns.json` and keep the `at=`
+	// values.
+	if (url.pathname === '/v1/towns/weather') {
+		const point = read('point.json');
+		const now = Math.floor(Date.now() / 1000);
+		const { cells } = townsNowCells;
+		const fields = [
+			'id',
+			'name',
+			'name_fr',
+			'country',
+			'lat',
+			'lon',
+			'population',
+			'source',
+			'time_utc',
+			'temp_c',
+			'weather_code',
+			'is_day',
+			'wind_kmh',
+			'wind_dir_deg',
+			'gust_kmh',
+			'rain_1h_mm',
+			'rain_3h_mm'
+		];
+		const towns = cells.map(([lat, lon], i) => {
+			const strong = i % 10 === 2;
+			const rain = i % 10 === 1;
+			return [
+				`e2e-${i}`,
+				`Cell ${i}`,
+				null,
+				'FR',
+				lat,
+				lon,
+				100_000 - i,
+				'meteofrance',
+				now - 600,
+				Math.round((point.current.temp_c + ((i % 5) - 2)) * 10) / 10,
+				point.current.weather_code,
+				true,
+				strong ? 34 : point.current.wind_kmh,
+				strong ? 290 : point.current.wind_deg,
+				strong ? 58 : point.current.gust_kmh,
+				rain ? 0.4 : 0,
+				rain ? 3.6 : 0
+			];
+		});
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(
+			JSON.stringify({
+				status: 'ok',
+				generated_utc: now - 300,
+				generated_at: new Date((now - 300) * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+				stale: false,
+				count: towns.length,
+				read_count: towns.length,
+				grid_deg: 0.05,
+				fields,
+				units: {
+					temp_c: '°C',
+					wind_kmh: 'km/h',
+					gust_kmh: 'km/h',
+					wind_dir_deg: 'degree',
+					rain_1h_mm: 'mm',
+					rain_3h_mm: 'mm',
+					time_utc: 's'
+				},
+				sources: { meteofrance: point.weather_attribution },
+				towns,
+				note: 'The weather of a fixed list of towns, as recorded for the tests.',
+				attribution: point.weather_attribution
+			})
+		);
+		return;
+	}
+
 	// The weather of the towns of the home map: the recorded point for every place, moved by whole days to look read today (its hours
 	// from the current one on), a little warmer or colder from a place to the next; the second place gets rain within the hour and
 	// the third a strong wind, so that the pills show their drop and their arrow.
@@ -559,7 +658,11 @@ const answer = (req, res) => {
 		const hours = Math.min(72, Math.max(1, Number(url.searchParams.get('hours') || 36)));
 		const daysParam = Math.min(14, Math.max(1, Number(url.searchParams.get('days') || 5)));
 		const mediumRange = url.searchParams.get('medium_range') === 'true';
-		const places = at.map(([lat, lon], i) => {
+		const places = at.map(([lat, lon], position) => {
+			// A cell of the snapshot of the towns is what it is there (see `townsNowCells`); another is by its place in the request.
+			const i = townsNowCells.index.has(`${lat},${lon}`)
+				? townsNowCells.index.get(`${lat},${lon}`) % 10
+				: position;
 			const warmer = (i % 5) - 2;
 			const inFr = lat >= 41 && lat <= 51.5 && lon >= -5.5 && lon <= 10;
 			const hourly = synthesizeHourly(shifted.hourly, now, hours, {
