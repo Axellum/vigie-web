@@ -995,6 +995,11 @@ const answer = (req, res) => {
 				attribution: d.attribution
 			};
 		}
+		// Around Rennes (48.11, -1.68, a place no other test asks for) the point is Météo-France's, so that the medium widget
+		// draws the Home Assistant card under the site's service worker, which `page.route` cannot reach
+		// (e2e/service-worker.spec.ts; e2e/widget.spec.ts blocks the worker and changes the answer instead).
+		if (Math.abs(lat - 48.11) < 0.2 && Math.abs(lon + 1.68) < 0.2)
+			body.weather_provider = 'Météo-France (test)';
 		// Compact mode (or far-south test coordinates) omits hourly series, mirroring the API's honest null behavior.
 		if (url.searchParams.get('compact') !== 'false' || lat < -50) {
 			body.hourly = null;

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 // The site's service worker (src/service-worker/index.ts, routes in src/lib/swRoutes.ts): what a second visit and a
@@ -34,6 +36,61 @@ function everythingKept(page: Page) {
 		return all;
 	});
 }
+
+/** The detailed borders of the countries (src/lib/data/borders.json) as the client build names them. */
+const BORDERS = `/${
+	(
+		JSON.parse(
+			readFileSync(
+				join(import.meta.dirname, '..', '.svelte-kit', 'output', 'client', '.vite', 'manifest.json'),
+				'utf-8'
+			)
+		) as Record<string, { file: string }>
+	)['src/lib/data/borders.json'].file
+}`;
+
+test('downloads at install neither the card of the widgets, the WOFF fonts nor the detailed borders', async ({
+	page
+}) => {
+	await page.goto('/sources');
+	await controlled(page);
+	const all = await everythingKept(page);
+	expect(all.filter((p) => p.startsWith('/ha-card/') || p.endsWith('.woff') || p === BORDERS)).toEqual([]);
+	// What the pages need from their start is there: their code and the WOFF2 fonts.
+	expect(all.some((p) => p.startsWith('/_app/immutable/nodes/'))).toBe(true);
+	expect(all.some((p) => p.endsWith('.woff2'))).toBe(true);
+});
+
+test('a place and a medium widget opened once open again without a network', async ({ page, context }) => {
+	// A place in France whose point is Météo-France's in the mock API, so that the medium widget is the Home Assistant card.
+	const place = '48.11,-1.68';
+	const widget = `/widget?size=medium&frame=bare#${place}/Rennes`;
+	// The warnings of a place need its country, from the detailed borders: without them they would say « Chargement… ».
+	const verdict = page.locator('.verdict', { hasText: /Aucune vigilance ici|en cours/ }).first();
+	await page.goto('/sources');
+	await controlled(page);
+	await page.goto(`/near#${place},25`);
+	await expect(verdict).toBeVisible({ timeout: 15_000 });
+	await expect.poll(() => kept(page, 'vigie-first-use-', BORDERS)).toBe(true);
+	await page.setViewportSize({ width: 300, height: 303 });
+	await page.goto(widget);
+	await expect(page.locator('.widget')).toHaveAttribute('data-ready', 'yes');
+	await expect(page.locator('vigie-card')).toHaveCount(1);
+	await expect.poll(() => kept(page, 'vigie-first-use-', '/ha-card/vigie-card.js')).toBe(true);
+	await page.setViewportSize({ width: 1280, height: 800 });
+
+	await context.setOffline(true);
+	await page.goto(`/near#${place},25`);
+	await expect(verdict).toBeVisible({ timeout: 15_000 });
+	await page.setViewportSize({ width: 300, height: 303 });
+	await page.goto(widget);
+	await expect(page.locator('.widget')).toHaveAttribute('data-ready', 'yes');
+	await expect(page.locator('vigie-card')).toHaveCount(1);
+	await expect
+		.poll(() => page.locator('vigie-card').evaluate((c) => c.shadowRoot?.querySelector('.page') != null))
+		.toBe(true);
+	await context.setOffline(false);
+});
 
 test('takes over the page of a first visit, without a reload', async ({ page }) => {
 	await page.goto('/sources');
