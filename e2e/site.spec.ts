@@ -418,6 +418,74 @@ test('the warnings of the countries in view are read in one request, and draw th
 	expect(drawn.length).toBeGreaterThan(0);
 });
 
+/** The requests a page makes for what only some places have (drought, avalanches, pollens, measured wind, aurora…). */
+const DETAIL_ROUTES = ['drought', 'avalanches', 'pollens', 'wind', 'aurora', 'climate', 'catnat'];
+function countDetails(page: Page) {
+	const asked: string[] = [];
+	page.on('request', (r) => {
+		const { pathname } = new URL(r.url());
+		const route = /^\/data\/([a-z]+)\.json$/.exec(pathname)?.[1];
+		if (route && DETAIL_ROUTES.includes(route)) asked.push(route);
+	});
+	return (route: string) => asked.filter((r) => r === route).length;
+}
+
+test('the place of the home map asks for what its cards draw: no detail the weather already summarises, one aurora', async ({
+	page
+}, info) => {
+	test.skip(info.project.name !== 'desktop', 'the requests do not depend on the viewport');
+	const count = countDetails(page);
+	// Paris: neither a massif nor a drought zone. The short cards draw no pollen and no measured wind either.
+	await page.goto('/#48.85,2.35,50');
+	await expect(page.locator('section.here h2')).toBeVisible();
+	await expect(page.getByTestId('here-board')).toBeVisible({ timeout: 15_000 });
+	await page.waitForTimeout(1500);
+	for (const route of ['drought', 'avalanches', 'pollens', 'wind']) {
+		expect(count(route), `/data/${route}.json`).toBe(0);
+	}
+	expect(count('aurora'), '/data/aurora.json').toBe(1);
+	expect(count('climate'), '/data/climate.json').toBe(1);
+});
+
+test('a massif is a line on the home map and the whole bulletin on "near me", each asked once', async ({
+	page
+}, info) => {
+	test.skip(info.project.name !== 'desktop', 'the requests do not depend on the viewport');
+	const count = countDetails(page);
+	// Chamonix, on the home map: the weather says the bulletin in one line, which is all the short card draws.
+	await page.goto('/?lang=fr#45.92,6.87,50');
+	await expect(page.getByText('Avalanches : danger 3 · Marqué')).toBeVisible({ timeout: 15_000 });
+	await page.waitForTimeout(1500);
+	expect(count('avalanches'), 'home map').toBe(0);
+	expect(count('drought'), 'home map').toBe(0);
+	// Near me: the bulletin in full is asked, once, and drawn.
+	await page.goto('/near?lang=fr#45.92,6.87,50');
+	await expect(page.getByText('Avalanches : danger 3 · Marqué')).toBeVisible({ timeout: 15_000 });
+	const card = page.locator('section.near-card').filter({ hasText: 'Avalanches : danger 3 · Marqué' });
+	await card.locator(':scope > details').evaluate((d: HTMLDetailsElement) => (d.open = true));
+	await expect(card.getByText('Secteur : Mont-Blanc')).toBeVisible();
+	await page.waitForTimeout(1000);
+	expect(count('avalanches'), 'near me').toBe(1);
+});
+
+test('near me asks for the measured wind when the detail of the weather is opened, not before', async ({
+	page
+}, info) => {
+	test.skip(info.project.name !== 'desktop', 'the requests do not depend on the viewport');
+	const count = countDetails(page);
+	await page.goto('/near?lang=fr#48.85,2.35,50');
+	const card = page
+		.locator('section.near-card')
+		.filter({ has: page.getByRole('heading', { name: /^Météo/ }) });
+	await expect(card.first()).toBeVisible({ timeout: 15_000 });
+	await page.waitForTimeout(1500);
+	expect(count('wind'), 'before opening').toBe(0);
+	await card.first().locator(':scope > details > summary').click();
+	await expect.poll(() => count('wind'), { timeout: 10_000 }).toBe(1);
+	await page.waitForTimeout(1000);
+	expect(count('wind'), 'after opening').toBe(1);
+});
+
 test('the places followed in this browser are cards with what is in force there, matched in the browser', async ({
 	page
 }) => {

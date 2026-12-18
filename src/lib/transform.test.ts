@@ -586,6 +586,25 @@ describe('point drought and disclaimer metadata', () => {
 		expect(parsed.drought?.zones).toHaveLength(2);
 	});
 
+	it('keeps the avalanche summary of the point, and none where the API gives none', () => {
+		const raw = fixture('point') as Record<string, any>;
+		const bulletin = fixture('avalanches-chamonix') as Record<string, any>;
+		const inMassif = pointFromApi({
+			...raw,
+			avalanche: {
+				status: bulletin.status,
+				covered_by: bulletin.covered_by,
+				region_name: bulletin.region_name,
+				max_danger_level: bulletin.max_danger_level,
+				stale: false,
+				attribution: bulletin.attribution
+			}
+		});
+		expect(inMassif.avalanche).toMatchObject({ status: 'active', regionName: 'Mont-Blanc', maxLevel: 3 });
+		expect(pointFromApi(raw).avalanche).toBeNull();
+		expect(pointFromApi({ ...raw, avalanche: { status: 'surprise' } }).avalanche).toBeNull();
+	});
+
 	it('parses medium_hourly when present and defaults to [] when absent', () => {
 		const withoutMed = pointFromApi({ coordinates: { lat: 48.85, lon: 2.35 }, daily: [] });
 		expect(withoutMed.mediumHourly).toEqual([]);

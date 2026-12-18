@@ -1,0 +1,1 @@
+- A place on the home map and on "near me" asks the site only for what its cards draw: no drought, avalanche, pollen or measured-wind request where the weather already says there is nothing more to show, one aurora request however many cards ask, and the normals once the forecast has said which month it starts in. No card changes.

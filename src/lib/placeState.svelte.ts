@@ -26,6 +26,7 @@ import { isCoveredAvalancheCountry, type AvalanchesResponse } from './avalanches
 import { isCoveredCatNatCountry, type CatNatResponse } from './catnat';
 import { climateShown, isCoveredClimateCountry, type ClimateResponse } from './climate';
 import { pollenPeaks, type PollensResponse } from './pollens';
+import { avalancheDetailWanted, droughtDetailWanted, pollensWanted, type DetailsInput } from './placeDetails';
 import { communesNear, inMartinique, type CommuneNear, type SargassumResponse } from './sargassum';
 import { cardOrder, wantsSea, type Profile } from './profiles';
 import { warningRow } from './rows';
@@ -54,6 +55,11 @@ export interface PlaceInput {
 	/** The countries that have official warnings. */
 	served: string[];
 	uncovered: UncoveredCountry[];
+	/**
+	 * A place whose cards are short lines (the home map's "here"): what the weather's own answer already says (the drought and
+	 * avalanche summaries) is not asked again in full, and what no short card draws (the pollens, the measured wind) is not asked.
+	 */
+	compact?: boolean;
 }
 
 type CountryState = { status: 'loading' | 'ok' | 'error'; data?: WarningsData };
@@ -139,9 +145,22 @@ export class PlaceState {
 		value?: Weather & { stale?: boolean };
 	} | null>(null);
 	readonly cell = $derived(this.place ? snapToGrid(this.place) : null);
+	/** The rounded position the answers about it are keyed with. */
+	readonly cellKey = $derived(this.cell ? `${this.cell.lat},${this.cell.lon}` : null);
 	readonly withSea = $derived(this.marine || wantsSea(this.profile));
 	readonly w = $derived(this.weather?.status === 'ok' ? (this.weather.value ?? null) : null);
-	// Nearby measured station/buoy (from the site's cached `/data/wind.json`) for honest forecast-vs-measured comparison.
+	/**
+	 * The weather of this place has answered, well or not: what it summarises (drought, avalanche, the first day) is there, or
+	 * known to be missing. What is asked after it waits for this, and holds what it has while the weather is read again.
+	 */
+	readonly weatherSettled = $derived(
+		this.weather != null &&
+			this.weather.key === `${this.cellKey},${this.withSea}` &&
+			this.weather.status !== 'loading'
+	);
+	// Nearby measured station/buoy (from the site's cached `/data/wind.json`) for honest forecast-vs-measured comparison. It is
+	// read when the detail of the weather card is opened (`measuredWanted`), not with the place: no short card draws it.
+	measuredWanted = $state(false);
 	measuredState = $state<Loaded<WindMap>>(null);
 	readonly nearestMeasured = $derived(
 		this.place && this.measuredState?.status === 'ok'
@@ -159,6 +178,7 @@ export class PlaceState {
 	readonly drought = $derived(
 		this.droughtCovered &&
 			this.droughtState?.status === 'ok' &&
+			this.droughtState.key === this.cellKey &&
 			this.droughtState.value &&
 			this.droughtState.value.status !== 'outside_coverage' &&
 			this.droughtState.value.status !== 'invalid_query'
@@ -166,6 +186,8 @@ export class PlaceState {
 			: null
 	);
 	readonly hasDrought = $derived(this.drought != null || (this.droughtCovered && this.w?.drought != null));
+	// The decrees and usages of the zones, and the bulletin in full, are asked where a card draws them (`placeDetails.ts`).
+	readonly droughtWanted = $derived(droughtDetailWanted(this.#details()));
 
 	// --- pollen (Europe), recognised natural disasters (France), avalanche bulletins (Alps) ---------------
 	// Each is asked only where it can exist; outside, the API's `outside_coverage` hides it too.
@@ -211,18 +233,26 @@ export class PlaceState {
 		return m >= 1 && m <= 12 ? m : new Date().getMonth() + 1;
 	});
 	readonly climate = $derived.by(() => {
-		const v = this.climateCovered && this.climateState?.status === 'ok' ? this.climateState.value : null;
+		const here = this.climateState?.key.startsWith(`${this.cellKey}&`) ?? false;
+		const v =
+			this.climateCovered && here && this.climateState?.status === 'ok' ? this.climateState.value : null;
 		return climateShown(v) ? v : null;
 	});
 	readonly avalanchesCovered = $derived(isCoveredAvalancheCountry(this.country));
+	readonly avalanchesWanted = $derived(avalancheDetailWanted(this.#details()));
 	readonly avalanches = $derived(
 		this.avalanchesCovered &&
 			this.avalanchesState?.status === 'ok' &&
+			this.avalanchesState.key === this.cellKey &&
 			this.avalanchesState.value &&
 			(this.avalanchesState.value.status === 'active' ||
 				this.avalanchesState.value.status === 'confirmed_none')
 			? this.avalanchesState.value
 			: null
+	);
+	/** The bulletin as one line says it: the full answer when it was read, else the weather's own summary of it. */
+	readonly avalancheSummary = $derived(
+		this.avalanchesCovered ? (this.avalanches ?? this.w?.avalanche ?? null) : null
 	);
 
 	/** The tide of the same rounded position, computed by the API; no card where the model has no point near. */
@@ -295,7 +325,7 @@ export class PlaceState {
 		...(this.w ? pointCredits(this.w) : []),
 		this.drought?.attribution ?? null,
 		this.catnat?.attribution ?? null,
-		this.avalanches?.attribution ?? null,
+		this.avalancheSummary?.attribution ?? null,
 		this.climate?.attribution ?? null,
 		this.pollens?.attribution ?? null,
 		this.sargassum?.attribution ?? null,
@@ -333,8 +363,11 @@ export class PlaceState {
 
 		$effect(() => {
 			const at = this.cell;
-			const covered = this.droughtCovered;
-			if (!at || !covered) {
+			const settled = this.weatherSettled;
+			const wanted = this.droughtWanted;
+			// Until the weather has answered nothing is decided: what is held stays (it is drawn only for its own position).
+			if (at && !settled) return;
+			if (!at || !wanted) {
 				if (this.droughtState) this.droughtState = null;
 				return;
 			}
@@ -344,10 +377,11 @@ export class PlaceState {
 			});
 		});
 
+		// The pollens are asked inside the area of the model (and not by a compact place, whose cards draw none), the recognised
+		// disasters where the service reads them.
 		for (const [kind, wanted] of [
-			['pollens', () => true],
-			['catnat', () => this.catnatCovered],
-			['avalanches', () => this.avalanchesCovered]
+			['pollens', () => pollensWanted(this.compact, this.cell)],
+			['catnat', () => this.catnatCovered]
 		] as const) {
 			$effect(() => {
 				const at = this.cell;
@@ -357,8 +391,19 @@ export class PlaceState {
 		}
 		$effect(() => {
 			const at = this.cell;
+			const settled = this.weatherSettled;
+			const wanted = this.avalanchesWanted;
+			// As for the drought: the weather says whether the place is in a massif, so nothing is asked before it.
+			if (at && !settled) return;
+			untrack(() => this.#follow('avalanches', at && wanted ? at : null));
+		});
+		$effect(() => {
+			const at = this.cell;
 			const covered = this.climateCovered;
 			const month = this.climateMonth;
+			const settled = this.weatherSettled;
+			// The month is the forecast's first day: asked once the weather has said it, not once with today's month then again.
+			if (at && covered && !settled) return;
 			untrack(() => this.#follow('climate', at && covered ? at : null, `&month=${month}`));
 		});
 
@@ -373,7 +418,8 @@ export class PlaceState {
 		});
 
 		$effect(() => {
-			const at = this.cell;
+			// Only the open detail of the weather card draws the measured wind (see `measuredWanted`).
+			const at = this.measuredWanted && !this.compact ? this.cell : null;
 			untrack(() => void this.#loadMeasured(at));
 		});
 
@@ -388,6 +434,17 @@ export class PlaceState {
 					.catch(() => (this.surfAll = { status: 'error' }));
 			});
 		});
+	}
+
+	#details(): DetailsInput {
+		return {
+			compact: this.compact,
+			settled: this.weatherSettled,
+			answered: this.w != null,
+			country: this.country,
+			drought: this.w?.drought ?? null,
+			avalanche: this.w?.avalanche ?? null
+		};
 	}
 
 	get place(): Place | null {
@@ -416,6 +473,9 @@ export class PlaceState {
 	}
 	get hazardsDisclaimer(): string | null {
 		return this.#input().hazardsDisclaimer ?? null;
+	}
+	get compact(): boolean {
+		return this.#input().compact ?? false;
 	}
 	get served(): string[] {
 		return this.#input().served;

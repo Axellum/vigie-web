@@ -600,7 +600,9 @@
 		hazardsAttribution,
 		hazardsDisclaimer,
 		served: data.served,
-		uncovered: data.uncovered
+		uncovered: data.uncovered,
+		// The home panel draws short lines: what the weather already summarises is not asked again in full.
+		compact: true
 	}));
 	const round3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
 	// A position has no name: the town the map names nearest to it, when there is one within a few kilometres.
@@ -1465,7 +1467,7 @@
 			if (hereState.skyCredit) list.push(hereState.skyCredit);
 			if (hereState.drought?.attribution) list.push(hereState.drought.attribution);
 			if (hereState.catnat?.attribution) list.push(hereState.catnat.attribution);
-			if (hereState.avalanches?.attribution) list.push(hereState.avalanches.attribution);
+			if (hereState.avalancheSummary?.attribution) list.push(hereState.avalancheSummary.attribution);
 			if (hereState.climate?.attribution) list.push(hereState.climate.attribution);
 			if (hereState.pollens?.attribution) list.push(hereState.pollens.attribution);
 			if (hereState.sargassum?.attribution) list.push(hereState.sargassum.attribution);
