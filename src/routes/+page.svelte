@@ -453,9 +453,13 @@
 		void towns.towns;
 		void towns.on;
 		void towns.near;
+		// The moment of the ruler: at "now" the snapshot of the towns draws the pills, at another moment their cells are asked.
+		void towns.at;
+		void towns.moment;
 		untrack(() => towns.sync());
 	});
-	// A town's weather is asked again after a quarter of an hour (`TownLayer.sync` keeps the delay), "now" moves on each minute.
+	// A town's weather is asked again after a quarter of an hour (`TownLayer.sync` keeps the delay), "now" moves on each minute;
+	// the snapshot of the towns drawn at "now" is asked again after 5 minutes.
 	$effect(() => pollWhileVisible(() => towns.sync(), 60_000));
 
 	// --- the one moment of the map, chosen on the ruler of time under it: the radar, the forecast rain, the forecast wind and the
@@ -535,6 +539,8 @@
 			townHover = null;
 			return;
 		}
+		// The short card draws the hours and the day of the town's cell: read it if the pill was drawn from the snapshot.
+		towns.ensure(town);
 		const box = mapwrap.getBoundingClientRect();
 		const x = at.left - box.left + at.width / 2 - TIP_W / 2;
 		const below = at.bottom - box.top + 8;
