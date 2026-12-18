@@ -1,5 +1,5 @@
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
-import { asLang, langFromHeader, type Lang } from '#lib/i18n.js';
+import { asLang, dictionaryUrl, langFromHeader, type Lang } from '#lib/i18n.js';
 import { LANG_COOKIE, setLangCookie } from '#lib/server/langCookie.js';
 import {
 	VIGIE_AURORA_ALERTS_INTERVAL_S,
@@ -283,6 +283,17 @@ function chooseLang(event: Parameters<Handle>[0]['event']): Lang {
 	);
 }
 
+/**
+ * The page's dictionary preloaded with its code (src/lib/i18n.ts): fetched at once with the other modules, ready when the page
+ * starts. Only on a page that runs the site's code, which SvelteKit preloads in the same head: not on a television screen,
+ * sent without it (src/routes/tv/+layout.server.ts).
+ */
+function dictionaryPreload(html: string, lang: Lang): string {
+	return html.includes('rel="modulepreload"')
+		? `<link rel="modulepreload" href="${dictionaryUrl(lang)}" />`
+		: '';
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
 	const started = performance.now();
 	const route = event.route.id ?? '__unmatched__';
@@ -308,7 +319,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.lang = lang;
 
 	const response = await resolve(event, {
-		transformPageChunk: ({ html }) => html.replace('%vigie.lang%', lang)
+		transformPageChunk: ({ html }) =>
+			html.replace('%vigie.lang%', lang).replace('%vigie.dictionary%', () => dictionaryPreload(html, lang))
 	});
 
 	if (response.status === 429 && event.route.id !== '/account/app/hello') {
