@@ -12,6 +12,7 @@
 //   ahead (`GUST_HAIL_CROSS_QUIET_HOURS`).
 import { number } from './format';
 import { t, type Lang } from './i18n';
+import { snapToGrid } from './near';
 import { clockLabel } from './widget/model';
 
 /** The places the API answers at most in one request. */
@@ -117,9 +118,12 @@ export function gustHailFromApi(raw: unknown, count: number): GustHailAnswer {
 	};
 }
 
-/** The cell of the API's forecast grid a point falls in (0.05°, the cache of AROME-PI): the places of one cell are read once. */
+/**
+ * The cell of the API's forecast grid a point falls in (0.05°, the cache of AROME-PI, the API's own rounding): the places of one
+ * cell are read once.
+ */
 export function gustCell(lat: number, lon: number): { lat: number; lon: number } {
-	return { lat: Math.round(lat * 20) / 20 + 0, lon: Math.round(lon * 20) / 20 + 0 };
+	return snapToGrid({ lat, lon });
 }
 
 /** A place's reading usable at `nowS`: `ok`, with steps ahead, from a run young enough. Null otherwise (the rule pauses). */
