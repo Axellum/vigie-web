@@ -725,7 +725,8 @@
 	const radarTilesOf = new Map<string, string>();
 	// The forecast rain: canvas layers (`rain-field-<level>-<n>`), a coarser level in pieces around a finer one ($lib/rainFieldPainter).
 	const rainLevels = new Set<string>();
-	// The painter's code is loaded with the first stack or the first images to warm, not with the page: most visits draw no rain.
+	// The painter's code is loaded with the first stack or the first images to warm, not with the page: most visits draw no rain
+	// (the layer asks it as it turns on, $lib/rainFieldLayer, so that it loads while the images do).
 	let rainPainter: RainFieldPainter | null = null;
 	let rainPainterLoading = false;
 	let rainAgain = false;
@@ -1654,7 +1655,8 @@
 	}
 
 	// The forecast wind: a canvas of its own over the map's (`WindFlow`), made when there is a wind to draw and taken away after.
-	// Its code, with the WebGL painter of the trails, is loaded with the first grid, not with the page.
+	// Its code, with the WebGL painter of the trails, is loaded with the first grid, not with the page (the layer asks it as it
+	// turns on, $lib/windFieldLayer, so that it loads while the grids do).
 	let flowEngine: WindFlow | null = null;
 	let Flow: typeof WindFlow | null = null;
 	let flowLoading = false;

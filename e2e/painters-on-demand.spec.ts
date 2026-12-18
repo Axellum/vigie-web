@@ -4,8 +4,9 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { closeLayers, openLayers } from './layers';
 
 // The code that draws the forecast wind's trails ($lib/windFlow) and the forecast rain ($lib/rainFieldPainter) is not part of the
-// first load of the map: MapView.svelte imports it with the first grid of wind, or the first stack of rain. These tests keep it
-// so, and check what may happen while that code loads: the layer turned off, the theme changed.
+// first load of the map: the layer asks it as it turns on, and MapView.svelte imports it with the first grid of wind, or the
+// first stack of rain. These tests keep it so, and check what may happen while that code loads: the layer turned off, the theme
+// changed.
 
 // Every script the page asks goes through the page, not a service worker that would have fetched it before.
 test.use({ serviceWorkers: 'block' });
@@ -146,8 +147,12 @@ test('the wind turned off while the code of its trails loads draws nothing, and 
 	await open(page, WIND_NOW);
 	await openLayers(page, 'Vent');
 	const held = await holdNextScripts(page);
+	// The layer asks the code as it turns on; the map asks it too once the first grid is made from its image.
+	const image = page.waitForResponse((r) => new URL(r.url()).pathname.startsWith('/data/wind-field/'));
 	await windToggle(page).check();
 	await held.asked;
+	await image;
+	await page.waitForTimeout(500);
 	await windToggle(page).uncheck();
 	held.release();
 	await page.waitForTimeout(1000);
@@ -164,8 +169,12 @@ test('the rain turned off while its painter loads draws nothing, and draws once 
 	await open(page, RAIN_NOW);
 	await openLayers(page, 'Pluie');
 	const held = await holdNextScripts(page);
+	// The layer asks the painter as it turns on; the map asks it too once the list gives the first stack.
+	const list = page.waitForResponse((r) => new URL(r.url()).pathname === '/data/rain-field');
 	await rainToggle(page).check();
 	await held.asked;
+	await list;
+	await page.waitForTimeout(500);
 	await rainToggle(page).uncheck();
 	held.release();
 	await page.waitForTimeout(1000);
