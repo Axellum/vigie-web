@@ -19,6 +19,16 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   Each country's answer is the one of `/data/warnings/<cc>.json`, which the country pages and the widget read on
   their own: short texts and shared shapes (one shape per territory, not one per warning). The full texts come with
   the alert's page or `/data/warning/<cc>/<id>.json`.
+- **The weather pills of the map, at "now", come from one answer.** The API reads the weather of a fixed list of about
+  2,200 towns once an hour and keeps it ready (`GET /v1/towns/weather`); the site serves it, shortened, as
+  `/data/towns-now.json` (kept 5 minutes, once for every visitor). A pill whose cell of the weather grid is in it needs no
+  request of its own; the page asks it first, and again every 5 minutes while it is on screen. The cells it does not hold, every
+  other moment of the bar (tomorrow, a coming hour), the short card under the pointer and the whole card read the cell through
+  `/data/towns.json` as before, and so does the page when the answer says it is not usable (the API has no fresh one, or not
+  yet the rain of the next 3 hours: `usable: false` with a reason, never an error). The rain of such a pill is the sum of the
+  model's next 3 hours; once the page has read the cell in full (a hover, a card) it shows the 5-minute rain of PIAF over
+  France, which can differ (up to 8.6 mm at Nice on 2026-12-18, 4 pills in 25 French towns changing their drop).
+  `src/lib/townsNow.ts`, `src/lib/townLayer.svelte.ts`.
 - **Near me** (`/near`). The place is chosen in the browser (its position, a click on the map, or the page's
   address, `#lat,lon,radius[,profile]`) and the matching is done there, on the data every visitor loads: the warnings of
   the countries around it (an area that holds it, a river section within 5 km, the areas within 2 km when a
