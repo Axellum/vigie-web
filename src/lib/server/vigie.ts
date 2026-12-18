@@ -23,6 +23,7 @@ import {
 	type TownsAnswer,
 	type TownWeather
 } from '#lib/townWeather.js';
+import { TOWNS_NOW_MAX_AGE_S, townsNowFromApi, type TownsNowAnswer } from '#lib/townsNow.js';
 import {
 	eclipseFromApi,
 	eclipseListFromApi,
@@ -197,6 +198,10 @@ export const TTL_S = {
 	seaPlaceIds: 21_600,
 	// The radar sends an image every 5 minutes; the list is not asked again before. A tile of an image never changes.
 	radar: 300,
+	// The weather of the 2,200 towns the API keeps ready (read once an hour) is served by the API with `max-age=300`: asked again
+	// after as long. An answer the site cannot use (the API has no fresh one, or not yet the rain of 3 hours) is asked again after a minute.
+	townsNow: 60,
+	townsNowUnusable: 60,
 	radarNowcast: 60,
 	radarTile: 86_400,
 	// A PIAF tile at the address of its run (`?run=`); a tile asked without it, or of another run, is kept `radarNowcast`.
@@ -291,6 +296,7 @@ function vigieOperation(path: string): string {
 	if (pathname === '/v1/providers') return 'providers';
 	if (pathname === '/v1/point') return 'point';
 	if (pathname === '/v1/points') return 'points';
+	if (pathname === '/v1/towns/weather') return 'towns_weather';
 	if (pathname === '/v1/rain/soon') return 'rain_soon';
 	if (pathname === '/v1/gusts-hail/soon') return 'gusts_hail_soon';
 	if (pathname === '/v1/beaches/map') return 'beaches_map';
@@ -715,6 +721,31 @@ export async function getTowns(cells: { lat: number; lon: number }[]): Promise<T
 		attribution: townAttribution,
 		paused
 	};
+}
+
+// The snapshot of the towns (`/data/towns-now.json`): the answer of `GET /v1/towns/weather`, ready in the API for every visitor, shortened.
+// One entry, so a few at most. No budget of the day: the API reads it once an hour whoever asks, and the site asks it once a minute at most.
+const townsNowCache = new TtlCache(Date.now, 15_000, 4, 'towns_now');
+
+/**
+ * The weather "now" of the towns of the API's list, in one request to the API at most every minute whatever the number of
+ * visitors. Never old data: an answer served after a failed refresh (stale) older than the API's own limit is not used, and an
+ * API that cannot be read gives "not usable" too; the page then reads the cells of the towns as before.
+ */
+export async function getTownsNow(): Promise<{ answer: TownsNowAnswer; stale: boolean }> {
+	try {
+		const cached = await townsNowCache.get<TownsNowAnswer>(
+			'towns-now',
+			(v) => (v.usable ? TTL_S.townsNow : TTL_S.townsNowUnusable) * 1000,
+			async () => townsNowFromApi(await getJson('/v1/towns/weather', 30_000), Date.now() / 1000)
+		);
+		if (cached.stale && Date.now() - cached.fetchedAt > TOWNS_NOW_MAX_AGE_S * 1000)
+			return { answer: { usable: false, reason: 'stale' }, stale: true };
+		return { answer: cached.value, stale: cached.stale };
+	} catch (e) {
+		if (e instanceof ApiError) return { answer: { usable: false, reason: 'unreadable' }, stale: true };
+		throw e;
+	}
 }
 
 /**

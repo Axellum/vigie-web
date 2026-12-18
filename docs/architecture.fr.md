@@ -19,6 +19,17 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   `src/lib/warningsFeed.ts`). La réponse de chaque pays est celle de `/data/warnings/<cc>.json`, que les pages d'un pays
   et le widget lisent seuls : des textes courts et des formes partagées (une forme par territoire, pas une par
   vigilance). Les textes complets arrivent avec la page de l'alerte ou avec `/data/warning/<cc>/<id>.json`.
+- **Les pastilles météo de la carte, à « Maintenant », viennent d'une seule réponse.** L'API lit la météo d'une liste fixe
+  d'environ 2 200 villes une fois par heure et la garde prête (`GET /v1/towns/weather`) ; le site la sert, raccourcie, à
+  `/data/towns-now.json` (gardée une minute, une fois pour tous les visiteurs). Une pastille dont la maille de la grille
+  météo s'y trouve n'a besoin d'aucune requête propre (environ la moitié des villes que le fond de carte nomme, le 18/12/2026 : la liste est celle de l'API, pas celle de la carte) ; la page la demande d'abord, puis toutes les 5 minutes tant qu'elle
+  est à l'écran. Les mailles qu'elle ne contient pas, les autres échéances de la barre (demain, une heure à venir), la
+  petite carte sous le pointeur et la carte entière lisent la maille par `/data/towns.json` comme avant, et la page fait de
+  même quand la réponse dit qu'elle n'est pas utilisable (l'API n'en a pas de fraîche, ou pas encore la pluie des 3
+  prochaines heures : `usable: false` avec une raison, jamais une erreur). La pluie d'une telle pastille est la somme des 3
+  prochaines heures du modèle ; une fois la maille lue en entier (un survol, une carte), elle montre la pluie à 5 minutes
+  de PIAF sur la France, qui peut différer (jusqu'à 8,6 mm à Nice le 18/12/2026, 4 pastilles sur 25 villes de France
+  changeant leur goutte). `src/lib/townsNow.ts`, `src/lib/townLayer.svelte.ts`.
 - **Autour de moi** (`/near`). Le lieu est choisi dans le navigateur (sa position, un clic sur la carte, ou l'adresse
   de la page, `#lat,lon,radius[,profile]`) et l'appariement s'y fait, sur les données que chaque visiteur charge : les
   vigilances des pays alentour (une zone qui contient le lieu, un tronçon de cours d'eau à moins de 5 km, les zones à
