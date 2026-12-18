@@ -12,6 +12,7 @@ import {
 	pickRainOverlay,
 	pickRainStack,
 	RAIN_FIELD_STAMP,
+	frameNear,
 	rainFieldFromApi,
 	rainPieces,
 	rainLevelFrom,
@@ -47,6 +48,12 @@ describe('the AROME-PI nowcast of the answer', () => {
 const threeGrids = { ...fixture, nowcast: null };
 
 describe('rainField', () => {
+	it('says the list is incomplete only when the API says so (an API that does not say it is read as complete)', () => {
+		expect(rainFieldFromApi(threeGrids)!.complete).toBe(true);
+		expect(rainFieldFromApi({ ...threeGrids, complete: true })!.complete).toBe(true);
+		expect(rainFieldFromApi({ ...threeGrids, complete: false })!.complete).toBe(false);
+	});
+
 	it('parses the recorded rain-field payload and rewrites frame URLs to the site proxy', () => {
 		const rf = rainFieldFromApi(threeGrids);
 		expect(rf?.status).toBe('ok');
@@ -219,5 +226,75 @@ describe('rainField', () => {
 		expect(parseRainFieldChoice('invalid')).toBe(false);
 		expect(parseRainFieldChoice('{"on":false}')).toBe(false);
 		expect(parseRainFieldChoice('{"on":true}')).toBe(true);
+	});
+});
+
+describe('the same instant on every level (the images the quarter of an hour finds)', () => {
+	const frames = (leads: number[]) =>
+		leads.map((leadHours) => ({
+			stamp: `s${leadHours}`,
+			validUtc: 1_000_000 + leadHours * 3600,
+			leadHours,
+			url: `/u/${leadHours}`
+		}));
+	const level = (
+		id: 'world' | 'europe' | 'france' | 'france_pi',
+		bounds: [number, number, number, number],
+		minZoom: number,
+		leads: number[]
+	) => ({
+		id,
+		model: id,
+		bounds,
+		minZoom,
+		runUtc: null,
+		frames: frames(leads)
+	});
+	// What the site serves: the ARPEGE every 3 h, the AROME every hour, the AROME-PI every quarter of an hour.
+	const field: RainField = {
+		status: 'ok',
+		baseUtc: 1_000_000,
+		stale: false,
+		complete: true,
+		legend: [],
+		attribution: null,
+		note: null,
+		levels: [
+			level('world', [-180, -85, 180, 85], 0, [-2, 1, 4, 7]),
+			level('europe', [-32, 20, 42, 72], 3, [-2, 1, 4, 7]),
+			level('france', [-12, 37.5, 16, 55.4], 5, [-1, 0, 1, 2, 3]),
+			level('france_pi', [-5.985, 41.015, 10.495, 51.495], 5, [0.25, 0.5, 0.75, 1, 1.25])
+		]
+	};
+
+	it('gives a coarse level the image of the step it is in, within half its step', () => {
+		const world = field.levels[0];
+		expect(frameNear(world, 0.5)?.leadHours).toBe(1);
+		expect(frameNear(world, 1)?.leadHours).toBe(1);
+		expect(frameNear(world, 2.4)?.leadHours).toBe(1);
+		expect(frameNear(world, 2.6)?.leadHours).toBe(4);
+		// Further than half a step from every image: none, not a wrong hour.
+		expect(frameNear(world, 20)).toBeNull();
+		expect(frameNear(field.levels[3], 0.5)?.leadHours).toBe(0.5);
+		expect(frameNear({ ...world, frames: [] }, 1)).toBeNull();
+	});
+
+	it('draws the coarser levels around the nowcast at a quarter of an hour, not a bare map', () => {
+		const ids = (view: [number, number, number, number], zoom: number, lead: number) =>
+			pickRainStack(field, view, zoom, lead, '').map((o) => o.level);
+		// A view reaching past the AROME-PI box (Spain, Atlantic): at lead 0.5 the old exact match left only the nowcast.
+		expect(ids([-12, 36, 6, 46], 6, 0.5)).toEqual(['europe', 'france', 'france_pi']);
+		expect(ids([-12, 36, 6, 46], 6, 1)).toEqual(['europe', 'france', 'france_pi']);
+		// The image each level draws is the nearest to that instant.
+		const stack = pickRainStack(field, [-12, 36, 6, 46], 6, 0.5, '');
+		expect(stack.map((o) => o.url)).toEqual(['/u/1', '/u/0', '/u/0.5']);
+		// Zoomed out to the world at that instant: the world still has its image.
+		expect(ids([-170, -58, 190, 75], 1.4, 0.5)).toEqual(['world']);
+	});
+
+	it('names the finest level in the legend with its own image', () => {
+		const active = pickRainOverlay(field, [-12, 36, 6, 46], 6, 0.5, '');
+		expect(active?.level.id).toBe('france_pi');
+		expect(active?.frame.leadHours).toBe(0.5);
 	});
 });

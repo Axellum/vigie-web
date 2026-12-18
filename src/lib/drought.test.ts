@@ -3,13 +3,18 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
 	DROUGHT_COUNTRIES,
+	droughtAvailabilityOf,
 	droughtFromApi,
 	droughtLevelLabel,
 	droughtSeverityTone,
 	droughtStatusFromApi,
+	droughtSummary,
 	droughtText,
+	droughtWaterBreakdown,
 	isCoveredDroughtCountry,
-	waterTypeLabel
+	waterTypeLabel,
+	waterTypeList,
+	type DroughtAvailability
 } from './drought';
 
 const fixture = (name: string) =>
@@ -91,5 +96,205 @@ describe('VigiEau drought restrictions', () => {
 		}
 		expect(droughtText('fr', 'ambiguousNote', { types: 'Eau superficielle (SUP)' })).toContain('VigiEau');
 		expect(droughtText('en', 'ambiguousNote', { types: 'Surface water (SUP)' })).toContain('VigiEau');
+	});
+});
+
+/** An `availability` entry as the API gives it. */
+const entry = (status: string, as_of: string | null = null) => ({
+	status,
+	as_of,
+	source_revision: null,
+	official_url: null,
+	freshness: null,
+	pending_since: null
+});
+
+describe('VigiEau drought restrictions told water type by water type', () => {
+	// Toulouse, 18/12/2026 (e2e/fixtures/drought-toulouse.json): drinking and surface water confirmed free of restriction,
+	// groundwater unknown since August, so the API's overall status is `unavailable`.
+	const toulouse = fixture('drought-toulouse.json');
+	// Fort-de-France, the same day: the same answer, but VigiEau gives no date at all for groundwater.
+	const fortDeFrance = {
+		status: 'unavailable',
+		max_level: null,
+		restrictions_in_force: null,
+		department: null,
+		zones: [],
+		availability: {
+			AEP: entry('confirmed_none', '2026-12-18T13:45:28Z'),
+			SUP: entry('confirmed_none', '2026-12-18T13:45:28Z'),
+			SOU: entry('unavailable', null)
+		},
+		as_of: '2026-12-18T13:45:28Z',
+		attribution: toulouse.attribution
+	};
+
+	it('sorts the types of Toulouse: two without restriction, groundwater unavailable', () => {
+		const detail = droughtFromApi(toulouse)!;
+		expect(detail.status).toBe('unavailable');
+		expect(detail.availability.SOU).toMatchObject({ status: 'unavailable', asOf: '2026-08-20T09:43:35Z' });
+		expect(droughtWaterBreakdown(detail.availability)).toEqual({
+			zoned: [],
+			none: ['AEP', 'SUP'],
+			unavailable: ['SOU'],
+			partial: true
+		});
+	});
+
+	it('says type by type what VigiEau says in Toulouse, in French and in English, from the point or the detail', () => {
+		const detail = droughtFromApi(toulouse)!;
+		const point = droughtStatusFromApi(toulouse)!;
+		for (const availability of [detail.availability, point.availability]) {
+			expect(droughtSummary('fr', 'unavailable', null, availability)).toEqual({
+				text: 'Sécheresse (VigiEau) : aucune restriction pour eau potable, eaux superficielles ; indisponible pour eaux souterraines',
+				muted: true
+			});
+			expect(droughtSummary('en', 'unavailable', null, availability)).toEqual({
+				text: 'Drought (VigiEau): no restriction for drinking water, surface water; unavailable for groundwater',
+				muted: true
+			});
+		}
+		expect(waterTypeList('fr', ['AEP', 'SUP'], 'panel')).toBe(
+			'eau potable, eaux superficielles (rivières, plans d’eau)'
+		);
+		expect(droughtText('fr', 'unavailableForType', { types: waterTypeList('fr', ['SOU'], 'panel') })).toBe(
+			'Indisponible pour : eaux souterraines (nappes). Pour ce type d’eau, l’absence affichée ne garantit pas l’absence de restriction.'
+		);
+		expect(droughtText('en', 'noneForTypes', { types: waterTypeList('en', ['AEP', 'SUP'], 'panel') })).toBe(
+			'No restriction in force for: drinking water, surface water (rivers, lakes).'
+		);
+	});
+
+	it('tells Fort-de-France the same way, though VigiEau gives no date for groundwater', () => {
+		const point = droughtStatusFromApi(fortDeFrance)!;
+		expect(point.availability.SOU).toMatchObject({ status: 'unavailable', asOf: null });
+		expect(droughtWaterBreakdown(point.availability)).toMatchObject({
+			none: ['AEP', 'SUP'],
+			unavailable: ['SOU']
+		});
+		expect(droughtSummary('fr', point.status, point.maxLevel, point.availability)?.text).toBe(
+			'Sécheresse (VigiEau) : aucune restriction pour eau potable, eaux superficielles ; indisponible pour eaux souterraines'
+		);
+	});
+
+	it('keeps the line of before when VigiEau can tell for no type', () => {
+		const all = { AEP: entry('unavailable'), SUP: entry('unavailable'), SOU: entry('unavailable') };
+		const point = droughtStatusFromApi({ ...fortDeFrance, availability: all })!;
+		expect(droughtWaterBreakdown(point.availability)).toEqual({
+			zoned: [],
+			none: [],
+			unavailable: ['AEP', 'SUP', 'SOU'],
+			partial: false
+		});
+		for (const availability of [point.availability, {}]) {
+			expect(droughtSummary('fr', 'unavailable', null, availability)).toEqual({
+				text: droughtText('fr', 'summaryUnavailable'),
+				muted: true
+			});
+			expect(droughtSummary('en', 'unavailable', null, availability)?.text).toBe(
+				droughtText('en', 'summaryUnavailable')
+			);
+		}
+	});
+
+	it('names the unavailable type next to the level when another type is under restrictions', () => {
+		const point = droughtStatusFromApi({
+			status: 'available',
+			max_level: 'alerte',
+			restrictions_in_force: true,
+			department: '31',
+			zones: [{ id: 7, name: 'Garonne aval', water_type: 'AEP', level: 'alerte' }],
+			availability: {
+				AEP: entry('available', '2026-12-18T13:45:28Z'),
+				SUP: entry('confirmed_none', '2026-12-18T13:45:28Z'),
+				SOU: entry('unavailable', '2026-08-20T09:43:35Z')
+			},
+			attribution: toulouse.attribution
+		})!;
+		expect(droughtWaterBreakdown(point.availability)).toEqual({
+			zoned: ['AEP'],
+			none: ['SUP'],
+			unavailable: ['SOU'],
+			partial: true
+		});
+		expect(droughtSummary('fr', point.status, point.maxLevel, point.availability)).toEqual({
+			text: 'Sécheresse (VigiEau) : Alerte ; indisponible pour eaux souterraines',
+			muted: false
+		});
+		expect(droughtSummary('en', point.status, point.maxLevel, point.availability)?.text).toBe(
+			'Drought (VigiEau): Alert; unavailable for groundwater'
+		);
+		expect(droughtSummary('fr', point.status, 'vigilance', point.availability)?.text).toBe(
+			'Sécheresse (VigiEau) : vigilance (pas de restriction obligatoire) ; indisponible pour eaux souterraines'
+		);
+	});
+
+	it('leaves the lines of a fully known answer as they were', () => {
+		const parsed = (availability: Record<string, unknown>) =>
+			droughtStatusFromApi({ status: 'available', availability, attribution: toulouse.attribution })!
+				.availability;
+		const known = parsed({
+			AEP: entry('available'),
+			SUP: entry('confirmed_none'),
+			SOU: entry('confirmed_none')
+		});
+		expect(droughtSummary('fr', 'available', 'crise', known)?.text).toBe('Sécheresse (VigiEau) : Crise');
+		const none = parsed({
+			AEP: entry('confirmed_none'),
+			SUP: entry('confirmed_none'),
+			SOU: entry('confirmed_none')
+		});
+		expect(droughtSummary('fr', 'confirmed_none', null, none)).toEqual({
+			text: droughtText('fr', 'summaryNone'),
+			muted: true
+		});
+		expect(droughtSummary('fr', 'available', null, known)).toBeNull();
+	});
+
+	it('never says a type VigiEau could not read is free of restrictions, whatever the other types say', () => {
+		const statuses = [null, 'available', 'confirmed_none', 'unavailable'] as const;
+		for (const aep of statuses)
+			for (const sup of statuses)
+				for (const sou of statuses) {
+					const availability: Record<string, DroughtAvailability> = {};
+					for (const [wt, st] of [
+						['AEP', aep],
+						['SUP', sup],
+						['SOU', sou]
+					] as const)
+						if (st)
+							availability[wt] = {
+								status: st,
+								asOf: null,
+								sourceRevision: null,
+								officialUrl: null,
+								freshness: null,
+								pendingSince: null
+							};
+					const anyUnavailable = Object.values(availability).some((a) => a.status === 'unavailable');
+					const global =
+						anyUnavailable && !Object.values(availability).some((a) => a.status === 'available')
+							? 'unavailable'
+							: 'confirmed_none';
+					for (const lang of ['fr', 'en'] as const) {
+						const line = droughtSummary(lang, global, null, availability)?.text ?? '';
+						if (!anyUnavailable) continue;
+						expect(line, JSON.stringify(availability)).not.toBe(droughtText(lang, 'summaryNone'));
+						expect(line, JSON.stringify(availability)).toMatch(
+							lang === 'fr' ? /indisponible/ : /unavailable/
+						);
+						const b = droughtWaterBreakdown(availability);
+						expect(b.none.some((wt) => b.unavailable.includes(wt))).toBe(false);
+					}
+				}
+	});
+
+	it('takes the availability of the detail when it lists types, else that of the point', () => {
+		const point = droughtStatusFromApi(toulouse)!;
+		const emptyDetail = droughtFromApi({ ...toulouse, availability: {} })!;
+		expect(droughtAvailabilityOf(emptyDetail, point)).toBe(point.availability);
+		const detail = droughtFromApi(toulouse)!;
+		expect(droughtAvailabilityOf(detail, null)).toBe(detail.availability);
+		expect(droughtAvailabilityOf(null, null)).toEqual({});
 	});
 });

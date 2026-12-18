@@ -23,6 +23,7 @@ import {
 	type TownsAnswer,
 	type TownWeather
 } from '#lib/townWeather.js';
+import { TOWNS_NOW_MAX_AGE_S, townsNowFromApi, type TownsNowAnswer } from '#lib/townsNow.js';
 import {
 	eclipseFromApi,
 	eclipseListFromApi,
@@ -197,6 +198,10 @@ export const TTL_S = {
 	seaPlaceIds: 21_600,
 	// The radar sends an image every 5 minutes; the list is not asked again before. A tile of an image never changes.
 	radar: 300,
+	// The weather of the 2,200 towns the API keeps ready (read once an hour) is served by the API with `max-age=300`: asked again
+	// after as long. An answer the site cannot use (the API has no fresh one, or not yet the rain of 3 hours) is asked again after a minute.
+	townsNow: 60,
+	townsNowUnusable: 60,
 	radarNowcast: 60,
 	radarTile: 86_400,
 	// A PIAF tile at the address of its run (`?run=`); a tile asked without it, or of another run, is kept `radarNowcast`.
@@ -291,6 +296,7 @@ function vigieOperation(path: string): string {
 	if (pathname === '/v1/providers') return 'providers';
 	if (pathname === '/v1/point') return 'point';
 	if (pathname === '/v1/points') return 'points';
+	if (pathname === '/v1/towns/weather') return 'towns_weather';
 	if (pathname === '/v1/rain/soon') return 'rain_soon';
 	if (pathname === '/v1/gusts-hail/soon') return 'gusts_hail_soon';
 	if (pathname === '/v1/beaches/map') return 'beaches_map';
@@ -715,6 +721,31 @@ export async function getTowns(cells: { lat: number; lon: number }[]): Promise<T
 		attribution: townAttribution,
 		paused
 	};
+}
+
+// The snapshot of the towns (`/data/towns-now.json`): the answer of `GET /v1/towns/weather`, ready in the API for every visitor, shortened.
+// One entry, so a few at most. No budget of the day: the API reads it once an hour whoever asks, and the site asks it once a minute at most.
+const townsNowCache = new TtlCache(Date.now, 15_000, 4, 'towns_now');
+
+/**
+ * The weather "now" of the towns of the API's list, in one request to the API at most every minute whatever the number of
+ * visitors. Never old data: an answer served after a failed refresh (stale) older than the API's own limit is not used, and an
+ * API that cannot be read gives "not usable" too; the page then reads the cells of the towns as before.
+ */
+export async function getTownsNow(): Promise<{ answer: TownsNowAnswer; stale: boolean }> {
+	try {
+		const cached = await townsNowCache.get<TownsNowAnswer>(
+			'towns-now',
+			(v) => (v.usable ? TTL_S.townsNow : TTL_S.townsNowUnusable) * 1000,
+			async () => townsNowFromApi(await getJson('/v1/towns/weather', 30_000), Date.now() / 1000)
+		);
+		if (cached.stale && Date.now() - cached.fetchedAt > TOWNS_NOW_MAX_AGE_S * 1000)
+			return { answer: { usable: false, reason: 'stale' }, stale: true };
+		return { answer: cached.value, stale: cached.stale };
+	} catch (e) {
+		if (e instanceof ApiError) return { answer: { usable: false, reason: 'unreadable' }, stale: true };
+		throw e;
+	}
 }
 
 /**
@@ -1289,23 +1320,28 @@ export function getWindFieldImage(level: FieldLevelId, stamp: string): Promise<C
 
 /** Global/Europe/France forecast rain overlays (`/v1/rain/field`, ADR 0041); older APIs without the route return `off`. */
 export function getRainField(): Promise<Cached<RainField | null>> {
-	return cache.get('rain-field', TTL_S.rainField * 1000, async () => {
-		try {
-			return rainFieldFromApi(await getJson('/v1/rain/field', 15_000));
-		} catch (e) {
-			if (e instanceof ApiError && e.status === 404)
-				return {
-					status: 'off',
-					baseUtc: null,
-					stale: false,
-					levels: [],
-					legend: [],
-					attribution: null,
-					note: null
-				};
-			throw e;
+	return cache.get(
+		'rain-field',
+		(v: RainField | null) => forecastListTtlMs(v?.complete, TTL_S.rainField),
+		async () => {
+			try {
+				return rainFieldFromApi(await getJson('/v1/rain/field', 15_000));
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404)
+					return {
+						status: 'off',
+						baseUtc: null,
+						stale: false,
+						complete: true,
+						levels: [],
+						legend: [],
+						attribution: null,
+						note: null
+					};
+				throw e;
+			}
 		}
-	});
+	);
 }
 
 /** One RGBA PNG overlay of the forecast rain field, cached by level and stamp; null when unknown. */
@@ -1354,18 +1390,30 @@ export function getObservedRainTile(
 // second node of AROME) is about 4 times the test images of the west of France (55 kB, 2026-11-29): about 0.2 MB; the last 12
 // are kept, about 2.5 MB.
 export const CLOUD_TTL_S = { field: 300, image: 86_400 } as const;
+
+/**
+ * How long the list of a forecast map (rain, clouds) is kept: the API says `complete` false while it still makes the frames (a first
+ * read after a quiet while, a new run), and the list is then kept this long only, so that the visitors get the rest within the minute.
+ */
+export const INCOMPLETE_FIELD_TTL_S = 30;
+const forecastListTtlMs = (complete: boolean | undefined, ttlS: number) =>
+	(complete === false ? INCOMPLETE_FIELD_TTL_S : ttlS) * 1000;
 const cloudFieldImages = new TtlCache(Date.now, 15_000, 12, 'cloud_field_images');
 
 /** The forecast clouds (`/v1/cloud/field`); an API without the route answers `off`. */
 export function getCloudField(): Promise<Cached<CloudField | null>> {
-	return cache.get('cloud-field', CLOUD_TTL_S.field * 1000, async () => {
-		try {
-			return cloudFieldFromApi(await getJson('/v1/cloud/field', 15_000));
-		} catch (e) {
-			if (e instanceof ApiError && e.status === 404) return offCloudField();
-			throw e;
+	return cache.get(
+		'cloud-field',
+		(v: CloudField | null) => forecastListTtlMs(v?.complete, CLOUD_TTL_S.field),
+		async () => {
+			try {
+				return cloudFieldFromApi(await getJson('/v1/cloud/field', 15_000));
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) return offCloudField();
+				throw e;
+			}
 		}
-	});
+	);
 }
 
 /** One image of the forecast clouds, cached by level and stamp; null when unknown. */

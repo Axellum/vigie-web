@@ -22,6 +22,23 @@ export interface PollensResponse {
 	attribution: string | null;
 }
 
+/**
+ * The domain of CAMS Europe (Open-Meteo `cams_europe`: 30° N to 72° N, 25° W to 45° E), the same box as the API's
+ * (`app/collectors/flood_air.py`, CAMS_EUROPE_*): outside it the API gives no pollen, so the site does not ask.
+ */
+export const POLLENS_BOX = { south: 30, north: 72, west: -25, east: 45 } as const;
+
+/** Whether a position is in the domain of the pollen forecast; false for no position. */
+export function inPollensBox(at: { lat: number; lon: number } | null | undefined): boolean {
+	return (
+		!!at &&
+		at.lat >= POLLENS_BOX.south &&
+		at.lat <= POLLENS_BOX.north &&
+		at.lon >= POLLENS_BOX.west &&
+		at.lon <= POLLENS_BOX.east
+	);
+}
+
 /** Below this peak (grains/m³) a species is left out: the model gives tiny figures all year round. */
 export const POLLEN_SHOWN_FROM = 1;
 

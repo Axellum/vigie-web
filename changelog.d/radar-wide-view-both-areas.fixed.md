@@ -1,0 +1,1 @@
+- The rain radar draws every mosaic a wide view reaches (Europe's and North America's together on a full-screen map), not only the one the centre of the view is in; the card and the player stay on the centre's mosaic.

@@ -27,7 +27,7 @@
 	import { hazardRow, warningRow } from '#lib/rows.js';
 	import { nearSurfSpots, surfText } from '#lib/surf.js';
 	import { tideSourceText } from '#lib/tideSource.js';
-	import { droughtLevelLabel, droughtText } from '#lib/drought.js';
+	import { droughtAvailabilityOf, droughtSummary } from '#lib/drought.js';
 	import { avalancheLevelLabel, avalancheText } from '#lib/avalanches.js';
 	import { catnatSummary } from '#lib/catnat.js';
 	import { pollenText, speciesLabel } from '#lib/pollens.js';
@@ -136,25 +136,28 @@
 			</p>
 		{/each}
 		{#if s.hasDrought}
-			{@const dStatus = s.drought?.status ?? s.w?.drought?.status}
-			{@const dLevel = s.drought?.maxLevel ?? s.w?.drought?.maxLevel}
-			<p class="small">
-				{#if dLevel === 'vigilance'}
-					{droughtText(lang, 'summaryVigilance')}
-				{:else if dLevel}
-					{droughtText(lang, 'summaryActive', { level: droughtLevelLabel(lang, dLevel) })}
-				{:else if dStatus === 'confirmed_none'}
-					<span class="muted">{droughtText(lang, 'summaryNone')}</span>
-				{:else if dStatus === 'unavailable'}
-					<span class="muted">{droughtText(lang, 'summaryUnavailable')}</span>
-				{/if}
-			</p>
+			{@const dSummary = droughtSummary(
+				lang,
+				s.drought?.status ?? s.w?.drought?.status,
+				s.drought?.maxLevel ?? s.w?.drought?.maxLevel,
+				droughtAvailabilityOf(s.drought, s.w?.drought)
+			)}
+			{#if dSummary}
+				<p class="small" data-testid="drought-summary">
+					{#if dSummary.muted}
+						<span class="muted">{dSummary.text}</span>
+					{:else}
+						{dSummary.text}
+					{/if}
+				</p>
+			{/if}
 		{/if}
 		{@render sargassumLine()}
-		{#if s.avalanches}
+		{#if s.avalancheSummary}
+			{@const av = s.avalancheSummary}
 			<p class="small">
-				{#if s.avalanches.status === 'active' && s.avalanches.maxLevel}
-					{avalancheText(lang, 'summary', { level: avalancheLevelLabel(lang, s.avalanches.maxLevel) })}
+				{#if av.status === 'active' && av.maxLevel}
+					{avalancheText(lang, 'summary', { level: avalancheLevelLabel(lang, av.maxLevel) })}
 				{:else}
 					<span class="muted">{avalancheText(lang, 'summaryNone')}</span>
 				{/if}
@@ -496,6 +499,7 @@
 		open={size === 'l' ||
 			(name === 'official' && s.here.length > 0) ||
 			(name === 'hazards' && s.near.length > 0)}
+		onopen={name === 'weather' ? () => (s.measuredWanted = true) : undefined}
 	/>
 {/snippet}
 {@render card()}

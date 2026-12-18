@@ -73,6 +73,11 @@ export class RainFieldPainter {
 		this.#ask(stack);
 	}
 
+	/** Asks the images now, to have them decoded when a stack needs them (the coarser levels, for a zoom out). */
+	warm(urls: readonly string[]) {
+		for (const url of urls) void this.#image(url);
+	}
+
 	#ask(stack: readonly RainFieldOnMap[]) {
 		const generation = ++this.#generation;
 		this.#stopWaiting();

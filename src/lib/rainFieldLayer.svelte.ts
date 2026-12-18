@@ -2,8 +2,10 @@
 // Fetches `/data/rain-field` (cached 5 min on the server) and stacks the models (ARPEGE World, ARPEGE Europe, AROME France)
 // that reach the current zoom and view for the chosen lead time (+1 h .. +24 h); the legend names the finest of them.
 import { boxesOverlap, type Box } from './geo';
+import type { FrameOptions } from './mapMoment.svelte';
 import {
 	availableLeadHours,
+	frameNear,
 	pickRainOverlay,
 	pickRainStack,
 	type RainField,
@@ -17,6 +19,8 @@ export const RAIN_FIELD_KEY = 'vigie-rain-field';
 const BUTTON_LEADS = [1, 2, 3, 6, 12, 24, 48];
 const REFRESH_MS = 600_000;
 const RETRY_MS = 60_000;
+/** The list the API gave while it still made the frames (`complete` false) is asked again after this long, not after `REFRESH_MS`. */
+const INCOMPLETE_MS = 30_000;
 /** After an image went missing, the list is asked again once it is at least this old. */
 const MISSING_MS = 30_000;
 
@@ -33,6 +37,12 @@ export class RainFieldLayer {
 	#on = $state(false);
 	#view = $state<Box | null>(null);
 	#zoom = $state(0);
+	/**
+	 * The view and zoom the images are chosen for: those of `#view` once a move is over, and, while the map moves (`moving`),
+	 * where it is now, so that the levels follow the map instead of staying those of where it started.
+	 */
+	#drawView = $state<Box | null>(null);
+	#drawZoom = $state(0);
 	field = $state<RainField | null>(null);
 	status = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
 	/** Chosen lead time in hours (defaults to the first available, typically +1 h). */
@@ -121,11 +131,61 @@ export class RainFieldLayer {
 	/** The image shown is of the AROME-PI nowcast (a quarter of an hour), not of a model's hour. */
 	readonly quarter = $derived(this.active?.level.id === 'france_pi');
 
-	readonly #stack = $derived(pickRainStack(this.field, this.#view, this.#zoom, this.leadHours, ''));
+	/**
+	 * The texts of the badge and of the legend: with the lead time (+3 h) for a model's later hour, without it for a quarter of the
+	 * nowcast and for the step in progress of a 3-hourly level (a lead of 0 or less), which is no "+0 h".
+	 */
+	readonly badgeKey = $derived(
+		this.quarter
+			? 'rainField.badgeQuarter'
+			: (this.active?.frame.leadHours ?? 1) <= 0
+				? 'rainField.badgeNow'
+				: 'rainField.badge'
+	);
+	readonly legendKey = $derived(
+		this.quarter
+			? 'rainField.legendQuarter'
+			: (this.active?.frame.leadHours ?? 1) <= 0
+				? 'rainField.legendNow'
+				: 'rainField.legend'
+	);
+
+	/**
+	 * How the ruler of time reads `times`: each instant stands for half the step of the coarsest level that has an image of it
+	 * (the ARPEGE of 3 hours, not the 30 minutes to the next quarter of the AROME-PI), so that no instant falls between two images.
+	 */
+	readonly frameOptions = $derived.by<FrameOptions>(() => {
+		const step = new Map<number, number>();
+		for (const l of this.field?.levels ?? []) {
+			if (!this.#usable(l)) continue;
+			let own = Infinity;
+			for (let i = 1; i < l.frames.length; i++)
+				own = Math.min(own, l.frames[i].validUtc - l.frames[i - 1].validUtc);
+			if (!Number.isFinite(own) || own <= 0) continue;
+			for (const f of l.frames) step.set(f.validUtc, Math.max(step.get(f.validUtc) ?? 0, own));
+		}
+		return { stepOfS: (t) => step.get(t) };
+	});
+
+	readonly #stack = $derived(pickRainStack(this.field, this.#drawView, this.#drawZoom, this.leadHours, ''));
+
+	/**
+	 * The images of the two coarsest levels at the chosen lead time, asked before any zoom needs them: leaving a finer level (a
+	 * zoom out from France) the map draws the coarser one at once, with no wait for its image, and so no bare map.
+	 */
+	readonly warm = $derived.by<string[]>(() => {
+		if (!this.#on || this.none || this.field?.status !== 'ok') return [];
+		return this.field.levels
+			.filter((l) => l.id === 'world' || l.id === 'europe')
+			.flatMap((l) => {
+				const frame = frameNear(l, this.leadHours);
+				return frame ? [frame.url] : [];
+			});
+	});
 
 	onMap(credit: string): RainFieldOnMap[] | null {
 		if (!this.#on || this.none) return null;
-		return pickRainStack(this.field, this.#view, this.#zoom, this.leadHours, credit);
+		return pickRainStack(this.field, this.#drawView, this.#drawZoom, this.leadHours, credit);
 	}
 
 	restore() {
@@ -136,9 +196,22 @@ export class RainFieldLayer {
 		}
 	}
 
+	/** The map stopped on this view: the levels, the ruler of time and the legend follow it. */
 	move(view: Box | null, zoom: number) {
 		this.#view = view;
 		this.#zoom = zoom;
+		this.#drawView = view;
+		this.#drawZoom = zoom;
+	}
+
+	/**
+	 * The map is moving, now here: only the images drawn follow it (the ruler of time and the legend wait for the end of the move,
+	 * so that the instant chosen does not jump on the way). Without it, a zoom out from France kept the one image of France on
+	 * a bare world until the end of the move, and a zoom in kept the world's coarse image until it.
+	 */
+	moving(view: Box | null, zoom: number) {
+		this.#drawView = view;
+		this.#drawZoom = zoom;
 	}
 
 	sync() {
@@ -148,7 +221,10 @@ export class RainFieldLayer {
 		if (
 			this.status === 'idle' ||
 			(this.status === 'failed' && age > RETRY_MS) ||
-			(this.status === 'ok' && (age > REFRESH_MS || (this.#stale && age > MISSING_MS)))
+			(this.status === 'ok' &&
+				(age > REFRESH_MS ||
+					(this.#stale && age > MISSING_MS) ||
+					(this.field?.complete === false && age > INCOMPLETE_MS)))
 		) {
 			void this.#load();
 		}
@@ -166,7 +242,8 @@ export class RainFieldLayer {
 	async #load() {
 		this.status = 'loading';
 		this.#at = Date.now();
-		const fresh = this.#stale;
+		// An incomplete list is not taken from the browser's copy either: the next one has more frames.
+		const fresh = this.#stale || this.field?.complete === false;
 		this.#stale = false;
 		try {
 			const response = await (fresh

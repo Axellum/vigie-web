@@ -199,7 +199,7 @@
 			/>
 			{#if radar.open}
 				<p class="muted small" data-testid="radar-coverage">
-					{tr(radar.covered ? 'frame.radarHint' : 'frame.radarNone')}
+					{tr(radar.reaches ? 'frame.radarHint' : 'frame.radarNone')}
 				</p>
 			{/if}
 
@@ -348,7 +348,7 @@
 					<p class="muted small">{tr('rainField.ruled')}</p>
 				{:else if rainField.active && rainField.field}
 					<p class="muted small" data-testid="rain-field-legend">
-						{tr(rainField.quarter ? 'rainField.legendQuarter' : 'rainField.legend', {
+						{tr(rainField.legendKey, {
 							model: rainField.active.level.model,
 							time: windTime(lang, rainField.active.frame.validUtc),
 							lead: rainField.active.frame.leadHours

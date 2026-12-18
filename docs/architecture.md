@@ -13,10 +13,22 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   everybody. The number of requests to the API depends on the number of distinct keys (hazards, one
   country's warnings, the providers' state) and on the cache times, not on the number of visitors.
 - **What is the same for everybody is rendered on the server**: the list of hazards, the pages of a country,
-  an area, an alert. The warnings of the map are loaded by the browser, country by country, for the
-  countries in view (from zoom 2.3), from `/data/warnings/<cc>.json`, which carries short texts and shared
-  shapes (one shape per territory, not one per warning). The full texts come with the alert's page or
-  `/data/warning/<cc>/<id>.json`.
+  an area, an alert. The warnings of the map are loaded by the browser for the countries in view (from
+  zoom 2.3), the countries asked for together in one request, `/data/warnings.json?cc=AD,BE,…` (sorted codes;
+  a country the source cannot give is `null` and named in `failed`, the others are given; `src/lib/warningsFeed.ts`).
+  Each country's answer is the one of `/data/warnings/<cc>.json`, which the country pages and the widget read on
+  their own: short texts and shared shapes (one shape per territory, not one per warning). The full texts come with
+  the alert's page or `/data/warning/<cc>/<id>.json`.
+- **The weather pills of the map, at "now", come from one answer.** The API reads the weather of a fixed list of about
+  2,200 towns once an hour and keeps it ready (`GET /v1/towns/weather`); the site serves it, shortened, as
+  `/data/towns-now.json` (kept a minute, once for every visitor). A pill whose cell of the weather grid is in it needs no
+  request of its own (about half of the towns the base map names are, on 2026-12-18: the list is the API's, not the map's); the page asks it first, and again every 5 minutes while it is on screen. The cells it does not hold, every
+  other moment of the bar (tomorrow, a coming hour), the short card under the pointer and the whole card read the cell through
+  `/data/towns.json` as before, and so does the page when the answer says it is not usable (the API has no fresh one, or not
+  yet the rain of the next 3 hours: `usable: false` with a reason, never an error). The rain of such a pill is the sum of the
+  model's next 3 hours; once the page has read the cell in full (a hover, a card) it shows the 5-minute rain of PIAF over
+  France, which can differ (up to 8.6 mm at Nice on 2026-12-18, 4 pills in 25 French towns changing their drop).
+  `src/lib/townsNow.ts`, `src/lib/townLayer.svelte.ts`.
 - **Near me** (`/near`). The place is chosen in the browser (its position, a click on the map, or the page's
   address, `#lat,lon,radius[,profile]`) and the matching is done there, on the data every visitor loads: the warnings of
   the countries around it (an area that holds it, a river section within 5 km, the areas within 2 km when a
@@ -26,7 +38,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   weather grid (0.05°, about 5 km), and the server caches each grid point and bounds the requests that reach
   the API (`docs/configuration.md`, "Weather by place"). What the browser knows about one place lives in
   `src/lib/placeState.svelte.ts` (the warnings, hazards, weather, tide and surf spots it loads as the place changes) and each card
-  is `src/lib/components/PlaceCard.svelte`, so that another page can show the same cards of a place without copying them.
+  is `src/lib/components/PlaceCard.svelte`, so that another page can show the same cards of a place without copying them. What
+  the weather already summarises (the drought, the avalanche bulletin) is asked in full only where a card draws it
+  (`src/lib/placeDetails.ts`).
 - **Search by name** (`/data/places.json?q=`). The server keeps the GeoNames places of at least 500 people
   (237,435, with the other names of the cities of 100,000 or more, so that "Genève" or "Londres" are found, and the
   French name of the cities of 50,000 or more and of the regions, shown in French)

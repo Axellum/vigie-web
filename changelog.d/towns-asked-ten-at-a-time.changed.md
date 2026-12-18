@@ -1,0 +1,1 @@
+- The weather pills of the home map ask the site for ten towns at a time instead of forty, the most important first, so the first pills of a wide view show in about a second instead of waiting for the slowest of forty cells.

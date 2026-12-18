@@ -372,6 +372,120 @@ test("an event unfolds into its official warnings, which open with the issuer's 
 	await expect(page.getByText(/Vigilances indisponibles pour le moment/)).toBeVisible();
 });
 
+test('the warnings of the countries in view are read in one request, and draw the zones of each country', async ({
+	page,
+	request
+}, info) => {
+	test.skip(info.project.name !== 'desktop', 'one viewport is enough for the map');
+	const asked: string[] = [];
+	page.on('request', (r) => {
+		if (new URL(r.url()).pathname.startsWith('/data/warnings')) asked.push(r.url());
+	});
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/');
+	await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+	await jumpView(page, 'Europe');
+	await expect(page.getByTestId('drawer-viewport-alerts').getByText(/^Dans la zone affichée : /)).toBeVisible(
+		{ timeout: 15_000 }
+	);
+	// Every country in view is in the same request, the codes sorted; none is asked for on its own.
+	await expect.poll(() => asked.length).toBeGreaterThan(0);
+	await page.waitForTimeout(1500);
+	const paths = asked.map((u) => new URL(u).pathname);
+	expect(paths.filter((p) => p !== '/data/warnings.json')).toEqual([]);
+	expect(asked).toHaveLength(1);
+	const codes = new URL(asked[0]).searchParams.get('cc')!.split(',');
+	expect(codes).toEqual([...codes].sort());
+	expect(codes.length).toBeGreaterThan(10);
+	expect(codes).toEqual(expect.arrayContaining(['ES', 'FR', 'HR']));
+	// The zones drawn for a country are those of its own page: the same shapes, the same keys.
+	const drawn = await page.evaluate(async () => {
+		const map = (
+			window as unknown as { vigieMap: { getSource(id: string): { getData(): Promise<unknown> } } }
+		).vigieMap;
+		const data = (await map.getSource('zones').getData()) as { features: { properties: { key: string } }[] };
+		return data.features.map((f) => f.properties.key);
+	});
+	for (const cc of [...recorded].filter((cc) => codes.includes(cc as string))) {
+		const own = await (await request.get(`/data/warnings/${cc}.json`)).json();
+		const expected = new Set<string>(
+			own.warnings.filter((w: Json) => w.shape && own.shapes[w.shape]).map((w: Json) => `${cc}|${w.shape}`)
+		);
+		expect(drawn.filter((key) => key.startsWith(`${cc}|`)).sort(), `zones of ${cc}`).toEqual(
+			[...expected].sort()
+		);
+	}
+	expect(drawn.length).toBeGreaterThan(0);
+});
+
+/** The requests a page makes for what only some places have (drought, avalanches, pollens, measured wind, aurora…). */
+const DETAIL_ROUTES = ['drought', 'avalanches', 'pollens', 'wind', 'aurora', 'climate', 'catnat'];
+function countDetails(page: Page) {
+	const asked: string[] = [];
+	page.on('request', (r) => {
+		const { pathname } = new URL(r.url());
+		const route = /^\/data\/([a-z]+)\.json$/.exec(pathname)?.[1];
+		if (route && DETAIL_ROUTES.includes(route)) asked.push(route);
+	});
+	return (route: string) => asked.filter((r) => r === route).length;
+}
+
+test('the place of the home map asks for what its cards draw: no detail the weather already summarises, one aurora', async ({
+	page
+}, info) => {
+	test.skip(info.project.name !== 'desktop', 'the requests do not depend on the viewport');
+	const count = countDetails(page);
+	// Paris: neither a massif nor a drought zone. The short cards draw no pollen and no measured wind either.
+	await page.goto('/#48.85,2.35,50');
+	await expect(page.locator('section.here h2')).toBeVisible();
+	await expect(page.getByTestId('here-board')).toBeVisible({ timeout: 15_000 });
+	await page.waitForTimeout(1500);
+	for (const route of ['drought', 'avalanches', 'pollens', 'wind']) {
+		expect(count(route), `/data/${route}.json`).toBe(0);
+	}
+	expect(count('aurora'), '/data/aurora.json').toBe(1);
+	expect(count('climate'), '/data/climate.json').toBe(1);
+});
+
+test('a massif is a line on the home map and the whole bulletin on "near me", each asked once', async ({
+	page
+}, info) => {
+	test.skip(info.project.name !== 'desktop', 'the requests do not depend on the viewport');
+	const count = countDetails(page);
+	// Chamonix, on the home map: the weather says the bulletin in one line, which is all the short card draws.
+	await page.goto('/?lang=fr#45.92,6.87,50');
+	await expect(page.getByText('Avalanches : danger 3 · Marqué')).toBeVisible({ timeout: 15_000 });
+	await page.waitForTimeout(1500);
+	expect(count('avalanches'), 'home map').toBe(0);
+	expect(count('drought'), 'home map').toBe(0);
+	// Near me: the bulletin in full is asked, once, and drawn.
+	await page.goto('/near?lang=fr#45.92,6.87,50');
+	await expect(page.getByText('Avalanches : danger 3 · Marqué')).toBeVisible({ timeout: 15_000 });
+	const card = page.locator('section.near-card').filter({ hasText: 'Avalanches : danger 3 · Marqué' });
+	await card.locator(':scope > details').evaluate((d: HTMLDetailsElement) => (d.open = true));
+	await expect(card.getByText('Secteur : Mont-Blanc')).toBeVisible();
+	await page.waitForTimeout(1000);
+	expect(count('avalanches'), 'near me').toBe(1);
+});
+
+test('near me asks for the measured wind when the detail of the weather is opened, not before', async ({
+	page
+}, info) => {
+	test.skip(info.project.name !== 'desktop', 'the requests do not depend on the viewport');
+	const count = countDetails(page);
+	await page.goto('/near?lang=fr#48.85,2.35,50');
+	const card = page
+		.locator('section.near-card')
+		.filter({ has: page.getByRole('heading', { name: /^Météo/ }) });
+	await expect(card.first()).toBeVisible({ timeout: 15_000 });
+	await page.waitForTimeout(1500);
+	expect(count('wind'), 'before opening').toBe(0);
+	await card.first().locator(':scope > details > summary').click();
+	await expect.poll(() => count('wind'), { timeout: 10_000 }).toBe(1);
+	await page.waitForTimeout(1000);
+	expect(count('wind'), 'after opening').toBe(1);
+});
+
 test('the places followed in this browser are cards with what is in force there, matched in the browser', async ({
 	page
 }) => {
@@ -1351,6 +1465,54 @@ test('VigiEau drought restrictions show in France with Etalab credit and stay hi
 		.click();
 	await expect(page.getByRole('heading', { name: /Drought restrictions \(VigiEau\)/ })).toBeVisible();
 	await expect(page.getByText('Reinforced alert', { exact: true }).first()).toBeVisible();
+});
+
+test('where VigiEau answers for some water types only, the place tells them one by one, never as free of restrictions', async ({
+	page
+}) => {
+	// Toulouse (e2e/fixtures/drought-toulouse.json): drinking and surface water without restriction, groundwater unknown.
+	const errors = collectErrors(page);
+	// The home map: the line comes from the summary the weather carries.
+	await page.goto('/?lang=fr#43.6,1.44,50');
+	await expect(page.getByTestId('drought-summary')).toHaveText(
+		'Sécheresse (VigiEau) : aucune restriction pour eau potable, eaux superficielles ; indisponible pour eaux souterraines',
+		{ timeout: 15_000 }
+	);
+	// Near me: the same line, and the panel tells each type, the warning kept on the one VigiEau could not read.
+	await page.goto('/near?lang=fr#43.6,1.44,50');
+	const summary = page.getByTestId('drought-summary');
+	await expect(summary).toHaveText(
+		'Sécheresse (VigiEau) : aucune restriction pour eau potable, eaux superficielles ; indisponible pour eaux souterraines',
+		{ timeout: 15_000 }
+	);
+	const card = page.locator('section.near-card').filter({ has: summary });
+	await card.locator(':scope > details').evaluate((d: HTMLDetailsElement) => (d.open = true));
+	await expect(card.getByTestId('drought-none-for')).toHaveText(
+		'Aucune restriction en cours pour : eau potable, eaux superficielles (rivières, plans d’eau).'
+	);
+	await expect(card.getByTestId('drought-unavailable-for')).toHaveText(
+		'Indisponible pour : eaux souterraines (nappes). Pour ce type d’eau, l’absence affichée ne garantit pas l’absence de restriction.'
+	);
+	await expect(card.getByText(/La disponibilité VigiEau est incomplète/)).toHaveCount(0);
+	await expect(
+		card.getByText('Aucune zone de restriction sécheresse active signalée par VigiEau ici.')
+	).toHaveCount(0);
+
+	await page.goto('/near?lang=en#43.6,1.44,50');
+	const summaryEn = page.getByTestId('drought-summary');
+	await expect(summaryEn).toHaveText(
+		'Drought (VigiEau): no restriction for drinking water, surface water; unavailable for groundwater',
+		{ timeout: 15_000 }
+	);
+	const cardEn = page.locator('section.near-card').filter({ has: summaryEn });
+	await cardEn.locator(':scope > details').evaluate((d: HTMLDetailsElement) => (d.open = true));
+	await expect(cardEn.getByTestId('drought-none-for')).toHaveText(
+		'No restriction in force for: drinking water, surface water (rivers, lakes).'
+	);
+	await expect(cardEn.getByTestId('drought-unavailable-for')).toHaveText(
+		'Unavailable for: groundwater (aquifers). For this water type, no restriction shown does not guarantee none applies.'
+	);
+	expect(errors).toEqual([]);
 });
 
 test('an active wildfire alert renders near_places fire items and NASA FIRMS disclaimer', async ({

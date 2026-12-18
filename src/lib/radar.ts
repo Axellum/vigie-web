@@ -21,13 +21,17 @@ export const RADAR_AREAS: Record<RadarArea, Box> = {
 	'north-america': [-170.33, 16.91, -49.99, 67.2]
 };
 
-/** The areas tried for the centre of a view, in this order: Météo-France's first (finer, and the rain at the ground), then the others. */
+/**
+ * The areas tried for the centre of a view, in this order. Europe's is one mosaic that holds Météo-France's rain over France and OPERA's
+ * around it (the API's ADR 0088), so it comes before France's: a view centred in France or in Italy shows the same picture. France's own
+ * mosaic stays the way back when the API has no image of Europe's (`gone`).
+ */
 const AREA_ORDER: readonly RadarArea[] = [
+	'europe',
 	'france',
 	'antilles',
 	'reunion',
 	'new-caledonia',
-	'europe',
 	'north-america'
 ];
 
@@ -42,6 +46,11 @@ export function radarCreditKey(
 
 /** The refresh of the list of images: an image comes every 5 minutes, so the list is not asked again before. */
 export const RADAR_REFRESH_MS = 300_000;
+/**
+ * An area the API has no image for (a gateway that stopped reading the files of its source) is left out of `radarAreaOf` for this long,
+ * then asked again: a view centred on France then gets Europe's mosaic instead of nothing (one mosaic at a time, ADR 0068).
+ */
+export const RADAR_GONE_MS = 300_000;
 
 export interface RadarClass {
 	/** The class starts at this rain rate (mm/h). */
@@ -183,6 +192,8 @@ export interface RadarOnMap {
 		bounds?: Box;
 		minZoom?: number;
 		maxZoom?: number;
+		/** The image of another mosaic than the card's, drawn whatever the instant the card has chosen: its own name and credit. */
+		other?: { key: string; credit: string };
 	}[];
 	/** The epoch of the image shown. */
 	active: number;
@@ -196,11 +207,18 @@ export interface RadarOnMap {
 
 /**
  * The area whose radar the card shows: close enough for the tiles (they start at `minZoom`), and the mosaic that holds the centre of
- * the view, Météo-France's first: France's box, then an overseas grid, then Europe's (OPERA) or North America's (ECCC). One mosaic at
- * a time, never two drawn on each other (the API's ADR 0068): a view of Madrid that shows a corner of France gets Europe's, a view
- * of France gets Météo-France's. Null when the card is not shown.
+ * the view: Europe's (Météo-France's rain over France joined to OPERA's, the API's ADR 0088), an overseas grid, or North America's
+ * (ECCC). One mosaic at a time, never two drawn on each other (ADR 0068), and the same picture of a place whatever the centre of the
+ * view: the choice no longer swaps between France's mosaic and Europe's at 9.8° E. Null when the card is not shown. The areas of
+ * `gone` (the API has no image of them now) are not tried: a view of France then gets France's own mosaic if Europe's is the one
+ * missing, and the other way round.
  */
-export function radarAreaOf(view: Box | null, zoom: number, minZoom: number): RadarArea | null {
+export function radarAreaOf(
+	view: Box | null,
+	zoom: number,
+	minZoom: number,
+	gone: readonly RadarArea[] = []
+): RadarArea | null {
 	if (view === null || zoom < minZoom) return null;
 	const [west, south, east, north] = view;
 	const lat = (south + north) / 2;
@@ -208,10 +226,69 @@ export function radarAreaOf(view: Box | null, zoom: number, minZoom: number): Ra
 	let lon = (west + east) / 2;
 	if (lon > 180) lon -= 360;
 	for (const area of AREA_ORDER) {
+		if (gone.includes(area)) continue;
 		const [w, s, e, n] = RADAR_AREAS[area];
 		if (lon >= w && lon <= e && lat >= s && lat <= n) return area;
 	}
 	return null;
+}
+
+/**
+ * Whether the card has the PIAF forecast frames (+5 min to +1 h, France only, `GET /v1/radar/france/nowcast`) to add after the
+ * observed ones: the mosaic is Europe's or France's and the centre of the view is in France, as when France's mosaic was the one chosen.
+ */
+export function radarNowcastWanted(view: Box | null, area: RadarArea | null): boolean {
+	if (view === null || (area !== 'europe' && area !== 'france')) return false;
+	const [west, south, east, north] = view;
+	const lat = (south + north) / 2;
+	let lon = (west + east) / 2;
+	if (lon > 180) lon -= 360;
+	const [w, s, e, n] = RADAR_FRANCE;
+	return lon >= w && lon <= e && lat >= s && lat <= n;
+}
+
+/** The order the other mosaics of a wide view are tried in: the widest first, so that a view over the Atlantic gets Europe's and North America's. */
+const WIDEST_FIRST: readonly RadarArea[] = [
+	'north-america',
+	'europe',
+	'france',
+	'antilles',
+	'reunion',
+	'new-caledonia'
+];
+
+/** Whether a view reaches a box, the view having its longitudes shifted by whole turns when the map is panned round the world. */
+function reaches(view: Box, box: Box): boolean {
+	const [west, south, east, north] = view;
+	if (east - west >= 360) return north >= box[1] && south <= box[3];
+	return [-360, 0, 360].some(
+		(turn) => west + turn <= box[2] && east + turn >= box[0] && north >= box[1] && south <= box[3]
+	);
+}
+
+/**
+ * The mosaics a view reaches besides `primary` (the one the centre of the view is in, which the card shows): close enough for the
+ * tiles, each drawn on its own part of the map and never on another's (the API's ADR 0068), so a mosaic that overlaps one already
+ * kept is left out. A view over the Atlantic that holds both Europe and North America draws both, instead of the one the centre is
+ * in. Empty when the view is too far out.
+ */
+export function radarOtherAreas(
+	view: Box | null,
+	zoom: number,
+	minZoom: number,
+	primary: RadarArea | null,
+	gone: readonly RadarArea[] = []
+): RadarArea[] {
+	if (view === null || zoom < minZoom) return [];
+	const kept: RadarArea[] = primary === null ? [] : [primary];
+	const overlaps = (a: Box, b: Box) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+	for (const area of WIDEST_FIRST) {
+		const box = RADAR_AREAS[area];
+		if (kept.includes(area) || gone.includes(area) || !reaches(view, box)) continue;
+		if (kept.some((other) => overlaps(RADAR_AREAS[other], box))) continue;
+		kept.push(area);
+	}
+	return primary === null ? kept : kept.slice(1);
 }
 
 /** A rain rate for a label: "0,1" in French, "0.1" in English; whole numbers without a decimal. */

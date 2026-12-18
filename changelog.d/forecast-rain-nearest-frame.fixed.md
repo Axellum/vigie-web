@@ -1,0 +1,1 @@
+- Forecast rain: at an instant a coarser model has no image of exactly (a quarter of an hour of the nowcast), each level now draws the image nearest to it, within half its step, so that zooming in over France no longer leaves a bare map around the AROME-PI box, nor shows a model an hour apart from the one below.

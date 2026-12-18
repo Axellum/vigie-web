@@ -36,6 +36,7 @@
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
 	import { rainShown } from '#lib/townWeather.js';
+	import { warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import { MapMoment } from '#lib/mapMoment.svelte.js';
@@ -43,7 +44,7 @@
 	import { CLOUD_FRAME_OPTIONS, CloudFieldLayer } from '#lib/cloudFieldLayer.svelte.js';
 	import { ObservedRainLayer } from '#lib/observedRainLayer.svelte.js';
 	import { formatObservedLatency } from '#lib/observedRain.js';
-	import { radarTime } from '#lib/radar.js';
+	import { radarCreditKey, radarTime } from '#lib/radar.js';
 	import { WindLayer } from '#lib/windLayer.svelte.js';
 	import { WindFieldLayer } from '#lib/windFieldLayer.svelte.js';
 	import { windTime } from '#lib/wind.js';
@@ -139,7 +140,6 @@
 	/** Zoom from which the official warnings of the countries in view are loaded. */
 	// Low enough for the Europe and United States shortcuts on a laptop screen.
 	const WARNINGS_MIN_ZOOM = 2.3;
-	const WARNINGS_REFRESH_MS = 120_000;
 	/** A country whose warnings failed is asked again after this delay, not at every move of the map. */
 	const WARNINGS_RETRY_MS = 30_000;
 
@@ -375,6 +375,7 @@
 	$effect(() => {
 		void radar.wanted;
 		void radar.area; // another area: its images are asked now
+		void radar.otherAreas; // the view reaches another mosaic: its images are asked too
 		untrack(() => radar.sync());
 	});
 	// An image comes every 5 minutes: the list is asked again then, not before (`RadarLayer.sync` keeps the delay).
@@ -452,9 +453,13 @@
 		void towns.towns;
 		void towns.on;
 		void towns.near;
+		// The moment of the ruler: at "now" the snapshot of the towns draws the pills, at another moment their cells are asked.
+		void towns.at;
+		void towns.moment;
 		untrack(() => towns.sync());
 	});
-	// A town's weather is asked again after a quarter of an hour (`TownLayer.sync` keeps the delay), "now" moves on each minute.
+	// A town's weather is asked again after a quarter of an hour (`TownLayer.sync` keeps the delay), "now" moves on each minute;
+	// the snapshot of the towns drawn at "now" is asked again after 5 minutes.
 	$effect(() => pollWhileVisible(() => towns.sync(), 60_000));
 
 	// --- the one moment of the map, chosen on the ruler of time under it: the radar, the forecast rain, the forecast wind and the
@@ -472,7 +477,8 @@
 	});
 	$effect(() => {
 		const times = rainField.times;
-		untrack(() => moment.offer('rainField', times));
+		const options = rainField.frameOptions;
+		untrack(() => moment.offer('rainField', times, options));
 	});
 	$effect(() => {
 		const times = flow.times;
@@ -533,6 +539,8 @@
 			townHover = null;
 			return;
 		}
+		// The short card draws the hours and the day of the town's cell: read it if the pill was drawn from the snapshot.
+		towns.ensure(town);
 		const box = mapwrap.getBoundingClientRect();
 		const x = at.left - box.left + at.width / 2 - TIP_W / 2;
 		const below = at.bottom - box.top + 8;
@@ -598,7 +606,9 @@
 		hazardsAttribution,
 		hazardsDisclaimer,
 		served: data.served,
-		uncovered: data.uncovered
+		uncovered: data.uncovered,
+		// The home panel draws short lines: what the weather already summarises is not asked again in full.
+		compact: true
 	}));
 	const round3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
 	// A position has no name: the town the map names nearest to it, when there is one within a few kilometres.
@@ -1032,7 +1042,7 @@
 			Number(beachesOn) +
 			Number(beachFlagsOn) +
 			Number(skiOn) +
-			Number(radar.open && radar.covered) +
+			Number(radar.open && radar.reaches) +
 			Number(observedRain.on) +
 			Number(rainField.on) +
 			Number(flow.on) +
@@ -1063,17 +1073,17 @@
 			status: previous?.data ? 'ok' : 'loading',
 			loadedAt: Date.now()
 		});
-		try {
-			const response = await fetch(`/data/warnings/${cc}.json`);
-			if (!response.ok) throw new Error(String(response.status));
-			const value = (await response.json()) as WarningsData;
+		// Read with the other countries asked for in the same turn (and with the state of a place), in one request.
+		const reading = await warningsFeed.read(cc, WARNINGS_REFRESH_MS);
+		if (reading) {
 			const boxes = new Map<string, Box>();
-			for (const [key, geometry] of Object.entries(value.shapes)) {
+			for (const [key, geometry] of Object.entries(reading.data.shapes)) {
 				const box = geometryBox(geometry);
 				if (box) boxes.set(key, box);
 			}
-			countries.set(cc, { status: 'ok', data: value, loadedAt: Date.now(), boxes });
-		} catch {
+			// Dated by when the browser received it: a reading shared with another asker is not newer than it is.
+			countries.set(cc, { status: 'ok', data: reading.data, loadedAt: reading.fetchedAt, boxes });
+		} else {
 			countries.set(cc, {
 				status: previous?.data ? 'ok' : 'error',
 				data: previous?.data,
@@ -1463,7 +1473,7 @@
 			if (hereState.skyCredit) list.push(hereState.skyCredit);
 			if (hereState.drought?.attribution) list.push(hereState.drought.attribution);
 			if (hereState.catnat?.attribution) list.push(hereState.catnat.attribution);
-			if (hereState.avalanches?.attribution) list.push(hereState.avalanches.attribution);
+			if (hereState.avalancheSummary?.attribution) list.push(hereState.avalancheSummary.attribution);
 			if (hereState.climate?.attribution) list.push(hereState.climate.attribution);
 			if (hereState.pollens?.attribution) list.push(hereState.pollens.attribution);
 			if (hereState.sargassum?.attribution) list.push(hereState.sargassum.attribution);
@@ -1487,6 +1497,7 @@
 		if (wind.on && wind.data?.attribution) list.push(wind.data.attribution);
 		if (radar.open && radar.covered && radar.data?.attribution) list.push(radar.data.attribution);
 		if (radar.open && radar.covered && radar.nowcastAttribution) list.push(radar.nowcastAttribution);
+		for (const credit of radar.otherAttributions) list.push(credit);
 		if (ign.on) list.push(tr('relief.credit'));
 		if (ign.photo) list.push(tr('photo.credit'));
 		if (ign.details) list.push(tr('details.credit'));
@@ -1734,7 +1745,7 @@
 	{#if rainField.on && rainField.active}
 		<div class="rf-badge" role="status" data-testid="rain-field-badge">
 			<span class="eyebrow">
-				{tr(rainField.quarter ? 'rainField.badgeQuarter' : 'rainField.badge', {
+				{tr(rainField.badgeKey, {
 					model: rainField.active.level.model,
 					lead: rainField.active.frame.leadHours,
 					time: windTime(lang, rainField.active.frame.validUtc)
@@ -1848,8 +1859,9 @@
 			{fires}
 			tides={tides.features}
 			sargassum={sargassum.pins(lang)}
-			radar={radar.onMap(tr(radar.creditKey))}
+			radar={radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
 			rainField={rainField.onMap(tr('rainField.credit'))}
+			rainWarm={rainField.warm}
 			onrainmissing={() => rainField.missing()}
 			{clouds}
 			observedRain={observedRain.onMap(tr('observedRain.credit'))}
@@ -1879,6 +1891,7 @@
 						: undefined}
 			globe
 			onselect={onMapSelect}
+			onmoving={(v, z) => rainField.moving(v, levelZoom(z, viewportWidth))}
 			onmove={(v, z) => {
 				view = v;
 				zoom = z;

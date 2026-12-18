@@ -5,10 +5,13 @@
 // is dropped when the map moves there.
 import type { Box } from './geo';
 import {
+	RADAR_GONE_MS,
 	RADAR_REFRESH_MS,
 	radarAreaOf,
 	radarCreditKey,
 	radarNowcastTiles,
+	radarNowcastWanted,
+	radarOtherAreas,
 	radarTiles,
 	type Radar,
 	type RadarArea,
@@ -25,7 +28,14 @@ const LAST_STEP_MS = 1500;
 export class RadarLayer {
 	/** The card is open (the rain is drawn); a reader can fold it away. */
 	open = $state(true);
-	#loaded = $state<{ area: RadarArea; radar: Radar; nowcast: RadarNowcast | null } | null>(null);
+	/** `nowcastAsked`: the PIAF frames were asked with these images (the centre of the view was in France), whether or not they came. */
+	#loaded = $state<{
+		area: RadarArea;
+		radar: Radar;
+		nowcast: RadarNowcast | null;
+		nowcastAsked: boolean;
+	} | null>(null);
+	#nowcastBusy = false;
 	status = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
 	/** The image chosen with the slider or by the animation; null follows the newest observed frame. */
 	#chosen = $state<number | null>(null);
@@ -41,12 +51,38 @@ export class RadarLayer {
 	/** The ruler is on an instant the radar has no image of: nothing is drawn. */
 	#none = $state(false);
 
+	/** The areas the API had no image for at the last ask (a gateway that stopped reading its source), with the time of that ask. */
+	#gone = $state<Partial<Record<RadarArea, number>>>({});
+	readonly #goneAreas = $derived(Object.keys(this.#gone) as RadarArea[]);
+	#probing = new Set<RadarArea>();
+
 	/** The area the map is on, close enough for the tiles: the card is shown for it (null: no card). */
-	readonly area = $derived(radarAreaOf(this.#view, this.#zoom, this.#loaded?.radar.minZoom ?? 3));
+	readonly area = $derived(
+		radarAreaOf(this.#view, this.#zoom, this.#loaded?.radar.minZoom ?? 3, this.#goneAreas)
+	);
 	/** The text of the credit of the radar of that area on the map (Météo-France, EUMETNET OPERA or ECCC). */
 	readonly creditKey = $derived(radarCreditKey(this.area));
 	/** The map is on an area of the radar. */
 	readonly covered = $derived(this.area !== null);
+	/** The other mosaics the view reaches (Europe's and North America's on a wide view over the Atlantic), drawn beside the card's. */
+	readonly otherAreas = $derived(
+		radarOtherAreas(this.#view, this.#zoom, this.#loaded?.radar.minZoom ?? 3, this.area, this.#goneAreas)
+	);
+	/** The images of the other mosaics asked so far, by area (`radar` null: the last ask failed, asked again after `RETRY_MS`). */
+	#others = $state<Partial<Record<RadarArea, { radar: Radar | null; at: number }>>>({});
+	/** The other mosaics of the view whose images are here. */
+	readonly drawnOthers = $derived(
+		this.open ? this.otherAreas.filter((a) => this.#others[a]?.radar != null) : []
+	);
+	/** The map shows a radar somewhere: on the card's mosaic or on another the view reaches. */
+	readonly reaches = $derived(this.covered || this.otherAreas.length > 0);
+	/** The credits of the other mosaics drawn (the text the API gave), for the map's list of sources. */
+	readonly otherAttributions = $derived(
+		this.drawnOthers.flatMap((a) => {
+			const text = this.#others[a]?.radar?.attribution;
+			return text ? [text] : [];
+		})
+	);
 	/** The observed images of the area in view; null while they are asked, and for the images of another area. */
 	readonly data = $derived(this.#loaded && this.#loaded.area === this.area ? this.#loaded.radar : null);
 	/** Optional PIAF +1h rain nowcast frames (France only); null when absent or on another area. */
@@ -119,12 +155,63 @@ export class RadarLayer {
 	);
 	readonly epoch = $derived(this.activeFrame?.epoch ?? null);
 
-	/** What the map draws (`credit`: the short credit of the radar for the map's attribution); null when nothing is to be seen. */
-	onMap(credit: string): RadarOnMap | null {
+	/**
+	 * The image of another mosaic for the instant the card is on: the newest on "now", else the one nearest the instant the ruler
+	 * chose within the interval of the images (none when it has none: nothing is drawn rather than another time's).
+	 */
+	#otherEpoch(radar: Radar): number | null {
+		const chosen = this.ruled ? this.#chosen : null;
+		if (chosen === null) return radar.frames.at(-1) ?? null;
+		const near = radar.frames.reduce<number | null>(
+			(best, e) => (best === null || Math.abs(e - chosen) < Math.abs(best - chosen) ? e : best),
+			null
+		);
+		return near !== null && Math.abs(near - chosen) <= radar.intervalMinutes * 60 ? near : null;
+	}
+
+	/**
+	 * What the map draws (`credit`: the short credit of the radar for the map's attribution, `creditOf` that of another mosaic);
+	 * null when nothing is to be seen.
+	 */
+	onMap(credit: string, creditOf: (area: RadarArea) => string = () => credit): RadarOnMap | null {
+		if (!this.open || this.#none) return null;
+		const others: RadarOnMap['frames'] = [];
+		for (const other of this.drawnOthers) {
+			const radar = this.#others[other]?.radar;
+			const epoch = radar ? this.#otherEpoch(radar) : null;
+			if (!radar || epoch === null) continue;
+			others.push({
+				epoch,
+				tiles: radarTiles(other, epoch),
+				kind: 'observed',
+				bounds: radar.bounds,
+				minZoom: radar.minZoom,
+				maxZoom: radar.maxZoom,
+				other: { key: `${other}-${epoch}`, credit: creditOf(other) }
+			});
+		}
+		const own = this.#onMapOwn(credit);
+		if (own === null) {
+			const first = this.drawnOthers.map((a) => this.#others[a]?.radar).find((r) => r != null);
+			if (others.length === 0 || !first) return null;
+			return {
+				frames: others,
+				active: others[0].epoch,
+				preload: false,
+				minZoom: first.minZoom,
+				maxZoom: first.maxZoom,
+				bounds: first.bounds,
+				attribution: others[0].other?.credit ?? credit
+			};
+		}
+		return others.length === 0 ? own : { ...own, frames: [...own.frames, ...others] };
+	}
+
+	#onMapOwn(credit: string): RadarOnMap | null {
 		const d = this.data;
 		const nc = this.nowcast;
 		const area = this.area;
-		if (!d || !area || !this.open || this.epoch === null || this.#none) return null;
+		if (!d || !area || this.epoch === null) return null;
 		return {
 			frames: this.timeline.map((f) =>
 				f.kind === 'nowcast' && nc
@@ -197,13 +284,83 @@ export class RadarLayer {
 
 	/** Load the list of images when it is missing or old. Call it from an effect of the page, and from a timer. */
 	sync() {
+		this.#syncGone();
+		this.#syncOthers();
 		const area = this.area;
 		if (!this.wanted || area === null || this.status === 'loading') return;
 		if (typeof document !== 'undefined' && document.hidden) return;
 		// The images held are those of another area (or none): ask for this one now.
 		if (this.#loaded?.area !== area) return void this.#load(area);
+		// The centre of the view crossed the border of France on Europe's mosaic: the PIAF frames come or go, the images stay.
+		if (this.#loaded.nowcastAsked !== radarNowcastWanted(this.#view, area)) void this.#syncNowcast(area);
 		const wait = this.status === 'failed' ? RETRY_MS : RADAR_REFRESH_MS;
 		if (this.status === 'idle' || Date.now() - this.#at > wait) void this.#load(area);
+	}
+
+	/** Ask the images of the other mosaics the view reaches, when they are missing or old (one ask each at a time). */
+	#syncOthers() {
+		if (!this.open || (typeof document !== 'undefined' && document.hidden)) return;
+		for (const area of this.otherAreas) {
+			const held = this.#others[area];
+			if (this.#asking.has(area)) continue;
+			const wait = held?.radar == null && held ? RETRY_MS : RADAR_REFRESH_MS;
+			if (held && Date.now() - held.at <= wait) continue;
+			void this.#loadOther(area);
+		}
+	}
+
+	#asking = new Set<RadarArea>();
+
+	/** An area the API had no image for is asked again, off to the side, after `RADAR_GONE_MS`: it comes back when it has images. */
+	#syncGone() {
+		if (typeof document !== 'undefined' && document.hidden) return;
+		for (const [area, at] of Object.entries(this.#gone) as [RadarArea, number][]) {
+			if (this.#probing.has(area) || Date.now() - at < RADAR_GONE_MS) continue;
+			void this.#probe(area);
+		}
+	}
+
+	async #probe(area: RadarArea) {
+		this.#probing.add(area);
+		let back = false;
+		try {
+			const response = await fetch(`/data/radar.json?area=${area}`);
+			if (response.ok) {
+				const body = (await response.json()) as Radar;
+				back = Array.isArray(body.frames) && body.frames.length > 0;
+			}
+		} catch {
+			// Still out: asked again after `RADAR_GONE_MS`.
+		}
+		const next = { ...this.#gone };
+		if (back) delete next[area];
+		else next[area] = Date.now();
+		this.#gone = next;
+		this.#probing.delete(area);
+		this.sync();
+	}
+
+	async #loadOther(area: RadarArea) {
+		this.#asking.add(area);
+		const before = this.#others[area]?.radar ?? null;
+		let radar: Radar | null = before;
+		try {
+			const response = await fetch(`/data/radar.json?area=${area}`);
+			// 404: the API has no image of this area now; it is left out of the view until it has (`#gone`).
+			if (response.status === 404) this.#gone = { ...this.#gone, [area]: Date.now() };
+			if (!response.ok) throw new Error(String(response.status));
+			const body = (await response.json()) as Radar;
+			if (!Array.isArray(body.frames) || body.frames.length === 0) throw new Error('no image');
+			radar = body;
+		} catch {
+			// The images held stay (the next ask comes at the usual rhythm), or none: asked again in a minute.
+		}
+		const failed = radar === before;
+		this.#others = {
+			...this.#others,
+			[area]: { radar, at: failed && before !== null ? Date.now() - RADAR_REFRESH_MS + RETRY_MS : Date.now() }
+		};
+		this.#asking.delete(area);
 	}
 
 	async #loadNowcast(): Promise<RadarNowcast | null> {
@@ -217,25 +374,49 @@ export class RadarLayer {
 		}
 	}
 
+	/** The PIAF forecast frames only, when the centre of the view moves into or out of France on a mosaic that holds both. */
+	async #syncNowcast(area: RadarArea) {
+		if (this.#nowcastBusy) return;
+		this.#nowcastBusy = true;
+		const wanted = radarNowcastWanted(this.#view, area);
+		const nowcast = wanted ? await this.#loadNowcast() : null;
+		this.#nowcastBusy = false;
+		const held = this.#loaded;
+		if (held && held.area === area && radarNowcastWanted(this.#view, area) === wanted) {
+			this.#loaded = { ...held, nowcast, nowcastAsked: wanted };
+		}
+	}
+
 	async #load(area: RadarArea) {
 		this.status = 'loading';
 		this.#at = Date.now();
 		this.#chosen = null;
+		let missing = false;
+		const nowcastAsked = radarNowcastWanted(this.#view, area);
 		try {
 			const [radarRes, nowcast] = await Promise.all([
 				fetch(`/data/radar.json?area=${area}`),
-				area === 'france' ? this.#loadNowcast() : Promise.resolve(null)
+				nowcastAsked ? this.#loadNowcast() : Promise.resolve(null)
 			]);
+			// 404: the API has no image of this area now (its gateway stopped reading the files of its source): the area is left
+			// out of the view, and the mosaic under it (Europe's under France's) takes its place, until the area has images again.
+			missing = radarRes.status === 404;
 			if (!radarRes.ok) throw new Error(String(radarRes.status));
 			const body = (await radarRes.json()) as Radar;
 			if (!Array.isArray(body.frames) || body.frames.length === 0) throw new Error('no image');
 			// An image that is no longer listed is not chosen any more: the slider goes back to the newest observed.
-			this.#loaded = { area, radar: body, nowcast };
+			this.#loaded = { area, radar: body, nowcast, nowcastAsked };
 			this.status = 'ok';
 		} catch {
-			const held = this.#loaded?.area === area;
-			this.status = held ? 'ok' : 'failed';
-			if (held) this.#at = Date.now() - RADAR_REFRESH_MS + RETRY_MS;
+			if (missing) {
+				this.#gone = { ...this.#gone, [area]: Date.now() };
+				if (this.#loaded?.area === area) this.#loaded = null;
+				this.status = 'idle';
+			} else {
+				const held = this.#loaded?.area === area;
+				this.status = held ? 'ok' : 'failed';
+				if (held) this.#at = Date.now() - RADAR_REFRESH_MS + RETRY_MS;
+			}
 		}
 		// The map moved to another area while the images came: ask for that one.
 		if (this.area !== area) this.sync();

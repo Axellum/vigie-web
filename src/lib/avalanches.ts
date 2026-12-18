@@ -124,6 +124,35 @@ export function avalanchesFromApi(raw: unknown): AvalanchesResponse | null {
 	};
 }
 
+/**
+ * The compact summary `GET /v1/point` carries inside a covered massif (`avalanche`): the same danger level and attribution as the
+ * bulletin's, without its texts. The API leaves it out outside the services' areas and when a bulletin could not be read, so a
+ * place without one is not one the site claims anything about.
+ */
+export interface AvalancheStatus {
+	status: 'active' | 'confirmed_none';
+	coveredBy: string | null;
+	regionName: string | null;
+	maxLevel: number | null;
+	stale: boolean;
+	attribution: string | null;
+}
+
+/** Parse the `avalanche` block of `GET /v1/point`; null when there is none or it is malformed. */
+export function avalancheStatusFromApi(raw: unknown): AvalancheStatus | null {
+	const r = obj(raw);
+	const status = str(r.status);
+	if (status !== 'active' && status !== 'confirmed_none') return null;
+	return {
+		status,
+		coveredBy: str(r.covered_by),
+		regionName: str(r.region_name),
+		maxLevel: level(r.max_danger_level),
+		stale: r.stale === true,
+		attribution: str(r.attribution)
+	};
+}
+
 export function isCoveredAvalancheCountry(cc: string | null | undefined): boolean {
 	return !!cc && AVALANCHE_COUNTRIES.has(cc.toUpperCase());
 }

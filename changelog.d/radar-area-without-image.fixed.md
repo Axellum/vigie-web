@@ -1,0 +1,1 @@
+- The rain radar of the map no longer disappears when the API has no image of the mosaic under the centre of the view (France's, after its gateway stopped reading Météo-France's files on 14/12/2026): the mosaic of Europe under it is drawn instead, and France comes back by itself, checked every five minutes.

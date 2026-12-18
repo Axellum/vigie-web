@@ -5,6 +5,7 @@
 	import { untrack } from 'svelte';
 	import SkyCard from '#lib/components/SkyCard.svelte';
 	import type { Lang } from '#lib/i18n.js';
+	import { auroraReads } from '#lib/auroraRead.js';
 	import type { Place } from '#lib/near.js';
 	import { sky, type Aurora } from '#lib/sky.js';
 
@@ -28,25 +29,13 @@
 
 	async function load(key: string, at: Place) {
 		state = { key, status: 'loading' };
-		try {
-			const response = await fetch(`/data/aurora.json?lat=${at.lat}&lon=${at.lon}`);
-			if (response.status === 503) {
-				const body = await response.json().catch(() => ({}));
-				if (body?.reason === 'budget') {
-					if (state?.key === key) state = { key, status: 'budget' };
-					return;
-				}
-			}
-			if (!response.ok) throw new Error(String(response.status));
-			// The site's route already gives the site's model (`auroraFromApi` ran on the server).
-			const value = (await response.json()) as Aurora;
-			if (state?.key === key) {
-				state = { key, status: 'ok', value };
-				onattribution?.(value.attribution ?? null);
-			}
-		} catch {
-			if (state?.key === key) state = { key, status: 'error' };
-		}
+		// Through the reads of the page: the sky card and the dashboard of a place ask for the same cell one after the other.
+		const read = await auroraReads.read(at);
+		if (state?.key !== key) return;
+		if (read.status === 'ok') {
+			state = { key, status: 'ok', value: read.value };
+			onattribution?.(read.value.attribution ?? null);
+		} else state = { key, status: read.status };
 	}
 
 	$effect(() => {

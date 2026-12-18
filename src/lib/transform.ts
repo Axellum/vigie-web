@@ -3,6 +3,7 @@
 import type { Feature, FeatureCollection, Geometry, Position } from 'geojson';
 import { geometryBox } from './geo';
 import { asLevel } from './levels';
+import { avalancheStatusFromApi } from './avalanches';
 import { droughtStatusFromApi } from './drought';
 import type {
 	AirHourlyPoint,
@@ -573,6 +574,7 @@ export function pointFromApi(body: unknown): PointWeather {
 			disclaimer: str(fires.disclaimer)
 		},
 		drought: droughtStatusFromApi(p.drought),
+		avalanche: avalancheStatusFromApi(p.avalanche),
 		hourly: hourlyFromApi(p.hourly),
 		mediumHourly: hourlyFromApi(p.medium_hourly) ?? [],
 		tempHourly: stepSeriesFromApi(p.temp_hourly, 'temp_c'),

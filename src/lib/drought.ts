@@ -261,6 +261,96 @@ export function isCoveredDroughtCountry(cc: string | null | undefined): boolean 
 	return !!cc && DROUGHT_COUNTRIES.has(cc.toUpperCase());
 }
 
+/** The order the water types are told in: drinking water, surface water, groundwater. */
+const WATER_ORDER: readonly DroughtWaterType[] = ['AEP', 'SUP', 'SOU'];
+
+/** What VigiEau says for each water type, in the order of `WATER_ORDER`. A type VigiEau does not list is in none of them. */
+export interface DroughtWaterBreakdown {
+	/** VigiEau names zones for these types: their levels are those of the zones. */
+	zoned: DroughtWaterType[];
+	/** VigiEau checked these types and has no zone in force for them. */
+	none: DroughtWaterType[];
+	/** VigiEau could not tell for these types: nothing is known of their restrictions. */
+	unavailable: DroughtWaterType[];
+	/** Some types are known (zoned or none) and some are not: the answer is told type by type. */
+	partial: boolean;
+}
+
+/** Sorts the `availability` map of the API by what it says, type by type. Keys other than AEP, SUP and SOU are ignored. */
+export function droughtWaterBreakdown(
+	availability: Record<string, DroughtAvailability> | null | undefined
+): DroughtWaterBreakdown {
+	const pick = (status: DroughtPointStatusKind) =>
+		WATER_ORDER.filter((wt) => availability?.[wt]?.status === status);
+	const zoned = pick('available');
+	const none = pick('confirmed_none');
+	const unavailable = pick('unavailable');
+	return { zoned, none, unavailable, partial: unavailable.length > 0 && zoned.length + none.length > 0 };
+}
+
+/**
+ * The availability of a place: that of the detailed answer (`/v1/drought`) when it lists any type, else that of the summary
+ * the weather carries (`/v1/point.drought`).
+ */
+export function droughtAvailabilityOf(
+	detail: Pick<DroughtResponse, 'availability'> | null | undefined,
+	status: Pick<DroughtStatus, 'availability'> | null | undefined
+): Record<string, DroughtAvailability> {
+	if (detail && Object.keys(detail.availability).length) return detail.availability;
+	return status?.availability ?? {};
+}
+
+/** A list of water types in a sentence: `panel` for the lines of the panel, `brief` for the one-line summary. */
+export function waterTypeList(
+	lang: Lang,
+	types: readonly DroughtWaterType[],
+	form: 'panel' | 'brief'
+): string {
+	const prefix = form === 'panel' ? 'waterLower' : 'waterBrief';
+	return types.map((wt) => droughtText(lang, `${prefix}.${wt}` as DroughtTextKey)).join(', ');
+}
+
+/**
+ * The one-line summary of a place's drought restrictions, or null when there is nothing to say. When VigiEau answers for
+ * some water types and not for others it names both, so that a type it could not read is never shown as free of
+ * restrictions; when it could read none, the line says the data are unavailable.
+ */
+export function droughtSummary(
+	lang: Lang,
+	status: string | null | undefined,
+	maxLevel: DroughtLevel | null | undefined,
+	availability: Record<string, DroughtAvailability> | null | undefined
+): { text: string; muted: boolean } | null {
+	const b = droughtWaterBreakdown(availability);
+	const unavailableFor = b.partial
+		? droughtText(lang, 'summaryUnavailableFor', { types: waterTypeList(lang, b.unavailable, 'brief') })
+		: null;
+	const withUnavailable = (text: string) =>
+		unavailableFor ? `${text}${droughtText(lang, 'summaryJoin')}${unavailableFor}` : text;
+	if (maxLevel === 'vigilance')
+		return { text: withUnavailable(droughtText(lang, 'summaryVigilance')), muted: false };
+	if (maxLevel)
+		return {
+			text: withUnavailable(droughtText(lang, 'summaryActive', { level: droughtLevelLabel(lang, maxLevel) })),
+			muted: false
+		};
+	if (b.partial) {
+		const parts = [
+			...(b.none.length
+				? [droughtText(lang, 'summaryNoneFor', { types: waterTypeList(lang, b.none, 'brief') })]
+				: []),
+			unavailableFor!
+		];
+		return {
+			text: droughtText(lang, 'summaryParts', { parts: parts.join(droughtText(lang, 'summaryJoin')) }),
+			muted: true
+		};
+	}
+	if (status === 'confirmed_none') return { text: droughtText(lang, 'summaryNone'), muted: true };
+	if (status === 'unavailable') return { text: droughtText(lang, 'summaryUnavailable'), muted: true };
+	return null;
+}
+
 const TEXT = {
 	fr: {
 		title: 'Sécheresse (VigiEau)',
@@ -278,6 +368,21 @@ const TEXT = {
 		summaryVigilance: 'Sécheresse (VigiEau) : vigilance (pas de restriction obligatoire)',
 		summaryNone: 'Sécheresse (VigiEau) : aucune restriction en cours',
 		summaryUnavailable: 'Sécheresse (VigiEau) : données partiellement indisponibles',
+		'waterLower.AEP': 'eau potable',
+		'waterLower.SUP': 'eaux superficielles (rivières, plans d’eau)',
+		'waterLower.SOU': 'eaux souterraines (nappes)',
+		'waterBrief.AEP': 'eau potable',
+		'waterBrief.SUP': 'eaux superficielles',
+		'waterBrief.SOU': 'eaux souterraines',
+		summaryParts: 'Sécheresse (VigiEau) : {parts}',
+		summaryNoneFor: 'aucune restriction pour {types}',
+		summaryUnavailableFor: 'indisponible pour {types}',
+		summaryJoin: ' ; ',
+		noneForTypes: 'Aucune restriction en cours pour : {types}.',
+		unavailableForType:
+			'Indisponible pour : {types}. Pour ce type d’eau, l’absence affichée ne garantit pas l’absence de restriction.',
+		unavailableForTypes:
+			'Indisponible pour : {types}. Pour ces types d’eau, l’absence affichée ne garantit pas l’absence de restriction.',
 		restrictionsYes: 'Des restrictions d’usage de l’eau sont en vigueur (niveau {level}).',
 		restrictionsVigilance:
 			'Niveau de vigilance : sensibilisation aux économies d’eau, sans restriction obligatoire à ce stade.',
@@ -318,6 +423,21 @@ const TEXT = {
 		summaryVigilance: 'Drought (VigiEau): watch (no mandatory restriction)',
 		summaryNone: 'Drought (VigiEau): no active restriction',
 		summaryUnavailable: 'Drought (VigiEau): data partially unavailable',
+		'waterLower.AEP': 'drinking water',
+		'waterLower.SUP': 'surface water (rivers, lakes)',
+		'waterLower.SOU': 'groundwater (aquifers)',
+		'waterBrief.AEP': 'drinking water',
+		'waterBrief.SUP': 'surface water',
+		'waterBrief.SOU': 'groundwater',
+		summaryParts: 'Drought (VigiEau): {parts}',
+		summaryNoneFor: 'no restriction for {types}',
+		summaryUnavailableFor: 'unavailable for {types}',
+		summaryJoin: '; ',
+		noneForTypes: 'No restriction in force for: {types}.',
+		unavailableForType:
+			'Unavailable for: {types}. For this water type, no restriction shown does not guarantee none applies.',
+		unavailableForTypes:
+			'Unavailable for: {types}. For these water types, no restriction shown does not guarantee none applies.',
 		restrictionsYes: 'Water-use restrictions are in force (level: {level}).',
 		restrictionsVigilance:
 			'Watch level: water-saving awareness only, no mandatory restriction at this stage.',
