@@ -1067,7 +1067,7 @@
 			status: previous?.data ? 'ok' : 'loading',
 			loadedAt: Date.now()
 		});
-		// Read with the other countries asked for at about the same time (and with the state of a place), in one request.
+		// Read with the other countries asked for in the same turn (and with the state of a place), in one request.
 		const reading = await warningsFeed.read(cc, WARNINGS_REFRESH_MS);
 		if (reading) {
 			const boxes = new Map<string, Box>();
