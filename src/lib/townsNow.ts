@@ -10,7 +10,7 @@
 // draws; once the cell of a town is read in full (a hover, a card, another moment and back) the pill shows the 5-minute rain of
 // PIAF over France (`nowcastRainMm`) as before, which can differ (up to 8.6 mm at Nice on 2026-12-18, 4 pills in 25 French towns
 // changing their drop; note of parity of the same day). The gap is accepted and bounded: it is only the rain of a pill.
-import { snapToGrid } from './near';
+import { WEATHER_GRID_DEG } from './near';
 import { cellKey, GUST_SHOWN_KMH, WIND_SHOWN_KMH, type TownReading } from './townWeather';
 import { atNight, wmoKind } from './widget/board';
 
@@ -55,6 +55,29 @@ export const TOWNS_NOW_MAX_AGE_S = 7200;
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const num = (v: unknown): number | null => (finite(v) ? v : null);
 
+/** Python's `round()`: a half goes to the even number (JavaScript's `Math.round` takes it up, which is another cell for 22 towns of 2,165). */
+const roundHalfEven = (x: number) => {
+	const floor = Math.floor(x);
+	const rest = x - floor;
+	if (rest !== 0.5) return rest < 0.5 ? floor : floor + 1;
+	return floor % 2 === 0 ? floor : floor + 1;
+};
+
+/**
+ * The node of the grid of a town of the API's list, worked out exactly as the API does (`snap_to_grid` of
+ * `app/collectors/grid.py`, Python's rounding). Only for an answer that does not publish the node itself (`grid_lat`, `grid_lon`):
+ * the site never works out the cell of a town of that list in any other way.
+ */
+export function apiGridNode(lat: number, lon: number): { lat: number; lon: number } {
+	const snap = (v: number) =>
+		Math.round(roundHalfEven(v / WEATHER_GRID_DEG) * WEATHER_GRID_DEG * 1e4) / 1e4 + 0;
+	let lonNode = snap(lon);
+	if (lonNode > 180) lonNode -= 360;
+	else if (lonNode < -180) lonNode += 360;
+	// Rounded to 4 decimals once more after the turn, as the API does (no 179.95000000000002).
+	return { lat: Math.min(90, Math.max(-90, snap(lat))), lon: Math.round(lonNode * 1e4) / 1e4 + 0 };
+}
+
 /**
  * The answer of the API's `GET /v1/towns/weather` as the site serves it. Every value is read by the NAME of its field, never by
  * its position (the API adds fields at the end). A value the API did not give stays null: no zero, no default. Left out of the
@@ -73,6 +96,9 @@ export function townsNowFromApi(body: unknown, nowS: number): TownsNowAnswer {
 	if (!index.has('rain_3h_mm')) return { usable: false, reason: 'no_rain_3h' };
 	if (!index.has('lat') || !index.has('lon') || !index.has('temp_c'))
 		return { usable: false, reason: 'unreadable' };
+	// The cells of the page are those of a 0.05° grid: an API on another grid is not read.
+	if (finite(b.grid_deg) && Math.abs(b.grid_deg - WEATHER_GRID_DEG) > 1e-9)
+		return { usable: false, reason: 'unreadable' };
 	const at = (row: unknown[], name: string) => (index.has(name) ? row[index.get(name)!] : null);
 	const cells = new Map<string, Cell[]>();
 	for (const raw of b.towns) {
@@ -83,7 +109,11 @@ export function townsNowFromApi(body: unknown, nowS: number): TownsNowAnswer {
 		if (!finite(lat) || !finite(lon) || temp === null) continue;
 		const timeUtc = num(at(raw, 'time_utc'));
 		if (timeUtc === null || nowS - timeUtc > TOWNS_NOW_MAX_AGE_S) continue;
-		const node = snapToGrid({ lat, lon });
+		// The cell the API published for the town, else the one it works out (`apiGridNode`): never the page's own rounding.
+		const gridLat = num(at(raw, 'grid_lat'));
+		const gridLon = num(at(raw, 'grid_lon'));
+		const node =
+			gridLat !== null && gridLon !== null ? { lat: gridLat, lon: gridLon } : apiGridNode(lat, lon);
 		const key = cellKey(node);
 		if (cells.has(key)) continue;
 		const code = num(at(raw, 'weather_code'));

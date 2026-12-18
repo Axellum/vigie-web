@@ -21,8 +21,8 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   the alert's page or `/data/warning/<cc>/<id>.json`.
 - **The weather pills of the map, at "now", come from one answer.** The API reads the weather of a fixed list of about
   2,200 towns once an hour and keeps it ready (`GET /v1/towns/weather`); the site serves it, shortened, as
-  `/data/towns-now.json` (kept 5 minutes, once for every visitor). A pill whose cell of the weather grid is in it needs no
-  request of its own; the page asks it first, and again every 5 minutes while it is on screen. The cells it does not hold, every
+  `/data/towns-now.json` (kept a minute, once for every visitor). A pill whose cell of the weather grid is in it needs no
+  request of its own (about half of the towns the base map names are, on 2026-12-18: the list is the API's, not the map's); the page asks it first, and again every 5 minutes while it is on screen. The cells it does not hold, every
   other moment of the bar (tomorrow, a coming hour), the short card under the pointer and the whole card read the cell through
   `/data/towns.json` as before, and so does the page when the answer says it is not usable (the API has no fresh one, or not
   yet the rain of the next 3 hours: `usable: false` with a reason, never an error). The rain of such a pill is the sum of the

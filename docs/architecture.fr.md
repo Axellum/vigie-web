@@ -21,8 +21,8 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   vigilance). Les textes complets arrivent avec la page de l'alerte ou avec `/data/warning/<cc>/<id>.json`.
 - **Les pastilles météo de la carte, à « Maintenant », viennent d'une seule réponse.** L'API lit la météo d'une liste fixe
   d'environ 2 200 villes une fois par heure et la garde prête (`GET /v1/towns/weather`) ; le site la sert, raccourcie, à
-  `/data/towns-now.json` (gardée 5 minutes, une fois pour tous les visiteurs). Une pastille dont la maille de la grille
-  météo s'y trouve n'a besoin d'aucune requête propre ; la page la demande d'abord, puis toutes les 5 minutes tant qu'elle
+  `/data/towns-now.json` (gardée une minute, une fois pour tous les visiteurs). Une pastille dont la maille de la grille
+  météo s'y trouve n'a besoin d'aucune requête propre (environ la moitié des villes que le fond de carte nomme, le 18/12/2026 : la liste est celle de l'API, pas celle de la carte) ; la page la demande d'abord, puis toutes les 5 minutes tant qu'elle
   est à l'écran. Les mailles qu'elle ne contient pas, les autres échéances de la barre (demain, une heure à venir), la
   petite carte sous le pointeur et la carte entière lisent la maille par `/data/towns.json` comme avant, et la page fait de
   même quand la réponse dit qu'elle n'est pas utilisable (l'API n'en a pas de fraîche, ou pas encore la pluie des 3

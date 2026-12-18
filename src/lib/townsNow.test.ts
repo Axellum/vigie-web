@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { cellKey, rainShown } from './townWeather';
-import { TOWNS_NOW_MAX_AGE_S, townNowReading, townsNowFromApi, townsNowReadings } from './townsNow';
+import {
+	apiGridNode,
+	TOWNS_NOW_MAX_AGE_S,
+	townNowReading,
+	townsNowFromApi,
+	townsNowReadings
+} from './townsNow';
 
 // 2026-12-18 12:00 UTC.
 const NOW = Date.UTC(2026, 11, 18, 12) / 1000;
@@ -69,6 +75,61 @@ function body(towns: unknown[][], over: Record<string, unknown> = {}, fields: st
 		...over
 	};
 }
+
+describe('the cell of a town of the API list', () => {
+	// What `snap_to_grid` of the API gives (Python's round, a half to the even number), where JavaScript's Math.round differs for
+	// 22 of the 2,165 towns of the list on 2026-12-18 (1,933 cells of the API, 1,937 by the page's rounding).
+	it.each([
+		[23.725, 23.7],
+		[-1.475, -1.5],
+		[10.625, 10.6],
+		[0.025, 0],
+		[-0.025, 0],
+		[0.075, 0.05],
+		[48.8566, 48.85]
+	])('works out %s as the API does: %s', (value, node) => {
+		expect(apiGridNode(value, 0).lat).toBe(node);
+		expect(apiGridNode(0, value).lon).toBe(node);
+	});
+
+	it('wraps a longitude past 180 and keeps the latitude within -90 and 90, as the API does', () => {
+		expect(apiGridNode(90.02, 180.04)).toEqual({ lat: 90, lon: -179.95 });
+		expect(apiGridNode(-90.02, -180.04)).toEqual({ lat: -90, lon: 179.95 });
+	});
+
+	it("puts a town on the cell of the API, not on the page's own rounding", () => {
+		const answer = townsNowFromApi(
+			body([town({ lat: 43.49, lon: -1.475 }), town({ id: 'x', lat: 23.725, lon: 90.4 })]),
+			NOW
+		);
+		if (!answer.usable) throw new Error('not usable');
+		const row = (i: number) => Object.fromEntries(answer.fields.map((f, k) => [f, answer.towns[i][k]]));
+		expect([row(0).lat, row(0).lon]).toEqual([43.5, -1.5]);
+		expect([row(1).lat, row(1).lon]).toEqual([23.7, 90.4]);
+		// And what the page looks it up with is that cell.
+		expect([...townsNowReadings(answer).keys()]).toEqual([
+			cellKey({ lat: 43.5, lon: -1.5 }),
+			cellKey({ lat: 23.7, lon: 90.4 })
+		]);
+	});
+
+	it('takes the cell the API publishes (`grid_lat`, `grid_lon`) over any rounding of its own', () => {
+		const withGrid = [...FIELDS, 'grid_lat', 'grid_lon'];
+		const answer = townsNowFromApi(
+			body([town({ grid_lat: 43.55, grid_lon: -1.45 }, withGrid)], {}, withGrid),
+			NOW
+		);
+		if (!answer.usable) throw new Error('not usable');
+		expect([answer.towns[0][0], answer.towns[0][1]]).toEqual([43.55, -1.45]);
+	});
+
+	it("does not read an API on another grid than the page's 0.05°", () => {
+		expect(townsNowFromApi(body([town()], { grid_deg: 0.1 }), NOW)).toEqual({
+			usable: false,
+			reason: 'unreadable'
+		});
+	});
+});
 
 describe('the snapshot of the towns as the site serves it', () => {
 	it('reads each value by the name of its field, in whatever order and with whatever more the API gives', () => {

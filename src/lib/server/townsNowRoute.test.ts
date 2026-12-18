@@ -90,12 +90,10 @@ describe('/data/towns-now.json', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('serves the towns of the API in one answer, kept 5 minutes like the API says, 150 s by a browser', async () => {
+	it('serves the towns of the API in one answer, kept a minute by the site and by a browser, no stale-while-revalidate', async () => {
 		const response = await call();
 		expect(response.status).toBe(200);
-		expect(response.headers.get('cache-control')).toBe(
-			'public, max-age=150, s-maxage=300, stale-while-revalidate=600'
-		);
+		expect(response.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=60');
 		const body = await response.json();
 		expect(body).toMatchObject({
 			usable: true,
@@ -107,17 +105,17 @@ describe('/data/towns-now.json', () => {
 		expect(asked).toEqual(['http://vigie-api.test/v1/towns/weather']);
 	});
 
-	it('asks the API once for any number of visitors within 5 minutes, and again after', async () => {
+	it('asks the API once for any number of visitors within a minute, and again after', async () => {
 		vi.resetModules();
 		const { GET } = await import('../../routes/data/towns-now.json/+server');
 		const get = () => GET({} as Parameters<typeof GET>[0]);
 		await Promise.all(Array.from({ length: 30 }, get));
 		await get();
 		expect(asked).toHaveLength(1);
-		vi.setSystemTime(NOW_MS + 299_000);
+		vi.setSystemTime(NOW_MS + 59_000);
 		await get();
 		expect(asked).toHaveLength(1);
-		vi.setSystemTime(NOW_MS + 301_000);
+		vi.setSystemTime(NOW_MS + 61_000);
 		await get();
 		expect(asked).toHaveLength(2);
 	});
@@ -128,7 +126,7 @@ describe('/data/towns-now.json', () => {
 		const response = await call();
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ usable: false, reason: 'no_rain_3h' });
-		expect(response.headers.get('cache-control')).toBe('public, max-age=30, s-maxage=60');
+		expect(response.headers.get('cache-control')).toBe('no-store');
 	});
 
 	it('says "not usable" when the API says its snapshot is old or not read yet', async () => {
@@ -153,7 +151,10 @@ describe('/data/towns-now.json', () => {
 		expect((await (await get()).json()).usable).toBe(true);
 		reply = () => new Response('down', { status: 503 });
 		vi.setSystemTime(NOW_MS + 400_000);
-		expect((await (await get()).json()).usable).toBe(true);
+		const served = await get();
+		expect((await served.json()).usable).toBe(true);
+		// An answer kept after a failed refresh is not cached by anyone else.
+		expect(served.headers.get('cache-control')).toBe('no-store');
 		vi.setSystemTime(NOW_MS + 7_300_000);
 		const old = await get();
 		expect(await old.json()).toEqual({ usable: false, reason: 'stale' });

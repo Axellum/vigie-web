@@ -200,7 +200,7 @@ export const TTL_S = {
 	radar: 300,
 	// The weather of the 2,200 towns the API keeps ready (read once an hour) is served by the API with `max-age=300`: asked again
 	// after as long. An answer the site cannot use (the API has no fresh one, or not yet the rain of 3 hours) is asked again after a minute.
-	townsNow: 300,
+	townsNow: 60,
 	townsNowUnusable: 60,
 	radarNowcast: 60,
 	radarTile: 86_400,
@@ -724,11 +724,11 @@ export async function getTowns(cells: { lat: number; lon: number }[]): Promise<T
 }
 
 // The snapshot of the towns (`/data/towns-now.json`): the answer of `GET /v1/towns/weather`, ready in the API for every visitor, shortened.
-// One entry, so a few at most. No budget of the day: the API reads it once an hour whoever asks, and the site asks it once in 5 minutes.
+// One entry, so a few at most. No budget of the day: the API reads it once an hour whoever asks, and the site asks it once a minute at most.
 const townsNowCache = new TtlCache(Date.now, 15_000, 4, 'towns_now');
 
 /**
- * The weather "now" of the towns of the API's list, in one request to the API at most every 5 minutes whatever the number of
+ * The weather "now" of the towns of the API's list, in one request to the API at most every minute whatever the number of
  * visitors. Never old data: an answer served after a failed refresh (stale) older than the API's own limit is not used, and an
  * API that cannot be read gives "not usable" too; the page then reads the cells of the towns as before.
  */
