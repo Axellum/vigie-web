@@ -37,4 +37,27 @@ object Geo {
    * site rounds the home the same way).
    */
   fun roundKm(value: Double): Double = (value * 100).roundToLong() / 100.0
+
+  /**
+   * The node of the API's grid of [stepDeg] degrees (0.05 for the forecast, 0.01 for the rain of the next hour) whose weather
+   * the API answers for a point, worked out as the API's `snap_to_grid` (`app/collectors/grid.py`) and the site's
+   * `snapToGrid` (`src/lib/near.ts`) do, in the same order: the quotient rounded half to even, as Python's `round` (39.5 goes
+   * to 40, 38.5 to 38; `Math.round` and `roundToLong` send a half up, so San Sebastian went to the node east of the API's),
+   * the latitude kept within -90 and 90, the longitude brought back within -180 and 180, then 4 decimals and never a
+   * negative zero. Every node of the API's grids the app works out comes from here; GridNodesTest checks it against the
+   * nodes the API's own code gave.
+   */
+  fun gridNode(lat: Double, lon: Double, stepDeg: Double): Pair<Double, Double> {
+    val nodeLat = (Math.rint(lat / stepDeg) * stepDeg).coerceIn(-90.0, 90.0)
+    var nodeLon = Math.rint(lon / stepDeg) * stepDeg
+    if (nodeLon > 180.0) nodeLon -= 360.0 else if (nodeLon < -180.0) nodeLon += 360.0
+    return decimals4(nodeLat) to decimals4(nodeLon)
+  }
+
+  /**
+   * Python's `round(v, 4) + 0.0` on a node: a whole number of steps of whole ten-thousandths lies a few ulps from its
+   * decimal, so `v * 1e4` lies a few ulps from a whole number, never near a half, and dividing it back gives the float
+   * nearest the decimal, as Python's does. Adding 0.0 turns a negative zero into 0.0.
+   */
+  private fun decimals4(v: Double): Double = Math.rint(v * 1e4) / 1e4 + 0.0
 }

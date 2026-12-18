@@ -64,6 +64,15 @@ class GridNodesTest {
   }
 
   @Test
+  fun `the one rule gives the API's node of both grids, never a negative zero`() {
+    assertNone("Geo.gridNode, 0.05", { it.n005 }) { lat, lon -> Geo.gridNode(lat, lon, 0.05).let { (a, b) -> Node(a, b) } }
+    assertNone("Geo.gridNode, 0.01", { it.n001 }) { lat, lon -> Geo.gridNode(lat, lon, 0.01).let { (a, b) -> Node(a, b) } }
+    // A pair's equality is Double.equals, which tells 0.0 from -0.0: the API writes 0.0, never -0.0.
+    assertEquals(0.0 to 0.0, Geo.gridNode(-0.004, -0.024, 0.05))
+    assertEquals(0.0 to 0.0, Geo.gridNode(-0.0, -0.0, 0.01))
+  }
+
+  @Test
   fun `the cells of a route on the forecast grid are the API's nodes`() {
     assertNone("RouteMath.snapToGrid, 0.05", { it.n005 }) { lat, lon -> fromKey(RouteMath.snapToGrid(lat, lon, 0.05)) }
   }
