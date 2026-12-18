@@ -50,6 +50,23 @@ export interface AvalanchesResponse {
 	bulletins: AvalancheBulletin[];
 	stale: boolean;
 	attribution: string | null;
+	/**
+	 * The answer of every BRA massif and Euregio micro-region the cell of the node touches (`cell_regions`, asked with `cell`; ADR
+	 * 0092 of vigie-api): the page keeps the one the place is in (`avalancheOfPlace`). Empty for SLF and NVE.
+	 */
+	cellRegions: AvalancheCellRegion[];
+}
+
+/** The answer for one region of the cell, as the answer at a point inside it. */
+export interface AvalancheCellRegion {
+	regionId: string;
+	regionName: string | null;
+	coveredBy: string | null;
+	status: 'active' | 'confirmed_none' | 'unavailable';
+	maxLevel: number | null;
+	bulletins: AvalancheBulletin[];
+	stale: boolean;
+	attribution: string | null;
 }
 
 const STATUSES = new Set(['active', 'confirmed_none', 'outside_coverage', 'unavailable']);
@@ -61,12 +78,45 @@ const level = (v: unknown): number | null =>
 	typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5 ? v : null;
 const bound = (v: unknown): string | null => (typeof v === 'number' ? String(v) : str(v));
 
+const REGION_STATUSES = new Set(['active', 'confirmed_none', 'unavailable']);
+
 /** Parse `GET /v1/avalanches`; null only for a malformed answer. */
 export function avalanchesFromApi(raw: unknown): AvalanchesResponse | null {
 	const r = obj(raw);
 	const status = str(r.status);
 	if (!status || !STATUSES.has(status)) return null;
-	const bulletins = list(r.bulletins).flatMap((item): AvalancheBulletin[] => {
+	return {
+		status: status as AvalanchesResponse['status'],
+		coveredBy: str(r.covered_by),
+		regionName: str(r.region_name),
+		maxLevel: level(r.max_danger_level),
+		bulletins: bulletinsFromApi(r.bulletins),
+		stale: r.stale === true,
+		attribution: str(r.attribution),
+		cellRegions: list(r.cell_regions).flatMap((item): AvalancheCellRegion[] => {
+			const c = obj(item);
+			const regionId = str(c.region_id);
+			const st = str(c.status);
+			if (!regionId || !st || !REGION_STATUSES.has(st)) return [];
+			return [
+				{
+					regionId,
+					regionName: str(c.region_name),
+					coveredBy: str(c.covered_by),
+					status: st as AvalancheCellRegion['status'],
+					maxLevel: level(c.max_danger_level),
+					bulletins: bulletinsFromApi(c.bulletins),
+					stale: c.stale === true,
+					attribution: str(c.attribution)
+				}
+			];
+		})
+	};
+}
+
+/** The bulletins of an answer, the expired ones left out. */
+function bulletinsFromApi(raw: unknown): AvalancheBulletin[] {
+	return list(raw).flatMap((item): AvalancheBulletin[] => {
 		const b = obj(item);
 		const id = str(b.bulletin_id);
 		if (!id || b.is_expired === true) return [];
@@ -113,14 +163,33 @@ export function avalanchesFromApi(raw: unknown): AvalanchesResponse | null {
 			}
 		];
 	});
+}
+
+/**
+ * The bulletin of the place, from the answer for the node of its cell and the region the place is in (`regionAt`, found in the
+ * browser on the API's outlines). Where the cell lists regions, the place gets its own region's answer, even one that could not be
+ * read (never a neighbour's); a place in none of them gets none, unless the answer is a service whose regions the page does not
+ * know (SLF, NVE). A cell without regions (SLF, NVE, an API that does not know `cell`), or a region it does not list, keeps the
+ * answer of the node.
+ */
+export function avalancheOfPlace(
+	answer: AvalanchesResponse,
+	region: string | null
+): AvalanchesResponse | null {
+	if (answer.cellRegions.length === 0) return answer;
+	if (region == null)
+		return answer.coveredBy === 'slf_avalanche' || answer.coveredBy === 'nve_avalanche' ? answer : null;
+	const own = answer.cellRegions.find((c) => c.regionId === region);
+	if (!own) return answer;
 	return {
-		status: status as AvalanchesResponse['status'],
-		coveredBy: str(r.covered_by),
-		regionName: str(r.region_name),
-		maxLevel: level(r.max_danger_level),
-		bulletins,
-		stale: r.stale === true,
-		attribution: str(r.attribution)
+		status: own.status,
+		coveredBy: own.coveredBy,
+		regionName: own.regionName,
+		maxLevel: own.maxLevel,
+		bulletins: own.bulletins,
+		stale: own.stale,
+		attribution: own.attribution,
+		cellRegions: []
 	};
 }
 

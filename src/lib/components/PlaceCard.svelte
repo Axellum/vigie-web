@@ -27,7 +27,7 @@
 	import { hazardRow, warningRow } from '#lib/rows.js';
 	import { nearSurfSpots, surfText } from '#lib/surf.js';
 	import { tideSourceText } from '#lib/tideSource.js';
-	import { droughtAvailabilityOf, droughtSummary } from '#lib/drought.js';
+	import { droughtAvailabilityOf, droughtSummary, droughtText } from '#lib/drought.js';
 	import { avalancheLevelLabel, avalancheText } from '#lib/avalanches.js';
 	import { catnatSummary } from '#lib/catnat.js';
 	import { pollenText, speciesLabel } from '#lib/pollens.js';
@@ -138,9 +138,10 @@
 		{#if s.hasDrought}
 			{@const dSummary = droughtSummary(
 				lang,
-				s.drought?.status ?? s.w?.drought?.status,
-				s.drought?.maxLevel ?? s.w?.drought?.maxLevel,
-				droughtAvailabilityOf(s.drought, s.w?.drought)
+				s.drought?.status ?? s.pointDrought?.status,
+				s.drought?.maxLevel ?? s.pointDrought?.maxLevel,
+				droughtAvailabilityOf(s.drought, s.pointDrought),
+				{ cellPart: s.droughtCellPart != null }
 			)}
 			{#if dSummary}
 				<p class="small" data-testid="drought-summary">
@@ -184,7 +185,10 @@
 		</div>
 	{/if}
 	{#if s.hasDrought}
-		<DroughtPanel {lang} status={s.w?.drought ?? null} detail={s.drought} />
+		{#if s.droughtCellPart}
+			<p class="muted small" data-testid="drought-cell-part">{droughtText(lang, 'cellPartNote')}</p>
+		{/if}
+		<DroughtPanel {lang} status={s.pointDrought} detail={s.drought} />
 	{/if}
 	{#if s.sargassum}
 		<SargassumPanel
