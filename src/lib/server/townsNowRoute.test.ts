@@ -160,4 +160,43 @@ describe('/data/towns-now.json', () => {
 		expect(await old.json()).toEqual({ usable: false, reason: 'stale' });
 		expect(old.headers.get('cache-control')).toBe('no-store');
 	});
+
+	it('leaves out of an answer kept after a failed refresh the towns read longer ago than the age the API calls old', async () => {
+		const lyon = [
+			'fr-lyon',
+			'Lyon',
+			'FR',
+			45.764,
+			4.8357,
+			522_250,
+			'meteofrance',
+			NOW - 600,
+			7,
+			3,
+			true,
+			5,
+			90,
+			9,
+			0,
+			0
+		];
+		const oldParis = [...paris];
+		oldParis[7] = NOW - 6000;
+		reply = () => new Response(JSON.stringify(snapshot({ towns: [oldParis, lyon] })));
+		vi.resetModules();
+		const { GET } = await import('../../routes/data/towns-now.json/+server');
+		const get = () => GET({} as Parameters<typeof GET>[0]);
+		expect((await (await get()).json()).towns).toHaveLength(2);
+		reply = () => new Response('down', { status: 503 });
+		// 1,600 s on: the reading of Paris is 7,600 s old (past the 7,200 s), that of Lyon 2,200 s.
+		vi.setSystemTime(NOW_MS + 1_600_000);
+		const served = await get();
+		const body = await served.json();
+		expect(body.usable).toBe(true);
+		expect(body.towns.map((r: unknown[]) => [r[0], r[1]])).toEqual([[45.75, 4.85]]);
+		expect(served.headers.get('cache-control')).toBe('no-store');
+		// 6,700 s on, Lyon too (7,300 s): nothing fresh is left, though the answer itself was read less than 7,200 s ago.
+		vi.setSystemTime(NOW_MS + 6_700_000);
+		expect(await (await get()).json()).toEqual({ usable: false, reason: 'stale' });
+	});
 });

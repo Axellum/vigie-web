@@ -8,6 +8,9 @@
 // hold, a snapshot that cannot be used (old, not there, an API without the rain of 3 hours) and every other moment of the bar
 // are read as before. A cell read in full (a hover, a card, a trip along the ruler of time and back) is drawn from that reading
 // while it is fresh, with the 5-minute rain over France; the snapshot is asked again every 5 minutes while the page is on screen.
+// The snapshot never outlives its readings: the age of each row is checked each time a pill is drawn, a row past
+// `TOWNS_NOW_MAX_AGE_S` draws nothing and its cell is read as before, and a snapshot the site says is no longer usable is dropped
+// at once (a request that fails keeps the last one, row by row, until its rows are too old).
 import { SvelteMap } from 'svelte/reactivity';
 import type { TownInView, TownPill } from './townMarkers';
 import {
@@ -21,7 +24,7 @@ import {
 	type TownsAnswer,
 	type TownWeather
 } from './townWeather';
-import { townsNowReadings, type TownsNowAnswer } from './townsNow';
+import { townsNowReadings, townsNowTooOld, type TownNow, type TownsNowAnswer } from './townsNow';
 
 export const TOWNS_KEY = 'vigie-towns-map';
 const REFRESH_MS = 900_000;
@@ -53,8 +56,11 @@ export class TownLayer {
 	/** The weather of each cell read (null: the API could not read it), and when. */
 	readonly cells = new SvelteMap<string, { weather: TownWeather | null; at: number }>();
 	#loading = new Set<string>();
-	/** What the snapshot of the towns gives, by cell, for the moment "now"; null until one usable answer came. */
-	#snapshot = $state.raw<Map<string, TownReading> | null>(null);
+	/**
+	 * What the snapshot of the towns gives, by cell, for the moment "now", with the time of each reading; null until one usable
+	 * answer came, and again once the site says it has none.
+	 */
+	#snapshot = $state.raw<Map<string, TownNow> | null>(null);
 	/** The snapshot is on its way, and when it was last asked (milliseconds; 0: never). */
 	#snapshotLoading = false;
 	#snapshotAsked = 0;
@@ -100,6 +106,19 @@ export class TownLayer {
 		return this.cells.get(cellKey(t))?.weather ?? null;
 	}
 
+	/** What the snapshot draws of a cell at `nowS` (epoch seconds): nothing once its reading is too old. */
+	#fromSnapshot(key: string, nowS: number): TownReading | null {
+		const row = this.#snapshot?.get(key);
+		return row && !townsNowTooOld(row.timeUtc, nowS) ? row.reading : null;
+	}
+
+	/** Whether a cell read in full (or not) is to be asked again at `now` (milliseconds): never read, failed, or old. */
+	#due(key: string, now: number): boolean {
+		if (this.#loading.has(key)) return false;
+		const known = this.cells.get(key);
+		return !known || now - known.at >= (known.weather ? REFRESH_MS : RETRY_MS);
+	}
+
 	/** The moment the pills show: the ruler's when there is one, else the layer's own choice. */
 	#moment(): Moment {
 		return this.at === null
@@ -111,18 +130,18 @@ export class TownLayer {
 
 	/**
 	 * What MapView draws: null while the layer is off. At "now", a town whose cell was not read in full, or was read more than
-	 * `REFRESH_MS` ago, is drawn from the snapshot when it holds the cell; a cell read in full and fresh keeps its own reading
-	 * (the 5-minute rain over France), as before the snapshot.
+	 * `REFRESH_MS` ago, is drawn from the snapshot when it holds the cell and its reading is not too old; a cell read in full and
+	 * fresh keeps its own reading (the 5-minute rain over France), as before the snapshot.
 	 */
 	readonly pills: TownPill[] | null = $derived.by(() => {
 		if (!this.#on) return null;
 		if (!this.near) return [];
 		const m = this.#moment();
-		const snapshot = m.kind === 'now' ? this.#snapshot : null;
+		const atNow = m.kind === 'now';
 		return this.towns.map((t) => {
 			const key = cellKey(t);
 			const known = this.cells.get(key);
-			const fromSnapshot = snapshot?.get(key) ?? null;
+			const fromSnapshot = atNow ? this.#fromSnapshot(key, this.now) : null;
 			const own =
 				known?.weather && (!fromSnapshot || this.now * 1000 - known.at < REFRESH_MS) ? known.weather : null;
 			const reading = own ? readAt(own, m, this.now) : fromSnapshot;
@@ -132,12 +151,14 @@ export class TownLayer {
 
 	/**
 	 * Ask the cells of the towns in view that are missing or old. Call it from an effect. At "now" the snapshot is asked first
-	 * (and again every 5 minutes), and a town it holds needs no cell of its own; the cells are asked once it answered.
+	 * (and again every 5 minutes), and a town it holds with a reading that is not too old needs no cell of its own; the cells are
+	 * asked once it answered.
 	 */
 	sync() {
 		this.now = Math.floor(Date.now() / 1000);
 		if (!this.#on || !this.near || (typeof document !== 'undefined' && document.hidden)) return;
 		const now = Date.now();
+		const nowS = Math.floor(now / 1000);
 		const atNow = this.#moment().kind === 'now';
 		if (atNow) {
 			if (!this.#snapshotLoading && now - this.#snapshotAsked >= SNAPSHOT_REFRESH_MS)
@@ -148,11 +169,9 @@ export class TownLayer {
 		const due = new Map<string, { lat: number; lon: number }>();
 		for (const t of this.towns) {
 			const key = cellKey(t);
-			if (due.has(key) || this.#loading.has(key)) continue;
-			if (atNow && this.#snapshot?.has(key)) continue;
-			const known = this.cells.get(key);
-			if (known && now - known.at < (known.weather ? REFRESH_MS : RETRY_MS)) continue;
-			due.set(key, t);
+			if (due.has(key)) continue;
+			if (atNow && this.#fromSnapshot(key, nowS)) continue;
+			if (this.#due(key, now)) due.set(key, t);
 		}
 		const list = [...due.entries()];
 		// `towns` is in order of importance, and so is `due`: the first request holds the towns the visitor looks at first.
@@ -160,14 +179,19 @@ export class TownLayer {
 			void this.#load(list.slice(i, i + TOWNS_PER_PAGE_REQUEST));
 	}
 
-	/** Make sure the cell of a town is read in full (a hover, a card): the short card and the whole card need its hours and days. */
+	/**
+	 * Make sure the cell of a town is read in full (a hover, a card): the short card and the whole card need its hours and days.
+	 * Asked again, as `sync` does, a minute after a failure and a quarter of an hour after a reading.
+	 */
 	ensure(town: { lat: number; lon: number }) {
 		const key = cellKey(town);
-		if (this.cells.has(key) || this.#loading.has(key)) return;
-		void this.#load([[key, town]]);
+		if (this.#due(key, Date.now())) void this.#load([[key, town]]);
 	}
 
-	/** The snapshot of the towns for the moment "now": kept when it is usable, else the towns are read as before. */
+	/**
+	 * The snapshot of the towns for the moment "now": kept when it is usable; dropped when the site says it is not (the towns are
+	 * then read as before); kept as it was when the request fails, each row then drawn until it is too old.
+	 */
 	async #loadSnapshot() {
 		this.#snapshotLoading = true;
 		this.#snapshotAsked = Date.now();
@@ -175,13 +199,14 @@ export class TownLayer {
 			const response = await fetch('/data/towns-now.json');
 			if (!response.ok) throw new Error(String(response.status));
 			const answer = (await response.json()) as TownsNowAnswer;
-			if (!answer?.usable) throw new Error('not usable');
+			if (!answer || typeof answer !== 'object' || typeof answer.usable !== 'boolean')
+				throw new Error('not an answer');
+			// The site says it has no snapshot to give (old, not there, unreadable), or gives one with no town: the last one goes.
 			const readings = townsNowReadings(answer);
-			if (!readings.size) throw new Error('empty');
-			this.#snapshot = readings;
-			if (answer.attribution) this.attribution = answer.attribution;
+			this.#snapshot = readings.size ? readings : null;
+			if (answer.usable && readings.size && answer.attribution) this.attribution = answer.attribution;
 		} catch {
-			// Asked again in 5 minutes; the last usable answer stays drawn, and without one the cells are read as before.
+			// Asked again in 5 minutes; the rows of the last usable answer are drawn until they are too old, then their cells are read.
 		} finally {
 			this.#snapshotLoading = false;
 			// The cells the snapshot does not hold (or all of them, when it is not usable) are asked now.

@@ -193,13 +193,14 @@ export interface TownReading {
 	temp: number | null;
 	/** The lowest of the day, for a day only. */
 	tempMin: number | null;
-	/** The rain of the 3 hours from the moment (of the day for a day), mm. */
-	rainMm: number;
+	/** The rain of the 3 hours from the moment (of the day for a day), mm; null when the source did not give it (never a zero). */
+	rainMm: number | null;
 	/** The wind shown (the strongest gust, else the mean wind), km/h; null when it is not strong. */
 	wind: number | null;
 	/** Where the wind comes from, degrees. */
 	windDeg: number | null;
-	day: boolean;
+	/** Day or night at the moment; null when it is not known (no sun or moon is then drawn for it). */
+	day: boolean | null;
 }
 
 const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -349,5 +350,6 @@ export function readAt(t: TownWeather, m: Moment, nowS: number): TownReading | n
 	return readDailySummary(t, localDay(at, off));
 }
 
-/** Whether a pill shows its drop. */
-export const rainShown = (r: TownReading) => r.rainMm >= RAIN_SHOWN_MM;
+/** Whether a pill shows its drop: never for a rain that is not known. */
+export const rainShown = (r: TownReading): r is TownReading & { rainMm: number } =>
+	r.rainMm !== null && r.rainMm >= RAIN_SHOWN_MM;
