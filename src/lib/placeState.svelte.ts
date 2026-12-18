@@ -8,6 +8,7 @@
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import type { Feature, FeatureCollection } from 'geojson';
+import { auroraReads } from './auroraRead';
 import type { Lang } from './i18n';
 import { byLevelThenTime, LEVELS, maxLevel } from './levels';
 import {
@@ -290,6 +291,12 @@ export class PlaceState {
 				(c !== 'climate' || this.climate != null)
 		)
 	);
+
+	/** Asks now for what the cards of the place read themselves, for a page that loads their code with the place's data, not
+	 *  before it ($lib/lazy.svelte): the aurora of the sky card (NearSky), through the reads that the card then finds. */
+	warmCards(): void {
+		if (this.cell && this.order.includes('sky')) void auroraReads.read(this.cell);
+	}
 
 	// --- map ---------------------------------------------------------------------------------------------
 	readonly zones = $derived.by((): FeatureCollection => {

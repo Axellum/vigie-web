@@ -20,7 +20,7 @@
 	import TideSection from '#lib/components/TideSection.svelte';
 	import { number } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
-	import { snapToGrid } from '#lib/near.js';
+	import { fetchEarly } from '#lib/earlyFetch.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import {
 		compass,
@@ -38,7 +38,6 @@
 	import type { PointWeather as Weather } from '#lib/types.js';
 	import {
 		BAINES_SOURCE,
-		BATHING_ASK_KM,
 		BATHING_NEAR_KM,
 		baineWindow,
 		nearestBathing,
@@ -51,6 +50,7 @@
 	import type { SeaPlaceList } from './places.js';
 	import { placesText } from './places-text.js';
 	import SpotFrieze from './SpotFrieze.svelte';
+	import { spotDetailUrl, spotSitesUrl, spotTideAt, spotWeatherUrl } from './spotRequests.js';
 	import { seaText } from './text.js';
 	import { KMH_PER_KN, windText as windInUnit } from './units.js';
 
@@ -94,7 +94,7 @@
 		void loadSites();
 		void (async () => {
 			try {
-				const response = await fetch(`/data/spot/${spot.id}.json`);
+				const response = await fetchEarly(spotDetailUrl(spot));
 				if (!response.ok) throw new Error(String(response.status));
 				const body = (await response.json()) as {
 					forecast: SurfForecast;
@@ -108,12 +108,11 @@
 	});
 
 	// The weather of the grid point of the spot (about 5 km).
-	const point = $derived(snapToGrid({ lat: spot.lat, lon: spot.lon }));
 	async function loadWeather() {
 		if (weather.status !== 'idle' && weather.status !== 'failed') return;
 		weather = { status: 'loading' };
 		try {
-			const response = await fetch(`/data/point.json?lat=${point.lat}&lon=${point.lon}&marine=1`);
+			const response = await fetchEarly(spotWeatherUrl(spot));
 			if (response.status === 503) {
 				const body = await response.json().catch(() => ({}));
 				if (body?.reason === 'budget') {
@@ -138,12 +137,8 @@
 	async function loadSites() {
 		if (sites.status !== 'idle' && sites.status !== 'failed') return;
 		sites = { status: 'loading' };
-		const lat = Math.round(spot.lat * 100) / 100,
-			lon = Math.round(spot.lon * 100) / 100;
 		try {
-			const response = await fetch(
-				`/data/sea-places.json?lat=${lat}&lon=${lon}&type=bathing&radius_km=${BATHING_ASK_KM}&limit=10`
-			);
+			const response = await fetchEarly(spotSitesUrl(spot));
 			if (!response.ok) throw new Error(String(response.status));
 			const list = (await response.json()) as SeaPlaceList;
 			sites = { status: 'ok', places: list.places, attribution: list.attribution };
@@ -152,7 +147,7 @@
 		}
 	}
 	const tide = new TideAt();
-	const tideAt = $derived({ lat: Math.round(spot.lat * 20) / 20, lon: Math.round(spot.lon * 20) / 20 });
+	const tideAt = $derived(spotTideAt(spot));
 	$effect(() => {
 		const at = tideAt;
 		untrack(() => tide.follow(at));

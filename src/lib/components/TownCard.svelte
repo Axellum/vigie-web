@@ -11,8 +11,10 @@
 	import SurfSpotRow from '#lib/components/SurfSpotRow.svelte';
 	import { number } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
-	import { distanceKm, snapToGrid } from '#lib/near.js';
+	import { fetchEarly } from '#lib/earlyFetch.js';
+	import { distanceKm } from '#lib/near.js';
 	import { nearSurfSpots, type SurfOverview, type SurfSpotNow } from '#lib/surf.js';
+	import { SURF_URL, townCardUrl } from '#lib/townCardRequests.js';
 	import { pointFromApi } from '#lib/transform.js';
 	import type { PointWeather as Weather } from '#lib/types.js';
 	import { compass, skyLabel } from '#lib/weather.js';
@@ -51,11 +53,11 @@
 	);
 
 	$effect(() => {
-		const cell = snapToGrid({ lat, lon });
+		const url = townCardUrl({ lat, lon });
 		status = 'loading';
 		answer = null;
 		let gone = false;
-		fetch(`/data/card.json?lat=${cell.lat}&lon=${cell.lon}`)
+		fetchEarly(url)
 			.then(async (r) => {
 				if (gone) return;
 				if (r.status === 503) status = 'budget';
@@ -73,7 +75,7 @@
 		spots = [];
 		if (!nearSurfSpots({ lat, lon })) return;
 		let gone = false;
-		fetch('/data/surf.json')
+		fetchEarly(SURF_URL)
 			.then((r) => (r.ok ? (r.json() as Promise<SurfOverview>) : null))
 			.then((o) => {
 				if (gone || !o) return;

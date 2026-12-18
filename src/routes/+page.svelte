@@ -1,3 +1,25 @@
+<script module lang="ts">
+	import { LazyComponent } from '#lib/lazy.svelte.js';
+
+	// The cards that open on demand (a town, a spot, a beach, an alert, the place here, the wind's legend): their code is left out
+	// of the files the page loads first. It comes at the intent (the pointer over a town, the list of alerts reached) or as the
+	// card opens, and a card that reads its own data has it asked at the same time ($lib/earlyFetch).
+	const lazy = {
+		townTip: new LazyComponent(() => import('#lib/components/TownTip.svelte')),
+		townCard: new LazyComponent(() => import('#lib/components/TownCard.svelte')),
+		spotBubble: new LazyComponent(() => import('#lib/sea/SpotBubble.svelte')),
+		beachCard: new LazyComponent(() => import('#lib/components/BeachCard.svelte')),
+		skiAreaCard: new LazyComponent(() => import('#lib/components/SkiAreaCard.svelte')),
+		windCard: new LazyComponent(() => import('#lib/components/WindCard.svelte')),
+		hazardFacts: new LazyComponent(() => import('#lib/components/HazardFacts.svelte')),
+		forecastDetails: new LazyComponent(() => import('#lib/components/ForecastDetails.svelte')),
+		fireDetails: new LazyComponent(() => import('#lib/components/FireDetails.svelte')),
+		tideSection: new LazyComponent(() => import('#lib/components/TideSection.svelte')),
+		warningBody: new LazyComponent(() => import('#lib/components/WarningBody.svelte')),
+		herePanel: new LazyComponent(() => import('#lib/components/HerePanel.svelte'))
+	};
+</script>
+
 <script lang="ts">
 	import Seo from '#lib/components/Seo.svelte';
 	import { onMount, tick, untrack } from 'svelte';
@@ -6,16 +28,14 @@
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { Feature, FeatureCollection } from 'geojson';
 	import AlertRow from '#lib/components/AlertRow.svelte';
-	import BeachCard from '#lib/components/BeachCard.svelte';
-	import FireDetails from '#lib/components/FireDetails.svelte';
-	import SkiAreaCard from '#lib/components/SkiAreaCard.svelte';
-	import TideSection from '#lib/components/TideSection.svelte';
 	import LayerRow from '#lib/components/LayerRow.svelte';
+	import LazyNote from '#lib/components/LazyNote.svelte';
+	import { askEarly } from '#lib/earlyFetch.js';
+	import { tideUrl } from '#lib/tideAt.svelte.js';
+	import { warmTownCard } from '#lib/townCardRequests.js';
+	import { warmSpot } from '#lib/sea/spotRequests.js';
 	import TimeLoupe from '#lib/components/TimeLoupe.svelte';
-	import TownCard from '#lib/components/TownCard.svelte';
-	import TownTip from '#lib/components/TownTip.svelte';
 	import RadarCard from '#lib/components/RadarCard.svelte';
-	import WindCard from '#lib/components/WindCard.svelte';
 	import HomeTopSearchPill from '#lib/components/HomeTopSearchPill.svelte';
 	import HomeQuickDock, { type QuickLayerItem } from '#lib/components/HomeQuickDock.svelte';
 	import HomeTopActionsPill, { type AlertBadgeCounts } from '#lib/components/HomeTopActionsPill.svelte';
@@ -48,8 +68,6 @@
 	import { WindLayer } from '#lib/windLayer.svelte.js';
 	import { WindFieldLayer } from '#lib/windFieldLayer.svelte.js';
 	import { windTime } from '#lib/wind.js';
-	import ForecastDetails from '#lib/components/ForecastDetails.svelte';
-	import HerePanel from '#lib/components/HerePanel.svelte';
 	import { SeaFamily } from '#lib/sea/seaFamily.svelte.js';
 	import SeaPanel from '#lib/sea/SeaPanel.svelte';
 	import { SkyFamily } from '#lib/families/skyFamily.svelte.js';
@@ -59,13 +77,10 @@
 	import TravelPanel from '#lib/families/TravelPanel.svelte';
 	import { RouteFamily } from '#lib/families/routeFamily.svelte.js';
 	import RoutePanel from '#lib/families/RoutePanel.svelte';
-	import SpotBubble from '#lib/sea/SpotBubble.svelte';
 	import { seaText } from '#lib/sea/text.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
-	import HazardFacts from '#lib/components/HazardFacts.svelte';
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import MapView, { type Selection } from '#lib/components/MapView.svelte';
-	import WarningBody from '#lib/components/WarningBody.svelte';
 	import {
 		eventInView,
 		eventTitle,
@@ -541,6 +556,9 @@
 		}
 		// The short card draws the hours and the day of the town's cell: read it if the pill was drawn from the snapshot.
 		towns.ensure(town);
+		// The pointer over a town: the code of its short card, and of the whole card a click opens.
+		void lazy.townTip.load();
+		void lazy.townCard.load();
 		const box = mapwrap.getBoundingClientRect();
 		const x = at.left - box.left + at.width / 2 - TIP_W / 2;
 		const below = at.bottom - box.top + 8;
@@ -571,6 +589,23 @@
 		};
 	}
 	const townHoverWeather = $derived(townHover ? towns.weatherOf(townHover.town) : null);
+	// The cards once their code is here (null before: LazyNote stands in their place and loads it).
+	const TownTip = $derived(lazy.townTip.current);
+	const TownCard = $derived(lazy.townCard.current);
+	const SpotBubble = $derived(lazy.spotBubble.current);
+	const BeachCard = $derived(lazy.beachCard.current);
+	const SkiAreaCard = $derived(lazy.skiAreaCard.current);
+	const WindCard = $derived(lazy.windCard.current);
+	const HazardFacts = $derived(lazy.hazardFacts.current);
+	const ForecastDetails = $derived(lazy.forecastDetails.current);
+	const FireDetails = $derived(lazy.fireDetails.current);
+	const TideSection = $derived(lazy.tideSection.current);
+	const WarningBody = $derived(lazy.warningBody.current);
+	const HerePanel = $derived(lazy.herePanel.current);
+	/** The list of alerts reached by the pointer or the keyboard: the code of what an alert of it opens comes now. */
+	function preloadDetails() {
+		for (const code of [lazy.warningBody, lazy.hazardFacts, lazy.forecastDetails]) void code.load();
+	}
 	// The palette of the cards follows the site's theme (the visitor's choice, else the system's).
 	let dark = $state(false);
 	onMount(() => {
@@ -1933,16 +1968,20 @@
 			{/if}
 
 			{#if townHover && townHoverWeather}
-				<TownTip
-					{lang}
-					name={townHover.town.name}
-					weather={townHoverWeather}
-					now={towns.now}
-					{dark}
-					left={townHover.left}
-					top={townHover.top}
-					above={townHover.above}
-				/>
+				{#if TownTip}
+					<TownTip
+						{lang}
+						name={townHover.town.name}
+						weather={townHoverWeather}
+						now={towns.now}
+						{dark}
+						left={townHover.left}
+						top={townHover.top}
+						above={townHover.above}
+					/>
+				{:else}
+					<LazyNote code={lazy.townTip} {lang} quiet />
+				{/if}
 			{/if}
 
 			{#if travelOn && trips.picked}
@@ -1951,57 +1990,87 @@
 
 			{#if spotsOn && sea.chosenSpot}
 				<div class="bubble-slot" bind:this={bubbleBox}>
-					{#key sea.chosenSpot.id}
-						<SpotBubble
-							{lang}
-							spot={sea.chosenSpot}
-							surf={sea.chosenSurf}
-							activity={sea.active}
-							unit={sea.choice.unit}
-							onpick={(id) => sea.choose(id)}
-							onclose={closeSpot}
-						/>
-					{/key}
+					{#if SpotBubble}
+						{#key sea.chosenSpot.id}
+							<SpotBubble
+								{lang}
+								spot={sea.chosenSpot}
+								surf={sea.chosenSurf}
+								activity={sea.active}
+								unit={sea.choice.unit}
+								onpick={(id) => sea.choose(id)}
+								onclose={closeSpot}
+							/>
+						{/key}
+					{:else}
+						<div class="card-wait">
+							<LazyNote
+								code={lazy.spotBubble}
+								{lang}
+								warm={() => sea.chosenSpot && warmSpot(sea.chosenSpot)}
+							/>
+						</div>
+					{/if}
 				</div>
 			{/if}
 
 			{#if townPicked}
-				<TownCard
-					{lang}
-					name={townPicked.name}
-					lat={townPicked.lat}
-					lon={townPicked.lon}
-					{dark}
-					warnings={townWarnings}
-					onclose={() => (townPicked = null)}
-				/>
+				{#if TownCard}
+					<TownCard
+						{lang}
+						name={townPicked.name}
+						lat={townPicked.lat}
+						lon={townPicked.lon}
+						{dark}
+						warnings={townWarnings}
+						onclose={() => (townPicked = null)}
+					/>
+				{:else}
+					<div class="card-wait town-wait">
+						<LazyNote code={lazy.townCard} {lang} warm={() => townPicked && warmTownCard(townPicked)} />
+					</div>
+				{/if}
 			{/if}
 
 			{#if selection?.kind === 'beach' && selectedBeach}
 				<div class="poi-card-slot">
-					<BeachCard
-						{lang}
-						beach={selectedBeach}
-						seaSpots={sea.overview?.spots ?? null}
-						attribution={beachesMap?.attribution}
-						note={beachesMap?.note}
-						onclose={() => (selection = null)}
-					/>
+					{#if BeachCard}
+						<BeachCard
+							{lang}
+							beach={selectedBeach}
+							seaSpots={sea.overview?.spots ?? null}
+							attribution={beachesMap?.attribution}
+							note={beachesMap?.note}
+							onclose={() => (selection = null)}
+						/>
+					{:else}
+						<LazyNote code={lazy.beachCard} {lang} />
+					{/if}
 				</div>
 			{:else if selection?.kind === 'skiArea' && selectedSkiArea}
 				<div class="poi-card-slot">
-					<SkiAreaCard
-						{lang}
-						area={selectedSkiArea}
-						modelDate={skiSummary?.modelDate ?? null}
-						attribution={skiSummary?.attribution}
-						note={skiSummary?.note}
-						onclose={() => (selection = null)}
-					/>
+					{#if SkiAreaCard}
+						<SkiAreaCard
+							{lang}
+							area={selectedSkiArea}
+							modelDate={skiSummary?.modelDate ?? null}
+							attribution={skiSummary?.attribution}
+							note={skiSummary?.note}
+							onclose={() => (selection = null)}
+						/>
+					{:else}
+						<LazyNote code={lazy.skiAreaCard} {lang} />
+					{/if}
 				</div>
 			{/if}
 
-			<WindCard {lang} {wind} />
+			{#if wind.on}
+				{#if WindCard}
+					<WindCard {lang} {wind} />
+				{:else}
+					<div class="card-wait wind-wait"><LazyNote code={lazy.windCard} {lang} /></div>
+				{/if}
+			{/if}
 		{/if}
 	</div>
 
@@ -2093,14 +2162,22 @@
 								<h2>{selectedHazard.title}</h2>
 								<p class="muted">{tOr(lang, `cat1.${selectedHazard.category}`, selectedHazard.category)}</p>
 							</div>
-							<HazardFacts
-								{lang}
-								hazard={selectedHazard}
-								disclaimer={selectedHasFireNear ? hazardsDisclaimer : null}
-							/>
+							{#if HazardFacts}
+								<HazardFacts
+									{lang}
+									hazard={selectedHazard}
+									disclaimer={selectedHasFireNear ? hazardsDisclaimer : null}
+								/>
+							{:else}
+								<LazyNote code={lazy.hazardFacts} {lang} />
+							{/if}
 							{#if selectedHazard.hasForecast}
 								{#if forecast?.status === 'ok' && forecast.value}
-									<ForecastDetails {lang} forecast={forecast.value} credited={selectedHazard.attribution} />
+									{#if ForecastDetails}
+										<ForecastDetails {lang} forecast={forecast.value} credited={selectedHazard.attribution} />
+									{:else}
+										<LazyNote code={lazy.forecastDetails} {lang} />
+									{/if}
 								{:else if forecast?.status === 'error'}
 									<p class="muted">{tr('fc.failed')}</p>
 								{:else}
@@ -2109,14 +2186,18 @@
 							{/if}
 							<a href={hazardHref(selectedHazard)}>{tr('detail.open')}</a>
 						{:else if selection.kind === 'fire'}
-							<FireDetails
-								{lang}
-								lon={selection.lon}
-								lat={selection.lat}
-								props={selection.props}
-								cellDeg={selection.cellDeg}
-								windowHours={fireFirst?.windowHours ?? null}
-							/>
+							{#if FireDetails}
+								<FireDetails
+									{lang}
+									lon={selection.lon}
+									lat={selection.lat}
+									props={selection.props}
+									cellDeg={selection.cellDeg}
+									windowHours={fireFirst?.windowHours ?? null}
+								/>
+							{:else}
+								<LazyNote code={lazy.fireDetails} {lang} />
+							{/if}
 						{:else if selection.kind === 'tide'}
 							<!-- The dots are the model's tide; the curve of the point can be a national service's ($lib/tideSource). -->
 							<p class="eyebrow">
@@ -2128,11 +2209,19 @@
 									lon: number(lang, selection.lon, 3)
 								})}
 							</p>
-							<TideSection
-								{lang}
-								at={{ lat: selection.lat, lon: selection.lon }}
-								bind:curve={tidePointCurve}
-							/>
+							{#if TideSection}
+								<TideSection
+									{lang}
+									at={{ lat: selection.lat, lon: selection.lon }}
+									bind:curve={tidePointCurve}
+								/>
+							{:else}
+								<LazyNote
+									code={lazy.tideSection}
+									{lang}
+									warm={() => selection?.kind === 'tide' && askEarly(tideUrl(selection))}
+								/>
+							{/if}
 						{:else if selection.kind === 'zone'}
 							<div class="head">
 								<p class="eyebrow">{tr('detail.zone')} · {countryName(lang, selection.cc)}</p>
@@ -2152,7 +2241,11 @@
 								</p>
 							</div>
 							{#if detail?.status === 'ok' && detail.value}
-								<WarningBody {lang} detail={detail.value} />
+								{#if WarningBody}
+									<WarningBody {lang} detail={detail.value} />
+								{:else}
+									<LazyNote code={lazy.warningBody} {lang} />
+								{/if}
 							{:else if detail?.status === 'error'}
 								<p class="muted">{tr('detail.failed')}</p>
 							{:else}
@@ -2238,13 +2331,17 @@
 				{:else if hereOn}
 					<section class="block">
 						{#if herePlace}
-							<HerePanel
-								state={hereState}
-								name={hereName ?? hereTown}
-								radiusKm={HERE_KM}
-								{dark}
-								onback={leaveHere}
-							/>
+							{#if HerePanel}
+								<HerePanel
+									state={hereState}
+									name={hereName ?? hereTown}
+									radiusKm={HERE_KM}
+									{dark}
+									onback={leaveHere}
+								/>
+							{:else}
+								<LazyNote code={lazy.herePanel} {lang} warm={() => hereState.warmCards()} />
+							{/if}
 						{:else}
 							<p class="eyebrow">{tr('here.eyebrow')}</p>
 							<p class="muted">
@@ -2264,7 +2361,12 @@
 
 			{#snippet drawerAlertsList()}
 				{#if world}
-					<section class="block" aria-labelledby="point-list">
+					<section
+						class="block"
+						aria-labelledby="point-list"
+						onpointerenter={preloadDetails}
+						onfocusin={preloadDetails}
+					>
 						<h3 id="point-list" class="eyebrow">
 							{tr('point.list')} · <span class="data">{listed.length}</span>
 						</h3>
@@ -2506,6 +2608,44 @@
 		z-index: 33;
 	}
 	/* The card of a spot: over the right of the map on a computer, a sheet at the bottom of the screen on a phone. */
+	/* Where a card shows "Loading…" until its code is here (LazyNote): a plain island, placed like the card. */
+	.card-wait {
+		box-sizing: border-box;
+		padding: 10px 14px;
+		background: var(--island-bg-strong, var(--surface));
+		border: 1px solid var(--island-border-outer, var(--line));
+		border-radius: var(--island-radius, 14px);
+		box-shadow: var(--island-shadow, 0 1px 4px rgba(0, 0, 0, 0.25));
+		color: var(--island-ink, inherit);
+	}
+	/* Where the town's card will be: a sheet from the bottom of the screen on a phone, at the top right of the map beyond. */
+	.town-wait {
+		position: fixed;
+		z-index: 33;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		border-radius: 18px 18px 0 0;
+		padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+	}
+	.wind-wait {
+		position: absolute;
+		z-index: 3;
+		left: var(--wind-left, 10px);
+		top: var(--wind-top, 10px);
+	}
+	@media (min-width: 900px) {
+		.town-wait {
+			position: absolute;
+			z-index: 7;
+			left: auto;
+			bottom: auto;
+			top: 62px;
+			right: 12px;
+			border-radius: var(--island-radius, 14px);
+			padding-bottom: 10px;
+		}
+	}
 	.bubble-slot {
 		position: fixed;
 		left: 0;

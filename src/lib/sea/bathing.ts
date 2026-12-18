@@ -7,9 +7,6 @@ import type { SeaPlace } from './places';
 
 /** A monitored bathing site counts as the spot's own within this distance (Vigie's choice): farther, it is another beach. */
 export const BATHING_NEAR_KM = 1;
-/** The circle asked of the API around the spot: the site rounds the position to 0.01 degree (up to 0.8 km away) before it asks, so
- *  the circle is wider than `BATHING_NEAR_KM` and the distance is measured again from the spot itself. */
-export const BATHING_ASK_KM = 2;
 
 export interface NearBathing {
 	place: SeaPlace;
