@@ -217,6 +217,11 @@ describe('the snapshot of the towns as the site serves it', () => {
 		expect(answer.towns[0][3]).toBe(9);
 	});
 
+	it('invents no date: an answer the API did not date has none', () => {
+		const answer = townsNowFromApi(body([town()], { generated_utc: null }), NOW);
+		expect(answer).toMatchObject({ usable: true, generatedUtc: null });
+	});
+
 	it('is not usable, and says why, when the API has no fresh answer or not the rain of 3 hours', () => {
 		const noRain = FIELDS.filter((f) => f !== 'rain_3h_mm');
 		expect(townsNowFromApi(body([town({}, noRain)], {}, noRain), NOW)).toEqual({
@@ -293,6 +298,27 @@ describe('what a pill shows of a row of the snapshot', () => {
 		expect(rainShown(r)).toBe(false);
 	});
 
+	it('keeps a rain the API did not give unknown, not zero, up to the drawing', () => {
+		const r = townNowReading([48.85, 2.35, NOW, 9.4, 61, true, 10, 90, 15, null], fields)!;
+		expect(r.rainMm).toBeNull();
+		expect(rainShown(r)).toBe(false);
+	});
+
+	it('does not take a day or night the API did not give for day: the Sun at the cell at the time of the row says', () => {
+		// 2026-12-18 00:00 UTC is night in Paris, 12:00 UTC is day.
+		const midnight = Date.UTC(2026, 11, 18, 0) / 1000;
+		const night = townNowReading([48.85, 2.35, midnight, 3, 0, null, 10, 90, 15, 0], fields)!;
+		expect(night.day).toBe(false);
+		expect(night.kind).toBe('lune');
+		const noon = townNowReading([48.85, 2.35, NOW, 9, 0, null, 10, 90, 15, 0], fields)!;
+		expect(noon.day).toBe(true);
+		expect(noon.kind).toBe('soleil');
+		// Without the time of the row, a sky that is drawn differently by night has no icon; one drawn the same keeps it.
+		const noTime = ['lat', 'lon', 'tempC', 'weatherCode'];
+		expect(townNowReading([48.85, 2.35, 9, 0], noTime)).toMatchObject({ day: null, kind: null, temp: 9 });
+		expect(townNowReading([48.85, 2.35, 9, 3], noTime)).toMatchObject({ day: null, kind: 'couvert' });
+	});
+
 	it('draws no pill for a row without a temperature, and reads the same row in another order of fields', () => {
 		expect(townNowReading([48.85, 2.35, NOW, null, 61, true, 1, 1, 1, 1], fields)).toBeNull();
 		const other = ['rain3hMm', 'tempC', 'weatherCode', 'lat', 'lon'];
@@ -311,7 +337,8 @@ describe('what a pill shows of a row of the snapshot', () => {
 		const readings = townsNowReadings(answer);
 		expect([...readings.keys()].sort()).toEqual(['45.75,4.85', '48.85,2.35']);
 		// A town of the base map a little off the town of the list falls in the same cell, or it is not covered.
-		expect(readings.get(cellKey({ lat: 48.86, lon: 2.34 }))?.temp).toBe(9.4);
+		expect(readings.get(cellKey({ lat: 48.86, lon: 2.34 }))?.reading.temp).toBe(9.4);
+		expect(readings.get(cellKey({ lat: 48.86, lon: 2.34 }))?.timeUtc).toBe(NOW - 600);
 		expect(readings.get(cellKey({ lat: 48.9, lon: 2.35 }))).toBeUndefined();
 		expect(townsNowReadings({ usable: false, reason: 'stale' }).size).toBe(0);
 	});

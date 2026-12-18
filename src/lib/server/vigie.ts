@@ -23,7 +23,7 @@ import {
 	type TownsAnswer,
 	type TownWeather
 } from '#lib/townWeather.js';
-import { TOWNS_NOW_MAX_AGE_S, townsNowFromApi, type TownsNowAnswer } from '#lib/townsNow.js';
+import { TOWNS_NOW_MAX_AGE_S, townsNowFresh, townsNowFromApi, type TownsNowAnswer } from '#lib/townsNow.js';
 import {
 	eclipseFromApi,
 	eclipseListFromApi,
@@ -729,8 +729,10 @@ const townsNowCache = new TtlCache(Date.now, 15_000, 4, 'towns_now');
 
 /**
  * The weather "now" of the towns of the API's list, in one request to the API at most every minute whatever the number of
- * visitors. Never old data: an answer served after a failed refresh (stale) older than the API's own limit is not used, and an
- * API that cannot be read gives "not usable" too; the page then reads the cells of the towns as before.
+ * visitors. Never old data: an answer served after a failed refresh (stale) older than the API's own limit is not used, the rows
+ * of an answer are checked against the clock each time it is served (a row read longer ago than `TOWNS_NOW_MAX_AGE_S` is left
+ * out, and an answer left with none is "not usable"), and an API that cannot be read gives "not usable" too; the page then reads
+ * the cells of the towns as before.
  */
 export async function getTownsNow(): Promise<{ answer: TownsNowAnswer; stale: boolean }> {
 	try {
@@ -741,7 +743,7 @@ export async function getTownsNow(): Promise<{ answer: TownsNowAnswer; stale: bo
 		);
 		if (cached.stale && Date.now() - cached.fetchedAt > TOWNS_NOW_MAX_AGE_S * 1000)
 			return { answer: { usable: false, reason: 'stale' }, stale: true };
-		return { answer: cached.value, stale: cached.stale };
+		return { answer: townsNowFresh(cached.value, Date.now() / 1000), stale: cached.stale };
 	} catch (e) {
 		if (e instanceof ApiError) return { answer: { usable: false, reason: 'unreadable' }, stale: true };
 		throw e;
