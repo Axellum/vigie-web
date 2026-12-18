@@ -3,21 +3,25 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
 	availableLeadHours,
-	cutPixels,
-	fadingEdges,
+	FEATHER_SHARE,
 	featherCore,
-	featherInto,
-	featherWeights,
 	imageCoordinates,
 	pickRainOverlay,
 	pickRainStack,
 	RAIN_FIELD_STAMP,
 	frameNear,
 	rainFieldFromApi,
-	rainPieces,
 	rainLevelFrom,
 	type RainField
 } from './rainField';
+import {
+	cutPixels,
+	fadingEdges,
+	FEATHER_BAND_SHARE,
+	featherInto,
+	featherWeights,
+	rainPieces
+} from './rainFieldPieces';
 import { parseRainFieldChoice } from './rainFieldLayer.svelte';
 
 const fixture = JSON.parse(readFileSync(join(process.cwd(), 'e2e', 'fixtures', 'rain-field.json'), 'utf-8'));
@@ -141,7 +145,9 @@ describe('rainField', () => {
 		expect([...w.slice(2, 98)].every((v) => v === 1)).toBe(true);
 		expect(w[99]).toBeCloseTo(w[0], 6);
 		expect([...featherWeights(100, false, true).slice(0, 98)].every((v) => v === 1)).toBe(true);
-		// A view inside the band's inner edge does not see the fade.
+		// A view inside the band's inner edge does not see the fade: the painter fades over the band `featherCore` leaves out (it
+		// keeps its own copy of the share, so that its code shares no file with the page's, $lib/rainFieldPieces).
+		expect(FEATHER_BAND_SHARE).toBe(FEATHER_SHARE);
 		const core = featherCore(europe);
 		expect(core[0]).toBeCloseTo(-32 + 74 * 0.02, 6);
 		expect(core[2]).toBeCloseTo(42 - 74 * 0.02, 6);

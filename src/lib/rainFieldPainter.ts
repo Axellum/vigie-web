@@ -5,7 +5,8 @@
 // there. An image that fails is left out, the page told (it is most often one the site no longer lists, a newer run having
 // replaced it: the page then asks the list again), and the image asked again a few times, ever more spaced, never while the
 // page is hidden, then no more until the stack changes.
-import { cutPixels, fadingEdges, featherInto, rainPieces, type RainFieldOnMap } from './rainField';
+import type { RainFieldOnMap } from './rainField';
+import { cutPixels, fadingEdges, featherInto, rainPieces } from './rainFieldPieces';
 
 /** A piece of a level of the stack, painted: `rain-field-<level>-<n>`. */
 export interface PaintedRain {
