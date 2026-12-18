@@ -53,6 +53,18 @@ describe('the route of a request in the service worker', () => {
 		expect(route('/ha-card/vigie-card.js?v=71e4b9108bad')).toBe('other');
 	});
 
+	it('answers the files kept at their first use from that copy, the network the first time', () => {
+		const firstUse = ['/ha-card/vigie-card.js', '/_app/immutable/chunks/DTAeVFMZ.js'];
+		const at = (address: string) =>
+			routeOf(get, new URL(address, ORIGIN), ORIGIN, ['/_app/immutable/entry/start.js'], firstUse);
+		expect(at('/_app/immutable/chunks/DTAeVFMZ.js')).toBe('first-use');
+		expect(at('/ha-card/vigie-card.js')).toBe('first-use');
+		// In a given version, the network first (fromKeptCopy), the copy kept the time before without one.
+		expect(at('/ha-card/vigie-card.js?v=71e4b9108bad')).toBe('first-use');
+		expect(at('/_app/immutable/entry/start.js')).toBe('shell');
+		expect(at('/_app/immutable/chunks/other.js')).toBe('other');
+	});
+
 	it('keeps the data, and its images apart', () => {
 		expect(route('/data/hazards.json')).toBe('data');
 		expect(route('/data/card.json?lat=48.85&lon=2.35')).toBe('data');
@@ -196,6 +208,22 @@ describe('the caches a new version of the worker deletes', () => {
 			'vigie-data-en-1764100000000',
 			'vigie-images-1764100000000'
 		]);
+	});
+
+	it('keep the files the version just before kept at their first use, and only those', () => {
+		const keys = [
+			'vigie-shell-1764000000000',
+			'vigie-first-use-1764000000000',
+			'vigie-shell-1764100000000',
+			'vigie-first-use-1764100000000',
+			'vigie-shell-1764200000000',
+			'vigie-first-use-1764200000000'
+		];
+		expect(cachesToDelete(keys, '1764200000000')).toEqual([
+			'vigie-shell-1764000000000',
+			'vigie-first-use-1764000000000'
+		]);
+		expect(cacheNames('1764200000000').firstUse).toBe('vigie-first-use-1764200000000');
 	});
 
 	it('keep the single cache of the worker before the caches were split as the shell just before', () => {

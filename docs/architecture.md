@@ -114,7 +114,10 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   a browser sends; the database repeats the limits, so that a bug cannot store a home to the street or a page the site
   cannot show. The visitor's position is not in this data unless the person saves it as a place.
 - **Service worker** (`src/service-worker/index.ts`; how each request is answered is in `src/lib/swRoutes.ts`, tested).
-  It keeps the site's own files at its install, and the files of the base map whose address changes with their content
+  It keeps the site's own files at its install, except those most visits never use, kept once a page asks for them: the
+  Home Assistant card of the widgets, the WOFF fallbacks of the fonts, and what the pages only import on demand, such as
+  the detailed borders of a place (`precachePlan` in `src/lib/swCache.ts`, from the client build's manifest). It also keeps
+  the files of the base map whose address changes with their content
   (OpenFreeMap's tiles of a planet, glyphs, sprites and relief; under `/data/basemap/`, anything but a style) from one
   version of the site to the next, 400 at most. Pages come from the network first, the last copy being shown without a
   network; `/data/*` is answered from its copy only as long as the answer's own `Cache-Control` allows a cache

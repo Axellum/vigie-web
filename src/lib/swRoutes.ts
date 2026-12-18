@@ -9,6 +9,8 @@ import { fromKeptCopy } from './swCache';
  * What the worker does with a request:
  * - `skip`: nothing, the browser fetches as without a worker (another site, a private address, not a GET);
  * - `shell`: one of the site's own files, from the copy kept at install;
+ * - `first-use`: one of the site's own files kept only once asked for (precachePlan in swCache.ts), from that copy, else
+ *   the network; asked for in a given version (`?v=`), the network first and the copy without one;
  * - `basemap`: a file of the base map whose address changes with its content (a tile, a glyph, a sprite), from the copy
  *   kept, the network only the first time;
  * - `data`: `/data/*` and the style of the base map, the copy kept while its Cache-Control allows, else the network;
@@ -16,7 +18,7 @@ import { fromKeptCopy } from './swCache';
  * - `page`: a page (or the data of a page the site's router asks for), the network first, the last copy without it;
  * - `other`: another file of the site, the network first.
  */
-export type Route = 'skip' | 'shell' | 'basemap' | 'data' | 'image' | 'page' | 'other';
+export type Route = 'skip' | 'shell' | 'first-use' | 'basemap' | 'data' | 'image' | 'page' | 'other';
 
 /**
  * The addresses that are never kept, not even as a fallback: an account, its sign-in and its invitations, the pairing of a
@@ -58,10 +60,17 @@ export interface RouteRequest {
 }
 
 /**
- * The route of a request. `origin` is the worker's; `assets` the site's own files kept at install (their bare paths); a
- * file asked for with a query is a given version of it and comes from the network (fromKeptCopy).
+ * The route of a request. `origin` is the worker's; `assets` the site's own files kept at install (their bare paths), and
+ * `firstUse` those kept at their first use; a file asked for with a query is a given version of it and comes from the
+ * network (fromKeptCopy).
  */
-export function routeOf(request: RouteRequest, url: URL, origin: string, assets: readonly string[]): Route {
+export function routeOf(
+	request: RouteRequest,
+	url: URL,
+	origin: string,
+	assets: readonly string[],
+	firstUse: readonly string[] = []
+): Route {
 	if (request.method !== 'GET') return 'skip';
 	if (url.origin !== origin) {
 		const rules = REMOTE_BASEMAP[url.origin];
@@ -70,6 +79,7 @@ export function routeOf(request: RouteRequest, url: URL, origin: string, assets:
 	const path = url.pathname;
 	if (isPrivatePath(path)) return 'skip';
 	if (fromKeptCopy(url, assets)) return 'shell';
+	if (firstUse.includes(path)) return 'first-use';
 	if (LOCAL_BASEMAP.some((rule) => rule.test(path))) return 'basemap';
 	if (path.startsWith('/data/')) return /\.(png|jpe?g|webp|avif|gif)$/.test(path) ? 'image' : 'data';
 	// The router of the site asks for the data of the next page at `<page>/__data.json`: it is that page.
@@ -152,6 +162,7 @@ export const MAX_BASEMAP = 400;
 export function cacheNames(version: string) {
 	return {
 		shell: `vigie-shell-${version}`,
+		firstUse: `vigie-first-use-${version}`,
 		images: `vigie-images-${version}`,
 		pages: (lang: Lang) => `vigie-pages-${lang}-${version}`,
 		data: (lang: Lang) => `vigie-data-${lang}-${version}`,
@@ -162,13 +173,15 @@ export function cacheNames(version: string) {
 
 /**
  * The caches a new worker deletes when it takes over: those of other versions, except the shell of the version just
- * before (the last one listed: `caches.keys()` lists in the order they were made). A page opened with that version may
- * still be open and load one of its files later: the new worker takes over at once, and finds it there.
+ * before (the last one listed: `caches.keys()` lists in the order they were made) and the files it kept at their first
+ * use. A page opened with that version may still be open and load one of its files later: the new worker takes over at
+ * once, and finds it there; a file kept at its first use whose name has not changed is taken from there, not downloaded again.
  */
 export function cachesToDelete(keys: readonly string[], version: string): string[] {
 	const names = cacheNames(version);
 	const keep = new Set([
 		names.shell,
+		names.firstUse,
 		names.images,
 		names.basemap,
 		names.meta,
@@ -178,5 +191,8 @@ export function cachesToDelete(keys: readonly string[], version: string): string
 	const previousShell = keys
 		.filter((k) => !keep.has(k) && (k.startsWith('vigie-shell-') || /^vigie-[^-]+$/.test(k)))
 		.at(-1);
-	return keys.filter((k) => k.startsWith('vigie-') && !keep.has(k) && k !== previousShell);
+	const previousFirstUse = keys.filter((k) => !keep.has(k) && k.startsWith('vigie-first-use-')).at(-1);
+	return keys.filter(
+		(k) => k.startsWith('vigie-') && !keep.has(k) && k !== previousShell && k !== previousFirstUse
+	);
 }

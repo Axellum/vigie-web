@@ -1,12 +1,15 @@
 // Keeps the site's own files and the base map so that a second visit, and a visit without a network, shows something
-// at once. Pages come from the network first (an alert site must not show old alerts as current), with the last copy in
+// at once: at its install the files every page needs, and the others (the card of the widgets, the WOFF fonts, what a page
+// imports on demand such as the detailed borders of a place) once a page asks for them (precachePlan in src/lib/swCache.ts).
+// Pages come from the network first (an alert site must not show old alerts as current), with the last copy in
 // the same language as a fallback; data is served from its copy only as long as its own Cache-Control allows. How each
 // request is answered is decided in src/lib/swRoutes.ts, where it is tested.
 import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { self as sw } from '$app/service-worker';
+import { firstUse as builtFirstUse } from 'virtual:vigie-first-use';
 import { asLang, type Lang } from '#lib/i18n.js';
-import { isDataImage, MAX_IMAGES, trimCache } from '#lib/swCache.js';
+import { fromKeptCopy, isDataImage, MAX_IMAGES, precachePlan, trimCache } from '#lib/swCache.js';
 import {
 	cacheNames,
 	cachesToDelete,
@@ -22,14 +25,27 @@ import {
 
 const NAMES = cacheNames(version);
 // The manifest's paths are relative to the site's base: made absolute here, as `fetch` compares them.
-const ASSETS = [...immutable, ...assets].map(({ path }) => new URL(path, sw.location.href).pathname);
+const absolute = (path: string) => new URL(path, sw.location.href).pathname;
+const PLAN = precachePlan(
+	[...immutable, ...assets].map(({ path }) => absolute(path)),
+	builtFirstUse.map((path) => absolute(path.replace(/^\//, '')))
+);
+// The site's own files kept at install, and those kept at their first use.
+const ASSETS = PLAN.install;
+const FIRST_USE = PLAN.firstUse;
 // The language of the site's last answer (its Content-Language), kept across restarts of the worker in NAMES.meta.
 const LANG_KEY = '/__vigie-sw/lang';
 let lastLang: string | null = null;
 
 // One put and trim at a time per cache, so that two trims never delete the same entries twice.
 const queues = new Map<string, Promise<unknown>>();
-function keep(event: FetchEvent, name: string, request: Request, response: Response, max: number): void {
+function keep(
+	event: FetchEvent,
+	name: string,
+	request: Request | string,
+	response: Response,
+	max: number
+): void {
 	let copy: Response;
 	try {
 		const headers = new Headers(response.headers);
@@ -173,6 +189,41 @@ async function shellCopy(path: string): Promise<Response | undefined> {
 	return (await (await caches.open(NAMES.shell)).match(path)) ?? (await caches.match(path));
 }
 
+/**
+ * The copy of a file kept at its first use: this version's, else one kept by a version before. A file of the build names
+ * its content (`/_app/immutable/`): that copy is put in this version's cache, so that it stays when the version before
+ * goes; another file (the card of the widgets) may have changed and is only the answer without a network.
+ */
+async function firstUseCopy(event: FetchEvent, path: string): Promise<Response | undefined> {
+	const hit = await (await caches.open(NAMES.firstUse)).match(path);
+	if (hit) return hit;
+	const older = await caches.match(path);
+	if (older && path.startsWith('/_app/immutable/'))
+		keep(event, NAMES.firstUse, path, older.clone(), FIRST_USE.length);
+	return older;
+}
+
+/**
+ * A file of the site kept at its first use (FIRST_USE): its copy, else the network, whose answer is kept for the next
+ * time, without a network too. Asked for in a given version (the card of the widgets, `?v=<digest>`), the network first, as
+ * for `other`: the copy may be the previous one. Bounded: only the files of FIRST_USE go in, under their bare path.
+ */
+async function firstUse(event: FetchEvent, url: URL): Promise<Response> {
+	if (fromKeptCopy(url, FIRST_USE)) {
+		const copy = await firstUseCopy(event, url.pathname);
+		if (copy) return copy;
+	}
+	try {
+		const response = await fetch(event.request);
+		if (mayKeep(response.status, response.headers.get('cache-control'))) {
+			keep(event, NAMES.firstUse, url.pathname, response.clone(), FIRST_USE.length);
+		}
+		return response;
+	} catch {
+		return (await firstUseCopy(event, url.pathname)) ?? Response.error();
+	}
+}
+
 sw.addEventListener('install', (event) => {
 	// The new worker takes over at once (see activate): a page left open, such as the widget of the Windows app, would
 	// otherwise keep the previous one for as long as it stays open.
@@ -198,7 +249,7 @@ sw.addEventListener('activate', (event) => {
 sw.addEventListener('fetch', (event) => {
 	const request = event.request;
 	const url = new URL(request.url);
-	const route = routeOf(request, url, sw.location.origin, ASSETS);
+	const route = routeOf(request, url, sw.location.origin, ASSETS, FIRST_USE);
 	if (route === 'skip') {
 		// A page that is not kept (an account) still gets the answer the browser asked for while the worker started. A form
 		// sent (a POST) is left to the browser, as before.
@@ -207,6 +258,8 @@ sw.addEventListener('fetch', (event) => {
 	}
 	if (route === 'shell') {
 		event.respondWith(shellCopy(url.pathname).then((hit) => hit ?? fetch(request)));
+	} else if (route === 'first-use') {
+		event.respondWith(firstUse(event, url));
 	} else if (route === 'basemap') {
 		event.respondWith(basemap(event));
 	} else if (route === 'data') {
