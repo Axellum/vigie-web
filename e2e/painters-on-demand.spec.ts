@@ -238,8 +238,14 @@ test('the map taken away while the code of the trails loads: no error', async ({
 	await held.asked;
 	await image;
 	await page.waitForTimeout(500);
-	// Another page of the site, by its link: the home map is taken away while the code of the trails is held.
-	await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href="/near"]')!.click());
+	// Another page of the site, by a link (the router of the site takes it, as any of its links): the home map is taken away
+	// while the code of the trails is held.
+	await page.evaluate(() => {
+		const link = document.createElement('a');
+		link.href = '/near';
+		document.body.append(link);
+		link.click();
+	});
 	await page.waitForURL('**/near');
 	held.release();
 	await page.waitForTimeout(1000);
