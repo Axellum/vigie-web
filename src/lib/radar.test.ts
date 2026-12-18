@@ -76,6 +76,10 @@ describe('radar', () => {
 		expect(radarAreaOf([100, -10, 120, 10], 6, 3)).toBeNull();
 		expect(radarAreaOf(null, 6, 3)).toBeNull();
 		// Martinique and Guadeloupe, La Reunion, Noumea.
+		// An area the API has no image of is left out: the mosaic of Europe under France's takes the centre of France.
+		expect(radarAreaOf([-6, 41, 10, 51.5], 5, 3, ['france'])).toBe('europe');
+		expect(radarAreaOf([-6, 41, 10, 51.5], 5, 3, ['antilles'])).toBe('france');
+		expect(radarOtherAreas([-6, 41, 10, 51.5], 5, 3, 'europe', ['france'])).toEqual([]);
 		expect(radarAreaOf([-62.5, 14, -60.5, 16.5], 7, 3)).toBe('antilles');
 		expect(radarAreaOf([55, -21.5, 56, -20.8], 9, 3)).toBe('reunion');
 		expect(radarAreaOf([166, -23, 167, -22], 9, 3)).toBe('new-caledonia');

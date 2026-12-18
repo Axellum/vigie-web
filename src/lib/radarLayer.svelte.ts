@@ -5,6 +5,7 @@
 // is dropped when the map moves there.
 import type { Box } from './geo';
 import {
+	RADAR_GONE_MS,
 	RADAR_REFRESH_MS,
 	radarAreaOf,
 	radarCreditKey,
@@ -42,15 +43,22 @@ export class RadarLayer {
 	/** The ruler is on an instant the radar has no image of: nothing is drawn. */
 	#none = $state(false);
 
+	/** The areas the API had no image for at the last ask (a gateway that stopped reading its source), with the time of that ask. */
+	#gone = $state<Partial<Record<RadarArea, number>>>({});
+	readonly #goneAreas = $derived(Object.keys(this.#gone) as RadarArea[]);
+	#probing = new Set<RadarArea>();
+
 	/** The area the map is on, close enough for the tiles: the card is shown for it (null: no card). */
-	readonly area = $derived(radarAreaOf(this.#view, this.#zoom, this.#loaded?.radar.minZoom ?? 3));
+	readonly area = $derived(
+		radarAreaOf(this.#view, this.#zoom, this.#loaded?.radar.minZoom ?? 3, this.#goneAreas)
+	);
 	/** The text of the credit of the radar of that area on the map (Météo-France, EUMETNET OPERA or ECCC). */
 	readonly creditKey = $derived(radarCreditKey(this.area));
 	/** The map is on an area of the radar. */
 	readonly covered = $derived(this.area !== null);
 	/** The other mosaics the view reaches (Europe's and North America's on a wide view over the Atlantic), drawn beside the card's. */
 	readonly otherAreas = $derived(
-		radarOtherAreas(this.#view, this.#zoom, this.#loaded?.radar.minZoom ?? 3, this.area)
+		radarOtherAreas(this.#view, this.#zoom, this.#loaded?.radar.minZoom ?? 3, this.area, this.#goneAreas)
 	);
 	/** The images of the other mosaics asked so far, by area (`radar` null: the last ask failed, asked again after `RETRY_MS`). */
 	#others = $state<Partial<Record<RadarArea, { radar: Radar | null; at: number }>>>({});
@@ -268,6 +276,7 @@ export class RadarLayer {
 
 	/** Load the list of images when it is missing or old. Call it from an effect of the page, and from a timer. */
 	sync() {
+		this.#syncGone();
 		this.#syncOthers();
 		const area = this.area;
 		if (!this.wanted || area === null || this.status === 'loading') return;
@@ -292,12 +301,43 @@ export class RadarLayer {
 
 	#asking = new Set<RadarArea>();
 
+	/** An area the API had no image for is asked again, off to the side, after `RADAR_GONE_MS`: it comes back when it has images. */
+	#syncGone() {
+		if (typeof document !== 'undefined' && document.hidden) return;
+		for (const [area, at] of Object.entries(this.#gone) as [RadarArea, number][]) {
+			if (this.#probing.has(area) || Date.now() - at < RADAR_GONE_MS) continue;
+			void this.#probe(area);
+		}
+	}
+
+	async #probe(area: RadarArea) {
+		this.#probing.add(area);
+		let back = false;
+		try {
+			const response = await fetch(`/data/radar.json?area=${area}`);
+			if (response.ok) {
+				const body = (await response.json()) as Radar;
+				back = Array.isArray(body.frames) && body.frames.length > 0;
+			}
+		} catch {
+			// Still out: asked again after `RADAR_GONE_MS`.
+		}
+		const next = { ...this.#gone };
+		if (back) delete next[area];
+		else next[area] = Date.now();
+		this.#gone = next;
+		this.#probing.delete(area);
+		this.sync();
+	}
+
 	async #loadOther(area: RadarArea) {
 		this.#asking.add(area);
 		const before = this.#others[area]?.radar ?? null;
 		let radar: Radar | null = before;
 		try {
 			const response = await fetch(`/data/radar.json?area=${area}`);
+			// 404: the API has no image of this area now; it is left out of the view until it has (`#gone`).
+			if (response.status === 404) this.#gone = { ...this.#gone, [area]: Date.now() };
 			if (!response.ok) throw new Error(String(response.status));
 			const body = (await response.json()) as Radar;
 			if (!Array.isArray(body.frames) || body.frames.length === 0) throw new Error('no image');
@@ -328,11 +368,15 @@ export class RadarLayer {
 		this.status = 'loading';
 		this.#at = Date.now();
 		this.#chosen = null;
+		let missing = false;
 		try {
 			const [radarRes, nowcast] = await Promise.all([
 				fetch(`/data/radar.json?area=${area}`),
 				area === 'france' ? this.#loadNowcast() : Promise.resolve(null)
 			]);
+			// 404: the API has no image of this area now (its gateway stopped reading the files of its source): the area is left
+			// out of the view, and the mosaic under it (Europe's under France's) takes its place, until the area has images again.
+			missing = radarRes.status === 404;
 			if (!radarRes.ok) throw new Error(String(radarRes.status));
 			const body = (await radarRes.json()) as Radar;
 			if (!Array.isArray(body.frames) || body.frames.length === 0) throw new Error('no image');
@@ -340,9 +384,15 @@ export class RadarLayer {
 			this.#loaded = { area, radar: body, nowcast };
 			this.status = 'ok';
 		} catch {
-			const held = this.#loaded?.area === area;
-			this.status = held ? 'ok' : 'failed';
-			if (held) this.#at = Date.now() - RADAR_REFRESH_MS + RETRY_MS;
+			if (missing) {
+				this.#gone = { ...this.#gone, [area]: Date.now() };
+				if (this.#loaded?.area === area) this.#loaded = null;
+				this.status = 'idle';
+			} else {
+				const held = this.#loaded?.area === area;
+				this.status = held ? 'ok' : 'failed';
+				if (held) this.#at = Date.now() - RADAR_REFRESH_MS + RETRY_MS;
+			}
 		}
 		// The map moved to another area while the images came: ask for that one.
 		if (this.area !== area) this.sync();
