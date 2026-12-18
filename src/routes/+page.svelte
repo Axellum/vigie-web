@@ -2618,11 +2618,15 @@
 		box-shadow: var(--island-shadow, 0 1px 4px rgba(0, 0, 0, 0.25));
 		color: var(--island-ink, inherit);
 	}
+	/* Where the town's card will be: a sheet from the bottom of the screen on a phone, at the top right of the map beyond. */
 	.town-wait {
-		position: absolute;
-		z-index: 7;
-		top: 10px;
-		right: 10px;
+		position: fixed;
+		z-index: 33;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		border-radius: 18px 18px 0 0;
+		padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
 	}
 	.wind-wait {
 		position: absolute;
@@ -2632,8 +2636,14 @@
 	}
 	@media (min-width: 900px) {
 		.town-wait {
+			position: absolute;
+			z-index: 7;
+			left: auto;
+			bottom: auto;
 			top: 62px;
 			right: 12px;
+			border-radius: var(--island-radius, 14px);
+			padding-bottom: 10px;
 		}
 	}
 	.bubble-slot {
