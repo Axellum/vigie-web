@@ -28,7 +28,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   weather grid (0.05°, about 5 km), and the server caches each grid point and bounds the requests that reach
   the API (`docs/configuration.md`, "Weather by place"). What the browser knows about one place lives in
   `src/lib/placeState.svelte.ts` (the warnings, hazards, weather, tide and surf spots it loads as the place changes) and each card
-  is `src/lib/components/PlaceCard.svelte`, so that another page can show the same cards of a place without copying them.
+  is `src/lib/components/PlaceCard.svelte`, so that another page can show the same cards of a place without copying them. What
+  the weather already summarises (the drought, the avalanche bulletin) is asked in full only where a card draws it
+  (`src/lib/placeDetails.ts`).
 - **Search by name** (`/data/places.json?q=`). The server keeps the GeoNames places of at least 500 people
   (237,435, with the other names of the cities of 100,000 or more, so that "Genève" or "Londres" are found, and the
   French name of the cities of 50,000 or more and of the regions, shown in French)
