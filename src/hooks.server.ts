@@ -1,3 +1,5 @@
+// First: both dictionaries, before anything that writes a text (src/lib/i18n.ts).
+import '#lib/server/dictionaries.js';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { asLang, dictionaryUrl, langFromHeader, type Lang } from '#lib/i18n.js';
 import { LANG_COOKIE, setLangCookie } from '#lib/server/langCookie.js';

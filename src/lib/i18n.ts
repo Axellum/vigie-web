@@ -1,10 +1,11 @@
 // The site's own texts, in French and English: one dictionary a language, src/lib/i18n/fr.js and en.js. Official warning
 // texts are never here: they are shown as the issuer wrote them.
 //
-// The server holds both dictionaries from its start: a page, a television screen or a notification may be in either
-// language. A browser gets only the one of its page: the page preloads it with its own code (`%vigie.dictionary%` in
-// src/app.html, filled by src/hooks.server.ts) and starts once it is ready (loadLang, in src/routes/+layout.ts); the other
-// one comes only if the visit changes language without leaving the page (the settings of an account).
+// The server holds both dictionaries from its start (src/lib/server/dictionaries.ts): a page, a television screen or a
+// notification may be in either language. A browser gets only the one of its page: the page preloads it with its own code
+// (`%vigie.dictionary%` in src/app.html, filled by src/hooks.server.ts) and starts once it is ready (loadLang, in
+// src/routes/+layout.ts); the other one comes only if the visit changes language without leaving the page (the settings of
+// an account).
 import type fr from './i18n/fr.js';
 // The address of each dictionary as a file of the build, the same for the server (which preloads it) and the browser
 // (which imports it): a plain module, kept as written, whose name changes with its content.
@@ -33,10 +34,10 @@ type Dictionary = Record<Key, string>;
 
 const URLS: Record<Lang, string> = { fr: frUrl, en: enUrl };
 const DICTS: Partial<Record<Lang, Dictionary>> = {};
-if (import.meta.env.SSR) {
-	const [fr, en] = await Promise.all([import('./i18n/fr.js'), import('./i18n/en.js')]);
-	DICTS.fr = fr.default;
-	DICTS.en = en.default;
+
+/** Holds dictionaries at once: the server's two, from its start (src/lib/server/dictionaries.ts). */
+export function holdDictionaries(dictionaries: Partial<Record<Lang, Dictionary>>): void {
+	Object.assign(DICTS, dictionaries);
 }
 
 /** Where the dictionary of a language is served, for the page to preload it with its code. */
@@ -52,6 +53,8 @@ const loading = new Map<Lang, Promise<void>>();
  */
 export function loadLang(lang: Lang): Promise<void> {
 	if (DICTS[lang]) return Promise.resolve();
+	if (typeof document === 'undefined')
+		return Promise.reject(new Error(`No ${lang} dictionary: the server holds both from its start`));
 	let load = loading.get(lang);
 	if (!load) {
 		// Made absolute against the page: `import()` would read a relative address against this module.
