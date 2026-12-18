@@ -13,10 +13,12 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   fournisseur une seule fois pour tout le monde. Le nombre de requêtes à l'API dépend du nombre de clés distinctes (les
   dangers, les vigilances d'un pays, l'état des fournisseurs) et des durées de cache, pas du nombre de visiteurs.
 - **Ce qui est identique pour tout le monde est rendu sur le serveur** : la liste des dangers, les pages d'un pays,
-  d'une zone, d'une alerte. Les vigilances de la carte sont chargées par le navigateur, pays par pays, pour les pays en
-  vue (à partir du zoom 2,3), depuis `/data/warnings/<cc>.json`, qui porte des textes courts et des formes partagées (une
-  forme par territoire, pas une par vigilance). Les textes complets arrivent avec la page de l'alerte ou avec
-  `/data/warning/<cc>/<id>.json`.
+  d'une zone, d'une alerte. Les vigilances de la carte sont chargées par le navigateur pour les pays en vue (à partir
+  du zoom 2,3), les pays demandés ensemble en une seule requête, `/data/warnings.json?cc=AD,BE,…` (codes triés ; un pays
+  que la source ne peut pas donner vaut `null` et figure dans `failed`, les autres sont donnés ;
+  `src/lib/warningsFeed.ts`). La réponse de chaque pays est celle de `/data/warnings/<cc>.json`, que les pages d'un pays
+  et le widget lisent seuls : des textes courts et des formes partagées (une forme par territoire, pas une par
+  vigilance). Les textes complets arrivent avec la page de l'alerte ou avec `/data/warning/<cc>/<id>.json`.
 - **Autour de moi** (`/near`). Le lieu est choisi dans le navigateur (sa position, un clic sur la carte, ou l'adresse
   de la page, `#lat,lon,radius[,profile]`) et l'appariement s'y fait, sur les données que chaque visiteur charge : les
   vigilances des pays alentour (une zone qui contient le lieu, un tronçon de cours d'eau à moins de 5 km, les zones à
