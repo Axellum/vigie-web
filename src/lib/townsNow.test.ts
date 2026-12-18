@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cellKey, rainShown } from './townWeather';
-import {
-	apiGridNode,
-	TOWNS_NOW_MAX_AGE_S,
-	townNowReading,
-	townsNowFromApi,
-	townsNowReadings
-} from './townsNow';
+import { snapToGrid } from './near';
+import { TOWNS_NOW_MAX_AGE_S, townNowReading, townsNowFromApi, townsNowReadings } from './townsNow';
 
 // 2026-12-18 12:00 UTC.
 const NOW = Date.UTC(2026, 11, 18, 12) / 1000;
@@ -88,13 +83,13 @@ describe('the cell of a town of the API list', () => {
 		[0.075, 0.05],
 		[48.8566, 48.85]
 	])('works out %s as the API does: %s', (value, node) => {
-		expect(apiGridNode(value, 0).lat).toBe(node);
-		expect(apiGridNode(0, value).lon).toBe(node);
+		expect(snapToGrid({ lat: value, lon: 0 }).lat).toBe(node);
+		expect(snapToGrid({ lat: 0, lon: value }).lon).toBe(node);
 	});
 
 	it('wraps a longitude past 180 and keeps the latitude within -90 and 90, as the API does', () => {
-		expect(apiGridNode(90.02, 180.04)).toEqual({ lat: 90, lon: -179.95 });
-		expect(apiGridNode(-90.02, -180.04)).toEqual({ lat: -90, lon: 179.95 });
+		expect(snapToGrid({ lat: 90.02, lon: 180.04 })).toEqual({ lat: 90, lon: -179.95 });
+		expect(snapToGrid({ lat: -90.02, lon: -180.04 })).toEqual({ lat: -90, lon: 179.95 });
 	});
 
 	it("puts a town on the cell of the API, not on the page's own rounding", () => {

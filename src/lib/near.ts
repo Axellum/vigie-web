@@ -33,13 +33,34 @@ export function distanceKm(a: Place, b: Place): number {
 	return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** The nearest point of the weather grid, as the API computes it (at most 4 decimals). */
+/** The API's grid of the rain of the next hour (`VIGIE_GRID_RAIN_NOWCAST_DEG`, PIAF over France). */
+export const RAIN_GRID_DEG = 0.01;
+
+/**
+ * Python's `round()`, the API's: a half goes to the even number. JavaScript's `Math.round` takes it up, even below zero, which
+ * put 22 of the API's 2,632 towns on another node of the weather grid (San Sebastian found by the place search too).
+ */
+const roundHalfEven = (x: number) => {
+	const floor = Math.floor(x);
+	const rest = x - floor;
+	if (rest !== 0.5) return rest < 0.5 ? floor : floor + 1;
+	return floor % 2 === 0 ? floor : floor + 1;
+};
+
+/**
+ * The nearest node of a grid of `step` degrees, exactly as the API works it out (`snap_to_grid` of vigie-api
+ * `app/collectors/grid.py`): a half step goes to the even node, the latitude stays within -90 and 90, the longitude is brought
+ * back within -180 and 180, then 4 decimals and never a negative zero. Every node of the site's grids is worked out here;
+ * e2e/fixtures/grid-nodes.json holds nodes the API's own code gave, and grid-nodes.test.ts checks the site finds each one.
+ */
 export function snapToGrid(place: Place, step = WEATHER_GRID_DEG): Place {
-	const snap = (v: number) => Math.round(Math.round(v / step) * step * 1e4) / 1e4 + 0;
-	let lon = snap(place.lon);
+	const node = (v: number) => roundHalfEven(v / step) * step;
+	// After the turn, as the API does: no 179.95000000000002.
+	const decimals4 = (v: number) => Math.round(v * 1e4) / 1e4 + 0;
+	let lon = node(place.lon);
 	if (lon > 180) lon -= 360;
 	else if (lon < -180) lon += 360;
-	return { lat: Math.min(90, Math.max(-90, snap(place.lat))), lon };
+	return { lat: decimals4(Math.min(90, Math.max(-90, node(place.lat)))), lon: decimals4(lon) };
 }
 
 /**
