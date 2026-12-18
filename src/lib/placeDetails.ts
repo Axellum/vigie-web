@@ -19,6 +19,11 @@ export interface DetailsInput {
 	country: string | null | undefined;
 	drought: DroughtStatus | null;
 	avalanche: AvalancheStatus | null;
+	/**
+	 * The place is in an avalanche region (`regionAt`) other than the node of its cell: the weather's summary is the node's region's,
+	 * and only the answer of the cell carries the place's.
+	 */
+	regionDiffers?: boolean;
 }
 
 /**
@@ -38,10 +43,13 @@ export function droughtDetailWanted(i: DetailsInput): boolean {
  * The bulletin in full: asked inside a massif the weather names (any summary: the card says "no bulletin in force" too), or
  * when the weather could not say, in a country the services cover. Where the weather answered with none, the place is outside
  * their areas or the bulletin could not be read: the answer in full would not be drawn either. A compact place draws the
- * summary only.
+ * summary only, but where the place is in another region than the node of its cell the summary of the weather is not the
+ * place's: the answer of the cell is asked, by a compact place too.
  */
 export function avalancheDetailWanted(i: DetailsInput): boolean {
-	if (i.compact || !i.settled || !isCoveredAvalancheCountry(i.country)) return false;
+	if (!i.settled || !isCoveredAvalancheCountry(i.country)) return false;
+	if (i.regionDiffers) return true;
+	if (i.compact) return false;
 	return !i.answered || i.avalanche != null;
 }
 

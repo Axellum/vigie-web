@@ -12,7 +12,7 @@ import {
 } from '$app/env/private';
 import { tileBox, type FireLevel } from '#lib/fires.js';
 import { hasBox } from '#lib/geo.js';
-import { snapToGrid } from '#lib/near.js';
+import { snapToGrid, WEATHER_GRID_DEG } from '#lib/near.js';
 import {
 	cellKey,
 	TOWN_DAYS,
@@ -612,6 +612,13 @@ function takePointBudget(accountId: string | undefined, operation = 'point'): vo
 	}
 }
 
+/**
+ * The position sent to the API is the node of a cell of the weather grid, and the API is told so (`cell`, ADR 0092 of vigie-api):
+ * it then answers the drought of the French part of a cell whose node is outside France, and the avalanche bulletin of every region
+ * the cell touches, among which the page keeps the place's own ($lib/avalancheRegions).
+ */
+const cellQuery = { cell: String(WEATHER_GRID_DEG) };
+
 /** The query of `/v1/point` for a cell of the grid, the same for the site's reading and for the whole answer. */
 function pointQuery(
 	cell: { lat: number; lon: number },
@@ -626,7 +633,8 @@ function pointQuery(
 		compact: 'false',
 		// The page finds the hazards itself; the API wants at least one.
 		max_hazards: '1',
-		radius_km: '1'
+		radius_km: '1',
+		...cellQuery
 	});
 	if (ele !== null) query.set('elevation', String(ele));
 	return query;
@@ -1470,7 +1478,7 @@ export async function getSpotStation(id: string): Promise<Cached<SpotStationRead
 export async function getDrought(lat: number, lon: number): Promise<Cached<DroughtResponse | null>> {
 	const cell = snapToGrid({ lat, lon });
 	return pointCache.get(`drought:${cell.lat},${cell.lon}`, TTL_S.drought * 1000, async () => {
-		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
+		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon), ...cellQuery });
 		return droughtFromApi(await getJson(`/v1/drought?${query}`, 15_000));
 	});
 }
@@ -1517,7 +1525,7 @@ export function getClimate(lat: number, lon: number, month: number): Promise<Cac
 export function getAvalanches(lat: number, lon: number): Promise<Cached<AvalanchesResponse | null>> {
 	const cell = snapToGrid({ lat, lon });
 	return pointCache.get(`avalanches:${cell.lat},${cell.lon}`, TTL_S.avalanches * 1000, async () => {
-		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
+		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon), ...cellQuery });
 		return avalanchesFromApi(await getJson(`/v1/avalanches?${query}`, 15_000));
 	});
 }

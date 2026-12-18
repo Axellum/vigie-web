@@ -40,7 +40,12 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   `src/lib/placeState.svelte.ts` (the warnings, hazards, weather, tide and surf spots it loads as the place changes) and each card
   is `src/lib/components/PlaceCard.svelte`, so that another page can show the same cards of a place without copying them. What
   the weather already summarises (the drought, the avalanche bulletin) is asked in full only where a card draws it
-  (`src/lib/placeDetails.ts`).
+  (`src/lib/placeDetails.ts`). The server tells the API that the position it sends is the node of a cell (`cell=0.05`,
+  vigie-api ADR 0092), and the API answers for the cell: the avalanche bulletin of every Météo-France massif and Euregio
+  micro-region the cell touches, of which the page keeps the place's own, found in the browser on the API's outlines
+  (`src/lib/avalancheRegions.ts`, `src/lib/data/avalanche-regions.json` from `scripts/build-avalanche-regions.mjs`, loaded
+  near the mountains only); and the drought read on the French part of a cell whose node is outside France, which the page
+  shows for a place within 2 km of France, saying where it was read (`src/lib/drought.ts`).
 - **Search by name** (`/data/places.json?q=`). The server keeps the GeoNames places of at least 500 people
   (237,435, with the other names of the cities of 100,000 or more, so that "Genève" or "Londres" are found, and the
   French name of the cities of 50,000 or more and of the regions, shown in French)

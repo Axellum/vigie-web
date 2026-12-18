@@ -2,6 +2,7 @@
 // Only defined for French metropolitan and DROM territories (`FR`, `GP`, `MQ`, `GF`, `RE`, `YT`);
 // outside coverage or when `outside_coverage` is returned, nothing is fabricated or displayed.
 import type { Lang } from './i18n';
+import { edgeDistanceKm, geometryHolds, type Borders, type Place } from './near';
 import type { Level } from './types';
 
 export type DroughtLevel = 'vigilance' | 'alerte' | 'alerte_renforcee' | 'crise';
@@ -42,6 +43,16 @@ export interface DroughtZoneSummary {
 	decreeValidUntil: string | null;
 }
 
+/**
+ * Where in the cell VigiEau was read, when the node of the cell is outside its territories and the API read it on the part of the
+ * cell inside one (`cell_part`, ADR 0092 of vigie-api): the zone found there may not be the place's.
+ */
+export interface DroughtCellPart {
+	lat: number;
+	lon: number;
+	country: string | null;
+}
+
 export interface DroughtStatus {
 	status: DroughtPointStatusKind;
 	maxLevel: DroughtLevel | null;
@@ -51,6 +62,7 @@ export interface DroughtStatus {
 	availability: Record<string, DroughtAvailability>;
 	asOf: string | null;
 	attribution: string | null;
+	cellPart?: DroughtCellPart | null;
 }
 
 export interface DroughtDecree {
@@ -98,6 +110,7 @@ export interface DroughtResponse {
 	asOf: string | null;
 	stale: boolean;
 	attribution: string | null;
+	cellPart?: DroughtCellPart | null;
 }
 
 const obj = (v: unknown): Record<string, unknown> =>
@@ -115,6 +128,13 @@ const waterTypeOf = (v: unknown): DroughtWaterType | null => {
 	const s = str(v);
 	return s && WATER_TYPES.has(s as DroughtWaterType) ? (s as DroughtWaterType) : null;
 };
+
+function cellPartFromApi(raw: unknown): DroughtCellPart | null {
+	const c = obj(raw);
+	const lat = num(c.lat);
+	const lon = num(c.lon);
+	return lat == null || lon == null ? null : { lat, lon, country: str(c.country) };
+}
 
 function availabilityFromApi(raw: unknown): Record<string, DroughtAvailability> {
 	const out: Record<string, DroughtAvailability> = {};
@@ -165,7 +185,8 @@ export function droughtStatusFromApi(raw: unknown): DroughtStatus | null {
 		zones,
 		availability: availabilityFromApi(r.availability),
 		asOf: str(r.as_of),
-		attribution: str(r.attribution)
+		attribution: str(r.attribution),
+		cellPart: cellPartFromApi(r.cell_part)
 	};
 }
 
@@ -238,7 +259,8 @@ export function droughtFromApi(raw: unknown): DroughtResponse | null {
 		availability: availabilityFromApi(r.availability),
 		asOf: str(r.as_of),
 		stale: r.stale === true,
-		attribution: str(r.attribution)
+		attribution: str(r.attribution),
+		cellPart: cellPartFromApi(r.cell_part)
 	};
 }
 
@@ -259,6 +281,33 @@ export function droughtSeverityTone(level: DroughtLevel | null): Level | null {
 
 export function isCoveredDroughtCountry(cc: string | null | undefined): boolean {
 	return !!cc && DROUGHT_COUNTRIES.has(cc.toUpperCase());
+}
+
+/** An answer read on the French part of the cell is shown for a place this close to France (a territory VigiEau covers). */
+export const CELL_PART_NEAR_KM = 2;
+
+/** Whether a territory VigiEau covers holds the place or is within `km` of it, on the site's simplified borders. */
+export function nearDroughtTerritory(borders: Borders, place: Place, km = CELL_PART_NEAR_KM): boolean {
+	return [...DROUGHT_COUNTRIES].some((cc) => {
+		const polygons = borders[cc];
+		if (!polygons) return false;
+		const shape = { type: 'MultiPolygon' as const, coordinates: polygons };
+		if (geometryHolds(shape, place)) return true;
+		const d = edgeDistanceKm(shape, place);
+		return d != null && d <= km;
+	});
+}
+
+/**
+ * What of an answer the place shows: an answer read at the node itself is the place's; one read on the French part of the cell
+ * only for a place near France (`near`: `nearDroughtTerritory`, undefined while the borders load).
+ */
+export function droughtOfPlace<T extends { cellPart?: DroughtCellPart | null }>(
+	value: T | null | undefined,
+	near: boolean | undefined
+): T | null {
+	if (!value) return null;
+	return !value.cellPart || near === true ? value : null;
 }
 
 /** The order the water types are told in: drinking water, surface water, groundwater. */
@@ -319,6 +368,22 @@ export function droughtSummary(
 	lang: Lang,
 	status: string | null | undefined,
 	maxLevel: DroughtLevel | null | undefined,
+	availability: Record<string, DroughtAvailability> | null | undefined,
+	{ cellPart = false }: { cellPart?: boolean } = {}
+): { text: string; muted: boolean } | null {
+	const line = summaryLine(lang, status, maxLevel, availability);
+	if (!line || !cellPart) return line;
+	// Read on the French part of the cell: the line says so where it names its source.
+	const title = droughtText(lang, 'summaryTitle');
+	return line.text.startsWith(title)
+		? { ...line, text: droughtText(lang, 'summaryTitleCellPart') + line.text.slice(title.length) }
+		: line;
+}
+
+function summaryLine(
+	lang: Lang,
+	status: string | null | undefined,
+	maxLevel: DroughtLevel | null | undefined,
 	availability: Record<string, DroughtAvailability> | null | undefined
 ): { text: string; muted: boolean } | null {
 	const b = droughtWaterBreakdown(availability);
@@ -364,6 +429,10 @@ const TEXT = {
 		'waterShort.AEP': 'Eau potable (AEP)',
 		'waterShort.SUP': 'Eaux superficielles (SUP)',
 		'waterShort.SOU': 'Eaux souterraines (SOU)',
+		summaryTitle: 'Sécheresse (VigiEau)',
+		summaryTitleCellPart: 'Sécheresse (VigiEau), lue sur la partie française de la maille',
+		cellPartNote:
+			'Lue sur la partie française de la maille de 5 km de ce lieu : la zone de restriction peut ne pas être celle du lieu.',
 		summaryActive: 'Sécheresse (VigiEau) : {level}',
 		summaryVigilance: 'Sécheresse (VigiEau) : vigilance (pas de restriction obligatoire)',
 		summaryNone: 'Sécheresse (VigiEau) : aucune restriction en cours',
@@ -419,6 +488,10 @@ const TEXT = {
 		'waterShort.AEP': 'Drinking water (AEP)',
 		'waterShort.SUP': 'Surface water (SUP)',
 		'waterShort.SOU': 'Groundwater (SOU)',
+		summaryTitle: 'Drought (VigiEau)',
+		summaryTitleCellPart: 'Drought (VigiEau), read on the French part of the 5 km cell',
+		cellPartNote:
+			'Read on the French part of the 5 km cell of this place: the restriction zone may not be the place’s own.',
 		summaryActive: 'Drought (VigiEau): {level}',
 		summaryVigilance: 'Drought (VigiEau): watch (no mandatory restriction)',
 		summaryNone: 'Drought (VigiEau): no active restriction',

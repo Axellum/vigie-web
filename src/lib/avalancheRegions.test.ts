@@ -41,10 +41,13 @@ describe('the avalanche region of a place, found in the browser as the API finds
 		expect(regionAt(regions, snapToGrid(town))).toBe('FR-BRA-13');
 	});
 
-	it.each(API_MATCHES)('%s: the region of the town and of its node are the API’s', (_name, lat, lon, atTown, atNode) => {
-		expect(regionAt(regions, { lat, lon })).toBe(atTown);
-		expect(regionAt(regions, snapToGrid({ lat, lon }))).toBe(atNode);
-	});
+	it.each(API_MATCHES)(
+		'%s: the region of the town and of its node are the API’s',
+		(_name, lat, lon, atTown, atNode) => {
+			expect(regionAt(regions, { lat, lon })).toBe(atTown);
+			expect(regionAt(regions, snapToGrid({ lat, lon }))).toBe(atNode);
+		}
+	);
 
 	it('finds nothing far from the mountains', () => {
 		expect(regionAt(regions, { lat: 48.857, lon: 2.352 })).toBeNull();

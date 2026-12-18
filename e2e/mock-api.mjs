@@ -17,6 +17,12 @@ const {
 const read = (file) => JSON.parse(readFileSync(join(dir, file), 'utf-8'));
 // Toulouse, where VigiEau answered for some water types and not for groundwater (drought-toulouse.json).
 const nearToulouse = (lat, lon) => Math.abs(lat - 43.6) < 0.3 && Math.abs(lon - 1.44) < 0.3;
+// The nodes of the cells of Briançon (in the Queyras, its node in the Thabor) and of Halluin (its node in Belgium for the borders):
+// asked with `cell`, the API answers for the regions of the cell and the French part of it (vigie-api ADR 0092).
+const atNode = (lat, lon, nodeLat, nodeLon) =>
+	Math.abs(lat - nodeLat) < 0.01 && Math.abs(lon - nodeLon) < 0.01;
+const brianconNode = (lat, lon) => atNode(lat, lon, 44.9, 6.65);
+const halluinNode = (lat, lon) => atNode(lat, lon, 50.8, 3.1);
 
 // The cells of the weather grid of the towns that the base map names at the views of the tests (fixtures/towns-now-cells.json, the
 // first the most important), then the eight around each (a town a node off the recorded one is held too). The snapshot of the
@@ -783,6 +789,19 @@ const answer = (req, res) => {
 			(lat, lon) => lat >= 46.5 && lat <= 47 && lon >= 9.5 && lon <= 10.2
 		]
 	}[url.pathname];
+	if (
+		url.pathname === '/v1/avalanches' &&
+		brianconNode(Number(url.searchParams.get('lat')), Number(url.searchParams.get('lon')))
+	) {
+		const body = read(index['/v1/avalanches?briancon-cell']);
+		if (!url.searchParams.get('cell')) {
+			delete body.cell_regions;
+			body.query = { lat: body.query.lat, lon: body.query.lon };
+		}
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify(body));
+		return;
+	}
 	// Chamonix, in the Mont-Blanc massif: the Météo-France bulletin (BRA) the API answers there.
 	if (
 		url.pathname === '/v1/avalanches' &&
@@ -861,7 +880,9 @@ const answer = (req, res) => {
 		res.writeHead(200, { 'content-type': 'application/json' });
 		if (nearToulouse(lat, lon)) {
 			res.end(readFileSync(join(dir, index['/v1/drought?toulouse'])));
-		} else if (inFr && index['/v1/drought?fr']) {
+		} else if (halluinNode(lat, lon) && url.searchParams.get('cell')) {
+			res.end(readFileSync(join(dir, index['/v1/drought?halluin-cell'])));
+		} else if (inFr && !halluinNode(lat, lon) && index['/v1/drought?fr']) {
 			res.end(readFileSync(join(dir, index['/v1/drought?fr'])));
 		} else {
 			res.end(
@@ -961,7 +982,9 @@ const answer = (req, res) => {
 				? 'avalanches?slf'
 				: Math.abs(lat - 45.92) < 0.3 && Math.abs(lon - 6.87) < 0.3
 					? 'avalanches?bra'
-					: null;
+					: brianconNode(lat, lon)
+						? 'avalanches?briancon-cell'
+						: null;
 		if (bulletin) {
 			const b = read(index[`/v1/${bulletin}`]);
 			body.avalanche = {
@@ -992,6 +1015,21 @@ const answer = (req, res) => {
 				zones: [],
 				availability: d.availability,
 				as_of: d.as_of,
+				attribution: d.attribution
+			};
+		}
+		// At the node of Halluin's cell, asked with `cell`, the summary of the answer read on the French part of the cell.
+		if (halluinNode(lat, lon) && url.searchParams.get('cell')) {
+			const d = read(index['/v1/drought?halluin-cell']);
+			body.drought = {
+				status: d.status,
+				max_level: d.max_level,
+				restrictions_in_force: d.restrictions_in_force,
+				department: d.department,
+				zones: [],
+				availability: d.availability,
+				as_of: d.as_of,
+				cell_part: d.cell_part,
 				attribution: d.attribution
 			};
 		}

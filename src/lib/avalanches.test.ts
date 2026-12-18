@@ -159,7 +159,11 @@ describe('the bulletin of the region the place is in, among the regions of its c
 	});
 
 	it('says the bulletin could not be read rather than lend the place another one', () => {
-		expect(avalancheOfPlace(value, 'FR-BRA-16')).toMatchObject({ status: 'unavailable', regionName: 'Pelvoux', bulletins: [] });
+		expect(avalancheOfPlace(value, 'FR-BRA-16')).toMatchObject({
+			status: 'unavailable',
+			regionName: 'Pelvoux',
+			bulletins: []
+		});
 	});
 
 	it('shows no bulletin for a place outside every massif whose node is in one', () => {

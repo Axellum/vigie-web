@@ -11,14 +11,17 @@ import { gunzipSync } from 'node:zlib';
 
 const [braPath, euregioPath] = process.argv.slice(2);
 if (!braPath || !euregioPath)
-	throw new Error('usage: node scripts/build-avalanche-regions.mjs <bra massifs.geojson.gz> <euregio regions.geojson.gz>');
+	throw new Error(
+		'usage: node scripts/build-avalanche-regions.mjs <bra massifs.geojson.gz> <euregio regions.geojson.gz>'
+	);
 
 const read = (path) => JSON.parse(gunzipSync(readFileSync(path)).toString('utf-8'));
 
 /** The area of a ring in square degrees (shoelace), as the API's shapely measures it. */
 function ringArea(ring) {
 	let sum = 0;
-	for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) sum += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+	for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
+		sum += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
 	return Math.abs(sum) / 2;
 }
 const polygonArea = (rings) => ringArea(rings[0]) - rings.slice(1).reduce((s, r) => s + ringArea(r), 0);
@@ -28,7 +31,8 @@ function regions(collection, idOf, nameOf) {
 		const id = idOf(f.properties ?? {});
 		const g = f.geometry;
 		if (!id || !g) return [];
-		const polygons = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : null;
+		const polygons =
+			g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : null;
 		if (!polygons) throw new Error(`${id}: ${g.type} is not an area`);
 		const area = polygons.reduce((s, rings) => s + polygonArea(rings), 0);
 		return [{ id, name: nameOf(f.properties ?? {}, id), area: Number(area.toPrecision(9)), polygons }];

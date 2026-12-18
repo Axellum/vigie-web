@@ -114,10 +114,13 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 			'fetch',
 			vi.fn(async (input: string | URL) => {
 				fetches.push(String(input));
-				return new Response(JSON.stringify({ coordinates: { lat: 0, lon: 0 }, utc_offset_s: 0, status: 'outside_coverage' }), {
-					status: 200,
-					headers: { 'content-type': 'application/json' }
-				});
+				return new Response(
+					JSON.stringify({ coordinates: { lat: 0, lon: 0 }, utc_offset_s: 0, status: 'outside_coverage' }),
+					{
+						status: 200,
+						headers: { 'content-type': 'application/json' }
+					}
+				);
 			})
 		);
 	});
@@ -131,10 +134,13 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 		await getDrought(50.783, 3.125);
 		await getAvalanches(44.898, 6.644);
 		await getPoint(44.898, 6.644, false);
-		await getPointAnswer(50.783, 3.125);
+		// A second weather of the day: on an account's share (the anonymous one is a single request here).
+		await getPointAnswer(50.783, 3.125, 'acct-cell');
 		const asked = fetches.map((f) => new URL(f));
 		expect(asked.map((u) => u.pathname)).toEqual(['/v1/drought', '/v1/avalanches', '/v1/point', '/v1/point']);
-		expect(asked.map((u) => [u.searchParams.get('lat'), u.searchParams.get('lon'), u.searchParams.get('cell')])).toEqual([
+		expect(
+			asked.map((u) => [u.searchParams.get('lat'), u.searchParams.get('lon'), u.searchParams.get('cell')])
+		).toEqual([
 			['50.8', '3.1', '0.05'],
 			['44.9', '6.65', '0.05'],
 			['44.9', '6.65', '0.05'],

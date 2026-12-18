@@ -98,12 +98,16 @@ describe('the avalanche bulletin in full', () => {
 	// Briançon is in the Queyras, the node of its cell in the Thabor: the weather's summary is the Thabor's, so the answer of the
 	// cell, which lists the Queyras's, is asked even where the card draws one line.
 	it('is asked, by a compact place too, where the place is in another region than the node of its cell', () => {
-		expect(avalancheDetailWanted(input({ compact: true, avalanche: avalanche('active'), regionDiffers: true }))).toBe(true);
+		expect(
+			avalancheDetailWanted(input({ compact: true, avalanche: avalanche('active'), regionDiffers: true }))
+		).toBe(true);
 		expect(avalancheDetailWanted(input({ avalanche: null, regionDiffers: true }))).toBe(true);
 		expect(avalancheDetailWanted(input({ compact: true, avalanche: null, regionDiffers: true }))).toBe(true);
 		expect(avalancheDetailWanted(input({ settled: false, regionDiffers: true }))).toBe(false);
 		expect(avalancheDetailWanted(input({ country: 'ES', regionDiffers: true }))).toBe(false);
-		expect(avalancheDetailWanted(input({ compact: true, avalanche: avalanche('active'), regionDiffers: false }))).toBe(false);
+		expect(
+			avalancheDetailWanted(input({ compact: true, avalanche: avalanche('active'), regionDiffers: false }))
+		).toBe(false);
 	});
 });
 

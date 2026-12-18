@@ -22,8 +22,19 @@ import {
 	type Place
 } from './near';
 import { pointCredits } from './credits';
-import { isCoveredDroughtCountry, type DroughtResponse } from './drought';
-import { isCoveredAvalancheCountry, type AvalanchesResponse } from './avalanches';
+import {
+	droughtOfPlace,
+	isCoveredDroughtCountry,
+	nearDroughtTerritory,
+	type DroughtResponse
+} from './drought';
+import { avalancheOfPlace, isCoveredAvalancheCountry, type AvalanchesResponse } from './avalanches';
+import {
+	inAvalancheRegionBoxes,
+	loadAvalancheRegions,
+	regionAt,
+	type AvalancheRegionOutlines
+} from './avalancheRegions';
 import { isCoveredCatNatCountry, type CatNatResponse } from './catnat';
 import { climateShown, isCoveredClimateCountry, type ClimateResponse } from './climate';
 import { pollenPeaks, type PollensResponse } from './pollens';
@@ -175,7 +186,17 @@ export class PlaceState {
 		status: 'loading' | 'ok' | 'error';
 		value?: DroughtResponse | null;
 	} | null>(null);
-	readonly droughtCovered = $derived(isCoveredDroughtCountry(this.country) || this.w?.drought != null);
+	/**
+	 * Whether France (a territory VigiEau covers) is within 2 km of the place, on the borders: undefined while they load. An answer
+	 * the API read on the French part of the cell, its node being outside, is shown only then (`droughtOfPlace`, ADR 0092 of
+	 * vigie-api).
+	 */
+	readonly nearFrance = $derived(
+		this.place && this.borders ? nearDroughtTerritory(this.borders, this.place) : undefined
+	);
+	/** The weather's summary of the drought, when it is the place's to show. */
+	readonly pointDrought = $derived(droughtOfPlace(this.w?.drought, this.nearFrance));
+	readonly droughtCovered = $derived(isCoveredDroughtCountry(this.country) || this.pointDrought != null);
 	readonly drought = $derived(
 		this.droughtCovered &&
 			this.droughtState?.status === 'ok' &&
@@ -183,10 +204,12 @@ export class PlaceState {
 			this.droughtState.value &&
 			this.droughtState.value.status !== 'outside_coverage' &&
 			this.droughtState.value.status !== 'invalid_query'
-			? this.droughtState.value
+			? droughtOfPlace(this.droughtState.value, this.nearFrance)
 			: null
 	);
-	readonly hasDrought = $derived(this.drought != null || (this.droughtCovered && this.w?.drought != null));
+	readonly hasDrought = $derived(this.drought != null || (this.droughtCovered && this.pointDrought != null));
+	/** The drought shown was read on the French part of the cell, not at its node: the card says so. */
+	readonly droughtCellPart = $derived(this.drought?.cellPart ?? this.pointDrought?.cellPart ?? null);
 	// The decrees and usages of the zones, and the bulletin in full, are asked where a card draws them (`placeDetails.ts`).
 	readonly droughtWanted = $derived(droughtDetailWanted(this.#details()));
 
@@ -240,20 +263,53 @@ export class PlaceState {
 		return climateShown(v) ? v : null;
 	});
 	readonly avalanchesCovered = $derived(isCoveredAvalancheCountry(this.country));
-	readonly avalanchesWanted = $derived(avalancheDetailWanted(this.#details()));
-	readonly avalanches = $derived(
-		this.avalanchesCovered &&
-			this.avalanchesState?.status === 'ok' &&
-			this.avalanchesState.key === this.cellKey &&
-			this.avalanchesState.value &&
-			(this.avalanchesState.value.status === 'active' ||
-				this.avalanchesState.value.status === 'confirmed_none')
-			? this.avalanchesState.value
-			: null
+	// The avalanche region of the place and of the node of its cell, found in the browser on the API's outlines ($lib/avalancheRegions,
+	// loaded near the mountains only): the API answers for the node, and lists the answer of every region of its cell.
+	regionOutlines = $state<AvalancheRegionOutlines | 'failed' | null>(null);
+	readonly regionsNeeded = $derived(
+		this.place != null && this.avalanchesCovered && inAvalancheRegionBoxes(this.place)
 	);
-	/** The bulletin as one line says it: the full answer when it was read, else the weather's own summary of it. */
+	readonly #outlines = $derived(
+		this.regionsNeeded && this.regionOutlines !== 'failed' ? this.regionOutlines : 'none'
+	);
+	/** The region of the place: null outside every region, undefined while the outlines load. */
+	readonly placeRegion = $derived(
+		this.#outlines === 'none' || !this.place
+			? null
+			: this.#outlines
+				? regionAt(this.#outlines, this.place)
+				: undefined
+	);
+	readonly nodeRegion = $derived(
+		this.#outlines === 'none' || !this.cell
+			? null
+			: this.#outlines
+				? regionAt(this.#outlines, this.cell)
+				: undefined
+	);
+	/** The place is in another region than the node of its cell: the weather's summary is not the place's. */
+	readonly regionDiffers = $derived(
+		this.placeRegion !== undefined && this.nodeRegion !== undefined && this.placeRegion !== this.nodeRegion
+	);
+	readonly avalanchesWanted = $derived(avalancheDetailWanted(this.#details()));
+	readonly avalanches = $derived.by(() => {
+		const state = this.avalanchesState;
+		if (!this.avalanchesCovered || state?.status !== 'ok' || state.key !== this.cellKey || !state.value)
+			return null;
+		if (this.placeRegion === undefined) return null;
+		const v = this.#outlines === 'none' ? state.value : avalancheOfPlace(state.value, this.placeRegion);
+		return v && (v.status === 'active' || v.status === 'confirmed_none') ? v : null;
+	});
+	/**
+	 * The bulletin as one line says it: the full answer when it was read, else the weather's own summary of it, which is the node's:
+	 * not where the place is in another region.
+	 */
 	readonly avalancheSummary = $derived(
-		this.avalanchesCovered ? (this.avalanches ?? this.w?.avalanche ?? null) : null
+		!this.avalanchesCovered || this.placeRegion === undefined
+			? null
+			: this.regionDiffers
+				? this.avalanches
+				: (this.avalanches ?? this.w?.avalanche ?? null)
 	);
 
 	/** The tide of the same rounded position, computed by the API; no card where the model has no point near. */
@@ -329,7 +385,7 @@ export class PlaceState {
 		...this.officialCredits,
 		this.near.length ? this.hazardsAttribution : null,
 		this.hasFireNear ? this.hazardsDisclaimer : null,
-		...(this.w ? pointCredits(this.w) : []),
+		...(this.w ? pointCredits({ ...this.w, drought: this.pointDrought }) : []),
 		this.drought?.attribution ?? null,
 		this.catnat?.attribution ?? null,
 		this.avalancheSummary?.attribution ?? null,
@@ -356,6 +412,19 @@ export class PlaceState {
 		$effect(() => {
 			if (this.place && !this.borders)
 				import('./data/borders.json').then((m) => (this.borders = m.default as unknown as Borders));
+		});
+
+		$effect(() => {
+			if (!this.regionsNeeded) return;
+			untrack(() => {
+				if (this.regionOutlines || this.#regionsLoading) return;
+				this.#regionsLoading = true;
+				loadAvalancheRegions().then(
+					(o) => (this.regionOutlines = o),
+					// Without the outlines the place shows the answer of its node, as before them.
+					() => (this.regionOutlines = 'failed')
+				);
+			});
 		});
 
 		$effect(() => {
@@ -443,14 +512,18 @@ export class PlaceState {
 		});
 	}
 
+	#regionsLoading = false;
+
 	#details(): DetailsInput {
 		return {
 			compact: this.compact,
 			settled: this.weatherSettled,
 			answered: this.w != null,
 			country: this.country,
-			drought: this.w?.drought ?? null,
-			avalanche: this.w?.avalanche ?? null
+			drought: this.pointDrought,
+			avalanche: this.w?.avalanche ?? null,
+			// A place in no region whose node is in one shows no bulletin: nothing to ask for it.
+			regionDiffers: this.regionDiffers && this.placeRegion != null
 		};
 	}
 
