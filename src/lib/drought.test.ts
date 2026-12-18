@@ -1,9 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import bordersJson from './data/borders.json';
+import type { Borders } from './near';
 import {
+	CELL_PART_NEAR_KM,
 	DROUGHT_COUNTRIES,
 	droughtAvailabilityOf,
+	droughtOfPlace,
+	nearDroughtTerritory,
 	droughtFromApi,
 	droughtLevelLabel,
 	droughtSeverityTone,
@@ -296,5 +301,63 @@ describe('VigiEau drought restrictions told water type by water type', () => {
 		const detail = droughtFromApi(toulouse)!;
 		expect(droughtAvailabilityOf(detail, null)).toBe(detail.availability);
 		expect(droughtAvailabilityOf(null, null)).toEqual({});
+	});
+});
+
+// Halluin (50.783, 3.125, Nord): the node of its cell (50.80, 3.10) is in Belgium for the borders, so VigiEau was never asked and the
+// drought was missing. With `cell` the API reads it on the French part of the cell (ADR 0092 of vigie-api). The answer
+// (e2e/fixtures/drought-halluin-cell.json) is the one the public API gave on 2026-12-18 at 21:20 UTC for the town itself, which
+// VigiEau read at 50.78, 3.12: the node of the French part the API reads for the cell.
+describe('the drought read on the French part of a cell', () => {
+	const borders = bordersJson as unknown as Borders;
+	const value = droughtFromApi(fixture('drought-halluin-cell.json'))!;
+
+	it('says where in the cell VigiEau was read', () => {
+		expect(value.status).toBe('available');
+		expect(value.maxLevel).toBe('vigilance');
+		expect(value.department).toBe('59');
+		expect(value.cellPart).toEqual({ lat: 50.78, lon: 3.12, country: 'FR' });
+		expect(droughtFromApi(fixture('drought-fr.json'))!.cellPart).toBeNull();
+		const point = droughtStatusFromApi({
+			status: 'available',
+			max_level: 'vigilance',
+			cell_part: { lat: 50.78, lon: 3.12, country: 'FR' }
+		});
+		expect(point!.cellPart).toEqual({ lat: 50.78, lon: 3.12, country: 'FR' });
+		expect(droughtStatusFromApi({ status: 'available', max_level: 'vigilance' })!.cellPart).toBeNull();
+	});
+
+	it('is shown only for a place within 2 km of France', () => {
+		expect(CELL_PART_NEAR_KM).toBe(2);
+		const halluin = { lat: 50.783, lon: 3.125 };
+		const divonne = { lat: 46.358, lon: 6.136 };
+		const kortrijk = { lat: 50.828, lon: 3.265 };
+		const brussels = { lat: 50.847, lon: 4.352 };
+		expect(nearDroughtTerritory(borders, halluin)).toBe(true);
+		expect(nearDroughtTerritory(borders, divonne)).toBe(true);
+		expect(nearDroughtTerritory(borders, { lat: 48.857, lon: 2.352 })).toBe(true);
+		expect(nearDroughtTerritory(borders, kortrijk)).toBe(false);
+		expect(nearDroughtTerritory(borders, brussels)).toBe(false);
+		expect(droughtOfPlace(value, true)).toBe(value);
+		expect(droughtOfPlace(value, false)).toBeNull();
+		// Until the borders are loaded nothing read elsewhere than at the place is shown.
+		expect(droughtOfPlace(value, undefined)).toBeNull();
+		// An answer read at the node itself is the place's, as always.
+		const paris = droughtFromApi(fixture('drought-fr.json'))!;
+		expect(droughtOfPlace(paris, false)).toBe(paris);
+		expect(droughtOfPlace(null, true)).toBeNull();
+	});
+
+	it('tells in its line that it was read on the French part of the cell', () => {
+		const args = [value.status, value.maxLevel, value.availability] as const;
+		expect(droughtSummary('fr', ...args, { cellPart: true })!.text).toBe(
+			'Sécheresse (VigiEau), lue sur la partie française de la maille : vigilance (pas de restriction obligatoire)'
+		);
+		expect(droughtSummary('en', ...args, { cellPart: true })!.text).toBe(
+			'Drought (VigiEau), read on the French part of the 5 km cell: watch (no mandatory restriction)'
+		);
+		expect(droughtSummary('fr', ...args)!.text).toBe(
+			'Sécheresse (VigiEau) : vigilance (pas de restriction obligatoire)'
+		);
 	});
 });
