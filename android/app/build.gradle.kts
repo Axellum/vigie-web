@@ -159,6 +159,16 @@ kotlin {
   compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
+/**
+ * The nodes the API's own `snap_to_grid` gives (the site's e2e/fixtures/grid-nodes.json, written by scripts/grid-nodes.py):
+ * GridNodesTest reads that very file, never a copy, and runs again when it changes.
+ */
+val gridNodes: File = rootProject.file("../e2e/fixtures/grid-nodes.json")
+tasks.withType<Test>().configureEach {
+  inputs.file(gridNodes).withPropertyName("gridNodes").withPathSensitivity(PathSensitivity.NONE)
+  systemProperty("vigie.gridNodes", gridNodes.absolutePath)
+}
+
 dependencies {
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
