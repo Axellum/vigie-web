@@ -36,6 +36,7 @@
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
 	import { rainShown } from '#lib/townWeather.js';
+	import { warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import { MapMoment } from '#lib/mapMoment.svelte.js';
@@ -139,7 +140,6 @@
 	/** Zoom from which the official warnings of the countries in view are loaded. */
 	// Low enough for the Europe and United States shortcuts on a laptop screen.
 	const WARNINGS_MIN_ZOOM = 2.3;
-	const WARNINGS_REFRESH_MS = 120_000;
 	/** A country whose warnings failed is asked again after this delay, not at every move of the map. */
 	const WARNINGS_RETRY_MS = 30_000;
 
@@ -1065,17 +1065,17 @@
 			status: previous?.data ? 'ok' : 'loading',
 			loadedAt: Date.now()
 		});
-		try {
-			const response = await fetch(`/data/warnings/${cc}.json`);
-			if (!response.ok) throw new Error(String(response.status));
-			const value = (await response.json()) as WarningsData;
+		// Read with the other countries asked for at about the same time (and with the state of a place), in one request.
+		const reading = await warningsFeed.read(cc, WARNINGS_REFRESH_MS);
+		if (reading) {
 			const boxes = new Map<string, Box>();
-			for (const [key, geometry] of Object.entries(value.shapes)) {
+			for (const [key, geometry] of Object.entries(reading.data.shapes)) {
 				const box = geometryBox(geometry);
 				if (box) boxes.set(key, box);
 			}
-			countries.set(cc, { status: 'ok', data: value, loadedAt: Date.now(), boxes });
-		} catch {
+			// Dated by when the browser received it: a reading shared with another asker is not newer than it is.
+			countries.set(cc, { status: 'ok', data: reading.data, loadedAt: reading.fetchedAt, boxes });
+		} else {
 			countries.set(cc, {
 				status: previous?.data ? 'ok' : 'error',
 				data: previous?.data,

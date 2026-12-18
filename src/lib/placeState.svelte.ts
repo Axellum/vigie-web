@@ -36,6 +36,7 @@ import { DEFAULT_UNITS, type Units } from './units';
 import type { WindMap } from './wind';
 import { nearestMeasuredFromWindMap } from './weatherCharts';
 import type { Hazard, Level, PointWeather as Weather, UncoveredCountry, WarningsData } from './types';
+import { warningsFeed, WARNINGS_REFRESH_MS } from './warningsFeed';
 
 /** What the state is made of: the place and its settings, and what every visitor loads with the page. */
 export interface PlaceInput {
@@ -428,9 +429,10 @@ export class PlaceState {
 		if (previous && previous.status !== 'error') return;
 		this.countries.set(cc, { status: 'loading' });
 		try {
-			const response = await fetch(`/data/warnings/${cc}.json`);
-			if (!response.ok) throw new Error(String(response.status));
-			this.countries.set(cc, { status: 'ok', data: (await response.json()) as WarningsData });
+			// Through the feed of the page: one request for the countries asked for together, and a country the home map
+			// has just read is not read again.
+			const reading = await warningsFeed.read(cc, WARNINGS_REFRESH_MS);
+			this.countries.set(cc, reading ? { status: 'ok', data: reading.data } : { status: 'error' });
 		} catch {
 			this.countries.set(cc, { status: 'error' });
 		}
