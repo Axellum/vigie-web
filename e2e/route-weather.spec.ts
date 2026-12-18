@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import { recordedBasemap } from './basemap-tiles';
 import { expandTimeline, openLayers } from './layers';
+
+// The close tiles of the base map from the recordings, and the IGN's tiles as empty ones (e2e/basemap-tiles.ts). The relief of
+// France is on by default: its tiles came from the IGN's own server, which now and then answers one with a 404 (a shading tile
+// over Paris on 18 December 2026), and the page logs a resource in 404 as an error. The service worker would fetch the tiles
+// itself, out of the page's routes.
+test.use({ serviceWorkers: 'block' });
+test.beforeEach(({ page }) => recordedBasemap(page));
 
 function collectErrors(page: Page, allowUrl: (url: string) => boolean = () => false): string[] {
 	const errors: string[] = [];

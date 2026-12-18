@@ -196,16 +196,25 @@ test('the card folds into a button, and the page asks the list of images once', 
 	expect(lists).toBe(1);
 });
 
-test('outside France the card shows the radar of Europe (OPERA) or of North America (ECCC), with its credit', async ({
-	page
-}) => {
+/** The mosaics whose tiles the page asks for: `europe`, `north-america` or `france`. */
+const mosaicsAsked = (page: Page) => {
 	const tiles = new Set<string>();
 	page.on('request', (r) => {
 		const tile = /^\/data\/radar\/(europe|north-america|france)\/\d+\//.exec(new URL(r.url()).pathname);
 		if (tile) tiles.add(tile[1]);
 	});
+	return tiles;
+};
+
+// Outside France the card shows the radar of Europe (OPERA) or of North America (ECCC), with its credit. One place per test, each
+// from a fresh page: the three places in one test (three pages loaded one after the other) took a median of 17 s on the CI's
+// computer run and 22 s on its phone run, up to 30 s, so that a busier run failed them; apart, each has its own time.
+test('in Madrid the card shows the radar of Europe, credited to OPERA, with no forecast after the observed images', async ({
+	page
+}) => {
+	const tiles = mosaicsAsked(page);
 	const errors = collectErrors(page);
-	// Madrid: Europe's radar (one mosaic, Météo-France's rain joined to OPERA's: both credited), and no PIAF forecast after the observed
+	// Europe's radar (one mosaic, Météo-France's rain joined to OPERA's: both credited), and no PIAF forecast after the observed
 	// images.
 	await openPlace(page, 40.42, -3.7);
 	await expect(card(page)).toBeVisible({ timeout: 15_000 });
@@ -213,16 +222,31 @@ test('outside France the card shows the radar of Europe (OPERA) or of North Amer
 	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('EUMETNET OPERA');
 	await expect(card(page).getByRole('slider')).toHaveAttribute('max', String(kept.length - 1));
 	await expect.poll(() => tiles.has('europe')).toBe(true);
-	// Paris: the same mosaic (the API's ADR 0088), with the PIAF forecast after the observed images; France's own mosaic is not asked.
-	tiles.clear();
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
+test("in Paris the card shows the same mosaic, with the PIAF forecast after the observed images, and never France's own", async ({
+	page
+}) => {
+	const tiles = mosaicsAsked(page);
+	const errors = collectErrors(page);
+	// The same mosaic as in Madrid (the API's ADR 0088), with the PIAF forecast after the observed images; France's own mosaic is
+	// not asked.
 	await openPlace(page, 48.85, 2.35);
 	await expect(card(page)).toBeVisible({ timeout: 15_000 });
 	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('Source : Météo-France');
 	await expect(card(page).getByRole('slider')).toHaveAttribute('max', String(totalTimeline - 1));
 	await expect.poll(() => tiles.has('europe')).toBe(true);
 	expect(tiles.has('france')).toBe(false);
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
 
-	// Montreal: North America's radar (ECCC).
+test('in Montreal the card shows the radar of North America, credited to ECCC with its licence', async ({
+	page
+}) => {
+	const tiles = mosaicsAsked(page);
+	const errors = collectErrors(page);
+	// North America's radar (ECCC).
 	await openPlace(page, 45.5, -73.57);
 	await expect(card(page)).toBeVisible({ timeout: 15_000 });
 	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText(

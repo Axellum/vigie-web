@@ -678,10 +678,11 @@
 	// are in the base map's `place` layer, whose layers are named and laid out differently in the light and the dark style.
 	const TOWN_SLOP_PX = 6;
 	function townAt(point: { x: number; y: number }): Town | null {
-		if (!map) return null;
-		const layers = map
-			.getStyle()
-			.layers.filter((l) => l.type === 'symbol' && 'source-layer' in l && l['source-layer'] === 'place')
+		// While a style loads (the first one, or the other theme's) the map has none to read: no town under the pointer yet.
+		const style = map?.getStyle();
+		if (!map || !style) return null;
+		const layers = style.layers
+			.filter((l) => l.type === 'symbol' && 'source-layer' in l && l['source-layer'] === 'place')
 			.map((l) => l.id);
 		if (!layers.length) return null;
 		const box: [[number, number], [number, number]] = [
