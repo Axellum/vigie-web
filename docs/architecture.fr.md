@@ -122,7 +122,10 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   stocker une maison à la rue près ni une page que le site ne sait pas montrer. La position du visiteur n'est pas dans
   ces données, sauf si la personne l'enregistre comme un lieu.
 - **Service worker** (`src/service-worker/index.ts` ; la façon de répondre à chaque requête est dans
-  `src/lib/swRoutes.ts`, testée). Il garde les fichiers propres au site à son installation, et les fichiers du fond de
+  `src/lib/swRoutes.ts`, testée). Il garde les fichiers propres au site à son installation, sauf ceux dont la plupart
+  des visites ne se servent pas, gardés quand une page les demande : la carte Home Assistant des widgets, les WOFF de
+  secours des polices, et ce que les pages n'importent qu'à la demande, comme les frontières détaillées d'un lieu
+  (`precachePlan` dans `src/lib/swCache.ts`, d'après le manifeste du build client). Il garde aussi les fichiers du fond de
   carte dont l'adresse change avec leur contenu (les tuiles d'une planète d'OpenFreeMap, les glyphes, les sprites et le
   relief ; sous `/data/basemap/`, tout sauf un style) d'une version du site à la suivante, 400 au plus. Les pages viennent
   d'abord du réseau, la dernière copie étant montrée sans réseau ; `/data/*` n'est servi depuis sa copie que tant que le

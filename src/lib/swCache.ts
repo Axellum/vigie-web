@@ -32,3 +32,85 @@ export async function trimCache(cache: Pick<Cache, 'keys' | 'delete'>, max: numb
 export function fromKeptCopy(url: URL, assets: readonly string[]): boolean {
 	return url.search === '' && assets.includes(url.pathname);
 }
+
+/** What the service worker reads of an entry of the manifest Vite writes for the client build (`.vite/manifest.json`). */
+export interface BuiltChunk {
+	file: string;
+	src?: string;
+	isEntry?: boolean;
+	imports?: string[];
+	css?: string[];
+	assets?: string[];
+}
+
+/**
+ * The modules the pages import on demand (`import()`) that the worker keeps at its install all the same: those of the first
+ * view, which a visit without a network needs as much as the page itself (the map's engine and its style; the borders of the
+ * world, which tint the countries under a warning), and SvelteKit's own (its error page and its start, a few hundred bytes).
+ * By the path of their source in the manifest; the build fails when one matches no module (vite.config.ts), so that a file
+ * renamed by an update never leaves the install unseen.
+ */
+export const INSTALLED_ON_DEMAND: readonly RegExp[] = [
+	/^node_modules\/maplibre-gl\//,
+	/^src\/lib\/data\/world-borders\.json$/,
+	/^\.svelte-kit\/generated\//,
+	/^node_modules\/@sveltejs\/kit\//
+];
+
+const sourceOf = (key: string, chunk: BuiltChunk) => chunk.src ?? key;
+const filesOf = (chunk: BuiltChunk) => [chunk.file, ...(chunk.css ?? []), ...(chunk.assets ?? [])];
+
+/**
+ * The files of the client build the worker keeps at their first use rather than at its install (`/`-rooted paths, as it
+ * compares them): those no entry of the build (the start of the app, the code of each page) reaches by its static imports,
+ * only by an `import()`, unless their module is one of `installed`. Today the detailed borders of the countries (0.2 MB
+ * brotli, 2026-12-18), which only a place needs; a component split from a page later with an `import()` is kept when first
+ * shown in the same way, with no change here.
+ */
+export function builtOnFirstUse(
+	manifest: Readonly<Record<string, BuiltChunk>>,
+	installed: readonly RegExp[] = INSTALLED_ON_DEMAND
+): string[] {
+	const keys = Object.keys(manifest);
+	const reached = new Set<string>();
+	const next = keys.filter(
+		(k) => manifest[k].isEntry || installed.some((rule) => rule.test(sourceOf(k, manifest[k])))
+	);
+	while (next.length) {
+		const key = next.pop()!;
+		if (reached.has(key) || !manifest[key]) continue;
+		reached.add(key);
+		next.push(...(manifest[key].imports ?? []));
+	}
+	const atInstall = new Set([...reached].flatMap((k) => filesOf(manifest[k])));
+	const all = new Set(keys.flatMap((k) => filesOf(manifest[k])));
+	return [...all].filter((f) => !atInstall.has(f)).map((f) => `/${f}`);
+}
+
+/** The rules of `installed` that match no module of the build (see INSTALLED_ON_DEMAND). */
+export function unmatchedRules(
+	manifest: Readonly<Record<string, BuiltChunk>>,
+	installed: readonly RegExp[] = INSTALLED_ON_DEMAND
+): RegExp[] {
+	const sources = Object.keys(manifest).map((k) => sourceOf(k, manifest[k]));
+	return installed.filter((rule) => !sources.some((s) => rule.test(s)));
+}
+
+/**
+ * Splits the site's own files (`files`: the build and `static/`, `/`-rooted) between those the worker downloads at its install
+ * and those it keeps at their first use, which most visits never ask for (1.6 MB brotli at the first visit, before):
+ * - the Home Assistant card of `static/ha-card/` (0.17 MB): only the medium and large widgets load it (widget/haCard.ts);
+ * - the WOFF fonts (0.14 MB): the fallback of the WOFF2 ones, for a browser that cannot read those, which no browser with a
+ *   service worker is;
+ * - `built`, what the pages only import on demand (builtOnFirstUse).
+ * Kept at its first use in a cache of the version, such a file opens again without a network (src/service-worker/index.ts).
+ */
+export function precachePlan(
+	files: readonly string[],
+	built: readonly string[]
+): { install: string[]; firstUse: string[] } {
+	const later = new Set(built);
+	const onFirstUse = (path: string) =>
+		path.startsWith('/ha-card/') || path.endsWith('.woff') || later.has(path);
+	return { install: files.filter((p) => !onFirstUse(p)), firstUse: files.filter(onFirstUse) };
+}

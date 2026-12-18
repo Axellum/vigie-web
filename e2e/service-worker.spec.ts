@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 // The site's service worker (src/service-worker/index.ts, routes in src/lib/swRoutes.ts): what a second visit and a
@@ -34,6 +36,74 @@ function everythingKept(page: Page) {
 		return all;
 	});
 }
+
+/** The detailed borders of the countries (src/lib/data/borders.json) as the client build names them. */
+const BORDERS = `/${
+	(
+		JSON.parse(
+			readFileSync(
+				join(import.meta.dirname, '..', '.svelte-kit', 'output', 'client', '.vite', 'manifest.json'),
+				'utf-8'
+			)
+		) as Record<string, { file: string }>
+	)['src/lib/data/borders.json'].file
+}`;
+
+test('downloads at install neither the card of the widgets, the WOFF fonts nor the detailed borders', async ({
+	page
+}) => {
+	await page.goto('/sources');
+	await controlled(page);
+	const all = await everythingKept(page);
+	expect(all.filter((p) => p.startsWith('/ha-card/') || p.endsWith('.woff') || p === BORDERS)).toEqual([]);
+	// What the pages need from their start is there: their code and the WOFF2 fonts.
+	expect(all.some((p) => p.startsWith('/_app/immutable/nodes/'))).toBe(true);
+	expect(all.some((p) => p.endsWith('.woff2'))).toBe(true);
+});
+
+test('a place and a medium widget opened once open again without a network', async ({ page, context }) => {
+	// A place in France whose point is Météo-France's in the mock API, so that the medium widget is the Home Assistant card.
+	const place = '48.11,-1.68';
+	const widget = `/widget?size=medium&frame=bare#${place}/Rennes`;
+	const verdict = page.locator('.verdict', { hasText: /Aucune vigilance ici|en cours/ }).first();
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	page.on('console', (m) => {
+		if (m.type() === 'error') errors.push(m.text());
+	});
+	await page.goto('/sources');
+	await controlled(page);
+	await page.goto(`/near#${place},25`);
+	await expect(verdict).toBeVisible({ timeout: 15_000 });
+	await expect.poll(() => kept(page, 'vigie-first-use-', BORDERS)).toBe(true);
+	await page.setViewportSize({ width: 300, height: 303 });
+	await page.goto(widget);
+	await expect(page.locator('.widget')).toHaveAttribute('data-ready', 'yes');
+	await expect(page.locator('vigie-card')).toHaveCount(1);
+	await expect.poll(() => kept(page, 'vigie-first-use-', '/ha-card/vigie-card.js')).toBe(true);
+	await page.setViewportSize({ width: 1280, height: 800 });
+
+	// The browser's own cache serves `immutable` files without a network too: emptied, what opens comes from the worker.
+	await (await context.newCDPSession(page)).send('Network.clearBrowserCache');
+	await context.setOffline(true);
+	errors.length = 0;
+	await page.goto(`/near#${place},25`);
+	await expect(verdict).toBeVisible({ timeout: 15_000 });
+	// The borders come from the copy the worker kept (its header), and the page imported them.
+	await page.waitForLoadState('networkidle');
+	expect(
+		await page.evaluate(async (path) => (await fetch(path)).headers.get('x-vigie-kept-at') !== null, BORDERS)
+	).toBe(true);
+	expect(errors.filter((e) => e.includes('dynamically imported module'))).toEqual([]);
+	await page.setViewportSize({ width: 300, height: 303 });
+	await page.goto(widget);
+	await expect(page.locator('.widget')).toHaveAttribute('data-ready', 'yes');
+	await expect(page.locator('vigie-card')).toHaveCount(1);
+	await expect
+		.poll(() => page.locator('vigie-card').evaluate((c) => c.shadowRoot?.querySelector('.page') != null))
+		.toBe(true);
+	await context.setOffline(false);
+});
 
 test('takes over the page of a first visit, without a reload', async ({ page }) => {
 	await page.goto('/sources');

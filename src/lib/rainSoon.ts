@@ -8,6 +8,7 @@
 //   a forecast that moves (10:20, then 10:25) is the same shower.
 import { t, type Lang } from './i18n';
 import { number } from './format';
+import { RAIN_GRID_DEG, snapToGrid } from './near';
 import { clockLabel } from './widget/model';
 
 /** The places the API answers at most in one request. */
@@ -96,9 +97,9 @@ export function rainSoonFromApi(raw: unknown, count: number): RainSoonAnswer {
 	};
 }
 
-/** The cell of the API's grid a point falls in (0.01°): the places of one cell are read once. */
+/** The cell of the API's grid a point falls in (0.01°, the API's own rounding): the places of one cell are read once. */
 export function rainCell(lat: number, lon: number): { lat: number; lon: number } {
-	return { lat: Math.round(lat * 100) / 100 + 0, lon: Math.round(lon * 100) / 100 + 0 };
+	return snapToGrid({ lat, lon }, RAIN_GRID_DEG);
 }
 
 /** What a rule keeps between two runs (UTC epoch seconds). */
