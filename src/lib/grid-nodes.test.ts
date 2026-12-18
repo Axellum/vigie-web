@@ -22,7 +22,8 @@ const vectors = Object.entries(fixture.groups).flatMap(([group, rows]) =>
 	rows.map((v, i) => ({ group, i, v }))
 );
 /** The node of the API for a vector: on the grid of 0.05 degree (`at` 0) or of 0.01 degree (`at` 1). */
-const apiNode = (v: Vector, at: 0 | 1): Place => ({ lat: v[3 + 2 * at], lon: v[4 + 2 * at] });
+const apiNode = (v: Vector, at: 0 | 1): Place =>
+	at === 0 ? { lat: v[3], lon: v[4] } : { lat: v[5], lon: v[6] };
 const same = (a: Place, b: Place) => Object.is(a.lat, b.lat) && Object.is(a.lon, b.lon);
 
 /** How many vectors `work` puts on another node than the API's, and the first of them (`group #index lat,lon: got → API`). */
