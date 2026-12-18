@@ -53,7 +53,8 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
 7. **Tests never touch the network.** Unit tests use recorded API answers from `e2e/fixtures/`; the
    end-to-end tests run against `e2e/mock-api.mjs`, which replays them.
 8. **Everything in the repository is in English** (code, comments, commits). The site itself speaks
-   French and English (`src/lib/i18n.ts`); a new text gets both.
+   French and English (`src/lib/i18n/fr.js` and `en.js`, read by `src/lib/i18n.ts`); a new text gets both. A page
+   downloads the dictionary of its language only.
 9. **Public-facing text stays modest**: a personal project, made with AI, shared in case it helps; no
    promise, no marketing word, no detail of a private network or machine.
 10. **Git**: work on a branch, one commit per topic, stage files one by one, open a pull request against

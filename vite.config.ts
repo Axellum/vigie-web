@@ -77,5 +77,10 @@ export default defineConfig({
 			}
 		})
 	],
-	test: { include: ['src/**/*.test.ts'], environment: 'node' }
+	// The unit tests run as the server does, with both dictionaries (src/lib/i18n.ts).
+	test: {
+		include: ['src/**/*.test.ts'],
+		environment: 'node',
+		setupFiles: ['src/lib/server/dictionaries.ts']
+	}
 });

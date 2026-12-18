@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { asLang, langFromHeader, t, type Key } from './i18n';
+import { asLang, dictionaryUrl, langFromHeader, loadLang, t, tOr, type Key } from './i18n';
+import fr from './i18n/fr.js';
+import en from './i18n/en.js';
 import { relative } from './format';
 import { byLevelThenTime, maxLevel } from './levels';
 
@@ -148,6 +150,33 @@ describe('i18n', () => {
 		expect(relative('fr', 1000 - 600, 1000)).toBe('il y a 10 min');
 		expect(relative('en', 1000 + 7200, 1000)).toBe('in 2 h');
 		expect(relative('fr', null, 1000)).toBe('–');
+	});
+});
+
+describe('one dictionary a language', () => {
+	it('has the same keys in both languages, each with a text', () => {
+		expect(Object.keys(en).sort()).toEqual(Object.keys(fr).sort());
+		for (const dictionary of [fr, en])
+			for (const text of Object.values(dictionary)) expect(text.trim()).not.toBe('');
+	});
+
+	it('translates from both dictionaries on the server, without loading anything', async () => {
+		await expect(loadLang('en')).resolves.toBeUndefined();
+		await expect(loadLang('fr')).resolves.toBeUndefined();
+		expect(t('fr', 'lang.switch')).toBe(fr['lang.switch']);
+		expect(t('en', 'lang.switch')).toBe(en['lang.switch']);
+		expect(t('fr', 'lang.switch')).not.toBe(t('en', 'lang.switch'));
+	});
+
+	it('gives the raw value for a key the dictionaries do not have, in either language', () => {
+		expect(tOr('en', 'lang.switch', 'raw')).toBe(en['lang.switch']);
+		expect(tOr('fr', 'lang.switch', 'raw')).toBe(fr['lang.switch']);
+		expect(tOr('fr', 'warning.kind.new-from-the-api', 'new-from-the-api')).toBe('new-from-the-api');
+	});
+
+	it('serves each dictionary from a file of its own', () => {
+		expect(dictionaryUrl('fr')).toMatch(/\/fr\.([\w-]+\.)?js$/);
+		expect(dictionaryUrl('en')).toMatch(/\/en\.([\w-]+\.)?js$/);
 	});
 });
 
