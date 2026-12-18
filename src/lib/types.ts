@@ -1,6 +1,7 @@
 // The site's own view of the Vigie API data. Every field the API did not give stays null.
 import type { FeatureCollection, Geometry } from 'geojson';
 
+import type { AvalancheStatus } from './avalanches';
 import type { DroughtStatus } from './drought';
 
 export type Level = 'RED' | 'ORANGE' | 'YELLOW' | 'GREEN';
@@ -359,6 +360,8 @@ export interface PointWeather {
 	} | null;
 	/** French VigiEau drought summary around the point, null outside coverage or when unavailable. */
 	drought: DroughtStatus | null;
+	/** The avalanche bulletin's summary inside a covered massif; null outside, or when the bulletin could not be read. */
+	avalanche: AvalancheStatus | null;
 	/** Optional hourly weather forecast series (up to 72 hours); null when absent. */
 	hourly?: HourlyWeatherPoint[] | null;
 	/** Optional 3-hour medium-range forecast series (+72 h to +168 h); empty when absent. */

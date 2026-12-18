@@ -6,6 +6,7 @@ import {
 	avalancheLevelLabel,
 	avalancheProblemLabel,
 	avalanchesFromApi,
+	avalancheStatusFromApi,
 	avalancheTone,
 	elevationText,
 	isCoveredAvalancheCountry,
@@ -87,5 +88,42 @@ describe('avalanche bulletins', () => {
 		expect(originalLabel('en', 'fr')).toBe('Text of the bulletin, in French');
 		expect(originalLabel('en', null)).toBe('Text of the bulletin');
 		expect(originalLabel('fr', 'xx')).toBe('Texte du bulletin');
+	});
+});
+
+describe('the avalanche summary of a point', () => {
+	const block = (over: Record<string, unknown> = {}) => ({
+		status: 'active',
+		covered_by: 'meteofrance_bra',
+		region_id: 'FR-BRA-3',
+		region_name: 'Mont-Blanc',
+		max_danger_level: 3,
+		max_danger_label: 'considerable',
+		stale: false,
+		attribution: 'Météo-France (BRA)',
+		...over
+	});
+
+	it('keeps the level and the credit of an active bulletin', () => {
+		expect(avalancheStatusFromApi(block())).toEqual({
+			status: 'active',
+			coveredBy: 'meteofrance_bra',
+			regionName: 'Mont-Blanc',
+			maxLevel: 3,
+			stale: false,
+			attribution: 'Météo-France (BRA)'
+		});
+	});
+
+	it('keeps a covered place without a bulletin in force, which the card says in one line', () => {
+		const v = avalancheStatusFromApi(block({ status: 'confirmed_none', max_danger_level: null }));
+		expect(v).toMatchObject({ status: 'confirmed_none', maxLevel: null });
+	});
+
+	it('gives nothing for no block, an unknown status or a malformed answer', () => {
+		expect(avalancheStatusFromApi(null)).toBeNull();
+		expect(avalancheStatusFromApi(undefined)).toBeNull();
+		expect(avalancheStatusFromApi(block({ status: 'unavailable' }))).toBeNull();
+		expect(avalancheStatusFromApi('active')).toBeNull();
 	});
 });

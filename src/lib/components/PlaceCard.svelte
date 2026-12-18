@@ -151,10 +151,11 @@
 			</p>
 		{/if}
 		{@render sargassumLine()}
-		{#if s.avalanches}
+		{#if s.avalancheSummary}
+			{@const av = s.avalancheSummary}
 			<p class="small">
-				{#if s.avalanches.status === 'active' && s.avalanches.maxLevel}
-					{avalancheText(lang, 'summary', { level: avalancheLevelLabel(lang, s.avalanches.maxLevel) })}
+				{#if av.status === 'active' && av.maxLevel}
+					{avalancheText(lang, 'summary', { level: avalancheLevelLabel(lang, av.maxLevel) })}
 				{:else}
 					<span class="muted">{avalancheText(lang, 'summaryNone')}</span>
 				{/if}
@@ -496,6 +497,7 @@
 		open={size === 'l' ||
 			(name === 'official' && s.here.length > 0) ||
 			(name === 'hazards' && s.near.length > 0)}
+		onopen={name === 'weather' ? () => (s.measuredWanted = true) : undefined}
 	/>
 {/snippet}
 {@render card()}

@@ -9,7 +9,8 @@
 		summary,
 		details,
 		detailsLabel,
-		open = false
+		open = false,
+		onopen
 	}: {
 		title: string;
 		/** Where the card is when the page shows several places: "Weather · Beach". */
@@ -19,7 +20,12 @@
 		details?: Snippet;
 		detailsLabel: string;
 		open?: boolean;
+		/** Told when the detail is open (at first, or by the visitor): what only the detail draws is asked for then. */
+		onopen?: () => void;
 	} = $props();
+	$effect(() => {
+		if (open && details) onopen?.();
+	});
 </script>
 
 <section class="card near-card" aria-label={context ? `${title} · ${context}` : title}>
@@ -31,7 +37,12 @@
 	</header>
 	{@render summary()}
 	{#if details}
-		<details {open}>
+		<details
+			{open}
+			ontoggle={(e) => {
+				if (e.currentTarget.open) onopen?.();
+			}}
+		>
 			<summary>{detailsLabel}</summary>
 			<div class="inner">{@render details()}</div>
 		</details>

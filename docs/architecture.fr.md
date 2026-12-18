@@ -29,7 +29,8 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   point de grille et borne les requêtes qui atteignent l'API (`docs/configuration.fr.md`, « Météo par lieu »). Ce que le
   navigateur sait d'un lieu vit dans `src/lib/placeState.svelte.ts` (les vigilances, les dangers, la météo, la marée et
   les spots de surf qu'il charge quand le lieu change), et chaque carte est `src/lib/components/PlaceCard.svelte`, pour
-  qu'une autre page puisse montrer les mêmes cartes d'un lieu sans les copier.
+  qu'une autre page puisse montrer les mêmes cartes d'un lieu sans les copier. Ce que la météo résume déjà (la sécheresse,
+  le bulletin d'avalanches) n'est demandé en entier que là où une carte le dessine (`src/lib/placeDetails.ts`).
 - **Recherche par nom** (`/data/places.json?q=`). Le serveur garde en mémoire les lieux GeoNames d'au moins 500
   habitants (237 435, avec les autres noms des villes de 100 000 habitants ou plus, pour que « Genève » ou « Londres »
   soient trouvées, et le nom français des villes de 50 000 habitants ou plus et des régions, affiché en français), lus

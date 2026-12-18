@@ -152,6 +152,7 @@ export function asPoint(t: TownWeather): PointWeather {
 		space: null,
 		fires: null,
 		drought: null,
+		avalanche: null,
 		hourly: t.hourly.map(expandTownHour),
 		mediumHourly: (t.mediumHourly ?? []).map(expandTownHour),
 		disclaimer: null

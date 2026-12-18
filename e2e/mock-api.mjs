@@ -847,6 +847,32 @@ const answer = (req, res) => {
 			}
 		}
 		if (!(lat >= 41 && lat <= 51.5 && lon >= -5.5 && lon <= 10)) delete body.probabilities;
+		// Inside a massif of the avalanche services (here the two recorded: SLF around Davos, Météo-France at Chamonix) the point
+		// carries the compact summary of the bulletin; outside, none, as the API does.
+		const bulletin =
+			lat >= 46.5 && lat <= 47 && lon >= 9.5 && lon <= 10.2
+				? 'avalanches?slf'
+				: Math.abs(lat - 45.92) < 0.3 && Math.abs(lon - 6.87) < 0.3
+					? 'avalanches?bra'
+					: null;
+		if (bulletin) {
+			const b = read(index[`/v1/${bulletin}`]);
+			body.avalanche = {
+				status: b.status,
+				covered_by: b.covered_by,
+				region_id: b.region_id,
+				region_name: b.region_name,
+				max_danger_level: b.max_danger_level,
+				max_danger_label: b.max_danger_label,
+				problem_types: [],
+				valid_from: null,
+				valid_until: null,
+				unscheduled: false,
+				bulletin_url: 'https://example.invalid/bulletin',
+				stale: b.stale,
+				attribution: b.attribution
+			};
+		}
 		// Compact mode (or far-south test coordinates) omits hourly series, mirroring the API's honest null behavior.
 		if (url.searchParams.get('compact') !== 'false' || lat < -50) {
 			body.hourly = null;
