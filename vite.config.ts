@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import adapter from '@sveltejs/adapter-node';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { sveltekit } from '@sveltejs/kit/vite';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { builtOnFirstUse, unmatchedRules, type BuiltChunk } from './src/lib/swCache.ts';
 
 // The two third-party hosts are those of the map: the base map (tiles, glyphs and sprites of OpenFreeMap) and the IGN's
 // layers of France, relief, aerial photo and BD TOPO (its Géoplateforme, src/lib/ign.ts; src/lib/ign.test.ts keeps the two
@@ -9,8 +13,40 @@ import { defineConfig } from 'vitest/config';
 const MAP_HOST = 'https://tiles.openfreemap.org';
 const IGN_HOST = 'https://data.geopf.fr';
 
+// The files of the client build the service worker keeps at their first use rather than at its install (builtOnFirstUse in
+// src/lib/swCache.ts), as the module `virtual:vigie-first-use`. SvelteKit builds the worker after the client and gives it the
+// list of the files only ($app/manifest), not what imports what: that is read from the client's manifest.
+function firstUseFiles(): Plugin {
+	const id = 'virtual:vigie-first-use';
+	let root = '';
+	let build = false;
+	return {
+		name: 'vigie-first-use',
+		configResolved(config) {
+			root = config.root;
+			build = config.command === 'build';
+		},
+		resolveId: (source) => (source === id ? `\0${id}` : undefined),
+		load(resolved) {
+			if (resolved !== `\0${id}`) return;
+			// In development nothing is built and the worker keeps nothing at install ($app/manifest is empty).
+			if (!build) return 'export const firstUse = [];';
+			const manifest = JSON.parse(
+				readFileSync(join(root, '.svelte-kit', 'output', 'client', '.vite', 'manifest.json'), 'utf-8')
+			) as Record<string, BuiltChunk>;
+			const unmatched = unmatchedRules(manifest);
+			if (unmatched.length)
+				throw new Error(
+					`No module of the build matches ${unmatched.join(', ')} (INSTALLED_ON_DEMAND, src/lib/swCache.ts)`
+				);
+			return `export const firstUse = ${JSON.stringify(builtOnFirstUse(manifest))};`;
+		}
+	};
+}
+
 export default defineConfig({
 	plugins: [
+		firstUseFiles(),
 		sveltekit({
 			preprocess: vitePreprocess(),
 			adapter: adapter({ out: 'build', precompress: true }),

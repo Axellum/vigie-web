@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { fromKeptCopy, isDataImage, MAX_IMAGES, trimCache } from './swCache';
+import {
+	builtOnFirstUse,
+	type BuiltChunk,
+	fromKeptCopy,
+	INSTALLED_ON_DEMAND,
+	isDataImage,
+	MAX_IMAGES,
+	precachePlan,
+	trimCache,
+	unmatchedRules
+} from './swCache';
 
 /** A cache as the Cache API keeps one: its entries in the order they were put, a put again going last. */
 class FakeCache {
@@ -64,5 +74,138 @@ describe('the files of the site kept by the service worker', () => {
 	it('are only the files of the site', () => {
 		expect(fromKeptCopy(at('/widget'), assets)).toBe(false);
 		expect(fromKeptCopy(at('/data/card.json'), assets)).toBe(false);
+	});
+});
+
+// The manifest of a client build, cut down from the real one (2026-12-18): the app and two pages, a font in its WOFF2 and its
+// WOFF, and what the pages import on demand.
+const KIT = '.svelte-kit/generated/build/client-optimized';
+const MANIFEST: Record<string, BuiltChunk> = {
+	[`${KIT}/app.js`]: {
+		file: '_app/immutable/entry/app.XnR3TI20.js',
+		src: `${KIT}/app.js`,
+		isEntry: true,
+		imports: ['_shared.js']
+	},
+	[`${KIT}/nodes/0.js`]: {
+		file: '_app/immutable/nodes/0.wvkebxGk.js',
+		src: `${KIT}/nodes/0.js`,
+		isEntry: true,
+		imports: ['_shared.js'],
+		css: ['_app/immutable/assets/0.DkvxjAGD.css'],
+		assets: [
+			'_app/immutable/assets/ibm-plex-sans-latin-400-normal.CDDApCn2.woff2',
+			'_app/immutable/assets/ibm-plex-sans-latin-400-normal.CYLoc0-x.woff'
+		]
+	},
+	[`${KIT}/nodes/3.js`]: {
+		file: '_app/immutable/nodes/3.AbMj1jRX.js',
+		src: `${KIT}/nodes/3.js`,
+		isEntry: true,
+		imports: ['_shared.js', '_place.js']
+	},
+	'_shared.js': { file: '_app/immutable/chunks/shared.js' },
+	'_place.js': { file: '_app/immutable/chunks/place.js', css: ['_app/immutable/assets/place.css'] },
+	'.svelte-kit/generated/build/shared/error-template.js': {
+		file: '_app/immutable/chunks/Bjy-W4x2.js',
+		src: '.svelte-kit/generated/build/shared/error-template.js'
+	},
+	'node_modules/@sveltejs/kit/src/runtime/client/client-entry.js': {
+		file: '_app/immutable/chunks/DW8-Z2x1.js',
+		src: 'node_modules/@sveltejs/kit/src/runtime/client/client-entry.js'
+	},
+	'node_modules/maplibre-gl/dist/maplibre-gl.mjs': {
+		file: '_app/immutable/chunks/DgtS1yPh.js',
+		src: 'node_modules/maplibre-gl/dist/maplibre-gl.mjs'
+	},
+	'node_modules/maplibre-gl/dist/maplibre-gl.css': {
+		file: '_app/immutable/assets/maplibre-gl.DBE96hFo.css',
+		src: 'node_modules/maplibre-gl/dist/maplibre-gl.css'
+	},
+	'src/lib/data/world-borders.json': {
+		file: '_app/immutable/chunks/CAFVx_yy.js',
+		src: 'src/lib/data/world-borders.json'
+	},
+	'src/lib/data/borders.json': {
+		file: '_app/immutable/chunks/DTAeVFMZ.js',
+		src: 'src/lib/data/borders.json'
+	},
+	// A card of a place split from its page later, imported when it opens, with its own style and a part of its own.
+	'src/lib/components/PlaceCard.svelte': {
+		file: '_app/immutable/chunks/PlaceCard.js',
+		src: 'src/lib/components/PlaceCard.svelte',
+		imports: ['_shared.js', '_placeCardPart.js'],
+		css: ['_app/immutable/assets/PlaceCard.css']
+	},
+	'_placeCardPart.js': { file: '_app/immutable/chunks/placeCardPart.js' }
+};
+const BORDERS = '/_app/immutable/chunks/DTAeVFMZ.js';
+const files = (manifest: Record<string, BuiltChunk>) => [
+	...new Set(
+		Object.values(manifest).flatMap((c) =>
+			[c.file, ...(c.css ?? []), ...(c.assets ?? [])].map((f) => `/${f}`)
+		)
+	),
+	'/ha-card/vigie-card.js',
+	'/icon-192.png'
+];
+
+describe('the files the service worker downloads at its install', () => {
+	const built = builtOnFirstUse(MANIFEST);
+	const { install, firstUse } = precachePlan(files(MANIFEST), built);
+
+	it('leave out the card of the widgets, the WOFF fonts and the detailed borders: kept at their first use', () => {
+		expect(install).not.toContain('/ha-card/vigie-card.js');
+		expect(install.filter((p) => p.endsWith('.woff'))).toEqual([]);
+		expect(install).not.toContain(BORDERS);
+		expect(firstUse).toEqual(
+			expect.arrayContaining([
+				'/ha-card/vigie-card.js',
+				'/_app/immutable/assets/ibm-plex-sans-latin-400-normal.CYLoc0-x.woff',
+				BORDERS
+			])
+		);
+	});
+
+	it('keep what the pages need from their start, the WOFF2 fonts, the map and the borders of the world', () => {
+		for (const path of [
+			'/_app/immutable/entry/app.XnR3TI20.js',
+			'/_app/immutable/nodes/0.wvkebxGk.js',
+			'/_app/immutable/nodes/3.AbMj1jRX.js',
+			'/_app/immutable/chunks/place.js',
+			'/_app/immutable/assets/place.css',
+			'/_app/immutable/assets/ibm-plex-sans-latin-400-normal.CDDApCn2.woff2',
+			'/_app/immutable/chunks/DgtS1yPh.js',
+			'/_app/immutable/assets/maplibre-gl.DBE96hFo.css',
+			'/_app/immutable/chunks/CAFVx_yy.js',
+			'/_app/immutable/chunks/Bjy-W4x2.js',
+			'/_app/immutable/chunks/DW8-Z2x1.js',
+			'/icon-192.png'
+		])
+			expect(install, path).toContain(path);
+	});
+
+	it('leave out, without a change here, what a page imports on demand later: kept when first shown', () => {
+		expect(firstUse).toEqual(
+			expect.arrayContaining([
+				'/_app/immutable/chunks/PlaceCard.js',
+				'/_app/immutable/assets/PlaceCard.css',
+				'/_app/immutable/chunks/placeCardPart.js'
+			])
+		);
+		// What the page needs anyway stays at install, even when the part on demand imports it too.
+		expect(install).toContain('/_app/immutable/chunks/shared.js');
+	});
+
+	it('are each in one list only', () => {
+		expect(install.filter((p) => firstUse.includes(p))).toEqual([]);
+		expect([...install, ...firstUse].sort()).toEqual([...new Set(files(MANIFEST))].sort());
+	});
+
+	it('name each module kept at install although imported on demand, so that a renamed one is seen', () => {
+		expect(unmatchedRules(MANIFEST)).toEqual([]);
+		const { 'node_modules/maplibre-gl/dist/maplibre-gl.mjs': _, ...withoutMap } = MANIFEST;
+		const { 'node_modules/maplibre-gl/dist/maplibre-gl.css': __, ...withoutMapAtAll } = withoutMap;
+		expect(unmatchedRules(withoutMapAtAll)).toEqual([INSTALLED_ON_DEMAND[0]]);
 	});
 });
