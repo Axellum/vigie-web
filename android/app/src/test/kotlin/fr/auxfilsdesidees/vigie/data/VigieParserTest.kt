@@ -120,7 +120,7 @@ class VigieParserTest {
     assertEquals(2, snap.spots.size)
     assertEquals("La Grande Plage", snap.favourite?.name)
     assertEquals(2, snap.vigilances?.items?.size)
-    assertTrue(asked.any { it.startsWith("https://example.test/v1/point?lat=47.7500&lon=-3.3700") })
+    assertTrue(asked.contains("https://example.test/v1/point?lat=47.75&lon=-3.37&cell=0.01&compact=false"))
     assertTrue(asked.contains("https://example.test/v1/vigilances?lat=47.7500&lon=-3.3700&lang=fr,en"))
     assertTrue(asked.contains("https://example.test/v1/activities/overview"))
     assertTrue(asked.contains("https://example.test/v1/activities/plouharnel-la-grande-plage?days=3"))

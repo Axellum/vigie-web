@@ -9,8 +9,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -45,6 +48,7 @@ import fr.auxfilsdesidees.vigie.ui.map.SeaMapViewModel
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 
@@ -93,6 +97,15 @@ fun MainNavigation(
     viewModel.followPhone()
     if (placeAsked.value == null) viewModel.refreshIfStale()
     onStopOrDispose {}
+  }
+  val lifecycleOwner = LocalLifecycleOwner.current
+  LaunchedEffect(lifecycleOwner, viewModel) {
+    lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      while (true) {
+        delay(HomeViewModel.RAIN_REFRESH_MS)
+        viewModel.refreshForRain()
+      }
+    }
   }
 
   // Sync saved regular routes from the server once on start when signed in or holding an anonymous device secret.

@@ -69,7 +69,7 @@ class VigieRepository private constructor(
   ): Snapshot {
     val q = String.format(Locale.ROOT, "lat=%.4f&lon=%.4f", place.lat, place.lon)
     return coroutineScope {
-      val pointTask = async { fetchWithFresh("$baseUrl/v1/point?$q&compact=false", forceRefresh) }
+      val pointTask = async { fetchWithFresh(pointUrl(baseUrl, place), forceRefresh) }
       // The official warnings at the place's exact point (an area that holds it, a river section within 5 km).
       val vigilancesTask = async { orNull { fetchWithFresh("$baseUrl/v1/vigilances?$q&lang=fr,en", forceRefresh) } }
       val overviewTask =
@@ -230,6 +230,20 @@ class VigieRepository private constructor(
 
   companion object {
     const val BASE_URL = "https://vigie.auxfilsdesidees.fr"
+    /** Grid step (degrees, ~1 km) used for kept places' `/v1/point` reads (ADR 0092). */
+    internal const val RAIN_GRID_DEG = 0.01
+
+    /**
+     * Builds the `/v1/point` URL for a kept place snapped to the 0.01° rain grid node with `cell=0.01`
+     * (never sending the raw coordinates, never sending `forecast_grid`).
+     */
+    internal fun pointUrl(baseUrl: String, place: Place): String {
+      val (lat, lon) = Geo.gridNode(place.lat, place.lon, RAIN_GRID_DEG)
+      val nLat = if (lat == 0.0) 0.0 else lat
+      val nLon = if (lon == 0.0) 0.0 else lon
+      return String.format(Locale.ROOT, "%s/v1/point?lat=%.2f&lon=%.2f&cell=0.01&compact=false", baseUrl, nLat, nLon)
+    }
+
     private const val OVERVIEW_TTL_MS = 10 * 60_000L
     private const val MAX_SKI_HITS = 4
     private const val MAJOR_TOWN_POP = 1_000L

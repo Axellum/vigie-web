@@ -1,0 +1,1 @@
+- Android: read kept places from `/v1/point` snapped to the 0.01° rain grid node (`cell=0.01`), use 5-minute PIAF steps in `RainHour`, and refresh the active place every 5 minutes while the app is resumed in the foreground.

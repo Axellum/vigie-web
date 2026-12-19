@@ -199,6 +199,17 @@ class HomeViewModel(
     }
   }
 
+  /** Reload the current place for fresh 5-minute rain while the app is open in the foreground. */
+  fun refreshForRain(intervalMs: Long = RAIN_REFRESH_MS) {
+    val place = _app.value.choices.currentPlace ?: return
+    val key = place.key
+    if (jobs[key]?.isActive == true) return
+    val readAt = readAtMs[key]
+    if (readAt == null || clock() - readAt >= intervalMs) {
+      load(place, forceRefresh = true)
+    }
+  }
+
   /** Reload the current place on resume when its state is missing, errored, or older than [maxAgeMs]. */
   fun refreshIfStale(maxAgeMs: Long = STALE_AFTER_MS) {
     val place = _app.value.choices.currentPlace ?: return
@@ -913,6 +924,7 @@ class HomeViewModel(
 
   companion object {
     const val STALE_AFTER_MS = 90_000L
+    const val RAIN_REFRESH_MS = 5 * 60_000L
     internal const val FOLLOW_COOLDOWN_MS = 60_000L
     internal const val REFRESH_COOLDOWN_MS = 20_000L
     private const val COLD_START_GRACE_MS = 2_000L
