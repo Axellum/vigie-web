@@ -7,7 +7,7 @@ Backup scripts, systemd units, and monitoring configuration running on the Oracl
 | Repository path                          | Path on Oracle                                       | Purpose                                                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bin/tirer-sauvegarde-vigie`             | `/usr/local/bin/tirer-sauvegarde-vigie`              | Pulls the SQLite archive (`/data/vigie.db`), verifies integrity, pushes to OCI Object Storage and Google Drive (purging Drive copies > 30 days only after upload succeeds; `VIGIE_DRIVE_PURGE=dry-run` only logs them), notifies Gatus on success or failure                                                                                                                                |
-| `bin/copier-comptes-drive`               | `/usr/local/bin/copier-comptes-drive`                | Validates and GPG-encrypts the latest PostgreSQL accounts dump, uploads it to Google Drive under a temporary name and verifies its MD5 before it replaces anything; counts the age of a copy from the dump date in its name and purges copies 143 h old first, whatever happens (privacy promise: 7 days), and 120 h old only after a verified upload; notifies Gatus on success or failure |
+| `bin/copier-comptes-drive`               | `/usr/local/bin/copier-comptes-drive`                | Validates and GPG-encrypts the latest PostgreSQL accounts dump, uploads it to Google Drive under a temporary name and verifies its MD5 before it replaces anything; counts the age of a copy from the dump date in its name and purges copies 142 h old first, whatever happens (privacy promise: 7 days), and 120 h old only after a verified upload; notifies Gatus on success or failure |
 | `bin/pousser-archive-oci`                | `/usr/local/bin/pousser-archive-oci`                 | Uploads an archive file to OCI Object Storage via `${OCI_ARCHIVE_PAR_URL}`                                                                                                                                                                                                                                                                                                                  |
 | `systemd/tirer-sauvegarde-vigie.service` | `/etc/systemd/system/tirer-sauvegarde-vigie.service` | Systemd oneshot unit running `tirer-sauvegarde-vigie` as `sauvegardes`                                                                                                                                                                                                                                                                                                                      |
 | `systemd/tirer-sauvegarde-vigie.timer`   | `/etc/systemd/system/tirer-sauvegarde-vigie.timer`   | Daily timer (`06:15` + 10m jitter)                                                                                                                                                                                                                                                                                                                                                          |
@@ -24,7 +24,7 @@ Backup scripts, systemd units, and monitoring configuration running on the Oracl
 The simulated-failure tests run in CI (job `Types, format, unit and end-to-end tests`). Locally, with Python 3 and `bash`:
 
 ```sh
-python -m unittest -v deploy/vps/oracle/tests/test_backup_scripts.py
+python -m unittest -v deploy/vps/oracle/tests/test_backup_scripts.py deploy/vps/oracle/tests/test_alert_rules.py
 ```
 
 ## Deploying on Oracle
@@ -38,10 +38,18 @@ Production: only with the owner's go-ahead, one step at a time. The commands bel
 ```sh
 systemctl is-active tirer-sauvegarde-vigie.service copier-comptes-drive.service   # inactive, twice
 # Step 5 sends both copies to a remote named "absent", which must not exist, so that nothing is written.
-sudo systemd-run --quiet --wait --pipe -p User=sauvegardes -p EnvironmentFile=/etc/surveillance/secrets.env \
-  rclone listremotes | grep -qx 'absent:' && echo 'STOP: remote absent: exists (sauvegardes)'
-sudo systemd-run --quiet --wait --pipe -p EnvironmentFile=/etc/surveillance/secrets.env \
-  rclone listremotes | grep -qx 'absent:' && echo 'STOP: remote absent: exists (root)'
+# Each user must list gdrive: (otherwise the check itself failed) and not absent:.
+r=$(sudo systemd-run --quiet --collect --wait --pipe -p User=sauvegardes \
+  -p EnvironmentFile=/etc/surveillance/secrets.env rclone listremotes)
+printf '%s\n' "$r" | grep -qx 'gdrive:' || echo 'STOP: no remote list for sauvegardes'
+printf '%s\n' "$r" | grep -qx 'absent:' && echo 'STOP: remote absent: exists (sauvegardes)'
+r=$(sudo systemd-run --quiet --collect --wait --pipe \
+  -p EnvironmentFile=/etc/surveillance/secrets.env rclone listremotes)
+printf '%s\n' "$r" | grep -qx 'gdrive:' || echo 'STOP: no remote list for root'
+printf '%s\n' "$r" | grep -qx 'absent:' && echo 'STOP: remote absent: exists (root)'
+# Step 3 adds the blocks below to the live files: they must not be there yet.
+sudo grep -q 'name: Comptes Vigie' /opt/surveillance/config/config.yaml && echo 'STOP: Comptes Vigie already in Gatus'
+sudo grep -q 'name: vigie_providers_health' /opt/surveillance/vmalert/alerts.yml && echo 'STOP: group already in vmalert'
 # Step 2 adds this drop-in and the rollback removes it: it must not be there already, nor another purge setting.
 sudo test -e /etc/systemd/system/tirer-sauvegarde-vigie.service.d/purge-dry-run.conf && echo 'STOP: drop-in already there'
 systemctl show tirer-sauvegarde-vigie.service -p Environment | grep -q VIGIE_DRIVE_PURGE && echo 'STOP: purge set in the unit'
@@ -90,7 +98,7 @@ sudo cat /opt/surveillance/vmalert/alerts.yml > alerts.new.yml
 { echo; sed -n '/^  - name: vigie_providers_health$/,$p' surveillance/vmalert/alerts.yml; } >> alerts.new.yml
 diff -u /opt/surveillance/config/config.yaml config.new.yaml   # the Comptes Vigie block, nothing else
 diff -u /opt/surveillance/vmalert/alerts.yml alerts.new.yml    # the vigie_providers_health group, nothing else
-sudo docker run --rm -v /tmp/oracle-deploy/alerts.new.yml:/rules.yml:ro \
+sudo docker run --rm --pull never -v /tmp/oracle-deploy/alerts.new.yml:/rules.yml:ro \
   docker.io/victoriametrics/vmalert:v1.110.0 -dryRun -rule=/rules.yml
 ```
 
@@ -110,10 +118,10 @@ curl -s http://127.0.0.1:8428/api/v1/query --data-urlencode 'query=ALERTS{alerts
 **5. Simulated failure, with nothing written off-site.** Both copies stop before any upload or purge:
 
 ```sh
-sudo systemd-run --unit=test-backup-failure --wait --pipe -p User=sauvegardes \
+sudo systemd-run --unit=test-backup-failure --collect --wait --pipe -p User=sauvegardes \
   -p EnvironmentFile=/etc/surveillance/secrets.env \
   -E OCI_UPLOAD_BIN=/bin/false -E VIGIE_DRIVE_REMOTE=absent:x /usr/local/bin/tirer-sauvegarde-vigie
-sudo systemd-run --unit=test-accounts-failure --wait --pipe \
+sudo systemd-run --unit=test-accounts-failure --collect --wait --pipe \
   -p EnvironmentFile=/etc/surveillance/secrets.env \
   -E COMPTES_DRIVE_REMOTE=absent:x /usr/local/bin/copier-comptes-drive
 ```
