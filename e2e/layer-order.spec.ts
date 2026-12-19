@@ -77,13 +77,16 @@ async function openFrance(page: Page) {
 }
 
 test('warnings under the rain radar, the radar under the names of the base map', async ({ page }) => {
+	test.slow();
 	await openFrance(page);
 	await expectOrder(page, 1);
 
-	// Play loads every observed + PIAF frame: the images added later go over the warnings too.
+	// Play loads every observed + PIAF frame in a sliding window: the images added later go over the warnings too.
 	await page.getByTestId('radar-card').getByRole('button', { name: 'Lecture' }).click();
 	await expect
-		.poll(async () => (await layers(page)).ids.filter((id) => id.startsWith('radar-')).length)
+		.poll(async () => (await layers(page)).ids.filter((id) => id.startsWith('radar-')).length, {
+			timeout: 25_000
+		})
 		.toBe(20);
 	await expectOrder(page, 20);
 });
