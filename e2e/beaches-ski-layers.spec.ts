@@ -92,12 +92,14 @@ async function clickRenderedFeature(
 				[6, -6]
 			];
 			for (const [dx, dy] of offsets) {
-				const lx = base.x + dx;
-				const ly = base.y + dy;
+				// The mouse clicks whole pixels of the page: the point tested is the one clicked, not a fraction of a pixel away from
+				// it (the edge of a pin's box can fall between the two).
+				const cx = Math.round(rect.left + base.x + dx);
+				const cy = Math.round(rect.top + base.y + dy);
+				const lx = cx - rect.left;
+				const ly = cy - rect.top;
 				const hits = m.queryRenderedFeatures([lx, ly], { layers: [layerName] });
 				if (!hits.some((h) => h.properties?.id === targetId)) continue;
-				const cx = rect.left + lx;
-				const cy = rect.top + ly;
 				const topEl = document.elementFromPoint(cx, cy);
 				if (topEl === canvas) return { cx, cy };
 			}

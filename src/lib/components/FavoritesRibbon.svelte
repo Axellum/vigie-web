@@ -27,17 +27,11 @@
 	let places = $state<FollowedPlace[] | null>(null);
 	let now = $state<Record<string, FavoriteNow>>({});
 	let locating = $state(false);
-	// The place in the address of the page, to mark its chip; read again when the address changes.
-	let shown = $state<{ lat: number; lon: number } | null>(null);
-
 	const path = $derived(page.url.pathname);
+	// The place in the address of the page, to mark its chip (the router keeps page.url in step with the address).
+	const shown = $derived(parsePlace(page.url.hash));
 	const href = (p: FollowedPlace) => placeTarget(path, placeHash(p, p.radiusKm, p.profile));
 	const label = (p: FollowedPlace) => p.name ?? `${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}`;
-
-	function readShown() {
-		const at = parsePlace(location.hash);
-		shown = at ? { lat: at.lat, lon: at.lon } : null;
-	}
 
 	function save() {
 		try {
@@ -75,10 +69,7 @@
 	onMount(() => {
 		const list = readFollowed();
 		places = list;
-		readShown();
-		addEventListener('hashchange', readShown);
 		if (list.length) void readNow(list);
-		return () => removeEventListener('hashchange', readShown);
 	});
 
 	// "Here": the browser's position, rounded as the place's page rounds it, on the page that reads a place, else the place's

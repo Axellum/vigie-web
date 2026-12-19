@@ -225,7 +225,7 @@ test('every view of the dock is in sight, on a phone too, down to 320 px', async
 			for (const path of ['/sources', '/?']) {
 				await page.goto(`${path}${path.includes('?') ? '' : '?'}lang=${lang}`);
 				const dock = page.getByRole('navigation', { name: 'Vigie' });
-				const items = dock.locator('a, summary');
+				const items = dock.locator(':scope > a, :scope > details > summary');
 				await expect(items).toHaveCount(4);
 				for (const item of await items.all()) {
 					await expect(item).toBeVisible();
