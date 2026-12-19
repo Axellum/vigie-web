@@ -726,6 +726,10 @@
 	const radarTilesOf = new Map<string, string>();
 	// Radar layers whose in-view tiles are loaded for their mounted tile URL and viewport.
 	const radarLoaded = new Set<string>();
+	// From the end of a move to the first frame MapLibre draws after it: that frame asks for the tiles of the new view, and until
+	// then a radar source still says it is loaded, with the tiles of the view left (an image said ready 35 ms after a jump, 19/12/2026).
+	let radarViewPending = false;
+	let radarMoves = 0;
 	// Sliding window of unloaded frames ahead in playback order: MapLibre's image queue is FIFO, so the next frame's
 	// tiles still go first while fast/cached views advance through 4 frames per render cycle without stalling.
 	const RADAR_WINDOW_UNLOADED = 4;
@@ -969,7 +973,7 @@
 	}
 
 	function checkRadarSources(onlyId?: string) {
-		if (!map || !overlayAdded || !radar) return;
+		if (!map || !overlayAdded || !radar || radarViewPending) return;
 		let advanced = false;
 		const ids = onlyId ? (radarIds.has(onlyId) ? [onlyId] : []) : [...radarIds];
 		for (const id of ids) {
@@ -2061,10 +2065,17 @@
 					if (radar) syncRadar(true);
 				});
 				map.on('moveend', () => {
-					// The card forgets which images were ready when the map stops (RadarLayer.move): tell it again those that
-					// loaded during the move, once it has (its effect runs before this timer).
+					// The card forgets which images were ready when the map stops (RadarLayer.move): tell it again those that are
+					// loaded in the new view, once MapLibre has drawn its first frame (its effect has run by then). A later move
+					// waits for its own frame.
 					radarLoaded.clear();
-					setTimeout(() => checkRadarSources(), 0);
+					radarViewPending = true;
+					const move = ++radarMoves;
+					map?.once('render', () => {
+						if (move !== radarMoves) return;
+						radarViewPending = false;
+						checkRadarSources();
+					});
 				});
 				map.on('sourcedata', (e) => {
 					if (e.sourceDataType !== 'metadata' && e.sourceId?.startsWith('radar-')) {

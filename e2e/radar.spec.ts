@@ -187,6 +187,7 @@ interface RadarMap {
 	getCenter(): { lng: number; lat: number };
 	jumpTo(o: object): void;
 	getStyle(): { layers: { id: string }[] };
+	isSourceLoaded(id: string): boolean;
 }
 
 test('a move during Play asks the new tiles of the image shown and the next one first, then the animation goes on', async ({
@@ -223,6 +224,67 @@ test('a move during Play asks the new tiles of the image shown and the next one 
 	const slider = card(page).getByRole('slider');
 	const at = await slider.inputValue();
 	await expect.poll(() => slider.inputValue(), { timeout: 10_000 }).not.toBe(at);
+});
+
+test.describe('radar tiles held by the page', () => {
+	// The page holds the tiles itself (`page.route`): the service worker would ask them out of its reach.
+	test.use({ serviceWorkers: 'block' });
+
+	test('after a move during Play, the next image waits for the tiles of the new view, not those of the view left', async ({
+		page
+	}) => {
+		test.slow();
+		let hold = false;
+		await page.route(/\/data\/radar\/.+\.png/, (route) => (hold ? undefined : route.continue()));
+		await open(page);
+		await view(page, 'France');
+		await expect(card(page)).toBeVisible({ timeout: 15_000 });
+		await card(page).getByRole('button', { name: 'Lecture' }).click();
+		// Every image is mounted and loaded in this view, the one shown and the next among them.
+		await expect
+			.poll(
+				() =>
+					page.evaluate(() => {
+						const map = (window as unknown as { vigieMap: RadarMap }).vigieMap;
+						const slider = document.querySelector<HTMLInputElement>(
+							'[data-testid="radar-card"] input[type="range"]'
+						)!;
+						const ids = map
+							.getStyle()
+							.layers.filter((l) => /^radar-\d+$/.test(l.id))
+							.map((l) => l.id);
+						return ids.length === Number(slider.max) + 1 && ids.every((id) => map.isSourceLoaded(id));
+					}),
+				{ timeout: 40_000 }
+			)
+			.toBe(true);
+
+		// From now on no radar tile comes, and MapLibre draws the first frame of the new view late, as on a busy page: until that
+		// frame it has not asked the tiles of the new view, and its images still say they are loaded, with the tiles of the view left.
+		hold = true;
+		const seen = await page.evaluate(async () => {
+			const map = (window as unknown as { vigieMap: RadarMap }).vigieMap;
+			const slider = document.querySelector<HTMLInputElement>(
+				'[data-testid="radar-card"] input[type="range"]'
+			)!;
+			const frame = window.requestAnimationFrame;
+			window.requestAnimationFrame = (draw) => frame.call(window, (at) => setTimeout(() => draw(at), 150));
+			const start = performance.now();
+			const values: [number, string][] = [[0, slider.value]];
+			const { lng, lat } = map.getCenter();
+			map.jumpTo({ center: [lng + 3, lat], zoom: 8 });
+			setTimeout(() => (window.requestAnimationFrame = frame), 150);
+			while (performance.now() - start < 1700) {
+				await new Promise((resolve) => setTimeout(resolve, 50));
+				values.push([performance.now() - start, slider.value]);
+			}
+			return values;
+		});
+		// Without its tiles, the next image may only come with the guard (LOAD_GUARD_MS, 1.8 s after the move).
+		const before = seen.filter(([ms]) => ms < 1750).map(([, value]) => value);
+		expect(new Set(before).size).toBe(1);
+		await page.unrouteAll({ behavior: 'ignoreErrors' });
+	});
 });
 
 test('the card folds into a button, and the page asks the list of images once', async ({ page }) => {
