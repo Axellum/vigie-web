@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+# Sous systemd, les variables viennent d'EnvironmentFile (le fichier n'est lisible que par root) — 23/11/2026
+[ -r /etc/surveillance/secrets.env ] && source /etc/surveillance/secrets.env
+if [ -z "${OCI_ARCHIVE_PAR_URL:-}" ]; then
+    echo "OCI_ARCHIVE_PAR_URL manquant" >&2
+    exit 1
+fi
+fichier="${1:-}"
+cible="${2:-vigie-db/$(basename "$fichier")}"
+if [ ! -f "$fichier" ]; then
+    echo "Fichier introuvable: $fichier" >&2
+    exit 1
+fi
+code=$(curl -sS -o /dev/null -w "%{http_code}" -m 120 -X PUT --upload-file "$fichier" "${OCI_ARCHIVE_PAR_URL}${cible}")
+if [ "$code" != "200" ]; then
+    echo "Echec upload OCI HTTP $code" >&2
+    exit 1
+fi
+echo "OK OCI ($code) -> $cible ($(du -h "$fichier" | cut -f1))"

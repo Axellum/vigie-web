@@ -1,0 +1,145 @@
+groups:
+  - name: vigie_capacity_and_quotas
+    interval: 30s
+    rules:
+      - alert: VigieApiQuotaHigh
+        expr: vigie_api_provider_quota_ratio > 0.75
+        for: 5m
+        labels:
+          severity: warning
+          service: vigie-api
+        annotations:
+          summary: 'vigie-api provider quota > 75% ({{ $labels.provider }}/{{ $labels.quota_group }})'
+          description: 'Provider {{ $labels.provider }} ({{ $labels.quota_group }}) is at {{ $value | humanizePercentage }} of its sliding-window quota.'
+
+      - alert: MeteoFranceQuotaHigh
+        expr: meteo_api_mf_quota_ratio > 0.75
+        for: 5m
+        labels:
+          severity: warning
+          service: meteo-france-api
+        annotations:
+          summary: 'Meteo-France shared quota > 75%'
+          description: 'Meteo-France API shared 60s request quota is at {{ $value | humanizePercentage }}.'
+
+      - alert: VigieWebBudgetHigh
+        expr: vigie_web_budget_fill_percent > 75
+        for: 5m
+        labels:
+          severity: warning
+          service: vigie-web
+        annotations:
+          summary: 'vigie-web 24h budget > 75% ({{ $labels.budget }})'
+          description: 'Daily budget {{ $labels.budget }} is {{ printf "%.1f" $value }}% full.'
+
+      - alert: BrevoMailBudgetHigh
+        expr: vigie_web_mail_budget_fill_percent > 75
+        for: 5m
+        labels:
+          severity: warning
+          service: vigie-web
+        annotations:
+          summary: 'Brevo daily mail budget > 75%'
+          description: 'Brevo 24h email budget is {{ printf "%.1f" $value }}% full.'
+
+      - alert: OpenMeteoPublicFallbackActive
+        # 14/12/2026 : au moins 3 bascules dans l'heure (avant : une seule). Mesure du 07 au 14/12 : 34 156 appels à l'Open-Meteo local, 2 en retard,
+        # 1 bascule : une bascule isolée n'est pas une panne. L'alerte critique (plus de 20 par heure) est inchangée.
+        expr: increase(vigie_api_open_meteo_public_fallbacks_total[1h]) > 2
+        labels:
+          severity: warning
+          service: vigie-api
+        annotations:
+          summary: 'Open-Meteo public fallback triggered ({{ $labels.provider }}/{{ $labels.reason }})'
+          description: 'vigie-api fell back to public Open-Meteo {{ printf "%.0f" $value }} time(s) in the last hour.'
+
+      - alert: OpenMeteoPublicFallbackCritical
+        expr: sum by (provider) (increase(vigie_api_open_meteo_public_fallbacks_total[1h])) > 20
+        labels:
+          severity: critical
+          service: vigie-api
+        annotations:
+          summary: 'Open-Meteo public fallback > 20/h ({{ $labels.provider }})'
+          description: 'vigie-api triggered {{ printf "%.0f" $value }} public Open-Meteo fallbacks in 1h for {{ $labels.provider }}.'
+
+      - alert: AlertLoopSlow
+        expr: (vigie_web_alert_loop_last_duration_seconds / (vigie_web_alert_loop_interval_seconds > 0)) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          service: vigie-web
+        annotations:
+          summary: 'vigie-web alert loop > 50% of interval ({{ $labels.loop }})'
+          description: 'Alert loop {{ $labels.loop }} took {{ $value | humanizePercentage }} of its configured interval.'
+
+      - alert: AlertLoopSlow
+        expr: (vigie_api_scheduler_job_last_duration_seconds / (vigie_api_scheduler_job_interval_seconds > 0)) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          service: vigie-api
+        annotations:
+          summary: 'vigie-api scheduler job > 50% of interval ({{ $labels.job }})'
+          description: 'Scheduler job {{ $labels.job }} took {{ $value | humanizePercentage }} of its configured interval.'
+
+      - alert: EventLoopLagHigh
+        expr: vigie_api_asyncio_event_loop_lag_seconds > 0.2
+        for: 2m
+        labels:
+          severity: warning
+          service: vigie-api
+        annotations:
+          summary: 'vigie-api asyncio event loop lag > 200ms'
+          description: 'Event loop scheduling lag is {{ printf "%.3f" $value }}s.'
+
+      - alert: RateLimit429Spike
+        expr: (sum(rate(caddy_http_request_duration_seconds_count{code="429"}[5m])) * 60 > 30) or (sum(rate(vigie_web_rate_limit_429_total[5m])) * 60 > 30)
+        for: 2m
+        labels:
+          severity: warning
+          service: vigie-edge
+        annotations:
+          summary: 'HTTP 429 rate-limit spike (> 30/min)'
+          description: 'Rate-limited 429 responses reached {{ printf "%.1f" $value }}/min over 5m.'
+
+  - name: oracle_host_and_containers
+    interval: 30s
+    rules:
+      - alert: HostPsiIoHigh
+        expr: rate(node_pressure_io_waiting_seconds_total[10m]) > 0.40
+        for: 2m
+        labels:
+          severity: warning
+          service: oracle-host
+        annotations:
+          summary: 'Host I/O PSI > 40% over 10m'
+          description: 'Linux I/O pressure stall time (some) is {{ $value | humanizePercentage }}.'
+
+      - alert: HostSwapHigh
+        expr: (1 - node_memory_SwapFree_bytes / (node_memory_SwapTotal_bytes > 0)) > 0.50
+        for: 5m
+        labels:
+          severity: warning
+          service: oracle-host
+        annotations:
+          summary: 'Host swap usage > 50%'
+          description: 'Host swap utilization is {{ $value | humanizePercentage }}.'
+
+      - alert: RootDiskHigh
+        expr: (1 - node_filesystem_avail_bytes{mountpoint="/"} / (node_filesystem_size_bytes{mountpoint="/"} > 0)) > 0.80
+        for: 5m
+        labels:
+          severity: warning
+          service: oracle-host
+        annotations:
+          summary: 'Root filesystem / > 80% used'
+          description: 'Filesystem / usage is {{ $value | humanizePercentage }}.'
+
+      - alert: ContainerOomKill
+        expr: increase(vigie_container_memory_oom_kill_total[10m]) > 0
+        labels:
+          severity: critical
+          service: oracle-containers
+        annotations:
+          summary: 'Container OOM kill detected ({{ $labels.runtime }}/{{ $labels.name }})'
+          description: 'Cgroup v2 reported {{ printf "%.0f" $value }} OOM kill(s) in the last 10m for {{ $labels.name }}.'

@@ -1,0 +1,169 @@
+# Surveillance hors de la maison (serveur Oracle, conteneur gatus), mise en place le 15/11/2026.
+# Page : http://192.168.27.65:3001 (par le tunnel WireGuard seulement ; DOCKER-USER bloque l'interface publique).
+# Alertes : ntfy.sh, canal ${NTFY_TOPIC} (secret, /etc/surveillance/secrets.env = NTFY_TOPIC de moteur_agents/.env).
+# Une sonde tombe 3 fois de suite (environ 6 min) -> alerte ; revenue 2 fois -> message « résolu ».
+# Modifier : éditer ce fichier puis `sudo docker restart gatus` (dans /opt/surveillance).
+
+storage:
+  type: sqlite
+  path: /data/gatus.db
+
+ui:
+  title: Surveillance · Aux fils des idées
+  header: Surveillance
+
+alerting:
+  ntfy:
+    topic: '${NTFY_TOPIC}'
+    priority: 4
+    click: 'http://192.168.27.65:3001'
+    default-alert:
+      failure-threshold: 3
+      success-threshold: 2
+      send-on-resolved: true
+
+endpoints:
+  # Sites publics, vus d'Internet
+  - name: API
+    group: Vigie public
+    url: 'https://vigie.auxfilsdesidees.fr/v1/health'
+    interval: 2m
+    conditions:
+      - '[STATUS] == 200'
+      - '[BODY].status == ok'
+      - '[CERTIFICATE_EXPIRATION] > 240h'
+    alerts:
+      - type: ntfy
+        description: "L'API Vigie ne répond plus normalement"
+
+  # Sources de France en panne (01/12/2026, décision 1 d'etat_vigie.md) : un circuit ouvert sur une source française
+  # (Météo-France, PIAF, AROME-PI…) 3 lectures de suite, soit environ 15 min.
+  - name: API · sources de France
+    group: Vigie public
+    url: 'https://vigie.auxfilsdesidees.fr/v1/health'
+    interval: 5m
+    conditions:
+      - '[STATUS] == 200'
+      - 'len([BODY].providers_summary.france_circuits_open) == 0'
+    alerts:
+      - type: ntfy
+        failure-threshold: 3
+        description: 'Une source française de Vigie est en panne (circuit ouvert) depuis environ 15 min'
+
+  - name: Site
+    group: Vigie public
+    url: 'https://vigie.auxfilsdesidees.fr/'
+    interval: 5m
+    conditions:
+      - '[STATUS] == 200'
+    alerts:
+      - type: ntfy
+        description: 'Le site Vigie ne répond plus'
+
+  - name: auxfilsdesidees.fr
+    group: Vigie public
+    url: 'https://auxfilsdesidees.fr/'
+    interval: 5m
+    conditions:
+      - '[STATUS] == 200'
+      - '[CERTIFICATE_EXPIRATION] > 240h'
+    alerts:
+      - type: ntfy
+        description: 'La page auxfilsdesidees.fr ne répond plus'
+
+  # La maison, par le tunnel WireGuard (tout tombe ensemble = box ou Internet de la maison coupés)
+  - name: Freebox
+    group: Maison
+    url: 'http://192.168.0.254/'
+    interval: 2m
+    conditions:
+      - '[STATUS] == 200'
+    alerts:
+      - type: ntfy
+        description: 'La box ne répond plus par le tunnel (Internet de la maison coupé ?)'
+
+  - name: Home Assistant
+    group: Maison
+    url: 'https://192.168.0.16:8123/manifest.json'
+    interval: 2m
+    client:
+      insecure: true # le certificat de HA ne couvre pas l'adresse IP ; on teste seulement qu'il répond
+    conditions:
+      - '[STATUS] == 200'
+    alerts:
+      - type: ntfy
+        description: 'Home Assistant ne répond plus'
+
+  - name: Moteur IA (Deck)
+    group: Maison
+    url: 'http://192.168.0.43:8000/healthz'
+    interval: 2m
+    conditions:
+      - '[STATUS] == 200'
+      - '[BODY].ok == true'
+    alerts:
+      - type: ntfy
+        description: 'Le moteur IA du Deck ne répond plus'
+
+  # Vigie arrêté sur le Deck le 18/11/2026 (HA lit le VPS) : sonde coupée, la réactiver si on le relance.
+  - name: Vigie (Deck)
+    enabled: false
+    group: Maison
+    url: 'http://192.168.0.43:8080/v1/health'
+    interval: 5m
+    conditions:
+      - '[STATUS] == 200'
+      - '[BODY].status == ok'
+    alerts:
+      - type: ntfy
+        description: "L'instance Vigie du Deck ne répond plus"
+
+  # Oracle lui-même (22/11/2026) : Open-Meteo pour le monde, lu par l'API Vigie du VPS (ADR 0039 de vigie-api).
+  # Une valeur nulle = données absentes (synchro en panne ou volume démonté) ; Vigie passe alors sur l'API publique.
+  - name: Open-Meteo monde
+    group: Oracle
+    url: 'http://10.0.0.54:8081/v1/forecast?latitude=-33.87&longitude=151.21&current=apparent_temperature&daily=precipitation_probability_max&forecast_days=3'
+    interval: 5m
+    conditions:
+      - '[STATUS] == 200'
+      # Pas de comparaison numérique : Gatus compte « null > -90 » comme vrai (essayé le 22/11/2026). Une valeur absente
+      # laisse le chemin tel quel, d'où des champs sans chiffre dans leur nom et le motif « contient un chiffre ».
+      - '[BODY].current.apparent_temperature == pat(*[0-9]*)'
+      - '[BODY].daily.precipitation_probability_max == pat(*[0-9]*)'
+      - '[RESPONSE_TIME] < 5000'
+    alerts:
+      - type: ntfy
+        description: "Open-Meteo monde (Oracle) ne répond plus ou n'a plus de données : Vigie utilise l'API publique"
+
+  - name: Open-Meteo monde · air
+    group: Oracle
+    url: 'http://10.0.0.54:8081/v1/air-quality?latitude=28.61&longitude=77.21&current=us_aqi'
+    interval: 15m
+    conditions:
+      - '[STATUS] == 200'
+      - '[BODY].current.us_aqi == pat(*[0-9]*)'
+    alerts:
+      - type: ntfy
+        description: "Qualité de l'air d'Open-Meteo monde (Oracle) vide : synchro de CAMS en panne ?"
+
+external-endpoints:
+  # Poussée par /usr/local/bin/surveiller-disques toutes les 15 min (minuterie surveiller-disques.timer)
+  - name: Disques
+    group: Oracle
+    token: '${ORACLE_GATUS_PUSH_TOKEN}'
+    heartbeat:
+      interval: 1h
+    alerts:
+      - type: ntfy
+        failure-threshold: 2
+        description: "Un disque d'Oracle dépasse son seuil (/ 90 %, monde 95 %) 2 mesures de suite (30 min) ou le volume Open-Meteo monde est démonté"
+  # Poussée par /usr/local/bin/tirer-sauvegarde-vigie chaque nuit vers 06 h 15
+  - name: Vigie API
+    group: Sauvegardes
+    token: '${ORACLE_GATUS_PUSH_TOKEN}'
+    heartbeat:
+      interval: 26h
+    alerts:
+      - type: ntfy
+        failure-threshold: 1
+        description: "La copie de nuit de Vigie vers Oracle n'est pas passée"

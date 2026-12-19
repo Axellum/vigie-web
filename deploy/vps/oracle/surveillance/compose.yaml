@@ -1,0 +1,122 @@
+# Surveillance hors de la maison (15/11/2026). Lancer : cd /opt/surveillance && sudo docker compose up -d
+# Port publié sur toutes les interfaces exprès : lier à l'IP WireGuard (wg0) échouerait si Docker démarre avant le tunnel ;
+# la chaîne DOCKER-USER bloque déjà l'interface publique enp0s6.
+services:
+  gatus:
+    image: ghcr.io/twin/gatus:v5.38.0
+    container_name: gatus
+    restart: unless-stopped
+    ports:
+      - '3001:8080'
+    env_file: /etc/surveillance/secrets.env
+    volumes:
+      - ./config:/config:ro
+      - ./data:/data
+
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.9.0
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    mem_limit: 64m
+    command:
+      - --web.listen-address=127.0.0.1:9100
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/host/root
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro,rslave
+
+  victoria-metrics:
+    image: docker.io/victoriametrics/victoria-metrics:v1.110.0
+    container_name: victoria-metrics
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - '8428:8428'
+    command:
+      - -retentionPeriod=90d
+      - -storageDataPath=/victoria-metrics-data
+      - -httpListenAddr=:8428
+    volumes:
+      - ./vm-data:/victoria-metrics-data
+
+  vmagent:
+    image: docker.io/victoriametrics/vmagent:v1.110.0
+    container_name: vmagent
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 128m
+    depends_on:
+      - victoria-metrics
+    command:
+      - -httpListenAddr=127.0.0.1:8429
+      - -promscrape.config=/etc/vmagent/scrape.yml
+      - -remoteWrite.url=http://127.0.0.1:8428/api/v1/write
+      - -remoteWrite.tmpDataPath=/tmp/vmagent-remotewrite-data
+    volumes:
+      - ./vmagent/scrape.yml:/etc/vmagent/scrape.yml:ro
+      - vmagent-data:/tmp/vmagent-remotewrite-data
+
+  ntfy-relay:
+    image: python:3.12-alpine
+    container_name: ntfy-relay
+    restart: unless-stopped
+    mem_limit: 64m
+    env_file: /etc/surveillance/secrets.env
+    environment:
+      - NTFY_RELAY_HOST=0.0.0.0
+      - NTFY_RELAY_PORT=9095
+    command: ['python3', '-u', '/app/relay.py']
+    volumes:
+      - ./ntfy-relay/relay.py:/app/relay.py:ro
+
+  vmalert:
+    image: docker.io/victoriametrics/vmalert:v1.110.0
+    container_name: vmalert
+    restart: unless-stopped
+    mem_limit: 128m
+    depends_on:
+      - victoria-metrics
+      - ntfy-relay
+    command:
+      - -datasource.url=http://victoria-metrics:8428
+      - -notifier.url=http://ntfy-relay:9095
+      - -rule=/etc/vmalert/alerts.yml
+      - -evaluationInterval=30s
+      - -httpListenAddr=:8880
+      - -remoteWrite.url=http://victoria-metrics:8428
+      - -remoteRead.url=http://victoria-metrics:8428
+    volumes:
+      - ./vmalert/alerts.yml:/etc/vmalert/alerts.yml:ro
+
+  grafana:
+    image: docker.io/grafana/grafana-oss:11.5.2
+    container_name: grafana
+    restart: unless-stopped
+    mem_limit: 384m
+    depends_on:
+      - victoria-metrics
+    ports:
+      - '3002:3000'
+    env_file: /etc/surveillance/secrets.env
+    environment:
+      - GF_SERVER_HTTP_PORT=3000
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - GF_SECURITY_DISABLE_GRAVATAR=true
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  vmagent-data:
+  grafana-data:
