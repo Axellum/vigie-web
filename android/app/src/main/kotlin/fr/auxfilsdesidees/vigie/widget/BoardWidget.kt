@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.widget
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.Place
@@ -61,7 +62,7 @@ object BoardWidget {
     val rain =
       when {
         tile == null -> null
-        base.age != null -> Rain("Pluie de l’heure non lue", "", emptyList(), emptyList())
+        base.age != null -> Rain(Lang.pick("Pluie de l’heure non lue", "Next-hour rain unread"), "", emptyList(), emptyList())
         else -> Rain(tile.head, tile.sub, tile.bars, tile.marks)
       }
     val (head, sub) = if (rain == null) base.rain.title to "" else say(rain.head, rain.sub)
@@ -73,14 +74,22 @@ object BoardWidget {
    * sentence, short enough for a small widget (« Pas de pluie avant demain vers 9 h » rather than « Pas de pluie dans
    * l’heure » and a « Prochaine pluie… » cut in the middle), as the site's small widget says it.
    */
-  fun say(head: String, sub: String): Pair<String, String> {
-    if (head != "Pas de pluie dans l’heure") return head to sub
-    return when {
-      sub.startsWith("Prochaine pluie ") -> "Pas de pluie" to "avant ${sub.removePrefix("Prochaine pluie ")}"
-      sub.startsWith("Sec jusqu’à ") -> "Pas de pluie" to "jusqu’à ${sub.removePrefix("Sec jusqu’à ")}"
+  fun say(head: String, sub: String): Pair<String, String> =
+    when (head) {
+      "Pas de pluie dans l’heure" ->
+        when {
+          sub.startsWith("Prochaine pluie ") -> "Pas de pluie" to "avant ${sub.removePrefix("Prochaine pluie ")}"
+          sub.startsWith("Sec jusqu’à ") -> "Pas de pluie" to "jusqu’à ${sub.removePrefix("Sec jusqu’à ")}"
+          else -> head to sub
+        }
+      "No rain in the next hour" ->
+        when {
+          sub.startsWith("Next rain ") -> "No rain" to "before ${sub.removePrefix("Next rain ")}"
+          sub.startsWith("Dry until ") -> "No rain" to "until ${sub.removePrefix("Dry until ")}"
+          else -> head to sub
+        }
       else -> head to sub
     }
-  }
 
   // ---------------------------------------------------------------------------------------------- what a widget draws
 
@@ -287,7 +296,8 @@ object BoardWidget {
         humidityPct = 82.0,
         pressureHpa = 1016.0,
       )
-    return view("Mon lieu", Snapshot(Place("Mon lieu", 0.0, 0.0), p, emptyList(), false, vigilances = Vigilances(true, false, emptyList(), null)), now)
+    val name = Lang.pick("Mon lieu", "My place")
+    return view(name, Snapshot(Place(name, 0.0, 0.0), p, emptyList(), false, vigilances = Vigilances(true, false, emptyList(), null)), now)
   }
 
   /** « 2026-11-27 » of a day counted from 1970-01-01, without java.time (the app runs from Android 7). */

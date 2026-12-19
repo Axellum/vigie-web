@@ -16,6 +16,7 @@ import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.currentState
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import fr.auxfilsdesidees.vigie.Lang
 
 /**
  * « Vigie · la frise »: the site's small widget (piste F of 2026-11-27, [BoardArt.frise]) at every size: the weather now,
@@ -50,6 +51,7 @@ class FriseWidget : GlanceAppWidget() {
   override val previewSizeMode: PreviewSizeMode = SizeMode.Responsive(setOf(DpSize(300.dp, 200.dp)))
 
   override suspend fun providePreview(context: Context, widgetCategory: Int) {
+    Lang.sync(context)
     val now = System.currentTimeMillis() / 1000
     val view = BoardWidget.sample(now, phoneOffsetS())
     val pictures = WidgetPictures()

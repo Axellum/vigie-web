@@ -23,6 +23,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.Hello
 import fr.auxfilsdesidees.vigie.data.MapWarm
@@ -82,6 +83,7 @@ object WidgetRefresh {
    * read, read or not, five widgets for one (Pixel 6 Pro, 2026-12-15).
    */
   suspend fun placed(context: Context, appWidgetId: Int) {
+    Lang.sync(context)
     val id = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
     widgetOf(context, appWidgetId).update(context, id)
     schedule(context)
@@ -224,6 +226,7 @@ object WidgetRefresh {
 
   /** Draw again the widgets that show one of the [places] (their keys), or every widget when null. */
   private suspend fun drawAll(context: Context, places: Set<String>?) {
+    Lang.sync(context)
     try {
       publishPreview(context)
     } catch (err: CancellationException) {
@@ -263,6 +266,7 @@ object WidgetRefresh {
    * the copies the first one read fresh, and its drawing joins the first one's.
    */
   internal suspend fun refresh(context: Context) {
+    Lang.sync(context)
     val keys =
       reading.withLock {
         AppData.adoptHere(context)
