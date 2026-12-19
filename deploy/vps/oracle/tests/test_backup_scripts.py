@@ -160,6 +160,10 @@ case "$cmd" in
       exit 0
     fi
     echo "gdrive:"
+    # Emit many additional remotes so grep -q under pipefail would trigger SIGPIPE.
+    for i in $(seq 1 2000); do
+      echo "other_remote_${{i}}:"
+    done
     ;;
   mkdir)
     [ "${{MOCK_RCLONE_MKDIR_FAIL:-0}}" != "1" ]

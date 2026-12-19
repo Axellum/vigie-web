@@ -170,15 +170,16 @@ groups:
           description: 'Provider {{ $labels.provider }} circuit state remained non-closed (value={{ $value }}) for 30m.'
 
       # Providers whose global circuit_state stays CLOSED on failure (NO_BREAKER or per-key circuit).
+      # _upstream() records 1 error per failed _collect(), while _spend() records 2-6 calls per attempt.
       - alert: VigieNoBreakerProviderFailing
-        expr: (sum by (provider) (increase(vigie_api_provider_errors_total{provider=~"nasa_firms|wmo_swic"}[30m])) / (sum by (provider) (increase(vigie_api_provider_calls_total{provider=~"nasa_firms|wmo_swic"}[30m])) >= 3)) > 0.8
+        expr: ((sum by (provider) (increase(vigie_api_provider_errors_total{provider="nasa_firms"}[30m])) >= 2) and ((sum by (provider) (increase(vigie_api_provider_errors_total{provider="nasa_firms"}[30m])) / (sum by (provider) (increase(vigie_api_provider_calls_total{provider="nasa_firms"}[30m])) >= 2)) > 0.15)) or ((sum by (provider) (increase(vigie_api_provider_errors_total{provider="wmo_swic"}[30m])) / (sum by (provider) (increase(vigie_api_provider_calls_total{provider="wmo_swic"}[30m])) >= 3)) > 0.35)
         for: 15m
         labels:
           severity: warning
           service: vigie-api
         annotations:
           summary: 'High upstream error rate on {{ $labels.provider }}'
-          description: 'Provider {{ $labels.provider }} failed {{ $value | humanizePercentage }} of upstream calls over 30m.'
+          description: 'Provider {{ $labels.provider }} is failing upstream calls over 30m.'
 
       # CallBudget refusals do not trip the circuit breaker and leave callers on stale cache.
       - alert: VigieProviderBudgetExhausted

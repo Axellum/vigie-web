@@ -65,7 +65,7 @@ fi
 # Off-site upload to Google Drive (rclone), then purge backups older than 30 days only if copy succeeded.
 if [ -n "$drive_remote" ]; then
 	drive_remote_name="${drive_remote%%:*}"
-	if ! command -v rclone >/dev/null 2>&1 || ! rclone listremotes 2>/dev/null | grep -q "^${drive_remote_name}:$"; then
+	if ! command -v rclone >/dev/null 2>&1 || ! rclone listremotes 2>/dev/null | grep -x "${drive_remote_name}:" >/dev/null; then
 		echo "Error: rclone remote '${drive_remote_name}:' is not configured" >&2
 		offsite_errors+=("echec-drive-config")
 	else
