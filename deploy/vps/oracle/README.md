@@ -26,6 +26,20 @@ The user-level units and scripts running under `vigie` on Oracle match the files
 - `deploy/vps/vigie-backup.service` -> `~/.config/systemd/user/vigie-backup.service`
 - `deploy/vps/vigie-backup.timer` -> `~/.config/systemd/user/vigie-backup.timer`
 
+## Weather archive, disk watch and alert relay
+
+| Repository path                                   | Path on Oracle                          | Purpose                                                                                                                                                                                                                 |
+| ------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bin/archiver-meteo-gdrive`                       | `/usr/local/bin/archiver-meteo-gdrive`  | Weather archive to OCI Object Storage (the name dates from before the move away from Google Drive): wave forecasts at buoys, several models at reference stations, radar tiles while an orange or red warning is active |
+| `systemd/archiver-meteo-gdrive.service`, `.timer` | `/etc/systemd/system/`                  | All of the above, daily at 07:30 UTC                                                                                                                                                                                    |
+| `systemd/archiver-meteo-radar.service`, `.timer`  | `/etc/systemd/system/`                  | Radar only, every 2 hours (at :05 UTC)                                                                                                                                                                                  |
+| `bin/surveiller-disques`                          | `/usr/local/bin/surveiller-disques`     | Disk space of `/` and of the Open-Meteo world volume, pushed to Gatus (`Oracle / Disques`)                                                                                                                              |
+| `systemd/surveiller-disques.service`, `.timer`    | `/etc/systemd/system/`                  | Every 15 minutes                                                                                                                                                                                                        |
+| `surveillance/ntfy-relay/relay.py`                | `/opt/surveillance/ntfy-relay/relay.py` | vmalert to ntfy: repeats a firing `warning` every 6 h and a `critical` every hour; a `warning` goes out at low priority from 23:00 to 07:00 (Paris time), a `critical` as urgent at any hour                            |
+| `surveillance/vmagent/scrape.yml`                 | `/opt/surveillance/vmagent/scrape.yml`  | Local scrape targets of `vmagent`                                                                                                                                                                                       |
+
+These files are byte for byte the live ones.
+
 ## Private addresses
 
 The live files hold addresses of private networks; the repository copies show placeholders instead: `<wireguard-ip>` (the host on its tunnel), `<home-router>`, `<home-assistant>`, `<deck>` (machines reached through the tunnel) and `<oracle-private-ip>` (the host on its cloud network). The firewall details are left out of the comments of `surveillance/compose.yaml`, and two comments no longer name the private machine a secret comes from (`surveillance/config/config.yaml`, `bin/copier-comptes-drive`). So `surveillance/config/config.yaml` and `surveillance/compose.yaml` are never copied whole onto the host: only the blocks a change adds are applied there.
