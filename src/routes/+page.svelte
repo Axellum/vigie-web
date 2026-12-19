@@ -43,6 +43,8 @@
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { Feature, FeatureCollection } from 'geojson';
 	import AlertRow from '#lib/components/AlertRow.svelte';
+	import HoldSheet from '#lib/components/HoldSheet.svelte';
+	import { placeFormat } from '#lib/placeFormat.js';
 	import LayerRow from '#lib/components/LayerRow.svelte';
 	import LazyNote from '#lib/components/LazyNote.svelte';
 	import { askEarly } from '#lib/earlyFetch.js';
@@ -110,7 +112,13 @@
 		parseFilter,
 		type EventFilter
 	} from '#lib/filters.js';
-	import { readFollowed, sameSpot, type AccountPlace, type FollowedPlace } from '#lib/followed.js';
+	import {
+		readFollowed,
+		sameSpot,
+		type AccountPlace,
+		type FollowedPlace,
+		type AccountKept
+	} from '#lib/followed.js';
 	import {
 		countriesNear,
 		countryAt,
@@ -228,6 +236,8 @@
 	);
 	// The places followed in this browser, and those of the account signed in: cards, shortcuts to "near me".
 	let places = $state<(FollowedPlace | AccountPlace)[]>([]);
+	/** The places of the account's "My page" (home and places kept there): pins on the map, read at about 1 km. */
+	let accountKept = $state<AccountKept[]>([]);
 	let signedIn = $state(false);
 
 	async function loadWorld() {
@@ -249,8 +259,13 @@
 		try {
 			const response = await fetch('/account/places.json');
 			if (!response.ok) return;
-			const body = (await response.json()) as { signedIn?: boolean; places: AccountPlace[] };
+			const body = (await response.json()) as {
+				signedIn?: boolean;
+				places: AccountPlace[];
+				kept?: AccountKept[];
+			};
 			signedIn = Boolean(body.signedIn);
+			accountKept = body.kept ?? [];
 			const account = body.places;
 			places = [...account, ...own.filter((p) => !account.some((a) => sameSpot(a, p)))];
 		} catch {
@@ -663,7 +678,9 @@
 		served: data.served,
 		uncovered: data.uncovered,
 		// The home panel draws short lines: what the weather already summarises is not asked again in full.
-		compact: true
+		compact: true,
+		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
+		fine: herePlace != null && [...places, ...accountKept].some((p) => sameSpot(p, herePlace!))
 	}));
 	// The bar of every forecast of the place: its code is asked with the place's weather.
 	$effect(() => {
@@ -682,6 +699,28 @@
 		}
 		return best?.name ?? null;
 	});
+	// A point held on the map (double click, right click, long press): a sheet to keep it with a name or open it. The places
+	// kept are drawn as pins, without figures.
+	let held = $state<{ at: Place; name: string } | null>(null);
+	function townNear(at: Place): string | null {
+		let best: { name: string; km: number } | null = null;
+		for (const t of towns.towns) {
+			const km = distanceKm(at, t);
+			if (km <= HERE_NAME_KM && (!best || km < best.km)) best = { name: t.name, km };
+		}
+		return best?.name ?? null;
+	}
+	function holdPoint(at: Place) {
+		const point = { lat: round3(at.lat), lon: round3(at.lon) };
+		const known = [...places, ...accountKept].find((p) => sameSpot(p, point));
+		held = { at: point, name: known?.name ?? townNear(point) ?? '' };
+	}
+	const placeFmt = $derived(placeFormat(lang));
+	const keptPins = $derived(
+		[...places, ...accountKept]
+			.filter((p, i, all) => all.findIndex((q) => sameSpot(q, p)) === i)
+			.map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p) }))
+	);
 	function setHere(at: Place, name: string | null, openDrawer = true) {
 		herePlace = { lat: round3(at.lat), lon: round3(at.lon) };
 		hereName = name;
@@ -2007,6 +2046,9 @@
 						: undefined}
 			globe
 			onselect={onMapSelect}
+			onhold={routeOn ? undefined : holdPoint}
+			kept={routeOn || travelOn ? null : keptPins}
+			onkeptpick={(p) => setHere(p, p.name)}
 			onmoving={(v, z) => rainField.moving(v, levelZoom(z, viewportWidth))}
 			onmove={(v, z) => {
 				view = v;
@@ -2015,6 +2057,22 @@
 				showSea();
 			}}
 		/>
+		{#if held}
+			{#key held}<HoldSheet
+					{lang}
+					at={held.at}
+					name={held.name}
+					account={signedIn}
+					inAccount={accountKept.some((k) => sameSpot(k, held!.at))}
+					radiusKm={HERE_KM}
+					onopen={(at, name) => {
+						held = null;
+						setHere(at, name);
+					}}
+					onkept={() => void loadPlaces()}
+					onclose={() => (held = null)}
+				/>{/key}
+		{/if}
 
 		{#if !shell.pureMap}
 			{#if RadarCard}

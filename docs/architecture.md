@@ -47,6 +47,16 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   (`src/lib/avalancheRegions.ts`, `src/lib/data/avalanche-regions.json` from `scripts/build-avalanche-regions.mjs`, loaded
   near the mountains only); and the drought read on the French part of a cell whose node is outside France, which the page
   shows for a place within 2 km of France, saying where it was read (`src/lib/drought.ts`).
+  A place the visitor keeps (followed in this browser, a place or the home of an account) is read instead at the node of
+  the API's grid of the rain of the next hour (0.01°, about 1 km, `cell=0.01`, `/data/point.json?fine=1`): only that node is
+  sent, kept 4 minutes on the server and one in the browser, and read again every 5 to 6 minutes while the page is open and
+  seen, so that its rain of the hour is the point's own, in PIAF's steps of 5 minutes. The API still gives the rest of its
+  forecast (temperature, wind, days) for the 0.05° cell, and the card says so, with the time of the reading. These readings
+  have a share of their own (`docs/configuration.md`, "Weather by place"); beyond it the place is read at its 5 km cell.
+  On the home map a point is kept or opened by holding it, as on the Vigie card of Home Assistant (ADR 0081 of vigie-api): a
+  double click, a right click or a finger kept still 550 ms (the map's zoom on a double click is then off) opens a sheet
+  (`src/lib/components/HoldSheet.svelte`) that keeps it with a name, in this browser or in the account (`/me/places?/add`), or
+  opens it. The kept places are drawn as pins with their name and no figure: a pin asks nothing until it is opened.
 - **Search by name** (`/data/places.json?q=`). The server keeps the GeoNames places of at least 500 people
   (237,435, with the other names of the cities of 100,000 or more, so that "Genève" or "Londres" are found, and the
   French name of the cities of 50,000 or more and of the regions, shown in French)
@@ -75,6 +85,11 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   apart), Play, a slider, the legend. The list of images is `/data/radar.json` (kept 5 minutes, asked at most once every 5);
   the tiles are relayed by `/data/radar/<epoch>/<z>/<x>/<y>.png` (only images the API lists; kept a day by browsers, the
   site's rate limit does not count `.png`), so a visitor's requests go to the site, never to the API's rate-limited front.
+  A provisional image of Europe's mosaic (Météo-France's radars alone, OPERA's about 2 minutes later; the API says
+  `complete: false` and `stamp: "<epoch>-0"`) has its own address, `/data/radar/europe/<epoch>-0/...`; while the newest image
+  is provisional the list is kept 30 seconds by the site and 15 by browsers (no `stale-while-revalidate`), and asked again by
+  the map after 45; a tile the API does not say `immutable` (a provisional image asked at its epoch) is shared 20 seconds by
+  the site and kept a minute by browsers, never a day. An API without stamps gives every image at its epoch.
   The map draws only the image shown until the first Play or slider move, then loads the 8 images (about 20 tiles each over
   a screen) so the animation does not wait. Measured rain, not a forecast.
 - **Measured wind** (Météo-France, through the API: `GET /v1/stations/wind` for the ground stations, `GET /v1/sea/buoys` for

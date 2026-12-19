@@ -4,6 +4,7 @@ import {
 	VIGIE_API_URL,
 	VIGIE_AURORA_LOOKUPS_PER_DAY,
 	VIGIE_ME_POINT_LOOKUPS_PER_DAY,
+	VIGIE_POINT_FINE_FORECAST,
 	VIGIE_POINT_LOOKUPS_PER_DAY,
 	VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY,
 	VIGIE_TOWN_LOOKUPS_PER_DAY,
@@ -12,7 +13,7 @@ import {
 } from '$app/env/private';
 import { tileBox, type FireLevel } from '#lib/fires.js';
 import { hasBox } from '#lib/geo.js';
-import { snapToGrid, WEATHER_GRID_DEG } from '#lib/near.js';
+import { geometryHolds, RAIN_GRID_DEG, snapToGrid, WEATHER_GRID_DEG, type Borders } from '#lib/near.js';
 import {
 	cellKey,
 	joinCredits,
@@ -150,6 +151,10 @@ export const TTL_S = {
 	warnings: 120,
 	providers: 60,
 	point: 900,
+	// A place the visitor keeps, read at its node of the rain grid (0.01°): the API reads PIAF every 5 minutes and keeps it 300 s,
+	// so the site keeps it 4 minutes and the browser one more (`FINE_POINT_HEADERS`): the rain of the hour is never more than
+	// 5 minutes older on the site than in the API.
+	pointFine: 240,
 	forecast: 300,
 	served: 600,
 	fires: 600,
@@ -202,6 +207,12 @@ export const TTL_S = {
 	seaPlaceIds: 21_600,
 	// The radar sends an image every 5 minutes; the list is not asked again before. A tile of an image never changes.
 	radar: 300,
+	// A list whose newest image is provisional (Europe's mosaic before OPERA's radars, about 2 minutes): asked again sooner.
+	radarProvisional: 30,
+	// A tile the API sends without `immutable` (an image still provisional at the address of its epoch): a minute for browsers,
+	// shared 20 seconds by the visitors asking for it (an app that does not read the stamps asks it at its epoch).
+	radarTileShort: 60,
+	radarTileShared: 20,
 	// The weather of the towns the API keeps ready (read twice an hour, at 7 and 47 past, ADR 0089 of vigie-api; served with
 	// `max-age=300`) is asked again after a minute, once for every visitor, so that a new read shows within a minute of the API having
 	// it; an answer the site cannot use (the API has no fresh one, or not yet the rain of 3 hours) is asked again after a minute too.
@@ -240,6 +251,8 @@ export const TTL_S = {
 const cache = new TtlCache(Date.now, 15_000, 200, 'main');
 // Points have their own cache, so that many places cannot push the shared answers out. So do the tiles of fires.
 const pointCache = new TtlCache(Date.now, 15_000, 2000, 'point');
+// The kept places' nodes of about 1 km, apart: many more nodes than cells, they never push the shared 5 km cells out.
+const pointFineCache = new TtlCache(Date.now, 15_000, 1000, 'pointfine');
 // The whole answers of `/v1/point` that the Home Assistant card draws (`getPointAnswer`): much larger than the site's reading,
 // and asked only by the home face of the widget page, so fewer are kept.
 const pointAnswerCache = new TtlCache(Date.now, 15_000, 200, 'point_answer');
@@ -532,6 +545,20 @@ function budget(): SlidingBudget {
 }
 
 /**
+ * The kept places' share of the day for visitors without an account (as large as `VIGIE_POINT_LOOKUPS_PER_DAY`, apart from it):
+ * a kept place is read again every 5 minutes while its page is open, and must never stop the weather of the other places. Beyond
+ * it a kept place is read at its 5 km cell (`getPointFine`).
+ */
+let fineBudget: SlidingBudget | null = null;
+function fineShare(): SlidingBudget {
+	if (!fineBudget) {
+		budget();
+		fineBudget = new SlidingBudget(pointBudgetLimit);
+	}
+	return fineBudget;
+}
+
+/**
  * Signed-in accounts' daily share of point weather requests (`VIGIE_ME_POINT_LOOKUPS_PER_DAY`, 1,000 by default),
  * separate from anonymous `budget()` so saved places on `/me` (up to 96 grid refreshes/day each) do not drain `/near`.
  * One account cannot consume more than half of the pool (capped at 500/day by default) unless the pool is smaller.
@@ -628,7 +655,8 @@ const cellQuery = { cell: String(WEATHER_GRID_DEG) };
 function pointQuery(
 	cell: { lat: number; lon: number },
 	marine: boolean,
-	ele: number | null = null
+	ele: number | null = null,
+	cellDeg = WEATHER_GRID_DEG
 ): URLSearchParams {
 	const query = new URLSearchParams({
 		lat: String(cell.lat),
@@ -639,11 +667,111 @@ function pointQuery(
 		// The page finds the hazards itself; the API wants at least one.
 		max_hazards: '1',
 		radius_km: '1',
-		...cellQuery
+		cell: String(cellDeg)
 	});
 	if (ele !== null) query.set('elevation', String(ele));
 	return query;
 }
+
+/**
+ * The land of metropolitan France and Corsica in the site's borders (IGN on land), and the countries its simplified outline holds
+ * (Monaco, Andorra's edge), read when first needed.
+ */
+let franceLand: { fr: Borders['FR']; inside: Borders['FR'][] } | null = null;
+
+/**
+ * Whether a kept place's node asks the API its forecast at 0.01° too (`forecast_grid=0.01`, ADR 0098 of vigie-api): only once the
+ * setting `VIGIE_POINT_FINE_FORECAST` is `1` (an API that has it), and only on the land of metropolitan France and Corsica by the
+ * site's own borders, which the API asks its clients to check (its own border is coarser, and it refuses `0.01` elsewhere).
+ */
+export async function fineForecastAt(node: { lat: number; lon: number }): Promise<boolean> {
+	if (VIGIE_POINT_FINE_FORECAST !== '1') return false;
+	if (node.lat < 41 || node.lat > 51.5 || node.lon < -5.5 || node.lon > 10) return false;
+	if (!franceLand) {
+		const borders = (await import('#lib/data/borders.json')).default as unknown as Borders;
+		franceLand = { fr: borders.FR ?? [], inside: ['MC', 'AD'].map((cc) => borders[cc] ?? []) };
+	}
+	const holds = (shape: Borders['FR']) => geometryHolds({ type: 'MultiPolygon', coordinates: shape }, node);
+	return holds(franceLand.fr) && !franceLand.inside.some(holds);
+}
+
+/**
+ * The nodes the API would not take at 0.01° (a 422 or a failure of that reading), left alone 6 hours: one request each, not two,
+ * every 4 minutes. Bounded: the oldest refusal goes first.
+ */
+const fineForecastRefused = new Map<string, number>();
+const FINE_FORECAST_REFUSED_MS = 6 * 3600_000;
+
+/**
+ * Whether the API says it read the forecast at the 0.01° node (`forecast_grid_deg: 0.01` in its answer). An answer without it
+ * (an API that ignored the parameter, or fell back to its 0.05° cell) is not said to be the point's.
+ */
+export const fineForecastServed = (body: unknown): boolean =>
+	typeof body === 'object' &&
+	body !== null &&
+	Math.abs(Number((body as Record<string, unknown>).forecast_grid_deg) - 0.01) < 1e-9;
+
+/** A kept place's reading: its weather, and whether the API gave its forecast at the node too (not only its rain). */
+interface FineRead {
+	weather: PointWeather;
+	forecast: boolean;
+}
+
+/**
+ * The weather of a place the visitor keeps (followed in this browser, or a place or the home of an account), at the node of the
+ * API's grid of the rain of the next hour (`RAIN_GRID_DEG`, 0.01°, about 1 km) rather than of the forecast's (0.05°): the rain of
+ * the hour is the point's own, in steps of 5 minutes where Météo-France's PIAF covers it. Only the node is sent, and the API is
+ * told its cell (ADR 0092 of vigie-api). The API still gives the rest of the forecast (temperature, wind, days) for its 0.05° cell, unless `fineForecastAt`.
+ * Kept `TTL_S.pointFine` per node in a cache of their own. An account's reading counts against its share, as `getPoint`; a
+ * visitor's against the kept places' own (`fineShare`). Beyond its share, the place is read at its 5 km cell as any other
+ * (`fine` false).
+ */
+export async function getPointFine(
+	lat: number,
+	lon: number,
+	marine: boolean,
+	accountId?: string
+): Promise<Cached<PointWeather> & { fine: boolean; fineForecast: boolean }> {
+	const node = snapToGrid({ lat, lon }, RAIN_GRID_DEG);
+	const key = `pointfine:${node.lat},${node.lon}:${marine ? 'marine' : 'land'}`;
+	try {
+		const read = await pointFineCache.get<FineRead>(key, TTL_S.pointFine * 1000, async () => {
+			if (accountId) takePointBudget(accountId, 'point_fine');
+			else if (!fineShare().take()) {
+				recordUpstreamRequest('vigie_api', 'point_fine', 'budget');
+				throw new BudgetError("The kept places' requests of the day are used up");
+			}
+			const query = pointQuery(node, marine, null, RAIN_GRID_DEG);
+			const nodeKey = `${node.lat},${node.lon}`;
+			const refusedAt = fineForecastRefused.get(nodeKey);
+			if (refusedAt !== undefined && Date.now() - refusedAt > FINE_FORECAST_REFUSED_MS)
+				fineForecastRefused.delete(nodeKey);
+			if (!fineForecastRefused.has(nodeKey) && (await fineForecastAt(node))) {
+				try {
+					const body = await getJson(`/v1/point?${query}&forecast_grid=0.01`, 30_000);
+					return { weather: pointFromApi(body), forecast: fineForecastServed(body) };
+				} catch (e) {
+					// A 422 (outside the API's France) or a failure of the 0.01° reading: asked as before, and not again for a while.
+					if (!(e instanceof ApiError)) throw e;
+					if (fineForecastRefused.size >= 1000)
+						fineForecastRefused.delete(fineForecastRefused.keys().next().value!);
+					fineForecastRefused.set(nodeKey, Date.now());
+				}
+			}
+			return { weather: pointFromApi(await getJson(`/v1/point?${query}`, 30_000)), forecast: false };
+		});
+		return { ...read, value: read.value.weather, fine: true, fineForecast: read.value.forecast };
+	} catch (e) {
+		if (!(e instanceof BudgetError)) throw e;
+		return { ...(await getPoint(lat, lon, marine, accountId)), fine: false, fineForecast: false };
+	}
+}
+
+/**
+ * The headers of a kept place's weather: one minute in the browser and in no shared cache, so that the site adds at most
+ * `TTL_S.pointFine` + 60 s (5 minutes) to the age of its rain.
+ */
+export const FINE_POINT_HEADERS = { 'cache-control': 'private, max-age=60' } as const;
 
 /**
  * The whole answer of `/v1/point` (with the sea) at the grid point nearest to a position, as the API gives it: what the Home
@@ -1081,34 +1209,78 @@ export function getTideTile(level: TideLevel, x: number, y: number): Promise<Cac
 	});
 }
 
+/** The time a list of radar images is kept: 5 minutes, or 30 seconds while its newest image is provisional. */
+export const radarListTtl = (radar: Radar | null): number =>
+	radar?.provisional ? TTL_S.radarProvisional : TTL_S.radar;
+
+/**
+ * The cache headers of a list of radar images: the usual ones, or, while its newest image is provisional, a short life with no
+ * `stale-while-revalidate`, so that a browser (or the service worker) asking again within the minute gets the complete image.
+ */
+export const radarListHeaders = (radar: Radar | null): Record<string, string> =>
+	radar?.provisional
+		? { 'cache-control': `public, max-age=15, s-maxage=${TTL_S.radarProvisional}` }
+		: cacheHeaders(TTL_S.radar);
+
 /** The images of the rain radar of an area (`/v1/radar/{area}`), kept 5 minutes; null when the gateway has none. */
 export async function getRadar(area: RadarArea = 'france'): Promise<Cached<Radar | null>> {
-	return cache.get(`radar:${area}`, TTL_S.radar * 1000, async () =>
-		radarFromApi(await getJson(`/v1/radar/${area}`, 15_000))
+	return cache.get(
+		`radar:${area}`,
+		(radar: Radar | null) => radarListTtl(radar) * 1000,
+		async () => radarFromApi(await getJson(`/v1/radar/${area}`, 15_000))
 	);
 }
 
-/** One tile (PNG) of an image of the radar, relayed as the API sends it; null for an image the API does not list. */
+/** A tile of the radar and how long it may be kept: `immutable` as the API says it (a provisional image at its epoch is not). */
+export interface RadarTile {
+	tile: Uint8Array;
+	immutable: boolean;
+	maxAge: number;
+}
+
+/**
+ * What the API's answer says of a radar tile's life: `immutable` and its `max-age` (a day at most), or not immutable when it
+ * says `X-Radar-Complete: 0` without the provisional address, or a `Cache-Control` without `immutable`. An answer with no
+ * `Cache-Control` (an API before the stamps) is a tile of an image, as it always was: a day.
+ */
+export function radarTileLife(
+	headers: Pick<Headers, 'get'>,
+	pinned: boolean
+): { immutable: boolean; maxAge: number } {
+	const control = headers.get('cache-control');
+	const age = Number(/\bmax-age=(\d+)/.exec(control ?? '')?.[1] ?? NaN);
+	const maxAge = Number.isFinite(age) && age > 0 ? Math.min(age, TTL_S.radarTile) : TTL_S.radarTile;
+	const provisional = headers.get('x-radar-complete') === '0' && !pinned;
+	const immutable = !provisional && (control === null || /\bimmutable\b/i.test(control));
+	return immutable ? { immutable, maxAge } : { immutable, maxAge: Math.min(maxAge, TTL_S.radarTileShort) };
+}
+
+/**
+ * One tile (PNG) of an image of the radar, relayed as the API sends it, at the image's stamp (`<epoch>` or `<epoch>-0`); null for
+ * an image the API does not list. A tile the API does not say immutable is not kept: only the visitors asking at once share it.
+ */
 export async function getRadarTile(
 	area: RadarArea,
-	epoch: number,
+	stamp: number | string,
 	z: number,
 	x: number,
 	y: number
-): Promise<Uint8Array | null> {
+): Promise<RadarTile | null> {
+	const pinned = String(stamp).endsWith('-0');
+	const ttl = (got: RadarTile | null) =>
+		got === null
+			? MISSING_IMAGE_TTL_MS
+			: (got.immutable ? got.maxAge : Math.min(got.maxAge, TTL_S.radarTileShared)) * 1000;
 	// The whole address is the key; a tile the API does not list (404) is asked again after a short delay, not kept a day.
-	const cached = await radarTiles.get(
-		`${area}:${epoch}:${z}:${x}:${y}`,
-		imageTtl(TTL_S.radarTile),
-		async () => {
-			const response = await fetchPngResponse(
-				`/v1/radar/${area}/tiles/${epoch}/${z}/${x}/${y}.png`,
-				'radar_tile',
-				'a radar tile'
-			);
-			return response ? new Uint8Array(await response.arrayBuffer()) : null;
-		}
-	);
+	const cached = await radarTiles.get<RadarTile | null>(`${area}:${stamp}:${z}:${x}:${y}`, ttl, async () => {
+		const response = await fetchPngResponse(
+			`/v1/radar/${area}/tiles/${stamp}/${z}/${x}/${y}.png`,
+			'radar_tile',
+			'a radar tile'
+		);
+		if (!response) return null;
+		return { tile: new Uint8Array(await response.arrayBuffer()), ...radarTileLife(response.headers, pinned) };
+	});
 	return cached.value;
 }
 

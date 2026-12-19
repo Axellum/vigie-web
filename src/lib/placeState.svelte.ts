@@ -16,6 +16,7 @@ import {
 	countriesNear,
 	countryAt,
 	hazardsNear,
+	RAIN_GRID_DEG,
 	snapToGrid,
 	warningsAt,
 	type Borders,
@@ -72,7 +73,16 @@ export interface PlaceInput {
 	 * avalanche summaries) is not asked again in full, and what no short card draws (the pollens, the measured wind) is not asked.
 	 */
 	compact?: boolean;
+	/**
+	 * A place the visitor keeps (followed in this browser, a place or the home of an account): its weather is read at the node of
+	 * the grid of the rain of the hour (about 1 km) and read again every `FINE_REFRESH_S`, so that its rain of the hour, in steps
+	 * of 5 minutes where PIAF covers it, is the point's own and fresh. The rest of the forecast is the API's 0.05° cell's.
+	 */
+	fine?: boolean;
 }
+
+/** How often the weather of a kept place is read again: PIAF's own pace. */
+export const FINE_REFRESH_S = 300;
 
 type CountryState = { status: 'loading' | 'ok' | 'error'; data?: WarningsData };
 
@@ -160,15 +170,37 @@ export class PlaceState {
 	/** The rounded position the answers about it are keyed with. */
 	readonly cellKey = $derived(this.cell ? `${this.cell.lat},${this.cell.lon}` : null);
 	readonly withSea = $derived(this.marine || wantsSea(this.profile));
+	/** Where the weather is asked: the cell's node, or for a kept place the node of the rain's grid. */
+	readonly weatherNode = $derived(
+		this.place ? (this.fine ? snapToGrid(this.place, RAIN_GRID_DEG) : this.cell) : null
+	);
+	readonly weatherKey = $derived(
+		this.weatherNode ? `${this.weatherNode.lat},${this.weatherNode.lon},${this.withSea},${this.fine}` : null
+	);
+	/** The last weather asked for (a newer one wins) and when it was asked (epoch seconds, the page's clock). */
+	#wanted: string | null = null;
+	#triedAt = 0;
+	/** The place (and sea) the weather on show is for: a kept place's status known late reads it again without a blank. */
+	#shownFor: string | null = null;
+	/** When the weather on show was read (epoch seconds): said beside a kept place's rain, read again at PIAF's pace. */
+	readAt = $state<number | null>(null);
+	/** The answer on show was read at about 1 km (false: the kept places' share of the day was used up, the 5 km cell's). */
+	#fineRead = $state(false);
+	/** The API gave the forecast of the kept place at its node too (`x-vigie-fine-forecast`), not only the rain. */
+	#fineForecastRead = $state(false);
 	readonly w = $derived(this.weather?.status === 'ok' ? (this.weather.value ?? null) : null);
 	/**
 	 * The weather of this place has answered, well or not: what it summarises (drought, avalanche, the first day) is there, or
 	 * known to be missing. What is asked after it waits for this, and holds what it has while the weather is read again.
 	 */
+	/** The weather on show is the kept place's own reading at about 1 km (not the 5 km one shown while it is asked). */
+	readonly shownFine = $derived(
+		this.fine && this.#fineRead && this.weather?.status === 'ok' && this.weather.key === this.weatherKey
+	);
+	/** The forecast on show (temperature, wind, days) is the kept place's own at about 1 km too. */
+	readonly shownFineForecast = $derived(this.shownFine && this.#fineForecastRead);
 	readonly weatherSettled = $derived(
-		this.weather != null &&
-			this.weather.key === `${this.cellKey},${this.withSea}` &&
-			this.weather.status !== 'loading'
+		this.weather != null && this.weather.key === this.weatherKey && this.weather.status !== 'loading'
 	);
 	// Nearby measured station/buoy (from the site's cached `/data/wind.json`) for honest forecast-vs-measured comparison. It is
 	// read when the detail of the weather card is opened (`measuredWanted`), not with the place: no short card draws it.
@@ -428,12 +460,31 @@ export class PlaceState {
 		});
 
 		$effect(() => {
-			const at = this.cell;
+			const at = this.weatherNode;
+			const key = this.weatherKey;
 			const sea = this.withSea;
-			if (!at) return;
-			const key = `${at.lat},${at.lon},${sea}`;
+			const fine = this.fine;
+			if (!at || !key) return;
 			untrack(() => {
-				if (this.weather?.key !== key) void this.#loadWeather(key, at, sea);
+				if (this.weather?.key === key) return;
+				// The same place asked again at another node (its kept status arrived with the account's places, or was dropped):
+				// what is on show stays until the new answer.
+				const keep = this.weather?.status === 'ok' && this.#shownFor === this.#placeId(sea);
+				void this.#loadWeather(key, at, sea, fine, keep);
+			});
+		});
+
+		// A kept place: its rain of the hour read again at PIAF's pace while the page is open and seen (the clock of the page
+		// ticks each minute, so 5 to 6 minutes; a page whose clock stands still, the account's, reads once), the figures on show
+		// kept meanwhile.
+		$effect(() => {
+			const now = this.now;
+			if (!this.fine || !this.weatherNode || !this.weatherKey) return;
+			if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+			untrack(() => {
+				const w = this.weather;
+				if (w?.key === this.weatherKey && w.status === 'ok' && now - this.#triedAt >= FINE_REFRESH_S)
+					void this.#loadWeather(w.key, this.weatherNode!, this.withSea, true, true);
 			});
 		});
 
@@ -557,6 +608,9 @@ export class PlaceState {
 	get compact(): boolean {
 		return this.#input().compact ?? false;
 	}
+	get fine(): boolean {
+		return this.#input().fine ?? false;
+	}
 	get served(): string[] {
 		return this.#input().served;
 	}
@@ -578,22 +632,45 @@ export class PlaceState {
 		}
 	}
 
-	async #loadWeather(key: string, at: Place, sea: boolean) {
-		this.weather = { key, status: 'loading' };
+	#placeId(sea: boolean): string | null {
+		return this.place ? `${this.place.lat},${this.place.lon},${sea}` : null;
+	}
+
+	/**
+	 * Reads the weather of `at`; `keep` (a kept place's next reading, or the same place at another node) keeps what is on show
+	 * until the new answer is there, and a failure of the same reading keeps it too: its time of reading says how old it is.
+	 */
+	async #loadWeather(key: string, at: Place, sea: boolean, fine = false, keep = false) {
+		const place = this.#placeId(sea);
+		this.#wanted = key;
+		this.#triedAt = Math.floor(Date.now() / 1000);
+		if (!keep) this.weather = { key, status: 'loading' };
+		// A failure replaces what is on show only when that is not this very reading (a first one, or another node's).
+		const failed = (status: 'budget' | 'error') => {
+			if (this.#wanted === key && (!keep || this.weather?.key !== key)) this.weather = { key, status };
+		};
 		try {
-			const response = await fetch(`/data/point.json?lat=${at.lat}&lon=${at.lon}${sea ? '&marine=1' : ''}`);
+			const response = await fetch(
+				`/data/point.json?lat=${at.lat}&lon=${at.lon}${sea ? '&marine=1' : ''}${fine ? '&fine=1' : ''}`
+			);
 			if (response.status === 503) {
 				const body = await response.json().catch(() => ({}));
 				if (body?.reason === 'budget') {
-					if (this.weather?.key === key) this.weather = { key, status: 'budget' };
+					failed('budget');
 					return;
 				}
 			}
 			if (!response.ok) throw new Error(String(response.status));
 			const value = await response.json();
-			if (this.weather?.key === key) this.weather = { key, status: 'ok', value };
+			if (this.#wanted === key) {
+				this.#fineRead = fine && response.headers.get('x-vigie-fine') !== '0';
+				this.#fineForecastRead = this.#fineRead && response.headers.get('x-vigie-fine-forecast') === '1';
+				this.weather = { key, status: 'ok', value };
+				this.#shownFor = place;
+				this.readAt = Math.floor(Date.now() / 1000);
+			}
 		} catch {
-			if (this.weather?.key === key) this.weather = { key, status: 'error' };
+			failed('error');
 		}
 	}
 

@@ -46,6 +46,8 @@ export function radarCreditKey(
 
 /** The refresh of the list of images: an image comes every 5 minutes, so the list is not asked again before. */
 export const RADAR_REFRESH_MS = 300_000;
+/** The refresh of a list whose newest image is provisional (`Radar.provisional`): its complete image comes about 2 minutes later. */
+export const RADAR_PROVISIONAL_REFRESH_MS = 45_000;
 /**
  * An area the API has no image for (a gateway that stopped reading the files of its source) is left out of `radarAreaOf` for this long,
  * then asked again: a view centred on France then gets Europe's mosaic instead of nothing (one mosaic at a time, ADR 0068).
@@ -62,6 +64,13 @@ export interface RadarClass {
 export interface Radar {
 	/** The epoch seconds of the images kept, the oldest first (`RADAR_FRAMES` at most). */
 	frames: number[];
+	/**
+	 * The address of an image's tiles where it is not its epoch, by epoch: `<epoch>-0` for a provisional image of Europe's mosaic
+	 * (Météo-France's radars alone, OPERA's to come about 2 minutes later). An API that says nothing of it: every image at its epoch.
+	 */
+	stamps?: Record<string, string>;
+	/** The newest image is provisional: the list is asked again within a minute, so that its complete image replaces it. */
+	provisional?: boolean;
 	intervalMinutes: number;
 	minZoom: number;
 	maxZoom: number;
@@ -103,11 +112,17 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 export function radarFromApi(body: unknown): Radar | null {
 	const raw = obj(body);
 	if (raw.status !== 'ok' || !Array.isArray(raw.frames)) return null;
-	const epochs = raw.frames
-		.map((f) => num(obj(f).epoch))
-		.filter((e): e is number => e !== null)
-		.sort((a, b) => a - b);
+	const stampOf = new Map<number, string>();
+	for (const f of raw.frames) {
+		const item = obj(f);
+		const epoch = num(item.epoch);
+		if (epoch === null || !Number.isInteger(epoch) || epoch <= 0) continue;
+		stampOf.set(epoch, radarStampFrom(epoch, item.stamp, item.complete));
+	}
+	const epochs = [...stampOf.keys()].sort((a, b) => a - b).slice(-RADAR_FRAMES);
 	if (epochs.length === 0) return null;
+	const stamps: Record<string, string> = {};
+	for (const e of epochs) if (stampOf.get(e) !== String(e)) stamps[e] = stampOf.get(e)!;
 	const legend: RadarClass[] = [];
 	for (const c of Array.isArray(raw.legend) ? raw.legend : []) {
 		const item = obj(c);
@@ -120,8 +135,11 @@ export function radarFromApi(body: unknown): Radar | null {
 	const b = Array.isArray(raw.bounds) ? raw.bounds.map(num) : [];
 	const bounds: Box =
 		b.length === 4 && b.every((x) => x !== null) ? (b as Box) : [-9.97, 37.45, 17.57, 53.67];
+	const last = epochs[epochs.length - 1];
 	return {
-		frames: epochs.slice(-RADAR_FRAMES),
+		frames: epochs,
+		...(Object.keys(stamps).length > 0 ? { stamps } : {}),
+		...(stamps[last] ? { provisional: true } : {}),
 		intervalMinutes: num(raw.interval_minutes) ?? 5,
 		minZoom: num(raw.min_zoom) ?? 3,
 		maxZoom: num(raw.max_zoom) ?? 10,
@@ -172,9 +190,23 @@ export function radarNowcastFromApi(body: unknown): RadarNowcast | null {
 export const radarAreaFrom = (value: string): RadarArea | null =>
 	Object.hasOwn(RADAR_AREAS, value) ? (value as RadarArea) : null;
 
-/** The address of the tiles of one image, on the site (it relays the API's: `/data/radar/...`). */
-export const radarTiles = (area: RadarArea, epoch: number): string =>
-	`/data/radar/${area}/${epoch}/{z}/{x}/{y}.png`;
+/**
+ * The address of an image's tiles, as the API gives it (`stamp`): the epoch, or `<epoch>-0` while the image is provisional (`complete`
+ * false). A stamp that does not name its epoch is not followed; an API without stamps gives the epoch.
+ */
+export function radarStampFrom(epoch: number, stamp: unknown, complete: unknown): string {
+	// `complete: false` wins: a provisional image is never drawn at the address of its complete one.
+	if (complete === false) return `${epoch}-0`;
+	return typeof stamp === 'string' && stamp === `${epoch}-0` ? stamp : String(epoch);
+}
+
+/** The address of an image's tiles in a list of images: its stamp, or its epoch. */
+export const radarStamp = (radar: Pick<Radar, 'stamps'> | null | undefined, epoch: number): string =>
+	radar?.stamps?.[epoch] ?? String(epoch);
+
+/** The address of the tiles of one image, on the site (it relays the API's: `/data/radar/...`), at its stamp or its epoch. */
+export const radarTiles = (area: RadarArea, stamp: number | string): string =>
+	`/data/radar/${area}/${stamp}/{z}/{x}/{y}.png`;
 
 /**
  * The address of the tiles of one PIAF nowcast image on the site, with the run that drew it: the next run (every 5 minutes)

@@ -12,9 +12,9 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import java.io.IOException
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 
@@ -34,7 +34,7 @@ object PhoneAccount {
     return label.take(80)
   }
 
-  private fun appLang(): String = if (Locale.getDefault().language == "en") "en" else "fr"
+  internal fun appLang(): String = if (Lang.en) "en" else "fr"
 
   fun session(context: Context): AccountSession {
     val app = context.applicationContext

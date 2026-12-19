@@ -1,0 +1,56 @@
+import { error } from '@sveltejs/kit';
+import { avalancheOfPlace, type AvalanchesResponse } from '#lib/avalanches.js';
+import { neighbourAreas, sameMassif } from '#lib/mountain.js';
+import { ApiError, getAvalanches, readSkiSnowSummary } from '#lib/server/vigie.js';
+import { settled } from '#lib/server/widgetSpot.js';
+import type { PageServerLoad } from './$types';
+
+// The page of one ski area: the snow the model gives at its foot and top and at its neighbours' (the summary of every area the
+// site already keeps 15 minutes) and the avalanche bulletin of its massif. The weather of the valley is asked by the browser, as
+// on the place's page: a robot walking the pages of the areas spends no request of the site's daily share. 404 for an area the
+// API does not know; 503 while the summary cannot be read. A bulletin the API could not give is said so, and the page is then
+// kept one minute only so that the next visit asks again.
+export const load: PageServerLoad = async ({ params, setHeaders }) => {
+	let summary;
+	try {
+		summary = (await readSkiSnowSummary()).value;
+	} catch (e) {
+		if (e instanceof ApiError) error(503, 'The snow of the ski areas cannot be read at the moment');
+		throw e;
+	}
+	if (summary.status !== 'ok') error(503, 'The snow of the ski areas cannot be read at the moment');
+	const area = summary.areas.find((a) => a.id === params.id);
+	if (!area) error(404, 'No such ski area');
+
+	// Only for an area that exists: a made-up address costs the API nothing.
+	const read = await settled(getAvalanches(area.lat, area.lon));
+	// The bulletin of the area's own massif (`FR-BRA-<code>` of Météo-France) where the cell touches several; the cell's own
+	// answer for the services without massifs (SLF, NVE); none when the area is in no massif of a cell that holds several. A
+	// bulletin of Météo-France for another massif than the area's (the cell's own, when its list misses the area's) is not shown.
+	let avalanches: AvalanchesResponse | null = null;
+	let otherMassif = false;
+	if (read?.value) {
+		avalanches = avalancheOfPlace(read.value, area.massifCode != null ? `FR-BRA-${area.massifCode}` : null);
+		if (
+			avalanches?.coveredBy === 'meteofrance_bra' &&
+			area.massifName &&
+			avalanches.regionName &&
+			!sameMassif(area.massifName, avalanches.regionName)
+		) {
+			avalanches = null;
+			otherMassif = true;
+		}
+	}
+	const failed = read === undefined || otherMassif;
+	setHeaders({
+		'cache-control': failed ? 'public, max-age=60, s-maxage=60' : 'public, max-age=300, s-maxage=600'
+	});
+	return {
+		id: params.id,
+		area,
+		neighbours: neighbourAreas(summary.areas, area),
+		summary: { modelDate: summary.modelDate, attribution: summary.attribution },
+		avalanches,
+		avalanchesFailed: failed
+	};
+};

@@ -242,7 +242,7 @@ private fun NormalView(n: PlaceBoard.NormalPage, w: Float, pal: BoardPalette) {
     }
     n.rain?.let { r ->
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        Text("Pluie du jour", color = pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold)
+        Text(PlaceBoard.rainOfDayTitle(), color = pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(8.dp))
         Text(r.today, color = pal.rain, fontSize = fs(16f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Text(r.right, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Bold)
@@ -387,7 +387,7 @@ private fun WaterView(p: PlaceBoard.WaterPage, w: Float, pal: BoardPalette) {
       r.trend?.let { Text("${it.sign} ${it.text}", color = pal.placeTone(it.tone), fontSize = fs(14f), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth()) }
       if (r.series.size >= 2) {
         RiverCurve(r.series, w, 64f, pal)
-        Axis(listOf("avant-hier", "hier", "maintenant"), pal)
+        Axis(PlaceBoard.riverAxis(), pal)
       }
       r.note?.let { Note(it, pal) }
       if (r.others.isNotEmpty()) {
@@ -404,14 +404,14 @@ private fun WaterView(p: PlaceBoard.WaterPage, w: Float, pal: BoardPalette) {
     }
     p.well?.let { g ->
       if (p.river != null) Rule(pal)
-      Title("vagues", "Nappe", "Hub'Eau", pal)
+      Title("vagues", PlaceBoard.groundwaterTitle(), "Hub'Eau", pal)
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Text(g.words, color = g.tone?.let { pal.placeTone(it) } ?: pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         g.depth?.let { Text(it, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Bold) }
       }
       if (g.gauge) {
         SeasonGauge(g.share, w, pal)
-        Axis(listOf("Très bas", "Normal", "Très haut"), pal)
+        Axis(PlaceBoard.seasonAxis(), pal)
       }
       if (g.note.isNotEmpty()) Note(g.note, pal)
     }
@@ -476,12 +476,12 @@ private fun SeasonGauge(share: Double?, w: Float, pal: BoardPalette) {
 private fun RisksView(p: PlaceBoard.RisksPage, pal: BoardPalette, onLink: (String) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
     if (p.natural.isNotEmpty()) {
-      Title("danger", "Naturels", "Géorisques", pal)
+      Title("danger", PlaceBoard.naturalRisksTitle(), "Géorisques", pal)
       p.natural.forEach { RiskLine(it, pal) }
     }
     if (p.technological.isNotEmpty()) {
       if (p.natural.isNotEmpty()) Rule(pal)
-      Title("danger", "Technologiques", "", pal)
+      Title("danger", PlaceBoard.techRisksTitle(), "", pal)
       p.technological.forEach { RiskLine(it, pal) }
     }
     p.reportUrl?.let { url ->
@@ -491,7 +491,7 @@ private fun RisksView(p: PlaceBoard.RisksPage, pal: BoardPalette, onLink: (Strin
       ) {
         Glyph("lien", 15, pal.accent, 2.2f)
         Spacer(Modifier.width(6.dp))
-        Text("Le rapport complet sur Géorisques", color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold)
+        Text(PlaceBoard.fullReportLabel(), color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold)
       }
     }
     Credit(p.credit, pal)
@@ -516,10 +516,10 @@ private fun SargassumView(p: PlaceBoard.SargPage, w: Float, pal: BoardPalette) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       Glyph("vagues", 19, pal.t2, 2.2f)
       Spacer(Modifier.width(8.dp))
-      Text("Gaz des sargasses échouées", color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+      Text(PlaceBoard.sargTitle(), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
       p.day?.let { Text(it, color = pal.t3, fontSize = fs(12.5f), fontWeight = FontWeight.Medium, textAlign = TextAlign.End, modifier = Modifier.padding(start = 8.dp).widthIn(max = 130.dp)) }
     }
-    Text("H2S, moyenne des 24 h, un point par capteur de Madininair.", color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
+    Text(PlaceBoard.sargSubtitle(), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
     p.communes.forEach { c ->
       Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -535,7 +535,7 @@ private fun SargassumView(p: PlaceBoard.SargPage, w: Float, pal: BoardPalette) {
       }
     }
     SargScale(p.nearTop.coerceAtLeast(1), min(w, 300f), pal)
-    Note("Une mesure de l’air près du rivage, pas une prévision des échouements.", pal)
+    Note(PlaceBoard.sargNote(), pal)
     Credit(p.credit, pal)
   }
 }
@@ -585,7 +585,7 @@ private fun EclipseView(p: PlaceBoard.EclipsePage, pal: BoardPalette) {
     p.edges.forEach { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
     if (p.clouds.isNotEmpty()) {
       Rule(pal)
-      Text("Les nuages à l’heure du maximum", color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold)
+      Text(PlaceBoard.cloudsAtMaxTitle(), color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold)
       p.clouds.forEach { r ->
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -599,8 +599,9 @@ private fun EclipseView(p: PlaceBoard.EclipsePage, pal: BoardPalette) {
         }
       }
       if (p.legend) {
+        val labels = PlaceBoard.eclipseLegend()
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-          listOf(SKY_CLEAR to "dégagé (≤ 25 %)", SKY_BETWEEN to "entre les deux", SKY_CLOUDY to "couvert (≥ 75 %)").forEach { (c, words) ->
+          listOf(SKY_CLEAR to labels[0], SKY_BETWEEN to labels[1], SKY_CLOUDY to labels[2]).forEach { (c, words) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
               Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(c))
               Spacer(Modifier.width(4.dp))
@@ -612,7 +613,7 @@ private fun EclipseView(p: PlaceBoard.EclipsePage, pal: BoardPalette) {
       p.note?.let { Note(it, pal) }
     }
     Box(Modifier.fillMaxWidth().border(1.5.dp, pal.yellow.copy(alpha = 0.7f), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-      Text("Ne jamais regarder le Soleil sans lunettes d’éclipse.", color = pal.yellow, fontSize = fs(14f), fontWeight = FontWeight.Bold)
+      Text(PlaceBoard.eclipseWarning(), color = pal.yellow, fontSize = fs(14f), fontWeight = FontWeight.Bold)
     }
     Credit(p.credit, pal)
   }
@@ -637,7 +638,8 @@ private fun CloudBar(o: CloudOdds) {
  */
 @Composable
 private fun SunDisc(f: EclipseFrame, size: Int, pal: BoardPalette) {
-  Canvas(Modifier.size(size.dp).semantics { contentDescription = "Le Soleil au maximum" }) {
+  val desc = PlaceBoard.sunAtMaxDescription()
+  Canvas(Modifier.size(size.dp).semantics { contentDescription = desc }) {
     val mid = this.size.width / 2
     val r = mid / 1.12f
     val sun = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(mid, mid), r)) }

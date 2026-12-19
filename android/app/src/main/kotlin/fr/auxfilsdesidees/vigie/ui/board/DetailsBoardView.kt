@@ -226,7 +226,7 @@ private fun MinutesBlock(m: DetailsBoard.Minutes, w: Float, pal: BoardPalette) {
       val k = density
       val bw = w - 52
       val dash = PathEffect.dashPathEffect(floatArrayOf(3 * k, 3 * k))
-      listOf(14f to "forte", 38f to "modérée").forEach { (y, word) ->
+      DetailsBoard.rainMarks().forEach { (y, word) ->
         drawLine(pal.hollow, Offset(0f, y * k), Offset(bw * k, y * k), strokeWidth = k, pathEffect = dash)
         textTop(measurer, word, bw + 4, y - 7, 10f, pal.t4, align = -1)
       }
@@ -275,8 +275,8 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
   Bloc(q.title, if (bells != null) "" else q.right, pal) {
     if (bells != null && q.gusts != null) {
       Row(Modifier.width(w.dp).height(BELL_LINE.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        Text("rafales km/h", color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium, maxLines = 1)
-        BoardBell(bells.gusts, if (bells.gusts) "Rafales : alerte réglée" else "Me prévenir des rafales", pal, BellTouch, bells.onGusts)
+        Text(DetailsBoard.gustsUnitLabel(), color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium, maxLines = 1)
+        BoardBell(bells.gusts, DetailsBoard.gustsBellLabel(bells.gusts), pal, BellTouch, bells.onGusts)
       }
     }
     Box {
@@ -286,7 +286,7 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
         q.gusts?.let { g ->
           val hot = pal.gust(g.peak.v) ?: pal.text
           if (bells == null) {
-            if (g.unitOnLeft) textTop(measurer, "rafales km/h", 0f, 0f, 10f, pal.t4, align = -1) else textTop(measurer, "rafales km/h", w, 0f, 10f, pal.t4, align = 1)
+            if (g.unitOnLeft) textTop(measurer, DetailsBoard.gustsUnitLabel(), 0f, 0f, 10f, pal.t4, align = -1) else textTop(measurer, DetailsBoard.gustsUnitLabel(), w, 0f, 10f, pal.t4, align = 1)
           }
           g.y80?.let { y ->
             drawLine(pal.orange.copy(alpha = 0.6f), Offset(0f, y * k), Offset(w * k, y * k), strokeWidth = k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * k, 4 * k)))
@@ -327,10 +327,10 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
       }
       if (bells != null) {
         Row(Modifier.width(w.dp).height(BELL_LINE.dp).offset(y = 74.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-          Text(if (q.hail != null) "grêle$NBSP: " else "grêle", color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
+          Text(DetailsBoard.hailPrefix(q.hail != null), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
           if (q.hail != null) Text(q.hail, color = if (q.hailSeen) pal.orange else pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Bold, maxLines = 1)
-          BoardBell(bells.hail, if (bells.hail) "Grêle : alerte réglée" else "Me prévenir de la grêle", pal, BellTouch, bells.onHail)
-          if (q.visibility != null) Text("· visibilité$NBSP: ${q.visibility}", color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
+          BoardBell(bells.hail, DetailsBoard.hailBellLabel(bells.hail), pal, BellTouch, bells.onHail)
+          if (q.visibility != null) Text(DetailsBoard.visibilitySuffix(q.visibility), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
         }
       }
     }
@@ -358,7 +358,7 @@ private fun Hours48Block(h: DetailsBoard.Hours48, w: Float, pal: BoardPalette) {
       if (h.hasChance) {
         val pts = h.hours.mapIndexedNotNull { i, x -> x.chance?.let { Offset(cw * (i + 0.5f) * k, DetailsBoard.chanceY(it) * k) } }
         if (pts.size >= 2) drawPath(smoothPath(pts), pal.t2.copy(alpha = 0.8f), style = Stroke(1.5f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * k, 3 * k))))
-        textTop(measurer, "chance", 4f, 30f, 9f, pal.t3, align = -1)
+        textTop(measurer, DetailsBoard.chanceLabel(), 4f, 30f, 9f, pal.t3, align = -1)
       }
       val bw = minOf(6f, cw * 0.7f)
       h.hours.forEachIndexed { i, x ->
@@ -391,8 +391,8 @@ private fun SkyRows(h: DetailsBoard.Hours48, w: Float, pal: BoardPalette) {
   val sky = h.sky ?: return
   Column {
     Row(Modifier.width(w.dp).padding(top = 2.dp, bottom = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-      Text("nuages hauts · moyens · bas", color = pal.t3, fontSize = fs(10f), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
-      if (h.bolts != null) Text("⚡ éclairs AROME", color = pal.yellow, fontSize = fs(10f), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
+      Text(DetailsBoard.skyLegend(), color = pal.t3, fontSize = fs(10f), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+      if (h.bolts != null) Text(DetailsBoard.boltsLegend(), color = pal.yellow, fontSize = fs(10f), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
     }
     Canvas(Modifier.width(w.dp).height((if (h.bolts != null) 42 else 31).dp)) {
       val k = density
@@ -431,7 +431,7 @@ private fun DrawScope.bolt(left: Float, top: Float, s: Float, colour: Color) {
 @Composable
 private fun SunDaysBlock(days: List<DetailsBoard.SunDay>, pal: BoardPalette) {
   val sun = pal.iconRoles["vs"] ?: pal.yellow
-  Bloc("Soleil · heures par jour", "", pal) {
+  Bloc(DetailsBoard.sunDaysTitle(), "", pal) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
       days.forEach { d ->
         val col = when (d.tone) { 2 -> sun; 1 -> mixSrgb(pal.t3, sun, 0.55f); else -> pal.t3 }

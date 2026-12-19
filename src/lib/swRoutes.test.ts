@@ -92,6 +92,9 @@ describe('the route of a request in the service worker', () => {
 		const windField = new URL('/data/wind-field/surface/2026112912.png', ORIGIN);
 
 		expect(isImmutableRadarTile(obsEurope)).toBe(true);
+		// The provisional image of Europe has its own address: kept as it is, as the complete one at its epoch.
+		expect(isImmutableRadarTile(new URL('/data/radar/europe/1764400000-0/6/33/22.png', ORIGIN))).toBe(true);
+		expect(isImmutableRadarTile(new URL('/data/radar/europe/1764400000-2/6/33/22.png', ORIGIN))).toBe(false);
 		expect(isImmutableRadarTile(obsFrance)).toBe(true);
 		expect(isImmutableRadarTile(obsLegacy)).toBe(true);
 		expect(isImmutableRadarTile(ncPinned)).toBe(true);

@@ -229,6 +229,7 @@ describe('readSkiSnowSummary, /data/ski.json & point elevation plumbing', () => 
 			VIGIE_POINT_LOOKUPS_PER_DAY: '50',
 			VIGIE_ME_POINT_LOOKUPS_PER_DAY: '50',
 			VIGIE_TV_POINT_LOOKUPS_PER_DAY: '50',
+			VIGIE_POINT_FINE_FORECAST: undefined,
 			VIGIE_TOWN_LOOKUPS_PER_DAY: '50',
 			VIGIE_AURORA_LOOKUPS_PER_DAY: '50',
 			VIGIE_WARM_LOOKUPS_PER_DAY: '50',

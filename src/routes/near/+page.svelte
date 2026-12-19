@@ -35,7 +35,8 @@
 		unfollow,
 		writeFollowed,
 		type AccountPlace,
-		type FollowedPlace
+		type FollowedPlace,
+		type AccountKept
 	} from '#lib/followed.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { parsePlace, placeHash, type Place } from '#lib/near.js';
@@ -58,6 +59,8 @@
 	let followNote = $state<'full' | 'refused' | null>(null);
 	/** The places of the account signed in; none for a visitor without one. */
 	let account = $state<AccountPlace[]>([]);
+	/** The places of the account's "My page": read at about 1 km too. */
+	let accountKept = $state<AccountKept[]>([]);
 	let accountNote = $state<'saveFailed' | null>(null);
 	// The time of the page until the first tick in the browser, so that "until" stays right on a long visit.
 	let tick = $state<number | null>(null);
@@ -122,7 +125,9 @@
 		try {
 			const response = await fetch('/account/places.json');
 			if (!response.ok) return;
-			account = ((await response.json()) as { places: AccountPlace[] }).places;
+			const body = (await response.json()) as { places: AccountPlace[]; kept?: AccountKept[] };
+			account = body.places;
+			accountKept = body.kept ?? [];
 			// A place opened by its address takes the name the account gives it.
 			if (place && !placeName) placeName = knownAt(place)?.name ?? null;
 		} catch {
@@ -218,7 +223,9 @@
 		hazardsAttribution: data.hazardsAttribution,
 		hazardsDisclaimer: data.hazardsDisclaimer,
 		served: data.served,
-		uncovered: data.uncovered
+		uncovered: data.uncovered,
+		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
+		fine: place != null && (knownAt(place) != null || accountKept.some((k) => sameSpot(k, place!)))
 	}));
 	const { where } = $derived(placeFormat(lang));
 	const PlaceCard = $derived(lazyPlaceCard.current);

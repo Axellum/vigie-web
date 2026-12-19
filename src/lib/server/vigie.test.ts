@@ -3,7 +3,12 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const envState = vi.hoisted(() => ({
-	mePointLookupsPerDay: '2'
+	mePointLookupsPerDay: '2',
+	fineForecast: undefined as string | undefined,
+	// The API answers 422 to `forecast_grid=0.01` (a node it does not take).
+	refuseFineForecast: false,
+	// The API says which grid it read the forecast at (`forecast_grid_deg`); false: an API that ignores the parameter.
+	saysFineForecast: true
 }));
 
 vi.mock('$app/env/private', () => ({
@@ -13,6 +18,9 @@ vi.mock('$app/env/private', () => ({
 		return envState.mePointLookupsPerDay;
 	},
 	VIGIE_TV_POINT_LOOKUPS_PER_DAY: '1',
+	get VIGIE_POINT_FINE_FORECAST() {
+		return envState.fineForecast;
+	},
 	VIGIE_TOWN_LOOKUPS_PER_DAY: '3'
 }));
 
@@ -114,8 +122,19 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 			'fetch',
 			vi.fn(async (input: string | URL) => {
 				fetches.push(String(input));
+				if (envState.refuseFineForecast && String(input).includes('forecast_grid='))
+					return new Response(JSON.stringify({ detail: 'refused' }), {
+						status: 422,
+						headers: { 'content-type': 'application/json' }
+					});
+				const fine = envState.saysFineForecast && String(input).includes('forecast_grid=0.01');
 				return new Response(
-					JSON.stringify({ coordinates: { lat: 0, lon: 0 }, utc_offset_s: 0, status: 'outside_coverage' }),
+					JSON.stringify({
+						coordinates: { lat: 0, lon: 0 },
+						utc_offset_s: 0,
+						status: 'outside_coverage',
+						...(fine ? { forecast_grid_deg: 0.01 } : {})
+					}),
 					{
 						status: 200,
 						headers: { 'content-type': 'application/json' }
@@ -148,34 +167,195 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 		]);
 		for (const f of fetches) expect(f).not.toMatch(/50\.783|3\.125|44\.898|6\.644/);
 	});
+
+	it('gives the kept places of visitors a share of their own, and reads them at their 5 km cell beyond it', async () => {
+		const { BudgetError, getPointFine } = await import('./vigie');
+		// The shares are of one request each here: the kept places' first, then the weather of the places for the second.
+		const first = await getPointFine(45.924, 6.869, false);
+		const second = await getPointFine(48.857, 2.352, false);
+		expect([first.fine, second.fine]).toEqual([true, false]);
+		const asked = fetches.map((f) => new URL(f));
+		expect(
+			asked.map((u) => [u.searchParams.get('lat'), u.searchParams.get('lon'), u.searchParams.get('cell')])
+		).toEqual([
+			['45.92', '6.87', '0.01'],
+			['48.85', '2.35', '0.05']
+		]);
+		await expect(getPointFine(43.3, 5.4, false)).rejects.toBeInstanceOf(BudgetError);
+	});
+
+	it('asks a kept place at the node of the rain grid, said to be a cell of 0.01°, apart from the 0.05° answer', async () => {
+		vi.useFakeTimers();
+		const before = envState.mePointLookupsPerDay;
+		envState.mePointLookupsPerDay = '5';
+		try {
+			const { getPoint, getPointFine } = await import('./vigie');
+			await getPoint(45.924, 6.869, false, 'acct-fine');
+			await getPointFine(45.924, 6.869, false, 'acct-fine');
+			// Read again within the 4 minutes it is kept: no new request; after them, one.
+			await getPointFine(45.9238, 6.8691, false, 'acct-fine');
+			vi.advanceTimersByTime(241_000);
+			await getPointFine(45.924, 6.869, false, 'acct-fine');
+			const asked = fetches.map((f) => new URL(f));
+			expect(
+				asked.map((u) => [u.searchParams.get('lat'), u.searchParams.get('lon'), u.searchParams.get('cell')])
+			).toEqual([
+				['45.9', '6.85', '0.05'],
+				['45.92', '6.87', '0.01'],
+				['45.92', '6.87', '0.01']
+			]);
+			for (const f of fetches) expect(f).not.toMatch(/45\.924|6\.869/);
+		} finally {
+			envState.mePointLookupsPerDay = before;
+			vi.useRealTimers();
+		}
+	});
+
+	it('asks the forecast at the node too, once set, in France only, and as before on a 422', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const before = envState.mePointLookupsPerDay;
+		envState.mePointLookupsPerDay = '20';
+		try {
+			// Not set: never asked (the API in service does not know it).
+			let { getPointFine } = await import('./vigie');
+			expect((await getPointFine(45.924, 6.869, false, 'acct-b')).fineForecast).toBe(false);
+			expect(fetches.at(-1)).not.toContain('forecast_grid');
+			vi.resetModules();
+			envState.fineForecast = '1';
+			({ getPointFine } = await import('./vigie'));
+			// Chamonix, Ajaccio: France and Corsica, asked at 0.01°.
+			const alps = await getPointFine(45.924, 6.869, false, 'acct-b');
+			expect(alps).toMatchObject({ fine: true, fineForecast: true });
+			expect(new URL(fetches.at(-1)!).searchParams.get('forecast_grid')).toBe('0.01');
+			expect((await getPointFine(41.927, 8.737, false, 'acct-b')).fineForecast).toBe(true);
+			// Geneva, Monaco, Jersey, Guadeloupe: in the API's margin or France's box, not in the site's France.
+			const asked = fetches.length;
+			for (const [lat, lon] of [
+				[46.204, 6.143],
+				[43.731, 7.419],
+				[49.214, -2.131],
+				[16.241, -61.533]
+			]) {
+				expect([lat, (await getPointFine(lat, lon, false, 'acct-b')).fineForecast]).toEqual([lat, false]);
+			}
+			expect(fetches.slice(asked).filter((f) => f.includes('forecast_grid'))).toEqual([]);
+			// A 422: asked again without it, and said so.
+			envState.refuseFineForecast = true;
+			const refused = await getPointFine(48.857, 2.352, false, 'acct-b');
+			expect(refused).toMatchObject({ fine: true, fineForecast: false });
+			const last = fetches.slice(-2).map((f) => new URL(f).searchParams.get('forecast_grid'));
+			expect(last).toEqual(['0.01', null]);
+			// A node refused is not asked at 0.01° again for 6 hours: one request each time, not two.
+			vi.advanceTimersByTime(241_000);
+			const count = fetches.length;
+			await getPointFine(48.857, 2.352, false, 'acct-b');
+			expect(fetches.slice(count).map((f) => new URL(f).searchParams.get('forecast_grid'))).toEqual([null]);
+			vi.advanceTimersByTime(6 * 3600_000);
+			envState.refuseFineForecast = false;
+			expect((await getPointFine(48.857, 2.352, false, 'acct-b')).fineForecast).toBe(true);
+			// An API that ignores the parameter (or fell back to its 5 km cell) does not say so: the card does not say 1 km.
+			envState.saysFineForecast = false;
+			const plain = await getPointFine(44.837, -0.579, false, 'acct-b');
+			expect(new URL(fetches.at(-1)!).searchParams.get('forecast_grid')).toBe('0.01');
+			expect(plain).toMatchObject({ fine: true, fineForecast: false });
+		} finally {
+			envState.mePointLookupsPerDay = before;
+			envState.fineForecast = undefined;
+			envState.refuseFineForecast = false;
+			envState.saysFineForecast = true;
+			vi.useRealTimers();
+		}
+	});
 });
 
 describe('radar tile cache', () => {
 	let fetches: string[];
 	let status: number;
+	let headers: Record<string, string>;
 
 	beforeEach(() => {
 		vi.resetModules();
 		fetches = [];
 		status = 200;
+		headers = {};
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (input: string | URL) => {
 				fetches.push(String(input));
-				return new Response(status === 200 ? new Uint8Array([137, 80, 78, 71]) : null, { status });
+				return new Response(status === 200 ? new Uint8Array([137, 80, 78, 71]) : null, {
+					status,
+					headers
+				});
 			})
 		);
+	});
+
+	it('keeps a tile the API says immutable a day, and relays the address of a provisional image as it is', async () => {
+		const { getRadarTile } = await import('./vigie');
+		headers = { 'cache-control': 'public, max-age=86400, immutable', 'x-radar-complete': '1' };
+		expect(await getRadarTile('europe', '1000', 6, 33, 22)).toMatchObject({
+			immutable: true,
+			maxAge: 86_400
+		});
+		headers = { 'cache-control': 'public, max-age=300, immutable', 'x-radar-complete': '0' };
+		expect(await getRadarTile('europe', '1000-0', 6, 33, 22)).toMatchObject({ immutable: true, maxAge: 300 });
+		expect(fetches.map((u) => new URL(u).pathname)).toEqual([
+			'/v1/radar/europe/tiles/1000/6/33/22.png',
+			'/v1/radar/europe/tiles/1000-0/6/33/22.png'
+		]);
+		await getRadarTile('europe', '1000', 6, 33, 22);
+		await getRadarTile('europe', '1000-0', 6, 33, 22);
+		expect(fetches).toHaveLength(2);
+	});
+
+	it('does not keep a provisional image asked at its epoch: the complete one comes at the same address', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const { getRadarTile } = await import('./vigie');
+		headers = { 'cache-control': 'public, max-age=60', 'x-radar-complete': '0' };
+		expect(await getRadarTile('europe', 1000, 6, 33, 22)).toMatchObject({ immutable: false, maxAge: 60 });
+		// Shared 20 seconds by the visitors asking for it, then asked again.
+		await getRadarTile('europe', 1000, 6, 33, 22);
+		expect(fetches).toHaveLength(1);
+		vi.advanceTimersByTime(21_000);
+		headers = { 'cache-control': 'public, max-age=86400, immutable', 'x-radar-complete': '1' };
+		expect(await getRadarTile('europe', 1000, 6, 33, 22)).toMatchObject({ immutable: true });
+		expect(fetches).toHaveLength(2);
+		vi.useRealTimers();
+		// Even an API that would say immutable for it: `X-Radar-Complete: 0` at an epoch is not kept.
+		headers = { 'cache-control': 'public, max-age=86400, immutable', 'x-radar-complete': '0' };
+		expect(await getRadarTile('europe', 1300, 6, 33, 22)).toMatchObject({ immutable: false, maxAge: 60 });
 	});
 
 	afterEach(() => {
 		vi.unstubAllGlobals();
 	});
 
+	it('gives a list whose newest image is provisional a short life, without stale-while-revalidate', async () => {
+		const { radarListHeaders } = await import('./vigie');
+		const list = {
+			frames: [1000],
+			intervalMinutes: 5,
+			minZoom: 3,
+			maxZoom: 10,
+			bounds: [0, 0, 1, 1] as [number, number, number, number],
+			legend: [],
+			attribution: null
+		};
+		expect(radarListHeaders({ ...list, provisional: true })['cache-control']).toBe(
+			'public, max-age=15, s-maxage=30'
+		);
+		expect(radarListHeaders(list)['cache-control']).toMatch(
+			/max-age=150, s-maxage=300, stale-while-revalidate=600/
+		);
+	});
+
 	it('asks the API once for the same tile and again for another area, image or position', async () => {
 		const { getRadarTile } = await import('./vigie');
 		const a = await getRadarTile('france', 1000, 6, 33, 22);
 		const b = await getRadarTile('france', 1000, 6, 33, 22);
-		expect(Array.from(a ?? [])).toEqual([137, 80, 78, 71]);
+		// An API that says nothing of the life of its tiles (before the stamps): a tile of an image, kept a day.
+		expect(Array.from(a?.tile ?? [])).toEqual([137, 80, 78, 71]);
+		expect(a).toMatchObject({ immutable: true, maxAge: 86_400 });
 		expect(b).toEqual(a);
 		expect(fetches).toHaveLength(1);
 		await getRadarTile('antilles', 1000, 6, 33, 22);

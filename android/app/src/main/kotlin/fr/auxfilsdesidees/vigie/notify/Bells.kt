@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.notify
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AlertTarget
 import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.Choices
@@ -41,7 +42,7 @@ object Bells {
   fun body(token: String, timeZone: String?, places: List<FollowedPlace>): String =
     buildJsonObject {
         put("token", token)
-        put("lang", "fr")
+        put("lang", if (Lang.en) "en" else "fr")
         timeZone?.let { put("timeZone", it) }
         put(
           "places",
@@ -568,16 +569,47 @@ class BellSync(
     /** "1" while the server keeps rain alerts of this phone. */
     const val KEY_RULES = "rain_rules"
 
-    const val NOT_YET = "Le serveur de Vigie ne calcule pas encore les alertes de pluie."
-    const val REFUSED = "Le serveur de Vigie a refusé ces alertes de pluie."
-    const val FAILED = "Les alertes n'ont pas pu être transmises. Nouvel essai plus tard."
-    const val TARGETS_NOT_YET = "Le serveur de Vigie ne calcule pas encore les créneaux ni la neige fraîche : seules les alertes de pluie sont actives."
-    const val GUSTS_NOT_YET = "Le serveur de Vigie ne calcule pas encore les rafales ni la grêle : ces alertes attendent."
-    const val AURORA_NOT_YET = "Le serveur de Vigie ne calcule pas encore les aurores : ces alertes attendent."
-    const val GUSTS_AURORA_NOT_YET = "Le serveur de Vigie ne calcule pas encore les rafales, la grêle ni les aurores : ces alertes attendent."
-    const val ONLY_RAIN =
-      "Le serveur de Vigie ne calcule pas encore les rafales, la grêle, les aurores, les créneaux ni la neige fraîche : seules les " +
-        "alertes de pluie sont actives."
+    val NOT_YET: String
+      get() = Lang.pick(
+        "Le serveur de Vigie ne calcule pas encore les alertes de pluie.",
+        "The Vigie server does not compute rain alerts yet.",
+      )
+    val REFUSED: String
+      get() = Lang.pick(
+        "Le serveur de Vigie a refusé ces alertes de pluie.",
+        "The Vigie server refused these rain alerts.",
+      )
+    val FAILED: String
+      get() = Lang.pick(
+        "Les alertes n'ont pas pu être transmises. Nouvel essai plus tard.",
+        "The alerts could not be sent. Will try again later.",
+      )
+    val TARGETS_NOT_YET: String
+      get() = Lang.pick(
+        "Le serveur de Vigie ne calcule pas encore les créneaux ni la neige fraîche : seules les alertes de pluie sont actives.",
+        "The Vigie server does not compute activity slots or fresh snow yet: only rain alerts are active.",
+      )
+    val GUSTS_NOT_YET: String
+      get() = Lang.pick(
+        "Le serveur de Vigie ne calcule pas encore les rafales ni la grêle : ces alertes attendent.",
+        "The Vigie server does not compute gusts or hail yet: these alerts are waiting.",
+      )
+    val AURORA_NOT_YET: String
+      get() = Lang.pick(
+        "Le serveur de Vigie ne calcule pas encore les aurores : ces alertes attendent.",
+        "The Vigie server does not compute aurora alerts yet: these alerts are waiting.",
+      )
+    val GUSTS_AURORA_NOT_YET: String
+      get() = Lang.pick(
+        "Le serveur de Vigie ne calcule pas encore les rafales, la grêle ni les aurores : ces alertes attendent.",
+        "The Vigie server does not compute gusts, hail or aurora yet: these alerts are waiting.",
+      )
+    val ONLY_RAIN: String
+      get() = Lang.pick(
+        "Le serveur de Vigie ne calcule pas encore les rafales, la grêle, les aurores, les créneaux ni la neige fraîche : seules les " +
+          "alertes de pluie sont actives.",
+        "The Vigie server does not compute gusts, hail, aurora, activity slots or fresh snow yet: only rain alerts are active.",
+      )
   }
 
   /** One way of sending the rules: what goes, and what the note says when the server takes it. */

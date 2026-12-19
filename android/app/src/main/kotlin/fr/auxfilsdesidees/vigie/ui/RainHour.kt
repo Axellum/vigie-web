@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PointNow
 import kotlin.math.roundToInt
 
@@ -62,25 +63,33 @@ object RainHour {
    */
   fun title(v: View): String =
     when (v.status) {
-      Status.Now -> "Pluie en cours"
-      Status.Soon -> "Pluie dans ${v.inMin ?: 0}${NBSP}min"
-      Status.None -> if (v.halfHour) "Pas de pluie dans la demi-heure" else "Pas de pluie dans l’heure"
-      Status.Unknown -> "Pluie de l’heure non lue"
+      Status.Now -> Lang.pick("Pluie en cours", "Raining now")
+      Status.Soon -> Lang.pick("Pluie dans ${v.inMin ?: 0}${NBSP}min", "Rain in ${v.inMin ?: 0}${NBSP}min")
+      Status.None ->
+        if (v.halfHour) Lang.pick("Pas de pluie dans la demi-heure", "No rain in the next half hour")
+        else Lang.pick("Pas de pluie dans l’heure", "No rain in the next hour")
+      Status.Unknown -> Lang.pick("Pluie de l’heure non lue", "Rain of the hour not read")
     }
 
   /** The widget's detail: « environ 30 min · jusqu’à 2,4 mm/h », « prévision du modèle », nothing when unread. */
   fun detail(v: View): String? =
     when (v.status) {
-      Status.Now, Status.Soon -> "environ ${v.forMin ?: 0}${NBSP}min · jusqu’à ${rate(v.maxMmH)}${NBSP}mm/h"
-      Status.None -> if (v.halfHour) "radar prolongé par Vigie" else "prévision du modèle"
+      Status.Now, Status.Soon ->
+        Lang.pick(
+          "environ ${v.forMin ?: 0}${NBSP}min · jusqu’à ${rate(v.maxMmH)}${NBSP}mm/h",
+          "about ${v.forMin ?: 0}${NBSP}min · up to ${rate(v.maxMmH)}${NBSP}mm/h",
+        )
+      Status.None ->
+        if (v.halfHour) Lang.pick("radar prolongé par Vigie", "radar extended by Vigie")
+        else Lang.pick("prévision du modèle", "model forecast")
       Status.Unknown -> null
     }
 
-  /** « 2,4 », « 3 »: one decimal at most, French comma, as the widget's `number(lang, v, 1)`. */
+  /** « 2,4 », « 3 » (« 2.4 » in English): one decimal at most, as the widget's `number(lang, v, 1)`. */
   internal fun rate(v: Double?): String {
     if (v == null) return "—"
     val tenths = (v * 10).roundToInt()
-    return if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10},${tenths % 10}"
+    return if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10}${Lang.pick(",", ".")}${tenths % 10}"
   }
 
   private const val NBSP = '\u00A0'

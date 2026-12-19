@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.ClimateNormals
 import fr.auxfilsdesidees.vigie.data.ClimateRecent
 import fr.auxfilsdesidees.vigie.data.ClimateRecord
@@ -33,12 +34,15 @@ internal object PlaceBoard {
   private const val NBSP = '\u00A0'
 
   /** The views of the tab, in the order of their chips. */
-  enum class View(val label: String) {
-    Normal("Normal ?"),
-    Water("Eau"),
-    Risks("Risques"),
-    Sargassum("Sargasses"),
-    Eclipse("Éclipse"),
+  enum class View(private val fr: String, private val en: String) {
+    Normal("Normal ?", "Normal?"),
+    Water("Eau", "Water"),
+    Risks("Risques", "Risks"),
+    Sargassum("Sargasses", "Sargassum"),
+    Eclipse("Éclipse", "Eclipse");
+
+    val label: String
+      get() = Lang.pick(fr, en)
   }
 
   /** The tab is there where Météo-France reads the place: France, its overseas territories included (the card's Place page). */
@@ -57,16 +61,56 @@ internal object PlaceBoard {
   // ------------------------------------------------------------------------------------------------------------ words
 
   private val MONTHS = listOf("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+  private val MONTHS_EN = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
   private val MONTHS_SHORT = listOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+  private val MONTHS_SHORT_EN = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
-  fun monthName(m: Int?): String = m?.takeIf { it in 1..12 }?.let { MONTHS[it - 1] } ?: ""
+  fun monthName(m: Int?): String = m?.takeIf { it in 1..12 }?.let { Lang.pick(MONTHS, MONTHS_EN)[it - 1] } ?: ""
+
+  private fun monthShort(m: Int): String = Lang.pick(MONTHS_SHORT, MONTHS_SHORT_EN)[m - 1]
 
   private fun fmt(v: Double?, digits: Int = 0) = HomeBoard.fmt(v, digits)
 
   private fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
 
-  /** A height to the centimetre, its zeros kept (« 1,00 m »'s number). */
-  fun fixed(v: Double, digits: Int): String = String.format(java.util.Locale.ROOT, "%.${digits}f", v).replace('.', ',')
+  /** A height to the centimetre, its zeros kept (« 1,00 m » / « 1.00 m »). */
+  fun fixed(v: Double, digits: Int): String {
+    val s = String.format(java.util.Locale.ROOT, "%.${digits}f", v)
+    return if (Lang.en) s else s.replace('.', ',')
+  }
+
+  // Pure view-word helpers for PlaceBoardView.
+  fun rainOfDayTitle(): String = Lang.pick("Pluie du jour", "Today’s rain")
+
+  fun riverAxis(): List<String> = Lang.pick(listOf("avant-hier", "hier", "maintenant"), listOf("2 days ago", "yesterday", "now"))
+
+  fun groundwaterTitle(): String = Lang.pick("Nappe", "Groundwater")
+
+  fun seasonAxis(): List<String> = Lang.pick(listOf("Très bas", "Normal", "Très haut"), listOf("Very low", "Normal", "Very high"))
+
+  fun naturalRisksTitle(): String = Lang.pick("Naturels", "Natural")
+
+  fun techRisksTitle(): String = Lang.pick("Technologiques", "Technological")
+
+  fun fullReportLabel(): String = Lang.pick("Le rapport complet sur Géorisques", "Full report on Géorisques")
+
+  fun sargTitle(): String = Lang.pick("Gaz des sargasses échouées", "Stranded sargassum gases")
+
+  fun sargSubtitle(): String = Lang.pick("H2S, moyenne des 24 h, un point par capteur de Madininair.", "H2S, 24 h average, one dot per Madininair sensor.")
+
+  fun sargNote(): String = Lang.pick("Une mesure de l’air près du rivage, pas une prévision des échouements.", "Air measurement near the shore, not a stranding forecast.")
+
+  fun cloudsAtMaxTitle(): String = Lang.pick("Les nuages à l’heure du maximum", "Clouds at maximum")
+
+  fun eclipseLegend(): List<String> =
+    Lang.pick(
+      listOf("dégagé (≤ 25 %)", "entre les deux", "couvert (≥ 75 %)"),
+      listOf("clear (≤ 25%)", "in between", "overcast (≥ 75%)"),
+    )
+
+  fun eclipseWarning(): String = Lang.pick("Ne jamais regarder le Soleil sans lunettes d’éclipse.", "Never look at the Sun without eclipse glasses.")
+
+  fun sunAtMaxDescription(): String = Lang.pick("Le Soleil au maximum", "The Sun at maximum")
 
   /** « 9,3 km », « 12 km ». */
   fun km(d: Double): String = (if (d < 10) fmt(d, 1) else fmt(d)) + "${NBSP}km"
@@ -107,17 +151,18 @@ internal object PlaceBoard {
     return Triple(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
   }
 
-  /** « 23 déc. 2022 » (« 1er nov. 2020 ») of a day of the climate sheet; its year only when [short]. A year alone stays a year. */
+  /** « 23 déc. 2022 » (« 1er nov. 2020 ») / « 23 Dec 2022 » (« 1 Nov 2020 »). */
   fun recordDay(iso: String?, short: Boolean = false): String {
     if (iso == null) return ""
     val p = isoParts(iso) ?: return if (Regex("""^\d{4}$""").matches(iso)) iso else ""
     if (short) return p.first.toString()
-    return "${if (p.third == 1) "1er" else p.third.toString()} ${MONTHS_SHORT[p.second - 1]} ${p.first}"
+    val day = if (!Lang.en && p.third == 1) "1er" else p.third.toString()
+    return "$day ${monthShort(p.second)} ${p.first}"
   }
 
-  /** « lundi 30 novembre » of a civil date. */
+  /** « lundi 30 novembre » / « Monday 30 November » of a civil date. */
   private fun dayWords(y: Int, m: Int, d: Int, year: Boolean = false): String =
-    "${fr.auxfilsdesidees.vigie.ui.Words.dayName(daysOf(y, m, d))} $d ${MONTHS[m - 1]}${if (year) " $y" else ""}"
+    "${fr.auxfilsdesidees.vigie.ui.Words.dayName(daysOf(y, m, d))} $d ${monthName(m)}${if (year) " $y" else ""}"
 
   /** A line in parts: some bold, some in a tone (`vert`, `jaune`, `orange`, `rouge`, `t2`, `t3`, `wind`, `rain`) or a temperature's colour. */
   data class Part(val text: String, val bold: Boolean = false, val tone: String? = null, val tempC: Double? = null)
@@ -171,8 +216,8 @@ internal object PlaceBoard {
     // The records of a station that stopped measuring do not move any more: a value past them beats nothing.
     val active = n.station?.active != false
     val answers = mutableListOf<Answer>()
-    if (active && hot != null && dMax != null && dMax > hot.value) answers += Answer("thermo", dMax, false, "Au-dessus du record de chaleur de $month")
-    if (active && cold != null && dMin != null && dMin < cold.value) answers += Answer("thermo", dMin, false, "Sous le record de froid de $month")
+    if (active && hot != null && dMax != null && dMax > hot.value) answers += Answer("thermo", dMax, false, Lang.pick("Au-dessus du record de chaleur de $month", "Above the heat record for $month"))
+    if (active && cold != null && dMin != null && dMin < cold.value) answers += Answer("thermo", dMin, false, Lang.pick("Sous le record de froid de $month", "Below the cold record for $month"))
     val upMax = if (dMax != null && nMax != null) dMax - nMax else null
     val upMin = if (dMin != null && nMin != null) dMin - nMin else null
     val diffs = listOfNotNull(upMax, upMin)
@@ -180,28 +225,43 @@ internal object PlaceBoard {
     if (diffs.isNotEmpty()) {
       // A rule of the card, not of Météo-France: more than 1 °C on average from the normals is « milder » or « cooler ».
       val mean = diffs.average()
-      answers += Answer("jauge", dMax ?: nMax, false, if (mean > 1) "Plus doux que la normale" else if (mean < -1) "Plus frais que la normale" else "Proche des normales")
+      answers += Answer(
+        "jauge",
+        dMax ?: nMax,
+        false,
+        if (mean > 1) Lang.pick("Plus doux que la normale", "Milder than normal")
+        else if (mean < -1) Lang.pick("Plus frais que la normale", "Cooler than normal")
+        else Lang.pick("Proche des normales", "Close to normal"),
+      )
       // Said only when the night and the day differ by a degree or more, the larger of the two past the degree.
       if (abs(mean) > 1 && upMax != null && upMin != null && abs(abs(upMin) - abs(upMax)) >= 1) {
         val night = abs(upMin) > abs(upMax)
         val d = if (night) upMin else upMax
-        val where = if (d >= 0) "au-dessus de la normale" else "sous la normale"
-        mostly = if (night) "Surtout la nuit${NBSP}: minimum ${fmt(abs(d), 1)}° $where" else "Surtout le jour${NBSP}: maximum ${fmt(abs(d), 1)}° $where"
+        val where = if (d >= 0) Lang.pick("au-dessus de la normale", "above normal") else Lang.pick("sous la normale", "below normal")
+        mostly =
+          if (night) Lang.pick("Surtout la nuit${NBSP}: minimum ${fmt(abs(d), 1)}° $where", "Mostly at night: low ${fmt(abs(d), 1)}° $where")
+          else Lang.pick("Surtout le jour${NBSP}: maximum ${fmt(abs(d), 1)}° $where", "Mostly in daytime: high ${fmt(abs(d), 1)}° $where")
       }
     }
     val record = n.gust?.value?.let { it * 3.6 }
     val forecast = p.shortTerm?.steps.orEmpty().mapNotNull { it.gustKmh }.maxOrNull()
     if (record != null && forecast != null && forecast >= 0.85 * record) {
-      answers += Answer("vent", null, true, if (forecast >= record) "Rafales au niveau du record de $month" else "Rafales proches du record de $month")
+      answers += Answer(
+        "vent",
+        null,
+        true,
+        if (forecast >= record) Lang.pick("Rafales au niveau du record de $month", "Gusts at the record for $month")
+        else Lang.pick("Rafales proches du record de $month", "Gusts near the record for $month"),
+      )
     }
-    val stationAt = n.station?.distanceKm?.let { "station à ${fmt(it, 1)}${NBSP}km" } ?: ""
+    val stationAt = n.station?.distanceKm?.let { Lang.pick("station à ${fmt(it, 1)}${NBSP}km", "station ${fmt(it, 1)}${NBSP}km away") } ?: ""
     val thermo =
       if (listOf(dMax, dMin, nMax, nMin, hot?.value, cold?.value).any { it != null }) {
         val all = listOfNotNull(dMax, dMin, nMax, nMin, hot?.value, cold?.value)
         val lo = floor(all.min() - 2)
         val hi = ceil(all.max() + 2)
         Thermo(
-          title = if (hot != null && cold != null) "${cap(month)}, records et normales" else "Aujourd’hui, comparé à $month",
+          title = if (hot != null && cold != null) Lang.pick("${cap(month)}, records et normales", "${cap(month)}, records and normals") else Lang.pick("Aujourd’hui, comparé à $month", "Today compared to $month"),
           note = stationAt,
           lo = lo,
           hi = hi,
@@ -217,12 +277,20 @@ internal object PlaceBoard {
     val rainToday = day?.rainMm
     val rain =
       if (rainRec != null && rainToday != null)
-        RainLine(rainToday, "${fmt(rainToday, 1)}${NBSP}mm", "prévue", rainRec.value, "record ${fmt(rainRec.value, 1)}${NBSP}mm · ${recordDay(rainRec.date, w < 260)}")
+        RainLine(rainToday, "${fmt(rainToday, 1)}${NBSP}mm", Lang.pick("prévue", "forecast"), rainRec.value, Lang.pick("record ${fmt(rainRec.value, 1)}${NBSP}mm · ${recordDay(rainRec.date, w < 260)}", "record ${fmt(rainRec.value, 1)}${NBSP}mm · ${recordDay(rainRec.date, w < 260)}"))
       else null
     val since = listOf(hot, cold).mapNotNull { it?.since?.take(4) }.firstOrNull { Regex("""^\d{4}$""").matches(it) }
     val credit =
-      if (since != null) "Données : Météo-France (fiches climatologiques, records depuis $since, observations) · comparaison calculée par Vigie"
-      else "Données : Météo-France (fiches climatologiques, observations) · comparaison calculée par Vigie"
+      if (since != null)
+        Lang.pick(
+          "Données : Météo-France (fiches climatologiques, records depuis $since, observations) · comparaison calculée par Vigie",
+          "Data: Météo-France (climate sheets, records since $since, observations) · comparison computed by Vigie",
+        )
+      else
+        Lang.pick(
+          "Données : Météo-France (fiches climatologiques, observations) · comparaison calculée par Vigie",
+          "Data: Météo-France (climate sheets, observations) · comparison computed by Vigie",
+        )
     return NormalPage(answers, mostly, thermo, rain, recent?.let { measured(it, now, p.utcOffsetS, w) }, credit)
   }
 
@@ -231,12 +299,12 @@ internal object PlaceBoard {
     fun deg(v: Double) = "${fmt(v, 1)}°"
     fun signed(d: Double) = "${if (d >= 0) "+" else "−"}${fmt(abs(d), 1)}°"
     val out = mutableListOf<Mark>()
-    if (hot != null) out += Mark(hot.value, hot.value, "temp", deg(hot.value), " record de chaleur", recordDay(hot.date))
-    if (dMax != null) out += Mark(dMax, null, "text", deg(dMax), " maximum du jour${nMax?.let { " · ${signed(dMax - it)}" } ?: ""}", null)
-    if (nMax != null) out += Mark(nMax, null, "t3", null, "${deg(nMax)} normale du maximum", null)
-    if (dMin != null) out += Mark(dMin, null, "text", deg(dMin), " minimum du jour${nMin?.let { " · ${signed(dMin - it)}" } ?: ""}", null)
-    if (nMin != null) out += Mark(nMin, null, "t3", null, "${deg(nMin)} normale du minimum", null)
-    if (cold != null) out += Mark(cold.value, cold.value, "temp", deg(cold.value), " record de froid", recordDay(cold.date))
+    if (hot != null) out += Mark(hot.value, hot.value, "temp", deg(hot.value), Lang.pick(" record de chaleur", " heat record"), recordDay(hot.date))
+    if (dMax != null) out += Mark(dMax, null, "text", deg(dMax), Lang.pick(" maximum du jour", " today’s high") + (nMax?.let { " · ${signed(dMax - it)}" } ?: ""), null)
+    if (nMax != null) out += Mark(nMax, null, "t3", null, deg(nMax) + Lang.pick(" normale du maximum", " normal high"), null)
+    if (dMin != null) out += Mark(dMin, null, "text", deg(dMin), Lang.pick(" minimum du jour", " today’s low") + (nMin?.let { " · ${signed(dMin - it)}" } ?: ""), null)
+    if (nMin != null) out += Mark(nMin, null, "t3", null, deg(nMin) + Lang.pick(" normale du minimum", " normal low"), null)
+    if (cold != null) out += Mark(cold.value, cold.value, "temp", deg(cold.value), Lang.pick(" record de froid", " cold record"), recordDay(cold.date))
     return out.sortedByDescending { it.v }
   }
 
@@ -249,19 +317,29 @@ internal object PlaceBoard {
     val ago = if (d.date == isoDay(now - 86_400, offsetS)) 1 else if (d.date == isoDay(now - 2 * 86_400, offsetS)) 2 else return null
     if (d.tminC == null && d.tmaxC == null) return null
     val name = stationPlace(r.station?.name)
-    val word = if (ago == 1) "Hier" else "Avant-hier"
-    val said = listOfNotNull(
-      d.rainMm?.let { if (it >= 0.1) "${mm(it)} de pluie" else "sec" },
-      d.windMeanMs?.let { "vent moyen ${fmt(it * 3.6)}${NBSP}km/h" },
-    ).joinToString(" · ")
+    val word = if (ago == 1) Lang.pick("Hier", "Yesterday") else Lang.pick("Avant-hier", "Two days ago")
+    val said =
+      listOfNotNull(
+          d.rainMm?.let { if (it >= 0.1) Lang.pick("${mm(it)} de pluie", "${mm(it)} of rain") else Lang.pick("sec", "dry") },
+          d.windMeanMs?.let { Lang.pick("vent moyen ${fmt(it * 3.6)}${NBSP}km/h", "mean wind ${fmt(it * 3.6)}${NBSP}km/h") },
+        )
+        .joinToString(" · ")
     val normal =
       if (r.normalTminC != null && r.normalTmaxC != null && r.normalMonth != null)
-        "Normale de ${monthName(r.normalMonth)}${NBSP}: ${fmt(r.normalTminC)}° / ${fmt(r.normalTmaxC)}°"
+        Lang.pick(
+          "Normale de ${monthName(r.normalMonth)}${NBSP}: ${fmt(r.normalTminC)}° / ${fmt(r.normalTmaxC)}°",
+          "${monthName(r.normalMonth)} normal: ${fmt(r.normalTminC)}° / ${fmt(r.normalTmaxC)}°",
+        )
       else null
-    val notes = listOfNotNull(normal, if (d.doubtful) "Des mesures en cours de vérification ne sont pas montrées." else null).joinToString(" ")
+    val notes =
+      listOfNotNull(
+          normal,
+          if (d.doubtful) Lang.pick("Des mesures en cours de vérification ne sont pas montrées.", "Measurements under verification are not shown.") else null,
+        )
+        .joinToString(" ")
     // In a narrow column the distance of the station is left out, so that its name keeps to one line.
-    val note = r.station?.distanceKm?.takeIf { w >= 330 }?.let { "station à ${fmt(it, 1)}${NBSP}km" } ?: ""
-    return Measured(if (name.isNotEmpty()) "$word à $name" else word, note, d.tminC, d.tmaxC, said, notes)
+    val note = r.station?.distanceKm?.takeIf { w >= 330 }?.let { Lang.pick("station à ${fmt(it, 1)}${NBSP}km", "station ${fmt(it, 1)}${NBSP}km away") } ?: ""
+    return Measured(if (name.isNotEmpty()) Lang.pick("$word à $name", "$word at $name") else word, note, d.tminC, d.tmaxC, said, notes)
   }
 
   // ------------------------------------------------------------------------------------------------------------ Eau
@@ -289,6 +367,7 @@ internal object PlaceBoard {
 
   private val LEVEL_RANK = mapOf("yellow" to 1, "orange" to 2, "red" to 3)
   private val LEVEL_WORD = mapOf("yellow" to "jaune", "orange" to "orange", "red" to "rouge")
+  private val LEVEL_WORD_EN = mapOf("yellow" to "yellow", "orange" to "orange", "red" to "red")
   private val SEASON_WORDS =
     mapOf(
       "very_low" to "Très basse pour la saison",
@@ -296,6 +375,14 @@ internal object PlaceBoard {
       "normal" to "Normale pour la saison",
       "high" to "Haute pour la saison",
       "very_high" to "Très haute pour la saison",
+    )
+  private val SEASON_WORDS_EN =
+    mapOf(
+      "very_low" to "Very low for the season",
+      "low" to "Low for the season",
+      "normal" to "Normal for the season",
+      "high" to "High for the season",
+      "very_high" to "Very high for the season",
     )
   private val SEASON_TONE = mapOf("very_low" to "orange", "low" to "jaune", "normal" to "vert", "high" to "rain", "very_high" to "rainHeavy")
 
@@ -311,26 +398,38 @@ internal object PlaceBoard {
       val trend =
         if (series.size >= 2) {
           val d = series.last().heightM - series.first().heightM
-          if (d <= -TREND_M) Trend("↘", "baisse depuis avant-hier", "vert") else if (d >= TREND_M) Trend("↗", "hausse depuis avant-hier", "orange") else Trend("→", "stable depuis avant-hier", "t2")
+          if (d <= -TREND_M) Trend("↘", Lang.pick("baisse depuis avant-hier", "falling over the past 2 days"), "vert")
+          else if (d >= TREND_M) Trend("↗", Lang.pick("hausse depuis avant-hier", "rising over the past 2 days"), "orange")
+          else Trend("→", Lang.pick("stable depuis avant-hier", "steady over the past 2 days"), "t2")
         } else
           when (st.trend) {
-            "falling" -> Trend("↘", "en baisse", "vert")
-            "rising" -> Trend("↗", "en hausse", "orange")
-            "steady" -> Trend("→", "stable", "t2")
+            "falling" -> Trend("↘", Lang.pick("en baisse", "falling"), "vert")
+            "rising" -> Trend("↗", Lang.pick("en hausse", "rising"), "orange")
+            "steady" -> Trend("→", Lang.pick("stable", "steady"), "t2")
             else -> null
           }
       val notes = mutableListOf<String>()
       val q = st.flowM3s
       val m = if (wl.mainCode == st.code) wl.monthMeanFlowM3s else null
       if (q != null && m != null && m > 0 && wl.month != null) {
-        val words = if (q < m * FLOW_BELOW) "sous la" else if (q > m * FLOW_ABOVE) "au-dessus de la" else "proche de la"
-        notes += "Débit $words normale de ${monthName(wl.month)} (${fmt(m, if (m < 10) 1 else 0)}${NBSP}m³/s)"
+        val words =
+          if (q < m * FLOW_BELOW) Lang.pick("sous la", "below")
+          else if (q > m * FLOW_ABOVE) Lang.pick("au-dessus de la", "above")
+          else Lang.pick("proche de la", "near")
+        val valStr = "${fmt(m, if (m < 10) 1 else 0)}${NBSP}m³/s"
+        notes +=
+          Lang.pick(
+            "Débit $words normale de ${monthName(wl.month)} ($valStr)",
+            "Flow $words ${monthName(wl.month)} normal ($valStr)",
+          )
       }
       if (vigilances != null && !vigilances.unavailable) {
         val top = vigilances.items.filter { it.source == "vigicrues" && LEVEL_RANK[it.level] != null }.maxByOrNull { LEVEL_RANK[it.level]!! }
-        notes += if (top != null) "Vigicrues${NBSP}: vigilance ${LEVEL_WORD[top.level]}" else "Vigicrues${NBSP}: pas de vigilance"
+        notes +=
+          if (top != null) Lang.pick("Vigicrues${NBSP}: vigilance ${LEVEL_WORD[top.level]}", "Vigicrues: ${LEVEL_WORD_EN[top.level]} warning")
+          else Lang.pick("Vigicrues${NBSP}: pas de vigilance", "Vigicrues: no warning")
       }
-      st.observedUtc?.takeIf { now - it > 3 * 3600 }?.let { notes += "relevé à ${NearbyBoard.hm(it, offsetS)}" }
+      st.observedUtc?.takeIf { now - it > 3 * 3600 }?.let { notes += Lang.pick("relevé à ${NearbyBoard.hm(it, offsetS)}", "read at ${NearbyBoard.hm(it, offsetS)}") }
       River(
         name = riverName(st.name).ifEmpty { st.river ?: "" },
         km = st.distanceKm?.let(::km),
@@ -347,19 +446,28 @@ internal object PlaceBoard {
       // A well named in words (« NÎMES COURBESSAC (PIEZO) ») keeps its name; one named by a code (« PZ1 »), its commune.
       val named = (g.name ?: "").replace(Regex("""\s*\(piezo\)\s*""", RegexOption.IGNORE_CASE), "").trim()
       val name = if (named.contains(Regex("""\s"""))) titleCase(named) else g.commune ?: named
-      val `when` = g.observedUtc?.let { t -> civil(Math.floorDiv(t + offsetS, 86_400L)).let { (_, mo, d) -> "relevé du $d ${MONTHS_SHORT[mo - 1]}" } }
-      val rank = if (cls != null && g.seasonShareBelow != null && g.firstYear != null) "${(g.seasonShareBelow * 100).roundToInt()}${NBSP}% des relevés de cette saison depuis ${g.firstYear} étaient plus bas" else null
+      val `when` = g.observedUtc?.let { t -> civil(Math.floorDiv(t + offsetS, 86_400L)).let { (_, mo, d) -> Lang.pick("relevé du $d ${MONTHS_SHORT[mo - 1]}", "read on $d ${MONTHS_SHORT_EN[mo - 1]}") } }
+      val rank =
+        if (cls != null && g.seasonShareBelow != null && g.firstYear != null) {
+          val pct = (g.seasonShareBelow * 100).roundToInt()
+          Lang.pick(
+            "$pct${NBSP}% des relevés de cette saison depuis ${g.firstYear} étaient plus bas",
+            "$pct${NBSP}% of readings this season since ${g.firstYear} were lower",
+          )
+        } else null
       Well(
-        words = cls?.let { SEASON_WORDS[it] } ?: "Niveau de la nappe",
+        words = cls?.let { Lang.pick(SEASON_WORDS, SEASON_WORDS_EN)[it] } ?: Lang.pick("Niveau de la nappe", "Groundwater level"),
         tone = cls?.let { SEASON_TONE[it] },
-        depth = g.depthM?.let { "${fmt(it, 1)}${NBSP}m sous le sol" } ?: g.levelM?.let { "${fmt(it, 1)}${NBSP}m d’altitude" },
+        depth =
+          g.depthM?.let { Lang.pick("${fmt(it, 1)}${NBSP}m sous le sol", "${fmt(it, 1)}${NBSP}m below ground") }
+            ?: g.levelM?.let { Lang.pick("${fmt(it, 1)}${NBSP}m d’altitude", "${fmt(it, 1)}${NBSP}m elevation") },
         share = g.seasonShareBelow?.coerceIn(0.0, 1.0),
         gauge = cls != null,
         note = listOfNotNull(name.takeIf { it.isNotEmpty() }?.let { if (`when` != null) "$it, $`when`" else it }, rank).joinToString(" · "),
       )
     }
     val names = listOfNotNull("Vigicrues".takeIf { vigilances != null && !vigilances.unavailable }, "Hub'Eau (OFB, BRGM)")
-    return WaterPage(river, well, "Données${NBSP}: ${names.joinToString(", ")} · relayées par Vigie")
+    return WaterPage(river, well, Lang.pick("Données${NBSP}: ${names.joinToString(", ")} · relayées par Vigie", "Data: ${names.joinToString(", ")} · relayed by Vigie"))
   }
 
   // ------------------------------------------------------------------------------------------------------------ Risques
@@ -372,6 +480,14 @@ internal object PlaceBoard {
       "industrial_sites" to "Installations classées", "nuclear" to "Nucléaire", "hazardous_pipelines" to "Canalisations de matières dangereuses",
       "soil_pollution" to "Pollution des sols", "dam_failure" to "Rupture de barrage", "mining" to "Risques miniers",
     )
+  private val RISK_NAMES_EN =
+    mapOf(
+      "flood" to "Flooding", "groundwater_flooding" to "Groundwater flooding", "coastal" to "Coastal risks", "earthquake" to "Earthquake",
+      "ground_movement" to "Ground movement", "coastline_retreat" to "Coastline retreat", "clay_shrink_swell" to "Clay shrink-swell",
+      "avalanche" to "Avalanche", "forest_fire" to "Wildfire", "volcano" to "Volcanic eruption", "cyclone" to "Cyclone", "radon" to "Radon",
+      "industrial_sites" to "Industrial sites", "nuclear" to "Nuclear", "hazardous_pipelines" to "Hazardous pipelines",
+      "soil_pollution" to "Soil pollution", "dam_failure" to "Dam failure", "mining" to "Mining risks",
+    )
   private val RISK_GLYPH =
     mapOf(
       "flood" to "goutte", "groundwater_flooding" to "goutte", "coastal" to "vagues", "earthquake" to "onde", "ground_movement" to "montagne",
@@ -379,10 +495,13 @@ internal object PlaceBoard {
       "cyclone" to "vent", "radon" to "info",
     )
   private val LEVEL_WORDS = mapOf("very_low" to "très faible", "low" to "faible", "moderate" to "moyen", "high" to "fort", "very_high" to "très fort")
+  private val LEVEL_WORDS_EN = mapOf("very_low" to "very low", "low" to "low", "moderate" to "moderate", "high" to "high", "very_high" to "very high")
   private val LEVEL_TONE = mapOf("very_low" to "vert", "low" to "vert", "moderate" to "orange", "high" to "rouge", "very_high" to "rouge")
   private val ZONE_WORDS = mapOf(1 to "très faible", 2 to "faible", 3 to "modéré", 4 to "moyen", 5 to "fort")
+  private val ZONE_WORDS_EN = mapOf(1 to "very low", 2 to "low", 3 to "moderate", 4 to "medium", 5 to "high")
   private val SEISMIC_TONE = mapOf(1 to "vert", 2 to "vert", 3 to "orange", 4 to "rouge", 5 to "rouge")
   private val RADON_WORDS = mapOf(1 to "faible", 2 to "faible", 3 to "significatif")
+  private val RADON_WORDS_EN = mapOf(1 to "low", 2 to "low", 3 to "significant")
   private val RADON_TONE = mapOf(1 to "vert", 2 to "jaune", 3 to "orange")
 
   /** A row of the Risks view: its glyph and name, what Géorisques says at the position or in the commune, its tone (null: grey). */
@@ -392,36 +511,39 @@ internal object PlaceBoard {
 
   /** One row (the card's `riskRow`): at the position first (« à l’adresse »), else in the commune. */
   fun riskRow(r: PlaceRisk, k: PlaceRisks): RiskRow? {
-    val name = RISK_NAMES[r.id] ?: return null
+    val name = Lang.pick(RISK_NAMES, RISK_NAMES_EN)[r.id] ?: return null
     val here = r.atStatus == "existing" || r.atStatus == "concerned"
-    val at = r.atLevel?.takeIf { it in LEVEL_WORDS }
-    val inC = r.inLevel?.takeIf { it in LEVEL_WORDS }
+    val levels = Lang.pick(LEVEL_WORDS, LEVEL_WORDS_EN)
+    val at = r.atLevel?.takeIf { it in levels }
+    val inC = r.inLevel?.takeIf { it in levels }
     var text: String
     var tone: String?
     if (r.id == "earthquake" && k.seismicZone != null) {
-      text = "${ZONE_WORDS[k.seismicZone]} (zone ${k.seismicZone})"
+      text = "${Lang.pick(ZONE_WORDS, ZONE_WORDS_EN)[k.seismicZone]} (zone ${k.seismicZone})"
       tone = SEISMIC_TONE[k.seismicZone]
     } else if (r.id == "radon" && k.radonClass != null) {
-      text = "${RADON_WORDS[k.radonClass]} (classe ${k.radonClass})"
+      text = "${Lang.pick(RADON_WORDS, RADON_WORDS_EN)[k.radonClass]} (${Lang.pick("classe", "class")} ${k.radonClass})"
       tone = RADON_TONE[k.radonClass]
     } else if (here && at != null && inC != null && inC != at) {
-      text = "${LEVEL_WORDS[at]} ici, ${LEVEL_WORDS[inC]} dans la commune"
+      text = Lang.pick("${levels[at]} ici, ${levels[inC]} dans la commune", "${levels[at]} here, ${levels[inC]} in the municipality")
       tone = LEVEL_TONE[at]
     } else if (here && at != null) {
-      text = "${LEVEL_WORDS[at]} à l’adresse"
+      text = Lang.pick("${levels[at]} à l’adresse", "${levels[at]} at this address")
       tone = LEVEL_TONE[at]
     } else if (here) {
-      text = "à l’adresse"
+      text = Lang.pick("à l’adresse", "at this address")
       tone = "orange"
     } else {
-      text = "dans la commune"
+      text = Lang.pick("dans la commune", "in the municipality")
       tone = null
     }
     val s = k.sites
     if (r.id == "industrial_sites" && s != null) {
       val n = s.sevesoHigh + s.sevesoLow
       val radius = s.radiusKm?.let { "${fmt(it)}${NBSP}km" } ?: ""
-      text += if (n > 0) " (${s.total} à moins de $radius, dont $n Seveso)" else " (${s.total} à moins de $radius, aucune Seveso)"
+      text +=
+        if (n > 0) Lang.pick(" (${s.total} à moins de $radius, dont $n Seveso)", " (${s.total} within $radius, $n Seveso)")
+        else Lang.pick(" (${s.total} à moins de $radius, aucune Seveso)", " (${s.total} within $radius, none Seveso)")
       if (s.sevesoHigh > 0) tone = "orange"
     }
     return RiskRow(r.id, RISK_GLYPH[r.id] ?: "danger", name, text, tone, here)
@@ -430,7 +552,7 @@ internal object PlaceBoard {
   /** The Risks view: the natural risks then the technological ones, each at the position first, then the commune, in Géorisques' order. */
   fun risks(k: PlaceRisks): RisksPage {
     fun rows(list: List<PlaceRisk>) = list.mapNotNull { riskRow(it, k) }.let { all -> all.filter { it.here } + all.filter { !it.here } }
-    return RisksPage(rows(k.natural), rows(k.technological), k.reportUrl, "Données${NBSP}: Géorisques (BRGM) · relayées par Vigie")
+    return RisksPage(rows(k.natural), rows(k.technological), k.reportUrl, Lang.pick("Données${NBSP}: Géorisques (BRGM) · relayées par Vigie", "Data: Géorisques (BRGM) · relayed by Vigie"))
   }
 
   // ------------------------------------------------------------------------------------------------------------ Sargasses
@@ -440,7 +562,10 @@ internal object PlaceBoard {
   const val SARG_FROM = 3
 
   /** Madininair's five words of a level. */
-  val SARG_WORDS = listOf("", "très faible", "faible", "moyen", "élevé", "très élevé")
+  private val SARG_WORDS_FR = listOf("", "très faible", "faible", "moyen", "élevé", "très élevé")
+  private val SARG_WORDS_EN = listOf("", "very low", "low", "moderate", "high", "very high")
+  val SARG_WORDS: List<String>
+    get() = Lang.pick(SARG_WORDS_FR, SARG_WORDS_EN)
 
   /** The tone of a level of Madininair: 1-2 green, 3 yellow, 4 orange, 5 red. */
   fun sargTone(level: Int): String = if (level <= 2) "vert" else if (level == 3) "jaune" else if (level == 4) "orange" else "rouge"
@@ -473,7 +598,7 @@ internal object PlaceBoard {
     val nearTop = communes.filter { (s, _, _) -> s.first().communeKm?.let { it <= SARG_NEAR_KM } == true }.maxOfOrNull { it.second ?: 0 } ?: 0
     val day = isoParts(g.date)?.let { (y, m, d) -> dayWords(y, m, d) }
     return SargPage(
-      day = day?.let { "$it, midi" },
+      day = day?.let { Lang.pick("$it, midi", "$it, noon") },
       communes =
         communes.map { (sites, top, peak) ->
           val first = sites.first()
@@ -487,7 +612,7 @@ internal object PlaceBoard {
           )
         },
       nearTop = nearTop,
-      credit = "Données${NBSP}: Madininair · relayées par Vigie",
+      credit = Lang.pick("Données${NBSP}: Madininair · relayées par Vigie", "Data: Madininair · relayed by Vigie"),
     )
   }
 
@@ -497,6 +622,7 @@ internal object PlaceBoard {
   private const val ENSEMBLE_S = 14 * 86_400L
 
   private val KIND = mapOf("total" to "totale", "annular" to "annulaire", "partial" to "partielle")
+  private val KIND_EN = mapOf("total" to "total", "annular" to "annular", "partial" to "partial")
 
   /** A column of the times: its name, its time, the Sun then. */
   data class EclCol(val label: String, val time: String, val below: String, val main: Boolean)
@@ -531,7 +657,9 @@ internal object PlaceBoard {
     val s = Math.floorMod(ts + (offset ?: 0), 86_400L)
     val h = s / 3600
     val m = s % 3600 / 60
-    val t = if (m == 0L) "$h${NBSP}h" else "$h${NBSP}h${NBSP}${m.toString().padStart(2, '0')}"
+    val t =
+      if (Lang.en) "${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}"
+      else if (m == 0L) "$h${NBSP}h" else "$h${NBSP}h${NBSP}${m.toString().padStart(2, '0')}"
     return if (offset != null) t else "$t${NBSP}UTC"
   }
 
@@ -539,13 +667,13 @@ internal object PlaceBoard {
     val o = offset ?: 0
     val key = Math.floorDiv(ts + o, 86_400L)
     val today = Math.floorDiv(now + o, 86_400L)
-    if (key == today) return "aujourd’hui"
-    if (key == today + 1) return "demain"
+    if (key == today) return Lang.pick("aujourd’hui", "today")
+    if (key == today + 1) return Lang.pick("demain", "tomorrow")
     val (y, m, d) = civil(key)
     return dayWords(y, m, d, year || y != civil(today).first)
   }
 
-  private fun pct(share: Double) = "${fmt(share * 100)}${NBSP}%"
+  private fun pct(share: Double) = "${fmt(share * 100)}${if (Lang.en) "%" else "${NBSP}%"}"
 
   private fun duration(s: Double) = if (s >= 60) "${floor(s / 60).toInt()}${NBSP}min${NBSP}${(s % 60).roundToInt().toString().padStart(2, '0')}${NBSP}s" else "${s.roundToInt()}${NBSP}s"
 
@@ -554,12 +682,12 @@ internal object PlaceBoard {
     val a = attribution ?: ""
     val parts =
       listOfNotNull(
-        "prédictions de Fred Espenak (NASA GSFC)".takeIf { "Espenak" in a },
-        "ΔT${NBSP}: IERS".takeIf { "IERS" in a },
-        "nuages des années passées${NBSP}: ERA5 (Copernicus)".takeIf { "ERA5" in a },
+        Lang.pick("prédictions de Fred Espenak (NASA GSFC)", "predictions by Fred Espenak (NASA GSFC)").takeIf { "Espenak" in a },
+        "ΔT${if (Lang.en) ": " else "${NBSP}: "}IERS".takeIf { "IERS" in a },
+        Lang.pick("nuages des années passées${NBSP}: ERA5 (Copernicus)", "past years’ clouds: ERA5 (Copernicus)").takeIf { "ERA5" in a },
         "Open-Meteo".takeIf { "Open-Meteo" in a },
       )
-    return if (parts.isEmpty()) "" else "Données${NBSP}: ${parts.joinToString(" · ")}"
+    return if (parts.isEmpty()) "" else Lang.pick("Données${NBSP}: ", "Data: ") + parts.joinToString(" · ")
   }
 
   /**
@@ -572,47 +700,89 @@ internal object PlaceBoard {
     val begin = e.contact("partial_begin")
     val finish = e.contact("partial_end")
     val peak = max?.timeUtc ?: e.greatestUtc
-    val k = KIND[e.hereKind] ?: "partielle"
-    val here = mutableListOf(Part("Éclipse $k ici"))
+    val kinds = Lang.pick(KIND, KIND_EN)
+    val k = kinds[e.hereKind] ?: Lang.pick("partielle", "partial")
+    val here = mutableListOf(Part(Lang.pick("Éclipse $k ici", "${cap(k)} eclipse here")))
     when {
-      e.hereKind == "total" && e.centralDurationS != null -> here += Part(" · ${duration(e.centralDurationS)} de totalité")
-      e.hereKind == "annular" && e.centralDurationS != null -> here += Part(" · ${duration(e.centralDurationS)} d’anneau")
+      e.hereKind == "total" && e.centralDurationS != null -> here += Part(Lang.pick(" · ${duration(e.centralDurationS)} de totalité", " · ${duration(e.centralDurationS)} of totality"))
+      e.hereKind == "annular" && e.centralDurationS != null -> here += Part(Lang.pick(" · ${duration(e.centralDurationS)} d’anneau", " · ${duration(e.centralDurationS)} of annularity"))
       e.obscuration != null -> {
         here += Part(" · ")
         here += Part(pct(e.obscuration), bold = true)
-        here += Part(" du Soleil caché")
+        here += Part(Lang.pick(" du Soleil caché", " of the Sun covered"))
       }
     }
-    val other = e.kind?.let { KIND[it] }
-    val wider = if (e.hereKind == "partial" && e.kind != "partial" && other != null) "${cap(other)} ailleurs sur sa bande" else null
+    val other = e.kind?.let { kinds[it] }
+    val wider =
+      if (e.hereKind == "partial" && e.kind != "partial" && other != null)
+        Lang.pick("${cap(other)} ailleurs sur sa bande", "${cap(other)} elsewhere along its path")
+      else null
     fun col(label: String, ct: EclipseContact?, edge: Pair<Long, String>?, main: Boolean): EclCol {
       val time = ct?.let { eclHm(it.timeUtc, offset) } ?: edge?.let { eclHm(it.first, offset) } ?: "–"
       val below =
-        if (ct != null) (if (ct.sunUp == true && ct.sunAltitudeDeg != null) "Soleil à ${fmt(ct.sunAltitudeDeg)}°" else "Soleil couché")
+        if (ct != null) (if (ct.sunUp == true && ct.sunAltitudeDeg != null) Lang.pick("Soleil à ${fmt(ct.sunAltitudeDeg)}°", "Sun at ${fmt(ct.sunAltitudeDeg)}°") else Lang.pick("Soleil couché", "Sun below horizon"))
         else edge?.second ?: ""
       return EclCol(label, time, below, main)
     }
-    val rise = e.sunriseUtc?.let { it to "lever" }
-    val set = e.sunsetUtc?.let { it to "coucher" }
-    val cols = listOf(col("Début", begin, if (begin == null) rise else null, false), col("Maximum", max, null, true), col("Fin", finish, if (finish == null) set else null, false))
-    val edges = listOfNotNull(
-      rise?.takeIf { begin == null }?.let { "Le Soleil se lève éclipsé à ${eclHm(it.first, offset)}" },
-      set?.takeIf { finish == null }?.let { "Le Soleil se couche éclipsé à ${eclHm(it.first, offset)}" },
-    )
+    val rise = e.sunriseUtc?.let { it to Lang.pick("lever", "sunrise") }
+    val set = e.sunsetUtc?.let { it to Lang.pick("coucher", "sunset") }
+    val cols =
+      listOf(
+        col(Lang.pick("Début", "Start"), begin, if (begin == null) rise else null, false),
+        col("Maximum", max, null, true),
+        col(Lang.pick("Fin", "End"), finish, if (finish == null) set else null, false),
+      )
+    val edges =
+      listOfNotNull(
+        rise?.takeIf { begin == null }?.let { Lang.pick("Le Soleil se lève éclipsé à ${eclHm(it.first, offset)}", "The Sun rises eclipsed at ${eclHm(it.first, offset)}") },
+        set?.takeIf { finish == null }?.let { Lang.pick("Le Soleil se couche éclipsé à ${eclHm(it.first, offset)}", "The Sun sets eclipsed at ${eclHm(it.first, offset)}") },
+      )
     val clouds = mutableListOf<CloudRow>()
-    e.coverPct?.let { clouds += CloudRow("Prévision heure par heure", "${fmt(it)}${NBSP}% de nuages", false, null, false) }
-    e.past?.let { clouds += CloudRow("Années passées · ${it.years ?: ""}", "${pct(it.clearShare)} dégagé", false, it, false) }
+    e.coverPct?.let {
+      clouds += CloudRow(
+        Lang.pick("Prévision heure par heure", "Hourly forecast"),
+        Lang.pick("${fmt(it)}${NBSP}% de nuages", "${fmt(it)}% clouds"),
+        false,
+        null,
+        false,
+      )
+    }
+    e.past?.let {
+      clouds += CloudRow(
+        Lang.pick("Années passées · ${it.years ?: ""}", "Past years · ${it.years ?: ""}"),
+        Lang.pick("${pct(it.clearShare)} dégagé", "${pct(it.clearShare)} clear"),
+        false,
+        it,
+        false,
+      )
+    }
     val later = e.ensemble == null && peak - now > ENSEMBLE_S
     val ens = e.ensemble
     if (ens != null) {
-      clouds += CloudRow("Prévision · ${ens.samples} scénarios ECMWF", "${(ens.clearShare * ens.samples).roundToInt()}/${ens.samples} dégagés", false, ens, false)
+      clouds += CloudRow(
+        Lang.pick("Prévision · ${ens.samples} scénarios ECMWF", "Forecast · ${ens.samples} ECMWF scenarios"),
+        Lang.pick("${(ens.clearShare * ens.samples).roundToInt()}/${ens.samples} dégagés", "${(ens.clearShare * ens.samples).roundToInt()}/${ens.samples} clear"),
+        false,
+        ens,
+        false,
+      )
     } else if (later) {
       val (_, m, d) = civil(Math.floorDiv(peak - ENSEMBLE_S + (offset ?: 0), 86_400L))
-      clouds += CloudRow("Prévision · scénarios ECMWF", "dès le $d ${MONTHS[m - 1]}", true, null, true)
+      clouds += CloudRow(
+        Lang.pick("Prévision · scénarios ECMWF", "Forecast · ECMWF scenarios"),
+        Lang.pick("dès le $d ${MONTHS[m - 1]}", "from $d ${MONTHS_EN[m - 1]}"),
+        true,
+        null,
+        true,
+      )
     }
     val note =
-      if (later) "La prévision d’ensemble s’ajoutera 14 jours avant l’éclipse."
-      else if (ens != null && e.coverPct == null) "Plusieurs jours avant, la prévision des nuages reste incertaine : les scénarios se contredisent souvent."
+      if (later) Lang.pick("La prévision d’ensemble s’ajoutera 14 jours avant l’éclipse.", "The ensemble forecast will appear 14 days before the eclipse.")
+      else if (ens != null && e.coverPct == null)
+        Lang.pick(
+          "Plusieurs jours avant, la prévision des nuages reste incertaine : les scénarios se contredisent souvent.",
+          "Several days out, the cloud forecast remains uncertain: scenarios often disagree.",
+        )
       else null
     return EclipsePage(
       day = cap(eclDay(peak, now, offset, true)),
@@ -645,13 +815,13 @@ internal object PlaceBoard {
   /** « 1,37 m » from a metre, « 46 cm » under it. */
   fun snowDepth(cm: Double): String = if (cm >= 100) "${fmt(cm / 100, 2)}${NBSP}m" else "${fmt(cm)}${NBSP}cm"
 
-  /** « aujourd’hui », « hier » at the place, else the day of [ts] (« 28 nov. »). */
+  /** « aujourd’hui », « hier » at the place, else the day of [ts] (« 28 nov. » / « 28 Nov »). */
   fun snowDay(ts: Long, now: Long, offsetS: Int): String {
     val d = Math.floorDiv(now + offsetS, 86_400L) - Math.floorDiv(ts + offsetS, 86_400L)
-    if (d == 0L) return "aujourd’hui"
-    if (d == 1L) return "hier"
+    if (d == 0L) return Lang.pick("aujourd’hui", "today")
+    if (d == 1L) return Lang.pick("hier", "yesterday")
     val (_, m, day) = civil(Math.floorDiv(ts, 86_400L))
-    return "$day ${MONTHS_SHORT[m - 1]}"
+    return "$day ${monthShort(m)}"
   }
 
   fun snow(s: SnowDepth, now: Long, offsetS: Int): SnowPage? {
@@ -661,21 +831,41 @@ internal object PlaceBoard {
     val st = s.station
     if (st != null) {
       val at = s.levels.indexOfFirst { it.elevationM < st.elevationM }
-      rows.add(if (at < 0) rows.size else at, SnowRow(NearbyBoard.metres(st.elevationM), st.depthCm, "mesuré${NBSP}: ${snowDepth(st.depthCm)}", true))
+      rows.add(
+        if (at < 0) rows.size else at,
+        SnowRow(NearbyBoard.metres(st.elevationM), st.depthCm, Lang.pick("mesuré${NBSP}: ${snowDepth(st.depthCm)}", "measured: ${snowDepth(st.depthCm)}"), true),
+      )
     }
     val scale = maxOf(SNOW_SCALE_CM, (ceil(rows.maxOf { it.depthCm } / 100) * 100).toInt())
     val day = snowDay(daysOf(y, mo, d) * 86_400L + 43_200L, now, offsetS)
     val notes =
       listOfNotNull(
-        "Barres${NBSP}: modèle de Météo-France pour le massif ${s.massif ?: "–"}, terrain plat ($day).",
-        "Une barre pleine = ${snowDepth(scale.toDouble())}, un pointillé par mètre.",
-        "Entre deux paliers de 300${NBSP}m, la hauteur est interpolée.".takeIf { s.levels.any { it.interpolated } },
-        st?.observedUtc?.let { t -> "En bleu${NBSP}: hauteur mesurée ${snowDay(t, now, offsetS)} ${NearbyBoard.hm(t, offsetS)}${st.name?.let { " par le poste $it" } ?: ""}." },
+        Lang.pick(
+          "Barres${NBSP}: modèle de Météo-France pour le massif ${s.massif ?: "–"}, terrain plat ($day).",
+          "Bars: Météo-France model for the ${s.massif ?: "–"} massif, flat ground ($day).",
+        ),
+        Lang.pick(
+          "Une barre pleine = ${snowDepth(scale.toDouble())}, un pointillé par mètre.",
+          "Full bar = ${snowDepth(scale.toDouble())}, one dotted line per metre.",
+        ),
+        Lang.pick(
+          "Entre deux paliers de 300${NBSP}m, la hauteur est interpolée.",
+          "Between 300${NBSP}m steps, depth is interpolated.",
+        ).takeIf { s.levels.any { it.interpolated } },
+        st?.observedUtc?.let { t ->
+          Lang.pick(
+            "En bleu${NBSP}: hauteur mesurée ${snowDay(t, now, offsetS)} ${NearbyBoard.hm(t, offsetS)}${st.name?.let { " par le poste $it" } ?: ""}.",
+            "In blue: measured depth ${snowDay(t, now, offsetS)} ${NearbyBoard.hm(t, offsetS)}${st.name?.let { " by station $it" } ?: ""}.",
+          )
+        },
       )
     return SnowPage(day, rows, scale, notes.joinToString(" "))
   }
 
   /** The block's credit in the area's credit line: the model of Météo-France, when the API named it. */
   fun snowCredit(s: SnowDepth?): String? =
-    s?.attribution?.let { "neige au sol${NBSP}: ${if (it.startsWith("Source: Météo-France")) "Météo-France (modèle nivologique)" else it}" }
+    s?.attribution?.let {
+      val src = if (it.startsWith("Source: Météo-France")) Lang.pick("Météo-France (modèle nivologique)", "Météo-France (snow model)") else it
+      Lang.pick("neige au sol${NBSP}: $src", "snow on the ground: $src")
+    }
 }
