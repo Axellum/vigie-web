@@ -77,6 +77,15 @@ object VigieNotifications {
     context.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(red, others))
   }
 
+  /** Updates the existing channels' localized names and descriptions after a language change without altering user settings. */
+  fun refreshChannelsIfCreated(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val manager = context.getSystemService(NotificationManager::class.java)
+    if (manager.getNotificationChannel(CHANNEL_RED) != null || manager.getNotificationChannel(CHANNEL_ALERTS) != null) {
+      makeChannels(context)
+    }
+  }
+
   /**
    * The registration token the server sends to, made at the first call: the automatic start of Firebase
    * Messaging stays off (manifest) until the person turns the notifications on.

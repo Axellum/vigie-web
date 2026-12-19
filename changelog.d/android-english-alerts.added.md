@@ -1,0 +1,1 @@
+- Android: the alerts screen, alert creation sheets and notification sync/error messages follow the app language in English (while keeping "Ici" as the server name for the current-location place).

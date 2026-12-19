@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AuroraAlert
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
@@ -36,6 +37,24 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /** The colour of the line of « Mes alertes »: the green of an aurora. */
 private val AURORA_TINT get() = VigieColors.Good
+
+internal object AuroraSheetWords {
+  fun qWhen(numbered: Boolean = false): String =
+    if (numbered) Lang.pick("3. Quand me prévenir ?", "3. When should I alert you?")
+    else Lang.pick("Me prévenir quand ?", "When should I alert you?")
+
+  fun hereNote(): String =
+    Lang.pick(
+      "« Ici » suit le téléphone : Vigie ne le suit pas pour les aurores. Enregistrez le lieu pour être prévenu.",
+      "\"Here\" follows the phone: Vigie does not track it for aurora alerts. Save the place to be alerted.",
+    )
+
+  fun save(): SaveWords =
+    SaveWords(
+      Lang.pick("Enregistrer ce lieu", "Save this place"),
+      Lang.pick("des aurores", "aurora alerts"),
+    )
+}
 
 /**
  * The questions of the sheet I for the place [place]: the levels, the box of the night, the summary, the button and, when the
@@ -52,20 +71,14 @@ internal fun AuroraQuestions(viewModel: HomeViewModel, place: FollowedPlace, num
   val gate = rememberNotifyGate { denied = true }
   val label = place.place.label
 
-  Question(if (numbered) "3. Quand me prévenir ?" else "Me prévenir quand ?")
+  Question(AuroraSheetWords.qWhen(numbered))
   FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     AuroraAlert.LEVELS.forEach { l -> Chip(AuroraWords.chip(l), chosen = l == level) { level = l } }
   }
   TickBox(AuroraWords.NIGHT, AuroraWords.NIGHT_NOTE, night, enabled = true) { night = it }
   SummaryBox(AuroraWords.summary(level, night, label))
   if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
-  AmberButton(
-    when {
-      set == null -> "Créer l'alerte"
-      set.on -> "Garder ce réglage"
-      else -> "Rallumer l'alerte"
-    }
-  ) {
+  AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true, createLabel = AlertSheetWords.createAlert())) {
     gate {
       viewModel.setAurora(place.key, AuroraAlert(level, night))
       onClose()
@@ -94,7 +107,7 @@ internal fun AuroraSheet(viewModel: HomeViewModel, key: String, onClose: () -> U
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       when {
-        place == null -> Text("Ce lieu n'est plus suivi.", color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
+        place == null -> Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
         place.place.here -> {
           Text(AuroraWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
           SheetHint(AuroraWords.OFFICIAL)
@@ -127,7 +140,9 @@ internal fun AuroraAlertLine(f: FollowedPlace, rule: RuleSeen?, now: Long, offse
   )
 }
 
-internal const val HERE_AURORA_NOTE = "« Ici » suit le téléphone : Vigie ne le suit pas pour les aurores. Enregistrez le lieu pour être prévenu."
+internal val HERE_AURORA_NOTE: String
+  get() = AuroraSheetWords.hereNote()
 
 /** The words of « Enregistrer ce lieu » for the aurora. */
-internal val AURORA_SAVE = SaveWords("Enregistrer ce lieu", "des aurores")
+internal val AURORA_SAVE: SaveWords
+  get() = AuroraSheetWords.save()

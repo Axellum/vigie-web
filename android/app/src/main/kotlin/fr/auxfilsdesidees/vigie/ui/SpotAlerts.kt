@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AlertTarget
 import fr.auxfilsdesidees.vigie.data.Beach
@@ -113,12 +114,70 @@ internal fun SlotActivities(activity: String, offered: List<String>?, onActivity
   }
 }
 
+internal object SpotSheetWords {
+  fun eveningLabel(): String = Lang.pick("La veille à 19 h", "The evening before at 19:00")
+
+  fun eveningNote(): String = Lang.pick("pour un créneau du lendemain", "for a slot the next day")
+
+  fun morningLabel(): String = Lang.pick("Le matin à 7 h", "In the morning at 07:00")
+
+  fun morningNote(): String = Lang.pick("pour un créneau du jour", "for a slot the same day")
+
+  fun slotTitle(name: String): String = Lang.pick("Créneau à $name", "Slot at $name")
+
+  fun qActivity(numbered: Boolean = false): String =
+    if (numbered) Lang.pick("3. Pour quelle activité ?", "3. For which activity?")
+    else Lang.pick("Pour quelle activité ?", "For which activity?")
+
+  fun qWhen(numbered: Boolean = false): String =
+    if (numbered) Lang.pick("4. Quand me prévenir ?", "4. When should I alert you?")
+    else Lang.pick("Quand me prévenir ?", "When should I alert you?")
+
+  fun snowTitle(name: String): String = Lang.pick("Neige fraîche à $name", "Fresh snow at $name")
+
+  fun qSnowAmount(numbered: Boolean = false): String =
+    if (numbered) Lang.pick("3. À partir de combien en 48 h ?", "3. From how much in 48 h?")
+    else Lang.pick("À partir de combien en 48 h ?", "From how much in 48 h?")
+
+  fun noSpotHint(): String =
+    Lang.pick(
+      "Suivez un spot dans l'onglet Mer (« Choisir des spots ») pour être prévenu d'un créneau.",
+      "Follow a spot in the Sea tab (\"Choose spots\") to be alerted for a slot.",
+    )
+
+  fun spotsFailed(): String =
+    Lang.pick(
+      "Les spots n'ont pas pu être lus. Réessayez dans un moment.",
+      "Spots could not be loaded. Try again in a moment.",
+    )
+
+  fun spotsLoading(): String = Lang.pick("Lecture des spots…", "Loading spots…")
+
+  fun noAreaHint(): String =
+    Lang.pick(
+      "Gardez un domaine (l'étoile) dans l'onglet Pistes, ou touchez « Me prévenir » sur un domaine, pour être prévenu de la neige fraîche.",
+      "Star a ski area in the Slopes tab, or tap \"Alert me\" on a ski area, to be alerted for fresh snow.",
+    )
+
+  fun ruleNote(): String =
+    Lang.pick(
+      "Une alerte calculée par Vigie : une règle, pas un conseil de sécurité.",
+      "An alert computed by Vigie: a rule, not safety advice.",
+    )
+
+  fun snowNote(): String =
+    Lang.pick(
+      "Une alerte calculée par Vigie d'après la prévision, pas un bulletin officiel.",
+      "An alert computed by Vigie from the forecast, not an official bulletin.",
+    )
+}
+
 /** The two rounds of a slot, each unticked at will; the last one ticked cannot be unticked (an alert needs one). */
 @Composable
 internal fun SlotRounds(evening: Boolean, morning: Boolean, onEvening: (Boolean) -> Unit, onMorning: (Boolean) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    TickBox("La veille à 19 h", "pour un créneau du lendemain", evening, enabled = !evening || morning, onEvening)
-    TickBox("Le matin à 7 h", "pour un créneau du jour", morning, enabled = !morning || evening, onMorning)
+    TickBox(SpotSheetWords.eveningLabel(), SpotSheetWords.eveningNote(), evening, enabled = !evening || morning, onEvening)
+    TickBox(SpotSheetWords.morningLabel(), SpotSheetWords.morningNote(), morning, enabled = !morning || evening, onMorning)
   }
 }
 
@@ -185,15 +244,15 @@ internal fun SpotAlertSheet(viewModel: HomeViewModel, ask: SpotAsk, onClose: () 
           val set = app.choices.slots.firstOrNull { it.key == SlotAlert.slotKey(ask.target.id, activity) }
           var evening by rememberSaveable(ask.target.id, activity) { mutableStateOf(set?.evening ?: true) }
           var morning by rememberSaveable(ask.target.id, activity) { mutableStateOf(set?.morning ?: true) }
-          Text("Créneau à ${ask.target.name}", color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+          Text(SpotSheetWords.slotTitle(ask.target.name), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
           SheetHint(RULE_NOTE)
-          Question("Pour quelle activité ?")
+          Question(SpotSheetWords.qActivity())
           SlotActivities(activity, ask.offered) { activity = it }
-          Question("Quand me prévenir ?")
+          Question(SpotSheetWords.qWhen())
           SlotRounds(evening, morning, { evening = it }, { morning = it })
           SummaryBox(SpotWords.slotSummary(activity, ask.target.name, evening, morning))
           if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
-          AmberButton(if (set == null) "Me prévenir" else if (set.on) "Garder ce réglage" else "Rallumer l'alerte") {
+          AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true)) {
             val alert = SlotAlert(ask.target, activity, evening, morning)
             gate {
               viewModel.setSlot(alert.key, alert)
@@ -207,13 +266,13 @@ internal fun SpotAlertSheet(viewModel: HomeViewModel, ask: SpotAsk, onClose: () 
           val set = app.choices.snows.firstOrNull { it.key == SnowAlert.snowKey(ask.target.id) }
           var cm by rememberSaveable(ask.target.id) { mutableStateOf(set?.thresholdCm ?: SnowAlert.DEFAULT_CM) }
           val top = ask.topM ?: set?.topM
-          Text("Neige fraîche à ${ask.target.name}", color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+          Text(SpotSheetWords.snowTitle(ask.target.name), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
           SheetHint(SNOW_NOTE)
-          Question("À partir de combien en 48 h ?")
+          Question(SpotSheetWords.qSnowAmount())
           SnowThresholds(cm) { cm = it }
           SummaryBox(SpotWords.snowSummary(cm, ask.target.name, top))
           if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
-          AmberButton(if (set == null) "Me prévenir" else if (set.on) "Garder ce réglage" else "Rallumer l'alerte") {
+          AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true)) {
             val alert = SnowAlert(ask.target, cm, top)
             gate {
               viewModel.setSnow(alert.key, alert)
@@ -247,23 +306,23 @@ internal fun NewSlot(viewModel: HomeViewModel, onClose: () -> Unit) {
   var morning by rememberSaveable { mutableStateOf(true) }
   var denied by remember { mutableStateOf(false) }
   val gate = rememberNotifyGate { denied = true }
-  Question("2. Où ?")
+  Question(AlertSheetWords.qWhere())
   when {
     spots.isNotEmpty() ->
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         spots.forEach { s -> Chip(s.name, chosen = s.id == target?.id) { id = s.id } }
       }
-    ids.isEmpty() -> SheetHint("Suivez un spot dans l'onglet Mer (« Choisir des spots ») pour être prévenu d'un créneau.")
-    catalogue is CatalogueState.Failed -> SheetHint("Les spots n'ont pas pu être lus. Réessayez dans un moment.", VigieColors.Warning)
-    else -> SheetHint("Lecture des spots…")
+    ids.isEmpty() -> SheetHint(SpotSheetWords.noSpotHint())
+    catalogue is CatalogueState.Failed -> SheetHint(SpotSheetWords.spotsFailed(), VigieColors.Warning)
+    else -> SheetHint(SpotSheetWords.spotsLoading())
   }
-  Question("3. Pour quelle activité ?")
+  Question(SpotSheetWords.qActivity(numbered = true))
   SlotActivities(activity, null) { activity = it }
-  Question("4. Quand me prévenir ?")
+  Question(SpotSheetWords.qWhen(numbered = true))
   SlotRounds(evening, morning, { evening = it }, { morning = it })
   target?.let { SummaryBox(SpotWords.slotSummary(activity, it.name, evening, morning)) }
   if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
-  AmberButton("Créer l'alerte", enabled = target != null) {
+  AmberButton(AlertSheetWords.createAlert(), enabled = target != null) {
     val t = target ?: return@AmberButton
     val alert = SlotAlert(t, activity, evening, morning)
     gate {
@@ -286,19 +345,19 @@ internal fun NewSnow(viewModel: HomeViewModel, areas: List<SkiArea>, onClose: ()
   var cm by rememberSaveable { mutableStateOf(SnowAlert.DEFAULT_CM) }
   var denied by remember { mutableStateOf(false) }
   val gate = rememberNotifyGate { denied = true }
-  Question("2. Où ?")
+  Question(AlertSheetWords.qWhere())
   if (areas.isEmpty()) {
-    SheetHint("Gardez un domaine (l'étoile) dans l'onglet Pistes, ou touchez « Me prévenir » sur un domaine, pour être prévenu de la neige fraîche.")
+    SheetHint(SpotSheetWords.noAreaHint())
   } else {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       areas.forEach { a -> Chip(a.name, chosen = a.id == area?.id) { id = a.id } }
     }
   }
-  Question("3. À partir de combien en 48 h ?")
+  Question(SpotSheetWords.qSnowAmount(numbered = true))
   SnowThresholds(cm) { cm = it }
   area?.let { SummaryBox(SpotWords.snowSummary(cm, it.name, it.topM)) }
   if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
-  AmberButton("Créer l'alerte", enabled = area != null) {
+  AmberButton(AlertSheetWords.createAlert(), enabled = area != null) {
     val a = area ?: return@AmberButton
     val alert = SnowAlert(a.target(), cm, a.topM)
     gate {
@@ -316,7 +375,7 @@ internal fun RemoveButton(onClick: () -> Unit) {
     Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
-    Text("Supprimer l'alerte", color = VigieColors.Poor, style = MaterialTheme.typography.titleSmall)
+    Text(AlertSheetWords.removeAlert(), color = VigieColors.Poor, style = MaterialTheme.typography.titleSmall)
   }
 }
 
@@ -435,6 +494,9 @@ internal fun AlertRow(icon: Int, tint: Color, title: String, rule: String, state
   }
 }
 
-internal const val RULE_NOTE = "Une alerte calculée par Vigie : une règle, pas un conseil de sécurité."
-internal const val SNOW_NOTE = "Une alerte calculée par Vigie d'après la prévision, pas un bulletin officiel."
-internal const val DENIED_NOTE = "Android n'autorise pas les notifications de Vigie : l'alerte n'est pas créée."
+internal val RULE_NOTE: String
+  get() = SpotSheetWords.ruleNote()
+internal val SNOW_NOTE: String
+  get() = SpotSheetWords.snowNote()
+internal val DENIED_NOTE: String
+  get() = AlertSheetWords.deniedNote()
