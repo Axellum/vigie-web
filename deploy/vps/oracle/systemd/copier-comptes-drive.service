@@ -1,0 +1,13 @@
+[Unit]
+Description=Copie chiffree de la base des comptes Vigie vers Google Drive (5 jours)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/copier-comptes-drive
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=full

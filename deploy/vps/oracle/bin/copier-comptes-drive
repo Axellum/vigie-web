@@ -1,0 +1,75 @@
+#!/bin/bash
+# Copie CHIFFRÉE de la sauvegarde quotidienne de la base des comptes Vigie (PostgreSQL) vers Google Drive.
+# Écrit le 18/12/2026. Remplace rien : s'ajoute aux sauvegardes locales de vigie-backup (03 h 33, 5 jours).
+#
+#  - prend le dump le plus récent de /home/vigie/vigie/backups (produit par deploy/vps/backup.sh) ;
+#  - le contrôle (en-tête PGDMP, taille, table des matières lisible par pg_restore dans le conteneur vigie-db) ;
+#  - le chiffre avec la clé PUBLIQUE de Vigie (le serveur ne peut pas relire la copie ; la clé privée est gardée
+#    hors du serveur : VIGIE_COMPTES_GPG_CLE_PRIVEE_B64) ;
+#  - l'envoie sur gdrive:Vigie-Archives/comptes/ et vérifie le MD5 côté Drive ;
+#  - supprime DÉFINITIVEMENT (sans corbeille) les copies de plus de 5 jours : la promesse de confidentialité de
+#    Vigie est « un compte supprimé disparaît de toute copie en 7 jours au plus ».
+# Rien de personnel n'est écrit dans le journal (ni adresse, ni contenu), seulement des tailles et des noms de fichiers.
+set -euo pipefail
+umask 077
+
+SRC_DIR=/home/vigie/vigie/backups
+REMOTE="${COMPTES_DRIVE_REMOTE:-gdrive:Vigie-Archives/comptes}"
+RETENTION="${COMPTES_RETENTION:-5d}"
+MAX_AGE_H="${COMPTES_DUMP_MAX_AGE_H:-36}"
+export GNUPGHOME=/root/.gnupg-comptes
+PRUNE_FAIL=0
+
+log() { echo "[copier-comptes-drive] $*"; }
+fail() { echo "[copier-comptes-drive] ECHEC : $*" >&2; exit 1; }
+
+exec 9>/run/lock/copier-comptes-drive.lock
+flock -n 9 || { log "déjà en cours, rien à faire"; exit 0; }
+
+FPR=$(gpg --batch --list-keys --with-colons 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}')
+[ -n "$FPR" ] || fail "aucune clé publique dans $GNUPGHOME"
+
+# 1. Purge d'abord, pour tenir la promesse de 7 jours même si l'envoi échoue plus bas.
+rclone mkdir "$REMOTE" || fail "dossier Drive inaccessible ($REMOTE)"
+log "purge Drive : copies de plus de $RETENTION (suppression définitive, sans corbeille)"
+if ! rclone delete "$REMOTE" --min-age "$RETENTION" --include 'comptes-*.dump.gpg' --drive-use-trash=false -v 2>&1 | grep -E "Deleted|ERROR" ; then
+  : # grep sort 1 quand rien n'est supprimé : normal
+fi
+[ "${PIPESTATUS[0]}" -eq 0 ] || { PRUNE_FAIL=1; log "ATTENTION : la purge Drive a échoué"; }
+
+# 2. Dump le plus récent, contrôlé.
+DUMP=$(ls -1t "$SRC_DIR"/vigie-*.dump 2>/dev/null | head -n1 || true)
+[ -n "$DUMP" ] || fail "aucun dump dans $SRC_DIR"
+AGE_H=$(( ( $(date +%s) - $(stat -c %Y "$DUMP") ) / 3600 ))
+[ "$AGE_H" -le "$MAX_AGE_H" ] || fail "le dernier dump a ${AGE_H} h (> ${MAX_AGE_H} h) : vigie-backup n'a pas tourné"
+SIZE=$(stat -c %s "$DUMP")
+[ "$SIZE" -ge 10240 ] || fail "dump trop petit ($SIZE octets)"
+[ "$(head -c5 "$DUMP")" = "PGDMP" ] || fail "en-tête PGDMP absent : ce n'est pas un dump PostgreSQL"
+VIGIE_UID=$(id -u vigie)
+TOC=$(runuser -u vigie -- env XDG_RUNTIME_DIR="/run/user/$VIGIE_UID" podman exec -i vigie-db pg_restore -l < "$DUMP" 2>/dev/null | grep -vc '^;' || true)
+[ "${TOC:-0}" -ge 20 ] || fail "table des matières illisible par pg_restore (${TOC:-0} entrées)"
+log "dump contrôlé : $(basename "$DUMP"), $SIZE octets, ${AGE_H} h, $TOC entrées dans la table des matières"
+
+# 3. Chiffrement (clé publique seulement), dans un dossier privé à l'unité.
+TMP=$(mktemp -d /var/tmp/comptes-drive.XXXXXX)
+trap 'rm -rf "$TMP"' EXIT
+STAMP=$(basename "$DUMP" .dump); STAMP=${STAMP#vigie-}
+NAME="comptes-${STAMP}.dump.gpg"
+gpg --batch --yes --no-tty --trust-model always --compress-algo none -r "$FPR" -o "$TMP/$NAME" -e "$DUMP" 2>/dev/null \
+  || fail "chiffrement"
+ENC_SIZE=$(stat -c %s "$TMP/$NAME")
+LOCAL_MD5=$(md5sum "$TMP/$NAME" | cut -d' ' -f1)
+
+# 4. Envoi sans écraser (si le même fichier est déjà sur Drive avec le même MD5, on ne refait rien).
+REMOTE_MD5=$(rclone md5sum "$REMOTE" --include "$NAME" 2>/dev/null | awk '{print $1}' | head -n1 || true)
+if [ "$REMOTE_MD5" = "$LOCAL_MD5" ] && [ -n "$REMOTE_MD5" ]; then
+  log "déjà sur Drive à l'identique : $NAME"
+else
+  [ -z "$REMOTE_MD5" ] || { rclone deletefile "$REMOTE/$NAME" --drive-use-trash=false; log "ancienne version différente supprimée avant renvoi"; }
+  rclone copyto "$TMP/$NAME" "$REMOTE/$NAME" || fail "envoi vers Drive"
+  REMOTE_MD5=$(rclone md5sum "$REMOTE" --include "$NAME" 2>/dev/null | awk '{print $1}' | head -n1 || true)
+  [ "$REMOTE_MD5" = "$LOCAL_MD5" ] || fail "MD5 différent côté Drive après envoi (local $LOCAL_MD5, Drive ${REMOTE_MD5:-absent})"
+fi
+N=$(rclone lsf "$REMOTE" --include 'comptes-*.dump.gpg' 2>/dev/null | wc -l)
+log "OK : $NAME ($SIZE octets en clair, $ENC_SIZE octets chiffrés, MD5 vérifié sur Drive) ; $N copie(s) sur Drive"
+[ "$PRUNE_FAIL" -eq 0 ] || fail "copie faite, mais la purge des anciennes copies a échoué (à regarder)"

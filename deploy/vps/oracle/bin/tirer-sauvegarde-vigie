@@ -1,0 +1,47 @@
+#!/bin/bash
+# Copie de l archive de l API Vigie (Vigie tourne sur ce serveur depuis le 24/11/2026, avant sur le VPS OVH), chaque nuit (tirer-sauvegarde-vigie.timer).
+# Tire par SSH avec la clé « oracle-sauvegardes » : côté VPS, la commande forcée ~/vigie/export-oracle.sh renvoie une
+# copie cohérente de /data/vigie.db compressée en zstd (données publiques seulement, jamais la base des comptes).
+# Vérifie l'archive (zstd -t, PRAGMA integrity_check, vigilances > 0), garde 14 jours sur disque, envoie une copie
+# hors-VM dans le bucket gratuit OCI Object Storage `vigie-archives` (et vers Google Drive 5 To si rclone `gdrive:` est
+# configuré), puis prévient Gatus (sonde externe « Sauvegardes / Vigie API », battement attendu toutes les 26 h).
+set -euo pipefail
+umask 077
+
+dossier=/srv/sauvegardes/vigie-api
+fichier="$dossier/vigie-api-$(date +%Y%m%dT%H%M).db.zst"
+verif=$(mktemp -d -p /var/tmp verif-vigie.XXXXXX)
+debut=$(date +%s)
+
+pousser() { # $1 = true|false, $2 = erreur sans espace
+	curl -s -o /dev/null -m 10 -X POST -H "Authorization: Bearer ${ORACLE_GATUS_PUSH_TOKEN}" \
+		"http://127.0.0.1:3001/api/v1/endpoints/sauvegardes_vigie-api/external?success=$1&error=${2:-}&duration=$(($(date +%s) - debut))s" || true
+}
+nettoyer() { rm -rf "$verif" "$fichier.part"; }
+trap 'pousser false "echec-ligne-$LINENO"' ERR
+trap nettoyer EXIT
+
+ssh -T -o BatchMode=yes -o ConnectTimeout=30 vigie@localhost >"$fichier.part"
+zstd -t -q "$fichier.part"
+zstd -d -q "$fichier.part" -o "$verif/vigie.db"
+[ "$(sqlite3 "$verif/vigie.db" 'PRAGMA integrity_check')" = ok ]
+vigilances=$(sqlite3 "$verif/vigie.db" 'select count(*) from vigilance_archive')
+[ "$vigilances" -gt 0 ]
+mv "$fichier.part" "$fichier"
+find "$dossier" -name 'vigie-api-*.db.zst' -mtime +13 -delete
+
+# Envoi hors-VM dans les 20 Go gratuits OCI Object Storage (dimanche ou 1er du mois pour rester sous ~2 Go/an, + copie latest)
+if [ -x /usr/local/bin/pousser-archive-oci ]; then
+	/usr/local/bin/pousser-archive-oci "$fichier" "vigie-db/vigie-api-latest.db.zst" || echo "Avertissement: echec envoi OCI latest" >&2
+	if [ "$(date +%u)" = "7" ] || [ "$(date +%d)" = "01" ]; then
+		/usr/local/bin/pousser-archive-oci "$fichier" "vigie-db/$(basename "$fichier")" || echo "Avertissement: echec envoi OCI hebdo" >&2
+	fi
+fi
+
+# Envoi vers Google Drive 5 To (rclone scope drive.file) si configuré
+if command -v rclone >/dev/null 2>&1 && rclone listremotes 2>/dev/null | grep -q '^gdrive:$'; then
+	rclone copy "$fichier" gdrive:Vigie-Archives/vigie-db/ --tpslimit 5 --quiet || echo "Avertissement: echec envoi Google Drive" >&2
+fi
+
+echo "copie : $fichier ($(du -h "$fichier" | cut -f1), $vigilances vigilances, $(ls "$dossier" | wc -l) copies gardées)"
+pousser true
