@@ -154,16 +154,17 @@ groups:
       # sends "critical" as urgent even at night. Replayed on 7 days of Oracle's metrics (12-19/12/2026):
       # the 13 h outage of meteoalarm_atom on 12-13/12 alerts, gdacs_global's flapping does not.
 
-      # Core non-French providers: not closed more than half of the last 2 h, for 30 min.
+      # Core non-French providers: not closed half of the last 90 min, for 10 min. A source that goes down for good
+      # alerts 55 min later (45 min to fill half the window, then 10 min); the target is under an hour.
       - alert: VigieCoreProviderDown
-        expr: avg_over_time((vigie_api_provider_circuit_state{provider=~"meteoalarm_atom|open_meteo_hd|usgs_eq|emsc_seismic|nhc_storms|jtwc_storms|tsunami_warning_centers|gdacs_global|dwd_cap|eccc_alerts|noaa_nws|metservice_cap"} > bool 0)[2h:30s]) >= 0.5
-        for: 30m
+        expr: avg_over_time((vigie_api_provider_circuit_state{provider=~"meteoalarm_atom|open_meteo_hd|usgs_eq|emsc_seismic|nhc_storms|jtwc_storms|tsunami_warning_centers|gdacs_global|dwd_cap|eccc_alerts|noaa_nws|metservice_cap"} > bool 0)[90m:30s]) >= 0.5
+        for: 10m
         labels:
           severity: warning
           service: vigie-api
         annotations:
           summary: 'Core provider down: {{ $labels.provider }}'
-          description: 'The breaker of {{ $labels.provider }} was not closed {{ $value | humanizePercentage }} of the last 2 h.'
+          description: 'The breaker of {{ $labels.provider }} was not closed {{ $value | humanizePercentage }} of the last 90 min.'
 
       # Remaining non-French providers (French providers are covered by Gatus "API · sources de France"):
       # not closed more than half of the last 6 h, for 30 min. A source down for days alerts once, then
