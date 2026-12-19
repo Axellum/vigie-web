@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +60,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.data.HomeBlock
@@ -138,10 +142,12 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
     }
   val c = HomeBoard.clock(now, offsetS)
   val sup = fs(14f * 0.62f)
+  // « 1er décembre », « December 1 » (the card's `clockTop`).
+  val words = HomeBoard.clockDate(c)
   val date = buildAnnotatedString {
-    append(c.day.toString())
-    if (c.day == 1) withStyle(SpanStyle(fontSize = sup, baselineShift = BaselineShift(0.5f))) { append("er") }
-    append(" ${c.month}")
+    append(words.day)
+    if (words.raised.isNotEmpty()) withStyle(SpanStyle(fontSize = sup, baselineShift = BaselineShift(0.5f))) { append(words.raised) }
+    append(words.rest)
   }
   Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(
@@ -208,7 +214,7 @@ private fun NowWords(m: HomeBoard.Now, k: Float, pal: BoardPalette) {
   m.label?.let {
     Text(it, color = pal.text, fontSize = fs((15 * minOf(k, 1.1f)).roundToInt().toFloat()), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
   }
-  m.feels?.let { Text("ressenti ${HomeBoard.fmt(it)}°", color = pal.t2, fontSize = fs(12f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+  m.feels?.let { Text(HomeBoard.feelsLike(it), color = pal.t2, fontSize = fs(12f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 // ------------------------------------------------------------------------------------------------------------- gauges
@@ -250,7 +256,15 @@ private fun GaugeView(g: HomeBoard.Gauge, z: Float, pal: BoardPalette, modifier:
         withStyle(SpanStyle(color = col, fontWeight = FontWeight.Bold)) { append(g.value) }
         if (g.unit.isNotEmpty()) withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Medium, fontSize = unit)) { append(g.unit) }
       }
-      Text(value, fontSize = fs(if (mini) 11f else if (small) 12f else 12.5f), maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.1.em)
+      // A word too long for the gauge (« Extremely poor » in English, on a 360 dp phone) gets smaller rather than cut.
+      val size = fs(if (mini) 11f else if (small) 12f else 12.5f)
+      BasicText(
+        value,
+        style = LocalTextStyle.current.merge(TextStyle(fontSize = size, lineHeight = 1.1.em)),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = size * 0.75f, maxFontSize = size, stepSize = 0.25.sp),
+      )
       if (g.sub.isNotEmpty()) Text(g.sub, color = pal.t3, fontSize = fs(if (mini) 8.5f else if (small) 9f else 9.5f), maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.1.em)
     }
   }
@@ -424,7 +438,7 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
   for (hh in listOf(6, 12, 18)) {
     val tx = x(d.start + hh * 3600L)
     drawLine(pal.t4, Offset(tx * k, (base - 3) * k), Offset(tx * k, (base + 3) * k), strokeWidth = k)
-    textAt(m, "$hh h", tx, sh - 1, 9.5f, pal.t4, align = 0)
+    textAt(m, HomeBoard.sunTick(hh), tx, sh - 1, 9.5f, pal.t4, align = 0)
   }
   val nowE = HomeBoard.sunElevation(lat, lon, now)
   val at = Offset(x(now) * k, yv(nowE) * k)
@@ -463,7 +477,7 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
     val gain = HomeBoard.dayGain(d, y)
     val words = buildAnnotatedString {
       withStyle(SpanStyle(color = pal.text, fontWeight = FontWeight.Bold)) { append(HomeBoard.dayLength(len)) }
-      append(" de jour")
+      append(" ${HomeBoard.ofDaylight()}")
       if (gain.isNotEmpty() && gw >= 200) append(" · $gain")
     }
     textAt(m, words, 2f, 13f, 11f, pal.t2, align = -1)
@@ -488,7 +502,8 @@ private fun DrawScope.moonDisc(pal: BoardPalette, s: Float, mo: HomeBoard.Moon, 
 /**
  * The storm tile (the card's `stormTile`): when, how strong at the peak, in place of the rain tile when a storm is forecast now,
  * or within 24 hours when no rain comes within the hour. Orange for a strong one, yellow else. The app's button of the rain
- * alert stays under its words, as on the rain tile it replaces.
+ * alert stays under its words, as on the rain tile it replaces. A title too long for one line (« Storm possible tomorrow from
+ * 00:00 to 01:00 » in English, on a 360 dp phone) goes on two and the tile grows, as on the rain tile, rather than losing its hour.
  */
 @Composable
 private fun StormTileView(t: HomeBoard.StormTile, pal: BoardPalette, onClick: (() -> Unit)?, alert: (@Composable () -> Unit)?) {
@@ -507,7 +522,7 @@ private fun StormTileView(t: HomeBoard.StormTile, pal: BoardPalette, onClick: ((
   ) {
     Canvas(Modifier.size(24.dp)) { cardBolt(0f, 0f, 24f, col) }
     Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-      Text(t.head, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(t.head, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
       Text(t.sub, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
       alert?.invoke()
     }

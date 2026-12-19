@@ -563,7 +563,7 @@ internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette) {
   val lines = remember(h) { listOf(h.clearLine) }
   val dark = BoardPalette.Dark
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    SectionHeader("${h.n}${NB}h · heure par heure", pal) {}
+    SectionHeader(HomeBoard.hoursTitle(h.n, 1, NB), pal) {}
     ScrollStripBox(w, h.height) { scroll ->
       Box(Modifier.width(h.wa.dp).height(h.height.dp).inSight { seen = it }) {
         if (moving) {
@@ -606,7 +606,7 @@ internal fun SkyDaysView(h: SkyDaysPlan, w: Float, pal: BoardPalette, tighter: B
   val band = remember(h) { fallBand(h.falls) }
   val dark = BoardPalette.Dark
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    SectionHeader(if (w < 352 || h.curve != null) "${h.n}${NB}jours" else "${h.n}${NB}jours · max et min", pal) { RainScale(pal, tighter, SKY_RAIN.map { it.second }) }
+    SectionHeader(HomeBoard.daysTitle(h.n, !(w < 352 || h.curve != null), NB), pal) { RainScale(pal, tighter, SKY_RAIN.map { it.second }) }
     ScrollStripBox(w, h.height) { scroll ->
       Box(Modifier.width(h.wa.dp).height(h.height.dp).inSight { seen = it }) {
         if (moving) {

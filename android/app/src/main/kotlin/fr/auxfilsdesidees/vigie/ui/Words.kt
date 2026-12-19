@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import fr.auxfilsdesidees.vigie.Lang
 import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -54,11 +55,11 @@ object Words {
 
   fun kmh(v: Double?): String = if (v == null) "—" else "${v.roundToInt()}${NBSP}km/h"
 
-  /** A distance: one decimal under 10 km (« 4,2 km »), whole kilometres beyond. */
+  /** A distance: one decimal under 10 km (« 4,2 km », « 4.2 km » in English), whole kilometres beyond. */
   fun km(d: Double): String {
     if (d >= 9.95) return "${d.roundToInt()}${NBSP}km"
     val tenths = (d * 10).roundToInt()
-    return if (tenths % 10 == 0) "${tenths / 10}${NBSP}km" else "${tenths / 10},${tenths % 10}${NBSP}km"
+    return if (tenths % 10 == 0) "${tenths / 10}${NBSP}km" else "${tenths / 10}${Lang.pick(",", ".")}${tenths % 10}${NBSP}km"
   }
 
   private const val VOWELS = "aeiouyàâäéèêëîïôöùûüÿæœ"
@@ -81,7 +82,35 @@ object Words {
    * (« Bretagne », « Catalonia, Espagne »); a « where » already in French is the same.
    */
   fun where(kept: String?): String? =
-    kept?.split(", ")?.joinToString(", ") { part -> REGIONS[part] ?: if (part.length == 2 && part.all { it in 'A'..'Z' }) country(part) else part }
+    kept?.split(", ")?.joinToString(", ") { part ->
+      if (Lang.en) english(part) else REGIONS[part] ?: if (isCode(part)) country(part) else part
+    }
+
+  private fun isCode(part: String): Boolean = part.length == 2 && part.all { it in 'A'..'Z' }
+
+  /**
+   * A name the phone keeps in French, in English for the screens (the kept words stay French: [territory] compares them):
+   * a country by its French name or its code (« Espagne », « ES » → « Spain »), overseas France (« Guyane » → « French
+   * Guiana »), a region of [REGIONS] (« Bretagne » → « Brittany »). A name it does not know stays as it is (« Occitanie »).
+   */
+  fun english(name: String): String =
+    (OVERSEAS_CODE[name] ?: (if (isCode(name)) name else COUNTRY_CODE[name]))?.let(::countryEnglish)
+      ?: REGIONS_ENGLISH[name]
+      ?: name
+
+  private fun countryEnglish(code: String): String =
+    runCatching { Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.ENGLISH) }.getOrNull()?.takeIf { it.isNotBlank() && it != code } ?: code
+
+  /** The code of a country by its French name, as [country] writes it; read once. */
+  private val COUNTRY_CODE: Map<String, String> by lazy { Locale.getISOCountries().associateBy(::country) }
+
+  /** The code of a territory overseas by its name in [OVERSEAS] (« Guyane », not the « Guyane française » of [country]). */
+  private val OVERSEAS_CODE: Map<String, String> by lazy { OVERSEAS.entries.associate { (code, name) -> name to code } }
+
+  /** The English names of [REGIONS], but Monaco's: the country, not « Municipality of Monaco ». */
+  private val REGIONS_ENGLISH: Map<String, String> by lazy {
+    REGIONS.entries.filter { it.value != "Monaco" }.associate { (english, french) -> french to english }
+  }
 
   /**
    * The territory of a place named by the site, the unit of a journey of « Ici »: its region in metropolitan France
@@ -252,7 +281,13 @@ object Words {
 
   /** The colour word of an official warning level, so that the colour is never alone. */
   fun warningLevel(level: String?): String =
-    when (level) {
+    if (Lang.en) when (level) {
+      "GREEN" -> "green"
+      "YELLOW" -> "yellow"
+      "ORANGE" -> "orange"
+      "RED" -> "red"
+      else -> "unknown level"
+    } else when (level) {
       "GREEN" -> "verte"
       "YELLOW" -> "jaune"
       "ORANGE" -> "orange"
@@ -426,28 +461,46 @@ object Words {
       else -> dayName(dayKey(t, offsetS))
     }
 
-  /** « 15 h 42 » */
+  /** « 15 h 42 », « 15:42 » in English. */
   fun clock(t: Long, offsetS: Int): String {
     val s = Math.floorMod(t + offsetS, 86_400L)
-    return "${s / 3600}${NBSP}h${NBSP}${(s % 3600 / 60).toString().padStart(2, '0')}"
+    val m = (s % 3600 / 60).toString().padStart(2, '0')
+    return if (Lang.en) "${(s / 3600).toString().padStart(2, '0')}:$m" else "${s / 3600}${NBSP}h${NBSP}$m"
   }
 
   private val MONTHS = listOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+  private val MONTHS_EN = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+  private val DAYS_SHORT_EN = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
-  /** « mar. 24 nov. » for a local day key. */
-  fun dateShort(key: Long): String = "${dayShort(key).lowercase(Locale.FRENCH)} ${dayOfMonth(key)} ${MONTHS[monthOf(key) - 1]}"
+  /** « mar. 24 nov. » for a local day key; « Tue 24 Nov » in English. */
+  fun dateShort(key: Long): String =
+    if (Lang.en) "${DAYS_SHORT_EN[Math.floorMod(key + 3, 7L).toInt()]} ${dayOfMonth(key)} ${MONTHS_EN[monthOf(key) - 1]}"
+    else "${dayShort(key).lowercase(Locale.FRENCH)} ${dayOfMonth(key)} ${MONTHS[monthOf(key) - 1]}"
 
   /** From this age on, a read is old: its time comes with its age, as [RainHour] no longer trusts it. */
   const val OLD_READ_S = RainHour.MAX_AGE_S
 
   /**
    * When the data shown was read, after « Données »: « de 14 h 05 », « de 8 h 10, il y a 6 h », « d'hier 18 h 05 »,
-   * « du sam. 21 nov., 18 h 05 ». The day is the place's, as everywhere on the screen; [nowUtc] is the phone's clock.
+   * « du sam. 21 nov., 18 h 05 ». The day is the place's, as everywhere on the screen; [nowUtc] is the phone's clock. In English
+   * « from 14:05 », « from 08:10, 6 h ago », « from yesterday 18:05 », « from Sat 21 Nov, 18:05 ».
    */
   fun readTime(t: Long, nowUtc: Long, offsetS: Int): String {
     val key = dayKey(t, offsetS)
     val time = clock(t, offsetS)
     val age = nowUtc - t
+    if (Lang.en) {
+      return when (dayKey(nowUtc, offsetS) - key) {
+        in Long.MIN_VALUE..0L ->
+          when {
+            age >= 3600 -> "from $time, ${age / 3600}${NBSP}h ago"
+            age >= OLD_READ_S -> "from $time, ${age / 60}${NBSP}min ago"
+            else -> "from $time"
+          }
+        1L -> "from yesterday $time"
+        else -> "from ${dateShort(key)}, $time"
+      }
+    }
     return when (dayKey(nowUtc, offsetS) - key) {
       in Long.MIN_VALUE..0L ->
         when {

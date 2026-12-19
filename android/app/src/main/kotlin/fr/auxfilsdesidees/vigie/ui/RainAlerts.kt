@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Place
@@ -83,13 +84,18 @@ sealed interface RainAsk {
 internal val SheetColor get() = VigieColors.Sheet
 private val DROP = R.drawable.ic_umbrella
 
+/** What the bell of the head says to a screen reader: « Mes alertes, 2 allumées », « My alerts, 2 on ». */
+internal fun bellLabel(on: Int): String =
+  if (Lang.en) (if (on > 0) "My alerts, $on on" else "My alerts")
+  else if (on > 0) "Mes alertes, $on allumée${if (on > 1) "s" else ""}" else "Mes alertes"
+
 /**
  * The bell of the head of the card, beside the map and the gear: « Mes alertes », with the number of alerts on. The badge
  * sits beside the round button, not inside it: the button's circle clips what it holds, and cut the badge in half.
  */
 @Composable
 internal fun HeadBell(on: Int, onClick: () -> Unit) {
-  val label = if (on > 0) "Mes alertes, $on allumée${if (on > 1) "s" else ""}" else "Mes alertes"
+  val label = bellLabel(on)
   Box(Modifier.size(30.dp)) {
     Box(
       Modifier.matchParentSize().clip(CircleShape).background(VigieColors.Ink.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onClick).semantics {
@@ -124,7 +130,7 @@ internal fun RainPill(lead: Int?, onClick: () -> Unit) {
       val ink = if (on) VigieColors.Accent else VigieColors.OnPill
       Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
       Spacer(Modifier.width(5.dp))
-      Text(if (lead != null) RainWords.told(lead) else "Me prévenir", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+      Text(if (lead != null) RainWords.told(lead) else Lang.pick("Me prévenir", "Alert me"), color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
   }
 }

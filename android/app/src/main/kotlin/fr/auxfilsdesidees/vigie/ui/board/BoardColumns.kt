@@ -140,7 +140,7 @@ internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>
     drawRoundRect(if (wet) pal.rainOf(mm / 6) else pal.hollow, Offset((cx - bw / 2) * k, (200 + sh - bh) * k), Size(bw * k, bh * k), CornerRadius(4f * k))
     var y = 202f + sh
     if (mm != null) {
-      val txt = if (wet) "${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)} mm" else "sec"
+      val txt = if (wet) "${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)} mm" else HomeBoard.dryWord()
       label(m, txt, cx * k, y, textSize, if (wet) pal.rainLight else pal.t3)
     }
     y += textSize * 1.17f + 2

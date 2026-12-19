@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // The words written in code follow the language of the resources (a change of language makes the screen again).
+    Lang.sync(this)
     // The sky is dark in every theme of the charter's default: light system icons over it.
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),

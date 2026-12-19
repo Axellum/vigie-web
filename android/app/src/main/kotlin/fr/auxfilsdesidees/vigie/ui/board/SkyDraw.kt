@@ -913,7 +913,7 @@ private fun DrawScope.windFigures(m: TextMeasurer, e: WindCase, cx: Float, mid: 
     append(HomeBoard.fmt(v))
     if (e.first || e.day) withStyle(SpanStyle(color = unit, fontSize = (10f / size).em)) { append("${NBSP_SKY}km/h") }
     val g = e.g
-    if (g != null && g >= v + 5) withStyle(SpanStyle(color = gust, fontSize = (10f / size).em, fontWeight = FontWeight.Bold)) { append(if (e.first) "${NBSP_SKY}raf.$NBSP_SKY${HomeBoard.fmt(g)}" else "–${HomeBoard.fmt(g)}") }
+    if (g != null && g >= v + 5) withStyle(SpanStyle(color = gust, fontSize = (10f / size).em, fontWeight = FontWeight.Bold)) { append(if (e.first) "${NBSP_SKY}${HomeBoard.gustsAbbr()}$NBSP_SKY${HomeBoard.fmt(g)}" else "–${HomeBoard.fmt(g)}") }
   }
   val style = TextStyle(color = colour, fontSize = size.dp.toSp(), fontWeight = FontWeight.Bold, shadow = if (halo) Shadow(SkyColours.halo, Offset.Zero, 2f * density) else null)
   val r = m.measure(text, style, softWrap = false, maxLines = 1)

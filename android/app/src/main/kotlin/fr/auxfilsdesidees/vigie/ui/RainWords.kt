@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.RainAlert
 import fr.auxfilsdesidees.vigie.notify.AlertTold
 import fr.auxfilsdesidees.vigie.notify.RuleSeen
@@ -29,8 +30,8 @@ object RainWords {
   /** « 15 min avant · une fois par averse ». */
   fun lead(minutes: Int): String = "$minutes${NBSP}min avant · une fois par averse"
 
-  /** « Prévenu · 15 min »: the pill of the rain tile once the alert is set. */
-  fun told(minutes: Int): String = "Prévenu · $minutes${NBSP}min"
+  /** « Prévenu · 15 min »: the pill of the rain tile once the alert is set (« Alert on · 15 min » in English). */
+  fun told(minutes: Int): String = Lang.pick("Prévenu · $minutes${NBSP}min", "Alert on · $minutes${NBSP}min")
 
   /** « Prévenu 15 min avant la pluie »: the button of the Détails once the alert is set. */
   fun toldLong(minutes: Int): String = "Prévenu $minutes${NBSP}min avant la pluie"

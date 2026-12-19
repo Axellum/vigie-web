@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import java.util.Locale
@@ -19,14 +20,14 @@ import kotlin.math.sqrt
  * What the home page says, worked out as the Home Assistant card works it out (`vigie-card.js` of vigie-api, its home page:
  * `nowBlock`, `rainTile`, `seasonPill`, `hoursBlock`, `daysBlock`), so the app and the card never say two things. Pure
  * functions of the point and the clock: the views of `HomeBoardView.kt` only draw what comes out of here. The words are
- * the card's French ones.
+ * the card's, French or English as [Lang] (its `TEXT.fr` and `TEXT.en`).
  */
 object HomeBoard {
   private const val NBSP = '\u00A0'
 
   // ------------------------------------------------------------------------------------------------------- numbers, clock
 
-  /** A number as the card writes it in French: rounded to [digits], a comma, « – » without one. */
+  /** A number as the card writes it: rounded to [digits], a comma in French (a point in English), « – » without one. */
   fun fmt(v: Double?, digits: Int = 0): String {
     if (v == null || v.isNaN()) return "–"
     val s =
@@ -36,19 +37,23 @@ object HomeBoard {
         val r = (v * p).roundToLong() / p
         if (r == floor(r)) r.toLong().toString() else r.toString()
       }
-    return s.replace('.', ',')
+    return if (Lang.en) s else s.replace('.', ',')
   }
 
-  /** « 15 h 42 », « 15 h » on the hour, at the place. */
+  /** « 15 h 42 », « 15 h » on the hour, at the place; « 15:42 », « 15:00 » in English. */
   fun hm(ts: Long, offsetS: Int): String {
     val s = Math.floorMod(ts + offsetS, 86_400L)
     val h = s / 3600
     val m = s % 3600 / 60
+    if (Lang.en) return "${pad2(h)}:${pad2(m)}"
     return if (m == 0L) "$h${NBSP}h" else "$h${NBSP}h${NBSP}${m.toString().padStart(2, '0')}"
   }
 
-  /** « 15 h »: the hour alone. */
-  fun hourOnly(ts: Long, offsetS: Int): String = "${Math.floorMod(ts + offsetS, 86_400L) / 3600}${NBSP}h"
+  /** « 15 h »: the hour alone; « 15:00 » in English. */
+  fun hourOnly(ts: Long, offsetS: Int): String {
+    val h = Math.floorMod(ts + offsetS, 86_400L) / 3600
+    return if (Lang.en) "${pad2(h)}:00" else "$h${NBSP}h"
+  }
 
   /** The local day of [ts] at the place, as days since 1970-01-01. */
   fun localDay(ts: Long, offsetS: Int): Long = Math.floorDiv(ts + offsetS, 86_400L)
@@ -67,9 +72,10 @@ object HomeBoard {
   }
 
   private val DAY_NAMES = listOf("Jeu", "Ven", "Sam", "Dim", "Lun", "Mar", "Mer") // 1970-01-01 was a Thursday
+  private val DAY_NAMES_EN = listOf("Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed")
 
-  /** « Sam », the short name of a day (days since 1970). */
-  fun dayName(day: Long): String = DAY_NAMES[Math.floorMod(day, 7L).toInt()]
+  /** « Sam » (« Sat »), the short name of a day (days since 1970). */
+  fun dayName(day: Long): String = Lang.pick(DAY_NAMES, DAY_NAMES_EN)[Math.floorMod(day, 7L).toInt()]
 
   /** The day of the month of a day (days since 1970). */
   fun dayOfMonth(day: Long): Int {
@@ -82,10 +88,15 @@ object HomeBoard {
     return (doy - (153 * mp + 2) / 5 + 1).toInt()
   }
 
-  /** « demain », « après-demain », a day's short name in small letters, or nothing for today; then the hour when asked. */
+  /**
+   * « demain », « après-demain », a day's short name in small letters, or nothing for today; then the hour when asked. In English
+   * « tomorrow », « the day after », the day's name (« Mon »: the card's small letters are French only).
+   */
   fun dayWord(ts: Long, now: Long, offsetS: Int, withHour: Boolean): String {
     val d = localDay(ts, offsetS) - localDay(now, offsetS)
-    val day = when (d) { 0L -> ""; 1L -> "demain"; 2L -> "après-demain"; else -> dayName(localDay(ts, offsetS)).lowercase(Locale.FRENCH) }
+    val day =
+      if (Lang.en) when (d) { 0L -> ""; 1L -> "tomorrow"; 2L -> "the day after"; else -> dayName(localDay(ts, offsetS)) }
+      else when (d) { 0L -> ""; 1L -> "demain"; 2L -> "après-demain"; else -> dayName(localDay(ts, offsetS)).lowercase(Locale.FRENCH) }
     return listOf(day, if (withHour) hm(ts, offsetS) else "").filter { it.isNotEmpty() }.joinToString(" ")
   }
 
@@ -144,6 +155,16 @@ object HomeBoard {
       99 to "Orage avec grêle",
     )
 
+  private val WMO_EN =
+    mapOf(
+      0 to "Clear sky", 1 to "Mainly clear", 2 to "Partly cloudy", 3 to "Overcast", 45 to "Fog", 48 to "Freezing fog",
+      51 to "Light drizzle", 53 to "Drizzle", 55 to "Dense drizzle", 56 to "Freezing drizzle", 57 to "Freezing drizzle",
+      61 to "Light rain", 63 to "Rain", 65 to "Heavy rain", 66 to "Freezing rain", 67 to "Freezing rain", 71 to "Light snow",
+      73 to "Snow", 75 to "Heavy snow", 77 to "Snow grains", 80 to "Light showers", 81 to "Showers", 82 to "Heavy showers",
+      85 to "Snow showers", 86 to "Heavy snow showers", 95 to "Thunderstorm", 96 to "Thunderstorm with hail",
+      99 to "Thunderstorm with hail",
+    )
+
   /** The share of sun of a weather code, when the hours give no cloud cover. */
   fun sunOfCode(code: Int?): Double =
     when {
@@ -188,8 +209,8 @@ object HomeBoard {
   fun now(p: PointNow, now: Long): Now {
     val first = currentHours(p, now).firstOrNull()
     val isDay = first?.isDay ?: if (p.lat != null && p.lon != null) sunUp(p.lat, p.lon, now) else null
-    var label = p.weatherCode?.let { WMO[it] }
-    if (isDay == false && p.weatherCode == 0) label = "Nuit claire"
+    var label = p.weatherCode?.let { Lang.pick(WMO, WMO_EN)[it] }
+    if (isDay == false && p.weatherCode == 0) label = Lang.pick("Nuit claire", "Clear night")
     return Now(atNight(wmoKind(p.weatherCode), isDay), p.tempC, label, p.feelsLikeC, p.humidityPct, p.windKmh, p.gustKmh, p.windDeg)
   }
 
@@ -248,11 +269,12 @@ object HomeBoard {
   private val AQI_FROM = intArrayOf(20, 40, 60, 80, 100)
   val AQI_TONE = listOf("vert", "vert", "jaune", "orange", "rouge", "rouge")
   private val AQI_WORD = listOf("bon", "assez bon", "moyen", "dégradé", "mauvais", "très mauvais")
+  private val AQI_WORD_EN = listOf("good", "fair", "moderate", "poor", "very poor", "extremely poor")
 
   /** The word and the tone of the European air quality index, in the bands of the site. */
   fun air(aqi: Double): Pair<String, String> {
     val i = AQI_FROM.count { aqi >= it }
-    return AQI_WORD[i] to AQI_TONE[i]
+    return Lang.pick(AQI_WORD, AQI_WORD_EN)[i] to AQI_TONE[i]
   }
 
   // ------------------------------------------------------------------------------------------------------------- rain
@@ -397,7 +419,8 @@ object HomeBoard {
   /** Whether a quarter hour of AROME-PI rains: its kind, or an amount of 0,05 mm at least (as the rain tile says it, [nextShower]). */
   fun rainsAt(s: fr.auxfilsdesidees.vigie.data.ShortStep): Boolean = (s.precipitation != null && s.precipitation != "none") || (s.rainMm != null && s.rainMm >= 0.05)
 
-  private fun intensity(r: Double): String = if (r >= 3) "forte" else if (r >= 1) "modérée" else "faible"
+  private fun intensity(r: Double): String =
+    if (Lang.en) (if (r >= 3) "heavy" else if (r >= 1) "moderate" else "light") else if (r >= 3) "forte" else if (r >= 1) "modérée" else "faible"
 
   /** After a dry hour: when the next rain comes, or until when it stays dry; empty when the forecast does not say. */
   fun nextRain(p: PointNow, now: Long, after: Long): String {
@@ -406,12 +429,12 @@ object HomeBoard {
     fun dayAndHour(ts: Long): Pair<String, String> = dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " } to hm(ts, p.utcOffsetS)
     if (wet != null) {
       val (d, t) = dayAndHour(maxOf(wet.from, after))
-      return "Prochaine pluie ${d}vers $t"
+      return Lang.pick("Prochaine pluie ${d}vers $t", "Next rain ${d}around $t")
     }
     val last = slots.lastOrNull()
     if (last != null && last.to > after) {
       val (d, t) = dayAndHour(last.to)
-      return "Sec jusqu’à $d$t"
+      return Lang.pick("Sec jusqu’à $d$t", "Dry until $d$t")
     }
     return ""
   }
@@ -431,13 +454,17 @@ object HomeBoard {
    */
   fun rainTile(p: PointNow, now: Long): RainTile? {
     val first = nowcastFirst(p, now) ?: return null
-    if (nowcastStale(p, now)) return RainTile("Pluie de l’heure non lue", "", emptyList(), emptyList())
+    if (nowcastStale(p, now)) return RainTile(Lang.pick("Pluie de l’heure non lue", "Rain of the hour not read"), "", emptyList(), emptyList())
     val hour = nowcastBars(p, now)
     var bars = hour
     val wet = hour.filter { it.r > 0 }
     val snow = first >= 0 && kindAt(p, now, now + first * 60L) in SNOWY
     var head =
-      when {
+      if (Lang.en) when {
+        first < 0 -> if (p.rainSoon?.halfHour == true) "No rain in the next half hour" else "No rain in the next hour"
+        first == 0 -> if (snow) "Snowing" else "Raining"
+        else -> if (snow) "Snow in $first${NBSP}min" else "Rain in $first${NBSP}min"
+      } else when {
         first < 0 -> if (p.rainSoon?.halfHour == true) "Pas de pluie dans la demi-heure" else "Pas de pluie dans l’heure"
         first == 0 -> if (snow) "Il neige" else "Il pleut"
         else -> if (snow) "Neige dans $first${NBSP}min" else "Pluie dans $first${NBSP}min"
@@ -451,14 +478,16 @@ object HomeBoard {
         val a = intensity(wet[0].r)
         val b = intensity(wet.maxOf { it.r })
         val sh = nextShower(p, now, now)
-        (if (a == b) a else "$a, puis $b") + if (sh != null && sh.mm >= 0.05) " · ${mmText(sh.mm)}" else ""
+        (if (a == b) a else Lang.pick("$a, puis $b", "$a, then $b")) + if (sh != null && sh.mm >= 0.05) " · ${mmText(sh.mm)}" else ""
       } else if (first == 0) {
         // Measured by the radar, not yet in the late steps: its rate, when it gives one.
         p.rainSoon?.let { intensity(it.radarRate) }.orEmpty()
       } else {
         val sh = nextShower(p, now, hourEnd)
         if (sh != null) {
-          head = (if (sh.kind in SNOWY) "Neige " else "Pluie ") + "${day(sh.from)}à ${hm(sh.from, p.utcOffsetS)}"
+          head =
+            if (Lang.en) (if (sh.kind in SNOWY) "Snow " else "Rain ") + "${day(sh.from)}at ${hm(sh.from, p.utcOffsetS)}"
+            else (if (sh.kind in SNOWY) "Neige " else "Pluie ") + "${day(sh.from)}à ${hm(sh.from, p.utcOffsetS)}"
           // A bar lit for a quarter hour that rains only ([rainsAt], the one rule of the card since vigie-api #289), at least at
           // the first class; a quarter that ends within the radar's hour is dark, as the head skips it (the radar, newer, saw that
           // hour dry); one across its end keeps its rain, as in [nextShower].
@@ -467,7 +496,7 @@ object HomeBoard {
               val r = if (x.timeUtc + sh.m > hourEnd && rainsAt(x)) maxOf(x.rainMm?.let { it * 3600 / sh.m } ?: 0.0, 0.1) else 0.0
               Bar(r, (sh.m / 60).toInt(), true, x.timeUtc)
             }
-          if (sh.mm >= 0.05) "${mmText(sh.mm)} jusqu’à ${day(sh.to)}${hm(sh.to, p.utcOffsetS)}" else ""
+          if (sh.mm >= 0.05) "${mmText(sh.mm)} ${Lang.pick("jusqu’à", "until")} ${day(sh.to)}${hm(sh.to, p.utcOffsetS)}" else ""
         } else nextRain(p, now, nowcastEnd(p) ?: (now + 3600))
       }
     val marks =
@@ -485,15 +514,21 @@ object HomeBoard {
   private val DROUGHT_RANK = mapOf("vigilance" to 1, "alerte" to 2, "alerte_renforcee" to 3, "crise" to 4)
   private val DROUGHT_TONE = mapOf("vigilance" to "jaune", "alerte" to "orange", "alerte_renforcee" to "orange", "crise" to "rouge")
   private val DROUGHT_WORD = mapOf("vigilance" to "vigilance", "alerte" to "alerte", "alerte_renforcee" to "alerte renforcée", "crise" to "crise")
+  private val DROUGHT_WORD_EN = mapOf("vigilance" to "watch", "alerte" to "alert", "alerte_renforcee" to "reinforced alert", "crise" to "crisis")
   private val AVALANCHE_WORD = listOf("", "faible", "limité", "marqué", "fort", "très fort")
+  private val AVALANCHE_WORD_EN = listOf("", "low", "moderate", "considerable", "high", "very high")
 
-  /** The word of an avalanche risk level, 1 to 5 (« limité »); empty out of the scale. */
-  fun avalancheWord(level: Int): String = AVALANCHE_WORD.getOrElse(level) { "" }
+  /**
+   * The word of an avalanche risk level, 1 to 5 (« limité »); empty out of the scale. In French unless [english]: the Plages and
+   * Pistes tab, still in French, asks it so.
+   */
+  fun avalancheWord(level: Int, english: Boolean = false): String = (if (english) AVALANCHE_WORD_EN else AVALANCHE_WORD).getOrElse(level) { "" }
 
   /** The tone of an avalanche risk level: green to 1, yellow 2, orange 3, red from 4 (the season's line and the Pistes tab). */
   fun avalancheTone(level: Int): String = if (level <= 1) "vert" else if (level == 2) "jaune" else if (level == 3) "orange" else "rouge"
   private val POLLEN_SPECIES = listOf("alder", "birch", "grass", "mugwort", "olive", "ragweed")
   private val SPECIES = mapOf("alder" to "aulne", "birch" to "bouleau", "grass" to "graminées", "mugwort" to "armoise", "olive" to "olivier", "ragweed" to "ambroisie")
+  private val SPECIES_EN = mapOf("alder" to "alder", "birch" to "birch", "grass" to "grass", "mugwort" to "mugwort", "olive" to "olive", "ragweed" to "ragweed")
 
   /**
    * Avalanches, drought and pollen when there is something to say (forest fires come from another answer the app does not
@@ -506,12 +541,15 @@ object HomeBoard {
     val av = p.season.avalanche
     val l = av?.maxDangerLevel
     if (av != null && av.status == "active" && l != null && l in 1..5 && (av.validUntilUtc == null || av.validUntilUtc > now)) {
-      items += Item("montagne", avalancheTone(l), "Avalanches · risque $l (${avalancheWord(l)})", av.regionName.orEmpty())
+      val text = if (Lang.en) "Avalanches · danger $l (${avalancheWord(l, true)})" else "Avalanches · risque $l (${avalancheWord(l)})"
+      items += Item("montagne", avalancheTone(l), text, av.regionName.orEmpty())
     }
     val dr = p.season.drought
     val rank = DROUGHT_RANK[dr?.maxLevel] ?: 0
     if (dr != null && dr.status == "available" && rank >= DROUGHT_RANK.getValue("alerte")) {
-      items += Item("secheresse", DROUGHT_TONE.getValue(dr.maxLevel!!), "Sécheresse · ${DROUGHT_WORD.getValue(dr.maxLevel)}", if (dr.restrictionsInForce == true) "restrictions d’eau" else "")
+      val word = Lang.pick(DROUGHT_WORD, DROUGHT_WORD_EN).getValue(dr.maxLevel!!)
+      items +=
+        Item("secheresse", DROUGHT_TONE.getValue(dr.maxLevel), "${Lang.pick("Sécheresse", "Drought")} · $word", if (dr.restrictionsInForce == true) Lang.pick("restrictions d’eau", "water restrictions") else "")
     }
     val pol = p.season.pollen
     if (pol != null) {
@@ -524,7 +562,7 @@ object HomeBoard {
         }.sortedByDescending { it.second }
       if (peaks.isNotEmpty()) {
         val (s, peak) = peaks[0]
-        items += Item("fleur", "neutre", "Pollens · ${SPECIES.getValue(s)}", "jusqu’à ${fmt(peak, 1)}${NBSP}grains/m³")
+        items += Item("fleur", "neutre", "${Lang.pick("Pollens", "Pollen")} · ${Lang.pick(SPECIES, SPECIES_EN).getValue(s)}", "${Lang.pick("jusqu’à", "up to")} ${fmt(peak, 1)}${NBSP}grains/m³")
       }
     }
     if (items.isEmpty()) return null
@@ -627,7 +665,7 @@ object HomeBoard {
     return n / 6.0
   }
 
-  /** The hours of sunshine of a day as the card says them: « 7 h », « 30 min » (« 0,5 h » in a narrow column), « 0 h ». */
+  /** The hours of sunshine of a day as the card says them: « 7 h », « 30 min » (« 0,5 h » in a narrow column, « 0.5 h » in English), « 0 h ». */
   fun sunHoursText(h: Double, tight: Boolean): String =
     when {
       h == 0.0 || h >= 0.95 -> "${fmt(h)} h"
@@ -670,8 +708,8 @@ object HomeBoard {
       val share = if (light != null && light > 0) (d.sunshineH!! / light).coerceIn(0.0, 1.0) else null
       DayColumn(
         today = day == today,
-        name = if (day == today) "Auj." else "${dayName(day)} ${dayOfMonth(day)}",
-        nameShort = if (day == today) "Auj." else dayName(day),
+        name = if (day == today) todayShort() else "${dayName(day)} ${dayOfMonth(day)}",
+        nameShort = if (day == today) todayShort() else dayName(day),
         kind = wmoKind(d.code),
         tmax = d.tmaxC!!,
         tmin = d.tminC!!,
@@ -688,6 +726,19 @@ object HomeBoard {
       )
     }
   }
+
+  /** « 24 h · heure par heure », « 72 h · par 2 h » (« hour by hour », « every 2 h »): the title of the hours, [space] before « h ». */
+  fun hoursTitle(n: Int, step: Int = 1, space: Char = NBSP): String =
+    if (Lang.en) (if (step == 1) "$n${space}h · hour by hour" else "$n${space}h · every $step${space}h")
+    else if (step == 1) "$n${space}h · heure par heure" else "$n${space}h · par $step${space}h"
+
+  /** « 7 jours », « 7 jours · max et min » (« 7 days · high and low »): the title of the days, [space] after the number. */
+  fun daysTitle(n: Int, maxMin: Boolean, space: Char = NBSP): String =
+    if (Lang.en) (if (maxMin) "$n${space}days · high and low" else "$n${space}days")
+    else if (maxMin) "$n${space}jours · max et min" else "$n${space}jours"
+
+  /** « Auj. », « Today »: the name of the day under way in a column. */
+  fun todayShort(): String = Lang.pick("Auj.", "Today")
 
   /** The height of a rain bar of the hours (mm over a slot of [step] hours), as the card: 0 when dry, 4 to 22 px. */
   fun hourBar(mm: Double, step: Int): Float {
@@ -742,17 +793,33 @@ object HomeBoard {
   // ------------------------------------------------------------------------------------------------------- the clock
 
   private val WEEKDAYS = listOf("Jeudi", "Vendredi", "Samedi", "Dimanche", "Lundi", "Mardi", "Mercredi")
+  private val WEEKDAYS_EN = listOf("Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday")
   private val MONTHS = listOf("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+  private val MONTHS_EN =
+    listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 
-  /** The head of the home page (the card's `clockTop`): « 15:06 », « Mardi », and the day of the month (1 is « 1er ») with its month. */
+  /**
+   * The head of the home page (the card's `clockTop`): « 15:06 », « Mardi », and the day of the month (1 is « 1er ») with its
+   * month; « Tuesday », « December 1 » in English.
+   */
   data class Clock(val time: String, val weekday: String, val day: Int, val month: String)
+
+  /** The date under the clock (the card's `clockTop`): [raised] drawn smaller and higher, « 1 » « er » « décembre ». */
+  data class ClockDate(val day: String, val raised: String, val rest: String)
+
+  /** « 19 décembre », « 1er décembre »; « December 19 ». */
+  fun clockDate(c: Clock): ClockDate =
+    if (Lang.en) ClockDate("${c.month}$NBSP${c.day}", "", "") else ClockDate(c.day.toString(), if (c.day == 1) "er" else "", "$NBSP${c.month}")
+
+  /** « ressenti 10° », « feels like 10° ». */
+  fun feelsLike(t: Double): String = "${Lang.pick("ressenti", "feels like")} ${fmt(t)}°"
 
   fun clock(now: Long, offsetS: Int): Clock {
     val local = now + offsetS
     val day = Math.floorDiv(local, 86_400L)
     val s = Math.floorMod(local, 86_400L)
     val (_, m, d) = civil(day)
-    return Clock("${pad2(s / 3600)}:${pad2(s % 3600 / 60)}", WEEKDAYS[Math.floorMod(day, 7L).toInt()], d, MONTHS[m - 1])
+    return Clock("${pad2(s / 3600)}:${pad2(s % 3600 / 60)}", Lang.pick(WEEKDAYS, WEEKDAYS_EN)[Math.floorMod(day, 7L).toInt()], d, Lang.pick(MONTHS, MONTHS_EN)[m - 1])
   }
 
   // ------------------------------------------------------------------------------------------------------ the gauges
@@ -763,13 +830,17 @@ object HomeBoard {
   val BARO_FROM = doubleArrayOf(990.0, 1005.0, 1020.0, 1035.0)
   val BARO_TONE = listOf("rouge", "pluie", "t2", "jaune", "orange")
   private val BARO_WORD = listOf("tempête", "pluie", "variable", "beau temps", "très sec")
+  private val BARO_WORD_EN = listOf("stormy", "rain", "change", "fair", "very dry")
   private val HUM_FROM = doubleArrayOf(30.0, 60.0, 80.0)
   private val HUM_TONE = listOf("orange", "vert", "vent", "pluie")
   private val HUM_WORD = listOf("sec", "confort", "humide", "très humide")
+  private val HUM_WORD_EN = listOf("dry", "comfortable", "humid", "very humid")
   private val UV_FROM = doubleArrayOf(3.0, 6.0, 8.0, 11.0)
   private val UV_TONE = listOf("vert", "jaune", "orange", "rouge", "violet")
   private val UV_WORD = listOf("faible", "modéré", "élevé", "très élevé", "extrême")
+  private val UV_WORD_EN = listOf("low", "moderate", "high", "very high", "extreme")
   private val DIRS = listOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")
+  private val DIRS_EN = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
   /** How many of the bounds [from] a value reaches: the index of its band. */
   fun notch(from: DoubleArray, v: Double): Int = from.count { v >= it }
@@ -782,10 +853,10 @@ object HomeBoard {
 
   fun uvTone(uv: Double): String = UV_TONE[uvBand(uv)]
 
-  fun uvWord(uv: Double): String = UV_WORD[uvBand(uv)]
+  fun uvWord(uv: Double): String = Lang.pick(UV_WORD, UV_WORD_EN)[uvBand(uv)]
 
-  /** Where the wind comes from in eight sectors, as the card says it (« SO »). */
-  fun sector(deg: Double): String = DIRS[(((deg % 360 + 360) % 360) / 45).roundToInt() % 8]
+  /** Where the wind comes from in eight sectors, as the card says it (« SO », « SW » in English). */
+  fun sector(deg: Double): String = Lang.pick(DIRS, DIRS_EN)[(((deg % 360 + 360) % 360) / 45).roundToInt() % 8]
 
   enum class GaugeKind { Wind, Pressure, Humidity, Air }
 
@@ -795,25 +866,28 @@ object HomeBoard {
    */
   data class Gauge(val kind: GaugeKind, val value: String, val unit: String, val sub: String, val tone: String, val level: Double, val deg: Double? = null)
 
+  /** « raf. », « gusts »: the gust before its speed, in the gauges and the columns of the wind. */
+  fun gustsAbbr(): String = Lang.pick("raf.", "gusts")
+
   /** The gauges of now, those the answer gives (the card's `gauges`): the wind, the pressure and its trend, the humidity, the air. */
   fun gauges(p: PointNow, now: Long): List<Gauge> {
     val out = ArrayList<Gauge>()
     p.windKmh?.let { v ->
-      val sub = listOfNotNull(p.windDeg?.let(::sector), p.gustKmh?.let { "raf. ${fmt(it)}" }).joinToString(" · ")
+      val sub = listOfNotNull(p.windDeg?.let(::sector), p.gustKmh?.let { "${gustsAbbr()} ${fmt(it)}" }).joinToString(" · ")
       out += Gauge(GaugeKind.Wind, fmt(v), " km/h", sub, windTone(v), v, p.windDeg)
     }
     p.pressureHpa?.let { v ->
       val n = notch(BARO_FROM, v)
       val tr = pressureTrend(p, now)
-      out += Gauge(GaugeKind.Pressure, if (tr.isEmpty()) fmt(v) else "${fmt(v)}$NBSP$tr", "", BARO_WORD[n], BARO_TONE[n], v)
+      out += Gauge(GaugeKind.Pressure, if (tr.isEmpty()) fmt(v) else "${fmt(v)}$NBSP$tr", "", Lang.pick(BARO_WORD, BARO_WORD_EN)[n], BARO_TONE[n], v)
     }
     p.humidityPct?.let { v ->
       val n = notch(HUM_FROM, v)
-      out += Gauge(GaugeKind.Humidity, "${fmt(v)}$NBSP%", "", HUM_WORD[n], HUM_TONE[n], v)
+      out += Gauge(GaugeKind.Humidity, "${fmt(v)}$NBSP%", "", Lang.pick(HUM_WORD, HUM_WORD_EN)[n], HUM_TONE[n], v)
     }
     p.aqiEu?.let { v ->
       val i = AQI_FROM.count { v >= it }
-      out += Gauge(GaugeKind.Air, AQI_WORD[i].replaceFirstChar { it.uppercase() }, "", "air", AQI_TONE[i], i.toDouble())
+      out += Gauge(GaugeKind.Air, Lang.pick(AQI_WORD, AQI_WORD_EN)[i].replaceFirstChar { it.uppercase() }, "", "air", AQI_TONE[i], i.toDouble())
     }
     return out
   }
@@ -872,11 +946,20 @@ object HomeBoard {
     return SunDay(start, rise, set, top, len)
   }
 
-  /** « 8 h 32 »: the length of a day. */
+  /** « 8 h 32 »: the length of a day; « 8h 32m » in English (the card's). */
   fun dayLength(s: Long): String {
     val m = (s / 60.0).roundToLong()
-    return "${m / 60}${NBSP}h$NBSP${pad2(m % 60)}"
+    return if (Lang.en) "${m / 60}h$NBSP${pad2(m % 60)}m" else "${m / 60}${NBSP}h$NBSP${pad2(m % 60)}"
   }
+
+  /** What follows the length of the day: « de jour », « of daylight ». */
+  fun ofDaylight(): String = Lang.pick("de jour", "of daylight")
+
+  /** An hour under the band of the sun: « 6 h », « 06:00 ». */
+  fun sunTick(hour: Int): String = if (Lang.en) "${pad2(hour.toLong())}:00" else "$hour\u202Fh"
+
+  /** The two ends of the legend of the glow: « nuit », « soleil »; « night », « sun ». */
+  fun glowEnds(): Pair<String, String> = Lang.pick("nuit" to "soleil", "night" to "sun")
 
   /** What the day gained on yesterday, in whole minutes (« +3 min », « −2 min »), empty when nothing or not known. */
   fun dayGain(today: SunDay, yesterday: SunDay?): String {
@@ -899,8 +982,10 @@ object HomeBoard {
     return Moon((1 + cos(rad(i))) / 2, ((d % 360) + 360) % 360 < 180, cos(rad(i)))
   }
 
-  /** « lune 75 % » and « décroissante ». */
-  fun moonWords(m: Moon): Pair<String, String> = "lune ${fmt(m.lit * 100)}$NBSP%" to if (m.waxing) "croissante" else "décroissante"
+  /** « lune 75 % » and « décroissante »; « moon 75 % » and « waning » in English. */
+  fun moonWords(m: Moon): Pair<String, String> =
+    if (Lang.en) "moon ${fmt(m.lit * 100)}$NBSP%" to if (m.waxing) "waxing" else "waning"
+    else "lune ${fmt(m.lit * 100)}$NBSP%" to if (m.waxing) "croissante" else "décroissante"
 
   // ------------------------------------------------------------------------------------------------- rain and storms
 
@@ -998,14 +1083,18 @@ object HomeBoard {
     var peak = on[0]
     for (h in on) if (h.lightningPer100km2 > peak.lightningPer100km2) peak = h
     val rank = on.maxOf { stormRank(it) }
-    val w = if (rank >= 2) "Orage probable" else "Orage possible"
+    val w = if (Lang.en) (if (rank >= 2) "Storm likely" else "Storm possible") else if (rank >= 2) "Orage probable" else "Orage possible"
     fun day(ts: Long) = dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }
     val off = p.utcOffsetS
-    val head = if (from <= now) "$w jusqu’à ${day(to)}${hm(to, off)}" else "$w ${day(from)}de ${hm(from, off)} à ${hm(to, off)}"
+    val head =
+      if (Lang.en) (if (from <= now) "$w until ${day(to)}${hm(to, off)}" else "$w ${day(from)}from ${hm(from, off)} to ${hm(to, off)}")
+      else if (from <= now) "$w jusqu’à ${day(to)}${hm(to, off)}" else "$w ${day(from)}de ${hm(from, off)} à ${hm(to, off)}"
     val v = peak.lightningPer100km2
     val vt = if (v >= 1) fmt(v.roundToLong().toDouble()) else fmt(v, 1)
     val pk = peak.toUtc - 3600
-    val sub = if (pk <= now) "Le plus fort maintenant · $vt éclairs / 100${NBSP}km²" else "Le plus fort vers ${hm(pk, off)} · $vt éclairs / 100${NBSP}km²"
+    val sub =
+      if (Lang.en) (if (pk <= now) "Strongest now · $vt strikes / 100${NBSP}km²" else "Strongest about ${hm(pk, off)} · $vt strikes / 100${NBSP}km²")
+      else if (pk <= now) "Le plus fort maintenant · $vt éclairs / 100${NBSP}km²" else "Le plus fort vers ${hm(pk, off)} · $vt éclairs / 100${NBSP}km²"
     return StormTile(head, sub, rank)
   }
 
@@ -1176,5 +1265,8 @@ object HomeBoard {
   }
 
   /** The text of the rain of a day whose hours are not known (it never looks dry): « 3,5 mm », « sec » under 0.5 mm; null without its amount. */
-  fun dayRainText(mm: Double?): String? = mm?.let { if (it >= 0.5) "${if (it < 1) fmt(it, 1) else fmt(it)}${NBSP}mm" else "sec" }
+  fun dayRainText(mm: Double?): String? = mm?.let { if (it >= 0.5) "${if (it < 1) fmt(it, 1) else fmt(it)}${NBSP}mm" else dryWord() }
+
+  /** « sec », « dry »: a day or a column without rain. */
+  fun dryWord(): String = Lang.pick("sec", "dry")
 }

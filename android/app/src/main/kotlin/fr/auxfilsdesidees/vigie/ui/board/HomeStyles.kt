@@ -304,7 +304,7 @@ internal fun DrawScope.drawAiryDays(m: TextMeasurer, h: AiryDayPlan, pal: BoardP
     if (h.am > 0) {
       val mm = d.rainMm
       val wet = mm != null && mm >= 0.5
-      if (mm != null) label(m, if (wet) "${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)}${NBSP}mm" else "sec", cx * k, y, 13f, if (wet) pal.rainLight else pal.t3, lineHeight = 1f)
+      if (mm != null) label(m, if (wet) "${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)}${NBSP}mm" else HomeBoard.dryWord(), cx * k, y, 13f, if (wet) pal.rainLight else pal.t3, lineHeight = 1f)
       y += 14 + 2
     }
     y += 3
@@ -315,7 +315,7 @@ internal fun DrawScope.drawAiryDays(m: TextMeasurer, h: AiryDayPlan, pal: BoardP
     }
     if (h.hasG && d.gust != null) {
       val gc = pal.gust(d.gust)
-      label(m, "raf.$NBSP${HomeBoard.fmt(d.gust)}", cx * k, y + 13 * 1.17f + 2, 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Normal, 1.4f)
+      label(m, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(d.gust)}", cx * k, y + 13 * 1.17f + 2, 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Normal, 1.4f)
     }
   }
 }
@@ -377,7 +377,7 @@ internal fun DrawScope.drawClassicHours(m: TextMeasurer, h: ClassicHourPlan, pal
       val g = x.gust
       if (g != null && g >= 40) {
         val gc = pal.gust(g)
-        label(m, "raf.$NBSP${HomeBoard.fmt(g)}", cx * k, tops[5], 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Normal, 1.2f)
+        label(m, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(g)}", cx * k, tops[5], 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Normal, 1.2f)
       }
     }
   }
@@ -445,7 +445,7 @@ internal fun DrawScope.drawClassicDays(m: TextMeasurer, h: ClassicDayPlan, pal: 
         val chance = d.chance?.takeIf { h.roomy }?.let { "${HomeBoard.fmt(it)}${NBSP}%" }
         pill(m, pal, cx, mid, pal.rain.copy(alpha = 0.2f), AnnotatedString("${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)}${NBSP}mm"), pal.rainLight, chance) { x, y -> dropGlyph(x, y + 0.5f, 10f, pal.rainLight) }
       } else {
-        label(m, "sec", cx * k, mid - 12 * 1.15f / 2, 12f, pal.t3, lineHeight = 1.15f)
+        label(m, HomeBoard.dryWord(), cx * k, mid - 12 * 1.15f / 2, 12f, pal.t3, lineHeight = 1.15f)
       }
     }
     // The sunshine: a small sun and the hours, gold from 3 minutes.
@@ -459,7 +459,7 @@ internal fun DrawScope.drawClassicDays(m: TextMeasurer, h: ClassicDayPlan, pal: 
     d.windMax?.let { w -> arrowLine(m, windText(pal, w, 9f / 12), 12f, pal.t2, cx, tops[6] + 12 * 1.15f / 2, d.deg, 9f, 2f, pal.t3) }
     if (h.hasG && d.gust != null) {
       val gc = pal.gust(d.gust)
-      label(m, "raf.$NBSP${HomeBoard.fmt(d.gust)}", cx * k, tops[7], 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Normal, 1.2f)
+      label(m, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(d.gust)}", cx * k, tops[7], 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Normal, 1.2f)
     }
   }
 }
@@ -499,7 +499,7 @@ internal fun HoursBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, sty
   val strip = remember(p, now, w) { HomeBoard.homeHours(p, now, w) } ?: return
   val cw = w / strip.shown
   val measurer = rememberTextMeasurer()
-  val title = "${strip.slots.size}${NBSP}h · heure par heure"
+  val title = HomeBoard.hoursTitle(strip.slots.size)
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     when (style) {
       StripStyle.Clouds,
@@ -540,8 +540,8 @@ internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, styl
     fun width(text: String, size: Float, weight: FontWeight, spacing: Float = 0f) =
       measurer.measure(text, TextStyle(fontSize = with(density) { size.dp.toSp() }, fontWeight = weight, letterSpacing = spacing.em), softWrap = false).size.width / density.density
     val scale = RADAR_COLOURS.size * 9f + (RADAR_COLOURS.size - 1) * 2f + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * 3f + width("mm/h", 10f, FontWeight.Normal) + 3
-    val full = width("$n jours · max et min".uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
-    val short = width("$n jours".uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
+    val full = width(HomeBoard.daysTitle(n, true).uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
+    val short = width(HomeBoard.daysTitle(n, false).uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
     return when {
       w >= 352 && maxMin && full + 10 + scale <= w -> 0
       short + 10 + scale <= w -> 1
@@ -565,12 +565,12 @@ internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, styl
         val plan = remember(days, p, now, w) { AiryDayPlan(p, now, days, cw) }
         val maxMin = plan.curve == null
         val level = remember(w, days.size, maxMin) { level(days.size, maxMin) }
-        SectionHeader(if (level > 0 || !maxMin) "${days.size}${NBSP}jours" else "${days.size}${NBSP}jours · max et min", pal) { RainScale(pal, level >= 2) }
+        SectionHeader(HomeBoard.daysTitle(days.size, level == 0 && maxMin), pal) { RainScale(pal, level >= 2) }
         ScrollStrip(w, plan.wa, plan.height) { drawAiryDays(measurer, plan, pal) }
       }
       StripStyle.Classic -> {
         val plan = remember(days, w) { ClassicDayPlan(days, cw) }
-        SectionHeader(if (w < 352) "${days.size}${NBSP}jours" else "${days.size}${NBSP}jours · max et min", pal) {}
+        SectionHeader(HomeBoard.daysTitle(days.size, w >= 352), pal) {}
         ScrollStrip(w, plan.wa, plan.height) { drawClassicDays(measurer, plan, pal) }
       }
     }

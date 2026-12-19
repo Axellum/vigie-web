@@ -249,7 +249,7 @@ class AccountServer(
             localPlaces.filterNot { it.here }.forEach { p ->
               add(
                 buildJsonObject {
-                  put("name", p.name.ifBlank { p.label }.take(60))
+                  put("name", p.sentName.take(60))
                   put("lat", p.lat)
                   put("lon", p.lon)
                   put("radiusKm", 25)
@@ -275,7 +275,7 @@ class AccountServer(
   /** Adds a single place to the account (`POST /account/app/places`); null on 401. */
   suspend fun addAccountPlace(token: String, place: Place): List<AccountPlace>? {
     val body = buildJsonObject {
-        put("name", place.name.ifBlank { place.label }.take(60))
+        put("name", place.sentName.take(60))
         put("lat", place.lat)
         put("lon", place.lon)
         put("radiusKm", 25)

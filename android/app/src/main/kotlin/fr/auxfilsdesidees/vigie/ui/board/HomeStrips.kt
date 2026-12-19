@@ -359,7 +359,7 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
     drawText(r1, topLeft = Offset(left + arrow, mid - r1.size.height / 2f))
     if (h.hasG && d.gust != null) {
       val gc = pal.gust(d.gust)
-      label(m, "raf. ${HomeBoard.fmt(d.gust)}", cx * k, yR + 26 + 2 + 3 + 14 + 2, 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Medium)
+      label(m, "${HomeBoard.gustsAbbr()} ${HomeBoard.fmt(d.gust)}", cx * k, yR + 26 + 2 + 3 + 14 + 2, 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Medium)
     }
   }
 }
@@ -415,7 +415,7 @@ internal fun HourStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette)
   val measurer = rememberTextMeasurer()
   val hours = plan.n * strip.step
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    SectionHeader(if (strip.step == 1) "$hours h · heure par heure" else "$hours h · par ${strip.step} h", pal) { GlowLegend(pal) }
+    SectionHeader(HomeBoard.hoursTitle(hours, strip.step, ' '), pal) { GlowLegend(pal) }
     ScrollStrip(w, plan.wa, plan.height) { drawHourStrip(measurer, plan, pal) }
   }
 }
@@ -437,8 +437,8 @@ internal fun DayStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) 
       fun width(text: String, size: Float, weight: FontWeight, spacing: Float = 0f) =
         measurer.measure(text, TextStyle(fontSize = with(density) { size.dp.toSp() }, fontWeight = weight, letterSpacing = spacing.em), softWrap = false).size.width / density.density
       val scale = { tight: Boolean -> RADAR_COLOURS.size * 9f + (RADAR_COLOURS.size - 1) * (if (tight) 1f else 2f) + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * (if (tight) 2f else 3f) + width("mm/h", 10f, FontWeight.Normal) + 3 }
-      val full = width("${days.size} jours · max et min".uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
-      val short = width("${days.size} jours".uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
+      val full = width(HomeBoard.daysTitle(days.size, true, ' ').uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
+      val short = width(HomeBoard.daysTitle(days.size, false, ' ').uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
       when {
         w < 352 -> if (short + 10 + scale(false) <= w) 1 else 2
         maxMin && full + 10 + scale(false) <= w -> 0
@@ -447,7 +447,7 @@ internal fun DayStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) 
       }
     }
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    SectionHeader(if (level > 0 || !maxMin) "${days.size} jours" else "${days.size} jours · max et min", pal) { RainScale(pal, level >= 2) }
+    SectionHeader(HomeBoard.daysTitle(days.size, level == 0 && maxMin, ' '), pal) { RainScale(pal, level >= 2) }
     ScrollStrip(w, plan.wa, plan.height) { drawDayStrip(measurer, plan, pal) }
   }
 }
@@ -479,17 +479,18 @@ internal fun RainScale(pal: BoardPalette, tighter: Boolean, colours: List<Color>
   }
 }
 
-/** « nuit ▬ soleil »: the legend of the glow. */
+/** « nuit ▬ soleil » (« night ▬ sun »): the legend of the glow. */
 @Composable
 internal fun GlowLegend(pal: BoardPalette) {
+  val (night, sun) = HomeBoard.glowEnds()
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Text("nuit", color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium)
+    Text(night, color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium)
     Box(
       Modifier.padding(horizontal = 6.dp).size(72.dp, 8.dp).background(
         Brush.horizontalGradient(0f to pal.glowNight.copy(alpha = 0.55f), 0.22f to pal.glowNight.copy(alpha = 0.55f), 0.3f to pal.glowCloud.copy(alpha = 0.45f), 1f to pal.glowSun.copy(alpha = 0.85f)),
         RoundedCornerShape(4.dp),
       ),
     )
-    Text("soleil", color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium)
+    Text(sun, color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium)
   }
 }

@@ -1,6 +1,8 @@
 <resources>
     <!-- French first (the family's frame: France first). Other languages come as values-xx folders. -->
     <string name="app_name" translatable="false">Vigie</string>
+    <!-- The language of these resources, read by Lang: the words the app writes in code follow it. -->
+    <string name="lang">fr</string>
     <string name="tab_home">Accueil</string>
     <string name="tab_details">Détails</string>
     <string name="tab_hours">Heures</string>
