@@ -14,7 +14,7 @@
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS, type Units } from '#lib/units.js';
 	import { compass, skyLabel } from '#lib/weather.js';
-	import { rainHalfHour } from '#lib/widget/board.js';
+	import { rainBars, rainHalfHour } from '#lib/widget/board.js';
 	import type { MeasuredComparison } from '#lib/weatherCharts.js';
 
 	type Part =
@@ -50,7 +50,8 @@
 		parts = ALL,
 		units = DEFAULT_UNITS,
 		measured = null,
-		now
+		now,
+		fine = false
 	}: {
 		lang: Lang;
 		weather: PointWeather & { stale?: boolean };
@@ -58,6 +59,8 @@
 		units?: Units;
 		measured?: MeasuredComparison | null;
 		now?: number;
+		/** A place the visitor keeps, read at about 1 km: its rain of the hour in steps of 5 minutes where PIAF gives them. */
+		fine?: boolean;
 	} = $props();
 	const fmt = $derived(placeFormat(lang, units));
 	const show = (part: Part) => parts.includes(part);
@@ -75,6 +78,14 @@
 	// Martinique and Guadeloupe: the next half hour only (Météo-France's radar extended by Vigie), never called an hour.
 	const halfHour = $derived(rainHalfHour(weather.rain));
 	const stepMax = $derived(steps ? Math.max(0.1, ...steps) : 0.1);
+	// A kept place: the 5-minute rates (mm/h) of the point, PIAF's own steps, rather than the quarter hours they add up to.
+	// Each step at its own time, the steps already past dropped (PIAF is published late, then kept a few minutes).
+	const rates = $derived(
+		fine && weather.rain?.rate5mMmH?.length
+			? rainBars(weather, now ?? 0).filter((b) => b.minutes === 5)
+			: null
+	);
+	const rateMax = $derived(rates?.length ? Math.max(0.1, ...rates.map((b) => b.r)) : 0.1);
 
 	// What the AROME-PI model forecasts for the next hours: one line per signal, nothing when it forecasts none.
 	// A model forecast, not a warning: the wording says so.
@@ -170,7 +181,22 @@
 			{:else if weather.rain.expected60}
 				<p>{tr('w.rainSome', { v: number(lang, weather.rain.maxMmH) })}</p>
 			{/if}
-			{#if steps}
+			{#if rates?.length}
+				<ol class="steps five" aria-label={tr('w.rainFive')}>
+					{#each rates as b, i (i)}
+						<li>
+							<span class="bar" style:--h="{Math.round((b.r / rateMax) * 100)}%" aria-hidden="true"></span>
+							<span class="data small">{number(lang, b.r)}<span class="visually-hidden">{' mm/h'}</span></span
+							>
+							<span class="muted small"
+								>{b.known ? fmt.hour(b.at) : tr('w.rainStep', { m: 5 * (i + 1) })}</span
+							>
+						</li>
+					{/each}
+				</ol>
+				<p class="muted small">{tr('w.rainFiveUnit')}</p>
+			{:else if steps}
+				{#if fine}<p class="muted small">{tr('w.rainQuarterOnly')}</p>{/if}
 				<ol class="steps">
 					{#each steps as mm, i (i)}
 						<li>
@@ -419,6 +445,10 @@
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 8px;
 		max-width: 420px;
+	}
+	.steps.five {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 4px 6px;
 	}
 	.steps li {
 		display: flex;

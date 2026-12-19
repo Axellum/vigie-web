@@ -947,11 +947,15 @@ const answer = (req, res) => {
 		const lon = Number(url.searchParams.get('lon'));
 		// The cell of Chamonix (without an elevation): the point recorded there, a place in a massif with the storms of the day, the
 		// drought restrictions and the rain of the hour in 5-minute steps (fixtures/point-chamonix.json, for the home page); the same
-		// answer for the cell of Les Grands Montets, up the valley (the page of a ski area, e2e/mountain.spec.ts).
+		// answer for the cell of Les Grands Montets, up the valley (the page of a ski area, e2e/mountain.spec.ts), and for the node
+		// of the rain grid a kept place asks (`cell` 0.01), read again every 5 minutes.
 		const chamonix =
 			elevation === null &&
 			((Math.abs(lat - 45.9) < 0.01 && Math.abs(lon - 6.85) < 0.01) ||
-				(Math.abs(lat - 45.95) < 0.01 && Math.abs(lon - 6.95) < 0.01));
+				(Math.abs(lat - 45.95) < 0.01 && Math.abs(lon - 6.95) < 0.01) ||
+				(url.searchParams.get('cell') === '0.01' &&
+					Math.abs(lat - 45.92) < 0.005 &&
+					Math.abs(lon - 6.87) < 0.005));
 		let body = read(chamonix ? 'point-chamonix.json' : file);
 		// Around La Rochelle (a place no other test asks for), the point moved by whole days to look read today, so that the bar of
 		// every forecast has hours and days to come (e2e/home-frame.spec.ts). Full web responses also receive 72h hourly, 3h medium

@@ -47,6 +47,12 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   (`src/lib/avalancheRegions.ts`, `src/lib/data/avalanche-regions.json` from `scripts/build-avalanche-regions.mjs`, loaded
   near the mountains only); and the drought read on the French part of a cell whose node is outside France, which the page
   shows for a place within 2 km of France, saying where it was read (`src/lib/drought.ts`).
+  A place the visitor keeps (followed in this browser, a place or the home of an account) is read instead at the node of
+  the API's grid of the rain of the next hour (0.01°, about 1 km, `cell=0.01`, `/data/point.json?fine=1`): only that node is
+  sent, kept 4 minutes on the server and one in the browser, and read again every 5 to 6 minutes while the page is open and
+  seen, so that its rain of the hour is the point's own, in PIAF's steps of 5 minutes. The API still gives the rest of its
+  forecast (temperature, wind, days) for the 0.05° cell, and the card says so, with the time of the reading. These readings
+  have a share of their own (`docs/configuration.md`, "Weather by place"); beyond it the place is read at its 5 km cell.
 - **Search by name** (`/data/places.json?q=`). The server keeps the GeoNames places of at least 500 people
   (237,435, with the other names of the cities of 100,000 or more, so that "Genève" or "Londres" are found, and the
   French name of the cities of 50,000 or more and of the regions, shown in French)

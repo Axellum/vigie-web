@@ -12,7 +12,7 @@ import {
 } from '$app/env/private';
 import { tileBox, type FireLevel } from '#lib/fires.js';
 import { hasBox } from '#lib/geo.js';
-import { snapToGrid, WEATHER_GRID_DEG } from '#lib/near.js';
+import { RAIN_GRID_DEG, snapToGrid, WEATHER_GRID_DEG } from '#lib/near.js';
 import {
 	cellKey,
 	joinCredits,
@@ -150,6 +150,10 @@ export const TTL_S = {
 	warnings: 120,
 	providers: 60,
 	point: 900,
+	// A place the visitor keeps, read at its node of the rain grid (0.01°): the API reads PIAF every 5 minutes and keeps it 300 s,
+	// so the site keeps it 4 minutes and the browser one more (`FINE_POINT_HEADERS`): the rain of the hour is never more than
+	// 5 minutes older on the site than in the API.
+	pointFine: 240,
 	forecast: 300,
 	served: 600,
 	fires: 600,
@@ -240,6 +244,8 @@ export const TTL_S = {
 const cache = new TtlCache(Date.now, 15_000, 200, 'main');
 // Points have their own cache, so that many places cannot push the shared answers out. So do the tiles of fires.
 const pointCache = new TtlCache(Date.now, 15_000, 2000, 'point');
+// The kept places' nodes of about 1 km, apart: many more nodes than cells, they never push the shared 5 km cells out.
+const pointFineCache = new TtlCache(Date.now, 15_000, 1000, 'pointfine');
 // The whole answers of `/v1/point` that the Home Assistant card draws (`getPointAnswer`): much larger than the site's reading,
 // and asked only by the home face of the widget page, so fewer are kept.
 const pointAnswerCache = new TtlCache(Date.now, 15_000, 200, 'point_answer');
@@ -532,6 +538,20 @@ function budget(): SlidingBudget {
 }
 
 /**
+ * The kept places' share of the day for visitors without an account (as large as `VIGIE_POINT_LOOKUPS_PER_DAY`, apart from it):
+ * a kept place is read again every 5 minutes while its page is open, and must never stop the weather of the other places. Beyond
+ * it a kept place is read at its 5 km cell (`getPointFine`).
+ */
+let fineBudget: SlidingBudget | null = null;
+function fineShare(): SlidingBudget {
+	if (!fineBudget) {
+		budget();
+		fineBudget = new SlidingBudget(pointBudgetLimit);
+	}
+	return fineBudget;
+}
+
+/**
  * Signed-in accounts' daily share of point weather requests (`VIGIE_ME_POINT_LOOKUPS_PER_DAY`, 1,000 by default),
  * separate from anonymous `budget()` so saved places on `/me` (up to 96 grid refreshes/day each) do not drain `/near`.
  * One account cannot consume more than half of the pool (capped at 500/day by default) unless the pool is smaller.
@@ -628,7 +648,8 @@ const cellQuery = { cell: String(WEATHER_GRID_DEG) };
 function pointQuery(
 	cell: { lat: number; lon: number },
 	marine: boolean,
-	ele: number | null = null
+	ele: number | null = null,
+	cellDeg = WEATHER_GRID_DEG
 ): URLSearchParams {
 	const query = new URLSearchParams({
 		lat: String(cell.lat),
@@ -639,11 +660,52 @@ function pointQuery(
 		// The page finds the hazards itself; the API wants at least one.
 		max_hazards: '1',
 		radius_km: '1',
-		...cellQuery
+		cell: String(cellDeg)
 	});
 	if (ele !== null) query.set('elevation', String(ele));
 	return query;
 }
+
+/**
+ * The weather of a place the visitor keeps (followed in this browser, or a place or the home of an account), at the node of the
+ * API's grid of the rain of the next hour (`RAIN_GRID_DEG`, 0.01°, about 1 km) rather than of the forecast's (0.05°): the rain of
+ * the hour is the point's own, in steps of 5 minutes where Météo-France's PIAF covers it. Only the node is sent, and the API is
+ * told its cell (ADR 0092 of vigie-api). The API still gives the rest of the forecast (temperature, wind, days) for its 0.05° cell.
+ * Kept `TTL_S.pointFine` per node in a cache of their own. An account's reading counts against its share, as `getPoint`; a
+ * visitor's against the kept places' own (`fineShare`). Beyond its share, the place is read at its 5 km cell as any other
+ * (`fine` false).
+ */
+export async function getPointFine(
+	lat: number,
+	lon: number,
+	marine: boolean,
+	accountId?: string
+): Promise<Cached<PointWeather> & { fine: boolean }> {
+	const node = snapToGrid({ lat, lon }, RAIN_GRID_DEG);
+	const key = `pointfine:${node.lat},${node.lon}:${marine ? 'marine' : 'land'}`;
+	try {
+		const read = await pointFineCache.get(key, TTL_S.pointFine * 1000, async () => {
+			if (accountId) takePointBudget(accountId, 'point_fine');
+			else if (!fineShare().take()) {
+				recordUpstreamRequest('vigie_api', 'point_fine', 'budget');
+				throw new BudgetError("The kept places' requests of the day are used up");
+			}
+			return pointFromApi(
+				await getJson(`/v1/point?${pointQuery(node, marine, null, RAIN_GRID_DEG)}`, 30_000)
+			);
+		});
+		return { ...read, fine: true };
+	} catch (e) {
+		if (!(e instanceof BudgetError)) throw e;
+		return { ...(await getPoint(lat, lon, marine, accountId)), fine: false };
+	}
+}
+
+/**
+ * The headers of a kept place's weather: one minute in the browser and in no shared cache, so that the site adds at most
+ * `TTL_S.pointFine` + 60 s (5 minutes) to the age of its rain.
+ */
+export const FINE_POINT_HEADERS = { 'cache-control': 'private, max-age=60' } as const;
 
 /**
  * The whole answer of `/v1/point` (with the sea) at the grid point nearest to a position, as the API gives it: what the Home
