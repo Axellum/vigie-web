@@ -92,6 +92,20 @@ describe('/data/drought.json', () => {
 		expect(asked).toEqual(['/v1/drought', '/v1/drought']);
 	});
 
+	it('gives the browser and a shared cache what is left of the five minutes of an "unavailable" answer, not five more', async () => {
+		const MARSEILLE = '?lat=43.3&lon=5.37';
+		await get(MARSEILLE);
+		vi.setSystemTime(NOW_MS + 120_000);
+		expect((await get(MARSEILLE)).headers.get('cache-control')).toBe(
+			'public, max-age=90, s-maxage=180, stale-while-revalidate=360'
+		);
+		vi.setSystemTime(NOW_MS + 299_000);
+		expect((await get(MARSEILLE)).headers.get('cache-control')).toBe(
+			'public, max-age=1, s-maxage=1, stale-while-revalidate=2'
+		);
+		expect(asked).toEqual(['/v1/drought']);
+	});
+
 	it('keeps any other answer an hour, as before', async () => {
 		reply = () => confirmedNone;
 		const first = await get(TOULOUSE);
