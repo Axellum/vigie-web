@@ -341,6 +341,38 @@ describe('weather of the towns', () => {
 		expect(third.towns[0].weather).toBeNull();
 		expect(third.towns[1].weather?.current?.tempC).toBe(10);
 	});
+
+	it('gives each cell the credit of the answer it was read from, also when it comes from the cache after another source', async () => {
+		let credit = 'Source A';
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: string | URL) => {
+				const url = new URL(String(input));
+				fetches.push(url);
+				const places = url.searchParams.getAll('at').map((at) => {
+					const [lat, lon] = at.split(',').map(Number);
+					return { lat, lon, utc_offset_s: 3600, current: { temp_c: 12 }, hourly: [], daily: [] };
+				});
+				return new Response(JSON.stringify({ places, attribution: credit }), { status: 200 });
+			})
+		);
+		const { getTowns } = await import('./vigie');
+		const paris = { lat: 48.85, lon: 2.35 };
+		const madrid = { lat: 40.4, lon: -3.7 };
+
+		expect((await getTowns([paris])).attribution).toBe('Source A');
+		credit = 'Source B | Source A';
+		expect((await getTowns([madrid])).attribution).toBe('Source B | Source A');
+		// Paris comes from the cache: its credit is still the one of the answer it was read from, not that of the last answer.
+		const cached = await getTowns([paris]);
+		expect(fetches).toHaveLength(2);
+		expect(cached.attribution).toBe('Source A');
+		expect(cached.towns[0].credit).toBe('Source A');
+		// Both: each its own, and their parts once together.
+		const both = await getTowns([paris, madrid]);
+		expect(both.towns.map((t) => t.credit)).toEqual(['Source A', 'Source B | Source A']);
+		expect(both.attribution).toBe('Source A | Source B');
+	});
 });
 
 describe('bounded account budgets and in-flight cache preservation', () => {

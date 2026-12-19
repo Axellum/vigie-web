@@ -255,6 +255,39 @@ describe('readAt never makes up a zero of rain nor a day', () => {
 		// What the hour says stands.
 		expect(readAt(town({ current: clear }), { kind: 'now' }, NIGHT)!.day).toBe(true);
 	});
+
+	it('takes the polar day for a day and the polar night for a night, where the Sun neither rises nor sets', () => {
+		// Tromsø, at 10:00 UTC on the solstices, nothing said of day or night: the Sun is up all day in June, down all day in December.
+		const tromso = town({ lat: 69.65, lon: 18.95, current: clear, hourly: [] });
+		expect(readAt(tromso, { kind: 'now' }, Date.UTC(2026, 5, 21, 10) / 1000)!.day).toBe(true);
+		expect(readAt(tromso, { kind: 'now' }, Date.UTC(2026, 5, 21, 22) / 1000)!.day).toBe(true);
+		expect(readAt(tromso, { kind: 'now' }, Date.UTC(2026, 11, 21, 10) / 1000)!.day).toBe(false);
+		// Where it rises and sets, the same as before: Paris at noon and at midnight of a winter day.
+		const paris = town({ current: clear, hourly: [] });
+		expect(readAt(paris, { kind: 'now' }, Date.UTC(2026, 11, 21, 12) / 1000)!.day).toBe(true);
+		expect(readAt(paris, { kind: 'now' }, Date.UTC(2026, 11, 21, 0) / 1000)!.day).toBe(false);
+	});
+
+	it('reads the rain of the 3 hours by their time: an hour after a hole is not one of them', () => {
+		// The hour under way says nothing, the next four are missing, the fifth after says 8 mm: nothing is known of the 3 hours.
+		const gap = town({
+			hourly: [
+				{ ...hours({})[0], time_utc: HOUR0, precipitation_mm: null },
+				{ ...hours({})[0], time_utc: HOUR0 + 5 * 3600, precipitation_mm: 8 }
+			]
+		});
+		expect(readAt(gap, { kind: 'now' }, NOW)!.rainMm).toBeNull();
+		// A missing hour within them: the others are summed, the one after the 3 hours is not.
+		const holed = town({
+			hourly: [0, 2, 3].map((k) => ({ ...hours({})[0], time_utc: HOUR0 + k * 3600, precipitation_mm: 1 }))
+		});
+		expect(readAt(holed, { kind: 'now' }, NOW)!.rainMm).toBe(2);
+	});
+
+	it('gives no rain, not a zero, when the 5-minute nowcast starts after its hour and no hour says it', () => {
+		const later = town({ hourly: [], rain_nowcast: { start_utc: NOW + 3900, rate_5m_mm_h: [1, 2, 3] } });
+		expect(readAt(later, { kind: 'now' }, NOW)!.rainMm).toBeNull();
+	});
 });
 
 describe('asPoint', () => {

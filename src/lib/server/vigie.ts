@@ -15,6 +15,7 @@ import { hasBox } from '#lib/geo.js';
 import { snapToGrid, WEATHER_GRID_DEG } from '#lib/near.js';
 import {
 	cellKey,
+	joinCredits,
 	TOWN_DAYS,
 	TOWN_HOURS,
 	TOWNS_PER_REQUEST,
@@ -684,17 +685,24 @@ function townShare(): SlidingBudget {
 	return townBudget;
 }
 
-async function readTowns(cells: { lat: number; lon: number }[]): Promise<(TownWeather | null)[]> {
+/**
+ * What the site keeps of a town's cell: its weather and the credit of the answer of the API it came from. The credit goes with the
+ * cell, not with the last answer read: a cell kept in the cache, read from another source than the cells read after it, keeps its own.
+ */
+interface TownRead {
+	weather: TownWeather | null;
+	credit: string | null;
+}
+
+async function readTowns(cells: { lat: number; lon: number }[]): Promise<TownRead[]> {
 	const query = new URLSearchParams(cells.map((c) => ['at', `${c.lat},${c.lon}`]));
 	query.set('hours', String(TOWN_HOURS));
 	query.set('days', String(TOWN_DAYS));
 	query.set('medium_range', 'true');
 	const { places, attribution } = townsFromApi(await getJson(`/v1/points?${query}`, 40_000));
-	if (attribution) townAttribution = attribution;
 	if (places.length !== cells.length) throw new ApiError('Vigie API answered another number of places', null);
-	return places;
+	return places.map((weather) => ({ weather, credit: attribution }));
 }
-let townAttribution: string | null = null;
 
 /**
  * The weather of the cells of some towns (at most `TOWNS_PER_REQUEST`, already on the grid), in the order given. The cells not in
@@ -704,12 +712,12 @@ let townAttribution: string | null = null;
 export async function getTowns(cells: { lat: number; lon: number }[]): Promise<TownsAnswer> {
 	const asked: { lat: number; lon: number }[] = [];
 	let paused = false;
-	let batch: Promise<(TownWeather | null)[]> | null = null;
+	let batch: Promise<TownRead[]> | null = null;
 	const results = await Promise.allSettled(
 		cells.map((cell) =>
-			townCache.get<TownWeather | null>(
+			townCache.get<TownRead>(
 				`town:${cellKey(cell)}`,
-				(value) => (value ? TTL_S.point * 1000 : TOWN_MISSING_TTL_MS),
+				(value) => (value.weather ? TTL_S.point * 1000 : TOWN_MISSING_TTL_MS),
 				() => {
 					if (!townShare().take()) {
 						paused = true;
@@ -725,14 +733,13 @@ export async function getTowns(cells: { lat: number; lon: number }[]): Promise<T
 			)
 		)
 	);
-	return {
-		towns: cells.map((cell, i) => {
-			const r = results[i];
-			return { lat: cell.lat, lon: cell.lon, weather: r.status === 'fulfilled' ? r.value.value : null };
-		}),
-		attribution: townAttribution,
-		paused
-	};
+	const towns = cells.map((cell, i) => {
+		const r = results[i];
+		const read = r.status === 'fulfilled' ? r.value.value : null;
+		const weather = read?.weather ?? null;
+		return { lat: cell.lat, lon: cell.lon, weather, credit: weather ? read!.credit : null };
+	});
+	return { towns, attribution: joinCredits(towns.map((t) => t.credit)), paused };
 }
 
 // The snapshot of the towns (`/data/towns-now.json`): the answer of `GET /v1/towns/weather`, ready in the API for every visitor, shortened.
@@ -1759,14 +1766,10 @@ export async function getRoutePoints(
 
 	const toFetch: { key: string; cell: { lat: number; lon: number } }[] = [];
 	for (const [key, cell] of unique) {
-		const town = townCache.peek<TownWeather | null>(`town:${key}`);
-		if (
-			town &&
-			!town.stale &&
-			town.value &&
-			townCacheCoversRoute(town.value, clampedHours, maxTimestampUtc)
-		) {
-			result.set(key, town.value);
+		const held = townCache.peek<TownRead>(`town:${key}`);
+		const town = held && !held.stale ? held.value.weather : null;
+		if (town && townCacheCoversRoute(town, clampedHours, maxTimestampUtc)) {
+			result.set(key, town);
 		} else {
 			toFetch.push({ key, cell });
 		}

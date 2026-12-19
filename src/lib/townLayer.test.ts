@@ -529,4 +529,62 @@ describe('the credits of the pills', () => {
 		expect(layer.pills!.map((p) => p.reading?.temp)).toEqual([12, 20]);
 		expect(layer.attributions).toEqual([CELLS_CREDIT]);
 	});
+
+	it('keeps the credit of each answer of cells: two answers of two sources drawn side by side give both', async () => {
+		const list = townsOn(2);
+		let answers = 0;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				if (url.startsWith('/data/towns-now.json')) return new Response(JSON.stringify({ usable: false }));
+				const cells = new URL(url, 'http://site.test').searchParams.getAll('at');
+				answers++;
+				return new Response(
+					JSON.stringify({
+						towns: cells.map((c) => {
+							const [lat, lon] = c.split(',').map(Number);
+							return { lat, lon, weather: fullWeather({ lat, lon }), credit: `Source ${answers}` };
+						}),
+						attribution: `Source ${answers}`,
+						paused: false
+					} satisfies TownsAnswer)
+				);
+			})
+		);
+		const layer = layerOn(list.slice(0, 1));
+		layer.sync();
+		await flush();
+		expect(layer.attributions).toEqual(['Source 1']);
+		// The view grows: the new town is read in another answer, of another source; the first pill is still drawn from the first.
+		layer.towns = list;
+		layer.sync();
+		await flush();
+		expect(answers).toBe(2);
+		expect(layer.pills!.map((p) => p.reading?.temp)).toEqual([20, 20]);
+		expect(layer.attributions).toEqual(['Source 1', 'Source 2']);
+	});
+
+	it('gives the credit of the snapshot drawn: a new snapshot that gives none does not keep the credit of the one before', async () => {
+		const list = townsOn(2);
+		held = list;
+		let credit: string | undefined = SNAPSHOT_CREDIT;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				if (!url.startsWith('/data/towns-now.json')) throw new Error(`not asked: ${url}`);
+				// No credit at all in the second answer (JSON leaves out an undefined field).
+				return new Response(JSON.stringify({ ...snapshotOf(held), attribution: credit }));
+			})
+		);
+		const layer = layerOn(list);
+		layer.sync();
+		await flush();
+		expect(layer.attributions).toEqual([SNAPSHOT_CREDIT]);
+		credit = undefined;
+		vi.setSystemTime(Date.now() + SNAPSHOT_REFRESH_MS);
+		layer.sync();
+		await flush();
+		expect(layer.pills!.map((p) => p.reading?.temp)).toEqual([12, 12]);
+		expect(layer.attributions).toEqual([]);
+	});
 });

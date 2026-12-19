@@ -11,9 +11,8 @@ const HORIZON = -0.833;
 
 const frac360 = (x: number): number => ((x % 360) + 360) % 360;
 
-/** The moments the Sun rises and sets on the solar day number `n` (days since J2000) at this place, as epoch seconds; null where
- *  it neither rises nor sets that day (polar day or night). */
-function sunOfDay(lat: number, lon: number, n: number): [number, number] | null {
+/** The Sun's transit (Julian day) and declination on the solar day number `n` (days since J2000) at this longitude. */
+function solarDay(lon: number, n: number): { transit: number; sinDec: number; dec: number } {
 	const mean = n - lon / 360; // the mean solar time at this longitude
 	const anomaly = frac360(357.5291 + 0.98560028 * mean);
 	const m = anomaly * RAD;
@@ -21,7 +20,13 @@ function sunOfDay(lat: number, lon: number, n: number): [number, number] | null 
 	const lambda = frac360(anomaly + centre + 180 + 102.9372) * RAD; // ecliptic longitude
 	const transit = J2000 + mean + 0.0053 * Math.sin(m) - 0.0069 * Math.sin(2 * lambda);
 	const sinDec = Math.sin(lambda) * Math.sin(23.4397 * RAD);
-	const dec = Math.asin(sinDec);
+	return { transit, sinDec, dec: Math.asin(sinDec) };
+}
+
+/** The moments the Sun rises and sets on the solar day number `n` (days since J2000) at this place, as epoch seconds; null where
+ *  it neither rises nor sets that day (polar day or night). */
+function sunOfDay(lat: number, lon: number, n: number): [number, number] | null {
+	const { transit, sinDec, dec } = solarDay(lon, n);
 	const cosHour =
 		(Math.sin(HORIZON * RAD) - Math.sin(lat * RAD) * sinDec) / (Math.cos(lat * RAD) * Math.cos(dec));
 	if (!Number.isFinite(cosHour) || cosHour < -1 || cosHour > 1) return null;
@@ -44,4 +49,21 @@ export function sunWindows(lat: number, lon: number, now: number): [number, numb
 		if (w && w[1] > now - 86_400) windows.push(w);
 	}
 	return windows.sort((a, b) => a[0] - b[0]);
+}
+
+/**
+ * Whether the Sun is up at a place at an instant (epoch seconds): its centre above the horizon of the windows (-0.833 degree),
+ * with the same equation, so that it agrees with `sunWindows` where the Sun rises and sets, and also answers in the polar day
+ * (up) and the polar night (down), where there is no window. False for a place that is not one.
+ */
+export function sunIsUp(lat: number, lon: number, t: number): boolean {
+	if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(t) || Math.abs(lat) > 90)
+		return false;
+	const jd = t / 86400 + UNIX_EPOCH_JD;
+	// The solar day whose transit is nearest the instant: its hour angle is then within half a day.
+	const { transit, sinDec, dec } = solarDay(lon, Math.round(jd - J2000 + lon / 360));
+	const hourAngle = (jd - transit) * 360 * RAD;
+	const sinAltitude =
+		Math.sin(lat * RAD) * sinDec + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(hourAngle);
+	return sinAltitude > Math.sin(HORIZON * RAD);
 }
