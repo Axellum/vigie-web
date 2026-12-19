@@ -282,17 +282,21 @@ test('the name of a town opens its card: its weather, five days, the nearest spo
 				.layers.filter((l) => l.type === 'symbol' && l['source-layer'] === 'place')
 				.map((l) => l.id);
 			const box = map.getCanvas().getBoundingClientRect();
-			return map
-				.queryRenderedFeatures({ layers })
-				.filter((f) => ['city', 'town', 'village'].includes(f.properties.class))
-				.map((f) => {
-					const p = map.project(f.geometry.coordinates);
-					const name = f.properties['name:fr'] || f.properties['name:latin'] || f.properties.name;
-					return { name, x: box.left + p.x, y: box.top + p.y };
-				})
-				.filter(
-					(t) => t.x > box.left + 40 && t.x < box.right - 80 && t.y > box.top + 40 && t.y < box.bottom - 40
-				);
+			return (
+				map
+					.queryRenderedFeatures({ layers })
+					.filter((f) => ['city', 'town', 'village'].includes(f.properties.class))
+					.map((f) => {
+						const p = map.project(f.geometry.coordinates);
+						const name = f.properties['name:fr'] || f.properties['name:latin'] || f.properties.name;
+						return { name, x: box.left + p.x, y: box.top + p.y };
+					})
+					.filter(
+						(t) => t.x > box.left + 40 && t.x < box.right - 80 && t.y > box.top + 40 && t.y < box.bottom - 40
+					)
+					// Not under what floats over the map (the site's dock on a phone, its header): a click there is theirs.
+					.filter((t) => document.elementFromPoint(t.x, t.y) === map.getCanvas())
+			);
 		});
 	await expect.poll(async () => (await towns()).length, { timeout: 15_000 }).toBeGreaterThan(0);
 	const card = page.getByTestId('town-bubble');

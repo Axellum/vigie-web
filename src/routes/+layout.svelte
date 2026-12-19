@@ -10,6 +10,8 @@
 	import { page } from '$app/state';
 	import { translator } from '#lib/i18n.js';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+	import FavoritesRibbon from '#lib/components/FavoritesRibbon.svelte';
+	import SiteDock from '#lib/components/SiteDock.svelte';
 
 	let { data, children } = $props();
 	const tr = $derived(translator(data.lang));
@@ -22,47 +24,30 @@
 	// site around them.
 	const isBare = $derived(path === '/tv' || path.startsWith('/tv/') || path === '/widget');
 
-	// On a phone the map's tab takes its short name (`short`); the tabs then hold on one line, at 320 px too.
-	// "Near me", the sea, the sky and travel are families of the home map: their pages stay, linked from the map's panels and from
-	// the footer, out of the header.
-	const nav = [
-		{ href: '/', key: 'nav.map', short: 'nav.mapShort' },
-		{ href: '/countries', key: 'nav.countries' },
-		{ href: '/sources', key: 'nav.sources' },
-		{ href: '/about', key: 'nav.about' }
-	] as const;
+	// The views of the site are in the dock at the bottom of every page, the map's too (src/lib/siteNav.ts); the
+	// places this browser follows are in the ribbon at the top, out of the map, which has its own search and places.
+	const withDock = $derived(!isBare);
 
-	/** The pages of the map's families: the map's tab is theirs. */
-	const MAP_PAGES = ['/near', '/sea', '/surf', '/sky', '/travel'];
-	function current(href: string): boolean {
-		return href === '/'
-			? path === '/' || MAP_PAGES.some((p) => path === p || path.startsWith(`${p}/`))
-			: path.startsWith(href) || (href === '/countries' && path.startsWith('/country'));
-	}
+	// The heights of the sticky header and dock, for what must stay clear of them: a field reached with the keyboard, the
+	// sticky panel of the place's page.
+	let topHeight = $state(0);
+	let dockHeight = $state(0);
+	$effect(() => {
+		const root = document.documentElement.style;
+		root.setProperty('--site-top', `${isHome || isBare ? 0 : topHeight}px`);
+		root.setProperty('--site-dock', `${withDock ? dockHeight : 0}px`);
+	});
 </script>
 
 {#if !isBare}<a class="skip" href="#main">{tr('nav.skip')}</a>{/if}
 <div class="shell" class:map-shell={isMap} class:home-shell={isHome} class:bare={isBare}>
 	{#if !isHome && !isBare}
-		<header class="top">
+		<header class="top" bind:offsetHeight={topHeight}>
 			<a class="brand" href="/" aria-label="Vigie">
 				<img src="/favicon.svg" alt="" width="30" height="30" />
-				<b>Vigie</b><span>{tr('site.tagline')}</span>
+				<b>Vigie</b>
 			</a>
-			<nav aria-label="Vigie">
-				{#each nav as item (item.href)}
-					{#if 'short' in item}
-						<a
-							href={item.href}
-							aria-current={current(item.href) ? 'page' : undefined}
-							aria-label={tr(item.key)}
-							><span class="long">{tr(item.key)}</span><span class="short">{tr(item.short)}</span></a
-						>
-					{:else}
-						<a href={item.href} aria-current={current(item.href) ? 'page' : undefined}>{tr(item.key)}</a>
-					{/if}
-				{/each}
-			</nav>
+			<FavoritesRibbon lang={data.lang} />
 			<div class="tools">
 				<a
 					class="lang"
@@ -102,6 +87,11 @@
 			</p>
 			<p class="credit">{tr('map.credit')}</p>
 		</footer>
+	{/if}
+	{#if withDock}
+		<div class="dock-band" bind:offsetHeight={dockHeight}>
+			<SiteDock lang={data.lang} accounts={Boolean(data.accounts)} />
+		</div>
 	{/if}
 </div>
 
@@ -155,27 +145,36 @@
 	.bare .foot {
 		display: none;
 	}
+	/* The top of the pages: islands over the page, as on the map. The brand, the ribbon of followed places, the tools. */
 	.top {
+		position: sticky;
+		top: 0;
+		z-index: 30;
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px 20px;
+		gap: 10px 18px;
 		padding-block: 10px;
 		padding-left: var(--gutter);
 		padding-right: var(--gutter-r);
 		padding-top: max(10px, env(safe-area-inset-top, 0px));
-		background: var(--surface);
+		background: var(--island-bg-strong);
+		-webkit-backdrop-filter: var(--island-blur);
+		backdrop-filter: var(--island-blur);
 		border-bottom: 1px solid var(--line);
+	}
+	.top > :global(.ribbon) {
+		flex: 1 1 auto;
+		justify-content: center;
 	}
 	.brand {
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		gap: 10px;
+		flex: none;
 		color: var(--ink);
 		text-decoration: none;
 	}
 	.brand img {
-		align-self: center;
 		flex: none;
 	}
 	.brand b {
@@ -186,41 +185,11 @@
 		text-transform: uppercase;
 		line-height: 1;
 	}
-	.brand span {
-		color: var(--muted);
-		font-size: 13px;
-	}
-	nav {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
-		margin-left: auto;
-	}
-	nav a {
-		padding: 6px 10px;
-		border-radius: var(--radius);
-		text-decoration: none;
-		color: var(--ink);
-		font-family: var(--font-display);
-		font-weight: 600;
-		font-size: 15px;
-		letter-spacing: 0.02em;
-	}
-	nav a:hover,
-	nav a[aria-current='page'] {
-		background: var(--accent-soft);
-		color: var(--accent);
-	}
-	nav a[aria-current='page'] {
-		box-shadow: inset 0 -2px var(--accent);
-	}
-	nav .short {
-		display: none;
-	}
 	.tools {
 		display: flex;
 		align-items: center;
 		gap: 8px;
+		flex: none;
 	}
 	.lang,
 	.account {
@@ -265,46 +234,69 @@
 			min-height: 0;
 		}
 	}
-	/* The tagline gives way first, so that the links and tools stay on the brand's line. */
-	@media (max-width: 1100px) {
-		.brand span {
-			display: none;
+	/* The dock floats over the bottom of a page that scrolls, and keeps its own band under a map that fills the screen. */
+	.dock-band {
+		position: sticky;
+		bottom: 0;
+		z-index: 30;
+		padding: 8px 0 max(10px, env(safe-area-inset-bottom, 0px));
+		pointer-events: none;
+	}
+	.dock-band > :global(*) {
+		pointer-events: auto;
+	}
+	.home-shell .dock-band {
+		position: relative;
+		background: var(--bg);
+		border-top: 1px solid var(--line);
+	}
+	/* The sea's map fills the screen from 900 px only; below, its page scrolls and the dock floats. */
+	@media (min-width: 900px) {
+		.map-shell .dock-band {
+			position: relative;
+			background: var(--bg);
+			border-top: 1px solid var(--line);
 		}
 	}
-	/* Every tab stays in sight on a phone, on one line from 320 px. */
+	.shell.home-shell {
+		grid-template-rows: minmax(0, 1fr) auto;
+	}
+	/* The map shown alone ("pure map") keeps the whole screen. */
+	.home-shell:has(:global(.app-viewport.pure)) .dock-band {
+		display: none;
+	}
+	/* On a phone: the brand, "here", the search and the tools on a line, the followed places on the next one. */
 	@media (max-width: 640px) {
-		nav {
-			grid-column: 1 / -1;
-			grid-row: 2;
-			display: grid;
-			grid-template-columns: repeat(4, minmax(0, 1fr));
-			width: 100%;
-			margin: 0;
-		}
-		nav a {
-			text-align: center;
-			align-content: center;
-			min-height: 2.5rem;
-			padding: 4px 2px;
-		}
-		nav .long {
-			display: none;
-		}
-		nav .short {
-			display: inline;
-		}
-		.tools {
-			justify-self: end;
-			grid-row: 1;
-			grid-column: 2;
-			flex-wrap: wrap;
-			justify-content: flex-end;
-			gap: 2px;
-		}
 		.top {
 			display: grid;
-			grid-template-columns: auto minmax(0, 1fr);
-			gap: 6px;
+			grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+			grid-template-areas:
+				'brand . here find tools'
+				'places places places places places';
+			gap: 8px;
+		}
+		.brand {
+			grid-area: brand;
+		}
+		.tools {
+			grid-area: tools;
+			gap: 2px;
+		}
+		.top > :global(.ribbon) {
+			display: contents;
+		}
+		.top :global(.ribbon .here) {
+			grid-area: here;
+		}
+		.top :global(.ribbon .find) {
+			grid-area: find;
+		}
+		.top :global(.ribbon .places) {
+			grid-area: places;
+			min-height: 38px;
+		}
+		.account {
+			display: none;
 		}
 	}
 	/* The tools sit over the brand's line: below 360 px, the logo leaves them its room. */

@@ -2635,12 +2635,11 @@
 </div>
 
 <style>
+	/* The map fills the screen above the site's dock (src/routes/+layout.svelte), all of it as a "pure map". */
 	.app-viewport {
 		position: relative;
 		width: 100%;
-		height: 100vh;
-		height: 100dvh;
-		min-height: 100dvh;
+		height: 100%;
 		overflow: hidden;
 		--map-top: 58px;
 		--map-ctrl-left: 0px;

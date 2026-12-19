@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import fr from './i18n/fr.js';
+import en from './i18n/en.js';
+import { MENU, menuCurrent, placeTarget, viewOf, VIEWS } from './siteNav';
+
+describe('the views of the dock', () => {
+	it('puts every page the site had under a view or the menu, none lost', () => {
+		const pages = [
+			'/',
+			'/countries',
+			'/country/fr',
+			'/country/fr/74',
+			'/warning/fr/abc',
+			'/alert/xyz',
+			'/travel',
+			'/travel/jp',
+			'/sky',
+			'/sky/eclipses',
+			'/sea',
+			'/sea/kite',
+			'/sea/places',
+			'/sea/places/abc',
+			'/sea/buoys',
+			'/surf',
+			'/surf/biarritz',
+			'/near',
+			'/sources',
+			'/about',
+			'/screens',
+			'/privacy',
+			'/me',
+			'/account'
+		];
+		for (const path of pages) {
+			const view = viewOf(path);
+			const menu = MENU.some((m) => menuCurrent(path, m.href));
+			expect(view !== null || menu, path).toBe(true);
+		}
+	});
+
+	it('gives the map its families, the sea the surf, and the place its own page', () => {
+		expect(viewOf('/')).toBe('map');
+		expect(viewOf('/country/fr')).toBe('map');
+		expect(viewOf('/sky/eclipses')).toBe('map');
+		expect(viewOf('/surf/biarritz')).toBe('sea');
+		expect(viewOf('/sea/places/x')).toBe('sea');
+		expect(viewOf('/near')).toBe('place');
+		expect(viewOf('/sources')).toBeNull();
+		// A page whose name starts like a view's is not one of its pages.
+		expect(viewOf('/seaside')).toBeNull();
+		expect(viewOf('/nearby')).toBeNull();
+	});
+
+	it('names every view and menu link in both languages', () => {
+		for (const key of [...VIEWS.flatMap((v) => [v.key, v.label, v.short]), ...MENU.map((m) => m.key)]) {
+			expect(fr[key], key).toBeTruthy();
+			expect(en[key], key).toBeTruthy();
+		}
+	});
+
+	it('marks the countries for a country page', () => {
+		expect(menuCurrent('/country/fr', '/countries')).toBe(true);
+		expect(menuCurrent('/sources', '/countries')).toBe(false);
+	});
+});
+
+describe('where a followed place leads', () => {
+	it('stays on the page that reads a place, else opens the place', () => {
+		expect(placeTarget('/near', '#45.924,6.869,300')).toBe('#45.924,6.869,300');
+		expect(placeTarget('/sources', '#45.924,6.869,300')).toBe('/near#45.924,6.869,300');
+		expect(placeTarget('/sea', '#1,2,300')).toBe('/near#1,2,300');
+	});
+});

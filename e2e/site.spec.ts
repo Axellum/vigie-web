@@ -218,19 +218,26 @@ test('the country page tells its sources in its own words, and folds their credi
 	await expect(credit).toBeVisible();
 });
 
-test('every tab of the header is in sight, on a phone too, down to 320 px', async ({ page }) => {
+test('every view of the dock is in sight, on a phone too, down to 320 px', async ({ page }) => {
 	for (const size of [page.viewportSize()!, { width: 320, height: 640 }]) {
 		await page.setViewportSize(size);
 		for (const lang of ['fr', 'en']) {
-			await page.goto(`/sources?lang=${lang}`);
-			const links = page.getByRole('navigation', { name: 'Vigie' }).getByRole('link');
-			await expect(links).toHaveCount(4);
-			for (const link of await links.all()) {
-				await expect(link).toBeVisible();
-				const box = (await link.boundingBox())!;
-				expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+			for (const path of ['/sources', '/?', '/sea']) {
+				await page.goto(`${path}${path.includes('?') ? '' : '?'}lang=${lang}`);
+				const dock = page.getByRole('navigation', { name: 'Vigie' });
+				const items = dock.locator(':scope > a, :scope > details > summary');
+				await expect(items).toHaveCount(4);
+				for (const item of await items.all()) {
+					await expect(item).toBeVisible();
+					const box = (await item.boundingBox())!;
+					expect(box.x).toBeGreaterThanOrEqual(0);
+					expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+					expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+				}
+				expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+					size.width
+				);
 			}
-			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
 		}
 		await page.goto('/?lang=fr');
 		await expect(page.getByTestId('top-search-pill')).toBeVisible();
@@ -242,13 +249,77 @@ test('every tab of the header is in sight, on a phone too, down to 320 px', asyn
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
 	}
 	await page.goto('/sources?lang=en');
-	// The header holds the map, the countries, the sources and the about page; the pages of the map's families are in the footer.
-	const header = page.getByRole('navigation', { name: 'Vigie' });
-	await expect(header.getByRole('link')).toHaveText([/Map/, 'Countries', 'Sources', 'About']);
+	// The dock holds the views; the other pages are in its menu, and the pages of the map's families stay in the footer.
+	const dock = page.getByRole('navigation', { name: 'Vigie' });
+	await expect(dock.getByRole('link')).toHaveText([/Map/, /Sea/, /The place/]);
+	// The map's view keeps its whole name for screen readers when it shows a short one.
+	await expect(dock.getByRole('link', { name: 'World map', exact: true })).toHaveAttribute('href', '/');
+	await expect(dock.getByRole('link', { name: 'The place', exact: true })).toHaveAttribute('href', '/near');
+	// The menu closes on Escape, the focus back on its button.
+	await dock.getByText('Menu').click();
+	await expect(dock.getByRole('link', { name: 'Countries', exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(dock.getByRole('link', { name: 'Countries', exact: true })).toBeHidden();
+	await expect(dock.locator('summary')).toBeFocused();
+	await dock.getByText('Menu').click();
+	for (const name of ['Countries', 'Sky', 'Travel', 'TV screens', 'Sources', 'About'])
+		await expect(dock.getByRole('link', { name, exact: true })).toBeVisible();
+	await expect(dock.getByRole('link', { name: 'Sources', exact: true })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
+	await dock.getByRole('link', { name: 'About', exact: true }).click();
+	await expect(page).toHaveURL(/\/about$/);
+	await expect(
+		page.getByRole('navigation', { name: 'Vigie' }).getByRole('link', { name: 'About' })
+	).toBeHidden();
 	for (const name of ['Near me', 'Sea', 'Sky', 'Travel'])
 		await expect(page.locator('footer').getByRole('link', { name, exact: true })).toBeVisible();
-	// The map's tab keeps its whole name for screen readers when it shows a short one.
-	await expect(page.getByRole('link', { name: 'World map' })).toBeVisible();
+});
+
+test('the ribbon of the top leads to a followed place in one click, with its temperature', async ({
+	page
+}) => {
+	await page.addInitScript(() =>
+		localStorage.setItem(
+			'vigie-places',
+			JSON.stringify([
+				{ lat: 45.924, lon: 6.869, radiusKm: 300, name: 'Chamonix', profile: null },
+				{ lat: 43.48, lon: -1.56, radiusKm: 100, name: 'Biarritz', profile: null }
+			])
+		)
+	);
+	await page.goto('/sources');
+	const ribbon = page.getByRole('navigation', { name: 'Lieux favoris' });
+	const chamonix = ribbon.getByRole('link', { name: /Chamonix/ });
+	await expect(chamonix).toHaveAttribute('href', '/near#45.924,6.869,300');
+	// The temperature of the recorded point, read at the place's cell of the weather grid.
+	await expect(chamonix).toContainText('°');
+	await chamonix.click();
+	await expect(page).toHaveURL(/\/near#45\.924,6\.869,300$/);
+	await expect(page.getByRole('heading', { level: 2, name: 'Chamonix' })).toBeVisible();
+	await expect(chamonix).toHaveAttribute('aria-current', 'page');
+	// On the place's page, another place is a change of its address: the page follows it without a new load.
+	await ribbon.getByRole('link', { name: /Biarritz/ }).click();
+	await expect(page).toHaveURL(/\/near#43\.48,-1\.56,100$/);
+	await expect(page.getByRole('heading', { level: 2, name: 'Biarritz' })).toBeVisible();
+	await expect(ribbon.getByRole('link', { name: /Biarritz/ })).toHaveAttribute('aria-current', 'page');
+});
+
+test('without a followed place, the ribbon says how to have one', async ({ page }) => {
+	await page.goto('/sources');
+	const ribbon = page.getByRole('navigation', { name: 'Lieux favoris' });
+	await expect(ribbon.getByRole('link', { name: 'Suivez un lieu : il viendra ici' })).toHaveAttribute(
+		'href',
+		'/near'
+	);
+
+	// Following a place puts it in the ribbon at once, without a new load; unfollowing takes it away.
+	await page.goto('/near#45.924,6.869,300');
+	await page.getByRole('button', { name: 'Suivre ce lieu' }).click();
+	await expect(ribbon.getByRole('link', { name: /6\.87|Chamonix|45\.92/ })).toHaveCount(1);
+	await page.getByRole('button', { name: 'Ne plus suivre' }).click();
+	await expect(ribbon.getByRole('link', { name: 'Suivez un lieu : il viendra ici' })).toBeVisible();
 });
 
 test('a warning page shows the official text unchanged', async ({ page }) => {
