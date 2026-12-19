@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.Vigilances
+import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -79,6 +80,14 @@ class EnglishHeadTest {
     LangRes.french()
     assertEquals("Ici · Sainte-Anne", here.label)
     assertEquals("Ici", here.copy(name = "").label)
+  }
+
+  @Test
+  fun `the Accueil says in English when the server did not answer`() {
+    assertEquals("No answer from the Vigie server. Check the connection.", HomeViewModel.describe(IOException("down")))
+    assertEquals("Unreadable answer from the Vigie server.", HomeViewModel.describe(IllegalStateException("bad")))
+    LangRes.french()
+    assertEquals("Pas de réponse du serveur de Vigie. Vérifiez la connexion.", HomeViewModel.describe(IOException("down")))
   }
 
   @Test

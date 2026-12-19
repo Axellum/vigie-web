@@ -16,7 +16,7 @@ class VigieApplication : Application() {
     Lang.sync(this)
   }
 
-  /** The phone's language changed: the words written in code (the widgets' too) follow it. */
+  /** The phone's language changed: the words written in code follow it (a widget at its next drawing). */
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     Lang.sync(this)

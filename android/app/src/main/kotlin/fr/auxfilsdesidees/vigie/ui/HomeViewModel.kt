@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.Bell
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
@@ -931,9 +932,9 @@ class HomeViewModel(
 
     internal fun describe(err: Exception): String =
       when (err) {
-        is ApiException -> "Le serveur de Vigie a répondu une erreur (${err.status})."
-        is IOException -> "Pas de réponse du serveur de Vigie. Vérifiez la connexion."
-        else -> "Réponse illisible du serveur de Vigie."
+        is ApiException -> Lang.pick("Le serveur de Vigie a répondu une erreur (${err.status}).", "The Vigie server answered with an error (${err.status}).")
+        is IOException -> Lang.pick("Pas de réponse du serveur de Vigie. Vérifiez la connexion.", "No answer from the Vigie server. Check the connection.")
+        else -> Lang.pick("Réponse illisible du serveur de Vigie.", "Unreadable answer from the Vigie server.")
       }
   }
 }
