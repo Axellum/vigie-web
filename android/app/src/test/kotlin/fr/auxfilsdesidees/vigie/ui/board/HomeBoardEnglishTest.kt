@@ -151,4 +151,20 @@ class HomeBoardEnglishTest {
     LangRes.french()
     assertEquals("SO · raf. 40", HomeBoard.gauges(point(), now).first { it.kind == HomeBoard.GaugeKind.Wind }.sub)
   }
+
+  @Test
+  fun `the words drawn around the clock and the sun speak English`() {
+    assertEquals(HomeBoard.ClockDate("November${nb}27", "", ""), HomeBoard.clockDate(HomeBoard.clock(now, 3600)))
+    assertEquals("feels like 10°", HomeBoard.feelsLike(10.2))
+    assertEquals("06:00", HomeBoard.sunTick(6))
+    assertEquals("of daylight", HomeBoard.ofDaylight())
+    assertEquals("night" to "sun", HomeBoard.glowEnds())
+    LangRes.french()
+    assertEquals(HomeBoard.ClockDate("27", "", "${nb}novembre"), HomeBoard.clockDate(HomeBoard.clock(now, 3600)))
+    assertEquals(HomeBoard.ClockDate("1", "er", "${nb}décembre"), HomeBoard.clockDate(HomeBoard.clock(now + 4 * 86_400, 3600)))
+    assertEquals("ressenti 10°", HomeBoard.feelsLike(10.2))
+    assertEquals("6\u202Fh", HomeBoard.sunTick(6))
+    assertEquals("de jour", HomeBoard.ofDaylight())
+    assertEquals("nuit" to "soleil", HomeBoard.glowEnds())
+  }
 }

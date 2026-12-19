@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
@@ -144,14 +143,11 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
   val c = HomeBoard.clock(now, offsetS)
   val sup = fs(14f * 0.62f)
   // « 1er décembre », « December 1 » (the card's `clockTop`).
+  val words = HomeBoard.clockDate(c)
   val date = buildAnnotatedString {
-    if (Lang.en) {
-      append("${c.month} ${c.day}")
-    } else {
-      append(c.day.toString())
-      if (c.day == 1) withStyle(SpanStyle(fontSize = sup, baselineShift = BaselineShift(0.5f))) { append("er") }
-      append(" ${c.month}")
-    }
+    append(words.day)
+    if (words.raised.isNotEmpty()) withStyle(SpanStyle(fontSize = sup, baselineShift = BaselineShift(0.5f))) { append(words.raised) }
+    append(words.rest)
   }
   Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(
@@ -218,7 +214,7 @@ private fun NowWords(m: HomeBoard.Now, k: Float, pal: BoardPalette) {
   m.label?.let {
     Text(it, color = pal.text, fontSize = fs((15 * minOf(k, 1.1f)).roundToInt().toFloat()), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
   }
-  m.feels?.let { Text(Lang.pick("ressenti", "feels like") + " ${HomeBoard.fmt(it)}°", color = pal.t2, fontSize = fs(12f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+  m.feels?.let { Text(HomeBoard.feelsLike(it), color = pal.t2, fontSize = fs(12f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 // ------------------------------------------------------------------------------------------------------------- gauges
@@ -442,7 +438,7 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
   for (hh in listOf(6, 12, 18)) {
     val tx = x(d.start + hh * 3600L)
     drawLine(pal.t4, Offset(tx * k, (base - 3) * k), Offset(tx * k, (base + 3) * k), strokeWidth = k)
-    textAt(m, if (Lang.en) "${hh.toString().padStart(2, '0')}:00" else "$hh h", tx, sh - 1, 9.5f, pal.t4, align = 0)
+    textAt(m, HomeBoard.sunTick(hh), tx, sh - 1, 9.5f, pal.t4, align = 0)
   }
   val nowE = HomeBoard.sunElevation(lat, lon, now)
   val at = Offset(x(now) * k, yv(nowE) * k)
@@ -481,7 +477,7 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
     val gain = HomeBoard.dayGain(d, y)
     val words = buildAnnotatedString {
       withStyle(SpanStyle(color = pal.text, fontWeight = FontWeight.Bold)) { append(HomeBoard.dayLength(len)) }
-      append(Lang.pick(" de jour", " of daylight"))
+      append(" ${HomeBoard.ofDaylight()}")
       if (gain.isNotEmpty() && gw >= 200) append(" · $gain")
     }
     textAt(m, words, 2f, 13f, 11f, pal.t2, align = -1)

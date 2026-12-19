@@ -804,6 +804,16 @@ object HomeBoard {
    */
   data class Clock(val time: String, val weekday: String, val day: Int, val month: String)
 
+  /** The date under the clock (the card's `clockTop`): [raised] drawn smaller and higher, « 1 » « er » « décembre ». */
+  data class ClockDate(val day: String, val raised: String, val rest: String)
+
+  /** « 19 décembre », « 1er décembre »; « December 19 ». */
+  fun clockDate(c: Clock): ClockDate =
+    if (Lang.en) ClockDate("${c.month}$NBSP${c.day}", "", "") else ClockDate(c.day.toString(), if (c.day == 1) "er" else "", "$NBSP${c.month}")
+
+  /** « ressenti 10° », « feels like 10° ». */
+  fun feelsLike(t: Double): String = "${Lang.pick("ressenti", "feels like")} ${fmt(t)}°"
+
   fun clock(now: Long, offsetS: Int): Clock {
     val local = now + offsetS
     val day = Math.floorDiv(local, 86_400L)
@@ -941,6 +951,15 @@ object HomeBoard {
     val m = (s / 60.0).roundToLong()
     return if (Lang.en) "${m / 60}h$NBSP${pad2(m % 60)}m" else "${m / 60}${NBSP}h$NBSP${pad2(m % 60)}"
   }
+
+  /** What follows the length of the day: « de jour », « of daylight ». */
+  fun ofDaylight(): String = Lang.pick("de jour", "of daylight")
+
+  /** An hour under the band of the sun: « 6 h », « 06:00 ». */
+  fun sunTick(hour: Int): String = if (Lang.en) "${pad2(hour.toLong())}:00" else "$hour\u202Fh"
+
+  /** The two ends of the legend of the glow: « nuit », « soleil »; « night », « sun ». */
+  fun glowEnds(): Pair<String, String> = Lang.pick("nuit" to "soleil", "night" to "sun")
 
   /** What the day gained on yesterday, in whole minutes (« +3 min », « −2 min »), empty when nothing or not known. */
   fun dayGain(today: SunDay, yesterday: SunDay?): String {

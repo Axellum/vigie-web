@@ -49,7 +49,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import fr.auxfilsdesidees.vigie.Lang
 import java.util.Locale
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.StormHour
@@ -483,14 +482,15 @@ internal fun RainScale(pal: BoardPalette, tighter: Boolean, colours: List<Color>
 /** « nuit ▬ soleil » (« night ▬ sun »): the legend of the glow. */
 @Composable
 internal fun GlowLegend(pal: BoardPalette) {
+  val (night, sun) = HomeBoard.glowEnds()
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(Lang.pick("nuit", "night"), color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium)
+    Text(night, color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium)
     Box(
       Modifier.padding(horizontal = 6.dp).size(72.dp, 8.dp).background(
         Brush.horizontalGradient(0f to pal.glowNight.copy(alpha = 0.55f), 0.22f to pal.glowNight.copy(alpha = 0.55f), 0.3f to pal.glowCloud.copy(alpha = 0.45f), 1f to pal.glowSun.copy(alpha = 0.85f)),
         RoundedCornerShape(4.dp),
       ),
     )
-    Text(Lang.pick("soleil", "sun"), color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium)
+    Text(sun, color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium)
   }
 }
