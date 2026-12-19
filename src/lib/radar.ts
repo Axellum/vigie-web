@@ -195,8 +195,9 @@ export const radarAreaFrom = (value: string): RadarArea | null =>
  * false). A stamp that does not name its epoch is not followed; an API without stamps gives the epoch.
  */
 export function radarStampFrom(epoch: number, stamp: unknown, complete: unknown): string {
-	if (typeof stamp === 'string' && (stamp === String(epoch) || stamp === `${epoch}-0`)) return stamp;
-	return complete === false ? `${epoch}-0` : String(epoch);
+	// `complete: false` wins: a provisional image is never drawn at the address of its complete one.
+	if (complete === false) return `${epoch}-0`;
+	return typeof stamp === 'string' && stamp === `${epoch}-0` ? stamp : String(epoch);
 }
 
 /** The address of an image's tiles in a list of images: its stamp, or its epoch. */

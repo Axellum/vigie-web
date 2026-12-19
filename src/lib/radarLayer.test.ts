@@ -285,6 +285,48 @@ describe('RadarLayer', () => {
 		}
 	});
 
+	it('keeps the image chosen when a provisional list is asked again, and waits a minute after a failure', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		try {
+			let fail = false;
+			const asked: string[] = [];
+			vi.stubGlobal('fetch', async (address: string) => {
+				asked.push(address);
+				if (address === '/data/radar/france/nowcast') return new Response('not found', { status: 404 });
+				if (fail) return new Response('bad gateway', { status: 502 });
+				const body = { ...list('europe'), stamps: { '1794995400': '1794995400-0' }, provisional: true };
+				return new Response(JSON.stringify(body), { status: 200 });
+			});
+			const layer = new RadarLayer();
+			layer.move(FRANCE, 5);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.status).toBe('ok'));
+			layer.choose(0);
+			expect(layer.epoch).toBe(1_794_995_100);
+			const lists = () => asked.filter((a) => a.startsWith('/data/radar.json')).length;
+			vi.advanceTimersByTime(46_000);
+			layer.sync();
+			await vi.waitFor(() => expect(lists()).toBe(2));
+			await vi.waitFor(() => expect(layer.status).toBe('ok'));
+			expect(layer.epoch).toBe(1_794_995_100);
+			// A failure: the list held stays, and is asked again in a minute, not at every move of the map.
+			fail = true;
+			vi.advanceTimersByTime(46_000);
+			layer.sync();
+			await vi.waitFor(() => expect(lists()).toBe(3));
+			await vi.waitFor(() => expect(layer.status).toBe('ok'));
+			for (let i = 0; i < 5; i++) layer.sync();
+			vi.advanceTimersByTime(30_000);
+			layer.sync();
+			expect(lists()).toBe(3);
+			vi.advanceTimersByTime(31_000);
+			layer.sync();
+			await vi.waitFor(() => expect(lists()).toBe(4));
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('asks nothing of the other mosaics when the view is too far out or reaches none', () => {
 		const asked = stubFetch();
 		const layer = new RadarLayer();

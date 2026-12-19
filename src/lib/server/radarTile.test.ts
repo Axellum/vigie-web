@@ -49,12 +49,15 @@ const ask = async (stamp: string) => {
 
 describe('radar tile relay', () => {
 	it('relays the provisional image at its own address, immutable, and never says immutable for it at its epoch', async () => {
+		// Before the site's modules: their caches read this clock.
+		vi.useFakeTimers({ toFake: ['Date'] });
 		const pinned = await ask(`${EPOCH}-0`);
 		expect(pinned.headers.get('cache-control')).toBe('public, max-age=300, immutable');
 		expect(paths).toContain(`/v1/radar/europe/tiles/${EPOCH}-0/6/33/22.png`);
 		const bare = await ask(String(EPOCH));
 		expect(bare.headers.get('cache-control')).toBe('public, max-age=60');
-		// Not kept by the site either: once OPERA's radars are in, the same address gives the complete image.
+		// Shared 20 seconds only by the site: once OPERA's radars are in, the same address gives the complete image.
+		vi.advanceTimersByTime(21_000);
 		complete = true;
 		const later = await ask(String(EPOCH));
 		expect(later.headers.get('cache-control')).toBe('public, max-age=86400, immutable');
@@ -65,13 +68,20 @@ describe('radar tile relay', () => {
 		await expect(ask(`${EPOCH}-1`)).rejects.toMatchObject({ status: 404 });
 		await expect(ask(`${EPOCH + 300}-0`)).rejects.toMatchObject({ status: 404 });
 		await expect(ask(`${EPOCH}-0-0`)).rejects.toMatchObject({ status: 404 });
+		// Only Europe has provisional images: not asked of the API for another area.
+		const { radarTileResponse } = await import('./radarTile');
+		const before = paths.length;
+		await expect(
+			radarTileResponse('france', { epoch: `${EPOCH}-0`, z: '6', x: '33', y: '22.png' })
+		).rejects.toMatchObject({ status: 404 });
+		expect(paths).toHaveLength(before);
 	});
 
-	it('asks the list again within a minute while its newest image is provisional, and after 5 minutes once complete', async () => {
+	it('asks the list again after 30 seconds while its newest image is provisional, and after 5 minutes once complete', async () => {
 		vi.useFakeTimers();
 		const { getRadar } = await import('./vigie');
 		expect((await getRadar('europe')).value?.provisional).toBe(true);
-		vi.advanceTimersByTime(46_000);
+		vi.advanceTimersByTime(31_000);
 		complete = true;
 		expect((await getRadar('europe')).value?.provisional).toBeUndefined();
 		vi.advanceTimersByTime(46_000);

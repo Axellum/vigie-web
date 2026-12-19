@@ -88,7 +88,8 @@ describe('radar', () => {
 		expect(plain?.provisional).toBeUndefined();
 		const b = body(2);
 		const [newest, oldest] = b.frames;
-		Object.assign(newest, { complete: false });
+		// `complete: false` wins over a stamp at the epoch (which the API never sends).
+		Object.assign(newest, { complete: false, stamp: String(newest.epoch) });
 		Object.assign(oldest, { stamp: '../../1-0' });
 		const r = radarFromApi(b);
 		expect(r?.stamps).toEqual({ [newest.epoch]: `${newest.epoch}-0` });

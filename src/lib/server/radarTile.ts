@@ -13,8 +13,9 @@ export async function radarTileResponse(
 	area: RadarArea,
 	params: { epoch: string; z: string; x: string; y: string }
 ): Promise<Response> {
+	// Only Europe's mosaic has provisional images (the API says 404 for any other): not asked of it.
 	const stamp = /^(\d{1,10})(-0)?$/.exec(params.epoch);
-	const epoch = stamp ? Number(stamp[1]) : -1;
+	const epoch = stamp && (!stamp[2] || area === 'europe') ? Number(stamp[1]) : -1;
 	const z = whole(params.z);
 	const x = whole(params.x);
 	const y = whole(params.y.replace(/\.png$/, ''));

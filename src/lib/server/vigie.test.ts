@@ -234,12 +234,18 @@ describe('radar tile cache', () => {
 	});
 
 	it('does not keep a provisional image asked at its epoch: the complete one comes at the same address', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
 		const { getRadarTile } = await import('./vigie');
 		headers = { 'cache-control': 'public, max-age=60', 'x-radar-complete': '0' };
 		expect(await getRadarTile('europe', 1000, 6, 33, 22)).toMatchObject({ immutable: false, maxAge: 60 });
+		// Shared 20 seconds by the visitors asking for it, then asked again.
+		await getRadarTile('europe', 1000, 6, 33, 22);
+		expect(fetches).toHaveLength(1);
+		vi.advanceTimersByTime(21_000);
 		headers = { 'cache-control': 'public, max-age=86400, immutable', 'x-radar-complete': '1' };
 		expect(await getRadarTile('europe', 1000, 6, 33, 22)).toMatchObject({ immutable: true });
 		expect(fetches).toHaveLength(2);
+		vi.useRealTimers();
 		// Even an API that would say immutable for it: `X-Radar-Complete: 0` at an epoch is not kept.
 		headers = { 'cache-control': 'public, max-age=86400, immutable', 'x-radar-complete': '0' };
 		expect(await getRadarTile('europe', 1300, 6, 33, 22)).toMatchObject({ immutable: false, maxAge: 60 });
@@ -247,6 +253,25 @@ describe('radar tile cache', () => {
 
 	afterEach(() => {
 		vi.unstubAllGlobals();
+	});
+
+	it('gives a list whose newest image is provisional a short life, without stale-while-revalidate', async () => {
+		const { radarListHeaders } = await import('./vigie');
+		const list = {
+			frames: [1000],
+			intervalMinutes: 5,
+			minZoom: 3,
+			maxZoom: 10,
+			bounds: [0, 0, 1, 1] as [number, number, number, number],
+			legend: [],
+			attribution: null
+		};
+		expect(radarListHeaders({ ...list, provisional: true })['cache-control']).toBe(
+			'public, max-age=15, s-maxage=30'
+		);
+		expect(radarListHeaders(list)['cache-control']).toMatch(
+			/max-age=150, s-maxage=300, stale-while-revalidate=600/
+		);
 	});
 
 	it('asks the API once for the same tile and again for another area, image or position', async () => {

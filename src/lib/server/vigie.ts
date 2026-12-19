@@ -207,9 +207,11 @@ export const TTL_S = {
 	// The radar sends an image every 5 minutes; the list is not asked again before. A tile of an image never changes.
 	radar: 300,
 	// A list whose newest image is provisional (Europe's mosaic before OPERA's radars, about 2 minutes): asked again sooner.
-	radarProvisional: 45,
-	// A tile the API sends without `immutable` (an image still provisional at the address of its epoch): shared, not kept.
+	radarProvisional: 30,
+	// A tile the API sends without `immutable` (an image still provisional at the address of its epoch): a minute for browsers,
+	// shared 20 seconds by the visitors asking for it (an app that does not read the stamps asks it at its epoch).
 	radarTileShort: 60,
+	radarTileShared: 20,
 	// The weather of the towns the API keeps ready (read twice an hour, at 7 and 47 past, ADR 0089 of vigie-api; served with
 	// `max-age=300`) is asked again after a minute, once for every visitor, so that a new read shows within a minute of the API having
 	// it; an answer the site cannot use (the API has no fresh one, or not yet the rain of 3 hours) is asked again after a minute too.
@@ -1147,9 +1149,18 @@ export function getTideTile(level: TideLevel, x: number, y: number): Promise<Cac
 	});
 }
 
-/** The time a list of radar images is kept: 5 minutes, or 45 seconds while its newest image is provisional. */
+/** The time a list of radar images is kept: 5 minutes, or 30 seconds while its newest image is provisional. */
 export const radarListTtl = (radar: Radar | null): number =>
 	radar?.provisional ? TTL_S.radarProvisional : TTL_S.radar;
+
+/**
+ * The cache headers of a list of radar images: the usual ones, or, while its newest image is provisional, a short life with no
+ * `stale-while-revalidate`, so that a browser (or the service worker) asking again within the minute gets the complete image.
+ */
+export const radarListHeaders = (radar: Radar | null): Record<string, string> =>
+	radar?.provisional
+		? { 'cache-control': `public, max-age=15, s-maxage=${TTL_S.radarProvisional}` }
+		: cacheHeaders(TTL_S.radar);
 
 /** The images of the rain radar of an area (`/v1/radar/{area}`), kept 5 minutes; null when the gateway has none. */
 export async function getRadar(area: RadarArea = 'france'): Promise<Cached<Radar | null>> {
@@ -1197,7 +1208,9 @@ export async function getRadarTile(
 ): Promise<RadarTile | null> {
 	const pinned = String(stamp).endsWith('-0');
 	const ttl = (got: RadarTile | null) =>
-		got === null ? MISSING_IMAGE_TTL_MS : got.immutable ? got.maxAge * 1000 : 0;
+		got === null
+			? MISSING_IMAGE_TTL_MS
+			: (got.immutable ? got.maxAge : Math.min(got.maxAge, TTL_S.radarTileShared)) * 1000;
 	// The whole address is the key; a tile the API does not list (404) is asked again after a short delay, not kept a day.
 	const cached = await radarTiles.get<RadarTile | null>(`${area}:${stamp}:${z}:${x}:${y}`, ttl, async () => {
 		const response = await fetchPngResponse(

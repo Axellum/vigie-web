@@ -410,6 +410,11 @@ export class RadarLayer {
 		}
 	}
 
+	/** The time a list of images is kept before it is asked again: 45 seconds while its newest image is provisional, else 5 minutes. */
+	static #listWait(radar: Radar | null | undefined): number {
+		return radar?.provisional ? RADAR_PROVISIONAL_REFRESH_MS : RADAR_REFRESH_MS;
+	}
+
 	/** Load the list of images when it is missing or old. Call it from an effect of the page, and from a timer. */
 	sync() {
 		this.#syncGone();
@@ -421,12 +426,7 @@ export class RadarLayer {
 		if (this.#loaded?.area !== area) return void this.#load(area);
 		// The centre of the view crossed the border of France on Europe's mosaic: the PIAF frames come or go, the images stay.
 		if (this.#loaded.nowcastAsked !== radarNowcastWanted(this.#view, area)) void this.#syncNowcast(area);
-		const wait =
-			this.status === 'failed'
-				? RETRY_MS
-				: this.#loaded.radar.provisional
-					? RADAR_PROVISIONAL_REFRESH_MS
-					: RADAR_REFRESH_MS;
+		const wait = this.status === 'failed' ? RETRY_MS : RadarLayer.#listWait(this.#loaded.radar);
 		if (this.status === 'idle' || Date.now() - this.#at > wait) void this.#load(area);
 	}
 
@@ -436,12 +436,7 @@ export class RadarLayer {
 		for (const area of this.otherAreas) {
 			const held = this.#others[area];
 			if (this.#asking.has(area)) continue;
-			const wait =
-				held?.radar == null && held
-					? RETRY_MS
-					: held?.radar?.provisional
-						? RADAR_PROVISIONAL_REFRESH_MS
-						: RADAR_REFRESH_MS;
+			const wait = held?.radar == null && held ? RETRY_MS : RadarLayer.#listWait(held?.radar);
 			if (held && Date.now() - held.at <= wait) continue;
 			void this.#loadOther(area);
 		}
@@ -496,7 +491,10 @@ export class RadarLayer {
 		const failed = radar === before;
 		this.#others = {
 			...this.#others,
-			[area]: { radar, at: failed && before !== null ? Date.now() - RADAR_REFRESH_MS + RETRY_MS : Date.now() }
+			[area]: {
+				radar,
+				at: failed && before !== null ? Date.now() - RadarLayer.#listWait(before) + RETRY_MS : Date.now()
+			}
 		};
 		this.#asking.delete(area);
 	}
@@ -528,7 +526,8 @@ export class RadarLayer {
 	async #load(area: RadarArea) {
 		this.status = 'loading';
 		this.#at = Date.now();
-		this.#chosen = null;
+		// Another area: the slider goes back to its newest image. The same area: the image chosen stays while it is listed.
+		if (this.#loaded?.area !== area) this.#chosen = null;
 		let missing = false;
 		const nowcastAsked = radarNowcastWanted(this.#view, area);
 		try {
@@ -543,6 +542,13 @@ export class RadarLayer {
 			const body = (await radarRes.json()) as Radar;
 			if (!Array.isArray(body.frames) || body.frames.length === 0) throw new Error('no image');
 			// An image that is no longer listed is not chosen any more: the slider goes back to the newest observed.
+			const chosen = this.#chosen;
+			if (
+				chosen !== null &&
+				!body.frames.includes(chosen) &&
+				!nowcast?.frames.some((f) => f.epoch === chosen)
+			)
+				this.#chosen = null;
 			this.#loaded = { area, radar: body, nowcast, nowcastAsked };
 			this.status = 'ok';
 		} catch {
@@ -553,7 +559,8 @@ export class RadarLayer {
 			} else {
 				const held = this.#loaded?.area === area;
 				this.status = held ? 'ok' : 'failed';
-				if (held) this.#at = Date.now() - RADAR_REFRESH_MS + RETRY_MS;
+				// Asked again in a minute, whatever the rhythm of the list held.
+				if (held) this.#at = Date.now() - RadarLayer.#listWait(this.#loaded?.radar) + RETRY_MS;
 			}
 		}
 		// The map moved to another area while the images came: ask for that one.
