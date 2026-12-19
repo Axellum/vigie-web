@@ -1148,7 +1148,7 @@ test('a place of the account keeps its profile, and near me offers it once signe
 	expect((await mine.json()).places).toMatchObject([{ name: 'Côte', radiusKm: 50, profile: 'sky' }]);
 	const anonymous = await request.get(`${SITE}/account/places.json`);
 	expect(anonymous.status()).toBe(200);
-	expect(await anonymous.json()).toEqual({ signedIn: false, places: [] });
+	expect(await anonymous.json()).toEqual({ signedIn: false, places: [], kept: [] });
 	expect(
 		(await request.post(`${SITE}/account/places.json`, { data: { id: 'x', profile: null } })).status()
 	).toBe(401);
@@ -2290,7 +2290,21 @@ test('a point held on the map is kept in the account, then drawn as a pin', asyn
 	const p = await page.evaluate(() =>
 		(window as unknown as { vigieMap: Handle }).vigieMap.project([5.724, 45.188])
 	);
-	await page.mouse.click(box.x + p.x, box.y + p.y, { button: 'right' });
+	// A spot of the map itself, not Grenoble's pill (a pill's own right click is the browser's).
+	const spot = await page.evaluate(
+		([x, y]) => {
+			for (let r = 0; r <= 120; r += 12)
+				for (let a = 0; a < 360; a += r ? 30 : 360) {
+					const px = x + r * Math.cos((a * Math.PI) / 180);
+					const py = y + r * Math.sin((a * Math.PI) / 180);
+					if (document.elementFromPoint(px, py)?.classList.contains('maplibregl-canvas'))
+						return { x: px, y: py };
+				}
+			throw new Error('no bare spot of the map');
+		},
+		[box.x + p.x, box.y + p.y]
+	);
+	await page.mouse.click(spot.x, spot.y, { button: 'right' });
 	const sheet = page.getByTestId('hold-sheet');
 	await sheet.getByLabel('Nom').fill('Bastille');
 	await sheet.getByRole('button', { name: 'Garder dans mon compte' }).click();
@@ -2303,8 +2317,27 @@ test('a point held on the map is kept in the account, then drawn as a pin', asyn
 	};
 	const kept = body.kept.find((k) => k.name === 'Bastille');
 	expect(kept).toBeTruthy();
-	expect(Math.abs(kept!.lat - 45.188)).toBeLessThan(0.01);
-	await expect(page.getByTestId('kept-pin').filter({ hasText: 'Bastille' })).toBeVisible();
+	expect(Math.abs(kept!.lat - 45.188)).toBeLessThan(0.06);
+	// Held again (beside its pin, which is its own, closely enough to be the same spot), it is not offered to the account twice.
+	await sheet.getByRole('button', { name: 'Fermer' }).click();
+	await page.evaluate(
+		([lon, lat]) =>
+			(window as unknown as { vigieMap: Handle }).vigieMap.jumpTo({ center: [lon, lat], zoom: 17 }),
+		[kept!.lon, kept!.lat]
+	);
+	await page.waitForTimeout(800);
+	const dot = await page.evaluate(
+		([lon, lat]) => (window as unknown as { vigieMap: Handle }).vigieMap.project([lon, lat]),
+		[kept!.lon, kept!.lat]
+	);
+	await page.mouse.click(box.x + dot.x - 12, box.y + dot.y, { button: 'right' });
+	await expect(sheet.getByRole('status')).toHaveText('Ce point est déjà dans votre compte.');
+	await expect(sheet.getByRole('button', { name: 'Garder dans mon compte' })).toHaveCount(0);
+	await sheet.getByRole('button', { name: 'Fermer' }).click();
+	// Opened from its pin, it is read at about 1 km.
+	const fine = page.waitForRequest((r) => r.url().includes('/data/point.json') && r.url().includes('fine=1'));
+	await page.getByTestId('kept-pin').filter({ hasText: 'Bastille' }).click();
+	await fine;
 	await page.goto('/me');
 	await expect(page.getByText('Bastille').first()).toBeVisible();
 });

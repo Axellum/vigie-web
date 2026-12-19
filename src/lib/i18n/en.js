@@ -584,7 +584,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'hold.open': 'Open',
 	'hold.close': 'Close',
 	'hold.hint':
-		'Once kept, it is read at about 1 km, its rain of the hour in steps of 5 minutes where Météo-France gives them.',
+		'A kept point is read at about 1 km, its rain of the hour in steps of 5 minutes where Météo-France gives them.',
+	'hold.inAccount': 'This point is already in your account.',
 	'hold.kept': 'Kept in this browser.',
 	'hold.keptAccount': 'Kept in your account.',
 	'hold.full': 'This browser already keeps {n} places: remove one to keep this one.',

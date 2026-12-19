@@ -13,6 +13,7 @@
 		at,
 		name: suggested = '',
 		account = false,
+		inAccount = false,
 		radiusKm = 50,
 		onopen,
 		onkept,
@@ -25,6 +26,8 @@
 		name?: string;
 		/** The person is signed in: the point may be kept in the account too. */
 		account?: boolean;
+		/** The point is already one of the account's places: it is not added twice. */
+		inAccount?: boolean;
 		radiusKm?: number;
 		onopen: (at: Place, name: string | null) => void;
 		/** A place was kept (in this browser or in the account): the page reads its places again. */
@@ -45,8 +48,16 @@
 			phase = 'full';
 			return;
 		}
+		// A place already followed keeps its radius and profile; only its name may change.
+		const known = list.find((p) => sameSpot(p, at));
 		const ok = writeFollowed(
-			follow(list, { lat: at.lat, lon: at.lon, radiusKm, name: trimmed || null, profile: null })
+			follow(list, {
+				lat: at.lat,
+				lon: at.lon,
+				radiusKm: known?.radiusKm ?? radiusKm,
+				name: trimmed || known?.name || null,
+				profile: known?.profile ?? null
+			})
 		);
 		phase = ok ? 'kept' : 'failed';
 		if (ok) onkept();
@@ -69,6 +80,9 @@
 			if (result.type === 'success') {
 				phase = 'keptAccount';
 				onkept();
+			} else if (result.type === 'redirect') {
+				// The session has ended: the sign-in page, as the account's pages do.
+				location.href = result.location;
 			} else if (
 				result.type === 'failure' &&
 				(result.data as { error?: string } | undefined)?.error === 'full'
@@ -81,28 +95,42 @@
 	}
 
 	function onkey(event: KeyboardEvent) {
-		if (event.key === 'Escape') onclose();
+		if (event.key !== 'Escape' || event.defaultPrevented) return;
+		event.preventDefault();
+		onclose();
 	}
+
+	// The name takes the focus where there is a mouse (a phone would open its keyboard over the map): the sheet's title
+	// otherwise. The focus goes back where it was when the sheet closes.
+	let field = $state<HTMLInputElement | null>(null);
+	let title = $state<HTMLHeadingElement | null>(null);
+	$effect(() => {
+		const before = document.activeElement as HTMLElement | null;
+		if (matchMedia('(pointer: fine)').matches) field?.focus();
+		else title?.focus();
+		return () => {
+			if (before?.isConnected) before.focus();
+		};
+	});
 </script>
 
 <svelte:window onkeydown={onkey} />
 
 <div class="hold" role="dialog" aria-labelledby="hold-title" data-testid="hold-sheet">
 	<header>
-		<h2 id="hold-title">{tr('hold.title')}</h2>
+		<h2 id="hold-title" tabindex="-1" bind:this={title}>{tr('hold.title')}</h2>
 		<button type="button" class="close" aria-label={tr('hold.close')} onclick={onclose}>×</button>
 	</header>
 	<p class="muted small data">{f.where(at)}</p>
 	<label>
 		<span class="small">{tr('hold.name')}</span>
-		<!-- svelte-ignore a11y_autofocus -->
-		<input type="text" bind:value={name} maxlength="80" autocomplete="off" autofocus />
+		<input type="text" bind:value={name} maxlength="80" autocomplete="off" bind:this={field} />
 	</label>
 	<div class="actions">
 		<button type="button" class="primary" disabled={phase === 'busy'} onclick={keepHere}
 			>{tr('hold.keep')}</button
 		>
-		{#if account}
+		{#if account && !inAccount}
 			<button type="button" disabled={phase === 'busy'} onclick={keepInAccount}
 				>{tr('hold.keepAccount')}</button
 			>
@@ -118,6 +146,8 @@
 			{tr('hold.accountFull')}
 		{:else if phase === 'failed'}
 			{tr('hold.failed')}
+		{:else if inAccount}
+			{tr('hold.inAccount')}
 		{:else}
 			{tr('hold.hint')}
 		{/if}

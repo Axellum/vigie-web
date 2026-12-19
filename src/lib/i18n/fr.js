@@ -595,7 +595,8 @@ export default {
 	'hold.open': 'Ouvrir',
 	'hold.close': 'Fermer',
 	'hold.hint':
-		"Gardé, il est lu à environ 1 km, sa pluie de l'heure par pas de 5 minutes là où Météo-France les donne.",
+		"Un point gardé est lu à environ 1 km, sa pluie de l'heure par pas de 5 minutes là où Météo-France les donne.",
+	'hold.inAccount': 'Ce point est déjà dans votre compte.',
 	'hold.kept': 'Gardé dans ce navigateur.',
 	'hold.keptAccount': 'Gardé dans votre compte.',
 	'hold.full': 'Ce navigateur garde déjà {n} lieux : retirez-en un pour garder celui-ci.',

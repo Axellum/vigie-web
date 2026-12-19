@@ -719,7 +719,7 @@
 	const keptPins = $derived(
 		[...places, ...accountKept]
 			.filter((p, i, all) => all.findIndex((q) => sameSpot(q, p)) === i)
-			.map((p) => ({ lat: p.lat, lon: p.lon, name: p.name ?? placeFmt.where(p) }))
+			.map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p) }))
 	);
 	function setHere(at: Place, name: string | null, openDrawer = true) {
 		herePlace = { lat: round3(at.lat), lon: round3(at.lon) };
@@ -2063,6 +2063,7 @@
 					at={held.at}
 					name={held.name}
 					account={signedIn}
+					inAccount={accountKept.some((k) => sameSpot(k, held!.at))}
 					radiusKm={HERE_KM}
 					onopen={(at, name) => {
 						held = null;

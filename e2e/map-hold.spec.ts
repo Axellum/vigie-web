@@ -24,7 +24,24 @@ async function mapAt(page: Page, lon: number, lat: number) {
 		([lon, lat]) => (window as unknown as { vigieMap: MapHandle }).vigieMap.project([lon, lat]),
 		[lon, lat]
 	);
-	return { x: box.x + p.x, y: box.y + p.y };
+	return bare(page, box.x + p.x, box.y + p.y);
+}
+
+/** The nearest spot of the map itself (a town's pill or a pin is its own), searched around (x, y) on screen. */
+async function bare(page: Page, x: number, y: number) {
+	return page.evaluate(
+		([x, y]) => {
+			for (let r = 0; r <= 120; r += 12)
+				for (let a = 0; a < 360; a += r ? 30 : 360) {
+					const px = x + r * Math.cos((a * Math.PI) / 180);
+					const py = y + r * Math.sin((a * Math.PI) / 180);
+					if (document.elementFromPoint(px, py)?.classList.contains('maplibregl-canvas'))
+						return { x: px, y: py };
+				}
+			throw new Error('no bare spot of the map');
+		},
+		[x, y]
+	);
 }
 const zoom = (page: Page) =>
 	page.evaluate(() => (window as unknown as { vigieMap: MapHandle }).vigieMap.getZoom());
@@ -41,19 +58,23 @@ test('a double click holds a point: kept with a name, drawn as a pin, read at ab
 	await page.goto('/?lang=fr');
 	const at = await mapAt(page, 6.869, 45.924);
 	const before = await zoom(page);
+	const address = page.url();
 	await page.mouse.dblclick(at.x, at.y);
 	const sheet = page.getByTestId('hold-sheet');
 	await expect(sheet.getByRole('heading', { name: 'Ce point' })).toBeVisible();
-	// The double click held the point rather than zooming in.
+	// The double click held the point: no zoom (once a zoom would have ended), and its clicks opened nothing.
+	await page.waitForTimeout(700);
 	expect(Math.abs((await zoom(page)) - before)).toBeLessThan(0.01);
+	expect(page.url()).toBe(address);
+	await expect(page.locator('[aria-label^="Météo de "]')).toHaveCount(0);
 	await sheet.getByLabel('Nom').fill('Refuge');
 	await sheet.getByRole('button', { name: 'Garder', exact: true }).click();
 	await expect(sheet.getByRole('status')).toHaveText('Gardé dans ce navigateur.');
 	const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('vigie-places') ?? '[]'));
 	expect(kept).toHaveLength(1);
 	expect(kept[0].name).toBe('Refuge');
-	expect(Math.abs(kept[0].lat - 45.924)).toBeLessThan(0.01);
-	expect(Math.abs(kept[0].lon - 6.869)).toBeLessThan(0.01);
+	expect(Math.abs(kept[0].lat - 45.924)).toBeLessThan(0.06);
+	expect(Math.abs(kept[0].lon - 6.869)).toBeLessThan(0.08);
 	// A pin with its name, no figure.
 	const pin = page.getByTestId('kept-pin');
 	await expect(pin).toHaveText('Refuge');
@@ -61,12 +82,12 @@ test('a double click holds a point: kept with a name, drawn as a pin, read at ab
 	await expect(sheet).toHaveCount(0);
 	// Opened, the kept place is read at its node of about 1 km.
 	await pin.click();
-	await expect(page).toHaveURL(/#45\.92\d?,6\.8[67]\d?,50$/);
+	await expect(page).toHaveURL(/#4[56]\.\d+,6\.\d+,50$/);
 	await expect
 		.poll(() =>
 			points.filter((u) => u.searchParams.get('fine') === '1').map((u) => u.searchParams.get('lat'))
 		)
-		.toEqual(['45.92']);
+		.toEqual([String(Math.round(kept[0].lat * 100) / 100)]);
 });
 
 test('a right click holds a point, which opens as a place without being kept', async ({ page }, info) => {
@@ -78,7 +99,7 @@ test('a right click holds a point, which opens as a place without being kept', a
 	await expect(sheet).toBeVisible();
 	await sheet.getByRole('button', { name: 'Ouvrir' }).click();
 	await expect(sheet).toHaveCount(0);
-	await expect(page).toHaveURL(/#48\.8\d+,2\.3\d+,50$/);
+	await expect(page).toHaveURL(/#48\.\d+,2\.\d+,50$/);
 	expect(await page.evaluate(() => localStorage.getItem('vigie-places'))).toBeNull();
 	await expect(page.getByTestId('kept-pin')).toHaveCount(0);
 });

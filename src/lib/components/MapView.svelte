@@ -232,6 +232,17 @@
 	/** How long a finger stays still on the map to hold a point, and how far it may move meanwhile (as the Vigie card of HA). */
 	const HOLD_MS = 550;
 	const HOLD_SLOP_PX = 10;
+	/** How long a click waits for a second one where a point can be held (a double click holds, it never opens). */
+	const DOUBLE_MS = 260;
+	const pendingClicks = new Set<ReturnType<typeof setTimeout>>();
+	let holdTimer: ReturnType<typeof setTimeout> | null = null;
+	let holdFrom: { x: number; y: number } | null = null;
+	let heldAt = 0;
+	function cancelHold() {
+		if (holdTimer) clearTimeout(holdTimer);
+		holdTimer = null;
+		holdFrom = null;
+	}
 	// OpenFreeMap's styles, from the site with the address of their tiles written in: MapLibre does not ask for the
 	// description of the tiles before the first ones.
 	const STYLE = BASEMAP_STYLE_PATHS;
@@ -1987,56 +1998,97 @@
 					townMarkers?.styleChanged();
 					syncTowns();
 				});
+				// Where a point can be held, a click waits for a double click to be ruled out (the second click of a pair never
+				// counts): a double click holds the point without first opening what is under it.
+				const single =
+					<E extends { originalEvent: MouseEvent; features?: unknown }>(fn: (e: E) => void) =>
+					(e: E) => {
+						if (!onhold) return fn(e);
+						if (e.originalEvent.detail >= 2) return;
+						// MapLibre takes the features off the event once its listeners have run.
+						const kept = Object.assign(Object.create(Object.getPrototypeOf(e)), e, {
+							features: e.features
+						}) as E;
+						const t = setTimeout(() => {
+							pendingClicks.delete(t);
+							fn(kept);
+						}, DOUBLE_MS);
+						pendingClicks.add(t);
+					};
 				const pick = (layer: string, read: (p: Record<string, unknown>) => Selection) =>
-					map!.on('click', layer, (e) => {
-						if (onpick) return;
-						const f = e.features?.[0];
-						if (f) onselect?.(read(f.properties as Record<string, unknown>));
-					});
+					map!.on(
+						'click',
+						layer,
+						single((e) => {
+							if (onpick) return;
+							const f = e.features?.[0];
+							if (f) onselect?.(read(f.properties as Record<string, unknown>));
+						})
+					);
 				pick('quake', (p) => ({ kind: 'hazard', id: String(p.id) }));
 				pick('zone-fill', (p) => ({ kind: 'zone', key: String(p.key) }));
 				pick('zone-river', (p) => ({ kind: 'zone', key: String(p.key) }));
 				pick('spot-dot', (p) => ({ kind: 'spot', id: String(p.id) }));
-				map.on('click', 'beach-pin', (e) => {
-					if (onpick) return;
-					const f = e.features?.[0];
-					const id = f?.properties?.id;
-					if (typeof id === 'string' && id) {
-						if (onbeachpick) onbeachpick(id);
-						else onselect?.({ kind: 'beach', id });
-					}
-				});
-				map.on('click', 'ski-pin', (e) => {
-					if (onpick) return;
-					const f = e.features?.[0];
-					const id = f?.properties?.id;
-					if (typeof id === 'string' && id) {
-						if (onskiarea) onskiarea(id);
-						else onselect?.({ kind: 'skiArea', id });
-					}
-				});
+				map.on(
+					'click',
+					'beach-pin',
+					single((e) => {
+						if (onpick) return;
+						const f = e.features?.[0];
+						const id = f?.properties?.id;
+						if (typeof id === 'string' && id) {
+							if (onbeachpick) onbeachpick(id);
+							else onselect?.({ kind: 'beach', id });
+						}
+					})
+				);
+				map.on(
+					'click',
+					'ski-pin',
+					single((e) => {
+						if (onpick) return;
+						const f = e.features?.[0];
+						const id = f?.properties?.id;
+						if (typeof id === 'string' && id) {
+							if (onskiarea) onskiarea(id);
+							else onselect?.({ kind: 'skiArea', id });
+						}
+					})
+				);
 				for (const layer of ['fire-cell', 'fire-dot'])
-					map.on('click', layer, (e) => {
+					map.on(
+						'click',
+						layer,
+						single((e) => {
+							if (onpick) return;
+							const f = e.features?.[0];
+							if (f?.geometry.type !== 'Point') return;
+							const [lon, lat] = f.geometry.coordinates;
+							onselect?.({ kind: 'fire', lon, lat, props: { ...f.properties } });
+						})
+					);
+				map.on(
+					'click',
+					'tide-dot',
+					single((e) => {
 						if (onpick) return;
 						const f = e.features?.[0];
 						if (f?.geometry.type !== 'Point') return;
 						const [lon, lat] = f.geometry.coordinates;
-						onselect?.({ kind: 'fire', lon, lat, props: { ...f.properties } });
-					});
-				map.on('click', 'tide-dot', (e) => {
-					if (onpick) return;
-					const f = e.features?.[0];
-					if (f?.geometry.type !== 'Point') return;
-					const [lon, lat] = f.geometry.coordinates;
-					onselect?.({ kind: 'tide', lon, lat, props: { ...f.properties } });
-				});
-				map.on('click', 'vigie-route-stops', (e) => {
-					if (onpick) return;
-					const f = e.features?.[0];
-					if (!f) return;
-					const idx = Number(f.properties?.index);
-					if (Number.isInteger(idx)) onselect?.({ kind: 'route-stop', index: idx });
-				});
+						onselect?.({ kind: 'tide', lon, lat, props: { ...f.properties } });
+					})
+				);
+				map.on(
+					'click',
+					'vigie-route-stops',
+					single((e) => {
+						if (onpick) return;
+						const f = e.features?.[0];
+						if (!f) return;
+						const idx = Number(f.properties?.index);
+						if (Number.isInteger(idx)) onselect?.({ kind: 'route-stop', index: idx });
+					})
+				);
 				for (const layer of [
 					'quake',
 					'zone-fill',
@@ -2052,21 +2104,18 @@
 					map.on('mouseenter', layer, () => (map!.getCanvas().style.cursor = 'pointer'));
 					map.on('mouseleave', layer, () => (map!.getCanvas().style.cursor = onpick ? 'crosshair' : ''));
 				}
-				map.on('click', (e) => {
-					if (!onpick) return;
-					const at = e.lngLat.wrap();
-					onpick({ lat: at.lat, lon: at.lng });
-				});
-				// Holding a point (`onhold`): a double click, a right click, or a finger kept still 550 ms. A phone's long press
-				// may also be said as a right click: one hold, not two.
-				let holdTimer: ReturnType<typeof setTimeout> | null = null;
-				let holdFrom: { x: number; y: number } | null = null;
-				let heldAt = 0;
-				const cancelHold = () => {
-					if (holdTimer) clearTimeout(holdTimer);
-					holdTimer = null;
-					holdFrom = null;
-				};
+				map.on(
+					'click',
+					single((e) => {
+						if (!onpick) return;
+						const at = e.lngLat.wrap();
+						onpick({ lat: at.lat, lon: at.lng });
+					})
+				);
+				// Holding a point (`onhold`): a double click, a right click, or a finger kept still 550 ms, on the map itself (a
+				// marker's own double click or press is its own). A phone's long press may also be said as a right click: one hold.
+				const onMarker = (e: { originalEvent: Event }) =>
+					(e.originalEvent.target as Element | null)?.closest?.('.maplibregl-marker') != null;
 				const hold = (at: { wrap(): { lat: number; lng: number } }) => {
 					if (!onhold || Date.now() - heldAt < 800) return;
 					heldAt = Date.now();
@@ -2075,21 +2124,26 @@
 				};
 				map.on('dblclick', (e) => {
 					if (!onhold) return;
+					// No zoom on a double click here (a double tap still zooms), and the clicks it made are dropped.
 					e.preventDefault();
-					hold(e.lngLat);
+					for (const t of pendingClicks) clearTimeout(t);
+					pendingClicks.clear();
+					if (!onMarker(e)) hold(e.lngLat);
 				});
 				map.on('contextmenu', (e) => {
-					if (!onhold) return;
+					if (!onhold || onMarker(e)) return;
 					e.originalEvent.preventDefault();
+					cancelHold();
 					hold(e.lngLat);
 				});
 				map.on('touchstart', (e) => {
 					cancelHold();
-					if (!onhold || e.originalEvent.touches.length !== 1) return;
+					if (!onhold || e.originalEvent.touches.length !== 1 || onMarker(e)) return;
 					holdFrom = { x: e.point.x, y: e.point.y };
 					const at = e.lngLat;
 					holdTimer = setTimeout(() => {
 						holdTimer = null;
+						holdFrom = null;
 						hold(at);
 					}, HOLD_MS);
 				});
@@ -2103,16 +2157,21 @@
 				});
 				map.on('touchend', cancelHold);
 				map.on('touchcancel', cancelHold);
+				map.on('dragstart', cancelHold);
 				if (ontown) {
 					// A click on the canvas only (a pin's click is its own), and not on a spot/beach/ski pin.
-					map.on('click', (e) => {
-						if (onpick) return;
-						if (e.originalEvent.target !== map!.getCanvas()) return;
-						const pinLayers = ['spot-dot', 'beach-pin', 'ski-pin'].filter((id) => map!.getLayer(id));
-						if (pinLayers.length && map!.queryRenderedFeatures(e.point, { layers: pinLayers }).length) return;
-						const town = townAt(e.point);
-						if (town) ontown?.(town);
-					});
+					map.on(
+						'click',
+						single((e) => {
+							if (onpick) return;
+							if (e.originalEvent.target !== map!.getCanvas()) return;
+							const pinLayers = ['spot-dot', 'beach-pin', 'ski-pin'].filter((id) => map!.getLayer(id));
+							if (pinLayers.length && map!.queryRenderedFeatures(e.point, { layers: pinLayers }).length)
+								return;
+							const town = townAt(e.point);
+							if (town) ontown?.(town);
+						})
+					);
 					let overTown = false;
 					map.on('mousemove', (e) => {
 						if (onpick) return;
@@ -2217,6 +2276,10 @@
 
 	onDestroy(() => {
 		gone = true;
+		cancelHold();
+		for (const t of pendingClicks) clearTimeout(t);
+		pendingClicks.clear();
+		for (const m of keptMarkers) m.remove();
 		clouds?.detach();
 		rainPainter?.destroy();
 		rainPainter = null;
@@ -2312,12 +2375,9 @@
 		void lang;
 		if (ready) syncKept();
 	});
-	// A double click holds a point where one can be held, rather than zooming.
+	// Where no point can be held any more (the route), a finger already down holds nothing.
 	$effect(() => {
-		const holding = onhold != null;
-		if (!ready || !map) return;
-		if (holding) map.doubleClickZoom.disable();
-		else map.doubleClickZoom.enable();
+		if (!onhold) cancelHold();
 	});
 	$effect(() => {
 		void flow;
