@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { AvalancheBulletin } from './avalanches';
-import { dangerSplit, distanceKm, heightOf, namedAspects, neighbourAreas, section } from './mountain';
+import type { AvalancheBulletin, AvalanchesResponse } from './avalanches';
+import {
+	bulletinState,
+	dangerSplit,
+	distanceKm,
+	heightOf,
+	namedAspects,
+	neighbourAreas,
+	sameMassif,
+	section
+} from './mountain';
 import type { SkiAreaSummary } from './types';
 
 const area = (
@@ -150,5 +159,77 @@ describe('the cross-section', () => {
 	it('draws nothing without both altitudes', () => {
 		expect(section({ footM: null, topM: 2000 }, null)).toBeNull();
 		expect(section({ footM: 2000, topM: 2000 }, null)).toBeNull();
+	});
+});
+
+describe('the danger by altitude, the cases it leaves out', () => {
+	it('draws no altitude for two bands of the same level, or three bands', () => {
+		const same = bulletin([
+			{ level: 2, lowerM: null, upperM: '2000' },
+			{ level: 2, lowerM: '2000', upperM: null }
+		]);
+		expect(dangerSplit(same)).toBeNull();
+		const three = bulletin([
+			{ level: 1, lowerM: null, upperM: '1500' },
+			{ level: 2, lowerM: '1500', upperM: '2500' },
+			{ level: 3, lowerM: '2500', upperM: null }
+		]);
+		expect(dangerSplit(three)).toBeNull();
+	});
+
+	it('keeps a line of text of room above and below the split, near the top as near the foot', () => {
+		for (const m of [2740, 1260]) {
+			const s = section({ footM: 1242, topM: 2765 }, { m, below: 2, above: 3 })!;
+			expect(heightOf(s, m)).toBeLessThanOrEqual(0.89);
+			expect(heightOf(s, m)).toBeGreaterThanOrEqual(0.11);
+		}
+	});
+});
+
+describe('the state of the bulletin', () => {
+	const NOW = Date.parse('2026-12-19T15:00:00Z') / 1000;
+	const answer = (
+		over: Partial<AvalanchesResponse> = {},
+		b: Partial<AvalancheBulletin> = {}
+	): AvalanchesResponse => ({
+		status: 'active',
+		coveredBy: 'meteofrance_bra',
+		regionName: 'Mont-Blanc',
+		maxLevel: 3,
+		bulletins: [
+			{ ...bulletin([{ level: 3, lowerM: null, upperM: null }]), validUntil: '2026-12-19T16:00:00Z', ...b }
+		],
+		stale: false,
+		attribution: null,
+		cellRegions: [],
+		...over
+	});
+
+	it('gives the level of the bulletin shown, older than usual or past its validity', () => {
+		const s = bulletinState(answer({ maxLevel: 4 }, { maxLevel: 1 }), false, NOW);
+		expect(s).toMatchObject({ kind: 'active', level: 1, stale: false, expired: false });
+		expect(bulletinState(answer({ stale: true }), false, NOW)).toMatchObject({ stale: true });
+		expect(bulletinState(answer(), false, NOW + 7200)).toMatchObject({ expired: true });
+		// On the server, before the browser reads its clock, nothing is said past.
+		expect(bulletinState(answer(), false, 0)).toMatchObject({ expired: false });
+	});
+
+	it('tells a bulletin that could not be read from the off season and from an area no service covers', () => {
+		expect(bulletinState(null, true, NOW).kind).toBe('unreadable');
+		expect(bulletinState(answer({ status: 'unavailable', bulletins: [] }), false, NOW).kind).toBe(
+			'unreadable'
+		);
+		expect(bulletinState(answer({ status: 'confirmed_none', bulletins: [] }), false, NOW).kind).toBe('none');
+		expect(bulletinState(answer({ status: 'outside_coverage', bulletins: [] }), false, NOW).kind).toBe(
+			'outside'
+		);
+		expect(bulletinState(null, false, NOW).kind).toBe('outside');
+	});
+
+	it('writes the names of one massif alike', () => {
+		expect(sameMassif('Mont-Blanc', 'Mont Blanc')).toBe(true);
+		expect(sameMassif('Haute-Maurienne', 'Haute Maurienne')).toBe(true);
+		expect(sameMassif('Belledonne', 'Bélledonne')).toBe(true);
+		expect(sameMassif('Mont-Blanc', 'Aravis')).toBe(false);
 	});
 });

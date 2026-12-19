@@ -45,7 +45,7 @@ export function viewOf(path: string): ViewId | null {
 }
 
 /** The pages that read a place from the address (`#lat,lon[,radius[,profile]]`) and follow it when it changes. */
-export const READS_PLACE = ['/home', '/near'];
+export const READS_PLACE = ['/home', '/near', '/mountain'];
 
 /**
  * Where a followed place of the ribbon leads from the page at `path`: the same page with the place in its address when

@@ -492,6 +492,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'mountain.bra': 'Avalanche bulletin · {region}',
 	'mountain.braOutside': 'No avalanche bulletin served for this area.',
 	'mountain.until': 'valid until {date}',
+	'mountain.expired': 'no longer valid since {date}',
+	'mountain.expiredNote': 'This bulletin is no longer valid: reload the page, or read the service’s own.',
 	'mountain.slopes': 'Slopes named: {list}',
 	'mountain.slopesNone': 'The bulletin names no slope.',
 	'mountain.tendency': 'Trend: {text}',

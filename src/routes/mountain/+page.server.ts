@@ -1,11 +1,18 @@
 import type { MountainListArea } from '#lib/mountain.js';
-import { readSkiSnowSummary } from '#lib/server/vigie.js';
+import { ApiError, readSkiSnowSummary } from '#lib/server/vigie.js';
 import type { PageServerLoad } from './$types';
 
 // The ski areas the snow model of Météo-France covers, by massif: the summary of every area the site already keeps 15 minutes,
 // cut to what a list needs. The page is the same for everybody; the nearest areas to a followed place are found in the browser.
 export const load: PageServerLoad = async ({ setHeaders }) => {
-	const summary = (await readSkiSnowSummary()).value;
+	let summary;
+	try {
+		summary = (await readSkiSnowSummary()).value;
+	} catch (e) {
+		if (!(e instanceof ApiError)) throw e;
+		setHeaders({ 'cache-control': 'public, max-age=60, s-maxage=60' });
+		return { massifs: [], modelDate: null, attribution: null, failed: true };
+	}
 	const byMassif = new Map<string, MountainListArea[]>();
 	for (const a of summary.areas) {
 		if (a.massifName == null || (a.footDepthCm == null && a.topDepthCm == null)) continue;

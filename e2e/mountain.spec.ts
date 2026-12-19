@@ -10,7 +10,8 @@ const chamonix = JSON.parse(
 const at = (page: Page) => page.clock.setFixedTime(new Date((chamonix.server_utc + 60) * 1000));
 const AREA = '/mountain/ski-les-grands-montets-2b69';
 /** A figure as the page writes it: a narrow space between thousands in French. */
-const n = (s: string) => new RegExp(s.replace(/ /g, '[\\s\\u202f\\u00a0]'));
+const n = (s: string) =>
+	new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[\\s\\u202f\\u00a0]'));
 
 test('a ski area: its cross-section, the bulletin of its massif, the valley and its neighbours', async ({
 	page
@@ -19,7 +20,7 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto(`${AREA}?lang=fr`);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Les Grands Montets');
-	await expect(page.getByText('massif Mont-Blanc · 1242 m – 2765 m · 7 remontée(s)')).toBeVisible();
+	await expect(page.getByText(n('massif Mont-Blanc · 1 242 m – 2 765 m · 7 remontée(s)'))).toBeVisible();
 	await expect(page.getByText('Ne pas utiliser pour la sécurité').first()).toBeVisible();
 	await expect(page.getByTestId('site-dock').locator('[data-view="mountain"]')).toHaveAttribute(
 		'aria-current',
@@ -33,11 +34,14 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	await expect(section).toContainText(n('Pied 1 242 m'));
 	await expect(section).toContainText('Neige : 8 cm');
 	await expect(section).toContainText(n('Au-dessus de 2 700 m : 3 · Marqué'));
-	await expect(section).toContainText('Limite d’enneigement (modèle) : 1242 m');
+	await expect(section).toContainText(n('Limite d’enneigement (modèle) : 1 242 m'));
 
 	// The bulletin: its level, its two bands, the slopes its problems name, its own summary.
 	const bra = page.getByRole('region', { name: /Bulletin d’avalanches · Mont-Blanc/ });
 	await expect(bra).toContainText('3 · Marqué');
+	// The recorded bulletin ran until 17 November: past its validity on the clock of the test, and said so.
+	await expect(bra).toContainText('n’est plus valable depuis le');
+	await expect(bra).toContainText('Ce bulletin n’est plus valable');
 	await expect(bra).toContainText(n('Au-dessous de 2 700 m : 2 · Limité'));
 	await expect(bra).toContainText('Pentes nommées : N · NE · E · SE · S · SO · O · NO');
 	await expect(bra).toContainText('Au-dessus de 2700m indice de risque marqué');
@@ -73,9 +77,9 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 test('a ski area in English, and an address the API does not know', async ({ page }) => {
 	await at(page);
 	await page.goto(`${AREA}?lang=en`);
-	await expect(page.getByText('Mont-Blanc massif · 1242 m – 2765 m')).toBeVisible();
+	await expect(page.getByText(n('Mont-Blanc massif · 1,242 m – 2,765 m'))).toBeVisible();
 	await expect(page.getByRole('region', { name: /Avalanche bulletin · Mont-Blanc/ })).toContainText(
-		'Below 2,700 m: 2 · Moderate'
+		n('Below 2,700 m: 2 · Moderate')
 	);
 	await expect(page.getByRole('region', { name: 'Neighbouring areas' })).toContainText(
 		'model snow, foot → top'

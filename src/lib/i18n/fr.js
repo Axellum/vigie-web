@@ -501,6 +501,8 @@ export default {
 	'mountain.bra': 'Bulletin d’avalanches · {region}',
 	'mountain.braOutside': 'Pas de bulletin d’avalanches servi pour ce domaine.',
 	'mountain.until': 'valable jusqu’au {date}',
+	'mountain.expired': 'n’est plus valable depuis le {date}',
+	'mountain.expiredNote': 'Ce bulletin n’est plus valable : rechargez la page, ou lisez celui du service.',
 	'mountain.slopes': 'Pentes nommées : {list}',
 	'mountain.slopesNone': 'Le bulletin ne nomme pas de pente.',
 	'mountain.tendency': 'Tendance : {text}',

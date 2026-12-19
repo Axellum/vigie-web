@@ -1,8 +1,8 @@
 <script lang="ts">
 	// The page of one ski area, as the sketch "Montagne B": its cross-section from the foot to the top with the snow the model
 	// gives at both and the altitude where the bulletin's danger changes; the bulletin of its massif with the slopes it names;
-	// the next five days and the rain or snow of the hour in the valley; the snow of the neighbouring areas. Below, the whole
-	// bulletin as the service wrote it. A value the API did not give is left out.
+	// the next five days and the rain or snow of the hour in the valley (asked by the browser for the area's cell); the snow of
+	// the neighbouring areas. Below, the whole bulletin as the service wrote it. A value the API did not give is left out.
 	import { onMount } from 'svelte';
 	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
 	import Credits from '#lib/components/Credits.svelte';
@@ -11,7 +11,8 @@
 	import { pointCredits } from '#lib/credits.js';
 	import { homeDays, rainShare } from '#lib/homeBoard.js';
 	import { translator } from '#lib/i18n.js';
-	import { ASPECTS, dangerSplit, heightOf, namedAspects, section } from '#lib/mountain.js';
+	import { ASPECTS, bulletinState, dangerSplit, heightOf, namedAspects, section } from '#lib/mountain.js';
+	import { snapToGrid } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import {
 		barHeight,
@@ -22,24 +23,50 @@
 		rainHalfHour
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
+	import type { PointWeather } from '#lib/types.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
 	const f = $derived(placeFormat(lang));
 	const area = $derived(data.area);
-	const w = $derived(data.weather);
 	const av = $derived(data.avalanches);
-	const bulletin = $derived(av?.status === 'active' ? (av.bulletins[0] ?? null) : null);
 
-	// The time of the answer on the server, the browser's own time once it runs: the past steps of the rain drop out.
+	// The browser's clock, read again every minute: the past steps of the rain drop out, a bulletin past its validity says so.
 	let now = $state(0);
-	const at = $derived(now || w?.generated || 0);
 	onMount(() => {
 		now = Math.floor(Date.now() / 1000);
 		const timer = setInterval(() => (now = Math.floor(Date.now() / 1000)), 60_000);
 		return () => clearInterval(timer);
 	});
+	const bra = $derived(bulletinState(av, data.avalanchesFailed, now));
+	const bulletin = $derived(bra.kind === 'active' ? bra.bulletin : null);
+
+	// The weather of the valley: the point of the area's cell, asked by the browser as on the place's page.
+	let weather = $state<
+		{ id: string; status: 'loading' | 'budget' | 'error' } | { id: string; status: 'ok'; value: PointWeather }
+	>({ id: '', status: 'loading' });
+	$effect(() => {
+		const a = data.area;
+		if (!a) return;
+		const id = a.id;
+		const grid = snapToGrid({ lat: a.lat, lon: a.lon });
+		const controller = new AbortController();
+		weather = { id, status: 'loading' };
+		fetch(`/data/point.json?lat=${grid.lat}&lon=${grid.lon}`, { signal: controller.signal })
+			.then(async (r) => {
+				if (r.status === 503 && (await r.json().catch(() => ({})))?.reason === 'budget')
+					weather = { id, status: 'budget' };
+				else if (!r.ok) weather = { id, status: 'error' };
+				else weather = { id, status: 'ok', value: (await r.json()) as PointWeather };
+			})
+			.catch((e: { name?: string }) => {
+				if (e?.name !== 'AbortError') weather = { id, status: 'error' };
+			});
+		return () => controller.abort();
+	});
+	const w = $derived(weather.status === 'ok' && weather.id === area?.id ? weather.value : null);
+	const at = $derived(now);
 
 	let dark = $state(true);
 	onMount(() => {
@@ -68,7 +95,9 @@
 			...(withHour ? { hour: '2-digit', minute: '2-digit' } : {}),
 			timeZone: 'Europe/Paris'
 		}).format(new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso));
-	const m = (v: number) => `${new Intl.NumberFormat(LOCALE[lang]).format(Math.round(v))} m`;
+	const nf = (v: number) => new Intl.NumberFormat(LOCALE[lang]).format(Math.round(v));
+	/** An altitude: "2 765 m", its figure and unit kept on one line. */
+	const m = (v: number) => `${nf(v)}\u00a0m`;
 	const dot = (parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(' · ');
 
 	// --- the head
@@ -78,7 +107,7 @@
 					area.massifName && tr('mountain.massif', { name: area.massifName }),
 					area.footM != null &&
 						area.topM != null &&
-						tr('ski.altitudeRange', { foot: Math.round(area.footM), top: Math.round(area.topM) }),
+						tr('ski.altitudeRange', { foot: nf(area.footM), top: nf(area.topM) }),
 					area.lifts != null && area.lifts > 0 && tr('ski.lifts', { count: area.lifts })
 				])
 			: ''
@@ -104,9 +133,12 @@
 	);
 	/** The snow of the model along the slope, thicker where it gives more (up to 4 % of the drawing for 2 m and more). */
 	const snowBand = $derived.by(() => {
-		if (!sec || !area || (area.footDepthCm ?? 0) + (area.topDepthCm ?? 0) <= 0) return '';
-		const t0 = 0.6 + Math.min(4, (area.footDepthCm ?? 0) / 50),
-			t1 = 0.6 + Math.min(4, (area.topDepthCm ?? 0) / 50);
+		// Both ends given by the model, and some snow at one of them; none drawn where it gives 0 cm.
+		if (!sec || !area || area.footDepthCm == null || area.topDepthCm == null) return '';
+		if (area.footDepthCm + area.topDepthCm <= 0) return '';
+		const thick = (cm: number) => (cm > 0 ? 0.6 + Math.min(4, cm / 50) : 0);
+		const t0 = thick(area.footDepthCm),
+			t1 = thick(area.topDepthCm);
 		const y0 = yPct(sec.foot) * 10,
 			y1 = yPct(sec.top) * 10;
 		return `M${footX * 10} ${y0}L${topX * 10} ${y1}L${topX * 10} ${y1 - t1 * 10}L${footX * 10} ${y0 - t0 * 10}Z`;
@@ -163,6 +195,10 @@
 	// --- the neighbours
 	const deepest = $derived(Math.max(1, ...data.neighbours.map((a) => a.topDepthCm ?? a.footDepthCm ?? 0)));
 
+	/** The colour of the bulletin's level, for the slopes it names and its summary. */
+	const tone = $derived(
+		bra.kind === 'active' ? `var(--sev-${(avalancheTone(bra.level) ?? 'ORANGE').toLowerCase()})` : undefined
+	);
 	const credits = $derived([data.summary?.attribution, av?.attribution, ...(w ? pointCredits(w) : [])]);
 	const title = $derived(area ? tr('mountain.pageTitle', { name: area.name }) : tr('mountain.title'));
 </script>
@@ -250,20 +286,22 @@
 					<p class="muted">{tr('mountain.noSection')}</p>
 				{/if}
 				{#if area.snowlineM != null}
-					<p class="muted small">{tr('ski.snowline', { m: Math.round(area.snowlineM) })}</p>
+					<p class="muted small">{tr('ski.snowline', { m: nf(area.snowlineM) })}</p>
 				{/if}
 			</section>
 
-			<section class="card bra" aria-labelledby="m-bra">
+			<section class="card bra" aria-labelledby="m-bra" style:--tone={tone}>
 				<header>
 					<h2 id="m-bra" class="kicker">
 						{av?.regionName ? tr('mountain.bra', { region: av.regionName }) : tr('mountain.braTitle')}
 					</h2>
-					{#if bulletin?.validUntil}<span class="tag"
-							>{tr('mountain.until', { date: dateOf(bulletin.validUntil, true) })}</span
+					{#if bra.kind === 'active' && bra.bulletin.validUntil}<span class="tag" class:expired={bra.expired}
+							>{tr(bra.expired ? 'mountain.expired' : 'mountain.until', {
+								date: dateOf(bra.bulletin.validUntil, true)
+							})}</span
 						>{/if}
 				</header>
-				{#if bulletin && av?.maxLevel}
+				{#if bra.kind === 'active'}
 					<div class="bra-main">
 						<svg
 							viewBox="0 0 120 120"
@@ -286,24 +324,29 @@
 							{/each}
 						</svg>
 						<div>
-							<p class="level sev-{avalancheTone(av.maxLevel)}">
-								<b class="data">{av.maxLevel}</b>
-								<span>{avalancheLevelLabel(lang, av.maxLevel)}</span>
+							<p class="level sev-{avalancheTone(bra.level)}">
+								<b class="data">{bra.level}</b>
+								<span>{avalancheLevelLabel(lang, bra.level)}</span>
 							</p>
 							{#each bands as b (b)}<p class="band">{b}</p>{/each}
 							{#if slopesLine}<p class="slopes">{tr('mountain.slopes', { list: slopesLine })}</p>{/if}
 						</div>
 					</div>
-					{#if bulletin.highlights}
-						<blockquote lang={bulletin.lang ?? undefined}>
-							{bulletin.highlights}
-							{#if bulletin.tendency}<span class="muted small"
-									>{tr('mountain.tendency', { text: bulletin.tendency })}</span
+					{#if bra.stale || bra.expired}
+						<p class="warn">{bra.expired ? tr('mountain.expiredNote') : avalancheText(lang, 'stale')}</p>
+					{/if}
+					{#if bra.bulletin.highlights}
+						<blockquote lang={bra.bulletin.lang ?? undefined}>
+							{bra.bulletin.highlights}
+							{#if bra.bulletin.tendency}<span class="muted small"
+									>{tr('mountain.tendency', { text: bra.bulletin.tendency })}</span
 								>{/if}
 						</blockquote>
 					{/if}
-				{:else if av?.status === 'confirmed_none' || (av && !bulletin)}
+				{:else if bra.kind === 'none'}
 					<p class="muted">{avalancheText(lang, 'none')}</p>
+				{:else if bra.kind === 'unreadable'}
+					<p class="warn">{avalancheText(lang, 'unavailable')}</p>
 				{:else}
 					<p class="muted">{tr('mountain.braOutside')}</p>
 				{/if}
@@ -338,6 +381,10 @@
 							</li>
 						{/each}
 					</ol>
+				{:else if weather.status === 'loading'}
+					<p class="muted">{tr('start.loading')}</p>
+				{:else if weather.status === 'budget'}
+					<p class="muted">{tr('near.weatherBudget')}</p>
 				{:else}
 					<p class="muted">{tr('mountain.weatherNone')}</p>
 				{/if}
@@ -381,7 +428,7 @@
 							{#if n.id === area.id}
 								<b aria-current="page">{n.name}</b>
 							{:else}
-								<a href="/mountain/{n.id}">{n.name}</a>
+								<a href="/mountain/{encodeURIComponent(n.id)}">{n.name}</a>
 							{/if}
 							<span class="meter" aria-hidden="true"
 								><span style:width="{Math.round(((n.topDepthCm ?? n.footDepthCm ?? 0) / deepest) * 100)}%"
@@ -493,6 +540,9 @@
 		opacity: 0.14;
 		fill: var(--sev-orange);
 	}
+	.danger.sev-GREEN {
+		fill: var(--sev-green);
+	}
 	.danger.sev-YELLOW {
 		fill: var(--sev-yellow);
 	}
@@ -564,6 +614,9 @@
 		transform: translateY(calc(-100% - 4px));
 		color: var(--sev-orange);
 	}
+	.band-lab.above.sev-GREEN {
+		color: color-mix(in srgb, var(--sev-green) 70%, var(--text));
+	}
 	.band-lab.above.sev-YELLOW {
 		color: color-mix(in srgb, var(--sev-yellow) 70%, var(--text));
 	}
@@ -585,7 +638,7 @@
 		stroke-width: 2;
 	}
 	.petal.on {
-		fill: var(--sev-orange);
+		fill: var(--tone, var(--sev-orange));
 	}
 	.cardinal {
 		font: 600 10px var(--font-body);
@@ -609,6 +662,10 @@
 		color: #fff;
 		background: var(--sev-orange);
 	}
+	.level.sev-GREEN b {
+		background: var(--sev-green);
+		color: #10261a;
+	}
 	.level.sev-YELLOW b {
 		background: var(--sev-yellow);
 		color: #222;
@@ -616,17 +673,27 @@
 	.level.sev-RED b {
 		background: var(--sev-red);
 	}
+	.warn {
+		margin: 8px 0 0;
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--sev-orange);
+	}
+	.tag.expired {
+		color: var(--sev-orange);
+		border-color: currentColor;
+	}
 	.band,
 	.slopes {
 		margin: 0 0 4px;
 		font-size: 14px;
 	}
 	.slopes {
-		color: var(--sev-orange);
+		color: color-mix(in srgb, var(--tone, var(--sev-orange)) 75%, var(--text));
 	}
 	blockquote {
 		margin: 12px 0 0;
-		border-left: 3px solid var(--sev-orange);
+		border-left: 3px solid var(--tone, var(--sev-orange));
 		padding: 8px 12px;
 		background: color-mix(in srgb, var(--text) 4%, transparent);
 		display: flex;

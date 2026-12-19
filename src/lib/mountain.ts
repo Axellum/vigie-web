@@ -1,7 +1,7 @@
 // The page of one ski area as the sketch "Montagne B": its cross-section from the foot to the top with the snow the model gives
 // at both and the altitude where the bulletin's danger changes, the slopes the bulletin names, and the neighbouring areas of the
 // same massif. Pure, so that the tests and the page share it; a value the API did not give is left out.
-import { ratingBands, type AvalancheBulletin } from './avalanches';
+import { ratingBands, type AvalancheBulletin, type AvalanchesResponse } from './avalanches';
 import type { SkiAreaSummary } from './types';
 
 const RAD = Math.PI / 180;
@@ -103,6 +103,9 @@ export function section(
 	if (near != null) {
 		low = Math.min(low, near - margin);
 		high = Math.max(high, near + margin);
+		// Room for a line of text above and below the split: at least 12 % of the drawing each side.
+		high = Math.max(high, near + (high - low) * 0.12);
+		low = Math.min(low, near - (high - low) * 0.12);
 	}
 	const span = high - low;
 	const step = span > 3000 ? 1000 : span > 1200 ? 500 : 200;
@@ -136,3 +139,37 @@ export function nearestAreas(
 		.sort((x, y) => x.km - y.km)
 		.slice(0, count);
 }
+
+/** What the card of the bulletin says, from the answer of the area's massif (null when the API did not answer at all). */
+export type BulletinState =
+	| { kind: 'active'; bulletin: AvalancheBulletin; level: number; stale: boolean; expired: boolean }
+	| { kind: 'none' }
+	| { kind: 'unreadable' }
+	| { kind: 'outside' };
+
+/**
+ * The state of the bulletin of an area: in force (its first bulletin, with its own level, said older than usual or past its
+ * validity at `now`), none in force (off season), unreadable (the service did not answer, or the API did not), or none for this
+ * area.
+ */
+export function bulletinState(av: AvalanchesResponse | null, failed: boolean, now: number): BulletinState {
+	if (failed) return { kind: 'unreadable' };
+	if (!av || av.status === 'outside_coverage') return { kind: 'outside' };
+	if (av.status === 'unavailable') return { kind: 'unreadable' };
+	const bulletin = av.status === 'active' ? av.bulletins[0] : undefined;
+	const level = bulletin?.maxLevel ?? (av.bulletins.length === 1 ? av.maxLevel : null);
+	if (!bulletin || level == null) return { kind: 'none' };
+	const until = bulletin.validUntil ? Date.parse(bulletin.validUntil) / 1000 : NaN;
+	return { kind: 'active', bulletin, level, stale: av.stale, expired: Number.isFinite(until) && until < now };
+}
+
+/** Two names of one massif, written alike: case, accents, hyphens and spaces left out ("Mont-Blanc", "Mont Blanc"). */
+export const sameMassif = (a: string, b: string) => {
+	const key = (s: string) =>
+		s
+			.normalize('NFD')
+			.replace(/[\u0300-\u036f]/g, '')
+			.replace(/[^a-z0-9]/gi, '')
+			.toLowerCase();
+	return key(a) === key(b);
+};

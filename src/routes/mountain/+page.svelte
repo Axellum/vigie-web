@@ -2,6 +2,7 @@
 	// The mountain view: the ski areas the snow model of Météo-France covers, by massif, each with the snow the model gives at its
 	// foot and top; the nearest areas to the place in the address, else to the first place this browser follows, at the top.
 	import { onMount } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import { FOLLOWED_EVENT, readFollowed } from '#lib/followed.js';
@@ -14,13 +15,14 @@
 	const tr = $derived(translator(lang));
 
 	let place = $state<{ lat: number; lon: number; name: string | null } | null>(null);
+	/** The place of the address (a followed place chosen in the ribbon puts it there), else the first place followed. */
+	function read() {
+		const hashed = parsePlace(location.hash);
+		const first = readFollowed()[0];
+		place = hashed ? { lat: hashed.lat, lon: hashed.lon, name: null } : first ? { ...first } : null;
+	}
+	afterNavigate(read);
 	onMount(() => {
-		const read = () => {
-			const hashed = parsePlace(location.hash);
-			const first = readFollowed()[0];
-			place = hashed ? { lat: hashed.lat, lon: hashed.lon, name: null } : first ? { ...first } : null;
-		};
-		read();
 		addEventListener('hashchange', read);
 		addEventListener(FOLLOWED_EVENT, read);
 		addEventListener('storage', read);
@@ -45,7 +47,7 @@
 		`${a.footDepthCm ?? '–'} → ${a.topDepthCm ?? '–'} cm`;
 </script>
 
-<Seo title={tr('mountain.title')} description={tr('mountain.lead')} />
+<Seo title={tr('mountain.title')} description={tr('mountain.lead')} noindex={data.failed} />
 
 <div class="page">
 	<h1>{tr('mountain.title')}</h1>
@@ -58,7 +60,7 @@
 			<ul>
 				{#each near as a (a.id)}
 					<li>
-						<a href="/mountain/{a.id}">{a.name}</a>
+						<a href="/mountain/{encodeURIComponent(a.id)}">{a.name}</a>
 						<span class="data">{depth(a)}</span>
 						<span class="muted small data">{Math.round(a.km)} km</span>
 					</li>
@@ -76,7 +78,10 @@
 					<h2 id="massif-{i}">{g.name}</h2>
 					<ul>
 						{#each g.areas as a (a.id)}
-							<li><a href="/mountain/{a.id}">{a.name}</a> <span class="data muted">{depth(a)}</span></li>
+							<li>
+								<a href="/mountain/{encodeURIComponent(a.id)}">{a.name}</a>
+								<span class="data muted">{depth(a)}</span>
+							</li>
 						{/each}
 					</ul>
 				</section>
