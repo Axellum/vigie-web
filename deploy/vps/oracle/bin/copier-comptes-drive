@@ -4,8 +4,8 @@
 #
 #  - prend le dump le plus récent de /home/vigie/vigie/backups (produit par deploy/vps/backup.sh) ;
 #  - le contrôle (en-tête PGDMP, taille, table des matières lisible par pg_restore dans le conteneur vigie-db) ;
-#  - le chiffre avec la clé PUBLIQUE de Vigie (le serveur ne peut pas relire la copie ; la clé privée est dans
-#    moteur_agents\.env sur le PC d'Axel : VIGIE_COMPTES_GPG_CLE_PRIVEE_B64) ;
+#  - le chiffre avec la clé PUBLIQUE de Vigie (le serveur ne peut pas relire la copie ; la clé privée est gardée
+#    hors du serveur : VIGIE_COMPTES_GPG_CLE_PRIVEE_B64) ;
 #  - l'envoie sur gdrive:Vigie-Archives/comptes/ et vérifie le MD5 côté Drive ;
 #  - supprime DÉFINITIVEMENT (sans corbeille) les copies de plus de 5 jours : la promesse de confidentialité de
 #    Vigie est « un compte supprimé disparaît de toute copie en 7 jours au plus ».

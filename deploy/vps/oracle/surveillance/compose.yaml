@@ -1,6 +1,5 @@
 # Surveillance hors de la maison (15/11/2026). Lancer : cd /opt/surveillance && sudo docker compose up -d
-# Port publié sur toutes les interfaces exprès : lier à l'IP WireGuard (wg0) échouerait si Docker démarre avant le tunnel ;
-# la chaîne DOCKER-USER bloque déjà l'interface publique enp0s6.
+# Ports publiés sur toutes les interfaces exprès ; le pare-feu du serveur bloque l'interface publique.
 services:
   gatus:
     image: ghcr.io/twin/gatus:v5.38.0

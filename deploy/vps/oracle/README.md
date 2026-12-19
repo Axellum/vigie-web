@@ -26,6 +26,10 @@ The user-level units and scripts running under `vigie` on Oracle match the files
 - `deploy/vps/vigie-backup.service` -> `~/.config/systemd/user/vigie-backup.service`
 - `deploy/vps/vigie-backup.timer` -> `~/.config/systemd/user/vigie-backup.timer`
 
+## Private addresses
+
+The live files hold addresses of private networks; the repository copies show placeholders instead: `<wireguard-ip>` (the host on its tunnel), `<home-router>`, `<home-assistant>`, `<deck>` (machines reached through the tunnel) and `<oracle-private-ip>` (the host on its cloud network). The firewall details are left out of the comments of `surveillance/compose.yaml`, and two comments no longer name the private machine a secret comes from (`surveillance/config/config.yaml`, `bin/copier-comptes-drive`). So `surveillance/config/config.yaml` and `surveillance/compose.yaml` are never copied whole onto the host: only the blocks a change adds are applied there.
+
 ## Secrets
 
 No secret values are stored here. Runtime secrets (`OCI_ARCHIVE_PAR_URL`, `ORACLE_GATUS_PUSH_TOKEN`, `NTFY_TOPIC`) are injected from `/etc/surveillance/secrets.env` on the host, and `rclone` credentials live outside version control.
