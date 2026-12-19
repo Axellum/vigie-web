@@ -4,6 +4,7 @@ import {
 	VIGIE_API_URL,
 	VIGIE_AURORA_LOOKUPS_PER_DAY,
 	VIGIE_ME_POINT_LOOKUPS_PER_DAY,
+	VIGIE_POINT_FINE_FORECAST,
 	VIGIE_POINT_LOOKUPS_PER_DAY,
 	VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY,
 	VIGIE_TOWN_LOOKUPS_PER_DAY,
@@ -12,7 +13,7 @@ import {
 } from '$app/env/private';
 import { tileBox, type FireLevel } from '#lib/fires.js';
 import { hasBox } from '#lib/geo.js';
-import { RAIN_GRID_DEG, snapToGrid, WEATHER_GRID_DEG } from '#lib/near.js';
+import { geometryHolds, RAIN_GRID_DEG, snapToGrid, WEATHER_GRID_DEG, type Borders } from '#lib/near.js';
 import {
 	cellKey,
 	joinCredits,
@@ -681,29 +682,65 @@ function pointQuery(
  * visitor's against the kept places' own (`fineShare`). Beyond its share, the place is read at its 5 km cell as any other
  * (`fine` false).
  */
+/**
+ * The land of metropolitan France and Corsica in the site's borders (IGN on land), and the countries its simplified outline holds
+ * (Monaco, Andorra's edge), read when first needed.
+ */
+let franceLand: { fr: Borders['FR']; inside: Borders['FR'][] } | null = null;
+
+/**
+ * Whether a kept place's node asks the API its forecast at 0.01° too (`forecast_grid=0.01`, ADR 0098 of vigie-api): only once the
+ * setting `VIGIE_POINT_FINE_FORECAST` is `1` (an API that has it), and only on the land of metropolitan France and Corsica by the
+ * site's own borders, which the API asks its clients to check (its own border is coarser, and it refuses `0.01` elsewhere).
+ */
+export async function fineForecastAt(node: { lat: number; lon: number }): Promise<boolean> {
+	if (VIGIE_POINT_FINE_FORECAST !== '1') return false;
+	if (node.lat < 41 || node.lat > 51.5 || node.lon < -5.5 || node.lon > 10) return false;
+	if (!franceLand) {
+		const borders = (await import('#lib/data/borders.json')).default as unknown as Borders;
+		franceLand = { fr: borders.FR ?? [], inside: ['MC', 'AD'].map((cc) => borders[cc] ?? []) };
+	}
+	const holds = (shape: Borders['FR']) => geometryHolds({ type: 'MultiPolygon', coordinates: shape }, node);
+	return holds(franceLand.fr) && !franceLand.inside.some(holds);
+}
+
+/** A kept place's reading: its weather, and whether the API gave its forecast at the node too (not only its rain). */
+interface FineRead {
+	weather: PointWeather;
+	forecast: boolean;
+}
+
 export async function getPointFine(
 	lat: number,
 	lon: number,
 	marine: boolean,
 	accountId?: string
-): Promise<Cached<PointWeather> & { fine: boolean }> {
+): Promise<Cached<PointWeather> & { fine: boolean; fineForecast: boolean }> {
 	const node = snapToGrid({ lat, lon }, RAIN_GRID_DEG);
 	const key = `pointfine:${node.lat},${node.lon}:${marine ? 'marine' : 'land'}`;
 	try {
-		const read = await pointFineCache.get(key, TTL_S.pointFine * 1000, async () => {
+		const read = await pointFineCache.get<FineRead>(key, TTL_S.pointFine * 1000, async () => {
 			if (accountId) takePointBudget(accountId, 'point_fine');
 			else if (!fineShare().take()) {
 				recordUpstreamRequest('vigie_api', 'point_fine', 'budget');
 				throw new BudgetError("The kept places' requests of the day are used up");
 			}
-			return pointFromApi(
-				await getJson(`/v1/point?${pointQuery(node, marine, null, RAIN_GRID_DEG)}`, 30_000)
-			);
+			const query = pointQuery(node, marine, null, RAIN_GRID_DEG);
+			if (await fineForecastAt(node)) {
+				try {
+					const weather = pointFromApi(await getJson(`/v1/point?${query}&forecast_grid=0.01`, 30_000));
+					return { weather, forecast: true };
+				} catch (e) {
+					// 422: the API does not take this node at 0.01° (outside its France, or an API without it): asked as before.
+					if (!(e instanceof ApiError && e.status === 422)) throw e;
+				}
+			}
+			return { weather: pointFromApi(await getJson(`/v1/point?${query}`, 30_000)), forecast: false };
 		});
-		return { ...read, fine: true };
+		return { ...read, value: read.value.weather, fine: true, fineForecast: read.value.forecast };
 	} catch (e) {
 		if (!(e instanceof BudgetError)) throw e;
-		return { ...(await getPoint(lat, lon, marine, accountId)), fine: false };
+		return { ...(await getPoint(lat, lon, marine, accountId)), fine: false, fineForecast: false };
 	}
 }
 

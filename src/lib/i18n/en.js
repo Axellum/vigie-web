@@ -557,6 +557,10 @@ export default /** @satisfies {Record<Key, string>} */ ({
 		'Rain of the hour at the point {lat}, {lon} (about 1 km), read at {time}; temperature, wind and days: cell of about 5 km for now.',
 	'near.weatherFineQuarter':
 		'Read at the point {lat}, {lon} (about 1 km) at {time}; temperature, wind and days: cell of about 5 km for now.',
+	'near.weatherFineAll':
+		'Rain of the hour, temperature and wind at the point {lat}, {lon} (about 1 km), read at {time}; chance of rain, UV and days after the fourth: cell of about 5 km.',
+	'near.weatherFineAllQuarter':
+		'Read at the point {lat}, {lon} (about 1 km) at {time}, temperature and wind included; chance of rain, UV and days after the fourth: cell of about 5 km.',
 	'near.weatherBudget':
 		"Weather by place is paused: the site's share of the day's shared quota is used up. It comes back on its own.",
 	'near.weatherFailed': 'The weather of this place could not be loaded.',
@@ -1557,6 +1561,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'start.rainNone': 'No minute-by-minute rain forecast for this place.',
 	'start.rainFine':
 		'At the point, about 1 km, in steps of 5 minutes, read at {time}. Temperature and wind: cell of about 5 km for now.',
+	'start.rainFineAll':
+		'At the point, about 1 km, in steps of 5 minutes, read at {time}. Temperature and wind at the same point.',
 	'start.quarter': '{from}–{to} min',
 	'start.massif': 'Air, water and mountains',
 	'start.massifNone': 'Nothing served here for the air, the water or the mountains',

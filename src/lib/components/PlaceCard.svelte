@@ -295,11 +295,20 @@
 		<!-- A kept place: the node of about 1 km that was sent, when it was read, and what is still the 5 km cell's. The rain is
 		     said to be the point's only where PIAF gives its 5-minute steps there. -->
 		<p class="muted small">
-			{tr(s.w?.rain?.rate5mMmH?.length ? 'near.weatherFine' : 'near.weatherFineQuarter', {
-				lat: coord(s.weatherNode.lat, 'N', 'S'),
-				lon: coord(s.weatherNode.lon, 'E', lang === 'fr' ? 'O' : 'W'),
-				time: fmt.hour(s.readAt)
-			})}
+			{tr(
+				s.shownFineForecast
+					? s.w?.rain?.rate5mMmH?.length
+						? 'near.weatherFineAll'
+						: 'near.weatherFineAllQuarter'
+					: s.w?.rain?.rate5mMmH?.length
+						? 'near.weatherFine'
+						: 'near.weatherFineQuarter',
+				{
+					lat: coord(s.weatherNode.lat, 'N', 'S'),
+					lon: coord(s.weatherNode.lon, 'E', lang === 'fr' ? 'O' : 'W'),
+					time: fmt.hour(s.readAt)
+				}
+			)}
 		</p>
 	{:else if s.cell}
 		<!-- The position that was sent for the weather: the grid point, not the place. -->

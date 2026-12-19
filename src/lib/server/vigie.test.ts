@@ -3,7 +3,10 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const envState = vi.hoisted(() => ({
-	mePointLookupsPerDay: '2'
+	mePointLookupsPerDay: '2',
+	fineForecast: undefined as string | undefined,
+	// The API answers 422 to `forecast_grid=0.01` (one without ADR 0098, or a node it does not take).
+	refuseFineForecast: false
 }));
 
 vi.mock('$app/env/private', () => ({
@@ -13,6 +16,9 @@ vi.mock('$app/env/private', () => ({
 		return envState.mePointLookupsPerDay;
 	},
 	VIGIE_TV_POINT_LOOKUPS_PER_DAY: '1',
+	get VIGIE_POINT_FINE_FORECAST() {
+		return envState.fineForecast;
+	},
 	VIGIE_TOWN_LOOKUPS_PER_DAY: '3'
 }));
 
@@ -114,6 +120,11 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 			'fetch',
 			vi.fn(async (input: string | URL) => {
 				fetches.push(String(input));
+				if (envState.refuseFineForecast && String(input).includes('forecast_grid='))
+					return new Response(JSON.stringify({ detail: 'refused' }), {
+						status: 422,
+						headers: { 'content-type': 'application/json' }
+					});
 				return new Response(
 					JSON.stringify({ coordinates: { lat: 0, lon: 0 }, utc_offset_s: 0, status: 'outside_coverage' }),
 					{
@@ -189,6 +200,46 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 		} finally {
 			envState.mePointLookupsPerDay = before;
 			vi.useRealTimers();
+		}
+	});
+
+	it('asks the forecast at the node too, once set, in France only, and as before on a 422', async () => {
+		const before = envState.mePointLookupsPerDay;
+		envState.mePointLookupsPerDay = '10';
+		try {
+			// Not set: never asked (the API in service does not know it).
+			let { getPointFine } = await import('./vigie');
+			expect((await getPointFine(45.924, 6.869, false, 'acct-b')).fineForecast).toBe(false);
+			expect(fetches.at(-1)).not.toContain('forecast_grid');
+			vi.resetModules();
+			envState.fineForecast = '1';
+			({ getPointFine } = await import('./vigie'));
+			// Chamonix, Ajaccio: France and Corsica, asked at 0.01°.
+			const alps = await getPointFine(45.924, 6.869, false, 'acct-b');
+			expect(alps).toMatchObject({ fine: true, fineForecast: true });
+			expect(new URL(fetches.at(-1)!).searchParams.get('forecast_grid')).toBe('0.01');
+			expect((await getPointFine(41.927, 8.737, false, 'acct-b')).fineForecast).toBe(true);
+			// Geneva, Monaco, Jersey, Guadeloupe: in the API's margin or France's box, not in the site's France.
+			const asked = fetches.length;
+			for (const [lat, lon] of [
+				[46.204, 6.143],
+				[43.731, 7.419],
+				[49.214, -2.131],
+				[16.241, -61.533]
+			]) {
+				expect([lat, (await getPointFine(lat, lon, false, 'acct-b')).fineForecast]).toEqual([lat, false]);
+			}
+			expect(fetches.slice(asked).filter((f) => f.includes('forecast_grid'))).toEqual([]);
+			// A 422: asked again without it, and said so.
+			envState.refuseFineForecast = true;
+			const refused = await getPointFine(48.857, 2.352, false, 'acct-b');
+			expect(refused).toMatchObject({ fine: true, fineForecast: false });
+			const last = fetches.slice(-2).map((f) => new URL(f).searchParams.get('forecast_grid'));
+			expect(last).toEqual(['0.01', null]);
+		} finally {
+			envState.mePointLookupsPerDay = before;
+			envState.fineForecast = undefined;
+			envState.refuseFineForecast = false;
 		}
 	});
 });

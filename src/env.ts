@@ -24,6 +24,7 @@ export const variables = defineEnvVars({
 	VIGIE_API_URL: { schema: (input) => input },
 	VIGIE_POINT_LOOKUPS_PER_DAY: { schema: (input) => input },
 	VIGIE_ME_POINT_LOOKUPS_PER_DAY: { schema: (input) => input },
+	VIGIE_POINT_FINE_FORECAST: { schema: (input) => input },
 	VIGIE_TV_POINT_LOOKUPS_PER_DAY: { schema: (input) => input },
 	VIGIE_AURORA_LOOKUPS_PER_DAY: { schema: (input) => input },
 	VIGIE_TOWN_LOOKUPS_PER_DAY: { schema: (input) => input },
