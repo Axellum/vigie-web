@@ -63,7 +63,8 @@ test('a kept place whose forecast the API gave at its node too says so, not the 
 	await at(page);
 	await keep(page);
 	// The site's server says it with `x-vigie-fine-forecast: 1` once the setting is on and the API said it read the 0.01° node.
-	await page.route('**/data/point.json?*fine=1*', async (route) => {
+	// On the context, so that a request of the service worker (the second page) is answered so too.
+	await page.context().route('**/data/point.json?*fine=1*', async (route) => {
 		const response = await route.fetch();
 		await route.fulfill({ response, headers: { ...response.headers(), 'x-vigie-fine-forecast': '1' } });
 	});
