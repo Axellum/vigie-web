@@ -101,6 +101,8 @@ test('the list of the ski areas by massif, the nearest to the place in the addre
 	await expect(page.getByRole('region', { name: 'Haute-Tarentaise' })).toContainText('Tignes - Val d');
 	// The areas outside the model's massifs are not listed (Zermatt, in the recordings).
 	await expect(page.getByText('Zermatt')).toHaveCount(0);
-	await page.getByTestId('site-dock').locator('[data-view="mountain"]').click();
-	await expect(page).toHaveURL(/\/mountain(\?|$)/);
+	// The dock's view is this one, and it keeps the place of the address, as the views that read one do.
+	const view = page.getByTestId('site-dock').locator('[data-view="mountain"]');
+	await expect(view).toHaveAttribute('aria-current', 'page');
+	await expect(view).toHaveAttribute('href', '/mountain#45.924,6.869,50');
 });
