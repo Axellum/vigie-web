@@ -2,27 +2,34 @@
 
 Runs the real bash scripts (tirer-sauvegarde-vigie and copier-comptes-drive)
 against a real local HTTP server acting as Gatus and stubbed CLI binaries at
-the front of PATH. Verifies:
-  1. Failure reporting (success=false + reason) to Gatus on any off-site or
-     validation error.
+the front of PATH. The rclone stub keeps a real directory as "Drive", and the
+date stub freezes "now" (a Wednesday mid-month unless a test says otherwise),
+so no test depends on the day it runs. Verifies:
+  1. Failure reporting (success=false + reason) to Gatus on any off-site,
+     validation or setup error, including a missing OCI uploader, a failing
+     mktemp or stat.
   2. Local copy retention in tirer-sauvegarde-vigie when off-site upload fails.
   3. UpdateHostKeys=no passed to ssh in tirer-sauvegarde-vigie.
-  4. Retention purges: the 30-day Drive purge of tirer-sauvegarde-vigie and the
-     5-day purge of copier-comptes-drive run ONLY AFTER the upload (and the Drive
-     MD5 check) succeeds; the 7-day privacy ceiling of copier-comptes-drive runs
-     first, whatever happens next.
-  5. A Gatus outage never fails a backup.
+  4. Retention purges: the 30-day Drive purge of tirer-sauvegarde-vigie runs
+     only after a successful copy and only when VIGIE_DRIVE_PURGE says so (an
+     empty value is an error, not "on"); copier-comptes-drive counts the age of
+     a copy from the dump date in its name, deletes copies 143 h old first,
+     whatever happens next, and copies 120 h old only after an upload whose MD5
+     was read back and matched (a failing md5sum never allows it).
+  5. A copy of the same dump already on Drive is replaced only after the new
+     one is verified.
+  6. A Gatus outage never fails a backup.
 """
 
 from __future__ import annotations
 
+import calendar
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
 import shutil
 import stat
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -33,6 +40,11 @@ import urllib.parse
 ORACLE_DIR = Path(__file__).resolve().parent.parent
 TIRER_SCRIPT = ORACLE_DIR / "bin" / "tirer-sauvegarde-vigie"
 COPIER_SCRIPT = ORACLE_DIR / "bin" / "copier-comptes-drive"
+
+# Wednesday 16 December 2026, 06:45 UTC: neither a Sunday nor the first of a month.
+WEDNESDAY = calendar.timegm((2026, 12, 16, 6, 45, 0))
+SUNDAY = calendar.timegm((2026, 12, 20, 6, 45, 0))
+FIRST_OF_MONTH = calendar.timegm((2027, 1, 1, 6, 45, 0))
 
 
 def find_bash() -> str:
@@ -102,6 +114,20 @@ def create_stubs(stub_dir: Path, log_file: Path, state_dir: Path) -> None:
     log_bash = to_bash_path(log_file)
     state_bash = to_bash_path(state_dir)
 
+    # "now" is MOCK_NOW (seconds since the epoch); a date given with -d is left alone.
+    write_stub(
+        stub_dir,
+        "date",
+        """
+if [ -n "${MOCK_NOW:-}" ]; then
+  for a in "$@"; do
+    case "$a" in -d | -d* | --date | --date=*) exec /usr/bin/date "$@" ;; esac
+  done
+  exec /usr/bin/date -d "@${MOCK_NOW}" "$@"
+fi
+exec /usr/bin/date "$@"
+""",
+    )
     write_stub(
         stub_dir,
         "ssh",
@@ -152,12 +178,37 @@ if [ "${{MOCK_OCI_FAIL:-0}}" = "1" ]; then
 fi
 """,
     )
+    # "Drive" is the directory {state}/remote: gdrive:<path> is {state}/remote/<path>; any other remote is unknown.
     write_stub(
         stub_dir,
         "rclone",
         f"""
 printf 'rclone %s\\n' "$*" >> "{log_bash}"
+root="{state_bash}/remote"
 cmd="${{1:-}}"
+shift || true
+pos=()
+include=""
+min_age=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --include) include="$2"; shift 2 ;;
+    --min-age) min_age="$2"; shift 2 ;;
+    --tpslimit) shift 2 ;;
+    -*) shift ;;
+    *) pos+=("$1"); shift ;;
+  esac
+done
+rp() {{
+  case "$1" in
+    gdrive:*) printf '%s/%s' "$root" "${{1#gdrive:}}" ;;
+    *) echo "didn't find section in config file" >&2; return 1 ;;
+  esac
+}}
+matches() {{
+  [ -z "$include" ] && return 0
+  [[ "$1" == $include ]]
+}}
 case "$cmd" in
   listremotes)
     if [ "${{MOCK_RCLONE_NO_REMOTE:-0}}" = "1" ]; then
@@ -170,39 +221,68 @@ case "$cmd" in
     done
     ;;
   mkdir)
-    [ "${{MOCK_RCLONE_MKDIR_FAIL:-0}}" != "1" ]
+    [ "${{MOCK_RCLONE_MKDIR_FAIL:-0}}" != "1" ] || exit 1
+    d=$(rp "${{pos[0]}}")
+    mkdir -p "$d"
     ;;
   copy)
-    [ "${{MOCK_RCLONE_COPY_FAIL:-0}}" != "1" ]
+    [ "${{MOCK_RCLONE_COPY_FAIL:-0}}" != "1" ] || exit 1
+    d=$(rp "${{pos[1]}}")
+    mkdir -p "$d"
+    cp "${{pos[0]}}" "$d/"
     ;;
   copyto)
-    [ "${{MOCK_RCLONE_COPYTO_FAIL:-0}}" != "1" ]
-    src="${{2:-}}"
-    md5sum "$src" | cut -d' ' -f1 > "{state_bash}/uploaded.md5"
+    [ "${{MOCK_RCLONE_COPYTO_FAIL:-0}}" != "1" ] || exit 1
+    d=$(rp "${{pos[1]}}")
+    mkdir -p "$(dirname "$d")"
+    cp "${{pos[0]}}" "$d"
     ;;
   md5sum)
-    if [ -f "{state_bash}/uploaded.md5" ]; then
+    d=$(rp "${{pos[0]}}")
+    for f in "$d"/*; do
+      [ -f "$f" ] || continue
+      b=$(basename "$f")
+      matches "$b" || continue
       if [ "${{MOCK_RCLONE_MD5_MISMATCH:-0}}" = "1" ]; then
-        echo "00000000000000000000000000000000  uploaded"
+        echo "00000000000000000000000000000000  $b"
       else
-        printf '%s  uploaded\\n' "$(cat "{state_bash}/uploaded.md5")"
+        printf '%s  %s\\n' "$(md5sum < "$f" | cut -d' ' -f1)" "$b"
       fi
-    fi
-    ;;
-  delete)
-    [ "${{MOCK_RCLONE_DELETE_FAIL:-0}}" != "1" ]
-    # Fail only the purge of one age (e.g. 7d) when asked.
-    if [ -n "${{MOCK_RCLONE_DELETE_FAIL_AGE:-}}" ]; then
-      case " $* " in
-        *" --min-age ${{MOCK_RCLONE_DELETE_FAIL_AGE}} "*) exit 1 ;;
-      esac
-    fi
-    ;;
-  deletefile)
-    exit 0
+    done
+    exit "${{MOCK_RCLONE_MD5_EXIT:-0}}"
     ;;
   lsf)
-    echo "comptes-20261219T0233Z.dump.gpg"
+    [ "${{MOCK_RCLONE_LSF_FAIL:-0}}" != "1" ] || exit 1
+    if [ "${{MOCK_RCLONE_LSF_FAIL_ONCE:-0}}" = "1" ] && [ ! -f "{state_bash}/lsf-failed" ]; then
+      touch "{state_bash}/lsf-failed"
+      exit 1
+    fi
+    d=$(rp "${{pos[0]}}")
+    for f in "$d"/*; do
+      [ -f "$f" ] || continue
+      b=$(basename "$f")
+      if matches "$b"; then echo "$b"; fi
+    done
+    ;;
+  deletefile)
+    f=$(rp "${{pos[0]}}")
+    if [ -n "${{MOCK_RCLONE_DELETEFILE_FAIL:-}}" ] && [[ "$(basename "$f")" == ${{MOCK_RCLONE_DELETEFILE_FAIL}} ]]; then
+      exit 1
+    fi
+    rm -f "$f"
+    ;;
+  moveto)
+    [ "${{MOCK_RCLONE_MOVETO_FAIL:-0}}" != "1" ] || exit 1
+    a=$(rp "${{pos[0]}}")
+    b=$(rp "${{pos[1]}}")
+    mv "$a" "$b"
+    ;;
+  delete)
+    # Only logged: the age of a file on Drive is not simulated.
+    [ "${{MOCK_RCLONE_DELETE_FAIL:-0}}" != "1" ] || exit 1
+    if [ -n "${{MOCK_RCLONE_DELETE_FAIL_AGE:-}}" ] && [ "$min_age" = "${{MOCK_RCLONE_DELETE_FAIL_AGE}}" ]; then
+      exit 1
+    fi
     ;;
 esac
 """,
@@ -256,10 +336,15 @@ done
         write_stub(stub_dir, "flock", "exit 0\n")
 
 
-def make_valid_dump(path: Path, *, age_hours: int = 1) -> None:
+def stamp(now: int, hours_ago: float) -> str:
+    """Name stamp of a dump started `hours_ago` hours before `now` (UTC, as deploy/vps/backup.sh writes it)."""
+    return time.strftime("%Y%m%dT%H%MZ", time.gmtime(now - hours_ago * 3600))
+
+
+def make_valid_dump(path: Path, *, now: int, age_hours: float = 1) -> None:
     payload = b"PGDMP" + b"\x00" * 12000
     path.write_bytes(payload)
-    ts = time.time() - age_hours * 3600
+    ts = now - age_hours * 3600
     os.utime(path, (ts, ts))
 
 
@@ -275,6 +360,7 @@ class BackupScriptsTests(unittest.TestCase):
         self.src_dir = self.root / "pg_backups"
         self.tmp_work = self.root / "work_tmp"
         self.gnupg_dir = self.root / "gnupg"
+        self.comptes_dir = self.state_dir / "remote" / "Vigie-Archives" / "comptes"
         for d in (
             self.stub_dir,
             self.state_dir,
@@ -286,6 +372,7 @@ class BackupScriptsTests(unittest.TestCase):
             d.mkdir(parents=True, exist_ok=True)
         create_stubs(self.stub_dir, self.log_file, self.state_dir)
         self.gatus = GatusRecorder()
+        self.now = WEDNESDAY
 
     def tearDown(self) -> None:
         self.gatus.close()
@@ -298,6 +385,8 @@ class BackupScriptsTests(unittest.TestCase):
         stub_posix = to_bash_path(self.stub_dir)
         env["GATUS_URL"] = gatus_url or self.gatus.base_url
         env["ORACLE_GATUS_PUSH_TOKEN"] = "test-token"
+        env["MOCK_NOW"] = str(self.now)
+        env["TZ"] = "UTC"
         env.update(extra_env)
         script_posix = to_bash_path(script)
         # Prepend stub_dir inside bash so PATH resolution works identically on Windows/Linux.
@@ -333,10 +422,11 @@ class BackupScriptsTests(unittest.TestCase):
             "COMPTES_LOCK_FILE": to_bash_path(self.root / "copier.lock"),
             "COMPTES_PG_RESTORE_BIN": to_bash_path(self.stub_dir / "pg_restore"),
             "COMPTES_DRIVE_REMOTE": "gdrive:Vigie-Archives/comptes",
-            "COMPTES_RETENTION": "5d",
         }
         env.update(overrides)
         return env
+
+    # ---- tirer-sauvegarde-vigie ----
 
     def test_tirer_success_pushes_true_and_purges_after_copy(self) -> None:
         res = self._run_script(TIRER_SCRIPT, self._tirer_env())
@@ -377,6 +467,21 @@ class BackupScriptsTests(unittest.TestCase):
         self.assertEqual(self.gatus.calls[0]["query"]["success"], "false")
         self.assertIn("echec-oci-latest", str(self.gatus.calls[0]["query"]["error"]))
 
+    def test_tirer_missing_oci_uploader_pushes_false(self) -> None:
+        res = self._run_script(TIRER_SCRIPT, self._tirer_env(OCI_UPLOAD_BIN="/nonexistent/pousser-archive-oci"))
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(len(list(self.backup_dir.glob("vigie-api-*.db.zst"))), 1)
+        self.assertTrue(any(c.startswith("rclone copy ") for c in self._calls()))
+        self.assertEqual(self.gatus.calls[-1]["query"]["success"], "false")
+        self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-oci-absent")
+
+    def test_tirer_tmp_dir_failure_pushes_false(self) -> None:
+        res = self._run_script(TIRER_SCRIPT, self._tirer_env(VIGIE_TMP_DIR=to_bash_path(self.root / "missing")))
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(len(self.gatus.calls), 1, res.stderr)
+        self.assertEqual(self.gatus.calls[0]["query"]["success"], "false")
+        self.assertTrue(self.gatus.calls[0]["query"]["error"].startswith("echec-"))
+
     def test_tirer_purge_dry_run_only_logs(self) -> None:
         res = self._run_script(TIRER_SCRIPT, self._tirer_env(VIGIE_DRIVE_PURGE="dry-run"))
         self.assertEqual(res.returncode, 0, msg=res.stderr)
@@ -406,6 +511,13 @@ class BackupScriptsTests(unittest.TestCase):
         self.assertFalse(any(c.startswith("rclone delete ") for c in self._calls()))
         self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-purge-reglage")
 
+    def test_tirer_empty_purge_setting_never_deletes(self) -> None:
+        res = self._run_script(TIRER_SCRIPT, self._tirer_env(VIGIE_DRIVE_PURGE=""))
+        self.assertNotEqual(res.returncode, 0)
+        self.assertFalse(any(c.startswith("rclone delete ") for c in self._calls()))
+        self.assertEqual(self.gatus.calls[-1]["query"]["success"], "false")
+        self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-purge-reglage")
+
     def test_tirer_purge_failure_pushes_false(self) -> None:
         res = self._run_script(TIRER_SCRIPT, self._tirer_env(MOCK_RCLONE_DELETE_FAIL="1"))
         self.assertNotEqual(res.returncode, 0)
@@ -425,99 +537,187 @@ class BackupScriptsTests(unittest.TestCase):
         self.assertEqual(len(list(self.backup_dir.glob("vigie-api-*.db.zst"))), 1)
         self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-oci-latest,echec-drive")
 
+    def test_tirer_weekly_oci_copy_on_sundays_and_the_first(self) -> None:
+        def oci_keys(now: int) -> list[str]:
+            self.now = now
+            if self.log_file.exists():
+                self.log_file.unlink()
+            res = self._run_script(TIRER_SCRIPT, self._tirer_env())
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            return [c.split()[-1] for c in self._calls() if c.startswith("oci ")]
+
+        self.assertEqual(oci_keys(WEDNESDAY), ["vigie-db/vigie-api-latest.db.zst"])
+        self.assertEqual(
+            oci_keys(SUNDAY), ["vigie-db/vigie-api-latest.db.zst", "vigie-db/vigie-api-20261220T0645.db.zst"]
+        )
+        self.assertEqual(
+            oci_keys(FIRST_OF_MONTH), ["vigie-db/vigie-api-latest.db.zst", "vigie-db/vigie-api-20270101T0645.db.zst"]
+        )
+
+        self.now = SUNDAY
+        res = self._run_script(TIRER_SCRIPT, self._tirer_env(MOCK_OCI_FAIL="1", MOCK_RCLONE_COPY_FAIL="1"))
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-oci-latest,echec-oci-hebdo,echec-drive")
+
     def test_gatus_outage_never_fails_a_backup(self) -> None:
         closed_port = "http://127.0.0.1:1"
         res = self._run_script(TIRER_SCRIPT, self._tirer_env(), gatus_url=closed_port)
         self.assertEqual(res.returncode, 0, msg=res.stderr)
         self.assertEqual(len(list(self.backup_dir.glob("vigie-api-*.db.zst"))), 1)
 
-        make_valid_dump(self.src_dir / "vigie-20261219T0233Z.dump", age_hours=1)
+        make_valid_dump(self.src_dir / f"vigie-{stamp(self.now, 3)}.dump", now=self.now, age_hours=3)
         res = self._run_script(COPIER_SCRIPT, self._copier_env(), gatus_url=closed_port)
         self.assertEqual(res.returncode, 0, msg=res.stderr)
 
-    def _deletes(self, age: str) -> list[int]:
-        return [
-            i for i, c in enumerate(self._calls()) if c.startswith("rclone delete ") and f"--min-age {age}" in c
-        ]
+    # ---- copier-comptes-drive ----
 
-    def test_copier_success_7d_ceiling_first_then_5d_after_upload_and_md5(self) -> None:
-        make_valid_dump(self.src_dir / "vigie-20261219T0233Z.dump", age_hours=1)
+    def _seed_drive(self, *hours_ago: float) -> dict[float, str]:
+        """Copies already on Drive, by the age of their dump (hours before now)."""
+        self.comptes_dir.mkdir(parents=True, exist_ok=True)
+        names = {}
+        for h in hours_ago:
+            name = f"comptes-{stamp(self.now, h)}.dump.gpg"
+            (self.comptes_dir / name).write_bytes(f"OLD-{h}".encode())
+            names[h] = name
+        return names
+
+    def _on_drive(self) -> set[str]:
+        if not self.comptes_dir.is_dir():
+            return set()
+        return {p.name for p in self.comptes_dir.iterdir()}
+
+    def _index(self, prefix: str, contains: str = "") -> list[int]:
+        return [i for i, c in enumerate(self._calls()) if c.startswith(prefix) and contains in c]
+
+    def _todays_dump(self, age_hours: float = 3) -> str:
+        name = stamp(self.now, age_hours)
+        make_valid_dump(self.src_dir / f"vigie-{name}.dump", now=self.now, age_hours=age_hours)
+        return f"comptes-{name}.dump.gpg"
+
+    def test_copier_success_ceiling_first_then_120h_after_verified_upload(self) -> None:
+        seeded = self._seed_drive(150, 130, 10)
+        new = self._todays_dump()
         res = self._run_script(COPIER_SCRIPT, self._copier_env())
         self.assertEqual(res.returncode, 0, msg=res.stderr)
+        self.assertEqual(self._on_drive(), {seeded[10], new})
+        self.assertEqual((self.comptes_dir / new).read_bytes(), b"ENCRYPTED_PGDMP_PAYLOAD")
 
-        calls = self._calls()
-        copyto_idx = next(i for i, c in enumerate(calls) if c.startswith("rclone copyto "))
-        md5_indices = [i for i, c in enumerate(calls) if c.startswith("rclone md5sum ")]
-        ceiling, after = self._deletes("7d"), self._deletes("5d")
-        self.assertEqual(len(ceiling), 1, calls)
-        self.assertEqual(len(after), 1, calls)
-        self.assertLess(ceiling[0], copyto_idx)
-        self.assertLess(copyto_idx, md5_indices[-1])
-        self.assertLess(md5_indices[-1], after[0])
+        copyto = self._index("rclone copyto ")
+        md5 = self._index("rclone md5sum ")
+        ceiling = self._index("rclone deletefile ", seeded[150])
+        after = self._index("rclone deletefile ", seeded[130])
+        self.assertEqual((len(copyto), len(ceiling), len(after)), (1, 1, 1), self._calls())
+        self.assertLess(ceiling[0], copyto[0])
+        self.assertLess(copyto[0], md5[-1])
+        self.assertLess(md5[-1], after[0])
         for i in ceiling + after:
-            self.assertIn("gdrive:Vigie-Archives/comptes ", calls[i])
-            self.assertIn("--include comptes-*.dump.gpg", calls[i])
-            self.assertIn("--drive-use-trash=false", calls[i])
+            self.assertIn("--drive-use-trash=false", self._calls()[i])
 
         self.assertEqual(len(self.gatus.calls), 1)
         self.assertEqual(self.gatus.calls[0]["path"], "/api/v1/endpoints/sauvegardes_comptes-vigie/external")
         self.assertEqual(self.gatus.calls[0]["query"]["success"], "true")
 
-    def test_copier_stale_dump_keeps_7d_ceiling_skips_5d_and_pushes_false(self) -> None:
-        make_valid_dump(self.src_dir / "vigie-20261217T0233Z.dump", age_hours=40)
+    def test_copier_ceiling_counts_from_the_dump_date_whatever_happens_next(self) -> None:
+        # The files are new on Drive (just written), but their dumps are 150, 130 and 10 hours old.
+        seeded = self._seed_drive(150, 130, 10)
+        self._todays_dump()
+        res = self._run_script(COPIER_SCRIPT, self._copier_env(MOCK_GPG_NO_KEY="1"))
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self._on_drive(), {seeded[130], seeded[10]})
+        self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-gpg-cle")
+
+    def test_copier_stale_dump_keeps_ceiling_skips_120h_and_pushes_false(self) -> None:
+        seeded = self._seed_drive(150, 130)
+        make_valid_dump(self.src_dir / f"vigie-{stamp(self.now, 40)}.dump", now=self.now, age_hours=40)
         res = self._run_script(COPIER_SCRIPT, self._copier_env())
         self.assertNotEqual(res.returncode, 0)
-        self.assertEqual(len(self._deletes("7d")), 1)
-        self.assertEqual(self._deletes("5d"), [])
+        self.assertEqual(self._on_drive(), {seeded[130]})
         self.assertEqual(len(self.gatus.calls), 1)
         self.assertEqual(self.gatus.calls[0]["query"]["success"], "false")
         self.assertEqual(self.gatus.calls[0]["query"]["error"], "echec-dump-ancien")
 
-    def test_copier_missing_key_keeps_7d_ceiling(self) -> None:
-        make_valid_dump(self.src_dir / "vigie-20261219T0233Z.dump", age_hours=1)
-        res = self._run_script(COPIER_SCRIPT, self._copier_env(MOCK_GPG_NO_KEY="1"))
+    def test_copier_rejects_a_dump_without_a_date_in_its_name(self) -> None:
+        make_valid_dump(self.src_dir / "vigie-manual.dump", now=self.now, age_hours=1)
+        res = self._run_script(COPIER_SCRIPT, self._copier_env())
         self.assertNotEqual(res.returncode, 0)
-        self.assertEqual(len(self._deletes("7d")), 1)
-        self.assertEqual(self._deletes("5d"), [])
-        self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-gpg-cle")
+        self.assertFalse(any(c.startswith("rclone copyto ") for c in self._calls()))
+        self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-dump-nom")
 
-    def test_copier_upload_failure_keeps_7d_ceiling_skips_5d(self) -> None:
-        make_valid_dump(self.src_dir / "vigie-20261219T0233Z.dump", age_hours=1)
+    def test_copier_upload_failure_keeps_ceiling_skips_120h(self) -> None:
+        seeded = self._seed_drive(150, 130)
+        self._todays_dump()
         res = self._run_script(COPIER_SCRIPT, self._copier_env(MOCK_RCLONE_COPYTO_FAIL="1"))
         self.assertNotEqual(res.returncode, 0)
-        self.assertEqual(len(self._deletes("7d")), 1)
-        self.assertEqual(self._deletes("5d"), [])
+        self.assertEqual(self._on_drive(), {seeded[130]})
         self.assertEqual(len(self.gatus.calls), 1)
         self.assertEqual(self.gatus.calls[0]["query"]["success"], "false")
         self.assertEqual(self.gatus.calls[0]["query"]["error"], "echec-drive-envoi")
 
-    def test_copier_md5_mismatch_skips_5d(self) -> None:
-        make_valid_dump(self.src_dir / "vigie-20261219T0233Z.dump", age_hours=1)
+    def test_copier_md5_mismatch_skips_120h(self) -> None:
+        seeded = self._seed_drive(130)
+        self._todays_dump()
         res = self._run_script(COPIER_SCRIPT, self._copier_env(MOCK_RCLONE_MD5_MISMATCH="1"))
         self.assertNotEqual(res.returncode, 0)
-        self.assertEqual(len(self._deletes("7d")), 1)
-        self.assertEqual(self._deletes("5d"), [])
+        self.assertIn(seeded[130], self._on_drive())
         self.assertEqual(len(self.gatus.calls), 1)
         self.assertEqual(self.gatus.calls[0]["query"]["success"], "false")
         self.assertEqual(self.gatus.calls[0]["query"]["error"], "echec-drive-md5")
 
-    def test_copier_failed_7d_ceiling_still_uploads_and_5d_covers_it(self) -> None:
-        make_valid_dump(self.src_dir / "vigie-20261219T0233Z.dump", age_hours=1)
-        res = self._run_script(COPIER_SCRIPT, self._copier_env(MOCK_RCLONE_DELETE_FAIL_AGE="7d"))
+    def test_copier_failing_md5sum_never_allows_the_purge(self) -> None:
+        # rclone md5sum prints the right sum, then fails: the purge must not trust it.
+        seeded = self._seed_drive(130)
+        self._todays_dump()
+        res = self._run_script(COPIER_SCRIPT, self._copier_env(MOCK_RCLONE_MD5_EXIT="9"))
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(seeded[130], self._on_drive())
+        self.assertEqual(self.gatus.calls[-1]["query"]["success"], "false")
+        self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-drive-md5")
+
+    def test_copier_replacement_keeps_the_older_copy_until_the_new_one_is_verified(self) -> None:
+        new = self._todays_dump()
+        self.comptes_dir.mkdir(parents=True, exist_ok=True)
+        (self.comptes_dir / new).write_bytes(b"EARLIER_COPY")
+
+        for failure in ({"MOCK_RCLONE_COPYTO_FAIL": "1"}, {"MOCK_RCLONE_MD5_MISMATCH": "1"}):
+            res = self._run_script(COPIER_SCRIPT, self._copier_env(**failure))
+            self.assertNotEqual(res.returncode, 0, failure)
+            self.assertEqual(self._on_drive(), {new}, failure)
+            self.assertEqual((self.comptes_dir / new).read_bytes(), b"EARLIER_COPY", failure)
+
+        res = self._run_script(COPIER_SCRIPT, self._copier_env())
         self.assertEqual(res.returncode, 0, msg=res.stderr)
-        self.assertTrue(any(c.startswith("rclone copyto ") for c in self._calls()))
-        self.assertEqual(len(self._deletes("5d")), 1)
-        self.assertIn("7d purge failed", res.stdout)
+        self.assertEqual(self._on_drive(), {new})
+        self.assertEqual((self.comptes_dir / new).read_bytes(), b"ENCRYPTED_PGDMP_PAYLOAD")
         self.assertEqual(self.gatus.calls[-1]["query"]["success"], "true")
 
-    def test_copier_failed_5d_purge_pushes_false(self) -> None:
-        make_valid_dump(self.src_dir / "vigie-20261219T0233Z.dump", age_hours=1)
-        res = self._run_script(COPIER_SCRIPT, self._copier_env(MOCK_RCLONE_DELETE_FAIL_AGE="5d"))
+    def test_copier_failed_ceiling_still_uploads_and_120h_purge_covers_it(self) -> None:
+        seeded = self._seed_drive(150, 10)
+        new = self._todays_dump()
+        res = self._run_script(COPIER_SCRIPT, self._copier_env(MOCK_RCLONE_LSF_FAIL_ONCE="1"))
+        self.assertEqual(res.returncode, 0, msg=res.stderr)
+        self.assertEqual(self._on_drive(), {seeded[10], new})
+        self.assertIn("ceiling purge failed", res.stdout)
+        self.assertEqual(self.gatus.calls[-1]["query"]["success"], "true")
+
+    def test_copier_failed_120h_purge_pushes_false(self) -> None:
+        seeded = self._seed_drive(130)
+        self._todays_dump()
+        res = self._run_script(COPIER_SCRIPT, self._copier_env(MOCK_RCLONE_DELETEFILE_FAIL=seeded[130]))
         self.assertNotEqual(res.returncode, 0)
+        self.assertIn(seeded[130], self._on_drive())
         self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-drive-purge")
 
+    def test_copier_stat_failure_pushes_false(self) -> None:
+        write_stub(self.stub_dir, "stat", "exit 1\n")
+        self._todays_dump()
+        res = self._run_script(COPIER_SCRIPT, self._copier_env())
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(len(self.gatus.calls), 1, res.stderr)
+        self.assertEqual(self.gatus.calls[0]["query"]["success"], "false")
+        self.assertEqual(self.gatus.calls[0]["query"]["error"], "echec-dump-stat")
+
     def test_copier_pg_restore_and_gpg_failures_push_false(self) -> None:
-        make_valid_dump(self.src_dir / "vigie-20261219T0233Z.dump", age_hours=1)
+        self._todays_dump()
         res_pg = self._run_script(COPIER_SCRIPT, self._copier_env(MOCK_PG_RESTORE_FAIL="1"))
         self.assertNotEqual(res_pg.returncode, 0)
         self.assertEqual(self.gatus.calls[-1]["query"]["success"], "false")
@@ -527,6 +727,7 @@ class BackupScriptsTests(unittest.TestCase):
         self.assertNotEqual(res_gpg.returncode, 0)
         self.assertEqual(self.gatus.calls[-1]["query"]["success"], "false")
         self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-gpg-chiffrement")
+
 
 if __name__ == "__main__":
     unittest.main()

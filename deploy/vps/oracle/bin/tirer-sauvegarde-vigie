@@ -16,28 +16,35 @@ ssh_target="${VIGIE_SSH_TARGET:-vigie@localhost}"
 drive_remote="${VIGIE_DRIVE_REMOTE:-gdrive:Vigie-Archives/vigie-db}"
 drive_retention="${VIGIE_DRIVE_RETENTION:-30d}"
 # on: delete for real; dry-run: only log what would be deleted (first run after a change, see README);
-# off: no purge.
-drive_purge="${VIGIE_DRIVE_PURGE:-on}"
+# off: no purge. The default applies only when the variable is absent: an empty value is an error, never "on".
+drive_purge="${VIGIE_DRIVE_PURGE-on}"
 
-mkdir -p "$dossier"
-fichier="$dossier/vigie-api-$(date +%Y%m%dT%H%M).db.zst"
-verif=$(mktemp -d -p "$verif_parent" verif-vigie.XXXXXX)
 debut=$(date +%s)
 gatus_pushed=0
+fichier=""
+verif=""
 
 pousser() { # $1 = true|false, $2 = URL-safe error slug without spaces
 	gatus_pushed=1
 	curl -fsS -o /dev/null -m 10 -X POST -H "Authorization: Bearer ${ORACLE_GATUS_PUSH_TOKEN:-}" \
 		"${gatus_url}/api/v1/endpoints/sauvegardes_vigie-api/external?success=$1&error=${2:-}&duration=$(($(date +%s) - debut))s" || true
 }
-nettoyer() { rm -rf "$verif" "$fichier.part"; }
+nettoyer() {
+	[ -z "$verif" ] || rm -rf "$verif"
+	[ -z "$fichier" ] || rm -f "$fichier.part"
+}
 on_err() {
 	if [ "$gatus_pushed" -eq 0 ]; then
 		pousser false "echec-ligne-$1"
 	fi
 }
+# The traps come before anything that can fail (mkdir, mktemp), so every failure reaches Gatus.
 trap 'on_err $LINENO' ERR
 trap nettoyer EXIT
+
+mkdir -p "$dossier"
+fichier="$dossier/vigie-api-$(date +%Y%m%dT%H%M).db.zst"
+verif=$(mktemp -d -p "$verif_parent" verif-vigie.XXXXXX)
 
 # UpdateHostKeys=no avoids updating the read-only known_hosts file under ProtectSystem=strict.
 ssh -T -o BatchMode=yes -o ConnectTimeout=30 -o UpdateHostKeys=no "$ssh_target" >"$fichier.part"
@@ -63,6 +70,9 @@ if [ -x "$oci_uploader" ]; then
 			offsite_errors+=("echec-oci-hebdo")
 		fi
 	fi
+else
+	echo "Error: OCI uploader $oci_uploader is missing or not executable" >&2
+	offsite_errors+=("echec-oci-absent")
 fi
 
 # Off-site upload to Google Drive (rclone), then purge backups older than 30 days only if copy succeeded.
