@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -138,8 +139,17 @@ internal fun WarningBanner(
       Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
       Spacer(Modifier.width(8.dp))
       Text(Vigil.levelTitle(view.level), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
-      Spacer(Modifier.width(8.dp).weight(1f))
-      Text(until, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Spacer(Modifier.width(8.dp))
+      // The end of the warning goes on a second line rather than losing its hour (« until tomorrow 16:00 » on a 360 dp phone).
+      Text(
+        until,
+        color = VigieColors.Text2,
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.End,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f),
+      )
     }
     Row(Modifier.padding(start = 28.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(
