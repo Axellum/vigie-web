@@ -291,7 +291,15 @@
 	{/if}
 {/snippet}
 {#snippet weatherDetails()}
-	{#if s.cell}
+	{#if s.fine && s.weatherNode}
+		<!-- A kept place: the node of about 1 km that was sent, and what is read there or still at the 5 km cell. -->
+		<p class="muted small">
+			{tr('near.weatherFine', {
+				lat: coord(s.weatherNode.lat, 'N', 'S'),
+				lon: coord(s.weatherNode.lon, 'E', lang === 'fr' ? 'O' : 'W')
+			})}
+		</p>
+	{:else if s.cell}
 		<!-- The position that was sent for the weather: the grid point, not the place. -->
 		<p class="muted small">
 			{tr('near.weatherCell', {
@@ -306,6 +314,7 @@
 			weather={s.w}
 			measured={s.nearestMeasured}
 			now={s.now}
+			fine={s.fine}
 			parts={['now', 'rain', 'ensemble', 'charts', 'days', 'river']}
 		/>{/if}
 {/snippet}

@@ -663,7 +663,9 @@
 		served: data.served,
 		uncovered: data.uncovered,
 		// The home panel draws short lines: what the weather already summarises is not asked again in full.
-		compact: true
+		compact: true,
+		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
+		fine: herePlace != null && places.some((p) => sameSpot(p, herePlace!))
 	}));
 	// The bar of every forecast of the place: its code is asked with the place's weather.
 	$effect(() => {

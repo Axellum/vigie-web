@@ -218,7 +218,9 @@
 		hazardsAttribution: data.hazardsAttribution,
 		hazardsDisclaimer: data.hazardsDisclaimer,
 		served: data.served,
-		uncovered: data.uncovered
+		uncovered: data.uncovered,
+		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
+		fine: place != null && knownAt(place) != null
 	}));
 	const { where } = $derived(placeFormat(lang));
 	const PlaceCard = $derived(lazyPlaceCard.current);

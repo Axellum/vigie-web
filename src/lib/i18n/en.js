@@ -553,6 +553,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'near.distance': '{km} km away',
 	'near.weather': 'Weather at this place',
 	'near.weatherCell': 'Grid point {lat}, {lon} (cell of about 5 km)',
+	'near.weatherFine':
+		'Rain of the hour at the point {lat}, {lon} (about 1 km, read again every 5 minutes); temperature, wind and days: cell of about 5 km for now.',
 	'near.weatherBudget':
 		"Weather by place is paused: the site's share of the day's shared quota is used up. It comes back on its own.",
 	'near.weatherFailed': 'The weather of this place could not be loaded.',
@@ -573,6 +575,9 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'w.rainSome30': 'Rain expected in the next half hour, up to {v} mm/h.',
 	'w.rainRadarExtended': "Météo-France's radar extended by Vigie: nothing is announced beyond 30 min.",
 	'w.rainStep': '+{m} min',
+	'w.rainFive': 'Rain in the next hour, in steps of 5 minutes',
+	'w.rainFiveUnit': "Rate in mm/h, in steps of 5 minutes (Météo-France's PIAF nowcast at the point).",
+	'w.rainQuarterOnly': 'Here the rain of the hour comes in steps of 15 minutes only.',
 	'w.st.title': 'Model forecast, next hours',
 	'w.st.from': 'from',
 	'w.st.note':
@@ -1533,6 +1538,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'start.rain': 'Rain in the hour',
 	'start.rainHalf': 'Rain in the half hour',
 	'start.rainNone': 'No minute-by-minute rain forecast for this place.',
+	'start.rainFine':
+		'At the point, about 1 km, in steps of 5 minutes, read again every 5 minutes. Temperature and wind: cell of about 5 km for now.',
 	'start.quarter': '{from}–{to} min',
 	'start.massif': 'Air, water and mountains',
 	'start.massifNone': 'Nothing served here for the air, the water or the mountains',

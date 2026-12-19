@@ -12,7 +12,14 @@
 	import Seo from '#lib/components/Seo.svelte';
 	import { avalancheLevelLabel, avalancheText, avalancheTone } from '#lib/avalanches.js';
 	import { droughtLevelLabel } from '#lib/drought.js';
-	import { FOLLOWED_EVENT, FOLLOWED_KEY, readFollowed, sameSpot, type FollowedPlace } from '#lib/followed.js';
+	import {
+		FOLLOWED_EVENT,
+		FOLLOWED_KEY,
+		readFollowed,
+		sameSpot,
+		type AccountPlace,
+		type FollowedPlace
+	} from '#lib/followed.js';
 	import { homeAlerts, homeDays, rainQuarters, rainShare } from '#lib/homeBoard.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { parsePlace, placeHash, type Place } from '#lib/near.js';
@@ -43,6 +50,8 @@
 	let radiusKm = $state(RADIUS_KM);
 	let placeName = $state<string | null>(null);
 	let followed = $state<FollowedPlace[]>([]);
+	/** The places of the account signed in (none without one): a place kept there is read as closely as a followed one. */
+	let account = $state<AccountPlace[]>([]);
 	/** False until the browser has read the address and the followed places: the page waits rather than flash its choice. */
 	let ready = $state(false);
 	let locate = $state<'idle' | 'busy' | 'denied' | 'unsupported'>('idle');
@@ -105,6 +114,13 @@
 
 	onMount(() => {
 		followed = readFollowed();
+		if (data.accounts)
+			fetch('/account/places.json')
+				.then((r) => (r.ok ? r.json() : null))
+				.then((body: { places?: AccountPlace[] } | null) => (account = body?.places ?? []))
+				.catch(() => {
+					// Without the account's places, its places are read as any other.
+				});
 		readHash();
 		ready = true;
 		window.addEventListener('hashchange', readHash);
@@ -155,7 +171,9 @@
 		hazardsDisclaimer: data.hazardsDisclaimer,
 		served: data.served,
 		uncovered: data.uncovered,
-		compact: true
+		compact: true,
+		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
+		fine: place != null && [...followed, ...account].some((p) => sameSpot(p, place!))
 	}));
 	$effect(() => {
 		// A place read again (another chip of the ribbon) starts from the hour it is read.
@@ -412,6 +430,12 @@
 							{/each}
 						</ol>
 					{/if}
+					{#if s.fine}
+						<!-- A kept place: read at about 1 km; said when only quarter hours exist there. -->
+						<p class="fine">
+							{tr(bars[0]?.minutes === 5 ? 'start.rainFine' : 'w.rainQuarterOnly')}
+						</p>
+					{/if}
 				{:else if w}
 					<p class="muted">{tr('start.rainNone')}</p>
 				{:else if s.weather?.status === 'loading'}
@@ -525,6 +549,12 @@
 </div>
 
 <style>
+	.fine {
+		margin: 6px 0 0;
+		font-size: 12px;
+		line-height: 1.35;
+		color: var(--muted);
+	}
 	/* The whole width of the screen, as the map: the grid holds one place on one screen. */
 	.page.start {
 		max-width: 1600px;

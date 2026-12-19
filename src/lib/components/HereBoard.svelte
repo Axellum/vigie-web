@@ -166,6 +166,10 @@
 						{/if}
 					{/each}
 				</svg>
+				{#if s.fine}
+					<!-- A kept place: read at about 1 km; said when only quarter hours exist there. -->
+					<p class="fine">{tr(bars[0]?.minutes === 5 ? 'start.rainFine' : 'w.rainQuarterOnly')}</p>
+				{/if}
 			</section>
 		{/if}
 
@@ -306,6 +310,12 @@
 {/if}
 
 <style>
+	.fine {
+		margin: 4px 0 0;
+		font-size: 12px;
+		line-height: 1.35;
+		color: var(--muted);
+	}
 	.board {
 		display: flex;
 		flex-direction: column;

@@ -78,7 +78,9 @@
 						hazards,
 						hazardsAttribution,
 						served,
-						uncovered
+						uncovered,
+						// Every place of the account is kept: read at about 1 km.
+						fine: true
 					};
 				})
 			])

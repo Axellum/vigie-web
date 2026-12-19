@@ -12,7 +12,7 @@ import {
 } from '$app/env/private';
 import { tileBox, type FireLevel } from '#lib/fires.js';
 import { hasBox } from '#lib/geo.js';
-import { snapToGrid, WEATHER_GRID_DEG } from '#lib/near.js';
+import { RAIN_GRID_DEG, snapToGrid, WEATHER_GRID_DEG } from '#lib/near.js';
 import {
 	cellKey,
 	joinCredits,
@@ -150,6 +150,10 @@ export const TTL_S = {
 	warnings: 120,
 	providers: 60,
 	point: 900,
+	// A place the visitor keeps, read at its node of the rain grid (0.01°): the API reads PIAF every 5 minutes and keeps it 300 s,
+	// so the site keeps it 4 minutes and the browser one more (`FINE_POINT_HEADERS`): the rain of the hour is never more than
+	// 5 minutes older on the site than in the API.
+	pointFine: 240,
 	forecast: 300,
 	served: 600,
 	fires: 600,
@@ -628,7 +632,8 @@ const cellQuery = { cell: String(WEATHER_GRID_DEG) };
 function pointQuery(
 	cell: { lat: number; lon: number },
 	marine: boolean,
-	ele: number | null = null
+	ele: number | null = null,
+	cellDeg = WEATHER_GRID_DEG
 ): URLSearchParams {
 	const query = new URLSearchParams({
 		lat: String(cell.lat),
@@ -639,11 +644,35 @@ function pointQuery(
 		// The page finds the hazards itself; the API wants at least one.
 		max_hazards: '1',
 		radius_km: '1',
-		...cellQuery
+		cell: String(cellDeg)
 	});
 	if (ele !== null) query.set('elevation', String(ele));
 	return query;
 }
+
+/**
+ * The weather of a place the visitor keeps (followed in this browser, or a place or the home of an account), at the node of the
+ * API's grid of the rain of the next hour (`RAIN_GRID_DEG`, 0.01°, about 1 km) rather than of the forecast's (0.05°): the rain of
+ * the hour is the point's own, in steps of 5 minutes where Météo-France's PIAF covers it. Only the node is sent, and the API is
+ * told its cell (ADR 0092 of vigie-api). The API still gives the rest of the forecast (temperature, wind, days) for its 0.05° cell.
+ * Kept `TTL_S.pointFine` per node, apart from the 0.05° answers; each reading counts against the same share as `getPoint`.
+ */
+export function getPointFine(
+	lat: number,
+	lon: number,
+	marine: boolean,
+	accountId?: string
+): Promise<Cached<PointWeather>> {
+	const node = snapToGrid({ lat, lon }, RAIN_GRID_DEG);
+	const key = `pointfine:${node.lat},${node.lon}:${marine ? 'marine' : 'land'}`;
+	return pointCache.get(key, TTL_S.pointFine * 1000, async () => {
+		takePointBudget(accountId, 'point_fine');
+		return pointFromApi(await getJson(`/v1/point?${pointQuery(node, marine, null, RAIN_GRID_DEG)}`, 30_000));
+	});
+}
+
+/** The headers of a kept place's weather: one minute in the browser, none in a shared cache (see `TTL_S.pointFine`). */
+export const FINE_POINT_HEADERS = { 'cache-control': 'public, max-age=60, s-maxage=60' } as const;
 
 /**
  * The whole answer of `/v1/point` (with the sea) at the grid point nearest to a position, as the API gives it: what the Home
