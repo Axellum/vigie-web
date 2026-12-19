@@ -12,7 +12,10 @@ function collectErrors(page: Page): string[] {
 	page.on('pageerror', (e) => errors.push(e.message));
 	page.on('console', (m) => {
 		// The warnings of a country that was not recorded: 502, expected when the map moves over it (e2e/site.spec.ts).
-		if (m.type() === 'error' && !m.location().url.includes('/data/warnings/')) errors.push(m.text());
+		// The address of a resource that failed is in the message's location, not its text: both, so that a 404 names its file.
+		const url = m.location().url;
+		if (m.type() === 'error' && !url.includes('/data/warnings/'))
+			errors.push(url ? `${m.text()} ${url}` : m.text());
 	});
 	return errors;
 }
