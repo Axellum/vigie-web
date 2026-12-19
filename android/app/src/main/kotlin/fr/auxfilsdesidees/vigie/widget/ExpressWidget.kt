@@ -16,6 +16,7 @@ import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.currentState
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import fr.auxfilsdesidees.vigie.Lang
 
 /**
  * « Vigie · Ligne Express »: clean Design widget starting at 1 row (4×1) and expanding seamlessly to
@@ -48,6 +49,7 @@ class ExpressWidget : GlanceAppWidget() {
   override val previewSizeMode: PreviewSizeMode = SizeMode.Responsive(setOf(DpSize(320.dp, 86.dp)))
 
   override suspend fun providePreview(context: Context, widgetCategory: Int) {
+    Lang.sync(context)
     val now = System.currentTimeMillis() / 1000
     val view = BoardWidget.sample(now, phoneOffsetS())
     provideContent {

@@ -42,6 +42,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.MainActivity
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.RouteDirection
@@ -172,9 +173,8 @@ object WidgetIntents {
 }
 
 internal fun isFrenchLocale(context: Context): Boolean {
-  val locale =
-    context.resources.configuration.locales.let { if (it.isEmpty) Locale.getDefault() else it[0] }
-  return locale.language.equals("fr", ignoreCase = true)
+  Lang.sync(context)
+  return !Lang.en
 }
 
 internal fun shortcutIconRes(shortcut: WidgetShortcut): Int =

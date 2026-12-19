@@ -16,6 +16,7 @@ import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.currentState
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import fr.auxfilsdesidees.vigie.Lang
 
 /**
  * « Vigie · Horloge & Flash »: home-screen clock replacement (4×2+) backed by [DesignAdaptiveBody]:
@@ -47,6 +48,7 @@ class ClockWidget : GlanceAppWidget() {
   override val previewSizeMode: PreviewSizeMode = SizeMode.Responsive(setOf(DpSize(320.dp, 168.dp)))
 
   override suspend fun providePreview(context: Context, widgetCategory: Int) {
+    Lang.sync(context)
     val now = System.currentTimeMillis() / 1000
     val view = BoardWidget.sample(now, phoneOffsetS())
     provideContent {

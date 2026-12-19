@@ -95,7 +95,7 @@ private fun TechnicalAdaptiveReady(
   pictures: WidgetPictures,
 ) {
   val context = LocalContext.current
-  val french = remember { isFrenchLocale(context) }
+  val french = isFrenchLocale(context)
   val view = ready.view
   val showFacts =
     (tier == WidgetLayout.HeightTier.ThreeRows || tier == WidgetLayout.HeightTier.FourPlusRows) &&
@@ -114,20 +114,20 @@ private fun TechnicalAdaptiveReady(
       }
     }
   val dayBlocks =
-    remember(view, dayChunks, roomW, colors.isLight) {
-      pictures.of(view, listOf("days", roomW, colors)) {
+    remember(view, dayChunks, roomW, colors.isLight, french) {
+      pictures.of(view, listOf("days", roomW, colors, french)) {
         dayChunks.map { days ->
           BoardArt.dayStripBitmap(context, view, days, roomW, colors, highlightFirst = days.firstOrNull()?.today == true)
         }
       }
     }
   val rainBlock =
-    remember(view, roomW, colors.isLight) {
-      pictures.of(view, listOf("rain", roomW, colors)) { BoardArt.rainTileBitmap(context, view, roomW, colors) }
+    remember(view, roomW, colors.isLight, french) {
+      pictures.of(view, listOf("rain", roomW, colors, french)) { BoardArt.rainTileBitmap(context, view, roomW, colors) }
     }
   val seasonBlock =
-    remember(view, roomW, colors.isLight) {
-      pictures.of(view, listOf("season", roomW, colors)) { BoardArt.seasonPillBitmap(context, view, roomW, colors) }
+    remember(view, roomW, colors.isLight, french) {
+      pictures.of(view, listOf("season", roomW, colors, french)) { BoardArt.seasonPillBitmap(context, view, roomW, colors) }
     }
 
   val useFriseHero =
@@ -139,8 +139,8 @@ private fun TechnicalAdaptiveReady(
       // 1-row (both widgets) or 2-row Frise: crisp full-bleed frise filling 100% of the initial viewport.
       item(itemId = 10L) {
         val heroBmp =
-          remember(view, roomW, roomH, tier, forecast, colors.isLight) {
-            pictures.of(view, listOf("frise", roomW, roomH, tier, forecast, colors)) {
+          remember(view, roomW, roomH, tier, forecast, colors.isLight, french) {
+            pictures.of(view, listOf("frise", roomW, roomH, tier, forecast, colors, french)) {
               BoardArt.friseFittedBitmap(
                 context = context,
                 v = view,
@@ -173,8 +173,8 @@ private fun TechnicalAdaptiveReady(
       // with full weather facts surfaced automatically from 3 rows upwards.
       item(itemId = 10L) {
         val nowBlock =
-          remember(view, roomW, showFacts, colors.isLight) {
-            pictures.of(view, listOf("now", roomW, showFacts, colors)) {
+          remember(view, roomW, showFacts, colors.isLight, french) {
+            pictures.of(view, listOf("now", roomW, showFacts, colors, french)) {
               BoardArt.nowBlockBitmap(context, view, roomW, showFacts, colors)
             }
           }
@@ -233,8 +233,8 @@ private fun TechnicalAdaptiveReady(
     if (useFriseHero) {
       item(itemId = 300L) {
         val fullNow =
-          remember(view, roomW, colors.isLight) {
-            pictures.of(view, listOf("now", roomW, true, colors)) {
+          remember(view, roomW, colors.isLight, french) {
+            pictures.of(view, listOf("now", roomW, true, colors, french)) {
               BoardArt.nowBlockBitmap(context, view, roomW, facts = true, colors = colors)
             }
           }
