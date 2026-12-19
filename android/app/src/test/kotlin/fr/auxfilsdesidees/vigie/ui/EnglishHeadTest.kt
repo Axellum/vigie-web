@@ -73,6 +73,9 @@ class EnglishHeadTest {
     assertEquals("Here · Sainte-Anne", here.label)
     assertEquals("Here", here.copy(name = "").label)
     assertEquals("Sainte-Anne", here.copy(here = false).label)
+    // The server keeps « Ici » for its bells whatever the phone's language.
+    assertEquals("Ici", here.copy(name = "").sentName)
+    assertEquals("Sainte-Anne", here.sentName)
     LangRes.french()
     assertEquals("Ici · Sainte-Anne", here.label)
     assertEquals("Ici", here.copy(name = "").label)

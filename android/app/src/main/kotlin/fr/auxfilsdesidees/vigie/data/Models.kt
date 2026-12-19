@@ -16,6 +16,10 @@ data class Place(val name: String, val lat: Double, val lon: Double, val region:
   val label: String
     get() = if (!here) name else if (name.isBlank()) hereWord() else "${hereWord()} · $name"
 
+  /** The name the server keeps for the bells: « Ici » for the place that follows the phone while it has no town, in any language. */
+  val sentName: String
+    get() = name.ifBlank { if (here) HERE else name }
+
   /** The name after « près de »: the town of the place « Ici », or « vous » while it has none. */
   val nearName: String
     get() = if (here && name.isBlank()) "vous" else name
