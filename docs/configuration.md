@@ -75,8 +75,9 @@ The towns of the home map (its "Weather" layer, a pill per town the base map nam
 to 40 cells in one request, each cell kept as long as a point. They have their own share, `VIGIE_TOWN_LOOKUPS_PER_DAY` (4,000
 cells by default): a visitor moving the map asks many towns, and the weather of "near me" must not stop for it. Beyond it, the
 towns already read keep their last weather and the others show none; the layer says so. At the moment "now" most pills
-come from `/data/towns-now.json` instead (the API's list of about 2,200 towns, read once an hour and asked of the API once
-in 5 minutes whatever the number of visitors): it spends none of this share.
+come from `/data/towns-now.json` instead (the API's fixed list of towns, 3,832 on 2026-12-19, read by the API twice an hour at 7
+and 47 past, ADR 0089 of vigie-api, and asked of the API once a minute at most whatever the number of visitors): it spends none
+of this share.
 
 ## Warming the known places
 

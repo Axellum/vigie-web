@@ -69,9 +69,9 @@ le `/v1/points` de l'API, jusqu'à 40 mailles en une seule requête, chaque mail
 ont leur propre part, `VIGIE_TOWN_LOOKUPS_PER_DAY` (4 000 mailles par défaut) : un visiteur qui déplace la carte demande
 beaucoup de villes, et la météo d'« Autour de moi » ne doit pas s'arrêter pour cela. Au-delà, les villes déjà lues gardent
 leur dernière météo et les autres n'en montrent aucune ; la couche le dit.
-À « Maintenant », la plupart des pastilles viennent plutôt de `/data/towns-now.json` (la liste d'environ 2 200 villes de
-l'API, lue une fois par heure et demandée à l'API une fois toutes les 5 minutes quel que soit le nombre de visiteurs) : elle
-ne dépense rien de cette part.
+À « Maintenant », la plupart des pastilles viennent plutôt de `/data/towns-now.json` (la liste fixe de villes de l'API, 3 832
+le 19/12/2026, lue par l'API deux fois par heure, à 7 et 47 minutes, ADR 0089 de vigie-api, et demandée à l'API au plus une
+fois par minute quel que soit le nombre de visiteurs) : elle ne dépense rien de cette part.
 
 ## Réchauffer les lieux connus
 

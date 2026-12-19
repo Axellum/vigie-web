@@ -124,6 +124,19 @@ describe('the cell of a town of the API list', () => {
 			reason: 'unreadable'
 		});
 	});
+
+	it('does not read an answer that does not say its grid, or says it with something that is not a number', () => {
+		const noGrid = body([town()]) as Record<string, unknown>;
+		delete noGrid.grid_deg;
+		for (const answer of [
+			noGrid,
+			body([town()], { grid_deg: null }),
+			body([town()], { grid_deg: '0.05' }),
+			body([town()], { grid_deg: Number.NaN })
+		])
+			expect(townsNowFromApi(answer, NOW)).toEqual({ usable: false, reason: 'unreadable' });
+		expect(townsNowFromApi(body([town()], { grid_deg: 0.05 }), NOW).usable).toBe(true);
+	});
 });
 
 describe('the snapshot of the towns as the site serves it', () => {

@@ -20,7 +20,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   et le widget lisent seuls : des textes courts et des formes partagées (une forme par territoire, pas une par
   vigilance). Les textes complets arrivent avec la page de l'alerte ou avec `/data/warning/<cc>/<id>.json`.
 - **Les pastilles météo de la carte, à « Maintenant », viennent d'une seule réponse.** L'API lit la météo d'une liste fixe
-  d'environ 2 200 villes une fois par heure et la garde prête (`GET /v1/towns/weather`) ; le site la sert, raccourcie, à
+  de villes (3 832 le 19/12/2026) deux fois par heure, à 7 et 47 minutes, et la garde prête (`GET /v1/towns/weather`) ; le site la sert, raccourcie, à
   `/data/towns-now.json` (gardée une minute, une fois pour tous les visiteurs). Une pastille dont la maille de la grille
   météo s'y trouve n'a besoin d'aucune requête propre (environ la moitié des villes que le fond de carte nomme, le 18/12/2026 : la liste est celle de l'API, pas celle de la carte) ; la page la demande d'abord, puis toutes les 5 minutes tant qu'elle
   est à l'écran. Les mailles qu'elle ne contient pas, les autres échéances de la barre (demain, une heure à venir), la
@@ -29,7 +29,8 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   prochaines heures : `usable: false` avec une raison, jamais une erreur). La pluie d'une telle pastille est la somme des 3
   prochaines heures du modèle ; une fois la maille lue en entier (un survol, une carte), elle montre la pluie à 5 minutes
   de PIAF sur la France, qui peut différer (jusqu'à 8,6 mm à Nice le 18/12/2026, 4 pastilles sur 25 villes de France
-  changeant leur goutte). `src/lib/townsNow.ts`, `src/lib/townLayer.svelte.ts`.
+  changeant leur goutte). Chaque source garde son crédit : une vue dont les pastilles viennent à la fois de la liste et de
+  mailles lues en entier les nomme toutes les deux. `src/lib/townsNow.ts`, `src/lib/townLayer.svelte.ts`.
 - **Autour de moi** (`/near`). Le lieu est choisi dans le navigateur (sa position, un clic sur la carte, ou l'adresse
   de la page, `#lat,lon,radius[,profile]`) et l'appariement s'y fait, sur les données que chaque visiteur charge : les
   vigilances des pays alentour (une zone qui contient le lieu, un tronçon de cours d'eau à moins de 5 km, les zones à
