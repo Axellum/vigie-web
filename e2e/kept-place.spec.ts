@@ -39,7 +39,7 @@ test('a followed place is read at about 1 km, its rain of the hour in steps of 5
 	const steps = weather.getByRole('list', { name: "Pluie dans l'heure, par pas de 5 minutes" });
 	await expect(steps.getByRole('listitem')).toHaveCount(12);
 	// Each step at its time of day, its rate said with its unit.
-	await expect(steps.getByRole('listitem').first()).toContainText(/^\S+ mm\/h\d{2}:\d{2}$/);
+	await expect(steps.getByRole('listitem').first()).toHaveText(/^\s*\S+ mm\/h\s+\d{2}:\d{2}\s*$/);
 	// Read at its time, never promised to be read again (the account's page reads once).
 	await expect(weather.getByText(/\(environ 1 km\), lue à \d{2}:\d{2}/)).toBeVisible();
 	// The card of the place asked its node of the rain grid; the chip of the ribbon its 5 km cell, shared by every visitor. The

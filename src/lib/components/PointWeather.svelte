@@ -186,7 +186,8 @@
 					{#each rates as b, i (i)}
 						<li>
 							<span class="bar" style:--h="{Math.round((b.r / rateMax) * 100)}%" aria-hidden="true"></span>
-							<span class="data small">{number(lang, b.r)}<span class="visually-hidden"> mm/h</span></span>
+							<span class="data small">{number(lang, b.r)}<span class="visually-hidden">{' mm/h'}</span></span
+							>
 							<span class="muted small"
 								>{b.known ? fmt.hour(b.at) : tr('w.rainStep', { m: 5 * (i + 1) })}</span
 							>
