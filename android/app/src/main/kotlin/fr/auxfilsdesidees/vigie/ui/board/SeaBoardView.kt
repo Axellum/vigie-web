@@ -224,7 +224,7 @@ private fun HeadView(h: SeaBoard.Head, pal: BoardPalette, named: Boolean = true)
     }
     if (h.water != null) {
       Column(horizontalAlignment = Alignment.End) {
-        Text("eau", color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = 1.05.em)
+        Text(SeaBoard.waterLabel(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = 1.05.em)
         Text(h.water, color = pal.rain, fontSize = fs(26f), fontWeight = FontWeight.Bold, lineHeight = 1.05.em)
       }
     }
@@ -269,7 +269,7 @@ private fun TileView(t: SeaBoard.Tile, pal: BoardPalette, modifier: Modifier, op
   val shape = RoundedCornerShape(12.dp)
   val touch =
     if (!t.opens) Modifier
-    else Modifier.clip(shape).clickable(role = Role.Button, onClickLabel = if (open) "Revenir aux activités" else "Voir de quoi la mer est faite", onClick = onParts).semantics { selected = open }
+    else Modifier.clip(shape).clickable(role = Role.Button, onClickLabel = SeaBoard.tileOpenLabel(open), onClick = onParts).semantics { selected = open }
   Column(
     modifier.then(touch).border(1.5.dp, if (t.opens && open) pal.accent else pal.rule, shape).padding(horizontal = 8.dp, vertical = 6.dp),
     verticalArrangement = Arrangement.spacedBy(1.dp),
@@ -304,9 +304,9 @@ private fun ActivitiesView(rows: List<SeaBoard.ActivityRow>, ticks: List<String>
   Column {
     Row(Modifier.fillMaxWidth().height(18.dp), verticalAlignment = Alignment.CenterVertically) {
       Row(Modifier.width(left.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("ACTIVITÉS", color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(nameW.dp))
+        Text(SeaBoard.activitiesHeader(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(nameW.dp))
         Spacer(Modifier.width(8.dp))
-        Text("dans les 24 h", color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(verdW.dp))
+        Text(SeaBoard.in24hLabel(), color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(verdW.dp))
       }
       Spacer(Modifier.width(8.dp))
       Ticks(ticks, pal, Modifier.weight(1f).height(13.dp))
@@ -336,7 +336,7 @@ private fun ActivitiesView(rows: List<SeaBoard.ActivityRow>, ticks: List<String>
         }
       }
     }
-    Text("Règles de Vigie, pas pour la sécurité ni la navigation", color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+    Text(SeaBoard.rulesNote(), color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
   }
 }
 
@@ -346,7 +346,7 @@ private const val BELL_W = 44
 /** The bell of an activity: gold on a gold disc when its slot alert is on, grey otherwise. */
 @Composable
 private fun SlotBell(followed: Boolean, name: String, pal: BoardPalette, onClick: () -> Unit) {
-  val label = if (followed) "Créneau $name : alerte réglée" else "Me prévenir d'un bon créneau de $name"
+  val label = SeaBoard.slotBellLabel(followed, name)
   BoardBell(followed, label, pal, Modifier.width(BELL_W.dp).fillMaxHeight(), onClick)
 }
 
@@ -411,7 +411,7 @@ private fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: () -> Uni
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SectionHeader(p.title, pal) {
       Text(
-        "Activités ›",
+        SeaBoard.activitiesBack(),
         color = pal.accent,
         fontSize = fs(11f),
         fontWeight = FontWeight.Bold,
@@ -464,7 +464,7 @@ private fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: () -> Uni
 @Composable
 private fun TideView(c: SeaBoard.TideCurve, pal: BoardPalette) {
   val measurer = rememberTextMeasurer()
-  Bloc("Marée · 24 h", "pas pour la navigation", pal) {
+  Bloc(SeaBoard.tideTitle(), SeaBoard.notForNav(), pal) {
     Canvas(Modifier.width(c.w.dp).height(c.h.dp)) {
       val k = density
       val pts = c.points.map { (x, y) -> Offset(x * k, y * k) }
@@ -499,10 +499,10 @@ private fun DrawScope.baseline(m: TextMeasurer, text: String, x: Float, y: Float
 
 @Composable
 private fun TableView(t: SeaBoard.Table, pal: BoardPalette) {
-  Bloc("Les prochaines heures", "toutes les 3 h", pal) {
+  Bloc(SeaBoard.nextHoursTitle(), SeaBoard.every3h(), pal) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
       TableRow(null, t.hours.size, pal) { i -> Text(t.hours[i], color = if (i == 0) pal.accent else pal.t3, fontSize = fs(10f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
-      listOf(Triple("Vagues", "m", t.waves), Triple("Période", "s", t.periods), Triple("Vent", "km/h", t.winds)).forEach { (label, unit, cells) ->
+      listOf(Triple(SeaBoard.rowWaves(), "m", t.waves), Triple(SeaBoard.rowPeriod(), "s", t.periods), Triple(SeaBoard.rowWind(), "km/h", t.winds)).forEach { (label, unit, cells) ->
         TableRow(label to unit, cells.size, pal) { i -> CellView(cells[i], pal) }
       }
     }

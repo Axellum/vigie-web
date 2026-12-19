@@ -133,7 +133,7 @@ fun NearbyChips(chips: List<NearbyChip>, selected: Int, onSelect: (Int) -> Unit)
 /** The star of a beach or an area: full when kept; a touch keeps it or lets it go. */
 @Composable
 private fun Star(kept: Boolean, size: Int, onClick: () -> Unit, pal: BoardPalette) {
-  val words = if (kept) "Ne plus garder" else "Garder"
+  val words = NearbyBoard.starLabel(kept)
   Box(Modifier.size((size + 16).dp).clip(RoundedCornerShape(999.dp)).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = words }, contentAlignment = Alignment.Center) {
     Icon(painterResource(if (kept) R.drawable.ic_star else R.drawable.ic_star_outline), null, tint = if (kept) pal.nearbyTone("sun") else pal.t3, modifier = Modifier.size(size.dp))
   }
@@ -144,7 +144,7 @@ private fun Star(kept: Boolean, size: Int, onClick: () -> Unit, pal: BoardPalett
 private fun Title(name: String, note: String, pal: BoardPalette) {
   Text(
     buildAnnotatedString {
-      withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Bold, letterSpacing = 0.06.em)) { append(name.uppercase(Locale.FRENCH)) }
+      withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Bold, letterSpacing = 0.06.em)) { append(name.uppercase(NearbyBoard.upperLocale())) }
       if (note.isNotEmpty()) withStyle(SpanStyle(color = pal.t4, fontWeight = FontWeight.Medium, fontSize = fs(11f))) { append(" · $note") }
     },
     fontSize = fs(11f),
@@ -236,7 +236,7 @@ fun AroundBoardView(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
       val w = maxWidth.value
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Title("La mer ici", readNote, pal)
+        Title(NearbyBoard.seaHereTitle(), readNote, pal)
         if (around == null) Status(aroundStatus, pal)
         else {
           val minis = NearbyBoard.seaAround(around, now)
@@ -260,7 +260,7 @@ fun AroundBoardView(
         }
         if (beaches.isNotEmpty()) {
           Frame(Modifier.fillMaxWidth()) {
-            Title("${beaches.size} plage${if (beaches.size > 1) "s" else ""} à moins de 14 km", "", pal)
+            Title(NearbyBoard.beachesWithinTitle(beaches.size), "", pal)
             val shown = if (showAll) beaches else beaches.take(10)
             shown.forEachIndexed { i, b ->
               Row(
@@ -269,27 +269,18 @@ fun AroundBoardView(
               ) {
                 Column(Modifier.weight(1f)) {
                   Text(NearbyBoard.shortName(b.name), color = pal.text, fontSize = fs(14.5f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                  Text("${NearbyBoard.km(b.distanceKm)} ${NearbyBoard.at(lat, lon, b.lat, b.lon)} · ${if (b.sea) "mer" else "lac ou rivière"}", color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1)
+                  Text(NearbyBoard.beachWhere(b.distanceKm, NearbyBoard.at(lat, lon, b.lat, b.lon), b.sea), color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1)
                 }
                 Star(b.id in kept, 20, { onStar(b) }, pal)
               }
             }
             if (!showAll && beaches.size > 10) {
-              Text("voir les ${beaches.size - 10} autres", color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onShowAll).padding(vertical = 6.dp))
+              Text(NearbyBoard.seeOthers(beaches.size - 10), color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onShowAll).padding(vertical = 6.dp))
             }
           }
         }
-        around?.let { HoursColumns("Le vent et les averses, 24 h", "", it, now, w, pal) }
-        Credit(
-          listOfNotNull(
-              "Plages : © les contributeurs d’OpenStreetMap (ODbL), IGN",
-              seaCredit(around)?.let { "mer : $it" },
-              around?.provider?.let { "temps : $it" },
-              "lever et coucher du soleil calculés par Vigie",
-            )
-            .joinToString(" · "),
-          pal,
-        )
+        around?.let { HoursColumns(NearbyBoard.windShowersTitle(), "", it, now, w, pal) }
+        Credit(NearbyBoard.aroundCredit(seaCredit(around), around?.provider), pal)
       }
     }
   }
@@ -321,7 +312,7 @@ fun BeachBoardView(
         Row(verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(beach.name, color = pal.text, fontSize = fs(19f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val read = point?.let { " · mer et temps lus à la plage à ${NearbyBoard.hm(it.serverUtc, it.utcOffsetS)}" } ?: ""
+            val read = point?.let { NearbyBoard.beachReadNote(it.serverUtc, it.utcOffsetS) } ?: ""
             Text("$where$read", color = pal.t2, fontSize = fs(12.5f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
           }
           Star(kept, 26, onStar, pal)
@@ -337,21 +328,10 @@ fun BeachBoardView(
               }
             }
           }
-          HoursColumns("24 heures à la plage", "", point, now, w, pal)
+          HoursColumns(NearbyBoard.beachHoursTitle(), "", point, now, w, pal)
           val uvOf = point.days.associate { it.date to it.uvMax }
-          DaysColumns("7 jours", "pluie, vent le plus fort, UV au plus", point, now, w, pal, { d -> uvOf[d]?.let { "UV ${HomeBoard.fmt(it)}" } ?: "" }, pal.orange)
-          Credit(
-            listOfNotNull(
-                "Plage : © les contributeurs d’OpenStreetMap (ODbL), IGN",
-                seaCredit(point)?.let { "mer : $it" },
-                point.provider?.let { "temps : $it" },
-                tide?.let { "marée calculée par Vigie (EOT20), pas pour la navigation" },
-                quality?.let { "eau de baignade : ministère de la Santé" },
-                "lever et coucher du soleil calculés par Vigie",
-              )
-              .joinToString(" · "),
-            pal,
-          )
+          DaysColumns(NearbyBoard.days7Title(), NearbyBoard.days7Note(), point, now, w, pal, { d -> uvOf[d]?.let { "UV ${HomeBoard.fmt(it)}" } ?: "" }, pal.orange)
+          Credit(NearbyBoard.beachCredit(seaCredit(point), point.provider, tide != null, quality != null), pal)
         }
       }
     }
@@ -361,7 +341,7 @@ fun BeachBoardView(
 @Composable
 private fun TileView(t: NearbyBoard.Tile, pal: BoardPalette, modifier: Modifier) {
   Column(modifier.border(1.5.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-    Text(t.key.uppercase(Locale.FRENCH), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.05.em, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(t.key.uppercase(NearbyBoard.upperLocale()), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.05.em, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Text(
       buildAnnotatedString {
         withStyle(SpanStyle(color = pal.nearbyTone(t.tone, t.tempC))) { append(t.value) }
@@ -383,7 +363,7 @@ private fun TileView(t: NearbyBoard.Tile, pal: BoardPalette, modifier: Modifier)
 fun AreasListView(areas: List<SkiArea>, kept: List<String>, onOpen: (SkiArea) -> Unit, onStar: (SkiArea) -> Unit) {
   val pal = BoardPalette.current
   Frame(Modifier.fillMaxWidth()) {
-    Title("${areas.size} domaine${if (areas.size > 1) "s" else ""} à moins de 15 km", "", pal)
+    Title(NearbyBoard.areasWithinTitle(areas.size), "", pal)
     areas.forEachIndexed { i, a ->
       Row(
         Modifier.fillMaxWidth().then(if (i > 0) Modifier.drawBehind { drawLine(pal.rule, Offset(0f, 0f), Offset(size.width, 0f), density) } else Modifier).clickable { onOpen(a) }.padding(vertical = 5.dp),
@@ -408,7 +388,7 @@ class SnowButton(val thresholdCm: Int?, val onClick: () -> Unit)
 /** F2: amber « Me prévenir de la neige fraîche », or outlined « Prévenu dès 15 cm de neige fraîche » once set. */
 @Composable
 private fun SnowAlertButton(b: SnowButton) {
-  AlertButton(b.thresholdCm?.let { "Prévenu dès $it\u00A0cm de neige fraîche" } ?: "Me prévenir de la neige fraîche", on = b.thresholdCm != null, onClick = b.onClick)
+  AlertButton(NearbyBoard.snowAlertLabel(b.thresholdCm), on = b.thresholdCm != null, onClick = b.onClick)
 }
 
 /**
@@ -475,8 +455,8 @@ private fun SkiBody(
         if (sentence.isNotEmpty()) Text(parts(sentence, pal), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
         snowAlert?.let { SnowAlertButton(it) }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          HeightBlock(if (area.topM != null) "En haut · ${NearbyBoard.metres(area.topM)}" else "Sur le domaine", top, pal, Modifier.weight(1f).fillMaxHeight())
-          if (foot != null && foot !== top) HeightBlock("En bas · ${area.footM?.let(NearbyBoard::metres) ?: ""}", foot, pal, Modifier.weight(1f).fillMaxHeight())
+          HeightBlock(NearbyBoard.heightTopTitle(area.topM), top, pal, Modifier.weight(1f).fillMaxHeight())
+          if (foot != null && foot !== top) HeightBlock(NearbyBoard.heightBottomTitle(area.footM), foot, pal, Modifier.weight(1f).fillMaxHeight())
         }
         val level = bulletin?.let { NearbyBoard.areaLevel(area, it) }?.takeIf { it in 1..5 }
         val iso = NearbyBoard.freezingNow(foot ?: top!!, now)
@@ -485,7 +465,7 @@ private fun SkiBody(
             if (level != null) LevelBlock(level, bulletin!!, pal, Modifier.weight(1f).fillMaxHeight())
             if (iso != null) {
               Frame(Modifier.weight(1f).fillMaxHeight()) {
-                Title("Iso 0", "", pal)
+                Title(NearbyBoard.iso0Title(), "", pal)
                 Text(NearbyBoard.metres(iso), color = pal.text, fontSize = fs(24f), fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(NearbyBoard.moment(now, off), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium)
               }
@@ -494,26 +474,16 @@ private fun SkiBody(
         }
         snow?.let { PlaceBoard.snow(it, now, off) }?.let { SnowBlock(it, pal) }
         if (bulletin != null) BulletinBlock(area, bulletin, now, off, onBulletin, pal)
-        top?.let { HoursColumns("24 heures en haut", area.topM?.let(NearbyBoard::metres) ?: "", it, now, w, pal) }
+        top?.let { HoursColumns(NearbyBoard.hoursTopTitle(), area.topM?.let(NearbyBoard::metres) ?: "", it, now, w, pal) }
         foot?.takeIf { it !== top }?.let { f ->
           val hasIso = f.hours.any { it.freezingLevelM != null }
-          HoursColumns("24 heures en bas", listOfNotNull(area.footM?.let(NearbyBoard::metres), "iso 0 en km".takeIf { hasIso }).joinToString(" · "), f, now, w, pal, if (hasIso) ({ s -> NearbyBoard.freezingKm(f, s.ts) ?: "" }) else null, pal.rain)
+          HoursColumns(NearbyBoard.hoursBottomTitle(), NearbyBoard.hoursBottomNote(area.footM, hasIso), f, now, w, pal, if (hasIso) ({ s -> NearbyBoard.freezingKm(f, s.ts) ?: "" }) else null, pal.rain)
         }
         top?.let { t ->
           val snowOf = t.days.associate { it.date to it.snowfallCm }
-          DaysColumns("7 jours en haut", "neige fraîche en cm", t, now, w, pal, { d -> snowOf[d]?.let { if (it >= 0.1) HomeBoard.fmt(it, 1) else "—" } ?: "" }, pal.text)
+          DaysColumns(NearbyBoard.daysTopTitle(), NearbyBoard.daysTopNote(), t, now, w, pal, { d -> snowOf[d]?.let { if (it >= 0.1) HomeBoard.fmt(it, 1) else "—" } ?: "" }, pal.text)
         }
-        Credit(
-          listOfNotNull(
-              "Domaines : © les contributeurs d’OpenStreetMap (ODbL)",
-              "remontées et altitudes : IGN",
-              bulletin?.let { "avalanches : ${if (it.attribution?.startsWith("Météo-France") == true) "Météo-France (BRA)" else it.attribution ?: ""}" },
-              PlaceBoard.snowCredit(snow),
-              any.provider?.let { "temps : $it" },
-            )
-            .joinToString(" · "),
-          pal,
-        )
+        Credit(NearbyBoard.skiCredit(bulletin?.attribution, PlaceBoard.snowCredit(snow), any.provider), pal)
   }
 }
 
@@ -525,14 +495,16 @@ private fun SkiBody(
 private fun SnowBlock(s: PlaceBoard.SnowPage, pal: BoardPalette) {
   val measurer = rememberTextMeasurer()
   val snowColour = pal.iconRoles["vg"] ?: pal.text
+  val snowTitle = NearbyBoard.snowGroundTitle()
+  val noSnow = NearbyBoard.noSnowLabel()
   Frame(Modifier.fillMaxWidth()) {
-    Title("Neige au sol · du pied au sommet", s.day, pal)
+    Title(snowTitle, s.day, pal)
     val rowH = 26f
     val pad = 10f
     val labW = 66f
     val right = 92f
     val height = pad * 2 + rowH * (s.rows.size - 1)
-    Canvas(Modifier.fillMaxWidth().height(height.dp).semantics { contentDescription = "Neige au sol · du pied au sommet" }) {
+    Canvas(Modifier.fillMaxWidth().height(height.dp).semantics { contentDescription = snowTitle }) {
       val k = density
       val wide = size.width / k
       fun x(cm: Double) = labW + (cm / s.scaleCm).toFloat() * (wide - labW - right)
@@ -553,7 +525,7 @@ private fun SnowBlock(s: PlaceBoard.SnowPage, pal: BoardPalette) {
           drawCircle(pal.rain, 5 * k, Offset((labW + 6) * k, y * k))
           textAt(measurer, r.words, labW + 16, y + 4f, 12f, pal.rain, FontWeight.Bold, -1)
         } else {
-          textAt(measurer, "pas de neige", labW + 4, y + 4f, 12f, pal.t4, FontWeight.Medium, -1)
+          textAt(measurer, noSnow, labW + 4, y + 4f, 12f, pal.t4, FontWeight.Medium, -1)
         }
       }
     }
@@ -573,8 +545,8 @@ private fun HeightBlock(title: String, p: PointNow?, pal: BoardPalette, modifier
 private fun HeightNow(p: PointNow, pal: BoardPalette) {
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text("${HomeBoard.fmt(p.tempC)}°", color = pal.temperature(p.tempC), fontSize = fs(30f), fontWeight = FontWeight.Bold, maxLines = 1)
-    val more = listOfNotNull(p.feelsLikeC?.let { "ressenti ${HomeBoard.fmt(it)}°" }, p.windKmh?.let { "vent ${HomeBoard.fmt(it)} km/h" })
-    if (more.isNotEmpty()) Text(more.joinToString(" · "), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2)
+    val more = NearbyBoard.feelsWindLine(p.feelsLikeC, p.windKmh)
+    if (more.isNotEmpty()) Text(more, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2)
   }
 }
 
@@ -586,10 +558,10 @@ private fun LevelBlock(level: Int, b: AvalancheBulletin, pal: BoardPalette, modi
       Text("$level", color = pal.onPill, fontSize = fs(24f), fontWeight = FontWeight.Bold)
     }
     Column {
-      Title("Avalanches ici", "", pal)
+      Title(NearbyBoard.avalanchesHereTitle(), "", pal)
       Text(HomeBoard.avalancheWord(level), color = col, fontSize = fs(16f), fontWeight = FontWeight.Bold, maxLines = 1)
       val max = b.maxLevel
-      Text(if (max != null && max > level) "$max plus haut" else b.region?.let { "massif $it" } ?: "", color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(if (max != null && max > level) NearbyBoard.higherUpLabel(max) else b.region?.let(NearbyBoard::massifLabel) ?: "", color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }
@@ -599,7 +571,7 @@ private fun LevelBlock(level: Int, b: AvalancheBulletin, pal: BoardPalette, modi
 private fun BulletinBlock(area: SkiArea, b: AvalancheBulletin, now: Long, offsetS: Int, onOpen: (String) -> Unit, pal: BoardPalette) {
   val measurer = rememberTextMeasurer()
   Frame(Modifier.fillMaxWidth()) {
-    Title("Bulletin avalanches${b.region?.let { " · $it" } ?: ""}", "", pal)
+    Title(NearbyBoard.bulletinTitle(b.region), "", pal)
     Text(NearbyBoard.bulletinLine(b, now, offsetS), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium)
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
       if (b.bands.isNotEmpty()) {
@@ -617,7 +589,7 @@ private fun BulletinBlock(area: SkiArea, b: AvalancheBulletin, now: Long, offset
             textTop(measurer, "${r.level} ${HomeBoard.avalancheWord(r.level)}", x0 + 22, (y(a) + y(z)) / 2 - 7.5f, 12.5f, pal.text, FontWeight.Bold, -1)
           }
           NearbyBoard.threshold(b)?.takeIf { it in lo..hi }?.let { t -> textTop(measurer, NearbyBoard.metres(t), x0 - 6, y(t) - 7f, 11f, pal.t3, FontWeight.Medium, 1) }
-          listOfNotNull(area.topM?.let { it to "haut" }, area.footM?.let { it to "bas" }).forEach { (m, word) ->
+          listOfNotNull(area.topM?.let { it to NearbyBoard.highShort() }, area.footM?.let { it to NearbyBoard.lowShort() }).forEach { (m, word) ->
             if (m !in lo..hi) return@forEach
             drawLine(pal.text, Offset((x0 - 4) * k, y(m) * k), Offset((x0 + 20) * k, y(m) * k), 2 * k)
             textTop(measurer, "$word ${NearbyBoard.metres(m)}", x0 - 8, y(m) - 7.5f, 11.5f, pal.text, FontWeight.Bold, 1)
@@ -633,19 +605,19 @@ private fun BulletinBlock(area: SkiArea, b: AvalancheBulletin, now: Long, offset
         }
       }
     }
-    listOfNotNull(b.activity, b.snowpack).forEach { Text("« ${it.trim()} »", color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.3.em, modifier = Modifier.padding(bottom = 4.dp)) }
+    listOfNotNull(b.activity, b.snowpack).forEach { Text(NearbyBoard.quote(it), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.3.em, modifier = Modifier.padding(bottom = 4.dp)) }
     NearbyBoard.trend(b, now, offsetS)?.let { (day, words) ->
       Text(
         buildAnnotatedString {
           withStyle(SpanStyle(color = pal.accent, fontWeight = FontWeight.Bold)) { append(day) }
-          append(" : $words")
+          append("${NearbyBoard.trendColon()}$words")
         },
         color = pal.text,
         fontSize = fs(13f),
         fontWeight = FontWeight.Medium,
       )
     }
-    b.url?.let { url -> Text("lire tout le bulletin", color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onOpen(url) }.padding(vertical = 4.dp)) }
+    b.url?.let { url -> Text(NearbyBoard.readFullBulletin(), color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onOpen(url) }.padding(vertical = 4.dp)) }
   }
 }
 
@@ -668,7 +640,7 @@ private fun Rose(aspects: List<String>, colour: Color, pal: BoardPalette) {
         size = Size(2 * r, 2 * r),
       )
     }
-    listOf("N" to 0f, "E" to 90f, "S" to 180f, "O" to 270f).forEach { (l, deg) ->
+    listOf("N" to 0f, "E" to 90f, "S" to 180f, NearbyBoard.roseWest() to 270f).forEach { (l, deg) ->
       val a = Math.toRadians((deg - 90).toDouble())
       val x = c.x / k + 32 * kotlin.math.cos(a).toFloat()
       val y = c.y / k + 32 * kotlin.math.sin(a).toFloat()

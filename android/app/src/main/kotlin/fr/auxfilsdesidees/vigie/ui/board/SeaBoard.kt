@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.SeaHour
 import kotlin.math.abs
@@ -34,7 +35,7 @@ internal object SeaBoard {
     return if (s.isEmpty()) n else s.replaceFirstChar { it.uppercase() }
   }
 
-  fun beachN(i: Int) = "Plage ${i + 1}"
+  fun beachN(i: Int) = Lang.pick("Plage ${i + 1}", "Beach ${i + 1}")
 
   // ---------------------------------------------------------------------------------------------------------- the hours
 
@@ -59,9 +60,9 @@ internal object SeaBoard {
     val next = b.extremes.firstOrNull { it.timeUtc > now }
     val trend = h0?.tideTrend?.takeIf { it == "rising" || it == "falling" } ?: next?.let { if (it.high) "rising" else "falling" }
     val parts = mutableListOf<String>()
-    if (trend != null) parts += if (trend == "rising") "La mer monte" else "La mer descend"
-    if (next != null) parts += "${if (next.high) "pleine mer" else "basse mer"} ${HomeBoard.hm(next.timeUtc, offsetS)}"
-    b.coefficients.minByOrNull { abs(it.brestHighWaterUtc - now) }?.let { parts += "coef. ${HomeBoard.fmt(it.value, 1)} (estimé)" }
+    if (trend != null) parts += if (trend == "rising") Lang.pick("La mer monte", "Rising tide") else Lang.pick("La mer descend", "Falling tide")
+    if (next != null) parts += "${if (next.high) Lang.pick("pleine mer", "high tide") else Lang.pick("basse mer", "low tide")} ${HomeBoard.hm(next.timeUtc, offsetS)}"
+    b.coefficients.minByOrNull { abs(it.brestHighWaterUtc - now) }?.let { parts += Lang.pick("coef. ${HomeBoard.fmt(it.value, 1)} (estimé)", "coeff. ${HomeBoard.fmt(it.value, 1)} (estimated)") }
     return Head(name, parts.takeIf { it.isNotEmpty() }?.joinToString(" · "), b.waterC?.let { "${HomeBoard.fmt(it)}°" })
   }
 
@@ -75,7 +76,15 @@ internal object SeaBoard {
 
   /** The Douglas scale of the API (`classify_sea_state_douglas`), from the height of the waves at the spot. */
   fun seaState(m: Double): String =
-    when {
+    if (Lang.en) when {
+      m < 0.1 -> "calm"
+      m < 0.5 -> "smooth"
+      m < 1.25 -> "slight"
+      m < 2.5 -> "moderate"
+      m < 4 -> "rough"
+      m < 6 -> "high"
+      else -> "phenomenal"
+    } else when {
       m < 0.1 -> "calme"
       m < 0.5 -> "belle"
       m < 1.25 -> "agitée"
@@ -86,17 +95,19 @@ internal object SeaBoard {
     }
 
   private val FROM = listOf("du nord", "du nord-est", "d’est", "du sud-est", "du sud", "du sud-ouest", "d’ouest", "du nord-ouest")
+  private val FROM_EN = listOf("from N", "from NE", "from E", "from SE", "from S", "from SW", "from W", "from NW")
 
   /** The eighth of the compass [deg] is in (the card's `sector`). */
   fun sector(deg: Double): Int = (Math.round((((deg % 360) + 360) % 360) / 45) % 8).toInt()
 
-  /** Where the wind or the waves come from: « du nord », « d’est »… */
-  fun from(deg: Double): String = FROM[sector(deg)]
+  /** Where the wind or the waves come from: « du nord », « d’est »…; « from N » in English. */
+  fun from(deg: Double): String = Lang.pick(FROM, FROM_EN)[sector(deg)]
 
   /** The class of a bathing water in words and its tone (« Excellente », green); null for a class the API does not name. */
-  fun quality(q: String?): Pair<String, String>? = QUALITY[q]
+  fun quality(q: String?): Pair<String, String>? = Lang.pick(QUALITY, QUALITY_EN)[q]
 
   private val QUALITY = mapOf("excellent" to ("Excellente" to "green"), "good" to ("Bonne" to "green"), "sufficient" to ("Suffisante" to "yellow"), "poor" to ("Insuffisante" to "red"), "unclassified" to ("Non classée" to "t3"))
+  private val QUALITY_EN = mapOf("excellent" to ("Excellent" to "green"), "good" to ("Good" to "green"), "sufficient" to ("Sufficient" to "yellow"), "poor" to ("Poor" to "red"), "unclassified" to ("Unclassified" to "t3"))
 
   /**
    * The baïnes (the rule of the Vigie site, `src/lib/sea/bathing.ts`): the ocean beaches from Charente-Maritime to the Basque
@@ -134,25 +145,30 @@ internal object SeaBoard {
   fun tiles(b: Beach, now: Long, offsetS: Int, level: Int = 0, toParts: Boolean = false): List<Tile> {
     val h0 = hours(b, now).firstOrNull()
     val tight = level >= 2
-    fun dir(deg: Double?) = if (level < 1 && deg != null) FROM[sector(deg)] else null
+    fun dir(deg: Double?) = if (level < 1 && deg != null) Lang.pick(FROM, FROM_EN)[sector(deg)] else null
     fun line(vararg p: String?) = listOf(Part(p.filterNotNull().filter { it.isNotEmpty() }.joinToString(" · ")))
     val tiles = mutableListOf<Tile>()
     h0?.waveM?.let { m ->
-      val key = if (tight) "Vagues" else "Vagues · ${seaState(m)}"
+      val wWord = Lang.pick("Vagues", "Waves")
+      val key = if (tight) wWord else "$wWord · ${seaState(m)}"
       tiles += Tile(listOf(Part(key)), "${HomeBoard.fmt(m, 1)}${NBSP}m", "text", h0.waveFromDeg, line(h0.wavePeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, dir(h0.waveFromDeg)), toParts)
     }
     h0?.swellM?.let { m ->
-      val key = if (toParts) listOf(Part("Houle "), Part("›", "accent", bold = true)) else listOf(Part("Houle"))
+      val sWord = Lang.pick("Houle", "Swell")
+      val key = if (toParts) listOf(Part("$sWord "), Part("›", "accent", bold = true)) else listOf(Part(sWord))
       tiles += Tile(key, "${HomeBoard.fmt(m, 1)}${NBSP}m", "text", h0.swellFromDeg, line(h0.swellPeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, dir(h0.swellFromDeg)), toParts)
     }
     h0?.windKmh?.let { v ->
       // The API says `cross-shore`; the words are keyed `cross_shore`, as in the card.
       val rk = h0.windRelative?.replace('-', '_')
-      val rel = mapOf("onshore" to ("de mer" to "orange"), "offshore" to ("de terre" to "green"), "cross_shore" to ("le long de la côte" to "t2"))[rk]
-      val key = if (rel != null && !(tight && rk == "cross_shore")) listOf(Part("Vent "), Part(rel.first, rel.second, bold = true)) else listOf(Part("Vent"))
+      val rel =
+        if (Lang.en) mapOf("onshore" to ("onshore" to "orange"), "offshore" to ("offshore" to "green"), "cross_shore" to ("cross-shore" to "t2"))[rk]
+        else mapOf("onshore" to ("de mer" to "orange"), "offshore" to ("de terre" to "green"), "cross_shore" to ("le long de la côte" to "t2"))[rk]
+      val wWord = Lang.pick("Vent", "Wind")
+      val key = if (rel != null && !(tight && rk == "cross_shore")) listOf(Part("$wWord "), Part(rel.first, rel.second, bold = true)) else listOf(Part(wWord))
       val detail = mutableListOf<Part>()
       h0.gustKmh?.let { g ->
-        detail += Part("rafales ")
+        detail += Part(Lang.pick("rafales ", "gusts "))
         detail += Part(HomeBoard.fmt(g), gustTone(g), bold = true)
       }
       dir(h0.windFromDeg)?.let { detail += Part(if (detail.isEmpty()) it else " · $it") }
@@ -160,20 +176,38 @@ internal object SeaBoard {
     }
     if (onBaineCoast(b)) {
       baineWindow(b, now)?.let { w ->
-        tiles += Tile(listOf(Part("Baïnes")), if (w.now) "En cours" else "dès ${HomeBoard.hm(w.from, offsetS)}", if (w.now) "orange" else "yellow", null, listOf(Part("jusqu’à ${HomeBoard.hm(w.to, offsetS)}")))
+        tiles += Tile(
+          listOf(Part(Lang.pick("Baïnes", "Rip currents"))),
+          if (w.now) Lang.pick("En cours", "Active") else Lang.pick("dès ${HomeBoard.hm(w.from, offsetS)}", "from ${HomeBoard.hm(w.from, offsetS)}"),
+          if (w.now) "orange" else "yellow",
+          null,
+          listOf(Part(Lang.pick("jusqu’à ${HomeBoard.hm(w.to, offsetS)}", "until ${HomeBoard.hm(w.to, offsetS)}"))),
+        )
       }
     }
-    QUALITY[b.bathing?.quality]?.let { (word, tone) ->
-      tiles += Tile(listOf(Part(if (tight) "Qualité" else "Qualité de l’eau")), word, tone, null, listOf(Part(if (tight) "sur 4 ans" else "classe sur 4 ans")))
+    quality(b.bathing?.quality)?.let { (word, tone) ->
+      tiles += Tile(
+        listOf(Part(if (tight) Lang.pick("Qualité", "Quality") else Lang.pick("Qualité de l’eau", "Water quality"))),
+        word,
+        tone,
+        null,
+        listOf(Part(if (tight) Lang.pick("sur 4 ans", "4-year") else Lang.pick("classe sur 4 ans", "4-year rating"))),
+      )
     }
     if (b.spot.lifeguarded == true) {
-      tiles += Tile(listOf(Part(if (tight) "Surveillance" else "Plage surveillée")), "En saison", "text", null, listOf(Part(if (tight) "selon les jours" else "pas tous les jours")))
+      tiles += Tile(
+        listOf(Part(if (tight) Lang.pick("Surveillance", "Lifeguards") else Lang.pick("Plage surveillée", "Lifeguarded beach"))),
+        Lang.pick("En saison", "Seasonal"),
+        "text",
+        null,
+        listOf(Part(if (tight) Lang.pick("selon les jours", "some days") else Lang.pick("pas tous les jours", "not every day"))),
+      )
     }
     if (tiles.size < 6) {
       val today = b.sun.firstOrNull { it.sunriseUtc <= now && now < it.sunsetUtc }
       val next = b.sun.firstOrNull { it.sunriseUtc > now }
-      if (today != null) tiles += Tile(listOf(Part("Coucher du soleil")), HomeBoard.hm(today.sunsetUtc, offsetS), "sun", null, listOf(Part(next?.let { "lever ${HomeBoard.hm(it.sunriseUtc, offsetS)}" } ?: "")))
-      else if (next != null) tiles += Tile(listOf(Part("Lever du soleil")), HomeBoard.hm(next.sunriseUtc, offsetS), "sun", null, listOf(Part("coucher ${HomeBoard.hm(next.sunsetUtc, offsetS)}")))
+      if (today != null) tiles += Tile(listOf(Part(Lang.pick("Coucher du soleil", "Sunset"))), HomeBoard.hm(today.sunsetUtc, offsetS), "sun", null, listOf(Part(next?.let { "${Lang.pick("lever", "sunrise")} ${HomeBoard.hm(it.sunriseUtc, offsetS)}" } ?: "")))
+      else if (next != null) tiles += Tile(listOf(Part(Lang.pick("Lever du soleil", "Sunrise"))), HomeBoard.hm(next.sunriseUtc, offsetS), "sun", null, listOf(Part("${Lang.pick("coucher", "sunset")} ${HomeBoard.hm(next.sunsetUtc, offsetS)}")))
     }
     return tiles
   }
@@ -184,7 +218,9 @@ internal object SeaBoard {
   // ------------------------------------------------------------------------------------------------------ the activities
 
   private val ACTIVITIES = mapOf("surf" to "Surf", "kite" to "Kite / wing", "boat" to "Bateau", "shore_fishing" to "Pêche à pied")
+  private val ACTIVITIES_EN = mapOf("surf" to "Surf", "kite" to "Kite / wing", "boat" to "Boating", "shore_fishing" to "Shore fishing")
   private val VERDICT = mapOf("good" to ("Bon" to "green"), "possible" to ("Possible" to "yellow"), "poor" to ("Déconseillé" to "red"))
+  private val VERDICT_EN = mapOf("good" to ("Good" to "green"), "possible" to ("Possible" to "yellow"), "poor" to ("Poor" to "red"))
 
   /**
    * An activity's row: its name, its verdict and why, and its 24 hours from the one under way (null: night or no verdict);
@@ -194,22 +230,26 @@ internal object SeaBoard {
 
   fun activities(b: Beach, now: Long, offsetS: Int): List<ActivityRow> {
     val from = hourFrom(now)
-    return b.activities.filter { it.id in ACTIVITIES }.map { a ->
+    val acts = Lang.pick(ACTIVITIES, ACTIVITIES_EN)
+    val verdicts = Lang.pick(VERDICT, VERDICT_EN)
+    return b.activities.filter { it.id in acts }.map { a ->
       var why: String? = null
       val (word, tone) =
         when {
-          !a.available -> "Ne peut pas être jugé ici" to "t3"
-          a.verdict == null || a.verdict !in VERDICT -> "Pas de verdict" to "t3"
+          !a.available -> Lang.pick("Ne peut pas être jugé ici", "Cannot be rated here") to "t3"
+          a.verdict == null || a.verdict !in verdicts -> Lang.pick("Pas de verdict", "No verdict") to "t3"
           else -> {
             if (a.verdict == "good" && a.bestStartUtc != null && a.bestEndUtc != null) {
-              why = if (a.bestStartUtc <= now) "au mieux jusqu’à ${HomeBoard.hm(a.bestEndUtc, offsetS)}" else "au mieux ${HomeBoard.hm(a.bestStartUtc, offsetS)}–${HomeBoard.hm(a.bestEndUtc, offsetS)}"
+              why =
+                if (a.bestStartUtc <= now) Lang.pick("au mieux jusqu’à ${HomeBoard.hm(a.bestEndUtc, offsetS)}", "best until ${HomeBoard.hm(a.bestEndUtc, offsetS)}")
+                else Lang.pick("au mieux ${HomeBoard.hm(a.bestStartUtc, offsetS)}–${HomeBoard.hm(a.bestEndUtc, offsetS)}", "best ${HomeBoard.hm(a.bestStartUtc, offsetS)}–${HomeBoard.hm(a.bestEndUtc, offsetS)}")
             } else if (a.verdict != "good") why = reason(a.reason)
-            VERDICT.getValue(a.verdict)
+            verdicts.getValue(a.verdict)
           }
         }
       val byTs = a.hours.associateBy { hourOf(it.timeUtc) }
-      val strip = if (a.available) List(24) { i -> byTs[from + i * 3600]?.takeIf { it.daylight != false }?.verdict?.let { VERDICT[it]?.second } } else emptyList()
-      ActivityRow(ACTIVITIES.getValue(a.id), word, tone, why?.takeIf { it.isNotEmpty() }, a.available, strip, a.id)
+      val strip = if (a.available) List(24) { i -> byTs[from + i * 3600]?.takeIf { it.daylight != false }?.verdict?.let { verdicts[it]?.second } } else emptyList()
+      ActivityRow(acts.getValue(a.id), word, tone, why?.takeIf { it.isNotEmpty() }, a.available, strip, a.id)
     }
   }
 
@@ -243,11 +283,35 @@ internal object SeaBoard {
       "vigilance.orange" to "orange",
     )
 
+  private val CRITERION_EN =
+    mapOf(
+      "wind" to "Wind", "gust_gap" to "Gusts", "wind_direction" to "Wind", "wind_force" to "Wind", "gust_force" to "Gusts", "sea_height" to "Waves",
+      "low_water" to "Low tide", "coefficient" to "Coefficient", "swell_height" to "Swell", "swell_period" to "Period", "swell_direction" to "Swell",
+      "tide" to "Tide", "vigilance" to "Warning",
+    )
+  private val STATE_EN =
+    mapOf(
+      "swell_height.too_small" to "too small", "swell_height.small" to "small", "swell_height.right" to "good", "swell_height.big" to "large",
+      "swell_height.too_big" to "too large", "swell_period.short" to "short", "swell_period.medium" to "medium", "swell_period.long" to "long",
+      "swell_direction.facing" to "onshore", "swell_direction.oblique" to "angled", "swell_direction.off_axis" to "off-axis", "wind.light" to "light",
+      "wind.offshore" to "offshore", "wind.cross_shore" to "cross-shore", "wind.onshore" to "onshore", "wind.strong" to "too strong",
+      "wind.in_range" to "in target range", "wind.a_bit_light" to "a bit light", "wind.a_bit_strong" to "a bit strong", "wind.too_light" to "too light",
+      "wind.too_strong" to "too strong", "tide.right_stage" to "right stage", "tide.wrong_stage" to "wrong stage", "gust_gap.steady" to "steady",
+      "gust_gap.gusty" to "gusty", "gust_gap.very_gusty" to "very gusty", "wind_direction.offshore" to "offshore",
+      "wind_direction.cross_shore" to "cross-shore", "wind_direction.onshore" to "onshore", "wind_force.up_to_moderate" to "moderate or less",
+      "wind_force.up_to_fresh" to "fresh or less", "wind_force.fresh" to "fresh", "wind_force.strong" to "strong", "wind_force.strong_or_more" to "strong or more",
+      "wind_force.near_gale_or_more" to "near gale or more", "gust_force.up_to_fresh" to "moderate", "gust_force.strong" to "strong",
+      "gust_force.gale_or_more" to "gale or more", "sea_height.low" to "low", "sea_height.moderate" to "moderate", "sea_height.high" to "high",
+      "low_water.in_window" to "within 2 h before", "low_water.outside_window" to "far from low tide", "coefficient.small" to "small",
+      "coefficient.moderate" to "moderate", "coefficient.large" to "large", "coefficient.very_large" to "very large", "vigilance.red" to "red",
+      "vigilance.orange" to "orange",
+    )
+
   /** « Houle : forte » from `swell_height.big`, the card's short words; null for a code it does not know (never shown raw). */
   fun reason(code: String?): String? {
-    val state = STATE[code ?: return null] ?: return null
-    val crit = CRITERION[code.substringBefore('.')]
-    return if (crit != null) "$crit : $state" else state
+    val state = Lang.pick(STATE, STATE_EN)[code ?: return null] ?: return null
+    val crit = Lang.pick(CRITERION, CRITERION_EN)[code.substringBefore('.')]
+    return if (crit != null) Lang.pick("$crit : $state", "$crit: $state") else state
   }
 
   // ----------------------------------------------------------------------------------------------- what the sea is made of
@@ -259,6 +323,7 @@ internal object SeaBoard {
   private const val HMAX_FACTOR = 1.86
 
   private val PART_DIRS = listOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")
+  private val PART_DIRS_EN = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
   /**
    * A part of the sea: its name and its kind (« Houle principale », « longue, du large »), its [tone] (`rain`, `night`,
@@ -288,14 +353,21 @@ internal object SeaBoard {
     val sw1 = h0.swellM ?: return null
     val sw2 = h0.secondarySwellM ?: return null
     val ww = h0.windWaveM ?: return null
-    fun kind(s: Double?) = when { s == null -> ""; s >= 10 -> "longue, du large"; s >= 7 -> "période moyenne"; else -> "période courte" }
-    fun from(deg: Double?) = deg?.let { "de ${PART_DIRS[sector(it)]}" }
+    val dirs = Lang.pick(PART_DIRS, PART_DIRS_EN)
+    fun kind(s: Double?) =
+      when {
+        s == null -> ""
+        s >= 10 -> Lang.pick("longue, du large", "long, offshore")
+        s >= 7 -> Lang.pick("période moyenne", "medium period")
+        else -> Lang.pick("période courte", "short period")
+      }
+    fun from(deg: Double?) = deg?.let { "${Lang.pick("de", "from")} ${dirs[sector(it)]}" }
     class Spec(val name: String, val m: Double, val kind: String, val s: Double?, val deg: Double?, val wind: Boolean, val tone: String)
     val specs =
       listOf(
-        Spec("Houle principale", sw1, kind(h0.swellPeriodS), h0.swellPeriodS, h0.swellFromDeg, false, "rain"),
-        Spec("Houle secondaire", sw2, kind(h0.secondarySwellPeriodS), h0.secondarySwellPeriodS, h0.secondarySwellFromDeg, false, "night"),
-        Spec("Mer du vent", ww, "clapot local", null, h0.windFromDeg, true, "yellow"),
+        Spec(Lang.pick("Houle principale", "Primary swell"), sw1, kind(h0.swellPeriodS), h0.swellPeriodS, h0.swellFromDeg, false, "rain"),
+        Spec(Lang.pick("Houle secondaire", "Secondary swell"), sw2, kind(h0.secondarySwellPeriodS), h0.secondarySwellPeriodS, h0.secondarySwellFromDeg, false, "night"),
+        Spec(Lang.pick("Mer du vent", "Wind sea"), ww, Lang.pick("clapot local", "local chop"), null, h0.windFromDeg, true, "yellow"),
       )
     val r = Math.round(if (bodyH > 0) min(bodyH / 2 - 14, w * 0.2f - 30).coerceIn(28f, 66f) else (w * 0.2f - 26).coerceIn(38f, 66f)).toFloat()
     val side = r * 2 + 28
@@ -304,12 +376,12 @@ internal object SeaBoard {
     val letters =
       listOf(0, 2, 4, 6).map { k ->
         val a = Math.toRadians(k * 45.0)
-        RoseLetter(PART_DIRS[k], round1(o + sin(a) * (r + 9)), round1(o - cos(a) * (r + 9) + 4))
+        RoseLetter(dirs[k], round1(o + sin(a) * (r + 9)), round1(o - cos(a) * (r + 9) + 4))
       }
     val parts =
       specs.map { p ->
         val none = p.m < PART_MIN_M
-        val right = if (none) "" else listOfNotNull(p.s?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, if (p.wind) from(p.deg)?.let { "vent $it" } else from(p.deg)).joinToString(" · ")
+        val right = if (none) "" else listOfNotNull(p.s?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, if (p.wind) from(p.deg)?.let { "${Lang.pick("vent", "wind")} $it" } else from(p.deg)).joinToString(" · ")
         var x: Float? = null
         var y: Float? = null
         if (!none && p.deg != null) {
@@ -318,15 +390,18 @@ internal object SeaBoard {
           x = round1(o + sin(a) * len)
           y = round1(o - cos(a) * len)
         }
-        SeaPart(p.name, if (none) "presque rien" else p.kind, p.tone, none, if (none) "–" else "${HomeBoard.fmt(p.m, 1)}${NBSP}m", right, x, y)
+        SeaPart(p.name, if (none) Lang.pick("presque rien", "negligible") else p.kind, p.tone, none, if (none) "–" else "${HomeBoard.fmt(p.m, 1)}${NBSP}m", right, x, y)
       }
     val hs = h0.waveM
     val hmax = if (hs != null && hs >= PART_MIN_M) "${HomeBoard.fmt(hs * HMAX_FACTOR, 1)}${NBSP}m" else null
     val note =
-      if (bodyH > 0) hmax?.let { "Mer du vent : sens du vent · vague max probable $it" } ?: "Mer du vent : dans le sens du vent"
-      else "Longueur des traits = hauteur ; la mer du vent suit le vent." + (hmax?.let { " Vague max probable : $it (une vague sur environ mille)." } ?: "")
+      if (bodyH > 0) hmax?.let { Lang.pick("Mer du vent : sens du vent · vague max probable $it", "Wind sea: along wind · likely max wave $it") } ?: Lang.pick("Mer du vent : dans le sens du vent", "Wind sea: along wind direction")
+      else Lang.pick(
+        "Longueur des traits = hauteur ; la mer du vent suit le vent." + (hmax?.let { " Vague max probable : $it (une vague sur environ mille)." } ?: ""),
+        "Line length = height; wind sea follows the wind." + (hmax?.let { " Likely max wave: $it (about 1 in 1,000)." } ?: ""),
+      )
     val model = if (b.swellModel?.contains("MFWAM") == true) "Météo-France" else null
-    return SeaParts("La mer à ${HomeBoard.hourOnly(h0.timeUtc, offsetS)}", r, side, letters, parts, note, model, bodyH)
+    return SeaParts(Lang.pick("La mer à ${HomeBoard.hourOnly(h0.timeUtc, offsetS)}", "Sea at ${HomeBoard.hourOnly(h0.timeUtc, offsetS)}"), r, side, letters, parts, note, model, bodyH)
   }
 
   /** The height the parts of the sea stand in for on a phone: the rows of the activities, three at least ([rowH] each). */
@@ -364,7 +439,7 @@ internal object SeaBoard {
     val marks =
       b.extremes.filter { it.timeUtc in t0..t1 && it.heightM.isFinite() }.map { e ->
         val px = x(e.timeUtc)
-        val txt = "${if (e.high) "PM" else "BM"} ${HomeBoard.hm(e.timeUtc, offsetS)}"
+        val txt = "${if (e.high) Lang.pick("PM", "HW") else Lang.pick("BM", "LW")} ${HomeBoard.hm(e.timeUtc, offsetS)}"
         val xt = fit(px, txt)
         if (!e.high) taken += (xt - half(txt)) to (xt + half(txt))
         TideMark(px, y(e.heightM), txt, !e.high, xt)
@@ -416,6 +491,24 @@ internal object SeaBoard {
     val all = listOfNotNull(b.forecastCredit, b.activitiesCredit, b.waterCredit).joinToString(" ")
     val spot = listOfNotNull(b.forecastCredit, b.activitiesCredit).joinToString(" ")
     val names = PROVIDERS.filter { it in all } + SEA_PROVIDERS.filter { it in spot } + listOfNotNull(if (b.bathing?.quality in QUALITY) "ministère de la Santé (data.gouv.fr)" else null)
-    return if (names.isEmpty()) null else "Données${NBSP}: ${names.joinToString(", ")} · relayées par Vigie"
+    return if (names.isEmpty()) null else Lang.pick("Données${NBSP}: ${names.joinToString(", ")} · relayées par Vigie", "Data: ${names.joinToString(", ")} · relayed by Vigie")
   }
+
+  /** Pure view words for [SeaBoardView] (tested on the JVM). */
+  fun waterLabel(): String = Lang.pick("eau", "water")
+  fun tileOpenLabel(open: Boolean): String = if (open) Lang.pick("Revenir aux activités", "Back to activities") else Lang.pick("Voir de quoi la mer est faite", "See what the sea is made of")
+  fun activitiesHeader(): String = Lang.pick("ACTIVITÉS", "ACTIVITIES")
+  fun in24hLabel(): String = Lang.pick("dans les 24 h", "next 24 h")
+  fun rulesNote(): String = Lang.pick("Règles de Vigie, pas pour la sécurité ni la navigation", "Vigie rules, not for safety or navigation")
+  fun slotBellLabel(followed: Boolean, name: String): String =
+    if (followed) Lang.pick("Créneau $name : alerte réglée", "$name slot: alert set")
+    else Lang.pick("Me prévenir d'un bon créneau de $name", "Alert me for a good $name slot")
+  fun activitiesBack(): String = Lang.pick("Activités ›", "Activities ›")
+  fun tideTitle(): String = Lang.pick("Marée · 24 h", "Tide · 24 h")
+  fun notForNav(): String = Lang.pick("pas pour la navigation", "not for navigation")
+  fun nextHoursTitle(): String = Lang.pick("Les prochaines heures", "Next hours")
+  fun every3h(): String = Lang.pick("toutes les 3 h", "every 3 h")
+  fun rowWaves(): String = Lang.pick("Vagues", "Waves")
+  fun rowPeriod(): String = Lang.pick("Période", "Period")
+  fun rowWind(): String = Lang.pick("Vent", "Wind")
 }

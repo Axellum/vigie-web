@@ -1,0 +1,322 @@
+package fr.auxfilsdesidees.vigie.ui.board
+
+import fr.auxfilsdesidees.vigie.LangRes
+import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
+import fr.auxfilsdesidees.vigie.data.AvalancheProblem
+import fr.auxfilsdesidees.vigie.data.AvalancheTrend
+import fr.auxfilsdesidees.vigie.data.ClimateNormals
+import fr.auxfilsdesidees.vigie.data.ClimateRecent
+import fr.auxfilsdesidees.vigie.data.ClimateRecord
+import fr.auxfilsdesidees.vigie.data.ClimateStation
+import fr.auxfilsdesidees.vigie.data.CloudOdds
+import fr.auxfilsdesidees.vigie.data.DangerBand
+import fr.auxfilsdesidees.vigie.data.Day
+import fr.auxfilsdesidees.vigie.data.Eclipse
+import fr.auxfilsdesidees.vigie.data.EclipseContact
+import fr.auxfilsdesidees.vigie.data.Groundwater
+import fr.auxfilsdesidees.vigie.data.IndustrialSites
+import fr.auxfilsdesidees.vigie.data.MeasuredDay
+import fr.auxfilsdesidees.vigie.data.PlaceRisk
+import fr.auxfilsdesidees.vigie.data.PlaceRisks
+import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RiverReading
+import fr.auxfilsdesidees.vigie.data.RiverStation
+import fr.auxfilsdesidees.vigie.data.SargassumGases
+import fr.auxfilsdesidees.vigie.data.SargassumSite
+import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.SnowDepth
+import fr.auxfilsdesidees.vigie.data.SnowLevel
+import fr.auxfilsdesidees.vigie.data.SnowStation
+import fr.auxfilsdesidees.vigie.data.WaterLevels
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * Probative tests for Lot 2 boards: DetailsBoard, SeaBoard, NearbyBoard and PlaceBoard (including pure view-word helpers).
+ * Every test reads the language from the app's real string files ([LangRes]), asserting English then verbatim French.
+ */
+class EnglishBoardsTest {
+  private val nb = '\u00A0'
+  private val now = 1_795_856_820L // 28/11/2026 10:07 in Paris (UTC+1)
+  private val off = 3600
+
+  @Before fun english() = LangRes.english()
+
+  @After fun french() = LangRes.french()
+
+  @Test
+  fun `details board labels and legends follow the app language`() {
+    assertEquals("heavy", DetailsBoard.rainMarks()[0].second)
+    assertEquals("moderate", DetailsBoard.rainMarks()[1].second)
+    assertEquals("gusts km/h", DetailsBoard.gustsUnitLabel())
+    assertEquals("Alert me for gusts", DetailsBoard.gustsBellLabel(false))
+    assertEquals("Gusts: alert set", DetailsBoard.gustsBellLabel(true))
+    assertEquals("hail: ", DetailsBoard.hailPrefix(true))
+    assertEquals("Alert me for hail", DetailsBoard.hailBellLabel(false))
+    assertEquals("· visibility: 10 km", DetailsBoard.visibilitySuffix("10 km"))
+    assertEquals("clouds high · mid · low", DetailsBoard.skyLegend())
+    assertEquals("⚡ AROME lightning", DetailsBoard.boltsLegend())
+    assertEquals("Sun · hours per day", DetailsBoard.sunDaysTitle())
+    assertEquals("chance", DetailsBoard.chanceLabel())
+
+    LangRes.french()
+    assertEquals("forte", DetailsBoard.rainMarks()[0].second)
+    assertEquals("modérée", DetailsBoard.rainMarks()[1].second)
+    assertEquals("rafales km/h", DetailsBoard.gustsUnitLabel())
+    assertEquals("Me prévenir des rafales", DetailsBoard.gustsBellLabel(false))
+    assertEquals("Rafales : alerte réglée", DetailsBoard.gustsBellLabel(true))
+    assertEquals("grêle$nb: ", DetailsBoard.hailPrefix(true))
+    assertEquals("Me prévenir de la grêle", DetailsBoard.hailBellLabel(false))
+    assertEquals("· visibilité$nb: 10 km", DetailsBoard.visibilitySuffix("10 km"))
+    assertEquals("nuages hauts · moyens · bas", DetailsBoard.skyLegend())
+    assertEquals("⚡ éclairs AROME", DetailsBoard.boltsLegend())
+    assertEquals("Soleil · heures par jour", DetailsBoard.sunDaysTitle())
+  }
+
+  @Test
+  fun `sea board labels and directions follow the app language`() {
+    assertEquals("Beach 1", SeaBoard.beachN(0))
+    assertEquals("from W", SeaBoard.from(270.0))
+    assertEquals("rough", SeaBoard.seaState(3.0))
+    assertEquals("Excellent" to "green", SeaBoard.quality("excellent"))
+    assertEquals("water", SeaBoard.waterLabel())
+    assertEquals("ACTIVITIES", SeaBoard.activitiesHeader())
+    assertEquals("next 24 h", SeaBoard.in24hLabel())
+    assertEquals("Vigie rules, not for safety or navigation", SeaBoard.rulesNote())
+    assertEquals("Tide · 24 h", SeaBoard.tideTitle())
+    assertEquals("not for navigation", SeaBoard.notForNav())
+    assertEquals("Next hours", SeaBoard.nextHoursTitle())
+    assertEquals("every 3 h", SeaBoard.every3h())
+    assertEquals("Waves", SeaBoard.rowWaves())
+    assertEquals("Period", SeaBoard.rowPeriod())
+    assertEquals("Wind", SeaBoard.rowWind())
+    assertEquals("See what the sea is made of", SeaBoard.tileOpenLabel(false))
+    assertEquals("Back to activities", SeaBoard.tileOpenLabel(true))
+
+    LangRes.french()
+    assertEquals("Plage 1", SeaBoard.beachN(0))
+    assertEquals("d’ouest", SeaBoard.from(270.0))
+    assertEquals("très forte", SeaBoard.seaState(3.0))
+    assertEquals("Excellente" to "green", SeaBoard.quality("excellent"))
+    assertEquals("eau", SeaBoard.waterLabel())
+    assertEquals("ACTIVITÉS", SeaBoard.activitiesHeader())
+    assertEquals("dans les 24 h", SeaBoard.in24hLabel())
+    assertEquals("Règles de Vigie, pas pour la sécurité ni la navigation", SeaBoard.rulesNote())
+    assertEquals("Marée · 24 h", SeaBoard.tideTitle())
+    assertEquals("pas pour la navigation", SeaBoard.notForNav())
+    assertEquals("Les prochaines heures", SeaBoard.nextHoursTitle())
+    assertEquals("toutes les 3 h", SeaBoard.every3h())
+    assertEquals("Vagues", SeaBoard.rowWaves())
+    assertEquals("Période", SeaBoard.rowPeriod())
+    assertEquals("Vent", SeaBoard.rowWind())
+  }
+
+  @Test
+  fun `nearby board formats beaches, ski areas and keeps official BRA text verbatim`() {
+    assertEquals("Around", NearbyBoard.aroundChip())
+    assertEquals("read near Lorient at 10:07", NearbyBoard.readNote("Lorient", now, off))
+    assertEquals("1.2${nb}km south · sea", NearbyBoard.beachWhere(1.2, "south", sea = true))
+    assertEquals("+3 around", NearbyBoard.moreAround(3))
+    assertEquals("Save", NearbyBoard.starLabel(false))
+    assertEquals("Remove from saved", NearbyBoard.starLabel(true))
+    assertEquals("Sea here", NearbyBoard.seaHereTitle())
+    assertEquals("2 beaches within 14 km", NearbyBoard.beachesWithinTitle(2))
+    assertEquals("see 4 more", NearbyBoard.seeOthers(4))
+    assertEquals("Wind and showers, 24 h", NearbyBoard.windShowersTitle())
+    assertEquals("24 hours at the beach", NearbyBoard.beachHoursTitle())
+    assertEquals("7 days", NearbyBoard.days7Title())
+    assertEquals("Alert set at 15${nb}cm of fresh snow", NearbyBoard.snowAlertLabel(15))
+    assertEquals("Alert me for fresh snow", NearbyBoard.snowAlertLabel(null))
+    assertEquals("0°C level", NearbyBoard.iso0Title())
+    assertEquals("Avalanches here", NearbyBoard.avalanchesHereTitle())
+    assertEquals("read full bulletin", NearbyBoard.readFullBulletin())
+    assertEquals("W", NearbyBoard.roseWest())
+    assertEquals("wind slabs", NearbyBoard.problem("wind_slab"))
+    assertEquals("high" to "orange", NearbyBoard.uv(7.0))
+
+    val area = SkiArea("a1", "Val Thorens", 45.3, 6.58, 0.0, 2300, 3200, 16, gondolas = 4, chairs = 8, drags = 4)
+    assertEquals("16 lifts (4 gondolas, 8 chairlifts, 4 drag lifts) · 2${nb}300 to 3${nb}200${nb}m · on the area", NearbyBoard.areaLine(area))
+
+    val bra =
+      AvalancheBulletin(
+        region = "Vanoise",
+        maxLevel = 3,
+        bands = listOf(DangerBand(2, null, 2500), DangerBand(3, 2500, null)),
+        problems = listOf(AvalancheProblem("wind_slab", listOf("N", "NE"))),
+        activity = "Départs spontanés possibles.",
+        snowpack = null,
+        trend = listOf(AvalancheTrend(now + 86_400, "Indice de risque limité.")),
+        publishedUtc = now - 3600,
+        validUntilUtc = now + 86_400,
+        url = "https://meteofrance.com",
+        attribution = "Météo-France",
+      )
+    assertEquals("Météo-France, published at 09:07, until tomorrow 10:07", NearbyBoard.bulletinLine(bra, now, off))
+    // Official BRA bulletin trend text stays verbatim (not machine translated).
+    assertEquals("Tomorrow" to "indice de risque limité", NearbyBoard.trend(bra, now, off))
+    assertEquals("“Départs spontanés possibles.”", NearbyBoard.quote(requireNotNull(bra.activity)))
+
+    LangRes.french()
+    assertEquals("Autour", NearbyBoard.aroundChip())
+    assertEquals("lue près de Lorient à 10${nb}h${nb}07", NearbyBoard.readNote("Lorient", now, off))
+    assertEquals("1,2${nb}km au sud · mer", NearbyBoard.beachWhere(1.2, "au sud", sea = true))
+    assertEquals("+ 3 autour", NearbyBoard.moreAround(3))
+    assertEquals("La mer ici", NearbyBoard.seaHereTitle())
+    assertEquals("2 plages à moins de 14 km", NearbyBoard.beachesWithinTitle(2))
+    assertEquals("O", NearbyBoard.roseWest())
+    assertEquals("plaques à vent", NearbyBoard.problem("wind_slab"))
+    assertEquals("« Départs spontanés possibles. »", NearbyBoard.quote(requireNotNull(bra.activity)))
+  }
+
+  @Test
+  fun `place board views format normal, water, risks, sargassum, eclipse and snow in English then French`() {
+    assertEquals("Normal?", PlaceBoard.View.Normal.label)
+    assertEquals("Water", PlaceBoard.View.Water.label)
+    assertEquals("Risks", PlaceBoard.View.Risks.label)
+    assertEquals("Sargassum", PlaceBoard.View.Sargassum.label)
+    assertEquals("Eclipse", PlaceBoard.View.Eclipse.label)
+    assertEquals("1.25", PlaceBoard.fixed(1.25, 2))
+    assertEquals("1 Nov 2020", PlaceBoard.recordDay("2020-11-01"))
+    assertEquals("Today’s rain", PlaceBoard.rainOfDayTitle())
+    assertEquals(listOf("2 days ago", "yesterday", "now"), PlaceBoard.riverAxis())
+    assertEquals("Groundwater", PlaceBoard.groundwaterTitle())
+    assertEquals(listOf("Very low", "Normal", "Very high"), PlaceBoard.seasonAxis())
+    assertEquals("Natural", PlaceBoard.naturalRisksTitle())
+    assertEquals("Technological", PlaceBoard.techRisksTitle())
+    assertEquals("Full report on Géorisques", PlaceBoard.fullReportLabel())
+    assertEquals("Never look at the Sun without eclipse glasses.", PlaceBoard.eclipseWarning())
+
+    val point =
+      PointNow(
+        serverUtc = now,
+        utcOffsetS = off,
+        provider = "Météo-France",
+        alertLevel = null,
+        tempC = 14.0,
+        feelsLikeC = 13.0,
+        windKmh = 15.0,
+        gustKmh = 25.0,
+        windDeg = 270.0,
+        rain1hMm = 0.0,
+        weatherCode = 2,
+        days = listOf(Day("2026-11-28", 2, 10.0, 18.0, 2.0, 40.0)),
+        hours = emptyList(),
+      )
+    val normals =
+      ClimateNormals(
+        month = 11,
+        station = ClimateStation("LORIENT (56)", 4.2, true),
+        tmaxC = 12.0,
+        tminC = 7.0,
+        rainMm = 100.0,
+        hot = ClimateRecord(20.0, "2022-11-01", "1950"),
+        cold = ClimateRecord(-4.0, "1998-11-23", "1950"),
+        rainDay = ClimateRecord(40.0, "2010-11-12", "1950"),
+        gust = null,
+        attribution = "Météo-France",
+      )
+    val recent =
+      ClimateRecent(
+        station = ClimateStation("LORIENT (56)", 4.2, true),
+        day = MeasuredDay("2026-11-27", 6.0, 13.0, 1.2, 5.0, doubtful = false),
+        normalMonth = 11,
+        normalTminC = 7.0,
+        normalTmaxC = 12.0,
+        attribution = "Météo-France",
+      )
+    val normal = PlaceBoard.normal(normals, recent, point, now, 360f)
+    assertEquals("Milder than normal", normal.answers.first().text)
+    assertTrue(normal.credit.startsWith("Data: Météo-France"))
+    assertEquals("Yesterday at Lorient", normal.measured!!.title)
+
+    val water =
+      PlaceBoard.water(
+        WaterLevels(
+          rivers = listOf(RiverStation("r1", "Scorff - Plouay", "Scorff", 5.2, now - 600, 1.23, 4.5, "rising")),
+          mainCode = "r1",
+          series = listOf(RiverReading(now - 3600, 1.2), RiverReading(now, 1.25)),
+          month = 11,
+          monthMeanFlowM3s = 5.0,
+          groundwater = Groundwater("NÎMES COURBESSAC (PIEZO)", "Nîmes", now - 86_400, null, 12.3, "low", 0.25, "1990"),
+          attribution = "Hub'Eau",
+        ),
+        vigilances = null,
+        now = now,
+        offsetS = off,
+      )
+    assertEquals("rising over the past 2 days", water.river!!.trend!!.text)
+    assertEquals("Low for the season", water.well!!.words)
+
+    val risks =
+      PlaceBoard.risks(
+        PlaceRisks(
+          natural = listOf(PlaceRisk("flood", "existing", "moderate", "high")),
+          technological = listOf(PlaceRisk("industrial_sites", "concerned", null, null)),
+          seismicZone = 2,
+          radonClass = 3,
+          sites = IndustrialSites(4, 5.0, 1, 0),
+          reportUrl = "https://georisques.gouv.fr",
+          attribution = "Géorisques",
+        )
+      )
+    assertEquals("Flooding", risks.natural.first().name)
+    assertEquals("moderate here, high in the municipality", risks.natural.first().text)
+    assertTrue(risks.technological.first().text.contains("Seveso"))
+
+    val sarg =
+      PlaceBoard.sargassum(
+        SargassumGases("2026-11-28", listOf(SargassumSite("Site A", "k", "Le François", 4.0, 0.5, null, 3)), "Madininair")
+      )
+    assertTrue(sarg.day!!.endsWith("noon"))
+    assertEquals("moderate", PlaceBoard.SARG_WORDS[3])
+
+    val ecl =
+      PlaceBoard.eclipse(
+        Eclipse(
+          id = "e1",
+          kind = "total",
+          greatestUtc = now + 30 * 86_400,
+          endUtc = now + 30 * 86_400 + 3600,
+          hereKind = "partial",
+          obscuration = 0.82,
+          centralDurationS = null,
+          contacts = listOf(EclipseContact("maximum", now + 30 * 86_400, 35.0, true)),
+          sunriseUtc = null,
+          sunsetUtc = null,
+          frame = null,
+          past = CloudOdds(0.6, 0.2, 10, "2000-2025"),
+          ensemble = null,
+          coverPct = null,
+          attribution = "Espenak, IERS, ERA5, Open-Meteo",
+        ),
+        now,
+        off,
+      )
+    assertEquals("Partial eclipse here", ecl.here.first().text)
+    assertEquals("Start", ecl.cols.first().label)
+    assertTrue(ecl.credit.startsWith("Data: "))
+
+    val snow =
+      PlaceBoard.snow(
+        SnowDepth("Vanoise", "2026-11-28", listOf(SnowLevel(2400, 120.0, false), SnowLevel(1800, 45.0, true)), SnowStation("Col", 2100, 80.0, now - 3600), "Source: Météo-France"),
+        now,
+        off,
+      )!!
+    assertTrue(snow.notes.startsWith("Bars: Météo-France"))
+
+    LangRes.french()
+    assertEquals("Normal ?", PlaceBoard.View.Normal.label)
+    assertEquals("Eau", PlaceBoard.View.Water.label)
+    assertEquals("Risques", PlaceBoard.View.Risks.label)
+    assertEquals("Sargasses", PlaceBoard.View.Sargassum.label)
+    assertEquals("Éclipse", PlaceBoard.View.Eclipse.label)
+    assertEquals("1,25", PlaceBoard.fixed(1.25, 2))
+    assertEquals("1er nov. 2020", PlaceBoard.recordDay("2020-11-01"))
+    assertEquals("Plus doux que la normale", PlaceBoard.normal(normals, recent, point, now, 360f).answers.first().text)
+    assertEquals("moyen", PlaceBoard.SARG_WORDS[3])
+    assertEquals("Ne jamais regarder le Soleil sans lunettes d’éclipse.", PlaceBoard.eclipseWarning())
+  }
+}
