@@ -1,6 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
-import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.VigieParser
@@ -12,16 +12,18 @@ import org.junit.Test
 
 /**
  * The head of the Accueil on a phone in English: the read time, the warning banner and « Here », in the words of the Home
- * Assistant card's English (`TEXT.en`, `PHENOMENON.en`). Same fixtures and times as [VigilTest] and [WordsTest].
+ * Assistant card's English (`TEXT.en`, `PHENOMENON.en`). Same fixtures and times as [VigilTest] and [WordsTest]. The language
+ * is the one of the app's strings ([LangRes]), English then French in each test: a test fails when the app tells one from the
+ * other no more.
  */
 class EnglishHeadTest {
   private val nb = '\u00A0'
   private val now = 1795373156L // 22/11/2026 19:45:56 in Paris
   private val off = 3600
 
-  @Before fun english() { Lang.en = true }
+  @Before fun english() = LangRes.english()
 
-  @After fun french() { Lang.en = false }
+  @After fun french() = LangRes.french()
 
   private fun fixture(name: String): Vigilances =
     VigieParser.vigilances(requireNotNull(javaClass.classLoader?.getResource(name)) { "missing fixture $name" }.readText())
@@ -40,6 +42,10 @@ class EnglishHeadTest {
     assertEquals("from yesterday 23:50", Words.readTime(t - (14 * 3600 + 28 * 60), t, off))
     assertEquals("from Fri 20 Nov, 14:18", Words.readTime(t - 2 * 86_400, t, off))
     assertEquals("4.2${nb}km", Words.km(4.2))
+    LangRes.french()
+    assertEquals("14${nb}h${nb}18", Words.clock(t, off))
+    assertEquals("de 14${nb}h${nb}18", Words.readTime(t, t, off))
+    assertEquals("4,2${nb}km", Words.km(4.2))
   }
 
   @Test
@@ -56,17 +62,26 @@ class EnglishHeadTest {
     assertEquals("Snow and ice", Vigil.label(warning("YELLOW", null, null, phenomenon = "snow-ice")))
     assertEquals("Other", Vigil.label(warning("YELLOW", null, null, phenomenon = null)))
     assertEquals("yellow", Words.warningLevel("YELLOW"))
+    LangRes.french()
+    assertEquals(listOf("Vent"), Vigil.view(fixture("vigilances_ajaccio.json"), now).labels)
+    assertEquals("Vigilance orange", Vigil.levelTitle(view.level))
   }
 
   @Test
   fun `the place that follows the phone is « Here »`() {
-    assertEquals("Here", Place.hereWord())
-    Lang.en = false
-    assertEquals("Ici", Place.hereWord())
+    val here = Place("Sainte-Anne", 14.44, -60.88, here = true)
+    assertEquals("Here · Sainte-Anne", here.label)
+    assertEquals("Here", here.copy(name = "").label)
+    assertEquals("Sainte-Anne", here.copy(here = false).label)
+    LangRes.french()
+    assertEquals("Ici · Sainte-Anne", here.label)
+    assertEquals("Ici", here.copy(name = "").label)
   }
 
   @Test
   fun `the rain alert pill speaks English`() {
     assertEquals("Alert on · 15${nb}min", RainWords.told(15))
+    LangRes.french()
+    assertEquals("Prévenu · 15${nb}min", RainWords.told(15))
   }
 }

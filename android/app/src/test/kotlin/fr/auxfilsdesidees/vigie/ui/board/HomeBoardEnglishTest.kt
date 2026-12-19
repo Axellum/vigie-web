@@ -1,6 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
-import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.Avalanche
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.Drought
@@ -20,7 +20,8 @@ import org.junit.Test
 /**
  * The home page on a phone in English says what the Home Assistant card says in English (`TEXT.en`, `WMO`): a decimal
  * point, a 24-hour clock, the day names and the words of the tiles. Same read as [HomeBoardTest]: Friday 27/11/2026 at
- * 12:20 at the place (UTC+1), Bordeaux.
+ * 12:20 at the place (UTC+1), Bordeaux. The language is the one of the app's strings ([LangRes]), English then French in each
+ * test: a test fails when the app tells one from the other no more.
  */
 class HomeBoardEnglishTest {
   private val nb = '\u00A0'
@@ -29,9 +30,9 @@ class HomeBoardEnglishTest {
   private val hour = midnight + 11 * 3600
   private val today = "2026-11-27"
 
-  @Before fun english() { Lang.en = true }
+  @Before fun english() = LangRes.english()
 
-  @After fun french() { Lang.en = false }
+  @After fun french() = LangRes.french()
 
   private fun point(
     hours: List<HourWeather> = emptyList(),
@@ -65,6 +66,9 @@ class HomeBoardEnglishTest {
     assertEquals("tomorrow 12:20", HomeBoard.dayWord(now + 86_400, now, 3600, true))
     assertEquals("Mon", HomeBoard.dayWord(now + 3 * 86_400, now, 3600, false))
     assertEquals("8h${nb}32m", HomeBoard.dayLength(8 * 3600 + 32 * 60))
+    LangRes.french()
+    assertEquals("12,5", HomeBoard.fmt(12.46, 1))
+    assertEquals("15${nb}h${nb}42", HomeBoard.hm(midnight + 14 * 3600 + 42 * 60, 3600))
   }
 
   @Test
@@ -74,6 +78,8 @@ class HomeBoardEnglishTest {
     assertEquals("Friday", c.weekday)
     assertEquals(27, c.day)
     assertEquals("November", c.month)
+    LangRes.french()
+    assertEquals(HomeBoard.Clock("12:20", "Vendredi", 27, "novembre"), HomeBoard.clock(now, 3600))
   }
 
   @Test
@@ -81,6 +87,8 @@ class HomeBoardEnglishTest {
     assertEquals("Clear night", HomeBoard.now(point(hours(isDay = { false }), code = 0), now).label)
     assertEquals("Clear sky", HomeBoard.now(point(hours(isDay = { true }), code = 0), now).label)
     assertEquals("Overcast", HomeBoard.now(point(hours(isDay = { true }), code = 3), now).label)
+    LangRes.french()
+    assertEquals("Nuit claire", HomeBoard.now(point(hours(isDay = { false }), code = 0), now).label)
   }
 
   @Test
@@ -98,6 +106,8 @@ class HomeBoardEnglishTest {
     assertEquals("No rain in the next hour", later.head)
     assertEquals("Next rain around 16:00", later.sub)
     assertEquals("Dry until tomorrow 12:00", HomeBoard.rainTile(point(hours().take(25), rain = piaf()), now)!!.sub)
+    LangRes.french()
+    assertEquals("Pluie dans 9${nb}min", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.5, 2.0, 4.0)), now)!!.head)
   }
 
   @Test
@@ -113,6 +123,8 @@ class HomeBoardEnglishTest {
     assertEquals("up to 12.5${nb}grains/m³", pollen.detail)
     val av = Avalanche("active", 3, now + 3600, "Haute-Bigorre")
     assertEquals("Avalanches · danger 3 (considerable)", HomeBoard.seasonPill(point(season = SeasonData(avalanche = av)), now)!!.text)
+    LangRes.french()
+    assertEquals("Sécheresse · alerte", HomeBoard.seasonPill(point(season = season), now)!!.text)
   }
 
   @Test
@@ -125,6 +137,8 @@ class HomeBoardEnglishTest {
     assertEquals("7${nb}days · high and low", HomeBoard.daysTitle(7, true))
     assertEquals("7${nb}days", HomeBoard.daysTitle(7, false))
     assertEquals("dry", HomeBoard.dryWord())
+    LangRes.french()
+    assertEquals("Auj.", HomeBoard.days(point(hours(), days()), now, 7)[0].name)
   }
 
   @Test
@@ -134,5 +148,7 @@ class HomeBoardEnglishTest {
     assertEquals("SW · gusts 40", wind.sub)
     assertEquals("dry", g.first { it.kind == HomeBoard.GaugeKind.Humidity }.sub)
     assertEquals("moon 75${nb}%" to "waning", HomeBoard.moonWords(HomeBoard.Moon(0.75, false, 0.0)))
+    LangRes.french()
+    assertEquals("SO · raf. 40", HomeBoard.gauges(point(), now).first { it.kind == HomeBoard.GaugeKind.Wind }.sub)
   }
 }
