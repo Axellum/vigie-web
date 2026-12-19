@@ -47,34 +47,37 @@ for f in /usr/local/bin/tirer-sauvegarde-vigie /usr/local/bin/copier-comptes-dri
 done
 ```
 
-**2. Compare.** Copy this folder to the host (for example to `/tmp/oracle-deploy/`), then:
+**2. Compare and prepare.** Copy this folder to the host (for example to `/tmp/oracle-deploy/`). The scripts and the unit are installed whole: their diff may show only the changes of this pull request, and they hold no placeholder.
 
 ```sh
 cd /tmp/oracle-deploy
 diff -u /usr/local/bin/tirer-sauvegarde-vigie bin/tirer-sauvegarde-vigie
 diff -u /usr/local/bin/copier-comptes-drive bin/copier-comptes-drive
 diff -u /etc/systemd/system/copier-comptes-drive.service systemd/copier-comptes-drive.service
-diff -u /opt/surveillance/vmalert/alerts.yml surveillance/vmalert/alerts.yml
-diff -u /opt/surveillance/config/config.yaml surveillance/config/config.yaml
+grep -n '<[a-z-]*>' bin/* systemd/* || echo 'no placeholder'
 ```
 
-Only the changes of the pull request may show, plus quoting in the YAML file (the repository copy is formatted by Prettier: single quotes instead of double ones, same meaning). The Gatus file is not copied whole: add the `Comptes Vigie` block of `surveillance/config/config.yaml` under `external-endpoints:` of the live file.
-
-Check the rules with the image already on the host:
+The two YAML files of the repository show placeholders instead of private addresses (see [Private addresses](#private-addresses)), so they are never copied whole. The live file only gets the block this change adds at its end: the `Comptes Vigie` heartbeat for Gatus, the `vigie_providers_health` group for vmalert.
 
 ```sh
-sudo docker run --rm -v /tmp/oracle-deploy/surveillance/vmalert/alerts.yml:/rules.yml:ro \
+sudo cat /opt/surveillance/config/config.yaml > config.new.yaml
+{ echo; sed -n '/^  # Pushed nightly around 06:45/,$p' surveillance/config/config.yaml; } >> config.new.yaml
+sudo cat /opt/surveillance/vmalert/alerts.yml > alerts.new.yml
+{ echo; sed -n '/^  - name: vigie_providers_health$/,$p' surveillance/vmalert/alerts.yml; } >> alerts.new.yml
+diff -u /opt/surveillance/config/config.yaml config.new.yaml   # the Comptes Vigie block, nothing else
+diff -u /opt/surveillance/vmalert/alerts.yml alerts.new.yml    # the vigie_providers_health group, nothing else
+sudo docker run --rm -v /tmp/oracle-deploy/alerts.new.yml:/rules.yml:ro \
   docker.io/victoriametrics/vmalert:v1.110.0 -dryRun -rule=/rules.yml
 ```
 
-**3. Install.** `install` writes a new file, so a copy running at that moment keeps reading the old one; files end up owned by root.
+**3. Install.** `install` writes a new file, so a copy running at that moment keeps reading the old one; every file ends up `root:root`, as the live YAML files already are.
 
 ```sh
 sudo install -o root -g root -m 0755 bin/tirer-sauvegarde-vigie bin/copier-comptes-drive /usr/local/bin/
 sudo install -o root -g root -m 0644 systemd/copier-comptes-drive.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudoedit /opt/surveillance/config/config.yaml        # add the Comptes Vigie block
-sudo install -o root -g root -m 0644 surveillance/vmalert/alerts.yml /opt/surveillance/vmalert/alerts.yml
+sudo install -o root -g root -m 0644 config.new.yaml /opt/surveillance/config/config.yaml
+sudo install -o root -g root -m 0644 alerts.new.yml /opt/surveillance/vmalert/alerts.yml
 cd /opt/surveillance && sudo docker restart gatus vmalert   # vmalert mounts one file: restart to read the new one
 curl -s http://127.0.0.1:3001/api/v1/endpoints/statuses | grep -o 'sauvegardes_comptes-vigie'
 curl -s http://127.0.0.1:8428/api/v1/query --data-urlencode 'query=ALERTS{alertstate="firing"}'
@@ -118,21 +121,20 @@ sudo rm /etc/systemd/system/tirer-sauvegarde-vigie.service.d/purge-dry-run.conf
 sudo systemctl daemon-reload
 ```
 
-**Rollback.** With `d` set to the date of the `.bak` files:
+**Rollback.** With `d` set to the date of the `.bak` files (`cp -a` puts back the content, owner and mode of the copy):
 
 ```sh
-sudo install -o root -g root -m 0755 /usr/local/bin/tirer-sauvegarde-vigie.bak-$d /usr/local/bin/tirer-sauvegarde-vigie
-sudo install -o root -g root -m 0755 /usr/local/bin/copier-comptes-drive.bak-$d /usr/local/bin/copier-comptes-drive
-sudo install -o root -g root -m 0644 /etc/systemd/system/copier-comptes-drive.service.bak-$d \
-  /etc/systemd/system/copier-comptes-drive.service
+for f in /usr/local/bin/tirer-sauvegarde-vigie /usr/local/bin/copier-comptes-drive \
+  /etc/systemd/system/copier-comptes-drive.service \
+  /opt/surveillance/config/config.yaml /opt/surveillance/vmalert/alerts.yml; do
+  sudo cp -a "$f.bak-$d" "$f"
+done
 sudo rm -f /etc/systemd/system/tirer-sauvegarde-vigie.service.d/purge-dry-run.conf
 sudo systemctl daemon-reload
-sudo cp /opt/surveillance/config/config.yaml.bak-$d /opt/surveillance/config/config.yaml
-sudo install -o root -g root -m 0644 /opt/surveillance/vmalert/alerts.yml.bak-$d /opt/surveillance/vmalert/alerts.yml
 cd /opt/surveillance && sudo docker restart gatus vmalert
 ```
 
-Files already purged from Drive cannot come back; OCI keeps the latest copy and the weekly ones for 90 days.
+Files already purged from Drive cannot come back. This change does not touch the OCI copies.
 
 ## Related files already in `deploy/vps/`
 
