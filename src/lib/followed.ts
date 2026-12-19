@@ -22,6 +22,13 @@ export interface AccountPlace {
 	profile: Profile | null;
 }
 
+/** A place of an account's "My page" (its home, or a place kept there): read at about 1 km wherever it is opened. */
+export interface AccountKept {
+	name: string;
+	lat: number;
+	lon: number;
+}
+
 export const FOLLOWED_KEY = 'vigie-places';
 /** Said on the window once the list changes in this tab; other tabs hear the storage event of FOLLOWED_KEY. */
 export const FOLLOWED_EVENT = 'vigie-followed';

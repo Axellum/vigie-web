@@ -1,0 +1,1 @@
+- Map: a double click, a right click or a long press on the map holds a point, as on the Vigie card of Home Assistant: a sheet keeps it with a name (in this browser, or in the account when signed in) or opens it as a place. Kept places are drawn on the map as a pin with their name, without figures, and a click opens one.
