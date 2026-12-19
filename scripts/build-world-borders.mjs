@@ -2,7 +2,7 @@
 //   node scripts/build-world-borders.mjs
 // From src/lib/data/borders.json (scripts/build-countries.mjs), simplified much further: at the zooms where the countries are
 // tinted (below the zoom the zones of the warnings start from), a pixel is a quarter of a degree or more. The file is about
-// 46 kB compressed, where borders.json is 300 kB. Run it again after build-countries.mjs.
+// 46 kB compressed, where borders.json is 355 kB. Run it again after build-countries.mjs.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -69,4 +69,5 @@ OpenFreeMap; the relief, aerial photo and BD TOPO details of France are the IGN'
 Ouverte 2.0). The places of the search
 by name come from [GeoNames](https://www.geonames.org/) (CC BY 4.0, `data/places.tsv.gz`) and, for the localities and
 resorts of France, from the IGN's completion service (Licence Ouverte 2.0, asked by the server), the borders from
-Natural Earth (public domain).
+Natural Earth (public domain), except the land borders of France and French Guiana: the IGN's ADMIN EXPRESS COG CARTO
+departments (Licence Ouverte 2.0, `scripts/build-countries.mjs`).
