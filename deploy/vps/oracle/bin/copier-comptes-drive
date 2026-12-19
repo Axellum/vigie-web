@@ -1,75 +1,188 @@
 #!/bin/bash
-# Copie CHIFFRÉE de la sauvegarde quotidienne de la base des comptes Vigie (PostgreSQL) vers Google Drive.
-# Écrit le 18/12/2026. Remplace rien : s'ajoute aux sauvegardes locales de vigie-backup (03 h 33, 5 jours).
+# Encrypted off-site copy of the daily Vigie accounts database dump (PostgreSQL) to Google Drive.
+# Supplements the local backups produced by vigie-backup (deploy/vps/backup.sh, kept 5 days).
 #
-#  - prend le dump le plus récent de /home/vigie/vigie/backups (produit par deploy/vps/backup.sh) ;
-#  - le contrôle (en-tête PGDMP, taille, table des matières lisible par pg_restore dans le conteneur vigie-db) ;
-#  - le chiffre avec la clé PUBLIQUE de Vigie (le serveur ne peut pas relire la copie ; la clé privée est gardée
-#    hors du serveur : VIGIE_COMPTES_GPG_CLE_PRIVEE_B64) ;
-#  - l'envoie sur gdrive:Vigie-Archives/comptes/ et vérifie le MD5 côté Drive ;
-#  - supprime DÉFINITIVEMENT (sans corbeille) les copies de plus de 5 jours : la promesse de confidentialité de
-#    Vigie est « un compte supprimé disparaît de toute copie en 7 jours au plus ».
-# Rien de personnel n'est écrit dans le journal (ni adresse, ni contenu), seulement des tailles et des noms de fichiers.
+# - Picks the newest dump named vigie-YYYYMMDDTHHMMZ.dump in /home/vigie/vigie/backups and checks its date (from its
+#   name), size, PGDMP header, and pg_restore TOC.
+# - Encrypts with the public GPG key only (private key VIGIE_COMPTES_GPG_CLE_PRIVEE_B64 stays off-server).
+# - Uploads to gdrive:Vigie-Archives/comptes/ under a temporary name, reads its MD5 back from Drive, and only then
+#   replaces an earlier copy of the same dump: a failed or corrupt upload never removes the copy already there.
+# - Purges remote copies permanently (no trash). The age of a copy is counted from the date of its dump, written in
+#   its name (comptes-YYYYMMDDTHHMMZ.dump.gpg, UTC), not from the upload: a copy uploaded a day late still expires
+#   on time. A name with no date, or a date in the future, falls back on the age of the file on Drive. Two steps:
+#   - first, whatever happens next, every copy whose dump is 142 h old or more: the privacy page promises that a
+#     deleted account is gone from every backup within 7 days (168 h); the timer runs once a day at 06:45 Paris
+#     time plus up to 5 min, so two runs are 25 h 06 apart at most (the night the clocks go back, with systemd's
+#     1 min accuracy) and a copy goes 167 h 06 after its dump at the latest, as long as the script runs (a host
+#     down, or a run skipped because the previous one still holds the lock, delays it);
+#   - then, ONLY AFTER the new copy is uploaded and its MD5 verified, every copy whose dump is 120 h old or more.
+# - Reports every outcome (success or failure reason) to Gatus external endpoint "Sauvegardes / Comptes Vigie".
+# No personal data is logged (only file names, sizes, ages, and TOC counts).
 set -euo pipefail
 umask 077
 
-SRC_DIR=/home/vigie/vigie/backups
+SRC_DIR="${COMPTES_SRC_DIR:-/home/vigie/vigie/backups}"
 REMOTE="${COMPTES_DRIVE_REMOTE:-gdrive:Vigie-Archives/comptes}"
-RETENTION="${COMPTES_RETENTION:-5d}"
+RETENTION_HOURS="${COMPTES_RETENTION_HOURS:-120}"
+CEILING_HOURS="${COMPTES_CEILING_HOURS:-142}"
 MAX_AGE_H="${COMPTES_DUMP_MAX_AGE_H:-36}"
-export GNUPGHOME=/root/.gnupg-comptes
-PRUNE_FAIL=0
+export GNUPGHOME="${COMPTES_GNUPGHOME:-/root/.gnupg-comptes}"
+LOCK_FILE="${COMPTES_LOCK_FILE:-/run/lock/copier-comptes-drive.lock}"
+TMP_PARENT="${COMPTES_TMP_DIR:-/var/tmp}"
+GATUS_URL="${GATUS_URL:-http://127.0.0.1:3001}"
+PG_RESTORE_BIN="${COMPTES_PG_RESTORE_BIN:-}"
+
+START_TS=$(date +%s)
+TMP=""
+gatus_pushed=0
 
 log() { echo "[copier-comptes-drive] $*"; }
-fail() { echo "[copier-comptes-drive] ECHEC : $*" >&2; exit 1; }
+push_gatus() { # $1 = true|false, $2 = URL-safe error slug without spaces
+	gatus_pushed=1
+	curl -fsS -o /dev/null -m 10 -X POST -H "Authorization: Bearer ${ORACLE_GATUS_PUSH_TOKEN:-}" \
+		"${GATUS_URL}/api/v1/endpoints/sauvegardes_comptes-vigie/external?success=$1&error=${2:-}&duration=$(($(date +%s) - START_TS))s" || true
+}
+fail() {
+	local slug="${1:-echec}"
+	local msg="${2:-$slug}"
+	echo "[copier-comptes-drive] FAILED: $msg" >&2
+	if [ "$gatus_pushed" -eq 0 ]; then
+		push_gatus false "$slug"
+	fi
+	exit 1
+}
+cleanup() { [ -z "$TMP" ] || rm -rf "$TMP"; }
+on_err() {
+	if [ "$gatus_pushed" -eq 0 ]; then
+		push_gatus false "echec-ligne-$1"
+	fi
+}
+trap 'on_err $LINENO' ERR
+trap cleanup EXIT
 
-exec 9>/run/lock/copier-comptes-drive.lock
-flock -n 9 || { log "déjà en cours, rien à faire"; exit 0; }
+# Seconds since the epoch of a dump stamp YYYYMMDDTHHMMZ (UTC, as deploy/vps/backup.sh names its dumps).
+stamp_epoch() {
+	[[ "$1" =~ ^([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})Z$ ]] || return 1
+	date -u -d "${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]} ${BASH_REMATCH[4]}:${BASH_REMATCH[5]}" +%s
+}
 
-FPR=$(gpg --batch --list-keys --with-colons 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}')
-[ -n "$FPR" ] || fail "aucune clé publique dans $GNUPGHOME"
+# Deletes every copy on Drive whose dump is at least $1 hours old, by the date in its name (temporary .new uploads
+# included). A name with no date, or a date more than an hour in the future, falls back on rclone's age of the file.
+# Non-zero status if a listing or a deletion failed.
+purge_dumps_older_than() {
+	local max_s=$(($1 * 3600)) now listing f dump_s failed=0
+	now=$(date +%s)
+	listing=$(rclone lsf "$REMOTE" --files-only --include 'comptes-*.dump.gpg*') || return 1
+	while IFS= read -r f; do
+		[ -n "$f" ] || continue
+		local stamp=${f#comptes-}
+		stamp=${stamp%%.dump.gpg*}
+		if dump_s=$(stamp_epoch "$stamp") && [ "$dump_s" -le $((now + 3600)) ]; then
+			if [ $((now - dump_s)) -ge "$max_s" ]; then
+				if rclone deletefile "$REMOTE/$f" --drive-use-trash=false; then
+					log "deleted $f (dump $(((now - dump_s) / 3600)) h old)"
+				else
+					failed=1
+				fi
+			fi
+		else
+			log "WARNING: no dump date in $f, or one in the future, using its age on Drive"
+			rclone delete "$REMOTE" --include "$f" --min-age "${1}h" --drive-use-trash=false -v || failed=1
+		fi
+	done <<<"$listing"
+	return "$failed"
+}
 
-# 1. Purge d'abord, pour tenir la promesse de 7 jours même si l'envoi échoue plus bas.
-rclone mkdir "$REMOTE" || fail "dossier Drive inaccessible ($REMOTE)"
-log "purge Drive : copies de plus de $RETENTION (suppression définitive, sans corbeille)"
-if ! rclone delete "$REMOTE" --min-age "$RETENTION" --include 'comptes-*.dump.gpg' --drive-use-trash=false -v 2>&1 | grep -E "Deleted|ERROR" ; then
-  : # grep sort 1 quand rien n'est supprimé : normal
+mkdir -p "$(dirname "$LOCK_FILE")"
+exec 9>"$LOCK_FILE"
+flock -n 9 || { log "already running, skipping"; exit 0; }
+
+# Settings: whole hours (base 10 even with a leading zero). The retention leaves a day over the dump age limit, so
+# the copy just uploaded is never purged; the ceiling keeps the 7-day promise.
+for v in CEILING_HOURS RETENTION_HOURS MAX_AGE_H; do
+	[[ "${!v}" =~ ^[0-9]{1,4}$ ]] || fail "echec-reglage" "$v must be a whole number of hours"
+	printf -v "$v" '%d' "$((10#${!v}))"
+done
+[ "$CEILING_HOURS" -le 142 ] && [ "$RETENTION_HOURS" -le "$CEILING_HOURS" ] \
+	&& [ "$RETENTION_HOURS" -ge $((MAX_AGE_H + 24)) ] \
+	|| fail "echec-reglage" "need COMPTES_DUMP_MAX_AGE_H + 24 <= COMPTES_RETENTION_HOURS <= COMPTES_CEILING_HOURS <= 142"
+
+# 1. Verify the remote directory is reachable, then apply the privacy ceiling before anything else can stop the
+#    script (a missing key or an old dump must not keep copies too long). A failure here does not stop today's
+#    copy: if the rest succeeds, the purge of step 6 removes these copies too; if the rest fails, Gatus gets that
+#    failure.
+rclone mkdir "$REMOTE" || fail "echec-drive-mkdir" "Drive directory unreachable ($REMOTE)"
+log "privacy ceiling: deleting Drive copies whose dump is ${CEILING_HOURS} h old or more (permanent, no trash)"
+if ! purge_dumps_older_than "$CEILING_HOURS"; then
+	log "WARNING: the ceiling purge failed, going on with today's copy"
 fi
-[ "${PIPESTATUS[0]}" -eq 0 ] || { PRUNE_FAIL=1; log "ATTENTION : la purge Drive a échoué"; }
 
-# 2. Dump le plus récent, contrôlé.
-DUMP=$(ls -1t "$SRC_DIR"/vigie-*.dump 2>/dev/null | head -n1 || true)
-[ -n "$DUMP" ] || fail "aucun dump dans $SRC_DIR"
-AGE_H=$(( ( $(date +%s) - $(stat -c %Y "$DUMP") ) / 3600 ))
-[ "$AGE_H" -le "$MAX_AGE_H" ] || fail "le dernier dump a ${AGE_H} h (> ${MAX_AGE_H} h) : vigie-backup n'a pas tourné"
-SIZE=$(stat -c %s "$DUMP")
-[ "$SIZE" -ge 10240 ] || fail "dump trop petit ($SIZE octets)"
-[ "$(head -c5 "$DUMP")" = "PGDMP" ] || fail "en-tête PGDMP absent : ce n'est pas un dump PostgreSQL"
-VIGIE_UID=$(id -u vigie)
-TOC=$(runuser -u vigie -- env XDG_RUNTIME_DIR="/run/user/$VIGIE_UID" podman exec -i vigie-db pg_restore -l < "$DUMP" 2>/dev/null | grep -vc '^;' || true)
-[ "${TOC:-0}" -ge 20 ] || fail "table des matières illisible par pg_restore (${TOC:-0} entrées)"
-log "dump contrôlé : $(basename "$DUMP"), $SIZE octets, ${AGE_H} h, $TOC entrées dans la table des matières"
+FPR=$(gpg --batch --list-keys --with-colons 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}' || true)
+[ -n "$FPR" ] || fail "echec-gpg-cle" "no public key found in $GNUPGHOME"
 
-# 3. Chiffrement (clé publique seulement), dans un dossier privé à l'unité.
-TMP=$(mktemp -d /var/tmp/comptes-drive.XXXXXX)
-trap 'rm -rf "$TMP"' EXIT
-STAMP=$(basename "$DUMP" .dump); STAMP=${STAMP#vigie-}
+# 2. Pick and validate the latest local dump.
+DUMP=$(ls -1t "$SRC_DIR"/vigie-????????T????Z.dump 2>/dev/null | head -n1 || true)
+[ -n "$DUMP" ] || fail "echec-aucun-dump" "no dump found in $SRC_DIR"
+STAMP=$(basename "$DUMP" .dump)
+STAMP=${STAMP#vigie-}
+DUMP_S=$(stamp_epoch "$STAMP") || fail "echec-dump-nom" "no valid dump date in $(basename "$DUMP"): its copy could not expire on time"
+
+# The age comes from the name, which the purges read too: a dump copied or restored later is not taken for new.
+NOW_S=$(date +%s)
+[ "$DUMP_S" -le $((NOW_S + 3600)) ] || fail "echec-dump-nom" "$(basename "$DUMP") is dated in the future"
+AGE_H=$(((NOW_S - DUMP_S) / 3600))
+[ "$AGE_H" -le "$MAX_AGE_H" ] || fail "echec-dump-ancien" "latest dump is ${AGE_H}h old (> ${MAX_AGE_H}h): vigie-backup did not run"
+
+SIZE=$(stat -c %s "$DUMP") || fail "echec-dump-stat" "cannot read the size of $(basename "$DUMP")"
+[ "$SIZE" -ge 10240 ] || fail "echec-dump-taille" "dump too small ($SIZE bytes)"
+
+[ "$(head -c5 "$DUMP")" = "PGDMP" ] || fail "echec-dump-entete" "missing PGDMP header: not a PostgreSQL custom dump"
+
+if [ -n "$PG_RESTORE_BIN" ]; then
+	TOC_OUT=$("$PG_RESTORE_BIN" -l <"$DUMP" 2>/dev/null) || fail "echec-pg-restore" "pg_restore -l failed"
+else
+	VIGIE_UID=$(id -u vigie)
+	TOC_OUT=$(runuser -u vigie -- env XDG_RUNTIME_DIR="/run/user/$VIGIE_UID" podman exec -i vigie-db pg_restore -l <"$DUMP" 2>/dev/null) \
+		|| fail "echec-pg-restore" "pg_restore -l failed"
+fi
+TOC=$(printf '%s\n' "$TOC_OUT" | grep -vc '^;' || true)
+[ "${TOC:-0}" -ge 20 ] || fail "echec-pg-restore" "pg_restore TOC too short (${TOC:-0} entries)"
+log "dump verified: $(basename "$DUMP"), $SIZE bytes, ${AGE_H}h old, $TOC TOC entries"
+
+# 3. Encrypt with the public GPG key in a private temporary directory.
+TMP=$(mktemp -d "$TMP_PARENT/comptes-drive.XXXXXX") || fail "echec-tmp" "cannot create a temporary directory in $TMP_PARENT"
 NAME="comptes-${STAMP}.dump.gpg"
 gpg --batch --yes --no-tty --trust-model always --compress-algo none -r "$FPR" -o "$TMP/$NAME" -e "$DUMP" 2>/dev/null \
-  || fail "chiffrement"
-ENC_SIZE=$(stat -c %s "$TMP/$NAME")
+	|| fail "echec-gpg-chiffrement" "GPG encryption failed"
+ENC_SIZE=$(stat -c %s "$TMP/$NAME") || fail "echec-gpg-chiffrement" "no encrypted file"
 LOCAL_MD5=$(md5sum "$TMP/$NAME" | cut -d' ' -f1)
 
-# 4. Envoi sans écraser (si le même fichier est déjà sur Drive avec le même MD5, on ne refait rien).
-REMOTE_MD5=$(rclone md5sum "$REMOTE" --include "$NAME" 2>/dev/null | awk '{print $1}' | head -n1 || true)
-if [ "$REMOTE_MD5" = "$LOCAL_MD5" ] && [ -n "$REMOTE_MD5" ]; then
-  log "déjà sur Drive à l'identique : $NAME"
-else
-  [ -z "$REMOTE_MD5" ] || { rclone deletefile "$REMOTE/$NAME" --drive-use-trash=false; log "ancienne version différente supprimée avant renvoi"; }
-  rclone copyto "$TMP/$NAME" "$REMOTE/$NAME" || fail "envoi vers Drive"
-  REMOTE_MD5=$(rclone md5sum "$REMOTE" --include "$NAME" 2>/dev/null | awk '{print $1}' | head -n1 || true)
-  [ "$REMOTE_MD5" = "$LOCAL_MD5" ] || fail "MD5 différent côté Drive après envoi (local $LOCAL_MD5, Drive ${REMOTE_MD5:-absent})"
+# 4. Upload under a temporary name and read its MD5 back from Drive (the md5sum status counts, not only its output).
+#    GPG output differs at each run, so a copy of the same dump already on Drive never has the same MD5: it is
+#    replaced, but only once the new one is verified.
+EARLIER=$(rclone lsf "$REMOTE" --files-only --include "$NAME") || fail "echec-drive-liste" "cannot list $REMOTE"
+rclone copyto "$TMP/$NAME" "$REMOTE/$NAME.new" || fail "echec-drive-envoi" "rclone copyto to Drive failed"
+if ! MD5_OUT=$(rclone md5sum "$REMOTE" --include "$NAME.new"); then
+	rclone deletefile "$REMOTE/$NAME.new" --drive-use-trash=false || true
+	fail "echec-drive-md5" "rclone md5sum failed after upload"
 fi
-N=$(rclone lsf "$REMOTE" --include 'comptes-*.dump.gpg' 2>/dev/null | wc -l)
-log "OK : $NAME ($SIZE octets en clair, $ENC_SIZE octets chiffrés, MD5 vérifié sur Drive) ; $N copie(s) sur Drive"
-[ "$PRUNE_FAIL" -eq 0 ] || fail "copie faite, mais la purge des anciennes copies a échoué (à regarder)"
+REMOTE_MD5=$(printf '%s\n' "$MD5_OUT" | awk 'NR == 1 {print $1}')
+if [ "$REMOTE_MD5" != "$LOCAL_MD5" ]; then
+	rclone deletefile "$REMOTE/$NAME.new" --drive-use-trash=false || true
+	fail "echec-drive-md5" "MD5 mismatch after upload (local=$LOCAL_MD5, remote=${REMOTE_MD5:-missing})"
+fi
+
+# 5. The new copy is verified: replace the earlier copy of the same dump, if any.
+if [ -n "$EARLIER" ]; then
+	rclone deletefile "$REMOTE/$NAME" --drive-use-trash=false || fail "echec-drive-remplacement" "cannot remove the earlier copy of $NAME"
+	log "earlier copy of the same dump replaced"
+fi
+rclone moveto "$REMOTE/$NAME.new" "$REMOTE/$NAME" || fail "echec-drive-renommage" "cannot rename $NAME.new (verified, kept)"
+
+# 6. Purge copies whose dump is RETENTION_HOURS old or more, ONLY AFTER the upload and the MD5 check succeeded.
+log "purging Drive copies whose dump is ${RETENTION_HOURS} h old or more (permanent, no trash)"
+purge_dumps_older_than "$RETENTION_HOURS" || fail "echec-drive-purge" "Drive retention purge failed after a verified upload"
+
+N=$(rclone lsf "$REMOTE" --files-only --include 'comptes-*.dump.gpg' 2>/dev/null | wc -l || true)
+log "OK: $NAME ($SIZE bytes plain, $ENC_SIZE bytes encrypted, Drive MD5 verified); $N copy(ies) on Drive"
+push_gatus true
