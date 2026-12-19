@@ -8,6 +8,7 @@
 // hold, a snapshot that cannot be used (old, not there, an API without the rain of 3 hours) and every other moment of the bar
 // are read as before. A cell read in full (a hover, a card, a trip along the ruler of time and back) is drawn from that reading
 // while it is fresh, with the 5-minute rain over France; the snapshot is asked again every 5 minutes while the page is on screen.
+// Both sources keep their credit, each cell read in full its own: the pills drawn from each name it, side by side when a view mixes them.
 // The snapshot never outlives its readings: the age of each row is checked each time a pill is drawn, a row past
 // `TOWNS_NOW_MAX_AGE_S` draws nothing and its cell is read as before, and a snapshot the site says is no longer usable is dropped
 // at once (a request that fails keeps the last one, row by row, until its rows are too old).
@@ -15,6 +16,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import type { TownInView, TownPill } from './townMarkers';
 import {
 	cellKey,
+	creditParts,
 	moments,
 	readAt,
 	TOWNS_MIN_ZOOM,
@@ -29,7 +31,10 @@ import { townsNowReadings, townsNowTooOld, type TownNow, type TownsNowAnswer } f
 export const TOWNS_KEY = 'vigie-towns-map';
 const REFRESH_MS = 900_000;
 const RETRY_MS = 60_000;
-/** The snapshot of the towns is asked again after as long as the site keeps it (`TTL_S.townsNow`), also after a failure or an unusable answer. */
+/**
+ * The snapshot of the towns is asked again by the page every 5 minutes, also after a failure or an unusable answer (the site keeps it
+ * a minute, `TTL_S.townsNow`, and the API reads the towns twice an hour).
+ */
 export const SNAPSHOT_REFRESH_MS = 300_000;
 
 /** The stored choice; anything unreadable gives "on". */
@@ -53,8 +58,11 @@ export class TownLayer {
 	 * that holds it; undefined without a ruler.
 	 */
 	at = $state<number | null | undefined>(undefined);
-	/** The weather of each cell read (null: the API could not read it), and when. */
-	readonly cells = new SvelteMap<string, { weather: TownWeather | null; at: number }>();
+	/** The weather of each cell read (null: the API could not read it), when, and the credit of the answer it came from. */
+	readonly cells = new SvelteMap<
+		string,
+		{ weather: TownWeather | null; at: number; credit: string | null }
+	>();
 	#loading = new Set<string>();
 	/**
 	 * What the snapshot of the towns gives, by cell, for the moment "now", with the time of each reading; null until one usable
@@ -67,7 +75,8 @@ export class TownLayer {
 	/** The site's share of the day is used up: some towns have no pill. */
 	paused = $state(false);
 	failed = $state(false);
-	attribution = $state<string | null>(null);
+	/** The credit of the snapshot drawn (each cell read in full keeps its own): given while a pill is drawn from it. */
+	#snapshotCredit = $state<string | null>(null);
 	/** The current minute (epoch seconds), so that "now" moves on with the page open. */
 	now = $state(Math.floor(Date.now() / 1000));
 
@@ -133,20 +142,37 @@ export class TownLayer {
 	 * `REFRESH_MS` ago, is drawn from the snapshot when it holds the cell and its reading is not too old; a cell read in full and
 	 * fresh keeps its own reading (the 5-minute rain over France), as before the snapshot.
 	 */
-	readonly pills: TownPill[] | null = $derived.by(() => {
+	readonly #drawn = $derived.by(() => {
 		if (!this.#on) return null;
-		if (!this.near) return [];
+		if (!this.near) return { pills: [] as TownPill[], snapshot: false, cellCredits: [] as (string | null)[] };
 		const m = this.#moment();
 		const atNow = m.kind === 'now';
-		return this.towns.map((t) => {
+		let snapshot = false;
+		const cellCredits: (string | null)[] = [];
+		const pills = this.towns.map((t): TownPill => {
 			const key = cellKey(t);
 			const known = this.cells.get(key);
 			const fromSnapshot = atNow ? this.#fromSnapshot(key, this.now) : null;
 			const own =
 				known?.weather && (!fromSnapshot || this.now * 1000 - known.at < REFRESH_MS) ? known.weather : null;
 			const reading = own ? readAt(own, m, this.now) : fromSnapshot;
+			if (reading && own) cellCredits.push(known!.credit);
+			else if (reading) snapshot = true;
 			return { ...t, reading, label: t.name };
 		});
+		return { pills, snapshot, cellCredits };
+	});
+	readonly pills: TownPill[] | null = $derived(this.#drawn?.pills ?? null);
+
+	/**
+	 * The credits of what the pills show: that of the snapshot of the towns when a pill is drawn from it, and that of each cell read
+	 * in full a pill is drawn from (cells read from two answers of other sources give both), each part once; none while the layer
+	 * is off.
+	 */
+	readonly attributions: string[] = $derived.by(() => {
+		const drawn = this.#drawn;
+		if (!drawn) return [];
+		return creditParts([drawn.snapshot ? this.#snapshotCredit : null, ...drawn.cellCredits]);
 	});
 
 	/**
@@ -204,7 +230,8 @@ export class TownLayer {
 			// The site says it has no snapshot to give (old, not there, unreadable), or gives one with no town: the last one goes.
 			const readings = townsNowReadings(answer);
 			this.#snapshot = readings.size ? readings : null;
-			if (answer.usable && readings.size && answer.attribution) this.attribution = answer.attribution;
+			// The credit goes with the snapshot: a new one without a credit does not keep the credit of the one before.
+			this.#snapshotCredit = answer.usable && readings.size ? (answer.attribution ?? null) : null;
 		} catch {
 			// Asked again in 5 minutes; the rows of the last usable answer are drawn until they are too old, then their cells are read.
 		} finally {
@@ -222,16 +249,22 @@ export class TownLayer {
 			if (!response.ok) throw new Error(String(response.status));
 			const answer = (await response.json()) as TownsAnswer;
 			const at = Date.now();
-			for (const t of answer.towns) this.cells.set(cellKey(t), { weather: t.weather, at });
+			for (const t of answer.towns)
+				this.cells.set(cellKey(t), {
+					weather: t.weather,
+					at,
+					credit: t.weather ? (t.credit ?? answer.attribution ?? null) : null
+				});
 			this.paused = answer.paused;
-			if (answer.attribution) this.attribution = answer.attribution;
 			this.failed = false;
 		} catch {
 			// Asked again after a minute; what was read before stays drawn.
 			const now = Date.now();
 			for (const [key] of list) {
-				const weather = this.cells.get(key)?.weather ?? null;
-				this.cells.set(key, { weather, at: weather ? now - REFRESH_MS + RETRY_MS : now });
+				const known = this.cells.get(key);
+				const weather = known?.weather ?? null;
+				const credit = known?.credit ?? null;
+				this.cells.set(key, { weather, credit, at: weather ? now - REFRESH_MS + RETRY_MS : now });
 			}
 			this.failed = true;
 		} finally {

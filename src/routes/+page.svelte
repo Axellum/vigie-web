@@ -1604,7 +1604,7 @@
 		}
 		if (travelOn && trips.attribution) list.push(trips.attribution);
 		if (showFires && fireFirst?.attribution) list.push(fireFirst.attribution);
-		if (towns.on && towns.attribution) list.push(towns.attribution);
+		if (towns.on) list.push(...towns.attributions);
 		if (tides.on && tides.attribution) list.push(tides.attribution);
 		if (sargassum.attribution) list.push(sargassum.attribution);
 		if (observedRain.on && observedRain.data?.attribution) list.push(observedRain.data.attribution);

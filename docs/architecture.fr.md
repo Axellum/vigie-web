@@ -20,7 +20,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   et le widget lisent seuls : des textes courts et des formes partagées (une forme par territoire, pas une par
   vigilance). Les textes complets arrivent avec la page de l'alerte ou avec `/data/warning/<cc>/<id>.json`.
 - **Les pastilles météo de la carte, à « Maintenant », viennent d'une seule réponse.** L'API lit la météo d'une liste fixe
-  d'environ 2 200 villes une fois par heure et la garde prête (`GET /v1/towns/weather`) ; le site la sert, raccourcie, à
+  de villes (3 832 le 19/12/2026) deux fois par heure, à 7 et 47 minutes, et la garde prête (`GET /v1/towns/weather`) ; le site la sert, raccourcie, à
   `/data/towns-now.json` (gardée une minute, une fois pour tous les visiteurs). Une pastille dont la maille de la grille
   météo s'y trouve n'a besoin d'aucune requête propre (environ la moitié des villes que le fond de carte nomme, le 18/12/2026 : la liste est celle de l'API, pas celle de la carte) ; la page la demande d'abord, puis toutes les 5 minutes tant qu'elle
   est à l'écran. Les mailles qu'elle ne contient pas, les autres échéances de la barre (demain, une heure à venir), la
@@ -29,13 +29,15 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   prochaines heures : `usable: false` avec une raison, jamais une erreur). La pluie d'une telle pastille est la somme des 3
   prochaines heures du modèle ; une fois la maille lue en entier (un survol, une carte), elle montre la pluie à 5 minutes
   de PIAF sur la France, qui peut différer (jusqu'à 8,6 mm à Nice le 18/12/2026, 4 pastilles sur 25 villes de France
-  changeant leur goutte). `src/lib/townsNow.ts`, `src/lib/townLayer.svelte.ts`.
+  changeant leur goutte). Chaque source garde son crédit : une vue dont les pastilles viennent à la fois de la liste et de
+  mailles lues en entier les nomme toutes les deux. `src/lib/townsNow.ts`, `src/lib/townLayer.svelte.ts`.
 - **Autour de moi** (`/near`). Le lieu est choisi dans le navigateur (sa position, un clic sur la carte, ou l'adresse
   de la page, `#lat,lon,radius[,profile]`) et l'appariement s'y fait, sur les données que chaque visiteur charge : les
   vigilances des pays alentour (une zone qui contient le lieu, un tronçon de cours d'eau à moins de 5 km, les zones à
   moins de 2 km quand une côte simplifiée laisse le lieu dehors, comme les marges de l'API) et les dangers dans le rayon.
   Le pays où se trouve le lieu vient de frontières simplifiées (`src/lib/data/borders.json`, tous les pays des
-  frontières du monde de l'API, 300 ko compressés, chargés avec le premier lieu). Seule la météo a besoin du serveur : la
+  frontières du monde de l'API, les frontières terrestres de la France et de la Guyane venant de l'IGN ; 216 ko en Brotli,
+  chargés avec le premier lieu). Seule la météo a besoin du serveur : la
   page envoie la position arrondie à la grille météo de l'API (0,05°, environ 5 km), et le serveur met en cache chaque
   point de grille et borne les requêtes qui atteignent l'API (`docs/configuration.fr.md`, « Météo par lieu »). Ce que le
   navigateur sait d'un lieu vit dans `src/lib/placeState.svelte.ts` (les vigilances, les dangers, la météo, la marée et
@@ -85,9 +87,10 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 - **Vent prévu** (AROME et ARPEGE de Météo-France, via l'API : `GET /v1/wind/field`, son ADR 0038), une couche de la
   carte, éteinte tant que le visiteur ne l'allume pas (`src/lib/windField.ts`, `windFieldLayer.svelte.ts`,
   `windFlow.ts`) : de fins traits qui suivent le vent à 10 m de l'heure pleine la plus proche de maintenant, sur un canevas
-  à part au-dessus de celui de MapLibre (voir l'ordre plus bas), environ 30 images par seconde (un trait par 25 x 25
-  pixels, chacun une courte ligne passant par les dernières positions de sa tête, estompée avec l'âge), rien n'est
-  dessiné pendant que la carte bouge, des traits fixes avec « réduire les animations ». Les grilles sont des images (le
+  à part au-dessus de celui de MapLibre (voir l'ordre plus bas), environ 30 images par seconde, moins quand une image occupe
+  la page plus longtemps que cela (la suivante attend deux fois plus : environ la moitié du temps de la page reste au reste,
+  `flowWait` de `windFlowMath.ts`) (un trait par 25 x 25 pixels, chacun une courte ligne passant par les dernières
+  positions de sa tête, estompée avec l'âge), rien n'est dessiné pendant que la carte bouge, des traits fixes avec « réduire les animations ». Les grilles sont des images (le
   rouge pour la composante est, le vert pour la composante nord, le bleu là où le modèle a une valeur) : celle du monde
   (0,5°) toujours, celle de l'Europe (0,2°) à partir du zoom 3, celle de la France (AROME, 0,05°) à partir du zoom 5, la
   plus fine qui a une valeur l'emportant et se fondant dans la plus grossière sur son bord. La liste est
@@ -155,7 +158,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 | `src/lib/server/vigie.ts`, `cache.ts`                   | Le client de l'API et son cache (le seul endroit qui parle à l'API).                                                                                                                                                                               |
 | `src/lib/transform.ts`                                  | Des réponses de l'API aux modèles du site (fonctions pures, testées).                                                                                                                                                                              |
 | `src/lib/geo.ts`, `src/lib/data/countries.json`         | Les boîtes de chaque pays dont l'API a une frontière (Natural Earth, domaine public, par `scripts/build-countries.mjs` ; relancez-le quand les frontières de l'API changent).                                                                      |
-| `src/lib/near.ts`, `src/lib/data/borders.json`          | Où se trouve un lieu : les vigilances qui le couvrent, les cours d'eau et les dangers alentour, son pays (frontières simplifiées par `scripts/build-countries.mjs`).                                                                               |
+| `src/lib/near.ts`, `src/lib/data/borders.json`          | Où se trouve un lieu : les vigilances qui le couvrent, les cours d'eau et les dangers alentour, son pays (frontières simplifiées par `scripts/build-countries.mjs` ; frontières terrestres de la France : IGN, Licence Ouverte 2.0).               |
 | `src/lib/sentence.ts`, `src/lib/profiles.ts`            | Autour de moi : le lieu en une phrase, et l'ordre des cartes pour chaque profil.                                                                                                                                                                   |
 | `src/lib/events.ts`                                     | Le monde en événements (`/v1/events`, compact, lu par le serveur toutes les 5 min et servi périmé pendant qu'on le relit) : les titres, la phrase.                                                                                                 |
 | `src/lib/followed.ts`                                   | Les lieux suivis dans le navigateur (localStorage, jamais envoyés) ; ceux d'un compte viennent de `/account/places.json` (privé).                                                                                                                  |

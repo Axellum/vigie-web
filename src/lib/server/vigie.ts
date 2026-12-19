@@ -15,6 +15,7 @@ import { hasBox } from '#lib/geo.js';
 import { snapToGrid, WEATHER_GRID_DEG } from '#lib/near.js';
 import {
 	cellKey,
+	joinCredits,
 	TOWN_DAYS,
 	TOWN_HOURS,
 	TOWNS_PER_REQUEST,
@@ -178,8 +179,11 @@ export const TTL_S = {
 	surfBuoys: 86_400,
 	// Coastal Météo-France 6-minute station observation with wind forecast comparison (API caches 6-min obs).
 	surfStation: 360,
-	// VigiEau French drought restrictions are snapped on the API grid and updated hourly.
+	// VigiEau French drought restrictions are snapped on the API grid and updated hourly: the API keeps an answer an hour.
 	drought: 3600,
+	// An answer that says `unavailable` (VigiEau cannot say) is a hole of the source, not its daily data: the API keeps it five
+	// minutes (`UNAVAILABLE_TTL_SECONDS` of vigie-api) and asks again; the site keeps it as long, not an hour.
+	droughtUnavailable: 300,
 	// CAMS pollen forecasts are hourly; the API keeps them an hour.
 	pollens: 3600,
 	// Madininair publishes its sargassum bulletin once a day at noon in Martinique; the API keeps it 30 minutes.
@@ -198,8 +202,9 @@ export const TTL_S = {
 	seaPlaceIds: 21_600,
 	// The radar sends an image every 5 minutes; the list is not asked again before. A tile of an image never changes.
 	radar: 300,
-	// The weather of the 2,200 towns the API keeps ready (read once an hour) is served by the API with `max-age=300`: asked again
-	// after as long. An answer the site cannot use (the API has no fresh one, or not yet the rain of 3 hours) is asked again after a minute.
+	// The weather of the towns the API keeps ready (read twice an hour, at 7 and 47 past, ADR 0089 of vigie-api; served with
+	// `max-age=300`) is asked again after a minute, once for every visitor, so that a new read shows within a minute of the API having
+	// it; an answer the site cannot use (the API has no fresh one, or not yet the rain of 3 hours) is asked again after a minute too.
 	townsNow: 60,
 	townsNowUnusable: 60,
 	radarNowcast: 60,
@@ -680,17 +685,24 @@ function townShare(): SlidingBudget {
 	return townBudget;
 }
 
-async function readTowns(cells: { lat: number; lon: number }[]): Promise<(TownWeather | null)[]> {
+/**
+ * What the site keeps of a town's cell: its weather and the credit of the answer of the API it came from. The credit goes with the
+ * cell, not with the last answer read: a cell kept in the cache, read from another source than the cells read after it, keeps its own.
+ */
+interface TownRead {
+	weather: TownWeather | null;
+	credit: string | null;
+}
+
+async function readTowns(cells: { lat: number; lon: number }[]): Promise<TownRead[]> {
 	const query = new URLSearchParams(cells.map((c) => ['at', `${c.lat},${c.lon}`]));
 	query.set('hours', String(TOWN_HOURS));
 	query.set('days', String(TOWN_DAYS));
 	query.set('medium_range', 'true');
 	const { places, attribution } = townsFromApi(await getJson(`/v1/points?${query}`, 40_000));
-	if (attribution) townAttribution = attribution;
 	if (places.length !== cells.length) throw new ApiError('Vigie API answered another number of places', null);
-	return places;
+	return places.map((weather) => ({ weather, credit: attribution }));
 }
-let townAttribution: string | null = null;
 
 /**
  * The weather of the cells of some towns (at most `TOWNS_PER_REQUEST`, already on the grid), in the order given. The cells not in
@@ -700,12 +712,12 @@ let townAttribution: string | null = null;
 export async function getTowns(cells: { lat: number; lon: number }[]): Promise<TownsAnswer> {
 	const asked: { lat: number; lon: number }[] = [];
 	let paused = false;
-	let batch: Promise<(TownWeather | null)[]> | null = null;
+	let batch: Promise<TownRead[]> | null = null;
 	const results = await Promise.allSettled(
 		cells.map((cell) =>
-			townCache.get<TownWeather | null>(
+			townCache.get<TownRead>(
 				`town:${cellKey(cell)}`,
-				(value) => (value ? TTL_S.point * 1000 : TOWN_MISSING_TTL_MS),
+				(value) => (value.weather ? TTL_S.point * 1000 : TOWN_MISSING_TTL_MS),
 				() => {
 					if (!townShare().take()) {
 						paused = true;
@@ -721,18 +733,17 @@ export async function getTowns(cells: { lat: number; lon: number }[]): Promise<T
 			)
 		)
 	);
-	return {
-		towns: cells.map((cell, i) => {
-			const r = results[i];
-			return { lat: cell.lat, lon: cell.lon, weather: r.status === 'fulfilled' ? r.value.value : null };
-		}),
-		attribution: townAttribution,
-		paused
-	};
+	const towns = cells.map((cell, i) => {
+		const r = results[i];
+		const read = r.status === 'fulfilled' ? r.value.value : null;
+		const weather = read?.weather ?? null;
+		return { lat: cell.lat, lon: cell.lon, weather, credit: weather ? read!.credit : null };
+	});
+	return { towns, attribution: joinCredits(towns.map((t) => t.credit)), paused };
 }
 
 // The snapshot of the towns (`/data/towns-now.json`): the answer of `GET /v1/towns/weather`, ready in the API for every visitor, shortened.
-// One entry, so a few at most. No budget of the day: the API reads it once an hour whoever asks, and the site asks it once a minute at most.
+// One entry, so a few at most. No budget of the day: the API reads it twice an hour whoever asks, and the site asks it once a minute at most.
 const townsNowCache = new TtlCache(Date.now, 15_000, 4, 'towns_now');
 
 /**
@@ -1474,13 +1485,21 @@ export async function getSpotStation(id: string): Promise<Cached<SpotStationRead
 	}
 }
 
+/** How long an answer of the drought is kept (seconds): five minutes when VigiEau could not say, an hour otherwise, as the API does. */
+export const droughtTtlS = (value: DroughtResponse | null): number =>
+	value?.status === 'unavailable' ? TTL_S.droughtUnavailable : TTL_S.drought;
+
 /** Detailed VigiEau drought restriction zones, decrees and usages around one snapped position (FR/DROM only). */
 export async function getDrought(lat: number, lon: number): Promise<Cached<DroughtResponse | null>> {
 	const cell = snapToGrid({ lat, lon });
-	return pointCache.get(`drought:${cell.lat},${cell.lon}`, TTL_S.drought * 1000, async () => {
-		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon), ...cellQuery });
-		return droughtFromApi(await getJson(`/v1/drought?${query}`, 15_000));
-	});
+	return pointCache.get(
+		`drought:${cell.lat},${cell.lon}`,
+		(v) => droughtTtlS(v) * 1000,
+		async () => {
+			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon), ...cellQuery });
+			return droughtFromApi(await getJson(`/v1/drought?${query}`, 15_000));
+		}
+	);
 }
 
 /** CAMS pollen concentrations and 4-day peaks around one snapped position (Europe only). */
@@ -1747,14 +1766,10 @@ export async function getRoutePoints(
 
 	const toFetch: { key: string; cell: { lat: number; lon: number } }[] = [];
 	for (const [key, cell] of unique) {
-		const town = townCache.peek<TownWeather | null>(`town:${key}`);
-		if (
-			town &&
-			!town.stale &&
-			town.value &&
-			townCacheCoversRoute(town.value, clampedHours, maxTimestampUtc)
-		) {
-			result.set(key, town.value);
+		const held = townCache.peek<TownRead>(`town:${key}`);
+		const town = held && !held.stale ? held.value.weather : null;
+		if (town && townCacheCoversRoute(town, clampedHours, maxTimestampUtc)) {
+			result.set(key, town);
 		} else {
 			toFetch.push({ key, cell });
 		}

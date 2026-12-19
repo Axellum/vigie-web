@@ -19,22 +19,23 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   Each country's answer is the one of `/data/warnings/<cc>.json`, which the country pages and the widget read on
   their own: short texts and shared shapes (one shape per territory, not one per warning). The full texts come with
   the alert's page or `/data/warning/<cc>/<id>.json`.
-- **The weather pills of the map, at "now", come from one answer.** The API reads the weather of a fixed list of about
-  2,200 towns once an hour and keeps it ready (`GET /v1/towns/weather`); the site serves it, shortened, as
+- **The weather pills of the map, at "now", come from one answer.** The API reads the weather of a fixed list of towns
+  (3,832 on 2026-12-19) twice an hour, at 7 and 47 past, and keeps it ready (`GET /v1/towns/weather`); the site serves it, shortened, as
   `/data/towns-now.json` (kept a minute, once for every visitor). A pill whose cell of the weather grid is in it needs no
   request of its own (about half of the towns the base map names are, on 2026-12-18: the list is the API's, not the map's); the page asks it first, and again every 5 minutes while it is on screen. The cells it does not hold, every
   other moment of the bar (tomorrow, a coming hour), the short card under the pointer and the whole card read the cell through
   `/data/towns.json` as before, and so does the page when the answer says it is not usable (the API has no fresh one, or not
   yet the rain of the next 3 hours: `usable: false` with a reason, never an error). The rain of such a pill is the sum of the
   model's next 3 hours; once the page has read the cell in full (a hover, a card) it shows the 5-minute rain of PIAF over
-  France, which can differ (up to 8.6 mm at Nice on 2026-12-18, 4 pills in 25 French towns changing their drop).
+  France, which can differ (up to 8.6 mm at Nice on 2026-12-18, 4 pills in 25 French towns changing their drop). Each source
+  keeps its credit: a view whose pills come from both the list and cells read in full names both.
   `src/lib/townsNow.ts`, `src/lib/townLayer.svelte.ts`.
 - **Near me** (`/near`). The place is chosen in the browser (its position, a click on the map, or the page's
   address, `#lat,lon,radius[,profile]`) and the matching is done there, on the data every visitor loads: the warnings of
   the countries around it (an area that holds it, a river section within 5 km, the areas within 2 km when a
   simplified coast leaves it outside, like the API's margins) and the hazards within the radius. Which country
   the place is in comes from simplified borders (`src/lib/data/borders.json`, every country of the API's
-  world borders, 300 kB compressed, loaded with the first place). Only the weather needs the server: the page sends the position rounded to the API's
+  world borders, the land borders of France and French Guiana from the IGN; 216 kB in Brotli, loaded with the first place). Only the weather needs the server: the page sends the position rounded to the API's
   weather grid (0.05°, about 5 km), and the server caches each grid point and bounds the requests that reach
   the API (`docs/configuration.md`, "Weather by place"). What the browser knows about one place lives in
   `src/lib/placeState.svelte.ts` (the warnings, hazards, weather, tide and surf spots it loads as the place changes) and each card
@@ -86,8 +87,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 - **Forecast wind** (Météo-France's AROME and ARPEGE, through the API: `GET /v1/wind/field`, its ADR 0038), a layer of the map,
   off until the visitor turns it on (`src/lib/windField.ts`, `windFieldLayer.svelte.ts`, `windFlow.ts`): thin trails that follow
   the wind at 10 m of the whole hour nearest to now, on a canvas of their own over MapLibre's (see the order below), about 30
-  images a second (one trail per 25 x 25 pixels, each a short line through the last positions of its head, faded with age),
-  nothing drawn while the map moves, still trails with "reduce motion". The grids are images (red the east component, green the
+  images a second, fewer where an image keeps the page busy longer than that (the next one waits twice as long: about half of
+  the page's time is left to the rest, `flowWait` of `windFlowMath.ts`) (one trail per 25 x 25 pixels, each a short line
+  through the last positions of its head, faded with age), nothing drawn while the map moves, still trails with "reduce motion". The grids are images (red the east component, green the
   north one, blue where the model has a value): the world's (0.5°) always, Europe's (0.2°) from zoom 3, France's (AROME, 0.05°)
   from zoom 5, the finest that has a value winning and faded into the coarser one over its edge. The list is
   `/data/wind-field.json` (kept 5 minutes, asked again every 10 minutes and when the hour turns); the images are relayed by
@@ -150,7 +152,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 | `src/lib/server/vigie.ts`, `cache.ts`                      | The API client and its cache (the only place that talks to the API).                                                                                                                                              |
 | `src/lib/transform.ts`                                     | API answers to the site's models (pure functions, tested).                                                                                                                                                        |
 | `src/lib/geo.ts`, `src/lib/data/countries.json`            | The boxes of every country the API has a border for (Natural Earth, public domain, by `scripts/build-countries.mjs`; run it again when the API's borders change).                                                 |
-| `src/lib/near.ts`, `src/lib/data/borders.json`             | Where a place stands: warnings that hold it, rivers and hazards around it, its country (borders simplified by `scripts/build-countries.mjs`).                                                                     |
+| `src/lib/near.ts`, `src/lib/data/borders.json`             | Where a place stands: warnings that hold it, rivers and hazards around it, its country (borders simplified by `scripts/build-countries.mjs`; France's land borders: IGN, Licence Ouverte 2.0).                    |
 | `src/lib/worldTints.ts`, `src/lib/data/world-borders.json` | The countries of the home map at world scale, in the colour of their highest warning (from `/v1/events`); borders simplified further by `scripts/build-world-borders.mjs`.                                        |
 | `src/lib/sentence.ts`, `src/lib/profiles.ts`               | Near me: the place in one sentence, and the order of the cards for each profile.                                                                                                                                  |
 | `src/lib/events.ts`                                        | The world in events (`/v1/events`, compact, read by the server every 5 min and served old while read again): titles, the sentence.                                                                                |

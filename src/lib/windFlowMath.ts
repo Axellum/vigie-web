@@ -104,3 +104,22 @@ export function flowCount(width: number, height: number): number {
 
 /** Pixels a trail's head moves per second for a wind of 1 m/s, the same at every zoom (10 m/s: 80 px/s). */
 export const FLOW_PX_PER_S = 8;
+
+/** The trails' rhythm: 30 images a second. */
+export const FLOW_FRAME_MS = 1000 / 30;
+
+/** A frame of the page longer than this is one the trails did not keep up with: slower than their 30 images a second, with room
+ * for a screen that gives 30 frames a second (a phone saving its battery). */
+export const FLOW_SLOW_FRAME_MS = 40;
+
+/**
+ * How long after an image of the trails the next one may come (ms), given the longest frame of the page since that image: the
+ * image itself, with the browser's work to show it (it paints a 2D canvas on the processor after the script). A computer that
+ * keeps up draws 30 images a second. One that does not (a 2D canvas painted by a slow processor: at 1280 x 720, 14 ms an image
+ * on a fast desktop one, about 100 ms with it slowed down four times, measured on 19 December 2026) used to draw one at every
+ * frame, and its page was busy all the time: a click waited seconds for its answer. It now waits twice that frame, so that
+ * about half of the page's time is left to the visitor and to the map.
+ */
+export function flowWait(longestFrameMs: number): number {
+	return longestFrameMs > FLOW_SLOW_FRAME_MS ? 2 * longestFrameMs : FLOW_FRAME_MS - 2;
+}
