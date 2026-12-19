@@ -159,7 +159,7 @@ describe('the pills at "now", drawn from the snapshot of the towns', () => {
 		const pills = layer.pills!;
 		expect(pills).toHaveLength(95);
 		expect(pills.every((p) => p.reading?.temp === 12)).toBe(true);
-		expect(layer.attribution).toBe('Weather: test.');
+		expect(layer.attributions).toEqual(['Weather: test.']);
 	});
 
 	it('waits for the snapshot before asking any cell, then asks only the towns it does not hold, ten at a time', async () => {
@@ -433,5 +433,100 @@ describe('the pills at "now", drawn from the snapshot of the towns', () => {
 		expect(towns(asked)).toHaveLength(1);
 		expect(layer.weatherOf(list[0])?.current?.tempC).toBe(20);
 		expect(cellKey(list[0])).toBe(`${list[0].lat},${list[0].lon}`);
+	});
+});
+
+describe('the credits of the pills', () => {
+	const SNAPSHOT_CREDIT = 'Weather of the list of towns: test.';
+	const CELLS_CREDIT = 'Weather of the cells: test.';
+	let held: { lat: number; lon: number }[] = [];
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 18, 12) });
+		vi.stubGlobal('document', { hidden: false });
+		held = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				if (url.startsWith('/data/towns-now.json'))
+					return new Response(JSON.stringify({ ...snapshotOf(held), attribution: SNAPSHOT_CREDIT }));
+				const cells = new URL(url, 'http://site.test').searchParams.getAll('at');
+				const answer: TownsAnswer = {
+					towns: cells.map((c) => {
+						const [lat, lon] = c.split(',').map(Number);
+						return { lat, lon, weather: fullWeather({ lat, lon }) };
+					}),
+					attribution: CELLS_CREDIT,
+					paused: false
+				};
+				return new Response(JSON.stringify(answer));
+			})
+		);
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+	function layerOn(list: TownInView[]) {
+		const layer = new TownLayer();
+		layer.move(5);
+		layer.at = null;
+		layer.towns = list;
+		return layer;
+	}
+
+	it('keeps the credit of each source a pill is drawn from: the list of towns and the cells read in full, side by side', async () => {
+		const list = townsOn(4);
+		held = list.slice(0, 2); // the snapshot holds the first two towns; the other two are read through /data/towns.json
+		const layer = layerOn(list);
+		layer.sync();
+		await flush();
+		const pills = layer.pills!;
+		expect(pills.map((p) => p.reading?.temp)).toEqual([12, 12, 20, 20]);
+		expect(layer.attributions).toEqual([SNAPSHOT_CREDIT, CELLS_CREDIT]);
+	});
+
+	it('gives only the credit of the source the pills are drawn from', async () => {
+		const list = townsOn(3);
+		held = list;
+		const layer = layerOn(list);
+		layer.sync();
+		await flush();
+		expect(layer.attributions).toEqual([SNAPSHOT_CREDIT]);
+		// A hover reads a cell in full: its pill is then drawn from it, and both credits are given.
+		layer.ensure(list[1]);
+		await flush();
+		expect(layer.pills!.map((p) => p.reading?.temp)).toEqual([12, 20, 12]);
+		expect(layer.attributions).toEqual([SNAPSHOT_CREDIT, CELLS_CREDIT]);
+		layer.on = false;
+		expect(layer.attributions).toEqual([]);
+	});
+
+	it('gives one credit when both sources name the same', async () => {
+		const list = townsOn(2);
+		held = list.slice(0, 1);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				if (url.startsWith('/data/towns-now.json'))
+					return new Response(JSON.stringify({ ...snapshotOf(held), attribution: CELLS_CREDIT }));
+				const cells = new URL(url, 'http://site.test').searchParams.getAll('at');
+				return new Response(
+					JSON.stringify({
+						towns: cells.map((c) => {
+							const [lat, lon] = c.split(',').map(Number);
+							return { lat, lon, weather: fullWeather({ lat, lon }) };
+						}),
+						attribution: CELLS_CREDIT,
+						paused: false
+					} satisfies TownsAnswer)
+				);
+			})
+		);
+		const layer = layerOn(list);
+		layer.sync();
+		await flush();
+		expect(layer.pills!.map((p) => p.reading?.temp)).toEqual([12, 20]);
+		expect(layer.attributions).toEqual([CELLS_CREDIT]);
 	});
 });

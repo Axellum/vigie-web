@@ -1,5 +1,6 @@
 // The pills of the home map at "now", drawn from ONE answer: the API keeps the weather of a fixed list of about 2,200 towns ready
-// (`GET /v1/towns/weather`, ADR 0052 of vigie-api, read once an hour), and the site serves it, shortened, as `/data/towns-now.json`.
+// (`GET /v1/towns/weather`, ADR 0052 of vigie-api, read twice an hour at 7 and 47 past, ADR 0089), and the site serves it,
+// shortened, as `/data/towns-now.json`.
 // The page used to ask `/data/towns.json` for the cells of the towns in view, five or six requests over France and Europe, each
 // waiting for the API to work out ten cells. Pure functions, shared by the server (which reads the API's answer) and the page
 // (which turns a row into what a pill shows).
@@ -11,8 +12,7 @@
 // PIAF over France (`nowcastRainMm`) as before, which can differ (up to 8.6 mm at Nice on 2026-12-18, 4 pills in 25 French towns
 // changing their drop; note of parity of the same day). The gap is accepted and bounded: it is only the rain of a pill.
 import { snapToGrid, WEATHER_GRID_DEG } from './near';
-import { cellKey, GUST_SHOWN_KMH, WIND_SHOWN_KMH, type TownReading } from './townWeather';
-import { sunWindows } from './tv/sun';
+import { cellKey, GUST_SHOWN_KMH, sunUp, WIND_SHOWN_KMH, type TownReading } from './townWeather';
 import { atNight, wmoKind } from './widget/board';
 
 /** The fields of a row of the answer of the site, in this order. A row is read by the position of its name in `fields`. */
@@ -80,8 +80,9 @@ export function townsNowFromApi(body: unknown, nowS: number): TownsNowAnswer {
 	if (!index.has('rain_3h_mm')) return { usable: false, reason: 'no_rain_3h' };
 	if (!index.has('lat') || !index.has('lon') || !index.has('temp_c'))
 		return { usable: false, reason: 'unreadable' };
-	// The cells of the page are those of a 0.05° grid: an API on another grid is not read.
-	if (finite(b.grid_deg) && Math.abs(b.grid_deg - WEATHER_GRID_DEG) > 1e-9)
+	// The cells of the page are those of a 0.05° grid: an API on another grid is not read, nor an answer that does not say its grid
+	// with a number (the API always gives `grid_deg`: one without it, or with something else, is not the answer expected).
+	if (!finite(b.grid_deg) || Math.abs(b.grid_deg - WEATHER_GRID_DEG) > 1e-9)
 		return { usable: false, reason: 'unreadable' };
 	const at = (row: unknown[], name: string) => (index.has(name) ? row[index.get(name)!] : null);
 	const cells = new Map<string, Cell[]>();
@@ -140,10 +141,6 @@ export function townsNowFresh(answer: TownsNowAnswer, nowS: number): TownsNowAns
 	if (fresh.length === answer.towns.length) return answer;
 	return fresh.length ? { ...answer, towns: fresh } : { usable: false, reason: 'stale' };
 }
-
-/** Whether the Sun is up at a place at an instant (the sunrise equation of `tv/sun.ts`, good to a minute or two). */
-const sunUp = (lat: number, lon: number, t: number) =>
-	sunWindows(lat, lon, t).some(([rise, set]) => rise <= t && t < set);
 
 /**
  * What a pill shows of a row, by the name of its fields (a row of another order, or with more fields, is read the same); null

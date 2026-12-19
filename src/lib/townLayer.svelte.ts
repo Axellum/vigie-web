@@ -8,6 +8,7 @@
 // hold, a snapshot that cannot be used (old, not there, an API without the rain of 3 hours) and every other moment of the bar
 // are read as before. A cell read in full (a hover, a card, a trip along the ruler of time and back) is drawn from that reading
 // while it is fresh, with the 5-minute rain over France; the snapshot is asked again every 5 minutes while the page is on screen.
+// Both sources keep their credit: the pills drawn from each name it, side by side when a view mixes them.
 // The snapshot never outlives its readings: the age of each row is checked each time a pill is drawn, a row past
 // `TOWNS_NOW_MAX_AGE_S` draws nothing and its cell is read as before, and a snapshot the site says is no longer usable is dropped
 // at once (a request that fails keeps the last one, row by row, until its rows are too old).
@@ -29,7 +30,10 @@ import { townsNowReadings, townsNowTooOld, type TownNow, type TownsNowAnswer } f
 export const TOWNS_KEY = 'vigie-towns-map';
 const REFRESH_MS = 900_000;
 const RETRY_MS = 60_000;
-/** The snapshot of the towns is asked again after as long as the site keeps it (`TTL_S.townsNow`), also after a failure or an unusable answer. */
+/**
+ * The snapshot of the towns is asked again by the page every 5 minutes, also after a failure or an unusable answer (the site keeps it
+ * a minute, `TTL_S.townsNow`, and the API reads the towns twice an hour).
+ */
 export const SNAPSHOT_REFRESH_MS = 300_000;
 
 /** The stored choice; anything unreadable gives "on". */
@@ -67,7 +71,9 @@ export class TownLayer {
 	/** The site's share of the day is used up: some towns have no pill. */
 	paused = $state(false);
 	failed = $state(false);
-	attribution = $state<string | null>(null);
+	/** The credit of the snapshot of the towns, and that of the cells read in full: each kept, given while a pill is drawn from it. */
+	#snapshotCredit = $state<string | null>(null);
+	#cellsCredit = $state<string | null>(null);
 	/** The current minute (epoch seconds), so that "now" moves on with the page open. */
 	now = $state(Math.floor(Date.now() / 1000));
 
@@ -133,20 +139,39 @@ export class TownLayer {
 	 * `REFRESH_MS` ago, is drawn from the snapshot when it holds the cell and its reading is not too old; a cell read in full and
 	 * fresh keeps its own reading (the 5-minute rain over France), as before the snapshot.
 	 */
-	readonly pills: TownPill[] | null = $derived.by(() => {
+	readonly #drawn = $derived.by(() => {
 		if (!this.#on) return null;
-		if (!this.near) return [];
+		if (!this.near) return { pills: [] as TownPill[], snapshot: false, cells: false };
 		const m = this.#moment();
 		const atNow = m.kind === 'now';
-		return this.towns.map((t) => {
+		let snapshot = false;
+		let cells = false;
+		const pills = this.towns.map((t): TownPill => {
 			const key = cellKey(t);
 			const known = this.cells.get(key);
 			const fromSnapshot = atNow ? this.#fromSnapshot(key, this.now) : null;
 			const own =
 				known?.weather && (!fromSnapshot || this.now * 1000 - known.at < REFRESH_MS) ? known.weather : null;
 			const reading = own ? readAt(own, m, this.now) : fromSnapshot;
+			if (reading && own) cells = true;
+			else if (reading) snapshot = true;
 			return { ...t, reading, label: t.name };
 		});
+		return { pills, snapshot, cells };
+	});
+	readonly pills: TownPill[] | null = $derived(this.#drawn?.pills ?? null);
+
+	/**
+	 * The credits of what the pills show: that of the snapshot of the towns when a pill is drawn from it, that of the cells read in
+	 * full when a pill is drawn from one, both when a view mixes them (one when they name the same); none while the layer is off.
+	 */
+	readonly attributions: string[] = $derived.by(() => {
+		const drawn = this.#drawn;
+		if (!drawn) return [];
+		const credits = new Set<string>();
+		if (drawn.snapshot && this.#snapshotCredit) credits.add(this.#snapshotCredit);
+		if (drawn.cells && this.#cellsCredit) credits.add(this.#cellsCredit);
+		return [...credits];
 	});
 
 	/**
@@ -204,7 +229,7 @@ export class TownLayer {
 			// The site says it has no snapshot to give (old, not there, unreadable), or gives one with no town: the last one goes.
 			const readings = townsNowReadings(answer);
 			this.#snapshot = readings.size ? readings : null;
-			if (answer.usable && readings.size && answer.attribution) this.attribution = answer.attribution;
+			if (answer.usable && readings.size && answer.attribution) this.#snapshotCredit = answer.attribution;
 		} catch {
 			// Asked again in 5 minutes; the rows of the last usable answer are drawn until they are too old, then their cells are read.
 		} finally {
@@ -224,7 +249,7 @@ export class TownLayer {
 			const at = Date.now();
 			for (const t of answer.towns) this.cells.set(cellKey(t), { weather: t.weather, at });
 			this.paused = answer.paused;
-			if (answer.attribution) this.attribution = answer.attribution;
+			if (answer.attribution) this.#cellsCredit = answer.attribution;
 			this.failed = false;
 		} catch {
 			// Asked again after a minute; what was read before stays drawn.

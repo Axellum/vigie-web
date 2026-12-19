@@ -5,6 +5,7 @@
 // functions, shared by the server and the page; the drawings and colours are those of the Home Assistant card (`widget/board`).
 import { snapToGrid } from './near';
 import { pointFromApi } from './transform';
+import { sunWindows } from './tv/sun';
 import type { HourlyWeatherPoint, PointWeather } from './types';
 import { atNight, wmoKind } from './widget/board';
 import type { IconKind } from './widget/familyIcons';
@@ -204,7 +205,25 @@ export interface TownReading {
 }
 
 const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
-const sumOf = (hours: TownHour[]) => hours.reduce((a, h) => a + (finite(h.precipMm) ? h.precipMm : 0), 0);
+/**
+ * The rain of some hours: the sum of those that say how much falls; null when none says it (no hour, or none with a number), never a
+ * zero made up.
+ */
+const sumOf = (hours: TownHour[]): number | null => {
+	const said = hours.map((h) => h.precipMm).filter(finite);
+	return said.length ? said.reduce((a, mm) => a + mm, 0) : null;
+};
+
+/** Whether the Sun is up at a place at an instant (the sunrise equation of `tv/sun.ts`, good to a minute or two). */
+export const sunUp = (lat: number, lon: number, t: number) =>
+	sunWindows(lat, lon, t).some(([rise, set]) => rise <= t && t < set);
+
+/**
+ * Day or night at a town at an instant: what the source says for the hour, else the Sun at the cell (as the API's own `is_day` is
+ * worked out); never "day" by default, which drew a sun at night.
+ */
+const dayAt = (t: TownWeather, said: boolean | null | undefined, at: number): boolean =>
+	typeof said === 'boolean' ? said : sunUp(t.lat, t.lon, at);
 const maxOf = (values: (number | null)[]) => {
 	const v = values.filter(finite);
 	return v.length ? Math.max(...v) : null;
@@ -222,7 +241,7 @@ export function momentTime(m: Moment, nowS: number, offsetS: number | null): num
 	return midnight + m.days * 86_400 + m.hour * 3600;
 }
 
-function nowcastRainMm(t: TownWeather, fromUtc: number, hourlyNext: TownHour[]): number {
+function nowcastRainMm(t: TownWeather, fromUtc: number, hourlyNext: TownHour[]): number | null {
 	const rate = t.rain?.rate5mMmH;
 	const start = t.rain?.startUtc ?? null;
 	if (!rate?.length || start == null) return sumOf(hourlyNext);
@@ -233,8 +252,9 @@ function nowcastRainMm(t: TownWeather, fromUtc: number, hourlyNext: TownHour[]):
 		const stepEnd = start + (k + 1) * 300;
 		if (stepEnd > fromUtc && stepEnd <= fromUtc + 3600) rainMm += (rate[k] * 5) / 60;
 	}
+	// The hours after the nowcast add what they say; one that says nothing adds nothing (the rain of the nowcast is known).
 	const rest = hourlyNext.filter((h) => h.t >= end - 300);
-	return rainMm + sumOf(rest);
+	return rainMm + (sumOf(rest) ?? 0);
 }
 
 function readDailySummary(t: TownWeather, date: string): TownReading | null {
@@ -244,7 +264,7 @@ function readDailySummary(t: TownWeather, date: string): TownReading | null {
 		kind: wmoKind(d.code),
 		temp: d.tmaxC,
 		tempMin: d.tminC,
-		rainMm: d.rainMm ?? 0,
+		rainMm: finite(d.rainMm) ? d.rainMm : null,
 		wind: finite(d.windMaxKmh) && d.windMaxKmh >= WIND_SHOWN_KMH ? d.windMaxKmh : null,
 		windDeg: null,
 		day: true
@@ -263,7 +283,7 @@ export function readAt(t: TownWeather, m: Moment, nowS: number): TownReading | n
 
 	if (m.kind === 'now') {
 		const c = t.current;
-		const day = hour?.isDay !== false;
+		const day = dayAt(t, hour?.isDay, nowS);
 		const temp = c?.tempC ?? hour?.tempC ?? null;
 		if (!finite(temp)) return null;
 		return {
@@ -280,7 +300,7 @@ export function readAt(t: TownWeather, m: Moment, nowS: number): TownReading | n
 	if (at <= nowS + 3600) {
 		if (hour) {
 			if (!finite(hour.tempC)) return null;
-			const day = hour.isDay !== false;
+			const day = dayAt(t, hour.isDay, at);
 			return {
 				kind: atNight(wmoKind(hour.weatherCode), day),
 				temp: hour.tempC,
@@ -293,14 +313,15 @@ export function readAt(t: TownWeather, m: Moment, nowS: number): TownReading | n
 		}
 		if (t.current && finite(t.current.tempC)) {
 			const nearHours = t.hourly.filter((h) => h.t >= at && h.t < at + 10_800).slice(0, 3);
+			const day = sunUp(t.lat, t.lon, at);
 			return {
-				kind: wmoKind(t.current.code),
+				kind: atNight(wmoKind(t.current.code), day),
 				temp: t.current.tempC,
 				tempMin: null,
 				rainMm: nowcastRainMm(t, at, nearHours),
 				wind: strong(t.current.gustKmh, t.current.windKmh),
 				windDeg: t.current.windDeg,
-				day: true
+				day
 			};
 		}
 	}
@@ -308,7 +329,7 @@ export function readAt(t: TownWeather, m: Moment, nowS: number): TownReading | n
 	const lastHourlyT = t.hourly.length ? t.hourly[t.hourly.length - 1].t : -Infinity;
 	if (at <= lastHourlyT + 1800) {
 		if (!hour || !finite(hour.tempC)) return null;
-		const day = hour.isDay !== false;
+		const day = dayAt(t, hour.isDay, at);
 		return {
 			kind: atNight(wmoKind(hour.weatherCode), day),
 			temp: hour.tempC,
@@ -334,12 +355,12 @@ export function readAt(t: TownWeather, m: Moment, nowS: number): TownReading | n
 		}
 		if (best) {
 			if (!finite(best.tempC)) return null;
-			const day = best.isDay !== false;
+			const day = dayAt(t, best.isDay, best.t);
 			return {
 				kind: atNight(wmoKind(best.weatherCode), day),
 				temp: best.tempC,
 				tempMin: null,
-				rainMm: finite(best.precipMm) ? best.precipMm : 0,
+				rainMm: finite(best.precipMm) ? best.precipMm : null,
 				wind: strong(best.windGustKmh, best.windKmh),
 				windDeg: best.windDeg,
 				day
