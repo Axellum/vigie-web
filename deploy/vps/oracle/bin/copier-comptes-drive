@@ -2,16 +2,19 @@
 # Encrypted off-site copy of the daily Vigie accounts database dump (PostgreSQL) to Google Drive.
 # Supplements the local backups produced by vigie-backup (deploy/vps/backup.sh, kept 5 days).
 #
-# - Picks the newest dump in /home/vigie/vigie/backups and checks its name, age, size, PGDMP header, and pg_restore TOC.
+# - Picks the newest dump named vigie-YYYYMMDDTHHMMZ.dump in /home/vigie/vigie/backups and checks its date (from its
+#   name), size, PGDMP header, and pg_restore TOC.
 # - Encrypts with the public GPG key only (private key VIGIE_COMPTES_GPG_CLE_PRIVEE_B64 stays off-server).
 # - Uploads to gdrive:Vigie-Archives/comptes/ under a temporary name, reads its MD5 back from Drive, and only then
 #   replaces an earlier copy of the same dump: a failed or corrupt upload never removes the copy already there.
 # - Purges remote copies permanently (no trash). The age of a copy is counted from the date of its dump, written in
 #   its name (comptes-YYYYMMDDTHHMMZ.dump.gpg, UTC), not from the upload: a copy uploaded a day late still expires
-#   on time. Two steps:
-#   - first, whatever happens next, every copy whose dump is 143 h old or more: the privacy page promises that a
-#     deleted account is gone from every backup within 7 days (168 h); this script runs once a day (24 h + 5 min
-#     at most between runs), so a copy goes at the latest 167 h 05 after its dump, even during a long outage;
+#   on time. A name with no date, or a date in the future, falls back on the age of the file on Drive. Two steps:
+#   - first, whatever happens next, every copy whose dump is 142 h old or more: the privacy page promises that a
+#     deleted account is gone from every backup within 7 days (168 h); the timer runs once a day at 06:45 Paris
+#     time plus up to 5 min, so two runs are 25 h 06 apart at most (the night the clocks go back, with systemd's
+#     1 min accuracy) and a copy goes 167 h 06 after its dump at the latest, as long as the script runs (a host
+#     down, or a run skipped because the previous one still holds the lock, delays it);
 #   - then, ONLY AFTER the new copy is uploaded and its MD5 verified, every copy whose dump is 120 h old or more.
 # - Reports every outcome (success or failure reason) to Gatus external endpoint "Sauvegardes / Comptes Vigie".
 # No personal data is logged (only file names, sizes, ages, and TOC counts).
@@ -21,7 +24,7 @@ umask 077
 SRC_DIR="${COMPTES_SRC_DIR:-/home/vigie/vigie/backups}"
 REMOTE="${COMPTES_DRIVE_REMOTE:-gdrive:Vigie-Archives/comptes}"
 RETENTION_HOURS="${COMPTES_RETENTION_HOURS:-120}"
-CEILING_HOURS="${COMPTES_CEILING_HOURS:-143}"
+CEILING_HOURS="${COMPTES_CEILING_HOURS:-142}"
 MAX_AGE_H="${COMPTES_DUMP_MAX_AGE_H:-36}"
 export GNUPGHOME="${COMPTES_GNUPGHOME:-/root/.gnupg-comptes}"
 LOCK_FILE="${COMPTES_LOCK_FILE:-/run/lock/copier-comptes-drive.lock}"
@@ -64,8 +67,8 @@ stamp_epoch() {
 }
 
 # Deletes every copy on Drive whose dump is at least $1 hours old, by the date in its name (temporary .new uploads
-# included). A name without a date falls back on rclone's age of the file. Non-zero status if a listing or a
-# deletion failed.
+# included). A name with no date, or a date more than an hour in the future, falls back on rclone's age of the file.
+# Non-zero status if a listing or a deletion failed.
 purge_dumps_older_than() {
 	local max_s=$(($1 * 3600)) now listing f dump_s failed=0
 	now=$(date +%s)
@@ -74,7 +77,7 @@ purge_dumps_older_than() {
 		[ -n "$f" ] || continue
 		local stamp=${f#comptes-}
 		stamp=${stamp%%.dump.gpg*}
-		if dump_s=$(stamp_epoch "$stamp"); then
+		if dump_s=$(stamp_epoch "$stamp") && [ "$dump_s" -le $((now + 3600)) ]; then
 			if [ $((now - dump_s)) -ge "$max_s" ]; then
 				if rclone deletefile "$REMOTE/$f" --drive-use-trash=false; then
 					log "deleted $f (dump $(((now - dump_s) / 3600)) h old)"
@@ -83,7 +86,7 @@ purge_dumps_older_than() {
 				fi
 			fi
 		else
-			log "WARNING: no dump date in $f, using its age on Drive"
+			log "WARNING: no dump date in $f, or one in the future, using its age on Drive"
 			rclone delete "$REMOTE" --include "$f" --min-age "${1}h" --drive-use-trash=false -v || failed=1
 		fi
 	done <<<"$listing"
@@ -94,9 +97,15 @@ mkdir -p "$(dirname "$LOCK_FILE")"
 exec 9>"$LOCK_FILE"
 flock -n 9 || { log "already running, skipping"; exit 0; }
 
-[[ "$CEILING_HOURS" =~ ^[0-9]+$ && "$RETENTION_HOURS" =~ ^[0-9]+$ ]] && [ "$CEILING_HOURS" -le 143 ] \
-	&& [ "$RETENTION_HOURS" -le "$CEILING_HOURS" ] \
-	|| fail "echec-reglage" "COMPTES_CEILING_HOURS must be 143 at most and COMPTES_RETENTION_HOURS no more than it"
+# Settings: whole hours (base 10 even with a leading zero). The retention leaves a day over the dump age limit, so
+# the copy just uploaded is never purged; the ceiling keeps the 7-day promise.
+for v in CEILING_HOURS RETENTION_HOURS MAX_AGE_H; do
+	[[ "${!v}" =~ ^[0-9]{1,4}$ ]] || fail "echec-reglage" "$v must be a whole number of hours"
+	printf -v "$v" '%d' "$((10#${!v}))"
+done
+[ "$CEILING_HOURS" -le 142 ] && [ "$RETENTION_HOURS" -le "$CEILING_HOURS" ] \
+	&& [ "$RETENTION_HOURS" -ge $((MAX_AGE_H + 24)) ] \
+	|| fail "echec-reglage" "need COMPTES_DUMP_MAX_AGE_H + 24 <= COMPTES_RETENTION_HOURS <= COMPTES_CEILING_HOURS <= 142"
 
 # 1. Verify the remote directory is reachable, then apply the privacy ceiling before anything else can stop the
 #    script (a missing key or an old dump must not keep copies too long). A failure here does not stop today's
@@ -112,14 +121,16 @@ FPR=$(gpg --batch --list-keys --with-colons 2>/dev/null | awk -F: '/^fpr:/ {prin
 [ -n "$FPR" ] || fail "echec-gpg-cle" "no public key found in $GNUPGHOME"
 
 # 2. Pick and validate the latest local dump.
-DUMP=$(ls -1t "$SRC_DIR"/vigie-*.dump 2>/dev/null | head -n1 || true)
+DUMP=$(ls -1t "$SRC_DIR"/vigie-????????T????Z.dump 2>/dev/null | head -n1 || true)
 [ -n "$DUMP" ] || fail "echec-aucun-dump" "no dump found in $SRC_DIR"
 STAMP=$(basename "$DUMP" .dump)
 STAMP=${STAMP#vigie-}
-stamp_epoch "$STAMP" >/dev/null || fail "echec-dump-nom" "no dump date in $(basename "$DUMP"): its copy could not expire on time"
+DUMP_S=$(stamp_epoch "$STAMP") || fail "echec-dump-nom" "no valid dump date in $(basename "$DUMP"): its copy could not expire on time"
 
-DUMP_MTIME=$(stat -c %Y "$DUMP") || fail "echec-dump-stat" "cannot read the date of $(basename "$DUMP")"
-AGE_H=$((($(date +%s) - DUMP_MTIME) / 3600))
+# The age comes from the name, which the purges read too: a dump copied or restored later is not taken for new.
+NOW_S=$(date +%s)
+[ "$DUMP_S" -le $((NOW_S + 3600)) ] || fail "echec-dump-nom" "$(basename "$DUMP") is dated in the future"
+AGE_H=$(((NOW_S - DUMP_S) / 3600))
 [ "$AGE_H" -le "$MAX_AGE_H" ] || fail "echec-dump-ancien" "latest dump is ${AGE_H}h old (> ${MAX_AGE_H}h): vigie-backup did not run"
 
 SIZE=$(stat -c %s "$DUMP") || fail "echec-dump-stat" "cannot read the size of $(basename "$DUMP")"

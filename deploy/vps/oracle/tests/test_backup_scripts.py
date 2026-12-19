@@ -13,9 +13,10 @@ so no test depends on the day it runs. Verifies:
   4. Retention purges: the 30-day Drive purge of tirer-sauvegarde-vigie runs
      only after a successful copy and only when VIGIE_DRIVE_PURGE says so (an
      empty value is an error, not "on"); copier-comptes-drive counts the age of
-     a copy from the dump date in its name, deletes copies 143 h old first,
+     a copy from the dump date in its name, deletes copies 142 h old first,
      whatever happens next, and copies 120 h old only after an upload whose MD5
-     was read back and matched (a failing md5sum never allows it).
+     was read back and matched (a failing md5sum never allows it); a copy with
+     no date, or a future one, goes by its age on Drive.
   5. A copy of the same dump already on Drive is replaced only after the new
      one is verified.
   6. A Gatus outage never fails a backup.
@@ -27,6 +28,7 @@ import calendar
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -190,10 +192,12 @@ shift || true
 pos=()
 include=""
 min_age=""
+dry=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --include) include="$2"; shift 2 ;;
     --min-age) min_age="$2"; shift 2 ;;
+    --dry-run) dry=1; shift ;;
     --tpslimit) shift 2 ;;
     -*) shift ;;
     *) pos+=("$1"); shift ;;
@@ -269,6 +273,10 @@ case "$cmd" in
     if [ -n "${{MOCK_RCLONE_DELETEFILE_FAIL:-}}" ] && [[ "$(basename "$f")" == ${{MOCK_RCLONE_DELETEFILE_FAIL}} ]]; then
       exit 1
     fi
+    if [ ! -f "$f" ]; then
+      echo "object not found" >&2
+      exit 1
+    fi
     rm -f "$f"
     ;;
   moveto)
@@ -278,11 +286,23 @@ case "$cmd" in
     mv "$a" "$b"
     ;;
   delete)
-    # Only logged: the age of a file on Drive is not simulated.
+    # The age of a file on Drive is its date (mtime) against MOCK_NOW.
     [ "${{MOCK_RCLONE_DELETE_FAIL:-0}}" != "1" ] || exit 1
-    if [ -n "${{MOCK_RCLONE_DELETE_FAIL_AGE:-}}" ] && [ "$min_age" = "${{MOCK_RCLONE_DELETE_FAIL_AGE}}" ]; then
-      exit 1
-    fi
+    [ "$dry" = "0" ] || exit 0
+    case "$min_age" in
+      *h) secs=$(( ${{min_age%h}} * 3600 )) ;;
+      *d) secs=$(( ${{min_age%d}} * 86400 )) ;;
+      *) exit 0 ;;
+    esac
+    now="${{MOCK_NOW:-$(/usr/bin/date +%s)}}"
+    d=$(rp "${{pos[0]}}")
+    for f in "$d"/*; do
+      [ -f "$f" ] || continue
+      matches "$(basename "$f")" || continue
+      if [ $((now - $(/usr/bin/stat -c %Y "$f"))) -ge "$secs" ]; then
+        rm -f "$f"
+      fi
+    done
     ;;
 esac
 """,
@@ -572,14 +592,20 @@ class BackupScriptsTests(unittest.TestCase):
     # ---- copier-comptes-drive ----
 
     def _seed_drive(self, *hours_ago: float) -> dict[float, str]:
-        """Copies already on Drive, by the age of their dump (hours before now)."""
-        self.comptes_dir.mkdir(parents=True, exist_ok=True)
+        """Copies already on Drive, by the age of their dump (hours before now); on Drive they are all new."""
         names = {}
         for h in hours_ago:
             name = f"comptes-{stamp(self.now, h)}.dump.gpg"
-            (self.comptes_dir / name).write_bytes(f"OLD-{h}".encode())
+            self._put_on_drive(name, drive_age_hours=0)
             names[h] = name
         return names
+
+    def _put_on_drive(self, name: str, *, drive_age_hours: float) -> None:
+        self.comptes_dir.mkdir(parents=True, exist_ok=True)
+        path = self.comptes_dir / name
+        path.write_bytes(b"OLD")
+        ts = self.now - drive_age_hours * 3600
+        os.utime(path, (ts, ts))
 
     def _on_drive(self) -> set[str]:
         if not self.comptes_dir.is_dir():
@@ -636,12 +662,79 @@ class BackupScriptsTests(unittest.TestCase):
         self.assertEqual(self.gatus.calls[0]["query"]["success"], "false")
         self.assertEqual(self.gatus.calls[0]["query"]["error"], "echec-dump-ancien")
 
-    def test_copier_rejects_a_dump_without_a_date_in_its_name(self) -> None:
-        make_valid_dump(self.src_dir / "vigie-manual.dump", now=self.now, age_hours=1)
+    def test_copier_rejects_a_dump_with_an_invalid_date(self) -> None:
+        make_valid_dump(self.src_dir / "vigie-20261399T9999Z.dump", now=self.now, age_hours=1)
         res = self._run_script(COPIER_SCRIPT, self._copier_env())
         self.assertNotEqual(res.returncode, 0)
         self.assertFalse(any(c.startswith("rclone copyto ") for c in self._calls()))
         self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-dump-nom")
+
+    def test_copier_rejects_a_dump_dated_in_the_future(self) -> None:
+        make_valid_dump(self.src_dir / f"vigie-{stamp(self.now, -5)}.dump", now=self.now, age_hours=0)
+        res = self._run_script(COPIER_SCRIPT, self._copier_env())
+        self.assertNotEqual(res.returncode, 0)
+        self.assertFalse(any(c.startswith("rclone copyto ") for c in self._calls()))
+        self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-dump-nom")
+
+    def test_copier_dump_age_comes_from_its_name(self) -> None:
+        # A dump copied or restored later has a new file date, but its name (read by the purges) is old.
+        make_valid_dump(self.src_dir / f"vigie-{stamp(self.now, 130)}.dump", now=self.now, age_hours=1)
+        res = self._run_script(COPIER_SCRIPT, self._copier_env())
+        self.assertNotEqual(res.returncode, 0)
+        self.assertFalse(any(c.startswith("rclone copyto ") for c in self._calls()))
+        self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-dump-ancien")
+
+    def test_copier_ignores_other_files_in_the_dump_folder(self) -> None:
+        new = self._todays_dump()
+        make_valid_dump(self.src_dir / "vigie-test.dump", now=self.now, age_hours=0)
+        res = self._run_script(COPIER_SCRIPT, self._copier_env())
+        self.assertEqual(res.returncode, 0, msg=res.stderr)
+        self.assertEqual(self._on_drive(), {new})
+
+    def test_copier_copies_without_a_date_or_with_a_future_one_go_by_their_age_on_drive(self) -> None:
+        old_new = f"comptes-{stamp(self.now, 130)}.dump.gpg.new"
+        self._put_on_drive(old_new, drive_age_hours=0)
+        for name in ("comptes-manual.dump.gpg", "comptes-29991231T0000Z.dump.gpg"):
+            self._put_on_drive(name, drive_age_hours=150)
+        for name in ("comptes-manual-2.dump.gpg", "comptes-29991231T0001Z.dump.gpg"):
+            self._put_on_drive(name, drive_age_hours=1)
+        new = self._todays_dump()
+        res = self._run_script(COPIER_SCRIPT, self._copier_env())
+        self.assertEqual(res.returncode, 0, msg=res.stderr)
+        self.assertEqual(self._on_drive(), {new, "comptes-manual-2.dump.gpg", "comptes-29991231T0001Z.dump.gpg"})
+
+    def test_copier_settings_are_whole_hours_within_bounds(self) -> None:
+        seeded = self._seed_drive(100, 10)
+        new = self._todays_dump()
+        res = self._run_script(COPIER_SCRIPT, self._copier_env(COMPTES_RETENTION_HOURS="096"))
+        self.assertEqual(res.returncode, 0, msg=res.stderr)
+        self.assertEqual(self._on_drive(), {seeded[10], new})
+
+        for bad in (
+            {"COMPTES_RETENTION_HOURS": "0"},
+            {"COMPTES_RETENTION_HOURS": "59"},
+            {"COMPTES_CEILING_HOURS": "143"},
+            {"COMPTES_RETENTION_HOURS": "150"},
+            {"COMPTES_CEILING_HOURS": "x"},
+            {"COMPTES_DUMP_MAX_AGE_H": "-1"},
+        ):
+            with self.subTest(**bad):
+                if self.log_file.exists():
+                    self.log_file.unlink()
+                res = self._run_script(COPIER_SCRIPT, self._copier_env(**bad))
+                self.assertNotEqual(res.returncode, 0)
+                self.assertFalse(any(c.startswith("rclone ") for c in self._calls()))
+                self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-reglage")
+        self.assertEqual(self._on_drive(), {seeded[10], new})
+
+    def test_copier_ceiling_keeps_7_days_when_the_clocks_go_back(self) -> None:
+        # The timer runs at 06:45 Paris time plus up to 5 min (and systemd's 1 min accuracy): the night the clocks
+        # go back, two runs are 25 h 06 apart. A copy must still be gone within 168 h of its dump.
+        text = COPIER_SCRIPT.read_text(encoding="utf-8")
+        match = re.search(r"COMPTES_CEILING_HOURS:-(\d+)", text)
+        self.assertIsNotNone(match)
+        assert match is not None
+        self.assertLess(int(match.group(1)) * 60 + 25 * 60 + 6, 168 * 60)
 
     def test_copier_upload_failure_keeps_ceiling_skips_120h(self) -> None:
         seeded = self._seed_drive(150, 130)
