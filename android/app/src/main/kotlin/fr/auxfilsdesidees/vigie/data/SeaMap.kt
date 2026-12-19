@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.data
 
+import fr.auxfilsdesidees.vigie.Lang
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlinx.coroutines.CancellationException
@@ -161,9 +162,9 @@ object SeaMap {
       MapActivity.ShoreFishing -> {
         val tide = now["tide"].objOrNull() ?: return null
         when (tide["stage"].str()) {
-          "low" -> "tiers bas"
-          "mid" -> "mi-marée"
-          "high" -> "tiers haut"
+          "low" -> Lang.pick("tiers bas", "low third")
+          "mid" -> Lang.pick("mi-marée", "mid-tide")
+          "high" -> Lang.pick("tiers haut", "high third")
           else -> tide["height_m"].dbl()?.let { h -> "${if (h >= 0) "+" else ""}${number(h, 1)}${NBSP}m" }
         }
       }
@@ -263,7 +264,8 @@ object SeaMap {
    */
   internal fun number(value: Double, digits: Int): String {
     val text = BigDecimal(value.toString()).setScale(digits, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-    return (if (text == "-0") "0" else text).replace('.', ',')
+    val clean = if (text == "-0") "0" else text
+    return if (Lang.en) clean else clean.replace('.', ',')
   }
 
   /**
