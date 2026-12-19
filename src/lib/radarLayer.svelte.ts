@@ -52,6 +52,8 @@ export class RadarLayer {
 	#guardTimer: ReturnType<typeof setTimeout> | null = null;
 	#readyEpochs = new Map<number, string>();
 	#waiter: { epoch: number; onReady: () => void } | null = null;
+	/** A Play pressed on "now" waits for the oldest frame listed before its sweep starts; false once it started. */
+	#starting = false;
 	/** Driven by the map's ruler of time (`follow`): the card's own player and slider step aside. */
 	ruled = $state(false);
 	/** The ruler is on an instant the radar has no image of: nothing is drawn. */
@@ -286,6 +288,9 @@ export class RadarLayer {
 		if (moved) this.#readyEpochs.clear();
 		if (!this.covered) this.pause();
 		else if (moved && !this.playing) this.preload = false;
+		// A move while Play still waits for its first frame waits for that frame again in the new view: stepping on from
+		// "now" would skip every observed frame of the first loop.
+		else if (moved && this.#starting) this.#waitForStart();
 		else if (moved && this.playing) this.#tick();
 	}
 
@@ -304,19 +309,32 @@ export class RadarLayer {
 		// From the default latest observed frame or the very last frame, sweep from the oldest observed frame,
 		// keeping the current loaded frame visible until the oldest frame is ready (guarded by LOAD_GUARD_MS).
 		if ((this.index === list.length - 1 || this.#chosen === null) && list[0].epoch !== this.epoch) {
-			const firstEpoch = list[0].epoch;
-			this.#waitThenAdvance(firstEpoch, 0, () => {
-				if (!this.playing || this.timeline.length === 0) return;
-				this.#chosen = firstEpoch;
-				this.#tick();
-			});
+			this.#waitForStart();
 			return;
 		}
 		this.#tick();
 	}
 
+	/**
+	 * Waits for the oldest frame listed now, then sweeps from it. New images (every five minutes) may drop that frame
+	 * meanwhile: it would never be ready, so the wait starts again on the oldest frame of the new list.
+	 */
+	#waitForStart() {
+		const firstEpoch = this.timeline[0]?.epoch;
+		this.#starting = firstEpoch !== undefined;
+		if (firstEpoch === undefined) return;
+		this.#waitThenAdvance(firstEpoch, 0, () => {
+			if (!this.playing || this.timeline.length === 0) return void (this.#starting = false);
+			if (!this.timeline.some((f) => f.epoch === firstEpoch)) return this.#waitForStart();
+			this.#starting = false;
+			this.#chosen = firstEpoch;
+			this.#tick();
+		});
+	}
+
 	pause() {
 		this.playing = false;
+		this.#starting = false;
 		this.#nextEpoch = null;
 		this.#waiter = null;
 		if (this.#timer) clearTimeout(this.#timer);

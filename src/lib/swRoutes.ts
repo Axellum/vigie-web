@@ -3,7 +3,7 @@
 // once; an alert site must not show old alerts as current, so how long a copy may stand in for the network is the
 // answer's own Cache-Control: the copy is never older than what the browser's own cache could have served.
 import { asLang, type Lang } from './i18n';
-import { fromKeptCopy } from './swCache';
+import { fromKeptCopy, isDataImage } from './swCache';
 
 /**
  * What the worker does with a request:
@@ -102,15 +102,44 @@ export function isImmutableRadarTile(url: URL): boolean {
 }
 
 /**
- * How the worker answers an `image` route: `copy` (cache-first) for immutable radar tiles already cached, `network`
- * (network-first with cache fallback) otherwise. A nowcast copy stored without `immutable` (superseded run) is re-fetched.
+ * How the worker answers an `image` route: `copy` (cache-first) for an immutable radar tile already kept, `network`
+ * (network-first with the copy as fallback) otherwise. The copy itself must say `immutable`, observed frame or PIAF tile
+ * alike: a nowcast tile of a superseded run (kept a minute), or any tile the site one day sends for a short time, is asked
+ * again instead of being kept for good.
  */
 export function imageStrategy(url: URL, copy: Pick<Headers, 'get'> | null): 'copy' | 'network' {
 	if (!copy || !isImmutableRadarTile(url)) return 'network';
-	if (IMMUTABLE_NOWCAST_RADAR.test(url.pathname) && !/immutable/i.test(copy.get('cache-control') ?? '')) {
-		return 'network';
+	return /immutable/i.test(copy.get('cache-control') ?? '') ? 'copy' : 'network';
+}
+
+/** What `answerImage` needs of the worker: its cache of images, the network, and its way of keeping a copy. */
+export interface ImageWorker {
+	match(request: Request): Promise<Response | undefined>;
+	fetch(request: Request): Promise<Response>;
+	keep(response: Response): void;
+}
+
+/**
+ * The answer of the worker to an `image` route (src/service-worker/index.ts only wires it). A radar tile is looked up in the
+ * cache first and answered from an immutable copy without the network; every other image goes to the network first, with
+ * its copy looked up only when the network fails. An image answer that may be kept is handed to `keep` (a copy of it).
+ */
+export async function answerImage(request: Request, url: URL, worker: ImageWorker): Promise<Response> {
+	const radar = isImmutableRadarTile(url);
+	const hit = radar ? await worker.match(request) : undefined;
+	if (hit && imageStrategy(url, hit.headers) === 'copy') return hit;
+	try {
+		const response = await worker.fetch(request);
+		if (
+			mayKeep(response.status, response.headers.get('cache-control')) &&
+			isDataImage(url.pathname, response.headers.get('content-type'))
+		) {
+			worker.keep(response.clone());
+		}
+		return response;
+	} catch {
+		return (radar ? hit : await worker.match(request)) ?? Response.error();
 	}
-	return 'copy';
 }
 
 /** Whether an answer may be kept at all: a success that is not private (an account's, on a device that may be shared). */

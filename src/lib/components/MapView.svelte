@@ -726,6 +726,10 @@
 	const radarTilesOf = new Map<string, string>();
 	// Radar layers whose in-view tiles are loaded for their mounted tile URL and viewport.
 	const radarLoaded = new Set<string>();
+	// From the end of a move to the first frame MapLibre draws after it: that frame asks for the tiles of the new view, and until
+	// then a radar source still says it is loaded, with the tiles of the view left (an image said ready 35 ms after a jump, 19/12/2026).
+	let radarViewPending = false;
+	let radarMoves = 0;
 	// Sliding window of unloaded frames ahead in playback order: MapLibre's image queue is FIFO, so the next frame's
 	// tiles still go first while fast/cached views advance through 4 frames per render cycle without stalling.
 	const RADAR_WINDOW_UNLOADED = 4;
@@ -969,7 +973,7 @@
 	}
 
 	function checkRadarSources(onlyId?: string) {
-		if (!map || !overlayAdded || !radar) return;
+		if (!map || !overlayAdded || !radar || radarViewPending) return;
 		let advanced = false;
 		const ids = onlyId ? (radarIds.has(onlyId) ? [onlyId] : []) : [...radarIds];
 		for (const id of ids) {
@@ -1002,6 +1006,10 @@
 				);
 				if (collapseToActive || (!radar.preload && !radar.playing && radar.next == null)) {
 					pickedOwn = [own[activeIdx]];
+					// While playing, the image the step waits for stays right behind the one shown.
+					const next =
+						radar.playing && radar.next != null ? own.find((f) => f.epoch === radar!.next) : undefined;
+					if (collapseToActive && next && next !== own[activeIdx]) pickedOwn.push(next);
 				} else {
 					const nextIdx = radar.next != null ? own.findIndex((f) => f.epoch === radar!.next) : -1;
 					const ordered: typeof own = [own[activeIdx]];
@@ -2051,7 +2059,23 @@
 				map.on('movestart', (e) => {
 					if (e.originalEvent) moved = true;
 					radarLoaded.clear();
-					if (radar) syncRadar(!radar.playing);
+					// Every image mounted would ask for the tiles of the new view at once, in the order they were added, and the
+					// one shown would wait behind them (6 images of 20 still blank on the loop after a move, measured on 19/12/2026).
+					// So a move keeps only the image shown, and while playing the next one; the window grows again behind them.
+					if (radar) syncRadar(true);
+				});
+				map.on('moveend', () => {
+					// The card forgets which images were ready when the map stops (RadarLayer.move): tell it again those that are
+					// loaded in the new view, once MapLibre has drawn its first frame (its effect has run by then). A later move
+					// waits for its own frame.
+					radarLoaded.clear();
+					radarViewPending = true;
+					const move = ++radarMoves;
+					map?.once('render', () => {
+						if (move !== radarMoves) return;
+						radarViewPending = false;
+						checkRadarSources();
+					});
 				});
 				map.on('sourcedata', (e) => {
 					if (e.sourceDataType !== 'metadata' && e.sourceId?.startsWith('radar-')) {

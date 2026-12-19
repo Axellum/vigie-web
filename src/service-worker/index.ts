@@ -11,17 +11,17 @@ import { firstUse as builtFirstUse } from 'virtual:vigie-first-use';
 import { asLang, type Lang } from '#lib/i18n.js';
 import {
 	fromKeptCopy,
-	isDataImage,
 	MAX_IMAGES,
 	precachePlan,
 	TRIM_IMAGES_EVERY,
-	trimCache
+	trimCache,
+	trimDue
 } from '#lib/swCache.js';
 import {
+	answerImage,
 	cacheNames,
 	cachesToDelete,
 	dataStrategy,
-	imageStrategy,
 	KEPT_AT,
 	langOf,
 	MAX_BASEMAP,
@@ -70,13 +70,7 @@ function keep(
 		.then(async () => {
 			const cache = await caches.open(name);
 			await cache.put(request, copy);
-			const nextCount = (writeCounts.get(name) ?? 0) + 1;
-			if (nextCount >= trimEvery) {
-				writeCounts.set(name, 0);
-				await trimCache(cache, max);
-			} else {
-				writeCounts.set(name, nextCount);
-			}
+			if (trimDue(writeCounts, name, trimEvery)) await trimCache(cache, max);
 		})
 		.catch(() => {});
 	queues.set(name, done);
@@ -174,23 +168,13 @@ async function basemap(event: FetchEvent): Promise<Response> {
 	return response;
 }
 
-/** An image of the data: cache-first for immutable radar tiles, network-first otherwise, bounded (swCache.ts). */
-async function image(event: FetchEvent, url: URL): Promise<Response> {
-	const cache = await caches.open(NAMES.images);
-	const hit = await cache.match(event.request);
-	if (hit && imageStrategy(url, hit.headers) === 'copy') return hit;
-	try {
-		const response = await fetch(event.request);
-		if (
-			mayKeep(response.status, response.headers.get('cache-control')) &&
-			isDataImage(url.pathname, response.headers.get('content-type'))
-		) {
-			keep(event, NAMES.images, event.request, response.clone(), MAX_IMAGES, TRIM_IMAGES_EVERY);
-		}
-		return response;
-	} catch {
-		return hit ?? Response.error();
-	}
+/** An image of the data: cache-first for immutable radar tiles, network-first otherwise (answerImage), bounded (swCache.ts). */
+function image(event: FetchEvent, url: URL): Promise<Response> {
+	return answerImage(event.request, url, {
+		match: async (request) => (await caches.open(NAMES.images)).match(request),
+		fetch: (request) => fetch(request),
+		keep: (response) => keep(event, NAMES.images, event.request, response, MAX_IMAGES, TRIM_IMAGES_EVERY)
+	});
 }
 
 /** Another file of the site: the network first; without it, the copy kept at install if there is one. */

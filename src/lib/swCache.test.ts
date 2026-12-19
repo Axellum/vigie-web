@@ -9,6 +9,7 @@ import {
 	precachePlan,
 	TRIM_IMAGES_EVERY,
 	trimCache,
+	trimDue,
 	unmatchedRules
 } from './swCache';
 
@@ -72,21 +73,55 @@ describe('the images of the service worker', () => {
 		expect(cache.entries).toEqual(Array.from({ length: MAX_IMAGES }, (_, i) => tile(MAX_IMAGES * 2 + i)));
 	});
 
-	it('batches image cache trims every 32 writes without losing the eviction order', async () => {
-		expect(TRIM_IMAGES_EVERY).toBe(32);
+	it('are trimmed after the first put of a life of the worker, then once every 32 puts, each cache apart', () => {
+		const counts = new Map<string, number>();
+		const trimmedAt = (name: string, puts: number, every: number) =>
+			Array.from({ length: puts }, (_, i) => i + 1).filter(() => trimDue(counts, name, every));
+		expect(trimmedAt('images', 70, TRIM_IMAGES_EVERY)).toEqual([1, 33, 65]);
+		// Another cache has its own count; one trimmed at every put (the other caches of the worker) trims at every put.
+		expect(trimmedAt('data', 3, 1)).toEqual([1, 2, 3]);
+		// The worker stopped and started again: its counts are gone, and its first put trims again.
+		counts.clear();
+		expect(trimmedAt('images', 2, TRIM_IMAGES_EVERY)).toEqual([1]);
+	});
+
+	it('stay bounded during a radar burst, with a listing of the cache every 32 puts only', async () => {
 		const cache = new FakeCache();
-		let keysCalls = 0;
-		const origKeys = cache.keys.bind(cache);
+		let listings = 0;
+		const keys = cache.keys.bind(cache);
 		cache.keys = async () => {
-			keysCalls++;
-			return origKeys();
+			listings++;
+			return keys();
 		};
-		for (let n = 1; n <= MAX_IMAGES + TRIM_IMAGES_EVERY * 2; n++) {
-			await cache.put(tile(n));
-			if (n % TRIM_IMAGES_EVERY === 0) await trimCache(cache, MAX_IMAGES);
+		const counts = new Map<string, number>();
+		let most = 0;
+		const puts = MAX_IMAGES * 2;
+		for (let n = 0; n < puts; n++) {
+			await cache.put(tile(n)); // as keep() in src/service-worker/index.ts
+			if (trimDue(counts, 'images', TRIM_IMAGES_EVERY)) await trimCache(cache, MAX_IMAGES);
+			most = Math.max(most, cache.size);
 		}
-		expect(keysCalls).toBe(Math.floor((MAX_IMAGES + TRIM_IMAGES_EVERY * 2) / TRIM_IMAGES_EVERY));
-		expect(cache.entries).toHaveLength(MAX_IMAGES);
+		expect(listings).toBe(Math.ceil(puts / TRIM_IMAGES_EVERY));
+		expect(most).toBeLessThan(MAX_IMAGES + TRIM_IMAGES_EVERY);
+		// The oldest still go first.
+		expect(cache.entries.at(-1)).toBe(tile(puts - 1));
+		expect(cache.entries).not.toContain(tile(0));
+	});
+
+	it('stay bounded across many short lives of the worker (fewer than 32 puts each)', async () => {
+		const cache = new FakeCache();
+		const max = 50;
+		let most = 0;
+		for (let life = 0; life < 12; life++) {
+			const counts = new Map<string, number>(); // the worker's memory, new at each start
+			for (let n = 0; n < 20; n++) {
+				await cache.put(tile(life * 100 + n));
+				if (trimDue(counts, 'images', TRIM_IMAGES_EVERY)) await trimCache(cache, max);
+				most = Math.max(most, cache.size);
+			}
+		}
+		// 240 puts: without a trim at the first put of each life, none of them would have trimmed.
+		expect(most).toBeLessThan(max + 20);
 	});
 });
 

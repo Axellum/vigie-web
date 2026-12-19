@@ -8,6 +8,22 @@ export const MAX_IMAGES = 800;
 /** Trim the image cache once every 32 puts instead of scanning `cache.keys()` after every tile during a radar burst. */
 export const TRIM_IMAGES_EVERY = 32;
 
+/**
+ * Whether the put just made in cache `name` is one after which to trim it (`counts` holds the puts since the last trim, by
+ * cache). The count lives in the worker's memory, which the browser drops when it stops an idle worker (after about half a
+ * minute): the first put of each life of the worker trims, so that many short lives of fewer than `every` puts never let
+ * the cache grow without bound; then one put in `every` does.
+ */
+export function trimDue(counts: Map<string, number>, name: string, every: number): boolean {
+	const count = counts.get(name);
+	if (count === undefined || count + 1 >= every) {
+		counts.set(name, 0);
+		return true;
+	}
+	counts.set(name, count + 1);
+	return false;
+}
+
 /** Whether an answer of the site's data is an image (a tile or a picture of a layer). */
 export function isDataImage(pathname: string, contentType: string | null): boolean {
 	return pathname.startsWith('/data/') && (contentType ?? '').startsWith('image/');
