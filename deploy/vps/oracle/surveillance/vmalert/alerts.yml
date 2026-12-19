@@ -54,9 +54,11 @@ groups:
           description: 'vigie-api fell back to public Open-Meteo {{ printf "%.0f" $value }} time(s) in the last hour.'
 
       - alert: OpenMeteoPublicFallbackCritical
+        # 19/12/2026, owner's decision: warning instead of critical (ntfy-relay sends critical as urgent, even at
+        # night). The public fallback is what keeps the service up; nothing is lost overnight. Name kept as before.
         expr: sum by (provider) (increase(vigie_api_open_meteo_public_fallbacks_total[1h])) > 20
         labels:
-          severity: critical
+          severity: warning
           service: vigie-api
         annotations:
           summary: 'Open-Meteo public fallback > 20/h ({{ $labels.provider }})'

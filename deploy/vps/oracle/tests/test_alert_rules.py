@@ -41,6 +41,16 @@ class AlertRulesTests(unittest.TestCase):
             with self.subTest(rule=name):
                 self.assertIn("severity: warning", rule_block(name))
 
+    def test_only_an_oom_kill_rings_at_night(self) -> None:
+        # Owner's decision of 19/12/2026: of the rules sent as urgent at night ("critical"), only the OOM kill stays.
+        text = ALERTS_FILE.read_text(encoding="utf-8")
+        critical = [
+            block.split("\n", 1)[0].strip()
+            for block in text.split("- alert: ")[1:]
+            if re.search(r"\n\s+severity: critical\n", block.split("- alert: ", 1)[0])
+        ]
+        self.assertEqual(critical, ["ContainerOomKill"])
+
 
 if __name__ == "__main__":
     unittest.main()
