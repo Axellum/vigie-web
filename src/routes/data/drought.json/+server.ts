@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { ApiError, cacheHeaders, getDrought, TTL_S } from '#lib/server/vigie.js';
+import { ApiError, cacheHeaders, droughtTtlS, getDrought, TTL_S } from '#lib/server/vigie.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ url }) => {
@@ -16,7 +16,8 @@ export const GET: RequestHandler = async ({ url }) => {
 				{ headers: cacheHeaders(TTL_S.drought) }
 			);
 		}
-		return json({ ...value, stale: value.stale || stale }, { headers: cacheHeaders(TTL_S.drought) });
+		// An answer that says "unavailable" is kept five minutes, as by the API and the site's own cache, not an hour.
+		return json({ ...value, stale: value.stale || stale }, { headers: cacheHeaders(droughtTtlS(value)) });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

@@ -178,8 +178,11 @@ export const TTL_S = {
 	surfBuoys: 86_400,
 	// Coastal Météo-France 6-minute station observation with wind forecast comparison (API caches 6-min obs).
 	surfStation: 360,
-	// VigiEau French drought restrictions are snapped on the API grid and updated hourly.
+	// VigiEau French drought restrictions are snapped on the API grid and updated hourly: the API keeps an answer an hour.
 	drought: 3600,
+	// An answer that says `unavailable` (VigiEau cannot say) is a hole of the source, not its daily data: the API keeps it five
+	// minutes (`UNAVAILABLE_TTL_SECONDS` of vigie-api) and asks again; the site keeps it as long, not an hour.
+	droughtUnavailable: 300,
 	// CAMS pollen forecasts are hourly; the API keeps them an hour.
 	pollens: 3600,
 	// Madininair publishes its sargassum bulletin once a day at noon in Martinique; the API keeps it 30 minutes.
@@ -198,8 +201,9 @@ export const TTL_S = {
 	seaPlaceIds: 21_600,
 	// The radar sends an image every 5 minutes; the list is not asked again before. A tile of an image never changes.
 	radar: 300,
-	// The weather of the 2,200 towns the API keeps ready (read once an hour) is served by the API with `max-age=300`: asked again
-	// after as long. An answer the site cannot use (the API has no fresh one, or not yet the rain of 3 hours) is asked again after a minute.
+	// The weather of the towns the API keeps ready (read twice an hour, at 7 and 47 past, ADR 0089 of vigie-api; served with
+	// `max-age=300`) is asked again after a minute, once for every visitor, so that a new read shows within a minute of the API having
+	// it; an answer the site cannot use (the API has no fresh one, or not yet the rain of 3 hours) is asked again after a minute too.
 	townsNow: 60,
 	townsNowUnusable: 60,
 	radarNowcast: 60,
@@ -732,7 +736,7 @@ export async function getTowns(cells: { lat: number; lon: number }[]): Promise<T
 }
 
 // The snapshot of the towns (`/data/towns-now.json`): the answer of `GET /v1/towns/weather`, ready in the API for every visitor, shortened.
-// One entry, so a few at most. No budget of the day: the API reads it once an hour whoever asks, and the site asks it once a minute at most.
+// One entry, so a few at most. No budget of the day: the API reads it twice an hour whoever asks, and the site asks it once a minute at most.
 const townsNowCache = new TtlCache(Date.now, 15_000, 4, 'towns_now');
 
 /**
@@ -1474,13 +1478,21 @@ export async function getSpotStation(id: string): Promise<Cached<SpotStationRead
 	}
 }
 
+/** How long an answer of the drought is kept (seconds): five minutes when VigiEau could not say, an hour otherwise, as the API does. */
+export const droughtTtlS = (value: DroughtResponse | null): number =>
+	value?.status === 'unavailable' ? TTL_S.droughtUnavailable : TTL_S.drought;
+
 /** Detailed VigiEau drought restriction zones, decrees and usages around one snapped position (FR/DROM only). */
 export async function getDrought(lat: number, lon: number): Promise<Cached<DroughtResponse | null>> {
 	const cell = snapToGrid({ lat, lon });
-	return pointCache.get(`drought:${cell.lat},${cell.lon}`, TTL_S.drought * 1000, async () => {
-		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon), ...cellQuery });
-		return droughtFromApi(await getJson(`/v1/drought?${query}`, 15_000));
-	});
+	return pointCache.get(
+		`drought:${cell.lat},${cell.lon}`,
+		(v) => droughtTtlS(v) * 1000,
+		async () => {
+			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon), ...cellQuery });
+			return droughtFromApi(await getJson(`/v1/drought?${query}`, 15_000));
+		}
+	);
 }
 
 /** CAMS pollen concentrations and 4-day peaks around one snapped position (Europe only). */
