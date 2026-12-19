@@ -9,11 +9,19 @@ import { assets, immutable } from '$app/manifest';
 import { self as sw } from '$app/service-worker';
 import { firstUse as builtFirstUse } from 'virtual:vigie-first-use';
 import { asLang, type Lang } from '#lib/i18n.js';
-import { fromKeptCopy, isDataImage, MAX_IMAGES, precachePlan, trimCache } from '#lib/swCache.js';
+import {
+	fromKeptCopy,
+	isDataImage,
+	MAX_IMAGES,
+	precachePlan,
+	TRIM_IMAGES_EVERY,
+	trimCache
+} from '#lib/swCache.js';
 import {
 	cacheNames,
 	cachesToDelete,
 	dataStrategy,
+	imageStrategy,
 	KEPT_AT,
 	langOf,
 	MAX_BASEMAP,
@@ -39,12 +47,14 @@ let lastLang: string | null = null;
 
 // One put and trim at a time per cache, so that two trims never delete the same entries twice.
 const queues = new Map<string, Promise<unknown>>();
+const writeCounts = new Map<string, number>();
 function keep(
 	event: FetchEvent,
 	name: string,
 	request: Request | string,
 	response: Response,
-	max: number
+	max: number,
+	trimEvery = 1
 ): void {
 	let copy: Response;
 	try {
@@ -60,7 +70,13 @@ function keep(
 		.then(async () => {
 			const cache = await caches.open(name);
 			await cache.put(request, copy);
-			await trimCache(cache, max);
+			const nextCount = (writeCounts.get(name) ?? 0) + 1;
+			if (nextCount >= trimEvery) {
+				writeCounts.set(name, 0);
+				await trimCache(cache, max);
+			} else {
+				writeCounts.set(name, nextCount);
+			}
 		})
 		.catch(() => {});
 	queues.set(name, done);
@@ -158,19 +174,22 @@ async function basemap(event: FetchEvent): Promise<Response> {
 	return response;
 }
 
-/** An image of the data (a tile or a picture of a layer): the network first, kept apart and bounded (swCache.ts). */
+/** An image of the data: cache-first for immutable radar tiles, network-first otherwise, bounded (swCache.ts). */
 async function image(event: FetchEvent, url: URL): Promise<Response> {
+	const cache = await caches.open(NAMES.images);
+	const hit = await cache.match(event.request);
+	if (hit && imageStrategy(url, hit.headers) === 'copy') return hit;
 	try {
 		const response = await fetch(event.request);
 		if (
 			mayKeep(response.status, response.headers.get('cache-control')) &&
 			isDataImage(url.pathname, response.headers.get('content-type'))
 		) {
-			keep(event, NAMES.images, event.request, response.clone(), MAX_IMAGES);
+			keep(event, NAMES.images, event.request, response.clone(), MAX_IMAGES, TRIM_IMAGES_EVERY);
 		}
 		return response;
 	} catch {
-		return (await (await caches.open(NAMES.images)).match(event.request)) ?? Response.error();
+		return hit ?? Response.error();
 	}
 }
 

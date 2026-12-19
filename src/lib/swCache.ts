@@ -5,6 +5,8 @@
 
 /** The images kept at most: the radar and the PIAF nowcast of one view (26 frames of about 25 tiles), about 5 MB. */
 export const MAX_IMAGES = 800;
+/** Trim the image cache once every 32 puts instead of scanning `cache.keys()` after every tile during a radar burst. */
+export const TRIM_IMAGES_EVERY = 32;
 
 /** Whether an answer of the site's data is an image (a tile or a picture of a layer). */
 export function isDataImage(pathname: string, contentType: string | null): boolean {

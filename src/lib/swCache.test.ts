@@ -7,6 +7,7 @@ import {
 	isDataImage,
 	MAX_IMAGES,
 	precachePlan,
+	TRIM_IMAGES_EVERY,
 	trimCache,
 	unmatchedRules
 } from './swCache';
@@ -69,6 +70,23 @@ describe('the images of the service worker', () => {
 		expect(cache.entries.at(-1)).toBe(tile(MAX_IMAGES * 3 - 1));
 		// The ones kept are the last put, in the order they were put: the oldest went first.
 		expect(cache.entries).toEqual(Array.from({ length: MAX_IMAGES }, (_, i) => tile(MAX_IMAGES * 2 + i)));
+	});
+
+	it('batches image cache trims every 32 writes without losing the eviction order', async () => {
+		expect(TRIM_IMAGES_EVERY).toBe(32);
+		const cache = new FakeCache();
+		let keysCalls = 0;
+		const origKeys = cache.keys.bind(cache);
+		cache.keys = async () => {
+			keysCalls++;
+			return origKeys();
+		};
+		for (let n = 1; n <= MAX_IMAGES + TRIM_IMAGES_EVERY * 2; n++) {
+			await cache.put(tile(n));
+			if (n % TRIM_IMAGES_EVERY === 0) await trimCache(cache, MAX_IMAGES);
+		}
+		expect(keysCalls).toBe(Math.floor((MAX_IMAGES + TRIM_IMAGES_EVERY * 2) / TRIM_IMAGES_EVERY));
+		expect(cache.entries).toHaveLength(MAX_IMAGES);
 	});
 });
 

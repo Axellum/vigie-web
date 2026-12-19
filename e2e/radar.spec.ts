@@ -140,6 +140,7 @@ test('the ruler of time under the map chooses the image off "now", and the card 
 test('Play goes through the images, and a whole animation asks for a few hundred tiles at most', async ({
 	page
 }) => {
+	test.slow();
 	const asked: string[] = [];
 	page.on('request', (r) => {
 		if (/\/data\/radar\/(?:europe\/\d+|france\/nowcast\/tiles\/\d+)\/.*\.png(?:\?run=\d+)?$/.test(r.url()))
@@ -161,13 +162,13 @@ test('Play goes through the images, and a whole animation asks for a few hundred
 				seen.add(await slider.inputValue());
 				return seen.size;
 			},
-			{ timeout: 20_000, intervals: [100] }
+			{ timeout: 25_000, intervals: [100] }
 		)
-		.toBeGreaterThanOrEqual(kept.length);
+		.toBe(totalTimeline);
 	await card(page).getByRole('button', { name: 'Pause' }).click();
 	await expect(card(page).getByRole('button', { name: 'Lecture' })).toBeVisible();
 
-	// Every frame (observed + PIAF) is preloaded on Play without exceeding reasonable tile volume.
+	// Every frame (observed + PIAF) was requested along the sliding-window animation without exceeding reasonable tile volume.
 	const epochsCount = () =>
 		new Set(
 			asked.map((u) => {

@@ -724,6 +724,11 @@
 	const radarIds = new Set<string>();
 	// The address of the tiles each radar layer was added with: a newer PIAF run draws the same time at another address.
 	const radarTilesOf = new Map<string, string>();
+	// Radar layers whose in-view tiles are loaded for their mounted tile URL and viewport.
+	const radarLoaded = new Set<string>();
+	// Sliding window of unloaded frames ahead in playback order: MapLibre's image queue is FIFO, so the next frame's
+	// tiles still go first while fast/cached views advance through 4 frames per render cycle without stalling.
+	const RADAR_WINDOW_UNLOADED = 4;
 	// The forecast rain: canvas layers (`rain-field-<level>-<n>`), a coarser level in pieces around a finer one ($lib/rainFieldPainter).
 	const rainLevels = new Set<string>();
 	// The painter's code is loaded with the first stack or the first images to warm, not with the page: most visits draw no rain
@@ -963,13 +968,76 @@
 			for (const p of pieces) map.moveLayer(p.id, beforeRadarOrLabels());
 	}
 
-	function syncRadar() {
+	function checkRadarSources(onlyId?: string) {
+		if (!map || !overlayAdded || !radar) return;
+		let advanced = false;
+		const ids = onlyId ? (radarIds.has(onlyId) ? [onlyId] : []) : [...radarIds];
+		for (const id of ids) {
+			if (radarLoaded.has(id)) continue;
+			if (!map.getSource(id) || !map.isSourceLoaded(id)) continue;
+			radarLoaded.add(id);
+			advanced = true;
+			const epoch = Number(id.slice('radar-'.length));
+			if (Number.isFinite(epoch)) {
+				const notify = radar.onFrameReady;
+				queueMicrotask(() => notify?.(epoch));
+			}
+		}
+		if (advanced && radar.playing) queueMicrotask(() => syncRadar());
+	}
+
+	function syncRadar(collapseToActive = false) {
 		if (!map || !overlayAdded) return;
 		// The images of another mosaic than the card's are drawn whatever the instant of the card: each has its own name and credit.
 		const nameOf = (f: { epoch: number; other?: { key: string } }) => `radar-${f.other?.key ?? f.epoch}`;
-		const wanted = radar
-			? radar.frames.filter((f) => f.other || radar!.preload || f.epoch === radar!.active)
-			: [];
+		let wanted: NonNullable<typeof radar>['frames'] = [];
+		if (radar) {
+			const others = radar.frames.filter((f) => f.other);
+			const own = radar.frames.filter((f) => !f.other);
+			let pickedOwn: typeof own = [];
+			if (own.length > 0) {
+				const activeIdx = Math.max(
+					0,
+					own.findIndex((f) => f.epoch === radar!.active)
+				);
+				if (collapseToActive || (!radar.preload && !radar.playing && radar.next == null)) {
+					pickedOwn = [own[activeIdx]];
+				} else {
+					const nextIdx = radar.next != null ? own.findIndex((f) => f.epoch === radar!.next) : -1;
+					const ordered: typeof own = [own[activeIdx]];
+					const startIdx = nextIdx >= 0 && nextIdx !== activeIdx ? nextIdx : (activeIdx + 1) % own.length;
+					for (let offset = 0; offset < own.length; offset++) {
+						const candidate = own[(startIdx + offset) % own.length];
+						if (candidate.epoch !== own[activeIdx].epoch) ordered.push(candidate);
+					}
+					let unloaded = 0;
+					for (const f of ordered) {
+						const id = nameOf(f);
+						const mounted = radarIds.has(id) && radarTilesOf.get(id) === f.tiles;
+						const alreadyLoaded = mounted && radarLoaded.has(id);
+						if (
+							f.epoch === radar.active ||
+							alreadyLoaded ||
+							(radar.playing && (mounted || f.epoch === radar.next))
+						) {
+							pickedOwn.push(f);
+							if (!alreadyLoaded) unloaded++;
+							continue;
+						}
+						if (radar.playing) {
+							if (unloaded < RADAR_WINDOW_UNLOADED) {
+								pickedOwn.push(f);
+								unloaded++;
+							}
+						} else if (radar.preload && mounted) {
+							// Keep already-mounted layers while paused until the map moves or zooms.
+							pickedOwn.push(f);
+						}
+					}
+				}
+			}
+			wanted = [...pickedOwn, ...others];
+		}
 		const keep = new Set(wanted.map(nameOf));
 		for (const id of [...radarIds]) {
 			if (keep.has(id)) continue;
@@ -977,6 +1045,7 @@
 			if (map.getSource(id)) map.removeSource(id);
 			radarIds.delete(id);
 			radarTilesOf.delete(id);
+			radarLoaded.delete(id);
 		}
 		if (!radar) return;
 		for (const f of wanted) {
@@ -987,9 +1056,15 @@
 				if (map.getLayer(id)) map.removeLayer(id);
 				if (map.getSource(id)) map.removeSource(id);
 				radarIds.delete(id);
+				radarLoaded.delete(id);
 			}
 			if (radarIds.has(id)) {
 				map.setPaintProperty(id, 'raster-opacity', opacity);
+				if (radar.next === f.epoch && radarLoaded.has(id)) {
+					const notify = radar.onFrameReady;
+					const epoch = f.epoch;
+					queueMicrotask(() => notify?.(epoch));
+				}
 				continue;
 			}
 			map.addSource(id, {
@@ -1024,6 +1099,7 @@
 		// A new style has none of the radar or global rain layers; the first label of the base map is where they go under.
 		radarIds.clear();
 		radarTilesOf.clear();
+		radarLoaded.clear();
 		rainLevels.clear();
 		rainAgain = true;
 		observedRainKey = null;
@@ -1974,6 +2050,21 @@
 				stopDrawnWait = whenBaseLoaded(map, () => (drawn = true));
 				map.on('movestart', (e) => {
 					if (e.originalEvent) moved = true;
+					radarLoaded.clear();
+					if (radar) syncRadar(!radar.playing);
+				});
+				map.on('sourcedata', (e) => {
+					if (e.sourceDataType !== 'metadata' && e.sourceId?.startsWith('radar-')) {
+						checkRadarSources(e.sourceId);
+					}
+				});
+				map.on('error', (e) => {
+					const sourceId = (e as { sourceId?: string }).sourceId;
+					if (sourceId?.startsWith('radar-')) checkRadarSources(sourceId);
+				});
+				map.on('idle', () => checkRadarSources());
+				map.on('render', () => {
+					if (radar?.playing && radarLoaded.size < radarIds.size) checkRadarSources();
 				});
 				map.on('load', () => {
 					syncMarkers();

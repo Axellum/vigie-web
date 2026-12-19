@@ -4,6 +4,8 @@ import {
 	cacheNames,
 	cachesToDelete,
 	dataStrategy,
+	imageStrategy,
+	isImmutableRadarTile,
 	isPrivatePath,
 	KEPT_AT,
 	langOf,
@@ -70,6 +72,38 @@ describe('the route of a request in the service worker', () => {
 		expect(route('/data/card.json?lat=48.85&lon=2.35')).toBe('data');
 		expect(route('/data/radar/france/nowcast/tiles/1764400000/6/33/22.png')).toBe('image');
 		expect(route('/data/wind-field/surface/2026112912.png')).toBe('image');
+	});
+
+	it('serves immutable radar tiles cache-first once cached, and keeps mutable images network-first', () => {
+		const immutableCopy = new Headers({ 'cache-control': 'public, max-age=86400, immutable' });
+		const mutableCopy = new Headers({ 'cache-control': 'public, max-age=60' });
+
+		const obsEurope = new URL('/data/radar/europe/1764400000/6/33/22.png', ORIGIN);
+		const obsFrance = new URL('/data/radar/france/1764400000/6/33/22.png', ORIGIN);
+		const obsLegacy = new URL('/data/radar/1764400000/6/33/22.png', ORIGIN);
+		const ncPinned = new URL(
+			'/data/radar/france/nowcast/tiles/1764400000/6/33/22.png?run=1764399700',
+			ORIGIN
+		);
+		const ncUnpinned = new URL('/data/radar/france/nowcast/tiles/1764400000/6/33/22.png', ORIGIN);
+		const ncBadRun = new URL('/data/radar/france/nowcast/tiles/1764400000/6/33/22.png?run=latest', ORIGIN);
+		const windField = new URL('/data/wind-field/surface/2026112912.png', ORIGIN);
+
+		expect(isImmutableRadarTile(obsEurope)).toBe(true);
+		expect(isImmutableRadarTile(obsFrance)).toBe(true);
+		expect(isImmutableRadarTile(obsLegacy)).toBe(true);
+		expect(isImmutableRadarTile(ncPinned)).toBe(true);
+		expect(isImmutableRadarTile(ncUnpinned)).toBe(false);
+		expect(isImmutableRadarTile(ncBadRun)).toBe(false);
+		expect(isImmutableRadarTile(windField)).toBe(false);
+
+		expect(imageStrategy(obsEurope, null)).toBe('network');
+		expect(imageStrategy(obsEurope, immutableCopy)).toBe('copy');
+		expect(imageStrategy(ncPinned, immutableCopy)).toBe('copy');
+		// Superseded nowcast run stored with max-age=60 (not immutable) is still refreshed from network.
+		expect(imageStrategy(ncPinned, mutableCopy)).toBe('network');
+		expect(imageStrategy(ncUnpinned, immutableCopy)).toBe('network');
+		expect(imageStrategy(windField, immutableCopy)).toBe('network');
 	});
 
 	it('keeps the warnings of several countries as data, by the sorted list the page asks for', () => {

@@ -6,6 +6,7 @@ import {
 	radarAreaOf,
 	radarCreditKey,
 	radarFromApi,
+	radarLeadMinutes,
 	radarNowcastFromApi,
 	radarNowcastTiles,
 	radarNowcastWanted,
@@ -196,5 +197,15 @@ describe('radar', () => {
 		);
 		expect(radarNowcastFromApi({ status: 'unavailable', frames: [] })).toBeNull();
 		expect(radarNowcastFromApi(null)).toBeNull();
+	});
+
+	it('counts PIAF lead minutes from the last observed frame', () => {
+		const lastObs = 1_794_995_400;
+		expect(radarLeadMinutes(lastObs + 300, lastObs)).toBe(5);
+		expect(radarLeadMinutes(lastObs + 600, lastObs)).toBe(10);
+		expect(radarLeadMinutes(lastObs + 3600, lastObs)).toBe(60);
+		expect(radarLeadMinutes(lastObs, lastObs)).toBeNull();
+		expect(radarLeadMinutes(lastObs - 300, lastObs)).toBeNull();
+		expect(radarLeadMinutes(lastObs + 300, null)).toBeNull();
 	});
 });
