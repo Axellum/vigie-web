@@ -33,6 +33,8 @@
   "tv-surf-hossegor.json": 1794132392,
   "tv-activities-hossegor.json": 1794132391,
   "tv-tides-hossegor.json": 1794132392,
+  "surf-corsaires.json": 1797689877,
+  "tides-corsaires.json": 1797689834,
   "sea-places-count.json": 1794140771,
   "sea-places-dive.json": 1794140771,
   "sea-places-malo.json": 1794140771,
@@ -110,6 +112,8 @@
   "/v1/surf/spots/tv-hossegor": "tv-surf-hossegor.json",
   "/v1/activities/tv-hossegor": "tv-activities-hossegor.json",
   "/v1/tides?lat=43.65&lon=-1.45": "tv-tides-hossegor.json",
+  "/v1/surf/spots/biarritz-plage-des-corsaires": "surf-corsaires.json",
+  "/v1/tides?lat=43.5&lon=-1.55": "tides-corsaires.json",
   "/v1/sea/places?": "sea-places-count.json",
   "/v1/sea/places?type=dive": "sea-places-dive.json",
   "/v1/sea/places?q=malo": "sea-places-malo.json",
@@ -143,6 +147,7 @@
   ]
  },
  "notes": {
+  "surf-corsaires.json, tides-corsaires.json": "Answers of the public Vigie API read on 2026-12-19 within a minute of each other for the Plage des Corsaires in Biarritz: the surf forecast and the tide model at 43.48, -1.56 (every 30 minutes over two days). The site rounds the spot to 43.5, -1.55 to ask for the tide; the mock answers that position with this curve. The spot page draws its day cards and its tide loupe from both.",
   "tv-*.json": "Answers of the public Vigie API (vigie-api f757654) read on 2026-11-08 for the spot of Hossegor, kept under the id tv-hossegor: the television screen (/tv) reads the answers of a spot at the hour it is shown, so the mock replays them moved by whole days (as the aurora), to look recorded today.",
   "hazards-storms.json, forecast-*.json, vigilances-tsunami.json": "Answers of vigie-api a87136f to its own recordings of the NHC (Hurricane Isaias, advisory 13A, 2026-10-09) and of tsunami.gov (Panama, 2026-10-09 18:55 UTC), made with its test setup (tests/test_storm_api.py), because no storm and no tsunami were active on 2026-10-20.",
   "tides.json, tides-coast.json": "Answers of vigie-api bdbaf8e (its pull request 32, which adds GET /v1/tides and /v1/tides/coast), run locally on 2026-10-28 with scripts/record-fixtures.mjs: the tide is computed by the API from the EOT20 model, with no provider; the public instance did not compute tides yet.",
