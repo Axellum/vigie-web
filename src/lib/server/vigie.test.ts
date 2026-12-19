@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const envState = vi.hoisted(() => ({
 	mePointLookupsPerDay: '2',
 	fineForecast: undefined as string | undefined,
-	// The API answers 422 to `forecast_grid=0.01` (one without ADR 0098, or a node it does not take).
-	refuseFineForecast: false
+	// The API answers 422 to `forecast_grid=0.01` (a node it does not take).
+	refuseFineForecast: false,
+	// The API says which grid it read the forecast at (`forecast_grid_deg`); false: an API that ignores the parameter.
+	saysFineForecast: true
 }));
 
 vi.mock('$app/env/private', () => ({
@@ -125,8 +127,14 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 						status: 422,
 						headers: { 'content-type': 'application/json' }
 					});
+				const fine = envState.saysFineForecast && String(input).includes('forecast_grid=0.01');
 				return new Response(
-					JSON.stringify({ coordinates: { lat: 0, lon: 0 }, utc_offset_s: 0, status: 'outside_coverage' }),
+					JSON.stringify({
+						coordinates: { lat: 0, lon: 0 },
+						utc_offset_s: 0,
+						status: 'outside_coverage',
+						...(fine ? { forecast_grid_deg: 0.01 } : {})
+					}),
 					{
 						status: 200,
 						headers: { 'content-type': 'application/json' }
@@ -204,8 +212,9 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 	});
 
 	it('asks the forecast at the node too, once set, in France only, and as before on a 422', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
 		const before = envState.mePointLookupsPerDay;
-		envState.mePointLookupsPerDay = '10';
+		envState.mePointLookupsPerDay = '20';
 		try {
 			// Not set: never asked (the API in service does not know it).
 			let { getPointFine } = await import('./vigie');
@@ -236,10 +245,25 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 			expect(refused).toMatchObject({ fine: true, fineForecast: false });
 			const last = fetches.slice(-2).map((f) => new URL(f).searchParams.get('forecast_grid'));
 			expect(last).toEqual(['0.01', null]);
+			// A node refused is not asked at 0.01° again for 6 hours: one request each time, not two.
+			vi.advanceTimersByTime(241_000);
+			const count = fetches.length;
+			await getPointFine(48.857, 2.352, false, 'acct-b');
+			expect(fetches.slice(count).map((f) => new URL(f).searchParams.get('forecast_grid'))).toEqual([null]);
+			vi.advanceTimersByTime(6 * 3600_000);
+			envState.refuseFineForecast = false;
+			expect((await getPointFine(48.857, 2.352, false, 'acct-b')).fineForecast).toBe(true);
+			// An API that ignores the parameter (or fell back to its 5 km cell) does not say so: the card does not say 1 km.
+			envState.saysFineForecast = false;
+			const plain = await getPointFine(44.837, -0.579, false, 'acct-b');
+			expect(new URL(fetches.at(-1)!).searchParams.get('forecast_grid')).toBe('0.01');
+			expect(plain).toMatchObject({ fine: true, fineForecast: false });
 		} finally {
 			envState.mePointLookupsPerDay = before;
 			envState.fineForecast = undefined;
 			envState.refuseFineForecast = false;
+			envState.saysFineForecast = true;
+			vi.useRealTimers();
 		}
 	});
 });

@@ -674,15 +674,6 @@ function pointQuery(
 }
 
 /**
- * The weather of a place the visitor keeps (followed in this browser, or a place or the home of an account), at the node of the
- * API's grid of the rain of the next hour (`RAIN_GRID_DEG`, 0.01°, about 1 km) rather than of the forecast's (0.05°): the rain of
- * the hour is the point's own, in steps of 5 minutes where Météo-France's PIAF covers it. Only the node is sent, and the API is
- * told its cell (ADR 0092 of vigie-api). The API still gives the rest of the forecast (temperature, wind, days) for its 0.05° cell.
- * Kept `TTL_S.pointFine` per node in a cache of their own. An account's reading counts against its share, as `getPoint`; a
- * visitor's against the kept places' own (`fineShare`). Beyond its share, the place is read at its 5 km cell as any other
- * (`fine` false).
- */
-/**
  * The land of metropolitan France and Corsica in the site's borders (IGN on land), and the countries its simplified outline holds
  * (Monaco, Andorra's edge), read when first needed.
  */
@@ -704,12 +695,37 @@ export async function fineForecastAt(node: { lat: number; lon: number }): Promis
 	return holds(franceLand.fr) && !franceLand.inside.some(holds);
 }
 
+/**
+ * The nodes the API would not take at 0.01° (a 422 or a failure of that reading), left alone 6 hours: one request each, not two,
+ * every 4 minutes. Bounded: the oldest refusal goes first.
+ */
+const fineForecastRefused = new Map<string, number>();
+const FINE_FORECAST_REFUSED_MS = 6 * 3600_000;
+
+/**
+ * Whether the API says it read the forecast at the 0.01° node (`forecast_grid_deg: 0.01` in its answer). An answer without it
+ * (an API that ignored the parameter, or fell back to its 0.05° cell) is not said to be the point's.
+ */
+export const fineForecastServed = (body: unknown): boolean =>
+	typeof body === 'object' &&
+	body !== null &&
+	Math.abs(Number((body as Record<string, unknown>).forecast_grid_deg) - 0.01) < 1e-9;
+
 /** A kept place's reading: its weather, and whether the API gave its forecast at the node too (not only its rain). */
 interface FineRead {
 	weather: PointWeather;
 	forecast: boolean;
 }
 
+/**
+ * The weather of a place the visitor keeps (followed in this browser, or a place or the home of an account), at the node of the
+ * API's grid of the rain of the next hour (`RAIN_GRID_DEG`, 0.01°, about 1 km) rather than of the forecast's (0.05°): the rain of
+ * the hour is the point's own, in steps of 5 minutes where Météo-France's PIAF covers it. Only the node is sent, and the API is
+ * told its cell (ADR 0092 of vigie-api). The API still gives the rest of the forecast (temperature, wind, days) for its 0.05° cell, unless `fineForecastAt`.
+ * Kept `TTL_S.pointFine` per node in a cache of their own. An account's reading counts against its share, as `getPoint`; a
+ * visitor's against the kept places' own (`fineShare`). Beyond its share, the place is read at its 5 km cell as any other
+ * (`fine` false).
+ */
 export async function getPointFine(
 	lat: number,
 	lon: number,
@@ -726,13 +742,20 @@ export async function getPointFine(
 				throw new BudgetError("The kept places' requests of the day are used up");
 			}
 			const query = pointQuery(node, marine, null, RAIN_GRID_DEG);
-			if (await fineForecastAt(node)) {
+			const nodeKey = `${node.lat},${node.lon}`;
+			const refusedAt = fineForecastRefused.get(nodeKey);
+			if (refusedAt !== undefined && Date.now() - refusedAt > FINE_FORECAST_REFUSED_MS)
+				fineForecastRefused.delete(nodeKey);
+			if (!fineForecastRefused.has(nodeKey) && (await fineForecastAt(node))) {
 				try {
-					const weather = pointFromApi(await getJson(`/v1/point?${query}&forecast_grid=0.01`, 30_000));
-					return { weather, forecast: true };
+					const body = await getJson(`/v1/point?${query}&forecast_grid=0.01`, 30_000);
+					return { weather: pointFromApi(body), forecast: fineForecastServed(body) };
 				} catch (e) {
-					// 422: the API does not take this node at 0.01° (outside its France, or an API without it): asked as before.
-					if (!(e instanceof ApiError && e.status === 422)) throw e;
+					// A 422 (outside the API's France) or a failure of the 0.01° reading: asked as before, and not again for a while.
+					if (!(e instanceof ApiError)) throw e;
+					if (fineForecastRefused.size >= 1000)
+						fineForecastRefused.delete(fineForecastRefused.keys().next().value!);
+					fineForecastRefused.set(nodeKey, Date.now());
 				}
 			}
 			return { weather: pointFromApi(await getJson(`/v1/point?${query}`, 30_000)), forecast: false };

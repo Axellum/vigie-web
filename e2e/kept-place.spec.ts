@@ -62,7 +62,7 @@ test('a kept place whose forecast the API gave at its node too says so, not the 
 }) => {
 	await at(page);
 	await keep(page);
-	// The site's server says it with `x-vigie-fine-forecast: 1` once the setting is on and the API took `forecast_grid=0.01`.
+	// The site's server says it with `x-vigie-fine-forecast: 1` once the setting is on and the API said it read the 0.01° node.
 	await page.route('**/data/point.json?*fine=1*', async (route) => {
 		const response = await route.fetch();
 		await route.fulfill({ response, headers: { ...response.headers(), 'x-vigie-fine-forecast': '1' } });
@@ -70,12 +70,12 @@ test('a kept place whose forecast the API gave at its node too says so, not the 
 	await page.goto('/near?lang=fr#45.924,6.869,50');
 	const weather = page.getByRole('region', { name: 'Météo', exact: true });
 	await weather.getByText('Détail').click();
-	await expect(weather.getByText(/Pluie de l.heure, température et vent au point 45[,.]92/)).toBeVisible({
+	await expect(weather.getByText(/Pluie de l.heure, température et vent lus au point 45[,.]92/)).toBeVisible({
 		timeout: 15_000
 	});
 	await expect(weather.getByText(/pour l.instant/)).toHaveCount(0);
 	await page.goto('/home?lang=fr#45.924,6.869,50');
-	await expect(page.getByText(/Température et vent au même point/)).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByText(/Température et vent lus au même point/)).toBeVisible({ timeout: 15_000 });
 });
 
 test('a place nobody keeps stays read at its 5 km cell, in quarter hours', async ({ page }) => {

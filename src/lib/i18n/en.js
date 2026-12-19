@@ -558,9 +558,9 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'near.weatherFineQuarter':
 		'Read at the point {lat}, {lon} (about 1 km) at {time}; temperature, wind and days: cell of about 5 km for now.',
 	'near.weatherFineAll':
-		'Rain of the hour, temperature and wind at the point {lat}, {lon} (about 1 km), read at {time}; chance of rain, UV and days after the fourth: cell of about 5 km.',
+		'Rain of the hour, temperature and wind read at the point {lat}, {lon} (about 1 km) at {time}; about 1.5 km fine over 2 days, coarser after; chance of rain, UV and days after the fourth: cell of about 5 km.',
 	'near.weatherFineAllQuarter':
-		'Read at the point {lat}, {lon} (about 1 km) at {time}, temperature and wind included; chance of rain, UV and days after the fourth: cell of about 5 km.',
+		'Read at the point {lat}, {lon} (about 1 km) at {time}, temperature and wind included (about 1.5 km fine over 2 days, coarser after); chance of rain, UV and days after the fourth: cell of about 5 km.',
 	'near.weatherBudget':
 		"Weather by place is paused: the site's share of the day's shared quota is used up. It comes back on its own.",
 	'near.weatherFailed': 'The weather of this place could not be loaded.',
@@ -1562,7 +1562,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'start.rainFine':
 		'At the point, about 1 km, in steps of 5 minutes, read at {time}. Temperature and wind: cell of about 5 km for now.',
 	'start.rainFineAll':
-		'At the point, about 1 km, in steps of 5 minutes, read at {time}. Temperature and wind at the same point.',
+		'At the point, about 1 km, in steps of 5 minutes, read at {time}. Temperature and wind read at the same point (about 1.5 km fine over 2 days).',
 	'start.quarter': '{from}–{to} min',
 	'start.massif': 'Air, water and mountains',
 	'start.massifNone': 'Nothing served here for the air, the water or the mountains',
