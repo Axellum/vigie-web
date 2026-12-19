@@ -164,9 +164,18 @@ kotlin {
  * GridNodesTest reads that very file, never a copy, and runs again when it changes.
  */
 val gridNodes: File = rootProject.file("../e2e/fixtures/grid-nodes.json")
+
+/**
+ * The app's strings in French and in English: the tests of the English words read these very files, as Android would give them
+ * to the app (LangRes), and run again when they change.
+ */
+val strings: File = file("src/main/res")
 tasks.withType<Test>().configureEach {
   inputs.file(gridNodes).withPropertyName("gridNodes").withPathSensitivity(PathSensitivity.NONE)
   systemProperty("vigie.gridNodes", gridNodes.absolutePath)
+  inputs.files(strings.resolve("values/strings.xml"), strings.resolve("values-en/strings.xml"))
+    .withPropertyName("strings").withPathSensitivity(PathSensitivity.RELATIVE)
+  systemProperty("vigie.res", strings.absolutePath)
 }
 
 dependencies {

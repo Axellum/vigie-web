@@ -11,9 +11,9 @@ import org.w3c.dom.Element
  */
 object LangRes {
   private fun strings(dir: String): Map<String, String> {
-    val file =
-      listOf("src/main/res/$dir/strings.xml", "app/src/main/res/$dir/strings.xml").map(::File).firstOrNull(File::isFile)
-        ?: error("no strings.xml in $dir from ${File(".").absolutePath}")
+    // The folder Gradle gives (app/build.gradle.kts, the files are inputs of the tests), else the module's.
+    val res = System.getProperty("vigie.res") ?: "src/main/res"
+    val file = File(res, "$dir/strings.xml").takeIf(File::isFile) ?: error("no strings.xml in ${File(res, dir).absolutePath}")
     val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("string")
     return (0 until nodes.length).map { nodes.item(it) as Element }.associate { it.getAttribute("name") to it.textContent }
   }
