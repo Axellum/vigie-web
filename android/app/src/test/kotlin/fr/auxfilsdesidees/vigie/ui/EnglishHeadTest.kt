@@ -1,0 +1,72 @@
+package fr.auxfilsdesidees.vigie.ui
+
+import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.Vigilance
+import fr.auxfilsdesidees.vigie.data.VigieParser
+import fr.auxfilsdesidees.vigie.data.Vigilances
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * The head of the Accueil on a phone in English: the read time, the warning banner and « Here », in the words of the Home
+ * Assistant card's English (`TEXT.en`, `PHENOMENON.en`). Same fixtures and times as [VigilTest] and [WordsTest].
+ */
+class EnglishHeadTest {
+  private val nb = '\u00A0'
+  private val now = 1795373156L // 22/11/2026 19:45:56 in Paris
+  private val off = 3600
+
+  @Before fun english() { Lang.en = true }
+
+  @After fun french() { Lang.en = false }
+
+  private fun fixture(name: String): Vigilances =
+    VigieParser.vigilances(requireNotNull(javaClass.classLoader?.getResource(name)) { "missing fixture $name" }.readText())
+
+  private fun warning(level: String?, onset: Long?, end: Long?, phenomenon: String? = "wind", event: String? = null) =
+    Vigilance("w-$level-$onset", "meteofrance", "Météo-France", level, phenomenon, event, null, false, null, onset, end, null, null, null, null, null, null)
+
+  @Test
+  fun `the read time is told with a 24-hour clock`() {
+    val t = 1795353506L // 22/11/2026 14:18 in Lorient
+    assertEquals("14:18", Words.clock(t, off))
+    assertEquals("08:05", Words.clock(t - 6 * 3600 - 13 * 60, off))
+    assertEquals("from 14:18", Words.readTime(t, t, off))
+    assertEquals("from 13:33, 45${nb}min ago", Words.readTime(t - 45 * 60, t, off))
+    assertEquals("from 08:18, 6${nb}h ago", Words.readTime(t - 6 * 3600, t, off))
+    assertEquals("from yesterday 23:50", Words.readTime(t - (14 * 3600 + 28 * 60), t, off))
+    assertEquals("from Fri 20 Nov, 14:18", Words.readTime(t - 2 * 86_400, t, off))
+    assertEquals("4.2${nb}km", Words.km(4.2))
+  }
+
+  @Test
+  fun `the banner says the card's English`() {
+    val view = Vigil.view(fixture("vigilances_ajaccio.json"), now)
+    assertEquals(listOf("Wind"), view.labels)
+    assertEquals("Orange warning", Vigil.levelTitle(view.level))
+    assertEquals("Warning", Vigil.levelTitle(null))
+    assertEquals("until tomorrow 16:00", Vigil.until(view.until!!, now, off))
+    assertEquals("until 22:30", Vigil.until(now + 2 * 3600 + 44 * 60 + 4, now, off))
+    assertEquals("until Tue 24 Nov, 06:00", Vigil.until(1795496400L, now, off))
+    assertEquals("From Tue 24 Nov 06:00 · no end time", Vigil.period(warning("YELLOW", 1795496400L, null), now, off))
+    assertEquals("Waves and flooding", Vigil.label(warning("YELLOW", null, null, phenomenon = "coastal")))
+    assertEquals("Snow and ice", Vigil.label(warning("YELLOW", null, null, phenomenon = "snow-ice")))
+    assertEquals("Other", Vigil.label(warning("YELLOW", null, null, phenomenon = null)))
+    assertEquals("yellow", Words.warningLevel("YELLOW"))
+  }
+
+  @Test
+  fun `the place that follows the phone is « Here »`() {
+    assertEquals("Here", Place.hereWord())
+    Lang.en = false
+    assertEquals("Ici", Place.hereWord())
+  }
+
+  @Test
+  fun `the rain alert pill speaks English`() {
+    assertEquals("Alert on · 15${nb}min", RainWords.told(15))
+  }
+}

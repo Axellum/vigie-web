@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
@@ -147,45 +148,70 @@ object Vigil {
       "fog" to "Brouillard",
     )
 
+  private val PHENOMENA_EN =
+    mapOf(
+      "wind" to "Wind",
+      "rain" to "Rain",
+      "thunderstorm" to "Thunderstorms",
+      "snow-ice" to "Snow and ice",
+      "heat" to "Heat",
+      "cold" to "Cold",
+      "flood" to "Floods",
+      "avalanche" to "Avalanches",
+      "coastal" to "Waves and flooding",
+      "fire" to "Forest fires",
+      "fog" to "Fog",
+    )
+
   private val ISSUER_LEVEL = Regex("""^(vigilance|warning|avertissement)\s+(rouge|orange|jaune|verte|red|yellow|green)\s+""", RegexOption.IGNORE_CASE)
 
   /** The site's name of the phenomenon, else the issuer's words without their level (« Vigilance jaune X » → « X »). */
   fun label(w: Vigilance): String {
-    if (w.phenomenon != "other") PHENOMENA[w.phenomenon]?.let { return it }
+    if (w.phenomenon != "other") Lang.pick(PHENOMENA, PHENOMENA_EN)[w.phenomenon]?.let { return it }
     val bare = w.event?.replace(ISSUER_LEVEL, "")?.trim()
-    return if (bare.isNullOrEmpty()) "Autre" else bare.replaceFirstChar { it.uppercase() }
+    return if (bare.isNullOrEmpty()) Lang.pick("Autre", "Other") else bare.replaceFirstChar { it.uppercase() }
   }
 
   /** On the banner, a river section says which river and how far: « Crues : Canche, à 0,6 km ». */
   fun bannerLabel(w: Vigilance): String {
     if (!w.river || w.area == null) return label(w)
-    return "Crues : ${where(w)}"
+    return Lang.pick("Crues : ${where(w)}", "Floods: ${where(w)}")
   }
 
   /** Where it applies: the area of the issuer (« Corse-du-Sud »), or the river and its distance (« Canche, à 0,6 km »). */
   fun where(w: Vigilance): String? {
     val area = w.area ?: return null
-    return if (w.distanceKm != null) "$area, à ${Words.km(w.distanceKm)}" else area
+    return if (w.distanceKm != null) Lang.pick("$area, à ${Words.km(w.distanceKm)}", "$area, ${Words.km(w.distanceKm)} away") else area
   }
 
-  /** « Vigilance orange », the banner's title (the widget's words). */
-  fun levelTitle(level: String?): String = if (rank(level) < 0) "Vigilance" else "Vigilance ${Words.warningLevel(level)}"
+  /** « Vigilance orange », the banner's title (the widget's words); « Orange warning » in English (the card's). */
+  fun levelTitle(level: String?): String =
+    if (Lang.en) (if (rank(level) < 0) "Warning" else "${levelShort(level)} warning")
+    else if (rank(level) < 0) "Vigilance" else "Vigilance ${Words.warningLevel(level)}"
 
   /** « Orange », the word of a level's pill. */
   fun levelShort(level: String?): String = Words.warningLevel(level).replaceFirstChar { it.uppercase() }
 
-  /** « 16 h », « 16 h 30 »: the widget's clock. */
+  /** « 16 h », « 16 h 30 »: the widget's clock; « 16:00 », « 16:30 » in English. */
   fun shortClock(t: Long, offsetS: Int): String {
     val s = Math.floorMod(t + offsetS, 86_400L)
     val m = s % 3600 / 60
+    if (Lang.en) return "${(s / 3600).toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}"
     return if (m == 0L) "${s / 3600}${NBSP}h" else "${s / 3600}${NBSP}h${NBSP}${m.toString().padStart(2, '0')}"
   }
 
   private fun dateShort(key: Long): String = Words.dateShort(key)
 
-  /** « jusqu'à 16 h », « jusqu'à demain 16 h », « jusqu'au mar. 24 nov., 16 h » (the site's words). */
+  /** « jusqu'à 16 h », « jusqu'à demain 16 h », « jusqu'au mar. 24 nov., 16 h » (the site's words); « until 16:00 »… in English. */
   fun until(t: Long, nowUtc: Long, offsetS: Int): String {
     val key = Words.dayKey(t, offsetS)
+    if (Lang.en) {
+      return when (key - Words.dayKey(nowUtc, offsetS)) {
+        0L -> "until ${shortClock(t, offsetS)}"
+        1L -> "until tomorrow ${shortClock(t, offsetS)}"
+        else -> "until ${dateShort(key)}, ${shortClock(t, offsetS)}"
+      }
+    }
     return when (key - Words.dayKey(nowUtc, offsetS)) {
       0L -> "jusqu'à ${shortClock(t, offsetS)}"
       1L -> "jusqu'à demain ${shortClock(t, offsetS)}"
@@ -199,20 +225,20 @@ object Vigil {
     val clock = shortClock(t, offsetS)
     return when (key - Words.dayKey(nowUtc, offsetS)) {
       0L -> clock
-      1L -> "demain $clock"
-      -1L -> "hier $clock"
+      1L -> Lang.pick("demain $clock", "tomorrow $clock")
+      -1L -> Lang.pick("hier $clock", "yesterday $clock")
       else -> "${dateShort(key)} $clock"
     }
   }
 
   /** « Depuis 17 h · jusqu'à demain 16 h », « Dès 20 h · … », « En cours, sans heure de fin » (a river section). */
   fun period(w: Vigilance, nowUtc: Long, offsetS: Int): String {
-    val start = w.onsetUtc?.let { if (it <= nowUtc) "depuis ${moment(it, nowUtc, offsetS)}" else "dès ${moment(it, nowUtc, offsetS)}" }
+    val start = w.onsetUtc?.let { if (it <= nowUtc) "${Lang.pick("depuis", "since")} ${moment(it, nowUtc, offsetS)}" else "${Lang.pick("dès", "from")} ${moment(it, nowUtc, offsetS)}" }
     val end = w.endUtc?.let { until(it, nowUtc, offsetS) }
     val s =
       when {
-        start == null && end == null -> "en cours, sans heure de fin"
-        end == null -> "$start · sans heure de fin"
+        start == null && end == null -> Lang.pick("en cours, sans heure de fin", "in force, no end time")
+        end == null -> "$start · ${Lang.pick("sans heure de fin", "no end time")}"
         start == null -> end
         else -> "$start · $end"
       }

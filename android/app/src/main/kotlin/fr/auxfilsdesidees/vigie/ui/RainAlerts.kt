@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Place
@@ -124,7 +125,7 @@ internal fun RainPill(lead: Int?, onClick: () -> Unit) {
       val ink = if (on) VigieColors.Accent else VigieColors.OnPill
       Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
       Spacer(Modifier.width(5.dp))
-      Text(if (lead != null) RainWords.told(lead) else "Me prévenir", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+      Text(if (lead != null) RainWords.told(lead) else Lang.pick("Me prévenir", "Alert me"), color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
   }
 }

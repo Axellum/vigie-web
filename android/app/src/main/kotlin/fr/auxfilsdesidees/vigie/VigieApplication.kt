@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie
 
 import android.app.Application
+import android.content.res.Configuration
 import fr.auxfilsdesidees.vigie.data.Http
 
 /**
@@ -12,5 +13,12 @@ class VigieApplication : Application() {
   override fun onCreate() {
     super.onCreate()
     Http.init(this)
+    Lang.sync(this)
+  }
+
+  /** The phone's language changed: the words written in code (the widgets' too) follow it. */
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    Lang.sync(this)
   }
 }

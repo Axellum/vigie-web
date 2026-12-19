@@ -1,5 +1,7 @@
 package fr.auxfilsdesidees.vigie.data
 
+import fr.auxfilsdesidees.vigie.Lang
+
 /**
  * A place: a name, coordinates and, from the place search, the region it is in. [here] marks the place « Ici », which
  * follows the phone: its point is the phone's last position read (rounded to about 1 km) and its [name] the town nearest
@@ -10,9 +12,9 @@ data class Place(val name: String, val lat: Double, val lon: Double, val region:
   val pointKey: String
     get() = "%.4f,%.4f".format(java.util.Locale.ROOT, lat, lon)
 
-  /** What the screens and the widgets call the place: « Ici · Sainte-Anne » for the place that follows the phone. */
+  /** What the screens and the widgets call the place: « Ici · Sainte-Anne » (« Here · Sainte-Anne ») for the place that follows the phone. */
   val label: String
-    get() = if (!here) name else if (name.isBlank()) HERE else "$HERE · $name"
+    get() = if (!here) name else if (name.isBlank()) hereWord() else "${hereWord()} · $name"
 
   /** The name after « près de »: the town of the place « Ici », or « vous » while it has none. */
   val nearName: String
@@ -20,6 +22,9 @@ data class Place(val name: String, val lat: Double, val lon: Double, val region:
 
   companion object {
     const val HERE = "Ici"
+
+    /** « Ici », « Here » in English. */
+    fun hereWord(): String = Lang.pick(HERE, "Here")
   }
 }
 
