@@ -148,6 +148,33 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 		]);
 		for (const f of fetches) expect(f).not.toMatch(/50\.783|3\.125|44\.898|6\.644/);
 	});
+
+	it('asks a kept place at the node of the rain grid, said to be a cell of 0.01°, apart from the 0.05° answer', async () => {
+		vi.useFakeTimers();
+		const before = envState.mePointLookupsPerDay;
+		envState.mePointLookupsPerDay = '5';
+		try {
+			const { getPoint, getPointFine } = await import('./vigie');
+			await getPoint(45.924, 6.869, false, 'acct-fine');
+			await getPointFine(45.924, 6.869, false, 'acct-fine');
+			// Read again within the 4 minutes it is kept: no new request; after them, one.
+			await getPointFine(45.9238, 6.8691, false, 'acct-fine');
+			vi.advanceTimersByTime(241_000);
+			await getPointFine(45.924, 6.869, false, 'acct-fine');
+			const asked = fetches.map((f) => new URL(f));
+			expect(
+				asked.map((u) => [u.searchParams.get('lat'), u.searchParams.get('lon'), u.searchParams.get('cell')])
+			).toEqual([
+				['45.9', '6.85', '0.05'],
+				['45.92', '6.87', '0.01'],
+				['45.92', '6.87', '0.01']
+			]);
+			for (const f of fetches) expect(f).not.toMatch(/45\.924|6\.869/);
+		} finally {
+			envState.mePointLookupsPerDay = before;
+			vi.useRealTimers();
+		}
+	});
 });
 
 describe('radar tile cache', () => {
