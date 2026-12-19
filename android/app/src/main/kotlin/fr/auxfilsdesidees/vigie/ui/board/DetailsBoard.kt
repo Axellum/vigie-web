@@ -411,7 +411,15 @@ object DetailsBoard {
       days = days,
       windEvery = every,
       hasChance = hasP,
-      hourLabels = hrs.indices.filter { it % 6 == 0 }.map { it to HomeBoard.hourOnly(hrs[it].timeUtc, off) },
+      hourLabels =
+        hrs.indices
+          .filter { it % 6 == 0 }
+          .map {
+            val label =
+              if (Lang.en) "${String.format(Locale.ROOT, "%02d", Math.floorMod(hrs[it].timeUtc + off, 86_400L) / 3600)}h"
+              else HomeBoard.hourOnly(hrs[it].timeUtc, off)
+            it to label
+          },
       sky = sky,
       bolts = bolts,
     )

@@ -253,8 +253,13 @@ internal object SeaBoard {
     }
   }
 
-  /** The hours over the strips: every quarter of the 24 hours from the one under way. */
-  fun ticks(now: Long, offsetS: Int): List<String> = listOf(0, 6, 12, 18).map { HomeBoard.hourOnly(hourFrom(now) + it * 3600L, offsetS) }
+  /** The hours over the strips: every quarter of the 24 hours from the one under way (compact 2-digit hours in English for 360 dp). */
+  fun ticks(now: Long, offsetS: Int): List<String> =
+    listOf(0, 6, 12, 18).map {
+      val ts = hourFrom(now) + it * 3600L
+      if (Lang.en) String.format(java.util.Locale.ROOT, "%02d", Math.floorMod(ts + offsetS, 86_400L) / 3600)
+      else HomeBoard.hourOnly(ts, offsetS)
+    }
 
   /** The widths of the name and of the verdict in a row of [w] dp: the card's `nameW` and `verdW`. */
   fun activityWidths(w: Float): Pair<Float, Float> = (w * 0.24f).coerceIn(88f, 120f).roundToInt().toFloat() to (w * 0.27f).coerceIn(100f, 150f).roundToInt().toFloat()
