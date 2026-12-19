@@ -322,6 +322,14 @@ object SeaMap {
   private val TOWN_WORDS = setOf("city", "town", "village", "hamlet", "suburb")
   private const val IGN_TOWNS = "toponyme_localite_ponc"
 
+  /** Closest surf spot within [maxKm] of ([lat], [lon]); null when no spot is near enough (hides the Beach button). */
+  fun nearestSpotId(spots: List<CatalogueSpot>, lat: Double, lon: Double, maxKm: Double = 5.0): String? =
+    spots
+      .map { it.id to Geo.km(lat, lon, it.lat, it.lon) }
+      .filter { it.second <= maxKm }
+      .minByOrNull { it.second }
+      ?.first
+
   /** The names a town's label is read from: French first in French (OpenMapTiles), English first in English, the IGN's `texte`, then the others. */
   val TOWN_NAMES: List<String>
     get() = if (Lang.en) listOf("name_en", "name", "texte", "name:fr") else listOf("name:fr", "texte", "name", "name_en")
@@ -567,6 +575,12 @@ class SeaMapReader(
     // Kept only when it was read whole: the towns of this view show at once at the next opening.
     if (!answer.paused) copies?.let { c -> onDisk { c.addTowns(text, clock()) } }
     return answer
+  }
+
+  /** Summary list of towns, French beaches and ski areas (`GET /v1/towns/weather`, ADR 0095). */
+  suspend fun townsSummary(): List<TownPlace> {
+    val raw = fetch("$baseUrl/v1/towns/weather")
+    return onDisk { TownWeather.summary(raw) }
   }
 
   /** The figures of the hour are a bonus: without them the pins keep their verdict. */

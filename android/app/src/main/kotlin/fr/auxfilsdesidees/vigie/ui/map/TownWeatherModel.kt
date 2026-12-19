@@ -5,6 +5,8 @@ import fr.auxfilsdesidees.vigie.data.Moment
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.Town
 import fr.auxfilsdesidees.vigie.data.TownCell
+import fr.auxfilsdesidees.vigie.data.TownKind
+import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.TownReading
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import kotlinx.coroutines.CancellationException
@@ -15,8 +17,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A town of the base map in view, the most important first. [id] is its name and place, the same from one move to the next. */
-data class TownInView(val id: String, val name: String, val lat: Double, val lon: Double, val order: Double) {
+/** A town, beach or ski area in view, the most important first. [id] is its stable identifier across map moves. */
+data class TownInView(
+  val id: String,
+  val name: String,
+  val lat: Double,
+  val lon: Double,
+  val order: Double,
+  val kind: TownKind = TownKind.Town,
+  val placeId: String? = null,
+) {
   val cell: TownCell get() = TownWeather.cellOf(lat, lon)
 }
 
@@ -73,6 +83,11 @@ class TownWeatherModel(
   private val _state = MutableStateFlow(State(on = kept?.read(KEY) != OFF, nowS = clock() / 1000))
   val state: StateFlow<State> = _state.asStateFlow()
 
+  private val _extraPlaces = MutableStateFlow<List<TownPlace>>(emptyList())
+  /** Beaches and ski areas loaded once per visit from `/v1/towns/weather` (ADR 0095). */
+  val extraPlaces: StateFlow<List<TownPlace>> = _extraPlaces.asStateFlow()
+  private var extraPlacesRequested = false
+
   private val loading = HashSet<TownCell>()
 
   init {
@@ -88,6 +103,16 @@ class TownWeatherModel(
       if (kept.isEmpty()) return@launch
       _state.update { s -> s.copy(cells = kept + s.cells) }
       sync()
+    }
+  }
+
+  /** Loads the beaches and ski areas list once per visit (silent fallback to towns alone if unavailable). */
+  fun loadExtraPlaces() {
+    if (extraPlacesRequested) return
+    extraPlacesRequested = true
+    scope.launch {
+      val list = runCatching { reader.townsSummary().filter { it.kind != TownKind.Town } }.getOrDefault(emptyList())
+      if (list.isNotEmpty()) _extraPlaces.value = list
     }
   }
 

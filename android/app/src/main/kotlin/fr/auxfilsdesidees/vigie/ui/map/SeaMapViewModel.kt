@@ -39,6 +39,7 @@ import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.BeachState
 import fr.auxfilsdesidees.vigie.ui.Words
@@ -106,7 +107,12 @@ class SeaMapViewModel(
         get() = Place(area.name, area.lat, area.lon, Words.placeWhere(null, area.country).ifEmpty { null })
     }
 
-    data class Town(val place: Place, val skiAreaId: String? = null) : Sheet
+    data class Town(
+      val place: Place,
+      val skiAreaId: String? = null,
+      val kind: TownKind = TownKind.Town,
+      val beachSpotId: String? = null,
+    ) : Sheet
 
     /** A point picked by a long press on the map: its weather as a town's, to keep under a name ([place] has none yet). */
     data class Point(val place: Place) : Sheet
@@ -238,6 +244,52 @@ class SeaMapViewModel(
 
   /** The ski area currently shown on the map with this [id]; null when absent. */
   fun skiArea(id: String): SkiArea? = skiAreas.firstOrNull { it.id == id }
+
+  /** Builds a town/beach/ski-area sheet, resolving nearby surf spot (5 km) or ski area id when applicable. */
+  fun townSheet(place: Place, kind: TownKind = TownKind.Town, placeId: String? = null): Sheet.Town =
+    Sheet.Town(
+      place = place,
+      skiAreaId = if (kind == TownKind.SkiArea) placeId?.takeIf { it.isNotBlank() } else null,
+      kind = kind,
+      beachSpotId = if (kind == TownKind.Beach) SeaMap.nearestSpotId(catalogue, place.lat, place.lon, 5.0) else null,
+    )
+
+  /** Opens the mountain sheet for ski area [id], loading its metadata from `/v1/ski/areas` if not yet cached. */
+  fun openSkiArea(id: String, fallback: Place) {
+    skiArea(id)?.let {
+      open(Sheet.Ski(it))
+      return
+    }
+    viewModelScope.launch {
+      val box =
+        GeoBox(
+          west = (fallback.lon - 0.1).coerceAtLeast(-180.0),
+          south = (fallback.lat - 0.1).coerceAtLeast(-85.0),
+          east = (fallback.lon + 0.1).coerceAtMost(180.0),
+          north = (fallback.lat + 0.1).coerceAtMost(85.0),
+        )
+      val found =
+        orNull { reader.skiAreas(box) }?.let { loaded ->
+          val merged = (skiAreas + loaded.items).distinctBy { it.id }
+          skiAreas = merged
+          loaded.items.firstOrNull { it.id == id }
+        }
+      open(
+        Sheet.Ski(
+          found ?: SkiArea(
+            id = id,
+            name = fallback.name,
+            lat = fallback.lat,
+            lon = fallback.lon,
+            distanceKm = 0.0,
+            footM = null,
+            topM = null,
+            lifts = null,
+          )
+        )
+      )
+    }
+  }
 
   data class Ui(
     val style: String? = null,

@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.PathParser
+import fr.auxfilsdesidees.vigie.data.GeoBox
+import fr.auxfilsdesidees.vigie.data.TownKind
+import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.TownReading
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
@@ -50,6 +53,11 @@ internal object TownPicker {
   /** The zoom from which OpenMapTiles' base map names each kind of place (its `label_city`, `label_town`, `label_village`). */
   private val FROM_ZOOM = mapOf("city" to 3.0, "town" to 6.0, "village" to 9.0)
   private val CLASS_ORDER = mapOf("city" to 0, "town" to 1, "village" to 2)
+  /** Match vigie-web#372: ski areas from zoom 5, beaches from zoom 6.5, placed after towns and before villages. */
+  const val SKI_MIN_ZOOM = 5.0
+  const val BEACH_MIN_ZOOM = 6.5
+  private const val SKI_ORDER = 1_020_000.0
+  private const val BEACH_ORDER = 1_025_000.0
 
   private const val PLACES = "place"
   private const val IGN_PLACES = "toponyme_localite_ponc"
@@ -88,12 +96,13 @@ internal object TownPicker {
   }
 
   /** The width of a pill with what it shows, dp (the drawing's own measures, a little generous), or of its name when wider. */
-  fun pillWidth(r: TownReading?, name: String): Float {
+  fun pillWidth(r: TownReading?, name: String, kind: TownKind = TownKind.Town): Float {
     var w = 62f
     if (r?.tempMin != null) w += 22
     if (r != null && TownWeather.rainShown(r)) w += 36
     if (r?.wind != null) w += 34
-    return max(w, min(150f, name.length * 6.6f + 8))
+    val extraIcon = if (kind != TownKind.Town) 13f else 0f
+    return max(w, min(150f, name.length * 6.6f + 8)) + extraIcon
   }
 
   /** A point on the screen, dp. */
@@ -134,16 +143,81 @@ internal object TownPicker {
     a.left < b.right + PILL_GAP && b.left < a.right + PILL_GAP && a.top < b.bottom + PILL_GAP && b.top < a.bottom + PILL_GAP
 
   /**
-   * The towns in view the base map names at this zoom, the most important first; [width] × [height] the map, px. A pill under
-   * one of [covers] (the search and the chips above, the cards below; beside each other on a phone held sideways) is not read.
+   * Merges [base] (tile town candidates with screen positions) with [extraPlaces] (beaches and ski areas from
+   * `/v1/towns/weather`) inside [box] at [zoom], honoring zoom thresholds, de-duplication by id, non-overlapping pill
+   * spacing, and the [TownWeather.PER_REQUEST] cap.
    */
-  fun inView(map: MapLibreMap, style: Style, width: Int, height: Int, density: Float, covers: Collection<Cover>): List<TownInView> {
+  fun select(
+    base: List<Pair<TownInView, At>>,
+    extraPlaces: List<TownPlace>,
+    zoom: Double,
+    box: GeoBox,
+    project: (Double, Double) -> At,
+    width: Float,
+    height: Float,
+    covers: Collection<Cover>,
+    density: Float,
+  ): List<TownInView> {
+    val seen = LinkedHashMap<String, Pair<TownInView, At>>()
+    for (entry in base) {
+      if (entry.first.id !in seen) seen[entry.first.id] = entry
+    }
+    if (extraPlaces.isNotEmpty() && zoom >= SKI_MIN_ZOOM) {
+      for (p in extraPlaces) {
+        val minZ =
+          when (p.kind) {
+            TownKind.SkiArea -> SKI_MIN_ZOOM
+            TownKind.Beach -> BEACH_MIN_ZOOM
+            TownKind.Town -> continue
+          }
+        if (zoom < minZ) continue
+        if (p.lat < box.south || p.lat > box.north || p.lon < box.west || p.lon > box.east) continue
+        val at = project(p.lat, p.lon)
+        if (!readable(at, pillWidth(null, p.name, p.kind), width, height, covers, density)) continue
+        val order = if (p.kind == TownKind.SkiArea) SKI_ORDER else BEACH_ORDER
+        if (p.id !in seen) seen[p.id] = TownInView(p.id, p.name, p.lat, p.lon, order, p.kind, p.placeId) to at
+      }
+    }
+    if (seen.isEmpty()) return emptyList()
+    val sorted = seen.values.sortedWith(compareBy<Pair<TownInView, At>> { it.first.order }.thenBy { it.first.name })
+    return layout(sorted, { it.second }, { pillWidth(null, it.first.name, it.first.kind) }).take(TownWeather.PER_REQUEST).map { it.first }
+  }
+
+  /**
+   * Filters [places] (beaches and ski areas from `/v1/towns/weather`) to the visible [box] at [zoom], honoring zoom
+   * thresholds and non-overlapping pill spacing, capped at [TownWeather.PER_REQUEST].
+   */
+  fun placesInView(
+    places: List<TownPlace>,
+    zoom: Double,
+    box: GeoBox,
+    project: (Double, Double) -> At,
+    width: Float,
+    height: Float,
+    covers: Collection<Cover>,
+    density: Float,
+  ): List<TownInView> = select(emptyList(), places, zoom, box, project, width, height, covers, density)
+
+  /**
+   * The towns in view the base map names at this zoom, optionally merged with [extraPlaces] (beaches and ski areas from
+   * `/v1/towns/weather`), the most important first; [width] × [height] the map, px.
+   */
+  fun inView(
+    map: MapLibreMap,
+    style: Style,
+    width: Int,
+    height: Int,
+    density: Float,
+    covers: Collection<Cover>,
+    extraPlaces: List<TownPlace> = emptyList(),
+  ): List<TownInView> {
     val zoom = map.cameraPosition.zoom
     val w = width / density
     val h = height / density
     val sources =
       style.layers.filterIsInstance<SymbolLayer>().mapNotNull { l -> l.sourceLayer.takeIf { it == PLACES || it == IGN_PLACES }?.let { l.sourceId to it } }.distinct()
-    val seen = LinkedHashMap<String, Pair<TownInView, At>>()
+    val base = ArrayList<Pair<TownInView, At>>()
+    val seen = HashSet<String>()
     for ((sourceId, sourceLayer) in sources) {
       val source = style.getSourceAs<VectorSource>(sourceId) ?: continue
       for (f in source.querySourceFeatures(arrayOf(sourceLayer), null)) {
@@ -153,11 +227,16 @@ internal object TownPicker {
         val at = At(px.x / density, px.y / density)
         if (!readable(at, pillWidth(null, c.name), w, h, covers, density)) continue
         val id = String.format(Locale.ROOT, "%s@%.3f,%.3f", c.raw, c.lat, c.lon)
-        if (id !in seen) seen[id] = TownInView(id, c.name, c.lat, c.lon, c.order) to at
+        if (seen.add(id)) base += TownInView(id, c.name, c.lat, c.lon, c.order) to at
       }
     }
-    val list = seen.values.sortedWith(compareBy<Pair<TownInView, At>> { it.first.order }.thenBy { it.first.name })
-    return layout(list, { it.second }, { pillWidth(null, it.first.name) }).take(TownWeather.PER_REQUEST).map { it.first }
+    val bounds = map.projection.visibleRegion.latLngBounds
+    val box = GeoBox(bounds.longitudeWest, bounds.latitudeSouth, bounds.longitudeEast, bounds.latitudeNorth)
+    val project: (Double, Double) -> At = { lat, lon ->
+      val px = map.projection.toScreenLocation(LatLng(lat, lon))
+      At(px.x / density, px.y / density)
+    }
+    return select(base, extraPlaces, zoom, box, project, w, h, covers, density)
   }
 
   /** The pills as GeoJSON: each one's picture, its town (to open its sheet when touched) and its order (MapLibre keeps the first). */
@@ -180,7 +259,9 @@ internal object TownPicker {
                           "lat" to JsonPrimitive(p.town.lat),
                           "lon" to JsonPrimitive(p.town.lon),
                           "order" to JsonPrimitive(p.town.order),
-                          "image" to JsonPrimitive(TownWeather.pillKey(p.reading, p.town.name)),
+                          "kind" to JsonPrimitive(p.town.kind.wire),
+                          "placeId" to JsonPrimitive(p.town.placeId.orEmpty()),
+                          "image" to JsonPrimitive(TownWeather.pillKey(p.reading, p.town.name, p.town.kind)),
                         )
                       ),
                   )
@@ -228,6 +309,8 @@ internal object TownPillArt {
 
   private val DROP by lazy { PathParser.createPathFromPathData("M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1Z") }
   private val ARROW by lazy { PathParser.createPathFromPathData("M8 1.5 L12.5 12 L8 9.6 L3.5 12 Z") }
+  private val WAVES by lazy { PathParser.createPathFromPathData("M1 6 Q3.5 3.5 6 6 T11 6 M1 10 Q3.5 7.5 6 10 T11 10") }
+  private val MOUNTAIN by lazy { PathParser.createPathFromPathData("M1 12 L5.5 3 L9 9 L10.5 6.5 L13.5 12 Z") }
   private val medium: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
 
   fun draw(town: TownInView, r: TownReading, density: Float, densityDpi: Int): Bitmap {
@@ -246,7 +329,8 @@ internal object TownPillArt {
     val namePaint = paint(11.5f * d, medium, INK)
     val name = TextUtils.ellipsize(town.name, namePaint, 140 * d, TextUtils.TruncateAt.END).toString()
     val nameW = namePaint.measureText(name)
-    val inner = max(pillW, nameW)
+    val kindIconW = if (town.kind != TownKind.Town) 13f * d else 0f
+    val inner = max(pillW, nameW + kindIconW)
     val m = MARGIN * d
     val width = ceil(inner + 2 * m).toInt()
     val height = ceil((PILL + 1 + NAME) * d + 2 * m).toInt()
@@ -277,9 +361,28 @@ internal object TownPillArt {
       glyph(canvas, ARROW, 16f, 16f, x, cy, d, p.color, r.windDeg?.let { TownWeather.windStep(it) + 180f })
       write(canvas, s, p, x + 11 * d, cy)
     }
-    // The name under the pill, haloed in the colour of the surface so that it reads on any background.
+    // The name under the pill, preceded by waves (beach) or a peak (ski area), haloed to read on any background.
     val nameY = top + (PILL + 1) * d + NAME * d / 2 - (namePaint.ascent() + namePaint.descent()) / 2
-    val nameX = (width - nameW) / 2
+    val rowW = kindIconW + nameW
+    val startX = (width - rowW) / 2
+    if (town.kind != TownKind.Town) {
+      val path = if (town.kind == TownKind.Beach) WAVES else MOUNTAIN
+      val iconColor = if (town.kind == TownKind.Beach) P.rain.toArgb() else INK
+      canvas.save()
+      canvas.translate(startX, top + (PILL + 1.5f) * d)
+      canvas.scale(0.8f * d, 0.8f * d)
+      canvas.drawPath(
+        path,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+          color = iconColor
+          style = if (town.kind == TownKind.Beach) Paint.Style.STROKE else Paint.Style.FILL
+          strokeWidth = 1.6f
+          strokeCap = Paint.Cap.ROUND
+        },
+      )
+      canvas.restore()
+    }
+    val nameX = startX + kindIconW
     canvas.drawText(name, nameX, nameY, TextPaint(namePaint).apply { color = SURFACE; style = Paint.Style.STROKE; strokeWidth = 3f * d; strokeJoin = Paint.Join.ROUND })
     canvas.drawText(name, nameX, nameY, namePaint)
     return bitmap

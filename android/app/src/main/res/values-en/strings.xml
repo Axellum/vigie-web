@@ -333,6 +333,10 @@
     <string name="map_towns_failed">Town weather is not responding at the moment.</string>
     <string name="map_towns_moment">Town weather forecast time</string>
     <string name="map_towns_moment_badge">Towns · %1$s</string>
+    <string name="map_kind_beach">Beach</string>
+    <string name="map_kind_ski">Ski area</string>
+    <string name="map_go_beach">Beach</string>
+    <string name="map_go_mountain">Mountain</string>
     <string name="map_menu">Map menu</string>
     <string name="map_menu_back">Back to menu</string>
     <string name="map_activity">Activity</string>

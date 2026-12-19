@@ -19,6 +19,7 @@ import fr.auxfilsdesidees.vigie.data.RouteSample
 import fr.auxfilsdesidees.vigie.data.RouteSegment
 import fr.auxfilsdesidees.vigie.data.RouteWeatherSample
 import fr.auxfilsdesidees.vigie.data.SeaMap
+import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import fr.auxfilsdesidees.vigie.data.WindPoint
 import fr.auxfilsdesidees.vigie.data.WindUnit
@@ -124,7 +125,13 @@ internal object MapLayers {
 
     data class Followed(val key: String) : Pick
 
-    data class Town(val name: String, val lat: Double, val lon: Double) : Pick
+    data class Town(
+      val name: String,
+      val lat: Double,
+      val lon: Double,
+      val kind: TownKind = TownKind.Town,
+      val placeId: String? = null,
+    ) : Pick
 
     data class Wind(val id: String) : Pick
 
@@ -453,7 +460,7 @@ internal object MapLayers {
     val used = HashSet<String>()
     val missing = HashMap<String, Bitmap>()
     for (p in list) {
-      val key = TownWeather.pillKey(p.reading, p.town.name)
+      val key = TownWeather.pillKey(p.reading, p.town.name, p.town.kind)
       used += key
       if (key !in drawn && key !in missing) missing[key] = TownPillArt.draw(p.town, p.reading, metrics.density, metrics.densityDpi)
     }
@@ -494,7 +501,12 @@ internal object MapLayers {
     fun pickTown(features: List<org.maplibre.geojson.Feature>): Pick.Town? =
       features.firstNotNullOfOrNull { f ->
         val name = if (f.hasProperty("name")) f.getStringProperty("name") else null
-        if (name == null || !f.hasProperty("lat") || !f.hasProperty("lon")) null else Pick.Town(name, f.getNumberProperty("lat").toDouble(), f.getNumberProperty("lon").toDouble())
+        if (name == null || !f.hasProperty("lat") || !f.hasProperty("lon")) null
+        else {
+          val kind = if (f.hasProperty("kind")) TownKind.of(f.getStringProperty("kind")) else TownKind.Town
+          val placeId = if (f.hasProperty("placeId")) f.getStringProperty("placeId")?.takeIf { it.isNotBlank() } else null
+          Pick.Town(name, f.getNumberProperty("lat").toDouble(), f.getNumberProperty("lon").toDouble(), kind, placeId)
+        }
       }
     pickTown(map.queryRenderedFeatures(at, TOWNS))?.let { return it }
     map.queryRenderedFeatures(box, DOTS, LABELS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Spot(it) }

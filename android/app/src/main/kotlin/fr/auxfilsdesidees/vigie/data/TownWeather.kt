@@ -43,6 +43,32 @@ data class TownHour(
   val isDay: Boolean?,
 )
 
+/** Kind of row in `/v1/towns/weather` (vigie-api ADR 0095). */
+enum class TownKind(val wire: String) {
+  Town("town"),
+  Beach("beach"),
+  SkiArea("ski_area");
+
+  companion object {
+    fun of(wire: String?): TownKind =
+      when (wire) {
+        "beach" -> Beach
+        "ski_area" -> SkiArea
+        else -> Town
+      }
+  }
+}
+
+/** A town, beach or French ski area from `/v1/towns/weather` (ADR 0095). */
+data class TownPlace(
+  val id: String,
+  val name: String,
+  val lat: Double,
+  val lon: Double,
+  val kind: TownKind = TownKind.Town,
+  val placeId: String? = null,
+)
+
 /** What a town's pill reads of a day: its date at the town, its sky, its lowest and highest, its rain and its strongest wind. */
 data class TownDay(val date: String, val code: Int?, val tminC: Double?, val tmaxC: Double?, val rainMm: Double?, val windMaxKmh: Double?)
 
@@ -239,13 +265,43 @@ object TownWeather {
     )
   }
 
+  /** Parses `/v1/towns/weather` rows dynamically by `fields` names (ADR 0095). */
+  fun summary(text: String): List<TownPlace> {
+    val root = Json.parseToJsonElement(text) as? JsonObject ?: return emptyList()
+    val fields = root["fields"].arr().mapNotNull { it.str() }
+    val rows = root["towns"].arr()
+    if (fields.isEmpty() || rows.isEmpty()) return emptyList()
+    val idxId = fields.indexOf("id")
+    val idxName = fields.indexOf("name")
+    val idxNameFr = fields.indexOf("name_fr")
+    val idxLat = fields.indexOf("lat")
+    val idxLon = fields.indexOf("lon")
+    val idxKind = fields.indexOf("kind")
+    val idxPlaceId = fields.indexOf("place_id")
+    if (idxId < 0 || idxName < 0 || idxLat < 0 || idxLon < 0) return emptyList()
+    return rows.mapNotNull { raw ->
+      val row = raw as? JsonArray ?: return@mapNotNull null
+      val id = row.getOrNull(idxId).str() ?: return@mapNotNull null
+      val lat = row.getOrNull(idxLat).num() ?: return@mapNotNull null
+      val lon = row.getOrNull(idxLon).num() ?: return@mapNotNull null
+      val name =
+        if (fr.auxfilsdesidees.vigie.Lang.en) row.getOrNull(idxName).str() ?: row.getOrNull(idxNameFr).str() ?: return@mapNotNull null
+        else row.getOrNull(idxNameFr).str() ?: row.getOrNull(idxName).str() ?: return@mapNotNull null
+      val kind = if (idxKind >= 0) TownKind.of(row.getOrNull(idxKind).str()) else TownKind.Town
+      val placeId = if (idxPlaceId >= 0) row.getOrNull(idxPlaceId).str() else null
+      TownPlace(id = id, name = name, lat = lat, lon = lon, kind = kind, placeId = placeId)
+    }
+  }
+
   /** Whether a pill shows its drop. */
   fun rainShown(r: TownReading): Boolean = r.rainMm >= RAIN_SHOWN_MM
 
-  /** The picture of a pill: the same for the same reading and name, drawn once. */
-  fun pillKey(r: TownReading, name: String): String =
-    "vigie-town:${r.kind}:${HomeBoard.fmt(r.temp)}:${r.tempMin?.let { HomeBoard.fmt(it) } ?: "-"}:" +
+  /** The picture of a pill: the same for the same reading, name and kind, drawn once. */
+  fun pillKey(r: TownReading, name: String, kind: TownKind = TownKind.Town): String {
+    val prefix = if (kind == TownKind.Town) "vigie-town:" else "vigie-town:${kind.wire}:"
+    return "$prefix${r.kind}:${HomeBoard.fmt(r.temp)}:${r.tempMin?.let { HomeBoard.fmt(it) } ?: "-"}:" +
       "${if (rainShown(r)) rainFigure(r.rainMm) else "-"}:${r.wind?.let { HomeBoard.fmt(it) } ?: "-"}:${r.windDeg?.let { windStep(it) } ?: "-"}:$name"
+  }
 
   /** The millimetres a pill writes: one decimal under 10. */
   fun rainFigure(mm: Double): String = HomeBoard.fmt(mm, if (mm < 10) 1 else 0)
