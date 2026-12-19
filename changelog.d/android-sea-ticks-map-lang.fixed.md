@@ -1,0 +1,1 @@
+- Android: collapse the Sea activities header hours to first and last when they would overlap at 360 dp, pick town pill names in the active app language, and recompute cached map styles on runtime language changes.
