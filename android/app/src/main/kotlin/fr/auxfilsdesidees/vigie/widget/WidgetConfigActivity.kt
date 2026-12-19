@@ -62,6 +62,7 @@ import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.lifecycle.lifecycleScope
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.MainActivity
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AppData
@@ -93,6 +94,7 @@ class WidgetConfigActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    Lang.sync(this)
     val appWidgetId =
       intent?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         ?: AppWidgetManager.INVALID_APPWIDGET_ID
@@ -541,7 +543,7 @@ private fun LiveWidgetPreview(
           Column(horizontalAlignment = Alignment.End) {
             Text("13°", style = TextStyle(color = colors.temperature(13.0), fontSize = 26.sp, fontWeight = FontWeight.Bold, shadow = textShadow))
             Text(
-              if (kind == WidgetRefresh.Kind.Clock) "$placeName · 18 km/h O" else stringResource(R.string.widget_preview_feels),
+              if (kind == WidgetRefresh.Kind.Clock) "$placeName · 18 km/h ${WidgetModel.compass(270.0)}" else stringResource(R.string.widget_preview_feels),
               style = TextStyle(color = colors.textSecondary, fontSize = 11.sp, shadow = textShadow),
               maxLines = 1,
             )

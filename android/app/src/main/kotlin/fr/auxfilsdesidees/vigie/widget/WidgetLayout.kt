@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.widget
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import kotlin.math.roundToInt
@@ -111,7 +112,7 @@ object WidgetLayout {
   }
 
   /** Compact weather facts line surfaced from 3+ rows on Design widgets (feels-like, humidity, gusts, pressure, sun). */
-  fun factsSummary(p: PointNow, now: Long, french: Boolean): String? {
+  fun factsSummary(p: PointNow, now: Long, french: Boolean = !Lang.en): String? {
     val parts = ArrayList<String>(4)
     p.feelsLikeC?.let {
       parts += if (french) "Ressenti ${HomeBoard.fmt(it)}°" else "Feels ${HomeBoard.fmt(it)}°"
@@ -129,7 +130,7 @@ object WidgetLayout {
   }
 
   /** Secondary atmosphere line surfaced from 4+ rows (air quality, UV, sunrise/sunset). */
-  fun extraFactsSummary(p: PointNow, now: Long, french: Boolean): String? {
+  fun extraFactsSummary(p: PointNow, now: Long, french: Boolean = !Lang.en): String? {
     val parts = ArrayList<String>(3)
     p.aqiEu?.let { aqi ->
       val (word, _) = HomeBoard.air(aqi)
@@ -148,7 +149,7 @@ object WidgetLayout {
   }
 
   /** Human-readable span label for a sliced hour strip (e.g. « Lun 7 h → Mar 7 h · par 3 h »). */
-  fun hourChunkTitle(strip: HomeBoard.HourStrip, offsetS: Int, french: Boolean): String {
+  fun hourChunkTitle(strip: HomeBoard.HourStrip, offsetS: Int, french: Boolean = !Lang.en): String {
     val first = strip.slots.firstOrNull() ?: return ""
     val last = strip.slots.lastOrNull() ?: return ""
     val endTs = last.ts + strip.step * 3600L

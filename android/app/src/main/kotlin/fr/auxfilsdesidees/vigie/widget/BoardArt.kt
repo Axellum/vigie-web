@@ -28,6 +28,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
@@ -57,6 +58,19 @@ import kotlin.math.roundToInt
  */
 object BoardArt {
   private var pal: BoardPalette = BoardPalette.Dark
+
+  internal fun dryDayLabel(): String = Lang.pick("sec", "dry")
+
+  internal fun feelsLine(feelsC: Double?, humidityPct: Double?, showHumidity: Boolean): String =
+    listOfNotNull(
+      feelsC?.let { Lang.pick("ressenti ${HomeBoard.fmt(it)}°", "feels ${HomeBoard.fmt(it)}°") },
+      humidityPct?.takeIf { showHumidity }?.let { "${HomeBoard.fmt(it)} %" },
+    ).joinToString(" · ")
+
+  internal fun gustInlinePrefix(): String = Lang.pick(" · raf. ", " · gusts ")
+
+  internal fun gustPeakParts(gustKmh: Double, timeText: String): Triple<String, String, String> =
+    Triple(Lang.pick("Rafales ", "Gusts "), HomeBoard.fmt(gustKmh), Lang.pick(" vers $timeText", " around $timeText"))
 
   /** The background of the widgets, the card's (its dark theme): `res/drawable/widget_board.xml` holds the same. */
   val Background = Color(0xFF19232E)
@@ -590,7 +604,7 @@ object BoardArt {
       when {
         wet && day -> "${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)} mm"
         wet -> HomeBoard.fmt(mm, if (mm < 10) 1 else 0)
-        day -> "sec"
+        day -> dryDayLabel()
         else -> return
       }
     label(fit(words, cw - 4, FOOT_SIZE, Weight.Bold), cx, h - FOOT_TEXT, FOOT_SIZE, if (wet) pal.rainLight else pal.t3)
@@ -696,12 +710,12 @@ object BoardArt {
     // The middle column: the weather, the feeling and the humidity, the wind.
     val lines = ArrayList<Pair<Double?, List<Run>>>()
     m.label?.let { lines += null to listOf(Run(it, pal.text, (15 * minOf(k, 1.1f)).roundToInt().toFloat(), Weight.Bold)) }
-    val feels = listOfNotNull(m.feels?.let { "ressenti ${HomeBoard.fmt(it)}°" }, m.humidity?.takeIf { less < 2 }?.let { "${HomeBoard.fmt(it)} %" }).joinToString(" · ")
+    val feels = feelsLine(m.feels, m.humidity, less < 2)
     if (feels.isNotEmpty()) lines += null to listOf(Run(feels, pal.t2, 12f, Weight.Medium))
     m.wind?.let { wind ->
       val runs = arrayListOf(Run(HomeBoard.fmt(wind), pal.wind, 13f, Weight.Bold), Run(" km/h", pal.t2, 13f, Weight.Medium))
       if (m.gust != null && less < 1) {
-        runs += Run(" · raf. ", pal.t2, 13f, Weight.Medium)
+        runs += Run(gustInlinePrefix(), pal.t2, 13f, Weight.Medium)
         runs += Run(HomeBoard.fmt(m.gust), pal.wind, 13f, Weight.Bold)
       }
       lines += m.deg to runs
@@ -756,7 +770,10 @@ object BoardArt {
     val out = ArrayList<Pair<Boolean, List<Run>>>()
     fun plain(s: String) = Run(s, pal.t2, size, Weight.Medium)
     fun strong(s: String, c: Color) = Run(s, c, size, Weight.Bold)
-    HomeBoard.gustPeak(p, now)?.let { (v, at) -> out += false to listOf(plain("Rafales "), strong(HomeBoard.fmt(v), pal.gust(v) ?: pal.wind), plain(" vers ${HomeBoard.hm(at, off)}")) }
+    HomeBoard.gustPeak(p, now)?.let { (v, at) ->
+      val (prefix, value, suffix) = gustPeakParts(v, HomeBoard.hm(at, off))
+      out += false to listOf(plain(prefix), strong(value, pal.gust(v) ?: pal.wind), plain(suffix))
+    }
     p.pressureHpa?.let { hpa ->
       val tr = HomeBoard.pressureTrend(p, now)
       out += false to listOf(strong(HomeBoard.fmt(hpa), pal.text), plain(" hPa" + if (tr.isNotEmpty()) " $tr" else ""))

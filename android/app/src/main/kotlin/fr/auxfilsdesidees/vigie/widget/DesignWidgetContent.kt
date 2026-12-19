@@ -93,7 +93,7 @@ private fun DesignAdaptiveReady(
   roomH: Float,
 ) {
   val context = LocalContext.current
-  val french = remember { isFrenchLocale(context) }
+  val french = isFrenchLocale(context)
   val view = ready.view
   val flash = remember(view, ready.ctx.activeRoute, french) { WidgetFlash.pick(view, ready.ctx.activeRoute, french) }
   val wind = remember(view) { WidgetFlash.windLine(view) }
@@ -127,7 +127,7 @@ private fun DesignAdaptiveReady(
       item(itemId = 20L) {
         Column(GlanceModifier.fillMaxWidth().padding(top = 6.dp)) {
           val bmp =
-            remember(view, roomW, cardH, colors.isLight) {
+            remember(view, roomW, cardH, colors.isLight, french) {
               BoardArt.friseFittedBitmap(context, view, roomW, cardH, oneRow = true, forecast = BoardWidget.Forecast.Hours, colors = colors)
             }
           Image(

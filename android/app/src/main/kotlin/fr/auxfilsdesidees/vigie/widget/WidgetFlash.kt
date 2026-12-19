@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.widget
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteSchedule
@@ -62,7 +63,7 @@ object WidgetFlash {
   fun pick(
     view: BoardWidget.View,
     activeRoute: Pair<SavedRoute, RouteSchedule>? = null,
-    french: Boolean = true,
+    french: Boolean = !Lang.en,
   ): Item {
     val level = view.warnings.level
     val pill = BoardWidget.pill(view.warnings)

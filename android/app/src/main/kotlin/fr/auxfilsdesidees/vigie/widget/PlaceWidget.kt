@@ -19,6 +19,7 @@ import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.currentState
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
@@ -49,7 +50,8 @@ class PlaceWidget : GlanceAppWidget() {
       val prefs = currentState<Preferences>()
       val key = prefs[PLACE]
       val stamp = prefs[STAMP] ?: 0L
-      LaunchedEffect(key, stamp) { shared.follow(key, stamp) { load(context, prefs) } }
+      val langEn = !isFrenchLocale(context)
+      LaunchedEffect(key, stamp, langEn) { shared.follow(key, stamp, langEn) { load(context, prefs) } }
       val content = shared.content
       val forecast = BoardWidget.forecast(prefs[FORECAST])
       val appearance = WidgetPrefs.appearance(prefs)
@@ -64,6 +66,7 @@ class PlaceWidget : GlanceAppWidget() {
   override val previewSizeMode: PreviewSizeMode = SizeMode.Responsive(setOf(DpSize(300.dp, 320.dp)))
 
   override suspend fun providePreview(context: Context, widgetCategory: Int) {
+    Lang.sync(context)
     val now = System.currentTimeMillis() / 1000
     val view = BoardWidget.sample(now, phoneOffsetS())
     val pictures = WidgetPictures()
@@ -91,6 +94,7 @@ class PlaceWidget : GlanceAppWidget() {
     val FORECAST = stringPreferencesKey("forecast")
 
     internal suspend fun load(context: Context, prefs: Preferences): Content {
+      Lang.sync(context)
       val key = prefs[PLACE]
       val stamp = prefs[STAMP] ?: 0L
       if (key == null) return Content.NoPlace(stamp)

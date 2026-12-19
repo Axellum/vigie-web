@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import androidx.core.content.edit
 import androidx.glance.appwidget.GlanceAppWidget
@@ -23,6 +24,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.Hello
 import fr.auxfilsdesidees.vigie.data.MapWarm
@@ -71,6 +73,13 @@ object WidgetRefresh {
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, periodicRequest())
   }
 
+  /**
+   * Whether an update of the widgets [appWidgetIds] of one kind starts the half-hourly read. Glance also calls `onUpdate` when the
+   * phone's language changes (`LOCALE_CHANGED`), on a phone with no widget of that kind too, with no id then: a phone without a
+   * widget must not start reading every half hour, nor be counted as a phone with a widget.
+   */
+  internal fun startsRefresh(appWidgetIds: IntArray): Boolean = appWidgetIds.isNotEmpty()
+
   /** One read per widget: two widgets placed one after the other each read their place. */
   private fun now(context: Context, appWidgetId: Int) {
     WorkManager.getInstance(context).enqueueUniqueWork("$NOW-$appWidgetId", ExistingWorkPolicy.REPLACE, nowRequest(appWidgetId))
@@ -82,6 +91,7 @@ object WidgetRefresh {
    * read, read or not, five widgets for one (Pixel 6 Pro, 2026-12-15).
    */
   suspend fun placed(context: Context, appWidgetId: Int) {
+    Lang.sync(context)
     val id = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
     widgetOf(context, appWidgetId).update(context, id)
     schedule(context)
@@ -148,16 +158,20 @@ object WidgetRefresh {
       else -> Kind.Place
     }
 
+  internal fun previewPrefKey(receiverName: String, langEn: Boolean): String =
+    "$PREVIEW_DONE:$receiverName:${if (langEn) "en" else "fr"}"
+
   /**
    * Give the home screen's widget list its pictures of the widgets (Android 15 and later), once per install or update
-   * of the app and per widget: the system limits how often an app may do it.
+   * of the app, per widget and per language: the system limits how often an app may do it.
    */
   suspend fun publishPreview(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+    Lang.sync(context)
     val installed = context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0)).lastUpdateTime
     val prefs = context.getSharedPreferences(PREVIEW_PREFS, Context.MODE_PRIVATE)
     for (receiver in RECEIVERS) {
-      val done = "$PREVIEW_DONE:${receiver.java.simpleName}"
+      val done = previewPrefKey(receiver.java.simpleName, Lang.en)
       if (prefs.getLong(done, 0L) == installed) continue
       val result = GlanceAppWidgetManager(context).setWidgetPreviews(receiver)
       if (result == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS) prefs.edit { putLong(done, installed) }
@@ -185,6 +199,21 @@ object WidgetRefresh {
   fun wentAway(context: Context) {
     if (!later.away()) return
     val app = context.applicationContext
+    drawing.launch {
+      try {
+        redraw(app)
+      } catch (err: CancellationException) {
+        throw err
+      } catch (_: Exception) {
+        // The widgets keep what they show; the next read or refresh draws them again.
+      }
+    }
+  }
+
+  /** The phone or per-app language changed: redraw every widget and republish picker previews in the new language. */
+  fun onLanguageChanged(context: Context) {
+    val app = context.applicationContext
+    Lang.sync(app)
     drawing.launch {
       try {
         redraw(app)
@@ -224,6 +253,7 @@ object WidgetRefresh {
 
   /** Draw again the widgets that show one of the [places] (their keys), or every widget when null. */
   private suspend fun drawAll(context: Context, places: Set<String>?) {
+    Lang.sync(context)
     try {
       publishPreview(context)
     } catch (err: CancellationException) {
@@ -263,6 +293,7 @@ object WidgetRefresh {
    * the copies the first one read fresh, and its drawing joins the first one's.
    */
   internal suspend fun refresh(context: Context) {
+    Lang.sync(context)
     val keys =
       reading.withLock {
         AppData.adoptHere(context)
@@ -399,9 +430,14 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
  * the last one, of either kind.
  */
 abstract class VigieWidgetReceiver : GlanceAppWidgetReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    super.onReceive(context, intent)
+    if (intent.action == Intent.ACTION_LOCALE_CHANGED) WidgetRefresh.onLanguageChanged(context)
+  }
+
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     super.onUpdate(context, appWidgetManager, appWidgetIds)
-    WidgetRefresh.schedule(context)
+    if (WidgetRefresh.startsRefresh(appWidgetIds)) WidgetRefresh.schedule(context)
   }
 
   override fun onEnabled(context: Context) {

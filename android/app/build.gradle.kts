@@ -170,12 +170,16 @@ val gridNodes: File = rootProject.file("../e2e/fixtures/grid-nodes.json")
  * to the app (LangRes), and run again when they change.
  */
 val strings: File = file("src/main/res")
+val manifest: File = file("src/main/AndroidManifest.xml")
+val localesConfig: File = strings.resolve("xml/locales_config.xml")
 tasks.withType<Test>().configureEach {
   inputs.file(gridNodes).withPropertyName("gridNodes").withPathSensitivity(PathSensitivity.NONE)
   systemProperty("vigie.gridNodes", gridNodes.absolutePath)
-  inputs.files(strings.resolve("values/strings.xml"), strings.resolve("values-en/strings.xml"))
+  inputs.files(strings.resolve("values/strings.xml"), strings.resolve("values-en/strings.xml"), localesConfig)
     .withPropertyName("strings").withPathSensitivity(PathSensitivity.RELATIVE)
   systemProperty("vigie.res", strings.absolutePath)
+  inputs.file(manifest).withPropertyName("manifest").withPathSensitivity(PathSensitivity.NONE)
+  systemProperty("vigie.manifest", manifest.absolutePath)
 }
 
 dependencies {

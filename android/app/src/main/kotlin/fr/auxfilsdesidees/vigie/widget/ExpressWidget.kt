@@ -16,6 +16,7 @@ import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.currentState
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import fr.auxfilsdesidees.vigie.Lang
 
 /**
  * « Vigie · Ligne Express »: clean Design widget starting at 1 row (4×1) and expanding seamlessly to
@@ -36,7 +37,8 @@ class ExpressWidget : GlanceAppWidget() {
       val prefs = currentState<Preferences>()
       val key = prefs[PlaceWidget.PLACE]
       val stamp = prefs[PlaceWidget.STAMP] ?: 0L
-      LaunchedEffect(key, stamp) { shared.follow(key, stamp) { PlaceWidget.load(context, prefs) } }
+      val langEn = !isFrenchLocale(context)
+      LaunchedEffect(key, stamp, langEn) { shared.follow(key, stamp, langEn) { PlaceWidget.load(context, prefs) } }
       val content = shared.content
       val appearance = WidgetPrefs.appearance(prefs)
       val showClock = WidgetPrefs.showClock(prefs, default = true)
@@ -48,6 +50,7 @@ class ExpressWidget : GlanceAppWidget() {
   override val previewSizeMode: PreviewSizeMode = SizeMode.Responsive(setOf(DpSize(320.dp, 86.dp)))
 
   override suspend fun providePreview(context: Context, widgetCategory: Int) {
+    Lang.sync(context)
     val now = System.currentTimeMillis() / 1000
     val view = BoardWidget.sample(now, phoneOffsetS())
     provideContent {

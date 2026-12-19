@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.widget
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.ui.RainHour
@@ -34,9 +35,9 @@ object WidgetModel {
     val short: String
       get() =
         when (state) {
-          Vigil.State.None -> "Aucune vigilance"
-          Vigil.State.NoSource -> "Pas de vigilance lue ici"
-          Vigil.State.Unread -> "Vigilances non lues"
+          Vigil.State.None -> Lang.pick("Aucune vigilance", "No warnings")
+          Vigil.State.NoSource -> Lang.pick("Pas de vigilance lue ici", "No warnings here")
+          Vigil.State.Unread -> Lang.pick("Vigilances non lues", "Warnings unread")
           Vigil.State.Warnings -> title
         }
   }
@@ -62,9 +63,9 @@ object WidgetModel {
     val days: List<DayView>,
     val age: String?,
   ) {
-    /** The age without « il y a … », for the narrowest size: « Données de 21 h 37 ». */
+    /** The age without « il y a … » (or « , X ago » in English), for the narrowest size: « Données de 21 h 37 » / « Data from 21:37 ». */
     val ageShort: String?
-      get() = age?.substringBefore(", il y a")
+      get() = if (Lang.en) age?.substringBefore(", ") else age?.substringBefore(", il y a")
   }
 
   fun view(name: String, s: Snapshot, nowUtc: Long): View {
@@ -74,7 +75,7 @@ object WidgetModel {
     val condition =
       listOfNotNull(
           p.weatherCode?.let { Words.weatherAt(it, day) },
-          p.feelsLikeC?.let { "ressenti ${Words.degrees(it)}" },
+          p.feelsLikeC?.let { Lang.pick("ressenti ${Words.degrees(it)}", "feels like ${Words.degrees(it)}") },
         )
         .joinToString(" · ")
     return View(
@@ -87,7 +88,7 @@ object WidgetModel {
       rain = rain(p, nowUtc, old),
       wind = wind(p),
       days = days(p, nowUtc),
-      age = if (old) "Données ${Words.readTime(p.serverUtc, nowUtc, p.utcOffsetS)}" else null,
+      age = if (old) Lang.pick("Données ", "Data ") + Words.readTime(p.serverUtc, nowUtc, p.utcOffsetS) else null,
     )
   }
 
@@ -99,14 +100,14 @@ object WidgetModel {
     val today = Words.dayKey(nowUtc, offsetS)
     val week = listOf(Triple(2, 16.0, 9.0), Triple(61, 14.0, 8.0), Triple(3, 13.0, 7.0), Triple(1, 15.0, 6.0), Triple(80, 12.0, 7.0))
     return View(
-      name = "Mon lieu",
+      name = Lang.pick("Mon lieu", "My place"),
       tempC = 14.0,
       temp = Words.degrees(14.0),
       sky = skyOf(2, true),
-      condition = "${Words.weatherAt(2, true)} · ressenti ${Words.degrees(12.0)}",
-      warnings = Warnings(Vigil.State.None, null, "Aucune vigilance en cours", null, "", 0),
-      rain = Rain(RainHour.Status.None, "Pas de pluie dans l’heure", "Pas de pluie", "prévision du modèle", List(4) { Bar(8, Tone.Dry) }),
-      wind = Wind(22, 250.0, compass(250.0), 41, "prévision du modèle"),
+      condition = "${Words.weatherAt(2, true)} · ${Lang.pick("ressenti", "feels like")} ${Words.degrees(12.0)}",
+      warnings = Warnings(Vigil.State.None, null, Lang.pick("Aucune vigilance en cours", "No warnings in force"), null, "", 0),
+      rain = Rain(RainHour.Status.None, Lang.pick("Pas de pluie dans l’heure", "No rain in the next hour"), Lang.pick("Pas de pluie", "No rain"), Lang.pick("prévision du modèle", "model forecast"), List(4) { Bar(8, Tone.Dry) }),
+      wind = Wind(22, 250.0, compass(250.0), 41, Lang.pick("prévision du modèle", "model forecast")),
       days = week.mapIndexed { i, (code, max, min) -> DayView(dayLabel(today + i), skyOf(code, true), max, min, i == 0) },
       age = null,
     )
@@ -128,9 +129,9 @@ object WidgetModel {
           detail = v.labels.joinToString(" · "),
           more = v.more,
         )
-      Vigil.State.None -> Warnings(v.state, null, "Aucune vigilance en cours", null, "", 0)
-      Vigil.State.NoSource -> Warnings(v.state, null, "Pas de vigilance officielle lue ici", null, "", 0)
-      Vigil.State.Unread -> Warnings(v.state, null, "Vigilances non lues", null, "", 0)
+      Vigil.State.None -> Warnings(v.state, null, Lang.pick("Aucune vigilance en cours", "No warnings in force"), null, "", 0)
+      Vigil.State.NoSource -> Warnings(v.state, null, Lang.pick("Pas de vigilance officielle lue ici", "No official warnings here"), null, "", 0)
+      Vigil.State.Unread -> Warnings(v.state, null, Lang.pick("Vigilances non lues", "Warnings unread"), null, "", 0)
     }
   }
 
@@ -139,8 +140,8 @@ object WidgetModel {
     val v = if (old) RainHour.View(RainHour.Status.Unknown) else RainHour.view(p, nowUtc)
     val short =
       when (v.status) {
-        RainHour.Status.None -> "Pas de pluie"
-        RainHour.Status.Unknown -> "Pluie non lue"
+        RainHour.Status.None -> Lang.pick("Pas de pluie", "No rain")
+        RainHour.Status.Unknown -> Lang.pick("Pluie non lue", "Rain unread")
         else -> RainHour.title(v)
       }
     return Rain(v.status, RainHour.title(v), short, RainHour.detail(v), if (v.status == RainHour.Status.Unknown) emptyList() else bars(p))
@@ -173,13 +174,14 @@ object WidgetModel {
 
   internal fun wind(p: PointNow): Wind? {
     val kmh = p.windKmh ?: return null
-    return Wind(kmh.roundToInt(), p.windDeg, compass(p.windDeg), p.gustKmh?.roundToInt(), "prévision du modèle")
+    return Wind(kmh.roundToInt(), p.windDeg, compass(p.windDeg), p.gustKmh?.roundToInt(), Lang.pick("prévision du modèle", "model forecast"))
   }
 
   private val POINTS = listOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")
+  private val POINTS_EN = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
   /** One of eight points, where the wind comes from (the site's `compass`); empty when unknown. */
-  fun compass(deg: Double?): String = if (deg == null) "" else POINTS[(((deg % 360 + 360) % 360) / 45).roundToInt() % 8]
+  fun compass(deg: Double?): String = if (deg == null) "" else Lang.pick(POINTS, POINTS_EN)[(((deg % 360 + 360) % 360) / 45).roundToInt() % 8]
 
   /** « 37 km/h » with its no-break space: what the wind line writes after the number. */
   const val KMH = "${NBSP}km/h"
