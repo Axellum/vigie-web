@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Catalogue
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
@@ -52,7 +53,6 @@ import fr.auxfilsdesidees.vigie.data.TravelCard
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
-import java.util.Locale
 
 /**
  * The card of a journey of « Ici » at the top of its Accueil (sketch B of the voyage plan): « Bienvenue en Martinique » on
@@ -162,7 +162,7 @@ private fun BackCard(travel: Travel, viewModel: HomeViewModel) {
 
 @Composable
 private fun welcomeVigilText(report: Vigil.Report): String? {
-  val english = Locale.getDefault().language == "en"
+  val english = Lang.en
   return when (report.status) {
     Vigil.Status.None -> stringResource(R.string.welcome_vigil_none)
     Vigil.Status.NoSource -> stringResource(R.string.welcome_vigil_nosource)

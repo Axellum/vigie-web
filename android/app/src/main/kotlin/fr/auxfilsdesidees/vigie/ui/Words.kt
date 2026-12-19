@@ -82,7 +82,35 @@ object Words {
    * (« Bretagne », « Catalonia, Espagne »); a « where » already in French is the same.
    */
   fun where(kept: String?): String? =
-    kept?.split(", ")?.joinToString(", ") { part -> REGIONS[part] ?: if (part.length == 2 && part.all { it in 'A'..'Z' }) country(part) else part }
+    kept?.split(", ")?.joinToString(", ") { part ->
+      if (Lang.en) english(part) else REGIONS[part] ?: if (isCode(part)) country(part) else part
+    }
+
+  private fun isCode(part: String): Boolean = part.length == 2 && part.all { it in 'A'..'Z' }
+
+  /**
+   * A name the phone keeps in French, in English for the screens (the kept words stay French: [territory] compares them):
+   * a country by its French name or its code (« Espagne », « ES » → « Spain »), overseas France (« Guyane » → « French
+   * Guiana »), a region of [REGIONS] (« Bretagne » → « Brittany »). A name it does not know stays as it is (« Occitanie »).
+   */
+  fun english(name: String): String =
+    (OVERSEAS_CODE[name] ?: (if (isCode(name)) name else COUNTRY_CODE[name]))?.let(::countryEnglish)
+      ?: REGIONS_ENGLISH[name]
+      ?: name
+
+  private fun countryEnglish(code: String): String =
+    runCatching { Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.ENGLISH) }.getOrNull()?.takeIf { it.isNotBlank() && it != code } ?: code
+
+  /** The code of a country by its French name, as [country] writes it; read once. */
+  private val COUNTRY_CODE: Map<String, String> by lazy { Locale.getISOCountries().associateBy(::country) }
+
+  /** The code of a territory overseas by its name in [OVERSEAS] (« Guyane », not the « Guyane française » of [country]). */
+  private val OVERSEAS_CODE: Map<String, String> by lazy { OVERSEAS.entries.associate { (code, name) -> name to code } }
+
+  /** The English names of [REGIONS], but Monaco's: the country, not « Municipality of Monaco ». */
+  private val REGIONS_ENGLISH: Map<String, String> by lazy {
+    REGIONS.entries.filter { it.value != "Monaco" }.associate { (english, french) -> french to english }
+  }
 
   /**
    * The territory of a place named by the site, the unit of a journey of « Ici »: its region in metropolitan France
