@@ -1,8 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { recordedBasemap } from './basemap-tiles';
 import { closeLayers, closeSources, expandTimeline, openLayers, openSources } from './layers';
 import { positionOf, rulerAnchor } from '../src/lib/timeRuler';
+
+// The base map's close tiles and the IGN's come from e2e/basemap-tiles.ts, not from the network: the IGN's relief, on by default
+// from zoom 6, answers 404 now and then for a tile of the land (7/64/43 on 19 December 2026), and a 404 fails these tests.
+test.use({ serviceWorkers: 'block' });
+test.beforeEach(({ page }) => recordedBasemap(page));
 
 const rainFixture = JSON.parse(
 	readFileSync(join(import.meta.dirname, 'fixtures', 'rain-field.json'), 'utf-8')
