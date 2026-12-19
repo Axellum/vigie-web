@@ -1,27 +1,43 @@
 #!/bin/bash
-# Copie de l archive de l API Vigie (Vigie tourne sur ce serveur depuis le 24/11/2026, avant sur le VPS OVH), chaque nuit (tirer-sauvegarde-vigie.timer).
-# Tire par SSH avec la clé « oracle-sauvegardes » : côté VPS, la commande forcée ~/vigie/export-oracle.sh renvoie une
-# copie cohérente de /data/vigie.db compressée en zstd (données publiques seulement, jamais la base des comptes).
-# Vérifie l'archive (zstd -t, PRAGMA integrity_check, vigilances > 0), garde 14 jours sur disque, envoie une copie
-# hors-VM dans le bucket gratuit OCI Object Storage `vigie-archives` (et vers Google Drive 5 To si rclone `gdrive:` est
-# configuré), puis prévient Gatus (sonde externe « Sauvegardes / Vigie API », battement attendu toutes les 26 h).
+# Pulls the Vigie API SQLite archive (/data/vigie.db) every night (tirer-sauvegarde-vigie.timer).
+# Uses the forced SSH command ~/vigie/export-oracle.sh via the "oracle-sauvegardes" key (public data only;
+# the accounts database is never exported here).
+# Verifies the archive (zstd -t, PRAGMA integrity_check, vigilance_archive > 0), keeps 14 days locally,
+# uploads off-site to OCI Object Storage and Google Drive (with 30-day retention purge after a successful
+# upload), and reports success or failure to Gatus (external endpoint "Sauvegardes / Vigie API").
 set -euo pipefail
 umask 077
 
-dossier=/srv/sauvegardes/vigie-api
-fichier="$dossier/vigie-api-$(date +%Y%m%dT%H%M).db.zst"
-verif=$(mktemp -d -p /var/tmp verif-vigie.XXXXXX)
-debut=$(date +%s)
+dossier="${VIGIE_BACKUP_DIR:-/srv/sauvegardes/vigie-api}"
+verif_parent="${VIGIE_TMP_DIR:-/var/tmp}"
+gatus_url="${GATUS_URL:-http://127.0.0.1:3001}"
+oci_uploader="${OCI_UPLOAD_BIN:-/usr/local/bin/pousser-archive-oci}"
+ssh_target="${VIGIE_SSH_TARGET:-vigie@localhost}"
+drive_remote="${VIGIE_DRIVE_REMOTE:-gdrive:Vigie-Archives/vigie-db}"
+drive_retention="${VIGIE_DRIVE_RETENTION:-30d}"
 
-pousser() { # $1 = true|false, $2 = erreur sans espace
-	curl -s -o /dev/null -m 10 -X POST -H "Authorization: Bearer ${ORACLE_GATUS_PUSH_TOKEN}" \
-		"http://127.0.0.1:3001/api/v1/endpoints/sauvegardes_vigie-api/external?success=$1&error=${2:-}&duration=$(($(date +%s) - debut))s" || true
+mkdir -p "$dossier"
+fichier="$dossier/vigie-api-$(date +%Y%m%dT%H%M).db.zst"
+verif=$(mktemp -d -p "$verif_parent" verif-vigie.XXXXXX)
+debut=$(date +%s)
+gatus_pushed=0
+
+pousser() { # $1 = true|false, $2 = URL-safe error slug without spaces
+	gatus_pushed=1
+	curl -fsS -o /dev/null -m 10 -X POST -H "Authorization: Bearer ${ORACLE_GATUS_PUSH_TOKEN:-}" \
+		"${gatus_url}/api/v1/endpoints/sauvegardes_vigie-api/external?success=$1&error=${2:-}&duration=$(($(date +%s) - debut))s" || true
 }
 nettoyer() { rm -rf "$verif" "$fichier.part"; }
-trap 'pousser false "echec-ligne-$LINENO"' ERR
+on_err() {
+	if [ "$gatus_pushed" -eq 0 ]; then
+		pousser false "echec-ligne-$1"
+	fi
+}
+trap 'on_err $LINENO' ERR
 trap nettoyer EXIT
 
-ssh -T -o BatchMode=yes -o ConnectTimeout=30 vigie@localhost >"$fichier.part"
+# UpdateHostKeys=no avoids updating the read-only known_hosts file under ProtectSystem=strict.
+ssh -T -o BatchMode=yes -o ConnectTimeout=30 -o UpdateHostKeys=no "$ssh_target" >"$fichier.part"
 zstd -t -q "$fichier.part"
 zstd -d -q "$fichier.part" -o "$verif/vigie.db"
 [ "$(sqlite3 "$verif/vigie.db" 'PRAGMA integrity_check')" = ok ]
@@ -30,18 +46,47 @@ vigilances=$(sqlite3 "$verif/vigie.db" 'select count(*) from vigilance_archive')
 mv "$fichier.part" "$fichier"
 find "$dossier" -name 'vigie-api-*.db.zst' -mtime +13 -delete
 
-# Envoi hors-VM dans les 20 Go gratuits OCI Object Storage (dimanche ou 1er du mois pour rester sous ~2 Go/an, + copie latest)
-if [ -x /usr/local/bin/pousser-archive-oci ]; then
-	/usr/local/bin/pousser-archive-oci "$fichier" "vigie-db/vigie-api-latest.db.zst" || echo "Avertissement: echec envoi OCI latest" >&2
+offsite_errors=()
+
+# Off-site upload to OCI Object Storage (daily latest + weekly/monthly snapshot).
+if [ -x "$oci_uploader" ]; then
+	if ! "$oci_uploader" "$fichier" "vigie-db/vigie-api-latest.db.zst"; then
+		echo "Error: OCI latest upload failed" >&2
+		offsite_errors+=("echec-oci-latest")
+	fi
 	if [ "$(date +%u)" = "7" ] || [ "$(date +%d)" = "01" ]; then
-		/usr/local/bin/pousser-archive-oci "$fichier" "vigie-db/$(basename "$fichier")" || echo "Avertissement: echec envoi OCI hebdo" >&2
+		if ! "$oci_uploader" "$fichier" "vigie-db/$(basename "$fichier")"; then
+			echo "Error: OCI weekly/monthly upload failed" >&2
+			offsite_errors+=("echec-oci-hebdo")
+		fi
 	fi
 fi
 
-# Envoi vers Google Drive 5 To (rclone scope drive.file) si configuré
-if command -v rclone >/dev/null 2>&1 && rclone listremotes 2>/dev/null | grep -q '^gdrive:$'; then
-	rclone copy "$fichier" gdrive:Vigie-Archives/vigie-db/ --tpslimit 5 --quiet || echo "Avertissement: echec envoi Google Drive" >&2
+# Off-site upload to Google Drive (rclone), then purge backups older than 30 days only if copy succeeded.
+if [ -n "$drive_remote" ]; then
+	drive_remote_name="${drive_remote%%:*}"
+	if ! command -v rclone >/dev/null 2>&1 || ! rclone listremotes 2>/dev/null | grep -q "^${drive_remote_name}:$"; then
+		echo "Error: rclone remote '${drive_remote_name}:' is not configured" >&2
+		offsite_errors+=("echec-drive-config")
+	else
+		if ! rclone copy "$fichier" "${drive_remote}/" --tpslimit 5 --quiet; then
+			echo "Error: Google Drive upload failed" >&2
+			offsite_errors+=("echec-drive")
+		else
+			if ! rclone delete "${drive_remote}/" --min-age "$drive_retention" --include 'vigie-api-*.db.zst' --drive-use-trash=false --quiet; then
+				echo "Error: Google Drive retention purge failed" >&2
+				offsite_errors+=("echec-purge-drive")
+			fi
+		fi
+	fi
 fi
 
-echo "copie : $fichier ($(du -h "$fichier" | cut -f1), $vigilances vigilances, $(ls "$dossier" | wc -l) copies gardées)"
+if [ "${#offsite_errors[@]}" -gt 0 ]; then
+	reason_slug=$(IFS=,; echo "${offsite_errors[*]}")
+	echo "local copy kept: $fichier ($vigilances vigilances); off-site failure: $reason_slug" >&2
+	pousser false "$reason_slug"
+	exit 1
+fi
+
+echo "backup ok: $fichier ($(du -h "$fichier" | cut -f1), $vigilances vigilances, $(ls -1 "$dossier" | wc -l) local copies kept)"
 pousser true

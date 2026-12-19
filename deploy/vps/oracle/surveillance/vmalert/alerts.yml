@@ -143,3 +143,61 @@ groups:
         annotations:
           summary: 'Container OOM kill detected ({{ $labels.runtime }}/{{ $labels.name }})'
           description: 'Cgroup v2 reported {{ printf "%.0f" $value }} OOM kill(s) in the last 10m for {{ $labels.name }}.'
+
+  - name: vigie_providers_health
+    interval: 30s
+    rules:
+      # Core non-French weather and hazard providers: circuit not closed (1=HALF_OPEN, 2=OPEN) for 15m.
+      - alert: VigieCriticalProviderCircuitOpen
+        expr: vigie_api_provider_circuit_state{provider=~"meteoalarm_atom|open_meteo_hd|usgs_eq|emsc_seismic|nhc_storms|jtwc_storms|tsunami_warning_centers|gdacs_global|dwd_cap|eccc_alerts|noaa_nws|metservice_cap"} > 0
+        for: 15m
+        labels:
+          severity: critical
+          service: vigie-api
+        annotations:
+          summary: 'Critical provider circuit open: {{ $labels.provider }}'
+          description: 'Provider {{ $labels.provider }} circuit state remained non-closed (value={{ $value }}) for 15m.'
+
+      # Remaining non-French providers (French providers are covered by Gatus "API · sources de France").
+      - alert: VigieNonFranceProviderCircuitOpen
+        expr: vigie_api_provider_circuit_state{provider!~"meteofrance.*|asnr_nuclear_notices|atmo_pollen|candhis_tr|georisques|hubeau_hydrometry|hubeau_piezometry|madininair_sargassum|shom_refmar|vigicrues_flow|vigieau|meteoalarm_atom|open_meteo_hd|usgs_eq|emsc_seismic|nhc_storms|jtwc_storms|tsunami_warning_centers|gdacs_global|dwd_cap|eccc_alerts|noaa_nws|metservice_cap"} > 0
+        for: 30m
+        labels:
+          severity: warning
+          service: vigie-api
+        annotations:
+          summary: 'Non-France provider circuit open: {{ $labels.provider }}'
+          description: 'Provider {{ $labels.provider }} circuit state remained non-closed (value={{ $value }}) for 30m.'
+
+      # Providers whose global circuit_state stays CLOSED on failure (NO_BREAKER or per-key circuit).
+      - alert: VigieNoBreakerProviderFailing
+        expr: (sum by (provider) (increase(vigie_api_provider_errors_total{provider=~"nasa_firms|wmo_swic"}[30m])) / (sum by (provider) (increase(vigie_api_provider_calls_total{provider=~"nasa_firms|wmo_swic"}[30m])) >= 3)) > 0.8
+        for: 15m
+        labels:
+          severity: warning
+          service: vigie-api
+        annotations:
+          summary: 'High upstream error rate on {{ $labels.provider }}'
+          description: 'Provider {{ $labels.provider }} failed {{ $value | humanizePercentage }} of upstream calls over 30m.'
+
+      # CallBudget refusals do not trip the circuit breaker and leave callers on stale cache.
+      - alert: VigieProviderBudgetExhausted
+        expr: increase(vigie_api_provider_budget_refusals_total[15m]) > 0
+        for: 10m
+        labels:
+          severity: warning
+          service: vigie-api
+        annotations:
+          summary: 'Provider call budget exhausted: {{ $labels.provider }}'
+          description: 'CallBudget refused {{ printf "%.0f" $value }} request(s) in 15m for {{ $labels.provider }}.'
+
+      # Catches providers stuck serving stale answers even when their circuit breaker remains CLOSED.
+      - alert: VigieProviderStaleHigh
+        expr: ((sum by (provider) (increase(vigie_api_provider_cache_requests_total{outcome="stale"}[1h])) / (sum by (provider) (increase(vigie_api_provider_cache_requests_total[1h])) >= 10)) > 0.5) and on (provider) (vigie_api_provider_circuit_state == 0)
+        for: 30m
+        labels:
+          severity: warning
+          service: vigie-api
+        annotations:
+          summary: 'Provider serving mostly stale cache: {{ $labels.provider }}'
+          description: 'Over 50% of cache lookups for {{ $labels.provider }} returned stale data in the last hour while circuit remained CLOSED.'

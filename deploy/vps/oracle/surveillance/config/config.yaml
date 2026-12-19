@@ -167,3 +167,14 @@ external-endpoints:
       - type: ntfy
         failure-threshold: 1
         description: "La copie de nuit de Vigie vers Oracle n'est pas passée"
+
+  # Pushed nightly around 06:45 by /usr/local/bin/copier-comptes-drive (vigie-backup + Drive GPG chain)
+  - name: Comptes Vigie
+    group: Sauvegardes
+    token: '${ORACLE_GATUS_PUSH_TOKEN}'
+    heartbeat:
+      interval: 26h
+    alerts:
+      - type: ntfy
+        failure-threshold: 1
+        description: "La sauvegarde ou l'envoi GPG des comptes Vigie sur Google Drive a échoué"

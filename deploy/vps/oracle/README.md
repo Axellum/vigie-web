@@ -1,21 +1,30 @@
 # Oracle Cloud backup and monitoring configuration
 
-Snapshot of the backup scripts, systemd units, and monitoring stack running on the Oracle Cloud Marseille host (copied as-is before the fixes in the follow-up PR).
+Backup scripts, systemd units, and monitoring configuration running on the Oracle Cloud Marseille host.
 
 ## File mapping
 
-| Repository path                          | Path on Oracle                                       | Purpose                                                                                                                        |
-| ---------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `bin/tirer-sauvegarde-vigie`             | `/usr/local/bin/tirer-sauvegarde-vigie`              | Pulls the SQLite archive (`/data/vigie.db`), verifies integrity, pushes to OCI Object Storage and Google Drive, notifies Gatus |
-| `bin/copier-comptes-drive`               | `/usr/local/bin/copier-comptes-drive`                | Encrypts the latest PostgreSQL accounts dump with the public GPG key and uploads it to Google Drive                            |
-| `bin/pousser-archive-oci`                | `/usr/local/bin/pousser-archive-oci`                 | Uploads an archive file to OCI Object Storage via `${OCI_ARCHIVE_PAR_URL}`                                                     |
-| `systemd/tirer-sauvegarde-vigie.service` | `/etc/systemd/system/tirer-sauvegarde-vigie.service` | Systemd oneshot unit running `tirer-sauvegarde-vigie` as `sauvegardes`                                                         |
-| `systemd/tirer-sauvegarde-vigie.timer`   | `/etc/systemd/system/tirer-sauvegarde-vigie.timer`   | Daily timer (`06:15` + 10m jitter)                                                                                             |
-| `systemd/copier-comptes-drive.service`   | `/etc/systemd/system/copier-comptes-drive.service`   | Systemd oneshot unit running `copier-comptes-drive` as `root`                                                                  |
-| `systemd/copier-comptes-drive.timer`     | `/etc/systemd/system/copier-comptes-drive.timer`     | Daily timer (`06:45` + 5m jitter)                                                                                              |
-| `surveillance/compose.yaml`              | `/opt/surveillance/compose.yaml`                     | Docker Compose definition for Gatus, VictoriaMetrics, `vmagent`, `vmalert`, `ntfy-relay`, `node-exporter`, and Grafana         |
-| `surveillance/config/config.yaml`        | `/opt/surveillance/config/config.yaml`               | Gatus probes and external heartbeat endpoints                                                                                  |
-| `surveillance/vmalert/alerts.yml`        | `/opt/surveillance/vmalert/alerts.yml`               | `vmalert` alerting rules evaluated against VictoriaMetrics                                                                     |
+| Repository path                          | Path on Oracle                                       | Purpose                                                                                                                                                                                                          |
+| ---------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bin/tirer-sauvegarde-vigie`             | `/usr/local/bin/tirer-sauvegarde-vigie`              | Pulls the SQLite archive (`/data/vigie.db`), verifies integrity, pushes to OCI Object Storage and Google Drive (purging Drive copies > 30 days only after upload succeeds), notifies Gatus on success or failure |
+| `bin/copier-comptes-drive`               | `/usr/local/bin/copier-comptes-drive`                | Validates and GPG-encrypts the latest PostgreSQL accounts dump, uploads to Google Drive, verifies remote MD5, purges remote copies > 5 days only after verified upload, notifies Gatus on success or failure     |
+| `bin/pousser-archive-oci`                | `/usr/local/bin/pousser-archive-oci`                 | Uploads an archive file to OCI Object Storage via `${OCI_ARCHIVE_PAR_URL}`                                                                                                                                       |
+| `systemd/tirer-sauvegarde-vigie.service` | `/etc/systemd/system/tirer-sauvegarde-vigie.service` | Systemd oneshot unit running `tirer-sauvegarde-vigie` as `sauvegardes`                                                                                                                                           |
+| `systemd/tirer-sauvegarde-vigie.timer`   | `/etc/systemd/system/tirer-sauvegarde-vigie.timer`   | Daily timer (`06:15` + 10m jitter)                                                                                                                                                                               |
+| `systemd/copier-comptes-drive.service`   | `/etc/systemd/system/copier-comptes-drive.service`   | Systemd oneshot unit running `copier-comptes-drive` as `root` with `/etc/surveillance/secrets.env`                                                                                                               |
+| `systemd/copier-comptes-drive.timer`     | `/etc/systemd/system/copier-comptes-drive.timer`     | Daily timer (`06:45` + 5m jitter)                                                                                                                                                                                |
+| `surveillance/compose.yaml`              | `/opt/surveillance/compose.yaml`                     | Docker Compose definition for Gatus, VictoriaMetrics, `vmagent`, `vmalert`, `ntfy-relay`, `node-exporter`, and Grafana                                                                                           |
+| `surveillance/config/config.yaml`        | `/opt/surveillance/config/config.yaml`               | Gatus probes and external heartbeat endpoints (`Sauvegardes / Vigie API` and `Sauvegardes / Comptes Vigie`)                                                                                                      |
+| `surveillance/vmalert/alerts.yml`        | `/opt/surveillance/vmalert/alerts.yml`               | `vmalert` alerting rules evaluated against VictoriaMetrics, including non-France provider circuits and failures                                                                                                  |
+| `tests/test_backup_scripts.py`           | —                                                    | Simulated-failure test suite verifying Gatus notifications and post-upload purge ordering                                                                                                                        |
+
+## Tests
+
+Run the simulated-failure tests locally with Python 3 and `bash`:
+
+```sh
+python -m unittest -v deploy/vps/oracle/tests/test_backup_scripts.py
+```
 
 ## Related files already in `deploy/vps/`
 

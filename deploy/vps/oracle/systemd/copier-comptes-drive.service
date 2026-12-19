@@ -5,6 +5,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
+EnvironmentFile=/etc/surveillance/secrets.env
 ExecStart=/usr/local/bin/copier-comptes-drive
 Nice=10
 IOSchedulingClass=idle
