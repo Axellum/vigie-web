@@ -18,6 +18,7 @@ export const STATIC_PATHS = [
 	'/sea/places',
 	'/sea/buoys',
 	'/surf',
+	'/mountain',
 	'/screens',
 	'/sources',
 	'/about',
