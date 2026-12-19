@@ -416,4 +416,72 @@ describe('RadarLayer', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('when new images drop the frame Play waits for first, Play waits for the oldest one listed now', async () => {
+		vi.useFakeTimers();
+		try {
+			let frames = [1_794_995_100, 1_794_995_400];
+			vi.stubGlobal('fetch', async (address: string) => {
+				if (address === '/data/radar/france/nowcast') return new Response('none', { status: 404 });
+				const area = new URL(address, 'http://site').searchParams.get('area') ?? '';
+				return new Response(JSON.stringify({ ...list(area), frames }), { status: 200 });
+			});
+			const layer = new RadarLayer();
+			layer.move(FRANCE, 5);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.status).toBe('ok'));
+			const [obs0] = layer.times;
+			layer.toggle();
+			expect(layer.onMap('c')?.next).toBe(obs0);
+
+			// Five minutes later the list has a newer image and no longer the oldest one, while Play still waits for it.
+			frames = [1_794_995_400, 1_794_995_700];
+			vi.setSystemTime(Date.now() + 301_000);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.times[0]).toBe(1_794_995_400));
+			const [first, second] = layer.times;
+
+			// The map settles somewhere else: Play waits for the oldest image listed now, not for the one gone.
+			layer.move([-5.4, 41.2, 9.9, 51.3], 5);
+			expect(layer.onMap('c')?.next).toBe(first);
+			layer.markFrameReady(first);
+			expect(layer.epoch).toBe(first);
+			layer.markFrameReady(second);
+			vi.advanceTimersByTime(STEP_MS);
+			expect(layer.epoch).toBe(second);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('when new images drop the frame Play waits for first and the map does not move, Play still starts at the oldest one listed', async () => {
+		vi.useFakeTimers();
+		try {
+			let frames = [1_794_995_100, 1_794_995_400];
+			vi.stubGlobal('fetch', async (address: string) => {
+				if (address === '/data/radar/france/nowcast') return new Response('none', { status: 404 });
+				const area = new URL(address, 'http://site').searchParams.get('area') ?? '';
+				return new Response(JSON.stringify({ ...list(area), frames }), { status: 200 });
+			});
+			const layer = new RadarLayer();
+			layer.move(FRANCE, 5);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.status).toBe('ok'));
+			layer.toggle();
+
+			frames = [1_794_995_400, 1_794_995_700];
+			vi.setSystemTime(Date.now() + 301_000);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.times[0]).toBe(1_794_995_400));
+			const [first] = layer.times;
+
+			// The image waited for is gone, so it is never ready: at the end of the guard, Play waits for the oldest one now.
+			vi.advanceTimersByTime(LOAD_GUARD_MS);
+			expect(layer.onMap('c')?.next).toBe(first);
+			layer.markFrameReady(first);
+			expect(layer.epoch).toBe(first);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
