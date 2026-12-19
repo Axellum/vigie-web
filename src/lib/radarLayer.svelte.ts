@@ -52,6 +52,8 @@ export class RadarLayer {
 	#guardTimer: ReturnType<typeof setTimeout> | null = null;
 	#readyEpochs = new Map<number, string>();
 	#waiter: { epoch: number; onReady: () => void } | null = null;
+	/** The oldest frame a Play pressed on "now" waits for before its sweep starts; null once it started. */
+	#startAt: number | null = null;
 	/** Driven by the map's ruler of time (`follow`): the card's own player and slider step aside. */
 	ruled = $state(false);
 	/** The ruler is on an instant the radar has no image of: nothing is drawn. */
@@ -286,6 +288,9 @@ export class RadarLayer {
 		if (moved) this.#readyEpochs.clear();
 		if (!this.covered) this.pause();
 		else if (moved && !this.playing) this.preload = false;
+		// A move while Play still waits for its first frame waits for that frame again in the new view: stepping on from
+		// "now" would skip every observed frame of the first loop.
+		else if (moved && this.#startAt !== null) this.#waitForStart(this.#startAt);
 		else if (moved && this.playing) this.#tick();
 	}
 
@@ -304,19 +309,25 @@ export class RadarLayer {
 		// From the default latest observed frame or the very last frame, sweep from the oldest observed frame,
 		// keeping the current loaded frame visible until the oldest frame is ready (guarded by LOAD_GUARD_MS).
 		if ((this.index === list.length - 1 || this.#chosen === null) && list[0].epoch !== this.epoch) {
-			const firstEpoch = list[0].epoch;
-			this.#waitThenAdvance(firstEpoch, 0, () => {
-				if (!this.playing || this.timeline.length === 0) return;
-				this.#chosen = firstEpoch;
-				this.#tick();
-			});
+			this.#waitForStart(list[0].epoch);
 			return;
 		}
 		this.#tick();
 	}
 
+	#waitForStart(firstEpoch: number) {
+		this.#startAt = firstEpoch;
+		this.#waitThenAdvance(firstEpoch, 0, () => {
+			this.#startAt = null;
+			if (!this.playing || this.timeline.length === 0) return;
+			this.#chosen = firstEpoch;
+			this.#tick();
+		});
+	}
+
 	pause() {
 		this.playing = false;
+		this.#startAt = null;
 		this.#nextEpoch = null;
 		this.#waiter = null;
 		if (this.#timer) clearTimeout(this.#timer);

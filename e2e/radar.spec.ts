@@ -182,6 +182,49 @@ test('Play goes through the images, and a whole animation asks for a few hundred
 	expect(asked.length).toBeLessThan(650);
 });
 
+// What the e2e tests read of the map (window.vigieMap, set by MapView).
+interface RadarMap {
+	getCenter(): { lng: number; lat: number };
+	jumpTo(o: object): void;
+	getStyle(): { layers: { id: string }[] };
+}
+
+test('a move during Play asks the new tiles of the image shown and the next one first, then the animation goes on', async ({
+	page
+}) => {
+	test.slow();
+	await open(page);
+	await view(page, 'France');
+	await expect(card(page)).toBeVisible({ timeout: 15_000 });
+	// The card's own images (`radar-<epoch>`), not those of another mosaic (`radar-<area>-<epoch>`).
+	const ownLayers = () =>
+		page.evaluate(
+			() =>
+				(window as unknown as { vigieMap: RadarMap }).vigieMap
+					.getStyle()
+					.layers.filter((l) => /^radar-\d+$/.test(l.id)).length
+		);
+	await card(page).getByRole('button', { name: 'Lecture' }).click();
+	// The window of images grows behind the one shown as they load.
+	await expect.poll(ownLayers, { timeout: 25_000 }).toBeGreaterThan(4);
+
+	// A move: every image mounted would ask for the tiles of the new view at once, the one shown behind the others.
+	const left = await page.evaluate(() => {
+		const map = (window as unknown as { vigieMap: RadarMap }).vigieMap;
+		const { lng, lat } = map.getCenter();
+		map.jumpTo({ center: [lng + 2, lat] });
+		return map.getStyle().layers.filter((l) => /^radar-\d+$/.test(l.id)).length;
+	});
+	expect(left).toBeGreaterThanOrEqual(1);
+	expect(left).toBeLessThanOrEqual(2);
+
+	// Then the window grows again behind them, and the animation goes on.
+	await expect.poll(ownLayers, { timeout: 25_000 }).toBeGreaterThan(2);
+	const slider = card(page).getByRole('slider');
+	const at = await slider.inputValue();
+	await expect.poll(() => slider.inputValue(), { timeout: 10_000 }).not.toBe(at);
+});
+
 test('the card folds into a button, and the page asks the list of images once', async ({ page }) => {
 	let lists = 0;
 	page.on('request', (r) => {

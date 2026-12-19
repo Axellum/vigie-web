@@ -1002,6 +1002,10 @@
 				);
 				if (collapseToActive || (!radar.preload && !radar.playing && radar.next == null)) {
 					pickedOwn = [own[activeIdx]];
+					// While playing, the image the step waits for stays right behind the one shown.
+					const next =
+						radar.playing && radar.next != null ? own.find((f) => f.epoch === radar!.next) : undefined;
+					if (collapseToActive && next && next !== own[activeIdx]) pickedOwn.push(next);
 				} else {
 					const nextIdx = radar.next != null ? own.findIndex((f) => f.epoch === radar!.next) : -1;
 					const ordered: typeof own = [own[activeIdx]];
@@ -2051,7 +2055,16 @@
 				map.on('movestart', (e) => {
 					if (e.originalEvent) moved = true;
 					radarLoaded.clear();
-					if (radar) syncRadar(!radar.playing);
+					// Every image mounted would ask for the tiles of the new view at once, in the order they were added, and the
+					// one shown would wait behind them (6 images of 20 still blank on the loop after a move, measured on 19/12/2026).
+					// So a move keeps only the image shown, and while playing the next one; the window grows again behind them.
+					if (radar) syncRadar(true);
+				});
+				map.on('moveend', () => {
+					// The card forgets which images were ready when the map stops (RadarLayer.move): tell it again those that
+					// loaded during the move, once it has (its effect runs before this timer).
+					radarLoaded.clear();
+					setTimeout(() => checkRadarSources(), 0);
 				});
 				map.on('sourcedata', (e) => {
 					if (e.sourceDataType !== 'metadata' && e.sourceId?.startsWith('radar-')) {

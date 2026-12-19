@@ -386,4 +386,34 @@ describe('RadarLayer', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('a move while Play waits for its first frame keeps the sweep starting at the oldest observed frame', async () => {
+		vi.useFakeTimers();
+		try {
+			stubFetch(true);
+			const layer = new RadarLayer();
+			layer.move(FRANCE, 5);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.hasNowcast).toBe(true));
+			const [obs0, obs1, fc0] = layer.times;
+
+			// Play from "now": the oldest frame is not ready yet, so "now" stays on screen.
+			layer.toggle();
+			expect(layer.onMap('c')?.next).toBe(obs0);
+
+			// The map settles somewhere else (moveend) before obs0 is ready: Play still waits for obs0, not for the step after "now".
+			layer.move([-5.4, 41.2, 9.9, 51.3], 5);
+			expect(layer.onMap('c')?.next).toBe(obs0);
+			vi.advanceTimersByTime(LOAD_GUARD_MS);
+			expect(layer.epoch).not.toBe(fc0);
+			expect(layer.epoch).toBe(obs0);
+
+			// Ready in the new view, then the sweep goes on as usual.
+			layer.markFrameReady(obs1);
+			vi.advanceTimersByTime(STEP_MS);
+			expect(layer.epoch).toBe(obs1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

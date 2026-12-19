@@ -1,0 +1,1 @@
+- Rain radar playback: after the map moves during Play, the image shown and the next one ask for their new tiles before the others; a move while Play waits for its first image no longer skips the observed images; the service worker keeps a radar tile for good only when its copy says it is immutable, and trims its image cache at the first write of each start too.

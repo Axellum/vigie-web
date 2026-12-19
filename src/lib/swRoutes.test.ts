@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
 	ageOf,
+	answerImage,
 	cacheNames,
 	cachesToDelete,
 	dataStrategy,
+	type ImageWorker,
 	imageStrategy,
 	isImmutableRadarTile,
 	isPrivatePath,
@@ -104,6 +106,97 @@ describe('the route of a request in the service worker', () => {
 		expect(imageStrategy(ncPinned, mutableCopy)).toBe('network');
 		expect(imageStrategy(ncUnpinned, immutableCopy)).toBe('network');
 		expect(imageStrategy(windField, immutableCopy)).toBe('network');
+		// An observed frame's copy must say `immutable` too: one sent for a short time is asked again, not kept for good.
+		expect(imageStrategy(obsEurope, mutableCopy)).toBe('network');
+		expect(imageStrategy(obsLegacy, new Headers())).toBe('network');
+	});
+
+	describe('the answer to an image', () => {
+		const png = (cacheControl: string, status = 200) =>
+			new Response(new Uint8Array([137, 80, 78, 71]), {
+				status,
+				headers: { 'content-type': 'image/png', 'cache-control': cacheControl }
+			});
+		const IMMUTABLE = 'public, max-age=86400, immutable';
+		/** A worker whose cache holds `kept` (by address) and whose network answers `network` (or fails), noting each call. */
+		function worker(kept: Record<string, Response>, network: (() => Response) | 'offline') {
+			const calls = { match: 0, fetch: 0, kept: [] as Response[] };
+			const w: ImageWorker = {
+				async match(request) {
+					calls.match++;
+					return kept[request.url]?.clone();
+				},
+				async fetch() {
+					calls.fetch++;
+					if (network === 'offline') throw new TypeError('Failed to fetch');
+					return network();
+				},
+				keep(response) {
+					calls.kept.push(response);
+				}
+			};
+			return { w, calls };
+		}
+		const ask = (address: string, w: ImageWorker) => {
+			const url = new URL(address, ORIGIN);
+			return answerImage(new Request(url), url, w);
+		};
+		const OBSERVED = `${ORIGIN}/data/radar/europe/1764400000/9/259/181.png`;
+		const PINNED = `${ORIGIN}/data/radar/france/nowcast/tiles/1764400000/9/259/181.png?run=1764399700`;
+		const WIND = `${ORIGIN}/data/wind-field/surface/2026112912.png`;
+
+		it('answers an immutable radar tile from its copy, without the network', async () => {
+			for (const address of [OBSERVED, PINNED]) {
+				const { w, calls } = worker({ [address]: png(IMMUTABLE) }, () => png(IMMUTABLE));
+				const answer = await ask(address, w);
+				expect(answer.headers.get('cache-control')).toBe(IMMUTABLE);
+				expect(calls).toMatchObject({ match: 1, fetch: 0 });
+				expect(calls.kept).toHaveLength(0);
+			}
+		});
+
+		it('asks the network for a radar tile not kept, or kept without `immutable`, and keeps the answer', async () => {
+			const none = worker({}, () => png(IMMUTABLE));
+			expect((await ask(OBSERVED, none.w)).status).toBe(200);
+			expect(none.calls).toMatchObject({ match: 1, fetch: 1 });
+			expect(none.calls.kept).toHaveLength(1);
+
+			const short = worker({ [OBSERVED]: png('public, max-age=60') }, () => png(IMMUTABLE));
+			expect((await ask(OBSERVED, short.w)).headers.get('cache-control')).toBe(IMMUTABLE);
+			expect(short.calls.fetch).toBe(1);
+		});
+
+		it('asks the network first for any other image, and looks at its copy only without a network', async () => {
+			const online = worker({ [WIND]: png('public, max-age=3600') }, () => png('public, max-age=3600'));
+			await ask(WIND, online.w);
+			expect(online.calls).toMatchObject({ match: 0, fetch: 1 });
+			expect(online.calls.kept).toHaveLength(1);
+
+			const offline = worker({ [WIND]: png('public, max-age=3600') }, 'offline');
+			expect((await ask(WIND, offline.w)).status).toBe(200);
+			expect(offline.calls).toMatchObject({ match: 1, fetch: 1 });
+		});
+
+		it('falls back on a radar copy without a network, and on an error without either', async () => {
+			const kept = worker({ [OBSERVED]: png('public, max-age=60') }, 'offline');
+			expect((await ask(OBSERVED, kept.w)).status).toBe(200);
+			expect(kept.calls.match).toBe(1);
+
+			const nothing = worker({}, 'offline');
+			expect((await ask(PINNED, nothing.w)).type).toBe('error');
+		});
+
+		it('keeps no failed, private or non-image answer', async () => {
+			for (const answer of [
+				() => png(IMMUTABLE, 404),
+				() => png('private, max-age=60'),
+				() => new Response('{}', { headers: { 'content-type': 'application/json' } })
+			]) {
+				const { w, calls } = worker({}, answer);
+				await ask(OBSERVED, w);
+				expect(calls.kept).toHaveLength(0);
+			}
+		});
 	});
 
 	it('keeps the warnings of several countries as data, by the sorted list the page asks for', () => {
