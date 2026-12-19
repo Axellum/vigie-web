@@ -36,6 +36,10 @@ export default defineConfig({
 	testDir: 'e2e',
 	timeout: 30_000,
 	retries: process.env.CI ? 1 : 0,
+	// On a developer PC several sessions often run at once: four browsers at most
+	// leave the rest of the machine usable. GitHub Actions keeps Playwright's default.
+	// A --workers flag on the command line still wins over this.
+	workers: process.env.GITHUB_ACTIONS ? undefined : 4,
 	reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
 	use: {
 		baseURL: SITE,
