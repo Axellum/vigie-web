@@ -83,10 +83,14 @@ object Welcome {
   /** « Vigilance : rien à signaler », « Vigilance orange : Vent, Pluie »; null when the warnings could not be read. */
   fun vigil(view: Vigil.View): String? =
     when (view.state) {
-      Vigil.State.None -> "Vigilance : rien à signaler"
-      Vigil.State.NoSource -> "Pas de vigilance officielle ici"
+      Vigil.State.None -> Lang.pick("Vigilance : rien à signaler", "Warnings: nothing to report")
+      Vigil.State.NoSource -> Lang.pick("Pas de vigilance officielle ici", "No official warnings here")
       Vigil.State.Unread -> null
-      Vigil.State.Warnings -> "${Vigil.levelTitle(view.level)} : ${view.labels.joinToString(", ")}"
+      Vigil.State.Warnings ->
+        Lang.pick(
+          "${Vigil.levelTitle(view.level)} : ${view.labels.joinToString(", ")}",
+          "${Vigil.levelTitle(view.level)}: ${view.labels.joinToString(", ")}",
+        )
     }
 
   /** Freshness-aware warning summary for the welcome card; never claims all-clear when [report] is stale. */

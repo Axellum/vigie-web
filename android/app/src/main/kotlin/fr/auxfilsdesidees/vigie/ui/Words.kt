@@ -13,7 +13,25 @@ object Words {
   private const val NBSP = ' '
 
   fun weather(code: Int?): String =
-    when {
+    if (Lang.en) when {
+      code == null -> "—"
+      code == 0 -> "Clear sky"
+      code == 1 -> "Mostly clear"
+      code == 2 -> "Partly cloudy"
+      code == 3 -> "Overcast"
+      code == 45 || code == 48 -> "Fog"
+      code in 51..55 -> "Drizzle"
+      code == 56 || code == 57 -> "Freezing drizzle"
+      code == 61 -> "Light rain"
+      code == 63 -> "Rain"
+      code == 65 -> "Heavy rain"
+      code == 66 || code == 67 -> "Freezing rain"
+      code in 71..77 || code == 85 || code == 86 -> "Snow"
+      code == 80 || code == 81 -> "Showers"
+      code == 82 -> "Heavy showers"
+      code >= 95 -> "Thunderstorm"
+      else -> "Cloudy"
+    } else when {
       code == null -> "—"
       code == 0 -> "Ciel clair"
       code == 1 -> "Peu nuageux"
@@ -34,11 +52,14 @@ object Words {
     }
 
   private val DIRS = listOf("nord", "nord-est", "est", "sud-est", "sud", "sud-ouest", "ouest", "nord-ouest")
+  private val DIRS_EN = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
 
-  /** « du nord », « d'ouest », « de sud-ouest »: where the wind comes from. */
+  /** « du nord », « d'ouest », « de sud-ouest »; « from the north » in English. */
   fun windFrom(deg: Double?): String {
     if (deg == null) return ""
-    val n = DIRS[(((deg % 360 + 360) % 360) / 45).roundToInt() % 8]
+    val i = (((deg % 360 + 360) % 360) / 45).roundToInt() % 8
+    if (Lang.en) return "from the ${DIRS_EN[i]}"
+    val n = DIRS[i]
     return when (n) {
       "nord", "sud" -> "du $n"
       "est", "ouest" -> "d'$n"
@@ -64,11 +85,15 @@ object Words {
 
   private const val VOWELS = "aeiouyàâäéèêëîïôöùûüÿæœ"
 
-  /** « près d'Ajaccio », « près de Brest »: elided before a vowel (an initial « h » is left alone: muet or aspiré, unknown). */
-  fun near(name: String): String = if (name.firstOrNull()?.lowercaseChar()?.let { it in VOWELS } == true) "près d'$name" else "près de $name"
+  /** « près d'Ajaccio », « près de Brest »; « near Ajaccio » in English. */
+  fun near(name: String): String =
+    if (Lang.en) "near $name"
+    else if (name.firstOrNull()?.lowercaseChar()?.let { it in VOWELS } == true) "près d'$name" else "près de $name"
 
-  /** A population with French grouping (« 58 112 hab. »), a narrow no-break space between the groups. */
-  fun population(n: Long): String = "${n.toString().reversed().chunked(3).joinToString(" ").reversed()}${NBSP}hab."
+  /** A population with grouping (« 58 112 hab. », « 58,112 inh. » in English). */
+  fun population(n: Long): String =
+    if (Lang.en) "${n.toString().reversed().chunked(3).joinToString(",").reversed()}${NBSP}inh."
+    else "${n.toString().reversed().chunked(3).joinToString(" ").reversed()}${NBSP}hab."
 
   /**
    * Where a place of the search is, in French: its region (« Bretagne », the site's search gives GeoNames' English
@@ -247,16 +272,23 @@ object Words {
       "Zug" to "Zoug",
     )
 
-  /** « 0 mm », « 0,4 mm », « 12 mm »: French decimal comma, one decimal under 10 mm. */
+  /** « 0 mm », « 0,4 mm », « 12 mm » (« 0.4 mm » in English): one decimal under 10 mm. */
   fun mm(v: Double?): String {
     if (v == null) return "—"
     if (v >= 10) return "${v.roundToInt()}${NBSP}mm"
     val tenths = (v * 10).roundToInt()
-    return if (tenths % 10 == 0) "${tenths / 10}${NBSP}mm" else "${tenths / 10},${tenths % 10}${NBSP}mm"
+    return if (tenths % 10 == 0) "${tenths / 10}${NBSP}mm" else "${tenths / 10}${Lang.pick(",", ".")}${tenths % 10}${NBSP}mm"
   }
 
   fun activity(id: String): String =
-    when (id) {
+    if (Lang.en) when (id) {
+      "surf" -> "Surf"
+      "kite" -> "Kite / wing"
+      "boat" -> "Boating"
+      "shore_fishing" -> "Shore fishing"
+      "ski" -> "Ski"
+      else -> id
+    } else when (id) {
       "surf" -> "Surf"
       "kite" -> "Kite / wing"
       "boat" -> "Bateau"
@@ -265,9 +297,10 @@ object Words {
       else -> id
     }
 
-  /** Altitude range of a ski area (`1 121 – 3 303 m`, or summit/foot alone when only one is known); null when neither is known. */
+  /** Altitude range of a ski area (`1 121 – 3 303 m`, `1,121 – 3,303 m` in English); null when neither is known. */
   fun skiRange(footM: Int?, topM: Int?): String? {
-    fun fmt(m: Int): String = m.toString().reversed().chunked(3).joinToString(NBSP.toString()).reversed()
+    val sep = Lang.pick(NBSP.toString(), ",")
+    fun fmt(m: Int): String = m.toString().reversed().chunked(3).joinToString(sep).reversed()
     return when {
       footM != null && topM != null -> "${fmt(footM)} – ${fmt(topM)}${NBSP}m"
       topM != null -> "${fmt(topM)}${NBSP}m"
@@ -277,7 +310,7 @@ object Words {
   }
 
   /** The short name of an activity, for the rows of the frise. */
-  fun activityShort(id: String): String = if (id == "shore_fishing") "Pêche" else activity(id)
+  fun activityShort(id: String): String = if (id == "shore_fishing") Lang.pick("Pêche", "Fishing") else activity(id)
 
   /** The colour word of an official warning level, so that the colour is never alone. */
   fun warningLevel(level: String?): String =
@@ -297,12 +330,59 @@ object Words {
 
   /** The three words of a verdict, never « sûr »; unknown says so. */
   fun verdict(v: String?): String =
-    when (v) {
+    if (Lang.en) when (v) {
+      "good" -> "Good"
+      "possible" -> "Possible"
+      "poor" -> "Poor"
+      else -> "Unknown"
+    } else when (v) {
       "good" -> "Bon"
       "possible" -> "Possible"
       "poor" -> "Déconseillé"
       else -> "Inconnu"
     }
+
+  private val CRITERION_EN =
+    mapOf(
+      "wind" to "Wind",
+      "gust_gap" to "Gust spread over wind",
+      "wind_direction" to "Wind direction",
+      "wind_force" to "Wind force",
+      "gust_force" to "Gust force",
+      "sea_height" to "Wave height",
+      "low_water" to "Before low tide",
+      "coefficient" to "Coefficient (estimated by Vigie)",
+      "swell_height" to "Swell height",
+      "swell_period" to "Swell period",
+      "swell_direction" to "Swell angle to the beach",
+      "tide" to "Tide",
+      "vigilance" to "Coastal warning",
+    )
+
+  private val STATE_EN =
+    mapOf(
+      "swell_height.too_small" to "too small", "swell_height.small" to "small", "swell_height.right" to "good",
+      "swell_height.big" to "large", "swell_height.too_big" to "too large", "swell_period.short" to "short",
+      "swell_period.medium" to "medium", "swell_period.long" to "long", "swell_direction.facing" to "onshore",
+      "swell_direction.oblique" to "angled", "swell_direction.off_axis" to "off-axis",
+      "wind.light" to "light", "wind.offshore" to "offshore", "wind.cross_shore" to "cross-shore",
+      "wind.onshore" to "onshore", "wind.strong" to "too strong", "wind.in_range" to "in the target range",
+      "wind.a_bit_light" to "a bit light", "wind.a_bit_strong" to "a bit strong", "wind.too_light" to "too light",
+      "wind.too_strong" to "too strong", "tide.right_stage" to "right stage of the tide",
+      "tide.wrong_stage" to "wrong stage of the tide", "gust_gap.steady" to "steady",
+      "gust_gap.gusty" to "gusty", "gust_gap.very_gusty" to "very gusty",
+      "wind_direction.offshore" to "offshore", "wind_direction.cross_shore" to "cross-shore",
+      "wind_direction.onshore" to "onshore", "wind_force.up_to_moderate" to "moderate or less",
+      "wind_force.up_to_fresh" to "fresh or less", "wind_force.fresh" to "fresh", "wind_force.strong" to "strong",
+      "wind_force.strong_or_more" to "strong or more", "wind_force.near_gale_or_more" to "near gale or more",
+      "gust_force.up_to_fresh" to "fresh or less", "gust_force.strong" to "strong",
+      "gust_force.gale_or_more" to "gale or more", "sea_height.low" to "low",
+      "sea_height.moderate" to "moderate", "sea_height.high" to "high",
+      "low_water.in_window" to "within 2 h before low tide",
+      "low_water.outside_window" to "outside the 2 h before low tide", "coefficient.small" to "small",
+      "coefficient.moderate" to "moderate", "coefficient.large" to "large", "coefficient.very_large" to "very large",
+      "vigilance.red" to "red", "vigilance.orange" to "orange",
+    )
 
   private val CRITERION =
     mapOf(
@@ -353,10 +433,10 @@ object Words {
   /** « Période de la houle : courte » from `swell_period.short`; null for an unknown code (nothing is guessed). */
   fun reason(code: String?): String? {
     if (code == null) return null
-    val state = STATE[code] ?: return null
+    val state = Lang.pick(STATE, STATE_EN)[code] ?: return null
     if (code in SELF_CONTAINED) return state.replaceFirstChar { it.uppercase() }
-    val crit = CRITERION[code.substringBefore('.')] ?: return null
-    return "$crit : $state"
+    val crit = Lang.pick(CRITERION, CRITERION_EN)[code.substringBefore('.')] ?: return null
+    return Lang.pick("$crit : $state", "$crit: $state")
   }
 
   private fun localHour(t: Long, offsetS: Int): Int = (Math.floorMod(t + offsetS, 86_400L) / 3600).toInt()
@@ -365,13 +445,14 @@ object Words {
   internal fun dayKey(t: Long, offsetS: Int): Long = floor((t + offsetS) / 86_400.0).toLong()
 
   private val DAYS = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+  private val DAYS_EN = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
   private val DAYS_SHORT = listOf("Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim.")
 
-  /** « lundi » … « dimanche » for a local day key (days since 1970-01-01, a Thursday). */
-  fun dayName(key: Long): String = DAYS[Math.floorMod(key + 3, 7L).toInt()]
+  /** « lundi » … « dimanche » for a local day key (days since 1970-01-01, a Thursday); « Monday » … in English. */
+  fun dayName(key: Long): String = Lang.pick(DAYS, DAYS_EN)[Math.floorMod(key + 3, 7L).toInt()]
 
-  /** « Lun. » … « Dim. » for a local day key. */
-  fun dayShort(key: Long): String = DAYS_SHORT[Math.floorMod(key + 3, 7L).toInt()]
+  /** « Lun. » … « Dim. » for a local day key; « Mon » … in English. */
+  fun dayShort(key: Long): String = Lang.pick(DAYS_SHORT, DAYS_SHORT_EN)[Math.floorMod(key + 3, 7L).toInt()]
 
   /** Month (1 to 12) of a local day key, same civil calendar as [dayOfMonth]. */
   fun monthOf(key: Long): Int {
@@ -395,32 +476,37 @@ object Words {
     return (doy - (153 * mp + 2) / 5 + 1).toInt()
   }
 
-  /** « 21 h » */
-  fun hour(t: Long, offsetS: Int): String = "${localHour(t, offsetS)}${NBSP}h"
+  /** « 21 h », « 21:00 » in English. */
+  fun hour(t: Long, offsetS: Int): String =
+    if (Lang.en) "${localHour(t, offsetS).toString().padStart(2, '0')}:00" else "${localHour(t, offsetS)}${NBSP}h"
 
-  /** The pill of a frise day: « Auj. », then « Lun. 23 ». */
+  /** The pill of a frise day: « Auj. », then « Lun. 23 »; « Today », « Mon 23 » in English. */
   fun dayPill(t: Long, nowUtc: Long, offsetS: Int): String {
     val key = dayKey(t, offsetS)
-    return if (key == dayKey(nowUtc, offsetS)) "Auj." else "${dayShort(key)} ${dayOfMonth(key)}"
+    return if (key == dayKey(nowUtc, offsetS)) Lang.pick("Auj.", "Today") else "${dayShort(key)} ${dayOfMonth(key)}"
   }
 
   /** « Dimanche · 21 h », the title of the reading under the frise. */
   fun readoutTitle(t: Long, offsetS: Int): String =
     "${dayName(dayKey(t, offsetS)).replaceFirstChar { it.uppercase() }} · ${hour(t, offsetS)}"
 
-  /** « maintenant », « dans 7 h ». */
-  fun fromNow(hours: Long): String = if (hours <= 0) "maintenant" else "dans $hours${NBSP}h"
+  /** « maintenant », « dans 7 h »; « now », « in 7 h » in English. */
+  fun fromNow(hours: Long): String =
+    if (hours <= 0) Lang.pick("maintenant", "now") else Lang.pick("dans $hours${NBSP}h", "in $hours${NBSP}h")
 
   /**
    * « Nuit claire » for a clear night, as the Home Assistant card says it; otherwise the words of [weather]. [day] null
    * (the API did not say) reads as day: « Ciel clair » is true at night too.
    */
-  fun weatherAt(code: Int?, day: Boolean?): String = if (day == false && code == 0) "Nuit claire" else weather(code)
+  fun weatherAt(code: Int?, day: Boolean?): String = if (day == false && code == 0) Lang.pick("Nuit claire", "Clear night") else weather(code)
 
   /** « Éclaircies, de 8° à 13°, 4 mm. »: one day of `daily` (rain said from half a millimetre). */
   fun daySentence(d: fr.auxfilsdesidees.vigie.data.Day): String {
     val rain = d.rainMm?.takeIf { it >= 0.5 }?.let { ", ${it.roundToInt()}${NBSP}mm" } ?: ""
-    return "${weather(d.code)}, de ${degrees(d.tminC)} à ${degrees(d.tmaxC)}$rain."
+    return Lang.pick(
+      "${weather(d.code)}, de ${degrees(d.tminC)} à ${degrees(d.tmaxC)}$rain.",
+      "${weather(d.code)}, from ${degrees(d.tminC)} to ${degrees(d.tmaxC)}$rain.",
+    )
   }
 
   /**
@@ -434,13 +520,21 @@ object Words {
     val iHeavy = h.indexOfFirst { it.rainMm!! >= 1.0 }
     val lastWind = h.indexOfLast { (it.gustKmh ?: 0.0) >= 50.0 }
     val title =
-      when {
+      if (Lang.en) when {
+        iRain < 0 -> "Dry for the next 12 hours"
+        iRain == 0 -> if (iHeavy == 0) "Raining" else "A few drops"
+        else -> "Dry until ${hour(h[iRain].timeUtc, offsetS)}"
+      } else when {
         iRain < 0 -> "Sec ces 12 prochaines heures"
         iRain == 0 -> if (iHeavy == 0) "Il pleut" else "Quelques gouttes"
         else -> "Sec jusqu'à ${hour(h[iRain].timeUtc, offsetS)}"
       }
     val wind =
-      when {
+      if (Lang.en) when {
+        lastWind < 0 -> ""
+        (h[0].gustKmh ?: 0.0) >= 50.0 -> ", strong gusts until ${hour(h[lastWind].timeUtc + 3600, offsetS)}"
+        else -> ", strong gusts around ${hour(h[lastWind].timeUtc, offsetS)}"
+      } else when {
         lastWind < 0 -> ""
         (h[0].gustKmh ?: 0.0) >= 50.0 -> ", rafales fortes jusqu'à ${hour(h[lastWind].timeUtc + 3600, offsetS)}"
         else -> ", rafales fortes vers ${hour(h[lastWind].timeUtc, offsetS)}"
@@ -450,14 +544,14 @@ object Words {
 
   /** « monte » / « descend » before the next extreme, and « pleine mer 18 h 42 » / « basse mer 12 h 10 ». */
   fun tideTrend(next: fr.auxfilsdesidees.vigie.data.TideExtreme, offsetS: Int): Pair<String, String> =
-    if (next.high) "monte" to "pleine mer ${clock(next.timeUtc, offsetS)}"
-    else "descend" to "basse mer ${clock(next.timeUtc, offsetS)}"
+    if (next.high) Lang.pick("monte", "rising") to Lang.pick("pleine mer ${clock(next.timeUtc, offsetS)}", "high tide ${clock(next.timeUtc, offsetS)}")
+    else Lang.pick("descend", "falling") to Lang.pick("basse mer ${clock(next.timeUtc, offsetS)}", "low tide ${clock(next.timeUtc, offsetS)}")
 
   /** « aujourd'hui », « demain » or the day's name, relative to [nowUtc]. */
   fun relativeDay(t: Long, nowUtc: Long, offsetS: Int): String =
     when (dayKey(t, offsetS) - dayKey(nowUtc, offsetS)) {
-      0L -> "aujourd'hui"
-      1L -> "demain"
+      0L -> Lang.pick("aujourd'hui", "today")
+      1L -> Lang.pick("demain", "tomorrow")
       else -> dayName(dayKey(t, offsetS))
     }
 
@@ -513,19 +607,22 @@ object Words {
     }
   }
 
-  /** The best slot [start, end[ in French: « jusqu'à 14 h » or « demain de 9 h à 14 h ». */
+  /** The best slot [start, end[: « jusqu'à 14 h » or « demain de 9 h à 14 h »; « until 14:00 » in English. */
   fun slot(start: Long?, end: Long?, nowUtc: Long, offsetS: Int): String? {
     if (start == null || end == null) return null
-    val h = { t: Long -> "${localHour(t, offsetS)}${NBSP}h" }
-    if (start <= nowUtc) return "jusqu'à ${h(end)}"
-    return "${relativeDay(start, nowUtc, offsetS)} de ${h(start)} à ${h(end)}"
+    val h = { t: Long -> hour(t, offsetS) }
+    if (start <= nowUtc) return Lang.pick("jusqu'à ${h(end)}", "until ${h(end)}")
+    return Lang.pick(
+      "${relativeDay(start, nowUtc, offsetS)} de ${h(start)} à ${h(end)}",
+      "${relativeDay(start, nowUtc, offsetS)} from ${h(start)} to ${h(end)}",
+    )
   }
 
   /** The sentence under a verdict: when to go, or why not. */
   fun verdictLine(a: fr.auxfilsdesidees.vigie.data.ActivityVerdict, nowUtc: Long, offsetS: Int): String {
-    if (!a.available) return "Pas de calcul ici."
-    if (a.verdict == null) return "Pas assez de données."
-    if (a.verdict == "poor") return reason(a.reason) ?: "Pas ces 24 heures."
+    if (!a.available) return Lang.pick("Pas de calcul ici.", "Not computed here.")
+    if (a.verdict == null) return Lang.pick("Pas assez de données.", "Not enough data.")
+    if (a.verdict == "poor") return reason(a.reason) ?: Lang.pick("Pas ces 24 heures.", "Not in the next 24 hours.")
     val s = slot(a.bestStartUtc, a.bestEndUtc, nowUtc, offsetS) ?: return reason(a.reason) ?: ""
     return s.replaceFirstChar { it.uppercase() }
   }

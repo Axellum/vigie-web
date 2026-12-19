@@ -25,16 +25,18 @@ object RainWords {
   }
 
   /** « Pluie qui arrive · Lorient ». */
-  fun title(place: String): String = "Pluie qui arrive · $place"
+  fun title(place: String): String = Lang.pick("Pluie qui arrive · $place", "Incoming rain · $place")
 
   /** « 15 min avant · une fois par averse ». */
-  fun lead(minutes: Int): String = "$minutes${NBSP}min avant · une fois par averse"
+  fun lead(minutes: Int): String =
+    Lang.pick("$minutes${NBSP}min avant · une fois par averse", "$minutes${NBSP}min before · once per shower")
 
   /** « Prévenu · 15 min »: the pill of the rain tile once the alert is set (« Alert on · 15 min » in English). */
   fun told(minutes: Int): String = Lang.pick("Prévenu · $minutes${NBSP}min", "Alert on · $minutes${NBSP}min")
 
   /** « Prévenu 15 min avant la pluie »: the button of the Détails once the alert is set. */
-  fun toldLong(minutes: Int): String = "Prévenu $minutes${NBSP}min avant la pluie"
+  fun toldLong(minutes: Int): String =
+    Lang.pick("Prévenu $minutes${NBSP}min avant la pluie", "Alert on $minutes${NBSP}min before rain")
 
   /**
    * The state of an alert from what the server keeps of it ([rule], null when it keeps none): [on] false, « Coupée ». The
@@ -42,47 +44,65 @@ object RainWords {
    */
   fun state(alert: RainAlert, rule: RuleSeen?, nowUtc: Long, offsetS: Int): State =
     when {
-      !alert.on -> State("Coupée", Kind.Off)
-      rule == null -> State("Pas encore transmise au serveur de Vigie", Kind.Waiting)
+      !alert.on -> State(Lang.pick("Coupée", "Off"), Kind.Off)
+      rule == null -> State(Lang.pick("Pas encore transmise au serveur de Vigie", "Not sent to the Vigie server yet"), Kind.Waiting)
       rule.state == "on" ->
-        State(rule.readUtc?.let { "Active · pluie lue à ${Words.clock(it, offsetS)}" } ?: "Active", Kind.On)
+        State(
+          rule.readUtc?.let { Lang.pick("Active · pluie lue à ${Words.clock(it, offsetS)}", "Active · rain read at ${Words.clock(it, offsetS)}") }
+            ?: Lang.pick("Active", "Active"),
+          Kind.On,
+        )
       rule.state == "paused" ->
         State(
-          rule.readUtc?.let { "En pause : pluie non lue depuis ${since(nowUtc - it)}" } ?: "En pause : pluie non lue",
+          rule.readUtc?.let { Lang.pick("En pause : pluie non lue depuis ${since(nowUtc - it)}", "Paused: rain unread for ${since(nowUtc - it)}") }
+            ?: Lang.pick("En pause : pluie non lue", "Paused: rain unread"),
           Kind.Paused,
         )
-      rule.state == "outside" -> State("Hors zone : pas de prévision immédiate ici", Kind.Paused)
-      else -> State("En attente : première lecture dans 5${NBSP}min au plus", Kind.Waiting)
+      rule.state == "outside" ->
+        State(Lang.pick("Hors zone : pas de prévision immédiate ici", "Outside coverage: no nowcast here"), Kind.Paused)
+      else ->
+        State(Lang.pick("En attente : première lecture dans 5${NBSP}min au plus", "Waiting: first read within 5${NBSP}min"), Kind.Waiting)
     }
 
-  /** « 20 min », « 2 h », « 3 j ». */
+  /** « 20 min », « 2 h », « 3 j » (« 3 d » in English). */
   private fun since(s: Long): String =
     when {
       s < 3600 -> "${(s / 60).coerceAtLeast(1)}${NBSP}min"
       s < 86_400 -> "${s / 3600}${NBSP}h"
-      else -> "${s / 86_400}${NBSP}j"
+      else -> "${s / 86_400}${NBSP}${Lang.pick("j", "d")}"
     }
 
   /** The summary of the sheet that makes an alert (C1): what will happen, in one sentence. */
   fun summary(minutes: Int, place: String): String =
-    "Je vous préviens environ $minutes${NBSP}min avant la pluie à $place, une fois par averse (après au moins 30${NBSP}min " +
-      "sans pluie). Rien de 22${NBSP}h à 7${NBSP}h, 6 au plus par jour."
+    Lang.pick(
+      "Je vous préviens environ $minutes${NBSP}min avant la pluie à $place, une fois par averse (après au moins 30${NBSP}min " +
+        "sans pluie). Rien de 22${NBSP}h à 7${NBSP}h, 6 au plus par jour.",
+      "Alerts about $minutes${NBSP}min before rain in $place, once per shower (after at least 30${NBSP}min dry). " +
+        "Quiet from 22:00 to 07:00, up to 6 alerts per day.",
+    )
 
   /** The summary of the sheet of a place (D). */
-  val RULES =
-    "Une fois par averse, après au moins 30${NBSP}min sans pluie. Rien de 22${NBSP}h à 7${NBSP}h, 6 au plus par jour. " +
-      "Si la prévision n'est pas lue, l'alerte se met en pause et le dit."
+  val RULES: String
+    get() = Lang.pick(
+      "Une fois par averse, après au moins 30${NBSP}min sans pluie. Rien de 22${NBSP}h à 7${NBSP}h, 6 au plus par jour. " +
+        "Si la prévision n'est pas lue, l'alerte se met en pause et le dit.",
+      "Once per shower, after at least 30${NBSP}min dry. Quiet from 22:00 to 07:00, up to 6 alerts per day. " +
+        "If the forecast cannot be read, the alert pauses and says so.",
+    )
 
   /** What leaves the phone when an alert is made. */
   fun privacy(place: String): String =
-    "$place est envoyé à Vigie (nom et point à 1${NBSP}km près), comme pour une cloche. Retrouvez l'alerte dans « Mes alertes »."
+    Lang.pick(
+      "$place est envoyé à Vigie (nom et point à 1${NBSP}km près), comme pour une cloche. Retrouvez l'alerte dans « Mes alertes ».",
+      "$place is sent to Vigie (name and point within 1${NBSP}km), as for a bell. Find this alert in \"My alerts\".",
+    )
 
   /** The left of a line of « Ce qu'elles ont dit »: « Auj. 9 h 42 », « Hier 22 h 40 », « 28/11 16 h 05 ». */
   fun toldWhen(t: Long, nowUtc: Long, offsetS: Int): String {
     val time = Words.clock(t, offsetS)
     return when (Words.dayKey(nowUtc, offsetS) - Words.dayKey(t, offsetS)) {
-      0L -> "Auj. $time"
-      1L -> "Hier $time"
+      0L -> "${Lang.pick("Auj.", "Today")} $time"
+      1L -> "${Lang.pick("Hier", "Yesterday")} $time"
       else -> {
         val key = Words.dayKey(t, offsetS)
         "%02d/%02d %s".format(Locale.ROOT, Words.dayOfMonth(key), Words.monthOf(key), time)
@@ -91,10 +111,17 @@ object RainWords {
   }
 
   /** The right of a line: « pluie vers 9 h 55 · envoyée ». */
-  fun toldWhat(e: AlertTold, offsetS: Int): String = "pluie vers ${Words.clock(e.eventUtc, offsetS)} · ${outcome(e.outcome)}"
+  fun toldWhat(e: AlertTold, offsetS: Int): String =
+    "${Lang.pick("pluie vers", "rain around")} ${Words.clock(e.eventUtc, offsetS)} · ${outcome(e.outcome)}"
 
   private fun outcome(o: String): String =
-    when (o) {
+    if (Lang.en) when (o) {
+      "sent" -> "sent"
+      "quiet" -> "quiet hours, not sent"
+      "capped" -> "6 already today, not sent"
+      "failed" -> "send failed"
+      else -> "not sent"
+    } else when (o) {
       "sent" -> "envoyée"
       "quiet" -> "nuit calme, pas envoyée"
       "capped" -> "6 déjà ce jour, pas envoyée"

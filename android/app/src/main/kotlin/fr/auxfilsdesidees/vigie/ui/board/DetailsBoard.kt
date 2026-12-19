@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.ShortStep
@@ -42,9 +43,14 @@ object DetailsBoard {
       "rain" to "Pluie", "drizzle" to "Bruine", "freezing" to "Pluie verglaçante", "snow" to "Neige", "wet_snow" to "Neige mouillée",
       "rain_snow" to "Pluie et neige", "ice_pellets" to "Granules de glace", "snow_pellets" to "Neige roulée", "hail" to "Grêle",
     )
+  private val KIND_EN =
+    mapOf(
+      "rain" to "Rain", "drizzle" to "Drizzle", "freezing" to "Freezing rain", "snow" to "Snow", "wet_snow" to "Wet snow",
+      "rain_snow" to "Sleet", "ice_pellets" to "Ice pellets", "snow_pellets" to "Graupel", "hail" to "Hail",
+    )
 
-  /** The word of a kind of precipitation of AROME-PI (`rain`, `snow`…); « Précipitations » for one the card does not know. */
-  fun kindWord(kind: String?): String = KIND[kind] ?: "Précipitations"
+  /** The word of a kind of precipitation of AROME-PI (`rain`, `snow`…); « Précipitations » / « Precipitation » otherwise. */
+  fun kindWord(kind: String?): String = Lang.pick(KIND, KIND_EN)[kind] ?: Lang.pick("Précipitations", "Precipitation")
 
   // ------------------------------------------------------------------------------------------------------- the chips
 
@@ -96,12 +102,15 @@ object DetailsBoard {
         val what =
           if (r.wet) {
             val word = kindWord(r.kind ?: "rain")
-            if (r.rs.isNotEmpty() && r.rs.max() < 1) "$word faible" else word
-          } else if (k > 0 && k < runs.size - 1 && r.to - r.from < 3 * 3600) "Accalmie" else "Sec"
+            if (r.rs.isNotEmpty() && r.rs.max() < 1) Lang.pick("$word faible", "Light ${word.lowercase(Locale.ENGLISH)}") else word
+          } else if (k > 0 && k < runs.size - 1 && r.to - r.from < 3 * 3600) Lang.pick("Accalmie", "Lull") else Lang.pick("Sec", "Dry")
         Chip(r.wet, what, HomeBoard.hm(r.to, p.utcOffsetS))
       }
     val day = HomeBoard.dayWord(until, now, p.utcOffsetS, false)
-    return Chips("La pluie d’ici ${if (day.isEmpty()) "" else "$day "}midi", chips)
+    val title =
+      if (Lang.en) "Rain until ${if (day.isEmpty()) "" else "$day "}noon"
+      else "La pluie d’ici ${if (day.isEmpty()) "" else "$day "}midi"
+    return Chips(title, chips)
   }
 
   // ----------------------------------------------------------------------------------------------- within the hour
@@ -124,18 +133,25 @@ object DetailsBoard {
     val half = p.rainSoon?.halfHour == true
     val src =
       when {
-        half -> "radar prolongé par Vigie"
-        p.rainSoon?.attribution?.contains("PIAF") == true -> "radar PIAF"
+        half -> Lang.pick("radar prolongé par Vigie", "radar extended by Vigie")
+        p.rainSoon?.attribution?.contains("PIAF") == true -> Lang.pick("radar PIAF", "PIAF radar")
         else -> "Open-Meteo"
       }
     val labels =
       bars.mapIndexed { i, b ->
         val show = i == 0 || i == firstWet || n <= 6 || (i % 2 == 0 && abs(i - firstWet) > 1)
-        val text = if (!show) "" else if (i == 0 && (!b.known || b.at <= now)) "maint." else if (b.known) HomeBoard.hm(b.at, p.utcOffsetS) else ""
+        val text = if (!show) "" else if (i == 0 && (!b.known || b.at <= now)) Lang.pick("maint.", "now") else if (b.known) HomeBoard.hm(b.at, p.utcOffsetS) else ""
         MinuteLabel(text, if (i == 0) "accent" else if (i == firstWet) "first" else "plain")
       }
-    val title = if (half) "Dans la demi-heure" else "Dans l’heure"
-    return Minutes("$title · toutes les ${bars[0].minutes}${NBSP}min", "$src · mm/h", bars, labels)
+    val title =
+      if (half) Lang.pick("Dans la demi-heure", "Next half hour")
+      else Lang.pick("Dans l’heure", "Next hour")
+    return Minutes(
+      Lang.pick("$title · toutes les ${bars[0].minutes}${NBSP}min", "$title · every ${bars[0].minutes}${NBSP}min"),
+      "$src · mm/h",
+      bars,
+      labels,
+    )
   }
 
   /** The height of a bar of the hour (a rate in mm/h): 3 when dry, 5 to 48. */
@@ -196,7 +212,9 @@ object DetailsBoard {
   )
 
   private val HAIL = mapOf("none" to "non", "small_hail" to "petite grêle", "hail" to "grêle")
+  private val HAIL_EN = mapOf("none" to "none", "small_hail" to "small hail", "hail" to "hail")
   private val VISIBILITY = mapOf("none" to "bonne", "reduced" to "réduite", "very_reduced" to "très réduite")
+  private val VISIBILITY_EN = mapOf("none" to "good", "reduced" to "reduced", "very_reduced" to "very reduced")
 
   /**
    * AROME-PI by quarter hour until its last step (20 at most, 2 at least): the gusts and their peak, the rain, the hail and
@@ -213,12 +231,18 @@ object DetailsBoard {
     val n = steps.size
     val cw = w / n
     fun said(level: String?) = level != null && (level != "none" || w >= 420)
+    val hailMap = Lang.pick(HAIL, HAIL_EN)
+    val visMap = Lang.pick(VISIBILITY, VISIBILITY_EN)
     val right =
       listOfNotNull(
-        st.hailLevel.takeIf(::said)?.let { "grêle$NBSP: ${HAIL[it] ?: it}" },
-        st.visibilityLevel.takeIf(::said)?.let { "visibilité$NBSP: ${VISIBILITY[it] ?: it}" },
+        st.hailLevel.takeIf(::said)?.let { Lang.pick("grêle$NBSP: ${hailMap[it] ?: it}", "hail: ${hailMap[it] ?: it}") },
+        st.visibilityLevel.takeIf(::said)?.let { Lang.pick("visibilité$NBSP: ${visMap[it] ?: it}", "visibility: ${visMap[it] ?: it}") },
       ).joinToString(" · ")
-    val title = "Jusqu’à ${HomeBoard.hm(steps.last().timeUtc + m, off)} · par quart d’heure"
+    val title =
+      Lang.pick(
+        "Jusqu’à ${HomeBoard.hm(steps.last().timeUtc + m, off)} · par quart d’heure",
+        "Until ${HomeBoard.hm(steps.last().timeUtc + m, off)} · quarter-hourly",
+      )
     // With the amounts, the curve leaves them room under it.
     val withAmounts = steps.any { it.rainMm != null }
     val gy = if (withAmounts) 42f else 46f
@@ -237,7 +261,7 @@ object DetailsBoard {
           points = pts,
           y80 = if (lo < 80 && 80 < hi) y(80.0) else null,
           peak = best,
-          peakText = "${HomeBoard.fmt(best.v)} à ${HomeBoard.hm(best.ts, off)}",
+          peakText = "${HomeBoard.fmt(best.v)} ${Lang.pick("à", "at")} ${HomeBoard.hm(best.ts, off)}",
           peakLeft = if (best.x > w - 100) null else maxOf(0f, best.x - 6),
           peakRight = if (best.x > w - 100) best.x + 6 else null,
           peakTop = if (best.y >= 22) best.y - 22 else best.y + 7,
@@ -262,7 +286,7 @@ object DetailsBoard {
       if (withAmounts) emptyList()
       else
         acc.map { r ->
-          val text = if (r.n * cw - 2 >= 34) (if (r.wet) kindWord(r.kind ?: "rain").lowercase(Locale.FRENCH) else "sec") else ""
+          val text = if (r.n * cw - 2 >= 34) (if (r.wet) kindWord(r.kind ?: "rain").lowercase(Lang.pick(Locale.FRENCH, Locale.ENGLISH)) else HomeBoard.dryWord()) else ""
           QuarterRun(r.wet, r.i0, r.n, text)
         }
     // The amounts: a bar per quarter hour, the mean of AROME-PI over the few km around the place.
@@ -281,7 +305,7 @@ object DetailsBoard {
       for (r in acc) {
         if (!r.wet) continue
         val amount = if (r.mm >= 0.05) "${HomeBoard.fmt(r.mm, if (r.mm < 10) 1 else 0)} mm" else ""
-        val kind = kindWord(r.kind ?: "rain").lowercase(Locale.FRENCH)
+        val kind = kindWord(r.kind ?: "rain").lowercase(Lang.pick(Locale.FRENCH, Locale.ENGLISH))
         val text = if (r.kind != null && r.kind != "rain" && amount.isNotEmpty()) "$kind · $amount" else amount.ifEmpty { kind }
         val tw = text.length * 6f
         val x = (r.i0 * cw + 1.5f).coerceIn(0f, maxOf(0f, w - tw))
@@ -302,9 +326,9 @@ object DetailsBoard {
       gusts,
       runs,
       marks.map { it to HomeBoard.hm(steps[it].timeUtc, off) },
-      hail = st.hailLevel?.let { HAIL[it] ?: it },
+      hail = st.hailLevel?.let { hailMap[it] ?: it },
       hailSeen = st.hailLevel != null && st.hailLevel != "none",
-      visibility = st.visibilityLevel?.let { VISIBILITY[it] ?: it },
+      visibility = st.visibilityLevel?.let { visMap[it] ?: it },
       bars = bars,
       amounts = amounts,
     )
@@ -378,13 +402,24 @@ object DetailsBoard {
       .map { it to HomeBoard.dayName(HomeBoard.localDay(hrs[it].timeUtc, off)) }
     val every = if (cw * 3 >= 30) 3 else if (cw * 4 >= 30) 4 else 6
     return Hours48(
-      title = "$n${NBSP}h · heure par heure",
-      legend = if (sky != null) "ciel · mm · vent" else if (hasP) "mm · chance de pluie · vent" else "mm · vent",
+      title = Lang.pick("$n${NBSP}h · heure par heure", "$n${NBSP}h · hour by hour"),
+      legend =
+        if (sky != null) Lang.pick("ciel · mm · vent", "sky · mm · wind")
+        else if (hasP) Lang.pick("mm · chance de pluie · vent", "mm · rain chance · wind")
+        else Lang.pick("mm · vent", "mm · wind"),
       hours = list,
       days = days,
       windEvery = every,
       hasChance = hasP,
-      hourLabels = hrs.indices.filter { it % 6 == 0 }.map { it to HomeBoard.hourOnly(hrs[it].timeUtc, off) },
+      hourLabels =
+        hrs.indices
+          .filter { it % 6 == 0 }
+          .map {
+            val label =
+              if (Lang.en) "${String.format(Locale.ROOT, "%02d", Math.floorMod(hrs[it].timeUtc + off, 86_400L) / 3600)}h"
+              else HomeBoard.hourOnly(hrs[it].timeUtc, off)
+            it to label
+          },
       sky = sky,
       bolts = bolts,
     )
@@ -408,7 +443,7 @@ object DetailsBoard {
     return list.map { (day, h) ->
       val light = HomeBoard.daylightHours(p, day)
       val k = if (light != null && light > 0) (h / light).coerceIn(0.0, 1.0) else h / 9
-      SunDay(if (day == today) "Auj." else HomeBoard.dayName(day), day == today, HomeBoard.sunHoursText(h, tight), if (k >= 0.45) 2 else if (k >= 0.2) 1 else 0)
+      SunDay(if (day == today) Lang.pick("Auj.", "Today") else HomeBoard.dayName(day), day == today, HomeBoard.sunHoursText(h, tight), if (k >= 0.45) 2 else if (k >= 0.2) 1 else 0)
     }
   }
 
@@ -437,6 +472,16 @@ object DetailsBoard {
       RowSpec("hail_pct", "Grêle", "t2", false),
     )
 
+  private val ROWS_EN =
+    listOf(
+      RowSpec("rain_1mm_pct", "Rain ≥${NBSP}1${NBSP}mm", "rain", true),
+      RowSpec("gust_30kt_pct", "Gusts ≥${NBSP}56", "orange", true),
+      RowSpec("gust_50kt_pct", "Gusts ≥${NBSP}93", "red", false),
+      RowSpec("storm_pct", "Storm", "yellow", true),
+      RowSpec("snow_1mm_pct", "Snow ≥${NBSP}1${NBSP}mm", "t2", false),
+      RowSpec("hail_pct", "Hail", "t2", false),
+    )
+
   /**
    * The chances per window of the ensembles (PE-AROME), as many windows as the width holds (4 to 16, 34 px each): rain of
    * 1 mm or more, gusts of 56 km/h (30 kt) or more and thunderstorms always; gusts of 93 km/h (50 kt), snow and hail when a
@@ -449,10 +494,12 @@ object DetailsBoard {
     val lab = if (wide) 104f else 84f
     val win = all.take(floor((w - lab) / 34).toInt().coerceIn(4, 16))
     val rows =
-      ROWS.filter { r -> win.any { it.pct[r.key] != null } && (r.always || win.any { (it.pct[r.key] ?: 0.0) > 0 }) }
+      Lang.pick(ROWS, ROWS_EN).filter { r -> win.any { it.pct[r.key] != null } && (r.always || win.any { (it.pct[r.key] ?: 0.0) > 0 }) }
         .map { r -> ChanceRow(r.label, r.tone, win.map { it.pct[r.key] }) }
-    val source = if (pr.members != null) "${pr.members} scénarios PE-AROME · fin du créneau" else "PE-AROME · fin du créneau"
-    return Chances("Chances par ${pr.windowHours ?: 3}${NBSP}h", source, lab, win.map { HomeBoard.hourOnly(it.toUtc, p.utcOffsetS) }, rows)
+    val source =
+      if (pr.members != null) Lang.pick("${pr.members} scénarios PE-AROME · fin du créneau", "${pr.members} PE-AROME scenarios · end of window")
+      else Lang.pick("PE-AROME · fin du créneau", "PE-AROME · end of window")
+    return Chances(Lang.pick("Chances par ${pr.windowHours ?: 3}${NBSP}h", "Chances per ${pr.windowHours ?: 3}${NBSP}h"), source, lab, win.map { HomeBoard.hourOnly(it.toUtc, p.utcOffsetS) }, rows)
   }
 
   /** The alpha of a cell of the chances: 0.08 at 0 %, 0.9 at 100 %. */
@@ -472,13 +519,28 @@ object DetailsBoard {
     val names = PROVIDERS.filter { text.contains(it) }
     val models =
       listOfNotNull(
-        "radar prolongé par Vigie".takeIf { p.rainSoon?.halfHour == true },
+        Lang.pick("radar prolongé par Vigie", "radar extended by Vigie").takeIf { p.rainSoon?.halfHour == true },
         "PIAF".takeIf { p.rainSoon?.attribution?.contains("PIAF") == true },
         "AROME-PI".takeIf { p.shortTerm?.steps.orEmpty().isNotEmpty() },
         "PE-AROME".takeIf { p.probabilities?.windows.orEmpty().isNotEmpty() },
       )
     val extra = if (models.isEmpty()) "" else " (${models.joinToString(", ")})"
     if (names.isEmpty()) return extra.trim().ifEmpty { null }
-    return "Données$NBSP: ${names.joinToString(", ")}$extra · relayées par Vigie"
+    return Lang.pick(
+      "Données$NBSP: ${names.joinToString(", ")}$extra · relayées par Vigie",
+      "Data: ${names.joinToString(", ")}$extra · relayed by Vigie",
+    )
   }
+
+  /** Pure view words for [DetailsBoardView] (tested on the JVM). */
+  fun rainMarks(): List<Pair<Float, String>> = listOf(14f to Lang.pick("forte", "heavy"), 38f to Lang.pick("modérée", "moderate"))
+  fun gustsUnitLabel(): String = Lang.pick("rafales km/h", "gusts km/h")
+  fun gustsBellLabel(on: Boolean): String = if (on) Lang.pick("Rafales : alerte réglée", "Gusts: alert set") else Lang.pick("Me prévenir des rafales", "Alert me for gusts")
+  fun hailPrefix(hasValue: Boolean): String = if (hasValue) Lang.pick("grêle$NBSP: ", "hail: ") else Lang.pick("grêle", "hail")
+  fun hailBellLabel(on: Boolean): String = if (on) Lang.pick("Grêle : alerte réglée", "Hail: alert set") else Lang.pick("Me prévenir de la grêle", "Alert me for hail")
+  fun visibilitySuffix(v: String): String = Lang.pick("· visibilité$NBSP: $v", "· visibility: $v")
+  fun skyLegend(): String = Lang.pick("nuages hauts · moyens · bas", "clouds high · mid · low")
+  fun boltsLegend(): String = Lang.pick("⚡ éclairs AROME", "⚡ AROME lightning")
+  fun sunDaysTitle(): String = Lang.pick("Soleil · heures par jour", "Sun · hours per day")
+  fun chanceLabel(): String = Lang.pick("chance", "chance")
 }

@@ -20,9 +20,9 @@ data class Place(val name: String, val lat: Double, val lon: Double, val region:
   val sentName: String
     get() = name.ifBlank { if (here) HERE else name }
 
-  /** The name after « près de »: the town of the place « Ici », or « vous » while it has none. */
+  /** The name after « près de » (« near »): the town of the place « Ici », or « vous » (« you ») while it has none. */
   val nearName: String
-    get() = if (here && name.isBlank()) "vous" else name
+    get() = if (here && name.isBlank()) Lang.pick("vous", "you") else name
 
   companion object {
     const val HERE = "Ici"

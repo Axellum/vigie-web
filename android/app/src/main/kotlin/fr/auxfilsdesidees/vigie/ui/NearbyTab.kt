@@ -90,14 +90,14 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
         val opened = items.firstOrNull { it.id == selected }
         val chipBeaches = keptHere + listOfNotNull(opened?.takeIf { it !in keptHere })
         NearbyChips(
-          listOf(NearbyChip("Autour")) + chipBeaches.map { NearbyChip(NearbyBoard.shortName(it.name), kept = it.id in kept) },
+          listOf(NearbyChip(NearbyBoard.aroundChip())) + chipBeaches.map { NearbyChip(NearbyBoard.shortName(it.name), kept = it.id in kept) },
           if (opened == null) 0 else chipBeaches.indexOf(opened) + 1,
         ) { i -> selected = if (i == 0) null else chipBeaches[i - 1].id }
         if (opened == null) {
           val ask = NearbyReader.placeSea(base, place.lat, place.lon)
           LaunchedEffect(ask.first, again) { nearby.ask(ask, age(15 * MIN), VigieParser::point) }
           val around = point(ask.first)
-          val note = around?.let { "lue ${Words.near(place.nearName)} à ${NearbyBoard.hm(it.serverUtc, it.utcOffsetS)}" } ?: ""
+          val note = around?.let { NearbyBoard.readNote(place.nearName, it.serverUtc, it.utcOffsetS) } ?: ""
           AroundBoardView(
             readNote = note,
             around = around,
@@ -128,7 +128,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
           }
           BeachBoardView(
             beach = b,
-            where = "${NearbyBoard.km(b.distanceKm)} ${NearbyBoard.at(place.lat, place.lon, b.lat, b.lon)} · ${if (b.sea) "mer" else "lac ou rivière"}",
+            where = NearbyBoard.beachWhere(b.distanceKm, NearbyBoard.at(place.lat, place.lon, b.lat, b.lon), b.sea),
             kept = b.id in kept,
             onStar = { nearby.toggle(b.id) },
             point = point(ask.first),
@@ -184,7 +184,7 @@ private fun SkiPage(
         val rest = areas.size - chipAreas.size
         val shown = opened ?: chipAreas.first()
         NearbyChips(
-          chipAreas.map { NearbyChip(NearbyBoard.shortName(it.name), kept = it.id in kept) } + if (rest > 0) listOf(NearbyChip("+ $rest autour", more = true)) else emptyList(),
+          chipAreas.map { NearbyChip(NearbyBoard.shortName(it.name), kept = it.id in kept) } + if (rest > 0) listOf(NearbyChip(NearbyBoard.moreAround(rest), more = true)) else emptyList(),
           if (listOpen) chipAreas.size else chipAreas.indexOf(shown),
         ) { i ->
           if (i >= chipAreas.size) listOpen = !listOpen

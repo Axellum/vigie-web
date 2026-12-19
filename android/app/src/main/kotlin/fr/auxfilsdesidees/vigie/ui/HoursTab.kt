@@ -54,6 +54,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SpotHours
@@ -614,7 +615,7 @@ private fun Readout(h: FriseHour, spot: SpotHours?, seaRows: Boolean, warnings: 
           Spacer(Modifier.width(6.dp))
           Text(Words.kmh(wx?.windKmh), color = VigieColors.Text, fontSize = 20.sp)
         }
-        val parts = listOfNotNull(wx?.gustKmh?.let { "raf. ${it.roundToInt()}" }, Words.windFrom(wx?.windDeg).ifEmpty { null })
+        val parts = listOfNotNull(wx?.gustKmh?.let { "${Lang.pick("raf.", "gusts")} ${it.roundToInt()}" }, Words.windFrom(wx?.windDeg).ifEmpty { null })
         if (parts.isNotEmpty()) Small(parts.joinToString(" · "), VigieColors.Text2)
       }
       if (seaRows) {

@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.data
 
+import fr.auxfilsdesidees.vigie.Lang
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlinx.coroutines.CancellationException
@@ -161,9 +162,9 @@ object SeaMap {
       MapActivity.ShoreFishing -> {
         val tide = now["tide"].objOrNull() ?: return null
         when (tide["stage"].str()) {
-          "low" -> "tiers bas"
-          "mid" -> "mi-marée"
-          "high" -> "tiers haut"
+          "low" -> Lang.pick("tiers bas", "low third")
+          "mid" -> Lang.pick("mi-marée", "mid-tide")
+          "high" -> Lang.pick("tiers haut", "high third")
           else -> tide["height_m"].dbl()?.let { h -> "${if (h >= 0) "+" else ""}${number(h, 1)}${NBSP}m" }
         }
       }
@@ -263,7 +264,8 @@ object SeaMap {
    */
   internal fun number(value: Double, digits: Int): String {
     val text = BigDecimal(value.toString()).setScale(digits, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-    return (if (text == "-0") "0" else text).replace('.', ',')
+    val clean = if (text == "-0") "0" else text
+    return if (Lang.en) clean else clean.replace('.', ',')
   }
 
   /**
@@ -287,7 +289,7 @@ object SeaMap {
         when {
           layer["id"].str() == "background" -> layer.withPaint("background-color", LAND)
           layer["id"].str() == "water" -> layer.withPaint("fill-color", WATER)
-          layer["type"].str() == "symbol" -> layer.inFrench()
+          layer["type"].str() == "symbol" -> if (Lang.en) layer else layer.inFrench()
           else -> layer
         }
       }
@@ -320,8 +322,9 @@ object SeaMap {
   private val TOWN_WORDS = setOf("city", "town", "village", "hamlet", "suburb")
   private const val IGN_TOWNS = "toponyme_localite_ponc"
 
-  /** The names a town's label is read from: French first (OpenMapTiles), the IGN's `texte`, then the others. */
-  val TOWN_NAMES = listOf("name:fr", "texte", "name", "name_en")
+  /** The names a town's label is read from: French first in French (OpenMapTiles), English first in English, the IGN's `texte`, then the others. */
+  val TOWN_NAMES: List<String>
+    get() = if (Lang.en) listOf("name_en", "name", "texte", "name:fr") else listOf("name:fr", "texte", "name", "name_en")
 
   /**
    * [style] with its sources of [local] read from the phone: a source named there takes that address (an MBTiles file the
