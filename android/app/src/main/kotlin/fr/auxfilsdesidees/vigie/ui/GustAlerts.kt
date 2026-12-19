@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.GustAlert
@@ -40,6 +41,31 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 private val GUST_TINT get() = VigieColors.Orange
 private val HAIL_TINT get() = VigieColors.Text
 
+internal object GustSheetWords {
+  fun qWhat(): String = Lang.pick("Me prévenir de quoi ?", "What should I alert you about?")
+
+  fun gustsLabel(): String = Lang.pick("Rafales de plus de…", "Gusts above…")
+
+  fun gustsNote(): String = Lang.pick("dans les 6 prochaines heures", "in the next 6 hours")
+
+  fun hailLabel(): String = Lang.pick("Grêle possible", "Possible hail")
+
+  fun hailNote(): String =
+    Lang.pick("quand le modèle prévoit de la grêle, même petite", "when the model forecasts hail, even small")
+
+  fun hereNote(): String =
+    Lang.pick(
+      "« Ici » suit le téléphone : Vigie ne le suit pas pour les rafales ni la grêle. Enregistrez le lieu pour être prévenu.",
+      "\"Here\" follows the phone: Vigie does not track it for gusts or hail. Save the place to be alerted.",
+    )
+
+  fun save(): SaveWords =
+    SaveWords(
+      Lang.pick("Enregistrer ce lieu", "Save this place"),
+      Lang.pick("des rafales et de la grêle", "gust and hail alerts"),
+    )
+}
+
 /**
  * The questions of the sheet G for the place [place]: the two boxes, the thresholds, the summary, the button and, when an
  * alert is already set, « Supprimer l'alerte ». [gustsFirst] and [hailFirst]: the boxes ticked for a new alert (from the chip
@@ -56,25 +82,21 @@ internal fun GustHailQuestions(viewModel: HomeViewModel, place: FollowedPlace, g
   val gate = rememberNotifyGate { denied = true }
   val label = place.place.label
 
-  Question("Me prévenir de quoi ?")
+  Question(GustSheetWords.qWhat())
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    TickBox("Rafales de plus de…", "dans les 6 prochaines heures", gusts, enabled = true) { gusts = it }
+    TickBox(GustSheetWords.gustsLabel(), GustSheetWords.gustsNote(), gusts, enabled = true) { gusts = it }
     if (gusts) {
       FlowRow(Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         GustAlert.THRESHOLDS.forEach { k -> Chip(GustWords.chip(k, k == kmh), chosen = k == kmh) { kmh = k } }
       }
     }
-    TickBox("Grêle possible", "quand le modèle prévoit de la grêle, même petite", hail, enabled = true) { hail = it }
+    TickBox(GustSheetWords.hailLabel(), GustSheetWords.hailNote(), hail, enabled = true) { hail = it }
   }
   GustWords.summary(kmh.takeIf { gusts }, hail, label)?.let { SummaryBox(it) }
   if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
   val on = (place.gusts?.on ?: true) && (place.hail?.on ?: true)
   AmberButton(
-    when {
-      !set -> "Me prévenir"
-      on -> "Garder ce réglage"
-      else -> "Rallumer l'alerte"
-    },
+    AlertSheetWords.alertAction(exists = set, on = on),
     enabled = gusts || hail,
   ) {
     gate {
@@ -114,7 +136,7 @@ internal fun GustHailSheet(viewModel: HomeViewModel, ask: GustAsk, onClose: () -
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       when {
-        place == null -> Text("Ce lieu n'est plus suivi.", color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
+        place == null -> Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
         place.place.here -> {
           Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
           SheetHint(GustWords.OFFICIAL)
@@ -172,8 +194,9 @@ internal fun HailAlertLine(f: FollowedPlace, rule: RuleSeen?, now: Long, offset:
   )
 }
 
-internal const val HERE_GUST_NOTE =
-  "« Ici » suit le téléphone : Vigie ne le suit pas pour les rafales ni la grêle. Enregistrez le lieu pour être prévenu."
+internal val HERE_GUST_NOTE: String
+  get() = GustSheetWords.hereNote()
 
 /** The words of « Enregistrer ce lieu » for the gusts and the hail. */
-internal val GUST_SAVE = SaveWords("Enregistrer ce lieu", "des rafales et de la grêle")
+internal val GUST_SAVE: SaveWords
+  get() = GustSheetWords.save()

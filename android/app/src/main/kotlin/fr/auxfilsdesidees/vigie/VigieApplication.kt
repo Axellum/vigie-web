@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie
 import android.app.Application
 import android.content.res.Configuration
 import fr.auxfilsdesidees.vigie.data.Http
+import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 
 /**
  * The app's process, the screen's or the widgets' refresh: its HTTP client gets its disk cache at once (a folder, no
@@ -14,11 +15,13 @@ class VigieApplication : Application() {
     super.onCreate()
     Http.init(this)
     Lang.sync(this)
+    VigieNotifications.syncForLanguageChange(this)
   }
 
   /** The phone's language changed: the words written in code follow it (a widget at its next drawing). */
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     Lang.sync(this)
+    VigieNotifications.syncForLanguageChange(this)
   }
 }
