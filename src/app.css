@@ -210,6 +210,9 @@
 }
 html {
 	-webkit-text-size-adjust: 100%;
+	/* Clear of the sticky header and dock of the layout, which give their heights. */
+	scroll-padding-top: var(--site-top, 0px);
+	scroll-padding-bottom: var(--site-dock, 0px);
 }
 body {
 	margin: 0;

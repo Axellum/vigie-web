@@ -12,7 +12,8 @@
 	const inMenu = $derived(current === null && menu.some((m) => menuCurrent(path, m.href)));
 
 	let more = $state<HTMLDetailsElement | null>(null);
-	// The menu closes once a page of it is chosen, and on a click outside it.
+	// The menu closes once a page of it is chosen (its own page too), on a click outside it, on Escape and when the
+	// focus leaves it.
 	$effect(() => {
 		void path;
 		if (more) more.open = false;
@@ -20,9 +21,21 @@
 	function outside(event: PointerEvent) {
 		if (more?.open && !more.contains(event.target as Node)) more.open = false;
 	}
+	function escape(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || !more?.open) return;
+		more.open = false;
+		more.querySelector('summary')?.focus();
+	}
+	function left(event: FocusEvent) {
+		if (more?.open && !more.contains(event.relatedTarget as Node | null)) more.open = false;
+	}
+	function chosen(event: MouseEvent) {
+		const target = event.target as Element;
+		if (more?.open && more.contains(target) && target.closest('a')) more.open = false;
+	}
 </script>
 
-<svelte:document onpointerdown={outside} />
+<svelte:document onpointerdown={outside} onkeydown={escape} onclick={chosen} />
 
 <nav class="dock" aria-label="Vigie" data-testid="site-dock">
 	{#each VIEWS as view (view.id)}
@@ -34,10 +47,12 @@
 			data-view={view.id}
 		>
 			{@render icon(view.id)}
-			<span class="long">{tr(view.key)}</span><span class="short" aria-hidden="true">{tr(view.short)}</span>
+			<span class="long" aria-hidden="true">{tr(view.label)}</span><span class="short" aria-hidden="true"
+				>{tr(view.short)}</span
+			>
 		</a>
 	{/each}
-	<details class="more" bind:this={more}>
+	<details class="more" bind:this={more} onfocusout={left}>
 		<summary class="view" aria-current={inMenu ? 'page' : undefined}>
 			<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
 				<path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />

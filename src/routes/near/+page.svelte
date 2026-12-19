@@ -425,7 +425,8 @@
 		}
 		.side {
 			position: sticky;
-			top: 12px;
+			/* Under the sticky header of the site. */
+			top: calc(var(--site-top, 0px) + 12px);
 		}
 	}
 	.main,

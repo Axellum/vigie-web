@@ -23,6 +23,8 @@ export interface AccountPlace {
 }
 
 export const FOLLOWED_KEY = 'vigie-places';
+/** Said on the window once the list changes in this tab; other tabs hear the storage event of FOLLOWED_KEY. */
+export const FOLLOWED_EVENT = 'vigie-followed';
 export const MAX_FOLLOWED = 10;
 const MAX_NAME = 80;
 
@@ -86,6 +88,7 @@ export function writeFollowed(list: FollowedPlace[]): boolean {
 	try {
 		if (list.length) localStorage.setItem(FOLLOWED_KEY, JSON.stringify(list));
 		else localStorage.removeItem(FOLLOWED_KEY);
+		if (typeof window !== 'undefined') window.dispatchEvent(new Event(FOLLOWED_EVENT));
 		return true;
 	} catch {
 		return false;

@@ -71,6 +71,7 @@ test('the app-first home map fills the viewport without top chrome or fixed rail
 	const dockBox = (await page.getByTestId('site-dock').boundingBox())!;
 	expect(mapBox.y).toBeLessThanOrEqual(1);
 	expect(mapBox.y + mapBox.height).toBeGreaterThanOrEqual(dockBox.y - 20);
+	expect(mapBox.y + mapBox.height).toBeLessThanOrEqual(dockBox.y + 1);
 	expect(dockBox.y + dockBox.height).toBeLessThanOrEqual(viewport.height);
 	expect(mapBox.width).toBeGreaterThanOrEqual(viewport.width - 1);
 
@@ -400,6 +401,7 @@ async function verifyLot1Acceptance(
 			const mapBox = (await page.locator('.mapwrap').boundingBox())!;
 			const dockBox = (await page.getByTestId('site-dock').boundingBox())!;
 			expect(mapBox.y + mapBox.height).toBeGreaterThanOrEqual(dockBox.y - 20);
+			expect(mapBox.y + mapBox.height).toBeLessThanOrEqual(dockBox.y + 1);
 			expect(dockBox.y + dockBox.height).toBeLessThanOrEqual(size.height);
 			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
 

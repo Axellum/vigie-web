@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { readFollowed, sameSpot, type FollowedPlace } from '#lib/followed.js';
+	import { FOLLOWED_EVENT, FOLLOWED_KEY, readFollowed, sameSpot, type FollowedPlace } from '#lib/followed.js';
 	import {
 		cellKey,
 		FAVORITES_NOW_KEY,
@@ -49,7 +49,10 @@
 			// No store: every chip asks.
 		}
 		now = kept;
-		const missing = list.slice(0, FAVORITES_NOW_MAX).filter((p) => !kept[cellKey(p)]);
+		// One question per cell: two places of the same town share the answer.
+		const missing = [...new Map(list.slice(0, FAVORITES_NOW_MAX).map((p) => [cellKey(p), p])).entries()]
+			.filter(([key]) => !kept[key])
+			.map(([, p]) => p);
 		await Promise.all(
 			missing.map(async (p) => {
 				try {
@@ -66,10 +69,19 @@
 		if (missing.length) save();
 	}
 
-	onMount(() => {
+	// The list is read after the page starts, and again when a page of this tab or another tab changes it.
+	function load() {
 		const list = readFollowed();
 		places = list;
 		if (list.length) void readNow(list);
+	}
+	function stored(event: StorageEvent) {
+		if (event.key === FOLLOWED_KEY || event.key === null) load();
+	}
+	onMount(() => {
+		load();
+		window.addEventListener(FOLLOWED_EVENT, load);
+		return () => window.removeEventListener(FOLLOWED_EVENT, load);
 	});
 
 	// "Here": the browser's position, rounded as the place's page rounds it, on the page that reads a place, else the place's
@@ -91,6 +103,8 @@
 		);
 	}
 </script>
+
+<svelte:window onstorage={stored} />
 
 <div class="ribbon">
 	<button type="button" class="chip here" onclick={here} aria-busy={locating} data-testid="ribbon-here">

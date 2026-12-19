@@ -52,7 +52,7 @@ describe('the views of the dock', () => {
 	});
 
 	it('names every view and menu link in both languages', () => {
-		for (const key of [...VIEWS.flatMap((v) => [v.key, v.short]), ...MENU.map((m) => m.key)]) {
+		for (const key of [...VIEWS.flatMap((v) => [v.key, v.label, v.short]), ...MENU.map((m) => m.key)]) {
 			expect(fr[key], key).toBeTruthy();
 			expect(en[key], key).toBeTruthy();
 		}

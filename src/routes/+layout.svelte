@@ -27,12 +27,22 @@
 	// The views of the site are in the dock at the bottom of every page, the map's too (src/lib/siteNav.ts); the
 	// places this browser follows are in the ribbon at the top, out of the map, which has its own search and places.
 	const withDock = $derived(!isBare);
+
+	// The heights of the sticky header and dock, for what must stay clear of them: a field reached with the keyboard, the
+	// sticky panel of the place's page.
+	let topHeight = $state(0);
+	let dockHeight = $state(0);
+	$effect(() => {
+		const root = document.documentElement.style;
+		root.setProperty('--site-top', `${isHome || isBare ? 0 : topHeight}px`);
+		root.setProperty('--site-dock', `${withDock ? dockHeight : 0}px`);
+	});
 </script>
 
 {#if !isBare}<a class="skip" href="#main">{tr('nav.skip')}</a>{/if}
 <div class="shell" class:map-shell={isMap} class:home-shell={isHome} class:bare={isBare}>
 	{#if !isHome && !isBare}
-		<header class="top">
+		<header class="top" bind:offsetHeight={topHeight}>
 			<a class="brand" href="/" aria-label="Vigie">
 				<img src="/favicon.svg" alt="" width="30" height="30" />
 				<b>Vigie</b>
@@ -79,7 +89,9 @@
 		</footer>
 	{/if}
 	{#if withDock}
-		<div class="dock-band"><SiteDock lang={data.lang} accounts={Boolean(data.accounts)} /></div>
+		<div class="dock-band" bind:offsetHeight={dockHeight}>
+			<SiteDock lang={data.lang} accounts={Boolean(data.accounts)} />
+		</div>
 	{/if}
 </div>
 
@@ -233,10 +245,18 @@
 	.dock-band > :global(*) {
 		pointer-events: auto;
 	}
-	.map-shell .dock-band {
+	.home-shell .dock-band {
 		position: relative;
 		background: var(--bg);
 		border-top: 1px solid var(--line);
+	}
+	/* The sea's map fills the screen from 900 px only; below, its page scrolls and the dock floats. */
+	@media (min-width: 900px) {
+		.map-shell .dock-band {
+			position: relative;
+			background: var(--bg);
+			border-top: 1px solid var(--line);
+		}
 	}
 	.shell.home-shell {
 		grid-template-rows: minmax(0, 1fr) auto;

@@ -222,7 +222,7 @@ test('every view of the dock is in sight, on a phone too, down to 320 px', async
 	for (const size of [page.viewportSize()!, { width: 320, height: 640 }]) {
 		await page.setViewportSize(size);
 		for (const lang of ['fr', 'en']) {
-			for (const path of ['/sources', '/?']) {
+			for (const path of ['/sources', '/?', '/sea']) {
 				await page.goto(`${path}${path.includes('?') ? '' : '?'}lang=${lang}`);
 				const dock = page.getByRole('navigation', { name: 'Vigie' });
 				const items = dock.locator(':scope > a, :scope > details > summary');
@@ -252,8 +252,15 @@ test('every view of the dock is in sight, on a phone too, down to 320 px', async
 	// The dock holds the views; the other pages are in its menu, and the pages of the map's families stay in the footer.
 	const dock = page.getByRole('navigation', { name: 'Vigie' });
 	await expect(dock.getByRole('link')).toHaveText([/Map/, /Sea/, /The place/]);
-	await expect(dock.getByRole('link', { name: 'Map', exact: true })).toHaveAttribute('href', '/');
+	// The map's view keeps its whole name for screen readers when it shows a short one.
+	await expect(dock.getByRole('link', { name: 'World map', exact: true })).toHaveAttribute('href', '/');
 	await expect(dock.getByRole('link', { name: 'The place', exact: true })).toHaveAttribute('href', '/near');
+	// The menu closes on Escape, the focus back on its button.
+	await dock.getByText('Menu').click();
+	await expect(dock.getByRole('link', { name: 'Countries', exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(dock.getByRole('link', { name: 'Countries', exact: true })).toBeHidden();
+	await expect(dock.locator('summary')).toBeFocused();
 	await dock.getByText('Menu').click();
 	for (const name of ['Countries', 'Sky', 'Travel', 'TV screens', 'Sources', 'About'])
 		await expect(dock.getByRole('link', { name, exact: true })).toBeVisible();
@@ -306,6 +313,13 @@ test('without a followed place, the ribbon says how to have one', async ({ page 
 		'href',
 		'/near'
 	);
+
+	// Following a place puts it in the ribbon at once, without a new load; unfollowing takes it away.
+	await page.goto('/near#45.924,6.869,300');
+	await page.getByRole('button', { name: 'Suivre ce lieu' }).click();
+	await expect(ribbon.getByRole('link', { name: /6\.87|Chamonix|45\.92/ })).toHaveCount(1);
+	await page.getByRole('button', { name: 'Ne plus suivre' }).click();
+	await expect(ribbon.getByRole('link', { name: 'Suivez un lieu : il viendra ici' })).toBeVisible();
 });
 
 test('a warning page shows the official text unchanged', async ({ page }) => {

@@ -10,15 +10,17 @@ export interface View {
 	href: string;
 	/** The name of the view, said in full to screen readers. */
 	key: Key;
+	/** The name shown on a computer. */
+	label: Key;
 	/** The name shown on a phone, where five views share 390 px. */
 	short: Key;
 }
 
 /** The views of the dock, in its order. */
 export const VIEWS: readonly View[] = [
-	{ id: 'map', href: '/', key: 'nav.mapShort', short: 'nav.mapShort' },
-	{ id: 'sea', href: '/sea', key: 'nav.sea', short: 'nav.sea' },
-	{ id: 'place', href: '/near', key: 'nav.place', short: 'nav.placeShort' }
+	{ id: 'map', href: '/', key: 'nav.map', label: 'nav.mapShort', short: 'nav.mapShort' },
+	{ id: 'sea', href: '/sea', key: 'nav.sea', label: 'nav.sea', short: 'nav.sea' },
+	{ id: 'place', href: '/near', key: 'nav.place', label: 'nav.place', short: 'nav.placeShort' }
 ];
 
 /** Whether `path` is `base` or one of its pages. */
