@@ -99,8 +99,10 @@ test('the card has a button, a slider over the last 35 minutes, a legend, and sa
 	await slider.fill(String(kept.length));
 	await expect(card(page)).toContainText(`Prévision PIAF (+5 min) · ${paris(nowcastFrames[0].epoch)}`);
 	await expect(card(page)).toContainText('Prévision immédiate PIAF (Météo-France), pas une mesure radar.');
+	// Said where it is seen, on a phone too: the card's other notes give way there, not this one.
+	await expect(card(page).getByText('Au large, hors de portée des radars')).toBeVisible();
 	await expect(card(page)).toContainText(
-		'Au large, hors de portée des radars, la pluie prévue vient du modèle seul.'
+		'aucune mesure ne corrige la pluie prévue : elle peut être surestimée.'
 	);
 	await slider.fill(String(kept.length - 1));
 	await expect(card(page)).toContainText(`Radar de pluie · ${paris(newest)}`);
