@@ -1,0 +1,18 @@
+[Unit]
+Description=Archivage quotidien meteo Vigie vers Google Drive 5 To (MFWAM + Lot 11 + Radar)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/bin/archiver-meteo-gdrive daily
+Nice=10
+IOSchedulingClass=idle
+ProtectSystem=strict
+ReadOnlyPaths=/var/lib/docker/volumes/oracle_meteo_api_data/_data/radar /etc/surveillance
+ReadWritePaths=/var/tmp /root/.config/rclone
+PrivateTmp=yes
+NoNewPrivileges=yes
+TimeoutStartSec=900

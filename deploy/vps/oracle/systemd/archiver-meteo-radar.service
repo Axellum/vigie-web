@@ -1,0 +1,18 @@
+[Unit]
+Description=Archivage episodes radar Orange/Rouge Vigie vers Google Drive 5 To
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/bin/archiver-meteo-gdrive radar
+Nice=10
+IOSchedulingClass=idle
+ProtectSystem=strict
+ReadOnlyPaths=/var/lib/docker/volumes/oracle_meteo_api_data/_data/radar
+ReadWritePaths=/var/tmp /root/.config/rclone
+PrivateTmp=yes
+NoNewPrivileges=yes
+TimeoutStartSec=600

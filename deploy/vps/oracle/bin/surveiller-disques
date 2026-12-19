@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Place des disques d'Oracle (22/11/2026) : prévient Gatus (sonde « Oracle / Disques ») toutes les 15 min.
+# Échec dès qu'un disque dépasse SEUIL % : le disque de démarrage (/) ou le volume Open-Meteo monde (/mnt/om-monde,
+# 78 Go sur 98 à la mise en service ; la synchro en continu y écrit). Un volume démonté compte aussi comme échec.
+# Journalise aussi 1 fois par jour l'occupation de /mnt/om-monde dans /var/log/om-monde-usage.log.
+set -u
+SEUIL=${SEUIL:-90}
+SEUIL_MONDE=${SEUIL_MONDE:-95} # 23/11/2026 : la synchro dépasse 90 % quelques minutes à chaque remplacement de fichier
+erreurs=""
+for point in / /mnt/om-monde; do
+	if ! mountpoint -q "$point"; then
+		erreurs="${erreurs}${point}-non-monte,"
+		continue
+	fi
+	pct=$(df --output=pcent "$point" | tail -1 | tr -dc '0-9')
+	seuil=$SEUIL; [ "$point" = /mnt/om-monde ] && seuil=$SEUIL_MONDE
+	if [ "$pct" -ge "$seuil" ]; then
+		erreurs="${erreurs}${point}-${pct}pc,"
+	fi
+done
+
+# Suivi quotidien de l'occupation du volume /mnt/om-monde (1 ligne/jour dans /var/log/om-monde-usage.log)
+if mountpoint -q /mnt/om-monde; then
+	log_file="/var/log/om-monde-usage.log"
+	today="$(date +%Y-%m-%d)"
+	if [ ! -f "$log_file" ]; then
+		printf '# date time used_gb avail_gb pct\n' > "$log_file" || true
+	fi
+	if ! grep -q "^${today} " "$log_file" 2>/dev/null; then
+		read -r used_b avail_b pct_str < <(df -B1 --output=used,avail,pcent /mnt/om-monde | tail -1)
+		used_gb=$(awk -v b="$used_b" 'BEGIN { printf "%.1f", b / 1073741824 }')
+		avail_gb=$(awk -v b="$avail_b" 'BEGIN { printf "%.1f", b / 1073741824 }')
+		printf '%s %s %s %s %s\n' "$today" "$(date +%H:%M)" "$used_gb" "$avail_gb" "$pct_str" >> "$log_file" || true
+	fi
+fi
+
+if [ -z "$erreurs" ]; then succes=true; else succes=false; fi
+erreurs=$(printf '%s' "${erreurs%,}" | sed 's#/#_#g')
+curl -s -o /dev/null -m 10 -X POST -H "Authorization: Bearer ${ORACLE_GATUS_PUSH_TOKEN}" \
+	"http://127.0.0.1:3001/api/v1/endpoints/oracle_disques/external?success=${succes}&error=${erreurs}" || true
+echo "succes=${succes} ${erreurs}"
