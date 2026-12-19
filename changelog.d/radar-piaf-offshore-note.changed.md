@@ -1,0 +1,1 @@
+- Map: on the images of the rain nowcast, the radar card now says that out at sea, beyond the reach of the radars, the rain forecast comes from the model alone.

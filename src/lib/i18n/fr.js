@@ -1332,6 +1332,8 @@ export default {
 	'radar.phaseObserved': 'Observé',
 	'radar.phaseNowcast': 'Prévision PIAF +{min} min',
 	'radar.nowcastNote': 'Prévision immédiate PIAF (Météo-France), pas une mesure radar.',
+	'radar.nowcastOffshore':
+		'Au large, hors de portée des radars, aucune mesure ne corrige la pluie prévue : elle peut être surestimée.',
 	'rainField.leads': 'Échéance de pluie prévue',
 	'rainField.legend': 'Prévision {model} pour {time} (+{lead} h), cumul sur 1 heure.',
 	'rainField.badge': 'Pluie prévue {model} +{lead} h · {time}',
