@@ -35,6 +35,8 @@ test('with no place chosen the page asks for one and writes no address', async (
 test('the address follows the choices, and the screen it opens is set as it was asked', async ({ page }) => {
 	const errors = collectErrors(page);
 	await page.goto('/screens');
+	// A choice made before the page's script runs is not sent on its own (it waits for the form's button, as without a script).
+	await expect(page.locator('form[data-ready]')).toBeAttached();
 	await page.locator('#spot').selectOption(SPOT);
 	// A short address: only the place and the language, since everything else is the default.
 	const address = page.locator('#screen-address');

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import { PANEL_CHOICES } from '#lib/tv/address.js';
 	import { TV_PRESETS } from '#lib/tv/params.js';
@@ -11,6 +12,11 @@
 	const lang = $derived(data.lang);
 	const text = (key: SetupKey) => setupText(lang, key);
 	const params = $derived(data.setup.params);
+
+	// The page's script runs: from then on a choice sends the form at once. A choice made before waits for the form's button, as
+	// without a script. The end-to-end tests wait for `data-ready` before they choose.
+	let ready = $state(false);
+	onMount(() => (ready = true));
 
 	let copied = $state(false);
 	async function copy() {
@@ -39,6 +45,7 @@
 			class="card form"
 			data-sveltekit-keepfocus
 			data-sveltekit-noscroll
+			data-ready={ready || undefined}
 			onchange={(e) => e.currentTarget.requestSubmit()}
 		>
 			<h2>{text('formTitle')}</h2>
