@@ -2,7 +2,7 @@
 	// The floating dock of the bottom of the pages: the views of the site (src/lib/siteNav.ts) and a menu with its other pages.
 	import { page } from '$app/state';
 	import { translator, type Lang } from '#lib/i18n.js';
-	import { MENU, menuCurrent, viewOf, VIEWS, type ViewId } from '#lib/siteNav.js';
+	import { MENU, menuCurrent, READS_PLACE, viewOf, VIEWS, type View, type ViewId } from '#lib/siteNav.js';
 
 	let { lang, accounts }: { lang: Lang; accounts: boolean } = $props();
 	const tr = $derived(translator(lang));
@@ -10,6 +10,11 @@
 	const current = $derived(viewOf(path));
 	const menu = $derived(MENU.filter((m) => !m.accounts || accounts));
 	const inMenu = $derived(current === null && menu.some((m) => menuCurrent(path, m.href)));
+	// From a page that reads a place to another one, the view keeps the place of the address.
+	const hrefOf = (view: View) =>
+		READS_PLACE.includes(view.href) && READS_PLACE.includes(path)
+			? `${view.href}${page.url.hash}`
+			: view.href;
 
 	let more = $state<HTMLDetailsElement | null>(null);
 	// The menu closes once a page of it is chosen (its own page too), on a click outside it, on Escape and when the
@@ -40,7 +45,7 @@
 <nav class="dock" aria-label="Vigie" data-testid="site-dock">
 	{#each VIEWS as view (view.id)}
 		<a
-			href={view.href}
+			href={hrefOf(view)}
 			class="view"
 			aria-current={current === view.id ? 'page' : undefined}
 			aria-label={tr(view.key)}

@@ -46,12 +46,23 @@ describe('homeAlerts', () => {
 		).toEqual([]);
 		expect(
 			homeAlerts({
-				warnings: [warning(null)],
+				warnings: [warning('GREEN')],
 				avalanche: { status: 'confirmed_none', maxLevel: 4, regionName: null },
 				storms: undefined,
 				drought: { maxLevel: null }
 			})
 		).toEqual([]);
+	});
+
+	it('shows a warning without a level, uncoloured, and counts only the others that call for care', () => {
+		const out = homeAlerts({
+			warnings: [warning(null), warning('GREEN', 'w2'), warning(null, 'w3')],
+			avalanche: null,
+			storms: null,
+			drought: null
+		});
+		expect(out).toHaveLength(1);
+		expect(out[0]).toMatchObject({ kind: 'warning', tone: 'NONE', more: 1 });
 	});
 
 	it('orders by tone: a crisis of drought before a possible storm', () => {

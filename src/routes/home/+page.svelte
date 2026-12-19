@@ -5,14 +5,14 @@
 	// (`#lat,lon,km`, as on the place's page), else the first place this browser follows, else the visitor chooses one; only a
 	// position rounded to the weather grid leaves the browser. A value the API did not give is left out.
 	import { onMount, untrack } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Credits from '#lib/components/Credits.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import { avalancheLevelLabel, avalancheText, avalancheTone } from '#lib/avalanches.js';
 	import { droughtLevelLabel } from '#lib/drought.js';
-	import { readFollowed, sameSpot, type FollowedPlace } from '#lib/followed.js';
+	import { FOLLOWED_EVENT, FOLLOWED_KEY, readFollowed, sameSpot, type FollowedPlace } from '#lib/followed.js';
 	import { homeAlerts, homeDays, rainQuarters, rainShare } from '#lib/homeBoard.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { parsePlace, placeHash, type Place } from '#lib/near.js';
@@ -36,7 +36,6 @@
 	let { data } = $props();
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
-	const f = $derived(placeFormat(lang));
 
 	/** The radius of the warnings and hazards around the place when its address gives none: the map's "here". */
 	const RADIUS_KM = 50;
@@ -96,16 +95,32 @@
 		);
 	}
 
+	// The followed places change in this tab (a place followed on its page) or in another one: their names follow.
+	function readAgain(event?: Event) {
+		if (event instanceof StorageEvent && event.key !== FOLLOWED_KEY && event.key !== null) return;
+		followed = readFollowed();
+		if (place) placeName = followed.find((p) => sameSpot(p, place!))?.name ?? placeName;
+		else readHash();
+	}
+
 	onMount(() => {
 		followed = readFollowed();
 		readHash();
 		ready = true;
 		window.addEventListener('hashchange', readHash);
+		window.addEventListener(FOLLOWED_EVENT, readAgain);
+		window.addEventListener('storage', readAgain);
 		const clock = setInterval(() => (now = Math.floor(Date.now() / 1000)), 60_000);
 		return () => {
 			window.removeEventListener('hashchange', readHash);
+			window.removeEventListener(FOLLOWED_EVENT, readAgain);
+			window.removeEventListener('storage', readAgain);
 			clearInterval(clock);
 		};
+	});
+	// A link of the site to this page (the dock, the ribbon) changes the address without a `hashchange`: read it again.
+	afterNavigate(({ to, type }) => {
+		if (ready && type !== 'enter' && to?.url.pathname === '/home') readHash();
 	});
 
 	// The palette of the drawings follows the site's theme (the visitor's choice, else the system's).
@@ -148,6 +163,8 @@
 		untrack(() => (now = Math.floor(Date.now() / 1000)));
 	});
 
+	// The units of the place's state, as every card of a place.
+	const f = $derived(placeFormat(lang, s.units));
 	const w = $derived(s.w);
 	const c = $derived(w?.current ?? null);
 	const hour0 = $derived(w?.hourly?.find((h) => h.t <= now && now < h.t + 3600) ?? null);
@@ -161,18 +178,21 @@
 			drought: s.drought ?? s.pointDrought
 		})
 	);
-	const officialWord = $derived(
-		(
+	// Where the official warnings stand, said beside the other alerts unless a warning of the place is in the band: a storm
+	// or an avalanche danger never hides that the warnings could not be read.
+	const officialWord = $derived.by((): Key | null => {
+		if (s.official === 'warnings')
+			return alerts.some((a) => a.kind === 'warning') ? null : 'start.alert.none';
+		return (
 			{
 				none: 'start.alert.none',
-				unplaced: 'start.alert.none',
+				unplaced: 'start.alert.unplaced',
 				nosource: 'start.alert.nosource',
 				loading: 'start.alert.loading',
-				failed: 'start.alert.failed',
-				warnings: null
+				failed: 'start.alert.failed'
 			} as const
-		)[s.official]
-	);
+		)[s.official];
+	});
 
 	// --- the rain of the hour
 	const bars = $derived(rainBars(w, now));
@@ -207,7 +227,8 @@
 	const windTo = (deg: number | null | undefined) => (deg == null ? null : (deg + 180) % 360);
 </script>
 
-<Seo title={tr('start.title')} description={tr('start.description')} />
+<!-- The place is in the address, which a search engine never sends: the page has nothing of its own to index. -->
+<Seo title={tr('start.title')} description={tr('start.description')} noindex />
 
 <div class="page start" data-testid="start">
 	{#if !ready}
@@ -228,7 +249,12 @@
 	{:else}
 		<h1 class="sr">{title}</h1>
 		<div class="grid">
-			<section class="tile alerts" aria-label={tr('start.alerts')} data-testid="start-alerts">
+			<section
+				class="tile alerts"
+				class:quiet={alerts.length === 0}
+				aria-label={tr('start.alerts')}
+				data-testid="start-alerts"
+			>
 				<ul>
 					{#each alerts as a, i (i)}
 						<li style:--tone={toneVar(a.tone)}>
@@ -254,9 +280,10 @@
 								<span>{tr('start.alert.drought', { level: droughtLevelLabel(lang, a.level) })}</span>
 							{/if}
 						</li>
-					{:else}
-						{#if officialWord}<li class="calm"><span class="dot"></span>{tr(officialWord)}</li>{/if}
 					{/each}
+					{#if officialWord}<li class="calm" class:unknown={officialWord !== 'start.alert.none'}>
+							<span class="dot"></span>{tr(officialWord)}
+						</li>{/if}
 				</ul>
 				<a class="see" href="/near{hash}">{tr('start.seePlace')} ›</a>
 			</section>
@@ -264,7 +291,7 @@
 			<section class="tile now" aria-labelledby="start-now">
 				<header>
 					<h2 id="start-now">{tr('start.now')} · {title}</h2>
-					<time class="data">{f.hour(now)}</time>
+					<time class="data" datetime={new Date(now * 1000).toISOString()}>{f.hour(now)}</time>
 				</header>
 				{#if c}
 					<div class="hero">
@@ -274,7 +301,7 @@
 							<b>{skyLabel(lang, c.code)}</b>
 							<span>{tr('board.feels', { t: f.deg(c.feelsLikeC, 1) })}</span>
 							{#if c.rainMm != null && c.rainMm > 0}
-								<span class="data rainy">{tr('start.rainNow', { v: f.unit(c.rainMm, '').trim() })}</span>
+								<span class="data rainy">{tr('start.rainNow', { v: f.unit(c.rainMm, 'mm') })}</span>
 							{/if}
 						</div>
 					</div>
@@ -379,7 +406,7 @@
 						<ol class="quarters">
 							{#each quarters as q, i (q.from)}
 								<li>
-									<span>{tr('start.quarter', { m: (i + 1) * 15 })}</span>
+									<span>{tr('start.quarter', { from: i * 15, to: (i + 1) * 15 })}</span>
 									<b class="data">{f.unit(q.mm, 'mm', 2)}</b>
 								</li>
 							{/each}
@@ -387,6 +414,8 @@
 					{/if}
 				{:else if w}
 					<p class="muted">{tr('start.rainNone')}</p>
+				{:else if s.weather?.status === 'loading'}
+					<p class="muted">{tr('start.loading')}</p>
 				{/if}
 			</section>
 
@@ -425,6 +454,9 @@
 						</div>
 					{/if}
 				</dl>
+				{#if w && !avalanche && w.air?.pm25 == null && w.air?.pm10 == null && w.river?.todayM3s == null && c?.uv == null}
+					<p class="muted">{tr('start.massifNone')}</p>
+				{/if}
 			</section>
 
 			<section class="tile days" aria-labelledby="start-days">
@@ -442,7 +474,7 @@
 									><span style:width="{Math.round(rainShare(days, d.mm) * 100)}%"></span></span
 								>
 								<span class="facts data">
-									<span>{f.unit(d.mm ?? 0, 'mm', 1)}</span>
+									{#if d.mm != null}<span>{f.unit(d.mm, 'mm', 1)}</span>{/if}
 									{#if d.snowCm != null && d.snowCm > 0}<span class="snow">❄ {f.unit(d.snowCm, 'cm', 1)}</span
 										>{:else if d.rainProbabilityPct != null}<span class="muted">{d.rainProbabilityPct} %</span
 										>{/if}
@@ -471,6 +503,8 @@
 							</li>
 						{/each}
 					</ol>
+				{:else if s.weather?.status === 'loading'}
+					<p class="muted">{tr('start.loading')}</p>
 				{/if}
 			</section>
 
@@ -582,6 +616,9 @@
 		padding: 10px 14px;
 		border-color: color-mix(in srgb, var(--sev-orange) 45%, var(--line));
 	}
+	.alerts.quiet {
+		border-color: var(--line);
+	}
 	.alerts ul {
 		list-style: none;
 		margin: 0;
@@ -615,6 +652,11 @@
 	.calm {
 		--tone: var(--sev-green);
 		font-weight: 500 !important;
+	}
+	/* Not read, no source, not placed: nothing to say it is calm. */
+	.calm.unknown {
+		--tone: var(--sev-none);
+		color: var(--muted);
 	}
 	.lvl {
 		display: inline-grid;

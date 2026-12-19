@@ -10,17 +10,18 @@ const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinit
 
 /** One item of the band of alerts at the top: the official warnings first, then what the place's data says. */
 export type HomeAlert =
-	| { kind: 'warning'; tone: Level; warning: WarningSummary; more: number }
+	| { kind: 'warning'; tone: Level | 'NONE'; warning: WarningSummary; more: number }
 	| { kind: 'avalanche'; tone: Level; level: number; region: string | null }
 	| { kind: 'storm'; tone: Level; level: 'possible' | 'likely' | 'strong'; peak: number | null }
 	| { kind: 'drought'; tone: Level; level: DroughtLevel };
 
-const RANK: Record<Level, number> = { RED: 0, ORANGE: 1, YELLOW: 2, GREEN: 3 };
+const RANK: Record<Level | 'NONE', number> = { RED: 0, ORANGE: 1, YELLOW: 2, GREEN: 3, NONE: 4 };
 
 /**
  * The band of alerts: the strongest official warning of the place (with how many others), the avalanche danger from 2 of 5
  * (a level 1 is said in its own tile), the storms the model forecasts for the day (a forecast, never a warning) and the drought
- * restrictions. `warnings` come sorted by level, the strongest first, as the place's state gives them.
+ * restrictions. `warnings` come sorted by level, the strongest first, as the place's state gives them; a green one is no call
+ * for care and is left out, one without a level is shown without a colour.
  */
 export function homeAlerts(input: {
 	warnings: WarningSummary[];
@@ -31,13 +32,14 @@ export function homeAlerts(input: {
 }): HomeAlert[] {
 	const out: HomeAlert[] = [];
 	const others: HomeAlert[] = [];
-	const first = input.warnings.find((w) => w.level != null);
+	const shown = input.warnings.filter((w) => w.level !== 'GREEN');
+	const first = shown.find((w) => w.level != null) ?? shown[0];
 	if (first)
 		out.push({
 			kind: 'warning',
-			tone: first.level as Level,
+			tone: first.level ?? 'NONE',
 			warning: first,
-			more: input.warnings.length - 1
+			more: shown.length - 1
 		});
 	const a = input.avalanche;
 	if (a?.status === 'active' && num(a.maxLevel) && a.maxLevel >= 2)

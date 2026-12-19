@@ -16,15 +16,27 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 	if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto('/home?lang=fr#45.924,6.869,50');
 	const alerts = page.getByTestId('start-alerts');
-	// The avalanche danger of the massif, the storms the model forecasts and the drought restrictions, the strongest first.
+	// The avalanche danger of the massif, the storms the model forecasts and the drought restrictions, the strongest first;
+	// then where the official warnings stand, never hidden by the others (the recordings hold none for this point).
 	await expect(alerts.getByRole('listitem')).toHaveText(
-		[/Avalanches 3\/5 · Mont-Blanc/, /Orage probable.*2,59/, /VigiEau : Vigilance/],
+		[
+			/Avalanches 3\/5 · Mont-Blanc/,
+			/Orage probable.*2,59/,
+			/VigiEau : Vigilance/,
+			/Vigilances illisibles pour le moment/
+		],
 		{ timeout: 15_000 }
 	);
 	await expect(alerts.getByRole('link', { name: /Voir Le Lieu/ })).toHaveAttribute(
 		'href',
 		'/near#45.924,6.869,50'
 	);
+	// The views of the dock that read a place keep it.
+	await expect(page.getByTestId('site-dock').locator('[data-view="place"]')).toHaveAttribute(
+		'href',
+		'/near#45.924,6.869,50'
+	);
+	await expect(page.getByTestId('site-dock').locator('[data-view="map"]')).toHaveAttribute('href', '/');
 
 	const now = page.getByRole('region', { name: /^Maintenant/ });
 	await expect(now.getByText('4,4°')).toBeVisible();
@@ -35,7 +47,7 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 	// The rain of the hour: the 5-minute steps of PIAF, summed in four quarters.
 	const rain = page.getByRole('region', { name: 'Pluie dans l’heure' });
 	await expect(rain.getByRole('listitem')).toHaveCount(4);
-	await expect(rain.getByText('+15 min')).toBeVisible();
+	await expect(rain.getByText('0–15 min')).toBeVisible();
 
 	const massif = page.getByRole('region', { name: 'Air, eau et massif' });
 	await expect(massif.getByText('Avalanches : danger 3 · Marqué')).toBeVisible();
