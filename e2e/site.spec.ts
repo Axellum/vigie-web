@@ -222,11 +222,11 @@ test('every view of the dock is in sight, on a phone too, down to 320 px', async
 	for (const size of [page.viewportSize()!, { width: 320, height: 640 }]) {
 		await page.setViewportSize(size);
 		for (const lang of ['fr', 'en']) {
-			for (const path of ['/sources', '/?', '/sea']) {
+			for (const path of ['/sources', '/?', '/sea', '/mountain']) {
 				await page.goto(`${path}${path.includes('?') ? '' : '?'}lang=${lang}`);
 				const dock = page.getByRole('navigation', { name: 'Vigie' });
 				const items = dock.locator(':scope > a, :scope > details > summary');
-				await expect(items).toHaveCount(5);
+				await expect(items).toHaveCount(6);
 				for (const item of await items.all()) {
 					await expect(item).toBeVisible();
 					const box = (await item.boundingBox())!;
@@ -251,10 +251,14 @@ test('every view of the dock is in sight, on a phone too, down to 320 px', async
 	await page.goto('/sources?lang=en');
 	// The dock holds the views; the other pages are in its menu, and the pages of the map's families stay in the footer.
 	const dock = page.getByRole('navigation', { name: 'Vigie' });
-	await expect(dock.getByRole('link')).toHaveText([/Home/, /Map/, /Sea/, /The place/]);
+	await expect(dock.getByRole('link')).toHaveText([/Home/, /Map/, /Sea/, /Mountain/, /The place/]);
 	await expect(dock.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('href', '/home');
 	// The map's view keeps its whole name for screen readers when it shows a short one.
 	await expect(dock.getByRole('link', { name: 'World map', exact: true })).toHaveAttribute('href', '/');
+	await expect(dock.getByRole('link', { name: 'Mountain', exact: true })).toHaveAttribute(
+		'href',
+		'/mountain'
+	);
 	await expect(dock.getByRole('link', { name: 'The place', exact: true })).toHaveAttribute('href', '/near');
 	// The menu closes on Escape, the focus back on its button.
 	await dock.getByText('Menu').click();

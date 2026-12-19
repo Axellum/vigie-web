@@ -3,7 +3,7 @@
 // and the pages that are none (sources, about, account...) are under the dock's menu.
 import type { Key } from './i18n';
 
-export type ViewId = 'home' | 'map' | 'sea' | 'place';
+export type ViewId = 'home' | 'map' | 'sea' | 'mountain' | 'place';
 
 export interface View {
 	id: ViewId;
@@ -21,6 +21,7 @@ export const VIEWS: readonly View[] = [
 	{ id: 'home', href: '/home', key: 'nav.home', label: 'nav.home', short: 'nav.home' },
 	{ id: 'map', href: '/', key: 'nav.map', label: 'nav.mapShort', short: 'nav.mapShort' },
 	{ id: 'sea', href: '/sea', key: 'nav.sea', label: 'nav.sea', short: 'nav.sea' },
+	{ id: 'mountain', href: '/mountain', key: 'nav.mountain', label: 'nav.mountain', short: 'nav.mountain' },
 	{ id: 'place', href: '/near', key: 'nav.place', label: 'nav.place', short: 'nav.placeShort' }
 ];
 
@@ -29,7 +30,8 @@ const under = (path: string, base: string) => path === base || path.startsWith(`
 
 /**
  * The view a page belongs to, or null for the pages of the menu. The map holds the pages it opens (a country, a
- * warning, an alert, travel and the sky, which are families of the map); the sea holds the surf forecast.
+ * warning, an alert, travel and the sky, which are families of the map); the sea holds the surf forecast; the mountain its ski
+ * areas.
  */
 export function viewOf(path: string): ViewId | null {
 	if (path === '/') return 'map';
@@ -37,12 +39,13 @@ export function viewOf(path: string): ViewId | null {
 	if (['/countries', '/country', '/warning', '/alert', '/travel', '/sky'].some((b) => under(path, b)))
 		return 'map';
 	if (under(path, '/sea') || under(path, '/surf')) return 'sea';
+	if (under(path, '/mountain')) return 'mountain';
 	if (under(path, '/near')) return 'place';
 	return null;
 }
 
 /** The pages that read a place from the address (`#lat,lon[,radius[,profile]]`) and follow it when it changes. */
-export const READS_PLACE = ['/home', '/near'];
+export const READS_PLACE = ['/home', '/near', '/mountain'];
 
 /**
  * Where a followed place of the ribbon leads from the page at `path`: the same page with the place in its address when
