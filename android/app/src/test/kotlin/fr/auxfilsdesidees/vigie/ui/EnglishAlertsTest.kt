@@ -9,6 +9,7 @@ import fr.auxfilsdesidees.vigie.notify.BellSync
 import fr.auxfilsdesidees.vigie.notify.Bells
 import fr.auxfilsdesidees.vigie.notify.PhoneAccount
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
+import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import java.io.IOException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -109,6 +110,7 @@ class EnglishAlertsTest {
     assertEquals("New alert", AlertSheetWords.newAlertTitle())
     assertEquals("1. What?", AlertSheetWords.qWhat())
     assertEquals("2. Where?", AlertSheetWords.qWhere())
+    assertEquals("Where?", AlertSheetWords.qWhere(numbered = false))
     assertEquals("3. How long before?", AlertSheetWords.qRainLead())
     assertEquals("How long before should I alert you?", AlertSheetWords.qRainLead(numbered = false))
     assertEquals("Incoming rain", AlertSheetWords.chipRainSoon())
@@ -152,6 +154,7 @@ class EnglishAlertsTest {
     assertEquals("Nouvelle alerte", AlertSheetWords.newAlertTitle())
     assertEquals("1. Quoi ?", AlertSheetWords.qWhat())
     assertEquals("2. Où ?", AlertSheetWords.qWhere())
+    assertEquals("Où ?", AlertSheetWords.qWhere(numbered = false))
     assertEquals("3. Combien de temps avant ?", AlertSheetWords.qRainLead())
     assertEquals("Me prévenir combien de temps avant ?", AlertSheetWords.qRainLead(numbered = false))
     assertEquals("Pluie qui arrive", AlertSheetWords.chipRainSoon())
@@ -174,10 +177,25 @@ class EnglishAlertsTest {
     assertEquals("Retour", AlertSheetWords.back())
     assertEquals("Mes alertes", AlertSheetWords.myAlertsTitle())
     assertEquals("Aucune alerte pour l'instant.", AlertSheetWords.emptyTitle())
+    assertEquals(
+      "Une alerte vous prévient avant la pluie, des fortes rafales, de la grêle ou des aurores à un lieu enregistré, d'un bon " +
+        "créneau à un spot, ou de la neige fraîche sur un domaine. Touchez « Me prévenir » sur la pluie d'un lieu, ou « Nouvelle " +
+        "alerte ».",
+      AlertSheetWords.emptyBody(),
+    )
     assertEquals("+ Nouvelle alerte", AlertSheetWords.addAlertButton())
     assertEquals("CE QU'ELLES ONT DIT · 30 JOURS", AlertSheetWords.historyHeader())
     assertTrue(AlertSheetWords.credits().contains("elles ne remplacent pas les vigilances."))
     assertEquals("Enregistrer ce lieu pour être prévenu de la pluie", AlertSheetWords.rainSave().button)
+    assertEquals("de la pluie", AlertSheetWords.rainSave().of)
+    assertEquals(
+      "Ajoutez un lieu dans « Mes lieux et mes spots » pour être prévenu de la pluie.",
+      AlertSheetWords.saveHereAddPlace("de la pluie"),
+    )
+    assertEquals(
+      "« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux et mes spots » pour être prévenu de la pluie.",
+      AlertSheetWords.saveHereNoName("de la pluie"),
+    )
     assertEquals("Lorient rejoint vos lieux, à son point d'aujourd'hui : il ne suit plus le téléphone.", AlertSheetWords.saveHereNote("Lorient"))
     assertEquals("« Ici » suit le téléphone : Vigie ne le suit pas pour la pluie. Enregistrez le lieu pour être prévenu.", AlertSheetWords.hereRainNote())
     assertEquals("Une alerte calculée par Vigie, pas une vigilance officielle.", AlertSheetWords.rainOfficialNote())
@@ -204,9 +222,12 @@ class EnglishAlertsTest {
     assertEquals("for a slot the same day", SpotSheetWords.morningNote())
     assertEquals("Slot at Guéthary", SpotSheetWords.slotTitle("Guéthary"))
     assertEquals("3. For which activity?", SpotSheetWords.qActivity(numbered = true))
+    assertEquals("For which activity?", SpotSheetWords.qActivity(numbered = false))
     assertEquals("4. When should I alert you?", SpotSheetWords.qWhen(numbered = true))
+    assertEquals("When should I alert you?", SpotSheetWords.qWhen(numbered = false))
     assertEquals("Fresh snow at Gourette", SpotSheetWords.snowTitle("Gourette"))
     assertEquals("3. From how much in 48 h?", SpotSheetWords.qSnowAmount(numbered = true))
+    assertEquals("From how much in 48 h?", SpotSheetWords.qSnowAmount(numbered = false))
     assertEquals("Follow a spot in the Sea tab (\"Choose spots\") to be alerted for a slot.", SpotSheetWords.noSpotHint())
     assertEquals("Spots could not be loaded. Try again in a moment.", SpotSheetWords.spotsFailed())
     assertEquals("Loading spots…", SpotSheetWords.spotsLoading())
@@ -245,9 +266,12 @@ class EnglishAlertsTest {
     assertEquals("pour un créneau du jour", SpotSheetWords.morningNote())
     assertEquals("Créneau à Guéthary", SpotSheetWords.slotTitle("Guéthary"))
     assertEquals("3. Pour quelle activité ?", SpotSheetWords.qActivity(numbered = true))
+    assertEquals("Pour quelle activité ?", SpotSheetWords.qActivity(numbered = false))
     assertEquals("4. Quand me prévenir ?", SpotSheetWords.qWhen(numbered = true))
+    assertEquals("Quand me prévenir ?", SpotSheetWords.qWhen(numbered = false))
     assertEquals("Neige fraîche à Gourette", SpotSheetWords.snowTitle("Gourette"))
     assertEquals("3. À partir de combien en 48 h ?", SpotSheetWords.qSnowAmount(numbered = true))
+    assertEquals("À partir de combien en 48 h ?", SpotSheetWords.qSnowAmount(numbered = false))
     assertEquals("Suivez un spot dans l'onglet Mer (« Choisir des spots ») pour être prévenu d'un créneau.", SpotSheetWords.noSpotHint())
     assertEquals("Les spots n'ont pas pu être lus. Réessayez dans un moment.", SpotSheetWords.spotsFailed())
     assertEquals("Lecture des spots…", SpotSheetWords.spotsLoading())
@@ -266,5 +290,37 @@ class EnglishAlertsTest {
     )
     assertEquals("Enregistrer ce lieu", AuroraSheetWords.save().button)
     assertEquals("des aurores", AuroraSheetWords.save().of)
+  }
+
+  @Test
+  fun `cold start and language changes plan channel refresh and server sync including routes`() {
+    assertEquals("en", VigieNotifications.currentLang())
+    // Cold start FR -> EN with bells or regular routes.
+    assertEquals(
+      VigieNotifications.LanguageSyncPlan(refreshChannels = true, syncServer = true, persistLang = "en"),
+      VigieNotifications.languageSyncPlan(savedLang = "fr", currentLang = "en", hasServerAlerts = true),
+    )
+    // First start (nothing persisted yet) in EN with server alerts/routes.
+    assertEquals(
+      VigieNotifications.LanguageSyncPlan(refreshChannels = true, syncServer = true, persistLang = "en"),
+      VigieNotifications.languageSyncPlan(savedLang = null, currentLang = "en", hasServerAlerts = true),
+    )
+    // Unchanged language: no redundant channel refresh or server PUT.
+    assertEquals(
+      VigieNotifications.LanguageSyncPlan(refreshChannels = false, syncServer = false, persistLang = null),
+      VigieNotifications.languageSyncPlan(savedLang = "en", currentLang = "en", hasServerAlerts = true),
+    )
+    // Language changed with neither bells nor routes: refresh channels and persist, skip server PUT.
+    assertEquals(
+      VigieNotifications.LanguageSyncPlan(refreshChannels = true, syncServer = false, persistLang = "en"),
+      VigieNotifications.languageSyncPlan(savedLang = "fr", currentLang = "en", hasServerAlerts = false),
+    )
+
+    LangRes.french()
+    assertEquals("fr", VigieNotifications.currentLang())
+    assertEquals(
+      VigieNotifications.LanguageSyncPlan(refreshChannels = true, syncServer = true, persistLang = "fr"),
+      VigieNotifications.languageSyncPlan(savedLang = "en", currentLang = "fr", hasServerAlerts = true),
+    )
   }
 }

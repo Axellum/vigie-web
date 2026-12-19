@@ -16,8 +16,11 @@ import androidx.core.content.edit
 import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.MainActivity
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.AppData
+import fr.auxfilsdesidees.vigie.data.RouteStore
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -49,6 +52,17 @@ object VigieNotifications {
 
   private const val PREFS = "notifications"
   private const val KEY_TOKEN = "fcm_token"
+  private const val KEY_SYNCED_LANG = "synced_lang"
+
+  data class LanguageSyncPlan(val refreshChannels: Boolean, val syncServer: Boolean, val persistLang: String?)
+
+  /** The app language sent to the server and tracked for notification channel refresh. */
+  fun currentLang(): String = if (Lang.en) "en" else "fr"
+
+  /** Pure decision for [syncForLanguageChange]: refreshes channels and syncs the server when the app language changed. */
+  fun languageSyncPlan(savedLang: String?, currentLang: String, hasServerAlerts: Boolean): LanguageSyncPlan =
+    if (savedLang == currentLang) LanguageSyncPlan(refreshChannels = false, syncServer = false, persistLang = null)
+    else LanguageSyncPlan(refreshChannels = true, syncServer = hasServerAlerts, persistLang = currentLang)
 
   /** Whether this build has a Firebase config: the builds of the CI have none, and offer no notification. */
   fun available(context: Context): Boolean = FirebaseApp.getApps(context).isNotEmpty()
@@ -84,6 +98,20 @@ object VigieNotifications {
     if (manager.getNotificationChannel(CHANNEL_RED) != null || manager.getNotificationChannel(CHANNEL_ALERTS) != null) {
       makeChannels(context)
     }
+  }
+
+  /**
+   * Synchronizes notification channels and the server's device language when the app language changed since the last run
+   * (including cold start after a system or per-app language change, and regular routes without a bell).
+   */
+  fun syncForLanguageChange(context: Context) {
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val saved = prefs.getString(KEY_SYNCED_LANG, null)
+    val hasServer = AppData.places(context).load().needsServer || RouteStore(AppData.settings(context)).hasRoutes()
+    val plan = languageSyncPlan(saved, currentLang(), hasServer)
+    if (plan.refreshChannels) refreshChannelsIfCreated(context)
+    if (plan.syncServer) PhoneBells.later(context)
+    plan.persistLang?.let { prefs.edit { putString(KEY_SYNCED_LANG, it) } }
   }
 
   /**
