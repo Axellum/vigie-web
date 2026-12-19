@@ -112,7 +112,13 @@
 		parseFilter,
 		type EventFilter
 	} from '#lib/filters.js';
-	import { readFollowed, sameSpot, type AccountPlace, type FollowedPlace } from '#lib/followed.js';
+	import {
+		readFollowed,
+		sameSpot,
+		type AccountPlace,
+		type FollowedPlace,
+		type AccountKept
+	} from '#lib/followed.js';
 	import {
 		countriesNear,
 		countryAt,
@@ -230,6 +236,8 @@
 	);
 	// The places followed in this browser, and those of the account signed in: cards, shortcuts to "near me".
 	let places = $state<(FollowedPlace | AccountPlace)[]>([]);
+	/** The places of the account's "My page" (home and places kept there): pins on the map, read at about 1 km. */
+	let accountKept = $state<AccountKept[]>([]);
 	let signedIn = $state(false);
 
 	async function loadWorld() {
@@ -251,8 +259,13 @@
 		try {
 			const response = await fetch('/account/places.json');
 			if (!response.ok) return;
-			const body = (await response.json()) as { signedIn?: boolean; places: AccountPlace[] };
+			const body = (await response.json()) as {
+				signedIn?: boolean;
+				places: AccountPlace[];
+				kept?: AccountKept[];
+			};
 			signedIn = Boolean(body.signedIn);
+			accountKept = body.kept ?? [];
 			const account = body.places;
 			places = [...account, ...own.filter((p) => !account.some((a) => sameSpot(a, p)))];
 		} catch {
@@ -667,7 +680,7 @@
 		// The home panel draws short lines: what the weather already summarises is not asked again in full.
 		compact: true,
 		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
-		fine: herePlace != null && places.some((p) => sameSpot(p, herePlace!))
+		fine: herePlace != null && [...places, ...accountKept].some((p) => sameSpot(p, herePlace!))
 	}));
 	// The bar of every forecast of the place: its code is asked with the place's weather.
 	$effect(() => {
@@ -699,12 +712,14 @@
 	}
 	function holdPoint(at: Place) {
 		const point = { lat: round3(at.lat), lon: round3(at.lon) };
-		const known = places.find((p) => sameSpot(p, point));
+		const known = [...places, ...accountKept].find((p) => sameSpot(p, point));
 		held = { at: point, name: known?.name ?? townNear(point) ?? '' };
 	}
 	const placeFmt = $derived(placeFormat(lang));
 	const keptPins = $derived(
-		places.map((p) => ({ lat: p.lat, lon: p.lon, name: p.name ?? placeFmt.where(p) }))
+		[...places, ...accountKept]
+			.filter((p, i, all) => all.findIndex((q) => sameSpot(q, p)) === i)
+			.map((p) => ({ lat: p.lat, lon: p.lon, name: p.name ?? placeFmt.where(p) }))
 	);
 	function setHere(at: Place, name: string | null, openDrawer = true) {
 		herePlace = { lat: round3(at.lat), lon: round3(at.lon) };

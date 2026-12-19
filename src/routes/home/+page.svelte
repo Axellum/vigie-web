@@ -18,7 +18,8 @@
 		readFollowed,
 		sameSpot,
 		type AccountPlace,
-		type FollowedPlace
+		type FollowedPlace,
+		type AccountKept
 	} from '#lib/followed.js';
 	import { homeAlerts, homeDays, rainQuarters, rainShare } from '#lib/homeBoard.js';
 	import { translator, type Key } from '#lib/i18n.js';
@@ -52,6 +53,8 @@
 	let followed = $state<FollowedPlace[]>([]);
 	/** The places of the account signed in (none without one): a place kept there is read as closely as a followed one. */
 	let account = $state<AccountPlace[]>([]);
+	/** The places of the account's "My page": read at about 1 km too. */
+	let accountKept = $state<AccountKept[]>([]);
 	/** False until the browser has read the address and the followed places: the page waits rather than flash its choice. */
 	let ready = $state(false);
 	let locate = $state<'idle' | 'busy' | 'denied' | 'unsupported'>('idle');
@@ -117,7 +120,10 @@
 		if (data.accounts)
 			fetch('/account/places.json')
 				.then((r) => (r.ok ? r.json() : null))
-				.then((body: { places?: AccountPlace[] } | null) => (account = body?.places ?? []))
+				.then((body: { places?: AccountPlace[]; kept?: AccountKept[] } | null) => {
+					account = body?.places ?? [];
+					accountKept = body?.kept ?? [];
+				})
 				.catch(() => {
 					// Without the account's places, its places are read as any other.
 				});
@@ -173,7 +179,7 @@
 		uncovered: data.uncovered,
 		compact: true,
 		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
-		fine: place != null && [...followed, ...account].some((p) => sameSpot(p, place!))
+		fine: place != null && [...followed, ...account, ...accountKept].some((p) => sameSpot(p, place!))
 	}));
 	$effect(() => {
 		// A place read again (another chip of the ribbon) starts from the hour it is read.
