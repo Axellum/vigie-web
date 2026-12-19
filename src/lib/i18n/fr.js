@@ -565,7 +565,9 @@ export default {
 	'near.weather': 'Météo à cet endroit',
 	'near.weatherCell': "Point de grille {lat}, {lon} (maille d'environ 5 km)",
 	'near.weatherFine':
-		"Pluie de l'heure au point {lat}, {lon} (environ 1 km, relue toutes les 5 minutes) ; température, vent et jours : maille d'environ 5 km pour l'instant.",
+		"Pluie de l'heure au point {lat}, {lon} (environ 1 km), lue à {time} ; température, vent et jours : maille d'environ 5 km pour l'instant.",
+	'near.weatherFineQuarter':
+		"Lu au point {lat}, {lon} (environ 1 km) à {time} ; température, vent et jours : maille d'environ 5 km pour l'instant.",
 	'near.weatherBudget':
 		"La météo par point est en pause : la part du site dans le quota partagé de la journée est utilisée. Elle revient d'elle-même.",
 	'near.weatherFailed': "La météo de ce lieu n'a pas pu être chargée.",
@@ -1569,7 +1571,7 @@ export default {
 	'start.rainHalf': 'Pluie dans la demi-heure',
 	'start.rainNone': 'Pas de prévision de pluie à la minute pour ce lieu.',
 	'start.rainFine':
-		"Au point, à environ 1 km, par pas de 5 minutes, relue toutes les 5 minutes. Température et vent : maille d'environ 5 km pour l'instant.",
+		"Au point, à environ 1 km, par pas de 5 minutes, lue à {time}. Température et vent : maille d'environ 5 km pour l'instant.",
 	'start.quarter': '{from}–{to} min',
 	'start.massif': 'Air, eau et massif',
 	'start.massifNone': 'Rien de servi ici pour l’air, l’eau ou la montagne',

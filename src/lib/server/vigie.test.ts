@@ -149,6 +149,22 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 		for (const f of fetches) expect(f).not.toMatch(/50\.783|3\.125|44\.898|6\.644/);
 	});
 
+	it('gives the kept places of visitors a share of their own, and reads them at their 5 km cell beyond it', async () => {
+		const { BudgetError, getPointFine } = await import('./vigie');
+		// The shares are of one request each here: the kept places' first, then the weather of the places for the second.
+		const first = await getPointFine(45.924, 6.869, false);
+		const second = await getPointFine(48.857, 2.352, false);
+		expect([first.fine, second.fine]).toEqual([true, false]);
+		const asked = fetches.map((f) => new URL(f));
+		expect(
+			asked.map((u) => [u.searchParams.get('lat'), u.searchParams.get('lon'), u.searchParams.get('cell')])
+		).toEqual([
+			['45.92', '6.87', '0.01'],
+			['48.85', '2.35', '0.05']
+		]);
+		await expect(getPointFine(43.3, 5.4, false)).rejects.toBeInstanceOf(BudgetError);
+	});
+
 	it('asks a kept place at the node of the rain grid, said to be a cell of 0.01°, apart from the 0.05° answer', async () => {
 		vi.useFakeTimers();
 		const before = envState.mePointLookupsPerDay;

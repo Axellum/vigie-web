@@ -430,10 +430,12 @@
 							{/each}
 						</ol>
 					{/if}
-					{#if s.fine}
+					{#if s.shownFine && s.readAt}
 						<!-- A kept place: read at about 1 km; said when only quarter hours exist there. -->
 						<p class="fine">
-							{tr(bars[0]?.minutes === 5 ? 'start.rainFine' : 'w.rainQuarterOnly')}
+							{bars[0]?.minutes === 5
+								? tr('start.rainFine', { time: f.hour(s.readAt) })
+								: tr('w.rainQuarterOnly')}
 						</p>
 					{/if}
 				{:else if w}

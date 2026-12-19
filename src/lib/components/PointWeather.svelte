@@ -14,7 +14,7 @@
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS, type Units } from '#lib/units.js';
 	import { compass, skyLabel } from '#lib/weather.js';
-	import { rainHalfHour } from '#lib/widget/board.js';
+	import { rainBars, rainHalfHour } from '#lib/widget/board.js';
 	import type { MeasuredComparison } from '#lib/weatherCharts.js';
 
 	type Part =
@@ -79,8 +79,13 @@
 	const halfHour = $derived(rainHalfHour(weather.rain));
 	const stepMax = $derived(steps ? Math.max(0.1, ...steps) : 0.1);
 	// A kept place: the 5-minute rates (mm/h) of the point, PIAF's own steps, rather than the quarter hours they add up to.
-	const rates = $derived(fine && weather.rain?.rate5mMmH?.length ? weather.rain.rate5mMmH : null);
-	const rateMax = $derived(rates ? Math.max(0.1, ...rates) : 0.1);
+	// Each step at its own time, the steps already past dropped (PIAF is published late, then kept a few minutes).
+	const rates = $derived(
+		fine && weather.rain?.rate5mMmH?.length
+			? rainBars(weather, now ?? 0).filter((b) => b.minutes === 5)
+			: null
+	);
+	const rateMax = $derived(rates?.length ? Math.max(0.1, ...rates.map((b) => b.r)) : 0.1);
 
 	// What the AROME-PI model forecasts for the next hours: one line per signal, nothing when it forecasts none.
 	// A model forecast, not a warning: the wording says so.
@@ -176,13 +181,15 @@
 			{:else if weather.rain.expected60}
 				<p>{tr('w.rainSome', { v: number(lang, weather.rain.maxMmH) })}</p>
 			{/if}
-			{#if rates}
+			{#if rates?.length}
 				<ol class="steps five" aria-label={tr('w.rainFive')}>
-					{#each rates as r, i (i)}
+					{#each rates as b, i (i)}
 						<li>
-							<span class="bar" style:--h="{Math.round((r / rateMax) * 100)}%" aria-hidden="true"></span>
-							<span class="data small">{number(lang, r)}</span>
-							<span class="muted small">{tr('w.rainStep', { m: 5 * (i + 1) })}</span>
+							<span class="bar" style:--h="{Math.round((b.r / rateMax) * 100)}%" aria-hidden="true"></span>
+							<span class="data small">{number(lang, b.r)}<span class="visually-hidden"> mm/h</span></span>
+							<span class="muted small"
+								>{b.known ? fmt.hour(b.at) : tr('w.rainStep', { m: 5 * (i + 1) })}</span
+							>
 						</li>
 					{/each}
 				</ol>

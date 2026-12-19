@@ -32,14 +32,16 @@ test('a followed place is read at about 1 km, its rain of the hour in steps of 5
 	await keep(page);
 	const urls = asked(page);
 	await page.goto('/near?lang=fr#45.924,6.869,50');
-	const weather = page.getByRole('region', { name: 'Météo' });
+	const weather = page.getByRole('region', { name: 'Météo', exact: true });
 	await weather.getByText('Détail').click();
 	await expect(weather.getByText(/Pluie de l.heure au point 45[,.]92/)).toBeVisible({ timeout: 15_000 });
 	await expect(weather.getByText(/maille d.environ 5 km pour l.instant/)).toBeVisible();
 	const steps = weather.getByRole('list', { name: "Pluie dans l'heure, par pas de 5 minutes" });
 	await expect(steps.getByRole('listitem')).toHaveCount(12);
-	await expect(steps.getByRole('listitem').first()).toContainText('+5 min');
-	await expect(steps.getByRole('listitem').last()).toContainText('+60 min');
+	// Each step at its time of day, its rate said with its unit.
+	await expect(steps.getByRole('listitem').first()).toContainText(/^\S+ mm\/h\d{2}:\d{2}$/);
+	// Read at its time, never promised to be read again (the account's page reads once).
+	await expect(weather.getByText(/\(environ 1 km\), lue à \d{2}:\d{2}/)).toBeVisible();
 	// The card of the place asked its node of the rain grid; the chip of the ribbon its 5 km cell, shared by every visitor. The
 	// position itself never went out.
 	expect(
@@ -59,7 +61,7 @@ test('a place nobody keeps stays read at its 5 km cell, in quarter hours', async
 	await at(page);
 	const urls = asked(page);
 	await page.goto('/near?lang=fr#45.924,6.869,50');
-	const weather = page.getByRole('region', { name: 'Météo' });
+	const weather = page.getByRole('region', { name: 'Météo', exact: true });
 	await weather.getByText('Détail').click();
 	await expect(weather.getByText(/maille d.environ 5 km\)/)).toBeVisible({ timeout: 15_000 });
 	await expect(weather.getByRole('list', { name: "Pluie dans l'heure, par pas de 5 minutes" })).toHaveCount(

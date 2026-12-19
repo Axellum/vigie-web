@@ -47,8 +47,12 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	try {
 		if (fine) {
 			if (elevation !== undefined) error(400, 'fine and elevation do not go together');
-			const { value, stale } = await getPointFine(lat, lon, marine, accountId);
-			return json({ ...value, stale }, { headers: FINE_POINT_HEADERS });
+			// `x-vigie-fine: 0`: the kept places' share of the day is used up, this is the 5 km cell's answer.
+			const { value, stale, fine: read } = await getPointFine(lat, lon, marine, accountId);
+			return json(
+				{ ...value, stale },
+				{ headers: { ...FINE_POINT_HEADERS, 'x-vigie-fine': read ? '1' : '0' } }
+			);
 		}
 		const { value, stale } = await getPoint(lat, lon, marine, accountId, elevation);
 		return json({ ...value, stale }, { headers: cacheHeaders(TTL_S.point) });
