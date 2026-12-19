@@ -1,0 +1,9 @@
+[Unit]
+Description=Verification vigilances Orange/Rouge toutes les 2 heures pour archivage radar
+
+[Timer]
+OnCalendar=*-*-* 00/2:05:00 UTC
+Persistent=false
+
+[Install]
+WantedBy=timers.target

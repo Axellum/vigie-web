@@ -1,0 +1,10 @@
+[Unit]
+Description=Archivage quotidien meteo Vigie vers Google Drive 5 To (07:30 UTC)
+
+[Timer]
+OnCalendar=*-*-* 07:30:00 UTC
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target

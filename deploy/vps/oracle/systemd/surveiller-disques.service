@@ -1,0 +1,7 @@
+[Unit]
+Description=Place des disques d'Oracle vers Gatus
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/surveillance/secrets.env
+ExecStart=/usr/local/bin/surveiller-disques

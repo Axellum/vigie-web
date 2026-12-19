@@ -1,0 +1,404 @@
+#!/usr/bin/env python3
+"""Archivage automatise des donnees meteo Oracle vers OCI Object Storage (bucket vigie-archives).
+
+Depuis le 18/12/2026 l'envoi se fait par l'outil pousser-archive-oci (URL pre-authentifiee,
+curl PUT) sous le prefixe archives/ du bucket, que la regle de retention ne purge pas.
+Avant, l'envoi passait par rclone vers Google Drive (jeton mort depuis le 30/11) ; la sauvegarde
+de l'ancien script est dans /root/sauvegarde_archiver_20261218/.
+
+Sous-commandes :
+  mfwam  : instantane quotidien des previsions de houle MFWAM (Open-Meteo :8080) sur 28 bouees FR
+           -> archives/mfwam/YYYY-MM/ (+ copie mfwam/, purgee apres 14 j par le bucket)
+  radar  : si une vigilance ORANGE ou ROUGE est active en France (Vigie /v1/vigilances?country=FR),
+           archive les tuiles radar courantes du volume Docker oracle_meteo_api_data/radar/
+           -> archives/episodes-orange-rouge/YYYY-MM-DD/
+  lot11  : instantane quotidien multi-modeles (ecmwf_ifs, gfs_seamless, icon_eu, best_match,
+           meteofrance_seamless) sur 20 stations de reference FR/Europe (24h-120h+)
+           -> archives/lot11-multimodeles/YYYY-MM/
+  daily  : enchaine mfwam + lot11 + radar (utilise par archiver-meteo-gdrive.timer a 07:30 UTC)
+
+Zero empreinte disque persistante sur Oracle : tout passe par /var/tmp et est supprime
+immediatement apres le transfert (bloc finally).
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+USER_AGENT = "vigie-oracle-archiver/1.0"
+OCI_ARCHIVE_PREFIX = "archives"  # hors des prefixes purges du bucket (mfwam/, runs/, episodes-temp/, vigie-db/)
+VIGILANCES_URL = "https://vigie.auxfilsdesidees.fr/v1/vigilances?country=FR"
+OM_FR_BASE = "http://127.0.0.1:8080"
+OM_WORLD_BASE = "http://127.0.0.1:8081"
+RADAR_DIR = Path("/var/lib/docker/volumes/oracle_meteo_api_data/_data/radar")
+OCI_PUSH_BIN = Path("/usr/local/bin/pousser-archive-oci")
+
+# 28 bouees francaises (9 hauturieres Meteo-France DPObs/ADR 0029 + 19 cotieres CANDHIS Atlantique/Manche/Med)
+MFWAM_BUOYS: tuple[dict[str, Any], ...] = (
+    # Hauturieres Meteo-France (hors Antilles hors grille 0.025)
+    {"id": "6200001", "name": "Gascogne", "network": "meteofrance", "basin": "atlantique", "lat": 45.2400, "lon": -5.0100},
+    {"id": "6100001", "name": "Azur", "network": "meteofrance", "basin": "mediterranee", "lat": 43.3600, "lon": 7.8500},
+    {"id": "6100002", "name": "Lion", "network": "meteofrance", "basin": "mediterranee", "lat": 42.1060, "lon": 4.6873},
+    {"id": "6101031", "name": "Ajaccio", "network": "meteofrance", "basin": "mediterranee", "lat": 41.7600, "lon": 7.6000},
+    {"id": "6101032", "name": "Porto-Vecchio", "network": "meteofrance", "basin": "mediterranee", "lat": 41.6000, "lon": 10.2000},
+    {"id": "6101033", "name": "Calvi", "network": "meteofrance", "basin": "mediterranee", "lat": 42.8100, "lon": 8.4300},
+    {"id": "6101034", "name": "Provence", "network": "meteofrance", "basin": "mediterranee", "lat": 41.5833, "lon": 5.5000},
+    {"id": "6101035", "name": "Sardaigne", "network": "meteofrance", "basin": "mediterranee", "lat": 40.5000, "lon": 6.7200},
+    {"id": "6101036", "name": "PACA", "network": "meteofrance", "basin": "mediterranee", "lat": 42.3400, "lon": 6.7200},
+    # Cotieres CANDHIS temps reel (Atlantique, Manche, Mer du Nord)
+    {"id": "06403", "name": "Saint-Jean-de-Luz", "network": "candhis", "basin": "atlantique", "lat": 43.4083, "lon": -1.6817},
+    {"id": "06402", "name": "Anglet", "network": "candhis", "basin": "atlantique", "lat": 43.5322, "lon": -1.6150},
+    {"id": "03302", "name": "Cap Ferret", "network": "candhis", "basin": "atlantique", "lat": 44.6525, "lon": -1.4467},
+    {"id": "01705", "name": "Royan", "network": "candhis", "basin": "atlantique", "lat": 45.6100, "lon": -1.0317},
+    {"id": "01704", "name": "Oleron large", "network": "candhis", "basin": "atlantique", "lat": 45.9163, "lon": -1.8336},
+    {"id": "08505", "name": "Noirmoutier", "network": "candhis", "basin": "atlantique", "lat": 46.9167, "lon": -2.4663},
+    {"id": "04403", "name": "Plateau du Four", "network": "candhis", "basin": "atlantique", "lat": 47.2390, "lon": -2.7870},
+    {"id": "05602", "name": "Belle-Ile", "network": "candhis", "basin": "atlantique", "lat": 47.2850, "lon": -3.2850},
+    {"id": "02911", "name": "Les Pierres Noires", "network": "candhis", "basin": "atlantique", "lat": 48.2903, "lon": -4.9683},
+    {"id": "02906", "name": "Ouessant", "network": "candhis", "basin": "atlantique", "lat": 48.5017, "lon": -5.7600},
+    {"id": "02922", "name": "Ile de Batz", "network": "candhis", "basin": "manche", "lat": 48.7283, "lon": -4.0717},
+    {"id": "07609", "name": "Le Havre - Haut du Sud-Ouest", "network": "candhis", "basin": "manche", "lat": 49.4750, "lon": 0.0842},
+    {"id": "07611", "name": "Le Havre - Nord du mouillage", "network": "candhis", "basin": "manche", "lat": 49.4800, "lon": 0.0122},
+    {"id": "07610", "name": "Port d'Antifer", "network": "candhis", "basin": "manche", "lat": 49.6576, "lon": 0.1456},
+    {"id": "08002", "name": "Baie de Somme", "network": "candhis", "basin": "manche", "lat": 50.2500, "lon": 1.3353},
+    {"id": "05903", "name": "Gravelines", "network": "candhis", "basin": "mer_du_nord", "lat": 51.0427, "lon": 2.0660},
+    # Cotieres CANDHIS Mediterranee
+    {"id": "01101", "name": "Leucate", "network": "candhis", "basin": "mediterranee", "lat": 42.9167, "lon": 3.1250},
+    {"id": "01305", "name": "Le Planier", "network": "candhis", "basin": "mediterranee", "lat": 43.2083, "lon": 5.2300},
+    {"id": "00601", "name": "Nice", "network": "candhis", "basin": "mediterranee", "lat": 43.6349, "lon": 7.2291},
+)
+
+MFWAM_HOURLY_VARS = (
+    "wave_height,wave_period,wave_direction,"
+    "swell_wave_height,swell_wave_period,swell_wave_direction,"
+    "secondary_swell_wave_height,secondary_swell_wave_period,secondary_swell_wave_direction,"
+    "wind_wave_height,wind_wave_period,wind_wave_direction"
+)
+
+# 20 stations de reference Lot 11 (12 stations FR officielles ADR 0010 + 8 aeroports europeens om_stations.py)
+LOT11_STATIONS: tuple[dict[str, Any], ...] = (
+    {"id": "75114001", "name": "Paris-Montsouris", "group": "FR", "lat": 48.8217, "lon": 2.3378, "tz": "Europe/Paris"},
+    {"id": "69029001", "name": "Lyon-Bron", "group": "FR", "lat": 45.7213, "lon": 4.9492, "tz": "Europe/Paris"},
+    {"id": "13054001", "name": "Marseille-Marignane", "group": "FR", "lat": 43.4370, "lon": 5.2115, "tz": "Europe/Paris"},
+    {"id": "06088001", "name": "Nice-Cote d'Azur", "group": "FR", "lat": 43.6488, "lon": 7.2090, "tz": "Europe/Paris"},
+    {"id": "29075001", "name": "Brest-Guipavas", "group": "FR", "lat": 48.4538, "lon": -4.3912, "tz": "Europe/Paris"},
+    {"id": "67124001", "name": "Strasbourg-Entzheim", "group": "FR", "lat": 48.5495, "lon": 7.6403, "tz": "Europe/Paris"},
+    {"id": "31069001", "name": "Toulouse-Blagnac", "group": "FR", "lat": 43.6210, "lon": 1.3788, "tz": "Europe/Paris"},
+    {"id": "33281001", "name": "Bordeaux-Merignac", "group": "FR", "lat": 44.8307, "lon": -0.6913, "tz": "Europe/Paris"},
+    {"id": "59343001", "name": "Lille-Lesquin", "group": "FR", "lat": 50.5700, "lon": 3.0975, "tz": "Europe/Paris"},
+    {"id": "20148001", "name": "Bastia", "group": "FR", "lat": 42.5407, "lon": 9.4852, "tz": "Europe/Paris"},
+    {"id": "74056001", "name": "Chamonix", "group": "FR", "lat": 45.9295, "lon": 6.8775, "tz": "Europe/Paris"},
+    {"id": "17300009", "name": "La Rochelle-Ile de Re", "group": "FR", "lat": 46.1780, "lon": -1.1932, "tz": "Europe/Paris"},
+    {"id": "EGLL", "name": "London Heathrow", "group": "EU", "lat": 51.4785, "lon": -0.4614, "tz": "Europe/London"},
+    {"id": "EDDF", "name": "Frankfurt", "group": "EU", "lat": 50.0258, "lon": 8.5214, "tz": "Europe/Berlin"},
+    {"id": "EDDM", "name": "Munich", "group": "EU", "lat": 48.3538, "lon": 11.7861, "tz": "Europe/Berlin"},
+    {"id": "LSZH", "name": "Zurich", "group": "EU", "lat": 47.4647, "lon": 8.5492, "tz": "Europe/Zurich"},
+    {"id": "LOWI", "name": "Innsbruck", "group": "EU", "lat": 47.2602, "lon": 11.3440, "tz": "Europe/Vienna"},
+    {"id": "LIRF", "name": "Rome Fiumicino", "group": "EU", "lat": 41.8003, "lon": 12.2389, "tz": "Europe/Rome"},
+    {"id": "LEMD", "name": "Madrid Barajas", "group": "EU", "lat": 40.4667, "lon": -3.5556, "tz": "Europe/Madrid"},
+    {"id": "ENGM", "name": "Oslo Gardermoen", "group": "EU", "lat": 60.1939, "lon": 11.1004, "tz": "Europe/Oslo"},
+)
+
+LOT11_MODELS: tuple[tuple[str, str], ...] = (
+    (OM_FR_BASE, "meteofrance_seamless"),
+    (OM_WORLD_BASE, "ecmwf_ifs"),
+    (OM_WORLD_BASE, "gfs_seamless"),
+    (OM_WORLD_BASE, "icon_eu"),
+    (OM_WORLD_BASE, "best_match"),
+)
+
+LOT11_HOURLY_VARS = (
+    "temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,"
+    "pressure_msl,snowfall_water_equivalent,weather_code"
+)
+
+
+def log(msg: str) -> None:
+    ts = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    print(f"[{ts}] {msg}", flush=True)
+
+
+def http_get_json(url: str, timeout: int = 60) -> Any:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def compress_zst(src: Path, dst: Path) -> None:
+    subprocess.run(
+        ["zstd", "-q", "-6", "-f", str(src), "-o", str(dst)],
+        check=True,
+    )
+    subprocess.run(["zstd", "-t", "-q", str(dst)], check=True)
+
+
+def upload_archive(local_file: Path, remote_dir: str) -> None:
+    key = f"{OCI_ARCHIVE_PREFIX}/{remote_dir.strip('/')}/{local_file.name}"
+    res = subprocess.run(
+        [str(OCI_PUSH_BIN), str(local_file), key],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(f"envoi OCI echec (code {res.returncode}): {res.stderr.strip() or res.stdout.strip()}")
+    size_kb = local_file.stat().st_size / 1024.0
+    log(f"oci archive OK: {local_file.name} ({size_kb:.1f} KiB) -> {key}")
+
+
+def upload_oci_best_effort(local_file: Path, object_key: str) -> None:
+    if not OCI_PUSH_BIN.is_file():
+        return
+    res = subprocess.run(
+        [str(OCI_PUSH_BIN), str(local_file), object_key],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode == 0:
+        log(f"oci OK: {res.stdout.strip()}")
+    else:
+        log(f"oci WARN (code {res.returncode}): {res.stderr.strip() or res.stdout.strip()}")
+
+
+def run_mfwam() -> None:
+    now = dt.datetime.now(dt.timezone.utc)
+    stamp = now.strftime("%Y%m%dT%H%MZ")
+    ym = now.strftime("%Y-%m")
+    snapshot_utc = int(now.timestamp())
+
+    lats = ",".join(f"{b['lat']:.4f}" for b in MFWAM_BUOYS)
+    lons = ",".join(f"{b['lon']:.4f}" for b in MFWAM_BUOYS)
+    query = urllib.parse.urlencode(
+        {
+            "latitude": lats,
+            "longitude": lons,
+            "hourly": MFWAM_HOURLY_VARS,
+            "models": "meteofrance_wave",
+            "past_days": "1",
+            "forecast_days": "4",
+            "timezone": "GMT",
+            "timeformat": "unixtime",
+        }
+    )
+    url = f"{OM_FR_BASE}/v1/marine?{query}"
+    payload = http_get_json(url, timeout=60)
+    items = payload if isinstance(payload, list) else [payload]
+    if len(items) != len(MFWAM_BUOYS):
+        raise RuntimeError(f"mfwam: attendu {len(MFWAM_BUOYS)} bouees, recu {len(items)}")
+
+    tmpdir = Path(tempfile.mkdtemp(prefix="archiver-mfwam-", dir="/var/tmp"))
+    try:
+        jsonl_path = tmpdir / f"mfwam-{stamp}.jsonl"
+        zst_path = tmpdir / f"mfwam-{stamp}.jsonl.zst"
+        non_empty = 0
+        with jsonl_path.open("w", encoding="utf-8") as fh:
+            for buoy, item in zip(MFWAM_BUOYS, items):
+                hourly = item.get("hourly") or {}
+                wh = hourly.get("wave_height") or []
+                if any(v is not None for v in wh):
+                    non_empty += 1
+                row = {
+                    "schema": "vigie-mfwam-snapshot/v1",
+                    "snapshot_utc": snapshot_utc,
+                    "snapshot_iso": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "model": "meteofrance_wave",
+                    "source": "oracle-open-meteo-8080",
+                    "buoy_id": buoy["id"],
+                    "name": buoy["name"],
+                    "network": buoy["network"],
+                    "basin": buoy["basin"],
+                    "lat": buoy["lat"],
+                    "lon": buoy["lon"],
+                    "grid_lat": item.get("latitude"),
+                    "grid_lon": item.get("longitude"),
+                    "hourly_units": item.get("hourly_units") or {},
+                    "hourly": hourly,
+                }
+                fh.write(json.dumps(row, separators=(",", ":"), ensure_ascii=False) + "\n")
+        if non_empty == 0:
+            raise RuntimeError("mfwam: aucune bouee avec wave_height non nul")
+        compress_zst(jsonl_path, zst_path)
+        upload_archive(zst_path, f"mfwam/{ym}")
+        upload_oci_best_effort(zst_path, f"mfwam/{zst_path.name}")
+        log(f"mfwam termine: {len(MFWAM_BUOYS)} bouees ({non_empty} non-vides)")
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def run_radar() -> None:
+    now = dt.datetime.now(dt.timezone.utc)
+    stamp = now.strftime("%Y%m%dT%H%MZ")
+    ymd = now.strftime("%Y-%m-%d")
+
+    vig = http_get_json(VIGILANCES_URL, timeout=30)
+    active = []
+    for v in vig.get("vigilances") or []:
+        lvl = str(v.get("level") or "").upper()
+        if lvl in ("ORANGE", "RED"):
+            active.append(
+                {
+                    "id": v.get("id"),
+                    "source": v.get("source"),
+                    "level": lvl,
+                    "phenomenon": v.get("phenomenon"),
+                    "area": (v.get("area") or {}).get("description"),
+                    "sent_utc": v.get("sent_utc"),
+                    "expires_utc": v.get("expires_utc"),
+                }
+            )
+    if not active:
+        log("radar: aucune vigilance ORANGE/RED active en France, aucune archive creee")
+        return
+
+    if not RADAR_DIR.is_dir():
+        raise RuntimeError(f"radar: dossier introuvable {RADAR_DIR}")
+
+    tmpdir = Path(tempfile.mkdtemp(prefix="archiver-radar-", dir="/var/tmp"))
+    try:
+        meta_path = tmpdir / "metadata.json"
+        meta = {
+            "schema": "vigie-radar-episode/v1",
+            "captured_utc": int(now.timestamp()),
+            "captured_iso": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "vigilances_url": VIGILANCES_URL,
+            "active_count": len(active),
+            "active_vigilances": active,
+        }
+        meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+        tar_path = tmpdir / f"radar-episode-{stamp}.tar.zst"
+        # tar renvoie 1 si un fichier change pendant la lecture (meteo-france-api ecrit toutes les 5 min) : acceptable
+        proc = subprocess.run(
+            [
+                "tar",
+                "--use-compress-program=zstd -q -6",
+                "--exclude=.lock",
+                "--warning=no-file-changed",
+                "-cf",
+                str(tar_path),
+                "-C",
+                str(tmpdir),
+                "metadata.json",
+                "-C",
+                str(RADAR_DIR.parent),
+                RADAR_DIR.name,
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode not in (0, 1):
+            raise RuntimeError(f"tar radar echec (code {proc.returncode}): {proc.stderr.strip()}")
+        subprocess.run(["zstd", "-t", "-q", str(tar_path)], check=True)
+        upload_archive(tar_path, f"episodes-orange-rouge/{ymd}")
+        log(f"radar termine: {len(active)} vigilances ORANGE/RED -> {tar_path.name}")
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def run_lot11() -> None:
+    now = dt.datetime.now(dt.timezone.utc)
+    stamp = now.strftime("%Y%m%dT%H%MZ")
+    ym = now.strftime("%Y-%m")
+    snapshot_utc = int(now.timestamp())
+
+    lats = ",".join(f"{s['lat']:.4f}" for s in LOT11_STATIONS)
+    lons = ",".join(f"{s['lon']:.4f}" for s in LOT11_STATIONS)
+
+    tmpdir = Path(tempfile.mkdtemp(prefix="archiver-lot11-", dir="/var/tmp"))
+    try:
+        jsonl_path = tmpdir / f"lot11-multimodeles-{stamp}.jsonl"
+        zst_path = tmpdir / f"lot11-multimodeles-{stamp}.jsonl.zst"
+        rows_written = 0
+        non_empty = 0
+
+        with jsonl_path.open("w", encoding="utf-8") as fh:
+            for base_url, model in LOT11_MODELS:
+                params = {
+                    "latitude": lats,
+                    "longitude": lons,
+                    "hourly": LOT11_HOURLY_VARS,
+                    "past_days": "0",
+                    "forecast_days": "6",
+                    "timezone": "GMT",
+                    "timeformat": "unixtime",
+                }
+                if model != "best_match":
+                    params["models"] = model
+                url = f"{base_url}/v1/forecast?{urllib.parse.urlencode(params)}"
+                payload = http_get_json(url, timeout=90)
+                items = payload if isinstance(payload, list) else [payload]
+                if len(items) != len(LOT11_STATIONS):
+                    raise RuntimeError(f"lot11 ({model}): attendu {len(LOT11_STATIONS)}, recu {len(items)}")
+
+                for st, item in zip(LOT11_STATIONS, items):
+                    hourly = item.get("hourly") or {}
+                    temps = hourly.get("temperature_2m") or []
+                    if any(v is not None for v in temps):
+                        non_empty += 1
+                    row = {
+                        "schema": "vigie-lot11-multimodeles/v1",
+                        "snapshot_utc": snapshot_utc,
+                        "snapshot_iso": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "model": model,
+                        "source_base": base_url,
+                        "station_id": st["id"],
+                        "name": st["name"],
+                        "group": st["group"],
+                        "tz": st["tz"],
+                        "lat": st["lat"],
+                        "lon": st["lon"],
+                        "grid_lat": item.get("latitude"),
+                        "grid_lon": item.get("longitude"),
+                        "elevation": item.get("elevation"),
+                        "hourly_units": item.get("hourly_units") or {},
+                        "hourly": hourly,
+                    }
+                    fh.write(json.dumps(row, separators=(",", ":"), ensure_ascii=False) + "\n")
+                    rows_written += 1
+
+        if non_empty == 0:
+            raise RuntimeError("lot11: aucune serie temperature_2m non nulle")
+        compress_zst(jsonl_path, zst_path)
+        upload_archive(zst_path, f"lot11-multimodeles/{ym}")
+        log(f"lot11 termine: {rows_written} series ({non_empty} non-vides, {len(LOT11_STATIONS)} stations x {len(LOT11_MODELS)} modeles)")
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Archivage meteo Vigie vers OCI Object Storage")
+    parser.add_argument("action", choices=("mfwam", "radar", "lot11", "daily", "all"), default="daily", nargs="?")
+    args = parser.parse_args()
+
+    tasks = (
+        [("mfwam", run_mfwam), ("lot11", run_lot11), ("radar", run_radar)]
+        if args.action in ("daily", "all")
+        else [(args.action, {"mfwam": run_mfwam, "radar": run_radar, "lot11": run_lot11}[args.action])]
+    )
+
+    errors = []
+    for name, fn in tasks:
+        try:
+            fn()
+        except Exception as exc:
+            log(f"ERREUR {name}: {exc}")
+            errors.append((name, str(exc)))
+
+    if errors:
+        log(f"Termine avec {len(errors)} erreur(s): {[e[0] for e in errors]}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
