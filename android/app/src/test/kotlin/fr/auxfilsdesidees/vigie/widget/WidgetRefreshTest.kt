@@ -26,6 +26,13 @@ class WidgetRefreshTest {
   }
 
   @Test
+  fun `a language change on a phone without a widget does not start the half-hourly read`() {
+    // Glance calls onUpdate on LOCALE_CHANGED with the ids of the widgets on the home screen: none on a phone without one.
+    assertFalse(WidgetRefresh.startsRefresh(intArrayOf()))
+    assertTrue(WidgetRefresh.startsRefresh(intArrayOf(21)))
+  }
+
+  @Test
   fun `a change is drawn at once while the app is not in front`() {
     val later = LaterWhileInFront()
     assertTrue(later.changed())

@@ -73,6 +73,13 @@ object WidgetRefresh {
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, periodicRequest())
   }
 
+  /**
+   * Whether an update of the widgets [appWidgetIds] of one kind starts the half-hourly read. Glance also calls `onUpdate` when the
+   * phone's language changes (`LOCALE_CHANGED`), on a phone with no widget of that kind too, with no id then: a phone without a
+   * widget must not start reading every half hour, nor be counted as a phone with a widget.
+   */
+  internal fun startsRefresh(appWidgetIds: IntArray): Boolean = appWidgetIds.isNotEmpty()
+
   /** One read per widget: two widgets placed one after the other each read their place. */
   private fun now(context: Context, appWidgetId: Int) {
     WorkManager.getInstance(context).enqueueUniqueWork("$NOW-$appWidgetId", ExistingWorkPolicy.REPLACE, nowRequest(appWidgetId))
@@ -430,7 +437,7 @@ abstract class VigieWidgetReceiver : GlanceAppWidgetReceiver() {
 
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     super.onUpdate(context, appWidgetManager, appWidgetIds)
-    WidgetRefresh.schedule(context)
+    if (WidgetRefresh.startsRefresh(appWidgetIds)) WidgetRefresh.schedule(context)
   }
 
   override fun onEnabled(context: Context) {
