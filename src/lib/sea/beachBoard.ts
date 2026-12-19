@@ -51,22 +51,62 @@ export function beachDays(hours: SurfHour[], tides: TideCurve | null, count = 3)
 	});
 }
 
+/** The local midnight that starts the day of `t` in the spots' time zone (a day of 23 or 25 hours too). */
+export function midnightOf(t: number): number {
+	const key = dayKey(t);
+	let m = t - localHour(t) * 3600 - (((t % 3600) + 3600) % 3600);
+	while (dayKey(m - 1) === key) m -= 3600;
+	while (dayKey(m) !== key) m += 3600;
+	return m;
+}
+
+/** The instant of the local hour `hh` of the day that starts at `from`, on the hour (a day of 23 or 25 hours too). */
+export function atLocalHour(from: number, hh: number): number {
+	const t = from + hh * 3600;
+	return t + (hh - localHour(t)) * 3600;
+}
+
+export interface DayTide {
+	points: [number, number][];
+	/** The highs and lows of the day on the part drawn from the tide service; none on the part drawn from the hours. */
+	extremes: TideExtreme[];
+	/** The local midnights that start this day and the next one. */
+	from: number;
+	to: number;
+	/** Whether some of the curve comes from the forecast's hours, where the tide service does not cover the day. */
+	fromHours: boolean;
+}
+
 /**
- * The tide of a day: the curve of the tide service where it covers the day (every 15 minutes), else the tide of the forecast's
- * hours; the highs and lows of the day from the service. Null with fewer than two points.
+ * The tide of a day. The curve of the tide service where it covers the day; where it stops, the tide of the forecast's hours,
+ * which is the same model's (`prediction.source` "model") and joins it. An official prediction has its own datum: it is drawn
+ * only when it covers the day, else the hours are drawn alone. The highs and lows are those of the service, on its part of the
+ * curve only. Null with fewer than two points.
  */
-export function dayTide(
-	day: BeachDay,
-	tides: TideCurve | null
-): { points: [number, number][]; extremes: TideExtreme[]; from: number; to: number } | null {
-	const from = day.hours[0].t - localHour(day.hours[0].t) * 3600;
-	const to = from + 24 * 3600;
+export function dayTide(day: BeachDay, tides: TideCurve | null): DayTide | null {
+	const from = midnightOf(day.hours[0].t);
+	const to = midnightOf(from + 26 * 3600);
 	const service = (tides?.heights ?? []).filter(([t]) => t >= from && t <= to);
-	const fromHours = day.hours.filter((h) => h.tide).map((h) => [h.t, h.tide!.height] as [number, number]);
-	const points = service.length >= 8 ? service : fromHours;
+	const hours = day.hours.filter((h) => h.tide).map((h) => [h.t, h.tide!.height] as [number, number]);
+	let points = hours;
+	let span: [number, number] | null = null;
+	if (service.length >= 2) {
+		const [s0, s1] = [service[0][0], service.at(-1)![0]];
+		const outside = hours.filter(([t]) => t < s0 || t > s1);
+		if (tides?.prediction.source === 'model') {
+			points = [...service, ...outside].sort((a, b) => a[0] - b[0]);
+			span = [s0, s1];
+		} else if (outside.length === 0) {
+			points = service;
+			span = [s0, s1];
+		}
+	}
 	if (points.length < 2) return null;
-	const extremes = (tides?.extremes ?? []).filter((e) => e.t >= from && e.t < to);
-	return { points, extremes, from, to };
+	const extremes = span
+		? (tides?.extremes ?? []).filter((e) => e.t >= from && e.t < to && e.t >= span[0] && e.t <= span[1])
+		: [];
+	const fromHours = !span || points.some(([t]) => t < span[0] || t > span[1]);
+	return { points, extremes, from, to, fromHours };
 }
 
 /** The hours of a day at 0, 3, 6 ... 21 h (local), those the forecast has. */

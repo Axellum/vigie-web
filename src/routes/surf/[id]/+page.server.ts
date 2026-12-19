@@ -25,7 +25,7 @@ async function settled<T>(call: Promise<T>): Promise<T | undefined> {
 
 // The forecast of one spot for the next three days, as the API worked it out; 404 for a spot the API does not know.
 // Beside it, the tide of the spot over two days (its highs, lows and coefficients, for the loupe of the day), the verdicts
-// for surf, kite, boat and shore fishing and the nearest wave buoy: if the verdicts do not answer,
+// for surf, kite, boat and shore fishing and the nearest wave buoy: if the verdicts or the tide do not answer,
 // the page keeps its forecast and says so, and is kept one minute only so that the next visit asks again.
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	let forecast: SurfForecast | null = null;
@@ -52,9 +52,11 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			settled(getSurfBuoys()),
 			settled(getSpotStation(params.id)),
 			// A tide the API cannot give leaves the loupe to the tide of the forecast's hours.
-			settled(getTides(forecast.spot.lat, forecast.spot.lon)).catch(() => undefined)
+			settled(getTides(forecast.spot.lat, forecast.spot.lon))
 		]);
 		tides = tideRead?.value ?? null;
+		// The tide asked again soon: the loupe is the poorer without it (a spot without any is `null`, not a failure).
+		if (tideRead === undefined) failed = true;
 		verdicts = activities?.value ?? null;
 		// A spot whose forecast the API gave but whose verdicts it did not is a failure of the verdicts, not a spot without any.
 		if (!verdicts) failed = true;

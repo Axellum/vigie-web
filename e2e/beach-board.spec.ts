@@ -23,7 +23,7 @@ test('a spot opens on the sea of the hour, three days and the tide of the day, a
 	await expect(days).toHaveCount(3);
 	await expect(days.first()).toHaveAttribute('aria-pressed', 'true');
 	await expect(days.nth(1)).toContainText('5,7 → 7,3 m');
-	await expect(days.nth(1)).toContainText('coef. 50 · 54');
+	await expect(days.nth(1)).toContainText('coef. estimés 50 · 54');
 
 	const loupe = board.getByRole('region', { name: /La marée du jour/ });
 	await expect(loupe.getByRole('heading')).toHaveText('La marée du jour · samedi 19 décembre');
@@ -43,6 +43,15 @@ test('a spot opens on the sea of the hour, three days and the tide of the day, a
 	// An hour of the loupe: the scene shows it.
 	await loupe.getByRole('button', { name: /06:00/ }).click();
 	await expect(board.getByRole('region', { name: /dimanche 20 décembre · 06:00/i })).toBeVisible();
+	// Back to the first day, which has no 06:00: its hour nearest to it.
+	await days.first().click();
+	await expect(board.getByRole('region', { name: /samedi 19 décembre · 15:00/i })).toBeVisible();
+	// The third day: the curve of the model stops in the afternoon, the hours of the forecast go on, and it says so.
+	await days.nth(2).click();
+	await expect(loupe).toContainText('Où la courbe du modèle s’arrête');
+	await expect(loupe).toContainText('pas pour la navigation');
+	// The credit of the tide model is in the credits of the page.
+	await expect(page.getByText(/EOT20/).first()).toBeAttached();
 
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 		page.viewportSize()!.width

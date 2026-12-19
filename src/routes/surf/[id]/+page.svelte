@@ -243,7 +243,8 @@
 			f?.attribution,
 			data.verdicts?.attribution,
 			data.buoy ? data.buoyAttribution : null,
-			data.station?.attribution
+			data.station?.attribution,
+			data.tides?.attribution
 		]}
 	/>
 </div>

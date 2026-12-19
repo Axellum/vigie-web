@@ -3,7 +3,15 @@
 	// the rose of its swells against the open sea of the beach, three day cards that choose the day, the day's tide in a
 	// 24-hour loupe and its hours every three hours. Choosing a day or an hour moves every part together. A value the API did
 	// not give is left out; where the tide service stops, the loupe draws the tide of the forecast's hours.
-	import { beachDays, dayTide, everyThreeHours, localHour, nearestHour } from '#lib/sea/beachBoard.js';
+	import {
+		atLocalHour,
+		beachDays,
+		dayTide,
+		everyThreeHours,
+		localHour,
+		midnightOf,
+		nearestHour
+	} from '#lib/sea/beachBoard.js';
 	import {
 		compass,
 		dayLabel,
@@ -32,14 +40,14 @@
 	const tide = $derived(day ? dayTide(day, tides) : null);
 	const columns = $derived(day ? everyThreeHours(day) : []);
 
-	/** Another day: the same hour of it when the forecast has it, else its noon, else its first hour. */
+	/** Another day: the same hour of it, else the hour of it nearest to that one (its first, on a day that starts late). */
 	function pickDay(i: number) {
 		const d = days[i];
 		const at = hour ? localHour(hour.t) : 12;
-		picked = (d.hours.find((h) => localHour(h.t) === at) ?? nearestHour(d.hours, d.t + 12 * 3600))?.t ?? null;
+		picked = nearestHour(d.hours, atLocalHour(midnightOf(d.t), at))?.t ?? null;
 	}
 
-	/** "sam. 19", for the day cards of a phone. */
+	/** "sam. 19", for the day cards of a phone (the month is in the heading of the scene and of the loupe). */
 	const shortDay = (t: number) =>
 		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
 			weekday: 'short',
@@ -53,7 +61,17 @@
 		`${v >= 0 ? '+' : '−'}${Math.abs(v).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`;
 	const dot = (parts: (string | null | false)[]) => parts.filter(Boolean).join(' · ');
 	const swellOf = (sw: SurfHour['swell'], digits = 1) =>
-		dot([m(sw.height, digits), sw.period != null && `${fmt(sw.period, 0)} s`]);
+		dot([
+			m(sw.height, digits),
+			sw.period != null && `${fmt(sw.period, 0)} s`,
+			sw.from != null && compass(lang, sw.from)
+		]);
+	/** The gusts and the estimated coefficients of a day card. */
+	const dayExtra = (d: (typeof days)[number]) =>
+		dot([
+			d.gustMax != null && `${surfText(lang, 'gusts')} ${fmt(d.gustMax, 0)} km/h`,
+			d.coefficients.length > 0 && `${surfText(lang, 'coefEst')} ${d.coefficients.join(' · ')}`
+		]);
 	// The line under the big figure, and the two pills of the scene ([before, figure, after]).
 	const seaLine = $derived(
 		hour
@@ -130,18 +148,22 @@
 		return [60 + Math.sin(a) * r, 60 - Math.cos(a) * r];
 	};
 	const sector = (a: number, b: number) => {
+		// The whole horizon: a circle (its two ends would meet and draw nothing).
+		if (Math.abs(b - a) >= 360)
+			return `M${60 - R} 60a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0Z`;
 		const [x0, y0] = tip(a, R);
 		const [x1, y1] = tip(b, R);
 		const wide = (b - a + 360) % 360 > 180 ? 1 : 0;
 		return `M60 60L${x0.toFixed(1)} ${y0.toFixed(1)}A${R} ${R} 0 ${wide} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}Z`;
 	};
-	const tallest = $derived(Math.max(0.1, ...columns.map((h) => h.swell.height ?? 0)));
+	// One scale for the three days: the same swell draws the same bar whatever the day.
+	const tallest = $derived(Math.max(0.1, ...days.flatMap((d) => d.hours.map((h) => h.swell.height ?? 0))));
 </script>
 
 {#if hour && day && sea}
 	<div class="beach" data-testid="beach-board">
 		<section class="scene" aria-labelledby="beach-now">
-			<h2 id="beach-now" class="kicker">
+			<h2 id="beach-now" class="kicker" aria-live="polite">
 				{dayLabel(lang, hour.t)} · {hourLabel(lang, hour.t)}
 			</h2>
 			<p class="big">
@@ -203,9 +225,20 @@
 						<dd class="data">{swellOf(hour.secondary, 2)}</dd>
 					</div>
 				{/if}
+				{#if hour.wind.from != null || hour.wind.speed != null}
+					<div>
+						<dt><i class="k wnd"></i>{surfText(lang, 'wind')}</dt>
+						<dd class="data">
+							{dot([
+								hour.wind.speed != null && `${fmt(hour.wind.speed, 0)} km/h`,
+								hour.wind.from != null && compass(lang, hour.wind.from)
+							])}
+						</dd>
+					</div>
+				{/if}
 				{#if hour.windWave != null}
 					<div>
-						<dt><i class="k wnd"></i>{surfText(lang, 'windSea')}</dt>
+						<dt><i class="k none"></i>{surfText(lang, 'windSea')}</dt>
 						<dd class="data">{m(hour.windWave)}</dd>
 					</div>
 				{/if}
@@ -216,9 +249,6 @@
 					</div>
 				{/if}
 			</dl>
-			<p class="muted small">
-				{surfText(lang, 'facing', { dir: compass(lang, f.spot.facing), deg: Math.round(f.spot.facing) })}
-			</p>
 		</section>
 
 		<div class="days" role="group" aria-label={surfText(lang, 'daysPick')}>
@@ -228,13 +258,7 @@
 					{#if d.swellMin != null && d.swellMax != null}
 						<span class="data swell">{fmt(d.swellMin)} → {m(d.swellMax)}</span>
 					{/if}
-					<span class="muted small extra"
-						>{#if d.gustMax != null}{surfText(lang, 'gusts')}
-							{fmt(d.gustMax, 0)} km/h{/if}{#if d.coefficients.length}{d.gustMax != null
-								? ' · '
-								: ''}{surfText(lang, 'coef')}
-							{d.coefficients.join(' · ')}{/if}</span
-					>
+					{#if dayExtra(d)}<span class="muted small extra">{dayExtra(d)}</span>{/if}
 				</button>
 			{/each}
 		</div>
@@ -253,30 +277,40 @@
 				{/if}
 			</header>
 			{#if tide && span}
-				<svg viewBox="0 0 {W} {H + 18}" class="curve" aria-hidden="true" preserveAspectRatio="none">
-					<path d="{line}L{x(tide.points.at(-1)![0])} {H}L{x(tide.points[0][0])} {H}Z" class="area" />
-					<path d={line} class="line" vector-effect="non-scaling-stroke" />
-					{#each [0, 3, 6, 9, 12, 15, 18, 21] as hh (hh)}
-						<text x={(hh / 24) * W + 4} y={H + 15} class="lbl">{hh} h</text>
-					{/each}
+				<div class="plot">
+					<svg viewBox="0 0 {W} {H}" class="curve" aria-hidden="true" preserveAspectRatio="none">
+						<path d="{line}L{x(tide.points.at(-1)![0])} {H}L{x(tide.points[0][0])} {H}Z" class="area" />
+						<path d={line} class="line" vector-effect="non-scaling-stroke" />
+						{#if cursor != null}
+							<line
+								x1={x(cursor)}
+								x2={x(cursor)}
+								y1="0"
+								y2={H}
+								class="cursor"
+								vector-effect="non-scaling-stroke"
+							/>
+						{/if}
+					</svg>
+					<!-- The dots in HTML: round however wide the curve is drawn. -->
 					{#each tide.extremes as e (e.t)}
-						<circle cx={x(e.t)} cy={y(e.h)} r="5" class="ext" vector-effect="non-scaling-stroke" />
+						<span class="dot ext" style:left="{x(e.t) / 10}%" style:top="{(y(e.h) / H) * 100}%"></span>
 					{/each}
-					{#if cursor != null}
-						<line
-							x1={x(cursor)}
-							x2={x(cursor)}
-							y1="0"
-							y2={H}
-							class="cursor"
-							vector-effect="non-scaling-stroke"
-						/>
-						{#if cursorH != null}<circle cx={x(cursor)} cy={y(cursorH)} r="6" class="cur-dot" />{/if}
+					{#if cursor != null && cursorH != null}
+						<span class="dot cur" style:left="{x(cursor) / 10}%" style:top="{(y(cursorH) / H) * 100}%"></span>
 					{/if}
-				</svg>
-				{#if !tides || tide.extremes.length === 0}
-					<p class="muted small">{surfText(lang, 'loupeFromHours')}</p>
+				</div>
+				<div class="hours-axis" aria-hidden="true">
+					{#each [0, 3, 6, 9, 12, 15, 18, 21] as hh (hh)}
+						<span class="data" style:left="{x(atLocalHour(tide.from, hh)) / 10}%">{hh} h</span>
+					{/each}
+				</div>
+				{#if tide.fromHours}
+					<p class="muted small">
+						{surfText(lang, tide.extremes.length ? 'loupePartlyHours' : 'loupeFromHours')}
+					</p>
 				{/if}
+				<p class="muted small">{surfText(lang, 'tideNote')}</p>
 			{:else}
 				<p class="muted small">{surfText(lang, 'noTide')}</p>
 			{/if}
@@ -286,7 +320,9 @@
 						<button type="button" aria-pressed={h.t === hour.t} onclick={() => (picked = h.t)}>
 							<span class="data">{hourLabel(lang, h.t)}</span>
 							<span class="bar" aria-hidden="true"
-								><span style:height="{Math.round(((h.swell.height ?? 0) / tallest) * 100)}%"></span></span
+								>{#if h.swell.height != null}<span
+										style:height="{Math.round((h.swell.height / tallest) * 100)}%"
+									></span>{/if}</span
 							>
 							<b class="data">{m(h.swell.height)}</b>
 							{#if h.swell.period != null}<span class="muted small data">{fmt(h.swell.period, 0)} s</span
@@ -408,10 +444,6 @@
 		gap: 6px 14px;
 		align-items: center;
 	}
-	.rose p {
-		grid-column: 1 / -1;
-		margin: 0;
-	}
 	.ring {
 		fill: none;
 		stroke: var(--line);
@@ -478,6 +510,9 @@
 	.k.wnd {
 		background: #f0b34a;
 	}
+	.k.none {
+		background: transparent;
+	}
 	.days {
 		grid-area: days;
 		display: grid;
@@ -540,9 +575,14 @@
 		text-transform: uppercase;
 		color: var(--muted);
 	}
+	.plot {
+		position: relative;
+		height: 150px;
+	}
 	.curve {
+		display: block;
 		width: 100%;
-		height: 170px;
+		height: 100%;
 	}
 	.area {
 		fill: color-mix(in srgb, #4aa3f0 18%, transparent);
@@ -552,21 +592,41 @@
 		stroke: #4aa3f0;
 		stroke-width: 3;
 	}
-	.ext {
-		fill: var(--surface);
-		stroke: #4aa3f0;
-		stroke-width: 2.5;
-	}
 	.cursor {
 		stroke: var(--accent);
 		stroke-width: 2;
 	}
-	.cur-dot {
-		fill: var(--accent);
+	.dot {
+		position: absolute;
+		width: 10px;
+		height: 10px;
+		margin: -5px 0 0 -5px;
+		border-radius: 50%;
 	}
-	.lbl {
-		font: 11px var(--font-data);
-		fill: var(--muted);
+	.dot.ext {
+		background: var(--surface);
+		border: 2.5px solid #4aa3f0;
+	}
+	.dot.cur {
+		width: 12px;
+		height: 12px;
+		margin: -6px 0 0 -6px;
+		background: var(--accent);
+	}
+	.hours-axis {
+		position: relative;
+		height: 16px;
+		font-size: 11px;
+		color: var(--muted);
+	}
+	.hours-axis span {
+		position: absolute;
+		top: 0;
+		transform: translateX(-50%);
+		white-space: nowrap;
+	}
+	.hours-axis span:first-child {
+		transform: none;
 	}
 	.cols {
 		list-style: none;
@@ -640,15 +700,17 @@
 			align-items: baseline;
 		}
 		.day {
-			padding: 10px;
+			padding: 8px 6px;
 			align-items: center;
 			text-align: center;
 		}
 		.day .swell {
-			font-size: 14px;
+			font-size: 13px;
+			white-space: nowrap;
 		}
 		.day .small {
-			display: none;
+			font-size: 10.5px;
+			line-height: 1.3;
 		}
 		.day .long {
 			display: none;
@@ -658,6 +720,26 @@
 		}
 		.cols {
 			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+		/* Every six hours on a phone: the labels of three hours would touch. */
+		.hours-axis span:nth-child(even) {
+			display: none;
+		}
+		.rose {
+			grid-template-columns: 96px minmax(0, 1fr);
+			gap: 6px 10px;
+		}
+		.rose svg {
+			width: 96px;
+			height: 96px;
+		}
+		.rose dl div {
+			flex-wrap: wrap;
+			column-gap: 8px;
+		}
+		.rose dd {
+			white-space: nowrap;
+			margin-left: auto;
 		}
 	}
 </style>

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { SurfHour } from '../surf';
 import type { TideCurve } from '../tides';
-import { beachDays, dayTide, everyThreeHours, localHour, nearestHour } from './beachBoard';
+import {
+	atLocalHour,
+	beachDays,
+	dayTide,
+	everyThreeHours,
+	localHour,
+	midnightOf,
+	nearestHour
+} from './beachBoard';
 
 // 19 December 2026, 00:00 in Paris (23:00 UTC the day before).
 const MIDNIGHT = Date.UTC(2026, 11, 18, 23) / 1000;
@@ -27,10 +35,10 @@ const hour = (
 	rating: null
 });
 
-const tides = (heights: [number, number][]): TideCurve =>
+const tides = (heights: [number, number][], source: 'model' | 'official' = 'model'): TideCurve =>
 	({
 		model: 'EOT20',
-		prediction: { source: 'model' } as TideCurve['prediction'],
+		prediction: { source } as TideCurve['prediction'],
 		cell: null,
 		start: heights[0][0],
 		end: heights.at(-1)![0],
@@ -120,5 +128,55 @@ describe('the tide of a day', () => {
 
 	it('draws nothing without a tide', () => {
 		expect(dayTide(day(null), null)).toBeNull();
+	});
+
+	it('goes on with the hours of the forecast where the curve of the same model stops, and says so', () => {
+		// The service stops at 15:00, as the two days it is asked for end in the afternoon of the third.
+		const curve = tides(Array.from({ length: 31 }, (_, i) => [MIDNIGHT + i * 1800, 0]));
+		const t = dayTide(day(0.5), curve)!;
+		expect(t.points.at(-1)).toEqual([MIDNIGHT + 23 * H, 0.73]);
+		expect(t.points.filter(([x]) => x > MIDNIGHT + 15 * H)).toHaveLength(8);
+		expect(t.fromHours).toBe(true);
+		// The low water of 06:00 is on the part of the service; none is said on the part of the hours.
+		expect(t.extremes.map((e) => e.t)).toEqual([MIDNIGHT + 6 * H]);
+	});
+
+	it('never joins an official prediction to the hours: another datum', () => {
+		const partial = tides(
+			Array.from({ length: 31 }, (_, i) => [MIDNIGHT + i * 1800, 3]),
+			'official'
+		);
+		const t = dayTide(day(0.5), partial)!;
+		expect(t.points).toHaveLength(24);
+		expect(t.points.every(([, h]) => h < 1)).toBe(true);
+		expect(t.extremes).toEqual([]);
+		const whole = tides(
+			Array.from({ length: 97 }, (_, i) => [MIDNIGHT + i * 900, 3]),
+			'official'
+		);
+		expect(dayTide(day(0.5), whole)!.points.every(([, h]) => h === 3)).toBe(true);
+	});
+});
+
+describe('the days that change the hour', () => {
+	// 29 March 2026 (23 hours in Paris) and 25 October 2026 (25 hours).
+	const spring = Date.UTC(2026, 2, 28, 23) / 1000;
+	const autumn = Date.UTC(2026, 9, 24, 22) / 1000;
+
+	it('finds the midnights that start and end them', () => {
+		expect(midnightOf(spring + 10 * H)).toBe(spring);
+		expect(midnightOf(spring + 26 * H) - spring).toBe(23 * H);
+		expect(midnightOf(autumn + 10 * H)).toBe(autumn);
+		expect(midnightOf(autumn + 27 * H) - autumn).toBe(25 * H);
+	});
+
+	it('gives each day its own 23 or 25 hours of tide, and the hours of its clock', () => {
+		const hours = Array.from({ length: 25 }, (_, i) => hour(autumn + i * H, 1, null, i / 10));
+		const [first] = beachDays(hours, null);
+		expect(first.hours).toHaveLength(25);
+		const t = dayTide(first, null)!;
+		expect(t.to - t.from).toBe(25 * H);
+		expect(localHour(atLocalHour(t.from, 21))).toBe(21);
+		expect(localHour(atLocalHour(spring, 21))).toBe(21);
 	});
 });

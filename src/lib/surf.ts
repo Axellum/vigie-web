@@ -561,12 +561,16 @@ const TEXT = {
 		windSea: 'Mer du vent',
 		roseTitle: 'Houles et vent à {hour}',
 		daysPick: 'Choisir le jour',
-		coef: 'coef.',
+		coefEst: 'coef. estimés',
 		loupe: 'La marée du jour · {day}',
 		hw: 'PM',
 		lw: 'BM',
 		loupeFromHours:
 			'Marée tirée des heures de la prévision : pas de pleine ni de basse mer calculée ce jour-là.',
+		loupePartlyHours:
+			'Où la courbe du modèle s’arrête, la marée vient des heures de la prévision : pleines et basses mers non calculées sur cette partie.',
+		tideNote:
+			'Marée d’un modèle mondial au large, coefficients estimés par Vigie à Brest (pas ceux du SHOM) : pas pour la navigation ; dans une baie, un port ou un estuaire elle peut avoir une heure d’écart ou plus.',
 		noTide: 'Pas de marée pour ce jour.',
 		everyThree: 'Toutes les 3 heures'
 	},
@@ -662,11 +666,15 @@ const TEXT = {
 		windSea: 'Wind sea',
 		roseTitle: 'Swells and wind at {hour}',
 		daysPick: 'Choose the day',
-		coef: 'coef.',
+		coefEst: 'est. coef.',
 		loupe: 'The tide of the day · {day}',
 		hw: 'HW',
 		lw: 'LW',
 		loupeFromHours: 'Tide drawn from the hours of the forecast: no high or low water worked out that day.',
+		loupePartlyHours:
+			'Where the curve of the model stops, the tide comes from the hours of the forecast: no high or low water worked out on that part.',
+		tideNote:
+			'Tide of a global model off the coast, coefficients estimated by Vigie at Brest (not the official ones): not for navigation; in a bay, a harbour or an estuary it can be an hour or more off.',
 		noTide: 'No tide for this day.',
 		everyThree: 'Every 3 hours'
 	}
