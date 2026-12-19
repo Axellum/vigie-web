@@ -6,12 +6,14 @@
 import type { Box } from './geo';
 import {
 	RADAR_GONE_MS,
+	RADAR_PROVISIONAL_REFRESH_MS,
 	RADAR_REFRESH_MS,
 	radarAreaOf,
 	radarCreditKey,
 	radarNowcastTiles,
 	radarNowcastWanted,
 	radarOtherAreas,
+	radarStamp,
 	radarTiles,
 	type Radar,
 	type RadarArea,
@@ -193,7 +195,7 @@ export class RadarLayer {
 			if (!radar || epoch === null) continue;
 			others.push({
 				epoch,
-				tiles: radarTiles(other, epoch),
+				tiles: radarTiles(other, radarStamp(radar, epoch)),
 				kind: 'observed',
 				bounds: radar.bounds,
 				minZoom: radar.minZoom,
@@ -236,7 +238,7 @@ export class RadarLayer {
 						}
 					: {
 							epoch: f.epoch,
-							tiles: radarTiles(area, f.epoch),
+							tiles: radarTiles(area, radarStamp(d, f.epoch)),
 							kind: 'observed'
 						}
 			),
@@ -268,7 +270,7 @@ export class RadarLayer {
 		if (!frame || !this.area) return null;
 		return frame.kind === 'nowcast' && this.nowcast
 			? radarNowcastTiles(frame.epoch, this.nowcast.runUtc)
-			: radarTiles(this.area, frame.epoch);
+			: radarTiles(this.area, radarStamp(this.data, frame.epoch));
 	}
 
 	#isFrameReady(epoch: number): boolean {
@@ -419,7 +421,12 @@ export class RadarLayer {
 		if (this.#loaded?.area !== area) return void this.#load(area);
 		// The centre of the view crossed the border of France on Europe's mosaic: the PIAF frames come or go, the images stay.
 		if (this.#loaded.nowcastAsked !== radarNowcastWanted(this.#view, area)) void this.#syncNowcast(area);
-		const wait = this.status === 'failed' ? RETRY_MS : RADAR_REFRESH_MS;
+		const wait =
+			this.status === 'failed'
+				? RETRY_MS
+				: this.#loaded.radar.provisional
+					? RADAR_PROVISIONAL_REFRESH_MS
+					: RADAR_REFRESH_MS;
 		if (this.status === 'idle' || Date.now() - this.#at > wait) void this.#load(area);
 	}
 
@@ -429,7 +436,12 @@ export class RadarLayer {
 		for (const area of this.otherAreas) {
 			const held = this.#others[area];
 			if (this.#asking.has(area)) continue;
-			const wait = held?.radar == null && held ? RETRY_MS : RADAR_REFRESH_MS;
+			const wait =
+				held?.radar == null && held
+					? RETRY_MS
+					: held?.radar?.provisional
+						? RADAR_PROVISIONAL_REFRESH_MS
+						: RADAR_REFRESH_MS;
 			if (held && Date.now() - held.at <= wait) continue;
 			void this.#loadOther(area);
 		}

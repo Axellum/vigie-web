@@ -6,6 +6,7 @@ import {
 	radarAreaOf,
 	radarCreditKey,
 	radarFromApi,
+	radarStamp,
 	radarLeadMinutes,
 	radarNowcastFromApi,
 	radarNowcastTiles,
@@ -55,6 +56,44 @@ describe('radar', () => {
 		expect(radarFromApi({ status: 'unavailable', frames: [] })).toBeNull();
 		expect(radarFromApi({ ...body(3), frames: [] })).toBeNull();
 		expect(radarFromApi({ ...body(3), legend: [] })).toBeNull();
+	});
+
+	it('addresses a provisional image of Europe at its own stamp, and asks its list again sooner', () => {
+		const b = body(3);
+		const [newest, middle, oldest] = b.frames;
+		// The API of the gateway with completeness: the newest image is Météo-France's radars alone, before OPERA's.
+		Object.assign(newest, { complete: false, stamp: `${newest.epoch}-0` });
+		Object.assign(middle, { complete: true, stamp: String(middle.epoch) });
+		const r = radarFromApi(b);
+		expect(r?.frames).toEqual([oldest.epoch, middle.epoch, newest.epoch]);
+		expect(r?.stamps).toEqual({ [newest.epoch]: `${newest.epoch}-0` });
+		expect(r?.provisional).toBe(true);
+		expect(radarTiles('europe', radarStamp(r, newest.epoch))).toBe(
+			`/data/radar/europe/${newest.epoch}-0/{z}/{x}/{y}.png`
+		);
+		expect(radarTiles('europe', radarStamp(r, middle.epoch))).toBe(
+			`/data/radar/europe/${middle.epoch}/{z}/{x}/{y}.png`
+		);
+		// Once complete, the same image is at its epoch, and the list keeps its usual rhythm.
+		Object.assign(newest, { complete: true, stamp: String(newest.epoch) });
+		const done = radarFromApi(b);
+		expect(done?.stamps).toBeUndefined();
+		expect(done?.provisional).toBeUndefined();
+		expect(radarStamp(done, newest.epoch)).toBe(String(newest.epoch));
+	});
+
+	it('reads an API without stamps as before, and follows no stamp that does not name its image', () => {
+		const plain = radarFromApi(body(3));
+		expect(plain?.stamps).toBeUndefined();
+		expect(plain?.provisional).toBeUndefined();
+		const b = body(2);
+		const [newest, oldest] = b.frames;
+		Object.assign(newest, { complete: false });
+		Object.assign(oldest, { stamp: '../../1-0' });
+		const r = radarFromApi(b);
+		expect(r?.stamps).toEqual({ [newest.epoch]: `${newest.epoch}-0` });
+		expect(radarStamp(r, oldest.epoch)).toBe(String(oldest.epoch));
+		expect(radarStamp(null, 7)).toBe('7');
 	});
 
 	it('addresses the tiles on the site', () => {

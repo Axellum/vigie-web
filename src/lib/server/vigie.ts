@@ -206,6 +206,10 @@ export const TTL_S = {
 	seaPlaceIds: 21_600,
 	// The radar sends an image every 5 minutes; the list is not asked again before. A tile of an image never changes.
 	radar: 300,
+	// A list whose newest image is provisional (Europe's mosaic before OPERA's radars, about 2 minutes): asked again sooner.
+	radarProvisional: 45,
+	// A tile the API sends without `immutable` (an image still provisional at the address of its epoch): shared, not kept.
+	radarTileShort: 60,
 	// The weather of the towns the API keeps ready (read twice an hour, at 7 and 47 past, ADR 0089 of vigie-api; served with
 	// `max-age=300`) is asked again after a minute, once for every visitor, so that a new read shows within a minute of the API having
 	// it; an answer the site cannot use (the API has no fresh one, or not yet the rain of 3 hours) is asked again after a minute too.
@@ -1143,34 +1147,67 @@ export function getTideTile(level: TideLevel, x: number, y: number): Promise<Cac
 	});
 }
 
+/** The time a list of radar images is kept: 5 minutes, or 45 seconds while its newest image is provisional. */
+export const radarListTtl = (radar: Radar | null): number =>
+	radar?.provisional ? TTL_S.radarProvisional : TTL_S.radar;
+
 /** The images of the rain radar of an area (`/v1/radar/{area}`), kept 5 minutes; null when the gateway has none. */
 export async function getRadar(area: RadarArea = 'france'): Promise<Cached<Radar | null>> {
-	return cache.get(`radar:${area}`, TTL_S.radar * 1000, async () =>
-		radarFromApi(await getJson(`/v1/radar/${area}`, 15_000))
+	return cache.get(
+		`radar:${area}`,
+		(radar: Radar | null) => radarListTtl(radar) * 1000,
+		async () => radarFromApi(await getJson(`/v1/radar/${area}`, 15_000))
 	);
 }
 
-/** One tile (PNG) of an image of the radar, relayed as the API sends it; null for an image the API does not list. */
+/** A tile of the radar and how long it may be kept: `immutable` as the API says it (a provisional image at its epoch is not). */
+export interface RadarTile {
+	tile: Uint8Array;
+	immutable: boolean;
+	maxAge: number;
+}
+
+/**
+ * What the API's answer says of a radar tile's life: `immutable` and its `max-age` (a day at most), or not immutable when it
+ * says `X-Radar-Complete: 0` without the provisional address, or a `Cache-Control` without `immutable`. An answer with no
+ * `Cache-Control` (an API before the stamps) is a tile of an image, as it always was: a day.
+ */
+export function radarTileLife(
+	headers: Pick<Headers, 'get'>,
+	pinned: boolean
+): { immutable: boolean; maxAge: number } {
+	const control = headers.get('cache-control');
+	const age = Number(/\bmax-age=(\d+)/.exec(control ?? '')?.[1] ?? NaN);
+	const maxAge = Number.isFinite(age) && age > 0 ? Math.min(age, TTL_S.radarTile) : TTL_S.radarTile;
+	const provisional = headers.get('x-radar-complete') === '0' && !pinned;
+	const immutable = !provisional && (control === null || /\bimmutable\b/i.test(control));
+	return immutable ? { immutable, maxAge } : { immutable, maxAge: Math.min(maxAge, TTL_S.radarTileShort) };
+}
+
+/**
+ * One tile (PNG) of an image of the radar, relayed as the API sends it, at the image's stamp (`<epoch>` or `<epoch>-0`); null for
+ * an image the API does not list. A tile the API does not say immutable is not kept: only the visitors asking at once share it.
+ */
 export async function getRadarTile(
 	area: RadarArea,
-	epoch: number,
+	stamp: number | string,
 	z: number,
 	x: number,
 	y: number
-): Promise<Uint8Array | null> {
+): Promise<RadarTile | null> {
+	const pinned = String(stamp).endsWith('-0');
+	const ttl = (got: RadarTile | null) =>
+		got === null ? MISSING_IMAGE_TTL_MS : got.immutable ? got.maxAge * 1000 : 0;
 	// The whole address is the key; a tile the API does not list (404) is asked again after a short delay, not kept a day.
-	const cached = await radarTiles.get(
-		`${area}:${epoch}:${z}:${x}:${y}`,
-		imageTtl(TTL_S.radarTile),
-		async () => {
-			const response = await fetchPngResponse(
-				`/v1/radar/${area}/tiles/${epoch}/${z}/${x}/${y}.png`,
-				'radar_tile',
-				'a radar tile'
-			);
-			return response ? new Uint8Array(await response.arrayBuffer()) : null;
-		}
-	);
+	const cached = await radarTiles.get<RadarTile | null>(`${area}:${stamp}:${z}:${x}:${y}`, ttl, async () => {
+		const response = await fetchPngResponse(
+			`/v1/radar/${area}/tiles/${stamp}/${z}/${x}/${y}.png`,
+			'radar_tile',
+			'a radar tile'
+		);
+		if (!response) return null;
+		return { tile: new Uint8Array(await response.arrayBuffer()), ...radarTileLife(response.headers, pinned) };
+	});
 	return cached.value;
 }
 

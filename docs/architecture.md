@@ -85,6 +85,10 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   apart), Play, a slider, the legend. The list of images is `/data/radar.json` (kept 5 minutes, asked at most once every 5);
   the tiles are relayed by `/data/radar/<epoch>/<z>/<x>/<y>.png` (only images the API lists; kept a day by browsers, the
   site's rate limit does not count `.png`), so a visitor's requests go to the site, never to the API's rate-limited front.
+  A provisional image of Europe's mosaic (Météo-France's radars alone, OPERA's about 2 minutes later; the API says
+  `complete: false` and `stamp: "<epoch>-0"`) has its own address, `/data/radar/europe/<epoch>-0/...`; while the newest image
+  is provisional the list is kept 45 seconds, and a tile the API does not say `immutable` (a provisional image asked at its
+  epoch) is neither kept by the site nor by browsers past a minute. An API without stamps gives every image at its epoch.
   The map draws only the image shown until the first Play or slider move, then loads the 8 images (about 20 tiles each over
   a screen) so the animation does not wait. Measured rain, not a forecast.
 - **Measured wind** (Météo-France, through the API: `GET /v1/stations/wind` for the ground stations, `GET /v1/sea/buoys` for

@@ -88,11 +88,12 @@ export function routeOf(
 }
 
 const IMMUTABLE_OBSERVED_RADAR =
-	/^\/data\/radar\/(?:(?:france|antilles|reunion|new-caledonia|europe|north-america)\/)?\d+\/\d+\/\d+\/\d+\.png$/;
+	/^\/data\/radar\/(?:(?:france|antilles|reunion|new-caledonia|europe|north-america)\/)?\d+(?:-0)?\/\d+\/\d+\/\d+\.png$/;
 const IMMUTABLE_NOWCAST_RADAR = /^\/data\/radar\/france\/nowcast\/tiles\/\d+\/\d+\/\d+\/\d+\.png$/;
 
 /**
- * Whether a radar tile URL names an immutable image: an observed mosaic frame (`/data/radar/<area>/<epoch>/...`) or a
+ * Whether a radar tile URL names an immutable image: an observed mosaic frame (`/data/radar/<area>/<epoch>/...`, or
+ * `<epoch>-0` for the provisional image of Europe's mosaic, which has its own address), or a
  * PIAF nowcast tile pinned to its run (`?run=<epoch>`). Unpinned nowcast URLs (`without ?run=`) change every 5 minutes.
  */
 export function isImmutableRadarTile(url: URL): boolean {
