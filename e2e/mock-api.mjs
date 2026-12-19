@@ -945,7 +945,10 @@ const answer = (req, res) => {
 		res.writeHead(200, { 'content-type': 'application/json' });
 		const lat = Number(url.searchParams.get('lat'));
 		const lon = Number(url.searchParams.get('lon'));
-		let body = read(file);
+		// The cell of Chamonix (without an elevation): the point recorded there, a place in a massif with the storms of the day, the
+		// drought restrictions and the rain of the hour in 5-minute steps (fixtures/point-chamonix.json, for the home page).
+		const chamonix = elevation === null && Math.abs(lat - 45.9) < 0.01 && Math.abs(lon - 6.85) < 0.01;
+		let body = read(chamonix ? 'point-chamonix.json' : file);
 		// Around La Rochelle (a place no other test asks for), the point moved by whole days to look read today, so that the bar of
 		// every forecast has hours and days to come (e2e/home-frame.spec.ts). Full web responses also receive 72h hourly, 3h medium
 		// range (+72h..+168h), and 14/15-day daily forecasts dynamically without altering `point.json`.

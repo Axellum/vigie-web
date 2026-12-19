@@ -1,0 +1,116 @@
+// The home page as an editorial grid (src/routes/home): what its tiles read of a place's state, kept pure so that the tests
+// and the page share it. A value the API did not give is left out; nothing is made up.
+import { avalancheTone } from './avalanches';
+import { droughtSeverityTone, type DroughtLevel, type DroughtStatus } from './drought';
+import type { Lang } from './i18n';
+import type { Level, PointWeather, WarningSummary } from './types';
+import { dayColumns, type DayColumn, type RainBar } from './widget/board';
+
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** One item of the band of alerts at the top: the official warnings first, then what the place's data says. */
+export type HomeAlert =
+	| { kind: 'warning'; tone: Level; warning: WarningSummary; more: number }
+	| { kind: 'avalanche'; tone: Level; level: number; region: string | null }
+	| { kind: 'storm'; tone: Level; level: 'possible' | 'likely' | 'strong'; peak: number | null }
+	| { kind: 'drought'; tone: Level; level: DroughtLevel };
+
+const RANK: Record<Level, number> = { RED: 0, ORANGE: 1, YELLOW: 2, GREEN: 3 };
+
+/**
+ * The band of alerts: the strongest official warning of the place (with how many others), the avalanche danger from 2 of 5
+ * (a level 1 is said in its own tile), the storms the model forecasts for the day (a forecast, never a warning) and the drought
+ * restrictions. `warnings` come sorted by level, the strongest first, as the place's state gives them.
+ */
+export function homeAlerts(input: {
+	warnings: WarningSummary[];
+	/** The avalanche summary of the place: the bulletin of its massif, or what the weather's answer says of it. */
+	avalanche: { status: string; maxLevel: number | null; regionName: string | null } | null;
+	storms: PointWeather['storms'];
+	drought: Pick<DroughtStatus, 'maxLevel'> | null;
+}): HomeAlert[] {
+	const out: HomeAlert[] = [];
+	const others: HomeAlert[] = [];
+	const first = input.warnings.find((w) => w.level != null);
+	if (first)
+		out.push({
+			kind: 'warning',
+			tone: first.level as Level,
+			warning: first,
+			more: input.warnings.length - 1
+		});
+	const a = input.avalanche;
+	if (a?.status === 'active' && num(a.maxLevel) && a.maxLevel >= 2)
+		others.push({
+			kind: 'avalanche',
+			tone: avalancheTone(a.maxLevel) ?? 'YELLOW',
+			level: a.maxLevel,
+			region: a.regionName
+		});
+	const s = input.storms;
+	if (s)
+		others.push({
+			kind: 'storm',
+			tone: s.level === 'possible' ? 'YELLOW' : 'ORANGE',
+			level: s.level,
+			peak: s.peakPer100km2
+		});
+	const d = input.drought?.maxLevel ?? null;
+	const dTone = droughtSeverityTone(d);
+	if (d && dTone) others.push({ kind: 'drought', tone: dTone, level: d });
+	// A stable sort: the same tone keeps the order above.
+	return [...out, ...others.sort((x, y) => RANK[x.tone] - RANK[y.tone])];
+}
+
+/** The rain of the next hour in four quarters, mm, from the steps of the nowcast; none when the steps do not say when they start. */
+export function rainQuarters(bars: RainBar[], now: number): { from: number; mm: number }[] {
+	if (!bars.length || !bars[0].known) return [];
+	const out: { from: number; mm: number }[] = [];
+	for (let q = 0; q < 4; q++) {
+		const from = now + q * 900,
+			to = from + 900;
+		let mm = 0,
+			covered = 0;
+		for (const b of bars) {
+			const start = Math.max(b.at, from),
+				end = Math.min(b.at + b.minutes * 60, to);
+			if (end <= start) continue;
+			mm += (b.r * (end - start)) / 3600;
+			covered += end - start;
+		}
+		// A quarter the steps do not cover (the half hour of the Antilles) is not said.
+		if (covered < 600) break;
+		out.push({ from, mm: Math.round(mm * 100) / 100 });
+	}
+	return out;
+}
+
+/** A day of the five, with what the daily answer adds to the columns of the widget. */
+export interface HomeDay extends DayColumn {
+	rainProbabilityPct: number | null;
+	snowCm: number | null;
+	windMaxKmh: number | null;
+	gustMaxKmh: number | null;
+	windDeg: number | null;
+}
+
+/** The next five days, today first (by the place's date); fewer than two days: none. */
+export function homeDays(w: PointWeather | null, now: number, lang: Lang): HomeDay[] {
+	return dayColumns(w, now, lang, 5).map((col) => {
+		const d = w?.daily.find((x) => x.date === col.date);
+		return {
+			...col,
+			rainProbabilityPct: d?.rainProbabilityPct ?? null,
+			snowCm: d?.snowfallCm ?? null,
+			windMaxKmh: d?.windMaxKmh ?? null,
+			gustMaxKmh: d?.gustMaxKmh ?? null,
+			windDeg: d?.windDeg ?? null
+		};
+	});
+}
+
+/** The share of the widest rain of the five days a day's rain takes, for its bar (0 to 1). */
+export function rainShare(days: HomeDay[], mm: number | null): number {
+	const top = Math.max(0, ...days.map((d) => d.mm ?? 0));
+	return top > 0 && num(mm) ? Math.min(1, mm / top) : 0;
+}

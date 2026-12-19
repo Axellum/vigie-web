@@ -3,7 +3,7 @@
 // and the pages that are none (sources, about, account...) are under the dock's menu.
 import type { Key } from './i18n';
 
-export type ViewId = 'map' | 'sea' | 'place';
+export type ViewId = 'home' | 'map' | 'sea' | 'place';
 
 export interface View {
 	id: ViewId;
@@ -18,6 +18,7 @@ export interface View {
 
 /** The views of the dock, in its order. */
 export const VIEWS: readonly View[] = [
+	{ id: 'home', href: '/home', key: 'nav.home', label: 'nav.home', short: 'nav.home' },
 	{ id: 'map', href: '/', key: 'nav.map', label: 'nav.mapShort', short: 'nav.mapShort' },
 	{ id: 'sea', href: '/sea', key: 'nav.sea', label: 'nav.sea', short: 'nav.sea' },
 	{ id: 'place', href: '/near', key: 'nav.place', label: 'nav.place', short: 'nav.placeShort' }
@@ -32,6 +33,7 @@ const under = (path: string, base: string) => path === base || path.startsWith(`
  */
 export function viewOf(path: string): ViewId | null {
 	if (path === '/') return 'map';
+	if (under(path, '/home')) return 'home';
 	if (['/countries', '/country', '/warning', '/alert', '/travel', '/sky'].some((b) => under(path, b)))
 		return 'map';
 	if (under(path, '/sea') || under(path, '/surf')) return 'sea';
@@ -40,14 +42,14 @@ export function viewOf(path: string): ViewId | null {
 }
 
 /** The pages that read a place from the address (`#lat,lon[,radius[,profile]]`) and follow it when it changes. */
-const READS_PLACE = ['/near'];
+export const READS_PLACE = ['/home', '/near'];
 
 /**
  * Where a followed place of the ribbon leads from the page at `path`: the same page with the place in its address when
- * the page reads one, else the place's own page.
+ * the page reads one, else the home page of the place.
  */
 export function placeTarget(path: string, hash: string): string {
-	return READS_PLACE.includes(path) ? hash : `/near${hash}`;
+	return READS_PLACE.includes(path) ? hash : `/home${hash}`;
 }
 
 /** The pages of the dock's menu: the site's pages that are not a view (an account's pages are at the top on a computer). */

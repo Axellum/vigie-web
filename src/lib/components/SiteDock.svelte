@@ -81,7 +81,9 @@
 		stroke="currentColor"
 		stroke-width="1.9"
 	>
-		{#if id === 'map'}
+		{#if id === 'home'}
+			<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z" stroke-linejoin="round" />
+		{:else if id === 'map'}
 			<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20Z" stroke-linejoin="round" />
 			<path d="M9 4v13.5M15 6.5V20" />
 		{:else if id === 'sea'}
