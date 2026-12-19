@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RadarLayer } from './radarLayer.svelte';
+import { LAST_STEP_MS, LOAD_GUARD_MS, RadarLayer, STEP_MS } from './radarLayer.svelte';
 
 // The site's route gives the card the images in the form of `Radar` (radar.ts). The card follows the area the map is on:
 // it asks the site for that area's images, appends optional PIAF +1h nowcast frames on France, shows only those, and drops
@@ -265,5 +265,125 @@ describe('RadarLayer', () => {
 		expect(layer.shown).toBe(false);
 		expect(layer.wanted).toBe(false);
 		expect(asked).toEqual([]);
+	});
+
+	it('counts nowcast leadMinutes from lastObs even when runUtc is older', async () => {
+		const olderRun = {
+			...nowcastBody,
+			runUtc: 1_794_994_800, // 10 min before lastObs (1_794_995_400)
+			frames: [
+				{ epoch: 1_794_995_700, leadMinutes: 15 },
+				{ epoch: 1_794_996_000, leadMinutes: 20 }
+			]
+		};
+		vi.stubGlobal('fetch', async (address: string) => {
+			if (address === '/data/radar/france/nowcast') {
+				return new Response(JSON.stringify(olderRun), { status: 200 });
+			}
+			const area = new URL(address, 'http://site').searchParams.get('area') ?? '';
+			return new Response(JSON.stringify(list(area)), { status: 200 });
+		});
+		const layer = new RadarLayer();
+		layer.move(FRANCE, 5);
+		layer.sync();
+		await vi.waitFor(() => expect(layer.hasNowcast).toBe(true));
+		expect(layer.timeline.slice(2).map((f) => f.leadMinutes)).toEqual([5, 10]);
+	});
+
+	it('does not preload on slider or ruler scrub, and collapses preload on move when paused', async () => {
+		stubFetch(true);
+		const layer = new RadarLayer();
+		layer.move(FRANCE, 5);
+		layer.sync();
+		await vi.waitFor(() => expect(layer.hasNowcast).toBe(true));
+		expect(layer.preload).toBe(false);
+
+		layer.choose(0);
+		expect(layer.preload).toBe(false);
+
+		layer.follow(1_794_995_700);
+		expect(layer.preload).toBe(false);
+		layer.release();
+
+		layer.toggle();
+		expect(layer.playing).toBe(true);
+		expect(layer.preload).toBe(true);
+
+		layer.pause();
+		expect(layer.playing).toBe(false);
+		// Moving or zooming while paused resets preload back to the active image only.
+		layer.move([-5, 42, 9, 51], 6);
+		expect(layer.preload).toBe(false);
+	});
+
+	it('paces #tick() by both STEP_MS/LAST_STEP_MS and frame readiness, with a 1.8 s guard for slow or errored frames', async () => {
+		vi.useFakeTimers();
+		try {
+			stubFetch(true);
+			const layer = new RadarLayer();
+			layer.move(FRANCE, 5);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.hasNowcast).toBe(true));
+
+			// Timeline: [obs0=1_794_995_100, obs1=1_794_995_400, fc0=1_794_995_700, fc1=1_794_996_000]
+			const [obs0, obs1, fc0, fc1] = layer.times;
+			expect(layer.epoch).toBe(obs1);
+
+			// Clicking Play from Now waits for obs0 to become ready while keeping Now visible.
+			layer.toggle();
+			expect(layer.playing).toBe(true);
+			expect(layer.epoch).toBe(obs1);
+			expect(layer.onMap('c')?.next).toBe(obs0);
+
+			// Once obs0 is ready (even after 120 ms), playback enters obs0 cleanly.
+			vi.advanceTimersByTime(120);
+			layer.markFrameReady(obs0);
+			expect(layer.epoch).toBe(obs0);
+			expect(layer.onMap('c')?.next).toBe(obs1);
+
+			// If obs1 finishes early (200 ms < STEP_MS), #tick() still waits full STEP_MS (600 ms).
+			vi.advanceTimersByTime(200);
+			layer.markFrameReady(obs1);
+			expect(layer.epoch).toBe(obs0);
+			vi.advanceTimersByTime(STEP_MS - 200 - 1);
+			expect(layer.epoch).toBe(obs0);
+			vi.advanceTimersByTime(1);
+			expect(layer.epoch).toBe(obs1);
+
+			// At obs1 (last observed before PIAF), minimum dwell is LAST_STEP_MS (1500 ms).
+			// Even if fc0 loads at 300 ms (or finishes via 404/503 non-blocking error), it waits LAST_STEP_MS.
+			vi.advanceTimersByTime(300);
+			layer.markFrameReady(fc0);
+			vi.advanceTimersByTime(LAST_STEP_MS - 300 - 1);
+			expect(layer.epoch).toBe(obs1);
+			vi.advanceTimersByTime(1);
+			expect(layer.epoch).toBe(fc0);
+
+			// If fc1 takes longer than STEP_MS (e.g. 1100 ms < 1800 ms), #tick() waits until fc1 is ready.
+			vi.advanceTimersByTime(STEP_MS);
+			expect(layer.epoch).toBe(fc0);
+			vi.advanceTimersByTime(500);
+			expect(layer.epoch).toBe(fc0);
+			layer.markFrameReady(fc1);
+			expect(layer.epoch).toBe(fc1);
+
+			// At fc1 (end of timeline), minimum dwell is LAST_STEP_MS (1500 ms), and if obs0 never fires ready
+			// again (e.g. stalled tile after a zoom), the 1800 ms guard forces advancement so playback never freezes.
+			layer.move(FRANCE, 5.01); // simulate viewport zoom while playing -> clears #readyEpochs and re-arms wait
+			expect(layer.playing).toBe(true);
+			vi.advanceTimersByTime(LAST_STEP_MS);
+			expect(layer.epoch).toBe(fc1);
+			vi.advanceTimersByTime(LOAD_GUARD_MS - LAST_STEP_MS - 1);
+			expect(layer.epoch).toBe(fc1);
+			vi.advanceTimersByTime(1);
+			expect(layer.epoch).toBe(obs0);
+
+			// Pause cancels timers cleanly.
+			layer.pause();
+			vi.advanceTimersByTime(5000);
+			expect(layer.epoch).toBe(obs0);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

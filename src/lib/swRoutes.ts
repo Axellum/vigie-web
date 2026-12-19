@@ -87,6 +87,32 @@ export function routeOf(
 	return 'other';
 }
 
+const IMMUTABLE_OBSERVED_RADAR =
+	/^\/data\/radar\/(?:(?:france|antilles|reunion|new-caledonia|europe|north-america)\/)?\d+\/\d+\/\d+\/\d+\.png$/;
+const IMMUTABLE_NOWCAST_RADAR = /^\/data\/radar\/france\/nowcast\/tiles\/\d+\/\d+\/\d+\/\d+\.png$/;
+
+/**
+ * Whether a radar tile URL names an immutable image: an observed mosaic frame (`/data/radar/<area>/<epoch>/...`) or a
+ * PIAF nowcast tile pinned to its run (`?run=<epoch>`). Unpinned nowcast URLs (`without ?run=`) change every 5 minutes.
+ */
+export function isImmutableRadarTile(url: URL): boolean {
+	if (IMMUTABLE_OBSERVED_RADAR.test(url.pathname)) return url.search === '';
+	if (IMMUTABLE_NOWCAST_RADAR.test(url.pathname)) return /^\d+$/.test(url.searchParams.get('run') ?? '');
+	return false;
+}
+
+/**
+ * How the worker answers an `image` route: `copy` (cache-first) for immutable radar tiles already cached, `network`
+ * (network-first with cache fallback) otherwise. A nowcast copy stored without `immutable` (superseded run) is re-fetched.
+ */
+export function imageStrategy(url: URL, copy: Pick<Headers, 'get'> | null): 'copy' | 'network' {
+	if (!copy || !isImmutableRadarTile(url)) return 'network';
+	if (IMMUTABLE_NOWCAST_RADAR.test(url.pathname) && !/immutable/i.test(copy.get('cache-control') ?? '')) {
+		return 'network';
+	}
+	return 'copy';
+}
+
 /** Whether an answer may be kept at all: a success that is not private (an account's, on a device that may be shared). */
 export function mayKeep(status: number, cacheControl: string | null): boolean {
 	return status >= 200 && status < 300 && !/no-store|private/i.test(cacheControl ?? '');

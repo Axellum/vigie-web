@@ -197,12 +197,18 @@ export interface RadarOnMap {
 	}[];
 	/** The epoch of the image shown. */
 	active: number;
+	/** The next frame expected in playback order while playing, mounted ahead so it is ready before switching. */
+	next?: number | null;
+	/** Whether playback is running (drives sliding-window loading and collapse on move/zoom when paused). */
+	playing?: boolean;
 	/** Every image is loaded, not only the one shown. */
 	preload: boolean;
 	minZoom: number;
 	maxZoom: number;
 	bounds: Box;
 	attribution: string;
+	/** Called by the map when all in-view tiles of an epoch's source have finished loading (including errored tiles). */
+	onFrameReady?: (epoch: number) => void;
 }
 
 /**
@@ -294,6 +300,12 @@ export function radarOtherAreas(
 /** A rain rate for a label: "0,1" in French, "0.1" in English; whole numbers without a decimal. */
 export function rate(lang: 'fr' | 'en', mmH: number): string {
 	return mmH.toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: 1 });
+}
+
+/** Lead time in minutes ahead of the last observed image (`lastObs`); null when `lastObs` is absent or not earlier. */
+export function radarLeadMinutes(epoch: number, lastObs: number | null): number | null {
+	if (lastObs === null || epoch <= lastObs) return null;
+	return Math.round((epoch - lastObs) / 60);
 }
 
 /** The time of an image in the reader's time zone ("10:35"), as the rest of the site shows times. */

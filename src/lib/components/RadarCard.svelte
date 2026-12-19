@@ -5,7 +5,7 @@
 	// slider step aside, and the card steps aside too when the radar has no image of the instant chosen (it would only say so,
 	// over a fifth of a phone's map).
 	import { translator, type Lang } from '#lib/i18n.js';
-	import { radarTime, rate } from '#lib/radar.js';
+	import { radarLeadMinutes, radarTime, rate } from '#lib/radar.js';
 	import type { RadarLayer } from '#lib/radarLayer.svelte.js';
 
 	let { lang, radar }: { lang: Lang; radar: RadarLayer } = $props();
@@ -14,10 +14,20 @@
 	const data = $derived(radar.data);
 	const frame = $derived(radar.activeFrame);
 	const isNowcast = $derived(frame?.kind === 'nowcast');
+	const lastObs = $derived(
+		radar.observedCount > 0 ? (radar.timeline[radar.observedCount - 1]?.epoch ?? null) : null
+	);
+	const lead = $derived(
+		isNowcast && frame ? (radarLeadMinutes(frame.epoch, lastObs) ?? frame.leadMinutes) : null
+	);
 	const time = $derived(radar.epoch === null ? '' : radarTime(lang, radar.epoch));
 	const totalFrames = $derived(radar.timeline.length);
-	// How far the forecast reaches, in minutes: the lead of its last image (+90 min on 28/11/2026), not a fixed "+1 h".
-	const reach = $derived(Math.round(radar.timeline.at(-1)?.leadMinutes ?? 60));
+	// How far the forecast reaches ahead of the last observed frame, in minutes.
+	const reach = $derived.by(() => {
+		const last = radar.timeline.at(-1);
+		if (!last) return 60;
+		return Math.round(radarLeadMinutes(last.epoch, lastObs) ?? last.leadMinutes ?? 60);
+	});
 	// Share of the slider occupied by observed frames (to position the Observed | PIAF boundary cleanly).
 	const splitPct = $derived(
 		totalFrames > 1 && radar.hasNowcast
@@ -47,8 +57,8 @@
 		<section class="card" aria-label={tr('radar.title')} data-testid="radar-card">
 			<div class="head">
 				<h2 class="eyebrow">
-					{#if isNowcast && frame?.leadMinutes != null}
-						{tr('radar.nowcastAt', { time, min: frame.leadMinutes })}
+					{#if isNowcast && lead != null}
+						{tr('radar.nowcastAt', { time, min: lead })}
 					{:else}
 						{tr('radar.at', { time })}
 					{/if}
@@ -108,9 +118,7 @@
 							step="1"
 							value={radar.index}
 							aria-label={tr('radar.slider')}
-							aria-valuetext={isNowcast && frame?.leadMinutes != null
-								? `${time} (+${frame.leadMinutes} min)`
-								: time}
+							aria-valuetext={isNowcast && lead != null ? `${time} (+${lead} min)` : time}
 							oninput={(e) => {
 								radar.pause();
 								radar.choose(Number(e.currentTarget.value));

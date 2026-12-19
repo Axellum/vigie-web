@@ -22,8 +22,10 @@ import {
 
 const RETRY_MS = 60_000;
 /** The time an image stays on screen while playing, and the present/last one a little longer. */
-const STEP_MS = 600;
-const LAST_STEP_MS = 1500;
+export const STEP_MS = 600;
+export const LAST_STEP_MS = 1500;
+/** Maximum time playback waits for the next frame's in-view tiles before advancing anyway (404/503/slow network guard). */
+export const LOAD_GUARD_MS = 1800;
 
 export class RadarLayer {
 	/** The card is open (the rain is drawn); a reader can fold it away. */
@@ -39,13 +41,17 @@ export class RadarLayer {
 	status = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
 	/** The image chosen with the slider or by the animation; null follows the newest observed frame. */
 	#chosen = $state<number | null>(null);
-	/** Set at the first press of Play or touch of the slider: from then on every image is loaded. */
+	/** Set during playback so the map mounts a sliding window of frames in playback order; reset on move/zoom when paused. */
 	preload = $state(false);
 	playing = $state(false);
+	#nextEpoch = $state<number | null>(null);
 	#view = $state<Box | null>(null);
 	#zoom = $state(0);
 	#at = 0;
 	#timer: ReturnType<typeof setTimeout> | null = null;
+	#guardTimer: ReturnType<typeof setTimeout> | null = null;
+	#readyEpochs = new Map<number, string>();
+	#waiter: { epoch: number; onReady: () => void } | null = null;
 	/** Driven by the map's ruler of time (`follow`): the card's own player and slider step aside. */
 	ruled = $state(false);
 	/** The ruler is on an instant the radar has no image of: nothing is drawn. */
@@ -99,7 +105,11 @@ export class RadarLayer {
 		const lastObs = d.frames.at(-1) ?? 0;
 		const fc: RadarTimelineFrame[] = (this.nowcast?.frames ?? [])
 			.filter((f) => f.epoch > lastObs)
-			.map((f) => ({ epoch: f.epoch, kind: 'nowcast', leadMinutes: f.leadMinutes }));
+			.map((f) => ({
+				epoch: f.epoch,
+				kind: 'nowcast',
+				leadMinutes: lastObs > 0 ? Math.round((f.epoch - lastObs) / 60) : f.leadMinutes
+			}));
 		return [...obs, ...fc];
 	});
 	readonly observedCount = $derived(this.data?.frames.length ?? 0);
@@ -122,7 +132,6 @@ export class RadarLayer {
 		this.#none = epoch === null;
 		if (epoch === null) return;
 		this.#chosen = epoch;
-		this.preload = true;
 	}
 
 	/** The ruler is back on "now": the newest observed image, and the card's own button and slider (the last half hour). */
@@ -230,25 +239,60 @@ export class RadarLayer {
 						}
 			),
 			active: this.epoch,
+			next: this.playing ? this.#nextEpoch : null,
+			playing: this.playing,
 			preload: this.preload,
 			minZoom: d.minZoom,
 			maxZoom: d.maxZoom,
 			bounds: d.bounds,
-			attribution: credit
+			attribution: credit,
+			onFrameReady: (epoch) => this.markFrameReady(epoch)
 		};
 	}
 
+	/** Records that all in-view tiles of `epoch` have finished loading (or errored) in the current viewport. */
+	markFrameReady(epoch: number) {
+		const url = this.#frameTileUrl(epoch);
+		if (url) this.#readyEpochs.set(epoch, url);
+		if (this.#waiter && this.#waiter.epoch === epoch) {
+			const onReady = this.#waiter.onReady;
+			this.#waiter = null;
+			onReady();
+		}
+	}
+
+	#frameTileUrl(epoch: number): string | null {
+		const frame = this.timeline.find((f) => f.epoch === epoch);
+		if (!frame || !this.area) return null;
+		return frame.kind === 'nowcast' && this.nowcast
+			? radarNowcastTiles(frame.epoch, this.nowcast.runUtc)
+			: radarTiles(this.area, frame.epoch);
+	}
+
+	#isFrameReady(epoch: number): boolean {
+		const url = this.#frameTileUrl(epoch);
+		return url !== null && this.#readyEpochs.get(epoch) === url;
+	}
+
 	move(view: Box | null, zoom: number) {
+		const moved =
+			this.#zoom !== zoom ||
+			this.#view?.[0] !== view?.[0] ||
+			this.#view?.[1] !== view?.[1] ||
+			this.#view?.[2] !== view?.[2] ||
+			this.#view?.[3] !== view?.[3];
 		this.#view = view;
 		this.#zoom = zoom;
+		if (moved) this.#readyEpochs.clear();
 		if (!this.covered) this.pause();
+		else if (moved && !this.playing) this.preload = false;
+		else if (moved && this.playing) this.#tick();
 	}
 
 	choose(index: number) {
 		const list = this.timeline;
 		const picked = list[Math.max(0, Math.min(list.length - 1, index))];
 		this.#chosen = picked?.epoch ?? null;
-		this.preload = true;
 	}
 
 	toggle() {
@@ -257,29 +301,93 @@ export class RadarLayer {
 		if (list.length < 2) return;
 		this.preload = true;
 		this.playing = true;
-		// From the default latest observed frame or the very last frame, play sweeps from the oldest observed frame.
-		if (this.index === list.length - 1 || this.#chosen === null) this.#chosen = list[0].epoch;
+		// From the default latest observed frame or the very last frame, sweep from the oldest observed frame,
+		// keeping the current loaded frame visible until the oldest frame is ready (guarded by LOAD_GUARD_MS).
+		if ((this.index === list.length - 1 || this.#chosen === null) && list[0].epoch !== this.epoch) {
+			const firstEpoch = list[0].epoch;
+			this.#waitThenAdvance(firstEpoch, 0, () => {
+				if (!this.playing || this.timeline.length === 0) return;
+				this.#chosen = firstEpoch;
+				this.#tick();
+			});
+			return;
+		}
 		this.#tick();
 	}
 
 	pause() {
 		this.playing = false;
+		this.#nextEpoch = null;
+		this.#waiter = null;
 		if (this.#timer) clearTimeout(this.#timer);
+		if (this.#guardTimer) clearTimeout(this.#guardTimer);
 		this.#timer = null;
+		this.#guardTimer = null;
 	}
 
 	#tick() {
 		const list = this.timeline;
+		if (!this.playing || list.length === 0) return;
+		const nextEpoch = list[(this.index + 1) % list.length].epoch;
 		const pauseHere =
 			this.index === list.length - 1 || (this.hasNowcast && this.index === this.observedCount - 1);
-		this.#timer = setTimeout(
-			() => {
-				if (!this.playing || list.length === 0) return;
-				this.#chosen = list[(this.index + 1) % list.length].epoch;
-				this.#tick();
-			},
-			pauseHere ? LAST_STEP_MS : STEP_MS
-		);
+		this.#waitThenAdvance(nextEpoch, pauseHere ? LAST_STEP_MS : STEP_MS, () => {
+			if (!this.playing || this.timeline.length === 0) return;
+			const currentList = this.timeline;
+			const target = currentList[(this.index + 1) % currentList.length];
+			if (target) this.#chosen = target.epoch;
+			this.#tick();
+		});
+	}
+
+	#waitThenAdvance(nextEpoch: number, minDelayMs: number, onDone: () => void) {
+		if (this.#timer) clearTimeout(this.#timer);
+		if (this.#guardTimer) clearTimeout(this.#guardTimer);
+		this.#timer = null;
+		this.#guardTimer = null;
+		this.#waiter = null;
+		this.#nextEpoch = nextEpoch;
+
+		let delayDone = minDelayMs <= 0;
+		let frameDone = this.#isFrameReady(nextEpoch);
+		let settled = false;
+
+		const finish = () => {
+			if (settled) return;
+			settled = true;
+			if (this.#timer) clearTimeout(this.#timer);
+			if (this.#guardTimer) clearTimeout(this.#guardTimer);
+			this.#timer = null;
+			this.#guardTimer = null;
+			this.#waiter = null;
+			onDone();
+		};
+
+		if (delayDone && frameDone) {
+			finish();
+			return;
+		}
+
+		if (!delayDone) {
+			this.#timer = setTimeout(() => {
+				delayDone = true;
+				if (frameDone) finish();
+			}, minDelayMs);
+		}
+
+		if (!frameDone) {
+			this.#waiter = {
+				epoch: nextEpoch,
+				onReady: () => {
+					frameDone = true;
+					if (delayDone) finish();
+				}
+			};
+			this.#guardTimer = setTimeout(() => {
+				frameDone = true;
+				if (delayDone) finish();
+			}, LOAD_GUARD_MS);
+		}
 	}
 
 	/** Load the list of images when it is missing or old. Call it from an effect of the page, and from a timer. */
