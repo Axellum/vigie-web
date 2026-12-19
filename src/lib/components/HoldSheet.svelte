@@ -6,7 +6,7 @@
 	import { follow, MAX_FOLLOWED, readFollowed, sameSpot, writeFollowed } from '#lib/followed.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import type { Place } from '#lib/near.js';
-	import { placeFormat } from '#lib/placeFormat.js';
+	import { number } from '#lib/format.js';
 
 	let {
 		lang,
@@ -36,7 +36,12 @@
 	} = $props();
 
 	const tr = $derived(translator(lang));
-	const f = $derived(placeFormat(lang));
+	// The point to about 100 m, as it is kept (the place's own format says a tenth of a degree only).
+	const where = $derived(
+		`${number(lang, Math.abs(at.lat), 3)}° ${at.lat < 0 ? 'S' : 'N'}, ${number(lang, Math.abs(at.lon), 3)}° ${
+			at.lon < 0 ? (lang === 'fr' ? 'O' : 'W') : 'E'
+		}`
+	);
 	// svelte-ignore state_referenced_locally
 	let name = $state(suggested);
 	let phase = $state<'idle' | 'busy' | 'kept' | 'keptAccount' | 'full' | 'accountFull' | 'failed'>('idle');
@@ -66,7 +71,7 @@
 	async function keepInAccount() {
 		phase = 'busy';
 		const body = new FormData();
-		body.set('name', trimmed || f.where(at));
+		body.set('name', trimmed || where);
 		body.set('lat', String(at.lat));
 		body.set('lon', String(at.lon));
 		body.set('radiusKm', String(radiusKm));
@@ -121,7 +126,7 @@
 		<h2 id="hold-title" tabindex="-1" bind:this={title}>{tr('hold.title')}</h2>
 		<button type="button" class="close" aria-label={tr('hold.close')} onclick={onclose}>×</button>
 	</header>
-	<p class="muted small data">{f.where(at)}</p>
+	<p class="muted small data">{where}</p>
 	<label>
 		<span class="small">{tr('hold.name')}</span>
 		<input type="text" bind:value={name} maxlength="80" autocomplete="off" bind:this={field} />
