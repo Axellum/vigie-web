@@ -36,7 +36,8 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   vigilances des pays alentour (une zone qui contient le lieu, un tronçon de cours d'eau à moins de 5 km, les zones à
   moins de 2 km quand une côte simplifiée laisse le lieu dehors, comme les marges de l'API) et les dangers dans le rayon.
   Le pays où se trouve le lieu vient de frontières simplifiées (`src/lib/data/borders.json`, tous les pays des
-  frontières du monde de l'API, 300 ko compressés, chargés avec le premier lieu). Seule la météo a besoin du serveur : la
+  frontières du monde de l'API, les frontières terrestres de la France et de la Guyane venant de l'IGN ; 216 ko en Brotli,
+  chargés avec le premier lieu). Seule la météo a besoin du serveur : la
   page envoie la position arrondie à la grille météo de l'API (0,05°, environ 5 km), et le serveur met en cache chaque
   point de grille et borne les requêtes qui atteignent l'API (`docs/configuration.fr.md`, « Météo par lieu »). Ce que le
   navigateur sait d'un lieu vit dans `src/lib/placeState.svelte.ts` (les vigilances, les dangers, la météo, la marée et
@@ -157,7 +158,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 | `src/lib/server/vigie.ts`, `cache.ts`                   | Le client de l'API et son cache (le seul endroit qui parle à l'API).                                                                                                                                                                               |
 | `src/lib/transform.ts`                                  | Des réponses de l'API aux modèles du site (fonctions pures, testées).                                                                                                                                                                              |
 | `src/lib/geo.ts`, `src/lib/data/countries.json`         | Les boîtes de chaque pays dont l'API a une frontière (Natural Earth, domaine public, par `scripts/build-countries.mjs` ; relancez-le quand les frontières de l'API changent).                                                                      |
-| `src/lib/near.ts`, `src/lib/data/borders.json`          | Où se trouve un lieu : les vigilances qui le couvrent, les cours d'eau et les dangers alentour, son pays (frontières simplifiées par `scripts/build-countries.mjs`).                                                                               |
+| `src/lib/near.ts`, `src/lib/data/borders.json`          | Où se trouve un lieu : les vigilances qui le couvrent, les cours d'eau et les dangers alentour, son pays (frontières simplifiées par `scripts/build-countries.mjs` ; frontières terrestres de la France : IGN, Licence Ouverte 2.0).               |
 | `src/lib/sentence.ts`, `src/lib/profiles.ts`            | Autour de moi : le lieu en une phrase, et l'ordre des cartes pour chaque profil.                                                                                                                                                                   |
 | `src/lib/events.ts`                                     | Le monde en événements (`/v1/events`, compact, lu par le serveur toutes les 5 min et servi périmé pendant qu'on le relit) : les titres, la phrase.                                                                                                 |
 | `src/lib/followed.ts`                                   | Les lieux suivis dans le navigateur (localStorage, jamais envoyés) ; ceux d'un compte viennent de `/account/places.json` (privé).                                                                                                                  |
