@@ -41,6 +41,10 @@ jobs:
             *) node scripts/changelog.mjs --check ;;
           esac
 
+      # The backup scripts of the rented server, run with stubbed rclone, gpg and ssh and a local fake Gatus.
+      - name: Backup scripts of the rented server, with simulated failures
+        run: python3 -m unittest -v deploy/vps/oracle/tests/test_backup_scripts.py
+
       - run: npm ci --no-audit --no-fund
       # After the install: the base map's build script (scripts/build-basemap.mjs) uses packages.
       - run: node --test scripts/*.test.mjs
