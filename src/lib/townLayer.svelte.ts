@@ -12,8 +12,18 @@
 // The snapshot never outlives its readings: the age of each row is checked each time a pill is drawn, a row past
 // `TOWNS_NOW_MAX_AGE_S` draws nothing and its cell is read as before, and a snapshot the site says is no longer usable is dropped
 // at once (a request that fails keeps the last one, row by row, until its rows are too old).
+// The beaches and the ski areas of the API's list of the towns (`/data/town-places.json`, townPlaces.ts) are read once the map
+// comes close enough for their kind (`PLACE_FROM_ZOOM`), once a visit; MapView gives them pills among the towns, whose cells are
+// read the same way.
 import { SvelteMap } from 'svelte/reactivity';
-import type { TownInView, TownPill } from './townMarkers';
+import { PLACE_FROM_ZOOM, type TownInView, type TownPill } from './townMarkers';
+import {
+	TOWN_PLACE_KINDS,
+	townPlacesOf,
+	type TownPlace,
+	type TownPlaceKind,
+	type TownPlacesAnswer
+} from './townPlaces';
 import {
 	cellKey,
 	creditParts,
@@ -79,6 +89,15 @@ export class TownLayer {
 	#snapshotCredit = $state<string | null>(null);
 	/** The current minute (epoch seconds), so that "now" moves on with the page open. */
 	now = $state(Math.floor(Date.now() / 1000));
+	/** The beaches and the ski areas read, by kind, with the credit of their list; a kind not read yet is absent. */
+	#places = $state.raw<Partial<Record<TownPlaceKind, { places: TownPlace[]; credit: string | null }>>>({});
+	/** When each kind was last asked (milliseconds), and the kinds on their way. */
+	#placesAsked: Partial<Record<TownPlaceKind, number>> = {};
+	#placesLoading = new Set<TownPlaceKind>();
+	/** The beaches and the ski areas read so far, for MapView to give pills among the towns. */
+	readonly places: TownPlace[] = $derived(
+		TOWN_PLACE_KINDS.flatMap((kind) => this.#places[kind]?.places ?? [])
+	);
 
 	get on() {
 		return this.#on;
@@ -144,11 +163,18 @@ export class TownLayer {
 	 */
 	readonly #drawn = $derived.by(() => {
 		if (!this.#on) return null;
-		if (!this.near) return { pills: [] as TownPill[], snapshot: false, cellCredits: [] as (string | null)[] };
+		if (!this.near)
+			return {
+				pills: [] as TownPill[],
+				snapshot: false,
+				cellCredits: [] as (string | null)[],
+				kinds: new Set<TownPlaceKind>()
+			};
 		const m = this.#moment();
 		const atNow = m.kind === 'now';
 		let snapshot = false;
 		const cellCredits: (string | null)[] = [];
+		const kinds = new Set<TownPlaceKind>();
 		const pills = this.towns.map((t): TownPill => {
 			const key = cellKey(t);
 			const known = this.cells.get(key);
@@ -158,9 +184,10 @@ export class TownLayer {
 			const reading = own ? readAt(own, m, this.now) : fromSnapshot;
 			if (reading && own) cellCredits.push(known!.credit);
 			else if (reading) snapshot = true;
+			if (reading && t.kind) kinds.add(t.kind);
 			return { ...t, reading, label: t.name };
 		});
-		return { pills, snapshot, cellCredits };
+		return { pills, snapshot, cellCredits, kinds };
 	});
 	readonly pills: TownPill[] | null = $derived(this.#drawn?.pills ?? null);
 
@@ -172,7 +199,9 @@ export class TownLayer {
 	readonly attributions: string[] = $derived.by(() => {
 		const drawn = this.#drawn;
 		if (!drawn) return [];
-		return creditParts([drawn.snapshot ? this.#snapshotCredit : null, ...drawn.cellCredits]);
+		// A beach or a ski area drawn: the credit of the list it comes from (its catalogues), whatever source its weather is from.
+		const lists = [...drawn.kinds].map((kind) => this.#places[kind]?.credit ?? null);
+		return creditParts([drawn.snapshot ? this.#snapshotCredit : null, ...drawn.cellCredits, ...lists]);
 	});
 
 	/**
@@ -185,6 +214,8 @@ export class TownLayer {
 		if (!this.#on || !this.near || (typeof document !== 'undefined' && document.hidden)) return;
 		const now = Date.now();
 		const nowS = Math.floor(now / 1000);
+		// The beaches and the ski areas, once the map is close enough for their kind.
+		for (const kind of TOWN_PLACE_KINDS) if (this.#zoom >= PLACE_FROM_ZOOM[kind]) this.#loadPlaces(kind, now);
 		const atNow = this.#moment().kind === 'now';
 		if (atNow) {
 			if (!this.#snapshotLoading && now - this.#snapshotAsked >= SNAPSHOT_REFRESH_MS)
@@ -239,6 +270,33 @@ export class TownLayer {
 			// The cells the snapshot does not hold (or all of them, when it is not usable) are asked now.
 			this.sync();
 		}
+	}
+
+	/**
+	 * The beaches or the ski areas of the list of the towns: asked once a visit; after a failure, or an answer the site cannot use
+	 * (the map then draws the towns alone), asked again by `sync` 5 minutes later.
+	 */
+	#loadPlaces(kind: TownPlaceKind, now: number) {
+		if (this.#places[kind] || this.#placesLoading.has(kind)) return;
+		if (now - (this.#placesAsked[kind] ?? -Infinity) < SNAPSHOT_REFRESH_MS) return;
+		this.#placesLoading.add(kind);
+		this.#placesAsked[kind] = now;
+		void (async () => {
+			try {
+				const response = await fetch(`/data/town-places.json?kind=${kind}`);
+				if (!response.ok) throw new Error(String(response.status));
+				const answer = (await response.json()) as TownPlacesAnswer;
+				if (!answer?.usable || answer.kind !== kind) return;
+				this.#places = {
+					...this.#places,
+					[kind]: { places: townPlacesOf(answer), credit: answer.attribution ?? null }
+				};
+			} catch {
+				// Asked again in 5 minutes; the towns are drawn meanwhile.
+			} finally {
+				this.#placesLoading.delete(kind);
+			}
+		})();
 	}
 
 	async #load(list: [string, { lat: number; lon: number }][]) {

@@ -20,10 +20,12 @@
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { fmt, hourLabel, iconSvg } from '#lib/widget/boardArt.js';
+	import type { TownPlaceKind } from '#lib/townPlaces.js';
 
 	let {
 		lang,
 		name,
+		placeKind = null,
 		weather,
 		now,
 		dark,
@@ -33,6 +35,8 @@
 	}: {
 		lang: Lang;
 		name: string;
+		/** A beach or a ski area of the list of the towns: said before the time; null for a town. */
+		placeKind?: TownPlaceKind | null;
 		weather: TownWeather;
 		now: number;
 		dark: boolean;
@@ -84,7 +88,13 @@
 </script>
 
 <div class="tip" class:above style:left="{left}px" style:top="{top}px" role="tooltip" data-testid="town-tip">
-	<header><b>{name}</b><span>{tr('towns.nowAt', { time: hourLabel(lang, now, off) })}</span></header>
+	<header>
+		<b>{name}</b><span
+			>{placeKind ? `${tr(`towns.kind.${placeKind}`)} · ` : ''}{tr('towns.nowAt', {
+				time: hourLabel(lang, now, off)
+			})}</span
+		>
+	</header>
 	<div class="now">
 		{@html iconSvg(P, kind, 46)}
 		<span class="t" style:color={tempColour(P, c?.tempC ?? null)}>{fmt(lang, c?.tempC ?? null)}°</span>

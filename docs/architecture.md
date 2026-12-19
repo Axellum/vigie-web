@@ -30,6 +30,14 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   France, which can differ (up to 8.6 mm at Nice on 2026-12-18, 4 pills in 25 French towns changing their drop). Each source
   keeps its credit: a view whose pills come from both the list and cells read in full names both.
   `src/lib/townsNow.ts`, `src/lib/townLayer.svelte.ts`.
+- **Beaches and ski areas get pills among the towns.** The API's list of the towns also holds the beaches and the French ski
+  areas of Vigie's catalogues (`kind` and `place_id`, ADR 0095 of vigie-api). The site serves their names and places, without
+  weather, as `/data/town-places.json?kind=beach|ski_area` (read from the API once an hour, kept a day by a browser). The page
+  asks the ski areas from zoom 5 and the beaches from zoom 6.5, once a visit, and the map lays them out with the towns, by the
+  same rule as the card of Home Assistant: after the towns and before the villages, a small icon before the name. Their weather
+  is read as a town's (the snapshot, else the cell). Their card has a button to the Sea page of the nearest surf spot within
+  5 km (a beach) or to the Mountain page (a ski area), none otherwise. The beach flags and the ski triangles of the "Sea" and
+  "Mountain & Snow" layers stay as they were. `src/lib/townPlaces.ts`, `src/lib/townMarkers.ts`.
 - **Near me** (`/near`). The place is chosen in the browser (its position, a click on the map, or the page's
   address, `#lat,lon,radius[,profile]`) and the matching is done there, on the data every visitor loads: the warnings of
   the countries around it (an area that holds it, a river section within 5 km, the areas within 2 km when a

@@ -60,6 +60,7 @@
 	import { levelLabel, sargassumColour, type SargassumPin } from '#lib/sargassum.js';
 	import { townOf, type Town } from '#lib/sea/town.js';
 	import { TownMarkers, type TownInView, type TownPill } from '#lib/townMarkers.js';
+	import type { TownPlace } from '#lib/townPlaces.js';
 	import { whenBaseLoaded } from '#lib/baseLoaded.js';
 	import { compass } from '#lib/surf.js';
 	import {
@@ -162,6 +163,8 @@
 		towns?: TownPill[] | null;
 		/** The towns the base map names in view, the most important first, once a move has settled (while `towns` is given). */
 		ontowns?: (towns: TownInView[]) => void;
+		/** The beaches and ski areas of the list of the towns, given pills among the towns by the same rule (`townPlaces.ts`). */
+		townPlaces?: readonly TownPlace[];
 		/** The pointer or the focus is on a town's pill (its box on screen), or left it (null). */
 		ontownhover?: (id: string | null, at: DOMRect | null) => void;
 		/** A town's pill was clicked. */
@@ -221,6 +224,7 @@
 		ontown,
 		towns = null,
 		ontowns,
+		townPlaces = [],
 		ontownhover,
 		ontownpick,
 		onhold,
@@ -1789,7 +1793,7 @@
 		if (map && ready) townMarkers?.draw(towns, lang, currentTheme, spotBoxes);
 	}
 	function reportTowns() {
-		if (map && townMarkers && towns) ontowns?.(townMarkers.inView(lang));
+		if (map && townMarkers && towns) ontowns?.(townMarkers.inView(lang, townPlaces));
 	}
 	let stopTownsWait: (() => void) | null = null;
 	let stopDrawnWait: (() => void) | null = null;
@@ -2426,6 +2430,14 @@
 		if (on && !townsOn) reportTowns();
 		townsOn = on;
 	});
+	// The beaches and ski areas read (asked once the map comes close enough): the towns in view told again, with them.
+	let placesReported: readonly TownPlace[] = [];
+	$effect(() => {
+		const places = townPlaces;
+		if (!ready || places === placesReported) return;
+		placesReported = places;
+		if (townsOn) reportTowns();
+	});
 	$effect(() => {
 		void place;
 		if (ready && map?.getSource('place')) (map.getSource('place') as GeoJSONSource).setData(placeData());
@@ -2925,6 +2937,21 @@
 		width: 10px;
 		height: 11px;
 		fill: currentColor;
+	}
+	/* The icon before the name of a beach or a ski area. */
+	:global(.vigie-town .nm .pk) {
+		width: 11px;
+		height: 11px;
+		margin-right: 2px;
+		vertical-align: -1px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.4;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	:global(.vigie-town[data-place-kind] .nm) {
+		max-width: 153px;
 	}
 	:global(.vigie-town .nm) {
 		max-width: 140px;

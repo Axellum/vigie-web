@@ -21,6 +21,9 @@ const townsOn = (count: number): TownInView[] =>
 		lon: Math.round((-100 + i * 0.1) * 100) / 100
 	}));
 
+/** A zoom with the pills of the towns and none of the beaches or the ski areas, read apart (townLayerPlaces.test.ts). */
+const TOWNS_ZOOM = 4;
+
 /** An hour to come: the pills of the moments after "now" are read through `/data/towns.json`, as before the snapshot. */
 const inHours = (h: number) => Math.floor(Date.now() / 1000) + h * 3600;
 const flush = async () => {
@@ -77,7 +80,7 @@ describe('the weather of the towns in view, asked of the site (the moments after
 
 	it('asks ten towns in a request, never more than the site allows, the most important first', async () => {
 		const layer = new TownLayer();
-		layer.move(5);
+		layer.move(TOWNS_ZOOM);
 		layer.at = inHours(3);
 		layer.towns = townsOn(95);
 		layer.sync();
@@ -94,7 +97,7 @@ describe('the weather of the towns in view, asked of the site (the moments after
 
 	it('asks a town once while its request is on the way', async () => {
 		const layer = new TownLayer();
-		layer.move(5);
+		layer.move(TOWNS_ZOOM);
 		layer.at = inHours(3);
 		layer.towns = townsOn(12);
 		layer.sync();
@@ -143,7 +146,7 @@ describe('the pills at "now", drawn from the snapshot of the towns', () => {
 	});
 	function layerOn(list: TownInView[]) {
 		const layer = new TownLayer();
-		layer.move(5);
+		layer.move(TOWNS_ZOOM);
 		layer.at = null; // the ruler of time is on "now"
 		layer.towns = list;
 		return layer;
@@ -469,7 +472,7 @@ describe('the credits of the pills', () => {
 	});
 	function layerOn(list: TownInView[]) {
 		const layer = new TownLayer();
-		layer.move(5);
+		layer.move(TOWNS_ZOOM);
 		layer.at = null;
 		layer.towns = list;
 		return layer;
