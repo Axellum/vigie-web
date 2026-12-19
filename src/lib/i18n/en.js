@@ -1304,6 +1304,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'radar.phaseObserved': 'Observed',
 	'radar.phaseNowcast': 'PIAF forecast +{min} min',
 	'radar.nowcastNote': 'PIAF short-term forecast (Météo-France), not a radar measure.',
+	'radar.nowcastOffshore':
+		'Out at sea, beyond the reach of the radars, the rain forecast comes from the model alone.',
 	'rainField.leads': 'Forecast rain lead time',
 	'rainField.legend': '{model} forecast for {time} (+{lead}h), 1-hour accumulation.',
 	'rainField.badge': 'Forecast rain {model} +{lead}h · {time}',

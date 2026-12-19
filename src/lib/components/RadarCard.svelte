@@ -142,6 +142,9 @@
 				{/each}
 			</div>
 			<p class="note">{tr(isNowcast ? 'radar.nowcastNote' : 'radar.measured')}</p>
+			<!-- Out at sea the nowcast is not held by any radar: there it shows more rain, and over more of the sea, than is seen
+			     (four to five times, over the Bay of Biscay). Nothing is hidden; the forecast images say so. -->
+			{#if isNowcast}<p class="note">{tr('radar.nowcastOffshore')}</p>{/if}
 		</section>
 	{/if}
 {/if}
