@@ -289,7 +289,7 @@ object SeaMap {
         when {
           layer["id"].str() == "background" -> layer.withPaint("background-color", LAND)
           layer["id"].str() == "water" -> layer.withPaint("fill-color", WATER)
-          layer["type"].str() == "symbol" -> layer.inFrench()
+          layer["type"].str() == "symbol" -> if (Lang.en) layer else layer.inFrench()
           else -> layer
         }
       }
@@ -322,8 +322,9 @@ object SeaMap {
   private val TOWN_WORDS = setOf("city", "town", "village", "hamlet", "suburb")
   private const val IGN_TOWNS = "toponyme_localite_ponc"
 
-  /** The names a town's label is read from: French first (OpenMapTiles), the IGN's `texte`, then the others. */
-  val TOWN_NAMES = listOf("name:fr", "texte", "name", "name_en")
+  /** The names a town's label is read from: French first in French (OpenMapTiles), English first in English, the IGN's `texte`, then the others. */
+  val TOWN_NAMES: List<String>
+    get() = if (Lang.en) listOf("name_en", "name", "texte", "name:fr") else listOf("name:fr", "texte", "name", "name_en")
 
   /**
    * [style] with its sources of [local] read from the phone: a source named there takes that address (an MBTiles file the

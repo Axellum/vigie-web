@@ -7,9 +7,12 @@ import fr.auxfilsdesidees.vigie.data.TownWeather
 import fr.auxfilsdesidees.vigie.data.WindPoint
 import fr.auxfilsdesidees.vigie.data.WindUnit
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -67,5 +70,22 @@ class EnglishMapTest {
     LangRes.french()
     assertEquals("1,4${nb}m · 11${nb}s", SeaMap.pinText(MapActivity.Surf, surf))
     assertEquals("tiers bas", SeaMap.pinText(MapActivity.ShoreFishing, shore))
+  }
+
+  @Test
+  fun `sea map styleForApp and TOWN_NAMES prefer English names in English and French names in French`() {
+    val style =
+      """{"version":8,"sources":{},"layers":[{"id":"background","type":"background"},{"id":"place_city","type":"symbol","layout":{"text-field":["coalesce",["get","name_en"],["get","name"]]}}]}"""
+    val enStyle = SeaMap.styleForApp(style)
+    val enField = Json.parseToJsonElement(enStyle).jsonObject["layers"]!!.jsonArray[1].jsonObject["layout"]!!.jsonObject["text-field"].toString()
+    assertFalse("English style must not force name:fr: $enField", enField.contains("name:fr"))
+    assertTrue(enField.contains("name_en"))
+    assertEquals("name_en", SeaMap.TOWN_NAMES.first())
+
+    LangRes.french()
+    val frStyle = SeaMap.styleForApp(style)
+    val frField = Json.parseToJsonElement(frStyle).jsonObject["layers"]!!.jsonArray[1].jsonObject["layout"]!!.jsonObject["text-field"].toString()
+    assertTrue("French style must prefer name:fr: $frField", frField.contains("name:fr"))
+    assertEquals("name:fr", SeaMap.TOWN_NAMES.first())
   }
 }

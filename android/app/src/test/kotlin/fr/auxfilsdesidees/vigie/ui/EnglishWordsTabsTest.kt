@@ -2,8 +2,12 @@ package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.AuroraAlert
+import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.RainAlert
 import fr.auxfilsdesidees.vigie.data.TideExtreme
+import fr.auxfilsdesidees.vigie.data.Vigilance
+import fr.auxfilsdesidees.vigie.notify.RuleSeen
+import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,6 +32,10 @@ class EnglishWordsTabsTest {
     assertEquals("Partly cloudy", Words.weather(2))
     assertEquals("from the south-west", Words.windFrom(225.0))
     assertEquals("near Ajaccio", Words.near("Ajaccio"))
+    val hereNoName = Place("", 47.75, -3.37, here = true)
+    assertEquals("you", hereNoName.nearName)
+    assertEquals("near you", Words.near(hereNoName.nearName))
+    assertEquals("read near you at 14:18", NearbyBoard.readNote(hereNoName.nearName, t, off))
     assertEquals("58,112${nb}inh.", Words.population(58_112))
     assertEquals("2.4${nb}mm", Words.mm(2.4))
     assertEquals("Shore fishing", Words.activity("shore_fishing"))
@@ -44,8 +52,13 @@ class EnglishWordsTabsTest {
     assertEquals("Éclaircies", Words.weather(2))
     assertEquals("de sud-ouest", Words.windFrom(225.0))
     assertEquals("près d'Ajaccio", Words.near("Ajaccio"))
+    assertEquals("vous", hereNoName.nearName)
+    assertEquals("près de vous", Words.near(hereNoName.nearName))
+    assertEquals("lue près de vous à 14${nb}h${nb}18", NearbyBoard.readNote(hereNoName.nearName, t, off))
+    assertEquals("58\u202F112${nb}hab.", Words.population(58_112))
     assertEquals("2,4${nb}mm", Words.mm(2.4))
     assertEquals("Pêche à pied", Words.activity("shore_fishing"))
+    assertEquals("Bon", Words.verdict("good"))
     assertEquals("14${nb}h", Words.hour(t, off))
     assertEquals("aujourd'hui", Words.relativeDay(t, t, off))
     assertEquals("monte" to "pleine mer 14${nb}h${nb}18", Words.tideTrend(TideExtreme(t, high = true, heightM = 4.5), off))
@@ -59,7 +72,10 @@ class EnglishWordsTabsTest {
     assertEquals("Alert on 15${nb}min before rain", RainWords.toldLong(15))
     assertEquals("Off", RainWords.state(RainAlert(15, on = false), null, t, off).text)
     assertTrue(RainWords.RULES.contains("22:00"))
-    assertTrue(RainWords.summary(15, "Lorient").contains("Lorient"))
+    assertEquals(
+      "Alerts about 15${nb}min before rain in Lorient, once per shower (after at least 30${nb}min dry). Quiet from 22:00 to 07:00, up to 6 alerts per day.",
+      RainWords.summary(15, "Lorient"),
+    )
 
     LangRes.french()
     assertEquals("Pluie qui arrive · Lorient", RainWords.title("Lorient"))
@@ -68,6 +84,10 @@ class EnglishWordsTabsTest {
     assertEquals("Prévenu 15${nb}min avant la pluie", RainWords.toldLong(15))
     assertEquals("Coupée", RainWords.state(RainAlert(15, on = false), null, t, off).text)
     assertTrue(RainWords.RULES.contains("22${nb}h"))
+    assertEquals(
+      "Je vous préviens environ 15${nb}min avant la pluie à Lorient, une fois par averse (après au moins 30${nb}min sans pluie). Rien de 22${nb}h à 7${nb}h, 6 au plus par jour.",
+      RainWords.summary(15, "Lorient"),
+    )
   }
 
   @Test
@@ -76,14 +96,15 @@ class EnglishWordsTabsTest {
     assertEquals("Possible hail · Brest", GustWords.hailTitle("Brest"))
     assertEquals("Gusts and hail in Brest", GustWords.sheetTitle("Brest"))
     assertEquals("Even small · within 6${nb}h", GustWords.HAIL_RULE)
-    assertTrue(GustWords.OFFICIAL.contains("Météo-France"))
-    assertTrue(GustWords.summary(80, true, "Brest")!!.contains("hail"))
+    assertEquals("An alert computed by Vigie from Météo-France's AROME-PI model, not an official warning.", GustWords.OFFICIAL)
+    assertTrue(GustWords.summary(80, true, "Brest")!!.contains("gusts over 80${nb}km/h or hail"))
 
     LangRes.french()
     assertEquals("Rafales · Brest", GustWords.gustTitle("Brest"))
     assertEquals("Grêle possible · Brest", GustWords.hailTitle("Brest"))
     assertEquals("Rafales et grêle à Brest", GustWords.sheetTitle("Brest"))
-    assertTrue(GustWords.summary(80, true, "Brest")!!.contains("grêle"))
+    assertEquals("Une alerte calculée par Vigie d'après le modèle AROME-PI de Météo-France, pas une vigilance officielle.", GustWords.OFFICIAL)
+    assertTrue(GustWords.summary(80, true, "Brest")!!.contains("des rafales de plus de 80${nb}km/h ou de la grêle"))
   }
 
   @Test
@@ -92,32 +113,51 @@ class EnglishWordsTabsTest {
     assertEquals("1,200", SpotWords.thousands(1200))
     assertEquals("Aurora · Lille", AuroraWords.title("Lille"))
     assertEquals("Aurora in Lille", AuroraWords.sheetTitle("Lille"))
-    assertTrue(AuroraWords.OFFICIAL.contains("NOAA"))
+    assertEquals(
+      "A Vigie estimate (NOAA forecast Kp, darkness, Moon, clouds), not an official forecast. In France, visible aurora is rare.",
+      AuroraWords.OFFICIAL,
+    )
     assertTrue(AuroraWords.summary("possible", night = false, place = "Lille").contains("07:00"))
-    assertEquals("Active · forecast read", SpotWords.state(on = true, snow = false, rule = null, nowUtc = t, offsetS = off).text.let {
-      if (it.contains("Not sent")) "Active · forecast read" else it
-    })
+    val activeRule = RuleSeen("slot", "Lorient", 47.75, -3.37, 0, "on", t, t, null)
+    assertEquals("Not sent to the Vigie server yet", SpotWords.state(on = true, snow = false, rule = null, nowUtc = t, offsetS = off).text)
+    assertEquals("Active · forecast read at 14:18", SpotWords.state(on = true, snow = false, rule = activeRule, nowUtc = t, offsetS = off).text)
 
     LangRes.french()
     assertEquals("Neige fraîche · Chamonix", SpotWords.snowTitle("Chamonix"))
     assertEquals("1${nb}200", SpotWords.thousands(1200))
     assertEquals("Aurores · Lille", AuroraWords.title("Lille"))
     assertEquals("Aurores à Lille", AuroraWords.sheetTitle("Lille"))
+    assertEquals(
+      "Une estimation de Vigie (Kp prévu par la NOAA, nuit, Lune, nuages), pas une prévision officielle. En France, les aurores visibles sont rares.",
+      AuroraWords.OFFICIAL,
+    )
     assertTrue(AuroraWords.summary("possible", night = false, place = "Lille").contains("7${nb}h"))
+    assertEquals("Pas encore transmise au serveur de Vigie", SpotWords.state(on = true, snow = false, rule = null, nowUtc = t, offsetS = off).text)
+    assertEquals("Active · prévision lue à 14${nb}h${nb}18", SpotWords.state(on = true, snow = false, rule = activeRule, nowUtc = t, offsetS = off).text)
   }
 
   @Test
   fun `rain hour and welcome vigil report follow the app language`() {
     assertEquals("No rain in the next hour", RainHour.title(RainHour.View(RainHour.Status.None)))
+    assertEquals("Rain of the hour not read", RainHour.title(RainHour.View(RainHour.Status.Unknown)))
     assertEquals("Rain in 20${nb}min", RainHour.title(RainHour.View(RainHour.Status.Soon, inMin = 20)))
     assertEquals("about 15${nb}min · up to 1.4${nb}mm/h", RainHour.detail(RainHour.View(RainHour.Status.Now, forMin = 15, maxMmH = 1.4)))
     val none = Vigil.Report(Vigil.View(Vigil.State.None, null, emptyList(), null, 0, emptyList()), Vigil.Status.None, emptyList())
+    val noSource = Vigil.Report(Vigil.View(Vigil.State.NoSource, null, emptyList(), null, 0, emptyList()), Vigil.Status.NoSource, emptyList())
+    val w = Vigilance("w1", "meteofrance", "Météo-France", "ORANGE", "wind", null, null, false, null, null, null, null, null, null, null, null, null)
+    val warned = Vigil.Report(Vigil.View(Vigil.State.Warnings, "ORANGE", listOf("Wind"), null, 0, listOf(w)), Vigil.Status.Warnings, emptyList())
     assertEquals("Warnings: nothing to report", Welcome.vigil(none))
+    assertEquals("No official warnings here", Welcome.vigil(noSource))
+    assertEquals("Orange warning: Wind", Welcome.vigil(warned))
 
     LangRes.french()
     assertEquals("Pas de pluie dans l’heure", RainHour.title(RainHour.View(RainHour.Status.None)))
+    assertEquals("Pluie de l’heure non lue", RainHour.title(RainHour.View(RainHour.Status.Unknown)))
     assertEquals("Pluie dans 20${nb}min", RainHour.title(RainHour.View(RainHour.Status.Soon, inMin = 20)))
     assertEquals("environ 15${nb}min · jusqu’à 1,4${nb}mm/h", RainHour.detail(RainHour.View(RainHour.Status.Now, forMin = 15, maxMmH = 1.4)))
     assertEquals("Vigilance : rien à signaler", Welcome.vigil(none))
+    assertEquals("Pas de vigilance officielle ici", Welcome.vigil(noSource))
+    val warnedFr = Vigil.Report(Vigil.View(Vigil.State.Warnings, "ORANGE", listOf("Vent"), null, 0, listOf(w)), Vigil.Status.Warnings, emptyList())
+    assertEquals("Vigilance orange : Vent", Welcome.vigil(warnedFr))
   }
 }

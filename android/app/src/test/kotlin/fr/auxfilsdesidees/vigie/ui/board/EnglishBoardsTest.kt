@@ -4,6 +4,10 @@ import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.AvalancheProblem
 import fr.auxfilsdesidees.vigie.data.AvalancheTrend
+import fr.auxfilsdesidees.vigie.data.BathingSite
+import fr.auxfilsdesidees.vigie.data.Beach
+import fr.auxfilsdesidees.vigie.data.BeachSpot
+import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.ClimateNormals
 import fr.auxfilsdesidees.vigie.data.ClimateRecent
 import fr.auxfilsdesidees.vigie.data.ClimateRecord
@@ -14,6 +18,7 @@ import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.Eclipse
 import fr.auxfilsdesidees.vigie.data.EclipseContact
 import fr.auxfilsdesidees.vigie.data.Groundwater
+import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.IndustrialSites
 import fr.auxfilsdesidees.vigie.data.MeasuredDay
 import fr.auxfilsdesidees.vigie.data.PlaceRisk
@@ -23,6 +28,7 @@ import fr.auxfilsdesidees.vigie.data.RiverReading
 import fr.auxfilsdesidees.vigie.data.RiverStation
 import fr.auxfilsdesidees.vigie.data.SargassumGases
 import fr.auxfilsdesidees.vigie.data.SargassumSite
+import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.SnowLevel
@@ -61,8 +67,32 @@ class EnglishBoardsTest {
     assertEquals("⚡ AROME lightning", DetailsBoard.boltsLegend())
     assertEquals("Sun · hours per day", DetailsBoard.sunDaysTitle())
     assertEquals("chance", DetailsBoard.chanceLabel())
+    val baseHour = 1_795_860_000L // 28/11/2026 11:00 in Paris (UTC+1)
+    val hrs = (0 until 24).map { i -> HourWeather(baseHour + i * 3600L, 12.0, 0.2, 18.0, 25.0, 270.0, 2, true, rainProbabilityPct = 40.0) }
+    val p48 =
+      PointNow(
+        serverUtc = baseHour,
+        utcOffsetS = off,
+        provider = "Météo-France",
+        alertLevel = null,
+        tempC = 12.0,
+        feelsLikeC = 11.0,
+        windKmh = 18.0,
+        gustKmh = 25.0,
+        windDeg = 270.0,
+        rain1hMm = 0.0,
+        weatherCode = 2,
+        days = emptyList(),
+        hours = hrs,
+      )
+    val h48En = DetailsBoard.hours48(p48, baseHour, 320f)!!
+    assertEquals(listOf("11h", "17h", "23h", "05h"), h48En.hourLabels.map { it.second })
+    assertEquals("24${nb}h · hour by hour", h48En.title)
 
     LangRes.french()
+    val h48Fr = DetailsBoard.hours48(p48, baseHour, 320f)!!
+    assertEquals(listOf("11${nb}h", "17${nb}h", "23${nb}h", "5${nb}h"), h48Fr.hourLabels.map { it.second })
+    assertEquals("24${nb}h · heure par heure", h48Fr.title)
     assertEquals("forte", DetailsBoard.rainMarks()[0].second)
     assertEquals("modérée", DetailsBoard.rainMarks()[1].second)
     assertEquals("rafales km/h", DetailsBoard.gustsUnitLabel())
@@ -96,8 +126,36 @@ class EnglishBoardsTest {
     assertEquals("Wind", SeaBoard.rowWind())
     assertEquals("See what the sea is made of", SeaBoard.tileOpenLabel(false))
     assertEquals("Back to activities", SeaBoard.tileOpenLabel(true))
+    val baseHour = 1_795_856_400L // 28/11/2026 10:00 in Paris (UTC+1)
+    val seaHours =
+      (0 until 30).map { i ->
+        SeaHour(baseHour + i * 3600L, 1.5, 10.0, 270.0, 1.2, 11.0, 260.0, 20.0, 35.0, 250.0, "onshore", 2.0, "rising")
+      }
+    val beach =
+      Beach(
+        spot = BeachSpot("s1", "Kerou", "Clohars", 47.76, -3.57, facingDeg = null, bottom = null, lifeguarded = null),
+        hasForecast = true,
+        hasActivities = false,
+        hours = seaHours,
+        activities = emptyList(),
+        extremes = emptyList(),
+        coefficients = emptyList(),
+        sun = emptyList(),
+        waterC = 13.0,
+        bathing = BathingSite("Kerou", "Clohars", "excellent"),
+        forecastCredit = "Open-Meteo",
+        activitiesCredit = null,
+        waterCredit = "Copernicus",
+        readUtc = now,
+      )
+    val tableEn = SeaBoard.table(beach, now, off)!!
+    assertEquals(listOf("10h", "13h", "16h", "19h", "22h", "01h", "04h", "07h"), tableEn.hours)
+    assertEquals("Data: Open-Meteo, Copernicus, French Ministry of Health (data.gouv.fr) · relayed by Vigie", SeaBoard.credits(beach))
 
     LangRes.french()
+    val tableFr = SeaBoard.table(beach, now, off)!!
+    assertEquals(listOf("10${nb}h", "13${nb}h", "16${nb}h", "19${nb}h", "22${nb}h", "1${nb}h", "4${nb}h", "7${nb}h"), tableFr.hours)
+    assertEquals("Données${nb}: Open-Meteo, Copernicus, ministère de la Santé (data.gouv.fr) · relayées par Vigie", SeaBoard.credits(beach))
     assertEquals("Plage 1", SeaBoard.beachN(0))
     assertEquals("d’ouest", SeaBoard.from(270.0))
     assertEquals("très forte", SeaBoard.seaState(3.0))
@@ -140,7 +198,26 @@ class EnglishBoardsTest {
     assertEquals("high" to "orange", NearbyBoard.uv(7.0))
 
     val area = SkiArea("a1", "Val Thorens", 45.3, 6.58, 0.0, 2300, 3200, 16, gondolas = 4, chairs = 8, drags = 4)
-    assertEquals("16 lifts (4 gondolas, 8 chairlifts, 4 drag lifts) · 2${nb}300 to 3${nb}200${nb}m · on the area", NearbyBoard.areaLine(area))
+    assertEquals("16 lifts (4 gondolas, 8 chairlifts, 4 drag lifts) · 2,300 to 3,200${nb}m · on the area", NearbyBoard.areaLine(area))
+    assertEquals("2,300", NearbyBoard.thousands(2300))
+    val beachPoint =
+      PointNow(
+        serverUtc = now,
+        utcOffsetS = off,
+        provider = "Météo-France",
+        alertLevel = null,
+        tempC = 14.0,
+        feelsLikeC = 13.0,
+        windKmh = 15.0,
+        gustKmh = 25.0,
+        windDeg = 270.0,
+        rain1hMm = 0.0,
+        weatherCode = 2,
+        days = emptyList(),
+        hours = emptyList(),
+      )
+    val tideTileEn = NearbyBoard.beachTiles(beachPoint, now, BeachTide(rising = true, nextHigh = now + 3600, nextLow = null, coefficient = 85), quality = "excellent")
+    assertEquals("rising · coeff. 85", tideTileEn.first { it.key == "High tide" }.detail)
 
     val bra =
       AvalancheBulletin(
@@ -171,6 +248,10 @@ class EnglishBoardsTest {
     assertEquals("O", NearbyBoard.roseWest())
     assertEquals("plaques à vent", NearbyBoard.problem("wind_slab"))
     assertEquals("« Départs spontanés possibles. »", NearbyBoard.quote(requireNotNull(bra.activity)))
+    assertEquals("16 remontées (4 télécabines, 8 télésièges, 4 téléskis) · 2${nb}300 à 3${nb}200${nb}m · sur le domaine", NearbyBoard.areaLine(area))
+    assertEquals("2${nb}300", NearbyBoard.thousands(2300))
+    val tideTileFr = NearbyBoard.beachTiles(beachPoint, now, BeachTide(rising = true, nextHigh = now + 3600, nextLow = null, coefficient = 85), quality = "excellent")
+    assertEquals("monte · coef. 85", tideTileFr.first { it.key == "Pleine mer" }.detail)
   }
 
   @Test
@@ -320,5 +401,64 @@ class EnglishBoardsTest {
     assertEquals("Plus doux que la normale", PlaceBoard.normal(normals, recent, point, now, 360f).answers.first().text)
     assertEquals("moyen", PlaceBoard.SARG_WORDS[3])
     assertEquals("Ne jamais regarder le Soleil sans lunettes d’éclipse.", PlaceBoard.eclipseWarning())
+    val waterLevels =
+      WaterLevels(
+        rivers = listOf(RiverStation("r1", "Scorff - Plouay", "Scorff", 5.2, now - 600, 1.23, 4.5, "rising")),
+        mainCode = "r1",
+        series = listOf(RiverReading(now - 3600, 1.2), RiverReading(now, 1.25)),
+        month = 11,
+        monthMeanFlowM3s = 5.0,
+        groundwater = Groundwater("NÎMES COURBESSAC (PIEZO)", "Nîmes", now - 86_400, null, 12.3, "low", 0.25, "1990"),
+        attribution = "Hub'Eau",
+      )
+    val waterFr = PlaceBoard.water(waterLevels, vigilances = null, now = now, offsetS = off)
+    assertEquals("hausse depuis avant-hier", waterFr.river!!.trend!!.text)
+    assertEquals("Basse pour la saison", waterFr.well!!.words)
+    val risksData =
+      PlaceRisks(
+        natural = listOf(PlaceRisk("flood", "existing", "moderate", "high")),
+        technological = listOf(PlaceRisk("industrial_sites", "concerned", null, null)),
+        seismicZone = 2,
+        radonClass = 3,
+        sites = IndustrialSites(4, 5.0, 1, 0),
+        reportUrl = "https://georisques.gouv.fr",
+        attribution = "Géorisques",
+      )
+    val risksFr = PlaceBoard.risks(risksData)
+    assertEquals("Inondation", risksFr.natural.first().name)
+    assertEquals("moyen ici, fort dans la commune", risksFr.natural.first().text)
+    val sargFr =
+      PlaceBoard.sargassum(
+        SargassumGases("2026-11-28", listOf(SargassumSite("Site A", "k", "Le François", 4.0, 0.5, null, 3)), "Madininair")
+      )
+    assertTrue(sargFr.day!!.endsWith("midi"))
+    val eclData =
+      Eclipse(
+        id = "e1",
+        kind = "total",
+        greatestUtc = now + 30 * 86_400,
+        endUtc = now + 30 * 86_400 + 3600,
+        hereKind = "partial",
+        obscuration = 0.82,
+        centralDurationS = null,
+        contacts = listOf(EclipseContact("maximum", now + 30 * 86_400, 35.0, true)),
+        sunriseUtc = null,
+        sunsetUtc = null,
+        frame = null,
+        past = CloudOdds(0.6, 0.2, 10, "2000-2025"),
+        ensemble = null,
+        coverPct = null,
+        attribution = "Espenak, IERS, ERA5, Open-Meteo",
+      )
+    val eclFr = PlaceBoard.eclipse(eclData, now, off)
+    assertEquals("Éclipse partielle ici", eclFr.here.first().text)
+    assertEquals("Début", eclFr.cols.first().label)
+    val snowFr =
+      PlaceBoard.snow(
+        SnowDepth("Vanoise", "2026-11-28", listOf(SnowLevel(2400, 120.0, false), SnowLevel(1800, 45.0, true)), SnowStation("Col", 2100, 80.0, now - 3600), "Source: Météo-France"),
+        now,
+        off,
+      )!!
+    assertTrue(snowFr.notes.startsWith("Barres${nb}: modèle de Météo-France"))
   }
 }

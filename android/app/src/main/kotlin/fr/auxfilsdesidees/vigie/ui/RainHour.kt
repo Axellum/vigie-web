@@ -68,7 +68,7 @@ object RainHour {
       Status.None ->
         if (v.halfHour) Lang.pick("Pas de pluie dans la demi-heure", "No rain in the next half hour")
         else Lang.pick("Pas de pluie dans l’heure", "No rain in the next hour")
-      Status.Unknown -> Lang.pick("Pluie de l’heure non lue", "Hourly rain unread")
+      Status.Unknown -> Lang.pick("Pluie de l’heure non lue", "Rain of the hour not read")
     }
 
   /** The widget's detail: « environ 30 min · jusqu’à 2,4 mm/h », « prévision du modèle », nothing when unread. */

@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.SeaHour
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -477,7 +478,10 @@ internal object SeaBoard {
     fun wave(m: Double) = when { m >= 4 -> "red" to 0.42f; m >= 3 -> "orange" to 0.4f; m >= 2 -> "yellow" to 0.34f; m >= 1 -> "rain" to 0.3f; else -> "rain" to 0.14f }
     fun wind(v: Double) = when { v >= 80 -> "red" to 0.42f; v >= 60 -> "orange" to 0.4f; v >= 40 -> "yellow" to 0.34f; v >= 20 -> "wind" to 0.28f; else -> "wind" to 0.12f }
     return Table(
-      hours = slots.map { HomeBoard.hourOnly(it, offsetS) },
+      hours = slots.map { ts ->
+        if (Lang.en) "${String.format(Locale.ROOT, "%02d", Math.floorMod(ts + offsetS, 86_400L) / 3600)}h"
+        else HomeBoard.hourOnly(ts, offsetS)
+      },
       waves = list.map { h -> h.waveM?.let { m -> wave(m).let { (t, a) -> Cell(HomeBoard.fmt(m, 1), t, a) } } ?: Cell("–") },
       periods = list.map { h -> Cell(h.wavePeriodS?.let { HomeBoard.fmt(it) } ?: "–", "t4", 0.12f) },
       winds = list.map { h -> h.windKmh?.let { v -> wind(v).let { (t, a) -> Cell(HomeBoard.fmt(v), t, a, h.windFromDeg) } } ?: Cell("–") },
@@ -495,7 +499,7 @@ internal object SeaBoard {
   fun credits(b: Beach): String? {
     val all = listOfNotNull(b.forecastCredit, b.activitiesCredit, b.waterCredit).joinToString(" ")
     val spot = listOfNotNull(b.forecastCredit, b.activitiesCredit).joinToString(" ")
-    val names = PROVIDERS.filter { it in all } + SEA_PROVIDERS.filter { it in spot } + listOfNotNull(if (b.bathing?.quality in QUALITY) "ministère de la Santé (data.gouv.fr)" else null)
+    val names = PROVIDERS.filter { it in all } + SEA_PROVIDERS.filter { it in spot } + listOfNotNull(if (b.bathing?.quality in QUALITY) Lang.pick("ministère de la Santé (data.gouv.fr)", "French Ministry of Health (data.gouv.fr)") else null)
     return if (names.isEmpty()) null else Lang.pick("Données${NBSP}: ${names.joinToString(", ")} · relayées par Vigie", "Data: ${names.joinToString(", ")} · relayed by Vigie")
   }
 

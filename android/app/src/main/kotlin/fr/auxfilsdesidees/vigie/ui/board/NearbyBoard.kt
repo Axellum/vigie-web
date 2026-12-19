@@ -192,10 +192,11 @@ object NearbyBoard {
     return (if (Lang.en) s else s.replace('.', ',')) + "${NBSP}km"
   }
 
-  /** « 2 514 »: a height with the space of thousands. */
+  /** « 2 514 » (« 2,514 » in English): a height with the thousands separator. */
   fun thousands(n: Int): String {
     val s = kotlin.math.abs(n).toString()
-    val out = s.reversed().chunked(3).joinToString(NBSP.toString()).reversed()
+    val sep = if (Lang.en) "," else NBSP.toString()
+    val out = s.reversed().chunked(3).joinToString(sep).reversed()
     return if (n < 0) "-$out" else out
   }
 
@@ -348,7 +349,7 @@ object NearbyBoard {
       val low = t.nextLow
       val next = listOfNotNull(high?.let { it to true }, low?.let { it to false }).minByOrNull { it.first }
       if (next != null) {
-        val more = listOfNotNull(t.rising?.let { if (it) Lang.pick("monte", "rising") else Lang.pick("descend", "falling") }, t.coefficient?.let { "coef. $it" })
+        val more = listOfNotNull(t.rising?.let { if (it) Lang.pick("monte", "rising") else Lang.pick("descend", "falling") }, t.coefficient?.let { "${Lang.pick("coef.", "coeff.")} $it" })
         out += Tile(if (next.second) Lang.pick("Pleine mer", "High tide") else Lang.pick("Basse mer", "Low tide"), hm(next.first, off), detail = more.joinToString(" · "), tone = "rain")
       }
     }
