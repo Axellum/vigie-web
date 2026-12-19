@@ -48,10 +48,17 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 		if (fine) {
 			if (elevation !== undefined) error(400, 'fine and elevation do not go together');
 			// `x-vigie-fine: 0`: the kept places' share of the day is used up, this is the 5 km cell's answer.
-			const { value, stale, fine: read } = await getPointFine(lat, lon, marine, accountId);
+			// `x-vigie-fine-forecast: 1`: the API gave the forecast at the node too (`forecast_grid=0.01`), not only its rain.
+			const { value, stale, fine: read, fineForecast } = await getPointFine(lat, lon, marine, accountId);
 			return json(
 				{ ...value, stale },
-				{ headers: { ...FINE_POINT_HEADERS, 'x-vigie-fine': read ? '1' : '0' } }
+				{
+					headers: {
+						...FINE_POINT_HEADERS,
+						'x-vigie-fine': read ? '1' : '0',
+						'x-vigie-fine-forecast': fineForecast ? '1' : '0'
+					}
+				}
 			);
 		}
 		const { value, stale } = await getPoint(lat, lon, marine, accountId, elevation);

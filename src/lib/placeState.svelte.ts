@@ -186,6 +186,8 @@ export class PlaceState {
 	readAt = $state<number | null>(null);
 	/** The answer on show was read at about 1 km (false: the kept places' share of the day was used up, the 5 km cell's). */
 	#fineRead = $state(false);
+	/** The API gave the forecast of the kept place at its node too (`x-vigie-fine-forecast`), not only the rain. */
+	#fineForecastRead = $state(false);
 	readonly w = $derived(this.weather?.status === 'ok' ? (this.weather.value ?? null) : null);
 	/**
 	 * The weather of this place has answered, well or not: what it summarises (drought, avalanche, the first day) is there, or
@@ -195,6 +197,8 @@ export class PlaceState {
 	readonly shownFine = $derived(
 		this.fine && this.#fineRead && this.weather?.status === 'ok' && this.weather.key === this.weatherKey
 	);
+	/** The forecast on show (temperature, wind, days) is the kept place's own at about 1 km too. */
+	readonly shownFineForecast = $derived(this.shownFine && this.#fineForecastRead);
 	readonly weatherSettled = $derived(
 		this.weather != null && this.weather.key === this.weatherKey && this.weather.status !== 'loading'
 	);
@@ -660,6 +664,7 @@ export class PlaceState {
 			const value = await response.json();
 			if (this.#wanted === key) {
 				this.#fineRead = fine && response.headers.get('x-vigie-fine') !== '0';
+				this.#fineForecastRead = this.#fineRead && response.headers.get('x-vigie-fine-forecast') === '1';
 				this.weather = { key, status: 'ok', value };
 				this.#shownFor = place;
 				this.readAt = Math.floor(Date.now() / 1000);

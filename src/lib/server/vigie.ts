@@ -4,6 +4,7 @@ import {
 	VIGIE_API_URL,
 	VIGIE_AURORA_LOOKUPS_PER_DAY,
 	VIGIE_ME_POINT_LOOKUPS_PER_DAY,
+	VIGIE_POINT_FINE_FORECAST,
 	VIGIE_POINT_LOOKUPS_PER_DAY,
 	VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY,
 	VIGIE_TOWN_LOOKUPS_PER_DAY,
@@ -12,7 +13,7 @@ import {
 } from '$app/env/private';
 import { tileBox, type FireLevel } from '#lib/fires.js';
 import { hasBox } from '#lib/geo.js';
-import { RAIN_GRID_DEG, snapToGrid, WEATHER_GRID_DEG } from '#lib/near.js';
+import { geometryHolds, RAIN_GRID_DEG, snapToGrid, WEATHER_GRID_DEG, type Borders } from '#lib/near.js';
 import {
 	cellKey,
 	joinCredits,
@@ -673,10 +674,54 @@ function pointQuery(
 }
 
 /**
+ * The land of metropolitan France and Corsica in the site's borders (IGN on land), and the countries its simplified outline holds
+ * (Monaco, Andorra's edge), read when first needed.
+ */
+let franceLand: { fr: Borders['FR']; inside: Borders['FR'][] } | null = null;
+
+/**
+ * Whether a kept place's node asks the API its forecast at 0.01° too (`forecast_grid=0.01`, ADR 0098 of vigie-api): only once the
+ * setting `VIGIE_POINT_FINE_FORECAST` is `1` (an API that has it), and only on the land of metropolitan France and Corsica by the
+ * site's own borders, which the API asks its clients to check (its own border is coarser, and it refuses `0.01` elsewhere).
+ */
+export async function fineForecastAt(node: { lat: number; lon: number }): Promise<boolean> {
+	if (VIGIE_POINT_FINE_FORECAST !== '1') return false;
+	if (node.lat < 41 || node.lat > 51.5 || node.lon < -5.5 || node.lon > 10) return false;
+	if (!franceLand) {
+		const borders = (await import('#lib/data/borders.json')).default as unknown as Borders;
+		franceLand = { fr: borders.FR ?? [], inside: ['MC', 'AD'].map((cc) => borders[cc] ?? []) };
+	}
+	const holds = (shape: Borders['FR']) => geometryHolds({ type: 'MultiPolygon', coordinates: shape }, node);
+	return holds(franceLand.fr) && !franceLand.inside.some(holds);
+}
+
+/**
+ * The nodes the API would not take at 0.01° (a 422 or a failure of that reading), left alone 6 hours: one request each, not two,
+ * every 4 minutes. Bounded: the oldest refusal goes first.
+ */
+const fineForecastRefused = new Map<string, number>();
+const FINE_FORECAST_REFUSED_MS = 6 * 3600_000;
+
+/**
+ * Whether the API says it read the forecast at the 0.01° node (`forecast_grid_deg: 0.01` in its answer). An answer without it
+ * (an API that ignored the parameter, or fell back to its 0.05° cell) is not said to be the point's.
+ */
+export const fineForecastServed = (body: unknown): boolean =>
+	typeof body === 'object' &&
+	body !== null &&
+	Math.abs(Number((body as Record<string, unknown>).forecast_grid_deg) - 0.01) < 1e-9;
+
+/** A kept place's reading: its weather, and whether the API gave its forecast at the node too (not only its rain). */
+interface FineRead {
+	weather: PointWeather;
+	forecast: boolean;
+}
+
+/**
  * The weather of a place the visitor keeps (followed in this browser, or a place or the home of an account), at the node of the
  * API's grid of the rain of the next hour (`RAIN_GRID_DEG`, 0.01°, about 1 km) rather than of the forecast's (0.05°): the rain of
  * the hour is the point's own, in steps of 5 minutes where Météo-France's PIAF covers it. Only the node is sent, and the API is
- * told its cell (ADR 0092 of vigie-api). The API still gives the rest of the forecast (temperature, wind, days) for its 0.05° cell.
+ * told its cell (ADR 0092 of vigie-api). The API still gives the rest of the forecast (temperature, wind, days) for its 0.05° cell, unless `fineForecastAt`.
  * Kept `TTL_S.pointFine` per node in a cache of their own. An account's reading counts against its share, as `getPoint`; a
  * visitor's against the kept places' own (`fineShare`). Beyond its share, the place is read at its 5 km cell as any other
  * (`fine` false).
@@ -686,24 +731,39 @@ export async function getPointFine(
 	lon: number,
 	marine: boolean,
 	accountId?: string
-): Promise<Cached<PointWeather> & { fine: boolean }> {
+): Promise<Cached<PointWeather> & { fine: boolean; fineForecast: boolean }> {
 	const node = snapToGrid({ lat, lon }, RAIN_GRID_DEG);
 	const key = `pointfine:${node.lat},${node.lon}:${marine ? 'marine' : 'land'}`;
 	try {
-		const read = await pointFineCache.get(key, TTL_S.pointFine * 1000, async () => {
+		const read = await pointFineCache.get<FineRead>(key, TTL_S.pointFine * 1000, async () => {
 			if (accountId) takePointBudget(accountId, 'point_fine');
 			else if (!fineShare().take()) {
 				recordUpstreamRequest('vigie_api', 'point_fine', 'budget');
 				throw new BudgetError("The kept places' requests of the day are used up");
 			}
-			return pointFromApi(
-				await getJson(`/v1/point?${pointQuery(node, marine, null, RAIN_GRID_DEG)}`, 30_000)
-			);
+			const query = pointQuery(node, marine, null, RAIN_GRID_DEG);
+			const nodeKey = `${node.lat},${node.lon}`;
+			const refusedAt = fineForecastRefused.get(nodeKey);
+			if (refusedAt !== undefined && Date.now() - refusedAt > FINE_FORECAST_REFUSED_MS)
+				fineForecastRefused.delete(nodeKey);
+			if (!fineForecastRefused.has(nodeKey) && (await fineForecastAt(node))) {
+				try {
+					const body = await getJson(`/v1/point?${query}&forecast_grid=0.01`, 30_000);
+					return { weather: pointFromApi(body), forecast: fineForecastServed(body) };
+				} catch (e) {
+					// A 422 (outside the API's France) or a failure of the 0.01° reading: asked as before, and not again for a while.
+					if (!(e instanceof ApiError)) throw e;
+					if (fineForecastRefused.size >= 1000)
+						fineForecastRefused.delete(fineForecastRefused.keys().next().value!);
+					fineForecastRefused.set(nodeKey, Date.now());
+				}
+			}
+			return { weather: pointFromApi(await getJson(`/v1/point?${query}`, 30_000)), forecast: false };
 		});
-		return { ...read, fine: true };
+		return { ...read, value: read.value.weather, fine: true, fineForecast: read.value.forecast };
 	} catch (e) {
 		if (!(e instanceof BudgetError)) throw e;
-		return { ...(await getPoint(lat, lon, marine, accountId)), fine: false };
+		return { ...(await getPoint(lat, lon, marine, accountId)), fine: false, fineForecast: false };
 	}
 }
 
