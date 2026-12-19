@@ -499,7 +499,10 @@ const answer = (req, res) => {
 				const out = keys ? Object.fromEntries(keys.map((key) => [key, h[key]])) : { ...h };
 				out.temp_c = Math.round((h.temp_c + warmer) * 10) / 10;
 				if (inFr) out.precipitation_probability_pct = null;
-				if (townIndex === 1 && k < 3) out.precipitation_mm = 1.2;
+				// A town's rain of the hour under way and the two after is that of its row of the snapshot (`rain_3h_mm`: 3.6 mm at
+				// the second, none at the others), whatever the time of day: the recorded rain of the night (02:00 to 09:00 UTC) gave
+				// every pill read in full a drop the snapshot does not have, from midnight to 10:00 UTC only.
+				if (townIndex >= 0 && k < 3) out.precipitation_mm = townIndex === 1 ? 1.2 : 0;
 				if (townIndex === 2) out.wind_gust_kmh = 58;
 				return out;
 			});
