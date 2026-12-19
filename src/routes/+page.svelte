@@ -43,6 +43,8 @@
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { Feature, FeatureCollection } from 'geojson';
 	import AlertRow from '#lib/components/AlertRow.svelte';
+	import HoldSheet from '#lib/components/HoldSheet.svelte';
+	import { placeFormat } from '#lib/placeFormat.js';
 	import LayerRow from '#lib/components/LayerRow.svelte';
 	import LazyNote from '#lib/components/LazyNote.svelte';
 	import { askEarly } from '#lib/earlyFetch.js';
@@ -684,6 +686,26 @@
 		}
 		return best?.name ?? null;
 	});
+	// A point held on the map (double click, right click, long press): a sheet to keep it with a name or open it. The places
+	// kept are drawn as pins, without figures.
+	let held = $state<{ at: Place; name: string } | null>(null);
+	function townNear(at: Place): string | null {
+		let best: { name: string; km: number } | null = null;
+		for (const t of towns.towns) {
+			const km = distanceKm(at, t);
+			if (km <= HERE_NAME_KM && (!best || km < best.km)) best = { name: t.name, km };
+		}
+		return best?.name ?? null;
+	}
+	function holdPoint(at: Place) {
+		const point = { lat: round3(at.lat), lon: round3(at.lon) };
+		const known = places.find((p) => sameSpot(p, point));
+		held = { at: point, name: known?.name ?? townNear(point) ?? '' };
+	}
+	const placeFmt = $derived(placeFormat(lang));
+	const keptPins = $derived(
+		places.map((p) => ({ lat: p.lat, lon: p.lon, name: p.name ?? placeFmt.where(p) }))
+	);
 	function setHere(at: Place, name: string | null, openDrawer = true) {
 		herePlace = { lat: round3(at.lat), lon: round3(at.lon) };
 		hereName = name;
@@ -2009,6 +2031,9 @@
 						: undefined}
 			globe
 			onselect={onMapSelect}
+			onhold={routeOn ? undefined : holdPoint}
+			kept={routeOn || travelOn ? null : keptPins}
+			onkeptpick={(p) => setHere(p, p.name)}
 			onmoving={(v, z) => rainField.moving(v, levelZoom(z, viewportWidth))}
 			onmove={(v, z) => {
 				view = v;
@@ -2017,6 +2042,21 @@
 				showSea();
 			}}
 		/>
+		{#if held}
+			{#key held}<HoldSheet
+					{lang}
+					at={held.at}
+					name={held.name}
+					account={signedIn}
+					radiusKm={HERE_KM}
+					onopen={(at, name) => {
+						held = null;
+						setHere(at, name);
+					}}
+					onkept={() => void loadPlaces()}
+					onclose={() => (held = null)}
+				/>{/key}
+		{/if}
 
 		{#if !shell.pureMap}
 			{#if RadarCard}

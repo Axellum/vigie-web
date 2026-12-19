@@ -1,4 +1,10 @@
 <script lang="ts" module>
+	/** A place the visitor keeps, drawn on the map as a pin with its name. */
+	export interface KeptPin {
+		lat: number;
+		lon: number;
+		name: string;
+	}
 	export type Selection =
 		| { kind: 'hazard'; id: string }
 		| { kind: 'zone'; key: string }
@@ -160,6 +166,15 @@
 		ontownhover?: (id: string | null, at: DOMRect | null) => void;
 		/** A town's pill was clicked. */
 		ontownpick?: (id: string) => void;
+		/**
+		 * When given, a double click, a right click or a press of 550 ms on the map holds the point under it, as on the Vigie card
+		 * of Home Assistant (ADR 0081 of vigie-api); the map's own zoom on a double click is then off.
+		 */
+		onhold?: (place: Place) => void;
+		/** The places the visitor keeps, drawn as a pin with their name and no figure; null: none. */
+		kept?: KeptPin[] | null;
+		/** A kept place's pin was clicked. */
+		onkeptpick?: (pin: KeptPin) => void;
 	}
 
 	let {
@@ -207,10 +222,16 @@
 		towns = null,
 		ontowns,
 		ontownhover,
-		ontownpick
+		ontownpick,
+		onhold,
+		kept = null,
+		onkeptpick
 	}: Props = $props();
 
 	const tr = $derived(translator(lang));
+	/** How long a finger stays still on the map to hold a point, and how far it may move meanwhile (as the Vigie card of HA). */
+	const HOLD_MS = 550;
+	const HOLD_SLOP_PX = 10;
 	// OpenFreeMap's styles, from the site with the address of their tiles written in: MapLibre does not ask for the
 	// description of the tiles before the first ones.
 	const STYLE = BASEMAP_STYLE_PATHS;
@@ -1718,6 +1739,33 @@
 		}
 		showSargassum();
 	}
+
+	// The places the visitor keeps: a pin and its name, no figure (the weather is asked when one is opened, not for every pin).
+	let keptMarkers: Marker[] = [];
+	function syncKept() {
+		for (const m of keptMarkers) m.remove();
+		keptMarkers = [];
+		if (!map || !ml || !kept) return;
+		for (const p of kept) {
+			const el = document.createElement('button');
+			el.type = 'button';
+			el.className = 'vigie-kept';
+			el.dataset.testid = 'kept-pin';
+			el.setAttribute('aria-label', tr('hold.pin', { name: p.name }));
+			const dot = document.createElement('i');
+			dot.setAttribute('aria-hidden', 'true');
+			const name = document.createElement('span');
+			name.textContent = p.name;
+			el.append(dot, name);
+			el.onclick = (event) => {
+				event.stopPropagation();
+				onkeptpick?.(p);
+			};
+			keptMarkers.push(
+				new ml.Marker({ element: el, anchor: 'left', offset: [-6, 0] }).setLngLat([p.lon, p.lat]).addTo(map)
+			);
+		}
+	}
 	function showSargassum() {
 		container?.classList.toggle('sargassum-far', !!map && map.getZoom() < SARGASSUM_FROM_ZOOM);
 	}
@@ -2009,6 +2057,52 @@
 					const at = e.lngLat.wrap();
 					onpick({ lat: at.lat, lon: at.lng });
 				});
+				// Holding a point (`onhold`): a double click, a right click, or a finger kept still 550 ms. A phone's long press
+				// may also be said as a right click: one hold, not two.
+				let holdTimer: ReturnType<typeof setTimeout> | null = null;
+				let holdFrom: { x: number; y: number } | null = null;
+				let heldAt = 0;
+				const cancelHold = () => {
+					if (holdTimer) clearTimeout(holdTimer);
+					holdTimer = null;
+					holdFrom = null;
+				};
+				const hold = (at: { wrap(): { lat: number; lng: number } }) => {
+					if (!onhold || Date.now() - heldAt < 800) return;
+					heldAt = Date.now();
+					const w = at.wrap();
+					onhold({ lat: w.lat, lon: w.lng });
+				};
+				map.on('dblclick', (e) => {
+					if (!onhold) return;
+					e.preventDefault();
+					hold(e.lngLat);
+				});
+				map.on('contextmenu', (e) => {
+					if (!onhold) return;
+					e.originalEvent.preventDefault();
+					hold(e.lngLat);
+				});
+				map.on('touchstart', (e) => {
+					cancelHold();
+					if (!onhold || e.originalEvent.touches.length !== 1) return;
+					holdFrom = { x: e.point.x, y: e.point.y };
+					const at = e.lngLat;
+					holdTimer = setTimeout(() => {
+						holdTimer = null;
+						hold(at);
+					}, HOLD_MS);
+				});
+				map.on('touchmove', (e) => {
+					if (!holdFrom) return;
+					if (
+						e.originalEvent.touches.length !== 1 ||
+						Math.hypot(e.point.x - holdFrom.x, e.point.y - holdFrom.y) > HOLD_SLOP_PX
+					)
+						cancelHold();
+				});
+				map.on('touchend', cancelHold);
+				map.on('touchcancel', cancelHold);
 				if (ontown) {
 					// A click on the canvas only (a pin's click is its own), and not on a spot/beach/ski pin.
 					map.on('click', (e) => {
@@ -2212,6 +2306,18 @@
 		void wind;
 		void lang;
 		if (ready) syncWind();
+	});
+	$effect(() => {
+		void kept;
+		void lang;
+		if (ready) syncKept();
+	});
+	// A double click holds a point where one can be held, rather than zooming.
+	$effect(() => {
+		const holding = onhold != null;
+		if (!ready || !map) return;
+		if (holding) map.doubleClickZoom.disable();
+		else map.doubleClickZoom.enable();
 	});
 	$effect(() => {
 		void flow;
@@ -2507,6 +2613,40 @@
 	/* Bordered and edged with the colour of the verdict (`--vc`), never the colour alone: the screen reader says the verdict. */
 	/* The sargassum markers: a pill with the commune and its level (its highest value on a phone), the dots of its sensors under
 	   it, the point of the commune between them. Bordered with the colour of the level, never the colour alone. */
+	/* Over the towns' pills (a kept place is often in a town), with the measured wind's badges. */
+	:global(.vigie-kept) {
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
+		padding: 0.1rem 0.45rem 0.1rem 0.2rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: var(--surface);
+		color: var(--text);
+		font: 600 0.75rem/1.2 var(--font-ui, inherit);
+		box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
+		cursor: pointer;
+		white-space: nowrap;
+		max-width: 11rem;
+	}
+	:global(.vigie-kept span) {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	:global(.vigie-kept i) {
+		flex: none;
+		width: 0.6rem;
+		height: 0.6rem;
+		border-radius: 50%;
+		background: var(--accent);
+		border: 2px solid var(--surface);
+		box-shadow: 0 0 0 1px var(--accent);
+	}
+	:global(.vigie-kept:focus-visible) {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
 	:global(.vigie-sargassum) {
 		--sc: var(--sev-none);
 		display: flex;
