@@ -4,27 +4,135 @@ Backup scripts, systemd units, and monitoring configuration running on the Oracl
 
 ## File mapping
 
-| Repository path                          | Path on Oracle                                       | Purpose                                                                                                                                                                                                          |
-| ---------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bin/tirer-sauvegarde-vigie`             | `/usr/local/bin/tirer-sauvegarde-vigie`              | Pulls the SQLite archive (`/data/vigie.db`), verifies integrity, pushes to OCI Object Storage and Google Drive (purging Drive copies > 30 days only after upload succeeds), notifies Gatus on success or failure |
-| `bin/copier-comptes-drive`               | `/usr/local/bin/copier-comptes-drive`                | Validates and GPG-encrypts the latest PostgreSQL accounts dump, uploads to Google Drive, verifies remote MD5, purges remote copies > 5 days only after verified upload, notifies Gatus on success or failure     |
-| `bin/pousser-archive-oci`                | `/usr/local/bin/pousser-archive-oci`                 | Uploads an archive file to OCI Object Storage via `${OCI_ARCHIVE_PAR_URL}`                                                                                                                                       |
-| `systemd/tirer-sauvegarde-vigie.service` | `/etc/systemd/system/tirer-sauvegarde-vigie.service` | Systemd oneshot unit running `tirer-sauvegarde-vigie` as `sauvegardes`                                                                                                                                           |
-| `systemd/tirer-sauvegarde-vigie.timer`   | `/etc/systemd/system/tirer-sauvegarde-vigie.timer`   | Daily timer (`06:15` + 10m jitter)                                                                                                                                                                               |
-| `systemd/copier-comptes-drive.service`   | `/etc/systemd/system/copier-comptes-drive.service`   | Systemd oneshot unit running `copier-comptes-drive` as `root` with `/etc/surveillance/secrets.env`                                                                                                               |
-| `systemd/copier-comptes-drive.timer`     | `/etc/systemd/system/copier-comptes-drive.timer`     | Daily timer (`06:45` + 5m jitter)                                                                                                                                                                                |
-| `surveillance/compose.yaml`              | `/opt/surveillance/compose.yaml`                     | Docker Compose definition for Gatus, VictoriaMetrics, `vmagent`, `vmalert`, `ntfy-relay`, `node-exporter`, and Grafana                                                                                           |
-| `surveillance/config/config.yaml`        | `/opt/surveillance/config/config.yaml`               | Gatus probes and external heartbeat endpoints (`Sauvegardes / Vigie API` and `Sauvegardes / Comptes Vigie`)                                                                                                      |
-| `surveillance/vmalert/alerts.yml`        | `/opt/surveillance/vmalert/alerts.yml`               | `vmalert` alerting rules evaluated against VictoriaMetrics, including non-France provider circuits and failures                                                                                                  |
-| `tests/test_backup_scripts.py`           | —                                                    | Simulated-failure test suite verifying Gatus notifications and post-upload purge ordering                                                                                                                        |
+| Repository path                          | Path on Oracle                                       | Purpose                                                                                                                                                                                                                                                                |
+| ---------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bin/tirer-sauvegarde-vigie`             | `/usr/local/bin/tirer-sauvegarde-vigie`              | Pulls the SQLite archive (`/data/vigie.db`), verifies integrity, pushes to OCI Object Storage and Google Drive (purging Drive copies > 30 days only after upload succeeds; `VIGIE_DRIVE_PURGE=dry-run` only logs them), notifies Gatus on success or failure           |
+| `bin/copier-comptes-drive`               | `/usr/local/bin/copier-comptes-drive`                | Validates and GPG-encrypts the latest PostgreSQL accounts dump, uploads to Google Drive, verifies remote MD5; purges remote copies > 7 days first, whatever happens (privacy promise), and > 5 days only after a verified upload; notifies Gatus on success or failure |
+| `bin/pousser-archive-oci`                | `/usr/local/bin/pousser-archive-oci`                 | Uploads an archive file to OCI Object Storage via `${OCI_ARCHIVE_PAR_URL}`                                                                                                                                                                                             |
+| `systemd/tirer-sauvegarde-vigie.service` | `/etc/systemd/system/tirer-sauvegarde-vigie.service` | Systemd oneshot unit running `tirer-sauvegarde-vigie` as `sauvegardes`                                                                                                                                                                                                 |
+| `systemd/tirer-sauvegarde-vigie.timer`   | `/etc/systemd/system/tirer-sauvegarde-vigie.timer`   | Daily timer (`06:15` + 10m jitter)                                                                                                                                                                                                                                     |
+| `systemd/copier-comptes-drive.service`   | `/etc/systemd/system/copier-comptes-drive.service`   | Systemd oneshot unit running `copier-comptes-drive` as `root` with `/etc/surveillance/secrets.env`                                                                                                                                                                     |
+| `systemd/copier-comptes-drive.timer`     | `/etc/systemd/system/copier-comptes-drive.timer`     | Daily timer (`06:45` + 5m jitter)                                                                                                                                                                                                                                      |
+| `surveillance/compose.yaml`              | `/opt/surveillance/compose.yaml`                     | Docker Compose definition for Gatus, VictoriaMetrics, `vmagent`, `vmalert`, `ntfy-relay`, `node-exporter`, and Grafana                                                                                                                                                 |
+| `surveillance/config/config.yaml`        | `/opt/surveillance/config/config.yaml`               | Gatus probes and external heartbeat endpoints (`Sauvegardes / Vigie API` and `Sauvegardes / Comptes Vigie`)                                                                                                                                                            |
+| `surveillance/vmalert/alerts.yml`        | `/opt/surveillance/vmalert/alerts.yml`               | `vmalert` alerting rules evaluated against VictoriaMetrics, including providers down for a large share of the last hours                                                                                                                                               |
+| `tests/test_backup_scripts.py`           | —                                                    | Simulated-failure tests (Gatus reports, purge order, dry-run), run by CI                                                                                                                                                                                               |
 
 ## Tests
 
-Run the simulated-failure tests locally with Python 3 and `bash`:
+The simulated-failure tests run in CI (job `Types, format, unit and end-to-end tests`). Locally, with Python 3 and `bash`:
 
 ```sh
 python -m unittest -v deploy/vps/oracle/tests/test_backup_scripts.py
 ```
+
+## Deploying on Oracle
+
+Production: only with the owner's go-ahead, one step at a time. The commands below run on the host.
+
+**When.** The host clock is on Paris time. Stay out of 03:15-07:00: the nightly database dumps start around 03:30, the archive copy runs at 06:15 (plus up to 10 min) and the accounts copy at 06:45 (plus up to 5 min). First check that neither copy is running:
+
+```sh
+systemctl is-active tirer-sauvegarde-vigie.service copier-comptes-drive.service   # inactive, twice
+```
+
+**1. Back up the live files** (the date stays in the name):
+
+```sh
+d=$(date +%Y%m%d)
+for f in /usr/local/bin/tirer-sauvegarde-vigie /usr/local/bin/copier-comptes-drive \
+  /etc/systemd/system/copier-comptes-drive.service \
+  /opt/surveillance/config/config.yaml /opt/surveillance/vmalert/alerts.yml; do
+  sudo cp -a "$f" "$f.bak-$d"
+done
+```
+
+**2. Compare.** Copy this folder to the host (for example to `/tmp/oracle-deploy/`), then:
+
+```sh
+cd /tmp/oracle-deploy
+diff -u /usr/local/bin/tirer-sauvegarde-vigie bin/tirer-sauvegarde-vigie
+diff -u /usr/local/bin/copier-comptes-drive bin/copier-comptes-drive
+diff -u /etc/systemd/system/copier-comptes-drive.service systemd/copier-comptes-drive.service
+diff -u /opt/surveillance/vmalert/alerts.yml surveillance/vmalert/alerts.yml
+diff -u /opt/surveillance/config/config.yaml surveillance/config/config.yaml
+```
+
+Only the changes of the pull request may show, plus quoting in the YAML file (the repository copy is formatted by Prettier: single quotes instead of double ones, same meaning). The Gatus file is not copied whole: add the `Comptes Vigie` block of `surveillance/config/config.yaml` under `external-endpoints:` of the live file.
+
+Check the rules with the image already on the host:
+
+```sh
+sudo docker run --rm -v /tmp/oracle-deploy/surveillance/vmalert/alerts.yml:/rules.yml:ro \
+  docker.io/victoriametrics/vmalert:v1.110.0 -dryRun -rule=/rules.yml
+```
+
+**3. Install.** `install` writes a new file, so a copy running at that moment keeps reading the old one; files end up owned by root.
+
+```sh
+sudo install -o root -g root -m 0755 bin/tirer-sauvegarde-vigie bin/copier-comptes-drive /usr/local/bin/
+sudo install -o root -g root -m 0644 systemd/copier-comptes-drive.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudoedit /opt/surveillance/config/config.yaml        # add the Comptes Vigie block
+sudo install -o root -g root -m 0644 surveillance/vmalert/alerts.yml /opt/surveillance/vmalert/alerts.yml
+cd /opt/surveillance && sudo docker restart gatus vmalert   # vmalert mounts one file: restart to read the new one
+curl -s http://127.0.0.1:3001/api/v1/endpoints/statuses | grep -o 'sauvegardes_comptes-vigie'
+curl -s http://127.0.0.1:8428/api/v1/query --data-urlencode 'query=ALERTS{alertstate="firing"}'
+```
+
+**4. Drive purge in dry-run mode first.** The 30-day purge of `gdrive:Vigie-Archives/vigie-db/` deletes for good (no trash). Until its first run has been read, it only logs:
+
+```sh
+sudo mkdir -p /etc/systemd/system/tirer-sauvegarde-vigie.service.d
+printf '[Service]\nEnvironment=VIGIE_DRIVE_PURGE=dry-run\n' |
+  sudo tee /etc/systemd/system/tirer-sauvegarde-vigie.service.d/purge-dry-run.conf
+sudo systemctl daemon-reload
+```
+
+**5. Simulated failure, with nothing written off-site.** Both copies stop before any upload or purge:
+
+```sh
+sudo systemd-run --unit=test-backup-failure --wait --pipe -p User=sauvegardes \
+  -p EnvironmentFile=/etc/surveillance/secrets.env \
+  -E OCI_UPLOAD_BIN=/bin/false -E VIGIE_DRIVE_REMOTE=absent:x /usr/local/bin/tirer-sauvegarde-vigie
+sudo systemd-run --unit=test-accounts-failure --wait --pipe \
+  -p EnvironmentFile=/etc/surveillance/secrets.env \
+  -E COMPTES_DRIVE_REMOTE=absent:x /usr/local/bin/copier-comptes-drive
+```
+
+Expected: both end with status 1; Gatus shows `Sauvegardes / Vigie API` failed with `echec-oci-latest,echec-drive-config` and `Sauvegardes / Comptes Vigie` failed with `echec-drive-mkdir`; ntfy sends two alerts. The archive copy still writes its local file in `/srv/sauvegardes/vigie-api/`.
+
+**6. Normal run.** Gatus turns green again and ntfy sends resolved messages:
+
+```sh
+sudo systemctl start tirer-sauvegarde-vigie.service
+sudo systemctl start copier-comptes-drive.service
+journalctl -u tirer-sauvegarde-vigie -n 40 --no-pager   # the files the purge would delete, skipped (dry run)
+journalctl -u copier-comptes-drive -n 40 --no-pager
+```
+
+If the dry run lists only `vigie-api-*.db.zst` files older than 30 days, remove the drop-in; the next night purges for real:
+
+```sh
+sudo rm /etc/systemd/system/tirer-sauvegarde-vigie.service.d/purge-dry-run.conf
+sudo systemctl daemon-reload
+```
+
+**Rollback.** With `d` set to the date of the `.bak` files:
+
+```sh
+sudo install -o root -g root -m 0755 /usr/local/bin/tirer-sauvegarde-vigie.bak-$d /usr/local/bin/tirer-sauvegarde-vigie
+sudo install -o root -g root -m 0755 /usr/local/bin/copier-comptes-drive.bak-$d /usr/local/bin/copier-comptes-drive
+sudo install -o root -g root -m 0644 /etc/systemd/system/copier-comptes-drive.service.bak-$d \
+  /etc/systemd/system/copier-comptes-drive.service
+sudo rm -f /etc/systemd/system/tirer-sauvegarde-vigie.service.d/purge-dry-run.conf
+sudo systemctl daemon-reload
+sudo cp /opt/surveillance/config/config.yaml.bak-$d /opt/surveillance/config/config.yaml
+sudo install -o root -g root -m 0644 /opt/surveillance/vmalert/alerts.yml.bak-$d /opt/surveillance/vmalert/alerts.yml
+cd /opt/surveillance && sudo docker restart gatus vmalert
+```
+
+Files already purged from Drive cannot come back; OCI keeps the latest copy and the weekly ones for 90 days.
 
 ## Related files already in `deploy/vps/`
 
