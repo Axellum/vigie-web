@@ -4,7 +4,10 @@
 	// seen by satellite, the drought and the surf spots nearest, from the same answer. A column of the card's hours under the
 	// pointer says its whole hour. Where the card draws no home page (its rule `cardDrawsHome`: outside France, or when the API
 	// fell back to another forecast), the site's own reading of the place instead, as on the "near me" page. Beside the map on a
-	// computer, a sheet from the bottom on a phone.
+	// computer, a sheet from the bottom on a phone. A beach or a ski area of the list of the towns (`kind`) has the same card, with
+	// what it is and the button of its own page: "Beach" opens the Sea page of the surf spot nearest to it, 5 km away at most,
+	// "Mountain" the Mountain page of the ski area; a beach with no spot that near has no button (the owner's choice for the Home
+	// Assistant card, 2026-12-19, taken for the site: "Le masquer").
 	import { onMount } from 'svelte';
 	import HomeCard from '#lib/widget/components/HomeCard.svelte';
 	import PointWeather from '#lib/components/PointWeather.svelte';
@@ -21,12 +24,15 @@
 	import { hourLabel } from '#lib/widget/boardArt.js';
 	import { cardDrawsHome } from '#lib/widget/cardFit.js';
 	import { cardData, type CardAnswer, type CardData, type CardWarnings } from '#lib/widget/homeCard.js';
+	import { BEACH_SPOT_KM, placePagePath, type TownPlaceKind } from '#lib/townPlaces.js';
 
 	let {
 		lang,
 		name,
 		lat,
 		lon,
+		kind = null,
+		placeId = null,
 		dark,
 		warnings,
 		onclose
@@ -35,6 +41,9 @@
 		name: string;
 		lat: number;
 		lon: number;
+		/** A beach or a ski area of the list of the towns, and its id in the API's catalogue; null for a town. */
+		kind?: TownPlaceKind | null;
+		placeId?: string | null;
 		dark: boolean;
 		/** The town's official warnings for the card; null while they are read. */
 		warnings: CardWarnings | null;
@@ -48,6 +57,27 @@
 	const data = $derived<CardData | null>(answer ? cardData({ name, lang, answer, warnings }) : null);
 	const drawsHome = $derived(answer ? cardDrawsHome(answer.point) : false);
 	const weather = $derived<Weather | null>(answer ? pointFromApi(answer.point) : null);
+	/** "Weather", and what the place is for a beach or a ski area. */
+	const heading = $derived(
+		kind ? `${tr('frame.family.weather')} · ${tr(`towns.kind.${kind}`)}` : tr('frame.family.weather')
+	);
+	/** The page a beach's or a ski area's button opens; null: no button. */
+	const go = $derived.by(() => {
+		if (kind === 'ski_area' && placeId)
+			return {
+				href: placePagePath('ski_area', placeId),
+				label: tr('towns.goMountain'),
+				about: tr('towns.goMountainAbout')
+			};
+		const spot = kind === 'beach' ? spots[0] : undefined;
+		if (spot && spot.km <= BEACH_SPOT_KM)
+			return {
+				href: placePagePath('beach', spot.spot.id),
+				label: tr('towns.goBeach'),
+				about: tr('towns.goBeachAbout', { name: spot.spot.name, km: number(lang, spot.km, 1) })
+			};
+		return null;
+	});
 	const hasMore = $derived(
 		!!weather && (!!weather.air || !!weather.fires || !!weather.drought || spots.length > 0)
 	);
@@ -173,8 +203,22 @@
 <section class="townCard" aria-label={tr('towns.cardOf', { name })} data-testid="town-card">
 	<header>
 		<div>
-			<p class="kind">{tr('frame.family.weather')} · <b>{name}</b></p>
+			<p class="kind">{heading} · <b>{name}</b></p>
 			<a class="link" href="/near#{lat.toFixed(3)},{lon.toFixed(3)}">{tr('towns.placePage')}</a>
+			{#if go}
+				<a class="go" href={go.href} title={go.about} aria-label={go.about} data-testid="place-go">
+					<svg viewBox="0 0 20 20" aria-hidden="true">
+						{#if kind === 'beach'}
+							<path
+								d="M2 8c2-1.6 4-1.6 6 0s4 1.6 6 0 3-1.2 4-.4M2 13.5c2-1.6 4-1.6 6 0s4 1.6 6 0 3-1.2 4-.4"
+							/>
+						{:else}
+							<path d="M2.5 16.5L10 3.5l7.5 13zM6.8 9.2L10 10.8 13.2 9.2" />
+						{/if}
+					</svg>
+					<span>{go.label}</span>
+				</a>
+			{/if}
 		</div>
 		<button type="button" class="x" bind:this={closeButton} aria-label={tr('towns.close')} onclick={onclose}>
 			<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
@@ -260,6 +304,34 @@
 	}
 	.link::after {
 		content: ' ›';
+	}
+	/* The button of a beach's or a ski area's own page. */
+	.go {
+		display: flex;
+		width: fit-content;
+		align-items: center;
+		gap: 6px;
+		margin: 8px 0 0;
+		padding: 6px 12px 6px 9px;
+		border: 1px solid var(--accent);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--accent) 12%, transparent);
+		color: var(--ink);
+		font: 600 14px/1 var(--font-body);
+		text-decoration: none;
+	}
+	.go:hover,
+	.go:focus-visible {
+		background: color-mix(in srgb, var(--accent) 22%, transparent);
+	}
+	.go svg {
+		width: 16px;
+		height: 16px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 	.x {
 		flex: none;

@@ -1,0 +1,1 @@
+- Home map: the beaches and the French ski areas of the list of the towns get weather pills among the towns, appearing and disappearing with them as the map moves, with a small icon; their card opens the Sea page of the nearest surf spot within 5 km or the Mountain page.

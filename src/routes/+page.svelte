@@ -559,8 +559,12 @@
 		towns.pills?.map((p) => {
 			const r = p.reading;
 			if (!r) return p;
+			// A beach or a ski area says what it is after its name.
+			const name = p.kind
+				? tr('towns.placeName', { name: p.name, kind: tr(`towns.kind.${p.kind}`) })
+				: p.name;
 			const parts = [
-				tr('towns.pill', { name: p.name, t: r.temp == null ? '–' : number(lang, Math.round(r.temp) || 0, 0) })
+				tr('towns.pill', { name, t: r.temp == null ? '–' : number(lang, Math.round(r.temp) || 0, 0) })
 			];
 			if (rainShown(r)) parts.push(tr('towns.pillRain', { mm: number(lang, r.rainMm, 1) }));
 			if (r.wind != null) parts.push(tr('towns.pillWind', { v: number(lang, r.wind, 0) }));
@@ -2032,6 +2036,7 @@
 			towns={quietTowns ? null : townPills}
 			ontown={quietTowns ? undefined : onBaseMapTownPick}
 			ontowns={(list) => (towns.towns = list)}
+			townPlaces={towns.places}
 			ontownhover={onTownHover}
 			ontownpick={onTownPick}
 			place={hereOn ? hereState.mapPlace : null}
@@ -2115,6 +2120,7 @@
 					<TownTip
 						{lang}
 						name={townHover.town.name}
+						placeKind={townHover.town.kind ?? null}
 						weather={townHoverWeather}
 						now={towns.now}
 						{dark}
@@ -2168,6 +2174,8 @@
 						name={townPicked.name}
 						lat={townPicked.lat}
 						lon={townPicked.lon}
+						kind={townPicked.kind ?? null}
+						placeId={townPicked.placeId ?? null}
 						{dark}
 						warnings={townWarnings}
 						onclose={() => (townPicked = null)}

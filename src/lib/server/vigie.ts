@@ -26,6 +26,7 @@ import {
 	type TownWeather
 } from '#lib/townWeather.js';
 import { TOWNS_NOW_MAX_AGE_S, townsNowFresh, townsNowFromApi, type TownsNowAnswer } from '#lib/townsNow.js';
+import { townPlacesFromApi, type TownPlaceKind, type TownPlacesAnswer } from '#lib/townPlaces.js';
 import {
 	eclipseFromApi,
 	eclipseListFromApi,
@@ -218,6 +219,10 @@ export const TTL_S = {
 	// it; an answer the site cannot use (the API has no fresh one, or not yet the rain of 3 hours) is asked again after a minute too.
 	townsNow: 60,
 	townsNowUnusable: 60,
+	// The beaches and ski areas of the same list (`/data/town-places.json`): the list changes only when the API's is rebuilt, so an
+	// hour; an answer that cannot be used (an API older than its `kind` column) is asked again after five minutes.
+	townPlaces: 3600,
+	townPlacesUnusable: 300,
 	radarNowcast: 60,
 	radarTile: 86_400,
 	// A PIAF tile at the address of its run (`?run=`); a tile asked without it, or of another run, is kept `radarNowcast`.
@@ -893,6 +898,36 @@ export async function getTownsNow(): Promise<{ answer: TownsNowAnswer; stale: bo
 		return { answer: townsNowFresh(cached.value, Date.now() / 1000), stale: cached.stale };
 	} catch (e) {
 		if (e instanceof ApiError) return { answer: { usable: false, reason: 'unreadable' }, stale: true };
+		throw e;
+	}
+}
+
+// The beaches and ski areas of the list of the towns (`/data/town-places.json`), one entry for both kinds.
+const townPlacesCache = new TtlCache(Date.now, 15_000, 2, 'town_places');
+
+/**
+ * The beaches or the ski areas of France of the API's list of the towns (`kind`, `place_id`, ADR 0095 of vigie-api), shortened:
+ * one request to the API an hour at most whatever the number of visitors, both kinds from it. An API that cannot be read, or that
+ * does not give the kinds, gives "not usable", and the map draws the towns alone.
+ */
+export async function getTownPlaces(
+	kind: TownPlaceKind
+): Promise<{ answer: TownPlacesAnswer; stale: boolean }> {
+	try {
+		const cached = await townPlacesCache.get<Record<TownPlaceKind, TownPlacesAnswer>>(
+			'town-places',
+			(v) => (v.beach.usable && v.ski_area.usable ? TTL_S.townPlaces : TTL_S.townPlacesUnusable) * 1000,
+			async () => {
+				const body = await getJson('/v1/towns/weather', 30_000);
+				return {
+					beach: townPlacesFromApi(body, 'beach'),
+					ski_area: townPlacesFromApi(body, 'ski_area')
+				};
+			}
+		);
+		return { answer: cached.value[kind], stale: cached.stale };
+	} catch (e) {
+		if (e instanceof ApiError) return { answer: { usable: false, kind }, stale: true };
 		throw e;
 	}
 }
