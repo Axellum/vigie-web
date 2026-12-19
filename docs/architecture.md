@@ -35,7 +35,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   the countries around it (an area that holds it, a river section within 5 km, the areas within 2 km when a
   simplified coast leaves it outside, like the API's margins) and the hazards within the radius. Which country
   the place is in comes from simplified borders (`src/lib/data/borders.json`, every country of the API's
-  world borders, 300 kB compressed, loaded with the first place). Only the weather needs the server: the page sends the position rounded to the API's
+  world borders, the land borders of France and French Guiana from the IGN; 216 kB in Brotli, loaded with the first place). Only the weather needs the server: the page sends the position rounded to the API's
   weather grid (0.05°, about 5 km), and the server caches each grid point and bounds the requests that reach
   the API (`docs/configuration.md`, "Weather by place"). What the browser knows about one place lives in
   `src/lib/placeState.svelte.ts` (the warnings, hazards, weather, tide and surf spots it loads as the place changes) and each card
@@ -152,7 +152,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 | `src/lib/server/vigie.ts`, `cache.ts`                      | The API client and its cache (the only place that talks to the API).                                                                                                                                              |
 | `src/lib/transform.ts`                                     | API answers to the site's models (pure functions, tested).                                                                                                                                                        |
 | `src/lib/geo.ts`, `src/lib/data/countries.json`            | The boxes of every country the API has a border for (Natural Earth, public domain, by `scripts/build-countries.mjs`; run it again when the API's borders change).                                                 |
-| `src/lib/near.ts`, `src/lib/data/borders.json`             | Where a place stands: warnings that hold it, rivers and hazards around it, its country (borders simplified by `scripts/build-countries.mjs`).                                                                     |
+| `src/lib/near.ts`, `src/lib/data/borders.json`             | Where a place stands: warnings that hold it, rivers and hazards around it, its country (borders simplified by `scripts/build-countries.mjs`; France's land borders: IGN, Licence Ouverte 2.0).                    |
 | `src/lib/worldTints.ts`, `src/lib/data/world-borders.json` | The countries of the home map at world scale, in the colour of their highest warning (from `/v1/events`); borders simplified further by `scripts/build-world-borders.mjs`.                                        |
 | `src/lib/sentence.ts`, `src/lib/profiles.ts`               | Near me: the place in one sentence, and the order of the cards for each profile.                                                                                                                                  |
 | `src/lib/events.ts`                                        | The world in events (`/v1/events`, compact, read by the server every 5 min and served old while read again): titles, the sentence.                                                                                |
