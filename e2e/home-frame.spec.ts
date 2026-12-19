@@ -65,10 +65,13 @@ test('the app-first home map fills the viewport without top chrome or fixed rail
 	await expect(page.locator('section.briefing')).toHaveCount(0);
 	await expect(layerRail(page)).toHaveCount(0);
 
-	// The map fills 100dvh of the viewport.
+	// The map fills the screen down to the site's dock, which keeps its own band at the bottom.
 	const viewport = page.viewportSize()!;
 	const mapBox = (await page.locator('.mapwrap').boundingBox())!;
-	expect(mapBox.height).toBeGreaterThanOrEqual(viewport.height - 1);
+	const dockBox = (await page.getByTestId('site-dock').boundingBox())!;
+	expect(mapBox.y).toBeLessThanOrEqual(1);
+	expect(mapBox.y + mapBox.height).toBeGreaterThanOrEqual(dockBox.y - 20);
+	expect(dockBox.y + dockBox.height).toBeLessThanOrEqual(viewport.height);
 	expect(mapBox.width).toBeGreaterThanOrEqual(viewport.width - 1);
 
 	// Folded, no layer toggle is in the DOM; the Calques button reflects the 3 active default layers (towns, relief, details).
@@ -393,9 +396,11 @@ async function verifyLot1Acceptance(
 			await page.goto(`/?lang=${lang}`);
 			await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
 
-			// 100dvh map & zero horizontal overflow.
+			// The map down to the site's dock & zero horizontal overflow.
 			const mapBox = (await page.locator('.mapwrap').boundingBox())!;
-			expect(mapBox.height).toBeGreaterThanOrEqual(size.height - 1);
+			const dockBox = (await page.getByTestId('site-dock').boundingBox())!;
+			expect(mapBox.y + mapBox.height).toBeGreaterThanOrEqual(dockBox.y - 20);
+			expect(dockBox.y + dockBox.height).toBeLessThanOrEqual(size.height);
 			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
 
 			// Required floating islands visible, non-overlapping.
