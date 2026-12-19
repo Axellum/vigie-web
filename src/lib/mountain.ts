@@ -1,0 +1,138 @@
+// The page of one ski area as the sketch "Montagne B": its cross-section from the foot to the top with the snow the model gives
+// at both and the altitude where the bulletin's danger changes, the slopes the bulletin names, and the neighbouring areas of the
+// same massif. Pure, so that the tests and the page share it; a value the API did not give is left out.
+import { ratingBands, type AvalancheBulletin } from './avalanches';
+import type { SkiAreaSummary } from './types';
+
+const RAD = Math.PI / 180;
+
+/** The distance in kilometres between two positions (haversine). */
+export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+	const dLat = (b.lat - a.lat) * RAD;
+	const dLon = (b.lon - a.lon) * RAD;
+	const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(dLon / 2) ** 2;
+	return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** The radius of the neighbours of an area: the areas of one valley (those of Chamonix are within 17 km of each other). */
+export const NEIGHBOUR_KM = 20;
+
+/**
+ * The area and its neighbours to compare: the areas within `km` of it whose snow the model gives at the foot or the top, in its
+ * massif when it has one; the largest first (the most lifts, then the nearest), `max` in all with the area itself; then in the
+ * order of their names.
+ */
+export function neighbourAreas(
+	areas: readonly SkiAreaSummary[],
+	area: SkiAreaSummary,
+	max = 5,
+	km = NEIGHBOUR_KM
+): SkiAreaSummary[] {
+	const others = areas
+		.filter(
+			(a) =>
+				a.id !== area.id &&
+				(a.footDepthCm != null || a.topDepthCm != null) &&
+				(area.massifCode == null || a.massifCode === area.massifCode)
+		)
+		.map((a) => ({ a, d: distanceKm(area, a) }))
+		.filter((x) => x.d <= km)
+		.sort((x, y) => (y.a.lifts ?? 0) - (x.a.lifts ?? 0) || x.d - y.d)
+		.slice(0, max - 1)
+		.map((x) => x.a);
+	return [area, ...others].sort((x, y) => x.name.localeCompare(y.name, 'fr'));
+}
+
+/** The danger above and below an altitude of the bulletin, when its levels change with the altitude. */
+export interface DangerSplit {
+	/** The altitude in metres. */
+	m: number;
+	below: number;
+	above: number;
+}
+
+/**
+ * Where the danger of a bulletin changes with the altitude: two bands that meet at an altitude in metres, each with its level.
+ * Null when the bulletin gives one level, or a band in words (the treeline), which no altitude can be drawn for.
+ */
+export function dangerSplit(b: AvalancheBulletin | null | undefined): DangerSplit | null {
+	if (!b) return null;
+	const bands = ratingBands(b);
+	if (bands.length !== 2) return null;
+	const lower = bands.find((r) => r.upperM && !r.lowerM);
+	const upper = bands.find((r) => r.lowerM && !r.upperM);
+	if (!lower || !upper || lower.upperM !== upper.lowerM || !/^\d+$/.test(upper.lowerM!)) return null;
+	return { m: Number(upper.lowerM), below: lower.level, above: upper.level };
+}
+
+/** The eight slopes of a compass, from the north clockwise, as the bulletins name them. */
+export const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+
+/** The slopes the bulletin's problems name, in the order of the compass. */
+export function namedAspects(b: AvalancheBulletin | null | undefined): string[] {
+	const named = new Set((b?.problems ?? []).flatMap((p) => p.aspects));
+	return ASPECTS.filter((a) => named.has(a));
+}
+
+/** The cross-section of an area: the altitudes of the drawing and where its foot, top and danger split sit, from 0 (bottom) to 1. */
+export interface Section {
+	low: number;
+	high: number;
+	foot: number;
+	top: number;
+	/** The altitude where the danger changes, when it is inside the drawing. */
+	split: number | null;
+	/** The altitudes of the scale, every 200, 500 or 1,000 m. */
+	ticks: number[];
+}
+
+/**
+ * The scale of the cross-section from a little below the foot to a little above the top, wide enough to show where the danger
+ * changes when it is near the area; null without both altitudes.
+ */
+export function section(
+	area: Pick<SkiAreaSummary, 'footM' | 'topM'>,
+	split: DangerSplit | null
+): Section | null {
+	if (area.footM == null || area.topM == null || area.topM <= area.footM) return null;
+	const margin = Math.max(100, (area.topM - area.footM) * 0.08);
+	let low = area.footM - margin;
+	let high = area.topM + margin;
+	// A split up to 600 m beyond the area is still drawn: it says the area is all below (or above) it.
+	const near = split && split.m > area.footM - 600 && split.m < area.topM + 600 ? split.m : null;
+	if (near != null) {
+		low = Math.min(low, near - margin);
+		high = Math.max(high, near + margin);
+	}
+	const span = high - low;
+	const step = span > 3000 ? 1000 : span > 1200 ? 500 : 200;
+	const ticks: number[] = [];
+	for (let t = Math.ceil(low / step) * step; t <= high; t += step) ticks.push(t);
+	return { low, high, foot: area.footM, top: area.topM, split: near, ticks };
+}
+
+/** Where an altitude sits on the section, from 0 at the bottom to 1 at the top. */
+export const heightOf = (s: Section, m: number) => (m - s.low) / (s.high - s.low);
+
+/** An area of the list: what a link to its page needs. */
+export interface MountainListArea {
+	id: string;
+	name: string;
+	lat: number;
+	lon: number;
+	footDepthCm: number | null;
+	topDepthCm: number | null;
+}
+
+/** The `count` areas of the list nearest to a place, within 60 km, the nearest first. */
+export function nearestAreas(
+	massifs: readonly { areas: readonly MountainListArea[] }[],
+	place: { lat: number; lon: number },
+	count = 3
+): (MountainListArea & { km: number })[] {
+	return massifs
+		.flatMap((g) => g.areas.map((a) => ({ ...a, km: distanceKm(place, a) })))
+		.filter((a) => a.km <= 60)
+		.sort((x, y) => x.km - y.km)
+		.slice(0, count);
+}

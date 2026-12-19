@@ -1,0 +1,786 @@
+<script lang="ts">
+	// The page of one ski area, as the sketch "Montagne B": its cross-section from the foot to the top with the snow the model
+	// gives at both and the altitude where the bulletin's danger changes; the bulletin of its massif with the slopes it names;
+	// the next five days and the rain or snow of the hour in the valley; the snow of the neighbouring areas. Below, the whole
+	// bulletin as the service wrote it. A value the API did not give is left out.
+	import { onMount } from 'svelte';
+	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
+	import Credits from '#lib/components/Credits.svelte';
+	import Seo from '#lib/components/Seo.svelte';
+	import { avalancheLevelLabel, avalancheText, avalancheTone, aspectLabel } from '#lib/avalanches.js';
+	import { pointCredits } from '#lib/credits.js';
+	import { homeDays, rainShare } from '#lib/homeBoard.js';
+	import { translator } from '#lib/i18n.js';
+	import { ASPECTS, dangerSplit, heightOf, namedAspects, section } from '#lib/mountain.js';
+	import { placeFormat } from '#lib/placeFormat.js';
+	import {
+		barHeight,
+		boardPalette,
+		rainBars,
+		rainColour,
+		rainFirst,
+		rainHalfHour
+	} from '#lib/widget/board.js';
+	import { iconSvg } from '#lib/widget/boardArt.js';
+
+	let { data } = $props();
+	const lang = $derived(data.lang);
+	const tr = $derived(translator(lang));
+	const f = $derived(placeFormat(lang));
+	const area = $derived(data.area);
+	const w = $derived(data.weather);
+	const av = $derived(data.avalanches);
+	const bulletin = $derived(av?.status === 'active' ? (av.bulletins[0] ?? null) : null);
+
+	// The time of the answer on the server, the browser's own time once it runs: the past steps of the rain drop out.
+	let now = $state(0);
+	const at = $derived(now || w?.generated || 0);
+	onMount(() => {
+		now = Math.floor(Date.now() / 1000);
+		const timer = setInterval(() => (now = Math.floor(Date.now() / 1000)), 60_000);
+		return () => clearInterval(timer);
+	});
+
+	let dark = $state(true);
+	onMount(() => {
+		const read = () => {
+			const set = document.documentElement.dataset.theme;
+			dark = set === 'dark' || (set !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+		};
+		read();
+		const observer = new MutationObserver(read);
+		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+		const media = matchMedia('(prefers-color-scheme: dark)');
+		media.addEventListener('change', read);
+		return () => {
+			observer.disconnect();
+			media.removeEventListener('change', read);
+		};
+	});
+	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
+
+	const LOCALE = { fr: 'fr-FR', en: 'en-GB' } as const;
+	const dateOf = (iso: string, withHour = false) =>
+		new Intl.DateTimeFormat(LOCALE[lang], {
+			weekday: 'short',
+			day: 'numeric',
+			month: 'short',
+			...(withHour ? { hour: '2-digit', minute: '2-digit' } : {}),
+			timeZone: 'Europe/Paris'
+		}).format(new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso));
+	const m = (v: number) => `${new Intl.NumberFormat(LOCALE[lang]).format(Math.round(v))} m`;
+	const dot = (parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(' · ');
+
+	// --- the head
+	const facts = $derived(
+		area
+			? dot([
+					area.massifName && tr('mountain.massif', { name: area.massifName }),
+					area.footM != null &&
+						area.topM != null &&
+						tr('ski.altitudeRange', { foot: Math.round(area.footM), top: Math.round(area.topM) }),
+					area.lifts != null && area.lifts > 0 && tr('ski.lifts', { count: area.lifts })
+				])
+			: ''
+	);
+
+	// --- the cross-section
+	const split = $derived(dangerSplit(bulletin));
+	const sec = $derived(area ? section(area, split) : null);
+	// The drawing in a box of 1000 × 1000 stretched to the figure; its text and pins in HTML, at the same percentages.
+	const SW = 1000,
+		SH = 1000,
+		X0 = 9,
+		X1 = 97;
+	/** The vertical position of an altitude, in % from the top. */
+	const yPct = (alt: number) => (sec ? (1 - heightOf(sec, alt)) * 100 : 0);
+	const footX = X0 + 3,
+		topX = X1 - 11;
+	/** The slope of the area: a line from the foot to the top, then down a little beyond the top. */
+	const slope = $derived(
+		sec
+			? `M${footX * 10} ${yPct(sec.foot) * 10}L${topX * 10} ${yPct(sec.top) * 10}L${X1 * 10} ${(yPct(sec.top) + 12) * 10}L${X1 * 10} ${SH}L${footX * 10} ${SH}Z`
+			: ''
+	);
+	/** The snow of the model along the slope, thicker where it gives more (up to 4 % of the drawing for 2 m and more). */
+	const snowBand = $derived.by(() => {
+		if (!sec || !area || (area.footDepthCm ?? 0) + (area.topDepthCm ?? 0) <= 0) return '';
+		const t0 = 0.6 + Math.min(4, (area.footDepthCm ?? 0) / 50),
+			t1 = 0.6 + Math.min(4, (area.topDepthCm ?? 0) / 50);
+		const y0 = yPct(sec.foot) * 10,
+			y1 = yPct(sec.top) * 10;
+		return `M${footX * 10} ${y0}L${topX * 10} ${y1}L${topX * 10} ${y1 - t1 * 10}L${footX * 10} ${y0 - t0 * 10}Z`;
+	});
+
+	// --- the bulletin's rose of slopes
+	const named = $derived(new Set(namedAspects(bulletin)));
+	const R = 46;
+	const petal = (i: number) => {
+		const a0 = ((i * 45 - 22.5 - 90) * Math.PI) / 180,
+			a1 = ((i * 45 + 22.5 - 90) * Math.PI) / 180;
+		const r0 = 16;
+		const p = (a: number, r: number) =>
+			`${(60 + r * Math.cos(a)).toFixed(1)} ${(60 + r * Math.sin(a)).toFixed(1)}`;
+		return `M${p(a0, r0)}L${p(a0, R)}A${R} ${R} 0 0 1 ${p(a1, R)}L${p(a1, r0)}A${r0} ${r0} 0 0 0 ${p(a0, r0)}Z`;
+	};
+	const bands = $derived(
+		split
+			? [
+					tr('mountain.above', { m: m(split.m), level: avalancheLevelLabel(lang, split.above) }),
+					tr('mountain.below', { m: m(split.m), level: avalancheLevelLabel(lang, split.below) })
+				]
+			: []
+	);
+	const slopesLine = $derived(named.size ? dot([...named].map((a) => aspectLabel(lang, a))) : null);
+
+	// --- the valley: the next days and the rain of the hour
+	const days = $derived(homeDays(w, at, lang));
+	const bars = $derived(rainBars(w, at));
+	const first = $derived(rainFirst(bars, at));
+	const half = $derived(rainHalfHour(w?.rain));
+	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
+	const rainHead = $derived(
+		first == null
+			? null
+			: first === -1
+				? tr(half ? 'towns.dryHalfHour' : 'towns.dryHour')
+				: first === 0
+					? tr('towns.rainNow')
+					: tr('towns.rainIn', { minutes: first })
+	);
+	const RW = 360,
+		RH = 56;
+	const nowLine = $derived(
+		w?.current
+			? dot([
+					w.current.tempC != null && f.temp(w.current.tempC),
+					w.current.feelsLikeC != null && tr('mountain.feels', { v: f.temp(w.current.feelsLikeC) }),
+					w.current.humidityPct != null && `${w.current.humidityPct} %`
+				])
+			: null
+	);
+
+	// --- the neighbours
+	const deepest = $derived(Math.max(1, ...data.neighbours.map((a) => a.topDepthCm ?? a.footDepthCm ?? 0)));
+
+	const credits = $derived([data.summary?.attribution, av?.attribution, ...(w ? pointCredits(w) : [])]);
+	const title = $derived(area ? tr('mountain.pageTitle', { name: area.name }) : tr('mountain.title'));
+</script>
+
+<Seo {title} description={area ? tr('mountain.description', { name: area.name }) : tr('mountain.lead')} />
+
+<div class="page">
+	<p class="back"><a href="/mountain">{tr('mountain.back')}</a></p>
+	{#if area}
+		<header class="head">
+			<h1>{area.name}</h1>
+			{#if facts}<p class="muted">{facts}</p>{/if}
+			<p class="note">{tr('ski.disclaimer')}</p>
+		</header>
+
+		<div class="board">
+			<section class="card section" aria-labelledby="m-section">
+				<header>
+					<h2 id="m-section" class="kicker">{tr('mountain.section')}</h2>
+					{#if data.summary?.modelDate}<span class="tag data"
+							>{tr('mountain.model', { date: dateOf(data.summary.modelDate) })}</span
+						>{/if}
+				</header>
+				{#if sec}
+					<figure>
+						<svg viewBox="0 0 {SW} {SH}" preserveAspectRatio="none" aria-hidden="true">
+							{#each sec.ticks as t (t)}
+								<line
+									x1={X0 * 10}
+									x2={X1 * 10}
+									y1={yPct(t) * 10}
+									y2={yPct(t) * 10}
+									class="grid"
+									vector-effect="non-scaling-stroke"
+								/>
+							{/each}
+							{#if split && sec.split != null}
+								<rect
+									x={X0 * 10}
+									y="0"
+									width={(X1 - X0) * 10}
+									height={yPct(sec.split) * 10}
+									class="danger sev-{avalancheTone(split.above)}"
+								/>
+							{/if}
+							<path d={slope} class="ground" vector-effect="non-scaling-stroke" />
+							{#if snowBand}<path d={snowBand} class="snow" />{/if}
+							{#if split && sec.split != null}
+								<line
+									x1={X0 * 10}
+									x2={X1 * 10}
+									y1={yPct(sec.split) * 10}
+									y2={yPct(sec.split) * 10}
+									class="split"
+									vector-effect="non-scaling-stroke"
+								/>
+							{/if}
+						</svg>
+						<!-- The text and the pins in HTML: readable and round at any width. -->
+						{#each sec.ticks as t (t)}
+							<span class="tick data" style:top="{yPct(t)}%"
+								>{new Intl.NumberFormat(LOCALE[lang]).format(t)}</span
+							>
+						{/each}
+						<span class="pin foot" style:left="{footX}%" style:top="{yPct(sec.foot)}%"></span>
+						<span class="pin top" style:left="{topX}%" style:top="{yPct(sec.top)}%"></span>
+						<p class="lab top" style:left="{topX}%" style:top="{yPct(sec.top)}%">
+							<b class="data">{tr('mountain.top', { m: m(sec.top) })}</b>
+							{#if area.topDepthCm != null}<span>{tr('mountain.snow', { cm: area.topDepthCm })}</span>{/if}
+						</p>
+						<p class="lab foot" style:left="{footX}%" style:top="{yPct(sec.foot)}%">
+							<b class="data">{tr('mountain.foot', { m: m(sec.foot) })}</b>
+							{#if area.footDepthCm != null}<span>{tr('mountain.snow', { cm: area.footDepthCm })}</span>{/if}
+						</p>
+						{#if split && sec.split != null}
+							<p class="band-lab above sev-{avalancheTone(split.above)}" style:top="{yPct(sec.split)}%">
+								{tr('mountain.above', { m: m(split.m), level: avalancheLevelLabel(lang, split.above) })}
+							</p>
+							<p class="band-lab below" style:top="{yPct(sec.split)}%">
+								{tr('mountain.below', { m: m(split.m), level: avalancheLevelLabel(lang, split.below) })}
+							</p>
+						{/if}
+					</figure>
+				{:else}
+					<p class="muted">{tr('mountain.noSection')}</p>
+				{/if}
+				{#if area.snowlineM != null}
+					<p class="muted small">{tr('ski.snowline', { m: Math.round(area.snowlineM) })}</p>
+				{/if}
+			</section>
+
+			<section class="card bra" aria-labelledby="m-bra">
+				<header>
+					<h2 id="m-bra" class="kicker">
+						{av?.regionName ? tr('mountain.bra', { region: av.regionName }) : tr('mountain.braTitle')}
+					</h2>
+					{#if bulletin?.validUntil}<span class="tag"
+							>{tr('mountain.until', { date: dateOf(bulletin.validUntil, true) })}</span
+						>{/if}
+				</header>
+				{#if bulletin && av?.maxLevel}
+					<div class="bra-main">
+						<svg
+							viewBox="0 0 120 120"
+							width="132"
+							height="132"
+							role="img"
+							aria-label={slopesLine
+								? tr('mountain.slopes', { list: slopesLine })
+								: tr('mountain.slopesNone')}
+						>
+							{#each ASPECTS as a, i (a)}
+								<path d={petal(i)} class="petal" class:on={named.has(a)} />
+							{/each}
+							{#each lang === 'fr' ? ['N', 'E', 'S', 'O'] : ['N', 'E', 'S', 'W'] as l, i (l)}
+								<text
+									x={60 + 56 * Math.sin((i * Math.PI) / 2)}
+									y={60 - 56 * Math.cos((i * Math.PI) / 2) + 4}
+									class="cardinal">{l}</text
+								>
+							{/each}
+						</svg>
+						<div>
+							<p class="level sev-{avalancheTone(av.maxLevel)}">
+								<b class="data">{av.maxLevel}</b>
+								<span>{avalancheLevelLabel(lang, av.maxLevel)}</span>
+							</p>
+							{#each bands as b (b)}<p class="band">{b}</p>{/each}
+							{#if slopesLine}<p class="slopes">{tr('mountain.slopes', { list: slopesLine })}</p>{/if}
+						</div>
+					</div>
+					{#if bulletin.highlights}
+						<blockquote lang={bulletin.lang ?? undefined}>
+							{bulletin.highlights}
+							{#if bulletin.tendency}<span class="muted small"
+									>{tr('mountain.tendency', { text: bulletin.tendency })}</span
+								>{/if}
+						</blockquote>
+					{/if}
+				{:else if av?.status === 'confirmed_none' || (av && !bulletin)}
+					<p class="muted">{avalancheText(lang, 'none')}</p>
+				{:else}
+					<p class="muted">{tr('mountain.braOutside')}</p>
+				{/if}
+			</section>
+
+			<section class="card valley" aria-labelledby="m-days">
+				<header>
+					<h2 id="m-days" class="kicker">{tr('mountain.days')}</h2>
+					{#if rainHead}<span class="tag data"
+							>{rainHead}{peak > 0 ? ` · ${tr('board.peak', { v: f.unit(peak, 'mm/h') })}` : ''}</span
+						>{/if}
+				</header>
+				{#if days.length}
+					<ol class="days">
+						{#each days as d, i (d.date)}
+							<li class:today={i === 0}>
+								<b>{d.name}</b>
+								<span class="icon" aria-hidden="true">{@html iconSvg(P, d.kind, 30)}</span>
+								{#if d.snowCm != null && d.snowCm > 0}<span class="snowfall data"
+										>❄ {f.unit(d.snowCm, 'cm', 1)}</span
+									>{/if}
+								<span class="data">{f.deg(d.tmin)}° / {f.deg(d.tmax)}°</span>
+								<span class="muted small data"
+									>{dot([
+										d.mm != null && f.unit(d.mm, 'mm', 1),
+										d.windMaxKmh != null && tr('mountain.wind', { v: f.wind(d.windMaxKmh) })
+									])}</span
+								>
+								<span class="rainbar" aria-hidden="true"
+									><span style:width="{Math.round(rainShare(days, d.mm) * 100)}%"></span></span
+								>
+							</li>
+						{/each}
+					</ol>
+				{:else}
+					<p class="muted">{tr('mountain.weatherNone')}</p>
+				{/if}
+				{#if bars.length || nowLine}
+					<div class="hour">
+						<div>
+							<h3>{tr(half ? 'mountain.rainHalf' : 'mountain.rain')}</h3>
+							{#if nowLine}<p class="muted small">{tr('mountain.now', { line: nowLine })}</p>{/if}
+						</div>
+						{#if bars.length}
+							<svg viewBox="0 0 {RW} {RH + 14}" class="bars" aria-hidden="true">
+								{#each bars as b, i (b.at)}
+									{@const bw = RW / bars.length}
+									{@const h = barHeight(b.r, RH - 4)}
+									<rect
+										x={i * bw + 2}
+										y={RH - h}
+										width={bw - 4}
+										height={h}
+										rx="3"
+										fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
+									/>
+									{#if i % Math.max(1, Math.round(bars.length / 3)) === 0 && b.known}
+										<text x={i * bw + 2} y={RH + 12} class="tick start">{f.hour(b.at)}</text>
+									{/if}
+								{/each}
+							</svg>
+						{/if}
+					</div>
+				{/if}
+			</section>
+
+			<section class="card neighbours" aria-labelledby="m-neighbours">
+				<header>
+					<h2 id="m-neighbours" class="kicker">{tr('mountain.neighbours')}</h2>
+					<span class="muted small">{tr('mountain.neighboursNote')}</span>
+				</header>
+				<ul>
+					{#each data.neighbours as n (n.id)}
+						<li class:self={n.id === area.id}>
+							{#if n.id === area.id}
+								<b aria-current="page">{n.name}</b>
+							{:else}
+								<a href="/mountain/{n.id}">{n.name}</a>
+							{/if}
+							<span class="meter" aria-hidden="true"
+								><span style:width="{Math.round(((n.topDepthCm ?? n.footDepthCm ?? 0) / deepest) * 100)}%"
+								></span></span
+							>
+							<span class="data depth">{n.footDepthCm ?? '–'} → {n.topDepthCm ?? '–'} cm</span>
+							{#if n.lifts}<span class="muted small data">{tr('ski.lifts', { count: n.lifts })}</span>{/if}
+						</li>
+					{/each}
+				</ul>
+			</section>
+		</div>
+
+		{#if av && av.status !== 'outside_coverage'}
+			<div class="bulletin">
+				<AvalanchePanel {lang} value={av} />
+			</div>
+		{/if}
+		<Credits {lang} {credits} />
+	{:else}
+		<h1>{tr('mountain.title')}</h1>
+		<p class="muted">{tr('mountain.failed')}</p>
+	{/if}
+</div>
+
+<style>
+	.page {
+		max-width: 1320px;
+		margin: 0 auto;
+		padding: 16px 20px 32px;
+	}
+	.back {
+		margin: 0 0 6px;
+	}
+	.head h1 {
+		margin: 0 0 4px;
+	}
+	.head p {
+		margin: 0 0 6px;
+	}
+	.note {
+		background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+		border-radius: var(--radius);
+		padding: 8px 12px;
+		font-size: 14px;
+	}
+	.board {
+		display: grid;
+		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+		gap: 14px;
+		margin-top: 14px;
+	}
+	.card {
+		background: var(--surface);
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		padding: 14px 16px;
+		min-width: 0;
+	}
+	.card > header {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 10px;
+		flex-wrap: wrap;
+		margin-bottom: 8px;
+	}
+	.kicker {
+		margin: 0;
+		font-size: 12px;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--muted);
+	}
+	.tag {
+		font-size: 12px;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		padding: 2px 10px;
+		color: var(--muted);
+	}
+	.small {
+		font-size: 12px;
+	}
+	figure {
+		position: relative;
+		margin: 0;
+		height: 300px;
+	}
+	figure svg {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+	.grid {
+		stroke: var(--line);
+		stroke-dasharray: 2 4;
+	}
+	.tick {
+		position: absolute;
+		left: 0;
+		width: 8%;
+		transform: translateY(-50%);
+		text-align: right;
+		font-size: 11px;
+		color: var(--muted);
+	}
+	.danger {
+		opacity: 0.14;
+		fill: var(--sev-orange);
+	}
+	.danger.sev-YELLOW {
+		fill: var(--sev-yellow);
+	}
+	.danger.sev-RED {
+		fill: var(--sev-red);
+	}
+	.ground {
+		fill: color-mix(in srgb, #4aa3f0 22%, transparent);
+		stroke: color-mix(in srgb, #4aa3f0 55%, var(--text));
+		stroke-width: 1.5;
+	}
+	/* White snow edged in blue: seen on the dark ground and on the light one. */
+	.snow {
+		fill: #f4f8fb;
+		stroke: #2f86d6;
+		stroke-width: 1.5;
+		vector-effect: non-scaling-stroke;
+	}
+	.split {
+		stroke: var(--sev-orange);
+		stroke-width: 2;
+		stroke-dasharray: 8 6;
+	}
+	.pin {
+		position: absolute;
+		width: 12px;
+		height: 12px;
+		margin: -6px 0 0 -6px;
+		border-radius: 50%;
+		border: 2px solid var(--surface);
+	}
+	.pin.foot {
+		background: #4aa3f0;
+	}
+	.pin.top {
+		background: #3ccf91;
+	}
+	.lab {
+		position: absolute;
+		margin: 0;
+		background: var(--surface);
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		padding: 4px 8px;
+		font-size: 12px;
+		display: flex;
+		flex-direction: column;
+		line-height: 1.3;
+		white-space: nowrap;
+	}
+	/* The top's label to the left of its pin, the foot's above and to the right of its own. */
+	.lab.top {
+		transform: translate(calc(-100% - 12px), -50%);
+		border-color: #3ccf91;
+	}
+	.lab.foot {
+		transform: translate(10px, calc(-100% - 8px));
+		border-color: #4aa3f0;
+	}
+	.band-lab {
+		position: absolute;
+		left: 10%;
+		margin: 0;
+		font-size: 12px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.band-lab.above {
+		transform: translateY(calc(-100% - 4px));
+		color: var(--sev-orange);
+	}
+	.band-lab.above.sev-YELLOW {
+		color: color-mix(in srgb, var(--sev-yellow) 70%, var(--text));
+	}
+	.band-lab.above.sev-RED {
+		color: var(--sev-red);
+	}
+	.band-lab.below {
+		transform: translateY(4px);
+		color: var(--muted);
+	}
+	.bra-main {
+		display: flex;
+		gap: 16px;
+		align-items: center;
+	}
+	.petal {
+		fill: color-mix(in srgb, var(--muted) 22%, transparent);
+		stroke: var(--surface);
+		stroke-width: 2;
+	}
+	.petal.on {
+		fill: var(--sev-orange);
+	}
+	.cardinal {
+		font: 600 10px var(--font-body);
+		fill: var(--muted);
+		text-anchor: middle;
+	}
+	.level {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin: 0 0 6px;
+		font-size: 20px;
+		font-weight: 700;
+	}
+	.level b {
+		display: inline-grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		border-radius: 8px;
+		color: #fff;
+		background: var(--sev-orange);
+	}
+	.level.sev-YELLOW b {
+		background: var(--sev-yellow);
+		color: #222;
+	}
+	.level.sev-RED b {
+		background: var(--sev-red);
+	}
+	.band,
+	.slopes {
+		margin: 0 0 4px;
+		font-size: 14px;
+	}
+	.slopes {
+		color: var(--sev-orange);
+	}
+	blockquote {
+		margin: 12px 0 0;
+		border-left: 3px solid var(--sev-orange);
+		padding: 8px 12px;
+		background: color-mix(in srgb, var(--text) 4%, transparent);
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.days {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 8px;
+	}
+	.days li {
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		padding: 8px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 3px;
+		text-align: center;
+		font-size: 14px;
+	}
+	.days li.today {
+		border-color: var(--accent);
+	}
+	.snowfall {
+		color: #4aa3f0;
+		font-weight: 700;
+	}
+	.rainbar {
+		width: 100%;
+		height: 4px;
+		border-radius: 2px;
+		background: var(--line);
+		overflow: hidden;
+	}
+	.rainbar span {
+		display: block;
+		height: 100%;
+		background: #4aa3f0;
+	}
+	.hour {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+		gap: 12px;
+		align-items: center;
+		margin-top: 12px;
+		padding-top: 12px;
+		border-top: 1px solid var(--line);
+	}
+	.hour h3 {
+		margin: 0;
+		font-size: 14px;
+	}
+	.hour p {
+		margin: 2px 0 0;
+	}
+	.bars {
+		width: 100%;
+		height: auto;
+	}
+	.neighbours ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.neighbours li {
+		display: grid;
+		grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+		grid-template-areas: 'name meter depth' 'name meter lifts';
+		align-items: center;
+		gap: 2px 12px;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		padding: 8px 12px;
+	}
+	.neighbours li > :first-child {
+		grid-area: name;
+	}
+	.neighbours li.self {
+		border-color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 8%, transparent);
+	}
+	.meter {
+		grid-area: meter;
+		height: 6px;
+		border-radius: 3px;
+		background: var(--line);
+		overflow: hidden;
+	}
+	.meter span {
+		display: block;
+		height: 100%;
+		background: #4aa3f0;
+	}
+	.depth {
+		grid-area: depth;
+		text-align: right;
+	}
+	.neighbours li .small {
+		grid-area: lifts;
+		text-align: right;
+	}
+	.bulletin {
+		margin-top: 14px;
+	}
+	@media (max-width: 860px) {
+		.board {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		figure {
+			height: 240px;
+		}
+		/* The top's label under its pin, the band below the line said in the bulletin's card only: room for both labels. */
+		.lab.top {
+			transform: translate(calc(-100% + 8px), 12px);
+		}
+		.band-lab.below {
+			display: none;
+		}
+		.neighbours li {
+			grid-template-columns: minmax(0, 1fr) auto;
+			grid-template-areas: 'name depth' 'meter lifts';
+			row-gap: 6px;
+		}
+		.days {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.days li {
+			flex-direction: row;
+			flex-wrap: wrap;
+			justify-content: flex-start;
+			text-align: left;
+			column-gap: 12px;
+			padding: 6px 10px;
+		}
+		.days li > b {
+			width: 4.5em;
+		}
+		.days .rainbar {
+			display: none;
+		}
+		.hour {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.bra-main svg {
+			width: 104px;
+			height: 104px;
+		}
+	}
+</style>

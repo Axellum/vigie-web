@@ -23,6 +23,8 @@ describe('the views of the dock', () => {
 			'/sea/buoys',
 			'/surf',
 			'/surf/biarritz',
+			'/mountain',
+			'/mountain/ski-les-grands-montets-2b69',
 			'/near',
 			'/home',
 			'/sources',
@@ -47,6 +49,8 @@ describe('the views of the dock', () => {
 		expect(viewOf('/sea/places/x')).toBe('sea');
 		expect(viewOf('/near')).toBe('place');
 		expect(viewOf('/home')).toBe('home');
+		expect(viewOf('/mountain/ski-les-grands-montets-2b69')).toBe('mountain');
+		expect(viewOf('/mountainous')).toBeNull();
 		expect(viewOf('/sources')).toBeNull();
 		// A page whose name starts like a view's is not one of its pages.
 		expect(viewOf('/seaside')).toBeNull();
