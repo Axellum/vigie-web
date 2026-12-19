@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { softwareRenderer } from '../src/lib/windFlowGl';
+import { recordedBasemap } from './basemap-tiles';
 import { closeLayers, closeSources, expandTimeline, jumpView, openLayers, openSources } from './layers';
 import { positionOf, rulerAnchor } from '../src/lib/timeRuler';
 
@@ -7,12 +8,20 @@ import { positionOf, rulerAnchor } from '../src/lib/timeRuler';
 // world and Europe, AROME over France, run of 2026-11-21 18 UTC, valid at 2026-11-22 00 UTC, 01:00 Paris time). Off until the visitor
 // turns it on; then thin trails over the map: the world's grid at once, Europe's and France's when the map comes close.
 
+// The base map's close tiles and the IGN's come from e2e/basemap-tiles.ts, not from the network: the IGN's relief, on by default
+// from zoom 6, answers 404 now and then for a tile of the land (7/64/43 on 19 December 2026), and a 404 fails these tests.
+test.use({ serviceWorkers: 'block' });
+test.beforeEach(({ page }) => recordedBasemap(page));
+
 function collectErrors(page: Page): string[] {
 	const errors: string[] = [];
 	page.on('pageerror', (e) => errors.push(e.message));
 	page.on('console', (m) => {
 		// The warnings of a country that was not recorded: 502, expected when the map moves over it (e2e/site.spec.ts).
-		if (m.type() === 'error' && !m.location().url.includes('/data/warnings/')) errors.push(m.text());
+		// The address of a resource that failed is in the message's location, not its text: both, so that a 404 names its file.
+		const url = m.location().url;
+		if (m.type() === 'error' && !url.includes('/data/warnings/'))
+			errors.push(url ? `${m.text()} ${url}` : m.text());
 	});
 	return errors;
 }
