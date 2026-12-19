@@ -17,6 +17,8 @@ import {
 	flowAlpha,
 	flowClass,
 	flowCount,
+	FLOW_FRAME_MS,
+	flowWait,
 	sampleGrid,
 	sampleWind,
 	TRAIL_STRONG_KMH
@@ -290,6 +292,14 @@ describe('how the trails look', () => {
 		expect(flowCount(1280, 720)).toBe(1418);
 		expect(flowCount(100, 100)).toBe(150);
 		expect(flowCount(4000, 3000)).toBe(3000);
+	});
+
+	it('draws 30 images a second where the page keeps up, and leaves it half of its time where it does not', () => {
+		// A screen at 60, 50 or 30 frames a second, the page keeping up: every 30th of a second, as before.
+		for (const frame of [1000 / 60, 20, 1000 / 30]) expect(flowWait(frame)).toBeCloseTo(FLOW_FRAME_MS - 2);
+		// An image that kept the page busy 56 or 100 ms (a 2D canvas painted by a slow processor): the next one waits twice that.
+		expect(flowWait(56)).toBe(112);
+		expect(flowWait(100)).toBe(200);
 	});
 });
 

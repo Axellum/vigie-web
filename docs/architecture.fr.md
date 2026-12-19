@@ -85,9 +85,10 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 - **Vent prévu** (AROME et ARPEGE de Météo-France, via l'API : `GET /v1/wind/field`, son ADR 0038), une couche de la
   carte, éteinte tant que le visiteur ne l'allume pas (`src/lib/windField.ts`, `windFieldLayer.svelte.ts`,
   `windFlow.ts`) : de fins traits qui suivent le vent à 10 m de l'heure pleine la plus proche de maintenant, sur un canevas
-  à part au-dessus de celui de MapLibre (voir l'ordre plus bas), environ 30 images par seconde (un trait par 25 x 25
-  pixels, chacun une courte ligne passant par les dernières positions de sa tête, estompée avec l'âge), rien n'est
-  dessiné pendant que la carte bouge, des traits fixes avec « réduire les animations ». Les grilles sont des images (le
+  à part au-dessus de celui de MapLibre (voir l'ordre plus bas), environ 30 images par seconde, moins quand une image occupe
+  la page plus longtemps que cela (la suivante attend deux fois plus : environ la moitié du temps de la page reste au reste,
+  `flowWait` de `windFlowMath.ts`) (un trait par 25 x 25 pixels, chacun une courte ligne passant par les dernières
+  positions de sa tête, estompée avec l'âge), rien n'est dessiné pendant que la carte bouge, des traits fixes avec « réduire les animations ». Les grilles sont des images (le
   rouge pour la composante est, le vert pour la composante nord, le bleu là où le modèle a une valeur) : celle du monde
   (0,5°) toujours, celle de l'Europe (0,2°) à partir du zoom 3, celle de la France (AROME, 0,05°) à partir du zoom 5, la
   plus fine qui a une valeur l'emportant et se fondant dans la plus grossière sur son bord. La liste est

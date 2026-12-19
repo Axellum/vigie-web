@@ -86,8 +86,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 - **Forecast wind** (Météo-France's AROME and ARPEGE, through the API: `GET /v1/wind/field`, its ADR 0038), a layer of the map,
   off until the visitor turns it on (`src/lib/windField.ts`, `windFieldLayer.svelte.ts`, `windFlow.ts`): thin trails that follow
   the wind at 10 m of the whole hour nearest to now, on a canvas of their own over MapLibre's (see the order below), about 30
-  images a second (one trail per 25 x 25 pixels, each a short line through the last positions of its head, faded with age),
-  nothing drawn while the map moves, still trails with "reduce motion". The grids are images (red the east component, green the
+  images a second, fewer where an image keeps the page busy longer than that (the next one waits twice as long: about half of
+  the page's time is left to the rest, `flowWait` of `windFlowMath.ts`) (one trail per 25 x 25 pixels, each a short line
+  through the last positions of its head, faded with age), nothing drawn while the map moves, still trails with "reduce motion". The grids are images (red the east component, green the
   north one, blue where the model has a value): the world's (0.5°) always, Europe's (0.2°) from zoom 3, France's (AROME, 0.05°)
   from zoom 5, the finest that has a value winning and faded into the coarser one over its edge. The list is
   `/data/wind-field.json` (kept 5 minutes, asked again every 10 minutes and when the hour turns); the images are relayed by

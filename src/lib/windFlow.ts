@@ -9,12 +9,22 @@
 // and the 2D canvas is the faster one.
 import type { Map as MlMap } from 'maplibre-gl';
 import type { FieldGrid } from './windField';
-import { FLOW_PX_PER_S, flowAlpha, flowClass, flowCount, sampleWind } from './windFlowMath';
+import {
+	FLOW_FRAME_MS,
+	FLOW_PX_PER_S,
+	flowAlpha,
+	flowClass,
+	flowCount,
+	flowWait,
+	sampleWind
+} from './windFlowMath';
 import { SEGMENT_FLOATS, TrailPainter } from './windFlowGl';
 
 /** Positions kept per trail: at 30 images a second, 0.4 s of its way. */
 const HISTORY = 12;
-const FRAME_MS = 1000 / 30;
+const FRAME_MS = FLOW_FRAME_MS;
+/** A frame longer than this is a pause (a tab hidden, the first frame), not the work of an image. */
+const PAUSE_MS = 1000;
 const LIFE_MIN = 45;
 const LIFE_SPREAD = 60;
 /** On a 2D canvas, opacities are drawn in this many steps (one stroke per step and colour, not one per segment). */
@@ -61,6 +71,9 @@ export class WindFlow {
 	#h = 0;
 	#raf = 0;
 	#last = 0;
+	/** When the previous frame of the page began (`performance.now`), and the longest frame since the last image. */
+	#prev = -Infinity;
+	#longest = 0;
 	#moving = false;
 	#wind = new Float32Array(2);
 	readonly #onMoveStart = () => {
@@ -174,9 +187,16 @@ export class WindFlow {
 
 	readonly #frame = (now: number) => {
 		this.#raf = requestAnimationFrame(this.#frame);
-		if (now - this.#last < FRAME_MS - 2) return;
+		// The work of an image shows as a long frame of the page, the one in which the browser paints the canvas: the next image
+		// waits for longer when the last one kept the page busy ($lib/windFlowMath, flowWait).
+		const t = performance.now();
+		const frame = t - this.#prev;
+		this.#prev = t;
+		if (frame < PAUSE_MS) this.#longest = Math.max(this.#longest, frame);
+		if (now - this.#last < flowWait(this.#longest)) return;
 		const dt = Math.min(0.1, (now - this.#last) / 1000);
 		this.#last = now;
+		this.#longest = 0;
 		// A move whose end was not heard (a camera stopped in the middle) does not keep the canvas empty.
 		if (this.#moving && !this.#map.isMoving()) this.#onMoveEnd();
 		if (this.#moving || !this.#grids.length || this.#w < 2 || this.#h < 2) return;
