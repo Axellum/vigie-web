@@ -5,8 +5,11 @@
 # - Picks the newest dump in /home/vigie/vigie/backups and checks age, size, PGDMP header, and pg_restore TOC.
 # - Encrypts with the public GPG key only (private key VIGIE_COMPTES_GPG_CLE_PRIVEE_B64 stays off-server).
 # - Uploads to gdrive:Vigie-Archives/comptes/ and verifies the remote MD5 checksum.
-# - Purges remote copies older than 5 days permanently (no trash) ONLY AFTER upload and MD5 verification
-#   succeed, so a multi-day outage never deletes the last remaining off-site backup.
+# - Purges remote copies permanently (no trash) in two steps:
+#   - first, whatever happens next, every copy older than 7 days: the privacy page promises that a deleted
+#     account is gone from every backup within 7 days, even during a long outage;
+#   - then, ONLY AFTER the new copy is uploaded and its MD5 verified, every copy older than 5 days.
+#   During an outage the copies of the last 7 days stay, so there is still an off-site copy for 2 days.
 # - Reports every outcome (success or failure reason) to Gatus external endpoint "Sauvegardes / Comptes Vigie".
 # No personal data is logged (only file names, sizes, ages, and TOC counts).
 set -euo pipefail
@@ -15,6 +18,7 @@ umask 077
 SRC_DIR="${COMPTES_SRC_DIR:-/home/vigie/vigie/backups}"
 REMOTE="${COMPTES_DRIVE_REMOTE:-gdrive:Vigie-Archives/comptes}"
 RETENTION="${COMPTES_RETENTION:-5d}"
+MAX_RETENTION="${COMPTES_MAX_RETENTION:-7d}"
 MAX_AGE_H="${COMPTES_DUMP_MAX_AGE_H:-36}"
 export GNUPGHOME="${COMPTES_GNUPGHOME:-/root/.gnupg-comptes}"
 LOCK_FILE="${COMPTES_LOCK_FILE:-/run/lock/copier-comptes-drive.lock}"
@@ -54,11 +58,21 @@ mkdir -p "$(dirname "$LOCK_FILE")"
 exec 9>"$LOCK_FILE"
 flock -n 9 || { log "already running, skipping"; exit 0; }
 
+# 1. Verify the remote directory is reachable, then apply the 7-day privacy ceiling before anything else can
+#    stop the script (a missing key or an old dump must not keep copies past 7 days). A failure here does not
+#    stop today's copy: if the rest succeeds, the 5-day purge of step 5 removes these copies too; if the rest
+#    fails, Gatus gets that failure.
+rclone mkdir "$REMOTE" || fail "echec-drive-mkdir" "Drive directory unreachable ($REMOTE)"
+log "privacy ceiling: deleting Drive copies older than $MAX_RETENTION (permanent, no trash)"
+if ! CEILING_OUT=$(rclone delete "$REMOTE" --min-age "$MAX_RETENTION" --include 'comptes-*.dump.gpg' --drive-use-trash=false -v 2>&1); then
+	echo "$CEILING_OUT" >&2
+	log "WARNING: the $MAX_RETENTION purge failed, going on with today's copy"
+elif [ -n "$CEILING_OUT" ]; then
+	printf '%s\n' "$CEILING_OUT" | grep -E "Deleted|ERROR" || true
+fi
+
 FPR=$(gpg --batch --list-keys --with-colons 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}' || true)
 [ -n "$FPR" ] || fail "echec-gpg-cle" "no public key found in $GNUPGHOME"
-
-# 1. Verify the remote directory is reachable (do NOT purge before uploading the fresh copy).
-rclone mkdir "$REMOTE" || fail "echec-drive-mkdir" "Drive directory unreachable ($REMOTE)"
 
 # 2. Pick and validate the latest local dump.
 DUMP=$(ls -1t "$SRC_DIR"/vigie-*.dump 2>/dev/null | head -n1 || true)
@@ -107,7 +121,7 @@ else
 	[ "$REMOTE_MD5" = "$LOCAL_MD5" ] || fail "echec-drive-md5" "MD5 mismatch after upload (local=$LOCAL_MD5, remote=${REMOTE_MD5:-missing})"
 fi
 
-# 5. Purge remote copies older than retention ONLY AFTER upload and MD5 verification succeeded.
+# 5. Purge remote copies older than 5 days ONLY AFTER upload and MD5 verification succeeded.
 log "purging Drive copies older than $RETENTION (permanent, no trash)"
 if ! PRUNE_OUT=$(rclone delete "$REMOTE" --min-age "$RETENTION" --include 'comptes-*.dump.gpg' --drive-use-trash=false -v 2>&1); then
 	echo "$PRUNE_OUT" >&2

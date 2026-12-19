@@ -15,6 +15,9 @@ oci_uploader="${OCI_UPLOAD_BIN:-/usr/local/bin/pousser-archive-oci}"
 ssh_target="${VIGIE_SSH_TARGET:-vigie@localhost}"
 drive_remote="${VIGIE_DRIVE_REMOTE:-gdrive:Vigie-Archives/vigie-db}"
 drive_retention="${VIGIE_DRIVE_RETENTION:-30d}"
+# on: delete for real; dry-run: only log what would be deleted (first run after a change, see README);
+# off: no purge.
+drive_purge="${VIGIE_DRIVE_PURGE:-on}"
 
 mkdir -p "$dossier"
 fichier="$dossier/vigie-api-$(date +%Y%m%dT%H%M).db.zst"
@@ -73,10 +76,24 @@ if [ -n "$drive_remote" ]; then
 			echo "Error: Google Drive upload failed" >&2
 			offsite_errors+=("echec-drive")
 		else
-			if ! rclone delete "${drive_remote}/" --min-age "$drive_retention" --include 'vigie-api-*.db.zst' --drive-use-trash=false --quiet; then
-				echo "Error: Google Drive retention purge failed" >&2
-				offsite_errors+=("echec-purge-drive")
-			fi
+			case "$drive_purge" in
+			off)
+				echo "Drive retention purge off (VIGIE_DRIVE_PURGE=off)"
+				;;
+			on | dry-run)
+				purge_flags=(--min-age "$drive_retention" --include 'vigie-api-*.db.zst' --drive-use-trash=false -v)
+				[ "$drive_purge" = on ] || purge_flags+=(--dry-run)
+				echo "Drive retention purge ($drive_purge): copies older than $drive_retention in ${drive_remote}/"
+				if ! rclone delete "${drive_remote}/" "${purge_flags[@]}"; then
+					echo "Error: Google Drive retention purge failed" >&2
+					offsite_errors+=("echec-purge-drive")
+				fi
+				;;
+			*)
+				echo "Error: VIGIE_DRIVE_PURGE must be on, dry-run or off (got '$drive_purge')" >&2
+				offsite_errors+=("echec-purge-reglage")
+				;;
+			esac
 		fi
 	fi
 fi
