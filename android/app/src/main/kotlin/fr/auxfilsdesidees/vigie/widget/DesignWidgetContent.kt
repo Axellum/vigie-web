@@ -127,7 +127,7 @@ private fun DesignAdaptiveReady(
       item(itemId = 20L) {
         Column(GlanceModifier.fillMaxWidth().padding(top = 6.dp)) {
           val bmp =
-            remember(view, roomW, cardH, colors.isLight) {
+            remember(view, roomW, cardH, colors.isLight, french) {
               BoardArt.friseFittedBitmap(context, view, roomW, cardH, oneRow = true, forecast = BoardWidget.Forecast.Hours, colors = colors)
             }
           Image(

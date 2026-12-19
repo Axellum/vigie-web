@@ -50,7 +50,8 @@ class PlaceWidget : GlanceAppWidget() {
       val prefs = currentState<Preferences>()
       val key = prefs[PLACE]
       val stamp = prefs[STAMP] ?: 0L
-      LaunchedEffect(key, stamp) { shared.follow(key, stamp) { load(context, prefs) } }
+      val langEn = !isFrenchLocale(context)
+      LaunchedEffect(key, stamp, langEn) { shared.follow(key, stamp, langEn) { load(context, prefs) } }
       val content = shared.content
       val forecast = BoardWidget.forecast(prefs[FORECAST])
       val appearance = WidgetPrefs.appearance(prefs)

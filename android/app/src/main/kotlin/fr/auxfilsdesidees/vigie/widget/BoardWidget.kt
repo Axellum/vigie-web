@@ -62,7 +62,7 @@ object BoardWidget {
     val rain =
       when {
         tile == null -> null
-        base.age != null -> Rain(Lang.pick("Pluie de l’heure non lue", "Next-hour rain unread"), "", emptyList(), emptyList())
+        base.age != null -> Rain(Lang.pick("Pluie de l’heure non lue", "Rain of the hour not read"), "", emptyList(), emptyList())
         else -> Rain(tile.head, tile.sub, tile.bars, tile.marks)
       }
     val (head, sub) = if (rain == null) base.rain.title to "" else say(rain.head, rain.sub)
@@ -247,7 +247,19 @@ object BoardWidget {
   fun pill(w: WidgetModel.Warnings): String? {
     val level = w.level ?: return null
     val hazards = w.detail.split(" · ").map { it.trim() }.filter { it.isNotEmpty() }
-    val base = hazards.firstOrNull()?.let { "$it ${Words.warningLevel(level)}" } ?: Vigil.levelShort(level)
+    val base =
+      if (Lang.en) {
+        val lvl =
+          when (level.uppercase(java.util.Locale.ROOT)) {
+            "YELLOW" -> "Yellow"
+            "ORANGE" -> "Orange"
+            "RED" -> "Red"
+            else -> Vigil.levelShort(level)
+          }
+        hazards.firstOrNull()?.let { "$lvl ${it.lowercase(java.util.Locale.ROOT)}" } ?: lvl
+      } else {
+        hazards.firstOrNull()?.let { "$it ${Words.warningLevel(level)}" } ?: Vigil.levelShort(level)
+      }
     val more = w.more + (hazards.size - 1).coerceAtLeast(0)
     return if (more > 0) "$base +$more" else base
   }

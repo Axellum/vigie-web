@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.widget
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import fr.auxfilsdesidees.vigie.Lang
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -16,16 +17,22 @@ import kotlinx.coroutines.sync.withLock
  *
  * Used from the widget's composition only (one thread).
  */
-internal class WidgetShared(first: Content) {
+internal class WidgetShared(first: Content, initialLangEn: Boolean = Lang.en) {
   /** What the widget shows, the same object for all its sizes. */
   var content: Content by mutableStateOf(first)
     private set
 
+  private var loadedLangEn: Boolean = initialLangEn
   private val reading = Mutex()
 
-  /** Read [content] again with [read] when it is not the one of [key] and [stamp]; the other sizes then find it read. */
-  suspend fun follow(key: String?, stamp: Long, read: suspend () -> Content) {
-    reading.withLock { if (content.key != key || content.stamp != stamp) content = read() }
+  /** Read [content] again with [read] when [key], [stamp] or [langEn] changed; the other sizes then find it read. */
+  suspend fun follow(key: String?, stamp: Long, langEn: Boolean = Lang.en, read: suspend () -> Content) {
+    reading.withLock {
+      if (content.key != key || content.stamp != stamp || loadedLangEn != langEn) {
+        content = read()
+        loadedLangEn = langEn
+      }
+    }
   }
 
   /** The blocks painted for [content], handed to every size that draws them the same. */

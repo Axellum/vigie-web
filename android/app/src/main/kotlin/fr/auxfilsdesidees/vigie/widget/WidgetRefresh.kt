@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import androidx.core.content.edit
 import androidx.glance.appwidget.GlanceAppWidget
@@ -150,16 +151,20 @@ object WidgetRefresh {
       else -> Kind.Place
     }
 
+  internal fun previewPrefKey(receiverName: String, langEn: Boolean): String =
+    "$PREVIEW_DONE:$receiverName:${if (langEn) "en" else "fr"}"
+
   /**
    * Give the home screen's widget list its pictures of the widgets (Android 15 and later), once per install or update
-   * of the app and per widget: the system limits how often an app may do it.
+   * of the app, per widget and per language: the system limits how often an app may do it.
    */
   suspend fun publishPreview(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+    Lang.sync(context)
     val installed = context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0)).lastUpdateTime
     val prefs = context.getSharedPreferences(PREVIEW_PREFS, Context.MODE_PRIVATE)
     for (receiver in RECEIVERS) {
-      val done = "$PREVIEW_DONE:${receiver.java.simpleName}"
+      val done = previewPrefKey(receiver.java.simpleName, Lang.en)
       if (prefs.getLong(done, 0L) == installed) continue
       val result = GlanceAppWidgetManager(context).setWidgetPreviews(receiver)
       if (result == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS) prefs.edit { putLong(done, installed) }
@@ -187,6 +192,21 @@ object WidgetRefresh {
   fun wentAway(context: Context) {
     if (!later.away()) return
     val app = context.applicationContext
+    drawing.launch {
+      try {
+        redraw(app)
+      } catch (err: CancellationException) {
+        throw err
+      } catch (_: Exception) {
+        // The widgets keep what they show; the next read or refresh draws them again.
+      }
+    }
+  }
+
+  /** The phone or per-app language changed: redraw every widget and republish picker previews in the new language. */
+  fun onLanguageChanged(context: Context) {
+    val app = context.applicationContext
+    Lang.sync(app)
     drawing.launch {
       try {
         redraw(app)
@@ -403,6 +423,11 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
  * the last one, of either kind.
  */
 abstract class VigieWidgetReceiver : GlanceAppWidgetReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    super.onReceive(context, intent)
+    if (intent.action == Intent.ACTION_LOCALE_CHANGED) WidgetRefresh.onLanguageChanged(context)
+  }
+
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     super.onUpdate(context, appWidgetManager, appWidgetIds)
     WidgetRefresh.schedule(context)
