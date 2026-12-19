@@ -13,6 +13,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.KeyValue
@@ -77,11 +78,12 @@ object PhoneBells {
   suspend fun run(context: Context, retry: Boolean = true): BellState {
     val choices = AppData.places(context).load()
     val hasRoutes = RouteStore(AppData.settings(context)).hasRoutes()
+    val noFirebase = choices.needsServer && !VigieNotifications.available(context)
     // The categories exist before the first message: Android files a message of an unknown category elsewhere.
     if ((choices.needsServer || hasRoutes) && VigieNotifications.available(context)) VigieNotifications.makeChannels(context)
     val state =
       try {
-        if (choices.needsServer && !VigieNotifications.available(context)) BellState.Failed(NO_FIREBASE)
+        if (noFirebase) BellState.Failed(noFirebase())
         else sync(context).sync(choices, TimeZone.getDefault().id)
       } catch (err: CancellationException) {
         throw err
@@ -90,7 +92,7 @@ object PhoneBells {
       }
     val work = WorkManager.getInstance(context)
     when (state) {
-      is BellState.Failed -> if (retry && state.message != NO_FIREBASE) later(context)
+      is BellState.Failed -> if (retry && !noFirebase) later(context)
       is BellState.On -> {
         work.enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, daily())
         // Rain alerts that did not go for a passing reason go again soon; a server that does not take them, tomorrow.
@@ -138,19 +140,41 @@ object PhoneBells {
 
   private fun online() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-  private const val NO_FIREBASE = "Cette version de l'appli ne reçoit pas de notification."
+  internal fun noFirebase(): String =
+    Lang.pick(
+      "Cette version de l'appli ne reçoit pas de notification.",
+      "This build of the app does not receive notifications.",
+    )
 
   fun describe(err: Exception): String =
     when (err) {
       is ApiException ->
         when (err.status) {
-          503 -> "Le serveur de Vigie ne peut plus prendre de téléphone pour l'instant."
-          429 -> "Trop d'essais d'un coup : réessayez dans une heure."
-          404 -> "Le serveur de Vigie n'envoie pas encore de notification."
-          else -> "Le serveur de Vigie a répondu une erreur (${err.status})."
+          503 -> Lang.pick(
+            "Le serveur de Vigie ne peut plus prendre de téléphone pour l'instant.",
+            "The Vigie server cannot take any more phones for now.",
+          )
+          429 -> Lang.pick(
+            "Trop d'essais d'un coup : réessayez dans une heure.",
+            "Too many attempts at once: try again in an hour.",
+          )
+          404 -> Lang.pick(
+            "Le serveur de Vigie n'envoie pas encore de notification.",
+            "The Vigie server does not send notifications yet.",
+          )
+          else -> Lang.pick(
+            "Le serveur de Vigie a répondu une erreur (${err.status}).",
+            "The Vigie server answered with an error (${err.status}).",
+          )
         }
-      is IOException -> "Pas de réponse du serveur de Vigie. Nouvel essai plus tard."
-      else -> "Les notifications n'ont pas pu être réglées. Nouvel essai plus tard."
+      is IOException -> Lang.pick(
+        "Pas de réponse du serveur de Vigie. Nouvel essai plus tard.",
+        "No answer from the Vigie server. Will try again later.",
+      )
+      else -> Lang.pick(
+        "Les notifications n'ont pas pu être réglées. Nouvel essai plus tard.",
+        "Notifications could not be set up. Will try again later.",
+      )
     }
 }
 

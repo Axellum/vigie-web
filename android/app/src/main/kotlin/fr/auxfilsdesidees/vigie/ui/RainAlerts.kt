@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -135,10 +136,135 @@ internal fun RainPill(lead: Int?, onClick: () -> Unit) {
   }
 }
 
+/** Pure localized words for the alert sheets and « Mes alertes » screen (tested on the JVM). */
+internal object AlertSheetWords {
+  fun newAlertTitle(): String = Lang.pick("Nouvelle alerte", "New alert")
+
+  fun qWhat(): String = Lang.pick("1. Quoi ?", "1. What?")
+
+  fun qWhere(numbered: Boolean = true): String =
+    if (numbered) Lang.pick("2. Où ?", "2. Where?") else Lang.pick("Où ?", "Where?")
+
+  fun qRainLead(numbered: Boolean = true): String =
+    if (numbered) Lang.pick("3. Combien de temps avant ?", "3. How long before?")
+    else Lang.pick("Me prévenir combien de temps avant ?", "How long before should I alert you?")
+
+  fun chipRainSoon(): String = Lang.pick("Pluie qui arrive", "Incoming rain")
+
+  fun chipRainStop(): String = Lang.pick("Pluie qui s'arrête", "Rain stopping")
+
+  fun chipSlot(): String = Lang.pick("Créneau d'activité", "Activity slot")
+
+  fun chipSnow(): String = Lang.pick("Neige fraîche", "Fresh snow")
+
+  fun chipGusts(): String = Lang.pick("Rafales", "Gusts")
+
+  fun chipHail(): String = Lang.pick("Grêle", "Hail")
+
+  fun chipAurora(): String = Lang.pick("Aurores", "Aurora")
+
+  fun soonBadge(): String = Lang.pick("bientôt", "soon")
+
+  fun hereChip(): String = Lang.pick(Place.HERE, "Here")
+
+  fun rainButtonOff(): String = Lang.pick("Me prévenir avant la pluie", "Alert me before rain")
+
+  fun rainSheetTitle(place: String): String = Lang.pick("Pluie à $place", "Rain in $place")
+
+  fun placeGone(): String = Lang.pick("Ce lieu n'est plus suivi.", "This place is no longer followed.")
+
+  fun createAlert(): String = Lang.pick("Créer l'alerte", "Create alert")
+
+  fun alertAction(exists: Boolean, on: Boolean, createLabel: String = Lang.pick("Me prévenir", "Alert me")): String =
+    when {
+      !exists -> createLabel
+      on -> Lang.pick("Garder ce réglage", "Keep this setting")
+      else -> Lang.pick("Rallumer l'alerte", "Turn alert back on")
+    }
+
+  fun removeAlert(): String = Lang.pick("Supprimer l'alerte", "Delete alert")
+
+  fun saveHereAddPlace(of: String): String =
+    Lang.pick(
+      "Ajoutez un lieu dans « Mes lieux et mes spots » pour être prévenu $of.",
+      "Add a place in \"My places and spots\" to get $of.",
+    )
+
+  fun saveHereNoName(of: String): String =
+    Lang.pick(
+      "« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux et mes spots » pour être prévenu $of.",
+      "\"Here\" does not have a town name yet. Add the place in \"My places and spots\" to get $of.",
+    )
+
+  fun saveHereNote(name: String): String =
+    Lang.pick(
+      "$name rejoint vos lieux, à son point d'aujourd'hui : il ne suit plus le téléphone.",
+      "$name joins your places at today's point: it no longer follows the phone.",
+    )
+
+  fun back(): String = Lang.pick("Retour", "Back")
+
+  fun myAlertsTitle(): String = Lang.pick("Mes alertes", "My alerts")
+
+  fun emptyTitle(): String = Lang.pick("Aucune alerte pour l'instant.", "No alerts yet.")
+
+  fun emptyBody(): String =
+    Lang.pick(
+      "Une alerte vous prévient avant la pluie, des fortes rafales, de la grêle ou des aurores à un lieu enregistré, d'un bon " +
+        "créneau à un spot, ou de la neige fraîche sur un domaine. Touchez « Me prévenir » sur la pluie d'un lieu, ou « Nouvelle " +
+        "alerte ».",
+      "An alert warns you before rain, strong gusts, hail or aurora at a saved place, for a good slot at a spot, or for fresh " +
+        "snow at a ski area. Tap \"Alert me\" on a place's rain tile, or \"New alert\".",
+    )
+
+  fun addAlertButton(): String = Lang.pick("+ Nouvelle alerte", "+ New alert")
+
+  fun historyHeader(): String = Lang.pick("CE QU'ELLES ONT DIT · 30 JOURS", "WHAT THEY SENT · 30 DAYS")
+
+  fun credits(): String =
+    Lang.pick(
+      "Alertes calculées par Vigie d'après la prévision immédiate de Météo-France (PIAF, France métropolitaine et Corse) et son " +
+        "radar prolongé par Vigie (Martinique, Guadeloupe) pour la pluie, le modèle AROME-PI de Météo-France pour les rafales et " +
+        "la grêle, les prévisions d'Open-Meteo et de Copernicus Marine pour les créneaux, les modèles de Météo-France (AROME, " +
+        "ARPEGE) ou d'Open-Meteo pour la neige, l'estimation de Vigie d'après le Kp prévu par la NOAA (SWPC) pour les aurores. " +
+        "Une prévision, pas une " +
+        "vigilance officielle ni un conseil de sécurité : elles ne remplacent pas les vigilances.",
+      "Alerts computed by Vigie from Météo-France's immediate forecast (PIAF, mainland France and Corsica) and its radar extended " +
+        "by Vigie (Martinique, Guadeloupe) for rain, Météo-France's AROME-PI model for gusts and hail, Open-Meteo and Copernicus " +
+        "Marine forecasts for activity slots, Météo-France (AROME, ARPEGE) or Open-Meteo models for snow, and Vigie's estimate " +
+        "from NOAA (SWPC) forecast Kp for aurora. A forecast, not an official warning or safety advice: they do not replace " +
+        "official warnings.",
+    )
+
+  fun hereRainNote(): String =
+    Lang.pick(
+      "« Ici » suit le téléphone : Vigie ne le suit pas pour la pluie. Enregistrez le lieu pour être prévenu.",
+      "\"Here\" follows the phone: Vigie does not track it for rain. Save the place to be alerted.",
+    )
+
+  fun rainOfficialNote(): String =
+    Lang.pick(
+      "Une alerte calculée par Vigie, pas une vigilance officielle.",
+      "An alert computed by Vigie, not an official warning.",
+    )
+
+  fun deniedNote(): String =
+    Lang.pick(
+      "Android n'autorise pas les notifications de Vigie : l'alerte n'est pas créée.",
+      "Android does not allow Vigie notifications: the alert was not created.",
+    )
+
+  fun rainSave(): SaveWords =
+    SaveWords(
+      Lang.pick("Enregistrer ce lieu pour être prévenu de la pluie", "Save this place for rain alerts"),
+      Lang.pick("de la pluie", "rain alerts"),
+    )
+}
+
 /** D2: the full-width button under the rain of the Détails. */
 @Composable
 internal fun RainButton(lead: Int?, onClick: () -> Unit) {
-  AlertButton(if (lead != null) RainWords.toldLong(lead) else "Me prévenir avant la pluie", on = lead != null, onClick = onClick)
+  AlertButton(if (lead != null) RainWords.toldLong(lead) else AlertSheetWords.rainButtonOff(), on = lead != null, onClick = onClick)
 }
 
 /** The button of an alert, full width: amber with its bell to make it, outlined in amber once [on]. */
@@ -158,7 +284,7 @@ internal fun AlertButton(label: String, on: Boolean, onClick: () -> Unit) {
     val ink = if (on) VigieColors.Accent else VigieColors.OnPill
     Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
     Spacer(Modifier.width(8.dp))
-    Text(label, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(label, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
   }
 }
 
@@ -186,7 +312,7 @@ internal fun Chip(label: String, chosen: Boolean, enabled: Boolean = true, soon:
       )
       if (soon) {
         Spacer(Modifier.width(4.dp))
-        Text("bientôt", color = VigieColors.Text3.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
+        Text(AlertSheetWords.soonBadge(), color = VigieColors.Text3.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
       }
     }
   }
@@ -204,7 +330,7 @@ internal fun AmberButton(label: String, enabled: Boolean = true, onClick: () -> 
       .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
-    Text(label, color = VigieColors.OnPill, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    Text(label, color = VigieColors.OnPill, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
   }
 }
 
@@ -290,26 +416,26 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
     ) {
       when {
         asked == RainAsk.New -> {
-          Text("Nouvelle alerte", color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-          Question("1. Quoi ?")
+          Text(AlertSheetWords.newAlertTitle(), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+          Question(AlertSheetWords.qWhat())
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Chip("Pluie qui arrive", chosen = what == RAIN) { what = RAIN }
-            Chip("Pluie qui s'arrête", chosen = false, enabled = false, soon = true)
-            Chip("Créneau d'activité", chosen = what == SLOT) { what = SLOT }
-            Chip("Neige fraîche", chosen = what == SNOW) { what = SNOW }
-            Chip("Rafales", chosen = what == GUSTS) { what = GUSTS }
-            Chip("Grêle", chosen = what == HAIL) { what = HAIL }
-            Chip("Aurores", chosen = what == AURORA) { what = AURORA }
+            Chip(AlertSheetWords.chipRainSoon(), chosen = what == RAIN) { what = RAIN }
+            Chip(AlertSheetWords.chipRainStop(), chosen = false, enabled = false, soon = true)
+            Chip(AlertSheetWords.chipSlot(), chosen = what == SLOT) { what = SLOT }
+            Chip(AlertSheetWords.chipSnow(), chosen = what == SNOW) { what = SNOW }
+            Chip(AlertSheetWords.chipGusts(), chosen = what == GUSTS) { what = GUSTS }
+            Chip(AlertSheetWords.chipHail(), chosen = what == HAIL) { what = HAIL }
+            Chip(AlertSheetWords.chipAurora(), chosen = what == AURORA) { what = AURORA }
           }
           when (what) {
             SLOT -> NewSlot(viewModel, onClose)
             SNOW -> NewSnow(viewModel, areas, onClose)
             GUSTS,
             HAIL -> {
-              Question("2. Où ?")
+              Question(AlertSheetWords.qWhere())
               FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 saved.forEach { f -> Chip(f.place.label, chosen = f.key == key) { key = f.key } }
-                if (here != null) Chip(Place.HERE, chosen = false, enabled = false)
+                if (here != null) Chip(AlertSheetWords.hereChip(), chosen = false, enabled = false)
               }
               if (here != null) SheetHint(HERE_GUST_NOTE)
               if (saved.isEmpty()) SaveHere(viewModel, here, GUST_SAVE) { k -> key = k }
@@ -319,10 +445,10 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
               }
             }
             AURORA -> {
-              Question("2. Où ?")
+              Question(AlertSheetWords.qWhere())
               FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 saved.forEach { f -> Chip(f.place.label, chosen = f.key == key) { key = f.key } }
-                if (here != null) Chip(Place.HERE, chosen = false, enabled = false)
+                if (here != null) Chip(AlertSheetWords.hereChip(), chosen = false, enabled = false)
               }
               if (here != null) SheetHint(HERE_AURORA_NOTE)
               if (saved.isEmpty()) SaveHere(viewModel, here, AURORA_SAVE) { k -> key = k }
@@ -332,27 +458,27 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
               }
             }
             else -> {
-              Question("2. Où ?")
+              Question(AlertSheetWords.qWhere())
               FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 saved.forEach { f -> Chip(f.place.label, chosen = f.key == key) { key = f.key } }
-                if (here != null) Chip(Place.HERE, chosen = false, enabled = false)
+                if (here != null) Chip(AlertSheetWords.hereChip(), chosen = false, enabled = false)
               }
               if (here != null) SheetHint(HERE_NOTE)
               if (saved.isEmpty()) SaveHere(viewModel, here) { k -> key = k }
-              Question("3. Combien de temps avant ?")
+              Question(AlertSheetWords.qRainLead())
               Leads(lead) { lead = it }
               if (place != null && !place.place.here) SummaryBox(RainWords.summary(lead, place.place.label))
               if (denied) SheetHint(DENIED, VigieColors.Warning)
-              AmberButton("Créer l'alerte", enabled = place != null && !place.place.here) { make() }
+              AmberButton(AlertSheetWords.createAlert(), enabled = place != null && !place.place.here) { make() }
               if (place != null && !place.place.here) SheetHint(RainWords.privacy(place.place.label))
             }
           }
         }
         place == null -> {
-          Text("Ce lieu n'est plus suivi.", color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
+          Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
         }
         place.place.here -> {
-          Text("Pluie à ${place.place.label}", color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+          Text(AlertSheetWords.rainSheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
           SheetHint(OFFICIAL)
           Text(HERE_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
           SaveHere(viewModel, place) { k ->
@@ -361,14 +487,14 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
           }
         }
         else -> {
-          Text("Pluie à ${place.place.label}", color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+          Text(AlertSheetWords.rainSheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
           SheetHint(OFFICIAL)
-          Question("Me prévenir combien de temps avant ?")
+          Question(AlertSheetWords.qRainLead(numbered = false))
           Leads(lead) { lead = it }
           SummaryBox(RainWords.RULES)
           if (denied) SheetHint(DENIED, VigieColors.Warning)
           val set = place.rain
-          AmberButton(if (set == null) "Me prévenir" else if (set.on) "Garder ce réglage" else "Rallumer l'alerte") { make() }
+          AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true)) { make() }
           if (set != null) {
             Box(
               Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
@@ -377,7 +503,7 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
               },
               contentAlignment = Alignment.Center,
             ) {
-              Text("Supprimer l'alerte", color = VigieColors.Poor, style = MaterialTheme.typography.titleSmall)
+              Text(AlertSheetWords.removeAlert(), color = VigieColors.Poor, style = MaterialTheme.typography.titleSmall)
             }
           }
           SheetHint(RainWords.privacy(place.place.label))
@@ -390,21 +516,22 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
 /** The words of [SaveHere]: its button, and what the place saved is for (« de la pluie »). */
 internal class SaveWords(val button: String, val of: String)
 
-private val RAIN_SAVE = SaveWords("Enregistrer ce lieu pour être prévenu de la pluie", "de la pluie")
+private val RAIN_SAVE: SaveWords
+  get() = AlertSheetWords.rainSave()
 
 /** « Enregistrer ce lieu pour être prévenu de la pluie »: « Ici » saved under its town's name; without a town yet, a hint. */
 @Composable
 internal fun SaveHere(viewModel: HomeViewModel, here: FollowedPlace?, words: SaveWords = RAIN_SAVE, onSaved: (String) -> Unit) {
   if (here == null) {
-    SheetHint("Ajoutez un lieu dans « Mes lieux et mes spots » pour être prévenu ${words.of}.")
+    SheetHint(AlertSheetWords.saveHereAddPlace(words.of))
     return
   }
   if (here.place.name.isBlank()) {
-    SheetHint("« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux et mes spots » pour être prévenu ${words.of}.")
+    SheetHint(AlertSheetWords.saveHereNoName(words.of))
     return
   }
   AmberButton(words.button) { viewModel.saveHere()?.let(onSaved) }
-  SheetHint("${here.place.name} rejoint vos lieux, à son point d'aujourd'hui : il ne suit plus le téléphone.")
+  SheetHint(AlertSheetWords.saveHereNote(here.place.name))
 }
 
 @Composable
@@ -418,9 +545,12 @@ private const val SNOW = "snow"
 private const val GUSTS = "gusts"
 private const val HAIL = "hail"
 private const val AURORA = "aurora"
-private const val HERE_NOTE = "« Ici » suit le téléphone : Vigie ne le suit pas pour la pluie. Enregistrez le lieu pour être prévenu."
-private const val OFFICIAL = "Une alerte calculée par Vigie, pas une vigilance officielle."
-private const val DENIED = "Android n'autorise pas les notifications de Vigie : l'alerte n'est pas créée."
+private val HERE_NOTE: String
+  get() = AlertSheetWords.hereRainNote()
+private val OFFICIAL: String
+  get() = AlertSheetWords.rainOfficialNote()
+private val DENIED: String
+  get() = AlertSheetWords.deniedNote()
 
 /**
  * « Mes alertes » (B1): every alert (the rain, the gusts, the hail or the aurora of a place, a slot at a spot, the snow of an area) with
@@ -447,17 +577,15 @@ internal fun AlertsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? = n
 
   SkyPage {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), "Retour", tint = VigieColors.Text) }
-      Text("Mes alertes", color = VigieColors.Text, style = MaterialTheme.typography.headlineSmall)
+      IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), AlertSheetWords.back(), tint = VigieColors.Text) }
+      Text(AlertSheetWords.myAlertsTitle(), color = VigieColors.Text, style = MaterialTheme.typography.headlineSmall)
     }
     bells.rainError?.let { Text(it, color = VigieColors.Warning, style = MaterialTheme.typography.bodyMedium) }
     Glass {
       if (!app.choices.anyAlert) {
-        Text("Aucune alerte pour l'instant.", color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
+        Text(AlertSheetWords.emptyTitle(), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
         Text(
-          "Une alerte vous prévient avant la pluie, des fortes rafales, de la grêle ou des aurores à un lieu enregistré, d'un bon " +
-            "créneau à un spot, ou de la neige fraîche sur un domaine. Touchez « Me prévenir » sur la pluie d'un lieu, ou « Nouvelle " +
-            "alerte ».",
+          AlertSheetWords.emptyBody(),
           color = VigieColors.Text2,
           style = MaterialTheme.typography.bodyMedium,
         )
@@ -477,10 +605,10 @@ internal fun AlertsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? = n
       }
       snows.forEach { a -> SnowAlertLine(a, Bells.ruleOf(bells.alerts, a), now, offset, viewModel) { spotSheet = SpotAsk.Snow(a.target, a.topM) } }
     }
-    AmberButton("+ Nouvelle alerte") { sheet = RainAsk.New }
+    AmberButton(AlertSheetWords.addAlertButton()) { sheet = RainAsk.New }
     val history = bells.alerts?.history.orEmpty().filter { it.kind in TOLD_KINDS }
     if (history.isNotEmpty()) {
-      Text("CE QU'ELLES ONT DIT · 30 JOURS", color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
+      Text(AlertSheetWords.historyHeader(), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
       Glass {
         history.forEach { e ->
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -504,14 +632,7 @@ internal fun AlertsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? = n
         }
       }
     }
-    Credits(
-      "Alertes calculées par Vigie d'après la prévision immédiate de Météo-France (PIAF, France métropolitaine et Corse) et son " +
-        "radar prolongé par Vigie (Martinique, Guadeloupe) pour la pluie, le modèle AROME-PI de Météo-France pour les rafales et " +
-        "la grêle, les prévisions d'Open-Meteo et de Copernicus Marine pour les créneaux, les modèles de Météo-France (AROME, " +
-        "ARPEGE) ou d'Open-Meteo pour la neige, l'estimation de Vigie d'après le Kp prévu par la NOAA (SWPC) pour les aurores. " +
-        "Une prévision, pas une " +
-        "vigilance officielle ni un conseil de sécurité : elles ne remplacent pas les vigilances."
-    )
+    Credits(AlertSheetWords.credits())
   }
   sheet?.let { RainAlertSheet(viewModel, it, keptAreas(reads, kept)) { sheet = null } }
   spotSheet?.let { SpotAlertSheet(viewModel, it) { spotSheet = null } }
