@@ -53,6 +53,10 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   seen, so that its rain of the hour is the point's own, in PIAF's steps of 5 minutes. The API still gives the rest of its
   forecast (temperature, wind, days) for the 0.05° cell, and the card says so, with the time of the reading. These readings
   have a share of their own (`docs/configuration.md`, "Weather by place"); beyond it the place is read at its 5 km cell.
+  On the home map a point is kept or opened by holding it, as on the Vigie card of Home Assistant (ADR 0081 of vigie-api): a
+  double click, a right click or a finger kept still 550 ms (the map's zoom on a double click is then off) opens a sheet
+  (`src/lib/components/HoldSheet.svelte`) that keeps it with a name, in this browser or in the account (`/me/places?/add`), or
+  opens it. The kept places are drawn as pins with their name and no figure: a pin asks nothing until it is opened.
 - **Search by name** (`/data/places.json?q=`). The server keeps the GeoNames places of at least 500 people
   (237,435, with the other names of the cities of 100,000 or more, so that "Genève" or "Londres" are found, and the
   French name of the cities of 50,000 or more and of the regions, shown in French)
