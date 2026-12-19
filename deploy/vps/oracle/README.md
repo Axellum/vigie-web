@@ -89,15 +89,16 @@ diff -u /etc/systemd/system/copier-comptes-drive.service systemd/copier-comptes-
 grep -n '<[a-z-]*>' bin/* systemd/* || echo 'no placeholder'
 ```
 
-The two YAML files of the repository show placeholders instead of private addresses (see [Private addresses](#private-addresses)), so they are never copied whole. The live file only gets the block this change adds at its end: the `Comptes Vigie` heartbeat for Gatus, the `vigie_providers_health` group for vmalert.
+The two YAML files of the repository show placeholders instead of private addresses (see [Private addresses](#private-addresses)), so they are never copied whole. The live file only gets the block this change adds at its end: the `Comptes Vigie` heartbeat for Gatus, the `vigie_providers_health` group for vmalert. In the live vmalert file, one line also changes: `OpenMeteoPublicFallbackCritical` becomes a warning (19/12/2026, so that it no longer rings as urgent at night).
 
 ```sh
 sudo cat /opt/surveillance/config/config.yaml > config.new.yaml
 { echo; sed -n '/^  # Pushed nightly around 06:45/,$p' surveillance/config/config.yaml; } >> config.new.yaml
 sudo cat /opt/surveillance/vmalert/alerts.yml > alerts.new.yml
 { echo; sed -n '/^  - name: vigie_providers_health$/,$p' surveillance/vmalert/alerts.yml; } >> alerts.new.yml
+sed -i '/^      - alert: OpenMeteoPublicFallbackCritical$/,/^          severity: / s/^          severity: critical$/          severity: warning/' alerts.new.yml
 diff -u /opt/surveillance/config/config.yaml config.new.yaml   # the Comptes Vigie block, nothing else
-diff -u /opt/surveillance/vmalert/alerts.yml alerts.new.yml    # the vigie_providers_health group, nothing else
+diff -u /opt/surveillance/vmalert/alerts.yml alerts.new.yml    # that severity line and the vigie_providers_health group, nothing else
 sudo docker run --rm --pull never -v /tmp/oracle-deploy/alerts.new.yml:/rules.yml:ro \
   docker.io/victoriametrics/vmalert:v1.110.0 -dryRun -rule=/rules.yml
 ```
