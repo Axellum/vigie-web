@@ -196,29 +196,91 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 describe('radar tile cache', () => {
 	let fetches: string[];
 	let status: number;
+	let headers: Record<string, string>;
 
 	beforeEach(() => {
 		vi.resetModules();
 		fetches = [];
 		status = 200;
+		headers = {};
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (input: string | URL) => {
 				fetches.push(String(input));
-				return new Response(status === 200 ? new Uint8Array([137, 80, 78, 71]) : null, { status });
+				return new Response(status === 200 ? new Uint8Array([137, 80, 78, 71]) : null, {
+					status,
+					headers
+				});
 			})
 		);
+	});
+
+	it('keeps a tile the API says immutable a day, and relays the address of a provisional image as it is', async () => {
+		const { getRadarTile } = await import('./vigie');
+		headers = { 'cache-control': 'public, max-age=86400, immutable', 'x-radar-complete': '1' };
+		expect(await getRadarTile('europe', '1000', 6, 33, 22)).toMatchObject({
+			immutable: true,
+			maxAge: 86_400
+		});
+		headers = { 'cache-control': 'public, max-age=300, immutable', 'x-radar-complete': '0' };
+		expect(await getRadarTile('europe', '1000-0', 6, 33, 22)).toMatchObject({ immutable: true, maxAge: 300 });
+		expect(fetches.map((u) => new URL(u).pathname)).toEqual([
+			'/v1/radar/europe/tiles/1000/6/33/22.png',
+			'/v1/radar/europe/tiles/1000-0/6/33/22.png'
+		]);
+		await getRadarTile('europe', '1000', 6, 33, 22);
+		await getRadarTile('europe', '1000-0', 6, 33, 22);
+		expect(fetches).toHaveLength(2);
+	});
+
+	it('does not keep a provisional image asked at its epoch: the complete one comes at the same address', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const { getRadarTile } = await import('./vigie');
+		headers = { 'cache-control': 'public, max-age=60', 'x-radar-complete': '0' };
+		expect(await getRadarTile('europe', 1000, 6, 33, 22)).toMatchObject({ immutable: false, maxAge: 60 });
+		// Shared 20 seconds by the visitors asking for it, then asked again.
+		await getRadarTile('europe', 1000, 6, 33, 22);
+		expect(fetches).toHaveLength(1);
+		vi.advanceTimersByTime(21_000);
+		headers = { 'cache-control': 'public, max-age=86400, immutable', 'x-radar-complete': '1' };
+		expect(await getRadarTile('europe', 1000, 6, 33, 22)).toMatchObject({ immutable: true });
+		expect(fetches).toHaveLength(2);
+		vi.useRealTimers();
+		// Even an API that would say immutable for it: `X-Radar-Complete: 0` at an epoch is not kept.
+		headers = { 'cache-control': 'public, max-age=86400, immutable', 'x-radar-complete': '0' };
+		expect(await getRadarTile('europe', 1300, 6, 33, 22)).toMatchObject({ immutable: false, maxAge: 60 });
 	});
 
 	afterEach(() => {
 		vi.unstubAllGlobals();
 	});
 
+	it('gives a list whose newest image is provisional a short life, without stale-while-revalidate', async () => {
+		const { radarListHeaders } = await import('./vigie');
+		const list = {
+			frames: [1000],
+			intervalMinutes: 5,
+			minZoom: 3,
+			maxZoom: 10,
+			bounds: [0, 0, 1, 1] as [number, number, number, number],
+			legend: [],
+			attribution: null
+		};
+		expect(radarListHeaders({ ...list, provisional: true })['cache-control']).toBe(
+			'public, max-age=15, s-maxage=30'
+		);
+		expect(radarListHeaders(list)['cache-control']).toMatch(
+			/max-age=150, s-maxage=300, stale-while-revalidate=600/
+		);
+	});
+
 	it('asks the API once for the same tile and again for another area, image or position', async () => {
 		const { getRadarTile } = await import('./vigie');
 		const a = await getRadarTile('france', 1000, 6, 33, 22);
 		const b = await getRadarTile('france', 1000, 6, 33, 22);
-		expect(Array.from(a ?? [])).toEqual([137, 80, 78, 71]);
+		// An API that says nothing of the life of its tiles (before the stamps): a tile of an image, kept a day.
+		expect(Array.from(a?.tile ?? [])).toEqual([137, 80, 78, 71]);
+		expect(a).toMatchObject({ immutable: true, maxAge: 86_400 });
 		expect(b).toEqual(a);
 		expect(fetches).toHaveLength(1);
 		await getRadarTile('antilles', 1000, 6, 33, 22);
