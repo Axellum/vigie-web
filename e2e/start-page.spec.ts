@@ -1,0 +1,97 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+// The home page (/home): one place on one screen. Chamonix is answered by the point recorded there on 2026-12-19
+// (fixtures/point-chamonix.json, with the summary of the Mont-Blanc bulletin the mock adds in the massif); the clock is set at
+// its time so that its hour of rain and its days are still to come.
+const chamonix = JSON.parse(
+	readFileSync(new URL('./fixtures/point-chamonix.json', import.meta.url), 'utf-8')
+) as { server_utc: number };
+const at = (page: Page) => page.clock.setFixedTime(new Date((chamonix.server_utc + 60) * 1000));
+
+test('the home page sums a place up on one screen: alerts, now, rain of the hour, massif, five days', async ({
+	page
+}, info) => {
+	await at(page);
+	if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/home?lang=fr#45.924,6.869,50');
+	const alerts = page.getByTestId('start-alerts');
+	// The avalanche danger of the massif, the storms the model forecasts and the drought restrictions, the strongest first;
+	// then where the official warnings stand, never hidden by the others (the recordings hold none for this point).
+	await expect(alerts.getByRole('listitem')).toHaveText(
+		[
+			/Avalanches 3\/5 · Mont-Blanc/,
+			/Orage probable.*2,59/,
+			/VigiEau : Vigilance/,
+			/Vigilances illisibles pour le moment/
+		],
+		{ timeout: 15_000 }
+	);
+	await expect(alerts.getByRole('link', { name: /Voir Le Lieu/ })).toHaveAttribute(
+		'href',
+		'/near#45.924,6.869,50'
+	);
+	// The views of the dock that read a place keep it.
+	await expect(page.getByTestId('site-dock').locator('[data-view="place"]')).toHaveAttribute(
+		'href',
+		'/near#45.924,6.869,50'
+	);
+	await expect(page.getByTestId('site-dock').locator('[data-view="map"]')).toHaveAttribute('href', '/');
+
+	const now = page.getByRole('region', { name: /^Maintenant/ });
+	await expect(now.getByText('4,4°')).toBeVisible();
+	await expect(now.getByText('ressenti 2,8°')).toBeVisible();
+	await expect(now.getByText('998 hPa')).toBeVisible();
+	await expect(now.getByText('94 %')).toBeVisible();
+
+	// The rain of the hour: the 5-minute steps of PIAF, summed in four quarters.
+	const rain = page.getByRole('region', { name: 'Pluie dans l’heure' });
+	await expect(rain.getByRole('listitem')).toHaveCount(4);
+	await expect(rain.getByText('0–15 min')).toBeVisible();
+
+	const massif = page.getByRole('region', { name: 'Air, eau et massif' });
+	await expect(massif.getByText('Avalanches : danger 3 · Marqué')).toBeVisible();
+	await expect(massif.getByText('Mont-Blanc')).toBeVisible();
+	await expect(massif.getByText('0,7 m³/s')).toBeVisible();
+
+	const days = page.getByRole('region', { name: '5 prochains jours' }).getByRole('listitem');
+	await expect(days).toHaveCount(5);
+	await expect(days.first()).toContainText('Auj.');
+	await expect(days.nth(2)).toContainText('5,7 cm');
+
+	await expect(page.getByRole('link', { name: /Ouvrir la Carte/ })).toHaveAttribute(
+		'href',
+		'/#45.924,6.869,50'
+	);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+		page.viewportSize()!.width
+	);
+	if (info.project.name === 'desktop') {
+		// One screen at 1440 × 900: the grid ends above the dock of the site, nothing to scroll down to but the credits.
+		const daysBox = (await page.getByRole('region', { name: '5 prochains jours' }).boundingBox())!;
+		const dock = (await page.getByTestId('site-dock').boundingBox())!;
+		expect(daysBox.y + daysBox.height).toBeLessThanOrEqual(dock.y);
+	} else {
+		// On a phone the alerts go two by two.
+		const boxes = await Promise.all(
+			(await alerts.getByRole('listitem').all()).slice(0, 2).map((li) => li.boundingBox())
+		);
+		expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(2);
+	}
+});
+
+test('without a place, the home page opens the first followed one, else asks for one', async ({ page }) => {
+	await page.goto('/home?lang=fr');
+	await expect(page.getByRole('heading', { level: 1, name: 'Choisissez un lieu' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Me localiser' })).toBeVisible();
+
+	await page.evaluate(() =>
+		localStorage.setItem(
+			'vigie-places',
+			JSON.stringify([{ lat: 45.924, lon: 6.869, radiusKm: 100, name: 'Chamonix', profile: null }])
+		)
+	);
+	await page.goto('/home?lang=fr');
+	await expect(page).toHaveURL(/\/home\?lang=fr#45\.924,6\.869,100$/);
+	await expect(page.getByRole('region', { name: 'Maintenant · Chamonix' })).toBeVisible();
+});

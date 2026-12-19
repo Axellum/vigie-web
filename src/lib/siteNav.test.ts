@@ -24,6 +24,7 @@ describe('the views of the dock', () => {
 			'/surf',
 			'/surf/biarritz',
 			'/near',
+			'/home',
 			'/sources',
 			'/about',
 			'/screens',
@@ -45,6 +46,7 @@ describe('the views of the dock', () => {
 		expect(viewOf('/surf/biarritz')).toBe('sea');
 		expect(viewOf('/sea/places/x')).toBe('sea');
 		expect(viewOf('/near')).toBe('place');
+		expect(viewOf('/home')).toBe('home');
 		expect(viewOf('/sources')).toBeNull();
 		// A page whose name starts like a view's is not one of its pages.
 		expect(viewOf('/seaside')).toBeNull();
@@ -65,9 +67,10 @@ describe('the views of the dock', () => {
 });
 
 describe('where a followed place leads', () => {
-	it('stays on the page that reads a place, else opens the place', () => {
+	it('stays on the page that reads a place, else opens the home page of the place', () => {
 		expect(placeTarget('/near', '#45.924,6.869,300')).toBe('#45.924,6.869,300');
-		expect(placeTarget('/sources', '#45.924,6.869,300')).toBe('/near#45.924,6.869,300');
-		expect(placeTarget('/sea', '#1,2,300')).toBe('/near#1,2,300');
+		expect(placeTarget('/home', '#45.924,6.869,300')).toBe('#45.924,6.869,300');
+		expect(placeTarget('/sources', '#45.924,6.869,300')).toBe('/home#45.924,6.869,300');
+		expect(placeTarget('/sea', '#1,2,300')).toBe('/home#1,2,300');
 	});
 });

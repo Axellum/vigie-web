@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { homeAlerts, homeDays, rainQuarters, rainShare } from './homeBoard';
+import type { PointWeather, WarningSummary } from './types';
+import type { RainBar } from './widget/board';
+
+const warning = (level: WarningSummary['level'], id = 'w1'): WarningSummary => ({
+	id,
+	apiId: null,
+	cc: 'FR',
+	source: 'meteofrance',
+	level,
+	levelOriginal: null,
+	phenomenon: 'wind',
+	area: null,
+	sent: null,
+	onset: null,
+	expires: null,
+	ends: null,
+	shape: null,
+	texts: []
+});
+
+describe('homeAlerts', () => {
+	it('puts the official warning first, then the strongest of the rest', () => {
+		const out = homeAlerts({
+			warnings: [warning('YELLOW'), warning('YELLOW', 'w2')],
+			avalanche: { status: 'active', maxLevel: 3, regionName: 'Mont-Blanc' },
+			storms: { level: 'likely', peakPer100km2: 2.59, peakToUtc: null, attribution: null },
+			drought: { maxLevel: 'vigilance' }
+		});
+		expect(out.map((a) => a.kind)).toEqual(['warning', 'avalanche', 'storm', 'drought']);
+		expect(out[0]).toMatchObject({ tone: 'YELLOW', more: 1 });
+		expect(out[1]).toMatchObject({ tone: 'ORANGE', level: 3, region: 'Mont-Blanc' });
+		expect(out[2]).toMatchObject({ tone: 'ORANGE', level: 'likely', peak: 2.59 });
+		expect(out[3]).toMatchObject({ tone: 'YELLOW', level: 'vigilance' });
+	});
+
+	it('leaves out a level 1 of avalanche, a bulletin without danger and what is not given', () => {
+		expect(
+			homeAlerts({
+				warnings: [],
+				avalanche: { status: 'active', maxLevel: 1, regionName: null },
+				storms: null,
+				drought: null
+			})
+		).toEqual([]);
+		expect(
+			homeAlerts({
+				warnings: [warning('GREEN')],
+				avalanche: { status: 'confirmed_none', maxLevel: 4, regionName: null },
+				storms: undefined,
+				drought: { maxLevel: null }
+			})
+		).toEqual([]);
+	});
+
+	it('shows a warning without a level, uncoloured, and counts only the others that call for care', () => {
+		const out = homeAlerts({
+			warnings: [warning(null), warning('GREEN', 'w2'), warning(null, 'w3')],
+			avalanche: null,
+			storms: null,
+			drought: null
+		});
+		expect(out).toHaveLength(1);
+		expect(out[0]).toMatchObject({ kind: 'warning', tone: 'NONE', more: 1 });
+	});
+
+	it('orders by tone: a crisis of drought before a possible storm', () => {
+		const out = homeAlerts({
+			warnings: [],
+			avalanche: null,
+			storms: { level: 'possible', peakPer100km2: null, peakToUtc: null, attribution: null },
+			drought: { maxLevel: 'crise' }
+		});
+		expect(out.map((a) => a.kind)).toEqual(['drought', 'storm']);
+	});
+});
+
+describe('rainQuarters', () => {
+	const now = 1_797_689_849;
+	const bars = (rates: number[], start: number): RainBar[] =>
+		rates.map((r, i) => ({ r, at: start + i * 300, minutes: 5, known: true }));
+
+	it('sums the 5-minute rates into four quarters from now', () => {
+		const out = rainQuarters(bars(Array(13).fill(1.2), now - 100), now);
+		expect(out).toHaveLength(4);
+		for (const q of out) expect(q.mm).toBeCloseTo(0.3, 2);
+		expect(out[1].from - out[0].from).toBe(900);
+	});
+
+	it('stops where the steps stop (the half hour of the Antilles) and says nothing without a start', () => {
+		expect(rainQuarters(bars(Array(6).fill(0), now), now)).toHaveLength(2);
+		expect(rainQuarters([{ r: 1, at: now, minutes: 15, known: false }], now)).toEqual([]);
+		expect(rainQuarters([], now)).toEqual([]);
+	});
+});
+
+describe('homeDays', () => {
+	const day = (date: string, extra: Partial<PointWeather['daily'][number]> = {}) => ({
+		date,
+		code: 71,
+		tminC: -1,
+		tmaxC: 3,
+		rainMm: 10,
+		rainProbabilityPct: 90,
+		windMaxKmh: 12,
+		uvMax: 1,
+		...extra
+	});
+	const w = {
+		utcOffsetS: 3600,
+		hourly: [],
+		daily: [
+			day('2026-12-18'),
+			day('2026-12-19', { snowfallCm: 0.1, gustMaxKmh: 27.7, windDeg: 153 }),
+			day('2026-12-20', { rainMm: 20 }),
+			day('2026-12-21')
+		]
+	} as unknown as PointWeather;
+	const now = Date.UTC(2026, 11, 19, 14) / 1000;
+
+	it('starts today and carries the snow, the gusts and the wind of the day', () => {
+		const out = homeDays(w, now, 'fr');
+		expect(out.map((d) => d.date)).toEqual(['2026-12-19', '2026-12-20', '2026-12-21']);
+		expect(out[0]).toMatchObject({
+			name: 'Auj.',
+			snowCm: 0.1,
+			gustMaxKmh: 27.7,
+			windDeg: 153,
+			windMaxKmh: 12
+		});
+		expect(out[1]).toMatchObject({ snowCm: null, gustMaxKmh: null });
+		expect(rainShare(out, 10)).toBe(0.5);
+		expect(rainShare(out, null)).toBe(0);
+	});
+});

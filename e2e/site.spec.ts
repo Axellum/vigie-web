@@ -226,7 +226,7 @@ test('every view of the dock is in sight, on a phone too, down to 320 px', async
 				await page.goto(`${path}${path.includes('?') ? '' : '?'}lang=${lang}`);
 				const dock = page.getByRole('navigation', { name: 'Vigie' });
 				const items = dock.locator(':scope > a, :scope > details > summary');
-				await expect(items).toHaveCount(4);
+				await expect(items).toHaveCount(5);
 				for (const item of await items.all()) {
 					await expect(item).toBeVisible();
 					const box = (await item.boundingBox())!;
@@ -251,7 +251,8 @@ test('every view of the dock is in sight, on a phone too, down to 320 px', async
 	await page.goto('/sources?lang=en');
 	// The dock holds the views; the other pages are in its menu, and the pages of the map's families stay in the footer.
 	const dock = page.getByRole('navigation', { name: 'Vigie' });
-	await expect(dock.getByRole('link')).toHaveText([/Map/, /Sea/, /The place/]);
+	await expect(dock.getByRole('link')).toHaveText([/Home/, /Map/, /Sea/, /The place/]);
+	await expect(dock.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('href', '/home');
 	// The map's view keeps its whole name for screen readers when it shows a short one.
 	await expect(dock.getByRole('link', { name: 'World map', exact: true })).toHaveAttribute('href', '/');
 	await expect(dock.getByRole('link', { name: 'The place', exact: true })).toHaveAttribute('href', '/near');
@@ -292,14 +293,19 @@ test('the ribbon of the top leads to a followed place in one click, with its tem
 	await page.goto('/sources');
 	const ribbon = page.getByRole('navigation', { name: 'Lieux favoris' });
 	const chamonix = ribbon.getByRole('link', { name: /Chamonix/ });
-	await expect(chamonix).toHaveAttribute('href', '/near#45.924,6.869,300');
+	await expect(chamonix).toHaveAttribute('href', '/home#45.924,6.869,300');
 	// The temperature of the recorded point, read at the place's cell of the weather grid.
 	await expect(chamonix).toContainText('°');
 	await chamonix.click();
-	await expect(page).toHaveURL(/\/near#45\.924,6\.869,300$/);
-	await expect(page.getByRole('heading', { level: 2, name: 'Chamonix' })).toBeVisible();
+	await expect(page).toHaveURL(/\/home#45\.924,6\.869,300$/);
+	await expect(page.getByRole('region', { name: 'Maintenant · Chamonix' })).toBeVisible();
 	await expect(chamonix).toHaveAttribute('aria-current', 'page');
-	// On the place's page, another place is a change of its address: the page follows it without a new load.
+	// On a page that reads a place, another place is a change of its address: the page follows it without a new load.
+	await ribbon.getByRole('link', { name: /Biarritz/ }).click();
+	await expect(page).toHaveURL(/\/home#43\.48,-1\.56,100$/);
+	await expect(page.getByRole('region', { name: 'Maintenant · Biarritz' })).toBeVisible();
+	await page.goto('/near#45.924,6.869,300');
+	await expect(page.getByRole('heading', { level: 2, name: 'Chamonix' })).toBeVisible();
 	await ribbon.getByRole('link', { name: /Biarritz/ }).click();
 	await expect(page).toHaveURL(/\/near#43\.48,-1\.56,100$/);
 	await expect(page.getByRole('heading', { level: 2, name: 'Biarritz' })).toBeVisible();

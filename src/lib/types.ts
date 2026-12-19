@@ -259,6 +259,10 @@ export interface PointWeather {
 		rainProbabilityPct: number | null;
 		windMaxKmh: number | null;
 		uvMax: number | null;
+		/** The snow of the day (cm), its strongest gust (km/h) and where its wind comes from (degrees); null when not given. */
+		snowfallCm?: number | null;
+		gustMaxKmh?: number | null;
+		windDeg?: number | null;
 	}[];
 	/** Rain over the next hour, in steps; the radar fields of the API are not used (their terms). */
 	rain: {
@@ -279,6 +283,17 @@ export interface PointWeather {
 		 * where nothing is said of the rain after the half hour. Absent from an older API, which covers the hour.
 		 */
 		horizonMinutes?: number | null;
+	} | null;
+	/**
+	 * The lightning AROME forecasts in the next 24 hours around the point (France), as Vigie's level of its peak: a model forecast,
+	 * never a warning. Null when the API gave none (outside France, source off, nothing reaching "possible").
+	 */
+	storms?: {
+		level: 'possible' | 'likely' | 'strong';
+		peakPer100km2: number | null;
+		/** The end of the first hour of the peak (epoch seconds UTC). */
+		peakToUtc: number | null;
+		attribution: string | null;
 	} | null;
 	/**
 	 * What Météo-France's AROME-PI model forecasts for the next hours, as levels (France only, null elsewhere). A model

@@ -275,7 +275,10 @@ describe('pointFromApi', () => {
 				rainMm: null,
 				rainProbabilityPct: null,
 				windMaxKmh: null,
-				uvMax: null
+				uvMax: null,
+				snowfallCm: null,
+				gustMaxKmh: null,
+				windDeg: null
 			}
 		]);
 		expect(JSON.stringify(point)).not.toContain('example.org');
@@ -332,6 +335,37 @@ describe('pointFromApi', () => {
 		expect(marine({ sea_surface_temperature_c: 16.8 })?.seaTempC).toBe(16.8);
 		expect(marine({})?.seaTempC).toBeNull();
 		expect(marine({ sea_surface_temperature_c: 'warm' })?.seaTempC).toBeNull();
+	});
+});
+
+describe('pointFromApi, the storms of the day and the snow of the days', () => {
+	const base = { coordinates: { lat: 45.9, lon: 6.85 } };
+	it('keeps the peak of the next 24 hours at "possible" and above, and its credit', () => {
+		const point = pointFromApi({
+			...base,
+			daily: [],
+			storms: {
+				next_24h: { level: 'likely', peak_per_100km2: 2.59, peak_to_utc: 1797717600, from_utc: 1, to_utc: 2 },
+				attribution: 'Source: Météo-France, modèle AROME'
+			}
+		});
+		expect(point.storms).toEqual({
+			level: 'likely',
+			peakPer100km2: 2.59,
+			peakToUtc: 1797717600,
+			attribution: 'Source: Météo-France, modèle AROME'
+		});
+		expect(pointFromApi({ ...base, daily: [], storms: { next_24h: null } }).storms).toBeNull();
+		expect(pointFromApi({ ...base, daily: [], storms: { next_24h: { level: 'huge' } } }).storms).toBeNull();
+		expect(pointFromApi({ ...base, daily: [] }).storms).toBeNull();
+	});
+	it('reads the snow, the gust and the wind of each day, and makes none up', () => {
+		const point = pointFromApi({
+			...base,
+			daily: [{ date: '2026-12-19', snowfall_cm: 0.1, gust_max: 27.7, wind_deg: 153 }, { date: '2026-12-20' }]
+		});
+		expect(point.daily[0]).toMatchObject({ snowfallCm: 0.1, gustMaxKmh: 27.7, windDeg: 153 });
+		expect(point.daily[1]).toMatchObject({ snowfallCm: null, gustMaxKmh: null, windDeg: null });
 	});
 });
 

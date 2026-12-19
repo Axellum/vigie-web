@@ -84,8 +84,8 @@
 		return () => window.removeEventListener(FOLLOWED_EVENT, load);
 	});
 
-	// "Here": the browser's position, rounded as the place's page rounds it, on the page that reads a place, else the place's
-	// own page. When the browser gives none, the place's page says why and offers the search.
+	// "Here": the browser's position, rounded as the place's page rounds it, on the page that reads a place, else the home
+	// page of the place. When the browser gives none, the place's page says why and offers the search.
 	function here() {
 		if (!('geolocation' in navigator)) return void goto('/near');
 		locating = true;

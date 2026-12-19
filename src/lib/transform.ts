@@ -439,6 +439,21 @@ function airHourlyFromApi(raw: unknown): AirHourlyPoint[] | null {
 	return out;
 }
 
+/** The storms of the next 24 hours of `/v1/point` (`storms.next_24h`), or null under "possible" or without them. */
+function stormsFromApi(raw: unknown): PointWeather['storms'] {
+	if (raw == null) return null;
+	const s = obj(raw);
+	const next = s.next_24h == null ? null : obj(s.next_24h);
+	const level = next ? oneOf(next.level, ['possible', 'likely', 'strong']) : 'none';
+	if (!next || level === 'none') return null;
+	return {
+		level,
+		peakPer100km2: num(next.peak_per_100km2),
+		peakToUtc: num(next.peak_to_utc),
+		attribution: str(s.attribution)
+	};
+}
+
 /** The weather of `/v1/point`, without the nearby hazards (the page has them) and without the radar fields. */
 export function pointFromApi(body: unknown): PointWeather {
 	const p = obj(body);
@@ -485,7 +500,10 @@ export function pointFromApi(body: unknown): PointWeather {
 					rainMm: num(d.rain_mm),
 					rainProbabilityPct: num(d.rain_probability_pct),
 					windMaxKmh: num(d.wind_max),
-					uvMax: num(d.uv_max)
+					uvMax: num(d.uv_max),
+					snowfallCm: num(d.snowfall_cm),
+					gustMaxKmh: num(d.gust_max),
+					windDeg: num(d.wind_deg)
 				}
 			];
 		}),
@@ -528,6 +546,7 @@ export function pointFromApi(body: unknown): PointWeather {
 			attribution: str(shortTerm.attribution)
 		},
 		probabilities: ensembleFromApi(probabilities),
+		storms: stormsFromApi(p.storms),
 		air: air && {
 			eaqi: num(air.european_aqi),
 			usAqi: num(air.us_aqi),
