@@ -72,7 +72,7 @@ test('Halluin shows the drought read on the French part of its cell, and says so
 test('a place of the same cell more than 2 km from France does not show the French drought', async ({
 	page
 }) => {
-	// 50.82, 3.12: in Belgium, 4.6 km from France on the site's borders; its node is Halluin's (50.8, 3.1).
+	// 50.82, 3.12: in Belgium, 2.9 km from France on the site's borders (2.87 km on the IGN's); its node is Halluin's (50.8, 3.1).
 	await page.goto('/near?lang=fr#50.82,3.12,50');
 	await expect(
 		page

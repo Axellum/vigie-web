@@ -227,3 +227,33 @@ describe('countryAt, on the simplified borders', () => {
 		});
 	}
 });
+
+// France's land borders are the IGN's (ADMIN EXPRESS COG CARTO), not Natural Earth's, which strays 1 to 4 km from them: the towns
+// along the border were put in the country next door and their neighbours in France. Each place checked against the full IGN
+// departments; the distance is to the border.
+describe('countryAt, along the land borders of France', () => {
+	const borders = JSON.parse(
+		readFileSync(join(process.cwd(), 'src', 'lib', 'data', 'borders.json'), 'utf-8')
+	) as Borders;
+	const cases: [string, number, number, string][] = [
+		['Halluin, 0.4 km from Belgium', 50.783, 3.125, 'FR'],
+		['Menen, across the Lys from Halluin', 50.797, 3.123, 'BE'],
+		['Tourcoing', 50.724, 3.161, 'FR'],
+		['Ploegsteert, 2.3 km from France', 50.727, 2.88, 'BE'],
+		['Villerupt', 49.471, 5.93, 'FR'],
+		['Sarreguemines', 49.11, 7.07, 'FR'],
+		['Wissembourg', 49.037, 7.946, 'FR'],
+		['Divonne-les-Bains', 46.358, 6.136, 'FR'],
+		['Veyrier, 0.3 km from France', 46.167, 6.1844, 'CH'],
+		['Menton, 0.2 km from Italy', 43.776, 7.503, 'FR'],
+		['Monaco', 43.7314, 7.4213, 'MC'],
+		['Pas de la Casa', 42.5428, 1.7336, 'AD'],
+		['Llívia, in France all round', 42.4646, 1.9807, 'ES'],
+		['Saint-Georges, on the Oyapock', 3.8886, -51.8024, 'GF']
+	];
+	for (const [name, lat, lon, cc] of cases) {
+		it(`puts ${name} in ${cc}`, () => {
+			expect(countryAt(borders, { lat, lon })).toBe(cc);
+		});
+	}
+});

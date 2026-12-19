@@ -348,6 +348,20 @@ describe('the drought read on the French part of a cell', () => {
 		expect(droughtOfPlace(null, true)).toBeNull();
 	});
 
+	// The rule is the same; the borders are the IGN's along France's land borders. Distances to France from the IGN departments.
+	it('measures the 2 km from the IGN borders', () => {
+		// In France, by the border.
+		expect(nearDroughtTerritory(borders, { lat: 43.776, lon: 7.503 })).toBe(true); // Menton
+		expect(nearDroughtTerritory(borders, { lat: 46.265, lon: 6.84 })).toBe(true); // Châtel
+		// Within 2 km of France: Menen (0.7 km, across the Lys from Halluin), Veyrier (0.3 km).
+		expect(nearDroughtTerritory(borders, { lat: 50.797, lon: 3.123 })).toBe(true);
+		expect(nearDroughtTerritory(borders, { lat: 46.167, lon: 6.1844 })).toBe(true);
+		// Further: Bolvir (3.4 km) and Etxalar (3.1 km) in Spain, Ploegsteert (2.3 km) in Belgium.
+		expect(nearDroughtTerritory(borders, { lat: 42.418, lon: 1.88 })).toBe(false);
+		expect(nearDroughtTerritory(borders, { lat: 43.234, lon: -1.637 })).toBe(false);
+		expect(nearDroughtTerritory(borders, { lat: 50.727, lon: 2.88 })).toBe(false);
+	});
+
 	it('tells in its line that it was read on the French part of the cell', () => {
 		const args = [value.status, value.maxLevel, value.availability] as const;
 		expect(droughtSummary('fr', ...args, { cellPart: true })!.text).toBe(

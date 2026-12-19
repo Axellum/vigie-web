@@ -70,4 +70,5 @@ affiche. Le fond de carte est © OpenMapTiles et © les contributeurs d'OpenStre
 la photo aérienne et les détails de la BD TOPO de la France sont ceux de l'IGN (Géoplateforme, Licence Ouverte 2.0). Les
 lieux de la recherche par nom viennent de [GeoNames](https://www.geonames.org/) (CC BY 4.0, `data/places.tsv.gz`) et, pour
 les localités et les stations de France, du service de complétion de l'IGN (Licence Ouverte 2.0, interrogé par le
-serveur) ; les frontières viennent de Natural Earth (domaine public).
+serveur) ; les frontières viennent de Natural Earth (domaine public), sauf les frontières terrestres de la France et de la
+Guyane : les départements ADMIN EXPRESS COG CARTO de l'IGN (Licence Ouverte 2.0, `scripts/build-countries.mjs`).
