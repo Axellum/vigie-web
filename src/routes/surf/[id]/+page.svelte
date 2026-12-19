@@ -1,9 +1,11 @@
 <script lang="ts">
-	// The forecast of one spot for the next three days, as the API worked it out: the best slot first, with its rating
-	// explained criterion by criterion, then every daylight hour (the night ones on demand), each one opening on its rating.
+	// The forecast of one spot for the next three days, as the API worked it out: at the top the sea of the hour, three days
+	// and the tide of the day chosen (BeachBoard, the sketch "Mer B"), then the best slot with its rating explained criterion by
+	// criterion, then every daylight hour (the night ones on demand), each one opening on its rating.
 	import { onMount } from 'svelte';
 	import ActivityVerdicts from '#lib/components/ActivityVerdicts.svelte';
 	import CoastalStation from '#lib/components/CoastalStation.svelte';
+	import BeachBoard from '#lib/sea/BeachBoard.svelte';
 	import Credits from '#lib/components/Credits.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import SurfChart from '#lib/components/SurfChart.svelte';
@@ -39,6 +41,21 @@
 		choice = updateChoice({ activity: id });
 	};
 	const days = $derived(f ? hoursByDay(f.hours, night) : []);
+	// What the spot is, in one line (its place, the way it faces, its opening, its bottom, its lifeguards).
+	const spotLine = $derived(
+		f
+			? [
+					f.spot.place,
+					surfText(lang, 'facing', { dir: compass(lang, f.spot.facing), deg: f.spot.facing }),
+					f.spot.openWaterWidth != null &&
+						surfText(lang, 'openWater', { deg: Math.round(f.spot.openWaterWidth) }),
+					f.spot.bottom && surfText(lang, `bottom.${f.spot.bottom}`),
+					f.spot.lifeguarded === true && surfText(lang, 'lifeguarded')
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: ''
+	);
 	const fmt = (v: number, digits = 1) =>
 		v.toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: digits });
 	const tideText = (h: SurfHour) =>
@@ -81,21 +98,12 @@
 	</ul>
 {/snippet}
 
-<div class="page">
+<div class="page spot">
 	<header class="intro">
 		<p class="small"><a href="/surf">← {surfText(lang, 'back')}</a></p>
 		{#if f}
 			<h1>{f.spot.name}</h1>
-			<p class="muted">
-				{#if f.spot.place}{f.spot.place} ·
-				{/if}{surfText(lang, 'facing', {
-					dir: compass(lang, f.spot.facing),
-					deg: f.spot.facing
-				})}{#if f.spot.openWaterWidth != null}
-					· {surfText(lang, 'openWater', { deg: Math.round(f.spot.openWaterWidth) })}{/if}{#if f.spot.bottom}
-					· {surfText(lang, `bottom.${f.spot.bottom}`)}{/if}{#if f.spot.lifeguarded === true}
-					· {surfText(lang, 'lifeguarded')}{/if}
-			</p>
+			<p class="muted">{spotLine}</p>
 		{:else}
 			<h1>{surfText(lang, 'page')}</h1>
 		{/if}
@@ -105,6 +113,8 @@
 	{#if !f}
 		<p class="note">{surfText(lang, 'unavailable')}</p>
 	{:else}
+		<BeachBoard {lang} forecast={f} tides={data.tides} now={f.generated} />
+
 		{#if data.verdicts}
 			<PlaceAnswer {lang} v={data.verdicts} active={choice.activity} onpick={pick} />
 		{/if}
@@ -233,12 +243,17 @@
 			f?.attribution,
 			data.verdicts?.attribution,
 			data.buoy ? data.buoyAttribution : null,
-			data.station?.attribution
+			data.station?.attribution,
+			data.tides?.attribution
 		]}
 	/>
 </div>
 
 <style>
+	/* As wide as the map's pages: the head of the spot holds the scene, the rose and the tide side by side. */
+	.page.spot {
+		max-width: 1320px;
+	}
 	.page {
 		display: flex;
 		flex-direction: column;

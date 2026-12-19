@@ -58,8 +58,12 @@ export interface SurfRating {
 export interface SurfHour {
 	t: number;
 	daylight: boolean | null;
+	/** The sea as a whole (swells and wind sea together), when the API gives it. */
+	waves: Swell;
 	swell: Swell;
 	secondary: Swell;
+	/** The height of the wind sea, the chop the local wind raises, m. */
+	windWave: number | null;
 	power: number | null;
 	angle: number | null;
 	/** True when the primary swell arrives outside `open_water_sectors`, null when unknown. */
@@ -179,8 +183,10 @@ function hourFromApi(raw: unknown): SurfHour | null {
 	return {
 		t,
 		daylight: typeof h.daylight === 'boolean' ? h.daylight : null,
+		waves: swellFromApi(h.waves),
 		swell: swellFromApi(h.swell),
 		secondary: swellFromApi(h.secondary_swell),
+		windWave: num(h.wind_wave_height_m),
 		power: num(h.swell_power_kw_m),
 		angle: num(h.swell_angle_deg),
 		sheltered: typeof h.swell_sheltered === 'boolean' ? h.swell_sheltered : null,
@@ -550,7 +556,23 @@ const TEXT = {
 		chartWind: 'Vent (km/h)',
 		chartTide: 'Marée (m)',
 		chartBest: 'Meilleur créneau',
-		chartNow: 'Maintenant'
+		chartNow: 'Maintenant',
+		seaWaves: 'Mer totale',
+		windSea: 'Mer du vent',
+		roseTitle: 'Houles et vent à {hour}',
+		daysPick: 'Choisir le jour',
+		coefEst: 'coef. estimés',
+		loupe: 'La marée du jour · {day}',
+		hw: 'PM',
+		lw: 'BM',
+		loupeFromHours:
+			'Marée tirée des heures de la prévision : pas de pleine ni de basse mer calculée ce jour-là.',
+		loupePartlyHours:
+			'Où la courbe du modèle s’arrête, la marée vient des heures de la prévision : pleines et basses mers non calculées sur cette partie.',
+		tideNote:
+			'Marée d’un modèle mondial au large, coefficients estimés par Vigie à Brest (pas ceux du SHOM) : pas pour la navigation ; dans une baie, un port ou un estuaire elle peut avoir une heure d’écart ou plus.',
+		noTide: 'Pas de marée pour ce jour.',
+		everyThree: 'Toutes les 3 heures'
 	},
 	en: {
 		page: 'Surf',
@@ -639,7 +661,22 @@ const TEXT = {
 		chartWind: 'Wind (km/h)',
 		chartTide: 'Tide (m)',
 		chartBest: 'Best slot',
-		chartNow: 'Now'
+		chartNow: 'Now',
+		seaWaves: 'Total sea',
+		windSea: 'Wind sea',
+		roseTitle: 'Swells and wind at {hour}',
+		daysPick: 'Choose the day',
+		coefEst: 'est. coef.',
+		loupe: 'The tide of the day · {day}',
+		hw: 'HW',
+		lw: 'LW',
+		loupeFromHours: 'Tide drawn from the hours of the forecast: no high or low water worked out that day.',
+		loupePartlyHours:
+			'Where the curve of the model stops, the tide comes from the hours of the forecast: no high or low water worked out on that part.',
+		tideNote:
+			'Tide of a global model off the coast, coefficients estimated by Vigie at Brest (not the official ones): not for navigation; in a bay, a harbour or an estuary it can be an hour or more off.',
+		noTide: 'No tide for this day.',
+		everyThree: 'Every 3 hours'
 	}
 } as const;
 
