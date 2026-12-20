@@ -447,7 +447,9 @@
 							<div>
 								<p><a href={a.url}>{a.title}</a></p>
 								<p class="muted small">
-									{a.zone} · <Time {lang} unix={a.matchedAt} /> · {tr(`push.outcome.${a.outcome}` as Key)}
+									{a.zone}{#if a.matchedAt != null}{' · '}<Time {lang} unix={a.matchedAt} />{/if} · {tr(
+										`push.outcome.${a.outcome}` as Key
+									)}
 								</p>
 							</div>
 						</li>

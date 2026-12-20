@@ -391,7 +391,11 @@
 			<section class="part card">
 				<h3>{tr('w.fires')}</h3>
 				{#if fires.stale}
-					<p class="muted small">{tr('w.firesStale')} <Time {lang} unix={fires.readAt} /></p>
+					<p class="muted small">
+						{#if fires.readAt != null}{tr('w.firesStale')} <Time {lang} unix={fires.readAt} />{:else}{tr(
+								'w.firesStaleNoTime'
+							)}{/if}
+					</p>
 				{/if}
 				<FireRadar {lang} {fires} lat={weather.lat} lon={weather.lon} {now} />
 			</section>

@@ -33,6 +33,7 @@
 	const daynight = $derived(text(props.d));
 	const pass = $derived(daynight ? tOr(lang, `fires.daynight.${daynight}`, daynight) : null);
 	const hours = $derived(windowHours ?? 24);
+	const seen = $derived(num(props.t));
 </script>
 
 <div class="head">
@@ -46,21 +47,34 @@
 			<dt>{tr('fires.where')}</dt>
 			<dd>{tr('fires.cellWhere', { deg: number(lang, cellDeg, 2), h: hours })}</dd>
 		{/if}
-		<dt>{tr('fires.latest')}</dt>
-		<dd><Time {lang} unix={num(props.t)} /></dd>
-		<dt>{tr('fires.maxFrp')}</dt>
-		<dd class="data">{frp == null ? '–' : `${number(lang, frp)} MW`}</dd>
+		{#if seen != null}
+			<dt>{tr('fires.latest')}</dt>
+			<dd><Time {lang} unix={seen} /></dd>
+		{/if}
+		{#if frp != null}
+			<dt>{tr('fires.maxFrp')}</dt>
+			<dd class="data">{number(lang, frp)} MW</dd>
+		{/if}
 	{:else}
-		<dt>{tr('fires.seen')}</dt>
-		<dd>
-			<Time {lang} unix={num(props.t)} />{#if pass}{' · '}{pass}{/if}
-		</dd>
-		<dt>{tr('fires.frp')}</dt>
-		<dd class="data">{frp == null ? '–' : `${number(lang, frp)} MW`}</dd>
-		<dt>{tr('fires.confidence')}</dt>
-		<dd>{confidence ? tOr(lang, `fires.conf.${confidence}`, confidence) : '–'}</dd>
+		{#if seen != null || pass}
+			<dt>{tr('fires.seen')}</dt>
+			<dd>
+				{#if seen != null}<Time {lang} unix={seen} />{/if}{#if seen != null && pass}{' · '}{/if}{pass ?? ''}
+			</dd>
+		{/if}
+		{#if frp != null}
+			<dt>{tr('fires.frp')}</dt>
+			<dd class="data">{number(lang, frp)} MW</dd>
+		{/if}
+		{#if confidence}
+			<dt>{tr('fires.confidence')}</dt>
+			<dd>{tOr(lang, `fires.conf.${confidence}`, confidence)}</dd>
+		{/if}
+		<!-- The instrument is known; the satellite that carried it is said when given. -->
 		<dt>{tr('fires.satellite')}</dt>
-		<dd>{satellite ? (SATELLITES[satellite] ?? satellite) : '–'} · VIIRS</dd>
+		<dd>
+			{#if satellite}{SATELLITES[satellite] ?? satellite}{' · '}{/if}VIIRS
+		</dd>
 	{/if}
 </dl>
 <p class="note small">{tr('fires.frpHelp')}</p>

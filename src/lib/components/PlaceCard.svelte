@@ -119,7 +119,7 @@
 					? tr('card.noneHere')
 					: s.official === 'loading'
 						? tr('detail.loading')
-						: '–'}
+						: tr('point.placeFailed')}
 		</p>
 		{#if s.loading.length && !s.here.length}
 			<p class="muted small">
@@ -367,8 +367,6 @@
 			tmin={s.w?.daily[0]?.tminC ?? null}
 			part="summary"
 		/>
-	{:else}
-		<p class="muted">–</p>
 	{/if}
 {/snippet}
 {#snippet climateDetails()}
@@ -441,7 +439,7 @@
 		<!-- Who computed or predicted it: the model's tide or a national service's prediction ($lib/tideSource). -->
 		<p class="muted small">{tideSourceText(lang, s.tide.value).note}</p>
 	{:else if s.tide.value}
-		<p class="muted">–</p>
+		<p class="muted">{tr('tide.noNow')}</p>
 	{:else if s.tide.state?.status === 'error'}
 		<p class="note">{tr('tide.failed')}</p>
 	{:else}

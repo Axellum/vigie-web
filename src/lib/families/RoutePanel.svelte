@@ -849,13 +849,14 @@
 						<span class="slot-delta data">{formatDelta(slot.deltaMin)}</span>
 						<span class="slot-time data">{formatClock(slot.departureUtc)}</span>
 						<span class="pill {riskPillClass(slot.risk)}">{riskLabel(slot.risk)}</span>
-						<span class="slot-metrics data muted">
-							<span style:color={rainTone(siteTheme.tone, slot.peakRainMmH)}
-								>{slot.peakRainMmH !== null ? `${number(lang, slot.peakRainMmH, 1)} mm/h` : '–'}</span
-							>
-							·
-							{slot.peakGustKmh !== null ? `${Math.round(slot.peakGustKmh)} km/h` : '–'}
-						</span>
+						<!-- The peak of rain and of gusts, each when known, the separator only between two. -->
+						{#if slot.peakRainMmH !== null || slot.peakGustKmh !== null}<span class="slot-metrics data muted">
+								{#if slot.peakRainMmH !== null}<span style:color={rainTone(siteTheme.tone, slot.peakRainMmH)}
+										>{number(lang, slot.peakRainMmH, 1)} mm/h</span
+									>{/if}{#if slot.peakRainMmH !== null && slot.peakGustKmh !== null}{' · '}{/if}{#if slot.peakGustKmh !== null}{Math.round(
+										slot.peakGustKmh
+									)} km/h{/if}
+							</span>{/if}
 					</button>
 				{/each}
 			</div>
@@ -914,19 +915,18 @@
 								<span class="pill {riskPillClass(ws.risk)}">{riskLabel(ws.risk)}</span>
 							</div>
 							<div class="stop-metrics data small">
-								<span>{sample ? formatDistance(sample.distM) : '–'}</span>
-								<span>{ws.tempC !== null ? `${number(lang, ws.tempC, 0)} °C` : '–'}</span>
-								<span>
-									{#if ws.rainMmH !== null}
+								<!-- Each figure of a stop when known: an unknown one is left out with its words. -->
+								{#if sample}<span>{formatDistance(sample.distM)}</span>{/if}
+								{#if ws.tempC !== null}<span>{number(lang, ws.tempC, 0)} °C</span>{/if}
+								{#if ws.rainMmH !== null}
+									{@const [before, after] = tr('route.stopRain', { mm: '\u0000' }).split('\u0000')}
+									<span>
 										<!-- The rate in the colour of its class of the radar, as the card's; the word in the ink of the panel. -->
-										{@const [before, after] = tr('route.stopRain', { mm: '\u0000' }).split('\u0000')}
 										{before}<span style:color={rainTone(siteTheme.tone, ws.rainMmH)}
 											>{number(lang, ws.rainMmH, 1)}</span
 										>{after}
-									{:else}
-										{`${tr('card.weather')}: –`}
-									{/if}
-								</span>
+									</span>
+								{/if}
 								<span>
 									{ws.precipProbPct !== null
 										? tr('route.stopProb', { pct: Math.round(ws.precipProbPct) })

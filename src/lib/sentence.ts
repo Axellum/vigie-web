@@ -117,8 +117,13 @@ function officialPart(input: SentenceInput): string | null {
 		return until ? `${what}, ${until}.` : `${what}.`;
 	const params = {
 		level: lang === 'fr' ? levelWord.toLowerCase() : levelWord,
-		what: what || '–'
+		what
 	};
+	// Warnings without words of their own: the level alone, never « : – ».
+	if (!what)
+		return until
+			? t(lang, 'sentence.warningBareUntil', { ...params, until })
+			: t(lang, 'sentence.warningBare', params);
 	if (!until) return t(lang, 'sentence.warning', params);
 	return t(lang, 'sentence.warningUntil', { ...params, until });
 }
