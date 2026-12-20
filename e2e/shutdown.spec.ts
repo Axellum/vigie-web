@@ -15,7 +15,8 @@ import webpush from 'web-push';
 import { expect, test } from './test';
 import { serializeBatches } from './pglite-batches.mjs';
 
-// Podman waits 10 s before it kills the container (StopTimeout of deploy/vps/vigie-web.container).
+// Podman waited 10 s before it killed the container (its default; StopTimeout of deploy/vps/vigie-web.container is now 15):
+// the site, with no request in flight, has to stop well within that.
 const PODMAN_STOP_S = 10;
 
 async function freePort(): Promise<number> {
