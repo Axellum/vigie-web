@@ -34,9 +34,12 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 - **Les plages et les domaines skiables ont leur pastille parmi les villes.** La liste des villes de l'API contient aussi
   les plages et les domaines skiables français des catalogues de Vigie (`kind` et `place_id`, ADR 0095 de vigie-api). Le
   site sert leurs noms et leurs positions, sans météo, à `/data/town-places.json?kind=beach|ski_area` (lue à l'API une fois
-  par heure, gardée un jour par le navigateur). La page demande les domaines dès le zoom 5 et les plages dès le zoom 6,5,
-  une fois par visite, et la carte les place avec les villes, selon la même règle que la carte de Home Assistant : après les
-  villes et avant les villages, une petite icône devant le nom. Leur météo se lit comme celle d'une ville (la liste, sinon
+  par heure, gardée un jour par le navigateur) : un domaine avec son identifiant et sa taille (ses remontées et son dénivelé,
+  pris au catalogue de l'API `/v1/ski/snow-summary`), une plage sans identifiant (le bouton de sa carte n'en a pas besoin).
+  La page demande les domaines dès le zoom 5 et les plages dès le zoom 6,5 (les zooms de la carte de Home Assistant), une
+  fois par visite, et la carte les place dans la place que laissent les villes : après toutes les villes du fond de carte,
+  villages compris, si bien que les villes ont les mêmes pastilles avec ou sans eux ; les domaines qui ont le plus de
+  remontées d'abord, puis le plus grand dénivelé, puis les plages ; une petite icône devant le nom. Leur météo se lit comme celle d'une ville (la liste, sinon
   la maille). Leur carte a un bouton vers la page Mer du spot de surf le plus proche à moins de 5 km (une plage) ou vers la
   page Montagne (un domaine), aucun sinon. Les drapeaux des plages et les triangles des domaines des calques « Mer » et
   « Montagne & Neige » restent tels quels. `src/lib/townPlaces.ts`, `src/lib/townMarkers.ts`.

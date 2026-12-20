@@ -1,7 +1,8 @@
 // The pills of the "Weather" layer on a MapLibre map (MapView): which towns of the base map get one, where, and the names of the
 // base map they cover, which it stops writing (a pill writes its town's name under it). The towns are read from the tiles, not
 // from the labels on screen: the labels change as the pills hide them, the tiles do not. The beaches and the ski areas of the
-// API's list of the towns (townPlaces.ts) are in the same list, sorted and spaced by the same rule, an icon before their name.
+// API's list of the towns (townPlaces.ts) are in the same list and spaced by the same rule, an icon before their name; they come
+// after every town, so that they only take the room the towns leave.
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from './i18n';
 import { townOf } from './sea/town';
@@ -23,7 +24,7 @@ export interface TownInView {
 	raw: string;
 	lat: number;
 	lon: number;
-	/** A beach or a ski area, and its id in the API's catalogue; absent for a town. */
+	/** A beach or a ski area; absent for a town. `placeId` is a ski area's id in the API's catalogue (a beach has none). */
 	kind?: TownPlaceKind;
 	placeId?: string;
 }
@@ -47,10 +48,27 @@ export const PLACE_FROM_ZOOM: Record<TownPlaceKind, number> = {
 	beach: FROM_ZOOM.village
 };
 /**
- * Where a beach or a ski area stands in the order of importance: after every town (a town's rank is 99 at most, times 10), before
- * the villages. Places of one order are then taken by name, as the towns of one rank.
+ * Where a beach or a ski area stands in the order of importance: after every town the base map names, the villages too (a town's
+ * order is 1,020,990 at most), so that a place never takes a town's room; the ski areas before the beaches. Places of one order
+ * are then taken by size (`byImportance`).
  */
-export const PLACE_ORDER = 1e6 + CLASS_ORDER.town * 1e4 + 995;
+export const PLACE_ORDER: Record<TownPlaceKind, number> = { ski_area: 2e6, beach: 2e6 + 1 };
+
+/** A town or a place in view with what ranks it: its order, then for a ski area its size. */
+export type Ranked = TownInView & { order: number; lifts?: number | null; dropM?: number | null };
+
+/**
+ * The order the pills are laid out in, the most important first: by order (the capital, the cities, the towns, the villages,
+ * the ski areas, the beaches), then the ski areas with the most lifts, then the biggest drop, then by name.
+ */
+export function byImportance(a: Ranked, b: Ranked): number {
+	return (
+		a.order - b.order ||
+		(b.lifts ?? -1) - (a.lifts ?? -1) ||
+		(b.dropM ?? -1) - (a.dropM ?? -1) ||
+		(a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+	);
+}
 
 /**
  * The beaches and ski areas of `places` the map draws at `zoom`, in view (`at` gives a place's pixel on the map, `w` and `h` its
@@ -63,23 +81,26 @@ export function placesInView(
 	w: number,
 	h: number,
 	box?: { west: number; south: number; east: number; north: number }
-): (TownInView & { order: number })[] {
-	const out: (TownInView & { order: number })[] = [];
+): Ranked[] {
+	const out: Ranked[] = [];
 	for (const p of places) {
 		if (!(zoom >= PLACE_FROM_ZOOM[p.kind])) continue;
 		if (box && (p.lon < box.west || p.lon > box.east || p.lat < box.south || p.lat > box.north)) continue;
 		const xy = at(p.lon, p.lat);
 		if (xy.x < 0 || xy.y < PILL_H || xy.x > w || xy.y > h) continue;
-		out.push({
-			id: `place:${p.id}`,
+		const place: Ranked = {
+			id: `place:${p.id ?? `${p.kind}@${p.lat},${p.lon}`}`,
 			name: p.name,
 			raw: '',
 			lat: p.lat,
 			lon: p.lon,
 			kind: p.kind,
-			placeId: p.id,
-			order: PLACE_ORDER
-		});
+			order: PLACE_ORDER[p.kind],
+			lifts: p.lifts,
+			dropM: p.dropM
+		};
+		if (p.id) place.placeId = p.id;
+		out.push(place);
 	}
 	return out;
 }
@@ -148,15 +169,15 @@ export class TownMarkers {
 	}
 
 	/**
-	 * The towns in view the base map names at this zoom, the most important first: the capital, the cities, the towns, the beaches
-	 * and ski areas of `places` (from their zoom), the villages.
+	 * The towns in view the base map names at this zoom, the most important first: the capital, the cities, the towns, the
+	 * villages, then the ski areas and the beaches of `places` (from their zoom) in the room the towns leave.
 	 */
 	inView(lang: Lang, places: readonly TownPlace[] = []): TownInView[] {
 		const layers = this.#placeLayers();
 		if (!layers.length) return [];
 		const zoom = this.map.getZoom();
 		const { clientWidth: w, clientHeight: h } = this.map.getContainer();
-		const seen = new Map<string, TownInView & { order: number }>();
+		const seen = new Map<string, Ranked>();
 		const b = this.map.getBounds();
 		const box = { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
 		for (const p of placesInView(places, zoom, (lon, lat) => this.map.project([lon, lat]), w, h, box))
@@ -175,7 +196,7 @@ export class TownMarkers {
 			const order = (p.capital === 2 ? 0 : 1) * 1e6 + CLASS_ORDER[cls] * 1e4 + rank * 10;
 			seen.set(id, { id, name: town.name, raw: p.name, lat: town.lat, lon: town.lon, order });
 		}
-		const list = [...seen.values()].sort((a, b) => a.order - b.order || (a.name < b.name ? -1 : 1));
+		const list = [...seen.values()].sort(byImportance);
 		return this.#layout(list, (t) => pillWidth(null, t.name, t.kind))
 			.slice(0, TOWNS_IN_VIEW)
 			.map(({ town }) => {
@@ -186,10 +207,8 @@ export class TownMarkers {
 					lat: town.lat,
 					lon: town.lon
 				};
-				if (town.kind) {
-					out.kind = town.kind;
-					out.placeId = town.placeId;
-				}
+				if (town.kind) out.kind = town.kind;
+				if (town.placeId) out.placeId = town.placeId;
 				return out;
 			});
 	}

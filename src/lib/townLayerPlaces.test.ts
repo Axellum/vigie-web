@@ -75,8 +75,16 @@ describe('the beaches and the ski areas of the list of the towns, read by the "W
 		await flush();
 		expect(placeAsks()).toEqual([placesUrl('ski_area'), placesUrl('beach')]);
 		expect(layer.places).toEqual([
-			{ kind: 'ski_area', id: 'ski-flaine-9f1e', name: 'Flaine', lat: 46.006, lon: 6.69 },
-			{ kind: 'beach', id: 'beach-grande-plage-1a2b', name: 'Grande Plage', lat: 43.4845, lon: -1.5588 }
+			{
+				kind: 'ski_area',
+				id: 'ski-flaine-9f1e',
+				name: 'Flaine',
+				lat: 46.006,
+				lon: 6.69,
+				lifts: 23,
+				dropM: 880
+			},
+			{ kind: 'beach', id: null, name: 'Grande Plage', lat: 43.4845, lon: -1.5588, lifts: null, dropM: null }
 		]);
 
 		// Hours later, the same visit: still once.
@@ -111,13 +119,12 @@ describe('the beaches and the ski areas of the list of the towns, read by the "W
 	it("names the credit of a place's list while a pill of that kind is drawn, and only then", async () => {
 		const town: TownInView = { id: 'a', name: 'A', raw: 'A', lat: 45, lon: 5 };
 		const beach: TownInView = {
-			id: 'place:beach-grande-plage-1a2b',
+			id: 'place:beach@43.5,-1.55',
 			name: 'Grande Plage',
 			raw: '',
 			lat: 43.5,
 			lon: -1.55,
-			kind: 'beach',
-			placeId: 'beach-grande-plage-1a2b'
+			kind: 'beach'
 		};
 		const layer = layerAt(7, [town]);
 		layer.sync();
@@ -138,15 +145,15 @@ function listOf(kind: string): TownPlacesAnswer {
 		? {
 				usable: true,
 				kind: 'beach',
-				fields: TOWN_PLACES_FIELDS,
-				places: [[43.4845, -1.5588, 'beach-grande-plage-1a2b', 'Grande Plage']],
+				fields: TOWN_PLACES_FIELDS.beach,
+				places: [[43.4845, -1.5588, 'Grande Plage']],
 				attribution: 'Beaches: test catalogue.'
 			}
 		: {
 				usable: true,
 				kind: 'ski_area',
-				fields: TOWN_PLACES_FIELDS,
-				places: [[46.006, 6.69, 'ski-flaine-9f1e', 'Flaine']],
+				fields: TOWN_PLACES_FIELDS.ski_area,
+				places: [[46.006, 6.69, 'ski-flaine-9f1e', 'Flaine', 23, 880]],
 				attribution: 'Ski areas: test catalogue.'
 			};
 }
