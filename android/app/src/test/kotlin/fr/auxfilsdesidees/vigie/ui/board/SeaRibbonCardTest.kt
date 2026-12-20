@@ -120,6 +120,12 @@ class SeaRibbonCardTest {
       val fs = if (wide) 12f else 11f
       fun end(text: String, x: Double) = x + text.length * fs * 0.6
       for (a in appDays) assertTrue("$tag: day « ${a.text} »", d.any { (t, x) -> t == a.text && near(a.x, x) })
+      // their anchor and size too, the card's
+      for (a in appDays) {
+        val k = cardDays.first { norm(it[0].jsonPrimitive.content) == a.text && near(a.x, it[1].jsonPrimitive.content.toDouble()) }
+        assertEquals("$tag: anchor of « ${a.text} »", k[3].jsonPrimitive.content, a.anchor)
+        assertEquals("$tag: size of « ${a.text} »", k[4].jsonPrimitive.float, a.size)
+      }
       d.forEachIndexed { i, (t, x) ->
         if (appDays.any { it.text == t && near(it.x, x) }) {
           assertTrue("$tag: « $t » ends past the edge", i == 0 || end(t, x) <= w - 1)

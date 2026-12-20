@@ -541,8 +541,8 @@ internal object SeaBoard {
   fun ribbonRight(): String = Lang.pick("tuiles à l’heure choisie", "tiles at the chosen hour")
   fun ribbonAria(): String = Lang.pick("Marée, houle et vent · 72 h", "Tide, swell and wind · 72 h")
   fun ribbonNow(): String = Lang.pick("Maintenant", "Now")
-  fun ribbonPrev(): String = Lang.pick("Une heure plus tôt", "One hour earlier")
-  fun ribbonNext(): String = Lang.pick("Une heure plus tard", "One hour later")
+  fun ribbonPrev(): String = Lang.pick("Heure précédente", "Previous hour")
+  fun ribbonNext(): String = Lang.pick("Heure suivante", "Next hour")
 
   /** The width of the pill of the cursor and of the « Maintenant » button beside it (the card's `.mc-cur` and `NOW_BUTTON`). */
   fun pillWidth(wide: Boolean): Float = if (wide) 142f else 132f
@@ -553,6 +553,15 @@ internal object SeaBoard {
 
   /** The width of an arrow of the pill, as drawn. */
   const val ARROW_W = 28f
+
+  /** The height of the row of the pill above the ribbon (the pill, 23 dp, at its top). */
+  const val PILL_ROW = 25f
+
+  /**
+   * Where the touch of an arrow starts, from the top of the row of the pill: its [ARROW_TOUCH] end where the ribbon begins
+   * (a touch on the ribbon is the ribbon's) and reach up over the gap and the title of the section, which take none.
+   */
+  const val ARROW_TOUCH_TOP = PILL_ROW - ARROW_TOUCH
 
   /**
    * Where the touches of the two arrows of a pill starting at [left] start ([ARROW_TOUCH] wide, each centred on its arrow): the
