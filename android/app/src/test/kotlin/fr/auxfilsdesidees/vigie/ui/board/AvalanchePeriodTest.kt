@@ -305,4 +305,99 @@ class AvalanchePeriodTest {
       assertEquals(expected.map { NearbyBoard.elevationText(it) ?: "" }, actual.map(NearbyBoard::bandText))
     }
   }
+
+  /** The answer of the API for a bulletin split at the treeline, as avalanche.report writes it: the bounds have no height. */
+  private fun treeline(): AvalancheBulletin =
+    NearbyParser.bulletin(
+      """{"status":"active","region_name":"Primiero - Pale di S. Martino","max_danger_level":3,"bulletins":[{"bulletin_id":"t",
+        "max_danger_level":3,"danger_ratings":[
+        {"level":2,"valid_time_period":"all_day","elevation":{"lower_bound":null,"upper_bound":"treeline"}},
+        {"level":3,"valid_time_period":"all_day","elevation":{"lower_bound":"treeline","upper_bound":null}}]}]}"""
+    )!!
+
+  @Test
+  fun `a bulletin that does not change during the day reads its level as before, the treeline included`() {
+    val area = SkiArea("dolomiti", "Dolomiti Superski", 46.4, 11.8, 2.0, 857, 3215, 400)
+    val b = treeline()
+    // The app has no height for the treeline: the lower band comes first, and the upper one is said next to it.
+    assertEquals(2, b.levelAt(857))
+    assertEquals(2, NearbyBoard.areaLevel(area, b))
+    LangRes.french()
+    assertEquals("3 plus haut", NearbyBoard.levelNote(2, b))
+    assertEquals(
+      "Avalanches${nb}: 2 limité sur ce domaine.",
+      NearbyBoard.areaSentence(area, null, null, b, now, 3600).joinToString("") { it.text }.trim(),
+    )
+    assertEquals(emptyList<RatingBand>(), NearbyBoard.ratingBands(b))
+
+    // Chamonix, 2 under 2700 m and 3 above: an area that stops under it, and one that goes over.
+    val chamonix = NearbyParser.bulletin(fixture("avalanches-chamonix.json"))!!
+    val low = SkiArea("low", "Les Planards", 45.92, 6.87, 1.0, 1050, 1250, 3)
+    val high = SkiArea("high", "Grands Montets", 45.98, 6.95, 1.0, 1250, 3300, 10)
+    assertEquals(2, NearbyBoard.areaLevel(low, chamonix))
+    assertEquals("3 plus haut", NearbyBoard.levelNote(2, chamonix))
+    assertEquals(3, NearbyBoard.areaLevel(high, chamonix))
+    assertEquals("massif Mont-Blanc", NearbyBoard.levelNote(3, chamonix))
+    LangRes.english()
+    assertEquals("3 higher up", NearbyBoard.levelNote(2, chamonix))
+    assertEquals("Mont-Blanc massif", NearbyBoard.levelNote(3, chamonix))
+  }
+
+  @Test
+  fun `the level of an area is the highest of the two parts of the day, each read in its own bands`() {
+    val b =
+      hauteBigorre().copy(
+        maxLevel = 4,
+        bands =
+          listOf(
+            DangerBand(1, null, 2000, null),
+            DangerBand(2, 2000, null, "earlier"),
+            DangerBand(4, 2000, null, "later"),
+          ),
+      )
+    assertEquals(1, b.levelAt(1800))
+    assertEquals(4, b.levelAt(2300))
+    // The seuil of the sentence goes when the level changes during the day: the lines of the day say where and when.
+    assertNull(NearbyBoard.threshold(b))
+    val low = SkiArea("low", "Bas", 42.9, -0.1, 1.0, 1500, 1900, 3)
+    LangRes.french()
+    assertEquals(1, NearbyBoard.areaLevel(low, b))
+    assertEquals("4 (maximum du bulletin)", NearbyBoard.levelNote(1, b))
+    assertEquals(
+      "Avalanches${nb}: 1 faible sur ce domaine.",
+      NearbyBoard.areaSentence(low, null, null, b, now, 3600).joinToString("") { it.text }.trim(),
+    )
+    assertEquals("massif Haute-Bigorre", NearbyBoard.levelNote(3, hauteBigorre()))
+    LangRes.english()
+    assertEquals("4 (bulletin maximum)", NearbyBoard.levelNote(1, b))
+  }
+
+  @Test
+  fun `a band of the whole day at every height says its level alone, and at the same part of the day the higher level comes first`() {
+    val b =
+      hauteBigorre().copy(
+        maxLevel = 3,
+        bands =
+          listOf(
+            DangerBand(2, 2000, null, "earlier"),
+            DangerBand(3, 2400, null, "earlier"),
+            DangerBand(3, 2000, null, "later"),
+            DangerBand(1, null, null, null),
+          ),
+      )
+    LangRes.french()
+    val bands = NearbyBoard.ratingBands(b)
+    assertEquals(
+      listOf(
+        "3 d’abord, au-dessus de 2${nb}400${nb}m",
+        "2 d’abord, au-dessus de 2${nb}000${nb}m",
+        "3 puis, au-dessus de 2${nb}000${nb}m",
+        "1 ",
+      ),
+      bands.map { "${it.level} ${NearbyBoard.bandText(it)}" },
+    )
+    assertEquals("1 · Faible", NearbyBoard.dayBandLine(bands.last()))
+    LangRes.english()
+    assertEquals("1 · Low", NearbyBoard.dayBandLine(bands.last()))
+  }
 }

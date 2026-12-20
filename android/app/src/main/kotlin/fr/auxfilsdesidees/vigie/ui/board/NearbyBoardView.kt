@@ -578,12 +578,7 @@ private fun LevelBlock(level: Int, b: AvalancheBulletin, pal: BoardPalette, modi
       }
       Column(Modifier.weight(1f)) {
         Text(HomeBoard.avalancheWord(level, Lang.en), color = col, fontSize = fs(13.5f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val max = b.maxLevel
-        val sub =
-          if (max != null && max > level) {
-            if (NearbyBoard.threshold(b) != null) NearbyBoard.higherUpLabel(max) else NearbyBoard.peakLevelLabel(max)
-          } else b.region?.let(NearbyBoard::massifLabel) ?: ""
-        Text(sub, color = pal.t2, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 1.2.em, overflow = TextOverflow.Ellipsis)
+        Text(NearbyBoard.levelNote(level, b), color = pal.t2, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 1.2.em, overflow = TextOverflow.Ellipsis)
       }
     }
   }

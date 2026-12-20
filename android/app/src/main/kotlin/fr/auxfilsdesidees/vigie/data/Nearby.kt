@@ -80,9 +80,18 @@ data class AvalancheBulletin(
   val url: String?,
   val attribution: String?,
 ) {
-  /** The level at a height: the highest level among the bands that hold it, the highest level of the bulletin when none does. */
+  /**
+   * The level at a height: the band that holds it, the highest level of the bulletin when none does. When the level changes
+   * during the day, the band of each part of the day and the highest of them, so the level is never under what the day reaches.
+   * A bulletin that does not change during the day reads as it always did, the first band that holds the height: two bands
+   * split at the treeline have no height here, and the lower one comes first.
+   */
   fun levelAt(heightM: Int): Int? =
-    bands.filter { (it.lowerM ?: Int.MIN_VALUE) <= heightM && heightM < (it.upperM ?: Int.MAX_VALUE) }.maxOfOrNull { it.level } ?: maxLevel
+    bands
+      .groupBy { it.period }
+      .values
+      .mapNotNull { part -> part.firstOrNull { (it.lowerM ?: Int.MIN_VALUE) <= heightM && heightM < (it.upperM ?: Int.MAX_VALUE) }?.level }
+      .maxOrNull() ?: maxLevel
 }
 
 /** The tide of a beach (`/v1/tides`): rising or not now, the next high and low waters, the coefficient Vigie estimates. */

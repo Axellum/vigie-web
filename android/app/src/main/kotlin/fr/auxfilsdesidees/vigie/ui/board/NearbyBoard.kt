@@ -490,15 +490,27 @@ object NearbyBoard {
   /** Styled parts of a day-change line under the main level: "D’abord, à toutes les altitudes : 2 · Limité". */
   fun dayBandParts(band: RatingBand): List<Part> {
     val label = bandText(band).replaceFirstChar { it.titlecase(upperLocale()) }
-    return listOf(
-      Part(if (Lang.en) "$label: " else "$label${NBSP}: "),
-      Part(avalancheLevelLabel(band.level), HomeBoard.avalancheTone(band.level), bold = true),
-    )
+    val level = Part(avalancheLevelLabel(band.level), HomeBoard.avalancheTone(band.level), bold = true)
+    // A level of the whole day at every height, among bands that change: nothing to say before it, as on the site.
+    return if (label.isEmpty()) listOf(level) else listOf(Part(if (Lang.en) "$label: " else "$label${NBSP}: "), level)
   }
 
   fun dayBandLine(band: RatingBand): String = dayBandParts(band).joinToString("") { it.text }
 
   fun peakLevelLabel(max: Int): String = Lang.pick("$max (maximum du bulletin)", "$max (bulletin maximum)")
+
+  /**
+   * The line under the level of an area. The bulletin goes higher than the area: « 3 plus haut », as it always said, or, when
+   * the level changes during the day, « 3 (maximum du bulletin) », the lines of the day saying where and when. Else the massif.
+   */
+  fun levelNote(level: Int, b: AvalancheBulletin): String {
+    val max = b.maxLevel
+    return when {
+      max == null || max <= level -> b.region?.let(::massifLabel) ?: ""
+      changesInTheDay(ratingBands(b)) -> peakLevelLabel(max)
+      else -> higherUpLabel(max)
+    }
+  }
 
   /** The height above which the highest level of the bulletin holds (« 3 au-dessus de 3 000 m »); null when it holds everywhere or changes in the day. */
   fun threshold(b: AvalancheBulletin): Int? {
