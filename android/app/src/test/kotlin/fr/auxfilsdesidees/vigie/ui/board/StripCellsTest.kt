@@ -303,6 +303,24 @@ class StripCellsTest {
     assertEquals(DAY_HEAD + h.body, h.height)
   }
 
+  @Test
+  fun `a gust 5 km h above its wind is written in Nuages and in Classique, at 19 over 14 and not at 18,9`() {
+    val strip = hours()
+    val edge = strip.copy(slots = strip.slots.mapIndexed { i, x ->
+      when (i) {
+        0 -> x.copy(wind = 14.0, gust = 19.0)
+        1 -> x.copy(wind = 14.0, gust = 18.9)
+        else -> x
+      }
+    })
+    val airy = AiryHourPlan(p, now, edge, w / edge.shown).cells(dark)
+    assertEquals("${HomeBoard.gustsAbbr()}\u00A019", airy[0].gust!!.text)
+    assertNull(airy[1].gust)
+    val classic = ClassicHourPlan(p, now, edge, w / edge.shown).cells(dark)
+    assertEquals("${HomeBoard.gustsAbbr()}\u00A019", classic[0].gust!!.text)
+    assertNull(classic[1].gust)
+  }
+
   /**
    * The tile of a day of « Nuages » as the plan paints it ([dayTile]), with a line of sunshine and without: in a dark theme, white
    * reads on it at 4.5:1 from the line down (from its top without a line), on each ground of the page, whatever its sun: the
