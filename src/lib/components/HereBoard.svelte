@@ -22,6 +22,7 @@
 		rainFirst,
 		rainHalfHour,
 		rainHeadOf,
+		tempColour,
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
@@ -114,7 +115,7 @@
 	<div class="board" data-testid="here-board">
 		<div class="hero">
 			<span class="icon" aria-hidden="true">{@html iconSvg(P, kind, 58)}</span>
-			<span class="t">{f.deg(c.tempC)}°</span>
+			<span class="t" style:color={tempColour(P, c.tempC)}>{f.deg(c.tempC)}°</span>
 			<div class="d">
 				<b>{skyLabel(lang, c.code)}</b>
 				<span
@@ -301,8 +302,8 @@
 						<li>
 							<span class="s">{d.name}</span>
 							<span aria-hidden="true">{@html iconSvg(P, d.kind, 26)}</span>
-							<b>{f.deg(d.tmax)}°</b>
-							<span class="s">{f.deg(d.tmin)}°</span>
+							<b style:color={tempColour(P, d.tmax)}>{f.deg(d.tmax)}°</b>
+							<span class="s" style:color={tempColour(P, d.tmin)}>{f.deg(d.tmin)}°</span>
 						</li>
 					{/each}
 				</ol>

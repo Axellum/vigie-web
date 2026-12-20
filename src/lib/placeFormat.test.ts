@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { placeFormat } from './placeFormat';
+import { tempTone } from './widget/stripTones';
 
 // Non-breaking spaces and the minus sign differ between ICU versions: compare with plain ones.
 const plain = (s: string) => s.replace(/[  ]/g, ' ').replace(/−/g, '-');
@@ -27,6 +28,13 @@ describe('placeFormat', () => {
 		expect(plain(same.length(1.84))).toBe('1,8 m');
 		expect(plain(same.deg(-0.3))).toBe('0');
 		expect(plain(same.deg(-0.6))).toBe('-1');
+		// Halves up, as the card writes them and as the colour is read (`rounded`): -0.5 °C is « 0° », never « -1° ».
+		expect(plain(same.deg(-0.5))).toBe('0');
+		expect(plain(same.deg(-0.4))).toBe('0');
+		expect(plain(same.deg(0.5))).toBe('1');
+		expect(plain(same.deg(-1.5))).toBe('-1');
+		expect(plain(same.deg(-0.05, 1))).toBe('0');
+		expect(plain(same.deg(-0.15, 1))).toBe('-0,1');
 		expect(same.temp(null)).toBe('–');
 		expect(same.wind(undefined)).toBe('–');
 		expect(same.length(null)).toBe('–');
@@ -53,5 +61,20 @@ describe('placeFormat', () => {
 	it('reads a calendar date as UTC, so that it never shifts a day', () => {
 		const f = placeFormat('en');
 		expect(plain(f.day('2026-11-08'))).toMatch(/^Sun,? 8$|^Sun 8$/);
+	});
+});
+
+describe('a degree and its colour', () => {
+	it('come from one rounded value: the colour of a temperature is the colour of the figure written for it', () => {
+		const f = placeFormat('fr');
+		const back = (s: string) => Number(plain(s).replace(',', '.'));
+		for (const theme of ['dark', 'light'] as const)
+			for (let i = -900; i <= 900; i++)
+				for (const digits of [0, 1]) {
+					const c = i / 20;
+					expect(tempTone(theme, c, 'page', digits), `${theme} ${c} °C, ${digits}`).toBe(
+						tempTone(theme, back(f.deg(c, digits)), 'page', digits)
+					);
+				}
 	});
 });

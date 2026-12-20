@@ -153,12 +153,27 @@ describe('the sky', () => {
 		expect(dark[0].colour).toContain('111,143,224');
 	});
 
-	it('colours a temperature on the ramp of the theme', () => {
-		const P = boardPalette('dark');
-		expect(tempColour(P, -20)).toBe(P.ramp[0]);
+	it('colours a temperature from the one table of the card, the frost apart, readable where it is written', () => {
+		const P = boardPalette('dark'),
+			L = boardPalette('light');
+		// Worked out apart (the card's marks, mixed, then made to read at 4.5:1 on the grounds of the theme).
 		expect(tempColour(P, 12)).toBe('#7be495');
-		expect(tempColour(P, 50)).toBe(P.ramp[4]);
-		expect(tempColour(boardPalette('light'), 50)).toBe('#D0391E');
+		expect(tempColour(P, 1)).toBe('#5fd7f6');
+		expect(tempColour(P, 0)).toBe('#d4c6ff');
+		expect(tempColour(P, -20)).toBe('#d86bf2');
+		expect(tempColour(P, 50)).toBe('#FF6B4A');
+		expect(tempColour(P, -20, 'column')).toBe('#ecb5f9');
+		expect(tempColour(L, 0)).toBe('#6d4fd1');
+		expect(tempColour(L, 12)).toBe('#206f3c');
+		expect(tempColour(L, 50)).toBe('#bb331b');
+		// Frost is what is written « 0° » or below: 0.4 °C written « 0° » is frost, written « 0,4° » it takes the colour of 1 °C;
+		// 0.6 °C is written « 1° »; « -0,4° » and « 0,0° » are frost.
+		expect(tempColour(P, 0.4)).toBe(tempColour(P, 0));
+		expect(tempColour(P, 0.6)).toBe(tempColour(P, 1));
+		expect(tempColour(P, -0.4)).toBe(tempColour(P, 0));
+		expect(tempColour(P, 0.04, 'page', 1)).toBe(tempColour(P, 0));
+		expect(tempColour(P, 0.4, 'page', 1)).toBe(tempColour(P, 1));
+		expect(tempColour(P, null)).toBe(P.t2);
 	});
 });
 

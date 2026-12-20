@@ -10,6 +10,7 @@ import type { HourlyWeatherPoint, PointWeather } from '../types';
 import type { IconKind } from './familyIcons';
 import { dayLabel, type VigilanceView } from './model';
 import type { WidgetTheme } from './params';
+import { tempTone, toneTheme, type ToneGround } from './stripTones';
 
 // --- the palette ---------------------------------------------------------------------------------------------------------------------
 
@@ -24,7 +25,7 @@ export interface IconColours {
 	mist: string;
 }
 
-/** The colours of the card's themes (its `PALETTES`): the texts, the levels, the rain, the temperature ramp and the glow. */
+/** The colours of the card's themes (its `PALETTES`): the texts, the levels, the rain and the glow (the temperature: `tempColour`). */
 export interface BoardPalette {
 	text: string;
 	t2: string;
@@ -42,7 +43,6 @@ export interface BoardPalette {
 	rain: string;
 	rainLight: string;
 	rainHeavy: string;
-	ramp: [string, string, string, string, string];
 	glowNight: string;
 	glowCloud: string;
 	glowSun: string;
@@ -70,7 +70,6 @@ const DARK: BoardPalette = {
 	rain: '#58B4FF',
 	rainLight: '#7FD1FF',
 	rainHeavy: '#3A8CF0',
-	ramp: ['#7FB2FF', '#5CD6FF', '#7BE495', '#FFC94A', '#FF6B4A'],
 	glowNight: '#6F8FE0',
 	glowCloud: '#A9B6C4',
 	glowSun: '#FFC94A',
@@ -105,7 +104,6 @@ const LIGHT: BoardPalette = {
 	rain: '#1E78D6',
 	rainLight: '#4A9BE8',
 	rainHeavy: '#155DB0',
-	ramp: ['#2F6FDB', '#0A88B8', '#2E9E55', '#C77A00', '#D0391E'],
 	glowNight: '#4A68C4',
 	glowCloud: '#8C9AAA',
 	glowSun: '#F0B400',
@@ -155,17 +153,17 @@ export function alpha(colour: string, a: number): string {
 	return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
 }
 
-/** The temperatures of the ramp's five colours, as in the card. */
-const RAMP_AT = [-10, 0, 12, 24, 36];
-
-/** The colour of a temperature on the theme's ramp. */
-export function tempColour(P: BoardPalette, t: number | null): string {
-	if (!num(t)) return P.t2;
-	if (t <= RAMP_AT[0]) return P.ramp[0];
-	for (let i = 1; i < 5; i++)
-		if (t <= RAMP_AT[i])
-			return mix(P.ramp[i - 1], P.ramp[i], (t - RAMP_AT[i - 1]) / (RAMP_AT[i] - RAMP_AT[i - 1]));
-	return P.ramp[4];
+/**
+ * The colour of a temperature (°C): the one table of the card, frost apart (`tempTone` of ./stripTones), readable on the grounds
+ * where it is written (`page`, or the « Lueur » columns); the colour of the faint text when unknown.
+ */
+export function tempColour(
+	P: BoardPalette,
+	t: number | null,
+	where: ToneGround = 'page',
+	digits = 0
+): string {
+	return tempTone(toneTheme(P.text), t, where, digits) ?? P.t2;
 }
 
 /** The blue of a rain rate (mm/h): light under 2, strong from 8. */
