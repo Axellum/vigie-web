@@ -50,6 +50,22 @@ const townsNowCells = (() => {
 const townPlaceRows = read('town-places.json').places;
 const townPlaces = townPlaceRows.map(([lat, lon, kind, placeId]) => [lat, lon, kind, placeId]);
 const townPlaceNames = new Map(townPlaceRows.map(([, , , placeId, name]) => [placeId, name]));
+/** The node of the weather grid a position is in, as the site finds it (`snapToGrid` of src/lib/near.ts). */
+const gridNode = (v) => {
+	const x = v / 0.05;
+	const floor = Math.floor(x);
+	const rest = x - floor;
+	const n = rest !== 0.5 ? (rest < 0.5 ? floor : floor + 1) : floor % 2 === 0 ? floor : floor + 1;
+	return Math.round(n * 0.05 * 1e4) / 1e4 + 0;
+};
+// The weather of a place is that of its cell, the same in the snapshot and from `/v1/points`: the index of the cell's reading is
+// that of the town's cell when it is one of `townsNowCells`, else that of the first place of the cell, after the towns.
+const placeCells = new Map();
+for (const [j, [lat, lon]] of townPlaces.entries()) {
+	const key = `${gridNode(lat)},${gridNode(lon)}`;
+	if (!placeCells.has(key))
+		placeCells.set(key, townsNowCells.index.get(key) ?? townsNowCells.cells.length + j);
+}
 /** The credit of the list of the towns, as the API words it (fixtures/api-credits.json). */
 const townsListCredit = read('api-credits.json').find((c) => c.key === 'towns_list').text;
 const today = new Set([
@@ -610,7 +626,8 @@ const answer = (req, res) => {
 			'place_id'
 		];
 		const towns = [...cells.map(([lat, lon]) => [lat, lon, 'town', null]), ...townPlaces].map(
-			([lat, lon, kind, placeId], i) => {
+			([lat, lon, kind, placeId], row) => {
+				const i = placeId ? placeCells.get(`${gridNode(lat)},${gridNode(lon)}`) : row;
 				const strong = i % 10 === 2;
 				const rain = i % 10 === 1;
 				return [
@@ -686,9 +703,12 @@ const answer = (req, res) => {
 		const mediumRange = url.searchParams.get('medium_range') === 'true';
 		const places = at.map(([lat, lon], position) => {
 			// A cell of the snapshot of the towns is what it is there (see `townsNowCells`); another is by its place in the request.
-			const i = townsNowCells.index.has(`${lat},${lon}`)
-				? townsNowCells.index.get(`${lat},${lon}`) % 10
-				: position;
+			const key = `${lat},${lon}`;
+			const i = townsNowCells.index.has(key)
+				? townsNowCells.index.get(key) % 10
+				: placeCells.has(key)
+					? placeCells.get(key) % 10
+					: position;
 			const warmer = (i % 5) - 2;
 			const inFr = lat >= 41 && lat <= 51.5 && lon >= -5.5 && lon <= 10;
 			const hourly = synthesizeHourly(shifted.hourly, now, hours, {
