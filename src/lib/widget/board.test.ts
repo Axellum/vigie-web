@@ -485,6 +485,29 @@ describe('the frise of the small widget', () => {
 		}
 	});
 
+	it('ends its tile where the icon and the bolt of a storm begin, at every size of the widget', () => {
+		const stormy = friseColumns(place(), NOW, 'fr', 'hours', 5, true).map((c) => ({ ...c, storm: 2 }));
+		for (const look of [{}, { icon: 28, temp: 17, label: 12 }])
+			for (const theme of ['dark', 'sky', 'light'] as const) {
+				const svg = friseSvg(boardPalette(theme), 'fr', stormy, 260, 120, { offsetS: OFFSET, ...look });
+				const tiles = [
+					...svg.matchAll(/<rect [^>]*y="([\d.]+)" [^>]*height="([\d.]+)" [^>]*data-head=""\/>/g)
+				].map((m) => Number(m[1]) + Number(m[2]));
+				const icons = [...svg.matchAll(/<svg x="[\d.-]+" y="([\d.-]+)" width/g)].map((m) => Number(m[1]));
+				// The bolt is drawn at half size from its path's top (y 2): its top is its translation + 1.
+				const bolts = [...svg.matchAll(/translate\([\d.-]+ ([\d.-]+)\) scale\(0\.5\)/g)].map(
+					(m) => Number(m[1]) + 1
+				);
+				expect(tiles.length).toBe(stormy.length);
+				expect(icons.length).toBe(stormy.length);
+				expect(bolts.length).toBe(stormy.length);
+				for (const [i, bottom] of tiles.entries()) {
+					expect(bottom, `${theme} icon ${i}`).toBeLessThanOrEqual(icons[i] + 0.05);
+					expect(bottom, `${theme} bolt ${i}`).toBeLessThanOrEqual(bolts[i] + 0.05);
+				}
+			}
+	});
+
 	it('takes the tile from the plain glass at night to the dark gold in full sun (grey to gold in the light theme)', () => {
 		for (const [theme, glass, sun] of [
 			['dark', '#22304a', '#8a680f'],

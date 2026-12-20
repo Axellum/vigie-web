@@ -120,8 +120,9 @@ export function friseSvg(
 			? `<rect x="0" y="0" width="${r1(w)}" height="${r1(h)}" rx="8" fill="${o.glass}" data-glass=""/>`
 			: '';
 	const dark = toneTheme(P.text) === 'dark';
-	// The tile reaches 3 px under the foot of the hour (its descent, a quarter of its size).
-	const tileH = r1(yLab + ls * 0.25 + 2);
+	// The tile reaches 3 px under the foot of the hour and stops where the icon's box and the bolt of a storm begin (`yLab + 3`):
+	// it never runs over them.
+	const tileH = r1(yLab + 2);
 	list.forEach((x, i) => {
 		const id = uid(),
 			cx = cw * (i + 0.5);
