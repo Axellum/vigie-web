@@ -284,6 +284,96 @@ export const CREDITS_FR: Record<string, string> = {
 	// warnings_nve
 	'Source: NVE (Norwegian Water Resources and Energy Directorate), varsom.no, licensed under the Norwegian Licence for Open Government Data (NLOD) and Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)':
 		'Source : NVE (Direction norvégienne des ressources en eau et de l’énergie), varsom.no, sous la Norwegian Licence for Open Government Data (NLOD) et Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)',
+	// wmo:ar-smn-es
+	'Source: Servicio Meteorológico Nacional (SMN), Argentina, licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)':
+		'Source : Servicio Meteorológico Nacional (SMN), Argentine, sous licence Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)',
+	// wmo:bb-dem-xx
+	'Source: Department of Emergency Management, Barbados, licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)':
+		'Source : Department of Emergency Management, Barbade, sous licence Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)',
+	// wmo:br-inmet-pt
+	'Source: Instituto Nacional de Meteorologia (INMET), Brazil. Reuse terms not verified':
+		'Source : Instituto Nacional de Meteorologia (INMET), Brésil. Conditions de réutilisation non vérifiées',
+	// wmo:by-belhydromet-en
+	'Source: Belhydromet (Belarus). Reuse terms not verified':
+		'Source : Belhydromet (Biélorussie). Conditions de réutilisation non vérifiées',
+	// wmo:cl-meteo-es
+	'Source: Dirección Meteorológica de Chile (DMC). Reuse terms not verified':
+		'Source : Dirección Meteorológica de Chile (DMC). Conditions de réutilisation non vérifiées',
+	// wmo:co-ungrd-es
+	'Source: UNGRD (Colombia), alerts of the IDEAM. Reuse terms not verified':
+		'Source : UNGRD (Colombie), alertes de l’IDEAM. Conditions de réutilisation non vérifiées',
+	// wmo:dz-onm-fr
+	'Source: Office National de la Météorologie (ONM), Algeria, licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)':
+		'Source : Office National de la Météorologie (ONM), Algérie, sous licence Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)',
+	// wmo:eg-ema-en
+	'Source: Egyptian Meteorological Authority (EMA). Reuse terms not verified':
+		'Source : Egyptian Meteorological Authority (EMA). Conditions de réutilisation non vérifiées',
+	// wmo:es-aemet-es
+	'Source: AEMET (Agencia Estatal de Meteorología), Spain. Información elaborada por la Agencia Estatal de Meteorología. © AEMET':
+		'Source : AEMET (Agencia Estatal de Meteorología), Espagne. « Información elaborada por la Agencia Estatal de Meteorología. © AEMET »',
+	// wmo:gy-hms-en
+	'Source: Hydrometeorological Service of Guyana. Reuse terms not verified':
+		'Source : Hydrometeorological Service of Guyana. Conditions de réutilisation non vérifiées',
+	// wmo:id-inatews-id
+	'Source: BMKG (Badan Meteorologi, Klimatologi, dan Geofisika), Indonesia. Reuse terms not verified':
+		'Source : BMKG (Badan Meteorologi, Klimatologi, dan Geofisika), Indonésie. Conditions de réutilisation non vérifiées',
+	// wmo:in-imd-en
+	'Source: India Meteorological Department (IMD). Reuse terms not verified':
+		'Source : India Meteorological Department (IMD). Conditions de réutilisation non vérifiées',
+	// wmo:in-ndma-xx
+	'Source: National Disaster Management Authority (NDMA), India. Reuse terms not verified':
+		'Source : National Disaster Management Authority (NDMA), Inde. Conditions de réutilisation non vérifiées',
+	// wmo:jm-jms-en
+	'Source: Meteorological Service of Jamaica, licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)':
+		'Source : Meteorological Service of Jamaica, sous licence Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)',
+	// wmo:ke-kmd-en
+	'Source: Kenya Meteorological Department (KMD). Reuse terms not verified':
+		'Source : Kenya Meteorological Department (KMD). Conditions de réutilisation non vérifiées',
+	// wmo:kw-dom-en
+	'Source: Meteorological Department, Kuwait (DGCA). Reuse terms not verified':
+		'Source : Meteorological Department, Koweït (DGCA). Conditions de réutilisation non vérifiées',
+	// wmo:kz-kazhydromet-ru
+	'Source: Kazhydromet (Kazakhstan). Reuse terms not verified':
+		'Source : Kazhydromet (Kazakhstan). Conditions de réutilisation non vérifiées',
+	// wmo:mv-met-en
+	'Source: Maldives Meteorological Service. Reuse terms not verified':
+		'Source : Maldives Meteorological Service. Conditions de réutilisation non vérifiées',
+	// wmo:mx-smn-es
+	'Source: Servicio Meteorológico Nacional (SMN), CONAGUA, Mexico, licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Not an official channel of the SMN':
+		'Source : Servicio Meteorológico Nacional (SMN), CONAGUA, Mexique, sous licence Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Ce n’est pas un canal officiel du SMN',
+	// wmo:ng-nimet-en
+	'Source: Nigerian Meteorological Agency (NiMet). Reuse terms not verified':
+		'Source : Nigerian Meteorological Agency (NiMet). Conditions de réutilisation non vérifiées',
+	// wmo:ph-pagasa-en
+	'Source: PAGASA (Philippines), licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)':
+		'Source : PAGASA (Philippines), sous licence Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)',
+	// wmo:ru-roshydromet-en
+	'Source: Hydrometeorological Centre of Russia (Roshydromet). Reuse terms not verified':
+		'Source : Hydrometeorological Centre of Russia (Roshydromet). Conditions de réutilisation non vérifiées',
+	// wmo:sa-ncm-en
+	'Source: National Center for Meteorology (NCM), Saudi Arabia. Reuse terms not verified':
+		'Source : National Center for Meteorology (NCM), Arabie saoudite. Conditions de réutilisation non vérifiées',
+	// wmo:sg-mss-en
+	'Source: Meteorological Service Singapore (MSS). Reuse terms not verified':
+		'Source : Meteorological Service Singapore (MSS). Conditions de réutilisation non vérifiées',
+	// wmo:th-tmd-th
+	'Source: Thai Meteorological Department (TMD). Reuse terms not verified':
+		'Source : Thai Meteorological Department (TMD). Conditions de réutilisation non vérifiées',
+	// wmo:tn-meteo-en
+	'Source: Institut National de la Météorologie (INM), Tunisia. Reuse terms not verified':
+		'Source : Institut National de la Météorologie (INM), Tunisie. Conditions de réutilisation non vérifiées',
+	// wmo:tt-ttms-en
+	'Source: Trinidad and Tobago Meteorological Service (TTMS). Reuse terms not verified':
+		'Source : Trinidad and Tobago Meteorological Service (TTMS). Conditions de réutilisation non vérifiées',
+	// wmo:uy-inumet-es
+	'Source: Instituto Uruguayo de Meteorología (INUMET). Reuse terms not verified':
+		'Source : Instituto Uruguayo de Meteorología (INUMET). Conditions de réutilisation non vérifiées',
+	// wmo:vu-vms-xx
+	'Source: Vanuatu Meteorology and Geo-hazards Department (VMGD). Reuse terms not verified':
+		'Source : Vanuatu Meteorology and Geo-hazards Department (VMGD). Conditions de réutilisation non vérifiées',
+	// wmo:za-saws-en
+	'Source: South African Weather Service (SAWS). Reuse terms not verified':
+		'Source : South African Weather Service (SAWS). Conditions de réutilisation non vérifiées',
 	// wmo_swic
 	"Warnings of a national meteorological service, from the registry of the WMO Severe Weather Information Centre (https://severeweather.wmo.int). The issuer's own terms apply to each warning":
 		'Vigilances d’un service météorologique national, d’après le registre du Severe Weather Information Centre de l’OMM (https://severeweather.wmo.int). Les conditions de l’émetteur s’appliquent à chaque vigilance'
