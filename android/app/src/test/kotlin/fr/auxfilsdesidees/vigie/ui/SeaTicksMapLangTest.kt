@@ -76,6 +76,15 @@ class SeaTicksMapLangTest {
       listOf(0 to 0, 3 to 105),
       SeaBoard.placeTicks(widths = listOf(45, 45, 45, 45), totalWidth = 150, minGap = 9),
     )
+    // The gap counts: hours that would only touch are not kept side by side.
+    assertEquals(
+      listOf(0 to 0, 3 to 136),
+      SeaBoard.placeTicks(widths = listOf(40, 40, 40, 40), totalWidth = 176, minGap = 9),
+    )
+    assertEquals(
+      listOf(0 to 0, 1 to 44, 2 to 88, 3 to 132),
+      SeaBoard.placeTicks(widths = listOf(40, 40, 40, 40), totalWidth = 176, minGap = 0),
+    )
   }
 
   @Test
@@ -149,5 +158,35 @@ class SeaTicksMapLangTest {
     assertTrue("French photo style must prefer name:fr", vm.ui.value.style!!.contains("\"name:fr\""))
     assertEquals(1, asked.count { it.endsWith("/data/basemap/dark.json") })
     assertEquals(SeaMap.styleWithPhotos(SeaMap.styleForApp(darkJson, "https://site.test")), vm.ui.value.style)
+  }
+
+  @Test
+  fun `sea map pins are written again in the new language when it changes at runtime`() = runTest {
+    val reader =
+      SeaMapReader(
+        "https://api.test",
+        "https://site.test",
+        styles = MapStyles(MemoryShelf()) { fixture("basemap_dark.json") },
+        io = UnconfinedTestDispatcher(testScheduler),
+      ) { url ->
+        when {
+          url.endsWith("/data/basemap/dark.json") -> fixture("basemap_dark.json")
+          url.endsWith("/v1/activities/overview") -> fixture("overview_three_spots.json")
+          else -> fixture("surf_overview_three_spots.json")
+        }
+      }
+
+    LangRes.french()
+    val vm = SeaMapViewModel(reader, { emptyList() }, work = UnconfinedTestDispatcher(testScheduler))
+    vm.load()
+    advanceUntilIdle()
+    val french = vm.ui.value.pins.mapNotNull { it.text }
+    assertTrue("a French pin writes its decimals with a comma: $french", french.any { ',' in it })
+
+    // Within FRESH_MS nothing is read again: the pins the map holds are the ones written in French.
+    LangRes.english()
+    vm.load()
+    advanceUntilIdle()
+    assertEquals(french.map { it.replace(',', '.') }, vm.ui.value.pins.mapNotNull { it.text })
   }
 }

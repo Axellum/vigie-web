@@ -325,6 +325,8 @@ class SeaMapViewModel(
           } else {
             styleRead = false
           }
+          // The pins hold words and figures written in the language too (« 1,4 m » or « 1.4 m », the thirds of the tide).
+          if (overview != null) applyOverview()
           if (overview != null && clock() - readAt < FRESH_MS && dark != null) return@launch
         }
         _ui.update { it.copy(loading = true, failed = false, pinsFailed = false) }
