@@ -2,8 +2,9 @@
 
 _[Read this page in English](basemap.md)_
 
-Les cartes du site dessinent les styles d'OpenFreeMap (Positron pour le thème clair, Dark pour le thème sombre). Leurs
-tuiles viennent de deux endroits :
+Les cartes du site dessinent les styles d'OpenFreeMap (Positron pour le thème clair, Dark pour le thème sombre,
+repeint en bleu nuit : voir [Comment le site la lit](#comment-le-site-la-lit)). Leurs tuiles viennent de deux
+endroits :
 
 - **les zooms 0 à 5 pour le monde entier, 0 à 8 pour la France métropolitaine et les départements d'outre-mer** : la
   copie propre à Vigie, servie par le Caddy du site comme des fichiers statiques (`/data/basemap/<date>/...`) ;
@@ -47,6 +48,16 @@ Le style que sert le site (`/data/basemap/<theme>.json`) est celui d'OpenFreeMap
   seule source et un seul jeu de couches : la carte, ses étiquettes et les villes lues dans sa couche `place` marchent
   comme avant, à tous les zooms.
 - `sprite` et `glyphs` pointent vers le dossier (adresses complètes : MapLibre les veut).
+
+Le style sombre est aussi repeint, que `VIGIE_BASEMAP` soit posé ou non (`tuneDarkStyle` et sa table
+`DARK_LAYER_PAINT`, même fichier) : les couleurs de ses couches changent, rien d'autre (mêmes couches, même ordre, mêmes
+filtres et mêmes largeurs). Le style clair est servi tel qu'OpenFreeMap l'écrit. Qui lit `/data/basemap/dark.json`
+dessine le style repeint : le site, l'appli Android (qui en emporte aussi une copie, écrite par
+`android/tools/basemap_assets.py` et comparée à la table par un test) et la carte Home Assistant. Les couleurs de la
+terre et de l'eau sont réécrites là où elles sont peintes avant l'arrivée des tuiles, dans `src/app.css` (`--map-land`,
+`--map-water`) et dans l'appli (`SeaMap.LAND`, `SeaMap.WATER`) : les changer ensemble.
+`src/lib/server/basemapContrast.test.ts` tient les contrastes des routes, des noms et des couleurs dessinées par-dessus
+la carte.
 
 Chaque page de carte montre l'image d'aperçu qui contient sa première vue (`previewFor`), placée et mise à l'échelle comme
 MapLibre dessinera cette vue, jusqu'à ce que MapLibre ait dessiné.
