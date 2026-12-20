@@ -42,6 +42,22 @@ describe('the stormy hours of an answer', () => {
 		expect(p.stormHours).toEqual([{ t: H0, level: 2 }]);
 	});
 
+	it('take the codes 95 to 99 alone: not 94, not 100', () => {
+		const p = answer({ code_hourly: { start_utc: H0, interval_minutes: 60, code: [94, 95, 99, 100] } });
+		expect(p.stormHours).toEqual([
+			{ t: H0 + 3600, level: 2 },
+			{ t: H0 + 2 * 3600, level: 2 }
+		]);
+	});
+
+	it('read the code of an hour AROME gives without a number of lightning: it does not cover it', () => {
+		const p = answer({
+			storms: { hours: [{ to_utc: H0 + 3600, lightning_per_100km2: null, level: 'none' }] },
+			code_hourly: { start_utc: H0, interval_minutes: 60, code: [95] }
+		});
+		expect(p.stormHours).toEqual([{ t: H0, level: 2 }]);
+	});
+
 	it('are none without lightning nor a code of storm: never a bolt the sources do not give', () => {
 		expect(answer({}).stormHours).toEqual([]);
 		expect(

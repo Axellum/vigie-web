@@ -607,6 +607,21 @@ describe('the storms', () => {
 		expect(dayColumns(stormy, NOW, 'fr', 5).map((d) => d.storm)).toEqual([2, 3, 0, 0, 0]);
 	});
 
+	it('give a slot of several hours the storm of any of them, not of its first alone', () => {
+		// Slots of three hours from 14:00: the likely storm of 15:00 is in the first, the strong one of 05:00 tomorrow in the
+		// slot of 05:00.
+		const slots = hourSlots(stormy, NOW, 3, 8);
+		expect(slots[0].storm).toBe(2);
+		expect(slots.map((x) => x.storm)).toEqual([2, 0, 0, 0, 0, 3, 0, 0]);
+	});
+
+	it('count a stormy hour in the day of the place, not of UTC, across midnight', () => {
+		// 23:00 UTC tonight is 00:00 tomorrow at the place (UTC+1).
+		const late = place({ stormHours: [{ t: MIDNIGHT + 24 * 3600, level: 3 }] });
+		expect(stormOfDay(late, '2026-11-27', NOW)).toBe(0);
+		expect(stormOfDay(late, '2026-11-28', NOW)).toBe(3);
+	});
+
 	it('draw the bolt of a stormy column of the frise in the colour of its level', () => {
 		const P = boardPalette('dark');
 		expect(stormColour(P, 3)).toBe(P.orange);
