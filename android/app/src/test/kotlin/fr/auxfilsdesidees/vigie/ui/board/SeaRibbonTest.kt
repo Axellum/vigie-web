@@ -217,6 +217,15 @@ class SeaRibbonTest {
     assertEquals(SeaBoard.tiles(beach, after, offset), SeaBoard.tiles(holed, after, offset))
     assertEquals(SeaBoard.hourAt(beach, after), SeaBoard.hourAt(holed, after))
     assertNull(SeaBoard.hourAt(holed, at + 1200))
+    // The head at the missing hour: the tide's way from the next high or low water, never from the hour after the gap (made to
+    // say the opposite here).
+    val next = holed.extremes.first { it.timeUtc > at }
+    val liar = holed.copy(hours = holed.hours.map { if (it.timeUtc == after) it.copy(tideTrend = if (next.high) "falling" else "rising") else it })
+    val line = SeaBoard.head(liar, "Plage", at, offset).line!!
+    assertTrue(line, line.startsWith(if (next.high) "La mer monte" else "La mer descend"))
+    // At the hour after the gap, that hour's own way.
+    val own = SeaBoard.head(liar, "Plage", after, offset).line!!
+    assertTrue(own, own.startsWith(if (next.high) "La mer descend" else "La mer monte"))
   }
 
   @Test
@@ -234,6 +243,9 @@ class SeaRibbonTest {
         assertTrue("$width, $i", later + SeaBoard.ARROW_TOUCH <= width - SeaBoard.NOW_BUTTON + 0.01f)
       }
     }
+    // Upwards only: the touch ends where the ribbon begins, and stays within the title, its gap and the page's 8 dp above.
+    assertEquals(SeaBoard.PILL_ROW, SeaBoard.ARROW_TOUCH_TOP + SeaBoard.ARROW_TOUCH)
+    assertTrue(SeaBoard.ARROW_TOUCH_TOP >= -(16f + 6f + 8f))
   }
 
   @Test
