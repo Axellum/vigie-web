@@ -55,7 +55,7 @@ take_lock() {
 setup() {
 	local admin=${VIGIE_ADMIN_USER:-debian}@$host
 	ssh "${ssh_opts[@]}" "$admin" 'rm -rf /tmp/vigie-setup && mkdir -m 700 /tmp/vigie-setup'
-	scp -q "${ssh_opts[@]}" "$here/setup.sh" "$here/nftables.conf" "$admin:/tmp/vigie-setup/"
+	scp -q "${ssh_opts[@]}" "$here/setup.sh" "$here/nftables.conf" "$here/prune-journal.sh" "$admin:/tmp/vigie-setup/"
 	local managed=0
 	[ "${VIGIE_HOST_MANAGED:-0}" = 1 ] && managed=1
 	ssh "${ssh_opts[@]}" "$admin" "sudo VIGIE_HOST_MANAGED=$managed bash /tmp/vigie-setup/setup.sh /tmp/vigie-setup; status=\$?; rm -rf /tmp/vigie-setup; exit \$status"

@@ -6,8 +6,9 @@
 #   - SSH by key only, fail2ban on SSH, security updates installed automatically (with a reboot at 04:45 UTC when one
 #     needs it), the journal kept 14 days at most.
 # With VIGIE_HOST_MANAGED=1 (a host that already runs other services, Docker for one, and keeps its own firewall, SSH
-# settings, updates and swap; Debian or Ubuntu), only the first three and the 14 days of the journal: nftables.conf
-# would replace the host's whole ruleset, Docker's rules with it, and the rest would overwrite its own settings. Its firewall must then let TCP 80 and
+# settings, updates, swap and journal; Debian or Ubuntu), only the first three, and the journal of the user vigie kept
+# 14 days: nftables.conf would replace the host's whole ruleset, Docker's rules with it, and the rest would overwrite
+# its own settings. Its firewall must then let TCP 80 and
 # 443 and UDP 443 in (README.md, "On a host that is already managed").
 # Running it again changes nothing that is already in place.
 set -euo pipefail
@@ -45,19 +46,36 @@ loginctl enable-linger vigie
 echo 'net.ipv4.ip_unprivileged_port_start=80' >/etc/sysctl.d/60-vigie.conf
 sysctl -q -p /etc/sysctl.d/60-vigie.conf
 
-# The journal holds the logs of the containers too: 14 days at most (13 days, plus one file of one day), on a managed
-# host as well, where the journal of the user vigie is kept with the host's own. Its size is the host's call there.
-mkdir -p /etc/systemd/journald.conf.d
-{
-	echo '[Journal]'
-	echo 'MaxRetentionSec=13day'
-	echo 'MaxFileSec=1day'
-	[ "$managed" = 1 ] || echo 'SystemMaxUse=1G'
-} >/etc/systemd/journald.conf.d/60-vigie.conf
-systemctl restart systemd-journald
-
 if [ "$managed" = 1 ]; then
-	echo "setup done (managed host: firewall, SSH, updates and swap left as they are, journal kept 14 days): $(podman --version)," \
+	# The journal is the host's: only the files of the user vigie, the logs of the containers, go after 14 days, every
+	# day (prune-journal.sh); the rest of the host keeps its history. Each file holds a day at most: MaxFileSec is a
+	# setting of the whole journal, which deletes nothing but gives the host more, smaller files.
+	mkdir -p /etc/systemd/journald.conf.d
+	printf '[Journal]\nMaxFileSec=1day\n' >/etc/systemd/journald.conf.d/60-vigie.conf
+	systemctl restart systemd-journald
+	install -m 755 "$here/prune-journal.sh" /usr/local/sbin/vigie-prune-journal
+	cat >/etc/systemd/system/vigie-prune-journal.service <<'EOF'
+[Unit]
+Description=Delete the journal files of the user vigie last written more than 14 days ago
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vigie-prune-journal vigie 14
+EOF
+	cat >/etc/systemd/system/vigie-prune-journal.timer <<'EOF'
+[Unit]
+Description=Every day, delete the journal files of the user vigie older than 14 days
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+	systemctl daemon-reload
+	systemctl enable -q --now vigie-prune-journal.timer
+	echo "setup done (managed host: firewall, SSH, updates, swap and the rest of the journal left as they are): $(podman --version)," \
 		"linger $(loginctl show-user vigie -p Linger --value)"
 	exit 0
 fi
@@ -107,6 +125,16 @@ mode = aggressive
 EOF
 systemctl enable -q fail2ban
 systemctl restart fail2ban
+
+# The journal holds the logs of the containers too: 14 days at most (13 days, plus one file of one day).
+mkdir -p /etc/systemd/journald.conf.d
+cat >/etc/systemd/journald.conf.d/60-vigie.conf <<'EOF'
+[Journal]
+MaxRetentionSec=13day
+MaxFileSec=1day
+SystemMaxUse=1G
+EOF
+systemctl restart systemd-journald
 
 # Some room for the image builds (npm ci, vite) next to the running containers.
 if [ -z "$(swapon --show --noheadings)" ]; then
