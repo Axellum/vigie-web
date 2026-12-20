@@ -1,0 +1,26 @@
+# Home Assistant package: a heartbeat every 5 minutes to the Gatus of the rented server (« Maison / Battement de HA »).
+# Gatus already reads the HA web page through the tunnel; this heartbeat also proves that HA runs its automations.
+# If it stops for about 30 min, Gatus sends one ntfy message.
+# Install: copy to packages/ of the HA config, add the two secrets below to secrets.yaml, then call
+# rest_command.reload and automation.reload (no restart needed).
+#   gatus_battement_ha_url: http://<gatus>/api/v1/endpoints/maison_battement-de-ha/external?success=true
+#   gatus_battement_bearer: Bearer <ORACLE_GATUS_MAISON_TOKEN>
+rest_command:
+  battement_gatus:
+    url: !secret gatus_battement_ha_url
+    method: post
+    headers:
+      authorization: !secret gatus_battement_bearer
+    timeout: 10
+
+automation:
+  - id: battement_gatus_ha
+    alias: Battement de HA vers Gatus d'Oracle
+    description: Prouve à Gatus (Oracle) que HA tourne ; Gatus prévient si le battement s'arrête.
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: /5
+    actions:
+      - action: rest_command.battement_gatus
+        continue_on_error: true

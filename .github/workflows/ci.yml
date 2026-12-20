@@ -44,7 +44,7 @@ jobs:
       # The backup scripts of the rented server, run with stubbed rclone, gpg, ssh and date and a local fake Gatus,
       # and the delay and severity of its provider alerts.
       - name: Backup scripts and alert rules of the rented server, with simulated failures
-        run: python3 -m unittest -v deploy/vps/oracle/tests/test_backup_scripts.py deploy/vps/oracle/tests/test_alert_rules.py
+        run: python3 -m unittest -v deploy/vps/oracle/tests/test_backup_scripts.py deploy/vps/oracle/tests/test_alert_rules.py deploy/home/tests/test_home_watch.py
 
       - run: npm ci --no-audit --no-fund
       # After the install: the base map's build script (scripts/build-basemap.mjs) uses packages.
