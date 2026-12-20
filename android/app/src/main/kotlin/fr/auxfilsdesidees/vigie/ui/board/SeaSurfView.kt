@@ -50,6 +50,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -59,25 +60,40 @@ import kotlin.math.sin
 
 // ------------------------------------------------------------------------------------------------------------- the tabs
 
-/** The tabs of the beach (the card's `.mc-switch`): Plage, Surf, Vent; the one shown on the green of the hour. */
+/** The tabs of the beach (the card's `.mc-switch`): Plage, Surf, Vent, the width of the page. */
 @Composable
-internal fun SeaTabsView(tab: String, pal: BoardPalette, onTab: (String) -> Unit) {
-  Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    SeaSurf.tabs().forEach { (id, word) -> SwitchButton(word, id == tab, pal) { onTab(id) } }
-  }
-}
+internal fun SeaTabsView(tab: String, pal: BoardPalette, onTab: (String) -> Unit) = SeaSwitch(SeaSurf.tabs(), tab, pal, fill = true, onPick = onTab)
 
+/** The track of the card's switches (`--vc-piste`): the ink of the theme at 4 % over the card, as the bar of pages. */
+internal fun switchTrack(pal: BoardPalette): Color = TempScale.over(VigieColors.Ink.copy(alpha = 0.04f), pal.grounds.first())
+
+/** The words of the choice made, in the colour of the card (`--vc-sur`) on the text's (the card's `aria-pressed`). */
+internal fun pressedInk(pal: BoardPalette): Color = TempScale.readableOn(pal.grounds.first(), listOf(pal.text))
+
+/**
+ * The card's switch (`.mc-switch`): a track, the choice made on the colour of the text; [fill] spreads it over the width (the
+ * tabs of the beach), else it is as wide as its words (the unit of the wind).
+ */
 @Composable
-private fun SwitchButton(word: String, on: Boolean, pal: BoardPalette, onClick: () -> Unit) {
-  val shape = RoundedCornerShape(50)
-  Box(
-    Modifier.clip(shape)
-      .then(if (on) Modifier.background(pillGround(pal)) else Modifier.border(1.dp, pal.rule, shape))
-      .clickable(role = Role.Tab, onClick = onClick)
-      .semantics { selected = on }
-      .padding(horizontal = 14.dp, vertical = 6.dp)
+internal fun SeaSwitch(items: List<Pair<String, String>>, selected: String, pal: BoardPalette, fill: Boolean, onPick: (String) -> Unit) {
+  Row(
+    (if (fill) Modifier.fillMaxWidth() else Modifier).background(switchTrack(pal), RoundedCornerShape(12.dp)).padding(3.dp),
+    horizontalArrangement = Arrangement.spacedBy(3.dp),
   ) {
-    Text(word, color = if (on) pal.onPill else pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
+    items.forEach { (id, word) ->
+      val on = id == selected
+      Box(
+        (if (fill) Modifier.weight(1f) else Modifier)
+          .clip(RoundedCornerShape(9.dp))
+          .background(if (on) pal.text else Color.Transparent)
+          .clickable(role = Role.Tab) { onPick(id) }
+          .semantics { this.selected = on }
+          .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(word, color = if (on) pressedInk(pal) else pal.t2, fontSize = fs(14f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+      }
+    }
   }
 }
 
@@ -128,7 +144,7 @@ private fun KeysView(keys: List<SeaSurf.Key>, pal: BoardPalette, modifier: Modif
   Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
     keys.forEach { k ->
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(if (k.tone == "text") pal.text else if (k.tone == "rain") pal.rain else pal.wind))
+        Box(Modifier.size(width = 14.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(if (k.tone == "text") pal.text else if (k.tone == "rain") pal.rain else pal.wind))
         Text(k.text, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium)
       }
     }
@@ -176,14 +192,14 @@ private fun ChipsView(chips: List<SeaSurf.Chip>, pal: BoardPalette) {
   }
 }
 
-/** The tiles two by two (the card's `.bts` of the Surf and Wind pages). */
+/** The tiles [cols] by [cols] (the card's `.bts` of the Surf page, two by two; `.mc-summary` of the Wind page). */
 @Composable
-private fun TwoByTwo(tiles: List<SeaBoard.Tile>, pal: BoardPalette) {
+private fun TileGrid(tiles: List<SeaBoard.Tile>, cols: Int, pal: BoardPalette) {
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    tiles.chunked(2).forEach { row ->
+    tiles.chunked(cols).forEach { row ->
       Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         row.forEach { TileView(it, pal, Modifier.weight(1f).fillMaxHeight()) }
-        repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
+        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
       }
     }
   }
@@ -193,7 +209,7 @@ private fun TwoByTwo(tiles: List<SeaBoard.Tile>, pal: BoardPalette) {
 
 /** The Surf tab at the hour chosen: [onProfile] chooses a profile of the floor. */
 @Composable
-internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, pal: BoardPalette, onProfile: (Int) -> Unit) {
+internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, pal: BoardPalette, parts: @Composable () -> Unit, onProfile: (Int) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       p.facingDeg?.let { RoseView(it, p.swellDeg, p.windDeg, 118f, pal, SeaSurf.faces(it)) }
@@ -201,7 +217,7 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, pal: BoardPale
       if (p.points != null && p.outOf != null && p.outOf > 0) ScoreView(p.points, p.outOf, pal)
     }
     if (p.chips.isNotEmpty()) ChipsView(p.chips, pal)
-    if (p.tiles.isNotEmpty()) TwoByTwo(p.tiles, pal)
+    if (p.tiles.isNotEmpty()) TileGrid(p.tiles, 2, pal)
     if (p.profiles.isNotEmpty()) {
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionHeader(SeaSurf.profilesTitle(), pal) { Text(SeaSurf.surveyed(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
@@ -216,6 +232,8 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, pal: BoardPale
       }
     }
     if (p.cut == null) p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
+    // What the sea is made of at the hour chosen (the card's `beachParts`), between the section and what the profile says.
+    parts()
     if (p.indicators.isNotEmpty()) {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionHeader(SeaSurf.indicatorsTitle(), pal) { Text(SeaSurf.worked(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
@@ -236,13 +254,17 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, pal: BoardPale
     if (p.days.isNotEmpty()) {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionHeader(SeaSurf.daysTitle(), pal) {}
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // A box a day (the card's `.sfj`).
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           p.days.forEach { d ->
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-              Text(d.name, color = if (d.today) tileInk(pal, "accent") else pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold)
-              d.swell?.let { Text(it, color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.SemiBold) }
-              d.wind?.let { Text(it, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
-              d.best?.let { Text(it, color = tileInk(pal, d.bestTone), fontSize = fs(12f), fontWeight = FontWeight.SemiBold) }
+            Column(
+              Modifier.weight(1f).fillMaxHeight().border(1.5.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
+              verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+              Text(d.name, color = if (d.today) tileInk(pal, "accent") else pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Bold)
+              d.swell?.let { Text(it, color = pal.text, fontSize = fs(12.5f), fontWeight = FontWeight.SemiBold) }
+              d.wind?.let { Text(it, color = pal.t3, fontSize = fs(12.5f), fontWeight = FontWeight.Medium) }
+              d.best?.let { Text(it, color = tileInk(pal, d.bestTone), fontSize = fs(12.5f), fontWeight = FontWeight.SemiBold) }
             }
           }
         }
@@ -255,13 +277,18 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, pal: BoardPale
 
 @Composable
 private fun ProfileButton(p: SeaSurf.Profile, pal: BoardPalette, modifier: Modifier, onClick: () -> Unit) {
-  val shape = RoundedCornerShape(10.dp)
+  // The card's `.mc-profiles button`: a thin border, the profile drawn on the colour of the text.
+  val shape = RoundedCornerShape(9.dp)
   Column(
-    modifier.clip(shape).border(1.5.dp, if (p.on) pal.accent else pal.rule, shape).clickable(role = Role.Button, onClick = onClick).semantics { selected = p.on }.padding(4.dp),
+    modifier.clip(shape)
+      .then(if (p.on) Modifier.background(pal.text) else Modifier.border(1.dp, pal.rule, shape))
+      .clickable(role = Role.Button, onClick = onClick)
+      .semantics { selected = p.on }
+      .padding(4.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    val ink = if (p.on) pal.text else pal.t2
-    Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+    val ink = if (p.on) pressedInk(pal) else pal.t2
+    Canvas(Modifier.fillMaxWidth().height(30.dp)) {
       val n = p.heights.size
       val path = Path()
       var open = false
@@ -460,11 +487,11 @@ internal fun WindView(
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     // The unit of the speeds (the card's: knots or km/h); the name of the beach is in the head above.
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
-      SwitchButton(SeaWind.unit(true), knots, pal) { onKnots(true) }
-      SwitchButton(SeaWind.unit(false), !knots, pal) { onKnots(false) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+      SeaSwitch(listOf("kn" to SeaWind.unit(true), "kmh" to SeaWind.unit(false)), if (knots) "kn" else "kmh", pal, fill = false) { onKnots(it == "kn") }
     }
-    if (p.tiles.isNotEmpty()) TwoByTwo(p.tiles, pal) else Text(SeaWind.noWind(), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
+    // As many columns of 120 dp at least as the width holds (the card's `.mc-summary`).
+    if (p.tiles.isNotEmpty()) TileGrid(p.tiles, max(1, ((w + 7) / 127).toInt()), pal) else Text(SeaWind.noWind(), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       p.facingDeg?.let { RoseView(it, p.swellDeg, p.windDeg, 116f, pal, SeaSurf.faces(it)) }
       KeysView(p.keys, pal, Modifier.weight(1f))

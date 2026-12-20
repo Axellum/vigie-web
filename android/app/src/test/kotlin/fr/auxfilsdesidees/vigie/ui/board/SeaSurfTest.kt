@@ -178,9 +178,9 @@ class SeaSurfTest {
     val kn = SeaWind.page(beach, now, hours, 0, w, offset, knots = true)
     assertEquals("19,5${nb}nd", kn.tiles[0].value)
     assertEquals("nd", kn.table!!.rows[1].second)
-    assertEquals("19,5", kn.table!!.columns[0].cells[1]!!.text)
+    assertEquals("19,5", kn.table.columns[0].cells[1]!!.text)
     // The colour of a speed is the one of its km/h, whatever the unit.
-    assertEquals(36.2, kn.table!!.columns[0].cells[1]!!.v!!, 0.0)
+    assertEquals(36.2, kn.table.columns[0].cells[1]!!.v!!, 0.0)
   }
 
   @Test
@@ -235,11 +235,15 @@ class SeaSurfTest {
         val c = pal.grounds.minOf { TempScale.contrast(tileInk(pal, tone), it) }
         assertTrue("$name $tone: ${"%.2f".format(c)}", c >= 4.5)
       }
-      // The words over the drawings of the section, on their halo; the selected tab on its pill.
+      // The words over the drawings of the section, on their halo.
       val halo = pal.grounds.first()
       for (ink in listOf(pal.text, pal.t2)) assertTrue(name, TempScale.contrast(TempScale.readableOn(ink, listOf(halo)), halo) >= 4.5)
-      assertTrue(name, TempScale.contrast(pal.onPill, pillGround(pal)) >= 4.5)
       assertTrue(name, pal.grounds.minOf { TempScale.contrast(pal.t2, it) } >= 4.5)
+      // The switches (tabs, unit) and the profiles: the choice made on the text's colour, the others on the track.
+      val pressed = TempScale.contrast(pressedInk(pal), pal.text)
+      assertTrue("$name pressed: ${"%.2f".format(pressed)}", pressed >= 4.5)
+      val track = TempScale.contrast(pal.t2, switchTrack(pal))
+      assertTrue("$name track: ${"%.2f".format(track)}", track >= 4.5)
     }
   }
 }

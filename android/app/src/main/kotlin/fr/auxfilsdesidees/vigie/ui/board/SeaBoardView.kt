@@ -155,7 +155,8 @@ fun SeaBoardView(
                 // The profile of the floor chosen (null: the card's choice), for this beach.
                 var profile by rememberSaveable(beach.spot.id) { mutableStateOf<Int?>(null) }
                 val page = remember(beach, at, now, offsetS, profile, Lang.en) { SeaSurf.page(beach, at, now, offsetS, profile) }
-                SurfView(page, null, w, pal) { profile = it }
+                val sea = SeaBoard.parts(beach, at, offsetS, w)
+                SurfView(page, null, w, pal, { sea?.let { PartsView(it, pal) } }) { profile = it }
               }
               "wind" -> {
                 val hours = ribbon?.hours ?: emptyList()
@@ -467,11 +468,13 @@ private fun Strip(strip: List<String?>, pal: BoardPalette, modifier: Modifier) {
  * towards where it goes, as long as it is high) beside the three rows, in the height of the activities, and a line of note.
  */
 @Composable
-private fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: () -> Unit) {
+internal fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: (() -> Unit)? = null) {
   val measurer = rememberTextMeasurer()
+  // In the place of the activities, their height; on the Surf tab (no height asked), the rose's side, three rows at least.
+  val bodyH = if (p.bodyH > 0) p.bodyH else max(p.s, 138f)
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SectionHeader(p.title, pal) {
-      Text(
+      if (onBack != null) Text(
         SeaBoard.activitiesBack(),
         color = pal.accent,
         fontSize = fs(11f),
@@ -481,7 +484,7 @@ private fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: () -> Uni
         modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onBack).padding(start = 10.dp),
       )
     }
-    Row(Modifier.fillMaxWidth().height(p.bodyH.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().height(bodyH.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       Canvas(Modifier.size(p.s.dp).semantics { contentDescription = p.title }) {
         val k = density
         val o = Offset(p.s / 2 * k, p.s / 2 * k)
@@ -499,7 +502,7 @@ private fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: () -> Uni
       Column(Modifier.weight(1f)) {
         p.parts.forEachIndexed { i, part ->
           Row(
-            Modifier.fillMaxWidth().height((p.bodyH / 3).dp).then(if (i > 0) Modifier.drawTopRule(pal.rule) else Modifier),
+            Modifier.fillMaxWidth().height((bodyH / 3).dp).then(if (i > 0) Modifier.drawTopRule(pal.rule) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
@@ -516,7 +519,7 @@ private fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: () -> Uni
         }
       }
     }
-    Text(p.note, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(p.note, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = if (p.bodyH > 0) 1 else 3, overflow = TextOverflow.Ellipsis)
   }
 }
 
