@@ -403,6 +403,7 @@ class BeachReader(
       null
     }
 
+  /** The point of the spot as the public list gives it: it says which beach is read, not where the phone is. */
   private fun q(lat: Double, lon: Double) = String.format(Locale.ROOT, "lat=%.4f&lon=%.4f", lat, lon)
 
   private suspend fun <T> onDisk(work: () -> T): T? =

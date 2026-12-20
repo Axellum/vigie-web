@@ -74,7 +74,7 @@ class SeaMapSheetTest {
     advanceUntilIdle()
     assertEquals(3, asked.size)
     assertEquals(false, vm.towns.value.getValue(town.pointKey).failed)
-    assertTrue(asked.all { it.startsWith("https://api.test/v1/point?lat=43.6420&lon=-1.4280") })
+    assertTrue(asked.all { it.startsWith("https://api.test/v1/point?lat=43.64&lon=-1.43&cell=0.01") })
   }
 
   @Test

@@ -245,7 +245,7 @@ fun SeaMapScreen(
   var style by remember { mutableStateOf<Style?>(null) }
   var me by remember { mutableStateOf<Pair<Double, Double>?>(null) }
   var locateFailed by remember { mutableStateOf(false) }
-  var tall by rememberSaveable { mutableStateOf(false) }
+  val tall by viewModel.tall.collectAsStateWithLifecycle()
   var note by remember { mutableStateOf<Note?>(null) }
   var starring by remember { mutableStateOf(false) }
   // The name typed for the point picked (null: not naming it) and the picture chosen for it.
@@ -272,7 +272,7 @@ fun SeaMapScreen(
   }
 
   /** The share of the screen the sheet takes, and how far down the top bar goes: the point touched stays between them. */
-  fun sheetPx(): Double = mapView.height * (if (tall) SHEET_TALL else SHEET_SHORT).toDouble()
+  fun sheetPx(): Double = mapView.height * (if (viewModel.tall.value) SHEET_TALL else SHEET_SHORT).toDouble()
   val topPx = with(density) { TOP_BAR.toPx() }.toDouble()
 
   /** Takes the map to a point, above the sheet when one is open. */
@@ -898,7 +898,7 @@ fun SeaMapScreen(
           followed = followed,
           starring = starring,
           tall = tall,
-          onTall = { tall = it },
+          onTall = viewModel::setTall,
           onStar = { star(shown) },
           point =
             (shown as? SeaMapViewModel.Sheet.Point)?.let { p ->
@@ -909,11 +909,8 @@ fun SeaMapScreen(
                 onName = { naming = it },
                 onIcon = { namingIcon = it.key },
                 onKeep = { keep(p.place) },
-                onOpen = {
-                  tall = true
-                  viewModel.openPickedPoint()
-                },
-                onAll = { tall = true },
+                onOpen = viewModel::openPickedPoint,
+                onAll = { viewModel.setTall(true) },
               )
             },
           // A share of the screen, the same with or without a note above it.

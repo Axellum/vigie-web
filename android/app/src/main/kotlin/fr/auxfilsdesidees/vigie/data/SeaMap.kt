@@ -489,10 +489,10 @@ class SeaMapReader(
   private val clock: () -> Long = System::currentTimeMillis,
   private val fetch: suspend (String) -> String = VigieRepository::httpGet,
 ) {
-  /** The weather of [place] for its sheet, after waiting for the gate. */
+  /** The weather of [place] for its sheet at the 0.01° grid node, after waiting for the gate. */
   suspend fun point(place: Place): PointNow {
     gate.take()
-    return VigieParser.point(fetch(String.format(java.util.Locale.ROOT, "%s/v1/point?lat=%.4f&lon=%.4f&compact=false", baseUrl, place.lat, place.lon)))
+    return VigieParser.point(fetch("$baseUrl/v1/point?${Geo.nodeQuery(place.lat, place.lon)}&cell=0.01&compact=false"))
   }
 
   /** The site's dark style, read now and kept for the next opening; an [Exception] when the answer is not a style. */

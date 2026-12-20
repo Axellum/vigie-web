@@ -9,54 +9,6 @@ import { pointFromApi, warningsFromApi } from './transform';
 const fixture = (name: string): unknown =>
 	JSON.parse(readFileSync(join(process.cwd(), 'e2e', 'fixtures', `${name}.json`), 'utf-8'));
 
-/**
- * The credits of Vigie's own words that the site still shows as the API gives them (see the test), by their key in the API's
- * table: 40 of 94 when it was recorded (vigie-api 0055a94, 2026-12-20). Some are already written in French or in the provider's
- * language (atmo_pollen, madininair_sargassum, nve_avalanche).
- */
-const NOT_YET_IN_FRENCH: string[] = [
-	'asnr_nuclear_notices',
-	'atmo_pollen',
-	'coops_sea_level',
-	'dmi_sea_level',
-	'dmi_stations',
-	'dwd_stations',
-	'ecmwf_ens',
-	'era5',
-	'eumetnet_opera_radar',
-	'fmi_sea_level',
-	'fmi_stations',
-	'georisques',
-	'geosphere_tawes',
-	'geosphere_warnings',
-	'hubeau_hydrometry',
-	'hubeau_piezometry',
-	'iers_eop',
-	'ign_rge_alti',
-	'jtwc',
-	'kartverket_sea_level',
-	'knmi_stations',
-	'madininair_sargassum',
-	'meteofrance_cloud_field',
-	'meteofrance_lightning',
-	'meteofrance_nivo',
-	'meteofrance_rain_field',
-	'meteofrance_rain_nowcast',
-	'meteofrance_sim',
-	'meteofrance_snow_model',
-	'meteofrance_wind_field',
-	'meteoswiss_smn',
-	'nve_avalanche',
-	'osm_beaches_ski',
-	'smhi_warnings',
-	'travel_gb',
-	'warnings_dhmz',
-	'warnings_fmi',
-	'warnings_met_eireann',
-	'warnings_met_norway',
-	'warnings_nve'
-];
-
 describe('credits', () => {
 	it('gives one line per credit, without empty or repeated ones', () => {
 		expect(creditLines(['A | B', null, 'B', undefined, ' C ', ''])).toEqual(['A', 'B', 'C']);
@@ -74,16 +26,17 @@ describe('credits', () => {
 		expect(creditInLang('fr', 'Source: someone new')).toBe('Source: someone new');
 	});
 
-	it("has a French text for every credit of the API whose words are Vigie's own, the known gaps aside", () => {
-		// The API's table of credits, recorded from vigie-api (scripts/record-api-credits.mjs): a credit of its own words ("ours")
-		// the site shows in English to a French reader is a gap. The list below is the gaps of the recording, to be filled; it
-		// may only get shorter: a credit that gets its French text must leave it, and no other may join it.
+	it("has a French text for every credit of the API whose words are Vigie's own, and for no other", () => {
+		// The API's table of credits, recorded from vigie-api (scripts/record-api-credits.mjs). A credit in Vigie's own words ("ours")
+		// shown in English to a French reader is a gap. The words a provider prescribes or names ("provider", "suggested") stay as
+		// they are, and so does a sentence a licence prescribes inside one of ours (quoted in the French text). A French text whose
+		// English the API no longer gives is never shown: the API changed that credit, and its French text must follow.
 		const table = fixture('api-credits') as { key: string; wording: string; text: string }[];
-		const ours = table.filter((c) => c.wording === 'ours');
+		const ours = table.filter((c) => c.wording.startsWith('ours'));
 		expect(ours.length).toBeGreaterThan(80);
-		const untranslated = ours.filter((c) => creditInLang('fr', c.text) === c.text).map((c) => c.key);
-		expect(untranslated).toEqual(NOT_YET_IN_FRENCH);
-		expect(untranslated).not.toContain('towns_list');
+		expect(ours.filter((c) => creditInLang('fr', c.text) === c.text).map((c) => c.key)).toEqual([]);
+		const ourTexts = new Set(ours.map((c) => c.text));
+		expect(Object.keys(CREDITS_FR).filter((english) => !ourTexts.has(english))).toEqual([]);
 	});
 
 	it('says in French the words the API adds to a credit', () => {

@@ -573,13 +573,13 @@ export default {
 	'near.weather': 'Météo à cet endroit',
 	'near.weatherCell': "Point de grille {lat}, {lon} (maille d'environ 5 km)",
 	'near.weatherFine':
-		"Pluie de l'heure au point {lat}, {lon} (environ 1 km), lue à {time} ; température, vent et jours : maille d'environ 5 km pour l'instant.",
+		"Pluie de l'heure au point {lat}, {lon} (environ 1 km), lue à {time} ; pluie heure par heure, température, vent et jours : maille d'environ 5 km pour l'instant.",
 	'near.weatherFineQuarter':
-		"Lu au point {lat}, {lon} (environ 1 km) à {time} ; température, vent et jours : maille d'environ 5 km pour l'instant.",
+		"Lu au point {lat}, {lon} (environ 1 km) à {time} ; pluie heure par heure, température, vent et jours : maille d'environ 5 km pour l'instant.",
 	'near.weatherFineAll':
-		"Pluie de l'heure, température et vent lus au point {lat}, {lon} (environ 1 km) à {time} ; finesse d'environ 1,5 km sur 2 jours, plus large ensuite ; probabilité de pluie, UV et jours après le quatrième : maille d'environ 5 km.",
+		"Lus au point {lat}, {lon} (environ 1 km) à {time} : la pluie de l'heure, et heure par heure la pluie, la température, le vent et les rafales (finesse d'environ 1,5 km sur 2 jours, plus large ensuite). Seuls la probabilité de pluie, l'UV et les jours après le quatrième restent sur une maille d'environ 5 km.",
 	'near.weatherFineAllQuarter':
-		"Lu au point {lat}, {lon} (environ 1 km) à {time}, température et vent compris (finesse d'environ 1,5 km sur 2 jours, plus large ensuite) ; probabilité de pluie, UV et jours après le quatrième : maille d'environ 5 km.",
+		"Lus au point {lat}, {lon} (environ 1 km) à {time} : heure par heure la pluie, la température, le vent et les rafales (finesse d'environ 1,5 km sur 2 jours, plus large ensuite). Seuls la probabilité de pluie, l'UV et les jours après le quatrième restent sur une maille d'environ 5 km.",
 	'near.weatherBudget':
 		"La météo par point est en pause : la part du site dans le quota partagé de la journée est utilisée. Elle revient d'elle-même.",
 	'near.weatherFailed': "La météo de ce lieu n'a pas pu être chargée.",
@@ -1598,9 +1598,9 @@ export default {
 	'start.rainHalf': 'Pluie dans la demi-heure',
 	'start.rainNone': 'Pas de prévision de pluie à la minute pour ce lieu.',
 	'start.rainFine':
-		"Au point, à environ 1 km, par pas de 5 minutes, lue à {time}. Température et vent : maille d'environ 5 km pour l'instant.",
+		"Au point, à environ 1 km, par pas de 5 minutes, lue à {time}. Pluie heure par heure, température et vent : maille d'environ 5 km pour l'instant.",
 	'start.rainFineAll':
-		"Au point, à environ 1 km, par pas de 5 minutes, lue à {time}. Température et vent lus au même point (finesse d'environ 1,5 km sur 2 jours).",
+		"Au point, à environ 1 km, par pas de 5 minutes, lue à {time}. Pluie heure par heure, température, vent et rafales lus au même point (finesse d'environ 1,5 km sur 2 jours) ; de la pluie, seule la probabilité reste sur une maille d'environ 5 km.",
 	'start.quarter': '{from}–{to} min',
 	'start.massif': 'Air, eau et massif',
 	'start.massifNone': 'Rien de servi ici pour l’air, l’eau ou la montagne',

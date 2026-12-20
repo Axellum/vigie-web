@@ -17,6 +17,6 @@
     ["beach-aix-bourget-2002", "Plage du Lido", 45.695, 5.889, "inland", "FR", null],
     ["beach-san-sebastian-concha-3001", "Playa de la Concha", 43.3175, -1.988, "sea", "ES", null]
   ],
-  "attribution": "Beaches, lifts and coastline: IGN, BD TOPO, read through the Géoplateforme (data.geopf.fr) on 2026-11-28, Licence Ouverte 2.0; whether a beach is by the sea, the lifts of each ski area and its lowest and highest points worked out by Vigie | Beaches and ski areas: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); merged with the IGN's beaches by Vigie",
+  "attribution": "Beaches, lifts and coastline: IGN, BD TOPO, read through the Géoplateforme (data.geopf.fr) on 2026-11-28, Licence Ouverte 2.0; whether a beach is by the sea, the lifts of each ski area and its lowest and highest points worked out by Vigie | Beaches and ski areas, and outside France the lifts and the coastline: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); in France merged with the IGN's beaches by Vigie",
   "note": "A catalogue of beaches for a map, not a forecast and not a statement that a beach is monitored, open or safe today. `water` says whether the beach is by the sea or on a lake or a river, as worked out by Vigie from a coastline: the IGN's land and sea limit in France, OpenStreetMap's coastline elsewhere. `flag` is always null today (no official surveillance feed). Outside France the beaches are OpenStreetMap's alone."
 }

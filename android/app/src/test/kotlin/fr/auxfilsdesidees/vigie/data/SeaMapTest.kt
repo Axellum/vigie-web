@@ -195,7 +195,7 @@ class SeaMapTest {
     val town = Place("Capbreton", 43.642, -1.428)
     reader.point(town)
     reader.point(town)
-    assertEquals(listOf("https://api.test/v1/point?lat=43.6420&lon=-1.4280&compact=false"), asked.distinct())
+    assertEquals(listOf("https://api.test/v1/point?lat=43.64&lon=-1.43&cell=0.01&compact=false"), asked.distinct())
     assertEquals(2, asked.size)
     // The second waited for the minute of the first.
     assertEquals(listOf(60_000L), waits)

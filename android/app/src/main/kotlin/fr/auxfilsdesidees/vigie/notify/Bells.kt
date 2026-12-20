@@ -8,6 +8,7 @@ import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Geo
 import fr.auxfilsdesidees.vigie.data.Http
 import fr.auxfilsdesidees.vigie.data.KeyValue
+import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.SlotAlert
 import fr.auxfilsdesidees.vigie.data.SnowAlert
 import kotlin.math.abs
@@ -51,9 +52,10 @@ object Bells {
               add(
                 buildJsonObject {
                   // The server keeps 60 characters of a name and two decimals of a point (about 1 km).
+                  val (nLat, nLon) = Geo.gridNode2(f.place.lat, f.place.lon)
                   put("name", f.place.sentName.take(60))
-                  put("lat", f.place.lat)
-                  put("lon", f.place.lon)
+                  put("lat", nLat)
+                  put("lon", nLon)
                   put("radiusKm", RADIUS_KM)
                   put("minLevel", f.bell?.name ?: NO_BELL)
                 }
@@ -78,9 +80,10 @@ object Bells {
             choices.rainy.forEach { f ->
               add(
                 buildJsonObject {
+                  val (nLat, nLon) = Geo.gridNode2(f.place.lat, f.place.lon)
                   put("kind", RAIN_SOON)
-                  put("lat", f.place.lat)
-                  put("lon", f.place.lon)
+                  put("lat", nLat)
+                  put("lon", nLon)
                   put("leadMinutes", f.rain!!.leadMinutes)
                 }
               )
@@ -89,9 +92,10 @@ object Bells {
               choices.gustsOn.forEach { f ->
                 add(
                   buildJsonObject {
+                    val (nLat, nLon) = Geo.gridNode2(f.place.lat, f.place.lon)
                     put("kind", GUSTS_SOON)
-                    put("lat", f.place.lat)
-                    put("lon", f.place.lon)
+                    put("lat", nLat)
+                    put("lon", nLon)
                     put("thresholdKmh", f.gusts!!.thresholdKmh)
                   }
                 )
@@ -99,9 +103,10 @@ object Bells {
               choices.hailOn.forEach { f ->
                 add(
                   buildJsonObject {
+                    val (nLat, nLon) = Geo.gridNode2(f.place.lat, f.place.lon)
                     put("kind", HAIL_SOON)
-                    put("lat", f.place.lat)
-                    put("lon", f.place.lon)
+                    put("lat", nLat)
+                    put("lon", nLon)
                   }
                 )
               }
@@ -110,9 +115,10 @@ object Bells {
               choices.aurorasOn.forEach { f ->
                 add(
                   buildJsonObject {
+                    val (nLat, nLon) = Geo.gridNode2(f.place.lat, f.place.lon)
                     put("kind", AURORA_VISIBLE)
-                    put("lat", f.place.lat)
-                    put("lon", f.place.lon)
+                    put("lat", nLat)
+                    put("lon", nLon)
                     put("auroraLevel", f.aurora!!.level)
                     put("night", f.aurora.night)
                   }
@@ -211,10 +217,27 @@ object Bells {
    * The rule of [kind] (the rain by default, the gusts, the hail, the aurora) the server keeps for [f] (its point to two decimals, as the
    * server keeps it); null when it keeps none.
    */
-  fun ruleOf(list: AlertList?, f: FollowedPlace, kind: String = RAIN_SOON): RuleSeen? =
-    list?.rules?.firstOrNull { it.kind == kind && same(it.lat, f.place.lat) && same(it.lon, f.place.lon) }
+  fun ruleOf(list: AlertList?, f: FollowedPlace, kind: String = RAIN_SOON): RuleSeen? {
+    val rules = list?.rules?.filter { it.kind == kind } ?: return null
+    return rules.firstOrNull { atNode(f.place, it.lat, it.lon) } ?: rules.firstOrNull { asSentBefore(f.place, it.lat, it.lon) }
+  }
 
-  private fun same(server: Double, phone: Double) = abs(server - round2(phone)) < 1e-6
+  /** Whether the point the server keeps ([lat], [lon]) is the node the app sends for [place] (its rules, its bell). */
+  private fun atNode(place: Place, lat: Double, lon: Double): Boolean {
+    val (nLat, nLon) = Geo.gridNode2(place.lat, place.lon)
+    return abs(nLat - lat) < 1e-6 && abs(nLon - lon) < 1e-6
+  }
+
+  /**
+   * Whether the point the server keeps is the one it worked out itself from the point an earlier version of the app sent whole:
+   * two decimals with a half taken up, where the node takes it to the even one (Toulouse, 43.605: 43.61 then, 43.60 now). The
+   * server keeps such a point until the app sends its places and its rules again.
+   */
+  private fun asSentBefore(place: Place, lat: Double, lon: Double) = abs(round2(place.lat) - lat) < 1e-6 && abs(round2(place.lon) - lon) < 1e-6
+
+  /** The followed places at a point the server keeps: those whose node it is, else those an earlier version sent there. */
+  private fun placesAt(choices: Choices, lat: Double, lon: Double): List<FollowedPlace> =
+    choices.places.filter { atNode(it.place, lat, lon) }.ifEmpty { choices.places.filter { asSentBefore(it.place, lat, lon) } }
 
   /** The rule the server keeps for the slot alert [a] (its spot and its activity); null when it keeps none. */
   fun ruleOf(list: AlertList?, a: SlotAlert): RuleSeen? =
@@ -231,7 +254,7 @@ object Bells {
     val parts = point?.split(',')?.mapNotNull { it.trim().toDoubleOrNull() } ?: return null
     if (parts.size != 2) return null
     val (lat, lon) = parts
-    val here = choices.places.filter { abs(round2(it.place.lat) - lat) < 1e-6 && abs(round2(it.place.lon) - lon) < 1e-6 }
+    val here = placesAt(choices, lat, lon)
     return here.firstOrNull { it.bell != null } ?: here.firstOrNull()
   }
 
@@ -243,7 +266,7 @@ object Bells {
     val parts = point?.split(',')?.mapNotNull { it.trim().toDoubleOrNull() } ?: return null
     if (parts.size != 2) return null
     val (lat, lon) = parts
-    val here = choices.places.filter { abs(round2(it.place.lat) - lat) < 1e-6 && abs(round2(it.place.lon) - lon) < 1e-6 }
+    val here = placesAt(choices, lat, lon)
     val has: (FollowedPlace) -> Boolean =
       when (kind) {
         GUSTS_SOON -> { f -> f.gusts != null || f.hail != null }

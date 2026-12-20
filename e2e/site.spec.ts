@@ -760,8 +760,11 @@ test("the eclipse page lists NASA's eclipses and says what a place will see", as
 	await expect(page.getByText(/Ne regardez jamais le Soleil sans lunettes spéciales éclipse/)).toBeVisible();
 	await page.getByText('Sources de cette page').click();
 	await expect(page.getByText("Eclipse Predictions by Fred Espenak, NASA's GSFC")).toBeVisible();
-	await expect(page.getByText(/ECMWF IFS ensemble forecast \(CC BY 4\.0\)/)).toBeVisible();
-	await expect(page.getByText(/ERA5 reanalysis/)).toBeVisible();
+	// Vigie's own words in French, the sentence Copernicus prescribes as it is.
+	await expect(page.getByText(/prévision d’ensemble ECMWF IFS \(CC BY 4\.0\)/)).toBeVisible();
+	await expect(
+		page.getByText(/réanalyse ERA5, « Generated using Copernicus Climate Change Service information/)
+	).toBeVisible();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
