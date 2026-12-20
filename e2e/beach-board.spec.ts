@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 // The head of a spot's page as the sketch "Mer B", on the answers recorded together for the Plage des Corsaires on
 // 19 December 2026 (index.json): the scene of the hour of the forecast, three days, the tide of the day and its hours.

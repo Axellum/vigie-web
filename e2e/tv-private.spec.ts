@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import postgres from 'postgres';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
+import { offlineBasemap } from './basemap-tiles';
 
 // The screen of a personal page, opened by its private link (`/tv/p/<secret>`, ADR 0020 of vigie-api): the page of an account on a
 // television, without signing in. The accounts, places, pages and links are written straight into the test database (the way a person
@@ -293,6 +294,7 @@ test('pairing from /tv/pair opens the personal page once claimed on /me', async 
 	const code = (await codeEl.innerText()).trim();
 
 	const ownerCtx = await browser.newContext();
+	await offlineBasemap(ownerCtx);
 	await ownerCtx.route(`${SITE}/**`, (route) =>
 		route.continue({ headers: { ...route.request().headers(), 'x-forwarded-proto': 'http' } })
 	);

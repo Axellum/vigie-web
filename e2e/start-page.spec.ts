@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { readFileSync } from 'node:fs';
 
 // The home page (/home): one place on one screen. Chamonix is answered by the point recorded there on 2026-12-19

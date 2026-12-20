@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The map asks the site again every minute (the list of hazards) only while the tab is on screen. A tab in the background
 // sends nothing; back on screen, the list is asked at once when it is older than a minute.

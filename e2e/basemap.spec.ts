@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 // The style of the base map comes from the site with the address of its tiles written in: the map asks OpenFreeMap for
 // tiles (and glyphs, sprites), never for its style nor for the description of its tiles, and the connection to it is

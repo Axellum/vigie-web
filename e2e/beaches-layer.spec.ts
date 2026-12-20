@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
-import { recordedBasemap } from './basemap-tiles';
+import { expect, test, type Page } from './test';
 import { closeLayers, expandTimeline, jumpView, openLayers } from './layers';
 
 // The beaches as a layer of the home map's weather family: the pins of the spots of the sea among the pills of the towns, the dots
@@ -16,7 +15,6 @@ const hossegor = surf.spots.find((s: Json) => s.id === HOSSEGOR);
 // The close tiles of the base map, whose places make the pills of the towns, from the recordings (e2e/basemap-tiles.ts), which
 // the service worker would fetch itself.
 test.use({ serviceWorkers: 'block' });
-test.beforeEach(({ page }) => recordedBasemap(page));
 
 type VigieMap = {
 	jumpTo(o: object): void;

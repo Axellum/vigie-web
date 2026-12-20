@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // Vigie's own base map (docs/basemap.md). The test server runs without VIGIE_BASEMAP, so the style is rewritten here the way
 // the server does it (withVigieBase, unit-tested in src/lib/server/basemap.test.ts), and Vigie's copy of a tile is served

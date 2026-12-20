@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The screens for televisions (/tv): a page of the site that is set by its address, shows by itself and is read by a browser of 2018.
 // The data are the recorded ones of a spot of the mock API (tv-hossegor), moved to the day the test runs.

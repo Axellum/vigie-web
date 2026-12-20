@@ -51,7 +51,10 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
    rounded to the API's weather grid (about 5 km), for the weather. Never log it with the visitor's address
    (the API logs its own requests, which come from the site's container).
 7. **Tests never touch the network.** Unit tests use recorded API answers from `e2e/fixtures/`; the
-   end-to-end tests run against `e2e/mock-api.mjs`, which replays them.
+   end-to-end tests run against `e2e/mock-api.mjs`, which replays them. One exception, OpenFreeMap: the browsers of the
+   end-to-end tests still read its tiles below zoom 9 and its glyphs, and the site's server its style, because the towns'
+   pills are the places those tiles name and recording them would weigh about 90 MB (`e2e/basemap-tiles.ts`); the browsers
+   reach no other server (`playwright.config.ts`).
 8. **Everything in the repository is in English** (code, comments, commits). The site itself speaks
    French and English (`src/lib/i18n/fr.js` and `en.js`, read by `src/lib/i18n.ts`); a new text gets both. A page
    downloads the dictionary of its language only.

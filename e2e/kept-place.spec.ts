@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { readFileSync } from 'node:fs';
 
 // A place the visitor keeps is read at the node of the rain grid (about 1 km, `fine=1`), its rain of the hour in steps of 5

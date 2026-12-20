@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The places of the coast (`/sea/places`, `/sea/places/<id>`): a catalogue, not a forecast. The answers are the API's, recorded in
 // e2e/fixtures/sea-place*.json; the mock gives the places around Saint-Malo as the neighbours of every place, so a page may list a

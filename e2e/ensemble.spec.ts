@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The ensemble forecast of Météo-France (PE-AROME) in the detail of the weather card: bars of the chance of 1 mm of rain for each
 // window of three hours of the next 24 hours, and chips from 10 %. The recorded answer (e2e/fixtures/point.json, a point in France,

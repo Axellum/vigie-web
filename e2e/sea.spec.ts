@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The sea pages (`/sea`, `/sea/<activity>`): "should you go?" for every spot, from the API's overview recorded in
 // e2e/fixtures/activities-overview.json. The expectations come from that recording, so they hold on any day it was made.

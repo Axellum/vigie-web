@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
-import { recordedBasemap } from './basemap-tiles';
+import { expect, test } from './test';
 
 // The pills of the towns do not wait for the IGN. On 12 December 2026 some tiles of its relief never answered (about one in
 // fifteen): the map never said 'idle', and the site showed no pill at all over France. Here no tile of the IGN ever answers.
@@ -18,8 +17,8 @@ test.use({ serviceWorkers: 'block' });
 
 test('the pills of the towns come while the tiles of the IGN never answer', async ({ page }, info) => {
 	test.skip(info.project.name !== 'desktop', 'the map waits the same way in every browser');
-	await recordedBasemap(page);
-	// The route added last is tried first: the IGN's tiles, which `recordedBasemap` answers with empty ones, are left unanswered.
+	// The page's routes are tried before its context's: the IGN's tiles, which e2e/test.ts answers with empty ones, are left
+	// unanswered.
 	const asked: string[] = [];
 	await page.route('https://data.geopf.fr/tms/**', (route) => {
 		asked.push(route.request().url());

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { jumpView } from './layers';
 
 // The weather pills of the home map at the moment "now" are drawn from ONE answer, `/data/towns-now.json` (the API's snapshot of

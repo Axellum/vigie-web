@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The countries at world scale (A3): each country in the colour of its highest official warning in force (from the recorded
 // events: the United States orange, Germany yellow), veiled where a source is read and nothing is in force (France), hatched

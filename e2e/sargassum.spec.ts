@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { openLayers } from './layers';
 
 // The gases of the stranded sargassum in Martinique (Madininair, `/v1/sargassum/gases`): the bulletin of 2026-11-29 replayed by the
