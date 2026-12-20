@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Geometry } from 'geojson';
 import { describe, expect, it } from 'vitest';
 import {
+	cellCountries,
 	circleBox,
 	circleRing,
 	countriesNear,
@@ -15,7 +16,9 @@ import {
 	parsePlace,
 	placeHash,
 	snapToGrid,
-	warningsAt
+	warningsAt,
+	WEATHER_GRID_DEG,
+	type Place
 } from './near';
 import { hazardsFromApi, warningsFromApi } from './transform';
 
@@ -175,6 +178,23 @@ describe('countriesNear and hazardsNear', () => {
 		expect(countriesNear({ lat: -40, lon: -120 }, served)).toEqual([]);
 	});
 
+	// ADR 0092 of vigie-api: which countries' warnings the page reads is decided on the node of the cell, the same for every place
+	// of it. 50.5 lies 0.5° off the box of Belgium (51.0 is near its south): places of the cell of 50.5 on either side of that line.
+	it('are the same for every place of a cell, from its node with half a cell more of margin', () => {
+		const served = ['BE', 'FR', 'NL', 'LU', 'DE'];
+		for (const node of [
+			{ lat: 50.8, lon: 3.1 },
+			{ lat: 46.2, lon: 6.15 },
+			{ lat: 43.8, lon: 7.5 },
+			{ lat: 14.35, lon: -61.3 }
+		]) {
+			const of = countriesNear(node, served);
+			for (const dy of [-0.0249, 0, 0.0249])
+				for (const dx of [-0.0249, 0, 0.0249])
+					expect(countriesNear({ lat: node.lat + dy, lon: node.lon + dx }, served)).toEqual(of);
+		}
+	});
+
 	it('keeps the hazards within the radius, nearest first', () => {
 		const { items } = hazardsFromApi(fixture('hazards'));
 		const origin = { lat: items[0].lat, lon: items[0].lon };
@@ -256,4 +276,49 @@ describe('countryAt, along the land borders of France', () => {
 			expect(countryAt(borders, { lat, lon })).toBe(cc);
 		});
 	}
+});
+
+// ADR 0092 of vigie-api: whether the page asks the services of a country (the disasters, the climate, the drought, the avalanches)
+// is decided on the node of the cell alone, on the countries its cell may hold (`cellCountries`). Every place of the cell must be
+// in one of them, or the page would not ask for a place whose card it draws.
+describe('the countries of a cell', () => {
+	const borders = JSON.parse(
+		readFileSync(join(process.cwd(), 'src', 'lib', 'data', 'borders.json'), 'utf-8')
+	) as Borders;
+	const half = WEATHER_GRID_DEG / 2;
+	const placesOf = (node: Place): Place[] =>
+		[-half, -half / 2, 0, half / 2, half].flatMap((dy) =>
+			[-half, -half / 2, 0, half / 2, half].map((dx) => ({ lat: node.lat + dy, lon: node.lon + dx }))
+		);
+
+	it('hold the country of every place of the cell, across the land borders of France and off its coasts', () => {
+		let cells = 0,
+			across = 0;
+		for (const [lat0, lon0] of [
+			[50.78, 3.12], // Halluin and Menen
+			[46.19, 6.23], // Annemasse and Geneva
+			[43.78, 7.5], // Menton, Monaco and Italy
+			[43.36, -1.78], // Hendaye and Irun, and the sea
+			[42.46, 1.98] // Llívia
+		])
+			for (let i = -3; i <= 3; i++)
+				for (let j = -3; j <= 3; j++) {
+					const node = snapToGrid({ lat: lat0 + i * 0.05, lon: lon0 + j * 0.05 });
+					const touched = cellCountries(borders, node);
+					const seen = new Set(placesOf(node).map((p) => countryAt(borders, p)));
+					for (const cc of seen) if (cc) expect(touched, `${node.lat}, ${node.lon}`).toContain(cc);
+					cells++;
+					if (seen.size > 1) across++;
+				}
+		expect(cells).toBe(5 * 49);
+		// The cells do cross the borders.
+		expect(across).toBeGreaterThan(20);
+	});
+
+	it('are the country of the node alone far from any border', () => {
+		expect(cellCountries(borders, { lat: 46.6, lon: 2.4 })).toEqual(['FR']);
+		// Halluin's cell, its node in Belgium for the borders, Halluin in France: both.
+		expect(cellCountries(borders, { lat: 50.8, lon: 3.1 })).toEqual(expect.arrayContaining(['BE', 'FR']));
+		expect(cellCountries(borders, { lat: -40, lon: -120 })).toEqual([]);
+	});
 });
