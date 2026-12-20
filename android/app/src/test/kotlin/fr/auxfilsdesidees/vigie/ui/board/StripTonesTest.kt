@@ -103,6 +103,35 @@ class StripTonesTest {
   }
 
   @Test
+  fun `the faintest text reads at 4,5 to 1 on the card in the five themes, the grounds read on a capture of Ciel among them`() {
+    // The card of « Ciel » under the Mer page, read on a capture of the app (2026-12-20): the card's t4 read 3.4 to 3.9 there.
+    val read = listOf(TempScale.rgb(0x153359), TempScale.rgb(0x1A395D))
+    val themes =
+      listOf(
+        "Ciel Vigie" to AppPalette.Sky,
+        "Nuit" to AppPalette.Night,
+        "Clair" to AppPalette.Light,
+        "Material You sombre" to AppPalette.you(darkColorScheme(), light = false),
+        "Material You clair" to AppPalette.you(lightColorScheme(), light = true),
+      )
+    for ((name, palette) in themes) {
+      VigieColors.palette = palette
+      val pal = BoardPalette.current
+      for (g in pal.grounds + if (palette === AppPalette.Sky) read else emptyList()) {
+        val r = TempScale.contrast(pal.t4, g)
+        assertTrue("$name ${hex(g)}: ${"%.2f".format(r)}", r >= 4.5)
+      }
+    }
+    VigieColors.palette = AppPalette.Sky
+    assertEquals("#9ea8b4", hex(BoardPalette.current.t4))
+    assertTrue(read.all { TempScale.contrast(BoardPalette.Dark.t4, it) < 4 }) // the card's, before
+    // On the card's own grounds the card's t4 reads already: kept.
+    for (pal in listOf(BoardPalette.Dark, BoardPalette.Light)) assertEquals(pal.t4, TempScale.readableOn(pal.t4, TempScale.CARD_GROUNDS.getValue(pal.theme)))
+    VigieColors.palette = AppPalette.Light
+    assertEquals(BoardPalette.Light.t4, BoardPalette.current.t4)
+  }
+
+  @Test
   fun `a sunny column of the strips is one of their grounds`() {
     val g = TempScale.rgb(0x19232E)
     val gold = TempScale.rgb(0xFFC94A)
