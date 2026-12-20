@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { pointFromApi } from '../transform';
 import { boardPalette, mix } from './board';
+import { friseSvg } from './boardArt';
 import {
 	contrast,
 	dayRainTone,
@@ -149,5 +150,36 @@ describe('the rain of a day', () => {
 		expect(dayRainTone('dark', 2.6)).toBe(stripTone('dark', 'rain', 2.6));
 		expect(dayRainTone('light', 9, 'column')).toBe(stripTone('light', 'rain', 9, 'column'));
 		expect(dayRainTone('dark', null)).toBe(stripTone('dark', 'rain', 0.1));
+	});
+});
+
+describe('the rain of an hour of the widget', () => {
+	it('is written in the colour of its class, readable on the « Lueur » columns of its theme', () => {
+		const hour = {
+			ts: 1797689849,
+			date: null,
+			kind: null,
+			sun: 0.4,
+			day: true,
+			high: 12,
+			low: null,
+			mm: 2.6,
+			name: null
+		};
+		for (const theme of ['dark', 'light'] as const) {
+			const svg = friseSvg(
+				boardPalette(theme),
+				'fr',
+				[hour, { ...hour, ts: hour.ts + 3600, mm: 0 }],
+				120,
+				80,
+				{
+					offsetS: 3600
+				}
+			);
+			const tone = stripTone(theme, 'rain', 2.6, 'column')!;
+			expect(svg).toContain(`fill="${tone}" text-anchor="middle">2,6</text>`);
+			expect(svg.match(/>2,6</g)).toHaveLength(1);
+		}
 	});
 });
