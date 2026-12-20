@@ -50,8 +50,8 @@ if [ "$managed" = 1 ]; then
 	# The journal is the host's: only the files of the user vigie, the logs of the containers, go after 14 days, every
 	# day (prune-journal.sh); the rest of the host keeps its history. Each file holds a day at most (MaxFileSec). Both
 	# settings are of the whole journal: journald keeps 100 files at most by default, all journals together, which with a
-	# file a day for each would delete the host's history after a month or so; at 1000 that count never comes first, and
-	# only the size limit the host already had still deletes (src/lib/server/pruneJournal.test.ts).
+	# file a day for each would delete the host's history after a month or so. 1000 raises that limit to about 9 to 11
+	# months; the size limit the host already had may or may not come first (src/lib/server/pruneJournal.test.ts).
 	mkdir -p /etc/systemd/journald.conf.d
 	printf '[Journal]\nMaxFileSec=1day\nSystemMaxFiles=1000\n' >/etc/systemd/journald.conf.d/60-vigie.conf
 	systemctl restart systemd-journald
