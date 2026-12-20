@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
+import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.roundToInt
 
 /**
@@ -166,24 +167,8 @@ data class WidgetColors(
   val hollow: Color,
   val useShadow: Boolean,
 ) {
-  /** High-contrast temperature color adapted to both dark and light translucent cards. */
-  fun temperature(c: Double?): Color {
-    if (c == null) return text
-    val stops = doubleArrayOf(-10.0, 0.0, 12.0, 24.0, 36.0)
-    val ramp =
-      if (isLight) {
-        listOf(Color(0xFF1D5FA8), Color(0xFF0E7490), Color(0xFF0E7A4E), Color(0xFFB4690E), Color(0xFFC23B22))
-      } else {
-        listOf(Color(0xFF7FB2FF), Color(0xFF5CD6FF), Color(0xFF7BE495), Color(0xFFFFC94A), Color(0xFFFF6B4A))
-      }
-    if (c <= stops[0]) return ramp[0]
-    for (i in 1 until stops.size) {
-      if (c <= stops[i]) {
-        return lerp(ramp[i - 1], ramp[i], ((c - stops[i - 1]) / (stops[i] - stops[i - 1])).toFloat())
-      }
-    }
-    return ramp.last()
-  }
+  /** The colour of a temperature on the scale of the app ([TempScale]), on dark or light translucent glass; [text] without one. */
+  fun temperature(c: Double?): Color = if (c == null) text else TempScale.colour(c, if (isLight) TempScale.Ramp.WidgetLight else TempScale.Ramp.CardDark)
 
   /** Color for a rain intensity in mm/h. */
   fun rainOf(mmH: Double): Color = if (mmH >= 3.0) rainHeavy else if (mmH >= 1.0) rain else rainLight
@@ -259,7 +244,7 @@ data class WidgetColors(
         rain = rain,
         rainLight = rainLight,
         rainHeavy = rainHeavy,
-        ramp = listOf(Color(0xFF1D5FA8), Color(0xFF0E7490), Color(0xFF0E7A4E), Color(0xFFB4690E), Color(0xFFC23B22)),
+        temps = TempScale.Ramp.WidgetLight,
         glowNight = Color(0xFF4F6CC0),
         glowCloud = Color(0xFF8396AA),
         glowSun = Color(0xFFE09F1F),
