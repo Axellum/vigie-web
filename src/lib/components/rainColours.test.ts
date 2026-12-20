@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { render } from 'svelte/server';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { number } from '../format';
 import { pointFromApi } from '../transform';
 import type { PointWeather as Point } from '../types';
@@ -163,6 +163,13 @@ describe('the weather of a place', () => {
 const hex = (c: string | null) => c?.toLowerCase() ?? null;
 describe('the colour rendered', () => {
 	afterEach(() => siteTheme.set(null));
+
+	it('is unknown on the server, as the site loads it', async () => {
+		vi.resetModules();
+		const fresh = await import('../siteTheme.svelte');
+		expect(fresh.siteTheme.tone).toBeNull();
+		expect(fresh.siteTheme.dark).toBeNull();
+	});
 
 	it('none on the server, which does not know the theme of the visitor (the page of a spot drawn there)', () => {
 		const out = render(PointWeather, {
