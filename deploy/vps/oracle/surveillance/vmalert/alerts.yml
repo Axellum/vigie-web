@@ -168,7 +168,7 @@ groups:
           summary: 'Core provider down: {{ $labels.provider }}'
           description: 'The breaker of {{ $labels.provider }} was not closed {{ $value | humanizePercentage }} of the last 90 min.'
 
-      # Remaining non-French providers (French providers are covered by Gatus "API · sources de France"):
+      # Remaining non-French providers (French providers have one rule per family, VigieFrenchSourcesDown below):
       # not closed more than half of the last 6 h, for 30 min. A source down for days alerts once, then
       # ntfy-relay repeats it every 6 h.
       - alert: VigieProviderDown
@@ -180,6 +180,56 @@ groups:
         annotations:
           summary: 'Provider down: {{ $labels.provider }}'
           description: 'The breaker of {{ $labels.provider }} was not closed {{ $value | humanizePercentage }} of the last 6 h.'
+
+      # French providers, one alert per family (owner's choice of 20/12/2026), on the same measure: the sources whose
+      # breaker was not closed half of the window. If the Meteo-France portal or its gateway falls, twenty breakers
+      # open together and send one message, not twenty. The value is the number of sources down; their names are in
+      # /v1/health (providers_summary.france_circuits_open). Meteo-France like the core providers (55 min after a
+      # clean outage), the other families like the remaining providers (3 h 30). Replayed on the week of 12-19/12/2026
+      # by tests/test_alert_rules.py. Gatus "API · sources de France" keeps its page but no longer alerts.
+      - alert: VigieFrenchSourcesDown
+        expr: count(avg_over_time((vigie_api_provider_circuit_state{provider=~"meteofrance.*"} > bool 0)[90m:30s]) >= 0.5) > 0
+        for: 10m
+        labels:
+          severity: warning
+          service: vigie-api
+          family: meteofrance
+        annotations:
+          summary: 'Meteo-France sources down: {{ $value }}'
+          description: '{{ $value }} Meteo-France source(s) had their breaker not closed half of the last 90 min; names in /v1/health.'
+
+      - alert: VigieFrenchSourcesDown
+        expr: count(avg_over_time((vigie_api_provider_circuit_state{provider=~"vigicrues_flow|vigieau|hubeau_hydrometry|hubeau_piezometry"} > bool 0)[6h:30s]) >= 0.5) > 0
+        for: 30m
+        labels:
+          severity: warning
+          service: vigie-api
+          family: water
+        annotations:
+          summary: 'French water sources down: {{ $value }}'
+          description: '{{ $value }} French water source(s) had their breaker not closed half of the last 6 h; names in /v1/health.'
+
+      - alert: VigieFrenchSourcesDown
+        expr: count(avg_over_time((vigie_api_provider_circuit_state{provider=~"candhis_tr|shom_refmar|madininair_sargassum"} > bool 0)[6h:30s]) >= 0.5) > 0
+        for: 30m
+        labels:
+          severity: warning
+          service: vigie-api
+          family: sea
+        annotations:
+          summary: 'French sea sources down: {{ $value }}'
+          description: '{{ $value }} French sea source(s) had their breaker not closed half of the last 6 h; names in /v1/health.'
+
+      - alert: VigieFrenchSourcesDown
+        expr: count(avg_over_time((vigie_api_provider_circuit_state{provider=~"georisques|asnr_nuclear_notices|atmo_pollen"} > bool 0)[6h:30s]) >= 0.5) > 0
+        for: 30m
+        labels:
+          severity: warning
+          service: vigie-api
+          family: other
+        annotations:
+          summary: 'Other French sources down: {{ $value }}'
+          description: '{{ $value }} other French source(s) had their breaker not closed half of the last 6 h; names in /v1/health.'
 
       # Providers whose global circuit_state stays CLOSED on failure (NO_BREAKER or per-key circuit).
       # _upstream() records 1 error per failed _collect(), while _spend() records 2-6 calls per attempt.

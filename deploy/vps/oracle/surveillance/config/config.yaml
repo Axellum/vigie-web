@@ -36,8 +36,8 @@ endpoints:
       - type: ntfy
         description: "L'API Vigie ne répond plus normalement"
 
-  # Sources de France en panne (01/12/2026, décision 1 d'etat_vigie.md) : un circuit ouvert sur une source française
-  # (Météo-France, PIAF, AROME-PI…) 3 lectures de suite, soit environ 15 min.
+  # French sources down: a breaker open on a French source (Météo-France, PIAF, AROME-PI…). Since 20/12/2026 this probe
+  # only shows it on its page: vmalert sends the alert, once per family (VigieFrenchSourcesDown), through ntfy-relay.
   - name: API · sources de France
     group: Vigie public
     url: 'https://vigie.auxfilsdesidees.fr/v1/health'
@@ -45,10 +45,6 @@ endpoints:
     conditions:
       - '[STATUS] == 200'
       - 'len([BODY].providers_summary.france_circuits_open) == 0'
-    alerts:
-      - type: ntfy
-        failure-threshold: 3
-        description: 'Une source française de Vigie est en panne (circuit ouvert) depuis environ 15 min'
 
   - name: Site
     group: Vigie public
