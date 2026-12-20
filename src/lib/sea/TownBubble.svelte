@@ -71,7 +71,7 @@
 			day: 'numeric',
 			timeZone: 'UTC'
 		}).format(new Date(`${date}T12:00:00Z`));
-	const deg = (c: number | null) => (c == null ? '–' : `${Math.round(c)}°`);
+	const deg = (c: number) => `${Math.round(c)}°`;
 	// The page of the place, with the town's name (the page reads it from the navigation, as after a search).
 	const hash = $derived(placeHash(town, 300));
 	function toPlace(event: MouseEvent) {
@@ -105,7 +105,13 @@
 								<span class="sky" title={d.code != null ? skyLabel(lang, d.code) : undefined}
 									>{#if d.code != null}{skyLabel(lang, d.code)}{/if}</span
 								>
-								<span class="temps"><strong>{deg(d.tmaxC)}</strong> <span>{deg(d.tminC)}</span></span>
+								<!-- An unknown temperature is left out, never a dash. -->
+								{#if d.tmaxC != null || d.tminC != null}<span class="temps"
+										>{#if d.tmaxC != null}<strong>{deg(d.tmaxC)}</strong
+											>{/if}{#if d.tmaxC != null && d.tminC != null}{' '}{/if}{#if d.tminC != null}<span
+												>{deg(d.tminC)}</span
+											>{/if}</span
+									>{/if}
 								{#if d.rainMm != null && d.rainMm >= 0.1}
 									<span class="rain">{number(lang, d.rainMm, d.rainMm < 10 ? 1 : 0)} mm</span>
 								{:else if d.rainMm != null}

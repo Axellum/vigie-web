@@ -183,6 +183,16 @@ describe('the rain of the hour without its rate', () => {
 	});
 });
 
+// The days of the bubble of a town on the sea map load in the browser only: their source writes no dash for a temperature.
+describe('the days of the bubble of a town', () => {
+	it('write no dash for an unknown temperature', () => {
+		const src = readFileSync(join(process.cwd(), 'src/lib/sea/TownBubble.svelte'), 'utf-8');
+		expect(src).not.toMatch(/['"`]–['"`]/);
+		expect(src.replace(/\s+/g, '')).toContain('{#ifd.tmaxC!=null}<strong>{deg(d.tmaxC)}</strong>{/if}');
+		expect(src.replace(/\s+/g, '')).toContain('{#ifd.tminC!=null}<span>{deg(d.tminC)}</span>{/if}');
+	});
+});
+
 describe('the wind of a place', () => {
 	it('keeps a gust known without its mean wind', () => {
 		const p = withSea();
