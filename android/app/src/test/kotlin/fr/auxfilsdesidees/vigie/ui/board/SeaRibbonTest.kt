@@ -153,15 +153,27 @@ class SeaRibbonTest {
 
   @Test
   fun `the words of the ribbon never touch each other`() {
-    for (width in listOf(296f, 328f, 380f, 560f)) {
-      val r = SeaBoard.ribbon(beach, now, offset, width)!!
+    // From the fixture's hour to late in the evening, when midnight comes close to the left edge (« Dim » and « Lun »).
+    for (later in 0..12) for (width in listOf(296f, 328f, 380f, 560f)) {
+      val at = now + later * 1200L
+      val r = SeaBoard.ribbon(beach, at, offset, width)!!
       val boxes = r.words.map { box(it) }
       for (i in boxes.indices) for (j in i + 1 until boxes.size) {
         val (a, b) = boxes[i] to boxes[j]
         val overlap = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
-        assertFalse("$width: « ${r.words[i].text} » and « ${r.words[j].text} »", overlap)
+        assertFalse("$width, ${later * 20} min later: « ${r.words[i].text} » and « ${r.words[j].text} »", overlap)
       }
     }
+  }
+
+  @Test
+  fun `late in the evening the name of the day under way gives way to the next one`() {
+    // 20/12 at 23 h 18 at the place: midnight is 42 minutes in, « Dim » would touch « Lun ».
+    val r = SeaBoard.ribbon(beach, now + 4 * 3600L, offset, 328f)!!
+    val days = r.words.map { it.text }.filter { it in listOf("Dim", "Lun", "Mar", "Mer") }
+    assertEquals(listOf("Lun", "Mar", "Mer"), days)
+    // Earlier, both are written.
+    assertEquals("Dim", SeaBoard.ribbon(beach, now, offset, 328f)!!.words.first { it.text in listOf("Dim", "Lun") }.text)
   }
 
   /** The box of a word, its letters about 0.6 of its size wide (the card's measure), from its cap height to its baseline. */
