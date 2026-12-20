@@ -234,9 +234,6 @@ object SeaScene {
   /** The steps of the height of the waves (the card's `SCALES.waves`), coloured as the wind's. */
   val WAVE_STEPS = doubleArrayOf(0.5, 1.25, 2.5, 4.0)
 
+  /** The head of the column of the names of the rows of the table. */
   fun tableHead(): String = Lang.pick("Heure", "Time")
-
-  fun tableTitle(): String = Lang.pick("Heure par heure", "Hour by hour")
-
-  fun tableRight(): String = Lang.pick("autour de l’heure choisie", "around the chosen hour")
 }
