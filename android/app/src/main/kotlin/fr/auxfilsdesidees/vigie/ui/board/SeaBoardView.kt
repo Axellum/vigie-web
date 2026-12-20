@@ -124,10 +124,10 @@ fun SeaBoardView(
             if (note != null) Text(note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
             if (status != null) Text(status, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
           } else {
+            // The tab of the beach, above its head as in the card: Plage, Surf or Vent, the same for every beach.
+            SeaTabsView(tab, pal) { tab = it }
             HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)
             if (note != null) Text(note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
-            // The tab of the beach (the card's): Plage, Surf or Vent, the same for every beach.
-            SeaTabsView(tab, pal) { tab = it }
             // The one cursor of the ribbon: the hour chosen (null: now), kept as its time so that it stays on its hour.
             var chosen by rememberSaveable(beach.spot.id) { mutableStateOf<Long?>(null) }
             val wide = w >= 600f
