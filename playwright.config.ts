@@ -61,16 +61,21 @@ export default defineConfig({
 		{
 			name: 'desktop',
 			use: { ...devices['Desktop Chrome'] },
-			testIgnore: /(accounts|tv-private|test-db)\.spec/
+			testIgnore: /(accounts|tv-private|test-db|shutdown)\.spec/
 		},
-		{ name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(accounts|tv-private|test-db)\.spec/ },
+		{
+			name: 'mobile',
+			use: { ...devices['Pixel 7'] },
+			testIgnore: /(accounts|tv-private|test-db|shutdown)\.spec/
+		},
 		// The test database runs one PostgreSQL session for all its connections, which it hands to one connection at a
 		// time (e2e/pglite-batches.mjs): the specs that write to it (the accounts, and the private link of a page, which
-		// seeds its own accounts) run in one browser; test-db.spec.ts checks that database server, on its own ports.
+		// seeds its own accounts) run in one browser; test-db.spec.ts checks that database server, on its own ports, and
+		// shutdown.spec.ts stops a site of its own, with its own database.
 		{
 			name: 'accounts',
 			use: { ...devices['Desktop Chrome'] },
-			testMatch: /(accounts|tv-private|test-db)\.spec/
+			testMatch: /(accounts|tv-private|test-db|shutdown)\.spec/
 		}
 	],
 	webServer: [

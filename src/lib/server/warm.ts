@@ -101,11 +101,14 @@ export async function warmPass(deps: PassDeps): Promise<PassResult> {
 	return result;
 }
 
-/** Start the loop when it is switched on: a pass every minute, one at a time. Returns false when it is off. */
-export function startWarming(sql: () => Promise<Query>): boolean {
-	if (!warmEnabled()) return false;
+/**
+ * Start the loop when it is switched on: a pass every minute, one at a time. Returns its timers, for the site to clear
+ * them when it stops; none when it is off.
+ */
+export function startWarming(sql: () => Promise<Query>): NodeJS.Timeout[] {
+	if (!warmEnabled()) return [];
 	const max = maxCells();
-	if (max === 0) return false;
+	if (max === 0) return [];
 	let running = false;
 	const tick = async () => {
 		if (running) return;
@@ -127,7 +130,5 @@ export function startWarming(sql: () => Promise<Query>): boolean {
 			running = false;
 		}
 	};
-	setInterval(tick, TICK_MS).unref();
-	setTimeout(tick, 20_000).unref();
-	return true;
+	return [setInterval(tick, TICK_MS).unref(), setTimeout(tick, 20_000).unref()];
 }

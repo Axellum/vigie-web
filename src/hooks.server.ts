@@ -12,7 +12,7 @@ import {
 	VIGIE_SPOT_ALERTS_INTERVAL_S
 } from '$app/env/private';
 import { cleanUp } from '#lib/server/accounts.js';
-import { accountsEnabled, db } from '#lib/server/db.js';
+import { accountsEnabled, closeDb, db } from '#lib/server/db.js';
 import { dispatchDeliveries, matchAndNotify } from '#lib/server/notify.js';
 import { pushEnabled } from '#lib/server/push.js';
 import { settleSubscriptions } from '#lib/server/subscriptions.js';
@@ -48,6 +48,15 @@ function matchInterval(): number {
 export const init: ServerInit = async () => {
 	registerRuntimeDeps({ accountsEnabled, db, mailsPerDay });
 	if (!accountsEnabled()) return;
+
+	// When the site is told to stop (SIGTERM, at each restart of its container), adapter-node closes the HTTP server, then
+	// waits for nothing else to keep the process busy: the loops below stop, and the pool's connections close (the queries
+	// under way get 5 s). Without it, the open connections kept the process alive until Podman killed it, 10 s later.
+	const timers: NodeJS.Timeout[] = [];
+	process.once('sveltekit:shutdown', () => {
+		for (const timer of timers) clearTimeout(timer);
+		closeDb(5).catch((e) => console.error(`accounts: the database did not close (${(e as Error).message})`));
+	});
 	const run = () =>
 		db()
 			.then(async (sql) => {
@@ -58,7 +67,7 @@ export const init: ServerInit = async () => {
 			})
 			.catch((e) => console.error(`accounts: database not ready (${(e as Error).message})`));
 	await run();
-	setInterval(run, CLEAN_UP_MS).unref();
+	timers.push(setInterval(run, CLEAN_UP_MS).unref());
 
 	// The zones of the accounts against the alerts in force: one run at a time.
 	const every = matchInterval();
@@ -104,15 +113,17 @@ export const init: ServerInit = async () => {
 			matching = false;
 		}
 	};
-	setInterval(match, every).unref();
-	setTimeout(match, 5_000).unref();
+	timers.push(setInterval(match, every).unref());
+	timers.push(setTimeout(match, 5_000).unref());
 	if (pushEnabled()) {
-		setInterval(
-			() => {
-				void dispatch(true);
-			},
-			Math.min(15_000, every)
-		).unref();
+		timers.push(
+			setInterval(
+				() => {
+					void dispatch(true);
+				},
+				Math.min(15_000, every)
+			).unref()
+		);
 	}
 
 	// The alerts on criteria: the rain soon at the places of the rules (VIGIE_RAIN_INTERVAL_S, 300 s by default, 0 turns them
@@ -143,8 +154,8 @@ export const init: ServerInit = async () => {
 				raining = false;
 			}
 		};
-		setInterval(rain, rainEvery).unref();
-		setTimeout(rain, 7_000).unref();
+		timers.push(setInterval(rain, rainEvery).unref());
+		timers.push(setTimeout(rain, 7_000).unref());
 	}
 
 	// The alerts on spots and ski areas: the good slot of an activity (rounds at 19:00 and 07:00, Paris) and the fresh snow
@@ -175,8 +186,8 @@ export const init: ServerInit = async () => {
 				running = false;
 			}
 		};
-		setInterval(spots, spotsEvery).unref();
-		setTimeout(spots, 9_000).unref();
+		timers.push(setInterval(spots, spotsEvery).unref());
+		timers.push(setTimeout(spots, 9_000).unref());
 	}
 
 	// The alerts on the gusts and the hail of the next hours at the places of the rules (AROME-PI; VIGIE_GUST_ALERTS_INTERVAL_S,
@@ -207,8 +218,8 @@ export const init: ServerInit = async () => {
 				running = false;
 			}
 		};
-		setInterval(gusts, gustsEvery).unref();
-		setTimeout(gusts, 11_000).unref();
+		timers.push(setInterval(gusts, gustsEvery).unref());
+		timers.push(setTimeout(gusts, 11_000).unref());
 	}
 
 	// The alerts on the aurora visible at the places of the rules (Vigie's estimate of the coming night; VIGIE_AURORA_ALERTS_INTERVAL_S,
@@ -239,8 +250,8 @@ export const init: ServerInit = async () => {
 				running = false;
 			}
 		};
-		setInterval(aurora, auroraEvery).unref();
-		setTimeout(aurora, 13_000).unref();
+		timers.push(setInterval(aurora, auroraEvery).unref());
+		timers.push(setTimeout(aurora, 13_000).unref());
 	}
 
 	// Pre-departure alerts for saved regular routes (VIGIE_ROUTE_ALERTS_INTERVAL_S, 300 s by default, 0 turns them off).
@@ -271,12 +282,12 @@ export const init: ServerInit = async () => {
 				running = false;
 			}
 		};
-		setInterval(routes, routeEvery).unref();
-		setTimeout(routes, 15_000).unref();
+		timers.push(setInterval(routes, routeEvery).unref());
+		timers.push(setTimeout(routes, 15_000).unref());
 	}
 
 	// The weather of the places the server knows, kept warm (off unless VIGIE_WARM_PLACES=1; one pass at a time).
-	startWarming(db);
+	timers.push(...startWarming(db));
 };
 
 function chooseLang(event: Parameters<Handle>[0]['event']): Lang {
