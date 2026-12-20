@@ -975,8 +975,9 @@ test('zones: a place from near me, a country, a drawn zone; checked, exported, d
 	await page.getByLabel('Niveau le plus bas').selectOption('ORANGE');
 	await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 	await expect(page).toHaveURL(/\/account#zones$/);
+	// The account keeps the centre to 0.01° (about 1 km, migration 022), not the point chosen.
 	await expect(page.locator('.zones li').filter({ hasText: 'Corte' })).toContainText(
-		'25 km autour de 42.306, 9.150'
+		'25 km autour de 42.310, 9.150'
 	);
 	await expect(page.locator('.zones li').filter({ hasText: 'Corte' })).toContainText('Orange et plus');
 
