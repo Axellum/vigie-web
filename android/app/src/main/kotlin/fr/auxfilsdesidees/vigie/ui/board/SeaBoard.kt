@@ -586,14 +586,19 @@ internal object SeaBoard {
     }
     val boxes = mutableListOf<RibbonBox>()
     val midnights = mutableListOf<Float>()
-    // the days: a line at each midnight of the place, and its name (today in the green of the hour)
+    // the days: a line at each midnight of the place, and its name (today in the green of the hour); late in the evening the
+    // name of the day under way, at the left edge, is left out when it would touch the next one (the card writes both)
     val today = HomeBoard.localDay(now, offsetS)
+    var first: RibbonWord? = null
     hours.forEachIndexed { i, t ->
       if (i == 0 || Math.floorMod(t + offsetS, 86_400L) < 3600) {
         val dx = if (i == 0) 0f else x(t)
         if (i > 0) midnights += dx
         val day = HomeBoard.localDay(t, offsetS)
-        words += RibbonWord(HomeBoard.dayName(day), dx + 3, dayH - 4, "start", fs, if (day == today) "accent" else "t2", emptyList(), false)
+        val name = RibbonWord(HomeBoard.dayName(day), dx + 3, dayH - 4, "start", fs, if (day == today) "accent" else "t2", emptyList(), false)
+        first?.let { f -> if (f.x + f.text.length * fs * 0.6f + 4 > name.x) words -= f }
+        first = if (i == 0) name else null
+        words += name
       }
     }
     // the nights
