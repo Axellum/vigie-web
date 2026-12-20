@@ -1,0 +1,1313 @@
+{
+ "generated_utc": 1797790691,
+ "spot": {
+  "id": "biarritz-plage-des-corsaires",
+  "name": "Plage des Corsaires",
+  "place": "Biarritz",
+  "lat": 43.5074,
+  "lon": -1.5375,
+  "facing_deg": 296,
+  "bottom": "sand",
+  "beach_surface": "sand",
+  "lifeguarded": true
+ },
+ "sun": [
+  {
+   "sunrise_utc": 1797838551,
+   "sunset_utc": 1797870761
+  },
+  {
+   "sunrise_utc": 1797924982,
+   "sunset_utc": 1797957191
+  },
+  {
+   "sunrise_utc": 1798011410,
+   "sunset_utc": 1798043623
+  }
+ ],
+ "stale": false,
+ "attribution": "Weather data by Open-Meteo.com (https://open-meteo.com/) | Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00017 | Surf spots: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); chosen and their facing worked out by Vigie | Beaches of Nouvelle-Aquitaine: GIP Littoral, \"Plages de Nouvelle-Aquitaine\" (PIGMA / data.gouv.fr, read on 2026-11-15), Licence Ouverte 2.0 | Shom, 2025. Natures de fond au 1/50 000, https://dx.doi.org/10.17183/HOM_GEOL_NATURES_FOND_50 (not for navigation) | Tides computed by Vigie from the EOT20 ocean tide model (Hart-Davis et al. 2021, DGFI-TUM, SEANOE, https://doi.org/10.17882/79489), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); constants kept near the coasts and rounded by Vigie. Not for navigation",
+ "activities": [
+  {
+   "id": "surf",
+   "available": true,
+   "verdict": "possible",
+   "reason": "wind.onshore",
+   "best_slot": {
+    "start_utc": 1797854400,
+    "end_utc": 1797872400
+   },
+   "hours": [
+    {
+     "time_utc": 1797789600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797793200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797796800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797800400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797804000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797807600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797811200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797814800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797818400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797822000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797825600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797829200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797832800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797836400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797840000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797843600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797847200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797850800,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "swell_height.too_big"
+    },
+    {
+     "time_utc": 1797854400,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797858000,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797861600,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797865200,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797868800,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "wind.strong"
+    },
+    {
+     "time_utc": 1797872400,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.strong"
+    },
+    {
+     "time_utc": 1797876000,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.strong"
+    },
+    {
+     "time_utc": 1797879600,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.strong"
+    },
+    {
+     "time_utc": 1797883200,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.strong"
+    },
+    {
+     "time_utc": 1797886800,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.strong"
+    },
+    {
+     "time_utc": 1797890400,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.strong"
+    },
+    {
+     "time_utc": 1797894000,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797897600,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797901200,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797904800,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797908400,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797912000,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797915600,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797919200,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797922800,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797926400,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797930000,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797933600,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "wind.strong"
+    },
+    {
+     "time_utc": 1797937200,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "swell_height.big"
+    },
+    {
+     "time_utc": 1797940800,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797944400,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    },
+    {
+     "time_utc": 1797948000,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "swell_height.big"
+    },
+    {
+     "time_utc": 1797951600,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "wind.strong"
+    },
+    {
+     "time_utc": 1797955200,
+     "daylight": true,
+     "verdict": "possible",
+     "reason": "wind.strong"
+    },
+    {
+     "time_utc": 1797958800,
+     "daylight": false,
+     "verdict": "possible",
+     "reason": "wind.onshore"
+    }
+   ]
+  },
+  {
+   "id": "kite",
+   "available": true,
+   "verdict": "poor",
+   "reason": "wind.too_light",
+   "best_slot": null,
+   "hours": [
+    {
+     "time_utc": 1797789600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797793200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797796800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797800400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797804000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797807600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797811200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797814800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797818400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797822000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797825600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797829200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797832800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797836400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "wind.too_light"
+    },
+    {
+     "time_utc": 1797840000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "wind.too_light"
+    },
+    {
+     "time_utc": 1797843600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "wind.too_light"
+    },
+    {
+     "time_utc": 1797847200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "wind.too_light"
+    },
+    {
+     "time_utc": 1797850800,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797854400,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797858000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797861600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797865200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797868800,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797872400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797876000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797879600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797883200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797886800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797890400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797894000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797897600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797901200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797904800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797908400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797912000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797915600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797919200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797922800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797926400,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797930000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797933600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797937200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797940800,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797944400,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797948000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797951600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797955200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "gust_gap.very_gusty"
+    },
+    {
+     "time_utc": 1797958800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "wind.too_light"
+    }
+   ]
+  },
+  {
+   "id": "boat",
+   "available": true,
+   "verdict": "poor",
+   "reason": "sea_height.high",
+   "best_slot": null,
+   "hours": [
+    {
+     "time_utc": 1797789600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_force.gale_or_more"
+    },
+    {
+     "time_utc": 1797793200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_force.gale_or_more"
+    },
+    {
+     "time_utc": 1797796800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_force.gale_or_more"
+    },
+    {
+     "time_utc": 1797800400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_force.gale_or_more"
+    },
+    {
+     "time_utc": 1797804000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_force.gale_or_more"
+    },
+    {
+     "time_utc": 1797807600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797811200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797814800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797818400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797822000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797825600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797829200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797832800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797836400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797840000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797843600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797847200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797850800,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797854400,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797858000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797861600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797865200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797868800,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797872400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797876000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797879600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797883200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797886800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797890400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_force.gale_or_more"
+    },
+    {
+     "time_utc": 1797894000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_force.gale_or_more"
+    },
+    {
+     "time_utc": 1797897600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "gust_force.gale_or_more"
+    },
+    {
+     "time_utc": 1797901200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797904800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797908400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797912000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797915600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797919200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797922800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797926400,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797930000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797933600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797937200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797940800,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797944400,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797948000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797951600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797955200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797958800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    }
+   ]
+  },
+  {
+   "id": "shore_fishing",
+   "available": true,
+   "verdict": "poor",
+   "reason": "low_water.outside_window",
+   "best_slot": null,
+   "hours": [
+    {
+     "time_utc": 1797789600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797793200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797796800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797800400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797804000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797807600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797811200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797814800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797818400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797822000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797825600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797829200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797832800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797836400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797840000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797843600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797847200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797850800,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797854400,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797858000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797861600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797865200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797868800,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797872400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797876000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797879600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797883200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797886800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797890400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797894000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797897600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797901200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797904800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797908400,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797912000,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797915600,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797919200,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797922800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "sea_height.high"
+    },
+    {
+     "time_utc": 1797926400,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797930000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797933600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797937200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797940800,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797944400,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797948000,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797951600,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797955200,
+     "daylight": true,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    },
+    {
+     "time_utc": 1797958800,
+     "daylight": false,
+     "verdict": "poor",
+     "reason": "low_water.outside_window"
+    }
+   ]
+  }
+ ],
+ "tide": {
+  "extremes": [
+   {
+    "time_utc": 1797789960,
+    "kind": "low",
+    "height_m": -1.19,
+    "range_m": 2.29
+   },
+   {
+    "time_utc": 1797813000,
+    "kind": "high",
+    "height_m": 1.18,
+    "range_m": 2.37
+   },
+   {
+    "time_utc": 1797834960,
+    "kind": "low",
+    "height_m": -1.23,
+    "range_m": 2.41
+   },
+   {
+    "time_utc": 1797857760,
+    "kind": "high",
+    "height_m": 1.29,
+    "range_m": 2.52
+   },
+   {
+    "time_utc": 1797879840,
+    "kind": "low",
+    "height_m": -1.36,
+    "range_m": 2.65
+   },
+   {
+    "time_utc": 1797902700,
+    "kind": "high",
+    "height_m": 1.42,
+    "range_m": 2.78
+   },
+   {
+    "time_utc": 1797924780,
+    "kind": "low",
+    "height_m": -1.49,
+    "range_m": 2.9
+   },
+   {
+    "time_utc": 1797947640,
+    "kind": "high",
+    "height_m": 1.5,
+    "range_m": 2.98
+   },
+   {
+    "time_utc": 1797969480,
+    "kind": "low",
+    "height_m": -1.54,
+    "range_m": 3.04
+   },
+   {
+    "time_utc": 1797992220,
+    "kind": "high",
+    "height_m": 1.66,
+    "range_m": 3.2
+   }
+  ],
+  "coefficients_estimated": [
+   {
+    "brest_high_water_utc": 1797769080,
+    "value": 54
+   },
+   {
+    "brest_high_water_utc": 1797814260,
+    "value": 58
+   },
+   {
+    "brest_high_water_utc": 1797859200,
+    "value": 63
+   },
+   {
+    "brest_high_water_utc": 1797904140,
+    "value": 68
+   },
+   {
+    "brest_high_water_utc": 1797949020,
+    "value": 73
+   },
+   {
+    "brest_high_water_utc": 1797993780,
+    "value": 79
+   }
+  ]
+ }
+}

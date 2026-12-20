@@ -145,27 +145,6 @@ class SeaBoardTest {
   }
 
   @Test
-  fun `the tide of 24 hours marks its high and low waters`() {
-    val c = assertNotNullAndGet(SeaBoard.tide(beach, now, offset, 355f, 84f))
-    assertTrue(c.points.size >= 24)
-    assertTrue(c.marks.any { it.low && it.text == "BM 13${nb}h${nb}03" })
-    assertTrue(c.marks.any { !it.low })
-    assertTrue(c.nowX > 4f && c.nowX < 30f)
-    assertNull(SeaBoard.tide(beach.copy(hours = beach.hours.take(4)), now, offset, 355f, 84f))
-  }
-
-  @Test
-  fun `the next hours by 3 hours, tinted by their strength`() {
-    val t = assertNotNullAndGet(SeaBoard.table(beach, now, offset))
-    assertEquals(listOf("10${nb}h", "13${nb}h", "16${nb}h", "19${nb}h", "22${nb}h", "1${nb}h", "4${nb}h", "7${nb}h"), t.hours)
-    assertEquals("2,5", t.waves[0].text)
-    assertEquals("yellow", t.waves[0].tone)
-    assertEquals("14", t.periods[0].text)
-    assertEquals("11", t.winds[0].text)
-    assertEquals(97.0, t.winds[0].deg!!, 0.0)
-  }
-
-  @Test
   fun `the credits name who the values are from`() {
     val c = SeaBoard.credits(beach)!!
     assertTrue(c.startsWith("Données${nb}: "))
@@ -234,7 +213,7 @@ class SeaBoardTest {
     val p = SeaBoard.parts(calm, minouNow, offset, 355f, 102f)!!.parts[1]
     assertTrue(p.none)
     assertEquals("presque rien", p.kind)
-    assertEquals("–", p.value)
+    assertEquals("", p.value) // « presque rien » says it, no dash in place of a figure
     assertEquals("", p.right)
     assertNull(p.x)
     // The recordings of before (the Corsaires) have neither the secondary swell nor the wind sea: the tiles stay tiles.
