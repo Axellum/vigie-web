@@ -13,6 +13,8 @@ import {
 	readableOn,
 	scaleColour,
 	SCALES,
+	SKY,
+	SKY_GLASS,
 	TEMP_SCALE,
 	TONE_GROUNDS,
 	stripTone,
@@ -168,6 +170,31 @@ describe('the steps of the figures of the strips, the card’s', () => {
 			expect(TONE_GROUNDS.column[theme]).toContain(boardPalette(theme).card.toLowerCase());
 		}
 		expect(TONE_GROUNDS.column.dark).toContain(boardPalette('sky').card.toLowerCase());
+	});
+
+	it('are read on the widget’s own grounds, as its page paints them (src/routes/widget/+page.svelte)', () => {
+		const page = readFileSync(
+			join(import.meta.dirname, '..', '..', 'routes', 'widget', '+page.svelte'),
+			'utf-8'
+		);
+		const block = (cls: string) => page.match(new RegExp(`\\n\\t\\.${cls} \\{([^}]*)\\}`))![1];
+		const [, top, bottom] = block('sky').match(
+			/background: linear-gradient\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)/
+		)!;
+		const [r, g, b, a] = block('sky')
+			.match(/--card: rgba\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)\)/)!
+			.slice(1)
+			.map(Number);
+		// The sky's gradient under the glass of its cards, which its frise is drawn on (`SKY_GLASS`).
+		expect(SKY).toEqual({ top, bottom });
+		expect(toneMix(SKY_GLASS.colour, '#000000', 0)).toBe(
+			toneMix(`#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`, '#000000', 0)
+		);
+		expect(SKY_GLASS.share).toBe(a);
+		for (const t of [0, 0.5, 1])
+			expect(TONE_GROUNDS.column.dark).toContain(toneMix(toneMix(top, bottom, t), SKY_GLASS.colour, a));
+		expect(TONE_GROUNDS.column.dark).toContain(block('dark').match(/background: (#[0-9a-f]{6})/)![1]);
+		expect(TONE_GROUNDS.column.light).toContain(block('light').match(/background: (#[0-9a-f]{6})/)![1]);
 	});
 });
 

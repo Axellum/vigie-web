@@ -121,12 +121,26 @@ export function readableOn(hex: string, grounds: string[], need = 4.5): string {
 }
 
 /**
+ * The widget's own grounds, under its columns (src/routes/widget/+page.svelte): the plain dark one, the light one, and the sky's
+ * gradient from top to bottom under the glass the frise is drawn on in that theme (`--card` of `.sky`, `SKY_GLASS`).
+ */
+export const SKY = { top: '#1f4477', bottom: '#305783' } as const;
+export const SKY_GLASS = { colour: '#0a1220', share: 0.44 } as const;
+const WIDGET: Record<ToneTheme, string[]> = {
+	dark: [
+		'#0c1117',
+		...[0, 0.5, 1].map((t) => mix(mix(SKY.top, SKY.bottom, t), SKY_GLASS.colour, SKY_GLASS.share))
+	],
+	light: ['#eef1f4']
+};
+
+/**
  * The grounds a figure is read on in each theme, as the card has its tables and its strips (`TONE_GROUNDS`, `stripGrounds`):
  * - `page`, the strips of the pages: the site's surface, the tint of today, the page, the panels over the map (`--surface`,
  *   `--accent-soft`, `--bg`, `--island-bg` of src/app.css);
  * - `column`, the « Lueur » columns of the tip of a town and of the widget: their card (`--surface`, the card of `boardPalette`
- *   and the sky's) and, on each, a sunny column (the gold of the sun at 25 %, 35 % in the light theme, as the card counts it) and
- *   a night's;
+ *   and the sky's), the widget's own grounds (`WIDGET`, the sky's under its glass) and, on each, a sunny column (the gold of the
+ *   sun at 25 %, 35 % in the light theme, as the card counts it) and a night's;
  * - `tv`, the screens of a television (src/lib/tv/tv.css): its background, its cards and its soft tint, by day (light) and by
  *   night (dark).
  */
@@ -145,7 +159,11 @@ const GLOW: Record<ToneTheme, { sun: string; sunShare: number; night: string; ni
 };
 const columnsOf = (theme: ToneTheme): string[] => {
 	const g = GLOW[theme];
-	return CARDS[theme].flatMap((b) => [b, mix(b, g.sun, g.sunShare), mix(b, g.night, g.nightShare)]);
+	return [...CARDS[theme], ...WIDGET[theme]].flatMap((b) => [
+		b,
+		mix(b, g.sun, g.sunShare),
+		mix(b, g.night, g.nightShare)
+	]);
 };
 /**
  * The night bands the loupe of a place draws behind its curves (src/lib/components/TimeLoupe.svelte), over the grounds of the

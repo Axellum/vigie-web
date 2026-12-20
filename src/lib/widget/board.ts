@@ -189,6 +189,20 @@ export function glow(
 	];
 }
 
+/**
+ * The tile under the hour or the day of a column of the frise, as the card's headers (the owner's choice C on 2026-12-20, for the
+ * card and then the widget): from the plain glass to a dark gold by the sun of its column in the dark themes, from grey to gold in
+ * the light one; a night's column has the plain glass (or grey).
+ */
+export const HEAD_TILE: Record<'dark' | 'light', { glass: string; sun: string }> = {
+	dark: { glass: '#22304A', sun: '#8A680F' },
+	light: { glass: '#E2E8EF', sun: '#F2C75A' }
+};
+export function headTile(P: BoardPalette, sun: number | null, day: boolean): string {
+	const t = HEAD_TILE[toneTheme(P.text)];
+	return day ? mix(t.glass, t.sun, clamp(num(sun) ? sun : 0.3, 0, 1)) : t.glass.toLowerCase();
+}
+
 // --- the sky ------------------------------------------------------------------------------------------------------------------------
 
 /** The icon of a WMO weather code, as the Meridien screen and the card choose it. */

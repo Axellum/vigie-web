@@ -1,0 +1,1 @@
+- The columns of the widget's frise write their hour or day on a tile of its own, as the card's headers: from a dark glass to a dark gold by the sun of the column (grey to gold in the light theme). In the sky's theme the frise sits on the glass of the widget's cards, and the figures of the columns are now made readable on the grounds the widget really paints.

@@ -29,6 +29,7 @@
 		wmoKind
 	} from '../board';
 	import { friseSvg, hourLabel, iconSvg } from '../boardArt';
+	import { SKY_GLASS } from '../stripTones';
 	import { rainView, vigilanceView } from '../model';
 	import type { WidgetForecast, WidgetSize, WidgetTheme } from '../params';
 	import type { PlaceWidget } from '../placeWidget.svelte';
@@ -153,7 +154,11 @@
 		dw = $state(0),
 		dh = $state(0),
 		bh = $state(0);
-	const look = $derived(big ? { offsetS: offset, icon: 28, temp: 17, label: 12 } : { offsetS: offset });
+	// In the sky's theme the columns sit on the glass of the widget's cards, as the card's on its own: their figures read on it.
+	const glass = $derived(theme === 'sky' ? alpha(SKY_GLASS.colour, SKY_GLASS.share) : undefined);
+	const look = $derived(
+		big ? { offsetS: offset, icon: 28, temp: 17, label: 12, glass } : { offsetS: offset, glass }
+	);
 	const art = $derived(friseSvg(P, lang, columns, cw, ch, look));
 	const daysArt = $derived(friseSvg(P, lang, days, dw, dh, look));
 </script>
