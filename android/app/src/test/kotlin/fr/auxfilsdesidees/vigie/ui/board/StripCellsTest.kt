@@ -14,7 +14,9 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -344,6 +346,34 @@ class StripCellsTest {
       }
     }
     assertTrue("the gold of sunny tiles kept under the cap", capped > 0)
+  }
+
+  /**
+   * A plan works out its headers, the paints of its tiles and what its columns write once for a palette ([ByPalette]), again for
+   * another: a strip is drawn again at each frame, and the paints of the days were worked out three times a frame.
+   */
+  @Test
+  fun `a plan works out what it draws once for a palette`() {
+    val strip = hours()
+    val ds = days()
+    val ah = AiryHourPlan(p, now, strip, w / strip.shown)
+    val ad = AiryDayPlan(p, now, ds, 90f)
+    val ch = ClassicHourPlan(p, now, strip, w / strip.shown)
+    val cd = ClassicDayPlan(ds, 90f)
+    for (pal in listOf(dark, BoardPalette.Light, dark)) {
+      assertSame(ah.heads(pal), ah.heads(pal))
+      assertSame(ah.cells(pal), ah.cells(pal))
+      assertSame(ad.heads(pal), ad.heads(pal))
+      assertSame(ad.paints(pal), ad.paints(pal))
+      assertSame(ad.cells(pal), ad.cells(pal))
+      assertSame(ch.heads(pal), ch.heads(pal))
+      assertSame(ch.cells(pal), ch.cells(pal))
+      assertSame(cd.heads(pal), cd.heads(pal))
+      assertSame(cd.cells(pal), cd.cells(pal))
+    }
+    val light = ad.cells(BoardPalette.Light)
+    assertNotSame(light, ad.cells(dark))
+    assertEquals(light.map { it.wind?.colour }, ad.cells(BoardPalette.Light).map { it.wind?.colour })
   }
 
   private fun hue(c: androidx.compose.ui.graphics.Color): Double {

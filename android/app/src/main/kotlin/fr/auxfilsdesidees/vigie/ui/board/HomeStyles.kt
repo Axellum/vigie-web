@@ -163,6 +163,27 @@ private fun DrawScope.stripVeil(slices: List<RainSpan>, xOf: (Long) -> Float, n:
 
 // ------------------------------------------------------------------------------------------------------ clouds, hours
 
+/**
+ * A value of a plan for a palette, worked out once for the last palette asked: a strip is drawn again at each frame of a scroll
+ * or of the drops, and its headers, its paints and what its columns write are the same as long as the theme stays ([BoardPalette]
+ * is then the same object, [BoardPalette.current]). Before, the paints of the days were worked out three times a frame and every
+ * header made to read again.
+ */
+internal class ByPalette<T>(private val make: (BoardPalette) -> T) {
+  private var pal: BoardPalette? = null
+  private var value: T? = null
+
+  @Synchronized
+  operator fun invoke(p: BoardPalette): T {
+    if (p !== pal) {
+      value = make(p)
+      pal = p
+    }
+    @Suppress("UNCHECKED_CAST")
+    return value as T
+  }
+}
+
 /** What the hours in « Nuages » draw, worked out once: the slots, the sky, the light and its peaks, the rain, the heights. */
 internal class AiryHourPlan(p: PointNow, val now: Long, val strip: HomeBoard.HourStrip, val cw: Float) {
   val offsetS = p.utcOffsetS
@@ -211,13 +232,17 @@ internal class AiryHourPlan(p: PointNow, val now: Long, val strip: HomeBoard.Hou
   val suns: List<Double?> = hourSuns(p, sky, slots)
 
   /** The headers: the time of now, the name of a new day, else the hour ([hourHeads]). */
-  fun heads(pal: BoardPalette): List<StripHead> = hourHeads(pal, slots, now, offsetS, suns)
+  fun heads(pal: BoardPalette): List<StripHead> = headsBy(pal)
+
+  private val headsBy = ByPalette { pal -> hourHeads(pal, slots, now, offsetS, suns) }
 
   /**
    * What each hour writes under its veil, each figure in the colour of its step (the card's of vigie-api #403 and #404): its amount
    * of rain or else its chance ([hourSaid]), its wind (left out when unknown) and its gust 5 km/h or more above it ([gusty]).
    */
-  fun cells(pal: BoardPalette): List<StripCell> =
+  fun cells(pal: BoardPalette): List<StripCell> = cellsBy(pal)
+
+  private val cellsBy = ByPalette { pal ->
     slots.map { x ->
       StripCell(
         rain = hourSaid(pal, slices, x.ts, x.ts + span, x.chance),
@@ -225,6 +250,7 @@ internal class AiryHourPlan(p: PointNow, val now: Long, val strip: HomeBoard.Hou
         gust = x.gust?.takeIf { gusty(x.wind, it) }?.let { Ink("${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(it)}", pal.stripTone(Step.Gust, it) ?: pal.t3) },
       )
     }
+  }
 
   /**
    * The curve of the temperatures and its figures, a figure [width] wide (15 px, bold): at least 4 °C from top to bottom, so that
@@ -344,10 +370,14 @@ internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayC
   val sunMid = 3 + 34 + 1 + 7f
 
   /** The headers: « Auj. », else the day and its date, the bolt of its storm after it ([dayHeads]). */
-  fun heads(pal: BoardPalette): List<StripHead> = dayHeads(pal, days, tight, dayBolts)
+  fun heads(pal: BoardPalette): List<StripHead> = headsBy(pal)
+
+  private val headsBy = ByPalette { pal -> dayHeads(pal, days, tight, dayBolts) }
 
   /** The paint of each day's tile ([dayTile]), the line of sunshine read 2 px above and under its 14 px. */
-  fun paints(pal: BoardPalette): List<BoardPalette.GlowPaint> = days.map { d -> dayTile(pal, d.sun, body, if (sh > 0) sunMid - 9 else null, sunMid + 9) }
+  fun paints(pal: BoardPalette): List<BoardPalette.GlowPaint> = paintsBy(pal)
+
+  private val paintsBy = ByPalette { pal -> days.map { d -> dayTile(pal, d.sun, body, if (sh > 0) sunMid - 9 else null, sunMid + 9) } }
 
   /**
    * The colour of the line of sunshine of day [i]: the colour of its step (the text's under the first, the faintest for none),
@@ -365,9 +395,11 @@ internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayC
    * #403): its hours of sunshine ([sunInk]), its rain in the class of its wettest hour (« sec » under 0.5 mm), its strongest wind
    * (left out when unknown) and its gusts.
    */
-  fun cells(pal: BoardPalette): List<StripCell> {
+  fun cells(pal: BoardPalette): List<StripCell> = cellsBy(pal)
+
+  private val cellsBy = ByPalette { pal ->
     val paints = paints(pal)
-    return days.mapIndexed { i, d ->
+    days.mapIndexed { i, d ->
       StripCell(
         sun = d.sunshineH?.let { Ink(HomeBoard.sunHoursText(it, tight), sunInk(pal, i, paints)) },
         rain = d.rainMm?.let { mm -> if (mm >= 0.5) Ink(HomeBoard.dayRainText(mm)!!, dayRainTone(pal, rainPeaks[i])) else Ink(HomeBoard.dryWord(), pal.t3) },
@@ -491,14 +523,18 @@ internal class ClassicHourPlan(p: PointNow, val now: Long, val strip: HomeBoard.
   val suns: List<Double?> = hourSuns(p, HomeBoard.skyHours(p, now), slots)
 
   /** The headers: the time of now, the name of a new day, else the hour ([hourHeads]). */
-  fun heads(pal: BoardPalette): List<StripHead> = hourHeads(pal, slots, now, offsetS, suns)
+  fun heads(pal: BoardPalette): List<StripHead> = headsBy(pal)
+
+  private val headsBy = ByPalette { pal -> hourHeads(pal, slots, now, offsetS, suns) }
 
   /**
    * What each hour writes under its temperature, each figure in the colour of its step (the card's of vigie-api #403 and #404):
    * its rain from 0.1 mm in the classes of the radar, else its chance from 10 % (coloured from 30 %), its wind (left out when
    * unknown, never a dash), its gust 5 km/h or more above it ([gusty]).
    */
-  fun cells(pal: BoardPalette): List<StripCell> =
+  fun cells(pal: BoardPalette): List<StripCell> = cellsBy(pal)
+
+  private val cellsBy = ByPalette { pal ->
     slots.map { x ->
       val mm = x.mm
       val wet = mm != null && mm >= 0.1
@@ -509,6 +545,7 @@ internal class ClassicHourPlan(p: PointNow, val now: Long, val strip: HomeBoard.
         gust = x.gust?.takeIf { gusty(x.wind, it) }?.let { gustInk(pal, it, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(it)}") },
       )
     }
+  }
 }
 
 /** The level of the storm of each of [days] at the place ([HomeBoard.stormOfDay]); 0 none. */
@@ -583,7 +620,9 @@ internal class ClassicDayPlan(
   val roomy = cw >= 96
 
   /** The headers: « Auj. », else the day and its date, the bolt of its storm after it ([dayHeads]). */
-  fun heads(pal: BoardPalette): List<StripHead> = dayHeads(pal, days, false, dayBolts)
+  fun heads(pal: BoardPalette): List<StripHead> = headsBy(pal)
+
+  private val headsBy = ByPalette { pal -> dayHeads(pal, days, false, dayBolts) }
 
   /** The chip of the UV of day [i] from 3, in the colour of its tone of the WHO ([uvInk]); null under 3. */
   fun uv(pal: BoardPalette, i: Int): Ink? = uvs.getOrNull(i)?.takeIf { it >= 3 }?.let { Ink("UV$NBSP${HomeBoard.fmt(it)}", uvInk(pal, it)) }
@@ -594,7 +633,9 @@ internal class ClassicDayPlan(
    * from 0.5 mm in the class of its wettest hour (« sec » under it) and its chance beside it where the tile has the room, the
    * sunshine in golds (grey without any), the strongest wind (left out when unknown) and the gusts.
    */
-  fun cells(pal: BoardPalette): List<StripCell> =
+  fun cells(pal: BoardPalette): List<StripCell> = cellsBy(pal)
+
+  private val cellsBy = ByPalette { pal ->
     days.mapIndexed { i, d ->
       val snow = d.snowCm?.takeIf { it >= 1 }
       val mm = d.rainMm?.takeIf { snow == null }
@@ -608,6 +649,7 @@ internal class ClassicDayPlan(
         gust = d.gust?.takeIf { hasG }?.let { gustInk(pal, it, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(it)}") },
       )
     }
+  }
 }
 
 /**
