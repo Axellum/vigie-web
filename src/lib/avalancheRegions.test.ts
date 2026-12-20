@@ -122,7 +122,8 @@ describe('the edges of the regions near the node of a cell, which alone decide w
 
 	// The proof that deciding on the node loses no place: wherever two places of a cell are in different regions, an edge comes
 	// near its node. Every cell of three stretches of mountains, each read at 25 places (its corners, its edges and inside).
-	it('come near the node of every cell whose places are not all in one region', () => {
+	// About 10,000 places are matched with a region: some seconds on a busy runner (5.4 s once), hence its own time limit.
+	it('come near the node of every cell whose places are not all in one region', { timeout: 30_000 }, () => {
 		const stretches: [number, number, number, number][] = [
 			[5.6, 44.7, 6.8, 45.4], // the Vercors, Chartreuse, Belledonne, Oisans and Briançonnais
 			[-0.5, 42.7, 0.3, 43.0], // the Pyrenees around Cauterets, on the border of Spain
@@ -132,6 +133,13 @@ describe('the edges of the regions near the node of a cell, which alone decide w
 			near = 0,
 			cells = 0;
 		const s = WEATHER_GRID_DEG;
+		// The places on the side of a cell are also on the side of the next one: each is matched once.
+		const matched = new Map<string, string | null>();
+		const regionOf = (lat: number, lon: number): string | null => {
+			const key = `${Math.round(lat / (s / 4))},${Math.round(lon / (s / 4))}`;
+			if (!matched.has(key)) matched.set(key, regionAt(regions, { lat, lon }));
+			return matched.get(key) ?? null;
+		};
 		for (const [w, so, e, n] of stretches)
 			for (let la = so; la <= n + 1e-9; la += s)
 				for (let lo = w; lo <= e + 1e-9; lo += s) {
@@ -139,12 +147,7 @@ describe('the edges of the regions near the node of a cell, which alone decide w
 					const seen = new Set<string | null>();
 					for (let i = 0; i <= 4; i++)
 						for (let j = 0; j <= 4; j++)
-							seen.add(
-								regionAt(regions, {
-									lat: node.lat - s / 2 + (i * s) / 4,
-									lon: node.lon - s / 2 + (j * s) / 4
-								})
-							);
+							seen.add(regionOf(node.lat - s / 2 + (i * s) / 4, node.lon - s / 2 + (j * s) / 4));
 					cells++;
 					if (nodeNearRegionEdge(regions, node)) near++;
 					if (seen.size > 1) {
