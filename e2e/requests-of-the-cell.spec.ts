@@ -5,12 +5,18 @@
 // Each pair below is two public places of one cell of 0.05° on either side of such a line.
 import { expect, test, type Page } from './test';
 
-/** The requests the page makes to the site's data, as they leave the browser. */
+/**
+ * The requests the page makes to the site's data for its place, as they leave the browser. Not those of the view of a map (the
+ * radar's tiles, the towns of the view, in batches whose make-up follows the timing): they follow what the map shows, which the
+ * reader moves, not the place.
+ */
 function dataRequests(page: Page): string[] {
 	const urls: string[] = [];
 	page.on('request', (r) => {
 		const u = new URL(r.url());
-		if (u.pathname.startsWith('/data/')) urls.push(u.pathname + u.search);
+		if (!u.pathname.startsWith('/data/')) return;
+		if (u.pathname.startsWith('/data/radar/') || u.pathname === '/data/towns.json') return;
+		urls.push(u.pathname + u.search);
 	});
 	return urls;
 }
@@ -34,6 +40,9 @@ const unique = (asked: string[]) => [...new Set(asked)].sort();
 const hash = (p: readonly [number, number]) => `#${p[0]},${p[1]},50`;
 /** A position written as the page would write it in a request: 3 decimals, without the trailing zeros. */
 const written = (p: readonly [number, number]) => p.map((v) => String(Math.round(v * 1000) / 1000));
+/** A place that is not the node of its cell (44.0, 6.7 is one). */
+const offNode = (p: readonly [number, number]) =>
+	p.some((v) => Math.abs(v / 0.05 - Math.round(v / 0.05)) > 1e-6);
 
 const PAIRS = [
 	// The border of France and Belgium: Halluin's node (50.8, 3.1) is in Belgium for the borders; the disasters, the climate and the
@@ -67,7 +76,10 @@ for (const [where, path] of [
 
 			expect(unique(first).length).toBeGreaterThan(0);
 			expect(unique(second)).toEqual(unique(first));
-			// And none carries either place.
+			// And none carries a place that is not a node.
 			for (const u of [...first, ...second])
-				for (const [lat, lon] of [written(a), written(b)]) expect(u).not.toContain(`${lat}&lon=${lon}`);
+				for (const p of [a, b].filter(offNode)) {
+					const [lat, lon] = written(p);
+					expect(u).not.toContain(`${lat}&lon=${lon}`);
+				}
 		});
