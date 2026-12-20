@@ -1202,10 +1202,12 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'zones.err.country': 'This country is not known to the site.',
 	'zones.err.polygon': 'The drawn zone crosses itself: move its corners.',
 	'zones.err.size': 'The drawn zone is too large (5 million km² at most).',
+	'zones.err.meridian':
+		'The drawn zone crosses the 180th meridian, or comes within 1 km of it: draw it on one side.',
 	'zones.err.full': 'You already have the most zones allowed.',
 	'zones.err.unknown': 'This zone no longer exists.',
 	'zones.describe.circle': '{km} km around {lat}, {lon}',
-	'zones.describe.polygon': 'Drawn zone, {n} corners',
+	'zones.describe.polygon': 'Drawn zone, {km2} km²',
 	'zones.describe.country': 'Country: {country}',
 	'zones.describe.area': 'Official area: {area} ({country})',
 	'zones.watchHere': 'Watch this place ({km} km) in my account',

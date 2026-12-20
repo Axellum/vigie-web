@@ -1017,7 +1017,8 @@ test('zones: a place from near me, a country, a drawn zone; checked, exported, d
 	await page.getByLabel('Nom de la zone').fill('Triangle');
 	await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 	const triangle = page.locator('.zones li').filter({ hasText: 'Triangle' });
-	await expect(triangle).toContainText('Zone dessinée, 3 coins');
+	// Kept as the cells of 0.01° it covers: described by its surface, not by its corners.
+	await expect(triangle).toContainText(/Zone dessinée, [\d\s\u202f,]+ km²/);
 	await triangle.getByRole('link', { name: 'Voir' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Triangle' })).toBeVisible();
 
@@ -1095,7 +1096,7 @@ test.describe(() => {
 		await page.getByLabel('Nom de la zone').fill('Triangle');
 		await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 		await expect(page.locator('.zones li').filter({ hasText: 'Triangle' })).toContainText(
-			'Zone dessinée, 3 coins'
+			/Zone dessinée, [\d\s\u202f,]+ km²/
 		);
 	});
 });

@@ -119,28 +119,24 @@ export function parseZone(form: {
 
 /**
  * Hundredths of a degree of `v` by PostgreSQL's numeric, the one rule of the site and of its database: a float8 is written
- * with 15 significant digits (`v::numeric`), then rounded half away from zero (`round`), or floored, or ceiled.
+ * with 15 significant digits (`v::numeric`), then rounded half away from zero (`round`).
  * `Math.round(v * 100)` differs on half a hundredth: -1.445 is -1.45 in PostgreSQL, -1.44 by Math.round.
  */
-function keptHundredths(v: number, way: 'round' | 'floor' | 'ceil'): number {
+function keptHundredths(v: number): number {
 	const written = Math.abs(v).toPrecision(15);
 	let whole = 0;
 	let two = 0;
 	let third = 0;
-	let rest = false;
 	if (written.includes('e')) {
 		if (Math.abs(v) >= 1) return Math.round(v * 100); // no degree
-		rest = v !== 0; // below a millionth: some of a hundredth, never half of one
+		// below a millionth: no hundredth, and never half of one
 	} else {
 		const [w, d = ''] = written.split('.');
 		whole = Number(w);
 		two = Number(d.slice(0, 2).padEnd(2, '0'));
 		third = Number(d[2] ?? '0');
-		rest = /[1-9]/.test(d.slice(2));
 	}
-	const down = whole * 100 + two;
-	const away = down + (rest ? 1 : 0);
-	const n = way === 'round' ? down + (third >= 5 ? 1 : 0) : (way === 'floor') === v >= 0 ? down : away;
+	const n = whole * 100 + two + (third >= 5 ? 1 : 0);
 	return v < 0 ? -n : n;
 }
 
@@ -148,46 +144,7 @@ function keptHundredths(v: number, way: 'round' | 'floor' | 'ceil'): number {
  * A kept point (a place, the centre of a circle zone) is kept to 0.01°, about 1 km: never the person's own position (Axel's
  * decision of 2026-12-20). PostgreSQL's `round(v::numeric, 2)::float8`; the database refuses a finer one (migration 022).
  */
-export const roundKeptDeg = (v: number): number => keptHundredths(v, 'round') / 100 + 0;
-
-const hundredthsDeg = (v: number, way: 'round' | 'floor' | 'ceil') => keptHundredths(v, way) / 100 + 0;
-
-/** The box of 0.01° around corners: its lowest corner floored, its highest ceiled, in the order of ST_MakeEnvelope. */
-export function keptBox(corners: [number, number][]): [number, number][] {
-	const lons = corners.map(([lon]) => lon);
-	const lats = corners.map(([, lat]) => lat);
-	const [w, s] = [hundredthsDeg(Math.min(...lons), 'floor'), hundredthsDeg(Math.min(...lats), 'floor')];
-	const [e, n] = [hundredthsDeg(Math.max(...lons), 'ceil'), hundredthsDeg(Math.max(...lats), 'ceil')];
-	return [
-		[w, s],
-		[w, n],
-		[e, n],
-		[e, s]
-	];
-}
-
-/**
- * The corners of a drawn zone kept to 0.01°, about 1 km: each moved out from the middle of the zone's box to the grid (floored
- * below the middle, ceiled above, rounded on it), so that the zone grows by less than 0.01° rather than shrinks; repeated
- * corners dropped. Fewer than three left: the box of 0.01° around it (keptBox), as for a shape that is no longer a valid
- * polygon (said by the database). Migration 022 does the same to the zones drawn before; the database refuses a finer corner.
- */
-export function keptCorners(corners: [number, number][]): [number, number][] {
-	const lons = corners.map(([lon]) => lon);
-	const lats = corners.map(([, lat]) => lat);
-	const midLon = (Math.min(...lons) + Math.max(...lons)) / 2;
-	const midLat = (Math.min(...lats) + Math.max(...lats)) / 2;
-	const out = (v: number, mid: number) => hundredthsDeg(v, v < mid ? 'floor' : v > mid ? 'ceil' : 'round');
-	const moved: [number, number][] = [];
-	for (const [lon, lat] of corners) {
-		const c: [number, number] = [out(lon, midLon), out(lat, midLat)];
-		const last = moved.at(-1);
-		if (!last || last[0] !== c[0] || last[1] !== c[1]) moved.push(c);
-	}
-	while (moved.length > 1 && moved[0][0] === moved.at(-1)![0] && moved[0][1] === moved.at(-1)![1])
-		moved.pop();
-	return moved.length >= 3 ? moved : keptBox(corners);
-}
+export const roundKeptDeg = (v: number): number => keptHundredths(v) / 100 + 0;
 
 /** The polygon as WKT, closed (PostGIS reads it). */
 export function polygonWkt(c: [number, number][]): string {

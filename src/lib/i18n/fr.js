@@ -1228,10 +1228,12 @@ export default {
 	'zones.err.country': 'Ce pays n’est pas connu du site.',
 	'zones.err.polygon': 'La zone dessinée se croise elle-même : déplacez ses coins.',
 	'zones.err.size': 'La zone dessinée est trop grande (5 millions de km² au plus).',
+	'zones.err.meridian':
+		'La zone dessinée passe le méridien 180, ou s’en approche à moins de 1 km : dessinez-la d’un seul côté.',
 	'zones.err.full': 'Vous avez déjà le nombre maximum de zones.',
 	'zones.err.unknown': 'Cette zone n’existe plus.',
 	'zones.describe.circle': '{km} km autour de {lat}, {lon}',
-	'zones.describe.polygon': 'Zone dessinée, {n} coins',
+	'zones.describe.polygon': 'Zone dessinée, {km2} km²',
 	'zones.describe.country': 'Pays : {country}',
 	'zones.describe.area': 'Zone officielle : {area} ({country})',
 	'zones.watchHere': 'Surveiller cet endroit ({km} km) dans mon compte',
