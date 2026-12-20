@@ -6,7 +6,6 @@ import android.util.DisplayMetrics
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.WindUnit
-import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.maplibre.android.camera.CameraPosition
@@ -23,13 +22,15 @@ import org.maplibre.android.maps.Style
 class ReplacedStyleTest {
   /**
    * A style built as MapLibre builds it, not loaded: the state of a style a newer one replaced (`Style.clear()`), the one its
-   * `validateState` refuses. Built without MapLibre's native library: nothing of the native map is called.
+   * `validateState` refuses. Built without MapLibre's native library and without a native map: `Style` only keeps the one it is
+   * given, and a style that is not loaded never reaches it. Not a `java.lang.reflect.Proxy` of `NativeMap` either: on Java 17,
+   * the CI's, a proxy class initializes the types of its methods, among them `Source`, which loads the native library, logs its
+   * absence with `android.util.Log` and fails.
    */
   private fun replacedStyle(): Style {
-    val nativeMap = Class.forName("org.maplibre.android.maps.NativeMap")
-    val native = Proxy.newProxyInstance(nativeMap.classLoader, arrayOf(nativeMap)) { _, m, _ -> error("the native map, ${m.name}") }
+    val nativeMap = Class.forName("org.maplibre.android.maps.NativeMap", false, Style::class.java.classLoader)
     val build = Style.Builder::class.java.getDeclaredMethod("build", nativeMap).apply { isAccessible = true }
-    return build.invoke(Style.Builder().fromJson("{}"), native) as Style
+    return build.invoke(Style.Builder().fromJson("{}"), null) as Style
   }
 
   /** A map that knows only its camera, at [zoom] over Chamonix. */
