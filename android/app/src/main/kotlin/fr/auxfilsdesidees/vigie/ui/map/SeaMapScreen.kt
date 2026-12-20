@@ -1053,7 +1053,7 @@ private fun SheetView(
       when (sheet) {
         is SeaMapViewModel.Sheet.Spot -> SpotBody(sheet.spot, viewModel)
         is SeaMapViewModel.Sheet.Ski ->
-          if (nearby != null) SkiSheetBody(sheet.area, nearby) else TownBody(sheet.place, viewModel)
+          if (nearby != null) SkiSheetBody(sheet.area, nearby, followed, onStar) else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.Town -> {
           val beachSpot = sheet.beachSpotId?.let(viewModel::spot)
           val skiId = sheet.skiAreaId.takeIf { sheet.kind == TownKind.SkiArea }
@@ -1075,11 +1075,13 @@ private fun SheetView(
   }
 }
 
-/** A ski area sheet backed by the existing Slopes view (`SkiBoardView`). */
+/**
+ * A ski area sheet backed by the existing Slopes view (`SkiBoardView`). The view draws a star of its own: it is the
+ * sheet's ([followed], [onStar]), so that the two stars of the sheet say and do the same thing.
+ */
 @Composable
-private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel) {
+private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boolean, onStar: () -> Unit) {
   val reads by nearby.reads.collectAsStateWithLifecycle()
-  val kept by nearby.kept.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val base = nearby.baseUrl
   val topAsk = NearbyReader.height(base, area, area.topM)
@@ -1095,8 +1097,8 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel) {
   val status = if (reads[topAsk.first]?.failed == true) stringResource(R.string.sea_unread) else stringResource(R.string.sea_loading)
   SkiBoardView(
     area = area,
-    kept = area.id in kept,
-    onStar = { nearby.toggle(area.id) },
+    kept = followed,
+    onStar = onStar,
     top = reads[topAsk.first].of<PointNow>(),
     foot = footAsk?.let { reads[it.first].of<PointNow>() },
     status = status,

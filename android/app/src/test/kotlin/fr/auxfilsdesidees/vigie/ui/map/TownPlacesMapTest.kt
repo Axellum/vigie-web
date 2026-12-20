@@ -51,6 +51,7 @@ class TownPlacesMapTest {
     assertEquals(emptyList<TownPlace>(), TownWeather.places("""{"usable":true,"kind":"beach","fields":["lat","lon","id","name"],"places":[]}""", TownKind.Beach))
     // Not usable (the site could not read the API), another kind than the one asked, or not a list: not read.
     assertNull(TownWeather.places("""{"usable":false,"kind":"beach"}""", TownKind.Beach))
+    assertNull(TownWeather.places(beachList.replace("\"usable\":true", "\"usable\":false"), TownKind.Beach))
     assertNull(TownWeather.places(skiList, TownKind.Beach))
     assertNull(TownWeather.places("""{"usable":true,"kind":"beach","fields":["lat","lon","name"],"places":[[1,2,"x"]]}""", TownKind.Beach))
     assertNull(TownWeather.places("[]", TownKind.Beach))
@@ -234,6 +235,9 @@ class TownPlacesMapTest {
       val farBeach = vm.townSheet(Place("Nice", 43.700, 7.260), TownKind.Beach, "beach-nice")
       assertEquals(TownKind.Beach, farBeach.kind)
       assertNull(farBeach.beachSpotId)
+      // The spot is the beach's button within 5 km: 4 km to the north of it, not 8 km.
+      assertEquals("bidart-ilbarritz", vm.townSheet(Place("North", 43.4925, -1.5765), TownKind.Beach, "beach-north").beachSpotId)
+      assertNull(vm.townSheet(Place("Farther north", 43.5285, -1.5765), TownKind.Beach, "beach-farther").beachSpotId)
 
       val skiWithId = vm.townSheet(Place("Chamonix", 45.879, 6.887), TownKind.SkiArea, "ski-chamonix")
       assertEquals(TownKind.SkiArea, skiWithId.kind)
