@@ -33,6 +33,7 @@ import { avalancheOfPlace, isCoveredAvalancheCountry, type AvalanchesResponse } 
 import {
 	inAvalancheRegionBoxes,
 	loadAvalancheRegions,
+	nodeNearRegionEdge,
 	regionAt,
 	type AvalancheRegionOutlines
 } from './avalancheRegions';
@@ -296,11 +297,11 @@ export class PlaceState {
 	});
 	readonly avalanchesCovered = $derived(isCoveredAvalancheCountry(this.country));
 	// The avalanche region of the place and of the node of its cell, found in the browser on the API's outlines ($lib/avalancheRegions,
-	// loaded near the mountains only): the API answers for the node, and lists the answer of every region of its cell.
+	// loaded near the mountains only): the API answers for the node, and lists the answer of every region of its cell. They are
+	// loaded for a node near the mountains, not a place: a place whose node is outside the boxes is in no region (the boxes are
+	// grown by more than a cell), and what the page asks must not depend on the place (ADR 0092 of vigie-api).
 	regionOutlines = $state<AvalancheRegionOutlines | 'failed' | null>(null);
-	readonly regionsNeeded = $derived(
-		this.place != null && this.avalanchesCovered && inAvalancheRegionBoxes(this.place)
-	);
+	readonly regionsNeeded = $derived(this.cell != null && inAvalancheRegionBoxes(this.cell));
 	readonly #outlines = $derived(
 		this.regionsNeeded && this.regionOutlines !== 'failed' ? this.regionOutlines : 'none'
 	);
@@ -323,6 +324,19 @@ export class PlaceState {
 	readonly regionDiffers = $derived(
 		this.placeRegion !== undefined && this.nodeRegion !== undefined && this.placeRegion !== this.nodeRegion
 	);
+	/**
+	 * An edge of a region near the node of the cell (`nodeNearRegionEdge`): the answer of the cell is asked, whichever side of it
+	 * the place is on. False without outlines (none needed, or they failed), undefined while they load.
+	 */
+	readonly nodeNearRegionEdge = $derived(
+		this.#outlines === 'none' || !this.cell
+			? false
+			: this.#outlines
+				? nodeNearRegionEdge(this.#outlines, this.cell)
+				: undefined
+	);
+	/** The country of the node of the cell: what is asked of the avalanches is decided on the node alone. */
+	readonly nodeCountry = $derived(this.cell && this.borders ? countryAt(this.borders, this.cell) : undefined);
 	readonly avalanchesWanted = $derived(avalancheDetailWanted(this.#details()));
 	readonly avalanches = $derived.by(() => {
 		const state = this.avalanchesState;
@@ -573,8 +587,9 @@ export class PlaceState {
 			country: this.country,
 			drought: this.pointDrought,
 			avalanche: this.w?.avalanche ?? null,
-			// A place in no region whose node is in one shows no bulletin: nothing to ask for it.
-			regionDiffers: this.regionDiffers && this.placeRegion != null
+			// The node's, never the place's: two places of one cell ask the same.
+			nodeCountry: this.nodeCountry,
+			nodeNearRegionEdge: this.nodeNearRegionEdge
 		};
 	}
 
