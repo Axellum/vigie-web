@@ -133,6 +133,8 @@ export default {
 	'towns.dryHalfHour': 'Pas de pluie dans la demi-heure',
 	'towns.rainNow': 'Il pleut',
 	'towns.rainIn': 'Pluie dans {minutes} min',
+	'towns.snowNow': 'Il neige',
+	'towns.snowIn': 'Neige dans {minutes} min',
 	'towns.nextRain': 'Prochaine pluie vers {time}',
 	'towns.dryUntil': 'Au sec jusqu’à {time} au moins',
 	'towns.rain.light': 'Pluie faible',

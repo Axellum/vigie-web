@@ -5,6 +5,7 @@
 // (`PointWeather`), so that the card, the Android widgets and this page say one thing. The medium and large widgets are the card
 // itself (CardWidget.svelte).
 import type { Lang } from '../i18n';
+import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import type { HourlyWeatherPoint, PointWeather } from '../types';
 import type { IconKind } from './familyIcons';
 import { dayLabel, type VigilanceView } from './model';
@@ -167,9 +168,9 @@ export function tempColour(P: BoardPalette, t: number | null): string {
 	return P.ramp[4];
 }
 
-/** The blue of a rain rate (mm/h): light under 1, strong from 3. */
+/** The blue of a rain rate (mm/h): light under 2, strong from 8. */
 export const rainColour = (P: BoardPalette, mmH: number) =>
-	mmH >= 3 ? P.rainHeavy : mmH >= 1 ? P.rain : P.rainLight;
+	mmH >= RAIN_HEAVY_FROM_MM_H ? P.rainHeavy : mmH >= RAIN_MODERATE_FROM_MM_H ? P.rain : P.rainLight;
 
 /**
  * The glow of a column, top to bottom (« Lueur »): the tint of its sky, grey to gold with its share of sun, navy at night, fading
@@ -484,9 +485,10 @@ export const levelColour = (P: BoardPalette, level: string | null) =>
 
 // --- the frise of the small widget -------------------------------------------------------------------------------------------------
 
-/** The words of a rate of rain, the card's thresholds (mm/h). */
+/** The words of a rate of rain (mm/h): light under 2, moderate under 8, heavy from 8. */
 export type RainStrength = 'light' | 'moderate' | 'heavy';
-export const rainStrength = (r: number): RainStrength => (r >= 3 ? 'heavy' : r >= 1 ? 'moderate' : 'light');
+export const rainStrength = (r: number): RainStrength =>
+	r >= RAIN_HEAVY_FROM_MM_H ? 'heavy' : r >= RAIN_MODERATE_FROM_MM_H ? 'moderate' : 'light';
 
 /**
  * What the sentence of the rain adds after its head, as the card's rain tile: how strong the rain of the hour is (its first wet step
@@ -535,6 +537,37 @@ export function snowAt(w: PointWeather | null, ts: number): boolean {
 	const hour = (w?.hourly ?? []).find((h) => num(h.t) && h.t <= ts && ts < h.t + 3600);
 	return SNOWY(hour ? hour.weatherCode : w?.current?.code);
 }
+
+/** The words of the head of the rain of the hour, keys of the site's texts. */
+export type RainHeadKey =
+	'towns.dryHour' | 'towns.dryHalfHour' | 'towns.rainNow' | 'towns.snowNow' | 'towns.rainIn' | 'towns.snowIn';
+
+/**
+ * The head of the rain of the hour, as the card's rain tile: no rain in the hour (or in the half hour the nowcast covers), rain now
+ * or in so many minutes (`first`, from `rainFirst`), snow rather than rain when the weather of that moment is snow (`snowAt`: « Il
+ * neige », « Neige dans 10 min »). Null without a nowcast.
+ */
+export function rainHeadOf(
+	w: PointWeather | null,
+	first: number | null,
+	now: number
+): { key: RainHeadKey; minutes?: number } | null {
+	if (first == null) return null;
+	if (first < 0) return { key: rainHalfHour(w?.rain) ? 'towns.dryHalfHour' : 'towns.dryHour' };
+	const snow = snowAt(w, now + first * 60);
+	if (first === 0) return { key: snow ? 'towns.snowNow' : 'towns.rainNow' };
+	return { key: snow ? 'towns.snowIn' : 'towns.rainIn', minutes: first };
+}
+
+/** The gust is written after a wind when it is at least this much above it, km/h (the card's rule, every strip of hours or days). */
+export const GUST_ABOVE_WIND_KMH = 5;
+
+/** Whether a gust is written after its wind: both known, the gust 5 km/h or more above the wind. */
+export const gustWritten = (
+	windKmh: number | null | undefined,
+	gustKmh: number | null | undefined
+): boolean =>
+	num(windKmh) && num(gustKmh) && (gustKmh as number) >= (windKmh as number) + GUST_ABOVE_WIND_KMH;
 
 /** A column of the frise: an hour (its temperature and rain) or a day (its highest and lowest). */
 export interface FriseColumn {

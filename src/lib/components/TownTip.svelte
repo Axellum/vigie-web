@@ -15,7 +15,7 @@
 		rainBars,
 		rainColour,
 		rainFirst,
-		rainHalfHour,
+		rainHeadOf,
 		rainNote,
 		tempColour,
 		wmoKind
@@ -72,15 +72,11 @@
 		from == null
 			? ''
 			: `<svg width="10" height="10" viewBox="0 0 16 16" style="transform:rotate(${Math.round(from + 180)}deg)" aria-hidden="true"><path d="M8 1.5 L12.5 12 L8 9.6 L3.5 12 Z" fill="${colour}"/></svg>`;
-	const rainHead = $derived(
-		first == null
-			? null
-			: first === -1
-				? tr(rainHalfHour(w.rain) ? 'towns.dryHalfHour' : 'towns.dryHour')
-				: first === 0
-					? tr('towns.rainNow')
-					: tr('towns.rainIn', { minutes: first })
-	);
+	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
+	const rainHead = $derived.by(() => {
+		const h = rainHeadOf(w, first, now);
+		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	});
 	// The lines of now under the sky: each fact only when it is known (the owner, 2026-12-20: never a dash).
 	const feelsLine = $derived(
 		[

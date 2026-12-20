@@ -33,11 +33,13 @@
 		atNight,
 		barHeight,
 		boardPalette,
+		gustWritten,
 		measuredNow,
 		rainBars,
 		rainColour,
 		rainFirst,
 		rainHalfHour,
+		rainHeadOf,
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
@@ -226,15 +228,11 @@
 	const half = $derived(rainHalfHour(w?.rain));
 	const quarters = $derived(rainQuarters(bars, now));
 	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
-	const rainHead = $derived(
-		first == null
-			? null
-			: first === -1
-				? tr(half ? 'towns.dryHalfHour' : 'towns.dryHour')
-				: first === 0
-					? tr('towns.rainNow')
-					: tr('towns.rainIn', { minutes: first })
-	);
+	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
+	const rainHead = $derived.by(() => {
+		const h = rainHeadOf(w, first, now);
+		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	});
 	const RAIN_W = 360,
 		RAIN_H = 56;
 
@@ -525,7 +523,8 @@
 										>{/if}
 								</span>
 								{#if d.windMaxKmh != null}
-									<!-- The gusts after the wind, never joined to it by a dash (the owner, 2026-12-20: "take the dash away"). -->
+									<!-- The gusts after the wind, never joined to it by a dash (the owner, 2026-12-20: "take the dash away"), when 5 km/h or
+										more above it, as on the card (board.ts, `gustWritten`). -->
 									<span class="wind data" style:color={stripTone(tone, 'wind', d.windMaxKmh)}>
 										{#if windTo(d.windDeg) != null}<svg
 												viewBox="0 0 24 24"
@@ -537,7 +536,7 @@
 												></svg
 											>{/if}
 										<span>{f.wind(d.windMaxKmh)}</span>
-										{#if d.gustMaxKmh != null}<span
+										{#if d.gustMaxKmh != null && gustWritten(d.windMaxKmh, d.gustMaxKmh)}<span
 												class="gust"
 												style:color={stripTone(tone, 'gust', d.gustMaxKmh)}
 												title={tr('board.gusts', { v: f.wind(d.gustMaxKmh) })}

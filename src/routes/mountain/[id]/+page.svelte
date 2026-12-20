@@ -29,7 +29,8 @@
 		rainBars,
 		rainColour,
 		rainFirst,
-		rainHalfHour
+		rainHalfHour,
+		rainHeadOf
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
 	import { dayRainTone, stripTone } from '#lib/widget/stripTones.js';
@@ -195,15 +196,11 @@
 	const first = $derived(rainFirst(bars, at, measuredNow(w?.rain, at)));
 	const half = $derived(rainHalfHour(w?.rain));
 	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
-	const rainHead = $derived(
-		first == null
-			? null
-			: first === -1
-				? tr(half ? 'towns.dryHalfHour' : 'towns.dryHour')
-				: first === 0
-					? tr('towns.rainNow')
-					: tr('towns.rainIn', { minutes: first })
-	);
+	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
+	const rainHead = $derived.by(() => {
+		const h = rainHeadOf(w, first, at);
+		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	});
 	const RW = 360,
 		RH = 56;
 	const nowLine = $derived(

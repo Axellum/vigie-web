@@ -127,6 +127,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'towns.dryHalfHour': 'No rain within the half hour',
 	'towns.rainNow': 'Raining',
 	'towns.rainIn': 'Rain in {minutes} min',
+	'towns.snowNow': 'Snowing',
+	'towns.snowIn': 'Snow in {minutes} min',
 	'towns.nextRain': 'Next rain around {time}',
 	'towns.dryUntil': 'Dry until {time} at least',
 	'towns.rain.light': 'Light rain',

@@ -9,13 +9,16 @@ import {
 	dayColumns,
 	friseColumns,
 	glow,
+	gustWritten,
 	hourSlots,
 	MEASURED_FOR_S,
 	measuredNow,
 	pillWords,
 	rainBars,
+	rainColour,
 	rainFirst,
 	rainHalfHour,
+	rainHeadOf,
 	rainNote,
 	rainStrength,
 	snowAt,
@@ -263,7 +266,7 @@ describe('the rain of the hour', () => {
 		// The steps after it are the forecast's.
 		expect(bars.slice(1)).toEqual(rainBars(place(), NOW).slice(1));
 		expect(rainFirst(bars, NOW, measuredNow(p.rain, NOW))).toBe(0);
-		expect(rainNote(p, bars, NOW)).toEqual({ kind: 'strength', first: 'heavy', peak: 'heavy' });
+		expect(rainNote(p, bars, NOW)).toEqual({ kind: 'strength', first: 'moderate', peak: 'moderate' });
 		// The pixel of the place alone, when it is the strongest.
 		expect(rainBars(measured({ wetNow: true, radarMmH: 2, radarNearMmH: 1 }), NOW)[0].r).toBe(2);
 	});
@@ -343,10 +346,12 @@ describe('the rain of the hour', () => {
 });
 
 describe('the frise of the small widget', () => {
-	it('says how strong the rain of the hour is, by the card’s thresholds', () => {
+	it('says how strong the rain of the hour is: light under 2 mm/h, moderate under 8, heavy from 8', () => {
 		expect(rainStrength(0.4)).toBe('light');
-		expect(rainStrength(1)).toBe('moderate');
-		expect(rainStrength(3)).toBe('heavy');
+		expect(rainStrength(1.9)).toBe('light');
+		expect(rainStrength(2)).toBe('moderate');
+		expect(rainStrength(7.9)).toBe('moderate');
+		expect(rainStrength(8)).toBe('heavy');
 		expect(rainNote(place(), rainBars(place(), NOW), NOW)).toEqual({
 			kind: 'strength',
 			first: 'light',
@@ -456,5 +461,81 @@ describe('the pill of the warning', () => {
 		expect(pillWords('fr', view({ labels: ['Avalanches'] }), true)).toBe('Avalanches');
 		expect(pillWords('en', view({ labels: ['Wind', 'Storms'] }), true)).toBe('Wind +1');
 		expect(pillWords('fr', view({ state: 'none', level: null, labels: [] }))).toBeNull();
+	});
+});
+
+// The head of the rain of the hour on the pages of the site (home, « Ici », the tip of a town, a mountain), as the card's rain tile:
+// the radar's rain of now first (`wet_now`), snow rather than rain when the weather of that moment is snow.
+describe('the head of the rain of the hour', () => {
+	const radar = (wetNow: boolean, rates: number[], over: Partial<PointWeather> = {}) => {
+		const p = place(over);
+		p.rain = {
+			...p.rain!,
+			rate5mMmH: rates,
+			wetNow,
+			wetNowSource: 'radar',
+			radarUtc: NOW - 5 * 60,
+			radarMmH: wetNow ? 0.5 : 0,
+			radarNearMmH: wetNow ? 2 : 0
+		};
+		return p;
+	};
+	const head = (p: PointWeather) =>
+		rainHeadOf(p, rainFirst(rainBars(p, NOW), NOW, measuredNow(p.rain, NOW)), NOW);
+	const DRY = new Array(12).fill(0);
+	const LATER = [1.2, 0, 0, 0, 0, 0, 0, 0, 0.4, 1.2, 2.5, 0.8];
+
+	it('says it rains when the radar measured rain now, though every step is dry', () => {
+		expect(head(radar(true, DRY))).toEqual({ key: 'towns.rainNow' });
+	});
+
+	it('does not say it rains when the radar measured none now, though the step of now is wet', () => {
+		expect(head(radar(false, LATER))).toEqual({ key: 'towns.rainIn', minutes: 38 });
+	});
+
+	it('says it snows, now or in so many minutes, where the weather of that hour is snow (code 73)', () => {
+		const snowy = { hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: 73 })) };
+		expect(head(radar(true, DRY, snowy))).toEqual({ key: 'towns.snowNow' });
+		expect(head(radar(false, LATER, snowy))).toEqual({ key: 'towns.snowIn', minutes: 38 });
+		// The same rain under a rain code is rain.
+		const rainy = { hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: 63 })) };
+		expect(head(radar(true, DRY, rainy))).toEqual({ key: 'towns.rainNow' });
+		// Without hours, the weather of now says it.
+		const now73 = place({ hourly: [] });
+		now73.current = { ...now73.current!, code: 73 };
+		now73.rain = radar(true, DRY).rain;
+		expect(head(now73)).toEqual({ key: 'towns.snowNow' });
+	});
+
+	it('says a dry hour, or a dry half hour where the nowcast covers 30 minutes, and nothing without a nowcast', () => {
+		expect(head(radar(false, DRY))).toEqual({ key: 'towns.dryHour' });
+		const half = radar(false, DRY.slice(0, 6));
+		half.rain = { ...half.rain!, horizonMinutes: 30 };
+		expect(head(half)).toEqual({ key: 'towns.dryHalfHour' });
+		expect(rainHeadOf(place({ rain: null }), null, NOW)).toBeNull();
+	});
+});
+
+describe('the blues of a rain rate', () => {
+	it('change at 2 and 8 mm/h, the bounds of the words', () => {
+		const P = boardPalette('dark');
+		expect([0.1, 1.9, 2, 7.9, 8, 30].map((r) => rainColour(P, r))).toEqual([
+			P.rainLight,
+			P.rainLight,
+			P.rain,
+			P.rain,
+			P.rainHeavy,
+			P.rainHeavy
+		]);
+	});
+});
+
+describe('the gust after a wind', () => {
+	it('is written from 5 km/h above the wind, as on the card, and never when either is unknown', () => {
+		expect(gustWritten(14, 19)).toBe(true);
+		expect(gustWritten(14, 18.9)).toBe(false);
+		expect(gustWritten(30, 30)).toBe(false);
+		expect(gustWritten(null, 60)).toBe(false);
+		expect(gustWritten(20, null)).toBe(false);
 	});
 });
