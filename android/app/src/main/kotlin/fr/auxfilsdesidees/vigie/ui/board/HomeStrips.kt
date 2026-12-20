@@ -154,13 +154,17 @@ internal fun crosses0(vals: List<Double>): Boolean = vals.any { it < 0 } && vals
 /**
  * The freezing point on the curves of temperatures of a strip (the card's `freezeLine`): a dashed line at 0 °C across it, at [y]
  * from 0 to [x1] (the card's px), in the colour of 0 °C, « 0° » at its left end; only where the curves go through 0 °C ([vals],
- * [crosses0]). Drawn under the curves.
+ * [crosses0]). It gives way, 2 px each side, to the figures written across it ([holes], their boxes, [figureBox]): in the colour of
+ * 0 °C, its dashes went through « -4° » at 1.6:1 (the card, 2026-12-20). Drawn under the curves.
  */
-internal fun DrawScope.freezeLine(m: TextMeasurer, pal: BoardPalette, vals: List<Double>, y: Float, x1: Float) {
+internal fun DrawScope.freezeLine(m: TextMeasurer, pal: BoardPalette, vals: List<Double>, y: Float, x1: Float, holes: List<DayCurve.Box> = emptyList()) {
   if (!crosses0(vals)) return
   val k = density
   val c = pal.temperature(0.0)
-  drawLine(c, Offset(0f, y * k), Offset(x1 * k, y * k), strokeWidth = 1.3f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f * k, 4f * k)))
+  // Each piece starts its dashes afresh, as each piece of the card's path does.
+  for ((a, b) in freezePieces(y, x1, holes)) {
+    drawLine(c, Offset(a * k, y * k), Offset(b * k, y * k), strokeWidth = 1.3f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f * k, 4f * k)))
+  }
   textAt(m, "0°", 3f, y - 3, 10f, c, FontWeight.Bold)
 }
 

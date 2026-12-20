@@ -274,7 +274,9 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
     val mn = h.temps.min()
     val amp = max(4.0, h.temps.max() - mn)
     val low = (mn + h.temps.max()) / 2 - amp / 2
-    freezeLine(tm, pal, h.temps, (h.yT + h.hT + low / amp * h.hT).toFloat(), h.wa)
+    // It gives way to the figures written across it.
+    val figs = h.points.mapIndexed { i, pt -> figureBox("${HomeBoard.fmt(h.temps[i], if (i == 0) 1 else 0)}°", if (i > 0) 15f else 18f, pt.x, pt.y - (if (i > 0) 21 else 24)) }
+    freezeLine(tm, pal, h.temps, (h.yT + h.hT + low / amp * h.hT).toFloat(), h.wa, figs)
   }
   scale(k, Offset.Zero) {
     // The curve of the temperatures, its colour along it.
@@ -448,7 +450,15 @@ private fun DrawScope.skyTemps(tm: TextMeasurer, h: SkyDaysPlan, pal: BoardPalet
     drawCircle(c, 3.5f * k, Offset(o.x * k, o.y * k), style = Stroke(2.3f * k))
   }
   val placed = f?.let { placeDaily(tm, it, 16f, 14f, 27f) }.orEmpty()
-  freezeLine(tm, pal, f?.hours.orEmpty().map { it.c } + h.list.drop(nc).flatMap { listOf(it.tmax, it.tmin) }, h.yOf(0.0), h.wa)
+  // The line of 0 °C gives way to the figures written across it: the highs and lows of the curve, those of the other days.
+  val holes =
+    placed.map { it.box } +
+      h.list.indices.drop(nc).flatMap { i ->
+        val d = h.list[i]
+        val big = if (f == null) 15f to 13f else 16f to 14f
+        listOf(figureBox("${HomeBoard.fmt(d.tmax)}°", big.first, mx[i].x, mx[i].y - (if (f == null) 23f else 27f)), figureBox("${HomeBoard.fmt(d.tmin)}°", big.second, mn[i].x, mn[i].y + (if (f == null) 6f else 7f)))
+      }
+  freezeLine(tm, pal, f?.hours.orEmpty().map { it.c } + h.list.drop(nc).flatMap { listOf(it.tmax, it.tmin) }, h.yOf(0.0), h.wa, holes)
   scale(k, Offset.Zero) {
     if (nc < h.n) {
       val a = mx.drop(nc)

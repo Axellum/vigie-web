@@ -87,26 +87,39 @@ internal data class BoardPalette(
    * band of a night, the veil under the curve of the days). The card's `tempOnGlow`: the table's colours are made for the tiles;
    * on the gold top of a sunny column or the deeper blue of a night some fell under 4.5 (the review of 2026-12-20).
    */
-  fun tempOnGlow(t: Double?, paint: GlowPaint, y: Float, h: Float, layers: List<Pair<Color, Float>> = emptyList()): Color {
+  fun tempOnGlow(t: Double?, paint: GlowPaint, y: Float, h: Float, layers: List<Pair<Color, Float>> = emptyList()): Color =
+    tempOnGlow(t, listOf(paint), y, h, listOf(layers))
+
+  /**
+   * [tempOnGlow] for a figure that may stand on several grounds, and reads on each (the card's of 2026-12-20): astride two columns
+   * ([paints], one a column), or astride the edge of a night's band ([sets], each a list of the layers over it: with the band and
+   * without it; the veil at the top and at the foot of the figure).
+   */
+  fun tempOnGlow(t: Double?, paints: List<GlowPaint>, y: Float, h: Float, sets: List<List<Pair<Color, Float>>>): Color {
     if (t == null) return t2
     val base = temperature(t)
     fun drawn(a: Float) = Math.round(a * 255) / 255f
-    val st = paint.stops.map { (o, a) -> o to drawn(a) }
-    fun at(yy: Float): Float {
+    fun at(st: List<Pair<Float, Float>>, yy: Float): Float {
       val f = (yy / h).coerceIn(0f, 1f)
       for (i in 1 until st.size) if (f <= st[i].first) return st[i - 1].second + (st[i].second - st[i - 1].second) * (f - st[i - 1].first) / (st[i].first - st[i - 1].first)
       return st.last().second
     }
-    val ends = listOf(at(y - 7), at(y + 7))
-    val over = layers.filter { it.second > 0 }
-    val key = GlowKey(grounds, base, paint.colour, ends.map { Math.round(it * 255) }, over.map { it.first to Math.round(it.second * 255) })
+    // Each paint at the top and at the foot of the figure.
+    val ends = paints.map { p -> p.stops.map { (o, a) -> o to drawn(a) }.let { st -> Triple(p.colour, at(st, y - 7), at(st, y + 7)) } }
+    val overs = sets.ifEmpty { listOf(emptyList()) }.map { s -> s.filter { it.second > 0 } }
+    val key = GlowKey(grounds, base, ends.map { (c, a, b) -> Triple(c, Math.round(a * 255), Math.round(b * 255)) }, overs.map { o -> o.map { it.first to Math.round(it.second * 255) } })
     return GLOW_INKS.getOrPut(key) {
-      val gs = grounds.flatMap { g -> ends.map { a -> (listOf(paint.colour to a) + over).fold(g) { under, (k, o) -> TempScale.mix(under, k, o.toDouble()) } } }
+      val gs =
+        grounds.flatMap { g ->
+          ends.flatMap { (col, top, foot) ->
+            overs.flatMap { over -> listOf(top, foot).map { a -> (listOf(col to a) + over).fold(g) { under, (k, o) -> TempScale.mix(under, k, o.toDouble()) } } }
+          }
+        }
       TempScale.readableOn(base, gs, 4.55) // 4.55: the grounds are worked out to the unit of each channel, as the page draws them
     }
   }
 
-  private data class GlowKey(val grounds: List<Color>, val base: Color, val paint: Color, val ends: List<Int>, val over: List<Pair<Color, Int>>)
+  private data class GlowKey(val grounds: List<Color>, val base: Color, val ends: List<Triple<Color, Int, Int>>, val overs: List<List<Pair<Color, Int>>>)
 
   companion object {
     /** The inks of [tempOnGlow], worked out once each. */

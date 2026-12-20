@@ -177,10 +177,11 @@ internal fun DrawScope.drawAiryHours(m: TextMeasurer, h: AiryHourPlan, pal: Boar
   val amp = maxOf(4.0, mx - mn)
   val low = (mn + mx) / 2 - amp / 2
   val pts = temps.mapIndexed { i, t -> Offset(cw * (i + 0.5f) * k, (30 + h.dC + 66 - ((t - low) / amp * 44).toFloat()) * k) }
-  freezeLine(m, pal, temps, (30 + h.dC + 66 + low / amp * 44).toFloat(), h.wa)
-  drawPath(smoothPath(pts), tempBrush(pal, temps, h.wa * k), style = Stroke(4f * k, cap = StrokeCap.Round))
   val texts = list.map { "${HomeBoard.fmt(it.temp)}°" }
   val tops = labelTops(m, pts, texts, 15f, 21f)
+  // The line of 0 °C gives way to the figures written across it.
+  freezeLine(m, pal, temps, (30 + h.dC + 66 + low / amp * 44).toFloat(), h.wa, texts.indices.map { figureBox(texts[it], 15f, pts[it].x / k, tops[it]) })
+  drawPath(smoothPath(pts), tempBrush(pal, temps, h.wa * k), style = Stroke(4f * k, cap = StrokeCap.Round))
   // Each figure made to read where it is written, on the glow of its column (the card's `tempOnGlow`).
   list.forEachIndexed { i, x -> label(m, texts[i], pts[i].x, tops[i], 15f, pal.tempOnGlow(x.temp, pal.glowPaint(x.sun, x.day), tops[i] + 9, height), lineHeight = 1.2f) }
   // The light: its band reaches 4 px into the top of the zone of the rain; the peak of each day written.
@@ -285,9 +286,11 @@ internal fun DrawScope.drawAiryDays(m: TextMeasurer, h: AiryDayPlan, pal: BoardP
   }
   // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column, under the line of sunshine.
   if (h.dC > 0) h.bins.forEachIndexed { i, list -> list.forEach { b -> cloudStrokes(pal, h.xIn(i, b.k * 3 + 1.5), (cw - 12) / 8, 56 + h.sh, b.sky) } }
-  // Each figure made to read where it is written: on the glow of its column, the night and the veil over it (`tempOnGlow`).
-  drawTemps(m, pal, days, cw, h.wa, height, ::yOf, frame, 16f, 14f, 27f, freeze = true) { t, x, y, layers ->
-    pal.tempOnGlow(t, pal.glowPaint(days[(x / cw).toInt().coerceIn(0, days.size - 1)].sun, true), y, height, layers)
+  // Each figure made to read where it is written: on the glow of its column, the night and the veil over it (`tempOnGlow`); a
+  // figure written across the edge of a day (the curve goes on from one day to the next) reads on the columns of both.
+  drawTemps(m, pal, days, cw, h.wa, height, ::yOf, frame, 16f, 14f, 27f, freeze = true) { t, x, y, sets ->
+    val cols = listOf(x - 13, x + 13).map { kotlin.math.floor(it / cw).toInt().coerceIn(0, days.size - 1) }.distinct()
+    pal.tempOnGlow(t, cols.map { pal.glowPaint(days[it].sun, true) }, y, height, sets)
   }
   // The light: its band reaches 2 px into the top of the zone of the rain.
   if (h.dL > 0) lightLine(pal, h.lit.map { it.first to it.second }, h.top, 179 + h.dC + h.sh + 2, h.dL - 1, h.wa)

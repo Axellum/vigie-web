@@ -192,29 +192,53 @@ internal fun DrawScope.drawTemps(
   bottom: Float = BOTTOM_SIZE,
   above: Float = 26f,
   freeze: Boolean = false,
-  ink: ((t: Double, x: Float, y: Float, layers: List<Pair<Color, Float>>) -> Color)? = null,
+  ink: ((t: Double, x: Float, y: Float, sets: List<List<Pair<Color, Float>>>) -> Color)? = null,
 ) {
   val k = density
   val nc = frame?.cols ?: 0
   val mx = days.mapIndexed { i, d -> Offset(cw * (i + 0.5f) * k, yOf(d.tmax) * k) }
   val mn = days.mapIndexed { i, d -> Offset(cw * (i + 0.5f) * k, yOf(d.tmin) * k) }
   val placed = frame?.let { placeTurns(m, it, w, peak, bottom, above) }.orEmpty()
-  if (freeze) freezeLine(m, pal, frame?.hours.orEmpty().map { it.c } + days.drop(nc).flatMap { listOf(it.tmax, it.tmin) }, yOf(0.0), w)
-  // What is drawn over the ground under a figure: the night behind the curve, and the curve's veil for a figure under it (its
-  // colour along the line, 34 % at the curve's top fading to nothing at its foot, as [drawCurveLine] draws it).
+  if (freeze) {
+    // The line gives way to the figures written across it: the peaks and dips of the curve, the high and low of the other days.
+    val holes =
+      placed.map { it.box } +
+        days.withIndex().drop(nc).flatMap { (i, d) ->
+          val x = cw * (i + 0.5f)
+          listOf(figureBox("${HomeBoard.fmt(d.tmax)}°", peak, x, yOf(d.tmax) - above), figureBox("${HomeBoard.fmt(d.tmin)}°", bottom, x, yOf(d.tmin) + 7))
+        }
+    freezeLine(m, pal, frame?.hours.orEmpty().map { it.c } + days.drop(nc).flatMap { listOf(it.tmax, it.tmin) }, yOf(0.0), w, holes)
+  }
+  // What is drawn over the ground under a figure: the band of a night ([drawNights]: each column's, inside it) and the curve's
+  // veil for a figure under it (its colour along the line, 34 % at the curve's top fading to nothing at its foot, as
+  // [drawCurveLine] draws it). The band is read over the whole figure, 13 px each side and 7 px up and down; a figure astride its
+  // edge reads on both grounds, with and without it; the veil is read at the top and at the foot of the figure (the card's
+  // `nightsAt` and `veilAt`, 2026-12-20: « -18° » read at 3.6:1 on the night half of it).
   val veilTop = frame?.points?.minOfOrNull { it.y }
   val veilFoot = frame?.let { it.zoneBottom - 4 }
-  fun layers(t: Double, x: Float, y: Float, under: Boolean): List<Pair<Color, Float>> {
-    val out = ArrayList<Pair<Color, Float>>()
-    val f = frame
-    if (f != null && y >= f.zoneTop && y <= f.zoneBottom) {
-      val i = (x / f.cw).toInt()
-      if (i in 0 until f.cols && f.s.nights[f.first + i].any { x >= f.x(it.from) && x <= f.x(it.to) }) out += pal.night.copy(alpha = 1f) to pal.night.alpha
-    }
-    if (under && veilTop != null && veilFoot != null && veilFoot > veilTop) out += pal.temperature(t) to 0.34f * (1 - ((y - veilTop) / (veilFoot - veilTop)).coerceIn(0f, 1f))
-    return out
+  val bandTop = frame?.let { maxOf(0f, it.zoneTop) } ?: 0f
+  val bands: List<Pair<Float, Float>> =
+    frame?.let { f ->
+      (0 until f.cols).flatMap { i ->
+        val left = f.cw * i + 1
+        val right = f.cw * (i + 1) - 1
+        f.s.nights[f.first + i].map { f.x(it.from).coerceIn(left, right) to f.x(it.to).coerceIn(left, right) }.filter { it.second > it.first }
+      }
+    }.orEmpty()
+  val band = pal.night.copy(alpha = 1f) to pal.night.alpha
+  fun nightsAt(x: Float, y: Float): List<Pair<Color, Float>?> {
+    val f = frame ?: return listOf(null)
+    val hit = if (y + 7 < bandTop || y - 7 > f.zoneBottom) emptyList() else bands.filter { it.first <= x + 13 && x - 13 <= it.second }.sortedBy { it.first }
+    if (hit.isEmpty()) return listOf(null)
+    var reach = x - 13
+    for ((a, b) in hit) if (a <= reach) reach = maxOf(reach, b)
+    return if (reach >= x + 13 && y - 7 >= bandTop && y + 7 <= f.zoneBottom) listOf(band) else listOf(band, null)
   }
-  fun inkOf(t: Double, x: Float, y: Float, under: Boolean): Color = ink?.invoke(t, x, y, layers(t, x, y, under)) ?: pal.temperature(t)
+  fun veilAt(t: Double, y: Float): Pair<Color, Float>? =
+    if (veilTop != null && veilFoot != null && veilFoot > veilTop) pal.temperature(t) to 0.34f * (1 - ((y - veilTop) / (veilFoot - veilTop)).coerceIn(0f, 1f)) else null
+  fun inkOf(t: Double, x: Float, y: Float, under: Boolean): Color =
+    ink?.invoke(t, x, y, nightsAt(x, y).flatMap { night -> (if (under) listOf(veilAt(t, y - 7), veilAt(t, y + 7)) else listOf(null)).map { veil -> listOfNotNull(night, veil) } })
+      ?: pal.temperature(t)
   // The curves in a layer of their own, so that the dots are hollow: the columns show through them.
   drawContext.canvas.saveLayer(Rect(0f, 0f, w * k, height * k), Paint())
   if (nc < days.size) {
