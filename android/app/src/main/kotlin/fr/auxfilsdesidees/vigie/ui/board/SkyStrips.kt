@@ -330,14 +330,16 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
       drawRoundRect(c, Offset(q.a + 0.5f, h.base + 1), Size(q.b - q.a - 1, 3f), CornerRadius(1f))
     }
   }
+  // The time of now and a new day's name in white as the other hours (the card's since vigie-api #404): the accent did not read on
+  // the gold of a sunny header.
   h.list.forEachIndexed { i, x ->
-    val (text, colour) =
+    val text =
       when {
-        i == 0 -> HomeBoard.hm(max(h.now, h.h0), h.p.utcOffsetS) to SkyColours.accent
-        h.newDay[i] -> HomeBoard.dayName(HomeBoard.localDay(x.ts, h.p.utcOffsetS)) to SkyColours.accent
-        else -> HomeBoard.hourOnly(x.ts, h.p.utcOffsetS) to SkyColours.text
+        i == 0 -> HomeBoard.hm(max(h.now, h.h0), h.p.utcOffsetS)
+        h.newDay[i] -> HomeBoard.dayName(HomeBoard.localDay(x.ts, h.p.utcOffsetS))
+        else -> HomeBoard.hourOnly(x.ts, h.p.utcOffsetS)
       }
-    skyLabel(tm, text, h.mid(i), 2f, 13f, colour, lineHeight = 1.17f)
+    skyLabel(tm, text, h.mid(i), 2f, 13f, SkyColours.text, lineHeight = 1.17f)
   }
   drawSkyWind(tm, pal, h.look.skyWind, h.wind, h::left, h::width, h.yWind)
 }

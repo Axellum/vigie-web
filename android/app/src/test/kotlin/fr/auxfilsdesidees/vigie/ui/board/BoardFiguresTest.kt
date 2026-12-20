@@ -91,7 +91,7 @@ class BoardFiguresTest {
       assertEquals(strip.slots.size, c.figures.size)
       for ((i, f) in c.figures.withIndex()) {
         val x = strip.slots[i]
-        assertEquals("${f.text} at ${f.x}", pal.columnInk(x.temp, x.sun, x.day, f.top + 15 * 0.6f, plan.height), f.ink)
+        assertEquals("${f.text} at ${f.x}", pal.columnInk(x.temp, x.sun, x.day, f.top + 15 * 0.6f, plan.body), f.ink)
         if (f.ink != pal.temperature(x.temp)) apart++
       }
       // The strip of the widgets: its figures 13 px, 19 px over its curve.
@@ -157,7 +157,7 @@ class BoardFiguresTest {
       assertEquals("${t.text} at ${t.at}", !t.peak, veiled)
     }
     // The plan writes them in the ink of the days, on their columns.
-    assertEquals(dayFigures(pal, plan.days, plan.cw, plan.wa, plan::yOf, plan.frame, 16f, 14f, 27f, true, daysInk(pal, days, plan.cw, plan.height), width).figures.map { it.ink }, plan.figures(pal, width).figures.map { it.ink })
+    assertEquals(dayFigures(pal, plan.days, plan.cw, plan.wa, plan::yOf, plan.frame, 16f, 14f, 27f, true, daysInk(pal, days, plan.cw, plan.body, plan.paints(pal)), width).figures.map { it.ink }, plan.figures(pal, width).figures.map { it.ink })
   }
 
   @Test

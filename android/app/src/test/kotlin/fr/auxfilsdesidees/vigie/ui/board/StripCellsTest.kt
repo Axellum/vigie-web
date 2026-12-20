@@ -66,8 +66,8 @@ class StripCellsTest {
 
   /**
    * The bounds of the card at work in the cells (the review of 2026-12-20: they were held by no test): at each bound a figure takes
-   * the colour of its step, just under it the colour of the step under; the gust of the classic hours from 40 km/h, the fresh snow
-   * of the classic days from 1 cm, the rain of an hour from 0.1 mm.
+   * the colour of its step, just under it the colour of the step under; the gust of the classic hours from 5 km/h above its wind
+   * (from 40 km/h before vigie-api #404), the fresh snow of the classic days from 1 cm, the rain of an hour from 0.1 mm.
    */
   @Test
   fun `the cells of Classique change their colour at each bound of the card and not just under it`() {
@@ -92,8 +92,8 @@ class StripCellsTest {
         assertEquals("${pal.theme} chance $b", pal.stripTone(Step.Chance, b), c[1].chance!!.colour)
         assertTrue("${pal.theme} chance under $b", c[1].chance!!.colour != c[2].chance!!.colour)
       }
-      // The gust of a classic hour from 40 km/h.
-      val g = hourCells { i, s -> when (i) { 1 -> s.copy(gust = 40.0); 2 -> s.copy(gust = 39.99); else -> s } }
+      // The gust of a classic hour from 5 km/h above its wind (vigie-api #404).
+      val g = hourCells { i, s -> when (i) { 1 -> s.copy(wind = 30.0, gust = 35.0); 2 -> s.copy(wind = 30.0, gust = 34.99); else -> s } }
       assertTrue(g[1].gust != null)
       assertNull(g[2].gust)
       val ds = HomeBoard.days(p, now, 14)
@@ -131,8 +131,10 @@ class StripCellsTest {
     assertEquals("#eaaecb", hex(c[1].gust!!.colour)) // 65 km/h: the fourth step
     assertTrue(c[1].gust!!.bold)
     assertNull(c[3].wind)
-    assertEquals("#ccb7e9", hex(c[3].gust!!.colour)) // 55 km/h, written from 40
+    assertNull(c[3].gust) // 55 km/h with no wind to be 5 km/h above (the card's since vigie-api #404)
     assertEquals(dark.t3, c[3].chance!!.colour) // 20 %: under the first step, grey
+    // A gust has its line from 5 km/h above its wind only.
+    strip.slots.forEachIndexed { i, x -> if (!gusty(x.wind, x.gust)) assertNull("hour $i", c[i].gust) else assertTrue("hour $i", c[i].gust != null) }
     // An hour without rain nor a chance of 10 % writes neither.
     val dry = strip.slots.indices.filter { i -> strip.slots[i].mm.let { it == null || it < 0.1 } && (strip.slots[i].chance ?: 0.0) < 10 }
     for (i in dry) assertTrue(c[i].rain == null && c[i].chance == null)
@@ -165,18 +167,30 @@ class StripCellsTest {
   }
 
   @Test
-  fun `the hours of Nuages write the chance, the wind and the strong gusts in the colours of their steps`() {
+  fun `the hours of Nuages write their amount or else their chance, the wind and its gust in the colours of their steps`() {
     val strip = hours()
-    val c = AiryHourPlan(p, now, strip, w / strip.shown).cells(dark)
-    assertEquals("#98c5fc", hex(c[4].chance!!.colour))
-    assertFalse(c[4].chance!!.bold)
-    assertEquals("70\u00A0%", c[4].chance!!.text)
-    assertEquals(dark.t3, c[3].chance!!.colour)
+    val h = AiryHourPlan(p, now, strip, w / strip.shown)
+    val c = h.cells(dark)
+    // The amount of each hour is the rain of the slices of its veil, else its chance from 10 %, else nothing (vigie-api #404).
+    var amounts = 0
+    var chances = 0
+    strip.slots.forEachIndexed { i, x ->
+      val mm = hourMm(h.slices, x.ts, x.ts + h.span)
+      when {
+        mm >= 0.05 -> { amounts++; assertEquals(HomeBoard.mmText(mm), c[i].rain!!.text); assertTrue(c[i].rain!!.bold) }
+        (x.chance ?: 0.0) >= 10 -> { chances++; assertEquals("${HomeBoard.fmt(x.chance!!)}\u00A0%", c[i].rain!!.text); assertFalse(c[i].rain!!.bold) }
+        else -> assertNull("hour $i", c[i].rain)
+      }
+    }
+    assertTrue(chances > 0)
+    assertEquals(h.hasA, amounts + chances > 0)
+    if (hourMm(h.slices, strip.slots[4].ts, strip.slots[4].ts + h.span) < 0.05) assertEquals("#98c5fc", hex(c[4].rain!!.colour))
+    if (hourMm(h.slices, strip.slots[3].ts, strip.slots[3].ts + h.span) < 0.05) assertEquals(dark.t3, c[3].rain!!.colour)
     assertEquals("#ccb7e9", hex(c[1].wind!!.colour))
-    assertEquals("65", c[1].gust!!.text)
+    assertEquals("${HomeBoard.gustsAbbr()}\u00A065", c[1].gust!!.text)
     assertEquals("#eaaecb", hex(c[1].gust!!.colour))
     assertNull(c[3].wind)
-    assertNull(c[3].gust) // 55 km/h: the hours of Nuages write a gust from 60 only
+    assertNull(c[3].gust) // no wind for it to be 5 km/h above
   }
 
   @Test
@@ -223,11 +237,12 @@ class StripCellsTest {
         ds.forEachIndexed { i, d ->
           val ink = h.sunInk(pal, i)
           assertEquals(ink, cells[i].sun!!.colour)
+          // On the paint of its tile under its header, the gold of its top down to the line (vigie-api #404).
+          val paint = h.paints(pal)[i]
           // « 0 h » in the faintest grey, any sunshine under 1 hour in the grey of the text (the card's).
           val tone = when { d.sunshineH!! < 0.05 -> pal.t4; d.sunshineH!! < 1 -> pal.t3; else -> pal.stripTone(Step.Sun, d.sunshineH!!)!! }
-          assertEquals("$t ${pal.theme} sun $share, ${d.sunshineH} h", pal.inkOnGlow(tone, listOf(pal.glowPaint(d.sun, true)), h.sunMid - 9, h.sunMid + 9, h.height), ink)
-          val paint = pal.glowPaint(d.sun, true)
-          val grounds = pal.grounds.flatMap { g -> listOf(h.sunMid - 9, h.sunMid, h.sunMid + 9).map { y -> TempScale.mix(g, paint.colour, paint.at(y, h.height).toDouble()) } }
+          assertEquals("$t ${pal.theme} sun $share, ${d.sunshineH} h", pal.inkOnGlow(tone, listOf(paint), h.sunMid - 9, h.sunMid + 9, h.body), ink)
+          val grounds = pal.grounds.flatMap { g -> listOf(h.sunMid - 9, h.sunMid, h.sunMid + 9).map { y -> TempScale.mix(g, paint.colour, paint.at(y, h.body).toDouble()) } }
           fun worst(c: androidx.compose.ui.graphics.Color) = grounds.minOf { TempScale.contrast(c, it) }
           val got = worst(ink)
           val best = maxOf(worst(androidx.compose.ui.graphics.Color.White), worst(androidx.compose.ui.graphics.Color.Black))
@@ -237,9 +252,12 @@ class StripCellsTest {
             assertTrue(what, pal.theme == TempScale.Theme.Dark && t < themes.size && got >= best - 0.06 && got >= 4.1)
           }
           // From 1 hour, a gold (its hue from 30 to 55°), never the grey of the text: always on the card's grounds, as the card's;
-          // on the page of a dark theme, where the gold top of a sunny column leaves only white to read, white.
+          // on the page of a dark theme, where the gold top of a sunny tile leaves only white or black to read, the one of the two
+          // that reads better there (the card's rule since vigie-api #404: on the page of « Ciel Vigie », black at 4.5:1 where
+          // white reads at 4.2:1 under a full sun).
           val gold = hue(ink) in 30.0..55.0
-          if (d.sunshineH!! >= 1) assertTrue("$what: hue ${hue(ink)}", gold || (t < themes.size && ink == androidx.compose.ui.graphics.Color(1f, 1f, 1f)))
+          val end = hue(ink) < 0 && (minOf(ink.red, ink.green, ink.blue) > 0.97f || maxOf(ink.red, ink.green, ink.blue) < 0.03f)
+          if (d.sunshineH!! >= 1) assertTrue("$what: hue ${hue(ink)}", gold || (t < themes.size && end))
         }
       }
     }

@@ -506,7 +506,7 @@ private fun DrawScope.moonFace(cx: Float, cy: Float, r: Float, p: MoonArc, glow:
 }
 
 /** The rain at the foot of the sky in a veil smoothed through the middle of its steps, in the colour of each, more opaque at its top. */
-private fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float) {
+internal fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float) {
   val run = ArrayList<RainSpan>()
   fun flush() {
     if (run.isEmpty()) return
