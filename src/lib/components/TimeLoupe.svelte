@@ -120,8 +120,8 @@
 	/**
 	 * The freezing point across the temperatures, from `x0` to `x1` at `y`, where they go through 0 °C (one below and one above):
 	 * dashed, in the colour of 0 °C, giving way, 2 px each side, to the figures written across it (`holes`), as the card's
-	 * `freezeLine`. Its figure over its left end, else over its right end, else under them, where no figure covers it: over the
-	 * left end alone, the temperature of now, near 0 °C, hid it.
+	 * `freezeLine`. Its figure over its left end, else under it, else at its right end (past the width of a narrow screen),
+	 * where no figure covers it: over the left end alone, the temperature of now, near 0 °C, hid it.
 	 */
 	const freezeLine = (vals: number[], y: number, x0: number, x1: number, holes: Box[]): string => {
 		if (!vals.some((v) => v < 0) || !vals.some((v) => v > 0)) return '';
@@ -132,8 +132,8 @@
 			lw = words.length * 6 + 2,
 			label = [
 				{ x: x0 + 3, y: y - 13, w: lw, h: 12 },
-				{ x: x1 - lw - 3, y: y - 13, w: lw, h: 12 },
 				{ x: x0 + 3, y: y + 2, w: lw, h: 12 },
+				{ x: x1 - lw - 3, y: y - 13, w: lw, h: 12 },
 				{ x: x1 - lw - 3, y: y + 2, w: lw, h: 12 }
 			].find((l) => !holes.some((b) => meets(b, l)));
 		const gaps = holes
