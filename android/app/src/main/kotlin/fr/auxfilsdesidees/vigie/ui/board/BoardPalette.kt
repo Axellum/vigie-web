@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
@@ -26,7 +27,8 @@ internal data class BoardPalette(
   val rain: Color,
   val rainLight: Color,
   val rainHeavy: Color,
-  val ramp: List<Color>,
+  /** The ramp of the temperatures on [TempScale]. */
+  val temps: TempScale.Ramp,
   val glowNight: Color,
   val glowCloud: Color,
   val glowSun: Color,
@@ -38,13 +40,8 @@ internal data class BoardPalette(
   /** The tint of a night behind the curve of the days (the dark theme's #0A1120 at 30 %); the light theme's is #12171C at 7 %. */
   val night: Color = Color(0xFF0A1120).copy(alpha = 0.30f),
 ) {
-  /** The colour of a temperature on the ramp of the card (−10, 0, 12, 24, 36 °C); [t2] without one. */
-  fun temperature(t: Double?): Color {
-    if (t == null) return t2
-    if (t <= STOPS[0]) return ramp[0]
-    for (i in 1 until 5) if (t <= STOPS[i]) return lerp(ramp[i - 1], ramp[i], ((t - STOPS[i - 1]) / (STOPS[i] - STOPS[i - 1])).toFloat())
-    return ramp[4]
-  }
+  /** The colour of a temperature on the scale of the app ([TempScale]); [t2] without one. */
+  fun temperature(t: Double?): Color = if (t == null) t2 else TempScale.colour(t, temps)
 
   /** The colour of a rain rate in mm per hour: light under 1, moderate under 3, heavy above. */
   fun rainOf(mmH: Double): Color = if (mmH >= 3) rainHeavy else if (mmH >= 1) rain else rainLight
@@ -73,8 +70,6 @@ internal data class BoardPalette(
   }
 
   companion object {
-    private val STOPS = doubleArrayOf(-10.0, 0.0, 12.0, 24.0, 36.0)
-
     /**
      * The palette of the boards in the theme of the app (« Couleurs de l'appli »): [Light] over a light theme, else [Dark];
      * with the accent of Material You when it is chosen. The drawn sky keeps [Dark] on the sky itself, as the card.
@@ -105,7 +100,7 @@ internal data class BoardPalette(
         rain = c(0x58B4FF),
         rainLight = c(0x7FD1FF),
         rainHeavy = c(0x3A8CF0),
-        ramp = listOf(c(0x7FB2FF), c(0x5CD6FF), c(0x7BE495), c(0xFFC94A), c(0xFF6B4A)),
+        temps = TempScale.Ramp.CardDark,
         glowNight = c(0x6F8FE0),
         glowCloud = c(0xA9B6C4),
         glowSun = c(0xFFC94A),
@@ -142,7 +137,7 @@ internal data class BoardPalette(
         rain = c(0x1E78D6),
         rainLight = c(0x4A9BE8),
         rainHeavy = c(0x155DB0),
-        ramp = listOf(c(0x2F6FDB), c(0x0A88B8), c(0x2E9E55), c(0xC77A00), c(0xD0391E)),
+        temps = TempScale.Ramp.CardLight,
         glowNight = c(0x4A68C4),
         glowCloud = c(0x8C9AAA),
         glowSun = c(0xF0B400),
