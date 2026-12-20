@@ -2,9 +2,12 @@ package fr.auxfilsdesidees.vigie.ui.board
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.VigieParser
+import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -91,7 +94,7 @@ class BoardFiguresTest {
       assertEquals(strip.slots.size, c.figures.size)
       for ((i, f) in c.figures.withIndex()) {
         val x = strip.slots[i]
-        assertEquals("${f.text} at ${f.x}", pal.columnInk(x.temp, x.sun, x.day, f.top + 15 * 0.6f, plan.height), f.ink)
+        assertEquals("${f.text} at ${f.x}", pal.columnInk(x.temp, x.sun, x.day, f.top + 15 * 0.6f, plan.body), f.ink)
         if (f.ink != pal.temperature(x.temp)) apart++
       }
       // The strip of the widgets: its figures 13 px, 19 px over its curve.
@@ -157,7 +160,33 @@ class BoardFiguresTest {
       assertEquals("${t.text} at ${t.at}", !t.peak, veiled)
     }
     // The plan writes them in the ink of the days, on their columns.
-    assertEquals(dayFigures(pal, plan.days, plan.cw, plan.wa, plan::yOf, plan.frame, 16f, 14f, 27f, true, daysInk(pal, days, plan.cw, plan.height), width).figures.map { it.ink }, plan.figures(pal, width).figures.map { it.ink })
+    assertEquals(dayFigures(pal, plan.days, plan.cw, plan.wa, plan::yOf, plan.frame, 16f, 14f, 27f, true, daysInk(pal, days, plan.cw, plan.body, plan.paints(pal)), width).figures.map { it.ink }, plan.figures(pal, width).figures.map { it.ink })
+  }
+
+  /**
+   * The plan writes the figures of the days on its tiles as it paints them, not on the bare glow of their sun: in « Ciel Vigie »,
+   * a sunny day without a line of sunshine keeps its gold under what white reads on from the top of its tile ([dayTile]), and the
+   * figures there take their colour on that (the review of 2026-12-20).
+   */
+  @Test
+  fun `the figures of the days take their colour on the tiles as the plan paints them`() {
+    VigieColors.palette = AppPalette.Sky
+    try {
+      val pal = BoardPalette.current
+      val p = paris(-9.0)
+      val now = p.serverUtc
+      val days = HomeBoard.days(p, now, 14).map { it.copy(sun = 1.0, share = 1.0, sunshineH = null) }
+      val plan = AiryDayPlan(p, now, days, w / minOf(days.size, HomeBoard.dayCols(w)))
+      assertEquals(0f, plan.sh)
+      val width: (String, Boolean) -> Float = { t, peak -> figureWidth(t, if (peak) 16f else 14f) }
+      fun inks(ink: (Double, Float, Float, List<List<Pair<Color, Float>>>) -> Color) =
+        dayFigures(pal, plan.days, plan.cw, plan.wa, plan::yOf, plan.frame, 16f, 14f, 27f, true, ink, width).figures.map { it.ink }
+      val tiles = inks(daysInk(pal, days, plan.cw, plan.body, plan.paints(pal)))
+      assertEquals(tiles, plan.figures(pal, width).figures.map { it.ink })
+      assertTrue("the case tells the tiles from the bare glow", tiles != inks(daysInk(pal, days, plan.cw, plan.body)))
+    } finally {
+      VigieColors.palette = AppPalette.Sky
+    }
   }
 
   @Test
@@ -223,5 +252,33 @@ class BoardFiguresTest {
     // The tile of the air carries its feels-like when no humidity is given.
     val air = NearbyBoard.beachTiles(brest.copy(tempC = 29.0, feelsLikeC = 31.0, humidityPct = null), brest.serverUtc, null, null).first { it.key == "Air" }
     assertEquals(31.0, air.detailTempC!!, 0.0)
+  }
+
+  /**
+   * The width of a figure is measured once for its measurer: the same text, size, weight and density again is not measured again;
+   * another of them, or another measurer (made again with the density or the fonts), is.
+   */
+  @Test
+  fun `a text is measured once for its measurer`() {
+    var measured = 0
+    val one = Any()
+    val other = Any()
+    fun width(m: Any, text: String, size: Float = 15f, weight: FontWeight = FontWeight.Bold, density: Float = 3f) =
+      TextWidths.of(m, AnnotatedString(text), size, weight, density) {
+        measured++
+        text.length * size / 2
+      }
+    assertEquals(22.5f, width(one, "12°"), 0f)
+    assertEquals(22.5f, width(one, "12°"), 0f)
+    assertEquals(1, measured)
+    width(one, "13°")
+    width(one, "12°", size = 13f)
+    width(one, "12°", weight = FontWeight.Medium)
+    width(one, "12°", density = 2.625f)
+    width(other, "12°")
+    assertEquals(6, measured)
+    width(one, "13°")
+    width(other, "12°")
+    assertEquals(6, measured)
   }
 }
