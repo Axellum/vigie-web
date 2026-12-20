@@ -77,6 +77,7 @@ function unknown(): Point {
 
 /** The labels of the facts of the weather of a place, each left out with its value. */
 const FACTS = [
+	'w.wind',
 	'w.humidity',
 	'w.pressure',
 	'w.uv',
@@ -94,11 +95,20 @@ const near = (weather: Point, lang: 'fr' | 'en' = 'fr') =>
 		render(PointWeather, { props: { lang, weather, parts: [...PARTS], now: weather.generated ?? 0 } }).body
 	);
 
+/** The labels of the facts written (`<dt>`), each as its text. */
+const labels = (weather: Point, lang: 'fr' | 'en' = 'fr') =>
+	[
+		...render(PointWeather, {
+			props: { lang, weather, parts: [...PARTS], now: weather.generated ?? 0 }
+		}).body.matchAll(/<dt[^>]*>([^]*?)<\/dt>/g)
+	].map(([, inner]) => text(inner).trim());
+
 describe('the weather of a place writes no dash for an unknown value', () => {
 	it('writes every fact of the recorded answer', () => {
 		const out = near(withSea());
 		const tr = translator('fr');
-		for (const key of FACTS) expect(out).toContain(tr(key));
+		const written = labels(withSea());
+		for (const key of FACTS) expect(written).toContain(tr(key));
 		expect(out).toMatch(/run de \d\d h UTC/);
 		expect(out).not.toMatch(DASH);
 	});
@@ -108,7 +118,8 @@ describe('the weather of a place writes no dash for an unknown value', () => {
 			const out = near(unknown(), lang);
 			expect(out).not.toMatch(DASH);
 			const tr = translator(lang);
-			for (const key of FACTS) expect(out).not.toContain(tr(key));
+			const written = labels(unknown(), lang);
+			for (const key of FACTS) expect(written).not.toContain(tr(key));
 			// The sea's swell, known, stays; the ensemble keeps its credit, without the run it does not know.
 			expect(out).toContain(translator(lang)('w.swell'));
 			expect(out).toContain(
@@ -117,6 +128,71 @@ describe('the weather of a place writes no dash for an unknown value', () => {
 					: 'PE-AROME, Météo-France (Licence Ouverte 2.0). A model'
 			);
 		});
+});
+
+// The rain of the hour of a place without its rate (Météo-France's radar extended in Martinique and Guadeloupe gives none): the
+// sentence says the rain alone, never « jusqu'à – mm/h ». The parts of the weather each page shows it with: /near, the card of a
+// town (`TownCard`), the bubble of a spot (`sea/SpotBubble`) and of a town (`sea/TownBubble`) on the sea map.
+const SHOWN_WITH = {
+	near: [...PARTS, 'rain'],
+	TownCard: ['now', 'rain', 'charts', 'days'],
+	SpotBubble: ['now', 'rain', 'days', 'marine'],
+	TownBubble: ['now', 'rain']
+} as const;
+const withRain = (horizonMinutes: number): Point => ({
+	...withSea(),
+	rain: {
+		stepMinutes: 15,
+		mmPerStep: [0.2, 0.4, 0, 0],
+		expected60: true,
+		maxMmH: null,
+		attribution: null,
+		horizonMinutes
+	}
+});
+
+describe('the rain of the hour without its rate', () => {
+	for (const [where, parts] of Object.entries(SHOWN_WITH))
+		for (const lang of ['fr', 'en'] as const)
+			it(`says the rain alone in ${where}, ${lang === 'fr' ? 'in French' : 'in English'}`, () => {
+				const tr = translator(lang);
+				for (const [minutes, sentence] of [
+					[60, tr('w.rainSomeNoRate')],
+					[30, tr('w.rainSome30NoRate')]
+				] as const) {
+					const w = withRain(minutes);
+					const out = text(
+						render(PointWeather, { props: { lang, weather: w, parts: [...parts], now: w.generated ?? 0 } })
+							.body
+					);
+					expect(out, String(minutes)).toContain(sentence);
+					expect(out, String(minutes)).not.toMatch(DASH);
+					expect(out, String(minutes)).not.toContain('mm/h.');
+				}
+			});
+
+	it('is the sentence these pages show, through the weather of a place', () => {
+		const src = (f: string) => readFileSync(join(process.cwd(), f), 'utf-8');
+		expect(src('src/lib/components/TownCard.svelte')).toMatch(
+			/<PointWeather [^>]*parts=\{\['now', 'rain', 'charts', 'days'\]\}/
+		);
+		expect(src('src/lib/sea/SpotBubble.svelte')).toMatch(
+			/<PointWeather [^>]*parts=\{\['now', 'rain', 'days', 'marine'\]\}/
+		);
+		expect(src('src/lib/sea/TownBubble.svelte')).toMatch(/<PointWeather [^>]*parts=\{\['now', 'rain'\]\}/);
+	});
+});
+
+describe('the wind of a place', () => {
+	it('keeps a gust known without its mean wind', () => {
+		const p = withSea();
+		p.current = { ...p.current!, windKmh: null, windDeg: null, gustKmh: 48 };
+		const tr = translator('fr');
+		const out = near(p);
+		expect(out).toContain(tr('w.wind'));
+		expect(out).toContain(tr('w.gust', { v: '48 km/h' }).replace(/\u00a0/g, ' '));
+		expect(out).not.toMatch(DASH);
+	});
 });
 
 describe('the tip of a town writes no dash for an unknown value', () => {

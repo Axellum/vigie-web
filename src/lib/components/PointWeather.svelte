@@ -153,12 +153,16 @@
 				</span>
 			</div>
 			<dl class="facts">
-				{#if known(current.windKmh)}
+				<!-- The wind with what of it is known: a gust known without the mean wind stays, alone. -->
+				{#if known(current.windKmh) || known(current.gustKmh)}
 					<dt>{tr('w.wind')}</dt>
 					<dd class="data">
-						{fmt.wind(current.windKmh)}
-						{#if known(current.windDeg)}{compass(lang, current.windDeg)}{/if}{#if known(current.gustKmh)},
-							{tr('w.gust', { v: fmt.wind(current.gustKmh) })}{/if}
+						{#if known(current.windKmh)}{fmt.wind(current.windKmh)}
+							{#if known(current.windDeg)}{compass(
+									lang,
+									current.windDeg
+								)}{/if}{/if}{#if known(current.gustKmh)}{#if known(current.windKmh)},
+							{/if}{tr('w.gust', { v: fmt.wind(current.gustKmh) })}{/if}
 					</dd>
 				{/if}
 				{#if known(current.humidityPct)}
@@ -182,15 +186,22 @@
 			<h3>{tr(halfHour ? 'w.rain30' : 'w.rain60')}</h3>
 			{#if halfHour}
 				<p>
+					<!-- A rate unknown (the radar extended in Martinique): the sentence without it, never a dash. -->
 					{weather.rain.expected60
-						? tr('w.rainSome30', { v: number(lang, weather.rain.maxMmH) })
+						? weather.rain.maxMmH != null
+							? tr('w.rainSome30', { v: number(lang, weather.rain.maxMmH) })
+							: tr('w.rainSome30NoRate')
 						: tr('w.rainNone30')}
 				</p>
 				<p class="muted small">{tr('w.rainRadarExtended')}</p>
 			{:else if weather.rain.expected60 === false}
 				<p>{tr('w.rainNone')}</p>
 			{:else if weather.rain.expected60}
-				<p>{tr('w.rainSome', { v: number(lang, weather.rain.maxMmH) })}</p>
+				<p>
+					{weather.rain.maxMmH != null
+						? tr('w.rainSome', { v: number(lang, weather.rain.maxMmH) })
+						: tr('w.rainSomeNoRate')}
+				</p>
 			{/if}
 			{#if rates?.length}
 				<ol class="steps five" aria-label={tr('w.rainFive')}>
