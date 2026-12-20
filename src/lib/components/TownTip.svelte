@@ -20,6 +20,7 @@
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { fmt, hourLabel, iconSvg } from '#lib/widget/boardArt.js';
+	import { dayRainTone, stripTone } from '#lib/widget/stripTones.js';
 	import type { TownPlaceKind } from '#lib/townPlaces.js';
 
 	let {
@@ -61,6 +62,9 @@
 		weather.daily.find((d) => d.date === new Date((now + off) * 1000).toISOString().slice(0, 10))
 	);
 	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
+	// The figures of the hours and of the day in the colours of their steps, as the card's (`stripTones`); an unknown one is left
+	// out, never a dash.
+	const tone = $derived(dark ? 'dark' : 'light');
 	const css = (stops: { offset: number; colour: string }[]) =>
 		`linear-gradient(to bottom,${stops.map((s) => `${s.colour} ${Math.round(s.offset * 100)}%`).join(',')})`;
 	const arrow = (from: number | null, colour: string) =>
@@ -134,8 +138,15 @@
 					<small>{hourLabel(lang, s.ts, off)}</small>
 					{@html iconSvg(P, s.kind, 22)}
 					<b style:color={tempColour(P, s.temp)}>{fmt(lang, s.temp)}°</b>
-					<i class="mm" style:color={P.rain}>{s.mm != null && s.mm >= 0.1 ? fmt(lang, s.mm, 1) : ''}</i>
-					<i class="wd">{@html arrow(s.deg, P.t3)}{fmt(lang, s.wind)}</i>
+					<i class="mm" style:color={stripTone(tone, 'rain', s.mm, 'column') ?? P.rain}
+						>{s.mm != null && s.mm >= 0.1 ? fmt(lang, s.mm, 1) : ''}</i
+					>
+					<i class="wd" style:color={stripTone(tone, 'wind', s.wind, 'column')}
+						>{#if s.wind != null}{@html arrow(s.deg, stripTone(tone, 'wind', s.wind, 'column') ?? P.t3)}{fmt(
+								lang,
+								s.wind
+							)}{/if}</i
+					>
 				</div>
 			{/each}
 		</div>
@@ -143,9 +154,14 @@
 	{#if today}
 		<div class="day">
 			<span>{tr('towns.today')}</span>
-			<b style:color={tempColour(P, today.tmaxC)}>{fmt(lang, today.tmaxC)}°</b>
-			<span style:color={tempColour(P, today.tminC)}>{fmt(lang, today.tminC)}°</span>
-			<span class="mmd"
+			{#if today.tmaxC != null}<b style:color={tempColour(P, today.tmaxC)}>{fmt(lang, today.tmaxC)}°</b>{/if}
+			{#if today.tminC != null}<span style:color={tempColour(P, today.tminC)}>{fmt(lang, today.tminC)}°</span
+				>{/if}
+			<span
+				class="mmd"
+				style:color={today.rainMm != null && today.rainMm >= 0.5
+					? dayRainTone(tone, today.rainPeakMmH)
+					: undefined}
 				>{today.rainMm != null && today.rainMm >= 0.1
 					? `${fmt(lang, today.rainMm, 1)} mm`
 					: tr('towns.dry')}</span

@@ -40,6 +40,7 @@
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
+	import { dayRainTone, stripTone } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -244,6 +245,9 @@
 
 	// --- the next days
 	const days = $derived(homeDays(w, now, lang));
+	// The figures of the days in the colours of their steps, as the card's (`stripTones`): the rain of a day in the class of its
+	// wettest hour.
+	const tone = $derived(dark ? 'dark' : 'light');
 
 	const hash = $derived(place ? placeHash(place, radiusKm) : '');
 	const title = $derived(place ? (placeName ?? f.where(place)) : tr('start.title'));
@@ -506,13 +510,22 @@
 									><span style:width="{Math.round(rainShare(days, d.mm) * 100)}%"></span></span
 								>
 								<span class="facts data">
-									{#if d.mm != null}<span>{f.unit(d.mm, 'mm', 1)}</span>{/if}
-									{#if d.snowCm != null && d.snowCm > 0}<span class="snow">❄ {f.unit(d.snowCm, 'cm', 1)}</span
-										>{:else if d.rainProbabilityPct != null}<span class="muted">{d.rainProbabilityPct} %</span
+									{#if d.mm != null}<span
+											style:color={d.mm >= 0.5 ? dayRainTone(tone, d.rainPeakMmH) : undefined}
+											>{f.unit(d.mm, 'mm', 1)}</span
+										>{/if}
+									{#if d.snowCm != null && d.snowCm > 0}<span
+											class="snow"
+											style:color={stripTone(tone, 'snow', d.snowCm)}>❄ {f.unit(d.snowCm, 'cm', 1)}</span
+										>{:else if d.rainProbabilityPct != null}<span
+											class="muted"
+											style:color={stripTone(tone, 'chance', d.rainProbabilityPct)}
+											>{d.rainProbabilityPct} %</span
 										>{/if}
 								</span>
 								{#if d.windMaxKmh != null}
-									<span class="wind data">
+									<!-- The gusts after the wind, never joined to it by a dash (the owner, 2026-12-20: "take the dash away"). -->
+									<span class="wind data" style:color={stripTone(tone, 'wind', d.windMaxKmh)}>
 										{#if windTo(d.windDeg) != null}<svg
 												viewBox="0 0 24 24"
 												width="13"
@@ -522,14 +535,13 @@
 													><path d="M12 3 17 13h-4v8h-2v-8H7Z" fill="currentColor" /></g
 												></svg
 											>{/if}
-										<span
-											title={d.gustMaxKmh != null
-												? tr('board.gusts', { v: f.wind(d.gustMaxKmh) })
-												: undefined}
-											>{d.gustMaxKmh != null
-												? `${f.wind(d.windMaxKmh).split(' ')[0]}–${f.wind(d.gustMaxKmh)}`
-												: f.wind(d.windMaxKmh)}</span
-										>
+										<span>{f.wind(d.windMaxKmh)}</span>
+										{#if d.gustMaxKmh != null}<span
+												class="gust"
+												style:color={stripTone(tone, 'gust', d.gustMaxKmh)}
+												title={tr('board.gusts', { v: f.wind(d.gustMaxKmh) })}
+												>{tr('board.gustsShort', { v: f.wind(d.gustMaxKmh).split(' ')[0] })}</span
+											>{/if}
 									</span>
 								{/if}
 							</li>

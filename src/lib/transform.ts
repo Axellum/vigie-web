@@ -454,6 +454,30 @@ function stormsFromApi(raw: unknown): PointWeather['storms'] {
 	};
 }
 
+/**
+ * The wettest hour of each day of the place, mm in an hour, by the date of the place: from `rain_hourly` (14 days) when the answer
+ * gives it, else from the hours of `hourly`, as the card's `dayRainPeak`.
+ */
+function dayRainPeaksOf(p: Record<string, unknown>): Map<string, number> {
+	const offset = num(p.utc_offset_s) ?? 0;
+	const out = new Map<string, number>();
+	const put = (t: number, r: number) => {
+		const d = new Date((t + offset) * 1000).toISOString().slice(0, 10);
+		out.set(d, Math.max(out.get(d) ?? 0, r));
+	};
+	const rh = p.rain_hourly == null ? null : obj(p.rain_hourly);
+	const start = rh ? num(rh.start_utc) : null;
+	if (rh && start != null && Array.isArray(rh.mm_per_step)) {
+		const minutes = num(rh.interval_minutes);
+		const s = (minutes != null && minutes > 0 ? minutes : 60) * 60;
+		rh.mm_per_step.forEach((mm: unknown, i: number) => {
+			const v = num(mm);
+			if (v != null) put(start + i * s, v / (s / 3600));
+		});
+	} else for (const h of hourlyFromApi(p.hourly) ?? []) if (h.precipMm != null) put(h.t, h.precipMm);
+	return out;
+}
+
 /** The weather of `/v1/point`, without the nearby hazards (the page has them) and without the radar fields. */
 export function pointFromApi(body: unknown): PointWeather {
 	const p = obj(body);
@@ -467,6 +491,7 @@ export function pointFromApi(body: unknown): PointWeather {
 	const marine = p.marine == null ? null : obj(p.marine);
 	const space = p.space_weather == null ? null : obj(p.space_weather);
 	const fires = p.fires_nearby == null ? null : obj(p.fires_nearby);
+	const peaks = dayRainPeaksOf(p);
 	return {
 		lat: num(coords.lat) ?? NaN,
 		lon: num(coords.lon) ?? NaN,
@@ -503,7 +528,8 @@ export function pointFromApi(body: unknown): PointWeather {
 					uvMax: num(d.uv_max),
 					snowfallCm: num(d.snowfall_cm),
 					gustMaxKmh: num(d.gust_max),
-					windDeg: num(d.wind_deg)
+					windDeg: num(d.wind_deg),
+					rainPeakMmH: peaks.get(date) ?? null
 				}
 			];
 		}),

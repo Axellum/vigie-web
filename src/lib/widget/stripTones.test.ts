@@ -1,0 +1,153 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { pointFromApi } from '../transform';
+import { boardPalette, mix } from './board';
+import {
+	contrast,
+	dayRainTone,
+	RAIN_SCALE,
+	readableOn,
+	scaleColour,
+	SCALES,
+	TONE_GROUNDS,
+	stripTone,
+	toneTheme,
+	type ToneGround,
+	type ToneKind,
+	type ToneTheme
+} from './stripTones';
+
+const themes: ToneTheme[] = ['dark', 'light'];
+const css = readFileSync(join(import.meta.dirname, '..', '..', 'app.css'), 'utf-8');
+/** The value of a custom property in the first block of a theme of src/app.css: `:root` for light, the dark media query's. */
+function cssVar(theme: ToneTheme, name: string): string {
+	const block =
+		theme === 'light'
+			? css.slice(css.indexOf(':root {'))
+			: css.slice(css.indexOf("@media (prefers-color-scheme: dark) {\n\t:root:not([data-theme='light'])"));
+	const m = block.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`));
+	if (!m) throw new Error(`--${name} not found`);
+	return m[1].toLowerCase();
+}
+
+describe('the steps of the figures of the strips, the card’s', () => {
+	it('colour a figure from the lower bound of each step, and none under the first or unknown', () => {
+		expect(scaleColour('dark', 'wind', 19.9)).toBeNull();
+		expect(scaleColour('dark', 'wind', 20)).toBe('#3a9bb5');
+		expect(scaleColour('dark', 'wind', 59)).toBe('#8d5fcf');
+		expect(scaleColour('light', 'gust', 60)).toBe('#b0287a');
+		expect(scaleColour('dark', 'rain', 0.09)).toBeNull();
+		expect(scaleColour('light', 'rain', 0.1)).toBe('#a6cee3');
+		expect(scaleColour('dark', 'rain', 3.9)).toBe('#22c55e');
+		expect(scaleColour('dark', 'rain', 40)).toBe('#a21caf');
+		expect(scaleColour('dark', 'chance', 29)).toBeNull();
+		expect(scaleColour('dark', 'chance', 60)).toBe(RAIN_SCALE[1][1]);
+		expect(scaleColour('light', 'snow', 0.5)).toBeNull();
+		expect(scaleColour('light', 'snow', 20)).toBe('#8b5cf6');
+		expect(scaleColour('dark', 'sun', 3)).toBe('#F2C14E');
+		expect(scaleColour('dark', 'wind', null)).toBeNull();
+		expect(scaleColour('dark', 'wind', Number.NaN)).toBeNull();
+	});
+
+	it('take the wind’s colours of the site, from its second step (src/app.css)', () => {
+		for (const theme of themes)
+			expect(SCALES.wind[theme]).toEqual([2, 3, 4, 5].map((i) => cssVar(theme, `wind-${i}`)));
+	});
+
+	it('are read on the grounds of the site: its surface, the tint of today and its page; the card of the columns', () => {
+		for (const theme of themes) {
+			for (const name of ['surface', 'accent-soft', 'bg'])
+				expect(TONE_GROUNDS.page[theme]).toContain(cssVar(theme, name));
+			expect(TONE_GROUNDS.column[theme]).toContain(cssVar(theme, 'surface'));
+			expect(TONE_GROUNDS.column[theme]).toContain(boardPalette(theme).card.toLowerCase());
+		}
+		expect(TONE_GROUNDS.column.dark).toContain(boardPalette('sky').card.toLowerCase());
+	});
+});
+
+describe('a figure in the colour of its step', () => {
+	const wheres: ToneGround[] = ['page', 'column'];
+	it('reads at 4.5:1 at least on every ground of its theme where it is written, at every step of every kind', () => {
+		for (const where of wheres)
+			for (const theme of themes)
+				for (const kind of Object.keys(SCALES) as ToneKind[])
+					for (const v of SCALES[kind].from) {
+						const col = stripTone(theme, kind, v, where);
+						expect(col, `${where} ${theme} ${kind} ${v}`).not.toBeNull();
+						for (const g of TONE_GROUNDS[where][theme])
+							expect(contrast(col!, g), `${where} ${theme} ${kind} ${v} on ${g}`).toBeGreaterThanOrEqual(4.5);
+					}
+	});
+
+	it('keeps its own colour where it reads already, and goes the least toward white or black where it does not', () => {
+		const grounds = ['#000000'];
+		expect(readableOn('#facc15', grounds)).toBe('#facc15');
+		for (const where of wheres)
+			for (const theme of themes)
+				for (const kind of Object.keys(SCALES) as ToneKind[])
+					for (const v of SCALES[kind].from) {
+						const hex = scaleColour(theme, kind, v)!;
+						const out = stripTone(theme, kind, v, where)!;
+						if (out === hex) continue;
+						// The step before the one taken (5 % less toward white or black) does not read on every ground.
+						const to = theme === 'dark' ? '#ffffff' : '#000000';
+						const k = [...Array(21).keys()].map((i) => i * 0.05).find((t) => mix(hex, to, t) === out);
+						expect(k, `${where} ${theme} ${kind} ${v}: ${out} from ${hex} toward ${to}`).toBeDefined();
+						const before = mix(hex, to, Math.max(0, k! - 0.05));
+						expect(TONE_GROUNDS[where][theme].some((g) => contrast(before, g) < 4.5)).toBe(true);
+					}
+	});
+
+	it('is the theme of the palette of the board, the sky’s being dark', () => {
+		expect(toneTheme(boardPalette('light').text)).toBe('light');
+		expect(toneTheme(boardPalette('dark').text)).toBe('dark');
+		expect(toneTheme(boardPalette('sky').text)).toBe('dark');
+	});
+});
+
+describe('the rain of a day', () => {
+	// Paris in winter, UTC+1: 23:00 UTC is already the next day there.
+	const at = (iso: string) => Date.parse(iso) / 1000;
+	const day = (date: string) => ({ date, tmin: 1, tmax: 5, rain_mm: 12 });
+	const answer = (extra: Record<string, unknown>) =>
+		pointFromApi({
+			coordinates: { lat: 47.3, lon: 5.05 },
+			utc_offset_s: 3600,
+			daily: [day('2026-12-20'), day('2026-12-21'), day('2026-12-22')],
+			...extra
+		});
+
+	it('takes its wettest hour of rain_hourly, by the date of the place', () => {
+		const w = answer({
+			rain_hourly: {
+				start_utc: at('2026-12-20T10:00:00Z'),
+				interval_minutes: 60,
+				// 10:00 to 12:00 UTC, then 13 hours later 23:00 UTC, the 21st in Paris.
+				mm_per_step: [0.4, 2.6, null, ...Array(10).fill(0), 9, 1]
+			},
+			hourly: [{ time_utc: at('2026-12-20T10:00:00Z'), precipitation_mm: 30 }]
+		});
+		expect(w.daily.map((d) => d.rainPeakMmH)).toEqual([2.6, 9, null]);
+	});
+
+	it('takes the hours of hourly when the answer has no rain_hourly, a rate when the steps are not hours', () => {
+		const w = answer({
+			hourly: [
+				{ time_utc: at('2026-12-20T10:00:00Z'), precipitation_mm: 1.2 },
+				{ time_utc: at('2026-12-20T11:00:00Z'), precipitation_mm: null }
+			]
+		});
+		expect(w.daily.map((d) => d.rainPeakMmH)).toEqual([1.2, null, null]);
+		const half = answer({
+			rain_hourly: { start_utc: at('2026-12-21T10:00:00Z'), interval_minutes: 30, mm_per_step: [0.5, 2] }
+		});
+		expect(half.daily[1].rainPeakMmH).toBe(4);
+	});
+
+	it('is coloured in the class of that hour, at least the first, as the card’s', () => {
+		expect(dayRainTone('dark', 2.6)).toBe(stripTone('dark', 'rain', 2.6));
+		expect(dayRainTone('light', 9, 'column')).toBe(stripTone('light', 'rain', 9, 'column'));
+		expect(dayRainTone('dark', null)).toBe(stripTone('dark', 'rain', 0.1));
+	});
+});

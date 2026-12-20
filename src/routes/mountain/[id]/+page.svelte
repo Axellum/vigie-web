@@ -31,6 +31,7 @@
 		rainHalfHour
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
+	import { dayRainTone, stripTone } from '#lib/widget/stripTones.js';
 	import type { PointWeather } from '#lib/types.js';
 
 	let { data } = $props();
@@ -187,6 +188,8 @@
 
 	// --- the valley: the next days and the rain of the hour
 	const days = $derived(homeDays(w, at, lang));
+	// The figures of the days in the colours of their steps, as the card's (`stripTones`).
+	const theme = $derived(dark ? 'dark' : 'light');
 	const bars = $derived(rainBars(w, at));
 	const first = $derived(rainFirst(bars, at));
 	const half = $derived(rainHalfHour(w?.rain));
@@ -385,15 +388,19 @@
 							<li class:today={i === 0}>
 								<b>{d.name}</b>
 								<span class="icon" aria-hidden="true">{@html iconSvg(P, d.kind, 30)}</span>
-								{#if d.snowCm != null && d.snowCm > 0}<span class="snowfall data"
-										>❄ {f.unit(d.snowCm, 'cm', 1)}</span
+								{#if d.snowCm != null && d.snowCm > 0}<span
+										class="snowfall data"
+										style:color={stripTone(theme, 'snow', d.snowCm)}>❄ {f.unit(d.snowCm, 'cm', 1)}</span
 									>{/if}
 								<span class="data">{f.deg(d.tmin)}° / {f.deg(d.tmax)}°</span>
 								<span class="muted small data"
-									>{dot([
-										d.mm != null && f.unit(d.mm, 'mm', 1),
-										d.windMaxKmh != null && tr('mountain.wind', { v: f.wind(d.windMaxKmh) })
-									])}</span
+									>{#if d.mm != null}<span
+											style:color={d.mm >= 0.5 ? dayRainTone(theme, d.rainPeakMmH) : undefined}
+											>{f.unit(d.mm, 'mm', 1)}</span
+										>{/if}{#if d.mm != null && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
+											style:color={stripTone(theme, 'wind', d.windMaxKmh)}
+											>{tr('mountain.wind', { v: f.wind(d.windMaxKmh) })}</span
+										>{/if}</span
 								>
 								<span class="rainbar" aria-hidden="true"
 									><span style:width="{Math.round(rainShare(days, d.mm) * 100)}%"></span></span
