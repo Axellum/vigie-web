@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -142,7 +143,7 @@ internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float
   ) {
     val u = size.width / SW
     val phase = clock()
-    inUnits(u) { drawScene(m, phase, paths) }
+    withTransform({ scale(u, u, Offset.Zero) }) { drawScene(m, phase, paths) }
     tide?.let { word ->
       val gy = { v: Float -> 300f - v * 200f }
       val y0 = gy(1f) - 6
@@ -155,13 +156,6 @@ internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float
       drawText(layout, Color.White, at)
     }
   }
-}
-
-/** Draws in the scene's own units (720 by 340) on a canvas [u] px a unit. */
-private inline fun DrawScope.inUnits(u: Float, block: DrawScope.() -> Unit) {
-  drawContext.transform.scale(u, u, Offset.Zero)
-  block()
-  drawContext.transform.scale(1 / u, 1 / u, Offset.Zero)
 }
 
 private fun lerp(a: Float, b: Float, k: Float) = a + (b - a) * k
