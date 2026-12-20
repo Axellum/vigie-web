@@ -39,6 +39,15 @@ class StripTonesTest {
   private val kinds = listOf("wind" to Step.Wind, "gust" to Step.Gust, "rain" to Step.Rain, "chance" to Step.Chance, "sun" to Step.Sun, "snow" to Step.Snow)
 
   @Test
+  fun `the bounds of the steps are the card's`() {
+    val from = card.getValue("from").jsonObject
+    for ((key, step) in kinds) {
+      assertEquals(key, from.getValue(key).jsonArray.map { it.jsonPrimitive.content.toDouble() }, step.from.toList())
+    }
+    assertEquals(from.getValue("rain").jsonArray.map { it.jsonPrimitive.content.toDouble() }, HomeBoard.RAIN_SCALE.toList())
+  }
+
+  @Test
   fun `the colour of each step is the card's in both themes`() {
     for ((theme, pal) in listOf("dark" to BoardPalette.Dark, "light" to BoardPalette.Light)) {
       for ((key, step) in kinds) {

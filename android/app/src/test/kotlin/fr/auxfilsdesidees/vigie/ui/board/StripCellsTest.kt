@@ -4,6 +4,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.toArgb
 import fr.auxfilsdesidees.vigie.data.HomeLook
+import fr.auxfilsdesidees.vigie.data.RainNowcast
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
@@ -62,6 +63,58 @@ class StripCellsTest {
         else -> d
       }
     }
+
+  /**
+   * The bounds of the card at work in the cells (the review of 2026-12-20: they were held by no test): at each bound a figure takes
+   * the colour of its step, just under it the colour of the step under; the gust of the classic hours from 40 km/h, the fresh snow
+   * of the classic days from 1 cm, the rain of an hour from 0.1 mm.
+   */
+  @Test
+  fun `the cells of Classique change their colour at each bound of the card and not just under it`() {
+    val base = HomeBoard.homeHours(p, now, w)!!
+    for (pal in listOf(dark, BoardPalette.Light)) {
+      fun hourCells(set: (Int, HomeBoard.HourSlot) -> HomeBoard.HourSlot): List<StripCell> {
+        val strip = base.copy(slots = base.slots.mapIndexed { i, s -> set(i, s.copy(gust = 45.0)) })
+        return ClassicHourPlan(p, now, strip, w / strip.shown).cells(pal)
+      }
+      for (b in Step.Wind.from) {
+        val c = hourCells { i, s -> when (i) { 1 -> s.copy(wind = b); 2 -> s.copy(wind = b - 0.01); else -> s } }
+        assertEquals("${pal.theme} wind $b", pal.stripTone(Step.Wind, b), c[1].wind!!.colour)
+        assertTrue("${pal.theme} wind under $b", c[1].wind!!.colour != c[2].wind!!.colour)
+      }
+      for (b in Step.Rain.from) {
+        val c = hourCells { i, s -> when (i) { 1 -> s.copy(mm = b, chance = 0.0); 2 -> s.copy(mm = b - 0.01, chance = 0.0); else -> s } }
+        assertEquals("${pal.theme} rain $b", pal.stripTone(Step.Rain, b), c[1].rain!!.colour)
+        if (b == Step.Rain.from[0]) assertNull("${pal.theme} rain under $b", c[2].rain) else assertTrue("${pal.theme} rain under $b", c[1].rain!!.colour != c[2].rain!!.colour)
+      }
+      for (b in Step.Chance.from) {
+        val c = hourCells { i, s -> when (i) { 1 -> s.copy(mm = 0.0, chance = b); 2 -> s.copy(mm = 0.0, chance = b - 0.01); else -> s } }
+        assertEquals("${pal.theme} chance $b", pal.stripTone(Step.Chance, b), c[1].chance!!.colour)
+        assertTrue("${pal.theme} chance under $b", c[1].chance!!.colour != c[2].chance!!.colour)
+      }
+      // The gust of a classic hour from 40 km/h.
+      val g = hourCells { i, s -> when (i) { 1 -> s.copy(gust = 40.0); 2 -> s.copy(gust = 39.99); else -> s } }
+      assertTrue(g[1].gust != null)
+      assertNull(g[2].gust)
+      val ds = HomeBoard.days(p, now, 14)
+      fun dayCells(set: (Int, HomeBoard.DayColumn) -> HomeBoard.DayColumn): List<StripCell> = ClassicDayPlan(ds.mapIndexed { i, d -> set(i, d.copy(gust = 25.0)) }, 90f).cells(pal)
+      for (b in Step.Gust.from) {
+        val c = dayCells { i, d -> when (i) { 1 -> d.copy(gust = b); 2 -> d.copy(gust = b - 0.01); else -> d } }
+        assertEquals("${pal.theme} gust $b", pal.stripTone(Step.Gust, b), c[1].gust!!.colour)
+        assertTrue("${pal.theme} gust under $b", c[1].gust!!.colour != c[2].gust!!.colour)
+      }
+      for (b in Step.Sun.from) {
+        val c = dayCells { i, d -> when (i) { 1 -> d.copy(sunshineH = b); 2 -> d.copy(sunshineH = b - 0.01); else -> d } }
+        assertEquals("${pal.theme} sun $b", pal.stripTone(Step.Sun, b), c[1].sun!!.colour)
+        assertTrue("${pal.theme} sun under $b", c[1].sun!!.colour != c[2].sun!!.colour)
+      }
+      for (b in Step.Snow.from) {
+        val c = dayCells { i, d -> when (i) { 1 -> d.copy(snowCm = b); 2 -> d.copy(snowCm = b - 0.01); else -> d } }
+        assertEquals("${pal.theme} snow $b", pal.stripTone(Step.Snow, b), c[1].snow!!.colour)
+        if (b == Step.Snow.from[0]) assertNull("${pal.theme} snow under $b", c[2].snow) else assertTrue("${pal.theme} snow under $b", c[1].snow!!.colour != c[2].snow!!.colour)
+      }
+    }
+  }
 
   @Test
   fun `the classic hours write each figure in the colour of its step and leave an unknown wind out`() {
@@ -170,6 +223,9 @@ class StripCellsTest {
         ds.forEachIndexed { i, d ->
           val ink = h.sunInk(pal, i)
           assertEquals(ink, cells[i].sun!!.colour)
+          // « 0 h » in the faintest grey, any sunshine under 1 hour in the grey of the text (the card's).
+          val tone = when { d.sunshineH!! < 0.05 -> pal.t4; d.sunshineH!! < 1 -> pal.t3; else -> pal.stripTone(Step.Sun, d.sunshineH!!)!! }
+          assertEquals("$t ${pal.theme} sun $share, ${d.sunshineH} h", pal.inkOnGlow(tone, listOf(pal.glowPaint(d.sun, true)), h.sunMid - 9, h.sunMid + 9, h.height), ink)
           val paint = pal.glowPaint(d.sun, true)
           val grounds = pal.grounds.flatMap { g -> listOf(h.sunMid - 9, h.sunMid, h.sunMid + 9).map { y -> TempScale.mix(g, paint.colour, paint.at(y, h.height).toDouble()) } }
           fun worst(c: androidx.compose.ui.graphics.Color) = grounds.minOf { TempScale.contrast(c, it) }
@@ -211,6 +267,12 @@ class StripCellsTest {
     assertEquals(dark.stripTone(Step.Rain, 0.1), sky.rainInk(dark, 0.07)) // « 0,1 mm » written: the first class
     assertEquals(dark.stripTone(Step.Rain, 2.4), sky.rainInk(dark, 2.4))
     assertNotNull(sky.rainInk0(dark))
+    // The rain to come in the first case by its strongest rate, not by its amount: 5 minutes at 12 mm/h are 1 mm (vigie-api #403).
+    val start = now - now % 300
+    val shower = p.copy(rainSoon = RainNowcast(5, List(12) { 0.0 }, rate5mMmH = listOf(12.0) + List(11) { 0.0 }, startUtc = start), shortTerm = null)
+    val wet = SkyHoursPlan.of(shower, now, w, HomeLook.DEFAULT)!!
+    assertEquals(dark.stripTone(Step.Rain, 12.0), wet.rainInk0(dark))
+    assertTrue("${wet.mm0}", dark.stripTone(Step.Rain, maxOf(0.1, wet.mm0)) != wet.rainInk0(dark))
     val d = SkyDaysPlan.of(p.copy(days = p.days.mapIndexed { i, x -> if (i == 3) x.copy(rainMm = 3.0) else x }), now, w, HomeLook.DEFAULT)!!
     d.list.indices.forEach { i ->
       val mm = d.list[i].rainMm
