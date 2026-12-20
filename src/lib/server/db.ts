@@ -54,6 +54,7 @@ export type Query = postgres.Sql | postgres.TransactionSql;
 
 let client: Sql | null = null;
 let ready: Promise<void> | null = null;
+let closed = false;
 
 export function accountsEnabled(): boolean {
 	return Boolean(DATABASE_URL);
@@ -75,9 +76,10 @@ async function migrate(sql: Sql): Promise<void> {
 	});
 }
 
-/** The database, migrated. Throws when accounts are off or when the database cannot be reached. */
+/** The database, migrated. Throws when accounts are off, when the database cannot be reached, or once it is closed. */
 export async function db(): Promise<Sql> {
 	if (!DATABASE_URL) throw new Error('accounts are off: DATABASE_URL is not set');
+	if (closed) throw new Error('the database is closed: the site is stopping');
 	const max = Number(DATABASE_POOL_MAX);
 	client ??= postgres(DATABASE_URL, {
 		max: Number.isInteger(max) && max > 0 ? max : 5,
@@ -91,4 +93,16 @@ export async function db(): Promise<Sql> {
 	});
 	await ready;
 	return client;
+}
+
+/**
+ * Closes the pool when the site stops (hooks.server.ts): the queries under way get `timeout` seconds to end, then the
+ * connections are closed. Its open connections would otherwise keep the process alive after SIGTERM, until Podman kills it.
+ */
+export async function closeDb(timeout = 5): Promise<void> {
+	closed = true;
+	const sql = client;
+	client = null;
+	ready = null;
+	await sql?.end({ timeout });
 }
