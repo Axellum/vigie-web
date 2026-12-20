@@ -199,13 +199,18 @@ class HomeViewModel(
     }
   }
 
-  /** Reload the current place for fresh 5-minute rain while the app is open in the foreground. */
+  /**
+   * Reload the current place for fresh 5-minute rain while the app is open in the foreground. The screen calls it every
+   * [intervalMs]; it reads unless a read of the place was asked less than that ago (the screen just came back, or was pulled
+   * down). Counted from when the read was asked, with [RAIN_REFRESH_SLACK_MS] of slack: a read ends a moment after the call
+   * that asked it, so counted from its end every other call found it a moment too young and the rain was read every 10 minutes.
+   */
   fun refreshForRain(intervalMs: Long = RAIN_REFRESH_MS) {
     val place = _app.value.choices.currentPlace ?: return
     val key = place.key
     if (jobs[key]?.isActive == true) return
-    val readAt = readAtMs[key]
-    if (readAt == null || clock() - readAt >= intervalMs) {
+    val askedAt = startedAtMs[key]
+    if (askedAt == null || clock() - askedAt >= intervalMs - RAIN_REFRESH_SLACK_MS) {
       load(place, forceRefresh = true)
     }
   }
@@ -925,6 +930,7 @@ class HomeViewModel(
   companion object {
     const val STALE_AFTER_MS = 90_000L
     const val RAIN_REFRESH_MS = 5 * 60_000L
+    internal const val RAIN_REFRESH_SLACK_MS = 5_000L
     internal const val FOLLOW_COOLDOWN_MS = 60_000L
     internal const val REFRESH_COOLDOWN_MS = 20_000L
     private const val COLD_START_GRACE_MS = 2_000L

@@ -138,31 +138,66 @@ class KeptPlace1KmTest {
     assertEquals(1, pointCalls.size)
     assertTrue(pointCalls[0].first.contains("lat=47.75&lon=-3.37&cell=0.01&compact=false"))
 
-    // 4 min 59 s later: no reload.
-    nowMs += HomeViewModel.RAIN_REFRESH_MS - 1_000L
+    // 4 min 50 s later: no reload.
+    nowMs += HomeViewModel.RAIN_REFRESH_MS - 10_000L
     vm.refreshForRain()
     advanceUntilIdle()
     assertEquals(1, pointCalls.size)
 
     // 5 min later: forced reload to bypass /v1/point max-age=450.
-    nowMs += 1_000L
+    nowMs += 10_000L
     vm.refreshForRain()
     advanceUntilIdle()
     assertEquals(2, pointCalls.size)
     assertTrue(pointCalls[1].second)
     assertTrue(pointCalls[1].first.contains("cell=0.01"))
 
-    // Another 4 min 59 s later: still no reload.
-    nowMs += HomeViewModel.RAIN_REFRESH_MS - 1_000L
+    // Another 4 min 50 s later: still no reload.
+    nowMs += HomeViewModel.RAIN_REFRESH_MS - 10_000L
     vm.refreshForRain()
     advanceUntilIdle()
     assertEquals(2, pointCalls.size)
 
     // 10 min total: one more forced reload.
-    nowMs += 1_000L
+    nowMs += 10_000L
     vm.refreshForRain()
     advanceUntilIdle()
     assertEquals(3, pointCalls.size)
     assertTrue(pointCalls[2].second)
+  }
+
+  @Test
+  fun `an open app reads the rain every 5 minutes, not every 10, when a read takes a moment`() = runTest {
+    val start = 1_795_373_156_000L
+    var nowMs = start
+    val forced = mutableListOf<Long>()
+    val repo =
+      VigieRepository.forTest(
+        baseUrl = "https://api.test",
+        clock = { nowMs },
+        io = UnconfinedTestDispatcher(testScheduler),
+      ) { url, force ->
+        when {
+          "/v1/point" in url -> {
+            if (force) forced += nowMs - start
+            nowMs += 2_000L // the answer comes 2 s after the question
+            fixture("point_lorient.json")
+          }
+          "/v1/vigilances" in url -> """{"server_utc":1795373156,"countries":["FR"],"vigilances":[],"coverage":[{"status":"ok"}]}"""
+          else -> fixture("overview_three_spots.json")
+        }
+      }
+    val place = FollowedPlace(Place("Lorient", 47.7483, -3.3749), emptyList())
+    val store = PlacesStore(Memory()).apply { save(Choices(listOf(place), current = 0)) }
+    val vm = HomeViewModel(repo, store, bellLink = BellLink({ BellState.Off }, { Result.success(null) }), clock = { nowMs })
+    advanceUntilIdle()
+
+    // The loop of the screen: a call every RAIN_REFRESH_MS on the clock, whatever the reads took.
+    for (tick in 1..6) {
+      nowMs = start + tick * HomeViewModel.RAIN_REFRESH_MS
+      vm.refreshForRain()
+      advanceUntilIdle()
+    }
+    assertEquals(listOf(5, 10, 15, 20, 25, 30), forced.map { (it / 60_000L).toInt() })
   }
 }
