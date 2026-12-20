@@ -5,6 +5,9 @@
 // Each pair below is two public places of one cell of 0.05° on either side of such a line.
 import { expect, test, type Page } from './test';
 
+// Each page asks for itself: none of its requests answered by a copy the service worker kept for the other.
+test.use({ serviceWorkers: 'block' });
+
 /**
  * The requests the page makes to the site's data for its place, as they leave the browser. Not those of the view of a map (the
  * radar's tiles, the towns of the view, in batches whose make-up follows the timing): they follow what the map shows, which the
@@ -36,7 +39,22 @@ async function settled(asked: string[]) {
 		.toBe(true);
 }
 
-const unique = (asked: string[]) => [...new Set(asked)].sort();
+/**
+ * What was asked, as a set: the warnings of the countries around as the countries asked, whatever requests they were grouped in
+ * (`warningsFeed` asks the countries wanted together in one request, and a country that failed again later: the grouping follows
+ * the timing, the countries do not).
+ */
+const unique = (asked: string[]) =>
+	[
+		...new Set(
+			asked.flatMap((u) => {
+				const q = new URL(u, 'http://x');
+				return q.pathname === '/data/warnings.json'
+					? (q.searchParams.get('cc') ?? '').split(',').map((cc) => `/data/warnings.json?cc=${cc}`)
+					: [u];
+			})
+		)
+	].sort();
 const hash = (p: readonly [number, number]) => `#${p[0]},${p[1]},50`;
 /** A position written as the page would write it in a request: 3 decimals, without the trailing zeros. */
 const written = (p: readonly [number, number]) => p.map((v) => String(Math.round(v * 1000) / 1000));
