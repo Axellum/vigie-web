@@ -11,10 +11,11 @@
 		boardPalette,
 		glow,
 		hourSlots,
+		measuredNow,
 		rainBars,
 		rainColour,
 		rainFirst,
-		rainHalfHour,
+		rainHeadOf,
 		rainNote,
 		tempColour,
 		wmoKind
@@ -55,7 +56,7 @@
 	const day = $derived(hour0?.isDay !== false);
 	const kind = $derived(atNight(wmoKind(c?.code ?? hour0?.weatherCode), day));
 	const bars = $derived(rainBars(w, now));
-	const first = $derived(rainFirst(bars, now));
+	const first = $derived(rainFirst(bars, now, measuredNow(w?.rain, now)));
 	const note = $derived(rainNote(w, bars, now));
 	const slots = $derived(hourSlots(w, now, 1, 6));
 	const today = $derived(
@@ -71,15 +72,11 @@
 		from == null
 			? ''
 			: `<svg width="10" height="10" viewBox="0 0 16 16" style="transform:rotate(${Math.round(from + 180)}deg)" aria-hidden="true"><path d="M8 1.5 L12.5 12 L8 9.6 L3.5 12 Z" fill="${colour}"/></svg>`;
-	const rainHead = $derived(
-		first == null
-			? null
-			: first === -1
-				? tr(rainHalfHour(w.rain) ? 'towns.dryHalfHour' : 'towns.dryHour')
-				: first === 0
-					? tr('towns.rainNow')
-					: tr('towns.rainIn', { minutes: first })
-	);
+	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`). Under snow the
+	// strength beside it is the snow's (« Neige forte »), never « Pluie forte » after « Il neige ».
+	const head = $derived(rainHeadOf(w, first, now));
+	const rainHead = $derived(head && tr(head.key, { minutes: head.minutes ?? 0 }));
+	const snows = $derived(head?.key === 'towns.snowNow' || head?.key === 'towns.snowIn');
 	// The lines of now under the sky: each fact only when it is known (the owner, 2026-12-20: never a dash).
 	const feelsLine = $derived(
 		[
@@ -105,7 +102,7 @@
 			: note?.kind === 'dry'
 				? tr('towns.dryUntil', { time: hourLabel(lang, note.until, off) })
 				: note?.kind === 'strength'
-					? tr(`towns.rain.${note.peak}`)
+					? tr(`towns.${snows ? 'snow' : 'rain'}.${note.peak}`)
 					: ''
 	);
 </script>

@@ -5,6 +5,7 @@
 // (`PointWeather`), so that the card, the Android widgets and this page say one thing. The medium and large widgets are the card
 // itself (CardWidget.svelte).
 import type { Lang } from '../i18n';
+import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import type { HourlyWeatherPoint, PointWeather } from '../types';
 import type { IconKind } from './familyIcons';
 import { dayLabel, type VigilanceView } from './model';
@@ -167,9 +168,9 @@ export function tempColour(P: BoardPalette, t: number | null): string {
 	return P.ramp[4];
 }
 
-/** The blue of a rain rate (mm/h): light under 1, strong from 3. */
+/** The blue of a rain rate (mm/h): light under 2, strong from 8. */
 export const rainColour = (P: BoardPalette, mmH: number) =>
-	mmH >= 3 ? P.rainHeavy : mmH >= 1 ? P.rain : P.rainLight;
+	mmH >= RAIN_HEAVY_FROM_MM_H ? P.rainHeavy : mmH >= RAIN_MODERATE_FROM_MM_H ? P.rain : P.rainLight;
 
 /**
  * The glow of a column, top to bottom (« Lueur »): the tint of its sky, grey to gold with its share of sun, navy at night, fading
@@ -380,9 +381,32 @@ export interface RainBar {
 	known: boolean;
 }
 
+/** How long a radar image says the rain of now: 20 minutes after the end of its 5 minutes (the card's `MEASURED_FOR_S`). */
+export const MEASURED_FOR_S = 1200;
+
+/**
+ * Whether it rains now as the radar measured it (`rain_nowcast.wet_now` from the `radar`, ADR 0082 and 0100 of vigie-api: rain
+ * measured on the place, or the forecast's step of now wet with a shower measured within 5 km), while its image is at most 20
+ * minutes old: it says the step of now, which in the steps is a forecast made a quarter of an hour before. Null when the radar
+ * was not read, or too long ago: the steps say it all. The card's `measuredNow`.
+ */
+export function measuredNow(rain: PointWeather['rain'] | null | undefined, now: number): boolean | null {
+	if (rain?.wetNowSource !== 'radar' || typeof rain.wetNow !== 'boolean' || !num(rain.radarUtc)) return null;
+	return now - rain.radarUtc <= MEASURED_FOR_S ? rain.wetNow : null;
+}
+
+/**
+ * The rate of the step of now where the radar measured rain: the strongest class within 1 km, the pixel of the place included, as
+ * the API reads the intensity of the rain of now (ADR 0101 of vigie-api); 0.1 mm/h at least, the first class, for a rain of now
+ * the radar saw only within 5 km (ADR 0100).
+ */
+const measuredRate = (rain: NonNullable<PointWeather['rain']>) =>
+	Math.max(rain.radarMmH ?? 0, rain.radarNearMmH ?? 0, 0.1);
+
 /**
  * The steps of the nowcast still to come, the one in progress included, as the card reads them: twelve 5-minute rates (PIAF, in
- * France) or the 15-minute amounts of Open-Meteo, as rates.
+ * France) or the 15-minute amounts of Open-Meteo, as rates. The step of now is the radar's when it was read (`measuredNow`):
+ * rain measured makes it wet, at the rate measured if the steps said less; no rain measured makes it dry, whatever the steps said.
  */
 export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 	const rain = w?.rain;
@@ -392,9 +416,15 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 	const minutes = rates ? 5 : (rain.stepMinutes ?? 15);
 	const start = num(rain.startUtc) ? rain.startUtc : null;
 	const series = rates ?? (steps as number[]).map((v) => (v * 60) / minutes);
+	const measured = measuredNow(rain, now);
 	return series
 		.map((r, i) => ({ r, minutes, known: start !== null, at: (start ?? now) + i * minutes * 60 }))
-		.filter((b) => !b.known || b.at + b.minutes * 60 > now);
+		.filter((b) => !b.known || b.at + b.minutes * 60 > now)
+		.map((b) =>
+			measured !== null && b.known && b.at <= now
+				? { ...b, r: measured ? Math.max(b.r, measuredRate(rain)) : 0 }
+				: b
+		);
 }
 
 /**
@@ -404,8 +434,12 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 export const rainHalfHour = (rain: PointWeather['rain'] | null | undefined): boolean =>
 	num(rain?.horizonMinutes) && (rain?.horizonMinutes as number) < 60;
 
-/** The minutes to the first rain of the hour, 0 when it rains now, -1 for none; null without a nowcast (the card's rule). */
-export function rainFirst(bars: RainBar[], now: number): number | null {
+/**
+ * The minutes to the first rain of the hour, 0 when it rains now, -1 for none; null without a nowcast (the card's rule). `measured`
+ * (`measuredNow`): rain the radar measured now is rain now, even where the answer has no steps.
+ */
+export function rainFirst(bars: RainBar[], now: number, measured: boolean | null = null): number | null {
+	if (measured === true) return 0;
 	if (!bars.length) return null;
 	const wet = bars.find((b) => b.r > 0);
 	if (!wet) return -1;
@@ -451,9 +485,10 @@ export const levelColour = (P: BoardPalette, level: string | null) =>
 
 // --- the frise of the small widget -------------------------------------------------------------------------------------------------
 
-/** The words of a rate of rain, the card's thresholds (mm/h). */
+/** The words of a rate of rain (mm/h): light under 2, moderate under 8, heavy from 8. */
 export type RainStrength = 'light' | 'moderate' | 'heavy';
-export const rainStrength = (r: number): RainStrength => (r >= 3 ? 'heavy' : r >= 1 ? 'moderate' : 'light');
+export const rainStrength = (r: number): RainStrength =>
+	r >= RAIN_HEAVY_FROM_MM_H ? 'heavy' : r >= RAIN_MODERATE_FROM_MM_H ? 'moderate' : 'light';
 
 /**
  * What the sentence of the rain adds after its head, as the card's rain tile: how strong the rain of the hour is (its first wet step
@@ -502,6 +537,37 @@ export function snowAt(w: PointWeather | null, ts: number): boolean {
 	const hour = (w?.hourly ?? []).find((h) => num(h.t) && h.t <= ts && ts < h.t + 3600);
 	return SNOWY(hour ? hour.weatherCode : w?.current?.code);
 }
+
+/** The words of the head of the rain of the hour, keys of the site's texts. */
+export type RainHeadKey =
+	'towns.dryHour' | 'towns.dryHalfHour' | 'towns.rainNow' | 'towns.snowNow' | 'towns.rainIn' | 'towns.snowIn';
+
+/**
+ * The head of the rain of the hour, as the card's rain tile: no rain in the hour (or in the half hour the nowcast covers), rain now
+ * or in so many minutes (`first`, from `rainFirst`), snow rather than rain when the weather of that moment is snow (`snowAt`: « Il
+ * neige », « Neige dans 10 min »). Null without a nowcast.
+ */
+export function rainHeadOf(
+	w: PointWeather | null,
+	first: number | null,
+	now: number
+): { key: RainHeadKey; minutes?: number } | null {
+	if (first == null) return null;
+	if (first < 0) return { key: rainHalfHour(w?.rain) ? 'towns.dryHalfHour' : 'towns.dryHour' };
+	const snow = snowAt(w, now + first * 60);
+	if (first === 0) return { key: snow ? 'towns.snowNow' : 'towns.rainNow' };
+	return { key: snow ? 'towns.snowIn' : 'towns.rainIn', minutes: first };
+}
+
+/** The gust is written after a wind when it is at least this much above it, km/h (the card's rule, every strip of hours or days). */
+export const GUST_ABOVE_WIND_KMH = 5;
+
+/** Whether a gust is written after its wind: both known, the gust 5 km/h or more above the wind. */
+export const gustWritten = (
+	windKmh: number | null | undefined,
+	gustKmh: number | null | undefined
+): boolean =>
+	num(windKmh) && num(gustKmh) && (gustKmh as number) >= (windKmh as number) + GUST_ABOVE_WIND_KMH;
 
 /** A column of the frise: an hour (its temperature and rain) or a day (its highest and lowest). */
 export interface FriseColumn {

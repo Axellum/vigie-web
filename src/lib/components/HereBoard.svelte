@@ -16,10 +16,12 @@
 		barHeight,
 		boardPalette,
 		dayColumns,
+		measuredNow,
 		rainBars,
 		rainColour,
 		rainFirst,
 		rainHalfHour,
+		rainHeadOf,
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
@@ -39,19 +41,15 @@
 
 	// --- the rain of the hour
 	const bars = $derived(rainBars(w, now));
-	const first = $derived(rainFirst(bars, now));
+	const first = $derived(rainFirst(bars, now, measuredNow(w?.rain, now)));
 	const half = $derived(rainHalfHour(w?.rain));
 	const RAIN_W = 340,
 		RAIN_H = 42;
-	const rainHead = $derived(
-		first == null
-			? null
-			: first === -1
-				? tr(half ? 'towns.dryHalfHour' : 'towns.dryHour')
-				: first === 0
-					? tr('towns.rainNow')
-					: tr('towns.rainIn', { minutes: first })
-	);
+	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
+	const rainHead = $derived.by(() => {
+		const h = rainHeadOf(w, first, now);
+		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	});
 	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
 
 	// --- the wind on a compass: the arrow goes where the wind blows
