@@ -93,6 +93,12 @@ class StripVeilTest {
     val wetter = rainVeils(list.dropLast(1) + RainSpan(10_800, 14_400, 12.0), xOf, 60f, 30f)
     assertSame(a[0], wetter[0])
     assertNotSame(a[1], wetter[1])
+    // The same line and foot in other colours make another run: 0.1 and 0.5 mm/h both stand 3 px tall in a zone of 4 px.
+    val pale = rainVeils(listOf(RainSpan(0, 3600, 0.1)), xOf, 60f, 4f).single()
+    val blue = rainVeils(listOf(RainSpan(0, 3600, 0.5)), xOf, 60f, 4f).single()
+    assertEquals(pale.line, blue.line)
+    assertNotSame(pale, blue)
+    assertEquals(List(3) { skyRainColour(0.5) }, blue.stops.map { it.second })
   }
 
   /** The clip of the veils of a strip is made once for its columns, and the latest are kept, the oldest let go. */
