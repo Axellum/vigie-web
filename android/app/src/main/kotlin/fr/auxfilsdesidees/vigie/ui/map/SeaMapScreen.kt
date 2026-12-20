@@ -477,14 +477,17 @@ fun SeaMapScreen(
   // The towns' pills at the moment chosen; none while the layer is off.
   val pills = remember(towns) { towns.pills }
   LaunchedEffect(style, pills) { style?.let { MapLayers.showTowns(it, pills, context) } }
-  // Re-run pill selection when beaches and ski areas arrive (the site's short lists) even if the map did not move.
-  LaunchedEffect(map, style, extraPlaces) {
+  // Beaches and ski areas that arrive (the site's short lists) are chosen at once, even if the map did not move. The view
+  // is not marked as seen: the towns of the base map may not be read yet (its tiles on their way), and the map's next
+  // rest chooses again, with them. By the lists alone: a style just set has no tile, and would draw the places without
+  // the towns, until the map is moved.
+  LaunchedEffect(extraPlaces) {
     val m = map ?: return@LaunchedEffect
     val s = style ?: return@LaunchedEffect
     if (extraPlaces.isEmpty()) return@LaunchedEffect
     val c = m.cameraPosition
     if (c.zoom < TownWeather.MIN_ZOOM) return@LaunchedEffect
-    townsSeen[0] = listOf(s, c.target, c.zoom, extraPlaces.size)
+    townsSeen[0] = null
     viewModel.townWeather.towns(
       TownPicker.inView(m, s, mapView.width, mapView.height, density.density, covers.values.toList(), extraPlaces)
     )
