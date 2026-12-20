@@ -73,7 +73,7 @@
 						<div class="tv-mut tv-t30 tv-spot">{subtitle}</div>
 					</div>
 					<div class="tv-mid">
-						<Rain rain={screen.rain} {lang} />
+						<Rain rain={screen.rain} {lang} theme={screen.theme} />
 						{#if params.panels.length > 1}
 							<div class="tv-dots" id="tv-dots" aria-hidden="true">
 								{#each params.panels as panel, i (panel)}<span class="tv-dot{i === 0 ? ' tv-dot-on' : ''}"

@@ -94,7 +94,7 @@
 									<div class="tv-col">
 										<WindTile wind={panel.wind} {lang} unit={screen.units.wind} />
 									</div>
-									<div class="tv-col"><RainTile rain={panel.rain} {lang} /></div>
+									<div class="tv-col"><RainTile rain={panel.rain} {lang} theme={screen.theme} /></div>
 								{:else if panel.card === 'surf'}
 									<div class="tv-col"><SurfTile surf={panel.surf} {lang} units={screen.units} /></div>
 								{:else if panel.card === 'sea'}

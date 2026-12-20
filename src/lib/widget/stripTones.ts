@@ -126,9 +126,11 @@ export function readableOn(hex: string, grounds: string[], need = 4.5): string {
  *   `--accent-soft`, `--bg`, `--island-bg` of src/app.css);
  * - `column`, the « Lueur » columns of the tip of a town and of the widget: their card (`--surface`, the card of `boardPalette`
  *   and the sky's) and, on each, a sunny column (the gold of the sun at 25 %, 35 % in the light theme, as the card counts it) and
- *   a night's.
+ *   a night's;
+ * - `tv`, the screens of a television (src/lib/tv/tv.css): its background, its cards and its soft tint, by day (light) and by
+ *   night (dark).
  */
-export type ToneGround = 'page' | 'column' | 'loupe';
+export type ToneGround = 'page' | 'column' | 'loupe' | 'tv';
 const PAGE: Record<ToneTheme, string[]> = {
 	dark: ['#121e26', '#17303f', '#0c151b', '#13202a', '#1b2c39'],
 	light: ['#f9fbfc', '#dce8f1', '#e9eef1', '#fcfaf5', '#f4f0e8']
@@ -158,10 +160,15 @@ const loupeOf = (theme: ToneTheme): string[] => {
 	const n = LOUPE_NIGHT[theme];
 	return [...PAGE[theme], ...PAGE[theme].map((g) => mix(g, n.ink, n.share))];
 };
+const TV: Record<ToneTheme, string[]> = {
+	dark: ['#060b0f', '#101a21', '#16293a'],
+	light: ['#eef3f6', '#ffffff', '#dbe8f1']
+};
 export const TONE_GROUNDS: Record<ToneGround, Record<ToneTheme, string[]>> = {
 	page: PAGE,
 	column: { dark: columnsOf('dark'), light: columnsOf('light') },
-	loupe: { dark: loupeOf('dark'), light: loupeOf('light') }
+	loupe: { dark: loupeOf('dark'), light: loupeOf('light') },
+	tv: TV
 };
 
 /**

@@ -24,6 +24,9 @@ import CoastalStation from './CoastalStation.svelte';
 import HereBoard from './HereBoard.svelte';
 import PointWeather from './PointWeather.svelte';
 import TimeLoupe from './TimeLoupe.svelte';
+import TvRainCard from '../tv/components/Rain.svelte';
+import TvRainTile from '../tv/components/RainTile.svelte';
+import type { TvRain } from '../tv/model';
 
 // The quantities of rain the site writes take the colour of the class of the radar of their rate, as the card colours its own
 // (the owner, 2026-12-20: « Avec toute la colométrie qu'on a mis, bien évidemment, hein, partout, hein, sur le site aussi. »):
@@ -76,7 +79,7 @@ describe('the colour of a quantity of rain', () => {
 	});
 
 	it('is readable at 4.5 at least on every ground it is written on, in both themes', () => {
-		const grounds: ToneGround[] = ['page', 'loupe'];
+		const grounds: ToneGround[] = ['page', 'loupe', 'tv'];
 		for (const theme of THEMES)
 			for (const where of grounds)
 				for (const [from] of RAIN_SCALE) {
@@ -219,6 +222,20 @@ describe('the colour rendered', () => {
 			expect(got.find((g) => g.text === `${number('fr', 0.2)} mm`)?.colour).toBe(hex(rainTone(theme, 2)));
 		});
 	}
+
+	for (const [theme, tv] of [
+		['dark', 'night'],
+		['light', 'day']
+	] as const)
+		it(`on a television, ${tv}: the rate of the rain of the hour, on the grounds of the screen`, () => {
+			const rain: TvRain = { status: 'some', level: 'moderate', halfHour: false, bars: [], maxMmH: 5.2 };
+			for (const Part of [TvRainCard, TvRainTile]) {
+				const got = coloured(render(Part, { props: { rain, lang: 'fr', theme: tv } }).body);
+				expect(got.find((g) => g.text === number('fr', 5.2))?.colour).toBe(
+					hex(rainTone(theme, 5.2, 60, 1, 'tv'))
+				);
+			}
+		});
 
 	it('the loupe on its own ground: a class the loupe tones apart from the page', () => {
 		// The loupe's ground is checked by a class whose tone differs there (the test above would not see it otherwise).

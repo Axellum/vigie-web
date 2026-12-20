@@ -1,12 +1,16 @@
 <script lang="ts">
 	import { number } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
+	import { rainTone } from '#lib/widget/stripTones.js';
 	import type { TvRain } from '../model.js';
 	import { tvText, type TvKey } from '../text.js';
 
 	// The rain of the next hour of a place, as a tile of a panel (the head of /tv has its own, `Rain.svelte`): one bar per step of the
 	// forecast of the weather model, then a word. Said as a forecast in the caption, as everywhere else.
-	let { rain, lang }: { rain: TvRain; lang: Lang } = $props();
+	let { rain, lang, theme }: { rain: TvRain; lang: Lang; theme: 'day' | 'night' } = $props();
+	// The rate in the colour of the class of the radar, as the site's quantities of rain, on the grounds of the screen.
+	const upTo = $derived(tvText(lang, 'rainUpTo', { v: '\u0000' }).split('\u0000'));
+	const tone = $derived(rainTone(theme === 'night' ? 'dark' : 'light', rain.maxMmH, 60, 1, 'tv'));
 	const WORD: Record<string, TvKey> = {
 		none: 'rainNone',
 		light: 'rainLight',
@@ -21,9 +25,9 @@
 	<div class="tv-cap">{tvText(lang, rain.halfHour ? 'rainHalf' : 'rain')}</div>
 	<div class="tv-display tv-rain-word tv-rain-word-big">{word}</div>
 	<div class="tv-mut tv-sub">
-		{#if rain.status === 'some' && rain.maxMmH != null}{tvText(lang, 'rainUpTo', {
-				v: number(lang, rain.maxMmH, 1)
-			})}{/if}
+		{#if rain.status === 'some' && rain.maxMmH != null}{upTo[0]}<span style:color={tone}
+				>{number(lang, rain.maxMmH, 1)}</span
+			>{upTo[1]}{/if}
 	</div>
 	<div class="tv-grow"></div>
 	{#if rain.bars.length}
