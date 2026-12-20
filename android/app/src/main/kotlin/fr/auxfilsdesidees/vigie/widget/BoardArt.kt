@@ -558,6 +558,8 @@ object BoardArt {
     list.forEachIndexed { i, x ->
       val cx = cw * (i + 0.5f)
       column(pal, cw * i, cw, h, pal.glow(x.sun, x.day, h.px), false, 6f)
+      // A temperature made to read on the glow of its column, its digits standing 0.36 of their size over the baseline.
+      fun ink(t: Double, baseline: Float, size: Float) = pal.baselineInk(t, x.sun, x.day, baseline, size, h)
       val label = x.name ?: x.ts?.let { t -> HomeBoard.hourOnly(t, offsetS).let { if (cw < 26) it.takeWhile { c -> c.isDigit() } else it } }.orEmpty()
       text(label, cx, yLab, pal.t2, ls)
       familyIcon(x.kind, cx.px, yIcon.px, ic.px, pal)
@@ -566,21 +568,21 @@ object BoardArt {
       val low = x.low
       when {
         low == null -> {
-          text(high, cx, yTemp, pal.temperature(x.high), ts)
+          text(high, cx, yTemp, ink(x.high, yTemp, ts), ts)
           val mm = x.mm
           if (!foot && room && mm != null && mm >= 0.1) text(HomeBoard.fmt(mm, if (mm < 10) 1 else 0), cx, yTemp + ts - 0.5f, pal.rainLight, ts - 3)
         }
         stacked -> {
-          text(high, cx, yTemp, pal.temperature(x.high), ts)
-          text("${HomeBoard.fmt(low)}°", cx, yTemp + ts - 1, pal.temperature(low), ts - 2.5f, Weight.Medium)
+          text(high, cx, yTemp, ink(x.high, yTemp, ts), ts)
+          text("${HomeBoard.fmt(low)}°", cx, yTemp + ts - 1, ink(low, yTemp + ts - 1, ts - 2.5f), ts - 2.5f, Weight.Medium)
         }
         else -> {
           val lowText = "${HomeBoard.fmt(low)}°"
           val a = measure(high, ts, Weight.Bold)
           val b = measure(lowText, ts - 2.5f, Weight.Medium)
           val left = cx - (a + 2 + b) / 2
-          text(high, left, yTemp, pal.temperature(x.high), ts, align = Paint.Align.LEFT)
-          text(lowText, left + a + 2, yTemp, pal.temperature(low), ts - 2.5f, Weight.Medium, Paint.Align.LEFT)
+          text(high, left, yTemp, ink(x.high, yTemp, ts), ts, align = Paint.Align.LEFT)
+          text(lowText, left + a + 2, yTemp, ink(low, yTemp, ts - 2.5f), ts - 2.5f, Weight.Medium, Paint.Align.LEFT)
         }
       }
     }

@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -51,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import java.util.Locale
 import fr.auxfilsdesidees.vigie.data.PointNow
-import fr.auxfilsdesidees.vigie.data.StormHour
 import fr.auxfilsdesidees.vigie.ui.curveTop
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.windArrow
@@ -96,24 +96,60 @@ internal fun DrawScope.textWidth(m: TextMeasurer, text: AnnotatedString, sizePx:
 private val BOLT = PathParser().parsePathString("M13 2 L4 14 H11 L10 22 L20 9 H13 Z").toPath()
 
 /**
- * The tops (the card's px) of the temperatures written over the points [pts] (px) of a curve drawn 4 px thick: 19 px over
- * the highest point of the curve under the width of the label (13 px, bold), not only over its own point. Where the curve
- * climbs steeply beside a low point (the first hour, colder than the next ones), it no longer runs through the label.
+ * The bolt of a storm ([HomeBoard.stormByHour]), [s] px with its top left at ([x], [y]); [rim]: a dark rim (black at 45 %, 1.5 of
+ * its 24 units), where it sits on the drawn sky.
  */
-internal fun DrawScope.curveLabelTops(m: TextMeasurer, pts: List<Offset>, labels: List<String>): List<Float> =
-  pts.mapIndexed { i, p ->
-    val half = (textWidth(m, AnnotatedString(labels[i]), 13f, FontWeight.Bold) / 2 + 3) * density
-    minOf(p.y, curveTop(pts, p.x - half, p.x + half) ?: p.y) / density - 19
-  }
-
-/** The bolt of the lightning of AROME, [s] px with its top left at ([x], [y]). */
-internal fun DrawScope.cardBolt(x: Float, y: Float, s: Float, colour: Color) {
+internal fun DrawScope.cardBolt(x: Float, y: Float, s: Float, colour: Color, rim: Boolean = false) {
   val k = density
-  translate(x * k, y * k) { scale(s * k / 24, s * k / 24, Offset.Zero) { drawPath(BOLT, colour) } }
+  translate(x * k, y * k) {
+    scale(s * k / 24, s * k / 24, Offset.Zero) {
+      drawPath(BOLT, colour)
+      if (rim) drawPath(BOLT, Color.Black.copy(alpha = 0.45f), style = Stroke(1.5f))
+    }
+  }
 }
 
 /** The colour of a level of lightning: orange strong, yellow probable, a fainter yellow possible. */
 internal fun stormColour(pal: BoardPalette, rank: Int): Color = if (rank >= 3) pal.orange else if (rank == 2) pal.yellow else pal.yellow.copy(alpha = 0.45f)
+
+/**
+ * A day's [name] centred on [cx] (px), its line box of [lineHeight] × the size from [top] (the card's px), and after it, where
+ * [bolt] is given (the colour of the day's level, [stormColour]), the bolt of a stormy day: the card's `boltInline`, 13 px, 3 px
+ * after the name, its foot 2 px under the baseline, the two centred together. [shadow]: the rim of a text on the drawn sky.
+ */
+internal fun DrawScope.nameWithBolt(
+  m: TextMeasurer,
+  name: String,
+  cx: Float,
+  top: Float,
+  sizePx: Float,
+  colour: Color,
+  bolt: Color?,
+  weight: FontWeight = FontWeight.Bold,
+  lineHeight: Float = 1.17f,
+  shadow: Shadow? = null,
+) {
+  val k = density
+  val r = m.measure(name, TextStyle(color = colour, fontSize = sizePx.dp.toSp(), fontWeight = weight, shadow = shadow), softWrap = false, maxLines = 1)
+  val left = cx - (r.size.width + if (bolt != null) 16 * k else 0f) / 2
+  val y = top * k + (lineHeight * sizePx * k - r.size.height) / 2
+  drawText(r, topLeft = Offset(left, y))
+  if (bolt != null) cardBolt((left + r.size.width) / k + 3, (y + r.firstBaseline) / k + 2 - 13, 13f, bolt)
+}
+
+/**
+ * The freezing point on the curves of temperatures of a strip (the card's `freezeLine`), as [freezeLayout] lays it out: a dashed
+ * line at 0 °C, in the colour of 0 °C, « 0° » at its left end; nothing where the curves do not go through 0 °C. Drawn under the
+ * curves.
+ */
+internal fun DrawScope.drawFreeze(m: TextMeasurer, pal: BoardPalette, f: FreezeLayout?) {
+  if (f == null) return
+  val k = density
+  val c = pal.temperature(0.0)
+  // The dashes one by one: a dash effect on a line is not drawn before Android 9 (a plain line on the emulator of Android 8.0).
+  for ((a, b) in f.dashes) drawLine(c, Offset(a * k, f.y * k), Offset(b * k, f.y * k), strokeWidth = 1.3f * k)
+  textAt(m, "0°", 3f, f.y - 3, 10f, c, FontWeight.Bold)
+}
 
 /** The three rows of clouds of a step centred on [x] (px), [wd] wide, in rows from [top]: high, middle, low; a level not given draws nothing. */
 internal fun DrawScope.cloudStrokes(pal: BoardPalette, x: Float, wd: Float, top: Float, sky: HomeBoard.Sky) {
@@ -182,7 +218,10 @@ internal class HourPlan(p: PointNow, now: Long, val strip: HomeBoard.HourStrip, 
   val yWind = (if (hasP) 150f else 136f) + d
   val top = maxOf(60.0, lit.maxOfOrNull { HomeBoard.clearSky(p, it.t, it.t + 3600) } ?: 0.0)
   val rain = HomeBoard.rainSteps(p, now)
-  val storms: List<StormHour> = HomeBoard.stormHours(p, now)
+  val storms = HomeBoard.stormByHour(p, now)
+
+  /** The bolts drawn, at the top right of their column: the index of each stormy slot and its level ([boltsOf]). */
+  val bolts: List<Pair<Int, Int>> = boltsOf(slots.map { HomeBoard.stormLevel(storms, it.ts, it.ts + l) })
   val newDay = slots.mapIndexed { i, x -> i > 0 && HomeBoard.localDay(x.ts, offsetS) != HomeBoard.localDay(slots[i - 1].ts, offsetS) }
 }
 
@@ -195,12 +234,7 @@ internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPal
   list.forEachIndexed { i, x -> column(pal, cw * i, cw, height, pal.glow(x.sun, x.day, height * k), highlightFirst && i == 0, 9f) }
   h.newDay.forEachIndexed { i, d -> if (d) dayLine(pal, cw * i, height) }
   list.forEachIndexed { i, x -> familyIcon(x.kind, cw * (i + 0.5f) * k, 14f * k, 24f * k, pal) }
-  if (h.storms.isNotEmpty()) {
-    list.forEachIndexed { i, x ->
-      val r = HomeBoard.stormRankIn(h.storms, x.ts, x.ts + h.l)
-      if (r > 0) cardBolt(cw * (i + 1) - 15, 3f, 13f, stormColour(pal, r))
-    }
-  }
+  h.bolts.forEach { (i, r) -> cardBolt(cw * (i + 1) - 15, 3f, 13f, stormColour(pal, r)) }
   // The clouds: an hour at its place in its slot, 4 px off the sides of the column, as the rain.
   if (h.dC > 0) {
     list.forEachIndexed { i, x ->
@@ -218,8 +252,8 @@ internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPal
   val yRel = temps.map { (66 - (it - low) / amp * 44).toFloat() }
   val pts = yRel.mapIndexed { i, y -> Offset(cw * (i + 0.5f) * k, (26 + h.dC + y) * k) }
   drawPath(smoothPath(pts), tempBrush(pal, temps, h.wa * k), style = Stroke(4f * k, cap = StrokeCap.Round))
-  val tops = curveLabelTops(m, pts, list.map { "${HomeBoard.fmt(it.temp)}°" })
-  list.forEachIndexed { i, x -> label(m, "${HomeBoard.fmt(x.temp)}°", pts[i].x, tops[i], 13f, pal.temperature(x.temp), lineHeight = 1.2f) }
+  // Each figure made to read where it is written, on the glow of its column ([hourFigures]).
+  for (f in hourFigures(pal, list, pts.map { it / k }, height, 13f, 19f) { textWidth(m, AnnotatedString(it), 13f, FontWeight.Bold) }) label(m, f.text, f.x * k, f.top, f.size, f.ink, lineHeight = 1.2f)
   // The light: its band reaches 4 px into the top of the zone of the rain.
   if (h.dL > 0) {
     val yL = 94 + h.dC
@@ -298,6 +332,20 @@ internal class DayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayColum
   val hasG = days.any { it.gust != null }
   val height = 235f + (if (hasG) 16f else 0f) + d
   val top = maxOf(60.0, lit.maxOfOrNull { HomeBoard.clearSky(p, it.third, it.third + 10_800) } ?: 0.0)
+
+  /** The scale of the temperatures of the days ([HomeBoard.dayScale]) and the height of a temperature on the strip. */
+  val scale = HomeBoard.dayScale(days, curve, first)
+
+  fun yOf(t: Double): Float = (150 - (t - scale.first) / (scale.second - scale.first) * 76 + dC).toFloat()
+
+  /** The window of the one curve of the hours over the days, where it crosses one at least. */
+  val frame: CurveFrame? = curve?.let { CurveFrame(it, first, days.size, cw, ::yOf, yOf(scale.second) - 24, yOf(scale.first) + 22) }?.takeIf { it.cols > 0 }
+
+  /**
+   * The figures of the days and the line of 0 °C ([dayFigures]): 15 and 13 px, the highest 26 px over its point, each made to read
+   * on the glow of its column, the night and the veil over it ([daysInk]), as drawn. [width]: the width of a text.
+   */
+  fun figures(pal: BoardPalette, width: (String, Boolean) -> Float): DayFigures = dayFigures(pal, days, cw, wa, ::yOf, frame, 15f, 13f, 26f, false, daysInk(pal, days, cw, height), width)
 }
 
 /** The days strip, the whole of it. */
@@ -306,9 +354,7 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
   val days = h.days
   val cw = h.cw
   val height = h.height
-  val (lo, hi) = HomeBoard.dayScale(days, h.curve, h.first)
-  fun yOf(t: Double) = (150 - (t - lo) / (hi - lo) * 76 + h.dC).toFloat()
-  val frame = h.curve?.let { CurveFrame(it, h.first, days.size, cw, ::yOf, yOf(hi) - 24, yOf(lo) + 22) }?.takeIf { it.cols > 0 }
+  val frame = h.frame
   days.forEachIndexed { i, d -> column(pal, cw * i, cw, height, pal.glow(d.sun, true, height * k), highlightFirst && i == 0, 10f) }
   frame?.let { drawNights(pal, it) }
   days.forEachIndexed { i, d ->
@@ -318,7 +364,8 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
   }
   // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column.
   if (h.dC > 0) h.bins.forEachIndexed { i, list -> list.forEach { b -> cloudStrokes(pal, h.xIn(i, b.k * 3 + 1.5), (cw - 12) / 8, 50f, b.sky) } }
-  drawTemps(m, pal, days, cw, h.wa, height, ::yOf, frame)
+  // Each figure made to read where it is written: on the glow of its column, the night and the veil over it ([daysInk]).
+  drawTemps(m, pal, days, cw, h.wa, height, h::yOf, frame, h.figures(pal, figureWidths(m)))
   // The light: its band reaches 2 px into the top of the zone of the rain.
   if (h.dL > 0) lightLine(pal, h.lit.map { it.first to it.second }, h.top, 173 + h.dC + 2, h.dL - 1, h.wa)
   // The rain: a bin of 3 hours at its place in the day, over the hours it knows; a day the answer gives no hour of writes its amount.

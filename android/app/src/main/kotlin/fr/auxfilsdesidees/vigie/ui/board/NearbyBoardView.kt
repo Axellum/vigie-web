@@ -353,7 +353,9 @@ private fun TileView(t: NearbyBoard.Tile, pal: BoardPalette, modifier: Modifier)
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
-    if (t.detail.isNotEmpty()) Text(t.detail, color = pal.t2, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+    if (t.detail.isNotEmpty()) {
+      Text(tileDetail(t, pal), color = pal.t2, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+    }
   }
 }
 
@@ -563,7 +565,10 @@ private fun HeightNow(p: PointNow, pal: BoardPalette) {
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text("${HomeBoard.fmt(p.tempC)}°", color = pal.temperature(p.tempC), fontSize = fs(30f), fontWeight = FontWeight.Bold, maxLines = 1)
     val more = NearbyBoard.feelsWindLine(p.feelsLikeC, p.windKmh)
-    if (more.isNotEmpty()) Text(more, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2)
+    // The feels-like in the colour of its temperature, as the card writes it (`tempSpan`).
+    val feels = p.feelsLikeC
+    val text = if (feels != null) coloured(more, "${HomeBoard.fmt(feels)}°", pal.temperature(feels)) else AnnotatedString(more)
+    if (more.isNotEmpty()) Text(text, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2)
   }
 }
 
@@ -696,3 +701,7 @@ private fun Rose(aspects: List<String>, colour: Color, pal: BoardPalette) {
     }
   }
 }
+
+/** The line under the value of a tile of a beach kept: the feels-like written there in the colour of its temperature, as the card writes it (`tempSpan`). */
+internal fun tileDetail(t: NearbyBoard.Tile, pal: BoardPalette): AnnotatedString =
+  t.detailTempC?.let { coloured(t.detail, "${HomeBoard.fmt(it)}°", pal.temperature(it)) } ?: AnnotatedString(t.detail)

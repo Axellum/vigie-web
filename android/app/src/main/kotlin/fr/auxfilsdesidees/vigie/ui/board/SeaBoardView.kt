@@ -225,7 +225,8 @@ private fun HeadView(h: SeaBoard.Head, pal: BoardPalette, named: Boolean = true)
     if (h.water != null) {
       Column(horizontalAlignment = Alignment.End) {
         Text(SeaBoard.waterLabel(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = 1.05.em)
-        Text(h.water, color = pal.rain, fontSize = fs(26f), fontWeight = FontWeight.Bold, lineHeight = 1.05.em)
+        // The water in the colour of its temperature, as the card's (`beachHead`).
+        Text(h.water, color = h.waterC?.let { pal.temperature(it) } ?: pal.rain, fontSize = fs(26f), fontWeight = FontWeight.Bold, lineHeight = 1.05.em)
       }
     }
   }

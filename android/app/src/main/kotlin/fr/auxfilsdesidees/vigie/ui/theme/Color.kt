@@ -39,11 +39,18 @@ class AppPalette(
   val water: Color,
   val ink: Color,
   val track: Color,
-  /** The ramp of the temperatures on [TempScale]. */
-  val temps: TempScale.Ramp,
   val light: Boolean,
   val boardAccent: Color? = null,
 ) {
+  /** The theme of the temperatures' colours on [TempScale]. */
+  val tempTheme: TempScale.Theme get() = if (light) TempScale.Theme.Light else TempScale.Theme.Dark
+
+  /** The opaque grounds of the pages: the glass of a card over the two ends of the sky (its top and its foot). */
+  val grounds: List<Color> by lazy { listOf(TempScale.over(glass, skyTop), TempScale.over(glass, skyBottom)) }
+
+  /** The colours of the temperature on [grounds]. */
+  internal val temps: TempScale.Table by lazy { TempScale.table(tempTheme, grounds) }
+
   companion object {
     /**
      * « Ciel Vigie », the charter's « Ciel » (values copied from Meridien's `visuel_themes.hpp`): a sky gradient, dark glass
@@ -77,7 +84,6 @@ class AppPalette(
         water = Color(0xFF62BCFF),
         ink = Color.White,
         track = Color(0xFF46586C),
-        temps = TempScale.Ramp.Sky,
         light = false,
       )
 
@@ -119,7 +125,6 @@ class AppPalette(
         water = Color(0xFF1E78D6),
         ink = Color(0xFF12171C),
         track = Color(0xFFC9D1DA),
-        temps = TempScale.Ramp.CardLight,
         light = true,
       )
 
@@ -169,7 +174,7 @@ class AppPalette(
   ): AppPalette =
     AppPalette(
       skyTop, skyBottom, glass, glassBorder, bar, sheet, text, text2, text3, rule, accent, warning, onPill, good, possible,
-      orange, poor, wind, rain, rainLight, rainHeavy, water, ink, track, temps, light, boardAccent,
+      orange, poor, wind, rain, rainLight, rainHeavy, water, ink, track, light, boardAccent,
     )
 }
 
@@ -231,6 +236,6 @@ object VigieColors {
       else -> Rule
     }
 
-  /** The colour of a temperature on the scale of the app ([TempScale]), in the theme chosen; [Text] without one. */
-  fun temperature(c: Double?): Color = if (c == null) Text else TempScale.colour(c, palette.temps)
+  /** The colour of a temperature as written with [digits] decimals ([TempScale]), on the grounds of the theme chosen; [Text] without one. */
+  fun temperature(c: Double?, digits: Int = 0): Color = if (c == null) Text else palette.temps.of(c, digits)
 }

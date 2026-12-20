@@ -54,7 +54,7 @@ internal object SeaBoard {
   // ------------------------------------------------------------------------------------------------------------ the head
 
   /** The name, « La mer descend · basse mer 15 h 20 · coef. 85 (estimé) », and the water (« 15° ») when known. */
-  data class Head(val name: String, val line: String?, val water: String?)
+  data class Head(val name: String, val line: String?, val water: String?, val waterC: Double? = null)
 
   fun head(b: Beach, name: String, now: Long, offsetS: Int): Head {
     val h0 = hours(b, now).firstOrNull()
@@ -64,7 +64,7 @@ internal object SeaBoard {
     if (trend != null) parts += if (trend == "rising") Lang.pick("La mer monte", "Rising tide") else Lang.pick("La mer descend", "Falling tide")
     if (next != null) parts += "${if (next.high) Lang.pick("pleine mer", "high tide") else Lang.pick("basse mer", "low tide")} ${HomeBoard.hm(next.timeUtc, offsetS)}"
     b.coefficients.minByOrNull { abs(it.brestHighWaterUtc - now) }?.let { parts += Lang.pick("coef. ${HomeBoard.fmt(it.value, 1)} (estimé)", "coeff. ${HomeBoard.fmt(it.value, 1)} (estimated)") }
-    return Head(name, parts.takeIf { it.isNotEmpty() }?.joinToString(" · "), b.waterC?.let { "${HomeBoard.fmt(it)}°" })
+    return Head(name, parts.takeIf { it.isNotEmpty() }?.joinToString(" · "), b.waterC?.let { "${HomeBoard.fmt(it)}°" }, b.waterC)
   }
 
   // ----------------------------------------------------------------------------------------------------------- the tiles
