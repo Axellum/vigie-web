@@ -51,8 +51,8 @@ owner's decision for this instance).
 
 A server that already runs other services (Docker containers, for one) keeps its own firewall, SSH settings, updates
 and swap. There, `VIGIE_HOST_MANAGED=1 deploy/vps/deploy.sh setup` only installs Podman, makes the user `vigie` (not in
-the `docker` group: the public site cannot drive the other containers), turns linger on and lets users listen from
-port 80. Never run `setup` without it on such a host: `nftables.conf` replaces the whole ruleset, Docker's rules with
+the `docker` group: the public site cannot drive the other containers), turns linger on, lets users listen from
+port 80 and keeps the journal 14 days at most (`/etc/systemd/journald.conf.d/60-vigie.conf`; its size stays the host's call). Never run `setup` without it on such a host: `nftables.conf` replaces the whole ruleset, Docker's rules with
 it.
 
 - Let TCP 80 and 443 and UDP 443 (HTTP/3) in, in the provider's network rules and in the host's own firewall, ahead of
