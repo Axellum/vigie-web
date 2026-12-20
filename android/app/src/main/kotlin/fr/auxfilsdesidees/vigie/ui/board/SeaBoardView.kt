@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -542,15 +543,20 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
       Text(SeaBoard.ribbonRight(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     Spacer(Modifier.height(6.dp))
-    Box(Modifier.width(r.w.dp).height(25.dp)) {
+    // Above the ribbon in the order of the touches (`zIndex`): the touch of an arrow reaches over the top of the ribbon.
+    Box(Modifier.width(r.w.dp).height(25.dp).zIndex(1f)) {
+      val left = SeaBoard.pillLeft(r, index, wide)
       Row(
-        Modifier.offset(x = SeaBoard.pillLeft(r, index, wide).dp).width(pillW.dp).height(23.dp).clip(RoundedCornerShape(12.dp)).background(pillBg),
+        Modifier.offset(x = left.dp).width(pillW.dp).height(23.dp).clip(RoundedCornerShape(12.dp)).background(pillBg),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        PillArrow("◀", SeaBoard.ribbonPrev(), index > 0, pal) { onIndex(index - 1) }
+        PillArrow("◀", index > 0, pal)
         Text(label, color = pal.onPill, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-        PillArrow("▶", SeaBoard.ribbonNext(), index < n - 1, pal) { onIndex(index + 1) }
+        PillArrow("▶", index < n - 1, pal)
       }
+      val (earlier, later) = SeaBoard.arrowTouches(left, pillW, r.w)
+      ArrowTouch(earlier, SeaBoard.ribbonPrev(), index > 0) { onIndex(index - 1) }
+      ArrowTouch(later, SeaBoard.ribbonNext(), index < n - 1) { onIndex(index + 1) }
       Box(
         Modifier.align(Alignment.TopEnd).height(23.dp).clip(RoundedCornerShape(9.dp)).border(1.dp, pal.rule, RoundedCornerShape(9.dp)).clickable(role = Role.Button) { onIndex(0) }.padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
@@ -624,15 +630,27 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
   }
 }
 
-/** An arrow of the pill: an hour earlier or later; faded and still where there is none. */
+/** An arrow of the pill as drawn: an hour earlier or later; faded where there is none. Its touch is an [ArrowTouch]. */
 @Composable
-private fun PillArrow(glyph: String, label: String, on: Boolean, pal: BoardPalette, onClick: () -> Unit) {
-  Box(
-    Modifier.width(28.dp).fillMaxHeight().clickable(enabled = on, role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
-    contentAlignment = Alignment.Center,
-  ) {
+private fun PillArrow(glyph: String, on: Boolean, pal: BoardPalette) {
+  Box(Modifier.width(SeaBoard.ARROW_W.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
     Text(glyph, color = pal.onPill.copy(alpha = if (on) 1f else 0.35f), fontSize = fs(11f), maxLines = 1)
   }
+}
+
+/**
+ * The touch of an arrow of the pill: a square of Android's 48 dp starting at [x] (dp), centred on the pill's 23 dp, drawing
+ * nothing; still where there is no hour that way. [label] is what a screen reader says, once.
+ */
+@Composable
+private fun ArrowTouch(x: Float, label: String, on: Boolean, onClick: () -> Unit) {
+  val side = SeaBoard.ARROW_TOUCH
+  Box(
+    Modifier.offset(x = x.dp, y = (23f / 2 - side / 2).dp)
+      .size(side.dp)
+      .clickable(enabled = on, role = Role.Button, onClick = onClick)
+      .semantics { contentDescription = label },
+  )
 }
 
 /** Writes [text] (bold by default) with its baseline at [y] (dp), anchored at [x] as SVG's `text-anchor` (`start`, `middle`, `end`). */
