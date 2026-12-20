@@ -14,6 +14,7 @@ ALERTS_FILE = TESTS_DIR.parent / "surveillance" / "vmalert" / "alerts.yml"
 GATUS_FILE = TESTS_DIR.parent / "surveillance" / "config" / "config.yaml"
 RELAY_FILE = TESTS_DIR.parent / "surveillance" / "ntfy-relay" / "relay.py"
 BREAKERS_FILE = TESTS_DIR / "french_breakers_2026-12-12.txt"
+READS_FILE = TESTS_DIR / "french_reads_2026-12-12.txt"
 MINUTES = {"m": 1, "h": 60}
 # The replayed week: 12/12/2026 22:00 to 19/12/2026 22:00, Paris time (UTC+1).
 WEEK_START, WEEK_END = 1797109200, 1797714000
@@ -32,6 +33,19 @@ def alternatives(pattern: str) -> set[str]:
     return set(pattern.split("|"))
 
 
+# A point of a provider rule counts only when the source was also asked shortly before (see alerts.yml).
+ASKED = re.compile(
+    r"\(\(vigie_api_provider_circuit_state\{provider([=!])~\"([^\"]+)\"\} > bool 0\) \* on \(provider\) group_left\(\) "
+    r"\(\(sum by \(provider\) \(increase\(vigie_api_provider_cache_requests_total\[(\d+)m\]\)\) > bool 0\) "
+    r"or on \(provider\) 0 \* max by \(provider\) \(vigie_api_provider_circuit_state\)\)\)\[(\d+)([mh]):30s\]\) >= ([0-9.]+)"
+)
+# The same rules before 20/12/2026: every point counted, asked or not.
+ALWAYS = re.compile(
+    r"\(vigie_api_provider_circuit_state\{provider([=!])~\"([^\"]+)\"\} > bool 0\)()\[(\d+)([mh]):30s\]\) >= ([0-9.]+)"
+)
+PROVIDER_RULES = ("VigieCoreProviderDown", "VigieProviderDown", "VigieFrenchSourcesDown")
+
+
 @dataclass(frozen=True)
 class FamilyRule:
     family: str
@@ -39,6 +53,7 @@ class FamilyRule:
     window_s: int
     threshold: float
     hold_s: int
+    asked_s: int | None  # a point counts when the source was read in the asked_s before it; None: always
 
     @property
     def delay_min(self) -> float:
@@ -46,34 +61,65 @@ class FamilyRule:
         return (self.window_s * self.threshold + self.hold_s) / 60
 
 
+def parse_rule(block: str, family: str = "") -> FamilyRule:
+    expr = re.search(r"(?:^|\n)\s+expr: (.+)\n", block)
+    hold = re.search(r"\n\s+for: (\d+)([mh])\n", block)
+    assert expr and hold, block
+    found = ASKED.search(expr.group(1)) or ALWAYS.search(expr.group(1))
+    assert found, expr.group(1)
+    _sign, pattern, asked_min, window, unit, threshold = found.groups()
+    return FamilyRule(
+        family=family,
+        pattern=pattern,
+        window_s=int(window) * MINUTES[unit] * 60,
+        threshold=float(threshold),
+        hold_s=int(hold.group(1)) * MINUTES[hold.group(2)] * 60,
+        asked_s=int(asked_min) * 60 if asked_min else None,
+    )
+
+
 def french_family_rules() -> list[FamilyRule]:
     rules = []
     for block in rule_blocks("VigieFrenchSourcesDown"):
         family = re.search(r"\n\s+family: (\w+)\n", block)
-        expr = re.search(
-            r'count\(avg_over_time\(\(vigie_api_provider_circuit_state\{provider=~"([^"]+)"\} > bool 0\)'
-            r"\[(\d+)([mh]):30s\]\) >= ([0-9.]+)\) > 0\n",
-            block,
-        )
-        hold = re.search(r"\n\s+for: (\d+)([mh])\n", block)
-        assert family and expr and hold, block
-        rules.append(
-            FamilyRule(
-                family=family.group(1),
-                pattern=expr.group(1),
-                window_s=int(expr.group(2)) * MINUTES[expr.group(3)] * 60,
-                threshold=float(expr.group(4)),
-                hold_s=int(hold.group(1)) * MINUTES[hold.group(2)] * 60,
-            )
-        )
+        assert family and re.search(r"(?:^|\n)\s+expr: count\(.+\) > 0\n", block), block
+        rules.append(parse_rule(block, family.group(1)))
     return rules
 
 
-def recorded_breakers() -> tuple[int, int, dict[str, str]]:
-    """The recorded breakers: first point, step, and per source one character per point (0, 1 or -)."""
+def provider_rules() -> dict[str, FamilyRule]:
+    """Every rule on the breakers of the providers, by name (the French ones by family)."""
+    rules = {name: parse_rule(rule_block(name)) for name in PROVIDER_RULES[:2]}
+    rules.update({f"VigieFrenchSourcesDown {rule.family}": rule for rule in french_family_rules()})
+    return rules
+
+
+def fires_after(rule: FamilyRule, down: str, reads: list[int], step: int = 30) -> int | None:
+    """When ``rule`` fires for one source whose breaker is ``down`` (one character a point: 1 not closed, 0 closed)
+    and which is read at the seconds ``reads``, or None. The subquery and "for:" as vmalert evaluates them."""
+    points = rule.window_s // step
+    counted = [0]
+    for i, state in enumerate(down):
+        t = i * step
+        asked = rule.asked_s is None or any(t - rule.asked_s < r <= t for r in reads)
+        counted.append(counted[-1] + (state == "1" and asked))
+    since = None
+    for i in range(len(down)):
+        first = max(0, i - points + 1)
+        if (counted[i + 1] - counted[first]) / (i + 1 - first) >= rule.threshold:
+            since = i if since is None else since
+            if (i - since) * step >= rule.hold_s:
+                return i * step
+        else:
+            since = None
+    return None
+
+
+def recorded(path: Path) -> tuple[int, int, dict[str, str]]:
+    """A recording of the week: first point, step, and per source one character per point."""
     start = step = 0
     states: dict[str, str] = {}
-    for line in BREAKERS_FILE.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
         key, *rest = line.split(" ")
@@ -84,6 +130,18 @@ def recorded_breakers() -> tuple[int, int, dict[str, str]]:
         else:
             states[key] = "".join(state * int(count) for state, count in (run.split("*") for run in rest))
     return start, step, states
+
+
+def recorded_breakers() -> tuple[int, int, dict[str, str]]:
+    """The recorded breakers: per source and point, 1 not closed, 0 closed, - no sample."""
+    return recorded(BREAKERS_FILE)
+
+
+def recorded_reads() -> dict[str, str]:
+    """The recorded reads, on the same points: 1 read in the 40 min before, 0 not read, - no series yet."""
+    start, step, reads = recorded(READS_FILE)
+    assert (start, step) == recorded_breakers()[:2]
+    return reads
 
 
 def load_relay():
@@ -106,9 +164,19 @@ def replay(rule: FamilyRule, relay) -> Replay:
     """Evaluate the rule every 30 s over the week as vmalert does, and pass its alerts through ntfy-relay.
 
     The expression is computed on the recorded points exactly as VictoriaMetrics computes the subquery (checked on
-    20/12/2026: same 30 s instants for the four families over the week), then "for:" holds it pending.
+    20/12/2026: same 30 s instants for the four families over the week, with the reads and without), then "for:" holds
+    it pending. A point counts when the breaker was not closed and, if the rule asks it, the source was read.
     """
-    start, step, states = recorded_breakers()
+    start, step, recorded_states = recorded_breakers()
+    reads = recorded_reads()
+    states: dict[str, str] = {}
+    for name, breaker in recorded_states.items():
+        if rule.asked_s is None:
+            states[name] = breaker
+        else:
+            assert rule.asked_s == 40 * 60, "the recorded reads are those of 40 min"
+            read = reads.get(name, "-" * len(breaker))
+            states[name] = "".join(b if b != "1" else ("1" if r == "1" else "0") for b, r in zip(breaker, read, strict=True))
     sources = [name for name in states if re.fullmatch(rule.pattern, name)]
     points = rule.window_s // step
     sums: dict[str, tuple[list[int], list[int]]] = {}
@@ -226,31 +294,74 @@ class AlertRulesTests(unittest.TestCase):
             return datetime.fromtimestamp(t + 3600, timezone.utc).strftime("%d/%m %H:%M")
 
         # Meteo-France: meteofrance_ensemble, already down when the week starts, then on 19/12 (still down at its
-        # end), and the flapping of meteofrance_vigilance_overseas on 16/12. Water: vigicrues_flow, 17-18/12. Sea:
-        # candhis_tr, the night of 15-16/12. Five episodes; with the five of the other rules, ten for the week.
+        # end), and the flapping of meteofrance_vigilance_overseas on 16/12. Water: vigicrues_flow, 17-18/12. Four
+        # episodes; with the five of the other rules, nine for the week. The sea alert of 16/12 00:09 is gone: candhis_tr
+        # failed during 30 reads in ten minutes at 20:40 on 15/12, then nobody asked it for 12 h (review of #359).
         self.assertEqual(
             {family: [paris(t) for t in r.fired] for family, r in replays.items()},
             {
                 "meteofrance": ["12/12 22:10", "16/12 09:57", "19/12 13:55"],
                 "water": ["17/12 15:35"],
-                "sea": ["16/12 00:09"],
+                "sea": [],
                 "other": [],
             },
         )
         messages = [message for r in replays.values() for message in r.messages]
         quiet = [m for m in messages if relay.is_quiet_hours(datetime.fromtimestamp(m[0], timezone.utc))]
-        # 17 messages sent in the week, and the resolved one of meteofrance_ensemble still to come: 18.
-        self.assertEqual(len(messages), 17)
+        # 14 messages sent in the week, and the resolved one of meteofrance_ensemble still to come: 15.
+        self.assertEqual(len(messages), 14)
         self.assertEqual([family for family, r in replays.items() if r.firing_at_end], ["meteofrance"])
-        # 4 between 23:00 and 07:00, all at low priority: nothing rings at night.
-        self.assertEqual(len(quiet), 4)
+        # 2 between 23:00 and 07:00, both at low priority: nothing rings at night.
+        self.assertEqual(len(quiet), 2)
         self.assertEqual({priority for _t, _kind, priority in quiet}, {"low"})
         # The clean outages that began within the week: Meteo-France told in less than an hour, the others in 3 h 30.
         delays = {
             family: [round((fired - onset) / 60, 1) for fired, onset in zip(r.fired, r.onsets, strict=True) if onset]
             for family, r in replays.items()
         }
-        self.assertEqual(delays, {"meteofrance": [54.5], "water": [209.5], "sea": [209.5], "other": []})
+        self.assertEqual(delays, {"meteofrance": [54.5], "water": [209.5], "sea": [], "other": []})
+
+    def test_every_provider_rule_counts_a_point_only_when_the_source_was_asked(self) -> None:
+        # Review of vigie-api#359: a breaker moves only when its source is read. A source read on demand that failed and
+        # was then left alone kept its breaker open for days, and its rule rang and repeated every 6 h. Every rule on the
+        # breakers counts a point only when the source was read in the 40 min before it. 40 min is under half the
+        # shortest window, so the reads that made a breaker open cannot fill it alone; and it is long enough for the
+        # Meteo-France sources read about once an hour (the rain, wind and cloud fields: 72 % of the week read within
+        # 40 min, 41 % within 20 min, read on Oracle on 20/12/2026).
+        rules = provider_rules()
+        self.assertEqual(len(rules), 6)
+        for name, rule in rules.items():
+            with self.subTest(rule=name):
+                self.assertEqual(rule.asked_s, 40 * 60)
+                self.assertLess(rule.asked_s, rule.window_s * rule.threshold)
+
+    def test_a_source_left_alone_after_failing_never_alerts_and_one_down_while_asked_still_does(self) -> None:
+        healthy, outage = 12 * 3600, 2 * 24 * 3600  # 12 h closed, then not closed for two days
+        down = "0" * (healthy // 30) + "1" * (outage // 30)
+        every_10_min = list(range(0, healthy + outage, 600))  # a source of the scheduler
+        cases = {
+            # 30 reads in the ten minutes before its breaker opens (they made it open), then nobody asks it.
+            "a burst, then left alone": [healthy - 600 + 20 * k for k in range(30)],
+            "never read since the start": [],
+            "read by the scheduler": every_10_min,
+            "read once an hour": [healthy + 3600 * k for k in range(48)],
+            # The limit: read for ten more minutes after it opened. The 90 min rules tell it once (it resolves about
+            # 45 min after the last read); the 6 h rules need 2 h 20 of reads while down.
+            "read ten minutes after it opened, then left alone": [healthy - 600 + 20 * k for k in range(60)],
+        }
+        expected = {  # minutes after the breaker opened, or None
+            90: {"a burst, then left alone": None, "never read since the start": None, "read by the scheduler": 54.5,
+                 "read once an hour": 74.5, "read ten minutes after it opened, then left alone": 54.5},
+            360: {"a burst, then left alone": None, "never read since the start": None, "read by the scheduler": 209.5,
+                  "read once an hour": 289.5, "read ten minutes after it opened, then left alone": None},
+        }  # fmt: skip
+        for name, rule in provider_rules().items():
+            for case, reads in cases.items():
+                with self.subTest(rule=name, case=case):
+                    fired = fires_after(rule, down, reads)
+                    self.assertEqual(
+                        None if fired is None else round((fired - healthy) / 60, 1), expected[rule.window_s // 60][case]
+                    )
 
     def test_the_french_sources_probe_keeps_its_page_but_no_longer_alerts(self) -> None:
         # Without this, every French outage would send two messages, and the Gatus one would ring at night.
