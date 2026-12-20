@@ -1,23 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import {
+	byImportance,
 	PLACE_FROM_ZOOM,
 	PLACE_GLYPH,
 	PLACE_ORDER,
 	pillHtml,
 	pillWidth,
 	placesInView,
+	type Ranked,
 	type TownPill
 } from './townMarkers';
 import type { TownPlace } from './townPlaces';
 import { boardPalette } from './widget/board';
 
-// The beaches and ski areas of the list of the towns, given pills among the towns of the base map by the same rule as the Home
-// Assistant card's (vigie-api#353).
+// The beaches and ski areas of the list of the towns, given pills from the Home Assistant card's zooms (vigie-api#353), after every
+// town of the base map, the biggest ski areas first.
 
-const beach: TownPlace = { kind: 'beach', id: 'beach-1', name: 'Grande Plage', lat: 43.48, lon: -1.56 };
-const ski: TownPlace = { kind: 'ski_area', id: 'ski-1', name: 'Flaine', lat: 46.0, lon: 6.69 };
+const beach: TownPlace = {
+	kind: 'beach',
+	id: null,
+	name: 'Grande Plage',
+	lat: 43.48,
+	lon: -1.56,
+	lifts: null,
+	dropM: null
+};
+const ski: TownPlace = {
+	kind: 'ski_area',
+	id: 'ski-1',
+	name: 'Flaine',
+	lat: 46.0,
+	lon: 6.69,
+	lifts: 70,
+	dropM: 1500
+};
 /** A map of 1000 × 800 px where a degree is 100 px, centred on 45° N, 2.5° E. */
 const at = (lon: number, lat: number) => ({ x: 500 + (lon - 2.5) * 100, y: 400 - (lat - 45) * 100 });
+/** The order of a town of the base map: (capital ? 0 : 1) × 1e6 + class × 1e4 + rank × 10, its rank 99 at most. */
+const town = (cls: number, rank: number, capital = false) => (capital ? 0 : 1e6) + cls * 1e4 + rank * 10;
 
 describe('the beaches and ski areas given a pill', () => {
 	it('a ski area from the zoom a town is named at, a beach from a village’s', () => {
@@ -30,23 +50,20 @@ describe('the beaches and ski areas given a pill', () => {
 	});
 
 	it('only those in view, with room for their pill under the top edge', () => {
-		const far = { ...beach, id: 'beach-far', lon: 9 }; // x = 1150
+		const far = { ...beach, name: 'Far', lon: 9 }; // x = 1150
 		const top = { ...ski, id: 'ski-top', lat: 48.8 }; // y = 20, a pill is 38 px high
 		const out = { ...ski, id: 'ski-out', lat: 41 }; // y = 800, the bottom edge
 		const box = { west: -2.5, south: 41, east: 7.5, north: 49 };
-		const ids = placesInView([beach, ski, far, top, out], 8, at, 1000, 800, box).map((p) => p.placeId);
-		expect(ids).toEqual(['beach-1', 'ski-1', 'ski-out']);
+		const names = (list: TownPlace[], b?: typeof box) =>
+			placesInView(list, 8, at, 1000, 800, b).map((p) => p.placeId ?? p.name);
+		expect(names([beach, ski, far, top, out], box)).toEqual(['Grande Plage', 'ski-1', 'ski-out']);
 		// The box given by the map leaves out what is outside it before any projection.
-		expect(
-			placesInView([beach, ski], 8, at, 1000, 800, { west: 0, south: 44, east: 7.5, north: 49 }).map(
-				(p) => p.placeId
-			)
-		).toEqual(['ski-1']);
+		expect(names([beach, ski], { west: 0, south: 44, east: 7.5, north: 49 })).toEqual(['ski-1']);
 	});
 
-	it('after every town and before the villages, with an id of their own and no name of the tiles to hide', () => {
-		const [p] = placesInView([ski], 8, at, 1000, 800);
-		expect(p).toEqual({
+	it('a ski area with its id and size, a beach with an id of its place only, neither with a name of the tiles to hide', () => {
+		const [s, b] = placesInView([ski, beach], 8, at, 1000, 800);
+		expect(s).toEqual({
 			id: 'place:ski-1',
 			name: 'Flaine',
 			raw: '',
@@ -54,12 +71,59 @@ describe('the beaches and ski areas given a pill', () => {
 			lon: 6.69,
 			kind: 'ski_area',
 			placeId: 'ski-1',
-			order: PLACE_ORDER
+			order: PLACE_ORDER.ski_area,
+			lifts: 70,
+			dropM: 1500
 		});
-		// The order of a town: (capital ? 0 : 1) × 1e6 + class × 1e4 + rank × 10, its rank 99 at most; a village's class is 2.
-		const town = (cls: number, rank: number) => 1e6 + cls * 1e4 + rank * 10;
-		expect(PLACE_ORDER).toBeGreaterThan(town(1, 99));
-		expect(PLACE_ORDER).toBeLessThan(town(2, 0));
+		expect(b.id).toBe('place:beach@43.48,-1.56');
+		expect(b).not.toHaveProperty('placeId');
+		expect(b.order).toBe(PLACE_ORDER.beach);
+	});
+});
+
+describe('the order the pills are laid out in', () => {
+	const place = (
+		name: string,
+		kind: 'beach' | 'ski_area',
+		lifts: number | null = null,
+		dropM: number | null = null
+	) => ({ id: name, name, raw: '', lat: 0, lon: 0, kind, order: PLACE_ORDER[kind], lifts, dropM }) as Ranked;
+	const townOf = (name: string, order: number) =>
+		({ id: name, name, raw: name, lat: 0, lon: 0, order }) as Ranked;
+	const sorted = (list: Ranked[]) => [...list].sort(byImportance).map((r) => r.name);
+
+	it('puts every town of the base map, the villages too, before any beach or ski area: a place never takes a town’s room', () => {
+		expect(PLACE_ORDER.ski_area).toBeGreaterThan(town(2, 99));
+		expect(PLACE_ORDER.beach).toBeGreaterThan(town(2, 99));
+		const list = [
+			place('Aaa beach', 'beach'),
+			place('Big ski area', 'ski_area', 162, 2000),
+			townOf('Least village', town(2, 99)),
+			townOf('Paris', town(0, 1, true)),
+			townOf('A town', town(1, 5))
+		];
+		expect(sorted(list)).toEqual(['Paris', 'A town', 'Least village', 'Big ski area', 'Aaa beach']);
+	});
+
+	it('ranks the ski areas by their lifts, then their drop, then their name; one of unknown size last', () => {
+		const list = [
+			place('Les Chosalets (Chamonix)', 'ski_area', 1, 57),
+			place('Unknown', 'ski_area'),
+			place('Les Grands Montets', 'ski_area', 7, 1523),
+			place('Same lifts, more drop', 'ski_area', 7, 1800),
+			place('Aaa same size', 'ski_area', 1, 57),
+			place('Z beach', 'beach'),
+			place('A beach', 'beach')
+		];
+		expect(sorted(list)).toEqual([
+			'Same lifts, more drop',
+			'Les Grands Montets',
+			'Aaa same size',
+			'Les Chosalets (Chamonix)',
+			'Unknown',
+			'A beach',
+			'Z beach'
+		]);
 	});
 });
 

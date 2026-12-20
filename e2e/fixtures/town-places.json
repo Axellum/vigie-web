@@ -1,0 +1,1243 @@
+{
+	"fields": [
+		"lat",
+		"lon",
+		"kind",
+		"place_id",
+		"name"
+	],
+	"places": [
+		[
+			45.8891,
+			6.9116,
+			"ski_area",
+			"ski-aiguille-du-midi-chamonix-5b6c",
+			"Aiguille du Midi (Chamonix)"
+		],
+		[
+			45.663,
+			6.5663,
+			"ski_area",
+			"ski-areches-beaufort-2b62",
+			"Arêches Beaufort"
+		],
+		[
+			46.1898,
+			6.7826,
+			"ski_area",
+			"ski-avoriaz-b83a",
+			"Avoriaz"
+		],
+		[
+			46.0235,
+			6.9563,
+			"ski_area",
+			"ski-balme-vallorcine-dcf3",
+			"Balme - Vallorcine"
+		],
+		[
+			46.3485,
+			6.6977,
+			"ski_area",
+			"ski-bernex-073d",
+			"Bernex"
+		],
+		[
+			45.9479,
+			6.8686,
+			"ski_area",
+			"ski-brevent-flegere-chamonix-b29b",
+			"Brévent/Flégère (Chamonix)"
+		],
+		[
+			45.9909,
+			6.5185,
+			"ski_area",
+			"ski-cascades-de-glace-du-reposoir-1869",
+			"Cascades de Glace du Reposoir"
+		],
+		[
+			45.9128,
+			6.5874,
+			"ski_area",
+			"ski-cordon-3f45",
+			"Cordon"
+		],
+		[
+			45.7891,
+			6.5541,
+			"ski_area",
+			"ski-espace-diamant-les-saisies-f1b6",
+			"Espace Diamant (Les Saisies)"
+		],
+		[
+			45.8451,
+			6.6857,
+			"ski_area",
+			"ski-evasion-mont-blanc-8bfd",
+			"Evasion Mont Blanc"
+		],
+		[
+			45.9968,
+			6.7053,
+			"ski_area",
+			"ski-flaine-60bd",
+			"Flaine"
+		],
+		[
+			46.2878,
+			6.5084,
+			"ski_area",
+			"ski-grange-des-bois-6fe5",
+			"Grange des Bois"
+		],
+		[
+			46.2511,
+			6.5178,
+			"ski_area",
+			"ski-hirmentaz-les-haberes-85bf",
+			"Hirmentaz - Les Habères"
+		],
+		[
+			46.2808,
+			6.7722,
+			"ski_area",
+			"ski-la-chapelle-d-abondance-feb5",
+			"La Chapelle d'Abondance"
+		],
+		[
+			45.8836,
+			6.4197,
+			"ski_area",
+			"ski-la-clusaz-74f9",
+			"La Clusaz"
+		],
+		[
+			46.017,
+			6.9156,
+			"ski_area",
+			"ski-la-poya-chamonix-50c4",
+			"La Poya (Chamonix)"
+		],
+		[
+			45.6507,
+			6.8793,
+			"ski_area",
+			"ski-la-rosiere-d082",
+			"La Rosière"
+		],
+		[
+			45.7084,
+			6.2785,
+			"ski_area",
+			"ski-la-sambuy-seythenex-e487",
+			"La Sambuy Seythenex"
+		],
+		[
+			45.9602,
+			6.4756,
+			"ski_area",
+			"ski-le-grand-bornand-9073",
+			"Le Grand Bornand"
+		],
+		[
+			46.0271,
+			6.6965,
+			"ski_area",
+			"ski-le-grand-massif-7db6",
+			"Le Grand Massif"
+		],
+		[
+			46.0088,
+			6.5339,
+			"ski_area",
+			"ski-le-reposoir-ee6d",
+			"Le Reposoir"
+		],
+		[
+			46.0067,
+			6.5047,
+			"ski_area",
+			"ski-le-reposoir-chalet-neuf-2931",
+			"Le Reposoir Chalet Neuf"
+		],
+		[
+			45.8915,
+			6.8017,
+			"ski_area",
+			"ski-le-tourchet-chamonix-553d",
+			"Le Tourchet (Chamonix)"
+		],
+		[
+			45.5759,
+			6.8134,
+			"ski_area",
+			"ski-les-arcs-peisey-vallandry-5161",
+			"Les Arcs / Peisey-Vallandry"
+		],
+		[
+			45.9742,
+			6.9239,
+			"ski_area",
+			"ski-les-chosalets-chamonix-b35b",
+			"Les Chosalets (Chamonix)"
+		],
+		[
+			45.7971,
+			6.6892,
+			"ski_area",
+			"ski-les-contamines-9b8a",
+			"Les Contamines"
+		],
+		[
+			46.1537,
+			6.6885,
+			"ski_area",
+			"ski-les-gets-morzine-1c6e",
+			"Les Gets-Morzine"
+		],
+		[
+			45.964,
+			6.9453,
+			"ski_area",
+			"ski-les-grands-montets-2b69",
+			"Les Grands Montets"
+		],
+		[
+			45.8848,
+			6.7592,
+			"ski_area",
+			"ski-les-houches-chamonix-5466",
+			"Les Houches (Chamonix)"
+		],
+		[
+			45.9255,
+			6.884,
+			"ski_area",
+			"ski-les-planards-chamonix-fa25",
+			"Les Planards (Chamonix)"
+		],
+		[
+			45.8791,
+			6.6014,
+			"ski_area",
+			"ski-les-portes-du-mont-blanc-b651",
+			"Les Portes du Mont-Blanc"
+		],
+		[
+			46.2084,
+			6.6034,
+			"ski_area",
+			"ski-les-portes-du-soleil-a6d4",
+			"Les Portes du Soleil"
+		],
+		[
+			46.2681,
+			6.7,
+			"ski_area",
+			"ski-lessert-abondance-ebf2",
+			"L’Essert – Abondance"
+		],
+		[
+			46.1805,
+			6.4516,
+			"ski_area",
+			"ski-massif-des-brasses-bf9c",
+			"Massif des Brasses"
+		],
+		[
+			45.8451,
+			6.6857,
+			"ski_area",
+			"ski-megeve-saint-gervais-6333",
+			"Megève/Saint-Gervais"
+		],
+		[
+			46.039,
+			6.499,
+			"ski_area",
+			"ski-mont-saxonnex-5343",
+			"Mont Saxonnex"
+		],
+		[
+			45.9546,
+			6.7539,
+			"ski_area",
+			"ski-passy-plaine-joux-0a80",
+			"Passy - Plaine Joux"
+		],
+		[
+			45.9543,
+			6.3271,
+			"ski_area",
+			"ski-plateau-des-glieres-e18b",
+			"Plateau des Glières"
+		],
+		[
+			46.1575,
+			6.5695,
+			"ski_area",
+			"ski-praz-de-lys-sommand-3a43",
+			"Praz de Lys Sommand"
+		],
+		[
+			46.2084,
+			6.6034,
+			"ski_area",
+			"ski-roc-d-enfer-51a0",
+			"Roc d'Enfer"
+		],
+		[
+			46.0272,
+			6.577,
+			"ski_area",
+			"ski-romme-3acb",
+			"Romme"
+		],
+		[
+			45.5853,
+			6.9148,
+			"ski_area",
+			"ski-sainte-foy-tarentaise-cb33",
+			"Sainte-Foy Tarentaise"
+		],
+		[
+			46.264,
+			6.8565,
+			"ski_area",
+			"ski-snowpark-de-chatel-secteur-super-chatel-2fe0",
+			"Snowpark de Chatel Secteur SUPER CHATEL"
+		],
+		[
+			46.0478,
+			6.6808,
+			"ski_area",
+			"ski-villages-f686",
+			"Villages"
+		],
+		[
+			46.0039,
+			6.9527,
+			"ski_area",
+			"ski-vormaine-cd2b",
+			"Vormaine"
+		],
+		[
+			46.0683,
+			6.4185,
+			"beach",
+			"beach-base-nautique-du-lac-de-motte-longue-6b60",
+			"Base Nautique du lac de Motte Longue"
+		],
+		[
+			46.3291,
+			6.2621,
+			"beach",
+			"beach-plage-de-beauregard-7216",
+			"Plage de Beauregard"
+		],
+		[
+			46.3487,
+			6.2769,
+			"beach",
+			"beach-plage-de-la-pointe-5ce1",
+			"Plage de la Pointe"
+		],
+		[
+			46.3236,
+			6.2561,
+			"beach",
+			"beach-plage-de-tougues-6adb",
+			"Plage de Tougues"
+		],
+		[
+			46.3494,
+			6.3603,
+			"beach",
+			"beach-plage-municipale-d-excenevex-af9b",
+			"Plage municipale d'Excenevex"
+		],
+		[
+			46.3413,
+			6.3919,
+			"beach",
+			"beach-plage-municipale-de-sciez-06f7",
+			"Plage municipale de Sciez"
+		],
+		[
+			43.7885,
+			-1.4151,
+			"beach",
+			"beach-grand-plage-c232",
+			"Grand-Plage"
+		],
+		[
+			43.4848,
+			-1.5589,
+			"beach",
+			"beach-grande-plage-a75d",
+			"Grande Plage"
+		],
+		[
+			43.8884,
+			-1.3812,
+			"beach",
+			"beach-huchet-e224",
+			"Huchet"
+		],
+		[
+			43.4592,
+			-1.5795,
+			"beach",
+			"beach-ilbarritz-4fa6",
+			"Ilbarritz"
+		],
+		[
+			43.7861,
+			-1.4145,
+			"beach",
+			"beach-l-estacade-7dcb",
+			"l'Estacade"
+		],
+		[
+			43.517,
+			-1.5295,
+			"beach",
+			"beach-l-ocean-b7b0",
+			"l'Océan"
+		],
+		[
+			43.5265,
+			-1.524,
+			"beach",
+			"beach-la-barre-40ea",
+			"la Barre"
+		],
+		[
+			43.5108,
+			-1.5344,
+			"beach",
+			"beach-la-madrague-7d78",
+			"la Madrague"
+		],
+		[
+			43.4956,
+			-1.5457,
+			"beach",
+			"beach-la-petite-chambre-d-amour-bdb5",
+			"la Petite Chambre d'Amour"
+		],
+		[
+			43.6675,
+			-1.4311,
+			"beach",
+			"beach-la-plage-blanche-28dc",
+			"La plage Blanche"
+		],
+		[
+			43.8162,
+			-1.4052,
+			"beach",
+			"beach-la-plage-nord-11af",
+			"la Plage Nord"
+		],
+		[
+			43.7774,
+			-1.4019,
+			"beach",
+			"beach-la-plage-nord-5130",
+			"La Plage Nord"
+		],
+		[
+			43.7942,
+			-1.4136,
+			"beach",
+			"beach-la-plage-nord-dc49",
+			"la Plage Nord"
+		],
+		[
+			43.8011,
+			-1.4113,
+			"beach",
+			"beach-la-plage-sud-6f97",
+			"la Plage Sud"
+		],
+		[
+			43.521,
+			-1.5266,
+			"beach",
+			"beach-les-cavaliers-7b51",
+			"les Cavaliers"
+		],
+		[
+			43.5073,
+			-1.5371,
+			"beach",
+			"beach-les-corsaires-fc3e",
+			"les Corsaires"
+		],
+		[
+			43.5191,
+			-1.5279,
+			"beach",
+			"beach-les-dunes-2634",
+			"les Dunes"
+		],
+		[
+			43.502,
+			-1.5409,
+			"beach",
+			"beach-les-sables-d-or-7aa7",
+			"les Sables d'Or"
+		],
+		[
+			43.7909,
+			-1.4143,
+			"beach",
+			"beach-les-sables-d-or-91af",
+			"les Sables d'Or"
+		],
+		[
+			43.5041,
+			-1.5389,
+			"beach",
+			"beach-marinella-f880",
+			"Marinella"
+		],
+		[
+			43.5774,
+			-1.4882,
+			"beach",
+			"beach-ondres-ocean-c2e0",
+			"Ondres-Océan"
+		],
+		[
+			43.67,
+			-1.4308,
+			"beach",
+			"beach-plage-blanche-f52e",
+			"Plage Blanche"
+		],
+		[
+			43.6622,
+			-1.4442,
+			"beach",
+			"beach-plage-centrale-509a",
+			"Plage Centrale"
+		],
+		[
+			43.6514,
+			-1.4465,
+			"beach",
+			"beach-plage-centrale-a3b4",
+			"Plage Centrale"
+		],
+		[
+			43.7547,
+			-1.4241,
+			"beach",
+			"beach-plage-de-chaulet-5b51",
+			"Plage de Chaulet"
+		],
+		[
+			43.6547,
+			-1.4461,
+			"beach",
+			"beach-plage-de-l-estacade-968b",
+			"Plage de l'Estacade"
+		],
+		[
+			43.5144,
+			-1.5319,
+			"beach",
+			"beach-plage-de-l-ocean-2272",
+			"Plage de l'Océan"
+		],
+		[
+			43.4767,
+			-1.5679,
+			"beach",
+			"beach-plage-de-la-cote-des-basques-19ad",
+			"Plage de la Côte des Basques"
+		],
+		[
+			43.5326,
+			-1.5199,
+			"beach",
+			"beach-plage-de-la-digue-c6b5",
+			"Plage de la Digue"
+		],
+		[
+			43.6717,
+			-1.4414,
+			"beach",
+			"beach-plage-de-la-graviere-af27",
+			"Plage de la Gravière"
+		],
+		[
+			43.6402,
+			-1.4488,
+			"beach",
+			"beach-plage-de-la-piste-2636",
+			"Plage de la Piste"
+		],
+		[
+			43.6458,
+			-1.447,
+			"beach",
+			"beach-plage-de-la-savane-54c5",
+			"Plage de la Savane"
+		],
+		[
+			43.5997,
+			-1.4733,
+			"beach",
+			"beach-plage-de-labenne-f388",
+			"Plage de Labenne"
+		],
+		[
+			43.8159,
+			-1.4051,
+			"beach",
+			"beach-plage-de-messanges-8387",
+			"Plage de Messanges"
+		],
+		[
+			43.4646,
+			-1.5753,
+			"beach",
+			"beach-plage-de-milady-ffc5",
+			"Plage de Milady"
+		],
+		[
+			43.8538,
+			-1.3915,
+			"beach",
+			"beach-plage-de-moliets-5548",
+			"Plage de Moliets"
+		],
+		[
+			43.7761,
+			-1.4183,
+			"beach",
+			"beach-plage-de-soustons-8464",
+			"Plage de Soustons"
+		],
+		[
+			43.6997,
+			-1.439,
+			"beach",
+			"beach-plage-des-bourdaines-45d3",
+			"Plage des Bourdaines"
+		],
+		[
+			43.7233,
+			-1.4329,
+			"beach",
+			"beach-plage-des-casernes-8648",
+			"Plage des Casernes"
+		],
+		[
+			43.8432,
+			-1.3965,
+			"beach",
+			"beach-plage-des-chenes-lieges-01d8",
+			"Plage des Chênes-Lièges"
+		],
+		[
+			43.6647,
+			-1.4311,
+			"beach",
+			"beach-plage-des-chenes-lieges-16ba",
+			"Plage des Chênes-Lièges"
+		],
+		[
+			43.68,
+			-1.4406,
+			"beach",
+			"beach-plage-des-culs-nus-bc0b",
+			"Plage des Culs Nus"
+		],
+		[
+			43.6867,
+			-1.4407,
+			"beach",
+			"beach-plage-des-estagnots-afc1",
+			"Plage des Estagnots"
+		],
+		[
+			43.6357,
+			-1.4512,
+			"beach",
+			"beach-plage-des-oceanides-cefb",
+			"Plage des Océanides"
+		],
+		[
+			43.6766,
+			-1.4414,
+			"beach",
+			"beach-plage-du-boiteux-bc21",
+			"Plage du Boîteux"
+		],
+		[
+			43.4992,
+			-1.544,
+			"beach",
+			"beach-plage-du-club-28a6",
+			"Plage du Club"
+		],
+		[
+			43.7827,
+			-1.4033,
+			"beach",
+			"beach-plage-du-lac-97cb",
+			"Plage du Lac"
+		],
+		[
+			43.8869,
+			-1.3195,
+			"beach",
+			"beach-plage-du-lac-de-leon-ad21",
+			"Plage du Lac de Léon"
+		],
+		[
+			43.7762,
+			-1.41,
+			"beach",
+			"beach-plage-du-lac-marin-9ca7",
+			"Plage du Lac Marin"
+		],
+		[
+			43.5581,
+			-1.5013,
+			"beach",
+			"beach-plage-du-metro-6114",
+			"Plage du Métro"
+		],
+		[
+			43.6621,
+			-1.4285,
+			"beach",
+			"beach-plage-du-parc-6447",
+			"Plage du Parc"
+		],
+		[
+			43.453,
+			-1.5839,
+			"beach",
+			"beach-plage-du-pavillon-royal-97f5",
+			"Plage du Pavillon Royal"
+		],
+		[
+			43.7093,
+			-1.4366,
+			"beach",
+			"beach-plage-du-penon-7c28",
+			"Plage du Penon"
+		],
+		[
+			43.4825,
+			-1.5676,
+			"beach",
+			"beach-plage-du-port-vieux-85a6",
+			"Plage du Port Vieux"
+		],
+		[
+			43.6495,
+			-1.4463,
+			"beach",
+			"beach-plage-du-prevent-3399",
+			"Plage du Prévent"
+		],
+		[
+			43.6795,
+			-1.4274,
+			"beach",
+			"beach-plage-du-rey-ac59",
+			"Plage du Rey"
+		],
+		[
+			43.4685,
+			-1.5725,
+			"beach",
+			"beach-plage-marbella-ade7",
+			"Plage Marbella"
+		],
+		[
+			43.4882,
+			-1.5551,
+			"beach",
+			"beach-plage-miramar-fb2f",
+			"Plage Miramar"
+		],
+		[
+			43.7844,
+			-1.3075,
+			"beach",
+			"beach-plage-municipale-d-azur-4ad6",
+			"Plage municipale d'Azur"
+		],
+		[
+			43.6569,
+			-1.4454,
+			"beach",
+			"beach-plage-notre-dame-8f5a",
+			"Plage Notre-Dame"
+		],
+		[
+			43.6603,
+			-1.4442,
+			"beach",
+			"beach-plage-sud-cd27",
+			"Plage Sud"
+		],
+		[
+			43.5086,
+			-1.5367,
+			"beach",
+			"beach-plages-d-anglet-aae4",
+			"Plages d'Anglet"
+		],
+		[
+			43.4835,
+			-1.5634,
+			"beach",
+			"beach-portu-zaharra-e2b3",
+			"Portu zaharra"
+		],
+		[
+			43.6924,
+			7.2905,
+			"beach",
+			"beach-bains-militaires-cc91",
+			"Bains Militaires"
+		],
+		[
+			43.6897,
+			7.2443,
+			"beach",
+			"beach-bambou-plage-935d",
+			"Bambou Plage"
+		],
+		[
+			43.6946,
+			7.2695,
+			"beach",
+			"beach-beau-rivage-de38",
+			"Beau Rivage"
+		],
+		[
+			43.6935,
+			7.257,
+			"beach",
+			"beach-bella-nissa-118c",
+			"Bella Nissa"
+		],
+		[
+			43.694,
+			7.2592,
+			"beach",
+			"beach-blue-beach-cd3d",
+			"Blue Beach"
+		],
+		[
+			43.682,
+			7.2336,
+			"beach",
+			"beach-carras-plage-e8f0",
+			"Carras Plage"
+		],
+		[
+			43.6946,
+			7.2672,
+			"beach",
+			"beach-centenaire-plage-329a",
+			"Centenaire Plage"
+		],
+		[
+			43.6885,
+			7.2418,
+			"beach",
+			"beach-cocoon-beach-325f",
+			"Cocoon Beach"
+		],
+		[
+			43.6946,
+			7.266,
+			"beach",
+			"beach-galion-plage-4e0b",
+			"Galion Plage"
+		],
+		[
+			43.6564,
+			7.1738,
+			"beach",
+			"beach-handiplage-espace-claude-et-therese-faivre-c9bc",
+			"Handiplage – Espace Claude et Thérèse Faivre"
+		],
+		[
+			43.6928,
+			7.2541,
+			"beach",
+			"beach-hotel-amour-90fc",
+			"Hôtel Amour"
+		],
+		[
+			43.6921,
+			7.2512,
+			"beach",
+			"beach-la-vela-06a3",
+			"La Vela"
+		],
+		[
+			43.6871,
+			7.2395,
+			"beach",
+			"beach-les-canailles-e7eb",
+			"Les Canailles"
+		],
+		[
+			43.6867,
+			7.3362,
+			"beach",
+			"beach-les-fosses-plage-1f77",
+			"les Fosses-Plage"
+		],
+		[
+			43.6909,
+			7.2473,
+			"beach",
+			"beach-li-rateta-4455",
+			"Li Rateta"
+		],
+		[
+			43.6944,
+			7.2633,
+			"beach",
+			"beach-lido-plage-fd46",
+			"Lido Plage"
+		],
+		[
+			43.6947,
+			7.2721,
+			"beach",
+			"beach-opera-plage-493d",
+			"Opera Plage"
+		],
+		[
+			43.686,
+			7.3423,
+			"beach",
+			"beach-paloma-plage-c77d",
+			"Paloma Plage"
+		],
+		[
+			43.6564,
+			7.1642,
+			"beach",
+			"beach-plage-carre-bleu-1af1",
+			"Plage Carré Bleu"
+		],
+		[
+			43.6944,
+			7.2764,
+			"beach",
+			"beach-plage-castel-2a6a",
+			"Plage Castel"
+		],
+		[
+			43.7537,
+			7.448,
+			"beach",
+			"beach-plage-de-bon-voyage-04ce",
+			"Plage de Bon Voyage"
+		],
+		[
+			43.7006,
+			7.3245,
+			"beach",
+			"beach-plage-de-grasseuil-171b",
+			"Plage de Grasseuil"
+		],
+		[
+			43.613,
+			7.1281,
+			"beach",
+			"beach-plage-de-la-brague-1e7a",
+			"Plage de la Brague"
+		],
+		[
+			43.6971,
+			7.3078,
+			"beach",
+			"beach-plage-de-la-darse-57a8",
+			"Plage de la Darse"
+		],
+		[
+			43.6367,
+			7.1403,
+			"beach",
+			"beach-plage-de-la-fighiere-4dd2",
+			"Plage de la Fighière"
+		],
+		[
+			43.6871,
+			7.3226,
+			"beach",
+			"beach-plage-de-la-gavinette-81b7",
+			"Plage de la Gavinette"
+		],
+		[
+			43.6781,
+			7.2305,
+			"beach",
+			"beach-plage-de-la-lanterne-2600",
+			"Plage de la Lanterne"
+		],
+		[
+			43.7057,
+			7.3359,
+			"beach",
+			"beach-plage-de-la-reserve-0faf",
+			"Plage de la Réserve"
+		],
+		[
+			43.6471,
+			7.1491,
+			"beach",
+			"beach-plage-de-lhippodrome-ddbf",
+			"Plage de l’Hippodrome"
+		],
+		[
+			43.6326,
+			7.1378,
+			"beach",
+			"beach-plage-de-marina-9a34",
+			"Plage de Marina"
+		],
+		[
+			43.7223,
+			7.3813,
+			"beach",
+			"beach-plage-de-saint-laurent-d-eze-a05e",
+			"Plage de Saint-Laurent d'Èze"
+		],
+		[
+			43.7497,
+			7.4397,
+			"beach",
+			"beach-plage-de-saint-roman-4704",
+			"Plage de Saint-Roman"
+		],
+		[
+			43.6892,
+			7.2431,
+			"beach",
+			"beach-plage-des-chiens-brigitte-bardot-5455",
+			"Plage des chiens Brigitte Bardot"
+		],
+		[
+			43.6864,
+			7.3394,
+			"beach",
+			"beach-plage-des-fossettes-0b9e",
+			"Plage des Fossettes"
+		],
+		[
+			43.7027,
+			7.3306,
+			"beach",
+			"beach-plage-des-fourmis-f646",
+			"Plage des Fourmis"
+		],
+		[
+			43.703,
+			7.3204,
+			"beach",
+			"beach-plage-des-jeunes-30b8",
+			"Plage des Jeunes"
+		],
+		[
+			43.7065,
+			7.3173,
+			"beach",
+			"beach-plage-des-marinieres-1d6b",
+			"Plage des Marinières"
+		],
+		[
+			43.6926,
+			7.3336,
+			"beach",
+			"beach-plage-du-cros-dei-pin-74ef",
+			"Plage du Cros Dei Pin"
+		],
+		[
+			43.6044,
+			7.126,
+			"beach",
+			"beach-plage-du-fort-carre-954e",
+			"Plage du Fort Carré"
+		],
+		[
+			43.6514,
+			7.154,
+			"beach",
+			"beach-plage-du-grand-large-8770",
+			"Plage du Grand Large"
+		],
+		[
+			43.6863,
+			7.2992,
+			"beach",
+			"beach-plage-du-maeterlinck-9ea4",
+			"Plage du Maeterlinck"
+		],
+		[
+			43.6559,
+			7.1734,
+			"beach",
+			"beach-plage-la-gougouline-15f9",
+			"Plage La Gougouline"
+		],
+		[
+			43.6515,
+			7.1539,
+			"beach",
+			"beach-plage-la-madrague-e1fa",
+			"Plage La Madrague"
+		],
+		[
+			43.6561,
+			7.1635,
+			"beach",
+			"beach-plage-le-cigalon-f446",
+			"Plage le Cigalon"
+		],
+		[
+			43.6519,
+			7.1545,
+			"beach",
+			"beach-plage-le-neptune-60e0",
+			"Plage Le Neptune"
+		],
+		[
+			43.6511,
+			7.1534,
+			"beach",
+			"beach-plage-le-tierce-5db2",
+			"Plage Le Tiercé"
+		],
+		[
+			43.7229,
+			7.3899,
+			"beach",
+			"beach-plage-mala-4da0",
+			"Plage Mala"
+		],
+		[
+			43.7245,
+			7.4116,
+			"beach",
+			"beach-plage-marquet-4a2d",
+			"Plage Marquet"
+		],
+		[
+			43.7222,
+			7.3615,
+			"beach",
+			"beach-plage-naturiste-a347",
+			"plage naturiste"
+		],
+		[
+			43.723,
+			7.384,
+			"beach",
+			"beach-plage-naturiste-des-pissarelles-9026",
+			"Plage naturiste des Pissarelles"
+		],
+		[
+			43.6938,
+			7.3254,
+			"beach",
+			"beach-plage-passable-3a39",
+			"Plage Passable"
+		],
+		[
+			43.712,
+			7.3387,
+			"beach",
+			"beach-plage-petite-afrique-738a",
+			"Plage Petite Afrique"
+		],
+		[
+			43.7197,
+			7.4056,
+			"beach",
+			"beach-plage-pointe-des-douaniers-est-3ac5",
+			"Plage Pointe des Douaniers (Est)"
+		],
+		[
+			43.72,
+			7.4044,
+			"beach",
+			"beach-plage-pointe-des-douaniers-ouest-6ddb",
+			"Plage Pointe des Douaniers (Ouest)"
+		],
+		[
+			43.6392,
+			7.1418,
+			"beach",
+			"beach-plage-privee-bahia-hotel-61a0",
+			"Plage privée Bahia Hôtel"
+		],
+		[
+			43.6396,
+			7.1421,
+			"beach",
+			"beach-plage-privee-des-marines-b3c1",
+			"Plage privée des Marines"
+		],
+		[
+			43.6312,
+			7.1363,
+			"beach",
+			"beach-plage-publique-de-la-batterie-c384",
+			"Plage publique de la Batterie"
+		],
+		[
+			43.6393,
+			7.1419,
+			"beach",
+			"beach-plage-publique-du-centre-nautique-2eb1",
+			"Plage publique du Centre Nautique"
+		],
+		[
+			43.6415,
+			7.1439,
+			"beach",
+			"beach-plage-publique-du-loup-8b6a",
+			"Plage publique du Loup"
+		],
+		[
+			43.6855,
+			7.2374,
+			"beach",
+			"beach-plage-ste-helene-9b45",
+			"Plage Ste Hélène"
+		],
+		[
+			43.6945,
+			7.2649,
+			"beach",
+			"beach-ruhl-plage-9400",
+			"Ruhl Plage"
+		],
+		[
+			43.6942,
+			7.2613,
+			"beach",
+			"beach-sporting-plage-fe66",
+			"Sporting Plage"
+		]
+	]
+}

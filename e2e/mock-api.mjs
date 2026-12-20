@@ -44,18 +44,14 @@ const townsNowCells = (() => {
 	return { cells, index: new Map(cells.map(([lat, lon], i) => [`${lat},${lon}`, i])) };
 })();
 // The beaches and the ski areas of the list of the towns (`kind` and `place_id`, ADR 0095 of vigie-api), after the towns as the API
-// puts them: a beach 0.6 km from the recorded surf spot of Hossegor (its card opens the spot's Sea page), the ski area of the
-// recorded Mountain page, and a beach of Nice with no surf spot within 5 km (its card has no button).
-const townPlaces = [
-	[43.665, -1.443, 'beach', 'beach-hossegor-plage-centrale-e2e'],
-	[45.964, 6.9453, 'ski_area', 'ski-les-grands-montets-2b69'],
-	[43.6935, 7.2632, 'beach', 'beach-nice-bains-militaires-e2e']
-];
-const townPlaceNames = new Map([
-	['beach-hossegor-plage-centrale-e2e', 'Plage Centrale'],
-	['ski-les-grands-montets-2b69', 'Les Grands Montets'],
-	['beach-nice-bains-militaires-e2e', 'Bains Militaires']
-]);
+// puts them: the real ones of three boxes, the Mont-Blanc, Hossegor to Biarritz and Nice (fixtures/town-places.json, index.json says
+// when they were read). Their size is that of the recorded catalogue of the ski areas (fixtures/ski-snow-summary.json), which holds
+// seven of the valley of Chamonix, Les Grands Montets among them: the others of the box have none, and come after them.
+const townPlaceRows = read('town-places.json').places;
+const townPlaces = townPlaceRows.map(([lat, lon, kind, placeId]) => [lat, lon, kind, placeId]);
+const townPlaceNames = new Map(townPlaceRows.map(([, , , placeId, name]) => [placeId, name]));
+/** The credit of the list of the towns, as the API words it (fixtures/api-credits.json). */
+const townsListCredit = read('api-credits.json').find((c) => c.key === 'towns_list').text;
 const today = new Set([
 	'sky-aurora.json',
 	'sky-aurora-oval.json',
@@ -663,7 +659,7 @@ const answer = (req, res) => {
 				sources: { meteofrance: point.weather_attribution },
 				towns,
 				note: 'The weather of a fixed list of towns, as recorded for the tests.',
-				attribution: point.weather_attribution
+				attribution: `${point.weather_attribution} | ${townsListCredit}`
 			})
 		);
 		return;

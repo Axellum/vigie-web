@@ -1,0 +1,1 @@
+- Home map: the beaches and the ski areas no longer take the room of a town's pill: they get the room the towns leave, the ski areas with the most lifts first; the list of the beaches the map loads is lighter (about 50 KB compressed instead of 83), and the credit of the list of the towns is in French on the French page.
