@@ -334,6 +334,43 @@ function layerOf(style: Json, id: string): Layer {
 	return layer;
 }
 
+/** A number of a paint at `zoom`: a constant, or an `interpolate` of the zoom (linear or exponential). */
+function numberAt(value: unknown, zoom: number, fallback = 1): number {
+	if (value === undefined) return fallback;
+	if (typeof value === 'number') return value;
+	if (Array.isArray(value) && value[0] === 'interpolate') {
+		const curve = value[1] as unknown[];
+		const base = curve[0] === 'exponential' ? Number(curve[1]) : 1;
+		const stops: Array<[number, number]> = [];
+		for (let i = 3; i + 1 < value.length; i += 2) stops.push([Number(value[i]), Number(value[i + 1])]);
+		if (zoom <= stops[0][0]) return stops[0][1];
+		if (zoom >= stops[stops.length - 1][0]) return stops[stops.length - 1][1];
+		for (let i = 0; i + 1 < stops.length; i++) {
+			const [z1, v1] = stops[i];
+			const [z2, v2] = stops[i + 1];
+			if (z1 <= zoom && zoom <= z2) {
+				const t = base === 1 ? (zoom - z1) / (z2 - z1) : (base ** (zoom - z1) - 1) / (base ** (z2 - z1) - 1);
+				return v1 + (v2 - v1) * t;
+			}
+		}
+	}
+	throw new Error(`Unsupported number: ${JSON.stringify(value)}`);
+}
+
+/** The colour seen where a background or a fill is drawn at `zoom`, its opacity counted over `land`; null where it is not drawn. */
+function surfaceAt(layer: Layer, zoom: number, land: RGBA): RGBA | null {
+	if (zoom < (layer.minzoom ?? 0) || zoom >= (layer.maxzoom ?? 99)) return null;
+	const paint = layer.paint ?? {};
+	if (layer.type === 'background') return parseColor(paint['background-color'], zoom);
+	return composite(parseColor(paint['fill-color'], zoom), land, numberAt(paint['fill-opacity'], zoom));
+}
+
+/** The colours drawn over the map: each step of the wind (streaks, arrows, pills) and the red of warnings. */
+const OVERLAYS = ['--wind-1', '--wind-2', '--wind-3', '--wind-4', '--wind-5', '--sev-red'];
+/** What the site painted over OpenFreeMap's land and water before the night blue (`--map-land`, `--map-water`). */
+const FORMER_LAND = '#1b2a33';
+const FORMER_WATER = '#0a141b';
+
 describe('dark basemap Night Blue contrast and unchanged light/overlay colors', () => {
 	beforeEach(() => {
 		vi.resetModules();
@@ -379,39 +416,73 @@ describe('dark basemap Night Blue contrast and unchanged light/overlay colors', 
 				land
 			);
 
-			expect(wcag(land, water), `terre/eau z${z}`).toBeGreaterThanOrEqual(1.44);
+			// 1.34: the land is as light as the colours drawn over it allow (next test); 1.26 before the night blue.
+			expect(wcag(land, water), `terre/eau z${z}`).toBeGreaterThanOrEqual(1.3);
 			expect(wcag(motorway, land), `autoroute/terre z${z}`).toBeGreaterThanOrEqual(5.0);
 			expect(wcag(major, land), `majeure/terre z${z}`).toBeGreaterThanOrEqual(z < 11 ? 2.9 : 3.4);
 			expect(wcag(city, land), `villes/terre z${z}`).toBeGreaterThanOrEqual(11.0);
 			expect(wcag(waterName, water), `eaux/eau z${z}`).toBeGreaterThanOrEqual(9.5);
 			expect(wcag(border, land), `frontieres/terre z${z}`).toBeGreaterThanOrEqual(6.0);
-
-			// Unchanged warning & strong wind overlay colors stay legible (>= 3.0) on both land and water.
-			const sevRed = parseColor(css.dark['--sev-red'], z);
-			const wind3 = parseColor(css.dark['--wind-3'], z);
-			const wind5 = parseColor(css.dark['--wind-5'], z);
-			expect(wcag(sevRed, land), `sev-red/terre z${z}`).toBeGreaterThanOrEqual(3.0);
-			expect(wcag(sevRed, water), `sev-red/eau z${z}`).toBeGreaterThanOrEqual(3.0);
-			expect(wcag(wind3, land), `wind-3/terre z${z}`).toBeGreaterThanOrEqual(3.0);
-			expect(wcag(wind3, water), `wind-3/eau z${z}`).toBeGreaterThanOrEqual(3.0);
-			expect(wcag(wind5, land), `wind-5/terre z${z}`).toBeGreaterThanOrEqual(3.0);
-			expect(wcag(wind5, water), `wind-5/eau z${z}`).toBeGreaterThanOrEqual(3.0);
-
-			// The streaks of a strong wind are drawn with --wind-4 (`flowColors` in MapView.svelte, `WindField.INKS_DARK`
-			// in the app), between the two above. On the night-blue land it reads 2.79, under the 3 the others keep
-			// (3.28 on the land before): the floor is what is measured, so that it does not go lower unnoticed.
-			const wind4 = parseColor(css.dark['--wind-4'], z);
-			expect(wcag(wind4, land), `wind-4/terre z${z}`).toBeGreaterThanOrEqual(2.75);
-			expect(wcag(wind4, water), `wind-4/eau z${z}`).toBeGreaterThanOrEqual(3.0);
 		}
 
 		// CSS pre-tile background variables match the served Night Blue style in dark mode and stay unchanged in light mode.
-		expect(css.dark['--map-land']).toBe('#243547');
+		expect(css.dark['--map-land']).toBe('#202f40');
 		expect(css.dark['--map-water']).toBe('#091726');
-		expect(css.darkMedia['--map-land']).toBe('#243547');
+		expect(css.darkMedia['--map-land']).toBe('#202f40');
 		expect(css.darkMedia['--map-water']).toBe('#091726');
 		expect(css.light['--map-land']).toBe('#f4f3ee');
 		expect(css.light['--map-water']).toBe('#c9d9e3');
+	});
+
+	it('keeps every step of the wind and the red of warnings at a contrast of 3 on the land, the water, the buildings and every other surface, at z6, z9, z12 and z14', async () => {
+		const { getBasemapStyle } = await import('./basemap');
+		const dark = (await getBasemapStyle('dark')).value;
+		const css = readAppCssThemes();
+		const former = RAW_OFM_DARK as unknown as Json;
+		const read: string[] = [];
+
+		for (const z of [6, 9, 12, 14]) {
+			const land = parseColor(layerOf(dark, 'background').paint!['background-color'], z);
+			const formerLand = parseColor(FORMER_LAND, z);
+			for (const layer of dark.layers as Layer[]) {
+				if (layer.type !== 'background' && layer.type !== 'fill') continue;
+				const now = surfaceAt(layer, z, land);
+				if (!now) continue;
+				// Before: the land and the water as the site painted them, the other surfaces as OpenFreeMap's style drew them.
+				const before =
+					layer.id === 'background'
+						? formerLand
+						: layer.id === 'water'
+							? parseColor(FORMER_WATER, z)
+							: (surfaceAt(layerOf(former, layer.id), z, formerLand) ?? formerLand);
+				read.push(`${layer.id} z${z}`);
+				for (const name of OVERLAYS) {
+					const ink = parseColor(css.dark[name], z);
+					// 3 at least; where a colour was already under 3 before, no lower than it was.
+					const floor = Math.min(3, wcag(ink, before));
+					expect(wcag(ink, now), `${name} on ${layer.id} at z${z}`).toBeGreaterThanOrEqual(floor);
+				}
+			}
+		}
+
+		// The land and the water at the four zooms, the buildings where they are drawn, and the surfaces a wind crosses most.
+		expect(read).toEqual(
+			expect.arrayContaining([
+				...[6, 9, 12, 14].flatMap((z) => [
+					`background z${z}`,
+					`water z${z}`,
+					`landuse_park z${z}`,
+					`aeroway-area z${z}`
+				]),
+				'building z12',
+				'building z14',
+				'landuse_residential z6',
+				'landcover_glacier z6',
+				'landcover_wood z12'
+			])
+		);
+		// The same colours in the two blocks of the dark theme: what is read above is what both draw.
+		for (const name of OVERLAYS) expect(css.darkMedia[name], name).toBe(css.dark[name]);
 	});
 
 	it('leaves the light style byte-for-byte identical to inlineTiles', async () => {

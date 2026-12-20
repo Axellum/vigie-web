@@ -50,14 +50,16 @@ Le style que sert le site (`/data/basemap/<theme>.json`) est celui d'OpenFreeMap
 - `sprite` et `glyphs` pointent vers le dossier (adresses complètes : MapLibre les veut).
 
 Le style sombre est aussi repeint, que `VIGIE_BASEMAP` soit posé ou non (`tuneDarkStyle` et sa table
-`DARK_LAYER_PAINT`, même fichier) : les couleurs de ses couches changent, rien d'autre (mêmes couches, même ordre, mêmes
-filtres et mêmes largeurs). Le style clair est servi tel qu'OpenFreeMap l'écrit. Qui lit `/data/basemap/dark.json`
-dessine le style repeint : le site, l'appli Android (qui en emporte aussi une copie, écrite par
-`android/tools/basemap_assets.py` et comparée à la table par un test) et la carte Home Assistant. Les couleurs de la
-terre et de l'eau sont réécrites là où elles sont peintes avant l'arrivée des tuiles, dans `src/app.css` (`--map-land`,
-`--map-water`) et dans l'appli (`SeaMap.LAND`, `SeaMap.WATER`) : les changer ensemble.
-`src/lib/server/basemapContrast.test.ts` tient les contrastes des routes, des noms et des couleurs dessinées par-dessus
-la carte.
+`DARK_LAYER_PAINT`, même fichier) : les couleurs de ses couches changent, rien d'autre (mêmes couches, même ordre,
+mêmes filtres et mêmes largeurs). Aucune surface n'est plus claire que ce qui garde les couleurs dessinées par-dessus
+la carte (chaque cran du vent, le rouge des vigilances) à un contraste de 3 sur elle : les zones bâties, les glaciers,
+les bâtiments et les aéroports ont donc la clarté de la terre, et les bâtiments s'en distinguent par leur contour. Le
+style clair est servi tel qu'OpenFreeMap l'écrit. Qui lit `/data/basemap/dark.json` dessine le style repeint : le
+site, l'appli Android (qui en emporte aussi une copie, écrite par `android/tools/basemap_assets.py` et comparée à la
+table par un test) et la carte Home Assistant. Les couleurs de la terre et de l'eau sont réécrites là où elles sont
+peintes avant l'arrivée des tuiles, dans `src/app.css` (`--map-land`, `--map-water`) et dans l'appli (`SeaMap.LAND`,
+`SeaMap.WATER`) : les changer ensemble. `src/lib/server/basemapContrast.test.ts` tient les contrastes des routes, des
+noms et des couleurs dessinées par-dessus la carte.
 
 Chaque page de carte montre l'image d'aperçu qui contient sa première vue (`previewFor`), placée et mise à l'échelle comme
 MapLibre dessinera cette vue, jusqu'à ce que MapLibre ait dessiné.

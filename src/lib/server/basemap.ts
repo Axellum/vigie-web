@@ -84,20 +84,26 @@ export async function inlineTiles(style: Json, read: (url: string) => Promise<Js
  * Night Blue palette ("C") applied on top of OpenFreeMap's `dark` style (`layer id -> paint overrides`).
  * Kept as a table here so the site and the Android app (`android/tools/basemap_assets.py`) share the exact
  * same served style without editing copied JSON by hand. The `light` style is never touched.
+ *
+ * No surface is lighter than what keeps the colours drawn over the map at a contrast of 3: each step of the wind
+ * (`--wind-1` to `--wind-5`) and the red of warnings (`--sev-red`). The darkest of them, `--wind-4`, decides: the land,
+ * the parks, the built-up areas, the glaciers, the buildings and the airports have the hue and the saturation chosen
+ * for them, and the lightness that leaves it at 3 (`basemapContrast.test.ts` reads every case). Buildings are then
+ * told from the land by their outline.
  */
 export const DARK_LAYER_PAINT: Record<string, Json> = {
-	background: { 'background-color': '#243547' },
+	background: { 'background-color': '#202f40' },
 	water: { 'fill-color': '#091726' },
 	waterway: { 'line-color': '#102b46' },
-	landcover_wood: { 'fill-color': '#1e3d3a' },
-	landuse_park: { 'fill-color': '#1e3d3a' },
-	landuse_residential: { 'fill-color': '#2d4156', 'fill-opacity': 0.55 },
-	landcover_glacier: { 'fill-color': '#3a526b' },
-	landcover_ice_shelf: { 'fill-color': '#3a526b' },
-	building: { 'fill-color': '#33485e', 'fill-outline-color': '#49637d' },
-	road_area_pier: { 'fill-color': '#243547' },
-	road_pier: { 'line-color': '#243547' },
-	'aeroway-area': { 'fill-color': '#2d4054' },
+	landcover_wood: { 'fill-color': '#193230' },
+	landuse_park: { 'fill-color': '#193230' },
+	landuse_residential: { 'fill-color': '#212f3f', 'fill-opacity': 0.55 },
+	landcover_glacier: { 'fill-color': '#222f3e' },
+	landcover_ice_shelf: { 'fill-color': '#222f3e' },
+	building: { 'fill-color': '#222f3e', 'fill-outline-color': '#49637d' },
+	road_area_pier: { 'fill-color': '#202f40' },
+	road_pier: { 'line-color': '#202f40' },
+	'aeroway-area': { 'fill-color': '#212f3e' },
 	'aeroway-runway': { 'line-color': '#506a85' },
 	'aeroway-runway-casing': { 'line-color': '#7391b0' },
 	'aeroway-taxiway': { 'line-color': '#486078' },
@@ -114,9 +120,9 @@ export const DARK_LAYER_PAINT: Record<string, Json> = {
 	railway: { 'line-color': '#5a748f' },
 	railway_transit: { 'line-color': '#5a748f' },
 	railway_minor: { 'line-color': '#5a748f' },
-	railway_dashline: { 'line-color': '#243547' },
-	railway_transit_dashline: { 'line-color': '#243547' },
-	railway_minor_dashline: { 'line-color': '#243547' },
+	railway_dashline: { 'line-color': '#202f40' },
+	railway_transit_dashline: { 'line-color': '#202f40' },
+	railway_minor_dashline: { 'line-color': '#202f40' },
 	'boundary_country_z0-4': { 'line-color': '#98bce0' },
 	'boundary_country_z5-': { 'line-color': '#98bce0' },
 	boundary_state: { 'line-color': '#6988a6' },
