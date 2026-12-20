@@ -448,7 +448,7 @@
 										fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
 									/>
 									{#if i % Math.max(1, Math.round(bars.length / 3)) === 0 && b.known}
-										<text x={i * bw + 2} y={RH + 12} class="tick start">{f.hour(b.at)}</text>
+										<text x={i * bw + 2} y={RH + 12} class="tick start">{f.hour(b.at, w?.utcOffsetS)}</text>
 									{/if}
 								{/each}
 							</svg>

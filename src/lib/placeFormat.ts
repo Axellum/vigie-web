@@ -46,9 +46,19 @@ export function placeFormat(lang: Lang, units: Units = DEFAULT_UNITS) {
 		/** A height of water given in metres: "1,8 m" or "5,9 ft". */
 		length: (m: number | null | undefined, digits = 1) =>
 			m == null ? '–' : `${number(lang, height(m, units.height), digits)} ${heightLabel(units.height)}`,
-		/** The hour of a time in seconds, in the reader's own time zone. */
-		hour: (t: number) =>
-			new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(t * 1000)),
+		/**
+		 * The hour of a time in seconds as the card writes it: « 8 h », « 8 h 05 » in French, "08:00" in English. At the place, by
+		 * its offset from UTC (`utcOffsetS` of its weather), as its days are; in the reader's own time zone when it is unknown.
+		 */
+		hour: (t: number, offsetS?: number | null) => {
+			const at = new Date((t + (offsetS ?? 0)) * 1000);
+			const [h, m] =
+				offsetS != null && Number.isFinite(offsetS)
+					? [at.getUTCHours(), at.getUTCMinutes()]
+					: [at.getHours(), at.getMinutes()];
+			const two = (n: number) => String(n).padStart(2, '0');
+			return lang === 'fr' ? (m ? `${h}\u00a0h\u00a0${two(m)}` : `${h}\u00a0h`) : `${two(h)}:${two(m)}`;
+		},
 		/** The day of a calendar date (YYYY-MM-DD), read as UTC so that it never shifts. */
 		day: (date: string) =>
 			new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(

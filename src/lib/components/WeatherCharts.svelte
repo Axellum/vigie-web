@@ -943,7 +943,7 @@
 						{#if measured.altM != null}
 							· {number(lang, measured.altM, 0)} m
 						{/if}
-						· {tr('wc.comp.measuredAt', { time: fmt.hour(measured.measuredUtc) })}
+						· {tr('wc.comp.measuredAt', { time: fmt.hour(measured.measuredUtc, weather.utcOffsetS) })}
 					</p>
 					<ul class="comp-list">
 						{#each compRows as row (row.kind)}

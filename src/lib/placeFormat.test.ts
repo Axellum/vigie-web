@@ -59,6 +59,23 @@ describe('placeFormat', () => {
 		expect(plain(f.km(42.6))).toBe('43');
 	});
 
+	it('writes an hour as the card does, at the place: « 8 h », « 8 h 05 » in French, 08:05 in English', () => {
+		const at = Date.UTC(2026, 11, 20, 7, 5) / 1000;
+		// Paris in winter (UTC+1), Réunion (UTC+4), Saint-Pierre-et-Miquelon (UTC-3), Newfoundland (UTC-3:30).
+		expect(placeFormat('fr').hour(at, 3600)).toBe('8\u00a0h\u00a005');
+		expect(placeFormat('fr').hour(at - 300, 3600)).toBe('8\u00a0h');
+		expect(placeFormat('fr').hour(at, 4 * 3600)).toBe('11\u00a0h\u00a005');
+		expect(placeFormat('fr').hour(at, -3 * 3600)).toBe('4\u00a0h\u00a005');
+		expect(placeFormat('fr').hour(at - 7 * 3600 - 300, 0)).toBe('0\u00a0h');
+		expect(placeFormat('en').hour(at, -3.5 * 3600)).toBe('03:35');
+		expect(placeFormat('en').hour(at, 3600)).toBe('08:05');
+		// Its place's offset unknown, the reader's own time zone.
+		const local = new Date(at * 1000);
+		const two = (n: number) => String(n).padStart(2, '0');
+		expect(placeFormat('en').hour(at)).toBe(`${two(local.getHours())}:${two(local.getMinutes())}`);
+		expect(placeFormat('en').hour(at, null)).toBe(placeFormat('en').hour(at));
+	});
+
 	it('reads a calendar date as UTC, so that it never shifts a day', () => {
 		const f = placeFormat('en');
 		expect(plain(f.day('2026-11-08'))).toMatch(/^Sun,? 8$|^Sun 8$/);

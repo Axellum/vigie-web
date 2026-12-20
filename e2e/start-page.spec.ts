@@ -39,8 +39,9 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 	await expect(page.getByTestId('site-dock').locator('[data-view="map"]')).toHaveAttribute('href', '/');
 
 	const now = page.getByRole('region', { name: /^Maintenant/ });
-	await expect(now.getByText('4,4°')).toBeVisible();
-	await expect(now.getByText('ressenti 2,8°')).toBeVisible();
+	// Whole degrees, as the card writes them (4.4 and 2.8 °C recorded).
+	await expect(now.getByText('4°', { exact: true })).toBeVisible();
+	await expect(now.getByText('ressenti 3°')).toBeVisible();
 	await expect(now.getByText('998 hPa')).toBeVisible();
 	await expect(now.getByText('94 %')).toBeVisible();
 
