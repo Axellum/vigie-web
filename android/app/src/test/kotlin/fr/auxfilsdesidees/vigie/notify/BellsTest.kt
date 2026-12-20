@@ -168,7 +168,7 @@ class BellsTest {
     assertEquals(2, places.size)
     val first = places[0] as JsonObject
     assertEquals("Corte", first["name"]!!.jsonPrimitive.content)
-    assertEquals("42.3061", first["lat"]!!.jsonPrimitive.content)
+    assertEquals("42.31", first["lat"]!!.jsonPrimitive.content)
     assertEquals("10", first["radiusKm"]!!.jsonPrimitive.content)
     assertEquals("RED", first["minLevel"]!!.jsonPrimitive.content)
     assertEquals(60, (places[1] as JsonObject)["name"]!!.jsonPrimitive.content.length)
@@ -261,7 +261,7 @@ class BellsTest {
     assertEquals(1, rules.size)
     val rule = rules[0] as JsonObject
     assertEquals("rain_soon", rule["kind"]!!.jsonPrimitive.content)
-    assertEquals("47.7486", rule["lat"]!!.jsonPrimitive.content)
+    assertEquals("47.75", rule["lat"]!!.jsonPrimitive.content)
     assertEquals(10, rule["leadMinutes"]!!.jsonPrimitive.int)
     // Switched off: kept in the list, no longer told; a lead time the server does not take becomes the default.
     val off = c.rain(0, RainAlert(10, on = false))
@@ -471,9 +471,9 @@ class BellsTest {
     assertEquals(listOf("NONE", "NONE"), places.map { (it as JsonObject)["minLevel"]!!.jsonPrimitive.content })
     val rules = ((Json.parseToJsonElement(Bells.rules(c)) as JsonObject)["rules"] as JsonArray).map { it as JsonObject }
     assertEquals(listOf(Bells.GUSTS_SOON, Bells.HAIL_SOON), rules.map { it["kind"]!!.jsonPrimitive.content })
-    assertEquals("47.7486", rules[0]["lat"]!!.jsonPrimitive.content)
+    assertEquals("47.75", rules[0]["lat"]!!.jsonPrimitive.content)
     assertEquals(80, rules[0]["thresholdKmh"]!!.jsonPrimitive.int)
-    assertEquals("42.3061", rules[1]["lat"]!!.jsonPrimitive.content)
+    assertEquals("42.31", rules[1]["lat"]!!.jsonPrimitive.content)
     assertNull(rules[1]["thresholdKmh"])
     assertEquals(2, c.alertsOn)
     // Without the gusts (a server from before them): none of the two.
@@ -495,7 +495,7 @@ class BellsTest {
     assertEquals(listOf(lorient.place, corte.place), c.sent.map { it.place })
     val rules = ((Json.parseToJsonElement(Bells.rules(c)) as JsonObject)["rules"] as JsonArray).map { it as JsonObject }
     assertEquals(listOf(Bells.AURORA_VISIBLE, Bells.AURORA_VISIBLE), rules.map { it["kind"]!!.jsonPrimitive.content })
-    assertEquals("47.7486", rules[0]["lat"]!!.jsonPrimitive.content)
+    assertEquals("47.75", rules[0]["lat"]!!.jsonPrimitive.content)
     assertEquals("possible", rules[0]["auroraLevel"]!!.jsonPrimitive.content)
     assertFalse(rules[0]["night"]!!.jsonPrimitive.boolean)
     assertEquals("likely", rules[1]["auroraLevel"]!!.jsonPrimitive.content)

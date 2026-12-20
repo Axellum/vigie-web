@@ -374,7 +374,7 @@ class BeachReader(
       val point = at?.takeIf { askWater }?.let { (lat, lon) -> async { orNull { fetch("$baseUrl/v1/point?${q(lat, lon)}&compact=false&marine=true") } } }
       val bathing =
         at?.takeIf { askBathing }?.let { (lat, lon) ->
-          async { orNull { fetch(String.format(Locale.ROOT, "%s/v1/sea/places?type=bathing&near_lat=%.4f&near_lon=%.4f&radius_km=2&limit=20", baseUrl, lat, lon)) } }
+          async { orNull { fetch("$baseUrl/v1/sea/places?type=bathing&${Geo.nodeQuery(lat, lon, "near_lat", "near_lon")}&radius_km=2&limit=20") } }
         }
       BeachParser.keep(s, activities.await(), point?.await(), bathing?.await(), now, previous)
     } ?: throw ApiException(0)
@@ -403,7 +403,7 @@ class BeachReader(
       null
     }
 
-  private fun q(lat: Double, lon: Double) = String.format(Locale.ROOT, "lat=%.4f&lon=%.4f", lat, lon)
+  private fun q(lat: Double, lon: Double) = Geo.nodeQuery(lat, lon)
 
   private suspend fun <T> onDisk(work: () -> T): T? =
     withContext(Dispatchers.IO) {

@@ -60,4 +60,22 @@ object Geo {
    * nearest the decimal, as Python's does. Adding 0.0 turns a negative zero into 0.0.
    */
   private fun decimals4(v: Double): Double = Math.rint(v * 1e4) / 1e4 + 0.0
+
+  /** The 0.01° (about 1 km) grid node rounded to two decimals, never producing negative zero. */
+  fun gridNode2(lat: Double, lon: Double, stepDeg: Double = 0.01): Pair<Double, Double> {
+    val (nLat, nLon) = gridNode(lat, lon, stepDeg)
+    return (Math.rint(nLat * 1e2) / 1e2 + 0.0) to (Math.rint(nLon * 1e2) / 1e2 + 0.0)
+  }
+
+  /** Query fragment snapped to the 0.01° grid node with two decimals (e.g. `lat=47.75&lon=-3.37`). */
+  fun nodeQuery(
+    lat: Double,
+    lon: Double,
+    latKey: String = "lat",
+    lonKey: String = "lon",
+    stepDeg: Double = 0.01,
+  ): String {
+    val (nLat, nLon) = gridNode2(lat, lon, stepDeg)
+    return String.format(java.util.Locale.ROOT, "%s=%.2f&%s=%.2f", latKey, nLat, lonKey, nLon)
+  }
 }

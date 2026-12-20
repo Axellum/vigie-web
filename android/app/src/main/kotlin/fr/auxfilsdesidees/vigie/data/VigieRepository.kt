@@ -67,11 +67,10 @@ class VigieRepository private constructor(
     forceRefresh: Boolean = false,
     onCore: suspend (Snapshot) -> Unit = {},
   ): Snapshot {
-    val q = String.format(Locale.ROOT, "lat=%.4f&lon=%.4f", place.lat, place.lon)
     return coroutineScope {
       val pointTask = async { fetchWithFresh(pointUrl(baseUrl, place), forceRefresh) }
-      // The official warnings at the place's exact point (an area that holds it, a river section within 5 km).
-      val vigilancesTask = async { orNull { fetchWithFresh("$baseUrl/v1/vigilances?$q&lang=fr,en", forceRefresh) } }
+      // Official warnings at the 0.01° (~1 km) grid node so raw kept-point coordinates never leave the phone (ADR 0092).
+      val vigilancesTask = async { orNull { fetchWithFresh(vigilancesUrl(baseUrl, place), forceRefresh) } }
       val overviewTask =
         if (spotIds.isEmpty()) null
         else async { orNull { VigieParser.cutOverview(overviewText(fresh = forceRefresh), spotIds) } }
@@ -215,7 +214,7 @@ class VigieRepository private constructor(
    * sent at two decimals, about 1 km, as everything else that leaves the phone. Null when the site names none.
    */
   suspend fun nearestPlace(lat: Double, lon: Double): PlaceHit? {
-    val q = String.format(Locale.ROOT, "lat=%.2f&lon=%.2f", lat, lon)
+    val q = Geo.nodeQuery(lat, lon, stepDeg = RAIN_GRID_DEG)
     return VigieParser.places(fetchWithFresh("$siteUrl/data/places.json?$q", false)).first.firstOrNull()
   }
 
@@ -237,12 +236,12 @@ class VigieRepository private constructor(
      * Builds the `/v1/point` URL for a kept place snapped to the 0.01° rain grid node with `cell=0.01`
      * (never sending the raw coordinates, never sending `forecast_grid`).
      */
-    internal fun pointUrl(baseUrl: String, place: Place): String {
-      val (lat, lon) = Geo.gridNode(place.lat, place.lon, RAIN_GRID_DEG)
-      val nLat = if (lat == 0.0) 0.0 else lat
-      val nLon = if (lon == 0.0) 0.0 else lon
-      return String.format(Locale.ROOT, "%s/v1/point?lat=%.2f&lon=%.2f&cell=0.01&compact=false", baseUrl, nLat, nLon)
-    }
+    internal fun pointUrl(baseUrl: String, place: Place): String =
+      "$baseUrl/v1/point?${Geo.nodeQuery(place.lat, place.lon, stepDeg = RAIN_GRID_DEG)}&cell=0.01&compact=false"
+
+    /** Builds the `/v1/vigilances` URL snapped to the 0.01° grid node (~1 km, never sending raw coordinates). */
+    internal fun vigilancesUrl(baseUrl: String, place: Place): String =
+      "$baseUrl/v1/vigilances?${Geo.nodeQuery(place.lat, place.lon, stepDeg = RAIN_GRID_DEG)}&lang=fr,en"
 
     private const val OVERVIEW_TTL_MS = 10 * 60_000L
     private const val MAX_SKI_HITS = 4

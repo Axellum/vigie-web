@@ -51,9 +51,10 @@ object Bells {
               add(
                 buildJsonObject {
                   // The server keeps 60 characters of a name and two decimals of a point (about 1 km).
+                  val (nLat, nLon) = Geo.gridNode2(f.place.lat, f.place.lon)
                   put("name", f.place.sentName.take(60))
-                  put("lat", f.place.lat)
-                  put("lon", f.place.lon)
+                  put("lat", nLat)
+                  put("lon", nLon)
                   put("radiusKm", RADIUS_KM)
                   put("minLevel", f.bell?.name ?: NO_BELL)
                 }
@@ -78,9 +79,10 @@ object Bells {
             choices.rainy.forEach { f ->
               add(
                 buildJsonObject {
+                  val (nLat, nLon) = Geo.gridNode2(f.place.lat, f.place.lon)
                   put("kind", RAIN_SOON)
-                  put("lat", f.place.lat)
-                  put("lon", f.place.lon)
+                  put("lat", nLat)
+                  put("lon", nLon)
                   put("leadMinutes", f.rain!!.leadMinutes)
                 }
               )
@@ -89,9 +91,10 @@ object Bells {
               choices.gustsOn.forEach { f ->
                 add(
                   buildJsonObject {
+                    val (nLat, nLon) = Geo.gridNode2(f.place.lat, f.place.lon)
                     put("kind", GUSTS_SOON)
-                    put("lat", f.place.lat)
-                    put("lon", f.place.lon)
+                    put("lat", nLat)
+                    put("lon", nLon)
                     put("thresholdKmh", f.gusts!!.thresholdKmh)
                   }
                 )
@@ -99,9 +102,10 @@ object Bells {
               choices.hailOn.forEach { f ->
                 add(
                   buildJsonObject {
+                    val (nLat, nLon) = Geo.gridNode2(f.place.lat, f.place.lon)
                     put("kind", HAIL_SOON)
-                    put("lat", f.place.lat)
-                    put("lon", f.place.lon)
+                    put("lat", nLat)
+                    put("lon", nLon)
                   }
                 )
               }
@@ -110,9 +114,10 @@ object Bells {
               choices.aurorasOn.forEach { f ->
                 add(
                   buildJsonObject {
+                    val (nLat, nLon) = Geo.gridNode2(f.place.lat, f.place.lon)
                     put("kind", AURORA_VISIBLE)
-                    put("lat", f.place.lat)
-                    put("lon", f.place.lon)
+                    put("lat", nLat)
+                    put("lon", nLon)
                     put("auroraLevel", f.aurora!!.level)
                     put("night", f.aurora.night)
                   }
@@ -231,7 +236,10 @@ object Bells {
     val parts = point?.split(',')?.mapNotNull { it.trim().toDoubleOrNull() } ?: return null
     if (parts.size != 2) return null
     val (lat, lon) = parts
-    val here = choices.places.filter { abs(round2(it.place.lat) - lat) < 1e-6 && abs(round2(it.place.lon) - lon) < 1e-6 }
+    val here = choices.places.filter {
+      val (nLat, nLon) = Geo.gridNode2(it.place.lat, it.place.lon)
+      abs(nLat - lat) < 1e-6 && abs(nLon - lon) < 1e-6
+    }
     return here.firstOrNull { it.bell != null } ?: here.firstOrNull()
   }
 
@@ -243,7 +251,10 @@ object Bells {
     val parts = point?.split(',')?.mapNotNull { it.trim().toDoubleOrNull() } ?: return null
     if (parts.size != 2) return null
     val (lat, lon) = parts
-    val here = choices.places.filter { abs(round2(it.place.lat) - lat) < 1e-6 && abs(round2(it.place.lon) - lon) < 1e-6 }
+    val here = choices.places.filter {
+      val (nLat, nLon) = Geo.gridNode2(it.place.lat, it.place.lon)
+      abs(nLat - lat) < 1e-6 && abs(nLon - lon) < 1e-6
+    }
     val has: (FollowedPlace) -> Boolean =
       when (kind) {
         GUSTS_SOON -> { f -> f.gusts != null || f.hail != null }

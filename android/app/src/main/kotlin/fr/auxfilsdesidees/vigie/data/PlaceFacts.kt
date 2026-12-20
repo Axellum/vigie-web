@@ -391,9 +391,12 @@ object PlaceParser {
  * 1 km by the app). None of them is `/v1/point`: they do not count against its limit of the server.
  */
 object PlaceAsks {
-  private fun key(lat: Double, lon: Double) = String.format(Locale.ROOT, "%.4f_%.4f", lat, lon)
+  private fun key(lat: Double, lon: Double): String {
+    val (nLat, nLon) = Geo.gridNode2(lat, lon)
+    return String.format(Locale.ROOT, "%.2f_%.2f", nLat, nLon)
+  }
 
-  private fun q(lat: Double, lon: Double) = String.format(Locale.ROOT, "lat=%.4f&lon=%.4f", lat, lon)
+  private fun q(lat: Double, lon: Double) = Geo.nodeQuery(lat, lon)
 
   fun normals(baseUrl: String, lat: Double, lon: Double) = "normals_${key(lat, lon)}" to "$baseUrl/v1/climate/normals?${q(lat, lon)}"
 

@@ -324,11 +324,14 @@ class NearbyReader(
     /** Three of the server's ten reads of `/v1/point` a minute. */
     const val GATE = 3
 
-    private fun p2(lat: Double, lon: Double) = String.format(Locale.ROOT, "%.2f_%.2f", lat, lon)
+    private fun p2(lat: Double, lon: Double): String {
+      val (nLat, nLon) = Geo.gridNode2(lat, lon)
+      return String.format(Locale.ROOT, "%.2f_%.2f", nLat, nLon)
+    }
 
-    private fun q2(lat: Double, lon: Double) = String.format(Locale.ROOT, "near_lat=%.2f&near_lon=%.2f", lat, lon)
+    private fun q2(lat: Double, lon: Double) = Geo.nodeQuery(lat, lon, "near_lat", "near_lon")
 
-    private fun q4(lat: Double, lon: Double) = String.format(Locale.ROOT, "lat=%.4f&lon=%.4f", lat, lon)
+    private fun q4(lat: Double, lon: Double) = Geo.nodeQuery(lat, lon)
 
     private fun id(s: String) = s.map { if (it.isLetterOrDigit() || it == '-' || it == '_') it else '_' }.joinToString("")
 
@@ -339,14 +342,14 @@ class NearbyReader(
 
     /** The place with its sea (« Autour »): its point at two decimals too, the sea is the same over a kilometre. */
     fun placeSea(baseUrl: String, lat: Double, lon: Double) =
-      "sea_${p2(lat, lon)}" to String.format(Locale.ROOT, "%s/v1/point?lat=%.2f&lon=%.2f&compact=false&marine=true", baseUrl, lat, lon)
+      "sea_${p2(lat, lon)}" to "$baseUrl/v1/point?${q4(lat, lon)}&compact=false&marine=true"
 
     fun beach(baseUrl: String, b: NearBeach) = "beach_${id(b.id)}" to "$baseUrl/v1/point?${q4(b.lat, b.lon)}&compact=false&marine=true"
 
     fun tide(baseUrl: String, b: NearBeach) = "tide_${id(b.id)}" to "$baseUrl/v1/tides?${q4(b.lat, b.lon)}&days=1&interval_minutes=60"
 
     fun bathing(baseUrl: String, b: NearBeach) =
-      "bathing_${id(b.id)}" to String.format(Locale.ROOT, "%s/v1/sea/places?type=bathing&near_lat=%.4f&near_lon=%.4f&radius_km=2&limit=20", baseUrl, b.lat, b.lon)
+      "bathing_${id(b.id)}" to "$baseUrl/v1/sea/places?type=bathing&${q2(b.lat, b.lon)}&radius_km=2&limit=20"
 
     /** An area at a height (its top or its foot): the weather the API works out for that height. */
     fun height(baseUrl: String, a: SkiArea, m: Int?) =

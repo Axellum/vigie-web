@@ -1,0 +1,1 @@
+- Android privacy: round coordinates to the 0.01° grid node (~1 km, two decimals) across `/v1/vigilances`, `/v1/point`, sea/nearby/place queries and notification bell/alert place payloads so kept-point coordinates are never sent at 11 m precision.
