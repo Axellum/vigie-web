@@ -4,6 +4,8 @@
 // step it keeps the colour of its text. One table for the card, the app and the site: the bounds and the colours are the card's.
 // The site only reads them on its own grounds, each made readable there at 4.5:1 at least.
 
+import { rounded } from '../rounded';
+
 /** `a` mixed toward `b` by `t` (0 to 1), as the card's `mix` (and `mix` of ./board, not imported: board reads this module). */
 export function mix(a: string, b: string, t: number): string {
 	const x = channels(a),
@@ -126,7 +128,7 @@ export function readableOn(hex: string, grounds: string[], need = 4.5): string {
  *   and the sky's) and, on each, a sunny column (the gold of the sun at 25 %, 35 % in the light theme, as the card counts it) and
  *   a night's.
  */
-export type ToneGround = 'page' | 'column';
+export type ToneGround = 'page' | 'column' | 'loupe';
 const PAGE: Record<ToneTheme, string[]> = {
 	dark: ['#121e26', '#17303f', '#0c151b', '#13202a', '#1b2c39'],
 	light: ['#f9fbfc', '#dce8f1', '#e9eef1', '#fcfaf5', '#f4f0e8']
@@ -143,9 +145,23 @@ const columnsOf = (theme: ToneTheme): string[] => {
 	const g = GLOW[theme];
 	return CARDS[theme].flatMap((b) => [b, mix(b, g.sun, g.sunShare), mix(b, g.night, g.nightShare)]);
 };
+/**
+ * The night bands the loupe of a place draws behind its curves (src/lib/components/TimeLoupe.svelte), over the grounds of the
+ * pages: its figures are read on both. In the light theme the band (#12171C at 7 %) made the page darker than any of its grounds:
+ * the dips of the curve, coloured on the page alone, fell to 4.2:1 there.
+ */
+export const LOUPE_NIGHT: Record<ToneTheme, { ink: string; share: number }> = {
+	dark: { ink: '#0A1120', share: 0.3 },
+	light: { ink: '#12171C', share: 0.07 }
+};
+const loupeOf = (theme: ToneTheme): string[] => {
+	const n = LOUPE_NIGHT[theme];
+	return [...PAGE[theme], ...PAGE[theme].map((g) => mix(g, n.ink, n.share))];
+};
 export const TONE_GROUNDS: Record<ToneGround, Record<ToneTheme, string[]>> = {
 	page: PAGE,
-	column: { dark: columnsOf('dark'), light: columnsOf('light') }
+	column: { dark: columnsOf('dark'), light: columnsOf('light') },
+	loupe: { dark: loupeOf('dark'), light: loupeOf('light') }
 };
 
 /**
@@ -239,9 +255,10 @@ function tempTable(theme: ToneTheme, where: ToneGround): string[] {
 }
 
 /**
- * The colour of a temperature (°C, whatever the unit it is written in), as written with `digits` decimals: a look in the table of
- * its theme at its degree (the card's `tempColour`). Frost is what is written 0 or below: 0.4 °C written with a decimal,
- * « 0,4° », is not frost, it takes the colour of 1 °C; written whole, « 0° », it is; « -0,4° » is. Null when unknown.
+ * The colour of a temperature (°C, whatever the unit it is written in), as written with `digits` decimals (`rounded`, halves up,
+ * as the figure itself): a look in the table of its theme at its degree (the card's `tempColour`). Frost is what is written 0 or
+ * below: 0.4 °C written with a decimal, « 0,4° », is not frost, it takes the colour of 1 °C; written whole, « 0° », it is;
+ * « -0,4° » is; -0.5 °C is written « 0° » and takes the colour of 0 °C. Null when unknown.
  */
 export function tempTone(
 	theme: ToneTheme,
@@ -250,7 +267,7 @@ export function tempTone(
 	digits = 0
 ): string | null {
 	if (!num(t)) return null;
-	const v = digits ? Number(t.toFixed(digits)) : Math.round(t);
+	const v = rounded(t, digits);
 	const d = v > 0 ? Math.max(1, Math.round(v)) : Math.round(v);
 	return tempTable(theme, where)[Math.min(TEMP_TO, Math.max(TEMP_FROM, d)) - TEMP_FROM];
 }

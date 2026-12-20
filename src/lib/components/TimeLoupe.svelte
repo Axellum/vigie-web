@@ -28,6 +28,7 @@
 	import type { PointWeather } from '#lib/types.js';
 	import { speed, speedLabel, temperature, type Units } from '#lib/units.js';
 	import { atNight, boardPalette, rainColour, tempColour, wmoKind } from '#lib/widget/board.js';
+	import { LOUPE_NIGHT } from '#lib/widget/stripTones.js';
 	import { hourLabel, iconSvg } from '#lib/widget/boardArt.js';
 
 	let {
@@ -58,6 +59,7 @@
 	} = $props();
 	const tr = $derived(translator(lang));
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
+	const night = $derived(LOUPE_NIGHT[dark ? 'dark' : 'light']);
 	const off = $derived(w.utcOffsetS ?? 0);
 
 	const FOLD_KEY = 'vigie.loupe.folded';
@@ -127,7 +129,7 @@
 		if (!vals.some((v) => v < 0) || !vals.some((v) => v > 0)) return '';
 		const meets = (a: Box, b: Box) =>
 			a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-		const col = tempColour(P, 0),
+		const col = tempColour(P, 0, 'loupe'),
 			words = deg(0),
 			lw = words.length * 6 + 2,
 			label = [
@@ -301,12 +303,12 @@
 				for (let i = 0; i < curve.days; i++) {
 					if (!onCurve(i)) continue;
 					for (const [a, b] of nightsOf(w.lat, w.lon, days[i].t, days[i].t + 86_400))
-						s += `<rect x="${r1(x(a))}" y="${Y.temp - 14}" width="${r1(x(b) - x(a))}" height="${Y.tempH + 30}" fill="${dark ? '#0A1120' : '#12171C'}" fill-opacity="${dark ? 0.3 : 0.07}"/>`;
+						s += `<rect x="${r1(x(a))}" y="${Y.temp - 14}" width="${r1(x(b) - x(a))}" height="${Y.tempH + 30}" fill="${night.ink}" fill-opacity="${night.share}"/>`;
 				}
-			// Each degree in the colour of the one table of the card (`tempColour`, frost apart): the figures, and the curves in a
-			// gradient through the colours of their points; the freezing point dashed across where they go through 0 °C (the card's
-			// `tempStops` and `freezeLine`, the owner's « Gel B » of 2026-12-20). The line goes under the curves, drawn last, once the
-			// boxes of the figures it must give way to are known.
+			// Each degree in the colour of the one table of the card (`tempColour`, frost apart): the figures, readable on the night
+			// bands as on the page (`loupe`), and the curves in a gradient through the colours of their points; the freezing point
+			// dashed across where they go through 0 °C (the card's `tempStops` and `freezeLine`, the owner's « Gel B » of
+			// 2026-12-20). The line goes under the curves, drawn last, once the boxes of the figures it must give way to are known.
 			const under = s.length,
 				stops: { x: number; v: number }[] = [],
 				figs: { x: number; y: number; w: number; h: number }[] = [];
@@ -320,7 +322,7 @@
 				const words = deg(v),
 					bw = words.length * size * 0.6 + 2;
 				figs.push({ x: o.anchor === 'middle' ? px - bw / 2 : px, y: py - size, w: bw, h: size + 2 });
-				return txt(px, py, size, tempColour(P, v), words, o);
+				return txt(px, py, size, tempColour(P, v, 'loupe'), words, o);
 			};
 			let d = '';
 			const first = c?.tempC ?? at('tempC', now);

@@ -58,56 +58,63 @@ function colder(v: unknown, by: number): void {
 		}
 }
 
-test('the loupe of the place draws its curves in the colours of their degrees and dashes the freezing point across', async ({
-	page
-}, info) => {
-	// The point of La Rochelle the mock moves to today (hours, then days: e2e/home-frame.spec.ts), 16 °C colder: from about
-	// -5 to 4 °C, through the freezing point.
-	await page.route(
-		(url) => url.pathname === '/data/point.json',
-		async (route) => {
-			const response = await route.fetch();
-			const json = await response.json();
-			colder(json, 16);
-			await route.fulfill({ response, json });
+for (const scheme of ['dark', 'light'] as const)
+	test(`the loupe of the place draws its curves in the colours of their degrees and dashes the freezing point across (${scheme})`, async ({
+		page
+	}, info) => {
+		// The point of La Rochelle the mock moves to today (hours, then days: e2e/home-frame.spec.ts), 16 °C colder: from about
+		// -5 to 4 °C, through the freezing point.
+		await page.route(
+			(url) => url.pathname === '/data/point.json',
+			async (route) => {
+				const response = await route.fetch();
+				const json = await response.json();
+				colder(json, 16);
+				await route.fulfill({ response, json });
+			}
+		);
+		await page.emulateMedia({ colorScheme: scheme });
+		await page.goto('/?lang=fr#46.16,-1.15,50');
+		await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+		await expandTimeline(page);
+		const loupe = page.getByTestId('time-loupe');
+		if (info.project.name === 'mobile') {
+			await loupe.getByRole('button', { name: 'Déplier les prévisions' }).click({ timeout: 15_000 });
 		}
-	);
-	await page.emulateMedia({ colorScheme: 'dark' });
-	await page.goto('/?lang=fr#46.16,-1.15,50');
-	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
-	await expandTimeline(page);
-	const loupe = page.getByTestId('time-loupe');
-	if (info.project.name === 'mobile') {
-		await loupe.getByRole('button', { name: 'Déplier les prévisions' }).click({ timeout: 15_000 });
-	}
-	const strip = loupe.getByRole('img', { name: /^Les prévisions du lieu, plus fines près de maintenant/ });
-	await expect(strip).toBeVisible({ timeout: 15_000 });
-	// The line of 0 °C, dashed, in the colour of « 0° », with its figure.
-	const zero = loupe.locator('svg path[data-freeze="0"]');
-	await expect(zero).toHaveCount(1);
-	await expect(zero).toHaveAttribute('stroke', tempTone('dark', 0)!);
-	await expect(zero).toHaveAttribute('stroke-dasharray', '5 4');
-	await expect(loupe.locator('svg text').filter({ hasText: /^0°$/ }).first()).toHaveAttribute(
-		'fill',
-		tempTone('dark', 0)!
-	);
-	// The curves in a gradient through the colours of their points: frost and not.
-	const curve = loupe.locator('svg path[data-curve="hours"]');
-	await expect(curve).toHaveAttribute('stroke', /^url\(#loupe-temp-/);
-	const stops = await loupe
-		.locator('svg linearGradient[id^="loupe-temp-"] stop')
-		.evaluateAll((l) => l.map((e) => e.getAttribute('stop-color')));
-	const degrees = (from: number, to: number) =>
-		new Set(Array.from({ length: to - from + 1 }, (_, i) => tempTone('dark', from + i)));
-	const frost = degrees(-60, 0),
-		above = degrees(1, 60);
-	expect(stops.some((c) => frost.has(c))).toBe(true);
-	expect(stops.some((c) => above.has(c))).toBe(true);
-	// Each figure of a temperature below zero in the colour of its degree, the frost's.
-	const below = loupe.locator('svg text').filter({ hasText: /^-\d+°$/ });
-	expect(await below.count()).toBeGreaterThan(0);
-	for (const t of await below.all()) {
-		const d = Number((await t.textContent())!.replace('°', ''));
-		await expect(t).toHaveAttribute('fill', tempTone('dark', d)!);
-	}
-});
+		const strip = loupe.getByRole('img', { name: /^Les prévisions du lieu, plus fines près de maintenant/ });
+		await expect(strip).toBeVisible({ timeout: 15_000 });
+		// The line of 0 °C, dashed, in the colour of « 0° », with its figure: readable on the night bands too (`loupe`).
+		const tone = (d: number) => tempTone(scheme, d, 'loupe')!;
+		const zero = loupe.locator('svg path[data-freeze="0"]');
+		await expect(zero).toHaveCount(1);
+		await expect(zero).toHaveAttribute('stroke', tone(0));
+		await expect(zero).toHaveAttribute('stroke-dasharray', '5 4');
+		await expect(loupe.locator('svg text').filter({ hasText: /^0°$/ }).first()).toHaveAttribute(
+			'fill',
+			tone(0)
+		);
+		// The curves in a gradient through the colours of their points: frost and not.
+		const curve = loupe.locator('svg path[data-curve="hours"]');
+		await expect(curve).toHaveAttribute('stroke', /^url\(#loupe-temp-/);
+		const stops = await loupe
+			.locator('svg linearGradient[id^="loupe-temp-"] stop')
+			.evaluateAll((l) => l.map((e) => e.getAttribute('stop-color')));
+		const degrees = (from: number, to: number) =>
+			new Set(Array.from({ length: to - from + 1 }, (_, i) => tempTone(scheme, from + i)));
+		const frost = degrees(-60, 0),
+			above = degrees(1, 60);
+		expect(stops.some((c) => frost.has(c))).toBe(true);
+		expect(stops.some((c) => above.has(c))).toBe(true);
+		// Each figure of a temperature in the colour of its degree, readable on the night bands: the frost's below zero.
+		const figures = loupe.locator('svg text').filter({ hasText: /^-?\d+°$/ });
+		expect(
+			await loupe
+				.locator('svg text')
+				.filter({ hasText: /^-\d+°$/ })
+				.count()
+		).toBeGreaterThan(0);
+		for (const t of await figures.all()) {
+			const d = Number((await t.textContent())!.replace('°', ''));
+			await expect(t).toHaveAttribute('fill', tone(d));
+		}
+	});
