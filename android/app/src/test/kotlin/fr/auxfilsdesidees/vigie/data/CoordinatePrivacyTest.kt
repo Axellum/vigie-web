@@ -83,6 +83,7 @@ class CoordinatePrivacyTest {
       PlaceAsks.eclipse("https://api.test", "2027-08-02", rawLat, rawLon).second,
       PlaceAsks.sargassum("https://api.test", rawLat, rawLon).second,
       PlaceAsks.snow("https://api.test", skiArea, 1400, 2200).second,
+      VigieRepository.avalanchesUrl("https://api.test", place),
       TownWeather.url("https://site.test", listOf(TownWeather.cellOf(rawLat, rawLon))),
     )
 

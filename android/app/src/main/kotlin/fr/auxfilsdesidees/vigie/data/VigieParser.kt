@@ -359,9 +359,35 @@ object VigieParser {
   /**
    * A place's whole read from the texts the API served ([RawRead]): the point is needed, the rest is a bonus that reads as
    * null when its text is missing or unreadable. The favourite's hours count only for the spot that is still first.
+   *
+   * When [avalancheRegions] is given and [place] falls in another avalanche massif than its `0.01°` grid node, the node's
+   * `avalanche` summary in `/v1/point` is replaced by the place's own massif from `raw.avalanches` (`cell_regions`), or null
+   * if that read is missing or failed (never showing a neighbour's massif).
    */
-  fun snapshot(place: Place, spotIds: List<String>, raw: RawRead): Snapshot {
-    val point = point(raw.point)
+  fun snapshot(
+    place: Place,
+    spotIds: List<String>,
+    raw: RawRead,
+    avalancheRegions: AvalancheRegions.Outlines? = null,
+  ): Snapshot {
+    val parsedPoint = point(raw.point)
+    val point =
+      if (avalancheRegions != null && AvalancheRegions.inBoxes(place.lat, place.lon)) {
+        val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, VigieRepository.RAIN_GRID_DEG)
+        val placeRegion = AvalancheRegions.regionAt(avalancheRegions, place.lat, place.lon)
+        val nodeRegion = AvalancheRegions.regionAt(avalancheRegions, nodeLat, nodeLon)
+        if (placeRegion != nodeRegion) {
+          val own =
+            raw.avalanches?.let { orNull { AvalancheRegions.parseAvalanches(it) } }?.let {
+              AvalancheRegions.avalancheOfPlace(it, placeRegion)
+            }
+          parsedPoint.copy(season = parsedPoint.season.copy(avalanche = own))
+        } else {
+          parsedPoint
+        }
+      } else {
+        parsedPoint
+      }
     val parsedOverview = raw.overview?.takeIf { spotIds.isNotEmpty() }?.let { orNull { overview(it, spotIds) } }
     val (spots, stale) = parsedOverview ?: (emptyList<Spot>() to false)
     val favourite = raw.favourite?.let { orNull { spotHours(it) } }?.takeIf { it.id == spotIds.firstOrNull() }

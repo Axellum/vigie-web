@@ -1,0 +1,1 @@
+- On Android, a kept place near an avalanche massif border (such as Briançon or La Motte-Servolex) now resolves its own massif locally from the site's bundled `avalanche-regions.json` outlines and picks that massif from `/v1/avalanches?lat&lon&cell=0.01`'s `cell_regions`, never displaying a neighbour's massif or requesting coordinates finer than the 0.01° node.

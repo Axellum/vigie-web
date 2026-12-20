@@ -1,0 +1,544 @@
+{
+  "briancon_point_node": {
+    "server_utc": 1797759632,
+    "utc_offset_s": 3600,
+    "current": {
+      "temp_c": 2.0,
+      "weather_code": 3
+    },
+    "hourly": [],
+    "daily": [],
+    "avalanche": {
+      "status": "active",
+      "covered_by": "meteofrance_bra",
+      "region_id": "FR-BRA-13",
+      "region_name": "Thabor",
+      "max_danger_level": 3,
+      "max_danger_label": "considerable",
+      "subdivision": null,
+      "problem_types": [
+        "new_snow",
+        "persistent_weak_layers"
+      ],
+      "valid_from": "2026-12-19T15:00:00Z",
+      "valid_until": "2026-12-20T17:00:00Z",
+      "unscheduled": false,
+      "bulletin_url": "https://meteofrance.com/meteo-montagne",
+      "stale": false,
+      "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)"
+    }
+  },
+  "briancon_avalanches_node_cell": {
+    "version": "1.7.0-rc.1",
+    "server_utc": "2026-12-20T09:40:32.261777Z",
+    "query": {
+      "lat": 44.9,
+      "lon": 6.64,
+      "cell": 0.01
+    },
+    "status": "active",
+    "covered_by": "meteofrance_bra",
+    "note": "1 active Météo-France BRA bulletin(s) matched for massif Thabor.",
+    "region_id": "FR-BRA-13",
+    "region_name": "Thabor",
+    "max_danger_level": 3,
+    "max_danger_label": "considerable",
+    "bulletins": [
+      {
+        "bulletin_id": "FR-BRA-13-2026-12-19T16:00:00",
+        "source": "meteofrance_bra",
+        "lang": "fr",
+        "publication_time": "2026-12-19T15:05:00Z",
+        "valid_from": "2026-12-19T15:00:00Z",
+        "valid_until": "2026-12-20T17:00:00Z",
+        "next_update": null,
+        "unscheduled": false,
+        "is_expired": false,
+        "max_danger_level": 3,
+        "max_danger_label": "considerable",
+        "regions": [
+          {
+            "region_id": "FR-BRA-13",
+            "name": "Thabor"
+          }
+        ],
+        "danger_ratings": [
+          {
+            "main_value": "moderate",
+            "level": 2,
+            "valid_time_period": "all_day",
+            "elevation": {
+              "lower_bound": null,
+              "upper_bound": 1800
+            },
+            "subdivision": null
+          },
+          {
+            "main_value": "considerable",
+            "level": 3,
+            "valid_time_period": "all_day",
+            "elevation": {
+              "lower_bound": 1800,
+              "upper_bound": null
+            },
+            "subdivision": null
+          }
+        ],
+        "avalanche_problems": [
+          {
+            "problem_type": "new_snow",
+            "danger_rating_value": null,
+            "danger_level": null,
+            "valid_time_period": null,
+            "elevation": null,
+            "aspects": [
+              "N",
+              "NE",
+              "E",
+              "SE",
+              "S",
+              "SW",
+              "W",
+              "NW"
+            ],
+            "snowpack_stability": null,
+            "frequency": null,
+            "avalanche_size": null,
+            "avalanche_type": null,
+            "core_zone_text": null,
+            "comment": null
+          },
+          {
+            "problem_type": "persistent_weak_layers",
+            "danger_rating_value": null,
+            "danger_level": null,
+            "valid_time_period": null,
+            "elevation": null,
+            "aspects": [
+              "N",
+              "NE",
+              "E",
+              "SE",
+              "S",
+              "SW",
+              "W",
+              "NW"
+            ],
+            "snowpack_stability": null,
+            "frequency": null,
+            "avalanche_size": null,
+            "avalanche_type": null,
+            "core_zone_text": null,
+            "comment": null
+          }
+        ],
+        "avalanche_activity_highlights": "Au-dessus de 1800m indice de risque marqué, plus bas indice limité.",
+        "avalanche_activity_comment": "Départs spontanés : départs ponctuels ou en plaque en neige sèche\nDéclenchements skieurs : avalanches de plaque, plus nombreuses en altitude, faciles à déclencher",
+        "snowpack_highlights": "INSTABILITÉ MARQUÉE EN ALTITUDE DANS LA NEIGE FRAICHE",
+        "snowpack_comment": "Départs spontanés : départs en neige fraîche en pentes raides dans la nuit de samedi à dimanche au fil des chutes et avec le vent. Départs se raréfiant dimanche en journée, mais restant possibles soit avec le transport de neige par le vent le matin ou une éclaircie. Départs ponctuels ou linéaires, possibles en toute orientation. Taille petite à moyenne, plus rarement en altitude grande dans une pente bien chargée.\n\nDéclenchements provoqués : structures de plaque dans la neige fraîche en toute orientation, plus nombreuses et épaisses dès 1800/2000 m environ, même loin des crêtes et ruptures de pente. Instabilités faciles à déclencher. Elles peuvent être d’aspect poudreux ou durcies par le vent. Taille petite à moyenne, voire grande dans une pente bien chargée. Observables : activité avalancheuse récente, hauteur de neige fraîche, accumulations de neige, fissures devant les skis, woumfs. À noter que dans les versants ombragés d’altitude (ouest / nord / est) correspondant aux pentes possiblement les plus chargées, une couche de neige sans cohésion (couche fragile persistante) peut être enfouie et facilite d’autant plus le déclenchement.\n\nQualification de l'enneigement : encore déficitaire mais en amélioration avec les chutes de neige.\nDonnées observées : vers 2500 m, 62 cm de neige totale dans le vallon du Chardonnet, et 54 cm à la Nivôse du Galibier.\n\nLimite de l'enneigement skiable : on peut chausser vers 1300/1400 m, mais il faut monter vers 1600/1700 m pour pouvoir skier en ubacs, et vers 2100 m en adrets.\n\nÉtat de la neige de surface : neige fraiche, en quantité en altitude, reposant sur un fond dur, soit sur la neige cartonnée ou durcie par le vent, alternant avec des zones en vieille poudreuse, plus fréquente dans les combes abritées par le vent ou en forêts, soit une neige croûtée en adrets.",
+        "tendency": [
+          {
+            "tendency_type": null,
+            "valid_from": "2026-12-20T23:00:00Z",
+            "valid_until": null,
+            "highlights": "Indice de risque marqué",
+            "comment": "Maintien d'un risque marqué en altitude avec des plaques encore faciles à déclencher."
+          }
+        ],
+        "advice": [],
+        "mountain_weather": [],
+        "bulletin_url": "https://meteofrance.com/meteo-montagne",
+        "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)"
+      }
+    ],
+    "stale": false,
+    "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)",
+    "cell_regions": [
+      {
+        "region_id": "FR-BRA-13",
+        "region_name": "Thabor",
+        "covered_by": "meteofrance_bra",
+        "status": "active",
+        "max_danger_level": 3,
+        "max_danger_label": "considerable",
+        "bulletins": [
+          {
+            "bulletin_id": "FR-BRA-13-2026-12-19T16:00:00",
+            "source": "meteofrance_bra",
+            "lang": "fr",
+            "publication_time": "2026-12-19T15:05:00Z",
+            "valid_from": "2026-12-19T15:00:00Z",
+            "valid_until": "2026-12-20T17:00:00Z",
+            "next_update": null,
+            "unscheduled": false,
+            "is_expired": false,
+            "max_danger_level": 3,
+            "max_danger_label": "considerable",
+            "regions": [
+              {
+                "region_id": "FR-BRA-13",
+                "name": "Thabor"
+              }
+            ],
+            "danger_ratings": [
+              {
+                "main_value": "moderate",
+                "level": 2,
+                "valid_time_period": "all_day",
+                "elevation": {
+                  "lower_bound": null,
+                  "upper_bound": 1800
+                },
+                "subdivision": null
+              },
+              {
+                "main_value": "considerable",
+                "level": 3,
+                "valid_time_period": "all_day",
+                "elevation": {
+                  "lower_bound": 1800,
+                  "upper_bound": null
+                },
+                "subdivision": null
+              }
+            ],
+            "avalanche_problems": [
+              {
+                "problem_type": "new_snow",
+                "danger_rating_value": null,
+                "danger_level": null,
+                "valid_time_period": null,
+                "elevation": null,
+                "aspects": [
+                  "N",
+                  "NE",
+                  "E",
+                  "SE",
+                  "S",
+                  "SW",
+                  "W",
+                  "NW"
+                ],
+                "snowpack_stability": null,
+                "frequency": null,
+                "avalanche_size": null,
+                "avalanche_type": null,
+                "core_zone_text": null,
+                "comment": null
+              },
+              {
+                "problem_type": "persistent_weak_layers",
+                "danger_rating_value": null,
+                "danger_level": null,
+                "valid_time_period": null,
+                "elevation": null,
+                "aspects": [
+                  "N",
+                  "NE",
+                  "E",
+                  "SE",
+                  "S",
+                  "SW",
+                  "W",
+                  "NW"
+                ],
+                "snowpack_stability": null,
+                "frequency": null,
+                "avalanche_size": null,
+                "avalanche_type": null,
+                "core_zone_text": null,
+                "comment": null
+              }
+            ],
+            "avalanche_activity_highlights": "Au-dessus de 1800m indice de risque marqué, plus bas indice limité.",
+            "avalanche_activity_comment": "Départs spontanés : départs ponctuels ou en plaque en neige sèche\nDéclenchements skieurs : avalanches de plaque, plus nombreuses en altitude, faciles à déclencher",
+            "snowpack_highlights": "INSTABILITÉ MARQUÉE EN ALTITUDE DANS LA NEIGE FRAICHE",
+            "snowpack_comment": "Départs spontanés : départs en neige fraîche en pentes raides dans la nuit de samedi à dimanche au fil des chutes et avec le vent. Départs se raréfiant dimanche en journée, mais restant possibles soit avec le transport de neige par le vent le matin ou une éclaircie. Départs ponctuels ou linéaires, possibles en toute orientation. Taille petite à moyenne, plus rarement en altitude grande dans une pente bien chargée.\n\nDéclenchements provoqués : structures de plaque dans la neige fraîche en toute orientation, plus nombreuses et épaisses dès 1800/2000 m environ, même loin des crêtes et ruptures de pente. Instabilités faciles à déclencher. Elles peuvent être d’aspect poudreux ou durcies par le vent. Taille petite à moyenne, voire grande dans une pente bien chargée. Observables : activité avalancheuse récente, hauteur de neige fraîche, accumulations de neige, fissures devant les skis, woumfs. À noter que dans les versants ombragés d’altitude (ouest / nord / est) correspondant aux pentes possiblement les plus chargées, une couche de neige sans cohésion (couche fragile persistante) peut être enfouie et facilite d’autant plus le déclenchement.\n\nQualification de l'enneigement : encore déficitaire mais en amélioration avec les chutes de neige.\nDonnées observées : vers 2500 m, 62 cm de neige totale dans le vallon du Chardonnet, et 54 cm à la Nivôse du Galibier.\n\nLimite de l'enneigement skiable : on peut chausser vers 1300/1400 m, mais il faut monter vers 1600/1700 m pour pouvoir skier en ubacs, et vers 2100 m en adrets.\n\nÉtat de la neige de surface : neige fraiche, en quantité en altitude, reposant sur un fond dur, soit sur la neige cartonnée ou durcie par le vent, alternant avec des zones en vieille poudreuse, plus fréquente dans les combes abritées par le vent ou en forêts, soit une neige croûtée en adrets.",
+            "tendency": [
+              {
+                "tendency_type": null,
+                "valid_from": "2026-12-20T23:00:00Z",
+                "valid_until": null,
+                "highlights": "Indice de risque marqué",
+                "comment": "Maintien d'un risque marqué en altitude avec des plaques encore faciles à déclencher."
+              }
+            ],
+            "advice": [],
+            "mountain_weather": [],
+            "bulletin_url": "https://meteofrance.com/meteo-montagne",
+            "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)"
+          }
+        ],
+        "stale": false,
+        "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)"
+      },
+      {
+        "region_id": "FR-BRA-17",
+        "region_name": "Queyras",
+        "covered_by": "meteofrance_bra",
+        "status": "active",
+        "max_danger_level": 3,
+        "max_danger_label": "considerable",
+        "bulletins": [
+          {
+            "bulletin_id": "FR-BRA-17-2026-12-19T16:00:00",
+            "source": "meteofrance_bra",
+            "lang": "fr",
+            "publication_time": "2026-12-19T15:04:00Z",
+            "valid_from": "2026-12-19T15:00:00Z",
+            "valid_until": "2026-12-20T17:00:00Z",
+            "next_update": null,
+            "unscheduled": false,
+            "is_expired": false,
+            "max_danger_level": 3,
+            "max_danger_label": "considerable",
+            "regions": [
+              {
+                "region_id": "FR-BRA-17",
+                "name": "Queyras"
+              }
+            ],
+            "danger_ratings": [
+              {
+                "main_value": "moderate",
+                "level": 2,
+                "valid_time_period": "all_day",
+                "elevation": {
+                  "lower_bound": null,
+                  "upper_bound": 2000
+                },
+                "subdivision": null
+              },
+              {
+                "main_value": "considerable",
+                "level": 3,
+                "valid_time_period": "all_day",
+                "elevation": {
+                  "lower_bound": 2000,
+                  "upper_bound": null
+                },
+                "subdivision": null
+              }
+            ],
+            "avalanche_problems": [
+              {
+                "problem_type": "new_snow",
+                "danger_rating_value": null,
+                "danger_level": null,
+                "valid_time_period": null,
+                "elevation": null,
+                "aspects": [
+                  "N",
+                  "NE",
+                  "E",
+                  "SE",
+                  "S",
+                  "SW",
+                  "W",
+                  "NW"
+                ],
+                "snowpack_stability": null,
+                "frequency": null,
+                "avalanche_size": null,
+                "avalanche_type": null,
+                "core_zone_text": null,
+                "comment": null
+              },
+              {
+                "problem_type": "persistent_weak_layers",
+                "danger_rating_value": null,
+                "danger_level": null,
+                "valid_time_period": null,
+                "elevation": null,
+                "aspects": [
+                  "N",
+                  "NE",
+                  "E",
+                  "SE",
+                  "S",
+                  "SW",
+                  "W",
+                  "NW"
+                ],
+                "snowpack_stability": null,
+                "frequency": null,
+                "avalanche_size": null,
+                "avalanche_type": null,
+                "core_zone_text": null,
+                "comment": null
+              }
+            ],
+            "avalanche_activity_highlights": "Au-dessus de 2000m indice de risque marqué, plus bas indice limité.",
+            "avalanche_activity_comment": "Départs spontanés : départs ponctuels ou en plaque en neige sèche\nDéclenchements skieurs : avalanches de plaque, plus nombreuses en altitude, faciles à déclencher",
+            "snowpack_highlights": "INSTABILITÉ MARQUÉE EN ALTITUDE DANS LA NEIGE FRAICHE",
+            "snowpack_comment": "Départs spontanés : départs en neige fraîche en pentes raides dans la nuit de samedi à dimanche au fil des chutes et avec le vent. Départs se raréfiant dimanche en journée, mais restant possibles soit avec le transport de neige par le vent le matin ou une éclaircie. Départs ponctuels ou linéaires, possibles en toute orientation. Taille petite à moyenne, plus rarement en altitude grande dans une pente bien chargée.\n\nDéclenchements provoqués : structures de plaque dans la neige fraîche en toute orientation, plus nombreuses et épaisses dès 2000 m environ, même loin des crêtes et ruptures de pente. Instabilités faciles à déclencher. Elles peuvent être d’aspect poudreux ou durcies par le vent. Taille petite à moyenne, voire grande dans une pente bien chargée. Observables : activité avalancheuse récente, hauteur de neige fraîche, accumulations de neige, fissures devant les skis, woumfs. À noter que dans les versants ombragés d’altitude (ouest / nord / est) correspondant aux pentes possiblement les plus chargées, une couche de neige sans cohésion (couche fragile persistante) peut être enfouie et facilite d’autant plus le déclenchement.\n\nQualification de l'enneigement : généralement déficitaire, notamment aux basses altitudes, et sur l'est du massif, mais en amélioration avec les chutes de neige. . Il est un peu plus proche des normales à haute altitude vers le Briançonnais et le Guillestrois.\nDonnées observées : 64 cm de neige totale en versant nord du col Izoard à 2300 m, 54 cm dans le secteur de la Blanche au-dessus de St Véran à 2700 m et 16 à 20 cm à Ristolas ou St Véran.\n\nLimite de l'enneigement skiable : au plus bas 1700/1800 m vers le Briançonnais, plutôt 2000 m sur l'est du massif, et rarement sous 2200/2400 m en adrets.\n\nÉtat de la neige de surface : neige fraiche, en quantité en altitude, , soit sur le neige cartonnée ou durcie par le vent, rarement en vieille poudreuse en combes très abritées du vent ou en forêts, soit sur de la neige croûtée en adrets.",
+            "tendency": [
+              {
+                "tendency_type": null,
+                "valid_from": "2026-12-20T23:00:00Z",
+                "valid_until": null,
+                "highlights": "Indice de risque marqué",
+                "comment": "Maintien d'un risque marqué en altitude avec des plaques encore faciles à déclencher."
+              }
+            ],
+            "advice": [],
+            "mountain_weather": [],
+            "bulletin_url": "https://meteofrance.com/meteo-montagne",
+            "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)"
+          }
+        ],
+        "stale": false,
+        "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)"
+      }
+    ]
+  },
+  "motte_servolex_point_node": {
+    "server_utc": 1797759632,
+    "utc_offset_s": 3600,
+    "current": {
+      "temp_c": 6.0,
+      "weather_code": 3
+    },
+    "hourly": [],
+    "daily": []
+  },
+  "motte_servolex_avalanches_node_cell": {
+    "version": "1.7.0-rc.1",
+    "server_utc": "2026-12-20T09:40:32.939992Z",
+    "query": {
+      "lat": 45.6,
+      "lon": 5.88,
+      "cell": 0.01
+    },
+    "status": "outside_coverage",
+    "covered_by": null,
+    "note": "Point lies outside verified avalanche bulletin coverage (SLF Switzerland/Liechtenstein, Avalanche.report Euregio Tirol/Südtirol/Trentino, Météo-France BRA massifs and NVE forecast regions of Norway).",
+    "region_id": null,
+    "region_name": null,
+    "max_danger_level": null,
+    "max_danger_label": null,
+    "bulletins": [],
+    "stale": false,
+    "attribution": null,
+    "cell_regions": [
+      {
+        "region_id": "FR-BRA-7",
+        "region_name": "Chartreuse",
+        "covered_by": "meteofrance_bra",
+        "status": "active",
+        "max_danger_level": 2,
+        "max_danger_label": "moderate",
+        "bulletins": [
+          {
+            "bulletin_id": "FR-BRA-7-2026-12-19T16:00:00",
+            "source": "meteofrance_bra",
+            "lang": "fr",
+            "publication_time": "2026-12-19T15:28:00Z",
+            "valid_from": "2026-12-19T15:00:00Z",
+            "valid_until": "2026-12-20T17:00:00Z",
+            "next_update": null,
+            "unscheduled": false,
+            "is_expired": false,
+            "max_danger_level": 2,
+            "max_danger_label": "moderate",
+            "regions": [
+              {
+                "region_id": "FR-BRA-7",
+                "name": "Chartreuse"
+              }
+            ],
+            "danger_ratings": [
+              {
+                "main_value": "moderate",
+                "level": 2,
+                "valid_time_period": "all_day",
+                "elevation": null,
+                "subdivision": null
+              }
+            ],
+            "avalanche_problems": [
+              {
+                "problem_type": "new_snow",
+                "danger_rating_value": null,
+                "danger_level": null,
+                "valid_time_period": null,
+                "elevation": null,
+                "aspects": [
+                  "N",
+                  "NE",
+                  "E",
+                  "W",
+                  "NW"
+                ],
+                "snowpack_stability": null,
+                "frequency": null,
+                "avalanche_size": null,
+                "avalanche_type": null,
+                "core_zone_text": null,
+                "comment": null
+              },
+              {
+                "problem_type": "wind_slab",
+                "danger_rating_value": null,
+                "danger_level": null,
+                "valid_time_period": null,
+                "elevation": null,
+                "aspects": [
+                  "N",
+                  "NE",
+                  "E",
+                  "W",
+                  "NW"
+                ],
+                "snowpack_stability": null,
+                "frequency": null,
+                "avalanche_size": null,
+                "avalanche_type": null,
+                "core_zone_text": null,
+                "comment": null
+              }
+            ],
+            "avalanche_activity_highlights": "Indice de risque limité.",
+            "avalanche_activity_comment": "Départs spontanés : De nombreux départs de petites tailles possibles, rarement moyennes dans les secteurs froids d'altitude.\nDéclenchements skieurs : Formation de nouvelles plaques à vent",
+            "snowpack_highlights": "CUMULS DE NEIGE FRAICHE ET VENTÉE",
+            "snowpack_comment": "Dimanche matin, 20/30 cm de neige fraîche possibles au-dessus de 1500/1600m sur la Chartreuse. Formations de nouvelles plaques à vent.\n\nDéparts spontanés : En journée de dimanche, présence d'une couche de neige soufflée en altitude parfois épaisse. Des départs spontanés de petites tailles ont lieu, rarement une taille moyenne , notamment en pentes raides chargées par le vent.\n\nDéclenchements provoqués : Risque en augmentation après la perturbation de cette nuit, de nouvelles plaques à vent présentes en tous versants au-dessus de 1600/1800m. Elles sont facilement déclenchables mais restent disséminées.\n\nQualification de l'enneigement : Enneigement faible pour la saison. Hautes crêtes et pentes Sud souvent dégarnies.\nDemain, dimanche, de nouveaux cumuls de neige fraiche viennent améliorer cela dès 1300/1400m\nLimites skiables : Vers 1500/1600m, en baisse pour les prochains jours.\n\nQualité de la neige : Couche de neige fraiche jusqu'à 20/30cm possible, souvent ventée vers les sommets. Formations de congères/plaques en altitude...",
+            "tendency": [
+              {
+                "tendency_type": null,
+                "valid_from": "2026-12-20T23:00:00Z",
+                "valid_until": null,
+                "highlights": "Indice de risque marqué",
+                "comment": "De nouvelles chutes de neige ont lieu sur les prochaines échéances, le risque reste similaire."
+              }
+            ],
+            "advice": [],
+            "mountain_weather": [],
+            "bulletin_url": "https://meteofrance.com/meteo-montagne",
+            "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)"
+          }
+        ],
+        "stale": false,
+        "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)"
+      }
+    ]
+  },
+  "cauterets_point_node": {
+    "server_utc": 1797759632,
+    "utc_offset_s": 3600,
+    "current": {
+      "temp_c": 3.0,
+      "weather_code": 71
+    },
+    "hourly": [],
+    "daily": [],
+    "avalanche": {
+      "status": "active",
+      "covered_by": "meteofrance_bra",
+      "region_id": "FR-BRA-66",
+      "region_name": "Haute-Bigorre",
+      "max_danger_level": 3,
+      "valid_until": "2026-12-20T17:00:00Z",
+      "stale": false
+    }
+  }
+}

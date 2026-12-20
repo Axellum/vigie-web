@@ -30,6 +30,7 @@ data class RawRead(
   val favourite: String?,
   val vigilances: String?,
   val fetchedAtUtc: Long? = null,
+  val avalanches: String? = null,
 )
 
 /**
@@ -47,6 +48,7 @@ class OfflineCopies(private val shelf: Shelf) {
           put("favourite", raw.favourite)
           put("vigilances", raw.vigilances)
           raw.fetchedAtUtc?.let { put("fetched_at", it) }
+          raw.avalanches?.let { put("avalanches", it) }
         }
         .toString()
     shelf.write(nameOf(place), text)
@@ -64,6 +66,7 @@ class OfflineCopies(private val shelf: Shelf) {
           favourite = root.text("favourite"),
           vigilances = root.text("vigilances"),
           fetchedAtUtc = (root["fetched_at"] as? JsonPrimitive)?.longOrNull,
+          avalanches = root.text("avalanches"),
         )
     } catch (err: Exception) {
       null
