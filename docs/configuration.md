@@ -219,7 +219,10 @@ never changes it.
 
 With accounts, the site compares the zones of the accounts with the alerts in force every
 `VIGIE_MATCH_INTERVAL_S` seconds, from the data it already caches (the requests to the API depend on the
-countries of the zones, not on the number of accounts). What matches is kept 30 days, or as long as the alert
+countries of the zones, not on the number of accounts). Each comparison reads a country's warnings and the hazards
+again from the API when the site's copy is older than half that interval, so an alert the API has is seen within one
+interval (a copy is kept 120 s from the end of its read: with the default interval, the copy of one comparison was still
+kept at the next, and the API was read at one comparison in two). What matches is kept 30 days, or as long as the alert
 is in force (the account's history, and what the zones were already told).
 With the two VAPID keys, it is also sent as a Web Push notification to the browsers of the account, and with
 `VIGIE_FCM_SERVICE_ACCOUNT` to its devices of the Android app, through Firebase Cloud Messaging:

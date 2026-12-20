@@ -224,7 +224,11 @@ expire. Un abonnement payé chez un prestataire appartient au prestataire : le s
 
 Avec les comptes, le site compare les zones des comptes avec les alertes en vigueur toutes les `VIGIE_MATCH_INTERVAL_S`
 secondes, à partir des données qu'il garde déjà en cache (les requêtes à l'API dépendent des pays des zones, pas du nombre
-de comptes). Ce qui correspond est gardé 30 jours, ou aussi longtemps que l'alerte est en vigueur (l'historique du compte,
+de comptes). Chaque comparaison relit auprès de l'API les vigilances d'un pays et les dangers quand la copie du site a plus
+de la moitié de cet intervalle, si bien qu'une alerte connue de l'API est vue en un intervalle au plus (une copie est
+gardée 120 s à compter de la fin de sa lecture : avec l'intervalle par défaut, la copie d'une comparaison servait encore à
+la suivante, et l'API n'était relue qu'une comparaison sur deux). Ce qui correspond est gardé 30 jours, ou aussi longtemps
+que l'alerte est en vigueur (l'historique du compte,
 et ce que les zones ont déjà reçu comme information). Avec les deux clés VAPID, c'est aussi envoyé comme notification Web
 Push aux navigateurs du compte, et avec `VIGIE_FCM_SERVICE_ACCOUNT` à ses appareils de l'appli Android, par Firebase Cloud
 Messaging :

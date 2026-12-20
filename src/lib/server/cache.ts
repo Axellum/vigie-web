@@ -49,11 +49,23 @@ export class TtlCache {
 	/**
 	 * The value of a key, asked for when it is missing or older than its TTL. The TTL may depend on the value: an answer that
 	 * says "nothing yet" (an image the API has not made) is kept less long than the thing itself.
+	 *
+	 * `maxAgeMs` is for a caller that needs a newer copy than the TTL gives, such as a loop that runs as often as the TTL: the
+	 * TTL counts from the end of a read, so the copy read by one pass is still within it at the next, and the loop would read the
+	 * API once every two passes. With `maxAgeMs`, a copy read longer ago than that is asked for again whatever its TTL; the new
+	 * copy then serves every caller with its usual TTL.
 	 */
-	get<T>(key: string, ttlMs: number | ((value: T) => number), load: () => Promise<T>): Promise<Cached<T>> {
+	get<T>(
+		key: string,
+		ttlMs: number | ((value: T) => number),
+		load: () => Promise<T>,
+		opts?: { maxAgeMs?: number }
+	): Promise<Cached<T>> {
 		const now = this.now();
 		let entry = this.entries.get(key) as Entry<T> | undefined;
-		if (entry?.value !== undefined && now < entry.expiresAt) {
+		const young =
+			opts?.maxAgeMs === undefined || (entry !== undefined && now - entry.fetchedAt < opts.maxAgeMs);
+		if (entry?.value !== undefined && now < entry.expiresAt && young) {
 			this.touch(key, entry as Entry<unknown>);
 			if (this.name) recordCacheRequest(this.name, entry.stale ? 'stale' : 'hit');
 			return Promise.resolve({ value: entry.value, stale: entry.stale ?? false, fetchedAt: entry.fetchedAt });

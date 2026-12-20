@@ -457,9 +457,13 @@ export function eventsNow(): Cached<WorldEvents> | null {
 	return last;
 }
 
-export function getHazards(): Promise<Cached<HazardsData>> {
-	return cache.get('hazards', TTL_S.hazards * 1000, async () =>
-		hazardsFromApi(await getJson('/v1/geojson/hazards'))
+/** The hazards of the world. `maxAgeMs`: read again when the site's copy is older (the notification loop, `TtlCache.get`). */
+export function getHazards(opts?: { maxAgeMs?: number }): Promise<Cached<HazardsData>> {
+	return cache.get(
+		'hazards',
+		TTL_S.hazards * 1000,
+		async () => hazardsFromApi(await getJson('/v1/geojson/hazards')),
+		opts
 	);
 }
 
@@ -505,14 +509,23 @@ export async function isServed(cc: string): Promise<boolean> {
 	}
 }
 
-/** Warnings of one served country; null for a country with no source. */
-export async function getWarnings(country: string): Promise<Cached<ParsedWarnings> | null> {
+/**
+ * Warnings of one served country; null for a country with no source. `maxAgeMs`: read again when the site's copy is older
+ * (the notification loop, `TtlCache.get`).
+ */
+export async function getWarnings(
+	country: string,
+	opts?: { maxAgeMs?: number }
+): Promise<Cached<ParsedWarnings> | null> {
 	const cc = country.toUpperCase();
 
 	if (!(await isServed(cc))) return null;
 
-	return cache.get(`warnings:${cc}`, TTL_S.warnings * 1000, async () =>
-		warningsFromApi(cc, await getJson(`/v1/vigilances.geojson?country=${cc}`))
+	return cache.get(
+		`warnings:${cc}`,
+		TTL_S.warnings * 1000,
+		async () => warningsFromApi(cc, await getJson(`/v1/vigilances.geojson?country=${cc}`)),
+		opts
 	);
 }
 

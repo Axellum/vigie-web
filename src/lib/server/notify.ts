@@ -186,18 +186,22 @@ export function warningAlerts(
 	return found;
 }
 
-/** The alerts in force, as the site's cache has them; `complete` is false when a source could not be read. */
+/**
+ * The alerts in force, as the site's cache has them; `complete` is false when a source could not be read. `maxAgeMs`: the
+ * hazards and the warnings are read again from the API when the site's copy is older than that (`TtlCache.get`).
+ */
 export async function collectAlerts(
 	countries: string[],
 	now = new Date(),
-	opts?: { allowStaleSnapshot?: boolean }
+	opts?: { allowStaleSnapshot?: boolean; maxAgeMs?: number }
 ): Promise<{ alerts: Alert[]; complete: boolean }> {
 	const alerts: Alert[] = [];
 	let complete = true;
 	const allowStaleSnapshot = opts?.allowStaleSnapshot ?? isMockSnapshotSource();
+	const fresh = { maxAgeMs: opts?.maxAgeMs };
 	const world = await loadBorders();
 	try {
-		for (const h of (await getHazards()).value.items) {
+		for (const h of (await getHazards(fresh)).value.items) {
 			const level = notifiable(h.level);
 			if (!level) continue;
 			alerts.push({
@@ -220,7 +224,7 @@ export async function collectAlerts(
 	const perCountry = await mapLimit(countries, COUNTRY_CONCURRENCY, async (cc) => {
 		const found: Alert[] = [];
 		try {
-			const result = await getWarnings(cc);
+			const result = await getWarnings(cc, fresh);
 			if (!result) return { found, ok: true };
 			found.push(...warningAlerts(result.value.data, now, allowStaleSnapshot));
 			return { found, ok: true };
@@ -323,6 +327,8 @@ export interface MatchOptions extends DispatchOptions {
 	readAlerts?: (countries: string[]) => Promise<{ alerts: Alert[]; complete: boolean }>;
 	dispatch?: boolean;
 	allowStaleSnapshot?: boolean;
+	/** The hazards and the warnings are read again from the API when the site's copy is older than that (`collectAlerts`). */
+	maxAgeMs?: number;
 }
 
 /** Exponential backoff with `Retry-After` floor and bounded jitter. */
@@ -668,7 +674,9 @@ export async function matchAndNotify(
 	const fetchedCountries = [...countries];
 	const fetchedSet = new Set(fetchedCountries);
 	const { alerts, complete: alertsComplete } = await (
-		opts?.readAlerts ?? ((ccs) => collectAlerts(ccs, now, { allowStaleSnapshot: opts?.allowStaleSnapshot }))
+		opts?.readAlerts ??
+		((ccs) =>
+			collectAlerts(ccs, now, { allowStaleSnapshot: opts?.allowStaleSnapshot, maxAgeMs: opts?.maxAgeMs }))
 	)(fetchedCountries);
 	const complete = alertsComplete && servedOk;
 
