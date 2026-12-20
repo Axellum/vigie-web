@@ -387,8 +387,8 @@ object PlaceParser {
 
 /**
  * The names and the addresses of the reads of the « Lieu » tab, one place each so that the copies on the phone and the screen
- * agree. The point of the place is sent at four decimals as the Accueil sends it (the place « Ici » is already rounded to about
- * 1 km by the app). None of them is `/v1/point`: they do not count against its limit of the server.
+ * agree. The point of the place is sent as the Accueil sends it: the node of the 0.01° grid that holds it, about 1 km, and the
+ * copies bear the name of that node. None of them is `/v1/point`: they do not count against its limit of the server.
  */
 object PlaceAsks {
   private fun key(lat: Double, lon: Double): String {
@@ -415,9 +415,13 @@ object PlaceAsks {
 
   fun sargassum(baseUrl: String, lat: Double, lon: Double) = "sargassum_${key(lat, lon)}" to "$baseUrl/v1/sargassum/gases?${q(lat, lon)}"
 
-  /** The snow on the ground of a ski area, from its foot to its top. */
+  /**
+   * The snow on the ground of a ski area, from its foot to its top, at the point the public list gives for the area: the API gives
+   * the snow of the massif that holds it, and the node a kilometre away can lie in the massif next to it.
+   */
   fun snow(baseUrl: String, a: SkiArea, footM: Int, topM: Int) =
-    "snow_${key(a.lat, a.lon)}_${footM}_$topM" to "$baseUrl/v1/snow/depth?${q(a.lat, a.lon)}&base_m=$footM&top_m=$topM"
+    String.format(Locale.ROOT, "snow_%.4f_%.4f_%d_%d", a.lat, a.lon, footM, topM) to
+      String.format(Locale.ROOT, "%s/v1/snow/depth?lat=%.4f&lon=%.4f&base_m=%d&top_m=%d", baseUrl, a.lat, a.lon, footM, topM)
 
   /** Martinique (south, west, north, east): the only island whose sargassum gases Vigie reads (Madininair). */
   fun inMartinique(lat: Double, lon: Double): Boolean = lat in 14.35..14.9 && lon in -61.25..-60.75

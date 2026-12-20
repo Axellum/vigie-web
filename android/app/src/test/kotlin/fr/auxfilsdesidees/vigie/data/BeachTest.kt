@@ -136,8 +136,8 @@ class BeachTest {
     assertEquals("Plage des Corsaires", b.spot.name)
     assertTrue("https://api.test/v1/surf/spots/biarritz-plage-des-corsaires?days=2" in asked)
     assertTrue("https://api.test/v1/activities/biarritz-plage-des-corsaires" in asked)
-    assertTrue("https://api.test/v1/point?lat=43.51&lon=-1.54&compact=false&marine=true" in asked)
-    assertTrue("https://api.test/v1/sea/places?type=bathing&near_lat=43.51&near_lon=-1.54&radius_km=2&limit=20" in asked)
+    assertTrue("https://api.test/v1/point?lat=43.5074&lon=-1.5375&compact=false&marine=true" in asked)
+    assertTrue("https://api.test/v1/sea/places?type=bathing&near_lat=43.5074&near_lon=-1.5375&radius_km=2&limit=20" in asked)
     assertEquals(listOf("biarritz-plage-des-corsaires"), shelf.names())
 
     asked.clear()
