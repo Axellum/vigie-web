@@ -10,10 +10,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
- * Reads the public Vigie API. One refresh of a place = up to four requests, run together: the place, its official
- * warnings, the activity verdicts of its followed spots, and the hours of its favourite spot (the first one). The
- * warnings and the favourite's hours are a bonus: when they fail, the rest still shows. A place without spots asks the
- * point and the warnings only.
+ * Reads the public Vigie API. One full refresh of a place ([loadProgressive]) = 2 requests without spots (`/v1/point`,
+ * `/v1/vigilances`) or 4 with spots (`+ /v1/activities/overview`, `/v1/activities/{spot}`). The 5-minute foreground rain
+ * refresh ([refreshPoint]) sends 1 request (`/v1/point` only, 12 req/h per visible place, 0 in background). The warnings
+ * and the favourite's hours are a bonus: when they fail, the rest still shows.
  *
  * The place search is the site's (`/data/places.json`, GeoNames): the API has no geocoding of its own. [siteUrl] stays the
  * public site when a debug build reads a local API (an API alone does not serve the search).
@@ -132,6 +132,38 @@ class VigieRepository private constructor(
       if (snapshot.point.serverUtc > 0) copies?.let { c -> onDisk { c.save(place, raw) } }
       snapshot
     }
+  }
+
+  /**
+   * Re-reads only `/v1/point` (1 request, bypassing HTTP cache) for the 5-minute foreground rain refresh, preserving
+   * `vigilances`, `spots` and `favourite` from [previous] (and keeping them in [copies] so offline state and widgets stay
+   * consistent). Costs 12 req/h per visible place instead of 24 (no spots) or 48 (with spots).
+   */
+  suspend fun refreshPoint(place: Place, spotIds: List<String>, previous: Snapshot): Snapshot {
+    val pointText = fetchWithFresh(pointUrl(baseUrl, place), true)
+    val fetchedAtUtc = clock() / 1000
+    val point = VigieParser.point(pointText)
+    if (point.serverUtc > 0) {
+      copies?.let { c ->
+        onDisk {
+          val prior = c.read(place)
+          c.save(
+            place,
+            RawRead(
+              point = pointText,
+              overview = prior?.overview,
+              favourite = prior?.favourite,
+              vigilances = prior?.vigilances,
+              fetchedAtUtc = fetchedAtUtc,
+            ),
+          )
+        }
+      }
+    }
+    return previous.copy(
+      point = point,
+      fetchedAtUtc = fetchedAtUtc,
+    )
   }
 
   /** The last good read of [place] kept on the phone, with the spots followed now; null without one. */

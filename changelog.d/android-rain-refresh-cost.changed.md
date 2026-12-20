@@ -1,0 +1,1 @@
+- Android rain refresh: re-read only `/v1/point` (1 request every 5 min = 12 req/h per visible place) during foreground rain refreshes while preserving vigilances, spots and favourite spot hours from the displayed snapshot, instead of forcing all 2–4 endpoints (24–48 req/h).

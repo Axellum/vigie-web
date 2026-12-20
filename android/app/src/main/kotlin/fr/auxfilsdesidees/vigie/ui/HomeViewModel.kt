@@ -200,10 +200,12 @@ class HomeViewModel(
   }
 
   /**
-   * Reload the current place for fresh 5-minute rain while the app is open in the foreground. The screen calls it every
-   * [intervalMs]; it reads unless a read of the place was asked less than that ago (the screen just came back, or was pulled
-   * down). Counted from when the read was asked, with [RAIN_REFRESH_SLACK_MS] of slack: a read ends a moment after the call
-   * that asked it, so counted from its end every other call found it a moment too young and the rain was read every 10 minutes.
+   * Reload the current place's `/v1/point` for fresh 5-minute rain while the app is open in the foreground:
+   * 1 request (`/v1/point` only) every [intervalMs] = 12 req/h per visible place (0 in background), instead of
+   * 2 requests without spots (24 req/h) or 4 with spots (48 req/h). Full refreshes ([refresh], [refreshIfStale])
+   * still fetch all 2–4 endpoints. Counted from when the read was asked, with [RAIN_REFRESH_SLACK_MS] of slack:
+   * a read ends a moment after the call that asked it, so counted from its end every other call found it a moment
+   * too young and the rain was read every 10 minutes.
    */
   fun refreshForRain(intervalMs: Long = RAIN_REFRESH_MS) {
     val place = _app.value.choices.currentPlace ?: return
@@ -211,7 +213,9 @@ class HomeViewModel(
     if (jobs[key]?.isActive == true) return
     val askedAt = startedAtMs[key]
     if (askedAt == null || clock() - askedAt >= intervalMs - RAIN_REFRESH_SLACK_MS) {
-      load(place, forceRefresh = true)
+      val ready = _app.value.states[key] as? HomeState.Ready
+      val pointOnly = ready != null && ready.error == null
+      load(place, forceRefresh = true, pointOnly = pointOnly)
     }
   }
 
@@ -238,7 +242,7 @@ class HomeViewModel(
     load(place, forceRefresh = force)
   }
 
-  private fun load(place: FollowedPlace, forceRefresh: Boolean = false) {
+  private fun load(place: FollowedPlace, forceRefresh: Boolean = false, pointOnly: Boolean = false) {
     val key = place.key
     val previous = (_app.value.states[key] as? HomeState.Ready)?.snapshot
     jobs[key]?.cancel()
@@ -260,19 +264,24 @@ class HomeViewModel(
               }
           val next =
             try {
-              val finalSnap =
-                repository.loadProgressive(place.place, place.spots, forceRefresh) { core ->
-                  val merged = mergeEnrichment(core, kept, place.spots, markFallbackStale = false)
-                  val coreState = HomeState.Ready(merged, refreshing = false, error = null).namedNow(key)
-                  setState(key, coreState)
-                  readAtMs[key] = clock()
-                  if (forceRefresh) lastForcedAtMs[key] = clock()
-                  if (key == FollowedPlace.HERE_KEY) keepOffset((coreState as HomeState.Ready).snapshot)
-                  tell()
-                  told = true
-                }
-              val mergedFinal = mergeEnrichment(finalSnap, kept, place.spots, markFallbackStale = true)
-              HomeState.Ready(mergedFinal, refreshing = false, error = null)
+              if (pointOnly && kept != null) {
+                val refreshed = repository.refreshPoint(place.place, place.spots, kept)
+                HomeState.Ready(refreshed, refreshing = false, error = null)
+              } else {
+                val finalSnap =
+                  repository.loadProgressive(place.place, place.spots, forceRefresh) { core ->
+                    val merged = mergeEnrichment(core, kept, place.spots, markFallbackStale = false)
+                    val coreState = HomeState.Ready(merged, refreshing = false, error = null).namedNow(key)
+                    setState(key, coreState)
+                    readAtMs[key] = clock()
+                    if (forceRefresh) lastForcedAtMs[key] = clock()
+                    if (key == FollowedPlace.HERE_KEY) keepOffset((coreState as HomeState.Ready).snapshot)
+                    tell()
+                    told = true
+                  }
+                val mergedFinal = mergeEnrichment(finalSnap, kept, place.spots, markFallbackStale = true)
+                HomeState.Ready(mergedFinal, refreshing = false, error = null)
+              }
             } catch (err: CancellationException) {
               throw err
             } catch (err: Exception) {
