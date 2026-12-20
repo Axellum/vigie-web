@@ -655,6 +655,8 @@ export default {
 		"Chaque barre est la chance d'au moins 1 mm de pluie pendant 3 heures, nommée par son heure de fin ; les pastilles apparaissent à partir de 10 %. « Orage » compte aussi les fortes averses. C'est une chance pour la zone d'environ 5 km autour du lieu, pas pour un point précis : sur un point précis, la pluie annoncée arrive moins souvent que le pourcentage.",
 	'w.ens.credit':
 		"Prévision d'ensemble PE-AROME, Météo-France (Licence Ouverte 2.0), run de {run} UTC. Prévision d'un modèle : les vigilances officielles sont affichées à part.",
+	'w.ens.creditNoRun':
+		"Prévision d'ensemble PE-AROME, Météo-France (Licence Ouverte 2.0). Prévision d'un modèle : les vigilances officielles sont affichées à part.",
 	'w.days': 'Prochains jours',
 	'w.day': 'Jour',
 	'w.sky': 'Ciel',

@@ -189,7 +189,8 @@
 		const colLeft = col.left + (col.width / at.n) * at.index;
 		const width = 250;
 		tip = {
-			head: `${hourLabel(lang, from, off)} – ${hourLabel(lang, to, off)} · ${skyLabel(lang, codes.length ? Math.max(...codes) : null)}`,
+			// The sky of the hours, left out when none of them has one.
+			head: `${hourLabel(lang, from, off)} – ${hourLabel(lang, to, off)}${codes.length ? ` · ${skyLabel(lang, Math.max(...codes))}` : ''}`,
 			lines,
 			left: Math.max(4, Math.min(colLeft - box.left + col.width / at.n + 6, box.width - width - 4)),
 			top: col.bottom - box.top + body.scrollTop + 6

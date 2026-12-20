@@ -642,6 +642,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 		'Each bar is the chance of 1 mm of rain or more during 3 hours, named by the hour it ends; the chips appear from 10%. "Storm" also counts heavy showers. This is a chance for the area of about 5 km around the place, not for one exact spot: at one exact spot, the forecast rain comes less often than the percentage says.',
 	'w.ens.credit':
 		'Ensemble forecast PE-AROME, Météo-France (Licence Ouverte 2.0), run of {run} UTC. A model forecast: the official warnings are shown separately.',
+	'w.ens.creditNoRun':
+		'Ensemble forecast PE-AROME, Météo-France (Licence Ouverte 2.0). A model forecast: the official warnings are shown separately.',
 	'w.days': 'Next days',
 	'w.day': 'Day',
 	'w.sky': 'Sky',

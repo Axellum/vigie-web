@@ -1,7 +1,9 @@
 <script lang="ts">
 	// The weather of one grid point (`/v1/point`): now, the next hour, the next days, air, river, fires seen by
 	// satellite, sea, space.
-	// Every value comes from the API as it is; an unknown one shows "–", a block the API did not give is left out.
+	// Every value comes from the API as it is. An unknown one is left out, never written as a dash (the owner, 2026-12-20: the
+	// rule « aucun tiret pour une valeur inconnue », as on the card): a fact without its value goes with it, an empty cell of
+	// the table of days stays empty. A block the API did not give is left out.
 	import AirGauge from '#lib/components/AirGauge.svelte';
 	import DroughtPanel from '#lib/components/DroughtPanel.svelte';
 	import FireRadar from '#lib/components/FireRadar.svelte';
@@ -71,8 +73,9 @@
 		new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(
 			new Date(`${date}T12:00:00Z`)
 		);
-	const unit = (value: number | null, u: string, digits = 1) =>
-		value == null ? '–' : `${number(lang, value, digits)} ${u}`;
+	// Called on a known value only: an unknown one is left out by the markup.
+	const unit = (value: number, u: string, digits = 1) => `${number(lang, value, digits)} ${u}`;
+	const known = (v: number | string | null | undefined): v is number | string => v != null;
 	const current = $derived(weather.current);
 	const steps = $derived(weather.rain?.mmPerStep ?? null);
 	// Martinique and Guadeloupe: the next half hour only (Météo-France's radar extended by Vigie), never called an hour.
@@ -140,28 +143,36 @@
 	{#if current && show('now')}
 		<div class="now card">
 			<div class="headline">
-				<span class="temp data">{fmt.temp(current.tempC)}</span>
+				{#if known(current.tempC)}<span class="temp data">{fmt.temp(current.tempC)}</span>{/if}
 				<span class="sky">
 					<span class="muted small">{tr('w.now')}</span>
-					<strong>{skyLabel(lang, current.code)}</strong>
+					{#if known(current.code)}<strong>{skyLabel(lang, current.code)}</strong>{/if}
 					{#if current.feelsLikeC != null}
 						<span class="muted">{tr('w.feels', { t: fmt.temp(current.feelsLikeC) })}</span>
 					{/if}
 				</span>
 			</div>
 			<dl class="facts">
-				<dt>{tr('w.wind')}</dt>
-				<dd class="data">
-					{fmt.wind(current.windKmh)}
-					{compass(lang, current.windDeg)}{#if current.gustKmh != null},
-						{tr('w.gust', { v: fmt.wind(current.gustKmh) })}{/if}
-				</dd>
-				<dt>{tr('w.humidity')}</dt>
-				<dd class="data">{unit(current.humidityPct, '%', 0)}</dd>
-				<dt>{tr('w.pressure')}</dt>
-				<dd class="data">{unit(current.pressureHpa, 'hPa', 0)}</dd>
-				<dt>{tr('w.uv')}</dt>
-				<dd class="data">{number(lang, current.uv)}</dd>
+				{#if known(current.windKmh)}
+					<dt>{tr('w.wind')}</dt>
+					<dd class="data">
+						{fmt.wind(current.windKmh)}
+						{#if known(current.windDeg)}{compass(lang, current.windDeg)}{/if}{#if known(current.gustKmh)},
+							{tr('w.gust', { v: fmt.wind(current.gustKmh) })}{/if}
+					</dd>
+				{/if}
+				{#if known(current.humidityPct)}
+					<dt>{tr('w.humidity')}</dt>
+					<dd class="data">{unit(current.humidityPct, '%', 0)}</dd>
+				{/if}
+				{#if known(current.pressureHpa)}
+					<dt>{tr('w.pressure')}</dt>
+					<dd class="data">{unit(current.pressureHpa, 'hPa', 0)}</dd>
+				{/if}
+				{#if known(current.uv)}
+					<dt>{tr('w.uv')}</dt>
+					<dd class="data">{number(lang, current.uv)}</dd>
+				{/if}
 			</dl>
 		</div>
 	{/if}
@@ -232,15 +243,14 @@
 			<ol class="ens-bars" style:--n={ensemble.bars.length} aria-label={tr('w.ens.bars')}>
 				{#each ensemble.bars as bar, i (i)}
 					<li>
-						<span class="visually-hidden">
-							{tr('w.ens.bar', {
-								h: hourLabel(lang, bar.endMinutes),
-								p: bar.rain1Pct == null ? '–' : percent(lang, bar.rain1Pct)
-							})}
-						</span>
+						{#if known(bar.rain1Pct)}
+							<span class="visually-hidden">
+								{tr('w.ens.bar', { h: hourLabel(lang, bar.endMinutes), p: percent(lang, bar.rain1Pct) })}
+							</span>
+						{/if}
 						<span class="ens-plot" aria-hidden="true">
 							<span class="ens-bar" class:high={bar.high} style:--h="{bar.rain1Pct ?? 0}%">
-								<span class="ens-value data">{bar.rain1Pct ?? '–'}</span>
+								{#if known(bar.rain1Pct)}<span class="ens-value data">{bar.rain1Pct}</span>{/if}
 							</span>
 						</span>
 						<span class="ens-hour data muted" aria-hidden="true">{hourLabel(lang, bar.endMinutes)}</span>
@@ -262,12 +272,11 @@
 			{/if}
 			<p class="muted small">{tr('w.ens.legend')}</p>
 			<p class="muted small">
-				{tr('w.ens.credit', {
-					run:
-						ensemble.runUtc == null
-							? '–'
-							: String(new Date(ensemble.runUtc * 1000).getUTCHours()).padStart(2, '0') + ' h'
-				})}
+				{ensemble.runUtc == null
+					? tr('w.ens.creditNoRun')
+					: tr('w.ens.credit', {
+							run: String(new Date(ensemble.runUtc * 1000).getUTCHours()).padStart(2, '0') + ' h'
+						})}
 			</p>
 		</section>
 	{/if}
@@ -296,12 +305,24 @@
 						{#each weather.daily as d (d.date)}
 							<tr>
 								<th scope="row">{day(d.date)}</th>
-								<td>{skyLabel(lang, d.code)}</td>
-								<td class="num data">{d.tminC == null ? '–' : `${fmt.deg(d.tminC, 1)} °`}</td>
-								<td class="num data">{d.tmaxC == null ? '–' : `${fmt.deg(d.tmaxC, 1)} °`}</td>
-								<td class="num data">{unit(d.rainMm, 'mm')}</td>
-								<td class="num data">{unit(d.rainProbabilityPct, '%', 0)}</td>
-								<td class="num data">{fmt.wind(d.windMaxKmh)}</td>
+								<td
+									>{#if known(d.code)}{skyLabel(lang, d.code)}{/if}</td
+								>
+								<td class="num data"
+									>{#if known(d.tminC)}{`${fmt.deg(d.tminC, 1)} °`}{/if}</td
+								>
+								<td class="num data"
+									>{#if known(d.tmaxC)}{`${fmt.deg(d.tmaxC, 1)} °`}{/if}</td
+								>
+								<td class="num data"
+									>{#if known(d.rainMm)}{unit(d.rainMm, 'mm')}{/if}</td
+								>
+								<td class="num data"
+									>{#if known(d.rainProbabilityPct)}{unit(d.rainProbabilityPct, '%', 0)}{/if}</td
+								>
+								<td class="num data"
+									>{#if known(d.windMaxKmh)}{fmt.wind(d.windMaxKmh)}{/if}</td
+								>
 							</tr>
 						{/each}
 					</tbody>
@@ -327,12 +348,18 @@
 					{tr('w.river')}{#if weather.river.stale}<span class="muted small"> · {tr('w.stale')}</span>{/if}
 				</h3>
 				<dl class="facts">
-					<dt>{tr('w.riverToday')}</dt>
-					<dd class="data">{unit(weather.river.todayM3s, 'm³/s')}</dd>
-					<dt>{tr('w.riverMean')}</dt>
-					<dd class="data">{unit(weather.river.meanM3s, 'm³/s')}</dd>
-					<dt>{tr('w.riverMax')}</dt>
-					<dd class="data">{unit(weather.river.maxM3s, 'm³/s')}</dd>
+					{#if known(weather.river.todayM3s)}
+						<dt>{tr('w.riverToday')}</dt>
+						<dd class="data">{unit(weather.river.todayM3s, 'm³/s')}</dd>
+					{/if}
+					{#if known(weather.river.meanM3s)}
+						<dt>{tr('w.riverMean')}</dt>
+						<dd class="data">{unit(weather.river.meanM3s, 'm³/s')}</dd>
+					{/if}
+					{#if known(weather.river.maxM3s)}
+						<dt>{tr('w.riverMax')}</dt>
+						<dd class="data">{unit(weather.river.maxM3s, 'm³/s')}</dd>
+					{/if}
 				</dl>
 				<p class="muted small">{tr('w.riverNote')}</p>
 			</section>
@@ -355,23 +382,29 @@
 					{tr('w.marine')}{#if weather.marine.stale}<span class="muted small"> · {tr('w.stale')}</span>{/if}
 				</h3>
 				<dl class="facts">
-					<dt>{tr('w.wave')}</dt>
-					<dd class="data">
-						{fmt.length(weather.marine.waveM)}
-						{compass(lang, weather.marine.waveDeg)}
-						{unit(weather.marine.wavePeriodS, 's', 0)}
-					</dd>
-					<dt>{tr('w.swell')}</dt>
-					<dd class="data">
-						{fmt.length(weather.marine.swellM)}
-						{compass(lang, weather.marine.swellDeg)}
-						{unit(weather.marine.swellPeriodS, 's', 0)}
-					</dd>
-					<dt>{tr('w.current')}</dt>
-					<dd class="data">
-						{fmt.wind(weather.marine.currentKmh, 1)}
-						{compass(lang, weather.marine.currentDeg)}
-					</dd>
+					{#if known(weather.marine.waveM)}
+						<dt>{tr('w.wave')}</dt>
+						<dd class="data">
+							{fmt.length(weather.marine.waveM)}
+							{#if known(weather.marine.waveDeg)}{compass(lang, weather.marine.waveDeg)}{/if}
+							{#if known(weather.marine.wavePeriodS)}{unit(weather.marine.wavePeriodS, 's', 0)}{/if}
+						</dd>
+					{/if}
+					{#if known(weather.marine.swellM)}
+						<dt>{tr('w.swell')}</dt>
+						<dd class="data">
+							{fmt.length(weather.marine.swellM)}
+							{#if known(weather.marine.swellDeg)}{compass(lang, weather.marine.swellDeg)}{/if}
+							{#if known(weather.marine.swellPeriodS)}{unit(weather.marine.swellPeriodS, 's', 0)}{/if}
+						</dd>
+					{/if}
+					{#if known(weather.marine.currentKmh)}
+						<dt>{tr('w.current')}</dt>
+						<dd class="data">
+							{fmt.wind(weather.marine.currentKmh, 1)}
+							{#if known(weather.marine.currentDeg)}{compass(lang, weather.marine.currentDeg)}{/if}
+						</dd>
+					{/if}
 				</dl>
 			</section>
 		{/if}
@@ -380,10 +413,14 @@
 			<section class="part card">
 				<h3>{tr('w.space')}</h3>
 				<dl class="facts">
-					<dt>{tr('w.kp')}</dt>
-					<dd class="data">{number(lang, weather.space.kp)}</dd>
-					<dt>{tr('w.storm')}</dt>
-					<dd class="data">{weather.space.storm ?? '–'}</dd>
+					{#if known(weather.space.kp)}
+						<dt>{tr('w.kp')}</dt>
+						<dd class="data">{number(lang, weather.space.kp)}</dd>
+					{/if}
+					{#if known(weather.space.storm)}
+						<dt>{tr('w.storm')}</dt>
+						<dd class="data">{weather.space.storm}</dd>
+					{/if}
 				</dl>
 			</section>
 		{/if}

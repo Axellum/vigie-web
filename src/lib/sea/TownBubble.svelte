@@ -102,7 +102,9 @@
 						{#each days as d (d.date)}
 							<li>
 								<b>{dayName(d.date)}</b>
-								<span class="sky" title={skyLabel(lang, d.code)}>{skyLabel(lang, d.code)}</span>
+								<span class="sky" title={d.code != null ? skyLabel(lang, d.code) : undefined}
+									>{#if d.code != null}{skyLabel(lang, d.code)}{/if}</span
+								>
 								<span class="temps"><strong>{deg(d.tmaxC)}</strong> <span>{deg(d.tminC)}</span></span>
 								{#if d.rainMm != null && d.rainMm >= 0.1}
 									<span class="rain">{number(lang, d.rainMm, d.rainMm < 10 ? 1 : 0)} mm</span>

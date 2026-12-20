@@ -65,7 +65,10 @@ const WMO: Record<Lang, Record<number, string>> = {
 	}
 };
 
-/** The label of a WMO weather code; the code itself when it is not in the table, "–" when unknown. */
+/**
+ * The label of a WMO weather code; the code itself when it is not in the table, "–" when unknown. The site's pages leave an
+ * unknown sky out rather than write this dash; the television screens still show it.
+ */
 export function skyLabel(lang: Lang, code: number | null): string {
 	if (code == null) return '–';
 	return WMO[lang][code] ?? `WMO ${code}`;

@@ -252,7 +252,7 @@
 		<div class="figs">
 			<div>
 				<p class="fig">{temp(c.tempC)}</p>
-				<span>{skyLabel(lang, c.code)}</span>
+				{#if c.code != null}<span>{skyLabel(lang, c.code)}</span>{/if}
 			</div>
 			<div>
 				<p class="fig">{temp(c.feelsLikeC)}</p>

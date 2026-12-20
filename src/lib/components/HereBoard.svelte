@@ -120,7 +120,7 @@
 			<span class="icon" aria-hidden="true">{@html iconSvg(P, kind, 58)}</span>
 			<span class="t" style:color={tempColour(P, c.tempC)}>{f.deg(c.tempC)}°</span>
 			<div class="d">
-				<b>{skyLabel(lang, c.code)}</b>
+				{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
 				<span
 					>{tr('board.feels', { t: f.deg(c.feelsLikeC) })}{#if c.humidityPct != null}
 						{' · '}{tr('board.humidity', { v: c.humidityPct })}{/if}</span
