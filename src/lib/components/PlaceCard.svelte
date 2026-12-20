@@ -249,44 +249,56 @@
 	{#if s.w?.current}
 		{@const w = s.w}
 		{@const c = s.w.current}
+		<!-- A figure unknown is left out with its label, never written as a dash (the rule of the weather of a place,
+		     PointWeather.svelte). -->
+		{@const rainFig =
+			w.rain?.expected60 === false
+				? tr(rainHalfHour(w.rain) ? 'w.rainNone30' : 'w.rainNone')
+				: w.rain?.expected60 && w.rain.maxMmH != null
+					? unit(w.rain.maxMmH, 'mm/h')
+					: null}
 		<div class="figs">
-			<div>
-				<p class="fig">{temp(c.tempC)}</p>
-				{#if c.code != null}<span>{skyLabel(lang, c.code)}</span>{/if}
-			</div>
-			<div>
-				<p class="fig">{temp(c.feelsLikeC)}</p>
-				<span>{tr('fig.feels')}</span>
-			</div>
-			<div>
-				<p class="fig">{wind(c.windKmh)} {compass(lang, c.windDeg)}</p>
-				<span>{tr('fig.wind')}</span>
-			</div>
-			{#if w.rain && rainHalfHour(w.rain)}
+			{#if c.tempC != null || c.code != null}
 				<div>
-					<p class="fig">{w.rain.expected60 ? unit(w.rain.maxMmH, 'mm/h') : tr('w.rainNone30')}</p>
-					<span>{tr('fig.rainHalfHour')}</span>
+					{#if c.tempC != null}<p class="fig">{temp(c.tempC)}</p>{/if}
+					{#if c.code != null}<span>{skyLabel(lang, c.code)}</span>{/if}
 				</div>
-			{:else if w.rain?.expected60 != null}
+			{/if}
+			{#if c.feelsLikeC != null}
 				<div>
-					<p class="fig">{w.rain.expected60 === false ? tr('w.rainNone') : unit(w.rain.maxMmH, 'mm/h')}</p>
-					<span>{tr('fig.rainHour')}</span>
+					<p class="fig">{temp(c.feelsLikeC)}</p>
+					<span>{tr('fig.feels')}</span>
+				</div>
+			{/if}
+			{#if c.windKmh != null}
+				<div>
+					<p class="fig">
+						{wind(c.windKmh)}{#if c.windDeg != null}{' '}{compass(lang, c.windDeg)}{/if}
+					</p>
+					<span>{tr('fig.wind')}</span>
+				</div>
+			{/if}
+			{#if w.rain && rainFig != null}
+				<div>
+					<p class="fig">{rainFig}</p>
+					<span>{tr(rainHalfHour(w.rain) ? 'fig.rainHalfHour' : 'fig.rainHour')}</span>
 				</div>
 			{/if}
 		</div>
 		{#if w.daily.length > 1}
 			<ul class="days">
 				{#each w.daily.slice(1, 4) as d (d.date)}
-					<li>
-						<span class="muted">{day(d.date)}</span>
-						<span class="data">{deg(d.tminC)}° / {deg(d.tmaxC)}°</span>
-					</li>
+					{@const temps = [d.tminC, d.tmaxC].filter((t) => t != null).map((t) => `${deg(t)}°`)}
+					{#if temps.length}
+						<li>
+							<span class="muted">{day(d.date)}</span>
+							<span class="data">{temps.join(' / ')}</span>
+						</li>
+					{/if}
 				{/each}
 			</ul>
 		{/if}
-	{:else if s.w}
-		<p class="muted">–</p>
-	{:else}
+	{:else if !s.w}
 		{@render weatherState()}
 	{/if}
 {/snippet}

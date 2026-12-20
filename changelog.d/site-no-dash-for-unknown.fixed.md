@@ -1,0 +1,1 @@
+- An unknown value is left out rather than written as a dash on the weather of a place (`/near`: its figures, now, the ensemble, the days, the river, the sea, space), an unknown sky everywhere on the site's pages, and the tip of a town no longer writes the line of today alone when nothing of today is known.
