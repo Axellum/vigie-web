@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -505,6 +506,32 @@ private fun DrawScope.moonFace(cx: Float, cy: Float, r: Float, p: MoonArc, glow:
   drawCircle(SkyColours.moonLit.copy(alpha = 0.5f), r, Offset(cx, cy), style = Stroke(0.8f))
 }
 
+/**
+ * The colours of a veil of rain ([stops] from [x0] to [x1]) faded from its top [top] to its foot [base], to 0.9 then 0.35 of
+ * their alpha: the colours times the alpha of the fade in one shader ([android.graphics.ComposeShader], `DST_IN`). The veil
+ * was drawn in a layer of its own and faded there by a rectangle in `DstIn`: a pass of the GPU of its own at each frame, and
+ * « Nuages » under its veils rendered twice as many slow frames as with its bars (the emulator, 2026-12-20). The fade is a
+ * column of two texels the GPU stretches from the top to the foot, not a second gradient: before Android 9, the GPU draws a
+ * ComposeShader of a bitmap and a gradient, not one of two gradients.
+ */
+private fun veilBrush(stops: List<Pair<Float, Color>>, x0: Float, x1: Float, top: Float, base: Float): ShaderBrush {
+  val colours = LinearGradientShader(Offset(x0, 0f), Offset(x1, 0f), stops.map { it.second }, stops.map { it.first })
+  val fade = android.graphics.BitmapShader(veilFade, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+  // The centres of the two texels (0.5 and 1.5) on the top and on the foot: the GPU's filtering draws the gradient between.
+  val h = max(0.01f, base - top)
+  fade.setLocalMatrix(android.graphics.Matrix().apply { setScale(1f, h); postTranslate(0f, top - h / 2) })
+  val shader = android.graphics.ComposeShader(colours, fade, android.graphics.PorterDuff.Mode.DST_IN)
+  return object : ShaderBrush() {
+    override fun createShader(size: Size): Shader = shader
+  }
+}
+
+/** The fade of [veilBrush]: white at 0.9, then at 0.35, a texel each. */
+private val veilFade: android.graphics.Bitmap by lazy {
+  val ends = intArrayOf(Color.White.copy(alpha = 0.9f).toArgb(), Color.White.copy(alpha = 0.35f).toArgb())
+  android.graphics.Bitmap.createBitmap(ends, 1, 2, android.graphics.Bitmap.Config.ARGB_8888)
+}
+
 /** The rain at the foot of the sky in a veil smoothed through the middle of its steps, in the colour of each, more opaque at its top. */
 internal fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float) {
   val run = ArrayList<RainSpan>()
@@ -527,11 +554,7 @@ internal fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, b
       lineTo(x0, base)
       close()
     }
-    val bounds = Rect(x0 - 2, topY - 2, x1 + 2, base + 2)
-    drawContext.canvas.saveLayer(bounds, Paint())
-    drawPath(area, brush)
-    drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.9f), Color.White.copy(alpha = 0.35f)), startY = topY, endY = base), bounds.topLeft, bounds.size, blendMode = BlendMode.DstIn)
-    drawContext.canvas.restore()
+    drawPath(area, veilBrush(stops, x0, x1, topY, base))
     drawPath(smoothPath(line), brush, style = Stroke(1.6f, join = StrokeJoin.Round))
     run.clear()
   }
