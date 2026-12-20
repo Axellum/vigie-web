@@ -1,0 +1,8 @@
+- Every request the page of a place makes to the site's data is decided on the node of its cell alone (ADR 0092 of vigie-api):
+  the recognised disasters, the climate, the drought and the avalanches are asked where the cell touches a country their
+  services cover, the sargassum of Martinique where the cell touches its box, and the warnings of the countries whose boxes
+  come near the cell. They were asked on the country of the place itself, or on the place in the box, which told the API on
+  which side of a border the place was, inside its cell (near Annemasse, Menton, Hendaye or Halluin). What is shown is still
+  chosen on the place, in the browser, from the answers; two places of one cell now make exactly the same requests on every
+  page. Near the edge of two massifs, the one line of the avalanches waits for the answer of the cell rather than show the
+  node's massif, which may not be the place's.

@@ -186,13 +186,16 @@ describe('countriesNear and hazardsNear', () => {
 			{ lat: 50.8, lon: 3.1 },
 			{ lat: 46.2, lon: 6.15 },
 			{ lat: 43.8, lon: 7.5 },
-			{ lat: 14.35, lon: -61.3 }
+			{ lat: 14.35, lon: -61.3 },
+			// 2.02° east is 0.5° from the box of Belgium: the node 2.0 is outside, a place of its cell at 2.022 within.
+			{ lat: 50.0, lon: 2.0 }
 		]) {
 			const of = countriesNear(node, served);
 			for (const dy of [-0.0249, 0, 0.0249])
 				for (const dx of [-0.0249, 0, 0.0249])
 					expect(countriesNear({ lat: node.lat + dy, lon: node.lon + dx }, served)).toEqual(of);
 		}
+		expect(countriesNear({ lat: 50.0, lon: 2.022 }, served)).toContain('BE');
 	});
 
 	it('keeps the hazards within the radius, nearest first', () => {
@@ -320,5 +323,9 @@ describe('the countries of a cell', () => {
 		// Halluin's cell, its node in Belgium for the borders, Halluin in France: both.
 		expect(cellCountries(borders, { lat: 50.8, lon: 3.1 })).toEqual(expect.arrayContaining(['BE', 'FR']));
 		expect(cellCountries(borders, { lat: -40, lon: -120 })).toEqual([]);
+		// At sea off Brittany the node (47.9, -5.0) is more than 25 km from France, a place of its cell (47.9, -4.975) within it.
+		expect(countryAt(borders, { lat: 47.9, lon: -5 })).toBeNull();
+		expect(countryAt(borders, { lat: 47.9, lon: -4.975 })).toBe('FR');
+		expect(cellCountries(borders, { lat: 47.9, lon: -5 })).toEqual(['FR']);
 	});
 });
