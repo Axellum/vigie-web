@@ -184,6 +184,20 @@ class SeaSurfTest {
   }
 
   @Test
+  fun `late in the evening the name of the day under way gives way to the next one under the 72 hours`() {
+    val hours = (0 until 72).map { SeaSurf.FriezeHour(it * 3600L, 1.0, "t2", true, 0.5) }
+    // 21 h: midnight three hours on, « Dim » would touch « Lun » (seen on the emulator); at 14 h, ten hours on, both fit.
+    val late = SeaSurf.Frieze(hours, null, null, listOf(0 to "Dim", 3 to "Lun", 27 to "Mar", 51 to "Mer"))
+    val early = SeaSurf.Frieze(hours, null, null, listOf(0 to "Dim", 10 to "Lun", 34 to "Mar", 58 to "Mer"))
+    for (w in listOf(296f, 328f, 360f, 412f)) {
+      assertEquals("$w", listOf("Lun", "Mar", "Mer"), SeaSurf.friezeDays(late, w).map { it.second })
+      assertEquals("$w", listOf("Dim", "Lun", "Mar", "Mer"), SeaSurf.friezeDays(early, w).map { it.second })
+    }
+    // On a wide page the first day has room again three hours before midnight.
+    assertEquals(listOf("Dim", "Lun", "Mar", "Mer"), SeaSurf.friezeDays(late, 900f).map { it.second })
+  }
+
+  @Test
   fun `in English`() {
     LangRes.english()
     try {

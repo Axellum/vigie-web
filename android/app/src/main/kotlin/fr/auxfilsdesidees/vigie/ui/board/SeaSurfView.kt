@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.Role
@@ -459,10 +460,14 @@ internal fun CutView(o: SeaSurf.Cut, w: Float, h: Float, pal: BoardPalette) {
   }
 }
 
-/** Writes a laid-out text in [ink] over a halo of [halo] (the card's `paint-order="stroke"`), so that it reads over the drawing. */
+/**
+ * Writes a laid-out text in [ink] over a halo of [halo] (the card's `paint-order="stroke"`), so that it reads over the drawing.
+ * The fill is asked for by name: a layout drawn once as a stroke keeps the stroke in its paint otherwise, and the text came out
+ * as a smear of thick strokes (seen on the emulator).
+ */
 private fun DrawScope.haloText(layout: androidx.compose.ui.text.TextLayoutResult, at: Offset, ink: Color, halo: Color) {
   drawText(layout, halo, at, drawStyle = Stroke(3 * density, join = StrokeJoin.Round))
-  drawText(layout, TempScale.readableOn(ink, listOf(halo)), at)
+  drawText(layout, TempScale.readableOn(ink, listOf(halo)), at, drawStyle = Fill)
 }
 
 /**
@@ -482,8 +487,8 @@ internal fun FriezeView(f: SeaSurf.Frieze, h: Float, pal: BoardPalette) {
     val tides = f.hours.mapNotNull { it.tideM }
     val tMin = min(tides.minOrNull() ?: -1.0, -1.0)
     val tMax = max(tides.maxOrNull() ?: 1.0, 1.0)
-    f.dayStarts.forEach { (i, name) ->
-      drawLine(pal.rule, Offset(i * bw, top - 6 * k), Offset(i * bw, bot + 3 * k), k)
+    f.dayStarts.forEach { (i, _) -> drawLine(pal.rule, Offset(i * bw, top - 6 * k), Offset(i * bw, bot + 3 * k), k) }
+    SeaSurf.friezeDays(f, size.width / k).forEach { (i, name) ->
       val layout = measurer.measure(name, TextStyle(fontSize = 11.dp.toSp(), fontWeight = FontWeight.Bold))
       drawText(layout, tileInk(pal, "t3"), Offset(i * bw + 3 * k, size.height - 5 * k - layout.size.height * 0.8f))
     }

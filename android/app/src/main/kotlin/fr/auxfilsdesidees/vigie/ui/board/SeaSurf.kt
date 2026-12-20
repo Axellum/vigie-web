@@ -354,6 +354,17 @@ internal object SeaSurf {
 
   fun indicatorsTitle(): String = Lang.pick("Ce que dit le profil", "What the profile says")
 
+  /**
+   * The names of the days under the 72 hours on [w] dp, at [fs] dp: the first gives way when it would touch the next (late in
+   * the evening, « Dim » and « Lun » side by side), as on the ribbon. The lines of the days stay.
+   */
+  fun friezeDays(f: Frieze, w: Float, fs: Float = 11f): List<Pair<Int, String>> {
+    val s = f.dayStarts
+    if (f.hours.isEmpty() || s.size < 2 || s[0].first != 0) return s
+    val bw = w / f.hours.size
+    return if (3 + s[0].second.length * fs * 0.6f + 4 > s[1].first * bw + 3) s.drop(1) else s
+  }
+
   fun friezeTitle(): String = Lang.pick("Les prochaines heures", "The coming hours")
 
   fun friezeRight(): String = Lang.pick("houle, note de Vigie, marée", "swell, Vigie’s rating, tide")
