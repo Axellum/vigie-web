@@ -92,6 +92,19 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		expect(SCALES.chance.from).toEqual(from('chance'));
 		expect(SCALES.sun).toEqual({ unit: 'h', from: from('sun'), dark: sun, light: sun });
 		expect(SCALES.snow).toEqual({ unit: 'cm', from: from('snow'), dark: snow, light: snow });
+		// The chance of rain: its bounds and its colours, the first two classes of the radar.
+		const chance = card.match(/\n  chance: (\{[^\n]*\}),\n/);
+		expect(chance, 'chance').not.toBeNull();
+		expect(SCALES.chance).toEqual(new Function('RAIN_SCALE', `return ${chance![1]}`)(rain));
+		// The temperature: every mark of its frost and above it, in both themes.
+		expect(TEMP_SCALE).toEqual(literal('TEMP_SCALE'));
+		// The blue of a bar of rain: the card's at 1 and 3 mm/h. The site's bars are at 2 and 8 (the owner's choice of
+		// 2026-12-20, « C : 2 et 8 mm/h », `rainColour` of ./board), on purpose: a newer card moving its bounds is seen here.
+		const bars = card.match(
+			/\nconst rainColour = \(P, mmh\) => \(mmh >= (\d+(?:\.\d+)?) \? P\.pluieForte : mmh >= (\d+(?:\.\d+)?) \? P\.pluie : P\.pluieFaible\);/
+		);
+		expect(bars, 'rainColour').not.toBeNull();
+		expect([Number(bars![2]), Number(bars![1])]).toEqual([1, 3]);
 	});
 
 	it('are the card’s tables, bound for bound and colour for colour', () => {
