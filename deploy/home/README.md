@@ -37,6 +37,7 @@ Secrets never pass through this repository or a terminal echo.
 
 1. Gatus shows `Maison / Veilleur du Deck` and `Maison / Battement de HA` healthy after their first pushes.
 2. Stop one heartbeat on purpose (`systemctl --user stop surveiller-vigie.timer`, or turn the HA automation off): the
-   ntfy alert arrives after about 20 min (Deck) or 30 min (HA). Start it again: one resolved message after two pushes.
+   ntfy alert arrives 20 to 30 min (Deck) or 30 to 45 min (HA) after the last heartbeat: Gatus checks a heartbeat once per
+   interval, counted from its own start, and rings at the second missed check. Start it again: one resolved message after two pushes.
 3. The home watch itself: run it with `VIGIE_URL` pointing at an address that does not answer and a state file of its
    own; the third run sends the alert.

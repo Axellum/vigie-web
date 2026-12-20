@@ -188,7 +188,7 @@ external-endpoints:
     alerts:
       - type: ntfy
         failure-threshold: 2
-        description: 'Le Deck ne surveille plus Vigie depuis la maison (veilleur arrêté, Deck éteint ou tunnel coupé) depuis environ 20 min'
+        description: 'Le Deck ne surveille plus Vigie depuis la maison (veilleur arrêté, Deck éteint ou tunnel coupé) depuis 20 à 30 min'
   # Pushed every 5 min by an automation of Home Assistant (package vigie_battement_gatus.yaml).
   - name: Battement de HA
     group: Maison
@@ -198,4 +198,4 @@ external-endpoints:
     alerts:
       - type: ntfy
         failure-threshold: 2
-        description: "Home Assistant n'envoie plus son battement (automatisations arrêtées, HA coupé ou tunnel coupé) depuis environ 30 min"
+        description: "Home Assistant n'envoie plus son battement (automatisations arrêtées, HA coupé ou tunnel coupé) depuis 30 à 45 min"
