@@ -14,7 +14,9 @@ test('a spot opens on the sea of the hour, three days and the tide of the day, a
 	// The sea as a whole, its main swell and the tide and wind of the hour, as the API gave them.
 	await expect(scene).toContainText('4,4 m');
 	await expect(scene).toContainText('mer totale · houle 4,2 m · 10 s · ONO');
-	await expect(scene).toContainText('Marée descendante · +0,00 m (BM 18:06)');
+	// A height written 0 has no sign: the recorded tide of that hour is « -0.0 » m (surf-corsaires.json).
+	await expect(scene).toContainText('Marée descendante · 0,00 m (BM 18:06)');
+	await expect(scene).not.toContainText(/[+−-]0,00 m/);
 	await expect(scene).toContainText('Vent parallèle à la côte · 10 / 32 km/h');
 	await expect(scene).toContainText('4 / 8');
 
