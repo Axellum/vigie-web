@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Watch the public Vigie from the owner's home, outside the rented server, and tell its Gatus that the watch runs.
+
+Gatus, vmalert and ntfy-relay all live on the rented server: if the whole server falls, nothing there can ring.
+This script runs every 3 minutes on a home machine (systemd user timer). It:
+
+1. reads the public API health, the public site and the home page, as any visitor would, and the Gatus health page
+   through the private tunnel (Gatus is the one that rings for everything else);
+2. after FAILURE_THRESHOLD failed runs in a row, sends one ntfy message straight to ntfy.sh, which does not depend on
+   the rented server; a reminder every REMIND_HOURS while it lasts; one "resolved" message after SUCCESS_THRESHOLD
+   good runs in a row. Checks that change state in the same run share one message;
+3. counts nothing when the home Internet itself is down (ntfy.sh unreachable): it could not send anything, and Gatus
+   already rings for the home router through the tunnel;
+4. pushes a heartbeat to the Gatus external endpoint of this watch, so that Gatus rings if the watch stops.
+
+Standard library only. Settings come from the environment (an EnvironmentFile of the unit, mode 600):
+  NTFY_TOPIC (secret), ORACLE_GATUS_MAISON_TOKEN (secret), GATUS_URL (private address, not in this repository),
+  optional: NTFY_URL, VIGIE_URL, HOME_PAGE_URL, STATE_FILE, GATUS_HEARTBEAT_KEY.
+No secret value is ever written to the log.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import sys
+import time
+from typing import Callable
+import urllib.error
+import urllib.parse
+import urllib.request
+
+FAILURE_THRESHOLD = 3  # 3 runs, 3 min apart: about 9 min
+SUCCESS_THRESHOLD = 2
+REMIND_HOURS = 6
+TIMEOUT_S = 10
+HEARTBEAT_KEY = "maison_veilleur-du-deck"  # Gatus key of the external endpoint « Maison / Veilleur du Deck »
+
+Fetch = Callable[[str, float], "tuple[int, bytes]"]
+
+
+def fetch(url: str, timeout: float) -> tuple[int, bytes]:
+    req = urllib.request.Request(url, headers={"User-Agent": "vigie-home-watch"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, resp.read(65536)
+    except urllib.error.HTTPError as exc:
+        return exc.code, b""
+
+
+def check_api(status: int, body: bytes) -> bool:
+    if status != 200:
+        return False
+    try:
+        return json.loads(body).get("status") == "ok"
+    except (ValueError, AttributeError):
+        return False
+
+
+def check_ok(status: int, _body: bytes) -> bool:
+    return status == 200
+
+
+def checks_from_env(env: dict[str, str]) -> list[tuple[str, str, Callable[[int, bytes], bool]]]:
+    vigie = env.get("VIGIE_URL", "https://vigie.auxfilsdesidees.fr").rstrip("/")
+    home = env.get("HOME_PAGE_URL", "https://auxfilsdesidees.fr/")
+    checks = [
+        ("API Vigie", f"{vigie}/v1/health", check_api),
+        ("Site Vigie", f"{vigie}/", check_ok),
+        ("auxfilsdesidees.fr", home, check_ok),
+    ]
+    gatus = env.get("GATUS_URL", "").rstrip("/")
+    if gatus:
+        checks.append(("Gatus d'Oracle", f"{gatus}/health", check_ok))
+    return checks
+
+
+def load_state(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(path: Path, state: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=1, sort_keys=True), encoding="utf-8")
+    tmp.replace(path)
+
+
+def send_ntfy(env: dict[str, str], title: str, message: str, priority: int, tags: str) -> bool:
+    url = env.get("NTFY_URL", "https://ntfy.sh").rstrip("/") + "/" + env["NTFY_TOPIC"]
+    req = urllib.request.Request(
+        url,
+        data=message.encode("utf-8"),
+        method="POST",
+        headers={"Title": title, "Priority": str(priority), "Tags": tags},  # titles stay ASCII (HTTP header)
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
+            return 200 <= resp.status < 300
+    except (urllib.error.URLError, OSError):
+        return False
+
+
+def push_heartbeat(env: dict[str, str]) -> bool:
+    gatus = env.get("GATUS_URL", "").rstrip("/")
+    token = env.get("ORACLE_GATUS_MAISON_TOKEN", "")
+    if not gatus or not token:
+        return False
+    key = env.get("GATUS_HEARTBEAT_KEY", HEARTBEAT_KEY)
+    req = urllib.request.Request(
+        f"{gatus}/api/v1/endpoints/{urllib.parse.quote(key)}/external?success=true",
+        data=b"",
+        method="POST",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
+            return 200 <= resp.status < 300
+    except (urllib.error.URLError, OSError):
+        return False
+
+
+def run_once(
+    env: dict[str, str],
+    state: dict,
+    now: float,
+    get: Fetch = fetch,
+    notify: Callable[..., bool] | None = None,
+    heartbeat: Callable[[dict[str, str]], bool] | None = None,
+    log: Callable[[str], None] = print,
+) -> dict:
+    """One watch run. Returns the new state; sends at most one alert and one resolved message."""
+    notify = notify or (lambda title, message, priority, tags: send_ntfy(env, title, message, priority, tags))
+    heartbeat = heartbeat or push_heartbeat
+    ntfy_base = env.get("NTFY_URL", "https://ntfy.sh").rstrip("/")
+    try:
+        online = get(ntfy_base + "/v1/health", TIMEOUT_S)[0] == 200
+    except (urllib.error.URLError, OSError, ValueError):
+        online = False
+    if not online:
+        log("home Internet unreachable (ntfy.sh): nothing counted this run")
+        return state
+
+    checks = state.setdefault("checks", {})
+    new_down: list[str] = []
+    new_up: list[str] = []
+    remind: list[str] = []
+    for name, url, ok_fn in checks_from_env(env):
+        c = checks.setdefault(name, {"fails": 0, "oks": 0, "down": False, "last_alert": 0})
+        try:
+            status, body = get(url, TIMEOUT_S)
+            ok = ok_fn(status, body)
+            detail = f"HTTP {status}"
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            ok = False
+            detail = type(exc).__name__
+        if ok:
+            c["fails"], c["oks"] = 0, c["oks"] + 1
+            if c["down"] and c["oks"] >= SUCCESS_THRESHOLD:
+                c["down"] = False
+                new_up.append(name)
+        else:
+            c["oks"], c["fails"] = 0, c["fails"] + 1
+            log(f"{name}: failed ({detail}), {c['fails']} in a row")
+            if not c["down"] and c["fails"] >= FAILURE_THRESHOLD:
+                c["down"] = True
+                new_down.append(name)
+            elif c["down"] and now - c["last_alert"] >= REMIND_HOURS * 3600:
+                remind.append(name)
+
+    if new_down or remind:
+        names = new_down + remind
+        title = "Vigie injoignable vue de la maison" if not remind or new_down else "Toujours injoignable"
+        message = (
+            ", ".join(names)
+            + f" : en échec depuis {FAILURE_THRESHOLD} relevés de suite (environ {FAILURE_THRESHOLD * 3} min)."
+            + " Si tout tombe ensemble, le serveur Oracle lui-même est sans doute coupé."
+        )
+        if notify(title, message, 5, "rotating_light"):
+            for name in names:
+                checks[name]["last_alert"] = now
+            log(f"alert sent: {', '.join(names)}")
+        else:
+            log("alert NOT sent (ntfy refused or unreachable): will retry next run")
+            for name in new_down:  # try again next run
+                checks[name]["down"] = False
+    if new_up:
+        if notify("Vigie de nouveau joignable", ", ".join(new_up) + " : répond de nouveau vu de la maison.", 3, "white_check_mark"):
+            log(f"resolved sent: {', '.join(new_up)}")
+
+    if heartbeat(env):
+        state["last_heartbeat"] = now
+    else:
+        log("Gatus heartbeat not delivered")
+    return state
+
+
+def main() -> int:
+    env = dict(os.environ)
+    if not env.get("NTFY_TOPIC"):
+        print("NTFY_TOPIC missing: nothing can be sent", file=sys.stderr)
+        return 2
+    state_file = Path(env.get("STATE_FILE", str(Path.home() / ".local/state/surveiller-vigie/state.json")))
+    state = run_once(env, load_state(state_file), time.time())
+    save_state(state_file, state)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

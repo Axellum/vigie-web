@@ -174,3 +174,28 @@ external-endpoints:
       - type: ntfy
         failure-threshold: 1
         description: "La sauvegarde ou l'envoi GPG des comptes Vigie sur Google Drive a échoué"
+
+  # Home heartbeats (20/12/2026), with a token of their own (ORACLE_GATUS_MAISON_TOKEN, so a home machine cannot fake the
+  # backup heartbeats). The pull probes « Maison / Home Assistant » and « Moteur IA (Deck) » above stay: these two
+  # say something else. Files: deploy/home/ of this repository.
+  # Pushed every 3 min by surveiller-vigie on the Deck, which watches the public Vigie from home (outside Oracle).
+  # If it stops, nobody watches Oracle from outside any more.
+  - name: Veilleur du Deck
+    group: Maison
+    token: '${ORACLE_GATUS_MAISON_TOKEN}'
+    heartbeat:
+      interval: 10m
+    alerts:
+      - type: ntfy
+        failure-threshold: 2
+        description: 'Le Deck ne surveille plus Vigie depuis la maison (veilleur arrêté, Deck éteint ou tunnel coupé) depuis environ 20 min'
+  # Pushed every 5 min by an automation of Home Assistant (package vigie_battement_gatus.yaml).
+  - name: Battement de HA
+    group: Maison
+    token: '${ORACLE_GATUS_MAISON_TOKEN}'
+    heartbeat:
+      interval: 15m
+    alerts:
+      - type: ntfy
+        failure-threshold: 2
+        description: "Home Assistant n'envoie plus son battement (automatisations arrêtées, HA coupé ou tunnel coupé) depuis environ 30 min"
