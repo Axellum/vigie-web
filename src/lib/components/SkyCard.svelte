@@ -19,7 +19,8 @@
 	const estimate = $derived(place?.estimate ?? null);
 	const level = $derived(estimate?.level ?? null);
 	const activity = $derived(activityWords(lang, aurora.kpMax24h));
-	const pct = (v: number | null) => (v == null ? '–' : `${Math.round(v * 100)} %`);
+	// An unknown chance leaves its cell empty (a table keeps its cells).
+	const pct = (v: number | null) => (v == null ? '' : `${Math.round(v * 100)} %`);
 	const credits = $derived(
 		[...new Set((aurora.attribution ?? '').split(' | ').map((part) => part.trim()))].filter(Boolean)
 	);
@@ -81,7 +82,11 @@
 								<td class="data"
 									>{h.cloudCover == null ? sky(lang, 'unknown') : `${Math.round(h.cloudCover)} %`}</td
 								>
-								<td class="data">{h.moonAltitude > 0 ? `${Math.round(h.moonIlluminated * 100)} %` : '–'}</td>
+								<td class="data"
+									>{h.moonAltitude > 0
+										? `${Math.round(h.moonIlluminated * 100)} %`
+										: sky(lang, 'moonDown')}</td
+								>
 								<td class="data">{number(lang, h.kp)}</td>
 							</tr>
 						{/each}

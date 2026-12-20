@@ -189,7 +189,7 @@ export function sargassumColour(l: SargassumLevel | null): string {
 /** A value as Madininair shows it, in the page's language: "< 0,03", "0,73". */
 export function ppmShown(lang: Lang, site: SargassumSite | null): string {
 	const raw = site?.shown ?? (site?.ppm != null ? String(site.ppm) : null);
-	if (!raw) return '–';
+	if (!raw) return '';
 	const below = raw.startsWith('<');
 	const figure = (below ? raw.slice(1) : raw).trim();
 	return `${below ? '< ' : ''}${lang === 'fr' ? figure.replace('.', ',') : figure}`;
@@ -198,7 +198,7 @@ export function ppmShown(lang: Lang, site: SargassumSite | null): string {
 /** The day of the bulletin: "dim. 29 novembre" / "Sun 29 November". */
 export function bulletinDay(lang: Lang, iso: string | null): string {
 	const m = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
-	if (!m) return '–';
+	if (!m) return '';
 	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
 		weekday: 'short',
 		day: 'numeric',
@@ -230,7 +230,7 @@ const TEXT = {
 		more: 'et {n} autres communes',
 		title: 'Gaz des sargasses échouées',
 		subtitle:
-			'H2S (sulfure d’hydrogène), moyenne des 24 h avant midi, bulletin du {day}. Un point par capteur.',
+			'H2S (sulfure d’hydrogène), moyenne des 24 h avant midi, bulletin{ofDay}. Un point par capteur.',
 		none: 'Aucun capteur de Madininair à moins de {km} km.',
 		note: 'Une mesure de l’air près du rivage, pas une prévision des échouements ni un avis de santé. Distances au centre de la commune : Madininair ne donne pas la position des capteurs.',
 		centres: 'Centre des communes : INSEE (geo.api.gouv.fr).',
@@ -250,17 +250,19 @@ const TEXT = {
 		loading: 'Lecture du bulletin des sargasses…',
 		travelTitle: 'Sur place : les sargasses',
 		travelSome:
-			'Bulletin de Madininair du {day} : gaz {level} dans {n} communes sur {total} ({names}) ; très faible ou faible ailleurs.',
+			'Bulletin de Madininair{ofDay} : gaz {level} dans {n} communes sur {total} ({names}) ; très faible ou faible ailleurs.',
 		travelOne:
-			'Bulletin de Madininair du {day} : gaz {level} dans 1 commune sur {total} ({names}) ; très faible ou faible ailleurs.',
+			'Bulletin de Madininair{ofDay} : gaz {level} dans 1 commune sur {total} ({names}) ; très faible ou faible ailleurs.',
 		travelLow:
-			'Bulletin de Madininair du {day} : gaz très faible ou faible dans les {total} communes du bulletin.',
+			'Bulletin de Madininair{ofDay} : gaz très faible ou faible dans les {total} communes du bulletin.',
 		travelNote:
 			'H2S des sargasses échouées, moyenne des 24 h, {n} capteurs du rivage. Une mesure, pas une prévision des échouements ni un avis de santé. Par lieu :',
 		travelLink: 'Autour de moi',
 		scaleLow: 'très faible',
 		scaleHigh: 'très élevé',
-		pinLabel: '{name} : gaz {level}, {value} ppm de H2S au plus haut, {n} capteurs'
+		pinLabel: '{name} : gaz {level}, {value} ppm de H2S au plus haut, {n} capteurs',
+		pinLabelNoValue: '{name} : gaz {level}, {n} capteurs',
+		pinLabelBare: '{name} : {n} capteurs'
 	},
 	en: {
 		'level.1': 'very low',
@@ -276,7 +278,7 @@ const TEXT = {
 		more: 'and {n} other communes',
 		title: 'Gases of the stranded sargassum',
 		subtitle:
-			'H2S (hydrogen sulphide), mean of the 24 hours before noon, bulletin of {day}. One dot per sensor.',
+			'H2S (hydrogen sulphide), mean of the 24 hours before noon, bulletin{ofDay}. One dot per sensor.',
 		none: 'No Madininair sensor within {km} km.',
 		note: 'A measure of the air near the shore, not a forecast of strandings nor a health advice. Distances to the centre of the commune: Madininair gives no position for its sensors.',
 		centres: 'Centres of the communes: INSEE (geo.api.gouv.fr).',
@@ -295,17 +297,18 @@ const TEXT = {
 		loading: 'Reading the sargassum bulletin…',
 		travelTitle: 'On the spot: sargassum',
 		travelSome:
-			'Madininair’s bulletin of {day}: {level} gases in {n} communes out of {total} ({names}); very low or low elsewhere.',
+			'Madininair’s bulletin{ofDay}: {level} gases in {n} communes out of {total} ({names}); very low or low elsewhere.',
 		travelOne:
-			'Madininair’s bulletin of {day}: {level} gases in 1 commune out of {total} ({names}); very low or low elsewhere.',
-		travelLow:
-			'Madininair’s bulletin of {day}: very low or low gases in the {total} communes of the bulletin.',
+			'Madininair’s bulletin{ofDay}: {level} gases in 1 commune out of {total} ({names}); very low or low elsewhere.',
+		travelLow: 'Madininair’s bulletin{ofDay}: very low or low gases in the {total} communes of the bulletin.',
 		travelNote:
 			'H2S of the stranded sargassum, mean of the 24 hours, {n} sensors on the shore. A measure, not a forecast of strandings nor a health advice. By place:',
 		travelLink: 'Near me',
 		scaleLow: 'very low',
 		scaleHigh: 'very high',
-		pinLabel: '{name}: {level} gases, {value} ppm of H2S at most, {n} sensors'
+		pinLabel: '{name}: {level} gases, {value} ppm of H2S at most, {n} sensors',
+		pinLabelNoValue: '{name}: {level} gases, {n} sensors',
+		pinLabelBare: '{name}: {n} sensors'
 	}
 } as const;
 
@@ -322,7 +325,13 @@ export function sargassumText(
 }
 
 export function levelLabel(lang: Lang, l: SargassumLevel | null): string {
-	return l ? sargassumText(lang, `level.${l}`) : '–';
+	return l ? sargassumText(lang, `level.${l}`) : '';
+}
+
+/** « du dim. 29 novembre » / « of Sun 29 November » after the word « bulletin », or nothing when the day is unknown. */
+export function bulletinOfDay(lang: Lang, iso: string | null): string {
+	const day = bulletinDay(lang, iso);
+	return day ? (lang === 'fr' ? ` du ${day}` : ` of ${day}`) : '';
 }
 
 /** A list of names: "A", "A et B", "A, B et C"; past `max`, "A, B, C et 2 autres communes". */
@@ -394,7 +403,13 @@ export function islandParts(
 	const top = highestOf(strong);
 	const total = value.communes.length;
 	const day = bulletinDay(lang, value.date);
-	const base = { day, total, n: strong.length, names: strong.map((c) => c.name).join(', ') };
+	const base = {
+		day,
+		ofDay: bulletinOfDay(lang, value.date),
+		total,
+		n: strong.length,
+		names: strong.map((c) => c.name).join(', ')
+	};
 	if (!strong.length)
 		return [sargassumText(lang, kind === 'island' ? 'islandLow' : 'travelLow', base), '', ''];
 	const key =
@@ -438,7 +453,8 @@ export function sargassumPins(lang: Lang, value: SargassumResponse): SargassumPi
 				level: c.level,
 				value: shown,
 				dots: c.sites.map((s) => s.level),
-				label: sargassumText(lang, 'pinLabel', {
+				// An unknown level or figure is left out of the words read aloud, never « – ».
+				label: sargassumText(lang, !c.level ? 'pinLabelBare' : shown ? 'pinLabel' : 'pinLabelNoValue', {
 					name: c.name,
 					level: levelLabel(lang, c.level),
 					value: shown,

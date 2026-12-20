@@ -15,6 +15,7 @@
 		healthItemNote,
 		healthText,
 		legend,
+		disagreement,
 		travel,
 		travelDate,
 		whyNotRead
@@ -138,7 +139,7 @@
 					{#each disagreements as r (r.cc)}
 						<li>
 							<a href="/travel/{r.cc.toLowerCase()}">{r.name}</a>
-							<span class="muted small">{travel(lang, 'disagree', { gap: r.gap ?? '–' })}</span>
+							<span class="muted small">{disagreement(lang, r.gap)}</span>
 						</li>
 					{/each}
 				</ul>
@@ -160,10 +161,7 @@
 				{#each shown as r (r.cc)}
 					<div class="row" role="row">
 						<a role="cell" href="/travel/{r.cc.toLowerCase()}"
-							>{r.name}{#if r.disagree}<span
-									class="flag"
-									title={travel(lang, 'disagree', { gap: r.gap ?? '–' })}>≠</span
-								>{/if}</a
+							>{r.name}{#if r.disagree}<span class="flag" title={disagreement(lang, r.gap)}>≠</span>{/if}</a
 						>
 						{#each read as m (m.id)}
 							{@const level = r.marks[m.id] ?? null}

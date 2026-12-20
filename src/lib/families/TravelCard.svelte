@@ -3,7 +3,7 @@
 	// colour of its advice for the whole country, with its words, Vigie's comparison, and the way to the country's page.
 	import type { TravelFamily } from '#lib/families/travelFamily.svelte.js';
 	import { countryName, t, translator, type Lang } from '#lib/i18n.js';
-	import { legend, travel } from '#lib/travel.js';
+	import { disagreement, legend, travel } from '#lib/travel.js';
 
 	let { lang, trips, onclose }: { lang: Lang; trips: TravelFamily; onclose: () => void } = $props();
 	const tr = $derived(translator(lang));
@@ -43,7 +43,7 @@
 				{/each}
 			</ul>
 			<p class="small">
-				{row.disagree ? travel(lang, 'disagree', { gap: row.gap ?? '–' }) : travel(lang, 'agree')}
+				{row.disagree ? disagreement(lang, row.gap) : travel(lang, 'agree')}
 			</p>
 		{:else}
 			<p class="muted">{tr('travelFamily.none')}</p>

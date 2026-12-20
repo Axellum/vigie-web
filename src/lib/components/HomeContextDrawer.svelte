@@ -220,7 +220,7 @@
 									title={tr('levels.toggle', { level: tr(`level.${level}` as Key) })}
 									onclick={() => ontogglelevel(level)}
 								>
-									<span class="n data">{worldLoaded ? (levelCounts[level] ?? 0) : '–'}</span>
+									<span class="n data">{worldLoaded ? (levelCounts[level] ?? 0) : ''}</span>
 									<span class="t">{tr(`level.${level}` as Key)}</span>
 								</button>
 							{/each}

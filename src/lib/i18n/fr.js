@@ -162,6 +162,7 @@ export default {
 	'towns.col.iso0': 'Iso 0',
 	'towns.placeName': '{name} ({kind})',
 	'towns.kind.beach': 'plage',
+	'beach.unnamed': 'Plage sans nom',
 	'towns.kind.ski_area': 'domaine skiable',
 	'towns.goBeach': 'Plage',
 	'towns.goBeachAbout': 'Page Mer du spot {name}, à {km} km',
@@ -217,16 +218,25 @@ export default {
 	'tide.coefficientNote':
 		'Calculé par Vigie à partir de la marée du modèle à Brest, une valeur par pleine mer de Brest : ce n’est pas le coefficient officiel, qui est celui du SHOM.',
 	'tide.computed':
-		'Calculée par Vigie avec le modèle mondial {model}, en un point à {km} km. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
+		'Calculée par Vigie avec {theModel}{atKm}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
 	'tide.utc': 'Heures en UTC.',
 	'tide.limits':
 		'Pas pour la navigation. C’est la marée de la côte ouverte : au fond d’une baie, d’un port, d’un estuaire ou d’une lagune, la marée réelle peut arriver une heure plus tard ou davantage, et la météo (surcote) n’y est pas comprise.',
 	'tide.officialKartverket':
-		'Prédiction officielle de Kartverket (service hydrographique de Norvège) pour ce point, à partir de son marégraphe de {station}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
+		'Prédiction officielle de Kartverket (service hydrographique de Norvège) pour ce point{fromGauge}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
 	'tide.officialCoops':
-		'Prédiction officielle de la NOAA (CO-OPS, États-Unis) à sa station {station}, à {km} km. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
+		'Prédiction officielle de la NOAA (CO-OPS, États-Unis){atStation}{kmAway}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
 	'tide.officialOther':
-		'Prédiction officielle d’un service national ({model}), station {station}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
+		'Prédiction officielle d’un service national{byModel}{station}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
+	// The parts of the sentences above, each left out with its words when its value is unknown.
+	'tide.part.theModel': 'le modèle mondial {model}',
+	'tide.part.aModel': 'un modèle mondial',
+	'tide.part.atKm': ', en un point à {km} km',
+	'tide.part.fromGauge': ', à partir de son marégraphe de {station}',
+	'tide.part.atStation': ' à sa station {station}',
+	'tide.part.kmAway': ', à {km} km',
+	'tide.part.byModel': ' ({model})',
+	'tide.part.station': ', station {station}',
 	'tide.limitsOfficial':
 		'Pas pour la navigation. C’est la marée astronomique que prédit le service, relayée telle quelle par Vigie : la météo (surcote) n’y est pas comprise, et un port ou une baie voisine peut avoir sa marée plus tôt ou plus tard.',
 	'tide.ofKartverket': 'de Kartverket',
@@ -1253,6 +1263,7 @@ export default {
 	'zones.err.full': 'Vous avez déjà le nombre maximum de zones.',
 	'zones.err.unknown': 'Cette zone n’existe plus.',
 	'zones.describe.circle': '{km} km autour de {lat}, {lon}',
+	'zones.describe.circleBare': 'Cercle',
 	'zones.describe.polygon': 'Zone dessinée, {km2} km²',
 	'zones.manyCorners':
 		'Zone dessinée de {km2} km², gardée avec trop de coins pour être tracée ici. Ses alertes restent suivies.',
@@ -1464,6 +1475,7 @@ export default {
 	'clouds.notSatellite':
 		'Prévision du modèle, pas une image satellite. La forme vient du modèle, les bords et le grain sont ajoutés au dessin.',
 	'clouds.credit': 'Nuages : Météo-France, modèle {model}, run du {run} (Licence Ouverte 2.0)',
+	'clouds.creditNoRun': 'Nuages : Météo-France, modèle {model} (Licence Ouverte 2.0)',
 	'clouds.loading': 'Chargement des nuages prévus…',
 	'clouds.failed': 'Les nuages prévus n’ont pas pu être chargés.',
 	'clouds.off': 'Les nuages prévus ne sont pas disponibles pour le moment.',
@@ -1559,6 +1571,7 @@ export default {
 	'wc.comp.measured': 'Mesuré',
 	'wc.comp.diff': 'Écart (mesuré − prévu)',
 	'wc.comp.dir': 'Orientation du vent : prévu {fc}, mesuré {obs} (écart {gap}°).',
+	'wc.comp.dirNoGap': 'Orientation du vent : prévu {fc}, mesuré {obs}.',
 	'wc.comp.note':
 		'Comparaison entre la maille de prévision (~5 km) et la mesure la plus proche : le relief, la côte ou l’altitude peuvent expliquer des écarts.',
 	'air.pm25': 'PM2,5',

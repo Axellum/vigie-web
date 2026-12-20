@@ -17,6 +17,7 @@
 		languageName,
 		mapLevel,
 		statusLabel,
+		disagreement,
 		travel,
 		travelDate,
 		whyNotRead,
@@ -103,7 +104,7 @@
 		{#if comparison}
 			<section class="compare" class:split={comparison.disagree}>
 				{#if comparison.disagree}
-					<p><strong>{travel(lang, 'disagree', { gap: comparison.gap ?? '–' })}</strong></p>
+					<p><strong>{disagreement(lang, comparison.gap)}</strong></p>
 					<p>
 						{travel(lang, 'disagreeDetail', {
 							strict: comparison.strictest.map(ministryLabel).join(', '),
@@ -178,7 +179,10 @@
 								<summary>{travel(lang, 'sourceHistory')}</summary>
 								<ul class="plain small" lang="en">
 									{#each a.sourceHistory as c, i (i)}
-										<li><span class="muted">{travelDate(lang, c.published)}</span> · {c.note}</li>
+										<li>
+											{#if c.published != null}<span class="muted">{travelDate(lang, c.published)}</span> ·
+											{/if}{c.note}
+										</li>
 									{/each}
 								</ul>
 							</details>

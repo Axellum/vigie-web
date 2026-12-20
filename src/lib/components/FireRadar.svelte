@@ -67,10 +67,11 @@
 	{#if fires.count === 0}
 		<p class="none"><span class="sat" aria-hidden="true"></span>{tr('w.firesNone', { km })}</p>
 	{:else}
-		<p class="count">
-			<b>{fires.count ?? '–'}</b>
-			{tr('fireRadar.count', { km })}
-		</p>
+		<!-- An unknown count is left out with its words. -->
+		{#if fires.count != null}<p class="count">
+				<b>{fires.count}</b>
+				{tr('fireRadar.count', { km })}
+			</p>{/if}
 		<div class="radar">
 			<svg viewBox="0 0 {S} {S}" width={S} height={S} role="img" aria-label={tr('fireRadar.label', { km })}>
 				<rect width={S} height={S} rx="10" class="bg" />

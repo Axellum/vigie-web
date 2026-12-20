@@ -469,7 +469,11 @@
 								><span style:width="{Math.round(((n.topDepthCm ?? n.footDepthCm ?? 0) / deepest) * 100)}%"
 								></span></span
 							>
-							<span class="data depth">{n.footDepthCm ?? '–'} → {n.topDepthCm ?? '–'} cm</span>
+							{#if n.footDepthCm != null && n.topDepthCm != null}<span class="data depth"
+									>{n.footDepthCm} → {n.topDepthCm} cm</span
+								>{:else if n.footDepthCm != null || n.topDepthCm != null}<span class="data depth"
+									>{n.topDepthCm ?? n.footDepthCm} cm</span
+								>{/if}
 							{#if n.lifts}<span class="muted small data">{tr('ski.lifts', { count: n.lifts })}</span>{/if}
 						</li>
 					{/each}

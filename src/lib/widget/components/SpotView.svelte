@@ -20,7 +20,8 @@
 
 	const tx = (key: Parameters<typeof widgetText>[1], vars: Record<string, string | number> = {}) =>
 		widgetText(lang, key, vars);
-	const verdictWord = (a: TvActivity) => (a.verdict ? activityText(lang, `verdict.${a.verdict}`) : '–');
+	// An unknown verdict is written as nothing, never a dash.
+	const verdictWord = (a: TvActivity) => (a.verdict ? activityText(lang, `verdict.${a.verdict}`) : '');
 	const verdictColour = (v: TvActivity['verdict']) => (v ? `var(--${v})` : 'var(--t3)');
 	const glyphOf = (id: TvActivity['id']): GlyphName => (id === 'surf' ? 'surf' : id);
 	// The site's name of the kite activity names three boards: two are enough in a few hundred pixels.

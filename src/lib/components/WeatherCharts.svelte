@@ -980,11 +980,16 @@
 					</ul>
 					{#if measured.windFromDeg != null && weather.current?.windDeg != null}
 						<p class="small muted">
-							{tr('wc.comp.dir', {
-								fc: compass(lang, weather.current.windDeg),
-								obs: compass(lang, measured.windFromDeg),
-								gap: dirGap != null ? number(lang, dirGap, 0) : '–'
-							})}
+							{dirGap != null
+								? tr('wc.comp.dir', {
+										fc: compass(lang, weather.current.windDeg),
+										obs: compass(lang, measured.windFromDeg),
+										gap: number(lang, dirGap, 0)
+									})
+								: tr('wc.comp.dirNoGap', {
+										fc: compass(lang, weather.current.windDeg),
+										obs: compass(lang, measured.windFromDeg)
+									})}
 						</p>
 					{/if}
 					<p class="muted small">{tr('wc.comp.note')}</p>

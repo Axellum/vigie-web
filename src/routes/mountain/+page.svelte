@@ -43,8 +43,13 @@
 				}).format(new Date(`${data.modelDate}T12:00:00Z`))
 			: null
 	);
+	// The snow from the foot to the top; one known depth alone; nothing when neither is known.
 	const depth = (a: { footDepthCm: number | null; topDepthCm: number | null }) =>
-		`${a.footDepthCm ?? '–'} → ${a.topDepthCm ?? '–'} cm`;
+		a.footDepthCm != null && a.topDepthCm != null
+			? `${a.footDepthCm} → ${a.topDepthCm} cm`
+			: a.footDepthCm != null || a.topDepthCm != null
+				? `${a.topDepthCm ?? a.footDepthCm} cm`
+				: '';
 </script>
 
 <Seo title={tr('mountain.title')} description={tr('mountain.lead')} noindex={data.failed} />
