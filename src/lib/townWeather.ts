@@ -63,6 +63,8 @@ export interface TownWeather {
 	daily: PointWeather['daily'];
 	hourly: TownHour[];
 	mediumHourly?: TownHour[];
+	/** Its stormy hours (`stormHours` of `pointFromApi`): the bolts of the hours of its tip. */
+	stormHours?: PointWeather['stormHours'];
 }
 
 /**
@@ -130,7 +132,8 @@ export function townsFromApi(body: unknown): { places: (TownWeather | null)[]; a
 			rain: w.rain,
 			daily: w.daily.slice(0, TOWN_DAYS),
 			hourly: (w.hourly ?? []).slice(0, TOWN_HOURS).map(pickTownHour),
-			mediumHourly: (w.mediumHourly ?? []).slice(0, TOWN_MEDIUM_HOURS_MAX).map(pickTownHour)
+			mediumHourly: (w.mediumHourly ?? []).slice(0, TOWN_MEDIUM_HOURS_MAX).map(pickTownHour),
+			...(w.stormHours?.length ? { stormHours: w.stormHours } : {})
 		};
 	});
 	return { places, attribution: typeof b.attribution === 'string' ? b.attribution : null };
@@ -171,6 +174,7 @@ export function asPoint(t: TownWeather): PointWeather {
 		avalanche: null,
 		hourly: t.hourly.map(expandTownHour),
 		mediumHourly: (t.mediumHourly ?? []).map(expandTownHour),
+		stormHours: t.stormHours ?? [],
 		disclaimer: null
 	};
 }

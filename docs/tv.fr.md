@@ -64,8 +64,8 @@ quelqu'un. L'adresse de l'écran est montrée avec un bouton pour la copier et u
 - **Rémanence** : l'écran se déplace de quelques pixels toutes les deux minutes.
 - **Pluie de l'heure** : au milieu de l'en-tête, sur chaque preset et chaque panneau, une barre par pas de 15 minutes de
   l'heure suivante et un mot (aucune, faible, modérée, forte, avec le taux le plus fort en mm/h). C'est une prévision du
-  modèle météo que l'API donne déjà avec le ciel, pas un radar, et la légende dit « prévision ». Les mots sont les nôtres,
-  pas une échelle officielle : faible sous 2,5 mm/h, modérée sous 7,6, forte à partir de là. Une lecture de plus de 30
+  modèle météo que l'API donne déjà avec le ciel, pas un radar, et la légende dit « prévision ». Les mots ne sont
+  pas une échelle officielle ; ce sont ceux de tous les clients de Vigie : faible sous 2 mm/h, modérée sous 8, forte à partir de là. Une lecture de plus de 30
   minutes, ou aucune lecture de l'API, montre « non lue » plutôt qu'une pluie peut-être finie.
 - **Température de l'eau** : dans la carte du ciel, « eau 17° », avec « valeur du modèle » dessous. C'est la température
   d'un modèle océanique (Météo-France, Copernicus Marine) pour une maille d'environ 8 km, arrondie au degré, **pas une mesure à

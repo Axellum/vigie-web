@@ -6,8 +6,9 @@
 #   - SSH by key only, fail2ban on SSH, security updates installed automatically (with a reboot at 04:45 UTC when one
 #     needs it), the journal kept 14 days at most.
 # With VIGIE_HOST_MANAGED=1 (a host that already runs other services, Docker for one, and keeps its own firewall, SSH
-# settings, updates and swap; Debian or Ubuntu), only the first three: nftables.conf would replace the host's whole
-# ruleset, Docker's rules with it, and the rest would overwrite its own settings. Its firewall must then let TCP 80 and
+# settings, updates, swap and journal; Debian or Ubuntu), only the first three, and the journal of the user vigie kept
+# 14 days: nftables.conf would replace the host's whole ruleset, Docker's rules with it, and the rest would overwrite
+# its own settings. Its firewall must then let TCP 80 and
 # 443 and UDP 443 in (README.md, "On a host that is already managed").
 # Running it again changes nothing that is already in place.
 set -euo pipefail
@@ -46,7 +47,37 @@ echo 'net.ipv4.ip_unprivileged_port_start=80' >/etc/sysctl.d/60-vigie.conf
 sysctl -q -p /etc/sysctl.d/60-vigie.conf
 
 if [ "$managed" = 1 ]; then
-	echo "setup done (managed host: firewall, SSH, updates, journal and swap left as they are): $(podman --version)," \
+	# The journal is the host's: only the files of the user vigie, the logs of the containers, go after 14 days, every
+	# day (prune-journal.sh); the rest of the host keeps its history. Each file holds a day at most (MaxFileSec). Both
+	# settings are of the whole journal: journald keeps 100 files at most by default, all journals together, which with a
+	# file a day for each would delete the host's history after a month or so. 1000 raises that limit to about 9 to 11
+	# months; the size limit the host already had may or may not come first (src/lib/server/pruneJournal.test.ts).
+	mkdir -p /etc/systemd/journald.conf.d
+	printf '[Journal]\nMaxFileSec=1day\nSystemMaxFiles=1000\n' >/etc/systemd/journald.conf.d/60-vigie.conf
+	systemctl restart systemd-journald
+	install -m 755 "$here/prune-journal.sh" /usr/local/sbin/vigie-prune-journal
+	cat >/etc/systemd/system/vigie-prune-journal.service <<'EOF'
+[Unit]
+Description=Delete the journal files of the user vigie last written more than 14 days ago
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vigie-prune-journal vigie 14
+EOF
+	cat >/etc/systemd/system/vigie-prune-journal.timer <<'EOF'
+[Unit]
+Description=Every day, delete the journal files of the user vigie older than 14 days
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+	systemctl daemon-reload
+	systemctl enable -q --now vigie-prune-journal.timer
+	echo "setup done (managed host: firewall, SSH, updates, swap and the rest of the journal left as they are): $(podman --version)," \
 		"linger $(loginctl show-user vigie -p Linger --value)"
 	exit 0
 fi

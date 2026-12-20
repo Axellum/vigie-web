@@ -94,6 +94,8 @@ export interface HomeDay extends DayColumn {
 	windMaxKmh: number | null;
 	gustMaxKmh: number | null;
 	windDeg: number | null;
+	/** The wettest hour of the day, mm in an hour; its rain takes the class of the radar of that hour. */
+	rainPeakMmH: number | null;
 }
 
 /** The next five days, today first (by the place's date); fewer than two days: none. */
@@ -106,7 +108,8 @@ export function homeDays(w: PointWeather | null, now: number, lang: Lang): HomeD
 			snowCm: d?.snowfallCm ?? null,
 			windMaxKmh: d?.windMaxKmh ?? null,
 			gustMaxKmh: d?.gustMaxKmh ?? null,
-			windDeg: d?.windDeg ?? null
+			windDeg: d?.windDeg ?? null,
+			rainPeakMmH: d?.rainPeakMmH ?? null
 		};
 	});
 }

@@ -44,7 +44,7 @@ internal object SkyColours {
   val mist = Color(0xFFB4C0CE)
   val text = Color(0xFFF6F8FB)
   val accent = Color(0xFF3DDC97)
-  val sunGlass = Color(0xFFA27A12)
+  val sunGlass = Color(0xFF8A680F)
 
   /** The opacity of the high, the middle and the low layer. */
   val layer = floatArrayOf(107 / 255f, 148 / 255f, 219 / 255f)

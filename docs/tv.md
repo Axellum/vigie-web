@@ -61,8 +61,8 @@ shown with a button to copy it and a link to open it.
 - **Burn-in**: the screen moves by a few pixels every two minutes.
 - **Rain of the hour**: in the middle of the head, on every preset and panel, one bar per 15-minute step of the next hour
   and a word (none, light, moderate, heavy, with the strongest rate in mm/h). It is a forecast of the weather model that the
-  API already gives with the sky, not a radar, and the caption says "forecast". The words are ours, not an official scale:
-  light under 2.5 mm/h, moderate under 7.6, heavy from there. A reading older than 30 minutes, or none from the API, shows
+  API already gives with the sky, not a radar, and the caption says "forecast". The words are not an official scale; they are
+  those of every client of Vigie: light under 2 mm/h, moderate under 8, heavy from there. A reading older than 30 minutes, or none from the API, shows
   "not read" rather than a rain that may be over.
 - **Temperature of the water**: in the card of the sky, "water 17°", with "model value" under it. It is the temperature of
   an ocean model (Météo-France, Copernicus Marine) for a cell of about 8 km, rounded to the degree, **not a measurement at the

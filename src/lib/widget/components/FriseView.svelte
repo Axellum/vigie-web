@@ -16,6 +16,7 @@
 		boardPalette,
 		friseColumns,
 		levelColour,
+		measuredNow,
 		pillWords,
 		rainBars,
 		rainColour,
@@ -83,7 +84,7 @@
 	// --- the rain of the hour: the card's rule, unless the reading is too old to say it ---
 	const read = $derived(rainView(w, now));
 	const bars = $derived(read.status === 'unknown' ? [] : rainBars(w, now));
-	const first = $derived(rainFirst(bars, now));
+	const first = $derived(rainFirst(bars, now, read.status === 'unknown' ? null : measuredNow(w?.rain, now)));
 	const snow = $derived(first !== null && first >= 0 && snowAt(w, now + first * 60));
 	const note = $derived(w ? rainNote(w, bars, now) : null);
 	// A dry hour followed by a known dry spell is said in one sentence, short enough for the small widget: « Pas de pluie avant

@@ -5,10 +5,12 @@
 // (`PointWeather`), so that the card, the Android widgets and this page say one thing. The medium and large widgets are the card
 // itself (CardWidget.svelte).
 import type { Lang } from '../i18n';
+import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import type { HourlyWeatherPoint, PointWeather } from '../types';
 import type { IconKind } from './familyIcons';
 import { dayLabel, type VigilanceView } from './model';
 import type { WidgetTheme } from './params';
+import { tempTone, toneTheme, type ToneGround } from './stripTones';
 
 // --- the palette ---------------------------------------------------------------------------------------------------------------------
 
@@ -23,7 +25,7 @@ export interface IconColours {
 	mist: string;
 }
 
-/** The colours of the card's themes (its `PALETTES`): the texts, the levels, the rain, the temperature ramp and the glow. */
+/** The colours of the card's themes (its `PALETTES`): the texts, the levels, the rain and the glow (the temperature: `tempColour`). */
 export interface BoardPalette {
 	text: string;
 	t2: string;
@@ -41,7 +43,6 @@ export interface BoardPalette {
 	rain: string;
 	rainLight: string;
 	rainHeavy: string;
-	ramp: [string, string, string, string, string];
 	glowNight: string;
 	glowCloud: string;
 	glowSun: string;
@@ -69,7 +70,6 @@ const DARK: BoardPalette = {
 	rain: '#58B4FF',
 	rainLight: '#7FD1FF',
 	rainHeavy: '#3A8CF0',
-	ramp: ['#7FB2FF', '#5CD6FF', '#7BE495', '#FFC94A', '#FF6B4A'],
 	glowNight: '#6F8FE0',
 	glowCloud: '#A9B6C4',
 	glowSun: '#FFC94A',
@@ -104,7 +104,6 @@ const LIGHT: BoardPalette = {
 	rain: '#1E78D6',
 	rainLight: '#4A9BE8',
 	rainHeavy: '#155DB0',
-	ramp: ['#2F6FDB', '#0A88B8', '#2E9E55', '#C77A00', '#D0391E'],
 	glowNight: '#4A68C4',
 	glowCloud: '#8C9AAA',
 	glowSun: '#F0B400',
@@ -154,22 +153,22 @@ export function alpha(colour: string, a: number): string {
 	return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
 }
 
-/** The temperatures of the ramp's five colours, as in the card. */
-const RAMP_AT = [-10, 0, 12, 24, 36];
-
-/** The colour of a temperature on the theme's ramp. */
-export function tempColour(P: BoardPalette, t: number | null): string {
-	if (!num(t)) return P.t2;
-	if (t <= RAMP_AT[0]) return P.ramp[0];
-	for (let i = 1; i < 5; i++)
-		if (t <= RAMP_AT[i])
-			return mix(P.ramp[i - 1], P.ramp[i], (t - RAMP_AT[i - 1]) / (RAMP_AT[i] - RAMP_AT[i - 1]));
-	return P.ramp[4];
+/**
+ * The colour of a temperature (°C): the one table of the card, frost apart (`tempTone` of ./stripTones), readable on the grounds
+ * where it is written (`page`, or the « Lueur » columns); the colour of the faint text when unknown.
+ */
+export function tempColour(
+	P: BoardPalette,
+	t: number | null,
+	where: ToneGround = 'page',
+	digits = 0
+): string {
+	return tempTone(toneTheme(P.text), t, where, digits) ?? P.t2;
 }
 
-/** The blue of a rain rate (mm/h): light under 1, strong from 3. */
+/** The blue of a rain rate (mm/h): light under 2, strong from 8. */
 export const rainColour = (P: BoardPalette, mmH: number) =>
-	mmH >= 3 ? P.rainHeavy : mmH >= 1 ? P.rain : P.rainLight;
+	mmH >= RAIN_HEAVY_FROM_MM_H ? P.rainHeavy : mmH >= RAIN_MODERATE_FROM_MM_H ? P.rain : P.rainLight;
 
 /**
  * The glow of a column, top to bottom (« Lueur »): the tint of its sky, grey to gold with its share of sun, navy at night, fading
@@ -278,7 +277,47 @@ export interface Slot {
 	gust: number | null;
 	/** Where its wind comes from, degrees. */
 	deg: number | null;
+	/** Its storm, the highest level of its hours (`stormLevel`): 0 none, 1 possible, 2 likely, 3 strong. */
+	storm: number;
 }
+
+// --- the storms -----------------------------------------------------------------------------------------------------------------------
+
+/**
+ * The highest level of storm over [from, to) among the stormy hours of the answer (`stormHours`, one rule for every strip, the
+ * card's `stormLevel`): 0 none, 1 possible, 2 likely, 3 strong.
+ */
+export function stormLevel(w: PointWeather | null, from: number, to: number): number {
+	let r = 0;
+	for (const h of w?.stormHours ?? []) if (h.t + 3600 > from && h.t < to) r = Math.max(r, h.level);
+	return r;
+}
+
+/** The highest level of storm of a day, by the place's date, over its hours not past (the card's `stormOfDay`). */
+export function stormOfDay(w: PointWeather | null, date: string, now: number): number {
+	const offset = w?.utcOffsetS ?? 0;
+	let r = 0;
+	for (const h of w?.stormHours ?? [])
+		if (h.t + 3600 > now && localDay(h.t, offset) === date) r = Math.max(r, h.level);
+	return r;
+}
+
+/** The colour of a bolt by its level, as the card's: strong in orange, likely in yellow, possible a paler yellow. */
+export const stormColour = (P: BoardPalette, level: number): string =>
+	level >= 3 ? P.orange : level === 2 ? P.yellow : `${P.yellow}73`;
+
+/** The words of a level of storm, for the name of its bolt (« Orage probable »). */
+export const stormKey = (level: number) =>
+	level >= 3
+		? ('start.alert.storm.strong' as const)
+		: level === 2
+			? ('start.alert.storm.likely' as const)
+			: ('start.alert.storm.possible' as const);
+
+/** The card's bolt, `size` px, in `colour`: inline after a name, or placed by its parent. */
+export const boltSvg = (size: number, colour: string): string =>
+	`<svg class="bolt" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${BOLT_PATH}" fill="${colour}"/></svg>`;
+export const BOLT_PATH = 'M13 2 L4 14 H11 L10 22 L20 9 H13 Z';
 
 const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
 const values = (list: HourlyWeatherPoint[], key: keyof HourlyWeatherPoint) =>
@@ -319,7 +358,8 @@ export function hourSlots(w: PointWeather | null, now: number, step: number, cou
 			chance: p.length ? Math.max(...p) : null,
 			wind: wind.length ? sum(wind) / wind.length : null,
 			gust: gust.length ? Math.max(...gust) : null,
-			deg: windFrom(g)
+			deg: windFrom(g),
+			storm: stormLevel(w, g[0].t, g[g.length - 1].t + 3600)
 		});
 	}
 	return slots;
@@ -339,6 +379,8 @@ export interface DayColumn {
 	/** The rain of the day, mm. */
 	mm: number | null;
 	sun: number;
+	/** Its storm, the highest level of its hours not past (`stormOfDay`), 0 none. */
+	storm: number;
 }
 
 /** The place's own date of an instant. */
@@ -363,7 +405,8 @@ export function dayColumns(w: PointWeather | null, now: number, lang: Lang, coun
 			tmax: d.tmaxC as number,
 			tmin: d.tminC as number,
 			mm: d.rainMm,
-			sun: sunOfHours(lit) ?? sunOfCode(d.code)
+			sun: sunOfHours(lit) ?? sunOfCode(d.code),
+			storm: stormOfDay(w, d.date, now)
 		};
 	});
 }
@@ -380,9 +423,32 @@ export interface RainBar {
 	known: boolean;
 }
 
+/** How long a radar image says the rain of now: 20 minutes after the end of its 5 minutes (the card's `MEASURED_FOR_S`). */
+export const MEASURED_FOR_S = 1200;
+
+/**
+ * Whether it rains now as the radar measured it (`rain_nowcast.wet_now` from the `radar`, ADR 0082 and 0100 of vigie-api: rain
+ * measured on the place, or the forecast's step of now wet with a shower measured within 5 km), while its image is at most 20
+ * minutes old: it says the step of now, which in the steps is a forecast made a quarter of an hour before. Null when the radar
+ * was not read, or too long ago: the steps say it all. The card's `measuredNow`.
+ */
+export function measuredNow(rain: PointWeather['rain'] | null | undefined, now: number): boolean | null {
+	if (rain?.wetNowSource !== 'radar' || typeof rain.wetNow !== 'boolean' || !num(rain.radarUtc)) return null;
+	return now - rain.radarUtc <= MEASURED_FOR_S ? rain.wetNow : null;
+}
+
+/**
+ * The rate of the step of now where the radar measured rain: the strongest class within 1 km, the pixel of the place included, as
+ * the API reads the intensity of the rain of now (ADR 0101 of vigie-api); 0.1 mm/h at least, the first class, for a rain of now
+ * the radar saw only within 5 km (ADR 0100).
+ */
+const measuredRate = (rain: NonNullable<PointWeather['rain']>) =>
+	Math.max(rain.radarMmH ?? 0, rain.radarNearMmH ?? 0, 0.1);
+
 /**
  * The steps of the nowcast still to come, the one in progress included, as the card reads them: twelve 5-minute rates (PIAF, in
- * France) or the 15-minute amounts of Open-Meteo, as rates.
+ * France) or the 15-minute amounts of Open-Meteo, as rates. The step of now is the radar's when it was read (`measuredNow`):
+ * rain measured makes it wet, at the rate measured if the steps said less; no rain measured makes it dry, whatever the steps said.
  */
 export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 	const rain = w?.rain;
@@ -392,9 +458,15 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 	const minutes = rates ? 5 : (rain.stepMinutes ?? 15);
 	const start = num(rain.startUtc) ? rain.startUtc : null;
 	const series = rates ?? (steps as number[]).map((v) => (v * 60) / minutes);
+	const measured = measuredNow(rain, now);
 	return series
 		.map((r, i) => ({ r, minutes, known: start !== null, at: (start ?? now) + i * minutes * 60 }))
-		.filter((b) => !b.known || b.at + b.minutes * 60 > now);
+		.filter((b) => !b.known || b.at + b.minutes * 60 > now)
+		.map((b) =>
+			measured !== null && b.known && b.at <= now
+				? { ...b, r: measured ? Math.max(b.r, measuredRate(rain)) : 0 }
+				: b
+		);
 }
 
 /**
@@ -404,8 +476,12 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 export const rainHalfHour = (rain: PointWeather['rain'] | null | undefined): boolean =>
 	num(rain?.horizonMinutes) && (rain?.horizonMinutes as number) < 60;
 
-/** The minutes to the first rain of the hour, 0 when it rains now, -1 for none; null without a nowcast (the card's rule). */
-export function rainFirst(bars: RainBar[], now: number): number | null {
+/**
+ * The minutes to the first rain of the hour, 0 when it rains now, -1 for none; null without a nowcast (the card's rule). `measured`
+ * (`measuredNow`): rain the radar measured now is rain now, even where the answer has no steps.
+ */
+export function rainFirst(bars: RainBar[], now: number, measured: boolean | null = null): number | null {
+	if (measured === true) return 0;
 	if (!bars.length) return null;
 	const wet = bars.find((b) => b.r > 0);
 	if (!wet) return -1;
@@ -451,9 +527,10 @@ export const levelColour = (P: BoardPalette, level: string | null) =>
 
 // --- the frise of the small widget -------------------------------------------------------------------------------------------------
 
-/** The words of a rate of rain, the card's thresholds (mm/h). */
+/** The words of a rate of rain (mm/h): light under 2, moderate under 8, heavy from 8. */
 export type RainStrength = 'light' | 'moderate' | 'heavy';
-export const rainStrength = (r: number): RainStrength => (r >= 3 ? 'heavy' : r >= 1 ? 'moderate' : 'light');
+export const rainStrength = (r: number): RainStrength =>
+	r >= RAIN_HEAVY_FROM_MM_H ? 'heavy' : r >= RAIN_MODERATE_FROM_MM_H ? 'moderate' : 'light';
 
 /**
  * What the sentence of the rain adds after its head, as the card's rain tile: how strong the rain of the hour is (its first wet step
@@ -503,6 +580,37 @@ export function snowAt(w: PointWeather | null, ts: number): boolean {
 	return SNOWY(hour ? hour.weatherCode : w?.current?.code);
 }
 
+/** The words of the head of the rain of the hour, keys of the site's texts. */
+export type RainHeadKey =
+	'towns.dryHour' | 'towns.dryHalfHour' | 'towns.rainNow' | 'towns.snowNow' | 'towns.rainIn' | 'towns.snowIn';
+
+/**
+ * The head of the rain of the hour, as the card's rain tile: no rain in the hour (or in the half hour the nowcast covers), rain now
+ * or in so many minutes (`first`, from `rainFirst`), snow rather than rain when the weather of that moment is snow (`snowAt`: « Il
+ * neige », « Neige dans 10 min »). Null without a nowcast.
+ */
+export function rainHeadOf(
+	w: PointWeather | null,
+	first: number | null,
+	now: number
+): { key: RainHeadKey; minutes?: number } | null {
+	if (first == null) return null;
+	if (first < 0) return { key: rainHalfHour(w?.rain) ? 'towns.dryHalfHour' : 'towns.dryHour' };
+	const snow = snowAt(w, now + first * 60);
+	if (first === 0) return { key: snow ? 'towns.snowNow' : 'towns.rainNow' };
+	return { key: snow ? 'towns.snowIn' : 'towns.rainIn', minutes: first };
+}
+
+/** The gust is written after a wind when it is at least this much above it, km/h (the card's rule, every strip of hours or days). */
+export const GUST_ABOVE_WIND_KMH = 5;
+
+/** Whether a gust is written after its wind: both known, the gust 5 km/h or more above the wind. */
+export const gustWritten = (
+	windKmh: number | null | undefined,
+	gustKmh: number | null | undefined
+): boolean =>
+	num(windKmh) && num(gustKmh) && (gustKmh as number) >= (windKmh as number) + GUST_ABOVE_WIND_KMH;
+
 /** A column of the frise: an hour (its temperature and rain) or a day (its highest and lowest). */
 export interface FriseColumn {
 	ts: number | null;
@@ -517,6 +625,8 @@ export interface FriseColumn {
 	mm: number | null;
 	/** The day's name (`Sam`); null for an hour, whose label is its time. */
 	name: string | null;
+	/** Its storm (`stormLevel`, `stormOfDay`): a bolt at the top of the column, 0 or absent none. */
+	storm?: number;
 }
 
 /**
@@ -545,7 +655,8 @@ export function friseColumns(
 					high: d.tmax,
 					low: d.tmin,
 					mm: null,
-					name: d.short
+					name: d.short,
+					storm: d.storm
 				}));
 	}
 	return hourSlots(w, now, 1, count + skip)
@@ -559,6 +670,7 @@ export function friseColumns(
 			high: x.temp,
 			low: null,
 			mm: x.mm,
-			name: null
+			name: null,
+			storm: x.storm
 		}));
 }

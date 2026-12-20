@@ -80,6 +80,74 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 	}
 });
 
+// The rain of now is the radar's when it was read (ADR 0082, 0100 and 0101 of vigie-api), as on the Home Assistant card: the step
+// of now in the steps is a forecast made before it. e2e/mock-api.mjs answers Dijon with dry steps for 40 minutes and 2 mm/h
+// measured within 1 km 8 minutes before, Nancy with a wet step of now and nothing measured.
+test('the rain of the hour says it rains when the radar measures rain now, though the steps are dry', async ({
+	page
+}) => {
+	await at(page);
+	await page.goto('/home?lang=fr#47.322,5.041,50');
+	const rain = page.getByRole('region', { name: 'Pluie dans l’heure' });
+	await expect(rain.locator('p.head')).toHaveText(/^Il pleut\s+·\s+jusqu’à 2\smm\/h$/, { timeout: 15_000 });
+});
+
+test('the rain of the hour waits for the next rain when the radar measures none now, though the step is wet', async ({
+	page
+}) => {
+	await at(page);
+	await page.goto('/home?lang=fr#48.692,6.184,50');
+	const rain = page.getByRole('region', { name: 'Pluie dans l’heure' });
+	await expect(rain.locator('p.head')).toHaveText(/^Pluie dans 37 min\s+·\s+jusqu’à 0,8\smm\/h$/, {
+		timeout: 15_000
+	});
+});
+
+// Under snow the head says it snows, as on the card: the weather of the hour of that rain is snow (code 73, « Neige modérée »).
+// A route of the context: once the site's service worker runs, it asks for the point, out of the reach of the page's routes.
+test('the rain of the hour says it snows where the weather of its hour is snow', async ({ page }) => {
+	await at(page);
+	await page.context().route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			for (const h of json.hourly ?? []) h.weatherCode = 73;
+			if (json.current) json.current.code = 73;
+			await route.fulfill({ response, json });
+		}
+	);
+	await page.goto('/home?lang=fr#47.322,5.041,50');
+	const rain = page.getByRole('region', { name: 'Pluie dans l’heure' });
+	await expect(rain.locator('p.head')).toHaveText(/^Il neige\s+·\s+jusqu’à 2\smm\/h$/, { timeout: 15_000 });
+});
+
+// The gust of a day is written after its wind from 5 km/h above it, as on the card: 34 after 30 is not, 35 is.
+test('a day writes its gust from 5 km/h above its wind', async ({ page }) => {
+	await at(page);
+	await page.context().route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			const today = new Date((chamonix.server_utc + 60 + (json.utcOffsetS ?? 0)) * 1000)
+				.toISOString()
+				.slice(0, 10);
+			const days = json.daily as { date: string; windMaxKmh: number | null; gustMaxKmh: number | null }[];
+			const i0 = days.findIndex((d) => d.date === today);
+			Object.assign(days[i0], { windMaxKmh: 30, gustMaxKmh: 34 });
+			Object.assign(days[i0 + 1], { windMaxKmh: 30, gustMaxKmh: 35 });
+			await route.fulfill({ response, json });
+		}
+	);
+	await page.goto('/home?lang=fr#45.924,6.869,50');
+	const days = page.getByRole('region', { name: '5 prochains jours' }).getByRole('listitem');
+	await expect(days).toHaveCount(5);
+	await expect(days.nth(0).locator('.wind')).toContainText('30');
+	await expect(days.nth(0).locator('.gust')).toHaveCount(0);
+	await expect(days.nth(1).locator('.gust')).toHaveText('raf. 35');
+});
+
 test('without a place, the home page opens the first followed one, else asks for one', async ({ page }) => {
 	await page.goto('/home?lang=fr');
 	await expect(page.getByRole('heading', { level: 1, name: 'Choisissez un lieu' })).toBeVisible();

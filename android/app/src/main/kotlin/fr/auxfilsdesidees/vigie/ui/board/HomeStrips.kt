@@ -91,7 +91,22 @@ internal fun DrawScope.textAt(m: TextMeasurer, text: String, x: Float, baseline:
 
 /** The width of [text] in the card's px. */
 internal fun DrawScope.textWidth(m: TextMeasurer, text: AnnotatedString, sizePx: Float, weight: FontWeight): Float =
-  m.measure(text, TextStyle(fontSize = sizePx.dp.toSp(), fontWeight = weight), softWrap = false, maxLines = 1).size.width / density
+  TextWidths.of(m, text, sizePx, weight, density) { m.measure(text, TextStyle(fontSize = sizePx.dp.toSp(), fontWeight = weight), softWrap = false, maxLines = 1).size.width / density }
+
+/**
+ * The width of each text [textWidth] measured (dp), kept for its measurer: a [TextMeasurer] is made again with the density, the
+ * fonts or the direction of the screen, and a text in another language is another key. Before, the figures of the temperatures
+ * were measured again at each frame, to lay them out.
+ */
+internal object TextWidths {
+  private data class Key(val text: AnnotatedString, val size: Float, val weight: FontWeight, val density: Float)
+
+  private val byMeasurer = java.util.WeakHashMap<Any, HashMap<Key, Float>>()
+
+  @Synchronized
+  fun of(measurer: Any, text: AnnotatedString, size: Float, weight: FontWeight, density: Float, measure: () -> Float): Float =
+    byMeasurer.getOrPut(measurer) { HashMap() }.getOrPut(Key(text, size, weight, density), measure)
+}
 
 private val BOLT = PathParser().parsePathString("M13 2 L4 14 H11 L10 22 L20 9 H13 Z").toPath()
 

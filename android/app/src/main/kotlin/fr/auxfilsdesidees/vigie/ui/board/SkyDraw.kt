@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -505,8 +506,62 @@ private fun DrawScope.moonFace(cx: Float, cy: Float, r: Float, p: MoonArc, glow:
   drawCircle(SkyColours.moonLit.copy(alpha = 0.5f), r, Offset(cx, cy), style = Stroke(0.8f))
 }
 
-/** The rain at the foot of the sky in a veil smoothed through the middle of its steps, in the colour of each, more opaque at its top. */
-private fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float) {
+/**
+ * The colours of a veil of rain ([stops] from [x0] to [x1]) faded from its top [top] to its foot [base], to 0.9 then 0.35 of
+ * their alpha: the colours times the alpha of the fade in one shader ([android.graphics.ComposeShader], `DST_IN`). The veil
+ * was drawn in a layer of its own and faded there by a rectangle in `DstIn`: a pass of the GPU of its own at each frame, and
+ * « Nuages » under its veils rendered twice as many slow frames as with its bars (the emulator, 2026-12-20). The fade is a
+ * column of two texels the GPU stretches from the top to the foot, not a second gradient: before Android 9, the GPU draws a
+ * ComposeShader of a bitmap and a gradient, not one of two gradients.
+ */
+private fun veilBrush(stops: List<Pair<Float, Color>>, x0: Float, x1: Float, top: Float, base: Float): ShaderBrush {
+  val colours = LinearGradientShader(Offset(x0, 0f), Offset(x1, 0f), stops.map { it.second }, stops.map { it.first })
+  val fade = android.graphics.BitmapShader(veilFade, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+  // The centres of the two texels (0.5 and 1.5) on the top and on the foot: the GPU's filtering draws the gradient between.
+  val h = max(0.01f, base - top)
+  fade.setLocalMatrix(android.graphics.Matrix().apply { setScale(1f, h); postTranslate(0f, top - h / 2) })
+  val shader = android.graphics.ComposeShader(colours, fade, android.graphics.PorterDuff.Mode.DST_IN)
+  return object : ShaderBrush() {
+    override fun createShader(size: Size): Shader = shader
+  }
+}
+
+/** The fade of [veilBrush]: white at 0.9, then at 0.35, a texel each. */
+private val veilFade: android.graphics.Bitmap by lazy {
+  val ends = intArrayOf(Color.White.copy(alpha = 0.9f).toArgb(), Color.White.copy(alpha = 0.35f).toArgb())
+  android.graphics.Bitmap.createBitmap(ends, 1, 2, android.graphics.Bitmap.Config.ARGB_8888)
+}
+
+/**
+ * A run of rain of a veil as [rainCurtain] draws it: its [line] (its ends on the foot [base], the middle of each step between)
+ * and its colours ([stops], from the first point to the last). Its paths and its brushes are made the first time it is drawn,
+ * then kept with it ([rainVeils]): before, each frame made them again, two paths and five objects of its shaders a run.
+ */
+internal class RainVeil(val line: List<Offset>, val stops: List<Pair<Float, Color>>, val base: Float) {
+  private val x0 = line.first().x
+  private val x1 = line.last().x
+  val area: Path by lazy {
+    Path().apply {
+      smoothInto(this, line, start = true)
+      lineTo(x1, base)
+      lineTo(x0, base)
+      close()
+    }
+  }
+  val edge: Path by lazy { smoothPath(line) }
+  val fill: ShaderBrush by lazy { veilBrush(stops, x0, x1, line.minOf { it.y }, base) }
+  val stroke: Brush by lazy { Brush.horizontalGradient(*stops.toTypedArray(), startX = x0, endX = x1) }
+}
+
+/** The runs drawn lately ([RainVeil]), by their line, their colours and their foot: all those of the strips of a screen. */
+private val veilsDrawn = Recent<Triple<List<Offset>, List<Pair<Float, Color>>, Float>, RainVeil>(256) { (line, stops, base) -> RainVeil(line, stops, base) }
+
+/**
+ * The runs of rain of [list] (steps of 0.1 mm/h and more, side by side) as [rainCurtain] draws them, at [xOf], their foot on
+ * [base], [full] px for the top of the scale: the same object for a run drawn again the same ([RainVeil]).
+ */
+internal fun rainVeils(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float): List<RainVeil> {
+  val out = ArrayList<RainVeil>()
   val run = ArrayList<RainSpan>()
   fun flush() {
     if (run.isEmpty()) return
@@ -517,22 +572,9 @@ private fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, ba
     val x0 = pts.first().x
     val x1 = pts.last().x
     val line = pts.map { Offset(it.x, it.y) }
-    val topY = pts.minOf { it.y }
     val every = max(1, ceil(pts.size / 32.0).toInt())
     val stops = pts.indices.filter { it % every == 0 || it == pts.size - 1 }.map { ((pts[it].x - x0) / max(1f, x1 - x0)).coerceIn(0f, 1f) to skyRainColour(pts[it].r) }
-    val brush = Brush.horizontalGradient(*stops.toTypedArray(), startX = x0, endX = x1)
-    val area = Path().apply {
-      smoothInto(this, line, start = true)
-      lineTo(x1, base)
-      lineTo(x0, base)
-      close()
-    }
-    val bounds = Rect(x0 - 2, topY - 2, x1 + 2, base + 2)
-    drawContext.canvas.saveLayer(bounds, Paint())
-    drawPath(area, brush)
-    drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.9f), Color.White.copy(alpha = 0.35f)), startY = topY, endY = base), bounds.topLeft, bounds.size, blendMode = BlendMode.DstIn)
-    drawContext.canvas.restore()
-    drawPath(smoothPath(line), brush, style = Stroke(1.6f, join = StrokeJoin.Round))
+    out += veilsDrawn(Triple(line, stops, base))
     run.clear()
   }
   for (x in list) {
@@ -543,7 +585,18 @@ private fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, ba
     }
   }
   flush()
+  return out
 }
+
+/** The rain at the foot of the sky in a veil smoothed through the middle of its steps, in the colour of each, more opaque at its top. */
+internal fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float) {
+  for (v in rainVeils(list, xOf, base, full)) {
+    drawPath(v.area, v.fill)
+    drawPath(v.edge, v.stroke, style = VEIL_EDGE)
+  }
+}
+
+private val VEIL_EDGE = Stroke(1.6f, join = StrokeJoin.Round)
 
 /** The rain in thin columns under the arc. */
 private fun DrawScope.rainColumns(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float, gap: Float) {

@@ -33,13 +33,20 @@
 		atNight,
 		barHeight,
 		boardPalette,
+		gustWritten,
+		measuredNow,
 		rainBars,
 		rainColour,
 		rainFirst,
 		rainHalfHour,
+		rainHeadOf,
+		boltSvg,
+		stormColour,
+		stormKey,
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
+	import { dayRainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -220,19 +227,15 @@
 
 	// --- the rain of the hour
 	const bars = $derived(rainBars(w, now));
-	const first = $derived(rainFirst(bars, now));
+	const first = $derived(rainFirst(bars, now, measuredNow(w?.rain, now)));
 	const half = $derived(rainHalfHour(w?.rain));
 	const quarters = $derived(rainQuarters(bars, now));
 	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
-	const rainHead = $derived(
-		first == null
-			? null
-			: first === -1
-				? tr(half ? 'towns.dryHalfHour' : 'towns.dryHour')
-				: first === 0
-					? tr('towns.rainNow')
-					: tr('towns.rainIn', { minutes: first })
-	);
+	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
+	const rainHead = $derived.by(() => {
+		const h = rainHeadOf(w, first, now);
+		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	});
 	const RAIN_W = 360,
 		RAIN_H = 56;
 
@@ -244,6 +247,9 @@
 
 	// --- the next days
 	const days = $derived(homeDays(w, now, lang));
+	// The figures of the days in the colours of their steps, as the card's (`stripTones`): the rain of a day in the class of its
+	// wettest hour.
+	const tone = $derived(dark ? 'dark' : 'light');
 
 	const hash = $derived(place ? placeHash(place, radiusKm) : '');
 	const title = $derived(place ? (placeName ?? f.where(place)) : tr('start.title'));
@@ -320,10 +326,12 @@
 				{#if c}
 					<div class="hero">
 						<span class="icon" aria-hidden="true">{@html iconSvg(P, kind, 64)}</span>
-						<span class="t">{f.deg(c.tempC, 1)}°</span>
+						{#if c.tempC != null}<span class="t" style:color={tempTone(tone, c.tempC, 'page', 1)}
+								>{f.deg(c.tempC, 1)}°</span
+							>{/if}
 						<div class="d">
 							<b>{skyLabel(lang, c.code)}</b>
-							<span>{tr('board.feels', { t: f.deg(c.feelsLikeC, 1) })}</span>
+							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC, 1) })}</span>{/if}
 							{#if c.rainMm != null && c.rainMm > 0}
 								<span class="data rainy">{tr('start.rainNow', { v: f.unit(c.rainMm, 'mm') })}</span>
 							{/if}
@@ -497,22 +505,40 @@
 					<ol>
 						{#each days as d, i (d.date)}
 							<li class:today={i === 0}>
-								<span class="name">{d.name}</span>
+								<span class="name"
+									>{d.name}{#if d.storm}<span
+											class="bolt-of"
+											role="img"
+											aria-label={tr(stormKey(d.storm))}
+											title={tr(stormKey(d.storm))}>{@html boltSvg(13, stormColour(P, d.storm))}</span
+										>{/if}</span
+								>
 								<span class="icon" aria-hidden="true">{@html iconSvg(P, d.kind, 34)}</span>
 								<span class="temps data"
-									><b>{f.deg(d.tmax)}°</b> <span class="muted">{f.deg(d.tmin)}°</span></span
+									><b style:color={tempTone(tone, d.tmax)}>{f.deg(d.tmax)}°</b>
+									<span class="muted" style:color={tempTone(tone, d.tmin)}>{f.deg(d.tmin)}°</span></span
 								>
 								<span class="rainbar" aria-hidden="true"
 									><span style:width="{Math.round(rainShare(days, d.mm) * 100)}%"></span></span
 								>
 								<span class="facts data">
-									{#if d.mm != null}<span>{f.unit(d.mm, 'mm', 1)}</span>{/if}
-									{#if d.snowCm != null && d.snowCm > 0}<span class="snow">❄ {f.unit(d.snowCm, 'cm', 1)}</span
-										>{:else if d.rainProbabilityPct != null}<span class="muted">{d.rainProbabilityPct} %</span
+									{#if d.mm != null}<span
+											style:color={d.mm >= 0.5 ? dayRainTone(tone, d.rainPeakMmH) : undefined}
+											>{f.unit(d.mm, 'mm', 1)}</span
+										>{/if}
+									{#if d.snowCm != null && d.snowCm > 0}<span
+											class="snow"
+											style:color={stripTone(tone, 'snow', d.snowCm)}>❄ {f.unit(d.snowCm, 'cm', 1)}</span
+										>{:else if d.rainProbabilityPct != null}<span
+											class="muted"
+											style:color={stripTone(tone, 'chance', d.rainProbabilityPct)}
+											>{d.rainProbabilityPct} %</span
 										>{/if}
 								</span>
 								{#if d.windMaxKmh != null}
-									<span class="wind data">
+									<!-- The gusts after the wind, never joined to it by a dash (the owner, 2026-12-20: "take the dash away"), when 5 km/h or
+										more above it, as on the card (board.ts, `gustWritten`). -->
+									<span class="wind data" style:color={stripTone(tone, 'wind', d.windMaxKmh)}>
 										{#if windTo(d.windDeg) != null}<svg
 												viewBox="0 0 24 24"
 												width="13"
@@ -522,14 +548,13 @@
 													><path d="M12 3 17 13h-4v8h-2v-8H7Z" fill="currentColor" /></g
 												></svg
 											>{/if}
-										<span
-											title={d.gustMaxKmh != null
-												? tr('board.gusts', { v: f.wind(d.gustMaxKmh) })
-												: undefined}
-											>{d.gustMaxKmh != null
-												? `${f.wind(d.windMaxKmh).split(' ')[0]}–${f.wind(d.gustMaxKmh)}`
-												: f.wind(d.windMaxKmh)}</span
-										>
+										<span>{f.wind(d.windMaxKmh)}</span>
+										{#if d.gustMaxKmh != null && gustWritten(d.windMaxKmh, d.gustMaxKmh)}<span
+												class="gust"
+												style:color={stripTone(tone, 'gust', d.gustMaxKmh)}
+												title={tr('board.gusts', { v: f.wind(d.gustMaxKmh) })}
+												>{tr('board.gustsShort', { v: f.wind(d.gustMaxKmh).split(' ')[0] })}</span
+											>{/if}
 									</span>
 								{/if}
 							</li>
