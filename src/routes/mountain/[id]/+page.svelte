@@ -17,7 +17,7 @@
 		ratingBands
 	} from '#lib/avalanches.js';
 	import { pointCredits } from '#lib/credits.js';
-	import { homeDays, rainShare } from '#lib/homeBoard.js';
+	import { homeDays, rainBarWidth } from '#lib/homeBoard.js';
 	import { translator } from '#lib/i18n.js';
 	import { ASPECTS, bulletinState, dangerSplit, heightOf, namedAspects, section } from '#lib/mountain.js';
 	import { snapToGrid } from '#lib/near.js';
@@ -383,6 +383,7 @@
 				{#if days.length}
 					<ol class="days">
 						{#each days as d, i (d.date)}
+							{@const bar = rainBarWidth(days, d.mm)}
 							<li class:today={i === 0}>
 								<b>{d.name}</b>
 								<span class="icon" aria-hidden="true">{@html iconSvg(P, d.kind, 30)}</span>
@@ -400,8 +401,9 @@
 											>{tr('mountain.wind', { v: f.wind(d.windMaxKmh) })}</span
 										>{/if}</span
 								>
-								<span class="rainbar" aria-hidden="true"
-									><span style:width="{Math.round(rainShare(days, d.mm) * 100)}%"></span></span
+								<!-- A bar on the wet days only; a dry day keeps its room, so that the days stay in line. -->
+								<span class="rainbar" class:dry={bar == null} aria-hidden="true"
+									><span style:width="{bar ?? 0}%"></span></span
 								>
 							</li>
 						{/each}
@@ -762,6 +764,9 @@
 		display: block;
 		height: 100%;
 		background: #4aa3f0;
+	}
+	.rainbar.dry {
+		visibility: hidden;
 	}
 	.hour {
 		display: grid;
