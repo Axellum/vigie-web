@@ -134,8 +134,7 @@
 							lo: f.deg(today.tminC),
 							hi: f.deg(today.tmaxC)
 						})}{#if today.rainMm != null && today.rainMm >= 0.1}
-							{' · '}<span style:color={dayRainColour(tone, today.rainMm, today.rainPeakMmH)}
-								>{f.unit(today.rainMm, 'mm')}</span
+							{' · '}<span style:color={dayRainColour(tone, today)}>{f.unit(today.rainMm, 'mm')}</span
 							>{/if}</span
 					>
 				{/if}

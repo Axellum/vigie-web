@@ -445,7 +445,7 @@
 					base - h - 3,
 					9.5,
 					// In the class of the radar of the day's wettest hour, as the card's and the days of the pages.
-					dayRainColour(dark ? 'dark' : 'light', mm, e.d.rainPeakMmH, 'loupe') ?? P.rain,
+					dayRainColour(dark ? 'dark' : 'light', e.d, 'loupe') ?? P.rain,
 					narrowDays ? `${Math.round(mm)}` : `${Math.round(mm)} mm`,
 					{ anchor: 'middle' }
 				);

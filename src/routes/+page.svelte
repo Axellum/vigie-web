@@ -1,4 +1,5 @@
 <script module lang="ts">
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { LazyComponent } from '#lib/lazy.svelte.js';
 
 	// The cards that open on demand (a town, a spot, a beach, an alert, the place here, the wind's legend): their code is left out
@@ -641,22 +642,8 @@
 		for (const code of [lazy.warningBody, lazy.hazardFacts, lazy.forecastDetails]) void code.load();
 	}
 	// The palette of the cards follows the site's theme (the visitor's choice, else the system's).
-	let dark = $state(false);
-	onMount(() => {
-		const read = () => {
-			const set = document.documentElement.dataset.theme;
-			dark = set === 'dark' || (set !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-		};
-		read();
-		const observer = new MutationObserver(read);
-		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-		const media = matchMedia('(prefers-color-scheme: dark)');
-		media.addEventListener('change', read);
-		return () => {
-			observer.disconnect();
-			media.removeEventListener('change', read);
-		};
-	});
+	// The site's one reading of it (`siteTheme`), light until it is known.
+	const dark = $derived(siteTheme.dark ?? false);
 
 	// --- "here": a place of the visitor's (their position or a place searched), its cards in the side panel, the map on it ------
 	// The place is in the address (`#lat,lon,km`, as on "near me") and never leaves the browser but rounded, for the weather.

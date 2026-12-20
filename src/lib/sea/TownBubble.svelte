@@ -117,7 +117,7 @@
 											>{/if}</span
 									>{/if}
 								{#if d.rainMm != null && d.rainMm >= 0.1}
-									<span class="rain" style:color={dayRainColour(tone, d.rainMm, d.rainPeakMmH)}
+									<span class="rain" style:color={dayRainColour(tone, d)}
 										>{number(lang, d.rainMm, d.rainMm < 10 ? 1 : 0)} mm</span
 									>
 								{:else if d.rainMm != null}

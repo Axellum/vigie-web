@@ -4,6 +4,7 @@
 	// air, the water and the mountains, the next five days and the shortcuts to the other views. The place is in the address
 	// (`#lat,lon,km`, as on the place's page), else the first place this browser follows, else the visitor chooses one; only a
 	// position rounded to the weather grid leaves the browser. A value the API did not give is left out.
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { onMount, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -153,22 +154,8 @@
 	});
 
 	// The palette of the drawings follows the site's theme (the visitor's choice, else the system's).
-	let dark = $state(false);
-	onMount(() => {
-		const read = () => {
-			const set = document.documentElement.dataset.theme;
-			dark = set === 'dark' || (set !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-		};
-		read();
-		const observer = new MutationObserver(read);
-		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-		const media = matchMedia('(prefers-color-scheme: dark)');
-		media.addEventListener('change', read);
-		return () => {
-			observer.disconnect();
-			media.removeEventListener('change', read);
-		};
-	});
+	// The site's one reading of it (`siteTheme`), light until it is known.
+	const dark = $derived(siteTheme.dark ?? false);
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
 
 	// The place's own state, as on the map's "here": what the weather already sums up (the drought, the avalanche danger) is
@@ -852,8 +839,8 @@
 		font-size: 11px;
 		color: var(--muted);
 	}
+	/* No colour of its own: a quarter hour written 0 is in the ink of the page, the others in their class (`rainTone`). */
 	.quarters b {
-		color: var(--accent);
 		font-size: 13px;
 	}
 	.massif {

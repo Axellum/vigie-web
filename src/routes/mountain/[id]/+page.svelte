@@ -3,6 +3,7 @@
 	// gives at both and the altitude where the bulletin's danger changes; the bulletin of its massif with the slopes it names;
 	// the next five days and the rain or snow of the hour in the valley (asked by the browser for the area's cell); the snow of
 	// the neighbouring areas. Below, the whole bulletin as the service wrote it. A value the API did not give is left out.
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { onMount } from 'svelte';
 	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
 	import Credits from '#lib/components/Credits.svelte';
@@ -82,22 +83,8 @@
 	const w = $derived(weather.status === 'ok' && weather.id === area?.id ? weather.value : null);
 	const at = $derived(now);
 
-	let dark = $state(true);
-	onMount(() => {
-		const read = () => {
-			const set = document.documentElement.dataset.theme;
-			dark = set === 'dark' || (set !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-		};
-		read();
-		const observer = new MutationObserver(read);
-		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-		const media = matchMedia('(prefers-color-scheme: dark)');
-		media.addEventListener('change', read);
-		return () => {
-			observer.disconnect();
-			media.removeEventListener('change', read);
-		};
-	});
+	// The site's one reading of it (`siteTheme`), dark until it is known.
+	const dark = $derived(siteTheme.dark ?? true);
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
 
 	const LOCALE = { fr: 'fr-FR', en: 'en-GB' } as const;

@@ -335,7 +335,7 @@
 								<td class="num data"
 									>{#if known(d.tmaxC)}{`${fmt.deg(d.tmaxC, 1)} °`}{/if}</td
 								>
-								<td class="num data" style:color={dayRainColour(tone, d.rainMm, d.rainPeakMmH)}
+								<td class="num data" style:color={dayRainColour(tone, d)}
 									>{#if known(d.rainMm)}{unit(d.rainMm, 'mm')}{/if}</td
 								>
 								<td class="num data"

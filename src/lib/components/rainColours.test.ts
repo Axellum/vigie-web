@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { render } from 'svelte/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { number } from '../format';
 import { pointFromApi } from '../transform';
 import type { PointWeather as Point } from '../types';
@@ -16,7 +16,14 @@ import {
 	type ToneGround,
 	type ToneTheme
 } from '../widget/stripTones';
+import type { PlaceState } from '../placeState.svelte';
+import { siteTheme } from '../siteTheme.svelte';
+import { DEFAULT_UNITS } from '../units';
+import type { SpotStationReading } from '../stations';
+import CoastalStation from './CoastalStation.svelte';
+import HereBoard from './HereBoard.svelte';
 import PointWeather from './PointWeather.svelte';
+import TimeLoupe from './TimeLoupe.svelte';
 
 // The quantities of rain the site writes take the colour of the class of the radar of their rate, as the card colours its own
 // (the owner, 2026-12-20: « Avec toute la colométrie qu'on a mis, bien évidemment, hein, partout, hein, sur le site aussi. »):
@@ -49,13 +56,23 @@ describe('the colour of a quantity of rain', () => {
 	});
 
 	it("of a day is that of its wettest hour, from 0.5 mm as the card's wet day", () => {
+		const day = (rainMm: number | null | undefined, rainPeakMmH: number | null) => ({ rainMm, rainPeakMmH });
 		for (const theme of THEMES) {
-			for (const mm of [null, undefined, 0, 0.1, 0.49]) expect(dayRainColour(theme, mm, 6)).toBeNull();
-			expect(dayRainColour(theme, 0.5, 6)).toBe(dayRainTone(theme, 6));
-			expect(dayRainColour(theme, 12, 1.5)).toBe(stripTone(theme, 'rain', 1.5));
+			for (const mm of [null, undefined, 0, 0.1, 0.49]) expect(dayRainColour(theme, day(mm, 6))).toBeNull();
+			expect(dayRainColour(theme, null)).toBeNull();
+			expect(dayRainColour(theme, day(0.5, 6))).toBe(dayRainTone(theme, 6));
+			// Its wettest hour, never its total: 12 mm with 1.5 mm/h at most is of the class of 1.5.
+			expect(dayRainColour(theme, day(12, 1.5))).toBe(stripTone(theme, 'rain', 1.5));
+			expect(dayRainColour(theme, day(12, 1.5))).not.toBe(stripTone(theme, 'rain', 12));
 			// A wet day without a known hour: the first class.
-			expect(dayRainColour(theme, 3, null)).toBe(stripTone(theme, 'rain', 0.1));
+			expect(dayRainColour(theme, day(3, null))).toBe(stripTone(theme, 'rain', 0.1));
+			expect(dayRainColour(theme, day(6.4, 3), 'loupe')).toBe(dayRainTone(theme, 3, 'loupe'));
 		}
+	});
+
+	it('is none before the theme is known', () => {
+		expect(rainTone(null, 3)).toBeNull();
+		expect(dayRainColour(null, { rainMm: 6.4, rainPeakMmH: 3 })).toBeNull();
 	});
 
 	it('is readable at 4.5 at least on every ground it is written on, in both themes', () => {
@@ -108,6 +125,9 @@ const coloured = (html: string) =>
 	}));
 
 describe('the weather of a place', () => {
+	beforeEach(() => siteTheme.set('light'));
+	afterEach(() => siteTheme.set(null));
+
 	it('writes its rate of the hour, its quarter hours and its days in the colours of their classes', () => {
 		const w = rainy();
 		const { body } = render(PointWeather, {
@@ -137,6 +157,117 @@ describe('the weather of a place', () => {
 		expect(got.some((g) => g.text === number('fr', 0))).toBe(false);
 	});
 });
+
+// The colours as each component renders them on the server, in both themes: the board of a place (« Ici »), the strip of time
+// of the map (the loupe) and the station of a spot. What a component draws in the browser only is checked in the e2e.
+const hex = (c: string | null) => c?.toLowerCase() ?? null;
+describe('the colour rendered', () => {
+	afterEach(() => siteTheme.set(null));
+
+	it('none on the server, which does not know the theme of the visitor (the page of a spot drawn there)', () => {
+		const out = render(PointWeather, {
+			props: { lang: 'fr', weather: rainy(), parts: ['rain', 'days'], now: NOW }
+		}).body;
+		expect(coloured(out)).toEqual([]);
+		const station = render(CoastalStation, { props: { lang: 'fr', station: station6(0.2) } }).body;
+		expect(coloured(station)).toEqual([]);
+	});
+
+	for (const theme of THEMES) {
+		it(`in the board of a place, ${theme}: its day from 0.5 mm by its wettest hour, its hour by its peak`, () => {
+			const board = (rainMm: number, rainPeakMmH: number) => {
+				const w = rainy();
+				w.daily[0] = { ...w.daily[0], rainMm, rainPeakMmH };
+				const state = {
+					lang: 'fr',
+					units: 'metric',
+					w,
+					order: [],
+					tide: null,
+					readAt: NOW
+				} as unknown as PlaceState;
+				return coloured(render(HereBoard, { props: { state, dark: theme === 'dark' } }).body);
+			};
+			const wet = board(6.4, 3);
+			expect(wet.find((g) => g.text === `${number('fr', 6.4)} mm`)?.colour).toBe(hex(dayRainTone(theme, 3)));
+			// 0.3 mm is no wet day: written, without colour.
+			expect(board(0.3, 3).some((g) => g.text === `${number('fr', 0.3)} mm`)).toBe(false);
+		});
+
+		it(`in the loupe, ${theme}: a wet day by its wettest hour, on the ground of the loupe`, () => {
+			const w = recorded();
+			w.daily = w.daily.map((d) => ({ ...d, rainMm: 6.4, rainPeakMmH: 3 }));
+			const out = render(TimeLoupe, {
+				props: { lang: 'fr', w, now: dayOf(w), units: DEFAULT_UNITS, dark: theme === 'dark' }
+			}).body;
+			const fills = [...out.matchAll(/fill="(#[0-9a-f]{6})"[^>]*>6 mm</gi)].map(([, f]) => f.toLowerCase());
+			expect(fills.length).toBeGreaterThan(0);
+			for (const f of fills) expect(f).toBe(hex(dayRainTone(theme, 3, 'loupe')));
+		});
+
+		it(`in the station of a spot, ${theme}: the rain of 6 minutes by its rate`, () => {
+			siteTheme.set(theme);
+			const got = coloured(render(CoastalStation, { props: { lang: 'fr', station: station6(0.2) } }).body);
+			// 0.2 mm in 6 minutes is 2 mm/h.
+			expect(got.find((g) => g.text === `${number('fr', 0.2)} mm`)?.colour).toBe(hex(rainTone(theme, 2)));
+		});
+	}
+
+	it('the loupe on its own ground: a class the loupe tones apart from the page', () => {
+		// The loupe's ground is checked by a class whose tone differs there (the test above would not see it otherwise).
+		const apart = THEMES.flatMap((t) =>
+			RAIN_SCALE.map(([from]) => [t, from] as const).filter(
+				([, v]) => dayRainTone(t, v, 'loupe') !== dayRainTone(t, v)
+			)
+		);
+		expect(apart.length).toBeGreaterThan(0);
+		for (const [theme, peak] of apart) {
+			const w = recorded();
+			w.daily = w.daily.map((d) => ({ ...d, rainMm: 6.4, rainPeakMmH: peak }));
+			const out = render(TimeLoupe, {
+				props: { lang: 'fr', w, now: dayOf(w), units: DEFAULT_UNITS, dark: theme === 'dark' }
+			}).body;
+			const fill = /fill="(#[0-9a-f]{6})"[^>]*>6 mm</i.exec(out)?.[1]?.toLowerCase();
+			expect(fill, `${theme} ${peak}`).toBe(hex(dayRainTone(theme, peak, 'loupe')));
+		}
+	});
+});
+
+// A time of the first day of the answer: the loupe draws its days from it.
+const dayOf = (w: Point) => Date.parse(`${w.daily[0].date}T10:00:00Z`) / 1000;
+
+// A station of a spot, by the sea at Brest (a public place), with only its rain of 6 minutes.
+function station6(precip6mMm: number): SpotStationReading {
+	return {
+		spotId: 'brest',
+		spotName: 'Brest',
+		status: 'ok',
+		station: null,
+		distanceKm: null,
+		comparable: true,
+		measure: {
+			measuredUtc: NOW - 600,
+			measuredAt: null,
+			ageMinutes: 10,
+			windSpeedKmh: null,
+			windGustKmh: null,
+			windFromDeg: null,
+			windRelative: null,
+			airTempC: null,
+			humidityPct: null,
+			pressureHpa: null,
+			precip6mMm
+		},
+		comparison: null,
+		stale: false,
+		maxAgeHours: null,
+		maxComparableKm: null,
+		note: null,
+		derived: [],
+		licence: null,
+		attribution: null
+	};
+}
 
 // Every other writing of a quantity of rain of the site, in its source: the element it is written in takes its colour from the
 // table of the radar (`rainTone`, `dayRainColour`, `dayRainTone`, `stripTone(…, 'rain', …)`). A writing put back in the ink of

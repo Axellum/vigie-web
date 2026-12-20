@@ -273,28 +273,33 @@ export function tempTone(
 }
 
 /**
- * The colour of a quantity of rain the site writes, as the card colours its own: the class of the radar of its rate (`mm` over
- * `minutes`, so a rate in mm/h is itself and a quarter hour's 0.3 mm is 1.2 mm/h), at least the first; none for a value written
- * 0 with `digits` decimals, nor for one unknown.
+ * The colour of a quantity of rain the site writes, by the site's rule: the class of the radar of its rate (`mm` over `minutes`,
+ * so a rate in mm/h is itself, a quarter hour's 0.3 mm is 1.2 mm/h and the 3 mm of three hours are 1 mm/h), at least the first;
+ * none for a value written 0 with `digits` decimals, nor for one unknown, nor before the theme is known (`theme` null: the server
+ * does not know the visitor's, kept in their browser). The card writes its quarter hours in one blue and colours the sum of its
+ * columns of several hours: it is to follow this rule.
  */
 export function rainTone(
-	theme: ToneTheme,
+	theme: ToneTheme | null,
 	mm: number | null | undefined,
 	minutes = 60,
 	digits = 1,
 	where: ToneGround = 'page'
 ): string | null {
-	if (!num(mm) || rounded(mm, digits) <= 0) return null;
+	if (theme == null || !num(mm) || rounded(mm, digits) <= 0) return null;
 	return stripTone(theme, 'rain', Math.max(0.1, (mm * 60) / minutes), where);
 }
 
 /**
  * The colour of a day's rain as the card colours it: from 0.5 mm (its wet day), the class of the radar of its wettest hour
- * (`dayRainTone`); none below, nor unknown.
+ * (`dayRainTone`); none below, nor unknown, nor before the theme is known. Given the day itself, so that its total and its
+ * wettest hour are not mistaken for each other where it is written.
  */
 export const dayRainColour = (
-	theme: ToneTheme,
-	mm: number | null | undefined,
-	peakMmH: number | null | undefined,
+	theme: ToneTheme | null,
+	day: { rainMm?: number | null; rainPeakMmH?: number | null } | null | undefined,
 	where: ToneGround = 'page'
-): string | null => (num(mm) && mm >= 0.5 ? dayRainTone(theme, peakMmH, where) : null);
+): string | null =>
+	theme != null && num(day?.rainMm) && (day.rainMm as number) >= 0.5
+		? dayRainTone(theme, day.rainPeakMmH, where)
+		: null;
