@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
@@ -551,8 +552,8 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
       Text(SeaBoard.ribbonRight(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     Spacer(Modifier.height(6.dp))
-    // Above the ribbon in the order of the touches (`zIndex`): the touch of an arrow reaches over the top of the ribbon.
-    Box(Modifier.width(r.w.dp).height(25.dp).zIndex(1f)) {
+    // Above the title in the order of the touches (`zIndex`): the touch of an arrow reaches up over it, never onto the ribbon.
+    Box(Modifier.width(r.w.dp).height(SeaBoard.PILL_ROW.dp).zIndex(1f)) {
       val left = SeaBoard.pillLeft(r, index, wide)
       Row(
         Modifier.offset(x = left.dp).width(pillW.dp).height(23.dp).clip(RoundedCornerShape(12.dp)).background(pillBg),
@@ -638,25 +639,30 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
   }
 }
 
-/** An arrow of the pill as drawn: an hour earlier or later; faded where there is none. Its touch is an [ArrowTouch]. */
+/**
+ * An arrow of the pill as drawn: an hour earlier or later; faded where there is none. Its touch, and what a screen reader
+ * says of it, is an [ArrowTouch]: the glyph itself is hidden from the reader.
+ */
 @Composable
 private fun PillArrow(glyph: String, on: Boolean, pal: BoardPalette) {
-  Box(Modifier.width(SeaBoard.ARROW_W.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
+  Box(Modifier.width(SeaBoard.ARROW_W.dp).fillMaxHeight().clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
     Text(glyph, color = pal.onPill.copy(alpha = if (on) 1f else 0.35f), fontSize = fs(11f), maxLines = 1)
   }
 }
 
 /**
- * The touch of an arrow of the pill: a square of Android's 48 dp starting at [x] (dp), centred on the pill's 23 dp, drawing
- * nothing; still where there is no hour that way. [label] is what a screen reader says, once.
+ * The touch of an arrow of the pill: a square of Android's 48 dp starting at [x] (dp), ending where the ribbon begins
+ * ([SeaBoard.ARROW_TOUCH_TOP]), drawing nothing. None where there is no hour that way: the faded arrow takes no touch and
+ * a screen reader does not stop on it. [label] is what the reader says (« Heure précédente », « Heure suivante »).
  */
 @Composable
 private fun ArrowTouch(x: Float, label: String, on: Boolean, onClick: () -> Unit) {
+  if (!on) return
   val side = SeaBoard.ARROW_TOUCH
   Box(
-    Modifier.offset(x = x.dp, y = (23f / 2 - side / 2).dp)
+    Modifier.offset(x = x.dp, y = SeaBoard.ARROW_TOUCH_TOP.dp)
       .size(side.dp)
-      .clickable(enabled = on, role = Role.Button, onClick = onClick)
+      .clickable(role = Role.Button, onClick = onClick)
       .semantics { contentDescription = label },
   )
 }

@@ -123,8 +123,8 @@ class EnglishBoardsTest {
     assertEquals("Wind and gusts (km/h)", SeaBoard.ribbonWindLabel())
     assertEquals("rip currents in orange", SeaBoard.ribbonBainesKey())
     assertEquals("Now", SeaBoard.ribbonNow())
-    assertEquals("One hour earlier", SeaBoard.ribbonPrev())
-    assertEquals("One hour later", SeaBoard.ribbonNext())
+    assertEquals("Previous hour", SeaBoard.ribbonPrev())
+    assertEquals("Next hour", SeaBoard.ribbonNext())
     assertEquals("See what the sea is made of", SeaBoard.tileOpenLabel(false))
     assertEquals("Back to activities", SeaBoard.tileOpenLabel(true))
     val baseHour = 1_795_856_400L // 28/11/2026 10:00 in Paris (UTC+1)
@@ -178,8 +178,8 @@ class EnglishBoardsTest {
     assertEquals("Vent et rafales (km/h)", SeaBoard.ribbonWindLabel())
     assertEquals("baïnes en orange", SeaBoard.ribbonBainesKey())
     assertEquals("Maintenant", SeaBoard.ribbonNow())
-    assertEquals("Une heure plus tôt", SeaBoard.ribbonPrev())
-    assertEquals("Une heure plus tard", SeaBoard.ribbonNext())
+    assertEquals("Heure précédente", SeaBoard.ribbonPrev())
+    assertEquals("Heure suivante", SeaBoard.ribbonNext())
   }
 
   @Test
