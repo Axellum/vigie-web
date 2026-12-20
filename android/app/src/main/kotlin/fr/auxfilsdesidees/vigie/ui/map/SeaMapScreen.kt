@@ -122,6 +122,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.BundledMap
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
@@ -216,7 +217,11 @@ fun SeaMapScreen(
   val resources = LocalResources.current
   val density = LocalDensity.current
   val scope = rememberCoroutineScope()
-  LaunchedEffect(viewModel) { viewModel.load() }
+  val configuration = LocalConfiguration.current
+  LaunchedEffect(viewModel, configuration) {
+    Lang.sync(context)
+    viewModel.load()
+  }
 
   // Where the map looks, kept when the screen turns: the place shown at first.
   var camera by rememberSaveable { mutableStateOf(choices.currentPlace?.place?.let { listOf(it.lat, it.lon, START_ZOOM) } ?: FRANCE) }

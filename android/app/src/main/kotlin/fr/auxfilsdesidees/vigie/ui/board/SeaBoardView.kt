@@ -373,7 +373,7 @@ internal fun BoardBell(on: Boolean, label: String, pal: BoardPalette, modifier: 
 /** A line of 1 px on top of a row (the card's `border-top`). */
 private fun Modifier.drawTopRule(colour: Color): Modifier = drawBehind { drawLine(colour, Offset(0f, density / 2), Offset(size.width, density / 2), strokeWidth = density) }
 
-/** The hours over the strips, each at its quarter of the 24 hours. */
+/** The hours over the strips: all four when they fit, or first and last only when they would overlap at 360 dp. */
 @Composable
 private fun Ticks(ticks: List<String>, pal: BoardPalette, modifier: Modifier) {
   Layout(
@@ -382,7 +382,8 @@ private fun Ticks(ticks: List<String>, pal: BoardPalette, modifier: Modifier) {
   ) { measurables, constraints ->
     val placeables = measurables.map { it.measure(Constraints()) }
     val width = constraints.maxWidth
-    layout(width, constraints.maxHeight) { placeables.forEachIndexed { i, p -> p.placeRelative((width * i / ticks.size.toFloat()).toInt(), 0) } }
+    val placed = SeaBoard.placeTicks(placeables.map { it.width }, width, (3 * density).toInt())
+    layout(width, constraints.maxHeight) { placed.forEach { (i, x) -> placeables[i].placeRelative(x, 0) } }
   }
 }
 
