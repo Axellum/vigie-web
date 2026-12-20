@@ -4,8 +4,10 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.BeachTide
+import fr.auxfilsdesidees.vigie.data.DangerBand
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RatingBand
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.ui.Words
 import java.util.Locale
@@ -392,8 +394,127 @@ object NearbyBoard {
     return heights.mapNotNull(b::levelAt).maxOrNull()
   }
 
-  /** The height above which the highest level of the bulletin holds (« 3 au-dessus de 3 000 m »); null when it holds everywhere. */
+  /** The bands of altitude worth a line: only when the danger changes with the altitude. */
+  private fun altitudeBands(ratings: List<DangerBand>): List<RatingBand> {
+    val bands = ratings.filter { it.lowerM != null || it.upperM != null }
+    return if (bands.size > 1 && bands.map { it.level }.toSet().size > 1)
+      bands.map { RatingBand(it.level, it.lowerM, it.upperM, it.period) }
+    else emptyList()
+  }
+
+  private fun heightRank(r: RatingBand): Int =
+    when {
+      r.lowerM != null -> 0
+      r.upperM != null -> 1
+      else -> 2
+    }
+
+  private fun periodRank(period: String?): Int =
+    when (period) {
+      "earlier" -> 0
+      "later" -> 2
+      else -> 1
+    }
+
+  /**
+   * The bands of a bulletin worth a line (same rule as the site's `ratingBands` in `avalanches.ts` / vigie-api#380):
+   * without `earlier`/`later`, only when the danger changes with the altitude; with them, every band with its part of the day,
+   * upper bands first and each in the order of its day, the same level at both parts merged into one whole-day line, and a
+   * trailing maximum line when every band stays under [AvalancheBulletin.maxLevel].
+   */
+  fun ratingBands(b: AvalancheBulletin): List<RatingBand> {
+    if (b.bands.none { it.period != null }) return altitudeBands(b.bands)
+    val kept = LinkedHashMap<String, RatingBand>()
+    for (r in b.bands) {
+      val key = "${r.level}|${r.lowerM ?: ""}|${r.upperM ?: ""}"
+      val had = kept[key]
+      if (had == null) kept[key] = RatingBand(r.level, r.lowerM, r.upperM, r.period)
+      else if (had.period != r.period) kept[key] = had.copy(period = null)
+    }
+    val bands = kept.values.toMutableList()
+    if (bands.none { it.period != null }) {
+      return altitudeBands(bands.map { DangerBand(it.level, it.lowerM, it.upperM, it.period) })
+    }
+    bands.sortWith(compareBy<RatingBand>({ heightRank(it) }, { periodRank(it.period) }, { -it.level }))
+    val most = bands.maxOf { it.level }
+    if (b.maxLevel != null && most < b.maxLevel) {
+      bands += RatingBand(b.maxLevel, null, null, peak = true)
+    }
+    return bands
+  }
+
+  /** Whether the lines of a bulletin say its danger changes during the day. */
+  fun changesInTheDay(bands: List<RatingBand>): Boolean = bands.any { it.period != null || it.peak }
+
+  /** The bands to draw on the altitude bar: unchanged when there are no periods, merged otherwise (same level both parts). */
+  fun chartBands(b: AvalancheBulletin): List<DangerBand> {
+    if (b.bands.none { it.period != null }) return b.bands
+    val kept = LinkedHashMap<String, DangerBand>()
+    for (r in b.bands) {
+      val key = "${r.level}|${r.lowerM ?: ""}|${r.upperM ?: ""}"
+      val had = kept[key]
+      if (had == null) kept[key] = r.copy(period = null)
+    }
+    return kept.values.toList()
+  }
+
+  /** The altitude wording of a rating band, or null when it spans every altitude. */
+  fun elevationText(band: RatingBand): String? =
+    when {
+      band.lowerM != null && band.upperM != null ->
+        Lang.pick("de ${metres(band.lowerM)} à ${metres(band.upperM)}", "from ${metres(band.lowerM)} to ${metres(band.upperM)}")
+      band.lowerM != null -> Lang.pick("au-dessus de ${metres(band.lowerM)}", "above ${metres(band.lowerM)}")
+      band.upperM != null -> Lang.pick("au-dessous de ${metres(band.upperM)}", "below ${metres(band.upperM)}")
+      else -> null
+    }
+
+  /** A line of the levels in words, after its level: "d’abord, …" / "puis, …" ("earlier, …" / "later, …"), never an hour. */
+  fun bandText(band: RatingBand): String {
+    if (band.peak) return Lang.pick("maximum du bulletin", "bulletin maximum")
+    val whenPart =
+      when (band.period) {
+        "earlier" -> Lang.pick("d’abord, ", "earlier, ")
+        "later" -> Lang.pick("puis, ", "later, ")
+        else -> ""
+      }
+    val elev = elevationText(band) ?: if (band.period != null) Lang.pick("à toutes les altitudes", "at every altitude") else ""
+    return whenPart + elev
+  }
+
+  /** « 2 · Limité » / « 2 · Moderate ». */
+  fun avalancheLevelLabel(level: Int): String {
+    val word = HomeBoard.avalancheWord(level, Lang.en).replaceFirstChar { it.titlecase(upperLocale()) }
+    return "$level · $word"
+  }
+
+  /** Styled parts of a day-change line under the main level: "D’abord, à toutes les altitudes : 2 · Limité". */
+  fun dayBandParts(band: RatingBand): List<Part> {
+    val label = bandText(band).replaceFirstChar { it.titlecase(upperLocale()) }
+    val level = Part(avalancheLevelLabel(band.level), HomeBoard.avalancheTone(band.level), bold = true)
+    // A level of the whole day at every height, among bands that change: nothing to say before it, as on the site.
+    return if (label.isEmpty()) listOf(level) else listOf(Part(if (Lang.en) "$label: " else "$label${NBSP}: "), level)
+  }
+
+  fun dayBandLine(band: RatingBand): String = dayBandParts(band).joinToString("") { it.text }
+
+  fun peakLevelLabel(max: Int): String = Lang.pick("$max (maximum du bulletin)", "$max (bulletin maximum)")
+
+  /**
+   * The line under the level of an area. The bulletin goes higher than the area: « 3 plus haut », as it always said, or, when
+   * the level changes during the day, « 3 (maximum du bulletin) », the lines of the day saying where and when. Else the massif.
+   */
+  fun levelNote(level: Int, b: AvalancheBulletin): String {
+    val max = b.maxLevel
+    return when {
+      max == null || max <= level -> b.region?.let(::massifLabel) ?: ""
+      changesInTheDay(ratingBands(b)) -> peakLevelLabel(max)
+      else -> higherUpLabel(max)
+    }
+  }
+
+  /** The height above which the highest level of the bulletin holds (« 3 au-dessus de 3 000 m »); null when it holds everywhere or changes in the day. */
   fun threshold(b: AvalancheBulletin): Int? {
+    if (changesInTheDay(ratingBands(b))) return null
     val max = b.maxLevel ?: return null
     return b.bands.filter { it.level == max }.mapNotNull { it.lowerM }.minOrNull()
   }
@@ -435,7 +556,7 @@ object NearbyBoard {
     val level = b?.let { areaLevel(a, it) }
     if (b != null && level != null && level in 1..5) {
       out += Part(Lang.pick("Avalanches${NBSP}: ", "Avalanches: "))
-      out += Part("$level ${HomeBoard.avalancheWord(level)}", HomeBoard.avalancheTone(level), bold = true)
+      out += Part("$level ${HomeBoard.avalancheWord(level, Lang.en)}", HomeBoard.avalancheTone(level), bold = true)
       val max = b.maxLevel
       val above = threshold(b)
       out += Part(
