@@ -117,13 +117,14 @@ class EnglishBoardsTest {
     assertEquals("next 24 h", SeaBoard.in24hLabel())
     assertEquals("Vigie rules, not for safety or navigation", SeaBoard.rulesNote())
     assertEquals(listOf("10", "16", "22", "04"), SeaBoard.ticks(now, off))
-    assertEquals("Tide · 24 h", SeaBoard.tideTitle())
-    assertEquals("not for navigation", SeaBoard.notForNav())
-    assertEquals("Next hours", SeaBoard.nextHoursTitle())
-    assertEquals("every 3 h", SeaBoard.every3h())
-    assertEquals("Waves", SeaBoard.rowWaves())
-    assertEquals("Period", SeaBoard.rowPeriod())
-    assertEquals("Wind", SeaBoard.rowWind())
+    assertEquals("The 72 hours", SeaBoard.ribbonTitle())
+    assertEquals("tiles at the chosen hour", SeaBoard.ribbonRight())
+    assertEquals("Swell (m) · Vigie score", SeaBoard.ribbonSwellLabel())
+    assertEquals("Wind and gusts (km/h)", SeaBoard.ribbonWindLabel())
+    assertEquals("rip currents in orange", SeaBoard.ribbonBainesKey())
+    assertEquals("Now", SeaBoard.ribbonNow())
+    assertEquals("Previous hour", SeaBoard.ribbonPrev())
+    assertEquals("Next hour", SeaBoard.ribbonNext())
     assertEquals("See what the sea is made of", SeaBoard.tileOpenLabel(false))
     assertEquals("Back to activities", SeaBoard.tileOpenLabel(true))
     val baseHour = 1_795_856_400L // 28/11/2026 10:00 in Paris (UTC+1)
@@ -148,13 +149,19 @@ class EnglishBoardsTest {
         waterCredit = "Copernicus",
         readUtc = now,
       )
-    val tableEn = SeaBoard.table(beach, now, off)!!
-    assertEquals(listOf("10h", "13h", "16h", "19h", "22h", "01h", "04h", "07h"), tableEn.hours)
+    val ribbonEn = SeaBoard.ribbon(beach, now, off, 355f)!!
+    // The hours of the ribbon every 6 hours, and the days: Saturday the 28th (today) and Sunday.
+    assertEquals(listOf("12:00", "18:00", "00:00", "06:00", "12:00"), ribbonEn.words.filter { it.tone == "t3" }.map { it.text })
+    assertEquals(listOf("Sat", "Sun"), ribbonEn.words.filter { it.tone == "accent" || it.y == 11f }.map { it.text })
+    assertEquals("10:07", SeaBoard.ribbonLabel(ribbonEn.hours, 0, now, off))
+    assertEquals("Sat${nb}14:00", SeaBoard.ribbonLabel(ribbonEn.hours, 4, now, off))
     assertEquals("Data: Open-Meteo, Copernicus, French Ministry of Health (data.gouv.fr) · relayed by Vigie", SeaBoard.credits(beach))
 
     LangRes.french()
-    val tableFr = SeaBoard.table(beach, now, off)!!
-    assertEquals(listOf("10${nb}h", "13${nb}h", "16${nb}h", "19${nb}h", "22${nb}h", "1${nb}h", "4${nb}h", "7${nb}h"), tableFr.hours)
+    val ribbonFr = SeaBoard.ribbon(beach, now, off, 355f)!!
+    assertEquals(listOf("12${nb}h", "18${nb}h", "0${nb}h", "6${nb}h", "12${nb}h"), ribbonFr.words.filter { it.tone == "t3" }.map { it.text })
+    assertEquals(listOf("Sam", "Dim"), ribbonFr.words.filter { it.tone == "accent" || it.y == 11f }.map { it.text })
+    assertEquals("Sam${nb}14${nb}h", SeaBoard.ribbonLabel(ribbonFr.hours, 4, now, off))
     assertEquals("Données${nb}: Open-Meteo, Copernicus, ministère de la Santé (data.gouv.fr) · relayées par Vigie", SeaBoard.credits(beach))
     assertEquals("Plage 1", SeaBoard.beachN(0))
     assertEquals("d’ouest", SeaBoard.from(270.0))
@@ -165,13 +172,14 @@ class EnglishBoardsTest {
     assertEquals("dans les 24 h", SeaBoard.in24hLabel())
     assertEquals("Règles de Vigie, pas pour la sécurité ni la navigation", SeaBoard.rulesNote())
     assertEquals(listOf("10${nb}h", "16${nb}h", "22${nb}h", "4${nb}h"), SeaBoard.ticks(now, off))
-    assertEquals("Marée · 24 h", SeaBoard.tideTitle())
-    assertEquals("pas pour la navigation", SeaBoard.notForNav())
-    assertEquals("Les prochaines heures", SeaBoard.nextHoursTitle())
-    assertEquals("toutes les 3 h", SeaBoard.every3h())
-    assertEquals("Vagues", SeaBoard.rowWaves())
-    assertEquals("Période", SeaBoard.rowPeriod())
-    assertEquals("Vent", SeaBoard.rowWind())
+    assertEquals("Les 72 heures", SeaBoard.ribbonTitle())
+    assertEquals("tuiles à l’heure choisie", SeaBoard.ribbonRight())
+    assertEquals("Houle (m) · note de Vigie", SeaBoard.ribbonSwellLabel())
+    assertEquals("Vent et rafales (km/h)", SeaBoard.ribbonWindLabel())
+    assertEquals("baïnes en orange", SeaBoard.ribbonBainesKey())
+    assertEquals("Maintenant", SeaBoard.ribbonNow())
+    assertEquals("Heure précédente", SeaBoard.ribbonPrev())
+    assertEquals("Heure suivante", SeaBoard.ribbonNext())
   }
 
   @Test

@@ -2,8 +2,8 @@ package fr.auxfilsdesidees.vigie.ui.board
 
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Beach
+import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.SeaHour
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -14,9 +14,10 @@ import kotlin.math.sin
 
 /**
  * The Sea page of the Home Assistant card (`pageSea` of `vigie-card.js`, sketch « Mer · sous-menu des plages » chosen on
- * 2026-11-27), as pure functions so that the JVM tests it: a tab per followed spot, the name with the tide and the water, six
- * tiles (waves, swell, wind, the baïnes, the class of the water, the lifeguards or the sun), the verdicts of the activities
- * hour by hour, the tide of 24 hours and the next hours by 3 hours, then who the values are from. The words are the card's
+ * 2026-11-27), with the ribbon of the 72 hours of its Sea page (`marineRibbon`, sketch C chosen on 2026-12-20), as pure functions
+ * so that the JVM tests it: a tab per followed spot, the name with the tide and the water, the ribbon of the tide, the swell and
+ * the wind with its one cursor, six tiles at the hour chosen on it (waves, swell, wind, the baïnes, the class of the water, the
+ * lifeguards or the sun), the verdicts of the activities hour by hour, then who the values are from. The words are the card's
  * French ones; the sizes are its narrow layout's px, in dp ([SeaBoardView]).
  */
 internal object SeaBoard {
@@ -51,13 +52,22 @@ internal object SeaBoard {
     return b.hours.filter { hourOf(it.timeUtc) >= from }
   }
 
+  /**
+   * The forecast's hour of [now] itself (the card's `H0`): none when the forecast has no such hour, never the hour after it
+   * (an hour missing showed the values of the next one under the name of the hour chosen).
+   */
+  fun hourAt(b: Beach, now: Long): SeaHour? {
+    val h = hourFrom(now)
+    return b.hours.firstOrNull { hourOf(it.timeUtc) == h }
+  }
+
   // ------------------------------------------------------------------------------------------------------------ the head
 
   /** The name, « La mer descend · basse mer 15 h 20 · coef. 85 (estimé) », and the water (« 15° ») when known. */
   data class Head(val name: String, val line: String?, val water: String?, val waterC: Double? = null)
 
   fun head(b: Beach, name: String, now: Long, offsetS: Int): Head {
-    val h0 = hours(b, now).firstOrNull()
+    val h0 = hourAt(b, now)
     val next = b.extremes.firstOrNull { it.timeUtc > now }
     val trend = h0?.tideTrend?.takeIf { it == "rising" || it == "falling" } ?: next?.let { if (it.high) "rising" else "falling" }
     val parts = mutableListOf<String>()
@@ -138,13 +148,14 @@ internal object SeaBoard {
   }
 
   /**
-   * The six tiles: what the sea, the swell and the wind do in the hour under way, then the baïnes, the class of the water and
+   * The six tiles: what the sea, the swell and the wind do in the hour of [now] (the hour chosen on the ribbon, [ribbonTime]),
+   * then the baïnes from that moment, the class of the water and
    * the lifeguards, the sun on the tiles left. [level]: the shorter words, when a word of a tile would be cut (1: without the
    * directions in words, the arrows keep them; 2: without the state of the sea either, and the shorter names). [toParts]: the
    * waves and the swell open what the sea is made of ([parts]), the swell with its « › ».
    */
   fun tiles(b: Beach, now: Long, offsetS: Int, level: Int = 0, toParts: Boolean = false): List<Tile> {
-    val h0 = hours(b, now).firstOrNull()
+    val h0 = hourAt(b, now)
     val tight = level >= 2
     fun dir(deg: Double?) = if (level < 1 && deg != null) Lang.pick(FROM, FROM_EN)[sector(deg)] else null
     fun line(vararg p: String?) = listOf(Part(p.filterNotNull().filter { it.isNotEmpty() }.joinToString(" · ")))
@@ -353,7 +364,7 @@ internal object SeaBoard {
 
   /**
    * A part of the sea: its name and its kind (« Houle principale », « longue, du large »), its [tone] (`rain`, `night`,
-   * `yellow`), its height (« 2,4 m », « – » when [none]) and what is known of it (« 9 s · de O »). On the rose, the end of its
+   * `yellow`), its height (« 2,4 m », empty when [none]) and what is known of it (« 9 s · de O »). On the rose, the end of its
    * line ([x], [y]), from the centre towards where it goes, as long as it is high; null without a line.
    */
   data class SeaPart(val name: String, val kind: String, val tone: String, val none: Boolean, val value: String, val right: String, val x: Float?, val y: Float?)
@@ -362,20 +373,20 @@ internal object SeaBoard {
   data class RoseLetter(val text: String, val x: Float, val y: Float)
 
   /**
-   * What the sea is made of in the hour under way: its [title] (« La mer à 15 h »), the rose ([r] its radius, [s] the side of
+   * What the sea is made of in the hour of [now] (the hour chosen on the ribbon): its [title] (« La mer à 15 h »), the rose ([r] its radius, [s] the side of
    * its square), its letters, the three parts, its [note], and the [model] of the waves (« Météo-France ») for a wide page.
    * [bodyH]: on a phone, the height of the rows of the activities it stands in for (0 on a wide page).
    */
   data class SeaParts(val title: String, val r: Float, val s: Float, val letters: List<RoseLetter>, val parts: List<SeaPart>, val note: String, val model: String?, val bodyH: Float)
 
   /**
-   * What the sea is made of in the hour under way (the card's `beachParts`, sketch B « La mer décomposée »): the primary swell,
+   * What the sea is made of in the hour of [now] (the card's `beachParts`, sketch B « La mer décomposée »): the primary swell,
    * the secondary swell and the wind sea, each with its height, its period and where it comes from, and a rose where each is a
    * line from the centre towards where it goes, as long as it is high. The model gives the wind sea neither a direction nor a
    * period: it is drawn along the wind, and the note says so. Null without the three heights. [bodyH]: see [SeaParts].
    */
   fun parts(b: Beach, now: Long, offsetS: Int, w: Float, bodyH: Float = 0f): SeaParts? {
-    val h0 = hours(b, now).firstOrNull() ?: return null
+    val h0 = hourAt(b, now) ?: return null
     val sw1 = h0.swellM ?: return null
     val sw2 = h0.secondarySwellM ?: return null
     val ww = h0.windWaveM ?: return null
@@ -416,7 +427,8 @@ internal object SeaBoard {
           x = round1(o + sin(a) * len)
           y = round1(o - cos(a) * len)
         }
-        SeaPart(p.name, if (none) Lang.pick("presque rien", "negligible") else p.kind, p.tone, none, if (none) "–" else "${HomeBoard.fmt(p.m, 1)}${NBSP}m", right, x, y)
+        // « presque rien » says it: no figure, and never a dash in place of one.
+        SeaPart(p.name, if (none) Lang.pick("presque rien", "negligible") else p.kind, p.tone, none, if (none) "" else "${HomeBoard.fmt(p.m, 1)}${NBSP}m", right, x, y)
       }
     val hs = h0.waveM
     val hmax = if (hs != null && hs >= PART_MIN_M) "${HomeBoard.fmt(hs * HMAX_FACTOR, 1)}${NBSP}m" else null
@@ -435,77 +447,329 @@ internal object SeaBoard {
 
   private fun round1(v: Double): Float = (Math.round(v * 10) / 10.0).toFloat()
 
-  // ------------------------------------------------------------------------------------------------------------- the tide
+  // ----------------------------------------------------------------------------------------------------------- the ribbon
 
-  /** A high or low water on the curve: its point, its words and where they are centred. */
-  data class TideMark(val x: Float, val y: Float, val text: String, val low: Boolean, val textX: Float)
-
-  /** An hour under the curve: its words, where they stand (`start`, `middle`, `end`) and whether it is the hour under way. */
-  data class TideHour(val x: Float, val text: String, val anchor: String, val accent: Boolean)
-
-  data class TideCurve(val w: Float, val h: Float, val points: List<Pair<Float, Float>>, val nowX: Float, val y0: Float, val y1: Float, val marks: List<TideMark>, val hours: List<TideHour>)
-
-  /** The tide of the next 24 hours at the beach in [w] × [h] dp (`tideCurve` of the card); null with fewer than 6 heights. */
-  fun tide(b: Beach, now: Long, offsetS: Int, w: Float, h: Float): TideCurve? {
-    val pts0 = hours(b, now).filter { it.tideM != null && it.timeUtc >= now - 1800 && it.timeUtc <= now + 24 * 3600 }
-    if (pts0.size < 6) return null
-    val fs = 12f
-    val y0 = 24f
-    val y1 = h - 20
-    val pad = 4f
-    val t0 = pts0.first().timeUtc
-    val t1 = pts0.last().timeUtc
-    val amp = max(0.2, pts0.maxOf { abs(it.tideM!!) }) * 1.12
-    fun x(t: Long) = pad + ((t - t0).toFloat() / (t1 - t0)) * (w - 2 * pad)
-    fun y(v: Double) = (y1 - ((v + amp) / (2 * amp)) * (y1 - y0)).toFloat()
-    val points = pts0.map { x(it.timeUtc) to y(it.tideM!!) }
-    fun half(txt: String) = txt.length * (fs + 1) * 0.29f
-    fun fit(px: Float, txt: String) = max(half(txt), min(w - half(txt), px))
-    val taken = mutableListOf<Pair<Float, Float>>()
-    val marks =
-      b.extremes.filter { it.timeUtc in t0..t1 && it.heightM.isFinite() }.map { e ->
-        val px = x(e.timeUtc)
-        val txt = "${if (e.high) Lang.pick("PM", "HW") else Lang.pick("BM", "LW")} ${HomeBoard.hm(e.timeUtc, offsetS)}"
-        val xt = fit(px, txt)
-        if (!e.high) taken += (xt - half(txt)) to (xt + half(txt))
-        TideMark(px, y(e.heightM), txt, !e.high, xt)
-      }
-    val hours =
-      listOf(t0 to "start", (t0 + t1) / 2 to "middle", t1 to "end").mapIndexedNotNull { k, (t, a) ->
-        val txt = HomeBoard.hourOnly(t, offsetS)
-        val l = txt.length * fs * 0.6f
-        val px = x(t)
-        val g = when (a) { "start" -> px; "end" -> px - l; else -> px - l / 2 }
-        if (taken.any { (p0, p1) -> g - 8 < p1 && p0 < g + l + 8 }) null else TideHour(px, txt, a, k == 0)
-      }
-    return TideCurve(w, h, points, x(now), y0, y1, marks, hours)
+  /**
+   * The hours of the ribbon: those of the forecast and of the weather of the beach from the one under way, [BeachParser.HOURS]
+   * at most (the card's `marineHours`, joined by their time, never by their place in a list).
+   */
+  fun ribbonHours(b: Beach, now: Long): List<Long> {
+    val start = hourFrom(now)
+    val end = start + BeachParser.HOURS * 3600L
+    val all = b.hours.map { hourOf(it.timeUtc) } + (b.weather?.hours?.map { hourOf(it.timeUtc) } ?: emptyList())
+    return all.filter { it >= start && it < end }.distinct().sorted()
   }
 
-  // ------------------------------------------------------------------------------------------------------------ the table
+  /** The index of the hour [at] chosen on the ribbon of [hours]; 0 (the hour under way) without one, or when it has gone. */
+  fun ribbonIndex(hours: List<Long>, at: Long?): Int = at?.let { hours.indexOf(it) }?.takeIf { it >= 0 } ?: 0
 
-  /** A cell of the table: its words, its background (a tone and its strength, none for an empty one) and a wind arrow. */
-  data class Cell(val text: String, val tone: String? = null, val alpha: Float = 0f, val deg: Double? = null)
+  /**
+   * The moment the page shows for the hour [index] of the ribbon: now in the hour under way, else that hour (the card's
+   * `marineView`: the tiles read the hour chosen).
+   */
+  fun ribbonTime(hours: List<Long>, index: Int, now: Long): Long = hours.getOrNull(index)?.takeIf { it > hourFrom(now) } ?: now
 
-  data class Table(val hours: List<String>, val waves: List<Cell>, val periods: List<Cell>, val winds: List<Cell>)
+  /** The words of the pill: « 8 h 28 » now, « Mer 14 h » for an hour to come (the card's `marineView`). */
+  fun ribbonLabel(hours: List<Long>, index: Int, now: Long, offsetS: Int): String {
+    val t = ribbonTime(hours, index, now)
+    return if (t == now) HomeBoard.hm(now, offsetS) else "${HomeBoard.dayName(HomeBoard.localDay(t, offsetS))}$NBSP${HomeBoard.hm(t, offsetS)}"
+  }
 
-  /** The next hours by 3 hours (8 slots at most, 4 at least): the waves, their period and the wind, tinted by their strength. */
-  fun table(b: Beach, now: Long, offsetS: Int): Table? {
-    val from = hourFrom(now)
-    val byTs = hours(b, now).associateBy { hourOf(it.timeUtc) }
-    val slots = (0 until 8).map { from + it * 3 * 3600L }.filter { it in byTs }
-    if (slots.size < 4) return null
-    val list = slots.map { byTs.getValue(it) }
-    fun wave(m: Double) = when { m >= 4 -> "red" to 0.42f; m >= 3 -> "orange" to 0.4f; m >= 2 -> "yellow" to 0.34f; m >= 1 -> "rain" to 0.3f; else -> "rain" to 0.14f }
-    fun wind(v: Double) = when { v >= 80 -> "red" to 0.42f; v >= 60 -> "orange" to 0.4f; v >= 40 -> "yellow" to 0.34f; v >= 20 -> "wind" to 0.28f; else -> "wind" to 0.12f }
-    return Table(
-      hours = slots.map { ts ->
-        if (Lang.en) "${String.format(Locale.ROOT, "%02d", Math.floorMod(ts + offsetS, 86_400L) / 3600)}h"
-        else HomeBoard.hourOnly(ts, offsetS)
-      },
-      waves = list.map { h -> h.waveM?.let { m -> wave(m).let { (t, a) -> Cell(HomeBoard.fmt(m, 1), t, a) } } ?: Cell("–") },
-      periods = list.map { h -> Cell(h.wavePeriodS?.let { HomeBoard.fmt(it) } ?: "–", "t4", 0.12f) },
-      winds = list.map { h -> h.windKmh?.let { v -> wind(v).let { (t, a) -> Cell(HomeBoard.fmt(v), t, a, h.windFromDeg) } } ?: Cell("–") },
-    )
+  /** The note of Vigie in the colour of its share: green from 0.7, yellow from 0.45, else red; t3 without a note (`pointsTone`). */
+  fun pointsTone(points: Double?, outOf: Double?): String =
+    if (points == null || outOf == null || outOf <= 0) "t3" else if (points / outOf >= 0.7) "green" else if (points / outOf >= 0.45) "yellow" else "red"
+
+  /**
+   * A word of the ribbon: its [text], its baseline at [y], [x] where it is anchored ([anchor]: `start`, `middle` or `end`, as
+   * SVG's), its [size] in dp, its [tone] and the [layers] that may lie under it (the nights, the baïnes, the water of the tide:
+   * the colour of its letters is worked out on them). [halo]: a rim of the ground around its letters, as the card's.
+   */
+  data class RibbonWord(val text: String, val x: Float, val y: Float, val anchor: String, val size: Float, val tone: String, val layers: List<Layer>, val halo: Boolean)
+
+  /** A layer the ribbon lays over the ground: a tone at a strength. */
+  data class Layer(val tone: String, val alpha: Float)
+
+  /** A box of the ribbon: a night, the baïnes of a low water, a bar of the swell ([round]: its corners rounded). */
+  data class RibbonBox(val x: Float, val y: Float, val w: Float, val h: Float, val tone: String, val alpha: Float, val round: Boolean = false)
+
+  /**
+   * The ribbon of the 72 hours of the beach in [w] dp (the card's `marineRibbon`): the days and their midnights, the nights as
+   * bands, the tide in runs of hours in a row (a value the API did not give is a gap, never a line drawn across it) with the high
+   * and low waters, the coefficients beside the high water they belong to and the baïnes in orange; the swell an hour a bar in
+   * the colour of the note of Vigie, pale at night; the wind and its gusts; the hours. [hours] its axis ([ribbonHours]), each
+   * hour a bar wide and centred on it. [tideY] / [windY]: where the cursor's dots go for each hour, null where there is none.
+   */
+  data class Ribbon(
+    val w: Float,
+    val h: Float,
+    val hours: List<Long>,
+    val dayTop: Float,
+    val tideTop: Float,
+    val swellTop: Float,
+    val windTop: Float,
+    val bottom: Float,
+    val boxes: List<RibbonBox>,
+    val midnights: List<Float>,
+    val rules: List<Float>,
+    val tide: List<List<Pair<Float, Float>>>,
+    val tideFloor: Float,
+    val extremes: List<Pair<Float, Float>>,
+    val wind: List<List<Pair<Float, Float>>>,
+    val gusts: List<List<Pair<Float, Float>>>,
+    val words: List<RibbonWord>,
+    val nowX: Float?,
+    val tideY: List<Float?>,
+    val windY: List<Float?>,
+  ) {
+    /** The middle of the hour [index], where the cursor stands. */
+    fun x(index: Int): Float = xOf(hours[index])
+
+    /** The x of a moment on the axis. */
+    fun xOf(t: Long): Float = ((t - (hours.first() - 1800)).toFloat() / span()) * w
+
+    /** The hour under [x] (dp): the one whose middle is the nearest. */
+    fun indexAt(x: Float): Int = hours.indices.minBy { abs(xOf(hours[it]) - x) }
+
+    private fun span(): Float = (hours.last() + 1800 - (hours.first() - 1800)).toFloat()
+  }
+
+  /** The words of the ribbon, the card's (`ribbon_swell`, `ribbon_wind`, `pl_baines_key`, `coef_short`). */
+  fun ribbonSwellLabel(): String = Lang.pick("Houle (m) · note de Vigie", "Swell (m) · Vigie score")
+  fun ribbonWindLabel(): String = Lang.pick("Vent et rafales (km/h)", "Wind and gusts (km/h)")
+  fun ribbonBainesKey(): String = Lang.pick("baïnes en orange", "rip currents in orange")
+  fun ribbonTitle(): String = Lang.pick("Les 72 heures", "The 72 hours")
+  fun ribbonRight(): String = Lang.pick("tuiles à l’heure choisie", "tiles at the chosen hour")
+  fun ribbonAria(): String = Lang.pick("Marée, houle et vent · 72 h", "Tide, swell and wind · 72 h")
+  fun ribbonNow(): String = Lang.pick("Maintenant", "Now")
+  fun ribbonPrev(): String = Lang.pick("Heure précédente", "Previous hour")
+  fun ribbonNext(): String = Lang.pick("Heure suivante", "Next hour")
+
+  /** The width of the pill of the cursor and of the « Maintenant » button beside it (the card's `.mc-cur` and `NOW_BUTTON`). */
+  fun pillWidth(wide: Boolean): Float = if (wide) 142f else 132f
+  const val NOW_BUTTON = 92f
+
+  /** The side of the touch of each arrow of the pill (Android's 48 dp), its drawing staying the card's (28 × 23). */
+  const val ARROW_TOUCH = 48f
+
+  /** The width of an arrow of the pill, as drawn. */
+  const val ARROW_W = 28f
+
+  /** The height of the row of the pill above the ribbon (the pill, 23 dp, at its top). */
+  const val PILL_ROW = 25f
+
+  /**
+   * Where the touch of an arrow starts, from the top of the row of the pill: its [ARROW_TOUCH] end where the ribbon begins
+   * (a touch on the ribbon is the ribbon's) and reach up over the gap and the title of the section, which take none.
+   */
+  const val ARROW_TOUCH_TOP = PILL_ROW - ARROW_TOUCH
+
+  /**
+   * Where the touches of the two arrows of a pill starting at [left] start ([ARROW_TOUCH] wide, each centred on its arrow): the
+   * one of the later hour never reaches the « Maintenant » button ([NOW_BUTTON] kept at the right of a ribbon [w] wide), and
+   * moves left over the words of the pill instead.
+   */
+  fun arrowTouches(left: Float, pill: Float, w: Float): Pair<Float, Float> {
+    val earlier = left + ARROW_W / 2 - ARROW_TOUCH / 2
+    val later = min(left + pill - ARROW_W / 2 + ARROW_TOUCH / 2, w - NOW_BUTTON) - ARROW_TOUCH
+    return earlier to later
+  }
+
+  /** Where the pill of the cursor starts: under the hour chosen, stopping before the « Maintenant » button on the same row. */
+  fun pillLeft(r: Ribbon, index: Int, wide: Boolean): Float {
+    val pill = pillWidth(wide)
+    return (r.x(index) - pill / 2).coerceIn(0f, max(0f, r.w - pill - NOW_BUTTON))
+  }
+
+  /** The ribbon of [b] in [w] dp from [now]; null with fewer than two hours. [wide]: the card's wide sizes. */
+  fun ribbon(b: Beach, now: Long, offsetS: Int, w: Float, wide: Boolean = false): Ribbon? {
+    val hours = ribbonHours(b, now)
+    val n = hours.size
+    if (n < 2) return null
+    val sea = b.hours.associateBy { hourOf(it.timeUtc) }
+    val a0 = hours.first() - 1800
+    val span = (hours.last() + 1800 - a0).toFloat()
+    fun x(t: Long) = ((t - a0) / span) * w
+    val bw = 3600f / span * w
+    val tides = hours.map { sea[it]?.tideM }
+    val swells = hours.map { sea[it]?.swellM }
+    val winds = hours.map { sea[it]?.windKmh }
+    val gustsV = hours.map { sea[it]?.gustKmh }
+    val hasTide = tides.count { it != null } >= 6
+    val hasSwell = swells.any { it != null }
+    val hasWind = winds.any { it != null } || gustsV.any { it != null }
+    val dayH = 15f
+    val tideH = if (hasTide) (if (wide) 80f else 72f) else 0f
+    val swellH = if (hasSwell) (if (wide) 48f else 46f) else 0f
+    val windH = if (hasWind) (if (wide) 38f else 36f) else 0f
+    val axisH = 14f
+    val tTop = dayH
+    val sTop = tTop + tideH
+    val wTop = sTop + swellH
+    val bottom = wTop + windH
+    val h = bottom + axisH
+    val fs = if (wide) 12f else 11f
+    val night = Layer("t3", 0.13f)
+    val baine = Layer("orange", 0.28f)
+    val water = Layer("rain", 0.14f)
+    val words = mutableListOf<RibbonWord>()
+    // A word centred on x, moved to start or end at the edge when it would go past it (about 0.6 of the size a letter, halved).
+    fun word(t: String, x: Float, y: Float, size: Float, tone: String, layers: List<Layer>, halo: Boolean = true) {
+      val half = t.length * size * 0.31f + 2
+      val anchor = if (x - half < 1) "start" else if (x + half > w - 1) "end" else "middle"
+      val ax = when (anchor) { "start" -> max(x - half, 1f); "end" -> min(x + half, w - 1); else -> x }
+      words += RibbonWord(t, ax, y, anchor, size, tone, layers, halo)
+    }
+    val boxes = mutableListOf<RibbonBox>()
+    val midnights = mutableListOf<Float>()
+    // the days: a line at each midnight of the place, and its name (today in the green of the hour); a name that would not end
+    // before the right edge is left out, its line stays (the card's SVG cuts it, a Canvas does not: from about 1 h to 6 h in the
+    // morning the fourth day began past the edge); late in the evening the name of the day under way, at the left edge, is left
+    // out when it would touch the next one (the card writes both)
+    val today = HomeBoard.localDay(now, offsetS)
+    var first: RibbonWord? = null
+    hours.forEachIndexed { i, t ->
+      if (i == 0 || Math.floorMod(t + offsetS, 86_400L) < 3600) {
+        val dx = if (i == 0) 0f else x(t)
+        if (i > 0) midnights += dx
+        val day = HomeBoard.localDay(t, offsetS)
+        val name = RibbonWord(HomeBoard.dayName(day), dx + 3, dayH - 4, "start", fs, if (day == today) "accent" else "t2", emptyList(), false)
+        if (i > 0 && name.x + name.text.length * fs * 0.6f > w - 1) return@forEachIndexed
+        first?.let { f -> if (f.x + f.text.length * fs * 0.6f + 4 > name.x) words -= f }
+        first = if (i == 0) name else null
+        words += name
+      }
+    }
+    // the nights
+    hours.forEach { t -> if (sea[t]?.daylight == false) boxes += RibbonBox(x(t - 1800), tTop, bw + 0.4f, bottom - tTop, night.tone, night.alpha) }
+    val rules = mutableListOf<Float>()
+    val tideRuns = mutableListOf<List<Pair<Float, Float>>>()
+    val dots = mutableListOf<Pair<Float, Float>>()
+    var tideY: List<Float?> = List(n) { null }
+    if (hasTide) {
+      val ex = b.extremes.filter { it.heightM.isFinite() && it.timeUtc >= a0 && it.timeUtc <= a0 + span.toLong() }
+      val vs = tides.filterNotNull() + ex.map { it.heightM }
+      val lo = vs.min()
+      val hi = vs.max()
+      val top = tTop + 17
+      val bot = sTop - 19
+      fun y(v: Double) = (bot - ((v - lo) / max(hi - lo, 0.5)) * (bot - top)).toFloat()
+      val coast = onBaineCoast(b)
+      if (coast) {
+        ex.filter { !it.high }.forEach { e ->
+          val from = (e.timeUtc - 3 * 3600).coerceIn(a0, a0 + span.toLong())
+          val to = (e.timeUtc + 3 * 3600).coerceIn(a0, a0 + span.toLong())
+          if (to > from) boxes += RibbonBox(x(from), tTop, x(to) - x(from), tideH, baine.tone, baine.alpha)
+        }
+      }
+      // runs of hours in a row: a gap in the tide is a gap in the line
+      var run = mutableListOf<Pair<Float, Float>>()
+      var last = Long.MIN_VALUE
+      hours.forEachIndexed { i, t ->
+        val v = tides[i] ?: return@forEachIndexed
+        if (run.isNotEmpty() && t - last != 3600L) {
+          tideRuns += run
+          run = mutableListOf()
+        }
+        run += x(t) to y(v)
+        last = t
+      }
+      if (run.isNotEmpty()) tideRuns += run
+      tideRuns.removeAll { it.size < 2 }
+      tideY = tides.map { v -> v?.let(::y) }
+      // The words of the tide lie on the nights, the baïnes and the water of the tide, as the case may be.
+      val under = listOfNotNull(night, if (coast) baine else null, water)
+      // the high and low waters (the hour under the word), each word left out where it would touch the one before it or the key
+      val gap = if (wide) 78f else 50f
+      fun name(high: Boolean, t: Long) =
+        "${if (high) Lang.pick("PM", "HW") else Lang.pick("BM", "LW")}$NBSP${if (wide || Lang.en) HomeBoard.hm(t, offsetS) else HomeBoard.hourOnly(t, offsetS)}"
+      val key = if (coast) ribbonBainesKey() else ""
+      val keyL = if (key.isNotEmpty()) w - 3 - key.length * (fs - 1) * 0.62f - 4 else w + 1
+      val keyY = tTop + 11
+      var lastHigh = -1e9f
+      var lastLow = -1e9f
+      var highEnd = -1e9f
+      var lowEnd = -1e9f
+      ex.forEach { e ->
+        val ex0 = x(e.timeUtc)
+        val ey = y(e.heightM)
+        dots += ex0 to ey
+        val ly = if (e.high) ey - 7 else ey + 15
+        val txt = name(e.high, e.timeUtc)
+        val half = txt.length * fs * 0.31f + 2
+        val left = if (ex0 - half < 1) 1f else if (ex0 + half > w - 1) w - 1 - 2 * half else ex0 - half
+        if (ex0 - (if (e.high) lastHigh else lastLow) < gap || left < (if (e.high) highEnd else lowEnd) + 3) return@forEach
+        if (left + 2 * half > keyL && ly > keyY - fs && ly - fs < keyY) return@forEach
+        if (e.high) {
+          lastHigh = ex0
+          highEnd = left + 2 * half
+        } else {
+          lastLow = ex0
+          lowEnd = left + 2 * half
+        }
+        word(txt, ex0, ly, fs, "text", under)
+      }
+      val highs = ex.filter { it.high }
+      b.coefficients.forEach { k ->
+        val near = highs.minByOrNull { abs(it.timeUtc - k.brestHighWaterUtc) } ?: return@forEach
+        if (abs(near.timeUtc - k.brestHighWaterUtc) > 5 * 3600) return@forEach
+        word("${Lang.pick("c.", "coef ")}${HomeBoard.fmt(k.value)}", x(near.timeUtc), y(near.heightM) + 16, fs, "rain", under)
+      }
+      if (key.isNotEmpty()) words += RibbonWord(key, w - 3, keyY, "end", fs - 1, "orange", listOf(night, baine), true)
+      rules += sTop
+    }
+    // the swell, its word on a row of its own above its bars
+    if (hasSwell) {
+      val hsMax = max(2.5, swells.filterNotNull().max()) * 1.08
+      val room = swellH - fs - 6
+      words += RibbonWord(ribbonSwellLabel(), 3f, sTop + 12, "start", fs - 1, "t2", listOf(night), true)
+      hours.forEachIndexed { i, t ->
+        val m = swells[i] ?: return@forEachIndexed
+        val s = sea.getValue(t)
+        val bh = (m / hsMax).coerceIn(0.03, 1.0).toFloat() * room
+        boxes += RibbonBox(x(t - 1800) + 0.5f, wTop - 2 - bh, max(bw - 1, 1f), bh, pointsTone(s.points, s.outOf), if (s.daylight != false) 0.95f else 0.38f, round = true)
+      }
+      rules += wTop
+    }
+    // the wind and its gusts
+    val windRuns = mutableListOf<List<Pair<Float, Float>>>()
+    val gustRuns = mutableListOf<List<Pair<Float, Float>>>()
+    var windY: List<Float?> = List(n) { null }
+    if (hasWind) {
+      val top = wTop + 14
+      val bot = bottom - 4
+      val most = max(1.0, (winds.filterNotNull() + gustsV.filterNotNull()).maxOrNull() ?: 1.0)
+      fun y(v: Double) = (bot - (v / most) * (bot - top)).toFloat()
+      words += RibbonWord(ribbonWindLabel(), 3f, wTop + 12, "start", fs - 1, "t2", listOf(night), true)
+      fun runs(values: List<Double?>, into: MutableList<List<Pair<Float, Float>>>) {
+        var run = mutableListOf<Pair<Float, Float>>()
+        var last = Long.MIN_VALUE
+        hours.forEachIndexed { i, t ->
+          val v = values[i]
+          if (v == null) {
+            if (run.isNotEmpty()) into += run
+            run = mutableListOf()
+            return@forEachIndexed
+          }
+          if (run.isNotEmpty() && t - last != 3600L) {
+            into += run
+            run = mutableListOf()
+          }
+          run += x(t) to y(v)
+          last = t
+        }
+        if (run.isNotEmpty()) into += run
+      }
+      runs(gustsV, gustRuns)
+      runs(winds, windRuns)
+      windY = winds.map { v -> v?.let(::y) }
+    }
+    // the hours, every 6 hours where they have room, else every 12
+    val every = if (3600f * 6 / span * w >= 44) 6 else 12
+    hours.forEach { t ->
+      if ((Math.floorMod(t + offsetS, 86_400L) / 3600) % every == 0L) word(HomeBoard.hourOnly(t, offsetS), x(t), h - 3, fs - 1, "t3", emptyList(), halo = false)
+    }
+    val nowX = if (now >= a0 && now <= a0 + span.toLong()) x(now) else null
+    return Ribbon(w, h, hours, 0f, tTop, sTop, wTop, bottom, boxes, midnights, rules, tideRuns, sTop, dots, windRuns, gustRuns, words, nowX, tideY, windY)
   }
 
   // ---------------------------------------------------------------------------------------------------------- the credits
@@ -533,11 +797,4 @@ internal object SeaBoard {
     if (followed) Lang.pick("Créneau $name : alerte réglée", "$name slot: alert set")
     else Lang.pick("Me prévenir d'un bon créneau de $name", "Alert me for a good $name slot")
   fun activitiesBack(): String = Lang.pick("Activités ›", "Activities ›")
-  fun tideTitle(): String = Lang.pick("Marée · 24 h", "Tide · 24 h")
-  fun notForNav(): String = Lang.pick("pas pour la navigation", "not for navigation")
-  fun nextHoursTitle(): String = Lang.pick("Les prochaines heures", "Next hours")
-  fun every3h(): String = Lang.pick("toutes les 3 h", "every 3 h")
-  fun rowWaves(): String = Lang.pick("Vagues", "Waves")
-  fun rowPeriod(): String = Lang.pick("Période", "Period")
-  fun rowWind(): String = Lang.pick("Vent", "Wind")
 }

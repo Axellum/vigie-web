@@ -134,7 +134,7 @@ class BeachTest {
       }
     val b = reader.read("biarritz-plage-des-corsaires")
     assertEquals("Plage des Corsaires", b.spot.name)
-    assertTrue("https://api.test/v1/surf/spots/biarritz-plage-des-corsaires?days=2" in asked)
+    assertTrue("https://api.test/v1/surf/spots/biarritz-plage-des-corsaires?days=3" in asked)
     assertTrue("https://api.test/v1/activities/biarritz-plage-des-corsaires" in asked)
     assertTrue("https://api.test/v1/point?lat=43.5074&lon=-1.5375&compact=false&marine=true" in asked)
     assertTrue("https://api.test/v1/sea/places?type=bathing&near_lat=43.5074&near_lon=-1.5375&radius_km=2&limit=20" in asked)
@@ -193,5 +193,59 @@ class BeachTest {
     val old = BeachParser.beach(BeachParser.keep(surf, activities, point, bathing, 1_795_857_000L)!!)!!
     assertNull(old.hours.first().secondarySwellM)
     assertNull(old.hours.first().windWaveM)
+  }
+
+  @Test
+  fun `three days of the forecast with the note of Vigie, the power and the angle of the swell`() {
+    // The Plage des Corsaires on 20/12/2026 at 18 h 18 UTC, a swell of 6 m (trimmed).
+    val now = 1_797_790_711L
+    val b = BeachParser.beach(BeachParser.keep(fixture("beach_corsaires_surf_72h.json"), fixture("beach_corsaires_activities_72h.json"), null, null, now)!!)!!
+    assertEquals(72, b.hours.size)
+    val h = b.hours.first()
+    assertEquals(1_797_789_600L, h.timeUtc)
+    assertEquals(false, h.daylight)
+    assertEquals(4.0, h.points!!, 0.0)
+    assertEquals(8.0, h.outOf!!, 0.0)
+    assertEquals(253.8, h.swellPowerKwM!!, 0.0)
+    assertEquals(4.0, h.swellAngleDeg!!, 0.0)
+    assertTrue(b.hours.any { it.daylight == true })
+    // The high and low waters as far as the verdicts give them, with their coefficients.
+    assertEquals(10, b.extremes.size)
+    assertEquals(6, b.coefficients.size)
+    // Without an answer of the point, no weather (and never an invented one).
+    assertNull(b.weather)
+  }
+
+  @Test
+  fun `the weather of the beach comes with its water, and stays an hour as the water does`() {
+    val now = 1_797_790_711L
+    val surf72 = fixture("beach_corsaires_surf_72h.json")
+    val acts72 = fixture("beach_corsaires_activities_72h.json")
+    val text = BeachParser.keep(surf72, acts72, fixture("beach_corsaires_point_72h.json"), null, now)!!
+    val w = BeachParser.beach(text)!!.weather!!
+    assertEquals(3600, w.utcOffsetS)
+    assertEquals(13.4, w.tempC!!, 0.0)
+    assertEquals(74.5, w.gustKmh!!, 0.0)
+    assertEquals(72, w.hours.size)
+    assertEquals(1_797_789_600L, w.hours.first().timeUtc)
+    assertEquals(0.6, w.hours.first().precipMm!!, 0.0)
+    assertEquals(97.0, w.hours.first().precipChancePct!!, 0.0)
+    assertEquals(false, w.hours.first().isDay)
+    assertEquals(90.4, w.hours.first().gustKmh!!, 0.0)
+    assertEquals(7, w.days.size)
+    assertTrue(w.credit!!.isNotEmpty())
+    // Read again without the point (asked once an hour at most), the weather is the one read before.
+    val again = BeachParser.keep(surf72, acts72, null, null, now + 600, previous = text)!!
+    assertEquals(w, BeachParser.beach(again)!!.weather)
+    // The hours kept are those of the ribbon, from the hour before.
+    assertTrue(w.hours.all { it.timeUtc >= now - 3600 && it.timeUtc <= now + BeachParser.HOURS * 3600L })
+  }
+
+  @Test
+  fun `a copy of the first version is read again from the network`() {
+    // Kept before the note of Vigie and the third day: it would draw a ribbon of two days without its colours.
+    val v1 = BeachParser.keep(surf, activities, point, bathing, t0)!!.replace("\"version\":2", "\"version\":1")
+    assertNull(BeachParser.beach(v1))
+    assertNull(BeachParser.readAt(v1, "water_utc"))
   }
 }
