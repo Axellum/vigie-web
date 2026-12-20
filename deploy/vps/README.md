@@ -21,7 +21,8 @@ helper server whose peer and keys are set by hand in `/etc/wireguard` and never 
 updates with a reboot at 04:45 UTC when one needs it (a kernel fix only protects after a reboot; the site is down
 about a minute), a journal kept 14 days at most, and 2 GB of swap for the image builds.
 
-What is kept, and for how long, must match the privacy page: no access log (Caddy writes none), dumps of the
+What is kept, and for how long, must match the privacy page: no access log (Caddy writes none, and the API runs
+uvicorn with `--no-access-log --log-level warning`, so no URL asked, nor the position in it, reaches the journal), dumps of the
 database 5 days, plus the host's own backups of the server's disk, kept 2 days at most: a deleted account is gone
 from every copy within 7 days, as the page says. A host backup kept longer would break that: shorten the dumps or
 change the page first.
@@ -54,6 +55,14 @@ and swap. There, `VIGIE_HOST_MANAGED=1 deploy/vps/deploy.sh setup` only installs
 the `docker` group: the public site cannot drive the other containers), turns linger on and lets users listen from
 port 80. Never run `setup` without it on such a host: `nftables.conf` replaces the whole ruleset, Docker's rules with
 it.
+
+The journal stays the host's, but the files of the user `vigie`, which hold the logs of the containers, are deleted
+every day once last written more than 14 days ago (`prune-journal.sh`, `vigie-prune-journal.timer`): an entry is kept
+14 to 16 days, and the rest of the host keeps its history. Two settings of the whole journal go with it
+(`/etc/systemd/journald.conf.d/60-vigie.conf`): `MaxFileSec=1day`, so that each file holds a day, and
+`SystemMaxFiles=1000`. journald keeps 100 files at most by default, all journals together: with a file a day for each
+of them, that count would delete the history of the host after a month or so. 1000 raises that limit to about 9 to 11
+months; the size limit the host already had (4 GB on the rented server) may or may not come first.
 
 - Let TCP 80 and 443 and UDP 443 (HTTP/3) in, in the provider's network rules and in the host's own firewall, ahead of
   its final reject. Rootless containers do not go through Docker's chains: Caddy listens on the host itself.

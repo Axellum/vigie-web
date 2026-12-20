@@ -6,7 +6,7 @@
 // INSEE's, read from geo.api.gouv.fr, Licence Ouverte 2.0, in `data/martinique-communes.json`). Pure functions: no network.
 import type { Box } from './geo';
 import type { Lang } from './i18n';
-import { distanceKm, type Place } from './near';
+import { distanceKm, WEATHER_CELL_HALF_DEG, type Place } from './near';
 import CENTRES from './data/martinique-communes.json';
 
 export type SargassumLevel = 1 | 2 | 3 | 4 | 5;
@@ -64,6 +64,16 @@ const level = (v: unknown): SargassumLevel | null =>
 export function inMartinique(place: Place): boolean {
 	const [w, s, e, n] = MARTINIQUE_BOX;
 	return place.lon >= w && place.lon <= e && place.lat >= s && place.lat <= n;
+}
+
+/**
+ * Whether the cell of a node of the weather grid (`snapToGrid`) touches the box of Martinique: the bulletin is asked for every
+ * place of such a cell, decided on the node alone (ADR 0092 of vigie-api), and shown only where the place is in the box.
+ */
+export function cellTouchesMartinique(node: Place): boolean {
+	const [w, s, e, n] = MARTINIQUE_BOX;
+	const h = WEATHER_CELL_HALF_DEG;
+	return node.lon + h >= w && node.lon - h <= e && node.lat + h >= s && node.lat - h <= n;
 }
 
 /** "Pointe Faula - Le Vauclin" → "Pointe Faula" when the end is the commune; the name as it is otherwise. */

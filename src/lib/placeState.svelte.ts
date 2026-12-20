@@ -12,6 +12,7 @@ import { auroraReads } from './auroraRead';
 import type { Lang } from './i18n';
 import { byLevelThenTime, LEVELS, maxLevel } from './levels';
 import {
+	cellCountries,
 	circleBox,
 	countriesNear,
 	countryAt,
@@ -33,6 +34,7 @@ import { avalancheOfPlace, isCoveredAvalancheCountry, type AvalanchesResponse } 
 import {
 	inAvalancheRegionBoxes,
 	loadAvalancheRegions,
+	nodeNearRegionEdge,
 	regionAt,
 	type AvalancheRegionOutlines
 } from './avalancheRegions';
@@ -40,7 +42,13 @@ import { isCoveredCatNatCountry, type CatNatResponse } from './catnat';
 import { climateShown, isCoveredClimateCountry, type ClimateResponse } from './climate';
 import { pollenPeaks, type PollensResponse } from './pollens';
 import { avalancheDetailWanted, droughtDetailWanted, pollensWanted, type DetailsInput } from './placeDetails';
-import { communesNear, inMartinique, type CommuneNear, type SargassumResponse } from './sargassum';
+import {
+	cellTouchesMartinique,
+	communesNear,
+	inMartinique,
+	type CommuneNear,
+	type SargassumResponse
+} from './sargassum';
 import { cardOrder, wantsSea, type Profile } from './profiles';
 import { warningRow } from './rows';
 import { placeSentence, type OfficialState } from './sentence';
@@ -169,6 +177,14 @@ export class PlaceState {
 	readonly cell = $derived(this.place ? snapToGrid(this.place) : null);
 	/** The rounded position the answers about it are keyed with. */
 	readonly cellKey = $derived(this.cell ? `${this.cell.lat},${this.cell.lon}` : null);
+	/**
+	 * The countries a place of the cell may be in (`cellCountries` of its node): what is asked of a country's services is decided on
+	 * them, the same for every place of the cell (ADR 0092 of vigie-api); what is shown, on the place's own `country`. Undefined
+	 * while the borders load.
+	 */
+	readonly cellCountries = $derived(
+		this.cell && this.borders ? cellCountries(this.borders, this.cell) : undefined
+	);
 	readonly withSea = $derived(this.marine || wantsSea(this.profile));
 	/** Where the weather is asked: the cell's node, or for a kept place the node of the rain's grid. */
 	readonly weatherNode = $derived(
@@ -260,6 +276,8 @@ export class PlaceState {
 	// communes within the radius, the nearest first, worked out here.
 	sargassumState = $state<Loaded<SargassumResponse>>(null);
 	readonly sargassumCovered = $derived(this.place != null && inMartinique(this.place));
+	/** The bulletin is asked where the cell touches the box of Martinique, decided on its node; shown only for a place in it. */
+	readonly sargassumAsked = $derived(this.cell != null && cellTouchesMartinique(this.cell));
 	readonly sargassum = $derived(
 		this.sargassumCovered &&
 			this.sargassumState?.status === 'ok' &&
@@ -271,6 +289,8 @@ export class PlaceState {
 		this.sargassum && this.place ? communesNear(this.sargassum, this.place, this.radiusKm) : []
 	);
 	readonly catnatCovered = $derived(isCoveredCatNatCountry(this.country));
+	/** Asked where the cell touches a country the service covers, whichever side the place is on; shown where the place is in one. */
+	readonly catnatAsked = $derived(this.cellCountries?.some(isCoveredCatNatCountry) ?? false);
 	readonly catnat = $derived(
 		this.catnatCovered &&
 			this.catnatState?.status === 'ok' &&
@@ -283,6 +303,8 @@ export class PlaceState {
 	// forecast's first day (else the reader's own month).
 	climateState = $state<Loaded<ClimateResponse>>(null);
 	readonly climateCovered = $derived(isCoveredClimateCountry(this.country));
+	/** As the disasters: asked on the countries of the cell, shown on the place's. */
+	readonly climateAsked = $derived(this.cellCountries?.some(isCoveredClimateCountry) ?? false);
 	readonly climateMonth = $derived.by(() => {
 		const first = this.w?.daily[0]?.date;
 		const m = first ? Number(first.slice(5, 7)) : NaN;
@@ -296,11 +318,11 @@ export class PlaceState {
 	});
 	readonly avalanchesCovered = $derived(isCoveredAvalancheCountry(this.country));
 	// The avalanche region of the place and of the node of its cell, found in the browser on the API's outlines ($lib/avalancheRegions,
-	// loaded near the mountains only): the API answers for the node, and lists the answer of every region of its cell.
+	// loaded near the mountains only): the API answers for the node, and lists the answer of every region of its cell. They are
+	// loaded for a node near the mountains, not a place: a place whose node is outside the boxes is in no region (the boxes are
+	// grown by more than a cell), and what the page asks must not depend on the place (ADR 0092 of vigie-api).
 	regionOutlines = $state<AvalancheRegionOutlines | 'failed' | null>(null);
-	readonly regionsNeeded = $derived(
-		this.place != null && this.avalanchesCovered && inAvalancheRegionBoxes(this.place)
-	);
+	readonly regionsNeeded = $derived(this.cell != null && inAvalancheRegionBoxes(this.cell));
 	readonly #outlines = $derived(
 		this.regionsNeeded && this.regionOutlines !== 'failed' ? this.regionOutlines : 'none'
 	);
@@ -323,6 +345,17 @@ export class PlaceState {
 	readonly regionDiffers = $derived(
 		this.placeRegion !== undefined && this.nodeRegion !== undefined && this.placeRegion !== this.nodeRegion
 	);
+	/**
+	 * An edge of a region near the node of the cell (`nodeNearRegionEdge`): the answer of the cell is asked, whichever side of it
+	 * the place is on. False without outlines (none needed, or they failed), undefined while they load.
+	 */
+	readonly nodeNearRegionEdge = $derived(
+		this.#outlines === 'none' || !this.cell
+			? false
+			: this.#outlines
+				? nodeNearRegionEdge(this.#outlines, this.cell)
+				: undefined
+	);
 	readonly avalanchesWanted = $derived(avalancheDetailWanted(this.#details()));
 	readonly avalanches = $derived.by(() => {
 		const state = this.avalanchesState;
@@ -333,13 +366,15 @@ export class PlaceState {
 		return v && (v.status === 'active' || v.status === 'confirmed_none') ? v : null;
 	});
 	/**
-	 * The bulletin as one line says it: the full answer when it was read, else the weather's own summary of it, which is the node's:
-	 * not where the place is in another region.
+	 * The bulletin as one line says it: the full answer when it was read, else the weather's own summary of it, which is the node's
+	 * region's: not where the place is in another region, nor where an edge of a region comes near the node (`nodeNearRegionEdge`),
+	 * where the site and the API may not find the node in the same region. There only the answer of the cell says the place's region:
+	 * nothing while it loads, or when it failed, rather than a massif that may not be the place's.
 	 */
 	readonly avalancheSummary = $derived(
 		!this.avalanchesCovered || this.placeRegion === undefined
 			? null
-			: this.regionDiffers
+			: this.regionDiffers || this.nodeNearRegionEdge !== false
 				? this.avalanches
 				: (this.avalanches ?? this.w?.avalanche ?? null)
 	);
@@ -508,7 +543,7 @@ export class PlaceState {
 		// disasters where the service reads them.
 		for (const [kind, wanted] of [
 			['pollens', () => pollensWanted(this.compact, this.cell)],
-			['catnat', () => this.catnatCovered]
+			['catnat', () => this.catnatAsked]
 		] as const) {
 			$effect(() => {
 				const at = this.cell;
@@ -526,7 +561,7 @@ export class PlaceState {
 		});
 		$effect(() => {
 			const at = this.cell;
-			const covered = this.climateCovered;
+			const covered = this.climateAsked;
 			const month = this.climateMonth;
 			const settled = this.weatherSettled;
 			// The month is the forecast's first day: asked once the weather has said it, not once with today's month then again.
@@ -540,7 +575,7 @@ export class PlaceState {
 		});
 
 		$effect(() => {
-			if (!this.sargassumCovered) return;
+			if (!this.sargassumAsked) return;
 			untrack(() => void this.#loadSargassum());
 		});
 
@@ -570,11 +605,13 @@ export class PlaceState {
 			compact: this.compact,
 			settled: this.weatherSettled,
 			answered: this.w != null,
-			country: this.country,
-			drought: this.pointDrought,
+			// The node's weather as it answered: `pointDrought` keeps or drops a summary read on the French part of the cell by
+			// whether France is near the place, which is for what is shown, not for what is asked.
+			drought: this.w?.drought ?? null,
 			avalanche: this.w?.avalanche ?? null,
-			// A place in no region whose node is in one shows no bulletin: nothing to ask for it.
-			regionDiffers: this.regionDiffers && this.placeRegion != null
+			// The node's, never the place's: two places of one cell ask the same.
+			cellCountries: this.cellCountries,
+			nodeNearRegionEdge: this.nodeNearRegionEdge
 		};
 	}
 

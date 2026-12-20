@@ -278,7 +278,8 @@ describe('pointFromApi', () => {
 				uvMax: null,
 				snowfallCm: null,
 				gustMaxKmh: null,
-				windDeg: null
+				windDeg: null,
+				rainPeakMmH: null
 			}
 		]);
 		expect(JSON.stringify(point)).not.toContain('example.org');

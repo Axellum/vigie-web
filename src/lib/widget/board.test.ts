@@ -9,14 +9,23 @@ import {
 	dayColumns,
 	friseColumns,
 	glow,
+	gustWritten,
 	hourSlots,
+	MEASURED_FOR_S,
+	measuredNow,
 	pillWords,
 	rainBars,
+	rainColour,
 	rainFirst,
 	rainHalfHour,
+	rainHeadOf,
 	rainNote,
 	rainStrength,
 	snowAt,
+	BOLT_PATH,
+	stormColour,
+	stormLevel,
+	stormOfDay,
 	tempColour,
 	wmoKind
 } from './board';
@@ -148,12 +157,27 @@ describe('the sky', () => {
 		expect(dark[0].colour).toContain('111,143,224');
 	});
 
-	it('colours a temperature on the ramp of the theme', () => {
-		const P = boardPalette('dark');
-		expect(tempColour(P, -20)).toBe(P.ramp[0]);
+	it('colours a temperature from the one table of the card, the frost apart, readable where it is written', () => {
+		const P = boardPalette('dark'),
+			L = boardPalette('light');
+		// Worked out apart (the card's marks, mixed, then made to read at 4.5:1 on the grounds of the theme).
 		expect(tempColour(P, 12)).toBe('#7be495');
-		expect(tempColour(P, 50)).toBe(P.ramp[4]);
-		expect(tempColour(boardPalette('light'), 50)).toBe('#D0391E');
+		expect(tempColour(P, 1)).toBe('#5fd7f6');
+		expect(tempColour(P, 0)).toBe('#d4c6ff');
+		expect(tempColour(P, -20)).toBe('#d86bf2');
+		expect(tempColour(P, 50)).toBe('#FF6B4A');
+		expect(tempColour(P, -20, 'column')).toBe('#ecb5f9');
+		expect(tempColour(L, 0)).toBe('#6d4fd1');
+		expect(tempColour(L, 12)).toBe('#206f3c');
+		expect(tempColour(L, 50)).toBe('#bb331b');
+		// Frost is what is written « 0° » or below: 0.4 °C written « 0° » is frost, written « 0,4° » it takes the colour of 1 °C;
+		// 0.6 °C is written « 1° »; « -0,4° » and « 0,0° » are frost.
+		expect(tempColour(P, 0.4)).toBe(tempColour(P, 0));
+		expect(tempColour(P, 0.6)).toBe(tempColour(P, 1));
+		expect(tempColour(P, -0.4)).toBe(tempColour(P, 0));
+		expect(tempColour(P, 0.04, 'page', 1)).toBe(tempColour(P, 0));
+		expect(tempColour(P, 0.4, 'page', 1)).toBe(tempColour(P, 1));
+		expect(tempColour(P, null)).toBe(P.t2);
 	});
 });
 
@@ -235,13 +259,122 @@ describe('the rain of the hour', () => {
 		expect(rainFirst(rainBars(dry, NOW), NOW)).toBe(-1);
 		expect(rainFirst(rainBars(place({ rain: null }), NOW), NOW)).toBeNull();
 	});
+
+	// The rain of now as Météo-France's radar measured it (ADR 0082, 0100 and 0101 of vigie-api), as the card reads it
+	// (`measuredNow`, `nowcastBars`): its latest image says the step of now, which in the steps is a forecast made before it.
+	const measured = (over: Partial<NonNullable<PointWeather['rain']>>, rates?: number[]) => {
+		const p = place();
+		p.rain = {
+			...p.rain!,
+			...(rates ? { rate5mMmH: rates } : {}),
+			wetNowSource: 'radar',
+			radarUtc: NOW - 5 * 60,
+			radarMmH: 0,
+			radarNearMmH: 0,
+			...over
+		};
+		return p;
+	};
+
+	it('makes the step of now wet where the radar measured rain, at the strongest class within 1 km', () => {
+		const p = measured({ wetNow: true, radarMmH: 0.5, radarNearMmH: 4 });
+		expect(measuredNow(p.rain, NOW)).toBe(true);
+		const bars = rainBars(p, NOW);
+		expect(bars[0].at).toBeLessThanOrEqual(NOW);
+		expect(bars[0].r).toBe(4);
+		// The steps after it are the forecast's.
+		expect(bars.slice(1)).toEqual(rainBars(place(), NOW).slice(1));
+		expect(rainFirst(bars, NOW, measuredNow(p.rain, NOW))).toBe(0);
+		expect(rainNote(p, bars, NOW)).toEqual({ kind: 'strength', first: 'moderate', peak: 'moderate' });
+		// The pixel of the place alone, when it is the strongest.
+		expect(rainBars(measured({ wetNow: true, radarMmH: 2, radarNearMmH: 1 }), NOW)[0].r).toBe(2);
+	});
+
+	it('makes it wet at the first class where the rain of now is a shower the radar saw within 5 km (P2, ADR 0100)', () => {
+		const p = measured({ wetNow: true, radarMmH: 0, radarNearMmH: 0 });
+		const bars = rainBars(p, NOW);
+		expect(bars[0].r).toBe(0.1);
+		expect(rainFirst(bars, NOW, measuredNow(p.rain, NOW))).toBe(0);
+		expect(rainNote(p, bars, NOW)).toEqual({ kind: 'strength', first: 'light', peak: 'moderate' });
+	});
+
+	it('keeps the stronger of the two where the steps already said more than the radar', () => {
+		const p = measured(
+			{ wetNow: true, radarMmH: 0.5, radarNearMmH: 0.5 },
+			[3, 0, 0, 0, 0, 0, 0, 0, 0.4, 1.2, 2.5, 0.8]
+		);
+		expect(rainBars(p, NOW)[0].r).toBe(3);
+	});
+
+	it('makes the step of now dry where the radar measured none, whatever the steps said', () => {
+		const p = measured({ wetNow: false }, [1.2, 0, 0, 0, 0, 0, 0, 0, 0.4, 1.2, 2.5, 0.8]);
+		const bars = rainBars(p, NOW);
+		expect(bars[0].r).toBe(0);
+		expect(rainFirst(bars, NOW, measuredNow(p.rain, NOW))).toBe(38);
+		// Without the radar, the same steps say it rains now.
+		const steps = place();
+		steps.rain = { ...steps.rain!, rate5mMmH: [1.2, 0, 0, 0, 0, 0, 0, 0, 0.4, 1.2, 2.5, 0.8] };
+		expect(rainFirst(rainBars(steps, NOW), NOW)).toBe(0);
+	});
+
+	it('leaves the steps as they are when the radar was not read, or more than 20 minutes ago, or the steps said it', () => {
+		const plain = rainBars(place(), NOW);
+		const stale = measured({ wetNow: true, radarNearMmH: 4, radarUtc: NOW - MEASURED_FOR_S - 1 });
+		expect(measuredNow(stale.rain, NOW)).toBeNull();
+		expect(rainBars(stale, NOW)).toEqual(plain);
+		// At 20 minutes exactly the image still says it.
+		expect(measuredNow(measured({ wetNow: true, radarUtc: NOW - MEASURED_FOR_S }).rain, NOW)).toBe(true);
+		// 20 minutes, as the card: an image of 21 minutes is not read, nor one of 59.
+		expect(MEASURED_FOR_S).toBe(1200);
+		expect(measuredNow(measured({ wetNow: true, radarUtc: NOW - 1201 }).rain, NOW)).toBeNull();
+		expect(measuredNow(measured({ wetNow: true, radarUtc: NOW - 59 * 60 }).rain, NOW)).toBeNull();
+		const forecast = measured({ wetNow: true, wetNowSource: 'forecast' });
+		expect(measuredNow(forecast.rain, NOW)).toBeNull();
+		expect(rainBars(forecast, NOW)).toEqual(plain);
+		const older = measured({ wetNow: true, radarUtc: null });
+		expect(measuredNow(older.rain, NOW)).toBeNull();
+		expect(measuredNow(place().rain, NOW)).toBeNull();
+		expect(measuredNow(null, NOW)).toBeNull();
+	});
+
+	it('says it rains now where the radar measured rain, even where the answer has no steps', () => {
+		const p = measured({ wetNow: true, radarNearMmH: 1, mmPerStep: null, rate5mMmH: null });
+		expect(rainBars(p, NOW)).toEqual([]);
+		expect(rainFirst(rainBars(p, NOW), NOW, measuredNow(p.rain, NOW))).toBe(0);
+		expect(rainFirst([], NOW, false)).toBeNull();
+		expect(rainFirst([], NOW, null)).toBeNull();
+	});
+
+	it('reads the rain of now of the API’s answer', () => {
+		const raw = fixture('point.json');
+		raw.rain_nowcast = {
+			...raw.rain_nowcast,
+			wet_now: true,
+			wet_now_source: 'radar',
+			radar_utc: 1797790000,
+			radar_mm_h: 0.5,
+			radar_near_mm_h: 2,
+			radar_far_mm_h: 4
+		};
+		expect(pointFromApi(raw).rain).toMatchObject({
+			wetNow: true,
+			wetNowSource: 'radar',
+			radarUtc: 1797790000,
+			radarMmH: 0.5,
+			radarNearMmH: 2
+		});
+		raw.rain_nowcast = { ...raw.rain_nowcast, wet_now: 'yes', wet_now_source: 'model', radar_utc: null };
+		expect(pointFromApi(raw).rain).toMatchObject({ wetNow: null, wetNowSource: null, radarUtc: null });
+	});
 });
 
 describe('the frise of the small widget', () => {
-	it('says how strong the rain of the hour is, by the card’s thresholds', () => {
+	it('says how strong the rain of the hour is: light under 2 mm/h, moderate under 8, heavy from 8', () => {
 		expect(rainStrength(0.4)).toBe('light');
-		expect(rainStrength(1)).toBe('moderate');
-		expect(rainStrength(3)).toBe('heavy');
+		expect(rainStrength(1.9)).toBe('light');
+		expect(rainStrength(2)).toBe('moderate');
+		expect(rainStrength(7.9)).toBe('moderate');
+		expect(rainStrength(8)).toBe('heavy');
 		expect(rainNote(place(), rainBars(place(), NOW), NOW)).toEqual({
 			kind: 'strength',
 			first: 'light',
@@ -351,5 +484,156 @@ describe('the pill of the warning', () => {
 		expect(pillWords('fr', view({ labels: ['Avalanches'] }), true)).toBe('Avalanches');
 		expect(pillWords('en', view({ labels: ['Wind', 'Storms'] }), true)).toBe('Wind +1');
 		expect(pillWords('fr', view({ state: 'none', level: null, labels: [] }))).toBeNull();
+	});
+});
+
+// The head of the rain of the hour on the pages of the site (home, « Ici », the tip of a town, a mountain), as the card's rain tile:
+// the radar's rain of now first (`wet_now`), snow rather than rain when the weather of that moment is snow.
+describe('the head of the rain of the hour', () => {
+	const radar = (wetNow: boolean, rates: number[], over: Partial<PointWeather> = {}) => {
+		const p = place(over);
+		p.rain = {
+			...p.rain!,
+			rate5mMmH: rates,
+			wetNow,
+			wetNowSource: 'radar',
+			radarUtc: NOW - 5 * 60,
+			radarMmH: wetNow ? 0.5 : 0,
+			radarNearMmH: wetNow ? 2 : 0
+		};
+		return p;
+	};
+	const head = (p: PointWeather) =>
+		rainHeadOf(p, rainFirst(rainBars(p, NOW), NOW, measuredNow(p.rain, NOW)), NOW);
+	const DRY = new Array(12).fill(0);
+	const LATER = [1.2, 0, 0, 0, 0, 0, 0, 0, 0.4, 1.2, 2.5, 0.8];
+
+	it('says it rains when the radar measured rain now, though every step is dry', () => {
+		expect(head(radar(true, DRY))).toEqual({ key: 'towns.rainNow' });
+	});
+
+	it('does not say it rains when the radar measured none now, though the step of now is wet', () => {
+		expect(head(radar(false, LATER))).toEqual({ key: 'towns.rainIn', minutes: 38 });
+	});
+
+	it('says it snows, now or in so many minutes, where the weather of that hour is snow (code 73)', () => {
+		const snowy = { hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: 73 })) };
+		expect(head(radar(true, DRY, snowy))).toEqual({ key: 'towns.snowNow' });
+		expect(head(radar(false, LATER, snowy))).toEqual({ key: 'towns.snowIn', minutes: 38 });
+		// The same rain under a rain code is rain.
+		const rainy = { hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: 63 })) };
+		expect(head(radar(true, DRY, rainy))).toEqual({ key: 'towns.rainNow' });
+		// Without hours, the weather of now says it.
+		const now73 = place({ hourly: [] });
+		now73.current = { ...now73.current!, code: 73 };
+		now73.rain = radar(true, DRY).rain;
+		expect(head(now73)).toEqual({ key: 'towns.snowNow' });
+	});
+
+	it('reads the snow at the hour the rain starts, not at the hour of now', () => {
+		// The step of 15:03 alone is wet: 53 minutes from 14:10. Rain at 14:00 and snow from 15:00, then the reverse.
+		const late = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.2];
+		const turning = (now: number, after: number) => ({
+			hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: i === 0 ? now : after }))
+		});
+		expect(head(radar(false, late, turning(61, 73)))).toEqual({ key: 'towns.snowIn', minutes: 53 });
+		expect(head(radar(false, late, turning(73, 61)))).toEqual({ key: 'towns.rainIn', minutes: 53 });
+	});
+
+	it('takes the codes 71 to 77, 85 and 86 as snow, as the card; the freezing rain (66, 67) and the showers of rain are rain', () => {
+		const under = (code: number) => ({
+			hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: code }))
+		});
+		for (const code of [71, 73, 75, 77, 85, 86])
+			expect(head(radar(true, DRY, under(code))), `${code}`).toEqual({ key: 'towns.snowNow' });
+		for (const code of [61, 66, 67, 80, 82])
+			expect(head(radar(true, DRY, under(code))), `${code}`).toEqual({ key: 'towns.rainNow' });
+	});
+
+	it('says a dry hour, or a dry half hour where the nowcast covers 30 minutes, and nothing without a nowcast', () => {
+		expect(head(radar(false, DRY))).toEqual({ key: 'towns.dryHour' });
+		const half = radar(false, DRY.slice(0, 6));
+		half.rain = { ...half.rain!, horizonMinutes: 30 };
+		expect(head(half)).toEqual({ key: 'towns.dryHalfHour' });
+		expect(rainHeadOf(place({ rain: null }), null, NOW)).toBeNull();
+	});
+});
+
+describe('the blues of a rain rate', () => {
+	it('change at 2 and 8 mm/h, the bounds of the words', () => {
+		const P = boardPalette('dark');
+		expect([0.1, 1.9, 2, 7.9, 8, 30].map((r) => rainColour(P, r))).toEqual([
+			P.rainLight,
+			P.rainLight,
+			P.rain,
+			P.rain,
+			P.rainHeavy,
+			P.rainHeavy
+		]);
+	});
+});
+
+describe('the gust after a wind', () => {
+	it('is written from 5 km/h above the wind, as on the card, and never when either is unknown', () => {
+		expect(gustWritten(14, 19)).toBe(true);
+		expect(gustWritten(14, 18.9)).toBe(false);
+		expect(gustWritten(30, 30)).toBe(false);
+		expect(gustWritten(null, 60)).toBe(false);
+		expect(gustWritten(20, null)).toBe(false);
+	});
+});
+
+describe('the storms', () => {
+	const stormy = place({
+		stormHours: [
+			{ t: MIDNIGHT + 10 * 3600, level: 3 },
+			{ t: MIDNIGHT + 15 * 3600, level: 2 },
+			{ t: MIDNIGHT + 29 * 3600, level: 3 }
+		]
+	});
+
+	it('give each hour the highest level of the stormy hours it overlaps', () => {
+		expect(stormLevel(stormy, MIDNIGHT + 15 * 3600, MIDNIGHT + 16 * 3600)).toBe(2);
+		expect(stormLevel(stormy, MIDNIGHT + 14 * 3600, MIDNIGHT + 15 * 3600)).toBe(0);
+		expect(stormLevel(stormy, MIDNIGHT + 14 * 3600, MIDNIGHT + 30 * 3600)).toBe(3);
+		expect(hourSlots(stormy, NOW, 1, 6).map((x) => x.storm)).toEqual([0, 2, 0, 0, 0, 0]);
+	});
+
+	it('give each day the highest level of its hours not past, by the date of the place', () => {
+		// Today the strong storm of 10:00 is past: the likely one of 15:00 is left. Tomorrow, the strong one of 05:00.
+		expect(stormOfDay(stormy, '2026-11-27', NOW)).toBe(2);
+		expect(stormOfDay(stormy, '2026-11-28', NOW)).toBe(3);
+		expect(stormOfDay(stormy, '2026-11-29', NOW)).toBe(0);
+		expect(dayColumns(stormy, NOW, 'fr', 5).map((d) => d.storm)).toEqual([2, 3, 0, 0, 0]);
+	});
+
+	it('give a slot of several hours the storm of any of them, not of its first alone', () => {
+		// Slots of three hours from 14:00: the likely storm of 15:00 is in the first, the strong one of 05:00 tomorrow in the
+		// slot of 05:00.
+		const slots = hourSlots(stormy, NOW, 3, 8);
+		expect(slots[0].storm).toBe(2);
+		expect(slots.map((x) => x.storm)).toEqual([2, 0, 0, 0, 0, 3, 0, 0]);
+	});
+
+	it('count a stormy hour in the day of the place, not of UTC, across midnight', () => {
+		// 23:00 UTC tonight is 00:00 tomorrow at the place (UTC+1).
+		const late = place({ stormHours: [{ t: MIDNIGHT + 24 * 3600, level: 3 }] });
+		expect(stormOfDay(late, '2026-11-27', NOW)).toBe(0);
+		expect(stormOfDay(late, '2026-11-28', NOW)).toBe(3);
+	});
+
+	it('draw the bolt of a stormy column of the frise in the colour of its level', () => {
+		const P = boardPalette('dark');
+		expect(stormColour(P, 3)).toBe(P.orange);
+		expect(stormColour(P, 2)).toBe(P.yellow);
+		expect(stormColour(P, 1)).toBe(`${P.yellow}73`);
+		const days = friseColumns(stormy, NOW, 'fr', 'days', 4, false);
+		expect(days.map((d) => d.storm)).toEqual([2, 3, 0, 0]);
+		const svg = friseSvg(P, 'fr', days, 200, 80, { offsetS: OFFSET });
+		expect(svg.match(/data-storm="\d"/g)).toEqual(['data-storm="2"', 'data-storm="3"']);
+		expect(svg).toContain(`data-storm="3"><path d="${BOLT_PATH}" fill="${P.orange}"/>`);
+		expect(
+			friseSvg(P, 'fr', friseColumns(place(), NOW, 'fr', 'days', 4, false), 200, 80, { offsetS: OFFSET })
+		).not.toContain('data-storm');
 	});
 });

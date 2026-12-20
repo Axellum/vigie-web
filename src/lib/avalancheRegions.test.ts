@@ -3,11 +3,14 @@ import outlines from './data/avalanche-regions.json';
 import {
 	AVALANCHE_REGION_BOXES,
 	CELL_REACH_DEG,
+	cellEdgeReachDeg,
 	inAvalancheRegionBoxes,
+	NODE_EDGE_REACH_DEG,
+	nodeNearRegionEdge,
 	regionAt,
 	type AvalancheRegionOutlines
 } from './avalancheRegions';
-import { snapToGrid } from './near';
+import { snapToGrid, WEATHER_GRID_DEG } from './near';
 
 const regions = outlines as unknown as AvalancheRegionOutlines;
 
@@ -81,5 +84,80 @@ describe('the boxes that say when the outlines are worth loading', () => {
 		])
 			expect(inAvalancheRegionBoxes(p)).toBe(false);
 		expect(AVALANCHE_REGION_BOXES.length).toBeLessThanOrEqual(4);
+	});
+});
+
+describe('the edges of the regions near the node of a cell, which alone decide whether the answer of the cell is asked', () => {
+	it('reach half the diagonal of a cell and the tolerance: 0.0404° for the site’s cells, 0.0121° for the app’s', () => {
+		expect(cellEdgeReachDeg(WEATHER_GRID_DEG)).toBeCloseTo(0.040355, 6);
+		expect(NODE_EDGE_REACH_DEG).toBeGreaterThanOrEqual(cellEdgeReachDeg(WEATHER_GRID_DEG));
+		expect(NODE_EDGE_REACH_DEG).toBeLessThan(cellEdgeReachDeg(WEATHER_GRID_DEG) + 0.0001);
+		// The Android app's `NODE_BORDER_REACH_DEG` on its cells of 0.01° (vigie-web#409).
+		expect(cellEdgeReachDeg(0.01)).toBeCloseTo(0.012071, 6);
+	});
+
+	// The place of the Thabor e2e/place-of-its-cell.spec.ts compares with Briançon: same node, the other side of the edge.
+	it('come near the node of Briançon’s cell, whose places are in the Queyras or the Thabor', () => {
+		const thabor = { lat: 44.915, lon: 6.655 };
+		expect(snapToGrid(thabor)).toEqual({ lat: 44.9, lon: 6.65 });
+		expect(regionAt(regions, thabor)).toBe('FR-BRA-13');
+		expect(regionAt(regions, { lat: 44.898, lon: 6.644 })).toBe('FR-BRA-17');
+		expect(nodeNearRegionEdge(regions, { lat: 44.9, lon: 6.65 })).toBe(true);
+	});
+
+	it('come near the node of every town of the catalogue whose region is not its node’s', () => {
+		for (const [name, lat, lon] of API_MATCHES)
+			expect(nodeNearRegionEdge(regions, snapToGrid({ lat, lon })), name).toBe(true);
+	});
+
+	// The node of Chamonix's cell, in the Mont-Blanc massif, 0.057° from its nearest edge.
+	const INNER_NODE = { lat: 45.9, lon: 6.85 };
+
+	it('do not come near a node far inside a massif, nor far from the mountains', () => {
+		expect(snapToGrid({ lat: 45.923, lon: 6.869 })).toEqual(INNER_NODE);
+		expect(regionAt(regions, INNER_NODE)).toBe('FR-BRA-3');
+		expect(nodeNearRegionEdge(regions, { lat: 48.85, lon: 2.35 })).toBe(false);
+		expect(nodeNearRegionEdge(regions, INNER_NODE)).toBe(false);
+	});
+
+	// The proof that deciding on the node loses no place: wherever two places of a cell are in different regions, an edge comes
+	// near its node. Every cell of three stretches of mountains, each read at 25 places (its corners, its edges and inside).
+	// About 10,000 places are matched with a region: some seconds on a busy runner (5.4 s once), hence its own time limit.
+	it('come near the node of every cell whose places are not all in one region', { timeout: 30_000 }, () => {
+		const stretches: [number, number, number, number][] = [
+			[5.6, 44.7, 6.8, 45.4], // the Vercors, Chartreuse, Belledonne, Oisans and Briançonnais
+			[-0.5, 42.7, 0.3, 43.0], // the Pyrenees around Cauterets, on the border of Spain
+			[11.0, 46.0, 11.3, 46.7] // Trento and Merano, in the Euregio
+		];
+		let mixed = 0,
+			near = 0,
+			cells = 0;
+		const s = WEATHER_GRID_DEG;
+		// The places on the side of a cell are also on the side of the next one: each is matched once.
+		const matched = new Map<string, string | null>();
+		const regionOf = (lat: number, lon: number): string | null => {
+			const key = `${Math.round(lat / (s / 4))},${Math.round(lon / (s / 4))}`;
+			if (!matched.has(key)) matched.set(key, regionAt(regions, { lat, lon }));
+			return matched.get(key) ?? null;
+		};
+		for (const [w, so, e, n] of stretches)
+			for (let la = so; la <= n + 1e-9; la += s)
+				for (let lo = w; lo <= e + 1e-9; lo += s) {
+					const node = snapToGrid({ lat: la, lon: lo });
+					const seen = new Set<string | null>();
+					for (let i = 0; i <= 4; i++)
+						for (let j = 0; j <= 4; j++)
+							seen.add(regionOf(node.lat - s / 2 + (i * s) / 4, node.lon - s / 2 + (j * s) / 4));
+					cells++;
+					if (nodeNearRegionEdge(regions, node)) near++;
+					if (seen.size > 1) {
+						mixed++;
+						expect(nodeNearRegionEdge(regions, node), `${node.lat},${node.lon}`).toBe(true);
+					}
+				}
+		// Not a rule that holds by saying yes everywhere: some cells there are mixed, and most are not near an edge.
+		expect(mixed).toBeGreaterThan(20);
+		expect(cells).toBeGreaterThan(400);
+		expect(near).toBeLessThan(cells);
 	});
 });

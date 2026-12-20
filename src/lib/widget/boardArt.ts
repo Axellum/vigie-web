@@ -2,8 +2,9 @@
 // icons of the family. Pure (strings from numbers and the page's own words), drawn at the size the page measured, as the card draws
 // its own (`static/ha-card/vigie-card.js`: hoursBlock, daysBlock).
 import type { Lang } from '../i18n';
-import { glow, r1, tempColour, type BoardPalette, type FriseColumn } from './board';
+import { BOLT_PATH, glow, r1, stormColour, tempColour, type BoardPalette, type FriseColumn } from './board';
 import { ICON_BOX, ICON_ROLE, ICONS, type IconKind } from './familyIcons';
+import { stripTone, toneTheme } from './stripTones';
 
 let seq = 0;
 /** Ids of their own for the gradients and masks of each drawing: several drawings share the page. */
@@ -108,16 +109,25 @@ export function friseSvg(
 		const label = x.name ?? (x.ts != null ? hourLabel(lang, x.ts, o.offsetS, cw < 26) : '');
 		s += text(cx, yLab, ls, P.t2, label);
 		s += iconSvg(P, x.kind, ic, { x: cx, y: yIcon });
+		// A stormy hour or day: the card's bolt at the top right of its icon, under its label, in the colour of its level.
+		if (x.storm)
+			s += `<g transform="translate(${r1(Math.min(cx + ic / 2 - 3, cw * (i + 1) - 13))} ${r1(yLab + 2)}) scale(0.5)" data-storm="${x.storm}"><path d="${BOLT_PATH}" fill="${stormColour(P, x.storm)}"/></g>`;
 		const high = `${fmt(lang, x.high)}°`;
 		if (x.low == null) {
-			s += text(cx, yTemp, ts, tempColour(P, x.high), high);
+			s += text(cx, yTemp, ts, tempColour(P, x.high, 'column'), high);
 			if (room && x.mm != null && x.mm >= 0.1)
-				s += text(cx, yTemp + ts - 0.5, ts - 3, P.rainLight, fmt(lang, x.mm, x.mm < 10 ? 1 : 0));
+				s += text(
+					cx,
+					yTemp + ts - 0.5,
+					ts - 3,
+					stripTone(toneTheme(P.text), 'rain', x.mm, 'column') ?? P.rainLight,
+					fmt(lang, x.mm, x.mm < 10 ? 1 : 0)
+				);
 		} else if (room && cw < 46) {
-			s += text(cx, yTemp, ts, tempColour(P, x.high), high);
-			s += text(cx, yTemp + ts - 1, ts - 2.5, tempColour(P, x.low), `${fmt(lang, x.low)}°`, 500);
+			s += text(cx, yTemp, ts, tempColour(P, x.high, 'column'), high);
+			s += text(cx, yTemp + ts - 1, ts - 2.5, tempColour(P, x.low, 'column'), `${fmt(lang, x.low)}°`, 500);
 		} else
-			s += `<text x="${r1(cx)}" y="${r1(yTemp)}" text-anchor="middle" font-weight="700"><tspan font-size="${ts}" fill="${tempColour(P, x.high)}">${esc(high)}</tspan><tspan font-size="${ts - 2.5}" font-weight="500" fill="${tempColour(P, x.low)}" dx="2">${esc(`${fmt(lang, x.low)}°`)}</tspan></text>`;
+			s += `<text x="${r1(cx)}" y="${r1(yTemp)}" text-anchor="middle" font-weight="700"><tspan font-size="${ts}" fill="${tempColour(P, x.high, 'column')}">${esc(high)}</tspan><tspan font-size="${ts - 2.5}" font-weight="500" fill="${tempColour(P, x.low, 'column')}" dx="2">${esc(`${fmt(lang, x.low)}°`)}</tspan></text>`;
 	});
 	return `<svg width="${r1(w)}" height="${r1(h)}" viewBox="0 0 ${r1(w)} ${r1(h)}" aria-hidden="true"><defs>${defs}</defs>${s}</svg>`;
 }

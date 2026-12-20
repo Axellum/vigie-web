@@ -1007,7 +1007,25 @@ const answer = (req, res) => {
 				(url.searchParams.get('cell') === '0.01' &&
 					Math.abs(lat - 45.92) < 0.005 &&
 					Math.abs(lon - 6.87) < 0.005));
-		let body = read(chamonix ? 'point-chamonix.json' : file);
+		// Dijon and Nancy (places no other test asks for): the point recorded at Chamonix, its rain of the hour changed so that the
+		// radar and the steps disagree about now (ADR 0082, 0100 and 0101 of the API; e2e/start-page.spec.ts). At Dijon the steps are
+		// dry for 40 minutes and the radar's image of 8 minutes before measured 2 mm/h within 1 km: it rains now. At Nancy the steps
+		// say rain now and the radar measured none: the rain is the one of the steps, in 37 minutes.
+		const dijon = Math.abs(lat - 47.3) < 0.01 && Math.abs(lon - 5.05) < 0.01;
+		const nancy = Math.abs(lat - 48.7) < 0.01 && Math.abs(lon - 6.2) < 0.01;
+		let body = read(chamonix || dijon || nancy ? 'point-chamonix.json' : file);
+		if (dijon || nancy) {
+			const later = [0, 0, 0, 0, 0, 0, 0, 0, 0.24, 0.84, 0.36, 0.24];
+			body.rain_nowcast = {
+				...body.rain_nowcast,
+				rate_5m_mm_h: dijon ? later : [0.6, ...later.slice(1)],
+				mm_per_step: dijon ? [0, 0, 0.09, 0.12] : [0.05, 0, 0.09, 0.12],
+				wet_now: dijon,
+				wet_now_source: 'radar',
+				radar_mm_h: dijon ? 0.5 : 0,
+				radar_near_mm_h: dijon ? 2 : 0
+			};
+		}
 		// Around La Rochelle (a place no other test asks for), the point moved by whole days to look read today, so that the bar of
 		// every forecast has hours and days to come (e2e/home-frame.spec.ts). Full web responses also receive 72h hourly, 3h medium
 		// range (+72h..+168h), and 14/15-day daily forecasts dynamically without altering `point.json`.

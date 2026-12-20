@@ -124,10 +124,11 @@ object TempScale {
   /**
    * [c] lightened toward white (on a dark ground) or darkened toward black (on a light one), by steps of 5 %, until it reads at
    * [need]:1 on each of [grounds] (the card's `readableOn`, its steps added up as the card adds them); white or black at most.
-   * The card goes by the first ground only; where the grounds lie on both sides of it (the gold top of a sunny column and a
-   * dark one, a figure astride both), that way may stop short of [need]: then the other way is tried, and where neither gets
-   * there, the step of either way whose worst contrast is the best (the review of 2026-12-20). Where the card's way gets there,
-   * the colour is the card's.
+   * Toward white or toward black, whichever reads better on the worst of the grounds (the card's since vigie-api #404: by the
+   * first ground alone, it sent the line of sunshine to black on the dark card under the gold of the top of a sunny tile). Where
+   * the grounds lie on both sides of it (the gold top of a sunny column and a dark one, a figure astride both), that way may stop
+   * short of [need]: then the other way is tried, and where neither gets there, the step of either way whose worst contrast is
+   * the best (the review of 2026-12-20). Where the card's way gets there, the colour is the card's.
    */
   fun readableOn(c: Color, grounds: List<Color>, need: Double = 4.5): Color {
     fun worst(x: Color): Double {
@@ -135,7 +136,7 @@ object TempScale {
       for (g in grounds) w = min(w, contrast(x, g))
       return w
     }
-    val first = if (luminance(grounds[0]) < 0.18) Color.White else Color.Black
+    val first = if (worst(Color.White) >= worst(Color.Black)) Color.White else Color.Black
     var best = c
     var bestWorst = worst(c)
     if (bestWorst >= need) return c

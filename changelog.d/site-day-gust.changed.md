@@ -1,0 +1,1 @@
+- A day of the home page writes its gust after its wind only from 5 km/h above it, as the Home Assistant card does.

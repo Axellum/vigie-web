@@ -141,11 +141,17 @@ internal class FigureGrounds(private val pal: BoardPalette, private val f: Curve
  * The colour of a figure of the days written on the glow of its column ([BoardPalette.tempOnGlow]): [days] in columns [cw] wide in
  * a strip [height] tall; a figure written across the edge of a day (13 px each side of its middle) reads on the columns of both.
  */
-internal fun daysInk(pal: BoardPalette, days: List<HomeBoard.DayColumn>, cw: Float, height: Float): (Double, Float, Float, List<List<Pair<Color, Float>>>) -> Color =
+internal fun daysInk(
+  pal: BoardPalette,
+  days: List<HomeBoard.DayColumn>,
+  cw: Float,
+  height: Float,
+  paints: List<BoardPalette.GlowPaint> = days.map { pal.glowPaint(it.sun, true) },
+): (Double, Float, Float, List<List<Pair<Color, Float>>>) -> Color =
   { t, x, y, sets ->
     val a = floor((x - 13) / cw).toInt().coerceIn(0, days.size - 1)
     val b = floor((x + 13) / cw).toInt().coerceIn(0, days.size - 1)
-    pal.tempOnGlow(t, if (a == b) listOf(pal.glowPaint(days[a].sun, true)) else listOf(pal.glowPaint(days[a].sun, true), pal.glowPaint(days[b].sun, true)), y, height, sets)
+    pal.tempOnGlow(t, if (a == b) listOf(paints[a]) else listOf(paints[a], paints[b]), y, height, sets)
   }
 
 /**
