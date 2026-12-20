@@ -1,8 +1,27 @@
 // Pure viewport filtering, snow-proportional icon quantization, and spatial decluttering for ski areas (`/v1/ski/snow-summary`).
 // No network, no DOM: prepares GeoJSON FeatureCollections for MapLibre's `ski-pin` symbol layer.
 import type { Feature, FeatureCollection, Point } from 'geojson';
+import { number } from './format';
 import { pointInBox, type Box } from './geo';
+import { translator, type Lang } from './i18n';
 import type { SkiAreaSummary } from './types';
+import { compass } from './weather';
+
+/**
+ * The wind at the summit of a ski area: its speed, where it comes from and its gust, each when it is known; a gust known without
+ * its wind said alone (« Rafales 40 km/h »); nothing when neither is known (« aucun tiret pour une valeur inconnue »).
+ */
+export function summitWind(
+	lang: Lang,
+	cur: { windKmh: number | null; windDeg: number | null; gustKmh: number | null }
+): string {
+	const tr = translator(lang);
+	const kmh = (v: number) => `${number(lang, v, 0)} km/h`;
+	if (cur.windKmh == null) return cur.gustKmh == null ? '' : tr('wind.gusts', { speed: kmh(cur.gustKmh) });
+	const from = cur.windDeg != null ? ` ${compass(lang, cur.windDeg)}` : '';
+	const gust = cur.gustKmh != null ? ` (${tr('w.gust', { v: kmh(cur.gustKmh) })})` : '';
+	return `${tr('w.wind')}: ${kmh(cur.windKmh)}${from}${gust}`;
+}
 
 export const SKI_MIN_ZOOM = 6;
 export const SKI_FULL_ZOOM = 10;

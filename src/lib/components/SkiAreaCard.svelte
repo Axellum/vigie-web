@@ -4,9 +4,10 @@
 	import { calendarDay, number } from '#lib/format.js';
 	import { countryName, translator, type Lang } from '#lib/i18n.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
+	import { summitWind } from '#lib/skiAreas.js';
 	import { pointFromApi } from '#lib/transform.js';
 	import type { PointWeather, SkiAreaSummary } from '#lib/types.js';
-	import { compass, skyLabel } from '#lib/weather.js';
+	import { skyLabel } from '#lib/weather.js';
 
 	let {
 		lang,
@@ -220,6 +221,7 @@
 				<p class="muted small">{tr('ski.summitFailed')}</p>
 			{:else if summit.status === 'ok'}
 				{@const cur = summit.data.current}
+				{@const wind = cur ? summitWind(lang, cur) : ''}
 				<div class="summit-weather" data-testid="ski-summit-weather">
 					{#if cur}
 						<p class="summit-temp">
@@ -231,16 +233,9 @@
 							{#if cur.feelsLikeC != null}
 								{tr('w.feels', {
 									t: `${number(lang, cur.feelsLikeC, 0)}°`
-								})}{#if cur.windKmh != null || cur.gustKmh != null}{' · '}{/if}
+								})}{#if wind}{' · '}{/if}
 							{/if}
-							{#if cur.windKmh != null || cur.gustKmh != null}
-								{tr('w.wind')}:
-								{#if cur.windKmh != null}{`${number(lang, cur.windKmh, 0)} km/h`}{/if}
-								{cur.windDeg != null ? compass(lang, cur.windDeg) : ''}
-								{#if cur.gustKmh != null}
-									({tr('w.gust', { v: `${number(lang, cur.gustKmh, 0)} km/h` })})
-								{/if}
-							{/if}
+							{wind}
 						</p>
 					{:else}
 						<p class="muted small">{tr('ski.summitFailed')}</p>
