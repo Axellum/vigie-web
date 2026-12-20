@@ -44,7 +44,18 @@ export default defineConfig({
 	use: {
 		baseURL: SITE,
 		locale: 'fr-FR',
-		timezoneId: 'Europe/Paris'
+		timezoneId: 'Europe/Paris',
+		// The browsers reach no host but localhost, 127.0.0.1 (where the stand-in of Google answers) and OpenFreeMap: the tests
+		// touch no other server (rule 7 of AGENTS.md), and a request that would leave fails on every run instead of on those where
+		// a server outside answers badly (e2e/offline.spec.ts). The base map comes from the recordings, but for OpenFreeMap's
+		// tiles below zoom 9 and its glyphs (e2e/basemap-tiles.ts says why); recording new ones needs the network.
+		launchOptions: {
+			args: process.env.VIGIE_E2E_RECORD_BASEMAP
+				? []
+				: [
+						'--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1, EXCLUDE tiles.openfreemap.org'
+					]
+		}
 	},
 	projects: [
 		{

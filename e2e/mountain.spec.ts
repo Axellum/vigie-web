@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { readFileSync } from 'node:fs';
 
 // The mountain view: the ski areas by massif and the page of one area. Les Grands Montets and its neighbours are the real areas

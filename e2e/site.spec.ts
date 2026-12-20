@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { closeLayers, closeSources, expandDrawer, jumpView, openLayers, openSources } from './layers';
 import { creditText } from '../src/lib/credits';
 

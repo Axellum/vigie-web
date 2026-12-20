@@ -1,5 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
-import { recordedBasemap } from './basemap-tiles';
+import { expect, test, type Page } from './test';
 import { expandTimeline, openLayers } from './layers';
 
 // The close tiles of the base map from the recordings, and the IGN's tiles as empty ones (e2e/basemap-tiles.ts). The relief of
@@ -7,7 +6,6 @@ import { expandTimeline, openLayers } from './layers';
 // over Paris on 18 December 2026), and the page logs a resource in 404 as an error. The service worker would fetch the tiles
 // itself, out of the page's routes.
 test.use({ serviceWorkers: 'block' });
-test.beforeEach(({ page }) => recordedBasemap(page));
 
 function collectErrors(page: Page, allowUrl: (url: string) => boolean = () => false): string[] {
 	const errors: string[] = [];

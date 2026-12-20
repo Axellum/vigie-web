@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { positionOf, rulerAnchor } from '../src/lib/timeRuler';
 import { closeLayers, expandTimeline, jumpView, openLayers } from './layers';
 

@@ -228,6 +228,12 @@ Messaging :
 
 - la première comparaison d'une zone est sa référence : ce qui est en vigueur à ce moment-là n'est pas envoyé ;
 - une alerte est envoyée une fois par zone et par niveau, et de nouveau seulement quand son niveau monte ;
+- un avis officiel réémis par le bulletin suivant de son service, sous un nouvel identifiant (Météo-France y met l'heure
+  de son bulletin), est le même avis, suivi par son pays, sa source, sa zone et son phénomène : il n'est pas renvoyé au
+  même niveau ni à un niveau plus bas. Celui qu'un passage complet ne trouve plus est terminé : s'il revient, il est
+  envoyé ;
+- un avis dont la zone touche le cercle d'une zone sans en contenir le centre nomme sa zone et le rayon
+  (« Pyrénées-Atlantiques, à moins de 25 km de la zone : … ») ;
 - les heures calmes (une option du compte, de 22 h 00 à 7 h 00 dans le fuseau horaire de l'appareil) : seules les
   alertes rouges sont envoyées ;
 - 5 appareils au plus par compte, navigateurs et appli ensemble ; un appareil que le service push dit disparu (404, 410 ;

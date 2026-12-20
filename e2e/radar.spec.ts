@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { LOAD_GUARD_MS } from '../src/lib/radarLayer.svelte';
 import { closeSources, expandTimeline, jumpView, openSources } from './layers';
 

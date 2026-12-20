@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 // The page of the Android app's closed test: three steps that all lead to Google, nothing collected by the site.
 test('the testers page gives the three steps in both languages, with no form', async ({ page }) => {
