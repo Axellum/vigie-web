@@ -776,6 +776,8 @@ fun SeaMapScreen(
       val rainShown = weather.rain && weather.area != null
       val meteo = WeatherWords.meteoFranceLayers(rain = rainShown, wind = weather.wind, flow = flowGrids != null)
       val townsShown = towns.on && towns.near
+      // Beaches and ski areas among the towns' pills are OpenStreetMap's and the IGN's: credited whatever the base map.
+      val placesShown = townsShown && extraPlaces.isNotEmpty()
       val piaf = rainShown && weather.radar?.hasNowcast == true
       // Every credit, each with its licence, on the menu's page « Légende et sources ».
       val (baseCredits, baseLicence) =
@@ -790,6 +792,7 @@ fun SeaMapScreen(
           stringResource(baseCredits) to baseLicence,
           if (ui.activity == MapActivity.Ski) stringResource(R.string.map_credits_ski) to OSM_COPYRIGHT else null,
           if (townsShown) stringResource(R.string.map_credits_towns) to LICENCE_OUVERTE else null,
+          if (placesShown) stringResource(R.string.map_credits_town_places) to OSM_COPYRIGHT else null,
           meteo?.let { stringResource(R.string.map_credits_meteo_france, it) to LICENCE_OUVERTE },
           // The forecast's own credit, without a licence: the one of PIAF is not checked yet (the API's `SOURCES.md`).
           if (piaf) stringResource(R.string.map_credits_piaf) to null else null,
@@ -800,7 +803,8 @@ fun SeaMapScreen(
           stringResource(
             when (ui.background) {
               MapBackground.Dark -> R.string.map_credits_short
-              MapBackground.PlanIgn -> R.string.map_credits_short_plan_ign
+              // The IGN's plan alone does not name OpenStreetMap, whose beaches and ski areas are among the pills.
+              MapBackground.PlanIgn -> if (placesShown) R.string.map_credits_short_photo_ign else R.string.map_credits_short_plan_ign
               MapBackground.PhotoIgn -> R.string.map_credits_short_photo_ign
             }
           ),
