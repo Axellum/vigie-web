@@ -7,9 +7,21 @@ name: Android
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'e2e/fixtures/grid-nodes.json', 'src/lib/data/avalanche-regions.json', '.github/workflows/android.yml']
+    paths:
+      [
+        'android/**',
+        'e2e/fixtures/grid-nodes.json',
+        'src/lib/data/avalanche-regions.json',
+        '.github/workflows/android.yml'
+      ]
   pull_request:
-    paths: ['android/**', 'e2e/fixtures/grid-nodes.json', 'src/lib/data/avalanche-regions.json', '.github/workflows/android.yml']
+    paths:
+      [
+        'android/**',
+        'e2e/fixtures/grid-nodes.json',
+        'src/lib/data/avalanche-regions.json',
+        '.github/workflows/android.yml'
+      ]
   workflow_dispatch:
 
 permissions:
