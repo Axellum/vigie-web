@@ -8,11 +8,24 @@ import type { Level } from './types';
 /** The countries the services cover in part: asked only there, the API says whether the point is inside a massif. */
 export const AVALANCHE_COUNTRIES = new Set(['CH', 'LI', 'AT', 'IT', 'FR']);
 
+/**
+ * The part of the day a level holds when it changes during the day: `earlier` then `later`, as the CAAML sources write it and as
+ * vigie-api gives the BRA's "limité évoluant en marqué" (its pull request 380). No bulletin gives an hour for the change.
+ */
+export type AvalanchePeriod = 'earlier' | 'later';
+
 /** The danger of one band of altitude ("2 below 2700 m, 3 above"). */
 export interface AvalancheRating {
 	level: number;
 	lowerM: string | null;
 	upperM: string | null;
+	/** The part of the day, only when the level changes during the day (none: the whole day). */
+	period?: AvalanchePeriod;
+}
+
+/** A line of the levels of a bulletin: a band, or (`peak`) the bulletin's maximum when none of its bands reaches it. */
+export interface AvalancheBand extends AvalancheRating {
+	peak?: true;
 }
 
 export interface AvalancheProblem {
@@ -136,7 +149,18 @@ function bulletinsFromApi(raw: unknown): AvalancheBulletin[] {
 					const o = obj(r);
 					const lvl = level(o.level);
 					const e = obj(o.elevation);
-					return lvl ? [{ level: lvl, lowerM: bound(e.lower_bound), upperM: bound(e.upper_bound) }] : [];
+					const period =
+						o.valid_time_period === 'earlier' || o.valid_time_period === 'later' ? o.valid_time_period : null;
+					return lvl
+						? [
+								{
+									level: lvl,
+									lowerM: bound(e.lower_bound),
+									upperM: bound(e.upper_bound),
+									...(period ? { period } : {})
+								}
+							]
+						: [];
 				}),
 				highlights: str(b.avalanche_activity_highlights),
 				activity: str(b.avalanche_activity_comment),
@@ -242,10 +266,60 @@ export function avalancheServiceUrl(source: string | null): string {
 	return 'https://www.slf.ch/';
 }
 
-/** The bands of a bulletin worth a line: only when the danger changes with the altitude. */
-export function ratingBands(b: AvalancheBulletin): AvalancheRating[] {
-	const bands = b.ratings.filter((r) => r.lowerM || r.upperM);
+/** The bands of altitude worth a line: only when the danger changes with the altitude. */
+function altitudeBands<T extends AvalancheRating>(ratings: T[]): T[] {
+	const bands = ratings.filter((r) => r.lowerM || r.upperM);
 	return bands.length > 1 && new Set(bands.map((r) => r.level)).size > 1 ? bands : [];
+}
+
+/** Where a band sits among the others: the upper bands first, then those below a bound, then the whole height. */
+const heightRank = (r: AvalancheRating) => (r.lowerM ? 0 : r.upperM ? 1 : 2);
+const PERIOD_RANK = { earlier: 0, all: 1, later: 2 } as const;
+
+/**
+ * The bands of a bulletin worth a line. A bulletin whose danger does not change during the day: only when it changes with the
+ * altitude, as the API gives them. One whose danger changes during the day (a band said `earlier` and `later`): every band with its
+ * part of the day, as the Home Assistant card of vigie-api says them (its pull request 380): the upper bands first, each in the
+ * order of its day, the same level at both parts of a band said once for the whole day; when every band stays under the bulletin's
+ * maximum, that maximum ends the list, so the list never says less than the bulletin's level.
+ */
+export function ratingBands(b: AvalancheBulletin): AvalancheBand[] {
+	if (!b.ratings.some((r) => r.period)) return altitudeBands(b.ratings);
+	const kept = new Map<string, AvalancheBand>();
+	for (const r of b.ratings) {
+		const key = `${r.level}|${r.lowerM ?? ''}|${r.upperM ?? ''}`;
+		const had = kept.get(key);
+		if (!had) kept.set(key, { ...r });
+		else if (had.period !== r.period) delete had.period;
+	}
+	const bands = [...kept.values()];
+	// The same level at both parts of every band: no change in the day after all.
+	if (!bands.some((r) => r.period)) return altitudeBands(bands);
+	bands.sort(
+		(x, y) =>
+			heightRank(x) - heightRank(y) ||
+			PERIOD_RANK[x.period ?? 'all'] - PERIOD_RANK[y.period ?? 'all'] ||
+			y.level - x.level
+	);
+	const most = Math.max(...bands.map((r) => r.level));
+	if (b.maxLevel != null && most < b.maxLevel)
+		bands.push({ level: b.maxLevel, lowerM: null, upperM: null, peak: true });
+	return bands;
+}
+
+/** Whether the lines of a bulletin say its danger changes during the day. */
+export const changesInTheDay = (bands: AvalancheBand[]) => bands.some((r) => r.period || r.peak);
+
+/**
+ * A line of the levels in words, after its level: where it holds and, when it changes during the day, "first" or "then" (never a
+ * morning or an hour, which the bulletins do not give). An altitude is written by `metres` ("2700 m" by default).
+ */
+export function bandText(lang: Lang, band: AvalancheBand, metres?: (m: number) => string): string {
+	if (band.peak) return avalancheText(lang, 'peak');
+	const when = band.period ? avalancheText(lang, band.period) : '';
+	return (
+		when + (elevationText(lang, band, metres) ?? (band.period ? avalancheText(lang, 'allAltitudes') : ''))
+	);
 }
 
 const TEXT = {
@@ -272,6 +346,10 @@ const TEXT = {
 		above: 'au-dessus de {m}',
 		below: 'au-dessous de {m}',
 		between: 'de {low} à {high}',
+		allAltitudes: 'à toutes les altitudes',
+		earlier: 'd’abord, ',
+		later: 'puis, ',
+		peak: 'maximum du bulletin',
 		aspects: 'versants {list}',
 		snowpack: 'Manteau neigeux',
 		tendency: 'Tendance',
@@ -311,6 +389,10 @@ const TEXT = {
 		above: 'above {m}',
 		below: 'below {m}',
 		between: 'from {low} to {high}',
+		allAltitudes: 'at every altitude',
+		earlier: 'earlier, ',
+		later: 'later, ',
+		peak: 'bulletin maximum',
 		aspects: 'aspects {list}',
 		snowpack: 'Snowpack',
 		tendency: 'Outlook',
@@ -366,14 +448,18 @@ export function aspectLabel(lang: Lang, aspect: string): string {
 	return lang === 'fr' ? (ASPECT_FR[aspect] ?? aspect) : aspect;
 }
 
-/** The band of altitude of a problem, in words, or null when the bulletin gives none (the treeline in words). */
+/**
+ * The band of altitude of a problem, in words, or null when the bulletin gives none (the treeline in words). An altitude is written
+ * by `metres`, "2700 m" by default.
+ */
 export function elevationText(
 	lang: Lang,
-	p: { lowerM: string | null; upperM: string | null }
+	p: { lowerM: string | null; upperM: string | null },
+	metres: (m: number) => string = (m) => `${m} m`
 ): string | null {
 	const at = (b: string) =>
 		/^\d+$/.test(b)
-			? `${b} m`
+			? metres(Number(b))
 			: b === 'treeline'
 				? lang === 'fr'
 					? 'la limite des forêts'

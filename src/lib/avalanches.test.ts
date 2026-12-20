@@ -9,10 +9,13 @@ import {
 	avalanchesFromApi,
 	avalancheStatusFromApi,
 	avalancheTone,
+	bandText,
+	changesInTheDay,
 	elevationText,
 	isCoveredAvalancheCountry,
 	originalLabel,
-	ratingBands
+	ratingBands,
+	type AvalancheBulletin
 } from './avalanches';
 
 const fixture = (name: string) =>
@@ -179,5 +182,129 @@ describe('the bulletin of the region the place is in, among the regions of its c
 
 	it('keeps the answer of the node for a region the list does not name', () => {
 		expect(avalancheOfPlace(value, 'FR-BRA-99')).toBe(value);
+	});
+});
+
+describe('a level that changes during the day (vigie-api#380)', () => {
+	// The bulletin of Haute-Bigorre for 20 December 2026: "Indice de risque limité évoluant en marqué", RISQUE1=2, EVOLURISQUE1=3,
+	// RISQUEMAXI=3, no band of altitude; vigie-api gives it as level 2 `earlier`, then level 3 `later`.
+	const answer = fixture('avalanches-haute-bigorre.json');
+	const bigorre = avalanchesFromApi(answer)!;
+	const b = bigorre.bulletins[0];
+	const lines = (lang: 'fr' | 'en', x: AvalancheBulletin) =>
+		ratingBands(x).map((r) => `${r.level} ${bandText(lang, r)}`);
+	const NO_HOUR = /\d\s*h\b|\d:\d|matin|après-midi|soir|morning|afternoon|evening/i;
+
+	it('says the level of the start of the day first, then the one it turns to, never an hour', () => {
+		expect(b.maxLevel).toBe(3);
+		expect(b.ratings).toEqual([
+			{ level: 2, lowerM: null, upperM: null, period: 'earlier' },
+			{ level: 3, lowerM: null, upperM: null, period: 'later' }
+		]);
+		expect(lines('fr', b)).toEqual(['2 d’abord, à toutes les altitudes', '3 puis, à toutes les altitudes']);
+		expect(lines('en', b)).toEqual(['2 earlier, at every altitude', '3 later, at every altitude']);
+		expect(changesInTheDay(ratingBands(b))).toBe(true);
+		for (const l of [...lines('fr', b), ...lines('en', b)]) expect(l).not.toMatch(NO_HOUR);
+		// The region of the cell is read the same way.
+		expect(bigorre.cellRegions[0].bulletins[0].ratings).toEqual(b.ratings);
+	});
+
+	it('keeps every band, the upper ones first and each in the order of its day', () => {
+		// As vigie-api lists them for RISQUE1=2 EVOLURISQUE1=3 ALTITUDE=2200 RISQUE2=3 EVOLURISQUE2=4: the lower band first.
+		const two: AvalancheBulletin = {
+			...b,
+			maxLevel: 4,
+			ratings: [
+				{ level: 2, lowerM: null, upperM: '2200', period: 'earlier' },
+				{ level: 3, lowerM: null, upperM: '2200', period: 'later' },
+				{ level: 3, lowerM: '2200', upperM: null, period: 'earlier' },
+				{ level: 4, lowerM: '2200', upperM: null, period: 'later' }
+			]
+		};
+		expect(lines('fr', two)).toEqual([
+			'3 d’abord, au-dessus de 2200 m',
+			'4 puis, au-dessus de 2200 m',
+			'2 d’abord, au-dessous de 2200 m',
+			'3 puis, au-dessous de 2200 m'
+		]);
+		// A band that holds all day beside one that changes: said without a part of the day.
+		const one: AvalancheBulletin = {
+			...b,
+			ratings: [
+				{ level: 2, lowerM: null, upperM: '2200' },
+				{ level: 2, lowerM: '2200', upperM: null, period: 'earlier' },
+				{ level: 3, lowerM: '2200', upperM: null, period: 'later' }
+			]
+		};
+		expect(lines('en', one)).toEqual(['2 earlier, above 2200 m', '3 later, above 2200 m', '2 below 2200 m']);
+		// An altitude written the page's way.
+		expect(bandText('fr', ratingBands(two)[0], (m) => `${m.toLocaleString('fr-FR')}\u00a0m`)).toBe(
+			'd’abord, au-dessus de 2\u202f200\u00a0m'
+		);
+	});
+
+	it('ends with the bulletin’s maximum when every band stays under it', () => {
+		const under: AvalancheBulletin = {
+			...b,
+			maxLevel: 3,
+			ratings: [
+				{ level: 1, lowerM: null, upperM: '2200', period: 'earlier' },
+				{ level: 2, lowerM: null, upperM: '2200', period: 'later' }
+			]
+		};
+		expect(lines('fr', under)).toEqual([
+			'1 d’abord, au-dessous de 2200 m',
+			'2 puis, au-dessous de 2200 m',
+			'3 maximum du bulletin'
+		]);
+		expect(lines('en', under).at(-1)).toBe('3 bulletin maximum');
+		// None when a band reaches it.
+		expect(lines('fr', b).some((l) => l.includes('maximum'))).toBe(false);
+	});
+
+	it('says the same level at both parts of a band once, for the whole day', () => {
+		const same: AvalancheBulletin = {
+			...b,
+			maxLevel: 2,
+			ratings: [
+				{ level: 2, lowerM: null, upperM: null, period: 'earlier' },
+				{ level: 2, lowerM: null, upperM: null, period: 'later' }
+			]
+		};
+		// One level, no band of altitude: nothing more to say than the bulletin's level, as for a bulletin without parts of the day.
+		expect(ratingBands(same)).toEqual([]);
+	});
+
+	it('shows an answer without `earlier` or `later` exactly as before', () => {
+		// The rule of the site before vigie-api#380, kept here as the reference.
+		const before = (x: AvalancheBulletin) => {
+			const bands = x.ratings.filter((r) => r.lowerM || r.upperM);
+			return bands.length > 1 && new Set(bands.map((r) => r.level)).size > 1 ? bands : [];
+		};
+		// The public API's answer for Haute-Bigorre that morning (one rating, level 2 `all_day`), and every other recorded bulletin.
+		const today = structuredClone(answer);
+		const allDay = [
+			{ main_value: 'moderate', level: 2, valid_time_period: 'all_day', elevation: null, subdivision: null }
+		];
+		today.bulletins[0].danger_ratings = allDay;
+		today.cell_regions[0].bulletins[0].danger_ratings = allDay;
+		const answers = [
+			today,
+			fixture('avalanches-davos.json'),
+			fixture('avalanches-chamonix.json'),
+			fixture('avalanches-briancon-cell.json')
+		].map((a) => avalanchesFromApi(a)!);
+		const bulletins = answers.flatMap((a) => [...a.bulletins, ...a.cellRegions.flatMap((c) => c.bulletins)]);
+		expect(bulletins.length).toBeGreaterThanOrEqual(6);
+		// The two bands of Mont-Blanc are among them: the comparison is not only of empty lists.
+		expect(bulletins.some((x) => before(x).length === 2)).toBe(true);
+		for (const x of bulletins) {
+			expect(x.ratings.some((r) => 'period' in r)).toBe(false);
+			expect(ratingBands(x)).toEqual(before(x));
+			for (const lang of ['fr', 'en'] as const)
+				expect(ratingBands(x).map((r) => bandText(lang, r))).toEqual(
+					before(x).map((r) => elevationText(lang, r))
+				);
+		}
 	});
 });

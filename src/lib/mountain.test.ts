@@ -177,6 +177,22 @@ describe('the danger by altitude, the cases it leaves out', () => {
 		expect(dangerSplit(three)).toBeNull();
 	});
 
+	it('draws no altitude for a level that changes during the day, which would show one part of the day as all of it', () => {
+		// A band of 2 "earlier" below 2,200 m and one of 3 "later" above: not "2 below, 3 above" for the whole day.
+		const day = bulletin([
+			{ level: 2, lowerM: null, upperM: '2200', period: 'earlier' },
+			{ level: 3, lowerM: '2200', upperM: null, period: 'later' }
+		]);
+		expect(dangerSplit(day)).toBeNull();
+		// The same level at both parts of the upper band is that level all day: the split is drawn.
+		const allDay = bulletin([
+			{ level: 2, lowerM: null, upperM: '2200' },
+			{ level: 3, lowerM: '2200', upperM: null, period: 'earlier' },
+			{ level: 3, lowerM: '2200', upperM: null, period: 'later' }
+		]);
+		expect(dangerSplit(allDay)).toEqual({ m: 2200, below: 2, above: 3 });
+	});
+
 	it('keeps a line of text of room above and below the split, near the top as near the foot', () => {
 		for (const m of [2740, 1260]) {
 			const s = section({ footM: 1242, topM: 2765 }, { m, below: 2, above: 3 })!;

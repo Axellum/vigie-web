@@ -7,7 +7,15 @@
 	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
 	import Credits from '#lib/components/Credits.svelte';
 	import Seo from '#lib/components/Seo.svelte';
-	import { avalancheLevelLabel, avalancheText, avalancheTone, aspectLabel } from '#lib/avalanches.js';
+	import {
+		avalancheLevelLabel,
+		avalancheText,
+		avalancheTone,
+		aspectLabel,
+		bandText,
+		changesInTheDay,
+		ratingBands
+	} from '#lib/avalanches.js';
 	import { pointCredits } from '#lib/credits.js';
 	import { homeDays, rainShare } from '#lib/homeBoard.js';
 	import { translator } from '#lib/i18n.js';
@@ -155,13 +163,25 @@
 			`${(60 + r * Math.cos(a)).toFixed(1)} ${(60 + r * Math.sin(a)).toFixed(1)}`;
 		return `M${p(a0, r0)}L${p(a0, R)}A${R} ${R} 0 0 1 ${p(a1, R)}L${p(a1, r0)}A${r0} ${r0} 0 0 0 ${p(a0, r0)}Z`;
 	};
+	// A level that changes during the day: each band with its part of the day ("D’abord, à toutes les altitudes : 2 · Limité",
+	// "Puis, … : 3 · Marqué"), as the bulletin gives no hour; the bulletin's maximum ends the lines when no band reaches it.
+	const dayBands = $derived.by(() => {
+		const all = bulletin ? ratingBands(bulletin) : [];
+		return changesInTheDay(all) ? all : [];
+	});
 	const bands = $derived(
 		split
 			? [
 					tr('mountain.above', { m: m(split.m), level: avalancheLevelLabel(lang, split.above) }),
 					tr('mountain.below', { m: m(split.m), level: avalancheLevelLabel(lang, split.below) })
 				]
-			: []
+			: dayBands.map((b) => {
+					const text = bandText(lang, b, m);
+					return tr('mountain.band', {
+						band: text.charAt(0).toUpperCase() + text.slice(1),
+						level: avalancheLevelLabel(lang, b.level)
+					});
+				})
 	);
 	const slopesLine = $derived(named.size ? dot([...named].map((a) => aspectLabel(lang, a))) : null);
 

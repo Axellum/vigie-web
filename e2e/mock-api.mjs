@@ -850,6 +850,22 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, index['/v1/avalanches?bra'])));
 		return;
 	}
+	// Cauterets, in the Haute-Bigorre massif: its bulletin of 20 December 2026, whose level rises during the day (2, then 3), as
+	// vigie-api gives it since its pull request 380; without `cell_regions` for a query without `cell`, as the API does.
+	if (
+		url.pathname === '/v1/avalanches' &&
+		Math.abs(Number(url.searchParams.get('lat')) - 42.9) < 0.1 &&
+		Math.abs(Number(url.searchParams.get('lon')) + 0.15) < 0.1
+	) {
+		const body = read(index['/v1/avalanches?haute-bigorre-cell']);
+		if (!url.searchParams.get('cell')) {
+			delete body.cell_regions;
+			body.query = { lat: body.query.lat, lon: body.query.lon };
+		}
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify(body));
+		return;
+	}
 	if (extra) {
 		const lat = Number(url.searchParams.get('lat'));
 		const lon = Number(url.searchParams.get('lon'));
