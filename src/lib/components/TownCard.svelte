@@ -162,35 +162,52 @@
 		const sum = (k: string) => hours.reduce((a, h) => a + (val(h, k) ?? 0), 0);
 		const max = (k: string) => Math.max(...hours.map((h) => val(h, k) ?? -Infinity));
 		const codes = hours.map((h) => val(h, 'weather_code')).filter((c): c is number => c != null);
-		// Rounded as the card writes it (`number`): -0.5 is 0, -2.5 is -2, never -0.
-		const n = (v: number | null, d = 0) => number(lang, v, d);
+		// Rounded as the card writes it (`number`): -0.5 is 0, -2.5 is -2, never -0. An unknown value is left out with its words,
+		// never a dash (« aucun tiret pour une valeur inconnue »), and a line with nothing known with its label.
+		const known = (v: number | null): v is number => v != null && Number.isFinite(v);
+		const n = (v: number, d = 0) => number(lang, v, d);
+		const some = (k: string) => hours.some((h) => known(val(h, k)));
+		const join = (...parts: (string | null)[]) => parts.filter((p): p is string => !!p).join(' · ');
 		const chance = max('precipitation_probability_pct');
 		const wind = hours.reduce((a, h) => a + (val(h, 'wind_kmh') ?? 0), 0) / hours.length;
+		const gust = max('wind_gust_kmh');
+		const deg = val(h0, 'wind_deg');
 		const rain = sum('precipitation_mm');
-		const lines: TipLine[] = [
+		const [t0, feels] = [val(h0, 'temp_c'), val(h0, 'feels_like_c')];
+		const clouds = [val(h0, 'cloud_low_pct'), val(h0, 'cloud_mid_pct'), val(h0, 'cloud_high_pct')];
+		const [dew, hpa] = [val(h0, 'dew_point_c'), val(h0, 'pressure_hpa')];
+		const all: TipLine[] = [
 			[
 				tr('towns.col.temp'),
-				`${n(val(h0, 'temp_c'))}° (${tr('towns.feels', { t: n(val(h0, 'feels_like_c')) })})`
+				known(t0)
+					? `${n(t0)}°${known(feels) ? ` (${tr('towns.feels', { t: n(feels) })})` : ''}`
+					: known(feels)
+						? tr('towns.feels', { t: n(feels) })
+						: ''
 			],
 			// The rain of the hours in the colour of the class of the radar of its rate over them, as the card's (`rainTone`).
-			[
-				tr('towns.col.rain'),
-				`${n(rain, 1)} mm`,
-				rainTone(siteTheme.tone, rain, 60 * hours.length),
-				Number.isFinite(chance) && chance > 0 ? ` · ${tr('towns.col.chance', { pct: chance })}` : ''
-			],
+			some('precipitation_mm')
+				? [
+						tr('towns.col.rain'),
+						`${n(rain, 1)} mm`,
+						rainTone(siteTheme.tone, rain, 60 * hours.length),
+						Number.isFinite(chance) && chance > 0 ? ` · ${tr('towns.col.chance', { pct: chance })}` : ''
+					]
+				: [tr('towns.col.rain'), ''],
 			[
 				tr('towns.col.wind'),
-				`${n(wind)} km/h ${compass(lang, val(h0, 'wind_deg'))} · ${tr('towns.gusts', { v: n(max('wind_gust_kmh')) })}`
+				join(
+					some('wind_kmh') ? `${n(wind)} km/h${known(deg) ? ` ${compass(lang, deg)}` : ''}` : null,
+					known(gust) ? tr('towns.gusts', { v: n(gust) }) : null
+				)
 			],
-			[
-				tr('towns.col.clouds'),
-				`${n(val(h0, 'cloud_low_pct'))} / ${n(val(h0, 'cloud_mid_pct'))} / ${n(val(h0, 'cloud_high_pct'))} %`
-			],
-			[tr('towns.col.dew'), `${n(val(h0, 'dew_point_c'))}° · ${n(val(h0, 'pressure_hpa'))} hPa`]
+			// The three layers together or not at all: one missing, the others could not be told apart.
+			[tr('towns.col.clouds'), clouds.every(known) ? `${clouds.map((c) => n(c!)).join(' / ')} %` : ''],
+			[tr('towns.col.dew'), join(known(dew) ? `${n(dew)}°` : null, known(hpa) ? `${n(hpa)} hPa` : null)]
 		];
+		const lines = all.filter((line) => !!line[1]);
 		const iso0 = val(h0, 'freezing_level_m');
-		if (iso0 != null) lines.push([tr('towns.col.iso0'), `${n(iso0)} m`]);
+		if (known(iso0)) lines.push([tr('towns.col.iso0'), `${n(iso0)} m`]);
 		const box = body.getBoundingClientRect();
 		const col = at.cols.getBoundingClientRect();
 		const colLeft = col.left + (col.width / at.n) * at.index;

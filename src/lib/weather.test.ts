@@ -15,6 +15,6 @@ describe('weather labels', () => {
 		expect(compass('fr', 223)).toBe('SO');
 		expect(compass('fr', 359)).toBe('N');
 		expect(compass('fr', -90)).toBe('O');
-		expect(compass('en', null)).toBe('–');
+		expect(compass('en', null)).toBe('');
 	});
 });

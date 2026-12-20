@@ -344,9 +344,13 @@
 								<div>
 									<b class="data">{f.wind(c.windKmh)}</b>
 									<span
-										>{compass(lang, c.windDeg)}{#if c.gustKmh != null}{' · '}{tr('board.gusts', {
-												v: f.wind(c.gustKmh)
-											})}{/if}</span
+										>{#if c.windDeg != null}{compass(
+												lang,
+												c.windDeg
+											)}{/if}{#if c.windDeg != null && c.gustKmh != null}{' · '}{/if}{#if c.gustKmh != null}{tr(
+												'board.gusts',
+												{ v: f.wind(c.gustKmh) }
+											)}{/if}</span
 									>
 								</div>
 							</div>
@@ -480,9 +484,14 @@
 				{/if}
 				<dl>
 					{#if w?.air && (w.air.pm25 != null || w.air.pm10 != null)}
+						<!-- The particles known only, each with its name, never a dash for the other. -->
+						{@const pm = [
+							[tr('start.pm25'), w.air.pm25],
+							[tr('start.pm10'), w.air.pm10]
+						].filter((p): p is [string, number] => p[1] != null)}
 						<div>
-							<dt>{tr('start.pm')}</dt>
-							<dd class="data">{f.unit(w.air.pm25, '', 1).trim()} / {f.unit(w.air.pm10, 'µg/m³', 1)}</dd>
+							<dt>{pm.map(([name]) => name).join(' / ')}</dt>
+							<dd class="data">{pm.map(([, v]) => f.unit(v, '', 1).trim()).join(' / ')} µg/m³</dd>
 						</div>
 					{/if}
 					{#if w?.river?.todayM3s != null}

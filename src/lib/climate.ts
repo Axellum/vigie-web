@@ -265,6 +265,7 @@ const TEXT = {
 		recordHeat: 'Record de chaleur du mois battu',
 		recordCold: 'Record de froid du mois battu',
 		gaugeCold: 'record froid {value} ({year})',
+		gaugeColdNoYear: 'record froid {value}',
 		gaugeNormals: 'normales {min}° à {max}°',
 		gaugeHeat: 'record {value} ({year})',
 		gaugeLabel:
@@ -284,6 +285,10 @@ const TEXT = {
 		recordOn: 'record {value} le {date}',
 		recordRain: 'record {value} en un jour, le {date}',
 		recordGust: 'Rafale record : {value}, le {date}',
+		// The same without the day, when the station does not give it.
+		record: 'record {value}',
+		recordRainNoDay: 'record {value} en un jour',
+		recordGustNoDay: 'Rafale record : {value}',
 		period: 'Normales {period} (moyennes du mois, pas d’un jour), records depuis {since}.',
 		sinceOpening: 'l’ouverture de la station',
 		days: '{n} j',
@@ -297,6 +302,7 @@ const TEXT = {
 		recordHeat: 'Heat record of the month beaten',
 		recordCold: 'Cold record of the month beaten',
 		gaugeCold: 'cold record {value} ({year})',
+		gaugeColdNoYear: 'cold record {value}',
 		gaugeNormals: 'normals {min}° to {max}°',
 		gaugeHeat: 'record {value} ({year})',
 		gaugeLabel:
@@ -316,6 +322,9 @@ const TEXT = {
 		recordOn: 'record {value} on {date}',
 		recordRain: 'record {value} in one day, on {date}',
 		recordGust: 'Record gust: {value}, on {date}',
+		record: 'record {value}',
+		recordRainNoDay: 'record {value} in one day',
+		recordGustNoDay: 'Record gust: {value}',
 		period: 'Normals {period} (means of the month, not of one day), records since {since}.',
 		sinceOpening: 'the station opened',
 		days: '{n} d',

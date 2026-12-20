@@ -33,7 +33,7 @@
 				? `${Math.round(area.topM)} m`
 				: area.footM != null
 					? `${Math.round(area.footM)} m`
-					: '–'
+					: ''
 	);
 
 	const liftBreakdown = $derived.by(() => {
@@ -125,7 +125,7 @@
 
 	<div class="title-block">
 		<h2>{area.name}</h2>
-		<p class="muted small data">{altRange}</p>
+		{#if altRange}<p class="muted small data">{altRange}</p>{/if}
 		{#if area.lifts != null}
 			<p class="muted small">
 				{tr('ski.lifts', { count: area.lifts })}{#if liftBreakdown.length}
@@ -223,18 +223,23 @@
 				<div class="summit-weather" data-testid="ski-summit-weather">
 					{#if cur}
 						<p class="summit-temp">
-							<strong class="data">{cur.tempC != null ? `${number(lang, cur.tempC, 0)}°C` : '–'}</strong>
+							<!-- An unknown figure is left out with its words, never a dash (« aucun tiret pour une valeur inconnue »). -->
+							{#if cur.tempC != null}<strong class="data">{number(lang, cur.tempC, 0)}°C</strong>{/if}
 							{#if cur.code != null}<span>{skyLabel(lang, cur.code)}</span>{/if}
 						</p>
 						<p class="muted small">
 							{#if cur.feelsLikeC != null}
-								{tr('w.feels', { t: `${number(lang, cur.feelsLikeC, 0)}°` })} ·
+								{tr('w.feels', {
+									t: `${number(lang, cur.feelsLikeC, 0)}°`
+								})}{#if cur.windKmh != null || cur.gustKmh != null}{' · '}{/if}
 							{/if}
-							{tr('w.wind')}:
-							{cur.windKmh != null ? `${number(lang, cur.windKmh, 0)} km/h` : '–'}
-							{cur.windDeg != null ? compass(lang, cur.windDeg) : ''}
-							{#if cur.gustKmh != null}
-								({tr('w.gust', { v: `${number(lang, cur.gustKmh, 0)} km/h` })})
+							{#if cur.windKmh != null || cur.gustKmh != null}
+								{tr('w.wind')}:
+								{#if cur.windKmh != null}{`${number(lang, cur.windKmh, 0)} km/h`}{/if}
+								{cur.windDeg != null ? compass(lang, cur.windDeg) : ''}
+								{#if cur.gustKmh != null}
+									({tr('w.gust', { v: `${number(lang, cur.gustKmh, 0)} km/h` })})
+								{/if}
 							{/if}
 						</p>
 					{:else}
