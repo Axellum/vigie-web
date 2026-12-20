@@ -245,7 +245,7 @@ fun SeaMapScreen(
   var style by remember { mutableStateOf<Style?>(null) }
   var me by remember { mutableStateOf<Pair<Double, Double>?>(null) }
   var locateFailed by remember { mutableStateOf(false) }
-  var tall by rememberSaveable { mutableStateOf(false) }
+  val tall by viewModel.tall.collectAsStateWithLifecycle()
   var note by remember { mutableStateOf<Note?>(null) }
   var starring by remember { mutableStateOf(false) }
   // The name typed for the point picked (null: not naming it) and the picture chosen for it.
@@ -272,7 +272,7 @@ fun SeaMapScreen(
   }
 
   /** The share of the screen the sheet takes, and how far down the top bar goes: the point touched stays between them. */
-  fun sheetPx(): Double = mapView.height * (if (tall) SHEET_TALL else SHEET_SHORT).toDouble()
+  fun sheetPx(): Double = mapView.height * (if (viewModel.tall.value) SHEET_TALL else SHEET_SHORT).toDouble()
   val topPx = with(density) { TOP_BAR.toPx() }.toDouble()
 
   /** Takes the map to a point, above the sheet when one is open. */
@@ -340,7 +340,6 @@ fun SeaMapScreen(
   val onPick by rememberUpdatedState<(MapLibreMap, LatLng) -> Unit> { m, latLng ->
     menuOpen = false
     naming = null
-    tall = false
     val place = Place("", round4(latLng.latitude), round4(latLng.longitude))
     viewModel.open(SeaMapViewModel.Sheet.Point(place))
     reveal(m, m.projection.toScreenLocation(latLng), place.lat, place.lon)
@@ -908,7 +907,7 @@ fun SeaMapScreen(
           starring = starring,
           tall = tall,
           compact = sizeMode == SheetSize.Compact,
-          onTall = { tall = it },
+          onTall = viewModel::setTall,
           onStar = { star(shown) },
           point =
             (shown as? SeaMapViewModel.Sheet.Point)?.let { p ->
@@ -919,11 +918,8 @@ fun SeaMapScreen(
                 onName = { naming = it },
                 onIcon = { namingIcon = it.key },
                 onKeep = { keep(p.place) },
-                onOpen = {
-                  tall = true
-                  viewModel.openPickedPoint()
-                },
-                onAll = { tall = true },
+                onOpen = viewModel::openPickedPoint,
+                onAll = { viewModel.setTall(true) },
               )
             },
           // A share of the screen for full sheets; wraps tightly for an unopened long-press point.
