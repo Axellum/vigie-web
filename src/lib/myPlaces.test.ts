@@ -24,8 +24,8 @@ describe('parseSavedPlace', () => {
 			ok: true,
 			place: { name: 'Maison', lat: 43.67, lon: -1.44, radiusKm: 10, profile: 'surf' }
 		});
-		expect(roundCoordinate(-0.004, 'home')).toBe(0);
-		expect(Object.is(roundCoordinate(-0.004, 'home'), -0)).toBe(false);
+		expect(roundCoordinate(-0.004)).toBe(0);
+		expect(Object.is(roundCoordinate(-0.004), -0)).toBe(false);
 	});
 
 	it('takes the default radius when none is given, and refuses one the site does not offer', () => {

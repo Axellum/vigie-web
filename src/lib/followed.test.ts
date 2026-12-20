@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { follow, MAX_FOLLOWED, parseFollowed, sameSpot, unfollow, type FollowedPlace } from './followed';
+import {
+	follow,
+	MAX_FOLLOWED,
+	parseFollowed,
+	sameKeptSpot,
+	sameSpot,
+	unfollow,
+	type FollowedPlace
+} from './followed';
 
 const BIARRITZ: FollowedPlace = { lat: 43.483, lon: -1.559, radiusKm: 50, name: 'Biarritz', profile: 'surf' };
 const CORTE: FollowedPlace = { lat: 42.306, lon: 9.15, radiusKm: 300, name: null, profile: null };
@@ -43,13 +51,24 @@ describe('followed places', () => {
 		expect(follow(full, BIARRITZ)).toBe(full);
 	});
 
-	it('knows a point kept by an account to 0.01° as the same spot as any point of its cell', () => {
-		// What the account keeps of Corte (migration 022), and a point held at three decimals in the same cell.
+	it('keeps two places of this browser in the same cell of 0.01° apart', () => {
+		const a = { lat: 42.31, lon: 9.15, radiusKm: 10, name: 'A', profile: null };
+		const b = { lat: 42.306, lon: 9.152, radiusKm: 10, name: 'B', profile: null };
+		const c = { lat: 42.314, lon: 9.154, radiusKm: 10, name: 'C', profile: null };
+		expect(parseFollowed(JSON.stringify([a, b, c]))).toEqual([a, b, c]);
+		expect(unfollow([b, c, a], a)).toEqual([b, c]);
+		expect(follow([a], c)).toEqual([a, c]);
+	});
+
+	it('knows a point of the account as the place of any point within half a cell of it', () => {
+		// What the account keeps of Corte (migration 022), and points held at three decimals around it, the half cells
+		// included whichever way they were rounded (-1.445 is -1.45 in PostgreSQL, -1.44 by Math.round).
 		const kept = { lat: 42.31, lon: 9.15 };
-		expect(sameSpot(kept, { lat: 42.306, lon: 9.152 })).toBe(true);
-		expect(sameSpot({ lat: 42.306, lon: 9.152 }, kept)).toBe(true);
-		expect(sameSpot(kept, { lat: 42.316, lon: 9.15 })).toBe(false);
-		// Two points of this browser, both at three decimals, stay apart to about 100 m.
-		expect(sameSpot({ lat: 42.306, lon: 9.152 }, { lat: 42.308, lon: 9.152 })).toBe(false);
+		expect(sameKeptSpot(kept, { lat: 42.306, lon: 9.152 })).toBe(true);
+		expect(sameKeptSpot(kept, { lat: 42.315, lon: 9.145 })).toBe(true);
+		expect(sameKeptSpot(kept, { lat: 42.316, lon: 9.15 })).toBe(false);
+		expect(sameKeptSpot({ lat: 43.67, lon: -1.45 }, { lat: 43.666, lon: -1.445 })).toBe(true);
+		expect(sameKeptSpot({ lat: 43.67, lon: -1.44 }, { lat: 43.666, lon: -1.445 })).toBe(true);
+		expect(sameKeptSpot({ lat: 43.67, lon: -1.44 }, { lat: 43.666, lon: -1.446 })).toBe(false);
 	});
 });

@@ -1118,17 +1118,15 @@ test('a place of the account keeps its profile, and near me offers it once signe
 	await expect(page).toHaveURL(/\/account#zones$/);
 	const zone = page.locator('.zones li').filter({ hasText: 'Côte' });
 	await expect(zone).toContainText('profil Surf');
-	await expect(zone.getByRole('link', { name: 'Voir' })).toHaveAttribute(
-		'href',
-		'/near#43.483,-1.559,50,surf'
-	);
+	// The account keeps its centre to 0.01° (migration 022).
+	await expect(zone.getByRole('link', { name: 'Voir' })).toHaveAttribute('href', '/near#43.48,-1.56,50,surf');
 
 	// Near me lists it under the account; a new profile chosen there is kept in the account.
 	await page.goto('/near');
 	const places = page.getByRole('navigation', { name: 'Mes lieux' });
 	await expect(places.getByText('Mon compte')).toBeVisible();
 	await places.getByRole('link', { name: 'Côte' }).click();
-	await expect(page).toHaveURL(/#43\.483,-1\.559,50,surf$/);
+	await expect(page).toHaveURL(/#43\.48,-1\.56,50,surf$/);
 	await expect(page.getByRole('heading', { level: 2, name: 'Côte' })).toBeVisible();
 	await expect(page.getByText(/Ce lieu est une zone de votre compte/)).toBeVisible();
 	await expect(page.getByRole('link', { name: /Surveiller cet endroit/ })).toHaveCount(0);

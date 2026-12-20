@@ -9,7 +9,7 @@ import { postgis } from '@electric-sql/pglite-postgis';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { roundKeptDeg } from '#lib/zones.js';
+import { keptBox, polygonWkt, roundKeptDeg } from '#lib/zones.js';
 import { listAppPlaces, registerAppDevice, updateAppDevice } from './appDevices';
 import { matchZones, type Alert, type ZoneRow } from './notify';
 import { addPlace, mergePlaces, setHome, updatePlace } from './savedPlaces';
@@ -49,6 +49,38 @@ const CHAMONIX = { lat: 45.92431, lon: 6.86942 };
 const LYON = { lat: 45.75779, lon: 4.83203 };
 const SAINT_PIERRE = { lat: 14.74356, lon: -61.17589 };
 const EQUATOR = { lat: 0.0049, lon: 10.0049 };
+// Drawn zones: a box over Chamonix whose low corners lie more than half a hundredth above the grid (moved out, not to the
+// nearest), a triangle west of Brest (negative longitudes), a triangle inside one cell of 0.01°, and a thin band that the grid
+// flattens to a line.
+const DRAWN: [number, number][] = [
+	[6.8662, 45.9171],
+	[6.9133, 45.9171],
+	[6.9133, 45.9488],
+	[6.8662, 45.9488]
+];
+// Valid as drawn; moved to the grid, its low corner in the middle falls under the bottom edge and the shape crosses itself.
+const CROSSED: [number, number][] = [
+	[6.861, 45.911],
+	[6.9541, 45.9205],
+	[6.9541, 45.9831],
+	[6.905, 45.917]
+];
+const WEST: [number, number][] = [
+	[-4.4931, 48.3842],
+	[-4.4612, 48.3842],
+	[-4.4612, 48.4071]
+];
+const SMALL: [number, number][] = [
+	[6.8612, 45.9101],
+	[6.8641, 45.9101],
+	[6.8641, 45.9122]
+];
+const SLIVER: [number, number][] = [
+	[6.861, 45.911],
+	[6.869, 45.919],
+	[6.868, 45.919],
+	[6.861, 45.912]
+];
 const onGrid = (v: number) =>
 	Math.round(v * 100) === v * 100 || Math.abs(v * 100 - Math.round(v * 100)) < 1e-9;
 
@@ -67,10 +99,31 @@ async function rowsOfBefore(): Promise<{ owner: string; device: string }> {
 			(gen_random_uuid(), $1, 'Un kilomètre', 'circle', $4::float8, $5::float8, 1, '{VIGILANCE}',
 				ST_Buffer(ST_SetSRID(ST_MakePoint($5::float8, $4::float8), 4326)::geography, 1000.0)::geography(Polygon, 4326)),
 			(gen_random_uuid(), $1, 'Dessinée', 'polygon', null, null, null, '{VIGILANCE}',
-				ST_GeogFromText('POLYGON((6.8612 45.9101, 6.9133 45.9101, 6.9133 45.9488, 6.8612 45.9488, 6.8612 45.9101))')),
+				ST_GeogFromText($8)),
+			(gen_random_uuid(), $1, 'Ouest', 'polygon', null, null, null, '{VIGILANCE}',
+				ST_GeogFromText($9)),
+			(gen_random_uuid(), $1, 'Repliée', 'polygon', null, null, null, '{VIGILANCE}',
+				ST_GeogFromText($10)),
 			(gen_random_uuid(), $1, 'Toute petite', 'polygon', null, null, null, '{VIGILANCE}',
-				ST_GeogFromText('POLYGON((6.8612 45.9101, 6.8641 45.9101, 6.8641 45.9122, 6.8612 45.9101))'))`,
-		[owner, LYON.lat, LYON.lon, EQUATOR.lat, EQUATOR.lon]
+				ST_GeogFromText($6)),
+			(gen_random_uuid(), $1, 'Fine bande', 'polygon', null, null, null, '{VIGILANCE}',
+				ST_GeogFromText($7)),
+			(gen_random_uuid(), $1, 'Déjà ronde', 'circle', 45.92, 6.87, 5, '{VIGILANCE}',
+				ST_Buffer(ST_SetSRID(ST_MakePoint(6.87, 45.92), 4326)::geography, 5000.0)::geography(Polygon, 4326)),
+			(gen_random_uuid(), $1, 'Dessin rond', 'polygon', null, null, null, '{VIGILANCE}',
+				ST_GeogFromText('POLYGON((6.86 45.91, 6.92 45.91, 6.92 45.95, 6.86 45.95, 6.86 45.91))'))`,
+		[
+			owner,
+			LYON.lat,
+			LYON.lon,
+			EQUATOR.lat,
+			EQUATOR.lon,
+			polygonWkt(SMALL),
+			polygonWkt(SLIVER),
+			polygonWkt(DRAWN),
+			polygonWkt(WEST),
+			polygonWkt(CROSSED)
+		]
 	);
 	await sql`insert into zones (id, user_id, name, kind, country, kinds) values (gen_random_uuid(), ${owner}, 'France', 'country', 'FR', '{VIGILANCE}')`;
 	const [device] = await sql<{ id: string }[]>`
@@ -81,6 +134,8 @@ async function rowsOfBefore(): Promise<{ owner: string; device: string }> {
 				ST_Buffer(ST_SetSRID(ST_MakePoint($3::float8, $2::float8), 4326)::geography, 5000.0)::geography(Polygon, 4326))`,
 		[device.id, SAINT_PIERRE.lat, SAINT_PIERRE.lon]
 	);
+	// Compared already, as the zones of an account are once a first pass has run: migration 022 compares again those it moves.
+	await sql`update zones set baseline_done = true where user_id = ${owner} or device_id = ${device.id}`;
 	return { owner, device: device.id };
 }
 
@@ -139,11 +194,10 @@ describe('migration 022', () => {
 		expect(byName.get('Déjà rond')).toMatchObject({ lat: 45.92, lon: 6.87 });
 	});
 
-	it('draws a circle again around its rounded centre, compared again without notifying', async () => {
-		const [z] = await sql<{ centre: string; radius: number; baseline_done: boolean }[]>`
+	it('draws a circle again around its rounded centre, and compares again only the zones whose shape changed', async () => {
+		const [z] = await sql<{ centre: string; radius: number }[]>`
 			select ST_AsText(ST_Centroid(geom::geometry)) as centre,
-				round(ST_Distance(ST_Centroid(geom::geometry)::geography, ST_ExteriorRing(geom::geometry)::geography)) as radius,
-				baseline_done
+				round(ST_Distance(ST_Centroid(geom::geometry)::geography, ST_ExteriorRing(geom::geometry)::geography)) as radius
 			from zones where name = 'Autour de Lyon'`;
 		const [lon, lat] = z.centre
 			.replace(/^POINT\(|\)$/g, '')
@@ -152,43 +206,123 @@ describe('migration 022', () => {
 		expect(lat).toBeCloseTo(45.76, 4);
 		expect(lon).toBeCloseTo(4.83, 4);
 		expect(z.radius).toBeGreaterThan(4900);
-		expect(z.baseline_done).toBe(false);
+		const compared = await sql<{ name: string; baseline_done: boolean }[]>`
+			select name, baseline_done from zones
+			where (user_id = ${before.owner} or device_id = ${before.device}) and kind <> 'country' order by name`;
+		expect(Object.fromEntries(compared.map((r) => [r.name, r.baseline_done]))).toEqual({
+			'Autour de Lyon': false,
+			'Déjà ronde': true,
+			'Dessin rond': true,
+			Dessinée: false,
+			'Fine bande': false,
+			Ouest: false,
+			Repliée: false,
+			'Saint-Pierre': false,
+			'Toute petite': false,
+			'Un kilomètre': false
+		});
 	});
 
-	it('puts the corners of a drawn zone on the grid, and keeps one the grid would flatten', async () => {
+	it('moves the corners of a drawn zone out to the grid, and a shape it would flatten is the box of 0.01° around it', async () => {
 		const after = new Map((await snapshot()).map((r) => [r.name, r.geom]));
-		expect(after.get('Dessinée')).toBe('POLYGON((6.86 45.91,6.91 45.91,6.91 45.95,6.86 45.95,6.86 45.91))');
-		const small = snapBefore.find((r) => r.name === 'Toute petite')?.geom;
-		expect(after.get('Toute petite')).toBe(small);
+		expect(after.get('Dessinée')).toBe('POLYGON((6.86 45.91,6.92 45.91,6.92 45.95,6.86 45.95,6.86 45.91))');
+		expect(after.get('Toute petite')).toBe('POLYGON((6.86 45.91,6.87 45.91,6.87 45.92,6.86 45.91))');
+		expect(after.get('Fine bande')).toBe('POLYGON((6.86 45.91,6.86 45.92,6.87 45.92,6.87 45.91,6.86 45.91))');
+		expect(after.get('Ouest')).toBe('POLYGON((-4.5 48.38,-4.46 48.38,-4.46 48.41,-4.5 48.38))');
+		expect(after.get('Repliée')).toBe('POLYGON((6.86 45.91,6.86 45.99,6.96 45.99,6.96 45.91,6.86 45.91))');
+		expect(after.get('Dessin rond')).toBe(
+			'POLYGON((6.86 45.91,6.92 45.91,6.92 45.95,6.86 45.95,6.86 45.91))'
+		);
+		// Each still covers what was drawn.
+		for (const name of ['Dessinée', 'Ouest', 'Repliée', 'Toute petite', 'Fine bande']) {
+			const old = snapBefore.find((r) => r.name === name)!.geom!;
+			const [{ covers }] = await sql<{ covers: boolean }[]>`
+				select ST_Covers(geom::geometry, ST_GeomFromText(${old}, 4326)) as covers from zones where name = ${name}`;
+			expect(covers, name).toBe(true);
+		}
 	});
 
-	it('can run again: nothing changes', async () => {
+	it('can run again: nothing changes, and nothing is compared again', async () => {
+		await sql`update zones set baseline_done = true where user_id = ${before.owner} or device_id = ${before.device}`;
 		const once = await snapshot();
 		await sql.unsafe(read(`${KEPT}.sql`));
 		expect(await snapshot()).toEqual(once);
+		const [{ n }] = await sql<{ n: number }[]>`
+			select count(*)::int as n from zones
+			where (user_id = ${before.owner} or device_id = ${before.device}) and not baseline_done`;
+		expect(n).toBe(0);
 	});
 
-	it('then refuses a point finer than 0.01°', async () => {
-		await expect(
+	it('then refuses a point or a corner finer than 0.01°, on either axis', async () => {
+		const place = (lat: number, lon: number) =>
 			sql`insert into places (id, user_id, name, kind, lat, lon, radius_km, position)
-				values (gen_random_uuid(), ${before.owner}, 'Fin', 'place', ${CHAMONIX.lat}, ${CHAMONIX.lon}, 5, 9)`
-		).rejects.toThrow(/places_point_1km/);
+				values (gen_random_uuid(), ${before.owner}, 'Fin', 'place', ${lat}, ${lon}, 5, 9)`;
+		await expect(place(CHAMONIX.lat, 6.87)).rejects.toThrow(/places_point_1km/);
+		await expect(place(45.92, CHAMONIX.lon)).rejects.toThrow(/places_point_1km/);
 		await expect(sql`update zones set lat = ${LYON.lat} where name = 'Autour de Lyon'`).rejects.toThrow(
 			/zones_point_1km/
 		);
+		await expect(sql`update zones set lon = ${LYON.lon} where name = 'Autour de Lyon'`).rejects.toThrow(
+			/zones_point_1km/
+		);
+		await expect(
+			sql`update zones set geom = ST_GeogFromText(${polygonWkt(SMALL)}) where name = 'Toute petite'`
+		).rejects.toThrow(/zones_corners_1km/);
 	});
 
 	it('is undone by its down migration, which keeps the rounded rows', async () => {
 		const rounded = await snapshot();
 		await sql.unsafe(read(join('down', `${KEPT}.down.sql`)));
-		await sql.begin(async (tx) => {
-			await tx`insert into places (id, user_id, name, kind, lat, lon, radius_km, position)
-				values (gen_random_uuid(), ${before.owner}, 'Fin', 'place', ${CHAMONIX.lat}, ${CHAMONIX.lon}, 5, 9)`;
-			await tx`delete from places where name = 'Fin'`;
-		});
+		// Every check is gone: a finer point of a place and of a zone, on either axis, and a finer corner are taken again.
+		await expect(
+			sql.begin(async (tx) => {
+				await tx`insert into places (id, user_id, name, kind, lat, lon, radius_km, position)
+					values (gen_random_uuid(), ${before.owner}, 'Fin', 'place', 45.92, ${CHAMONIX.lon}, 5, 9)`;
+				await tx`update zones set lat = ${LYON.lat} where name = 'Autour de Lyon'`;
+				await tx`update zones set lon = ${LYON.lon} where name = 'Autour de Lyon'`;
+				await tx`update zones set geom = ST_GeogFromText(${polygonWkt(SMALL)}) where name = 'Toute petite'`;
+				throw new Error('taken, then undone');
+			})
+		).rejects.toThrow('taken, then undone');
 		expect(await snapshot()).toEqual(rounded);
+		const [{ n }] = await sql<{ n: number }[]>`
+			select count(*)::int as n from schema_migrations where id = ${KEPT}`;
+		expect(n).toBe(0);
 		await sql.unsafe(read(`${KEPT}.sql`));
 		await sql.unsafe('insert into schema_migrations (id) values ($1)', [KEPT]);
+	});
+});
+
+describe('one rule of rounding, in the database and in the site', () => {
+	it('every half of a hundredth of a degree, negatives included, rounds the same in SQL and in roundKeptDeg', async () => {
+		// From -180.005 to 180.005, each half (k + 0.5) / 100 as a client writes it, and its float neighbours.
+		const halves: number[] = [];
+		for (let k = -18001; k <= 18000; k++) {
+			const v = Number(((2 * k + 1) / 200).toFixed(3));
+			halves.push(v, v + 1e-12, v - 1e-12);
+		}
+		const [row] = await sql<{ db: number[] }[]>`
+			select array_agg(round(v::numeric, 2)::float8 order by i) as db
+			from unnest(${halves}::float8[]) with ordinality as t(v, i)`;
+		const differ = halves.filter((v, i) => row.db[i] !== roundKeptDeg(v));
+		expect(differ).toEqual([]);
+		expect(roundKeptDeg(-1.445)).toBe(-1.45);
+		expect(roundKeptDeg(43.665)).toBe(43.67);
+	});
+
+	it('the box of a drawn zone floors and ceils as SQL does, on and off the grid, negatives included', async () => {
+		const values: number[] = [];
+		for (let k = -18000; k <= 18000; k += 7)
+			values.push(k / 100, k / 100 + 0.0037, k / 100 - 0.0061, k / 100 + 1e-12);
+		const [row] = await sql<{ lo: number[]; hi: number[] }[]>`
+			select array_agg((floor(v::numeric * 100) / 100)::float8 order by i) as lo,
+				array_agg((ceil(v::numeric * 100) / 100)::float8 order by i) as hi
+			from unnest(${values}::float8[]) with ordinality as t(v, i)`;
+		const differ = values.filter((v, i) => {
+			const [[lo], , [hi]] = keptBox([[v, v]]);
+			return lo !== row.lo[i] || hi !== row.hi[i];
+		});
+		expect(differ).toEqual([]);
 	});
 });
 
@@ -225,17 +359,46 @@ describe('every write keeps a point to 0.01°', () => {
 			...common,
 			name: 'Dessin',
 			kind: 'polygon',
-			corners: [
-				[6.8612, 45.9101],
-				[6.9133, 45.9101],
-				[6.9133, 45.9488],
-				[6.8612, 45.9488]
-			]
+			corners: DRAWN
 		});
+		// A shape inside one cell, and one the grid flattens: kept as migration 022 kept those of before, not refused.
+		await addZone(sql, owner, { ...common, name: 'Petit dessin', kind: 'polygon', corners: SMALL });
+		await addZone(sql, owner, { ...common, name: 'À l’ouest', kind: 'polygon', corners: WEST });
+		await addZone(sql, owner, { ...common, name: 'Repli', kind: 'polygon', corners: CROSSED });
+		// A shape that crosses itself as drawn is refused, as before.
+		await expect(
+			addZone(sql, owner, {
+				...common,
+				name: 'Papillon',
+				kind: 'polygon',
+				corners: [
+					[6.861, 45.911],
+					[6.899, 45.939],
+					[6.899, 45.911],
+					[6.861, 45.939]
+				]
+			})
+		).rejects.toMatchObject({ code: 'polygon' });
+		await addZone(sql, owner, { ...common, name: 'Bande', kind: 'polygon', corners: SLIVER });
 		const rows = await sql<{ name: string; lat: number | null; lon: number | null; geom: string }[]>`
 			select name, lat, lon, ST_AsText(geom::geometry) as geom from zones where user_id = ${owner} order by name`;
-		expect(rows[0]).toMatchObject({ name: 'Cercle', lat: 45.92, lon: 6.87 });
-		expect(rows[1].geom).toBe('POLYGON((6.86 45.91,6.91 45.91,6.91 45.95,6.86 45.95,6.86 45.91))');
+		const byName = new Map(rows.map((r) => [r.name, r]));
+		expect(byName.get('Cercle')).toMatchObject({ lat: 45.92, lon: 6.87 });
+		const migrated = new Map((await snapshot()).map((r) => [r.name, r.geom]));
+		expect(byName.get('Dessin')?.geom).toBe(migrated.get('Dessinée'));
+		expect(byName.get('Petit dessin')?.geom).toBe(migrated.get('Toute petite'));
+		expect(byName.get('Bande')?.geom).toBe(migrated.get('Fine bande'));
+		expect(byName.get('À l’ouest')?.geom).toBe(migrated.get('Ouest'));
+		expect(byName.get('Repli')?.geom).toBe(migrated.get('Repliée'));
+		expect(byName.has('Papillon')).toBe(false);
+		expect(byName.get('Dessin')?.geom).toBe(
+			'POLYGON((6.86 45.91,6.92 45.91,6.92 45.95,6.86 45.95,6.86 45.91))'
+		);
+		// What is stored is what the check wants, to the last bit (ST_SnapToGrid).
+		const [{ n }] = await sql<{ n: number }[]>`
+			select count(*)::int as n from zones where user_id = ${owner} and kind = 'polygon'
+				and ST_OrderingEquals(geom::geometry, ST_SnapToGrid(geom::geometry, 0, 0, 0.01, 0.01))`;
+		expect(n).toBe(5);
 	});
 
 	it('the places of a device, the same zone when the app sends the same place again', async () => {

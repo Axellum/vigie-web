@@ -4,7 +4,15 @@ import { randomUUID } from 'node:crypto';
 import { hasBox } from '#lib/geo.js';
 import type { Profile } from '#lib/profiles.js';
 import type { Level } from '#lib/types.js';
-import { MAX_ZONES, polygonWkt, roundKeptDeg, type AlertKind, type ZoneInput } from '#lib/zones.js';
+import {
+	keptBox,
+	keptCorners,
+	MAX_ZONES,
+	polygonWkt,
+	roundKeptDeg,
+	type AlertKind,
+	type ZoneInput
+} from '#lib/zones.js';
 import type { Sql } from './db';
 
 /** The largest surface a drawn polygon may have: about the area of the European Union. */
@@ -83,22 +91,31 @@ export async function listZones(sql: Sql, userId: string): Promise<Zone[]> {
 
 export async function addZone(sql: Sql, userId: string, input: ZoneInput): Promise<string> {
 	const id = randomUUID();
-	// The centre and the corners are kept to about 1 km (roundKeptDeg): a drawn zone that this flattens is refused below.
-	const zone: ZoneInput =
+	// The centre and the corners are kept to about 1 km (roundKeptDeg, keptCorners), as migration 022 keeps those of before.
+	let zone: ZoneInput =
 		input.kind === 'circle'
 			? { ...input, lat: roundKeptDeg(input.lat), lon: roundKeptDeg(input.lon) }
-			: input.kind === 'polygon'
-				? { ...input, corners: input.corners.map(([lon, lat]) => [roundKeptDeg(lon), roundKeptDeg(lat)]) }
-				: input;
+			: input;
 	if ((zone.kind === 'country' || zone.kind === 'area') && !hasBox(zone.country))
 		throw new ZoneError('country');
 	if (zone.kind === 'polygon') {
-		const wkt = polygonWkt(zone.corners);
-		const [check] = await sql<{ valid: boolean; km2: number | null }[]>`
-			select ST_IsValid(ST_GeomFromText(${wkt}, 4326)) as valid,
-				ST_Area(ST_GeogFromText(${wkt})) / 1e6 as km2`;
-		if (!check?.valid) throw new ZoneError('polygon');
-		if ((check.km2 ?? Infinity) > MAX_POLYGON_KM2) throw new ZoneError('size');
+		const solid = async (corners: [number, number][]) => {
+			const wkt = polygonWkt(corners);
+			const [check] = await sql<{ valid: boolean; km2: number | null }[]>`
+				select ST_IsValid(ST_GeomFromText(${wkt}, 4326)) as valid,
+					ST_Area(ST_GeogFromText(${wkt})) / 1e6 as km2`;
+			return check;
+		};
+		// The shape drawn must be one; kept to the grid, a shape that is no longer one is the box of 0.01° around it.
+		if (!(await solid(zone.corners))?.valid) throw new ZoneError('polygon');
+		let corners = keptCorners(zone.corners);
+		let check = await solid(corners);
+		if (!check?.valid) {
+			corners = keptBox(zone.corners);
+			check = await solid(corners);
+		}
+		if ((check?.km2 ?? Infinity) > MAX_POLYGON_KM2) throw new ZoneError('size');
+		zone = { ...zone, corners };
 	}
 	await sql.begin(async (tx) => {
 		const [{ n }] = await tx.unsafe<{ n: number }[]>(

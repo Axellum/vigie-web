@@ -6,7 +6,7 @@
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import MapView from '#lib/components/MapView.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
-	import { readFollowed, sameSpot, type FollowedPlace } from '#lib/followed.js';
+	import { readFollowed, sameKeptSpot, type FollowedPlace } from '#lib/followed.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { DEFAULT_RADIUS_KM, roundCoordinate, type PlaceKind } from '#lib/myPlaces.js';
 	import { circleBox, parsePlace, type Place } from '#lib/near.js';
@@ -40,7 +40,7 @@
 	const others = $derived(data.places.filter((p) => p.kind === 'place'));
 	const full = $derived(others.length >= data.max);
 	/** The places of this browser that the account does not keep yet. */
-	const importable = $derived(inBrowser.filter((p) => !others.some((o) => sameSpot(o, p))));
+	const importable = $derived(inBrowser.filter((p) => !others.some((o) => sameKeptSpot(o, p))));
 	const chosen = $derived(importable.filter((p) => !skipped.includes(spotKey(p))));
 	const label = (p: FollowedPlace) => p.name ?? `${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`;
 	const toSend = $derived(
@@ -59,9 +59,7 @@
 	const kind = $derived<PlaceKind>(
 		editing?.kind === 'home' || (editing?.kind === 'edit' && editing.id === home?.id) ? 'home' : 'place'
 	);
-	const kept = $derived(
-		point ? { lat: roundCoordinate(point.lat, kind), lon: roundCoordinate(point.lon, kind) } : null
-	);
+	const kept = $derived(point ? { lat: roundCoordinate(point.lat), lon: roundCoordinate(point.lon) } : null);
 	const fmt = (v: number) => v.toFixed(2);
 	const action = $derived(
 		editing?.kind === 'edit' ? '?/update' : editing?.kind === 'home' ? '?/home' : '?/add'
@@ -117,7 +115,7 @@
 		const read = parsePlace(location.hash);
 		if (read && !full) {
 			void open({ kind: 'add' }).then(() => {
-				const at = { lat: roundCoordinate(read.lat, 'place'), lon: roundCoordinate(read.lon, 'place') };
+				const at = { lat: roundCoordinate(read.lat), lon: roundCoordinate(read.lon) };
 				point = at;
 				name = `${at.lat.toFixed(3)}, ${at.lon.toFixed(3)}`;
 				if (read.radiusKm && ZONE_RADII_KM.includes(read.radiusKm)) radiusKm = read.radiusKm;
