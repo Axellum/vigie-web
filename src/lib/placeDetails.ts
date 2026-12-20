@@ -20,10 +20,16 @@ export interface DetailsInput {
 	drought: DroughtStatus | null;
 	avalanche: AvalancheStatus | null;
 	/**
-	 * The place is in an avalanche region (`regionAt`) other than the node of its cell: the weather's summary is the node's region's,
-	 * and only the answer of the cell carries the place's.
+	 * The country of the node of the place's cell (the borders' `countryAt`), not the place's: what is asked of the avalanches is
+	 * decided on the node alone. Undefined while the borders load.
 	 */
-	regionDiffers?: boolean;
+	nodeCountry?: string | null;
+	/**
+	 * An edge of an avalanche region comes near enough to the node of the cell that places of the cell may be in different regions
+	 * (`nodeNearRegionEdge`): the weather's summary is the node's region's, only the answer of the cell carries each place's.
+	 * Undefined while the outlines load.
+	 */
+	nodeNearRegionEdge?: boolean;
 }
 
 /**
@@ -41,14 +47,19 @@ export function droughtDetailWanted(i: DetailsInput): boolean {
 
 /**
  * The bulletin in full: asked inside a massif the weather names (any summary: the card says "no bulletin in force" too), or
- * when the weather could not say, in a country the services cover. Where the weather answered with none, the place is outside
+ * when the weather could not say, in a country the services cover. Where the weather answered with none, the node is outside
  * their areas or the bulletin could not be read: the answer in full would not be drawn either. A compact place draws the
- * summary only, but where the place is in another region than the node of its cell the summary of the weather is not the
+ * summary only, but where an edge of a region comes near the node of its cell the summary of the weather may not be the
  * place's: the answer of the cell is asked, by a compact place too.
+ *
+ * Everything here is the node's (its country, its weather, the edges near it), never the place's: whether the request is made
+ * must not tell the API which side of an edge the place is on (ADR 0092 of vigie-api). Two places of one cell make the same
+ * requests.
  */
 export function avalancheDetailWanted(i: DetailsInput): boolean {
-	if (!i.settled || !isCoveredAvalancheCountry(i.country)) return false;
-	if (i.regionDiffers) return true;
+	if (!i.settled) return false;
+	if (i.nodeNearRegionEdge) return true;
+	if (!isCoveredAvalancheCountry(i.nodeCountry)) return false;
 	if (i.compact) return false;
 	return !i.answered || i.avalanche != null;
 }

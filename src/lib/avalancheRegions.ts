@@ -113,3 +113,54 @@ function matchIn(regions: AvalancheRegionOutline[], p: Place): AvalancheRegionOu
 export function regionAt(outlines: AvalancheRegionOutlines, place: Place): string | null {
 	return (matchIn(outlines.euregio, place) ?? matchIn(outlines.bra, place))?.id ?? null;
 }
+
+/**
+ * How far an outline can be from the node of a cell `step` degrees wide and still change the region of a place of that cell: half
+ * the cell's diagonal (the farthest a place of the cell is from its node) and the tolerance (a place that close to a region is
+ * matched with it). Farther, every place of the cell is in the same region as the node (`regionAt`).
+ */
+export const cellEdgeReachDeg = (step: number): number => (step / 2) * Math.SQRT2 + REGION_TOLERANCE_DEG;
+
+/**
+ * The reach for the cells the site sends the API (`WEATHER_GRID_DEG`, 0.05°): 0.0354 + 0.005 = 0.04036°, rounded up. The Android
+ * app has the same rule on its cells of 0.01° (`NODE_BORDER_REACH_DEG`, 0.0121°, vigie-web#409).
+ */
+export const NODE_EDGE_REACH_DEG = 0.0404;
+
+const boxes = new WeakMap<AvalancheRegionOutline, [number, number, number, number]>();
+/** The outline's bounding box (west, south, east, north), worked out once. */
+function boxOf(r: AvalancheRegionOutline): [number, number, number, number] {
+	let b = boxes.get(r);
+	if (!b) {
+		b = [Infinity, Infinity, -Infinity, -Infinity];
+		for (const rings of r.polygons)
+			for (const ring of rings)
+				for (const [x, y] of ring) {
+					b[0] = Math.min(b[0], x);
+					b[1] = Math.min(b[1], y);
+					b[2] = Math.max(b[2], x);
+					b[3] = Math.max(b[3], y);
+				}
+		boxes.set(r, b);
+	}
+	return b;
+}
+
+/**
+ * Whether an edge of a region comes within `reach` of the node of a cell: then places of that cell may be in different regions,
+ * and the answer of the cell (`cell_regions`) is asked whatever the place's own region. It is decided on the node alone: the
+ * request then says nothing finer than the node (ADR 0092 of vigie-api), the same for every place of the cell.
+ */
+export function nodeNearRegionEdge(
+	outlines: AvalancheRegionOutlines,
+	node: Place,
+	reach = NODE_EDGE_REACH_DEG
+): boolean {
+	for (const r of [...outlines.euregio, ...outlines.bra]) {
+		const [w, s, e, n] = boxOf(r);
+		if (node.lon < w - reach || node.lon > e + reach || node.lat < s - reach || node.lat > n + reach)
+			continue;
+		if (distanceDeg(r, node) <= reach) return true;
+	}
+	return false;
+}
