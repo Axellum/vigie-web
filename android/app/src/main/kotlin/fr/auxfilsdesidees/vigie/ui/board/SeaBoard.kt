@@ -736,11 +736,20 @@ internal object SeaBoard {
   /** Credited by the spot's own data (its lifeguards, the nature of its bottom), on this page only. */
   private val SEA_PROVIDERS = listOf("GIP Littoral", "Shom")
 
-  /** « Données : Open-Meteo, Copernicus, EOT20… · relayées par Vigie »; null when no credit reads. */
-  fun credits(b: Beach): String? {
+  /** Credited by the survey of the sea floor, on the Surf tab only (« Shom - IGN, 2025 »). */
+  private val FLOOR_PROVIDERS = listOf("Shom", "IGN")
+
+  /**
+   * « Données : Open-Meteo, Copernicus, EOT20… · relayées par Vigie »; null when no credit reads. With [floor] (the Surf tab,
+   * which draws the sea floor), the survey's too.
+   */
+  fun credits(b: Beach, floor: Boolean = false): String? {
     val all = listOfNotNull(b.forecastCredit, b.activitiesCredit, b.waterCredit).joinToString(" ")
     val spot = listOfNotNull(b.forecastCredit, b.activitiesCredit).joinToString(" ")
-    val names = PROVIDERS.filter { it in all } + SEA_PROVIDERS.filter { it in spot } + listOfNotNull(if (b.bathing?.quality in QUALITY) Lang.pick("ministère de la Santé (data.gouv.fr)", "French Ministry of Health (data.gouv.fr)") else null)
+    val survey = if (floor) b.seabed?.credit.orEmpty() else ""
+    val names =
+      (PROVIDERS.filter { it in all } + SEA_PROVIDERS.filter { it in spot } + FLOOR_PROVIDERS.filter { it in survey }).distinct() +
+        listOfNotNull(if (b.bathing?.quality in QUALITY) Lang.pick("ministère de la Santé (data.gouv.fr)", "French Ministry of Health (data.gouv.fr)") else null)
     return if (names.isEmpty()) null else Lang.pick("Données${NBSP}: ${names.joinToString(", ")} · relayées par Vigie", "Data: ${names.joinToString(", ")} · relayed by Vigie")
   }
 

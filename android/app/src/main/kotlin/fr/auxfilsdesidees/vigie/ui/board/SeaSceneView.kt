@@ -285,16 +285,16 @@ internal fun chosenInk(pal: BoardPalette): Color = TempScale.readableOn(pal.onPi
 
 /**
  * The table of the hours around the hour chosen (the card's `marineTable`): a column of the names of the rows, then a column an
- * hour (its hour, its sky, its figures, each in the colour of its step), the hour chosen in the colour of the text; a touch on a
- * column chooses its hour ([onChoose], its index on the ribbon).
+ * hour (its hour, its sky unless [sky] is false, its figures, each in the colour of its step), the hour chosen in the colour of
+ * the text; a touch on a column chooses its hour ([onChoose], its index on the ribbon).
  */
 @Composable
-internal fun HoursTableView(t: SeaScene.Table, pal: BoardPalette, onChoose: (Int) -> Unit) {
+internal fun HoursTableView(t: SeaScene.Table, pal: BoardPalette, onChoose: (Int) -> Unit, sky: Boolean = true) {
   val rowH = 21.dp
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
     Column(Modifier.padding(top = 5.dp, bottom = 5.dp, end = 7.dp)) {
       Box(Modifier.height(rowH), contentAlignment = Alignment.CenterStart) { Text(SeaScene.tableHead(), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1) }
-      Box(Modifier.height(28.dp)) {}
+      if (sky) Box(Modifier.height(28.dp)) {}
       t.rows.forEach { (name, unit) ->
         Box(Modifier.height(rowH), contentAlignment = Alignment.CenterStart) {
           Text(
@@ -325,7 +325,7 @@ internal fun HoursTableView(t: SeaScene.Table, pal: BoardPalette, onChoose: (Int
       ) {
         val ink = if (chosen) chosenInk(pal) else pal.text
         Box(Modifier.height(rowH), contentAlignment = Alignment.Center) { Text(c.hour, color = ink, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1) }
-        Box(Modifier.height(28.dp).width(28.dp), contentAlignment = Alignment.Center) { if (c.kind != null) FamilyIcon(c.kind, 24.dp, pal) }
+        if (sky) Box(Modifier.height(28.dp).width(28.dp), contentAlignment = Alignment.Center) { if (c.kind != null) FamilyIcon(c.kind, 24.dp, pal) }
         c.cells.forEach { cell ->
           Box(Modifier.height(rowH), contentAlignment = Alignment.Center) {
             if (cell != null) {
