@@ -754,11 +754,4 @@ internal object SeaBoard {
     if (followed) Lang.pick("Créneau $name : alerte réglée", "$name slot: alert set")
     else Lang.pick("Me prévenir d'un bon créneau de $name", "Alert me for a good $name slot")
   fun activitiesBack(): String = Lang.pick("Activités ›", "Activities ›")
-  fun tideTitle(): String = Lang.pick("Marée · 24 h", "Tide · 24 h")
-  fun notForNav(): String = Lang.pick("pas pour la navigation", "not for navigation")
-  fun nextHoursTitle(): String = Lang.pick("Les prochaines heures", "Next hours")
-  fun every3h(): String = Lang.pick("toutes les 3 h", "every 3 h")
-  fun rowWaves(): String = Lang.pick("Vagues", "Waves")
-  fun rowPeriod(): String = Lang.pick("Période", "Period")
-  fun rowWind(): String = Lang.pick("Vent", "Wind")
 }
