@@ -55,10 +55,48 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		expect(scaleColour('dark', 'wind', Number.NaN)).toBeNull();
 	});
 
+	it('are the tables of the card the site carries, read from its copy (static/ha-card/vigie-card.js)', () => {
+		// The copy is the card of vigie-api at `HA_CARD_COMMIT`, untouched (scripts/sync-ha-card.mjs): taking a newer card with
+		// other tables fails here until the site's follow.
+		const card = readFileSync(
+			join(import.meta.dirname, '..', '..', '..', 'static', 'ha-card', 'vigie-card.js'),
+			'latin1'
+		);
+		// The array or object given to `name`, read to its closing bracket.
+		const literal = (name: string) => {
+			const at = card.search(new RegExp(`(?:const |, )${name} = [\\[{]`));
+			expect(at, name).toBeGreaterThan(-1);
+			const start = card.indexOf(' = ', at) + 3;
+			let depth = 0,
+				end = start;
+			do {
+				if ('[{'.includes(card[end])) depth++;
+				else if (']}'.includes(card[end])) depth--;
+				end++;
+			} while (depth > 0);
+			return new Function(`return ${card.slice(start, end)}`)();
+		};
+		const from = (kind: string) => {
+			const m = card.match(new RegExp(`\\n  ${kind}: \\{ unit: '[^']*', from: (\\[[^\\]]*\\])`));
+			expect(m, kind).not.toBeNull();
+			return JSON.parse(m![1]);
+		};
+		const rain = literal('RAIN_SCALE') as [number, string][];
+		const wind = literal('WIND_TONES') as Record<ToneTheme, string[]>;
+		const sun = literal('SUN_TONES') as string[];
+		const snow = literal('SNOW_TONES') as string[];
+		expect(RAIN_SCALE).toEqual(rain);
+		for (const kind of ['wind', 'gust'] as const)
+			expect(SCALES[kind]).toEqual({ unit: 'km/h', from: from(kind), ...wind });
+		expect(SCALES.rain.from).toEqual(rain.map(([m]) => m));
+		expect(SCALES.chance.from).toEqual(from('chance'));
+		expect(SCALES.sun).toEqual({ unit: 'h', from: from('sun'), dark: sun, light: sun });
+		expect(SCALES.snow).toEqual({ unit: 'cm', from: from('snow'), dark: snow, light: snow });
+	});
+
 	it('are the card’s tables, bound for bound and colour for colour', () => {
-		// Copied from `RAIN_SCALE`, `WIND_TONES`, `SUN_TONES`, `SNOW_TONES` and `SCALES` of
-		// custom_components/vigie/frontend/vigie-card.js in vigie-api (main of 2026-12-20, 2c7829a): a change of the card's tables
-		// is a change of these too.
+		// Written out too, as the card of vigie-api had them on 2026-12-20 (2c7829a to 8f39441): a change of the card's tables
+		// is a change of these, seen here in full.
 		const rain = [
 			[0.1, '#a6cee3'],
 			[0.5, '#60a5fa'],
