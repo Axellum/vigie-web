@@ -1,7 +1,11 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
+import android.content.ContextWrapper
+import android.content.res.Resources
+import android.util.DisplayMetrics
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownPlace
+import fr.auxfilsdesidees.vigie.data.WindUnit
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -11,11 +15,12 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 
 /**
- * The towns of a map whose style a newer one replaced. The map's resting listener may still hold the style before when a new
- * background is chosen: MapLibre then throws "Calling getLayers when a newer style is loading/has loaded." from a native
- * callback, and the app stops (seen once in 14 openings of the map on the emulator, Android 8, 2026-12-20).
+ * What the map does with a style a newer one replaced. The map's resting listener may still hold the style before when a new
+ * background is chosen, and the wind's badges may be laid out on it while their layout is computed: MapLibre then throws
+ * "Calling getLayers when a newer style is loading/has loaded." (or getSource, addImages...). From a native callback the app
+ * stops (seen once in 14 openings of the map on the emulator, Android 8, 2026-12-20).
  */
-class TownPickerStyleTest {
+class ReplacedStyleTest {
   /**
    * A style built as MapLibre builds it, not loaded: the state of a style a newer one replaced (`Style.clear()`), the one its
    * `validateState` refuses. Built without MapLibre's native library: nothing of the native map is called.
@@ -27,18 +32,26 @@ class TownPickerStyleTest {
     return build.invoke(Style.Builder().fromJson("{}"), native) as Style
   }
 
-  /** A map that knows only its camera, at [zoom] over Chamonix: made without its constructor, which needs Android's main looper. */
+  /** A map that knows only its camera, at [zoom] over Chamonix. */
   private fun mapAt(zoom: Double): MapLibreMap {
-    val unsafeClass = Class.forName("sun.misc.Unsafe")
-    val unsafe = unsafeClass.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
-    val allocate = unsafeClass.getMethod("allocateInstance", Class::class.java)
     val transformClass = Class.forName("org.maplibre.android.maps.Transform")
-    val transform = allocate.invoke(unsafe, transformClass)
+    val transform = bare(transformClass)
     val camera = CameraPosition.Builder().target(LatLng(45.92, 6.87)).zoom(zoom).build()
     transformClass.getDeclaredField("cameraPosition").apply { isAccessible = true }.set(transform, camera)
-    val map = allocate.invoke(unsafe, MapLibreMap::class.java) as MapLibreMap
+    val map = bare(MapLibreMap::class.java)
     MapLibreMap::class.java.getDeclaredField("transform").apply { isAccessible = true }.set(map, transform)
     return map
+  }
+
+  /** Resources that give only the screen's measures, as the wind's badges read them. */
+  @Suppress("DEPRECATION")
+  private class ScreenOnly : Resources(null, null, null) {
+    override fun getDisplayMetrics(): DisplayMetrics = bare(DisplayMetrics::class.java).apply { density = 3f; densityDpi = 480 }
+  }
+
+  /** A context that gives only those resources. */
+  private class ContextOfScreen : ContextWrapper(null) {
+    override fun getResources(): Resources = bare(ScreenOnly::class.java)
   }
 
   @Test
@@ -55,4 +68,17 @@ class TownPickerStyleTest {
     val towns = TownPicker.inView(mapAt(9.0), replacedStyle(), 1080, 2160, 3f, emptyList(), listOf(chamonix))
     assertEquals(emptyList<TownInView>(), towns)
   }
+
+  @Test
+  fun `the wind's badges are not laid out on a style a newer one replaced`() {
+    // The badges of the style before went with it; the new style gets its own when it is there (its effect is keyed on it).
+    MapLayers.showWind(replacedStyle(), emptyList(), 18, WindUnit.Kmh, bare(ContextOfScreen::class.java))
+  }
+}
+
+/** An object of [type] made without its constructor: MapLibre's and Android's need the native library or the main looper. */
+private fun <T> bare(type: Class<T>): T {
+  val unsafeClass = Class.forName("sun.misc.Unsafe")
+  val unsafe = unsafeClass.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
+  return type.cast(unsafeClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, type)) ?: error("no $type")
 }
