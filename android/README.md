@@ -12,9 +12,10 @@ The user chooses the places and their spots; two home screen widgets show one of
   the site's certificate comes from Let's Encrypt, and Android 7.0 does not carry ISRG Root X1.
 - Data: `GET /v1/point`, `GET /v1/vigilances?lat&lon&lang=fr,en`, `GET /v1/activities/overview` and
   `GET /v1/activities/{spot}?days=3` (the first spot) of `https://vigie.auxfilsdesidees.fr`; for the beach shown on the
-  Mer tab, `GET /v1/surf/spots/{spot}?days=2`, `GET /v1/activities/{spot}`, and at its point `GET /v1/point` (the water,
-  once an hour at most) and `GET /v1/sea/places?type=bathing` (once a day at most); and the site's place search
-  `GET /data/places.json?q=` (GeoNames, CC BY 4.0, credited under the search), which also names the place « Ici »
+  Mer tab, `GET /v1/surf/spots/{spot}?days=3`, `GET /v1/activities/{spot}`, and at its point `GET /v1/point` (the water
+  and the weather of the beach, once an hour at most) and `GET /v1/sea/places?type=bathing` (once a day at most); and
+  the site's place search `GET /data/places.json?q=` (GeoNames, CC BY 4.0, credited under the search), which also
+  names the place « Ici »
   (`?lat&lon`, the nearest town); for the sea map, `GET /v1/activities/overview`, `GET /v1/surf/overview` and the site's
   base map `GET /data/basemap/dark.json`, whose tiles, fonts and icons come from `tiles.openfreemap.org` (it sees the
   area shown, as any web map does), or, when chosen, the IGN's plan and photographs from `data.geopf.fr` (the same);
@@ -80,15 +81,19 @@ The user chooses the places and their spots; two home screen widgets show one of
   chances of the ensembles PE-AROME by window of 3 hours, then who the values are from (`ui/board/DetailsBoard*.kt`).
 - Mer, as the Sea page of the Home Assistant card (`pageSea` of `vigie-card.js`, the sketch chosen on 2026-11-27), in the
   card under its head: a tab per followed spot of the place (« Corsaires », « Côte des Basques »), then for the beach
-  shown its name, whether the sea rises or falls, the next high or low water and the coefficient, the water; six tiles
-  (waves and the state of the sea, swell, wind and whether it blows from the sea or the land, the baïnes from three hours
-  before to three hours after low water on the coast from Charente-Maritime to the Basque Country, the class of the
-  water of its monitored bathing site, its lifeguards, else the sun), shorter words when one would be cut; the four
-  activities with their verdict, their best slot or why, and their 24 hours; the tide of 24 hours; the next hours by 3
-  hours (waves, period, wind); then who the values are from (`ui/board/SeaBoard*.kt`). A beach is read when it is
+  shown its name, whether the sea rises or falls, the next high or low water and the coefficient, the water; the ribbon
+  of its 72 hours, as the card's Sea page (`marineRibbon`, sketch C chosen by the author on 2026-12-20): the tide with its
+  high and low waters, its coefficients and the baïnes in orange, the swell an hour a bar in the colour of the note of
+  Vigie (pale at night), the wind and its gusts, the nights; one cursor, moved by a finger, the arrows of its pill or
+  « Maintenant », and the tiles read the hour it is on; six tiles (waves and the state of the sea, swell, wind and
+  whether it blows from the sea or the land, the baïnes from three hours before to three hours after low water on the
+  coast from Charente-Maritime to the Basque Country, the class of the water of its monitored bathing site, its
+  lifeguards, else the sun), shorter words when one would be cut; the four activities with their verdict, their best
+  slot or why, and their 24 hours; then who the values are from (`ui/board/SeaBoard*.kt`). A beach is read when it is
   shown, its copy on the phone first (`data/Beach.kt`, a folder of its own): again after 10 minutes, or after a minute
-  when the place is read again. Its water is asked once an hour at most, since `/v1/point` is limited per address on the
-  public server, and its bathing site once a day. A copy shown because the read failed says how old it is.
+  when the place is read again. Its water, and the weather at the beach that comes in the same answer (the page does not
+  draw it yet), is asked once an hour at most, since `/v1/point` is limited per address on the public server, and its
+  bathing site once a day. A copy shown because the read failed says how old it is.
 - Plages and Pistes (the sketches chosen by the author on 2026-11-28): where the place follows no spot, the fourth tab is
   « Plages » when a sea beach is within 3 km, « Pistes » when a ski area is within 15 km, else « Mer » as before. Plages:
   a chip « Autour », then one per beach kept (the star, kept on the phone); « Autour » shows the sea here (waves and the
