@@ -1,0 +1,1 @@
+- Android map: make the unopened long-press point sheet compact with the site's 1 km hint, reset prior expanded height on long press, hide "All its home page" while already expanded, and update the long-press hint wording in FR and EN.
