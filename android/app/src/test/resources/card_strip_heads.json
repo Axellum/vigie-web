@@ -1,5 +1,5 @@
 {
- "_about": "The headers of the strips of the Home Assistant card (stripHead and the inks of its version C, readableOn, and the paint of the tiles of the days under their headers, of vigie-card.js in Axellum/vigie-api, #404), computed by its own code.",
+ "_about": "The headers of the strips of the Home Assistant card (stripHead and the inks of its version C, readableOn, and the paint of the tiles of the days under their headers, of vigie-card.js in Axellum/vigie-api #404 at c8ed8ed, version C as merged there), computed by its own code.",
  "heads": [
   {
    "theme": "dark",
