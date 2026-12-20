@@ -51,8 +51,11 @@ data class SkiArea(
 /** One of the two catalogues around a point, and its credit. */
 data class Catalogue<T>(val items: List<T>, val attribution: String?)
 
-/** A level of the bulletin over a band of heights ([lowerM] to [upperM], open when null). */
-data class DangerBand(val level: Int, val lowerM: Int?, val upperM: Int?)
+/** A level of the bulletin over a band of heights ([lowerM] to [upperM], open when null) and optional part of the day (`earlier` / `later`). */
+data class DangerBand(val level: Int, val lowerM: Int?, val upperM: Int?, val period: String? = null)
+
+/** A display line of the bulletin's levels: a band, or ([peak]) the bulletin's maximum when every band stays under it. */
+data class RatingBand(val level: Int, val lowerM: Int?, val upperM: Int?, val period: String? = null, val peak: Boolean = false)
 
 /** A problem of the bulletin (`wind_slab`, `wet_snow`…) and the slopes it is on (`N`, `NE`…). */
 data class AvalancheProblem(val type: String, val aspects: List<String>)
@@ -77,9 +80,9 @@ data class AvalancheBulletin(
   val url: String?,
   val attribution: String?,
 ) {
-  /** The level at a height: the band that holds it, the highest level of the bulletin when none does. */
+  /** The level at a height: the highest level among the bands that hold it, the highest level of the bulletin when none does. */
   fun levelAt(heightM: Int): Int? =
-    bands.firstOrNull { (it.lowerM ?: Int.MIN_VALUE) <= heightM && heightM < (it.upperM ?: Int.MAX_VALUE) }?.level ?: maxLevel
+    bands.filter { (it.lowerM ?: Int.MIN_VALUE) <= heightM && heightM < (it.upperM ?: Int.MAX_VALUE) }.maxOfOrNull { it.level } ?: maxLevel
 }
 
 /** The tide of a beach (`/v1/tides`): rising or not now, the next high and low waters, the coefficient Vigie estimates. */
@@ -168,7 +171,8 @@ object NearbyParser {
       bands =
         b["danger_ratings"].arr().mapNotNull { it.objOrNull() }.mapNotNull { r ->
           val e = r["elevation"].objOrNull()
-          DangerBand(r["level"].int() ?: return@mapNotNull null, e?.get("lower_bound").metres(), e?.get("upper_bound").metres())
+          val period = r["valid_time_period"].str()?.takeIf { it == "earlier" || it == "later" }
+          DangerBand(r["level"].int() ?: return@mapNotNull null, e?.get("lower_bound").metres(), e?.get("upper_bound").metres(), period)
         },
       problems =
         b["avalanche_problems"].arr().mapNotNull { it.objOrNull() }.mapNotNull { p ->

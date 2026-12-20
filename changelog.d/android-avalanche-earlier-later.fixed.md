@@ -1,0 +1,1 @@
+- Android app (Slopes & Mountain sheet): show avalanche levels that change during the day as "earlier" then "later" ("d'abord" / "puis", never an hour), keep the bulletin maximum as the main level, and avoid overlapping bands on the bulletin bar, matching the site (#384).

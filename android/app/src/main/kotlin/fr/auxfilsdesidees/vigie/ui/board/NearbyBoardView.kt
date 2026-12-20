@@ -52,6 +52,7 @@ import androidx.compose.ui.text.withStyle
 import java.util.Locale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.BeachTide
@@ -472,6 +473,22 @@ private fun SkiBody(
             }
           }
         }
+        val displayBands = bulletin?.let(NearbyBoard::ratingBands).orEmpty()
+        if (NearbyBoard.changesInTheDay(displayBands)) {
+          Frame(Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              displayBands.forEach { r ->
+                Text(
+                  parts(NearbyBoard.dayBandParts(r), pal),
+                  color = pal.text,
+                  fontSize = fs(13.5f),
+                  fontWeight = FontWeight.Medium,
+                  lineHeight = 1.3.em,
+                )
+              }
+            }
+          }
+        }
         snow?.let { PlaceBoard.snow(it, now, off) }?.let { SnowBlock(it, pal) }
         if (bulletin != null) BulletinBlock(area, bulletin, now, off, onBulletin, pal)
         top?.let { HoursColumns(NearbyBoard.hoursTopTitle(), area.topM?.let(NearbyBoard::metres) ?: "", it, now, w, pal) }
@@ -553,15 +570,21 @@ private fun HeightNow(p: PointNow, pal: BoardPalette) {
 @Composable
 private fun LevelBlock(level: Int, b: AvalancheBulletin, pal: BoardPalette, modifier: Modifier) {
   val col = pal.nearbyTone(HomeBoard.avalancheTone(level))
-  Row(modifier.border(1.5.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    Box(Modifier.size(42.dp).background(col, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-      Text("$level", color = pal.onPill, fontSize = fs(24f), fontWeight = FontWeight.Bold)
-    }
-    Column {
-      Title(NearbyBoard.avalanchesHereTitle(), "", pal)
-      Text(HomeBoard.avalancheWord(level), color = col, fontSize = fs(16f), fontWeight = FontWeight.Bold, maxLines = 1)
-      val max = b.maxLevel
-      Text(if (max != null && max > level) NearbyBoard.higherUpLabel(max) else b.region?.let(NearbyBoard::massifLabel) ?: "", color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+  Frame(modifier) {
+    Title(NearbyBoard.avalanchesHereTitle(), "", pal)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Box(Modifier.size(36.dp).background(col, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+        Text("$level", color = pal.onPill, fontSize = fs(20f), fontWeight = FontWeight.Bold)
+      }
+      Column(Modifier.weight(1f)) {
+        Text(HomeBoard.avalancheWord(level, Lang.en), color = col, fontSize = fs(13.5f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val max = b.maxLevel
+        val sub =
+          if (max != null && max > level) {
+            if (NearbyBoard.threshold(b) != null) NearbyBoard.higherUpLabel(max) else NearbyBoard.peakLevelLabel(max)
+          } else b.region?.let(NearbyBoard::massifLabel) ?: ""
+        Text(sub, color = pal.t2, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 1.2.em, overflow = TextOverflow.Ellipsis)
+      }
     }
   }
 }
@@ -573,34 +596,64 @@ private fun BulletinBlock(area: SkiArea, b: AvalancheBulletin, now: Long, offset
   Frame(Modifier.fillMaxWidth()) {
     Title(NearbyBoard.bulletinTitle(b.region), "", pal)
     Text(NearbyBoard.bulletinLine(b, now, offsetS), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium)
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-      if (b.bands.isNotEmpty()) {
-        val (lo, hi) = NearbyBoard.bandRange(area, b)
-        Canvas(Modifier.weight(1f).height(160.dp)) {
-          val k = density
-          val h = size.height / k
-          val x0 = size.width / k * 0.45f
-          fun y(m: Int) = h - 4 - (m - lo).toFloat() / (hi - lo) * (h - 8)
-          b.bands.forEach { r ->
-            val a = maxOf(r.lowerM ?: lo, lo)
-            val z = minOf(r.upperM ?: hi, hi)
-            if (z <= a) return@forEach
-            drawRect(pal.nearbyTone(HomeBoard.avalancheTone(r.level)), Offset(x0 * k, y(z) * k), Size(16 * k, (y(a) - y(z)) * k))
-            textTop(measurer, "${r.level} ${HomeBoard.avalancheWord(r.level)}", x0 + 22, (y(a) + y(z)) / 2 - 7.5f, 12.5f, pal.text, FontWeight.Bold, -1)
-          }
-          NearbyBoard.threshold(b)?.takeIf { it in lo..hi }?.let { t -> textTop(measurer, NearbyBoard.metres(t), x0 - 6, y(t) - 7f, 11f, pal.t3, FontWeight.Medium, 1) }
-          listOfNotNull(area.topM?.let { it to NearbyBoard.highShort() }, area.footM?.let { it to NearbyBoard.lowShort() }).forEach { (m, word) ->
-            if (m !in lo..hi) return@forEach
-            drawLine(pal.text, Offset((x0 - 4) * k, y(m) * k), Offset((x0 + 20) * k, y(m) * k), 2 * k)
-            textTop(measurer, "$word ${NearbyBoard.metres(m)}", x0 - 8, y(m) - 7.5f, 11.5f, pal.text, FontWeight.Bold, 1)
+    val displayBands = NearbyBoard.ratingBands(b)
+    val dayChanges = NearbyBoard.changesInTheDay(displayBands)
+    if (dayChanges) {
+      Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        displayBands.forEach { r ->
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+              Modifier.size(width = 24.dp, height = 22.dp)
+                .background(pal.nearbyTone(HomeBoard.avalancheTone(r.level)), RoundedCornerShape(6.dp)),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text("${r.level}", color = pal.onPill, fontSize = fs(12.5f), fontWeight = FontWeight.Bold)
+            }
+            Text(NearbyBoard.bandText(r), color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.3.em)
           }
         }
       }
       if (b.problems.isNotEmpty()) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
           b.problems.take(3).forEach { p ->
-            Rose(p.aspects, pal.orange, pal)
-            Text(NearbyBoard.problem(p.type), color = pal.orange, fontSize = fs(12f), fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Rose(p.aspects, pal.orange, pal)
+              Text(NearbyBoard.problem(p.type), color = pal.orange, fontSize = fs(12f), fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+            }
+          }
+        }
+      }
+    } else {
+      val drawBands = NearbyBoard.chartBands(b)
+      Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (drawBands.isNotEmpty()) {
+          val (lo, hi) = NearbyBoard.bandRange(area, b)
+          Canvas(Modifier.weight(1f).height(160.dp)) {
+            val k = density
+            val h = size.height / k
+            val x0 = size.width / k * 0.45f
+            fun y(m: Int) = h - 4 - (m - lo).toFloat() / (hi - lo) * (h - 8)
+            drawBands.forEach { r ->
+              val a = maxOf(r.lowerM ?: lo, lo)
+              val z = minOf(r.upperM ?: hi, hi)
+              if (z <= a) return@forEach
+              drawRect(pal.nearbyTone(HomeBoard.avalancheTone(r.level)), Offset(x0 * k, y(z) * k), Size(16 * k, (y(a) - y(z)) * k))
+              textTop(measurer, "${r.level} ${HomeBoard.avalancheWord(r.level, Lang.en)}", x0 + 22, (y(a) + y(z)) / 2 - 7.5f, 12.5f, pal.text, FontWeight.Bold, -1)
+            }
+            NearbyBoard.threshold(b)?.takeIf { it in lo..hi }?.let { t -> textTop(measurer, NearbyBoard.metres(t), x0 - 6, y(t) - 7f, 11f, pal.t3, FontWeight.Medium, 1) }
+            listOfNotNull(area.topM?.let { it to NearbyBoard.highShort() }, area.footM?.let { it to NearbyBoard.lowShort() }).forEach { (m, word) ->
+              if (m !in lo..hi) return@forEach
+              drawLine(pal.text, Offset((x0 - 4) * k, y(m) * k), Offset((x0 + 20) * k, y(m) * k), 2 * k)
+              textTop(measurer, "$word ${NearbyBoard.metres(m)}", x0 - 8, y(m) - 7.5f, 11.5f, pal.text, FontWeight.Bold, 1)
+            }
+          }
+        }
+        if (b.problems.isNotEmpty()) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            b.problems.take(3).forEach { p ->
+              Rose(p.aspects, pal.orange, pal)
+              Text(NearbyBoard.problem(p.type), color = pal.orange, fontSize = fs(12f), fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+            }
           }
         }
       }
