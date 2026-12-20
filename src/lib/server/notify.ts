@@ -5,7 +5,11 @@
 //
 // - A zone is compared once without notifying (`baseline_done`): what is in force when it is made is not news.
 // - An alert is told once per zone and level; it is told again only when its level rises.
+// - A warning re-issued by the next bulletin of its service (a new identifier: Météo-France puts the time of its
+//   bulletin in it) is the same warning, its thread (`Alert.thread`): it is not told again at the same or a lower level.
+//   A thread that a complete run no longer finds has ended; when it comes back, it is a new warning.
 // - Quiet hours (22:00 to 07:00 in the person's time zone): only red alerts are sent; the others are kept.
+// - A warning whose area takes in the circle of a zone, but not its centre, says so: its area and the radius.
 import { VIGIE_API_URL, VIGIE_FCM_BASE_URL, VIGIE_PUSH_EXTRA_HOSTS } from '$app/env/private';
 import type { Geometry } from 'geojson';
 import { boxesOverlap, coveredInView, geometryBox, type Box } from '#lib/geo.js';
@@ -14,7 +18,7 @@ import { asLevel, rank } from '#lib/levels.js';
 import { countryAt, type Borders } from '#lib/near.js';
 import { hazardHref, warningHref, warningTitle } from '#lib/rows.js';
 import { slug } from '#lib/transform.js';
-import type { Level, WarningSummary } from '#lib/types.js';
+import type { Level, WarningsData } from '#lib/types.js';
 import { deliverToAppDevice } from './appDevices';
 import type { Query, Sql } from './db';
 import { fcmEnabled } from './fcm';
@@ -37,7 +41,17 @@ export interface Alert {
 	expiresAt: Date;
 	/** The title in a language: an official warning keeps the issuer's words. */
 	title: (lang: Lang) => string;
+	/**
+	 * What stays the same when the issuer re-issues the alert under a new identifier: for an official warning its country,
+	 * its source, its area and its phenomenon. The key when there is none.
+	 */
+	thread?: string;
+	/** The name of an official warning's area (a département, a river section), as the issuer gives it. */
+	area?: string | null;
 }
+
+/** An alert's thread: its own key when it has none. */
+const threadOf = (a: Alert): string => a.thread ?? a.key;
 
 export interface ZoneRow {
 	id: string;
@@ -59,7 +73,14 @@ export interface ZoneRow {
 	quiet_hours: boolean;
 	time_zone: string | null;
 	has_target?: boolean;
+	/** The radius of a circle, in km. */
+	radius_km?: number | null;
+	/** The last complete run that compared the zone: what it found then was in force. */
+	checked_at?: Date | null;
 }
+
+/** A zone, an alert that falls in it, and whether the alert's area misses the zone's centre (a circle's). */
+export type Match = [zone: ZoneRow, alert: Alert, beside: boolean];
 
 let borders: Borders | null = null;
 async function loadBorders(): Promise<Borders> {
@@ -132,6 +153,39 @@ export function resolveAlertExpiry(
 	return new Date(endS * 1000);
 }
 
+/** The official warnings of a country (`getWarnings`) that can be told: yellow and above. */
+export function warningAlerts(
+	data: Pick<WarningsData, 'shapes' | 'warnings' | 'generated'>,
+	now = new Date(),
+	allowStaleSnapshot = false
+): Alert[] {
+	const found: Alert[] = [];
+	for (const w of data.warnings) {
+		const level = notifiable(w.level);
+		if (!level) continue;
+		const geometry = w.shape ? (data.shapes[w.shape] ?? null) : null;
+		const areaSlug = w.area ? slug(w.area) : null;
+		const key = `w:${w.cc}:${w.id}`;
+		found.push({
+			key,
+			kind: 'VIGILANCE',
+			level,
+			cc: w.cc,
+			areaSlug,
+			url: warningHref(w),
+			geometry,
+			box: geometry ? geometryBox(geometry) : null,
+			expiresAt: resolveAlertExpiry(w.ends ?? w.expires, data.generated, now, allowStaleSnapshot),
+			title: (lang) => warningTitle(w, lang),
+			// The identifier changes at each bulletin (MF-VIGILANCE-64-3-2026-12-20T09:21:52Z); the area and the
+			// phenomenon do not. Without both, the warning is its own thread.
+			thread: areaSlug && w.phenomenon ? `w:${w.cc}:${w.source}:${areaSlug}:${w.phenomenon}` : key,
+			area: w.area
+		});
+	}
+	return found;
+}
+
 /** The alerts in force, as the site's cache has them; `complete` is false when a source could not be read. */
 export async function collectAlerts(
 	countries: string[],
@@ -168,24 +222,7 @@ export async function collectAlerts(
 		try {
 			const result = await getWarnings(cc);
 			if (!result) return { found, ok: true };
-			const { shapes, warnings, generated } = result.value.data;
-			for (const w of warnings as WarningSummary[]) {
-				const level = notifiable(w.level);
-				if (!level) continue;
-				const geometry = w.shape ? (shapes[w.shape] ?? null) : null;
-				found.push({
-					key: `w:${w.cc}:${w.id}`,
-					kind: 'VIGILANCE',
-					level,
-					cc: w.cc,
-					areaSlug: w.area ? slug(w.area) : null,
-					url: warningHref(w),
-					geometry,
-					box: geometry ? geometryBox(geometry) : null,
-					expiresAt: resolveAlertExpiry(w.ends ?? w.expires, generated, now, allowStaleSnapshot),
-					title: (lang) => warningTitle(w, lang)
-				});
-			}
+			found.push(...warningAlerts(result.value.data, now, allowStaleSnapshot));
 			return { found, ok: true };
 		} catch {
 			return { found: [], ok: false };
@@ -208,16 +245,19 @@ function matchByCode(zone: ZoneRow, alert: Alert): boolean {
 	return false;
 }
 
-/** Every (zone, alert) that matches: kinds, lowest level, then the code or the surface (PostGIS). */
-export async function matchZones(sql: Query, zones: ZoneRow[], alerts: Alert[]): Promise<[ZoneRow, Alert][]> {
+/**
+ * Every (zone, alert) that matches: kinds, lowest level, then the code or the surface (PostGIS). A circle whose centre
+ * the alert's surface misses is `beside` it: the alert falls in the circle, not where the zone is.
+ */
+export async function matchZones(sql: Query, zones: ZoneRow[], alerts: Alert[]): Promise<Match[]> {
 	const wanted = (z: ZoneRow, a: Alert) => z.kinds.includes(a.kind) && rank(a.level) >= rank(z.min_level);
-	const pairs: [ZoneRow, Alert][] = [];
+	const pairs: Match[] = [];
 	const candidates: { z: number; zid: string; a: number }[] = [];
 	zones.forEach((z, zi) =>
 		alerts.forEach((a, ai) => {
 			if (!wanted(z, a)) return;
 			if (z.kind === 'country' || z.kind === 'area') {
-				if (matchByCode(z, a)) pairs.push([z, a]);
+				if (matchByCode(z, a)) pairs.push([z, a, false]);
 			} else if (z.box && a.box && a.geometry && boxesOverlap(z.box, a.box))
 				candidates.push({ z: zi, zid: z.id, a: ai });
 		})
@@ -226,16 +266,19 @@ export async function matchZones(sql: Query, zones: ZoneRow[], alerts: Alert[]):
 		const used = [...new Set(candidates.map((c) => c.a))];
 		const geoms = used.map((ai) => ({ i: ai, g: JSON.stringify(alerts[ai].geometry) }));
 		// Every geometry once, then the pairs: a warning's shape may be large.
-		const rows = await sql<{ z: number; a: number }[]>`
+		const rows = await sql<{ z: number; a: number; beside: boolean }[]>`
 			with g as (
 				select i, st_setsrid(st_geomfromgeojson(g), 4326)::geography as geog
 				from jsonb_to_recordset(${sql.json(geoms)}) as x(i int, g text)
 			), c as (select * from jsonb_to_recordset(${sql.json(candidates)}) as x(z int, zid uuid, a int))
-			select c.z, c.a from c
+			select c.z, c.a,
+				zones.kind = 'circle' and zones.lat is not null and zones.lon is not null
+					and not st_intersects(g.geog, st_setsrid(st_makepoint(zones.lon, zones.lat), 4326)::geography) as beside
+			from c
 			join g on g.i = c.a
 			join zones on zones.id = c.zid
 			where st_intersects(zones.geom, g.geog)`;
-		for (const r of rows) pairs.push([zones[r.z], alerts[r.a]]);
+		for (const r of rows) pairs.push([zones[r.z], alerts[r.a], r.beside === true]);
 	}
 	return pairs;
 }
@@ -639,7 +682,7 @@ export async function matchAndNotify(
 
 		const zones = await tx<ZoneRow[]>`
 			select z.id, z.user_id, z.device_id, z.name, z.kind, z.lat, z.lon, z.country, z.area, z.min_level, z.kinds,
-				z.baseline_done,
+				z.baseline_done, z.radius_km, z.checked_at,
 				case when z.geom is null then null else array[
 					st_xmin(z.geom::geometry), st_ymin(z.geom::geometry), st_xmax(z.geom::geometry), st_ymax(z.geom::geometry)
 				] end as box,
@@ -657,26 +700,40 @@ export async function matchAndNotify(
 
 		const pairs = await matchZones(tx, zones, alerts);
 
-		// What each zone was already told, per alert: its highest level.
+		// What each zone was already told, per alert: its highest level; and per thread, the highest level still in force
+		// at the zone's last complete run (`seen_at` refreshed then): a warning re-issued under a new identifier.
 		// Exclude outcome = 'failed' so temporarily failed alerts can be retried.
 		const told = new Map<string, number>();
+		const going = new Map<string, number>();
 		const zoneIds = zones.map((z) => z.id);
-		const previous = await tx<{ zone_id: string; alert_key: string; level: Level }[]>`
-			select zone_id, alert_key, level from zone_alerts
+		const checkedAt = new Map(zones.map((z) => [z.id, z.checked_at ?? null]));
+		const previous = await tx<
+			{ zone_id: string; alert_key: string; thread: string | null; level: Level; seen_at: Date | null }[]
+		>`
+			select zone_id, alert_key, thread, level, seen_at from zone_alerts
 			where zone_id = any(${zoneIds}::uuid[])
 				and outcome <> 'failed'`;
 		for (const p of previous) {
 			const k = `${p.zone_id}|${p.alert_key}`;
 			told.set(k, Math.max(told.get(k) ?? -1, rank(p.level)));
+			const since = checkedAt.get(p.zone_id);
+			if (p.thread && p.seen_at && (!since || p.seen_at.getTime() >= since.getTime())) {
+				const g = `${p.zone_id}|${p.thread}`;
+				going.set(g, Math.max(going.get(g) ?? -1, rank(p.level)));
+			}
 		}
-		const fresh = pairs.filter(([z, a]) => (told.get(`${z.id}|${a.key}`) ?? -1) < rank(a.level));
+		const fresh = pairs.filter(
+			([z, a]) =>
+				(told.get(`${z.id}|${a.key}`) ?? -1) < rank(a.level) &&
+				(going.get(`${z.id}|${threadOf(a)}`) ?? -1) < rank(a.level)
+		);
 
 		// One notification per person (an account, or a device of the app) and alert, naming every zone it falls in.
 		const owner = (z: ZoneRow) => (z.user_id ? `u:${z.user_id}` : `d:${z.device_id}`);
-		const byPerson = new Map<string, { zone: ZoneRow; alert: Alert }[]>();
-		for (const [zone, alert] of fresh) {
+		const byPerson = new Map<string, { zone: ZoneRow; alert: Alert; beside: boolean }[]>();
+		for (const [zone, alert, beside] of fresh) {
 			const k = `${owner(zone)}|${alert.key}|${alert.level}`;
-			byPerson.set(k, [...(byPerson.get(k) ?? []), { zone, alert }]);
+			byPerson.set(k, [...(byPerson.get(k) ?? []), { zone, alert, beside }]);
 		}
 
 		for (const group of byPerson.values()) {
@@ -699,14 +756,19 @@ export async function matchAndNotify(
 
 			for (const { zone } of group) {
 				await tx`
-					insert into zone_alerts (user_id, device_id, zone_id, alert_key, kind, level, title, url, matched_at, outcome)
+					insert into zone_alerts (
+						user_id, device_id, zone_id, alert_key, kind, level, title, url, matched_at, outcome, thread, seen_at
+					)
 					values (${zone.user_id}, ${zone.device_id}, ${zone.id}, ${alert.key}, ${alert.kind}, ${alert.level},
-						${alert.title(zone.lang)}, ${alert.url}, ${now}, ${zone.baseline_done ? outcome : 'baseline'})
+						${alert.title(zone.lang)}, ${alert.url}, ${now}, ${zone.baseline_done ? outcome : 'baseline'},
+						${threadOf(alert)}, ${now})
 					on conflict (zone_id, alert_key, level) do update
 						set matched_at = excluded.matched_at,
 							title = excluded.title,
 							url = excluded.url,
-							outcome = excluded.outcome
+							outcome = excluded.outcome,
+							thread = excluded.thread,
+							seen_at = excluded.seen_at
 						where zone_alerts.outcome = 'failed'`;
 			}
 
@@ -746,8 +808,20 @@ export async function matchAndNotify(
 				const names = news.map((g) => g.zone.name).join(', ');
 				const first = news[0].zone;
 				const title = `${t(lang, `level.${alert.level}` as Key)} · ${alert.title(lang)}`;
-				// An account's zones are named « Zone : … »; the app's places by their names alone.
-				const body = person.user_id ? t(lang, 'notify.body', { zones: names }) : names;
+				// An account's zones are named « Zone : … »; the app's places by their names alone. A warning whose area
+				// takes in the circles but none of their centres names its area, and how far: « Pyrénées-Atlantiques, à
+				// moins de 25 km de la zone : … », not the zone as if it were there.
+				const near = alert.kind === 'VIGILANCE' && alert.area && news.every((g) => g.beside);
+				const km = Math.max(...news.map((g) => g.zone.radius_km ?? 0));
+				const body = near
+					? t(lang, person.user_id ? 'notify.bodyNear' : 'notify.near', {
+							area: alert.area!,
+							km,
+							zones: names
+						})
+					: person.user_id
+						? t(lang, 'notify.body', { zones: names })
+						: names;
 				// The app opens the warnings of its first place the alert falls in.
 				const place = !person.user_id && first.lat != null ? `${first.lat},${first.lon}` : null;
 
@@ -780,10 +854,34 @@ export async function matchAndNotify(
 			}
 		}
 
+		// The threads in force now, for each zone: what was told of them is seen again (and a row from before the threads
+		// takes its alert's). Only the levels up to the one in force: a warning back to yellow from orange that rises
+		// again is told again.
+		const seen = [
+			...new Map(
+				pairs.map(([z, a]) => [
+					`${z.id}|${a.key}|${a.level}`,
+					{ z: z.id, t: threadOf(a), k: a.key, r: rank(a.level) }
+				])
+			).values()
+		];
+		if (seen.length) {
+			await tx`
+				update zone_alerts za set seen_at = ${now}, thread = s.t
+				from jsonb_to_recordset(${tx.json(seen)}) as s(z uuid, t text, k text, r int)
+				where za.zone_id = s.z
+					and (za.thread = s.t or (za.thread is null and za.alert_key = s.k))
+					and (case za.level when 'YELLOW' then ${rank('YELLOW')}::int when 'ORANGE' then ${rank('ORANGE')}::int
+						else ${rank('RED')}::int end) <= s.r`;
+		}
+
 		// A zone's first comparison is its baseline, if every source could be read. The history is what the
 		// zones were told: an alert is forgotten 30 days after it matched, unless it is still in force (it would
 		// be told again).
 		if (complete) {
+			// What a complete run did not see again has ended: the threads are compared to this run from now on.
+			await tx`update zones set checked_at = ${now} where id = any(${zoneIds}::uuid[])`;
+
 			const activeKeys = [
 				...new Set(
 					pairs
@@ -819,9 +917,11 @@ export async function matchAndNotify(
 
 			const current = [...new Set(pairs.map(([z, a]) => `${z.id}|${a.key}`))];
 			const cutoff = new Date(now.getTime() - 30 * 86_400_000);
+			// A warning re-issued for more than 30 days is still in force: its thread was seen.
 			await tx`
 				delete from zone_alerts
 				where matched_at < ${cutoff}
+					and coalesce(seen_at, matched_at) < ${cutoff}
 					and outcome <> 'pending'
 					and not (zone_id::text || '|' || alert_key = any(${current}::text[]))`;
 			await tx`

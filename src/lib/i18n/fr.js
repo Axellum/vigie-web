@@ -1090,6 +1090,8 @@ export default {
 	'push.outcome.failed': 'envoi échoué',
 	'push.outcome.pending': 'envoi en attente',
 	'notify.body': 'Zone : {zones}',
+	'notify.bodyNear': '{area}, à moins de {km} km de la zone : {zones}',
+	'notify.near': '{area}, à moins de {km} km de : {zones}',
 	'notify.testTitle': 'Vigie · notification d’essai',
 	'notify.testBody': 'Les alertes de vos zones arriveront comme celle-ci.',
 	'notify.appTestBody': 'Les alertes de vos lieux arriveront comme celle-ci.',
