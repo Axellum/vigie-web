@@ -251,12 +251,20 @@
 		{@const c = s.w.current}
 		<!-- A figure unknown is left out with its label, never written as a dash (the rule of the weather of a place,
 		     PointWeather.svelte). -->
-		{@const rainFig =
-			w.rain?.expected60 === false
-				? tr(rainHalfHour(w.rain) ? 'w.rainNone30' : 'w.rainNone')
-				: w.rain?.expected60 && w.rain.maxMmH != null
+		{@const half = w.rain != null && rainHalfHour(w.rain)}
+		<!-- The rain of the half hour (Antilles) or of the hour, as before: « no rain » for the half hour unless rain is expected;
+		     only a rain expected without its rate is left out. -->
+		{@const rainFig = !w.rain
+			? null
+			: w.rain.expected60
+				? w.rain.maxMmH != null
 					? unit(w.rain.maxMmH, 'mm/h')
-					: null}
+					: null
+				: half
+					? tr('w.rainNone30')
+					: w.rain.expected60 === false
+						? tr('w.rainNone')
+						: null}
 		<div class="figs">
 			{#if c.tempC != null || c.code != null}
 				<div>
@@ -281,7 +289,7 @@
 			{#if w.rain && rainFig != null}
 				<div>
 					<p class="fig">{rainFig}</p>
-					<span>{tr(rainHalfHour(w.rain) ? 'fig.rainHalfHour' : 'fig.rainHour')}</span>
+					<span>{tr(half ? 'fig.rainHalfHour' : 'fig.rainHour')}</span>
 				</div>
 			{/if}
 		</div>
