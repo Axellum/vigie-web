@@ -331,6 +331,11 @@ describe('the colour rendered', () => {
 			THEMES.some((t) => rainTone(t, v, 60, 1, 'tv') !== rainTone(t, v, 60, 1))
 		);
 		expect(apart.length).toBeGreaterThan(0);
+		// Today only the dark theme tones a class apart there (16 mm/h); in the light theme the screen's grounds give every class
+		// the page's tone, so its `'tv'` cannot be seen: said here, so that a change of the tables shows.
+		expect(
+			RAIN_SCALE.filter(([v]) => rainTone('light', v, 60, 1, 'tv') !== rainTone('light', v, 60, 1))
+		).toEqual([]);
 		for (const v of [5.2, ...apart]) {
 			const rain: TvRain = { status: 'some', level: 'moderate', halfHour: false, bars: [], maxMmH: v };
 			for (const Part of [TvRainCard, TvRainTile])
