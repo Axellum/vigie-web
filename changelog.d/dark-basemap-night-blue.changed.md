@@ -1,0 +1,1 @@
+- Dark base map (site and Android app): switch to the Night Blue palette ("C") by applying `DARK_LAYER_PAINT` in `src/lib/server/basemap.ts`, aligning `--map-land`/`--map-water` and `SeaMap.LAND`/`WATER`, and regenerating `android/app/src/main/assets/map/styles/dark.json` with `basemap_assets.py`. The light style, town pills, radar, wind and warning colors are unchanged.

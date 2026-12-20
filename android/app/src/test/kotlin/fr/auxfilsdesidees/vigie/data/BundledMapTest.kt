@@ -111,6 +111,33 @@ class BundledMapTest {
     assertEquals(style, SeaMap.withLocalSources(style, mapOf("absent" to "mbtiles:///a")))
   }
 
+  @Test
+  fun `the bundled dark style matches the site's night-blue table in basemap ts`() {
+    val basemapTs = File("../../src/lib/server/basemap.ts").readText(Charsets.UTF_8)
+    val tableMatch = Regex("""export const DARK_LAYER_PAINT[^=]*=\s*(\{[\s\S]*?\n\});""").find(basemapTs)
+    requireNotNull(tableMatch) { "DARK_LAYER_PAINT not found in src/lib/server/basemap.ts" }
+    // Convert the TypeScript object literal (single quotes, unquoted keys, trailing commas) into strict JSON.
+    val rawObj = tableMatch.groupValues[1]
+    val asJson =
+      rawObj
+        .replace("'", "\"")
+        .replace(Regex("""([{,]\s*)([A-Za-z0-9_]+)(\s*:)"""), "$1\"$2\"$3")
+        .replace(Regex(""",(\s*[}\]])"""), "$1")
+    val expected = Json.parseToJsonElement(asJson).jsonObject
+    val dark = Json.parseToJsonElement(requireNotNull(bundle.style(MapStyles.DARK))).jsonObject
+    val layers = dark.getValue("layers").jsonArray.associateBy { it.jsonObject.getValue("id").jsonPrimitive.content }.mapValues { it.value.jsonObject }
+
+    for ((layerId, patchElement) in expected) {
+      val layer = requireNotNull(layers[layerId]) { "missing layer $layerId in bundled dark.json" }
+      val paint = layer.getValue("paint").jsonObject
+      for ((prop, want) in patchElement.jsonObject) {
+        assertEquals("dark.json $layerId.$prop", want, paint[prop])
+      }
+    }
+    assertEquals(SeaMap.LAND, layers.getValue("background").getValue("paint").jsonObject.getValue("background-color").jsonPrimitive.content)
+    assertEquals(SeaMap.WATER, layers.getValue("water").getValue("paint").jsonObject.getValue("fill-color").jsonPrimitive.content)
+  }
+
   /** The font lists of a style's symbol layers, as MapLibre names them in a glyph address. */
   private fun fontStacks(style: JsonObject): Set<String> {
     val found = mutableSetOf<String>()

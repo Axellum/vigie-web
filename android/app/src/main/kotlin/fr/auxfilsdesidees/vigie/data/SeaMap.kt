@@ -78,8 +78,8 @@ data class MapPin(
  */
 object SeaMap {
   /** The site's `--map-land` and `--map-water` of the dark theme (`src/app.css`). */
-  const val LAND = "#1b2a33"
-  const val WATER = "#0a141b"
+  const val LAND = "#243547"
+  const val WATER = "#091726"
 
   /** The blue ramp of the site's surf map, dark theme (`--surf-q0` to `--surf-q3`): the verdict's band, -1 without one. */
   val BAND_COLOURS = mapOf(0 to "#2a3b46", 1 to "#2f6185", 2 to "#4f97c9", 3 to "#9fd3f5")
