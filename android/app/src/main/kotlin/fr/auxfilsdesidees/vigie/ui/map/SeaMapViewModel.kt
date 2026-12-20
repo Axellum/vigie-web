@@ -160,12 +160,25 @@ class SeaMapViewModel(
   val towns: StateFlow<Map<String, TownState>> = _towns.asStateFlow()
   private var sheetJob: Job? = null
 
+  /**
+   * Whether the sheet takes most of the screen (pulled up, or a held point opened) rather than half of it. Kept from one
+   * sheet to the next, but a point just held always starts short: its sheet is a title and two buttons, and its pin
+   * must stay in view above it.
+   */
+  private val _tall = MutableStateFlow(false)
+  val tall: StateFlow<Boolean> = _tall.asStateFlow()
+
+  fun setTall(tall: Boolean) {
+    _tall.value = tall
+  }
+
   /** Opens the sheet of [sheet] and reads what it shows, when it was not read in the last [FRESH_MS]. */
   fun open(sheet: Sheet) {
     _sheet.value = sheet
     sheetJob?.cancel()
     if (sheet is Sheet.RouteStop) return
     if (sheet is Sheet.Point && !sheet.opened) {
+      _tall.value = false
       pickHintDone()
       return
     }
@@ -182,9 +195,10 @@ class SeaMapViewModel(
     if (sheet is Sheet.Point) pickHintDone()
   }
 
-  /** Opens the weather of the currently held point (the user chose Open in the long-press sheet). */
+  /** Opens the weather of the currently held point (the user chose Open in the long-press sheet): the sheet rises over it. */
   fun openPickedPoint() {
     val current = _sheet.value as? Sheet.Point ?: return
+    _tall.value = true
     open(current.copy(opened = true))
   }
 
