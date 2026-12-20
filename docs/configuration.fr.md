@@ -68,8 +68,11 @@ les vigilances et les dangers n'en sont pas affectés. Le compte est en mémoire
 Un lieu que le visiteur garde (suivi, ou lieu ou domicile d'un compte) est lu au nœud de la grille de la pluie de l'heure de
 l'API (0,01°, environ 1 km, `fine=1`), gardé 4 minutes, et relu toutes les 5 minutes tant que sa page est ouverte et vue : un
 onglet le demande au plus 12 fois par heure, et un nœud atteint l'API au plus 15 fois par heure quel que soit le nombre de
-visiteurs. Sa prévision reste celle de la maille de 0,05° : une telle lecture coûte donc moins qu'une nouvelle maille aux
-sources de l'API (non mesuré). Les lectures d'un compte comptent dans sa part ci-dessus ; celles d'un visiteur dans une part à
+visiteurs. Sans `VIGIE_POINT_FINE_FORECAST`, sa prévision reste celle de la maille de 0,05° : une telle lecture coûte donc
+moins qu'une nouvelle maille aux sources de l'API (non mesuré). Avec ce réglage, un lieu gardé en France métropolitaine ou en
+Corse a aussi sa prévision lue au même nœud : heure par heure la pluie, la température, le vent et les rafales (finesse
+d'environ 1,5 km sur 2 jours, plus large ensuite) ; seuls la probabilité de pluie, l'UV et les jours après le quatrième restent
+sur une maille d'environ 5 km. Les lectures d'un compte comptent dans sa part ci-dessus ; celles d'un visiteur dans une part à
 elles, aussi grande que `VIGIE_POINT_LOOKUPS_PER_DAY` et distincte, pour ne jamais arrêter la météo des autres lieux. Au-delà,
 un lieu gardé est lu à sa maille de 5 km.
 
