@@ -72,11 +72,11 @@
 		from == null
 			? ''
 			: `<svg width="10" height="10" viewBox="0 0 16 16" style="transform:rotate(${Math.round(from + 180)}deg)" aria-hidden="true"><path d="M8 1.5 L12.5 12 L8 9.6 L3.5 12 Z" fill="${colour}"/></svg>`;
-	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
-	const rainHead = $derived.by(() => {
-		const h = rainHeadOf(w, first, now);
-		return h && tr(h.key, { minutes: h.minutes ?? 0 });
-	});
+	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`). Under snow the
+	// strength beside it is the snow's (« Neige forte »), never « Pluie forte » after « Il neige ».
+	const head = $derived(rainHeadOf(w, first, now));
+	const rainHead = $derived(head && tr(head.key, { minutes: head.minutes ?? 0 }));
+	const snows = $derived(head?.key === 'towns.snowNow' || head?.key === 'towns.snowIn');
 	// The lines of now under the sky: each fact only when it is known (the owner, 2026-12-20: never a dash).
 	const feelsLine = $derived(
 		[
@@ -102,7 +102,7 @@
 			: note?.kind === 'dry'
 				? tr('towns.dryUntil', { time: hourLabel(lang, note.until, off) })
 				: note?.kind === 'strength'
-					? tr(`towns.rain.${note.peak}`)
+					? tr(`towns.${snows ? 'snow' : 'rain'}.${note.peak}`)
 					: ''
 	);
 </script>

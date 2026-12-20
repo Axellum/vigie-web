@@ -305,6 +305,10 @@ describe('the rain of the hour', () => {
 		expect(rainBars(stale, NOW)).toEqual(plain);
 		// At 20 minutes exactly the image still says it.
 		expect(measuredNow(measured({ wetNow: true, radarUtc: NOW - MEASURED_FOR_S }).rain, NOW)).toBe(true);
+		// 20 minutes, as the card: an image of 21 minutes is not read, nor one of 59.
+		expect(MEASURED_FOR_S).toBe(1200);
+		expect(measuredNow(measured({ wetNow: true, radarUtc: NOW - 1201 }).rain, NOW)).toBeNull();
+		expect(measuredNow(measured({ wetNow: true, radarUtc: NOW - 59 * 60 }).rain, NOW)).toBeNull();
 		const forecast = measured({ wetNow: true, wetNowSource: 'forecast' });
 		expect(measuredNow(forecast.rain, NOW)).toBeNull();
 		expect(rainBars(forecast, NOW)).toEqual(plain);
@@ -505,6 +509,26 @@ describe('the head of the rain of the hour', () => {
 		now73.current = { ...now73.current!, code: 73 };
 		now73.rain = radar(true, DRY).rain;
 		expect(head(now73)).toEqual({ key: 'towns.snowNow' });
+	});
+
+	it('reads the snow at the hour the rain starts, not at the hour of now', () => {
+		// The step of 15:03 alone is wet: 53 minutes from 14:10. Rain at 14:00 and snow from 15:00, then the reverse.
+		const late = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.2];
+		const turning = (now: number, after: number) => ({
+			hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: i === 0 ? now : after }))
+		});
+		expect(head(radar(false, late, turning(61, 73)))).toEqual({ key: 'towns.snowIn', minutes: 53 });
+		expect(head(radar(false, late, turning(73, 61)))).toEqual({ key: 'towns.rainIn', minutes: 53 });
+	});
+
+	it('takes the codes 71 to 77, 85 and 86 as snow, as the card; the freezing rain (66, 67) and the showers of rain are rain', () => {
+		const under = (code: number) => ({
+			hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: code }))
+		});
+		for (const code of [71, 73, 75, 77, 85, 86])
+			expect(head(radar(true, DRY, under(code))), `${code}`).toEqual({ key: 'towns.snowNow' });
+		for (const code of [61, 66, 67, 80, 82])
+			expect(head(radar(true, DRY, under(code))), `${code}`).toEqual({ key: 'towns.rainNow' });
 	});
 
 	it('says a dry hour, or a dry half hour where the nowcast covers 30 minutes, and nothing without a nowcast', () => {
