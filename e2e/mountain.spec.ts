@@ -88,6 +88,51 @@ test('a ski area in English, and an address the API does not know', async ({ pag
 	expect(missing?.status()).toBe(404);
 });
 
+test('a level that rises during the day: first 2, then 3, without an hour, the maximum kept', async ({
+	page
+}, info) => {
+	// Cauterets, in the Haute-Bigorre massif: its bulletin of 20 December 2026, "Indice de risque limité évoluant en marqué", as
+	// vigie-api gives it since its pull request 380 (fixtures/avalanches-haute-bigorre.json), read while it is in force.
+	await page.clock.setFixedTime(new Date('2026-12-20T09:00:00Z'));
+	if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/mountain/ski-cauterets-e610?lang=fr');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cauterets');
+	const bra = page.getByRole('region', { name: /Bulletin d’avalanches · Haute-Bigorre/ });
+	// The level of the bulletin is its maximum, then each part of the day in its order.
+	await expect(bra.locator('.level')).toContainText('3 · Marqué');
+	await expect(bra.locator('.band')).toHaveText([
+		'D’abord, à toutes les altitudes : 2 · Limité',
+		'Puis, à toutes les altitudes : 3 · Marqué'
+	]);
+	await expect(bra).toContainText('Indice de risque limité évoluant en marqué.');
+	await expect(bra).not.toContainText(/matin|après-midi|\d\s*h\b/);
+	// No altitude drawn: the bulletin gives none, and its level is not one for the whole day.
+	await expect(page.getByRole('region', { name: 'Coupe d’altitude' })).not.toContainText('Au-dessus de');
+	// The whole bulletin below: the same two lines, in the order of the day.
+	const panel = page.locator('section.avalanche');
+	await expect(panel.locator('.head .pill')).toHaveText('3 · Marqué');
+	await expect(panel.locator('.band')).toHaveText([
+		/^2\s+d’abord, à toutes les altitudes$/,
+		/^3\s+puis, à toutes les altitudes$/
+	]);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+		page.viewportSize()!.width
+	);
+
+	await page.goto('/mountain/ski-cauterets-e610?lang=en');
+	const en = page.getByRole('region', { name: /Avalanche bulletin · Haute-Bigorre/ });
+	await expect(en.locator('.level')).toContainText('3 · Considerable');
+	await expect(en.locator('.band')).toHaveText([
+		'Earlier, at every altitude: 2 · Moderate',
+		'Later, at every altitude: 3 · Considerable'
+	]);
+	await expect(en).not.toContainText(/morning|afternoon|\d\s*(h|am|pm)\b/i);
+	await expect(page.locator('section.avalanche .band')).toHaveText([
+		/^2\s+earlier, at every altitude$/,
+		/^3\s+later, at every altitude$/
+	]);
+});
+
 test('the list of the ski areas by massif, the nearest to the place in the address first', async ({
 	page
 }) => {

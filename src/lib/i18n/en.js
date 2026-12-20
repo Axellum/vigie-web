@@ -495,6 +495,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'mountain.snow': 'Snow: {cm} cm',
 	'mountain.above': 'Above {m}: {level}',
 	'mountain.below': 'Below {m}: {level}',
+	'mountain.band': '{band}: {level}',
 	'mountain.braTitle': 'Avalanche bulletin',
 	'mountain.bra': 'Avalanche bulletin · {region}',
 	'mountain.braOutside': 'No avalanche bulletin served for this area.',

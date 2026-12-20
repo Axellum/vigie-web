@@ -1,0 +1,234 @@
+{
+ "version": "1.7.0-rc.1",
+ "server_utc": "2026-12-20T07:51:01.898930Z",
+ "query": {
+  "lat": 42.9,
+  "lon": -0.15,
+  "cell": 0.05
+ },
+ "status": "active",
+ "covered_by": "meteofrance_bra",
+ "note": "1 active Météo-France BRA bulletin(s) matched for massif Haute-Bigorre.",
+ "region_id": "FR-BRA-66",
+ "region_name": "Haute-Bigorre",
+ "max_danger_level": 3,
+ "max_danger_label": "considerable",
+ "bulletins": [
+  {
+   "bulletin_id": "FR-BRA-66-2026-12-19T16:00:00",
+   "source": "meteofrance_bra",
+   "lang": "fr",
+   "publication_time": "2026-12-19T15:00:00Z",
+   "valid_from": "2026-12-19T15:00:00Z",
+   "valid_until": "2026-12-20T17:00:00Z",
+   "next_update": null,
+   "unscheduled": false,
+   "is_expired": false,
+   "max_danger_level": 3,
+   "max_danger_label": "considerable",
+   "regions": [
+    {
+     "region_id": "FR-BRA-66",
+     "name": "Haute-Bigorre"
+    }
+   ],
+   "danger_ratings": [
+    {
+     "main_value": "moderate",
+     "level": 2,
+     "valid_time_period": "earlier",
+     "elevation": null,
+     "subdivision": null
+    },
+    {
+     "main_value": "considerable",
+     "level": 3,
+     "valid_time_period": "later",
+     "elevation": null,
+     "subdivision": null
+    }
+   ],
+   "avalanche_problems": [
+    {
+     "problem_type": "persistent_weak_layers",
+     "danger_rating_value": null,
+     "danger_level": null,
+     "valid_time_period": null,
+     "elevation": null,
+     "aspects": [
+      "N",
+      "NE",
+      "E",
+      "SE",
+      "S",
+      "SW",
+      "W",
+      "NW"
+     ],
+     "snowpack_stability": null,
+     "frequency": null,
+     "avalanche_size": null,
+     "avalanche_type": null,
+     "core_zone_text": null,
+     "comment": null
+    },
+    {
+     "problem_type": "new_snow",
+     "danger_rating_value": null,
+     "danger_level": null,
+     "valid_time_period": null,
+     "elevation": null,
+     "aspects": [
+      "N",
+      "NE",
+      "E",
+      "SE",
+      "S",
+      "SW",
+      "W",
+      "NW"
+     ],
+     "snowpack_stability": null,
+     "frequency": null,
+     "avalanche_size": null,
+     "avalanche_type": null,
+     "core_zone_text": null,
+     "comment": null
+    }
+   ],
+   "avalanche_activity_highlights": "Indice de risque limité évoluant en marqué.",
+   "avalanche_activity_comment": "Départs spontanés : en neige récente pendant les chutes.\nDéclenchements skieurs : plaques dures et friables.",
+   "snowpack_highlights": "CHUTES DE NEIGE ET VENT SOUTENU.",
+   "snowpack_comment": "Déclenchements provoqués : en début de journée de dimanche, déclenchements faciles en secteurs nord au-dessus de 2200m des plaques peu épaisses formées ces derniers jours, la neige de vendredi et de ce samedi s'étant déposée sur une couche fragile de grains anguleux.\nAu cours de la journée de dimanche, formation de nouvelles plaques sous les chutes de neige ventées attendues, s'épaississant au fil des heures ; plaques friables peu identifiables et épaisses faciles à déclencher dans les secteurs abrités du vent d'ouest à nord-ouest, plaques dures un peu moins épaisses et moins sensibles aux sollicitations d'un skieur ou randonneur dans les secteurs exposés au vent. Avalanches de petite taille en début de journée, prenant de l'ampleur jusqu'à la taille moyenne en fin de journée. Observables : manteau neigeux s'épaississant lentement en matinée, plus rapidement l'après-midi.\n\nDéparts spontanés : départs ponctuels de coulées ou petites avalanches attendues en pentes raides avec les chutes de neige qui se mettent en place ce samedi soir. Se poursuivant ensuite en s'abaissant en altitude, les avalanches, au vu des cumuls attendus, prendront progressivement de l'ampleur, atteignant une taille moyenne en fin de journée de dimanche, localement en départ linéaire (en secteurs déventés principalement). Pas de grande taille attendue car le vent d'ouest à nord-ouest aura compacté et donné de la cohésion à cette neige récente. Observables : travail du vent visible en versants ouest à nord, peu marqué dans les autres secteurs.\n\nAutres : refroidissement accentué par le vent soutenu.\n\nEnneigement : toujours déficitaire même si la montagne retrouve un aspect plus hivernal ce dimanche sous les chutes de neige qui s'abaissent en altitude.\n\nLimites d'enneigement : sans grand changement au petit matin, saupoudrage léger sous els limites actuelles. Ces limites s'abaissent au cours de la journée de dimanche pour se situer vers 1000m, sans sous-couche cependant en dessous de 1700m en nord, 1900m en sud.\n\nQualité de la neige : quelques centimètres de neige fraîche au petit matin, sur un sol nu sous 1700m en nord, 1900m en sud, sur de la vieille poudreuse au-dessus. Neige fraîche s'accumulant au cours de la journée, compactée par le vent en versants ouest à nord, un peu plus meuble dans les autres versants.",
+   "tendency": [
+    {
+     "tendency_type": null,
+     "valid_from": "2026-12-20T23:00:00Z",
+     "valid_until": null,
+     "highlights": "Indice de risque marqué",
+     "comment": "Poursuite des chutes de neige ventées, maintien d'un risque marqué."
+    }
+   ],
+   "advice": [],
+   "mountain_weather": [],
+   "bulletin_url": "https://meteofrance.com/meteo-montagne",
+   "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)"
+  }
+ ],
+ "stale": false,
+ "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)",
+ "cell_regions": [
+  {
+   "region_id": "FR-BRA-66",
+   "region_name": "Haute-Bigorre",
+   "covered_by": "meteofrance_bra",
+   "status": "active",
+   "max_danger_level": 3,
+   "max_danger_label": "considerable",
+   "bulletins": [
+    {
+     "bulletin_id": "FR-BRA-66-2026-12-19T16:00:00",
+     "source": "meteofrance_bra",
+     "lang": "fr",
+     "publication_time": "2026-12-19T15:00:00Z",
+     "valid_from": "2026-12-19T15:00:00Z",
+     "valid_until": "2026-12-20T17:00:00Z",
+     "next_update": null,
+     "unscheduled": false,
+     "is_expired": false,
+     "max_danger_level": 3,
+     "max_danger_label": "considerable",
+     "regions": [
+      {
+       "region_id": "FR-BRA-66",
+       "name": "Haute-Bigorre"
+      }
+     ],
+     "danger_ratings": [
+      {
+       "main_value": "moderate",
+       "level": 2,
+       "valid_time_period": "earlier",
+       "elevation": null,
+       "subdivision": null
+      },
+      {
+       "main_value": "considerable",
+       "level": 3,
+       "valid_time_period": "later",
+       "elevation": null,
+       "subdivision": null
+      }
+     ],
+     "avalanche_problems": [
+      {
+       "problem_type": "persistent_weak_layers",
+       "danger_rating_value": null,
+       "danger_level": null,
+       "valid_time_period": null,
+       "elevation": null,
+       "aspects": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+       ],
+       "snowpack_stability": null,
+       "frequency": null,
+       "avalanche_size": null,
+       "avalanche_type": null,
+       "core_zone_text": null,
+       "comment": null
+      },
+      {
+       "problem_type": "new_snow",
+       "danger_rating_value": null,
+       "danger_level": null,
+       "valid_time_period": null,
+       "elevation": null,
+       "aspects": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+       ],
+       "snowpack_stability": null,
+       "frequency": null,
+       "avalanche_size": null,
+       "avalanche_type": null,
+       "core_zone_text": null,
+       "comment": null
+      }
+     ],
+     "avalanche_activity_highlights": "Indice de risque limité évoluant en marqué.",
+     "avalanche_activity_comment": "Départs spontanés : en neige récente pendant les chutes.\nDéclenchements skieurs : plaques dures et friables.",
+     "snowpack_highlights": "CHUTES DE NEIGE ET VENT SOUTENU.",
+     "snowpack_comment": "Déclenchements provoqués : en début de journée de dimanche, déclenchements faciles en secteurs nord au-dessus de 2200m des plaques peu épaisses formées ces derniers jours, la neige de vendredi et de ce samedi s'étant déposée sur une couche fragile de grains anguleux.\nAu cours de la journée de dimanche, formation de nouvelles plaques sous les chutes de neige ventées attendues, s'épaississant au fil des heures ; plaques friables peu identifiables et épaisses faciles à déclencher dans les secteurs abrités du vent d'ouest à nord-ouest, plaques dures un peu moins épaisses et moins sensibles aux sollicitations d'un skieur ou randonneur dans les secteurs exposés au vent. Avalanches de petite taille en début de journée, prenant de l'ampleur jusqu'à la taille moyenne en fin de journée. Observables : manteau neigeux s'épaississant lentement en matinée, plus rapidement l'après-midi.\n\nDéparts spontanés : départs ponctuels de coulées ou petites avalanches attendues en pentes raides avec les chutes de neige qui se mettent en place ce samedi soir. Se poursuivant ensuite en s'abaissant en altitude, les avalanches, au vu des cumuls attendus, prendront progressivement de l'ampleur, atteignant une taille moyenne en fin de journée de dimanche, localement en départ linéaire (en secteurs déventés principalement). Pas de grande taille attendue car le vent d'ouest à nord-ouest aura compacté et donné de la cohésion à cette neige récente. Observables : travail du vent visible en versants ouest à nord, peu marqué dans les autres secteurs.\n\nAutres : refroidissement accentué par le vent soutenu.\n\nEnneigement : toujours déficitaire même si la montagne retrouve un aspect plus hivernal ce dimanche sous les chutes de neige qui s'abaissent en altitude.\n\nLimites d'enneigement : sans grand changement au petit matin, saupoudrage léger sous els limites actuelles. Ces limites s'abaissent au cours de la journée de dimanche pour se situer vers 1000m, sans sous-couche cependant en dessous de 1700m en nord, 1900m en sud.\n\nQualité de la neige : quelques centimètres de neige fraîche au petit matin, sur un sol nu sous 1700m en nord, 1900m en sud, sur de la vieille poudreuse au-dessus. Neige fraîche s'accumulant au cours de la journée, compactée par le vent en versants ouest à nord, un peu plus meuble dans les autres versants.",
+     "tendency": [
+      {
+       "tendency_type": null,
+       "valid_from": "2026-12-20T23:00:00Z",
+       "valid_until": null,
+       "highlights": "Indice de risque marqué",
+       "comment": "Poursuite des chutes de neige ventées, maintien d'un risque marqué."
+      }
+     ],
+     "advice": [],
+     "mountain_weather": [],
+     "bulletin_url": "https://meteofrance.com/meteo-montagne",
+     "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)"
+    }
+   ],
+   "stale": false,
+   "attribution": "Météo-France, bulletin d'estimation du risque d'avalanche (BRA, https://meteofrance.com/meteo-montagne). Licence Ouverte 2.0 (Etalab)"
+  }
+ ]
+}

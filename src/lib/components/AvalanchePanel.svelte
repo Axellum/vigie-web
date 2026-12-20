@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The official avalanche bulletin of a place (`GET /v1/avalanches`: SLF, Avalanche.report, Météo-France): the danger
-	// level on the European scale (per band of altitude when it changes with it), the problems with their altitude and
+	// level on the European scale (per band of altitude when it changes with it, with its part of the day when it changes during
+	// the day: "first" and "then", never an hour), the problems with their altitude and
 	// aspects, and the service's own texts as it wrote them. Off season it says there is no current bulletin; outside the
 	// services' areas it is not shown.
 	import {
@@ -10,6 +11,8 @@
 		avalancheServiceUrl,
 		avalancheText,
 		avalancheTone,
+		bandText,
+		changesInTheDay,
 		elevationText,
 		originalLabel,
 		ratingBands,
@@ -52,11 +55,12 @@
 			{/if}
 			{@const bands = ratingBands(b)}
 			{#if bands.length}
-				<p class="bands small">
+				<!-- A level that changes during the day: one line per band, in the order of the day ("2 d’abord, …", "3 puis, …"). -->
+				<p class="bands small" class:day={changesInTheDay(bands)}>
 					{#each bands as r, i (i)}
 						<span class="band"
 							><span class="pill sev-{avalancheTone(r.level)}">{r.level}</span>
-							{elevationText(lang, r)}</span
+							{bandText(lang, r)}</span
 						>
 					{/each}
 				</p>
@@ -151,6 +155,9 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px 14px;
+	}
+	.bands.day {
+		flex-direction: column;
 	}
 	.band .pill {
 		margin-right: 4px;

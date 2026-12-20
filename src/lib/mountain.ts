@@ -1,7 +1,7 @@
 // The page of one ski area as the sketch "Montagne B": its cross-section from the foot to the top with the snow the model gives
 // at both and the altitude where the bulletin's danger changes, the slopes the bulletin names, and the neighbouring areas of the
 // same massif. Pure, so that the tests and the page share it; a value the API did not give is left out.
-import { ratingBands, type AvalancheBulletin, type AvalanchesResponse } from './avalanches';
+import { changesInTheDay, ratingBands, type AvalancheBulletin, type AvalanchesResponse } from './avalanches';
 import type { SkiAreaSummary } from './types';
 
 const RAD = Math.PI / 180;
@@ -53,12 +53,13 @@ export interface DangerSplit {
 
 /**
  * Where the danger of a bulletin changes with the altitude: two bands that meet at an altitude in metres, each with its level.
- * Null when the bulletin gives one level, or a band in words (the treeline), which no altitude can be drawn for.
+ * Null when the bulletin gives one level, a band in words (the treeline), which no altitude can be drawn for, or a level that
+ * changes during the day (the drawing would show one part of the day as the whole of it; the card of the bulletin says both).
  */
 export function dangerSplit(b: AvalancheBulletin | null | undefined): DangerSplit | null {
 	if (!b) return null;
 	const bands = ratingBands(b);
-	if (bands.length !== 2) return null;
+	if (bands.length !== 2 || changesInTheDay(bands)) return null;
 	const lower = bands.find((r) => r.upperM && !r.lowerM);
 	const upper = bands.find((r) => r.lowerM && !r.upperM);
 	if (!lower || !upper || lower.upperM !== upper.lowerM || !/^\d+$/.test(upper.lowerM!)) return null;

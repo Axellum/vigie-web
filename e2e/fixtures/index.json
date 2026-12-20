@@ -60,7 +60,8 @@
   "tides-new-york.json": 1796068664,
   "tides-brest.json": 1796068665,
   "avalanches-briancon-cell.json": 1797628850,
-  "drought-halluin-cell.json": 1797628857
+  "drought-halluin-cell.json": 1797628857,
+  "avalanches-haute-bigorre.json": 1797753061
  },
  "source": "a Vigie API instance",
  "paths": {
@@ -104,6 +105,7 @@
   "/v1/drought?toulouse": "drought-toulouse.json",
   "/v1/drought?halluin-cell": "drought-halluin-cell.json",
   "/v1/avalanches?briancon-cell": "avalanches-briancon-cell.json",
+  "/v1/avalanches?haute-bigorre-cell": "avalanches-haute-bigorre.json",
   "/v1/vigilances.geojson?country=GR": "warnings-GR.json",
   "/v1/vigilances.geojson?country=HR": "warnings-HR.json",
   "/v1/activities/soorts-hossegor-plage-sud-point-d-or": "activities-hossegor.json",
@@ -167,6 +169,7 @@
   "ski-snow-summary.json": "Seven made-up ski areas for the map's layer, then seven real areas of the Mont-Blanc massif around Chamonix copied from the answer of GET /v1/ski/snow-summary of the public Vigie API read on 2026-12-19 at 14:17 UTC (snow model of 2026-12-16), for the page of a ski area (e2e/mountain.spec.ts).",
   "ski-snowfall.json": "Answer of vigie-api's branch feat/ski-snowfall (its pull request 231, GET /v1/ski/snowfall, ADR 0074) made on 2026-11-30 by its own code (SkiSnowfallService) with a fake of the vigie-meteo gateway, because the route was not deployed yet: four real ski areas, their snow made up (Cauterets 22 cm in 48 hours, Luz Ardiden 6 cm, Tignes with an hour missing, Font-Romeu none). The mock moves its times to the current time (e2e/mock-api.mjs).",
   "avalanches-briancon-cell.json": "Made on 2026-12-18 (scratch script, not kept) from two answers of the public Vigie API (vigie-api 1.7.0-rc.1) read that day at 21:20 UTC: at the node of Briançon's cell (44.9, 6.65, the Thabor) and at the town (44.898, 6.644, the Queyras), both at level 3. It is the answer for the node, with `query.cell` and `cell_regions` as vigie-api answers with `cell` (its pull request 337, ADR 0092): the Thabor's and the Queyras's answers as read, and the Pelvoux, which the cell touches too, written `unavailable` without a bulletin (not read that evening). The mock answers it for the node with `cell`, without `cell_regions` for the node without, and puts the Thabor's summary in the point there (e2e/mock-api.mjs).",
+  "avalanches-haute-bigorre.json": "Answer of the public Vigie API (vigie-api 1.7.0-rc.1) read on 2026-12-20 at 07:51 UTC at the node of Cauterets's cell (42.9, -0.15, with `cell` 0.05): the Météo-France bulletin of Haute-Bigorre for 20 December, 'Indice de risque limité évoluant en marqué' (RISQUE1=2, EVOLURISQUE1=3, RISQUEMAXI=3). The public API did not read EVOLURISQUE yet and answered one rating, level 2 `all_day`; its two `danger_ratings` (the answer's and the one of `cell_regions`) are replaced by what vigie-api cc1eb89 (its pull request 380) gives for the same recorded bulletin, level 2 `earlier` then level 3 `later`, checked against parse_bra_xml of that commit on tests/fixtures/avalanches/meteofrance_bra_haute_bigorre_rising.xml. Nothing else is changed. The mock answers it around Cauterets, without `cell_regions` for a query without `cell` (e2e/mock-api.mjs).",
   "drought-halluin-cell.json": "Made on 2026-12-18 (scratch script, not kept) from the answer of the public Vigie API (vigie-api 1.7.0-rc.1) read that day at 21:20 UTC for Halluin itself (50.783, 3.125), which VigiEau read at its node 50.78, 3.12: three vigilance zones of department 59. The node of Halluin's cell (50.8, 3.1) is outside VigiEau's territories for the API's borders, so with `cell` the API reads the French part of the cell, at the same node 50.78, 3.12 (vigie-api pull request 337, ADR 0092): the answer is that one with `query` the node's and `cell_part`. The mock answers it for the node with `cell` (outside coverage without), and puts its summary in the point there (e2e/mock-api.mjs).",
   "drought-toulouse.json": "Written by hand on 2026-12-18 from the answer of the public Vigie API (vigie-api 6d6a369) read that day at 14:30 UTC for Toulouse (43.60, 1.44), with compact=false: VigiEau confirms no restriction for drinking water (AEP) and surface water (SUP), as of 2026-12-18 13:45:28 UTC, and cannot tell for groundwater (SOU, its last reading 2026-08-20 09:43:35 UTC), so the overall status is unavailable. The fields that were not noted are null; the credit is the API's for VigiEau. The mock answers it around Toulouse, and puts its summary in the point there (e2e/mock-api.mjs).",
   "point-chamonix.json": "Answer of GET /v1/point of the public Vigie API (1.7.0-rc.1) read on 2026-12-19 at 14:17 UTC for Chamonix (45.92, 6.87), with compact answers (it had no avalanche block: the mock adds the summary of the recorded bulletin, as at every point of the massif). The mock answers it for the cell of Chamonix asked without an elevation (e2e/mock-api.mjs); the tests of the home page set their clock at its time.",

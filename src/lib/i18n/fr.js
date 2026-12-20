@@ -504,6 +504,7 @@ export default {
 	'mountain.snow': 'Neige : {cm} cm',
 	'mountain.above': 'Au-dessus de {m} : {level}',
 	'mountain.below': 'Au-dessous de {m} : {level}',
+	'mountain.band': '{band} : {level}',
 	'mountain.braTitle': 'Bulletin d’avalanches',
 	'mountain.bra': 'Bulletin d’avalanches · {region}',
 	'mountain.braOutside': 'Pas de bulletin d’avalanches servi pour ce domaine.',
