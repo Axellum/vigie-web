@@ -54,6 +54,7 @@ import java.util.Locale
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.curveTop
 import fr.auxfilsdesidees.vigie.ui.smoothPath
+import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.windArrow
 import kotlin.math.pow
 
@@ -68,8 +69,7 @@ import kotlin.math.pow
  */
 
 /** The colours of the radar of the site, one per class of [HomeBoard.RAIN_SCALE] (the card's `RAIN_SCALE`). */
-internal val RADAR_COLOURS =
-  listOf(Color(0xFFA6CEE3), Color(0xFF60A5FA), Color(0xFF2563EB), Color(0xFF22C55E), Color(0xFFFACC15), Color(0xFFF97316), Color(0xFFDC2626), Color(0xFFA21CAF))
+internal val RADAR_COLOURS: List<Color> = RADAR_RGB.map(TempScale::rgb)
 
 internal fun radarColour(r: Double): Color = RADAR_COLOURS[HomeBoard.radarClass(r).coerceIn(0, 7)]
 
@@ -178,12 +178,6 @@ internal fun DrawScope.lightLine(pal: BoardPalette, pts: List<Pair<Float, Double
   return xy
 }
 
-/** The thin line under the columns of rain of a slot or a day: what it spans is known. */
-internal fun DrawScope.rainBase(pal: BoardPalette, x: Float, w: Float, y: Float) {
-  val k = density
-  drawRoundRect(pal.hollow, Offset(x * k, y * k), Size(maxOf(0f, w) * k, 1.2f * k), CornerRadius(0.6f * k))
-}
-
 /** A small column of rain of [r] mm/h, [h] high, standing on the base line of a zone [zone] high from [top]. */
 internal fun DrawScope.rainColumn(x: Float, w: Float, h: Float, top: Float, zone: Float, r: Double) {
   val k = density
@@ -267,7 +261,6 @@ internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPal
   // The rain: each step in the slot it falls in, 4 px off the sides of its column; the quarter hour under way from its start.
   val zone = 30f
   val yR = 104 + h.d
-  list.forEachIndexed { i, _ -> rainBase(pal, cw * i + 5, cw - 10, yR + zone) }
   for (b in h.rain) {
     if (b.to <= h.t0 || b.from >= h.t0 + h.n * h.l || !(b.r >= 0.1)) continue
     val i = ((maxOf(b.from, h.t0) - h.t0) / h.l).toInt()
@@ -375,7 +368,6 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
     val r = h.rain[i]
     val cx = cw * (i + 0.5f)
     if (r != null) {
-      rainBase(pal, h.xIn(i, r.from), h.xIn(i, r.to) - h.xIn(i, r.from), yR + zone)
       for (b in r.bins) {
         val bh = HomeBoard.rainHeight(b.r, zone)
         val x0 = h.xIn(i, b.a)

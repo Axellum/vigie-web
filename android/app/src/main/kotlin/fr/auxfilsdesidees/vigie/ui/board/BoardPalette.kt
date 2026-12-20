@@ -50,6 +50,22 @@ internal data class BoardPalette(
   /** The colours of the temperature on [grounds] and the tiles of the strips over them. */
   private val temps: TempScale.Table by lazy { TempScale.table(theme, TempScale.withTiles(grounds, text, glowNight)) }
 
+  /** The colours of the steps of each kind of figure ([Step]), made to read at 4.5:1 on the grounds of the strips ([stripGrounds]). */
+  private val stepTones: Map<Step, List<Color>> by lazy {
+    val gs = stripGrounds(grounds, text, glowNight, theme)
+    Step.entries.associateWith { s -> s.raw(theme).map { TempScale.readableOn(it, gs) } }
+  }
+
+  /**
+   * A figure of the strips in the colour of its step ([Step]), readable at 4.5:1 on the card, a day's tile, a night's and a sunny
+   * column (the card's `stripTone`); null under the first step or unknown, where the figure keeps the colour of its text.
+   */
+  fun stripTone(step: Step, v: Double?): Color? {
+    if (v == null || v.isNaN()) return null
+    val i = step.index(v)
+    return if (i < 0) null else stepTones.getValue(step)[i]
+  }
+
   /** The colour of a temperature as written with [digits] decimals ([TempScale]); [t2] without one. */
   fun temperature(t: Double?, digits: Int = 0): Color = if (t == null) t2 else temps.of(t, digits)
 
@@ -104,17 +120,24 @@ internal data class BoardPalette(
    * ([paints], one a column), or astride the edge of a night's band ([sets], each a list of the layers over it: with the band and
    * without it; the veil at the top and at the foot of the figure).
    */
-  fun tempOnGlow(t: Double?, paints: List<GlowPaint>, y: Float, h: Float, sets: List<List<Pair<Color, Float>>>): Color {
-    if (t == null) return t2
-    val base = temperature(t)
+  fun tempOnGlow(t: Double?, paints: List<GlowPaint>, y: Float, h: Float, sets: List<List<Pair<Color, Float>>>): Color =
+    if (t == null) t2 else inkOnGlow(temperature(t), paints, y - 7, y + 7, h, sets)
+
+  /**
+   * Any colour [base] made to read so on columns painted by [paints], written from [top] to [foot] px down them (the card's
+   * `inkOnGlow`, which its `tempOnGlow` calls: the same grounds, the same colours): the line of the sunshine of the days of
+   * « Nuages », under the name of each day and its icon, where the gold of a sunny column is stronger than the one the colours
+   * of the steps are made for (it read at 2.9:1 on the card, the review of 2026-12-20).
+   */
+  fun inkOnGlow(base: Color, paints: List<GlowPaint>, top: Float, foot: Float, h: Float, sets: List<List<Pair<Color, Float>>> = emptyList()): Color {
     // Each paint at the top and at the foot of the figure, as drawn (its stops at x/255); the key in units of 1/255, colours in
     // 8 bits as they are drawn and mixed ([TempScale.mix]).
     val tops = FloatArray(paints.size)
     val feet = FloatArray(paints.size)
     val key = ArrayList<Long>(paints.size + 4)
     paints.forEachIndexed { i, p ->
-      tops[i] = p.at(y - 7, h)
-      feet[i] = p.at(y + 7, h)
+      tops[i] = p.at(top, h)
+      feet[i] = p.at(foot, h)
       key += (p.colour.toArgb().toLong() and 0xFFFFFFFFL) shl 16 or (Math.round(tops[i] * 255).toLong() shl 8) or Math.round(feet[i] * 255).toLong()
     }
     val overs = if (sets.isEmpty()) listOf(emptyList()) else sets.map { s -> s.filter { it.second > 0 } }

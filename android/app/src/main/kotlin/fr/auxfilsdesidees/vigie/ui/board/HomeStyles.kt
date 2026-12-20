@@ -10,10 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -104,22 +101,14 @@ private fun DrawScope.arrowLine(m: TextMeasurer, text: AnnotatedString, sizePx: 
   drawText(r, topLeft = Offset(left + a, mid * k - r.size.height / 2f))
 }
 
-/** The wind with its unit in small after it (« 28 km/h »). */
-private fun windText(pal: BoardPalette, v: Double?, unitEm: Float): AnnotatedString = buildAnnotatedString {
-  if (v == null) return@buildAnnotatedString
-  withStyle(SpanStyle(color = pal.t2)) { append(HomeBoard.fmt(v)) }
+/** The wind with its unit in small after it (« 28 km/h »): the speed in its colour ([WindInk]), the unit grey. */
+private fun windText(pal: BoardPalette, w: WindInk, unitEm: Float): AnnotatedString = buildAnnotatedString {
+  withStyle(SpanStyle(color = w.colour)) { append(w.text) }
   withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Medium, fontSize = unitEm.em)) { append(" km/h") }
 }
 
-/** The colour of a day's hours of sunshine (the card's `sunTint`): gold from 45 % of its daylight, half-way from 20 %, else grey. */
-private fun sunTint(pal: BoardPalette, d: HomeBoard.DayColumn): Color {
-  val sun = pal.iconRoles["vs"] ?: pal.yellow
-  return when (HomeBoard.sunTone(d)) {
-    2 -> sun
-    1 -> mixSrgb(pal.t3, sun, 0.55f)
-    else -> pal.t3
-  }
-}
+/** The colour of the rain of a day: the class of the radar of its wettest hour [peak] (the first without one; the card's `dayRainTone`). */
+internal fun dayRainTone(pal: BoardPalette, peak: Double?): Color = pal.stripTone(Step.Rain, maxOf(peak ?: 0.0, 0.1)) ?: pal.rainLight
 
 // ------------------------------------------------------------------------------------------------------ clouds, hours
 
@@ -148,6 +137,19 @@ internal class AiryHourPlan(p: PointNow, now: Long, val strip: HomeBoard.HourStr
   /** The bolts drawn, at the top right of their column: the index of each stormy slot and its level ([boltsOf]). */
   val bolts: List<Pair<Int, Int>> = boltsOf(stormLevels)
   val newDay = slots.mapIndexed { i, x -> i > 0 && HomeBoard.localDay(x.ts, offsetS) != HomeBoard.localDay(slots[i - 1].ts, offsetS) }
+
+  /**
+   * What each hour writes under its rain, each figure in the colour of its step (the card's of vigie-api #403): its chance of rain
+   * from 30 %, its wind (left out when unknown, never a dash) and, from 60 km/h, its gust.
+   */
+  fun cells(pal: BoardPalette): List<StripCell> =
+    slots.map { x ->
+      StripCell(
+        chance = x.chance?.let { Ink("${HomeBoard.fmt(it)}$NBSP%", pal.stripTone(Step.Chance, it) ?: pal.t3, false) },
+        wind = windInk(pal, x.wind),
+        gust = x.gust?.takeIf { it >= 60 }?.let { gustInk(pal, it, HomeBoard.fmt(it)) },
+      )
+    }
 
   /**
    * The curve of the temperatures and its figures, a figure [width] wide (15 px, bold): at least 4 °C from top to bottom, so that
@@ -201,7 +203,6 @@ internal fun DrawScope.drawAiryHours(m: TextMeasurer, h: AiryHourPlan, pal: Boar
   // The rain: each step in the hour it falls in, 4 px off the sides of its column; the quarter hour under way from its start.
   val zone = 30f
   val yR = 108 + h.d
-  list.indices.forEach { i -> rainBase(pal, cw * i + 5, cw - 10, yR + zone) }
   for (b in h.rain) {
     if (b.to <= h.t0 || b.from >= h.t0 + h.n * 3600L || !(b.r >= 0.1)) continue
     val i = ((maxOf(b.from, h.t0) - h.t0) / 3600).toInt()
@@ -214,14 +215,12 @@ internal fun DrawScope.drawAiryHours(m: TextMeasurer, h: AiryHourPlan, pal: Boar
     val bw = x1 - x0 - if (x1 - x0 > 3) 1f else 0.4f
     if (bw > 0.3f) rainColumn(x0 + 0.5f, bw, HomeBoard.rainHeight(b.r, zone), yR, zone, b.r)
   }
-  if (h.hasP) list.forEachIndexed { i, x -> x.chance?.let { label(m, "${HomeBoard.fmt(it)}${NBSP}%", cw * (i + 0.5f) * k, 140 + h.d, 10f, pal.t3, FontWeight.Normal) } }
-  // The wind, grey (colour only where it says something): its arrow and speed, a strong gust under it in its colour.
-  list.forEachIndexed { i, x ->
+  // The chance, the wind and its arrow, a strong gust under it: each in the colour of its step ([AiryHourPlan.cells]).
+  h.cells(pal).forEachIndexed { i, c ->
     val cx = cw * (i + 0.5f)
-    arrowLine(m, AnnotatedString(HomeBoard.fmt(x.wind)), 13f, pal.t2, cx, h.yWind + 13 * 1.25f / 2, x.deg, 11f, 2f, pal.t3)
-    val g = x.gust
-    val gc = g?.let { pal.gust(it) }
-    if (g != null && gc != null) label(m, HomeBoard.fmt(g), cx * k, h.yWind + 13 * 1.25f, 11f, gc, FontWeight.Bold, 1.25f)
+    if (h.hasP) c.chance?.let { label(m, it.text, cx * k, 140 + h.d, 10f, it.colour, FontWeight.Normal) }
+    c.wind?.let { arrowLine(m, AnnotatedString(it.text), 13f, it.colour, cx, h.yWind + 13 * 1.25f / 2, list[i].deg, 11f, 2f, it.arrow) }
+    c.gust?.let { label(m, it.text, cx * k, h.yWind + 13 * 1.25f, 11f, it.colour, FontWeight.Bold, 1.25f) }
   }
   list.forEachIndexed { i, x ->
     val txt = if (h.newDay[i]) HomeBoard.dayName(HomeBoard.localDay(x.ts, h.offsetS)) else HomeBoard.hourOnly(x.ts, h.offsetS)
@@ -262,6 +261,38 @@ internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayC
   val height = 241f + sh + am + (if (hasG) 16f else 0f) + d
   val top = maxOf(60.0, lit.maxOfOrNull { HomeBoard.clearSky(p, it.third, it.third + 10_800) } ?: 0.0)
 
+  /** The wettest hour of each day ([HomeBoard.dayRainPeaks]): the class of the radar its rain is written in. */
+  val rainPeaks: List<Double?> = HomeBoard.dayRainPeaks(p, now, days)
+
+  /** The middle of the line of sunshine, under the name (15 px) and the icon (34 px), 1 px apart (the card's `.ds`). */
+  val sunMid = 3 + 15f * 1.17f + 1 + 34 + 1 + 7
+
+  /**
+   * The colour of the line of sunshine of day [i]: the colour of its step (the text's under the first, the faintest for none),
+   * made to read on the paint of its column where it is written, 2 px above and below its 14 px (the card's `inkOnGlow`): on the
+   * gold top of a sunny column it fell to 2.9:1 on the card and to 1.6:1 in the light theme of the app (the review of 2026-12-20).
+   */
+  fun sunInk(pal: BoardPalette, i: Int): Color {
+    val s = days[i].sunshineH
+    val tone = if (s != null && s >= 0.05) pal.stripTone(Step.Sun, s) ?: pal.t3 else pal.t4
+    return pal.inkOnGlow(tone, listOf(pal.glowPaint(days[i].sun, true)), sunMid - 9, sunMid + 9, height)
+  }
+
+  /**
+   * What each day writes besides its name, its icon and its temperatures, each figure in the colour of its step (the card's of
+   * vigie-api #403): its hours of sunshine ([sunInk]), its rain in the class of its wettest hour (« sec » under 0.5 mm), its
+   * strongest wind (left out when unknown) and its gusts.
+   */
+  fun cells(pal: BoardPalette): List<StripCell> =
+    days.mapIndexed { i, d ->
+      StripCell(
+        sun = d.sunshineH?.let { Ink(HomeBoard.sunHoursText(it, tight), sunInk(pal, i)) },
+        rain = d.rainMm?.let { mm -> if (mm >= 0.5) Ink(HomeBoard.dayRainText(mm)!!, dayRainTone(pal, rainPeaks[i])) else Ink(HomeBoard.dryWord(), pal.t3) },
+        wind = windInk(pal, d.windMax),
+        gust = d.gust?.takeIf { hasG }?.let { gustInk(pal, it, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(it)}") },
+      )
+    }
+
   /** The scale of the temperatures: the curve from 80 to 156 px (under the clouds and the line of sunshine). */
   private val scale = HomeBoard.dayScale(days, curve, 0)
 
@@ -292,17 +323,18 @@ internal fun DrawScope.drawAiryDays(m: TextMeasurer, h: AiryDayPlan, pal: BoardP
   days.forEachIndexed { i, d -> column(pal, cw * i, cw, height, pal.glow(d.sun, true, height * k), i == 0, 10f, 2f) }
   frame?.let { drawNights(pal, it) }
   val nameH = 15f * 1.17f
+  val cells = h.cells(pal)
   days.forEachIndexed { i, d ->
     val cx = cw * (i + 0.5f)
     nameWithBolt(m, if (i == 0 || h.tight) d.nameShort else d.name, cx * k, 3f, 15f, if (i == 0) pal.accent else pal.text, h.dayBolts[i]?.let { stormColour(pal, it) })
     familyIcon(d.kind, cx * k, (3 + nameH + 1 + 17) * k, 34f * k, pal)
     // The card's `.ds`: a line of 14 px under the icon (1 px apart), a dot of 6 px, 3 px, the hours in 12 px semi-bold.
-    if (h.sh > 0 && d.sunshineH != null) {
-      val col = sunTint(pal, d)
-      val r = measured(m, AnnotatedString(HomeBoard.sunHoursText(d.sunshineH, h.tight)), 12f, col, FontWeight.SemiBold)
+    val sun = cells[i].sun
+    if (h.sh > 0 && sun != null) {
+      val r = measured(m, AnnotatedString(sun.text), 12f, sun.colour, FontWeight.SemiBold)
       val left = cx * k - (9 * k + r.size.width) / 2
-      val mid = (3 + nameH + 1 + 34 + 1 + 7) * k
-      drawCircle(col, 3f * k, Offset(left + 3f * k, mid))
+      val mid = h.sunMid * k
+      drawCircle(sun.colour, 3f * k, Offset(left + 3f * k, mid))
       drawText(r, topLeft = Offset(left + 9 * k, mid - r.size.height / 2f))
     }
   }
@@ -318,7 +350,6 @@ internal fun DrawScope.drawAiryDays(m: TextMeasurer, h: AiryDayPlan, pal: BoardP
   val yR = 182 + h.d + h.sh
   days.forEachIndexed { i, d ->
     h.rain[i]?.let { r ->
-      rainBase(pal, h.xIn(i, r.from), h.xIn(i, r.to) - h.xIn(i, r.from), yR + zone)
       for (b in r.bins) {
         val bh = HomeBoard.rainHeight(b.r, zone)
         val x0 = h.xIn(i, b.a)
@@ -327,23 +358,19 @@ internal fun DrawScope.drawAiryDays(m: TextMeasurer, h: AiryDayPlan, pal: BoardP
       }
     }
     val cx = cw * (i + 0.5f)
+    val c = cells[i]
     var y = yR + 26 + 2
     if (h.am > 0) {
-      val mm = d.rainMm
-      val wet = mm != null && mm >= 0.5
-      if (mm != null) label(m, if (wet) "${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)}${NBSP}mm" else HomeBoard.dryWord(), cx * k, y, 13f, if (wet) pal.rainLight else pal.t3, lineHeight = 1f)
+      c.rain?.let { label(m, it.text, cx * k, y, 13f, it.colour, lineHeight = 1f) }
       y += 14 + 2
     }
     y += 3
     val w = d.windMax
-    if (w != null) {
-      val roomy = cw >= (if (w >= 100) 66 else 58)
-      arrowLine(m, windText(pal, w, if (h.tight) 8f / 13 else 9f / 13), 13f, pal.t2, cx, y + 13 * 1.17f / 2, if (roomy) d.deg else null, 9f, 2f, pal.t3)
+    c.wind?.let {
+      val roomy = cw >= (if (w!! >= 100) 66 else 58)
+      arrowLine(m, windText(pal, it, if (h.tight) 8f / 13 else 9f / 13), 13f, it.colour, cx, y + 13 * 1.17f / 2, if (roomy) d.deg else null, 9f, 2f, it.arrow)
     }
-    if (h.hasG && d.gust != null) {
-      val gc = pal.gust(d.gust)
-      label(m, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(d.gust)}", cx * k, y + 13 * 1.17f + 2, 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Normal, 1.4f)
-    }
+    c.gust?.let { label(m, it.text, cx * k, y + 13 * 1.17f + 2, 10f, it.colour, if (it.bold) FontWeight.Bold else FontWeight.Normal, 1.4f) }
   }
 }
 
@@ -364,6 +391,23 @@ internal class ClassicHourPlan(p: PointNow, now: Long, val strip: HomeBoard.Hour
   /** The bolts drawn, at the top right of their column: the index of each stormy slot and its level ([boltsOf]). */
   val bolts: List<Pair<Int, Int>> = boltsOf(stormLevels)
   val newDay = slots.mapIndexed { i, x -> i > 0 && HomeBoard.localDay(x.ts, offsetS) != HomeBoard.localDay(slots[i - 1].ts, offsetS) }
+
+  /**
+   * What each hour writes under its temperature, each figure in the colour of its step (the card's of vigie-api #403): its rain
+   * from 0.1 mm in the classes of the radar, else its chance from 10 % (coloured from 30 %), its wind (left out when unknown, never
+   * a dash), its gust from 40 km/h.
+   */
+  fun cells(pal: BoardPalette): List<StripCell> =
+    slots.map { x ->
+      val mm = x.mm
+      val wet = mm != null && mm >= 0.1
+      StripCell(
+        rain = if (wet) Ink(HomeBoard.fmt(mm, if (mm < 9.95) 1 else 0), pal.stripTone(Step.Rain, mm) ?: pal.rainLight) else null,
+        chance = x.chance?.takeIf { !wet && it >= 10 }?.let { Ink("${HomeBoard.fmt(it)}$NBSP%", pal.stripTone(Step.Chance, it) ?: pal.t3) },
+        wind = windInk(pal, x.wind),
+        gust = x.gust?.takeIf { hasG && it >= 40 }?.let { gustInk(pal, it, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(it)}") },
+      )
+    }
 }
 
 /** The level of the storm of each of [days] at the place ([HomeBoard.stormOfDay]); 0 none. */
@@ -388,52 +432,64 @@ internal fun DrawScope.drawClassicHours(m: TextMeasurer, h: ClassicHourPlan, pal
   h.newDay.forEachIndexed { i, d -> if (d) dayLine(pal, cw * i - 0.5f, height) }
   h.bolts.forEach { (i, r) -> cardBolt(cw * (i + 1) - 17, 24f, 12f, stormColour(pal, r)) }
   val tops = evenly(listOf(13 * 1.15f, 30f, 17 * 1.15f, 14f, 13 * 1.15f) + if (h.hasG) listOf(12f) else emptyList(), 5f, height - 5)
+  val cells = h.cells(pal)
   h.slots.forEachIndexed { i, x ->
     val cx = cw * (i + 0.5f)
     val txt = if (h.newDay[i]) HomeBoard.dayName(HomeBoard.localDay(x.ts, h.offsetS)) else HomeBoard.hourOnly(x.ts, h.offsetS)
     label(m, txt, cx * k, tops[0], 13f, if (h.newDay[i]) pal.text else if (i == 0) pal.accent else pal.t2, lineHeight = 1.15f)
     familyIcon(x.kind, cx * k, (tops[1] + 15) * k, 30f * k, pal)
     label(m, "${HomeBoard.fmt(x.temp)}°", cx * k, tops[2], 17f, pal.temperature(x.temp), lineHeight = 1.15f)
-    val mm = x.mm
+    val c = cells[i]
     val mid = tops[3] + 7
-    if (mm != null && mm >= 0.1) {
-      val col = pal.rainOf(mm)
-      val r = measured(m, AnnotatedString(HomeBoard.fmt(mm, if (mm < 9.95) 1 else 0)), 12f, col)
+    c.rain?.let {
+      val r = measured(m, AnnotatedString(it.text), 12f, it.colour)
       val left = cx * k - (12 * k + r.size.width) / 2
-      dropGlyph(left / k, mid - 5, 10f, col)
+      dropGlyph(left / k, mid - 5, 10f, it.colour)
       drawText(r, topLeft = Offset(left + 12 * k, mid * k - r.size.height / 2f))
-    } else if (x.chance != null && x.chance >= 10) {
-      label(m, "${HomeBoard.fmt(x.chance)}${NBSP}%", cx * k, mid - 12 * 1.15f / 2, 12f, pal.t3, lineHeight = 1.15f)
     }
-    arrowLine(m, AnnotatedString(HomeBoard.fmt(x.wind)), 13f, pal.t2, cx, tops[4] + 13 * 1.15f / 2, x.deg, 11f, 2f, pal.t3)
-    if (h.hasG) {
-      val g = x.gust
-      if (g != null && g >= 40) {
-        val gc = pal.gust(g)
-        label(m, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(g)}", cx * k, tops[5], 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Normal, 1.2f)
-      }
-    }
+    c.chance?.let { label(m, it.text, cx * k, mid - 12 * 1.15f / 2, 12f, it.colour, lineHeight = 1.15f) }
+    c.wind?.let { arrowLine(m, AnnotatedString(it.text), 13f, it.colour, cx, tops[4] + 13 * 1.15f / 2, x.deg, 11f, 2f, it.arrow) }
+    if (h.hasG) c.gust?.let { label(m, it.text, cx * k, tops[5], 10f, it.colour, if (it.bold) FontWeight.Bold else FontWeight.Normal, 1.2f) }
   }
 }
 
 // ------------------------------------------------------------------------------------------------------ classic, days
 
 /**
- * What the days in « Classique » draw: the scale of all the days for the bars, the line of the gusts; [storms] the level of the
- * storm of each day, for the bolt after its name ([stormsOfDays]).
+ * What the days in « Classique » draw: the line of the gusts; [storms] the level of the storm of each day, for the bolt after its
+ * name ([stormsOfDays]); [rainPeaks] the wettest hour of each, for the class of its rain ([HomeBoard.dayRainPeaks]).
  */
-internal class ClassicDayPlan(val days: List<HomeBoard.DayColumn>, val cw: Float, val storms: List<Int> = days.map { 0 }) {
+internal class ClassicDayPlan(val days: List<HomeBoard.DayColumn>, val cw: Float, val storms: List<Int> = days.map { 0 }, val rainPeaks: List<Double?> = days.map { null }) {
   /** The level of the bolt after the name of each day ([dayBoltOf]): null, none. */
   val dayBolts: List<Int?> = storms.map(::dayBoltOf)
   val n = days.size
   val wa = cw * n
   val hasG = days.any { it.gust != null }
   val height = 218f
-  val lo = days.minOf { it.tmin }
-  val span = maxOf(1.0, days.maxOf { it.tmax } - lo)
 
   /** Room for the chance of a wet day beside its amount. */
   val roomy = cw >= 96
+
+  /**
+   * What each day writes under its temperatures, each figure in the colour of its step (the card's of vigie-api #403), no pill and
+   * no bar of the day since 2026-12-20 (the owner: « take the dash away »): the fresh snow from 1 cm in lavenders, else the rain
+   * from 0.5 mm in the class of its wettest hour (« sec » under it) and its chance beside it where the tile has the room, the
+   * sunshine in golds (grey without any), the strongest wind (left out when unknown) and the gusts.
+   */
+  fun cells(pal: BoardPalette): List<StripCell> =
+    days.mapIndexed { i, d ->
+      val snow = d.snowCm?.takeIf { it >= 1 }
+      val mm = d.rainMm?.takeIf { snow == null }
+      val wet = mm != null && mm >= 0.5
+      StripCell(
+        snow = snow?.let { Ink("${HomeBoard.fmt(it)}${NBSP}cm", pal.stripTone(Step.Snow, it) ?: pal.text) },
+        rain = mm?.let { if (wet) Ink(HomeBoard.dayRainText(it)!!, dayRainTone(pal, rainPeaks[i])) else Ink(HomeBoard.dryWord(), pal.t3) },
+        chance = d.chance?.takeIf { wet && roomy }?.let { Ink("${HomeBoard.fmt(it)}$NBSP%", pal.stripTone(Step.Chance, it) ?: pal.t3, false) },
+        sun = d.sunshineH?.let { s -> Ink(HomeBoard.sunHoursText(s, cw < 64), if (s >= 0.05) pal.stripTone(Step.Sun, s) ?: pal.t3 else pal.t4) },
+        wind = windInk(pal, d.windMax),
+        gust = d.gust?.takeIf { hasG }?.let { gustInk(pal, it, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(it)}") },
+      )
+    }
 }
 
 /**
@@ -447,7 +503,8 @@ internal fun DrawScope.drawClassicDays(m: TextMeasurer, h: ClassicDayPlan, pal: 
   val cw = h.cw
   val height = h.height
   h.days.forEachIndexed { i, _ -> column(pal, cw * i, cw, height, SolidColor(tileBg(pal, true)), i == 0, 12f, 2f) }
-  val tops = evenly(listOf(15 * 1.15f, 38f, 18 * 1.15f, 5f, 21f, 14f, 12 * 1.15f) + if (h.hasG) listOf(12f) else emptyList(), 5f, height - 5)
+  val tops = evenly(listOf(15 * 1.15f, 38f, 18 * 1.15f, 21f, 14f, 12 * 1.15f) + if (h.hasG) listOf(12f) else emptyList(), 5f, height - 5)
+  val cells = h.cells(pal)
   h.days.forEachIndexed { i, d ->
     val cx = cw * (i + 0.5f)
     nameWithBolt(m, d.name, cx * k, tops[0], 15f, if (i == 0) pal.accent else pal.text, h.dayBolts[i]?.let { stormColour(pal, it) }, lineHeight = 1.15f)
@@ -459,64 +516,36 @@ internal fun DrawScope.drawClassicDays(m: TextMeasurer, h: ClassicDayPlan, pal: 
     val base = (tops[2] + 16.5f) * k
     drawText(hiT, topLeft = Offset(left, base - hiT.firstBaseline))
     drawText(loT, topLeft = Offset(left + hiT.size.width + 6 * k, base - loT.firstBaseline))
-    // The bar of the day, 70 % of the tile, from its low to its high on the scale of all the days.
-    val bw = 0.7f * (cw - 4)
-    val bx = cx - bw / 2
-    drawRoundRect(pal.text.copy(alpha = 0.12f), Offset(bx * k, tops[3] * k), Size(bw * k, 5 * k), CornerRadius(2.5f * k))
-    val a = bx + ((d.tmin - h.lo) / h.span).toFloat() * bw
-    val iw = maxOf(0.04f, ((d.tmax - d.tmin) / h.span).toFloat()) * bw
-    drawRoundRect(
-      Brush.horizontalGradient(listOf(pal.temperature(d.tmin), pal.temperature(d.tmax)), startX = a * k, endX = (a + iw) * k),
-      Offset(a * k, tops[3] * k),
-      Size(iw * k, 5 * k),
-      CornerRadius(2.5f * k),
-    )
-    // The rain or the snow of the day.
-    val mid = tops[4] + 10.5f
-    val snow = d.snowCm
-    val mm = d.rainMm
-    if (snow != null && snow >= 1) {
-      val white = pal.iconRoles["vg"] ?: Color.White
-      pill(m, pal, cx, mid, white.copy(alpha = 0.16f), AnnotatedString("${HomeBoard.fmt(snow)}${NBSP}cm"), pal.text, null) { x, y -> snowGlyph(x, y, 11f, white, 2.4f) }
-    } else if (mm != null) {
-      if (mm >= 0.5) {
-        val chance = d.chance?.takeIf { h.roomy }?.let { "${HomeBoard.fmt(it)}${NBSP}%" }
-        pill(m, pal, cx, mid, pal.rain.copy(alpha = 0.2f), AnnotatedString("${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)}${NBSP}mm"), pal.rainLight, chance) { x, y -> dropGlyph(x, y + 0.5f, 10f, pal.rainLight) }
-      } else {
-        label(m, HomeBoard.dryWord(), cx * k, mid - 12 * 1.15f / 2, 12f, pal.t3, lineHeight = 1.15f)
-      }
-    }
-    // The sunshine: a small sun and the hours, gold from 3 minutes.
-    d.sunshineH?.let { s ->
-      val col = if (s >= 0.05) pal.glowSun else pal.t4
-      val r = measured(m, AnnotatedString(HomeBoard.sunHoursText(s, cw < 64)), 12f, col)
+    // The rain or the snow of the day, in its colour, its pictogram before it and its chance after it, 4 px apart (the card's `.kr`).
+    val c = cells[i]
+    val mid = tops[3] + 10.5f
+    c.snow?.let { glyphLine(m, cx, mid, 11f, it, null) { x, y -> snowGlyph(x, y, 11f, it.colour, 2.4f) } }
+    c.rain?.let { r -> if ((d.rainMm ?: 0.0) < 0.5) label(m, r.text, cx * k, mid - 12 * 1.15f / 2, 12f, r.colour, lineHeight = 1.15f) else glyphLine(m, cx, mid, 10f, r, c.chance) { x, y -> dropGlyph(x, y, 10f, r.colour) } }
+    // The sunshine: a small sun and the hours, in the golds of its steps from 1 hour.
+    c.sun?.let { s ->
+      val r = measured(m, AnnotatedString(s.text), 12f, s.colour)
       val l = cx * k - (15 * k + r.size.width) / 2
-      sunGlyph(l / k, tops[5] + 1, 12f, col)
-      drawText(r, topLeft = Offset(l + 15 * k, (tops[5] + 7) * k - r.size.height / 2f))
+      sunGlyph(l / k, tops[4] + 1, 12f, s.colour)
+      drawText(r, topLeft = Offset(l + 15 * k, (tops[4] + 7) * k - r.size.height / 2f))
     }
-    d.windMax?.let { w -> arrowLine(m, windText(pal, w, 9f / 12), 12f, pal.t2, cx, tops[6] + 12 * 1.15f / 2, d.deg, 9f, 2f, pal.t3) }
-    if (h.hasG && d.gust != null) {
-      val gc = pal.gust(d.gust)
-      label(m, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(d.gust)}", cx * k, tops[7], 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Normal, 1.2f)
-    }
+    c.wind?.let { w -> arrowLine(m, windText(pal, w, 9f / 12), 12f, w.colour, cx, tops[5] + 12 * 1.15f / 2, d.deg, 9f, 2f, w.arrow) }
+    if (h.hasG) c.gust?.let { label(m, it.text, cx * k, tops[6], 10f, it.colour, if (it.bold) FontWeight.Bold else FontWeight.Normal, 1.2f) }
   }
 }
 
 /**
- * The card's `.kq`: a pill 21 px high centred on [cx] with its middle at [mid], on [bg], its pictogram (10 px,
- * [glyph] draws it at its top left), 3 px, its [text] in 12 px; [after] in 10 px grey 4 px after it.
+ * The card's `.kr`: a line centred on [cx] with its middle at [mid], its pictogram ([gw] px wide, [glyph] draws it at its top
+ * left), 4 px, its [text] in 12 px bold, and [after] in 10 px medium 4 px after it.
  */
-private fun DrawScope.pill(m: TextMeasurer, pal: BoardPalette, cx: Float, mid: Float, bg: Color, text: AnnotatedString, colour: Color, after: String?, glyph: DrawScope.(Float, Float) -> Unit) {
+private fun DrawScope.glyphLine(m: TextMeasurer, cx: Float, mid: Float, gw: Float, text: Ink, after: Ink?, glyph: DrawScope.(Float, Float) -> Unit) {
   val k = density
-  val r = measured(m, text, 12f, colour)
-  val more = after?.let { measured(m, AnnotatedString(it), 10f, pal.t3, FontWeight.Medium) }
-  val pw = 7 + 10 + 3 + r.size.width / k + 7
-  val total = pw + (more?.let { 4 + it.size.width / k } ?: 0f)
+  val r = measured(m, AnnotatedString(text.text), 12f, text.colour)
+  val more = after?.let { measured(m, AnnotatedString(it.text), 10f, it.colour, FontWeight.Medium) }
+  val total = gw + 4 + r.size.width / k + (more?.let { 4 + it.size.width / k } ?: 0f)
   val left = cx - total / 2
-  drawRoundRect(bg, Offset(left * k, (mid - 10.5f) * k), Size(pw * k, 21 * k), CornerRadius(10.5f * k))
-  glyph(left + 7, mid - 5)
-  drawText(r, topLeft = Offset((left + 20) * k, mid * k - r.size.height / 2f))
-  more?.let { drawText(it, topLeft = Offset((left + pw + 4) * k, mid * k - it.size.height / 2f)) }
+  glyph(left, mid - gw / 2)
+  drawText(r, topLeft = Offset((left + gw + 4) * k, mid * k - r.size.height / 2f))
+  more?.let { drawText(it, topLeft = Offset((left + gw + 4) * k + r.size.width + 4 * k, mid * k - it.size.height / 2f)) }
 }
 
 // ------------------------------------------------------------------------------------------------------------ blocks
@@ -607,7 +636,7 @@ internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, styl
         ScrollStrip(w, plan.wa, plan.height) { drawAiryDays(measurer, plan, pal) }
       }
       StripStyle.Classic -> {
-        val plan = remember(days, p, now, w) { ClassicDayPlan(days, cw, stormsOfDays(p, now, days)) }
+        val plan = remember(days, p, now, w) { ClassicDayPlan(days, cw, stormsOfDays(p, now, days), HomeBoard.dayRainPeaks(p, now, days)) }
         SectionHeader(HomeBoard.daysTitle(days.size, w >= 352), pal) {}
         ScrollStrip(w, plan.wa, plan.height) { drawClassicDays(measurer, plan, pal) }
       }
