@@ -1201,9 +1201,12 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'zones.err.kinds': 'Tick at least one kind of alert.',
 	'zones.err.country': 'This country is not known to the site.',
 	'zones.err.polygon': 'The drawn zone crosses itself: move its corners.',
-	'zones.err.size': 'The drawn zone is too large (5 million km² at most).',
 	'zones.err.meridian':
 		'The drawn zone crosses the 180th meridian, or comes within 1 km of it: draw it on one side.',
+	'zones.err.extent':
+		'The drawn zone reaches too far to be kept: its border is too long. Draw a more compact zone, or several.',
+	'zones.err.corners':
+		'The drawn zone is too large or too cut up: kept as cells of about 1 km, it would have too many corners. Simplify its outline, or draw several.',
 	'zones.err.full': 'You already have the most zones allowed.',
 	'zones.err.unknown': 'This zone no longer exists.',
 	'zones.describe.circle': '{km} km around {lat}, {lon}',

@@ -9,11 +9,12 @@ import { postgis } from '@electric-sql/pglite-postgis';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { polygonWkt, roundKeptDeg } from '#lib/zones.js';
+import { borderDeg, MAX_BORDER_DEG, polygonWkt, roundKeptDeg } from '#lib/zones.js';
 import { listAppPlaces, registerAppDevice, updateAppDevice } from './appDevices';
 import { matchZones, type Alert, type ZoneRow } from './notify';
 import { addPlace, mergePlaces, setHome, updatePlace } from './savedPlaces';
-import { addZone, listZones } from './zones';
+import { exportUser } from './accounts';
+import { addZone, getZone, listZones, MAX_KEPT_CORNERS, type Zone } from './zones';
 
 const MIGRATIONS = join(import.meta.dirname, 'migrations');
 const KEPT = '022_kept_points_rounded';
@@ -628,6 +629,17 @@ describe('every write keeps a point to 0.01°', () => {
 		expect(listed.get('Dessin')?.km2).toBeGreaterThan(20.3);
 		expect(listed.get('Dessin')?.km2).toBeLessThan(20.9);
 		expect(listed.get('Cercle')?.km2).toBeNull();
+		// The list leaves the corners of a drawn zone out; the map of the zone (getZone) and the export load them.
+		expect(listed.get('Dessin')?.corners).toBeNull();
+		const dessin = listed.get('Dessin')!;
+		const shown = await getZone(sql, owner, dessin.id);
+		expect(shown).toMatchObject({ name: 'Dessin', km2: dessin.km2 });
+		expect(shown?.corners).toHaveLength(20);
+		expect(shown?.corners).toContainEqual([6.86, 45.91]);
+		const exported = ((await exportUser(sql, owner)).zones as Zone[]).find((z) => z.id === dessin.id);
+		expect(exported?.corners).toEqual(shown?.corners);
+		expect(await getZone(sql, await user('Autre'), dessin.id)).toBeNull();
+		expect(await getZone(sql, owner, 'not-a-zone')).toBeNull();
 		const [{ box }] = await sql<{ box: boolean }[]>`
 			select ST_Equals(geom::geometry, ST_MakeEnvelope(6.86, 45.91, 6.92, 45.95, 4326)) as box
 			from zones where user_id = ${owner} and name = 'Dessin'`;
@@ -661,10 +673,9 @@ describe('every write keeps a point to 0.01°', () => {
 		expect(same).toBe(true);
 	});
 
-	it('a drawn zone larger than 5 million km², kept or not, is refused in seconds: its border is looked at, not its surface', async () => {
-		const owner = await user('Grande');
-		const common = { minLevel: 'YELLOW' as const, kinds: ['VIGILANCE' as const], profile: null };
-		// A diamond over Africa, its sides across the grid: about 7 million km².
+	it('kept_cover keeps a large drawing in seconds, cutting its border in pieces: a little larger, its corners along the grid', async () => {
+		// A diamond over Africa, its sides across the grid: about 7 million km², far beyond what the site takes (refused at once:
+		// below), and which the migration could meet.
 		const diamond: [number, number][] = [
 			[20, -17],
 			[37, 0],
@@ -679,21 +690,178 @@ describe('every write keeps a point to 0.01°', () => {
 			[20, 47],
 			[3, 30]
 		];
+		const owner = await user('Grande');
+		const common = { minLevel: 'YELLOW' as const, kinds: ['VIGILANCE' as const], profile: null };
 		const t0 = Date.now();
 		for (const corners of [diamond, north])
 			await expect(
 				addZone(sql, owner, { ...common, name: 'Grande', kind: 'polygon', corners })
-			).rejects.toMatchObject({ code: 'size' });
-		expect(Date.now() - t0).toBeLessThan(60_000);
-		// Kept, it is the drawing and the cells along its border: a little larger, its corners along the grid.
-		const [kept] = await sql<{ drawn: number; kept: number; corners: number }[]>`
-			select ST_Area(d::geography) / 1e6 as drawn, ST_Area(k::geography) / 1e6 as kept, ST_NPoints(k) as corners
-			from (select d, kept_cover(d) as k from (select ST_GeomFromText(${polygonWkt(diamond)}, 4326) as d) s) t`;
-		expect(kept.drawn).toBeGreaterThan(5_000_000);
-		expect(kept.kept).toBeGreaterThan(kept.drawn);
-		expect(kept.kept / kept.drawn).toBeLessThan(1.01);
-		expect(kept.corners).toBeGreaterThan(1000);
+			).rejects.toMatchObject({ code: 'extent' });
+		expect(Date.now() - t0).toBeLessThan(2_000);
+		const t1 = Date.now();
+		const kept = [];
+		for (const corners of [diamond, north]) {
+			const [k] = await sql<{ drawn: number; kept: number; corners: number }[]>`
+				select ST_Area(d::geography) / 1e6 as drawn, ST_Area(k::geography) / 1e6 as kept, ST_NPoints(k) as corners
+				from (select d, kept_cover(d) as k from (select ST_GeomFromText(${polygonWkt(corners)}, 4326) as d) s) t`;
+			kept.push(k);
+		}
+		expect(Date.now() - t1).toBeLessThan(60_000);
+		expect(kept[0].drawn).toBeGreaterThan(5_000_000);
+		expect(kept[0].kept).toBeGreaterThan(kept[0].drawn);
+		expect(kept[0].kept / kept[0].drawn).toBeLessThan(1.01);
+		expect(kept[0].corners).toBeGreaterThan(1000);
 	}, 120_000);
+
+	it('the largest drawing the site takes is kept in seconds; one kept with more corners is refused with its own message', async () => {
+		const owner = await user('Bornes');
+		const common = { minLevel: 'YELLOW' as const, kinds: ['VIGILANCE' as const], profile: null };
+		const box = (x: number, y: number, side: number): [number, number][] => [
+			[x, y],
+			[x + side, y],
+			[x + side, y + side],
+			[x, y + side]
+		];
+		// A box of 9.9° off the grid at 40°N, some 870 000 km²: under 4 000 corners kept, taken (1.6 s on PGlite here).
+		const t0 = Date.now();
+		await addZone(sql, owner, {
+			...common,
+			name: 'Grande boîte',
+			kind: 'polygon',
+			corners: box(0.005, 40.005, 9.9)
+		});
+		expect(Date.now() - t0).toBeLessThan(10_000);
+		const [taken] = await listZones(sql, owner);
+		expect(taken.km2).toBeGreaterThan(860_000);
+		expect(taken.km2).toBeLessThan(870_000);
+		const shown = await getZone(sql, owner, taken.id);
+		expect(shown?.corners?.length).toBeLessThanOrEqual(MAX_KEPT_CORNERS);
+		expect(shown?.corners?.length).toBeGreaterThan(3_900);
+		// Under the border allowed, but more than 4 000 corners once kept: a box of 11°, a diamond of 11.2° across.
+		const diamond: [number, number][] = [
+			[10, 39.4],
+			[15.6, 45],
+			[10, 50.6],
+			[4.4, 45]
+		];
+		for (const corners of [box(0.005, 40.005, 11), diamond]) {
+			expect(borderDeg(corners)).toBeLessThanOrEqual(MAX_BORDER_DEG);
+			await expect(
+				addZone(sql, owner, { ...common, name: 'Trop de coins', kind: 'polygon', corners })
+			).rejects.toMatchObject({ code: 'corners' });
+		}
+		expect(await listZones(sql, owner)).toHaveLength(1);
+	}, 120_000);
+
+	it('a drawing that keeping cannot finish in time, or cannot keep as one piece, is refused as too far, never an error', async () => {
+		const owner = await user('Délai');
+		const common = { minLevel: 'YELLOW' as const, kinds: ['VIGILANCE' as const], profile: null };
+		// PGlite does not stop a statement at statement_timeout (pg_sleep(2) under 300 ms ran 2 s): the errors PostgreSQL gives
+		// are played by the transaction, the checks before it run on the database.
+		for (const error of [
+			{ code: '57014', message: 'canceling statement due to statement timeout' },
+			{ code: 'P0001', message: 'kept_cover: MULTIPOLYGON for a drawing of 5 corners' }
+		]) {
+			const failing = Object.assign((...args: Parameters<typeof sql>) => sql(...args), sql, {
+				begin: async () => {
+					throw Object.assign(new Error(error.message), error);
+				}
+			}) as unknown as typeof sql;
+			await expect(
+				addZone(failing, owner, { ...common, name: 'Lente', kind: 'polygon', corners: DRAWN })
+			).rejects.toMatchObject({ code: 'extent' });
+		}
+		// Any other error stays one.
+		const broken = Object.assign((...args: Parameters<typeof sql>) => sql(...args), sql, {
+			begin: async () => {
+				throw Object.assign(new Error('kept_cover: no valid cover'), { code: 'XX000' });
+			}
+		}) as unknown as typeof sql;
+		await expect(
+			addZone(broken, owner, { ...common, name: 'Lente', kind: 'polygon', corners: DRAWN })
+		).rejects.toThrow('no valid cover');
+	});
+
+	it('keeps a drawing at 0.01° from the 180th meridian exactly, on either side, and none nearer', async () => {
+		const at = (west: number, east: number): [number, number][] => [
+			[west, -17.8],
+			[east, -17.8],
+			[east, -17.7]
+		];
+		const kept = async (corners: [number, number][]) => {
+			const [{ k }] = await sql<{ k: boolean }[]>`
+				select kept_cover(ST_GeomFromText(${polygonWkt(corners)}, 4326)) is not null as k`;
+			return k;
+		};
+		expect(await kept(at(179.98, 179.99))).toBe(true);
+		expect(await kept(at(179.98, 179.991))).toBe(false);
+		expect(await kept(at(-179.99, -179.98))).toBe(true);
+		expect(await kept(at(-179.991, -179.98))).toBe(false);
+		// The site, by the same rule.
+		const owner = await user('Au ras');
+		const common = { minLevel: 'YELLOW' as const, kinds: ['VIGILANCE' as const], profile: null };
+		for (const corners of [at(179.98, 179.99), at(-179.99, -179.98)])
+			await addZone(sql, owner, { ...common, name: 'Au ras de Fidji', kind: 'polygon', corners });
+		for (const corners of [at(179.98, 179.991), at(-179.991, -179.98)])
+			await expect(
+				addZone(sql, owner, { ...common, name: 'Fidji', kind: 'polygon', corners })
+			).rejects.toMatchObject({ code: 'meridian' });
+		expect(await listZones(sql, owner)).toHaveLength(2);
+	});
+
+	it('a drawing whose border runs too far is refused before any cell is looked at, with its own message', async () => {
+		const owner = await user('Trop loin');
+		const common = { minLevel: 'YELLOW' as const, kinds: ['VIGILANCE' as const], profile: null };
+		const shapes: [number, number][][] = [
+			// A band of 180°: kept_cover finds no cover of one piece (its sides join points facing each other across the Earth).
+			[
+				[-90, 10],
+				[90, 10],
+				[90, 11],
+				[-90, 11]
+			],
+			// Bands of 179° and of 170° at 84°N, under 5 million km²: kept_cover took more than 75 s on each.
+			[
+				[-89, 10],
+				[90, 10],
+				[90, 11],
+				[-89, 11]
+			],
+			[
+				[-85, 84],
+				[85, 84],
+				[85, 84.5],
+				[-85, 84.5]
+			],
+			// A side between two points facing each other.
+			[
+				[-90, 10],
+				[90, -10],
+				[90, 10]
+			]
+		];
+		// A band of 20° by 0.1° at 46°N runs 40.2° as drawn, but its long sides read as great circles bow 1° to the north: kept,
+		// it would run some 77° across the grid. Refused by the database's count, still before any cell.
+		const band: [number, number][] = [
+			[0, 46],
+			[20, 46],
+			[20, 46.1],
+			[0, 46.1]
+		];
+		const t0 = Date.now();
+		for (const corners of shapes) {
+			expect(borderDeg(corners)).toBeGreaterThan(MAX_BORDER_DEG);
+			await expect(
+				addZone(sql, owner, { ...common, name: 'Trop loin', kind: 'polygon', corners })
+			).rejects.toMatchObject({ code: 'extent' });
+		}
+		expect(borderDeg(band)).toBeLessThan(MAX_BORDER_DEG);
+		await expect(
+			addZone(sql, owner, { ...common, name: 'Trop loin', kind: 'polygon', corners: band })
+		).rejects.toMatchObject({ code: 'extent' });
+		expect(Date.now() - t0).toBeLessThan(2_000);
+		expect(await listZones(sql, owner)).toHaveLength(0);
+	});
 
 	it('the places of a device, the same zone when the app sends the same place again', async () => {
 		const input = {

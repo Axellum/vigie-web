@@ -1227,9 +1227,12 @@ export default {
 	'zones.err.kinds': 'Cochez au moins un type d’alerte.',
 	'zones.err.country': 'Ce pays n’est pas connu du site.',
 	'zones.err.polygon': 'La zone dessinée se croise elle-même : déplacez ses coins.',
-	'zones.err.size': 'La zone dessinée est trop grande (5 millions de km² au plus).',
 	'zones.err.meridian':
 		'La zone dessinée passe le méridien 180, ou s’en approche à moins de 1 km : dessinez-la d’un seul côté.',
+	'zones.err.extent':
+		'La zone dessinée s’étend trop loin pour être gardée : son tour est trop long. Dessinez une zone plus ramassée, ou plusieurs.',
+	'zones.err.corners':
+		'La zone dessinée est trop grande ou trop découpée : gardée en mailles d’environ 1 km, elle aurait trop de coins. Simplifiez son tracé, ou dessinez-en plusieurs.',
 	'zones.err.full': 'Vous avez déjà le nombre maximum de zones.',
 	'zones.err.unknown': 'Cette zone n’existe plus.',
 	'zones.describe.circle': '{km} km autour de {lat}, {lon}',

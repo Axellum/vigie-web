@@ -146,6 +146,36 @@ function keptHundredths(v: number): number {
  */
 export const roundKeptDeg = (v: number): number => keptHundredths(v) / 100 + 0;
 
+/**
+ * The longest border a drawn zone may have, as `borderDeg` counts it. Keeping a drawing (kept_cover, migration 022) costs its
+ * border in cells of 0.01°, not its surface: the server refuses a longer one before it looks at any cell (`zones.err.extent`).
+ */
+export const MAX_BORDER_DEG = 45;
+
+/**
+ * How far the border of a drawing runs across the grid of 0.01°: the sum of the spans of its sides in longitude and in
+ * latitude, in degrees (a slanted side crosses a cell for each hundredth of a degree it runs on either axis).
+ */
+export function borderDeg(c: [number, number][]): number {
+	let d = 0;
+	for (let i = 0; i < c.length; i++) {
+		const [a, b] = [c[i], c[(i + 1) % c.length]];
+		d += Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+	}
+	return d;
+}
+
+/**
+ * A drawing across the 180th meridian or within 0.01° of it, which has no cells of 0.01° in degrees: kept_cover answers null for
+ * it (the same rule, migration 022), and the site refuses it (`zones.err.meridian`).
+ */
+export function nearMeridian(c: [number, number][]): boolean {
+	const lons = c.map(([lon]) => lon);
+	const west = Math.min(...lons);
+	const east = Math.max(...lons);
+	return east - west > 180 || west < -179.99 || east > 179.99;
+}
+
 /** The polygon as WKT, closed (PostGIS reads it). */
 export function polygonWkt(c: [number, number][]): string {
 	const ring = [...c, c[0]].map(([lon, lat]) => `${lon} ${lat}`).join(', ');

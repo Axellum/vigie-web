@@ -23,9 +23,13 @@ where kind = 'circle' and lat is not null and lon is not null
 -- joined. The drawing is taken two ways at once: in degrees, as the map draws it, and as it was matched until now (zones.geom is
 -- a geography: its sides are great circles, which bow toward the pole by about 120 m for an east-west side of 1° at 46°N, 3 km
 -- for 5°), less 0.0001° (about 10 m) so that a side on a line of the grid, which bows by less, stays on it. The kept zone holds
--- both and grows them by less than one cell. Its corners are on the grid and none of its sides is longer than 0.01°, so that
--- read as great circles they stay within about 2 cm of the lines of the grid, and kept_cover keeps such a zone as it is. Only the cells along the border of the drawing are looked at, so a large zone costs its border,
--- not its surface (a zone of 5 million km², the largest the site takes, has some ten thousand cells along its border). The same function keeps what the site draws from now on (addZone of zones.ts).
+-- the first whole and the second but for 0.0001° along its edge (a part of it thinner than 0.0002°, about 20 m, may be left out
+-- whole: a band of 5° by 0.0001° at 46°N, read as great circles, lies up to 1.9 km north of what is kept), and grows them by less than
+-- one cell. Its corners are on the grid and none of its sides is longer than 0.01°, so that
+-- read as great circles they stay within about 2 cm of the lines of the grid, and kept_cover keeps such a zone as it is. Only
+-- the cells along the border of the drawing are looked at, so a zone costs its border, not its surface: the site refuses a
+-- drawing whose border runs too far across the grid before it calls this (borderDeg and MAX_BORDER_DEG of src/lib/zones.ts), and
+-- a kept zone of too many corners (MAX_KEPT_CORNERS). The same function keeps what the site draws from now on (addZone).
 -- A drawing across the 180th meridian, or within 0.01° of it, has no such cells in degrees: kept_cover answers null, the site
 -- refuses it (« zones.err.meridian ») and this migration stops, naming the zones, rather than keep a wrong shape.
 create or replace function kept_cover(drawn geometry) returns geometry
@@ -57,7 +61,9 @@ begin
 	) cells
 	where exists (select 1 from pieces p where p.g && c and ST_Relate(c, p.g, 'T********'));
 	joined := ST_Union(joined, shape);
-	-- Not met by a valid drawing either: its inside is all in one piece.
+	-- Met by a drawing whose sides are too long for their great circles to mean one shape (a band of 180°, its sides between
+	-- two points facing each other across the Earth), which the site refuses before (zones.err.extent); stops rather than keep
+	-- pieces of it.
 	if joined is null or GeometryType(joined) <> 'POLYGON' then
 		raise exception 'kept_cover: % for a drawing of % corners', coalesce(GeometryType(joined), 'nothing'), ST_NPoints(drawn);
 	end if;

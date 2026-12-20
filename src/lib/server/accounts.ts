@@ -270,7 +270,8 @@ export async function exportUser(sql: Sql, userId: string): Promise<Record<strin
 		recovery_codes: await sql`
 			select created_at, used_at, 'The code itself is not kept, only a fingerprint: it was shown once.' as note
 			from recovery_codes where user_id = ${userId} order by created_at`,
-		zones: await listZones(sql, userId),
+		// Everything the account holds: the corners of a drawn zone too, which the pages load only for its map.
+		zones: await listZones(sql, userId, { corners: true }),
 		places: await listPlaces(sql, userId),
 		pages: await listPages(sql, userId),
 		page_links: await sql`
