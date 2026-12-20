@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { placeFormat } from './placeFormat';
+import { fmt } from './widget/boardArt';
 import { tempTone } from './widget/stripTones';
 
 // Non-breaking spaces and the minus sign differ between ICU versions: compare with plain ones.
@@ -75,6 +76,19 @@ describe('a degree and its colour', () => {
 					expect(tempTone(theme, c, 'page', digits), `${theme} ${c} °C, ${digits}`).toBe(
 						tempTone(theme, back(f.deg(c, digits)), 'page', digits)
 					);
+				}
+	});
+
+	it('the same in the widget and in the loupe: the figure of `fmt`, of `f.temp`, and its colour, from one rounded value', () => {
+		const f = placeFormat('fr');
+		const back = (s: string) => Number(plain(s).replace(/ °C$/, '').replace(',', '.'));
+		for (const theme of ['dark', 'light'] as const)
+			for (let i = -900; i <= 900; i++)
+				for (const digits of [0, 1]) {
+					const c = i / 20;
+					const colour = tempTone(theme, c, 'page', digits);
+					expect(tempTone(theme, back(fmt('fr', c, digits)), 'page', digits), `fmt ${c}`).toBe(colour);
+					expect(tempTone(theme, back(f.temp(c, digits)), 'page', digits), `temp ${c}`).toBe(colour);
 				}
 	});
 });

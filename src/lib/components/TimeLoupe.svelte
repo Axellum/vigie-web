@@ -9,6 +9,7 @@
 	import { onMount } from 'svelte';
 	import MomentBar from '#lib/components/MomentBar.svelte';
 	import { calendarDay } from '#lib/format.js';
+	import { rounded } from '#lib/rounded.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import {
 		dayCurve,
@@ -114,7 +115,8 @@
 		o: { weight?: number; anchor?: string } = {}
 	) =>
 		`<text x="${r1(px)}" y="${r1(py)}" font-size="${size}" font-weight="${o.weight ?? 500}" fill="${fill}" text-anchor="${o.anchor ?? 'start'}">${esc(words)}</text>`;
-	const deg = (c: number) => `${Math.round(temperature(c, units.temperature)) || 0}°`;
+	// Rounded as the colour of the figure is read (`rounded`, in `tempColour`): they cannot part.
+	const deg = (c: number) => `${rounded(temperature(c, units.temperature))}°`;
 	// The gradient of the curves of temperatures, one per loupe.
 	const uid = $props.id();
 	const gradId = `loupe-temp-${uid}`;

@@ -564,7 +564,7 @@
 				? tr('towns.placeName', { name: p.name, kind: tr(`towns.kind.${p.kind}`) })
 				: p.name;
 			const parts = [
-				tr('towns.pill', { name, t: r.temp == null ? '–' : number(lang, Math.round(r.temp) || 0, 0) })
+				tr('towns.pill', { name, t: r.temp == null ? '–' : number(lang, r.temp, 0) })
 			];
 			if (rainShown(r)) parts.push(tr('towns.pillRain', { mm: number(lang, r.rainMm, 1) }));
 			if (r.wind != null) parts.push(tr('towns.pillWind', { v: number(lang, r.wind, 0) }));

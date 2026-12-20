@@ -2,6 +2,7 @@
 // icons of the family. Pure (strings from numbers and the page's own words), drawn at the size the page measured, as the card draws
 // its own (`static/ha-card/vigie-card.js`: hoursBlock, daysBlock).
 import type { Lang } from '../i18n';
+import { rounded } from '../rounded';
 import { BOLT_PATH, glow, r1, stormColour, tempColour, type BoardPalette, type FriseColumn } from './board';
 import { ICON_BOX, ICON_ROLE, ICONS, type IconKind } from './familyIcons';
 import { stripTone, toneTheme } from './stripTones';
@@ -12,10 +13,10 @@ const uid = () => `vb${(seq = (seq + 1) % 1e9)}`;
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** A number as the page writes it: a comma in French. */
+/** A number as the page writes it: a comma in French, rounded as the card writes it (`rounded`), never « -0 ». */
 export const fmt = (lang: Lang, v: number | null, digits = 0) => {
 	if (v == null) return '–';
-	const s = (Math.round(v * 10 ** digits) / 10 ** digits).toFixed(digits).replace(/\.0+$/, '');
+	const s = rounded(v, digits).toFixed(digits).replace(/\.0+$/, '');
 	return lang === 'fr' ? s.replace('.', ',') : s;
 };
 
