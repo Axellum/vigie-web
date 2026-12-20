@@ -62,7 +62,8 @@ class TempScaleTest {
     assertEquals(1, TempScale.degree(0.4, 1)) // « 0,4° »
     assertEquals(0, TempScale.degree(0.04, 1)) // « 0,0° »
     assertEquals(0, TempScale.degree(-0.04, 1)) // « -0,0° »
-    assertEquals(-1, TempScale.degree(-0.5, 1)) // « -0,5° »
+    assertEquals(0, TempScale.degree(-0.5, 1)) // « -0,5° », the card's Math.round: the colour of 0 °C
+    assertEquals(-1, TempScale.degree(-0.6, 1)) // « -0,6° »
     val b = BoardPalette.Dark
     assertEquals(b.temperature(1.0), b.temperature(0.4, 1))
     assertEquals(b.temperature(0.0), b.temperature(0.04, 1))

@@ -299,8 +299,19 @@ object NearbyBoard {
 
   // ------------------------------------------------------------------------------------------------------- a beach kept
 
-  /** A tile of a beach kept: its name in capitals, its value (and unit), a line under it. */
-  data class Tile(val key: String, val value: String, val unit: String? = null, val detail: String = "", val tone: String? = null, val tempC: Double? = null)
+  /**
+   * A tile of a beach kept: its name in capitals, its value (and unit), a line under it; [detailTempC] the temperature written in
+   * that line (the feels-like), in the colour of its temperature as the card writes it.
+   */
+  data class Tile(
+    val key: String,
+    val value: String,
+    val unit: String? = null,
+    val detail: String = "",
+    val tone: String? = null,
+    val tempC: Double? = null,
+    val detailTempC: Double? = null,
+  )
 
   /**
    * The tiles of a beach kept, three a row: the sea, the swell, the water, the wind, the air, the UV, the showers, the current
@@ -324,11 +335,12 @@ object NearbyBoard {
       out += Tile(Lang.pick("Vent", "Wind"), HomeBoard.fmt(w), "km/h", more.joinToString(" · "), "wind")
     }
     p.tempC?.let { t ->
+      val feels = p.feelsLikeC.takeIf { p.humidityPct == null }
       val more =
         p.humidityPct?.let { Lang.pick("humidité ${HomeBoard.fmt(it)}${NBSP}%", "humidity ${HomeBoard.fmt(it)}${NBSP}%") }
-          ?: p.feelsLikeC?.let { Lang.pick("ressenti ${HomeBoard.fmt(it)}°", "feels like ${HomeBoard.fmt(it)}°") }
+          ?: feels?.let { Lang.pick("ressenti ${HomeBoard.fmt(it)}°", "feels like ${HomeBoard.fmt(it)}°") }
           ?: ""
-      out += Tile("Air", "${HomeBoard.fmt(t)}°", detail = more, tempC = t)
+      out += Tile("Air", "${HomeBoard.fmt(t)}°", detail = more, tempC = t, detailTempC = feels)
     }
     p.uvIndex?.let { u ->
       val (word, tone) = uv(u)

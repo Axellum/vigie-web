@@ -71,12 +71,12 @@ class VigieColorsTest {
     assertEquals(Color(0xFFDEE4E1), p.text)
     assertEquals(AppPalette.Night.poor, p.poor)
     VigieColors.palette = p
-    assertEquals(BoardPalette.Dark.copy(accent = Color(0xFF7CD7C3)), BoardPalette.current)
+    assertEquals(BoardPalette.Dark.copy(accent = Color(0xFF7CD7C3), grounds = p.grounds), BoardPalette.current)
     val light = paletteOf(AppTheme.You, light = true, scheme = lightColorScheme(primary = Color(0xFF006B5D)))
     assertTrue(light.light)
     assertEquals(AppPalette.Light.rain, light.rain)
     VigieColors.palette = light
-    assertEquals(BoardPalette.Light.copy(accent = Color(0xFF006B5D)), BoardPalette.current)
+    assertEquals(BoardPalette.Light.copy(accent = Color(0xFF006B5D), grounds = light.grounds), BoardPalette.current)
   }
 
   @Test

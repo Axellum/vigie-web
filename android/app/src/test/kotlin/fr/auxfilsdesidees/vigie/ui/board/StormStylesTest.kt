@@ -35,6 +35,8 @@ class StormStylesTest {
 
   /** What each style draws of the storm: the levels of its hours and of its days, the bolts of the drawn sky. */
   private class Drawn(
+    val stormy: List<Int>,
+    val skyStormy: List<Int>,
     val airyHours: List<Int>,
     val classicHours: List<Int>,
     val skyHours: List<Int>,
@@ -57,6 +59,8 @@ class StormStylesTest {
     val skyDays = SkyDaysPlan.of(p, now, w, HomeLook.DEFAULT)!!
     val day = HomeBoard.localDay(tomorrow, p.utcOffsetS)
     return Drawn(
+      strip.slots.indices.filter { strip.slots[it].ts == h3 || strip.slots[it].ts == tomorrow },
+      sky.list.indices.filter { sky.list[it].ts == h3 || sky.list[it].ts == tomorrow },
       AiryHourPlan(p, now, strip, cw).stormLevels,
       ClassicHourPlan(p, now, strip, cw).stormLevels,
       sky.stormLevels,
@@ -72,13 +76,18 @@ class StormStylesTest {
   }
 
   private fun assertOneBoltEach(d: Drawn) {
-    // The hours: a bolt at the fourth hour in each style, « probable », nowhere else.
-    for (levels in listOf(d.airyHours, d.classicHours, d.skyHours)) assertEquals(listOf(3 to 2), levels.withIndex().filter { it.value > 0 }.map { it.index to it.value })
-    // The drawn sky: the sign of that hour has its bolt, in the colour of its level.
-    assertEquals(1, d.skySignBolts.size)
-    val (x, lv) = d.skySignBolts.single()
-    assertTrue(x > d.skyLeft(3) && x < d.skyLeft(4))
-    assertEquals(2, lv)
+    // The hours: a bolt at the fourth hour and at 15 h tomorrow (in the 72 hours of the strip) in each style, « probable »,
+    // nowhere else.
+    assertEquals(3, d.stormy.first())
+    assertEquals(2, d.stormy.size)
+    for (levels in listOf(d.airyHours, d.classicHours)) assertEquals(d.stormy.map { it to 2 }, levels.withIndex().filter { it.value > 0 }.map { it.index to it.value })
+    assertEquals(d.skyStormy.map { it to 2 }, d.skyHours.withIndex().filter { it.value > 0 }.map { it.index to it.value })
+    // The drawn sky: the sign of each of those hours has its bolt, in the colour of its level.
+    assertEquals(d.skyStormy.size, d.skySignBolts.size)
+    for ((i, b) in d.skyStormy.zip(d.skySignBolts)) {
+      assertTrue(b.first > d.skyLeft(i) && b.first < d.skyLeft(i + 1))
+      assertEquals(2, b.second)
+    }
     // The days: today and tomorrow have a bolt after their name in the three styles; the sky's days start tomorrow, one bolt there.
     assertTrue(d.tomorrowAt > 0)
     for (levels in listOf(d.airyDays, d.classicDays)) {

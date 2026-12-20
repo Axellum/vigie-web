@@ -353,7 +353,11 @@ private fun TileView(t: NearbyBoard.Tile, pal: BoardPalette, modifier: Modifier)
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
-    if (t.detail.isNotEmpty()) Text(t.detail, color = pal.t2, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+    if (t.detail.isNotEmpty()) {
+      // The feels-like written there in the colour of its temperature, as the card writes it (`tempSpan`).
+      val detail = t.detailTempC?.let { coloured(t.detail, "${HomeBoard.fmt(it)}°", pal.temperature(it)) } ?: AnnotatedString(t.detail)
+      Text(detail, color = pal.t2, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+    }
   }
 }
 
