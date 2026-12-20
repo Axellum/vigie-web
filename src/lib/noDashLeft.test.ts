@@ -241,6 +241,11 @@ describe('the dashes the site writes', () => {
 		).toBeNull();
 	});
 
+	it('are in none of the texts of the site, as a missing figure (« prob. – », « Raf. – »)', () => {
+		for (const file of ['src/lib/i18n/fr.js', 'src/lib/i18n/en.js'])
+			expect(readFileSync(file, 'utf8').match(/[–—]\s*['"`],?\s*$/gm), file).toBeNull();
+	});
+
 	it('elsewhere, are only those listed', () => {
 		const found: Record<string, number> = {};
 		for (const file of walk('src')) {

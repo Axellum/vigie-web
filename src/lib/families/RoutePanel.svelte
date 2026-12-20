@@ -897,6 +897,7 @@
 			<ol class="stop-list">
 				{#each route.displayedSamples as ws (ws.index)}
 					{@const sample = route.plan.samples[ws.index]}
+					{@const ele = sample?.eleM ?? null}
 					<li
 						class="stop-item"
 						class:selected={route.selectedSampleIndex === ws.index}
@@ -927,30 +928,31 @@
 										>{after}
 									</span>
 								{/if}
-								<span>
-									{ws.precipProbPct !== null
-										? tr('route.stopProb', { pct: Math.round(ws.precipProbPct) })
-										: tr('route.stopProbMissing')}
-								</span>
-								<span>
-									{ws.gustKmh !== null
-										? tr('route.stopGusts', { v: Math.round(ws.gustKmh) })
-										: tr('route.stopGustsMissing')}
-								</span>
+								<!-- An unknown probability is left out with its word: never « 0 % », never a dash. -->
+								{#if ws.precipProbPct !== null}
+									<span>{tr('route.stopProb', { pct: Math.round(ws.precipProbPct) })}</span>
+								{/if}
+								{#if ws.gustKmh !== null}
+									<span>{tr('route.stopGusts', { v: Math.round(ws.gustKmh) })}</span>
+								{/if}
 								{#if ws.hailKgM2 !== null && ws.hailKgM2 > 0}
 									<span>{tr('route.stopHail', { v: number(lang, ws.hailKgM2, 1) })}</span>
 								{/if}
 							</div>
-							<div class="stop-ele small muted">
-								{#if sample?.eleM !== null && sample?.eleM !== undefined}
-									<span>{tr('route.stopElevation', { m: Math.round(sample.eleM) })}</span>
-								{:else}
-									<span>{tr('route.stopElevationMissing')}</span>
-								{/if}
-								{#if ws.elevationCorrectedM !== null}
-									<span>· {tr('route.stopElevationCorrected', { m: ws.elevationCorrectedM })}</span>
-								{/if}
-							</div>
+							{#if ele !== null || ws.elevationCorrectedM !== null}
+								<div class="stop-ele small muted">
+									{#if ele !== null}
+										<span>{tr('route.stopElevation', { m: Math.round(ele) })}</span>
+									{/if}
+									{#if ws.elevationCorrectedM !== null}
+										<span
+											>{ele !== null ? '· ' : ''}{tr('route.stopElevationCorrected', {
+												m: ws.elevationCorrectedM
+											})}</span
+										>
+									{/if}
+								</div>
+							{/if}
 						</button>
 						<div class="stop-actions">
 							{#if inRulerRange(ws.t)}
