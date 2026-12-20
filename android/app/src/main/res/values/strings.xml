@@ -329,6 +329,7 @@
     <string name="map_credits_meteo_france">%1$s : Météo-France · Licence Ouverte</string>
     <string name="map_credits_piaf">Prévision de pluie PIAF : Météo-France</string>
     <string name="map_credits_towns">Météo des villes : Météo-France et Open-Meteo</string>
+    <string name="map_credits_town_places">Plages et domaines skiables : © contributeurs OpenStreetMap (ODbL) et IGN (BD TOPO)</string>
     <string name="map_flow">Vent prévu</string>
     <string name="map_flow_detail">Traits qui filent avec le vent (Météo-France).</string>
     <string name="map_flow_legend">Prévision de Météo-France pour %1$s : le vent à 10 m d\'AROME sur la France, d\'ARPEGE ailleurs. Les traits filent avec le vent, plus vite et plus nets quand il souffle fort.</string>
@@ -348,6 +349,10 @@
     <string name="map_towns_failed">La météo des villes ne répond pas pour l\'instant.</string>
     <string name="map_towns_moment">Échéance de la météo des villes</string>
     <string name="map_towns_moment_badge">Villes · %1$s</string>
+    <string name="map_kind_beach">Plage</string>
+    <string name="map_kind_ski">Domaine skiable</string>
+    <string name="map_go_beach">Plage</string>
+    <string name="map_go_mountain">Montagne</string>
     <string name="map_menu">Menu de la carte</string>
     <string name="map_menu_back">Retour au menu</string>
     <string name="map_activity">Activité</string>

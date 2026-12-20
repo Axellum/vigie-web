@@ -5,6 +5,8 @@ import fr.auxfilsdesidees.vigie.data.Moment
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.Town
 import fr.auxfilsdesidees.vigie.data.TownCell
+import fr.auxfilsdesidees.vigie.data.TownKind
+import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.TownReading
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import kotlinx.coroutines.CancellationException
@@ -15,8 +17,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A town of the base map in view, the most important first. [id] is its name and place, the same from one move to the next. */
-data class TownInView(val id: String, val name: String, val lat: Double, val lon: Double, val order: Double) {
+/** A town, beach or ski area in view, the most important first. [id] is its stable identifier across map moves. */
+data class TownInView(
+  val id: String,
+  val name: String,
+  val lat: Double,
+  val lon: Double,
+  val order: Double,
+  val kind: TownKind = TownKind.Town,
+  val placeId: String? = null,
+) {
   val cell: TownCell get() = TownWeather.cellOf(lat, lon)
 }
 
@@ -73,6 +83,12 @@ class TownWeatherModel(
   private val _state = MutableStateFlow(State(on = kept?.read(KEY) != OFF, nowS = clock() / 1000))
   val state: StateFlow<State> = _state.asStateFlow()
 
+  private val _extraPlaces = MutableStateFlow<List<TownPlace>>(emptyList())
+  /** Beaches and ski areas (ADR 0095 of the API), each read once from the site's short list ([SeaMapReader.townPlaces]). */
+  val extraPlaces: StateFlow<List<TownPlace>> = _extraPlaces.asStateFlow()
+  private val extraRead = HashSet<TownKind>()
+  private var extraReading = false
+
   private val loading = HashSet<TownCell>()
 
   init {
@@ -88,6 +104,28 @@ class TownWeatherModel(
       if (kept.isEmpty()) return@launch
       _state.update { s -> s.copy(cells = kept + s.cells) }
       sync()
+    }
+  }
+
+  /**
+   * Reads the ski areas and the beaches, each once; the towns alone meanwhile. A list that could not be read is asked
+   * again the next time the map is shown, the other stays.
+   */
+  fun loadExtraPlaces() {
+    if (extraReading) return
+    val missing = EXTRA_KINDS.filter { it !in extraRead }
+    if (missing.isEmpty()) return
+    extraReading = true
+    scope.launch {
+      try {
+        for (kind in missing) {
+          val list = reader.townPlaces(kind) ?: continue
+          extraRead += kind
+          if (list.isNotEmpty()) _extraPlaces.update { it + list }
+        }
+      } finally {
+        extraReading = false
+      }
     }
   }
 
@@ -159,6 +197,8 @@ class TownWeatherModel(
 
   companion object {
     const val KEY = "map_towns"
+    /** The kinds of places drawn among the towns, the shorter list first (the ski areas show from a farther zoom). */
+    private val EXTRA_KINDS = listOf(TownKind.SkiArea, TownKind.Beach)
     /** The towns' weather kept on the phone is shown when younger than this: each pill reads its own hour in it. */
     const val KEPT_MS = 12 * 3_600_000L
     private const val ON = "on"

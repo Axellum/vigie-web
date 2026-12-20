@@ -43,6 +43,38 @@ data class TownHour(
   val isDay: Boolean?,
 )
 
+/** Kind of row in `/v1/towns/weather` (vigie-api ADR 0095). */
+enum class TownKind(val wire: String) {
+  Town("town"),
+  Beach("beach"),
+  SkiArea("ski_area");
+
+  companion object {
+    fun of(wire: String?): TownKind =
+      when (wire) {
+        "beach" -> Beach
+        "ski_area" -> SkiArea
+        else -> Town
+      }
+  }
+}
+
+/**
+ * A beach or a ski area of France of the site's short lists (`/data/town-places.json`, from the API's list of the towns, its
+ * ADR 0095), or a town. [id] tells its pill apart. [placeId] is a ski area's id in the API's catalogue (its Mountain page); a
+ * beach has none. [lifts] and [dropM] are a ski area's size, null when the catalogue does not know it.
+ */
+data class TownPlace(
+  val id: String,
+  val name: String,
+  val lat: Double,
+  val lon: Double,
+  val kind: TownKind = TownKind.Town,
+  val placeId: String? = null,
+  val lifts: Int? = null,
+  val dropM: Double? = null,
+)
+
 /** What a town's pill reads of a day: its date at the town, its sky, its lowest and highest, its rain and its strongest wind. */
 data class TownDay(val date: String, val code: Int?, val tminC: Double?, val tmaxC: Double?, val rainMm: Double?, val windMaxKmh: Double?)
 
@@ -239,13 +271,51 @@ object TownWeather {
     )
   }
 
+  /**
+   * The beaches or the ski areas of the site's short list (`/data/town-places.json?kind=<kind>`), each row read by the names
+   * of `fields`: a ski area has its id in the API's catalogue and its size (its lifts, its drop), a beach has neither and is
+   * told apart by where it is. Null when the site says the list is not usable, when it is of another kind than [kind], or
+   * when it gives no name or no position.
+   */
+  fun places(text: String, kind: TownKind): List<TownPlace>? {
+    val root = Json.parseToJsonElement(text) as? JsonObject ?: return null
+    if (root["usable"].bool() != true || root["kind"].str() != kind.wire) return null
+    val fields = root["fields"].arr().map { it.str() }
+    val idxId = fields.indexOf("id")
+    val idxName = fields.indexOf("name")
+    val idxLat = fields.indexOf("lat")
+    val idxLon = fields.indexOf("lon")
+    val idxLifts = fields.indexOf("lifts")
+    val idxDrop = fields.indexOf("drop_m")
+    if (idxName < 0 || idxLat < 0 || idxLon < 0) return null
+    return root["places"].arr().mapNotNull { raw ->
+      val row = raw as? JsonArray ?: return@mapNotNull null
+      val name = row.getOrNull(idxName).str() ?: return@mapNotNull null
+      val lat = row.getOrNull(idxLat).num() ?: return@mapNotNull null
+      val lon = row.getOrNull(idxLon).num() ?: return@mapNotNull null
+      val id = row.getOrNull(idxId).str()
+      TownPlace(
+        id = id ?: String.format(java.util.Locale.ROOT, "%s@%.4f,%.4f", kind.wire, lat, lon),
+        name = name,
+        lat = lat,
+        lon = lon,
+        kind = kind,
+        placeId = id,
+        lifts = row.getOrNull(idxLifts).num()?.toInt(),
+        dropM = row.getOrNull(idxDrop).num(),
+      )
+    }
+  }
+
   /** Whether a pill shows its drop. */
   fun rainShown(r: TownReading): Boolean = r.rainMm >= RAIN_SHOWN_MM
 
-  /** The picture of a pill: the same for the same reading and name, drawn once. */
-  fun pillKey(r: TownReading, name: String): String =
-    "vigie-town:${r.kind}:${HomeBoard.fmt(r.temp)}:${r.tempMin?.let { HomeBoard.fmt(it) } ?: "-"}:" +
+  /** The picture of a pill: the same for the same reading, name and kind, drawn once. */
+  fun pillKey(r: TownReading, name: String, kind: TownKind = TownKind.Town): String {
+    val prefix = if (kind == TownKind.Town) "vigie-town:" else "vigie-town:${kind.wire}:"
+    return "$prefix${r.kind}:${HomeBoard.fmt(r.temp)}:${r.tempMin?.let { HomeBoard.fmt(it) } ?: "-"}:" +
       "${if (rainShown(r)) rainFigure(r.rainMm) else "-"}:${r.wind?.let { HomeBoard.fmt(it) } ?: "-"}:${r.windDeg?.let { windStep(it) } ?: "-"}:$name"
+  }
 
   /** The millimetres a pill writes: one decimal under 10. */
   fun rainFigure(mm: Double): String = HomeBoard.fmt(mm, if (mm < 10) 1 else 0)

@@ -1,0 +1,1 @@
+- Android map: show French beaches and ski areas as town pills (read from the site's short lists, `/data/town-places.json`) with wave and mountain icons, kind labels, and Beach/Mountain buttons opening the existing Sea and Slopes sheets.

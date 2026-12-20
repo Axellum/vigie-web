@@ -124,6 +124,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.BundledMap
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.Choices
@@ -134,15 +135,23 @@ import fr.auxfilsdesidees.vigie.data.GeoBox
 import fr.auxfilsdesidees.vigie.data.MapActivity
 import fr.auxfilsdesidees.vigie.data.MapBackground
 import fr.auxfilsdesidees.vigie.data.MapWeather
+import fr.auxfilsdesidees.vigie.data.NearbyParser
+import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.PlaceAsks
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.PlaceIcon
+import fr.auxfilsdesidees.vigie.data.PlaceParser
+import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.Radar
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Starred
+import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownWeather
+import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.WindField
 import fr.auxfilsdesidees.vigie.data.WindUnit
 import fr.auxfilsdesidees.vigie.ui.ActivityGlyph
@@ -154,11 +163,13 @@ import fr.auxfilsdesidees.vigie.ui.NamingForm
 import fr.auxfilsdesidees.vigie.ui.coordsText
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
 import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.of
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoardView
+import fr.auxfilsdesidees.vigie.ui.board.SkiBoardView
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.Locale
 import java.util.TimeZone
@@ -217,10 +228,13 @@ fun SeaMapScreen(
   val resources = LocalResources.current
   val density = LocalDensity.current
   val scope = rememberCoroutineScope()
+  val extraPlaces by viewModel.townWeather.extraPlaces.collectAsStateWithLifecycle()
+  val extraPlacesNow by rememberUpdatedState(extraPlaces)
   val configuration = LocalConfiguration.current
   LaunchedEffect(viewModel, configuration) {
     Lang.sync(context)
     viewModel.load()
+    viewModel.townWeather.loadExtraPlaces()
   }
 
   // Where the map looks, kept when the screen turns: the place shown at first.
@@ -295,8 +309,10 @@ fun SeaMapScreen(
           reveal(m, at, it.place.lat, it.place.lon)
         }
       is MapLayers.Pick.Town -> {
-        val place = townAt(choices, pick)
-        viewModel.open(SeaMapViewModel.Sheet.Town(place))
+        val place =
+          if (pick.kind == TownKind.Town) townAt(choices, pick)
+          else Place(pick.name, round4(pick.lat), round4(pick.lon))
+        viewModel.open(viewModel.townSheet(place, pick.kind, pick.placeId))
         reveal(m, at, place.lat, place.lon)
       }
       // A badge of the wind: what it measured, in a note (the site's bubble).
@@ -341,11 +357,13 @@ fun SeaMapScreen(
     mapView.addOnDidBecomeIdleListener {
       val s = styleNow ?: return@addOnDidBecomeIdleListener
       val c = m.cameraPosition
-      val seen = Triple(s, c.target, c.zoom)
+      val extra = extraPlacesNow
+      val seen = listOf(s, c.target, c.zoom, extra.size)
       if (seen == townsSeen[0]) return@addOnDidBecomeIdleListener
       townsSeen[0] = seen
       viewModel.townWeather.towns(
-        if (c.zoom < TownWeather.MIN_ZOOM) emptyList() else TownPicker.inView(m, s, mapView.width, mapView.height, density.density, covers.values.toList())
+        if (c.zoom < TownWeather.MIN_ZOOM) emptyList()
+        else TownPicker.inView(m, s, mapView.width, mapView.height, density.density, covers.values.toList(), extra)
       )
     }
     m.uiSettings.apply {
@@ -459,6 +477,21 @@ fun SeaMapScreen(
   // The towns' pills at the moment chosen; none while the layer is off.
   val pills = remember(towns) { towns.pills }
   LaunchedEffect(style, pills) { style?.let { MapLayers.showTowns(it, pills, context) } }
+  // Beaches and ski areas that arrive (the site's short lists) are chosen at once, even if the map did not move. The view
+  // is not marked as seen: the towns of the base map may not be read yet (its tiles on their way), and the map's next
+  // rest chooses again, with them. By the lists alone: a style just set has no tile, and would draw the places without
+  // the towns, until the map is moved.
+  LaunchedEffect(extraPlaces) {
+    val m = map ?: return@LaunchedEffect
+    val s = style ?: return@LaunchedEffect
+    if (extraPlaces.isEmpty()) return@LaunchedEffect
+    val c = m.cameraPosition
+    if (c.zoom < TownWeather.MIN_ZOOM) return@LaunchedEffect
+    townsSeen[0] = null
+    viewModel.townWeather.towns(
+      TownPicker.inView(m, s, mapView.width, mapView.height, density.density, covers.values.toList(), extraPlaces)
+    )
+  }
   // While the map is shown: the radar, the wind and the towns asked again when old (every minute at most); the animation stops in the background.
   val owner = LocalLifecycleOwner.current
   LaunchedEffect(owner) {
@@ -749,6 +782,8 @@ fun SeaMapScreen(
       val rainShown = weather.rain && weather.area != null
       val meteo = WeatherWords.meteoFranceLayers(rain = rainShown, wind = weather.wind, flow = flowGrids != null)
       val townsShown = towns.on && towns.near
+      // Beaches and ski areas among the towns' pills are OpenStreetMap's and the IGN's: credited whatever the base map.
+      val placesShown = townsShown && extraPlaces.isNotEmpty()
       val piaf = rainShown && weather.radar?.hasNowcast == true
       // Every credit, each with its licence, on the menu's page « Légende et sources ».
       val (baseCredits, baseLicence) =
@@ -763,6 +798,7 @@ fun SeaMapScreen(
           stringResource(baseCredits) to baseLicence,
           if (ui.activity == MapActivity.Ski) stringResource(R.string.map_credits_ski) to OSM_COPYRIGHT else null,
           if (townsShown) stringResource(R.string.map_credits_towns) to LICENCE_OUVERTE else null,
+          if (placesShown) stringResource(R.string.map_credits_town_places) to OSM_COPYRIGHT else null,
           meteo?.let { stringResource(R.string.map_credits_meteo_france, it) to LICENCE_OUVERTE },
           // The forecast's own credit, without a licence: the one of PIAF is not checked yet (the API's `SOURCES.md`).
           if (piaf) stringResource(R.string.map_credits_piaf) to null else null,
@@ -773,7 +809,8 @@ fun SeaMapScreen(
           stringResource(
             when (ui.background) {
               MapBackground.Dark -> R.string.map_credits_short
-              MapBackground.PlanIgn -> R.string.map_credits_short_plan_ign
+              // The IGN's plan alone does not name OpenStreetMap, whose beaches and ski areas are among the pills.
+              MapBackground.PlanIgn -> if (placesShown) R.string.map_credits_short_photo_ign else R.string.map_credits_short_plan_ign
               MapBackground.PhotoIgn -> R.string.map_credits_short_photo_ign
             }
           ),
@@ -857,6 +894,7 @@ fun SeaMapScreen(
         SheetView(
           shown,
           viewModel,
+          nearby = nearby,
           followed = followed,
           starring = starring,
           tall = tall,
@@ -943,6 +981,7 @@ private fun NoteBar(note: Note, onDone: () -> Unit) {
 private fun SheetView(
   sheet: SeaMapViewModel.Sheet,
   viewModel: SeaMapViewModel,
+  nearby: NearbyViewModel? = null,
   followed: Boolean,
   starring: Boolean,
   tall: Boolean,
@@ -960,7 +999,15 @@ private fun SheetView(
         val meta = listOfNotNull(stringResource(R.string.ski_area_kind), lifts, Words.skiRange(a.footM, a.topM)).joinToString(" · ")
         a.name to meta
       }
-      is SeaMapViewModel.Sheet.Town -> sheet.place.name to Words.where(sheet.place.region)
+      is SeaMapViewModel.Sheet.Town -> {
+        val kindLabel =
+          when (sheet.kind) {
+            TownKind.Beach -> stringResource(R.string.map_kind_beach)
+            TownKind.SkiArea -> stringResource(R.string.map_kind_ski)
+            TownKind.Town -> null
+          }
+        sheet.place.name to listOfNotNull(kindLabel, Words.where(sheet.place.region)).joinToString(" · ").ifEmpty { null }
+      }
       is SeaMapViewModel.Sheet.Point ->
         stringResource(R.string.map_point) to
           listOfNotNull(point?.near?.let { stringResource(R.string.map_point_near, it) }, coordsText(sheet.place.lat, sheet.place.lon)).joinToString(" · ")
@@ -1019,13 +1066,61 @@ private fun SheetView(
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       when (sheet) {
         is SeaMapViewModel.Sheet.Spot -> SpotBody(sheet.spot, viewModel)
-        is SeaMapViewModel.Sheet.Ski -> TownBody(sheet.place, viewModel)
-        is SeaMapViewModel.Sheet.Town -> TownBody(sheet.place, viewModel)
+        is SeaMapViewModel.Sheet.Ski ->
+          if (nearby != null) SkiSheetBody(sheet.area, nearby, followed, onStar) else TownBody(sheet.place, viewModel)
+        is SeaMapViewModel.Sheet.Town -> {
+          val beachSpot = sheet.beachSpotId?.let(viewModel::spot)
+          val skiId = sheet.skiAreaId.takeIf { sheet.kind == TownKind.SkiArea }
+          if (beachSpot != null) {
+            SheetButton(R.drawable.ic_waves, stringResource(R.string.map_go_beach), filled = false, Modifier.fillMaxWidth()) {
+              viewModel.open(SeaMapViewModel.Sheet.Spot(beachSpot))
+            }
+          } else if (skiId != null) {
+            SheetButton(R.drawable.ic_mountain, stringResource(R.string.map_go_mountain), filled = false, Modifier.fillMaxWidth()) {
+              viewModel.openSkiArea(skiId, sheet.place)
+            }
+          }
+          TownBody(sheet.place, viewModel)
+        }
         is SeaMapViewModel.Sheet.Point -> if (point != null) PointBody(sheet, point, viewModel) else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.RouteStop -> RouteStopBody(sheet.index, viewModel)
       }
     }
   }
+}
+
+/**
+ * A ski area sheet backed by the existing Slopes view (`SkiBoardView`). The view draws a star of its own: it is the
+ * sheet's ([followed], [onStar]), so that the two stars of the sheet say and do the same thing.
+ */
+@Composable
+private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boolean, onStar: () -> Unit) {
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val context = LocalContext.current
+  val base = nearby.baseUrl
+  val topAsk = NearbyReader.height(base, area, area.topM)
+  val footAsk = area.footM?.takeIf { area.topM != null && it < area.topM }?.let { NearbyReader.height(base, area, it) }
+  val avAsk = NearbyReader.avalanches(base, area)
+  val snowAsk = area.footM?.let { f -> area.topM?.takeIf { f in 0 until it }?.let { t -> PlaceAsks.snow(base, area, f, t) } }
+  LaunchedEffect(area.id) {
+    nearby.ask(topAsk, 15 * 60L, VigieParser::point)
+    footAsk?.let { nearby.ask(it, 15 * 60L, VigieParser::point) }
+    nearby.ask(avAsk, 30 * 60L, NearbyParser::bulletin)
+    snowAsk?.let { nearby.ask(it, 60 * 60L, PlaceParser::snow) }
+  }
+  val status = if (reads[topAsk.first]?.failed == true) stringResource(R.string.sea_unread) else stringResource(R.string.sea_loading)
+  SkiBoardView(
+    area = area,
+    kept = followed,
+    onStar = onStar,
+    top = reads[topAsk.first].of<PointNow>(),
+    foot = footAsk?.let { reads[it.first].of<PointNow>() },
+    status = status,
+    bulletin = reads[avAsk.first].of<AvalancheBulletin>(),
+    onBulletin = { url -> openExternalUri(context, url) },
+    now = System.currentTimeMillis() / 1000,
+    snow = snowAsk?.let { reads[it.first].of<SnowDepth>() },
+  )
 }
 
 /** A beach, as the Mer tab draws it: read when the sheet opens, again after ten minutes; at the phone's hour. */

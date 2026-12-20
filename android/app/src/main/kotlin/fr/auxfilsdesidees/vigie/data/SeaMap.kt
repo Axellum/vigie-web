@@ -322,6 +322,14 @@ object SeaMap {
   private val TOWN_WORDS = setOf("city", "town", "village", "hamlet", "suburb")
   private const val IGN_TOWNS = "toponyme_localite_ponc"
 
+  /** Closest surf spot within [maxKm] of ([lat], [lon]); null when no spot is near enough (hides the Beach button). */
+  fun nearestSpotId(spots: List<CatalogueSpot>, lat: Double, lon: Double, maxKm: Double = 5.0): String? =
+    spots
+      .map { it.id to Geo.km(lat, lon, it.lat, it.lon) }
+      .filter { it.second <= maxKm }
+      .minByOrNull { it.second }
+      ?.first
+
   /** The names a town's label is read from: French first in French (OpenMapTiles), English first in English, the IGN's `texte`, then the others. */
   val TOWN_NAMES: List<String>
     get() = if (Lang.en) listOf("name_en", "name", "texte", "name:fr") else listOf("name:fr", "texte", "name", "name_en")
@@ -568,6 +576,22 @@ class SeaMapReader(
     if (!answer.paused) copies?.let { c -> onDisk { c.addTowns(text, clock()) } }
     return answer
   }
+
+  /**
+   * The beaches and the ski areas of France drawn among the towns (vigie-api ADR 0095): the site's short lists
+   * (`/data/town-places.json?kind=<kind>`: position and name, a ski area's id and size; the phone keeps them a day), not
+   * the API's list of every town with its weather (1.3 MB, new every few minutes). Null when the list of this [kind] could
+   * not be read.
+   */
+  suspend fun townPlaces(kind: TownKind): List<TownPlace>? =
+    try {
+      val raw = fetch("$siteUrl/data/town-places.json?kind=${kind.wire}")
+      onDisk { TownWeather.places(raw, kind) }
+    } catch (err: kotlinx.coroutines.CancellationException) {
+      throw err
+    } catch (err: Exception) {
+      null
+    }
 
   /** The figures of the hour are a bonus: without them the pins keep their verdict. */
   suspend fun surf(): String? =
