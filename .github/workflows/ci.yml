@@ -16,9 +16,11 @@ concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The required check "Types, format, unit and end-to-end tests" is the job `test` at the end: it waits for the job
+# `unit` and for the four parts of the end-to-end tests, which run side by side, and fails if one of them did not pass.
 jobs:
-  test:
-    name: Types, format, unit and end-to-end tests
+  unit:
+    name: Types, format, unit tests and build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -59,21 +61,69 @@ jobs:
       - run: npm run check
       - run: npm run format:check
       - run: npm test
+      # Here too, so that the build is checked when the end-to-end tests are not needed.
       - run: npm run build
 
+  # The end-to-end tests took most of a run (28 of 31 minutes in one job): Playwright deals them into four parts
+  # (--shard), each run on a machine of its own. A pull request that changes only the Android app or documentation
+  # does not need them (scripts/ci-scope.mjs says which paths, and why): each part then skips its steps and passes.
+  # Any other pull request, and every commit of main, runs all four parts.
+  e2e:
+    name: End-to-end tests, part ${{ matrix.part }} of 4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Whether the changes need the end-to-end tests
+        id: scope
+        run: node scripts/ci-scope.mjs
+
+      - run: npm ci --no-audit --no-fund
+        if: steps.scope.outputs.end_to_end == 'true'
+      - run: npm run build
+        if: steps.scope.outputs.end_to_end == 'true'
+
       - name: Install Chromium for Playwright
+        if: steps.scope.outputs.end_to_end == 'true'
         run: npx playwright install --with-deps chromium
 
-      - name: End-to-end tests (recorded API answers, no network)
-        run: npm run test:e2e
+      - name: End-to-end tests (recorded API answers, no network), part ${{ matrix.part }} of 4
+        if: steps.scope.outputs.end_to_end == 'true'
+        run: npm run test:e2e -- --shard=${{ matrix.part }}/4
 
       - name: Keep the Playwright report when a test fails
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: playwright-report/
           retention-days: 7
+
+  test:
+    name: Types, format, unit and end-to-end tests
+    needs: [unit, e2e]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: The unit job and the four parts of the end-to-end tests passed
+        env:
+          UNIT: ${{ needs.unit.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "Types, format, unit tests and build: $UNIT. End-to-end tests, four parts: $E2E."
+          test "$UNIT" = success && test "$E2E" = success
 
   image:
     name: Container image builds and serves
