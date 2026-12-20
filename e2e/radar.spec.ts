@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { LOAD_GUARD_MS } from '../src/lib/radarLayer.svelte';
 import { closeSources, expandTimeline, jumpView, openSources } from './layers';
 
 // The rain radar of Météo-France on the map (`GET /v1/radar/france` of the API, e2e/fixtures/radar-france.json, recorded on
@@ -159,7 +160,9 @@ test('Play goes through the images, and a whole animation asks for a few hundred
 	const slider = card(page).getByRole('slider');
 	await expect.poll(() => asked.length).toBeGreaterThan(0);
 
-	// From the newest observed image, Play starts from the oldest and advances through observed and PIAF frames.
+	// From the newest observed image, Play starts from the oldest and advances through observed and PIAF frames. Each image waits for
+	// its tiles, LOAD_GUARD_MS at most: the whole animation takes 12 s at least (STEP_MS and LAST_STEP_MS), and up to that guard
+	// for each of its images on a machine that draws them slowly. The slowest machines of the CI took 25 s and more for it.
 	await card(page).getByRole('button', { name: 'Lecture' }).click();
 	await expect(card(page).getByRole('button', { name: 'Pause' })).toBeVisible();
 	const seen = new Set<string>();
@@ -169,7 +172,7 @@ test('Play goes through the images, and a whole animation asks for a few hundred
 				seen.add(await slider.inputValue());
 				return seen.size;
 			},
-			{ timeout: 25_000, intervals: [100] }
+			{ timeout: totalTimeline * LOAD_GUARD_MS + 2_000, intervals: [100] }
 		)
 		.toBe(totalTimeline);
 	await card(page).getByRole('button', { name: 'Pause' }).click();
