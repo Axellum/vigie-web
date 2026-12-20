@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './test';
 import { readFileSync } from 'node:fs';
 import { expandTimeline } from './layers';
-import { tempTone } from '../src/lib/widget/stripTones';
+import { LOUPE_NIGHT, tempTone } from '../src/lib/widget/stripTones';
 
 // The temperatures in the one table of the card, the frost apart (the owner, 2026-12-20, « Gel B »): from « 0° » down a violet of
 // its own, deeper as it gets colder; « 1° » and up, the ramp. The home page of Chamonix, answered by the point recorded there on
@@ -83,6 +83,11 @@ for (const scheme of ['dark', 'light'] as const)
 		}
 		const strip = loupe.getByRole('img', { name: /^Les prévisions du lieu, plus fines près de maintenant/ });
 		await expect(strip).toBeVisible({ timeout: 15_000 });
+		// The night bands, drawn from `LOUPE_NIGHT`, the grounds the figures are made readable on: their ink and their share.
+		const night = LOUPE_NIGHT[scheme];
+		const bands = loupe.locator(`svg rect[fill="${night.ink}"]`);
+		expect(await bands.count()).toBeGreaterThan(0);
+		for (const b of await bands.all()) await expect(b).toHaveAttribute('fill-opacity', String(night.share));
 		// The line of 0 °C, dashed, in the colour of « 0° », with its figure: readable on the night bands too (`loupe`).
 		const tone = (d: number) => tempTone(scheme, d, 'loupe')!;
 		const zero = loupe.locator('svg path[data-freeze="0"]');
