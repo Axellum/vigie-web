@@ -4,6 +4,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.toArgb
 import fr.auxfilsdesidees.vigie.data.HomeLook
+import fr.auxfilsdesidees.vigie.data.RainHourly
 import fr.auxfilsdesidees.vigie.data.RainNowcast
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
@@ -258,6 +259,46 @@ class StripCellsTest {
         }
       }
     }
+  }
+
+  /**
+   * The hours of « Nuages » (the card's of vigie-api #404): a gust written from 5 km/h above its wind, whatever its strength, in
+   * the grey of the text under the first step; the line of the amounts under the veil only where an hour writes one (its rain from
+   * 0.05 mm, else its chance from 10 %), else 1 px; the strip its header and its body. The days: their body 20 px higher than when
+   * the name of the day stood in it, right under their header. Made-up values, dry hours.
+   */
+  @Test
+  fun `the strips of Nuages write a gust from 5 km h above its wind and keep the room of the amounts for them`() {
+    val strip = hours()
+    val dry = p.copy(rainSoon = null, shortTerm = null, rainHourly = RainHourly(now - Math.floorMod(now, 3600L), 60, List(72) { 0.0 }))
+    fun plan(chance: Double?) =
+      AiryHourPlan(dry, now, strip.copy(slots = strip.slots.mapIndexed { i, x ->
+        when (i) {
+          0 -> x.copy(wind = 40.0, gust = 50.0, chance = chance)
+          1 -> x.copy(wind = 5.0, gust = 15.0, chance = 5.0)
+          2 -> x.copy(wind = 20.0, gust = 24.0, chance = null)
+          else -> x.copy(chance = null)
+        }
+      }), w / strip.shown)
+    val calm = plan(null)
+    assertTrue(calm.slices.none { it.r > 0 })
+    val c = calm.cells(dark)
+    assertEquals("${HomeBoard.gustsAbbr()}\u00A050", c[0].gust!!.text)
+    assertEquals(dark.stripTone(Step.Gust, 50.0), c[0].gust!!.colour)
+    assertNull(dark.stripTone(Step.Gust, 15.0))
+    assertEquals(dark.t3, c[1].gust!!.colour)
+    assertNull(c[2].gust)
+    // No amount and no chance from 10 %: the line is 1 px.
+    assertFalse(calm.hasA)
+    assertEquals(calm.yA + 1f, calm.yWind)
+    assertEquals(HOUR_HEAD + calm.body, calm.height)
+    val likely = plan(20.0)
+    assertTrue(likely.hasA)
+    assertEquals(likely.yA + 16f, likely.yWind)
+    assertEquals(calm.body + 15f, likely.body)
+    val h = AiryDayPlan(p, now, days(), 90f)
+    assertEquals(241f - 20 + h.sh + h.am + (if (h.hasG) 16f else 0f) + h.d, h.body)
+    assertEquals(DAY_HEAD + h.body, h.height)
   }
 
   /**

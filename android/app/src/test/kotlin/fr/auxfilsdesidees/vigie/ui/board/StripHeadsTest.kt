@@ -4,6 +4,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
@@ -210,5 +211,63 @@ class StripHeadsTest {
     assertEquals(days[0].nameShort, heads[0].text)
     assertEquals(days[1].name, heads[1].text)
     assertEquals(days.map { stripHead(TempScale.Theme.Dark, it.share) }, heads.map { it.tint })
+  }
+
+  /**
+   * Each header takes its own tint and ink (the card's `hourHeads` and `dayHeads`): an hour the sun given for it, a day its hours of
+   * sunshine over its daylight (`share`, not the sun of its hours); the accent of the first in the light themes only in the first;
+   * the short name of a day where its column is tight. Made-up suns, so that each way tells from another.
+   */
+  @Test
+  fun `each header takes its own tint and ink`() {
+    val slots = HomeBoard.homeHours(p, now, 360f)!!.slots
+    val suns = slots.indices.map { listOf(0.0, 1.0, 0.4, null)[it % 4] }
+    val days = HomeBoard.days(p, now, 14).mapIndexed { i, d -> d.copy(sun = 0.1, share = listOf(0.9, 0.0, 0.5)[i % 3]) }
+    for (pal in listOf(BoardPalette.Dark, BoardPalette.Light)) {
+      val hours = hourHeads(pal, slots, now, p.utcOffsetS, suns)
+      hours.forEachIndexed { i, h ->
+        assertEquals("hour $i", stripHead(pal.theme, suns[i]), h.tint)
+        assertEquals("hour $i", stripHeadInk(pal, i == 0, h.tint), h.ink)
+      }
+      for (tight in listOf(false, true)) {
+        val heads = dayHeads(pal, days, tight, emptyList())
+        heads.forEachIndexed { i, h ->
+          assertEquals("day $i", stripHead(pal.theme, days[i].share), h.tint)
+          assertEquals("day $i", stripHeadInk(pal, i == 0, h.tint), h.ink)
+          assertEquals("day $i", if (i == 0 || tight) days[i].nameShort else days[i].name, h.text)
+        }
+      }
+    }
+    // The cases tell one way from another.
+    assertTrue(stripHead(TempScale.Theme.Dark, 1.0) != stripHead(TempScale.Theme.Dark, null))
+    assertTrue(stripHead(TempScale.Theme.Dark, 0.9) != stripHead(TempScale.Theme.Dark, 0.1))
+    val light = hourHeads(BoardPalette.Light, slots, now, p.utcOffsetS, suns)
+    assertTrue(stripHeadInk(BoardPalette.Light, true, light[1].tint) != light[1].ink)
+    assertTrue(days.any { it.name != it.nameShort })
+  }
+
+  /**
+   * The sun of each hour for the tint of its header ([hourSuns]): the drawn sky's on its model where there is one, not the share
+   * of sun of the slot; without a model, that share by day and none by night.
+   */
+  @Test
+  fun `the headers of the hours take the sun of the drawn sky, none by night without it`() {
+    val slots = HomeBoard.homeHours(p, now, 360f)!!.slots
+    val sky = HomeBoard.skyHours(p, now)
+    val m = SkyModel.of(p, sky, slots[0].ts, slots.last().ts + 3600)!!
+    val suns = hourSuns(p, sky, slots)
+    assertEquals(slots.map { hourSun(m, it.ts) }, suns)
+    assertTrue(suns != slots.map { if (it.day) it.sun else 0.0 })
+    val made = slots.mapIndexed { i, x -> x.copy(day = i % 2 == 0, sun = 0.7) }
+    assertEquals(made.map { if (it.day) 0.7 else 0.0 }, hourSuns(p.copy(lat = null), sky, made))
+  }
+
+  /** The drawn sky writes its headers in white, the time of now first and in white too (the card's since vigie-api #404). */
+  @Test
+  fun `the drawn sky writes its headers in white, the time of now too`() {
+    val sky = SkyHoursPlan.of(p, now, 360f, HomeLook.DEFAULT)!!
+    assertEquals(sky.list.size, sky.headLabels.size)
+    assertEquals(HomeBoard.hm(maxOf(now, sky.h0), p.utcOffsetS), sky.headLabels[0].first)
+    assertTrue(sky.headLabels.all { it.second == SkyColours.text })
   }
 }

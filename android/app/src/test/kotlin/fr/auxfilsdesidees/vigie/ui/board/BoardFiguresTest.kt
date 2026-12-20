@@ -5,6 +5,8 @@ import androidx.compose.ui.text.AnnotatedString
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.VigieParser
+import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -158,6 +160,32 @@ class BoardFiguresTest {
     }
     // The plan writes them in the ink of the days, on their columns.
     assertEquals(dayFigures(pal, plan.days, plan.cw, plan.wa, plan::yOf, plan.frame, 16f, 14f, 27f, true, daysInk(pal, days, plan.cw, plan.body, plan.paints(pal)), width).figures.map { it.ink }, plan.figures(pal, width).figures.map { it.ink })
+  }
+
+  /**
+   * The plan writes the figures of the days on its tiles as it paints them, not on the bare glow of their sun: in « Ciel Vigie »,
+   * a sunny day without a line of sunshine keeps its gold under what white reads on from the top of its tile ([dayTile]), and the
+   * figures there take their colour on that (the review of 2026-12-20).
+   */
+  @Test
+  fun `the figures of the days take their colour on the tiles as the plan paints them`() {
+    VigieColors.palette = AppPalette.Sky
+    try {
+      val pal = BoardPalette.current
+      val p = paris(-9.0)
+      val now = p.serverUtc
+      val days = HomeBoard.days(p, now, 14).map { it.copy(sun = 1.0, share = 1.0, sunshineH = null) }
+      val plan = AiryDayPlan(p, now, days, w / minOf(days.size, HomeBoard.dayCols(w)))
+      assertEquals(0f, plan.sh)
+      val width: (String, Boolean) -> Float = { t, peak -> figureWidth(t, if (peak) 16f else 14f) }
+      fun inks(ink: (Double, Float, Float, List<List<Pair<Color, Float>>>) -> Color) =
+        dayFigures(pal, plan.days, plan.cw, plan.wa, plan::yOf, plan.frame, 16f, 14f, 27f, true, ink, width).figures.map { it.ink }
+      val tiles = inks(daysInk(pal, days, plan.cw, plan.body, plan.paints(pal)))
+      assertEquals(tiles, plan.figures(pal, width).figures.map { it.ink })
+      assertTrue("the case tells the tiles from the bare glow", tiles != inks(daysInk(pal, days, plan.cw, plan.body)))
+    } finally {
+      VigieColors.palette = AppPalette.Sky
+    }
   }
 
   @Test

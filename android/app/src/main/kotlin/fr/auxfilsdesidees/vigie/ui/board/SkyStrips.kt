@@ -192,6 +192,19 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
   val heads: List<Color> = list.map { headGlass(hourSun(m, it.ts)) }
   val newDay: List<Boolean> = list.mapIndexed { i, x -> i > 0 && HomeBoard.localDay(x.ts, p.utcOffsetS) != HomeBoard.localDay(list[i - 1].ts, p.utcOffsetS) }
 
+  /**
+   * The headers of the hours and their colour: the time of now, the name of a new day, else the hour, all in white (the card's
+   * since vigie-api #404): the accent of the time of now did not read on the gold of a sunny header.
+   */
+  val headLabels: List<Pair<String, Color>> =
+    list.mapIndexed { i, x ->
+      when {
+        i == 0 -> HomeBoard.hm(max(now, h0), p.utcOffsetS)
+        newDay[i] -> HomeBoard.dayName(HomeBoard.localDay(x.ts, p.utcOffsetS))
+        else -> HomeBoard.hourOnly(x.ts, p.utcOffsetS)
+      } to SkyColours.text
+    }
+
   /** The temperatures over their curve: now's to a tenth in the first case. */
   val temps: List<Double> = list.mapIndexed { i, x -> if (i == 0) p.tempC ?: x.temp else x.temp }
   val points: List<Offset> =
@@ -330,17 +343,7 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
       drawRoundRect(c, Offset(q.a + 0.5f, h.base + 1), Size(q.b - q.a - 1, 3f), CornerRadius(1f))
     }
   }
-  // The time of now and a new day's name in white as the other hours (the card's since vigie-api #404): the accent did not read on
-  // the gold of a sunny header.
-  h.list.forEachIndexed { i, x ->
-    val text =
-      when {
-        i == 0 -> HomeBoard.hm(max(h.now, h.h0), h.p.utcOffsetS)
-        h.newDay[i] -> HomeBoard.dayName(HomeBoard.localDay(x.ts, h.p.utcOffsetS))
-        else -> HomeBoard.hourOnly(x.ts, h.p.utcOffsetS)
-      }
-    skyLabel(tm, text, h.mid(i), 2f, 13f, SkyColours.text, lineHeight = 1.17f)
-  }
+  h.headLabels.forEachIndexed { i, (text, colour) -> skyLabel(tm, text, h.mid(i), 2f, 13f, colour, lineHeight = 1.17f) }
   drawSkyWind(tm, pal, h.look.skyWind, h.wind, h::left, h::width, h.yWind)
 }
 
