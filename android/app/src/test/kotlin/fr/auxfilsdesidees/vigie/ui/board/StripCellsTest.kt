@@ -322,12 +322,22 @@ class StripCellsTest {
         assertEquals(line, h.sh > 0)
         val paint = h.paints(pal)[0]
         val raw = pal.glowPaint(share, true)
-        val card = if (line) dayTilePaint(raw, DAY_HEAD, h.body, h.sunMid - 9, h.sunMid + 9) else raw
+        val card = if (line) dayTilePaint(raw, DAY_HEAD, h.body, h.sunTop, h.sunFoot) else raw
         val what = "$t ${pal.theme} sun $share, line $line"
         val cap = pal.whiteCap(raw.colour)
         assertEquals(what, pal.theme == TempScale.Theme.Dark, cap != null)
         if (line) {
-          assertEquals(what, paint.at(h.sunMid - 8.5f, h.body), paint.at(h.sunMid + 8.5f, h.body))
+          // The window sunInk reads the line on, from the plan: the tile flat over all of it, under its cap in a dark theme.
+          assertEquals(what, h.sunMid - 9, h.sunTop)
+          assertEquals(what, h.sunMid + 9, h.sunFoot)
+          var y = h.sunTop
+          while (y <= h.sunFoot) {
+            assertEquals("$what, $y px", card.at(h.sunTop, h.body), card.at(y, h.body))
+            assertEquals("$what, $y px", paint.at(h.sunTop, h.body), paint.at(y, h.body))
+            if (cap != null) assertTrue("$what, $y px", paint.at(y, h.body) <= Math.round(cap * 255) / 255f)
+            y += 0.25f
+          }
+          assertEquals(what, paint.at(h.sunTop, h.body), paint.at(h.sunFoot, h.body))
           assertEquals(what, card.stops[0], paint.stops[0])
         }
         if (cap == null || (line && t == themes.size)) {
@@ -335,7 +345,7 @@ class StripCellsTest {
           continue
         }
         if (paint.stops != card.stops) capped++
-        var y = if (line) h.sunMid - 9 else 0f
+        var y = if (line) h.sunTop else 0f
         while (y <= h.body) {
           for (g in pal.grounds) {
             val c = TempScale.contrast(androidx.compose.ui.graphics.Color.White, TempScale.mix(g, paint.colour, paint.at(y, h.body).toDouble()))
@@ -346,6 +356,16 @@ class StripCellsTest {
       }
     }
     assertTrue("the gold of sunny tiles kept under the cap", capped > 0)
+    // Whatever the height of the tile (the lines of the amounts, of the gusts and of the chance): flat over the plan's window.
+    val h = AiryDayPlan(p, now, base.map { it.copy(sun = 1.0, share = 1.0, sunshineH = 6.0) }, 90f)
+    for (pal in boards) for (body in 180..340) {
+      val paint = dayTilePaint(pal.glowPaint(1.0, true), DAY_HEAD, body.toFloat(), h.sunTop, h.sunFoot)
+      var y = h.sunTop
+      while (y <= h.sunFoot) {
+        assertEquals("${pal.theme}, $body px, $y px", paint.at(h.sunTop, body.toFloat()), paint.at(y, body.toFloat()))
+        y += 0.25f
+      }
+    }
   }
 
   /**

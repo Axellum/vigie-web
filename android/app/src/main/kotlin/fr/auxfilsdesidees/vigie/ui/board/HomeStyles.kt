@@ -369,6 +369,14 @@ internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayC
   /** The middle of the line of sunshine, under the icon (34 px), 1 px apart (the card's `.dh`, `.ds`). */
   val sunMid = 3 + 34 + 1 + 7f
 
+  /**
+   * The window the line of sunshine is read on, 2 px above and under its 14 px: its ink is made to read there ([sunInk]), and
+   * the tile of its day is flat and under the cap of its gold there ([dayTile]). The app reads the line where it writes it (36 to
+   * 54 px); the card reads 4 px above where it writes it (the review of 2026-12-20).
+   */
+  val sunTop = sunMid - 9
+  val sunFoot = sunMid + 9
+
   /** The headers: « Auj. », else the day and its date, the bolt of its storm after it ([dayHeads]). */
   fun heads(pal: BoardPalette): List<StripHead> = headsBy(pal)
 
@@ -377,7 +385,7 @@ internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayC
   /** The paint of each day's tile ([dayTile]), the line of sunshine read 2 px above and under its 14 px. */
   fun paints(pal: BoardPalette): List<BoardPalette.GlowPaint> = paintsBy(pal)
 
-  private val paintsBy = ByPalette { pal -> days.map { d -> dayTile(pal, d.sun, body, if (sh > 0) sunMid - 9 else null, sunMid + 9) } }
+  private val paintsBy = ByPalette { pal -> days.map { d -> dayTile(pal, d.sun, body, if (sh > 0) sunTop else null, sunFoot) } }
 
   /**
    * The colour of the line of sunshine of day [i]: the colour of its step (the text's under the first, the faintest for none),
@@ -387,7 +395,7 @@ internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayC
   fun sunInk(pal: BoardPalette, i: Int, paints: List<BoardPalette.GlowPaint> = paints(pal)): Color {
     val s = days[i].sunshineH
     val tone = if (s != null && s >= 0.05) pal.stripTone(Step.Sun, s) ?: pal.t3 else pal.t4
-    return pal.inkOnGlow(tone, listOf(paints[i]), sunMid - 9, sunMid + 9, body)
+    return pal.inkOnGlow(tone, listOf(paints[i]), sunTop, sunFoot, body)
   }
 
   /**

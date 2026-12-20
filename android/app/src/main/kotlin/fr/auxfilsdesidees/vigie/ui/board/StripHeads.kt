@@ -125,13 +125,14 @@ internal fun uvInk(pal: BoardPalette, uv: Double): Color {
  * starts [head] px lower than before the headers, [tile] px tall. With a line of sunshine from [lineTop] to [lineFoot] px down the
  * tile: at its top the gold the column had there before, down to the line, and behind the line the paint of its foot; under the
  * line the tile is drawn as before. On the top of the tile, the line of a sunny day read at 4.3:1 at most in the dark theme, even
- * white (the card's measure, 2026-12-20).
+ * white (the card's measure, 2026-12-20). The card rounds its stops to 0.1 % of the tile, for its CSS; where that rounding falls
+ * inside the line, the app keeps the exact end, so that the paint is flat over all of the window its ink is read on.
  */
 internal fun dayTilePaint(paint: BoardPalette.GlowPaint, head: Float, tile: Float, lineTop: Float, lineFoot: Float): BoardPalette.GlowPaint {
   val (_, a0) = paint.stops[0]
   val (o1, a1) = paint.stops[1]
-  val top = r1(lineTop / tile * 100) / 100
-  val foot = r1(lineFoot / tile * 100) / 100
+  val top = minOf(r1(lineTop / tile * 100) / 100, lineTop / tile)
+  val foot = maxOf(r1(lineFoot / tile * 100) / 100, lineFoot / tile)
   if (foot >= o1) return paint
   fun at(f: Float) = a0 + (a1 - a0) * f / o1
   return BoardPalette.GlowPaint(paint.colour, listOf(0f to at(head / (head + tile)), top to at(foot), foot to at(foot)) + paint.stops.drop(1))
