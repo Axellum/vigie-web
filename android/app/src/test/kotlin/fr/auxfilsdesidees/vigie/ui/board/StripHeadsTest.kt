@@ -139,6 +139,10 @@ class StripHeadsTest {
     assertFalse(chance.bold)
     assertEquals(pal.t3, hourSaid(pal, emptyList(), t, t + 3600, 20.0)!!.colour)
     assertNull(hourSaid(pal, drizzle, t, t + 3600, 9.0))
+    // From 0.05 mm the amount (« 0,1 »): a minute at 4.2 mm/h, 0.07 mm.
+    val light = hourSaid(pal, listOf(RainSpan(t, t + 60, 4.2)), t, t + 3600, 80.0)!!
+    assertEquals(HomeBoard.mmText(0.07), light.text)
+    assertTrue(light.bold)
     assertNull(hourSaid(pal, emptyList(), t, t + 3600, null))
     // A slice across the edge of the hour counts for its part in it only.
     assertEquals(1.0, hourMm(listOf(RainSpan(t - 1800, t + 1800, 2.0)), t, t + 3600), 1e-9)
@@ -174,6 +178,17 @@ class StripHeadsTest {
     assertFalse(gusty(30.0, 34.9))
     assertFalse(gusty(null, 80.0))
     assertFalse(gusty(30.0, null))
+    // The classic hours make room for the gusts only where one is worth its line.
+    val base = HomeBoard.homeHours(p, now, 360f)!!
+    val calm = base.copy(slots = base.slots.map { it.copy(wind = 50.0, gust = 52.0) })
+    val plan = ClassicHourPlan(p, now, calm, 360f / calm.shown)
+    assertFalse(plan.hasG)
+    assertEquals(142f, plan.height)
+    assertTrue(plan.cells(BoardPalette.Dark).all { it.gust == null })
+    val one = calm.copy(slots = calm.slots.mapIndexed { i, x -> if (i == 2) x.copy(gust = 55.0) else x })
+    val windy = ClassicHourPlan(p, now, one, 360f / one.shown)
+    assertTrue(windy.hasG)
+    assertEquals(156f, windy.height)
   }
 
   @Test
