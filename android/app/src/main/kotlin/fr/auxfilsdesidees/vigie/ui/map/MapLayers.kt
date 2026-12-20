@@ -422,8 +422,13 @@ internal object MapLayers {
   /** The pictures of the wind drawn on each style, to let go of those no longer shown when they pile up. */
   private val windImages = WeakHashMap<Style, MutableSet<String>>()
 
-  /** The wind's badges kept on screen ([MapWeather.declutter]), [radius] dp, in the [unit] chosen; each picture is drawn once. */
+  /**
+   * The wind's badges kept on screen ([MapWeather.declutter]), [radius] dp, in the [unit] chosen; each picture is drawn once.
+   * Nothing on a style that is not loaded: their layout is computed away from the main thread, and another background may be
+   * chosen meanwhile; MapLibre throws when the style it replaced is read. The new style gets its badges when it is there.
+   */
   fun showWind(style: Style, points: List<WindPoint>, radius: Int, unit: WindUnit, context: Context) {
+    if (!style.isFullyLoaded) return
     val metrics = context.resources.displayMetrics
     val drawn = windImages.getOrPut(style) { HashSet() }
     val used = HashSet<String>()
