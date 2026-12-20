@@ -83,11 +83,15 @@ for (const scheme of ['dark', 'light'] as const)
 		}
 		const strip = loupe.getByRole('img', { name: /^Les prévisions du lieu, plus fines près de maintenant/ });
 		await expect(strip).toBeVisible({ timeout: 15_000 });
-		// The night bands, drawn from `LOUPE_NIGHT`, the grounds the figures are made readable on: their ink and their share.
+		// The night bands, drawn from `LOUPE_NIGHT`, the grounds the figures are made readable on: their ink and their share. Found
+		// by their mark: in the light theme their ink is also the text's, which the veil of the stretches is drawn in.
 		const night = LOUPE_NIGHT[scheme];
-		const bands = loupe.locator(`svg rect[fill="${night.ink}"]`);
+		const bands = loupe.locator('svg rect[data-night]');
 		expect(await bands.count()).toBeGreaterThan(0);
-		for (const b of await bands.all()) await expect(b).toHaveAttribute('fill-opacity', String(night.share));
+		for (const b of await bands.all()) {
+			await expect(b).toHaveAttribute('fill', night.ink);
+			await expect(b).toHaveAttribute('fill-opacity', String(night.share));
+		}
 		// The line of 0 °C, dashed, in the colour of « 0° », with its figure: readable on the night bands too (`loupe`).
 		const tone = (d: number) => tempTone(scheme, d, 'loupe')!;
 		const zero = loupe.locator('svg path[data-freeze="0"]');

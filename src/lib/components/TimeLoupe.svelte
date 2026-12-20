@@ -303,7 +303,7 @@
 				for (let i = 0; i < curve.days; i++) {
 					if (!onCurve(i)) continue;
 					for (const [a, b] of nightsOf(w.lat, w.lon, days[i].t, days[i].t + 86_400))
-						s += `<rect x="${r1(x(a))}" y="${Y.temp - 14}" width="${r1(x(b) - x(a))}" height="${Y.tempH + 30}" fill="${night.ink}" fill-opacity="${night.share}"/>`;
+						s += `<rect x="${r1(x(a))}" y="${Y.temp - 14}" width="${r1(x(b) - x(a))}" height="${Y.tempH + 30}" fill="${night.ink}" fill-opacity="${night.share}" data-night=""/>`;
 				}
 			// Each degree in the colour of the one table of the card (`tempColour`, frost apart): the figures, readable on the night
 			// bands as on the page (`loupe`), and the curves in a gradient through the colours of their points; the freezing point
