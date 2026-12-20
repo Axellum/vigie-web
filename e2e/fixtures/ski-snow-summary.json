@@ -97,7 +97,7 @@
       "top_m": 2420,
       "lifts": 15,
       "lift_kinds": { "drag": 5, "chair": 7, "gondola": 3, "other": 0 },
-      "massif_code": 65,
+      "massif_code": 66,
       "massif_name": "Haute-Bigorre",
       "snow_model_status": "available",
       "foot_depth_cm": 0,
