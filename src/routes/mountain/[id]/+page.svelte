@@ -33,7 +33,7 @@
 		rainHeadOf
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainTone, stripTone } from '#lib/widget/stripTones.js';
+	import { dayRainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 	import type { PointWeather } from '#lib/types.js';
 
 	let { data } = $props();
@@ -390,7 +390,10 @@
 										class="snowfall data"
 										style:color={stripTone(theme, 'snow', d.snowCm)}>❄ {f.unit(d.snowCm, 'cm', 1)}</span
 									>{/if}
-								<span class="data">{f.deg(d.tmin)}° / {f.deg(d.tmax)}°</span>
+								<span class="data"
+									><span style:color={tempTone(theme, d.tmin)}>{f.deg(d.tmin)}°</span> /
+									<span style:color={tempTone(theme, d.tmax)}>{f.deg(d.tmax)}°</span></span
+								>
 								<span class="muted small data"
 									>{#if d.mm != null}<span
 											style:color={d.mm >= 0.5 ? dayRainTone(theme, d.rainPeakMmH) : undefined}

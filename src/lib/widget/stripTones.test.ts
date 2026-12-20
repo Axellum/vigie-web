@@ -11,8 +11,10 @@ import {
 	readableOn,
 	scaleColour,
 	SCALES,
+	TEMP_SCALE,
 	TONE_GROUNDS,
 	stripTone,
+	tempTone,
 	toneTheme,
 	type ToneGround,
 	type ToneKind,
@@ -233,6 +235,44 @@ describe('the rain of an hour of the widget', () => {
 			const tone = stripTone(theme, 'rain', 2.6, 'column')!;
 			expect(svg).toContain(`fill="${tone}" text-anchor="middle">2,6</text>`);
 			expect(svg.match(/>2,6</g)).toHaveLength(1);
+		}
+	});
+});
+
+describe('the table of the temperature', () => {
+	it('has its frost from 0 °C down and the rest from 0 °C up, each from the coldest', () => {
+		for (const theme of ['dark', 'light'] as const) {
+			const { frost, above } = TEMP_SCALE[theme];
+			expect(frost.at(-1)![0]).toBe(0);
+			expect(above[0][0]).toBe(0);
+			for (const marks of [frost, above])
+				for (let i = 1; i < marks.length; i++) expect(marks[i][0]).toBeGreaterThan(marks[i - 1][0]);
+		}
+	});
+
+	it('writes every degree from -60 to 60 °C at 4.5:1 or more on every ground of its theme, page and column', () => {
+		for (const theme of ['dark', 'light'] as const)
+			for (const where of ['page', 'column'] as const)
+				for (let d = -60; d <= 60; d++) {
+					const ink = tempTone(theme, d, where)!;
+					for (const g of TONE_GROUNDS[where][theme])
+						expect(contrast(ink, g), `${theme} ${where} ${d} °C on ${g}`).toBeGreaterThanOrEqual(4.5);
+				}
+	});
+
+	it('breaks at the freezing point: « 0° » is frost, « 1° » is not', () => {
+		for (const theme of ['dark', 'light'] as const) {
+			expect(tempTone(theme, 0)!.toLowerCase()).toBe(
+				readableOn(TEMP_SCALE[theme].frost.at(-1)![1], TONE_GROUNDS.page[theme]).toLowerCase()
+			);
+			expect(tempTone(theme, 1)).not.toBe(tempTone(theme, 0));
+			expect(tempTone(theme, -0.4)).toBe(tempTone(theme, 0));
+			// 0.4 °C written whole is « 0° », frost; written « 0,4° », it takes the colour of 1 °C. 0.6 °C is written « 1° ».
+			expect(tempTone(theme, 0.4)).toBe(tempTone(theme, 0));
+			expect(tempTone(theme, 0.6)).toBe(tempTone(theme, 1));
+			expect(tempTone(theme, 0.4, 'page', 1)).toBe(tempTone(theme, 1));
+			expect(tempTone(theme, 0.04, 'page', 1)).toBe(tempTone(theme, 0));
+			expect(tempTone(theme, null)).toBeNull();
 		}
 	});
 });

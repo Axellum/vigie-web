@@ -113,6 +113,37 @@
 	) =>
 		`<text x="${r1(px)}" y="${r1(py)}" font-size="${size}" font-weight="${o.weight ?? 500}" fill="${fill}" text-anchor="${o.anchor ?? 'start'}">${esc(words)}</text>`;
 	const deg = (c: number) => `${Math.round(temperature(c, units.temperature)) || 0}°`;
+	// The gradient of the curves of temperatures, one per loupe.
+	const uid = $props.id();
+	const gradId = `loupe-temp-${uid}`;
+	type Box = { x: number; y: number; w: number; h: number };
+	/**
+	 * The freezing point across the temperatures, from `x0` to `x1` at `y`, where they go through 0 °C (one below and one above):
+	 * dashed, in the colour of 0 °C, its figure at its left end, giving way, 2 px each side, to the figures written across it
+	 * (`holes`); its figure is left out where one of them covers it (the card's `freezeLine`).
+	 */
+	const freezeLine = (vals: number[], y: number, x0: number, x1: number, holes: Box[]): string => {
+		if (!vals.some((v) => v < 0) || !vals.some((v) => v > 0)) return '';
+		const col = tempColour(P, 0),
+			words = deg(0),
+			label = { x: x0 + 3, y: y - 13, w: words.length * 6 + 2, h: 12 },
+			meets = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+		const gaps = holes
+			.filter((b) => b.y <= y + 1 && y - 1 <= b.y + b.h)
+			.map((b) => [b.x - 2, b.x + b.w + 2])
+			.sort((a, b) => a[0] - b[0]);
+		let at = x0,
+			d = '';
+		for (const [a, b] of gaps) {
+			if (a > at) d += `M${r1(at)} ${r1(y)}H${r1(a)}`;
+			at = Math.max(at, b);
+		}
+		if (at < x1) d += `M${r1(at)} ${r1(y)}H${r1(x1)}`;
+		return (
+			`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.3" stroke-dasharray="5 4" data-freeze="0"/>` +
+			(holes.some((b) => meets(b, label)) ? '' : txt(label.x, y - 3, 10, col, words, { weight: 700 }))
+		);
+	};
 	const gustFig = (kmh: number) => `${Math.round(speed(kmh, units.wind))}`;
 	const localHour = (t: number) => new Date((t + off) * 1000).getUTCHours();
 	const localDate = (t: number) => new Date((t + off) * 1000).toISOString().slice(0, 10);
@@ -264,16 +295,41 @@
 					for (const [a, b] of nightsOf(w.lat, w.lon, days[i].t, days[i].t + 86_400))
 						s += `<rect x="${r1(x(a))}" y="${Y.temp - 14}" width="${r1(x(b) - x(a))}" height="${Y.tempH + 30}" fill="${dark ? '#0A1120' : '#12171C'}" fill-opacity="${dark ? 0.3 : 0.07}"/>`;
 				}
+			// Each degree in the colour of the one table of the card (`tempColour`, frost apart): the figures, and the curves in a
+			// gradient through the colours of their points; the freezing point dashed across where they go through 0 °C (the card's
+			// `tempStops` and `freezeLine`, the owner's « Gel B » of 2026-12-20). The line goes under the curves, drawn last, once the
+			// boxes of the figures it must give way to are known.
+			const under = s.length,
+				stops: { x: number; v: number }[] = [],
+				figs: { x: number; y: number; w: number; h: number }[] = [];
+			const fig = (
+				px: number,
+				py: number,
+				size: number,
+				v: number,
+				o: { weight?: number; anchor?: string } = {}
+			) => {
+				const words = deg(v),
+					bw = words.length * size * 0.6 + 2;
+				figs.push({ x: o.anchor === 'middle' ? px - bw / 2 : px, y: py - size, w: bw, h: size + 2 });
+				return txt(px, py, size, tempColour(P, v), words, o);
+			};
 			let d = '';
 			const first = c?.tempC ?? at('tempC', now);
-			if (first != null) d = `M${r1(x(now))} ${r1(ty(first))}`;
+			if (first != null) {
+				d = `M${r1(x(now))} ${r1(ty(first))}`;
+				stops.push({ x: x(now), v: first });
+			}
 			for (let t = Math.ceil(now / 900) * 900; t <= hourEnd; t += t < now + 5 * 3600 ? 900 : 3600) {
 				const v = at('tempC', t);
-				if (v != null) d += `${d ? 'L' : 'M'}${r1(x(t))} ${r1(ty(v))}`;
+				if (v != null) {
+					d += `${d ? 'L' : 'M'}${r1(x(t))} ${r1(ty(v))}`;
+					stops.push({ x: x(t), v });
+				}
 			}
 			if (d)
-				s += `<path d="${d}" fill="none" stroke="${P.orange}" stroke-width="2.4" stroke-linejoin="round"/>`;
-			if (first != null) s += txt(x(now) + 4, ty(first) - 5, 11.5, P.orange, deg(first), { weight: 700 });
+				s += `<path d="${d}" fill="none" stroke="url(#${gradId})" stroke-width="2.4" stroke-linejoin="round" data-curve="hours"/>`;
+			if (first != null) s += fig(x(now) + 4, ty(first) - 5, 11.5, first, { weight: 700 });
 			let lastLabel = x(now) + 30;
 			for (const h of hs) {
 				const isMed = h.t > lastBaseT;
@@ -281,7 +337,7 @@
 				if (isMed ? Math.round(h.t / 3600) % 6 !== 0 : localHour(h.t) % 6 !== 0) continue;
 				const px = x(h.t);
 				if (px - lastLabel < 36) continue;
-				s += txt(px, ty(h.tempC) - 5, 10.5, P.orange, deg(h.tempC), { anchor: 'middle' });
+				s += fig(px, ty(h.tempC) - 5, 10.5, h.tempC, { anchor: 'middle' });
 				lastLabel = px;
 			}
 			if (curve) {
@@ -291,7 +347,8 @@
 					...(joint != null && curve.pts[0].t - hourEnd <= 4 * 3600 ? [{ t: hourEnd, v: joint }] : []),
 					...curve.pts
 				];
-				s += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${r1(x(p.t))} ${r1(ty(p.v))}`).join('')}" fill="none" stroke="${P.orange}" stroke-width="2.4" stroke-linejoin="round" data-curve="days"/>`;
+				for (const p of pts) stops.push({ x: x(p.t), v: p.v });
+				s += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${r1(x(p.t))} ${r1(ty(p.v))}`).join('')}" fill="none" stroke="url(#${gradId})" stroke-width="2.4" stroke-linejoin="round" data-curve="days"/>`;
 				// Its peaks above, its dips below, in the order of the hours, inside the strip; one over another is left out.
 				const laid: { x: number; y: number; w: number; h: number }[] = [];
 				for (const tp of turningPoints(pts.map((p) => p.v))) {
@@ -314,8 +371,8 @@
 					)
 						continue;
 					laid.push(box);
-					s += `<circle cx="${r1(px)}" cy="${r1(py)}" r="2.6" fill="${P.card}" stroke="${P.orange}" stroke-width="1.6"/>`;
-					s += txt(box.x + bw / 2, tp.top ? py - 6 : py + 13, size, tp.top ? P.orange : P.t3, words, {
+					s += `<circle cx="${r1(px)}" cy="${r1(py)}" r="2.6" fill="${P.card}" stroke="${tempColour(P, p.v)}" stroke-width="1.6"/>`;
+					s += fig(box.x + bw / 2, tp.top ? py - 6 : py + 13, size, p.v, {
 						anchor: 'middle',
 						weight: tp.top ? 700 : 500
 					});
@@ -325,9 +382,16 @@
 				if (onCurve(i) || e.d.tminC == null || e.d.tmaxC == null) return;
 				const cx = (e.x0 + e.x1) / 2;
 				s += `<line x1="${r1(cx)}" x2="${r1(cx)}" y1="${r1(ty(e.d.tmaxC))}" y2="${r1(ty(e.d.tminC))}" stroke="${tempColour(P, (e.d.tminC + e.d.tmaxC) / 2)}" stroke-width="6" stroke-linecap="round"/>`;
-				s += txt(cx, ty(e.d.tmaxC) - 6, 10, P.orange, deg(e.d.tmaxC), { anchor: 'middle', weight: 700 });
-				s += txt(cx, ty(e.d.tminC) + 13, 9.5, P.t3, deg(e.d.tminC), { anchor: 'middle' });
+				s += fig(cx, ty(e.d.tmaxC) - 6, 10, e.d.tmaxC, { anchor: 'middle', weight: 700 });
+				s += fig(cx, ty(e.d.tminC) + 13, 9.5, e.d.tminC, { anchor: 'middle' });
 			});
+			stops.sort((a, b) => a.x - b.x);
+			const grad = stops.length
+				? `<defs><linearGradient id="${gradId}" gradientUnits="userSpaceOnUse" x1="0" x2="${W}" y1="0" y2="0">${stops
+						.map((p) => `<stop offset="${r1((p.x / W) * 100)}%" stop-color="${tempColour(P, p.v)}"/>`)
+						.join('')}</linearGradient></defs>`
+				: '';
+			s = s.slice(0, under) + grad + freezeLine(temps, ty(0), x(now), W, figs) + s.slice(under);
 		}
 
 		// --- the rain: mm/h in bars, finer near now; mm a day at the end

@@ -43,7 +43,7 @@
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainTone, stripTone } from '#lib/widget/stripTones.js';
+	import { dayRainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -323,7 +323,9 @@
 				{#if c}
 					<div class="hero">
 						<span class="icon" aria-hidden="true">{@html iconSvg(P, kind, 64)}</span>
-						{#if c.tempC != null}<span class="t">{f.deg(c.tempC, 1)}°</span>{/if}
+						{#if c.tempC != null}<span class="t" style:color={tempTone(tone, c.tempC, 'page', 1)}
+								>{f.deg(c.tempC, 1)}°</span
+							>{/if}
 						<div class="d">
 							<b>{skyLabel(lang, c.code)}</b>
 							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC, 1) })}</span>{/if}
@@ -503,7 +505,8 @@
 								<span class="name">{d.name}</span>
 								<span class="icon" aria-hidden="true">{@html iconSvg(P, d.kind, 34)}</span>
 								<span class="temps data"
-									><b>{f.deg(d.tmax)}°</b> <span class="muted">{f.deg(d.tmin)}°</span></span
+									><b style:color={tempTone(tone, d.tmax)}>{f.deg(d.tmax)}°</b>
+									<span class="muted" style:color={tempTone(tone, d.tmin)}>{f.deg(d.tmin)}°</span></span
 								>
 								<span class="rainbar" aria-hidden="true"
 									><span style:width="{Math.round(rainShare(days, d.mm) * 100)}%"></span></span

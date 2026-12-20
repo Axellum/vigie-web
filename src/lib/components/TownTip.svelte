@@ -148,7 +148,7 @@
 				<div class="col" class:first={i === 0} style:background={css(glow(P, s.sun, s.day))}>
 					<small>{hourLabel(lang, s.ts, off)}</small>
 					{@html iconSvg(P, s.kind, 22)}
-					<b style:color={tempColour(P, s.temp)}>{fmt(lang, s.temp)}°</b>
+					<b style:color={tempColour(P, s.temp, 'column')}>{fmt(lang, s.temp)}°</b>
 					<i class="mm" style:color={stripTone(tone, 'rain', s.mm, 'column') ?? P.rain}
 						>{s.mm != null && s.mm >= 0.1 ? fmt(lang, s.mm, 1) : ''}</i
 					>

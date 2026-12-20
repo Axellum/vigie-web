@@ -111,7 +111,7 @@ export function friseSvg(
 		s += iconSvg(P, x.kind, ic, { x: cx, y: yIcon });
 		const high = `${fmt(lang, x.high)}°`;
 		if (x.low == null) {
-			s += text(cx, yTemp, ts, tempColour(P, x.high), high);
+			s += text(cx, yTemp, ts, tempColour(P, x.high, 'column'), high);
 			if (room && x.mm != null && x.mm >= 0.1)
 				s += text(
 					cx,
@@ -121,10 +121,10 @@ export function friseSvg(
 					fmt(lang, x.mm, x.mm < 10 ? 1 : 0)
 				);
 		} else if (room && cw < 46) {
-			s += text(cx, yTemp, ts, tempColour(P, x.high), high);
-			s += text(cx, yTemp + ts - 1, ts - 2.5, tempColour(P, x.low), `${fmt(lang, x.low)}°`, 500);
+			s += text(cx, yTemp, ts, tempColour(P, x.high, 'column'), high);
+			s += text(cx, yTemp + ts - 1, ts - 2.5, tempColour(P, x.low, 'column'), `${fmt(lang, x.low)}°`, 500);
 		} else
-			s += `<text x="${r1(cx)}" y="${r1(yTemp)}" text-anchor="middle" font-weight="700"><tspan font-size="${ts}" fill="${tempColour(P, x.high)}">${esc(high)}</tspan><tspan font-size="${ts - 2.5}" font-weight="500" fill="${tempColour(P, x.low)}" dx="2">${esc(`${fmt(lang, x.low)}°`)}</tspan></text>`;
+			s += `<text x="${r1(cx)}" y="${r1(yTemp)}" text-anchor="middle" font-weight="700"><tspan font-size="${ts}" fill="${tempColour(P, x.high, 'column')}">${esc(high)}</tspan><tspan font-size="${ts - 2.5}" font-weight="500" fill="${tempColour(P, x.low, 'column')}" dx="2">${esc(`${fmt(lang, x.low)}°`)}</tspan></text>`;
 	});
 	return `<svg width="${r1(w)}" height="${r1(h)}" viewBox="0 0 ${r1(w)} ${r1(h)}" aria-hidden="true"><defs>${defs}</defs>${s}</svg>`;
 }
