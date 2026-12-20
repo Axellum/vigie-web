@@ -265,31 +265,27 @@ object TownWeather {
     )
   }
 
-  /** Parses `/v1/towns/weather` rows dynamically by `fields` names (ADR 0095). */
-  fun summary(text: String): List<TownPlace> {
-    val root = Json.parseToJsonElement(text) as? JsonObject ?: return emptyList()
-    val fields = root["fields"].arr().mapNotNull { it.str() }
-    val rows = root["towns"].arr()
-    if (fields.isEmpty() || rows.isEmpty()) return emptyList()
+  /**
+   * The places of the site's `/data/town-places.json?kind=<kind>`, its rows read by the names of `fields`: the id is the
+   * place's in the API's catalogue (`place_id` of `/v1/towns/weather`). Null when the site says the list is not usable
+   * (it could not read the API), or when the answer is not the list of this [kind].
+   */
+  fun places(text: String, kind: TownKind): List<TownPlace>? {
+    val root = Json.parseToJsonElement(text) as? JsonObject ?: return null
+    if (root["usable"].bool() != true || root["kind"].str() != kind.wire) return null
+    val fields = root["fields"].arr().map { it.str() }
     val idxId = fields.indexOf("id")
     val idxName = fields.indexOf("name")
-    val idxNameFr = fields.indexOf("name_fr")
     val idxLat = fields.indexOf("lat")
     val idxLon = fields.indexOf("lon")
-    val idxKind = fields.indexOf("kind")
-    val idxPlaceId = fields.indexOf("place_id")
-    if (idxId < 0 || idxName < 0 || idxLat < 0 || idxLon < 0) return emptyList()
-    return rows.mapNotNull { raw ->
+    if (idxId < 0 || idxName < 0 || idxLat < 0 || idxLon < 0) return null
+    return root["places"].arr().mapNotNull { raw ->
       val row = raw as? JsonArray ?: return@mapNotNull null
       val id = row.getOrNull(idxId).str() ?: return@mapNotNull null
+      val name = row.getOrNull(idxName).str() ?: return@mapNotNull null
       val lat = row.getOrNull(idxLat).num() ?: return@mapNotNull null
       val lon = row.getOrNull(idxLon).num() ?: return@mapNotNull null
-      val name =
-        if (fr.auxfilsdesidees.vigie.Lang.en) row.getOrNull(idxName).str() ?: row.getOrNull(idxNameFr).str() ?: return@mapNotNull null
-        else row.getOrNull(idxNameFr).str() ?: row.getOrNull(idxName).str() ?: return@mapNotNull null
-      val kind = if (idxKind >= 0) TownKind.of(row.getOrNull(idxKind).str()) else TownKind.Town
-      val placeId = if (idxPlaceId >= 0) row.getOrNull(idxPlaceId).str() else null
-      TownPlace(id = id, name = name, lat = lat, lon = lon, kind = kind, placeId = placeId)
+      TownPlace(id = id, name = name, lat = lat, lon = lon, kind = kind, placeId = id)
     }
   }
 

@@ -474,7 +474,7 @@ fun SeaMapScreen(
   // The towns' pills at the moment chosen; none while the layer is off.
   val pills = remember(towns) { towns.pills }
   LaunchedEffect(style, pills) { style?.let { MapLayers.showTowns(it, pills, context) } }
-  // Re-run pill selection when beaches and ski areas arrive from `/v1/towns/weather` even if the map did not move.
+  // Re-run pill selection when beaches and ski areas arrive (the site's short lists) even if the map did not move.
   LaunchedEffect(map, style, extraPlaces) {
     val m = map ?: return@LaunchedEffect
     val s = style ?: return@LaunchedEffect

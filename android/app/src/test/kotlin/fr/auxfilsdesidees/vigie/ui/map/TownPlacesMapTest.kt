@@ -16,6 +16,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
@@ -25,33 +26,85 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Tests for PR C (beaches and ski areas as town pills from `/v1/towns/weather`, ADR 0095):
- * dynamic field-name parsing, zoom thresholds, sort order, icon width & pill keys, nearest surf spot lookup (5 km),
+ * Tests for PR C (beaches and ski areas as town pills, ADR 0095 of the API, read from the site's short lists):
+ * field-name parsing, the lists asked once, zoom thresholds, sort order, icon width & pill keys, nearest surf spot lookup (5 km),
  * and a 3-zoom benchmark across 7,707 rows.
  */
 class TownPlacesMapTest {
+  // The site's `/data/town-places.json?kind=<kind>` (vigie-web `src/lib/townPlaces.ts`), its fields in another order here.
+  private val skiList =
+    """{"usable":true,"kind":"ski_area","fields":["name","id","lon","lat"],"places":[["Abriès","ski-abries-ebfb",6.9511,44.8013]],"attribution":null}"""
+  private val beachList =
+    """{"usable":true,"kind":"beach","fields":["lat","lon","id","name"],"places":[[48.6835,-3.9247,"beach-aber-ar-biliou-73d0","Aber ar Biliou"],[43.457,-1.577,"",""],[43.5,"x","beach-bad","Bad"]],"attribution":"Towns: x"}"""
+
   @Test
-  fun `summary parses town, beach and ski_area rows dynamically by field names`() {
-    val json =
-      """
-      {
-        "fields": ["place_id", "kind", "lon", "lat", "name_fr", "name", "id"],
-        "towns": [
-          [null, "town", 2.352, 48.857, null, "Paris", "fr-75056"],
-          ["ski-abries-ebfb", "ski_area", 6.9511, 44.8013, null, "Abriès", "ski-abries-ebfb"],
-          ["beach-aber-ar-biliou-73d0", "beach", -3.9247, 48.6835, "Aber ar Biliou", "Aber ar Biliou", "beach-aber-ar-biliou-73d0"]
-        ]
+  fun `the site's short list is read by the names of its fields, a row it cannot place left out`() {
+    assertEquals(
+      listOf(TownPlace("ski-abries-ebfb", "Abriès", 44.8013, 6.9511, TownKind.SkiArea, "ski-abries-ebfb")),
+      TownWeather.places(skiList, TownKind.SkiArea),
+    )
+    assertEquals(
+      listOf(TownPlace("beach-aber-ar-biliou-73d0", "Aber ar Biliou", 48.6835, -3.9247, TownKind.Beach, "beach-aber-ar-biliou-73d0")),
+      TownWeather.places(beachList, TownKind.Beach),
+    )
+    // A list that holds no place is read, and empty.
+    assertEquals(emptyList<TownPlace>(), TownWeather.places("""{"usable":true,"kind":"beach","fields":["lat","lon","id","name"],"places":[]}""", TownKind.Beach))
+    // Not usable (the site could not read the API), another kind than the one asked, or not a list: not read.
+    assertNull(TownWeather.places("""{"usable":false,"kind":"beach"}""", TownKind.Beach))
+    assertNull(TownWeather.places(skiList, TownKind.Beach))
+    assertNull(TownWeather.places("""{"usable":true,"kind":"beach","fields":["lat","lon","name"],"places":[[1,2,"x"]]}""", TownKind.Beach))
+    assertNull(TownWeather.places("[]", TownKind.Beach))
+  }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  @Test
+  fun `the map asks the site's two short lists once, never the API's list of every town`() = runTest {
+    val asked = mutableListOf<String>()
+    var offline = true
+    var beachDown = false
+    val reader =
+      SeaMapReader("https://api.test", "https://site.test") { url ->
+        asked += url
+        if (offline) throw java.io.IOException("offline")
+        when {
+          url == "https://site.test/data/town-places.json?kind=ski_area" -> skiList
+          url == "https://site.test/data/town-places.json?kind=beach" -> if (beachDown) error("502") else beachList
+          else -> error("unexpected $url")
+        }
       }
-      """
-        .trimIndent()
-    val places = TownWeather.summary(json)
-    assertEquals(3, places.size)
-    assertEquals(TownKind.Town, places[0].kind)
-    assertNull(places[0].placeId)
-    assertEquals(TownKind.SkiArea, places[1].kind)
-    assertEquals("ski-abries-ebfb", places[1].placeId)
-    assertEquals(TownKind.Beach, places[2].kind)
-    assertEquals("beach-aber-ar-biliou-73d0", places[2].placeId)
+    val model = TownWeatherModel(backgroundScope, reader)
+
+    val ski = "https://site.test/data/town-places.json?kind=ski_area"
+    val beach = "https://site.test/data/town-places.json?kind=beach"
+
+    // Nothing read: the towns alone, and both lists are asked again the next time the map is shown.
+    model.loadExtraPlaces()
+    runCurrent()
+    assertTrue(model.extraPlaces.value.isEmpty())
+    assertEquals(listOf(ski, beach), asked)
+
+    // One list down leaves the other, and only the missing one is asked again.
+    offline = false
+    beachDown = true
+    model.loadExtraPlaces()
+    runCurrent()
+    assertEquals(listOf(TownKind.SkiArea), model.extraPlaces.value.map { it.kind })
+    assertEquals(listOf(ski, beach, ski, beach), asked)
+    model.loadExtraPlaces()
+    runCurrent()
+    assertEquals(listOf(ski, beach, ski, beach, beach), asked)
+
+    beachDown = false
+    model.loadExtraPlaces()
+    runCurrent()
+    assertEquals(listOf(TownKind.SkiArea, TownKind.Beach), model.extraPlaces.value.map { it.kind })
+    assertEquals(listOf("ski-abries-ebfb", "beach-aber-ar-biliou-73d0"), model.extraPlaces.value.map { it.placeId })
+
+    // Once read, never asked again; and the API's list of every town with its weather is never asked.
+    model.loadExtraPlaces()
+    runCurrent()
+    assertEquals(listOf(ski, beach, ski, beach, beach, beach), asked)
+    assertTrue(asked.none { "/v1/towns/weather" in it })
   }
 
   @Test

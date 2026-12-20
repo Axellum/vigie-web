@@ -577,11 +577,20 @@ class SeaMapReader(
     return answer
   }
 
-  /** Summary list of towns, French beaches and ski areas (`GET /v1/towns/weather`, ADR 0095). */
-  suspend fun townsSummary(): List<TownPlace> {
-    val raw = fetch("$baseUrl/v1/towns/weather")
-    return onDisk { TownWeather.summary(raw) }
-  }
+  /**
+   * The beaches and the ski areas of France drawn among the towns (vigie-api ADR 0095): the site's short lists
+   * (`/data/town-places.json?kind=<kind>`: position, id and name, which the phone keeps a day), not the API's list of
+   * every town with its weather (1.3 MB, new every few minutes). Null when the list of this [kind] could not be read.
+   */
+  suspend fun townPlaces(kind: TownKind): List<TownPlace>? =
+    try {
+      val raw = fetch("$siteUrl/data/town-places.json?kind=${kind.wire}")
+      onDisk { TownWeather.places(raw, kind) }
+    } catch (err: kotlinx.coroutines.CancellationException) {
+      throw err
+    } catch (err: Exception) {
+      null
+    }
 
   /** The figures of the hour are a bonus: without them the pins keep their verdict. */
   suspend fun surf(): String? =

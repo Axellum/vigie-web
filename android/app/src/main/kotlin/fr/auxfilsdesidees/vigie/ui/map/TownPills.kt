@@ -144,7 +144,7 @@ internal object TownPicker {
 
   /**
    * Merges [base] (tile town candidates with screen positions) with [extraPlaces] (beaches and ski areas from
-   * `/v1/towns/weather`) inside [box] at [zoom], honoring zoom thresholds, de-duplication by id, non-overlapping pill
+   * the site's short lists) inside [box] at [zoom], honoring zoom thresholds, de-duplication by id, non-overlapping pill
    * spacing, and the [TownWeather.PER_REQUEST] cap.
    */
   fun select(
@@ -184,7 +184,7 @@ internal object TownPicker {
   }
 
   /**
-   * Filters [places] (beaches and ski areas from `/v1/towns/weather`) to the visible [box] at [zoom], honoring zoom
+   * Filters [places] (beaches and ski areas from the site's short lists) to the visible [box] at [zoom], honoring zoom
    * thresholds and non-overlapping pill spacing, capped at [TownWeather.PER_REQUEST].
    */
   fun placesInView(
@@ -200,7 +200,7 @@ internal object TownPicker {
 
   /**
    * The towns in view the base map names at this zoom, optionally merged with [extraPlaces] (beaches and ski areas from
-   * `/v1/towns/weather`), the most important first; [width] × [height] the map, px.
+   * the site's short lists), the most important first; [width] × [height] the map, px.
    */
   fun inView(
     map: MapLibreMap,

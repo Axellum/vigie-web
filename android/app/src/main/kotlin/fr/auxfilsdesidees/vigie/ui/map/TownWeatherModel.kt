@@ -84,9 +84,10 @@ class TownWeatherModel(
   val state: StateFlow<State> = _state.asStateFlow()
 
   private val _extraPlaces = MutableStateFlow<List<TownPlace>>(emptyList())
-  /** Beaches and ski areas loaded once per visit from `/v1/towns/weather` (ADR 0095). */
+  /** Beaches and ski areas (ADR 0095 of the API), each read once from the site's short list ([SeaMapReader.townPlaces]). */
   val extraPlaces: StateFlow<List<TownPlace>> = _extraPlaces.asStateFlow()
-  private var extraPlacesRequested = false
+  private val extraRead = HashSet<TownKind>()
+  private var extraReading = false
 
   private val loading = HashSet<TownCell>()
 
@@ -106,13 +107,25 @@ class TownWeatherModel(
     }
   }
 
-  /** Loads the beaches and ski areas list once per visit (silent fallback to towns alone if unavailable). */
+  /**
+   * Reads the ski areas and the beaches, each once; the towns alone meanwhile. A list that could not be read is asked
+   * again the next time the map is shown, the other stays.
+   */
   fun loadExtraPlaces() {
-    if (extraPlacesRequested) return
-    extraPlacesRequested = true
+    if (extraReading) return
+    val missing = EXTRA_KINDS.filter { it !in extraRead }
+    if (missing.isEmpty()) return
+    extraReading = true
     scope.launch {
-      val list = runCatching { reader.townsSummary().filter { it.kind != TownKind.Town } }.getOrDefault(emptyList())
-      if (list.isNotEmpty()) _extraPlaces.value = list
+      try {
+        for (kind in missing) {
+          val list = reader.townPlaces(kind) ?: continue
+          extraRead += kind
+          if (list.isNotEmpty()) _extraPlaces.update { it + list }
+        }
+      } finally {
+        extraReading = false
+      }
     }
   }
 
@@ -184,6 +197,8 @@ class TownWeatherModel(
 
   companion object {
     const val KEY = "map_towns"
+    /** The kinds of places drawn among the towns, the shorter list first (the ski areas show from a farther zoom). */
+    private val EXTRA_KINDS = listOf(TownKind.SkiArea, TownKind.Beach)
     /** The towns' weather kept on the phone is shown when younger than this: each pill reads its own hour in it. */
     const val KEPT_MS = 12 * 3_600_000L
     private const val ON = "on"
