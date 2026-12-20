@@ -11,7 +11,8 @@ test.use({ serviceWorkers: 'block' });
 /**
  * The requests the page makes to the site's data for its place, as they leave the browser. Not those of the view of a map (the
  * radar's tiles, the towns of the view, in batches whose make-up follows the timing): they follow what the map shows, which the
- * reader moves, not the place.
+ * reader moves, not the place. And the outlines of the massifs, a chunk of the site's code the page loads near the mountains
+ * only: loaded for the place rather than its node, it would tell the site which side of the edge of their boxes the place is.
  */
 function dataRequests(page: Page): string[] {
 	const urls: string[] = [];
@@ -20,6 +21,12 @@ function dataRequests(page: Page): string[] {
 		if (!u.pathname.startsWith('/data/')) return;
 		if (u.pathname.startsWith('/data/radar/') || u.pathname === '/data/towns.json') return;
 		urls.push(u.pathname + u.search);
+	});
+	page.on('response', async (r) => {
+		const u = new URL(r.url());
+		if (!u.pathname.startsWith('/_app/immutable/') || !u.pathname.endsWith('.js')) return;
+		const body = await r.text().catch(() => '');
+		if (body.includes('FR-BRA-22')) urls.push('the outlines of the massifs');
 	});
 	return urls;
 }
@@ -68,8 +75,14 @@ const PAIRS = [
 	['Halluin and a place of its cell in Belgium', [50.783, 3.125], [50.82, 3.12]],
 	// An edge of two massifs near the node (44.0, 6.7), and a place of its cell more than 0.04° from any edge (FR-BRA-22).
 	['two places of a cell near the edge of two massifs', [44.0, 6.7], [44.024, 6.724]],
-	// The box of Martinique (14.35° south): the cell of 14.35, -61.0 holds places in it and out of it.
+	// The south edge of the box of Martinique (14.35°): the cell of 14.35, -61.0 holds places in it and out of it.
 	['two places of a cell across the edge of the box of Martinique', [14.36, -61.0], [14.34, -61.0]],
+	// At sea off Brittany: the node (48.0, -5.1) is near enough to France for the services of France; a place of its cell to
+	// the east would be too, one to the west would not, if the decision were taken on the place.
+	['two places of a cell at sea off Brittany', [48.0, -5.08], [48.0, -5.12]],
+	// The west edge of the boxes of the massifs of the Alps (5.19° east): the node (45.0, 5.2) is in them, a place of its cell at
+	// 5.18° is not; the outlines are loaded for the node, so for both.
+	['two places of a cell across the edge of the boxes of the massifs', [45.01, 5.21], [45.01, 5.18]],
 	// 48.99° north is 0.5° from the box of Belgium, the margin of the warnings of the countries around.
 	['two places of a cell across the margin of the box of Belgium', [49.012, 2.392], [48.985, 2.405]]
 ] as const;
