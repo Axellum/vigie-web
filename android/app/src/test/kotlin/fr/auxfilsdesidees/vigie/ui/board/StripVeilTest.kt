@@ -4,7 +4,10 @@ import fr.auxfilsdesidees.vigie.data.RainHourly
 import fr.auxfilsdesidees.vigie.data.ShortStep
 import fr.auxfilsdesidees.vigie.data.ShortTerm
 import fr.auxfilsdesidees.vigie.data.VigieParser
+import androidx.compose.ui.geometry.Offset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -69,5 +72,43 @@ class StripVeilTest {
     assertEquals(6 + (cw - 12) / 2, h.xDay(start0 + 12 * 3600), 1e-3f)
     assertEquals(cw + 6, h.xDay(start0 + 86_400), 1e-3f)
     assertEquals(cw * 2 + 6 + (cw - 12) * 18 / 24, h.xDay(start0 + 2 * 86_400 + 18 * 3600), 1e-3f)
+  }
+
+  /**
+   * A run of a veil is made once and drawn again as long as it stays the same (its paths and its shaders with it): another foot,
+   * another place or another rate makes another. Two runs here, a dry hour between them.
+   */
+  @Test
+  fun `a run of a veil is made once while it is drawn the same`() {
+    val list = listOf(RainSpan(0, 3600, 0.5), RainSpan(3600, 7200, 2.0), RainSpan(7200, 10_800, 0.0), RainSpan(10_800, 14_400, 9.0))
+    val xOf = { t: Long -> t / 100f }
+    val a = rainVeils(list, xOf, 60f, 30f)
+    assertEquals(2, a.size)
+    assertEquals(listOf(Offset(0f, 60f), Offset(18f, 60f - HomeBoard.rainHeight(0.5, 30f)), Offset(54f, 60f - HomeBoard.rainHeight(2.0, 30f)), Offset(72f, 60f)), a[0].line)
+    assertEquals(listOf(0f to skyRainColour(0.5), 0.25f to skyRainColour(0.5), 0.75f to skyRainColour(2.0), 1f to skyRainColour(2.0)), a[0].stops)
+    val b = rainVeils(list, xOf, 60f, 30f)
+    for (i in a.indices) assertSame(a[i], b[i])
+    assertNotSame(a[0], rainVeils(list, xOf, 61f, 30f)[0])
+    assertNotSame(a[1], rainVeils(list, { t: Long -> t / 50f }, 60f, 30f)[1])
+    val wetter = rainVeils(list.dropLast(1) + RainSpan(10_800, 14_400, 12.0), xOf, 60f, 30f)
+    assertSame(a[0], wetter[0])
+    assertNotSame(a[1], wetter[1])
+  }
+
+  /** The clip of the veils of a strip is made once for its columns, and the latest are kept, the oldest let go. */
+  @Test
+  fun `the clip of the veils and the latest of each are kept`() {
+    assertSame(veilClips(VeilClip(4, 90f, 6f, 200f, 24f)), veilClips(VeilClip(4, 90f, 6f, 200f, 24f)))
+    assertNotSame(veilClips(VeilClip(4, 90f, 6f, 200f, 24f)), veilClips(VeilClip(4, 90f, 6f, 201f, 24f)))
+    var made = 0
+    val kept = Recent<Int, Any>(2) { made++; Any() }
+    val one = kept(1)
+    val two = kept(2)
+    assertSame(one, kept(1))
+    kept(3)
+    assertEquals(3, made)
+    assertSame(one, kept(1))
+    assertNotSame(two, kept(2))
+    assertEquals(4, made)
   }
 }

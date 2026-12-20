@@ -157,9 +157,17 @@ private fun DrawScope.tileGlow(g: BoardPalette.GlowPaint, top: Float, height: Fl
  */
 private fun DrawScope.stripVeil(slices: List<RainSpan>, xOf: (Long) -> Float, n: Int, cw: Float, inset: Float, top: Float, zone: Float) {
   if (slices.none { it.r >= 0.1 }) return
-  val clip = Path().apply { for (i in 0 until n) addRect(Rect(cw * i + inset, top, cw * (i + 1) - inset, top + zone + 2)) }
+  val clip = veilClips(VeilClip(n, cw, inset, top, zone)).path
   scale(density, Offset.Zero) { clipPath(clip) { rainCurtain(slices, xOf, top + zone + 1, zone) } }
 }
+
+/** The clip of the veils of a strip ([stripVeil]): its [n] columns, [cw] wide, each [inset] px off its sides, [zone] px tall from [top]. */
+internal data class VeilClip(val n: Int, val cw: Float, val inset: Float, val top: Float, val zone: Float) {
+  val path: Path by lazy { Path().apply { for (i in 0 until n) addRect(Rect(cw * i + inset, top, cw * (i + 1) - inset, top + zone + 2)) } }
+}
+
+/** The clips drawn lately ([VeilClip]): before, each frame made its path again. */
+internal val veilClips = Recent<VeilClip, VeilClip>(16) { it }
 
 // ------------------------------------------------------------------------------------------------------ clouds, hours
 
@@ -182,6 +190,19 @@ internal class ByPalette<T>(private val make: (BoardPalette) -> T) {
     @Suppress("UNCHECKED_CAST")
     return value as T
   }
+}
+
+/**
+ * The latest [size] values [make] gave, by their key: those a frame draws again, as long as they stay the same (the veils of rain,
+ * [rainVeils]; the clip of the veils of a strip, [stripVeil]).
+ */
+internal class Recent<K, V>(private val size: Int, private val make: (K) -> V) {
+  private val kept =
+    object : LinkedHashMap<K, V>(size, 0.75f, true) {
+      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?) = this.size > this@Recent.size
+    }
+
+  @Synchronized operator fun invoke(k: K): V = kept.getOrPut(k) { make(k) }
 }
 
 /** What the hours in « Nuages » draw, worked out once: the slots, the sky, the light and its peaks, the rain, the heights. */
