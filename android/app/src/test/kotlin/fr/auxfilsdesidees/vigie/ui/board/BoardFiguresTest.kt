@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.VigieParser
@@ -251,5 +252,33 @@ class BoardFiguresTest {
     // The tile of the air carries its feels-like when no humidity is given.
     val air = NearbyBoard.beachTiles(brest.copy(tempC = 29.0, feelsLikeC = 31.0, humidityPct = null), brest.serverUtc, null, null).first { it.key == "Air" }
     assertEquals(31.0, air.detailTempC!!, 0.0)
+  }
+
+  /**
+   * The width of a figure is measured once for its measurer: the same text, size, weight and density again is not measured again;
+   * another of them, or another measurer (made again with the density or the fonts), is.
+   */
+  @Test
+  fun `a text is measured once for its measurer`() {
+    var measured = 0
+    val one = Any()
+    val other = Any()
+    fun width(m: Any, text: String, size: Float = 15f, weight: FontWeight = FontWeight.Bold, density: Float = 3f) =
+      TextWidths.of(m, AnnotatedString(text), size, weight, density) {
+        measured++
+        text.length * size / 2
+      }
+    assertEquals(22.5f, width(one, "12°"), 0f)
+    assertEquals(22.5f, width(one, "12°"), 0f)
+    assertEquals(1, measured)
+    width(one, "13°")
+    width(one, "12°", size = 13f)
+    width(one, "12°", weight = FontWeight.Medium)
+    width(one, "12°", density = 2.625f)
+    width(other, "12°")
+    assertEquals(6, measured)
+    width(one, "13°")
+    width(other, "12°")
+    assertEquals(6, measured)
   }
 }
