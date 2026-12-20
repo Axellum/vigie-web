@@ -454,7 +454,66 @@ function stormsFromApi(raw: unknown): PointWeather['storms'] {
 	};
 }
 
-/** The weather of `/v1/point`, without the nearby hazards (the page has them) and without the radar fields. */
+const STORM_RANK: Record<string, 1 | 2 | 3> = { possible: 1, likely: 2, strong: 3 };
+
+/**
+ * The stormy hours of the place, by the start of each hour: one rule for every strip of hours and days, the card's (`stormByHour`
+ * of vigie-card.js, the owner's « orage A » of 2026-12-20: « on one strip I see the storms, on the other I do not »). Over the hours
+ * AROME covers (`storms.hours`, France, ADR 0055), its level (1 possible, 2 likely, 3 strong); past them, or where the answer has
+ * no `storms`, the hour's weather code, 95 to 99, as likely (`code_hourly`, 14 days, else the codes of `hourly`). Never a bolt the
+ * sources do not give. Only the stormy hours, from the earliest: a short list, the hours themselves stay on the server.
+ */
+function stormHoursOf(p: Record<string, unknown>): { t: number; level: 1 | 2 | 3 }[] {
+	const s = p.storms == null ? null : obj(p.storms);
+	const arome = new Set<number>(),
+		out = new Map<number, 1 | 2 | 3>();
+	for (const raw of s && Array.isArray(s.hours) ? s.hours : []) {
+		const h = obj(raw),
+			to = num(h.to_utc);
+		if (to == null || num(h.lightning_per_100km2) == null) continue;
+		arome.add(to - 3600);
+		const level = STORM_RANK[str(h.level) ?? ''];
+		if (level) out.set(to - 3600, level);
+	}
+	const byCode = (t: number, code: number | null) => {
+		const h = t - (((t % 3600) + 3600) % 3600);
+		if (!arome.has(h) && code != null && code >= 95 && code <= 99)
+			out.set(h, Math.max(out.get(h) ?? 0, 2) as 2 | 3);
+	};
+	const codes = stepSeriesFromApi(p.code_hourly, 'code');
+	if (codes) codes.values.forEach((code, i) => byCode(codes.startUtc + i * codes.stepS, code));
+	else for (const h of hourlyFromApi(p.hourly) ?? []) byCode(h.t, h.weatherCode);
+	return [...out].sort((a, b) => a[0] - b[0]).map(([t, level]) => ({ t, level }));
+}
+
+/**
+ * The wettest hour of each day of the place, mm in an hour, by the date of the place: from `rain_hourly` (14 days) when the answer
+ * gives it, else from the hours of `hourly`, as the card's `dayRainPeak`.
+ */
+function dayRainPeaksOf(p: Record<string, unknown>): Map<string, number> {
+	const offset = num(p.utc_offset_s) ?? 0;
+	const out = new Map<string, number>();
+	const put = (t: number, r: number) => {
+		const d = new Date((t + offset) * 1000).toISOString().slice(0, 10);
+		out.set(d, Math.max(out.get(d) ?? 0, r));
+	};
+	const rh = p.rain_hourly == null ? null : obj(p.rain_hourly);
+	const start = rh ? num(rh.start_utc) : null;
+	if (rh && start != null && Array.isArray(rh.mm_per_step)) {
+		const minutes = num(rh.interval_minutes);
+		const s = (minutes != null && minutes > 0 ? minutes : 60) * 60;
+		rh.mm_per_step.forEach((mm: unknown, i: number) => {
+			const v = num(mm);
+			if (v != null) put(start + i * s, v / (s / 3600));
+		});
+	} else for (const h of hourlyFromApi(p.hourly) ?? []) if (h.precipMm != null) put(h.t, h.precipMm);
+	return out;
+}
+
+/**
+ * The weather of `/v1/point`, without the nearby hazards (the page has them) and without the tiles of a radar frame; with the rain
+ * of now as the radar measured it (`rain_nowcast.wet_now`, ADR 0082 and 0100 of vigie-api).
+ */
 export function pointFromApi(body: unknown): PointWeather {
 	const p = obj(body);
 	const coords = obj(p.coordinates);
@@ -467,6 +526,7 @@ export function pointFromApi(body: unknown): PointWeather {
 	const marine = p.marine == null ? null : obj(p.marine);
 	const space = p.space_weather == null ? null : obj(p.space_weather);
 	const fires = p.fires_nearby == null ? null : obj(p.fires_nearby);
+	const peaks = dayRainPeaksOf(p);
 	return {
 		lat: num(coords.lat) ?? NaN,
 		lon: num(coords.lon) ?? NaN,
@@ -503,7 +563,8 @@ export function pointFromApi(body: unknown): PointWeather {
 					uvMax: num(d.uv_max),
 					snowfallCm: num(d.snowfall_cm),
 					gustMaxKmh: num(d.gust_max),
-					windDeg: num(d.wind_deg)
+					windDeg: num(d.wind_deg),
+					rainPeakMmH: peaks.get(date) ?? null
 				}
 			];
 		}),
@@ -515,7 +576,13 @@ export function pointFromApi(body: unknown): PointWeather {
 			attribution: str(rain.attribution),
 			startUtc: num(rain.start_utc),
 			rate5mMmH: numList(rain.rate_5m_mm_h),
-			horizonMinutes: num(rain.horizon_minutes)
+			horizonMinutes: num(rain.horizon_minutes),
+			wetNow: bool(rain.wet_now),
+			wetNowSource:
+				rain.wet_now_source === 'radar' || rain.wet_now_source === 'forecast' ? rain.wet_now_source : null,
+			radarUtc: num(rain.radar_utc),
+			radarMmH: num(rain.radar_mm_h),
+			radarNearMmH: num(rain.radar_near_mm_h)
 		},
 		shortTerm: shortTerm && {
 			runUtc: num(shortTerm.run_utc),
@@ -597,6 +664,7 @@ export function pointFromApi(body: unknown): PointWeather {
 		hourly: hourlyFromApi(p.hourly),
 		mediumHourly: hourlyFromApi(p.medium_hourly) ?? [],
 		tempHourly: stepSeriesFromApi(p.temp_hourly, 'temp_c'),
+		stormHours: stormHoursOf(p),
 		pressureHistory: pressureHistoryFromApi(p.pressure_history),
 		airHourly: airHourlyFromApi(p.air_hourly),
 		disclaimer: str(p.disclaimer)

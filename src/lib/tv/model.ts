@@ -13,6 +13,7 @@ import {
 } from '../activities';
 import { number } from '../format';
 import type { Lang } from '../i18n';
+import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import { compass, hourLabel, SURF_TIME_ZONE, type SurfForecast, type SurfHour, type SurfSpot } from '../surf';
 import { showsFrenchCoefficient, type TideCurve } from '../tides';
 import type { PointWeather } from '../types';
@@ -511,9 +512,9 @@ function skyView(
 
 /** A step wetter than this is rain (the API's own threshold for `rain_expected_60m`, in mm per step). */
 const WET_STEP_MM = 0.05;
-/** The words are ours, not an official scale: light under 2.5 mm/h, moderate under 7.6, heavy from there (docs/tv.md). */
-const LIGHT_BELOW_MM_H = 2.5;
-const MODERATE_BELOW_MM_H = 7.6;
+/** The words of every client of Vigie: light under 2 mm/h, moderate under 8, heavy from there (docs/tv.md, ADR 0101 of vigie-api). */
+const LIGHT_BELOW_MM_H = RAIN_MODERATE_FROM_MM_H;
+const MODERATE_BELOW_MM_H = RAIN_HEAVY_FROM_MM_H;
 /** A bar is full at this rate. */
 const FULL_BAR_MM_H = 10;
 /** A rain forecast of the hour to come is worth nothing once the reading is older than this. */

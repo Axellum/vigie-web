@@ -47,16 +47,23 @@ function matchInterval(): number {
 // the account pages fail until it answers.
 export const init: ServerInit = async () => {
 	registerRuntimeDeps({ accountsEnabled, db, mailsPerDay });
-	if (!accountsEnabled()) return;
 
-	// When the site is told to stop (SIGTERM, at each restart of its container), adapter-node closes the HTTP server, then
-	// waits for nothing else to keep the process busy: the loops below stop, and the pool's connections close (the queries
-	// under way get 5 s). Without it, the open connections kept the process alive until Podman killed it, 10 s later.
+	// When the site is told to stop (SIGTERM, at each restart of its container), adapter-node closes the HTTP server: the
+	// requests under way get SHUTDOWN_TIMEOUT seconds, then their connections are cut, and it emits sveltekit:shutdown. It
+	// then waits for nothing else to keep the process busy, but a call to the API still waiting (up to 90 s) or an open pool
+	// would keep it alive until Podman killed it. So the loops below stop, the pool's connections close (the queries under
+	// way get 5 s) and the site exits: what still waits has nobody left to answer.
 	const timers: NodeJS.Timeout[] = [];
 	process.once('sveltekit:shutdown', () => {
 		for (const timer of timers) clearTimeout(timer);
-		closeDb(5).catch((e) => console.error(`accounts: the database did not close (${(e as Error).message})`));
+		const closed = accountsEnabled()
+			? closeDb(5).catch((e) =>
+					console.error(`accounts: the database did not close (${(e as Error).message})`)
+				)
+			: Promise.resolve();
+		void closed.finally(() => process.exit(0));
 	});
+	if (!accountsEnabled()) return;
 	const run = () =>
 		db()
 			.then(async (sql) => {

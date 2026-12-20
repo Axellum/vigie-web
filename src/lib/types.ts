@@ -263,8 +263,16 @@ export interface PointWeather {
 		snowfallCm?: number | null;
 		gustMaxKmh?: number | null;
 		windDeg?: number | null;
+		/**
+		 * The wettest hour of the day, mm in an hour (`rain_hourly`, else the hours of `hourly`): its rain takes the class of the radar
+		 * of that hour, as on the card; null when no hour of the day is known.
+		 */
+		rainPeakMmH?: number | null;
 	}[];
-	/** Rain over the next hour, in steps; the radar fields of the API are not used (their terms). */
+	/**
+	 * Rain over the next hour, in steps, and whether it rains now as Météo-France's radar measured it (ADR 0082, 0100 and 0101 of
+	 * vigie-api). The tiles of a radar frame the API may name (`radar_tile_url_template`) are not used (their terms).
+	 */
 	rain: {
 		stepMinutes: number | null;
 		mmPerStep: number[] | null;
@@ -283,6 +291,21 @@ export interface PointWeather {
 		 * where nothing is said of the rain after the half hour. Absent from an older API, which covers the hour.
 		 */
 		horizonMinutes?: number | null;
+		/**
+		 * Whether it rains now (ADR 0082 and 0100 of vigie-api): from Météo-France's radar when its latest image was read at the
+		 * place (`wetNowSource` `radar`: rain measured on the place, or the forecast's step of now wet with a shower measured within
+		 * 5 km), else from the forecast's step of now (`forecast`); null when unknown. Absent from an older API.
+		 */
+		wetNow?: boolean | null;
+		wetNowSource?: 'radar' | 'forecast' | null;
+		/** The end of the 5 minutes of rain of the radar image read for `wetNow` (epoch seconds UTC); null when none was read. */
+		radarUtc?: number | null;
+		/**
+		 * The rain the radar measured in the pixel of the place, and the strongest within 1 km of it, mm/h: the lowest rate of their
+		 * class (0.1, 0.5, 1, 2, 4, 8, 16, 32, 64; 0 when none). Null when no image was read.
+		 */
+		radarMmH?: number | null;
+		radarNearMmH?: number | null;
 	} | null;
 	/**
 	 * The lightning AROME forecasts in the next 24 hours around the point (France), as Vigie's level of its peak: a model forecast,
@@ -383,6 +406,11 @@ export interface PointWeather {
 	mediumHourly?: HourlyWeatherPoint[];
 	/** Optional temperature at the start of each hour over the 14 days (`temp_hourly`, °C); null when absent. */
 	tempHourly?: StepSeries | null;
+	/**
+	 * The stormy hours of the place, by the start of each hour, from the earliest (`stormHoursOf` of transform.ts): 1 possible,
+	 * 2 likely, 3 strong. Only the stormy ones; none: an empty list.
+	 */
+	stormHours?: { t: number; level: 1 | 2 | 3 }[];
 	/** Optional past barometric pressure series (up to 24 hours); null when absent. */
 	pressureHistory?: PressureHistoryPoint[] | null;
 	/** Optional hourly air quality series (up to 72 hours); null when absent. */

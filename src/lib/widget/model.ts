@@ -5,6 +5,7 @@
 import type { Lang } from '../i18n';
 import { rank } from '../levels';
 import { distanceKm, type Place, type WarningHere } from '../near';
+import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import type { OfficialState } from '../sentence';
 import type { TvActivity } from '../tv/model';
 import type { Level, PointWeather } from '../types';
@@ -37,8 +38,9 @@ export interface RainView {
 	bars: RainBar[];
 }
 
-/** The colour of a rate: the charter's three blues, light under 1 mm/h, strong from 3 mm/h. */
-export const rainTone = (mmH: number): RainTone => (mmH < 1 ? 'light' : mmH < 3 ? 'rain' : 'heavy');
+/** The colour of a rate: the charter's three blues, light under 2 mm/h, strong from 8 mm/h (`rainStrength`'s bounds). */
+export const rainTone = (mmH: number): RainTone =>
+	mmH < RAIN_MODERATE_FROM_MM_H ? 'light' : mmH < RAIN_HEAVY_FROM_MM_H ? 'rain' : 'heavy';
 
 export function rainView(w: (PointWeather & { stale?: boolean }) | null, now: number): RainView {
 	const unknown: RainView = {

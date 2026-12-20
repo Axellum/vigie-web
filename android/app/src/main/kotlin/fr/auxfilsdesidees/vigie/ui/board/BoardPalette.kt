@@ -106,6 +106,20 @@ internal data class BoardPalette(
   }
 
   /**
+   * The most a glow of [colour] may cover the page for white to read on it at 4.55:1, on each of [grounds], in units of 1/255 as
+   * drawn; null where white cannot read even without it (a light theme). The days of « Nuages » keep their gold under it in the
+   * dark themes of the app: their body starts 20 px higher than the column did under the name of the day, in a stronger gold,
+   * where a figure read at 4.1:1 at worst, neither white nor black reading at 4.5 (the review of 2026-12-20).
+   */
+  fun whiteCap(colour: Color): Float? {
+    fun reads(k: Int) = grounds.all { TempScale.contrast(Color.White, TempScale.mix(it, colour, k / 255.0)) >= 4.55 }
+    if (!reads(0)) return null
+    var k = 0
+    while (k < 255 && reads(k + 1)) k++
+    return k / 255f
+  }
+
+  /**
    * The colour of a temperature written on a column painted by [paint] (the « Nuages » style), the middle of the figure [y] px
    * down a column [h] px tall: its colour ([temperature]) made to read at 4.5:1 there, on each of [grounds], through the paint at
    * the top and at the foot of the figure (7 px above and below it) and the [layers] over it there (a colour and its opacity: the

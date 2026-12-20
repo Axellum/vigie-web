@@ -86,20 +86,28 @@ export function placeHash(place: Place, radiusKm: number, profile: string | null
 	return `#${f(place.lat)},${f(place.lon)},${radiusKm}${profile ? `,${profile}` : ''}`;
 }
 
-/** The covered countries whose boxes are near the point: their warnings are the only ones that can hold it. */
+/** Half the side of a cell of the weather grid: every place of the cell of a node is this close to it, in latitude and longitude. */
+export const WEATHER_CELL_HALF_DEG = WEATHER_GRID_DEG / 2;
+
+/**
+ * The covered countries whose boxes are near the cell of a place: their warnings are the only ones that can hold it. Decided on the
+ * node of the cell alone, the margin of the boxes grown by half a cell, so that every place of the cell reads the warnings of the
+ * same countries (ADR 0092 of vigie-api): which countries the page asks for must not tell where in its cell the place is. Which
+ * warnings hold the place is then worked out in the browser.
+ */
 export function countriesNear(place: Place, covered: readonly string[]): string[] {
-	return boxesNear(place, covered);
+	return boxesNear(snapToGrid(place), covered, BOX_MARGIN_DEG + WEATHER_CELL_HALF_DEG);
 }
 
-/** The countries of `codes` with a box near the point. */
-function boxesNear(place: Place, codes: readonly string[]): string[] {
+/** The countries of `codes` with a box within `margin` degrees of the point. */
+function boxesNear(place: Place, codes: readonly string[], margin = BOX_MARGIN_DEG): string[] {
 	return codes.filter((cc) =>
 		(BOXES[cc] ?? []).some(
 			([w, s, e, n]) =>
-				place.lat >= s - BOX_MARGIN_DEG &&
-				place.lat <= n + BOX_MARGIN_DEG &&
-				place.lon >= w - BOX_MARGIN_DEG &&
-				place.lon <= e + BOX_MARGIN_DEG
+				place.lat >= s - margin &&
+				place.lat <= n + margin &&
+				place.lon >= w - margin &&
+				place.lon <= e + margin
 		)
 	);
 }
@@ -297,6 +305,26 @@ export function countryAt(borders: Borders, place: Place): string | null {
 		}
 	}
 	return best;
+}
+
+/** A place of a cell of the weather grid is at most this far from its node, km: half the diagonal of the cell, 0.025° of latitude
+ *  being 2.78 km and 0.025° of longitude no more, rounded up. */
+const CELL_HALF_DIAGONAL_KM = 4;
+
+/**
+ * The countries a place of the cell of `node` may be in: every `countryAt` of a place of the cell is one of them. Those that hold
+ * the node, or come within `COUNTRY_MARGIN_KM` and half the diagonal of the cell of it. Decided on the node alone (ADR 0092 of
+ * vigie-api): whether the page asks the services of a country must not tell on which side of a border the place is; the page
+ * shows their answer, or not, on the place's own country, in the browser.
+ */
+export function cellCountries(borders: Borders, node: Place): string[] {
+	const reach = COUNTRY_MARGIN_KM + CELL_HALF_DIAGONAL_KM;
+	return boxesNear(node, Object.keys(borders), BOX_MARGIN_DEG + WEATHER_CELL_HALF_DEG).filter((cc) => {
+		const shape: Geometry = { type: 'MultiPolygon', coordinates: borders[cc] };
+		if (geometryHolds(shape, node)) return true;
+		const km = edgeDistanceKm(shape, node);
+		return km != null && km <= reach;
+	});
 }
 
 /** Hazards within `radiusKm` of the point, nearest first. */

@@ -16,10 +16,16 @@
 		barHeight,
 		boardPalette,
 		dayColumns,
+		measuredNow,
 		rainBars,
 		rainColour,
 		rainFirst,
 		rainHalfHour,
+		rainHeadOf,
+		boltSvg,
+		stormColour,
+		stormKey,
+		tempColour,
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
@@ -39,19 +45,15 @@
 
 	// --- the rain of the hour
 	const bars = $derived(rainBars(w, now));
-	const first = $derived(rainFirst(bars, now));
+	const first = $derived(rainFirst(bars, now, measuredNow(w?.rain, now)));
 	const half = $derived(rainHalfHour(w?.rain));
 	const RAIN_W = 340,
 		RAIN_H = 42;
-	const rainHead = $derived(
-		first == null
-			? null
-			: first === -1
-				? tr(half ? 'towns.dryHalfHour' : 'towns.dryHour')
-				: first === 0
-					? tr('towns.rainNow')
-					: tr('towns.rainIn', { minutes: first })
-	);
+	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
+	const rainHead = $derived.by(() => {
+		const h = rainHeadOf(w, first, now);
+		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	});
 	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
 
 	// --- the wind on a compass: the arrow goes where the wind blows
@@ -116,7 +118,7 @@
 	<div class="board" data-testid="here-board">
 		<div class="hero">
 			<span class="icon" aria-hidden="true">{@html iconSvg(P, kind, 58)}</span>
-			<span class="t">{f.deg(c.tempC)}°</span>
+			<span class="t" style:color={tempColour(P, c.tempC)}>{f.deg(c.tempC)}°</span>
 			<div class="d">
 				<b>{skyLabel(lang, c.code)}</b>
 				<span
@@ -301,10 +303,17 @@
 				<ol class="days">
 					{#each days as d (d.date)}
 						<li>
-							<span class="s">{d.name}</span>
+							<span class="s"
+								>{d.name}{#if d.storm}<span
+										class="bolt-of"
+										role="img"
+										aria-label={tr(stormKey(d.storm))}
+										title={tr(stormKey(d.storm))}>{@html boltSvg(12, stormColour(P, d.storm))}</span
+									>{/if}</span
+							>
 							<span aria-hidden="true">{@html iconSvg(P, d.kind, 26)}</span>
-							<b>{f.deg(d.tmax)}°</b>
-							<span class="s">{f.deg(d.tmin)}°</span>
+							<b style:color={tempColour(P, d.tmax)}>{f.deg(d.tmax)}°</b>
+							<span class="s" style:color={tempColour(P, d.tmin)}>{f.deg(d.tmin)}°</span>
 						</li>
 					{/each}
 				</ol>
