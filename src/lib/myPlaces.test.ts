@@ -10,11 +10,11 @@ function form(fields: Record<string, string>) {
 const base = { name: 'Plage du Cap', lat: '43.66612', lon: '-1.44478', radiusKm: '10', profile: 'surf' };
 
 describe('parseSavedPlace', () => {
-	it('rounds a place to about 100 m', () => {
+	it('rounds a place to about 1 km, as the home (migration 022)', () => {
 		const r = parseSavedPlace(form(base), 'place');
 		expect(r).toEqual({
 			ok: true,
-			place: { name: 'Plage du Cap', lat: 43.666, lon: -1.445, radiusKm: 10, profile: 'surf' }
+			place: { name: 'Plage du Cap', lat: 43.67, lon: -1.44, radiusKm: 10, profile: 'surf' }
 		});
 	});
 

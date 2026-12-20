@@ -117,6 +117,12 @@ export function parseZone(form: {
 	}
 }
 
+/**
+ * A kept point (a place, the centre of a circle zone, a corner of a drawn zone) is kept to 0.01°, about 1 km: never the
+ * person's own position (Axel's decision of 2026-12-20). The database refuses a finer one (migration 022).
+ */
+export const roundKeptDeg = (v: number): number => Math.round(v * 100) / 100 + 0;
+
 /** The polygon as WKT, closed (PostGIS reads it). */
 export function polygonWkt(c: [number, number][]): string {
 	const ring = [...c, c[0]].map(([lon, lat]) => `${lon} ${lat}`).join(', ');

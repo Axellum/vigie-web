@@ -1,7 +1,7 @@
 // The places a visitor follows without an account. They are kept in this browser only (localStorage) and never
 // sent to the site: the page reads them to show their chips, and a place is asked for like any other.
 import { asProfile, type Profile } from './profiles';
-import { ZONE_RADII_KM } from './zones';
+import { roundKeptDeg, ZONE_RADII_KM } from './zones';
 
 export interface FollowedPlace {
 	lat: number;
@@ -65,9 +65,19 @@ export function parseFollowed(raw: string | null): FollowedPlace[] {
 	return out;
 }
 
-/** The same spot: equal to about 100 m (3 decimals), as in the address of the page. */
+const onKeptGrid = (p: { lat: number; lon: number }) =>
+	roundKeptDeg(p.lat) === p.lat && roundKeptDeg(p.lon) === p.lon;
+
+/** The same spot: equal to about 100 m (3 decimals), as in the address of the page. An account keeps its places and the
+ *  centres of its zones to 0.01° only (about 1 km, migration 022): a point on that grid is the same spot as any point of
+ *  its cell, so that a point kept in the account is still known as kept, and not offered to it a second time. */
 export function sameSpot(a: { lat: number; lon: number }, b: { lat: number; lon: number }): boolean {
-	return round3(a.lat) === round3(b.lat) && round3(a.lon) === round3(b.lon);
+	if (round3(a.lat) === round3(b.lat) && round3(a.lon) === round3(b.lon)) return true;
+	return (
+		(onKeptGrid(a) || onKeptGrid(b)) &&
+		roundKeptDeg(a.lat) === roundKeptDeg(b.lat) &&
+		roundKeptDeg(a.lon) === roundKeptDeg(b.lon)
+	);
 }
 
 /** The list with this place followed (its settings replaced when it already was), or unchanged when full. */

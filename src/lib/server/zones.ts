@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { hasBox } from '#lib/geo.js';
 import type { Profile } from '#lib/profiles.js';
 import type { Level } from '#lib/types.js';
-import { MAX_ZONES, polygonWkt, type AlertKind, type ZoneInput } from '#lib/zones.js';
+import { MAX_ZONES, polygonWkt, roundKeptDeg, type AlertKind, type ZoneInput } from '#lib/zones.js';
 import type { Sql } from './db';
 
 /** The largest surface a drawn polygon may have: about the area of the European Union. */
@@ -81,8 +81,15 @@ export async function listZones(sql: Sql, userId: string): Promise<Zone[]> {
 	return rows.map(fromRow);
 }
 
-export async function addZone(sql: Sql, userId: string, zone: ZoneInput): Promise<string> {
+export async function addZone(sql: Sql, userId: string, input: ZoneInput): Promise<string> {
 	const id = randomUUID();
+	// The centre and the corners are kept to about 1 km (roundKeptDeg): a drawn zone that this flattens is refused below.
+	const zone: ZoneInput =
+		input.kind === 'circle'
+			? { ...input, lat: roundKeptDeg(input.lat), lon: roundKeptDeg(input.lon) }
+			: input.kind === 'polygon'
+				? { ...input, corners: input.corners.map(([lon, lat]) => [roundKeptDeg(lon), roundKeptDeg(lat)]) }
+				: input;
 	if ((zone.kind === 'country' || zone.kind === 'area') && !hasBox(zone.country))
 		throw new ZoneError('country');
 	if (zone.kind === 'polygon') {

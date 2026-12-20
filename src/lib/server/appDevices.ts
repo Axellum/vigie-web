@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import type { Lang } from '#lib/i18n.js';
 import { cleanName } from '#lib/names.js';
 import type { Level } from '#lib/types.js';
-import { ALERT_KINDS, MAX_ZONES, MIN_LEVELS, ZONE_RADII_KM } from '#lib/zones.js';
+import { ALERT_KINDS, MAX_ZONES, MIN_LEVELS, roundKeptDeg, ZONE_RADII_KM } from '#lib/zones.js';
 import { digest, newSecret } from './accounts';
 import type { Query, Sql } from './db';
 import { fcmEnabled, isFcmToken, sendFcmDetailed, type DeliveryResult } from './fcm';
@@ -133,7 +133,9 @@ const kindsOf = (p: AppPlace): string[] => (p.minLevel === 'NONE' ? [] : PLACE_K
 
 /** Makes the device's zones be its places: a place kept as it was keeps its zone (its baseline and history),
  *  one that moved, changed radius or level is a new zone (compared again without notifying), one that went goes. */
-async function syncPlaces(tx: Query, deviceId: string, places: AppPlace[]): Promise<void> {
+async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promise<void> {
+	// Kept to about 1 km, as the zones of an account (roundKeptDeg): the same place sent again is the same zone.
+	const places = sent.map((p) => ({ ...p, lat: roundKeptDeg(p.lat), lon: roundKeptDeg(p.lon) }));
 	const zones = await tx<
 		{ id: string; lat: number; lon: number; radius_km: number; min_level: Level; kinds: string[] }[]
 	>`select id, lat, lon, radius_km, min_level, kinds from zones where device_id = ${deviceId}`;

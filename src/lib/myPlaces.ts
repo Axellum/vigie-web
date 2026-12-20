@@ -29,8 +29,8 @@ export interface SavedPlaceInput {
 
 export type SavedPlaceError = 'name' | 'shape';
 
-/** About 100 m for a place, about 1 km for the home: where a person lives is not stored to the street. */
-const DECIMALS: Record<PlaceKind, number> = { place: 3, home: 2 };
+/** About 1 km for a place and for the home (migration 022): never the person's own position, never the street. */
+const DECIMALS: Record<PlaceKind, number> = { place: 2, home: 2 };
 
 export function roundCoordinate(value: number, kind: PlaceKind): number {
 	const k = 10 ** DECIMALS[kind];

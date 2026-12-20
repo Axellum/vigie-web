@@ -23,6 +23,7 @@ import notificationOutbox from './migrations/018_notification_outbox.sql?raw';
 import sessionDevices from './migrations/019_session_devices.sql?raw';
 import routes from './migrations/020_routes.sql?raw';
 import zoneAlertThreads from './migrations/021_zone_alert_threads.sql?raw';
+import keptPointsRounded from './migrations/022_kept_points_rounded.sql?raw';
 
 const MIGRATIONS = [
 	{ id: '001_accounts', sql: accounts },
@@ -45,7 +46,8 @@ const MIGRATIONS = [
 	{ id: '018_notification_outbox', sql: notificationOutbox },
 	{ id: '019_session_devices', sql: sessionDevices },
 	{ id: '020_routes', sql: routes },
-	{ id: '021_zone_alert_threads', sql: zoneAlertThreads }
+	{ id: '021_zone_alert_threads', sql: zoneAlertThreads },
+	{ id: '022_kept_points_rounded', sql: keptPointsRounded }
 ];
 
 export type Sql = postgres.Sql;

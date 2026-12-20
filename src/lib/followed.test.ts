@@ -42,4 +42,14 @@ describe('followed places', () => {
 		const full = Array.from({ length: MAX_FOLLOWED }, (_, i) => ({ ...CORTE, lat: i }));
 		expect(follow(full, BIARRITZ)).toBe(full);
 	});
+
+	it('knows a point kept by an account to 0.01° as the same spot as any point of its cell', () => {
+		// What the account keeps of Corte (migration 022), and a point held at three decimals in the same cell.
+		const kept = { lat: 42.31, lon: 9.15 };
+		expect(sameSpot(kept, { lat: 42.306, lon: 9.152 })).toBe(true);
+		expect(sameSpot({ lat: 42.306, lon: 9.152 }, kept)).toBe(true);
+		expect(sameSpot(kept, { lat: 42.316, lon: 9.15 })).toBe(false);
+		// Two points of this browser, both at three decimals, stay apart to about 100 m.
+		expect(sameSpot({ lat: 42.306, lon: 9.152 }, { lat: 42.308, lon: 9.152 })).toBe(false);
+	});
 });

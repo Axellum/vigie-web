@@ -55,14 +55,14 @@
 		)
 	);
 
-	/** What the form keeps of the kind it edits: the home to about 1 km, a place to about 100 m. */
+	/** What the form keeps of the kind it edits: the home and a place to about 1 km (migration 022). */
 	const kind = $derived<PlaceKind>(
 		editing?.kind === 'home' || (editing?.kind === 'edit' && editing.id === home?.id) ? 'home' : 'place'
 	);
 	const kept = $derived(
 		point ? { lat: roundCoordinate(point.lat, kind), lon: roundCoordinate(point.lon, kind) } : null
 	);
-	const fmt = (v: number) => v.toFixed(kind === 'home' ? 2 : 3);
+	const fmt = (v: number) => v.toFixed(2);
 	const action = $derived(
 		editing?.kind === 'edit' ? '?/update' : editing?.kind === 'home' ? '?/home' : '?/add'
 	);
