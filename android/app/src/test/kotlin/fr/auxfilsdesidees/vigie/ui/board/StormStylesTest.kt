@@ -48,6 +48,11 @@ class StormStylesTest {
     val skyDayBolts: List<Int>,
     val skyDaySignBolts: Int,
     val tomorrowAt: Int,
+    /** The bolts the drawings draw: of the hours (Nuages, Classique, the drawn sky, the strip of the widgets), after the name of the days. */
+    val bolts: List<List<Pair<Int, Int>>>,
+    val skyBolts: List<Pair<Int, Int>>,
+    val dayBolts: List<List<Int?>>,
+    val skyDayNames: List<Int?>,
   )
 
   private fun drawn(p: PointNow): Drawn {
@@ -72,6 +77,10 @@ class StormStylesTest {
       skyDays.bolts.map { it.lv },
       skyDays.signs.count { it.s.bolt },
       days.indexOfFirst { HomeBoard.dayOf(it.date) == day },
+      listOf(AiryHourPlan(p, now, strip, cw).bolts, ClassicHourPlan(p, now, strip, cw).bolts, HourPlan(p, now, strip, cw).bolts),
+      sky.bolts,
+      listOf(AiryDayPlan(p, now, days, dcw).dayBolts, ClassicDayPlan(days, dcw, stormsOfDays(p, now, days)).dayBolts),
+      skyDays.dayBolts,
     ).also { assertEquals(0, skyDays.list.indexOfFirst { HomeBoard.dayOf(it.date) == day }) }
   }
 
@@ -99,6 +108,11 @@ class StormStylesTest {
     assertEquals(2, d.skyDays[0])
     assertEquals(listOf(2), d.skyDayBolts)
     assertEquals(0, d.skyDaySignBolts)
+    // What is drawn: those bolts and no other.
+    for (b in d.bolts) assertEquals(d.stormy.map { it to 2 }, b)
+    assertEquals(d.skyStormy.map { it to 2 }, d.skyBolts)
+    for (b in d.dayBolts) assertEquals(b.indices.map { if (it == 0 || it == d.tomorrowAt) 2 else null }, b)
+    assertEquals(d.skyDayNames.indices.map { if (it == 0) 2 else null }, d.skyDayNames)
   }
 
   @Test
@@ -114,5 +128,14 @@ class StormStylesTest {
     assertTrue(d.skySignBolts.isEmpty())
     assertTrue(d.skyDayBolts.isEmpty())
     assertEquals(0, d.skyDaySignBolts)
+    assertTrue(d.bolts.all { it.isEmpty() } && d.skyBolts.isEmpty())
+    assertTrue((d.dayBolts.flatten() + d.skyDayNames).all { it == null })
+  }
+
+  @Test
+  fun `a bolt only where the storm has a level`() {
+    assertEquals(listOf(1 to 2, 3 to 1), boltsOf(listOf(0, 2, 0, 1)))
+    assertTrue(boltsOf(listOf(0, 0)).isEmpty())
+    assertEquals(listOf(null, 1, 2), listOf(0, 1, 2).map(::dayBoltOf))
   }
 }

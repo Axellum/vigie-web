@@ -1,0 +1,190 @@
+package fr.auxfilsdesidees.vigie.ui.board
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import fr.auxfilsdesidees.vigie.data.HomeLook
+import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.VigieParser
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.sin
+
+/**
+ * The figures of the curves of temperatures as the plans lay them out for the drawing: the line of 0 °C only where the curves go
+ * through it, dashed, giving way to the figures written across it, in « Nuages » and in the drawn sky, hours and days; what lies
+ * under a figure of the days and so its colour; the first figure of the drawn sky with its tenth; the feels-like of a tile of
+ * « Autour » in the colour of its degree. Real answers (Brest, Paris), their temperatures moved around 0 °C.
+ */
+class BoardFiguresTest {
+  private fun fixture(name: String) = VigieParser.point(requireNotNull(javaClass.classLoader?.getResource(name)) { "missing fixture" }.readText())
+
+  private val brest = fixture("point_brest_details.json")
+  private val paris = fixture("point_paris_temp_hourly.json")
+  private val w = 360f
+
+  /** Brest, its hours on a wave from [a] - 6 to [a] + 6 °C, its days from [a] - 5 to [a] + 6. */
+  private fun wave(a: Double): PointNow {
+    fun v(i: Int) = a + 6 * sin(i * 0.45)
+    return brest.copy(
+      tempC = v(0),
+      hours = brest.hours.mapIndexed { i, h -> h.copy(tempC = v(i)) },
+      days = brest.days.mapIndexed { i, d -> d.copy(tminC = a - 5 + i % 3, tmaxC = a + 3 + i % 4) },
+    )
+  }
+
+  /** Paris, every temperature [s] °C more (the series of its hours too). */
+  private fun paris(s: Double): PointNow {
+    val th = requireNotNull(paris.tempHourly)
+    return paris.copy(
+      tempC = paris.tempC?.plus(s),
+      days = paris.days.map { it.copy(tminC = it.tminC?.plus(s), tmaxC = it.tmaxC?.plus(s)) },
+      tempHourly = th.copy(tempC = th.tempC.map { it?.plus(s) }),
+    )
+  }
+
+  /**
+   * The line [f] of curves through [vals], under figures in [boxes]: none where the curves do not go through 0 °C; else dashes of
+   * 5 px at most, none within 2 px of a figure across the line. The number of figures across it.
+   */
+  private fun checkLine(what: String, f: FreezeLayout?, vals: List<Double>, boxes: List<DayCurve.Box>): Int {
+    if (!crosses0(vals)) {
+      assertNull(what, f)
+      return 0
+    }
+    assertNotNull(what, f)
+    val line = f!!
+    assertTrue(what, line.dashes.size > 3)
+    assertTrue(what, line.dashes.all { (a, b) -> b > a && b - a <= 5f + 1e-4f })
+    val across = boxes.filter { it.y <= line.y + 1 && line.y - 1 <= it.y + it.h }
+    for (b in across) assertTrue("$what: a dash through ${b.x}", line.dashes.none { (a, e) -> a < b.x + b.w + 2 - 1e-3f && e > b.x - 2 + 1e-3f })
+    return across.size
+  }
+
+  @Test
+  fun `the line of the hours is drawn where they go through 0 °C and gives way to their figures`() {
+    var across = 0
+    for (a in (-12..12).map { it * 0.5 }) {
+      val p = wave(a)
+      val now = p.serverUtc
+      val strip = HomeBoard.homeHours(p, now, w)!!
+      val c = AiryHourPlan(p, now, strip, w / strip.shown).curve(BoardPalette.Dark) { figureWidth(it, 15f) }
+      across += checkLine("Nuages $a", c.freeze, c.temps, c.figures.map { it.box })
+      val sky = SkyHoursPlan.of(p, now, w, HomeLook.DEFAULT)!!
+      across += checkLine("sky $a", sky.freeze, sky.temps, sky.labels.map { figureBox(it.text, it.size, it.x, it.top) })
+    }
+    assertTrue("no figure across the line", across > 0)
+  }
+
+  @Test
+  fun `the figures of the hours are written in the ink of their columns`() {
+    // A case at least where that ink is not the colour of the table: the glow is not read for nothing.
+    var apart = 0
+    for (pal in listOf(BoardPalette.Dark, BoardPalette.Light)) for (a in listOf(-12.0, 0.0, 15.0, 30.0)) {
+      val p = wave(a)
+      val now = p.serverUtc
+      val strip = HomeBoard.homeHours(p, now, w)!!
+      val plan = AiryHourPlan(p, now, strip, w / strip.shown)
+      val c = plan.curve(pal) { figureWidth(it, 15f) }
+      assertEquals(strip.slots.size, c.figures.size)
+      for ((i, f) in c.figures.withIndex()) {
+        val x = strip.slots[i]
+        assertEquals("${f.text} at ${f.x}", pal.columnInk(x.temp, x.sun, x.day, f.top + 15 * 0.6f, plan.height), f.ink)
+        if (f.ink != pal.temperature(x.temp)) apart++
+      }
+      // The strip of the widgets: its figures 13 px, 19 px over its curve.
+      val pts = c.pts
+      for ((i, f) in hourFigures(pal, strip.slots, pts, 192f, 13f, 19f) { figureWidth(it, 13f) }.withIndex()) {
+        val x = strip.slots[i]
+        assertEquals(pal.columnInk(x.temp, x.sun, x.day, f.top + 13 * 0.6f, 192f), f.ink)
+      }
+    }
+    assertTrue("no figure where the glow matters", apart > 0)
+  }
+
+  @Test
+  fun `no line where the hours only touch 0 °C or stay above it`() {
+    val now = brest.serverUtc
+    for (p in listOf(brest, brest.copy(tempC = 0.0, hours = brest.hours.mapIndexed { i, h -> h.copy(tempC = (i % 5).toDouble()) }))) {
+      val strip = HomeBoard.homeHours(p, now, w)!!
+      assertNull(AiryHourPlan(p, now, strip, w / strip.shown).curve(BoardPalette.Dark) { figureWidth(it, 15f) }.freeze)
+      assertNull(SkyHoursPlan.of(p, now, w, HomeLook.DEFAULT)!!.freeze)
+    }
+  }
+
+  @Test
+  fun `the line of the days gives way to their figures, on the curve and beside it`() {
+    var across = 0
+    var curves = 0
+    for (s in (-24..-12).map { it * 0.5 }) {
+      val p = paris(s)
+      val now = p.serverUtc
+      val days = HomeBoard.days(p, now, 14)
+      val plan = AiryDayPlan(p, now, days, w / minOf(days.size, HomeBoard.dayCols(w)))
+      val f = plan.frame ?: continue
+      curves++
+      val figs = plan.figures(BoardPalette.Dark) { t, peak -> figureWidth(t, if (peak) 16f else 14f) }
+      across += checkLine("Nuages $s", figs.freeze, f.hours.map { it.c } + days.drop(f.cols).flatMap { listOf(it.tmax, it.tmin) }, figs.figures.map { it.box })
+    }
+    assertTrue(curves > 0)
+    for (a in (-8..8).map { it * 0.5 }) {
+      val p = wave(a)
+      val sky = SkyDaysPlan.of(p, p.serverUtc, w, HomeLook.DEFAULT)!!
+      val boxes = dayFigureBoxes(sky.list, 0, sky.cw, sky::yOf, 15f, 13f, 23f, 6f)
+      across += checkLine("sky $a", sky.freezeWith(emptyList()), sky.list.flatMap { listOf(it.tmax, it.tmin) }, boxes)
+    }
+    assertTrue("no figure across the line", across > 0)
+  }
+
+  @Test
+  fun `a bottom of the curve of the days reads through its veil, a top over it does not`() {
+    val pal = BoardPalette.Dark
+    val p = paris(-9.0)
+    val now = p.serverUtc
+    val days = HomeBoard.days(p, now, 14)
+    val plan = AiryDayPlan(p, now, days, w / minOf(days.size, HomeBoard.dayCols(w)))
+    val seen = ArrayList<List<List<Pair<Color, Float>>>>()
+    val width: (String, Boolean) -> Float = { t, peak -> figureWidth(t, if (peak) 16f else 14f) }
+    val figs = dayFigures(pal, plan.days, plan.cw, plan.wa, plan::yOf, plan.frame, 16f, 14f, 27f, true, { _, _, _, sets -> seen += listOf(sets); Color.Red }, width)
+    assertTrue(figs.figures.all { it.ink == Color.Red })
+    val first = figs.figures.size - figs.placed.size
+    assertTrue(figs.placed.any { !it.peak } && figs.placed.any { it.peak })
+    figs.placed.forEachIndexed { j, t ->
+      val sets = seen[first + j]
+      val veiled = sets.any { set -> set.any { it.first == pal.temperature(t.value) && it.second > 0f } }
+      assertEquals("${t.text} at ${t.at}", !t.peak, veiled)
+    }
+    // The plan writes them in the ink of the days, on their columns.
+    assertEquals(dayFigures(pal, plan.days, plan.cw, plan.wa, plan::yOf, plan.frame, 16f, 14f, 27f, true, daysInk(pal, days, plan.cw, plan.height), width).figures.map { it.ink }, plan.figures(pal, width).figures.map { it.ink })
+  }
+
+  @Test
+  fun `the drawn sky writes now with its tenth, the hours rounded`() {
+    val p = brest.copy(tempC = 3.4)
+    val sky = SkyHoursPlan.of(p, p.serverUtc, w, HomeLook.DEFAULT)!!
+    val now = sky.labels[0]
+    assertEquals("${HomeBoard.fmt(3.4, 1)}°", now.text)
+    assertTrue(now.text.any { it == ',' || it == '.' })
+    assertEquals(1, now.digits)
+    assertEquals(18f, now.size, 0f)
+    assertTrue(sky.labels.drop(1).all { it.digits == 0 && it.size == 15f && it.text == "${HomeBoard.fmt(it.value)}°" })
+  }
+
+  @Test
+  fun `the feels-like of the air of a beach is written in the colour of its degree`() {
+    val pal = BoardPalette.Dark
+    val t = NearbyBoard.Tile("Air", "29°", detail = "ressenti 31°", tempC = 29.0, detailTempC = 31.0)
+    val d = tileDetail(t, pal)
+    assertEquals("ressenti 31°", d.text)
+    assertEquals(1, d.spanStyles.size)
+    val span = d.spanStyles[0]
+    assertEquals("31°", d.text.substring(span.start, span.end))
+    assertEquals(pal.temperature(31.0), span.item.color)
+    assertEquals(AnnotatedString("vers l’ouest"), tileDetail(NearbyBoard.Tile("Courant", "0,4", detail = "vers l’ouest"), pal))
+    // The tile of the air carries its feels-like when no humidity is given.
+    val air = NearbyBoard.beachTiles(brest.copy(tempC = 29.0, feelsLikeC = 31.0, humidityPct = null), brest.serverUtc, null, null).first { it.key == "Air" }
+    assertEquals(31.0, air.detailTempC!!, 0.0)
+  }
+}

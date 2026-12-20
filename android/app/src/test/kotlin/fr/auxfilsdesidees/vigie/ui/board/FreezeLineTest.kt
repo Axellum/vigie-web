@@ -1,8 +1,16 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -12,6 +20,50 @@ import org.junit.Test
  * each.
  */
 class FreezeLineTest {
+  @After
+  fun backToTheSky() {
+    VigieColors.palette = AppPalette.Sky
+  }
+
+  /** The palettes of the boards in the five themes of the app (as [BoardPalette.current] gives them). */
+  private val boards: List<Pair<String, BoardPalette>>
+    get() =
+      listOf(
+        "Ciel Vigie" to AppPalette.Sky,
+        "Nuit" to AppPalette.Night,
+        "Clair" to AppPalette.Light,
+        "Material You sombre" to AppPalette.you(darkColorScheme(), light = false),
+        "Material You clair" to AppPalette.you(lightColorScheme(), light = true),
+      ).map { (name, palette) ->
+        VigieColors.palette = palette
+        name to BoardPalette.current
+      }
+
+  @Test
+  fun `the line is drawn only where the curves go through 0 °C`() {
+    assertTrue(crosses0(listOf(-1.0, 2.0)))
+    assertTrue(crosses0(listOf(3.0, -0.1, 5.0)))
+    // Touching 0 without going through it, or all on one side: no line.
+    assertFalse(crosses0(listOf(0.0, 2.0, 5.0)))
+    assertFalse(crosses0(listOf(-3.0, 0.0, -1.0)))
+    assertFalse(crosses0(listOf(4.0, 8.0)))
+    assertFalse(crosses0(listOf(-4.0, -8.0)))
+    assertFalse(crosses0(emptyList()))
+    assertNull(freezeLayout(listOf(0.0, 2.0, 5.0), 50f, 300f, emptyList()))
+    assertNull(freezeLayout(listOf(-2.0, 0.0), 50f, 300f, emptyList()))
+    val f = assertNotNullOf(freezeLayout(listOf(-2.0, 3.0), 50f, 300f, listOf(DayCurve.Box(100f, 40f, 30f, 18f))))
+    assertEquals(50f, f.y, 0f)
+    // Its dashes: 5 px each, 9 px apart, none in the figure across it (2 px off each side).
+    assertEquals(freezeDashes(freezePieces(50f, 300f, listOf(DayCurve.Box(100f, 40f, 30f, 18f)))), f.dashes)
+    assertTrue(f.dashes.all { (a, b) -> b - a <= 5f && b > a })
+    assertTrue(f.dashes.none { (a, b) -> a < 132f && b > 98f })
+    assertTrue(f.dashes.size > 25)
+  }
+
+  private fun <T> assertNotNullOf(v: T?): T {
+    assertNotNull(v)
+    return v!!
+  }
   @Test
   fun `the box of a figure is as wide as its characters`() {
     // « -18° » at 16 px: two digits, the minus, the degree, and 2 px.
@@ -67,26 +119,100 @@ class FreezeLineTest {
   private val places = listOf(241f to 0f, 288f to 15f).flatMap { (h, sh) -> listOf(80 - 27 + 16 * 0.6f, 100f, 130f, 156 + 7 + 14 * 0.6f).map { h to it + sh } }
 
   @Test
-  fun `a figure astride two columns reads on the glow of both`() {
-    for (pal in listOf(BoardPalette.Dark, BoardPalette.Light)) {
-      val sunny = pal.glowPaint(1.0, true)
-      val cloudy = pal.glowPaint(0.0, true)
-      for ((h, y) in places) for (d in -25..40) {
-        val ink = pal.tempOnGlow(d.toDouble(), listOf(sunny, cloudy), y, h, listOf(emptyList()))
-        for (p in listOf(sunny, cloudy)) for (g in grounds(pal, p, y, h, emptyList())) assertTrue("${pal.theme} $d °C at $y", TempScale.contrast(ink, g) >= 4.5)
+  fun `a figure astride two columns reads on the glow of both, in every theme`() {
+    // The ink of one column alone fails on the other somewhere: the second column is not read for nothing.
+    var apart = 0
+    for ((name, pal) in boards) {
+      val paints = listOf(pal.glowPaint(1.0, true), pal.glowPaint(0.0, true), pal.glowPaint(0.5, true), pal.glowPaint(0.3, false))
+      for (a in paints) for (b in paints) if (a !== b) for ((h, y) in places) for (d in -25..40) {
+        val ink = pal.tempOnGlow(d.toDouble(), listOf(a, b), y, h, listOf(emptyList()))
+        for (p in listOf(a, b)) for (g in grounds(pal, p, y, h, emptyList())) assertTrue("$name $d °C at $y", TempScale.contrast(ink, g) >= 4.5)
+        val alone = pal.tempOnGlow(d.toDouble(), listOf(a), y, h, listOf(emptyList()))
+        if (grounds(pal, b, y, h, emptyList()).any { TempScale.contrast(alone, it) < 4.5 }) apart++
       }
     }
+    assertTrue("no case where the second column matters", apart > 0)
   }
 
   @Test
-  fun `a figure astride the edge of a night reads with and without its band`() {
-    for (pal in listOf(BoardPalette.Dark, BoardPalette.Light)) {
-      val sunny = pal.glowPaint(1.0, true)
+  fun `a figure astride the edge of a night reads with and without its band, in every theme`() {
+    var apart = 0
+    for ((name, pal) in boards) {
       val band = listOf(pal.night.copy(alpha = 1f) to pal.night.alpha)
-      for ((h, y) in places) for (d in -25..40) {
-        val ink = pal.tempOnGlow(d.toDouble(), listOf(sunny), y, h, listOf(band, emptyList()))
-        for (over in listOf(band, emptyList())) for (g in grounds(pal, sunny, y, h, over)) assertTrue("${pal.theme} $d °C at $y", TempScale.contrast(ink, g) >= 4.5)
+      for (sun in listOf(1.0, 0.5, 0.0)) {
+        val glow = pal.glowPaint(sun, true)
+        for ((h, y) in places) for (d in -25..40) {
+          val ink = pal.tempOnGlow(d.toDouble(), listOf(glow), y, h, listOf(band, emptyList()))
+          for (over in listOf(band, emptyList())) for (g in grounds(pal, glow, y, h, over)) assertTrue("$name $d °C at $y", TempScale.contrast(ink, g) >= 4.5)
+          val night = pal.tempOnGlow(d.toDouble(), listOf(glow), y, h, listOf(band))
+          if (grounds(pal, glow, y, h, emptyList()).any { TempScale.contrast(night, it) < 4.5 }) apart++
+        }
       }
     }
+    assertTrue("no case where the edge of the night matters", apart > 0)
+  }
+
+  @Test
+  fun `what lies under a figure of the days, the night and the veil`() {
+    val pal = BoardPalette.Dark
+    // Two days 100 px wide, 2 °C then -3 °C; the night of the first from noon (50 px), of the second until 6 h.
+    val t0 = 1_000_000L
+    val s =
+      DayCurve.Series(
+        (0 until 48).map { DayCurve.Hour(t0 + it * 3600L, if (it < 24) 20 else -30) },
+        LongArray(3) { t0 + it * 86_400L },
+        2,
+        listOf(DayCurve.Extremes(2.0, 2.0), DayCurve.Extremes(-3.0, -3.0)),
+        listOf(listOf(DayCurve.Span(t0 + 12 * 3600L, t0 + 24 * 3600L)), listOf(DayCurve.Span(t0 + 24 * 3600L, t0 + 30 * 3600L))),
+        emptyList(),
+      )
+    val f = CurveFrame(s, 0, 2, 100f, { (100 - it * 10).toFloat() }, 50f, 200f)
+    val g = FigureGrounds(pal, f)
+    val band = pal.night.copy(alpha = 1f) to pal.night.alpha
+    // Inside a band, 13 px each side and 7 px up and down: on it only.
+    assertEquals(listOf(band), g.nightsAt(75f, 100f))
+    // Astride its edge (at 50 px): on it and beside it.
+    assertEquals(listOf(band, null), g.nightsAt(45f, 100f))
+    // Far from it, or over the top of the zone: none.
+    assertEquals(listOf(null), g.nightsAt(20f, 100f))
+    assertEquals(listOf(null), g.nightsAt(75f, 30f))
+    // A figure under the curve reads through its veil, at its top and at its foot: a set each, in the colour of its degree.
+    val under = g.sets(-3.0, 20f, 150f, true)
+    assertEquals(2, under.size)
+    assertTrue(under.all { set -> set.any { it.first == pal.temperature(-3.0) && it.second > 0f } })
+    assertTrue(under[0].last().second > under[1].last().second)
+    // Over it, no veil.
+    assertEquals(listOf(emptyList<Pair<Color, Float>>()), g.sets(-3.0, 20f, 150f, false))
+    // Astride the edge of a night and under the curve: the four grounds.
+    assertEquals(4, g.sets(-3.0, 45f, 150f, true).size)
+  }
+
+  @Test
+  fun `a figure across the edge of two days reads on both, the ink of the days`() {
+    // A case at least where the ink of the first day alone is not the one of both: the second is not read for nothing.
+    var apart = 0
+    for ((name, pal) in boards) for ((a, b) in listOf(1.0 to 0.0, 0.0 to 1.0, 0.5 to 0.0, 0.0 to 0.5, 1.0 to 0.3)) {
+      val ink = daysInk(pal, listOf(day(a), day(b), day(0.5)), 100f, 241f)
+      val left = pal.glowPaint(a, true)
+      val right = pal.glowPaint(b, true)
+      for (d in -25..40) for (y in listOf(70f, 100f, 130f, 170f)) {
+        val t = d.toDouble()
+        // 5 px left of the edge: both columns; in the middle of the first: that one alone.
+        val both = pal.tempOnGlow(t, listOf(left, right), y, 241f, listOf(emptyList()))
+        assertEquals("$name $a $b $d °C at $y", both, ink(t, 95f, y, listOf(emptyList())))
+        assertEquals("$name $a $b $d °C at $y", pal.tempOnGlow(t, listOf(left), y, 241f, listOf(emptyList())), ink(t, 50f, y, listOf(emptyList())))
+        if (both != pal.tempOnGlow(t, listOf(left), y, 241f, listOf(emptyList()))) apart++
+      }
+    }
+    assertTrue("no case where the second day matters", apart > 0)
+  }
+
+  private fun day(sun: Double) = HomeBoard.DayColumn("lun.", "lun.", null, 4.0, 0.0, null, null, null, null, null, sun)
+
+  @Test
+  fun `the inks worked out are kept within bounds`() {
+    val pal = BoardPalette.Dark
+    for (i in 0 until 3000) pal.tempOnGlow(-25 + i % 66 * 1.0, pal.glowPaint(i / 3000.0, true), 30f + i % 97, 241f)
+    assertTrue(BoardPalette.glowInksKept() <= 1024)
   }
 }

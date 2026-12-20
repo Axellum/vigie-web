@@ -104,13 +104,6 @@ private fun DrawScope.arrowLine(m: TextMeasurer, text: AnnotatedString, sizePx: 
   drawText(r, topLeft = Offset(left + a, mid * k - r.size.height / 2f))
 }
 
-/** The tops of the temperatures over the points [pts] (px) of a curve: [above] px over the highest point under the label, as wide as it is. */
-private fun DrawScope.labelTops(m: TextMeasurer, pts: List<Offset>, labels: List<String>, sizePx: Float, above: Float): List<Float> =
-  pts.mapIndexed { i, p ->
-    val half = (textWidth(m, AnnotatedString(labels[i]), sizePx, FontWeight.Bold) / 2 + 3) * density
-    minOf(p.y, curveTop(pts, p.x - half, p.x + half) ?: p.y) / density - above
-  }
-
 /** The wind with its unit in small after it (« 28 km/h »). */
 private fun windText(pal: BoardPalette, v: Double?, unitEm: Float): AnnotatedString = buildAnnotatedString {
   if (v == null) return@buildAnnotatedString
@@ -151,8 +144,30 @@ internal class AiryHourPlan(p: PointNow, now: Long, val strip: HomeBoard.HourStr
 
   /** The level of the storm of each slot, by the one rule ([HomeBoard.stormByHour]); 0 none. */
   val stormLevels: List<Int> = HomeBoard.stormByHour(p, now).let { m -> slots.map { HomeBoard.stormLevel(m, it.ts, it.ts + strip.step * 3600L) } }
+
+  /** The bolts drawn, at the top right of their column: the index of each stormy slot and its level ([boltsOf]). */
+  val bolts: List<Pair<Int, Int>> = boltsOf(stormLevels)
   val newDay = slots.mapIndexed { i, x -> i > 0 && HomeBoard.localDay(x.ts, offsetS) != HomeBoard.localDay(slots[i - 1].ts, offsetS) }
+
+  /**
+   * The curve of the temperatures and its figures, a figure [width] wide (15 px, bold): at least 4 °C from top to bottom, so that
+   * 2° never looks like a fall; its scale over all the hours. Each figure 21 px over the curve, made to read where it is written,
+   * on the glow of its column ([hourFigures], the card's `tempOnGlow`); the line of 0 °C, which gives way to the figures across it.
+   */
+  fun curve(pal: BoardPalette, width: (String) -> Float): HourCurve {
+    val temps = slots.map { it.temp }
+    val mn = temps.min()
+    val mx = temps.max()
+    val amp = maxOf(4.0, mx - mn)
+    val low = (mn + mx) / 2 - amp / 2
+    val pts = temps.mapIndexed { i, t -> Offset(cw * (i + 0.5f), (30 + dC + 66 - ((t - low) / amp * 44).toFloat())) }
+    val figures = hourFigures(pal, slots, pts, height, 15f, 21f, width)
+    return HourCurve(temps, pts, figures, freezeLayout(temps, (30 + dC + 66 + low / amp * 44).toFloat(), wa, figures.map { it.box }))
+  }
 }
+
+/** The curve of the temperatures of the hours as drawn: its values, its points (dp), its figures, its line of 0 °C. */
+internal class HourCurve(val temps: List<Double>, val pts: List<Offset>, val figures: List<Figure>, val freeze: FreezeLayout?)
 
 /**
  * The hours in « Nuages » (the card's `hoursBlock` of 2026-12-12): a column per hour, its icon (28 px), the clouds by level, the
@@ -167,23 +182,14 @@ internal fun DrawScope.drawAiryHours(m: TextMeasurer, h: AiryHourPlan, pal: Boar
   list.forEachIndexed { i, x -> column(pal, cw * i, cw, height, pal.glow(x.sun, x.day, height * k), i == 0, 9f, 2f) }
   h.newDay.forEachIndexed { i, d -> if (d) dayLine(pal, cw * i - 0.5f, height) }
   list.forEachIndexed { i, x -> familyIcon(x.kind, cw * (i + 0.5f) * k, 16f * k, 28f * k, pal) }
-  h.stormLevels.forEachIndexed { i, r -> if (r > 0) cardBolt(cw * (i + 1) - 15, 3f, 13f, stormColour(pal, r)) }
+  h.bolts.forEach { (i, r) -> cardBolt(cw * (i + 1) - 15, 3f, 13f, stormColour(pal, r)) }
   // The clouds: an hour across its column, 4 px off its sides, as the rain.
   if (h.dC > 0) list.forEachIndexed { i, x -> h.sky[x.ts]?.let { cloudStrokes(pal, cw * i + cw / 2, cw - 8, 32f, it) } }
-  // The curve: at least 4 °C from top to bottom, so that 2° never looks like a fall; its scale over all the hours.
-  val temps = list.map { it.temp }
-  val mn = temps.min()
-  val mx = temps.max()
-  val amp = maxOf(4.0, mx - mn)
-  val low = (mn + mx) / 2 - amp / 2
-  val pts = temps.mapIndexed { i, t -> Offset(cw * (i + 0.5f) * k, (30 + h.dC + 66 - ((t - low) / amp * 44).toFloat()) * k) }
-  val texts = list.map { "${HomeBoard.fmt(it.temp)}°" }
-  val tops = labelTops(m, pts, texts, 15f, 21f)
-  // The line of 0 °C gives way to the figures written across it.
-  freezeLine(m, pal, temps, (30 + h.dC + 66 + low / amp * 44).toFloat(), h.wa, texts.indices.map { figureBox(texts[it], 15f, pts[it].x / k, tops[it]) })
-  drawPath(smoothPath(pts), tempBrush(pal, temps, h.wa * k), style = Stroke(4f * k, cap = StrokeCap.Round))
-  // Each figure made to read where it is written, on the glow of its column (the card's `tempOnGlow`).
-  list.forEachIndexed { i, x -> label(m, texts[i], pts[i].x, tops[i], 15f, pal.tempOnGlow(x.temp, pal.glowPaint(x.sun, x.day), tops[i] + 9, height), lineHeight = 1.2f) }
+  // The curve, its figures and its line of 0 °C, as the plan lays them out ([AiryHourPlan.curve]).
+  val c = h.curve(pal) { textWidth(m, AnnotatedString(it), 15f, FontWeight.Bold) }
+  drawFreeze(m, pal, c.freeze)
+  drawPath(smoothPath(c.pts.map { it * k }), tempBrush(pal, c.temps, h.wa * k), style = Stroke(4f * k, cap = StrokeCap.Round))
+  for (f in c.figures) label(m, f.text, f.x * k, f.top, f.size, f.ink, lineHeight = 1.2f)
   // The light: its band reaches 4 px into the top of the zone of the rain; the peak of each day written.
   if (h.dL > 0) {
     val xy = lightLine(pal, h.lit.map { ((it.t + 1800 - h.t0).toFloat() / 3600) * cw to it.v }, h.top, 98 + h.dC + 2, h.dL + 6, h.wa, h.peaks)
@@ -238,6 +244,9 @@ internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayC
   /** The level of the storm of each day ([HomeBoard.stormOfDay]), for the bolt after its name; 0 none. */
   val storms: List<Int> = stormsOfDays(p, now, days)
 
+  /** The level of the bolt after the name of each day ([dayBoltOf]): null, none. */
+  val dayBolts: List<Int?> = storms.map(::dayBoltOf)
+
   /** The middle of the hour [hour] (0 to 24) of the day [i], 6 px off the sides of its column. */
   fun xIn(i: Int, hour: Double): Float = cw * i + 6 + (hour / 24).toFloat() * (cw - 12)
 
@@ -252,6 +261,21 @@ internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayC
   val hasG = days.any { it.gust != null }
   val height = 241f + sh + am + (if (hasG) 16f else 0f) + d
   val top = maxOf(60.0, lit.maxOfOrNull { HomeBoard.clearSky(p, it.third, it.third + 10_800) } ?: 0.0)
+
+  /** The scale of the temperatures: the curve from 80 to 156 px (under the clouds and the line of sunshine). */
+  private val scale = HomeBoard.dayScale(days, curve, 0)
+
+  fun yOf(t: Double): Float = (156 - (t - scale.first) / (scale.second - scale.first) * 76 + dC + sh).toFloat()
+
+  /** The window of the one curve of the hours over the days, where it crosses one at least. */
+  val frame: CurveFrame? = curve?.let { CurveFrame(it, 0, days.size, cw, ::yOf, 56 + dC + sh, 176 + dC + sh) }?.takeIf { it.cols > 0 }
+
+  /**
+   * The figures of the days and the line of 0 °C ([dayFigures]): 16 and 14 px, the highest 27 px over its point, each made to read
+   * where it is written, on the glow of its column, the night and the veil over it ([daysInk], the card's `tempOnGlow`); a figure
+   * written across the edge of a day (the curve goes on from one day to the next) reads on the columns of both.
+   */
+  fun figures(pal: BoardPalette, width: (String, Boolean) -> Float): DayFigures = dayFigures(pal, days, cw, wa, ::yOf, frame, 16f, 14f, 27f, true, daysInk(pal, days, cw, height), width)
 }
 
 /**
@@ -264,15 +288,13 @@ internal fun DrawScope.drawAiryDays(m: TextMeasurer, h: AiryDayPlan, pal: BoardP
   val days = h.days
   val cw = h.cw
   val height = h.height
-  val (lo, hi) = HomeBoard.dayScale(days, h.curve, 0)
-  fun yOf(t: Double) = (156 - (t - lo) / (hi - lo) * 76 + h.dC + h.sh).toFloat()
-  val frame = h.curve?.let { CurveFrame(it, 0, days.size, cw, ::yOf, 56 + h.dC + h.sh, 176 + h.dC + h.sh) }?.takeIf { it.cols > 0 }
+  val frame = h.frame
   days.forEachIndexed { i, d -> column(pal, cw * i, cw, height, pal.glow(d.sun, true, height * k), i == 0, 10f, 2f) }
   frame?.let { drawNights(pal, it) }
   val nameH = 15f * 1.17f
   days.forEachIndexed { i, d ->
     val cx = cw * (i + 0.5f)
-    nameWithBolt(m, if (i == 0 || h.tight) d.nameShort else d.name, cx * k, 3f, 15f, if (i == 0) pal.accent else pal.text, h.storms[i].takeIf { it > 0 }?.let { stormColour(pal, it) })
+    nameWithBolt(m, if (i == 0 || h.tight) d.nameShort else d.name, cx * k, 3f, 15f, if (i == 0) pal.accent else pal.text, h.dayBolts[i]?.let { stormColour(pal, it) })
     familyIcon(d.kind, cx * k, (3 + nameH + 1 + 17) * k, 34f * k, pal)
     // The card's `.ds`: a line of 14 px under the icon (1 px apart), a dot of 6 px, 3 px, the hours in 12 px semi-bold.
     if (h.sh > 0 && d.sunshineH != null) {
@@ -288,10 +310,7 @@ internal fun DrawScope.drawAiryDays(m: TextMeasurer, h: AiryDayPlan, pal: BoardP
   if (h.dC > 0) h.bins.forEachIndexed { i, list -> list.forEach { b -> cloudStrokes(pal, h.xIn(i, b.k * 3 + 1.5), (cw - 12) / 8, 56 + h.sh, b.sky) } }
   // Each figure made to read where it is written: on the glow of its column, the night and the veil over it (`tempOnGlow`); a
   // figure written across the edge of a day (the curve goes on from one day to the next) reads on the columns of both.
-  drawTemps(m, pal, days, cw, h.wa, height, ::yOf, frame, 16f, 14f, 27f, freeze = true) { t, x, y, sets ->
-    val cols = listOf(x - 13, x + 13).map { kotlin.math.floor(it / cw).toInt().coerceIn(0, days.size - 1) }.distinct()
-    pal.tempOnGlow(t, cols.map { pal.glowPaint(days[it].sun, true) }, y, height, sets)
-  }
+  drawTemps(m, pal, days, cw, h.wa, height, h::yOf, frame, h.figures(pal, figureWidths(m, 16f, 14f)))
   // The light: its band reaches 2 px into the top of the zone of the rain.
   if (h.dL > 0) lightLine(pal, h.lit.map { it.first to it.second }, h.top, 179 + h.dC + h.sh + 2, h.dL - 1, h.wa)
   // The rain: a bin of 3 hours at its place in the day, over the hours it knows; then its amount, the wind and the gusts.
@@ -341,6 +360,9 @@ internal class ClassicHourPlan(p: PointNow, now: Long, val strip: HomeBoard.Hour
 
   /** The level of the storm of each slot, by the one rule ([HomeBoard.stormByHour]); 0 none. */
   val stormLevels: List<Int> = HomeBoard.stormByHour(p, now).let { m -> slots.map { HomeBoard.stormLevel(m, it.ts, it.ts + strip.step * 3600L) } }
+
+  /** The bolts drawn, at the top right of their column: the index of each stormy slot and its level ([boltsOf]). */
+  val bolts: List<Pair<Int, Int>> = boltsOf(stormLevels)
   val newDay = slots.mapIndexed { i, x -> i > 0 && HomeBoard.localDay(x.ts, offsetS) != HomeBoard.localDay(slots[i - 1].ts, offsetS) }
 }
 
@@ -364,7 +386,7 @@ internal fun DrawScope.drawClassicHours(m: TextMeasurer, h: ClassicHourPlan, pal
   val height = h.height
   h.slots.forEachIndexed { i, x -> column(pal, cw * i, cw, height, SolidColor(tileBg(pal, x.day)), i == 0, 10f, 2f) }
   h.newDay.forEachIndexed { i, d -> if (d) dayLine(pal, cw * i - 0.5f, height) }
-  h.stormLevels.forEachIndexed { i, r -> if (r > 0) cardBolt(cw * (i + 1) - 17, 24f, 12f, stormColour(pal, r)) }
+  h.bolts.forEach { (i, r) -> cardBolt(cw * (i + 1) - 17, 24f, 12f, stormColour(pal, r)) }
   val tops = evenly(listOf(13 * 1.15f, 30f, 17 * 1.15f, 14f, 13 * 1.15f) + if (h.hasG) listOf(12f) else emptyList(), 5f, height - 5)
   h.slots.forEachIndexed { i, x ->
     val cx = cw * (i + 0.5f)
@@ -401,6 +423,8 @@ internal fun DrawScope.drawClassicHours(m: TextMeasurer, h: ClassicHourPlan, pal
  * storm of each day, for the bolt after its name ([stormsOfDays]).
  */
 internal class ClassicDayPlan(val days: List<HomeBoard.DayColumn>, val cw: Float, val storms: List<Int> = days.map { 0 }) {
+  /** The level of the bolt after the name of each day ([dayBoltOf]): null, none. */
+  val dayBolts: List<Int?> = storms.map(::dayBoltOf)
   val n = days.size
   val wa = cw * n
   val hasG = days.any { it.gust != null }
@@ -426,7 +450,7 @@ internal fun DrawScope.drawClassicDays(m: TextMeasurer, h: ClassicDayPlan, pal: 
   val tops = evenly(listOf(15 * 1.15f, 38f, 18 * 1.15f, 5f, 21f, 14f, 12 * 1.15f) + if (h.hasG) listOf(12f) else emptyList(), 5f, height - 5)
   h.days.forEachIndexed { i, d ->
     val cx = cw * (i + 0.5f)
-    nameWithBolt(m, d.name, cx * k, tops[0], 15f, if (i == 0) pal.accent else pal.text, h.storms[i].takeIf { it > 0 }?.let { stormColour(pal, it) }, lineHeight = 1.15f)
+    nameWithBolt(m, d.name, cx * k, tops[0], 15f, if (i == 0) pal.accent else pal.text, h.dayBolts[i]?.let { stormColour(pal, it) }, lineHeight = 1.15f)
     familyIcon(d.kind, cx * k, (tops[1] + 19) * k, 38f * k, pal)
     // The high and the low on one baseline, 6 px apart.
     val hiT = measured(m, AnnotatedString("${HomeBoard.fmt(d.tmax)}°"), 18f, pal.temperature(d.tmax))

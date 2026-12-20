@@ -124,15 +124,34 @@ object TempScale {
   /**
    * [c] lightened toward white (on a dark ground) or darkened toward black (on a light one), by steps of 5 %, until it reads at
    * [need]:1 on each of [grounds] (the card's `readableOn`, its steps added up as the card adds them); white or black at most.
+   * The card goes by the first ground only; where the grounds lie on both sides of it (the gold top of a sunny column and a
+   * dark one, a figure astride both), that way may stop short of [need]: then the other way is tried, and where neither gets
+   * there, the step of either way whose worst contrast is the best (the review of 2026-12-20). Where the card's way gets there,
+   * the colour is the card's.
    */
   fun readableOn(c: Color, grounds: List<Color>, need: Double = 4.5): Color {
-    val to = if (luminance(grounds[0]) < 0.18) Color.White else Color.Black
-    var k = 0.0
-    var out = c
-    while (k < 1 && grounds.any { contrast(out, it) < need }) {
-      k = min(1.0, k + 0.05)
-      out = mix(c, to, k)
+    fun worst(x: Color): Double {
+      var w = Double.MAX_VALUE
+      for (g in grounds) w = min(w, contrast(x, g))
+      return w
     }
-    return out
+    val first = if (luminance(grounds[0]) < 0.18) Color.White else Color.Black
+    var best = c
+    var bestWorst = worst(c)
+    if (bestWorst >= need) return c
+    for (to in listOf(first, if (first == Color.White) Color.Black else Color.White)) {
+      var k = 0.0
+      while (k < 1) {
+        k = min(1.0, k + 0.05)
+        val out = mix(c, to, k)
+        val w = worst(out)
+        if (w >= need) return out
+        if (w > bestWorst) {
+          best = out
+          bestWorst = w
+        }
+      }
+    }
+    return best
   }
 }

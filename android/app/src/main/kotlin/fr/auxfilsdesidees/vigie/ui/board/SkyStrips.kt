@@ -58,6 +58,9 @@ import kotlin.math.roundToInt
 
 private const val NB = '\u00A0'
 
+/** A figure of the curve on the sky: its [text], the [value] it writes with [digits] decimals, its middle [x], its [top], its [size]. */
+internal class SkyFigure(val text: String, val value: Double, val digits: Int, val x: Float, val top: Float, val size: Float)
+
 /** The hours from now in the sky style: a case per hour, the first twice as wide with the details of now. */
 internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, val strip: HomeBoard.HourStrip, val w: Float, val look: HomeLook, val m: SkyModel) {
   val g = SkyRows.HOURS
@@ -73,6 +76,9 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
   /** The storm by the hour, by the one rule ([HomeBoard.stormByHour]), and the level of each case (its bolt at its top right). */
   private val storms = HomeBoard.stormByHour(p, now)
   val stormLevels: List<Int> = list.map { HomeBoard.stormLevel(storms, it.ts, it.ts + 3600) }
+
+  /** The bolts drawn, at the top right of their case: the index of each stormy hour and its level ([boltsOf]). */
+  val bolts: List<Pair<Int, Int>> = boltsOf(stormLevels)
   val yT = hh + g.signs[1] + 22
   val hT = 18f
   val band = SKY_SUN_HOURS
@@ -196,6 +202,25 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
     }
 
   /**
+   * The figures of the curve on the sky: now's with its tenth (18 px, 24 px over its point), the hours' rounded (15 px, 21 px
+   * over), each in the colour of what it writes ([digits]).
+   */
+  val labels: List<SkyFigure> =
+    points.mapIndexed { i, pt ->
+      val digits = if (i == 0) 1 else 0
+      SkyFigure("${HomeBoard.fmt(temps[i], digits)}°", temps[i], digits, pt.x, pt.y - (if (i > 0) 21 else 24), if (i > 0) 15f else 18f)
+    }
+
+  /** The line of 0 °C where the curve goes through it, under the curve; it gives way to the figures written across it. */
+  val freeze: FreezeLayout? =
+    run {
+      val mn = temps.min()
+      val amp = max(4.0, temps.max() - mn)
+      val low = (mn + temps.max()) / 2 - amp / 2
+      freezeLayout(temps, (yT + hT + low / amp * hT).toFloat(), wa, labels.map { figureBox(it.text, it.size, it.x, it.top) })
+    }
+
+  /**
    * The sunrise and the sunset: a point on the line of the sun, without their time (the owner, 2026-12-13: fewer figures on the
    * sky; the moon's arc says its rise and set).
    */
@@ -258,7 +283,7 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
   }
   drawSigns(h.signs, moving)
   // The bolt of « Classique » at the top right of each stormy hour, in the colour of its level.
-  h.stormLevels.forEachIndexed { i, r -> if (r > 0) cardBolt(h.left(i) + h.width(i) - 19, h.hh + 3, 14f, stormColour(pal, r), rim = true) }
+  h.bolts.forEach { (i, r) -> cardBolt(h.left(i) + h.width(i) - 19, h.hh + 3, 14f, stormColour(pal, r), rim = true) }
   scale(k, Offset.Zero) {
     h.sunDots.forEach {
       drawCircle(SkyColours.gold, 3f, Offset(it, h.base))
@@ -269,15 +294,8 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
     }
     drawRoundRect(accent.copy(alpha = 0.8f), Offset(2.75f, 0.75f), Size(h.w1 - 5.5f, h.height - 1.5f), CornerRadius(10f), style = Stroke(1.5f))
   }
-  // The line of 0 °C where the curve goes through it, under the curve.
-  run {
-    val mn = h.temps.min()
-    val amp = max(4.0, h.temps.max() - mn)
-    val low = (mn + h.temps.max()) / 2 - amp / 2
-    // It gives way to the figures written across it.
-    val figs = h.points.mapIndexed { i, pt -> figureBox("${HomeBoard.fmt(h.temps[i], if (i == 0) 1 else 0)}°", if (i > 0) 15f else 18f, pt.x, pt.y - (if (i > 0) 21 else 24)) }
-    freezeLine(tm, pal, h.temps, (h.yT + h.hT + low / amp * h.hT).toFloat(), h.wa, figs)
-  }
+  // The line of 0 °C where the curve goes through it, under the curve ([SkyHoursPlan.freeze]).
+  drawFreeze(tm, pal, h.freeze)
   scale(k, Offset.Zero) {
     // The curve of the temperatures, its colour along it.
     val stops = h.points.mapIndexed { i, pt -> (pt.x / h.wa).coerceIn(0f, 1f) to pal.temperature(h.temps[i]) }.distinctBy { it.first }
@@ -286,7 +304,7 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
     drawPath(line, if (stops.size > 1) androidx.compose.ui.graphics.Brush.horizontalGradient(*stops.toTypedArray(), startX = 0f, endX = h.wa) else androidx.compose.ui.graphics.SolidColor(pal.temperature(h.temps[0])), style = Stroke(3.2f, cap = StrokeCap.Round))
   }
   // The texts on the sky.
-  h.points.forEachIndexed { i, pt -> skyLabel(tm, "${HomeBoard.fmt(h.temps[i], if (i == 0) 1 else 0)}°", pt.x, pt.y - (if (i > 0) 21 else 24), if (i > 0) 15f else 18f, pal.temperature(h.temps[i], if (i == 0) 1 else 0)) }
+  h.labels.forEach { skyLabel(tm, it.text, it.x, it.top, it.size, pal.temperature(it.value, it.digits)) }
   // The heights of the sun and the moon in degrees, and the graduations of the band (the first case's: its left edge).
   h.peaks.forEach { skyLabel(tm, it) }
   h.moonDegrees.forEach { skyLabel(tm, it, align = -1) }
@@ -353,6 +371,16 @@ internal class SkyDaysPlan private constructor(val p: PointNow, val now: Long, v
 
   /** The level of the storm of each day ([HomeBoard.stormOfDay]), for the bolt after its name; 0 none. */
   val stormDays: List<Int> = stormsOfDays(p, now, list)
+
+  /** The level of the bolt after the name of each day ([dayBoltOf]): null, none. */
+  val dayBolts: List<Int?> = stormDays.map(::dayBoltOf)
+
+  /**
+   * The line of 0 °C of the days ([daysFreeze]), giving way to the highs and lows [placed] on the curve and to those of the days
+   * after it: 16 and 14 px, 27 px over and 7 under their point beside the curve; 15 and 13 px, 23 over and 6 under without it.
+   */
+  fun freezeWith(placed: List<PlacedTurn>): FreezeLayout? =
+    if (frame == null) daysFreeze(null, list, cw, wa, ::yOf, placed, 15f, 13f, 23f, 6f) else daysFreeze(frame, list, cw, wa, ::yOf, placed, 16f, 14f, 27f, 7f)
 
   /** The one bolt of a stormy day: [at] its strongest hour in the clouds (dp), [lv] its level, [seed] its flash's. */
   class DayBolt(val at: Offset, val lv: Int, val seed: Int)
@@ -451,14 +479,7 @@ private fun DrawScope.skyTemps(tm: TextMeasurer, h: SkyDaysPlan, pal: BoardPalet
   }
   val placed = f?.let { placeDaily(tm, it, 16f, 14f, 27f) }.orEmpty()
   // The line of 0 °C gives way to the figures written across it: the highs and lows of the curve, those of the other days.
-  val holes =
-    placed.map { it.box } +
-      h.list.indices.drop(nc).flatMap { i ->
-        val d = h.list[i]
-        val big = if (f == null) 15f to 13f else 16f to 14f
-        listOf(figureBox("${HomeBoard.fmt(d.tmax)}°", big.first, mx[i].x, mx[i].y - (if (f == null) 23f else 27f)), figureBox("${HomeBoard.fmt(d.tmin)}°", big.second, mn[i].x, mn[i].y + (if (f == null) 6f else 7f)))
-      }
-  freezeLine(tm, pal, f?.hours.orEmpty().map { it.c } + h.list.drop(nc).flatMap { listOf(it.tmax, it.tmin) }, h.yOf(0.0), h.wa, holes)
+  drawFreeze(tm, pal, h.freezeWith(placed))
   scale(k, Offset.Zero) {
     if (nc < h.n) {
       val a = mx.drop(nc)
@@ -534,7 +555,7 @@ internal fun DrawScope.drawSkyDaysTop(tm: TextMeasurer, h: SkyDaysPlan, pal: Boa
     it += DaysClear(lines, boxes)
   }
   h.list.forEachIndexed { i, d ->
-    val bolt = h.stormDays[i].takeIf { it > 0 }?.let { stormColour(pal, it) }
+    val bolt = h.dayBolts[i]?.let { stormColour(pal, it) }
     nameWithBolt(tm, if (h.tight) d.nameShort else d.name, h.cw * (i + 0.5f) * k, 2f, 15f, SkyColours.text, bolt, shadow = Shadow(SkyColours.halo, Offset.Zero, 3f * k))
     val mm = d.rainMm
     if (mm != null) skyLabel(tm, HomeBoard.dayRainText(mm)!!, h.cw * (i + 0.5f), h.yRain, if (h.tight) 11f else 13f, if (mm >= 0.5) pal.rainLight else pal.t3, lineHeight = 1f)

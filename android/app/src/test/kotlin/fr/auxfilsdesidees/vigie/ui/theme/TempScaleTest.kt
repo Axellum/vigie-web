@@ -146,6 +146,73 @@ class TempScaleTest {
     }
   }
 
+  /**
+   * Where the figures of the widgets stand on their columns (the middle of a figure, the height of its column, dp): the strips of
+   * the hours (192 or 206 tall, their figures 19 px over a curve from 48 to 92), of the days (236 to 264, 15 and 13 px around a
+   * curve from 74 to 150), the frise (its figure under the icon, from the small one to the tall one).
+   */
+  private val widgetPlaces =
+    listOf(192f to 37f, 192f to 60f, 206f to 81f, 206f to 100f, 236f to 57f, 236f to 110f, 264f to 133f, 264f to 165f) +
+      listOf(40f to 33.4f, 52f to 33.4f, 60f to 43.8f, 110f to 43.8f, 120f to 56.9f, 200f to 56.9f, 120f to 73.8f)
+
+  /** [g] under the glow [p] of a column [h] tall at [y] (its stops as drawn, at x/255). */
+  private fun underGlow(g: Color, p: BoardPalette.GlowPaint, y: Float, h: Float): Color {
+    val st = p.stops.map { (o, a) -> o to Math.round(a * 255) / 255f }
+    val f = (y / h).coerceIn(0f, 1f)
+    var a = st.last().second
+    for (i in 1 until st.size) if (f <= st[i].first) {
+      a = st[i - 1].second + (st[i].second - st[i - 1].second) * (f - st[i - 1].first) / (st[i].first - st[i - 1].first)
+      break
+    }
+    return TempScale.mix(g, p.colour, a.toDouble())
+  }
+
+  /**
+   * The figures of the widgets on the glow of their columns: at 4.5:1 on each ground wherever a colour can be (white or black
+   * does); where none can (the glow of a sunny column brings the blue of « Sky », the grey of « System », to the middle grey: 1.5 %
+   * of these cases), the best that can be, as white or black would; and never worse than the colour of the table, which fell
+   * under 4.5 there (the review of 2026-12-20: -10° on a column of sun 0.6 at 2.8:1 in dark glass).
+   */
+  @Test
+  fun `the figures of the widgets read on the glow of their columns, in every style`() {
+    var bare = 0
+    for (style in WidgetStyle.entries) for (pct in listOf(30, 50, 95)) {
+      val w = WidgetColors.resolve(WidgetAppearance(style = style, opacityPct = pct))
+      val pal = w.boardPalette()
+      for (s in 0..10) for (day in listOf(true, false)) for ((h, y) in widgetPlaces) {
+        val paint = pal.glowPaint(s / 10.0, day)
+        val gs = w.grounds.flatMap { g -> listOf(y - 7, y + 7).map { underGlow(g, paint, it, h) } }
+        for (d in -25..40) {
+          val ink = pal.columnInk(d.toDouble(), s / 10.0, day, y, h)
+          val worst = gs.minOf { TempScale.contrast(ink, it) }
+          val table = gs.minOf { TempScale.contrast(pal.temperature(d.toDouble()), it) }
+          val ends = maxOf(gs.minOf { TempScale.contrast(Color.White, it) }, gs.minOf { TempScale.contrast(Color.Black, it) })
+          val what = "$style $pct % sun $s day $day $d °C at $y of $h: ${"%.2f".format(worst)}"
+          if (ends >= 4.5) assertTrue(what, worst >= 4.5) else assertTrue("$what, ${"%.2f".format(ends)} at best", worst >= ends - 0.06)
+          assertTrue("$what, the table ${"%.2f".format(table)}", worst >= minOf(4.5, table))
+          if (table < 4.5 && ends >= 4.5) bare++
+        }
+      }
+    }
+    assertTrue(bare > 0)
+  }
+
+  @Test
+  fun `a colour is made to read on grounds astride the middle grey, from either side`() {
+    // The first ground just darker than the middle (white would read on it), the second light: only black reads on both.
+    val grounds = listOf(Color(117, 117, 117), Color(170, 170, 170))
+    assertTrue(TempScale.luminance(grounds[0]) < 0.18)
+    val c = Color(0xFF8A6BFF)
+    val out = TempScale.readableOn(c, grounds)
+    assertTrue(grounds.all { TempScale.contrast(out, it) >= 4.5 })
+    // Neither end reads on both: the best of the two, never the worse.
+    val hard = listOf(Color(100, 100, 100), Color(170, 170, 170))
+    val best = TempScale.readableOn(c, hard)
+    val worst = hard.minOf { TempScale.contrast(best, it) }
+    assertTrue(worst >= hard.minOf { TempScale.contrast(Color.Black, it) } - 0.01)
+    assertTrue(worst > hard.minOf { TempScale.contrast(Color.White, it) })
+  }
+
   @Test
   fun `the three read the one scale`() {
     for ((_, palette) in themes) {

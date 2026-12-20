@@ -354,9 +354,7 @@ private fun TileView(t: NearbyBoard.Tile, pal: BoardPalette, modifier: Modifier)
       overflow = TextOverflow.Ellipsis,
     )
     if (t.detail.isNotEmpty()) {
-      // The feels-like written there in the colour of its temperature, as the card writes it (`tempSpan`).
-      val detail = t.detailTempC?.let { coloured(t.detail, "${HomeBoard.fmt(it)}°", pal.temperature(it)) } ?: AnnotatedString(t.detail)
-      Text(detail, color = pal.t2, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+      Text(tileDetail(t, pal), color = pal.t2, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
     }
   }
 }
@@ -703,3 +701,7 @@ private fun Rose(aspects: List<String>, colour: Color, pal: BoardPalette) {
     }
   }
 }
+
+/** The line under the value of a tile of a beach kept: the feels-like written there in the colour of its temperature, as the card writes it (`tempSpan`). */
+internal fun tileDetail(t: NearbyBoard.Tile, pal: BoardPalette): AnnotatedString =
+  t.detailTempC?.let { coloured(t.detail, "${HomeBoard.fmt(it)}°", pal.temperature(it)) } ?: AnnotatedString(t.detail)

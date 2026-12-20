@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -71,7 +72,15 @@ internal data class BoardPalette(
   }
 
   /** The paint of a « Lueur » ([glow]): its colour, and its opacity at the top, at 38 % of the height and at the foot. */
-  class GlowPaint(val colour: Color, val stops: List<Pair<Float, Float>>)
+  class GlowPaint(val colour: Color, val stops: List<Pair<Float, Float>>) {
+    /** Its opacity [y] px down a column [h] px tall, as drawn (each stop at x/255). */
+    fun at(y: Float, h: Float): Float {
+      val f = (y / h).coerceIn(0f, 1f)
+      fun drawn(i: Int) = Math.round(stops[i].second * 255) / 255f
+      for (i in 1 until stops.size) if (f <= stops[i].first) return drawn(i - 1) + (drawn(i) - drawn(i - 1)) * (f - stops[i - 1].first) / (stops[i].first - stops[i - 1].first)
+      return drawn(stops.size - 1)
+    }
+  }
 
   /** The card's `glowPaint`. */
   fun glowPaint(sun: Double?, day: Boolean): GlowPaint {
@@ -98,32 +107,59 @@ internal data class BoardPalette(
   fun tempOnGlow(t: Double?, paints: List<GlowPaint>, y: Float, h: Float, sets: List<List<Pair<Color, Float>>>): Color {
     if (t == null) return t2
     val base = temperature(t)
-    fun drawn(a: Float) = Math.round(a * 255) / 255f
-    fun at(st: List<Pair<Float, Float>>, yy: Float): Float {
-      val f = (yy / h).coerceIn(0f, 1f)
-      for (i in 1 until st.size) if (f <= st[i].first) return st[i - 1].second + (st[i].second - st[i - 1].second) * (f - st[i - 1].first) / (st[i].first - st[i - 1].first)
-      return st.last().second
+    // Each paint at the top and at the foot of the figure, as drawn (its stops at x/255); the key in units of 1/255, colours in
+    // 8 bits as they are drawn and mixed ([TempScale.mix]).
+    val tops = FloatArray(paints.size)
+    val feet = FloatArray(paints.size)
+    val key = ArrayList<Long>(paints.size + 4)
+    paints.forEachIndexed { i, p ->
+      tops[i] = p.at(y - 7, h)
+      feet[i] = p.at(y + 7, h)
+      key += (p.colour.toArgb().toLong() and 0xFFFFFFFFL) shl 16 or (Math.round(tops[i] * 255).toLong() shl 8) or Math.round(feet[i] * 255).toLong()
     }
-    // Each paint at the top and at the foot of the figure.
-    val ends = paints.map { p -> p.stops.map { (o, a) -> o to drawn(a) }.let { st -> Triple(p.colour, at(st, y - 7), at(st, y + 7)) } }
-    val overs = sets.ifEmpty { listOf(emptyList()) }.map { s -> s.filter { it.second > 0 } }
-    val key = GlowKey(grounds, base, ends.map { (c, a, b) -> Triple(c, Math.round(a * 255), Math.round(b * 255)) }, overs.map { o -> o.map { it.first to Math.round(it.second * 255) } })
-    return GLOW_INKS.getOrPut(key) {
-      val gs =
-        grounds.flatMap { g ->
-          ends.flatMap { (col, top, foot) ->
-            overs.flatMap { over -> listOf(top, foot).map { a -> (listOf(col to a) + over).fold(g) { under, (k, o) -> TempScale.mix(under, k, o.toDouble()) } } }
-          }
-        }
-      TempScale.readableOn(base, gs, 4.55) // 4.55: the grounds are worked out to the unit of each channel, as the page draws them
+    val overs = if (sets.isEmpty()) listOf(emptyList()) else sets.map { s -> s.filter { it.second > 0 } }
+    for (o in overs) {
+      key += -1L // between the sets
+      for ((c, a) in o) key += (c.toArgb().toLong() and 0xFFFFFFFFL) shl 8 or Math.round(a * 255).toLong()
     }
+    val k = GlowKey(grounds, base.toArgb(), key)
+    synchronized(GLOW_INKS) { GLOW_INKS[k] }?.let { return it }
+    val gs = ArrayList<Color>(grounds.size * paints.size * overs.size * 2)
+    for (g in grounds) for (i in paints.indices) for (over in overs) for (a in floatArrayOf(tops[i], feet[i])) {
+      var under = TempScale.mix(g, paints[i].colour, a.toDouble())
+      for ((c, o) in over) under = TempScale.mix(under, c, o.toDouble())
+      gs += under
+    }
+    val ink = TempScale.readableOn(base, gs, 4.55) // 4.55: the grounds are worked out to the unit of each channel, as the page draws them
+    synchronized(GLOW_INKS) { GLOW_INKS[k] = ink }
+    return ink
   }
 
-  private data class GlowKey(val grounds: List<Color>, val base: Color, val ends: List<Triple<Color, Int, Int>>, val overs: List<List<Pair<Color, Int>>>)
+  /**
+   * The colour of a temperature [t] written on a column of the strips, its glow by [sun] and [day] ([glowPaint]), the middle of
+   * the figure [y] px down a column [h] px tall ([tempOnGlow]).
+   */
+  fun columnInk(t: Double, sun: Double?, day: Boolean, y: Float, h: Float): Color = tempOnGlow(t, glowPaint(sun, day), y, h)
+
+  /** The key of an ink of [tempOnGlow]: the grounds, the colour of the degree, the paints and the layers over them, in 8 bits. */
+  private data class GlowKey(val grounds: List<Color>, val base: Int, val rest: List<Long>)
 
   companion object {
-    /** The inks of [tempOnGlow], worked out once each. */
-    private val GLOW_INKS = java.util.concurrent.ConcurrentHashMap<GlowKey, Color>()
+    /**
+     * The inks of [tempOnGlow], worked out once each: the last 1024 used (a board writes a few dozen figures; the glow of a column
+     * goes by its share of sun, so the keys are many over time, and a map without a bound grew without end in the tests).
+     */
+    private const val GLOW_INKS_MOST = 1024
+    private val GLOW_INKS =
+      object : LinkedHashMap<GlowKey, Color>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<GlowKey, Color>?): Boolean = size > GLOW_INKS_MOST
+      }
+
+    /** How many inks of [tempOnGlow] are kept (for the tests). */
+    internal fun glowInksKept(): Int = synchronized(GLOW_INKS) { GLOW_INKS.size }
+
+    /** The last palette of the boards and the palette of the app it was made from ([current]). */
+    @Volatile private var lastCurrent: Pair<AppPalette, BoardPalette>? = null
 
     /**
      * The palette of the boards in the theme of the app (« Couleurs de l'appli »): [Light] over a light theme, else [Dark];
@@ -133,8 +169,11 @@ internal data class BoardPalette(
     val current: BoardPalette
       get() {
         val p = VigieColors.palette
+        lastCurrent?.let { (from, board) -> if (from === p) return board }
         val base = (if (p.light) Light else Dark).copy(grounds = p.grounds)
-        return p.boardAccent?.let { base.copy(accent = it) } ?: base
+        val board = p.boardAccent?.let { base.copy(accent = it) } ?: base
+        lastCurrent = p to board
+        return board
       }
 
     private fun c(hex: Long) = Color(0xFF000000 or hex)
