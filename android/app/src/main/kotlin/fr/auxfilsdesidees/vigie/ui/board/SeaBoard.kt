@@ -262,6 +262,26 @@ internal object SeaBoard {
       else HomeBoard.hourOnly(ts, offsetS)
     }
 
+  /**
+   * Positions the tick labels along [totalWidth] px: keeps all ticks at their quarter when they fit with [minGap] px
+   * between them; otherwise shows only the first and last tick (the owner's choice of 2026-12-19 for 360 dp).
+   */
+  internal fun placeTicks(widths: List<Int>, totalWidth: Int, minGap: Int): List<Pair<Int, Int>> {
+    if (widths.isEmpty()) return emptyList()
+    if (widths.size == 1) return listOf(0 to 0)
+    val n = widths.size
+    val all = widths.indices.map { i -> i to (totalWidth * i / n.toFloat()).toInt() }
+    val fitsAll =
+      all.indices.all { i ->
+        val end = all[i].second + widths[i]
+        if (i + 1 < all.size) end + minGap <= all[i + 1].second else end <= totalWidth
+      }
+    if (fitsAll) return all
+    val lastIdx = widths.lastIndex
+    val lastX = totalWidth - widths[lastIdx]
+    return if (widths[0] + minGap <= lastX) listOf(0 to 0, lastIdx to lastX) else listOf(0 to 0)
+  }
+
   /** The widths of the name and of the verdict in a row of [w] dp: the card's `nameW` and `verdW`. */
   fun activityWidths(w: Float): Pair<Float, Float> = (w * 0.24f).coerceIn(88f, 120f).roundToInt().toFloat() to (w * 0.27f).coerceIn(100f, 150f).roundToInt().toFloat()
 

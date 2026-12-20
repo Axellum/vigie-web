@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.PathParser
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.TownReading
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
@@ -76,7 +77,9 @@ internal object TownPicker {
       val from = FROM_ZOOM[cls] ?: return null
       if (zoom < from) return null
       val raw = text("name") ?: return null
-      val name = text("name:fr") ?: text("name:latin") ?: raw
+      val name =
+        if (Lang.en) text("name:en") ?: text("name_en") ?: text("name:latin") ?: raw
+        else text("name:fr") ?: text("name:latin") ?: raw
       val order = (if (num("capital") == 2.0) 0 else 1) * 1e6 + CLASS_ORDER.getValue(cls) * 1e4 + (num("rank") ?: 99.0) * 10
       return Candidate(name, raw, lat, lon, order)
     }
