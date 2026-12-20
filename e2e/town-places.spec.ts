@@ -1,12 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
+import { recordedBasemap } from './basemap-tiles';
+import { openSources } from './layers';
 
-// The beaches and the ski areas of the API's list of the towns (`kind` and `place_id`, ADR 0095 of vigie-api) get their pill among
-// the towns of the home map, as on the card of Home Assistant: the ski areas from zoom 5, the beaches from zoom 6.5, a small icon
-// before the name. Their card is a town's, with a button to the Sea page of the nearest surf spot within 5 km (a beach) or to the
-// Mountain page (a ski area), and none otherwise. e2e/mock-api.mjs puts three places in the list: a beach of Hossegor 0.6 km from
-// the recorded surf spot, the ski area of the recorded Mountain page and a beach of Nice with no surf spot near it.
+// The beaches and the ski areas of the API's list of the towns (`kind` and `place_id`, ADR 0095 of vigie-api) get their pill on the
+// home map in the room the towns leave: the ski areas from zoom 5, the beaches from zoom 6.5, a small icon before the name, the ski
+// areas with the most lifts first. Their card is a town's, with a button to the Sea page of the nearest surf spot within 5 km (a
+// beach) or to the Mountain page (a ski area), and none otherwise. e2e/mock-api.mjs puts in the list the real beaches and ski areas
+// of the Mont-Blanc, of Hossegor to Biarritz and of Nice (fixtures/town-places.json). The towns come from the recorded tiles of the
+// base map (e2e/basemap-tiles.ts): those of Hossegor are recorded at zooms 10 and 11; elsewhere, from zoom 9, there are none, and
+// the places are alone.
 
 test.use({ serviceWorkers: 'block' }); // the requests counted are the page's own, not a copy kept by the worker
+test.beforeEach(({ page }) => recordedBasemap(page));
 
 function collectErrors(page: Page): string[] {
 	const errors: string[] = [];
@@ -42,6 +47,47 @@ const jump = (page: Page, lon: number, lat: number, zoom: number) =>
 
 const place = (page: Page, name: string) => page.locator(`[data-testid="town-pill"][data-town="${name}"]`);
 
+/** The list of the places of the API answered as not usable: the map has its towns alone, as before the places. */
+const withoutPlaces = (page: Page) =>
+	page.route('**/data/town-places.json?*', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({ usable: false, kind: new URL(route.request().url()).searchParams.get('kind') })
+		})
+	);
+
+/**
+ * The names of the pills of the towns (`town`) or of the places of one kind, once the weather of the towns is no longer asked and
+ * they have not changed for 2 s.
+ */
+async function settledPills(page: Page, kind: 'town' | 'beach' | 'ski_area'): Promise<string[]> {
+	let asking = 0;
+	const data = (url: string) => /\/data\/towns/.test(url);
+	page.on('request', (r) => data(r.url()) && asking++);
+	page.on('requestfinished', (r) => data(r.url()) && asking--);
+	page.on('requestfailed', (r) => data(r.url()) && asking--);
+	const read = () =>
+		page.locator('[data-testid="town-pill"]').evaluateAll(
+			(els, k) =>
+				els
+					.filter((e) => ((e as HTMLElement).dataset.placeKind ?? 'town') === k)
+					.map((e) => (e as HTMLElement).dataset.town ?? '')
+					.sort(),
+			kind
+		);
+	let last = '';
+	let since = Date.now();
+	for (const end = Date.now() + 30_000; Date.now() < end; await page.waitForTimeout(250)) {
+		const now = JSON.stringify(await read());
+		if (asking > 0 || now !== last) {
+			last = now;
+			since = Date.now();
+		} else if (Date.now() - since >= 2000) break;
+	}
+	return JSON.parse(last || '[]');
+}
+
 async function openHome(page: Page) {
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
@@ -64,7 +110,7 @@ test('a ski area has its pill from zoom 5, its card a button to its Mountain pag
 	const asked = watchPlaces(page);
 	await openHome(page);
 
-	await jump(page, 6.9453, 45.964, 9);
+	await jump(page, 6.9453, 45.964, 11);
 	const pill = place(page, 'Les Grands Montets');
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'ski_area');
@@ -92,23 +138,23 @@ test('a beach has its pill from zoom 6.5, its card a button to the Sea page of t
 	await openHome(page);
 
 	// Close enough for the ski areas, not for the beaches: no pill of the beach.
-	await jump(page, -1.443, 43.665, 6);
+	await jump(page, -1.4454, 43.6569, 6);
 	await page.waitForTimeout(2000);
-	await expect(place(page, 'Plage Centrale')).toHaveCount(0);
+	await expect(place(page, 'Plage Notre-Dame')).toHaveCount(0);
 
-	await jump(page, -1.443, 43.665, 11);
-	const pill = place(page, 'Plage Centrale');
+	await jump(page, -1.4454, 43.6569, 13);
+	const pill = place(page, 'Plage Notre-Dame');
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'beach');
-	await expect(pill).toHaveAccessibleName(/^Plage Centrale \(plage\) : -?\d+°/);
+	await expect(pill).toHaveAccessibleName(/^Plage Notre-Dame \(plage\) : -?\d+°/);
 	expect([...asked].sort()).toEqual(['?kind=beach', '?kind=ski_area']);
 
-	const card = await openCard(page, 'Plage Centrale', info.project.name === 'mobile');
-	await expect(card).toContainText('Météo · plage · Plage Centrale');
+	const card = await openCard(page, 'Plage Notre-Dame', info.project.name === 'mobile');
+	await expect(card).toContainText('Météo · plage · Plage Notre-Dame');
 	const go = card.getByTestId('place-go');
 	await expect(go).toHaveText('Plage');
 	await expect(go).toHaveAttribute('href', '/surf/soorts-hossegor-plage-sud-point-d-or');
-	await expect(go).toHaveAccessibleName(/^Page Mer du spot Plage Sud .*, à 0,6 km$/);
+	await expect(go).toHaveAccessibleName(/^Page Mer du spot Plage Sud .*, à 0,4 km$/);
 	await go.click();
 	await expect(page).toHaveURL(/\/surf\/soorts-hossegor-plage-sud-point-d-or$/);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
@@ -118,7 +164,7 @@ test('a beach with no surf spot within 5 km has its pill and a card without a bu
 	page
 }, info) => {
 	await openHome(page);
-	await jump(page, 7.2632, 43.6935, 12);
+	await jump(page, 7.2905, 43.6924, 13);
 	const pill = place(page, 'Bains Militaires');
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'beach');
@@ -129,12 +175,47 @@ test('a beach with no surf spot within 5 km has its pill and a card without a bu
 	await expect(card.getByTestId('place-go')).toHaveCount(0);
 });
 
-test('the towns keep their pills where the places are drawn', async ({ page }) => {
+test('a beach never takes the room of a town: the towns have the same pills with the places as without them', async ({
+	page,
+	context
+}) => {
+	// The towns alone, as before the places (the same site, the same tiles, the same weather).
+	const alone = await context.newPage();
+	await recordedBasemap(alone);
+	await withoutPlaces(alone);
+	await openHome(alone);
+	await jump(alone, -1.41, 43.655, 11);
+	await expect(alone.locator('[data-testid="town-pill"]').first()).toBeVisible({ timeout: 20_000 });
+	const towns = await settledPills(alone, 'town');
+	await alone.close();
+	expect(towns.length).toBeGreaterThan(5);
+
 	await openHome(page);
-	await jump(page, -1.443, 43.665, 11);
-	await expect(place(page, 'Plage Centrale')).toBeVisible({ timeout: 20_000 });
-	// Towns of the base map, with no kind of place, are still there.
-	await expect
-		.poll(() => page.locator('[data-testid="town-pill"]:not([data-place-kind])').count(), { timeout: 15_000 })
-		.toBeGreaterThan(0);
+	await jump(page, -1.41, 43.655, 11);
+	await expect(page.locator('[data-testid="town-pill"][data-place-kind="beach"]').first()).toBeVisible({
+		timeout: 20_000
+	});
+	expect(await settledPills(page, 'town')).toEqual(towns);
+	expect((await settledPills(page, 'beach')).length).toBeGreaterThan(0);
+
+	// The credit of the list of the towns, its beaches and ski areas, in French on the French page.
+	await openSources(page);
+	const sources = page.getByTestId('sources-popover');
+	await expect(sources).toContainText('Villes : choisies par Vigie dans la Liste des communes de France');
+	await expect(sources).toContainText(
+		'avec les plages et les domaines skiables de France des catalogues de Vigie'
+	);
+	await expect(sources).not.toContainText('Towns: chosen by Vigie');
+});
+
+test('between two ski areas too close for both, the one with more lifts has the pill', async ({ page }) => {
+	await openHome(page);
+	// Les Houches (14 lifts) and the Aiguille du Midi (4 lifts), 12 km apart, their real sizes (fixtures/ski-snow-summary.json):
+	// at zoom 9 their pills would touch. No town here (the tiles of this view are not recorded): the ski areas alone.
+	await jump(page, 6.84, 45.91, 9);
+	await expect(place(page, 'Les Houches (Chamonix)')).toBeVisible({ timeout: 20_000 });
+	await expect(place(page, 'Aiguille du Midi (Chamonix)')).toHaveCount(0);
+	// Closer, the smaller one has its pill too.
+	await jump(page, 6.9116, 45.8891, 11);
+	await expect(place(page, 'Aiguille du Midi (Chamonix)')).toBeVisible({ timeout: 20_000 });
 });

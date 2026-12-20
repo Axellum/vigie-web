@@ -218,10 +218,13 @@ test('the country page tells its sources in its own words, and folds their credi
 	await expect(credit).toBeVisible();
 });
 
-test('every view of the dock is in sight, on a phone too, down to 320 px', async ({ page }) => {
-	for (const size of [page.viewportSize()!, { width: 320, height: 640 }]) {
-		await page.setViewportSize(size);
-		for (const lang of ['fr', 'en']) {
+// One test per screen and per language, four pages each (five in French, with the drawer of the map). A single test for all of
+// them loaded eighteen pages: 17 s on the fastest machines of the CI, 29 to 30 s of its 30 on the slowest.
+for (const screen of ["the project's screen", 'a screen 320 px wide'])
+	for (const lang of ['fr', 'en'])
+		test(`every view of the dock is in sight, on ${screen}, in ${lang}`, async ({ page }) => {
+			const size = screen === 'a screen 320 px wide' ? { width: 320, height: 640 } : page.viewportSize()!;
+			await page.setViewportSize(size);
 			for (const path of ['/sources', '/?', '/sea', '/mountain']) {
 				await page.goto(`${path}${path.includes('?') ? '' : '?'}lang=${lang}`);
 				const dock = page.getByRole('navigation', { name: 'Vigie' });
@@ -238,16 +241,19 @@ test('every view of the dock is in sight, on a phone too, down to 320 px', async
 					size.width
 				);
 			}
-		}
-		await page.goto('/?lang=fr');
-		await expect(page.getByTestId('top-search-pill')).toBeVisible();
-		await expect(page.getByTestId('top-actions-pill')).toBeVisible();
-		await expandDrawer(page);
-		await expect(
-			page.getByRole('heading', { level: 2, name: /^(Le point|Alertes dans la zone visible)/ })
-		).toBeVisible();
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
-	}
+			if (lang !== 'fr') return;
+			await page.goto('/?lang=fr');
+			await expect(page.getByTestId('top-search-pill')).toBeVisible();
+			await expect(page.getByTestId('top-actions-pill')).toBeVisible();
+			await expandDrawer(page);
+			await expect(
+				page.getByRole('heading', { level: 2, name: /^(Le point|Alertes dans la zone visible)/ })
+			).toBeVisible();
+			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+		});
+
+test('the dock holds the views, its menu the other pages, on a screen 320 px wide', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 640 });
 	await page.goto('/sources?lang=en');
 	// The dock holds the views; the other pages are in its menu, and the pages of the map's families stay in the footer.
 	const dock = page.getByRole('navigation', { name: 'Vigie' });

@@ -155,31 +155,89 @@ groups:
       # source stays quiet and a source that is really down alerts once. Severity stays "warning": ntfy-relay
       # sends "critical" as urgent even at night. Replayed on 7 days of Oracle's metrics (12-19/12/2026):
       # the 13 h outage of meteoalarm_atom on 12-13/12 alerts, gdacs_global's flapping does not.
+      #
+      # A breaker only moves when the source is read: a source read on demand that fails and is then not asked
+      # again keeps its breaker open for days without anything being wrong now (candhis_tr on 15/12, open for 12 h
+      # after a burst of 30 reads in ten minutes). So every rule below counts a point only when the source was also
+      # asked in the 40 min before it: a read of its cache (hit, miss or stale, scheduler included), from
+      # vigie_api_provider_cache_requests_total. A source never asked since the API started has no such series: the
+      # "or" counts it as not asked. 40 min is under half the shortest window (90 min x 0.5 = 45 min), so a burst
+      # of reads alone can never fill half of it; a source down and asked once an hour still counts 2/3 of the time.
 
       # Core non-French providers: not closed half of the last 90 min, for 10 min. A source that goes down for good
       # alerts 55 min later (45 min to fill half the window, then 10 min); the target is under an hour.
       - alert: VigieCoreProviderDown
-        expr: avg_over_time((vigie_api_provider_circuit_state{provider=~"meteoalarm_atom|open_meteo_hd|usgs_eq|emsc_seismic|nhc_storms|jtwc_storms|tsunami_warning_centers|gdacs_global|dwd_cap|eccc_alerts|noaa_nws|metservice_cap"} > bool 0)[90m:30s]) >= 0.5
+        expr: avg_over_time(((vigie_api_provider_circuit_state{provider=~"meteoalarm_atom|open_meteo_hd|usgs_eq|emsc_seismic|nhc_storms|jtwc_storms|tsunami_warning_centers|gdacs_global|dwd_cap|eccc_alerts|noaa_nws|metservice_cap"} > bool 0) * on (provider) group_left() ((sum by (provider) (increase(vigie_api_provider_cache_requests_total[40m])) > bool 0) or on (provider) 0 * max by (provider) (vigie_api_provider_circuit_state)))[90m:30s]) >= 0.5
         for: 10m
         labels:
           severity: warning
           service: vigie-api
         annotations:
           summary: 'Core provider down: {{ $labels.provider }}'
-          description: 'The breaker of {{ $labels.provider }} was not closed {{ $value | humanizePercentage }} of the last 90 min.'
+          description: 'The breaker of {{ $labels.provider }} was not closed while it was asked {{ $value | humanizePercentage }} of the last 90 min.'
 
-      # Remaining non-French providers (French providers are covered by Gatus "API · sources de France"):
+      # Remaining non-French providers (French providers have one rule per family, VigieFrenchSourcesDown below):
       # not closed more than half of the last 6 h, for 30 min. A source down for days alerts once, then
       # ntfy-relay repeats it every 6 h.
       - alert: VigieProviderDown
-        expr: avg_over_time((vigie_api_provider_circuit_state{provider!~"meteofrance.*|asnr_nuclear_notices|atmo_pollen|candhis_tr|georisques|hubeau_hydrometry|hubeau_piezometry|madininair_sargassum|shom_refmar|vigicrues_flow|vigieau|meteoalarm_atom|open_meteo_hd|usgs_eq|emsc_seismic|nhc_storms|jtwc_storms|tsunami_warning_centers|gdacs_global|dwd_cap|eccc_alerts|noaa_nws|metservice_cap"} > bool 0)[6h:30s]) >= 0.5
+        expr: avg_over_time(((vigie_api_provider_circuit_state{provider!~"meteofrance.*|asnr_nuclear_notices|atmo_pollen|candhis_tr|georisques|hubeau_hydrometry|hubeau_piezometry|madininair_sargassum|shom_refmar|vigicrues_flow|vigieau|meteoalarm_atom|open_meteo_hd|usgs_eq|emsc_seismic|nhc_storms|jtwc_storms|tsunami_warning_centers|gdacs_global|dwd_cap|eccc_alerts|noaa_nws|metservice_cap"} > bool 0) * on (provider) group_left() ((sum by (provider) (increase(vigie_api_provider_cache_requests_total[40m])) > bool 0) or on (provider) 0 * max by (provider) (vigie_api_provider_circuit_state)))[6h:30s]) >= 0.5
         for: 30m
         labels:
           severity: warning
           service: vigie-api
         annotations:
           summary: 'Provider down: {{ $labels.provider }}'
-          description: 'The breaker of {{ $labels.provider }} was not closed {{ $value | humanizePercentage }} of the last 6 h.'
+          description: 'The breaker of {{ $labels.provider }} was not closed while it was asked {{ $value | humanizePercentage }} of the last 6 h.'
+
+      # French providers, one alert per family (owner's choice of 20/12/2026), on the same measure: the sources whose
+      # breaker was not closed while they were asked half of the window. If the Meteo-France portal or its gateway falls, twenty breakers
+      # open together and send one message, not twenty. The value is the number of sources down; their names are in
+      # /v1/health (providers_summary.france_circuits_open). Meteo-France like the core providers (55 min after a
+      # clean outage), the other families like the remaining providers (3 h 30). Replayed on the week of 12-19/12/2026
+      # by tests/test_alert_rules.py. Gatus "API · sources de France" keeps its page but no longer alerts.
+      - alert: VigieFrenchSourcesDown
+        expr: count(avg_over_time(((vigie_api_provider_circuit_state{provider=~"meteofrance.*"} > bool 0) * on (provider) group_left() ((sum by (provider) (increase(vigie_api_provider_cache_requests_total[40m])) > bool 0) or on (provider) 0 * max by (provider) (vigie_api_provider_circuit_state)))[90m:30s]) >= 0.5) > 0
+        for: 10m
+        labels:
+          severity: warning
+          service: vigie-api
+          family: meteofrance
+        annotations:
+          summary: 'Meteo-France sources down: {{ $value }}'
+          description: '{{ $value }} Meteo-France source(s) were down while asked half of the last 90 min; names in /v1/health.'
+
+      - alert: VigieFrenchSourcesDown
+        expr: count(avg_over_time(((vigie_api_provider_circuit_state{provider=~"vigicrues_flow|vigieau|hubeau_hydrometry|hubeau_piezometry"} > bool 0) * on (provider) group_left() ((sum by (provider) (increase(vigie_api_provider_cache_requests_total[40m])) > bool 0) or on (provider) 0 * max by (provider) (vigie_api_provider_circuit_state)))[6h:30s]) >= 0.5) > 0
+        for: 30m
+        labels:
+          severity: warning
+          service: vigie-api
+          family: water
+        annotations:
+          summary: 'French water sources down: {{ $value }}'
+          description: '{{ $value }} French water source(s) were down while asked half of the last 6 h; names in /v1/health.'
+
+      - alert: VigieFrenchSourcesDown
+        expr: count(avg_over_time(((vigie_api_provider_circuit_state{provider=~"candhis_tr|shom_refmar|madininair_sargassum"} > bool 0) * on (provider) group_left() ((sum by (provider) (increase(vigie_api_provider_cache_requests_total[40m])) > bool 0) or on (provider) 0 * max by (provider) (vigie_api_provider_circuit_state)))[6h:30s]) >= 0.5) > 0
+        for: 30m
+        labels:
+          severity: warning
+          service: vigie-api
+          family: sea
+        annotations:
+          summary: 'French sea sources down: {{ $value }}'
+          description: '{{ $value }} French sea source(s) were down while asked half of the last 6 h; names in /v1/health.'
+
+      - alert: VigieFrenchSourcesDown
+        expr: count(avg_over_time(((vigie_api_provider_circuit_state{provider=~"georisques|asnr_nuclear_notices|atmo_pollen"} > bool 0) * on (provider) group_left() ((sum by (provider) (increase(vigie_api_provider_cache_requests_total[40m])) > bool 0) or on (provider) 0 * max by (provider) (vigie_api_provider_circuit_state)))[6h:30s]) >= 0.5) > 0
+        for: 30m
+        labels:
+          severity: warning
+          service: vigie-api
+          family: other
+        annotations:
+          summary: 'Other French sources down: {{ $value }}'
+          description: '{{ $value }} other French source(s) were down while asked half of the last 6 h; names in /v1/health.'
 
       # Providers whose global circuit_state stays CLOSED on failure (NO_BREAKER or per-key circuit).
       # _upstream() records 1 error per failed _collect(), while _spend() records 2-6 calls per attempt.

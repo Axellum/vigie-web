@@ -45,23 +45,41 @@ async function unusableSnapshot(page: Page) {
 const pills = (page: Page) => page.getByTestId('town-pill');
 const paris = (page: Page) => page.locator('[data-testid="town-pill"][data-town="Paris"]');
 
-/** The number of pills once it has not changed for 1.5 s (and is not 0). */
+/** The requests of the weather of the towns (`/data/towns-now.json`, `/data/towns.json`) each page has on their way. */
+const onTheirWay = new WeakMap<Page, Set<unknown>>();
+function trackTowns(page: Page) {
+	if (onTheirWay.has(page)) return;
+	const asked = new Set<unknown>();
+	onTheirWay.set(page, asked);
+	const towns = (url: string) => /\/data\/towns(?:-now)?\.json/.test(new URL(url).pathname);
+	page.on('request', (r) => towns(r.url()) && asked.add(r));
+	page.on('requestfinished', (r) => asked.delete(r));
+	page.on('requestfailed', (r) => asked.delete(r));
+}
+
+/**
+ * The number of pills once no weather of the towns is on its way and it has not changed for 1.5 s (and is not 0). The answers of
+ * `/data/towns.json` come one request of ten towns at a time: on a slow machine one of them can come more than 1.5 s after the
+ * one before, and the pills of its towns with it.
+ */
 async function settledCount(page: Page): Promise<number> {
+	const asked = onTheirWay.get(page)!;
 	let last = -1;
 	let since = Date.now();
 	const deadline = Date.now() + 25_000;
 	while (Date.now() < deadline) {
 		const n = await pills(page).count();
-		if (n !== last) {
+		if (n !== last || asked.size > 0) {
 			last = n;
 			since = Date.now();
 		} else if (n > 0 && Date.now() - since >= 1500) return n;
 		await page.waitForTimeout(200);
 	}
-	throw new Error(`the pills never settled (last count ${last})`);
+	throw new Error(`the pills never settled (last count ${last}, ${asked.size} request(s) on their way)`);
 }
 
 async function openFrance(page: Page) {
+	trackTowns(page);
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
 	await jumpView(page, 'France');
@@ -121,7 +139,18 @@ test('the same view has as many pills drawn from the snapshot as read cell by ce
 
 	expect(asked.towns.length).toBeGreaterThan(0);
 	expect(fromSnapshot).toBeGreaterThan(2);
-	expect(fromSnapshot).toBe(cellByCell);
+	// The same towns, not only as many. A count taken while a page still drew (16 against 17, once on main, on a slow machine of
+	// the CI) is no difference: the towns of the two pages are compared until they agree, 15 s at most.
+	const towns = (page: Page) =>
+		pills(page).evaluateAll((els) =>
+			els
+				.map((e) => (e as HTMLElement).dataset.town ?? '')
+				.sort()
+				.join(', ')
+		);
+	const drawnTowns = await towns(drawn);
+	await expect.poll(() => towns(read), { timeout: 15_000 }).toBe(drawnTowns);
+	expect(cellByCell).toBeGreaterThan(2);
 });
 
 test('the short card reads the cell of the town under the pointer, that one only; another moment reads the cells of the view', async ({

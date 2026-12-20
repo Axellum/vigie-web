@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch the public Vigie from home and push a heartbeat to the Gatus of the rented server
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/surveiller-vigie/env
+ExecStart=/usr/bin/python3 %h/.local/bin/surveiller-vigie
+TimeoutStartSec=90

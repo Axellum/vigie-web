@@ -32,9 +32,12 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   `src/lib/townsNow.ts`, `src/lib/townLayer.svelte.ts`.
 - **Beaches and ski areas get pills among the towns.** The API's list of the towns also holds the beaches and the French ski
   areas of Vigie's catalogues (`kind` and `place_id`, ADR 0095 of vigie-api). The site serves their names and places, without
-  weather, as `/data/town-places.json?kind=beach|ski_area` (read from the API once an hour, kept a day by a browser). The page
-  asks the ski areas from zoom 5 and the beaches from zoom 6.5, once a visit, and the map lays them out with the towns, by the
-  same rule as the card of Home Assistant: after the towns and before the villages, a small icon before the name. Their weather
+  weather, as `/data/town-places.json?kind=beach|ski_area` (read from the API once an hour, kept a day by a browser): a ski
+  area with its id and its size (its lifts and its drop, from the API's catalogue `/v1/ski/snow-summary`), a beach without an
+  id (its card's button needs none). The page asks the ski areas from zoom 5 and the beaches from zoom 6.5 (the zooms of the
+  card of Home Assistant), once a visit, and the map lays them out in the room the towns leave: after every town of the base
+  map, villages included, so that the towns have the same pills with or without them; the ski areas with the most lifts
+  first, then the biggest drop, then the beaches; a small icon before the name. Their weather
   is read as a town's (the snapshot, else the cell). Their card has a button to the Sea page of the nearest surf spot within
   5 km (a beach) or to the Mountain page (a ski area), none otherwise. The beach flags and the ski triangles of the "Sea" and
   "Mountain & Snow" layers stay as they were. `src/lib/townPlaces.ts`, `src/lib/townMarkers.ts`.

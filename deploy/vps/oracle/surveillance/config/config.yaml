@@ -36,8 +36,8 @@ endpoints:
       - type: ntfy
         description: "L'API Vigie ne répond plus normalement"
 
-  # Sources de France en panne (01/12/2026, décision 1 d'etat_vigie.md) : un circuit ouvert sur une source française
-  # (Météo-France, PIAF, AROME-PI…) 3 lectures de suite, soit environ 15 min.
+  # French sources down: a breaker open on a French source (Météo-France, PIAF, AROME-PI…). Since 20/12/2026 this probe
+  # only shows it on its page: vmalert sends the alert, once per family (VigieFrenchSourcesDown), through ntfy-relay.
   - name: API · sources de France
     group: Vigie public
     url: 'https://vigie.auxfilsdesidees.fr/v1/health'
@@ -45,10 +45,6 @@ endpoints:
     conditions:
       - '[STATUS] == 200'
       - 'len([BODY].providers_summary.france_circuits_open) == 0'
-    alerts:
-      - type: ntfy
-        failure-threshold: 3
-        description: 'Une source française de Vigie est en panne (circuit ouvert) depuis environ 15 min'
 
   - name: Site
     group: Vigie public
@@ -178,3 +174,28 @@ external-endpoints:
       - type: ntfy
         failure-threshold: 1
         description: "La sauvegarde ou l'envoi GPG des comptes Vigie sur Google Drive a échoué"
+
+  # Home heartbeats (20/12/2026), with a token of their own (ORACLE_GATUS_MAISON_TOKEN, so a home machine cannot fake the
+  # backup heartbeats). The pull probes « Maison / Home Assistant » and « Moteur IA (Deck) » above stay: these two
+  # say something else. Files: deploy/home/ of this repository.
+  # Pushed every 3 min by surveiller-vigie on the Deck, which watches the public Vigie from home (outside Oracle).
+  # If it stops, nobody watches Oracle from outside any more.
+  - name: Veilleur du Deck
+    group: Maison
+    token: '${ORACLE_GATUS_MAISON_TOKEN}'
+    heartbeat:
+      interval: 10m
+    alerts:
+      - type: ntfy
+        failure-threshold: 2
+        description: 'Le Deck ne surveille plus Vigie depuis la maison (veilleur arrêté, Deck éteint ou tunnel coupé) depuis 20 à 30 min'
+  # Pushed every 5 min by an automation of Home Assistant (package vigie_battement_gatus.yaml).
+  - name: Battement de HA
+    group: Maison
+    token: '${ORACLE_GATUS_MAISON_TOKEN}'
+    heartbeat:
+      interval: 15m
+    alerts:
+      - type: ntfy
+        failure-threshold: 2
+        description: "Home Assistant n'envoie plus son battement (automatisations arrêtées, HA coupé ou tunnel coupé) depuis 30 à 45 min"

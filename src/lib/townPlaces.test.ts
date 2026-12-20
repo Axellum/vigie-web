@@ -3,6 +3,7 @@ import {
 	BEACH_SPOT_KM,
 	listCredit,
 	placePagePath,
+	skiAreaSizes,
 	TOWN_PLACES_FIELDS,
 	townPlacesFromApi,
 	townPlacesOf
@@ -50,18 +51,44 @@ const answer = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('the beaches and ski areas of the API’s list of the towns, as the site serves them', () => {
-	it('keeps the places of one kind with their position, id and name, and the credit of the list alone', () => {
+	it('keeps a beach with its position and name, a ski area with its id and size too, and the credit of the list alone', () => {
 		expect(townPlacesFromApi(answer(), 'beach')).toEqual({
 			usable: true,
 			kind: 'beach',
-			fields: TOWN_PLACES_FIELDS,
-			places: [[43.4845, -1.5588, 'beach-grande-plage-1a2b', 'Grande Plage']],
+			fields: ['lat', 'lon', 'name'],
+			places: [[43.4845, -1.5588, 'Grande Plage']],
 			attribution: 'Towns: chosen by Vigie; with the beaches and ski areas of France of Vigie’s catalogues'
 		});
-		expect(townPlacesFromApi(answer(), 'ski_area')).toMatchObject({
+		const sizes = new Map([['ski-aiguille-du-midi-chamonix-5b6c', { lifts: 2, dropM: 2780 }]]);
+		expect(townPlacesFromApi(answer(), 'ski_area', sizes)).toMatchObject({
 			usable: true,
-			places: [[45.8891, 6.9116, 'ski-aiguille-du-midi-chamonix-5b6c', 'Aiguille du Midi (Chamonix)']]
+			fields: ['lat', 'lon', 'id', 'name', 'lifts', 'drop_m'],
+			places: [
+				[45.8891, 6.9116, 'ski-aiguille-du-midi-chamonix-5b6c', 'Aiguille du Midi (Chamonix)', 2, 2780]
+			]
 		});
+		// A ski area the catalogue does not hold, or no catalogue: no size, nothing made up.
+		expect(townPlacesFromApi(answer(), 'ski_area')).toMatchObject({
+			places: [
+				[45.8891, 6.9116, 'ski-aiguille-du-midi-chamonix-5b6c', 'Aiguille du Midi (Chamonix)', null, null]
+			]
+		});
+	});
+
+	it('weighs a beach without its id: 3 fields instead of 4, the button of its card needing none', () => {
+		expect(TOWN_PLACES_FIELDS.beach).toEqual(['lat', 'lon', 'name']);
+		expect(TOWN_PLACES_FIELDS.ski_area).toContain('id');
+	});
+
+	it('reads the size of a ski area in the catalogue: its lifts, its drop when its top and foot are known', () => {
+		const sizes = skiAreaSizes([
+			{ id: 'big', lifts: 52, footM: 1100, topM: 3456 },
+			{ id: 'no-height', lifts: 3, footM: null, topM: 2000 },
+			{ id: 'odd', lifts: -1, footM: 2000, topM: 1500 }
+		]);
+		expect(sizes.get('big')).toEqual({ lifts: 52, dropM: 2356 });
+		expect(sizes.get('no-height')).toEqual({ lifts: 3, dropM: null });
+		expect(sizes.get('odd')).toEqual({ lifts: null, dropM: null });
 	});
 
 	it('reads every value by the name of its field, never by its position', () => {
@@ -69,7 +96,7 @@ describe('the beaches and ski areas of the API’s list of the towns, as the sit
 		const rows = ROWS.map((row) => order.map((name) => row[FIELDS.indexOf(name)]));
 		expect(townPlacesFromApi(answer({ fields: order, towns: rows }), 'beach')).toMatchObject({
 			usable: true,
-			places: [[43.4845, -1.5588, 'beach-grande-plage-1a2b', 'Grande Plage']]
+			places: [[43.4845, -1.5588, 'Grande Plage']]
 		});
 	});
 
@@ -98,7 +125,7 @@ describe('the beaches and ski areas of the API’s list of the towns, as the sit
 		];
 		expect(townPlacesFromApi(answer({ towns }), 'beach')).toMatchObject({
 			usable: true,
-			places: [[43.4845, -1.5588, 'beach-grande-plage-1a2b', 'Grande Plage']]
+			places: [[43.4845, -1.5588, 'Grande Plage']]
 		});
 	});
 
@@ -111,16 +138,22 @@ describe('the beaches and ski areas of the API’s list of the towns, as the sit
 
 describe('the places the page reads from the site’s answer', () => {
 	it('reads the rows by the names of the fields and gives each place its kind', () => {
-		const served = townPlacesFromApi(answer(), 'ski_area');
-		expect(townPlacesOf(served)).toEqual([
+		const sizes = new Map([['ski-aiguille-du-midi-chamonix-5b6c', { lifts: 2, dropM: 2780 }]]);
+		expect(townPlacesOf(townPlacesFromApi(answer(), 'ski_area', sizes))).toEqual([
 			{
 				kind: 'ski_area',
 				id: 'ski-aiguille-du-midi-chamonix-5b6c',
 				name: 'Aiguille du Midi (Chamonix)',
 				lat: 45.8891,
-				lon: 6.9116
+				lon: 6.9116,
+				lifts: 2,
+				dropM: 2780
 			}
 		]);
+		expect(townPlacesOf(townPlacesFromApi(answer(), 'beach'))).toEqual([
+			{ kind: 'beach', id: null, name: 'Grande Plage', lat: 43.4845, lon: -1.5588, lifts: null, dropM: null }
+		]);
+		// Any order of the fields, more fields, and an answer of before (a beach with its id) read alike.
 		expect(
 			townPlacesOf({
 				usable: true,
@@ -128,22 +161,32 @@ describe('the places the page reads from the site’s answer', () => {
 				fields: ['name', 'id', 'lon', 'lat', 'more'],
 				places: [['Grande Plage', 'beach-1', -1.5588, 43.4845, 1]]
 			})
-		).toEqual([{ kind: 'beach', id: 'beach-1', name: 'Grande Plage', lat: 43.4845, lon: -1.5588 }]);
+		).toEqual([
+			{ kind: 'beach', id: null, name: 'Grande Plage', lat: 43.4845, lon: -1.5588, lifts: null, dropM: null }
+		]);
 	});
 
 	it('gives none for an answer that is not usable, of another kind, or that it cannot read, and skips a bad row', () => {
 		expect(townPlacesOf({ usable: false, kind: 'beach' })).toEqual([]);
-		expect(townPlacesOf({ usable: true, kind: 'town', fields: TOWN_PLACES_FIELDS, places: [] })).toEqual([]);
+		expect(
+			townPlacesOf({ usable: true, kind: 'town', fields: TOWN_PLACES_FIELDS.beach, places: [] })
+		).toEqual([]);
 		expect(townPlacesOf({ usable: true, kind: 'beach', fields: ['lat'], places: [[1]] })).toEqual([]);
+		// A ski area needs its id (its Mountain page).
+		expect(
+			townPlacesOf({ usable: true, kind: 'ski_area', fields: ['lat', 'lon', 'name'], places: [[45, 6, 'A']] })
+		).toEqual([]);
 		expect(townPlacesOf('nothing')).toEqual([]);
 		expect(
 			townPlacesOf({
 				usable: true,
-				kind: 'beach',
-				fields: TOWN_PLACES_FIELDS,
-				places: [[43, -1, null, 'No id'], 'row', [43, -1, 'beach-2', 'Plage']]
+				kind: 'ski_area',
+				fields: TOWN_PLACES_FIELDS.ski_area,
+				places: [[45, 6, null, 'No id', 3, 400], 'row', [45, 6, 'ski-2', 'Station', -4, 'high']]
 			})
-		).toEqual([{ kind: 'beach', id: 'beach-2', name: 'Plage', lat: 43, lon: -1 }]);
+		).toEqual([
+			{ kind: 'ski_area', id: 'ski-2', name: 'Station', lat: 45, lon: 6, lifts: null, dropM: null }
+		]);
 	});
 });
 

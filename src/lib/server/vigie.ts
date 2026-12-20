@@ -26,7 +26,13 @@ import {
 	type TownWeather
 } from '#lib/townWeather.js';
 import { TOWNS_NOW_MAX_AGE_S, townsNowFresh, townsNowFromApi, type TownsNowAnswer } from '#lib/townsNow.js';
-import { townPlacesFromApi, type TownPlaceKind, type TownPlacesAnswer } from '#lib/townPlaces.js';
+import {
+	skiAreaSizes,
+	townPlacesFromApi,
+	type SkiAreaSize,
+	type TownPlaceKind,
+	type TownPlacesAnswer
+} from '#lib/townPlaces.js';
 import {
 	eclipseFromApi,
 	eclipseListFromApi,
@@ -907,21 +913,32 @@ const townPlacesCache = new TtlCache(Date.now, 15_000, 2, 'town_places');
 
 /**
  * The beaches or the ski areas of France of the API's list of the towns (`kind`, `place_id`, ADR 0095 of vigie-api), shortened:
- * one request to the API an hour at most whatever the number of visitors, both kinds from it. An API that cannot be read, or that
- * does not give the kinds, gives "not usable", and the map draws the towns alone.
+ * one request to the API an hour at most whatever the number of visitors, both kinds from it. The size of each ski area (its
+ * lifts, its drop) comes from the catalogue the site already keeps for `/data/ski.json`; without it the ski areas are served
+ * without a size, and asked again 5 minutes later. An API that cannot be read, or that does not give the kinds, gives "not
+ * usable", and the map draws the towns alone.
  */
 export async function getTownPlaces(
 	kind: TownPlaceKind
 ): Promise<{ answer: TownPlacesAnswer; stale: boolean }> {
 	try {
-		const cached = await townPlacesCache.get<Record<TownPlaceKind, TownPlacesAnswer>>(
+		const cached = await townPlacesCache.get<Record<TownPlaceKind, TownPlacesAnswer> & { sized: boolean }>(
 			'town-places',
-			(v) => (v.beach.usable && v.ski_area.usable ? TTL_S.townPlaces : TTL_S.townPlacesUnusable) * 1000,
+			(v) =>
+				(v.beach.usable && v.ski_area.usable && v.sized ? TTL_S.townPlaces : TTL_S.townPlacesUnusable) * 1000,
 			async () => {
 				const body = await getJson('/v1/towns/weather', 30_000);
+				let sizes: Map<string, SkiAreaSize> | null = null;
+				try {
+					const { value } = await readSkiSnowSummary();
+					if (value.status === 'ok' && value.areas.length) sizes = skiAreaSizes(value.areas);
+				} catch {
+					// The ski areas are served without a size: the map then ranks them by name.
+				}
 				return {
 					beach: townPlacesFromApi(body, 'beach'),
-					ski_area: townPlacesFromApi(body, 'ski_area')
+					ski_area: townPlacesFromApi(body, 'ski_area', sizes ?? undefined),
+					sized: sizes !== null
 				};
 			}
 		);
