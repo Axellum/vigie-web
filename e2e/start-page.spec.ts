@@ -220,7 +220,10 @@ for (const scheme of ['dark', 'light'] as const)
 		);
 		const rgb = (hex: string) =>
 			`rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
-		expect(got[2].text).toBe('0,00 mm');
+		// The dry quarter is written « 0 mm », as every zero of the site (`number` keeps no zero after the comma, « 0,00 » is « 0 »),
+		// in the ink of its line: no colour.
+		expect(got[2].text).toBe('0 mm');
+		expect(got[2].colour, 'a dry quarter takes no colour').toBe(got[2].ink);
 		for (const q of got) {
 			const mm = Number(q.text.replace(' mm', '').replace(',', '.'));
 			const tone = rainTone(scheme, mm, 15, 2);

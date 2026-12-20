@@ -37,7 +37,7 @@
 		stormKey
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainTone, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
+	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 	import type { PointWeather } from '#lib/types.js';
 
 	let { data } = $props();
@@ -180,7 +180,9 @@
 
 	// --- the valley: the next days and the rain of the hour
 	const days = $derived(homeDays(w, at, lang));
-	// The figures of the days in the colours of their steps, as the card's (`stripTones`).
+	// The figures of the days in the colours of their steps, as the card's (`stripTones`), in the theme of the palette (dark until
+	// the site's is known). The rain takes the site's theme itself (`siteTheme.tone`): null on the server, so no colour of rain is
+	// drawn before the theme is known, whether or not the weather is already there when the page is drawn.
 	const theme = $derived(dark ? 'dark' : 'light');
 	const bars = $derived(rainBars(w, at));
 	const first = $derived(rainFirst(bars, at, measuredNow(w?.rain, at)));
@@ -369,7 +371,7 @@
 					{#if rainHead}
 						{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
 						<span class="tag data"
-							>{rainHead}{#if peak > 0}{` · ${before}`}<span style:color={rainTone(theme, peak)}
+							>{rainHead}{#if peak > 0}{` · ${before}`}<span style:color={rainTone(siteTheme.tone, peak)}
 									>{f.unit(peak, 'mm/h')}</span
 								>{after}{/if}</span
 						>{/if}
@@ -398,8 +400,10 @@
 								>
 								<span class="muted small data"
 									>{#if d.mm != null}<span
-											style:color={d.mm >= 0.5 ? dayRainTone(theme, d.rainPeakMmH) : undefined}
-											>{f.unit(d.mm, 'mm', 1)}</span
+											style:color={dayRainColour(siteTheme.tone, {
+												rainMm: d.mm,
+												rainPeakMmH: d.rainPeakMmH
+											})}>{f.unit(d.mm, 'mm', 1)}</span
 										>{/if}{#if d.mm != null && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
 											style:color={stripTone(theme, 'wind', d.windMaxKmh)}
 											>{tr('mountain.wind', { v: f.wind(d.windMaxKmh) })}</span

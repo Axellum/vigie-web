@@ -47,7 +47,7 @@
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainTone, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
+	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -234,8 +234,10 @@
 
 	// --- the next days
 	const days = $derived(homeDays(w, now, lang));
-	// The figures of the days in the colours of their steps, as the card's (`stripTones`): the rain of a day in the class of its
-	// wettest hour.
+	// The figures of the days in the colours of their steps, as the card's (`stripTones`), in the theme of the palette (light until
+	// the site's is known). The rain, in the class of the radar of its rate (a day by its wettest hour), takes the site's theme
+	// itself (`siteTheme.tone`): null on the server, so no colour of rain is drawn before the theme is known, whether or not the
+	// weather is already there when the page is drawn.
 	const tone = $derived(dark ? 'dark' : 'light');
 
 	const hash = $derived(place ? placeHash(place, radiusKm) : '');
@@ -322,7 +324,8 @@
 								<!-- The rain of the last hour, a rate, in the colour of its class of the radar, as the card's. -->
 								{@const [before, after] = tr('start.rainNow', { v: '\u0000' }).split('\u0000')}
 								<span class="data"
-									>{before}<span style:color={rainTone(tone, c.rainMm)}>{f.unit(c.rainMm, 'mm')}</span
+									>{before}<span style:color={rainTone(siteTheme.tone, c.rainMm)}
+										>{f.unit(c.rainMm, 'mm')}</span
 									>{after}</span
 								>
 							{/if}
@@ -408,7 +411,8 @@
 							{rainHead}{#if peak > 0}
 								{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
 								<span class="muted"
-									>{' · '}{before}<span style:color={rainTone(tone, peak)}>{f.unit(peak, 'mm/h')}</span
+									>{' · '}{before}<span style:color={rainTone(siteTheme.tone, peak)}
+										>{f.unit(peak, 'mm/h')}</span
 									>{after}</span
 								>{/if}
 						</p>{/if}
@@ -435,7 +439,9 @@
 								<li>
 									<span>{tr('start.quarter', { from: i * 15, to: (i + 1) * 15 })}</span>
 									<!-- A quarter hour's rain by its rate (×4), in the class of the radar. -->
-									<b class="data" style:color={rainTone(tone, q.mm, 15, 2)}>{f.unit(q.mm, 'mm', 2)}</b>
+									<b class="data" style:color={rainTone(siteTheme.tone, q.mm, 15, 2)}
+										>{f.unit(q.mm, 'mm', 2)}</b
+									>
 								</li>
 							{/each}
 						</ol>
@@ -523,8 +529,10 @@
 								>
 								<span class="facts data">
 									{#if d.mm != null}<span
-											style:color={d.mm >= 0.5 ? dayRainTone(tone, d.rainPeakMmH) : undefined}
-											>{f.unit(d.mm, 'mm', 1)}</span
+											style:color={dayRainColour(siteTheme.tone, {
+												rainMm: d.mm,
+												rainPeakMmH: d.rainPeakMmH
+											})}>{f.unit(d.mm, 'mm', 1)}</span
 										>{/if}
 									{#if d.snowCm != null && d.snowCm > 0}<span
 											class="snow"

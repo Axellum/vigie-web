@@ -9,6 +9,7 @@
 	import { translator, type Key } from '#lib/i18n.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { aqiBand, mergePressureSeries, pressureTrend } from '#lib/weatherCharts.js';
 	import {
@@ -37,7 +38,9 @@
 	const f = $derived(placeFormat(lang, s.units));
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
 	// The quantities of rain in the colours of the classes of the radar, as the card's (`rainTone`, `dayRainColour`).
-	const tone = $derived(dark ? 'dark' : 'light');
+	// In the site's theme itself (`siteTheme.tone`), not the `dark` given: null on the server, so no colour of rain is drawn
+	// before the theme is known.
+	const tone = $derived(siteTheme.tone);
 	const now = $derived(Math.floor(Date.now() / 1000));
 
 	const w = $derived(s.w);

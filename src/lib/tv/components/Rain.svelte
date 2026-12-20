@@ -7,10 +7,13 @@
 
 	// The rain of the next hour, in the middle of the head so that every preset and every panel has it: one bar per step of the
 	// forecast (the height says how much), then a word. The bars are a forecast of the weather model: the caption says so.
-	let { rain, lang, theme }: { rain: TvRain; lang: Lang; theme: 'day' | 'night' } = $props();
-	// The rate in the colour of the class of the radar, as the site's quantities of rain, on the grounds of the screen.
+	let { rain, lang }: { rain: TvRain; lang: Lang } = $props();
+	// The rate in the colour of the class of the radar, as the site's quantities of rain, on the grounds of the screen: its tone in
+	// each theme, the screen's stylesheet showing the one of the theme it is in (`.tv-rain-rate`, tv.css). The screen turns from day
+	// to night by itself (screen.es5.js), without being read again: the colour turns with it, at once.
 	const upTo = $derived(tvText(lang, 'rainUpTo', { v: '\u0000' }).split('\u0000'));
-	const tone = $derived(rainTone(theme === 'night' ? 'dark' : 'light', rain.maxMmH, 60, 1, 'tv'));
+	const day = $derived(rainTone('light', rain.maxMmH, 60, 1, 'tv'));
+	const night = $derived(rainTone('dark', rain.maxMmH, 60, 1, 'tv'));
 	const WORD: Record<string, TvKey> = {
 		none: 'rainNone',
 		light: 'rainLight',
@@ -34,7 +37,11 @@
 			<div class="tv-display tv-rain-word">{word}</div>
 			{#if rain.status === 'some' && rain.maxMmH != null}
 				<div class="tv-mut tv-t26">
-					{upTo[0]}<span style:color={tone}>{number(lang, rain.maxMmH, 1)}</span>{upTo[1]}
+					{upTo[0]}<span
+						class={day && night ? 'tv-rain-rate' : undefined}
+						style:--tv-rain-day={day}
+						style:--tv-rain-night={night}>{number(lang, rain.maxMmH, 1)}</span
+					>{upTo[1]}
 				</div>
 			{/if}
 		</div>

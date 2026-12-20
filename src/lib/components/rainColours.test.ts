@@ -18,7 +18,8 @@ import {
 	type ToneTheme
 } from '../widget/stripTones';
 import type { PlaceState } from '../placeState.svelte';
-import { siteTheme } from '../siteTheme.svelte';
+import { readSiteTheme, siteTheme } from '../siteTheme.svelte';
+import { boardPalette } from '../widget/board';
 import { DEFAULT_UNITS } from '../units';
 import type { SpotStationReading } from '../stations';
 import CoastalStation from './CoastalStation.svelte';
@@ -179,17 +180,25 @@ describe('over the radar, the card of a town', () => {
 		expect(src.split(mixed).length - 1, 'the card and its tip').toBe(2);
 		const alpha = 0.375 * 0.84 + 0.625;
 		expect(alpha).toBeCloseTo(0.94, 5);
-		// The islands' colour (src/app.css, --island-bg-strong) in each theme.
+		// The islands' colour at 84 % and the surface (src/app.css, --island-bg-strong and --surface) in each theme. `color-mix`
+		// mixes them premultiplied: the card's colour is their mix weighted by 0.375 × 0.84 and 0.625, at 94 %, over what is behind.
 		const island = { light: '#fafcfe', dark: '#0e1821' } as const;
-		for (const theme of THEMES)
+		const surface = { light: '#f9fbfc', dark: '#121e26' } as const;
+		const card = (theme: ToneTheme) => mix(surface[theme], island[theme], (0.375 * 0.84) / alpha);
+		expect(card('light')).toBe('#f9fbfd');
+		expect(card('dark')).toBe('#111c24');
+		for (const theme of THEMES) {
+			let worst = Infinity;
 			for (const [from] of RAIN_SCALE)
 				for (const behind of [...RAIN_SCALE.map(([, c]) => c), '#000000', '#ffffff']) {
-					const ground = mix(behind, island[theme], alpha);
-					expect(
-						contrast(rainTone(theme, from)!, ground),
-						`${theme} ${from} over ${behind}`
-					).toBeGreaterThanOrEqual(4.5);
+					const ground = mix(behind, card(theme), alpha);
+					const c = contrast(rainTone(theme, from)!, ground);
+					expect(c, `${theme} ${from} over ${behind}`).toBeGreaterThanOrEqual(4.5);
+					worst = Math.min(worst, c);
 				}
+			// The worst case, said in the pull request: 4.74 in the light theme, 4.84 in the dark one.
+			expect(worst, theme).toBeCloseTo(theme === 'light' ? 4.74 : 4.84, 2);
+		}
 	});
 });
 
@@ -210,6 +219,55 @@ describe('the colour rendered', () => {
 		expect(coloured(out)).toEqual([]);
 		const station = render(CoastalStation, { props: { lang: 'fr', station: station6(0.2) } }).body;
 		expect(coloured(station)).toEqual([]);
+		// The board of a place and the loupe, whatever theme their palette is drawn in: their rain takes the site's theme itself,
+		// so none is drawn on the server, even with their weather already there (their pages load it in the browser today).
+		for (const dark of [true, false]) {
+			const w = rainy();
+			w.daily[0] = { ...w.daily[0], rainMm: 6.4, rainPeakMmH: 3 };
+			const state = {
+				lang: 'fr',
+				units: 'metric',
+				w,
+				order: [],
+				tide: null,
+				readAt: NOW
+			} as unknown as PlaceState;
+			const board = coloured(render(HereBoard, { props: { state, dark } }).body);
+			expect(
+				board.filter((g) => /\bmm\b/.test(g.text)),
+				`dark ${dark}`
+			).toEqual([]);
+			const days = recorded();
+			days.daily = days.daily.map((d) => ({ ...d, rainMm: 6.4, rainPeakMmH: 3 }));
+			const loupe = render(TimeLoupe, {
+				props: { lang: 'fr', w: days, now: dayOf(days), units: DEFAULT_UNITS, dark }
+			}).body;
+			const fills = [...loupe.matchAll(/fill="(#[0-9a-f]{6})"[^>]*>6 mm</gi)].map(([, f]) => f.toLowerCase());
+			expect(fills.length).toBeGreaterThan(0);
+			// The palette's one blue of rain, never a class of the radar.
+			for (const f of fills)
+				expect(f, `dark ${dark}`).toBe(boardPalette(dark ? 'dark' : 'light').rain.toLowerCase());
+		}
+	});
+
+	it("reads the visitor's choice of theme, else the system's", () => {
+		const read = (set: string | undefined, systemDark: boolean) => {
+			vi.stubGlobal('document', { documentElement: { dataset: set ? { theme: set } : {} } });
+			vi.stubGlobal('matchMedia', (q: string) => ({
+				matches: q === '(prefers-color-scheme: dark)' && systemDark
+			}));
+			try {
+				return readSiteTheme();
+			} finally {
+				vi.unstubAllGlobals();
+			}
+		};
+		expect(read('dark', false)).toBe('dark');
+		expect(read('light', true)).toBe('light');
+		expect(read(undefined, true)).toBe('dark');
+		expect(read(undefined, false)).toBe('light');
+		expect(read('auto', true)).toBe('dark');
+		expect(read('auto', false)).toBe('light');
 	});
 
 	for (const theme of THEMES) {
@@ -225,6 +283,7 @@ describe('the colour rendered', () => {
 					tide: null,
 					readAt: NOW
 				} as unknown as PlaceState;
+				siteTheme.set(theme);
 				return coloured(render(HereBoard, { props: { state, dark: theme === 'dark' } }).body);
 			};
 			const wet = board(6.4, 3);
@@ -236,6 +295,7 @@ describe('the colour rendered', () => {
 		it(`in the loupe, ${theme}: a wet day by its wettest hour, on the ground of the loupe`, () => {
 			const w = recorded();
 			w.daily = w.daily.map((d) => ({ ...d, rainMm: 6.4, rainPeakMmH: 3 }));
+			siteTheme.set(theme);
 			const out = render(TimeLoupe, {
 				props: { lang: 'fr', w, now: dayOf(w), units: DEFAULT_UNITS, dark: theme === 'dark' }
 			}).body;
@@ -252,19 +312,43 @@ describe('the colour rendered', () => {
 		});
 	}
 
-	for (const [theme, tv] of [
-		['dark', 'night'],
-		['light', 'day']
-	] as const)
-		it(`on a television, ${tv}: the rate of the rain of the hour, on the grounds of the screen`, () => {
-			const rain: TvRain = { status: 'some', level: 'moderate', halfHour: false, bars: [], maxMmH: 5.2 };
+	it('on a television: the rate of the rain of the hour in the tone of each theme, on the grounds of the screen, chosen as the screen turns', () => {
+		// The screen turns from day to night by itself (screen.es5.js, every 30 s) and is read again only every 5 min: the figure
+		// carries the tone of each theme, and the stylesheet shows the one of the theme the screen is in, at once.
+		const css = readFileSync(join(process.cwd(), 'src/lib/tv/tv.css'), 'utf-8');
+		expect(css).toMatch(/\n\.tv-rain-rate \{\s*color: var\(--tv-rain-day\);\s*\}/);
+		expect(css).toMatch(/\n\.tv-root\.tv-night \.tv-rain-rate \{\s*color: var\(--tv-rain-night\);\s*\}/);
+		const rate = (html: string) => {
+			const span = /<span([^>]*\btv-rain-rate\b[^>]*)>([^<]*)</.exec(html.replace(/<!--[^]*?-->/g, ''));
+			if (!span) return null;
+			const style = /style="([^"]*)"/.exec(span[1])?.[1] ?? '';
+			const of = (name: string) =>
+				new RegExp(`--tv-rain-${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(style)?.[1].toLowerCase();
+			return { text: span[2], day: of('day'), night: of('night') };
+		};
+		// Rates whose tone on the screen's grounds differs from the page's, so that a tone for the page would be seen.
+		const apart = RAIN_SCALE.map(([from]) => from).filter((v) =>
+			THEMES.some((t) => rainTone(t, v, 60, 1, 'tv') !== rainTone(t, v, 60, 1))
+		);
+		expect(apart.length).toBeGreaterThan(0);
+		for (const v of [5.2, ...apart]) {
+			const rain: TvRain = { status: 'some', level: 'moderate', halfHour: false, bars: [], maxMmH: v };
+			for (const Part of [TvRainCard, TvRainTile])
+				expect(rate(render(Part, { props: { rain, lang: 'fr' } }).body), `${v}`).toEqual({
+					text: number('fr', v, 1),
+					day: hex(rainTone('light', v, 60, 1, 'tv')),
+					night: hex(rainTone('dark', v, 60, 1, 'tv'))
+				});
+		}
+		// A rain of 0 or unknown: no tone, the ink of its line.
+		for (const maxMmH of [0, 0.04, null]) {
+			const rain: TvRain = { status: 'some', level: 'light', halfHour: false, bars: [], maxMmH };
 			for (const Part of [TvRainCard, TvRainTile]) {
-				const got = coloured(render(Part, { props: { rain, lang: 'fr', theme: tv } }).body);
-				expect(got.find((g) => g.text === number('fr', 5.2))?.colour).toBe(
-					hex(rainTone(theme, 5.2, 60, 1, 'tv'))
-				);
+				const out = render(Part, { props: { rain, lang: 'fr' } }).body;
+				expect(out, `${maxMmH}`).not.toMatch(/tv-rain-rate|--tv-rain-/);
 			}
-		});
+		}
+	});
 
 	it('the loupe on its own ground: a class the loupe tones apart from the page', () => {
 		// The loupe's ground is checked by a class whose tone differs there (the test above would not see it otherwise).
@@ -277,6 +361,7 @@ describe('the colour rendered', () => {
 		for (const [theme, peak] of apart) {
 			const w = recorded();
 			w.daily = w.daily.map((d) => ({ ...d, rainMm: 6.4, rainPeakMmH: peak }));
+			siteTheme.set(theme);
 			const out = render(TimeLoupe, {
 				props: { lang: 'fr', w, now: dayOf(w), units: DEFAULT_UNITS, dark: theme === 'dark' }
 			}).body;
@@ -325,32 +410,90 @@ function station6(precip6mMm: number): SpotStationReading {
 // Every other writing of a quantity of rain of the site, in its source: the element it is written in takes its colour from the
 // table of the radar (`rainTone`, `dayRainColour`, `dayRainTone`, `stripTone(…, 'rain', …)`). A writing put back in the ink of
 // the page, or in a colour of its own, fails here.
-const WRITINGS: [file: string, writing: string][] = [
-	['src/lib/components/PointWeather.svelte', '{number(lang, mmH)}'],
-	['src/lib/components/PointWeather.svelte', '{number(lang, b.r)}'],
-	['src/lib/components/PointWeather.svelte', '{number(lang, mm)} mm'],
-	['src/lib/components/PointWeather.svelte', "{unit(d.rainMm, 'mm')}"],
-	['src/lib/components/PlaceCard.svelte', '{rainFig}'],
-	['src/lib/components/HereBoard.svelte', "{f.unit(today.rainMm, 'mm')}"],
-	['src/lib/components/HereBoard.svelte', "{f.unit(peak, 'mm/h')}"],
-	['src/lib/components/CoastalStation.svelte', '{number(lang, m.precip6mMm, 1)} mm'],
-	['src/lib/components/TimeLoupe.svelte', '`${Math.round(mm)} mm`'],
-	['src/lib/components/TownTip.svelte', '`${fmt(lang, today.rainMm, 1)} mm`'],
-	['src/lib/components/TownTip.svelte', 'fmt(lang, s.mm, 1)'],
-	['src/lib/sea/TownBubble.svelte', '{number(lang, d.rainMm, d.rainMm < 10 ? 1 : 0)} mm'],
-	['src/lib/families/RoutePanel.svelte', 'number(lang, slot.peakRainMmH, 1)'],
-	['src/lib/families/RoutePanel.svelte', '{number(lang, ws.rainMmH, 1)}'],
-	['src/routes/home/+page.svelte', "{f.unit(c.rainMm, 'mm')}"],
-	['src/routes/home/+page.svelte', "{f.unit(peak, 'mm/h')}"],
-	['src/routes/home/+page.svelte', "{f.unit(q.mm, 'mm', 2)}"],
-	['src/routes/home/+page.svelte', "{f.unit(d.mm, 'mm', 1)}"],
-	['src/routes/mountain/[id]/+page.svelte', "{f.unit(peak, 'mm/h')}"],
-	['src/routes/mountain/[id]/+page.svelte', "{f.unit(d.mm, 'mm', 1)}"]
+// Each writing, with the colour given to it as it is written: the call, its arguments (the part of an hour of a quarter, the
+// day's wettest hour, a day from 0.5 mm) and its theme. A colour changed, or one given by another rule, fails here.
+const WRITINGS: [file: string, writing: string, colour: string][] = [
+	['src/lib/components/PointWeather.svelte', '{number(lang, mmH)}', 'style:color={rainTone(tone, mmH)}'],
+	['src/lib/components/PointWeather.svelte', '{number(lang, b.r)}', 'style:color={rainTone(tone, b.r)}'],
+	[
+		'src/lib/components/PointWeather.svelte',
+		'{number(lang, mm)} mm',
+		'style:color={rainTone(tone, mm, weather.rain.stepMinutes ?? 15)}'
+	],
+	['src/lib/components/PointWeather.svelte', "{unit(d.rainMm, 'mm')}", 'dayRainColour(tone, d)'],
+	[
+		'src/lib/components/PlaceCard.svelte',
+		'{rainFig}',
+		'style:color={w.rain.expected60 ? rainTone(siteTheme.tone, w.rain.maxMmH) : null}'
+	],
+	['src/lib/components/HereBoard.svelte', "{f.unit(today.rainMm, 'mm')}", 'dayRainColour(tone, today)'],
+	['src/lib/components/HereBoard.svelte', "{f.unit(peak, 'mm/h')}", 'style:color={rainTone(tone, peak)}'],
+	[
+		'src/lib/components/CoastalStation.svelte',
+		'{number(lang, m.precip6mMm, 1)} mm',
+		'style:color={rainTone(siteTheme.tone, m.precip6mMm, 6)}'
+	],
+	[
+		'src/lib/components/TimeLoupe.svelte',
+		'`${Math.round(mm)} mm`',
+		"dayRainColour(siteTheme.tone, e.d, 'loupe')"
+	],
+	[
+		'src/lib/components/TownTip.svelte',
+		'`${fmt(lang, today.rainMm, 1)} mm`',
+		'style:color={today.rainMm >= 0.5 ? dayRainTone(tone, today.rainPeakMmH) : undefined}'
+	],
+	[
+		'src/lib/components/TownTip.svelte',
+		'fmt(lang, s.mm, 1)',
+		"style:color={stripTone(tone, 'rain', s.mm, 'column') ?? P.rain}"
+	],
+	[
+		'src/lib/sea/TownBubble.svelte',
+		'{number(lang, d.rainMm, d.rainMm < 10 ? 1 : 0)} mm',
+		'dayRainColour(tone, d)'
+	],
+	[
+		'src/lib/families/RoutePanel.svelte',
+		'number(lang, slot.peakRainMmH, 1)',
+		'style:color={rainTone(siteTheme.tone, slot.peakRainMmH)}'
+	],
+	[
+		'src/lib/families/RoutePanel.svelte',
+		'{number(lang, ws.rainMmH, 1)}',
+		'style:color={rainTone(siteTheme.tone, ws.rainMmH)}'
+	],
+	[
+		'src/routes/home/+page.svelte',
+		"{f.unit(c.rainMm, 'mm')}",
+		'style:color={rainTone(siteTheme.tone, c.rainMm)}'
+	],
+	['src/routes/home/+page.svelte', "{f.unit(peak, 'mm/h')}", 'style:color={rainTone(siteTheme.tone, peak)}'],
+	[
+		'src/routes/home/+page.svelte',
+		"{f.unit(q.mm, 'mm', 2)}",
+		'style:color={rainTone(siteTheme.tone, q.mm, 15, 2)}'
+	],
+	[
+		'src/routes/home/+page.svelte',
+		"{f.unit(d.mm, 'mm', 1)}",
+		'dayRainColour(siteTheme.tone, { rainMm: d.mm, rainPeakMmH: d.rainPeakMmH })'
+	],
+	[
+		'src/routes/mountain/[id]/+page.svelte',
+		"{f.unit(peak, 'mm/h')}",
+		'style:color={rainTone(siteTheme.tone, peak)}'
+	],
+	[
+		'src/routes/mountain/[id]/+page.svelte',
+		"{f.unit(d.mm, 'mm', 1)}",
+		'dayRainColour(siteTheme.tone, { rainMm: d.mm, rainPeakMmH: d.rainPeakMmH })'
+	]
 ];
 const RADAR = /\b(rainTone|dayRainColour|dayRainTone)\(|stripTone\([^()]*'rain'/;
 
 describe('every quantity of rain of the site', () => {
-	it.each(WRITINGS)('in %s, %s, takes the colour of its class of the radar', (file, writing) => {
+	it.each(WRITINGS)('in %s, %s, takes the colour of its class of the radar', (file, writing, colour) => {
 		// Comments left out: a colour put in a comment is no colour.
 		const src = readFileSync(join(process.cwd(), file), 'utf-8')
 			.replace(/<!--[^]*?-->/g, '')
@@ -365,6 +508,7 @@ describe('every quantity of rain of the site', () => {
 		expect(last, 'a colour is given to it').toBeGreaterThanOrEqual(0);
 		const given = before.slice(last);
 		expect(given, 'from the table of the radar').toMatch(RADAR);
+		expect(given.replace(/\s+/g, ' ').startsWith(colour), `given as ${colour}`).toBe(true);
 		// Nothing closes the element between its colour and its figure.
 		expect(given.replace(/\s/g, ''), 'in the same element').not.toMatch(
 			/<\/(span|b|p|i|td)>(?![^]*style:color)/
