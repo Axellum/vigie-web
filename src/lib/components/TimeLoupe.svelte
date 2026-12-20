@@ -119,15 +119,23 @@
 	type Box = { x: number; y: number; w: number; h: number };
 	/**
 	 * The freezing point across the temperatures, from `x0` to `x1` at `y`, where they go through 0 °C (one below and one above):
-	 * dashed, in the colour of 0 °C, its figure at its left end, giving way, 2 px each side, to the figures written across it
-	 * (`holes`); its figure is left out where one of them covers it (the card's `freezeLine`).
+	 * dashed, in the colour of 0 °C, giving way, 2 px each side, to the figures written across it (`holes`), as the card's
+	 * `freezeLine`. Its figure over its left end, else over its right end, else under them, where no figure covers it: over the
+	 * left end alone, the temperature of now, near 0 °C, hid it.
 	 */
 	const freezeLine = (vals: number[], y: number, x0: number, x1: number, holes: Box[]): string => {
 		if (!vals.some((v) => v < 0) || !vals.some((v) => v > 0)) return '';
+		const meets = (a: Box, b: Box) =>
+			a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 		const col = tempColour(P, 0),
 			words = deg(0),
-			label = { x: x0 + 3, y: y - 13, w: words.length * 6 + 2, h: 12 },
-			meets = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+			lw = words.length * 6 + 2,
+			label = [
+				{ x: x0 + 3, y: y - 13, w: lw, h: 12 },
+				{ x: x1 - lw - 3, y: y - 13, w: lw, h: 12 },
+				{ x: x0 + 3, y: y + 2, w: lw, h: 12 },
+				{ x: x1 - lw - 3, y: y + 2, w: lw, h: 12 }
+			].find((l) => !holes.some((b) => meets(b, l)));
 		const gaps = holes
 			.filter((b) => b.y <= y + 1 && y - 1 <= b.y + b.h)
 			.map((b) => [b.x - 2, b.x + b.w + 2])
@@ -141,7 +149,7 @@
 		if (at < x1) d += `M${r1(at)} ${r1(y)}H${r1(x1)}`;
 		return (
 			`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.3" stroke-dasharray="5 4" data-freeze="0"/>` +
-			(holes.some((b) => meets(b, label)) ? '' : txt(label.x, y - 3, 10, col, words, { weight: 700 }))
+			(label ? txt(label.x, label.y + 10, 10, col, words, { weight: 700 }) : '')
 		);
 	};
 	const gustFig = (kmh: number) => `${Math.round(speed(kmh, units.wind))}`;
