@@ -605,7 +605,9 @@ export class PlaceState {
 			compact: this.compact,
 			settled: this.weatherSettled,
 			answered: this.w != null,
-			drought: this.pointDrought,
+			// The node's weather as it answered: `pointDrought` keeps or drops a summary read on the French part of the cell by
+			// whether France is near the place, which is for what is shown, not for what is asked.
+			drought: this.w?.drought ?? null,
 			avalanche: this.w?.avalanche ?? null,
 			// The node's, never the place's: two places of one cell ask the same.
 			cellCountries: this.cellCountries,
