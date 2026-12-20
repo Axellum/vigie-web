@@ -46,9 +46,9 @@ describe('the pill of a town on the map', () => {
 });
 
 describe('the loupe of a place', () => {
-	it('writes its degrees rounded as the card: -0.5 is 0, -2.5 is -2', () => {
+	it('writes its degrees rounded as the card: -0.5 is 0, -2.5 is -2, 2.5 is 3', () => {
 		const w = recorded();
-		w.daily = w.daily.map((d) => ({ ...d, tmaxC: -0.5, tminC: -2.5 }));
+		w.daily = w.daily.map((d) => ({ ...d, tmaxC: 2.5, tminC: -2.5 }));
 		w.hourly = (w.hourly ?? []).map((h) => ({ ...h, tempC: -0.5 }));
 		const now = Date.parse(`${w.daily[0].date}T10:00:00Z`) / 1000;
 		const out = degrees(
@@ -56,7 +56,8 @@ describe('the loupe of a place', () => {
 		);
 		expect(out).toContain('0');
 		expect(out).toContain('-2');
-		for (const wrong of ['-0', '-1', '-3']) expect(out).not.toContain(wrong);
+		expect(out).toContain('3');
+		for (const wrong of ['-0', '-1', '-3', '2']) expect(out).not.toContain(wrong);
 	});
 });
 
