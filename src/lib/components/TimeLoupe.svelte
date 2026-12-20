@@ -29,7 +29,7 @@
 	import type { PointWeather } from '#lib/types.js';
 	import { speed, speedLabel, temperature, type Units } from '#lib/units.js';
 	import { atNight, boardPalette, rainColour, tempColour, wmoKind } from '#lib/widget/board.js';
-	import { LOUPE_NIGHT } from '#lib/widget/stripTones.js';
+	import { dayRainColour, LOUPE_NIGHT } from '#lib/widget/stripTones.js';
 	import { hourLabel, iconSvg } from '#lib/widget/boardArt.js';
 
 	let {
@@ -444,7 +444,8 @@
 					Math.min((e.x0 + e.x1) / 2, W - 16),
 					base - h - 3,
 					9.5,
-					P.rain,
+					// In the class of the radar of the day's wettest hour, as the card's and the days of the pages.
+					dayRainColour(dark ? 'dark' : 'light', mm, e.d.rainPeakMmH, 'loupe') ?? P.rain,
 					narrowDays ? `${Math.round(mm)}` : `${Math.round(mm)} mm`,
 					{ anchor: 'middle' }
 				);

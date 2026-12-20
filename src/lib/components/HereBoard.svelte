@@ -29,12 +29,15 @@
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
+	import { dayRainColour, rainTone } from '#lib/widget/stripTones.js';
 
 	let { state: s, dark }: { state: PlaceState; dark: boolean } = $props();
 	const lang = $derived(s.lang);
 	const tr = $derived(translator(lang));
 	const f = $derived(placeFormat(lang, s.units));
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
+	// The quantities of rain in the colours of the classes of the radar, as the card's (`rainTone`, `dayRainColour`).
+	const tone = $derived(dark ? 'dark' : 'light');
 	const now = $derived(Math.floor(Date.now() / 1000));
 
 	const w = $derived(s.w);
@@ -131,7 +134,9 @@
 							lo: f.deg(today.tminC),
 							hi: f.deg(today.tmaxC)
 						})}{#if today.rainMm != null && today.rainMm >= 0.1}
-							{' · '}{f.unit(today.rainMm, 'mm')}{/if}</span
+							{' · '}<span style:color={dayRainColour(tone, today.rainMm, today.rainPeakMmH)}
+								>{f.unit(today.rainMm, 'mm')}</span
+							>{/if}</span
 					>
 				{/if}
 			</div>
@@ -148,7 +153,11 @@
 				<h4>{tr(half ? 'board.rainHalfHour' : 'board.rainHour', { min: bars[0].minutes })}</h4>
 				{#if rainHead}<p class="head">
 						{rainHead}{#if peak > 0}
-							<span class="muted">{' · '}{tr('board.peak', { v: f.unit(peak, 'mm/h') })}</span>{/if}
+							{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
+							<span class="muted"
+								>{' · '}{before}<span style:color={rainTone(tone, peak)}>{f.unit(peak, 'mm/h')}</span
+								>{after}</span
+							>{/if}
 					</p>{/if}
 				<svg viewBox="0 0 {RAIN_W} {RAIN_H + 14}" class="rain" aria-hidden="true">
 					<rect width={RAIN_W} height={RAIN_H} rx="5" class="well" />

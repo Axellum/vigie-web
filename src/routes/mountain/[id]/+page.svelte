@@ -36,7 +36,7 @@
 		stormKey
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
+	import { dayRainTone, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 	import type { PointWeather } from '#lib/types.js';
 
 	let { data } = $props();
@@ -379,8 +379,12 @@
 			<section class="card valley" aria-labelledby="m-days">
 				<header>
 					<h2 id="m-days" class="kicker">{tr('mountain.days')}</h2>
-					{#if rainHead}<span class="tag data"
-							>{rainHead}{peak > 0 ? ` · ${tr('board.peak', { v: f.unit(peak, 'mm/h') })}` : ''}</span
+					{#if rainHead}
+						{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
+						<span class="tag data"
+							>{rainHead}{#if peak > 0}{` · ${before}`}<span style:color={rainTone(theme, peak)}
+									>{f.unit(peak, 'mm/h')}</span
+								>{after}{/if}</span
 						>{/if}
 				</header>
 				{#if days.length}

@@ -46,7 +46,7 @@
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
+	import { dayRainTone, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -332,7 +332,12 @@
 							{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
 							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC) })}</span>{/if}
 							{#if c.rainMm != null && c.rainMm > 0}
-								<span class="data rainy">{tr('start.rainNow', { v: f.unit(c.rainMm, 'mm') })}</span>
+								<!-- The rain of the last hour, a rate, in the colour of its class of the radar, as the card's. -->
+								{@const [before, after] = tr('start.rainNow', { v: '\u0000' }).split('\u0000')}
+								<span class="data"
+									>{before}<span style:color={rainTone(tone, c.rainMm)}>{f.unit(c.rainMm, 'mm')}</span
+									>{after}</span
+								>
 							{/if}
 						</div>
 					</div>
@@ -414,7 +419,11 @@
 				{#if bars.length}
 					{#if rainHead}<p class="head">
 							{rainHead}{#if peak > 0}
-								<span class="muted">{' · '}{tr('board.peak', { v: f.unit(peak, 'mm/h') })}</span>{/if}
+								{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
+								<span class="muted"
+									>{' · '}{before}<span style:color={rainTone(tone, peak)}>{f.unit(peak, 'mm/h')}</span
+									>{after}</span
+								>{/if}
 						</p>{/if}
 					<svg viewBox="0 0 {RAIN_W} {RAIN_H + 14}" class="bars" aria-hidden="true">
 						{#each bars as b, i (b.at)}
@@ -438,7 +447,8 @@
 							{#each quarters as q, i (q.from)}
 								<li>
 									<span>{tr('start.quarter', { from: i * 15, to: (i + 1) * 15 })}</span>
-									<b class="data">{f.unit(q.mm, 'mm', 2)}</b>
+									<!-- A quarter hour's rain by its rate (×4), in the class of the radar. -->
+									<b class="data" style:color={rainTone(tone, q.mm, 15, 2)}>{f.unit(q.mm, 'mm', 2)}</b>
 								</li>
 							{/each}
 						</ol>
@@ -777,9 +787,6 @@
 	.d b {
 		font-size: 18px;
 		color: var(--ink);
-	}
-	.rainy {
-		color: var(--accent);
 	}
 	.minis {
 		display: grid;

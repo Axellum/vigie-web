@@ -17,6 +17,8 @@
 	import { DEFAULT_UNITS, type Units } from '#lib/units.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { rainBars, rainHalfHour } from '#lib/widget/board.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { dayRainColour, rainTone } from '#lib/widget/stripTones.js';
 	import type { MeasuredComparison } from '#lib/weatherCharts.js';
 
 	type Part =
@@ -78,6 +80,9 @@
 	const known = (v: number | string | null | undefined): v is number | string => v != null;
 	const current = $derived(weather.current);
 	const steps = $derived(weather.rain?.mmPerStep ?? null);
+	// The quantities of rain in the colours of the classes of the radar, as the card's (`rainTone`): a rate as itself, a step by
+	// its rate, a day by its wettest hour; none for a value written 0 or unknown.
+	const tone = $derived(siteTheme.tone);
 	// Martinique and Guadeloupe: the next half hour only (Météo-France's radar extended by Vigie), never called an hour.
 	const halfHour = $derived(rainHalfHour(weather.rain));
 	const stepMax = $derived(steps ? Math.max(0.1, ...steps) : 0.1);
@@ -135,6 +140,15 @@
 	const GUST_THRESHOLD_KMH = 30 * 1.852;
 </script>
 
+<!-- A sentence of the rain of the hour with its rate in the colour of its class, as the steps below it. -->
+<!-- A rate unknown (the radar extended in Martinique): the sentence without it, never a dash. -->
+{#snippet rainSome(key: 'w.rainSome' | 'w.rainSome30', mmH: number | null)}
+	{#if mmH == null}{tr(key === 'w.rainSome' ? 'w.rainSomeNoRate' : 'w.rainSome30NoRate')}{:else}
+		{@const [before, after] = tr(key, { v: '\u0000' }).split('\u0000')}
+		{before}<span class="data" style:color={rainTone(tone, mmH)}>{number(lang, mmH)}</span>{after}
+	{/if}
+{/snippet}
+
 <div class="weather">
 	{#if weather.stale && show('now')}
 		<p class="note">{tr('near.weatherStale')}</p>
@@ -186,29 +200,23 @@
 			<h3>{tr(halfHour ? 'w.rain30' : 'w.rain60')}</h3>
 			{#if halfHour}
 				<p>
-					<!-- A rate unknown (the radar extended in Martinique): the sentence without it, never a dash. -->
-					{weather.rain.expected60
-						? weather.rain.maxMmH != null
-							? tr('w.rainSome30', { v: number(lang, weather.rain.maxMmH) })
-							: tr('w.rainSome30NoRate')
-						: tr('w.rainNone30')}
+					{#if weather.rain.expected60}{@render rainSome('w.rainSome30', weather.rain.maxMmH)}{:else}{tr(
+							'w.rainNone30'
+						)}{/if}
 				</p>
 				<p class="muted small">{tr('w.rainRadarExtended')}</p>
 			{:else if weather.rain.expected60 === false}
 				<p>{tr('w.rainNone')}</p>
 			{:else if weather.rain.expected60}
-				<p>
-					{weather.rain.maxMmH != null
-						? tr('w.rainSome', { v: number(lang, weather.rain.maxMmH) })
-						: tr('w.rainSomeNoRate')}
-				</p>
+				<p>{@render rainSome('w.rainSome', weather.rain.maxMmH)}</p>
 			{/if}
 			{#if rates?.length}
 				<ol class="steps five" aria-label={tr('w.rainFive')}>
 					{#each rates as b, i (i)}
 						<li>
 							<span class="bar" style:--h="{Math.round((b.r / rateMax) * 100)}%" aria-hidden="true"></span>
-							<span class="data small">{number(lang, b.r)}<span class="visually-hidden">{' mm/h'}</span></span
+							<span class="data small" style:color={rainTone(tone, b.r)}
+								>{number(lang, b.r)}<span class="visually-hidden">{' mm/h'}</span></span
 							>
 							<span class="muted small"
 								>{b.known ? fmt.hour(b.at, weather.utcOffsetS) : tr('w.rainStep', { m: 5 * (i + 1) })}</span
@@ -223,7 +231,9 @@
 					{#each steps as mm, i (i)}
 						<li>
 							<span class="bar" style:--h="{Math.round((mm / stepMax) * 100)}%" aria-hidden="true"></span>
-							<span class="data small">{number(lang, mm)} mm</span>
+							<span class="data small" style:color={rainTone(tone, mm, weather.rain.stepMinutes ?? 15)}
+								>{number(lang, mm)} mm</span
+							>
 							<span class="muted small"
 								>{tr('w.rainStep', { m: (weather.rain.stepMinutes ?? 15) * (i + 1) })}</span
 							>
@@ -325,7 +335,7 @@
 								<td class="num data"
 									>{#if known(d.tmaxC)}{`${fmt.deg(d.tmaxC, 1)} °`}{/if}</td
 								>
-								<td class="num data"
+								<td class="num data" style:color={dayRainColour(tone, d.rainMm, d.rainPeakMmH)}
 									>{#if known(d.rainMm)}{unit(d.rainMm, 'mm')}{/if}</td
 								>
 								<td class="num data"

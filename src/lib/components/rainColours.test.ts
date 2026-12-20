@@ -1,0 +1,195 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { render } from 'svelte/server';
+import { describe, expect, it } from 'vitest';
+import { number } from '../format';
+import { pointFromApi } from '../transform';
+import type { PointWeather as Point } from '../types';
+import {
+	contrast,
+	dayRainColour,
+	dayRainTone,
+	RAIN_SCALE,
+	rainTone,
+	stripTone,
+	TONE_GROUNDS,
+	type ToneGround,
+	type ToneTheme
+} from '../widget/stripTones';
+import PointWeather from './PointWeather.svelte';
+
+// The quantities of rain the site writes take the colour of the class of the radar of their rate, as the card colours its own
+// (the owner, 2026-12-20: « Avec toute la colométrie qu'on a mis, bien évidemment, hein, partout, hein, sur le site aussi. »):
+// one table, the card's `RAIN_SCALE`, through `stripTone('rain')`; no colour for a value written 0 nor for one unknown.
+const THEMES: ToneTheme[] = ['dark', 'light'];
+
+describe('the colour of a quantity of rain', () => {
+	it('is none for a value unknown or written 0, the first class for the least written', () => {
+		for (const theme of THEMES) {
+			for (const v of [null, undefined, Number.NaN, 0, 0.04, -0.3]) expect(rainTone(theme, v)).toBeNull();
+			// 0.05 is written « 0,1 »: it is rain, of the first class.
+			expect(rainTone(theme, 0.05)).toBe(stripTone(theme, 'rain', 0.1));
+			// A quarter hour's rain is written with two decimals: 0.004 is « 0,00 », 0.005 is « 0,01 ».
+			expect(rainTone(theme, 0.004, 15, 2)).toBeNull();
+			expect(rainTone(theme, 0.005, 15, 2)).toBe(stripTone(theme, 'rain', 0.1));
+		}
+	});
+
+	it('is that of its rate: a rate as itself, a step by its share of the hour', () => {
+		for (const theme of THEMES) {
+			expect(rainTone(theme, 3)).toBe(stripTone(theme, 'rain', 3));
+			// 0.3 mm in a quarter hour is 1.2 mm/h; 0.3 mm in 5 minutes, 3.6 mm/h; 0.2 mm in 6 minutes, 2 mm/h.
+			expect(rainTone(theme, 0.3, 15)).toBe(stripTone(theme, 'rain', 1.2));
+			expect(rainTone(theme, 0.3, 5)).toBe(stripTone(theme, 'rain', 3.6));
+			expect(rainTone(theme, 0.2, 6)).toBe(stripTone(theme, 'rain', 2));
+			// Each class of the radar its own colour, from its lower bound.
+			const classes = RAIN_SCALE.map(([from]) => rainTone(theme, from));
+			expect(new Set(classes).size).toBe(RAIN_SCALE.length);
+		}
+	});
+
+	it("of a day is that of its wettest hour, from 0.5 mm as the card's wet day", () => {
+		for (const theme of THEMES) {
+			for (const mm of [null, undefined, 0, 0.1, 0.49]) expect(dayRainColour(theme, mm, 6)).toBeNull();
+			expect(dayRainColour(theme, 0.5, 6)).toBe(dayRainTone(theme, 6));
+			expect(dayRainColour(theme, 12, 1.5)).toBe(stripTone(theme, 'rain', 1.5));
+			// A wet day without a known hour: the first class.
+			expect(dayRainColour(theme, 3, null)).toBe(stripTone(theme, 'rain', 0.1));
+		}
+	});
+
+	it('is readable at 4.5 at least on every ground it is written on, in both themes', () => {
+		const grounds: ToneGround[] = ['page', 'loupe'];
+		for (const theme of THEMES)
+			for (const where of grounds)
+				for (const [from] of RAIN_SCALE) {
+					const c = rainTone(theme, from, 60, 1, where)!;
+					for (const g of TONE_GROUNDS[where][theme])
+						expect(contrast(c, g), `${theme} ${where} ${from} on ${g}`).toBeGreaterThanOrEqual(4.5);
+				}
+	});
+});
+
+// The weather of a place (`/near`), on the recorded answer of a point (e2e/fixtures/point.json) with rain: every quantity of rain
+// it writes in the colour of its class. On the server the site's theme is the light one (`siteTheme`).
+const recorded = (): Point =>
+	pointFromApi(JSON.parse(readFileSync(join(process.cwd(), 'e2e', 'fixtures', 'point.json'), 'utf-8')));
+const NOW = 1_800_000_000;
+function rainy(): Point {
+	const p = recorded();
+	return {
+		...p,
+		rain: {
+			...p.rain!,
+			stepMinutes: 15,
+			mmPerStep: [0.3, 1.1, 0, 0.02],
+			expected60: true,
+			maxMmH: 5.2,
+			horizonMinutes: 60,
+			startUtc: NOW,
+			rate5mMmH: [0.4, 2.5, 9, 0, 0.04, 17, 1, 1, 1, 1, 1, 1]
+		},
+		daily: p.daily.map((d, i) => ({
+			...d,
+			rainMm: [0.2, 6.4, 22, null][i % 4],
+			rainPeakMmH: [0.2, 3, 11, null][i % 4]
+		}))
+	};
+}
+// What is written in an element with its colour: `style="color: #…;"` then the figure as its first text (Svelte's marks left out).
+const coloured = (html: string) =>
+	[
+		...html
+			.replace(/<!--[^]*?-->/g, '')
+			.matchAll(/<(\w+)[^>]*?style="color: (#[0-9a-f]{6});?"[^>]*>([^<]*)/gi)
+	].map(([, , colour, text]) => ({
+		colour,
+		text: text.replace(/\u00a0/g, ' ').trim()
+	}));
+
+describe('the weather of a place', () => {
+	it('writes its rate of the hour, its quarter hours and its days in the colours of their classes', () => {
+		const w = rainy();
+		const { body } = render(PointWeather, {
+			props: { lang: 'fr', weather: w, parts: ['rain', 'days'], now: NOW }
+		});
+		const got = coloured(body);
+		const has = (text: string, colour: string | null) =>
+			expect(got.find((g) => g.text === text)?.colour ?? null, text).toBe(colour);
+		has(number('fr', 5.2), rainTone('light', 5.2));
+		// The quarter hours by their rate; a step written 0 in the ink of the page.
+		has(`${number('fr', 0.3)} mm`, rainTone('light', 0.3, 15));
+		has(`${number('fr', 1.1)} mm`, rainTone('light', 1.1, 15));
+		expect(got.some((g) => g.text === `${number('fr', 0)} mm`)).toBe(false);
+		// The days from 0.5 mm, by their wettest hour.
+		has(`${number('fr', 6.4)} mm`, dayRainTone('light', 3));
+		has(`${number('fr', 22)} mm`, dayRainTone('light', 11));
+		expect(got.some((g) => g.text === `${number('fr', 0.2)} mm`)).toBe(false);
+	});
+
+	it('of a kept place writes its 5-minute rates in the colours of their classes, none for a rate written 0', () => {
+		const { body } = render(PointWeather, {
+			props: { lang: 'fr', weather: rainy(), parts: ['rain'], now: NOW, fine: true }
+		});
+		const got = coloured(body);
+		for (const r of [0.4, 2.5, 9, 17])
+			expect(got.find((g) => g.text === number('fr', r))?.colour, String(r)).toBe(rainTone('light', r));
+		expect(got.some((g) => g.text === number('fr', 0))).toBe(false);
+	});
+});
+
+// Every other writing of a quantity of rain of the site, in its source: the element it is written in takes its colour from the
+// table of the radar (`rainTone`, `dayRainColour`, `dayRainTone`, `stripTone(…, 'rain', …)`). A writing put back in the ink of
+// the page, or in a colour of its own, fails here.
+const WRITINGS: [file: string, writing: string][] = [
+	['src/lib/components/PointWeather.svelte', '{number(lang, mmH)}'],
+	['src/lib/components/PointWeather.svelte', '{number(lang, b.r)}'],
+	['src/lib/components/PointWeather.svelte', '{number(lang, mm)} mm'],
+	['src/lib/components/PointWeather.svelte', "{unit(d.rainMm, 'mm')}"],
+	['src/lib/components/PlaceCard.svelte', '{rainFig}'],
+	['src/lib/components/HereBoard.svelte', "{f.unit(today.rainMm, 'mm')}"],
+	['src/lib/components/HereBoard.svelte', "{f.unit(peak, 'mm/h')}"],
+	['src/lib/components/CoastalStation.svelte', '{number(lang, m.precip6mMm, 1)} mm'],
+	['src/lib/components/TimeLoupe.svelte', '`${Math.round(mm)} mm`'],
+	['src/lib/components/TownTip.svelte', '`${fmt(lang, today.rainMm, 1)} mm`'],
+	['src/lib/components/TownTip.svelte', 'fmt(lang, s.mm, 1)'],
+	['src/lib/sea/TownBubble.svelte', '{number(lang, d.rainMm, d.rainMm < 10 ? 1 : 0)} mm'],
+	['src/lib/families/RoutePanel.svelte', 'number(lang, slot.peakRainMmH, 1)'],
+	['src/lib/families/RoutePanel.svelte', '{number(lang, ws.rainMmH, 1)}'],
+	['src/routes/home/+page.svelte', "{f.unit(c.rainMm, 'mm')}"],
+	['src/routes/home/+page.svelte', "{f.unit(peak, 'mm/h')}"],
+	['src/routes/home/+page.svelte', "{f.unit(q.mm, 'mm', 2)}"],
+	['src/routes/home/+page.svelte', "{f.unit(d.mm, 'mm', 1)}"],
+	['src/routes/mountain/[id]/+page.svelte', "{f.unit(peak, 'mm/h')}"],
+	['src/routes/mountain/[id]/+page.svelte', "{f.unit(d.mm, 'mm', 1)}"]
+];
+const RADAR = /\b(rainTone|dayRainColour|dayRainTone)\(|stripTone\([^()]*'rain'/;
+
+describe('every quantity of rain of the site', () => {
+	it.each(WRITINGS)('in %s, %s, takes the colour of its class of the radar', (file, writing) => {
+		// Comments left out: a colour put in a comment is no colour.
+		const src = readFileSync(join(process.cwd(), file), 'utf-8')
+			.replace(/<!--[^]*?-->/g, '')
+			.replace(/\/\*[^]*?\*\//g, '')
+			.replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1');
+		const at = src.indexOf(writing);
+		expect(at, 'the writing is still there').toBeGreaterThanOrEqual(0);
+		expect(src.indexOf(writing, at + 1), 'written once').toBe(-1);
+		// The colour given last before it: the element's own `style:color`, or the colour argument of the text of the loupe.
+		const before = src.slice(Math.max(0, at - 400), at);
+		const last = Math.max(before.lastIndexOf('style:color='), before.lastIndexOf('dayRainColour('));
+		expect(last, 'a colour is given to it').toBeGreaterThanOrEqual(0);
+		const given = before.slice(last);
+		expect(given, 'from the table of the radar').toMatch(RADAR);
+		// Nothing closes the element between its colour and its figure.
+		expect(given.replace(/\s/g, ''), 'in the same element').not.toMatch(
+			/<\/(span|b|p|i|td)>(?![^]*style:color)/
+		);
+	});
+
+	it("in the tip of a town's card, the rain of its hours by the class of its rate over them", () => {
+		const src = readFileSync(join(process.cwd(), 'src/lib/components/TownCard.svelte'), 'utf-8');
+		expect(src).toMatch(/`\$\{n\(rain, 1\)\} mm`,\s*rainTone\(siteTheme\.tone, rain, 60 \* hours\.length\)/);
+		expect(src).toMatch(/<span style:color=\{colour\}>\{v\}<\/span>/);
+	});
+});
