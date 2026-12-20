@@ -180,8 +180,10 @@ class MapLongPressTest {
     advanceUntilIdle()
     assertTrue("the point opened stays tall when Open is touched again", vm.tall.value)
     vm.close()
+    vm.setTall(false)
     vm.openPickedPoint()
-    assertTrue("Open without a point held changes nothing", vm.sheet.value == null)
+    assertEquals("Open without a point held opens nothing", null, vm.sheet.value)
+    assertFalse("and does not raise the next sheet", vm.tall.value)
   }
 
   @Test
