@@ -155,8 +155,8 @@ fun SeaBoardView(
                 // The profile of the floor chosen (null: the card's choice), for this beach.
                 var profile by rememberSaveable(beach.spot.id) { mutableStateOf<Int?>(null) }
                 val page = remember(beach, at, now, offsetS, profile, Lang.en) { SeaSurf.page(beach, at, now, offsetS, profile) }
-                val sea = SeaBoard.parts(beach, at, offsetS, w)
-                SurfView(page, null, w, pal, { sea?.let { PartsView(it, pal) } }) { profile = it }
+                val sea = SeaBoard.parts(beach, at, offsetS, if (wide) (w - 28) / 2 else w)
+                SurfView(page, null, w, wide, pal, { sea?.let { PartsView(it, pal) } }) { profile = it }
               }
               "wind" -> {
                 val hours = ribbon?.hours ?: emptyList()

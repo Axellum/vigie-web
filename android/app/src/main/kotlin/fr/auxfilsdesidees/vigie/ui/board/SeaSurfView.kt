@@ -207,33 +207,41 @@ private fun TileGrid(tiles: List<SeaBoard.Tile>, cols: Int, pal: BoardPalette) {
 
 // ------------------------------------------------------------------------------------------------------- the Surf page
 
-/** The Surf tab at the hour chosen: [onProfile] chooses a profile of the floor. */
+/**
+ * The Surf tab at the hour chosen: [onProfile] chooses a profile of the floor, [parts] is what the sea is made of. On a wide
+ * page ([wide]) the card's two columns: the round, the chips, the tiles, the sea and the days on the left, the profiles, the
+ * section, what the profile says and the 72 hours on the right.
+ */
 @Composable
-internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, pal: BoardPalette, parts: @Composable () -> Unit, onProfile: (Int) -> Unit) {
-  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean, pal: BoardPalette, parts: @Composable () -> Unit, onProfile: (Int) -> Unit) {
+  val half = (w - 28) / 2
+  val cw = if (wide) half else w
+  val round: @Composable () -> Unit = {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      p.facingDeg?.let { RoseView(it, p.swellDeg, p.windDeg, 118f, pal, SeaSurf.faces(it)) }
+      p.facingDeg?.let { RoseView(it, p.swellDeg, p.windDeg, if (wide) 132f else 118f, pal, SeaSurf.faces(it)) }
       KeysView(p.keys, pal, Modifier.weight(1f))
       if (p.points != null && p.outOf != null && p.outOf > 0) ScoreView(p.points, p.outOf, pal)
     }
-    if (p.chips.isNotEmpty()) ChipsView(p.chips, pal)
-    if (p.tiles.isNotEmpty()) TileGrid(p.tiles, 2, pal)
+  }
+  val profiles: @Composable () -> Unit = {
     if (p.profiles.isNotEmpty()) {
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionHeader(SeaSurf.profilesTitle(), pal) { Text(SeaSurf.surveyed(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { p.profiles.forEach { ProfileButton(it, pal, Modifier.weight(1f)) { onProfile(it.index) } } }
       }
     }
-    p.cut?.let { cut ->
+  }
+  val cut: @Composable () -> Unit = {
+    p.cut?.let { c ->
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionHeader(SeaSurf.cutTitle(), pal) { Text(SeaSurf.worked(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
-        CutView(cut, w, pal)
+        CutView(c, cw, if (wide) 250f else 200f, pal)
         p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
       }
     }
     if (p.cut == null) p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
-    // What the sea is made of at the hour chosen (the card's `beachParts`), between the section and what the profile says.
-    parts()
+  }
+  val indicators: @Composable () -> Unit = {
     if (p.indicators.isNotEmpty()) {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionHeader(SeaSurf.indicatorsTitle(), pal) { Text(SeaSurf.worked(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
@@ -245,12 +253,16 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, pal: BoardPale
         }
       }
     }
+  }
+  val frieze: @Composable () -> Unit = {
     p.frieze?.let { f ->
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionHeader(SeaSurf.friezeTitle(), pal) { Text(SeaSurf.friezeRight(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
-        FriezeView(f, w, pal)
+        FriezeView(f, if (wide) 150f else 128f, pal)
       }
     }
+  }
+  val days: @Composable () -> Unit = {
     if (p.days.isNotEmpty()) {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionHeader(SeaSurf.daysTitle(), pal) {}
@@ -269,6 +281,38 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, pal: BoardPale
           }
         }
       }
+    }
+  }
+  val chips: @Composable () -> Unit = { if (p.chips.isNotEmpty()) ChipsView(p.chips, pal) }
+  val tiles: @Composable () -> Unit = { if (p.tiles.isNotEmpty()) TileGrid(p.tiles, 2, pal) }
+  Column(verticalArrangement = Arrangement.spacedBy(if (wide) 12.dp else 10.dp)) {
+    if (wide) {
+      Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          round()
+          chips()
+          tiles()
+          parts()
+          days()
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          profiles()
+          cut()
+          indicators()
+          frieze()
+        }
+      }
+    } else {
+      round()
+      chips()
+      tiles()
+      profiles()
+      cut()
+      // What the sea is made of at the hour chosen (the card's `beachParts`), between the section and what the profile says.
+      parts()
+      indicators()
+      frieze()
+      days()
     }
     Text(SeaSurf.note(), color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
     credit?.let { Text(it, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
@@ -318,9 +362,8 @@ private val SAND_TOP = Color(0xFFF4E2B4)
  * dashed line where the waves break and its words.
  */
 @Composable
-internal fun CutView(o: SeaSurf.Cut, w: Float, pal: BoardPalette) {
+internal fun CutView(o: SeaSurf.Cut, w: Float, h: Float, pal: BoardPalette) {
   val measurer = rememberTextMeasurer()
-  val h = 200f
   val halo = pal.grounds.first()
   Canvas(Modifier.fillMaxWidth().height(h.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = SeaSurf.cutTitle() }) {
     val W = size.width
@@ -427,9 +470,8 @@ private fun DrawScope.haloText(layout: androidx.compose.ui.text.TextLayoutResult
  * Vigie (the daylight full, the night pale), the tide as a line, the days, the best hour of the daylight marked.
  */
 @Composable
-internal fun FriezeView(f: SeaSurf.Frieze, w: Float, pal: BoardPalette) {
+internal fun FriezeView(f: SeaSurf.Frieze, h: Float, pal: BoardPalette) {
   val measurer = rememberTextMeasurer()
-  val h = 128f
   Canvas(Modifier.fillMaxWidth().height(h.dp).semantics { contentDescription = SeaSurf.friezeTitle() }) {
     val k = density
     val n = f.hours.size
@@ -493,7 +535,7 @@ internal fun WindView(
     // As many columns of 120 dp at least as the width holds (the card's `.mc-summary`).
     if (p.tiles.isNotEmpty()) TileGrid(p.tiles, max(1, ((w + 7) / 127).toInt()), pal) else Text(SeaWind.noWind(), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      p.facingDeg?.let { RoseView(it, p.swellDeg, p.windDeg, 116f, pal, SeaSurf.faces(it)) }
+      p.facingDeg?.let { RoseView(it, p.swellDeg, p.windDeg, if (w >= 600f) 160f else 116f, pal, SeaSurf.faces(it)) }
       KeysView(p.keys, pal, Modifier.weight(1f))
     }
     p.chart?.let { WindChartView(it, w, pal, SeaWind.chartAria(knots)) }
