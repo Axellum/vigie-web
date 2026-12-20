@@ -4,6 +4,7 @@
 import type { Lang } from '../i18n';
 import { glow, r1, tempColour, type BoardPalette, type FriseColumn } from './board';
 import { ICON_BOX, ICON_ROLE, ICONS, type IconKind } from './familyIcons';
+import { stripTone, toneTheme } from './stripTones';
 
 let seq = 0;
 /** Ids of their own for the gradients and masks of each drawing: several drawings share the page. */
@@ -112,7 +113,13 @@ export function friseSvg(
 		if (x.low == null) {
 			s += text(cx, yTemp, ts, tempColour(P, x.high), high);
 			if (room && x.mm != null && x.mm >= 0.1)
-				s += text(cx, yTemp + ts - 0.5, ts - 3, P.rainLight, fmt(lang, x.mm, x.mm < 10 ? 1 : 0));
+				s += text(
+					cx,
+					yTemp + ts - 0.5,
+					ts - 3,
+					stripTone(toneTheme(P.text), 'rain', x.mm, 'column') ?? P.rainLight,
+					fmt(lang, x.mm, x.mm < 10 ? 1 : 0)
+				);
 		} else if (room && cw < 46) {
 			s += text(cx, yTemp, ts, tempColour(P, x.high), high);
 			s += text(cx, yTemp + ts - 1, ts - 2.5, tempColour(P, x.low), `${fmt(lang, x.low)}°`, 500);

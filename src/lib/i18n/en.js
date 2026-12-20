@@ -1535,6 +1535,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'board.peak': 'up to {v}',
 	'board.wind': 'Wind',
 	'board.gusts': 'gusts {v}',
+	'board.gustsShort': 'gusts {v}',
 	'board.swellFrom': 'swell from {dir}',
 	'board.wavesFrom': 'waves from {dir}',
 	'board.water': 'water {t}',

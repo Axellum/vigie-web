@@ -263,6 +263,11 @@ export interface PointWeather {
 		snowfallCm?: number | null;
 		gustMaxKmh?: number | null;
 		windDeg?: number | null;
+		/**
+		 * The wettest hour of the day, mm in an hour (`rain_hourly`, else the hours of `hourly`): its rain takes the class of the radar
+		 * of that hour, as on the card; null when no hour of the day is known.
+		 */
+		rainPeakMmH?: number | null;
 	}[];
 	/** Rain over the next hour, in steps; the radar fields of the API are not used (their terms). */
 	rain: {

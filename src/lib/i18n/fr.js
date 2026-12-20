@@ -1565,6 +1565,7 @@ export default {
 	'board.peak': 'jusqu’à {v}',
 	'board.wind': 'Vent',
 	'board.gusts': 'rafales {v}',
+	'board.gustsShort': 'raf. {v}',
 	'board.swellFrom': 'houle de {dir}',
 	'board.wavesFrom': 'vagues de {dir}',
 	'board.water': 'eau {t}',
