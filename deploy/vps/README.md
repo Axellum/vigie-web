@@ -55,6 +55,14 @@ the `docker` group: the public site cannot drive the other containers), turns li
 port 80. Never run `setup` without it on such a host: `nftables.conf` replaces the whole ruleset, Docker's rules with
 it.
 
+The journal stays the host's, but the files of the user `vigie`, which hold the logs of the containers, are deleted
+every day once last written more than 14 days ago (`prune-journal.sh`, `vigie-prune-journal.timer`): an entry is kept
+14 to 16 days, and the rest of the host keeps its history. Two settings of the whole journal go with it
+(`/etc/systemd/journald.conf.d/60-vigie.conf`): `MaxFileSec=1day`, so that each file holds a day, and
+`SystemMaxFiles=1000`. journald keeps 100 files at most by default, all journals together: with a file a day for each
+of them, that count would delete the history of the host after a month or so. 1000 raises that limit to about 9 to 11
+months; the size limit the host already had (4 GB on the rented server) may or may not come first.
+
 - Let TCP 80 and 443 and UDP 443 (HTTP/3) in, in the provider's network rules and in the host's own firewall, ahead of
   its final reject. Rootless containers do not go through Docker's chains: Caddy listens on the host itself.
 - The API reaches services of the host as `host.containers.internal` (a port Docker publishes is reachable there).
