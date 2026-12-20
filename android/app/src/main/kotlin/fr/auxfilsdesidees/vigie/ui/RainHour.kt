@@ -36,12 +36,33 @@ object RainHour {
   /** The rain of the hour at [nowUtc] (the phone's clock): unknown when the reading is stale or older than [MAX_AGE_S]. */
   fun view(p: PointNow, nowUtc: Long): View {
     val rain = p.rainSoon ?: return UNKNOWN
-    if (rain.mmPerStep.isEmpty()) return UNKNOWN
     if (STALE.containsMatchIn(p.provider.orEmpty())) return UNKNOWN
     if (p.serverUtc > 0 && nowUtc - p.serverUtc > MAX_AGE_S) return UNKNOWN
-    val step = rain.stepMinutes
     // Whether it rains now is the radar's where the API measured it lately (vigie-api ADR 0082); the steps tell the rest.
     val measured = rain.measuredNow(nowUtc)
+    val rates5 = rain.rate5mMmH?.takeIf { it.isNotEmpty() }
+    if (rates5 != null) {
+      val step = 5
+      val wet = rates5.mapIndexed { i, r -> if (i == 0 && measured != null) measured else r > 0.0 }
+      val first = wet.indexOf(true)
+      if (first < 0) return View(Status.None, maxMmH = 0.0, halfHour = rain.halfHour)
+      var last = first
+      while (last + 1 < wet.size && wet[last + 1]) last++
+      val maxRate =
+        rates5
+          .mapIndexed { i, r -> if (i == 0 && measured == true) maxOf(r, rain.radarRate) else r }
+          .filterIndexed { i, _ -> wet[i] }
+          .max()
+      return View(
+        status = if (first == 0) Status.Now else Status.Soon,
+        inMin = first * step,
+        forMin = (last - first + 1) * step,
+        maxMmH = maxRate,
+        halfHour = rain.halfHour,
+      )
+    }
+    if (rain.mmPerStep.isEmpty()) return UNKNOWN
+    val step = rain.stepMinutes
     val wet = rain.mmPerStep.mapIndexed { i, mm -> if (i == 0 && measured != null) measured else mm > WET_STEP_MM }
     val first = wet.indexOf(true)
     if (first < 0) return View(Status.None, maxMmH = 0.0, halfHour = rain.halfHour)

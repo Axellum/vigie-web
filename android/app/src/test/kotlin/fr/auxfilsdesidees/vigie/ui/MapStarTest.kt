@@ -89,7 +89,7 @@ class MapStarTest {
     // The shown place stays; the new one is read, the town asked at two decimals only.
     assertEquals(0, choices.current)
     assertTrue(asked.any { "/data/places.json?lat=47.58&lon=-3.15" in it })
-    assertTrue(asked.any { "/v1/point?lat=47.5973&lon=-3.1157" in it })
+    assertTrue(asked.any { "/v1/point?lat=47.60&lon=-3.12&cell=0.01&compact=false" in it })
     // Twice: nothing more.
     assertNull(vm.starSpot(grandePlage))
     vm.undoStar(starred!!)
