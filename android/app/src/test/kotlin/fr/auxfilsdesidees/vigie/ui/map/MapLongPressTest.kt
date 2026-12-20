@@ -86,6 +86,42 @@ class MapLongPressTest {
   }
 
   @Test
+  fun `the first point held ends the hint, and another point held after one was opened waits for Open again`() = runTest {
+    val asked = mutableListOf<String>()
+    var now = 0L
+    val fetch: suspend (String) -> String = { url ->
+      asked += url
+      fixture("point_lorient.json")
+    }
+    val gate = PointGate(clock = { now })
+    val vm =
+      SeaMapViewModel(
+        SeaMapReader("https://api.test", "https://site.test", gate, fetch = fetch),
+        { emptyList() },
+        BeachReader("https://api.test", fetch = gate.gated(fetch)),
+        clock = { now },
+        work = UnconfinedTestDispatcher(testScheduler),
+      )
+
+    assertTrue(vm.pickHint.value)
+    vm.open(SeaMapViewModel.Sheet.Point(Place("", 45.1885, 5.7245)))
+    advanceUntilIdle()
+    assertFalse("the hint ends at the first point held, before Open", vm.pickHint.value)
+
+    vm.openPickedPoint()
+    advanceUntilIdle()
+    vm.openPickedPoint()
+    advanceUntilIdle()
+    assertEquals("Open touched again reads nothing more", 1, asked.count { "/v1/point" in it })
+
+    val second = Place("", 44.9, 6.64)
+    vm.open(SeaMapViewModel.Sheet.Point(second))
+    advanceUntilIdle()
+    assertEquals(SeaMapViewModel.Sheet.Point(second, opened = false), vm.sheet.value)
+    assertEquals(1, asked.count { "/v1/point" in it })
+  }
+
+  @Test
   fun `long press sheet strings match French and English site wording`() {
     val fr = stringsOf("values")
     assertEquals("Ce point", fr["map_point"])
