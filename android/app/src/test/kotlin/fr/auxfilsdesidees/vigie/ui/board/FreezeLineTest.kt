@@ -38,6 +38,13 @@ class FreezeLineTest {
     )
   }
 
+  @Test
+  fun `the line is dashed, 5 px drawn and 4 left out, afresh after each figure`() {
+    assertEquals(listOf(0f to 5f, 9f to 14f, 18f to 20f), freezeDashes(listOf(0f to 20f)))
+    assertEquals(listOf(0f to 5f, 9f to 10f, 30f to 35f), freezeDashes(listOf(0f to 10f, 30f to 36f)))
+    assertTrue(freezeDashes(emptyList()).isEmpty())
+  }
+
   /**
    * The grounds under a figure of the days of « Nuages » whose middle is at [y] in a strip [h] tall: the paint [p] of its column
    * at the top and at the foot of the figure, then the layers [over], on each ground of the palette (as `tempOnGlow` reads them).

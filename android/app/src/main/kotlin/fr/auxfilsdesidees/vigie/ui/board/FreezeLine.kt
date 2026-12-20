@@ -24,3 +24,7 @@ internal fun freezePieces(y: Float, x1: Float, holes: List<DayCurve.Box>): List<
   if (x < x1) out += x to x1
   return out
 }
+
+/** The dashes of the line of 0 °C over its [pieces]: 5 px drawn, 4 px left out, each piece starting afresh (the card's path). */
+internal fun freezeDashes(pieces: List<Pair<Float, Float>>): List<Pair<Float, Float>> =
+  pieces.flatMap { (a, b) -> generateSequence(a) { it + 9f }.takeWhile { it < b }.map { it to minOf(it + 5f, b) }.toList() }

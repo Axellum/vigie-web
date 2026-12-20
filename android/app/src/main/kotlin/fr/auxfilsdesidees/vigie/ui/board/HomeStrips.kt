@@ -161,10 +161,8 @@ internal fun DrawScope.freezeLine(m: TextMeasurer, pal: BoardPalette, vals: List
   if (!crosses0(vals)) return
   val k = density
   val c = pal.temperature(0.0)
-  // Each piece starts its dashes afresh, as each piece of the card's path does.
-  for ((a, b) in freezePieces(y, x1, holes)) {
-    drawLine(c, Offset(a * k, y * k), Offset(b * k, y * k), strokeWidth = 1.3f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f * k, 4f * k)))
-  }
+  // The dashes one by one: a dash effect on a line is not drawn before Android 9 (a plain line on the emulator of Android 8.0).
+  for ((a, b) in freezeDashes(freezePieces(y, x1, holes))) drawLine(c, Offset(a * k, y * k), Offset(b * k, y * k), strokeWidth = 1.3f * k)
   textAt(m, "0°", 3f, y - 3, 10f, c, FontWeight.Bold)
 }
 
