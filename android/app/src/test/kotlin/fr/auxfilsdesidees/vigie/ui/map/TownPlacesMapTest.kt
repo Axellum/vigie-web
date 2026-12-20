@@ -10,6 +10,11 @@ import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.TownReading
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import java.io.File
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.tan
 import kotlin.system.measureNanoTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -182,6 +187,151 @@ class TownPlacesMapTest {
       listOf("Town", "Village"),
       TownPicker.select(base, onTheVillage, zoom = 9.0, box = box, project = proj, width = 800f, height = 800f, covers = emptyList(), density = 1f).map { it.name },
     )
+  }
+
+  // The views vigie-web#378 was checked on, with the real ski areas of the Mont-Blanc and beaches of Hossegor of the site's
+  // lists (their sizes too), read on 2026-12-20. The towns are where the site's search places them; their ranks are made up.
+  private fun skiArea(lat: Double, lon: Double, name: String, lifts: Int, dropM: Int) =
+    TownPlace("ski-$name", name, lat, lon, TownKind.SkiArea, "ski-$name", lifts, dropM.toDouble())
+
+  private val montBlancSki =
+    listOf(
+      skiArea(45.8451, 6.6857, "Evasion Mont Blanc", 100, 1640),
+      skiArea(46.0271, 6.6965, "Le Grand Massif", 64, 1795),
+      skiArea(45.8451, 6.6857, "Megève/Saint-Gervais", 56, 1565),
+      skiArea(46.0478, 6.6808, "Villages", 39, 1423),
+      skiArea(45.7971, 6.6892, "Les Contamines", 25, 1287),
+      skiArea(45.9968, 6.7053, "Flaine", 25, 910),
+      skiArea(45.9479, 6.8686, "Brévent/Flégère (Chamonix)", 16, 1439),
+      skiArea(45.8848, 6.7592, "Les Houches (Chamonix)", 14, 890),
+      skiArea(46.0235, 6.9563, "Balme - Vallorcine", 9, 995),
+      skiArea(45.964, 6.9453, "Les Grands Montets", 7, 1523),
+      skiArea(45.9546, 6.7539, "Passy - Plaine Joux", 6, 393),
+      skiArea(45.8891, 6.9116, "Aiguille du Midi (Chamonix)", 4, 2741),
+      skiArea(45.9255, 6.884, "Les Planards (Chamonix)", 4, 188),
+      skiArea(46.0039, 6.9527, "Vormaine", 4, 131),
+      skiArea(46.017, 6.9156, "La Poya (Chamonix)", 2, 140),
+      skiArea(45.8915, 6.8017, "Le Tourchet (Chamonix)", 2, 65),
+      skiArea(45.9742, 6.9239, "Les Chosalets (Chamonix)", 1, 57),
+    )
+
+  private val hossegorBeaches =
+    listOf(
+      Triple(43.6675, -1.4311, "La plage Blanche"),
+      Triple(43.6622, -1.4442, "Plage Centrale"),
+      Triple(43.6514, -1.4465, "Plage Centrale"),
+      Triple(43.6547, -1.4461, "Plage de l'Estacade"),
+      Triple(43.6717, -1.4414, "Plage de la Gravière"),
+      Triple(43.6402, -1.4488, "Plage de la Piste"),
+      Triple(43.6458, -1.447, "Plage de la Savane"),
+      Triple(43.6997, -1.439, "Plage des Bourdaines"),
+      Triple(43.6647, -1.4311, "Plage des Chênes-Lièges"),
+      Triple(43.68, -1.4406, "Plage des Culs Nus"),
+      Triple(43.6867, -1.4407, "Plage des Estagnots"),
+      Triple(43.6357, -1.4512, "Plage des Océanides"),
+      Triple(43.6766, -1.4414, "Plage du Boîteux"),
+      Triple(43.6621, -1.4285, "Plage du Parc"),
+      Triple(43.7093, -1.4366, "Plage du Penon"),
+      Triple(43.6495, -1.4463, "Plage du Prévent"),
+      Triple(43.6795, -1.4274, "Plage du Rey"),
+      Triple(43.6569, -1.4454, "Plage Notre-Dame"),
+      Triple(43.6603, -1.4442, "Plage Sud"),
+    ).map { (lat, lon, name) -> TownPlace("beach@$lat,$lon", name, lat, lon, TownKind.Beach) }
+
+  /** A town or a village of the base map: its order as [TownPicker.candidate] gives it (class 1 a town, 2 a village). */
+  private fun baseTown(name: String, lat: Double, lon: Double, cls: Int, rank: Int) =
+    TownInView("$name@$lat,$lon", name, lat, lon, 1e6 + cls * 1e4 + rank * 10)
+
+  private val montBlancTowns =
+    listOf(
+      baseTown("Chamonix-Mont-Blanc", 45.9237, 6.8693, 1, 8),
+      baseTown("Les Houches", 45.8927, 6.8064, 2, 10),
+      baseTown("Argentière", 45.984, 6.9269, 2, 12),
+      baseTown("Vallorcine", 46.0282, 6.9258, 2, 12),
+    )
+  private val hossegorTowns =
+    listOf(
+      baseTown("Capbreton", 43.6424, -1.4312, 1, 9),
+      baseTown("Hossegor", 43.6661, -1.4155, 2, 10),
+      baseTown("Seignosse-Océan", 43.6968, -1.4313, 2, 13),
+      baseTown("Seignosse", 43.6894, -1.3733, 2, 11),
+    )
+
+  /** A phone of 411 x 731 dp looking at ([lat0], [lon0]) at [zoom], as MapLibre projects it (tiles of 512 dp). */
+  private class PhoneView(lat0: Double, lon0: Double, private val zoom: Double) {
+    private val w = 411f
+    private val h = 731f
+    private val world = 512.0 * 2.0.pow(zoom)
+    private fun x(lon: Double) = (lon + 180) / 360 * world
+    private fun y(lat: Double) = (1 - ln(tan(Math.toRadians(lat)) + 1 / cos(Math.toRadians(lat))) / PI) / 2 * world
+    private val left = x(lon0) - w / 2
+    private val top = y(lat0) - h / 2
+    private val project: (Double, Double) -> TownPicker.At = { lat, lon -> TownPicker.At((x(lon) - left).toFloat(), (y(lat) - top).toFloat()) }
+    // Wider than the screen: a place off the screen is left out by `readable`, as a town is before it is given to `select`.
+    private val box = GeoBox(west = lon0 - 3, south = lat0 - 3, east = lon0 + 3, north = lat0 + 3)
+
+    /** The pills of the view, the most important first: the towns of the base map on the screen, and [places]. */
+    fun pills(towns: List<TownInView>, places: List<TownPlace>): List<TownInView> {
+      val base =
+        towns.map { it to project(it.lat, it.lon) }.filter { (town, at) -> TownPicker.readable(at, TownPicker.pillWidth(null, town.name), w, h, emptyList(), 1f) }
+      return TownPicker.select(base, places, zoom, box, project, w, h, emptyList(), 1f)
+    }
+  }
+
+  private fun List<TownInView>.of(kind: TownKind) = filter { it.kind == kind }.map { it.name }
+
+  @Test
+  fun `on the views of vigie-web#378 the towns have the same pills with the places as without them`() {
+    val views =
+      listOf(
+        Triple("Les Grands Montets, zoom 9", PhoneView(45.964, 6.9453, 9.0), montBlancTowns to montBlancSki),
+        Triple("Les Grands Montets, zoom 10", PhoneView(45.964, 6.9453, 10.0), montBlancTowns to montBlancSki),
+        Triple("Chamonix, zoom 11", PhoneView(45.9237, 6.8693, 11.0), montBlancTowns to montBlancSki),
+        Triple("Hossegor, zoom 11", PhoneView(43.655, -1.41, 11.0), hossegorTowns to hossegorBeaches),
+      )
+    for ((name, view, lists) in views) {
+      val (towns, places) = lists
+      val alone = view.pills(towns, emptyList()).of(TownKind.Town)
+      val withPlaces = view.pills(towns, places)
+      assertTrue("$name: some town has its pill", alone.isNotEmpty())
+      assertEquals("$name: the towns' pills", alone, withPlaces.of(TownKind.Town))
+      assertTrue("$name: some place has a pill in the room left", withPlaces.any { it.kind != TownKind.Town })
+      // The towns first, then the ski areas, then the beaches.
+      assertEquals("$name: the order", withPlaces.sortedBy { it.order }, withPlaces)
+    }
+    // Les Houches, the village, keeps its pill beside the ski areas of its name (Chamonix, zoom 11).
+    assertTrue("Les Houches" in PhoneView(45.9237, 6.8693, 11.0).pills(montBlancTowns, montBlancSki).of(TownKind.Town))
+    // Capbreton, Hossegor and Seignosse-Océan keep theirs among the beaches (Hossegor, zoom 11).
+    assertEquals(
+      setOf("Capbreton", "Hossegor", "Seignosse-Océan", "Seignosse"),
+      PhoneView(43.655, -1.41, 11.0).pills(hossegorTowns, hossegorBeaches).of(TownKind.Town).toSet(),
+    )
+  }
+
+  @Test
+  fun `Les Grands Montets leave their room to Argentiere at zooms 9 and 10, and have their pill at zoom 11`() {
+    // Argentière, a village 2.6 km away, keeps the room at zooms 9 and 10 (as on the site); closer, both have their pill.
+    for (zoom in listOf(9.0, 10.0)) {
+      val pills = PhoneView(45.964, 6.9453, zoom).pills(montBlancTowns, montBlancSki)
+      assertTrue("zoom $zoom: Argentière", "Argentière" in pills.of(TownKind.Town))
+      assertTrue("zoom $zoom: no pill of Les Grands Montets", "Les Grands Montets" !in pills.of(TownKind.SkiArea))
+    }
+    val close = PhoneView(45.964, 6.9453, 11.0).pills(montBlancTowns, montBlancSki)
+    assertTrue("Argentière" in close.of(TownKind.Town))
+    assertTrue("Les Grands Montets" in close.of(TownKind.SkiArea))
+    // Between the two ski areas of Argentière, too close for both at zoom 10: the one of 7 lifts, not Les Chosalets (1 lift),
+    // which its name would put first.
+    val two = montBlancSki.filter { it.name == "Les Grands Montets" || it.name == "Les Chosalets (Chamonix)" }
+    assertEquals(listOf("Les Grands Montets"), PhoneView(45.964, 6.9453, 10.0).pills(emptyList(), two).of(TownKind.SkiArea))
+  }
+
+  @Test
+  fun `between two ski areas too close for both, the one with more lifts has the pill`() {
+    // Les Houches (14 lifts) and the Aiguille du Midi (4 lifts), 12 km apart: the site's own case (e2e/town-places.spec.ts).
+    val two = montBlancSki.filter { it.name == "Les Houches (Chamonix)" || it.name == "Aiguille du Midi (Chamonix)" }
+    assertEquals(listOf("Les Houches (Chamonix)"), PhoneView(45.91, 6.84, 9.0).pills(emptyList(), two).of(TownKind.SkiArea))
+    // Closer, the smaller one has its pill too.
+    assertTrue("Aiguille du Midi (Chamonix)" in PhoneView(45.8891, 6.9116, 11.0).pills(emptyList(), two).of(TownKind.SkiArea))
   }
 
   @Test
