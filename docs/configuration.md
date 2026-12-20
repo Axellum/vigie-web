@@ -230,6 +230,12 @@ With the two VAPID keys, it is also sent as a Web Push notification to the brows
 
 - a zone's first comparison is its baseline: what is in force when it is made is not sent;
 - an alert is sent once per zone and level, and again only when its level rises;
+- an official warning re-issued by the next bulletin of its service, under a new identifier (Météo-France puts the
+  time of its bulletin in it), is the same warning, followed by its country, source, area and phenomenon: it is not
+  sent again at the same or a lower level. One that a complete run no longer finds has ended: when it comes back, it
+  is sent;
+- a warning whose area takes in the circle of a zone, but not its centre, names its area and the radius
+  (« Pyrénées-Atlantiques, à moins de 25 km de la zone : … »);
 - quiet hours (an option of the account, 22:00 to 07:00 in the device's time zone): only red alerts are sent;
 - 5 devices at most per account, browsers and app together; a device the push service says is gone (404, 410;
   for FCM, `UNREGISTERED`), or that fails 5 times in a row, is forgotten. A failure of the server itself (FCM

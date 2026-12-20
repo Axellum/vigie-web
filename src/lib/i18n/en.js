@@ -1067,6 +1067,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'push.outcome.failed': 'sending failed',
 	'push.outcome.pending': 'delivery pending',
 	'notify.body': 'Zone: {zones}',
+	'notify.bodyNear': '{area}, within {km} km of the zone: {zones}',
+	'notify.near': '{area}, within {km} km of: {zones}',
 	'notify.testTitle': 'Vigie · test notification',
 	'notify.testBody': 'The alerts of your zones will arrive like this one.',
 	'notify.appTestBody': 'The alerts of your places will arrive like this one.',
