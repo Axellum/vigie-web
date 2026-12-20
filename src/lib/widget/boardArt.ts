@@ -15,7 +15,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 /** A number as the page writes it: a comma in French, rounded as the card writes it (`rounded`), never « -0 ». */
 export const fmt = (lang: Lang, v: number | null, digits = 0) => {
-	if (v == null) return '–';
+	if (v == null || !Number.isFinite(v)) return '–';
 	const s = rounded(v, digits).toFixed(digits).replace(/\.0+$/, '');
 	return lang === 'fr' ? s.replace('.', ',') : s;
 };

@@ -37,10 +37,11 @@ export function relative(lang: Lang, unix: number | null, now: number): string {
 
 /**
  * A number written with at most `digits` decimals, rounded as the card writes it (`rounded`: halves up, -0.5 is 0 and -1.5 is
- * -1) rather than as `toLocaleString` would (halves away from zero), and never "-0": -0.4 °C is « 0 », as its colour is.
+ * -1) rather than as `toLocaleString` would (halves away from zero), and never "-0": -0.4 °C is « 0 », as its colour is. A value
+ * that is no number (NaN, infinite) is unknown, written as one, never « 0 ».
  */
 export function number(lang: Lang, value: number | null, digits = 1): string {
-	if (value == null) return '–';
+	if (value == null || !Number.isFinite(value)) return '–';
 	return rounded(value, digits).toLocaleString(LOCALE[lang], { maximumFractionDigits: digits });
 }
 

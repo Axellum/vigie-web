@@ -68,7 +68,7 @@
 	import { IgnLayers } from '#lib/ignLayers.svelte.js';
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
-	import { rainShown } from '#lib/townWeather.js';
+	import { pillLabel } from '#lib/townWeather.js';
 	import { warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
@@ -563,10 +563,7 @@
 			const name = p.kind
 				? tr('towns.placeName', { name: p.name, kind: tr(`towns.kind.${p.kind}`) })
 				: p.name;
-			const parts = [tr('towns.pill', { name, t: r.temp == null ? '–' : number(lang, r.temp, 0) })];
-			if (rainShown(r)) parts.push(tr('towns.pillRain', { mm: number(lang, r.rainMm, 1) }));
-			if (r.wind != null) parts.push(tr('towns.pillWind', { v: number(lang, r.wind, 0) }));
-			return { ...p, label: parts.join(', ') };
+			return { ...p, label: pillLabel(lang, name, r) };
 		}) ?? null
 	);
 	// The short card under the pointer (not on a touch screen, where a tap opens the whole card), the whole card once clicked.
