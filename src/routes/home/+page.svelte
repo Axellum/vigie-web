@@ -33,6 +33,7 @@
 		atNight,
 		barHeight,
 		boardPalette,
+		measuredNow,
 		rainBars,
 		rainColour,
 		rainFirst,
@@ -221,7 +222,7 @@
 
 	// --- the rain of the hour
 	const bars = $derived(rainBars(w, now));
-	const first = $derived(rainFirst(bars, now));
+	const first = $derived(rainFirst(bars, now, measuredNow(w?.rain, now)));
 	const half = $derived(rainHalfHour(w?.rain));
 	const quarters = $derived(rainQuarters(bars, now));
 	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));

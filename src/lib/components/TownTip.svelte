@@ -11,6 +11,7 @@
 		boardPalette,
 		glow,
 		hourSlots,
+		measuredNow,
 		rainBars,
 		rainColour,
 		rainFirst,
@@ -55,7 +56,7 @@
 	const day = $derived(hour0?.isDay !== false);
 	const kind = $derived(atNight(wmoKind(c?.code ?? hour0?.weatherCode), day));
 	const bars = $derived(rainBars(w, now));
-	const first = $derived(rainFirst(bars, now));
+	const first = $derived(rainFirst(bars, now, measuredNow(w?.rain, now)));
 	const note = $derived(rainNote(w, bars, now));
 	const slots = $derived(hourSlots(w, now, 1, 6));
 	const today = $derived(

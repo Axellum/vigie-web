@@ -478,7 +478,10 @@ function dayRainPeaksOf(p: Record<string, unknown>): Map<string, number> {
 	return out;
 }
 
-/** The weather of `/v1/point`, without the nearby hazards (the page has them) and without the radar fields. */
+/**
+ * The weather of `/v1/point`, without the nearby hazards (the page has them) and without the tiles of a radar frame; with the rain
+ * of now as the radar measured it (`rain_nowcast.wet_now`, ADR 0082 and 0100 of vigie-api).
+ */
 export function pointFromApi(body: unknown): PointWeather {
 	const p = obj(body);
 	const coords = obj(p.coordinates);
@@ -541,7 +544,13 @@ export function pointFromApi(body: unknown): PointWeather {
 			attribution: str(rain.attribution),
 			startUtc: num(rain.start_utc),
 			rate5mMmH: numList(rain.rate_5m_mm_h),
-			horizonMinutes: num(rain.horizon_minutes)
+			horizonMinutes: num(rain.horizon_minutes),
+			wetNow: bool(rain.wet_now),
+			wetNowSource:
+				rain.wet_now_source === 'radar' || rain.wet_now_source === 'forecast' ? rain.wet_now_source : null,
+			radarUtc: num(rain.radar_utc),
+			radarMmH: num(rain.radar_mm_h),
+			radarNearMmH: num(rain.radar_near_mm_h)
 		},
 		shortTerm: shortTerm && {
 			runUtc: num(shortTerm.run_utc),

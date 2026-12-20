@@ -80,6 +80,29 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 	}
 });
 
+// The rain of now is the radar's when it was read (ADR 0082, 0100 and 0101 of vigie-api), as on the Home Assistant card: the step
+// of now in the steps is a forecast made before it. e2e/mock-api.mjs answers Dijon with dry steps for 40 minutes and 2 mm/h
+// measured within 1 km 8 minutes before, Nancy with a wet step of now and nothing measured.
+test('the rain of the hour says it rains when the radar measures rain now, though the steps are dry', async ({
+	page
+}) => {
+	await at(page);
+	await page.goto('/home?lang=fr#47.322,5.041,50');
+	const rain = page.getByRole('region', { name: 'Pluie dans l’heure' });
+	await expect(rain.locator('p.head')).toHaveText(/^Il pleut\s+·\s+jusqu’à 2\smm\/h$/, { timeout: 15_000 });
+});
+
+test('the rain of the hour waits for the next rain when the radar measures none now, though the step is wet', async ({
+	page
+}) => {
+	await at(page);
+	await page.goto('/home?lang=fr#48.692,6.184,50');
+	const rain = page.getByRole('region', { name: 'Pluie dans l’heure' });
+	await expect(rain.locator('p.head')).toHaveText(/^Pluie dans 37 min\s+·\s+jusqu’à 0,8\smm\/h$/, {
+		timeout: 15_000
+	});
+});
+
 test('without a place, the home page opens the first followed one, else asks for one', async ({ page }) => {
 	await page.goto('/home?lang=fr');
 	await expect(page.getByRole('heading', { level: 1, name: 'Choisissez un lieu' })).toBeVisible();

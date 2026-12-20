@@ -10,6 +10,8 @@ import {
 	friseColumns,
 	glow,
 	hourSlots,
+	MEASURED_FOR_S,
+	measuredNow,
 	pillWords,
 	rainBars,
 	rainFirst,
@@ -234,6 +236,109 @@ describe('the rain of the hour', () => {
 		dry.rain = { ...dry.rain!, rate5mMmH: new Array(12).fill(0) };
 		expect(rainFirst(rainBars(dry, NOW), NOW)).toBe(-1);
 		expect(rainFirst(rainBars(place({ rain: null }), NOW), NOW)).toBeNull();
+	});
+
+	// The rain of now as Météo-France's radar measured it (ADR 0082, 0100 and 0101 of vigie-api), as the card reads it
+	// (`measuredNow`, `nowcastBars`): its latest image says the step of now, which in the steps is a forecast made before it.
+	const measured = (over: Partial<NonNullable<PointWeather['rain']>>, rates?: number[]) => {
+		const p = place();
+		p.rain = {
+			...p.rain!,
+			...(rates ? { rate5mMmH: rates } : {}),
+			wetNowSource: 'radar',
+			radarUtc: NOW - 5 * 60,
+			radarMmH: 0,
+			radarNearMmH: 0,
+			...over
+		};
+		return p;
+	};
+
+	it('makes the step of now wet where the radar measured rain, at the strongest class within 1 km', () => {
+		const p = measured({ wetNow: true, radarMmH: 0.5, radarNearMmH: 4 });
+		expect(measuredNow(p.rain, NOW)).toBe(true);
+		const bars = rainBars(p, NOW);
+		expect(bars[0].at).toBeLessThanOrEqual(NOW);
+		expect(bars[0].r).toBe(4);
+		// The steps after it are the forecast's.
+		expect(bars.slice(1)).toEqual(rainBars(place(), NOW).slice(1));
+		expect(rainFirst(bars, NOW, measuredNow(p.rain, NOW))).toBe(0);
+		expect(rainNote(p, bars, NOW)).toEqual({ kind: 'strength', first: 'heavy', peak: 'heavy' });
+		// The pixel of the place alone, when it is the strongest.
+		expect(rainBars(measured({ wetNow: true, radarMmH: 2, radarNearMmH: 1 }), NOW)[0].r).toBe(2);
+	});
+
+	it('makes it wet at the first class where the rain of now is a shower the radar saw within 5 km (P2, ADR 0100)', () => {
+		const p = measured({ wetNow: true, radarMmH: 0, radarNearMmH: 0 });
+		const bars = rainBars(p, NOW);
+		expect(bars[0].r).toBe(0.1);
+		expect(rainFirst(bars, NOW, measuredNow(p.rain, NOW))).toBe(0);
+		expect(rainNote(p, bars, NOW)).toEqual({ kind: 'strength', first: 'light', peak: 'moderate' });
+	});
+
+	it('keeps the stronger of the two where the steps already said more than the radar', () => {
+		const p = measured(
+			{ wetNow: true, radarMmH: 0.5, radarNearMmH: 0.5 },
+			[3, 0, 0, 0, 0, 0, 0, 0, 0.4, 1.2, 2.5, 0.8]
+		);
+		expect(rainBars(p, NOW)[0].r).toBe(3);
+	});
+
+	it('makes the step of now dry where the radar measured none, whatever the steps said', () => {
+		const p = measured({ wetNow: false }, [1.2, 0, 0, 0, 0, 0, 0, 0, 0.4, 1.2, 2.5, 0.8]);
+		const bars = rainBars(p, NOW);
+		expect(bars[0].r).toBe(0);
+		expect(rainFirst(bars, NOW, measuredNow(p.rain, NOW))).toBe(38);
+		// Without the radar, the same steps say it rains now.
+		const steps = place();
+		steps.rain = { ...steps.rain!, rate5mMmH: [1.2, 0, 0, 0, 0, 0, 0, 0, 0.4, 1.2, 2.5, 0.8] };
+		expect(rainFirst(rainBars(steps, NOW), NOW)).toBe(0);
+	});
+
+	it('leaves the steps as they are when the radar was not read, or more than 20 minutes ago, or the steps said it', () => {
+		const plain = rainBars(place(), NOW);
+		const stale = measured({ wetNow: true, radarNearMmH: 4, radarUtc: NOW - MEASURED_FOR_S - 1 });
+		expect(measuredNow(stale.rain, NOW)).toBeNull();
+		expect(rainBars(stale, NOW)).toEqual(plain);
+		// At 20 minutes exactly the image still says it.
+		expect(measuredNow(measured({ wetNow: true, radarUtc: NOW - MEASURED_FOR_S }).rain, NOW)).toBe(true);
+		const forecast = measured({ wetNow: true, wetNowSource: 'forecast' });
+		expect(measuredNow(forecast.rain, NOW)).toBeNull();
+		expect(rainBars(forecast, NOW)).toEqual(plain);
+		const older = measured({ wetNow: true, radarUtc: null });
+		expect(measuredNow(older.rain, NOW)).toBeNull();
+		expect(measuredNow(place().rain, NOW)).toBeNull();
+		expect(measuredNow(null, NOW)).toBeNull();
+	});
+
+	it('says it rains now where the radar measured rain, even where the answer has no steps', () => {
+		const p = measured({ wetNow: true, radarNearMmH: 1, mmPerStep: null, rate5mMmH: null });
+		expect(rainBars(p, NOW)).toEqual([]);
+		expect(rainFirst(rainBars(p, NOW), NOW, measuredNow(p.rain, NOW))).toBe(0);
+		expect(rainFirst([], NOW, false)).toBeNull();
+		expect(rainFirst([], NOW, null)).toBeNull();
+	});
+
+	it('reads the rain of now of the API’s answer', () => {
+		const raw = fixture('point.json');
+		raw.rain_nowcast = {
+			...raw.rain_nowcast,
+			wet_now: true,
+			wet_now_source: 'radar',
+			radar_utc: 1797790000,
+			radar_mm_h: 0.5,
+			radar_near_mm_h: 2,
+			radar_far_mm_h: 4
+		};
+		expect(pointFromApi(raw).rain).toMatchObject({
+			wetNow: true,
+			wetNowSource: 'radar',
+			radarUtc: 1797790000,
+			radarMmH: 0.5,
+			radarNearMmH: 2
+		});
+		raw.rain_nowcast = { ...raw.rain_nowcast, wet_now: 'yes', wet_now_source: 'model', radar_utc: null };
+		expect(pointFromApi(raw).rain).toMatchObject({ wetNow: null, wetNowSource: null, radarUtc: null });
 	});
 });
 

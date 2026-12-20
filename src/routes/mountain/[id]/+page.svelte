@@ -25,6 +25,7 @@
 	import {
 		barHeight,
 		boardPalette,
+		measuredNow,
 		rainBars,
 		rainColour,
 		rainFirst,
@@ -191,7 +192,7 @@
 	// The figures of the days in the colours of their steps, as the card's (`stripTones`).
 	const theme = $derived(dark ? 'dark' : 'light');
 	const bars = $derived(rainBars(w, at));
-	const first = $derived(rainFirst(bars, at));
+	const first = $derived(rainFirst(bars, at, measuredNow(w?.rain, at)));
 	const half = $derived(rainHalfHour(w?.rain));
 	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
 	const rainHead = $derived(

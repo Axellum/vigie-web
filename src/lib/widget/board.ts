@@ -380,9 +380,32 @@ export interface RainBar {
 	known: boolean;
 }
 
+/** How long a radar image says the rain of now: 20 minutes after the end of its 5 minutes (the card's `MEASURED_FOR_S`). */
+export const MEASURED_FOR_S = 1200;
+
+/**
+ * Whether it rains now as the radar measured it (`rain_nowcast.wet_now` from the `radar`, ADR 0082 and 0100 of vigie-api: rain
+ * measured on the place, or the forecast's step of now wet with a shower measured within 5 km), while its image is at most 20
+ * minutes old: it says the step of now, which in the steps is a forecast made a quarter of an hour before. Null when the radar
+ * was not read, or too long ago: the steps say it all. The card's `measuredNow`.
+ */
+export function measuredNow(rain: PointWeather['rain'] | null | undefined, now: number): boolean | null {
+	if (rain?.wetNowSource !== 'radar' || typeof rain.wetNow !== 'boolean' || !num(rain.radarUtc)) return null;
+	return now - rain.radarUtc <= MEASURED_FOR_S ? rain.wetNow : null;
+}
+
+/**
+ * The rate of the step of now where the radar measured rain: the strongest class within 1 km, the pixel of the place included, as
+ * the API reads the intensity of the rain of now (ADR 0101 of vigie-api); 0.1 mm/h at least, the first class, for a rain of now
+ * the radar saw only within 5 km (ADR 0100).
+ */
+const measuredRate = (rain: NonNullable<PointWeather['rain']>) =>
+	Math.max(rain.radarMmH ?? 0, rain.radarNearMmH ?? 0, 0.1);
+
 /**
  * The steps of the nowcast still to come, the one in progress included, as the card reads them: twelve 5-minute rates (PIAF, in
- * France) or the 15-minute amounts of Open-Meteo, as rates.
+ * France) or the 15-minute amounts of Open-Meteo, as rates. The step of now is the radar's when it was read (`measuredNow`):
+ * rain measured makes it wet, at the rate measured if the steps said less; no rain measured makes it dry, whatever the steps said.
  */
 export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 	const rain = w?.rain;
@@ -392,9 +415,15 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 	const minutes = rates ? 5 : (rain.stepMinutes ?? 15);
 	const start = num(rain.startUtc) ? rain.startUtc : null;
 	const series = rates ?? (steps as number[]).map((v) => (v * 60) / minutes);
+	const measured = measuredNow(rain, now);
 	return series
 		.map((r, i) => ({ r, minutes, known: start !== null, at: (start ?? now) + i * minutes * 60 }))
-		.filter((b) => !b.known || b.at + b.minutes * 60 > now);
+		.filter((b) => !b.known || b.at + b.minutes * 60 > now)
+		.map((b) =>
+			measured !== null && b.known && b.at <= now
+				? { ...b, r: measured ? Math.max(b.r, measuredRate(rain)) : 0 }
+				: b
+		);
 }
 
 /**
@@ -404,8 +433,12 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 export const rainHalfHour = (rain: PointWeather['rain'] | null | undefined): boolean =>
 	num(rain?.horizonMinutes) && (rain?.horizonMinutes as number) < 60;
 
-/** The minutes to the first rain of the hour, 0 when it rains now, -1 for none; null without a nowcast (the card's rule). */
-export function rainFirst(bars: RainBar[], now: number): number | null {
+/**
+ * The minutes to the first rain of the hour, 0 when it rains now, -1 for none; null without a nowcast (the card's rule). `measured`
+ * (`measuredNow`): rain the radar measured now is rain now, even where the answer has no steps.
+ */
+export function rainFirst(bars: RainBar[], now: number, measured: boolean | null = null): number | null {
+	if (measured === true) return 0;
 	if (!bars.length) return null;
 	const wet = bars.find((b) => b.r > 0);
 	if (!wet) return -1;

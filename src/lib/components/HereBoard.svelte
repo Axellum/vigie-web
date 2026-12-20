@@ -16,6 +16,7 @@
 		barHeight,
 		boardPalette,
 		dayColumns,
+		measuredNow,
 		rainBars,
 		rainColour,
 		rainFirst,
@@ -39,7 +40,7 @@
 
 	// --- the rain of the hour
 	const bars = $derived(rainBars(w, now));
-	const first = $derived(rainFirst(bars, now));
+	const first = $derived(rainFirst(bars, now, measuredNow(w?.rain, now)));
 	const half = $derived(rainHalfHour(w?.rain));
 	const RAIN_W = 340,
 		RAIN_H = 42;
