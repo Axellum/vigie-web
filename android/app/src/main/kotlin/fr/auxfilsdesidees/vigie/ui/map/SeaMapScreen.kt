@@ -871,6 +871,10 @@ fun SeaMapScreen(
                 onName = { naming = it },
                 onIcon = { namingIcon = it.key },
                 onKeep = { keep(p.place) },
+                onOpen = {
+                  tall = true
+                  viewModel.openPickedPoint()
+                },
                 onAll = { tall = true },
               )
             },
@@ -1017,7 +1021,7 @@ private fun SheetView(
         is SeaMapViewModel.Sheet.Spot -> SpotBody(sheet.spot, viewModel)
         is SeaMapViewModel.Sheet.Ski -> TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.Town -> TownBody(sheet.place, viewModel)
-        is SeaMapViewModel.Sheet.Point -> if (point != null) PointBody(sheet.place, point, viewModel) else TownBody(sheet.place, viewModel)
+        is SeaMapViewModel.Sheet.Point -> if (point != null) PointBody(sheet, point, viewModel) else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.RouteStop -> RouteStopBody(sheet.index, viewModel)
       }
     }
@@ -1060,27 +1064,33 @@ private class PointActions(
   val onName: (String?) -> Unit,
   val onIcon: (PlaceIcon) -> Unit,
   val onKeep: () -> Unit,
+  val onOpen: () -> Unit,
   val onAll: () -> Unit,
 )
 
 /**
- * A point picked on the map, as the Home Assistant card's (ADR 0081 of the API): « Garder ce lieu » and « Tout son
- * Accueil » (the sheet at its full height), then its weather as a town's; while it is named, the form of its name and its
- * picture instead.
+ * A point held on the map, aligned with vigie-web#369: offers « Garder » / « Ouvrir » (« Keep » / « Open ») without
+ * sending any weather request until Open is chosen; Keep pre-fills the suggested nearby town name.
  */
 @Composable
-private fun PointBody(place: Place, actions: PointActions, viewModel: SeaMapViewModel) {
+private fun PointBody(sheet: SeaMapViewModel.Sheet.Point, actions: PointActions, viewModel: SeaMapViewModel) {
   val naming = actions.naming
   if (naming != null) {
     Text(stringResource(R.string.map_keep_place), color = VigieColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-    NamingForm(naming, actions.onName, actions.icon, actions.onIcon, stringResource(R.string.place_keep), onCancel = { actions.onName(null) }, onKeep = actions.onKeep)
+    NamingForm(naming, actions.onName, actions.icon, actions.onIcon, stringResource(R.string.map_point_keep), onCancel = { actions.onName(null) }, onKeep = actions.onKeep)
     return
   }
   Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    SheetButton(R.drawable.ic_star_outline, stringResource(R.string.map_keep_place), filled = true, Modifier.weight(1f)) { actions.onName("") }
-    SheetButton(R.drawable.ic_home, stringResource(R.string.map_all_home), filled = false, Modifier.weight(1f), actions.onAll)
+    SheetButton(R.drawable.ic_star_outline, stringResource(R.string.map_point_keep), filled = true, Modifier.weight(1f)) { actions.onName(actions.near.orEmpty()) }
+    if (!sheet.opened) {
+      SheetButton(R.drawable.ic_home, stringResource(R.string.map_point_open), filled = false, Modifier.weight(1f), actions.onOpen)
+    } else {
+      SheetButton(R.drawable.ic_home, stringResource(R.string.map_all_home), filled = false, Modifier.weight(1f), actions.onAll)
+    }
   }
-  TownBody(place, viewModel)
+  if (sheet.opened) {
+    TownBody(sheet.place, viewModel)
+  }
 }
 
 @Composable

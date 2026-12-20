@@ -109,8 +109,8 @@ class SeaMapViewModel(
 
     data class Town(val place: Place, val skiAreaId: String? = null) : Sheet
 
-    /** A point picked by a long press on the map: its weather as a town's, to keep under a name ([place] has none yet). */
-    data class Point(val place: Place) : Sheet
+    /** A point picked by a long press on the map: waits for Keep or Open ([opened] stays false until Open fetches weather). */
+    data class Point(val place: Place, val opened: Boolean = false) : Sheet
 
     data class RouteStop(val index: Int) : Sheet
   }
@@ -159,6 +159,10 @@ class SeaMapViewModel(
     _sheet.value = sheet
     sheetJob?.cancel()
     if (sheet is Sheet.RouteStop) return
+    if (sheet is Sheet.Point && !sheet.opened) {
+      pickHintDone()
+      return
+    }
     sheetJob =
       viewModelScope.launch {
         when (sheet) {
@@ -170,6 +174,12 @@ class SeaMapViewModel(
         }
       }
     if (sheet is Sheet.Point) pickHintDone()
+  }
+
+  /** Opens the weather of the currently held point (the user chose Open in the long-press sheet). */
+  fun openPickedPoint() {
+    val current = _sheet.value as? Sheet.Point ?: return
+    open(current.copy(opened = true))
   }
 
   /** The hint of the long press, over the map until a point is first picked on this phone (or the hint touched). */

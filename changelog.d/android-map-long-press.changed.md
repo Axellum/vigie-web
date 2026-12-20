@@ -1,0 +1,1 @@
+- Android: align the map long-press sheet with the website ("Ce point" / "This point" with Keep and Open, pre-filling the nearby town name and fetching weather only when Open is chosen).
