@@ -280,7 +280,9 @@
 		width: min(452px, calc(100% - 20px));
 		display: flex;
 		flex-direction: column;
-		background: var(--island-bg-strong, var(--surface));
+		/* 94 % opaque over the map, not the 84 % of the islands: its figures in the colours of the classes of the radar stay
+		   readable at 4.5 over the darkest or lightest radar (src/lib/components/rainColours.test.ts). */
+		background: color-mix(in srgb, var(--island-bg-strong, var(--surface)) 37.5%, var(--surface));
 		backdrop-filter: var(--island-blur, none);
 		-webkit-backdrop-filter: var(--island-blur, none);
 		border: 1px solid var(--island-border-outer, var(--line));
@@ -410,7 +412,8 @@
 		z-index: 2;
 		width: 250px;
 		padding: 8px 10px;
-		background: var(--island-bg-strong, var(--surface));
+		/* As the card: 94 % opaque, its rain in the colour of its class readable over the radar. */
+		background: color-mix(in srgb, var(--island-bg-strong, var(--surface)) 37.5%, var(--surface));
 		backdrop-filter: var(--island-blur, none);
 		-webkit-backdrop-filter: var(--island-blur, none);
 		border: 1px solid var(--island-border-outer, var(--line));

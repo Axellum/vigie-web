@@ -8,6 +8,7 @@ import type { PointWeather as Point } from '../types';
 import {
 	contrast,
 	dayRainColour,
+	mix,
 	dayRainTone,
 	RAIN_SCALE,
 	rainTone,
@@ -52,6 +53,9 @@ describe('the colour of a quantity of rain', () => {
 			expect(rainTone(theme, 0.3, 15)).toBe(stripTone(theme, 'rain', 1.2));
 			expect(rainTone(theme, 0.3, 5)).toBe(stripTone(theme, 'rain', 3.6));
 			expect(rainTone(theme, 0.2, 6)).toBe(stripTone(theme, 'rain', 2));
+			// The 3 mm of a column of three hours (the tip of a town's card): 1 mm/h, never the class of 3.
+			expect(rainTone(theme, 3, 180)).toBe(stripTone(theme, 'rain', 1));
+			expect(rainTone(theme, 3, 180)).not.toBe(stripTone(theme, 'rain', 3));
 			// Each class of the radar its own colour, from its lower bound.
 			const classes = RAIN_SCALE.map(([from]) => rainTone(theme, from));
 			expect(new Set(classes).size).toBe(RAIN_SCALE.length);
@@ -164,6 +168,31 @@ describe('the weather of a place', () => {
 // The colours as each component renders them on the server, in both themes: the board of a place (« Ici »), the strip of time
 // of the map (the loupe) and the station of a spot. What a component draws in the browser only is checked in the e2e.
 const hex = (c: string | null) => c?.toLowerCase() ?? null;
+// The card of a town and its tip lie over the map, its radar included: 94 % opaque (the islands' 84 % mixed with the surface,
+// 0.375 × 0.84 + 0.625), so the rain in the colours of its classes stays readable over any colour of the radar, and over black or
+// white.
+describe('over the radar, the card of a town', () => {
+	it('is 94 % opaque, and its rain readable at 4.5 over any colour behind it', () => {
+		const src = readFileSync(join(process.cwd(), 'src/lib/components/TownCard.svelte'), 'utf-8');
+		const mixed =
+			'background: color-mix(in srgb, var(--island-bg-strong, var(--surface)) 37.5%, var(--surface));';
+		expect(src.split(mixed).length - 1, 'the card and its tip').toBe(2);
+		const alpha = 0.375 * 0.84 + 0.625;
+		expect(alpha).toBeCloseTo(0.94, 5);
+		// The islands' colour (src/app.css, --island-bg-strong) in each theme.
+		const island = { light: '#fafcfe', dark: '#0e1821' } as const;
+		for (const theme of THEMES)
+			for (const [from] of RAIN_SCALE)
+				for (const behind of [...RAIN_SCALE.map(([, c]) => c), '#000000', '#ffffff']) {
+					const ground = mix(behind, island[theme], alpha);
+					expect(
+						contrast(rainTone(theme, from)!, ground),
+						`${theme} ${from} over ${behind}`
+					).toBeGreaterThanOrEqual(4.5);
+				}
+	});
+});
+
 describe('the colour rendered', () => {
 	afterEach(() => siteTheme.set(null));
 
