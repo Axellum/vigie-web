@@ -12,8 +12,9 @@ The user chooses the places and their spots; two home screen widgets show one of
   the site's certificate comes from Let's Encrypt, and Android 7.0 does not carry ISRG Root X1.
 - Data: `GET /v1/point`, `GET /v1/vigilances?lat&lon&lang=fr,en`, `GET /v1/activities/overview` and
   `GET /v1/activities/{spot}?days=3` (the first spot) of `https://vigie.auxfilsdesidees.fr`; for the beach shown on the
-  Mer tab, `GET /v1/surf/spots/{spot}?days=3`, `GET /v1/activities/{spot}`, and at its point `GET /v1/point` (the water
-  and the weather of the beach, once an hour at most) and `GET /v1/sea/places?type=bathing` (once a day at most); and
+  Mer tab, `GET /v1/surf/spots/{spot}?days=3`, `GET /v1/activities/{spot}`, its sea floor
+  `GET /v1/surf/spots/{spot}/seabed` (once a day at most), and at its point `GET /v1/point` (the water and the weather
+  of the beach, once an hour at most) and `GET /v1/sea/places?type=bathing` (once a day at most); and
   the site's place search `GET /data/places.json?q=` (GeoNames, CC BY 4.0, credited under the search), which also
   names the place « Ici »
   (`?lat&lon`, the nearest town); for the sea map, `GET /v1/activities/overview`, `GET /v1/surf/overview` and the site's
@@ -94,11 +95,18 @@ The user chooses the places and their spots; two home screen widgets show one of
   blows from the sea or the land, the baïnes from three hours before to three hours after low water on the coast from
   Charente-Maritime to the Basque Country, the class of the water of its monitored bathing site, its lifeguards, else
   the sun), shorter words when one would be cut; the four activities with their verdict, their best slot or why, and
-  their 24 hours; then who the values are from (`ui/board/SeaBoard*.kt`). A beach is read when it is shown, its copy on
-  the phone first (`data/Beach.kt`, a folder of its own): again after 10 minutes, or after a minute when the place is
-  read again. Its water, and the weather at the beach that comes in the same answer, is asked once an hour at most,
-  since `/v1/point` is limited per address on the public server, and its bathing site once a day. A copy shown because
-  the read failed says how old it is.
+  their 24 hours; then who the values are from (`ui/board/SeaBoard*.kt`). The card's three tabs of the beach, Plage,
+  Surf and Vent, share the ribbon. Surf (`pageSurf`, the third piece of sketch B): the round of the beach with the swell
+  and the wind turned to where they come from, the note of Vigie of the hour, the swell's angle and the wind against the
+  shore, four tiles, the sea floor in section from its survey with the water at the tide of the hour and where the waves
+  break (the card's rule of thumb, an estimate), the profile to draw among those of the survey, what the profile says,
+  the 72 hours of the surf and the days (`ui/board/SeaSurf*.kt`). Vent (`marineWind`): the wind, its gusts, their spread
+  and the wind sea, the round, the wind and its gusts over the 24 hours around the hour chosen, the card's table of the
+  wind, in km/h or knots (`ui/board/SeaWind.kt`). A beach is read when it is shown, its copy on the phone first
+  (`data/Beach.kt`, a folder of its own): again after 10 minutes, or after a minute when the place is read again. Its
+  water, and the weather at the beach that comes in the same answer, is asked once an hour at most, since `/v1/point` is
+  limited per address on the public server, its bathing site and its sea floor once a day. A copy shown because the read
+  failed says how old it is.
 - Plages and Pistes (the sketches chosen by the author on 2026-11-28): where the place follows no spot, the fourth tab is
   « Plages » when a sea beach is within 3 km, « Pistes » when a ski area is within 15 km, else « Mer » as before. Plages:
   a chip « Autour », then one per beach kept (the star, kept on the phone); « Autour » shows the sea here (waves and the
@@ -442,6 +450,8 @@ caption on top and the status bar cut; the notifications drawn on the first one 
 | `ui/board/DetailsBoardView.kt` | the Details page drawn, and the bar of pages « Accueil \| Détails » |
 | `ui/board/SeaBoard.kt` | what the Sea page says, worked out as the card's Sea page (tested on the JVM) |
 | `ui/board/SeaBoardView.kt` | the Sea page drawn: the tabs of the beaches, the head, the tiles, the activities, the tide, the table |
+| `ui/board/SeaSurf.kt`, `SeaWind.kt` | what the Surf and Wind tabs of a beach say, its sea floor in section (tested on the JVM) |
+| `ui/board/SeaSurfView.kt` | the tabs Plage, Surf, Vent and the two last drawn: the round, the section, the frieze, the wind |
 | `ui/board/NearbyBoard.kt` | what Plages and Pistes say: the fourth tab, the sea around, a beach's tiles, an area's line and sentence, the avalanche level at its heights (tested on the JVM) |
 | `ui/board/NearbyBoardView.kt` | Plages and Pistes drawn: the chips, « Autour », a beach, an area, its bulletin with the band of heights and the slopes |
 | `ui/board/BoardPalette.kt` | the card's dark and light colours: temperature ramp, rain and wind blues, the « Lueur » of a column |
