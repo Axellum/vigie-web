@@ -164,7 +164,7 @@ class StripCellsTest {
     var short = 0
     for ((t, pal) in boards.withIndex()) {
       for (share in (0..10).map { it / 10.0 }) {
-        val ds = base.mapIndexed { i, d -> d.copy(sun = share, sunshineH = listOf(0.0, 0.5, 2.0, 4.5, 8.2, 11.0)[i % 6]) }
+        val ds = base.mapIndexed { i, d -> d.copy(sun = share, share = share, sunshineH = listOf(0.0, 0.5, 2.0, 4.5, 8.2, 11.0)[i % 6]) }
         val h = AiryDayPlan(p, now, ds, 90f)
         val cells = h.cells(pal)
         ds.forEachIndexed { i, d ->
