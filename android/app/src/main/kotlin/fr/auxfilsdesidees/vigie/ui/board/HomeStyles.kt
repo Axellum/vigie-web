@@ -291,6 +291,19 @@ internal fun DrawScope.drawAiryHours(m: TextMeasurer, h: AiryHourPlan, pal: Boar
 // ------------------------------------------------------------------------------------------------------- clouds, days
 
 /** What the days in « Nuages » draw, worked out once. */
+/**
+ * The paint of the tile of a day of « Nuages », [body] px tall under its header, by its [sun]: with a line of sunshine read from
+ * [lineTop] to [lineFoot] px down it, the gold of its top down to the line ([dayTilePaint]); in a dark theme, no more gold than
+ * white reads on at 4.55:1 ([BoardPalette.whiteCap]) from the line down, from the top of the tile without a line of sunshine,
+ * where the figures of the temperatures may stand as high as the icons.
+ */
+internal fun dayTile(pal: BoardPalette, sun: Double?, body: Float, lineTop: Float?, lineFoot: Float): BoardPalette.GlowPaint {
+  val g = pal.glowPaint(sun, true)
+  val tile = if (lineTop != null) dayTilePaint(g, DAY_HEAD, body, lineTop, lineFoot) else g
+  val cap = pal.whiteCap(g.colour) ?: return tile
+  return BoardPalette.GlowPaint(tile.colour, tile.stops.mapIndexed { i, (o, a) -> o to if (i == 0 && tile !== g) a else minOf(a, cap) })
+}
+
 internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayColumn>, val cw: Float) {
   val curve: DayCurve.Series? = CurveFrame.usable(DayCurve.prepare(p, days, now), 0, days.size)
   val n = days.size
@@ -333,9 +346,8 @@ internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayC
   /** The headers: « Auj. », else the day and its date, the bolt of its storm after it ([dayHeads]). */
   fun heads(pal: BoardPalette): List<StripHead> = dayHeads(pal, days, tight, dayBolts)
 
-  /** The paint of each day's tile: with a line of sunshine, the gold of its top down to the line ([dayTilePaint]). */
-  fun paints(pal: BoardPalette): List<BoardPalette.GlowPaint> =
-    days.map { d -> pal.glowPaint(d.sun, true).let { g -> if (sh > 0) dayTilePaint(g, DAY_HEAD, body, sunMid - 9, sunMid + 9) else g } }
+  /** The paint of each day's tile ([dayTile]), the line of sunshine read 2 px above and under its 14 px. */
+  fun paints(pal: BoardPalette): List<BoardPalette.GlowPaint> = days.map { d -> dayTile(pal, d.sun, body, if (sh > 0) sunMid - 9 else null, sunMid + 9) }
 
   /**
    * The colour of the line of sunshine of day [i]: the colour of its step (the text's under the first, the faintest for none),

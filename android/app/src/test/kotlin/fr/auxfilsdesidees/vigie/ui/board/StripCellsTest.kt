@@ -211,10 +211,10 @@ class StripCellsTest {
   /**
    * The line of sunshine of the days of « Nuages », under the icon of each day where the gold of a sunny column is strongest: it
    * reads on its column there, from 2 px above to 2 px under it, on each ground of the page, in the five themes and on the card's
-   * grounds, whatever the sun of the day: at 4.5:1 wherever white or black can (before, in the colour of the share of its
-   * daylight, gold over a gold column, it could not). In the dark themes of
-   * the app, on a sunny column, no colour reads at 4.5:1 on both ends of the sky of the page at once (the gold over the lighter
-   * end, the darker end): there, the best either way, never under 4.1. From 1 hour, in the golds of its steps.
+   * grounds, whatever the sun of the day: at 4.5:1 (before, in the colour of the share of its daylight, gold over a gold column,
+   * it could not; in the dark themes of the app, on a sunny column, it read at 4.1:1 at worst, neither white nor black reading at
+   * 4.5 on both ends of the sky of the page, until the gold of the tile was kept under [BoardPalette.whiteCap]). From 1 hour, in
+   * the golds of its steps.
    */
   @Test
   fun `the line of sunshine of the days of Nuages reads on its column`() {
@@ -228,7 +228,6 @@ class StripCellsTest {
       )
     val base = HomeBoard.days(p, now, 14)
     val boards = themes.map { VigieColors.palette = it; BoardPalette.current } + listOf(BoardPalette.Dark, BoardPalette.Light)
-    var short = 0
     for ((t, pal) in boards.withIndex()) {
       for (share in (0..10).map { it / 10.0 }) {
         val ds = base.mapIndexed { i, d -> d.copy(sun = share, share = share, sunshineH = listOf(0.0, 0.5, 2.0, 4.5, 8.2, 11.0)[i % 6]) }
@@ -247,10 +246,8 @@ class StripCellsTest {
           val got = worst(ink)
           val best = maxOf(worst(androidx.compose.ui.graphics.Color.White), worst(androidx.compose.ui.graphics.Color.Black))
           val what = "$t ${pal.theme} sun $share, ${d.sunshineH} h: ${"%.2f".format(got)} (best ${"%.2f".format(best)})"
-          if (best >= 4.5) assertTrue(what, got >= 4.5) else {
-            short++
-            assertTrue(what, pal.theme == TempScale.Theme.Dark && t < themes.size && got >= best - 0.06 && got >= 4.1)
-          }
+          assertTrue(what, best >= 4.5)
+          assertTrue(what, got >= 4.5)
           // From 1 hour, a gold (its hue from 30 to 55°), never the grey of the text: always on the card's grounds, as the card's;
           // on the page of a dark theme, where the gold top of a sunny tile leaves only white or black to read, the one of the two
           // that reads better there (the card's rule since vigie-api #404: on the page of « Ciel Vigie », black at 4.5:1 where
@@ -261,7 +258,51 @@ class StripCellsTest {
         }
       }
     }
-    assertTrue("the dark themes of the app, sunny columns", short > 0)
+  }
+
+  /**
+   * The tile of a day of « Nuages » as the plan paints it ([dayTile]), with a line of sunshine and without: in a dark theme, white
+   * reads on it at 4.5:1 from the line down (from its top without a line), on each ground of the page, whatever its sun: the
+   * figures of the temperatures, 20 px higher than under the name of the day, read at 4.1:1 at worst before (the review of
+   * 2026-12-20). Behind the line the paint is flat, from 2 px above to 2 px under it, where [AiryDayPlan.sunInk] reads it; above
+   * it, the card's. In a light theme, and on the card's dark grounds with a line of sunshine, the tile is the card's.
+   */
+  @Test
+  fun `the tiles of the days of Nuages leave white readable in a dark theme`() {
+    val themes = listOf(AppPalette.Sky, AppPalette.Night, AppPalette.Light, AppPalette.you(darkColorScheme(), light = false), AppPalette.you(lightColorScheme(), light = true))
+    val boards = themes.map { VigieColors.palette = it; BoardPalette.current } + listOf(BoardPalette.Dark, BoardPalette.Light)
+    val base = HomeBoard.days(p, now, 14)
+    var capped = 0
+    for ((t, pal) in boards.withIndex()) {
+      for (share in (0..20).map { it / 20.0 }) for (line in listOf(true, false)) {
+        val h = AiryDayPlan(p, now, base.map { it.copy(sun = share, share = share, sunshineH = if (line) 6.0 else null) }, 90f)
+        assertEquals(line, h.sh > 0)
+        val paint = h.paints(pal)[0]
+        val raw = pal.glowPaint(share, true)
+        val card = if (line) dayTilePaint(raw, DAY_HEAD, h.body, h.sunMid - 9, h.sunMid + 9) else raw
+        val what = "$t ${pal.theme} sun $share, line $line"
+        val cap = pal.whiteCap(raw.colour)
+        assertEquals(what, pal.theme == TempScale.Theme.Dark, cap != null)
+        if (line) {
+          assertEquals(what, paint.at(h.sunMid - 8.5f, h.body), paint.at(h.sunMid + 8.5f, h.body))
+          assertEquals(what, card.stops[0], paint.stops[0])
+        }
+        if (cap == null || (line && t == themes.size)) {
+          assertEquals(what, card.stops, paint.stops)
+          continue
+        }
+        if (paint.stops != card.stops) capped++
+        var y = if (line) h.sunMid - 9 else 0f
+        while (y <= h.body) {
+          for (g in pal.grounds) {
+            val c = TempScale.contrast(androidx.compose.ui.graphics.Color.White, TempScale.mix(g, paint.colour, paint.at(y, h.body).toDouble()))
+            assertTrue("$what, $y px: ${"%.2f".format(c)}", c >= 4.5)
+          }
+          y += 1f
+        }
+      }
+    }
+    assertTrue("the gold of sunny tiles kept under the cap", capped > 0)
   }
 
   private fun hue(c: androidx.compose.ui.graphics.Color): Double {
