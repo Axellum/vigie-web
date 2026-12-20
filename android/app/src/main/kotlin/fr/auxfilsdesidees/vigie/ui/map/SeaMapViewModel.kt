@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui.map
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.GeoBox
@@ -114,8 +115,8 @@ class SeaMapViewModel(
       val beachSpotId: String? = null,
     ) : Sheet
 
-    /** A point picked by a long press on the map: its weather as a town's, to keep under a name ([place] has none yet). */
-    data class Point(val place: Place) : Sheet
+    /** A point picked by a long press on the map: waits for Keep or Open ([opened] stays false until Open fetches weather). */
+    data class Point(val place: Place, val opened: Boolean = false) : Sheet
 
     data class RouteStop(val index: Int) : Sheet
   }
@@ -164,6 +165,10 @@ class SeaMapViewModel(
     _sheet.value = sheet
     sheetJob?.cancel()
     if (sheet is Sheet.RouteStop) return
+    if (sheet is Sheet.Point && !sheet.opened) {
+      pickHintDone()
+      return
+    }
     sheetJob =
       viewModelScope.launch {
         when (sheet) {
@@ -175,6 +180,12 @@ class SeaMapViewModel(
         }
       }
     if (sheet is Sheet.Point) pickHintDone()
+  }
+
+  /** Opens the weather of the currently held point (the user chose Open in the long-press sheet). */
+  fun openPickedPoint() {
+    val current = _sheet.value as? Sheet.Point ?: return
+    open(current.copy(opened = true))
   }
 
   /** The hint of the long press, over the map until a point is first picked on this phone (or the hint touched). */
@@ -336,6 +347,8 @@ class SeaMapViewModel(
   private var routeJob: Job? = null
 
   private var dark: String? = null
+  /** Language (`Lang.en`) for which [dark] and [photos] were translated, so runtime language changes rebuild them. */
+  private var styleLangEn: Boolean? = null
   /** The dark style was read from the site while the app runs (else it is the phone's copy, or none). */
   private var styleRead = false
   private var planIgn: String? = null
@@ -360,11 +373,26 @@ class SeaMapViewModel(
    */
   fun load() {
     if (loadJob?.isActive == true) return
-    if (_ui.value.style != null && overview != null && clock() - readAt < FRESH_MS) return
+    val langChanged = styleLangEn != null && styleLangEn != Lang.en
+    if (!langChanged && _ui.value.style != null && overview != null && clock() - readAt < FRESH_MS) return
     loadJob =
       viewModelScope.launch {
+        if (langChanged) {
+          val rebuilt = reader.keptStyle()
+          photos = null
+          styleLangEn = Lang.en
+          if (rebuilt != null) {
+            dark = rebuilt
+            show(_ui.value.background)
+          } else {
+            styleRead = false
+          }
+          // The pins hold words and figures written in the language too (« 1,4 m » or « 1.4 m », the thirds of the tide).
+          if (overview != null) applyOverview()
+          if (overview != null && clock() - readAt < FRESH_MS && dark != null) return@launch
+        }
         _ui.update { it.copy(loading = true, failed = false, pinsFailed = false) }
-        if (dark == null) reader.keptStyle()?.let { kept -> dark = kept }
+        if (dark == null) reader.keptStyle()?.let { kept -> dark = kept; styleLangEn = Lang.en }
         if (_ui.value.style == null && dark != null) show(_ui.value.background)
         // The pins of the last read kept on the phone, at once; read again unless they are recent enough.
         if (overview == null) keptPins()
@@ -376,6 +404,7 @@ class SeaMapViewModel(
             val s = if (pinsFresh) null else async { reader.surf() }
             style?.await()?.let { fresh ->
               styleRead = true
+              styleLangEn = Lang.en
               if (fresh != dark) {
                 dark = fresh
                 photos = null

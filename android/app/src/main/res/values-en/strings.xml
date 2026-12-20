@@ -558,7 +558,9 @@
     <string name="place_save">Save</string>
     <string name="place_edit">Name and picture of %1$s</string>
     <string name="place_edit_title">Name and picture</string>
-    <string name="map_point">Point picked</string>
+    <string name="map_point">This point</string>
+    <string name="map_point_keep">Keep</string>
+    <string name="map_point_open">Open</string>
     <string name="map_point_near">near %1$s</string>
     <string name="map_keep_place">Keep this place</string>
     <string name="map_all_home">Its whole home page</string>
