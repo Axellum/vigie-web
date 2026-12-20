@@ -416,7 +416,7 @@ describe('dark basemap Night Blue contrast and unchanged light/overlay colors', 
 				land
 			);
 
-			// 1.34: the land is as light as the colours drawn over it allow (next test); 1.26 before the night blue.
+			// 1.33: the land is as light as the colours drawn over it allow (next test); 1.26 before the night blue.
 			expect(wcag(land, water), `terre/eau z${z}`).toBeGreaterThanOrEqual(1.3);
 			expect(wcag(motorway, land), `autoroute/terre z${z}`).toBeGreaterThanOrEqual(5.0);
 			expect(wcag(major, land), `majeure/terre z${z}`).toBeGreaterThanOrEqual(z < 11 ? 2.9 : 3.4);
