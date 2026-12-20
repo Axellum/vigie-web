@@ -9,6 +9,13 @@ import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -162,6 +169,69 @@ class SeaRibbonTest {
         val (a, b) = boxes[i] to boxes[j]
         val overlap = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
         assertFalse("$width, ${later * 20} min later: « ${r.words[i].text} » and « ${r.words[j].text} »", overlap)
+      }
+    }
+  }
+
+  @Test
+  fun `no word of the ribbon goes past its edges nor touches another, at every hour of the place`() {
+    // Every hour of the place for the hour under way (the offsets of the world), in both languages: from about 1 h to 6 h in the
+    // morning the fourth day's midnight is in the last hours of the axis, its name used to begin past the right edge.
+    for (lang in listOf("fr", "en")) {
+      if (lang == "en") LangRes.english() else LangRes.french()
+      for (off in -12..14) for (width in listOf(296f, 328f, 380f, 560f, 720f)) {
+        val r = SeaBoard.ribbon(beach, now, off * 3600, width, wide = width >= 560f)!!
+        val boxes = r.words.map { box(it) }
+        boxes.forEachIndexed { i, b ->
+          assertTrue("$lang, UTC${off}, $width: « ${r.words[i].text} » at ${b[0]}..${b[2]}", b[0] >= 0f && b[2] <= width)
+        }
+        for (i in boxes.indices) for (j in i + 1 until boxes.size) {
+          val (a, b) = boxes[i] to boxes[j]
+          assertFalse("$lang, UTC$off, $width: « ${r.words[i].text} » and « ${r.words[j].text} »", a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3])
+        }
+      }
+    }
+    LangRes.french()
+    // At 1 h at the place (UTC+7 for the fixture's 18 h UTC), « Jeu » would begin past 328: left out, its midnight drawn.
+    val r = SeaBoard.ribbon(beach, now, 7 * 3600, 328f)!!
+    assertEquals(listOf("Lun", "Mar", "Mer"), r.words.filter { it.y == 11f }.map { it.text })
+    assertEquals(3, r.midnights.size)
+  }
+
+  @Test
+  fun `an hour missing from the forecast shows nothing of the next one`() {
+    // Three hours of the sea gone (the weather keeps them on the axis): at the middle one, no tile of the sea, nothing of what
+    // the sea is made of, as the card (its `H0` is the hour itself); the hours around keep their own values.
+    val raw = Json.parseToJsonElement(fixture("beach_corsaires_surf_72h.json")).jsonObject
+    val all = raw.getValue("hours").jsonArray
+    val gone = (9..11).map { all[it].jsonObject.getValue("time_utc").jsonPrimitive.long }
+    val surf = JsonObject(raw + ("hours" to JsonArray(all.filterIndexed { i, _ -> i !in 9..11 })))
+    val holed = BeachParser.beach(BeachParser.keep(surf.toString(), fixture("beach_corsaires_activities_72h.json"), fixture("beach_corsaires_point_72h.json"), null, now)!!)!!
+    val at = gone[1]
+    assertTrue(at in SeaBoard.ribbonHours(holed, now))
+    val names = SeaBoard.tiles(holed, at, offset).map { t -> t.key.joinToString("") { it.text } }
+    assertTrue(names.toString(), names.none { it.startsWith("Vagues") || it.startsWith("Houle") || it.startsWith("Vent") })
+    assertNull(SeaBoard.parts(holed, at, offset, w))
+    // The hour after the gap reads its own values, as the full forecast does.
+    val after = all[12].jsonObject.getValue("time_utc").jsonPrimitive.long
+    assertEquals(SeaBoard.tiles(beach, after, offset), SeaBoard.tiles(holed, after, offset))
+    assertEquals(SeaBoard.hourAt(beach, after), SeaBoard.hourAt(holed, after))
+    assertNull(SeaBoard.hourAt(holed, at + 1200))
+  }
+
+  @Test
+  fun `the arrows of the pill are touched over 48 dp, the later one never on the now button`() {
+    for (width in listOf(296f, 328f, 380f, 560f)) {
+      val r = SeaBoard.ribbon(beach, now, offset, width, wide = width >= 560f)!!
+      val pill = SeaBoard.pillWidth(width >= 560f)
+      for (i in r.hours.indices) {
+        val left = SeaBoard.pillLeft(r, i, width >= 560f)
+        val (earlier, later) = SeaBoard.arrowTouches(left, pill, width)
+        val a = left + SeaBoard.ARROW_W / 2
+        val b = left + pill - SeaBoard.ARROW_W / 2
+        assertTrue("$width, $i", a > earlier && a < earlier + SeaBoard.ARROW_TOUCH)
+        assertTrue("$width, $i", b > later && b < later + SeaBoard.ARROW_TOUCH)
+        assertTrue("$width, $i", later + SeaBoard.ARROW_TOUCH <= width - SeaBoard.NOW_BUTTON + 0.01f)
       }
     }
   }

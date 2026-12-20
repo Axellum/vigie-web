@@ -52,13 +52,22 @@ internal object SeaBoard {
     return b.hours.filter { hourOf(it.timeUtc) >= from }
   }
 
+  /**
+   * The forecast's hour of [now] itself (the card's `H0`): none when the forecast has no such hour, never the hour after it
+   * (an hour missing showed the values of the next one under the name of the hour chosen).
+   */
+  fun hourAt(b: Beach, now: Long): SeaHour? {
+    val h = hourFrom(now)
+    return b.hours.firstOrNull { hourOf(it.timeUtc) == h }
+  }
+
   // ------------------------------------------------------------------------------------------------------------ the head
 
   /** The name, « La mer descend · basse mer 15 h 20 · coef. 85 (estimé) », and the water (« 15° ») when known. */
   data class Head(val name: String, val line: String?, val water: String?, val waterC: Double? = null)
 
   fun head(b: Beach, name: String, now: Long, offsetS: Int): Head {
-    val h0 = hours(b, now).firstOrNull()
+    val h0 = hourAt(b, now)
     val next = b.extremes.firstOrNull { it.timeUtc > now }
     val trend = h0?.tideTrend?.takeIf { it == "rising" || it == "falling" } ?: next?.let { if (it.high) "rising" else "falling" }
     val parts = mutableListOf<String>()
@@ -146,7 +155,7 @@ internal object SeaBoard {
    * waves and the swell open what the sea is made of ([parts]), the swell with its « › ».
    */
   fun tiles(b: Beach, now: Long, offsetS: Int, level: Int = 0, toParts: Boolean = false): List<Tile> {
-    val h0 = hours(b, now).firstOrNull()
+    val h0 = hourAt(b, now)
     val tight = level >= 2
     fun dir(deg: Double?) = if (level < 1 && deg != null) Lang.pick(FROM, FROM_EN)[sector(deg)] else null
     fun line(vararg p: String?) = listOf(Part(p.filterNotNull().filter { it.isNotEmpty() }.joinToString(" · ")))
@@ -377,7 +386,7 @@ internal object SeaBoard {
    * period: it is drawn along the wind, and the note says so. Null without the three heights. [bodyH]: see [SeaParts].
    */
   fun parts(b: Beach, now: Long, offsetS: Int, w: Float, bodyH: Float = 0f): SeaParts? {
-    val h0 = hours(b, now).firstOrNull() ?: return null
+    val h0 = hourAt(b, now) ?: return null
     val sw1 = h0.swellM ?: return null
     val sw2 = h0.secondarySwellM ?: return null
     val ww = h0.windWaveM ?: return null
@@ -539,6 +548,23 @@ internal object SeaBoard {
   fun pillWidth(wide: Boolean): Float = if (wide) 142f else 132f
   const val NOW_BUTTON = 92f
 
+  /** The side of the touch of each arrow of the pill (Android's 48 dp), its drawing staying the card's (28 × 23). */
+  const val ARROW_TOUCH = 48f
+
+  /** The width of an arrow of the pill, as drawn. */
+  const val ARROW_W = 28f
+
+  /**
+   * Where the touches of the two arrows of a pill starting at [left] start ([ARROW_TOUCH] wide, each centred on its arrow): the
+   * one of the later hour never reaches the « Maintenant » button ([NOW_BUTTON] kept at the right of a ribbon [w] wide), and
+   * moves left over the words of the pill instead.
+   */
+  fun arrowTouches(left: Float, pill: Float, w: Float): Pair<Float, Float> {
+    val earlier = left + ARROW_W / 2 - ARROW_TOUCH / 2
+    val later = min(left + pill - ARROW_W / 2 + ARROW_TOUCH / 2, w - NOW_BUTTON) - ARROW_TOUCH
+    return earlier to later
+  }
+
   /** Where the pill of the cursor starts: under the hour chosen, stopping before the « Maintenant » button on the same row. */
   fun pillLeft(r: Ribbon, index: Int, wide: Boolean): Float {
     val pill = pillWidth(wide)
@@ -586,8 +612,10 @@ internal object SeaBoard {
     }
     val boxes = mutableListOf<RibbonBox>()
     val midnights = mutableListOf<Float>()
-    // the days: a line at each midnight of the place, and its name (today in the green of the hour); late in the evening the
-    // name of the day under way, at the left edge, is left out when it would touch the next one (the card writes both)
+    // the days: a line at each midnight of the place, and its name (today in the green of the hour); a name that would not end
+    // before the right edge is left out, its line stays (the card's SVG cuts it, a Canvas does not: from about 1 h to 6 h in the
+    // morning the fourth day began past the edge); late in the evening the name of the day under way, at the left edge, is left
+    // out when it would touch the next one (the card writes both)
     val today = HomeBoard.localDay(now, offsetS)
     var first: RibbonWord? = null
     hours.forEachIndexed { i, t ->
@@ -596,6 +624,7 @@ internal object SeaBoard {
         if (i > 0) midnights += dx
         val day = HomeBoard.localDay(t, offsetS)
         val name = RibbonWord(HomeBoard.dayName(day), dx + 3, dayH - 4, "start", fs, if (day == today) "accent" else "t2", emptyList(), false)
+        if (i > 0 && name.x + name.text.length * fs * 0.6f > w - 1) return@forEachIndexed
         first?.let { f -> if (f.x + f.text.length * fs * 0.6f + 4 > name.x) words -= f }
         first = if (i == 0) name else null
         words += name
