@@ -174,6 +174,15 @@ internal fun DrawScope.column(pal: BoardPalette, left: Float, width: Float, heig
   }
 }
 
+/**
+ * The stops of a gradient through the temperatures from [lo] to [hi] (a thermometer): one a degree, 48 at most, so that the break
+ * at 0 °C shows (the card's `tempRamp`); each its offset (0 at [lo], 1 at [hi]) and its colour.
+ */
+internal fun tempRamp(pal: BoardPalette, lo: Double, hi: Double): List<Pair<Float, Color>> {
+  val n = minOf(48, maxOf(2, kotlin.math.ceil(hi - lo).toInt()))
+  return (0..n).map { i -> i.toFloat() / n to pal.temperature(lo + (hi - lo) * i / n) }
+}
+
 /** A horizontal brush through the colours of some temperatures, one stop in the middle of each of [n] columns. */
 internal fun tempBrush(pal: BoardPalette, temps: List<Double>, widthPx: Float): Brush =
   if (temps.size == 1) Brush.horizontalGradient(listOf(pal.temperature(temps[0]), pal.temperature(temps[0])))

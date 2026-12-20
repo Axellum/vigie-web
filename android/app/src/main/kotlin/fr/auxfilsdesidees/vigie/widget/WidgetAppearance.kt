@@ -167,8 +167,18 @@ data class WidgetColors(
   val hollow: Color,
   val useShadow: Boolean,
 ) {
-  /** The colour of a temperature on the scale of the app ([TempScale]), on dark or light translucent glass; [text] without one. */
-  fun temperature(c: Double?): Color = if (c == null) text else TempScale.colour(c, if (isLight) TempScale.Ramp.WidgetLight else TempScale.Ramp.CardDark)
+  /**
+   * The grounds of the widget's temperatures: its two surfaces as they are at full opacity (the wallpaper under a translucent
+   * widget is not known; under [WidgetAppearance.SHADOW_BELOW_PCT] a dark widget's text gets a shadow instead).
+   */
+  val grounds: List<Color> by lazy {
+    val s = listOf(surfaceTop, surfaceBottom).filter { it.alpha > 0f }.map { it.copy(alpha = 1f) }
+    s.ifEmpty { TempScale.CARD_GROUNDS.getValue(if (isLight) TempScale.Theme.Light else TempScale.Theme.Dark) }
+  }
+
+  /** The colour of a temperature as written with [digits] decimals ([TempScale]), readable on the widget's [grounds]; [text] without one. */
+  fun temperature(c: Double?, digits: Int = 0): Color =
+    if (c == null) text else TempScale.table(if (isLight) TempScale.Theme.Light else TempScale.Theme.Dark, grounds).of(c, digits)
 
   /** Color for a rain intensity in mm/h. */
   fun rainOf(mmH: Double): Color = if (mmH >= 3.0) rainHeavy else if (mmH >= 1.0) rain else rainLight
@@ -226,7 +236,7 @@ data class WidgetColors(
   /** Corresponding [BoardPalette] used when drawing the vector weather icon or card art over this widget surface. */
   internal fun boardPalette(): BoardPalette =
     if (!isLight) {
-      BoardPalette.Dark
+      BoardPalette.Dark.copy(grounds = grounds)
     } else {
       BoardPalette(
         text = text,
@@ -244,7 +254,8 @@ data class WidgetColors(
         rain = rain,
         rainLight = rainLight,
         rainHeavy = rainHeavy,
-        temps = TempScale.Ramp.WidgetLight,
+        theme = TempScale.Theme.Light,
+        grounds = grounds,
         glowNight = Color(0xFF4F6CC0),
         glowCloud = Color(0xFF8396AA),
         glowSun = Color(0xFFE09F1F),

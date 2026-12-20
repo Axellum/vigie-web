@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
@@ -27,8 +28,8 @@ internal data class BoardPalette(
   val rain: Color,
   val rainLight: Color,
   val rainHeavy: Color,
-  /** The ramp of the temperatures on [TempScale]. */
-  val temps: TempScale.Ramp,
+  /** The theme of the temperatures' colours on [TempScale]. */
+  val theme: TempScale.Theme,
   val glowNight: Color,
   val glowCloud: Color,
   val glowSun: Color,
@@ -39,9 +40,17 @@ internal data class BoardPalette(
   val violet: Color = Color(0xFFC39BFF),
   /** The tint of a night behind the curve of the days (the dark theme's #0A1120 at 30 %); the light theme's is #12171C at 7 %. */
   val night: Color = Color(0xFF0A1120).copy(alpha = 0.30f),
+  /**
+   * The opaque grounds the boards are drawn on: the glass card over the two ends of the page's sky in the theme of the app
+   * ([current]), else the card's ([TempScale.CARD_GROUNDS]: the drawn sky, the map's pills).
+   */
+  val grounds: List<Color> = TempScale.CARD_GROUNDS.getValue(theme),
 ) {
-  /** The colour of a temperature on the scale of the app ([TempScale]); [t2] without one. */
-  fun temperature(t: Double?): Color = if (t == null) t2 else TempScale.colour(t, temps)
+  /** The colours of the temperature on [grounds] and the tiles of the strips over them. */
+  private val temps: TempScale.Table by lazy { TempScale.table(theme, TempScale.withTiles(grounds, text, glowNight)) }
+
+  /** The colour of a temperature as written with [digits] decimals ([TempScale]); [t2] without one. */
+  fun temperature(t: Double?, digits: Int = 0): Color = if (t == null) t2 else temps.of(t, digits)
 
   /** The colour of a rain rate in mm per hour: light under 1, moderate under 3, heavy above. */
   fun rainOf(mmH: Double): Color = if (mmH >= 3) rainHeavy else if (mmH >= 1) rain else rainLight
@@ -57,27 +66,61 @@ internal data class BoardPalette(
    * 0.3 without one), [day] false a night column. The card's `glow`.
    */
   fun glow(sun: Double?, day: Boolean, height: Float): Brush {
-    val s = (sun ?: 0.3).coerceIn(0.0, 1.0).toFloat()
-    val col = if (day) lerp(glowCloud, glowSun, s) else glowNight
-    val a = (if (day) 0.11f + 0.21f * s else 0.16f) * glowStrength
-    return Brush.verticalGradient(
-      0f to col.copy(alpha = minOf(0.62f, a * 2.3f)),
-      0.38f to col.copy(alpha = a * 0.9f),
-      1f to col.copy(alpha = 0.03f),
-      startY = 0f,
-      endY = height,
-    )
+    val g = glowPaint(sun, day)
+    return Brush.verticalGradient(*g.stops.map { (at, a) -> at to g.colour.copy(alpha = a) }.toTypedArray(), startY = 0f, endY = height)
   }
 
+  /** The paint of a « Lueur » ([glow]): its colour, and its opacity at the top, at 38 % of the height and at the foot. */
+  class GlowPaint(val colour: Color, val stops: List<Pair<Float, Float>>)
+
+  /** The card's `glowPaint`. */
+  fun glowPaint(sun: Double?, day: Boolean): GlowPaint {
+    val s = (sun ?: 0.3).coerceIn(0.0, 1.0).toFloat()
+    val a = (if (day) 0.11f + 0.21f * s else 0.16f) * glowStrength
+    return GlowPaint(if (day) lerp(glowCloud, glowSun, s) else glowNight, listOf(0f to minOf(0.62f, a * 2.3f), 0.38f to a * 0.9f, 1f to 0.03f))
+  }
+
+  /**
+   * The colour of a temperature written on a column painted by [paint] (the « Nuages » style), the middle of the figure [y] px
+   * down a column [h] px tall: its colour ([temperature]) made to read at 4.5:1 there, on each of [grounds], through the paint at
+   * the top and at the foot of the figure (7 px above and below it) and the [layers] over it there (a colour and its opacity: the
+   * band of a night, the veil under the curve of the days). The card's `tempOnGlow`: the table's colours are made for the tiles;
+   * on the gold top of a sunny column or the deeper blue of a night some fell under 4.5 (the review of 2026-12-20).
+   */
+  fun tempOnGlow(t: Double?, paint: GlowPaint, y: Float, h: Float, layers: List<Pair<Color, Float>> = emptyList()): Color {
+    if (t == null) return t2
+    val base = temperature(t)
+    fun drawn(a: Float) = Math.round(a * 255) / 255f
+    val st = paint.stops.map { (o, a) -> o to drawn(a) }
+    fun at(yy: Float): Float {
+      val f = (yy / h).coerceIn(0f, 1f)
+      for (i in 1 until st.size) if (f <= st[i].first) return st[i - 1].second + (st[i].second - st[i - 1].second) * (f - st[i - 1].first) / (st[i].first - st[i - 1].first)
+      return st.last().second
+    }
+    val ends = listOf(at(y - 7), at(y + 7))
+    val over = layers.filter { it.second > 0 }
+    val key = GlowKey(grounds, base, paint.colour, ends.map { Math.round(it * 255) }, over.map { it.first to Math.round(it.second * 255) })
+    return GLOW_INKS.getOrPut(key) {
+      val gs = grounds.flatMap { g -> ends.map { a -> (listOf(paint.colour to a) + over).fold(g) { under, (k, o) -> TempScale.mix(under, k, o.toDouble()) } } }
+      TempScale.readableOn(base, gs, 4.55) // 4.55: the grounds are worked out to the unit of each channel, as the page draws them
+    }
+  }
+
+  private data class GlowKey(val grounds: List<Color>, val base: Color, val paint: Color, val ends: List<Int>, val over: List<Pair<Color, Int>>)
+
   companion object {
+    /** The inks of [tempOnGlow], worked out once each. */
+    private val GLOW_INKS = java.util.concurrent.ConcurrentHashMap<GlowKey, Color>()
+
     /**
      * The palette of the boards in the theme of the app (« Couleurs de l'appli »): [Light] over a light theme, else [Dark];
-     * with the accent of Material You when it is chosen. The drawn sky keeps [Dark] on the sky itself, as the card.
+     * with the accent of Material You when it is chosen, on the grounds of the theme ([AppPalette.grounds]). The drawn sky keeps
+     * [Dark] on the sky itself, as the card.
      */
     val current: BoardPalette
       get() {
         val p = VigieColors.palette
-        val base = if (p.light) Light else Dark
+        val base = (if (p.light) Light else Dark).copy(grounds = p.grounds)
         return p.boardAccent?.let { base.copy(accent = it) } ?: base
       }
 
@@ -100,7 +143,7 @@ internal data class BoardPalette(
         rain = c(0x58B4FF),
         rainLight = c(0x7FD1FF),
         rainHeavy = c(0x3A8CF0),
-        temps = TempScale.Ramp.CardDark,
+        theme = TempScale.Theme.Dark,
         glowNight = c(0x6F8FE0),
         glowCloud = c(0xA9B6C4),
         glowSun = c(0xFFC94A),
@@ -137,7 +180,7 @@ internal data class BoardPalette(
         rain = c(0x1E78D6),
         rainLight = c(0x4A9BE8),
         rainHeavy = c(0x155DB0),
-        temps = TempScale.Ramp.CardLight,
+        theme = TempScale.Theme.Light,
         glowNight = c(0x4A68C4),
         glowCloud = c(0x8C9AAA),
         glowSun = c(0xF0B400),

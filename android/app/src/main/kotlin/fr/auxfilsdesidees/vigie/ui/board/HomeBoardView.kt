@@ -209,12 +209,22 @@ private fun NowTemp(t: Double?, size: Float, pal: BoardPalette) {
   )
 }
 
+/** « ressenti 10° » with the figure in the colour of its temperature (the card's `tempSpan`), the rest in [BoardPalette.t2]. */
+internal fun feelsColoured(t: Double, pal: BoardPalette): AnnotatedString = coloured(HomeBoard.feelsLike(t), "${HomeBoard.fmt(t)}°", pal.temperature(t))
+
+/** [text] with the first [part] of it in [colour]; [text] as it is without it. */
+internal fun coloured(text: String, part: String, colour: Color): AnnotatedString = buildAnnotatedString {
+  append(text)
+  val at = text.indexOf(part)
+  if (at >= 0) addStyle(SpanStyle(color = colour), at, at + part.length)
+}
+
 @Composable
 private fun NowWords(m: HomeBoard.Now, k: Float, pal: BoardPalette) {
   m.label?.let {
     Text(it, color = pal.text, fontSize = fs((15 * minOf(k, 1.1f)).roundToInt().toFloat()), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
   }
-  m.feels?.let { Text(HomeBoard.feelsLike(it), color = pal.t2, fontSize = fs(12f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+  m.feels?.let { Text(feelsColoured(it, pal), color = pal.t2, fontSize = fs(12f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 // ------------------------------------------------------------------------------------------------------------- gauges

@@ -592,15 +592,27 @@ internal fun DrawScope.rainRibbon(cases: List<Pair<Float, Float>>, list: List<Ra
 private val BOLT_X = floatArrayOf(15f, -40f, -4f, -20f, 42f, 6f, 26f)
 private val BOLT_Y = floatArrayOf(-80f, 10f, 10f, 80f, -14f, -14f, -80f)
 
-/** A storm's bolt centred on (x, y), [k] its scale. */
-private fun DrawScope.boltAt(x: Float, y: Float, k: Float) {
+/** The scale of the bolts of the sky (the card's `SKY_BOLT_K`). */
+internal const val SKY_BOLT_K = 1f
+
+/**
+ * The bolt of the sky by the level of its storm (the card's `skyBoltColour`): « possible » paler, « probable » in the bolt's
+ * yellow, strong in orange.
+ */
+internal fun skyBoltColour(lv: Int): Color = if (lv >= 3) BoardPalette.Dark.orange else if (lv == 1) mixSrgb(SkyColours.bolt, SkyColours.glass, 0.45f) else SkyColours.bolt
+
+/** A storm's bolt centred on (x, y), [k] its scale, in [colour] with a darker rim. */
+private fun DrawScope.boltAt(x: Float, y: Float, k: Float, colour: Color = SkyColours.bolt) {
   val path = Path().apply {
     BOLT_X.indices.forEach { i -> (x + BOLT_X[i] / 10 * k).let { px -> (y + BOLT_Y[i] / 10 * k).let { py -> if (i == 0) moveTo(px, py) else lineTo(px, py) } } }
     close()
   }
-  drawPath(path, SkyColours.bolt)
-  drawPath(path, mixSrgb(SkyColours.bolt, Color.Black, 0.6f), style = Stroke(1f, join = StrokeJoin.Round))
+  drawPath(path, colour)
+  drawPath(path, mixSrgb(colour, Color.Black, 0.6f), style = Stroke(1f, join = StrokeJoin.Round))
 }
+
+/** The one bolt of a day of the sky ([SkyDaysPlan.bolts]): centred on [at] (dp), [k] its scale, in the colour of level [lv]. */
+internal fun DrawScope.skyBolt(at: Offset, k: Float, lv: Int) = scale(density, Offset.Zero) { boltAt(at.x, at.y, k, skyBoltColour(lv)) }
 
 /**
  * [content] cut to the rounded cases of the sky [o], with the same pixels as a clip to the path of all of them: drawn in a layer,
@@ -753,7 +765,7 @@ internal fun DrawScope.drawSigns(signs: List<SignAt>, moving: Boolean) {
           }
         }
       }
-      if (s.bolt) boltAt(a.x + a.w / 2, a.y + a.h / 2, min(u * 1.15f, a.h / 18))
+      if (s.bolt) boltAt(a.x + a.w / 2, a.y + a.h / 2, min(u * 1.15f, a.h / 18) * SKY_BOLT_K, skyBoltColour(s.lv))
     }
   }
 }

@@ -285,11 +285,13 @@ private fun Thermometer(t: PlaceBoard.Thermo, w: Float, h: Float, pal: BoardPale
     fun y(v: Double) = (bot - ((v - t.lo) / (t.hi - t.lo)) * (bot - top)).toFloat()
     var v = ceil(t.lo / t.step) * t.step
     while (v <= t.hi) {
-      textAt(m, "${HomeBoard.fmt(v)}°", x - 14f, y(v) + 4f, 11f, pal.t4, FontWeight.Medium, align = 1)
+      // 0° in the colour of the freezing point, bold: where the frost starts.
+      if (v == 0.0) textAt(m, "0°", x - 14f, y(v) + 4f, 11f, pal.temperature(0.0), FontWeight.Bold, align = 1)
+      else textAt(m, "${HomeBoard.fmt(v)}°", x - 14f, y(v) + 4f, 11f, pal.t4, FontWeight.Medium, align = 1)
       v += t.step
     }
     drawRoundRect(
-      Brush.verticalGradient(listOf(pal.temperature(t.hi), pal.temperature((t.lo + t.hi) / 2), pal.temperature(t.lo)), startY = top * k, endY = bot * k),
+      Brush.verticalGradient(*tempRamp(pal, t.lo, t.hi).reversed().map { (f, c) -> 1 - f to c }.toTypedArray(), startY = top * k, endY = bot * k),
       topLeft = Offset((x - 7) * k, top * k),
       size = Size(14 * k, (bot - top) * k),
       cornerRadius = CornerRadius(7 * k),
@@ -316,7 +318,8 @@ private fun Thermometer(t: PlaceBoard.Thermo, w: Float, h: Float, pal: BoardPale
     val tx = x + 30
     fun colour(mk: PlaceBoard.Mark) = if (mk.tone == "temp") pal.temperature(mk.tempC) else pal.placeTone(mk.tone)
     fun line(mk: PlaceBoard.Mark): AnnotatedString = buildAnnotatedString {
-      if (mk.value != null) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(mk.value) }
+      // The figure in the colour of its temperature, as written (to a tenth: « 0,4° » is not frost).
+      if (mk.value != null) withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = pal.temperature(mk.v, 1))) { append(mk.value) }
       append(mk.text)
     }
     fun plain(mk: PlaceBoard.Mark) = (mk.value ?: "") + mk.text

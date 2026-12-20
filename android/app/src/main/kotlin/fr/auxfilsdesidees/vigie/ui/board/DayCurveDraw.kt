@@ -175,7 +175,9 @@ internal fun DrawScope.drawCurveLine(pal: BoardPalette, f: CurveFrame) {
  * curve for those it crosses, with a hollow dot and a label on each top and bottom it has room to say. Without [frame], the
  * two curves of every day, as before. [yOf] is the ordinate (dp) of a temperature. [peak] and [bottom]: the sizes of the
  * labels of the highest and the lowest, the highest's top [above] px over its point (the Accueil: 16, 14 and 27, the card's
- * since 2026-12-12).
+ * since 2026-12-12). [freeze]: the dashed line of 0 °C where the curves go through it ([freezeLine]). [ink]: the colour of a
+ * figure of [t] °C whose middle is at ([x], [y]) (the card's px) with the [layers] drawn over the strip's ground there (the band
+ * of a night, the veil under the curve; a colour and its opacity), else its colour in the table ([BoardPalette.temperature]).
  */
 internal fun DrawScope.drawTemps(
   m: TextMeasurer,
@@ -189,12 +191,30 @@ internal fun DrawScope.drawTemps(
   peak: Float = PEAK_SIZE,
   bottom: Float = BOTTOM_SIZE,
   above: Float = 26f,
+  freeze: Boolean = false,
+  ink: ((t: Double, x: Float, y: Float, layers: List<Pair<Color, Float>>) -> Color)? = null,
 ) {
   val k = density
   val nc = frame?.cols ?: 0
   val mx = days.mapIndexed { i, d -> Offset(cw * (i + 0.5f) * k, yOf(d.tmax) * k) }
   val mn = days.mapIndexed { i, d -> Offset(cw * (i + 0.5f) * k, yOf(d.tmin) * k) }
   val placed = frame?.let { placeTurns(m, it, w, peak, bottom, above) }.orEmpty()
+  if (freeze) freezeLine(m, pal, frame?.hours.orEmpty().map { it.c } + days.drop(nc).flatMap { listOf(it.tmax, it.tmin) }, yOf(0.0), w)
+  // What is drawn over the ground under a figure: the night behind the curve, and the curve's veil for a figure under it (its
+  // colour along the line, 34 % at the curve's top fading to nothing at its foot, as [drawCurveLine] draws it).
+  val veilTop = frame?.points?.minOfOrNull { it.y }
+  val veilFoot = frame?.let { it.zoneBottom - 4 }
+  fun layers(t: Double, x: Float, y: Float, under: Boolean): List<Pair<Color, Float>> {
+    val out = ArrayList<Pair<Color, Float>>()
+    val f = frame
+    if (f != null && y >= f.zoneTop && y <= f.zoneBottom) {
+      val i = (x / f.cw).toInt()
+      if (i in 0 until f.cols && f.s.nights[f.first + i].any { x >= f.x(it.from) && x <= f.x(it.to) }) out += pal.night.copy(alpha = 1f) to pal.night.alpha
+    }
+    if (under && veilTop != null && veilFoot != null && veilFoot > veilTop) out += pal.temperature(t) to 0.34f * (1 - ((y - veilTop) / (veilFoot - veilTop)).coerceIn(0f, 1f))
+    return out
+  }
+  fun inkOf(t: Double, x: Float, y: Float, under: Boolean): Color = ink?.invoke(t, x, y, layers(t, x, y, under)) ?: pal.temperature(t)
   // The curves in a layer of their own, so that the dots are hollow: the columns show through them.
   drawContext.canvas.saveLayer(Rect(0f, 0f, w * k, height * k), Paint())
   if (nc < days.size) {
@@ -224,13 +244,16 @@ internal fun DrawScope.drawTemps(
     if (i < nc) return@forEachIndexed
     drawCircle(pal.temperature(d.tmax), 3.75f * k, mx[i], style = Stroke(2.5f * k))
     drawCircle(pal.temperature(d.tmin), 3.75f * k, mn[i], style = Stroke(2.5f * k))
-    label(m, "${HomeBoard.fmt(d.tmax)}°", mx[i].x, yOf(d.tmax) - above, peak, pal.temperature(d.tmax), lineHeight = 1.2f)
-    label(m, "${HomeBoard.fmt(d.tmin)}°", mn[i].x, yOf(d.tmin) + 7, bottom, pal.temperature(d.tmin), FontWeight.Medium, 1.2f)
+    val x = cw * (i + 0.5f)
+    label(m, "${HomeBoard.fmt(d.tmax)}°", mx[i].x, yOf(d.tmax) - above, peak, inkOf(d.tmax, x, yOf(d.tmax) - above + peak * 0.6f, false), lineHeight = 1.2f)
+    label(m, "${HomeBoard.fmt(d.tmin)}°", mn[i].x, yOf(d.tmin) + 7, bottom, inkOf(d.tmin, x, yOf(d.tmin) + 7 + bottom * 0.6f, false), FontWeight.Medium, 1.2f)
   }
   placed.forEach { t ->
     val c = pal.temperature(t.value)
     drawCircle(c, 3.75f * k, Offset(t.at.x * k, t.at.y * k), style = Stroke(2.5f * k))
-    val cx = (t.box.x + t.box.w / 2) * k
-    if (t.peak) label(m, t.text, cx, t.box.y, peak, c, lineHeight = 1.2f) else label(m, t.text, cx, t.box.y, bottom, c, FontWeight.Medium, 1.2f)
+    val x = t.box.x + t.box.w / 2
+    val size = if (t.peak) peak else bottom
+    val ic = inkOf(t.value, x, t.box.y + size * 0.6f, !t.peak)
+    if (t.peak) label(m, t.text, x * k, t.box.y, peak, ic, lineHeight = 1.2f) else label(m, t.text, x * k, t.box.y, bottom, ic, FontWeight.Medium, 1.2f)
   }
 }

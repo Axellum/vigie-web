@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -51,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import java.util.Locale
 import fr.auxfilsdesidees.vigie.data.PointNow
-import fr.auxfilsdesidees.vigie.data.StormHour
 import fr.auxfilsdesidees.vigie.ui.curveTop
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.windArrow
@@ -106,14 +106,63 @@ internal fun DrawScope.curveLabelTops(m: TextMeasurer, pts: List<Offset>, labels
     minOf(p.y, curveTop(pts, p.x - half, p.x + half) ?: p.y) / density - 19
   }
 
-/** The bolt of the lightning of AROME, [s] px with its top left at ([x], [y]). */
-internal fun DrawScope.cardBolt(x: Float, y: Float, s: Float, colour: Color) {
+/**
+ * The bolt of a storm ([HomeBoard.stormByHour]), [s] px with its top left at ([x], [y]); [rim]: a dark rim (black at 45 %, 1.5 of
+ * its 24 units), where it sits on the drawn sky.
+ */
+internal fun DrawScope.cardBolt(x: Float, y: Float, s: Float, colour: Color, rim: Boolean = false) {
   val k = density
-  translate(x * k, y * k) { scale(s * k / 24, s * k / 24, Offset.Zero) { drawPath(BOLT, colour) } }
+  translate(x * k, y * k) {
+    scale(s * k / 24, s * k / 24, Offset.Zero) {
+      drawPath(BOLT, colour)
+      if (rim) drawPath(BOLT, Color.Black.copy(alpha = 0.45f), style = Stroke(1.5f))
+    }
+  }
 }
 
 /** The colour of a level of lightning: orange strong, yellow probable, a fainter yellow possible. */
 internal fun stormColour(pal: BoardPalette, rank: Int): Color = if (rank >= 3) pal.orange else if (rank == 2) pal.yellow else pal.yellow.copy(alpha = 0.45f)
+
+/**
+ * A day's [name] centred on [cx] (px), its line box of [lineHeight] × the size from [top] (the card's px), and after it, where
+ * [bolt] is given (the colour of the day's level, [stormColour]), the bolt of a stormy day: the card's `boltInline`, 13 px, 3 px
+ * after the name, its foot 2 px under the baseline, the two centred together. [shadow]: the rim of a text on the drawn sky.
+ */
+internal fun DrawScope.nameWithBolt(
+  m: TextMeasurer,
+  name: String,
+  cx: Float,
+  top: Float,
+  sizePx: Float,
+  colour: Color,
+  bolt: Color?,
+  weight: FontWeight = FontWeight.Bold,
+  lineHeight: Float = 1.17f,
+  shadow: Shadow? = null,
+) {
+  val k = density
+  val r = m.measure(name, TextStyle(color = colour, fontSize = sizePx.dp.toSp(), fontWeight = weight, shadow = shadow), softWrap = false, maxLines = 1)
+  val left = cx - (r.size.width + if (bolt != null) 16 * k else 0f) / 2
+  val y = top * k + (lineHeight * sizePx * k - r.size.height) / 2
+  drawText(r, topLeft = Offset(left, y))
+  if (bolt != null) cardBolt((left + r.size.width) / k + 3, (y + r.firstBaseline) / k + 2 - 13, 13f, bolt)
+}
+
+/** Whether the curves of a strip go through 0 °C ([vals], their temperatures): one below and one above, not only their scale. */
+internal fun crosses0(vals: List<Double>): Boolean = vals.any { it < 0 } && vals.any { it > 0 }
+
+/**
+ * The freezing point on the curves of temperatures of a strip (the card's `freezeLine`): a dashed line at 0 °C across it, at [y]
+ * from 0 to [x1] (the card's px), in the colour of 0 °C, « 0° » at its left end; only where the curves go through 0 °C ([vals],
+ * [crosses0]). Drawn under the curves.
+ */
+internal fun DrawScope.freezeLine(m: TextMeasurer, pal: BoardPalette, vals: List<Double>, y: Float, x1: Float) {
+  if (!crosses0(vals)) return
+  val k = density
+  val c = pal.temperature(0.0)
+  drawLine(c, Offset(0f, y * k), Offset(x1 * k, y * k), strokeWidth = 1.3f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f * k, 4f * k)))
+  textAt(m, "0°", 3f, y - 3, 10f, c, FontWeight.Bold)
+}
 
 /** The three rows of clouds of a step centred on [x] (px), [wd] wide, in rows from [top]: high, middle, low; a level not given draws nothing. */
 internal fun DrawScope.cloudStrokes(pal: BoardPalette, x: Float, wd: Float, top: Float, sky: HomeBoard.Sky) {
@@ -182,7 +231,7 @@ internal class HourPlan(p: PointNow, now: Long, val strip: HomeBoard.HourStrip, 
   val yWind = (if (hasP) 150f else 136f) + d
   val top = maxOf(60.0, lit.maxOfOrNull { HomeBoard.clearSky(p, it.t, it.t + 3600) } ?: 0.0)
   val rain = HomeBoard.rainSteps(p, now)
-  val storms: List<StormHour> = HomeBoard.stormHours(p, now)
+  val storms = HomeBoard.stormByHour(p, now)
   val newDay = slots.mapIndexed { i, x -> i > 0 && HomeBoard.localDay(x.ts, offsetS) != HomeBoard.localDay(slots[i - 1].ts, offsetS) }
 }
 
@@ -195,11 +244,9 @@ internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPal
   list.forEachIndexed { i, x -> column(pal, cw * i, cw, height, pal.glow(x.sun, x.day, height * k), highlightFirst && i == 0, 9f) }
   h.newDay.forEachIndexed { i, d -> if (d) dayLine(pal, cw * i, height) }
   list.forEachIndexed { i, x -> familyIcon(x.kind, cw * (i + 0.5f) * k, 14f * k, 24f * k, pal) }
-  if (h.storms.isNotEmpty()) {
-    list.forEachIndexed { i, x ->
-      val r = HomeBoard.stormRankIn(h.storms, x.ts, x.ts + h.l)
-      if (r > 0) cardBolt(cw * (i + 1) - 15, 3f, 13f, stormColour(pal, r))
-    }
+  list.forEachIndexed { i, x ->
+    val r = HomeBoard.stormLevel(h.storms, x.ts, x.ts + h.l)
+    if (r > 0) cardBolt(cw * (i + 1) - 15, 3f, 13f, stormColour(pal, r))
   }
   // The clouds: an hour at its place in its slot, 4 px off the sides of the column, as the rain.
   if (h.dC > 0) {

@@ -5,16 +5,24 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
+import fr.auxfilsdesidees.vigie.widget.WidgetAppearance
 import fr.auxfilsdesidees.vigie.widget.WidgetColors
+import fr.auxfilsdesidees.vigie.widget.WidgetStyle
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The colours of the temperature: one scale for the whole app ([TempScale]), read by the boards of the Accueil, the other pages
- * and the widgets. Before it, each kept its own table of five colours and its own function (the widgets two: their glass, and
- * the card's art drawn on it); those are frozen here, so that the scale is proven to give the very same colours, every quarter
- * of a degree, in every theme.
+ * The colours of the temperature: one scale for the whole app, the Home Assistant card's table B (the owner, 2026-12-20: « Gel
+ * B »), read by the boards of the Accueil, the other pages and the widgets. The frost has its own colours from 0 °C down, a
+ * value written « 0° » or below is frost, and every degree reads at 4.5:1 on the grounds it is drawn on in the app, never worse
+ * than before.
  */
 class TempScaleTest {
   @After
@@ -22,7 +30,57 @@ class TempScaleTest {
     VigieColors.palette = AppPalette.Sky
   }
 
-  // ----------------------------------------------------------------------------------- the tables as they were (2026-12-20)
+  private val degrees = -40..45
+
+  private fun hex(c: Color) = "#%02X%02X%02X".format(Math.round(c.red * 255), Math.round(c.green * 255), Math.round(c.blue * 255))
+
+  /** The card's own table (vigie-api, `tempTable` of `vigie-card.js`), written by Node into the fixture. */
+  private val card =
+    Json.parseToJsonElement(requireNotNull(javaClass.classLoader?.getResource("card_temperature_scale.json")).readText()).jsonObject
+
+  @Test
+  fun `the scale is the card's, degree by degree, on the card's grounds`() {
+    for ((theme, board) in listOf("dark" to BoardPalette.Dark, "light" to BoardPalette.Light)) {
+      val expected = card.getValue(theme).jsonArray.map { it.jsonPrimitive.content }
+      val ours = (TempScale.FROM..TempScale.TO).map { hex(board.temperature(it.toDouble())) }
+      assertEquals(theme, expected, ours)
+    }
+  }
+
+  @Test
+  fun `frost is what is written 0 or below`() {
+    assertEquals(0, TempScale.degree(-0.5))
+    assertEquals(0, TempScale.degree(-0.4))
+    assertEquals(0, TempScale.degree(0.0))
+    assertEquals(0, TempScale.degree(0.4)) // written « 0° »
+    assertEquals(1, TempScale.degree(0.5)) // written « 1° »
+    assertEquals(-1, TempScale.degree(-0.6))
+  }
+
+  @Test
+  fun `a figure with a decimal is frost only when written 0 or below`() {
+    assertEquals(1, TempScale.degree(0.4, 1)) // « 0,4° »
+    assertEquals(0, TempScale.degree(0.04, 1)) // « 0,0° »
+    assertEquals(0, TempScale.degree(-0.04, 1)) // « -0,0° »
+    assertEquals(-1, TempScale.degree(-0.5, 1)) // « -0,5° »
+    val b = BoardPalette.Dark
+    assertEquals(b.temperature(1.0), b.temperature(0.4, 1))
+    assertEquals(b.temperature(0.0), b.temperature(0.04, 1))
+    assertNotEquals(b.temperature(0.0), b.temperature(1.0))
+  }
+
+  @Test
+  fun `the frost tells its degrees apart, from the freezing point to the coldest`() {
+    for (theme in TempScale.Theme.entries) {
+      val frost = listOf(0, -5, -10, -20, -30).map { TempScale.raw(theme, it) }
+      assertEquals(theme.name, frost.size, frost.toSet().size)
+      assertNotEquals(theme.name, TempScale.raw(theme, 0), TempScale.raw(theme, 1))
+    }
+  }
+
+  // --------------------------------------------------------------------------------- readable where it is drawn, never worse
+
+  // The ramps of before (2026-12-20, the five-colour tables of the boards, the pages and the widgets) and their function.
   private val marks = doubleArrayOf(-10.0, 0.0, 12.0, 24.0, 36.0)
 
   private fun ramp(vararg argb: Long) = argb.map { Color(it) }
@@ -38,67 +96,64 @@ class TempScaleTest {
     return ramp.last()
   }
 
-  /** From −40 to +50 °C by a quarter of a degree: every mark, between them, and beyond both ends. */
-  private val degrees = (-160..200).map { it / 4.0 }
-
-  private fun widget(light: Boolean): WidgetColors {
-    val c = Color.Gray
-    return WidgetColors(light, c, c, c, Color.White, c, c, c, c, c, c, c, c, c, c, c, c, c, c, c, c, c, false)
-  }
-
-  @Test
-  fun `the boards of the Accueil keep their colours`() {
-    for (t in degrees) {
-      assertEquals("dark, $t °C", before(t, cardDark), BoardPalette.Dark.temperature(t))
-      assertEquals("light, $t °C", before(t, cardLight), BoardPalette.Light.temperature(t))
+  /** Each degree reads at 4.5:1 on each ground, or at least as well as before where 4.5 could not be reached. */
+  private fun readable(what: String, grounds: List<Color>, now: (Double) -> Color, was: (Double) -> Color) {
+    for (d in degrees) for (g in grounds) {
+      val t = d.toDouble()
+      val c = TempScale.contrast(now(t), g)
+      val old = TempScale.contrast(was(t), g)
+      assertTrue("$what, $d °C on ${hex(g)}: ${"%.2f".format(c)} under 4.5", c >= 4.5)
+      assertTrue("$what, $d °C on ${hex(g)}: ${"%.2f".format(c)}, before ${"%.2f".format(old)}", c >= minOf(4.5, old))
     }
-    assertEquals(BoardPalette.Dark.t2, BoardPalette.Dark.temperature(null))
-    assertEquals(BoardPalette.Light.t2, BoardPalette.Light.temperature(null))
   }
 
+  private val themes =
+    listOf(
+      "Ciel Vigie" to AppPalette.Sky,
+      "Nuit" to AppPalette.Night,
+      "Clair" to AppPalette.Light,
+      "Material You sombre" to AppPalette.you(darkColorScheme(), light = false),
+      "Material You clair" to AppPalette.you(lightColorScheme(), light = true),
+    )
+
   @Test
-  fun `the other pages keep theirs, in every theme`() {
-    val themes =
-      listOf(
-        AppPalette.Sky to sky,
-        AppPalette.Night to sky,
-        AppPalette.you(darkColorScheme(), light = false) to sky,
-        AppPalette.Light to cardLight,
-        AppPalette.you(lightColorScheme(), light = true) to cardLight,
-      )
-    for ((palette, ramp) in themes) {
+  fun `the boards of the Accueil read on their glass, their tiles, in every theme`() {
+    for ((name, palette) in themes) {
       VigieColors.palette = palette
-      for (t in degrees) assertEquals("$t °C", before(t, ramp), VigieColors.temperature(t))
-      assertEquals(VigieColors.Text, VigieColors.temperature(null))
+      val b = BoardPalette.current
+      val was = if (palette.light) cardLight else cardDark
+      readable(name, TempScale.withTiles(b.grounds, b.text, b.glowNight), { b.temperature(it) }, { before(it, was) })
     }
   }
 
   @Test
-  fun `the widgets keep theirs, on dark glass and on light`() {
-    val dark = widget(light = false)
-    val light = widget(light = true)
-    for (t in degrees) {
-      assertEquals("dark, $t °C", before(t, cardDark), dark.temperature(t))
-      assertEquals("light, $t °C", before(t, widgetLight), light.temperature(t))
-      // The card's art drawn on the widget (its icon, its strips) reads the board palette of its glass.
-      assertEquals("art on dark, $t °C", before(t, cardDark), dark.boardPalette().temperature(t))
-      assertEquals("art on light, $t °C", before(t, widgetLight), light.boardPalette().temperature(t))
+  fun `the other pages read on their glass, in every theme`() {
+    for ((name, palette) in themes) {
+      VigieColors.palette = palette
+      val was = if (palette.light) cardLight else sky
+      readable(name, palette.grounds, { VigieColors.temperature(it) }, { before(it, was) })
     }
-    assertEquals(dark.text, dark.temperature(null))
+  }
+
+  @Test
+  fun `the widgets read on their surfaces, in every style`() {
+    for (style in WidgetStyle.entries) for (pct in listOf(30, 50, 95)) {
+      val w = WidgetColors.resolve(WidgetAppearance(style = style, opacityPct = pct))
+      val was = if (w.isLight) widgetLight else cardDark
+      readable("$style $pct %", w.grounds, { w.temperature(it) }, { before(it, was) })
+      readable("$style $pct %, the card's art", w.grounds, { w.boardPalette().temperature(it) }, { before(it, was) })
+    }
   }
 
   @Test
   fun `the three read the one scale`() {
-    VigieColors.palette = AppPalette.Light
-    for (t in degrees) {
-      assertEquals(TempScale.colour(t, TempScale.Ramp.CardDark), BoardPalette.Dark.temperature(t))
-      assertEquals(TempScale.colour(t, TempScale.Ramp.CardLight), BoardPalette.Light.temperature(t))
-      assertEquals(TempScale.colour(t, TempScale.Ramp.CardLight), VigieColors.temperature(t))
-      assertEquals(TempScale.colour(t, TempScale.Ramp.CardDark), widget(light = false).temperature(t))
-      assertEquals(TempScale.colour(t, TempScale.Ramp.WidgetLight), widget(light = true).temperature(t))
-      assertEquals(TempScale.colour(t, TempScale.Ramp.WidgetLight), widget(light = true).boardPalette().temperature(t))
+    for ((_, palette) in themes) {
+      VigieColors.palette = palette
+      val b = BoardPalette.current
+      val table = TempScale.table(palette.tempTheme, palette.grounds)
+      for (d in degrees) assertEquals(table.of(d.toDouble()), VigieColors.temperature(d.toDouble()))
+      val boards = TempScale.table(palette.tempTheme, TempScale.withTiles(palette.grounds, b.text, b.glowNight))
+      for (d in degrees) assertEquals(boards.of(d.toDouble()), b.temperature(d.toDouble()))
     }
-    VigieColors.palette = AppPalette.Sky
-    for (t in degrees) assertEquals(TempScale.colour(t, TempScale.Ramp.Sky), VigieColors.temperature(t))
   }
 }
