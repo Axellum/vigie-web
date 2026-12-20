@@ -87,6 +87,13 @@ class DetailsBoardTest {
   }
 
   @Test
+  fun `a rain is light while its hours stay under 2 mm`() {
+    fun wet(mm: Double) = DetailsBoard.chips(point(hours = hours { i -> if (i == 2) mm else 0.0 }), now)!!.chips.first { it.wet }.what
+    assertEquals("Pluie faible", wet(1.9))
+    assertEquals("Pluie", wet(2.0))
+  }
+
+  @Test
   fun `a dry quarter hour between two rains is part of the rain`() {
     val st = steps(10.0 to "rain", 10.0 to "rain", 10.0 to "none", 10.0 to "rain", 10.0 to "rain", 10.0 to "none", 10.0 to "none", 10.0 to "none")
     val c = DetailsBoard.chips(point(hours = hours(), shortTerm = st), now)!!

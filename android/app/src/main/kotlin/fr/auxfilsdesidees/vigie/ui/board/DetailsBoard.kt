@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.ShortStep
 import fr.auxfilsdesidees.vigie.data.StormHour
 import java.util.Locale
@@ -102,7 +103,7 @@ object DetailsBoard {
         val what =
           if (r.wet) {
             val word = kindWord(r.kind ?: "rain")
-            if (r.rs.isNotEmpty() && r.rs.max() < 1) Lang.pick("$word faible", "Light ${word.lowercase(Locale.ENGLISH)}") else word
+            if (r.rs.isNotEmpty() && RainRate.level(r.rs.max()) == RainRate.Level.Light) Lang.pick("$word faible", "Light ${word.lowercase(Locale.ENGLISH)}") else word
           } else if (k > 0 && k < runs.size - 1 && r.to - r.from < 3 * 3600) Lang.pick("Accalmie", "Lull") else Lang.pick("Sec", "Dry")
         Chip(r.wet, what, HomeBoard.hm(r.to, p.utcOffsetS))
       }

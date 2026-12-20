@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RainRate
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.asin
@@ -419,8 +420,13 @@ object HomeBoard {
   /** Whether a quarter hour of AROME-PI rains: its kind, or an amount of 0,05 mm at least (as the rain tile says it, [nextShower]). */
   fun rainsAt(s: fr.auxfilsdesidees.vigie.data.ShortStep): Boolean = (s.precipitation != null && s.precipitation != "none") || (s.rainMm != null && s.rainMm >= 0.05)
 
-  private fun intensity(r: Double): String =
-    if (Lang.en) (if (r >= 3) "heavy" else if (r >= 1) "moderate" else "light") else if (r >= 3) "forte" else if (r >= 1) "modérée" else "faible"
+  /** The word of a rain rate in mm/h ([RainRate]): « faible » under 2, « modérée » under 8, « forte » from 8. */
+  internal fun intensity(r: Double): String =
+    when (RainRate.level(r)) {
+      RainRate.Level.Heavy -> Lang.pick("forte", "heavy")
+      RainRate.Level.Moderate -> Lang.pick("modérée", "moderate")
+      RainRate.Level.Light -> Lang.pick("faible", "light")
+    }
 
   /** After a dry hour: when the next rain comes, or until when it stays dry; empty when the forecast does not say. */
   fun nextRain(p: PointNow, now: Long, after: Long): String {

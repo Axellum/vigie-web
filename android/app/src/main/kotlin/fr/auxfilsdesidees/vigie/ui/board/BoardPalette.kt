@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -69,8 +70,13 @@ internal data class BoardPalette(
   /** The colour of a temperature as written with [digits] decimals ([TempScale]); [t2] without one. */
   fun temperature(t: Double?, digits: Int = 0): Color = if (t == null) t2 else temps.of(t, digits)
 
-  /** The colour of a rain rate in mm per hour: light under 1, moderate under 3, heavy above. */
-  fun rainOf(mmH: Double): Color = if (mmH >= 3) rainHeavy else if (mmH >= 1) rain else rainLight
+  /** The colour of a rain rate in mm per hour, by its word ([RainRate]): light under 2, moderate under 8, heavy from 8. */
+  fun rainOf(mmH: Double): Color =
+    when (RainRate.level(mmH)) {
+      RainRate.Level.Heavy -> rainHeavy
+      RainRate.Level.Moderate -> rain
+      RainRate.Level.Light -> rainLight
+    }
 
   /** The strong gusts: orange from 80 km/h, yellow from 60, else none. */
   fun gust(v: Double): Color? = if (v >= 80) orange else if (v >= 60) yellow else null

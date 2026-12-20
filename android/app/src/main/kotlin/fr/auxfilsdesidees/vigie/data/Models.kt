@@ -388,9 +388,12 @@ data class RainNowcast(
   fun measuredNow(now: Long): Boolean? =
     if (wetNowSource != "radar" || wetNow == null || radarUtc == null || now - radarUtc > MEASURED_FOR_S) null else wetNow
 
-  /** The rate of the step of now when the radar measured rain: on the place, else the strongest within 1 km, at least 0,1 mm/h. */
+  /**
+   * The rate of the step of now when the radar measured rain: the strongest of the place and of 1 km around it, at least 0,1 mm/h,
+   * as the API reads it (vigie-api ADR 0101): a shower beside the place is said where the pixel of the place is nearly dry.
+   */
   val radarRate: Double
-    get() = maxOf(radarMmH?.takeIf { it > 0 } ?: radarNearMmH ?: 0.0, 0.1)
+    get() = maxOf(radarMmH ?: 0.0, radarNearMmH ?: 0.0, 0.1)
 
   companion object {
     const val MEASURED_FOR_S = 1200L
@@ -398,6 +401,19 @@ data class RainNowcast(
 
   /** Only the next half hour is known: the words say « dans la demi-heure », never « dans l’heure ». */
   val halfHour: Boolean get() = horizonMinutes < 60
+}
+
+/**
+ * The three words of a rain rate in mm per hour, as the API says them (vigie-api ADR 0101) and as the app writes and colours
+ * them everywhere: light under [MODERATE], moderate under [HEAVY], heavy from [HEAVY].
+ */
+object RainRate {
+  const val MODERATE = 2.0
+  const val HEAVY = 8.0
+
+  enum class Level { Light, Moderate, Heavy }
+
+  fun level(mmH: Double): Level = if (mmH >= HEAVY) Level.Heavy else if (mmH >= MODERATE) Level.Moderate else Level.Light
 }
 
 data class Day(
