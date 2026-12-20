@@ -54,11 +54,17 @@ internal object TownPicker {
   /** The zoom from which OpenMapTiles' base map names each kind of place (its `label_city`, `label_town`, `label_village`). */
   private val FROM_ZOOM = mapOf("city" to 3.0, "town" to 6.0, "village" to 9.0)
   private val CLASS_ORDER = mapOf("city" to 0, "town" to 1, "village" to 2)
-  /** Match vigie-web#372: ski areas from zoom 5, beaches from zoom 6.5, placed after towns and before villages. */
+  /** The site's zooms (vigie-web#372): a ski area from the zoom the base map names a town at, a beach from a village's. */
   const val SKI_MIN_ZOOM = 5.0
   const val BEACH_MIN_ZOOM = 6.5
-  private const val SKI_ORDER = 1_020_000.0
-  private const val BEACH_ORDER = 1_025_000.0
+
+  /**
+   * Where a ski area and a beach stand in the order of importance, as on the site (vigie-web#378): after every town the base
+   * map names, the villages too (a town's order is 1,075,000 at most), so that a place only takes the room the towns leave;
+   * the ski areas before the beaches.
+   */
+  private const val SKI_ORDER = 2_000_000.0
+  private const val BEACH_ORDER = 2_000_001.0
 
   private const val PLACES = "place"
   private const val IGN_PLACES = "toponyme_localite_ponc"
@@ -162,6 +168,7 @@ internal object TownPicker {
     density: Float,
   ): List<TownInView> {
     val seen = LinkedHashMap<String, Pair<TownInView, At>>()
+    val sized = HashMap<String, TownPlace>()
     for (entry in base) {
       if (entry.first.id !in seen) seen[entry.first.id] = entry
     }
@@ -178,11 +185,21 @@ internal object TownPicker {
         val at = project(p.lat, p.lon)
         if (!readable(at, pillWidth(null, p.name, p.kind), width, height, covers, density)) continue
         val order = if (p.kind == TownKind.SkiArea) SKI_ORDER else BEACH_ORDER
-        if (p.id !in seen) seen[p.id] = TownInView(p.id, p.name, p.lat, p.lon, order, p.kind, p.placeId) to at
+        if (p.id !in seen) {
+          seen[p.id] = TownInView(p.id, p.name, p.lat, p.lon, order, p.kind, p.placeId) to at
+          sized[p.id] = p
+        }
       }
     }
     if (seen.isEmpty()) return emptyList()
-    val sorted = seen.values.sortedWith(compareBy<Pair<TownInView, At>> { it.first.order }.thenBy { it.first.name })
+    // By order, then the ski areas with the most lifts, then the biggest drop, then by name (the site's `byImportance`).
+    val sorted =
+      seen.values.sortedWith(
+        compareBy<Pair<TownInView, At>> { it.first.order }
+          .thenByDescending { sized[it.first.id]?.lifts ?: -1 }
+          .thenByDescending { sized[it.first.id]?.dropM ?: -1.0 }
+          .thenBy { it.first.name }
+      )
     return layout(sorted, { it.second }, { pillWidth(null, it.first.name, it.first.kind) }).take(TownWeather.PER_REQUEST).map { it.first }
   }
 

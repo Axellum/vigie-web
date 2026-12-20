@@ -59,7 +59,11 @@ enum class TownKind(val wire: String) {
   }
 }
 
-/** A town, beach or French ski area from `/v1/towns/weather` (ADR 0095). */
+/**
+ * A beach or a ski area of France of the site's short lists (`/data/town-places.json`, from the API's list of the towns, its
+ * ADR 0095), or a town. [id] tells its pill apart. [placeId] is a ski area's id in the API's catalogue (its Mountain page); a
+ * beach has none. [lifts] and [dropM] are a ski area's size, null when the catalogue does not know it.
+ */
 data class TownPlace(
   val id: String,
   val name: String,
@@ -67,6 +71,8 @@ data class TownPlace(
   val lon: Double,
   val kind: TownKind = TownKind.Town,
   val placeId: String? = null,
+  val lifts: Int? = null,
+  val dropM: Double? = null,
 )
 
 /** What a town's pill reads of a day: its date at the town, its sky, its lowest and highest, its rain and its strongest wind. */
@@ -266,9 +272,10 @@ object TownWeather {
   }
 
   /**
-   * The places of the site's `/data/town-places.json?kind=<kind>`, its rows read by the names of `fields`: the id is the
-   * place's in the API's catalogue (`place_id` of `/v1/towns/weather`). Null when the site says the list is not usable
-   * (it could not read the API), or when the answer is not the list of this [kind].
+   * The beaches or the ski areas of the site's short list (`/data/town-places.json?kind=<kind>`), each row read by the names
+   * of `fields`: a ski area has its id in the API's catalogue and its size (its lifts, its drop), a beach has neither and is
+   * told apart by where it is. Null when the site says the list is not usable, when it is of another kind than [kind], or
+   * when it gives no name or no position.
    */
   fun places(text: String, kind: TownKind): List<TownPlace>? {
     val root = Json.parseToJsonElement(text) as? JsonObject ?: return null
@@ -278,14 +285,25 @@ object TownWeather {
     val idxName = fields.indexOf("name")
     val idxLat = fields.indexOf("lat")
     val idxLon = fields.indexOf("lon")
-    if (idxId < 0 || idxName < 0 || idxLat < 0 || idxLon < 0) return null
+    val idxLifts = fields.indexOf("lifts")
+    val idxDrop = fields.indexOf("drop_m")
+    if (idxName < 0 || idxLat < 0 || idxLon < 0) return null
     return root["places"].arr().mapNotNull { raw ->
       val row = raw as? JsonArray ?: return@mapNotNull null
-      val id = row.getOrNull(idxId).str() ?: return@mapNotNull null
       val name = row.getOrNull(idxName).str() ?: return@mapNotNull null
       val lat = row.getOrNull(idxLat).num() ?: return@mapNotNull null
       val lon = row.getOrNull(idxLon).num() ?: return@mapNotNull null
-      TownPlace(id = id, name = name, lat = lat, lon = lon, kind = kind, placeId = id)
+      val id = row.getOrNull(idxId).str()
+      TownPlace(
+        id = id ?: String.format(java.util.Locale.ROOT, "%s@%.4f,%.4f", kind.wire, lat, lon),
+        name = name,
+        lat = lat,
+        lon = lon,
+        kind = kind,
+        placeId = id,
+        lifts = row.getOrNull(idxLifts).num()?.toInt(),
+        dropM = row.getOrNull(idxDrop).num(),
+      )
     }
   }
 

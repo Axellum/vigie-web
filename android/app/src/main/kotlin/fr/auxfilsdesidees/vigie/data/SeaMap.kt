@@ -579,8 +579,9 @@ class SeaMapReader(
 
   /**
    * The beaches and the ski areas of France drawn among the towns (vigie-api ADR 0095): the site's short lists
-   * (`/data/town-places.json?kind=<kind>`: position, id and name, which the phone keeps a day), not the API's list of
-   * every town with its weather (1.3 MB, new every few minutes). Null when the list of this [kind] could not be read.
+   * (`/data/town-places.json?kind=<kind>`: position and name, a ski area's id and size; the phone keeps them a day), not
+   * the API's list of every town with its weather (1.3 MB, new every few minutes). Null when the list of this [kind] could
+   * not be read.
    */
   suspend fun townPlaces(kind: TownKind): List<TownPlace>? =
     try {
