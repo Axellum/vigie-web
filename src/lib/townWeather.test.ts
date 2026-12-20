@@ -12,7 +12,7 @@ import {
 	townsFromApi,
 	type TownWeather
 } from './townWeather';
-import { atNight, wmoKind } from './widget/board';
+import { atNight, hourSlots, wmoKind } from './widget/board';
 
 // 2026-11-28 10:20 UTC; the town is one hour ahead of UTC (11:20 there).
 const NOW = Date.UTC(2026, 10, 28, 10, 20) / 1000;
@@ -296,5 +296,25 @@ describe('asPoint', () => {
 		expect(p.air).toBeNull();
 		expect(p.hourly?.[0].dewPointC).toBeNull();
 		expect(p.hourly?.[0].tempC).toBe(9);
+	});
+});
+
+describe('the storms of a town', () => {
+	it('go with its weather to the tip, whose hours carry their bolt', () => {
+		const stormy = apiPlace({
+			hourly: apiPlace().hourly.map((h, k) => (k === 2 ? { ...h, weather_code: 95 } : h)),
+			storms: { hours: [{ to_utc: HOUR0 + 4 * 3600, lightning_per_100km2: 6, level: 'strong' }] }
+		});
+		const t = townsFromApi({ places: [stormy] }).places[0]!;
+		expect(t.stormHours).toEqual([
+			{ t: HOUR0 + 2 * 3600, level: 2 },
+			{ t: HOUR0 + 3 * 3600, level: 3 }
+		]);
+		expect(hourSlots(asPoint(t), NOW, 1, 6).map((x) => x.storm)).toEqual([0, 0, 2, 3, 0, 0]);
+	});
+
+	it('are left out of a town without any, as before', () => {
+		expect('stormHours' in town()).toBe(false);
+		expect(asPoint(town()).stormHours).toEqual([]);
 	});
 });
