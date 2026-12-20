@@ -80,6 +80,25 @@
 					? tr('towns.rainNow')
 					: tr('towns.rainIn', { minutes: first })
 	);
+	// The lines of now under the sky: each fact only when it is known (the owner, 2026-12-20: never a dash).
+	const feelsLine = $derived(
+		[
+			c?.feelsLikeC != null ? tr('towns.feels', { t: fmt(lang, c.feelsLikeC) }) : null,
+			c?.humidityPct != null ? tr('towns.humidity', { pct: c.humidityPct }) : null
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
+	const windLine = $derived(
+		[
+			c?.windKmh != null
+				? `${fmt(lang, c.windKmh)} km/h${c.windDeg != null ? ` ${compass(lang, c.windDeg)}` : ''}`
+				: null,
+			c?.gustKmh != null ? tr('towns.gusts', { v: fmt(lang, c.gustKmh) }) : null
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
 	const rainSub = $derived(
 		note?.kind === 'next'
 			? tr('towns.nextRain', { time: hourLabel(lang, note.at, off) })
@@ -101,20 +120,15 @@
 	</header>
 	<div class="now">
 		{@html iconSvg(P, kind, 46)}
-		<span class="t" style:color={tempColour(P, c?.tempC ?? null)}>{fmt(lang, c?.tempC ?? null)}°</span>
+		{#if c?.tempC != null}<span class="t" style:color={tempColour(P, c.tempC)}>{fmt(lang, c.tempC)}°</span
+			>{/if}
 		<div class="facts">
 			<b>{skyLabel(lang, c?.code ?? null)}</b>
-			<small
-				>{tr('towns.feels', { t: fmt(lang, c?.feelsLikeC ?? null) })} · {tr('towns.humidity', {
-					pct: c?.humidityPct ?? '–'
-				})}</small
-			>
-			<small
-				>{@html arrow(c?.windDeg ?? null, P.wind)}
-				{fmt(lang, c?.windKmh ?? null)} km/h {compass(lang, c?.windDeg ?? null)} · {tr('towns.gusts', {
-					v: fmt(lang, c?.gustKmh ?? null)
-				})}</small
-			>
+			{#if feelsLine}<small data-testid="tip-feels">{feelsLine}</small>{/if}
+			{#if windLine}<small data-testid="tip-wind"
+					>{#if c?.windKmh != null}{@html arrow(c?.windDeg ?? null, P.wind)}
+					{/if}{windLine}</small
+				>{/if}
 		</div>
 	</div>
 	{#if rainHead}
@@ -157,15 +171,11 @@
 			{#if today.tmaxC != null}<b style:color={tempColour(P, today.tmaxC)}>{fmt(lang, today.tmaxC)}°</b>{/if}
 			{#if today.tminC != null}<span style:color={tempColour(P, today.tminC)}>{fmt(lang, today.tminC)}°</span
 				>{/if}
-			<span
-				class="mmd"
-				style:color={today.rainMm != null && today.rainMm >= 0.5
-					? dayRainTone(tone, today.rainPeakMmH)
-					: undefined}
-				>{today.rainMm != null && today.rainMm >= 0.1
-					? `${fmt(lang, today.rainMm, 1)} mm`
-					: tr('towns.dry')}</span
-			>
+			{#if today.rainMm != null}<span
+					class="mmd"
+					style:color={today.rainMm >= 0.5 ? dayRainTone(tone, today.rainPeakMmH) : undefined}
+					>{today.rainMm >= 0.1 ? `${fmt(lang, today.rainMm, 1)} mm` : tr('towns.dry')}</span
+				>{/if}
 		</div>
 	{/if}
 	<footer>{tr('towns.clickForAll')}</footer>

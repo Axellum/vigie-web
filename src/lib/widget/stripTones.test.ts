@@ -51,6 +51,55 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		expect(scaleColour('dark', 'wind', Number.NaN)).toBeNull();
 	});
 
+	it('are the card’s tables, bound for bound and colour for colour', () => {
+		// Copied from `RAIN_SCALE`, `WIND_TONES`, `SUN_TONES`, `SNOW_TONES` and `SCALES` of
+		// custom_components/vigie/frontend/vigie-card.js in vigie-api (main of 2026-12-20, 2c7829a): a change of the card's tables
+		// is a change of these too.
+		const rain = [
+			[0.1, '#a6cee3'],
+			[0.5, '#60a5fa'],
+			[1, '#2563eb'],
+			[2, '#22c55e'],
+			[4, '#facc15'],
+			[8, '#f97316'],
+			[16, '#dc2626'],
+			[32, '#a21caf']
+		];
+		const wind = {
+			dark: ['#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'],
+			light: ['#3f9fb8', '#2f5fa8', '#6b3fa0', '#b0287a']
+		};
+		const sun = ['#E8C873', '#F2C14E', '#FFB020'],
+			snow = ['#c4b5fd', '#a78bfa', '#8b5cf6'];
+		expect(RAIN_SCALE).toEqual(rain);
+		expect(SCALES).toEqual({
+			wind: { unit: 'km/h', from: [20, 30, 40, 60], ...wind },
+			gust: { unit: 'km/h', from: [20, 30, 40, 60], ...wind },
+			rain: {
+				unit: 'mm',
+				from: rain.map(([m]) => m),
+				dark: rain.map(([, k]) => k),
+				light: rain.map(([, k]) => k)
+			},
+			chance: { unit: '%', from: [30, 60], dark: [rain[0][1], rain[1][1]], light: [rain[0][1], rain[1][1]] },
+			sun: { unit: 'h', from: [1, 3, 6], dark: sun, light: sun },
+			snow: { unit: 'cm', from: [1, 5, 20], dark: snow, light: snow }
+		});
+	});
+
+	it('change at each bound: the step before it just under, its own from it', () => {
+		for (const theme of themes)
+			for (const kind of Object.keys(SCALES) as ToneKind[]) {
+				const s = SCALES[kind];
+				s.from.forEach((m, i) => {
+					expect(scaleColour(theme, kind, m - 1e-9), `${theme} ${kind} under ${m}`).toBe(
+						i ? s[theme][i - 1] : null
+					);
+					expect(scaleColour(theme, kind, m), `${theme} ${kind} at ${m}`).toBe(s[theme][i]);
+				});
+			}
+	});
+
 	it('take the wind’s colours of the site, from its second step (src/app.css)', () => {
 		for (const theme of themes)
 			expect(SCALES.wind[theme]).toEqual([2, 3, 4, 5].map((i) => cssVar(theme, `wind-${i}`)));
@@ -84,6 +133,10 @@ describe('a figure in the colour of its step', () => {
 	it('keeps its own colour where it reads already, and goes the least toward white or black where it does not', () => {
 		const grounds = ['#000000'];
 		expect(readableOn('#facc15', grounds)).toBe('#facc15');
+		// Toward white or black by the worst of all its grounds, not by the first: on a pale grey and black, black ink would be
+		// lost on the black; white reads better on the worst of the two.
+		expect(readableOn('#808080', ['#d0d0d0', '#000000'])).toBe('#ffffff');
+		expect(readableOn('#808080', ['#000000', '#d0d0d0'])).toBe('#ffffff');
 		for (const where of wheres)
 			for (const theme of themes)
 				for (const kind of Object.keys(SCALES) as ToneKind[])

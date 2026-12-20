@@ -324,10 +324,10 @@
 				{#if c}
 					<div class="hero">
 						<span class="icon" aria-hidden="true">{@html iconSvg(P, kind, 64)}</span>
-						<span class="t">{f.deg(c.tempC, 1)}°</span>
+						{#if c.tempC != null}<span class="t">{f.deg(c.tempC, 1)}°</span>{/if}
 						<div class="d">
 							<b>{skyLabel(lang, c.code)}</b>
-							<span>{tr('board.feels', { t: f.deg(c.feelsLikeC, 1) })}</span>
+							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC, 1) })}</span>{/if}
 							{#if c.rainMm != null && c.rainMm > 0}
 								<span class="data rainy">{tr('start.rainNow', { v: f.unit(c.rainMm, 'mm') })}</span>
 							{/if}
