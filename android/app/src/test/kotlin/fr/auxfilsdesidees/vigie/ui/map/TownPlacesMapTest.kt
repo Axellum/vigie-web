@@ -158,18 +158,23 @@ class TownPlacesMapTest {
     fun town(name: String, lat: Double, order: Double) = TownInView("$name@$lat", name, lat, 2.0, order) to proj(lat, 2.0)
     fun ski(name: String, lat: Double, lifts: Int?, dropM: Double?, lon: Double = 2.0) =
       TownPlace("ski-$name", name, lat, lon, TownKind.SkiArea, "ski-$name", lifts, dropM)
-    // One above the other, far enough for every pill to be drawn; the lists in no order.
+    // One above the other, far enough for every pill to be drawn; the lists in no order. The names of the two ski areas of
+    // six lifts are in the order their drops are not, so that the name alone would rank them the other way round.
     val base = listOf(town("Village", 46.5, 1_020_990.0), town("Town", 45.9, 1_010_500.0))
     val places =
       listOf(
         TownPlace("beach@43.0,2.0", "Beach", 43.0, 2.0, TownKind.Beach),
         ski("No size", 43.5, null, null),
-        ski("Six low", 44.1, 6, 300.0),
-        ski("Six high", 44.7, 6, 900.0),
+        ski("Six, a small drop", 44.1, 6, 300.0),
+        ski("Six, the big drop", 44.7, 6, 900.0),
+        ski("Six, the big drop too", 44.4, 6, 900.0),
         ski("Big", 45.3, 40, 500.0),
       )
     val picked = TownPicker.select(base, places, zoom = 9.0, box = box, project = proj, width = 800f, height = 800f, covers = emptyList(), density = 1f)
-    assertEquals(listOf("Town", "Village", "Big", "Six high", "Six low", "No size", "Beach"), picked.map { it.name })
+    assertEquals(
+      listOf("Town", "Village", "Big", "Six, the big drop", "Six, the big drop too", "Six, a small drop", "No size", "Beach"),
+      picked.map { it.name },
+    )
 
     // A place never takes a town's room: a ski area where a village stands is left out, the village keeps its pill.
     val onTheVillage = listOf(ski("Over the village", 46.5, 60, 1500.0))
