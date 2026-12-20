@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from './test';
 import { closeLayers, openLayers } from './layers';
 
 // The code that draws the forecast wind's trails ($lib/windFlow) and the forecast rain ($lib/rainFieldPainter) is not part of the

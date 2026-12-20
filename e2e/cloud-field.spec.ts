@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { closeLayers, expandTimeline, openLayers } from './layers';
 
 const fixture = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'cloud-field.json'), 'utf-8'));

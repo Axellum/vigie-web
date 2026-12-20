@@ -4,7 +4,7 @@ import { connect } from 'node:net';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import postgres from 'postgres';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { serializeBatches } from './pglite-batches.mjs';
 
 async function startDb({ serialized = true } = {}) {

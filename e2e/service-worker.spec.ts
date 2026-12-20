@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
+
+// No route on these pages: they would turn the browser's cache off, and the worker would never answer from its copy (e2e/test.ts).
+test.use({ basemapRoutes: false });
 
 // The site's service worker (src/service-worker/index.ts, routes in src/lib/swRoutes.ts): what a second visit and a
 // visit without a network show. One browser is enough: the worker is the same on a phone.

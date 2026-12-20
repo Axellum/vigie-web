@@ -2,7 +2,7 @@
 // (44.898, 6.644) is in the Queyras and the node of its cell in the Thabor; the node of Halluin's cell (50.8, 3.1) is in Belgium for
 // the borders. The mock answers with the answers of the public API read on 2026-12-18 (e2e/fixtures/avalanches-briancon-cell.json,
 // drought-halluin-cell.json).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 /** The requests the page makes to the site's own data, as they leave the browser. */
 function dataRequests(page: Page): string[] {

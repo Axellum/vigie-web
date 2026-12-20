@@ -5,7 +5,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgres from 'postgres';
-import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type BrowserContext, type Page } from './test';
+import { offlineBasemap } from './basemap-tiles';
 
 // Accounts: invitation, passkey, sign-in, export, deletion, notifications. The passkeys are made by Chromium's
 // virtual authenticator; the invitations by the script the owner uses (scripts/invite.mjs), on the test
@@ -707,6 +708,7 @@ test('a recovery invitation adds a passkey to an account; the last one cannot be
 
 	// Another device, with no passkey yet.
 	const other = await browser.newContext();
+	await offlineBasemap(other);
 	await forwardedProto(other);
 	const phone = await other.newPage();
 	await authenticator(phone);
@@ -876,6 +878,7 @@ test('a recovery code adds a passkey to an account once, and a wrong one tells n
 
 	// Another device with no passkey and no session: the sign-in page leads to the recovery page.
 	const other = await browser.newContext();
+	await offlineBasemap(other);
 	await forwardedProto(other);
 	const phone = await other.newPage();
 	await authenticator(phone);
@@ -905,6 +908,7 @@ test('a recovery code adds a passkey to an account once, and a wrong one tells n
 
 	// The same code does not work twice.
 	const third = await browser.newContext();
+	await offlineBasemap(third);
 	await forwardedProto(third);
 	const again = await third.newPage();
 	await again.goto('/recover');
@@ -1384,6 +1388,7 @@ test('"My page" on a screen: a private link is made and shown once, opens the pa
 
 	// Whoever holds the address sees the page with no account and no cookie, and not the name of the account.
 	const anonymous = await browser.newContext();
+	await offlineBasemap(anonymous);
 	try {
 		const open = await anonymous.request.get(address);
 		expect(open.status()).toBe(200);
@@ -2247,6 +2252,7 @@ test('my subscription: free plan, gift code redemption, history, and remote sess
 	await sql.end();
 
 	const secondContext = await browser.newContext();
+	await offlineBasemap(secondContext);
 	try {
 		await forwardedProto(secondContext);
 		const secondPage = await secondContext.newPage();

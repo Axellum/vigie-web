@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The sea map (`/sea`, `/sea/<activity>`): a pin per spot with the figures of the hour for the activity and the way the tide goes,
 // a card per spot with five tabs, and the families of layers in the frame of the map. The figures come from the recordings of

@@ -1,9 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
-import { recordedBasemap } from './basemap-tiles';
+import { expect, test, type Page } from './test';
 import { closeLayers, closeSources, collapseDrawer, jumpView, openLayers, openSources } from './layers';
 
 test.use({ serviceWorkers: 'block' });
-test.beforeEach(({ page }) => recordedBasemap(page));
 
 type VigieMapLike = {
 	jumpTo(o: object): void;

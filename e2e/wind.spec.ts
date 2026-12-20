@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { closeLayers, collapseDrawer, jumpView, openLayers } from './layers';
 
 // The measured wind on the map (`GET /v1/stations/wind` of the API, e2e/fixtures/stations-wind.json: the 687 stations of
