@@ -111,6 +111,10 @@ private class ScenePaths {
   val foam = Path()
   val grass = Path()
   val grassLight = Path()
+  val skyNight = Brush.verticalGradient(listOf(Color(0xFF122D54), Color(0xFF90769A)), 0f, HOR + 4)
+  val skyClear = Brush.verticalGradient(listOf(Color(0xFF267FC2), Color(0xFFFFDDA3)), 0f, HOR + 4)
+  val skyCloudy = Brush.verticalGradient(listOf(Color(0xFF50738E), Color(0xFFBED3D9)), 0f, HOR + 4)
+  val sea = Brush.verticalGradient(listOf(Color(0xFF155581), Color(0xFF40B7B2)), HOR, SH)
 }
 
 /**
@@ -164,8 +168,7 @@ private fun lerp(a: Float, b: Float, k: Float) = a + (b - a) * k
 
 /** The frame of the scene at [phase] seconds (the sketch's `scene_vivante.js`, in its 720 by 340 units). */
 private fun DrawScope.drawScene(m: SeaScene.Moment, phase: Float, p: ScenePaths) {
-  val sky = if (m.night) Color(0xFF122D54) to Color(0xFF90769A) else if (m.clear) Color(0xFF267FC2) to Color(0xFFFFDDA3) else Color(0xFF50738E) to Color(0xFFBED3D9)
-  drawRect(Brush.verticalGradient(listOf(sky.first, sky.second), 0f, HOR + 4), Offset.Zero, Size(SW, HOR + 4))
+  drawRect(if (m.night) p.skyNight else if (m.clear) p.skyClear else p.skyCloudy, Offset.Zero, Size(SW, HOR + 4))
   if (m.clear && !m.night && m.rainMm < 0.1) {
     drawCircle(Color(0xFFFFECAD).copy(alpha = 0.3f), 44f, Offset(590f, 64f))
     drawCircle(Color(0xFFFFF6CE), 26f, Offset(590f, 64f))
@@ -194,7 +197,7 @@ private fun DrawScope.drawScene(m: SeaScene.Moment, phase: Float, p: ScenePaths)
   p.water.reset()
   p.water.moveTo(0f, HOR); p.water.lineTo(SW, HOR); p.water.lineTo(SW, 172f); p.water.lineTo(e.x + 400, e.y - 160); p.water.lineTo(e.x, e.y)
   p.water.lineTo(e.x - 120, SH); p.water.lineTo(0f, SH); p.water.close()
-  drawPath(p.water, Brush.verticalGradient(listOf(Color(0xFF155581), Color(0xFF40B7B2)), HOR, SH))
+  drawPath(p.water, p.sea)
   // the dune and its marram grass, bent by the wind
   drawPath(p.dune, Color(0xFFD9B874))
   p.grass.reset(); p.grassLight.reset()
