@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -153,7 +154,8 @@ internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float
       val layout = measurer.measure(word, style)
       val at = Offset(50 * u, gy(m.level) * u - layout.size.height * 0.62f)
       drawText(layout, Color(0xFF06203B), at, drawStyle = Stroke(5 * u))
-      drawText(layout, Color.White, at)
+      // The fill by name: a layout drawn once as a stroke keeps the stroke in its paint otherwise (a smear, seen on the emulator).
+      drawText(layout, Color.White, at, drawStyle = Fill)
     }
   }
 }
