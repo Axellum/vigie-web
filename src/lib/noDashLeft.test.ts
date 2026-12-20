@@ -278,7 +278,6 @@ describe('the dashes the site writes', () => {
 			'src/lib/tideSource.ts': 4,
 			'src/lib/travel.ts': 3,
 			'src/lib/widget/components/SpotView.svelte': 1,
-			'src/routes/+page.svelte': 1,
 			'src/routes/account/+page.svelte': 2,
 			'src/routes/mountain/+page.svelte': 2,
 			'src/routes/mountain/[id]/+page.svelte': 2,
