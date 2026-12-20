@@ -40,6 +40,9 @@
 		rainFirst,
 		rainHalfHour,
 		rainHeadOf,
+		boltSvg,
+		stormColour,
+		stormKey,
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
@@ -502,7 +505,14 @@
 					<ol>
 						{#each days as d, i (d.date)}
 							<li class:today={i === 0}>
-								<span class="name">{d.name}</span>
+								<span class="name"
+									>{d.name}{#if d.storm}<span
+											class="bolt-of"
+											role="img"
+											aria-label={tr(stormKey(d.storm))}
+											title={tr(stormKey(d.storm))}>{@html boltSvg(13, stormColour(P, d.storm))}</span
+										>{/if}</span
+								>
 								<span class="icon" aria-hidden="true">{@html iconSvg(P, d.kind, 34)}</span>
 								<span class="temps data"
 									><b style:color={tempTone(tone, d.tmax)}>{f.deg(d.tmax)}°</b>

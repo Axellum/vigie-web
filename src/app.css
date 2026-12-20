@@ -260,6 +260,16 @@ h2 {
 p {
 	margin: 0;
 }
+/* The bolt of a stormy hour or day after its name, as the Home Assistant card's (`boltSvg`). */
+.bolt-of {
+	display: inline-flex;
+	margin-left: 3px;
+	vertical-align: -2px;
+}
+.bolt-of svg {
+	display: block;
+}
+
 .data {
 	font-family: var(--font-data);
 	font-variant-numeric: tabular-nums;

@@ -406,6 +406,11 @@ export interface PointWeather {
 	mediumHourly?: HourlyWeatherPoint[];
 	/** Optional temperature at the start of each hour over the 14 days (`temp_hourly`, °C); null when absent. */
 	tempHourly?: StepSeries | null;
+	/**
+	 * The stormy hours of the place, by the start of each hour, from the earliest (`stormHoursOf` of transform.ts): 1 possible,
+	 * 2 likely, 3 strong. Only the stormy ones; none: an empty list.
+	 */
+	stormHours?: { t: number; level: 1 | 2 | 3 }[];
 	/** Optional past barometric pressure series (up to 24 hours); null when absent. */
 	pressureHistory?: PressureHistoryPoint[] | null;
 	/** Optional hourly air quality series (up to 72 hours); null when absent. */

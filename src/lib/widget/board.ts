@@ -277,7 +277,47 @@ export interface Slot {
 	gust: number | null;
 	/** Where its wind comes from, degrees. */
 	deg: number | null;
+	/** Its storm, the highest level of its hours (`stormLevel`): 0 none, 1 possible, 2 likely, 3 strong. */
+	storm: number;
 }
+
+// --- the storms -----------------------------------------------------------------------------------------------------------------------
+
+/**
+ * The highest level of storm over [from, to) among the stormy hours of the answer (`stormHours`, one rule for every strip, the
+ * card's `stormLevel`): 0 none, 1 possible, 2 likely, 3 strong.
+ */
+export function stormLevel(w: PointWeather | null, from: number, to: number): number {
+	let r = 0;
+	for (const h of w?.stormHours ?? []) if (h.t + 3600 > from && h.t < to) r = Math.max(r, h.level);
+	return r;
+}
+
+/** The highest level of storm of a day, by the place's date, over its hours not past (the card's `stormOfDay`). */
+export function stormOfDay(w: PointWeather | null, date: string, now: number): number {
+	const offset = w?.utcOffsetS ?? 0;
+	let r = 0;
+	for (const h of w?.stormHours ?? [])
+		if (h.t + 3600 > now && localDay(h.t, offset) === date) r = Math.max(r, h.level);
+	return r;
+}
+
+/** The colour of a bolt by its level, as the card's: strong in orange, likely in yellow, possible a paler yellow. */
+export const stormColour = (P: BoardPalette, level: number): string =>
+	level >= 3 ? P.orange : level === 2 ? P.yellow : `${P.yellow}73`;
+
+/** The words of a level of storm, for the name of its bolt (« Orage probable »). */
+export const stormKey = (level: number) =>
+	level >= 3
+		? ('start.alert.storm.strong' as const)
+		: level === 2
+			? ('start.alert.storm.likely' as const)
+			: ('start.alert.storm.possible' as const);
+
+/** The card's bolt, `size` px, in `colour`: inline after a name, or placed by its parent. */
+export const boltSvg = (size: number, colour: string): string =>
+	`<svg class="bolt" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${BOLT_PATH}" fill="${colour}"/></svg>`;
+export const BOLT_PATH = 'M13 2 L4 14 H11 L10 22 L20 9 H13 Z';
 
 const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
 const values = (list: HourlyWeatherPoint[], key: keyof HourlyWeatherPoint) =>
@@ -318,7 +358,8 @@ export function hourSlots(w: PointWeather | null, now: number, step: number, cou
 			chance: p.length ? Math.max(...p) : null,
 			wind: wind.length ? sum(wind) / wind.length : null,
 			gust: gust.length ? Math.max(...gust) : null,
-			deg: windFrom(g)
+			deg: windFrom(g),
+			storm: stormLevel(w, g[0].t, g[g.length - 1].t + 3600)
 		});
 	}
 	return slots;
@@ -338,6 +379,8 @@ export interface DayColumn {
 	/** The rain of the day, mm. */
 	mm: number | null;
 	sun: number;
+	/** Its storm, the highest level of its hours not past (`stormOfDay`), 0 none. */
+	storm: number;
 }
 
 /** The place's own date of an instant. */
@@ -362,7 +405,8 @@ export function dayColumns(w: PointWeather | null, now: number, lang: Lang, coun
 			tmax: d.tmaxC as number,
 			tmin: d.tminC as number,
 			mm: d.rainMm,
-			sun: sunOfHours(lit) ?? sunOfCode(d.code)
+			sun: sunOfHours(lit) ?? sunOfCode(d.code),
+			storm: stormOfDay(w, d.date, now)
 		};
 	});
 }
@@ -581,6 +625,8 @@ export interface FriseColumn {
 	mm: number | null;
 	/** The day's name (`Sam`); null for an hour, whose label is its time. */
 	name: string | null;
+	/** Its storm (`stormLevel`, `stormOfDay`): a bolt at the top of the column, 0 or absent none. */
+	storm?: number;
 }
 
 /**
@@ -609,7 +655,8 @@ export function friseColumns(
 					high: d.tmax,
 					low: d.tmin,
 					mm: null,
-					name: d.short
+					name: d.short,
+					storm: d.storm
 				}));
 	}
 	return hourSlots(w, now, 1, count + skip)
@@ -623,6 +670,7 @@ export function friseColumns(
 			high: x.temp,
 			low: null,
 			mm: x.mm,
-			name: null
+			name: null,
+			storm: x.storm
 		}));
 }
