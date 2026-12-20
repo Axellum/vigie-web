@@ -87,6 +87,64 @@ describe('TtlCache', () => {
 	});
 });
 
+describe('TtlCache maxAgeMs', () => {
+	it('asks again for a copy older than the caller allows, within its TTL, and the new copy serves everyone', async () => {
+		const c = clock();
+		const cache = new TtlCache(c.now);
+		let calls = 0;
+		const load = async () => ++calls;
+		await cache.get('k', 120_000, load);
+		c.advance(50_000);
+		expect((await cache.get('k', 120_000, load, { maxAgeMs: 60_000 })).value).toBe(1);
+		c.advance(50_000);
+		expect((await cache.get('k', 120_000, load)).value).toBe(1);
+		expect((await cache.get('k', 120_000, load, { maxAgeMs: 60_000 })).value).toBe(2);
+		expect((await cache.get('k', 120_000, load)).value).toBe(2);
+		expect(calls).toBe(2);
+	});
+
+	it('lets a loop as long as the TTL read at every pass, where the TTL alone reads at one pass in two', async () => {
+		// A pass every 120 s, a TTL of 120 s, and a read that ends 2 s after the pass starts: the TTL counts from the end of the
+		// read, so at the next pass the copy is 118 s old and still kept.
+		const every = 120_000;
+		const loads = async (opts?: { maxAgeMs?: number }) => {
+			const c = clock();
+			const cache = new TtlCache(c.now);
+			let calls = 0;
+			const load = async () => {
+				c.advance(2_000);
+				return ++calls;
+			};
+			for (let pass = 0; pass < 6; pass++) {
+				c.advance(pass * every - c.now());
+				await cache.get('k', every, load, opts);
+			}
+			return calls;
+		};
+		expect(await loads()).toBe(3);
+		expect(await loads({ maxAgeMs: every / 2 })).toBe(6);
+	});
+
+	it('asks again for a stale copy older than the caller allows, and still serves it when the read fails', async () => {
+		const c = clock();
+		const cache = new TtlCache(c.now, 15_000);
+		let fail = false;
+		let calls = 0;
+		const load = async () => {
+			calls++;
+			if (fail) throw new Error('down');
+			return calls;
+		};
+		await cache.get('k', 1000, load);
+		fail = true;
+		c.advance(2_000);
+		expect(await cache.get('k', 1000, load)).toMatchObject({ value: 1, stale: true });
+		c.advance(1_000);
+		expect(await cache.get('k', 1000, load, { maxAgeMs: 2_000 })).toMatchObject({ value: 1, stale: true });
+		expect(calls).toBe(3);
+	});
+});
+
 describe('TtlCache.put', () => {
 	it('serves a value put in as a fresh load, until its TTL', async () => {
 		let t = 1000;

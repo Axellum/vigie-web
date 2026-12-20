@@ -94,7 +94,14 @@ export const init: ServerInit = async () => {
 		matching = true;
 		const started = performance.now();
 		try {
-			const done = await matchAndNotify(await db(), { baseDelayMs: retryBaseMs, dispatch: false });
+			// Each pass reads the warnings and the hazards again unless they were read within the last half interval: the
+			// site keeps a country's warnings 120 s from the end of their read, so with a 120 s interval the copy of one pass
+			// was still kept at the next, and the API was read once every two passes (an alert could wait 4 minutes, not 2).
+			const done = await matchAndNotify(await db(), {
+				baseDelayMs: retryBaseMs,
+				dispatch: false,
+				maxAgeMs: every / 2
+			});
 			const sent = done.matched || pushEnabled() ? await dispatch(false) : 0;
 			recordAlertLoopRun('notify', 'ok', (performance.now() - started) / 1000, { rules: done.zones });
 			if (done.matched || sent)
