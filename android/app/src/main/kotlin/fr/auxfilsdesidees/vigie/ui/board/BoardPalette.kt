@@ -141,6 +141,9 @@ internal data class BoardPalette(
    */
   fun columnInk(t: Double, sun: Double?, day: Boolean, y: Float, h: Float): Color = tempOnGlow(t, glowPaint(sun, day), y, h)
 
+  /** [columnInk] for a figure written on its [baseline] (the frise of the widgets), its digits standing 0.36 of their [size] over it. */
+  fun baselineInk(t: Double, sun: Double?, day: Boolean, baseline: Float, size: Float, h: Float): Color = columnInk(t, sun, day, baseline - size * 0.36f, h)
+
   /** The key of an ink of [tempOnGlow]: the grounds, the colour of the degree, the paints and the layers over them, in 8 bits. */
   private data class GlowKey(val grounds: List<Color>, val base: Int, val rest: List<Long>)
 

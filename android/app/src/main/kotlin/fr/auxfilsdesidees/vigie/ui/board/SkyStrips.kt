@@ -59,7 +59,10 @@ import kotlin.math.roundToInt
 private const val NB = '\u00A0'
 
 /** A figure of the curve on the sky: its [text], the [value] it writes with [digits] decimals, its middle [x], its [top], its [size]. */
-internal class SkyFigure(val text: String, val value: Double, val digits: Int, val x: Float, val top: Float, val size: Float)
+internal class SkyFigure(val text: String, val value: Double, val digits: Int, val x: Float, val top: Float, val size: Float) {
+  /** The colour it is written in: the colour of what it writes, its tenth included (« 0,4° » is not frost, « 0° » is). */
+  fun ink(pal: BoardPalette): Color = pal.temperature(value, digits)
+}
 
 /** The hours from now in the sky style: a case per hour, the first twice as wide with the details of now. */
 internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, val strip: HomeBoard.HourStrip, val w: Float, val look: HomeLook, val m: SkyModel) {
@@ -304,7 +307,7 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
     drawPath(line, if (stops.size > 1) androidx.compose.ui.graphics.Brush.horizontalGradient(*stops.toTypedArray(), startX = 0f, endX = h.wa) else androidx.compose.ui.graphics.SolidColor(pal.temperature(h.temps[0])), style = Stroke(3.2f, cap = StrokeCap.Round))
   }
   // The texts on the sky.
-  h.labels.forEach { skyLabel(tm, it.text, it.x, it.top, it.size, pal.temperature(it.value, it.digits)) }
+  h.labels.forEach { skyLabel(tm, it.text, it.x, it.top, it.size, it.ink(pal)) }
   // The heights of the sun and the moon in degrees, and the graduations of the band (the first case's: its left edge).
   h.peaks.forEach { skyLabel(tm, it) }
   h.moonDegrees.forEach { skyLabel(tm, it, align = -1) }

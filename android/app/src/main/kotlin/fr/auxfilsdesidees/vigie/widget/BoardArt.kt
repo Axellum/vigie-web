@@ -559,7 +559,7 @@ object BoardArt {
       val cx = cw * (i + 0.5f)
       column(pal, cw * i, cw, h, pal.glow(x.sun, x.day, h.px), false, 6f)
       // A temperature made to read on the glow of its column, its digits standing 0.36 of their size over the baseline.
-      fun ink(t: Double, baseline: Float, size: Float) = pal.columnInk(t, x.sun, x.day, baseline - size * 0.36f, h)
+      fun ink(t: Double, baseline: Float, size: Float) = pal.baselineInk(t, x.sun, x.day, baseline, size, h)
       val label = x.name ?: x.ts?.let { t -> HomeBoard.hourOnly(t, offsetS).let { if (cw < 26) it.takeWhile { c -> c.isDigit() } else it } }.orEmpty()
       text(label, cx, yLab, pal.t2, ls)
       familyIcon(x.kind, cx.px, yIcon.px, ic.px, pal)

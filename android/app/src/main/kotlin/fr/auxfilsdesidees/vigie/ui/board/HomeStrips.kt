@@ -332,6 +332,20 @@ internal class DayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayColum
   val hasG = days.any { it.gust != null }
   val height = 235f + (if (hasG) 16f else 0f) + d
   val top = maxOf(60.0, lit.maxOfOrNull { HomeBoard.clearSky(p, it.third, it.third + 10_800) } ?: 0.0)
+
+  /** The scale of the temperatures of the days ([HomeBoard.dayScale]) and the height of a temperature on the strip. */
+  val scale = HomeBoard.dayScale(days, curve, first)
+
+  fun yOf(t: Double): Float = (150 - (t - scale.first) / (scale.second - scale.first) * 76 + dC).toFloat()
+
+  /** The window of the one curve of the hours over the days, where it crosses one at least. */
+  val frame: CurveFrame? = curve?.let { CurveFrame(it, first, days.size, cw, ::yOf, yOf(scale.second) - 24, yOf(scale.first) + 22) }?.takeIf { it.cols > 0 }
+
+  /**
+   * The figures of the days and the line of 0 °C ([dayFigures]): 15 and 13 px, the highest 26 px over its point, each made to read
+   * on the glow of its column, the night and the veil over it ([daysInk]), as drawn. [width]: the width of a text.
+   */
+  fun figures(pal: BoardPalette, width: (String, Boolean) -> Float): DayFigures = dayFigures(pal, days, cw, wa, ::yOf, frame, 15f, 13f, 26f, false, daysInk(pal, days, cw, height), width)
 }
 
 /** The days strip, the whole of it. */
@@ -340,9 +354,7 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
   val days = h.days
   val cw = h.cw
   val height = h.height
-  val (lo, hi) = HomeBoard.dayScale(days, h.curve, h.first)
-  fun yOf(t: Double) = (150 - (t - lo) / (hi - lo) * 76 + h.dC).toFloat()
-  val frame = h.curve?.let { CurveFrame(it, h.first, days.size, cw, ::yOf, yOf(hi) - 24, yOf(lo) + 22) }?.takeIf { it.cols > 0 }
+  val frame = h.frame
   days.forEachIndexed { i, d -> column(pal, cw * i, cw, height, pal.glow(d.sun, true, height * k), highlightFirst && i == 0, 10f) }
   frame?.let { drawNights(pal, it) }
   days.forEachIndexed { i, d ->
@@ -353,7 +365,7 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
   // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column.
   if (h.dC > 0) h.bins.forEachIndexed { i, list -> list.forEach { b -> cloudStrokes(pal, h.xIn(i, b.k * 3 + 1.5), (cw - 12) / 8, 50f, b.sky) } }
   // Each figure made to read where it is written: on the glow of its column, the night and the veil over it ([daysInk]).
-  drawTemps(m, pal, days, cw, h.wa, height, ::yOf, frame, dayFigures(pal, days, cw, h.wa, ::yOf, frame, 15f, 13f, 26f, false, daysInk(pal, days, cw, height), figureWidths(m)))
+  drawTemps(m, pal, days, cw, h.wa, height, h::yOf, frame, h.figures(pal, figureWidths(m)))
   // The light: its band reaches 2 px into the top of the zone of the rain.
   if (h.dL > 0) lightLine(pal, h.lit.map { it.first to it.second }, h.top, 173 + h.dC + 2, h.dL - 1, h.wa)
   // The rain: a bin of 3 hours at its place in the day, over the hours it knows; a day the answer gives no hour of writes its amount.

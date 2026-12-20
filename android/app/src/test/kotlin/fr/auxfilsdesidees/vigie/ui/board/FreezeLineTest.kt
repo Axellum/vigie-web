@@ -210,6 +210,21 @@ class FreezeLineTest {
   private fun day(sun: Double) = HomeBoard.DayColumn("lun.", "lun.", null, 4.0, 0.0, null, null, null, null, null, sun)
 
   @Test
+  fun `the inks worked out are kept by their grounds too`() {
+    val a = BoardPalette.Dark
+    VigieColors.palette = AppPalette.Sky
+    val b = a.copy(grounds = BoardPalette.current.grounds)
+    assertTrue(a.grounds != b.grounds)
+    var apart = 0
+    for (t in -20..38) for (sun in listOf(0.6, 1.0)) for (y in listOf(30f, 60f, 120f)) {
+      val v = t.toDouble()
+      if (a.temperature(v) != b.temperature(v)) continue
+      if (a.tempOnGlow(v, a.glowPaint(sun, true), y, 241f) != b.tempOnGlow(v, b.glowPaint(sun, true), y, 241f)) apart++
+    }
+    assertTrue("no case where the grounds change the ink", apart > 0)
+  }
+
+  @Test
   fun `the inks worked out are kept within bounds`() {
     val pal = BoardPalette.Dark
     for (i in 0 until 3000) pal.tempOnGlow(-25 + i % 66 * 1.0, pal.glowPaint(i / 3000.0, true), 30f + i % 97, 241f)

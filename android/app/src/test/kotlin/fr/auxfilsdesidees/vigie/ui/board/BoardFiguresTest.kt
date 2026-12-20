@@ -161,6 +161,43 @@ class BoardFiguresTest {
   }
 
   @Test
+  fun `the drawn sky writes now in the colour of what it writes, its tenth included`() {
+    val pal = BoardPalette.Dark
+    val p = brest.copy(tempC = 0.4)
+    val sky = SkyHoursPlan.of(p, p.serverUtc, w, HomeLook.DEFAULT)!!
+    // « 0,4° » is not frost, « 0° » is.
+    assertEquals(pal.temperature(0.4, 1), sky.labels[0].ink(pal))
+    assertTrue(pal.temperature(0.4, 1) != pal.temperature(0.4, 0))
+    assertTrue(sky.labels.drop(1).all { it.ink(pal) == pal.temperature(it.value) })
+  }
+
+  @Test
+  fun `the days strip writes its figures in the ink of their columns`() {
+    val pal = BoardPalette.Dark
+    val p = paris(-9.0)
+    val now = p.serverUtc
+    val days = HomeBoard.days(p, now, 14).map { it.copy(sun = 1.0) }
+    val plan = DayPlan(p, now, days, w / minOf(days.size, HomeBoard.dayCols(w)))
+    val width: (String, Boolean) -> Float = { t, peak -> figureWidth(t, if (peak) 15f else 13f) }
+    val figs = plan.figures(pal, width).figures
+    assertEquals(dayFigures(pal, plan.days, plan.cw, plan.wa, plan::yOf, plan.frame, 15f, 13f, 26f, false, daysInk(pal, days, plan.cw, plan.height), width).figures.map { it.ink }, figs.map { it.ink })
+    // On the gold of sunny columns, some figures are not in the colour of their temperature.
+    assertTrue(figs.any { it.ink != pal.temperature(it.value) })
+  }
+
+  @Test
+  fun `the frise of the widgets writes its figures in the ink of their columns`() {
+    val pal = BoardPalette.Dark
+    var apart = 0
+    for (t in -20..38) for (base in listOf(40f, 60f, 80f)) {
+      val ink = pal.baselineInk(t.toDouble(), 1.0, true, base, 14f, 120f)
+      assertEquals(pal.columnInk(t.toDouble(), 1.0, true, base - 14f * 0.36f, 120f), ink)
+      if (ink != pal.temperature(t.toDouble())) apart++
+    }
+    assertTrue("no figure the gold changes", apart > 0)
+  }
+
+  @Test
   fun `the drawn sky writes now with its tenth, the hours rounded`() {
     val p = brest.copy(tempC = 3.4)
     val sky = SkyHoursPlan.of(p, p.serverUtc, w, HomeLook.DEFAULT)!!
