@@ -129,19 +129,19 @@ const radarOverseas = {
 	'new-caledonia': [159.7, -27.27, 171.58, -16.2]
 };
 // The radars of other services (the API's ADR 0068), not recorded either (not deployed yet): the same list, with their source, box,
-// step and credit as the API gives them (Europe's credits Météo-France too since its ADR 0088: the mosaic joins both).
+// step and credit as the API gives them, their credits from its table (Europe's credits Météo-France too since its ADR 0088: the
+// mosaic joins both).
+const apiCredit = (key) => read('api-credits.json').find((c) => c.key === key).text;
 const radarWorld = {
 	europe: {
 		bounds: [-39.54, 31.74, 57.82, 73.93],
 		interval_minutes: 5,
-		attribution:
-			"Source: EUMETNET OPERA, composite radar européen (https://eumetnet.github.io/openradardata-documentation/, CC BY 4.0), read through MeteoGate's Open Radar Data API and drawn as tiles by a vigie-meteo gateway; Source: Météo-France, mosaïque radar lame d'eau (Licence Ouverte 2.0)"
+		attribution: `${apiCredit('eumetnet_opera_radar')} | ${apiCredit('meteofrance_radar')}`
 	},
 	'north-america': {
 		bounds: [-170.33, 16.91, -49.99, 67.2],
 		interval_minutes: 6,
-		attribution:
-			'Data Source: Environment and Climate Change Canada, North American radar mosaic (GeoMet RADAR_1KM_RRAI, the radars of Canada and the United States). Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada'
+		attribution: apiCredit('eccc_radar')
 	}
 };
 
