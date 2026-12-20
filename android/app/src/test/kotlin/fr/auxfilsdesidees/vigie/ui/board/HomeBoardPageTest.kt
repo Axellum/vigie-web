@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.PressureReading
@@ -239,9 +240,25 @@ class HomeBoardPageTest {
   fun `a storm under way says until when`() {
     val t = HomeBoard.stormTile(point(rain = piaf(0.0, 0.0, 1.0), storms = listOf(StormHour(hour + 3600, 0.5, "possible"))), now)!!
     assertEquals("Orage possible jusqu’à 13${nb}h", t.head)
-    assertEquals("Le plus fort maintenant · 0,5 éclairs / 100${nb}km²", t.sub)
+    assertEquals("Le plus fort maintenant · 0,5 éclair / 100${nb}km²", t.sub)
     assertEquals(1, t.rank)
     assertNull(HomeBoard.stormTile(point(storms = listOf(StormHour(hour + 3600, 0.5, "none"))), now))
+  }
+
+  @Test
+  fun `a number of strikes under 2 is singular in French, 1 only in English`() {
+    fun sub(v: Double) = HomeBoard.stormTile(point(rain = piaf(0.0, 0.0, 1.0), storms = listOf(StormHour(hour + 3600, v, "possible"))), now)!!.sub
+    assertEquals("Le plus fort maintenant · 1 éclair / 100${nb}km²", sub(1.0))
+    assertEquals("Le plus fort maintenant · 1 éclair / 100${nb}km²", sub(1.4))
+    assertEquals("Le plus fort maintenant · 2 éclairs / 100${nb}km²", sub(1.6))
+    LangRes.english()
+    try {
+      assertEquals("Strongest now · 1 strike / 100${nb}km²", sub(1.0))
+      assertEquals("Strongest now · 0.5 strikes / 100${nb}km²", sub(0.5))
+      assertEquals("Strongest now · 2 strikes / 100${nb}km²", sub(1.6))
+    } finally {
+      LangRes.french()
+    }
   }
 
   @Test

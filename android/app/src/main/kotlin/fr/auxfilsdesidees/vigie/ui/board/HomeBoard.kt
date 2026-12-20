@@ -1137,10 +1137,12 @@ object HomeBoard {
       else if (from <= now) "$w jusqu’à ${day(to)}${hm(to, off)}" else "$w ${day(from)}de ${hm(from, off)} à ${hm(to, off)}"
     val v = peak.lightningPer100km2
     val vt = if (v >= 1) fmt(v.roundToLong().toDouble()) else fmt(v, 1)
+    // « 0,5 éclair », « 1 éclair », « 2 éclairs »: the singular under 2 in French; « 1 strike », « 0.5 strikes » in English.
+    val bolts = if (Lang.en) (if (vt == "1") "strike" else "strikes") else if (v < 1 || v.roundToLong() < 2) "éclair" else "éclairs"
     val pk = peak.toUtc - 3600
     val sub =
-      if (Lang.en) (if (pk <= now) "Strongest now · $vt strikes / 100${NBSP}km²" else "Strongest about ${hm(pk, off)} · $vt strikes / 100${NBSP}km²")
-      else if (pk <= now) "Le plus fort maintenant · $vt éclairs / 100${NBSP}km²" else "Le plus fort vers ${hm(pk, off)} · $vt éclairs / 100${NBSP}km²"
+      if (Lang.en) (if (pk <= now) "Strongest now · $vt $bolts / 100${NBSP}km²" else "Strongest about ${hm(pk, off)} · $vt $bolts / 100${NBSP}km²")
+      else if (pk <= now) "Le plus fort maintenant · $vt $bolts / 100${NBSP}km²" else "Le plus fort vers ${hm(pk, off)} · $vt $bolts / 100${NBSP}km²"
     return StormTile(head, sub, rank)
   }
 
