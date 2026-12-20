@@ -52,11 +52,16 @@ owner's decision for this instance).
 A server that already runs other services (Docker containers, for one) keeps its own firewall, SSH settings, updates
 and swap. There, `VIGIE_HOST_MANAGED=1 deploy/vps/deploy.sh setup` only installs Podman, makes the user `vigie` (not in
 the `docker` group: the public site cannot drive the other containers), turns linger on and lets users listen from
-port 80. The journal stays the host's, but the files of the user `vigie`, which hold the logs of the containers, are
-deleted every day once last written more than 14 days ago (`prune-journal.sh`, `vigie-prune-journal.timer`): an entry
-is kept 14 to 16 days, and the rest of the host keeps its history. So that the files of `vigie` hold a day each,
-`MaxFileSec=1day` is set for the whole journal: it deletes nothing, but the host gets more, smaller files. Never run `setup` without it on such a host: `nftables.conf` replaces the whole ruleset, Docker's rules with
+port 80. Never run `setup` without it on such a host: `nftables.conf` replaces the whole ruleset, Docker's rules with
 it.
+
+The journal stays the host's, but the files of the user `vigie`, which hold the logs of the containers, are deleted
+every day once last written more than 14 days ago (`prune-journal.sh`, `vigie-prune-journal.timer`): an entry is kept
+14 to 16 days, and the rest of the host keeps its history. Two settings of the whole journal go with it
+(`/etc/systemd/journald.conf.d/60-vigie.conf`): `MaxFileSec=1day`, so that each file holds a day, and
+`SystemMaxFiles=1000`. journald keeps 100 files at most by default, all journals together: with a file a day for each
+of them, that count would delete the history of the host after a month or so. With 1000 it never comes first, and
+only the size limit the host already had still deletes.
 
 - Let TCP 80 and 443 and UDP 443 (HTTP/3) in, in the provider's network rules and in the host's own firewall, ahead of
   its final reject. Rootless containers do not go through Docker's chains: Caddy listens on the host itself.

@@ -2,7 +2,7 @@
 // deletes the archived files of that user once last written more than 14 days ago, and nothing else. Never the file
 // journald writes to, nor the files of the system and of the other users.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -64,5 +64,31 @@ describe('prune-journal.sh', () => {
 				execFileSync('bash', [SCRIPT, '1002', days, journal.replaceAll('\\', '/')], { stdio: 'pipe' })
 			).toThrow();
 		}
+	});
+
+	it('is set up on a managed host with settings of the journal that delete nothing of the host', () => {
+		// The line of setup.sh that writes the drop-in of journald on a managed host, run into a file of its own.
+		const setup = readFileSync(join(ROOT, 'deploy', 'vps', 'setup.sh'), 'utf-8');
+		const managed = setup.slice(setup.indexOf('if [ "$managed" = 1 ]; then'), setup.indexOf('exit 0'));
+		const lines = managed
+			.split('\n')
+			.filter((line) => line.includes('/etc/systemd/journald.conf.d/60-vigie.conf'));
+		expect(lines).toHaveLength(1);
+		const out = join(mkdtempSync(join(tmpdir(), 'vigie-journald-')), '60-vigie.conf').replaceAll('\\', '/');
+		execFileSync('bash', ['-c', lines[0].trim().replace('/etc/systemd/journald.conf.d/60-vigie.conf', out)]);
+		const settings = Object.fromEntries(
+			readFileSync(out, 'utf-8')
+				.split('\n')
+				.filter((line) => line.includes('='))
+				.map((line) => line.split('=') as [string, string])
+		);
+		expect(settings.MaxFileSec).toBe('1day');
+		// journald keeps 100 files by default, all journals together: a file a day each must not delete the host's history.
+		expect(Number(settings.SystemMaxFiles)).toBeGreaterThanOrEqual(1000);
+		// Nothing that deletes the host's history by age or by size.
+		for (const key of ['MaxRetentionSec', 'SystemMaxUse', 'SystemKeepFree', 'SystemMaxFileSize'])
+			expect(settings).not.toHaveProperty(key);
+		expect(managed).toContain('install -m 755 "$here/prune-journal.sh" /usr/local/sbin/vigie-prune-journal');
+		expect(managed).toContain('systemctl enable -q --now vigie-prune-journal.timer');
 	});
 });
