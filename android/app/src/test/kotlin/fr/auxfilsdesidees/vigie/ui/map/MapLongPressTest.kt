@@ -122,6 +122,71 @@ class MapLongPressTest {
   }
 
   @Test
+  fun `a point held starts a short sheet, even after Open or a pull made the sheet tall`() = runTest {
+    val fetch: suspend (String) -> String = { fixture("point_lorient.json") }
+    val gate = PointGate(clock = { 0L })
+    val vm =
+      SeaMapViewModel(
+        SeaMapReader("https://api.test", "https://site.test", gate, fetch = fetch),
+        { emptyList() },
+        BeachReader("https://api.test", fetch = gate.gated(fetch)),
+        clock = { 0L },
+        work = UnconfinedTestDispatcher(testScheduler),
+      )
+
+    assertFalse("a sheet starts short", vm.tall.value)
+    vm.open(SeaMapViewModel.Sheet.Point(Place("", 45.1885, 5.7245)))
+    assertFalse("the light sheet of a point held is short", vm.tall.value)
+    vm.openPickedPoint()
+    advanceUntilIdle()
+    assertTrue("Open raises the sheet over the weather of the point", vm.tall.value)
+
+    // A second point held after one was opened: a title and two buttons, never most of the screen.
+    vm.open(SeaMapViewModel.Sheet.Point(Place("", 44.9, 6.64)))
+    assertFalse("a second point held starts short again", vm.tall.value)
+
+    // The sheet of a town pulled up by hand, then a point held: short as well.
+    vm.open(SeaMapViewModel.Sheet.Town(Place("Lorient", 47.75, -3.37)))
+    vm.setTall(true)
+    vm.open(SeaMapViewModel.Sheet.Point(Place("", 44.9, 6.64)))
+    assertFalse("a point held after a sheet pulled up starts short", vm.tall.value)
+  }
+
+  @Test
+  fun `the height chosen for the sheet of a town is kept for the next one, and Open twice keeps the sheet tall`() = runTest {
+    val fetch: suspend (String) -> String = { fixture("point_lorient.json") }
+    val gate = PointGate(clock = { 0L })
+    val vm =
+      SeaMapViewModel(
+        SeaMapReader("https://api.test", "https://site.test", gate, fetch = fetch),
+        { emptyList() },
+        BeachReader("https://api.test", fetch = gate.gated(fetch)),
+        clock = { 0L },
+        work = UnconfinedTestDispatcher(testScheduler),
+      )
+
+    vm.open(SeaMapViewModel.Sheet.Town(Place("Lorient", 47.75, -3.37)))
+    vm.setTall(true)
+    vm.close()
+    vm.open(SeaMapViewModel.Sheet.Town(Place("Vannes", 47.66, -2.76)))
+    advanceUntilIdle()
+    assertTrue("only a point held brings the sheet back down", vm.tall.value)
+    vm.setTall(false)
+    assertFalse(vm.tall.value)
+
+    vm.open(SeaMapViewModel.Sheet.Point(Place("", 45.1885, 5.7245)))
+    vm.openPickedPoint()
+    vm.openPickedPoint()
+    advanceUntilIdle()
+    assertTrue("the point opened stays tall when Open is touched again", vm.tall.value)
+    vm.close()
+    vm.setTall(false)
+    vm.openPickedPoint()
+    assertEquals("Open without a point held opens nothing", null, vm.sheet.value)
+    assertFalse("and does not raise the next sheet", vm.tall.value)
+  }
+
+  @Test
   fun `long press sheet strings match French and English site wording`() {
     val fr = stringsOf("values")
     assertEquals("Ce point", fr["map_point"])

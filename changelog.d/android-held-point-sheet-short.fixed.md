@@ -1,0 +1,1 @@
+- Android: a point held on the map after another one was opened shows its short sheet again, with its pin in view, instead of a nearly empty sheet over most of the screen.
