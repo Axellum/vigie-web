@@ -360,9 +360,10 @@ object VigieParser {
    * A place's whole read from the texts the API served ([RawRead]): the point is needed, the rest is a bonus that reads as
    * null when its text is missing or unreadable. The favourite's hours count only for the spot that is still first.
    *
-   * When [avalancheRegions] is given and [place] falls in another avalanche massif than its `0.01°` grid node, the node's
-   * `avalanche` summary in `/v1/point` is replaced by the place's own massif from `raw.avalanches` (`cell_regions`), or null
-   * if that read is missing or failed (never showing a neighbour's massif).
+   * When [avalancheRegions] is given and [place]'s `0.01°` grid node falls in an avalanche region box, the place's own massif is
+   * resolved locally from `raw.avalanches` (`cell_regions`) whenever that response is present — covering border cells and nodes
+   * sitting right on an outline edge. When `raw.avalanches` is absent or unreadable and the place lies in a different massif than
+   * its `0.01°` node, the node's `avalanche` summary is cleared (null) rather than showing a neighbour's massif.
    */
   fun snapshot(
     place: Place,
@@ -371,19 +372,21 @@ object VigieParser {
     avalancheRegions: AvalancheRegions.Outlines? = null,
   ): Snapshot {
     val parsedPoint = point(raw.point)
+    val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, VigieRepository.RAIN_GRID_DEG)
     val point =
-      if (avalancheRegions != null && AvalancheRegions.inBoxes(place.lat, place.lon)) {
-        val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, VigieRepository.RAIN_GRID_DEG)
+      if (avalancheRegions != null && AvalancheRegions.inBoxes(nodeLat, nodeLon)) {
         val placeRegion = AvalancheRegions.regionAt(avalancheRegions, place.lat, place.lon)
-        val nodeRegion = AvalancheRegions.regionAt(avalancheRegions, nodeLat, nodeLon)
-        if (placeRegion != nodeRegion) {
-          val own =
-            raw.avalanches?.let { orNull { AvalancheRegions.parseAvalanches(it) } }?.let {
-              AvalancheRegions.avalancheOfPlace(it, placeRegion)
-            }
-          parsedPoint.copy(season = parsedPoint.season.copy(avalanche = own))
-        } else {
-          parsedPoint
+        when {
+          raw.avalanches != null -> {
+            val own =
+              orNull { AvalancheRegions.parseAvalanches(raw.avalanches) }?.let {
+                AvalancheRegions.avalancheOfPlace(it, placeRegion)
+              }
+            parsedPoint.copy(season = parsedPoint.season.copy(avalanche = own))
+          }
+          placeRegion != AvalancheRegions.regionAt(avalancheRegions, nodeLat, nodeLon) ->
+            parsedPoint.copy(season = parsedPoint.season.copy(avalanche = null))
+          else -> parsedPoint
         }
       } else {
         parsedPoint

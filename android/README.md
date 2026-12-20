@@ -11,7 +11,11 @@ The user chooses the places and their spots; two home screen widgets show one of
   Let's Encrypt's roots ISRG Root X1 and X2 (`res/raw/`, `res/xml/network_security_config.xml`) beside the phone's:
   the site's certificate comes from Let's Encrypt, and Android 7.0 does not carry ISRG Root X1.
 - Data: `GET /v1/point`, `GET /v1/vigilances?lat&lon&lang=fr,en`, `GET /v1/activities/overview` and
-  `GET /v1/activities/{spot}?days=3` (the first spot) of `https://vigie.auxfilsdesidees.fr`; for the beach shown on the
+  `GET /v1/activities/{spot}?days=3` (the first spot) of `https://vigie.auxfilsdesidees.fr`, plus
+  `GET /v1/avalanches?lat&lon&cell=0.01` at the place's `0.01°` grid node when that node sits within `0.0121°` of an
+  avalanche massif outline (decided on the node alone, never on which side of a border the place is on; the phone picks
+  the place's own massif locally from `assets/avalanche-regions.json`, EAWS outlines CC0 and Météo-France BRA massifs
+  Licence Ouverte 2.0); for the beach shown on the
   Mer tab, `GET /v1/surf/spots/{spot}?days=3`, `GET /v1/activities/{spot}`, its sea floor
   `GET /v1/surf/spots/{spot}/seabed` (once a day at most), and at its point `GET /v1/point` (the water and the weather
   of the beach, once an hour at most) and `GET /v1/sea/places?type=bathing` (once a day at most); and
@@ -396,6 +400,10 @@ caption on top and the status bar cut; the notifications drawn on the first one 
 | `data/Beach.kt` | a beach of the Mer tab: its four answers cut down and kept, read back, asked again (tested on the JVM) |
 | `data/OfflineCopies.kt` | the last good read of each place, kept on the phone for the launch and the offline (tested on the JVM) |
 | `data/Geo.kt` | distances, the nearest spots, the rounding of a position (tested on the JVM) |
+| `data/GeoGeometry.kt` | point-in-polygon and flat-plane degree distance helpers matching the site's `src/lib/avalancheRegions.ts` (tested on the JVM) |
+| `data/AvalancheRegions.kt` | resolves a kept place's avalanche massif locally via `regionAt` and `cell_regions`; triggers border reads from the `0.01°` node alone (`nodeNearBorder`, tested on the JVM) |
+| `app/src/main/assets/avalanche-regions.json` | bundled avalanche region outlines copied from `src/lib/data/avalanche-regions.json` (EAWS micro-regions, CC0; Météo-France BRA massifs, Licence Ouverte 2.0) |
+| `tools/avalanche_regions_asset.py` | copies and checks (`--check`) `assets/avalanche-regions.json` against the site's file |
 | `data/AppData.kt` | the places, the copies and the API client, shared by the app and the widget; the beaches' reader |
 | `widget/WidgetModel.kt` | the warnings, the age and the words of the rain of the hour, read from a place's copy as the site's widget reads them (tested on the JVM) |
 | `widget/BoardWidget.kt` | what both widgets show, in the card's rules: the rain of the hour and its sentence, the frise's columns, the card's blocks and the height they need, the scale, the look by the room (tested on the JVM) |

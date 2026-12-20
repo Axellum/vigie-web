@@ -27,6 +27,13 @@ object AvalancheRegions {
   /** Half a 0.05° cell to the node, half to the edge, plus the tolerance (matches `src/lib/avalancheRegions.ts`). */
   const val CELL_REACH_DEG = 0.05 + REGION_TOLERANCE_DEG
 
+  /**
+   * Reach around a 0.01° grid node within which a massif outline can still affect a place inside its cell:
+   * half-diagonal of a 0.01° cell (`0.005 * sqrt(2) ≈ 0.007071°`) + [REGION_TOLERANCE_DEG] (`0.005°`) = `0.012071°`,
+   * rounded up to `0.0121°`.
+   */
+  const val NODE_BORDER_REACH_DEG = 0.0121
+
   /** Euregio, French Alps, Corsica and Pyrenees boxes (`[west, south, east, north]`), matching `AVALANCHE_REGION_BOXES`. */
   val BOXES: List<DoubleArray> =
     listOf(
@@ -36,7 +43,16 @@ object AvalancheRegions {
       doubleArrayOf(-1.37, 42.27, 2.74, 43.22),
     )
 
-  data class Outline(val id: String, val name: String?, val area: Double, val polygons: List<List<List<DoubleArray>>>)
+  data class Outline(
+    val id: String,
+    val name: String?,
+    val area: Double,
+    val polygons: List<List<List<DoubleArray>>>,
+    val minLon: Double = Double.NEGATIVE_INFINITY,
+    val minLat: Double = Double.NEGATIVE_INFINITY,
+    val maxLon: Double = Double.POSITIVE_INFINITY,
+    val maxLat: Double = Double.POSITIVE_INFINITY,
+  )
 
   data class Outlines(val euregio: List<Outline>, val bra: List<Outline>)
 
@@ -79,7 +95,21 @@ object AvalancheRegions {
         val id = o["id"].str() ?: return@mapNotNull null
         val area = o["area"].dbl() ?: return@mapNotNull null
         val polys = (o["polygons"] as? JsonArray)?.mapNotNull { p -> (p as? JsonArray)?.let(GeoGeometry::parseRings) }.orEmpty()
-        Outline(id = id, name = o["name"].str(), area = area, polygons = polys)
+        var minLon = Double.POSITIVE_INFINITY
+        var minLat = Double.POSITIVE_INFINITY
+        var maxLon = Double.NEGATIVE_INFINITY
+        var maxLat = Double.NEGATIVE_INFINITY
+        for (rings in polys) {
+          for (ring in rings) {
+            for (pt in ring) {
+              if (pt[0] < minLon) minLon = pt[0]
+              if (pt[0] > maxLon) maxLon = pt[0]
+              if (pt[1] < minLat) minLat = pt[1]
+              if (pt[1] > maxLat) maxLat = pt[1]
+            }
+          }
+        }
+        Outline(id = id, name = o["name"].str(), area = area, polygons = polys, minLon = minLon, minLat = minLat, maxLon = maxLon, maxLat = maxLat)
       }
       .orEmpty()
 
@@ -107,6 +137,29 @@ object AvalancheRegions {
   /** Euregio micro-region before BRA massif; smallest area holding the point, else nearest within [REGION_TOLERANCE_DEG]. */
   fun regionAt(outlines: Outlines, lat: Double, lon: Double): String? =
     (matchIn(outlines.euregio, lat, lon) ?: matchIn(outlines.bra, lat, lon))?.id
+
+  /**
+   * Whether the `0.01°` grid node `(nodeLat, nodeLon)` lies within [NODE_BORDER_REACH_DEG] of any massif border
+   * (including nodes sitting right on an edge, distance 0). Decided on the node alone so the presence of
+   * `/v1/avalanches?...&cell=0.01` never reveals which side of a border the place is on (ADR 0092).
+   */
+  fun nodeNearBorder(outlines: Outlines, nodeLat: Double, nodeLon: Double): Boolean =
+    anyBorderWithin(outlines.euregio, nodeLat, nodeLon) || anyBorderWithin(outlines.bra, nodeLat, nodeLon)
+
+  private fun anyBorderWithin(regions: List<Outline>, lat: Double, lon: Double): Boolean {
+    for (r in regions) {
+      if (
+        lon < r.minLon - NODE_BORDER_REACH_DEG ||
+        lon > r.maxLon + NODE_BORDER_REACH_DEG ||
+        lat < r.minLat - NODE_BORDER_REACH_DEG ||
+        lat > r.maxLat + NODE_BORDER_REACH_DEG
+      ) {
+        continue
+      }
+      if (GeoGeometry.polygonsDistanceDeg(r.polygons, lat, lon) <= NODE_BORDER_REACH_DEG) return true
+    }
+    return false
+  }
 
   /** Parses `GET /v1/avalanches` (only the fields needed for the kept place's summary + `cell_regions`). */
   fun parseAvalanches(text: String): AvalanchesAnswer? {
@@ -181,6 +234,15 @@ object AvalancheRegions {
   @Volatile private var cachedLoaded = false
   @Volatile private var cachedOutlines: Outlines? = null
 
+  internal var assetStream: (Context, String) -> java.io.InputStream = { c, name -> c.assets.open(name) }
+
+  internal fun resetCacheForTest() {
+    synchronized(cacheLock) {
+      cachedLoaded = false
+      cachedOutlines = null
+    }
+  }
+
   /** Lazy in-memory loader backed by the app's bundled `assets/avalanche-regions.json`. */
   fun loader(context: Context): () -> Outlines? {
     val app = context.applicationContext
@@ -190,7 +252,7 @@ object AvalancheRegions {
           if (!cachedLoaded) {
             cachedOutlines =
               runCatching {
-                app.assets.open(ASSET_NAME).bufferedReader(Charsets.UTF_8).use { parse(it.readText()) }
+                assetStream(app, ASSET_NAME).bufferedReader(Charsets.UTF_8).use { parse(it.readText()) }
               }.getOrNull()
             cachedLoaded = true
           }

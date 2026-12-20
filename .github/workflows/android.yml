@@ -2,13 +2,14 @@ name: Android
 
 # The native app of android/: its unit tests, a debug build and a release build (R8), on every change to it. Not a
 # required check: a pull request that does not touch android/ does not run it. The nodes of the API's grids
-# (e2e/fixtures/grid-nodes.json) are read by the app's tests too: a change to them runs it.
+# (e2e/fixtures/grid-nodes.json) and the avalanche region outlines (src/lib/data/avalanche-regions.json) are read by
+# the app's tests too: a change to either runs it.
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'e2e/fixtures/grid-nodes.json', '.github/workflows/android.yml']
+    paths: ['android/**', 'e2e/fixtures/grid-nodes.json', 'src/lib/data/avalanche-regions.json', '.github/workflows/android.yml']
   pull_request:
-    paths: ['android/**', 'e2e/fixtures/grid-nodes.json', '.github/workflows/android.yml']
+    paths: ['android/**', 'e2e/fixtures/grid-nodes.json', 'src/lib/data/avalanche-regions.json', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:

@@ -121,4 +121,64 @@ class AvalancheRegionsTest {
     val emptyCell = braCell.copy(cellRegions = emptyList(), regionName = "Mont-Blanc")
     assertEquals("Mont-Blanc", AvalancheRegions.avalancheOfPlace(emptyCell, null)!!.regionName)
   }
+
+  @Test(timeout = 10_000)
+  fun `nodeNearBorder flags French nodes sitting on a contour and skips interior Cauterets`() {
+    val edgeNodes = listOf(45.09 to 5.68, 45.23 to 5.85, 45.28 to 6.20, 45.40 to 6.35)
+    for ((lat, lon) in edgeNodes) {
+      assertTrue("Expected edge node ($lat, $lon) to be flagged near border", AvalancheRegions.nodeNearBorder(outlines, lat, lon))
+    }
+    assertTrue(AvalancheRegions.nodeNearBorder(outlines, 44.90, 6.64))
+    assertTrue(AvalancheRegions.nodeNearBorder(outlines, 45.60, 5.88))
+    assertFalse(AvalancheRegions.nodeNearBorder(outlines, 42.89, -0.11))
+  }
+
+  @Test(timeout = 10_000)
+  fun `parseAvalanches ignores expired bulletins when computing validUntilUtc`() {
+    val json =
+      """
+      {
+        "status": "active",
+        "covered_by": "meteofrance_bra",
+        "region_name": "Thabor",
+        "max_danger_level": 3,
+        "bulletins": [
+          {"bulletin_id": "expired-1", "is_expired": true, "valid_until": "2026-12-19T17:00:00Z"},
+          {"bulletin_id": "active-2", "is_expired": false, "valid_until": "2026-12-20T17:00:00Z"}
+        ],
+        "cell_regions": [
+          {
+            "region_id": "FR-BRA-17",
+            "region_name": "Queyras",
+            "covered_by": "meteofrance_bra",
+            "status": "active",
+            "max_danger_level": 3,
+            "bulletins": [
+              {"bulletin_id": "expired-q", "is_expired": true, "valid_until": "2026-12-19T17:00:00Z"},
+              {"bulletin_id": "active-q", "is_expired": false, "valid_until": "2026-12-20T17:00:00Z"}
+            ]
+          },
+          {
+            "region_id": "FR-BRA-13",
+            "region_name": "Thabor",
+            "covered_by": "meteofrance_bra",
+            "status": "active",
+            "max_danger_level": 3,
+            "bulletins": [
+              {"bulletin_id": "expired-t", "is_expired": true, "valid_until": "2026-12-19T17:00:00Z"}
+            ]
+          }
+        ]
+      }
+      """.trimIndent()
+
+    val parsed = AvalancheRegions.parseAvalanches(json)
+    assertNotNull(parsed)
+    val expectedActive = VigieParser.isoSeconds("2026-12-20T17:00:00Z")
+    assertEquals(expectedActive, parsed!!.validUntilUtc)
+    val queyras = parsed.cellRegions.first { it.regionId == "FR-BRA-17" }
+    val thabor = parsed.cellRegions.first { it.regionId == "FR-BRA-13" }
+    assertEquals(expectedActive, queyras.validUntilUtc)
+    assertNull(thabor.validUntilUtc)
+  }
 }

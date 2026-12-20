@@ -10,10 +10,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
- * Reads the public Vigie API. One refresh of a place = up to four requests, run together: the place, its official
- * warnings, the activity verdicts of its followed spots, and the hours of its favourite spot (the first one). The
- * warnings and the favourite's hours are a bonus: when they fail, the rest still shows. A place without spots asks the
- * point and the warnings only.
+ * Reads the public Vigie API. One refresh of a place = up to five requests, run together: the place, its official
+ * warnings, `/v1/avalanches?...&cell=0.01` when the place's `0.01°` node lies near a massif border, the activity
+ * verdicts of its followed spots, and the hours of its favourite spot (the first one). The warnings, avalanches and
+ * favourite's hours are a bonus: when they fail, the rest still shows. A place without spots asks the point and the
+ * warnings (plus avalanches on a border node) only.
  *
  * The place search is the site's (`/data/places.json`, GeoNames): the API has no geocoding of its own. [siteUrl] stays the
  * public site when a debug build reads a local API (an API alone does not serve the search).
@@ -69,18 +70,16 @@ class VigieRepository private constructor(
     onCore: suspend (Snapshot) -> Unit = {},
   ): Snapshot {
     return coroutineScope {
-      val outlines = if (AvalancheRegions.inBoxes(place.lat, place.lon)) onDisk { avalancheRegions() } else null
-      val regionDiffers =
-        outlines != null && run {
-          val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, RAIN_GRID_DEG)
-          AvalancheRegions.regionAt(outlines, place.lat, place.lon) != AvalancheRegions.regionAt(outlines, nodeLat, nodeLon)
-        }
+      val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, RAIN_GRID_DEG)
+      val outlines = if (AvalancheRegions.inBoxes(nodeLat, nodeLon)) onDisk { avalancheRegions() } else null
+      // Decided on the 0.01° node alone so the presence of /v1/avalanches never reveals which side of a border the place is on (ADR 0092).
+      val nearBorder = outlines != null && AvalancheRegions.nodeNearBorder(outlines, nodeLat, nodeLon)
       val pointTask = async { fetchWithFresh(pointUrl(baseUrl, place), forceRefresh) }
       // Official warnings at the 0.01° (~1 km) grid node so raw kept-point coordinates never leave the phone (ADR 0092).
       val vigilancesTask = async { orNull { fetchWithFresh(vigilancesUrl(baseUrl, place), forceRefresh) } }
       // Near a massif border, `/v1/point` gives the node's massif; `/v1/avalanches?...&cell=0.01` lists every massif of the cell.
       val avalanchesTask =
-        if (regionDiffers) async { orNull { fetchWithFresh(avalanchesUrl(baseUrl, place), forceRefresh) } } else null
+        if (nearBorder) async { orNull { fetchWithFresh(avalanchesUrl(baseUrl, place), forceRefresh) } } else null
       val overviewTask =
         if (spotIds.isEmpty()) null
         else async { orNull { VigieParser.cutOverview(overviewText(fresh = forceRefresh), spotIds) } }
@@ -148,7 +147,8 @@ class VigieRepository private constructor(
   suspend fun saved(place: Place, spotIds: List<String>): Snapshot? {
     val c = copies ?: return null
     return onDisk {
-      val outlines = if (AvalancheRegions.inBoxes(place.lat, place.lon)) avalancheRegions() else null
+      val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, RAIN_GRID_DEG)
+      val outlines = if (AvalancheRegions.inBoxes(nodeLat, nodeLon)) avalancheRegions() else null
       c.read(place)?.let { VigieParser.snapshot(place, spotIds, it, outlines) }
     }
   }
