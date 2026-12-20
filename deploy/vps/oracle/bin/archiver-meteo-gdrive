@@ -15,7 +15,14 @@ Sous-commandes :
   lot11  : instantane quotidien multi-modeles (ecmwf_ifs, gfs_seamless, icon_eu, best_match,
            meteofrance_seamless) sur 20 stations de reference FR/Europe (24h-120h+)
            -> archives/lot11-multimodeles/YYYY-MM/
-  daily  : enchaine mfwam + lot11 + radar (utilise par archiver-meteo-gdrive.timer a 07:30 UTC)
+  obs    : en face de lot11, ce que les 12 stations francaises de lot11 ont mesure jour par jour (Tn, Tx, Tmoy, pluie,
+           vent moyen, rafale ; DPClim de Meteo-France, Licence Ouverte 2.0), lu sur la passerelle vigie-meteo
+           (GET /v1/station-daily, qui garde 14 jours par station et passe au plus une commande par station et par jour).
+           Les 7 derniers jours a chaque passage : la veille n'est publiee qu'apres 11 h 30 UTC, et un passage manque
+           ne perd rien. Les mesures que Meteo-France marque douteuses sont exclues par la passerelle (champ doubtful).
+           Aucune source nouvelle : c'est la source de GET /v1/climate/recent de vigie-api.
+           -> archives/observations-stations/YYYY-MM/
+  daily  : enchaine mfwam + lot11 + obs + radar (utilise par archiver-meteo-gdrive.timer a 07:30 UTC)
 
 Zero empreinte disque persistante sur Oracle : tout passe par /var/tmp et est supprime
 immediatement apres le transfert (bloc finally).
@@ -31,6 +38,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -41,6 +49,9 @@ OCI_ARCHIVE_PREFIX = "archives"  # hors des prefixes purges du bucket (mfwam/, r
 VIGILANCES_URL = "https://vigie.auxfilsdesidees.fr/v1/vigilances?country=FR"
 OM_FR_BASE = "http://127.0.0.1:8080"
 OM_WORLD_BASE = "http://127.0.0.1:8081"
+GATEWAY_BASE = "http://127.0.0.1:8000"  # passerelle vigie-meteo (Docker, port publie sur l'hote)
+OBS_DAYS = 7
+OBS_PAUSE_S = 2.0  # les commandes DPClim de la passerelle partagent le quota du portail (50 requetes par minute)
 RADAR_DIR = Path("/var/lib/docker/volumes/oracle_meteo_api_data/_data/radar")
 OCI_PUSH_BIN = Path("/usr/local/bin/pousser-archive-oci")
 
@@ -375,15 +386,86 @@ def run_lot11() -> None:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
+def lot11_french_stations() -> tuple[dict[str, Any], ...]:
+    """Les stations de lot11 qui sont des stations de Meteo-France (identifiant a 8 chiffres)."""
+    return tuple(s for s in LOT11_STATIONS if s["group"] == "FR" and len(s["id"]) == 8 and s["id"].isdigit())
+
+
+def observation_row(station: dict[str, Any], answer: Any, error: str | None, now: dt.datetime) -> dict[str, Any]:
+    """Une ligne de l'archive : la station, puis les jours tels que la passerelle les a donnes (ou l'erreur)."""
+    answer = answer if isinstance(answer, dict) else {}
+    days = answer.get("days") if isinstance(answer.get("days"), list) else []
+    if error is None and answer.get("station") not in (None, station["id"]):
+        error = f"la passerelle a repondu pour la station {answer.get('station')}"
+        days = []
+    return {
+        "schema": "vigie-station-observations/v1",
+        "snapshot_utc": int(now.timestamp()),
+        "snapshot_iso": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source_model": answer.get("source_model"),
+        "attribution": answer.get("attribution"),
+        "station_id": station["id"],
+        "name": station["name"],
+        "lat": station["lat"],
+        "lon": station["lon"],
+        "tz": station["tz"],
+        "last_day": answer.get("last_day"),
+        "fetched_at": answer.get("fetched_at"),
+        "units": {"rain_mm": "mm", "tmin_c": "degC", "tmax_c": "degC", "tmean_c": "degC", "wind_mean_ms": "m/s", "gust_ms": "m/s"},
+        "days": days,
+        "error": error,
+    }
+
+
+def run_obs(pause_s: float = OBS_PAUSE_S) -> None:
+    now = dt.datetime.now(dt.timezone.utc)
+    stamp = now.strftime("%Y%m%dT%H%MZ")
+    ym = now.strftime("%Y-%m")
+    stations = lot11_french_stations()
+
+    tmpdir = Path(tempfile.mkdtemp(prefix="archiver-obs-", dir="/var/tmp"))
+    try:
+        jsonl_path = tmpdir / f"observations-stations-{stamp}.jsonl"
+        zst_path = tmpdir / f"observations-stations-{stamp}.jsonl.zst"
+        with_days = 0
+        first_line = ""
+        with jsonl_path.open("w", encoding="utf-8") as fh:
+            for index, st in enumerate(stations):
+                if index and pause_s > 0:
+                    time.sleep(pause_s)
+                query = urllib.parse.urlencode({"station": st["id"], "days": str(OBS_DAYS)})
+                answer: Any = None
+                error: str | None = None
+                try:
+                    answer = http_get_json(f"{GATEWAY_BASE}/v1/station-daily?{query}", timeout=60)
+                except Exception as exc:  # une station qui ne repond pas n'empeche pas les autres
+                    error = f"{type(exc).__name__}: {exc}"
+                    log(f"obs: station {st['id']} ({st['name']}) sans reponse: {error}")
+                row = observation_row(st, answer, error, now)
+                if row["days"]:
+                    with_days += 1
+                line = json.dumps(row, separators=(",", ":"), ensure_ascii=False)
+                first_line = first_line or line
+                fh.write(line + "\n")
+        if with_days == 0:
+            raise RuntimeError(f"obs: aucune des {len(stations)} stations n'a de jour mesure")
+        compress_zst(jsonl_path, zst_path)
+        upload_archive(zst_path, f"observations-stations/{ym}")
+        log(f"obs premiere ligne: {first_line[:600]}")
+        log(f"obs termine: {len(stations)} stations ({with_days} avec des jours mesures)")
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Archivage meteo Vigie vers OCI Object Storage")
-    parser.add_argument("action", choices=("mfwam", "radar", "lot11", "daily", "all"), default="daily", nargs="?")
+    parser.add_argument("action", choices=("mfwam", "radar", "lot11", "obs", "daily", "all"), default="daily", nargs="?")
     args = parser.parse_args()
 
     tasks = (
-        [("mfwam", run_mfwam), ("lot11", run_lot11), ("radar", run_radar)]
+        [("mfwam", run_mfwam), ("lot11", run_lot11), ("obs", run_obs), ("radar", run_radar)]
         if args.action in ("daily", "all")
-        else [(args.action, {"mfwam": run_mfwam, "radar": run_radar, "lot11": run_lot11}[args.action])]
+        else [(args.action, {"mfwam": run_mfwam, "radar": run_radar, "lot11": run_lot11, "obs": run_obs}[args.action])]
     )
 
     errors = []
