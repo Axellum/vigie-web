@@ -22,6 +22,9 @@
 		rainFirst,
 		rainHalfHour,
 		rainHeadOf,
+		boltSvg,
+		stormColour,
+		stormKey,
 		tempColour,
 		wmoKind
 	} from '#lib/widget/board.js';
@@ -300,7 +303,14 @@
 				<ol class="days">
 					{#each days as d (d.date)}
 						<li>
-							<span class="s">{d.name}</span>
+							<span class="s"
+								>{d.name}{#if d.storm}<span
+										class="bolt-of"
+										role="img"
+										aria-label={tr(stormKey(d.storm))}
+										title={tr(stormKey(d.storm))}>{@html boltSvg(12, stormColour(P, d.storm))}</span
+									>{/if}</span
+							>
 							<span aria-hidden="true">{@html iconSvg(P, d.kind, 26)}</span>
 							<b style:color={tempColour(P, d.tmax)}>{f.deg(d.tmax)}°</b>
 							<span class="s" style:color={tempColour(P, d.tmin)}>{f.deg(d.tmin)}°</span>

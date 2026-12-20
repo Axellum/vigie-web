@@ -2,7 +2,7 @@
 // icons of the family. Pure (strings from numbers and the page's own words), drawn at the size the page measured, as the card draws
 // its own (`static/ha-card/vigie-card.js`: hoursBlock, daysBlock).
 import type { Lang } from '../i18n';
-import { glow, r1, tempColour, type BoardPalette, type FriseColumn } from './board';
+import { BOLT_PATH, glow, r1, stormColour, tempColour, type BoardPalette, type FriseColumn } from './board';
 import { ICON_BOX, ICON_ROLE, ICONS, type IconKind } from './familyIcons';
 import { stripTone, toneTheme } from './stripTones';
 
@@ -109,6 +109,9 @@ export function friseSvg(
 		const label = x.name ?? (x.ts != null ? hourLabel(lang, x.ts, o.offsetS, cw < 26) : '');
 		s += text(cx, yLab, ls, P.t2, label);
 		s += iconSvg(P, x.kind, ic, { x: cx, y: yIcon });
+		// A stormy hour or day: the card's bolt at the top right of its icon, under its label, in the colour of its level.
+		if (x.storm)
+			s += `<g transform="translate(${r1(Math.min(cx + ic / 2 - 3, cw * (i + 1) - 13))} ${r1(yLab + 2)}) scale(0.5)" data-storm="${x.storm}"><path d="${BOLT_PATH}" fill="${stormColour(P, x.storm)}"/></g>`;
 		const high = `${fmt(lang, x.high)}°`;
 		if (x.low == null) {
 			s += text(cx, yTemp, ts, tempColour(P, x.high, 'column'), high);

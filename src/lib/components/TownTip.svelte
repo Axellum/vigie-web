@@ -17,6 +17,9 @@
 		rainFirst,
 		rainHeadOf,
 		rainNote,
+		boltSvg,
+		stormColour,
+		stormKey,
 		tempColour,
 		wmoKind
 	} from '#lib/widget/board.js';
@@ -146,7 +149,14 @@
 		<div class="hours">
 			{#each slots as s, i (s.ts)}
 				<div class="col" class:first={i === 0} style:background={css(glow(P, s.sun, s.day))}>
-					<small>{hourLabel(lang, s.ts, off)}</small>
+					<small
+						>{hourLabel(lang, s.ts, off)}{#if s.storm}<span
+								class="bolt-of"
+								role="img"
+								aria-label={tr(stormKey(s.storm))}
+								title={tr(stormKey(s.storm))}>{@html boltSvg(10, stormColour(P, s.storm))}</span
+							>{/if}</small
+					>
 					{@html iconSvg(P, s.kind, 22)}
 					<b style:color={tempColour(P, s.temp, 'column')}>{fmt(lang, s.temp)}°</b>
 					<i class="mm" style:color={stripTone(tone, 'rain', s.mm, 'column') ?? P.rain}

@@ -22,6 +22,10 @@ import {
 	rainNote,
 	rainStrength,
 	snowAt,
+	BOLT_PATH,
+	stormColour,
+	stormLevel,
+	stormOfDay,
 	tempColour,
 	wmoKind
 } from './board';
@@ -576,5 +580,45 @@ describe('the gust after a wind', () => {
 		expect(gustWritten(30, 30)).toBe(false);
 		expect(gustWritten(null, 60)).toBe(false);
 		expect(gustWritten(20, null)).toBe(false);
+	});
+});
+
+describe('the storms', () => {
+	const stormy = place({
+		stormHours: [
+			{ t: MIDNIGHT + 10 * 3600, level: 3 },
+			{ t: MIDNIGHT + 15 * 3600, level: 2 },
+			{ t: MIDNIGHT + 29 * 3600, level: 3 }
+		]
+	});
+
+	it('give each hour the highest level of the stormy hours it overlaps', () => {
+		expect(stormLevel(stormy, MIDNIGHT + 15 * 3600, MIDNIGHT + 16 * 3600)).toBe(2);
+		expect(stormLevel(stormy, MIDNIGHT + 14 * 3600, MIDNIGHT + 15 * 3600)).toBe(0);
+		expect(stormLevel(stormy, MIDNIGHT + 14 * 3600, MIDNIGHT + 30 * 3600)).toBe(3);
+		expect(hourSlots(stormy, NOW, 1, 6).map((x) => x.storm)).toEqual([0, 2, 0, 0, 0, 0]);
+	});
+
+	it('give each day the highest level of its hours not past, by the date of the place', () => {
+		// Today the strong storm of 10:00 is past: the likely one of 15:00 is left. Tomorrow, the strong one of 05:00.
+		expect(stormOfDay(stormy, '2026-11-27', NOW)).toBe(2);
+		expect(stormOfDay(stormy, '2026-11-28', NOW)).toBe(3);
+		expect(stormOfDay(stormy, '2026-11-29', NOW)).toBe(0);
+		expect(dayColumns(stormy, NOW, 'fr', 5).map((d) => d.storm)).toEqual([2, 3, 0, 0, 0]);
+	});
+
+	it('draw the bolt of a stormy column of the frise in the colour of its level', () => {
+		const P = boardPalette('dark');
+		expect(stormColour(P, 3)).toBe(P.orange);
+		expect(stormColour(P, 2)).toBe(P.yellow);
+		expect(stormColour(P, 1)).toBe(`${P.yellow}73`);
+		const days = friseColumns(stormy, NOW, 'fr', 'days', 4, false);
+		expect(days.map((d) => d.storm)).toEqual([2, 3, 0, 0]);
+		const svg = friseSvg(P, 'fr', days, 200, 80, { offsetS: OFFSET });
+		expect(svg.match(/data-storm="\d"/g)).toEqual(['data-storm="2"', 'data-storm="3"']);
+		expect(svg).toContain(`data-storm="3"><path d="${BOLT_PATH}" fill="${P.orange}"/>`);
+		expect(
+			friseSvg(P, 'fr', friseColumns(place(), NOW, 'fr', 'days', 4, false), 200, 80, { offsetS: OFFSET })
+		).not.toContain('data-storm');
 	});
 });
