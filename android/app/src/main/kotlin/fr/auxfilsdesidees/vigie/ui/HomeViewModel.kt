@@ -204,6 +204,11 @@ class HomeViewModel(
    * [intervalMs]; it reads unless a read of the place was asked less than that ago (the screen just came back, or was pulled
    * down). Counted from when the read was asked, with [RAIN_REFRESH_SLACK_MS] of slack: a read ends a moment after the call
    * that asked it, so counted from its end every other call found it a moment too young and the rain was read every 10 minutes.
+   *
+   * It is the whole read of the place, not `/v1/point` alone: the official warnings follow within the same 5 minutes, and the
+   * hour of the read stays the hour of everything shown. That is 2 requests a call for a place without spots (the point and
+   * the warnings) and 4 with spots (the spots and the hours of the favourite as well): 24 or 48 an hour while the app stays
+   * open, counted by `RainRefreshFreshnessTest`.
    */
   fun refreshForRain(intervalMs: Long = RAIN_REFRESH_MS) {
     val place = _app.value.choices.currentPlace ?: return
