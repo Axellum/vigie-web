@@ -74,17 +74,13 @@ by place is paused; the warnings and hazards are not affected. The count is in m
 
 A place the visitor keeps (followed, or a place or the home of an account) is read at the node of the API's grid of the rain of
 the hour (0.01°, about 1 km, `fine=1`), kept 4 minutes, and read again every 5 minutes while its page is open and seen: one tab
-asks it at most 12 times an hour, and a node reaches the API at most 15 times an hour whatever the number of visitors. Its
-forecast stays the 0.05° cell's, so such a reading costs the API's sources less than a new cell (not measured). An account's
-readings count against its share above; a visitor's against a share of their own, as large as `VIGIE_POINT_LOOKUPS_PER_DAY`
-and apart from it, so that they never stop the weather of the other places. Beyond it, a kept place is read at its 5 km cell.
-
-A place the visitor keeps (followed, or a place or the home of an account) is read at the node of the API's grid of the rain of
-the hour (0.01°, about 1 km, `fine=1`), kept 4 minutes, and read again every 5 minutes while its page is open and seen: one tab
-asks it at most 12 times an hour, and a node reaches the API at most 15 times an hour whatever the number of visitors. Its
-forecast stays the 0.05° cell's, so such a reading costs the API's sources less than a new cell (not measured). An account's
-readings count against its share above; a visitor's against a share of their own, as large as `VIGIE_POINT_LOOKUPS_PER_DAY`
-and apart from it, so that they never stop the weather of the other places. Beyond it, a kept place is read at its 5 km cell.
+asks it at most 12 times an hour, and a node reaches the API at most 15 times an hour whatever the number of visitors. Without
+`VIGIE_POINT_FINE_FORECAST`, its forecast stays the 0.05° cell's, so such a reading costs the API's sources less than a new
+cell (not measured). With it, a kept place in metropolitan France or Corsica has its forecast read at the same node too: hour
+by hour the rain, the temperature, the wind and the gusts (about 1.5 km fine over 2 days, coarser after); only the chance of
+rain, the UV and the days after the fourth stay on a cell of about 5 km. An account's readings count against its share above; a
+visitor's against a share of their own, as large as `VIGIE_POINT_LOOKUPS_PER_DAY` and apart from it, so that they never stop
+the weather of the other places. Beyond it, a kept place is read at its 5 km cell.
 
 The towns of the home map (its "Weather" layer, a pill per town the base map names) are read through the API's `/v1/points`, up
 to 40 cells in one request, each cell kept as long as a point. They have their own share, `VIGIE_TOWN_LOOKUPS_PER_DAY` (4,000
