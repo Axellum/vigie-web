@@ -1258,6 +1258,29 @@ object HomeBoard {
     return currentHours(p, now).mapNotNull { h -> h.rainMm?.let { RainAhead(h.timeUtc, 3600, it) } }
   }
 
+  /**
+   * The wettest hour of each local day in mm in an hour (the card's `dayRainPeak`): `rain_hourly` of the answer, else the hours of
+   * `hourly` from the current hour. A day's rain takes the class of the radar of that hour: its total in the classes of a rate
+   * would end violet (40 mm in a day).
+   */
+  fun dayRainPeaks(p: PointNow, now: Long): Map<Long, Double> {
+    val out = HashMap<Long, Double>()
+    fun put(at: Long, r: Double?) {
+      if (r == null || r.isNaN()) return
+      val d = localDay(at, p.utcOffsetS)
+      out[d] = maxOf(out[d] ?: 0.0, r)
+    }
+    val rh = p.rainHourly
+    if (rh != null) {
+      val s = (if (rh.intervalMinutes > 0) rh.intervalMinutes else 60) * 60L
+      rh.mmPerStep.forEachIndexed { i, mm -> put(rh.startUtc + i * s, mm?.let { it / (s / 3600.0) }) }
+    } else currentHours(p, now).forEach { put(it.timeUtc, it.rainMm) }
+    return out
+  }
+
+  /** The wettest hour of each of [days] ([dayRainPeaks]); null a day none is known of. */
+  fun dayRainPeaks(p: PointNow, now: Long, days: List<DayColumn>): List<Double?> = dayRainPeaks(p, now).let { m -> days.map { d -> dayOf(d.date)?.let { m[it] } } }
+
   /** A bin of 3 hours of a day: the hours of the day it knows ([a] to [b], 0 to 24) and its mean rate over them in mm/h. */
   data class RainBin(val a: Double, val b: Double, val r: Double)
 

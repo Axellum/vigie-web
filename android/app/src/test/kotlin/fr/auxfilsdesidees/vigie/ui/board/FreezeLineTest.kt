@@ -93,6 +93,10 @@ class FreezeLineTest {
   @Test
   fun `the line is dashed, 5 px drawn and 4 left out, afresh after each figure`() {
     assertEquals(listOf(0f to 5f, 9f to 14f, 18f to 20f), freezeDashes(listOf(0f to 20f)))
+    // The line between two days: 3 px drawn, 3 left out, drawn one by one (a plain line on Android 8 with a dash effect).
+    assertEquals(listOf(0f to 3f, 6f to 9f, 12f to 15f, 18f to 20f), dashes(0f, 20f, 3f, 3f))
+    assertEquals(listOf(4f to 7f, 10f to 11f), dashes(4f, 11f, 3f, 3f))
+    assertTrue(dashes(5f, 5f, 3f, 3f).isEmpty())
     assertEquals(listOf(0f to 5f, 9f to 10f, 30f to 35f), freezeDashes(listOf(0f to 10f, 30f to 36f)))
     assertTrue(freezeDashes(emptyList()).isEmpty())
   }

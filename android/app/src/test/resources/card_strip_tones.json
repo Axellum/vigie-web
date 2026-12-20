@@ -1,0 +1,117 @@
+{
+ "_about": "The colours of the steps of the strips of the Home Assistant card (stripTone of vigie-card.js in Axellum/vigie-api, #403), the bounds of each kind (its `SCALES[kind].from`) and the colour at each, per theme, on the grounds of the strips; written by Node from the card.",
+ "from": {
+  "wind": [
+   20,
+   30,
+   40,
+   60
+  ],
+  "gust": [
+   20,
+   30,
+   40,
+   60
+  ],
+  "rain": [
+   0.1,
+   0.5,
+   1,
+   2,
+   4,
+   8,
+   16,
+   32
+  ],
+  "chance": [
+   30,
+   60
+  ],
+  "sun": [
+   1,
+   3,
+   6
+  ],
+  "snow": [
+   1,
+   5,
+   20
+  ]
+ },
+ "dark": {
+  "wind": [
+   "#93c8d6",
+   "#a7bfe8",
+   "#ccb7e9",
+   "#eaaecb"
+  ],
+  "gust": [
+   "#93c8d6",
+   "#a7bfe8",
+   "#ccb7e9",
+   "#eaaecb"
+  ],
+  "rain": [
+   "#a6cee3",
+   "#98c5fc",
+   "#a8c1f7",
+   "#59d486",
+   "#facc15",
+   "#fbab73",
+   "#f3b3b3",
+   "#deb0e3"
+  ],
+  "chance": [
+   "#a6cee3",
+   "#98c5fc"
+  ],
+  "sun": [
+   "#E8C873",
+   "#F2C14E",
+   "#FFB020"
+  ],
+  "snow": [
+   "#c4b5fd",
+   "#c6b4fc",
+   "#cbb6fb"
+  ]
+ },
+ "light": {
+  "wind": [
+   "#2c6f81",
+   "#2f5fa8",
+   "#6b3fa0",
+   "#b0287a"
+  ],
+  "gust": [
+   "#2c6f81",
+   "#2f5fa8",
+   "#6b3fa0",
+   "#b0287a"
+  ],
+  "rain": [
+   "#536772",
+   "#3a6396",
+   "#2159d4",
+   "#147638",
+   "#715c09",
+   "#a24b0e",
+   "#c62222",
+   "#a21caf"
+  ],
+  "chance": [
+   "#536772",
+   "#3a6396"
+  ],
+  "sun": [
+   "#74643a",
+   "#796127",
+   "#805810"
+  ],
+  "snow": [
+   "#625b7f",
+   "#6d5aa3",
+   "#6f4ac5"
+  ]
+ }
+}

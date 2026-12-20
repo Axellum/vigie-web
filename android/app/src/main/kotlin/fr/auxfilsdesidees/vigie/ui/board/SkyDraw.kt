@@ -875,8 +875,8 @@ internal fun windHeight(w: SkyWind): Float = when (w) { SkyWind.Band -> 24f; Sky
 
 /**
  * The wind under the sky, in the way of [way]: a band per case tinted by its force (or 60 % of its gust), white figures on it;
- * pills of glass; or the curve of the wind over the band of its gusts. "11–21": 11 km/h, gusts at 21; "km/h" and "raf." in full
- * in the case of now and in the days.
+ * pills of glass; or the curve of the wind over the band of its gusts. Its gust in a small chip after the speed ("11 [21]": 11
+ * km/h, gusts at 21, no dash since 2026-12-20); "km/h" and "raf." in full in the case of now and in the days.
  */
 internal fun DrawScope.drawSkyWind(m: TextMeasurer, pal: BoardPalette, way: SkyWind, list: List<WindCase>, x: (Int) -> Float, w: (Int) -> Float, y: Float) {
   val k = density
@@ -918,23 +918,51 @@ internal fun DrawScope.drawSkyWind(m: TextMeasurer, pal: BoardPalette, way: SkyW
 /** The colour of a strong gust: yellow from 60 km/h, orange from 80 (the card's `gustColour`). */
 private fun gustColour(pal: BoardPalette, v: Double): Color? = if (v >= 80) pal.orange else if (v >= 60) pal.yellow else null
 
-/** The figures of a case of wind, centred on [cx] around [mid]: the arrow, the speed, its unit, the gust after it. */
+/**
+ * What a case of wind writes ([windWords]): its [speed], « km/h » after it or not ([unit]), and its gust, 5 km/h or more above
+ * the speed: « raf. 21 » after it in the case of now ([gustAfter]), else its figure in a small chip ([chip]); no dash since
+ * 2026-12-20 (the owner: « take the dash away »).
+ */
+internal class WindWords(val speed: String, val unit: Boolean, val gustAfter: String?, val chip: String?)
+
+/** What the case of wind [e] writes; null without a speed. */
+internal fun windWords(e: WindCase): WindWords? {
+  val v = e.v ?: return null
+  val g = e.g?.takeIf { it >= v + 5 }?.let { HomeBoard.fmt(it) }
+  return WindWords(HomeBoard.fmt(v), e.first || e.day, g?.takeIf { e.first }?.let { "$NBSP_SKY${HomeBoard.gustsAbbr()}$NBSP_SKY$it" }, g?.takeIf { !e.first })
+}
+
+/**
+ * The figures of a case of wind, centred on [cx] around [mid]: the arrow, the speed, its unit, the gust after it (« raf. 21 » in
+ * the case of now; else in a small chip, the card's `.gch` of vigie-api #403: 3 px after the speed and its gap of 2 px, 3 px of
+ * room each side of it, 14 px high, rounded by 5 px, black at 32 %).
+ */
 private fun DrawScope.windFigures(m: TextMeasurer, e: WindCase, cx: Float, mid: Float, size: Float, colour: Color, unit: Color, gust: Color, arrow: Color, arrowSize: Float, halo: Boolean) {
-  val v = e.v ?: return
+  val words = windWords(e) ?: return
   val text = buildAnnotatedString {
-    append(HomeBoard.fmt(v))
-    if (e.first || e.day) withStyle(SpanStyle(color = unit, fontSize = (10f / size).em)) { append("${NBSP_SKY}km/h") }
-    val g = e.g
-    if (g != null && g >= v + 5) withStyle(SpanStyle(color = gust, fontSize = (10f / size).em, fontWeight = FontWeight.Bold)) { append(if (e.first) "${NBSP_SKY}${HomeBoard.gustsAbbr()}$NBSP_SKY${HomeBoard.fmt(g)}" else "–${HomeBoard.fmt(g)}") }
+    append(words.speed)
+    if (words.unit) withStyle(SpanStyle(color = unit, fontSize = (10f / size).em)) { append("${NBSP_SKY}km/h") }
+    words.gustAfter?.let { withStyle(SpanStyle(color = gust, fontSize = (10f / size).em, fontWeight = FontWeight.Bold)) { append(it) } }
   }
-  val style = TextStyle(color = colour, fontSize = size.dp.toSp(), fontWeight = FontWeight.Bold, shadow = if (halo) Shadow(SkyColours.halo, Offset.Zero, 2f * density) else null)
+  val shadow = if (halo) Shadow(SkyColours.halo, Offset.Zero, 2f * density) else null
+  val style = TextStyle(color = colour, fontSize = size.dp.toSp(), fontWeight = FontWeight.Bold, shadow = shadow)
   val r = m.measure(text, style, softWrap = false, maxLines = 1)
+  val chip = words.chip?.let { m.measure(it, TextStyle(color = gust, fontSize = 10.dp.toSp(), fontWeight = FontWeight.Bold, shadow = shadow), softWrap = false, maxLines = 1) }
   val k = density
   val a = if (e.deg != null) (arrowSize + 2) * k else 0f
-  val left = cx * k - (a + r.size.width) / 2
+  val c = chip?.let { (2 + 3 + 3 + 3) * k + it.size.width } ?: 0f
+  val left = cx * k - (a + r.size.width + c) / 2
   if (e.deg != null) windArrow(left + arrowSize / 2 * k, mid * k, arrowSize * k, e.deg, arrow)
   drawText(r, topLeft = Offset(left + a, mid * k - r.size.height / 2f))
+  chip?.let {
+    val x0 = left + a + r.size.width + 5 * k
+    drawRoundRect(GUST_CHIP, Offset(x0, (mid - 7) * k), Size(it.size.width + 6 * k, 14 * k), CornerRadius(5 * k))
+    drawText(it, topLeft = Offset(x0 + 3 * k, mid * k - it.size.height / 2f))
+  }
 }
+
+/** The ground of the chip of a gust (the card's `.gch`): black at 32 %. */
+private val GUST_CHIP = Color.Black.copy(alpha = 0.32f)
 
 private const val NBSP_SKY = '\u00A0'
 

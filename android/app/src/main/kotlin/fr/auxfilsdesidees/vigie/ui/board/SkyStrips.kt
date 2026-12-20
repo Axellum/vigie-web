@@ -24,7 +24,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -237,6 +236,15 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
   val wm2: Double? = HomeBoard.skyHours(p, now)[h0]?.sw?.takeIf { it >= 1 }
   val mm0: Double = slots.filter { it.to > now }.sumOf { it.r * (it.to - it.from) / 3600 }
 
+  /**
+   * The colours of the rain written on the sky (the card's of vigie-api #403), in the classes of the radar: the rain to come in
+   * the first case by its strongest rate ([mm0]), each amount under a case by itself, from the first class (an amount of 0.05 to
+   * 0.099 mm is written « 0,1 mm », in the first class too).
+   */
+  fun rainInk0(pal: BoardPalette): Color = pal.stripTone(Step.Rain, max(0.1, slots.filter { it.to > now }.maxOfOrNull { it.r } ?: 0.0)) ?: pal.rainLight
+
+  fun rainInk(pal: BoardPalette, mm: Double): Color = pal.stripTone(Step.Rain, max(mm, 0.1)) ?: pal.rainLight
+
   /** The wind under each case: now's and the strongest gust of its quarter hours in the first. */
   val wind: List<WindCase> =
     run {
@@ -293,7 +301,7 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
       drawCircle(SkyColours.halo, 3f, Offset(it, h.base), style = Stroke(1f))
     }
     h.newDay.forEachIndexed { i, d ->
-      if (d) drawLine(Color.White.copy(alpha = 0.35f), Offset(h.left(i), h.hh + 4), Offset(h.left(i), h.height - 4), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 3f)))
+      if (d) for ((a, b) in dashes(h.hh + 4, h.height - 4, 3f, 3f)) drawLine(Color.White.copy(alpha = 0.35f), Offset(h.left(i), a), Offset(h.left(i), b), 1f)
     }
     drawRoundRect(accent.copy(alpha = 0.8f), Offset(2.75f, 0.75f), Size(h.w1 - 5.5f, h.height - 1.5f), CornerRadius(10f), style = Stroke(1.5f))
   }
@@ -313,8 +321,8 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
   h.moonDegrees.forEach { skyLabel(tm, it, align = -1) }
   h.first.graduations.forEach { (deg, y) -> skyLabel(tm, SkyLabel(6f, y - 2, "$deg°", 7.5f * h.g.u, Color.White.copy(alpha = 0.6f)), align = -1) }
   h.wm2?.let { skyLabel(tm, "${it.roundToInt()}${NB}W/m²", 7f, h.base - 15, 11f, SkyColours.gold, align = -1) }
-  if (h.mm0 >= 0.05) skyLabel(tm, HomeBoard.mmText(h.mm0), h.w1 - 6, h.base - h.band + 1, 11f, pal.rainLight, align = 1)
-  h.amounts.forEach { (x, mm) -> skyLabel(tm, HomeBoard.mmText(mm), x, h.base - 15, 11f, pal.rainLight) }
+  if (h.mm0 >= 0.05) skyLabel(tm, HomeBoard.mmText(h.mm0), h.w1 - 6, h.base - h.band + 1, 11f, h.rainInk0(pal), align = 1)
+  h.amounts.forEach { (x, mm) -> skyLabel(tm, HomeBoard.mmText(mm), x, h.base - 15, 11f, h.rainInk(pal, mm)) }
   // At the foot of the sky, a bar of the slices in the colours of the rain (dry: a faint white).
   scale(k, Offset.Zero) {
     h.bar.filter { it.b - it.a > 1.5f }.forEach { q ->
@@ -377,6 +385,12 @@ internal class SkyDaysPlan private constructor(val p: PointNow, val now: Long, v
 
   /** The level of the bolt after the name of each day ([dayBoltOf]): null, none. */
   val dayBolts: List<Int?> = stormDays.map(::dayBoltOf)
+
+  /** The wettest hour of each day ([HomeBoard.dayRainPeaks]): the class of the radar its rain is written in. */
+  val rainPeaks: List<Double?> = HomeBoard.dayRainPeaks(p, now, list)
+
+  /** The rain of day [i] as written under its sky (« sec » under 0.5 mm, in grey); null unknown. */
+  fun rainText(pal: BoardPalette, i: Int): Ink? = list[i].rainMm?.let { mm -> Ink(HomeBoard.dayRainText(mm)!!, if (mm >= 0.5) dayRainTone(pal, rainPeaks[i]) else pal.t3) }
 
   /**
    * The line of 0 °C of the days ([daysFreeze]), giving way to the highs and lows [placed] on the curve and to those of the days
@@ -560,8 +574,7 @@ internal fun DrawScope.drawSkyDaysTop(tm: TextMeasurer, h: SkyDaysPlan, pal: Boa
   h.list.forEachIndexed { i, d ->
     val bolt = h.dayBolts[i]?.let { stormColour(pal, it) }
     nameWithBolt(tm, if (h.tight) d.nameShort else d.name, h.cw * (i + 0.5f) * k, 2f, 15f, SkyColours.text, bolt, shadow = Shadow(SkyColours.halo, Offset.Zero, 3f * k))
-    val mm = d.rainMm
-    if (mm != null) skyLabel(tm, HomeBoard.dayRainText(mm)!!, h.cw * (i + 0.5f), h.yRain, if (h.tight) 11f else 13f, if (mm >= 0.5) pal.rainLight else pal.t3, lineHeight = 1f)
+    h.rainText(pal, i)?.let { skyLabel(tm, it.text, h.cw * (i + 0.5f), h.yRain, if (h.tight) 11f else 13f, it.colour, lineHeight = 1f) }
   }
 }
 
