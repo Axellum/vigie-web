@@ -220,7 +220,10 @@ internal object TownPicker {
 
   /**
    * The towns in view the base map names at this zoom, optionally merged with [extraPlaces] (beaches and ski areas from
-   * the site's short lists), the most important first; [width] × [height] the map, px.
+   * the site's short lists), the most important first; [width] × [height] the map, px. None while [style] is not loaded:
+   * the map's resting listener may still hold the style before when another background is chosen, and MapLibre throws when
+   * it is read ("Calling getLayers when a newer style is loading/has loaded."), from a native callback that stops the app.
+   * Its pills went with it; the map's first rest with the new style lays them out again (the view seen is keyed on the style).
    */
   fun inView(
     map: MapLibreMap,
@@ -231,6 +234,7 @@ internal object TownPicker {
     covers: Collection<Cover>,
     extraPlaces: List<TownPlace> = emptyList(),
   ): List<TownInView> {
+    if (!style.isFullyLoaded) return emptyList()
     val zoom = map.cameraPosition.zoom
     val w = width / density
     val h = height / density
