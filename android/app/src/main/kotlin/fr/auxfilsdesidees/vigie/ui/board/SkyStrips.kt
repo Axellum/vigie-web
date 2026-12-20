@@ -24,7 +24,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -302,7 +301,7 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
       drawCircle(SkyColours.halo, 3f, Offset(it, h.base), style = Stroke(1f))
     }
     h.newDay.forEachIndexed { i, d ->
-      if (d) drawLine(Color.White.copy(alpha = 0.35f), Offset(h.left(i), h.hh + 4), Offset(h.left(i), h.height - 4), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 3f)))
+      if (d) for ((a, b) in dashes(h.hh + 4, h.height - 4, 3f, 3f)) drawLine(Color.White.copy(alpha = 0.35f), Offset(h.left(i), a), Offset(h.left(i), b), 1f)
     }
     drawRoundRect(accent.copy(alpha = 0.8f), Offset(2.75f, 0.75f), Size(h.w1 - 5.5f, h.height - 1.5f), CornerRadius(10f), style = Stroke(1.5f))
   }

@@ -43,6 +43,20 @@ internal fun freezePieces(y: Float, x1: Float, holes: List<DayCurve.Box>): List<
   return out
 }
 
+/**
+ * The dashes of a line from [from] to [to]: [on] px drawn, [off] px left out, the last one cut at [to]. Drawn one by one: a dash
+ * effect on a line is not drawn before Android 9 with the hardware drawing (a plain line on Android 8, seen on its emulator).
+ */
+internal fun dashes(from: Float, to: Float, on: Float, off: Float): List<Pair<Float, Float>> {
+  val out = ArrayList<Pair<Float, Float>>()
+  var a = from
+  while (a < to) {
+    out += a to minOf(a + on, to)
+    a += on + off
+  }
+  return out
+}
+
 /** The dashes of the line of 0 °C over its [pieces]: 5 px drawn, 4 px left out, each piece starting afresh (the card's path). */
 internal fun freezeDashes(pieces: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
   val out = ArrayList<Pair<Float, Float>>()

@@ -184,10 +184,10 @@ internal fun DrawScope.rainColumn(x: Float, w: Float, h: Float, top: Float, zone
   drawRoundRect(radarColour(r), Offset(x * k, (top + zone - h + 1.2f) * k), Size(w * k, h * k), CornerRadius((if (w > 4) 1.5f else 0.5f) * k))
 }
 
-/** A dashed line down the strip where a day starts. */
+/** A dashed line down the strip where a day starts: 3 px drawn, 3 px left out, the dashes drawn one by one ([dashes]). */
 internal fun DrawScope.dayLine(pal: BoardPalette, x: Float, h: Float) {
   val k = density
-  drawLine(pal.hollow, Offset(x * k, 0f), Offset(x * k, h * k), strokeWidth = 1f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * k, 3f * k)))
+  for ((a, b) in dashes(0f, h, 3f, 3f)) drawLine(pal.hollow, Offset(x * k, a * k), Offset(x * k, b * k), strokeWidth = 1f * k)
 }
 
 // ------------------------------------------------------------------------------------------------------------ the hours
