@@ -396,6 +396,13 @@ describe('dark basemap Night Blue contrast and unchanged light/overlay colors', 
 			expect(wcag(wind3, water), `wind-3/eau z${z}`).toBeGreaterThanOrEqual(3.0);
 			expect(wcag(wind5, land), `wind-5/terre z${z}`).toBeGreaterThanOrEqual(3.0);
 			expect(wcag(wind5, water), `wind-5/eau z${z}`).toBeGreaterThanOrEqual(3.0);
+
+			// The streaks of a strong wind are drawn with --wind-4 (`flowColors` in MapView.svelte, `WindField.INKS_DARK`
+			// in the app), between the two above. On the night-blue land it reads 2.79, under the 3 the others keep
+			// (3.28 on the land before): the floor is what is measured, so that it does not go lower unnoticed.
+			const wind4 = parseColor(css.dark['--wind-4'], z);
+			expect(wcag(wind4, land), `wind-4/terre z${z}`).toBeGreaterThanOrEqual(2.75);
+			expect(wcag(wind4, water), `wind-4/eau z${z}`).toBeGreaterThanOrEqual(3.0);
 		}
 
 		// CSS pre-tile background variables match the served Night Blue style in dark mode and stay unchanged in light mode.
