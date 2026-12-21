@@ -10,6 +10,7 @@ import {
 	dayRainTone,
 	LOUPE_NIGHT,
 	mix as toneMix,
+	RAIN_LIGHT,
 	RAIN_SCALE,
 	readableOn,
 	scaleColour,
@@ -46,7 +47,10 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		expect(scaleColour('dark', 'wind', 59)).toBe('#8d5fcf');
 		expect(scaleColour('light', 'gust', 60)).toBe('#b0287a');
 		expect(scaleColour('dark', 'rain', 0.09)).toBeNull();
-		expect(scaleColour('light', 'rain', 0.1)).toBe('#a6cee3');
+		expect(scaleColour('light', 'rain', 0.1)).toBe('#356d8b');
+		expect(scaleColour('dark', 'rain', 0.1)).toBe('#a6cee3');
+		expect(scaleColour('light', 'chance', 30)).toBe('#356d8b');
+		expect(scaleColour('dark', 'chance', 30)).toBe('#a6cee3');
 		expect(scaleColour('dark', 'rain', 3.9)).toBe('#22c55e');
 		expect(scaleColour('dark', 'rain', 40)).toBe('#a21caf');
 		expect(scaleColour('dark', 'chance', 29)).toBeNull();
@@ -92,13 +96,26 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		for (const kind of ['wind', 'gust'] as const)
 			expect(SCALES[kind]).toEqual({ unit: 'km/h', from: from(kind), ...wind });
 		expect(SCALES.rain.from).toEqual(rain.map(([m]) => m));
+		// The classes of the radar as figures are coloured in the light theme (the first one from the owner's blue, 2026-12-21),
+		// and the rain's own line, read with them.
+		const light = card.match(/\nconst RAIN_LIGHT = (\[[^\n]*\]);\n/);
+		expect(light, 'RAIN_LIGHT').not.toBeNull();
+		const rainLight = new Function('RAIN_SCALE', `return ${light![1]}`)(rain) as string[];
+		expect(RAIN_LIGHT).toEqual(rainLight);
+		const rainLine = card.match(/\n  rain: (\{[^\n]*\}),\n/);
+		expect(rainLine, 'rain').not.toBeNull();
+		expect(SCALES.rain).toEqual(
+			new Function('RAIN_SCALE', 'RAIN_LIGHT', `return ${rainLine![1]}`)(rain, rainLight)
+		);
 		expect(SCALES.chance.from).toEqual(from('chance'));
 		expect(SCALES.sun).toEqual({ unit: 'h', from: from('sun'), dark: sun, light: sun });
 		expect(SCALES.snow).toEqual({ unit: 'cm', from: from('snow'), dark: snow, light: snow });
 		// The chance of rain: its bounds and its colours, the first two classes of the radar.
 		const chance = card.match(/\n  chance: (\{[^\n]*\}),\n/);
 		expect(chance, 'chance').not.toBeNull();
-		expect(SCALES.chance).toEqual(new Function('RAIN_SCALE', `return ${chance![1]}`)(rain));
+		expect(SCALES.chance).toEqual(
+			new Function('RAIN_SCALE', 'RAIN_LIGHT', `return ${chance![1]}`)(rain, rainLight)
+		);
 		// The temperature: every mark of its frost and above it, in both themes.
 		expect(TEMP_SCALE).toEqual(literal('TEMP_SCALE'));
 		// The blue of a bar of rain: the card's at 2 and 8 mm/h (`RAIN_MODERATE`, `RAIN_HEAVY`, vigie-api#418), as the site's bars
@@ -113,8 +130,9 @@ describe('the steps of the figures of the strips, the card’s', () => {
 	});
 
 	it('are the card’s tables, bound for bound and colour for colour', () => {
-		// Written out too, as the card of vigie-api had them from 2026-12-20 (2c7829a to ea68025): a change of the card's tables
-		// is a change of these, seen here in full.
+		// Written out too, as the card of vigie-api had them from 2026-12-20 (2c7829a to ea68025), with the first class of the
+		// light theme in the owner's blue from 2026-12-21 (vigie-api#425): a change of the card's tables is a change of these, seen
+		// here in full.
 		const rain = [
 			[0.1, '#a6cee3'],
 			[0.5, '#60a5fa'],
@@ -139,12 +157,36 @@ describe('the steps of the figures of the strips, the card’s', () => {
 				unit: 'mm',
 				from: rain.map(([m]) => m),
 				dark: rain.map(([, k]) => k),
-				light: rain.map(([, k]) => k)
+				light: ['#356d8b', ...rain.slice(1).map(([, k]) => k)]
 			},
-			chance: { unit: '%', from: [30, 60], dark: [rain[0][1], rain[1][1]], light: [rain[0][1], rain[1][1]] },
+			chance: { unit: '%', from: [30, 60], dark: [rain[0][1], rain[1][1]], light: ['#356d8b', rain[1][1]] },
 			sun: { unit: 'h', from: [1, 3, 6], dark: sun, light: sun },
 			snow: { unit: 'cm', from: [1, 5, 20], dark: snow, light: snow }
 		});
+	});
+
+	it('write the first class of the radar in the owner’s blue in the light theme, made readable where it is written', () => {
+		// The owner, 2026-12-21 at 10:38: « A #356d8b » for the rain of 0.1 mm/h in the light theme (it read #536772, the radar's
+		// #a6cee3 made readable, too pale); the chance of 30 % with it, the same class. The rule of 4.5:1 stays: #356d8b reads as
+		// it is on the pages and the television (4.53:1 at worst); it reads at 4.19:1 on the worst ground of the columns, so they
+		// write it 5 % darker, and at 3.95:1 on the loupe's, darker still. The dark theme keeps #a6cee3.
+		const tones = (where: ToneGround) => [
+			stripTone('light', 'rain', 0.1, where),
+			stripTone('light', 'chance', 30, where)
+		];
+		expect(tones('page')).toEqual(['#356d8b', '#356d8b']);
+		expect(tones('tv')).toEqual(['#356d8b', '#356d8b']);
+		expect(tones('column')).toEqual(['#326884', '#326884']);
+		expect(tones('loupe')).toEqual(['#30627d', '#30627d']);
+		for (const where of ['page', 'column', 'loupe', 'tv'] as ToneGround[]) {
+			expect(stripTone('dark', 'rain', 0.1, where), where).toBe(
+				readableOn('#a6cee3', TONE_GROUNDS[where].dark)
+			);
+			for (const g of TONE_GROUNDS[where].light)
+				expect(contrast(stripTone('light', 'rain', 0.1, where)!, g), `${where} ${g}`).toBeGreaterThanOrEqual(
+					4.5
+				);
+		}
 	});
 
 	it('change at each bound: the step before it just under, its own from it', () => {
