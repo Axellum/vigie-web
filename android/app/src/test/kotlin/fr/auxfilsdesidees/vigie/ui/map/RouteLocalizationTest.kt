@@ -119,12 +119,15 @@ class RouteLocalizationTest {
       RouteWindowSlot(
         deltaMin = 0,
         departureUtc = 1_800_000_000L,
-        worstRisk = RouteRiskLevel.UNKNOWN,
+        score = 0.0,
+        incomplete = false,
         maxRainMmH = null,
         maxGustKmh = null,
-        maxHailKgM2 = null,
-        penalty = 0.0,
-        incomplete = false,
+        hasHail = false,
+        minTempC = null,
+        maxTempC = null,
+        worstRisk = RouteRiskLevel.UNKNOWN,
+        sampleWeathers = emptyList(),
       )
     assertNull(RouteFormat.windowSlotMetric(emptySlot))
     assertEquals("1.2${nb}mm/h", RouteFormat.windowSlotMetric(emptySlot.copy(maxRainMmH = 1.2)))

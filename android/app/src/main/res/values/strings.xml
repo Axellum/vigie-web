@@ -587,4 +587,5 @@
     <string name="places_menu">Mes lieux : choisir le lieu affiché</string>
     <string name="places_put">Poser un lieu sur la carte</string>
     <string name="places_manage">Gérer mes lieux</string>
+    <string name="route_remove_stop">Retirer l\'étape %1$d</string>
 </resources>

@@ -570,4 +570,5 @@
     <string name="places_menu">My places: choose the place shown</string>
     <string name="places_put">Put a place on the map</string>
     <string name="places_manage">Manage my places</string>
+    <string name="route_remove_stop">Remove stop %1$d</string>
 </resources>

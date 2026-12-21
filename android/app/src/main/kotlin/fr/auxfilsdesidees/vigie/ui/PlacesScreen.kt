@@ -82,6 +82,7 @@ import fr.auxfilsdesidees.vigie.notify.AccountState
 import fr.auxfilsdesidees.vigie.notify.PhoneAccount
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
+import fr.auxfilsdesidees.vigie.ui.map.RouteFormat
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlinx.coroutines.launch
 
@@ -620,8 +621,11 @@ private fun RegularRoutesSection(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
             Text(saved.name, color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
-            val km = Words.km(saved.distanceM / 1000.0)
-            Text("${saved.profile.wire} · $km", color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
+            Text(
+              RouteFormat.savedRouteSubtitle(saved.profile, saved.distanceM),
+              color = VigieColors.Text3,
+              style = MaterialTheme.typography.labelMedium,
+            )
           }
           TextButton(onClick = { onOpenRoute(saved, RouteDirection.OUTBOUND) }) {
             Text(stringResource(R.string.routes_open_map), color = VigieColors.Accent)
