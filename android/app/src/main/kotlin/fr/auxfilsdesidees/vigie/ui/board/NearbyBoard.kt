@@ -104,12 +104,35 @@ object NearbyBoard {
 
   fun days7Note(): String = Lang.pick("pluie, vent le plus fort, UV au plus", "rain, strongest wind, peak UV")
 
-  fun beachCredit(seaCredit: String?, provider: String?, hasTide: Boolean, hasQuality: Boolean): String =
+  /**
+   * The sources of the tide, named with who makes them available (vigie-api ADR 0105), as the Home Assistant card and the
+   * site name them: a source is named only when the answer's `model` does.
+   */
+  private val TIDE_SOURCES = listOf("FES2022" to "FES2022 (AVISO)", "REFMAR" to "REFMAR (Shom)", "EOT20" to "EOT20")
+
+  /**
+   * What the tide of a beach is computed with, from the answer's `model`: « FES2022 (AVISO) », « FES2022 (AVISO) et REFMAR
+   * (Shom) », « EOT20 »; a model the list does not know as the answer writes it; null when the answer names none.
+   */
+  fun tideSources(model: String?): String? {
+    val m = model?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val names = TIDE_SOURCES.filter { (key, _) -> key in m }.map { it.second }.ifEmpty { listOf(m) }
+    return names.joinToString(Lang.pick(" et ", " and "))
+  }
+
+  /** « marée calculée par Vigie avec FES2022 (AVISO), pas pour la navigation »; without a source when the answer names none. */
+  fun tideCredit(model: String?): String {
+    val sources = tideSources(model)
+    return if (sources != null) Lang.pick("marée calculée par Vigie avec $sources, pas pour la navigation", "tide computed by Vigie with $sources, not for navigation")
+    else Lang.pick("marée calculée par Vigie, pas pour la navigation", "tide computed by Vigie, not for navigation")
+  }
+
+  fun beachCredit(seaCredit: String?, provider: String?, tide: BeachTide?, hasQuality: Boolean): String =
     listOfNotNull(
         Lang.pick("Plage : © les contributeurs d’OpenStreetMap (ODbL), IGN", "Beach: © OpenStreetMap contributors (ODbL), IGN"),
         seaCredit?.let { Lang.pick("mer : $it", "sea: $it") },
         provider?.let { Lang.pick("temps : $it", "weather: $it") },
-        if (hasTide) Lang.pick("marée calculée par Vigie (EOT20), pas pour la navigation", "tide computed by Vigie (EOT20), not for navigation") else null,
+        tide?.let { tideCredit(it.model) },
         if (hasQuality) Lang.pick("eau de baignade : ministère de la Santé", "bathing water: French Ministry of Health") else null,
         Lang.pick("lever et coucher du soleil calculés par Vigie", "sunrise and sunset computed by Vigie"),
       )
