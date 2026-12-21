@@ -197,6 +197,7 @@ export interface HourlyWeatherPoint {
 	shortwaveWm2: number | null;
 	weatherCode: number | null;
 	isDay: boolean | null;
+	freezingLevelM?: number | null;
 }
 
 /** One past barometric sample (`/v1/point` `pressure_history`). */

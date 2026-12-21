@@ -14,6 +14,8 @@
 		modelDate = null,
 		attribution = null,
 		note = null,
+		hasPistes = false,
+		onopenpistes,
 		onclose
 	}: {
 		lang: Lang;
@@ -21,6 +23,8 @@
 		modelDate?: string | null;
 		attribution?: string | null;
 		note?: string | null;
+		hasPistes?: boolean;
+		onopenpistes?: () => void;
 		onclose?: () => void;
 	} = $props();
 
@@ -249,6 +253,12 @@
 		</div>
 	{/if}
 
+	{#if hasPistes && onopenpistes}
+		<button type="button" class="btn pistes-btn" data-testid="ski-open-pistes-btn" onclick={onopenpistes}>
+			{tr('ski.pistes.open')}
+		</button>
+	{/if}
+
 	<a class="card-link" href={nearHref}>{tr('ski.openNear')}</a>
 
 	<footer class="card-foot">
@@ -266,6 +276,20 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+	}
+	.pistes-btn {
+		width: 100%;
+		padding: 9px 12px;
+		border-radius: 10px;
+		border: 1px solid var(--accent);
+		background: var(--accent);
+		color: #ffffff;
+		font-weight: 600;
+		font-size: 13px;
+		cursor: pointer;
+	}
+	.pistes-btn:hover {
+		filter: brightness(1.06);
 	}
 	.card-head {
 		display: flex;

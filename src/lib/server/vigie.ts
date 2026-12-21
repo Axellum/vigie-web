@@ -117,6 +117,13 @@ import {
 	type Overview
 } from '#lib/travel.js';
 import {
+	isValidSkiAreaId,
+	skiPistesAreaFromApi,
+	skiPistesIndexFromApi,
+	type SkiPisteIndexData,
+	type SkiPistesAreaData
+} from '#lib/skiPistes.js';
+import {
 	beachesMapFromApi,
 	firesFromApi,
 	forecastFromApi,
@@ -260,6 +267,9 @@ export const TTL_S = {
 	skiSnowfall: 900,
 	// Precomputed snow summary for every ski area (`/v1/ski/snow-summary`): refreshed every 15 minutes.
 	skiSnowSummary: 900,
+	// Static pilot downhill ski pistes (`/v1/ski/pistes` and `/v1/ski/pistes/{id}`): bundled in the API, kept 6 hours.
+	skiPistesIndex: 21_600,
+	skiPistesArea: 21_600,
 	// Compact beaches catalog (`/v1/beaches/map`): bundled in the API, kept 12 hours.
 	beachesMap: 43_200
 } as const;
@@ -304,6 +314,8 @@ const gustHailCache = new TtlCache(Date.now, 15_000, 20, 'gust_hail');
 // Route weather points (+1h..+72h) and selective relief-corrected points.
 const routePointCache = new TtlCache(Date.now, 15_000, 2000, 'route_point');
 const routeElevationCache = new TtlCache(Date.now, 15_000, 1000, 'route_elevation');
+// Pilot downhill ski piste catalogues (static files bundled in the API; capped to 32 entries).
+const skiPistesCache = new TtlCache(Date.now, 15_000, 32, 'ski_pistes');
 const imageTtl = (seconds: number) => (image: Uint8Array | null) =>
 	image ? seconds * 1000 : MISSING_IMAGE_TTL_MS;
 
@@ -360,6 +372,8 @@ function vigieOperation(path: string): string {
 	if (pathname === '/v1/beaches/map') return 'beaches_map';
 	if (pathname === '/v1/ski/snowfall') return 'ski_snowfall';
 	if (pathname === '/v1/ski/snow-summary') return 'ski_snow_summary';
+	if (pathname === '/v1/ski/pistes') return 'ski_pistes_index';
+	if (/^\/v1\/ski\/pistes\/[^/]+$/.test(pathname)) return 'ski_pistes_area';
 	if (pathname === '/v1/fires' || pathname === '/v1/fires/grid') return 'fires';
 	if (pathname === '/v1/sky/aurora' || pathname === '/v1/sky/aurora.geojson') return 'aurora';
 	if (pathname.startsWith('/v1/sky/eclipses')) return 'eclipses';
@@ -1119,6 +1133,58 @@ export function readBeachesMap(): Promise<Cached<BeachMapData>> {
 		},
 		// "unavailable" is kept a minute only: read again before it is shown, never served at once.
 		{ ...PAGE, staleWhileRefresh: (data) => data.status === 'ok' }
+	);
+}
+
+const unavailableSkiPistesIndex = (): SkiPisteIndexData => ({
+	status: 'unavailable',
+	osmDataUtc: null,
+	ignReadUtc: null,
+	demSource: null,
+	count: 0,
+	totalGzipBytes: null,
+	areas: [],
+	derived: [],
+	licence: null,
+	attribution: null,
+	note: null
+});
+
+/** Pilot downhill ski piste index (`/v1/ski/pistes`), cached 6 hours; falls back to `unavailable` on 404/error. */
+export function readSkiPistesIndex(): Promise<Cached<SkiPisteIndexData>> {
+	return skiPistesCache.get(
+		'index',
+		(data) => (data.status === 'ok' ? TTL_S.skiPistesIndex * 1000 : 60_000),
+		async () => {
+			try {
+				return skiPistesIndexFromApi(await getJson('/v1/ski/pistes', 30_000));
+			} catch (e) {
+				if (e instanceof ApiError && (e.status === 404 || !skiPistesCache.peek('index'))) {
+					return unavailableSkiPistesIndex();
+				}
+				throw e;
+			}
+		}
+	);
+}
+
+/** Downhill ski pistes for one pilot area (`/v1/ski/pistes/{area_id}`), cached 6 hours; returns null on 404. */
+export function readSkiPistesArea(areaId: string): Promise<Cached<SkiPistesAreaData | null>> {
+	if (!isValidSkiAreaId(areaId)) {
+		return Promise.reject(new RangeError('Invalid ski area id'));
+	}
+	const key = `area:${areaId}`;
+	return skiPistesCache.get(
+		key,
+		(data) => (data && data.status !== 'unavailable' ? TTL_S.skiPistesArea * 1000 : 60_000),
+		async () => {
+			try {
+				return skiPistesAreaFromApi(await getJson(`/v1/ski/pistes/${encodeURIComponent(areaId)}`, 30_000));
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) return null;
+				throw e;
+			}
+		}
 	);
 }
 

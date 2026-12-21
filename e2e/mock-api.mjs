@@ -548,6 +548,23 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, 'ski-snow-summary.json')));
 		return;
 	}
+	// Pilot downhill ski pistes (`GET /v1/ski/pistes` and `/v1/ski/pistes/{id}`, vigie-api#441).
+	if (url.pathname === '/v1/ski/pistes') {
+		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' });
+		res.end(readFileSync(join(dir, 'ski-pistes-index.json')));
+		return;
+	}
+	const skiPisteArea = /^\/v1\/ski\/pistes\/([a-z0-9-]+)$/.exec(url.pathname);
+	if (skiPisteArea) {
+		if (skiPisteArea[1] === 'ski-tignes-val-d-isere-7747') {
+			res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' });
+			res.end(readFileSync(join(dir, 'ski-pistes-tignes.json')));
+		} else {
+			res.writeHead(404, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ detail: 'not recorded' }));
+		}
+		return;
+	}
 	// Synthesizes extended hourly (+48h..+72h), 3-hour medium-range (+72h..+168h), and 14/15-day daily forecasts
 	// in memory from `point.json` without mutating the fixture on disk (preserving `e2e/site.spec.ts` and `e2e/widget.spec.ts`).
 	const POINT_HOUR_KEYS = [
@@ -1110,12 +1127,23 @@ const answer = (req, res) => {
 		}
 		if (elevation !== null) {
 			body.elevation_m = elevation;
+			const lapse = elevation * 0.0065;
 			if (body.current) {
 				body.current = {
 					...body.current,
-					temp_c: Math.round((body.current.temp_c - elevation * 0.0065) * 10) / 10,
-					feels_like_c: Math.round((body.current.feels_like_c - elevation * 0.0065) * 10) / 10
+					temp_c: Math.round((body.current.temp_c - lapse) * 10) / 10,
+					feels_like_c: Math.round((body.current.feels_like_c - lapse) * 10) / 10
 				};
+			}
+			if (Array.isArray(body.hourly)) {
+				body.hourly = body.hourly.map((h) => ({
+					...h,
+					temp_c: typeof h.temp_c === 'number' ? Math.round((h.temp_c - lapse) * 10) / 10 : h.temp_c,
+					feels_like_c:
+						typeof h.feels_like_c === 'number'
+							? Math.round((h.feels_like_c - lapse) * 10) / 10
+							: h.feels_like_c
+				}));
 			}
 		}
 		if (!(lat >= 41 && lat <= 51.5 && lon >= -5.5 && lon <= 10)) delete body.probabilities;

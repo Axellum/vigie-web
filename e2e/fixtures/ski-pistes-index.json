@@ -1,0 +1,36 @@
+{
+  "status": "ok",
+  "osm_data_utc": "2026-11-28T16:04:04Z",
+  "ign_read_utc": "2026-12-21T20:21:02Z",
+  "dem_source": "ign_rge_alti_wmts_ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES_tm13_tm11",
+  "count": 1,
+  "total_gzip_bytes": 212881,
+  "areas": [
+    {
+      "id": "ski-tignes-val-d-isere-7747",
+      "name": "Tignes - Val d'Isère",
+      "country": "FR",
+      "lat": 45.458,
+      "lon": 6.9188,
+      "bbox": [
+        6.8606,
+        45.4072,
+        7.0715,
+        45.5073
+      ],
+      "foot_m": 1559,
+      "top_m": 3446,
+      "piste_count": 11,
+      "lift_count": 9,
+      "gzip_bytes": 212881
+    }
+  ],
+  "derived": [
+    "downhill orientation",
+    "IGN RGE ALTI profile and horizon_b64",
+    "estimated lift cycle"
+  ],
+  "licence": "ODbL-1.0 (OpenStreetMap), Licence Ouverte 2.0 (IGN, RGE ALTI)",
+  "attribution": "© OpenStreetMap contributors (ODbL) | IGN – RGE ALTI® (Licence Ouverte 2.0)",
+  "note": "Static downhill piste geometry; open_status is always null and never replaces Météo-France BRA."
+}

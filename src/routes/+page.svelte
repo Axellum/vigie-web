@@ -11,6 +11,7 @@
 		spotBubble: new LazyComponent(() => import('#lib/sea/SpotBubble.svelte')),
 		beachCard: new LazyComponent(() => import('#lib/components/BeachCard.svelte')),
 		skiAreaCard: new LazyComponent(() => import('#lib/components/SkiAreaCard.svelte')),
+		skiPistesPanel: new LazyComponent(() => import('#lib/components/SkiPistesPanel.svelte')),
 		windCard: new LazyComponent(() => import('#lib/components/WindCard.svelte')),
 		hazardFacts: new LazyComponent(() => import('#lib/components/HazardFacts.svelte')),
 		forecastDetails: new LazyComponent(() => import('#lib/components/ForecastDetails.svelte')),
@@ -135,6 +136,7 @@
 		distanceKm,
 		parsePlace,
 		placeHash,
+		snapToGrid,
 		warningsAt,
 		type Borders,
 		type Place
@@ -156,6 +158,18 @@
 	import { countryName, t, tOr, translator, type Key } from '#lib/i18n.js';
 	import { filterBeachesForMap } from '#lib/beachesMap.js';
 	import { filterSkiAreasForMap } from '#lib/skiAreas.js';
+	import { IGN_RGE_ALTI_ATTRIBUTION } from '#lib/ignTerrain.js';
+	import {
+		buildSkiLiftsGeoJson,
+		buildSkiPistesGeoJson,
+		evaluatePisteDay,
+		extractSkiForecastDays,
+		parisDateHour,
+		type SkiColorMode,
+		type SkierLevel,
+		type SkiPisteIndexData,
+		type SkiPistesAreaData
+	} from '#lib/skiPistes.js';
 	import { pointCredits } from '#lib/credits.js';
 	import { byLevelThenTime, LEVELS } from '#lib/levels.js';
 	import { hazardHref, hazardRow, warningHref, warningRow, warningTitle, type Row } from '#lib/rows.js';
@@ -165,6 +179,7 @@
 		Hazard,
 		HazardForecast,
 		Level,
+		PointWeather,
 		SkiSnowSummaryData,
 		WarningDetail,
 		WarningsData
@@ -687,6 +702,7 @@
 	const SpotBubble = $derived(lazy.spotBubble.current);
 	const BeachCard = $derived(lazy.beachCard.current);
 	const SkiAreaCard = $derived(lazy.skiAreaCard.current);
+	const SkiPistesPanel = $derived(lazy.skiPistesPanel.current);
 	const WindCard = $derived(lazy.windCard.current);
 	const HazardFacts = $derived(lazy.hazardFacts.current);
 	const ForecastDetails = $derived(lazy.forecastDetails.current);
@@ -999,6 +1015,23 @@
 	let beachFlagsStatus = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
 	let skiSummary = $state<SkiSnowSummaryData | null>(null);
 	let skiStatus = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
+	let skiPistesIndex = $state<SkiPisteIndexData | null>(null);
+	let skiPistesIndexStatus = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
+	let skiPistesSession = $state<{
+		status: 'loading' | 'ok' | 'outside' | 'error';
+		areaId: string;
+		data: SkiPistesAreaData | null;
+		topWeather: PointWeather | null;
+		footWeather: PointWeather | null;
+	} | null>(null);
+	let skiSelectedDayIdx = $state(0);
+	let skiSelectedHour = $state(Math.min(17, Math.max(9, parisDateHour(Date.now() / 1000).hour)));
+	let skiColorMode = $state<SkiColorMode>('score');
+	let skiLevel = $state<SkierLevel>('intermediate');
+	let skiWaitMin = $state(5);
+	let skiSelectedPisteId = $state<string | null>(null);
+	let skiTerrain3d = $state(false);
+	let skiPistesAbort: AbortController | null = null;
 
 	function readBoolLayerChoice(key: string): boolean {
 		try {
@@ -1022,9 +1055,19 @@
 		if (!on && selection?.kind === 'beach') selection = null;
 		writeBoolLayerChoice(BEACH_FLAGS_KEY, on);
 	}
+	function closeSkiPistes() {
+		skiPistesAbort?.abort();
+		skiPistesAbort = null;
+		skiPistesSession = null;
+		skiSelectedPisteId = null;
+		skiTerrain3d = false;
+	}
 	function setSkiAreas(on: boolean) {
 		skiOn = on;
-		if (!on && selection?.kind === 'skiArea') selection = null;
+		if (!on) {
+			if (selection?.kind === 'skiArea') selection = null;
+			closeSkiPistes();
+		}
 		writeBoolLayerChoice(SKI_AREAS_KEY, on);
 	}
 	onMount(() => {
@@ -1060,8 +1103,103 @@
 	$effect(() => {
 		if (beachFlagsOn) untrack(() => void loadBeachesMap());
 	});
+	async function loadSkiPistesIndex() {
+		if (skiPistesIndexStatus === 'loading' || skiPistesIndexStatus === 'ok') return;
+		skiPistesIndexStatus = 'loading';
+		try {
+			const response = await fetch('/data/ski/pistes.json');
+			if (!response.ok) throw new Error(String(response.status));
+			const body = (await response.json()) as SkiPisteIndexData;
+			skiPistesIndex = body;
+			skiPistesIndexStatus = body.status === 'ok' ? 'ok' : 'failed';
+		} catch {
+			skiPistesIndexStatus = 'failed';
+		}
+	}
+	async function openSkiPistes(area: SkiSnowSummaryData['areas'][number]) {
+		skiPistesAbort?.abort();
+		const controller = new AbortController();
+		skiPistesAbort = controller;
+		skiSelectedPisteId = null;
+		skiSelectedDayIdx = 0;
+		skiTerrain3d = false;
+		skiPistesSession = {
+			status: 'loading',
+			areaId: area.id,
+			data: null,
+			topWeather: null,
+			footWeather: null
+		};
+		void lazy.skiPistesPanel.load();
+		const grid = snapToGrid({ lat: area.lat, lon: area.lon });
+		const topEle = area.topM != null ? Math.max(0, Math.min(4800, Math.round(area.topM))) : null;
+		const footEle = area.footM != null ? Math.max(0, Math.min(4800, Math.round(area.footM))) : null;
+		const fetchWeather = async (ele: number | null): Promise<PointWeather | null> => {
+			if (ele === null) return null;
+			const res = await fetch(`/data/point.json?lat=${grid.lat}&lon=${grid.lon}&elevation=${ele}`, {
+				signal: controller.signal
+			});
+			if (!res.ok) return null;
+			return (await res.json()) as PointWeather;
+		};
+		try {
+			const [pistesRes, topRes, footRes] = await Promise.allSettled([
+				fetch(`/data/ski/pistes/${encodeURIComponent(area.id)}.json`, { signal: controller.signal }).then(
+					async (r) => {
+						if (!r.ok) throw new Error(String(r.status));
+						return (await r.json()) as SkiPistesAreaData;
+					}
+				),
+				fetchWeather(topEle),
+				fetchWeather(footEle)
+			]);
+			if (controller.signal.aborted) return;
+			if (pistesRes.status !== 'fulfilled') {
+				skiPistesSession = {
+					status: 'error',
+					areaId: area.id,
+					data: null,
+					topWeather: null,
+					footWeather: null
+				};
+				return;
+			}
+			const data = pistesRes.value;
+			if (data.status === 'outside_coverage') {
+				skiPistesSession = {
+					status: 'outside',
+					areaId: area.id,
+					data,
+					topWeather: null,
+					footWeather: null
+				};
+				return;
+			}
+			skiPistesSession = {
+				status: 'ok',
+				areaId: area.id,
+				data,
+				topWeather: topRes.status === 'fulfilled' ? topRes.value : null,
+				footWeather: footRes.status === 'fulfilled' ? footRes.value : null
+			};
+			if (data.bbox.some((v) => v !== 0)) mapView?.show(data.bbox, 13.5);
+		} catch (e) {
+			if ((e as { name?: string })?.name === 'AbortError') return;
+			skiPistesSession = {
+				status: 'error',
+				areaId: area.id,
+				data: null,
+				topWeather: null,
+				footWeather: null
+			};
+		}
+	}
 	$effect(() => {
-		if (skiOn) untrack(() => void loadSkiSummary());
+		if (skiOn)
+			untrack(() => {
+				void loadSkiSummary();
+				void loadSkiPistesIndex();
+			});
 	});
 	const beachPins = $derived(
 		beachFlagsOn && beachesMap?.status === 'ok' ? filterBeachesForMap(beachesMap.beaches, view, zoom) : null
@@ -1077,6 +1215,43 @@
 	const selectedSkiArea = $derived(
 		selection?.kind === 'skiArea'
 			? (skiSummary?.areas.find((a) => a.id === (selection as { id: string }).id) ?? null)
+			: null
+	);
+	const skiPilotIds = $derived(new Set(skiPistesIndex?.areas.map((a) => a.id) ?? []));
+	const skiForecastDays = $derived(
+		skiPistesSession?.status === 'ok'
+			? extractSkiForecastDays(skiPistesSession.topWeather, skiPistesSession.footWeather)
+			: []
+	);
+	const skiActiveDay = $derived(skiForecastDays[skiSelectedDayIdx] ?? skiForecastDays[0] ?? null);
+	const skiFresh24 = $derived(
+		skiPistesSession?.data
+			? (skiSummary?.areas.find((a) => a.id === skiPistesSession!.data!.areaId)?.snowfall24hCm ?? null)
+			: null
+	);
+	const skiEvaluations = $derived(
+		skiPistesSession?.status === 'ok' && skiPistesSession.data
+			? skiPistesSession.data.pistes.map((piste) =>
+					evaluatePisteDay(
+						piste,
+						skiActiveDay,
+						skiPistesSession!.data!.topM,
+						skiPistesSession!.data!.footM,
+						skiLevel,
+						skiWaitMin,
+						skiFresh24
+					)
+				)
+			: []
+	);
+	const skiPistesGeoJson = $derived(
+		skiPistesSession?.status === 'ok' && skiEvaluations.length > 0
+			? buildSkiPistesGeoJson(skiEvaluations, skiSelectedHour, skiColorMode, skiSelectedPisteId)
+			: null
+	);
+	const skiLiftsGeoJson = $derived(
+		skiPistesSession?.status === 'ok' && skiPistesSession.data
+			? buildSkiLiftsGeoJson(skiPistesSession.data.lifts)
 			: null
 	);
 	const sea = new SeaFamily(() => ({ lang, at: herePlace }));
@@ -1749,6 +1924,9 @@
 		}
 		if (beachFlagsOn && beachesMap?.attribution) list.push(beachesMap.attribution);
 		if (skiOn && skiSummary?.attribution) list.push(skiSummary.attribution);
+		if (skiPistesSession?.status === 'ok' && skiPistesSession.data?.attribution)
+			list.push(skiPistesSession.data.attribution);
+		if (skiTerrain3d) list.push(IGN_RGE_ALTI_ATTRIBUTION);
 		return list;
 	});
 	const allDisclaimers = $derived(
@@ -1758,7 +1936,8 @@
 			showFires ? fireFirst?.disclaimer : null,
 			beachFlagsOn ? beachesMap?.note : null,
 			skiOn ? skiSummary?.note : null,
-			skiOn ? tr('ski.disclaimer') : null
+			skiOn ? tr('ski.disclaimer') : null,
+			skiPistesSession?.status === 'ok' ? tr('ski.pistes.disclaimer') : null
 		].filter(Boolean) as string[]
 	);
 	const missingSourcesText = $derived(
@@ -1897,16 +2076,20 @@
 			townPicked ||
 			(spotsOn && sea.chosenSpot) ||
 			(travelOn && trips.picked) ||
+			skiPistesSession ||
 			(selection?.kind === 'beach' && selectedBeach) ||
 			(selection?.kind === 'skiArea' && selectedSkiArea)
 		)
 	);
 	const hasDetailCard = $derived(
 		!shell.pureMap &&
-			Boolean(townPicked || (spotsOn && sea.chosen) || (travelOn && trips.picked) || selection)
+			Boolean(
+				townPicked || (spotsOn && sea.chosen) || (travelOn && trips.picked) || skiPistesSession || selection
+			)
 	);
 	function closeDetailCard() {
-		if (townPicked) townPicked = null;
+		if (skiPistesSession) closeSkiPistes();
+		else if (townPicked) townPicked = null;
 		else if (spotsOn && sea.chosen) closeSpot();
 		else if (travelOn && trips.picked) trips.picked = null;
 		else if (selection) selection = null;
@@ -2122,6 +2305,10 @@
 			pins={spotsOn ? sea.pins : null}
 			{beachPins}
 			{skiPins}
+			skiPistes={skiPistesGeoJson}
+			skiLifts={skiLiftsGeoJson}
+			{skiTerrain3d}
+			onskipiste={(id) => (skiSelectedPisteId = id)}
 			forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
 			{fires}
 			tides={tides.features}
@@ -2298,7 +2485,47 @@
 				{/if}
 			{/if}
 
-			{#if selection?.kind === 'beach' && selectedBeach}
+			{#if skiPistesSession}
+				<div class="poi-card-slot poi-card-solid">
+					{#if skiPistesSession.status === 'loading'}
+						<p class="muted small">{tr('ski.pistes.loading')}</p>
+					{:else if skiPistesSession.status === 'outside'}
+						<p class="muted small">{tr('ski.pistes.outside')}</p>
+						<button type="button" class="link-btn" onclick={closeSkiPistes}>{tr('shell.close')}</button>
+					{:else if skiPistesSession.status === 'error' || !skiPistesSession.data}
+						<p class="muted small">{tr('ski.pistes.failed')}</p>
+						<button type="button" class="link-btn" onclick={closeSkiPistes}>{tr('shell.close')}</button>
+					{:else if SkiPistesPanel}
+						<SkiPistesPanel
+							{lang}
+							area={skiPistesSession.data}
+							evaluations={skiEvaluations}
+							days={skiForecastDays}
+							selectedDayIdx={skiSelectedDayIdx}
+							selectedHour={skiSelectedHour}
+							colorMode={skiColorMode}
+							skierLevel={skiLevel}
+							waitMin={skiWaitMin}
+							selectedPisteId={skiSelectedPisteId}
+							terrain3d={skiTerrain3d}
+							hasWeather={skiActiveDay !== null}
+							weatherAttribution={skiPistesSession.topWeather?.attribution ??
+								skiPistesSession.footWeather?.attribution ??
+								null}
+							onselectday={(idx) => (skiSelectedDayIdx = idx)}
+							onselecthour={(h) => (skiSelectedHour = h)}
+							oncolormode={(m) => (skiColorMode = m)}
+							onlevel={(lvl) => (skiLevel = lvl)}
+							onwait={(w) => (skiWaitMin = w)}
+							onselectpiste={(id) => (skiSelectedPisteId = id)}
+							ontoggle3d={() => (skiTerrain3d = !skiTerrain3d)}
+							onclose={closeSkiPistes}
+						/>
+					{:else}
+						<LazyNote code={lazy.skiPistesPanel} {lang} />
+					{/if}
+				</div>
+			{:else if selection?.kind === 'beach' && selectedBeach}
 				<div class="poi-card-slot">
 					{#if BeachCard}
 						<BeachCard
@@ -2322,6 +2549,8 @@
 							modelDate={skiSummary?.modelDate ?? null}
 							attribution={skiSummary?.attribution}
 							note={skiSummary?.note}
+							hasPistes={skiPilotIds.has(selectedSkiArea.id)}
+							onopenpistes={() => void openSkiPistes(selectedSkiArea)}
 							onclose={() => (selection = null)}
 						/>
 					{:else}
@@ -3138,6 +3367,11 @@
 		border-radius: 18px 18px 0 0;
 		box-shadow: var(--island-shadow);
 		color: var(--island-ink);
+	}
+	.poi-card-slot.poi-card-solid {
+		background: var(--surface);
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
 	}
 	@media (min-width: 900px) {
 		.poi-card-slot {
