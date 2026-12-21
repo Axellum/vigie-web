@@ -2,7 +2,9 @@
 // - one request per key in flight: concurrent visitors share it;
 // - a TTL per entry; a failed refresh serves the last good value, marked stale, rather than an error;
 // - a failure with nothing to fall back on is remembered for a short while, so that a down API is not
-//   asked once per visitor.
+//   asked once per visitor;
+// - on demand (`staleWhileRefresh`, for what a page shows), a copy just past its TTL is served at once while it is read again
+//   behind it, and a caller with nothing to show waits `waitMs` at most.
 
 import { recordCacheEviction, recordCacheRequest, registerCacheProvider } from './metrics';
 
@@ -10,6 +12,8 @@ interface Entry<T> {
 	value?: T;
 	fetchedAt: number;
 	expiresAt: number;
+	/** The TTL the value was kept for when it was read: a copy past it is served at once (`staleWhileRefresh`) up to that much longer. */
+	ttlMs?: number;
 	stale?: boolean;
 	error?: unknown;
 	errorUntil?: number;
@@ -20,6 +24,32 @@ export interface Cached<T> {
 	value: T;
 	stale: boolean;
 	fetchedAt: number;
+}
+
+/** How a caller reads a key; every option is off by default. */
+export interface ReadOptions<T = unknown> {
+	/**
+	 * Ask again for a copy read longer ago than this, whatever its TTL (a loop that runs as often as the TTL). Such a caller
+	 * always waits for the new copy: `staleWhileRefresh` does not apply to it.
+	 */
+	maxAgeMs?: number;
+	/**
+	 * For what a page shows: a copy past its TTL by less than that TTL again is served at once, and read again behind it (one
+	 * request per key, a failure keeps the copy for `errorTtlMs`). The copy keeps its `fetchedAt` and its `stale`, which stays
+	 * the word of the last reading: true only when the API did not answer it. A copy that failed to be read again is served at
+	 * once whatever its age; an older one is waited for, as without the option, so that a quiet site does not show an answer
+	 * of hours ago while the API answers in a moment. Never for an alert, which must not use a copy past its TTL.
+	 *
+	 * A function says it value by value: an answer kept a short while because it is incomplete (a provisional image, a source
+	 * that cannot say yet) is read again before it is shown, as without the option.
+	 */
+	staleWhileRefresh?: boolean | ((value: T) => boolean);
+	/**
+	 * The longest a caller waits for a reading (the reading itself goes on, with its own delay, and fills the cache for the
+	 * next caller). Past it, the copy if there is one, said stale; otherwise the error `late` makes.
+	 */
+	waitMs?: number;
+	late?: () => unknown;
 }
 
 export class TtlCache {
@@ -59,7 +89,7 @@ export class TtlCache {
 		key: string,
 		ttlMs: number | ((value: T) => number),
 		load: () => Promise<T>,
-		opts?: { maxAgeMs?: number }
+		opts?: ReadOptions<T>
 	): Promise<Cached<T>> {
 		const now = this.now();
 		let entry = this.entries.get(key) as Entry<T> | undefined;
@@ -70,9 +100,24 @@ export class TtlCache {
 			if (this.name) recordCacheRequest(this.name, entry.stale ? 'stale' : 'hit');
 			return Promise.resolve({ value: entry.value, stale: entry.stale ?? false, fetchedAt: entry.fetchedAt });
 		}
+		const swr = opts?.staleWhileRefresh;
+		if (
+			swr &&
+			opts?.maxAgeMs === undefined &&
+			entry?.value !== undefined &&
+			(entry.stale || now < entry.expiresAt + (entry.ttlMs ?? 0)) &&
+			(swr === true || swr(entry.value))
+		) {
+			// The copy now, the new reading behind it. Nobody waits for that reading: a failure keeps the copy (see `refresh`),
+			// and a TTL that cannot be worked out must not become an unhandled rejection.
+			this.touch(key, entry as Entry<unknown>);
+			if (!entry.pending) this.refresh(key, entry, ttlMs, load).catch(() => {});
+			if (this.name) recordCacheRequest(this.name, 'stale');
+			return Promise.resolve({ value: entry.value, stale: entry.stale ?? false, fetchedAt: entry.fetchedAt });
+		}
 		if (entry?.pending) {
 			if (this.name) recordCacheRequest(this.name, 'coalesced_hit');
-			return entry.pending;
+			return this.waited(entry, entry.pending, opts);
 		}
 		if (entry?.value === undefined && entry?.errorUntil !== undefined && now < entry.errorUntil) {
 			if (this.name) recordCacheRequest(this.name, 'miss');
@@ -85,7 +130,16 @@ export class TtlCache {
 			// Promote an expired entry being refreshed so active keys stay near the MRU tail.
 			this.touch(key, entry as Entry<unknown>);
 		}
-		const current = entry;
+		return this.waited(entry, this.refresh(key, entry, ttlMs, load), opts);
+	}
+
+	/** Reads a key into its entry: the one request in flight for it, which every caller of the key shares. */
+	private refresh<T>(
+		key: string,
+		current: Entry<T>,
+		ttlMs: number | ((value: T) => number),
+		load: () => Promise<T>
+	): Promise<Cached<T>> {
 		this.inFlight++;
 		let loaded: Promise<T>;
 		try {
@@ -113,6 +167,7 @@ export class TtlCache {
 				current.value = value;
 				current.fetchedAt = fetchedAt;
 				current.expiresAt = fetchedAt + ttl;
+				current.ttlMs = ttl;
 				current.stale = false;
 				current.error = undefined;
 				current.errorUntil = undefined;
@@ -147,6 +202,29 @@ export class TtlCache {
 		);
 		this.evict();
 		return current.pending;
+	}
+
+	/** A reading as a caller waits for it: as it is, or `waitMs` at most (`ReadOptions`). */
+	private waited<T>(entry: Entry<T>, reading: Promise<Cached<T>>, opts?: ReadOptions<T>): Promise<Cached<T>> {
+		const waitMs = opts?.waitMs;
+		if (waitMs === undefined) return reading;
+		return new Promise<Cached<T>>((resolve, reject) => {
+			const timer = setTimeout(() => {
+				if (entry.value !== undefined)
+					resolve({ value: entry.value, stale: true, fetchedAt: entry.fetchedAt });
+				else reject(opts?.late ? opts.late() : new Error('The reading took too long'));
+			}, waitMs);
+			reading.then(
+				(value) => {
+					clearTimeout(timer);
+					resolve(value);
+				},
+				(error: unknown) => {
+					clearTimeout(timer);
+					reject(error);
+				}
+			);
+		});
 	}
 
 	/** Put a value read elsewhere in the cache, as if `get` had loaded it now (a refresh made ahead of the expiry). */

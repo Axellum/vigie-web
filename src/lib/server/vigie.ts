@@ -138,7 +138,7 @@ import type {
 	UncoveredCountry
 } from '#lib/types.js';
 import { BoundedBudgetMap, SlidingBudget } from './budget';
-import { TtlCache, type Cached } from './cache';
+import { TtlCache, type Cached, type ReadOptions } from './cache';
 import {
 	recordBudgetExhausted,
 	recordUpstreamRequest,
@@ -310,6 +310,26 @@ export class ApiError extends Error {
 	}
 }
 
+/**
+ * How long a visitor waits for the API when the site has no copy to show at once (a page rendered on the server, a `/data/*`
+ * answer): past it the page says the API does not answer, and the reading goes on behind with its own delay (`getJson`, 60 s
+ * by default), so that it serves the next visitor.
+ */
+const PAGE_WAIT_MS = 15_000;
+const PAGE_WAIT: ReadOptions = {
+	waitMs: PAGE_WAIT_MS,
+	late: () => new ApiError('Vigie API too slow to answer', null)
+};
+/**
+ * What a page or a `/data/*` answer reads: a copy just past its TTL at once, read again behind it, and `PAGE_WAIT_MS` at most
+ * without a copy (`ReadOptions`). Not for the alerts nor the loops that ask `maxAgeMs`, which must not use a copy past its TTL:
+ * the rain, the gusts and hail, the fresh snow, the aurora of an alert and the verdicts of the spots (read by spotAlerts.ts)
+ * wait for a new reading as before, and so does the snapshot of the towns, whose rows are checked against the clock.
+ */
+const PAGE: ReadOptions = { staleWhileRefresh: true, ...PAGE_WAIT };
+/** The world in events may take a minute to read after a quiet spell (`EVENTS_TIMEOUT_MS`): its copy at once, no shorter wait. */
+const EVENTS_READ: ReadOptions = { staleWhileRefresh: true };
+
 function apiUrl(path: string): string {
 	const base = (VIGIE_API_URL || 'http://127.0.0.1:8080').replace(/\/$/, '');
 	return base + path;
@@ -391,17 +411,27 @@ async function getJson(path: string, timeoutMs = 60_000): Promise<unknown> {
 		);
 		throw new ApiError(`Vigie API unreachable (${(error as Error).name})`, null);
 	}
+	// The operation, never the path: its query holds positions (the cells of the alerts), and the message goes to the logs and,
+	// through `error(502, e.message)`, to the browser.
 	if (!response.ok) {
 		recordUpstreamRequest('vigie_api', op, 'error', (performance.now() - started) / 1000);
-		throw new ApiError(`Vigie API answered ${response.status} for ${path}`, response.status);
+		throw new ApiError(`Vigie API answered ${response.status} for ${op}`, response.status);
 	}
 	try {
 		const data = await response.json();
 		recordUpstreamRequest('vigie_api', op, 'ok', (performance.now() - started) / 1000);
 		return data;
 	} catch (error) {
-		recordUpstreamRequest('vigie_api', op, 'error', (performance.now() - started) / 1000);
-		throw error;
+		// A body cut in the middle (the API restarting) or one that is not JSON: the API did not answer, as for a refused
+		// request, so that the callers fall back on their copy or on nothing instead of failing the page.
+		const kind = classifyUpstreamError(error);
+		recordUpstreamRequest('vigie_api', op, kind, (performance.now() - started) / 1000);
+		throw new ApiError(
+			kind === 'timeout'
+				? `Vigie API too slow to answer ${op}`
+				: `Vigie API answered an unreadable body for ${op}`,
+			null
+		);
 	}
 }
 
@@ -444,8 +474,11 @@ const EVENTS_TIMEOUT_MS = 90_000;
 
 /** The world in events (compact: without the alerts themselves). */
 export function getEvents(): Promise<Cached<WorldEvents>> {
-	return cache.get('events', TTL_S.events * 1000, async () =>
-		eventsFromApi(await getJson('/v1/events?compact=true', EVENTS_TIMEOUT_MS))
+	return cache.get(
+		'events',
+		TTL_S.events * 1000,
+		async () => eventsFromApi(await getJson('/v1/events?compact=true', EVENTS_TIMEOUT_MS)),
+		EVENTS_READ
 	);
 }
 
@@ -463,7 +496,7 @@ export function getHazards(opts?: { maxAgeMs?: number }): Promise<Cached<Hazards
 		'hazards',
 		TTL_S.hazards * 1000,
 		async () => hazardsFromApi(await getJson('/v1/geojson/hazards')),
-		opts
+		opts ?? PAGE
 	);
 }
 
@@ -481,10 +514,15 @@ export async function getUncovered(): Promise<Cached<UncoveredCountry[]>> {
 
 // One request gives both lists: with ?uncovered=true the served countries keep their form, the others say why.
 function getCountries(): Promise<Cached<{ served: ServedCountry[]; uncovered: UncoveredCountry[] }>> {
-	return cache.get('served', TTL_S.served * 1000, async () => {
-		const body = await getJson('/v1/vigilances/countries?uncovered=true', 15_000);
-		return { served: servedFromApi(body), uncovered: uncoveredFromApi(body) };
-	});
+	return cache.get(
+		'served',
+		TTL_S.served * 1000,
+		async () => {
+			const body = await getJson('/v1/vigilances/countries?uncovered=true', 15_000);
+			return { served: servedFromApi(body), uncovered: uncoveredFromApi(body) };
+		},
+		PAGE
+	);
 }
 
 /** The codes of the served countries; an empty list when the API cannot tell (the map then loads none). */
@@ -525,23 +563,32 @@ export async function getWarnings(
 		`warnings:${cc}`,
 		TTL_S.warnings * 1000,
 		async () => warningsFromApi(cc, await getJson(`/v1/vigilances.geojson?country=${cc}`)),
-		opts
+		opts ?? PAGE
 	);
 }
 
 export function getProviders(): Promise<Cached<Provider[]>> {
-	return cache.get('providers', TTL_S.providers * 1000, async () => {
-		const body = await getJson('/v1/providers', 15_000);
-		return (Array.isArray(body) ? body : []) as Provider[];
-	});
+	return cache.get(
+		'providers',
+		TTL_S.providers * 1000,
+		async () => {
+			const body = await getJson('/v1/providers', 15_000);
+			return (Array.isArray(body) ? body : []) as Provider[];
+		},
+		PAGE
+	);
 }
 
 /** The forecast of a hazard that has one; null when the API does not know the hazard (any more). */
 export async function getForecast(id: string): Promise<Cached<HazardForecast> | null> {
 	if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id)) return null;
 	try {
-		return await cache.get(`forecast:${id}`, TTL_S.forecast * 1000, async () =>
-			forecastFromApi(id, await getJson(`/v1/geojson/hazards/${encodeURIComponent(id)}/forecast`, 30_000))
+		return await cache.get(
+			`forecast:${id}`,
+			TTL_S.forecast * 1000,
+			async () =>
+				forecastFromApi(id, await getJson(`/v1/geojson/hazards/${encodeURIComponent(id)}/forecast`, 30_000)),
+			PAGE
 		);
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 404) return null;
@@ -551,8 +598,11 @@ export async function getForecast(id: string): Promise<Cached<HazardForecast> | 
 
 /** The tsunami messages in force (U.S. warning centres): their areas are codes or country names, never shapes. */
 export function getTsunamiWarnings(): Promise<Cached<ParsedWarnings>> {
-	return cache.get('warnings:tsunami', TTL_S.warnings * 1000, async () =>
-		warningsFromApi('', await getJson('/v1/vigilances.geojson?source=tsunami'))
+	return cache.get(
+		'warnings:tsunami',
+		TTL_S.warnings * 1000,
+		async () => warningsFromApi('', await getJson('/v1/vigilances.geojson?source=tsunami')),
+		PAGE
 	);
 }
 
@@ -651,10 +701,15 @@ export function getPoint(
 		}
 	}
 	const key = `point:${cell.lat},${cell.lon}:${marine ? 'marine' : 'land'}:${ele ?? 'ground'}`;
-	return pointCache.get(key, TTL_S.point * 1000, async () => {
-		takePointBudget(accountId, 'point');
-		return pointFromApi(await getJson(`/v1/point?${pointQuery(cell, marine, ele)}`, 30_000));
-	});
+	return pointCache.get(
+		key,
+		TTL_S.point * 1000,
+		async () => {
+			takePointBudget(accountId, 'point');
+			return pointFromApi(await getJson(`/v1/point?${pointQuery(cell, marine, ele)}`, 30_000));
+		},
+		PAGE
+	);
 }
 
 /** A request of the weather of a point counts against the day's share; none left: `BudgetError`. */
@@ -759,31 +814,36 @@ export async function getPointFine(
 	const node = snapToGrid({ lat, lon }, RAIN_GRID_DEG);
 	const key = `pointfine:${node.lat},${node.lon}:${marine ? 'marine' : 'land'}`;
 	try {
-		const read = await pointFineCache.get<FineRead>(key, TTL_S.pointFine * 1000, async () => {
-			if (accountId) takePointBudget(accountId, 'point_fine');
-			else if (!fineShare().take()) {
-				recordUpstreamRequest('vigie_api', 'point_fine', 'budget');
-				throw new BudgetError("The kept places' requests of the day are used up");
-			}
-			const query = pointQuery(node, marine, null, RAIN_GRID_DEG);
-			const nodeKey = `${node.lat},${node.lon}`;
-			const refusedAt = fineForecastRefused.get(nodeKey);
-			if (refusedAt !== undefined && Date.now() - refusedAt > FINE_FORECAST_REFUSED_MS)
-				fineForecastRefused.delete(nodeKey);
-			if (!fineForecastRefused.has(nodeKey) && (await fineForecastAt(node))) {
-				try {
-					const body = await getJson(`/v1/point?${query}&forecast_grid=0.01`, 30_000);
-					return { weather: pointFromApi(body), forecast: fineForecastServed(body) };
-				} catch (e) {
-					// A 422 (outside the API's France) or a failure of the 0.01° reading: asked as before, and not again for a while.
-					if (!(e instanceof ApiError)) throw e;
-					if (fineForecastRefused.size >= 1000)
-						fineForecastRefused.delete(fineForecastRefused.keys().next().value!);
-					fineForecastRefused.set(nodeKey, Date.now());
+		const read = await pointFineCache.get<FineRead>(
+			key,
+			TTL_S.pointFine * 1000,
+			async () => {
+				if (accountId) takePointBudget(accountId, 'point_fine');
+				else if (!fineShare().take()) {
+					recordUpstreamRequest('vigie_api', 'point_fine', 'budget');
+					throw new BudgetError("The kept places' requests of the day are used up");
 				}
-			}
-			return { weather: pointFromApi(await getJson(`/v1/point?${query}`, 30_000)), forecast: false };
-		});
+				const query = pointQuery(node, marine, null, RAIN_GRID_DEG);
+				const nodeKey = `${node.lat},${node.lon}`;
+				const refusedAt = fineForecastRefused.get(nodeKey);
+				if (refusedAt !== undefined && Date.now() - refusedAt > FINE_FORECAST_REFUSED_MS)
+					fineForecastRefused.delete(nodeKey);
+				if (!fineForecastRefused.has(nodeKey) && (await fineForecastAt(node))) {
+					try {
+						const body = await getJson(`/v1/point?${query}&forecast_grid=0.01`, 30_000);
+						return { weather: pointFromApi(body), forecast: fineForecastServed(body) };
+					} catch (e) {
+						// A 422 (outside the API's France) or a failure of the 0.01° reading: asked as before, and not again for a while.
+						if (!(e instanceof ApiError)) throw e;
+						if (fineForecastRefused.size >= 1000)
+							fineForecastRefused.delete(fineForecastRefused.keys().next().value!);
+						fineForecastRefused.set(nodeKey, Date.now());
+					}
+				}
+				return { weather: pointFromApi(await getJson(`/v1/point?${query}`, 30_000)), forecast: false };
+			},
+			PAGE_WAIT
+		);
 		return { ...read, value: read.value.weather, fine: true, fineForecast: read.value.forecast };
 	} catch (e) {
 		if (!(e instanceof BudgetError)) throw e;
@@ -805,12 +865,17 @@ export const FINE_POINT_HEADERS = { 'cache-control': 'private, max-age=60' } as 
  */
 export function getPointAnswer(lat: number, lon: number, accountId?: string): Promise<Cached<unknown>> {
 	const cell = snapToGrid({ lat, lon });
-	return pointAnswerCache.get(`answer:${cell.lat},${cell.lon}`, TTL_S.point * 1000, async () => {
-		takePointBudget(accountId);
-		const body: unknown = await getJson(`/v1/point?${pointQuery(cell, true)}`, 30_000);
-		pointCache.put(`point:${cell.lat},${cell.lon}:marine:ground`, pointFromApi(body), TTL_S.point * 1000);
-		return body;
-	});
+	return pointAnswerCache.get(
+		`answer:${cell.lat},${cell.lon}`,
+		TTL_S.point * 1000,
+		async () => {
+			takePointBudget(accountId);
+			const body: unknown = await getJson(`/v1/point?${pointQuery(cell, true)}`, 30_000);
+			pointCache.put(`point:${cell.lat},${cell.lon}:marine:ground`, pointFromApi(body), TTL_S.point * 1000);
+			return body;
+		},
+		PAGE
+	);
 }
 
 // --- the weather of the towns of the home map (`/data/towns.json`) ----------------------------------------------------------------
@@ -881,7 +946,9 @@ export async function getTowns(cells: { lat: number; lon: number }[]): Promise<T
 					// The loads of this call are all registered before the request goes: one request for all of them.
 					batch ??= Promise.resolve().then(() => readTowns(asked));
 					return batch.then((places) => places[index]);
-				}
+				},
+				// A town the API could not read is asked again before it is shown, as its short TTL says.
+				{ ...PAGE, staleWhileRefresh: (value) => value.weather !== null }
 			)
 		)
 	);
@@ -953,7 +1020,8 @@ export async function getTownPlaces(
 					ski_area: townPlacesFromApi(body, 'ski_area', sizes ?? undefined),
 					sized: sizes !== null
 				};
-			}
+			},
+			{ ...PAGE, staleWhileRefresh: (v) => v.beach.usable && v.ski_area.usable && v.sized }
 		);
 		return { answer: cached.value[kind], stale: cached.stale };
 	} catch (e) {
@@ -1031,7 +1099,9 @@ export function readBeachesMap(): Promise<Cached<BeachMapData>> {
 				}
 				throw e;
 			}
-		}
+		},
+		// "unavailable" is kept a minute only: read again before it is shown, never served at once.
+		{ ...PAGE, staleWhileRefresh: (data) => data.status === 'ok' }
 	);
 }
 
@@ -1120,7 +1190,9 @@ export function readSkiSnowSummary(): Promise<Cached<SkiSnowSummaryData>> {
 				}
 			}
 			return summary;
-		}
+		},
+		// "unavailable" is kept a minute only: read again before it is shown, never served at once.
+		{ ...PAGE, staleWhileRefresh: (data) => data.status === 'ok' }
 	);
 }
 
@@ -1129,27 +1201,38 @@ export function readSkiSnowSummary(): Promise<Cached<SkiSnowSummaryData>> {
  * answers 404 when it has no fire data (no FIRMS key).
  */
 export function getFires(level: FireLevel, x: number, y: number): Promise<Cached<FireTile>> {
-	return fireCache.get(`fires:${level.id}:${x}_${y}`, TTL_S.fires * 1000, async () => {
-		const bbox = tileBox(level, x, y).join(',');
-		const path =
-			level.cellDeg == null
-				? `/v1/fires?bbox=${bbox}&limit=5000`
-				: `/v1/fires/grid?bbox=${bbox}&cell_deg=${level.cellDeg}&limit=20000`;
-		return firesFromApi(await getJson(path, 30_000), level.cellDeg == null ? 'dots' : 'cells');
-	});
+	return fireCache.get(
+		`fires:${level.id}:${x}_${y}`,
+		TTL_S.fires * 1000,
+		async () => {
+			const bbox = tileBox(level, x, y).join(',');
+			const path =
+				level.cellDeg == null
+					? `/v1/fires?bbox=${bbox}&limit=5000`
+					: `/v1/fires/grid?bbox=${bbox}&cell_deg=${level.cellDeg}&limit=20000`;
+			return firesFromApi(await getJson(path, 30_000), level.cellDeg == null ? 'dots' : 'cells');
+		},
+		PAGE
+	);
 }
 
 /** NOAA's aurora data as the API relays it, without a place (one answer for every visitor). */
 export function getAurora(): Promise<Cached<Aurora>> {
-	return cache.get('aurora', TTL_S.aurora * 1000, async () =>
-		auroraFromApi(await getJson('/v1/sky/aurora', 30_000))
+	return cache.get(
+		'aurora',
+		TTL_S.aurora * 1000,
+		async () => auroraFromApi(await getJson('/v1/sky/aurora', 30_000)),
+		PAGE
 	);
 }
 
 /** NOAA's OVATION oval as map bands. */
 export function getAuroraOval(): Promise<Cached<ReturnType<typeof ovalFromApi>>> {
-	return cache.get('aurora:oval', TTL_S.aurora * 1000, async () =>
-		ovalFromApi(await getJson('/v1/sky/aurora.geojson', 30_000))
+	return cache.get(
+		'aurora:oval',
+		TTL_S.aurora * 1000,
+		async () => ovalFromApi(await getJson('/v1/sky/aurora.geojson', 30_000)),
+		PAGE
 	);
 }
 
@@ -1161,11 +1244,16 @@ export function getAuroraPlace(lat: number, lon: number): Promise<Cached<Aurora>
 	const cell = snapToGrid({ lat, lon });
 	const tvFresh = pointCache.peek<Aurora>(`tvaurora:${cell.lat},${cell.lon}`);
 	if (tvFresh && !tvFresh.stale) return Promise.resolve(tvFresh);
-	return pointCache.get(`aurora:${cell.lat},${cell.lon}`, TTL_S.auroraPlace * 1000, async () => {
-		takePointBudget(undefined, 'aurora');
-		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
-		return auroraFromApi(await getJson(`/v1/sky/aurora?${query}`, 30_000));
-	});
+	return pointCache.get(
+		`aurora:${cell.lat},${cell.lon}`,
+		TTL_S.auroraPlace * 1000,
+		async () => {
+			takePointBudget(undefined, 'aurora');
+			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
+			return auroraFromApi(await getJson(`/v1/sky/aurora?${query}`, 30_000));
+		},
+		PAGE
+	);
 }
 
 /**
@@ -1204,15 +1292,21 @@ export function getAuroraForAlert(lat: number, lon: number): Promise<Cached<Auro
 
 /** NASA's solar eclipses of the next ten years, as the API gives them (one answer for every visitor). */
 export function getEclipses(): Promise<Cached<EclipseList>> {
-	return cache.get('eclipses', TTL_S.eclipses * 1000, async () =>
-		eclipseListFromApi(await getJson('/v1/sky/eclipses', 30_000))
+	return cache.get(
+		'eclipses',
+		TTL_S.eclipses * 1000,
+		async () => eclipseListFromApi(await getJson('/v1/sky/eclipses', 30_000)),
+		PAGE
 	);
 }
 
 /** The map of one eclipse (bands, path, central line), drawn by the API; the same for every visitor. */
 export function getEclipseMap(date: string): Promise<Cached<ReturnType<typeof eclipseMapFromApi>>> {
-	return cache.get(`eclipse:map:${date}`, TTL_S.eclipses * 1000, async () =>
-		eclipseMapFromApi(await getJson(`/v1/sky/eclipses/${date}.geojson`, 60_000))
+	return cache.get(
+		`eclipse:map:${date}`,
+		TTL_S.eclipses * 1000,
+		async () => eclipseMapFromApi(await getJson(`/v1/sky/eclipses/${date}.geojson`, 60_000)),
+		PAGE
 	);
 }
 
@@ -1238,7 +1332,8 @@ export function getEclipsePlace(date: string, lat: number, lon: number): Promise
 			const eclipse = eclipseFromApi(await getJson(`/v1/sky/eclipses/${date}?${query}`, 30_000));
 			if (!eclipse) throw new ApiError(`Vigie API gave no eclipse for ${date}`, null);
 			return eclipse;
-		}
+		},
+		PAGE
 	);
 }
 
@@ -1252,13 +1347,17 @@ export async function getTides(lat: number, lon: number): Promise<Cached<TideCur
 	const rlat = Math.round(lat * 20) / 20;
 	const rlon = Math.round(lon * 20) / 20;
 	try {
-		return await tideCache.get(`tides:${rlat},${rlon}`, TTL_S.tides * 1000, async () =>
-			tidesFromApi(
-				await getJson(
-					`/v1/tides?lat=${rlat}&lon=${rlon}&days=2&interval_minutes=15&prediction=official`,
-					15_000
-				)
-			)
+		return await tideCache.get(
+			`tides:${rlat},${rlon}`,
+			TTL_S.tides * 1000,
+			async () =>
+				tidesFromApi(
+					await getJson(
+						`/v1/tides?lat=${rlat}&lon=${rlon}&days=2&interval_minutes=15&prediction=official`,
+						15_000
+					)
+				),
+			PAGE
 		);
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 404) return null;
@@ -1268,10 +1367,15 @@ export async function getTides(lat: number, lon: number): Promise<Cached<TideCur
 
 /** One tile of the tide now along the coasts ($lib/tides). */
 export function getTideTile(level: TideLevel, x: number, y: number): Promise<Cached<TideTile>> {
-	return tideCache.get(`tidecoast:${level.id}:${x}_${y}`, TTL_S.tideCoast * 1000, async () => {
-		const bbox = tideTileBox(level, x, y).join(',');
-		return tideTileFromApi(await getJson(`/v1/tides/coast?bbox=${bbox}&limit=${level.limit}`, 15_000));
-	});
+	return tideCache.get(
+		`tidecoast:${level.id}:${x}_${y}`,
+		TTL_S.tideCoast * 1000,
+		async () => {
+			const bbox = tideTileBox(level, x, y).join(',');
+			return tideTileFromApi(await getJson(`/v1/tides/coast?bbox=${bbox}&limit=${level.limit}`, 15_000));
+		},
+		PAGE
+	);
 }
 
 /** The time a list of radar images is kept: 5 minutes, or 30 seconds while its newest image is provisional. */
@@ -1292,7 +1396,10 @@ export async function getRadar(area: RadarArea = 'france'): Promise<Cached<Radar
 	return cache.get(
 		`radar:${area}`,
 		(radar: Radar | null) => radarListTtl(radar) * 1000,
-		async () => radarFromApi(await getJson(`/v1/radar/${area}`, 15_000))
+		async () => radarFromApi(await getJson(`/v1/radar/${area}`, 15_000)),
+		// A list whose newest image is provisional is read again before it is shown, so that the complete image comes within the
+		// minute (`radarListHeaders`).
+		{ ...PAGE, staleWhileRefresh: (radar) => !radar?.provisional }
 	);
 }
 
@@ -1351,14 +1458,19 @@ export async function getRadarTile(
 
 /** PIAF +1h rain nowcast frames over metropolitan France (`/v1/radar/france/nowcast`); null when unavailable or absent. */
 export function getRadarNowcast(): Promise<Cached<RadarNowcast | null>> {
-	return cache.get('radar-nowcast:france', TTL_S.radarNowcast * 1000, async () => {
-		try {
-			return radarNowcastFromApi(await getJson('/v1/radar/france/nowcast', 15_000));
-		} catch (e) {
-			if (e instanceof ApiError && (e.status === 404 || e.status === 503)) return null;
-			throw e;
-		}
-	});
+	return cache.get(
+		'radar-nowcast:france',
+		TTL_S.radarNowcast * 1000,
+		async () => {
+			try {
+				return radarNowcastFromApi(await getJson('/v1/radar/france/nowcast', 15_000));
+			} catch (e) {
+				if (e instanceof ApiError && (e.status === 404 || e.status === 503)) return null;
+				throw e;
+			}
+		},
+		PAGE
+	);
 }
 
 /**
@@ -1394,8 +1506,11 @@ export async function getRadarNowcastTile(
 
 /** Every ministry's level for each country (`/v1/travel`): one answer for every visitor. */
 export function getTravel(): Promise<Cached<Overview>> {
-	return cache.get('travel', TTL_S.travel * 1000, async () =>
-		overviewFromApi(await getJson('/v1/travel', 30_000))
+	return cache.get(
+		'travel',
+		TTL_S.travel * 1000,
+		async () => overviewFromApi(await getJson('/v1/travel', 30_000)),
+		PAGE
 	);
 }
 
@@ -1404,8 +1519,11 @@ export async function getTravelCountry(country: string): Promise<Cached<CountryD
 	const cc = country.toUpperCase();
 	if (!/^[A-Z]{2}$/.test(cc)) return null;
 	try {
-		return await cache.get(`travel:${cc}`, TTL_S.travel * 1000, async () =>
-			countryFromApi(await getJson(`/v1/travel/${cc}`, 30_000))
+		return await cache.get(
+			`travel:${cc}`,
+			TTL_S.travel * 1000,
+			async () => countryFromApi(await getJson(`/v1/travel/${cc}`, 30_000)),
+			PAGE
 		);
 	} catch (e) {
 		if (e instanceof ApiError && (e.status === 404 || e.status === 422)) return null;
@@ -1415,36 +1533,52 @@ export async function getTravelCountry(country: string): Promise<Cached<CountryD
 
 /** The ECDC's recent publications on communicable disease threats (`/v1/travel/health`). */
 export function getTravelHealth(): Promise<Cached<Health>> {
-	return cache.get('travel:health', TTL_S.travel * 1000, async () =>
-		healthFromApi(await getJson('/v1/travel/health', 30_000))
+	return cache.get(
+		'travel:health',
+		TTL_S.travel * 1000,
+		async () => healthFromApi(await getJson('/v1/travel/health', 30_000)),
+		PAGE
 	);
 }
 
 /** The surf spots of the API (OpenStreetMap), north to south. */
 export function getSurfSpots(): Promise<Cached<SurfSpots>> {
-	return cache.get('surf-spots', TTL_S.surfSpots * 1000, async () =>
-		surfSpotsFromApi(await getJson('/v1/surf/spots', 15_000))
+	return cache.get(
+		'surf-spots',
+		TTL_S.surfSpots * 1000,
+		async () => surfSpotsFromApi(await getJson('/v1/surf/spots', 15_000)),
+		PAGE
 	);
 }
 
 /** Every spot in short, north to south: its current hour and its best slot of the next three days. */
 export function getSurfOverview(): Promise<Cached<SurfOverview>> {
-	return cache.get('surf-overview', TTL_S.surfOverview * 1000, async () => {
-		const overview = surfOverviewFromApi(await getJson('/v1/surf/overview', 30_000));
-		if (!overview) throw new ApiError('Vigie API gave no surf overview', null);
-		return overview;
-	});
+	return cache.get(
+		'surf-overview',
+		TTL_S.surfOverview * 1000,
+		async () => {
+			const overview = surfOverviewFromApi(await getJson('/v1/surf/overview', 30_000));
+			if (!overview) throw new ApiError('Vigie API gave no surf overview', null);
+			return overview;
+		},
+		PAGE
+	);
 }
 
 /** The forecast of a spot for the next three days; null for a spot the API does not know. */
 export async function getSurfForecast(id: string): Promise<Cached<SurfForecast> | null> {
 	if (!/^[a-z0-9-]{1,80}$/.test(id)) return null;
 	try {
-		return await pointCache.get(`surf:${id}`, TTL_S.surf * 1000, async () => {
-			const forecast = surfForecastFromApi(await getJson(`/v1/surf/spots/${id}?days=3`, 30_000));
-			if (!forecast) throw new ApiError(`Vigie API gave no surf forecast for ${id}`, null);
-			return forecast;
-		});
+		return await pointCache.get(
+			`surf:${id}`,
+			TTL_S.surf * 1000,
+			async () => {
+				const forecast = surfForecastFromApi(await getJson(`/v1/surf/spots/${id}?days=3`, 30_000));
+				if (!forecast) throw new ApiError(`Vigie API gave no surf forecast for ${id}`, null);
+				return forecast;
+			},
+			PAGE
+		);
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 404) return null;
 		throw e;
@@ -1455,11 +1589,16 @@ export async function getSurfForecast(id: string): Promise<Cached<SurfForecast> 
 export async function getActivities(id: string): Promise<Cached<ActivitiesForecast> | null> {
 	if (!/^[a-z0-9-]{1,80}$/.test(id)) return null;
 	try {
-		return await pointCache.get(`activities:${id}`, TTL_S.activities * 1000, async () => {
-			const verdicts = activitiesFromApi(await getJson(`/v1/activities/${id}?days=3`, 30_000));
-			if (!verdicts) throw new ApiError(`Vigie API gave no verdicts for ${id}`, null);
-			return verdicts;
-		});
+		return await pointCache.get(
+			`activities:${id}`,
+			TTL_S.activities * 1000,
+			async () => {
+				const verdicts = activitiesFromApi(await getJson(`/v1/activities/${id}?days=3`, 30_000));
+				if (!verdicts) throw new ApiError(`Vigie API gave no verdicts for ${id}`, null);
+				return verdicts;
+			},
+			PAGE
+		);
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 404) return null;
 		throw e;
@@ -1509,22 +1648,32 @@ const placesCache = new TtlCache(Date.now, 15_000, 400, 'places');
 /** The places of the coast that answer a question (kind, distance from a point, words), as the API gives them. */
 export function getSeaPlaces(query: PlacesQuery): Promise<Cached<SeaPlaceList>> {
 	const qs = placesQueryString(query);
-	return placesCache.get(`sea-places:${qs}`, TTL_S.seaPlaces * 1000, async () => {
-		const list = placeListFromApi(await getJson(`/v1/sea/places?${qs}`, 15_000));
-		if (!list) throw new ApiError('Vigie API gave no list of places', null);
-		return list;
-	});
+	return placesCache.get(
+		`sea-places:${qs}`,
+		TTL_S.seaPlaces * 1000,
+		async () => {
+			const list = placeListFromApi(await getJson(`/v1/sea/places?${qs}`, 15_000));
+			if (!list) throw new ApiError('Vigie API gave no list of places', null);
+			return list;
+		},
+		PAGE
+	);
 }
 
 /** One place of the coast by its id; null for an id the API does not know (or one that cannot be an id). */
 export async function getSeaPlace(id: string): Promise<Cached<SeaPlaceAnswer> | null> {
 	if (!isPlaceId(id)) return null;
 	try {
-		return await placesCache.get(`sea-place:${id}`, TTL_S.seaPlaces * 1000, async () => {
-			const answer = placeAnswerFromApi(await getJson(`/v1/sea/places/${encodeURIComponent(id)}`, 15_000));
-			if (!answer) throw new ApiError(`Vigie API gave no place for ${id}`, null);
-			return answer;
-		});
+		return await placesCache.get(
+			`sea-place:${id}`,
+			TTL_S.seaPlaces * 1000,
+			async () => {
+				const answer = placeAnswerFromApi(await getJson(`/v1/sea/places/${encodeURIComponent(id)}`, 15_000));
+				if (!answer) throw new ApiError(`Vigie API gave no place for ${id}`, null);
+				return answer;
+			},
+			PAGE
+		);
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 404) return null;
 		throw e;
@@ -1538,14 +1687,21 @@ export async function getSeaPlace(id: string): Promise<Cached<SeaPlaceAnswer> | 
 export function getStationWind(): Promise<
 	Cached<{ points: WindPoint[]; stale: boolean; attribution: string | null } | null>
 > {
-	return cache.get('station-wind', TTL_S.stationWind * 1000, async () => {
-		try {
-			return windStationsFromApi(await getJson('/v1/stations/wind?bbox=-180,-90,180,90&limit=5000', 15_000));
-		} catch (e) {
-			if (e instanceof ApiError && e.status === 404) return null;
-			throw e;
-		}
-	});
+	return cache.get(
+		'station-wind',
+		TTL_S.stationWind * 1000,
+		async () => {
+			try {
+				return windStationsFromApi(
+					await getJson('/v1/stations/wind?bbox=-180,-90,180,90&limit=5000', 15_000)
+				);
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) return null;
+				throw e;
+			}
+		},
+		PAGE
+	);
 }
 
 /**
@@ -1553,15 +1709,20 @@ export function getStationWind(): Promise<
  * route (an older one) answers as one without a key: `off`.
  */
 export function getWindField(): Promise<Cached<WindField | null>> {
-	return cache.get('wind-field', TTL_S.windField * 1000, async () => {
-		try {
-			return windFieldFromApi(await getJson('/v1/wind/field', 15_000));
-		} catch (e) {
-			if (e instanceof ApiError && e.status === 404)
-				return { status: 'off', valid: null, stale: false, levels: [], attribution: null };
-			throw e;
-		}
-	});
+	return cache.get(
+		'wind-field',
+		TTL_S.windField * 1000,
+		async () => {
+			try {
+				return windFieldFromApi(await getJson('/v1/wind/field', 15_000));
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404)
+					return { status: 'off', valid: null, stale: false, levels: [], attribution: null };
+				throw e;
+			}
+		},
+		PAGE
+	);
 }
 
 /** One image of the forecast wind, relayed as the API sends it; null for one the API no longer keeps. */
@@ -1598,7 +1759,9 @@ export function getRainField(): Promise<Cached<RainField | null>> {
 					};
 				throw e;
 			}
-		}
+		},
+		// A list the API is still making (`complete` false, kept 30 s) is read again before it is shown, never served at once.
+		{ ...PAGE, staleWhileRefresh: (v) => v?.complete !== false }
 	);
 }
 
@@ -1616,14 +1779,19 @@ export function getRainFieldImage(level: RainLevelId, stamp: string): Promise<Ca
 
 /** Global observed satellite precipitation metadata (`/v1/rain/observed`, ADR 0043); older APIs without the route return `off`. */
 export function getObservedRain(): Promise<Cached<ObservedRain | null>> {
-	return cache.get('observed-rain', TTL_S.observedRain * 1000, async () => {
-		try {
-			return observedRainFromApi(await getJson('/v1/rain/observed', 15_000));
-		} catch (e) {
-			if (e instanceof ApiError && e.status === 404) return offObservedRain();
-			throw e;
-		}
-	});
+	return cache.get(
+		'observed-rain',
+		TTL_S.observedRain * 1000,
+		async () => {
+			try {
+				return observedRainFromApi(await getJson('/v1/rain/observed', 15_000));
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) return offObservedRain();
+				throw e;
+			}
+		},
+		PAGE
+	);
 }
 
 /** One Web Mercator PNG tile of the global observed satellite precipitation layer, cached by stamp and z/x/y; null when unknown. */
@@ -1670,7 +1838,9 @@ export function getCloudField(): Promise<Cached<CloudField | null>> {
 				if (e instanceof ApiError && e.status === 404) return offCloudField();
 				throw e;
 			}
-		}
+		},
+		// A list the API is still making (`complete` false, kept 30 s) is read again before it is shown, never served at once.
+		{ ...PAGE, staleWhileRefresh: (v) => v?.complete !== false }
 	);
 }
 
@@ -1688,24 +1858,38 @@ export function getCloudFieldImage(level: CloudLevelId, stamp: string): Promise<
 
 /** The ids of the places that have a name (the sitemap): every kind, page by page, or an error if one page cannot be read. */
 export function getNamedPlaceIds(): Promise<Cached<string[]>> {
-	return cache.get('sea-place-ids', TTL_S.seaPlaceIds * 1000, () =>
-		collectNamedIds(async (type, offset) => (await getSeaPlaces({ types: [type], limit: 500, offset })).value)
+	return cache.get(
+		'sea-place-ids',
+		TTL_S.seaPlaceIds * 1000,
+		() =>
+			collectNamedIds(
+				async (type, offset) => (await getSeaPlaces({ types: [type], limit: 500, offset })).value
+			),
+		PAGE
 	);
 }
 
 /** The offshore buoys of Météo-France and their latest record, from north to south. */
 export function getSeaBuoys(): Promise<Cached<SeaBuoys>> {
-	return cache.get('sea-buoys', TTL_S.seaBuoys * 1000, async () => {
-		const answer = seaBuoysFromApi(await getJson('/v1/sea/buoys', 15_000));
-		if (!answer) throw new ApiError('Vigie API gave no list of buoys', null);
-		return answer;
-	});
+	return cache.get(
+		'sea-buoys',
+		TTL_S.seaBuoys * 1000,
+		async () => {
+			const answer = seaBuoysFromApi(await getJson('/v1/sea/buoys', 15_000));
+			if (!answer) throw new ApiError('Vigie API gave no list of buoys', null);
+			return answer;
+		},
+		PAGE
+	);
 }
 
 /** The nearest wave buoy of every spot (CANDHIS / NDBC). */
 export function getSurfBuoys(): Promise<Cached<SurfBuoys>> {
-	return cache.get('surf-buoys', TTL_S.surfBuoys * 1000, async () =>
-		buoysFromApi(await getJson('/v1/surf/buoys', 15_000))
+	return cache.get(
+		'surf-buoys',
+		TTL_S.surfBuoys * 1000,
+		async () => buoysFromApi(await getJson('/v1/surf/buoys', 15_000)),
+		PAGE
 	);
 }
 
@@ -1713,8 +1897,11 @@ export function getSurfBuoys(): Promise<Cached<SurfBuoys>> {
 export async function getSpotStation(id: string): Promise<Cached<SpotStationReading | null> | null> {
 	if (!/^[a-z0-9-]{1,80}$/.test(id)) return null;
 	try {
-		return await pointCache.get(`surf-station:${id}`, TTL_S.surfStation * 1000, async () =>
-			spotStationFromApi(await getJson(`/v1/surf/spots/${id}/station?compare=true`, 12_000))
+		return await pointCache.get(
+			`surf-station:${id}`,
+			TTL_S.surfStation * 1000,
+			async () => spotStationFromApi(await getJson(`/v1/surf/spots/${id}/station?compare=true`, 12_000)),
+			PAGE
 		);
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 404) return null;
@@ -1735,17 +1922,24 @@ export async function getDrought(lat: number, lon: number): Promise<Cached<Droug
 		async () => {
 			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon), ...cellQuery });
 			return droughtFromApi(await getJson(`/v1/drought?${query}`, 15_000));
-		}
+		},
+		// An "unavailable" answer is read again before it is shown, as the API does after five minutes.
+		{ ...PAGE, staleWhileRefresh: (v) => droughtTtlS(v) === TTL_S.drought }
 	);
 }
 
 /** CAMS pollen concentrations and 4-day peaks around one snapped position (Europe only). */
 export function getPollens(lat: number, lon: number): Promise<Cached<PollensResponse | null>> {
 	const cell = snapToGrid({ lat, lon });
-	return pointCache.get(`pollens:${cell.lat},${cell.lon}`, TTL_S.pollens * 1000, async () => {
-		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
-		return pollensFromApi(await getJson(`/v1/pollens?${query}`, 15_000));
-	});
+	return pointCache.get(
+		`pollens:${cell.lat},${cell.lon}`,
+		TTL_S.pollens * 1000,
+		async () => {
+			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
+			return pollensFromApi(await getJson(`/v1/pollens?${query}`, 15_000));
+		},
+		PAGE
+	);
 }
 
 /**
@@ -1753,37 +1947,61 @@ export function getPollens(lat: number, lon: number): Promise<Cached<PollensResp
  * (Fort-de-France) for every visitor, the distances to a place are worked out in the browser ($lib/sargassum).
  */
 export function getSargassum(): Promise<Cached<SargassumResponse | null>> {
-	return pointCache.get('sargassum', TTL_S.sargassum * 1000, async () => {
-		const query = new URLSearchParams({ lat: String(BULLETIN_AT.lat), lon: String(BULLETIN_AT.lon) });
-		return sargassumFromApi(await getJson(`/v1/sargassum/gases?${query}`, 15_000));
-	});
+	return pointCache.get(
+		'sargassum',
+		TTL_S.sargassum * 1000,
+		async () => {
+			const query = new URLSearchParams({ lat: String(BULLETIN_AT.lat), lon: String(BULLETIN_AT.lon) });
+			return sargassumFromApi(await getJson(`/v1/sargassum/gases?${query}`, 15_000));
+		},
+		PAGE
+	);
 }
 
 /** The natural disasters recognised in the commune nearest one snapped position (France only). */
 export function getCatNat(lat: number, lon: number): Promise<Cached<CatNatResponse | null>> {
 	const cell = snapToGrid({ lat, lon });
-	return pointCache.get(`catnat:${cell.lat},${cell.lon}`, TTL_S.catnat * 1000, async () => {
-		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
-		return catnatFromApi(await getJson(`/v1/history/catnat?${query}`, 15_000));
-	});
+	return pointCache.get(
+		`catnat:${cell.lat},${cell.lon}`,
+		TTL_S.catnat * 1000,
+		async () => {
+			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
+			return catnatFromApi(await getJson(`/v1/history/catnat?${query}`, 15_000));
+		},
+		PAGE
+	);
 }
 
 /** The normals and records of the month at the Météo-France station nearest one snapped position (France and overseas). */
 export function getClimate(lat: number, lon: number, month: number): Promise<Cached<ClimateResponse | null>> {
 	const cell = snapToGrid({ lat, lon });
-	return pointCache.get(`climate:${cell.lat},${cell.lon}:${month}`, TTL_S.climate * 1000, async () => {
-		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon), month: String(month) });
-		return climateFromApi(await getJson(`/v1/climate/normals?${query}`, 15_000));
-	});
+	return pointCache.get(
+		`climate:${cell.lat},${cell.lon}:${month}`,
+		TTL_S.climate * 1000,
+		async () => {
+			const query = new URLSearchParams({
+				lat: String(cell.lat),
+				lon: String(cell.lon),
+				month: String(month)
+			});
+			return climateFromApi(await getJson(`/v1/climate/normals?${query}`, 15_000));
+		},
+		PAGE
+	);
 }
 
 /** The official avalanche bulletin of one snapped position (SLF and Avalanche.report areas only). */
 export function getAvalanches(lat: number, lon: number): Promise<Cached<AvalanchesResponse | null>> {
 	const cell = snapToGrid({ lat, lon });
-	return pointCache.get(`avalanches:${cell.lat},${cell.lon}`, TTL_S.avalanches * 1000, async () => {
-		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon), ...cellQuery });
-		return avalanchesFromApi(await getJson(`/v1/avalanches?${query}`, 15_000));
-	});
+	return pointCache.get(
+		`avalanches:${cell.lat},${cell.lon}`,
+		TTL_S.avalanches * 1000,
+		async () => {
+			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon), ...cellQuery });
+			return avalanchesFromApi(await getJson(`/v1/avalanches?${query}`, 15_000));
+		},
+		PAGE
+	);
 }
 
 /**
@@ -1810,24 +2028,29 @@ export function getTvPoint(lat: number, lon: number): Promise<Cached<PointWeathe
 	const cell = snapToGrid({ lat, lon });
 	const marineFresh = pointCache.peek<PointWeather>(`point:${cell.lat},${cell.lon}:marine:ground`);
 	if (marineFresh && !marineFresh.stale) return Promise.resolve(marineFresh);
-	return pointCache.get(`tvpoint:${cell.lat},${cell.lon}`, TV_POINT_TTL_S * 1000, async () => {
-		if (!tvBudget().take()) {
-			recordBudgetExhausted('tv_point');
-			recordUpstreamRequest('vigie_api', 'point', 'budget');
-			throw new BudgetError('The weather requests of the television screens of the day are used up');
-		}
-		const query = new URLSearchParams({
-			lat: String(cell.lat),
-			lon: String(cell.lon),
-			// With the sea: the temperature of the water is in the same answer, which the API keeps an hour.
-			marine: 'true',
-			device_type: 'web',
-			compact: 'false',
-			max_hazards: '1',
-			radius_km: '1'
-		});
-		return pointFromApi(await getJson(`/v1/point?${query}`, 30_000));
-	});
+	return pointCache.get(
+		`tvpoint:${cell.lat},${cell.lon}`,
+		TV_POINT_TTL_S * 1000,
+		async () => {
+			if (!tvBudget().take()) {
+				recordBudgetExhausted('tv_point');
+				recordUpstreamRequest('vigie_api', 'point', 'budget');
+				throw new BudgetError('The weather requests of the television screens of the day are used up');
+			}
+			const query = new URLSearchParams({
+				lat: String(cell.lat),
+				lon: String(cell.lon),
+				// With the sea: the temperature of the water is in the same answer, which the API keeps an hour.
+				marine: 'true',
+				device_type: 'web',
+				compact: 'false',
+				max_hazards: '1',
+				radius_km: '1'
+			});
+			return pointFromApi(await getJson(`/v1/point?${query}`, 30_000));
+		},
+		PAGE
+	);
 }
 
 /**
@@ -1886,15 +2109,20 @@ export function getTvAurora(lat: number, lon: number): Promise<Cached<Aurora>> {
 	const cell = snapToGrid({ lat, lon });
 	const placeFresh = pointCache.peek<Aurora>(`aurora:${cell.lat},${cell.lon}`);
 	if (placeFresh && !placeFresh.stale) return Promise.resolve(placeFresh);
-	return pointCache.get(`tvaurora:${cell.lat},${cell.lon}`, TTL_S.auroraPlace * 1000, async () => {
-		if (!tvBudget().take()) {
-			recordBudgetExhausted('tv_point');
-			recordUpstreamRequest('vigie_api', 'aurora', 'budget');
-			throw new BudgetError('The weather requests of the television screens of the day are used up');
-		}
-		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
-		return auroraFromApi(await getJson(`/v1/sky/aurora?${query}`, 30_000));
-	});
+	return pointCache.get(
+		`tvaurora:${cell.lat},${cell.lon}`,
+		TTL_S.auroraPlace * 1000,
+		async () => {
+			if (!tvBudget().take()) {
+				recordBudgetExhausted('tv_point');
+				recordUpstreamRequest('vigie_api', 'aurora', 'budget');
+				throw new BudgetError('The weather requests of the television screens of the day are used up');
+			}
+			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
+			return auroraFromApi(await getJson(`/v1/sky/aurora?${query}`, 30_000));
+		},
+		PAGE
+	);
 }
 
 /** Cache-Control for an answer built from data kept `ttl` seconds: browsers keep it half as long. */
@@ -2053,7 +2281,8 @@ export async function getRoutePoints(
 						asked.push({ key, cell });
 						batchPromise ??= Promise.resolve().then(runBatches);
 						return batchPromise.then((map) => map.get(key) ?? null);
-					}
+					},
+					{ ...PAGE, staleWhileRefresh: (value) => value !== null }
 				)
 			)
 		);
@@ -2082,16 +2311,21 @@ export function getRouteElevationPoint(
 ): Promise<Cached<PointWeather>> {
 	const cell = snapToGrid({ lat, lon });
 	const ele = quantizeElevation(elevationM);
-	return routeElevationCache.get(`routeEle:${cell.lat},${cell.lon}:${ele}`, TTL_S.point * 1000, async () => {
-		if (!routeWeatherBudget().take()) {
-			recordBudgetExhausted('route_weather');
-			recordUpstreamRequest('vigie_api', 'point', 'budget');
-			throw new BudgetError('Route weather lookups of the day are used up');
-		}
-		const query = pointQuery(cell, false);
-		query.set('elevation', String(ele));
-		return pointFromApi(await getJson(`/v1/point?${query}`, 30_000));
-	});
+	return routeElevationCache.get(
+		`routeEle:${cell.lat},${cell.lon}:${ele}`,
+		TTL_S.point * 1000,
+		async () => {
+			if (!routeWeatherBudget().take()) {
+				recordBudgetExhausted('route_weather');
+				recordUpstreamRequest('vigie_api', 'point', 'budget');
+				throw new BudgetError('Route weather lookups of the day are used up');
+			}
+			const query = pointQuery(cell, false);
+			query.set('elevation', String(ele));
+			return pointFromApi(await getJson(`/v1/point?${query}`, 30_000));
+		},
+		PAGE
+	);
 }
 
 /**
