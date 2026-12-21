@@ -1,4 +1,5 @@
 import { t, type Lang } from './i18n';
+import { rounded } from './rounded';
 
 const LOCALE: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB' };
 
@@ -34,9 +35,14 @@ export function relative(lang: Lang, unix: number | null, now: number): string {
 	return minutes >= 0 ? t(lang, 'time.ago', { d }) : t(lang, 'time.in', { d });
 }
 
+/**
+ * A number written with at most `digits` decimals, rounded as the card writes it (`rounded`: halves up, -0.5 is 0 and -1.5 is
+ * -1) rather than as `toLocaleString` would (halves away from zero), and never "-0": -0.4 °C is « 0 », as its colour is. A value
+ * that is no number (NaN, infinite) is unknown, written as one, never « 0 ».
+ */
 export function number(lang: Lang, value: number | null, digits = 1): string {
-	if (value == null) return '–';
-	return value.toLocaleString(LOCALE[lang], { maximumFractionDigits: digits });
+	if (value == null || !Number.isFinite(value)) return '–';
+	return rounded(value, digits).toLocaleString(LOCALE[lang], { maximumFractionDigits: digits });
 }
 
 /** A calendar day written `YYYY-MM-DD` ("18 nov. 2011"; "lun. 17" when `short`), read as it is, with no time zone. */

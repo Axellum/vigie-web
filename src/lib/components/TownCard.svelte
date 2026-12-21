@@ -158,9 +158,8 @@
 		const sum = (k: string) => hours.reduce((a, h) => a + (val(h, k) ?? 0), 0);
 		const max = (k: string) => Math.max(...hours.map((h) => val(h, k) ?? -Infinity));
 		const codes = hours.map((h) => val(h, 'weather_code')).filter((c): c is number => c != null);
-		// A value that rounds to zero is written 0, never -0.
-		const n = (v: number | null, d = 0) =>
-			v == null || !Number.isFinite(v) ? '–' : number(lang, Number(v.toFixed(d)) || 0, d);
+		// Rounded as the card writes it (`number`): -0.5 is 0, -2.5 is -2, never -0.
+		const n = (v: number | null, d = 0) => number(lang, v, d);
 		const chance = max('precipitation_probability_pct');
 		const wind = hours.reduce((a, h) => a + (val(h, 'wind_kmh') ?? 0), 0) / hours.length;
 		const lines: [string, string][] = [

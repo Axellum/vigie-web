@@ -8,6 +8,7 @@
 	// card (CardWidget.svelte), but for a place whose answer the card draws no home page with (outside France): the frise again,
 	// its columns larger, in the middle of the height; the large one shows the hours in its band and the days under it.
 	import type { Lang } from '../../i18n';
+	import { rounded } from '../../rounded';
 	import { sunWindows } from '../../tv/sun';
 	import {
 		alpha,
@@ -64,7 +65,8 @@
 		const windows = sunWindows(place.lat, place.lon, now);
 		return windows.length > 0 && !windows.some(([rise, set]) => now >= rise && now < set);
 	});
-	const temp = $derived(current?.tempC == null ? null : Math.round(current.tempC));
+	// One rounding for the figure and its colour (`rounded`, read again by `tempColour`).
+	const temp = $derived(current?.tempC == null ? null : rounded(current.tempC));
 	const kind = $derived(current ? atNight(wmoKind(current.code), !night) : null);
 
 	// --- the warning, discreet ---
