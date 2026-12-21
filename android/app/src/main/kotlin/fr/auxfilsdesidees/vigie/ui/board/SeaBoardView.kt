@@ -133,8 +133,16 @@ fun SeaBoardView(
             val ribbon = remember(beach, now, offsetS, w, Lang.en) { SeaBoard.ribbon(beach, now, offsetS, w, wide) }
             val index = ribbon?.let { SeaBoard.ribbonIndex(it.hours, chosen) } ?: 0
             val at = ribbon?.let { SeaBoard.ribbonTime(it.hours, index, now) } ?: now
+            // The living scene at the hour chosen, its words under it.
+            val future = at != now
+            val words = remember(beach, at, Lang.en) { SeaScene.words(beach, at, future) }
+            SceneView(remember(beach, at) { SeaScene.moment(beach, at) }, SeaScene.tideWord(SeaScene.tideAt(beach, at)), SeaScene.aria(words), w, at)
+            if (words.isNotEmpty()) SceneWordsView(words, pal)
             if (ribbon != null) {
-              RibbonView(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, offsetS), wide, pal) { i -> chosen = if (i <= 0) null else ribbon.hours[i] }
+              val choose = { i: Int -> chosen = if (i <= 0) null else ribbon.hours[i] }
+              RibbonView(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, offsetS), wide, pal, choose)
+              // The hours around the hour chosen, the card's table; a touch on one chooses it.
+              SeaScene.table(beach, ribbon.hours, index, w, offsetS, wide)?.let { HoursTableView(it, pal, choose) }
             }
             // What the sea is made of stands in for the activities, at the height of their rows, when a tile asks for it.
             val parts = SeaBoard.parts(beach, at, offsetS, w, SeaBoard.partsHeight(beach))
