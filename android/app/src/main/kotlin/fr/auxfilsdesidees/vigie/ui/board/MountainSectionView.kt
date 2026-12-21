@@ -1,0 +1,430 @@
+package fr.auxfilsdesidees.vigie.ui.board
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
+import fr.auxfilsdesidees.vigie.data.SnowDepth
+import fr.auxfilsdesidees.vigie.ui.theme.TempScale
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/*
+ * The mountain in section ([MountainSection]) as the sheet of a ski area draws it: a line of the hour chosen and what falls
+ * then, the section, the ribbon of the 72 hours with its one cursor (a finger, a touch, the arrows of its pill or « Maintenant »),
+ * the tiles of the top, the foot and the 10 m wind, and the notes. The section is a dark pane in both themes (the sketch's): its
+ * words stand on dark chips, so each reads at 4.5 to 1 or more whatever the sky behind it.
+ */
+
+/** The colours of the pane of the section, the same in both themes but for its rock (the sketch's `SKY` and `rock`). */
+internal object MountainInk {
+  val night = Color(0xFF131D36)
+  val grey = Color(0xFF46566E)
+  val blue = Color(0xFF5FA0E0)
+  val star = Color(0xFFEAF0FF)
+  val veil = Color(0xFFC9D3E0)
+  val rockDark = Color(0xFF2B3648)
+  val rockLight = Color(0xFF5B6B7E)
+  val ink = Color(0xFFF6F8FB)
+  val iso = Color(0xFFD4C6FF)
+  val rain = Color(0xFF62BCFF)
+
+  /**
+   * The bars of snow of the ribbon in the light theme: a slate grey, at 3 to 1 or more on the ribbon and on its nights, and apart
+   * from the blue of the rain (the icons' light blue of snow read at 2.3 to 1 there, and close to the rain's).
+   */
+  val snowBarLight = Color(0xFF56647A)
+
+  /**
+   * The chip under every word of the pane, opaque: a flake behind a word showed through a chip a little transparent (a grey dot
+   * by the minus of « -7° », seen on the emulator), and the next piece sets the flakes falling behind the words.
+   */
+  val chip = Color(0xFF0E141C)
+
+  /** The ground every word of the pane lies on: its chip, whatever the sky and the rock behind. */
+  val chipGrounds: List<Color> = listOf(chip)
+
+  /** The sky of the hour: night, or the blue of the day greyed by its clouds. */
+  fun sky(day: Boolean?, cloudPct: Double?): Color =
+    if (day == false) night else TempScale.mix(blue, grey, ((cloudPct ?: 0.0) / 100.0).coerceIn(0.0, 1.0) * 0.85)
+
+  /** A temperature written on the pane: the dark theme's colour of that temperature, made to read on every chip. */
+  fun temperature(t: Double): Color = TempScale.readableOn(BoardPalette.Dark.temperature(t), chipGrounds)
+
+  /** Any other colour written on the pane, made to read on every chip. */
+  fun readable(c: Color): Color = TempScale.readableOn(c, chipGrounds)
+}
+
+/**
+ * The section of an area from [footM] to [topM] at the hour chosen on its ribbon, the ribbon, the tiles and the notes. [hours] are
+ * the area's ([MountainSection.hours], two at least: the sheet keeps its two blocks of now otherwise, [MountainSection.draws]);
+ * [bulletin] and [snow] the sheet's; [offsetS] the offset of the place.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MountainSectionView(
+  areaId: String,
+  footM: Int,
+  topM: Int,
+  hours: List<MountainSection.Hour>,
+  offsetS: Int,
+  bulletin: AvalancheBulletin?,
+  snow: SnowDepth?,
+  now: Long,
+  w: Float,
+  pal: BoardPalette,
+) {
+  val off = offsetS
+  val ribbon = remember(hours, now, off, footM, topM, w, Lang.en) { MountainSection.ribbon(hours, now, off, footM, topM, w) } ?: return
+  // The one cursor: the hour chosen (null: now), kept as its time so that it stays on its hour.
+  var chosen by rememberSaveable(areaId) { mutableStateOf<Long?>(null) }
+  val index = SeaBoard.ribbonIndex(ribbon.hours, chosen)
+  val choose = { i: Int -> chosen = if (i <= 0) null else ribbon.hours[i] }
+  val h = hours[index]
+  val span = MountainSection.span(footM, topM)
+  val ground = remember(snow, footM, topM) { MountainSection.ground(snow, footM, topM) }
+  val bands = MountainSection.bandsAt(bulletin, span, h.ts, now, off)
+  val until = bulletin?.let { MountainSection.bulletinUntil(it, h.ts, now, off) }
+  val dated = remember(snow, now, off, Lang.en) { MountainSection.groundDate(snow?.modelDate, now, off) }
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    SectionHeader(MountainSection.sectionTitle(), pal) {}
+    // The hour, then what falls: on the same line where both fit, the words on the next one otherwise (never cut).
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+      Text(MountainSection.whenLabel(h, now, off), color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
+      MountainSection.phase(h)?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
+    }
+    SectionPane(h, footM, topM, span, ground, dated, bands, now, off, w, pal)
+    Spacer(Modifier.height(2.dp))
+    SectionRibbon(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, off), pal, choose)
+    val tiles = MountainSection.tiles(h, footM, topM)
+    if (tiles.isNotEmpty()) {
+      Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        tiles.forEach { t -> TileView(t, pal, Modifier.weight(1f).fillMaxHeight()) }
+        repeat(3 - tiles.size) { Spacer(Modifier.weight(1f)) }
+      }
+    }
+    val notes = listOfNotNull(until, MountainSection.isoNote(h.iso), MountainSection.phaseNote().takeIf { MountainSection.falls(h) != null })
+    if (notes.isNotEmpty()) Text(notes.joinToString(" "), color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = fs(14.5f))
+  }
+}
+
+/** The height of the pane of the section (dp). */
+private const val PANE_H = 262f
+
+/** The section itself at the hour [h] (the sketch's `sceneB`), still: its animation is the next piece. */
+@Composable
+private fun SectionPane(
+  h: MountainSection.Hour,
+  footM: Int,
+  topM: Int,
+  span: MountainSection.Span,
+  ground: MountainSection.Ground?,
+  dated: String?,
+  bands: List<MountainSection.Band>,
+  now: Long,
+  offsetS: Int,
+  w: Float,
+  pal: BoardPalette,
+) {
+  val measurer = rememberTextMeasurer()
+  val aria = MountainSection.aria(h, footM, topM, now, offsetS)
+  val light = pal.theme == TempScale.Theme.Light
+  Canvas(Modifier.width(w.dp).height(PANE_H.dp).semantics { contentDescription = aria }) {
+    val k = density
+    val W = size.width / k
+    val H = PANE_H
+    val zb = footM.toDouble()
+    val zt = topM.toDouble()
+    fun y(z: Double) = span.y(z, H)
+    val x0 = 34f
+    val xb = x0 + 14f
+    val px = W * 0.56f
+    // The front slope of the area from its foot to its top, a broken line (the sketch's), and where a height lies on it.
+    val fr = listOf(0.0 to 0.0, 0.22 to 0.28, 0.56 to 0.55, 0.8 to 0.8, 1.0 to 1.0)
+    fun xAt(z: Double): Float {
+      val f = ((z - zb) / (zt - zb)).coerceIn(0.0, 1.0)
+      for (i in 1 until fr.size) if (f <= fr[i].first) {
+        val (f0, x0f) = fr[i - 1]
+        val (f1, x1f) = fr[i]
+        return (xb + (px - xb) * (x0f + (x1f - x0f) * (f - f0) / (f1 - f0))).toFloat()
+      }
+      return px
+    }
+    val rock = if (light) MountainInk.rockLight else MountainInk.rockDark
+    val round = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, CornerRadius(12 * k))) }
+    clipPath(round) {
+      val cloud = ((h.cloudPct ?: 0.0) / 100.0).coerceIn(0.0, 1.0)
+      drawRect(MountainInk.sky(h.day, h.cloudPct))
+      if (h.day == false && cloud < 0.5) {
+        repeat(22) { i ->
+          val sx = x0 + ((i * 61) % 101) / 101f * (W - 60)
+          val sy = 10 + ((i * 37) % 53) / 53f * 90
+          drawCircle(MountainInk.star.copy(alpha = 0.4f + (i % 3) * 0.25f), 0.9f * k, Offset(sx * k, sy * k))
+        }
+      }
+      if (cloud > 0.15) {
+        val vh = (26 + cloud * 30).toFloat()
+        drawRect(Brush.verticalGradient(listOf(MountainInk.veil.copy(alpha = (cloud * 0.85).toFloat()), Color.Transparent), 0f, vh * k), size = Size(size.width, vh * k))
+      }
+      // The ridges behind, then the area's mountain.
+      val d = zt - zb
+      val back =
+        Path().apply {
+          moveTo((x0 - 4) * k, y(zb + d * 0.35) * k)
+          lineTo((x0 + 40) * k, y(zb + d * 0.62) * k)
+          lineTo((x0 + 86) * k, y(zb + d * 0.42) * k)
+          lineTo(W * 0.74f * k, y(zb + d * 0.9) * k)
+          lineTo((W - 22) * k, y(zb + d * 0.5) * k)
+          lineTo((W - 22) * k, H * k)
+          lineTo((x0 - 4) * k, H * k)
+          close()
+        }
+      drawPath(back, rock.copy(alpha = 0.45f))
+      val pts =
+        listOf(
+          xb to y(zb),
+          xb + (px - xb) * 0.28f to y(zb + d * 0.22),
+          xb + (px - xb) * 0.55f to y(zb + d * 0.56),
+          xb + (px - xb) * 0.8f to y(zb + d * 0.8),
+          px to y(zt),
+          px + 26 to y(zt - d * 0.24),
+          px + 62 to y(zt - d * 0.36),
+          (W - 30) to y(zt - d * 0.7),
+        )
+      val mountain =
+        Path().apply {
+          moveTo((x0 - 4) * k, H * k)
+          lineTo((x0 - 4) * k, (y(zb) + 2) * k)
+          pts.forEach { (x, yy) -> lineTo(x * k, yy * k) }
+          lineTo((W - 30) * k, H * k)
+          close()
+        }
+      drawPath(mountain, rock)
+      // The snow on the ground of the model: a white coat along the slope, the thicker the deeper.
+      ground?.levels?.let { lv ->
+        fun th(cm: Double) = (cm / 16).coerceIn(1.5, 9.0).toFloat()
+        for (i in 1 until lv.size) {
+          val (za, ca) = lv[i - 1]
+          val (zc, cc) = lv[i]
+          drawLine(Color.White, Offset(xAt(za.toDouble()) * k, (y(za.toDouble()) - 1) * k), Offset(xAt(zc.toDouble()) * k, (y(zc.toDouble()) - 1) * k), (th(ca) + th(cc)) / 2 * k, cap = StrokeCap.Round)
+        }
+        lv.lastOrNull()?.takeIf { it.first >= zt - d * 0.3 }?.let { (_, cm) ->
+          drawLine(Color.White, Offset(px * k, (y(zt) - 1) * k), Offset((px + 26) * k, (y(zt - d * 0.24) - 1) * k), th(cm) * k, cap = StrokeCap.Round)
+        }
+      }
+      // The heights of the top and of the foot, as dotted lines across.
+      listOf(zt, zb).forEach { z -> dashes(MountainInk.ink.copy(alpha = 0.28f), x0 - 4, W - 26, y(z), 1f, 2f, 4f) }
+      // The line of the 0 °C isotherm of the hour, checked against the temperatures (its words come over what falls).
+      val isoMark = h.iso?.let { MountainSection.isoMark(it, span) }
+      val isoY = isoMark?.let { MountainSection.isoY(it, span, H) }
+      if (isoMark != null && isoY != null) {
+        if (isoMark.beyond != 0) dashes(MountainInk.iso, x0 - 4, W - 26, isoY, 1.6f, 2f, 5f) else dashes(MountainInk.iso, x0 - 4, W - 26, isoY, 1.6f, 6f, 4f)
+      }
+      // What falls at the hour, still (the next piece sets it falling), each end's where it is wet: the top's above the line of
+      // the isotherm, the foot's under it, flakes and drops mixed where it rains at the foot and snows at the top. Where the line
+      // does not cut the mountain as the temperatures say (beyond an end, or in an inversion), the middle of the mountain.
+      val falls = MountainSection.falls(h)
+      if (falls != null) {
+        val n = MountainSection.fallCount(h.mm)
+        val split = MountainSection.splitY(h, span, footM, topM, H)
+        for (i in 0 until n) {
+          val rx = ((i * 73 + 11) % 97) / 97f
+          val fx = x0 + rx * (W - 62)
+          val fy = 16 + ((i * 53) % 89) / 89f * (H - 28)
+          val z = span.lo + (span.hi - span.lo) * (1 - (fy - 14) / (H - 30))
+          if (z < zb - 40) continue
+          val side = (if (fy < split) falls.above else falls.under) ?: continue
+          if (MountainSection.drop(side, i)) drawLine(MountainInk.rain, Offset(fx * k, fy * k), Offset((fx - 1.5f) * k, (fy + 6) * k), 1.3f * k, cap = StrokeCap.Round)
+          else drawCircle(Color.White.copy(alpha = 0.9f), (1f + (i % 3) * 0.3f) * k, Offset((fx + sin(i * 0.9f) * 2) * k, fy * k))
+        }
+      }
+      // The words of the isotherm over what falls, so that no flake nor drop crosses them; clear of the temperature of the top.
+      if (isoMark != null && isoY != null) {
+        chipText(measurer, isoMark.label, W - 30, MountainSection.isoWordsBaseline(isoY, y(zt)), 10.5f, MountainInk.readable(MountainInk.iso), 1, FontWeight.Bold)
+      }
+      // The bands of the bulletin at their heights, on the right.
+      bands.forEach { b ->
+        val col = BoardPalette.Dark.tone(HomeBoard.avalancheTone(b.level))
+        val top = y(b.hi)
+        val bottom = y(b.lo)
+        drawRoundRect(col, Offset((W - 20) * k, top * k), Size(16 * k, max(2f, bottom - top - 1) * k), CornerRadius(3 * k))
+        if (bottom - top > 14) textMid(measurer, "${b.level}", W - 12, (top + bottom) / 2 + 4, 11f, TempScale.readableOn(Color(0xFF10151C), listOf(col)))
+        b.lowerM?.let { chipText(measurer, NearbyBoard.thousands(it), W - 24, y(it.toDouble()) + 3.5f, 9f, MountainInk.ink, 1, FontWeight.Medium) }
+      }
+      if (bands.isNotEmpty()) chipText(measurer, "BRA", W - 12, 11f, 8f, MountainInk.ink, 0, FontWeight.Medium)
+      // The heights on the left, the temperatures at the top and at the foot, the snow on the ground at each.
+      chipText(measurer, NearbyBoard.thousands(topM), x0 - 6, y(zt) + 3.5f, 9.5f, MountainInk.ink, 1, FontWeight.Medium)
+      chipText(measurer, MountainSection.topWord(), x0 - 6, y(zt) - 9f, 8.5f, MountainInk.ink, 1, FontWeight.Medium)
+      chipText(measurer, NearbyBoard.thousands(footM), x0 - 6, y(zb) + 3.5f, 9.5f, MountainInk.ink, 1, FontWeight.Medium)
+      chipText(measurer, MountainSection.footWord(), x0 - 6, y(zb) + 16f, 8.5f, MountainInk.ink, 1, FontWeight.Medium)
+      h.topC?.let { t -> chipText(measurer, "${HomeBoard.fmt(t)}°", px + 12, y(zt) - 6, 15f, MountainInk.temperature(t), -1, FontWeight.Bold) }
+      val footRight = h.footC?.let { t -> chipText(measurer, "${HomeBoard.fmt(t)}°", xb + 6, y(zb) + 19, 15f, MountainInk.temperature(t), -1, FontWeight.Bold) } ?: (xb + 6)
+      ground?.topCm?.let { chipText(measurer, MountainSection.groundWords(it), px - 10, y(zt) - 12, 10f, MountainInk.ink, 1, FontWeight.Bold) }
+      val footEnd = ground?.footCm?.let { chipText(measurer, MountainSection.groundWords(it), footRight + 8, y(zb) + 18, 10f, MountainInk.ink, -1, FontWeight.Bold) }
+      // The day of the snow model when it is not today's, by the depth it dates: over the top's, else after the foot's.
+      if (dated != null) {
+        if (ground?.topCm != null) chipText(measurer, dated, px - 10, y(zt) - 26, 8.5f, MountainInk.ink, 1, FontWeight.Medium)
+        else if (footEnd != null) chipText(measurer, dated, footEnd + 5, y(zb) + 18, 8.5f, MountainInk.ink, -1, FontWeight.Medium)
+      }
+      val foot = listOfNotNull(MountainSection.cloudWords(h), MountainSection.schematic()).joinToString(" · ")
+      chipText(measurer, foot, x0 + 2, H - 6, 8.5f, MountainInk.ink, -1, FontWeight.Medium)
+    }
+  }
+}
+
+/**
+ * Writes [text] on a dark chip, its baseline at [baseline] (dp), anchored at [x] by [align] (−1 start, 0 middle, 1 end); the x
+ * where the chip ends on the right.
+ */
+private fun DrawScope.chipText(m: TextMeasurer, text: String, x: Float, baseline: Float, sizeDp: Float, colour: Color, align: Int, weight: FontWeight): Float {
+  val r = m.measure(text, TextStyle(color = colour, fontSize = sizeDp.dp.toSp(), fontWeight = weight), softWrap = false, maxLines = 1)
+  val k = density
+  val left = x * k - when (align) { 0 -> r.size.width / 2f; 1 -> r.size.width.toFloat(); else -> 0f }
+  val top = baseline * k - r.firstBaseline
+  val pad = 3 * k
+  drawRoundRect(MountainInk.chip, Offset(left - pad, top - pad * 0.4f), Size(r.size.width + 2 * pad, r.size.height + pad * 0.8f), CornerRadius(4 * k))
+  drawText(r, topLeft = Offset(left, top))
+  return (left + r.size.width + pad) / k
+}
+
+/**
+ * A dashed line across at [y], from [x0] to [x1], [width] thick, [on] drawn and [off] left out in turn (all in dp): drawn dash by dash,
+ * a path effect on a line being dropped by some phones' drawing (seen solid on the Android 8 emulator).
+ */
+private fun DrawScope.dashes(colour: Color, x0: Float, x1: Float, y: Float, width: Float, on: Float, off: Float) {
+  val k = density
+  var x = x0
+  while (x < x1) {
+    drawLine(colour, Offset(x * k, y * k), Offset(min(x + on, x1) * k, y * k), width * k)
+    x += on + off
+  }
+}
+
+/** Writes [text] bold, centred on [x], its baseline at [baseline] (dp), without a chip (a level on its band). */
+private fun DrawScope.textMid(m: TextMeasurer, text: String, x: Float, baseline: Float, sizeDp: Float, colour: Color) {
+  val r = m.measure(text, TextStyle(color = colour, fontSize = sizeDp.dp.toSp(), fontWeight = FontWeight.Bold), softWrap = false, maxLines = 1)
+  drawText(r, topLeft = Offset(x * density - r.size.width / 2f, baseline * density - r.firstBaseline))
+}
+
+/**
+ * The ribbon of the 72 hours: the pill of the hour chosen with an arrow each side and « Maintenant » on its right (the Mer's),
+ * then the bars of the precipitation, the nights, the midnights and the days, and the one cursor. A finger, a touch or the
+ * arrows move it ([onIndex]); for a screen reader it is a slider of the hours, its value the words of the pill.
+ */
+@Composable
+private fun SectionRibbon(r: MountainSection.Ribbon, index: Int, label: String, pal: BoardPalette, onIndex: (Int) -> Unit) {
+  val measurer = rememberTextMeasurer()
+  val n = r.hours.size
+  val pillW = SeaBoard.pillWidth(false)
+  val pillBg = pillGround(pal)
+  val snow = if (pal.theme == TempScale.Theme.Light) MountainInk.snowBarLight else pal.iconRoles["vg"] ?: pal.text
+  Column {
+    // Above the ribbon in the order of the touches (`zIndex`), as on the Mer.
+    Box(Modifier.width(r.w.dp).height(SeaBoard.PILL_ROW.dp).zIndex(1f)) {
+      val left = (r.x(index) - pillW / 2).coerceIn(0f, max(0f, r.w - pillW - SeaBoard.NOW_BUTTON))
+      Row(Modifier.offset(x = left.dp).width(pillW.dp).height(23.dp).clip(RoundedCornerShape(12.dp)).background(pillBg), verticalAlignment = Alignment.CenterVertically) {
+        PillArrow("◀", index > 0, pal)
+        Text(label, color = pal.onPill, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        PillArrow("▶", index < n - 1, pal)
+      }
+      val (earlier, later) = SeaBoard.arrowTouches(left, pillW, r.w)
+      ArrowTouch(earlier, SeaBoard.ribbonPrev(), index > 0) { onIndex(index - 1) }
+      ArrowTouch(later, SeaBoard.ribbonNext(), index < n - 1) { onIndex(index + 1) }
+      Box(
+        Modifier.align(Alignment.TopEnd).height(23.dp).clip(RoundedCornerShape(9.dp)).border(1.dp, pal.rule, RoundedCornerShape(9.dp)).clickable(role = Role.Button) { onIndex(0) }.padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(SeaBoard.ribbonNow(), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+      }
+    }
+    Spacer(Modifier.height(4.dp))
+    val labels = 16f
+    Canvas(
+      Modifier.width(r.w.dp)
+        .height((r.h + labels).dp)
+        .pointerInput(r) { detectTapGestures { o -> onIndex(r.indexAt(o.x / density)) } }
+        .pointerInput(r) {
+          detectHorizontalDragGestures(onDragStart = { o -> onIndex(r.indexAt(o.x / density)) }) { change, _ ->
+            change.consume()
+            onIndex(r.indexAt(change.position.x / density))
+          }
+        }
+        .semantics {
+          contentDescription = MountainSection.ribbonAria()
+          stateDescription = label
+          progressBarRangeInfo = ProgressBarRangeInfo(index.toFloat(), 0f..(n - 1).toFloat(), steps = max(0, n - 2))
+          setProgress { v ->
+            onIndex(v.roundToInt().coerceIn(0, n - 1))
+            true
+          }
+        }
+    ) {
+      val k = density
+      drawRoundRect(pal.text.copy(alpha = 0.05f), Offset.Zero, Size(r.w * k, r.h * k), CornerRadius(8 * k))
+      r.nights.forEach { (x, bw) -> drawRect(pal.t3.copy(alpha = 0.13f), Offset(max(0f, x) * k, 0f), Size(min(bw, r.w - x) * k, r.h * k)) }
+      r.midnights.forEach { x -> drawLine(pal.rule, Offset(x * k, 0f), Offset(x * k, r.h * k), k) }
+      r.bars.forEach { b -> drawRoundRect(if (b.snow) snow else pal.rain, Offset(b.x * k, (r.h - 2 - b.h) * k), Size(b.w * k, b.h * k), CornerRadius(1f * k)) }
+      r.days.forEach { d -> textMid(measurer, d.text, d.x.coerceIn(12f, r.w - 12f), r.h + labels - 3, 11f, pal.t2) }
+      val cx = r.x(index) * k
+      drawLine(pal.accent, Offset(cx, 0f), Offset(cx, r.h * k), 3f * k, cap = StrokeCap.Round)
+      drawCircle(pal.accent, 6f * k, Offset(cx, r.h / 2 * k))
+    }
+  }
+}

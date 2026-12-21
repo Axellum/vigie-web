@@ -151,6 +151,12 @@ object NearbyBoard {
 
   fun daysTopNote(): String = Lang.pick("neige fraîche en cm · ", "fresh snow in cm · ") + windAt10()
 
+  /**
+   * The fresh snow of a day under its column, in cm: « 2,5 », and « 0 » for a day without any (under 0,1 cm): a value the API
+   * gives, never a dash (the card's `snow_none` says it in words).
+   */
+  fun freshSnowUnder(cm: Double): String = if (cm >= 0.1) HomeBoard.fmt(cm, 1) else "0"
+
   fun skiCredit(bulletinAttribution: String?, snowCredit: String?, provider: String?): String =
     listOfNotNull(
         Lang.pick("Domaines : © les contributeurs d’OpenStreetMap (ODbL)", "Ski areas: © OpenStreetMap contributors (ODbL)"),
