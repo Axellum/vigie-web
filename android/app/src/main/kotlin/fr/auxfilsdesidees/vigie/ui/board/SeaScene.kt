@@ -96,6 +96,13 @@ object SeaScene {
   const val AWAKE_MS = 30_000L
 
   /**
+   * What wakes the scene, besides a touch: the hour it shows (that of [at], the hour chosen or now). Not the [Moment] itself,
+   * which changes each minute with the tide at now and would set the scene moving again every minute (seen on an emulator on
+   * 2026-12-21: about 100 frames in the 10 s after its 30 s).
+   */
+  fun wakeKey(at: Long): Long = hourFrom(at)
+
+  /**
    * The time between two frames of the scene, in ms: about 15 a second for the swell, the clouds and the grass, which move
    * slowly; about 30 a second under rain, whose drops fall 620 units a second, 41 a frame at 15 a second for drops 18 high,
    * which would jump.

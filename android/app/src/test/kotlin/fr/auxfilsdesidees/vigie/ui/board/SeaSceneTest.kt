@@ -116,6 +116,11 @@ class SeaSceneTest {
     assertFalse(SeaScene.lessMotion(0.5f))
     // For 30 s after a touch or another hour, about 15 frames a second, 30 under rain (its drops would jump).
     assertEquals(30_000L, SeaScene.AWAKE_MS)
+    // What wakes it is the hour it shows, not the minute: now goes on each minute without setting it moving again.
+    assertEquals(SeaScene.wakeKey(t0), SeaScene.wakeKey(t0 + 59 * 60))
+    assertEquals(SeaScene.wakeKey(t0), SeaScene.wakeKey(now))
+    assertTrue(SeaScene.wakeKey(t0) != SeaScene.wakeKey(t0 + 3600))
+    assertTrue(SeaScene.wakeKey(t0) != SeaScene.wakeKey(t0 - 1))
     assertEquals(66L, SeaScene.frameMs(0.0))
     assertEquals(66L, SeaScene.frameMs(0.09))
     assertEquals(33L, SeaScene.frameMs(0.1))

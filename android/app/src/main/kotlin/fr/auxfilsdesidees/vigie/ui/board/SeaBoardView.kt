@@ -136,7 +136,7 @@ fun SeaBoardView(
             // The living scene at the hour chosen, its words under it.
             val future = at != now
             val words = remember(beach, at, Lang.en) { SeaScene.words(beach, at, future) }
-            SceneView(remember(beach, at) { SeaScene.moment(beach, at) }, SeaScene.tideWord(SeaScene.tideAt(beach, at)), SeaScene.aria(words), w)
+            SceneView(remember(beach, at) { SeaScene.moment(beach, at) }, SeaScene.tideWord(SeaScene.tideAt(beach, at)), SeaScene.aria(words), w, at)
             if (words.isNotEmpty()) SceneWordsView(words, pal)
             if (ribbon != null) {
               val choose = { i: Int -> chosen = if (i <= 0) null else ribbon.hours[i] }
