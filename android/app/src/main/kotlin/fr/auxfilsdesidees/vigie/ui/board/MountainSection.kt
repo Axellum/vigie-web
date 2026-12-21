@@ -488,13 +488,25 @@ internal object MountainSection {
     }
   }
 
-  /** The words of the button for the [hours] read (72 at most, two at least): « ▶ 69 h », « ❚❚ Pause » while it plays. */
+  /**
+   * The hours a play reads from the hour [index] shown, of the [count] of the ribbon: from it to the last, all of them again when
+   * the last is shown ([playFrom]); two at least where there are two.
+   */
+  fun playHours(index: Int, count: Int): Int = count - playFrom(index, count - 1)
+
+  /** The words of the button for the [hours] a play reads from the hour shown ([playHours]): « ▶ 69 h », « ▶ 12 h », « ❚❚ Pause » while it plays. */
   fun playLabel(playing: Boolean, hours: Int): String = if (playing) Lang.pick("❚❚ Pause", "❚❚ Pause") else "▶ $hours${NBSP}h"
 
-  /** What a screen reader says of the button, for the [hours] read. */
-  fun playWords(playing: Boolean, hours: Int): String =
-    if (playing) Lang.pick("Arrêter la lecture des $hours heures", "Stop playing the $hours hours")
-    else Lang.pick("Lire les $hours heures", "Play the $hours hours")
+  /**
+   * What a screen reader says of the button: « Lire les 69 heures » when the play reads all the [count] hours, « Lire les 12
+   * heures restantes » when it starts further on, « Arrêter la lecture des heures » while it plays.
+   */
+  fun playWords(playing: Boolean, hours: Int, count: Int): String =
+    when {
+      playing -> Lang.pick("Arrêter la lecture des heures", "Stop playing the hours")
+      hours >= count -> Lang.pick("Lire les $hours heures", "Play the $hours hours")
+      else -> Lang.pick("Lire les $hours heures restantes", "Play the $hours hours left")
+    }
 
   /** [v] brought back into [lo] … [lo] + [span] (a thing leaving one side comes back on the other). */
   fun wrap(v: Float, lo: Float, span: Float): Float = lo + (((v - lo) % span) + span) % span

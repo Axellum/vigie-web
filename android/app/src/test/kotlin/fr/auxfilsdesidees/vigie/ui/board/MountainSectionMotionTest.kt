@@ -201,15 +201,23 @@ class MountainSectionMotionTest {
     }
     assertEquals(71, steps)
     assertEquals(21.3, steps * MountainSection.PLAY_STEP_MS / 1000.0, 0.01)
-    // The button says the hours read: 72 at most, fewer when the answers end sooner (69 from « Lun 14 h » to « Jeu 10 h »).
-    assertEquals("▶ 72\u00A0h", MountainSection.playLabel(false, 72))
+    // The button says the hours a play reads from the hour shown: all of them from now (72 at most, 69 when the answers end
+    // sooner, from « Lun 14 h » to « Jeu 10 h »), those left from an hour further on, all again from the last.
+    assertEquals(69, MountainSection.playHours(0, 69))
+    assertEquals(12, MountainSection.playHours(57, 69))
+    assertEquals(2, MountainSection.playHours(67, 69))
+    assertEquals(69, MountainSection.playHours(68, 69))
+    assertEquals("▶ 72\u00A0h", MountainSection.playLabel(false, MountainSection.playHours(0, 72)))
     assertEquals("▶ 69\u00A0h", MountainSection.playLabel(false, 69))
-    assertEquals("❚❚ Pause", MountainSection.playLabel(true, 69))
-    assertEquals("Lire les 69 heures", MountainSection.playWords(false, 69))
-    assertEquals("Arrêter la lecture des 69 heures", MountainSection.playWords(true, 69))
+    assertEquals("▶ 12\u00A0h", MountainSection.playLabel(false, MountainSection.playHours(57, 69)))
+    assertEquals("❚❚ Pause", MountainSection.playLabel(true, 12))
+    assertEquals("Lire les 69 heures", MountainSection.playWords(false, 69, 69))
+    assertEquals("Lire les 12 heures restantes", MountainSection.playWords(false, 12, 69))
+    assertEquals("Arrêter la lecture des heures", MountainSection.playWords(true, 12, 69))
     LangRes.english()
-    assertEquals("Play the 69 hours", MountainSection.playWords(false, 69))
-    assertEquals("Stop playing the 69 hours", MountainSection.playWords(true, 69))
+    assertEquals("Play the 69 hours", MountainSection.playWords(false, 69, 69))
+    assertEquals("Play the 12 hours left", MountainSection.playWords(false, 12, 69))
+    assertEquals("Stop playing the hours", MountainSection.playWords(true, 12, 69))
     assertEquals("▶ 72\u00A0h", MountainSection.playLabel(false, 72))
     LangRes.french()
   }
