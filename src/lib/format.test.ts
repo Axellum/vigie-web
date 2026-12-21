@@ -45,6 +45,9 @@ describe('a number written', () => {
 		expect(plain(number('fr', 12345.678, 1))).toBe('12 345,7');
 		expect(plain(number('en', 12345.678, 1))).toBe('12,345.7');
 		expect(plain(number('fr', 3, 2))).toBe('3');
-		expect(number('fr', null)).toBe('–');
+		// Unknown: nothing, never a dash (« aucun tiret pour une valeur inconnue »), whatever it is (null, NaN, infinite).
+		expect(number('fr', null)).toBe('');
+		expect(number('fr', Number.NaN)).toBe('');
+		expect(number('fr', Number.POSITIVE_INFINITY)).toBe('');
 	});
 });
