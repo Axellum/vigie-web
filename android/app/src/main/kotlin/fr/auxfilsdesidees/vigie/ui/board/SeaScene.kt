@@ -103,11 +103,25 @@ object SeaScene {
   fun wakeKey(at: Long): Long = hourFrom(at)
 
   /**
-   * The time between two frames of the scene, in ms: about 15 a second for the swell, the clouds and the grass, which move
-   * slowly; about 30 a second under rain, whose drops fall 620 units a second, 41 a frame at 15 a second for drops 18 high,
-   * which would jump.
+   * The time between the starts of two frames of the scene, in ms: about 15 a second for the swell, the clouds and the grass,
+   * which move slowly; about 30 a second under rain, whose drops fall 620 units a second, 41 a frame at 15 a second for drops
+   * 18 high, which would jump.
    */
   fun frameMs(rainMm: Double): Long = if (rainMm >= 0.1) 33L else 66L
+
+  /**
+   * How far ahead of its time the wait for the next frame ends, in ms: half a frame of a 60 Hz screen. A frame starts at the
+   * first refresh of the screen after the wait; ended right at its time, it would most often miss that refresh by a little and
+   * start one refresh late (on an emulator on 2026-12-21, a wait of 66 ms after each frame gave about 13 frames a second, and
+   * 33 ms under rain about 21).
+   */
+  const val LEAD_MS = 8L
+
+  /**
+   * The wait before asking for the next frame, in ms, so that two frames start [everyMs] apart: [everyMs] less the time gone
+   * since the frame began ([begunNs], the frame's time, and [nowNs], on the same clock), less [LEAD_MS]; never below 0.
+   */
+  fun waitMs(everyMs: Long, begunNs: Long, nowNs: Long): Long = max(0L, everyMs - LEAD_MS - max(0L, nowNs - begunNs) / 1_000_000L)
 
   /** The [Moment] of [at] (the hour chosen, or now). */
   fun moment(b: Beach, at: Long): Moment {

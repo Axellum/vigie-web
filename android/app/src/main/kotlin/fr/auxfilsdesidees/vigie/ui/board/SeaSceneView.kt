@@ -112,7 +112,7 @@ private fun powerSave(): Boolean {
 }
 
 /**
- * The seconds the scene has moved, a frame every [frameMs] while [on], for [SeaScene.AWAKE_MS] after [wake] last changed (a
+ * The seconds the scene has moved, a frame starting every [frameMs] ([SeaScene.waitMs]) while [on], for [SeaScene.AWAKE_MS] after [wake] last changed (a
  * touch, another hour); it stops where it is when [on] turns false or that time is up, and goes on from there.
  */
 @Composable
@@ -124,8 +124,8 @@ private fun sceneClock(on: Boolean, wake: Any, frameMs: Long): () -> Float {
       val start = withFrameNanos { it } - (t * 1e9).toLong()
       withTimeoutOrNull(SeaScene.AWAKE_MS) {
         while (true) {
-          withFrameNanos { t = (it - start) / 1e9f }
-          delay(every)
+          val begun = withFrameNanos { t = (it - start) / 1e9f; it }
+          delay(SeaScene.waitMs(every, begun, System.nanoTime()))
         }
       }
     }
@@ -167,8 +167,8 @@ private class ScenePaths {
  * hills of the horizon, the sand, the water up to where the tide brings it with the swash of each wave, the crests coming at the
  * waves' period and height, the dune and its marram grass bent by the wind, the streaks of the wind, the rain, the night's veil,
  * and on the left the gauge of the tide. [w] in dp. Out of sight, in the background, with the animations turned off in the
- * phone's settings or its battery saver on, it stands still ([SeaScene.runs]); else it moves with a pause of 66 ms after each
- * frame (33 under rain, [SeaScene.frameMs]) for 30 s after it was last touched or the hour it shows ([at]) changed
+ * phone's settings or its battery saver on, it stands still ([SeaScene.runs]); else it moves about 15 frames a second (30
+ * under rain, [SeaScene.frameMs]) for 30 s after it was last touched or the hour it shows ([at]) changed
  * ([SeaScene.wakeKey]), and a touch sets it moving again.
  */
 @Composable
