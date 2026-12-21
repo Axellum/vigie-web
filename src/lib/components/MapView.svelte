@@ -1735,10 +1735,11 @@
 			name.textContent = p.name;
 			const word = document.createElement('span');
 			word.className = 'word';
-			word.textContent = ` · ${levelLabel(lang, p.level)}`;
+			// An unknown level or figure is left out with its separator.
+			word.textContent = p.level ? ` · ${levelLabel(lang, p.level)}` : '';
 			const value = document.createElement('span');
 			value.className = 'value';
-			value.textContent = ` · ${p.value}`;
+			value.textContent = p.value ? ` · ${p.value}` : '';
 			pill.append(name, word, value);
 			const dots = document.createElement('span');
 			dots.className = 'dots';

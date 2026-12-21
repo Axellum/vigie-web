@@ -95,7 +95,8 @@ describe('sargassum gases', () => {
 			)
 		).toBe('< 0,03');
 		expect(ppmShown('en', robert.top)).toBe('0.4');
-		expect(ppmShown('fr', null)).toBe('–');
+		// Unknown: nothing, never a dash; the panel leaves its « ppm » out.
+		expect(ppmShown('fr', null)).toBe('');
 		expect(bulletinDay('fr', '2026-11-29')).toBe('dim. 29 novembre');
 		expect(atCommune('fr', 'Le Robert')).toBe('au Robert');
 		expect(atCommune('fr', 'Les Anses-d’Arlet')).toBe('aux Anses-d’Arlet');

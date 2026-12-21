@@ -156,6 +156,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'towns.col.iso0': 'Freezing level',
 	'towns.placeName': '{name} ({kind})',
 	'towns.kind.beach': 'beach',
+	'beach.unnamed': 'Unnamed beach',
 	'towns.kind.ski_area': 'ski area',
 	'towns.goBeach': 'Beach',
 	'towns.goBeachAbout': 'Sea page of the spot {name}, {km} km away',
@@ -211,16 +212,25 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'tide.coefficientNote':
 		'Computed by Vigie from the model’s tide at Brest, one value per high water at Brest: it is not the official coefficient, which is SHOM’s.',
 	'tide.computed':
-		'Computed by Vigie with the global {model} model, at a point {km} km away. Heights relative to mean sea level, not to the chart datum.',
+		'Computed by Vigie with {theModel}{atKm}. Heights relative to mean sea level, not to the chart datum.',
 	'tide.utc': 'Times in UTC.',
 	'tide.limits':
 		'Not for navigation. This is the tide of the open coast: inside a bay, a harbour, an estuary or a lagoon the real tide can come an hour later or more, and the weather (surge) is not included.',
 	'tide.officialKartverket':
-		'Official prediction of Kartverket (the Norwegian Hydrographic Service) for this point, from its tide gauge at {station}. Heights relative to mean sea level, not to the chart datum.',
+		'Official prediction of Kartverket (the Norwegian Hydrographic Service) for this point{fromGauge}. Heights relative to mean sea level, not to the chart datum.',
 	'tide.officialCoops':
-		'Official prediction of NOAA (CO-OPS, United States) at its station {station}, {km} km away. Heights relative to mean sea level, not to the chart datum.',
+		'Official prediction of NOAA (CO-OPS, United States){atStation}{kmAway}. Heights relative to mean sea level, not to the chart datum.',
 	'tide.officialOther':
-		'Official prediction of a national service ({model}), station {station}. Heights relative to mean sea level, not to the chart datum.',
+		'Official prediction of a national service{byModel}{station}. Heights relative to mean sea level, not to the chart datum.',
+	// The parts of the sentences above, each left out with its words when its value is unknown.
+	'tide.part.theModel': 'the global {model} model',
+	'tide.part.aModel': 'a global model',
+	'tide.part.atKm': ', at a point {km} km away',
+	'tide.part.fromGauge': ', from its tide gauge at {station}',
+	'tide.part.atStation': ' at its station {station}',
+	'tide.part.kmAway': ', {km} km away',
+	'tide.part.byModel': ' ({model})',
+	'tide.part.station': ', station {station}',
 	'tide.limitsOfficial':
 		'Not for navigation. This is the astronomical tide the service predicts, relayed as it is by Vigie: the weather (surge) is not included, and a nearby harbour or bay can have its tide earlier or later.',
 	'tide.ofKartverket': 'of Kartverket',
@@ -502,6 +512,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'mountain.foot': 'Foot {m}',
 	'mountain.top': 'Top {m}',
 	'mountain.snow': 'Snow: {cm} cm',
+	'mountain.depthFoot': 'Foot {cm} cm',
+	'mountain.depthTop': 'Top {cm} cm',
 	'mountain.above': 'Above {m}: {level}',
 	'mountain.below': 'Below {m}: {level}',
 	'mountain.band': '{band}: {level}',
@@ -1227,6 +1239,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'zones.err.full': 'You already have the most zones allowed.',
 	'zones.err.unknown': 'This zone no longer exists.',
 	'zones.describe.circle': '{km} km around {lat}, {lon}',
+	'zones.describe.circleBare': 'Circle',
 	'zones.describe.polygon': 'Drawn zone, {km2} km²',
 	'zones.manyCorners':
 		'Drawn zone of {km2} km², kept with too many corners to be drawn here. Its alerts are still followed.',
@@ -1436,6 +1449,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'clouds.notSatellite':
 		'A model forecast, not a satellite picture. The shape comes from the model; the edges and the grain are added by the drawing.',
 	'clouds.credit': 'Clouds: Météo-France, {model} model, run of {run} (Licence Ouverte 2.0)',
+	'clouds.creditNoRun': 'Clouds: Météo-France, {model} model (Licence Ouverte 2.0)',
 	'clouds.loading': 'Loading forecast clouds…',
 	'clouds.failed': 'Forecast clouds could not be loaded.',
 	'clouds.off': 'Forecast clouds are not available at the moment.',
@@ -1530,6 +1544,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'wc.comp.measured': 'Measured',
 	'wc.comp.diff': 'Gap (measured − forecast)',
 	'wc.comp.dir': 'Wind direction: forecast {fc}, measured {obs} (gap {gap}°).',
+	'wc.comp.dirNoGap': 'Wind direction: forecast {fc}, measured {obs}.',
 	'wc.comp.note':
 		'Comparison between the forecast grid cell (~5 km) and the nearest measurement: terrain, coastline or altitude can explain differences.',
 	'air.pm25': 'PM2.5',

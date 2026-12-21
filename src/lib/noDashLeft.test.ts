@@ -9,7 +9,11 @@ import Time from './components/Time.svelte';
 import { translator } from './i18n';
 import { deviceWords } from './notifications';
 import { warningTitle } from './rows';
+import { bulletinDay, bulletinOfDay, levelLabel, ppmShown, sargassumPins, sargassumText } from './sargassum';
 import { placeSentence, type SentenceInput } from './sentence';
+import { tideSourceText } from './tideSource';
+import { tidesFromApi } from './tides';
+import { disagreement, travelDate } from './travel';
 import type { Hazard, HazardForecast, WarningSummary } from './types';
 
 // The dashes that components wrote themselves for an unknown value (the owner, 2026-12-20: « aucun tiret pour une valeur
@@ -251,6 +255,73 @@ describe('a device of the account', () => {
 	});
 });
 
+describe('the last figures of the site', () => {
+	it('of the sargassum: an unknown figure, day or level written as nothing, and left out of the words', () => {
+		expect(ppmShown('fr', null)).toBe('');
+		expect(bulletinDay('fr', null)).toBe('');
+		expect(levelLabel('fr', null)).toBe('');
+		expect(sargassumText('fr', 'subtitle', { ofDay: bulletinOfDay('fr', null) })).toBe(
+			'H2S (sulfure d’hydrogène), moyenne des 24 h avant midi, bulletin. Un point par capteur.'
+		);
+		// A known day as before.
+		expect(sargassumText('fr', 'subtitle', { ofDay: bulletinOfDay('fr', '2026-11-29') })).toMatch(
+			/bulletin du dim\.? 29 novembre\. /
+		);
+		const pins = sargassumPins('fr', {
+			status: 'available',
+			date: null,
+			highestLevel: null,
+			attribution: null,
+			communes: [
+				{ code: 'a', name: 'Le Robert', centre: [-60.94, 14.68], sites: [], level: null, top: null },
+				{ code: 'b', name: 'Le François', centre: [-60.9, 14.62], sites: [], level: 3, top: null }
+			]
+		});
+		expect(pins.map((p) => p.label)).toEqual([
+			'Le Robert : 0 capteurs',
+			'Le François : gaz moyen, 0 capteurs'
+		]);
+		for (const pin of pins) expect(pin.value).toBe('');
+	});
+
+	it('of the tide: the distance, the station and the model unknown are left out with their words', () => {
+		const fixture = (name: string) =>
+			tidesFromApi(
+				JSON.parse(
+					readFileSync(join(import.meta.dirname, '..', '..', 'e2e', 'fixtures', `${name}.json`), 'utf-8')
+				)
+			);
+		for (const lang of ['fr', 'en'] as const)
+			for (const name of ['tides-brest', 'tides-bergen', 'tides-new-york']) {
+				const c = fixture(name);
+				const bare = {
+					...c,
+					model: null,
+					cell: null,
+					prediction: { ...c.prediction, stationId: null, stationName: null }
+				};
+				const said = tideSourceText(lang, bare).origin;
+				expect(said, `${lang} ${name}`).not.toMatch(DASH);
+				expect(said, `${lang} ${name}`).not.toMatch(/ ,|\( ?\)| km\b|station\s*[.,]/);
+			}
+		const brest = fixture('tides-brest');
+		expect(tideSourceText('fr', { ...brest, model: null, cell: null }).origin).toMatch(
+			/^Calculée par Vigie avec un modèle mondial\. Hauteurs/
+		);
+		const newYork = fixture('tides-new-york');
+		expect(tideSourceText('en', { ...newYork, cell: null }).origin).toMatch(
+			/^Official prediction of NOAA \(CO-OPS, United States\) at its station Brooklyn Bridge\. Heights/
+		);
+	});
+
+	it('of the travel advices: a disagreement without its gap, a date unknown', () => {
+		expect(disagreement('fr', null)).toBe('Désaccord');
+		expect(disagreement('en', null)).toBe('Disagreement');
+		expect(disagreement('fr', 2)).toBe('Désaccord : 2 niveau(x) d’écart');
+		expect(travelDate('fr', null)).toBe('');
+	});
+});
+
 // The pages and components of this lot that are not drawn here (the weather card of a place, a route, the map's list, a
 // country's warnings, the account, an invitation, a travel advice, the fires of a place): their source writes no dash for an
 // unknown value. And the dashes still written elsewhere, file by file: the list of the next lot and of those kept on purpose,
@@ -280,7 +351,30 @@ describe('the dashes the site writes', () => {
 			'src/lib/rows.ts',
 			'src/lib/sentence.ts',
 			'src/routes/country/[cc]/+page.svelte',
-			'src/routes/join/[code]/+page.svelte'
+			'src/routes/join/[code]/+page.svelte',
+			'src/lib/components/BeachCard.svelte',
+			'src/lib/components/CloudLegend.svelte',
+			'src/lib/components/FireRadar.svelte',
+			'src/lib/components/HomeContextDrawer.svelte',
+			'src/lib/components/HomeLayersPopover.svelte',
+			'src/lib/components/PollenPanel.svelte',
+			'src/lib/components/SargassumPanel.svelte',
+			'src/lib/components/SkyCard.svelte',
+			'src/lib/components/TideCurve.svelte',
+			'src/lib/components/WeatherCharts.svelte',
+			'src/lib/families/TravelCard.svelte',
+			'src/lib/sargassum.ts',
+			'src/lib/sea/SpotBubble.svelte',
+			'src/lib/tideSource.ts',
+			'src/lib/widget/components/SpotView.svelte',
+			'src/routes/account/+page.svelte',
+			'src/routes/mountain/+page.svelte',
+			'src/routes/mountain/[id]/+page.svelte',
+			'src/routes/sources/+page.server.ts',
+			'src/routes/sources/+page.svelte',
+			'src/routes/surf/[id]/+page.svelte',
+			'src/routes/travel/+page.svelte',
+			'src/routes/travel/[cc]/+page.svelte'
 		])
 			expect(written(file), file).toBe(0);
 		// A route: the empty choice of a list (« – », none chosen) is not a value; nothing else.
@@ -311,31 +405,8 @@ describe('the dashes the site writes', () => {
 			// Kept: the sky's label (its code and its comment) gives « – » to the television screens, which keep their dashes
 			// (below); the site's pages leave an unknown sky out.
 			'src/lib/weather.ts': 2,
-			// The next lot: an unknown value still written as a dash by these components and functions.
-			'src/lib/components/BeachCard.svelte': 1,
-			'src/lib/components/CloudLegend.svelte': 1,
-			'src/lib/components/FireRadar.svelte': 1,
-			'src/lib/components/HomeContextDrawer.svelte': 1,
-			'src/lib/components/HomeLayersPopover.svelte': 1,
-			'src/lib/components/PollenPanel.svelte': 1,
-			'src/lib/components/SkyCard.svelte': 2,
-			'src/lib/components/TideCurve.svelte': 1,
-			'src/lib/components/WeatherCharts.svelte': 1,
-			'src/lib/families/TravelCard.svelte': 1,
-			'src/lib/sargassum.ts': 3,
-			'src/lib/sea/BeachBoard.svelte': 1,
-			'src/lib/sea/SpotBubble.svelte': 1,
-			'src/lib/tideSource.ts': 4,
-			'src/lib/travel.ts': 3,
-			'src/lib/widget/components/SpotView.svelte': 1,
-			'src/routes/account/+page.svelte': 2,
-			'src/routes/mountain/+page.svelte': 2,
-			'src/routes/mountain/[id]/+page.svelte': 2,
-			'src/routes/sources/+page.server.ts': 1,
-			'src/routes/sources/+page.svelte': 1,
-			'src/routes/surf/[id]/+page.svelte': 2,
-			'src/routes/travel/+page.svelte': 2,
-			'src/routes/travel/[cc]/+page.svelte': 1,
+			// Kept: the names of the HTML entities a travel advice may carry (« &ndash; », « &mdash; »).
+			'src/lib/travel.ts': 2,
 			// Kept for now: the television screens (a « – » with the words of what is missing, a tile's empty figure).
 			'src/lib/tv/components/AirTile.svelte': 1,
 			'src/lib/tv/components/AuroraTile.svelte': 1,

@@ -1,6 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Box } from './geo';
-import { filterSkiAreasForMap, skiAreaLabel, skiMountainIconId, skiMountainStep } from './skiAreas';
+import {
+	filterSkiAreasForMap,
+	skiAreaLabel,
+	skiMountainIconId,
+	skiMountainStep,
+	snowDepths
+} from './skiAreas';
 import { skiSummaryFromApi, snowFillRatio } from './transform';
 import type { SkiAreaSummary } from './types';
 
@@ -381,5 +388,27 @@ describe('readSkiSnowSummary, /data/ski.json & point elevation plumbing', () => 
 		await expect(req('lat=45.47&lon=6.91&elevation=5000')).rejects.toMatchObject({ status: 400 });
 		await expect(req('lat=45.47&lon=6.91&elevation=-1')).rejects.toMatchObject({ status: 400 });
 		await expect(req('lat=45.47&lon=6.91&elevation=')).rejects.toMatchObject({ status: 400 });
+	});
+});
+
+describe('the snow of an area', () => {
+	it('names a depth known alone, never a bare figure that could be either, and is nothing when neither is known', () => {
+		expect(snowDepths('fr', { footDepthCm: 40, topDepthCm: 120 })).toBe('40 → 120 cm');
+		expect(snowDepths('fr', { footDepthCm: null, topDepthCm: 120 })).toBe('Sommet 120 cm');
+		expect(snowDepths('fr', { footDepthCm: 40, topDepthCm: null })).toBe('Pied 40 cm');
+		expect(snowDepths('fr', { footDepthCm: 0, topDepthCm: null })).toBe('Pied 0 cm');
+		expect(snowDepths('en', { footDepthCm: null, topDepthCm: 120 })).toBe('Top 120 cm');
+		expect(snowDepths('en', { footDepthCm: 40, topDepthCm: null })).toBe('Foot 40 cm');
+		expect(snowDepths('fr', { footDepthCm: null, topDepthCm: null })).toBe('');
+	});
+
+	it('is written so on the list of the massifs and the neighbours of an area', () => {
+		const list = readFileSync('src/routes/mountain/+page.svelte', 'utf8');
+		expect(list).toContain('=> snowDepths(lang, a);');
+		const area = readFileSync('src/routes/mountain/[id]/+page.svelte', 'utf8');
+		expect(area).toContain(
+			'{#if snowDepths(lang, n)}<span class="data depth">{snowDepths(lang, n)}</span>{/if}'
+		);
+		expect(area).not.toMatch(/\{n\.(top|foot)DepthCm/);
 	});
 });

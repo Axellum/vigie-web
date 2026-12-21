@@ -11,6 +11,18 @@ import { compass } from './weather';
  * The wind at the summit of a ski area: its speed, where it comes from and its gust, each when it is known; a gust known without
  * its wind said alone (« Rafales 40 km/h »); nothing when neither is known (« aucun tiret pour une valeur inconnue »).
  */
+/**
+ * The snow of an area from its foot to its top (« 40 → 120 cm »). A depth known alone says which it is (« Sommet 120 cm »,
+ * « Pied 40 cm »), never a bare figure that could be either; nothing when neither is known.
+ */
+export function snowDepths(lang: Lang, a: { footDepthCm: number | null; topDepthCm: number | null }): string {
+	const tr = translator(lang);
+	if (a.footDepthCm != null && a.topDepthCm != null) return `${a.footDepthCm} → ${a.topDepthCm} cm`;
+	if (a.topDepthCm != null) return tr('mountain.depthTop', { cm: a.topDepthCm });
+	if (a.footDepthCm != null) return tr('mountain.depthFoot', { cm: a.footDepthCm });
+	return '';
+}
+
 export function summitWind(
 	lang: Lang,
 	cur: { windKmh: number | null; windDeg: number | null; gustKmh: number | null }

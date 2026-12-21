@@ -191,9 +191,9 @@
 						<details class="hour" class:night={h.daylight === false} class:top={h.t === f.best?.t}>
 							<summary>
 								<span class="data t">{hourLabel(lang, h.t)}</span>
-								<span class="sw">{swellText(lang, h.swell) ?? '—'}</span>
+								<span class="sw">{swellText(lang, h.swell) ?? ''}</span>
 								<span class="wd"
-									>{windText(lang, { ...h.wind, gust: null }) ?? '—'}{#if h.wind.relative}
+									>{windText(lang, { ...h.wind, gust: null }) ?? ''}{#if h.wind.relative}
 										{' '}<span class="muted small">{surfText(lang, `relative.${h.wind.relative}`)}</span
 										>{/if}</span
 								>

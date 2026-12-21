@@ -58,7 +58,8 @@
 	// Rounded as the card writes it (`rounded`): never « -0 ».
 	const fmt = (v: number, digits = 1) =>
 		rounded(v, digits).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: digits });
-	const m = (v: number | null, digits = 1) => (v == null ? '–' : `${fmt(v, digits)} m`);
+	// A height unknown is nothing, never a dash (« aucun tiret pour une valeur inconnue »): its line leaves it out.
+	const m = (v: number | null, digits = 1) => (v == null ? '' : `${fmt(v, digits)} m`);
 	// A height of the tide with its sign, none for one written 0 (-0.004 m is « 0,00 m », never « −0,00 m »).
 	const signed = (v: number) => {
 		const r = rounded(v, 2);

@@ -46,8 +46,8 @@
 	const weekday = (t: number) =>
 		new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'long', timeZone }).format(new Date(t * 1000));
 	// The heights come in metres; they are written in the unit the person chose.
-	const metres = (h: number | null, digits = 2) =>
-		h == null ? '–' : `${number(lang, height(h, units.height), digits)} ${heightLabel(units.height)}`;
+	const metres = (h: number, digits = 2) =>
+		`${number(lang, height(h, units.height), digits)} ${heightLabel(units.height)}`;
 	const signed = (h: number) =>
 		`${h > 0 ? '+' : ''}${number(lang, height(h, units.height), 2)} ${heightLabel(units.height)}`;
 

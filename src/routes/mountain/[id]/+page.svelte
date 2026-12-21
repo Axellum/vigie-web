@@ -4,6 +4,7 @@
 	// the next five days and the rain or snow of the hour in the valley (asked by the browser for the area's cell); the snow of
 	// the neighbouring areas. Below, the whole bulletin as the service wrote it. A value the API did not give is left out.
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { snowDepths } from '#lib/skiAreas.js';
 	import { onMount } from 'svelte';
 	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
 	import Credits from '#lib/components/Credits.svelte';
@@ -469,7 +470,7 @@
 								><span style:width="{Math.round(((n.topDepthCm ?? n.footDepthCm ?? 0) / deepest) * 100)}%"
 								></span></span
 							>
-							<span class="data depth">{n.footDepthCm ?? '–'} → {n.topDepthCm ?? '–'} cm</span>
+							{#if snowDepths(lang, n)}<span class="data depth">{snowDepths(lang, n)}</span>{/if}
 							{#if n.lifts}<span class="muted small data">{tr('ski.lifts', { count: n.lifts })}</span>{/if}
 						</li>
 					{/each}

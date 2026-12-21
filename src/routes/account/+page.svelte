@@ -148,11 +148,13 @@
 	}
 
 	type Zone = (typeof data.zones)[number];
-	const fmt = (v: number | null) => (v == null ? '–' : v.toFixed(3));
 	function describe(z: Zone): string {
 		switch (z.kind) {
 			case 'circle':
-				return tr('zones.describe.circle', { km: z.radiusKm ?? '–', lat: fmt(z.lat), lon: fmt(z.lon) });
+				// A circle without its radius or its centre is said in a word, never with a dash.
+				return z.radiusKm != null && z.lat != null && z.lon != null
+					? tr('zones.describe.circle', { km: z.radiusKm, lat: z.lat.toFixed(3), lon: z.lon.toFixed(3) })
+					: tr('zones.describe.circleBare');
 			case 'polygon':
 				// Its surface, not its corners: it is kept as the cells of 0.01° it covers, a staircase of many corners.
 				return tr('zones.describe.polygon', {

@@ -33,7 +33,7 @@
 							<th scope="row">{speciesLabel(lang, p.species)}</th>
 							{#each value.daily as d (d.date)}
 								{@const v = d.max[p.species]}
-								<td class:peak={v != null && v === p.peak}>{v == null ? '–' : number(lang, v, 0)}</td>
+								<td class:peak={v != null && v === p.peak}>{v == null ? '' : number(lang, v, 0)}</td>
 							{/each}
 						</tr>
 					{/each}
