@@ -27,6 +27,7 @@ import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.AlertList
 import fr.auxfilsdesidees.vigie.notify.AccountPlace
 import fr.auxfilsdesidees.vigie.notify.AccountPlacesMerger
+import fr.auxfilsdesidees.vigie.notify.BellFailure
 import fr.auxfilsdesidees.vigie.notify.BellState
 import fr.auxfilsdesidees.vigie.notify.Bells
 import fr.auxfilsdesidees.vigie.notify.RainSync
@@ -772,7 +773,7 @@ class HomeViewModel(
           if (list == null || (list.rules.isEmpty() && choices.ruled) || Bells.targetsMissing(choices, list)) syncBells()
           else _bells.update { it.copy(alerts = list, rainError = null) }
         },
-        { err -> _bells.update { it.copy(rainError = err.message ?: errorMessage(err as? Exception ?: IOException())) } },
+        { err -> _bells.update { it.copy(rainError = (err as? BellFailure)?.message ?: errorMessage(err as? Exception ?: IOException())) } },
       )
     }
   }
@@ -878,7 +879,7 @@ class HomeViewModel(
               else -> TestNote.Sent
             }
           },
-          { TestNote.Failed(it.message ?: errorMessage(it as? Exception ?: IOException())) },
+          { TestNote.Failed((it as? BellFailure)?.message ?: errorMessage(it as? Exception ?: IOException())) },
         )
       _bells.update { it.copy(testing = false, test = note) }
       if (note == TestNote.Forgotten) syncBells()

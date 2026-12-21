@@ -20,13 +20,15 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 
 /**
  * What « Mes alertes » writes when the bells' server fails: the list of alerts (`rainError`) and the test notification
- * (`TestNote.Failed`). Reproduction first: a bell link that lets a raw error through, then the phone's own wrapping
- * ([PhoneBells.describe], as `PhoneBells.alerts` and `PhoneBells.test` do it).
+ * (`TestNote.Failed`). The phone's own failures ([PhoneBells.alertsFailure], [PhoneBells.testFailure], as `PhoneBells.alerts`
+ * and `PhoneBells.test` give them) keep their phrase; any other error is said in the app's words, never « HTTP 503 » nor
+ * Java's English, in French as in English.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BellErrorTextTest {
@@ -53,14 +55,14 @@ class BellErrorTextTest {
     LangRes.french()
   }
 
-  /** The two texts « Mes alertes » shows after opening and after « tester », both failed with [err]. */
-  private fun shown(err: Throwable): Pair<String?, String?> {
+  /** The two texts « Mes alertes » shows: after opening, the alerts failed with [alerts]; after « tester », with [test]. */
+  private fun shown(alerts: Throwable, test: Throwable = alerts): Pair<String?, String?> {
     val repo =
       VigieRepository.forTest(baseUrl = "https://api.test", clock = { NOW_MS }, io = UnconfinedTestDispatcher()) { _, _ ->
         throw IOException("offline")
       }
     val store = PlacesStore(Memory()).apply { save(Choices(listOf(brest), 0)) }
-    val link = BellLink({ BellState.Off }, { Result.failure(err) }, { Result.failure(err) })
+    val link = BellLink({ BellState.Off }, { Result.failure(test) }, { Result.failure(alerts) })
     val vm = HomeViewModel(repo, store, bellLink = link, clock = { NOW_MS })
     vm.openAlerts()
     vm.testBell()
@@ -70,12 +72,11 @@ class BellErrorTextTest {
   @Test
   fun `a raw server error from the bell link is written in words, never as HTTP and a number`() {
     LangRes.english()
-    assertEquals(HomeViewModel.describe(ApiException(503)) to HomeViewModel.describe(ApiException(503)), shown(ApiException(503)))
+    val en = "The Vigie server answered with an error (503)."
+    assertEquals(en to en, shown(ApiException(503)))
     LangRes.french()
-    assertEquals(
-      "Le serveur de Vigie a répondu une erreur (503)." to "Le serveur de Vigie a répondu une erreur (503).",
-      shown(ApiException(503)),
-    )
+    val fr = "Le serveur de Vigie a répondu une erreur (503)."
+    assertEquals(fr to fr, shown(ApiException(503)))
   }
 
   @Test
@@ -92,12 +93,33 @@ class BellErrorTextTest {
   @Test
   fun `the phone's own phrases are shown as they are`() {
     LangRes.english()
-    val en = "The Vigie server cannot take any more phones for now."
-    assertEquals(en to en, shown(IOException(PhoneBells.describe(ApiException(503)))))
+    val full = "The Vigie server cannot take any more phones for now."
+    assertEquals(full to full, shown(PhoneBells.alertsFailure(ApiException(503)), PhoneBells.testFailure(ApiException(503))))
     LangRes.french()
-    val fr = "Le serveur de Vigie ne peut plus prendre de téléphone pour l'instant."
-    assertEquals(fr to fr, shown(IOException(PhoneBells.describe(ApiException(503)))))
-    assertEquals(BellSync.NOT_YET, shown(IOException(BellSync.NOT_YET)).first)
+    val plein = "Le serveur de Vigie ne peut plus prendre de téléphone pour l'instant."
+    assertEquals(plein to plein, shown(PhoneBells.alertsFailure(ApiException(503)), PhoneBells.testFailure(ApiException(503))))
+    // A server from before the alerts: the list says so, the test notification says the server sends none yet.
+    assertEquals(
+      BellSync.NOT_YET to "Le serveur de Vigie n'envoie pas encore de notification.",
+      shown(PhoneBells.alertsFailure(ApiException(404)), PhoneBells.testFailure(ApiException(404))),
+    )
+    val offline = "Pas de réponse du serveur de Vigie. Nouvel essai plus tard."
+    assertEquals(offline to offline, shown(PhoneBells.alertsFailure(IOException("offline")), PhoneBells.testFailure(IOException("offline"))))
+  }
+
+  @Test
+  fun `no status of the server is ever written as HTTP, in French as in English`() {
+    for (english in listOf(false, true)) {
+      if (english) LangRes.english() else LangRes.french()
+      for (status in listOf(400, 401, 403, 404, 429, 500, 502, 503, 504)) {
+        val raw = shown(ApiException(status))
+        val phone = shown(PhoneBells.alertsFailure(ApiException(status)), PhoneBells.testFailure(ApiException(status)))
+        for (text in listOf(raw.first, raw.second, phone.first, phone.second)) {
+          assertFalse("$status, english=$english: $text", text.orEmpty().contains("HTTP"))
+          assertFalse("$status, english=$english: empty", text.isNullOrBlank())
+        }
+      }
+    }
   }
 
   private companion object {
