@@ -251,8 +251,10 @@ class HomeBoardPageTest {
     assertEquals("Le plus fort maintenant · 1 éclair / 100${nb}km²", sub(1.0))
     assertEquals("Le plus fort maintenant · 1 éclair / 100${nb}km²", sub(1.4))
     assertEquals("Le plus fort maintenant · 2 éclairs / 100${nb}km²", sub(1.6))
+    assertEquals("Le plus fort maintenant · 0 éclair / 100${nb}km²", sub(0.0))
     LangRes.english()
     try {
+      assertEquals("Strongest now · 0 strikes / 100${nb}km²", sub(0.0))
       assertEquals("Strongest now · 1 strike / 100${nb}km²", sub(1.0))
       assertEquals("Strongest now · 0.5 strikes / 100${nb}km²", sub(0.5))
       assertEquals("Strongest now · 2 strikes / 100${nb}km²", sub(1.6))
