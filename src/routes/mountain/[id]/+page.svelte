@@ -19,6 +19,7 @@
 		ratingBands
 	} from '#lib/avalanches.js';
 	import { pointCredits } from '#lib/credits.js';
+	import { percent } from '#lib/format.js';
 	import { homeDays, rainBarWidth } from '#lib/homeBoard.js';
 	import { translator } from '#lib/i18n.js';
 	import { ASPECTS, bulletinState, dangerSplit, heightOf, namedAspects, section } from '#lib/mountain.js';
@@ -203,7 +204,7 @@
 			? dot([
 					w.current.tempC != null && f.temp(w.current.tempC),
 					w.current.feelsLikeC != null && tr('mountain.feels', { v: f.temp(w.current.feelsLikeC) }),
-					w.current.humidityPct != null && `${w.current.humidityPct} %`
+					w.current.humidityPct != null && percent(lang, w.current.humidityPct)
 				])
 			: null
 	);

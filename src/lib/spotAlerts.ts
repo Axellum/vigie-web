@@ -319,7 +319,7 @@ export function slotMessage(
 		title: t(lang, 'slotAlert.titleMany', {
 			items: told.map((s) => `${s.place} ${t(lang, `slotAlert.activityLower.${s.activity}`)}`).join(', ')
 		}),
-		body: `${items.join(' ; ')}. ${credit}`
+		body: `${items.join(t(lang, 'slotAlert.sep'))}. ${credit}`
 	};
 }
 

@@ -338,7 +338,7 @@ export function buildNotificationText(params: {
 		const sign = recommendedOffsetMin > 0 ? `+${recommendedOffsetMin}` : String(recommendedOffsetMin);
 		slotNote =
 			lang === 'fr'
-				? ` Créneau conseillé : ${shifted} (${sign} min).`
+				? ` Créneau conseillé\u00a0: ${shifted} (${sign} min).`
 				: ` Suggested departure: ${shifted} (${sign} min).`;
 	}
 

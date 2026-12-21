@@ -361,7 +361,7 @@ describe('the slots', () => {
 		expect(await run(MORNING + 120)).toMatchObject({ told: 2, sent: 1 });
 		expect(titles()).toEqual(['Créneaux · Hossegor · La Centrale surf, Capbreton · La Piste surf']);
 		expect((sends[0].message.notification as { body: string }).body).toBe(
-			"Hossegor · La Centrale\u00a0: surf aujourd'hui de 8 h à 11 h ; Capbreton · La Piste\u00a0: surf aujourd'hui de 9 h à 12 h. " +
+			"Hossegor · La Centrale\u00a0: surf aujourd'hui de 8 h à 11 h\u00a0; Capbreton · La Piste\u00a0: surf aujourd'hui de 9 h à 12 h. " +
 				'Règle de Vigie, pas un conseil de sécurité\u00a0; prévision lue à 6 h 57 (Open-Meteo, Copernicus Marine).'
 		);
 	});

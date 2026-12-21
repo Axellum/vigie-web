@@ -180,7 +180,7 @@ describe('the words', () => {
 		);
 		expect(many.title).toBe('Créneaux · Hossegor surf, Capbreton bateau');
 		expect(many.body).toBe(
-			"Hossegor\u00a0: surf aujourd'hui de 8 h à 11 h ; Capbreton\u00a0: bateau aujourd'hui de 9 h à 15 h. Règle de Vigie, pas un conseil de sécurité\u00a0; prévision lue à 6 h 55."
+			"Hossegor\u00a0: surf aujourd'hui de 8 h à 11 h\u00a0; Capbreton\u00a0: bateau aujourd'hui de 9 h à 15 h. Règle de Vigie, pas un conseil de sécurité\u00a0; prévision lue à 6 h 55."
 		);
 		expect(
 			slotMessage(

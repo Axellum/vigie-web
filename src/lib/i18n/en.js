@@ -1897,5 +1897,9 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'ski.summitFailed': 'Could not load summit weather.',
 	'ski.openNear': 'Open in Near me',
 	'ski.disclaimer':
-		'Massif flat-ground snow model depth, not piste snowpack and not resort opening status. Not for safety.'
+		'Massif flat-ground snow model depth, not piste snowpack and not resort opening status. Not for safety.',
+
+	// Between the places of one notification of gusts and hail, or of slots, as `auroraAlert.sep`.
+	'gustAlert.sep': '; ',
+	'slotAlert.sep': '; '
 });

@@ -52,7 +52,7 @@
 			<div class="tools">
 				<a
 					class="lang"
-					href={langHref(page.url, other)}
+					href={langHref(page.shallow?.url ?? page.url, other)}
 					rel="nofollow"
 					hreflang={other}
 					lang={other}

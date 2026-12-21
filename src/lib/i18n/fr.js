@@ -1932,5 +1932,9 @@ export default {
 	'ski.summitFailed': 'Impossible de charger la météo au sommet.',
 	'ski.openNear': 'Ouvrir dans Autour de moi',
 	'ski.disclaimer':
-		'Modèle de neige en terrain plat par massif, pas l’enneigement des pistes ni l’état d’ouverture. Ne pas utiliser pour la sécurité.'
+		'Modèle de neige en terrain plat par massif, pas l’enneigement des pistes ni l’état d’ouverture. Ne pas utiliser pour la sécurité.',
+
+	// Between the places of one notification of gusts and hail, or of slots, as `auroraAlert.sep`.
+	'gustAlert.sep': ' ; ',
+	'slotAlert.sep': ' ; '
 };
