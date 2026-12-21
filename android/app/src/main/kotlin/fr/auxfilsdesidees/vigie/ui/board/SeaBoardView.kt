@@ -114,6 +114,8 @@ fun SeaBoardView(
   star: BeachStar? = null,
 ) {
   val pal = BoardPalette.current
+  var tab by rememberSaveable { mutableStateOf("plage") }
+  var knots by rememberSaveable { mutableStateOf(false) }
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
       val w = maxWidth.value
@@ -125,6 +127,8 @@ fun SeaBoardView(
             if (note != null) Text(note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
             if (status != null) Text(status, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
           } else {
+            // The tab of the beach, above its head as in the card: Plage, Surf or Vent, the same for every beach.
+            SeaTabsView(tab, pal) { tab = it }
             HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)
             if (note != null) Text(note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
             // The one cursor of the ribbon: the hour chosen (null: now), kept as its time so that it stays on its hour.
@@ -133,26 +137,46 @@ fun SeaBoardView(
             val ribbon = remember(beach, now, offsetS, w, Lang.en) { SeaBoard.ribbon(beach, now, offsetS, w, wide) }
             val index = ribbon?.let { SeaBoard.ribbonIndex(it.hours, chosen) } ?: 0
             val at = ribbon?.let { SeaBoard.ribbonTime(it.hours, index, now) } ?: now
-            // The living scene at the hour chosen, its words under it.
-            val future = at != now
-            val words = remember(beach, at, Lang.en) { SeaScene.words(beach, at, future) }
-            SceneView(remember(beach, at) { SeaScene.moment(beach, at) }, SeaScene.tideWord(SeaScene.tideAt(beach, at)), SeaScene.aria(words), w, at)
-            if (words.isNotEmpty()) SceneWordsView(words, pal)
+            val choose = { i: Int -> chosen = if (i <= 0 || ribbon == null) null else ribbon.hours[i] }
+            if (tab == "plage") {
+              // The living scene at the hour chosen, its words under it.
+              val future = at != now
+              val words = remember(beach, at, Lang.en) { SeaScene.words(beach, at, future) }
+              SceneView(remember(beach, at) { SeaScene.moment(beach, at) }, SeaScene.tideWord(SeaScene.tideAt(beach, at)), SeaScene.aria(words), w, at)
+              if (words.isNotEmpty()) SceneWordsView(words, pal)
+            }
             if (ribbon != null) {
-              val choose = { i: Int -> chosen = if (i <= 0) null else ribbon.hours[i] }
               RibbonView(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, offsetS), wide, pal, choose)
               // The hours around the hour chosen, the card's table; a touch on one chooses it.
-              SeaScene.table(beach, ribbon.hours, index, w, offsetS, wide)?.let { HoursTableView(it, pal, choose) }
+              if (tab == "plage") SeaScene.table(beach, ribbon.hours, index, w, offsetS, wide)?.let { HoursTableView(it, pal, choose) }
             }
-            // What the sea is made of stands in for the activities, at the height of their rows, when a tile asks for it.
-            val parts = SeaBoard.parts(beach, at, offsetS, w, SeaBoard.partsHeight(beach))
-            var open by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
-            TilesView(beach, at, offsetS, w, pal, parts != null, open && parts != null) { open = !open }
-            if (open && parts != null) PartsView(parts, pal) { open = false }
-            else SeaBoard.activities(beach, now, offsetS).takeIf { it.isNotEmpty() }?.let { ActivitiesView(it, SeaBoard.ticks(now, offsetS), w, pal, bells) }
+            val activities: @Composable () -> Unit = {
+              SeaBoard.activities(beach, now, offsetS).takeIf { it.isNotEmpty() }?.let { ActivitiesView(it, SeaBoard.ticks(now, offsetS), w, pal, bells) }
+            }
+            when (tab) {
+              "surf" -> {
+                // The profile of the floor chosen (null: the card's choice), for this beach.
+                var profile by rememberSaveable(beach.spot.id) { mutableStateOf<Int?>(null) }
+                val page = remember(beach, at, now, offsetS, profile, Lang.en) { SeaSurf.page(beach, at, now, offsetS, profile) }
+                val sea = SeaBoard.parts(beach, at, offsetS, if (wide) (w - 28) / 2 else w)
+                SurfView(page, null, w, wide, pal, { sea?.let { PartsView(it, pal) } }) { profile = it }
+              }
+              "wind" -> {
+                val hours = ribbon?.hours ?: emptyList()
+                val page = remember(beach, at, hours, index, w, offsetS, knots, Lang.en) { SeaWind.page(beach, at, hours, index, w, offsetS, knots) }
+                WindView(page, knots, w, pal, null, activities, { knots = it }, choose)
+              }
+              else -> {
+                // What the sea is made of stands in for the activities, at the height of their rows, when a tile asks for it.
+                val parts = SeaBoard.parts(beach, at, offsetS, w, SeaBoard.partsHeight(beach))
+                var open by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
+                TilesView(beach, at, offsetS, w, pal, parts != null, open && parts != null) { open = !open }
+                if (open && parts != null) PartsView(parts, pal) { open = false } else activities()
+              }
+            }
           }
         }
-        beach?.let(SeaBoard::credits)?.let {
+        beach?.let { SeaBoard.credits(it, floor = tab == "surf") }?.let {
           Text(it, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
         }
       }
@@ -304,7 +328,7 @@ private fun TilesView(b: Beach, now: Long, offsetS: Int, w: Float, pal: BoardPal
 }
 
 @Composable
-private fun TileView(t: SeaBoard.Tile, pal: BoardPalette, modifier: Modifier, open: Boolean = false, onParts: () -> Unit = {}) {
+internal fun TileView(t: SeaBoard.Tile, pal: BoardPalette, modifier: Modifier, open: Boolean = false, onParts: () -> Unit = {}) {
   val colour = tileInk(pal, t.tone)
   val shape = RoundedCornerShape(12.dp)
   val touch =
@@ -338,7 +362,7 @@ class SlotBells(val followed: Set<String>, val onBell: (String) -> Unit)
  * by the minimum touch target of Compose.
  */
 @Composable
-private fun ActivitiesView(rows: List<SeaBoard.ActivityRow>, ticks: List<String>, w: Float, pal: BoardPalette, bells: SlotBells? = null) {
+internal fun ActivitiesView(rows: List<SeaBoard.ActivityRow>, ticks: List<String>, w: Float, pal: BoardPalette, bells: SlotBells? = null) {
   val (nameW, verdW) = SeaBoard.activityWidths(w)
   val left = nameW + 8 + verdW
   Column {
@@ -447,11 +471,13 @@ private fun Strip(strip: List<String?>, pal: BoardPalette, modifier: Modifier) {
  * towards where it goes, as long as it is high) beside the three rows, in the height of the activities, and a line of note.
  */
 @Composable
-private fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: () -> Unit) {
+internal fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: (() -> Unit)? = null) {
   val measurer = rememberTextMeasurer()
+  // In the place of the activities, their height; on the Surf tab (no height asked), the rose's side, three rows at least.
+  val bodyH = if (p.bodyH > 0) p.bodyH else max(p.s, 138f)
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SectionHeader(p.title, pal) {
-      Text(
+      if (onBack != null) Text(
         SeaBoard.activitiesBack(),
         color = pal.accent,
         fontSize = fs(11f),
@@ -461,7 +487,7 @@ private fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: () -> Uni
         modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onBack).padding(start = 10.dp),
       )
     }
-    Row(Modifier.fillMaxWidth().height(p.bodyH.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().height(bodyH.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       Canvas(Modifier.size(p.s.dp).semantics { contentDescription = p.title }) {
         val k = density
         val o = Offset(p.s / 2 * k, p.s / 2 * k)
@@ -479,7 +505,7 @@ private fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: () -> Uni
       Column(Modifier.weight(1f)) {
         p.parts.forEachIndexed { i, part ->
           Row(
-            Modifier.fillMaxWidth().height((p.bodyH / 3).dp).then(if (i > 0) Modifier.drawTopRule(pal.rule) else Modifier),
+            Modifier.fillMaxWidth().height((bodyH / 3).dp).then(if (i > 0) Modifier.drawTopRule(pal.rule) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
@@ -496,7 +522,7 @@ private fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: () -> Uni
         }
       }
     }
-    Text(p.note, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(p.note, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = if (p.bodyH > 0) 1 else 3, overflow = TextOverflow.Ellipsis)
   }
 }
 

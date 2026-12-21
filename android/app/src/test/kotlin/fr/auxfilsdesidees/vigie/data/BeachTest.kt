@@ -18,6 +18,7 @@ class BeachTest {
   private val activities = fixture("beach_corsaires_activities.json")
   private val point = fixture("beach_corsaires_point.json")
   private val bathing = fixture("beach_corsaires_bathing.json")
+  private val seabed = fixture("beach_corsaires_seabed.json")
   private val t0 = 1795856400L
 
   private class Memory : Shelf {
@@ -117,7 +118,7 @@ class BeachTest {
   }
 
   @Test
-  fun `the reader asks the four routes at the spot's point, then the water once an hour`() = runTest {
+  fun `the reader asks the five routes at the spot's point, then the water once an hour and the floor once a day`() = runTest {
     val asked = mutableListOf<String>()
     var clock = t0 * 1000
     val shelf = Memory()
@@ -125,6 +126,7 @@ class BeachTest {
       BeachReader("https://api.test", shelf, clock = { clock }) { url ->
         asked += url
         when {
+          url.endsWith("/seabed") -> seabed
           "/v1/surf/spots/" in url -> surf
           "/v1/activities/" in url -> activities
           "/v1/point?" in url -> point
@@ -138,19 +140,72 @@ class BeachTest {
     assertTrue("https://api.test/v1/activities/biarritz-plage-des-corsaires" in asked)
     assertTrue("https://api.test/v1/point?lat=43.5074&lon=-1.5375&compact=false&marine=true" in asked)
     assertTrue("https://api.test/v1/sea/places?type=bathing&near_lat=43.5074&near_lon=-1.5375&radius_km=2&limit=20" in asked)
+    assertTrue("https://api.test/v1/surf/spots/biarritz-plage-des-corsaires/seabed" in asked)
+    assertEquals(5, b.seabed!!.profiles.size)
     assertEquals(listOf("biarritz-plage-des-corsaires"), shelf.names())
 
     asked.clear()
     clock += 20 * 60_000
-    assertEquals(15.7, reader.read("biarritz-plage-des-corsaires").waterC!!, 0.0)
+    val again = reader.read("biarritz-plage-des-corsaires")
+    assertEquals(15.7, again.waterC!!, 0.0)
     assertEquals(2, asked.size)
-    assertTrue(asked.none { "/v1/point" in it || "/v1/sea/places" in it })
+    assertTrue(asked.none { "/v1/point" in it || "/v1/sea/places" in it || it.endsWith("/seabed") })
+    // The floor not asked again is the one read before.
+    assertEquals(5, again.seabed!!.profiles.size)
 
     asked.clear()
     clock += 60 * 60_000
     reader.read("biarritz-plage-des-corsaires")
     assertTrue(asked.any { "/v1/point" in it })
-    assertTrue(asked.none { "/v1/sea/places" in it })
+    assertTrue(asked.none { "/v1/sea/places" in it || it.endsWith("/seabed") })
+
+    asked.clear()
+    clock += 24 * 3600_000L
+    reader.read("biarritz-plage-des-corsaires")
+    assertTrue(asked.any { it.endsWith("/seabed") })
+  }
+
+  @Test
+  fun `the sea floor is kept as the integration keeps it, a spot outside the survey as none for a day`() {
+    val b = BeachParser.beach(BeachParser.keep(surf, activities, null, null, t0, seabed = seabed)!!)!!
+    val f = b.seabed!!
+    assertEquals(-100, f.fromM)
+    assertEquals(5, f.stepM)
+    assertEquals(listOf(-150, -75, 0, 75, 150), f.offsetsM)
+    assertEquals(listOf(121, 121, 121, 121, 121), f.profiles.map { it.size })
+    assertEquals(listOf(77, 84, 93, 100, 101), f.profiles[2].take(5))
+    assertEquals(85, f.derived.shorelineM)
+    assertEquals(2.2, f.derived.upperSlopePct!!, 0.0)
+    assertEquals(0.5, f.derived.barAmplitudeM!!, 0.0)
+    assertEquals(180, f.derived.barCrestM)
+    assertEquals(3, f.derived.profilesWithBar)
+    assertTrue(f.survey!!.startsWith("2020-2022"))
+    assertTrue(f.credit!!.startsWith("Shom - IGN"))
+    // Its licence and its warning are kept, as the API gives them; without `derived`, nothing worked out is said to be.
+    assertEquals("Licence Ouverte 2.0 (Etalab, April 2017)", f.licence)
+    assertTrue(f.notForNavigation)
+    assertTrue(f.derived.given)
+    val bare = seabed.replace("\"not_for_navigation\":true", "\"not_for_navigation\":false").replace("\"derived\":{", "\"derived_was\":{")
+    assertTrue(bare != seabed)
+    val fb = BeachParser.beach(BeachParser.keep(surf, activities, null, null, t0, seabed = bare)!!)!!.seabed!!
+    assertFalse(fb.notForNavigation)
+    assertFalse(fb.derived.given)
+    assertNull(fb.derived.barAmplitudeM)
+    // A gap of the survey stays a gap.
+    val gap = seabed.replaceFirst("[77,84,", "[null,84,")
+    assertTrue(gap != seabed)
+    assertEquals(listOf(null, 84), BeachParser.beach(BeachParser.keep(surf, activities, null, null, t0, seabed = gap)!!)!!.seabed!!.profiles[2].take(2))
+    // Outside the survey: none, read at this time (not asked again for a day); not read: the floor read before.
+    val out = BeachParser.keep(surf, activities, null, null, t0, seabed = "{\"spot_id\":\"x\",\"status\":\"not_surveyed\"}")!!
+    assertNull(BeachParser.beach(out)!!.seabed)
+    assertEquals(t0, BeachParser.readAt(out, "seabed_utc"))
+    val kept = BeachParser.keep(surf, activities, null, null, t0, seabed = seabed)!!
+    val later = BeachParser.keep(surf, activities, null, null, t0 + 600, kept)!!
+    assertEquals(5, BeachParser.beach(later)!!.seabed!!.profiles.size)
+    assertEquals(f.licence, BeachParser.beach(later)!!.seabed!!.licence)
+    assertEquals(t0, BeachParser.readAt(later, "seabed_utc"))
+    // An answer that is not one (an instance older than the route) keeps the floor before.
+    assertEquals(5, BeachParser.beach(BeachParser.keep(surf, activities, null, null, t0 + 600, kept, "{}")!!)!!.seabed!!.profiles.size)
   }
 
   @Test
