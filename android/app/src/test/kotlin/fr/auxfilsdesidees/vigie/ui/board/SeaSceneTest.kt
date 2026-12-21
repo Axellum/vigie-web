@@ -143,6 +143,27 @@ class SeaSceneTest {
   }
 
   @Test
+  fun `a moving scene reads again each second whether the phone lets it move, not at each frame`() {
+    val ms = 1_000_000L
+    val start = 7_000 * ms
+    assertEquals(1_000L, SeaScene.CHECK_MS)
+    assertFalse(SeaScene.checkDue(start, start))
+    assertFalse(SeaScene.checkDue(start, start + 999 * ms))
+    assertTrue(SeaScene.checkDue(start, start + 1_000 * ms))
+    // at 30 frames a second, 10 s of moving read it about ten times
+    var last = start
+    var reads = 0
+    for (f in 1..300) {
+      val now = start + f * 33 * ms + f * ms / 3
+      if (SeaScene.checkDue(last, now)) {
+        last = now
+        reads++
+      }
+    }
+    assertTrue("$reads", reads in 9..10)
+  }
+
+  @Test
   fun `a height of waves takes its step at 0,5, 1,25, 2,5 and 4 m, the card's`() {
     val steps = listOf(0.0 to 0, 0.49 to 0, 0.5 to 1, 1.2 to 1, 1.25 to 2, 2.49 to 2, 2.5 to 3, 3.99 to 3, 4.0 to 4, 7.64 to 4)
     for ((m, s) in steps) assertEquals("$m m", s, SeaScene.waveStep(m))

@@ -123,6 +123,12 @@ object SeaScene {
    */
   fun waitMs(everyMs: Long, begunNs: Long, nowNs: Long): Long = max(0L, everyMs - LEAD_MS - max(0L, nowNs - begunNs) / 1_000_000L)
 
+  /** How often a moving scene reads again whether the phone lets it move (ms), should a change not have been told. */
+  const val CHECK_MS = 1_000L
+
+  /** Whether it is time to read that again: [CHECK_MS] or more since [lastNs], at the frame [nowNs] (same clock). */
+  fun checkDue(lastNs: Long, nowNs: Long): Boolean = nowNs - lastNs >= CHECK_MS * 1_000_000L
+
   /** The [Moment] of [at] (the hour chosen, or now). */
   fun moment(b: Beach, at: Long): Moment {
     val sea = seaAt(b, at)

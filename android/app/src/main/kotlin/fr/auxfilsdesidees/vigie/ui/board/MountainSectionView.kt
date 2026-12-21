@@ -154,8 +154,9 @@ internal fun MountainSectionView(
   // Whether the section can move: on screen, the app in front, the animations on and no battery saver (the Mer's rule).
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
   var seen by remember { mutableStateOf(false) }
-  val still = sceneStill(lifecycle)
-  val saving = powerSave()
+  val gate = rememberMotionGate(lifecycle)
+  val still = gate.still
+  val saving = gate.saving
   val started = lifecycle.isAtLeast(Lifecycle.State.STARTED)
   val runs = SeaScene.runs(seen, still, started, saving)
   // Out of sight, in the background, with the animations off or the battery saver on, the play stops (it does not wait).
@@ -212,7 +213,7 @@ internal fun MountainSectionView(
         }
       }
     }
-    SectionPane(h, footM, topM, span, ground, dated, bands, now, off, w, pal, runs) { seen = it }
+    SectionPane(h, footM, topM, span, ground, dated, bands, now, off, w, pal, runs, gate::refresh) { seen = it }
     Spacer(Modifier.height(2.dp))
     SectionRibbon(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, off), pal, choose)
     val tiles = MountainSection.tiles(h, footM, topM)
@@ -252,6 +253,7 @@ private fun SectionPane(
   w: Float,
   pal: BoardPalette,
   runs: Boolean,
+  check: () -> Unit,
   onSeen: (Boolean) -> Unit,
 ) {
   val measurer = rememberTextMeasurer()
@@ -259,7 +261,7 @@ private fun SectionPane(
   val light = pal.theme == TempScale.Theme.Light
   var touches by remember { mutableIntStateOf(0) }
   val motion = remember(h) { MountainSection.motion(h) }
-  val clock = sceneClock(runs, SeaScene.wakeKey(h.ts) to touches, MountainSection.frameMs(h, motion))
+  val clock = sceneClock(runs, SeaScene.wakeKey(h.ts) to touches, MountainSection.frameMs(h, motion), check)
   Canvas(
     Modifier.width(w.dp)
       .height(PANE_H.dp)
