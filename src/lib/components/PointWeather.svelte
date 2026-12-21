@@ -211,7 +211,7 @@
 							<span class="data small">{number(lang, b.r)}<span class="visually-hidden">{' mm/h'}</span></span
 							>
 							<span class="muted small"
-								>{b.known ? fmt.hour(b.at) : tr('w.rainStep', { m: 5 * (i + 1) })}</span
+								>{b.known ? fmt.hour(b.at, weather.utcOffsetS) : tr('w.rainStep', { m: 5 * (i + 1) })}</span
 							>
 						</li>
 					{/each}

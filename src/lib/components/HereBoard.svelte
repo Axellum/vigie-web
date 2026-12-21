@@ -164,7 +164,7 @@
 							fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
 						/>
 						{#if i % Math.max(1, Math.round(bars.length / 4)) === 0 && b.known}
-							<text x={i * bw + 1} y={RAIN_H + 12} class="lbl">{f.hour(b.at)}</text>
+							<text x={i * bw + 1} y={RAIN_H + 12} class="lbl">{f.hour(b.at, w?.utcOffsetS)}</text>
 						{/if}
 					{/each}
 				</svg>
@@ -172,7 +172,9 @@
 					<!-- A kept place: read at about 1 km; said when only quarter hours exist there. -->
 					<p class="fine">
 						{bars[0]?.minutes === 5
-							? tr(s.shownFineForecast ? 'start.rainFineAll' : 'start.rainFine', { time: f.hour(s.readAt) })
+							? tr(s.shownFineForecast ? 'start.rainFineAll' : 'start.rainFine', {
+									time: f.hour(s.readAt, w?.utcOffsetS)
+								})
 							: tr('w.rainQuarterOnly')}
 					</p>
 				{/if}
@@ -241,7 +243,7 @@
 					{#each tideNext.slice(0, 2) as e (e.t)}
 						<p class="s">
 							{tr(e.kind === 'high' ? 'fig.nextHigh' : 'fig.nextLow')}
-							{f.hour(e.t)} ({f.signed(e.h)})
+							{f.hour(e.t, w?.utcOffsetS)} ({f.signed(e.h)})
 						</p>
 					{/each}
 				</section>

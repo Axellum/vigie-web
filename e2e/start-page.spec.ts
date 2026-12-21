@@ -39,8 +39,9 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 	await expect(page.getByTestId('site-dock').locator('[data-view="map"]')).toHaveAttribute('href', '/');
 
 	const now = page.getByRole('region', { name: /^Maintenant/ });
-	await expect(now.getByText('4,4°')).toBeVisible();
-	await expect(now.getByText('ressenti 2,8°')).toBeVisible();
+	// Whole degrees, as the card writes them (4.4 and 2.8 °C recorded).
+	await expect(now.getByText('4°', { exact: true })).toBeVisible();
+	await expect(now.getByText('ressenti 3°')).toBeVisible();
 	await expect(now.getByText('998 hPa')).toBeVisible();
 	await expect(now.getByText('94 %')).toBeVisible();
 
@@ -162,4 +163,26 @@ test('without a place, the home page opens the first followed one, else asks for
 	await page.goto('/home?lang=fr');
 	await expect(page).toHaveURL(/\/home\?lang=fr#45\.924,6\.869,100$/);
 	await expect(page.getByRole('region', { name: 'Maintenant · Chamonix' })).toBeVisible();
+});
+
+// The hours of a place are written at its own clock, not the reader's (Europe/Paris in these tests): the answer's offset set to
+// that of La Réunion (UTC+4), the time of « Maintenant » and the hours of the rain of the hour are 18 h, not Paris's 15 h.
+test('the start page writes the hours at the clock of the place, not the reader’s', async ({ page }) => {
+	await at(page);
+	await page.context().route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			json.utcOffsetS = 4 * 3600;
+			await route.fulfill({ response, json });
+		}
+	);
+	await page.goto('/home?lang=fr#45.924,6.869,50');
+	// server_utc + 60 s is 14 h 18 UTC on 2026-12-19: 18 h 18 at UTC+4, 15 h 18 in Paris.
+	const now = page.getByRole('region', { name: /^Maintenant/ });
+	await expect(now.locator('header time')).toHaveText(/^18\s?h\s?18$/, { timeout: 15_000 });
+	// The steps of the rain of the hour start at 14 h 15 UTC: their first label is 18 h 15.
+	const rain = page.getByRole('region', { name: 'Pluie dans l’heure' });
+	await expect(rain.locator('text.lbl').first()).toHaveText(/^18\s?h\s?15$/);
 });

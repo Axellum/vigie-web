@@ -326,7 +326,7 @@
 				{
 					lat: coord(s.weatherNode.lat, 'N', 'S'),
 					lon: coord(s.weatherNode.lon, 'E', lang === 'fr' ? 'O' : 'W'),
-					time: fmt.hour(s.readAt)
+					time: fmt.hour(s.readAt, s.w?.utcOffsetS)
 				}
 			)}
 		</p>
