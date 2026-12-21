@@ -15,6 +15,7 @@ import {
 	type TideFieldStyle
 } from './tideField';
 
+import { CASING, TIDE_LINES } from './tideFieldPalette';
 export type TideTheme = 'dark' | 'light';
 export type TideBefore = string | (() => string | undefined);
 
@@ -244,6 +245,18 @@ export class TideFieldPainter {
 		};
 
 		add({
+			id: 'tide-field-casing',
+			type: 'line',
+			source: VECTOR_SOURCE,
+			filter: ['in', ['get', 'kind'], ['literal', ['contour', 'iso1', 'iso2', 'bm', 'pm']]],
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: {
+				'line-color': CASING.dark.color,
+				'line-width': ['match', ['get', 'kind'], 'pm', 6.4, 'iso1', 4.4, 'bm', 4.6, 3.6],
+				'line-opacity': CASING.dark.opacity
+			}
+		});
+		add({
 			id: 'tide-field-contour-zero',
 			type: 'line',
 			source: VECTOR_SOURCE,
@@ -404,17 +417,27 @@ export class TideFieldPainter {
 		) => {
 			if (map.getLayer(layer)) map.setPaintProperty(layer, prop, val);
 		};
-		set('tide-field-contour-zero', 'line-color', light ? '#475569' : '#cbd5e1');
-		set('tide-field-contour-zero', 'line-opacity', light ? 0.62 : 0.56);
+		const L = TIDE_LINES[light ? 'light' : 'dark'];
+		const casing = CASING[light ? 'light' : 'dark'];
+		set('tide-field-casing', 'line-color', casing.color);
+		set('tide-field-casing', 'line-opacity', casing.opacity);
+		set('tide-field-contour-zero', 'line-color', L.contourZero.color);
+		set('tide-field-contour-zero', 'line-opacity', L.contourZero.opacity);
 		set('tide-field-contour', 'line-color', [
 			'match',
 			['get', 'sign'],
 			'pos',
-			light ? '#0284c7' : '#38d9f5',
-			light ? '#4338ca' : '#818cf8'
+			L.contourPos.color,
+			L.contourNeg.color
 		]);
-		set('tide-field-contour', 'line-opacity', light ? 0.78 : 0.72);
-		set('tide-field-iso', 'line-color', light ? '#0369a1' : '#7df3ff');
+		set('tide-field-contour', 'line-opacity', [
+			'match',
+			['get', 'sign'],
+			'pos',
+			L.contourPos.opacity,
+			L.contourNeg.opacity
+		]);
+		set('tide-field-iso', 'line-color', L.iso1.color);
 		set('tide-field-iso', 'line-width', [
 			'match',
 			['get', 'kind'],
@@ -422,18 +445,13 @@ export class TideFieldPainter {
 			light ? 2.1 : 1.8,
 			light ? 1.55 : 1.35
 		]);
-		set('tide-field-iso', 'line-opacity', [
-			'match',
-			['get', 'kind'],
-			'iso1',
-			light ? 0.84 : 0.72,
-			light ? 0.56 : 0.44
-		]);
-		set('tide-field-bm', 'line-color', light ? '#4f46e5' : '#a78bfa');
-		set('tide-field-bm', 'line-opacity', light ? 0.92 : 0.88);
+		set('tide-field-iso', 'line-opacity', ['match', ['get', 'kind'], 'iso1', L.iso1.opacity, L.iso2.opacity]);
+		set('tide-field-bm', 'line-color', L.bm.color);
+		set('tide-field-bm', 'line-opacity', L.bm.opacity);
 		set('tide-field-pm-glow', 'line-color', light ? '#0891b2' : '#22d3ee');
 		set('tide-field-pm-glow', 'line-opacity', light ? 0.36 : 0.34);
-		set('tide-field-pm', 'line-color', light ? '#0e7490' : '#7df3ff');
+		set('tide-field-pm', 'line-color', L.pm.color);
+		set('tide-field-pm', 'line-opacity', L.pm.opacity);
 		set('tide-field-pm', 'line-width', light ? 3.2 : 2.8);
 		set('tide-field-contour-label', 'text-color', [
 			'match',

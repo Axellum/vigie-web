@@ -30,6 +30,7 @@
 	import { hazardRow, warningRow } from '#lib/rows.js';
 	import { nearSurfSpots, surfText } from '#lib/surf.js';
 	import { tideSourceText } from '#lib/tideSource.js';
+	import { tideReading } from '#lib/tides.js';
 	import { droughtAvailabilityOf, droughtSummary, droughtText } from '#lib/drought.js';
 	import { avalancheLevelLabel, avalancheText } from '#lib/avalanches.js';
 	import { catnatSummary } from '#lib/catnat.js';
@@ -423,8 +424,8 @@
 
 <!-- Tide -------------------------------------------------------------------------------------------------- -->
 {#snippet tideSummary()}
-	{#if s.tide.value?.now}
-		{@const n = s.tide.value.now}
+	{#if s.tide.value && tideReading(s.tide.value, s.tide.now)}
+		{@const n = tideReading(s.tide.value, s.tide.now)!}
 		<div class="figs">
 			<div>
 				<p class="fig">{signed(n.h)}</p>
@@ -449,7 +450,7 @@
 	{/if}
 {/snippet}
 {#snippet tideDetails()}
-	{#if s.tide.value}<TideCurve {lang} {units} curve={s.tide.value} now={s.tide.loadedAt} />{/if}
+	{#if s.tide.value}<TideCurve {lang} {units} curve={s.tide.value} now={s.tide.now} />{/if}
 	{#if nearSurfSpots(s.cell)}<p class="small"><a href="/surf">{surfText(lang, 'tideLink')}</a></p>{/if}
 {/snippet}
 

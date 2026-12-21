@@ -11,6 +11,7 @@
 		extremesShown,
 		midnights,
 		showsFrenchCoefficient,
+		tideReading,
 		type TideCurve
 	} from '#lib/tides.js';
 	import { tideSourceText } from '#lib/tideSource.js';
@@ -82,13 +83,16 @@
 		}
 		return out;
 	});
-	const nowInside = $derived(now >= curve.start && now <= curve.end);
+	// The API's reading of "now" is of the moment the curve was asked: grown old, it is not told as the tide now (nor the pill
+	// and the dot that stand for it); the page asks the curve again (`TideAt.refreshIfOld`).
+	const reading = $derived(tideReading(curve, now));
+	const nowInside = $derived(now >= curve.start && now <= curve.end && (!curve.now || reading != null));
 	const nowPct = $derived(Math.max(0, Math.min(100, (geometry.x(now) / W) * 100)));
 	const nowLabelPct = $derived(Math.max(9, Math.min(91, nowPct)));
 	const nowDotY = $derived.by<number | null>(() => {
 		if (!nowInside) return null;
-		if (curve.now && Math.abs(curve.now.t - now) <= 1800) {
-			return (geometry.y(curve.now.h) / H) * 100;
+		if (reading) {
+			return (geometry.y(reading.h) / H) * 100;
 		}
 		const hs = curve.heights;
 		for (let i = 1; i < hs.length; i++) {
@@ -102,7 +106,7 @@
 		return null;
 	});
 	const french = $derived(curve.cell != null && showsFrenchCoefficient(curve.cell.lat, curve.cell.lon));
-	const next = $derived(curve.now?.trend === 'rising' ? curve.now.nextHigh : (curve.now?.nextLow ?? null));
+	const next = $derived(reading?.trend === 'rising' ? reading.nextHigh : (reading?.nextLow ?? null));
 	const zero = $derived(geometry.low < 0 && geometry.high > 0 ? geometry.y(0) : null);
 	const zeroPct = $derived(zero != null ? (zero / H) * 100 : null);
 	const highPct = $derived((geometry.y(geometry.high) / H) * 100);
@@ -114,10 +118,10 @@
 </script>
 
 <div class="tide card">
-	{#if curve.now}
+	{#if reading}
 		<p class="now">
-			<strong>{tr(curve.now.trend === 'rising' ? 'tide.rising' : 'tide.falling')}</strong>
-			<span class="data">{signed(curve.now.h)}</span>
+			<strong>{tr(reading.trend === 'rising' ? 'tide.rising' : 'tide.falling')}</strong>
+			<span class="data">{signed(reading.h)}</span>
 			{#if next}
 				· {tr(next.kind === 'high' ? 'tide.nextHigh' : 'tide.nextLow', {
 					time: hour(next.t),
@@ -337,7 +341,6 @@
 		position: absolute;
 		transform: translateX(-50%);
 		font-size: 10.5px;
-		opacity: 0.78;
 		white-space: nowrap;
 	}
 	.extremes {

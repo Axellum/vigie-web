@@ -30,13 +30,18 @@
 	$effect(() => {
 		curve = tide.value;
 	});
+	// The reading of "now" grows old: the curve is asked again (the clock moves every minute).
+	$effect(() => {
+		const now = tide.now;
+		untrack(() => tide.refreshIfOld(now));
+	});
 </script>
 
 {#if at && tide.state && !tide.none}
 	<section class="block tides">
 		<svelte:element this={heading}>{tr('tide.title')}</svelte:element>
 		{#if tide.value}
-			<TideCurve {lang} curve={tide.value} now={tide.loadedAt} />
+			<TideCurve {lang} curve={tide.value} now={tide.now} />
 			<Credits {lang} credits={[tide.value.attribution]} />
 		{:else if tide.state.status === 'error'}
 			<p class="note">{tr('tide.failed')}</p>

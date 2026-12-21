@@ -41,7 +41,7 @@
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import { onMount, tick, untrack } from 'svelte';
-	import { goto, replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { Feature, FeatureCollection } from 'geojson';
@@ -67,6 +67,7 @@
 	import { TideFieldLayer } from '#lib/tideFieldLayer.svelte.js';
 	import { TIDE_FIELD_STYLES } from '#lib/tideField.js';
 	import { hasRainOrClouds, rainStepsBack, restoredWhile } from '#lib/tideBackoff.js';
+	import { tideLegendVars } from '#lib/tideFieldPalette.js';
 	import { tideSourceText } from '#lib/tideSource.js';
 	import type { TideCurve } from '#lib/tides.js';
 	import { SargassumLayer } from '#lib/sargassumLayer.svelte.js';
@@ -1230,7 +1231,12 @@
 			// Read once: a reload does not turn the tides on again.
 			const clean = new URL(page.url.href);
 			clean.searchParams.delete('marees');
-			replaceState(clean.pathname + clean.search + clean.hash, page.state);
+			void goto(clean.pathname + clean.search + clean.hash, {
+				replace: true,
+				shallow: true,
+				reset: false,
+				state: page.state
+			});
 		}
 		shell.hydrate({
 			innerWidth: window.innerWidth,
@@ -2618,7 +2624,11 @@
 												>
 											</p>
 										{/if}
-										<div class="tide-visual-legend" aria-hidden="true">
+										<div
+											class="tide-visual-legend"
+											style={tideLegendVars(dark ? 'dark' : 'light')}
+											aria-hidden="true"
+										>
 											{#if tideField.style === 'shaded'}
 												<span class="swatch-item">
 													<span class="swatch swatch-grad"></span>
@@ -2665,9 +2675,10 @@
 											{/if}
 										</div>
 										<p class="muted small">
-											{tr(`tide.legend.${tideField.style}`, {
-												model: tideField.meta?.model ?? 'FES2022b'
-											})}
+											{tr(`tide.legend.${tideField.style}`)}
+											{#if tideField.meta?.model}{tr('tide.legend.model', {
+													model: tideField.meta.model
+												})}{/if}
 										</p>
 										{#if tideField.status === 'failed' || tideField.gridStatus === 'failed'}
 											<p class="muted small">{tr('tide.fieldFailed')}</p>
@@ -3406,14 +3417,15 @@
 		width: 22px;
 		height: 6px;
 		border-radius: 3px;
-		background: linear-gradient(90deg, #1e3a8a, #2b6f93, #22d3ee);
+		outline: 1px solid var(--muted);
+		background: linear-gradient(90deg, var(--tl-deep), var(--tl-mid), var(--tl-high));
 	}
 	.swatch-pm {
 		display: inline-flex;
 		align-items: center;
 		gap: 2px;
 		font-size: 8px;
-		color: #7df3ff;
+		color: var(--tl-pm);
 		line-height: 1;
 	}
 	.swatch-pm i {
@@ -3421,38 +3433,44 @@
 		width: 14px;
 		height: 3px;
 		border-radius: 2px;
-		background: #7df3ff;
-		box-shadow: 0 0 4px rgba(56, 232, 255, 0.7);
+		background: var(--tl-pm);
+		opacity: var(--tl-pm-o);
 	}
 	.swatch-iso {
 		width: 20px;
 		height: 0;
-		border-top: 2px dashed rgba(125, 243, 255, 0.8);
+		border-top: 2px dashed var(--tl-iso2);
+		opacity: var(--tl-iso2-o);
 	}
 	.swatch-bm {
 		width: 20px;
 		height: 0;
-		border-top: 2px dashed #a78bfa;
+		border-top: 2px dashed var(--tl-bm);
+		opacity: var(--tl-bm-o);
 	}
 	.swatch-cpos {
 		width: 18px;
 		height: 0;
-		border-top: 2px solid #38d9f5;
+		border-top: 2px solid var(--tl-contourPos);
+		opacity: var(--tl-contourPos-o);
 	}
 	.swatch-czero {
 		width: 18px;
 		height: 0;
-		border-top: 1.5px dashed #cbd5e1;
+		border-top: 1.5px dashed var(--tl-contourZero);
+		opacity: var(--tl-contourZero-o);
 	}
 	.swatch-cneg {
 		width: 18px;
 		height: 0;
-		border-top: 2px solid #818cf8;
+		border-top: 2px solid var(--tl-contourNeg);
+		opacity: var(--tl-contourNeg-o);
 	}
 	.swatch-prism {
 		width: 20px;
 		height: 8px;
 		border-radius: 2px;
-		background: linear-gradient(90deg, #163b6e 0%, #2b6f93 48%, #7df3ff 100%);
+		outline: 1px solid var(--muted);
+		background: linear-gradient(90deg, var(--tl-deep), var(--tl-mid), var(--tl-high));
 	}
 </style>

@@ -610,6 +610,13 @@ export class PlaceState {
 			untrack(() => this.tide.follow(at));
 		});
 
+		// The reading of "now" of the tide grows old: the curve is asked again (the clock moves every minute).
+		$effect(() => {
+			if (!this.tide.value?.now) return;
+			const now = this.tide.now;
+			untrack(() => this.tide.refreshIfOld(now));
+		});
+
 		$effect(() => {
 			if (!this.sargassumAsked) return;
 			untrack(() => void this.#loadSargassum());
