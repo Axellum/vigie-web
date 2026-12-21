@@ -1,0 +1,1 @@
+- The home face of the widget draws the Home Assistant card of vigie-api ea68025: snow said « Il neige », the rain's words and blues at 2 and 8 mm/h, no dash for an unknown value, « Il pleut » with no strength and a dashed mark for a rain of now whose rate is not known, « 1 éclair ».

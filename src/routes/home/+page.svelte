@@ -32,7 +32,6 @@
 	import { aqiBand } from '#lib/weatherCharts.js';
 	import {
 		atNight,
-		barHeight,
 		boardPalette,
 		gustWritten,
 		measuredNow,
@@ -41,6 +40,9 @@
 		rainFirst,
 		rainHalfHour,
 		rainHeadOf,
+		ratedPeak,
+		stepHeight,
+		NO_RATE_DASH,
 		boltSvg,
 		stormColour,
 		stormKey,
@@ -217,7 +219,7 @@
 	const first = $derived(rainFirst(bars, now, measuredNow(w?.rain, now)));
 	const half = $derived(rainHalfHour(w?.rain));
 	const quarters = $derived(rainQuarters(bars, now));
-	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
+	const peak = $derived(ratedPeak(bars));
 	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
 	const rainHead = $derived.by(() => {
 		const h = rainHeadOf(w, first, now);
@@ -423,15 +425,31 @@
 					<svg viewBox="0 0 {RAIN_W} {RAIN_H + 14}" class="bars" aria-hidden="true">
 						{#each bars as b, i (b.at)}
 							{@const bw = RAIN_W / bars.length}
-							{@const h = barHeight(b.r, RAIN_H - 4)}
-							<rect
-								x={i * bw + 2}
-								y={RAIN_H - h}
-								width={bw - 4}
-								height={h}
-								rx="3"
-								fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
-							/>
+							{@const h = stepHeight(b, RAIN_H - 4)}
+							{#if b.noRate}
+								<!-- A step wet with no rate known: a dashed outline, never a bar of a rain measured (the card's noRateMark). -->
+								<rect
+									class="no-rate"
+									x={i * bw + 2.5}
+									y={RAIN_H - h + 0.5}
+									width={bw - 5}
+									height={h - 1}
+									rx="3"
+									fill="none"
+									stroke={P.rainLight}
+									stroke-dasharray={NO_RATE_DASH}
+									vector-effect="non-scaling-stroke"
+								/>
+							{:else}
+								<rect
+									x={i * bw + 2}
+									y={RAIN_H - h}
+									width={bw - 4}
+									height={h}
+									rx="3"
+									fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
+								/>
+							{/if}
 							{#if i % Math.max(1, Math.round(bars.length / 3)) === 0 && b.known}
 								<text x={i * bw + 2} y={RAIN_H + 12} class="lbl">{f.hour(b.at, w?.utcOffsetS)}</text>
 							{/if}
@@ -442,10 +460,11 @@
 							{#each quarters as q, i (q.from)}
 								<li>
 									<span>{tr('start.quarter', { from: i * 15, to: (i + 1) * 15 })}</span>
-									<!-- A quarter hour's rain by its rate (×4), in the class of the radar. -->
-									<b class="data" style:color={rainTone(siteTheme.tone, q.mm, 15, 2)}
-										>{f.unit(q.mm, 'mm', 2)}</b
-									>
+									<!-- A quarter hour's rain by its rate (×4), in the class of the radar; one whose only rain has no rate known
+									     says the fact known, the word of the block's title, with no figure. -->
+									{#if q.mm != null}<b class="data" style:color={rainTone(siteTheme.tone, q.mm, 15, 2)}
+											>{f.unit(q.mm, 'mm', 2)}</b
+										>{:else}<b class="word">{tr('start.quarterRain')}</b>{/if}
 								</li>
 							{/each}
 						</ol>
@@ -859,6 +878,10 @@
 	/* No colour of its own: a quarter hour written 0 is in the ink of the page, the others in their class (`rainTone`). */
 	.quarters b {
 		font-size: 13px;
+	}
+	.quarters b.word {
+		font-weight: 600;
+		color: var(--ink);
 	}
 	.massif {
 		grid-area: massif;

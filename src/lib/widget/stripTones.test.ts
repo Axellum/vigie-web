@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import { pointFromApi } from '../transform';
 import { boardPalette, mix } from './board';
 import { friseSvg } from './boardArt';
@@ -100,17 +101,19 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		expect(SCALES.chance).toEqual(new Function('RAIN_SCALE', `return ${chance![1]}`)(rain));
 		// The temperature: every mark of its frost and above it, in both themes.
 		expect(TEMP_SCALE).toEqual(literal('TEMP_SCALE'));
-		// The blue of a bar of rain: the card's at 1 and 3 mm/h. The site's bars are at 2 and 8 (the owner's choice of
-		// 2026-12-20, « C : 2 et 8 mm/h », `rainColour` of ./board), on purpose: a newer card moving its bounds is seen here.
-		const bars = card.match(
-			/\nconst rainColour = \(P, mmh\) => \(mmh >= (\d+(?:\.\d+)?) \? P\.pluieForte : mmh >= (\d+(?:\.\d+)?) \? P\.pluie : P\.pluieFaible\);/
+		// The blue of a bar of rain: the card's at 2 and 8 mm/h (`RAIN_MODERATE`, `RAIN_HEAVY`, vigie-api#418), as the site's bars
+		// (the owner's choice of 2026-12-20, « C : 2 et 8 mm/h », `rainColour` of ./board): a newer card moving its bounds is seen here.
+		const bounds = card.match(/\nconst RAIN_MODERATE = (\d+(?:\.\d+)?), RAIN_HEAVY = (\d+(?:\.\d+)?);\n/);
+		expect(bounds, 'RAIN_MODERATE, RAIN_HEAVY').not.toBeNull();
+		expect([Number(bounds![1]), Number(bounds![2])]).toEqual([2, 8]);
+		expect([Number(bounds![1]), Number(bounds![2])]).toEqual([RAIN_MODERATE_FROM_MM_H, RAIN_HEAVY_FROM_MM_H]);
+		expect(card).toContain(
+			'\nconst rainColour = (P, mmh) => (mmh >= RAIN_HEAVY ? P.pluieForte : mmh >= RAIN_MODERATE ? P.pluie : P.pluieFaible);\n'
 		);
-		expect(bars, 'rainColour').not.toBeNull();
-		expect([Number(bars![2]), Number(bars![1])]).toEqual([1, 3]);
 	});
 
 	it('are the card’s tables, bound for bound and colour for colour', () => {
-		// Written out too, as the card of vigie-api had them on 2026-12-20 (2c7829a to 8f39441): a change of the card's tables
+		// Written out too, as the card of vigie-api had them from 2026-12-20 (2c7829a to ea68025): a change of the card's tables
 		// is a change of these, seen here in full.
 		const rain = [
 			[0.1, '#a6cee3'],

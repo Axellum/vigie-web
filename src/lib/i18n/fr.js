@@ -1653,6 +1653,7 @@ export default {
 	'start.rainFineAll':
 		"Au point, à environ 1 km, par pas de 5 minutes, lue à {time}. Pluie heure par heure, température, vent et rafales lus au même point (finesse d'environ 1,5 km sur 2 jours) ; de la pluie, seule la probabilité reste sur une maille d'environ 5 km.",
 	'start.quarter': '{from}–{to} min',
+	'start.quarterRain': 'pluie',
 	'start.massif': 'Air, eau et massif',
 	'start.massifNone': 'Rien de servi ici pour l’air, l’eau ou la montagne',
 	'start.pm25': 'PM2,5',

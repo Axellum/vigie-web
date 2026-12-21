@@ -1,6 +1,7 @@
 // The words of the widget page, in French and English (its own table, as the television screen has: the page is a page of its own,
 // a few hundred pixels wide, and its words are short). A value of the API is never turned into a word here: this is only the labels.
 import type { Lang } from '../i18n';
+import type { RainNote } from './board';
 
 const TEXT = {
 	fr: {
@@ -63,6 +64,7 @@ const TEXT = {
 		'strength.moderate': 'modérée',
 		'strength.heavy': 'forte',
 		rainThen: '{a}, puis {b}',
+		rainThenOn: 'puis {b}',
 		nextRain: 'Prochaine pluie {d}vers {t}',
 		dryUntil: 'Sec jusqu’à {d}{t}',
 		noRain: 'Pas de pluie',
@@ -132,6 +134,7 @@ const TEXT = {
 		'strength.moderate': 'moderate',
 		'strength.heavy': 'heavy',
 		rainThen: '{a}, then {b}',
+		rainThenOn: 'then {b}',
 		nextRain: 'Next rain {d}around {t}',
 		dryUntil: 'Dry until {d}{t}',
 		noRain: 'No rain',
@@ -151,4 +154,15 @@ export function widgetText(lang: Lang, key: WidgetKey, vars: Record<string, stri
 	let text: string = TEXT[lang][key] ?? TEXT.fr[key];
 	for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
 	return text;
+}
+
+/**
+ * How strong the rain of the hour is, under its head (`rainNote` of ./board): « faible », « faible, puis forte »; after a first
+ * step wet with no rate known, the strengths of the steps after it, « puis forte » (the card's `then_on`): « Il pleut / puis forte ».
+ */
+export function strengthWords(lang: Lang, note: Extract<RainNote, { kind: 'strength' }>): string {
+	const a = widgetText(lang, `strength.${note.first}`),
+		b = widgetText(lang, `strength.${note.peak}`);
+	const said = a === b ? a : widgetText(lang, 'rainThen', { a, b });
+	return note.after ? widgetText(lang, 'rainThenOn', { b: said }) : said;
 }

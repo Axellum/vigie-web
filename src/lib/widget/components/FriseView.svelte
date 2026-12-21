@@ -13,7 +13,6 @@
 	import {
 		alpha,
 		atNight,
-		barHeight,
 		boardPalette,
 		friseColumns,
 		levelColour,
@@ -25,6 +24,7 @@
 		rainHalfHour,
 		rainNote,
 		snowAt,
+		stepHeight,
 		tempColour,
 		wmoKind
 	} from '../board';
@@ -34,7 +34,7 @@
 	import type { WidgetForecast, WidgetSize, WidgetTheme } from '../params';
 	import type { PlaceWidget } from '../placeWidget.svelte';
 	import { labelOf } from '../summary';
-	import { widgetText, type WidgetKey } from '../text';
+	import { strengthWords, widgetText, type WidgetKey } from '../text';
 	import Glyph from './Glyph.svelte';
 
 	let {
@@ -123,11 +123,7 @@
 	};
 	const rainSub = $derived.by(() => {
 		if (!note) return '';
-		if (note.kind === 'strength') {
-			const a = tx(`strength.${note.first}`),
-				b = tx(`strength.${note.peak}`);
-			return a === b ? a : tx('rainThen', { a, b });
-		}
+		if (note.kind === 'strength') return strengthWords(lang, note);
 		const at = note.kind === 'next' ? note.at : note.until;
 		const key = dryHour
 			? note.kind === 'next'
@@ -199,8 +195,10 @@
 			<span class="bars" bind:clientHeight={bh}>
 				{#each bars as b, i (i)}
 					<i
-						style:height="{barHeight(b.r, bh || 40, 3)}px"
-						style:background={b.r > 0 ? rainColour(P, b.r) : P.hollow}
+						class:no-rate={b.noRate}
+						style:height="{stepHeight(b, bh || 40, 3)}px"
+						style:background={b.noRate ? 'none' : b.r > 0 ? rainColour(P, b.r) : P.hollow}
+						style:border-color={b.noRate ? P.rainLight : null}
 					></i>
 				{/each}
 			</span>
@@ -349,6 +347,12 @@
 		flex: 1;
 		border-radius: 2px;
 		min-width: 2px;
+	}
+	/* A step wet with no rate known: a dashed outline of 1 px, not filled (the card's noRateMark). */
+	.bars i.no-rate {
+		border-width: 1px;
+		border-style: dashed;
+		box-sizing: border-box;
 	}
 	/* The columns are drawn at the size of their box, which they never push. */
 	.draw {
