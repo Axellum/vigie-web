@@ -1243,6 +1243,9 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'zones.describe.polygon': 'Drawn zone, {km2} km²',
 	'zones.manyCorners':
 		'Drawn zone of {km2} km², kept with too many corners to be drawn here. Its alerts are still followed.',
+	'zones.describe.polygonBare': 'Drawn zone',
+	'zones.manyCornersBare':
+		'Drawn zone kept with too many corners to be drawn here. Its alerts are still followed.',
 	'zones.describe.country': 'Country: {country}',
 	'zones.describe.area': 'Official area: {area} ({country})',
 	'zones.watchHere': 'Watch this place ({km} km) in my account',
