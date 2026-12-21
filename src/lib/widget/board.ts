@@ -524,12 +524,12 @@ export const barHeight = (r: number, height: number, dry = 2) =>
 		: dry;
 
 /**
- * The height of a step's bar; a step wet with no rate known (`noRate`) is as tall as the smallest bar of a rain, drawn as a dashed
- * outline of 1 px in the colour of a light rain, not filled (`NO_RATE_DASH`), so it is never taken for a rain measured: the card's
- * `noRateMark`.
+ * The height of a step's bar; a step wet with no rate known (`noRate`) is as tall as the smallest bar of a rain and 2 px above a dry
+ * step (5 px over the 3 of the widget's frise, as the card's tile), drawn as a dashed outline of 1 px in the colour of a light rain,
+ * not filled (`NO_RATE_DASH`), so it is never taken for a rain measured: the card's `noRateMark`.
  */
 export const stepHeight = (b: RainBar, height: number, dry = 2) =>
-	b.noRate ? RAIN_BAR_MIN : barHeight(b.r, height, dry);
+	b.noRate ? Math.max(RAIN_BAR_MIN, dry + 2) : barHeight(b.r, height, dry);
 
 /** The dashes of the outline of a step wet with no rate known, in an SVG (`stroke-dasharray`). */
 export const NO_RATE_DASH = '3 2';

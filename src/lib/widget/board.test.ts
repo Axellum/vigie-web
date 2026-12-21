@@ -333,7 +333,7 @@ describe('the rain of the hour', () => {
 		).toBeUndefined();
 	});
 
-	it('draws a step wet with no rate known as tall as the smallest bar of a rain, a light rain measured taller', () => {
+	it('draws a step wet with no rate known as tall as the smallest bar of a rain, 2 px above a dry step', () => {
 		const only = rainBars(
 			measured({ wetNow: true, radarMmH: 0, radarNearMmH: 0 }, new Array(12).fill(0)),
 			NOW
@@ -341,7 +341,9 @@ describe('the rain of the hour', () => {
 		expect(RAIN_BAR_MIN).toBe(4);
 		for (const h of [18, 22, 38, 40]) {
 			expect(stepHeight(only[0], h)).toBe(RAIN_BAR_MIN);
-			expect(stepHeight(only[0], h, 3)).toBe(RAIN_BAR_MIN);
+			// Over the dry steps of 3 px of the widget's frise: 5 px, as the card's tile (5 over 3).
+			expect(stepHeight(only[0], h, 3)).toBe(5);
+			expect(stepHeight(only[0], h, 2)).toBe(RAIN_BAR_MIN);
 			// The same step with a rate of 0.1 measured: a bar of a rain, taller than the mark.
 			expect(stepHeight({ ...only[0], noRate: undefined }, h)).toBeGreaterThan(RAIN_BAR_MIN);
 			// A dry step keeps its height, a wet one the bar's.

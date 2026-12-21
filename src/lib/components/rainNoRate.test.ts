@@ -164,7 +164,8 @@ describe('a step wet with no rate known', () => {
 		const alone = frise(shower());
 		const marks = [...alone.matchAll(/<i class="[^"]*\bno-rate\b[^"]*"[^>]*>/g)].map(([m]) => m);
 		expect(marks).toHaveLength(1);
-		expect(marks[0]).toContain(`height: ${RAIN_BAR_MIN}px`);
+		// 2 px above its dry steps of 3 px, as the card's tile (5 over 3).
+		expect(marks[0]).toContain('height: 5px');
 		expect(marks[0]).toContain('background: none');
 		expect(marks[0]).toContain(`border-color: ${light}`);
 		expect(text(alone)).toContain('Pluie en cours');
