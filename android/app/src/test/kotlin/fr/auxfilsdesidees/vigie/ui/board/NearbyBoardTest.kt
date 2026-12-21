@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.AvalancheProblem
 import fr.auxfilsdesidees.vigie.data.AvalancheTrend
@@ -12,6 +13,7 @@ import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -258,5 +260,45 @@ class NearbyBoardTest {
     // Without the sea: no wave, swell, water nor current; the sky stays.
     val dry = NearbyBoard.beachTiles(point(29.0, -4 * 3600, hours = hours), now, null, null).map { it.key }
     assertTrue(dry.none { it in listOf("Mer", "Houle", "Eau", "Courant") } && "Vent" in dry)
+  }
+
+  @Test
+  fun `the tide of a beach is credited to what its answer says it is computed with, in French and in English`() {
+    fun credit(model: String?) = NearbyBoard.beachCredit(null, null, BeachTide(true, 5000L, 9000L, 85, model), false)
+    // The model as the API writes it (`/v1/tides`, vigie-api ADR 0105), then the French and the English words of the credit.
+    val cases =
+      listOf(
+        Triple("FES2022b", "marée calculée par Vigie avec FES2022 (AVISO), pas pour la navigation", "tide computed by Vigie with FES2022 (AVISO), not for navigation"),
+        Triple(
+          "FES2022b + REFMAR",
+          "marée calculée par Vigie avec FES2022 (AVISO) et REFMAR (Shom), pas pour la navigation",
+          "tide computed by Vigie with FES2022 (AVISO) and REFMAR (Shom), not for navigation",
+        ),
+        Triple("EOT20", "marée calculée par Vigie avec EOT20, pas pour la navigation", "tide computed by Vigie with EOT20, not for navigation"),
+        // A model the app does not know yet is named as the answer writes it, never replaced by one it knows.
+        Triple("GOT5.6", "marée calculée par Vigie avec GOT5.6, pas pour la navigation", "tide computed by Vigie with GOT5.6, not for navigation"),
+        // No model said (an answer from before the field), or an empty one: no model named, never EOT20 by default.
+        Triple(null, "marée calculée par Vigie, pas pour la navigation", "tide computed by Vigie, not for navigation"),
+        Triple(" ", "marée calculée par Vigie, pas pour la navigation", "tide computed by Vigie, not for navigation"),
+      )
+    try {
+      for ((model, fr, en) in cases) {
+        LangRes.french()
+        val inFrench = credit(model)
+        assertTrue("$model: $inFrench", " · $fr · " in inFrench)
+        LangRes.english()
+        val inEnglish = credit(model)
+        assertTrue("$model: $inEnglish", " · $en · " in inEnglish)
+        for (words in listOf(inFrench, inEnglish)) {
+          assertEquals(model, model?.contains("EOT20") == true, "EOT20" in words)
+          assertEquals(model, model?.contains("FES2022") == true, "FES2022 (AVISO)" in words)
+          assertEquals(model, model?.contains("REFMAR") == true, "REFMAR (Shom)" in words)
+        }
+      }
+    } finally {
+      LangRes.french()
+    }
+    // Without a tide, the credit says nothing of one.
+    assertFalse("marée" in NearbyBoard.beachCredit(null, null, null, false))
   }
 }

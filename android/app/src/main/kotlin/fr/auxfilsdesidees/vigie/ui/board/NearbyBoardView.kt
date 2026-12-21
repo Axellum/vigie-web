@@ -332,7 +332,7 @@ fun BeachBoardView(
           HoursColumns(NearbyBoard.beachHoursTitle(), "", point, now, w, pal)
           val uvOf = point.days.associate { it.date to it.uvMax }
           DaysColumns(NearbyBoard.days7Title(), NearbyBoard.days7Note(), point, now, w, pal, { d -> uvOf[d]?.let { "UV ${HomeBoard.fmt(it)}" } ?: "" }, pal.orange)
-          Credit(NearbyBoard.beachCredit(seaCredit(point), point.provider, tide != null, quality != null), pal)
+          Credit(NearbyBoard.beachCredit(seaCredit(point), point.provider, tide, quality != null), pal)
         }
       }
     }
