@@ -33,28 +33,40 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngQuad
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.any
 import org.maplibre.android.style.expressions.Expression.color
 import org.maplibre.android.style.expressions.Expression.concat
 import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.has
+import org.maplibre.android.style.expressions.Expression.interpolate
+import org.maplibre.android.style.expressions.Expression.linear
 import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.match
 import org.maplibre.android.style.expressions.Expression.neq
 import org.maplibre.android.style.expressions.Expression.not
 import org.maplibre.android.style.expressions.Expression.stop
+import org.maplibre.android.style.expressions.Expression.switchCase
 import org.maplibre.android.style.expressions.Expression.toString
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillExtrusionLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.TransitionOptions
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
+import org.maplibre.android.style.layers.PropertyFactory.circleOpacity
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionBase
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionColor
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionHeight
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionOpacity
 import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
@@ -67,12 +79,15 @@ import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
 import org.maplibre.android.style.layers.PropertyFactory.lineJoin
+import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.layers.PropertyFactory.rasterFadeDuration
 import org.maplibre.android.style.layers.PropertyFactory.rasterOpacity
 import org.maplibre.android.style.layers.PropertyFactory.symbolSortKey
+import org.maplibre.android.style.layers.PropertyFactory.visibility
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.ImageSource
 import org.maplibre.android.style.sources.RasterSource
 import org.maplibre.android.style.sources.TileSet
 import org.maplibre.geojson.Point
@@ -108,6 +123,16 @@ internal object MapLayers {
   private const val ROUTE_DASHED = "vigie-route-dashed"
   private const val ROUTE_STOPS = "vigie-route-stops"
   private const val ROUTE_STOPS_LAYER = "vigie-route-stops-layer"
+  private const val TIDE_RASTER = "tide-field-raster"
+  private const val TIDE_VECTORS = "tide-field-vectors"
+  private const val TIDE_PRISMS = "tide-field-prisms"
+  private const val TIDE_CONTOUR = "tide-field-contour"
+  private const val TIDE_ISO = "tide-field-iso"
+  private const val TIDE_BM = "tide-field-bm"
+  private const val TIDE_PM_GLOW = "tide-field-pm-glow"
+  private const val TIDE_PM = "tide-field-pm"
+  private const val TIDE_RIBBON = "tide-field-ribbon"
+  private const val TIDE_EXTRUSION = "tide-field-extrusion"
   private const val STAR = "vigie-star:"
   private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
 
@@ -481,6 +506,184 @@ internal object MapLayers {
   private const val KEPT_TOWN_IMAGES = 200
 
   /** The phone's position, a blue dot (it never leaves the phone). */
+  /**
+   * Renders the open-ocean EOT20 tide field (`vigie-api` ADR 0104, `vigie-web#459`) cleanly beneath base map labels:
+   * - `Shaded`: hillshade `ImageSource` + `RasterLayer` strictly under vector lines (`iso`, `pm-glow`, `pm`).
+   * - `Isolines`: cotidal contours, `bm`/`iso`/`pm` fronts, and rising/falling coastal ribbon.
+   * - `Prisms`: native MapLibre `FillExtrusionLayer` coastal columns.
+   */
+  fun showTideField(style: Style, state: TideFieldModel.State) {
+    if (!style.isFullyLoaded) return
+    val below =
+      style.layers.firstOrNull { it.id.startsWith(RADAR) }?.id
+        ?: style.layers.firstOrNull { it is SymbolLayer && !it.id.startsWith("vigie-") }?.id
+        ?: style.layers.firstOrNull { it.id.startsWith("vigie-") }?.id
+
+    fun addBelow(layer: org.maplibre.android.style.layers.Layer, anchor: String? = below) {
+      if (anchor != null && style.getLayer(anchor) != null) style.addLayerBelow(layer, anchor)
+      else style.addLayer(layer)
+    }
+
+    if (style.getSource(TIDE_VECTORS) == null) style.addSource(GeoJsonSource(TIDE_VECTORS, EMPTY))
+    if (style.getSource(TIDE_PRISMS) == null) style.addSource(GeoJsonSource(TIDE_PRISMS, EMPTY))
+
+    if (style.getLayer(TIDE_CONTOUR) == null) {
+      addBelow(
+        LineLayer(TIDE_CONTOUR, TIDE_VECTORS)
+          .withFilter(eq(get("kind"), literal("contour")))
+          .withProperties(lineColor("#93c5fd"), lineWidth(1f), lineOpacity(0.28f))
+      )
+    }
+    if (style.getLayer(TIDE_ISO) == null) {
+      addBelow(
+        LineLayer(TIDE_ISO, TIDE_VECTORS)
+          .withFilter(any(eq(get("kind"), literal("iso1")), eq(get("kind"), literal("iso2"))))
+          .withProperties(
+            lineColor("#7df3ff"),
+            lineWidth(match(get("kind"), literal(1.3f), stop("iso1", literal(1.7f)))),
+            lineOpacity(match(get("kind"), literal(0.34f), stop("iso1", literal(0.58f)))),
+            lineDasharray(arrayOf(4f, 4f)),
+          )
+      )
+    }
+    if (style.getLayer(TIDE_BM) == null) {
+      addBelow(
+        LineLayer(TIDE_BM, TIDE_VECTORS)
+          .withFilter(eq(get("kind"), literal("bm")))
+          .withProperties(lineColor("#7c8ef7"), lineWidth(2f), lineOpacity(0.78f), lineDasharray(arrayOf(6f, 3f)))
+      )
+    }
+    if (style.getLayer(TIDE_PM_GLOW) == null) {
+      addBelow(
+        LineLayer(TIDE_PM_GLOW, TIDE_VECTORS)
+          .withFilter(eq(get("kind"), literal("pm")))
+          .withProperties(
+            lineCap(Property.LINE_CAP_ROUND),
+            lineJoin(Property.LINE_JOIN_ROUND),
+            lineColor("#38e8ff"),
+            lineWidth(8f),
+            lineOpacity(0.36f),
+          )
+      )
+    }
+    if (style.getLayer(TIDE_PM) == null) {
+      addBelow(
+        LineLayer(TIDE_PM, TIDE_VECTORS)
+          .withFilter(eq(get("kind"), literal("pm")))
+          .withProperties(
+            lineCap(Property.LINE_CAP_ROUND),
+            lineJoin(Property.LINE_JOIN_ROUND),
+            lineColor("#7df3ff"),
+            lineWidth(2.6f),
+            lineOpacity(0.96f),
+          )
+      )
+    }
+    if (style.getLayer(TIDE_RIBBON) == null) {
+      addBelow(
+        CircleLayer(TIDE_RIBBON, TIDE_VECTORS)
+          .withFilter(eq(get("kind"), literal("ribbon")))
+          .withProperties(
+            circleRadius(interpolate(linear(), get("abs_h"), stop(0, 2.5f), stop(4, 6.5f))),
+            circleColor(switchCase(eq(get("up"), literal(1)), color("#2dd4bf".toColorInt()), color("#818cf8".toColorInt()))),
+            circleOpacity(0.78f),
+          )
+      )
+    }
+    if (style.getLayer(TIDE_EXTRUSION) == null) {
+      addBelow(
+        FillExtrusionLayer(TIDE_EXTRUSION, TIDE_PRISMS)
+          .withProperties(
+            fillExtrusionHeight(get("top_m")),
+            fillExtrusionBase(0f),
+            fillExtrusionOpacity(0.88f),
+          )
+      )
+    }
+
+    val light = state.isLight
+    style.getLayerAs<LineLayer>(TIDE_CONTOUR)?.setProperties(
+      lineColor((if (light) "#1e3a5f" else "#93c5fd").toColorInt()),
+      lineOpacity(if (light) 0.42f else 0.28f),
+    )
+    style.getLayerAs<LineLayer>(TIDE_ISO)?.setProperties(
+      lineColor((if (light) "#005f7a" else "#7df3ff").toColorInt()),
+      lineWidth(match(get("kind"), literal(if (light) 1.6f else 1.3f), stop("iso1", literal(if (light) 2.1f else 1.7f)))),
+      lineOpacity(match(get("kind"), literal(if (light) 0.52f else 0.34f), stop("iso1", literal(if (light) 0.78f else 0.58f)))),
+    )
+    style.getLayerAs<LineLayer>(TIDE_BM)?.setProperties(lineColor((if (light) "#384ea8" else "#7c8ef7").toColorInt()))
+    style.getLayerAs<LineLayer>(TIDE_PM_GLOW)?.setProperties(
+      lineColor((if (light) "#00a5c6" else "#38e8ff").toColorInt()),
+      lineOpacity(if (light) 0.42f else 0.36f),
+    )
+    style.getLayerAs<LineLayer>(TIDE_PM)?.setProperties(
+      lineColor((if (light) "#005870" else "#7df3ff").toColorInt()),
+      lineWidth(if (light) 3.0f else 2.6f),
+    )
+    style.getLayerAs<CircleLayer>(TIDE_RIBBON)?.setProperties(
+      circleColor(
+        switchCase(
+          eq(get("up"), literal(1)),
+          color((if (light) "#0d9488" else "#2dd4bf").toColorInt()),
+          color((if (light) "#4f46e5" else "#818cf8").toColorInt()),
+        )
+      )
+    )
+    style.getLayerAs<FillExtrusionLayer>(TIDE_EXTRUSION)?.setProperties(
+      fillExtrusionColor(
+        switchCase(
+          eq(get("pm"), literal(1)),
+          color((if (light) "#00a5c6" else "#7df3ff").toColorInt()),
+          interpolate(
+            linear(),
+            get("h"),
+            stop(-4, color((if (light) "#123e70" else "#163b6e").toColorInt())),
+            stop(0, color((if (light) "#68a4c4" else "#2b6f93").toColorInt())),
+            stop(4, color((if (light) "#00a8c0" else "#1ad4e0").toColorInt())),
+          ),
+        )
+      )
+    )
+
+    if (!state.on) {
+      style.getLayerAs<RasterLayer>(TIDE_RASTER)?.setProperties(visibility(Property.NONE))
+      style.getSourceAs<GeoJsonSource>(TIDE_VECTORS)?.setGeoJson(EMPTY)
+      style.getSourceAs<GeoJsonSource>(TIDE_PRISMS)?.setGeoJson(EMPTY)
+      return
+    }
+
+    // Shaded raster placed strictly under vector lines.
+    val bmp = state.bitmap
+    if (state.style == fr.auxfilsdesidees.vigie.data.TideFieldStyle.Shaded && bmp != null && state.gridQuad.size == 4) {
+      val west = state.gridQuad[0]
+      val south = state.gridQuad[1]
+      val east = state.gridQuad[2]
+      val north = state.gridQuad[3]
+      val quad = LatLngQuad(LatLng(north, west), LatLng(north, east), LatLng(south, east), LatLng(south, west))
+      val existing = style.getSourceAs<ImageSource>(TIDE_RASTER)
+      if (existing == null) {
+        style.addSource(ImageSource(TIDE_RASTER, quad, bmp))
+        val raster =
+          RasterLayer(TIDE_RASTER, TIDE_RASTER).withProperties(
+            rasterOpacity(0.92f),
+            rasterFadeDuration(0f),
+            visibility(Property.VISIBLE),
+          )
+        raster.rasterOpacityTransition = TransitionOptions(0, 0)
+        addBelow(raster, anchor = TIDE_CONTOUR)
+      } else {
+        existing.setCoordinates(quad)
+        existing.setImage(bmp)
+        style.getLayerAs<RasterLayer>(TIDE_RASTER)?.setProperties(visibility(Property.VISIBLE))
+      }
+    } else {
+      style.getLayerAs<RasterLayer>(TIDE_RASTER)?.setProperties(visibility(Property.NONE))
+    }
+
+    style.getSourceAs<GeoJsonSource>(TIDE_VECTORS)?.setGeoJson(state.vectorsGeoJson)
+    style.getSourceAs<GeoJsonSource>(TIDE_PRISMS)?.setGeoJson(state.prismsGeoJson)
+  }
+
   /** The pin of the point picked on the map by a long press; none for null. */
   fun showPicked(style: Style, at: Pair<Double, Double>?) {
     style.getSourceAs<GeoJsonSource>(PICKED)?.setGeoJson(at?.let { (lat, lon) -> """{"type":"Point","coordinates":[$lon,$lat]}""" } ?: EMPTY)
