@@ -46,6 +46,17 @@ export function cardOrder(profile: Profile | null, warningInForce: boolean): Car
 	return warningInForce ? ['official', ...order.filter((c) => c !== 'official')] : order;
 }
 
+/**
+ * Where the cards of a place stand: the cards shown (`shown`, in the order of `cardOrder`), and among them the room of those
+ * that may still come (`coming`), at the place they will take. A card that came late among the others would push the ones
+ * after it to another row; its room, kept from the start, is taken by the card or given back once it is known not to come.
+ */
+export function cardSlots(order: Card[], shown: Card[], coming: Card[]): { card: Card; shown: boolean }[] {
+	return order
+		.filter((c) => shown.includes(c) || coming.includes(c))
+		.map((card) => ({ card, shown: shown.includes(card) }));
+}
+
 /** The profiles that want the sea: the conditions at sea are asked for them without a click. */
 export function wantsSea(profile: Profile | null): boolean {
 	return profile === 'surf' || profile === 'sea';

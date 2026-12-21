@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asProfile, CARDS, cardOrder, PROFILES, wantsSea } from './profiles';
+import { asProfile, CARDS, cardOrder, cardSlots, PROFILES, wantsSea } from './profiles';
 
 describe('profiles', () => {
 	it('reads a known profile only', () => {
@@ -33,5 +33,47 @@ describe('profiles', () => {
 	it('asks for the sea for the sea profiles only', () => {
 		expect(PROFILES.filter(wantsSea)).toEqual(['surf', 'sea']);
 		expect(wantsSea(null)).toBe(false);
+	});
+});
+
+describe('cardSlots', () => {
+	const order = cardOrder(null, false);
+
+	it('keeps the room of a card that may still come at the place it will take', () => {
+		// The climate is asked after the weather: until its answer is in, its room stands between the weather and the sea.
+		const shown = order.filter((c) => c !== 'climate' && c !== 'surf');
+		const slots = cardSlots(order, shown, ['climate']);
+		expect(slots.map((s) => s.card)).toEqual([
+			'official',
+			'hazards',
+			'weather',
+			'climate',
+			'sea',
+			'tide',
+			'sky',
+			'air'
+		]);
+		expect(slots.find((s) => s.card === 'climate')?.shown).toBe(false);
+		expect(slots.filter((s) => s.shown).map((s) => s.card)).toEqual(shown);
+	});
+
+	it('gives the card its room once it comes, and gives the room back once it is known not to', () => {
+		const withClimate = order.filter((c) => c !== 'surf');
+		const came = cardSlots(order, withClimate, []);
+		expect(came.map((s) => s.card)).toEqual(withClimate);
+		expect(came.every((s) => s.shown)).toBe(true);
+		const without = order.filter((c) => c !== 'climate' && c !== 'surf');
+		expect(cardSlots(order, without, []).map((s) => s.card)).toEqual(without);
+	});
+
+	it('never adds a card that is neither shown nor coming, and keeps the order of a profile', () => {
+		const sky = cardOrder('sky', false);
+		const shown = ['sky', 'weather', 'official'] as const;
+		expect(cardSlots(sky, [...shown], ['climate']).map((s) => s.card)).toEqual([
+			'sky',
+			'weather',
+			'official',
+			'climate'
+		]);
 	});
 });

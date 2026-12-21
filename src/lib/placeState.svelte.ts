@@ -39,7 +39,7 @@ import {
 	type AvalancheRegionOutlines
 } from './avalancheRegions';
 import { isCoveredCatNatCountry, type CatNatResponse } from './catnat';
-import { climateShown, isCoveredClimateCountry, type ClimateResponse } from './climate';
+import { climateMayCome, climateShown, isCoveredClimateCountry, type ClimateResponse } from './climate';
 import { pollenPeaks, type PollensResponse } from './pollens';
 import { avalancheDetailWanted, droughtDetailWanted, pollensWanted, type DetailsInput } from './placeDetails';
 import {
@@ -49,7 +49,7 @@ import {
 	type CommuneNear,
 	type SargassumResponse
 } from './sargassum';
-import { cardOrder, wantsSea, type Profile } from './profiles';
+import { cardOrder, cardSlots, wantsSea, type Profile } from './profiles';
 import { warningRow } from './rows';
 import { placeSentence, type OfficialState } from './sentence';
 import { spotsAround, type SurfOverview } from './surf';
@@ -316,6 +316,15 @@ export class PlaceState {
 			this.climateCovered && here && this.climateState?.status === 'ok' ? this.climateState.value : null;
 		return climateShown(v) ? v : null;
 	});
+	/** The card of the climate may still come (`climateMayCome`): its answer is asked after the weather's, late. */
+	readonly climatePending = $derived(
+		this.place != null &&
+			climateMayCome(
+				this.country,
+				(this.climateState?.key.startsWith(`${this.cellKey}&`) ?? false) &&
+					this.climateState?.status !== 'loading'
+			)
+	);
 	readonly avalanchesCovered = $derived(isCoveredAvalancheCountry(this.country));
 	// The avalanche region of the place and of the node of its cell, found in the browser on the API's outlines ($lib/avalancheRegions,
 	// loaded near the mountains only): the API answers for the node, and lists the answer of every region of its cell. They are
@@ -412,6 +421,15 @@ export class PlaceState {
 				(c !== 'tide' || !this.tide.none) &&
 				(c !== 'surf' || this.withSurf) &&
 				(c !== 'climate' || this.climate != null)
+		)
+	);
+
+	/** Where the cards stand: those of `order`, and the room of the climate's while it may still come (`cardSlots`). */
+	readonly slots = $derived(
+		cardSlots(
+			cardOrder(this.profile, this.here.length > 0),
+			this.order,
+			this.climatePending ? ['climate'] : []
 		)
 	);
 

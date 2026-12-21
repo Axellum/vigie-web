@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+	climateMayCome,
 	climateDay,
 	climateFromApi,
 	climateShown,
@@ -71,5 +72,18 @@ describe('climate', () => {
 		expect(stationName('LE PUY-CHADRAC')).toBe('Le Puy-Chadrac');
 		expect(stationName("PLOUMANAC'H")).toBe("Ploumanac'h");
 		expect(stationName("L'ISLE-D'ABEAU")).toBe("L'Isle-d'Abeau");
+	});
+});
+
+describe('climateMayCome', () => {
+	it('while the country of the place is not known, or is covered and its answer is not in', () => {
+		expect(climateMayCome(undefined, false)).toBe(true);
+		expect(climateMayCome('FR', false)).toBe(true);
+		expect(climateMayCome('fr', false)).toBe(true);
+		// The answer is in: the card is shown or not, its room is no longer kept.
+		expect(climateMayCome('FR', true)).toBe(false);
+		// Outside the covered countries, or outside every country, it never comes.
+		expect(climateMayCome('DE', false)).toBe(false);
+		expect(climateMayCome(null, false)).toBe(false);
 	});
 });
