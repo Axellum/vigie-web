@@ -114,7 +114,7 @@ describe('auroraMessage', () => {
 		expect(auroraMessage('fr', [one()], NY, T)).toEqual({
 			title: 'Aurores possibles cette nuit · Tromsø',
 			body:
-				'Meilleures heures de 20 h à 21 h : chance de 32 %, ciel en partie dégagé. ' +
+				'Meilleures heures de 20 h à 21 h\u00a0: chance de 32\u00a0%, ciel en partie dégagé. ' +
 				"Estimation de Vigie d'après le Kp prévu par la NOAA (SWPC) et les nuages d'Open-Meteo, lue à 17 h 07. " +
 				'Pas une prévision officielle.'
 		});
@@ -131,13 +131,15 @@ describe('auroraMessage', () => {
 		expect(auroraMessage('fr', [one({ withClouds: false, cloudCover: null })], NY, T)).toEqual({
 			title: 'Aurores possibles cette nuit si le ciel est dégagé · Tromsø',
 			body:
-				'Meilleures heures de 20 h à 21 h : chance de 32 % par ciel clair ; les nuages de la nuit ne sont pas connus. ' +
+				'Meilleures heures de 20 h à 21 h\u00a0: chance de 32\u00a0% par ciel clair\u00a0; les nuages de la nuit ne sont pas connus. ' +
 				"Estimation de Vigie d'après le Kp prévu par la NOAA (SWPC), lue à 17 h 07. Pas une prévision officielle."
 		});
 		const inside = night.best!.start + 600;
 		expect(auroraMessage('fr', [one({ cloudCover: 80 })], NY, inside)).toMatchObject({
 			title: 'Aurores possibles dès maintenant · Tromsø',
-			body: expect.stringMatching(/^Meilleures heures jusqu'à 21 h : chance de 32 %, ciel plutôt couvert\. /)
+			body: expect.stringMatching(
+				/^Meilleures heures jusqu'à 21 h\u00a0: chance de 32\u00a0%, ciel plutôt couvert\. /
+			)
 		});
 	});
 
@@ -147,7 +149,7 @@ describe('auroraMessage', () => {
 		expect(auroraMessage('fr', [one(), later, clear], NY, T)).toEqual({
 			title: 'Aurores possibles cette nuit · Tromsø, Abisko, Kiruna',
 			body:
-				'Tromsø : de 20 h à 21 h, 32 % ; Abisko : de 21 h à 23 h, 21 % ; Kiruna : de 20 h à 21 h, 32 % par ciel clair. ' +
+				'Tromsø\u00a0: de 20 h à 21 h, 32\u00a0%\u00a0; Abisko\u00a0: de 21 h à 23 h, 21\u00a0%\u00a0; Kiruna\u00a0: de 20 h à 21 h, 32\u00a0% par ciel clair. ' +
 				"Estimation de Vigie d'après le Kp prévu par la NOAA (SWPC) et les nuages d'Open-Meteo, lue à 17 h 07. " +
 				'Pas une prévision officielle.'
 		});
