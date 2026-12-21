@@ -9,7 +9,7 @@ import { calendarDay, dateTime, number, relative } from './format';
 import { translator } from './i18n';
 import { placeFormat } from './placeFormat';
 import type { PlaceState } from './placeState.svelte';
-import { summitWind } from './skiAreas';
+import { areaWind } from './skiAreas';
 import { pillHtml, type TownPill } from './townMarkers';
 import { pillLabel, type TownReading } from './townWeather';
 import { pointFromApi } from './transform';
@@ -255,18 +255,20 @@ describe('the pill of a town on the map', () => {
 	});
 });
 
-describe('the summit of a ski area', () => {
-	it('says its wind, a gust alone, or nothing', () => {
+describe('the wind of a ski area', () => {
+	// The model's wind, 10 m above the ground of its cell: never said to be the summit's (the study of 2026-12-21).
+	it('says its wind at 10 m, a gust alone, or nothing', () => {
 		const none = { windKmh: null, windDeg: null, gustKmh: null };
-		expect(summitWind('fr', none)).toBe('');
-		expect(summitWind('fr', { ...none, gustKmh: 40 })).toBe('Rafales 40 km/h');
-		expect(summitWind('en', { ...none, gustKmh: 40 })).toBe('Gusts 40 km/h');
-		expect(summitWind('fr', { ...none, windKmh: 0 })).toBe('Vent: 0 km/h');
-		expect(summitWind('fr', { windKmh: 12, windDeg: 0, gustKmh: 40 })).toBe(
-			`Vent: 12 km/h ${compass('fr', 0)} (rafales 40 km/h)`
+		expect(areaWind('fr', none)).toBe('');
+		expect(areaWind('fr', { ...none, gustKmh: 40 })).toBe('Vent (10\u00a0m)\u00a0: rafales 40 km/h');
+		expect(areaWind('en', { ...none, gustKmh: 40 })).toBe('Wind (10\u00a0m): gusts 40 km/h');
+		expect(areaWind('fr', { ...none, windKmh: 0 })).toBe('Vent (10\u00a0m)\u00a0: 0 km/h');
+		expect(areaWind('fr', { windKmh: 12, windDeg: 0, gustKmh: 40 })).toBe(
+			`Vent (10\u00a0m)\u00a0: 12 km/h ${compass('fr', 0)} (rafales 40 km/h)`
 		);
+		expect(areaWind('en', { windKmh: 12, windDeg: null, gustKmh: null })).toBe('Wind (10\u00a0m): 12 km/h');
 		const card = readFileSync(join(process.cwd(), 'src/lib/components/SkiAreaCard.svelte'), 'utf-8');
-		expect(card).toContain("{@const wind = cur ? summitWind(lang, cur) : ''}");
-		expect(card).not.toMatch(/tr\('w\.wind'\)/);
+		expect(card).toContain("{@const wind = cur ? areaWind(lang, cur) : ''}");
+		expect(card).not.toMatch(/tr\('w\.wind'\)|summitWind/);
 	});
 });
