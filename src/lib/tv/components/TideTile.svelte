@@ -8,7 +8,10 @@
 	import Trend from './Trend.svelte';
 
 	let { tide, lang, unit = 'm' }: { tide: TvTide | null; lang: Lang; unit?: Units['height'] } = $props();
-	const next = $derived(tide?.next.map((e) => `${tvText(lang, e.kind)} ${e.time}`).join(' · ') ?? '');
+	// A time unknown (no clock of the place) leaves the kind of the tide alone.
+	const next = $derived(
+		tide?.next.map((e) => [tvText(lang, e.kind), e.time].filter(Boolean).join(' ')).join(' · ') ?? ''
+	);
 </script>
 
 <div class="tv-card tv-tile">
@@ -16,12 +19,12 @@
 	{#if tide}
 		<div class="tv-tide-head tv-nowrap">
 			<Trend trend={tide.trend} />
-			<span class="tv-display tv-t64">{tide.trend ? tvText(lang, tide.trend) : '–'}</span>
+			{#if tide.trend}<span class="tv-display tv-t64">{tvText(lang, tide.trend)}</span>{/if}
 		</div>
 		<div class="tv-grow tv-curve-box">
 			{#if tide.curve}<TideCurve curve={tide.curve} />{/if}
 		</div>
-		<div class="tv-mono tv-t38 tv-nowrap">{next || '–'}</div>
+		{#if next}<div class="tv-mono tv-t38 tv-nowrap">{next}</div>{/if}
 		<div class="tv-sub tv-mut tv-nowrap">
 			{#if tide.coefficient != null}
 				{tvText(lang, 'coefficient')} <b>{tide.coefficient}</b> ({tvText(lang, 'estimate')})
@@ -36,6 +39,6 @@
 					})}{/if}{/if}
 		</div>
 	{:else}
-		<div class="tv-nodata">–<span>{tvText(lang, 'noData')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, 'noData')}</span></div>
 	{/if}
 </div>

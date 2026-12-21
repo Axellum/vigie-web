@@ -402,31 +402,8 @@ describe('the dashes the site writes', () => {
 			// list.
 			'src/lib/avalanches.ts': 1,
 			'src/lib/families/RoutePanel.svelte': 1,
-			// Kept: the sky's label (its code and its comment) gives « – » to the television screens, which keep their dashes
-			// (below); the site's pages leave an unknown sky out.
-			'src/lib/weather.ts': 2,
 			// Kept: the names of the HTML entities a travel advice may carry (« &ndash; », « &mdash; »).
-			'src/lib/travel.ts': 2,
-			// Kept for now: the television screens (a « – » with the words of what is missing, a tile's empty figure).
-			'src/lib/tv/components/AirTile.svelte': 1,
-			'src/lib/tv/components/AuroraTile.svelte': 1,
-			'src/lib/tv/components/BigCard.svelte': 1,
-			'src/lib/tv/components/ConditionsTile.svelte': 1,
-			'src/lib/tv/components/Figures.svelte': 4,
-			'src/lib/tv/components/HazardsTile.svelte': 1,
-			'src/lib/tv/components/OfficialTile.svelte': 2,
-			'src/lib/tv/components/Screen.svelte': 3,
-			'src/lib/tv/components/SharedScreen.svelte': 3,
-			'src/lib/tv/components/SkyTile.svelte': 3,
-			'src/lib/tv/components/SurfTile.svelte': 3,
-			'src/lib/tv/components/SwellTile.svelte': 2,
-			'src/lib/tv/components/TideTile.svelte': 3,
-			'src/lib/tv/components/VerdictTile.svelte': 1,
-			'src/lib/tv/components/WaterTile.svelte': 1,
-			'src/lib/tv/components/WindTile.svelte': 3,
-			'src/lib/tv/model.ts': 2,
-			'src/lib/tv/shared.ts': 3,
-			'src/lib/tv/text.ts': 2
+			'src/lib/travel.ts': 2
 		});
 	});
 });

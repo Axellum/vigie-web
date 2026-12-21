@@ -116,7 +116,8 @@ export interface TvSurfSpot {
 	periodS: number | null;
 	windKmh: number | null;
 	relative: 'offshore' | 'cross-shore' | 'onshore' | null;
-	best: { time: string; points: number; outOf: number } | null;
+	/** The best time, null without the clock of the place (left out, not the hour of another zone). */
+	best: { time: string | null; points: number; outOf: number } | null;
 }
 
 export interface TvSurf {
@@ -437,7 +438,7 @@ function surfOf(
 				relative: s.now?.wind.relative ?? null,
 				best: s.best
 					? {
-							time: zone == null ? '–' : clockAt(s.best.t, zone),
+							time: zone == null ? null : clockAt(s.best.t, zone),
 							points: s.best.points,
 							outOf: s.best.outOf
 						}
@@ -552,7 +553,7 @@ export function buildShared(input: SharedInput): SharedScreen {
 						lang,
 						b.place,
 						24,
-						zone == null ? () => '–' : (_l, t) => clockAt(t, zone)
+						zone == null ? () => '' : (_l, t) => clockAt(t, zone)
 					)
 				};
 			case 'sky': {
@@ -622,6 +623,6 @@ export function buildShared(input: SharedInput): SharedScreen {
 /** The caption of a card, in the language of the page. */
 export const cardLabel = (lang: Lang, card: TvCard): string => tvText(lang, `card.${card}` as TvKey);
 
-/** The EAQI and the particles as the screen writes them (a figure the API did not give is a dash). */
+/** The EAQI and the particles as the screen writes them (a figure the API did not give is nothing: its tile leaves it out). */
 export const airFigure = (lang: Lang, v: number | null, digits = 0): string =>
-	v == null ? '–' : number(lang, v, digits);
+	v == null ? '' : number(lang, v, digits);

@@ -165,12 +165,12 @@ describe('the panels', () => {
 		expect(elsewhere.tide?.next[0].time).toBe(clockAt(first.t, 7200));
 	});
 
-	it('tide without the clock of the place: the times are dashes, not the hours of a wrong zone', () => {
+	it('tide without the clock of the place: the times are left out, not the hours of a wrong zone', () => {
 		const t = buildShared(
 			input(page(block('aaaa0003', 'tide')), { aaaa0003: { point: null, tide: fresh(tide) } })
 		).panels[0];
 		if (t.card !== 'tide') throw new Error('not a tide panel');
-		expect(t.tide?.next.map((n) => n.time)).toEqual(['–', '–']);
+		expect(t.tide?.next.map((n) => n.time)).toEqual(['', '']);
 	});
 
 	it('tide inland: no curve, said as no data', () => {

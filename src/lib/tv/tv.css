@@ -450,13 +450,13 @@
 	border: 0.2rem solid var(--tv-line);
 	border-radius: 1.6rem;
 }
+/* A tile without its data says so in words, in the middle of the tile (no dash for what is missing). */
 .tv-nodata {
 	flex: 1 1 0;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	font-size: 12rem;
 	color: var(--tv-muted);
 }
 .tv-nodata span {

@@ -33,16 +33,23 @@
 				<span class="tv-unit">{unitText}</span>
 			</div>
 		</div>
-		<div class="tv-line">
-			{tvText(lang, 'gusts')} <b>{gust == null ? '–' : format(gust)}</b> · {tvText(lang, 'force')}
-			<b>{wind.force ?? '–'}</b>
-		</div>
+		<!-- The gusts and the force, each left out with its word when unknown; the separator only between two. -->
+		{#if gust != null || wind.force != null}
+			<div class="tv-line">
+				{#if gust != null}{tvText(lang, 'gusts')}
+					<b>{format(gust)}</b
+					>{/if}{#if gust != null && wind.force != null}{' · '}{/if}{#if wind.force != null}{tvText(
+						lang,
+						'force'
+					)} <b>{wind.force}</b>{/if}
+			</div>
+		{/if}
 		<div class="tv-sub tv-mut">{[wind.word, wind.from, wind.relative].filter(Boolean).join(' · ')}</div>
 		<!-- The compact tile (beside a large card) keeps the figures: the hours are on the dial. -->
 		{#if !compact && wind.bars.length}
 			<div class="tv-grow tv-bars-box"><Bars bars={wind.bars} /></div>
 		{/if}
 	{:else}
-		<div class="tv-nodata">–<span>{tvText(lang, 'noData')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, 'noData')}</span></div>
 	{/if}
 </div>

@@ -22,18 +22,18 @@
 <div class="tv-card tv-tile">
 	<div class="tv-cap">{tvText(lang, 'card.surf')}</div>
 	{#if !surf.available}
-		<div class="tv-nodata">–<span>{tvText(lang, 'noData')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, 'noData')}</span></div>
 	{:else if surf.spots.length === 0}
 		<div class="tv-nodata">
-			–<span>{tvText(lang, 'surf.none', { km: number(lang, surf.radiusKm, 0) })}</span>
+			<span>{tvText(lang, 'surf.none', { km: number(lang, surf.radiusKm, 0) })}</span>
 		</div>
 	{:else}
 		<ul class="tv-list">
 			{#each surf.spots as spot (spot.id)}
 				<li class="tv-item tv-surf-item">
-					<span class="tv-badge {bandClass(spot.band)}"
-						>{spot.points != null && spot.outOf != null ? `${spot.points}/${spot.outOf}` : '–'}</span
-					>
+					{#if spot.points != null && spot.outOf != null}<span class="tv-badge {bandClass(spot.band)}"
+							>{spot.points}/{spot.outOf}</span
+						>{/if}
 					<div class="tv-item-body">
 						<div class="tv-item-title tv-t34">
 							{spot.name}
@@ -48,7 +48,7 @@
 									? `${tvText(lang, 'wind')} ${fmtWind(spot.windKmh)}${spot.relative ? ` · ${tvText(lang, spot.relative as TvKey)}` : ''}`
 									: null,
 								spot.best
-									? `${tvText(lang, 'surf.best')} ${spot.best.time} (${spot.best.points}/${spot.best.outOf})`
+									? `${[tvText(lang, 'surf.best'), spot.best.time].filter(Boolean).join(' ')} (${spot.best.points}/${spot.best.outOf})`
 									: null
 							]
 								.filter(Boolean)

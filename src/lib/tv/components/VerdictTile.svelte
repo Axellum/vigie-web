@@ -27,6 +27,6 @@
 		<div class="tv-grow"></div>
 		<div class="tv-strip-box tv-strip-small"><Strip {activity} /></div>
 	{:else}
-		<div class="tv-nodata">–<span>{tvText(lang, 'noData')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, 'noData')}</span></div>
 	{/if}
 </div>
