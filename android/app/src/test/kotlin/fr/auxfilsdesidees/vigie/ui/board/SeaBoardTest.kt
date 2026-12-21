@@ -150,6 +150,9 @@ class SeaBoardTest {
     assertTrue(c.startsWith("Données${nb}: "))
     listOf("Open-Meteo", "Copernicus", "EOT20", "OpenStreetMap", "GIP Littoral", "Shom", "ministère de la Santé (data.gouv.fr)").forEach { assertTrue(it, it in c) }
     assertTrue(c.endsWith(" · relayées par Vigie"))
+    val fesBeach = beach.copy(forecastCredit = "${beach.forecastCredit} | The FES2022 Tide product was funded by CNES | REFMAR, SHOM")
+    val fc = SeaBoard.credits(fesBeach)!!
+    assertTrue("FES2022" in fc && "REFMAR" in fc)
   }
 
   @Test
