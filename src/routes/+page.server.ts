@@ -7,6 +7,8 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ setHeaders }) => {
 	let hazards: HazardsData | null = null;
 	let stale = false;
+	// When the site last read the hazards fresh (seconds): the browser keeps an old copy on show until the same bound.
+	let hazardsReadAt: number | null = null;
 	// Both are asked together; a failure of the hazards leaves the page without them, a failure of the list of countries goes up.
 	// Why a country has no source, as the API says it: the cards of "here" tell it (none when the API cannot tell).
 	const [result, served, uncoveredResult] = await Promise.all([
@@ -21,6 +23,7 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 	if (result) {
 		hazards = result.value;
 		stale = result.stale;
+		hazardsReadAt = Math.floor(result.fetchedAt / 1000);
 	}
 	// The world in events as last read (null before the first reading: the page then asks for it itself).
 	const events = eventsNow();
@@ -30,6 +33,7 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 		served,
 		uncovered,
 		stale,
+		hazardsReadAt,
 		events: events?.value ?? null,
 		now: Math.floor(Date.now() / 1000)
 	};

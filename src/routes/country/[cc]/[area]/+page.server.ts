@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { countryBox } from '#lib/geo.js';
-import { ApiError, getWarnings, isServed, SHORT_CACHE_CONTROL } from '#lib/server/vigie.js';
+import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
+import { ApiError, getWarnings, isServed } from '#lib/server/vigie.js';
 import { slug } from '#lib/transform.js';
 import type { PageServerLoad } from './$types';
 
@@ -19,17 +20,16 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const warnings = all.filter((w) => w.area && slug(w.area) === params.area);
 	// An area with no warning in force any more is still a valid page: it says so.
 	const area = warnings[0]?.area ?? params.area.replace(/-/g, ' ');
-	// From a copy the API could not read again: the page says when it was read, and is kept 30 s.
-	const stale = result?.stale ?? false;
-	setHeaders({ 'cache-control': stale ? SHORT_CACHE_CONTROL : 'public, max-age=60, s-maxage=120' });
+	// From a copy the API could not read again: the layout says when it was read, and the page is kept 30 s.
+	const copy = pageCopy(result);
+	setHeaders({ 'cache-control': pageCacheControl(copy, 'public, max-age=60, s-maxage=120') });
 	return {
 		cc,
 		area,
 		warnings,
 		credits,
 		box: countryBox(cc),
-		stale,
-		fetchedAt: result ? Math.floor(result.fetchedAt / 1000) : null,
+		copy,
 		now: Math.floor(Date.now() / 1000)
 	};
 };

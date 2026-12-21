@@ -1,12 +1,16 @@
+import { pageCacheControl, pageCopy, type Reading } from '#lib/server/pageCopy.js';
 import { ApiError, getHazards, getProviders } from '#lib/server/vigie.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ setHeaders }) => {
 	let providers: { name: string; healthy: boolean | null }[] | null = null;
 	let credits: string[] = [];
+	const reads: Reading[] = [];
 	try {
 		// A source without its name says nothing: it is left out, never listed as « – ».
-		providers = (await getProviders()).value
+		const read = await getProviders();
+		reads.push(read);
+		providers = read.value
 			.filter((p) => typeof p.name === 'string' && p.name.trim() !== '')
 			.map((p) => ({
 				name: String(p.name),
@@ -16,10 +20,13 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 		if (!(e instanceof ApiError)) throw e;
 	}
 	try {
-		credits = ((await getHazards()).value.attribution ?? '').split(' | ').filter(Boolean);
+		const read = await getHazards();
+		reads.push(read);
+		credits = (read.value.attribution ?? '').split(' | ').filter(Boolean);
 	} catch (e) {
 		if (!(e instanceof ApiError)) throw e;
 	}
-	setHeaders({ 'cache-control': 'public, max-age=60, s-maxage=60' });
-	return { providers, credits };
+	const copy = pageCopy(...reads);
+	setHeaders({ 'cache-control': pageCacheControl(copy, 'public, max-age=60, s-maxage=60') });
+	return { providers, credits, copy };
 };

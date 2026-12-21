@@ -13,6 +13,7 @@
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import FavoritesRibbon from '#lib/components/FavoritesRibbon.svelte';
 	import SiteDock from '#lib/components/SiteDock.svelte';
+	import StaleCopy from '#lib/components/StaleCopy.svelte';
 
 	let { data, children } = $props();
 	const tr = $derived(translator(data.lang));
@@ -28,6 +29,9 @@
 	// The views of the site are in the dock at the bottom of every page, the map's too (src/lib/siteNav.ts); the
 	// places this browser follows are in the ribbon at the top, out of the map, which has its own search and places.
 	const withDock = $derived(!isBare);
+	// A page made from a copy the site could not read again (`copy`, given by its load through `pageCopy()`) says so here, once,
+	// with when that copy was read. The screens for televisions say it on their own banner.
+	const copy = $derived(isBare ? null : page.data.copy);
 
 	// The heights of the sticky header and dock, for what must stay clear of them: a field reached with the keyboard, the
 	// sticky panel of the place's page.
@@ -72,6 +76,9 @@
 		<div class="notice" role="note">{tr('site.disclaimer')}</div>
 	{/if}
 	<main id="main">
+		{#if copy?.stale}
+			<div class="page-copy"><StaleCopy lang={data.lang} stale at={copy.at} /></div>
+		{/if}
 		{@render children()}
 	</main>
 	{#if !isMap}
@@ -140,6 +147,18 @@
 	}
 	.bare {
 		min-height: 0;
+	}
+	/* Above the page, in the width of its own block (`.page` of app.css). */
+	.page-copy {
+		width: 100%;
+		max-width: 1080px;
+		margin: 0 auto;
+		padding-top: 16px;
+		padding-left: var(--gutter);
+		padding-right: var(--gutter-r);
+	}
+	.page-copy :global(.stale-copy) {
+		margin: 0;
 	}
 	.bare .top,
 	.bare .notice,

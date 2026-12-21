@@ -20,9 +20,15 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   While the API does not answer, a page shows a copy at most four times its time old, and three hours at least, counted from
   its last good reading (`pageStaleMs`: three hours for the hazards and the warnings, four days for the climate); past it the
   page says that the API does not answer. A page or a `/data/*` answer made from such a copy, or without the API, is kept
-  30 s by a browser or a proxy (`SHORT_CACHE_CONTROL`), and says the age of what it shows. The browser keeps the same bound
-  (`src/lib/staleCopy.ts`): the home page keeps the warnings and the alerts it shows, said old, when it cannot read them again,
-  only while it last had them fresh less than three hours ago (`keptWarnings`).
+  30 s by a browser or a proxy (`SHORT_CACHE_CONTROL`), and says the age of what it shows. A page rendered on the server returns
+  `copy` (`src/lib/server/pageCopy.ts`; the pages of a place get it from `placeContext`) and the layout says it above the page,
+  once, with when the oldest old copy was read (`src/routes/layout.test.ts`). `src/lib/server/pagesCopy.test.ts` loads every
+  page that reads the API, itself or through a module of the server, and asks every `/data/*` answer, with each of their
+  readings an old copy in turn, and fails when one does not say it or is kept longer than 30 s; the few it does not load are
+  named there, with why. The browser keeps the same
+  bound (`src/lib/staleCopy.ts`): the home page keeps the warnings and the alerts it shows, said old, when it cannot read them
+  again, only while they were last read fresh less than three hours ago (`keptWarnings`; for a page loaded from an old copy,
+  from when the site last read it, `freshAtOfLoad`).
 - **What is the same for everybody is rendered on the server**: the list of hazards, the pages of a country,
   an area, an alert. The warnings of the map are loaded by the browser for the countries in view (from
   zoom 2.3), the countries asked for together in one request, `/data/warnings.json?cc=AD,BE,…` (sorted codes;

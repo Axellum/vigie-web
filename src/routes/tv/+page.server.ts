@@ -4,6 +4,7 @@ import { buildScreen, type TvScreen } from '#lib/tv/model.js';
 import { parseTvParams, type TvParams } from '#lib/tv/params.js';
 import { qrOf, type Qr } from '#lib/tv/qr.js';
 import { publicOrigin } from '#lib/server/origin.js';
+import { pageCopy, type PageCopy } from '#lib/server/pageCopy.js';
 import {
 	ApiError,
 	BudgetError,
@@ -26,6 +27,11 @@ export interface TvPageData {
 	freshLabel: string | null;
 	qr: Qr | null;
 	spots: { id: string; name: string; place: string | null }[];
+	/**
+	 * Whether a part comes from a copy the API could not read again: the screen says it on its own banner (`screen.stale`), the
+	 * layout of the site does not draw its note around a screen.
+	 */
+	copy: PageCopy;
 }
 
 /** The answer of a call to the API, or undefined when the API did not answer (any other error goes up). */
@@ -45,14 +51,23 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }): Promise
 	const params = parseTvParams(url.searchParams);
 	const lang = locals.lang;
 	setHeaders({ 'cache-control': 'no-cache', 'x-robots-tag': 'noindex, nofollow' });
-	const base = { params, build: version, screen: null, freshLabel: null, qr: null, spots: [] };
+	const base = {
+		params,
+		build: version,
+		screen: null,
+		freshLabel: null,
+		qr: null,
+		spots: [],
+		copy: pageCopy()
+	};
 
 	if (!params.spot) {
 		const spots = await settled(getSurfSpots());
 		return {
 			...base,
 			mode: 'choose',
-			spots: spots?.value.spots.map((s) => ({ id: s.id, name: s.name, place: s.place })) ?? []
+			spots: spots?.value.spots.map((s) => ({ id: s.id, name: s.name, place: s.place })) ?? [],
+			copy: pageCopy(spots)
 		};
 	}
 
@@ -84,6 +99,7 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }): Promise
 		...base,
 		mode: 'screen',
 		screen,
+		copy: pageCopy(activities, forecast, tide, sky),
 		freshLabel: screen.fresh == null ? null : hourLabel(lang, screen.fresh),
 		qr: qrOf(`${publicOrigin()}/surf/${spot.id}`)
 	};

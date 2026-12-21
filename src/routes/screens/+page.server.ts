@@ -1,5 +1,6 @@
 import { parseSetup, panelChoice, tvPath, type TvSetup, type PanelChoice } from '#lib/tv/address.js';
 import { publicOrigin } from '#lib/server/origin.js';
+import { pageCopy, type PageCopy } from '#lib/server/pageCopy.js';
 import { ApiError, getSurfSpots } from '#lib/server/vigie.js';
 import type { PageServerLoad } from './$types';
 
@@ -12,14 +13,17 @@ export interface ScreensData {
 	path: string | null;
 	/** The whole address, for the person to copy and type on the television. */
 	address: string | null;
+	/** Said by the layout when the places come from a copy the API could not read again. */
+	copy: PageCopy;
 }
 
 // The page that sets a screen up: it only turns choices, sent in its own address, into the address of the screen. Nothing is kept.
 export const load: PageServerLoad = async ({ url, locals }): Promise<ScreensData> => {
 	const setup = parseSetup(url.searchParams, locals.lang);
 	let spots: ScreensData['spots'] = [];
+	let listed;
 	try {
-		const listed = await getSurfSpots();
+		listed = await getSurfSpots();
 		spots = listed.value.spots
 			.map((s) => ({ id: s.id, label: s.place ? `${s.place} · ${s.name}` : s.name }))
 			.sort((a, b) => a.label.localeCompare(b.label, locals.lang));
@@ -35,6 +39,7 @@ export const load: PageServerLoad = async ({ url, locals }): Promise<ScreensData
 		panels: panelChoice(setup.params),
 		spots,
 		path,
-		address: path ? `${publicOrigin()}${path}` : null
+		address: path ? `${publicOrigin()}${path}` : null,
+		copy: pageCopy(listed)
 	};
 };

@@ -158,7 +158,7 @@ describe('the answers of /data/* that carry an old copy', () => {
 	});
 });
 
-describe('the pages of a warning, an area, a country and an alert say the time of an old copy', () => {
+describe('the pages of a warning, an area, a country and an alert give the layout the time of an old copy', () => {
 	it('a warning', async () => {
 		const { load } = await import('../../routes/warning/[cc]/[id]/+page.server');
 		read.getWarnings.mockResolvedValue(cached(WARNINGS));
@@ -166,7 +166,7 @@ describe('the pages of a warning, an area, a country and an alert say the time o
 		read.getWarnings.mockResolvedValue(cached(WARNINGS, true));
 		const old = await loadOf(load, { cc: 'fr', id: 'w1' });
 		expect(old.cache).toBe(SHORT);
-		expect(old.data).toMatchObject({ stale: true, fetchedAt: FETCHED / 1000 });
+		expect(old.data).toMatchObject({ copy: { stale: true, at: FETCHED / 1000 } });
 	});
 
 	it('an area', async () => {
@@ -174,7 +174,7 @@ describe('the pages of a warning, an area, a country and an alert say the time o
 		read.getWarnings.mockResolvedValue(cached(WARNINGS, true));
 		const old = await loadOf(load, { cc: 'fr', area: 'finistere' });
 		expect(old.cache).toBe(SHORT);
-		expect(old.data).toMatchObject({ stale: true, fetchedAt: FETCHED / 1000 });
+		expect(old.data).toMatchObject({ copy: { stale: true, at: FETCHED / 1000 } });
 	});
 
 	it('a country', async () => {
@@ -195,7 +195,7 @@ describe('the pages of a warning, an area, a country and an alert say the time o
 		read.getHazards.mockResolvedValue(cached({ items: [HAZARD], disclaimer: null }, true));
 		const old = await loadOf(load, { id: 'h1' });
 		expect(old.cache).toBe(SHORT);
-		expect(old.data).toMatchObject({ stale: true, fetchedAt: FETCHED / 1000 });
+		expect(old.data).toMatchObject({ copy: { stale: true, at: FETCHED / 1000 } });
 	});
 });
 
@@ -216,17 +216,21 @@ describe('every /data/* route gives `stale` to its Cache-Control', () => {
 		// No tide for this place: an empty answer, no copy in it.
 		'tides.json/+server.ts': 'cacheHeaders(TTL_S.tides)'
 	};
-	/** The number of arguments of a call, its commas counted outside any parenthesis. */
-	const argCount = (args: string): number => {
+	/** The arguments of a call, cut at its commas outside any parenthesis. */
+	const argsOf = (args: string): string[] => {
+		const out = [''];
 		let depth = 0;
-		let count = args.trim() ? 1 : 0;
 		for (const c of args) {
 			if (c === '(') depth++;
 			else if (c === ')') depth--;
-			else if (c === ',' && depth === 0) count++;
+			if (c === ',' && depth === 0) out.push('');
+			else out[out.length - 1] += c;
 		}
-		return count;
+		return out.map((a) => a.trim()).filter(Boolean);
 	};
+	// The second argument is the `stale` of a reading: a variable of that name or a member of that name (`result.stale`), never a
+	// literal (`cacheHeaders(ttl, false)`) nor anything else; and the route reads the `stale` of a reading.
+	const STALE_ARG = /^(?:[A-Za-z_$][\w$]*\.)*stale$/;
 	for (const file of files(ROOT)) {
 		const name = relative(ROOT, file).replace(/\\/g, '/');
 		const source = readFileSync(file, 'utf8');
@@ -236,7 +240,11 @@ describe('every /data/* route gives `stale` to its Cache-Control', () => {
 			for (const [call, , args] of calls) {
 				if (WITHOUT_STALE[name] !== undefined && (WITHOUT_STALE[name] === '' || call === WITHOUT_STALE[name]))
 					continue;
-				expect(argCount(args), call).toBe(2);
+				const given = argsOf(args);
+				expect(given, call).toHaveLength(2);
+				expect(given[1], call).toMatch(STALE_ARG);
+				// `result.stale`, or `const { value, stale } = ...`.
+				expect(source, `${name} reads no \`stale\``).toMatch(/\.stale\b|[{,]\s*stale\s*[,}]/);
 			}
 		});
 	}

@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { ApiError, getWarnings, SHORT_CACHE_CONTROL } from '#lib/server/vigie.js';
+import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
+import { ApiError, getWarnings } from '#lib/server/vigie.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
@@ -15,12 +16,12 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const detail = result.value.details.get(params.id);
 	// 410, not 404: a warning lasts hours, and its address is gone for good once it ends, so a crawler stops asking.
 	if (!detail) error(410, 'This warning is not in force any more, or never was');
-	// From a copy the API could not read again: the page says when it was read, and is kept 30 s.
-	setHeaders({ 'cache-control': result.stale ? SHORT_CACHE_CONTROL : 'public, max-age=60, s-maxage=120' });
+	// From a copy the API could not read again: the layout says when it was read, and the page is kept 30 s.
+	const copy = pageCopy(result);
+	setHeaders({ 'cache-control': pageCacheControl(copy, 'public, max-age=60, s-maxage=120') });
 	return {
 		detail,
-		stale: result.stale,
-		fetchedAt: Math.floor(result.fetchedAt / 1000),
+		copy,
 		now: Math.floor(Date.now() / 1000)
 	};
 };
