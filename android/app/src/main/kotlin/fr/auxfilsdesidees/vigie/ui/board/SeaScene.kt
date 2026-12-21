@@ -36,7 +36,7 @@ object SeaScene {
 
   /**
    * The height of the tide at [t]: between the two extremes around it on a half cosine (the card's `tideAtTime`), else the
-   * hour's own; null without either.
+   * hour's own; null without either. Two extremes given at the same time would divide 0 by 0: such a pair is passed over.
    */
   fun tideAt(b: Beach, t: Long): Double? {
     val ex = b.extremes.filter { !it.heightM.isNaN() }.sortedBy { it.timeUtc }
@@ -45,30 +45,62 @@ object SeaScene {
       val c = ex[i + 1]
       if (t >= a.timeUtc && t <= c.timeUtc) {
         val k = (t - a.timeUtc).toDouble() / (c.timeUtc - a.timeUtc)
-        return a.heightM + (c.heightM - a.heightM) * (1 - cos(PI * k)) / 2
+        val v = a.heightM + (c.heightM - a.heightM) * (1 - cos(PI * k)) / 2
+        if (v.isFinite()) return v
       }
     }
-    return seaAt(b, t)?.tideM
+    return seaAt(b, t)?.tideM?.takeIf { it.isFinite() }
   }
 
   /**
    * What the scene shows at an hour. [level]: where the water is between the lowest and the highest water of the extremes read
-   * (0 the lowest, 1 the highest), 0.5 without them. [wavesM], [periodS]: the waves of the hour, a gentle sea (0.6 m, 9 s) when
-   * the spot gave none: the sea still moves, the words under it say nothing of it. [windKmh] 0 without wind (no streak).
-   * [towardBeach]: the wind blows from the sea (`onshore`); else it is drawn blowing out to sea.
+   * (0 the lowest, 1 the highest), 0.5 without them. [wavesM], [periodS]: the waves of the hour, null when the spot gave none:
+   * then the sea is drawn without a crest (see [waves]), as the words under it say nothing of it. [windKmh] 0 without wind (no
+   * streak). [windWay]: 1 the wind blows from the sea (`onshore`), -1 from the land (`offshore`), 0 along the coast or from a
+   * way not given: then no streak and no cloud says a way the data does not.
    */
   data class Moment(
     val tideM: Double?,
     val level: Float,
-    val wavesM: Double,
-    val periodS: Double,
+    val wavesM: Double?,
+    val periodS: Double?,
     val windKmh: Double,
     val gustKmh: Double,
-    val towardBeach: Boolean,
+    val windWay: Int,
     val rainMm: Double,
     val night: Boolean,
     val clear: Boolean,
-  )
+  ) {
+    /** Whether the waves are drawn: their height and their period both given. */
+    val waves: Boolean get() = wavesM != null && periodS != null
+  }
+
+  /** The way of the wind against the coast for the scene: 1 from the sea, -1 from the land, 0 along it or not given. */
+  fun windWay(rel: String?): Int =
+    when (rel?.replace('_', '-')) {
+      "onshore" -> 1
+      "offshore" -> -1
+      else -> 0
+    }
+
+  /**
+   * Whether the scene moves: on the screen ([seen]), the app in the foreground ([started]), the phone neither asking for less
+   * motion ([still]: the animations turned off in its settings) nor saving its battery ([powerSave]). Else it stands where it is.
+   */
+  fun runs(seen: Boolean, still: Boolean, started: Boolean, powerSave: Boolean): Boolean = seen && started && !still && !powerSave
+
+  /** Whether the phone asks for less motion, from its animator duration scale: 0 when the animations are turned off. */
+  fun lessMotion(animatorScale: Float): Boolean = animatorScale == 0f
+
+  /** How long the scene moves after it was last touched or its hour changed, in ms; then it stands until the next touch. */
+  const val AWAKE_MS = 30_000L
+
+  /**
+   * The time between two frames of the scene, in ms: about 15 a second for the swell, the clouds and the grass, which move
+   * slowly; about 30 a second under rain, whose drops fall 620 units a second, 41 a frame at 15 a second for drops 18 high,
+   * which would jump.
+   */
+  fun frameMs(rainMm: Double): Long = if (rainMm >= 0.1) 33L else 66L
 
   /** The [Moment] of [at] (the hour chosen, or now). */
   fun moment(b: Beach, at: Long): Moment {
@@ -84,11 +116,11 @@ object SeaScene {
     return Moment(
       tideM = tide,
       level = level,
-      wavesM = sea?.waveM ?: 0.6,
-      periodS = sea?.wavePeriodS?.takeIf { it >= 2 } ?: 9.0,
+      wavesM = sea?.waveM,
+      periodS = sea?.wavePeriodS?.takeIf { it >= 2 },
       windKmh = wind,
       gustKmh = max(wind, sea?.gustKmh ?: air?.gustKmh ?: wind),
-      towardBeach = sea?.windRelative == "onshore",
+      windWay = windWay(sea?.windRelative),
       rainMm = air?.precipMm ?: 0.0,
       night = air?.isDay == false || sea?.daylight == false,
       clear = code != null && code <= 1,
@@ -233,6 +265,9 @@ object SeaScene {
 
   /** The steps of the height of the waves (the card's `SCALES.waves`), coloured as the wind's. */
   val WAVE_STEPS = doubleArrayOf(0.5, 1.25, 2.5, 4.0)
+
+  /** The step of a height of waves on [WAVE_STEPS]: 0 under the first, 4 from the last. */
+  fun waveStep(m: Double): Int = WAVE_STEPS.count { m >= it }
 
   /** The head of the column of the names of the rows of the table. */
   fun tableHead(): String = Lang.pick("Heure", "Time")

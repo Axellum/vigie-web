@@ -5,6 +5,7 @@ import androidx.compose.material3.lightColorScheme
 import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachParser
+import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -49,11 +50,12 @@ class SeaSceneTest {
   @Test
   fun `the scene is the hour's, its waves, its wind toward the beach, its rain, its night, the tide between its extremes`() {
     val m = SeaScene.moment(beach, now)
-    assertEquals(7.64, m.wavesM, 1e-9)
-    assertEquals(13.7, m.periodS, 1e-9)
+    assertEquals(7.64, m.wavesM!!, 1e-9)
+    assertEquals(13.7, m.periodS!!, 1e-9)
+    assertTrue(m.waves)
     assertEquals(36.2, m.windKmh, 1e-9)
     assertEquals(78.8, m.gustKmh, 1e-9)
-    assertTrue(m.towardBeach)
+    assertEquals(1, m.windWay)
     assertEquals(0.6, m.rainMm, 1e-9)
     assertTrue(m.night)
     assertFalse(m.clear)
@@ -66,15 +68,18 @@ class SeaSceneTest {
     assertEquals((1.18f + 1.54f) / 3.2f, SeaScene.moment(beach, 1_797_813_000L).level, 1e-3f)
     // An hour chosen later: its own data.
     val later = SeaScene.moment(beach, hours[30])
-    assertEquals(beach.hours.first { it.timeUtc == hours[30] }.waveM!!, later.wavesM, 1e-9)
+    assertEquals(beach.hours.first { it.timeUtc == hours[30] }.waveM!!, later.wavesM!!, 1e-9)
   }
 
   @Test
-  fun `without the spot's forecast the sea still moves gently, the wind and the rain are the weather's`() {
+  fun `without the spot's forecast the sea has no crest and the wind no way, its speed and the rain the weather's`() {
     val dry = beach.copy(hours = emptyList(), extremes = emptyList())
     val m = SeaScene.moment(dry, now)
-    assertEquals(0.6, m.wavesM, 1e-9)
-    assertEquals(9.0, m.periodS, 1e-9)
+    // Nothing invented: no height, no period, so no crest; no way of the wind against the coast, so no streak.
+    assertEquals(null, m.wavesM)
+    assertEquals(null, m.periodS)
+    assertFalse(m.waves)
+    assertEquals(0, m.windWay)
     assertEquals(49.4, m.windKmh, 1e-9)
     assertEquals(0.5f, m.level)
     assertEquals(null, m.tideM)
@@ -82,6 +87,63 @@ class SeaSceneTest {
     // and the words say nothing of the sea they do not know
     assertTrue(SeaScene.words(dry, now, false).none { l -> l.any { it.text.startsWith("Mer") } })
   }
+
+  @Test
+  fun `an hour without its height or its period of waves draws no crest, the wind along the coast or of no way no streak`() {
+    val i = beach.hours.indexOfFirst { kotlin.math.abs(it.timeUtc - hourOfNow()) < 1800 }
+    assertTrue(i >= 0)
+    fun at(f: (SeaHour) -> SeaHour) =
+      SeaScene.moment(beach.copy(hours = beach.hours.mapIndexed { k, h -> if (k == i) f(h) else h }), now)
+    assertFalse(at { it.copy(waveM = null) }.waves)
+    assertFalse(at { it.copy(wavePeriodS = null) }.waves)
+    assertFalse(at { it.copy(wavePeriodS = 1.0) }.waves) // a period under 2 s is no swell the scene can beat
+    assertTrue(at { it }.waves)
+    assertEquals(0, at { it.copy(windRelative = "cross-shore") }.windWay)
+    assertEquals(0, at { it.copy(windRelative = "cross_shore") }.windWay)
+    assertEquals(0, at { it.copy(windRelative = null) }.windWay)
+    assertEquals(-1, at { it.copy(windRelative = "offshore") }.windWay)
+    assertEquals(1, at { it.copy(windRelative = "onshore") }.windWay)
+  }
+
+  @Test
+  fun `the scene moves only on the screen, in the foreground, without less motion asked nor the battery saver`() {
+    for (seen in listOf(false, true)) for (still in listOf(false, true)) for (started in listOf(false, true)) for (saving in listOf(false, true)) {
+      assertEquals("seen $seen, still $still, started $started, saving $saving", seen && !still && started && !saving, SeaScene.runs(seen, still, started, saving))
+    }
+    // Less motion asked: the animations turned off (scale 0), not merely made faster or slower.
+    assertTrue(SeaScene.lessMotion(0f))
+    assertFalse(SeaScene.lessMotion(1f))
+    assertFalse(SeaScene.lessMotion(0.5f))
+    // For 30 s after a touch or another hour, about 15 frames a second, 30 under rain (its drops would jump).
+    assertEquals(30_000L, SeaScene.AWAKE_MS)
+    assertEquals(66L, SeaScene.frameMs(0.0))
+    assertEquals(66L, SeaScene.frameMs(0.09))
+    assertEquals(33L, SeaScene.frameMs(0.1))
+    assertEquals(33L, SeaScene.frameMs(4.0))
+  }
+
+  @Test
+  fun `a height of waves takes its step at 0,5, 1,25, 2,5 and 4 m, the card's`() {
+    val steps = listOf(0.0 to 0, 0.49 to 0, 0.5 to 1, 1.2 to 1, 1.25 to 2, 2.49 to 2, 2.5 to 3, 3.99 to 3, 4.0 to 4, 7.64 to 4)
+    for ((m, s) in steps) assertEquals("$m m", s, SeaScene.waveStep(m))
+  }
+
+  @Test
+  fun `two extremes given at the same time make no NaN of the tide`() {
+    val a = beach.extremes.sortedBy { it.timeUtc }
+    val twice = beach.copy(extremes = a + a.first().copy(heightM = a.first().heightM + 0.4))
+    for (k in 0 until 3 * 3600 step 600) {
+      val t = a.first().timeUtc - 3600 + k
+      val v = SeaScene.tideAt(twice, t)
+      assertTrue("$t: $v", v == null || v.isFinite())
+      val m = SeaScene.moment(twice, t)
+      assertTrue("$t: ${m.level}", m.level.isFinite())
+      assertFalse("$t", SeaScene.tideWord(v).orEmpty().contains("NaN"))
+    }
+    assertEquals(a.first().heightM, SeaScene.tideAt(twice, a.first().timeUtc)!!, 0.41)
+  }
+
+  private fun hourOfNow(): Long = now - Math.floorMod(now, 3600L)
 
   @Test
   fun `the crests come one a period, a third apart, and the water runs up the sand at the same beat`() {
