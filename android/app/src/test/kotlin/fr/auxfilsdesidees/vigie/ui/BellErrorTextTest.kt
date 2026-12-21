@@ -9,6 +9,7 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlacesStore
 import fr.auxfilsdesidees.vigie.data.RainAlert
 import fr.auxfilsdesidees.vigie.data.VigieRepository
+import fr.auxfilsdesidees.vigie.notify.BellFailure
 import fr.auxfilsdesidees.vigie.notify.BellState
 import fr.auxfilsdesidees.vigie.notify.BellSync
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
@@ -56,13 +57,16 @@ class BellErrorTextTest {
   }
 
   /** The two texts « Mes alertes » shows: after opening, the alerts failed with [alerts]; after « tester », with [test]. */
-  private fun shown(alerts: Throwable, test: Throwable = alerts): Pair<String?, String?> {
+  private fun shown(alerts: Throwable, test: Throwable = alerts): Pair<String?, String?> =
+    shown(BellLink({ BellState.Off }, { Result.failure(test) }, { Result.failure(alerts) }))
+
+  /** The same two texts, with [link] as the bells' server. */
+  private fun shown(link: BellLink): Pair<String?, String?> {
     val repo =
       VigieRepository.forTest(baseUrl = "https://api.test", clock = { NOW_MS }, io = UnconfinedTestDispatcher()) { _, _ ->
         throw IOException("offline")
       }
     val store = PlacesStore(Memory()).apply { save(Choices(listOf(brest), 0)) }
-    val link = BellLink({ BellState.Off }, { Result.failure(test) }, { Result.failure(alerts) })
     val vm = HomeViewModel(repo, store, bellLink = link, clock = { NOW_MS })
     vm.openAlerts()
     vm.testBell()
@@ -105,6 +109,43 @@ class BellErrorTextTest {
     )
     val offline = "Pas de réponse du serveur de Vigie. Nouvel essai plus tard."
     assertEquals(offline to offline, shown(PhoneBells.alertsFailure(IOException("offline")), PhoneBells.testFailure(IOException("offline"))))
+  }
+
+  @Test
+  fun `the phone's phrase goes from the bells' server to the screen`() {
+    // The app's link: PhoneBells.alerts and PhoneBells.test, here over a server that fails, as Navigation wires them.
+    fun phone(err: Exception) = BellLink({ BellState.Off }, { PhoneBells.test { throw err } }, { PhoneBells.alerts { throw err } })
+    LangRes.french()
+    val plein = "Le serveur de Vigie ne peut plus prendre de téléphone pour l'instant."
+    assertEquals(plein to plein, shown(phone(ApiException(503))))
+    assertEquals(
+      BellSync.NOT_YET to "Le serveur de Vigie n'envoie pas encore de notification.",
+      shown(phone(ApiException(404))),
+    )
+    LangRes.english()
+    val full = "The Vigie server cannot take any more phones for now."
+    assertEquals(full to full, shown(phone(ApiException(503))))
+  }
+
+  @Test
+  fun `a bell link that throws instead of failing is written in words too`() {
+    fun throwing(err: Exception) = BellLink({ BellState.Off }, { throw err }, { throw err })
+    LangRes.french()
+    val server = "Le serveur de Vigie a répondu une erreur (503)."
+    assertEquals(server to server, shown(throwing(ApiException(503))))
+    val offline = "Pas de réponse du serveur de Vigie. Vérifiez la connexion."
+    assertEquals(offline to offline, shown(throwing(IOException("Unable to resolve host \"api.test\""))))
+    LangRes.english()
+    val en = "The Vigie server answered with an error (503)."
+    assertEquals(en to en, shown(throwing(ApiException(503))))
+  }
+
+  @Test
+  fun `an empty phrase of the phone is never an empty line`() {
+    LangRes.french()
+    val offline = "Pas de réponse du serveur de Vigie. Vérifiez la connexion."
+    assertEquals(offline to offline, shown(BellFailure("")))
+    assertEquals(offline to offline, shown(BellFailure("  ")))
   }
 
   @Test

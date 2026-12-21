@@ -773,7 +773,10 @@ class HomeViewModel(
           if (list == null || (list.rules.isEmpty() && choices.ruled) || Bells.targetsMissing(choices, list)) syncBells()
           else _bells.update { it.copy(alerts = list, rainError = null) }
         },
-        { err -> _bells.update { it.copy(rainError = (err as? BellFailure)?.message ?: errorMessage(err as? Exception ?: IOException())) } },
+        { err ->
+          val text = (err as? BellFailure)?.message?.takeIf(String::isNotBlank) ?: errorMessage(err as? Exception ?: IOException())
+          _bells.update { it.copy(rainError = text) }
+        },
       )
     }
   }
@@ -879,7 +882,9 @@ class HomeViewModel(
               else -> TestNote.Sent
             }
           },
-          { TestNote.Failed((it as? BellFailure)?.message ?: errorMessage(it as? Exception ?: IOException())) },
+          { err ->
+            TestNote.Failed((err as? BellFailure)?.message?.takeIf(String::isNotBlank) ?: errorMessage(err as? Exception ?: IOException()))
+          },
         )
       _bells.update { it.copy(testing = false, test = note) }
       if (note == TestNote.Forgotten) syncBells()

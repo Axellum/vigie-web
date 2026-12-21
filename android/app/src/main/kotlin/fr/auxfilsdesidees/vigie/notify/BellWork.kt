@@ -113,9 +113,12 @@ object PhoneBells {
   }
 
   /** The rain alerts and what they told, for « Mes alertes »: null when the server keeps none of this phone. */
-  suspend fun alerts(context: Context): Result<AlertList?> =
+  suspend fun alerts(context: Context): Result<AlertList?> = alerts { sync(context).alerts() }
+
+  /** What [read] gives, or why it could not: the failure travels as a [BellFailure], so that « Mes alertes » shows it. */
+  internal suspend fun alerts(read: suspend () -> AlertList?): Result<AlertList?> =
     try {
-      Result.success(sync(context).alerts())
+      Result.success(read())
     } catch (err: CancellationException) {
       throw err
     } catch (err: Exception) {
@@ -127,9 +130,12 @@ object PhoneBells {
     BellFailure(if (err is ApiException && err.status == 404) BellSync.NOT_YET else describe(err))
 
   /** A test notification: how many were sent, or why not. */
-  suspend fun test(context: Context): Result<Int?> =
+  suspend fun test(context: Context): Result<Int?> = test { sync(context).test() }
+
+  /** What [send] gives, or why it could not, as a [BellFailure] too. */
+  internal suspend fun test(send: suspend () -> Int?): Result<Int?> =
     try {
-      Result.success(sync(context).test())
+      Result.success(send())
     } catch (err: CancellationException) {
       throw err
     } catch (err: Exception) {
