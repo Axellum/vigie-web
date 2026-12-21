@@ -4,6 +4,7 @@ import {
 	activityWords,
 	auroraFromApi,
 	auroraSentence,
+	moonCell,
 	ovalFromApi,
 	placeTime,
 	SKY_KEYS,
@@ -105,5 +106,28 @@ describe('the sentence', () => {
 
 	it('has the same words in both languages', () => {
 		expect(SKY_KEYS.en.sort()).toEqual(SKY_KEYS.fr.sort());
+	});
+});
+
+describe('the moon of an hour', () => {
+	it('is its lit part when up, set when down, nothing when its altitude or its lit part is unknown', () => {
+		expect(moonCell('fr', { moonAltitude: 30, moonIlluminated: 0.42 })).toBe('42 %');
+		expect(moonCell('fr', { moonAltitude: 0, moonIlluminated: 0.42 })).toBe('couchée');
+		expect(moonCell('fr', { moonAltitude: -12, moonIlluminated: 0.42 })).toBe('couchée');
+		expect(moonCell('en', { moonAltitude: -12, moonIlluminated: 0.42 })).toBe('set');
+		expect(moonCell('fr', { moonAltitude: null, moonIlluminated: 0.42 })).toBe('');
+		expect(moonCell('fr', { moonAltitude: 30, moonIlluminated: null })).toBe('');
+	});
+
+	it('is read unknown when the API gives none, never 0', () => {
+		const { moon_altitude_deg, moon_illuminated, ...hour } = recorded.place.estimate.hours[0];
+		expect([moon_altitude_deg, moon_illuminated].every((v) => typeof v === 'number')).toBe(true);
+		const a = auroraFromApi({
+			...recorded,
+			place: { ...recorded.place, estimate: { ...recorded.place.estimate, hours: [hour] } }
+		});
+		expect(a.place?.estimate?.hours[0].moonAltitude).toBeNull();
+		expect(a.place?.estimate?.hours[0].moonIlluminated).toBeNull();
+		expect(auroraFromApi(recorded).place?.estimate?.hours[0].moonAltitude).toBe(moon_altitude_deg);
 	});
 });

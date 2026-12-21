@@ -521,6 +521,8 @@ export default {
 	'mountain.foot': 'Pied {m}',
 	'mountain.top': 'Sommet {m}',
 	'mountain.snow': 'Neige : {cm} cm',
+	'mountain.depthFoot': 'Pied {cm} cm',
+	'mountain.depthTop': 'Sommet {cm} cm',
 	'mountain.above': 'Au-dessus de {m} : {level}',
 	'mountain.below': 'Au-dessous de {m} : {level}',
 	'mountain.band': '{band} : {level}',

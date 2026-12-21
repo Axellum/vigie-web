@@ -4,7 +4,7 @@
 	import { creditText } from '#lib/credits.js';
 	import { number } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
-	import { activityWords, auroraSentence, placeTime, sky, type Aurora } from '#lib/sky.js';
+	import { activityWords, auroraSentence, moonCell, placeTime, sky, type Aurora } from '#lib/sky.js';
 
 	// `bare`: inside a card of the page, which has the title and shows the credits. `link`: to the sky page.
 	let {
@@ -82,11 +82,7 @@
 								<td class="data"
 									>{h.cloudCover == null ? sky(lang, 'unknown') : `${Math.round(h.cloudCover)} %`}</td
 								>
-								<td class="data"
-									>{h.moonAltitude > 0
-										? `${Math.round(h.moonIlluminated * 100)} %`
-										: sky(lang, 'moonDown')}</td
-								>
+								<td class="data">{moonCell(lang, h)}</td>
 								<td class="data">{number(lang, h.kp)}</td>
 							</tr>
 						{/each}

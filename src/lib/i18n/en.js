@@ -512,6 +512,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'mountain.foot': 'Foot {m}',
 	'mountain.top': 'Top {m}',
 	'mountain.snow': 'Snow: {cm} cm',
+	'mountain.depthFoot': 'Foot {cm} cm',
+	'mountain.depthTop': 'Top {cm} cm',
 	'mountain.above': 'Above {m}: {level}',
 	'mountain.below': 'Below {m}: {level}',
 	'mountain.band': '{band}: {level}',
