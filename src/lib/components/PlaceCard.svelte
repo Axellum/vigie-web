@@ -214,7 +214,8 @@
 	<p class="verdict">
 		{s.near.length ? tr('card.hazardsSome', { n: s.near.length }) : tr('card.hazardsNone')}
 	</p>
-	{#if s.w?.fires && s.w.fires.count != null}
+	<!-- A count of fires is said with its radius only: without it, it says nothing. -->
+	{#if s.w?.fires && s.w.fires.count != null && s.w.fires.radiusKm != null}
 		{@const fkm = number(lang, s.w.fires.radiusKm, 0)}
 		<p class="small muted">
 			{s.w.fires.count === 0
@@ -389,19 +390,26 @@
 		<button type="button" class="btn quiet" onclick={() => (s.marine = true)}>{tr('near.marine')}</button>
 	{:else if s.w?.marine}
 		{@const m = s.w.marine}
+		<!-- Each figure with its value only: an unknown one is left out with its label, never a dash. -->
 		<div class="figs">
-			<div>
-				<p class="fig">{length(m.waveM)}</p>
-				<span>{tr('fig.waves')}</span>
-			</div>
-			<div>
-				<p class="fig">{unit(m.wavePeriodS, 's', 0)}</p>
-				<span>{tr('fig.period')}</span>
-			</div>
-			<div>
-				<p class="fig">{compass(lang, m.waveDeg)}</p>
-				<span>{tr('fig.from')}{m.waveDeg != null ? ` (${number(lang, m.waveDeg, 0)}°)` : ''}</span>
-			</div>
+			{#if m.waveM != null}
+				<div>
+					<p class="fig">{length(m.waveM)}</p>
+					<span>{tr('fig.waves')}</span>
+				</div>
+			{/if}
+			{#if m.wavePeriodS != null}
+				<div>
+					<p class="fig">{unit(m.wavePeriodS, 's', 0)}</p>
+					<span>{tr('fig.period')}</span>
+				</div>
+			{/if}
+			{#if m.waveDeg != null}
+				<div>
+					<p class="fig">{compass(lang, m.waveDeg)}</p>
+					<span>{tr('fig.from')} ({number(lang, m.waveDeg, 0)}°)</span>
+				</div>
+			{/if}
 		</div>
 	{:else if s.w}
 		<p class="muted small">{tr('card.seaNone')}</p>
@@ -475,23 +483,31 @@
 
 <!-- Air --------------------------------------------------------------------------------------------------- -->
 {#snippet airSummary()}
-	{#if s.w?.air}
+	{@const uv = s.w?.current?.uv ?? null}
+	<!-- Each figure with its value only, an unknown one left out with its label; none known, a sentence, never a dash. -->
+	{#if s.w?.air && (s.w.air.eaqi != null || s.w.air.pm25 != null || uv != null)}
 		<div class="figs">
-			<div>
-				<p class="fig">{number(lang, s.w.air.eaqi, 0)}</p>
-				<span>{tr('fig.eaqi')}</span>
-			</div>
-			<div>
-				<p class="fig">{number(lang, s.w.air.pm25)}</p>
-				<span>{tr('fig.pm25')}</span>
-			</div>
-			<div>
-				<p class="fig">{number(lang, s.w.current?.uv ?? null)}</p>
-				<span>{tr('fig.uv')}</span>
-			</div>
+			{#if s.w.air.eaqi != null}
+				<div>
+					<p class="fig">{number(lang, s.w.air.eaqi, 0)}</p>
+					<span>{tr('fig.eaqi')}</span>
+				</div>
+			{/if}
+			{#if s.w.air.pm25 != null}
+				<div>
+					<p class="fig">{number(lang, s.w.air.pm25)}</p>
+					<span>{tr('fig.pm25')}</span>
+				</div>
+			{/if}
+			{#if uv != null}
+				<div>
+					<p class="fig">{number(lang, uv)}</p>
+					<span>{tr('fig.uv')}</span>
+				</div>
+			{/if}
 		</div>
 	{:else if s.w}
-		<p class="muted">–</p>
+		<p class="muted small">{tr('card.airNone')}</p>
 	{:else}
 		{@render weatherState()}
 	{/if}

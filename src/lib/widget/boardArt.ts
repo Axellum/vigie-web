@@ -13,9 +13,12 @@ const uid = () => `vb${(seq = (seq + 1) % 1e9)}`;
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** A number as the page writes it: a comma in French, rounded as the card writes it (`rounded`), never « -0 ». */
+/**
+ * A number as the page writes it: a comma in French, rounded as the card writes it (`rounded`), never « -0 »; nothing when
+ * unknown, never a dash (« aucun tiret pour une valeur inconnue »).
+ */
 export const fmt = (lang: Lang, v: number | null, digits = 0) => {
-	if (v == null || !Number.isFinite(v)) return '–';
+	if (v == null || !Number.isFinite(v)) return '';
 	const s = rounded(v, digits).toFixed(digits).replace(/\.0+$/, '');
 	return lang === 'fr' ? s.replace('.', ',') : s;
 };

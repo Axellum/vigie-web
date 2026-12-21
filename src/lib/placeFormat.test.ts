@@ -14,10 +14,12 @@ describe('placeFormat', () => {
 		expect(plain(en.where({ lat: -23.55, lon: 46.63 }))).toBe('23.55° S, 46.63° E');
 	});
 
-	it('shows a missing figure as a dash, never a number', () => {
+	// « aucun tiret pour une valeur inconnue » (the owner, 2026-12-20): an unknown figure is written as nothing, its element left out.
+	it('writes a missing figure as nothing, never a dash nor a number', () => {
 		const f = placeFormat('fr');
-		expect(f.unit(null, '°C')).toBe('–');
-		expect(f.unit(undefined, 'm')).toBe('–');
+		expect(f.unit(null, '°C')).toBe('');
+		expect(f.unit(undefined, 'm')).toBe('');
+		expect(f.deg(null)).toBe('');
 		expect(plain(f.unit(17.2, '°C'))).toBe('17,2 °C');
 		expect(plain(f.unit(12.4, 'km/h', 0))).toBe('12 km/h');
 	});
@@ -36,9 +38,9 @@ describe('placeFormat', () => {
 		expect(plain(same.deg(-1.5))).toBe('-1');
 		expect(plain(same.deg(-0.05, 1))).toBe('0');
 		expect(plain(same.deg(-0.15, 1))).toBe('-0,1');
-		expect(same.temp(null)).toBe('–');
-		expect(same.wind(undefined)).toBe('–');
-		expect(same.length(null)).toBe('–');
+		expect(same.temp(null)).toBe('');
+		expect(same.wind(undefined)).toBe('');
+		expect(same.length(null)).toBe('');
 
 		const chosen = placeFormat('fr', { temperature: 'f', wind: 'kn', height: 'ft' });
 		expect(plain(chosen.temp(20))).toBe('68 °F');

@@ -4,9 +4,10 @@
 	import { calendarDay, number } from '#lib/format.js';
 	import { countryName, translator, type Lang } from '#lib/i18n.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
+	import { summitWind } from '#lib/skiAreas.js';
 	import { pointFromApi } from '#lib/transform.js';
 	import type { PointWeather, SkiAreaSummary } from '#lib/types.js';
-	import { compass, skyLabel } from '#lib/weather.js';
+	import { skyLabel } from '#lib/weather.js';
 
 	let {
 		lang,
@@ -33,7 +34,7 @@
 				? `${Math.round(area.topM)} m`
 				: area.footM != null
 					? `${Math.round(area.footM)} m`
-					: '–'
+					: ''
 	);
 
 	const liftBreakdown = $derived.by(() => {
@@ -125,7 +126,7 @@
 
 	<div class="title-block">
 		<h2>{area.name}</h2>
-		<p class="muted small data">{altRange}</p>
+		{#if altRange}<p class="muted small data">{altRange}</p>{/if}
 		{#if area.lifts != null}
 			<p class="muted small">
 				{tr('ski.lifts', { count: area.lifts })}{#if liftBreakdown.length}
@@ -220,22 +221,21 @@
 				<p class="muted small">{tr('ski.summitFailed')}</p>
 			{:else if summit.status === 'ok'}
 				{@const cur = summit.data.current}
+				{@const wind = cur ? summitWind(lang, cur) : ''}
 				<div class="summit-weather" data-testid="ski-summit-weather">
 					{#if cur}
 						<p class="summit-temp">
-							<strong class="data">{cur.tempC != null ? `${number(lang, cur.tempC, 0)}°C` : '–'}</strong>
+							<!-- An unknown figure is left out with its words, never a dash (« aucun tiret pour une valeur inconnue »). -->
+							{#if cur.tempC != null}<strong class="data">{number(lang, cur.tempC, 0)}°C</strong>{/if}
 							{#if cur.code != null}<span>{skyLabel(lang, cur.code)}</span>{/if}
 						</p>
 						<p class="muted small">
 							{#if cur.feelsLikeC != null}
-								{tr('w.feels', { t: `${number(lang, cur.feelsLikeC, 0)}°` })} ·
+								{tr('w.feels', {
+									t: `${number(lang, cur.feelsLikeC, 0)}°`
+								})}{#if wind}{' · '}{/if}
 							{/if}
-							{tr('w.wind')}:
-							{cur.windKmh != null ? `${number(lang, cur.windKmh, 0)} km/h` : '–'}
-							{cur.windDeg != null ? compass(lang, cur.windDeg) : ''}
-							{#if cur.gustKmh != null}
-								({tr('w.gust', { v: `${number(lang, cur.gustKmh, 0)} km/h` })})
-							{/if}
+							{wind}
 						</p>
 					{:else}
 						<p class="muted small">{tr('ski.summitFailed')}</p>

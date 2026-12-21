@@ -124,19 +124,28 @@
 	<div class="board" data-testid="here-board">
 		<div class="hero">
 			<span class="icon" aria-hidden="true">{@html iconSvg(P, kind, 58)}</span>
-			<span class="t" style:color={tempColour(P, c.tempC)}>{f.deg(c.tempC)}°</span>
+			<!-- An unknown figure is left out with its words, never a dash (« aucun tiret pour une valeur inconnue »). -->
+			{#if c.tempC != null}<span class="t" style:color={tempColour(P, c.tempC)}>{f.deg(c.tempC)}°</span>{/if}
 			<div class="d">
 				{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
-				<span
-					>{tr('board.feels', { t: f.deg(c.feelsLikeC) })}{#if c.humidityPct != null}
-						{' · '}{tr('board.humidity', { v: c.humidityPct })}{/if}</span
-				>
-				{#if today}
+				{#if c.feelsLikeC != null || c.humidityPct != null}
 					<span
-						>{tr('board.today', {
-							lo: f.deg(today.tminC),
-							hi: f.deg(today.tmaxC)
-						})}{#if today.rainMm != null && today.rainMm >= 0.1}
+						>{#if c.feelsLikeC != null}{tr('board.feels', {
+								t: f.deg(c.feelsLikeC)
+							})}{/if}{#if c.feelsLikeC != null && c.humidityPct != null}{' · '}{/if}{#if c.humidityPct != null}{tr(
+								'board.humidity',
+								{ v: c.humidityPct }
+							)}{/if}</span
+					>
+				{/if}
+				<!-- The line of today with something of it known only: never its word alone. -->
+				{#if today && (today.tminC != null || today.tmaxC != null || (today.rainMm != null && today.rainMm >= 0.1))}
+					<span
+						>{today.tminC != null && today.tmaxC != null
+							? tr('board.today', { lo: f.deg(today.tminC), hi: f.deg(today.tmaxC) })
+							: today.tminC != null || today.tmaxC != null
+								? tr('board.todayOne', { t: f.deg(today.tmaxC ?? today.tminC) })
+								: tr('board.todayWord')}{#if today.rainMm != null && today.rainMm >= 0.1}
 							{' · '}<span style:color={dayRainColour(tone, today)}>{f.unit(today.rainMm, 'mm')}</span
 							>{/if}</span
 					>
@@ -214,10 +223,17 @@
 						</svg>
 						<div>
 							<p class="v">{f.wind(c.windKmh)}</p>
-							<p class="s">
-								{compass(lang, c.windDeg)}{#if c.gustKmh != null}
-									{' · '}{tr('board.gusts', { v: f.wind(c.gustKmh) })}{/if}
-							</p>
+							{#if c.windDeg != null || c.gustKmh != null}
+								<p class="s">
+									{#if c.windDeg != null}{compass(
+											lang,
+											c.windDeg
+										)}{/if}{#if c.windDeg != null && c.gustKmh != null}{' · '}{/if}{#if c.gustKmh != null}{tr(
+											'board.gusts',
+											{ v: f.wind(c.gustKmh) }
+										)}{/if}
+								</p>
+							{/if}
 						</div>
 					</div>
 				</section>
@@ -267,11 +283,13 @@
 						{f.length(sea.swellM ?? sea.waveM)}{#if sea.swellPeriodS != null}
 							<small>{' · '}{Math.round(sea.swellPeriodS)} s</small>{/if}
 					</p>
-					<p class="s">
-						{tr(sea.swellM != null ? 'board.swellFrom' : 'board.wavesFrom', {
-							dir: compass(lang, sea.swellM != null ? sea.swellDeg : sea.waveDeg)
-						})}
-					</p>
+					{#if (sea.swellM != null ? sea.swellDeg : sea.waveDeg) != null}
+						<p class="s">
+							{tr(sea.swellM != null ? 'board.swellFrom' : 'board.wavesFrom', {
+								dir: compass(lang, sea.swellM != null ? sea.swellDeg : sea.waveDeg)
+							})}
+						</p>
+					{/if}
 					{#if sea.seaTempC != null}<p class="s">{tr('board.water', { t: f.temp(sea.seaTempC, 0) })}</p>{/if}
 				</section>
 			{/if}

@@ -81,6 +81,7 @@ const POINTS: Record<Lang, string[]> = {
 
 /** The direction a wind comes from, as one of 8 points; "–" when unknown. */
 export function compass(lang: Lang, degrees: number | null): string {
-	if (degrees == null) return '–';
+	// Unknown: nothing, never a dash (« aucun tiret pour une valeur inconnue »); its caller leaves its words out.
+	if (degrees == null) return '';
 	return POINTS[lang][Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
 }

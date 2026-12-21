@@ -42,8 +42,10 @@
 </div>
 <dl class="facts">
 	{#if isCell}
-		<dt>{tr('fires.where')}</dt>
-		<dd>{tr('fires.cellWhere', { deg: number(lang, cellDeg, 2), h: hours })}</dd>
+		{#if cellDeg != null}
+			<dt>{tr('fires.where')}</dt>
+			<dd>{tr('fires.cellWhere', { deg: number(lang, cellDeg, 2), h: hours })}</dd>
+		{/if}
 		<dt>{tr('fires.latest')}</dt>
 		<dd><Time {lang} unix={num(props.t)} /></dd>
 		<dt>{tr('fires.maxFrp')}</dt>

@@ -363,7 +363,7 @@ export function pillHtml(pill: TownPill, P: BoardPalette, lang: Lang): string {
 			? `<span class="lo" style="color:${tempColour(P, r.tempMin)}">${fmt(lang, r.tempMin)}°</span>`
 			: '';
 	return (
-		`<span class="pl">${iconSvg(P, r.kind, 24)}<b style="color:${tempColour(P, r.temp)}">${fmt(lang, r.temp)}°</b>${low}${rain}${wind}</span>` +
+		`<span class="pl">${iconSvg(P, r.kind, 24)}${r.temp != null ? `<b style="color:${tempColour(P, r.temp)}">${fmt(lang, r.temp)}°</b>` : ''}${low}${rain}${wind}</span>` +
 		`<span class="nm">${pill.kind ? PLACE_GLYPH[pill.kind] : ''}${esc(pill.name)}</span>`
 	);
 }
