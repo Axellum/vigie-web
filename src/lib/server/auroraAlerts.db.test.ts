@@ -233,7 +233,7 @@ describe('a run', () => {
 		expect(message.token).toBe(d.input.token);
 		expect(message.notification).toEqual({
 			title: 'Aurores possibles cette nuit · Tromsø',
-			body: `Meilleures heures de 20 h à 21 h : chance de 32 %, ciel en partie dégagé. ${CREDIT}`
+			body: `Meilleures heures de 20 h à 21 h\u00a0: chance de 32\u00a0%, ciel en partie dégagé. ${CREDIT}`
 		});
 		expect(message.data).toEqual({
 			url: '/sky',
@@ -305,7 +305,7 @@ describe('a run', () => {
 		expect(await run()).toMatchObject({ rules: 2, cells: 2, requests: 2, told: 2, sent: 1 });
 		expect(sends[0].message.notification).toEqual({
 			title: 'Aurores possibles cette nuit · Abisko, Tromsø',
-			body: `Abisko : de 20 h à 21 h, 32 % ; Tromsø : de 20 h à 21 h, 32 %. ${CREDIT}`
+			body: `Abisko\u00a0: de 20 h à 21 h, 32\u00a0%\u00a0; Tromsø\u00a0: de 20 h à 21 h, 32\u00a0%. ${CREDIT}`
 		});
 	});
 

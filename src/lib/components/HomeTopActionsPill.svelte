@@ -1,6 +1,8 @@
 <script lang="ts">
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+	import { page } from '$app/state';
 	import { translator, type Lang } from '#lib/i18n.js';
+	import { langHref } from '#lib/langHref.js';
 
 	export interface AlertBadgeCounts {
 		RED: number;
@@ -203,7 +205,7 @@
 					<span class="control-label">{tr('shell.language')}</span>
 					<a
 						class="chip-link"
-						href="?lang={other}"
+						href={langHref(page.url, other)}
 						rel="nofollow"
 						hreflang={other}
 						lang={other}

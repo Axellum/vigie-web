@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { creditInLang, creditLines } from '#lib/credits.js';
-	import { calendarDay, number } from '#lib/format.js';
+	import { calendarDay, number, percent } from '#lib/format.js';
 	import { countryName, translator, type Lang } from '#lib/i18n.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
 	import { summitWind } from '#lib/skiAreas.js';
@@ -144,7 +144,7 @@
 					width="40"
 					height="40"
 					role="img"
-					aria-label={fillRatio !== null ? `${Math.round(fillRatio * 100)}%` : tr('calques.mountainGroup')}
+					aria-label={fillRatio !== null ? percent(lang, fillRatio * 100) : tr('calques.mountainGroup')}
 				>
 					<defs>
 						<clipPath id="ski-mtn-clip-{area.id}">

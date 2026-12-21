@@ -219,7 +219,7 @@ describe('what a kept place reads at about 1 km', () => {
 		}
 		// The rain of the hour (the next 60 minutes) is named as the point's only where it comes in steps of 5 minutes there.
 		expect(t('fr', 'near.weatherFineAll', p)).toMatch(
-			/^Lus au point 45,92 N, 6,87 E \(environ 1 km\) à 14:17 : la pluie de l'heure, et /
+			/^Lus au point 45,92 N, 6,87 E \(environ 1 km\) à 14:17\u00a0: la pluie de l'heure, et /
 		);
 		expect(t('fr', 'near.weatherFineAllQuarter', p)).not.toMatch(/pluie de l'heure/);
 		expect(t('fr', 'start.rainFineAll', p)).toMatch(
@@ -233,14 +233,14 @@ describe('what a kept place reads at about 1 km', () => {
 	it('says the hourly rain stays on the 5 km cell while the forecast at the point is off', () => {
 		for (const key of ['near.weatherFine', 'near.weatherFineQuarter'] as const) {
 			expect(t('fr', key, p)).toMatch(
-				/pluie heure par heure, température, vent et jours : maille d'environ 5 km pour l'instant\.$/
+				/pluie heure par heure, température, vent et jours\u00a0: maille d'environ 5 km pour l'instant\.$/
 			);
 			expect(t('en', key, p)).toMatch(
 				/hourly rain, temperature, wind and days: cell of about 5 km for now\.$/
 			);
 		}
 		expect(t('fr', 'start.rainFine', p)).toMatch(
-			/Pluie heure par heure, température et vent : maille d'environ 5 km pour l'instant\.$/
+			/Pluie heure par heure, température et vent\u00a0: maille d'environ 5 km pour l'instant\.$/
 		);
 		expect(t('en', 'start.rainFine', p)).toMatch(
 			/Hourly rain, temperature and wind: cell of about 5 km for now\.$/

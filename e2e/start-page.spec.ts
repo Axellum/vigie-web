@@ -23,7 +23,7 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 		[
 			/Avalanches 3\/5 · Mont-Blanc/,
 			/Orage probable.*2,59/,
-			/VigiEau : Vigilance/,
+			/VigiEau\s: Vigilance/,
 			/Vigilances illisibles pour le moment/
 		],
 		{ timeout: 15_000 }

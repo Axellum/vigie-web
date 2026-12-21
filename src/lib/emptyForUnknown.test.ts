@@ -216,9 +216,10 @@ describe('the panel « here »', () => {
 		const feelsOnly = text(board({ feelsLikeC: 0, humidityPct: null }));
 		expect(feelsOnly).toContain(tr('board.feels', { t: '0' }));
 		expect(feelsOnly).not.toMatch(/humidité|ressenti 0° ·/);
-		expect(text(board({ feelsLikeC: null, humidityPct: 0 }))).toContain(tr('board.humidity', { v: 0 }));
+		// Compared as text(): the « % » of French comes after a no-break space, which text() makes ordinary.
+		expect(text(board({ feelsLikeC: null, humidityPct: 0 }))).toContain(text(tr('board.humidity', { v: 0 })));
 		expect(text(board({ feelsLikeC: 0, humidityPct: 0 }))).toContain(
-			`${tr('board.feels', { t: '0' })} · ${tr('board.humidity', { v: 0 })}`
+			text(`${tr('board.feels', { t: '0' })} · ${tr('board.humidity', { v: 0 })}`)
 		);
 	});
 });

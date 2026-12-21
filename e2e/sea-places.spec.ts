@@ -97,7 +97,7 @@ test('a kind lists its places, each with a link to its own page; a search finds 
 	await expect(page).toHaveURL(/\/sea\/places\?type=dive&q=PYTH/);
 	// Recorded answers only: the mock replies by the kind, and the words matter only for the recorded ones.
 	await page.goto('/sea/places?q=Malo');
-	await expect(page.getByRole('heading', { level: 2, name: /« Malo »/ })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 2, name: /«\sMalo\s»/ })).toBeVisible();
 	await expect(page.getByText(`${malo.count} lieux`, { exact: true })).toBeVisible();
 	await expect(page.locator('ul.places > li')).toHaveCount(malo.places.length);
 	// A page of results found by words is not worth a search result.

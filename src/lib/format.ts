@@ -43,9 +43,20 @@ export function relative(lang: Lang, unix: number | null, now: number): string {
  * -1) rather than as `toLocaleString` would (halves away from zero), and never "-0": -0.4 °C is « 0 », as its colour is. A value
  * unknown or no number (NaN, infinite) is written as nothing, never a dash nor « 0 » (« aucun tiret pour une valeur inconnue »).
  */
-export function number(lang: Lang, value: number | null, digits = 1): string {
+export function number(lang: Lang, value: number | null | undefined, digits = 1): string {
 	if (value == null || !Number.isFinite(value)) return '';
 	return rounded(value, digits).toLocaleString(LOCALE[lang], { maximumFractionDigits: digits });
+}
+
+/** The sign of a percentage: after a space that never breaks in French (« 30 % »), glued in English ("30%"). */
+export function percentSign(lang: Lang): string {
+	return lang === 'fr' ? '\u00a0%' : '%';
+}
+
+/** A percentage, `value` in percent (0 to 100), rounded to `digits`: « 30 % » in French, "30%" in English; nothing when unknown. */
+export function percent(lang: Lang, value: number | null | undefined, digits = 0): string {
+	const n = number(lang, value, digits);
+	return n === '' ? '' : `${n}${percentSign(lang)}`;
 }
 
 /** A calendar day written `YYYY-MM-DD` ("18 nov. 2011"; "lun. 17" when `short`), read as it is, with no time zone. */

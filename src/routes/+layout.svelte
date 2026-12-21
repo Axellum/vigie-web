@@ -9,6 +9,7 @@
 	import '../app.css';
 	import { page } from '$app/state';
 	import { translator } from '#lib/i18n.js';
+	import { langHref } from '#lib/langHref.js';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import FavoritesRibbon from '#lib/components/FavoritesRibbon.svelte';
 	import SiteDock from '#lib/components/SiteDock.svelte';
@@ -51,7 +52,7 @@
 			<div class="tools">
 				<a
 					class="lang"
-					href="?lang={other}"
+					href={langHref(page.shallow?.url ?? page.url, other)}
 					rel="nofollow"
 					hreflang={other}
 					lang={other}

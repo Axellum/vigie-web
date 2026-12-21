@@ -12,7 +12,7 @@
 	import HomeCard from '#lib/widget/components/HomeCard.svelte';
 	import PointWeather from '#lib/components/PointWeather.svelte';
 	import SurfSpotRow from '#lib/components/SurfSpotRow.svelte';
-	import { number } from '#lib/format.js';
+	import { number, percentSign } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { fetchEarly } from '#lib/earlyFetch.js';
 	import { distanceKm } from '#lib/near.js';
@@ -202,7 +202,10 @@
 				)
 			],
 			// The three layers together or not at all: one missing, the others could not be told apart.
-			[tr('towns.col.clouds'), clouds.every(known) ? `${clouds.map((c) => n(c!)).join(' / ')} %` : ''],
+			[
+				tr('towns.col.clouds'),
+				clouds.every(known) ? `${clouds.map((c) => n(c!)).join(' / ')}${percentSign(lang)}` : ''
+			],
 			[tr('towns.col.dew'), join(known(dew) ? `${n(dew)}°` : null, known(hpa) ? `${n(hpa)} hPa` : null)]
 		];
 		const lines = all.filter((line) => !!line[1]);

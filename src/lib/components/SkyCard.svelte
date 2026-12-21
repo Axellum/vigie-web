@@ -2,7 +2,7 @@
 	// The "Sky" card of a place: the aurora of the coming night in one sentence, then the facts behind it. The sentence
 	// is the API's estimate (said to be one, with a link to its method); NOAA's own values are shown as NOAA gives them.
 	import { creditText } from '#lib/credits.js';
-	import { number } from '#lib/format.js';
+	import { number, percent } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
 	import { activityWords, auroraSentence, moonCell, placeTime, sky, type Aurora } from '#lib/sky.js';
 
@@ -20,7 +20,7 @@
 	const level = $derived(estimate?.level ?? null);
 	const activity = $derived(activityWords(lang, aurora.kpMax24h));
 	// An unknown chance leaves its cell empty (a table keeps its cells).
-	const pct = (v: number | null) => (v == null ? '' : `${Math.round(v * 100)} %`);
+	const pct = (v: number | null) => percent(lang, v == null ? null : v * 100);
 	const credits = $derived(
 		[...new Set((aurora.attribution ?? '').split(' | ').map((part) => part.trim()))].filter(Boolean)
 	);
@@ -80,7 +80,7 @@
 								<td class="data">{placeTime(lang, h.time, place?.utcOffsetS ?? null)}</td>
 								<td class="data">{pct(h.chance ?? h.chanceClearSky)}</td>
 								<td class="data"
-									>{h.cloudCover == null ? sky(lang, 'unknown') : `${Math.round(h.cloudCover)} %`}</td
+									>{h.cloudCover == null ? sky(lang, 'unknown') : percent(lang, h.cloudCover)}</td
 								>
 								<td class="data">{moonCell(lang, h)}</td>
 								<td class="data">{number(lang, h.kp)}</td>

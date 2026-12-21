@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Latest 6-minute observation from the nearest Météo-France coastal weather station (`GET /v1/surf/spots/{id}/station`)
 	// with optional forecast wind comparison. Displays fallback messages honestly when unavailable or unconfigured.
-	import { number } from '#lib/format.js';
+	import { number, percent } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
 	import type { WindUnit } from '#lib/sea/choice.js';
 	import { apiSentence } from '#lib/sea/text.js';
@@ -106,7 +106,7 @@
 				{/if}
 				{#if m.humidityPct != null}
 					<div>
-						<p class="fig data">{number(lang, m.humidityPct, 0)} %</p>
+						<p class="fig data">{percent(lang, m.humidityPct)}</p>
 						<span>{t('humidity')}</span>
 					</div>
 				{/if}

@@ -155,7 +155,7 @@ export default {
 	'towns.pillWind': 'rafales {v} km/h',
 	'towns.col.temp': 'Température',
 	'towns.col.rain': 'Pluie',
-	'towns.col.chance': 'chance {pct} %',
+	'towns.col.chance': 'risque {pct} %',
 	'towns.col.wind': 'Vent',
 	'towns.col.clouds': 'Nuages bas / moy. / hauts',
 	'towns.col.dew': 'Rosée · pression',
@@ -1932,5 +1932,9 @@ export default {
 	'ski.summitFailed': 'Impossible de charger la météo au sommet.',
 	'ski.openNear': 'Ouvrir dans Autour de moi',
 	'ski.disclaimer':
-		'Modèle de neige en terrain plat par massif, pas l’enneigement des pistes ni l’état d’ouverture. Ne pas utiliser pour la sécurité.'
+		'Modèle de neige en terrain plat par massif, pas l’enneigement des pistes ni l’état d’ouverture. Ne pas utiliser pour la sécurité.',
+
+	// Between the places of one notification of gusts and hail, or of slots, as `auroraAlert.sep`.
+	'gustAlert.sep': ' ; ',
+	'slotAlert.sep': ' ; '
 };

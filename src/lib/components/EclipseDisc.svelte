@@ -3,6 +3,7 @@
 	// up, east to the left as in the sky). A slider chooses the instant; "Play" runs the eclipse in a few seconds.
 	import { onDestroy } from 'svelte';
 	import { clock, eclipseText, frameAt, type EclipseFrame } from '#lib/eclipse.js';
+	import { percent } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
 
 	let { lang, frames }: { lang: Lang; frames: EclipseFrame[] } = $props();
@@ -64,7 +65,7 @@
 		</svg>
 		<p class="caption">
 			<span class="data">{clock(lang, time, true)}</span>
-			<span>{Math.round(frame.obscuration * 100)} % {eclipseText(lang, 'hidden')}</span>
+			<span>{percent(lang, frame.obscuration * 100)} {eclipseText(lang, 'hidden')}</span>
 		</p>
 		<div class="controls">
 			<button type="button" onclick={play}>{eclipseText(lang, playing ? 'pause' : 'play')}</button>

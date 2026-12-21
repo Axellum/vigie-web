@@ -23,6 +23,7 @@
 		type AccountKept
 	} from '#lib/followed.js';
 	import { homeAlerts, homeDays, rainQuarters, rainBarWidth } from '#lib/homeBoard.js';
+	import { percent } from '#lib/format.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { parsePlace, placeHash, type Place } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
@@ -385,7 +386,7 @@
 									/>
 								</svg>
 								<div>
-									<b class="data">{Math.round(c.humidityPct)} %</b>
+									<b class="data">{percent(lang, c.humidityPct)}</b>
 									<span>{tr('start.humidity')}</span>
 								</div>
 							</div>
@@ -568,7 +569,7 @@
 										>{:else if d.rainProbabilityPct != null}<span
 											class="muted"
 											style:color={stripTone(tone, 'chance', d.rainProbabilityPct)}
-											>{d.rainProbabilityPct} %</span
+											>{percent(lang, d.rainProbabilityPct)}</span
 										>{/if}
 								</span>
 								{#if d.windMaxKmh != null}

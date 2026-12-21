@@ -342,7 +342,7 @@ test('the page is composed: add, move, resize and remove blocks, saved when done
 		// Cancel drops what was done.
 		await page.getByRole('button', { name: 'Modifier' }).click();
 		await page
-			.getByRole('button', { name: /^Retirer : / })
+			.getByRole('button', { name: /^Retirer\s: / })
 			.first()
 			.click();
 		await expect(page.getByText('Modifications non enregistrées.')).toBeVisible();
@@ -399,7 +399,7 @@ test('my places: a home kept to about 1 km, a place found by name with its first
 			.getByRole('button', { name: /^Corte/ })
 			.first()
 			.click();
-		await expect(page.locator('#picked')).toContainText(/à environ 1 km près : 42\.3\d, 9\.1\d$/);
+		await expect(page.locator('#picked')).toContainText(/à environ 1 km près\s: 42\.3\d, 9\.1\d$/);
 		expect(await places()).toHaveLength(0);
 		await page.getByRole('button', { name: 'Enregistrer' }).click();
 		await expect(page.locator('.status')).toHaveText('Votre maison est enregistrée.');
@@ -494,7 +494,7 @@ test('the alerts of a place are a zone: turned on, followed when the place chang
 				.zone_id as string | null;
 
 		await page.goto('/me/places');
-		await expect(page.getByRole('button', { name: /^Alertes : non/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: /^Alertes\s: non/ })).toBeVisible();
 		expect(await zones()).toHaveLength(0);
 
 		// On: a zone of the place's own point and radius, linked to it, with the levels a new zone starts from.
@@ -1266,7 +1266,7 @@ test('notifications: a device, a test, the alerts of a zone, quiet hours, histor
 		await expect.poll(count, { timeout: 20_000 }).toBe(1 + baseline.length);
 		const alert = decrypt(phone, (await received(page, phone.endpoint))[1]);
 		expect(alert.title).toMatch(/^Rouge · /);
-		expect(alert.body).toBe('Zone : France');
+		expect(alert.body).toBe('Zone\u00a0: France');
 		expect(alert.url).toMatch(/^\//);
 		const outcomes = async () =>
 			(await sql`select outcome from zone_alerts where user_id = ${user.id}`).map((a) => a.outcome);
@@ -1908,7 +1908,7 @@ test('the app’s gusts and hail soon: told once through FCM, never on an unknow
 	expect(message.notification.title).toBe('Rafales et grêle · Lorient');
 	expect(message.notification.body).toMatch(
 		new RegExp(
-			String.raw`^Lorient : grêle possible vers ${clock} et rafales à 86 km/h vers ${clock}\. ` +
+			String.raw`^Lorient\s: grêle possible vers ${clock} et rafales à 86 km/h vers ${clock}\. ` +
 				String.raw`Calculé par Vigie d'après AROME-PI \(Météo-France\), prévision de ${clock} lue à ${clock}\. Pas une vigilance\.$`
 		)
 	);
@@ -1998,7 +1998,7 @@ test('the app’s aurora visible: told once a night through FCM, gone with its r
 	expect(message.notification.title).toBe('Aurores possibles cette nuit · Abisko');
 	expect(message.notification.body).toMatch(
 		new RegExp(
-			String.raw`^Meilleures heures de ${clock} à ${clock} : chance de 32 %, ciel en partie dégagé\. ` +
+			String.raw`^Meilleures heures de ${clock} à ${clock}\s: chance de 32\s%, ciel en partie dégagé\. ` +
 				String.raw`Estimation de Vigie d'après le Kp prévu par la NOAA \(SWPC\) et les nuages d'Open-Meteo, lue à ${clock}\. ` +
 				String.raw`Pas une prévision officielle\.$`
 		)

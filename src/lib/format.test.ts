@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { number } from './format';
+import { number, percent } from './format';
 import { fmt } from './widget/boardArt';
 
 // The narrow spaces and the minus sign of a locale, made plain.
@@ -49,5 +49,17 @@ describe('a number written', () => {
 		expect(number('fr', null)).toBe('');
 		expect(number('fr', Number.NaN)).toBe('');
 		expect(number('fr', Number.POSITIVE_INFINITY)).toBe('');
+	});
+
+	// The owner's rule, never a made-up figure: an unknown percentage is nothing, never « 0 % »; its caller writes nothing.
+	it('writes an unknown value or percentage as nothing, a known zero as zero', () => {
+		for (const lang of ['fr', 'en'] as const)
+			for (const v of [null, undefined, Number.NaN, Number.POSITIVE_INFINITY]) {
+				expect(number(lang, v), `number ${lang} ${v}`).toBe('');
+				expect(percent(lang, v), `percent ${lang} ${v}`).toBe('');
+			}
+		expect(number('fr', 0, 0)).toBe('0');
+		expect(percent('fr', 0)).toBe('0\u00a0%');
+		expect(percent('en', 0)).toBe('0%');
 	});
 });

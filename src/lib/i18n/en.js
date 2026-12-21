@@ -121,7 +121,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'towns.tomorrowAt': 'Tomorrow {hour}',
 	'towns.nowAt': 'now · {time}',
 	'towns.feels': 'feels {t}°',
-	'towns.humidity': 'humidity {pct} %',
+	'towns.humidity': 'humidity {pct}%',
 	'towns.gusts': 'gusts {v}',
 	'towns.dryHour': 'No rain within the hour',
 	'towns.dryHalfHour': 'No rain within the half hour',
@@ -149,7 +149,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'towns.pillWind': 'gusts {v} km/h',
 	'towns.col.temp': 'Temperature',
 	'towns.col.rain': 'Rain',
-	'towns.col.chance': 'chance {pct} %',
+	'towns.col.chance': 'chance {pct}%',
 	'towns.col.wind': 'Wind',
 	'towns.col.clouds': 'Low / mid / high clouds',
 	'towns.col.dew': 'Dew point · pressure',
@@ -1578,7 +1578,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'fireRadar.lt24': '12 to 24 h',
 	'fireRadar.size': 'size = power',
 	'board.feels': 'feels like {t}°',
-	'board.humidity': 'humidity {v} %',
+	'board.humidity': 'humidity {v}%',
 	'board.today': 'today {lo}° / {hi}°',
 	'board.todayOne': 'today {t}°',
 	'board.todayWord': 'today',
@@ -1897,5 +1897,9 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'ski.summitFailed': 'Could not load summit weather.',
 	'ski.openNear': 'Open in Near me',
 	'ski.disclaimer':
-		'Massif flat-ground snow model depth, not piste snowpack and not resort opening status. Not for safety.'
+		'Massif flat-ground snow model depth, not piste snowpack and not resort opening status. Not for safety.',
+
+	// Between the places of one notification of gusts and hail, or of slots, as `auroraAlert.sep`.
+	'gustAlert.sep': '; ',
+	'slotAlert.sep': '; '
 });

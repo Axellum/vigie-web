@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Solar eclipses: NASA's list of the next ten years, the map of the one chosen (drawn by the API from NASA's
 	// elements) and, for a place chosen in the browser, what it will see: when, how much, for how long, the disc.
+	import { goto } from '$app/navigation';
 	import { onMount, untrack } from 'svelte';
 	import Credits from '#lib/components/Credits.svelte';
 	import EclipseClouds from '#lib/components/EclipseClouds.svelte';
@@ -17,6 +18,7 @@
 		eclipseText,
 		type Eclipse
 	} from '#lib/eclipse.js';
+	import { percent } from '#lib/format.js';
 	import type { Box } from '#lib/geo.js';
 	import { parsePlace, type Place } from '#lib/near.js';
 
@@ -48,11 +50,8 @@
 	function choose(next: Place, name: string | null = null) {
 		place = { lat: Math.round(next.lat * 1000) / 1000, lon: Math.round(next.lon * 1000) / 1000 };
 		placeName = name;
-		history.replaceState(
-			history.state,
-			'',
-			`${location.pathname}${location.search}#${place.lat},${place.lon}`
-		);
+		// Through SvelteKit, as « Autour de moi »: `page.url` follows, and with it the link to the other language.
+		void goto(`#${place.lat},${place.lon}`, { shallow: true, replace: true });
 	}
 
 	function locateMe() {
@@ -217,7 +216,7 @@
 						<p>
 							{h.clouds.cover == null
 								? eclipseText(lang, 'cloudsUnknown')
-								: eclipseText(lang, 'clouds', { pct: `${Math.round(h.clouds.cover)} %` })}
+								: eclipseText(lang, 'clouds', { pct: percent(lang, h.clouds.cover) })}
 						</p>
 					{:else if h.cloudsNote && !h.cloudsNote.includes('past') && !h.cloudsEnsemble && !h.cloudsPastYears}
 						<p class="muted small">{eclipseText(lang, 'cloudsLater')}</p>

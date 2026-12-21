@@ -111,7 +111,7 @@ describe('the sentence', () => {
 
 describe('the moon of an hour', () => {
 	it('is its lit part when up, set when down, nothing when its altitude or its lit part is unknown', () => {
-		expect(moonCell('fr', { moonAltitude: 30, moonIlluminated: 0.42 })).toBe('42 %');
+		expect(moonCell('fr', { moonAltitude: 30, moonIlluminated: 0.42 })).toBe('42\u00a0%');
 		expect(moonCell('fr', { moonAltitude: 0, moonIlluminated: 0.42 })).toBe('couchée');
 		expect(moonCell('fr', { moonAltitude: -12, moonIlluminated: 0.42 })).toBe('couchée');
 		expect(moonCell('en', { moonAltitude: -12, moonIlluminated: 0.42 })).toBe('set');

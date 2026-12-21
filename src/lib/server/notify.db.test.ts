@@ -1203,10 +1203,10 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 		const account = (t: string) => t.startsWith('bulletin');
 		const app = (t: string) => t === tok;
 		// The Landes, where both towns are: the zone or the place, as before.
-		expect(of(account, '40')).toEqual(['Zone : Labenne']);
+		expect(of(account, '40')).toEqual(['Zone\u00a0: Labenne']);
 		expect(of(app, '40')).toEqual(['Tarnos']);
 		// The Pyrénées-Atlantiques: in the circle, not where the town is. The notification says which area, and how far.
-		expect(of(account, '64')).toEqual(['Pyrénées-Atlantiques, à moins de 25 km de la zone : Labenne']);
-		expect(of(app, '64')).toEqual(['Pyrénées-Atlantiques, à moins de 10 km de : Tarnos']);
+		expect(of(account, '64')).toEqual(['Pyrénées-Atlantiques, à moins de 25 km de la zone\u00a0: Labenne']);
+		expect(of(app, '64')).toEqual(['Pyrénées-Atlantiques, à moins de 10 km de\u00a0: Tarnos']);
 	});
 });
