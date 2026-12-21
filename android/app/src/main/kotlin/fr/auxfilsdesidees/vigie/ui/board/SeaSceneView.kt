@@ -74,7 +74,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 // ---------------------------------------------------------------------------------------------------------------- the scene
@@ -144,16 +143,8 @@ internal fun sceneClock(on: Boolean, wake: Any, frameMs: Long, check: () -> Unit
   if (on) {
     LaunchedEffect(wake) {
       val start = withFrameNanos { it } - (t * 1e9).toLong()
-      var checked = start
       withTimeoutOrNull(SeaScene.AWAKE_MS) {
-        while (true) {
-          val begun = withFrameNanos { t = (it - start) / 1e9f; it }
-          if (SeaScene.checkDue(checked, begun)) {
-            checked = begun
-            recheck()
-          }
-          delay(SeaScene.waitMs(every, begun, System.nanoTime()))
-        }
+        SeaScene.frames(start, { withFrameNanos { t = (it - start) / 1e9f; it } }, { every }, System::nanoTime, { recheck() })
       }
     }
   }

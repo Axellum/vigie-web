@@ -78,7 +78,6 @@ import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 /*
  * The mountain in section ([MountainSection]) as the sheet of a ski area draws it: a line of the hour chosen and what falls
@@ -167,19 +166,8 @@ internal fun MountainSectionView(
   // Out of sight, in the background, with the animations off or the battery saver on, the play stops (it does not wait).
   LaunchedEffect(playing, runs) {
     if (!playing) return@LaunchedEffect
-    if (!runs) {
-      playing = false
-      return@LaunchedEffect
-    }
-    while (true) {
-      delay(MountainSection.PLAY_STEP_MS)
-      val next = MountainSection.playNext(SeaBoard.ribbonIndex(ribbon.hours, chosen), ribbon.hours.lastIndex)
-      if (next == null) {
-        playing = false
-        break
-      }
-      chosen = ribbon.hours[next]
-    }
+    MountainSection.play(runs, { SeaBoard.ribbonIndex(ribbon.hours, chosen) }, ribbon.hours.lastIndex) { chosen = ribbon.hours[it] }
+    playing = false
   }
   val h = hours[index]
   val span = MountainSection.span(footM, topM)
@@ -202,13 +190,14 @@ internal fun MountainSectionView(
   ) {
     SectionHeader(MountainSection.sectionTitle(), pal) {}
     // The hour, then what falls: on the same line where both fit, the words on the next one otherwise (never cut); on the right
-    // « ▶ 72 h », only where the section can move (not with the animations off or the battery saver on).
+    // « ▶ 69 h » for the hours read, only where the section can move (not with the animations off or the battery saver on) and
+    // where there are two hours at least to play.
     Row(verticalAlignment = Alignment.CenterVertically) {
       FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Text(MountainSection.whenLabel(h, now, off), color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
         MountainSection.phase(h)?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
       }
-      if (!still && !saving) {
+      if (!still && !saving && ribbon.hours.size >= 2) {
         Box(
           Modifier.padding(start = 6.dp)
             .height(26.dp)
@@ -222,11 +211,11 @@ internal fun MountainSectionView(
                 playing = true
               }
             }
-            .semantics { contentDescription = MountainSection.playWords(playing) }
+            .semantics { contentDescription = MountainSection.playWords(playing, ribbon.hours.size) }
             .padding(horizontal = 10.dp),
           contentAlignment = Alignment.Center,
         ) {
-          Text(MountainSection.playLabel(playing), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+          Text(MountainSection.playLabel(playing, ribbon.hours.size), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
       }
     }

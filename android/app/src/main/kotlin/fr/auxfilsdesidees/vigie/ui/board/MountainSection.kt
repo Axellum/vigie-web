@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SnowDepth
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -428,14 +429,16 @@ internal object MountainSection {
 
   /**
    * The motion of the hour [h]: the model's wind 10 m above the ground of its cell (never a wind at the top) gives the way and the
-   * speed of what it pushes; no streak under 6 km/h nor without a direction; a cloud more each 30 % of the sky covered; the stars
-   * twinkle at night under a sky half clear at least.
+   * speed of what it pushes; no streak under 6 km/h nor without a direction, and the clouds stand still there too (nor without a
+   * speed); a cloud more each 30 % of the sky covered; the stars twinkle at night under a sky half clear at least.
    */
   fun motion(h: Hour): Motion {
     val w = (h.windKmh ?: 0.0).coerceIn(0.0, 80.0)
     // The wind comes from windDeg and blows the other way: its share to the east is −sin(windDeg).
     val east = h.windDeg?.let { -sin(Math.toRadians(it)) }?.takeIf { abs(it) >= 0.2 }?.let { it.sign } ?: 0.0
-    val streaks = if (east == 0.0 || w < 6) 0 else min(6, 1 + (w / 10).toInt())
+    // Under 6 km/h, or without a speed or a direction, nothing is blown: no streak, and the clouds stay where they are.
+    val blown = east != 0.0 && w >= 6
+    val streaks = if (!blown) 0 else min(6, 1 + (w / 10).toInt())
     val cloud = h.cloudPct ?: 0.0
     return Motion(
       east = east.toFloat(),
@@ -449,7 +452,7 @@ internal object MountainSection {
         cloud < 80 -> 2
         else -> 3
       },
-      cloudDps = (east * (6 + w * 0.4)).toFloat(),
+      cloudDps = if (!blown) 0f else (east * (6 + w * 0.4)).toFloat(),
       twinkle = h.day == false && cloud < 50,
     )
   }
@@ -472,12 +475,26 @@ internal object MountainSection {
   /** The hour after [index] while playing; null after the last: the play stops there. */
   fun playNext(index: Int, last: Int): Int? = if (index >= last) null else index + 1
 
-  /** The words of the button: « ▶ 72 h », « ❚❚ Pause » while it plays. */
-  fun playLabel(playing: Boolean): String = if (playing) Lang.pick("❚❚ Pause", "❚❚ Pause") else "▶ 72${NBSP}h"
+  /**
+   * The play of the hours: from the one shown ([shown]), the next one each [PLAY_STEP_MS] ([show]) up to the last ([last]); none
+   * where the section cannot move ([runs]: out of sight, in the background, the animations off or the battery saver on), where the
+   * play stops at once instead of waiting. Returns when the play is over.
+   */
+  suspend fun play(runs: Boolean, shown: () -> Int, last: Int, show: (Int) -> Unit) {
+    if (!runs) return
+    while (true) {
+      delay(PLAY_STEP_MS)
+      show(playNext(shown(), last) ?: return)
+    }
+  }
 
-  /** What a screen reader says of the button. */
-  fun playWords(playing: Boolean): String =
-    if (playing) Lang.pick("Arrêter la lecture des 72 heures", "Stop playing the 72 hours") else Lang.pick("Lire les 72 heures", "Play the 72 hours")
+  /** The words of the button for the [hours] read (72 at most, two at least): « ▶ 69 h », « ❚❚ Pause » while it plays. */
+  fun playLabel(playing: Boolean, hours: Int): String = if (playing) Lang.pick("❚❚ Pause", "❚❚ Pause") else "▶ $hours${NBSP}h"
+
+  /** What a screen reader says of the button, for the [hours] read. */
+  fun playWords(playing: Boolean, hours: Int): String =
+    if (playing) Lang.pick("Arrêter la lecture des $hours heures", "Stop playing the $hours hours")
+    else Lang.pick("Lire les $hours heures", "Play the $hours hours")
 
   /** [v] brought back into [lo] … [lo] + [span] (a thing leaving one side comes back on the other). */
   fun wrap(v: Float, lo: Float, span: Float): Float = lo + (((v - lo) % span) + span) % span

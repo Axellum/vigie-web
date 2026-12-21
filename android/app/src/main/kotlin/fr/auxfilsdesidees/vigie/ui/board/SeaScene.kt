@@ -6,6 +6,7 @@ import fr.auxfilsdesidees.vigie.data.BeachAirHour
 import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.TideExtreme
 import fr.auxfilsdesidees.vigie.ui.Words
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -128,6 +129,30 @@ object SeaScene {
 
   /** Whether it is time to read that again: [CHECK_MS] or more since [lastNs], at the frame [nowNs] (same clock). */
   fun checkDue(lastNs: Long, nowNs: Long): Boolean = nowNs - lastNs >= CHECK_MS * 1_000_000L
+
+  /**
+   * The frames of a moving scene, one after the other until it is cancelled: [frame] waits for the next one and gives the time it
+   * begins (ns, [first] that of the scene's start); once a second the scene reads again whether the phone lets it move ([recheck],
+   * [checkDue]); the next frame is asked for [every] ms after this one began ([waitMs], [nowNs] on the frames' clock).
+   */
+  suspend fun frames(
+    first: Long,
+    frame: suspend () -> Long,
+    every: () -> Long,
+    nowNs: () -> Long,
+    recheck: () -> Unit,
+    wait: suspend (Long) -> Unit = { delay(it) },
+  ): Nothing {
+    var checked = first
+    while (true) {
+      val begun = frame()
+      if (checkDue(checked, begun)) {
+        checked = begun
+        recheck()
+      }
+      wait(waitMs(every(), begun, nowNs()))
+    }
+  }
 
   /** The [Moment] of [at] (the hour chosen, or now). */
   fun moment(b: Beach, at: Long): Moment {

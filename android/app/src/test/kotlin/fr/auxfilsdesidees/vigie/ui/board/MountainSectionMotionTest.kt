@@ -7,6 +7,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 
 /** The motion of the mountain in section (its second piece): what falls, the wind, the clouds and the stars, hour by hour. */
 class MountainSectionMotionTest {
@@ -58,6 +60,19 @@ class MountainSectionMotionTest {
   }
 
   @Test
+  fun `the clouds stand still under 6 km_h or without a speed, and drift with the wind above`() {
+    // A direction but no wind, or no speed known: the clouds do not drift (they went by at 6 dp a second).
+    assertEquals(0f, MountainSection.motion(hour(windKmh = 0.0, windDeg = 270.0)).cloudDps)
+    assertEquals(0f, MountainSection.motion(hour(windKmh = null, windDeg = 270.0)).cloudDps)
+    assertEquals(0f, MountainSection.motion(hour(windKmh = 5.9, windDeg = 90.0)).cloudDps)
+    // From 6 km/h, as the streaks, the way of the wind and faster with it.
+    val at6 = MountainSection.motion(hour(windKmh = 6.0, windDeg = 270.0)).cloudDps
+    assertTrue(at6 > 0f)
+    assertTrue(MountainSection.motion(hour(windKmh = 30.0, windDeg = 270.0)).cloudDps > at6)
+    assertTrue(MountainSection.motion(hour(windKmh = 6.0, windDeg = 90.0)).cloudDps < 0f)
+  }
+
+  @Test
   fun `no streak under 6 km_h, more and faster with the wind, six at most`() {
     assertEquals(0, MountainSection.motion(hour(windKmh = 5.0)).streaks)
     assertEquals(1, MountainSection.motion(hour(windKmh = 6.0)).streaks)
@@ -102,9 +117,11 @@ class MountainSectionMotionTest {
     // snow at the top alone, the foot dry at +4°: slow flakes; rain at the foot alone under a dry top: quick drops
     assertEquals(66L, ms(hour(windKmh = 2.0, mm = 0.4, isoM = 1500.0, footC = 4.0, footCode = 3, footMm = 0.0)))
     assertEquals(33L, ms(hour(windKmh = 2.0, mm = 0.4, isoM = 1500.0, footC = 4.0, footCode = 61, topMm = 0.0)))
-    // a wind of 20 km/h streaks fast, one of 8 slowly
+    // a wind of 20 km/h streaks fast, one of 8 slowly; fast from 10 km/h (80 dp a second), not at 9
     assertEquals(33L, ms(hour(windKmh = 20.0, mm = 0.0)))
     assertEquals(66L, ms(hour(windKmh = 8.0, mm = 0.0)))
+    assertEquals(33L, ms(hour(windKmh = 10.0, mm = 0.0)))
+    assertEquals(66L, ms(hour(windKmh = 9.0, mm = 0.0)))
   }
 
   @Test
@@ -184,14 +201,37 @@ class MountainSectionMotionTest {
     }
     assertEquals(71, steps)
     assertEquals(21.3, steps * MountainSection.PLAY_STEP_MS / 1000.0, 0.01)
-    assertEquals("▶ 72\u00A0h", MountainSection.playLabel(false))
-    assertEquals("❚❚ Pause", MountainSection.playLabel(true))
-    assertEquals("Lire les 72 heures", MountainSection.playWords(false))
-    assertEquals("Arrêter la lecture des 72 heures", MountainSection.playWords(true))
+    // The button says the hours read: 72 at most, fewer when the answers end sooner (69 from « Lun 14 h » to « Jeu 10 h »).
+    assertEquals("▶ 72\u00A0h", MountainSection.playLabel(false, 72))
+    assertEquals("▶ 69\u00A0h", MountainSection.playLabel(false, 69))
+    assertEquals("❚❚ Pause", MountainSection.playLabel(true, 69))
+    assertEquals("Lire les 69 heures", MountainSection.playWords(false, 69))
+    assertEquals("Arrêter la lecture des 69 heures", MountainSection.playWords(true, 69))
     LangRes.english()
-    assertEquals("Play the 72 hours", MountainSection.playWords(false))
-    assertEquals("Stop playing the 72 hours", MountainSection.playWords(true))
+    assertEquals("Play the 69 hours", MountainSection.playWords(false, 69))
+    assertEquals("Stop playing the 69 hours", MountainSection.playWords(true, 69))
+    assertEquals("▶ 72\u00A0h", MountainSection.playLabel(false, 72))
     LangRes.french()
+  }
+
+  @Test
+  fun `a play shows the next hour each 300 ms up to the last, and stops at once where the section cannot move`() = runTest {
+    var shown = 68
+    val seen = mutableListOf<Pair<Int, Long>>()
+    MountainSection.play(true, { shown }, 71) { shown = it; seen += it to currentTime }
+    assertEquals(listOf(69 to 300L, 70 to 600L, 71 to 900L), seen)
+    // A finger on another hour: the play goes on from there.
+    seen.clear()
+    shown = 10
+    val from = currentTime
+    MountainSection.play(true, { shown }, 12) { shown = it; seen += it to currentTime - from }
+    assertEquals(listOf(11 to 300L, 12 to 600L), seen)
+    // Out of sight, in the background, the animations off or the battery saver on: no hour shown, and no wait.
+    seen.clear()
+    val before = currentTime
+    MountainSection.play(false, { 0 }, 71) { seen += it to currentTime }
+    assertTrue(seen.isEmpty())
+    assertEquals(before, currentTime)
   }
 
   @Test

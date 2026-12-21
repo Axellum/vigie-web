@@ -9,6 +9,7 @@ import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -161,6 +162,23 @@ class SeaSceneTest {
       }
     }
     assertTrue("$reads", reads in 9..10)
+  }
+
+  @Test
+  fun `a moving scene reads the phone's settings again once a second, and asks each frame at its pace`() = runTest {
+    val ms = 1_000_000L
+    var n = 0
+    var rechecks = 0
+    val waits = mutableListOf<Long>()
+    class Stop : RuntimeException()
+    // 46 frames, one each 66 ms from the start (0 to 2,97 s), each asking for the next one 58 ms on (8 ms ahead).
+    try {
+      SeaScene.frames(0L, { if (n == 46) throw Stop(); n++ * 66L * ms }, { 66L }, { (n - 1) * 66L * ms }, { rechecks++ }) { waits += it }
+    } catch (_: Stop) {
+    }
+    // Read again at 1,06 s and at 2,11 s: once a second, not at each frame (nor never).
+    assertEquals(2, rechecks)
+    assertEquals(List(46) { 58L }, waits)
   }
 
   @Test
