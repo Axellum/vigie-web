@@ -407,8 +407,6 @@ describe('the dashes the site writes', () => {
 			'src/lib/weather.ts': 2,
 			// Kept: the names of the HTML entities a travel advice may carry (« &ndash; », « &mdash; »).
 			'src/lib/travel.ts': 2,
-			// After #427, which moves it (it would conflict): the sea's heights of a spot. (The pill of a town is done in #431.)
-			'src/lib/sea/BeachBoard.svelte': 1,
 			// Kept for now: the television screens (a « – » with the words of what is missing, a tile's empty figure).
 			'src/lib/tv/components/AirTile.svelte': 1,
 			'src/lib/tv/components/AuroraTile.svelte': 1,
