@@ -507,9 +507,9 @@ internal object MapLayers {
 
   /** The phone's position, a blue dot (it never leaves the phone). */
   /**
-   * Renders the open-ocean EOT20 tide field (`vigie-api` ADR 0104, `vigie-web#459`) cleanly beneath base map labels:
+   * Renders the open-ocean tide field (`vigie-api` ADR 0104, `vigie-web#459`) cleanly beneath base map labels:
    * - `Shaded`: hillshade `ImageSource` + `RasterLayer` strictly under vector lines (`iso`, `pm-glow`, `pm`).
-   * - `Isolines`: cotidal contours, `bm`/`iso`/`pm` fronts, and rising/falling coastal ribbon.
+   * - `Isolines`: height contours, `bm`/`iso`/`pm` fronts (the coastal ribbon is no longer drawn, vigie-web#464).
    * - `Prisms`: native MapLibre `FillExtrusionLayer` coastal columns.
    */
   fun showTideField(style: Style, state: TideFieldModel.State) {

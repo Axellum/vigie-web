@@ -572,17 +572,20 @@
     <string name="places_manage">Manage my places</string>
     <string name="route_remove_stop">Remove stop %1$d</string>
     <string name="map_menu_tides">Tides</string>
-    <string name="map_tides_detail">Open-ocean tide wave (EOT20 model)</string>
+    <string name="map_tides_detail">Open-ocean tide wave</string>
     <string name="map_tides_style_label">Tide map style</string>
     <string name="map_tides_style_shaded">Relief</string>
     <string name="map_tides_style_isolines">Isolines</string>
     <string name="map_tides_style_prisms">3D prisms</string>
-    <string name="map_tides_legend_shaded">Shaded sea height (model MSL); bright line: high water, dashes: +1 h and +2 h. EOT20 model, not for navigation.</string>
-    <string name="map_tides_legend_isolines">High-water ridge (bright line), low water (violet dashes), coastal ribbon rising (teal) / falling (indigo). EOT20 model, not for navigation.</string>
-    <string name="map_tides_legend_prisms">Extruded 3D coastal columns (height relative to model MSL, highlighted near high water). EOT20 model, not for navigation.</string>
+    <string name="map_tides_legend_shaded">Shaded sea height (model MSL); bright line: high water, dashes: +1 h and +2 h.</string>
+    <string name="map_tides_legend_isolines">Height contours from −4 to +4 m (model MSL), high-water ridge (bright line), +1 h and +2 h (light dashes), low water (violet dashes).</string>
+    <string name="map_tides_legend_prisms">Extruded 3D coastal columns (height relative to model MSL, highlighted near high water).</string>
+    <string name="map_tides_tail_model">%1$s model, not for navigation.</string>
+    <string name="map_tides_tail">Not for navigation.</string>
     <string name="map_tides_loading">Loading the open-ocean tide wave…</string>
     <string name="map_tides_unavailable">The open-ocean tide layer is not available on this server.</string>
     <string name="map_tides_failed">The open-ocean tide wave could not be loaded.</string>
-    <string name="map_credits_tides">Tides · computed by Vigie (EOT20 model)</string>
-    <string name="map_credits_short_tides">EOT20</string>
+    <string name="map_credits_tides">Tides · computed by Vigie</string>
+    <string name="map_credits_tides_model">Tides · computed by Vigie (%1$s model)</string>
+    <string name="map_credits_short_tides">Tides</string>
 </resources>

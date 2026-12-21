@@ -51,9 +51,12 @@ enum class TideFieldStyle(val id: String) {
   }
 }
 
-/** Astronomical arguments and metadata returned by `/data/tide-field.json` (`vtid-1`, EOT20 model). */
+/**
+ * Astronomical arguments and metadata returned by `/data/tide-field.json` (`vtid-1`). [model] is the tide model of the grid
+ * as the API names it (« EOT20 », « FES2022b »), null when it names none: never a model by default.
+ */
 data class TideFieldMeta(
-  val model: String,
+  val model: String?,
   val version: String,
   val format: String,
   val gridUrl: String,
@@ -167,7 +170,7 @@ object TideField {
     val refUtc = (root["referenceUtc"] ?: root["reference_utc"]).lng()
       ?: throw IllegalArgumentException("missing tide field referenceUtc")
     return TideFieldMeta(
-      model = root["model"].str() ?: "EOT20",
+      model = root["model"].str()?.trim()?.takeIf { it.isNotEmpty() },
       version = version,
       format = "vtid-1",
       gridUrl = "/data/tide-field/grid.bin?v=$version",
