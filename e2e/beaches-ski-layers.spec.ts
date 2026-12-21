@@ -304,6 +304,10 @@ test('ski areas layer: snow-proportional icons, decluttering by lifts, SkiAreaCa
 	await summitBtn.click();
 	await summitReq;
 	await expect(page.getByTestId('ski-summit-weather')).toBeVisible();
+	// The weather itself, not an empty block: the temperature at the top and the wind of the mock's answer (both were lost
+	// between 2026-12-09 and 2026-12-21, the block visible and empty).
+	await expect(page.getByTestId('ski-summit-weather')).toContainText('-6°C');
+	await expect(page.getByTestId('ski-summit-weather')).toContainText('4 km/h');
 
 	// Zero direct upstream calls from browser.
 	expect(requests.some((u) => u.includes(':18181') || u.includes('open-meteo.com'))).toBe(false);

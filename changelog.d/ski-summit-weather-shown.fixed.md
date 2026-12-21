@@ -1,0 +1,1 @@
+- The weather at the top of a ski area (« Météo au sommet ») showed an empty block since 2026-12-09: the answer of `/data/point.json`, already read from the API, was read again as an answer of the API and lost every figure. It shows the temperature, the sky and the wind again.

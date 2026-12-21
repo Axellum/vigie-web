@@ -5,7 +5,6 @@
 	import { countryName, translator, type Lang } from '#lib/i18n.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
 	import { summitWind } from '#lib/skiAreas.js';
-	import { pointFromApi } from '#lib/transform.js';
 	import type { PointWeather, SkiAreaSummary } from '#lib/types.js';
 	import { skyLabel } from '#lib/weather.js';
 
@@ -96,7 +95,9 @@
 				}
 			}
 			if (!res.ok) throw new Error(String(res.status));
-			const parsed = pointFromApi(await res.json());
+			// `/data/point.json` answers the weather already read from the API (as `TownBubble` and the widget read it): read again
+			// as an answer of the API, every figure was lost and the block stayed empty.
+			const parsed = (await res.json()) as PointWeather;
 			if (controller.signal.aborted) return;
 			summit = { status: 'ok', data: parsed };
 		} catch (e) {
