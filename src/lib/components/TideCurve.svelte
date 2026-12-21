@@ -189,6 +189,7 @@
 				<span class="data">{signed(e.h)}</span>
 				{#if e.range != null}<span class="muted small">{tr('tide.range', { r: metres(e.range, 1) })}</span
 					>{/if}
+				{#if e.t < now}<span class="muted small">· {tr('tide.past')}</span>{/if}
 			</li>
 		{/each}
 	</ol>
@@ -358,7 +359,7 @@
 		align-items: baseline;
 	}
 	.extremes li.past {
-		opacity: 0.55;
+		font-style: italic;
 	}
 	.kind {
 		display: inline-flex;

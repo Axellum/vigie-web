@@ -218,6 +218,7 @@ export default {
 	'tide.coefficientNote':
 		'Calculé par Vigie à partir de la marée du modèle à Brest, une valeur par pleine mer de Brest : ce n’est pas le coefficient officiel, qui est celui du SHOM.',
 	'tide.now': 'Maintenant',
+	'tide.past': 'passée',
 	'tide.computed':
 		'Calculée par Vigie avec {theModel}{atKm}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
 	'tide.computedRefmar':

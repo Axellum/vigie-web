@@ -212,6 +212,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'tide.coefficientNote':
 		'Computed by Vigie from the model’s tide at Brest, one value per high water at Brest: it is not the official coefficient, which is SHOM’s.',
 	'tide.now': 'Now',
+	'tide.past': 'past',
 	'tide.computed':
 		'Computed by Vigie with {theModel}{atKm}. Heights relative to mean sea level, not to the chart datum.',
 	'tide.computedRefmar':

@@ -45,13 +45,19 @@ describe('the colours of the tide field', () => {
 		});
 	}
 
-	it('light: the pale casing under the lines keeps them readable over the darker slopes of the relief', () => {
-		expect(CASING.light.opacity).toBeGreaterThan(0.5);
-		const casing = over(parse(CASING.light.color), CASING.light.opacity, parse(TIDE_BASEMAP.light.water));
-		for (const [id, line] of Object.entries(TIDE_LINES.light)) {
-			expect(contrast(over(parse(line.color), line.opacity, casing), casing), id).toBeGreaterThanOrEqual(3);
-		}
-	});
+	for (const theme of THEMES) {
+		it(`${theme}: the casing under the lines keeps them readable over the relief`, () => {
+			expect(CASING[theme].opacity).toBeGreaterThanOrEqual(0.6);
+			const casing = over(
+				parse(CASING[theme].color),
+				CASING[theme].opacity,
+				parse(TIDE_BASEMAP[theme].water)
+			);
+			for (const [id, line] of Object.entries(TIDE_LINES[theme])) {
+				expect(contrast(over(parse(line.color), line.opacity, casing), casing), id).toBeGreaterThanOrEqual(3);
+			}
+		});
+	}
 
 	it('light: the lit and the shaded side of a slope of the relief are 3:1 apart', () => {
 		const r = TIDE_RELIEF.light;

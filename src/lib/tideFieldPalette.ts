@@ -46,7 +46,7 @@ export const TIDE_LINES: Record<TidePaletteTheme, Record<TideLineId, TideLineSty
 /** The pale casing under every line in the light theme (none in the dark one). */
 export const CASING: Record<TidePaletteTheme, { color: string; opacity: number }> = {
 	light: { color: '#f8fafc', opacity: 0.7 },
-	dark: { color: '#061320', opacity: 0 }
+	dark: { color: '#061320', opacity: 0.6 }
 };
 
 type Rgb = [number, number, number];

@@ -5,6 +5,7 @@ import { TideAt } from './tideAt.svelte';
 import { tideReading, type TideCurve } from './tides';
 
 const fetchEarly = vi.fn();
+const fetchNet = vi.fn();
 vi.mock('./earlyFetch', () => ({ fetchEarly: (url: string) => fetchEarly(url) }));
 
 const T0 = 1_797_800_000;
@@ -31,8 +32,13 @@ describe('the "now" of a tide curve', () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(T0 * 1000);
 		fetchEarly.mockReset();
+		fetchNet.mockReset();
+		vi.stubGlobal('fetch', fetchNet);
 	});
-	afterEach(() => vi.useRealTimers());
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
 
 	it('moves with the clock, and the reading of the API is told only while it is of now', () => {
 		const tide = new TideAt();
@@ -44,37 +50,48 @@ describe('the "now" of a tide curve', () => {
 		expect(tideReading(c, tide.now)).toBeNull();
 	});
 
-	it('asks the curve again once the reading is old, at most once in two minutes, and keeps the curve on view meanwhile', async () => {
+	it('asks the curve again at 10 minutes from the network, keeps the old one and its "Now" meanwhile, and not again within two minutes', async () => {
 		fetchEarly.mockResolvedValue(answer(T0));
 		const tide = new TideAt();
 		tide.follow({ lat: 46, lon: -1 });
 		await flush();
 		expect(fetchEarly).toHaveBeenCalledTimes(1);
-		tide.refreshIfOld(T0 + 600);
-		expect(fetchEarly).toHaveBeenCalledTimes(1); // still of now
-		const later = T0 + 2 * 3600;
+		tide.refreshIfOld(T0 + 9 * 60);
+		expect(fetchNet).not.toHaveBeenCalled(); // 9 minutes: not yet
+		const later = T0 + 10 * 60;
 		vi.setSystemTime(later * 1000);
-		fetchEarly.mockResolvedValue(answer(later));
+		let release!: (r: unknown) => void;
+		fetchNet.mockReturnValue(new Promise((resolve) => (release = resolve)));
 		tide.refreshIfOld(later);
-		expect(tide.value?.now?.t).toBe(T0); // the old curve stays until the new one comes
+		expect(fetchNet).toHaveBeenCalledTimes(1);
+		expect(fetchNet.mock.calls[0][1]).toEqual({ cache: 'no-cache' });
+		// While the new curve is on its way: the old one is on view, with a reading of "now" still told.
+		expect(tide.state?.status).toBe('ok');
+		expect(tide.value?.now?.t).toBe(T0);
+		expect(tideReading(tide.value!, later)).not.toBeNull();
+		release(answer(later));
 		await flush();
-		expect(fetchEarly).toHaveBeenCalledTimes(2);
 		expect(tide.value?.now?.t).toBe(later);
-		tide.refreshIfOld(later + 30); // within two minutes of the last try: not again
-		expect(fetchEarly).toHaveBeenCalledTimes(2);
+		tide.refreshIfOld(later + 30); // within two minutes of the last try, and of the new curve: not again
+		expect(fetchNet).toHaveBeenCalledTimes(1);
 	});
 
-	it('keeps the old curve and tells nothing of "now" when the new one never comes', async () => {
+	it('tells nothing of "now" only as a last resort: the network fails and the reading is older than 30 minutes', async () => {
 		fetchEarly.mockResolvedValue(answer(T0));
 		const tide = new TideAt();
 		tide.follow({ lat: 46, lon: -1 });
 		await flush();
-		const later = T0 + 2 * 3600;
-		fetchEarly.mockRejectedValue(new Error('offline'));
-		tide.refreshIfOld(later);
+		fetchNet.mockRejectedValue(new Error('offline'));
+		const at10 = T0 + 10 * 60;
+		tide.refreshIfOld(at10);
 		await flush();
 		expect(tide.state?.status).toBe('ok');
-		expect(tideReading(tide.value!, later)).toBeNull();
+		expect(tideReading(tide.value!, at10)).not.toBeNull(); // 10 minutes: still told, with the curve on view
+		tide.refreshIfOld(at10 + 60); // the try is not repeated at once
+		expect(fetchNet).toHaveBeenCalledTimes(1);
+		tide.refreshIfOld(at10 + 3 * 60); // asked again after two minutes
+		expect(fetchNet).toHaveBeenCalledTimes(2);
+		expect(tideReading(tide.value!, T0 + 31 * 60)).toBeNull();
 	});
 
 	it('the view shows the pill and the point of "now" while the reading is of now, and neither once it is old', () => {

@@ -7,6 +7,10 @@ import { tideReading, type TideCurve } from './tides';
 /** The address of the tide of a position, also asked early by a page that opens a card showing it ($lib/earlyFetch). */
 export const tideUrl = (at: { lat: number; lon: number }) => `/data/tides.json?lat=${at.lat}&lon=${at.lon}`;
 
+/** A curve is asked again once it is this old (seconds): its height of "now" has aged. */
+export const REFRESH_AFTER_S = 600;
+const RETRY_AFTER_S = 120;
+
 type TideState = { key: string; status: 'loading' | 'ok' | 'none' | 'error'; value?: TideCurve };
 
 export class TideAt {
@@ -31,12 +35,15 @@ export class TideAt {
 	}
 
 	/**
-	 * Asks the curve again when its reading of "now" has grown old (not of now any more), at most once in two minutes; the
-	 * curve on view stays until the new one comes, and goes on telling nothing of "now" if it never does. Call it untracked.
+	 * Asks the curve again once it is `REFRESH_AFTER_S` old (the height of "now" ages with it), at most once in two minutes,
+	 * from the network (`no-cache`: neither the browser's copy nor the service worker's). The curve on view stays, with its
+	 * "Now", until the new one comes; only if it never does is the reading of "now" no longer told, once it is older than
+	 * `NOW_TOLERANCE_S` (`tideReading`). Call it untracked.
 	 */
 	refreshIfOld(now: number = this.now) {
 		const value = this.value;
-		if (!value?.now || !this.#at || tideReading(value, now) || now - this.#tried < 120) return;
+		if (!value?.now || !this.#at) return;
+		if (now - this.loadedAt < REFRESH_AFTER_S || now - this.#tried < RETRY_AFTER_S) return;
 		this.#tried = now;
 		void this.#load(`${this.#at.lat},${this.#at.lon}`, this.#at.lat, this.#at.lon, true);
 	}
@@ -44,7 +51,9 @@ export class TideAt {
 	async #load(key: string, lat: number, lon: number, quiet: boolean) {
 		if (!quiet) this.state = { key, status: 'loading' };
 		try {
-			const response = await fetchEarly(tideUrl({ lat, lon }));
+			const response = quiet
+				? await fetch(tideUrl({ lat, lon }), { cache: 'no-cache' })
+				: await fetchEarly(tideUrl({ lat, lon }));
 			if (this.state?.key !== key) return;
 			if (response.status === 204) {
 				if (!quiet) this.state = { key, status: 'none' };
