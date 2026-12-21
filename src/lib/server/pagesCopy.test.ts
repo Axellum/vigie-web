@@ -406,6 +406,7 @@ const DATA: Record<string, Case> = {
 		params: async (v) => ({ id: await spotWithForecast(v) })
 	},
 	'surf.json': { url: () => '/data/surf.json' },
+	'tide-field.json': { url: () => '/data/tide-field.json' },
 	'tides.json': { url: () => '/data/tides.json?lat=48.649&lon=-2.026' },
 	'tides/[level]/[tile].json': {
 		url: () => '/data/tides/w/5_1.json',

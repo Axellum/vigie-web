@@ -76,6 +76,7 @@
 	} from '#lib/wind.js';
 	import type { FieldGrid } from '#lib/windField.js';
 	import type { CloudFieldLayer } from '#lib/cloudFieldLayer.svelte.js';
+	import type { TideFieldLayer } from '#lib/tideFieldLayer.svelte.js';
 	import type { FlowColors, WindFlow } from '#lib/windFlow.js';
 	import { byKey, featureChanges } from '#lib/zoneFeatures.js';
 
@@ -107,6 +108,8 @@
 		eclipse?: FeatureCollection | null;
 		/** The tide now along the coasts, computed by the API (`TideTile.features`: `up` 1 rising, 0 falling). */
 		tides?: FeatureCollection | null;
+		/** Open-ocean EOT20 tide field layers ($lib/tideFieldLayer, ADR 0104): shaded relief, cotidal isolines, or extruded coastal prisms. */
+		tideField?: TideFieldLayer | null;
 		/** The rain radar: the images to draw (only the active one, or all of them once `preload` is set, so that a slider and an
 		 * animation do not wait for tiles), drawn over the warnings and under the labels of the base map. Null: no radar. */
 		radar?: RadarOnMap | null;
@@ -198,6 +201,7 @@
 		aurora = null,
 		eclipse = null,
 		tides = null,
+		tideField = null,
 		radar = null,
 		rainField = null,
 		rainWarm = [],
@@ -801,6 +805,12 @@
 		if (!map || !clouds) return;
 		clouds.setTheme(currentTheme);
 		clouds.attach(map, underRain);
+	}
+
+	function attachTideField() {
+		if (!map || !tideField) return;
+		tideField.setTheme(currentTheme);
+		tideField.attach(map, underRain);
 	}
 
 	function beforeRadarOrLabels(): string | undefined {
@@ -1996,6 +2006,7 @@
 					localizeLabels();
 					addOverlay();
 					attachClouds();
+					attachTideField();
 					if (globeOn) map?.setProjection({ type: 'globe' });
 					ready = true;
 					townMarkers?.styleChanged();
@@ -2284,6 +2295,7 @@
 		pendingClicks.clear();
 		for (const m of keptMarkers) m.remove();
 		clouds?.detach();
+		tideField?.detach();
 		rainPainter?.destroy();
 		rainPainter = null;
 		observer?.disconnect();
@@ -2355,6 +2367,10 @@
 	$effect(() => {
 		void clouds;
 		if (ready) attachClouds();
+	});
+	$effect(() => {
+		void tideField;
+		if (ready) attachTideField();
 	});
 	$effect(() => {
 		void relief;

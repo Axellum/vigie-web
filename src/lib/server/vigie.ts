@@ -80,6 +80,7 @@ import { snowAnswerFromApi, type SnowAnswer } from '#lib/spotAlerts.js';
 import { seaBuoysFromApi, type SeaBuoys } from '#lib/sea/buoys.js';
 import { windStationsFromApi, type WindPoint } from '#lib/wind.js';
 import { windFieldFromApi, type FieldLevelId, type WindField } from '#lib/windField.js';
+import { tideFieldFromApi, type TideFieldMeta } from '#lib/tideField.js';
 import { pageStaleMs } from '#lib/staleCopy.js';
 import {
 	collectNamedIds,
@@ -240,6 +241,9 @@ export const TTL_S = {
 	// holds its hour and its run).
 	windField: 300,
 	windFieldImage: 86_400,
+	// Open-ocean EOT20 tide field (ADR 0104): astronomical arguments refresh hourly; versioned binary slices are immutable.
+	tideField: 3600,
+	tideFieldGrid: 86_400,
 	// Global/Europe/France forecast rain overlays (Météo-France ARPEGE/AROME): refreshed hourly; PNGs are immutable by stamp.
 	rainField: 300,
 	rainFieldImage: 86_400,
@@ -273,6 +277,7 @@ const tideCache = new TtlCache(Date.now, 15_000, 2000, 'tide');
 // The images of the forecast wind: three a step, about 600 kB together (every hour to +48 h since ADR 0062 of the API); the steps
 // of the hours visitors look at are kept, a few hours of the three grids.
 const windFieldImages = new TtlCache(Date.now, 15_000, 48, 'wind_field_images');
+const tideFieldGrids = new TtlCache(Date.now, 15_000, 32, 'tide_field_grids');
 // Forecast rain overlays (9-23 kB each): every hour to +48 h and every quarter of an hour to +6 h (ADR 0062 of the API); keep
 // up to 192 recent level/stamp images in memory (about 4 MB at most).
 const rainFieldImages = new TtlCache(Date.now, 15_000, 192, 'rain_field_images');
@@ -358,6 +363,8 @@ function vigieOperation(path: string): string {
 	if (pathname === '/v1/fires' || pathname === '/v1/fires/grid') return 'fires';
 	if (pathname === '/v1/sky/aurora' || pathname === '/v1/sky/aurora.geojson') return 'aurora';
 	if (pathname.startsWith('/v1/sky/eclipses')) return 'eclipses';
+	if (pathname === '/v1/tides/field/grid') return 'tides_field_grid';
+	if (pathname === '/v1/tides/field') return 'tides_field';
 	if (pathname === '/v1/tides/coast') return 'tides_coast';
 	if (pathname === '/v1/tides') return 'tides';
 	if (pathname.startsWith('/v1/radar/france/nowcast/tiles/')) return 'radar_nowcast_tile';
@@ -1386,6 +1393,56 @@ export function getTideTile(level: TideLevel, x: number, y: number): Promise<Cac
 		},
 		PAGE
 	);
+}
+
+/** Metadata and astronomical arguments for the open-ocean EOT20 tide field (`/v1/tides/field`, ADR 0104); null on older APIs. */
+export function getTideField(): Promise<Cached<TideFieldMeta | null>> {
+	return cache.get(
+		'tide-field',
+		TTL_S.tideField * 1000,
+		async () => {
+			try {
+				return tideFieldFromApi(await getJson('/v1/tides/field', 15_000));
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) return null;
+				throw e;
+			}
+		},
+		PAGE
+	);
+}
+
+/** One binary `vtid-1` open-ocean tide grid slice (`/v1/tides/field/grid`, ADR 0104). */
+export function getTideFieldGrid(bbox: string, version: string): Promise<Cached<Uint8Array | null>> {
+	return tideFieldGrids.get(`${version}:${bbox}`, imageTtl(TTL_S.tideFieldGrid), async () => {
+		const path = `/v1/tides/field/grid?${new URLSearchParams({ bbox, v: version })}`;
+		const started = performance.now();
+		let response: Response;
+		try {
+			response = await fetch(apiUrl(path), {
+				headers: { accept: 'application/octet-stream' },
+				signal: AbortSignal.timeout(15_000)
+			});
+		} catch (error) {
+			recordUpstreamRequest(
+				'vigie_api',
+				'tides_field_grid',
+				classifyUpstreamError(error),
+				(performance.now() - started) / 1000
+			);
+			throw new ApiError(`Vigie API unreachable (${(error as Error).name})`, null);
+		}
+		if (response.status === 404) {
+			recordUpstreamRequest('vigie_api', 'tides_field_grid', 'ok', (performance.now() - started) / 1000);
+			return null;
+		}
+		if (!response.ok) {
+			recordUpstreamRequest('vigie_api', 'tides_field_grid', 'error', (performance.now() - started) / 1000);
+			throw new ApiError(`Vigie API answered ${response.status} for the tide grid`, response.status);
+		}
+		recordUpstreamRequest('vigie_api', 'tides_field_grid', 'ok', (performance.now() - started) / 1000);
+		return new Uint8Array(await response.arrayBuffer());
+	});
 }
 
 /** The time a list of radar images is kept: 5 minutes, or 30 seconds while its newest image is provisional. */

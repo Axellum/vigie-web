@@ -1,0 +1,1 @@
+- **Tides**: Added three selectable open-ocean tide map styles (`Relief` shaded hillshade + high-water front and `+1 h`/`+2 h` isochrones by default, `Isolines` cotidal contours and coastal ribbon, and `3D prisms` native MapLibre `fill-extrusion` columns) powered by the `vtid-1` EOT20 grid (`vigie-api` ADR 0104) with zero per-frame API calls.
