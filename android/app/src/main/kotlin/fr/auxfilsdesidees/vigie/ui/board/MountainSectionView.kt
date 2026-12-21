@@ -198,6 +198,8 @@ internal fun MountainSectionView(
         MountainSection.phase(h)?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
       }
       if (!still && !saving && ribbon.hours.size >= 2) {
+        // The hours the play reads from the one shown, not all of them when it starts further on.
+        val left = MountainSection.playHours(index, ribbon.hours.size)
         Box(
           Modifier.padding(start = 6.dp)
             .height(26.dp)
@@ -211,11 +213,11 @@ internal fun MountainSectionView(
                 playing = true
               }
             }
-            .semantics { contentDescription = MountainSection.playWords(playing, ribbon.hours.size) }
+            .semantics { contentDescription = MountainSection.playWords(playing, left, ribbon.hours.size) }
             .padding(horizontal = 10.dp),
           contentAlignment = Alignment.Center,
         ) {
-          Text(MountainSection.playLabel(playing, ribbon.hours.size), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+          Text(MountainSection.playLabel(playing, left), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
       }
     }

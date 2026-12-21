@@ -827,7 +827,7 @@ fun SeaMapScreen(
           meteo?.let { stringResource(R.string.map_credits_meteo_france, it) to LICENCE_OUVERTE },
           // The forecast's own credit, without a licence: the one of PIAF is not checked yet (the API's `SOURCES.md`).
           if (piaf) stringResource(R.string.map_credits_piaf) to null else null,
-          tide.meta?.takeIf { tide.on }?.let { TideFieldWords.credit(it, resources::getString) { id, m -> resources.getString(id, m) } to null },
+          TideFieldWords.creditOf(tide, resources::getString) { id, m -> resources.getString(id, m) },
         )
       // The credits in short, always on screen; touched, the menu opens on all of them.
       val shortCredits =
@@ -842,7 +842,7 @@ fun SeaMapScreen(
           ),
           if (meteo != null || piaf || townsShown) stringResource(R.string.map_credits_short_meteo) else null,
           if (townsShown) stringResource(R.string.map_credits_short_towns) else null,
-          tide.meta?.takeIf { tide.on }?.let { TideFieldWords.short(it, resources::getString) },
+          TideFieldWords.shortOf(tide, resources::getString),
         ).joinToString(" · ")
       val lightMap = ui.background == MapBackground.PlanIgn
       val credits: @Composable () -> Unit = {
@@ -1664,7 +1664,7 @@ private fun TidesPage(
     else -> {
       if (tide.failed) MenuNote(stringResource(R.string.map_tides_failed), indent = false)
       val resources = LocalResources.current
-      MenuNote(TideFieldWords.legend(tide.style, tide.meta?.model, resources::getString) { id, m -> resources.getString(id, m) }, indent = false)
+      MenuNote(TideFieldWords.legendOf(tide, resources::getString) { id, m -> resources.getString(id, m) }, indent = false)
     }
   }
 }

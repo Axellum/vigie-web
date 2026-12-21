@@ -117,6 +117,10 @@ class NearbyTest {
     assertEquals("FES2022b + REFMAR", NearbyParser.tide("""{"model":" FES2022b + REFMAR ","now":{"trend":"falling"}}""")!!.model)
     assertEquals("FES2022b", NearbyParser.tide("""{"model":"FES2022b","now":{"trend":"rising"}}""")!!.model)
     assertNull(NearbyParser.tide("""{"model":"","now":{"trend":"rising"}}""")!!.model)
+    // The answer's credit of the tide, kept for its links (`attribution` of `/v1/tides`); none when it gives none.
+    assertEquals("FES2022, AVISO (https://doi.org/x)", NearbyParser.tide("""{"attribution":" FES2022, AVISO (https://doi.org/x) ","now":{"trend":"rising"}}""")!!.attribution)
+    assertNull(NearbyParser.tide("""{"model":"FES2022b","now":{"trend":"rising"}}""")!!.attribution)
+    assertNull(NearbyParser.tide("""{"attribution":" ","now":{"trend":"rising"}}""")!!.attribution)
     val sites =
       """{"places":[{"type":"bathing","quality":"good","lat":47.005,"lon":-3.0},{"type":"bathing","quality":"poor","lat":47.02,"lon":-3.0},{"type":"harbour","lat":47.0,"lon":-3.0}]}"""
     assertEquals("good", NearbyParser.bathingQuality(sites, 47.0, -3.0))

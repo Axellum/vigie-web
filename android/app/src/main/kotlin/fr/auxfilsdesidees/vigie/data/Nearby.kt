@@ -99,7 +99,15 @@ data class AvalancheBulletin(
  * what the tide is computed from as the answer names it (`model`: « FES2022b », « FES2022b + REFMAR », « EOT20 »), null when
  * the answer does not say.
  */
-data class BeachTide(val rising: Boolean?, val nextHigh: Long?, val nextLow: Long?, val coefficient: Int?, val model: String? = null)
+data class BeachTide(
+  val rising: Boolean?,
+  val nextHigh: Long?,
+  val nextLow: Long?,
+  val coefficient: Int?,
+  val model: String? = null,
+  /** The API's credit of the tide (`attribution` of `/v1/tides`): who made its model, its licence and its links. */
+  val attribution: String? = null,
+)
 
 /** Reads the answers of the fourth tab, as tolerant as [VigieParser]: a missing field becomes null, never a guess. */
 object NearbyParser {
@@ -215,6 +223,7 @@ object NearbyParser {
       nextLow = now["next_low"].objOrNull()?.get("time_utc").long(),
       coefficient = coefficient,
       model = root["model"].str()?.trim()?.takeIf { it.isNotEmpty() },
+      attribution = root["attribution"].str()?.trim()?.takeIf { it.isNotEmpty() },
     )
   }
 

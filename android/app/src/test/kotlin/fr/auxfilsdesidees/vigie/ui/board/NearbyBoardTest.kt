@@ -12,6 +12,7 @@ import fr.auxfilsdesidees.vigie.data.Marine
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.TideSourcesTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -268,13 +269,22 @@ class NearbyBoardTest {
     // The model as the API writes it (`/v1/tides`, vigie-api ADR 0105), then the French and the English words of the credit.
     val cases =
       listOf(
-        Triple("FES2022b", "marée calculée par Vigie avec FES2022 (AVISO), pas pour la navigation", "tide computed by Vigie with FES2022 (AVISO), not for navigation"),
+        // An answer without its attribution: the sources in short, without a link.
+        Triple(
+          "FES2022b",
+          "marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constantes arrondies), pas pour la navigation",
+          "tide computed by Vigie with FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constants rounded), not for navigation",
+        ),
         Triple(
           "FES2022b + REFMAR",
-          "marée calculée par Vigie avec FES2022 (AVISO) et REFMAR (Shom), pas pour la navigation",
-          "tide computed by Vigie with FES2022 (AVISO) and REFMAR (Shom), not for navigation",
+          "marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constantes arrondies) et REFMAR (Shom, Licence Ouverte 2.0), pas pour la navigation",
+          "tide computed by Vigie with FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constants rounded) and REFMAR (Shom, Licence Ouverte 2.0), not for navigation",
         ),
-        Triple("EOT20", "marée calculée par Vigie avec EOT20, pas pour la navigation", "tide computed by Vigie with EOT20, not for navigation"),
+        Triple(
+          "EOT20",
+          "marée calculée par Vigie avec EOT20 (Hart-Davis et al. 2021, DGFI-TUM, CC BY 4.0, constantes arrondies), pas pour la navigation",
+          "tide computed by Vigie with EOT20 (Hart-Davis et al. 2021, DGFI-TUM, CC BY 4.0, constants rounded), not for navigation",
+        ),
         // A model the app does not know yet is named as the answer writes it, never replaced by one it knows.
         Triple("GOT5.6", "marée calculée par Vigie avec GOT5.6, pas pour la navigation", "tide computed by Vigie with GOT5.6, not for navigation"),
         // No model said (an answer from before the field), or an empty one: no model named, never EOT20 by default.
@@ -285,14 +295,14 @@ class NearbyBoardTest {
       for ((model, fr, en) in cases) {
         LangRes.french()
         val inFrench = credit(model)
-        assertTrue("$model: $inFrench", " · $fr · " in inFrench)
+        assertEquals("$model: $inFrench", fr, inFrench.split(" · ").single { it.startsWith("marée") })
         LangRes.english()
         val inEnglish = credit(model)
-        assertTrue("$model: $inEnglish", " · $en · " in inEnglish)
+        assertEquals("$model: $inEnglish", en, inEnglish.split(" · ").single { it.startsWith("tide") })
         for (words in listOf(inFrench, inEnglish)) {
           assertEquals(model, model?.contains("EOT20") == true, "EOT20" in words)
-          assertEquals(model, model?.contains("FES2022") == true, "FES2022 (AVISO)" in words)
-          assertEquals(model, model?.contains("REFMAR") == true, "REFMAR (Shom)" in words)
+          assertEquals(model, model?.contains("FES2022") == true, "FES2022 (AVISO" in words)
+          assertEquals(model, model?.contains("REFMAR") == true, "REFMAR (Shom" in words)
         }
       }
     } finally {
@@ -300,5 +310,35 @@ class NearbyBoardTest {
     }
     // Without a tide, the credit says nothing of one.
     assertFalse("marée" in NearbyBoard.beachCredit(null, null, null, false))
+  }
+
+  @Test
+  fun `the tide of a beach credits its model's makers, its licence and the links the answer gives, in short, and what Vigie changed`() {
+    fun tide(model: String, attribution: String?) =
+      NearbyBoard.beachCredit(null, null, BeachTide(true, 5000L, 9000L, 85, model, attribution), false).split(" · ").single { it.startsWith("marée") || it.startsWith("tide") }
+    val api = "${TideSourcesTest.FES} | ${TideSourcesTest.REFMAR}"
+    try {
+      val fr = "marée calculée par Vigie avec ${TideSourcesTest.POINT_FES} et ${TideSourcesTest.POINT_REFMAR}, pas pour la navigation"
+      assertEquals(fr, tide("FES2022b + REFMAR", api))
+      // About 200 characters, where the API's credits made it 445 (about 13 lines at the foot of the sheet).
+      assertTrue(fr.length.toString(), fr.length <= 210)
+      // What the app cannot say all of (a source it does not know, a link none of its sources claims): the API's credit after the names.
+      assertEquals(
+        "marée calculée par Vigie avec FES2022 (AVISO) et GOT5.6, pas pour la navigation : ${TideSourcesTest.FES} | GOT5.6, its credit",
+        tide("FES2022b + GOT5.6", "${TideSourcesTest.FES} | GOT5.6, its credit"),
+      )
+      assertEquals(
+        "marée calculée par Vigie avec FES2022 (AVISO), pas pour la navigation : ${TideSourcesTest.FES}; terms: https://example.org/terms",
+        tide("FES2022b", "${TideSourcesTest.FES}; terms: https://example.org/terms"),
+      )
+      LangRes.english()
+      assertEquals(
+        "tide computed by Vigie with FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, doi.org/10.24400/527896/A01-2024.004, constants rounded) and " +
+          "${TideSourcesTest.POINT_REFMAR}, not for navigation",
+        tide("FES2022b + REFMAR", api),
+      )
+    } finally {
+      LangRes.french()
+    }
   }
 }
