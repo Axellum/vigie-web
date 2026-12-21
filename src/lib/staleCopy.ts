@@ -24,3 +24,16 @@ export function keptOnFailure(freshAt: number | undefined, now: number, boundMs:
 	const age = now - freshAt;
 	return age >= 0 && age < boundMs;
 }
+
+/**
+ * When data a page was rendered with were last read fresh, for `keptOnFailure` (ms): now for a fresh reading; for an old copy of
+ * the site, when the site last read it fresh (`readAtS`, seconds, as the site's own bound counts), unknown without it.
+ */
+export function freshAtOfLoad(
+	stale: boolean,
+	readAtS: number | null | undefined,
+	now: number
+): number | undefined {
+	if (!stale) return now;
+	return readAtS != null ? readAtS * 1000 : undefined;
+}

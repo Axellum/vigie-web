@@ -72,7 +72,7 @@
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
 	import { pillLabel } from '#lib/townWeather.js';
-	import { keptOnFailure, pageStaleMs } from '#lib/staleCopy.js';
+	import { freshAtOfLoad, keptOnFailure, pageStaleMs } from '#lib/staleCopy.js';
 	import { keptWarnings, staleWarnings, warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
@@ -182,10 +182,13 @@
 	let hazardsAttribution = $derived<string | null>(data.hazards?.attribution ?? null);
 	let hazardsDisclaimer = $derived<string | null>(data.hazards?.disclaimer ?? null);
 	// The hazards from a copy the site could not read again are said old, with the time of their bulletin; kept on show when
-	// they cannot be read again only while the browser had them fresh less than the bound ago (`keptOnFailure`), else they leave.
+	// they cannot be read again only while they were last read fresh less than the bound ago (`keptOnFailure`), else they leave.
+	// A page loaded from such a copy counts from when the site last read it fresh (`hazardsReadAt`), as the site itself does.
 	let hazardsStale = $derived(data.stale);
 	let hazardsGenerated = $derived<number | null>(data.hazards?.generated ?? null);
-	let hazardsFreshAt = $derived<number | undefined>(data.hazards && !data.stale ? Date.now() : undefined);
+	let hazardsFreshAt = $derived<number | undefined>(
+		data.hazards ? freshAtOfLoad(data.stale, data.hazardsReadAt, Date.now()) : undefined
+	);
 	let hazardsDown = $derived(data.hazards === null);
 	// The site keeps the hazards 60 s (`TTL_S.hazards`): three hours.
 	const HAZARDS_STALE_MS = pageStaleMs(60_000);

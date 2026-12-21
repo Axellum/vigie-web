@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keptOnFailure, pageStaleMs } from './staleCopy';
+import { freshAtOfLoad, keptOnFailure, pageStaleMs } from './staleCopy';
 import type { WarningsData } from './types';
 import { keptWarnings, WARNINGS_STALE_MS } from './warningsFeed';
 
@@ -62,5 +62,21 @@ describe('keptWarnings', () => {
 		expect(keptWarnings({ data, stale: false, freshAt: 0 }, null, WARNINGS_STALE_MS)).toBeNull();
 		expect(keptWarnings({ data, stale: true, freshAt: undefined }, null, 1)).toBeNull();
 		expect(keptWarnings(undefined, null, 1)).toBeNull();
+	});
+});
+
+describe('freshAtOfLoad', () => {
+	it('is now for a fresh page, when the site last read it for an old copy, unknown without that time', () => {
+		expect(freshAtOfLoad(false, 1_000, 5_000_000)).toBe(5_000_000);
+		expect(freshAtOfLoad(true, 1_000, 5_000_000)).toBe(1_000_000);
+		expect(freshAtOfLoad(true, null, 5_000_000)).toBeUndefined();
+	});
+
+	it("keeps a page loaded from an old copy until the bound counted from the site's last good reading", () => {
+		const bound = pageStaleMs(60_000);
+		const readAtS = 1_797_800_000;
+		const at = freshAtOfLoad(true, readAtS, readAtS * 1000 + 600_000);
+		expect(keptOnFailure(at, readAtS * 1000 + bound - 1, bound)).toBe(true);
+		expect(keptOnFailure(at, readAtS * 1000 + bound, bound)).toBe(false);
 	});
 });

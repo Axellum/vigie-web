@@ -1,3 +1,4 @@
+import { pageCacheControl, pageCopy, type Reading } from '#lib/server/pageCopy.js';
 import { ApiError, getTravel, getTravelHealth, SHORT_CACHE_CONTROL } from '#lib/server/vigie.js';
 import { travelRows, type Health, type Ministry, type TravelRow } from '#lib/travel.js';
 import type { PageServerLoad } from './$types';
@@ -12,11 +13,11 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 	let attribution: string | null = null;
 	let generated: number | null = null;
 	let apiDown = false;
-	let stale = false;
+	const reads: Reading[] = [];
 	try {
 		const read = await getTravel();
+		reads.push(read);
 		const overview = read.value;
-		stale = read.stale;
 		ministries = overview.ministries;
 		attribution = overview.attribution;
 		generated = overview.generated || null;
@@ -28,14 +29,20 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 
 	let health: Health | null = null;
 	try {
-		health = (await getTravelHealth()).value;
+		const read = await getTravelHealth();
+		reads.push(read);
+		health = read.value;
 	} catch (e) {
 		if (!(e instanceof ApiError)) throw e;
 	}
 
-	// Without the API, or from a copy it could not read again, a proxy keeps the page 30 s only (`SHORT_CACHE_CONTROL`).
+	// Without the API, or from a copy it could not read again, a proxy keeps the page 30 s only (`SHORT_CACHE_CONTROL`); the
+	// layout says the copy.
+	const copy = pageCopy(...reads);
 	setHeaders({
-		'cache-control': apiDown || stale ? SHORT_CACHE_CONTROL : 'public, max-age=300, s-maxage=600'
+		'cache-control': apiDown
+			? SHORT_CACHE_CONTROL
+			: pageCacheControl(copy, 'public, max-age=300, s-maxage=600')
 	});
-	return { ministries, rows, attribution, generated, apiDown, health };
+	return { ministries, rows, attribution, generated, apiDown, health, copy };
 };
