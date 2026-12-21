@@ -25,7 +25,7 @@ export const GET: RequestHandler = async ({ url }) => {
 		const kept = windFromBuoys(v.buoys).filter((p) => inBox(box, p.lat, p.lon));
 		points.push(...kept);
 		if (kept.length && v.attribution) credits.push(v.attribution);
-		stale ||= v.stale;
+		stale ||= v.stale || buoys.value.stale;
 	}
 	const body: WindMap = {
 		points,

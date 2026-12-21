@@ -78,6 +78,8 @@ export interface TownsAnswer {
 	attribution: string | null;
 	/** Some cells were not asked of the API: the site's share of the day is used up. */
 	paused: boolean;
+	/** Some towns are a copy the site could not read again from the API (absent: none). */
+	stale?: boolean;
 }
 
 /** The parts of some credits (" | " between two in one credit), each once, in the order first given. */

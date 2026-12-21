@@ -4,6 +4,7 @@ import { BOXES } from './geo';
 import type { Borders, Place } from './near';
 import { PlaceState } from './placeState.svelte';
 import type { WarningsData } from './types';
+import { WarningsFeed } from './warningsFeed';
 
 // The card of a place says when the warnings it shows come from a copy the site could not read again (`staleCountries`, drawn
 // by StaleWarnings): the country and the time of its bulletin.
@@ -36,13 +37,22 @@ function state(place: Place) {
 	return ps;
 }
 
+// The answer of `/data/warnings.json` as the site gives it, through the page's own feed: the place reads it as it would.
+const feedOf = (stale: boolean) =>
+	new WarningsFeed(async () =>
+		Response.json({ countries: { FR: { ...data('FR'), stale } }, failed: [] }, { status: 200 })
+	);
+
 describe('the warnings of a place from an old copy', () => {
-	it('are said country by country, with the time of their bulletin', () => {
-		const ps = state(PARIS);
-		expect(ps.nearCountries).toContain('FR');
-		ps.countries.set('FR', { status: 'ok', data: data('FR'), stale: false });
-		expect(ps.staleCountries).toEqual([]);
-		ps.countries.set('FR', { status: 'ok', data: data('FR'), stale: true });
-		expect(ps.staleCountries).toEqual([{ cc: 'FR', generated: 1_797_800_000 }]);
+	it('are said country by country, with the time of their bulletin, as the site served them', async () => {
+		const fresh = state(PARIS);
+		expect(fresh.nearCountries).toContain('FR');
+		await fresh.loadCountry('FR', feedOf(false));
+		expect(fresh.countries.get('FR')?.status).toBe('ok');
+		expect(fresh.staleCountries).toEqual([]);
+
+		const old = state(PARIS);
+		await old.loadCountry('FR', feedOf(true));
+		expect(old.staleCountries).toEqual([{ cc: 'FR', generated: 1_797_800_000 }]);
 	});
 });

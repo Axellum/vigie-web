@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { countryBox, pointInBox } from '#lib/geo.js';
-import { ApiError, getHazards, getWarnings, isServed } from '#lib/server/vigie.js';
+import { ApiError, getHazards, getWarnings, isServed, SHORT_CACHE_CONTROL } from '#lib/server/vigie.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
@@ -35,7 +35,10 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		if (!(e instanceof ApiError)) throw e;
 	}
 
-	setHeaders({ 'cache-control': 'public, max-age=60, s-maxage=120' });
+	// Without the API, or from a copy it could not read again: kept 30 s, as the `/data/*` answers.
+	setHeaders({
+		'cache-control': stale || apiDown ? SHORT_CACHE_CONTROL : 'public, max-age=60, s-maxage=120'
+	});
 	return {
 		cc,
 		box,

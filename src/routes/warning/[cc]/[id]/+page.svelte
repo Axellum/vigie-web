@@ -3,6 +3,7 @@
 	import type { FeatureCollection } from 'geojson';
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import MapView from '#lib/components/MapView.svelte';
+	import StaleCopy from '#lib/components/StaleCopy.svelte';
 	import WarningBody from '#lib/components/WarningBody.svelte';
 	import { geometryBox } from '#lib/geo.js';
 	import { countryName, tOr, translator } from '#lib/i18n.js';
@@ -42,6 +43,7 @@
 				>{/if}
 		</div>
 		<h1>{title}</h1>
+		<StaleCopy {lang} stale={data.stale} at={data.fetchedAt} />
 	</header>
 	<div class="layout">
 		<article class="card body">

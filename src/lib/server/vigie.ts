@@ -80,6 +80,7 @@ import { snowAnswerFromApi, type SnowAnswer } from '#lib/spotAlerts.js';
 import { seaBuoysFromApi, type SeaBuoys } from '#lib/sea/buoys.js';
 import { windStationsFromApi, type WindPoint } from '#lib/wind.js';
 import { windFieldFromApi, type FieldLevelId, type WindField } from '#lib/windField.js';
+import { pageStaleMs } from '#lib/staleCopy.js';
 import {
 	collectNamedIds,
 	isPlaceId,
@@ -310,18 +311,8 @@ export class ApiError extends Error {
 	}
 }
 
-/**
- * The oldest copy a page shows when the API does not answer, counted from its last good reading: four times the TTL it was
- * kept for, and at least three hours. Three hours for the hazards, the warnings, the weather of a point and the radar, four for
- * the drought and the pollens, four days for the climate and the eclipses (validated on 2026-12-21). Past it the page says that
- * the API does not answer, as without a copy: an API down for days must not show the warnings of days ago. The page says the
- * age of a copy it shows (`stale`).
- */
-export const PAGE_STALE_MIN_MS = 3 * 3600_000;
-export const PAGE_STALE_TTLS = 4;
-export function pageStaleMs(ttlMs: number): number {
-	return Math.max(PAGE_STALE_MIN_MS, PAGE_STALE_TTLS * ttlMs);
-}
+// The bound of the copies a page shows (`src/lib/staleCopy.ts`, shared with the browser).
+export { PAGE_STALE_MIN_MS, PAGE_STALE_TTLS, pageStaleMs } from '#lib/staleCopy.js';
 /**
  * How long a visitor waits for the API when the site has no copy to show at once (a page rendered on the server, a `/data/*`
  * answer): past it the page says the API does not answer, and the reading goes on behind with its own delay (`getJson`, 60 s
@@ -495,11 +486,13 @@ export function getEvents(): Promise<Cached<WorldEvents>> {
 	);
 }
 
-/** The last world view at once, a new reading started behind it when it is old; null before the first one. The
- *  home page never waits for the API's world view. */
+/** The last world view at once, a new reading started behind it when it is old; null before the first one, and for a copy
+ *  past the bound of the pages (`pageStaleMs`, from its last good reading), as `getEvents` refuses it: the page then asks for
+ *  the world itself. The home page never waits for the API's world view. */
 export function eventsNow(): Cached<WorldEvents> | null {
 	const last = cache.peek<WorldEvents>('events');
 	getEvents().catch(() => {});
+	if (last?.stale && Date.now() - last.fetchedAt > pageStaleMs(TTL_S.events * 1000)) return null;
 	return last;
 }
 
@@ -971,7 +964,11 @@ export async function getTowns(cells: { lat: number; lon: number }[]): Promise<T
 		const weather = read?.weather ?? null;
 		return { lat: cell.lat, lon: cell.lon, weather, credit: weather ? read!.credit : null };
 	});
-	return { towns, attribution: joinCredits(towns.map((t) => t.credit)), paused };
+	// A town shown from a copy the API could not read again: the answer says so, and is kept 30 s (`cacheHeaders`).
+	const stale = results.some(
+		(r) => r.status === 'fulfilled' && r.value.stale && r.value.value.weather !== null
+	);
+	return { towns, attribution: joinCredits(towns.map((t) => t.credit)), paused, stale };
 }
 
 // The snapshot of the towns (`/data/towns-now.json`): the answer of `GET /v1/towns/weather`, ready in the API for every visitor, shortened.

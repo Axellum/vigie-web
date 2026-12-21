@@ -341,6 +341,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'list.loadingWarnings': 'Loading the warnings: {countries}',
 	'list.failedWarnings': 'Warnings unavailable for now: {countries}',
 	'list.staleWarnings': 'Warnings from the last answer received, the source does not answer: {countries}.',
+	'list.staleHazards': 'World alerts from the last answer received, the source does not answer.',
 	'list.loadingWarningsHere': 'Loading the warnings',
 	'list.failedWarningsHere': 'Warnings unavailable for now',
 	'time.ago': '{d} ago',

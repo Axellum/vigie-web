@@ -3,6 +3,7 @@
 	import AlertRow from '#lib/components/AlertRow.svelte';
 	import CountryWarnings from '#lib/components/CountryWarnings.svelte';
 	import Credits from '#lib/components/Credits.svelte';
+	import StaleCopy from '#lib/components/StaleCopy.svelte';
 	import { countryName, translator } from '#lib/i18n.js';
 	import { byLevelThenTime } from '#lib/levels.js';
 	import { warningRow } from '#lib/rows.js';
@@ -28,6 +29,7 @@
 			<a href="/countries">{tr('nav.countries')}</a> · <a href="/country/{data.cc.toLowerCase()}">{name}</a>
 		</p>
 		<h1>{tr('area.title', { area: data.area, country: name })}</h1>
+		<StaleCopy {lang} stale={data.stale} at={data.fetchedAt} />
 		{#if data.accounts}
 			<p class="small">
 				<a href="/account/zones/new?country={data.cc}&area={encodeURIComponent(data.area)}" rel="nofollow"

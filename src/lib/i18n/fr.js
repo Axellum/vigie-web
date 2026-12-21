@@ -349,6 +349,7 @@ export default {
 	'list.loadingWarnings': 'Chargement des vigilances : {countries}',
 	'list.failedWarnings': 'Vigilances indisponibles pour le moment : {countries}',
 	'list.staleWarnings': 'Vigilances de la dernière réponse reçue, la source ne répond pas : {countries}.',
+	'list.staleHazards': 'Alertes du monde de la dernière réponse reçue, la source ne répond pas.',
 	'list.loadingWarningsHere': 'Chargement des vigilances',
 	'list.failedWarningsHere': 'Vigilances indisponibles pour le moment',
 	'time.ago': 'il y a {d}',

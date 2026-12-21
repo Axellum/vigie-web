@@ -58,7 +58,7 @@ import { DEFAULT_UNITS, type Units } from './units';
 import type { WindMap } from './wind';
 import { nearestMeasuredFromWindMap } from './weatherCharts';
 import type { Hazard, Level, PointWeather as Weather, UncoveredCountry, WarningsData } from './types';
-import { staleWarnings, warningsFeed, WARNINGS_REFRESH_MS } from './warningsFeed';
+import { staleWarnings, warningsFeed, WARNINGS_REFRESH_MS, type WarningsFeed } from './warningsFeed';
 
 /** What the state is made of: the place and its settings, and what every visitor loads with the page. */
 export interface PlaceInput {
@@ -509,7 +509,7 @@ export class PlaceState {
 			const wanted = this.nearCountries;
 			// The loads read and write the states: untracked, so that a new state does not start them again.
 			untrack(() => {
-				for (const cc of wanted) void this.#loadCountry(cc);
+				for (const cc of wanted) void this.loadCountry(cc);
 			});
 		});
 
@@ -691,14 +691,15 @@ export class PlaceState {
 		return this.#input().uncovered;
 	}
 
-	async #loadCountry(cc: string) {
+	/** Reads a country's warnings, once (again after a failure); `feed`: the page's, or a test's. */
+	async loadCountry(cc: string, feed: WarningsFeed = warningsFeed) {
 		const previous = this.countries.get(cc);
 		if (previous && previous.status !== 'error') return;
 		this.countries.set(cc, { status: 'loading' });
 		try {
 			// Through the feed of the page: one request for the countries asked for together, and a country the home map
 			// has just read is not read again.
-			const reading = await warningsFeed.read(cc, WARNINGS_REFRESH_MS);
+			const reading = await feed.read(cc, WARNINGS_REFRESH_MS);
 			this.countries.set(
 				cc,
 				reading ? { status: 'ok', data: reading.data, stale: reading.stale } : { status: 'error' }

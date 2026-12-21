@@ -528,6 +528,28 @@ describe('weather of the towns', () => {
 		expect(third.towns[1].weather?.current?.tempC).toBe(10);
 	});
 
+	it('says when a town comes from a copy the API could not read again', async () => {
+		vi.useFakeTimers({ now: Date.UTC(2026, 11, 21, 8) });
+		try {
+			const vigie = await import('./vigie');
+			const paris = { lat: 48.85, lon: 2.35 };
+			expect((await vigie.getTowns([paris])).stale).toBe(false);
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () => new Response('{"detail":"down"}', { status: 502 }))
+			);
+			vi.setSystemTime(Date.now() + vigie.TTL_S.point * 1000 + 1_000);
+			// Served at once, read again behind it: that reading fails, and the copy is said old from then on.
+			await vigie.getTowns([paris]);
+			await vi.advanceTimersByTimeAsync(1);
+			const old = await vigie.getTowns([paris]);
+			expect(old.stale).toBe(true);
+			expect(old.towns[0].weather?.current?.tempC).toBe(10);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('gives each cell the credit of the answer it was read from, also when it comes from the cache after another source', async () => {
 		let credit = 'Source A';
 		vi.stubGlobal(
@@ -919,6 +941,14 @@ describe('an API slow or garbled', () => {
 			read: (v) => v.getHazards()
 		},
 		{
+			name: 'the world events (TTL 5 min: 3 h)',
+			path: '/v1/events',
+			file: 'events.json',
+			ttlS: (v) => v.TTL_S.events,
+			boundS: 3 * 3600,
+			read: (v) => v.getEvents()
+		},
+		{
 			name: 'the eclipses (TTL 1 day: 4 days)',
 			path: '/v1/sky/eclipses',
 			file: 'sky-eclipses.json',
@@ -949,4 +979,17 @@ describe('an API slow or garbled', () => {
 			expect(fetches.length).toBeGreaterThan(asked);
 		}
 	);
+
+	it('gives the home page the world events of the cache only under the same bound', async () => {
+		answer = (url) =>
+			url.includes('/v1/events') ? { body: fixture('events.json') } : { body: '{}', status: 404 };
+		const vigie = await import('./vigie');
+		const first = await vigie.getEvents();
+		answer = () => ({ body: '{"detail":"down"}', status: 502 });
+		vi.setSystemTime(first.fetchedAt + 3 * 3600_000 - 1_000);
+		expect(vigie.eventsNow()).toMatchObject({ stale: true, fetchedAt: first.fetchedAt });
+		await vi.advanceTimersByTimeAsync(1);
+		vi.setSystemTime(first.fetchedAt + 3 * 3600_000 + 1_000);
+		expect(vigie.eventsNow()).toBeNull();
+	});
 });

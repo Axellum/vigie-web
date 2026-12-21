@@ -3,6 +3,7 @@
 	import AlertRow from '#lib/components/AlertRow.svelte';
 	import CountryWarnings from '#lib/components/CountryWarnings.svelte';
 	import Credits from '#lib/components/Credits.svelte';
+	import StaleCopy from '#lib/components/StaleCopy.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import { coverageCount, sourceName } from '#lib/credits.js';
 	import { countryName, t, translator, type Key } from '#lib/i18n.js';
@@ -55,9 +56,7 @@
 		{#if data.fetchedAt}
 			<p class="muted small">{tr('updated', { time: '' })} <Time {lang} unix={data.fetchedAt} /></p>
 		{/if}
-		{#if data.stale && data.fetchedAt}
-			<p class="note">{tr('country.stale', { time: '' })} <Time {lang} unix={data.fetchedAt} /></p>
-		{/if}
+		<StaleCopy {lang} stale={data.stale} at={data.fetchedAt} />
 		{#if data.apiDown}
 			<p class="note">{tr('error.api')}</p>
 		{/if}

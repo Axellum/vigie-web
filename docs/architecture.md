@@ -20,7 +20,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   While the API does not answer, a page shows a copy at most four times its time old, and three hours at least, counted from
   its last good reading (`pageStaleMs`: three hours for the hazards and the warnings, four days for the climate); past it the
   page says that the API does not answer. A page or a `/data/*` answer made from such a copy, or without the API, is kept
-  30 s by a browser or a proxy (`SHORT_CACHE_CONTROL`), and says the age of what it shows.
+  30 s by a browser or a proxy (`SHORT_CACHE_CONTROL`), and says the age of what it shows. The browser keeps the same bound
+  (`src/lib/staleCopy.ts`): the home page keeps the warnings and the alerts it shows, said old, when it cannot read them again,
+  only while it last had them fresh less than three hours ago (`keptWarnings`).
 - **What is the same for everybody is rendered on the server**: the list of hazards, the pages of a country,
   an area, an alert. The warnings of the map are loaded by the browser for the countries in view (from
   zoom 2.3), the countries asked for together in one request, `/data/warnings.json?cc=AD,BE,…` (sorted codes;
