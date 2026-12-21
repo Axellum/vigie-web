@@ -44,7 +44,7 @@ test('the wind is off at first, then badges over France, strongest kept, with a 
 	await expect.poll(async () => badges(page).count(), { timeout: 15_000 }).toBeGreaterThan(60);
 	expect(await badges(page).count()).toBeLessThan(687);
 	const ouessant = page.getByRole('button', {
-		name: /^Ouessant-Stiff : Vent 58 km\/h de SE, Rafales 73 km\/h$/
+		name: /^Ouessant-Stiff\s: Vent 58 km\/h de SE, Rafales 73 km\/h$/
 	});
 	await expect(ouessant).toHaveCount(1);
 	await expect(ouessant).toContainText('58'); // the mean on the badge
@@ -70,7 +70,7 @@ test('knots and "on" are kept for the next visit; the card turns the wind off', 
 	await closeLayers(page);
 	await card(page).getByRole('button', { name: 'nœuds' }).click();
 	await expect(card(page).getByRole('button', { name: 'nœuds' })).toHaveAttribute('aria-pressed', 'true');
-	const ouessant = page.getByRole('button', { name: /^Ouessant-Stiff : Vent 31 nœuds de SE/ });
+	const ouessant = page.getByRole('button', { name: /^Ouessant-Stiff\s: Vent 31 nœuds de SE/ });
 	await expect(ouessant).toHaveCount(1, { timeout: 15_000 });
 
 	await page.reload();

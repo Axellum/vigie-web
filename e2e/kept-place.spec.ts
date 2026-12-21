@@ -37,7 +37,9 @@ test('a followed place is read at about 1 km, its rain of the hour in steps of 5
 	await expect(weather.getByText(/Pluie de l.heure au point 45[,.]92/)).toBeVisible({ timeout: 15_000 });
 	await expect(weather.getByText(/maille d.environ 5 km pour l.instant/)).toBeVisible();
 	// Without the forecast at the point, its hourly rain is the 5 km cell's, and said so.
-	await expect(weather.getByText(/pluie heure par heure, température, vent et jours : maille/)).toBeVisible();
+	await expect(
+		weather.getByText(/pluie heure par heure, température, vent et jours\s: maille/)
+	).toBeVisible();
 	const steps = weather.getByRole('list', { name: "Pluie dans l'heure, par pas de 5 minutes" });
 	await expect(steps.getByRole('listitem')).toHaveCount(12);
 	// Each step at its time of day at the place, written as the card writes it (« 8 h 05 »), its rate said with its unit.

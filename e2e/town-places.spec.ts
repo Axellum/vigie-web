@@ -112,7 +112,7 @@ test('a ski area has its pill from zoom 5, its card a button to its Mountain pag
 	const pill = place(page, 'Les Grands Montets');
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'ski_area');
-	await expect(pill).toHaveAccessibleName(/^Les Grands Montets \(domaine skiable\) : -?\d+°/);
+	await expect(pill).toHaveAccessibleName(/^Les Grands Montets \(domaine skiable\)\s: -?\d+°/);
 	await expect(pill.locator('.nm .pk')).toHaveCount(1);
 	// Each list once a visit, whatever the moves of the map (the zooms of each kind are checked in townLayerPlaces.test.ts).
 	expect([...asked].sort()).toEqual(['?kind=beach', '?kind=ski_area']);
@@ -144,7 +144,7 @@ test('a beach has its pill from zoom 6.5, its card a button to the Sea page of t
 	const pill = place(page, 'Plage Notre-Dame');
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'beach');
-	await expect(pill).toHaveAccessibleName(/^Plage Notre-Dame \(plage\) : -?\d+°/);
+	await expect(pill).toHaveAccessibleName(/^Plage Notre-Dame \(plage\)\s: -?\d+°/);
 	expect([...asked].sort()).toEqual(['?kind=beach', '?kind=ski_area']);
 
 	const card = await openCard(page, 'Plage Notre-Dame', info.project.name === 'mobile');

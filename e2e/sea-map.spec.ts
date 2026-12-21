@@ -54,7 +54,10 @@ test('every pin says its spot, its verdict and the figures of the hour, and the 
 		const id = await pin.getAttribute('data-spot');
 		const spot = surf.spots.find((s: Json) => s.id === id);
 		// The surf pins: the swell of the recording, then the way the tide goes, in words for a screen reader.
-		await expect(pin).toHaveAttribute('aria-label', new RegExp(`^${spot.name.replace(/[()]/g, '\\$&')} : `));
+		await expect(pin).toHaveAttribute(
+			'aria-label',
+			new RegExp(`^${spot.name.replace(/[()]/g, '\\$&')}\\s: `)
+		);
 		await expect(pin).toContainText(
 			`${spot.now.swell.height_m.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m`
 		);
@@ -94,7 +97,7 @@ test('a pin opens the card of its spot as one board: the activities, the same fi
 	await expect(tiles.first()).toContainText('Surf');
 	await expect(tiles.first()).toHaveAttribute('aria-pressed', 'true');
 	await expect(
-		card.getByRole('img', { name: /^Plage tournée vers ONO ; houle de .+ ; vent de .+$/ })
+		card.getByRole('img', { name: /^Plage tournée vers ONO\s; houle de .+\s; vent de .+$/ })
 	).toBeVisible();
 	await expect(card.getByTestId('tile-swell')).toContainText(said);
 	await expect(card.getByRole('img', { name: /^Les 72 prochaines heures/ })).toBeVisible();

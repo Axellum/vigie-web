@@ -91,7 +91,7 @@ test('the card has a button, a slider over the last 35 minutes, a legend, and sa
 	// The credit: in the map's attribution and in the sources modal of the page.
 	await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('Source : Météo-France');
 	await openSources(page);
-	await expect(page.getByTestId('sources-popover')).toContainText(/Source ?: Météo-France, mosaïque radar/);
+	await expect(page.getByTestId('sources-popover')).toContainText(/Source\s?: Météo-France, mosaïque radar/);
 	await closeSources(page);
 
 	// The slider chooses an image: its time is the title of the card, and sliding into PIAF switches badge & note.
