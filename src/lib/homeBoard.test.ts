@@ -107,6 +107,18 @@ describe('rainQuarters', () => {
 		expect(out[0].mm).toBe(0.23);
 		for (const q of out.slice(1)) expect(q.mm).toBeCloseTo(0.3, 2);
 	});
+
+	it('counts a step with no rate known in the time its quarter covers, a 15-minute step as well as a 5-minute one', () => {
+		// The 15-minute steps of Open-Meteo, the first wet with no rate known: it covers its quarter, which writes no amount.
+		const steps: RainBar[] = [0, 0, 0, 0, 0].map((r, i) => ({
+			r,
+			at: now - 60 + i * 900,
+			minutes: 15,
+			known: true
+		}));
+		steps[0] = { ...steps[0], r: 0.1, noRate: true };
+		expect(rainQuarters(steps, now).map((q) => q.mm)).toEqual([null, 0, 0, 0]);
+	});
 });
 
 describe('homeDays', () => {
