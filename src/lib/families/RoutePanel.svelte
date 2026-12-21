@@ -3,6 +3,8 @@
 	import { creditText } from '#lib/credits.js';
 	import { dateTime, number } from '#lib/format.js';
 	import { countryName, translator, type Key, type Lang } from '#lib/i18n.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { rainTone } from '#lib/widget/stripTones.js';
 	import type { Place } from '#lib/near.js';
 	import { placeName, placeRegion, type PlaceMatch } from '#lib/places.js';
 	import { isIgnPlace } from '#lib/ignPlaces.js';
@@ -848,7 +850,10 @@
 						<span class="slot-time data">{formatClock(slot.departureUtc)}</span>
 						<span class="pill {riskPillClass(slot.risk)}">{riskLabel(slot.risk)}</span>
 						<span class="slot-metrics data muted">
-							{slot.peakRainMmH !== null ? `${number(lang, slot.peakRainMmH, 1)} mm/h` : '–'} ·
+							<span style:color={rainTone(siteTheme.tone, slot.peakRainMmH)}
+								>{slot.peakRainMmH !== null ? `${number(lang, slot.peakRainMmH, 1)} mm/h` : '–'}</span
+							>
+							·
 							{slot.peakGustKmh !== null ? `${Math.round(slot.peakGustKmh)} km/h` : '–'}
 						</span>
 					</button>
@@ -912,9 +917,15 @@
 								<span>{sample ? formatDistance(sample.distM) : '–'}</span>
 								<span>{ws.tempC !== null ? `${number(lang, ws.tempC, 0)} °C` : '–'}</span>
 								<span>
-									{ws.rainMmH !== null
-										? tr('route.stopRain', { mm: number(lang, ws.rainMmH, 1) })
-										: `${tr('card.weather')}: –`}
+									{#if ws.rainMmH !== null}
+										<!-- The rate in the colour of its class of the radar, as the card's; the word in the ink of the panel. -->
+										{@const [before, after] = tr('route.stopRain', { mm: '\u0000' }).split('\u0000')}
+										{before}<span style:color={rainTone(siteTheme.tone, ws.rainMmH)}
+											>{number(lang, ws.rainMmH, 1)}</span
+										>{after}
+									{:else}
+										{`${tr('card.weather')}: –`}
+									{/if}
 								</span>
 								<span>
 									{ws.precipProbPct !== null

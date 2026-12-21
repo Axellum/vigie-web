@@ -22,6 +22,8 @@
 	import type { PointWeather as Weather } from '#lib/types.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { hourLabel } from '#lib/widget/boardArt.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { rainTone } from '#lib/widget/stripTones.js';
 	import { cardDrawsHome } from '#lib/widget/cardFit.js';
 	import { cardData, type CardAnswer, type CardData, type CardWarnings } from '#lib/widget/homeCard.js';
 	import { BEACH_SPOT_KM, placePagePath, type TownPlaceKind } from '#lib/townPlaces.js';
@@ -121,7 +123,9 @@
 
 	// --- a column of the card's hours under the pointer: its whole hour --------------------------------------------------------
 	let body: HTMLDivElement;
-	let tip = $state<{ left: number; top: number; lines: [string, string][]; head: string } | null>(null);
+	/** A line of the tip: its label, its value, the colour of the value and what follows it. */
+	type TipLine = [string, string, (string | null)?, string?];
+	let tip = $state<{ left: number; top: number; lines: TipLine[]; head: string } | null>(null);
 	type RawHour = Record<string, number | boolean | null | undefined>;
 	const val = (h: RawHour, k: string) => (typeof h[k] === 'number' ? (h[k] as number) : null);
 
@@ -162,14 +166,18 @@
 		const n = (v: number | null, d = 0) => number(lang, v, d);
 		const chance = max('precipitation_probability_pct');
 		const wind = hours.reduce((a, h) => a + (val(h, 'wind_kmh') ?? 0), 0) / hours.length;
-		const lines: [string, string][] = [
+		const rain = sum('precipitation_mm');
+		const lines: TipLine[] = [
 			[
 				tr('towns.col.temp'),
 				`${n(val(h0, 'temp_c'))}° (${tr('towns.feels', { t: n(val(h0, 'feels_like_c')) })})`
 			],
+			// The rain of the hours in the colour of the class of the radar of its rate over them, as the card's (`rainTone`).
 			[
 				tr('towns.col.rain'),
-				`${n(sum('precipitation_mm'), 1)} mm${Number.isFinite(chance) && chance > 0 ? ` · ${tr('towns.col.chance', { pct: chance })}` : ''}`
+				`${n(rain, 1)} mm`,
+				rainTone(siteTheme.tone, rain, 60 * hours.length),
+				Number.isFinite(chance) && chance > 0 ? ` · ${tr('towns.col.chance', { pct: chance })}` : ''
 			],
 			[
 				tr('towns.col.wind'),
@@ -254,7 +262,9 @@
 		{#if tip}
 			<div class="coltip" style:left="{tip.left}px" style:top="{tip.top}px" role="tooltip">
 				<b>{tip.head}</b>
-				{#each tip.lines as [k, v] (k)}<div class="l"><span>{k}</span><span>{v}</span></div>{/each}
+				{#each tip.lines as [k, v, colour, after] (k)}<div class="l">
+						<span>{k}</span><span><span style:color={colour}>{v}</span>{after ?? ''}</span>
+					</div>{/each}
 			</div>
 		{/if}
 	</div>
@@ -270,7 +280,9 @@
 		width: min(452px, calc(100% - 20px));
 		display: flex;
 		flex-direction: column;
-		background: var(--island-bg-strong, var(--surface));
+		/* 94 % opaque over the map, not the 84 % of the islands: its figures in the colours of the classes of the radar stay
+		   readable at 4.5 over the darkest or lightest radar (src/lib/components/rainColours.test.ts). */
+		background: color-mix(in srgb, var(--island-bg-strong, var(--surface)) 37.5%, var(--surface));
 		backdrop-filter: var(--island-blur, none);
 		-webkit-backdrop-filter: var(--island-blur, none);
 		border: 1px solid var(--island-border-outer, var(--line));
@@ -400,7 +412,8 @@
 		z-index: 2;
 		width: 250px;
 		padding: 8px 10px;
-		background: var(--island-bg-strong, var(--surface));
+		/* As the card: 94 % opaque, its rain in the colour of its class readable over the radar. */
+		background: color-mix(in srgb, var(--island-bg-strong, var(--surface)) 37.5%, var(--surface));
 		backdrop-filter: var(--island-blur, none);
 		-webkit-backdrop-filter: var(--island-blur, none);
 		border: 1px solid var(--island-border-outer, var(--line));

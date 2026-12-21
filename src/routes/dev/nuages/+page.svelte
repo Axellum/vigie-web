@@ -2,6 +2,7 @@
 	// A trial page of the forecast clouds ($lib/cloudFieldLayer), before the layer joins the home map: its own small map, the
 	// hours of the forecast as buttons, the legend with a switch per tier, and what the drawing cost. Not linked from the menu,
 	// not in the sitemap, not kept by the service worker (src/lib/swRoutes.ts). `?lon=&lat=&zoom=` place the map.
+	import { readSiteTheme } from '#lib/siteTheme.svelte.js';
 	import { onDestroy, onMount } from 'svelte';
 	import type { Map as MlMap, StyleSpecification } from 'maplibre-gl';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
@@ -33,11 +34,8 @@
 
 	const frames = $derived(clouds.field?.status === 'ok' ? clouds.field.frames : []);
 
-	function readTheme(): CloudTheme {
-		const set = document.documentElement.dataset.theme;
-		if (set === 'light' || set === 'dark') return set;
-		return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-	}
+	// The site's theme now, as `siteTheme` reads it.
+	const readTheme = (): CloudTheme => readSiteTheme();
 
 	/** The first label of the base map: the clouds go under it, so that names stay readable. */
 	function firstLabel(): string | undefined {

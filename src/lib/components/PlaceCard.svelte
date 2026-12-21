@@ -21,6 +21,8 @@
 	import { countryName, tOr, translator, type Key } from '#lib/i18n.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { rainHalfHour } from '#lib/widget/board.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { rainTone } from '#lib/widget/stripTones.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
 	import type { BlockSize } from '#lib/pageConfig.js';
 	import type { Card } from '#lib/profiles.js';
@@ -288,7 +290,10 @@
 			{/if}
 			{#if w.rain && rainFig != null}
 				<div>
-					<p class="fig">{rainFig}</p>
+					<!-- The rate in the colour of its class of the radar, as the card's; the words of « no rain » in the ink of the page. -->
+					<p class="fig" style:color={w.rain.expected60 ? rainTone(siteTheme.tone, w.rain.maxMmH) : null}>
+						{rainFig}
+					</p>
 					<span>{tr(half ? 'fig.rainHalfHour' : 'fig.rainHour')}</span>
 				</div>
 			{/if}

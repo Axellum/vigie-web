@@ -13,6 +13,8 @@
 		type SpotStationReading
 	} from '#lib/stations.js';
 	import { compass, hourLabel, surfText } from '#lib/surf.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { rainTone } from '#lib/widget/stripTones.js';
 
 	let {
 		lang,
@@ -116,7 +118,10 @@
 				{/if}
 				{#if m.precip6mMm != null}
 					<div>
-						<p class="fig data">{number(lang, m.precip6mMm, 1)} mm</p>
+						<!-- The rain of 6 minutes in the colour of the class of the radar of its rate, as the card's. -->
+						<p class="fig data" style:color={rainTone(siteTheme.tone, m.precip6mMm, 6)}>
+							{number(lang, m.precip6mMm, 1)} mm
+						</p>
 						<span>{t('precip')}</span>
 					</div>
 				{/if}

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './test';
 import { readFileSync } from 'node:fs';
+import { rainTone } from '../src/lib/widget/stripTones';
 
 // The home page (/home): one place on one screen. Chamonix is answered by the point recorded there on 2026-12-19
 // (fixtures/point-chamonix.json, with the summary of the Mont-Blanc bulletin the mock adds in the massif); the clock is set at
@@ -186,3 +187,48 @@ test('the start page writes the hours at the clock of the place, not the reader�
 	const rain = page.getByRole('region', { name: 'Pluie dans l’heure' });
 	await expect(rain.locator('text.lbl').first()).toHaveText(/^18\s?h\s?15$/);
 });
+
+// The quarter hours of the rain of the hour in the class of the radar of their rate (four times their amount), in the theme of
+// the visitor; one written 0 in the ink of its line, never in a colour (the recorded steps, the third quarter dry).
+for (const scheme of ['dark', 'light'] as const)
+	test(`the quarter hours of the rain of the hour are in the colours of their rates, ${scheme}`, async ({
+		page
+	}) => {
+		await at(page);
+		await page.emulateMedia({ colorScheme: scheme });
+		await page.context().route(
+			(url) => url.pathname === '/data/point.json',
+			async (route) => {
+				const response = await route.fetch();
+				const json = await response.json();
+				json.rain.rate5mMmH = [0.12, 0.24, 0.6, 2.4, 2.4, 2.4, 0, 0, 0, 0, 0.36, 0.24];
+				await route.fulfill({ response, json });
+			}
+		);
+		await page.goto('/home?lang=fr#45.924,6.869,50');
+		const quarters = page.getByRole('region', { name: 'Pluie dans l’heure' }).locator('ol.quarters li');
+		await expect(quarters).toHaveCount(4, { timeout: 15_000 });
+		const got = await quarters.evaluateAll((lis) =>
+			lis.map((li) => {
+				const b = li.querySelector('b')!;
+				return {
+					text: (b.textContent ?? '').replace(/\s+/g, ' ').trim(),
+					colour: getComputedStyle(b).color,
+					ink: getComputedStyle(li).color
+				};
+			})
+		);
+		const rgb = (hex: string) =>
+			`rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
+		// The dry quarter is written « 0 mm », as every zero of the site (`number` keeps no zero after the comma, « 0,00 » is « 0 »),
+		// in the ink of its line: no colour.
+		expect(got[2].text).toBe('0 mm');
+		expect(got[2].colour, 'a dry quarter takes no colour').toBe(got[2].ink);
+		for (const q of got) {
+			const mm = Number(q.text.replace(' mm', '').replace(',', '.'));
+			const tone = rainTone(scheme, mm, 15, 2);
+			if (tone) expect(q.colour, q.text).toBe(rgb(tone));
+			else expect(q.colour, q.text).toBe(q.ink);
+		}
+		expect(got.filter((q) => q.colour !== q.ink).length).toBeGreaterThanOrEqual(2);
+	});

@@ -4,6 +4,7 @@
 	// air, the water and the mountains, the next five days and the shortcuts to the other views. The place is in the address
 	// (`#lat,lon,km`, as on the place's page), else the first place this browser follows, else the visitor chooses one; only a
 	// position rounded to the weather grid leaves the browser. A value the API did not give is left out.
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { onMount, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -46,7 +47,7 @@
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
+	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -153,22 +154,8 @@
 	});
 
 	// The palette of the drawings follows the site's theme (the visitor's choice, else the system's).
-	let dark = $state(false);
-	onMount(() => {
-		const read = () => {
-			const set = document.documentElement.dataset.theme;
-			dark = set === 'dark' || (set !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-		};
-		read();
-		const observer = new MutationObserver(read);
-		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-		const media = matchMedia('(prefers-color-scheme: dark)');
-		media.addEventListener('change', read);
-		return () => {
-			observer.disconnect();
-			media.removeEventListener('change', read);
-		};
-	});
+	// The site's one reading of it (`siteTheme`), light until it is known.
+	const dark = $derived(siteTheme.dark ?? false);
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
 
 	// The place's own state, as on the map's "here": what the weather already sums up (the drought, the avalanche danger) is
@@ -247,8 +234,10 @@
 
 	// --- the next days
 	const days = $derived(homeDays(w, now, lang));
-	// The figures of the days in the colours of their steps, as the card's (`stripTones`): the rain of a day in the class of its
-	// wettest hour.
+	// The figures of the days in the colours of their steps, as the card's (`stripTones`), in the theme of the palette (light until
+	// the site's is known). The rain, in the class of the radar of its rate (a day by its wettest hour), takes the site's theme
+	// itself (`siteTheme.tone`): null on the server, so no colour of rain is drawn before the theme is known, whether or not the
+	// weather is already there when the page is drawn.
 	const tone = $derived(dark ? 'dark' : 'light');
 
 	const hash = $derived(place ? placeHash(place, radiusKm) : '');
@@ -332,7 +321,13 @@
 							{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
 							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC) })}</span>{/if}
 							{#if c.rainMm != null && c.rainMm > 0}
-								<span class="data rainy">{tr('start.rainNow', { v: f.unit(c.rainMm, 'mm') })}</span>
+								<!-- The rain of the last hour, a rate, in the colour of its class of the radar, as the card's. -->
+								{@const [before, after] = tr('start.rainNow', { v: '\u0000' }).split('\u0000')}
+								<span class="data"
+									>{before}<span style:color={rainTone(siteTheme.tone, c.rainMm)}
+										>{f.unit(c.rainMm, 'mm')}</span
+									>{after}</span
+								>
 							{/if}
 						</div>
 					</div>
@@ -414,7 +409,12 @@
 				{#if bars.length}
 					{#if rainHead}<p class="head">
 							{rainHead}{#if peak > 0}
-								<span class="muted">{' · '}{tr('board.peak', { v: f.unit(peak, 'mm/h') })}</span>{/if}
+								{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
+								<span class="muted"
+									>{' · '}{before}<span style:color={rainTone(siteTheme.tone, peak)}
+										>{f.unit(peak, 'mm/h')}</span
+									>{after}</span
+								>{/if}
 						</p>{/if}
 					<svg viewBox="0 0 {RAIN_W} {RAIN_H + 14}" class="bars" aria-hidden="true">
 						{#each bars as b, i (b.at)}
@@ -438,7 +438,10 @@
 							{#each quarters as q, i (q.from)}
 								<li>
 									<span>{tr('start.quarter', { from: i * 15, to: (i + 1) * 15 })}</span>
-									<b class="data">{f.unit(q.mm, 'mm', 2)}</b>
+									<!-- A quarter hour's rain by its rate (×4), in the class of the radar. -->
+									<b class="data" style:color={rainTone(siteTheme.tone, q.mm, 15, 2)}
+										>{f.unit(q.mm, 'mm', 2)}</b
+									>
 								</li>
 							{/each}
 						</ol>
@@ -526,8 +529,10 @@
 								>
 								<span class="facts data">
 									{#if d.mm != null}<span
-											style:color={d.mm >= 0.5 ? dayRainTone(tone, d.rainPeakMmH) : undefined}
-											>{f.unit(d.mm, 'mm', 1)}</span
+											style:color={dayRainColour(siteTheme.tone, {
+												rainMm: d.mm,
+												rainPeakMmH: d.rainPeakMmH
+											})}>{f.unit(d.mm, 'mm', 1)}</span
 										>{/if}
 									{#if d.snowCm != null && d.snowCm > 0}<span
 											class="snow"
@@ -778,9 +783,6 @@
 		font-size: 18px;
 		color: var(--ink);
 	}
-	.rainy {
-		color: var(--accent);
-	}
 	.minis {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -845,8 +847,8 @@
 		font-size: 11px;
 		color: var(--muted);
 	}
+	/* No colour of its own: a quarter hour written 0 is in the ink of the page, the others in their class (`rainTone`). */
 	.quarters b {
-		color: var(--accent);
 		font-size: 13px;
 	}
 	.massif {

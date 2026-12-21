@@ -3,6 +3,7 @@
 	// gives at both and the altitude where the bulletin's danger changes; the bulletin of its massif with the slopes it names;
 	// the next five days and the rain or snow of the hour in the valley (asked by the browser for the area's cell); the snow of
 	// the neighbouring areas. Below, the whole bulletin as the service wrote it. A value the API did not give is left out.
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { onMount } from 'svelte';
 	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
 	import Credits from '#lib/components/Credits.svelte';
@@ -36,7 +37,7 @@
 		stormKey
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
+	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 	import type { PointWeather } from '#lib/types.js';
 
 	let { data } = $props();
@@ -82,22 +83,8 @@
 	const w = $derived(weather.status === 'ok' && weather.id === area?.id ? weather.value : null);
 	const at = $derived(now);
 
-	let dark = $state(true);
-	onMount(() => {
-		const read = () => {
-			const set = document.documentElement.dataset.theme;
-			dark = set === 'dark' || (set !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-		};
-		read();
-		const observer = new MutationObserver(read);
-		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-		const media = matchMedia('(prefers-color-scheme: dark)');
-		media.addEventListener('change', read);
-		return () => {
-			observer.disconnect();
-			media.removeEventListener('change', read);
-		};
-	});
+	// The site's one reading of it (`siteTheme`), dark until it is known.
+	const dark = $derived(siteTheme.dark ?? true);
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
 
 	const LOCALE = { fr: 'fr-FR', en: 'en-GB' } as const;
@@ -193,7 +180,9 @@
 
 	// --- the valley: the next days and the rain of the hour
 	const days = $derived(homeDays(w, at, lang));
-	// The figures of the days in the colours of their steps, as the card's (`stripTones`).
+	// The figures of the days in the colours of their steps, as the card's (`stripTones`), in the theme of the palette (dark until
+	// the site's is known). The rain takes the site's theme itself (`siteTheme.tone`): null on the server, so no colour of rain is
+	// drawn before the theme is known, whether or not the weather is already there when the page is drawn.
 	const theme = $derived(dark ? 'dark' : 'light');
 	const bars = $derived(rainBars(w, at));
 	const first = $derived(rainFirst(bars, at, measuredNow(w?.rain, at)));
@@ -379,8 +368,12 @@
 			<section class="card valley" aria-labelledby="m-days">
 				<header>
 					<h2 id="m-days" class="kicker">{tr('mountain.days')}</h2>
-					{#if rainHead}<span class="tag data"
-							>{rainHead}{peak > 0 ? ` · ${tr('board.peak', { v: f.unit(peak, 'mm/h') })}` : ''}</span
+					{#if rainHead}
+						{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
+						<span class="tag data"
+							>{rainHead}{#if peak > 0}{` · ${before}`}<span style:color={rainTone(siteTheme.tone, peak)}
+									>{f.unit(peak, 'mm/h')}</span
+								>{after}{/if}</span
 						>{/if}
 				</header>
 				{#if days.length}
@@ -407,8 +400,10 @@
 								>
 								<span class="muted small data"
 									>{#if d.mm != null}<span
-											style:color={d.mm >= 0.5 ? dayRainTone(theme, d.rainPeakMmH) : undefined}
-											>{f.unit(d.mm, 'mm', 1)}</span
+											style:color={dayRainColour(siteTheme.tone, {
+												rainMm: d.mm,
+												rainPeakMmH: d.rainPeakMmH
+											})}>{f.unit(d.mm, 'mm', 1)}</span
 										>{/if}{#if d.mm != null && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
 											style:color={stripTone(theme, 'wind', d.windMaxKmh)}
 											>{tr('mountain.wind', { v: f.wind(d.windMaxKmh) })}</span

@@ -265,6 +265,14 @@
 	font-size: 5.2rem;
 	line-height: 1;
 }
+/* The rate of the rain in the colour of its class of the radar, the tone of the theme the screen is in: the screen turns from day to
+   night without being read again (screen.es5.js), its colour with it. None for a rain of 0 or unknown: the ink of its line. */
+.tv-rain-rate {
+	color: var(--tv-rain-day);
+}
+.tv-root.tv-night .tv-rain-rate {
+	color: var(--tv-rain-night);
+}
 .tv-rain-unknown .tv-rain-word,
 .tv-rain-none .tv-rain-word {
 	color: var(--tv-muted);
