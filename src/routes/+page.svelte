@@ -41,7 +41,7 @@
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import { onMount, tick, untrack } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { Feature, FeatureCollection } from 'geojson';
@@ -66,6 +66,7 @@
 	import { TideLayer } from '#lib/tideLayer.svelte.js';
 	import { TideFieldLayer } from '#lib/tideFieldLayer.svelte.js';
 	import { TIDE_FIELD_STYLES } from '#lib/tideField.js';
+	import { hasRainOrClouds, rainStepsBack, restoredWhile } from '#lib/tideBackoff.js';
 	import { tideSourceText } from '#lib/tideSource.js';
 	import type { TideCurve } from '#lib/tides.js';
 	import { SargassumLayer } from '#lib/sargassumLayer.svelte.js';
@@ -428,6 +429,12 @@
 		tideField.setLang(lang);
 	});
 	$effect(() => () => tideField.destroy());
+	// The rain and the clouds step back while the tides are on (`$lib/tideBackoff`): not drawn, their switches untouched.
+	let rainRestored = $state(false);
+	$effect(() => {
+		rainRestored = restoredWhile(tides.on, rainRestored);
+	});
+	const rainBack = $derived(rainStepsBack(tides.on, rainRestored));
 	// The curve of the dot picked, once loaded: its panel says whose tide it is.
 	let tidePointCurve = $state<TideCurve | null>(null);
 
@@ -557,14 +564,17 @@
 	const rulerShown = $derived(
 		towns.on || radar.open || rainField.on || flow.on || clouds.on || tides.on || routeOn
 	);
+	// Held back (the tides are drawn), the rain and the clouds do not take part in the ruler of time: it does not say "observed radar".
 	$effect(() => {
 		const times = radar.times;
-		untrack(() => moment.offer('radar', times));
+		const back = rainBack;
+		untrack(() => (back ? moment.withdraw('radar') : moment.offer('radar', times)));
 	});
 	$effect(() => {
 		const times = rainField.times;
 		const options = rainField.frameOptions;
-		untrack(() => moment.offer('rainField', times, options));
+		const back = rainBack;
+		untrack(() => (back ? moment.withdraw('rainField') : moment.offer('rainField', times, options)));
 	});
 	$effect(() => {
 		const times = flow.times;
@@ -585,7 +595,7 @@
 		untrack(() => flow.setTime(t));
 	});
 	$effect(() => {
-		const on = clouds.on;
+		const on = clouds.on && !rainBack;
 		const times = clouds.times;
 		untrack(() => (on ? moment.offer('clouds', times, CLOUD_FRAME_OPTIONS) : moment.withdraw('clouds')));
 	});
@@ -1100,6 +1110,8 @@
 		untrack(showSea);
 	});
 	function leaveSea() {
+		// The tides box is in the sea panel only: leaving the mode puts the tides out, and the rain comes back with them.
+		if (seaOn) tides.on = false;
 		seaOn = false;
 		if (!beachesOn) sea.chosen = null;
 	}
@@ -1190,6 +1202,14 @@
 		else if (mode === 'travel') pickTravel();
 		else pickRoute();
 	}
+	// "Marées" in the layers' panel: ticked, the tides are on and the sea mode opens with their box; unticked, they go out.
+	function openTides(on: boolean) {
+		if (on) {
+			if (!seaOn) pickSea();
+			tides.on = true;
+			shell.closeLayers();
+		} else tides.on = false;
+	}
 	function resetToWorld() {
 		if (hereOn) leaveHere();
 		leaveSea();
@@ -1203,6 +1223,15 @@
 	onMount(() => {
 		const at = parsePlace(location.hash);
 		if (at) setHere(at, readFollowed().find((f) => sameSpot(f, at))?.name ?? null, false);
+		// From the sea page ("Tides map"): the sea mode with the tides on, for this visit only (nothing is stored).
+		else if (page.url.searchParams.get('marees') === '1') {
+			pickSea();
+			tides.on = true;
+			// Read once: a reload does not turn the tides on again.
+			const clean = new URL(page.url.href);
+			clean.searchParams.delete('marees');
+			replaceState(clean.pathname + clean.search + clean.hash, page.state);
+		}
 		shell.hydrate({
 			innerWidth: window.innerWidth,
 			forceDrawerOpen: Boolean(at || isFiltered(filter) || selection || seaOn || skyOn || travelOn || routeOn)
@@ -1235,6 +1264,7 @@
 	const rainBadgesShown = $derived(
 		!shell.pureMap &&
 			!shell.layersOpen &&
+			!rainBack &&
 			((observedRain.on && !!observedRain.activeFrame) || (rainField.on && !!rainField.active))
 	);
 	const activeLayersCount = $derived(
@@ -1694,13 +1724,16 @@
 		if (tides.on && tides.attribution) list.push(tides.attribution);
 		if (tides.on && tideField.attribution) list.push(tideField.attribution);
 		if (sargassum.attribution) list.push(sargassum.attribution);
-		if (observedRain.on && observedRain.data?.attribution) list.push(observedRain.data.attribution);
-		if (rainField.on && rainField.field?.attribution) list.push(rainField.field.attribution);
+		if (!rainBack && observedRain.on && observedRain.data?.attribution)
+			list.push(observedRain.data.attribution);
+		if (!rainBack && rainField.on && rainField.field?.attribution) list.push(rainField.field.attribution);
 		if (flow.on && flow.field?.attribution) list.push(flow.field.attribution);
 		if (wind.on && wind.data?.attribution) list.push(wind.data.attribution);
-		if (radar.open && radar.covered && radar.data?.attribution) list.push(radar.data.attribution);
-		if (radar.open && radar.covered && radar.nowcastAttribution) list.push(radar.nowcastAttribution);
-		for (const credit of radar.otherAttributions) list.push(credit);
+		if (!rainBack && radar.open && radar.covered && radar.data?.attribution)
+			list.push(radar.data.attribution);
+		if (!rainBack && radar.open && radar.covered && radar.nowcastAttribution)
+			list.push(radar.nowcastAttribution);
+		if (!rainBack) for (const credit of radar.otherAttributions) list.push(credit);
 		if (ign.on) list.push(tr('relief.credit'));
 		if (ign.photo) list.push(tr('photo.credit'));
 		if (ign.details) list.push(tr('details.credit'));
@@ -1782,6 +1815,10 @@
 		travel: travelOn,
 		route: routeOn
 	});
+	// The clouds draw themselves: held back, they keep their switch and stop drawing.
+	$effect(() => {
+		clouds.retired = rainBack;
+	});
 	const quickDockItems = $derived<QuickLayerItem[]>([
 		{
 			id: 'weather',
@@ -1794,11 +1831,19 @@
 			id: 'rain',
 			labelKey: 'frame.rainTitle',
 			icon: 'rain',
-			active: radar.open || rainField.on,
+			// Held back for the tides, the layer is not on the map: the button is not lit, and touching it brings it back.
+			active: (radar.open || rainField.on) && !rainBack,
 			onclick: () => {
-				const next = !(radar.open || rainField.on);
+				const was = radar.open || rainField.on;
+				// Held back: the layer is on but not drawn, the touch brings it back; off, the touch turns it on (and shows it).
+				if (rainBack && was) {
+					rainRestored = true;
+					return;
+				}
+				const next = !was;
 				radar.open = next;
 				rainField.on = next;
+				if (next && rainBack) rainRestored = true;
 			}
 		},
 		{
@@ -1814,12 +1859,10 @@
 			id: 'beaches',
 			labelKey: 'nav.sea',
 			icon: 'beaches',
-			active: beachesOn || beachFlagsOn || seaOn,
-			onclick: () => {
-				const next = !(beachesOn || beachFlagsOn);
-				setBeaches(next);
-				setBeachFlags(next);
-			}
+			// Opens (or leaves) the sea mode: its spots' pins are on the map in it and its panel holds the tides. Lit while the
+			// mode is open only; the pins and the flags kept from the layers' panel have their own rows there.
+			active: seaOn,
+			onclick: pickSea
 		},
 		{
 			id: 'ski',
@@ -2078,12 +2121,12 @@
 			tides={tides.features}
 			{tideField}
 			sargassum={sargassum.pins(lang)}
-			radar={radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
-			rainField={rainField.onMap(tr('rainField.credit'))}
+			radar={rainBack ? null : radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
+			rainField={rainBack ? null : rainField.onMap(tr('rainField.credit'))}
 			rainWarm={rainField.warm}
 			onrainmissing={() => rainField.missing()}
 			{clouds}
-			observedRain={observedRain.onMap(tr('observedRain.credit'))}
+			observedRain={rainBack ? null : observedRain.onMap(tr('observedRain.credit'))}
 			relief={ign.reliefOnMap(tr('relief.credit'))}
 			photo={ign.photoOnMap(tr('photo.credit'))}
 			details={ign.detailsOnMap(tr('details.credit'), {
@@ -2140,7 +2183,9 @@
 		{/if}
 
 		{#if !shell.pureMap}
-			{#if RadarCard}
+			{#if rainBack}
+				<!-- the radar is held back while the tides are drawn: its card with it -->
+			{:else if RadarCard}
 				<RadarCard {lang} {radar} />
 			{:else if radar.shown && !(radar.ruled && radar.none)}
 				<div class="card-wait radar-wait"><LazyNote code={lazy.radarCard} {lang} /></div>
@@ -2337,6 +2382,8 @@
 					{dark}
 					modes={drawerModes}
 					onpickmode={pickMode}
+					tidesOn={tides.on}
+					onsettides={openTides}
 					{towns}
 					{radar}
 					{observedRain}
@@ -2559,6 +2606,18 @@
 												</button>
 											{/each}
 										</div>
+										{#if hasRainOrClouds( { radar: radar.open, rainField: rainField.on, observedRain: observedRain.on, clouds: clouds.on } )}
+											<p class="muted small rain-back" aria-live="polite" data-testid="rain-back-note">
+												{rainRestored ? tr('tide.rainRestored') : tr('tide.rainBack')}
+												<button
+													type="button"
+													class="rain-restore"
+													data-testid="rain-restore"
+													onclick={() => (rainRestored = !rainRestored)}
+													>{rainRestored ? tr('tide.rainHold') : tr('tide.rainRestore')}</button
+												>
+											</p>
+										{/if}
 										<div class="tide-visual-legend" aria-hidden="true">
 											{#if tideField.style === 'shaded'}
 												<span class="swatch-item">
@@ -2811,6 +2870,7 @@
 					ontoggle={() => shell.toggleTimeline()}
 					bind:height={timelineHeight}
 					loupe={loupeW ? loupeStrip : undefined}
+					source={rainBack ? tr('frame.tidesSub') : undefined}
 				/>
 			{/if}
 
@@ -3305,6 +3365,16 @@
 		border: 1px solid var(--border, var(--line));
 		background: var(--surface);
 		color: var(--ink);
+		cursor: pointer;
+	}
+	.rain-restore {
+		font: inherit;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--accent);
+		text-decoration: underline;
+		text-underline-offset: 2px;
 		cursor: pointer;
 	}
 	.tide-chip.active {

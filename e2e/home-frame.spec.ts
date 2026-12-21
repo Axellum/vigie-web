@@ -654,8 +654,9 @@ test('a layer kept on from a past visit turns on again with the page, the panel 
 	await page.locator('#home-layers .close-btn').click();
 	await page.reload();
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
-	// The button of the sea in the dock (hidden on a phone) says the layer is on; the panel of the layers was not opened.
-	await expect(page.getByTestId('quick-beaches')).toHaveAttribute('aria-pressed', 'true');
+	// The button of the sea in the dock (hidden on a phone) is lit by the sea mode only, not by the pins kept; the panel of
+	// the layers was not opened.
+	await expect(page.getByTestId('quick-beaches')).toHaveAttribute('aria-pressed', 'false');
 	await expect(page.locator('#home-layers')).toHaveCount(0);
 	await page.getByTestId('layers-toggle').click();
 	await expect(page.locator('#home-layers').getByTestId('beaches-toggle')).toBeChecked();

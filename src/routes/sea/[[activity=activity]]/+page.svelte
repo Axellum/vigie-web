@@ -260,6 +260,8 @@
 			<header class="intro">
 				<h1>{t('title')}</h1>
 				<p class="muted small">{t('intro')}</p>
+				<!-- Opens the map in the sea mode with the tides on, for that visit only (nothing is written to the settings). -->
+				<p class="tides-map"><a href="/?marees=1" data-testid="sea-tides-link">{tr('sea.tidesMap')}</a></p>
 			</header>
 			{#if overview}
 				<section class="answer" aria-live="polite" aria-label={name}>
@@ -605,6 +607,21 @@
 	}
 	.intro p {
 		margin: 0;
+	}
+	.intro .tides-map {
+		margin-top: 8px;
+	}
+	.tides-map a {
+		display: inline-block;
+		padding: 7px 14px;
+		border-radius: 999px;
+		border: 1px solid var(--accent);
+		color: var(--accent);
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.tides-map a:hover {
+		background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 	}
 	.mapzone {
 		position: relative;
