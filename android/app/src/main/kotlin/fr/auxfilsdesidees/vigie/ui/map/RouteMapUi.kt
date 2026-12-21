@@ -31,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +51,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -225,11 +228,16 @@ internal fun RouteTopPanel(
           )
         },
       )
+      val closeLabel = stringResource(R.string.route_close)
       Box(
-        Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button) { viewModel.setRouteMode(false) },
+        Modifier.minimumInteractiveComponentSize()
+          .size(48.dp)
+          .clip(CircleShape)
+          .semantics { contentDescription = closeLabel }
+          .clickable(role = Role.Button) { viewModel.setRouteMode(false) },
         contentAlignment = Alignment.Center,
       ) {
-        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.route_close), tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
+        Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
       }
     }
 
@@ -254,28 +262,33 @@ internal fun RouteTopPanel(
     }
 
     if (route.collapsed && route.plan != null) {
-      val firstLabel = waypointTitle(route.waypoints.firstOrNull(), stringResource(R.string.route_here))
-      val lastLabel = waypointTitle(route.waypoints.lastOrNull(), stringResource(R.string.route_here))
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-          "$firstLabel → $lastLabel",
-          color = VigieColors.Text2,
-          fontSize = 13.sp,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.weight(1f),
-        )
-        if (route.activeSavedRouteId != null) {
-          val dir = route.activeDirection
-          SmallPill(
-            label = stringResource(if (dir == RouteDirection.OUTBOUND) R.string.route_outbound else R.string.route_return),
-            selected = true,
-            onClick = {
-              val saved = savedRoutes.firstOrNull { it.id == route.activeSavedRouteId } ?: return@SmallPill
-              val nextDir = if (dir == RouteDirection.OUTBOUND) RouteDirection.RETURN else RouteDirection.OUTBOUND
-              viewModel.openSavedRoute(saved, nextDir)
-            },
-          )
+      val summaryTitle = RouteFormat.collapsedRouteTitle(route.waypoints, stringResource(R.string.route_here))
+      if (summaryTitle != null || route.activeSavedRouteId != null) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          if (summaryTitle != null) {
+            Text(
+              summaryTitle,
+              color = VigieColors.Text2,
+              fontSize = 13.sp,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f),
+            )
+          } else {
+            Spacer(Modifier.weight(1f))
+          }
+          if (route.activeSavedRouteId != null) {
+            val dir = route.activeDirection
+            SmallPill(
+              label = stringResource(if (dir == RouteDirection.OUTBOUND) R.string.route_outbound else R.string.route_return),
+              selected = true,
+              onClick = {
+                val saved = savedRoutes.firstOrNull { it.id == route.activeSavedRouteId } ?: return@SmallPill
+                val nextDir = if (dir == RouteDirection.OUTBOUND) RouteDirection.RETURN else RouteDirection.OUTBOUND
+                viewModel.openSavedRoute(saved, nextDir)
+              },
+            )
+          }
         }
       }
     } else {
@@ -351,11 +364,16 @@ internal fun RouteTopPanel(
             viewModel.startPickWaypoint(if (route.pickWaypointIndex == idx) null else idx)
           }
           if (route.waypoints.size > 2 && idx in 1 until route.waypoints.lastIndex) {
+            val removeLabel = stringResource(R.string.route_remove_stop, idx)
             Box(
-              Modifier.size(28.dp).clip(CircleShape).clickable { viewModel.removeWaypoint(idx) },
+              Modifier.minimumInteractiveComponentSize()
+                .size(48.dp)
+                .clip(CircleShape)
+                .semantics { contentDescription = removeLabel }
+                .clickable(role = Role.Button) { viewModel.removeWaypoint(idx) },
               contentAlignment = Alignment.Center,
             ) {
-              Icon(painterResource(R.drawable.ic_close), null, tint = VigieColors.Text3, modifier = Modifier.size(16.dp))
+              Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(16.dp))
             }
           }
         }
@@ -513,8 +531,8 @@ internal fun RouteBottomSummary(
       .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
-    val kmText = formatKm(plan.distanceM)
-    val durText = formatDuration(plan.nominalDurationS)
+    val kmText = RouteFormat.distance(plan.distanceM)
+    val durText = RouteFormat.duration(plan.nominalDurationS)
     val elevGain = computeGainLoss(plan.points)
     val headText =
       buildString {
@@ -541,13 +559,13 @@ internal fun RouteBottomSummary(
 
       val metrics = buildList {
         if (minT != null && maxT != null) {
-          add(stringResource(R.string.route_summary_temp, "${minT.roundToInt()}..${maxT.roundToInt()} °C"))
+          add(stringResource(R.string.route_summary_temp, RouteFormat.tempRange(minT, maxT)))
         }
         if (maxRain != null) {
-          add(stringResource(R.string.route_summary_rain, String.format(Locale.FRANCE, "%.1f mm/h", maxRain)))
+          add(stringResource(R.string.route_summary_rain, RouteFormat.rainRate(maxRain)))
         }
         if (maxGust != null) {
-          add(stringResource(R.string.route_summary_gust, "${maxGust.roundToInt()} km/h"))
+          add(stringResource(R.string.route_summary_gust, Words.kmh(maxGust)))
         }
         if (hasHail) add(stringResource(R.string.route_summary_hail))
       }
@@ -700,13 +718,11 @@ private fun WindowSlotChip(
       )
     }
     val sub =
-      when {
-        slot.incomplete -> stringResource(R.string.route_window_incomplete)
-        slot.maxRainMmH != null && slot.maxRainMmH >= 0.2 -> String.format(Locale.FRANCE, "%.1f mm/h", slot.maxRainMmH)
-        slot.maxGustKmh != null -> "${slot.maxGustKmh.roundToInt()} km/h"
-        else -> "–"
-      }
-    Text(sub, color = VigieColors.Text3, fontSize = 10.5.sp)
+      if (slot.incomplete) stringResource(R.string.route_window_incomplete)
+      else RouteFormat.windowSlotMetric(slot)
+    if (sub != null) {
+      Text(sub, color = VigieColors.Text3, fontSize = 10.5.sp)
+    }
   }
 }
 
@@ -725,7 +741,7 @@ internal fun RouteStopBody(index: Int, viewModel: SeaMapViewModel) {
       fontWeight = FontWeight.Bold,
     )
     Text(
-      stringResource(R.string.route_stop_km, String.format(Locale.FRANCE, "%.1f", sample.distM / 1000.0)),
+      stringResource(R.string.route_stop_km, RouteFormat.stopKm(sample.distM)),
       color = VigieColors.Text3,
       fontSize = 12.5.sp,
     )
@@ -733,16 +749,16 @@ internal fun RouteStopBody(index: Int, viewModel: SeaMapViewModel) {
       Text(stringResource(R.string.route_stop_elev, ele), color = VigieColors.Accent, fontSize = 12.5.sp)
     }
     weather?.tempC?.let { temp ->
-      Text("${temp.roundToInt()} °C", color = VigieColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+      Text(RouteFormat.temp(temp), color = VigieColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
     val rainTxt =
-      weather?.rainMmH?.let { String.format(Locale.FRANCE, "%.1f mm/h", it) }
+      weather?.rainMmH?.let(RouteFormat::rainRate)
         ?: stringResource(R.string.route_stop_unavailable)
-    Text(stringResource(R.string.route_stop_rain, rainTxt, weather?.rainSource ?: "none"), color = VigieColors.Text2, fontSize = 13.sp)
-    val gustTxt = weather?.gustKmh?.let { "${it.roundToInt()} km/h" } ?: stringResource(R.string.route_stop_unavailable)
-    Text(stringResource(R.string.route_stop_gust, gustTxt, weather?.gustSource ?: "none"), color = VigieColors.Text2, fontSize = 13.sp)
+    Text(stringResource(R.string.route_stop_rain, RouteFormat.withSource(rainTxt, weather?.rainSource)), color = VigieColors.Text2, fontSize = 13.sp)
+    val gustTxt = weather?.gustKmh?.let(Words::kmh) ?: stringResource(R.string.route_stop_unavailable)
+    Text(stringResource(R.string.route_stop_gust, RouteFormat.withSource(gustTxt, weather?.gustSource)), color = VigieColors.Text2, fontSize = 13.sp)
     weather?.hailKgM2?.takeIf { it > 0.0 }?.let { hail ->
-      Text(stringResource(R.string.route_stop_hail, String.format(Locale.FRANCE, "%.2f", hail)), color = VigieColors.Warning, fontSize = 13.sp)
+      Text(stringResource(R.string.route_stop_hail, RouteFormat.hail(hail)), color = VigieColors.Warning, fontSize = 13.sp)
     }
     weather?.warnings?.forEach { w ->
       val txt = w.headline ?: w.event ?: return@forEach
@@ -922,7 +938,7 @@ private fun RouteSaveDialog(
           Text(stringResource(R.string.route_save_lead, lead), color = VigieColors.Text2, fontSize = 12.sp)
           Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(30, 45, 60, 90).forEach { m ->
-              SmallPill("${m}m", lead == m) { lead = m }
+              SmallPill(RouteFormat.duration(m * 60), lead == m) { lead = m }
             }
           }
           Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1034,25 +1050,6 @@ private fun resolutionLabel(res: CriterionResolution): String =
     CriterionResolution.MIN_60 -> stringResource(R.string.route_res_60m)
     CriterionResolution.MIXED -> stringResource(R.string.route_res_mixed)
   }
-
-private fun waypointTitle(wp: RouteWaypoint?, hereLabel: String): String =
-  when {
-    wp == null -> "…"
-    wp.isHere -> hereLabel
-    !wp.label.isNullOrBlank() -> wp.label
-    else -> String.format(Locale.ROOT, "%.2f, %.2f", wp.lat, wp.lon)
-  }
-
-private fun formatKm(distanceM: Int): String =
-  if (distanceM >= 1000) String.format(Locale.FRANCE, "%.1f km", distanceM / 1000.0)
-  else "$distanceM m"
-
-private fun formatDuration(durationS: Int): String {
-  val totalMin = (durationS / 60).coerceAtLeast(1)
-  val h = totalMin / 60
-  val m = totalMin % 60
-  return if (h > 0) "${h}h${String.format(Locale.ROOT, "%02d", m)}" else "$m min"
-}
 
 private fun computeGainLoss(points: List<fr.auxfilsdesidees.vigie.data.RoutePoint3D>): Pair<Int, Int>? {
   var hasEle = false
