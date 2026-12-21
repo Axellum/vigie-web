@@ -16,7 +16,7 @@
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS, type Units } from '#lib/units.js';
 	import { compass, skyLabel } from '#lib/weather.js';
-	import { rainBars, rainHalfHour } from '#lib/widget/board.js';
+	import { boardPalette, rainBars, rainHalfHour, ratedPeak, RAIN_BAR_MIN } from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { dayRainColour, rainTone } from '#lib/widget/stripTones.js';
 	import type { MeasuredComparison } from '#lib/weatherCharts.js';
@@ -93,7 +93,10 @@
 			? rainBars(weather, now ?? 0).filter((b) => b.minutes === 5)
 			: null
 	);
-	const rateMax = $derived(rates?.length ? Math.max(0.1, ...rates.map((b) => b.r)) : 0.1);
+	const rateMax = $derived(Math.max(0.1, ratedPeak(rates ?? [])));
+	// A step wet with no rate known (the radar saw a shower within 5 km): a dashed outline as tall as the smallest bar of the
+	// board's, in the colour of a light rain, and no figure (the card's noRateMark).
+	const noRateColour = $derived(boardPalette(tone === 'dark' ? 'dark' : 'light').rainLight);
 
 	// What the AROME-PI model forecasts for the next hours: one line per signal, nothing when it forecasts none.
 	// A model forecast, not a warning: the wording says so.
@@ -214,10 +217,20 @@
 				<ol class="steps five" aria-label={tr('w.rainFive')}>
 					{#each rates as b, i (i)}
 						<li>
-							<span class="bar" style:--h="{Math.round((b.r / rateMax) * 100)}%" aria-hidden="true"></span>
-							<span class="data small" style:color={rainTone(tone, b.r)}
-								>{number(lang, b.r)}<span class="visually-hidden">{' mm/h'}</span></span
-							>
+							{#if b.noRate}
+								<span
+									class="bar no-rate"
+									style:--nr={noRateColour}
+									style:--nr-h="{RAIN_BAR_MIN}px"
+									aria-hidden="true"
+								></span>
+								<span class="data small"></span>
+							{:else}
+								<span class="bar" style:--h="{Math.round((b.r / rateMax) * 100)}%" aria-hidden="true"></span>
+								<span class="data small" style:color={rainTone(tone, b.r)}
+									>{number(lang, b.r)}<span class="visually-hidden">{' mm/h'}</span></span
+								>
+							{/if}
 							<span class="muted small"
 								>{b.known ? fmt.hour(b.at, weather.utcOffsetS) : tr('w.rainStep', { m: 5 * (i + 1) })}</span
 							>
@@ -522,6 +535,18 @@
 		border-bottom: 2px solid var(--line);
 		background: linear-gradient(to top, var(--accent) var(--h), transparent var(--h));
 		border-radius: 3px 3px 0 0;
+	}
+	.bar.no-rate {
+		position: relative;
+		background: none;
+	}
+	.bar.no-rate::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		height: var(--nr-h);
+		border: 1px dashed var(--nr);
+		box-sizing: border-box;
 	}
 	.ens-bars {
 		list-style: none;

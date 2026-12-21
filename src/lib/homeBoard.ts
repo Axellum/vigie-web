@@ -64,25 +64,31 @@ export function homeAlerts(input: {
 	return [...out, ...others.sort((x, y) => RANK[x.tone] - RANK[y.tone])];
 }
 
-/** The rain of the next hour in four quarters, mm, from the steps of the nowcast; none when the steps do not say when they start. */
-export function rainQuarters(bars: RainBar[], now: number): { from: number; mm: number }[] {
+/**
+ * The rain of the next hour in four quarters, mm, from the steps of the nowcast; none when the steps do not say when they start.
+ * A quarter whose only rain is a step wet with no rate known (`noRate`) has no amount known: null, never written; with rain known
+ * beside it, the amount of that rain.
+ */
+export function rainQuarters(bars: RainBar[], now: number): { from: number; mm: number | null }[] {
 	if (!bars.length || !bars[0].known) return [];
-	const out: { from: number; mm: number }[] = [];
+	const out: { from: number; mm: number | null }[] = [];
 	for (let q = 0; q < 4; q++) {
 		const from = now + q * 900,
 			to = from + 900;
 		let mm = 0,
-			covered = 0;
+			covered = 0,
+			unknown = false;
 		for (const b of bars) {
 			const start = Math.max(b.at, from),
 				end = Math.min(b.at + b.minutes * 60, to);
 			if (end <= start) continue;
-			mm += (b.r * (end - start)) / 3600;
 			covered += end - start;
+			if (b.noRate) unknown = true;
+			else mm += (b.r * (end - start)) / 3600;
 		}
 		// A quarter the steps do not cover (the half hour of the Antilles) is not said.
 		if (covered < 600) break;
-		out.push({ from, mm: Math.round(mm * 100) / 100 });
+		out.push({ from, mm: unknown && mm === 0 ? null : Math.round(mm * 100) / 100 });
 	}
 	return out;
 }

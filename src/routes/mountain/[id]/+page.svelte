@@ -25,7 +25,6 @@
 	import { snapToGrid } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import {
-		barHeight,
 		boardPalette,
 		measuredNow,
 		rainBars,
@@ -33,6 +32,9 @@
 		rainFirst,
 		rainHalfHour,
 		rainHeadOf,
+		ratedPeak,
+		stepHeight,
+		NO_RATE_DASH,
 		boltSvg,
 		stormColour,
 		stormKey
@@ -188,7 +190,7 @@
 	const bars = $derived(rainBars(w, at));
 	const first = $derived(rainFirst(bars, at, measuredNow(w?.rain, at)));
 	const half = $derived(rainHalfHour(w?.rain));
-	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
+	const peak = $derived(ratedPeak(bars));
 	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
 	const rainHead = $derived.by(() => {
 		const h = rainHeadOf(w, first, at);
@@ -434,15 +436,31 @@
 							<svg viewBox="0 0 {RW} {RH + 14}" class="bars" aria-hidden="true">
 								{#each bars as b, i (b.at)}
 									{@const bw = RW / bars.length}
-									{@const h = barHeight(b.r, RH - 4)}
-									<rect
-										x={i * bw + 2}
-										y={RH - h}
-										width={bw - 4}
-										height={h}
-										rx="3"
-										fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
-									/>
+									{@const h = stepHeight(b, RH - 4)}
+									{#if b.noRate}
+										<!-- A step wet with no rate known: a dashed outline, never a bar of a rain measured (the card's noRateMark). -->
+										<rect
+											class="no-rate"
+											x={i * bw + 2.5}
+											y={RH - h + 0.5}
+											width={bw - 5}
+											height={h - 1}
+											rx="3"
+											fill="none"
+											stroke={P.rainLight}
+											stroke-dasharray={NO_RATE_DASH}
+											vector-effect="non-scaling-stroke"
+										/>
+									{:else}
+										<rect
+											x={i * bw + 2}
+											y={RH - h}
+											width={bw - 4}
+											height={h}
+											rx="3"
+											fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
+										/>
+									{/if}
 									{#if i % Math.max(1, Math.round(bars.length / 3)) === 0 && b.known}
 										<text x={i * bw + 2} y={RH + 12} class="tick start">{f.hour(b.at, w?.utcOffsetS)}</text>
 									{/if}

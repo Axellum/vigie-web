@@ -7,7 +7,6 @@
 	import { compass, skyLabel } from '#lib/weather.js';
 	import {
 		atNight,
-		barHeight,
 		boardPalette,
 		glow,
 		hourSlots,
@@ -17,6 +16,8 @@
 		rainFirst,
 		rainHeadOf,
 		rainNote,
+		ratedPeak,
+		stepHeight,
 		boltSvg,
 		stormColour,
 		stormKey,
@@ -65,7 +66,7 @@
 	const today = $derived(
 		weather.daily.find((d) => d.date === new Date((now + off) * 1000).toISOString().slice(0, 10))
 	);
-	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
+	const peak = $derived(ratedPeak(bars));
 	// The figures of the hours and of the day in the colours of their steps, as the card's (`stripTones`); an unknown one is left
 	// out, never a dash.
 	const tone = $derived(dark ? 'dark' : 'light');
@@ -138,8 +139,10 @@
 			</div>
 			<div class="bars" aria-hidden="true">
 				{#each bars.slice(0, 12) as b, i (i)}<i
-						style:height="{barHeight(b.r, 22)}px"
-						style:background={b.r > 0 ? rainColour(P, b.r) : P.hollow}
+						class:no-rate={b.noRate}
+						style:height="{stepHeight(b, 22)}px"
+						style:background={b.noRate ? 'none' : b.r > 0 ? rainColour(P, b.r) : P.hollow}
+						style:border-color={b.noRate ? P.rainLight : null}
 					></i>{/each}
 			</div>
 			<span class="visually-hidden">{peak > 0 ? `${fmt(lang, peak, 1)} mm/h` : ''}</span>
@@ -265,6 +268,12 @@
 	.bars i {
 		width: 5px;
 		border-radius: 2px 2px 0 0;
+	}
+	/* A step wet with no rate known: a dashed outline of 1 px, not filled (the card's noRateMark). */
+	.bars i.no-rate {
+		border-width: 1px;
+		border-style: dashed;
+		box-sizing: border-box;
 	}
 	.hours {
 		display: grid;
