@@ -44,11 +44,12 @@ test('the home page draws a rain of now with no rate known as a dashed mark, wit
 	await expect(mark).toHaveCount(1);
 	await expect(mark).toHaveAttribute('fill', 'none');
 	await expect(mark).toHaveAttribute('stroke-dasharray', NO_RATE_DASH);
-	// Its quarter hour has no amount; the others theirs.
+	// Its quarter hour has no amount: it says the fact known, the word of the block's title, with no figure; the others theirs.
 	const quarters = rain.locator('.quarters li');
 	await expect(quarters).toHaveCount(4);
-	await expect(quarters.first().locator('b')).toHaveCount(0);
-	await expect(quarters.nth(1).locator('b')).toHaveCount(1);
+	await expect(quarters.first().locator('b')).toHaveText('pluie');
+	await expect(quarters.first()).not.toContainText(/\d\s*mm/);
+	await expect(quarters.nth(1).locator('b')).toHaveText(/^0\smm$/);
 });
 
 test('the home page writes the peak of the rain known after it, the mark still a mark', async ({ page }) => {

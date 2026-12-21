@@ -460,10 +460,11 @@
 							{#each quarters as q, i (q.from)}
 								<li>
 									<span>{tr('start.quarter', { from: i * 15, to: (i + 1) * 15 })}</span>
-									<!-- A quarter hour's rain by its rate (×4), in the class of the radar. -->
+									<!-- A quarter hour's rain by its rate (×4), in the class of the radar; one whose only rain has no rate known
+									     says the fact known, the word of the block's title, with no figure. -->
 									{#if q.mm != null}<b class="data" style:color={rainTone(siteTheme.tone, q.mm, 15, 2)}
 											>{f.unit(q.mm, 'mm', 2)}</b
-										>{/if}
+										>{:else}<b class="word">{tr('start.quarterRain')}</b>{/if}
 								</li>
 							{/each}
 						</ol>
@@ -877,6 +878,10 @@
 	/* No colour of its own: a quarter hour written 0 is in the ink of the page, the others in their class (`rainTone`). */
 	.quarters b {
 		font-size: 13px;
+	}
+	.quarters b.word {
+		font-weight: 600;
+		color: var(--ink);
 	}
 	.massif {
 		grid-area: massif;

@@ -1623,6 +1623,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'start.rainFineAll':
 		'At the point, about 1 km, in steps of 5 minutes, read at {time}. Hourly rain, temperature, wind and gusts read at the same point (about 1.5 km fine over 2 days); of the rain, only the chance stays on a cell of about 5 km.',
 	'start.quarter': '{from}–{to} min',
+	'start.quarterRain': 'rain',
 	'start.massif': 'Air, water and mountains',
 	'start.massifNone': 'Nothing served here for the air, the water or the mountains',
 	'start.pm25': 'PM2.5',
