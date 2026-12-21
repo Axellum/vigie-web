@@ -26,8 +26,10 @@
 		<dt>{tr('detail.depth')}</dt>
 		<dd class="data">{number(lang, hazard.depthKm)} km</dd>
 	{/if}
-	<dt>{tr('detail.time')}</dt>
-	<dd><Time {lang} unix={hazard.time} /></dd>
+	{#if hazard.time != null}
+		<dt>{tr('detail.time')}</dt>
+		<dd><Time {lang} unix={hazard.time} /></dd>
+	{/if}
 	<dt>{tr('detail.position')}</dt>
 	<dd class="data">{hazard.lat.toFixed(2)}°, {hazard.lon.toFixed(2)}°</dd>
 	{#if hazard.tsunami}

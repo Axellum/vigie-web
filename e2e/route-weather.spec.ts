@@ -104,8 +104,14 @@ test('route weather: map picking, address geocode, disclaimer, 30-min window, Ti
 	await expect(page.getByTestId('route-credits')).toContainText('IGN');
 	await expect(page.getByTestId('route-credits')).toContainText('OpenFreeMap');
 
-	// France precipitation_probability_pct == null is rendered honestly as '–', never 0%.
-	await expect(page.getByTestId('route-stop-0')).toContainText('prob. –');
+	// France precipitation_probability_pct == null is left out with its word: never « 0 % », never a dash.
+	await expect(page.getByTestId('route-stop-0')).toBeVisible();
+	await expect(page.getByTestId('route-stop-0')).not.toContainText('prob.');
+	await expect(page.getByTestId('route-stop-0')).not.toContainText(/[–—]/);
+	await expect(page.getByTestId('route-stop-0')).not.toContainText(/\b0\s?%/);
+	// What it knows is still written: its temperature and its gusts.
+	await expect(page.getByTestId('route-stop-0')).toContainText('°C');
+	await expect(page.getByTestId('route-stop-0')).toContainText('Rafales');
 
 	// 30-min departure window comparison is shown with resolution disclosure.
 	await expect(page.getByTestId('route-window')).toBeVisible();

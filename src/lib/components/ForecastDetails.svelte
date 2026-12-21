@@ -26,13 +26,23 @@
 	const s = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
 
 	const positions = $derived(of('position').sort((a, b) => (n(a.tau_h) ?? 0) - (n(b.tau_h) ?? 0)));
-	const warnings = $derived([...new Set(of('watch_warning').map((w) => s(w.label) ?? s(w.code) ?? '–'))]);
+	// A watch or a warning with neither its words nor its code says nothing: it is left out.
+	const warnings = $derived([
+		...new Set(
+			of('watch_warning')
+				.map((w) => s(w.label) ?? s(w.code))
+				.filter((w): w is string => w != null)
+		)
+	]);
 	const arrivals = $derived(of('eta').sort((a, b) => (n(a.eta_utc) ?? 0) - (n(b.eta_utc) ?? 0)));
 	const epicentre = $derived(of('epicentre')[0]);
+	// An unknown figure leaves its cell empty: a table keeps its cells.
 	const wind = (p: Props) =>
 		n(p.wind_kt) == null
-			? '–'
-			: `${number(lang, n(p.wind_kt), 0)} kt (${number(lang, n(p.wind_kmh), 0)} km/h)`;
+			? ''
+			: n(p.wind_kmh) == null
+				? `${number(lang, n(p.wind_kt), 0)} kt`
+				: `${number(lang, n(p.wind_kt), 0)} kt (${number(lang, n(p.wind_kmh), 0)} km/h)`;
 </script>
 
 <section class="forecast">
@@ -61,12 +71,12 @@
 					{#each positions as p, i (i)}
 						<tr>
 							<th scope="row">
-								<span class="data">+{n(p.tau_h) ?? '–'} h</span>
+								{#if n(p.tau_h) != null}<span class="data">+{n(p.tau_h)} h</span>{/if}
 								<span class="muted small"><Time {lang} unix={n(p.valid_utc)} /></span>
 							</th>
 							<td class="data">{wind(p)}</td>
-							<td class="num data">{n(p.pressure_hpa) == null ? '–' : `${n(p.pressure_hpa)} hPa`}</td>
-							<td>{s(p.stage) ?? '–'}</td>
+							<td class="num data">{n(p.pressure_hpa) == null ? '' : `${n(p.pressure_hpa)} hPa`}</td>
+							<td>{s(p.stage) ?? ''}</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -84,17 +94,22 @@
 
 	{#if epicentre}
 		<dl class="facts">
-			<dt>{tr('detail.magnitude')}</dt>
-			<dd class="data">
-				{n(epicentre.magnitude) == null ? '–' : `M ${number(lang, n(epicentre.magnitude))}`}
-				{s(epicentre.magnitude_type) ?? ''}
-			</dd>
-			<dt>{tr('detail.depth')}</dt>
-			<dd class="data">
-				{n(epicentre.depth_km) == null ? '–' : `${number(lang, n(epicentre.depth_km))} km`}
-			</dd>
-			<dt>{tr('detail.time')}</dt>
-			<dd><Time {lang} unix={n(epicentre.origin_utc)} /></dd>
+			<!-- Each fact with its label, or neither. -->
+			{#if n(epicentre.magnitude) != null}
+				<dt>{tr('detail.magnitude')}</dt>
+				<dd class="data">
+					M {number(lang, n(epicentre.magnitude))}
+					{s(epicentre.magnitude_type) ?? ''}
+				</dd>
+			{/if}
+			{#if n(epicentre.depth_km) != null}
+				<dt>{tr('detail.depth')}</dt>
+				<dd class="data">{number(lang, n(epicentre.depth_km))} km</dd>
+			{/if}
+			{#if n(epicentre.origin_utc) != null}
+				<dt>{tr('detail.time')}</dt>
+				<dd><Time {lang} unix={n(epicentre.origin_utc)} /></dd>
+			{/if}
 		</dl>
 	{/if}
 
@@ -111,7 +126,7 @@
 				<tbody>
 					{#each arrivals as a, i (i)}
 						<tr>
-							<th scope="row">{[s(a.place), s(a.region)].filter(Boolean).join(', ') || '–'}</th>
+							<th scope="row">{[s(a.place), s(a.region)].filter(Boolean).join(', ')}</th>
 							<td><Time {lang} unix={n(a.eta_utc)} /></td>
 						</tr>
 					{/each}

@@ -7,7 +7,14 @@
 	import { countryName, translator, type Key } from '#lib/i18n.js';
 	import { slug } from '#lib/transform.js';
 	import { createPasskey, passkeysBlocked, PasskeyProblem, type PasskeyFailure } from '#lib/passkey.js';
-	import { disablePush, enablePush, pushSupported, testPush, thisDevice } from '#lib/notifications.js';
+	import {
+		deviceWords,
+		disablePush,
+		enablePush,
+		pushSupported,
+		testPush,
+		thisDevice
+	} from '#lib/notifications.js';
 
 	let { data, form } = $props();
 	const lang = $derived(data.lang);
@@ -407,8 +414,10 @@
 							<li>
 								<div>
 									<p>
-										{d.service ? tr('push.device', { service: d.service }) : tr('push.deviceApp')}
-										<Time {lang} unix={d.createdAt} />
+										{deviceWords(lang, d)}{#if d.createdAt != null}{' '}<Time
+												{lang}
+												unix={d.createdAt}
+											/>{/if}
 										{#if d.id === deviceId}<span class="muted small">· {tr('push.thisDevice')}</span>{/if}
 									</p>
 									{#if d.lastSentAt}<p class="muted small">
@@ -447,7 +456,9 @@
 							<div>
 								<p><a href={a.url}>{a.title}</a></p>
 								<p class="muted small">
-									{a.zone} · <Time {lang} unix={a.matchedAt} /> · {tr(`push.outcome.${a.outcome}` as Key)}
+									{a.zone}{#if a.matchedAt != null}{' · '}<Time {lang} unix={a.matchedAt} />{/if} · {tr(
+										`push.outcome.${a.outcome}` as Key
+									)}
 								</p>
 							</div>
 						</li>

@@ -1958,11 +1958,15 @@
 					<p class="hint">{tr('point.noHazard')}</p>
 				{:else if !served || state?.status === 'error'}
 					<p class="hint">
-						{tr('list.failedWarnings', { countries: e.country ? countryName(lang, e.country) : '–' })}
+						{e.country
+							? tr('list.failedWarnings', { countries: countryName(lang, e.country) })
+							: tr('list.failedWarningsHere')}
 					</p>
 				{:else if !state?.data}
 					<p class="hint">
-						{tr('list.loadingWarnings', { countries: e.country ? countryName(lang, e.country) : '–' })}
+						{e.country
+							? tr('list.loadingWarnings', { countries: countryName(lang, e.country) })
+							: tr('list.loadingWarningsHere')}
 					</p>
 				{:else}
 					<p class="hint">{tr('point.changed')}</p>
