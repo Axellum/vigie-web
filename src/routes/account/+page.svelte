@@ -4,7 +4,7 @@
 	import { goto, refreshAll } from '$app/navigation';
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import Time from '#lib/components/Time.svelte';
-	import { countryName, translator, type Key } from '#lib/i18n.js';
+	import { colon, countryName, translator, type Key } from '#lib/i18n.js';
 	import { slug } from '#lib/transform.js';
 	import { drawnZoneWords } from '#lib/zoneSurface.js';
 	import { createPasskey, passkeysBlocked, PasskeyProblem, type PasskeyFailure } from '#lib/passkey.js';
@@ -420,7 +420,8 @@
 										{#if d.id === deviceId}<span class="muted small">· {tr('push.thisDevice')}</span>{/if}
 									</p>
 									{#if d.lastSentAt}<p class="muted small">
-											{tr('push.lastSent')} : <Time {lang} unix={d.lastSentAt} />
+											{tr('push.lastSent')}{colon(lang)}
+											<Time {lang} unix={d.lastSentAt} />
 										</p>{/if}
 								</div>
 								<form method="POST" action="?/removeDevice" use:enhance>
@@ -539,7 +540,7 @@
 								{#if key.backedUp}<span class="muted small">· {tr('account.synced')}</span>{/if}
 							</p>
 							<p class="muted small">
-								{tr('account.passkeyUsed')} :
+								{tr('account.passkeyUsed')}{colon(lang)}
 								{#if key.lastUsedAt}<Time {lang} unix={key.lastUsedAt} />{:else}{tr('account.never')}{/if}
 							</p>
 						</div>
@@ -578,7 +579,8 @@
 							<p class="muted small">
 								{tr('sessions.created')}
 								<Time {lang} unix={s.createdAt} /> ·
-								{tr('sessions.lastUsed')} : <Time {lang} unix={s.lastUsedAt} />
+								{tr('sessions.lastUsed')}{colon(lang)}
+								<Time {lang} unix={s.lastUsedAt} />
 							</p>
 							<p class="muted small">
 								{tr('sessions.expires')}

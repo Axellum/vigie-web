@@ -174,7 +174,7 @@ test('a port says what it is, what Vigie does not know, and answers from the sur
 	await expect(page.getByText('Catalogue construit le 8 novembre 2026.')).toBeVisible();
 	await expect(
 		page.getByText(
-			'Données et licences: ODbL-1.0 (OpenStreetMap), Licence Ouverte (Sandre), Licence Ouverte 2.0 (qualité des baignades)',
+			'Données et licences : ODbL-1.0 (OpenStreetMap), Licence Ouverte (Sandre), Licence Ouverte 2.0 (qualité des baignades)',
 			{ exact: true }
 		)
 	).toBeVisible();

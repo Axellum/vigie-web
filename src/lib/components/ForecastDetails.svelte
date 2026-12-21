@@ -3,7 +3,7 @@
 	// estimated arrival times. Every value is the source's; the labels of the warnings are its own words.
 	import { creditText } from '#lib/credits.js';
 	import { number } from '#lib/format.js';
-	import { translator, type Lang } from '#lib/i18n.js';
+	import { colon, translator, type Lang } from '#lib/i18n.js';
 	import type { HazardForecast } from '#lib/types.js';
 	import Time from './Time.svelte';
 
@@ -138,7 +138,7 @@
 
 	{#if !forecast.features.features.length}
 		<p class="muted">
-			{tr('fc.none')}{#if forecast.reason}: {forecast.reason}{/if}
+			{tr('fc.none')}{#if forecast.reason}{colon(lang)} {forecast.reason}{/if}
 		</p>
 	{/if}
 	{#if forecast.attribution && forecast.attribution !== credited}

@@ -40,7 +40,7 @@
 		type FollowedPlace,
 		type AccountKept
 	} from '#lib/followed.js';
-	import { translator, type Key } from '#lib/i18n.js';
+	import { colon, translator, type Key } from '#lib/i18n.js';
 	import { parsePlace, placeHash, type Place } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
@@ -389,7 +389,10 @@
 			<p class="muted small">{tr('near.pickHint')}</p>
 			{#if place}
 				<section class="card about">
-					<h3>{tr('profile.label')} : {profile ? tr(`profile.${profile}` as Key) : tr('profile.none')}</h3>
+					<h3>
+						{tr('profile.label')}{colon(lang)}
+						{profile ? tr(`profile.${profile}` as Key) : tr('profile.none')}
+					</h3>
 					<p class="small">{tr(`profile.about.${profile ?? 'none'}` as Key)}</p>
 					<p class="muted small">{tr('profile.rule')}</p>
 				</section>

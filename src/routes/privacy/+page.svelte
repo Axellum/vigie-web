@@ -14,49 +14,50 @@
 	{#if lang === 'fr'}
 		<p>
 			Sans compte, Vigie ne garde rien sur vous (voir <a href="/about">À propos</a>), sauf si vous allumez la
-			cloche d'un lieu dans l'appli Android : voir <a href="#appli">plus bas</a>. Cette page dit ce que le
-			site garde sur les personnes qui ont un compte. Un compte se crée avec votre adresse e-mail (un code
+			cloche d'un lieu dans l'appli Android&nbsp;: voir <a href="#appli">plus bas</a>. Cette page dit ce que
+			le site garde sur les personnes qui ont un compte. Un compte se crée avec votre adresse e-mail (un code
 			qu'on vous y envoie) ou votre compte Google, ou sur invitation.
 		</p>
 		<h2>Ce qui est gardé</h2>
 		<ul>
 			<li>
-				<b>Votre compte</b> : le nom que vous avez choisi (pas forcément le vrai), la langue du site, les unités
-				choisies (température, vent, hauteurs), la date de création et la date de dernière utilisation.
+				<b>Votre compte</b>&nbsp;: le nom que vous avez choisi (pas forcément le vrai), la langue du site, les
+				unités choisies (température, vent, hauteurs), la date de création et la date de dernière utilisation.
 			</li>
 			<li>
-				<b>Votre adresse e-mail</b> : celle avec laquelle vous vous connectez, et la date où elle a été vérifiée.
-				Elle sert à vous connecter et à retrouver votre compte ; le site ne vous y écrit pour rien d'autre.
+				<b>Votre adresse e-mail</b>&nbsp;: celle avec laquelle vous vous connectez, et la date où elle a été
+				vérifiée. Elle sert à vous connecter et à retrouver votre compte&nbsp;; le site ne vous y écrit pour
+				rien d'autre.
 			</li>
 			<li>
-				<b>Un code envoyé par e-mail</b> : l'adresse, une empreinte du code (pas le code), la langue du message,
-				le nombre d'essais et ses dates.
+				<b>Un code envoyé par e-mail</b>&nbsp;: l'adresse, une empreinte du code (pas le code), la langue du
+				message, le nombre d'essais et ses dates.
 			</li>
 			<li>
-				<b>Votre compte Google</b>, si vous vous connectez avec : le numéro que Google lui donne et l'adresse
-				que Google a donnée la dernière fois. Le site ne demande rien d'autre à Google (ni nom, ni photo, ni
-				contacts) et ne met aucun script de Google sur ses pages.
+				<b>Votre compte Google</b>, si vous vous connectez avec&nbsp;: le numéro que Google lui donne et
+				l'adresse que Google a donnée la dernière fois. Le site ne demande rien d'autre à Google (ni nom, ni
+				photo, ni contacts) et ne met aucun script de Google sur ses pages.
 			</li>
 			<li>
-				<b>Vos passkeys</b> : pour chacune, son identifiant, sa clé publique, un compteur d'utilisation, si elle
-				est synchronisée entre vos appareils, ses dates de création et de dernière utilisation. La partie secrète
-				reste sur votre appareil ; le site ne la voit jamais.
+				<b>Vos passkeys</b>&nbsp;: pour chacune, son identifiant, sa clé publique, un compteur d'utilisation,
+				si elle est synchronisée entre vos appareils, ses dates de création et de dernière utilisation. La
+				partie secrète reste sur votre appareil&nbsp;; le site ne la voit jamais.
 			</li>
 			<li>
-				<b>Vos sessions</b> : une empreinte (SHA-256) du jeton de connexion de chaque appareil, et sa date de fin.
-				Le jeton lui-même n'est que dans le cookie de votre navigateur.
+				<b>Vos sessions</b>&nbsp;: une empreinte (SHA-256) du jeton de connexion de chaque appareil, et sa
+				date de fin. Le jeton lui-même n'est que dans le cookie de votre navigateur.
 			</li>
 			<li>
-				<b>Vos zones</b> : leur nom, leur forme (un point et un rayon, les coins d'une zone dessinée, gardés à environ
-				un kilomètre près, un pays ou une zone officielle), leurs règles (niveau, types d'alerte) et, si vous en
-				choisissez un, leur profil (l'ordre des cartes d'« Autour de moi »). Un point peut être votre domicile :
-				il ne sert qu'à vos alertes et à afficher ce lieu sur « Autour de moi » quand vous êtes connecté, et disparaît
-				avec la zone ou le compte.
+				<b>Vos zones</b>&nbsp;: leur nom, leur forme (un point et un rayon, les coins d'une zone dessinée,
+				gardés à environ un kilomètre près, un pays ou une zone officielle), leurs règles (niveau, types
+				d'alerte) et, si vous en choisissez un, leur profil (l'ordre des cartes d'« Autour de moi »). Un point
+				peut être votre domicile&nbsp;: il ne sert qu'à vos alertes et à afficher ce lieu sur « Autour de moi
+				» quand vous êtes connecté, et disparaît avec la zone ou le compte.
 			</li>
 			<li>
-				<b>Vos trajets réguliers</b> : si vous enregistrez un trajet pour recevoir une alerte avant le départ,
-				le site garde le nom, le mode (voiture, vélo, pied), les points d'étape nécessaires au calcul de
-				l'itinéraire et de sa météo, le tracé simplifié, les points d'échantillonnage arrondis à la grille
+				<b>Vos trajets réguliers</b>&nbsp;: si vous enregistrez un trajet pour recevoir une alerte avant le
+				départ, le site garde le nom, le mode (voiture, vélo, pied), les points d'étape nécessaires au calcul
+				de l'itinéraire et de sa météo, le tracé simplifié, les points d'échantillonnage arrondis à la grille
 				météo (seules ces mailles arrondies sont envoyées à l'API Vigie), les horaires et seuils choisis,
 				ainsi que les déclenchements des 30 derniers jours. Chaque trajet reste strictement privé (<code
 					>is_private = true</code
@@ -65,45 +66,48 @@
 				ou liens.
 			</li>
 			<li>
-				<b>Vos lieux et votre page</b> : les lieux que « Ma page » garde pour vous (un nom, un point arrondi à environ
-				un kilomètre, un rayon et, si vous en choisissez un, un profil) et la page elle-même (son titre et ses blocs
-				: une carte, un lieu, une taille). La première fois que vous l'ouvrez, vos zones en cercle y sont reprises
-				comme lieux ; vos zones et leurs alertes ne changent pas. Votre maison, si vous l'indiquez, n'est gardée
-				qu'à environ un kilomètre près, jamais avec une adresse, et n'est montrée à personne. La position de votre
-				navigateur n'est demandée que lorsque vous appuyez sur « Me localiser », et ne sert qu'à choisir le point
-				que vous enregistrez. Ils ne sont visibles que de vous et disparaissent avec le compte.
+				<b>Vos lieux et votre page</b>&nbsp;: les lieux que « Ma page » garde pour vous (un nom, un point
+				arrondi à environ un kilomètre, un rayon et, si vous en choisissez un, un profil) et la page elle-même
+				(son titre et ses blocs&nbsp;: une carte, un lieu, une taille). La première fois que vous l'ouvrez,
+				vos zones en cercle y sont reprises comme lieux&nbsp;; vos zones et leurs alertes ne changent pas.
+				Votre maison, si vous l'indiquez, n'est gardée qu'à environ un kilomètre près, jamais avec une
+				adresse, et n'est montrée à personne. La position de votre navigateur n'est demandée que lorsque vous
+				appuyez sur « Me localiser », et ne sert qu'à choisir le point que vous enregistrez. Ils ne sont
+				visibles que de vous et disparaissent avec le compte.
 			</li>
 			<li>
-				<b>Vos appareils qui reçoivent les notifications</b> : pour un navigateur, l'adresse que son service de
-				notification lui a donnée et les clés qui chiffrent les messages pour lui ; pour l'appli Android, son jeton
-				Firebase Cloud Messaging et, si vous l'avez reliée au compte par un code, une empreinte (SHA-256) du secret
-				qu'elle a reçu (le secret reste dans l'appli). Pour chacun, ses dates d'ajout et de dernier envoi, et le
-				nombre d'envois échoués de suite. Le fuseau horaire de l'appareil et votre choix d'heures calmes, pour ne
-				pas vous réveiller. Le code qui relie l'appli vit 15 minutes au plus : son empreinte, le jeton de l'appli
-				et son secret chiffré par le code, effacés dès que l'appli a repris son secret.
+				<b>Vos appareils qui reçoivent les notifications</b>&nbsp;: pour un navigateur, l'adresse que son
+				service de notification lui a donnée et les clés qui chiffrent les messages pour lui&nbsp;; pour
+				l'appli Android, son jeton Firebase Cloud Messaging et, si vous l'avez reliée au compte par un code,
+				une empreinte (SHA-256) du secret qu'elle a reçu (le secret reste dans l'appli). Pour chacun, ses
+				dates d'ajout et de dernier envoi, et le nombre d'envois échoués de suite. Le fuseau horaire de
+				l'appareil et votre choix d'heures calmes, pour ne pas vous réveiller. Le code qui relie l'appli vit
+				15 minutes au plus&nbsp;: son empreinte, le jeton de l'appli et son secret chiffré par le code,
+				effacés dès que l'appli a repris son secret.
 			</li>
 			<li>
-				<b>Les alertes de vos zones</b> : pour chaque alerte qui a touché une de vos zones, son titre, son niveau,
-				la zone, la date, et si elle vous a été envoyée.
+				<b>Les alertes de vos zones</b>&nbsp;: pour chaque alerte qui a touché une de vos zones, son titre,
+				son niveau, la zone, la date, et si elle vous a été envoyée.
 			</li>
 			<li>
 				<b>La pluie imminente</b>, si une de vos zones l'a (une alerte calculée par Vigie, pas une alerte
-				officielle) : le délai d'avance voulu, la dernière lecture (son état et son heure), le début de la
-				période sèche, et pour chaque averse annoncée son début, sa source, l'heure de lecture, l'intensité la
-				plus forte et si elle vous a été envoyée.
+				officielle)&nbsp;: le délai d'avance voulu, la dernière lecture (son état et son heure), le début de
+				la période sèche, et pour chaque averse annoncée son début, sa source, l'heure de lecture, l'intensité
+				la plus forte et si elle vous a été envoyée.
 			</li>
 			<li>
-				<b>Votre invitation</b> : une empreinte du code, la note de la personne qui vous a invité (par exemple pour
-				qui elle était) et ses dates.
+				<b>Votre invitation</b>&nbsp;: une empreinte du code, la note de la personne qui vous a invité (par
+				exemple pour qui elle était) et ses dates.
 			</li>
 			<li>
-				<b>Vos codes de secours</b> : si vous en faites, une empreinte (SHA-256) de chacun, la date où ils ont été
-				faits et celle où chacun a servi. Les codes eux-mêmes ne vous sont montrés qu'une fois ; le site ne peut
-				pas les relire.
+				<b>Vos codes de secours</b>&nbsp;: si vous en faites, une empreinte (SHA-256) de chacun, la date où
+				ils ont été faits et celle où chacun a servi. Les codes eux-mêmes ne vous sont montrés qu'une
+				fois&nbsp;; le site ne peut pas les relire.
 			</li>
 			<li>
-				<b>Votre abonnement</b> : s'il y en a un (des jours ou des mois offerts, ou un code utilisé ; aucun paiement
-				n'est ouvert), l'offre, son état, son origine, ses dates (début, échéance, fin) et l'historique de ses changements.
+				<b>Votre abonnement</b>&nbsp;: s'il y en a un (des jours ou des mois offerts, ou un code
+				utilisé&nbsp;; aucun paiement n'est ouvert), l'offre, son état, son origine, ses dates (début,
+				échéance, fin) et l'historique de ses changements.
 			</li>
 		</ul>
 		<p>
@@ -112,51 +116,51 @@
 		</p>
 		<p>
 			Un code part par Brevo, le service d'envoi d'e-mails du site, qui voit votre adresse, le message et
-			l'heure. Brevo garde la trace de l'envoi (adresse, objet, heure) un mois, et pas le message lui-même ;
-			il ajoute au message une image invisible qui lui dit s'il a été ouvert. Si vous vous connectez avec
-			Google, Google sait que vous vous connectez à Vigie, comme pour tout site où l'on se connecte avec
-			Google.
+			l'heure. Brevo garde la trace de l'envoi (adresse, objet, heure) un mois, et pas le message
+			lui-même&nbsp;; il ajoute au message une image invisible qui lui dit s'il a été ouvert. Si vous vous
+			connectez avec Google, Google sait que vous vous connectez à Vigie, comme pour tout site où l'on se
+			connecte avec Google.
 		</p>
 		<h2>Pourquoi</h2>
 		<p>
 			Pour vous reconnaître quand vous vous connectez, garder ce que vous réglez dans votre compte et vous
 			envoyer les alertes de vos zones si vous l'avez demandé. C'est le service que vous demandez en créant le
-			compte (base légale : l'exécution de ce service).
+			compte (base légale&nbsp;: l'exécution de ce service).
 		</p>
 		<h2>Notifications</h2>
 		<p>
 			Une notification passe par le service de notification de votre navigateur (celui de Google pour Chrome
 			et Android, de Mozilla pour Firefox, d'Apple pour Safari, de Microsoft pour Edge sous Windows). Elle est
-			chiffrée pour votre appareil : ce service ne lit ni l'alerte ni vos zones ; il voit qu'un message part
-			vers cet appareil, et quand. Ces services peuvent être hors de l'Union européenne. Vous pouvez arrêter
-			les notifications d'un appareil depuis votre compte, ou dans les réglages du navigateur.
+			chiffrée pour votre appareil&nbsp;: ce service ne lit ni l'alerte ni vos zones&nbsp;; il voit qu'un
+			message part vers cet appareil, et quand. Ces services peuvent être hors de l'Union européenne. Vous
+			pouvez arrêter les notifications d'un appareil depuis votre compte, ou dans les réglages du navigateur.
 		</p>
 		<p>
 			Dans l'appli Android, une notification passe par Google (Firebase Cloud Messaging), comme pour toute
-			appli Android, et elle n'est <b>pas</b> chiffrée pour votre appareil : Google voit son titre (le niveau et
-			le titre de l'alerte) et son texte (les noms de vos zones). Choisissez des noms de zone qui ne disent rien
+			appli Android, et elle n'est <b>pas</b> chiffrée pour votre appareil&nbsp;: Google voit son titre (le niveau
+			et le titre de l'alerte) et son texte (les noms de vos zones). Choisissez des noms de zone qui ne disent rien
 			de vous si cela vous gêne. Vous pouvez arrêter les notifications de l'appli depuis votre compte ou dans les
 			réglages d'Android.
 		</p>
 		<p>
-			Si l'appli Android plante, un rapport de plantage part vers Google (Firebase Crashlytics) : l'endroit du
-			code où elle s'est arrêtée, le modèle du téléphone, sa version d'Android, sa mémoire, son espace de
-			stockage et un identifiant tiré au hasard à l'installation. Il ne contient ni vos lieux, ni votre
-			position, ni votre compte. Il sert seulement à corriger l'appli ; Google le garde 90 jours.
+			Si l'appli Android plante, un rapport de plantage part vers Google (Firebase Crashlytics)&nbsp;:
+			l'endroit du code où elle s'est arrêtée, le modèle du téléphone, sa version d'Android, sa mémoire, son
+			espace de stockage et un identifiant tiré au hasard à l'installation. Il ne contient ni vos lieux, ni
+			votre position, ni votre compte. Il sert seulement à corriger l'appli&nbsp;; Google le garde 90 jours.
 		</p>
 		<h2 id="appli">L'appli Android sans compte</h2>
 		<p>
 			Dans l'appli, la cloche d'un lieu demande les alertes de ce lieu sans compte. Quand une cloche est
-			allumée, le site garde pour votre téléphone : son jeton Firebase Cloud Messaging ; une empreinte
-			(SHA-256) du secret que l'appli a reçu (le secret lui-même reste dans l'appli) ; pour chaque lieu à
-			cloche, son nom, son point arrondi à environ un kilomètre, un rayon et le niveau le plus bas voulu ; la
-			langue, le fuseau horaire et le choix d'heures calmes ; les dates d'ajout, de dernier passage de l'appli
-			et de dernier envoi, et le nombre d'envois échoués de suite ; les alertes qui ont touché ces lieux, 30
-			jours. Rien qui dise qui vous êtes : ni nom, ni compte, ni adresse IP. Les notifications passent par
-			Google comme ci-dessus, avec les noms de vos lieux.
+			allumée, le site garde pour votre téléphone&nbsp;: son jeton Firebase Cloud Messaging&nbsp;; une
+			empreinte (SHA-256) du secret que l'appli a reçu (le secret lui-même reste dans l'appli)&nbsp;; pour
+			chaque lieu à cloche, son nom, son point arrondi à environ un kilomètre, un rayon et le niveau le plus
+			bas voulu&nbsp;; la langue, le fuseau horaire et le choix d'heures calmes&nbsp;; les dates d'ajout, de
+			dernier passage de l'appli et de dernier envoi, et le nombre d'envois échoués de suite&nbsp;; les
+			alertes qui ont touché ces lieux, 30 jours. Rien qui dise qui vous êtes&nbsp;: ni nom, ni compte, ni
+			adresse IP. Les notifications passent par Google comme ci-dessus, avec les noms de vos lieux.
 		</p>
 		<p>
-			Le lieu « Ici » de l'appli suit le téléphone : sa position approximative est relue chaque fois que
+			Le lieu « Ici » de l'appli suit le téléphone&nbsp;: sa position approximative est relue chaque fois que
 			l'appli s'ouvre, jamais en arrière-plan. Elle ne quitte le téléphone qu'arrondie à environ un kilomètre,
 			pour lire la météo de ce point et le nom de la ville la plus proche, comme un lieu cherché par son nom.
 			Si « Ici » a une cloche, le point gardé pour elle suit le téléphone de la même façon.
@@ -164,9 +168,9 @@
 		<p>
 			Si vous demandez la pluie imminente pour un lieu, le site garde en plus, pour ce lieu, le délai d'avance
 			voulu et sa dernière lecture, et les averses annoncées, 30 jours. Elle ne vaut que pour un lieu
-			enregistré avec son point : elle ne suit jamais le téléphone, et un lieu qui change de point la perd. Sa
-			notification passe par Google comme les autres : son titre et son texte disent le nom du lieu et l'heure
-			de la pluie.
+			enregistré avec son point&nbsp;: elle ne suit jamais le téléphone, et un lieu qui change de point la
+			perd. Sa notification passe par Google comme les autres&nbsp;: son titre et son texte disent le nom du
+			lieu et l'heure de la pluie.
 		</p>
 		<p>
 			Si vous demandez à être prévenu d'un bon créneau sur un spot ou de la neige fraîche sur un domaine
@@ -198,57 +202,68 @@
 		</p>
 		<p id="compteur">
 			Une fois par jour, l'appli et ses widgets disent bonjour au site, chacun de son côté, avec trois choses
-			seulement : « Android », la version de l'appli, et « appli » ou « widget ». Le site ajoute un au compte
-			de ce jour et ne garde rien d'autre : ni jeton, ni secret, ni adresse IP, rien qui distingue un
-			téléphone d'un autre. Ce compte dit combien de téléphones ont ouvert Vigie ce jour-là, pas lesquels ; il
-			est gardé tant que le site existe. Contre les abus, l'adresse IP compte les bonjours en mémoire pendant
-			une heure, puis elle est oubliée.
+			seulement&nbsp;: « Android », la version de l'appli, et « appli » ou « widget ». Le site ajoute un au
+			compte de ce jour et ne garde rien d'autre&nbsp;: ni jeton, ni secret, ni adresse IP, rien qui distingue
+			un téléphone d'un autre. Ce compte dit combien de téléphones ont ouvert Vigie ce jour-là, pas
+			lesquels&nbsp;; il est gardé tant que le site existe. Contre les abus, l'adresse IP compte les bonjours
+			en mémoire pendant une heure, puis elle est oubliée.
 		</p>
 		<h2>Combien de temps</h2>
 		<ul>
-			<li>Le compte : jusqu'à ce que vous le supprimiez, ou deux ans sans aucune utilisation.</li>
-			<li>Une session : 30 jours après sa dernière utilisation.</li>
-			<li>Une invitation : 30 jours après sa date d'expiration.</li>
+			<li>Le compte&nbsp;: jusqu'à ce que vous le supprimiez, ou deux ans sans aucune utilisation.</li>
+			<li>Une session&nbsp;: 30 jours après sa dernière utilisation.</li>
+			<li>Une invitation&nbsp;: 30 jours après sa date d'expiration.</li>
 			<li>
-				Un code de secours : jusqu'à ce que vous en fassiez d'autres, ou 30 jours après son utilisation.
+				Un code de secours&nbsp;: jusqu'à ce que vous en fassiez d'autres, ou 30 jours après son utilisation.
 			</li>
-			<li>La vérification d'une passkey en cours : 5 minutes.</li>
-			<li>Votre adresse e-mail et le lien avec votre compte Google : autant que le compte.</li>
-			<li>Un code envoyé par e-mail : un jour (il ne sert que 10 minutes).</li>
-			<li>L'abonnement et son historique : autant que le compte.</li>
+			<li>La vérification d'une passkey en cours&nbsp;: 5 minutes.</li>
+			<li>Votre adresse e-mail et le lien avec votre compte Google&nbsp;: autant que le compte.</li>
+			<li>Un code envoyé par e-mail&nbsp;: un jour (il ne sert que 10 minutes).</li>
+			<li>L'abonnement et son historique&nbsp;: autant que le compte.</li>
 			<li>
-				Un appareil : jusqu'à ce que vous le retiriez, que son navigateur s'en désabonne, ou après 5 envois
-				échoués de suite.
+				Un appareil&nbsp;: jusqu'à ce que vous le retiriez, que son navigateur s'en désabonne, ou après 5
+				envois échoués de suite.
 			</li>
-			<li>Les alertes de vos zones : 30 jours, ou tant que l'alerte est en cours.</li>
-			<li>La pluie imminente d'une zone : tant que la zone existe ; les averses annoncées : 30 jours.</li>
-			<li>Un créneau ou la neige fraîche : tant que vous le gardez ; ce qui a été annoncé : 30 jours.</li>
-			<li>Les rafales ou la grêle d'un lieu : tant que le lieu existe ; ce qui a été annoncé : 30 jours.</li>
-			<li>Les aurores d'un lieu : tant que le lieu existe ; ce qui a été annoncé : 30 jours.</li>
+			<li>Les alertes de vos zones&nbsp;: 30 jours, ou tant que l'alerte est en cours.</li>
 			<li>
-				Vos trajets réguliers et leurs horaires : tant que vous les gardez (effacés avec le compte ou après 60
-				jours d'inactivité pour un appareil sans compte) ; les déclenchements : 30 jours.
+				La pluie imminente d'une zone&nbsp;: tant que la zone existe&nbsp;; les averses annoncées&nbsp;: 30
+				jours.
 			</li>
 			<li>
-				Les sauvegardes de la base, faites chaque jour : 7 jours au plus. Un compte supprimé en disparaît dans
-				ce délai.
+				Un créneau ou la neige fraîche&nbsp;: tant que vous le gardez&nbsp;; ce qui a été annoncé&nbsp;: 30
+				jours.
+			</li>
+			<li>
+				Les rafales ou la grêle d'un lieu&nbsp;: tant que le lieu existe&nbsp;; ce qui a été annoncé&nbsp;: 30
+				jours.
+			</li>
+			<li>
+				Les aurores d'un lieu&nbsp;: tant que le lieu existe&nbsp;; ce qui a été annoncé&nbsp;: 30 jours.
+			</li>
+			<li>
+				Vos trajets réguliers et leurs horaires&nbsp;: tant que vous les gardez (effacés avec le compte ou
+				après 60 jours d'inactivité pour un appareil sans compte)&nbsp;; les déclenchements&nbsp;: 30 jours.
+			</li>
+			<li>
+				Les sauvegardes de la base, faites chaque jour&nbsp;: 7 jours au plus. Un compte supprimé en disparaît
+				dans ce délai.
 			</li>
 		</ul>
 		<h2>Cookies</h2>
 		<p>
-			Deux cookies, tous deux nécessaires : <code>vigie-session</code> (votre connexion, 30 jours, illisible
-			par les scripts de la page) et <code>vigie-lang</code> (la langue choisie, un an). Le thème clair ou
-			sombre est gardé dans votre navigateur, pas sur le site, comme les lieux suivis sans compte sur la page
-			« Autour de moi » : ils ne sont pas envoyés au site (sauf si vous demandez, sur « Mes lieux », à les
-			ajouter à votre compte), et effacer les données du site dans le navigateur les efface. Pendant une
-			connexion avec Google, un troisième cookie, <code>vigie-google</code>, garde 10 minutes de quoi vérifier
-			le retour de Google ; il est effacé au retour.
+			Deux cookies, tous deux nécessaires&nbsp;: <code>vigie-session</code> (votre connexion, 30 jours,
+			illisible par les scripts de la page) et <code>vigie-lang</code> (la langue choisie, un an). Le thème
+			clair ou sombre est gardé dans votre navigateur, pas sur le site, comme les lieux suivis sans compte sur
+			la page « Autour de moi »&nbsp;: ils ne sont pas envoyés au site (sauf si vous demandez, sur « Mes lieux
+			», à les ajouter à votre compte), et effacer les données du site dans le navigateur les efface. Pendant
+			une connexion avec Google, un troisième cookie, <code>vigie-google</code>, garde 10 minutes de quoi
+			vérifier le retour de Google&nbsp;; il est effacé au retour.
 		</p>
 		<h2>Vos droits</h2>
 		<p>
 			Depuis <a href="/account">votre compte</a>, vous pouvez télécharger tout ce que le site garde sur vous
-			et supprimer le compte : la suppression efface tout de suite le compte, son adresse e-mail et le lien
-			avec Google, ses passkeys, ses sessions, ses zones, ses lieux et ses pages, ses appareils et ses
+			et supprimer le compte&nbsp;: la suppression efface tout de suite le compte, son adresse e-mail et le
+			lien avec Google, ses passkeys, ses sessions, ses zones, ses lieux et ses pages, ses appareils et ses
 			alertes, et les sauvegardes l'oublient sous 7 jours. Vous pouvez aussi saisir la CNIL (<a
 				href="https://www.cnil.fr">cnil.fr</a
 			>).

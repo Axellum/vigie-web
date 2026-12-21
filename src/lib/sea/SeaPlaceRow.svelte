@@ -3,7 +3,7 @@
 	// position is known. A bathing site says the class of its water over 2021 to 2024 in words, never in a colour: the class is a
 	// context, not a green light, and a colour would read as one. Every figure is the API's; what it did not give is left out.
 	import { number } from '#lib/format.js';
-	import type { Lang } from '#lib/i18n.js';
+	import { colon, type Lang } from '#lib/i18n.js';
 	import type { SeaPlace } from './places.js';
 	import { placesText, placeTitle, placeWhere } from './places-text.js';
 
@@ -25,7 +25,7 @@
 		<strong>{placeTitle(lang, place)}</strong>
 		{#if where}<span class="muted small">{where}</span>{/if}
 		{#if place.type === 'bathing' && place.quality}
-			<span class="small">{t('quality')} : <b>{t(`quality.${place.quality}`)}</b></span>
+			<span class="small">{t('quality')}{colon(lang)} <b>{t(`quality.${place.quality}`)}</b></span>
 		{/if}
 		{#if uses}<span class="muted small">{t('uses', { list: uses })}</span>{/if}
 	</span>

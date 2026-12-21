@@ -6,7 +6,7 @@
 	import Credits from '#lib/components/Credits.svelte';
 	import MapView from '#lib/components/MapView.svelte';
 	import Seo from '#lib/components/Seo.svelte';
-	import { countryName, t } from '#lib/i18n.js';
+	import { colon, countryName, t } from '#lib/i18n.js';
 	import type { Borders } from '#lib/near.js';
 	import {
 		feedState,
@@ -226,7 +226,8 @@
 	{/if}
 
 	{#if data.generated}<p class="muted small">
-			{travel(lang, 'checked')} : {travelDate(lang, data.generated)}
+			{travel(lang, 'checked')}{colon(lang)}
+			{travelDate(lang, data.generated)}
 		</p>{/if}
 	<Credits {lang} credits={[data.attribution, ...healthCredits(data.health)]} />
 </div>

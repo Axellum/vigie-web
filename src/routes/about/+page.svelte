@@ -20,31 +20,31 @@
 		</p>
 		<h2>L'appli Android en test</h2>
 		<p>
-			Vigie existe aussi en appli Android, en test fermé sur Google Play avant sa sortie. Pour l'essayer :
-			rejoignez le groupe des testeurs avec le compte Google de votre téléphone, acceptez le test, puis
-			installez l'appli et gardez-la 14 jours. <a href="/testers">Devenir testeur</a>
+			Vigie existe aussi en appli Android, en test fermé sur Google Play avant sa sortie. Pour
+			l'essayer&nbsp;: rejoignez le groupe des testeurs avec le compte Google de votre téléphone, acceptez le
+			test, puis installez l'appli et gardez-la 14 jours. <a href="/testers">Devenir testeur</a>
 		</p>
 		<h2>Ce que Vigie n'est pas</h2>
 		<p>
-			Vigie n'est pas un service d'alerte officiel. Les alertes sont relayées depuis des flux publics : elles
-			peuvent arriver en retard, être incomplètes ou fausses, et aucune disponibilité n'est promise. Suivez
-			les consignes de vos autorités et des services météorologiques nationaux.
+			Vigie n'est pas un service d'alerte officiel. Les alertes sont relayées depuis des flux publics&nbsp;:
+			elles peuvent arriver en retard, être incomplètes ou fausses, et aucune disponibilité n'est promise.
+			Suivez les consignes de vos autorités et des services météorologiques nationaux.
 		</p>
 		<h2>Les textes officiels</h2>
 		<p>
 			Les textes des vigilances sont affichés tels que l'émetteur les a écrits, dans sa langue, sans
-			traduction ni résumé. Le niveau et le phénomène affichés par Vigie sont dérivés de ceux de la source ;
-			le niveau d'origine est donné sur chaque fiche.
+			traduction ni résumé. Le niveau et le phénomène affichés par Vigie sont dérivés de ceux de la
+			source&nbsp;; le niveau d'origine est donné sur chaque fiche.
 		</p>
 		<h2>Vie privée</h2>
 		<p>
 			Pas d'inscription obligatoire, pas de publicité, pas de mesure d'audience sur le site, aucun script ni
-			police d'un tiers. Le seul cookie retient la langue choisie ; le thème est gardé dans votre navigateur.
-			Le fond de carte est chargé depuis OpenFreeMap, et le relief, la photo aérienne et les plages de la
-			France depuis l'IGN : ils reçoivent donc votre adresse IP comme tout site que vous visitez (les calques
-			de l'IGN s'éteignent dans la famille « Carte »). L'appli Android, elle, compte seulement combien de
-			téléphones l'ouvrent chaque jour, sans savoir lesquels (voir <a href="/privacy#compteur"
-				>Confidentialité</a
+			police d'un tiers. Le seul cookie retient la langue choisie&nbsp;; le thème est gardé dans votre
+			navigateur. Le fond de carte est chargé depuis OpenFreeMap, et le relief, la photo aérienne et les
+			plages de la France depuis l'IGN&nbsp;: ils reçoivent donc votre adresse IP comme tout site que vous
+			visitez (les calques de l'IGN s'éteignent dans la famille « Carte »). L'appli Android, elle, compte
+			seulement combien de téléphones l'ouvrent chaque jour, sans savoir lesquels (voir <a
+				href="/privacy#compteur">Confidentialité</a
 			>).
 		</p>
 		{#if data.accounts}
@@ -55,18 +55,18 @@
 			</p>
 		{/if}
 		<p>
-			Sur la page « Autour de moi », le lieu que vous choisissez reste dans votre navigateur : les vigilances
-			et les catastrophes autour de lui y sont calculées. Seuls le nom que vous cherchez et une position
-			arrondie à environ 5 km, pour la météo, sont envoyés au site ; il ne les garde pas avec votre adresse
-			IP.
+			Sur la page « Autour de moi », le lieu que vous choisissez reste dans votre navigateur&nbsp;: les
+			vigilances et les catastrophes autour de lui y sont calculées. Seuls le nom que vous cherchez et une
+			position arrondie à environ 5 km, pour la météo, sont envoyés au site&nbsp;; il ne les garde pas avec
+			votre adresse IP.
 		</p>
 		<h2>Mentions légales</h2>
 		<p>
-			Éditeur : Axel Duviella, particulier, à titre non professionnel (France). Contact :
+			Éditeur&nbsp;: Axel Duviella, particulier, à titre non professionnel (France). Contact&nbsp;:
 			<a href="https://github.com/Axellum">github.com/Axellum</a>.
 		</p>
 		<p>
-			Hébergeur : Oracle France SAS, 6 avenue de Messine, 75008 Paris, France, +33 1 57 60 20 20 (<a
+			Hébergeur&nbsp;: Oracle France SAS, 6 avenue de Messine, 75008 Paris, France, +33 1 57 60 20 20 (<a
 				href="https://www.oracle.com/fr/cloud/">oracle.com</a
 			>). Le serveur est dans la région Oracle Cloud de Marseille, en France.
 		</p>

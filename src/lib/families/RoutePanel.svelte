@@ -2,7 +2,7 @@
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import { creditText } from '#lib/credits.js';
 	import { dateTime, number } from '#lib/format.js';
-	import { countryName, translator, type Key, type Lang } from '#lib/i18n.js';
+	import { colon, countryName, translator, type Key, type Lang } from '#lib/i18n.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { rainTone } from '#lib/widget/stripTones.js';
 	import type { Place } from '#lib/near.js';
@@ -459,7 +459,7 @@
 				{/if}
 				{#if route.profile === 'foot'}
 					<div class="chips pace-row" role="radiogroup" aria-label={tr('route.pace.label')}>
-						<span class="small muted">{tr('route.pace.label')}:</span>
+						<span class="small muted">{tr('route.pace.label')}{colon(lang)}</span>
 						{#each ['slow', 'normal', 'fast'] as const as pace (pace)}
 							<button
 								type="button"
@@ -711,7 +711,8 @@
 					</ul>
 					{#if gm.profile}
 						<p class="small muted">
-							{tr('route.profile.label')}: {tr(`route.profile.${gm.profile}` as Key)}
+							{tr('route.profile.label')}{colon(lang)}
+							{tr(`route.profile.${gm.profile}` as Key)}
 						</p>
 					{/if}
 					<div class="btn-row">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { t, type Key } from './i18n';
+import { colon, t, type Key } from './i18n';
 import fr from './i18n/fr.js';
 import en from './i18n/en.js';
 
@@ -29,6 +29,11 @@ describe('French typography', () => {
 		expect(t('fr', 'places.removeAsk', { name: 'Gare : quai 2 ; « Nord »' })).toContain(
 			'Gare : quai 2 ; « Nord »'
 		);
+	});
+
+	it('writes the « : » of a label in the markup as each language does', () => {
+		expect(colon('fr')).toBe('\u00a0:');
+		expect(colon('en')).toBe(':');
 	});
 
 	it('leaves English as it is written', () => {
