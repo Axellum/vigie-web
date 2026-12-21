@@ -1,3 +1,4 @@
+import { expandDrawer } from './layers';
 import { expect, test } from './test';
 
 // The home page reads the world alerts again every minute. Read from a copy the site could not read again, they are said old,
@@ -22,6 +23,8 @@ test('the world alerts of an old copy are said old, kept three hours at most whe
 	await page.clock.install();
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	// The list of alerts, and its note, are drawn in the side panel, folded at first on a phone.
+	await expandDrawer(page);
 	const note = page.locator('.stale-hazards');
 	const apiDown = page.getByText("L'API Vigie ne répond pas pour le moment.");
 	await expect(note).toHaveCount(0);
