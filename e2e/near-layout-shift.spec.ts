@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 // "Near me" opened with a place in its address does not jump while it loads: its room is kept from the first paint (src/app.html
 // marks the page, src/routes/near/+page.svelte draws CardSkeleton), the line of the sentence and the room of the climate's card
