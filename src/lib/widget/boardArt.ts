@@ -3,9 +3,18 @@
 // its own (`static/ha-card/vigie-card.js`: hoursBlock, daysBlock).
 import type { Lang } from '../i18n';
 import { rounded } from '../rounded';
-import { BOLT_PATH, glow, r1, stormColour, tempColour, type BoardPalette, type FriseColumn } from './board';
+import {
+	BOLT_PATH,
+	glow,
+	headTile,
+	r1,
+	stormColour,
+	tempColour,
+	type BoardPalette,
+	type FriseColumn
+} from './board';
 import { ICON_BOX, ICON_ROLE, ICONS, type IconKind } from './familyIcons';
-import { stripTone, toneTheme } from './stripTones';
+import { readableOn, stripTone, toneTheme } from './stripTones';
 
 let seq = 0;
 /** Ids of their own for the gradients and masks of each drawing: several drawings share the page. */
@@ -78,12 +87,15 @@ export interface FriseOptions {
 	/** The size of the temperatures; the labels and the rain are a little smaller. */
 	temp?: number;
 	label?: number;
+	/** A glass under the columns, full width (the sky's theme: the glass of the widget's cards, `SKY_GLASS`). */
+	glass?: string;
 }
 
 /**
- * The columns of the frise in a drawing `w` × `h` (the sketch's `colsMini`): the hour or the day, its icon, its temperature (the
- * highest over the lowest for a narrow day, side by side otherwise), and under the temperature of an hour its rain when there is
- * room. No ring: the box of the hour before them is « now ».
+ * The columns of the frise in a drawing `w` × `h` (the sketch's `colsMini`): the hour or the day on a tile of its own, as the
+ * card's headers (`headTile`, the owner's choice C on 2026-12-20), its icon, its temperature (the highest over the lowest for a
+ * narrow day, side by side otherwise), and under the temperature of an hour its rain when there is room. No ring: the box of the
+ * hour before them is « now ».
  */
 export function friseSvg(
 	P: BoardPalette,
@@ -104,14 +116,23 @@ export function friseSvg(
 		yTemp = Math.min(h - 4, yIcon + ic / 2 + ts + 1);
 	const room = h - yTemp >= ts - 1;
 	let defs = '',
-		s = '';
+		s = o.glass
+			? `<rect x="0" y="0" width="${r1(w)}" height="${r1(h)}" rx="8" fill="${o.glass}" data-glass=""/>`
+			: '';
+	const dark = toneTheme(P.text) === 'dark';
+	// The tile reaches 3 px under the foot of the hour and stops where the icon's box and the bolt of a storm begin (`yLab + 3`):
+	// it never runs over them.
+	const tileH = r1(yLab + 2);
 	list.forEach((x, i) => {
 		const id = uid(),
 			cx = cw * (i + 0.5);
 		defs += glowGradient(P, id, x.sun, x.day);
 		s += `<rect x="${r1(cw * i + 1)}" y="0" width="${r1(Math.max(1, cw - 2))}" height="${r1(h)}" rx="6" fill="url(#${id})"/>`;
 		const label = x.name ?? (x.ts != null ? hourLabel(lang, x.ts, o.offsetS, cw < 26) : '');
-		s += text(cx, yLab, ls, P.t2, label);
+		const tile = headTile(P, x.sun, x.day);
+		s += `<rect x="${r1(cw * i + 2)}" y="1" width="${r1(Math.max(1, cw - 4))}" height="${tileH}" rx="5" fill="${tile}" data-head=""/>`;
+		// White on the dark tiles, the hour's ink made to read on the light one.
+		s += text(cx, yLab, ls, dark ? '#F6F8FB' : readableOn(P.t2, [tile]), label);
 		s += iconSvg(P, x.kind, ic, { x: cx, y: yIcon });
 		// A stormy hour or day: the card's bolt at the top right of its icon, under its label, in the colour of its level.
 		if (x.storm)
