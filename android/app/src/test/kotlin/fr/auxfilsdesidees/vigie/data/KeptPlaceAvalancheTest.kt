@@ -297,6 +297,60 @@ class KeptPlaceAvalancheTest {
   }
 
   @Test(timeout = 10_000)
+  fun `a place far from a border in a cell whose node is near one still asks for the cell, decided on the node alone`() = runTest {
+    // ADR 0092: the place is 0.015 deg from the nearest outline, its 0.01 deg node 44.90/6.62 only 0.0096 deg
+    val place = Place("Près du Thabor", 44.904, 6.624, "Provence-Alpes-Côte d'Azur")
+    val all = outlines.euregio + outlines.bra
+    assertTrue(all.minOf { GeoGeometry.polygonsDistanceDeg(it.polygons, place.lat, place.lon) } > AvalancheRegions.NODE_BORDER_REACH_DEG)
+
+    val asked = mutableListOf<String>()
+    val repo =
+      VigieRepository.forTest(
+        baseUrl = "https://api.test",
+        clock = { nowSec * 1000 },
+        io = UnconfinedTestDispatcher(testScheduler),
+        avalancheRegions = { outlines },
+      ) { url, _ ->
+        asked += url
+        when {
+          "/v1/point" in url -> fixture.getValue("briancon_point_node").toString()
+          "/v1/avalanches" in url -> fixture.getValue("briancon_avalanches_node_cell").toString()
+          "/v1/vigilances" in url -> """{"server_utc":$nowSec,"countries":["FR"],"vigilances":[],"coverage":[{"status":"ok"}]}"""
+          else -> "{}"
+        }
+      }
+    repo.load(place, emptyList())
+    assertTrue(asked.toString(), asked.any { it == "https://api.test/v1/avalanches?lat=44.90&lon=6.62&cell=0.01" })
+  }
+
+  @Test(timeout = 10_000)
+  fun `an expired bulletin keeps its end, so the home page hides the pill rather than show it with no end`() = runTest {
+    val after = VigieParser.isoSeconds("2026-12-20T18:00:00Z")!!
+    val live = fixture.getValue("briancon_avalanches_node_cell").toString()
+    val expired = live.replace("\"is_expired\":false", "\"is_expired\":true")
+    assertTrue("the fixture has bulletins in force", expired != live)
+    val repo =
+      VigieRepository.forTest(
+        baseUrl = "https://api.test",
+        clock = { after * 1000 },
+        io = UnconfinedTestDispatcher(testScheduler),
+        avalancheRegions = { outlines },
+      ) { url, _ ->
+        when {
+          "/v1/point" in url -> fixture.getValue("briancon_point_node").toString()
+          "/v1/avalanches" in url -> expired
+          "/v1/vigilances" in url -> """{"server_utc":$after,"countries":["FR"],"vigilances":[],"coverage":[{"status":"ok"}]}"""
+          else -> "{}"
+        }
+      }
+    val av = repo.load(briancon, emptyList()).point.season.avalanche
+    assertEquals("Queyras", av?.regionName)
+    assertEquals(VigieParser.isoSeconds("2026-12-20T17:00:00Z"), av!!.validUntilUtc)
+    val pill = HomeBoard.seasonPill(repo.load(briancon, emptyList()).point, after)
+    assertTrue("no avalanche pill past the bulletin's end: ${pill?.text}", pill == null || !pill.text.startsWith("Avalanches"))
+  }
+
+  @Test(timeout = 10_000)
   fun `Belledonne place whose 0_01 node sits on the Chartreuse edge picks Belledonne 3 from cell_regions`() = runTest {
     val belledonnePlace = Place("BelledonneEdge", 45.22758, 5.85494, "Auvergne-Rhône-Alpes")
     assertEquals(45.23 to 5.85, Geo.gridNode2(belledonnePlace.lat, belledonnePlace.lon, 0.01))

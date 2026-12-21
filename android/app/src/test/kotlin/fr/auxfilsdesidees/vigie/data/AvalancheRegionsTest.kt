@@ -134,7 +134,21 @@ class AvalancheRegionsTest {
   }
 
   @Test(timeout = 10_000)
-  fun `parseAvalanches ignores expired bulletins when computing validUntilUtc`() {
+  fun `nodeNearBorder reaches a node 0_0096 deg from an outline, not one 0_0136 deg away`() {
+    val all = outlines.euregio + outlines.bra
+    fun nearest(lat: Double, lon: Double) = all.minOf { GeoGeometry.polygonsDistanceDeg(it.polygons, lat, lon) }
+    // a node between half the reach and the reach: a place of its cell can still sit within the tolerance of a massif
+    val near = nearest(44.90, 6.62)
+    assertTrue("node 44.90/6.62 at $near deg", near > 0.008 && near < 0.012)
+    assertTrue(AvalancheRegions.nodeNearBorder(outlines, 44.90, 6.62))
+    // a node beyond the reach: no place of its cell can
+    val far = nearest(44.88, 6.64)
+    assertTrue("node 44.88/6.64 at $far deg", far > AvalancheRegions.NODE_BORDER_REACH_DEG && far < 0.014)
+    assertFalse(AvalancheRegions.nodeNearBorder(outlines, 44.88, 6.64))
+  }
+
+  @Test(timeout = 10_000)
+  fun `parseAvalanches takes the bulletin in force, and keeps the end of an expired one when none is`() {
     val json =
       """
       {
@@ -179,6 +193,7 @@ class AvalancheRegionsTest {
     val queyras = parsed.cellRegions.first { it.regionId == "FR-BRA-17" }
     val thabor = parsed.cellRegions.first { it.regionId == "FR-BRA-13" }
     assertEquals(expectedActive, queyras.validUntilUtc)
-    assertNull(thabor.validUntilUtc)
+    // all of Thabor's bulletins have expired: their end is kept (in the past), never dropped for an open bulletin
+    assertEquals(VigieParser.isoSeconds("2026-12-19T17:00:00Z"), thabor.validUntilUtc)
   }
 }

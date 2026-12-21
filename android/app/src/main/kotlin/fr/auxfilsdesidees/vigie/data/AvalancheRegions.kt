@@ -191,17 +191,23 @@ object AvalancheRegions {
     )
   }
 
+  /**
+   * The end of the bulletin in force: the first one not expired; when all have expired, the latest end among them, kept
+   * as `/v1/point` keeps it (`VigieParser`), so that the home page sees a past date and hides the pill rather than taking
+   * a missing date for an open one.
+   */
   private fun firstValidUntil(bulletins: JsonArray?): Long? {
     if (bulletins == null) return null
+    var expiredUntil: Long? = null
     for (el in bulletins) {
       val b = el as? JsonObject ?: continue
-      if (b["is_expired"].bool() == true) continue
       val id = b["bulletin_id"].str() ?: continue
       if (id.isEmpty()) continue
-      val until = b["valid_until"].str()?.let(VigieParser::isoSeconds)
-      if (until != null) return until
+      val until = b["valid_until"].str()?.let(VigieParser::isoSeconds) ?: continue
+      if (b["is_expired"].bool() != true) return until
+      if (expiredUntil == null || until > expiredUntil) expiredUntil = until
     }
-    return null
+    return expiredUntil
   }
 
   /**
