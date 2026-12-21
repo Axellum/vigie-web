@@ -126,9 +126,14 @@ async function copyOf(request: Request, url: URL, kind: 'pages' | 'data'): Promi
 	return cache.match(request, { ignoreVary: true });
 }
 
-/** The network first; its answer kept in the language it is in; the copy in the visit's language without a network or on a 502/504. */
+/**
+ * The network first; its answer kept in the language it is in; the copy in the visit's language without a network, or for
+ * a page while the front answers 502 or 504 if that copy is less than five minutes old (`answerNetworkFirst`).
+ */
 function networkFirst(event: FetchEvent, url: URL, kind: 'pages' | 'data'): Promise<Response> {
 	return answerNetworkFirst({
+		kind,
+		now: () => Date.now(),
 		fetch: () => network(event),
 		copy: () => copyOf(event.request, url, kind),
 		noteLang: (response) => noteLang(event, response),

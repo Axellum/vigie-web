@@ -1,7 +1,9 @@
 // How the service worker (src/service-worker/index.ts) answers each request, kept here without the worker's globals so
 // that it can be tested. The worker exists so that a second visit, and a visit without a network, shows something at
 // once; an alert site must not show old alerts as current, so how long a copy may stand in for the network is the
-// answer's own Cache-Control: the copy is never older than what the browser's own cache could have served.
+// answer's own Cache-Control: the copy is never older than what the browser's own cache could have served. Online, the
+// only other copy shown is a page's of less than five minutes, while the front answers 502 or 504 (a restart of the site:
+// `answerNetworkFirst`); data never comes from a copy past its Cache-Control while there is a network.
 import { asLang, type Lang } from './i18n';
 import { fromKeptCopy, isDataImage } from './swCache';
 
@@ -149,9 +151,10 @@ export function mayKeep(status: number, cacheControl: string | null): boolean {
 }
 
 /**
- * Whether an HTTP error status from the front should fall back to a kept copy when one exists:
- * - `502` (Bad Gateway) and `504` (Gateway Timeout): what the Caddy front answers during a short restart of the site
- *   (or when the Vigie API does not answer a page or `/data/*` route); a kept copy is better than an error page.
+ * Whether an HTTP error status from the front may fall back to a kept copy of a page (`answerNetworkFirst`, with its age):
+ * - `502` (Bad Gateway) and `504` (Gateway Timeout): what the Caddy front answers during a short restart of the site; the
+ *   site answers 502 itself while the Vigie API does not answer (`/data/hazards.json`, `/data/point.json`, an alert), which
+ *   is why a copy stands in only for a page, and only a recent one.
  * - Not `503`: the site uses `503` on purpose (daily budget used up on `/data/point.json`, `card.json`, `aurora.json`,
  *   `eclipse.json`, or an unavailable catalogue on `/data/places.json`, `/sea/places/[id]`, `/mountain/[id]`), which the
  *   page reads and shows to the visitor.
@@ -161,8 +164,18 @@ export function fallbackOnStatus(status: number): boolean {
 	return status === 502 || status === 504;
 }
 
-/** What `answerNetworkFirst` needs of the worker: the network, the kept copy, language noting, and keeping a copy. */
+/**
+ * How old, in seconds, a kept copy of a page may be to stand in for a 502 or 504 of the front: the time the site takes to
+ * restart while it is deployed. An older copy would show a page as current that is not; the error goes through.
+ */
+export const GATEWAY_COPY_MAX_AGE = 5 * 60;
+
+/** What `answerNetworkFirst` needs of the worker: what is asked, its clock, the network, the kept copy, language noting, and keeping a copy. */
 export interface NetworkFirstWorker {
+	/** A page (or the data of a page the site's router asks for), or `/data/*`. */
+	kind: 'pages' | 'data';
+	/** The worker's clock, in milliseconds (`Date.now`), against which the age of a copy is read (`ageOf`). */
+	now(): number;
 	fetch(): Promise<Response>;
 	copy(): Promise<Response | undefined>;
 	noteLang(response: Response): Lang | null;
@@ -170,16 +183,20 @@ export interface NetworkFirstWorker {
 }
 
 /**
- * The answer of the worker to a network-first request (`page` or `data`; src/service-worker/index.ts only wires it).
- * On a 502 or 504 from the front, returns the kept copy (with its original `x-vigie-kept-at` header, without re-caching
- * it), or the error response as is if no copy exists or reading the cache fails.
+ * The answer of the worker to a network-first request (`page` or `data`; src/service-worker/index.ts only wires it): the
+ * network's, kept in the language it is in; the kept copy without a network.
+ * On a 502 or 504 from the front, a page gets its kept copy (with its original `x-vigie-kept-at` header, not kept again)
+ * if that copy is less than `GATEWAY_COPY_MAX_AGE` old; otherwise, and always for data, the error goes through as is, and
+ * the page keeps what it shows (it never reads an old copy as fresh: `/data/hazards.json` says `stale: false`).
  */
 export async function answerNetworkFirst(worker: NetworkFirstWorker): Promise<Response> {
 	try {
 		const response = await worker.fetch();
 		if (fallbackOnStatus(response.status)) {
+			if (worker.kind !== 'pages') return response;
 			try {
-				return (await worker.copy()) ?? response;
+				const copy = await worker.copy();
+				return copy && ageOf(copy.headers, worker.now()) < GATEWAY_COPY_MAX_AGE ? copy : response;
 			} catch {
 				return response;
 			}

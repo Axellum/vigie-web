@@ -7,6 +7,7 @@ import {
 	cachesToDelete,
 	dataStrategy,
 	fallbackOnStatus,
+	GATEWAY_COPY_MAX_AGE,
 	type ImageWorker,
 	imageStrategy,
 	isImmutableRadarTile,
@@ -290,10 +291,13 @@ describe('the answer to a network-first page or data request', () => {
 
 	function worker(
 		network: (() => Response) | 'offline',
-		copy: (() => Promise<Response | undefined>) | Response | undefined
+		copy: (() => Promise<Response | undefined>) | Response | undefined,
+		kind: 'pages' | 'data' = 'pages'
 	) {
 		const calls = { fetch: 0, copy: 0, noteLang: 0, kept: [] as Array<{ lang: string; response: Response }> };
 		const w: NetworkFirstWorker = {
+			kind,
+			now: () => now,
 			async fetch() {
 				calls.fetch++;
 				if (network === 'offline') throw new TypeError('Failed to fetch');
@@ -316,7 +320,7 @@ describe('the answer to a network-first page or data request', () => {
 		return { w, calls };
 	}
 
-	it('serves the kept copy on 502 and 504, keeping its age header and never re-caching it', async () => {
+	it('serves a page its kept copy on 502 and 504, keeping its age header and never re-caching it', async () => {
 		for (const status of [502, 504]) {
 			const stored = keptCopy('kept page', 120);
 			const expectedKeptAt = stored.headers.get(KEPT_AT);
@@ -328,6 +332,44 @@ describe('the answer to a network-first page or data request', () => {
 			expect(Math.round(ageOf(answer.headers, now)), `status ${status}`).toBe(120);
 			expect(calls.copy, `status ${status}`).toBe(1);
 			expect(calls.noteLang, `status ${status}`).toBe(0);
+			expect(calls.kept, `status ${status}`).toHaveLength(0);
+		}
+	});
+
+	it('serves a page its copy on a 502 only while it is less than five minutes old: 4 min 59 s, not 5 min 01 s', async () => {
+		expect(GATEWAY_COPY_MAX_AGE).toBe(300);
+		for (const status of [502, 504]) {
+			const young = worker(() => new Response('bad gateway', { status }), keptCopy('kept page', 299));
+			const served = await answerNetworkFirst(young.w);
+			expect(served.status, `status ${status}`).toBe(200);
+			expect(await served.text(), `status ${status}`).toBe('kept page');
+
+			const old = worker(() => new Response('bad gateway', { status }), keptCopy('kept page', 301));
+			const passed = await answerNetworkFirst(old.w);
+			expect(passed.status, `status ${status}`).toBe(status);
+			expect(await passed.text(), `status ${status}`).toBe('bad gateway');
+			expect(old.calls.kept, `status ${status}`).toHaveLength(0);
+		}
+		// The age is the copy's own (`ageOf`): one the server made 6 min ago and the worker kept 1 min ago is 6 min old.
+		const fromBrowserCache = new Response('kept page', {
+			headers: { date: new Date(now - 360_000).toUTCString(), [KEPT_AT]: String(now - 60_000) }
+		});
+		expect(
+			(await answerNetworkFirst(worker(() => new Response('', { status: 502 }), fromBrowserCache).w)).status
+		).toBe(502);
+	});
+
+	it('never serves data a copy on 502 or 504, however young: the page keeps what it shows', async () => {
+		for (const status of [502, 504]) {
+			const { w, calls } = worker(
+				() => new Response('{"error":"api"}', { status }),
+				keptCopy('{"items":[]}', 5),
+				'data'
+			);
+			const answer = await answerNetworkFirst(w);
+			expect(answer.status, `status ${status}`).toBe(status);
+			expect(await answer.text(), `status ${status}`).toBe('{"error":"api"}');
+			expect(calls.copy, `status ${status}`).toBe(0);
 			expect(calls.kept, `status ${status}`).toHaveLength(0);
 		}
 	});
@@ -390,6 +432,11 @@ describe('the answer to a network-first page or data request', () => {
 		expect(ok.calls.noteLang).toBe(1);
 		expect(ok.calls.kept).toHaveLength(1);
 		expect(ok.calls.kept[0].lang).toBe('fr');
+		// What is kept is a clone: the answer and the copy are two responses, each with its body to read.
+		expect(ok.calls.kept[0].response).not.toBe(answer);
+		expect(answer.bodyUsed).toBe(true);
+		expect(ok.calls.kept[0].response.bodyUsed).toBe(false);
+		expect(await ok.calls.kept[0].response.text()).toBe('fresh');
 
 		for (const headers of [
 			{ 'content-language': 'fr', 'cache-control': 'private, no-store' },
@@ -401,16 +448,18 @@ describe('the answer to a network-first page or data request', () => {
 		}
 	});
 
-	it('falls back to the kept copy when offline, or to Response.error() without one', async () => {
-		const stored = keptCopy('offline page', 120);
-		const expectedKeptAt = stored.headers.get(KEPT_AT);
-		const withCopy = worker('offline', stored);
-		const answer = await answerNetworkFirst(withCopy.w);
-		expect(answer.status).toBe(200);
-		expect(await answer.text()).toBe('offline page');
-		expect(answer.headers.get(KEPT_AT)).toBe(expectedKeptAt);
-		expect(withCopy.calls.copy).toBe(1);
-		expect(withCopy.calls.kept).toHaveLength(0);
+	it('falls back to the kept copy when offline, of a page or of data, of any age, or to Response.error() without one', async () => {
+		for (const kind of ['pages', 'data'] as const) {
+			const stored = keptCopy('offline page', 72 * 3600);
+			const expectedKeptAt = stored.headers.get(KEPT_AT);
+			const withCopy = worker('offline', stored, kind);
+			const answer = await answerNetworkFirst(withCopy.w);
+			expect(answer.status, kind).toBe(200);
+			expect(await answer.text(), kind).toBe('offline page');
+			expect(answer.headers.get(KEPT_AT), kind).toBe(expectedKeptAt);
+			expect(withCopy.calls.copy, kind).toBe(1);
+			expect(withCopy.calls.kept, kind).toHaveLength(0);
+		}
 
 		const withoutCopy = worker('offline', undefined);
 		expect((await answerNetworkFirst(withoutCopy.w)).type).toBe('error');
