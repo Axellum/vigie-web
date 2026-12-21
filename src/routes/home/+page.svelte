@@ -21,7 +21,7 @@
 		type FollowedPlace,
 		type AccountKept
 	} from '#lib/followed.js';
-	import { homeAlerts, homeDays, rainQuarters, rainShare } from '#lib/homeBoard.js';
+	import { homeAlerts, homeDays, rainQuarters, rainBarWidth } from '#lib/homeBoard.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { parsePlace, placeHash, type Place } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
@@ -504,6 +504,7 @@
 				{#if days.length}
 					<ol>
 						{#each days as d, i (d.date)}
+							{@const bar = rainBarWidth(days, d.mm)}
 							<li class:today={i === 0}>
 								<span class="name"
 									>{d.name}{#if d.storm}<span
@@ -518,8 +519,9 @@
 									><b style:color={tempTone(tone, d.tmax)}>{f.deg(d.tmax)}°</b>
 									<span class="muted" style:color={tempTone(tone, d.tmin)}>{f.deg(d.tmin)}°</span></span
 								>
-								<span class="rainbar" aria-hidden="true"
-									><span style:width="{Math.round(rainShare(days, d.mm) * 100)}%"></span></span
+								<!-- A bar on the wet days only; a dry day keeps its room, so that the days stay in line. -->
+								<span class="rainbar" class:dry={bar == null} aria-hidden="true"
+									><span style:width="{bar ?? 0}%"></span></span
 								>
 								<span class="facts data">
 									{#if d.mm != null}<span
@@ -922,6 +924,9 @@
 		display: block;
 		height: 100%;
 		background: var(--accent);
+	}
+	.rainbar.dry {
+		visibility: hidden;
 	}
 	.facts {
 		width: 100%;

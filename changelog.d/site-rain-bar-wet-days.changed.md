@@ -1,0 +1,1 @@
+- The rain bar of the days, on the home page and a massif's, is drawn on the wet days only: a day whose rain is written 0 mm keeps its room without a bar.
