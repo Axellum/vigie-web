@@ -84,4 +84,8 @@ object Frise {
 
   /** Whole hours from the current hour to [t]: 0 = now. */
   fun hoursFromNow(t: Long, nowUtc: Long): Long = Math.floorDiv(t - hourFloor(nowUtc), 3600L)
+
+  /** The « now » of the frise. */
+  @Suppress("UNUSED_PARAMETER")
+  fun nowUtc(wallNowUtc: Long, serverUtc: Long): Long = serverUtc
 }
