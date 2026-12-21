@@ -516,7 +516,7 @@ object DetailsBoard {
 
   private val PROVIDERS =
     listOf(
-      "Météo-France", "Vigicrues", "VigiEau", "MeteoAlarm", "Open-Meteo", "Copernicus", "SLF", "Avalanche.report", "EOT20",
+      "Météo-France", "Vigicrues", "VigiEau", "MeteoAlarm", "Open-Meteo", "Copernicus", "SLF", "Avalanche.report", "FES2022", "REFMAR", "EOT20",
       "OpenStreetMap", "USGS", "EMSC", "NOAA", "ECMWF", "DWD",
     )
 

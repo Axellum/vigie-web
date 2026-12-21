@@ -774,7 +774,7 @@ internal object SeaBoard {
 
   // ---------------------------------------------------------------------------------------------------------- the credits
 
-  private val PROVIDERS = listOf("Météo-France", "Vigicrues", "VigiEau", "MeteoAlarm", "Open-Meteo", "Copernicus", "SLF", "Avalanche.report", "EOT20", "OpenStreetMap", "USGS", "EMSC", "NOAA", "ECMWF", "DWD")
+  private val PROVIDERS = listOf("Météo-France", "Vigicrues", "VigiEau", "MeteoAlarm", "Open-Meteo", "Copernicus", "SLF", "Avalanche.report", "FES2022", "REFMAR", "EOT20", "OpenStreetMap", "USGS", "EMSC", "NOAA", "ECMWF", "DWD")
 
   /** Credited by the spot's own data (its lifeguards, the nature of its bottom), on this page only. */
   private val SEA_PROVIDERS = listOf("GIP Littoral", "Shom")

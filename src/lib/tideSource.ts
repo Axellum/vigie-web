@@ -39,7 +39,7 @@ export function tideSourceText(lang: Lang, curve: TideCurve): TideSourceText {
 	const service = tideService(curve);
 	if (!service)
 		return {
-			title: tr('tide.source'),
+			title: curve.model ? tr('tide.sourceModel', { model: curve.model }) : tr('tide.source'),
 			note: tr('card.tideNote'),
 			origin: tr('tide.computed', {
 				theModel: curve.model ? tr('tide.part.theModel', { model: curve.model }) : tr('tide.part.aModel'),
