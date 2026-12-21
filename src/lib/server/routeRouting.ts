@@ -297,7 +297,8 @@ async function enrichIgnElevation(
 						lat: lats.join('|'),
 						resource: 'ign_rge_alti_wld',
 						delimiter: '|',
-						zonly: true
+						// IGN Géoplateforme rejects JSON boolean true with HTTP 400; it requires the string 'true'.
+						zonly: 'true'
 					}),
 					signal: AbortSignal.timeout(8000)
 				});
