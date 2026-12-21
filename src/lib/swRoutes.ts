@@ -149,6 +149,52 @@ export function mayKeep(status: number, cacheControl: string | null): boolean {
 }
 
 /**
+ * Whether an HTTP error status from the front should fall back to a kept copy when one exists:
+ * - `502` (Bad Gateway) and `504` (Gateway Timeout): what the Caddy front answers during a short restart of the site
+ *   (or when the Vigie API does not answer a page or `/data/*` route); a kept copy is better than an error page.
+ * - Not `503`: the site uses `503` on purpose (daily budget used up on `/data/point.json`, `card.json`, `aurora.json`,
+ *   `eclipse.json`, or an unavailable catalogue on `/data/places.json`, `/sea/places/[id]`, `/mountain/[id]`), which the
+ *   page reads and shows to the visitor.
+ * - Not `500` or `4xx`: a server bug or a resource that is gone (`404`) must not be hidden behind an older copy.
+ */
+export function fallbackOnStatus(status: number): boolean {
+	return status === 502 || status === 504;
+}
+
+/** What `answerNetworkFirst` needs of the worker: the network, the kept copy, language noting, and keeping a copy. */
+export interface NetworkFirstWorker {
+	fetch(): Promise<Response>;
+	copy(): Promise<Response | undefined>;
+	noteLang(response: Response): Lang | null;
+	keep(lang: Lang, response: Response): void;
+}
+
+/**
+ * The answer of the worker to a network-first request (`page` or `data`; src/service-worker/index.ts only wires it).
+ * On a 502 or 504 from the front, returns the kept copy (with its original `x-vigie-kept-at` header, without re-caching
+ * it), or the error response as is if no copy exists or reading the cache fails.
+ */
+export async function answerNetworkFirst(worker: NetworkFirstWorker): Promise<Response> {
+	try {
+		const response = await worker.fetch();
+		if (fallbackOnStatus(response.status)) {
+			try {
+				return (await worker.copy()) ?? response;
+			} catch {
+				return response;
+			}
+		}
+		const lang = worker.noteLang(response);
+		if (lang && mayKeep(response.status, response.headers.get('cache-control'))) {
+			worker.keep(lang, response.clone());
+		}
+		return response;
+	} catch {
+		return (await worker.copy()) ?? Response.error();
+	}
+}
+
+/**
  * How long, in seconds, an answer may be served from a copy: `fresh` without asking the network, then up to `fresh + stale`
  * while the network is asked for the next copy (its `max-age` and `stale-while-revalidate`). An answer without `max-age`,
  * or with `no-cache`, is never served before the network: its copy is only the fallback without one.
