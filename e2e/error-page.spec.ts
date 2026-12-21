@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 // The error page speaks the reader's language, title included, and never shows the English message the server gave to
 // error() (src/lib/errorPage.ts).
