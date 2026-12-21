@@ -4,6 +4,8 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import androidx.core.content.edit
 import androidx.glance.appwidget.GlanceAppWidget
@@ -16,6 +18,7 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ListenableWorker
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
@@ -28,6 +31,7 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.Hello
 import fr.auxfilsdesidees.vigie.data.MapWarm
+import fr.auxfilsdesidees.vigie.ui.Words
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -42,14 +46,17 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Keeps the widgets current. Every half hour the places shown by a widget are read again when their copy is older than a
- * quarter of an hour; then every widget is drawn again, network or not, so that the age of an old copy stays true. A
- * widget just placed reads its own place the same way, and only the widgets of that place are drawn again, when it was
- * read. The app calls [afterChange] after each read it keeps.
+ * Keeps the widgets current. Every half hour every widget is drawn again from the copies on the phone, network or not, so
+ * that the age of an old copy stays true; then, on a network that reaches the Internet, the places shown by a widget are
+ * read again when their copy is older than a quarter of an hour, and drawn again when a read was kept. A copy drawn
+ * without its age is drawn again once when it turns old ([scheduleAgeing]). A widget just placed reads its own place the
+ * same way, and only the widgets of that place are drawn again, when it was read. The app calls [afterChange] after each
+ * read it keeps.
  */
 object WidgetRefresh {
   private const val PERIODIC = "vigie-widgets"
   private const val NOW = "vigie-widgets-now"
+  private const val AGEING = "vigie-widgets-ageing"
 
   /** A copy younger than this is not read again by the refresh (the app may just have read it). */
   internal const val FRESH_S = 15 * 60L
@@ -71,8 +78,76 @@ object WidgetRefresh {
       .setInputData(workDataOf(RefreshWorker.PLACED to appWidgetId))
       .build()
 
+  /** The drawing again of every widget in [delayMs], when a copy turns old: no read, so no network needed. */
+  internal fun ageingRequest(delayMs: Long): OneTimeWorkRequest =
+    OneTimeWorkRequestBuilder<RefreshWorker>()
+      .setInitialDelay(delayMs.coerceAtLeast(0L), TimeUnit.MILLISECONDS)
+      .setInputData(workDataOf(RefreshWorker.AGEING to true))
+      .build()
+
+  /**
+   * When the first of the copies read at [readsUtc] (the server's times, in seconds) turns old after [nowMs], in epoch
+   * milliseconds: from then on a widget says its age and no longer the rain of its hour ([Words.OLD_READ_S], read here,
+   * not changed). Null when none will.
+   */
+  internal fun nextAgeingMs(readsUtc: Collection<Long>, nowMs: Long): Long? =
+    readsUtc.filter { it > 0L }.map { (it + Words.OLD_READ_S) * 1000L }.filter { it > nowMs }.minOrNull()
+
+  /**
+   * Whether the phone's network reaches the Internet, as the system found it (validated). The half-hourly work runs without
+   * network now: on a Wi-Fi without Internet (a sign-in page), each read would keep the phone awake up to 25 s for nothing.
+   */
+  internal fun online(context: Context): Boolean =
+    runCatching {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        val network = connectivity.activeNetwork ?: return false
+        connectivity.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+      }
+      .getOrDefault(false)
+
+  /**
+   * The order of a refresh: every widget is drawn first from the copies on the phone, so that each says its age at once,
+   * network or not; the places are read only on a network that reaches the Internet ([online]), and drawn again when a
+   * read was kept.
+   */
+  internal suspend fun drawThenRead(online: Boolean, draw: suspend () -> Unit, read: suspend () -> Boolean) {
+    draw()
+    if (online && read()) draw()
+  }
+
   fun schedule(context: Context) {
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, periodicRequest())
+  }
+
+  /**
+   * A copy younger than [Words.OLD_READ_S] is drawn without its age, and with the rain of its hour. When the first of those
+   * the widgets show ([keys]) turns old, every widget is drawn again, once, without reading, so that it says its age then
+   * rather than at the next half-hourly work, up to half an hour later. Each drawing replaces the time asked before.
+   */
+  private suspend fun scheduleAgeing(context: Context, keys: Set<String>) {
+    if (keys.isEmpty()) return
+    val repository = AppData.repository(context)
+    val reads =
+      AppData.places(context).load().places.filter { it.key in keys }.mapNotNull { repository.saved(it.place, it.spots)?.point?.serverUtc }
+    val now = System.currentTimeMillis()
+    val at = nextAgeingMs(reads, now) ?: return
+    // REPLACE also stops this very work when it is the one drawing: it has drawn already, this is its last step.
+    WorkManager.getInstance(context).enqueueUniqueWork(AGEING, ExistingWorkPolicy.REPLACE, ageingRequest(at - now))
+  }
+
+  /** The places shown by the widgets on the home screen (their keys). */
+  private suspend fun shownPlaces(context: Context): Set<String> =
+    activeWidgets(context).mapNotNull { (_, id) -> getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] }.toSet()
+
+  /** A step after the drawing that may fail without undoing it. */
+  private suspend fun quietly(step: suspend () -> Unit) {
+    try {
+      step()
+    } catch (err: CancellationException) {
+      throw err
+    } catch (_: Exception) {
+      // The next drawing tries again.
+    }
   }
 
   /**
@@ -97,6 +172,7 @@ object WidgetRefresh {
     val id = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
     widgetOf(context, appWidgetId).update(context, id)
     schedule(context)
+    quietly { scheduleAgeing(context, shownPlaces(context)) }
     now(context, appWidgetId)
   }
 
@@ -264,11 +340,15 @@ object WidgetRefresh {
       // The widget list keeps its plain picture; the widgets are drawn all the same.
     }
     val stamp = System.currentTimeMillis()
+    val shown = mutableSetOf<String>()
     for ((widget, id) in activeWidgets(context)) {
-      if (places != null && getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] !in places) continue
+      val place = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE]
+      place?.let(shown::add)
+      if (places != null && place !in places) continue
       updateAppWidgetState(context, id) { it[PlaceWidget.STAMP] = stamp }
       widget.update(context, id)
     }
+    quietly { scheduleAgeing(context, shown) }
   }
 
   /**
@@ -291,27 +371,28 @@ object WidgetRefresh {
   }
 
   /**
-   * Read the places of the widgets that need it, then draw them all again. One refresh reads at a time: the second finds
-   * the copies the first one read fresh, and its drawing joins the first one's.
+   * Draw every widget from the copies on the phone, then, [online], read the places of the widgets that need it and draw
+   * them all again ([drawThenRead]). One refresh reads at a time: the second finds the copies the first one read fresh, and
+   * its drawing joins the first one's.
    */
-  internal suspend fun refresh(context: Context) {
+  internal suspend fun refresh(context: Context, online: Boolean) {
     Lang.sync(context)
     val keys =
       reading.withLock {
         AppData.adoptHere(context)
         rekeyHere(context)
-        val keys =
-          activeWidgets(context)
-            .mapNotNull { (_, id) -> getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] }
-            .toSet()
-        readPlaces(context, keys)
-        keys
+        shownPlaces(context)
       }
-    if (keys.isNotEmpty()) afterChange(context)
+    if (keys.isEmpty()) return
+    drawThenRead(online, draw = { afterChange(context) }, read = { reading.withLock { readPlaces(context, keys) } })
   }
 
-  /** Read the place of the widget [appWidgetId] when its copy is old, then draw again the widgets of that place. */
-  internal suspend fun refreshPlaced(context: Context, appWidgetId: Int) {
+  /**
+   * Read the place of the widget [appWidgetId] when its copy is old, then draw again the widgets of that place. Not
+   * [online], nothing: the widget was drawn from its copy when it was placed.
+   */
+  internal suspend fun refreshPlaced(context: Context, appWidgetId: Int, online: Boolean) {
+    if (!online) return
     val id = runCatching { GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId) }.getOrNull() ?: return
     val place = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] ?: return
     if (reading.withLock { readPlaces(context, setOf(place)) }) afterRead(context, place)
@@ -408,22 +489,55 @@ internal class LaterWhileInFront {
 
 class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
   override suspend fun doWork(): Result {
+    val app = applicationContext
     val placed = inputData.getInt(PLACED, AppWidgetManager.INVALID_APPWIDGET_ID)
-    if (placed != AppWidgetManager.INVALID_APPWIDGET_ID) {
-      WidgetRefresh.refreshPlaced(applicationContext, placed)
-    } else {
-      WidgetRefresh.refresh(applicationContext)
-    }
-    // While the phone is awake for the widgets, what the sea map shows first is read too, when old.
-    MapWarm.warm(applicationContext)
-    // The widgets' hello of the day: one more phone with a widget in the site's count, nothing that says which.
-    Hello.once(applicationContext, Hello.WIDGET)
-    return Result.success()
+    return work(
+      ageing = inputData.getBoolean(AGEING, false),
+      online = WidgetRefresh.online(app),
+      redraw = { WidgetRefresh.afterChange(app) },
+      refresh = { online ->
+        if (placed != AppWidgetManager.INVALID_APPWIDGET_ID) WidgetRefresh.refreshPlaced(app, placed, online)
+        else WidgetRefresh.refresh(app, online)
+      },
+      // While the phone is awake for the widgets, what the sea map shows first is read too, when old.
+      warm = { MapWarm.warm(app) },
+      // The widgets' hello of the day: one more phone with a widget in the site's count, nothing that says which.
+      hello = { Hello.once(app, Hello.WIDGET) },
+    )
   }
 
   companion object {
     /** The widget whose place this read is for (just placed); absent for the half-hourly read of every widget. */
     const val PLACED = "placed"
+
+    /** A copy turned old: every widget is drawn again, nothing is read ([WidgetRefresh.ageingRequest]). */
+    const val AGEING = "ageing"
+
+    /**
+     * What a run does, apart from Android (tested on the JVM). A copy turned old ([ageing]): the widgets are drawn again,
+     * and nothing else. Else the widgets are refreshed, and on a network that reaches the Internet ([online]) the sea map
+     * and the hello of the day are read too. A success every time: a read that failed keeps its copy, with its age, and the
+     * next half hour tries again; a retry would only keep the phone awake.
+     */
+    internal suspend fun work(
+      ageing: Boolean,
+      online: Boolean,
+      redraw: suspend () -> Unit,
+      refresh: suspend (online: Boolean) -> Unit,
+      warm: suspend () -> Unit,
+      hello: suspend () -> Unit,
+    ): ListenableWorker.Result {
+      if (ageing) {
+        redraw()
+        return ListenableWorker.Result.success()
+      }
+      refresh(online)
+      if (online) {
+        warm()
+        hello()
+      }
+      return ListenableWorker.Result.success()
+    }
   }
 }
 

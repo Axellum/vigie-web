@@ -30,9 +30,8 @@ class MapWarmOfflineTest {
 
   private val choices = Choices(listOf(FollowedPlace(Place("Brest", 48.39, -4.49), emptyList())), 0)
 
-  private fun warmFailing(failure: () -> Exception): Pair<List<String>, InMemoryShelf> {
+  private fun warmFailing(shelf: InMemoryShelf = InMemoryShelf(), failure: () -> Exception): Pair<List<String>, InMemoryShelf> {
     val asked = mutableListOf<String>()
-    val shelf = InMemoryShelf()
     val copies = MapCopies(shelf)
     val reader =
       SeaMapReader(
@@ -65,6 +64,24 @@ class MapWarmOfflineTest {
     val (asked, shelf) = warmFailing { ApiException(503) }
     assertEquals(4, asked.size)
     assertTrue(shelf.files.isEmpty())
+  }
+
+  @Test
+  fun `an old copy of the map stays as it was, to the byte, when every read fails`() {
+    val shelf = InMemoryShelf()
+    val copies = MapCopies(shelf)
+    // Read three hours ago: old enough for the warm-up to read each of them again.
+    val old = NOW_MS - 3 * 3_600_000L
+    copies.write(MapCopies.OVERVIEW, """{"spots":[{"id":"brest-1"}]}""", old)
+    copies.write(MapCopies.SURF, """{"spots":[{"id":"brest-1","wave_m":1.2}]}""", old)
+    copies.addTowns("""{"towns":[{"name":"Brest","temp_c":9.1}]}""", old)
+    val before = shelf.files.toMap()
+    for (failure in listOf<() -> Exception>({ IOException("offline") }, { ApiException(503) })) {
+      val (asked, after) = warmFailing(shelf, failure)
+      // Each read was tried, and failed: the copies are left as they were.
+      assertEquals(4, asked.size)
+      assertEquals(before, after.files)
+    }
   }
 
   private companion object {
