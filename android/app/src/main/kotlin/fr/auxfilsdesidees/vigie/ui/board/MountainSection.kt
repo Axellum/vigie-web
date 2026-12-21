@@ -30,9 +30,10 @@ internal object MountainSection {
 
   /**
    * An hour of the section: [ts] its start ([now] for the hour under way), the temperatures and the feels-like at the top and at
-   * the foot, the wind of the top's point (10 m), the larger precipitation of the two points, day or night, the clouds, the
-   * isotherm checked ([iso], null without a level) and the model's weather code at the top and at the foot. Every value null
-   * where the API does not give it.
+   * the foot, the wind of the top's point (10 m), the larger precipitation of the two points ([mm], for how much is drawn
+   * falling and the ribbon) and each point's ([topMm], [footMm], for where it falls), day or night, the clouds, the isotherm
+   * checked ([iso], null without a level) and the model's weather code at the top and at the foot. Every value null where the
+   * API does not give it.
    */
   data class Hour(
     val ts: Long,
@@ -50,6 +51,8 @@ internal object MountainSection {
     val iso: NearbyBoard.Iso?,
     val topCode: Int? = null,
     val footCode: Int? = null,
+    val topMm: Double? = null,
+    val footMm: Double? = null,
   )
 
   /** The start of the hour under way. */
@@ -87,6 +90,8 @@ internal object MountainSection {
         iso = NearbyBoard.isoOf(level, topC, top.elevationM, footC, foot.elevationM),
         topCode = if (first) top.weatherCode ?: h.weatherCode else h.weatherCode,
         footCode = if (first) foot.weatherCode ?: f?.weatherCode else f?.weatherCode,
+        topMm = h.rainMm,
+        footMm = f?.rainMm,
       )
     }
   }
@@ -119,39 +124,28 @@ internal object MountainSection {
       else -> null
     }
 
-  /** What falls on the area at an hour, by what the model says at the top and at the foot. */
-  enum class Phase { SNOW_DOWN, SNOW_TOP_RAIN_FOOT, RAIN_UP, RAIN_TOP_SNOW_FOOT }
-
   /**
-   * What falls on the area at the hour: snow or rain at each end by its temperature and its weather code ([snowAt], as the card
-   * judges them), never a height the data does not give (the snow line lies under the 0 °C isotherm by a margin the model does
-   * not say). Null when the hour is dry (under 0,1 mm), its precipitation unknown, or an end unknown.
+   * What falls at the hour in a few words, only where something falls, by what [falls] says at each end that is wet: « Neige
+   * jusqu’au pied », « Neige en haut, pluie au pied », « Pluie jusqu’en haut » when both are; « Neige en haut » or « Pluie en
+   * haut » when the foot is dry, « Neige au pied » or « Pluie au pied » when the top is. Never « Neige en haut » with the top above
+   * 0 °C (in an inversion it would contradict the tile of the top), nor a sentence for rain at the top over snow at the foot:
+   * nothing is said then, as when the hour is dry.
    */
-  fun phaseOf(h: Hour): Phase? {
-    if ((h.mm ?: 0.0) < 0.1) return null
-    val top = snowAt(h.topC, h.topCode) ?: return null
-    val foot = snowAt(h.footC, h.footCode) ?: return null
+  fun phase(h: Hour): String? {
+    val f = falls(h) ?: return null
+    val snowTopSaid = (h.topC ?: 0.0) <= 0
     return when {
-      top && foot -> Phase.SNOW_DOWN
-      top -> Phase.SNOW_TOP_RAIN_FOOT
-      !foot -> Phase.RAIN_UP
-      else -> Phase.RAIN_TOP_SNOW_FOOT
+      f.above == Fall.FLAKES && f.under == Fall.FLAKES -> Lang.pick("Neige jusqu’au pied", "Snow down to the base")
+      f.above == Fall.FLAKES && f.under == Fall.MIXED ->
+        if (snowTopSaid) Lang.pick("Neige en haut, pluie au pied", "Snow up high, rain at the base") else null
+      f.above == Fall.DROPS && f.under == Fall.DROPS -> Lang.pick("Pluie jusqu’en haut", "Rain up to the top")
+      f.above != null && f.under != null -> null
+      f.above == Fall.FLAKES -> if (snowTopSaid) Lang.pick("Neige en haut", "Snow up high") else null
+      f.above == Fall.DROPS -> Lang.pick("Pluie en haut", "Rain up high")
+      f.under == Fall.FLAKES -> Lang.pick("Neige au pied", "Snow at the base")
+      else -> Lang.pick("Pluie au pied", "Rain at the base")
     }
   }
-
-  /**
-   * What falls at the hour in three sentences, only when something falls: « Neige jusqu’au pied », « Neige en haut, pluie au
-   * pied », « Pluie jusqu’en haut ». Never « Neige en haut » with the top above 0 °C (in an inversion it would contradict the
-   * tile of the top), nor a sentence for rain at the top over snow at the foot: nothing is said then, as when the hour is dry.
-   */
-  fun phase(h: Hour): String? =
-    when (phaseOf(h)) {
-      Phase.SNOW_DOWN -> Lang.pick("Neige jusqu’au pied", "Snow down to the base")
-      Phase.SNOW_TOP_RAIN_FOOT ->
-        if ((h.topC ?: 0.0) > 0) null else Lang.pick("Neige en haut, pluie au pied", "Snow up high, rain at the base")
-      Phase.RAIN_UP -> Lang.pick("Pluie jusqu’en haut", "Rain up to the top")
-      Phase.RAIN_TOP_SNOW_FOOT, null -> null
-    }
 
   /**
    * The words of the line of the isotherm in the section: « 0 °C · 2 100 m », « ≈ 0 °C · 1 400 m » where Vigie placed it,
@@ -366,34 +360,51 @@ internal object MountainSection {
   /** What falls on one side of the line of the isotherm: flakes, flakes and drops mixed, or drops. */
   enum class Fall { FLAKES, MIXED, DROPS }
 
-  /** What falls above the line of the isotherm and under it at the hour. */
-  data class Falls(val above: Fall, val under: Fall)
+  /** What falls above the line of the isotherm and under it at the hour; null on a side where nothing falls. */
+  data class Falls(val above: Fall?, val under: Fall?)
+
+  /** Whether an end is wet at the hour: 0,1 mm or more there (unknown: not). */
+  fun wet(mm: Double?): Boolean = mm != null && mm >= 0.1
 
   /**
-   * What falls above the line and under it at the hour, as the model says at each end ([phaseOf]): above it the top's (flakes,
-   * drops where it rains up there); under it the foot's, flakes and drops mixed where it rains at the foot and snows at the top
-   * (the snow line lies somewhere between, the model does not say where). Null when nothing falls or an end is unknown: nothing
+   * What falls above the line and under it at the hour, as the model says at each end that is wet ([wet], its own
+   * precipitation, never the other end's): above it the top's (flakes, drops where it rains up there); under it the foot's,
+   * flakes and drops mixed where it rains at the foot and snows at the top (the snow line lies somewhere between, the model does
+   * not say where). Nothing on the side of a dry end. Null when both ends are dry, or a wet end's snow or rain is unknown: nothing
    * is drawn falling.
    */
   fun falls(h: Hour): Falls? {
-    if (fallCount(h.mm) == 0) return null
-    return when (phaseOf(h) ?: return null) {
-      Phase.SNOW_DOWN -> Falls(Fall.FLAKES, Fall.FLAKES)
-      Phase.SNOW_TOP_RAIN_FOOT -> Falls(Fall.FLAKES, Fall.MIXED)
-      Phase.RAIN_UP -> Falls(Fall.DROPS, Fall.DROPS)
-      Phase.RAIN_TOP_SNOW_FOOT -> Falls(Fall.DROPS, Fall.FLAKES)
-    }
+    val topWet = wet(h.topMm)
+    val footWet = wet(h.footMm)
+    if (!topWet && !footWet) return null
+    val top = if (topWet) snowAt(h.topC, h.topCode) ?: return null else null
+    val foot = if (footWet) snowAt(h.footC, h.footCode) ?: return null else null
+    return Falls(
+      above = top?.let { if (it) Fall.FLAKES else Fall.DROPS },
+      under = foot?.let { if (it) Fall.FLAKES else if (top == true) Fall.MIXED else Fall.DROPS },
+    )
+  }
+
+  /**
+   * Where what falls turns from the top's to the foot's (dp, in a pane [paneH] dp high): the line of the isotherm where it cuts
+   * the mountain between its foot and its top, placed by the model or by Vigie and not kept in an inversion; else the middle of
+   * the mountain, so that each end shows what falls there (never flakes over a top at +2 °C under a line above it).
+   */
+  fun splitY(h: Hour, s: Span, footM: Int, topM: Int, paneH: Float): Float {
+    val g = h.iso
+    val cuts = g != null && !g.inversion && (g.kind == NearbyBoard.IsoKind.MODEL || g.kind == NearbyBoard.IsoKind.DERIVED) && g.m > footM && g.m < topM
+    return s.y(if (cuts) g!!.m else (footM + topM) / 2.0, paneH)
   }
 
   /** Whether the [i]th thing falling on a side is a drop rather than a flake ([Fall.MIXED]: one in two). */
-  fun drop(f: Fall, i: Int): Boolean = f == Fall.DROPS || (f == Fall.MIXED && i % 2 == 0)
+  fun drop(f: Fall?, i: Int): Boolean = f == Fall.DROPS || (f == Fall.MIXED && i % 2 == 0)
 
   /** Whether the section is drawn: its two heights in order and two hours at least, else the two blocks of now stay. */
   fun draws(hours: List<Hour>, footM: Int?, topM: Int?): Boolean = footM != null && topM != null && topM > footM && hours.size >= 2
 
   // ------------------------------------------------------------------------------------------------------- the ribbon
 
-  /** A bar of the ribbon: an hour's precipitation, [snow] when snow falls at the top then. */
+  /** A bar of the ribbon: an hour's precipitation, [snow] when it snows at the top then (at the foot when the top is dry). */
   data class Bar(val x: Float, val w: Float, val h: Float, val snow: Boolean)
 
   /** A word of the ribbon: the name of a day at its noon. */
@@ -401,7 +412,8 @@ internal object MountainSection {
 
   /**
    * The ribbon of the 72 hours in [w] dp: each hour a bar of its precipitation (its height growing as its square root, full from
-   * 4 mm), white for snow at the top, blue for rain; the nights; a line at each midnight of the place and the name of each day
+   * 4 mm), a snow colour (slate in a light theme) where it snows at the top (at the foot when the top is dry), blue for rain;
+   * the nights; a line at each midnight of the place and the name of each day
    * at its noon. [h] is the height of the band of the bars.
    */
   data class Ribbon(val w: Float, val h: Float, val hours: List<Long>, val bars: List<Bar>, val nights: List<Pair<Float, Float>>, val midnights: List<Float>, val days: List<DayWord>) {
@@ -430,7 +442,8 @@ internal object MountainSection {
       hours.mapIndexedNotNull { i, hr ->
         val mm = hr.mm?.takeIf { it >= 0.1 } ?: return@mapIndexedNotNull null
         val tall = max(3f, (sqrt(min(mm, 4.0) / 4.0) * (h - 4)).toFloat())
-        val snow = snowAt(hr.topC, hr.topCode) == true
+        val f = falls(hr)
+        val snow = if (f != null) (f.above ?: f.under) == Fall.FLAKES else snowAt(hr.topC, hr.topCode) == true
         Bar(x(ts[i]) - max(1.5f, bw * 0.35f), max(3f, bw * 0.7f), tall, snow)
       }
     val nights = ArrayList<Pair<Float, Float>>()

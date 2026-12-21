@@ -39,8 +39,8 @@ class MountainSectionTest {
   @Before
   fun french() = LangRes.french()
 
-  private fun hour(iso: NearbyBoard.Iso?, mm: Double?, topC: Double? = -5.0, footC: Double? = 1.0, topCode: Int? = null, footCode: Int? = null) =
-    MountainSection.Hour(start, topC, footC, null, null, 10.0, 20.0, 45.0, mm, true, 50.0, 10.0, iso, topCode, footCode)
+  private fun hour(iso: NearbyBoard.Iso?, mm: Double?, topC: Double? = -5.0, footC: Double? = 1.0, topCode: Int? = null, footCode: Int? = null, topMm: Double? = mm, footMm: Double? = mm) =
+    MountainSection.Hour(start, topC, footC, null, null, 10.0, 20.0, 45.0, mm, true, 50.0, 10.0, iso, topCode, footCode, topMm, footMm)
 
   @Test
   fun `the hours are the 72 of the top joined to the foot's by their time, the first reading now`() {
@@ -56,8 +56,9 @@ class MountainSectionTest {
     // the codes of the weather too: `current`'s at the foot (51, drizzle) for the hour under way, the hour's after it
     assertEquals(51, hs[0].footCode)
     assertEquals(73, hs[2].topCode)
-    // the larger precipitation of the two points
+    // the larger precipitation of the two points, and each one's
     assertEquals(0.8, hs[0].mm!!, 1e-9)
+    assertEquals(listOfNotNull(hs[5].topMm, hs[5].footMm).max(), hs[5].mm!!, 1e-9)
     // without the foot, or with the foot the same point as the top, no section
     assertTrue(MountainSection.hours(top, null, now).isEmpty())
     assertTrue(MountainSection.hours(top, top, now).isEmpty())
@@ -115,9 +116,9 @@ class MountainSectionTest {
     assertEquals(MountainSection.Falls(MountainSection.Fall.FLAKES, MountainSection.Fall.FLAKES), MountainSection.falls(snowy))
     // dry under 0,1 mm, the precipitation unknown, or an end unknown (the foot's temperature and code both missing): nothing
     // said, nothing drawn falling, and no « Sec » nor a height
-    assertNull(MountainSection.phase(rain.copy(mm = 0.05)))
-    assertNull(MountainSection.phase(rain.copy(mm = null)))
-    assertNull(MountainSection.falls(rain.copy(mm = 0.05)))
+    assertNull(MountainSection.phase(rain.copy(mm = 0.05, topMm = 0.05, footMm = 0.05)))
+    assertNull(MountainSection.phase(rain.copy(mm = null, topMm = null, footMm = null)))
+    assertNull(MountainSection.falls(rain.copy(mm = 0.05, topMm = 0.05, footMm = 0.05)))
     assertNull(MountainSection.phase(snowy.copy(footC = null, footCode = null)))
     assertNull(MountainSection.falls(snowy.copy(footC = null, footCode = null)))
     // the drops of a side mixed with flakes: one in two
@@ -143,7 +144,7 @@ class MountainSectionTest {
     assertNull(MountainSection.phase(inv))
     assertEquals(MountainSection.Falls(MountainSection.Fall.DROPS, MountainSection.Fall.FLAKES), MountainSection.falls(inv))
     // a code of snow at the top at +2° over rain at the foot: the model says snow up high, the tile says +2°, nothing is said
-    assertEquals(MountainSection.Phase.SNOW_TOP_RAIN_FOOT, MountainSection.phaseOf(hour(null, 1.5, 2.0, 6.0, 73, 61)))
+    assertEquals(MountainSection.Falls(MountainSection.Fall.FLAKES, MountainSection.Fall.MIXED), MountainSection.falls(hour(null, 1.5, 2.0, 6.0, 73, 61)))
     assertNull(MountainSection.phase(hour(null, 1.5, 2.0, 6.0, 73, 61)))
     // every top above 0 °C, every foot, every code: never « Neige en haut », in either language
     for (english in listOf(false, true)) {
@@ -153,6 +154,79 @@ class MountainSectionTest {
         assertFalse("« $words » at +$t° at the top", words.startsWith("Neige en haut") || words.startsWith("Snow up high"))
       }
     }
+  }
+
+  @Test
+  fun `only a wet end says what falls there, never the other end's precipitation`() {
+    // Chamonix, 21/12 at 11 h UTC: 0,1 mm of snow at the top (−7,3°, code 71), the foot dry (0,0 mm, +1,6°, code 3, overcast).
+    // The larger of the two was 0,1 mm and the foot's +1,6° read as rain: « Neige en haut, pluie au pied » and drops drawn.
+    val hs = MountainSection.hours(top, foot, now)
+    val h = hs.first { it.ts == 1_797_850_800L }
+    assertEquals(0.1, h.topMm!!, 1e-9)
+    assertEquals(0.0, h.footMm!!, 1e-9)
+    assertEquals(3, h.footCode)
+    assertEquals(MountainSection.Falls(MountainSection.Fall.FLAKES, null), MountainSection.falls(h))
+    assertEquals("Neige en haut", MountainSection.phase(h))
+    // every hour of both areas with one end wet: nothing on the side of the dry end, nothing said of it
+    var oneEnd = 0
+    listOf(top to foot, vtTop to vtFoot).forEach { (t, f) ->
+      MountainSection.hours(t, f, now).forEach { hr ->
+        val topWet = MountainSection.wet(hr.topMm)
+        val footWet = MountainSection.wet(hr.footMm)
+        if (topWet == footWet) return@forEach
+        oneEnd++
+        val fl = MountainSection.falls(hr)!!
+        assertEquals(topWet, fl.above != null)
+        assertEquals(footWet, fl.under != null)
+        val words = MountainSection.phase(hr)
+        if (topWet) assertFalse("« $words »", words != null && "pied" in words) else assertFalse("« $words »", words != null && "haut" in words)
+      }
+    }
+    // 7 such hours at Chamonix (the top wet), 1 at Val Thorens (the foot wet: +2,3°, drizzle)
+    assertEquals(8, oneEnd)
+    val vt = MountainSection.hours(vtTop, vtFoot, now).first { it.ts == 1_797_966_000L }
+    assertEquals(MountainSection.Falls(null, MountainSection.Fall.DROPS), MountainSection.falls(vt))
+    assertEquals("Pluie au pied", MountainSection.phase(vt))
+    // the four sentences of one end, in both languages; never « Neige en haut » with the top above 0 °C
+    val snowTop = hour(null, 0.6, -6.0, 2.0, 73, 3, topMm = 0.6, footMm = 0.0)
+    val rainTop = hour(null, 0.6, 3.0, 6.0, 61, 3, topMm = 0.6, footMm = 0.0)
+    val snowFoot = hour(null, 0.6, -6.0, -1.0, 3, 73, topMm = 0.0, footMm = 0.6)
+    val rainFoot = hour(null, 0.6, -6.0, 4.0, 3, 61, topMm = 0.0, footMm = 0.6)
+    assertEquals(listOf("Neige en haut", "Pluie en haut", "Neige au pied", "Pluie au pied"), listOf(snowTop, rainTop, snowFoot, rainFoot).map { MountainSection.phase(it) })
+    assertNull(MountainSection.phase(snowTop.copy(topC = 0.5)))
+    assertEquals(MountainSection.Falls(null, MountainSection.Fall.FLAKES), MountainSection.falls(snowFoot))
+    // a wet end with its snow or rain unknown: nothing drawn; an end whose precipitation is unknown is not drawn
+    assertNull(MountainSection.falls(rainFoot.copy(footC = null, footCode = null)))
+    assertEquals(MountainSection.Falls(MountainSection.Fall.FLAKES, null), MountainSection.falls(snowTop.copy(footMm = null)))
+    LangRes.english()
+    assertEquals(listOf("Snow up high", "Rain up high", "Snow at the base", "Rain at the base"), listOf(snowTop, rainTop, snowFoot, rainFoot).map { MountainSection.phase(it) })
+  }
+
+  @Test
+  fun `what falls turns from the top's to the foot's on the line where it cuts the mountain, else in the middle`() {
+    val s = MountainSection.span(1047, 2486)
+    val mid = s.y((1047 + 2486) / 2.0, 262f)
+    // the line cuts the mountain at 1 200 m: there
+    val cut = hour(NearbyBoard.isoOf(1200.0, -7.7, 2486.0, 0.3, 1047.0), 1.0, -7.7, 0.3, 73, 73)
+    assertEquals(s.y(1200.0, 262f), MountainSection.splitY(cut, s, 1047, 2486, 262f), 1e-4f)
+    // an inversion, the model's line kept above the top: rain at the top (+2°), snow at the foot (−1°). Cut at the line, the
+    // flakes of the foot would cover the top at +2°; cut in the middle, drops fall at the top and flakes at the foot.
+    val g = NearbyBoard.isoOf(3000.0, 2.0, 2486.0, -1.0, 1047.0)!!
+    assertTrue(g.inversion)
+    val inv = hour(g, 1.5, 2.0, -1.0, 61, 71)
+    val split = MountainSection.splitY(inv, s, 1047, 2486, 262f)
+    assertEquals(mid, split, 1e-4f)
+    assertTrue(s.y(2486.0, 262f) < split)
+    assertEquals(MountainSection.Fall.DROPS, MountainSection.falls(inv)!!.above)
+    // in an inversion the model's line says nothing of where rain turns to snow, even between the ends: the middle too
+    val g2 = NearbyBoard.isoOf(1800.0, 2.0, 2486.0, -1.0, 1047.0)!!
+    assertTrue(g2.inversion)
+    assertEquals(mid, MountainSection.splitY(inv.copy(iso = g2), s, 1047, 2486, 262f), 1e-4f)
+    // the line beyond an end (above the top, under the foot) or a level unknown: the middle, so that each end shows its own
+    val above = hour(NearbyBoard.isoOf(2600.0, 0.5, 2486.0, 6.0, 1047.0), 1.2, 0.5, 6.0, 73, 61)
+    assertEquals(mid, MountainSection.splitY(above, s, 1047, 2486, 262f), 1e-4f)
+    assertEquals(mid, MountainSection.splitY(hour(NearbyBoard.Iso(NearbyBoard.IsoKind.BELOW, 1047.0), 1.2, -6.0, -1.0), s, 1047, 2486, 262f), 1e-4f)
+    assertEquals(mid, MountainSection.splitY(hour(null, 1.2), s, 1047, 2486, 262f), 1e-4f)
   }
 
   @Test
@@ -282,6 +356,9 @@ class MountainSectionTest {
     // rain at the top makes a bar of rain: the top at +4° with a code of rain
     val wet = hs[2].copy(topC = 4.0, topCode = 61)
     assertFalse(MountainSection.ribbon(listOf(wet, hs[3]), now, 3600, 1047, 2486, 328f)!!.bars.first().snow)
+    // the top dry and snowy (−6°), rain at the foot: a bar of rain, the foot's
+    val footOnly = hs[2].copy(topC = -6.0, topCode = 3, topMm = 0.0, footC = 4.0, footCode = 61, footMm = 0.6, mm = 0.6)
+    assertFalse(MountainSection.ribbon(listOf(footOnly, hs[3]), now, 3600, 1047, 2486, 328f)!!.bars.first().snow)
     assertNull(MountainSection.ribbon(hs.take(1), now, 3600, 1047, 2486, 328f))
   }
 

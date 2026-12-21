@@ -277,20 +277,20 @@ private fun SectionPane(
       if (isoMark != null && isoY != null) {
         if (isoMark.beyond != 0) dashes(MountainInk.iso, x0 - 4, W - 26, isoY, 1.6f, 2f, 5f) else dashes(MountainInk.iso, x0 - 4, W - 26, isoY, 1.6f, 6f, 4f)
       }
-      // What falls at the hour, still (the next piece sets it falling): the top's above the line of the isotherm, the foot's
-      // under it, flakes and drops mixed where it rains at the foot and snows at the top. Without the line, the top's above the
-      // middle of the mountain.
+      // What falls at the hour, still (the next piece sets it falling), each end's where it is wet: the top's above the line of
+      // the isotherm, the foot's under it, flakes and drops mixed where it rains at the foot and snows at the top. Where the line
+      // does not cut the mountain as the temperatures say (beyond an end, or in an inversion), the middle of the mountain.
       val falls = MountainSection.falls(h)
       if (falls != null) {
         val n = MountainSection.fallCount(h.mm)
-        val split = isoY ?: y((zb + zt) / 2)
+        val split = MountainSection.splitY(h, span, footM, topM, H)
         for (i in 0 until n) {
           val rx = ((i * 73 + 11) % 97) / 97f
           val fx = x0 + rx * (W - 62)
           val fy = 16 + ((i * 53) % 89) / 89f * (H - 28)
           val z = span.lo + (span.hi - span.lo) * (1 - (fy - 14) / (H - 30))
           if (z < zb - 40) continue
-          val side = if (fy < split) falls.above else falls.under
+          val side = (if (fy < split) falls.above else falls.under) ?: continue
           if (MountainSection.drop(side, i)) drawLine(MountainInk.rain, Offset(fx * k, fy * k), Offset((fx - 1.5f) * k, (fy + 6) * k), 1.3f * k, cap = StrokeCap.Round)
           else drawCircle(Color.White.copy(alpha = 0.9f), (1f + (i % 3) * 0.3f) * k, Offset((fx + sin(i * 0.9f) * 2) * k, fy * k))
         }
