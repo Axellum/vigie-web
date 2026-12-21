@@ -126,6 +126,15 @@ export function isCoveredClimateCountry(cc: string | null | undefined): boolean 
 	return !!cc && CLIMATE_COUNTRIES.has(cc.toUpperCase());
 }
 
+/**
+ * Whether the card of the climate may still come to a place: its country is not known yet (undefined while the borders load),
+ * or it is covered and the answer for the place is not in. The card is shown only once that answer has something to show
+ * (`climateShown`), so a page keeps its room meanwhile, not to push the cards after it when it comes.
+ */
+export function climateMayCome(country: string | null | undefined, answered: boolean): boolean {
+	return country === undefined || (isCoveredClimateCountry(country) && !answered);
+}
+
 /** The answer when it has something to show: a station and its temperature normals. */
 export function climateShown(value: ClimateResponse | null | undefined): value is ClimateResponse & {
 	station: NonNullable<ClimateResponse['station']>;

@@ -39,7 +39,7 @@ import {
 	type AvalancheRegionOutlines
 } from './avalancheRegions';
 import { isCoveredCatNatCountry, type CatNatResponse } from './catnat';
-import { climateShown, isCoveredClimateCountry, type ClimateResponse } from './climate';
+import { climateMayCome, climateShown, isCoveredClimateCountry, type ClimateResponse } from './climate';
 import { pollenPeaks, type PollensResponse } from './pollens';
 import { avalancheDetailWanted, droughtDetailWanted, pollensWanted, type DetailsInput } from './placeDetails';
 import {
@@ -49,7 +49,7 @@ import {
 	type CommuneNear,
 	type SargassumResponse
 } from './sargassum';
-import { cardOrder, wantsSea, type Profile } from './profiles';
+import { cardOrder, cardSlots, wantsSea, type Profile } from './profiles';
 import { warningRow } from './rows';
 import { placeSentence, type OfficialState } from './sentence';
 import { spotsAround, type SurfOverview } from './surf';
@@ -127,6 +127,8 @@ export class PlaceState {
 	/** The country the place is in, from simplified borders loaded with the first place (100 kB): undefined while they
 	 *  load, null outside every covered country. */
 	borders = $state<Borders | null>(null);
+	/** The borders could not be loaded (a file of the site that fails): no country will be known, and nothing waits for one. */
+	bordersFailed = $state(false);
 	readonly country = $derived(this.place && this.borders ? countryAt(this.borders, this.place) : undefined);
 	/** Why the API reads no source for that country, when it says (a known reason code only). */
 	readonly why = $derived(
@@ -316,6 +318,15 @@ export class PlaceState {
 			this.climateCovered && here && this.climateState?.status === 'ok' ? this.climateState.value : null;
 		return climateShown(v) ? v : null;
 	});
+	/** The card of the climate may still come (`climateMayCome`): its answer is asked after the weather's, late. */
+	readonly climatePending = $derived(
+		this.place != null &&
+			climateMayCome(
+				this.bordersFailed ? null : this.country,
+				(this.climateState?.key.startsWith(`${this.cellKey}&`) ?? false) &&
+					this.climateState?.status !== 'loading'
+			)
+	);
 	readonly avalanchesCovered = $derived(isCoveredAvalancheCountry(this.country));
 	// The avalanche region of the place and of the node of its cell, found in the browser on the API's outlines ($lib/avalancheRegions,
 	// loaded near the mountains only): the API answers for the node, and lists the answer of every region of its cell. They are
@@ -415,6 +426,15 @@ export class PlaceState {
 		)
 	);
 
+	/** Where the cards stand: those of `order`, and the room of the climate's while it may still come (`cardSlots`). */
+	readonly slots = $derived(
+		cardSlots(
+			cardOrder(this.profile, this.here.length > 0),
+			this.order,
+			this.climatePending ? ['climate'] : []
+		)
+	);
+
 	/** Asks now for what the cards of the place read themselves, for a page that loads their code with the place's data, not
 	 *  before it ($lib/lazy.svelte): the aurora of the sky card (NearSky), through the reads that the card then finds. */
 	warmCards(): void {
@@ -465,6 +485,20 @@ export class PlaceState {
 		this.withSurf && this.surfNear.length ? (this.surfAll?.value?.attribution ?? null) : null
 	]);
 
+	/** Loads the borders, with the first place (the `$effect` of the constructor); a failure is said, never a load without end. */
+	loadBorders(
+		load: () => Promise<{ default: unknown }> = () => import('./data/borders.json')
+	): Promise<void> {
+		return load().then(
+			(m) => {
+				this.borders = m.default as Borders;
+			},
+			() => {
+				this.bordersFailed = true;
+			}
+		);
+	}
+
 	constructor(input: () => PlaceInput) {
 		this.#input = input;
 
@@ -477,8 +511,7 @@ export class PlaceState {
 		});
 
 		$effect(() => {
-			if (this.place && !this.borders)
-				import('./data/borders.json').then((m) => (this.borders = m.default as unknown as Borders));
+			if (this.place && !this.borders && !this.bordersFailed) void this.loadBorders();
 		});
 
 		$effect(() => {
