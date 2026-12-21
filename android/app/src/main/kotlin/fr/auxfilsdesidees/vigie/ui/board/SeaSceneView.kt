@@ -167,17 +167,18 @@ private class ScenePaths {
  * hills of the horizon, the sand, the water up to where the tide brings it with the swash of each wave, the crests coming at the
  * waves' period and height, the dune and its marram grass bent by the wind, the streaks of the wind, the rain, the night's veil,
  * and on the left the gauge of the tide. [w] in dp. Out of sight, in the background, with the animations turned off in the
- * phone's settings or its battery saver on, it stands still ([SeaScene.runs]); else it moves about 15 frames a second (30 under
- * rain, [SeaScene.frameMs]) for 30 s after it was last touched or its hour changed, and a touch sets it moving again.
+ * phone's settings or its battery saver on, it stands still ([SeaScene.runs]); else it moves with a pause of 66 ms after each
+ * frame (33 under rain, [SeaScene.frameMs]) for 30 s after it was last touched or the hour it shows ([at]) changed
+ * ([SeaScene.wakeKey]), and a touch sets it moving again.
  */
 @Composable
-internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float) {
+internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float, at: Long) {
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
   var seen by remember { mutableStateOf(false) }
   var touches by remember { mutableIntStateOf(0) }
   val still = sceneStill(lifecycle)
   val saving = powerSave()
-  val clock = sceneClock(SeaScene.runs(seen, still, lifecycle.isAtLeast(Lifecycle.State.STARTED), saving), m to touches, SeaScene.frameMs(m.rainMm))
+  val clock = sceneClock(SeaScene.runs(seen, still, lifecycle.isAtLeast(Lifecycle.State.STARTED), saving), SeaScene.wakeKey(at) to touches, SeaScene.frameMs(m.rainMm))
   val paths = remember { ScenePaths() }
   val measurer = rememberTextMeasurer()
   val h = w * SH / SW

@@ -4,5 +4,6 @@
   rain falls, the night darkens it, and a gauge gives the height of the tide. Without the waves given the sea has no
   crest, and a wind along the coast or of no given way draws no streak. The words of that hour are under it, and under
   the ribbon the card's table of the hours around the hour chosen, a touch on a column choosing it. To spare the battery
-  the scene moves about 15 frames a second (30 under rain) for 30 seconds after a touch or a change of hour, and stands
-  still out of sight, in the background, with the battery saver on and when the phone's animations are turned off.
+  the scene waits 66 ms after each frame (33 ms under rain), moves for 30 seconds after a touch or a change of the hour it
+  shows, and stands still out of sight, in the background, with the battery saver on and when the phone's animations are
+  turned off.
