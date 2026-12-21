@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -41,12 +43,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -182,7 +187,19 @@ internal fun MountainSectionView(
   val bands = MountainSection.bandsAt(bulletin, span, h.ts, now, off)
   val until = bulletin?.let { MountainSection.bulletinUntil(it, h.ts, now, off) }
   val dated = remember(snow, now, off, Lang.en) { MountainSection.groundDate(snow?.modelDate, now, off) }
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  // While « ▶ 72 h » plays, the section keeps the tallest height it has had (its words and notes change with the hours), so
+  // that the sheet under it does not jump three times a second, nor is laid out and drawn again each time.
+  var tallest by remember(areaId) { mutableIntStateOf(0) }
+  LaunchedEffect(playing) { if (!playing) tallest = 0 }
+  val density = LocalDensity.current
+  // Its own layer: an hour that changes (by a finger, or while « ▶ 72 h » plays) draws again the section, its words and its
+  // ribbon, not the whole sheet around it.
+  Column(
+    Modifier.graphicsLayer()
+      .onSizeChanged { if (playing && it.height > tallest) tallest = it.height }
+      .heightIn(min = with(density) { (if (playing) tallest else 0).toDp() }),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
     SectionHeader(MountainSection.sectionTitle(), pal) {}
     // The hour, then what falls: on the same line where both fit, the words on the next one otherwise (never cut); on the right
     // « ▶ 72 h », only where the section can move (not with the animations off or the battery saver on).
@@ -238,6 +255,10 @@ private const val PANE_H = 262f
  * ([runs], [SeaScene.runs]: [onSeen] says whether it is on screen); else it moves for 30 s after it was last touched or the
  * hour it shows changed ([SeaScene.wakeKey]), 15 frames a second, 30 while rain falls or the wind streaks fast
  * ([MountainSection.frameMs]).
+ *
+ * What stands still at the hour (the sky, the veil of the clouds, the mountain and its snow, the lines, the words) is recorded
+ * once into layers when the hour or the size changes, and only replayed at each frame; only what moves is drawn again. The
+ * pane is its own layer (its clip), so that a frame draws the pane alone, not the page around it.
  */
 @Composable
 private fun SectionPane(
@@ -256,13 +277,14 @@ private fun SectionPane(
   check: () -> Unit,
   onSeen: (Boolean) -> Unit,
 ) {
-  val measurer = rememberTextMeasurer()
+  // The words of the pane change little from one hour to the next (the heights, « haut », « pied », the bands): kept measured.
+  val measurer = rememberTextMeasurer(cacheSize = 32)
   val aria = MountainSection.aria(h, footM, topM, now, offsetS)
   val light = pal.theme == TempScale.Theme.Light
   var touches by remember { mutableIntStateOf(0) }
   val motion = remember(h) { MountainSection.motion(h) }
   val clock = sceneClock(runs, SeaScene.wakeKey(h.ts) to touches, MountainSection.frameMs(h, motion), check)
-  Canvas(
+  Spacer(
     Modifier.width(w.dp)
       .height(PANE_H.dp)
       .onGloballyPositioned { onSeen(!it.boundsInWindow().isEmpty) }
@@ -275,160 +297,232 @@ private fun SectionPane(
         }
       }
       .semantics { contentDescription = aria }
-  ) {
-    val t = clock()
-    val k = density
-    val W = size.width / k
-    val H = PANE_H
-    val zb = footM.toDouble()
-    val zt = topM.toDouble()
-    fun y(z: Double) = span.y(z, H)
-    val x0 = 34f
-    val xb = x0 + 14f
-    val px = W * 0.56f
-    // The front slope of the area from its foot to its top, a broken line (the sketch's), and where a height lies on it.
-    val fr = listOf(0.0 to 0.0, 0.22 to 0.28, 0.56 to 0.55, 0.8 to 0.8, 1.0 to 1.0)
-    fun xAt(z: Double): Float {
-      val f = ((z - zb) / (zt - zb)).coerceIn(0.0, 1.0)
-      for (i in 1 until fr.size) if (f <= fr[i].first) {
-        val (f0, x0f) = fr[i - 1]
-        val (f1, x1f) = fr[i]
-        return (xb + (px - xb) * (x0f + (x1f - x0f) * (f - f0) / (f1 - f0))).toFloat()
+      .clip(RoundedCornerShape(12.dp))
+      .drawWithCache {
+        val g = PaneGeo(h, footM, topM, span, size.width / density)
+        val sky = obtainGraphicsLayer().apply { record { drawRect(MountainInk.sky(h.day, h.cloudPct)) } }
+        val veil = obtainGraphicsLayer().apply { record { veil(g) } }
+        val land = obtainGraphicsLayer().apply { record { land(g, ground, light) } }
+        val words = obtainGraphicsLayer().apply { record { words(g, measurer, ground, dated, bands) } }
+        onDrawBehind {
+          val t = clock()
+          drawLayer(sky)
+          stars(g, t, motion)
+          drawLayer(veil)
+          clouds(g, t, motion)
+          drawLayer(land)
+          falls(g, t, motion)
+          streaks(g, t, motion)
+          drawLayer(words)
+        }
       }
-      return px
+  )
+}
+
+/** Where the things of the section lie at the hour [h], in a pane [W] dp wide and [PANE_H] high (dp). */
+private class PaneGeo(val h: MountainSection.Hour, val footM: Int, val topM: Int, val span: MountainSection.Span, val W: Float) {
+  val H = PANE_H
+  val zb = footM.toDouble()
+  val zt = topM.toDouble()
+  val d = zt - zb
+  val x0 = 34f
+  val xb = x0 + 14f
+  val px = W * 0.56f
+  val cloud = ((h.cloudPct ?: 0.0) / 100.0).coerceIn(0.0, 1.0)
+  val isoMark = h.iso?.let { MountainSection.isoMark(it, span) }
+  val isoY = isoMark?.let { MountainSection.isoY(it, span, H) }
+  val falls = MountainSection.falls(h)
+  val fallN = MountainSection.fallCount(h.mm)
+  val split = MountainSection.splitY(h, span, footM, topM, H)
+  val fallBottom = min(H - 10f, y(zb - 40))
+
+  fun y(z: Double) = span.y(z, H)
+
+  /** The front slope of the area from its foot to its top, a broken line (the sketch's), and where a height lies on it. */
+  fun xAt(z: Double): Float {
+    val f = ((z - zb) / (zt - zb)).coerceIn(0.0, 1.0)
+    for (i in 1 until FRONT.size) if (f <= FRONT[i].first) {
+      val (f0, x0f) = FRONT[i - 1]
+      val (f1, x1f) = FRONT[i]
+      return (xb + (px - xb) * (x0f + (x1f - x0f) * (f - f0) / (f1 - f0))).toFloat()
     }
-    val rock = if (light) MountainInk.rockLight else MountainInk.rockDark
-    val round = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, CornerRadius(12 * k))) }
-    clipPath(round) {
-      val cloud = ((h.cloudPct ?: 0.0) / 100.0).coerceIn(0.0, 1.0)
-      drawRect(MountainInk.sky(h.day, h.cloudPct))
-      if (h.day == false && cloud < 0.5) {
-        repeat(22) { i ->
-          val sx = x0 + ((i * 61) % 101) / 101f * (W - 60)
-          val sy = 10 + ((i * 37) % 53) / 53f * 90
-          drawCircle(MountainInk.star.copy(alpha = MountainSection.starAlpha(i, t, motion)), 0.9f * k, Offset(sx * k, sy * k))
-        }
-      }
-      if (cloud > 0.15) {
-        val vh = (26 + cloud * 30).toFloat()
-        drawRect(Brush.verticalGradient(listOf(MountainInk.veil.copy(alpha = (cloud * 0.85).toFloat()), Color.Transparent), 0f, vh * k), size = Size(size.width, vh * k))
-      }
-      // The clouds the wind pushes, high in the sky (still without a direction of the wind).
-      for (i in 0 until motion.clouds) {
-        val cx = MountainSection.cloudX(i, t, x0, W - 26, motion)
-        val cy = 22f + i * 15f
-        val puff = MountainInk.veil.copy(alpha = (0.16 + cloud * 0.2).toFloat())
-        drawOval(puff, Offset((cx - 32) * k, (cy - 5) * k), Size(64 * k, 12 * k))
-        drawOval(puff, Offset((cx - 22) * k, (cy - 12) * k), Size(26 * k, 20 * k))
-        drawOval(puff, Offset((cx - 4) * k, (cy - 15) * k), Size(30 * k, 24 * k))
-      }
-      // The ridges behind, then the area's mountain.
-      val d = zt - zb
-      val back =
-        Path().apply {
-          moveTo((x0 - 4) * k, y(zb + d * 0.35) * k)
-          lineTo((x0 + 40) * k, y(zb + d * 0.62) * k)
-          lineTo((x0 + 86) * k, y(zb + d * 0.42) * k)
-          lineTo(W * 0.74f * k, y(zb + d * 0.9) * k)
-          lineTo((W - 22) * k, y(zb + d * 0.5) * k)
-          lineTo((W - 22) * k, H * k)
-          lineTo((x0 - 4) * k, H * k)
-          close()
-        }
-      drawPath(back, rock.copy(alpha = 0.45f))
-      val pts =
-        listOf(
-          xb to y(zb),
-          xb + (px - xb) * 0.28f to y(zb + d * 0.22),
-          xb + (px - xb) * 0.55f to y(zb + d * 0.56),
-          xb + (px - xb) * 0.8f to y(zb + d * 0.8),
-          px to y(zt),
-          px + 26 to y(zt - d * 0.24),
-          px + 62 to y(zt - d * 0.36),
-          (W - 30) to y(zt - d * 0.7),
-        )
-      val mountain =
-        Path().apply {
-          moveTo((x0 - 4) * k, H * k)
-          lineTo((x0 - 4) * k, (y(zb) + 2) * k)
-          pts.forEach { (x, yy) -> lineTo(x * k, yy * k) }
-          lineTo((W - 30) * k, H * k)
-          close()
-        }
-      drawPath(mountain, rock)
-      // The snow on the ground of the model: a white coat along the slope, the thicker the deeper.
-      ground?.levels?.let { lv ->
-        fun th(cm: Double) = (cm / 16).coerceIn(1.5, 9.0).toFloat()
-        for (i in 1 until lv.size) {
-          val (za, ca) = lv[i - 1]
-          val (zc, cc) = lv[i]
-          drawLine(Color.White, Offset(xAt(za.toDouble()) * k, (y(za.toDouble()) - 1) * k), Offset(xAt(zc.toDouble()) * k, (y(zc.toDouble()) - 1) * k), (th(ca) + th(cc)) / 2 * k, cap = StrokeCap.Round)
-        }
-        lv.lastOrNull()?.takeIf { it.first >= zt - d * 0.3 }?.let { (_, cm) ->
-          drawLine(Color.White, Offset(px * k, (y(zt) - 1) * k), Offset((px + 26) * k, (y(zt - d * 0.24) - 1) * k), th(cm) * k, cap = StrokeCap.Round)
-        }
-      }
-      // The heights of the top and of the foot, as dotted lines across.
-      listOf(zt, zb).forEach { z -> dashes(MountainInk.ink.copy(alpha = 0.28f), x0 - 4, W - 26, y(z), 1f, 2f, 4f) }
-      // The line of the 0 °C isotherm of the hour, checked against the temperatures (its words come over what falls and the wind).
-      val isoMark = h.iso?.let { MountainSection.isoMark(it, span) }
-      val isoY = isoMark?.let { MountainSection.isoY(it, span, H) }
-      if (isoMark != null && isoY != null) {
-        if (isoMark.beyond != 0) dashes(MountainInk.iso, x0 - 4, W - 26, isoY, 1.6f, 2f, 5f) else dashes(MountainInk.iso, x0 - 4, W - 26, isoY, 1.6f, 6f, 4f)
-      }
-      // What falls at the hour, each end's where it is wet: the top's above the line of the isotherm, the foot's under it,
-      // flakes and drops mixed where it rains at the foot and snows at the top. Where the line does not cut the mountain as the
-      // temperatures say (beyond an end, or in an inversion), the middle of the mountain. Each keeps to its side, down to a
-      // little under the foot; nothing on the side of a dry end.
-      val falls = MountainSection.falls(h)
-      if (falls != null) {
-        val n = MountainSection.fallCount(h.mm)
-        val split = MountainSection.splitY(h, span, footM, topM, H)
-        val bottom = min(H - 10f, y(zb - 40))
-        val slant = motion.rainDrift / MountainSection.RAIN_DPS * 6f
-        for (i in 0 until n) {
-          val g = MountainSection.grain(i, t, x0, W - 28, 14f, split, bottom, motion, falls) ?: continue
-          if (g.drop) drawLine(MountainInk.rain, Offset(g.x * k, g.y * k), Offset((g.x + slant) * k, (g.y + 6) * k), 1.3f * k, cap = StrokeCap.Round)
-          else drawCircle(Color.White.copy(alpha = 0.9f), (1f + (i % 3) * 0.3f) * k, Offset(g.x * k, g.y * k))
-        }
-      }
-      // The streaks of the wind in the air over the area, the way it blows.
-      for (i in 0 until motion.streaks) {
-        val s = MountainSection.streak(i, t, x0, W - 28, 24f, y(zt) + 50f, motion)
-        drawLine(Color.White.copy(alpha = 0.38f), Offset(s.tail * k, s.y * k), Offset(s.head * k, s.y * k), 1.2f * k, cap = StrokeCap.Round)
-      }
-      // The words of the isotherm over what falls and the streaks, so that nothing crosses them; clear of the temperature of the top.
-      if (isoMark != null && isoY != null) {
-        chipText(measurer, isoMark.label, W - 30, MountainSection.isoWordsBaseline(isoY, y(zt)), 10.5f, MountainInk.readable(MountainInk.iso), 1, FontWeight.Bold)
-      }
-      // The bands of the bulletin at their heights, on the right.
-      bands.forEach { b ->
-        val col = BoardPalette.Dark.tone(HomeBoard.avalancheTone(b.level))
-        val top = y(b.hi)
-        val bottom = y(b.lo)
-        drawRoundRect(col, Offset((W - 20) * k, top * k), Size(16 * k, max(2f, bottom - top - 1) * k), CornerRadius(3 * k))
-        if (bottom - top > 14) textMid(measurer, "${b.level}", W - 12, (top + bottom) / 2 + 4, 11f, TempScale.readableOn(Color(0xFF10151C), listOf(col)))
-        b.lowerM?.let { chipText(measurer, NearbyBoard.thousands(it), W - 24, y(it.toDouble()) + 3.5f, 9f, MountainInk.ink, 1, FontWeight.Medium) }
-      }
-      if (bands.isNotEmpty()) chipText(measurer, "BRA", W - 12, 11f, 8f, MountainInk.ink, 0, FontWeight.Medium)
-      // The heights on the left, the temperatures at the top and at the foot, the snow on the ground at each.
-      chipText(measurer, NearbyBoard.thousands(topM), x0 - 6, y(zt) + 3.5f, 9.5f, MountainInk.ink, 1, FontWeight.Medium)
-      chipText(measurer, MountainSection.topWord(), x0 - 6, y(zt) - 9f, 8.5f, MountainInk.ink, 1, FontWeight.Medium)
-      chipText(measurer, NearbyBoard.thousands(footM), x0 - 6, y(zb) + 3.5f, 9.5f, MountainInk.ink, 1, FontWeight.Medium)
-      chipText(measurer, MountainSection.footWord(), x0 - 6, y(zb) + 16f, 8.5f, MountainInk.ink, 1, FontWeight.Medium)
-      h.topC?.let { t -> chipText(measurer, "${HomeBoard.fmt(t)}°", px + 12, y(zt) - 6, 15f, MountainInk.temperature(t), -1, FontWeight.Bold) }
-      val footRight = h.footC?.let { t -> chipText(measurer, "${HomeBoard.fmt(t)}°", xb + 6, y(zb) + 19, 15f, MountainInk.temperature(t), -1, FontWeight.Bold) } ?: (xb + 6)
-      ground?.topCm?.let { chipText(measurer, MountainSection.groundWords(it), px - 10, y(zt) - 12, 10f, MountainInk.ink, 1, FontWeight.Bold) }
-      val footEnd = ground?.footCm?.let { chipText(measurer, MountainSection.groundWords(it), footRight + 8, y(zb) + 18, 10f, MountainInk.ink, -1, FontWeight.Bold) }
-      // The day of the snow model when it is not today's, by the depth it dates: over the top's, else after the foot's.
-      if (dated != null) {
-        if (ground?.topCm != null) chipText(measurer, dated, px - 10, y(zt) - 26, 8.5f, MountainInk.ink, 1, FontWeight.Medium)
-        else if (footEnd != null) chipText(measurer, dated, footEnd + 5, y(zb) + 18, 8.5f, MountainInk.ink, -1, FontWeight.Medium)
-      }
-      val foot = listOfNotNull(MountainSection.cloudWords(h), MountainSection.schematic()).joinToString(" · ")
-      chipText(measurer, foot, x0 + 2, H - 6, 8.5f, MountainInk.ink, -1, FontWeight.Medium)
+    return px
+  }
+
+  private companion object {
+    val FRONT = listOf(0.0 to 0.0, 0.22 to 0.28, 0.56 to 0.55, 0.8 to 0.8, 1.0 to 1.0)
+  }
+}
+
+/** The stars at night under a sky half clear, twinkling. */
+private fun DrawScope.stars(g: PaneGeo, t: Float, motion: MountainSection.Motion) {
+  if (g.h.day != false || g.cloud >= 0.5) return
+  val k = density
+  repeat(22) { i ->
+    val sx = g.x0 + ((i * 61) % 101) / 101f * (g.W - 60)
+    val sy = 10 + ((i * 37) % 53) / 53f * 90
+    drawCircle(MountainInk.star.copy(alpha = MountainSection.starAlpha(i, t, motion)), 0.9f * k, Offset(sx * k, sy * k))
+  }
+}
+
+/** The veil of the clouds at the top of the sky, the thicker the cloudier. */
+private fun DrawScope.veil(g: PaneGeo) {
+  if (g.cloud <= 0.15) return
+  val k = density
+  val vh = (26 + g.cloud * 30).toFloat()
+  drawRect(Brush.verticalGradient(listOf(MountainInk.veil.copy(alpha = (g.cloud * 0.85).toFloat()), Color.Transparent), 0f, vh * k), size = Size(size.width, vh * k))
+}
+
+/** The clouds the wind pushes, high in the sky (still without a direction of the wind). */
+private fun DrawScope.clouds(g: PaneGeo, t: Float, motion: MountainSection.Motion) {
+  val k = density
+  val puff = MountainInk.veil.copy(alpha = (0.16 + g.cloud * 0.2).toFloat())
+  for (i in 0 until motion.clouds) {
+    val cx = MountainSection.cloudX(i, t, g.x0, g.W - 26, motion)
+    val cy = 22f + i * 15f
+    drawOval(puff, Offset((cx - 32) * k, (cy - 5) * k), Size(64 * k, 12 * k))
+    drawOval(puff, Offset((cx - 22) * k, (cy - 12) * k), Size(26 * k, 20 * k))
+    drawOval(puff, Offset((cx - 4) * k, (cy - 15) * k), Size(30 * k, 24 * k))
+  }
+}
+
+/** The ridges behind, the area's mountain, the snow on the ground, the heights of the top and of the foot, the line of 0 °C. */
+private fun DrawScope.land(g: PaneGeo, ground: MountainSection.Ground?, light: Boolean) {
+  val k = density
+  val zb = g.zb
+  val zt = g.zt
+  val d = g.d
+  val x0 = g.x0
+  val xb = g.xb
+  val px = g.px
+  fun y(z: Double) = g.y(z)
+  val rock = if (light) MountainInk.rockLight else MountainInk.rockDark
+  val back =
+    Path().apply {
+      moveTo((x0 - 4) * k, y(zb + d * 0.35) * k)
+      lineTo((x0 + 40) * k, y(zb + d * 0.62) * k)
+      lineTo((x0 + 86) * k, y(zb + d * 0.42) * k)
+      lineTo(g.W * 0.74f * k, y(zb + d * 0.9) * k)
+      lineTo((g.W - 22) * k, y(zb + d * 0.5) * k)
+      lineTo((g.W - 22) * k, g.H * k)
+      lineTo((x0 - 4) * k, g.H * k)
+      close()
+    }
+  drawPath(back, rock.copy(alpha = 0.45f))
+  val pts =
+    listOf(
+      xb to y(zb),
+      xb + (px - xb) * 0.28f to y(zb + d * 0.22),
+      xb + (px - xb) * 0.55f to y(zb + d * 0.56),
+      xb + (px - xb) * 0.8f to y(zb + d * 0.8),
+      px to y(zt),
+      px + 26 to y(zt - d * 0.24),
+      px + 62 to y(zt - d * 0.36),
+      (g.W - 30) to y(zt - d * 0.7),
+    )
+  val mountain =
+    Path().apply {
+      moveTo((x0 - 4) * k, g.H * k)
+      lineTo((x0 - 4) * k, (y(zb) + 2) * k)
+      pts.forEach { (x, yy) -> lineTo(x * k, yy * k) }
+      lineTo((g.W - 30) * k, g.H * k)
+      close()
+    }
+  drawPath(mountain, rock)
+  // The snow on the ground of the model: a white coat along the slope, the thicker the deeper.
+  ground?.levels?.let { lv ->
+    fun th(cm: Double) = (cm / 16).coerceIn(1.5, 9.0).toFloat()
+    for (i in 1 until lv.size) {
+      val (za, ca) = lv[i - 1]
+      val (zc, cc) = lv[i]
+      drawLine(Color.White, Offset(g.xAt(za.toDouble()) * k, (y(za.toDouble()) - 1) * k), Offset(g.xAt(zc.toDouble()) * k, (y(zc.toDouble()) - 1) * k), (th(ca) + th(cc)) / 2 * k, cap = StrokeCap.Round)
+    }
+    lv.lastOrNull()?.takeIf { it.first >= zt - d * 0.3 }?.let { (_, cm) ->
+      drawLine(Color.White, Offset(px * k, (y(zt) - 1) * k), Offset((px + 26) * k, (y(zt - d * 0.24) - 1) * k), th(cm) * k, cap = StrokeCap.Round)
     }
   }
+  // The heights of the top and of the foot, as dotted lines across.
+  listOf(zt, zb).forEach { z -> dashes(MountainInk.ink.copy(alpha = 0.28f), x0 - 4, g.W - 26, y(z), 1f, 2f, 4f) }
+  // The line of the 0 °C isotherm of the hour, checked against the temperatures (its words come over what falls and the wind).
+  val mark = g.isoMark
+  val isoY = g.isoY
+  if (mark != null && isoY != null) {
+    if (mark.beyond != 0) dashes(MountainInk.iso, x0 - 4, g.W - 26, isoY, 1.6f, 2f, 5f) else dashes(MountainInk.iso, x0 - 4, g.W - 26, isoY, 1.6f, 6f, 4f)
+  }
+}
+
+/**
+ * What falls at the hour, each end's where it is wet: the top's above the line of the isotherm, the foot's under it, flakes and
+ * drops mixed where it rains at the foot and snows at the top. Where the line does not cut the mountain as the temperatures say
+ * (beyond an end, or in an inversion), the middle of the mountain. Each keeps to its side, down to a little under the foot;
+ * nothing on the side of a dry end.
+ */
+private fun DrawScope.falls(g: PaneGeo, t: Float, motion: MountainSection.Motion) {
+  val falls = g.falls ?: return
+  val k = density
+  val slant = motion.rainDrift / MountainSection.RAIN_DPS * 6f
+  val flake = Color.White.copy(alpha = 0.9f)
+  for (i in 0 until g.fallN) {
+    val p = MountainSection.grain(i, t, g.x0, g.W - 28, 14f, g.split, g.fallBottom, motion, falls) ?: continue
+    if (p.drop) drawLine(MountainInk.rain, Offset(p.x * k, p.y * k), Offset((p.x + slant) * k, (p.y + 6) * k), 1.3f * k, cap = StrokeCap.Round)
+    else drawCircle(flake, (1f + (i % 3) * 0.3f) * k, Offset(p.x * k, p.y * k))
+  }
+}
+
+/** The streaks of the wind in the air over the area, the way it blows. */
+private fun DrawScope.streaks(g: PaneGeo, t: Float, motion: MountainSection.Motion) {
+  val k = density
+  val streak = Color.White.copy(alpha = 0.38f)
+  for (i in 0 until motion.streaks) {
+    val s = MountainSection.streak(i, t, g.x0, g.W - 28, 24f, g.y(g.zt) + 50f, motion)
+    drawLine(streak, Offset(s.tail * k, s.y * k), Offset(s.head * k, s.y * k), 1.2f * k, cap = StrokeCap.Round)
+  }
+}
+
+/**
+ * The words over what falls and the streaks, so that nothing crosses them: those of the isotherm (clear of the temperature of the
+ * top), the bands of the bulletin at their heights on the right, the heights on the left, the temperatures at the top and at the
+ * foot, the snow on the ground at each and its day, the clouds.
+ */
+private fun DrawScope.words(g: PaneGeo, measurer: TextMeasurer, ground: MountainSection.Ground?, dated: String?, bands: List<MountainSection.Band>) {
+  val h = g.h
+  val x0 = g.x0
+  val xb = g.xb
+  val px = g.px
+  val W = g.W
+  val zb = g.zb
+  val zt = g.zt
+  fun y(z: Double) = g.y(z)
+  val mark = g.isoMark
+  val isoY = g.isoY
+  if (mark != null && isoY != null) {
+    chipText(measurer, mark.label, W - 30, MountainSection.isoWordsBaseline(isoY, y(zt)), 10.5f, MountainInk.readable(MountainInk.iso), 1, FontWeight.Bold)
+  }
+  val k = density
+  bands.forEach { b ->
+    val col = BoardPalette.Dark.tone(HomeBoard.avalancheTone(b.level))
+    val top = y(b.hi)
+    val bottom = y(b.lo)
+    drawRoundRect(col, Offset((W - 20) * k, top * k), Size(16 * k, max(2f, bottom - top - 1) * k), CornerRadius(3 * k))
+    if (bottom - top > 14) textMid(measurer, "${b.level}", W - 12, (top + bottom) / 2 + 4, 11f, TempScale.readableOn(Color(0xFF10151C), listOf(col)))
+    b.lowerM?.let { chipText(measurer, NearbyBoard.thousands(it), W - 24, y(it.toDouble()) + 3.5f, 9f, MountainInk.ink, 1, FontWeight.Medium) }
+  }
+  if (bands.isNotEmpty()) chipText(measurer, "BRA", W - 12, 11f, 8f, MountainInk.ink, 0, FontWeight.Medium)
+  chipText(measurer, NearbyBoard.thousands(g.topM), x0 - 6, y(zt) + 3.5f, 9.5f, MountainInk.ink, 1, FontWeight.Medium)
+  chipText(measurer, MountainSection.topWord(), x0 - 6, y(zt) - 9f, 8.5f, MountainInk.ink, 1, FontWeight.Medium)
+  chipText(measurer, NearbyBoard.thousands(g.footM), x0 - 6, y(zb) + 3.5f, 9.5f, MountainInk.ink, 1, FontWeight.Medium)
+  chipText(measurer, MountainSection.footWord(), x0 - 6, y(zb) + 16f, 8.5f, MountainInk.ink, 1, FontWeight.Medium)
+  h.topC?.let { t -> chipText(measurer, "${HomeBoard.fmt(t)}°", px + 12, y(zt) - 6, 15f, MountainInk.temperature(t), -1, FontWeight.Bold) }
+  val footRight = h.footC?.let { t -> chipText(measurer, "${HomeBoard.fmt(t)}°", xb + 6, y(zb) + 19, 15f, MountainInk.temperature(t), -1, FontWeight.Bold) } ?: (xb + 6)
+  ground?.topCm?.let { chipText(measurer, MountainSection.groundWords(it), px - 10, y(zt) - 12, 10f, MountainInk.ink, 1, FontWeight.Bold) }
+  val footEnd = ground?.footCm?.let { chipText(measurer, MountainSection.groundWords(it), footRight + 8, y(zb) + 18, 10f, MountainInk.ink, -1, FontWeight.Bold) }
+  // The day of the snow model when it is not today's, by the depth it dates: over the top's, else after the foot's.
+  if (dated != null) {
+    if (ground?.topCm != null) chipText(measurer, dated, px - 10, y(zt) - 26, 8.5f, MountainInk.ink, 1, FontWeight.Medium)
+    else if (footEnd != null) chipText(measurer, dated, footEnd + 5, y(zb) + 18, 8.5f, MountainInk.ink, -1, FontWeight.Medium)
+  }
+  val foot = listOfNotNull(MountainSection.cloudWords(h), MountainSection.schematic()).joinToString(" · ")
+  chipText(measurer, foot, x0 + 2, g.H - 6, 8.5f, MountainInk.ink, -1, FontWeight.Medium)
 }
 
 /**
