@@ -271,14 +271,11 @@ private fun SectionPane(
       }
       // The heights of the top and of the foot, as dotted lines across.
       listOf(zt, zb).forEach { z -> dashes(MountainInk.ink.copy(alpha = 0.28f), x0 - 4, W - 26, y(z), 1f, 2f, 4f) }
-      // The 0 °C isotherm of the hour, checked against the temperatures.
-      // The 0 °C isotherm of the hour, checked against the temperatures; its words clear of the temperature of the top.
-      val isoY = h.iso?.let { MountainSection.isoY(MountainSection.isoMark(it, span), span, H) }
-      h.iso?.let { g ->
-        val mark = MountainSection.isoMark(g, span)
-        val yi = isoY!!
-        if (mark.beyond != 0) dashes(MountainInk.iso, x0 - 4, W - 26, yi, 1.6f, 2f, 5f) else dashes(MountainInk.iso, x0 - 4, W - 26, yi, 1.6f, 6f, 4f)
-        chipText(measurer, mark.label, W - 30, MountainSection.isoWordsBaseline(yi, y(zt)), 10.5f, MountainInk.readable(MountainInk.iso), 1, FontWeight.Bold)
+      // The line of the 0 °C isotherm of the hour, checked against the temperatures (its words come over what falls).
+      val isoMark = h.iso?.let { MountainSection.isoMark(it, span) }
+      val isoY = isoMark?.let { MountainSection.isoY(it, span, H) }
+      if (isoMark != null && isoY != null) {
+        if (isoMark.beyond != 0) dashes(MountainInk.iso, x0 - 4, W - 26, isoY, 1.6f, 2f, 5f) else dashes(MountainInk.iso, x0 - 4, W - 26, isoY, 1.6f, 6f, 4f)
       }
       // What falls at the hour, still (the next piece sets it falling): the top's above the line of the isotherm, the foot's
       // under it, flakes and drops mixed where it rains at the foot and snows at the top. Without the line, the top's above the
@@ -297,6 +294,10 @@ private fun SectionPane(
           if (MountainSection.drop(side, i)) drawLine(MountainInk.rain, Offset(fx * k, fy * k), Offset((fx - 1.5f) * k, (fy + 6) * k), 1.3f * k, cap = StrokeCap.Round)
           else drawCircle(Color.White.copy(alpha = 0.9f), (1f + (i % 3) * 0.3f) * k, Offset((fx + sin(i * 0.9f) * 2) * k, fy * k))
         }
+      }
+      // The words of the isotherm over what falls, so that no flake nor drop crosses them; clear of the temperature of the top.
+      if (isoMark != null && isoY != null) {
+        chipText(measurer, isoMark.label, W - 30, MountainSection.isoWordsBaseline(isoY, y(zt)), 10.5f, MountainInk.readable(MountainInk.iso), 1, FontWeight.Bold)
       }
       // The bands of the bulletin at their heights, on the right.
       bands.forEach { b ->
