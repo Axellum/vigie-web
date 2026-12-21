@@ -78,16 +78,19 @@ internal fun HoursTab(state: HomeState.Ready, followsSpots: Boolean) {
   val snap = state.snapshot
   val p = snap.point
   val spot = snap.favourite
-  val now = p.serverUtc
+  val wallNowUtc = rememberWallNowUtc()
+  // The phone's clock, as the Accueil's: a copy read hours ago starts at the hour it is, not at the hour of its read
+  // (that one stays in the head of the card, VigieApp). The frise is worked out again when the hour turns, not each minute.
+  val friseNow = Frise.now(wallNowUtc, p)
+  val now = friseNow.utc
   val off = p.utcOffsetS
-  val starts = remember(snap) { Frise.dayStarts(now, off, Frise.coverEnd(p, spot)) }
+  val starts = remember(snap, friseNow.key) { Frise.dayStarts(now, off, Frise.coverEnd(p, spot)) }
   var dayIndex by rememberSaveable { mutableIntStateOf(0) }
   var cursor by rememberSaveable { mutableIntStateOf(0) }
   val d = dayIndex.coerceIn(0, starts.lastIndex)
-  val hours = remember(snap, d) { Frise.window(starts[d], p, spot) }
-  val firstHour = remember(snap) { Frise.window(starts[0], p, spot).first() }
+  val hours = remember(snap, d, starts) { Frise.window(starts[d], p, spot) }
+  val firstHour = remember(snap, starts) { Frise.window(starts[0], p, spot).first() }
   val c = cursor.coerceIn(0, Frise.HOURS - 1)
-  val wallNowUtc = rememberWallNowUtc()
   val vigilNow = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
   val stale = Vigil.isStale(snap, vigilNow, state.error != null)
   val report = remember(snap, vigilNow, stale) { Vigil.report(snap.vigilances, vigilNow, stale) }
@@ -98,7 +101,7 @@ internal fun HoursTab(state: HomeState.Ready, followsSpots: Boolean) {
     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       starts.forEachIndexed { k, t -> DayChip(Words.dayPill(t, now, off), k == d) { dayIndex = k } }
     }
-    WeatherIcon(p.weatherCode, !firstHour.night, 32.dp)
+    WeatherIcon(p.weatherCode, Frise.isDay(firstHour, p, spot, now), 32.dp)
     Spacer(Modifier.width(4.dp))
     Text(Words.degrees(p.tempC), color = VigieColors.temperature(p.tempC), style = MaterialTheme.typography.headlineSmall)
   }
