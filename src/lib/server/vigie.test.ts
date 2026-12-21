@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+type Vigie = typeof import('./vigie');
+/** A reader of the API, whatever it reads. */
+type Reader = (v: Vigie) => Promise<{ value: unknown; stale: boolean; fetchedAt: number }>;
+
 const envState = vi.hoisted(() => ({
 	mePointLookupsPerDay: '2',
 	fineForecast: undefined as string | undefined,
@@ -21,7 +25,9 @@ vi.mock('$app/env/private', () => ({
 	get VIGIE_POINT_FINE_FORECAST() {
 		return envState.fineForecast;
 	},
-	VIGIE_TOWN_LOOKUPS_PER_DAY: '3'
+	VIGIE_TOWN_LOOKUPS_PER_DAY: '3',
+	// Unset: the default share (the aurora of an alert reads it).
+	VIGIE_AURORA_LOOKUPS_PER_DAY: undefined
 }));
 
 describe('weather point and TV budgets', () => {
@@ -753,30 +759,143 @@ describe('an API slow or garbled', () => {
 		expect(fetches).toHaveLength(1);
 	});
 
-	it('changes nothing for the alerts: the rain, the spots and the notification loop wait for a new reading', async () => {
-		answer = (url) => {
-			if (url.includes('/v1/rain/soon')) return { body: fixture('rain-soon.json') };
-			if (url.includes('/v1/activities/overview')) return { body: fixture('activities-overview.json') };
-			return { body: fixture('hazards.json') };
-		};
-		const { getActivitiesOverview, getHazards, getRainSoon } = await import('./vigie');
-		await getRainSoon(cells);
-		await getActivitiesOverview();
-		await getHazards({ maxAgeMs: 30_000 });
-		vi.advanceTimersByTime(601_000);
-		const slow = answer;
-		answer = (url) => ({ ...slow(url), delayMs: 30_000 });
-		const rain = watch(getRainSoon(cells));
-		const spots = watch(getActivitiesOverview());
-		const loop = watch(getHazards({ maxAgeMs: 30_000 }));
-		await vi.advanceTimersByTimeAsync(29_999);
-		expect(rain.value ?? rain.error).toBeUndefined();
-		expect(spots.value ?? spots.error).toBeUndefined();
-		expect(loop.value ?? loop.error).toBeUndefined();
-		await vi.advanceTimersByTimeAsync(1);
-		for (const read of [rain, spots, loop]) {
-			expect(read.afterMs).toBe(30_000);
-			expect(read.value).toMatchObject({ stale: false });
+	// Each reader of an alert, read again at 1.5 times its own TTL: within the window where a page would get its copy at once
+	// (twice the TTL), so that a reader given `staleWhileRefresh` by mistake is caught. The API then takes 30 s: the alert waits
+	// for it, and gets a reading that is not stale.
+	const ALERT_READERS: { name: string; ttlS: number; path: string; file: string; read: Reader }[] = [
+		{
+			name: 'the rain of the hour',
+			ttlS: 60,
+			path: '/v1/rain/soon',
+			file: 'rain-soon.json',
+			read: (v: Vigie) => v.getRainSoon(cells)
+		},
+		{
+			name: 'the gusts and the hail',
+			ttlS: 60,
+			path: '/v1/gusts-hail/soon',
+			file: 'gusts-hail-soon.json',
+			read: (v: Vigie) => v.getGustHailSoon(cells)
+		},
+		{
+			name: 'the fresh snow of the ski areas',
+			ttlS: 900,
+			path: '/v1/ski/snowfall',
+			file: 'ski-snowfall.json',
+			read: (v: Vigie) => v.getSkiSnowfall()
+		},
+		{
+			name: 'the aurora of an alert',
+			ttlS: 900,
+			path: '/v1/sky/aurora',
+			file: 'sky-aurora.json',
+			read: (v: Vigie) => v.getAuroraForAlert(48.86, 2.35)
+		},
+		{
+			name: 'the verdicts of the spots',
+			ttlS: 600,
+			path: '/v1/activities/overview',
+			file: 'activities-overview.json',
+			read: (v: Vigie) => v.getActivitiesOverview()
+		},
+		{
+			name: 'the hazards of the notification loop',
+			ttlS: 60,
+			path: '/v1/geojson/hazards',
+			file: 'hazards.json',
+			read: (v: Vigie) => v.getHazards({ maxAgeMs: 30_000 })
 		}
-	});
+	];
+
+	it.each(ALERT_READERS)(
+		'changes nothing for $name: read again at 1.5 times its TTL, it waits for a new reading',
+		async ({ ttlS, path, file, read }) => {
+			answer = (url) => (url.includes(path) ? { body: fixture(file) } : { body: '{}', status: 404 });
+			const vigie = await import('./vigie');
+			const first = await read(vigie);
+			expect(first.stale).toBe(false);
+			expect(fetches).toHaveLength(1);
+			vi.advanceTimersByTime(ttlS * 1500);
+			answer = (url) => ({
+				body: fixture(file),
+				delayMs: 30_000,
+				...(url.includes(path) ? {} : { body: '{}', status: 404 })
+			});
+			const again = watch(read(vigie));
+			await vi.advanceTimersByTimeAsync(29_999);
+			expect(again.value ?? again.error).toBeUndefined();
+			await vi.advanceTimersByTimeAsync(1);
+			expect(again.afterMs).toBe(30_000);
+			expect(again.value).toMatchObject({ stale: false });
+			expect(again.value?.fetchedAt).toBeGreaterThan(first.fetchedAt);
+			expect(fetches).toHaveLength(2);
+		}
+	);
+
+	// A provisional answer is kept a short while so that the whole one comes soon: it is read again before it is shown, never
+	// served at once, at any age (`staleWhileRefresh` value by value). The whole answer, past the same age, is served at once.
+	const PROVISIONAL: {
+		name: string;
+		ageS: number;
+		path: string;
+		partial: () => string;
+		partialStatus?: number;
+		whole: () => string;
+		read: Reader;
+	}[] = [
+		{
+			name: 'a rain list the API is still making',
+			ageS: 45,
+			path: '/v1/rain/field',
+			partial: () => JSON.stringify({ ...JSON.parse(fixture('rain-field.json')), complete: false }),
+			whole: () => fixture('rain-field.json'),
+			read: (v: Vigie) => v.getRainField()
+		},
+		{
+			name: 'a cloud list the API is still making',
+			ageS: 45,
+			path: '/v1/cloud/field',
+			partial: () => JSON.stringify({ ...JSON.parse(fixture('cloud-field.json')), complete: false }),
+			whole: () => fixture('cloud-field.json'),
+			read: (v: Vigie) => v.getCloudField()
+		},
+		{
+			name: 'the beaches when the API could not give them',
+			ageS: 90,
+			path: '/v1/beaches/map',
+			partial: () => '{"detail":"no map yet"}',
+			partialStatus: 404,
+			whole: () => fixture('beaches-map.json'),
+			read: (v: Vigie) => v.readBeachesMap()
+		},
+		{
+			name: 'the snow of the ski areas when the API could not give it',
+			ageS: 90,
+			path: '/v1/ski/snow-summary',
+			partial: () => '{"detail":"no summary yet"}',
+			partialStatus: 404,
+			whole: () => fixture('ski-snow-summary.json'),
+			read: (v: Vigie) => v.readSkiSnowSummary()
+		}
+	];
+
+	it.each(PROVISIONAL)(
+		'never serves at once $name, and reads it again first',
+		async ({ ageS, path, partial, partialStatus, whole, read }) => {
+			answer = (url) =>
+				url.includes(path) ? { body: partial(), status: partialStatus } : { body: '{}', status: 404 };
+			const vigie = await import('./vigie');
+			const first = await read(vigie);
+			// Past the short life of a provisional answer (30 s for a list, 60 s for « unavailable »), within twice it.
+			vi.advanceTimersByTime(ageS * 1000);
+			answer = (url) =>
+				url.includes(path) ? { body: whole(), delayMs: 5_000 } : { body: '{}', status: 404 };
+			const again = watch(read(vigie));
+			await vi.advanceTimersByTimeAsync(4_999);
+			expect(again.value ?? again.error).toBeUndefined();
+			await vi.advanceTimersByTimeAsync(1);
+			expect(again.value?.fetchedAt).toBeGreaterThan(first.fetchedAt);
+			expect(again.value?.value).not.toEqual(first.value);
+		}
+	);
 });

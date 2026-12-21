@@ -13,7 +13,8 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   everybody. The number of requests to the API depends on the number of distinct keys (hazards, one
   country's warnings, the providers' state) and on the cache times, not on the number of visitors.
   A page, or a `/data/*` answer, gets a copy just past its time at once while it is read again behind it (a copy read
-  less than twice its time ago, and never an incomplete one: a provisional radar image, an "unavailable" drought), and
+  less than twice its time ago, and never an incomplete one: a provisional radar image, a rain or cloud list the API is still
+  making, an "unavailable" drought, beach map or snow of the ski areas), and
   waits 15 s at most when there is no copy; the alerts and the loops never use a copy past its time
   (`ReadOptions` in `src/lib/server/cache.ts`). A body the API cuts in the middle counts as an API that does not answer.
 - **What is the same for everybody is rendered on the server**: the list of hazards, the pages of a country,

@@ -497,4 +497,65 @@ describe('TtlCache staleWhileRefresh', () => {
 		expect(await cache.get('k', TTL, slow.load, opts)).toMatchObject({ value: 'new', stale: false });
 		expect(slow.calls.n).toBe(1);
 	});
+	it('gives a visitor the copy too old to be served at once, said stale, once waitMs is over, then the new value', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now());
+		await cache.get('k', TTL, async () => 'old');
+		// Past twice the TTL: the copy is not served at once, the visitor waits for the reading, `waitMs` at most.
+		vi.advanceTimersByTime(3 * TTL);
+		const slow = slowLoad('new', 30_000);
+		const opts = { staleWhileRefresh: true, waitMs: 15_000 };
+		const read = watch(cache.get('k', TTL, slow.load, opts));
+		await vi.advanceTimersByTimeAsync(14_999);
+		expect(read.value).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(read.value).toEqual({ value: 'old', stale: true, fetchedAt: 0 });
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(await cache.get('k', TTL, slow.load, opts)).toMatchObject({ value: 'new', stale: false });
+		expect(slow.calls.n).toBe(1);
+	});
+
+	it('leaves no timer behind a reading that settles within waitMs, answered or refused', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now());
+		const opts = { waitMs: 15_000 };
+		const answered = watch(cache.get('a', TTL, slowLoad('v', 1_000).load, opts));
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(answered.value).toMatchObject({ value: 'v', stale: false });
+		expect(vi.getTimerCount()).toBe(0);
+		const refusing = () =>
+			new Promise<string>((_, reject) => setTimeout(() => reject(new Error('down')), 1_000));
+		const refused = watch(cache.get('b', TTL, refusing, opts));
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(refused.error).toEqual(new Error('down'));
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it('makes no unhandled rejection of a TTL that cannot be worked out for the value read behind a copy', async () => {
+		const unhandled: unknown[] = [];
+		const onUnhandled = (reason: unknown) => unhandled.push(reason);
+		process.on('unhandledRejection', onUnhandled);
+		try {
+			let now = 0;
+			const cache = new TtlCache(() => now);
+			const ttl = (value: string) => {
+				if (value === 'odd') throw new Error('no TTL for this value');
+				return TTL;
+			};
+			await cache.get('k', ttl, async () => 'old');
+			now = TTL + 1_000;
+			expect(await cache.get('k', ttl, async () => 'odd', { staleWhileRefresh: true })).toMatchObject({
+				value: 'old'
+			});
+			// Node says a rejection is unhandled once the microtasks have run: a real macrotask later.
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			expect(unhandled).toEqual([]);
+			// The copy stays, and the next reading asks again.
+			expect(await cache.get('k', ttl, async () => 'new', { staleWhileRefresh: true })).toMatchObject({
+				value: 'old'
+			});
+		} finally {
+			process.off('unhandledRejection', onUnhandled);
+		}
+	});
 });

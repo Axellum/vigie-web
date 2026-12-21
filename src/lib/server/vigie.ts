@@ -1100,7 +1100,8 @@ export function readBeachesMap(): Promise<Cached<BeachMapData>> {
 				throw e;
 			}
 		},
-		PAGE
+		// "unavailable" is kept a minute only: read again before it is shown, never served at once.
+		{ ...PAGE, staleWhileRefresh: (data) => data.status === 'ok' }
 	);
 }
 
@@ -1190,7 +1191,8 @@ export function readSkiSnowSummary(): Promise<Cached<SkiSnowSummaryData>> {
 			}
 			return summary;
 		},
-		PAGE
+		// "unavailable" is kept a minute only: read again before it is shown, never served at once.
+		{ ...PAGE, staleWhileRefresh: (data) => data.status === 'ok' }
 	);
 }
 
@@ -1758,7 +1760,8 @@ export function getRainField(): Promise<Cached<RainField | null>> {
 				throw e;
 			}
 		},
-		PAGE
+		// A list the API is still making (`complete` false, kept 30 s) is read again before it is shown, never served at once.
+		{ ...PAGE, staleWhileRefresh: (v) => v?.complete !== false }
 	);
 }
 
@@ -1836,7 +1839,8 @@ export function getCloudField(): Promise<Cached<CloudField | null>> {
 				throw e;
 			}
 		},
-		PAGE
+		// A list the API is still making (`complete` false, kept 30 s) is read again before it is shown, never served at once.
+		{ ...PAGE, staleWhileRefresh: (v) => v?.complete !== false }
 	);
 }
 
