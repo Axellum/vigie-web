@@ -8,7 +8,10 @@ export const GET: RequestHandler = async ({ params }) => {
 	try {
 		const result = await getWarnings(params.cc);
 		if (!result) error(404, 'No source of official warnings for this country');
-		return json({ ...result.value.data, stale: result.stale }, { headers: cacheHeaders(TTL_S.warnings) });
+		return json(
+			{ ...result.value.data, stale: result.stale },
+			{ headers: cacheHeaders(TTL_S.warnings, result.stale) }
+		);
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

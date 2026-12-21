@@ -4,6 +4,7 @@
 	import HazardFacts from '#lib/components/HazardFacts.svelte';
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import MapView from '#lib/components/MapView.svelte';
+	import StaleCopy from '#lib/components/StaleCopy.svelte';
 	import WarningBody from '#lib/components/WarningBody.svelte';
 	import { grow, type Box } from '#lib/geo.js';
 	import { tOr, translator } from '#lib/i18n.js';
@@ -25,6 +26,7 @@
 		<p class="eyebrow"><a href="/">{tr('nav.map')}</a> · {category}</p>
 		<div><LevelPill {lang} level={h.level} /></div>
 		<h1>{h.title}</h1>
+		<StaleCopy {lang} stale={data.stale} at={data.fetchedAt} />
 	</header>
 	<div class="layout">
 		<article class="card body">

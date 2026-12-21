@@ -7,7 +7,10 @@ export const GET: RequestHandler = async ({ params }) => {
 	try {
 		const result = await getForecast(params.id);
 		if (!result) error(404, 'No such hazard, or not any more');
-		return json({ ...result.value, stale: result.stale }, { headers: cacheHeaders(TTL_S.forecast) });
+		return json(
+			{ ...result.value, stale: result.stale },
+			{ headers: cacheHeaders(TTL_S.forecast, result.stale) }
+		);
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

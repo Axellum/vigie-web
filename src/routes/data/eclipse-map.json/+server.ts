@@ -8,8 +8,8 @@ export const GET: RequestHandler = async ({ url }) => {
 	const date = url.searchParams.get('date') ?? '';
 	if (!ECLIPSE_DATE.test(date)) error(400, 'date is YYYY-MM-DD');
 	try {
-		const { value } = await getEclipseMap(date);
-		return json(value, { headers: cacheHeaders(TTL_S.eclipses) });
+		const { value, stale } = await getEclipseMap(date);
+		return json(value, { headers: cacheHeaders(TTL_S.eclipses, stale) });
 	} catch (e) {
 		if (e instanceof ApiError) error(e.status === 404 ? 404 : 502, e.message);
 		throw e;

@@ -1,15 +1,26 @@
 import { error } from '@sveltejs/kit';
-import { ApiError, getForecast, getHazards, getTsunamiWarnings } from '#lib/server/vigie.js';
+import {
+	ApiError,
+	getForecast,
+	getHazards,
+	getTsunamiWarnings,
+	SHORT_CACHE_CONTROL
+} from '#lib/server/vigie.js';
 import type { HazardForecast, WarningDetail } from '#lib/types.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	let items;
 	let hazardsDisclaimer: string | null = null;
+	let stale = false;
+	let fetchedAt: number | null = null;
 	try {
-		const res = (await getHazards()).value;
+		const read = await getHazards();
+		const res = read.value;
 		items = res.items;
 		hazardsDisclaimer = res.disclaimer;
+		stale = read.stale;
+		fetchedAt = Math.floor(read.fetchedAt / 1000);
 	} catch (e) {
 		if (e instanceof ApiError) error(502, 'The Vigie API does not answer for now');
 		throw e;
@@ -34,6 +45,15 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			if (!(e instanceof ApiError)) throw e;
 		}
 	}
-	setHeaders({ 'cache-control': 'public, max-age=30, s-maxage=60' });
-	return { hazard, hazardsDisclaimer, forecast, messages, now: Math.floor(Date.now() / 1000) };
+	// From a copy the API could not read again: the page says when it was read, and is kept 30 s.
+	setHeaders({ 'cache-control': stale ? SHORT_CACHE_CONTROL : 'public, max-age=30, s-maxage=60' });
+	return {
+		hazard,
+		hazardsDisclaimer,
+		forecast,
+		messages,
+		stale,
+		fetchedAt,
+		now: Math.floor(Date.now() / 1000)
+	};
 };

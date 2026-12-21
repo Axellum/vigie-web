@@ -1,5 +1,5 @@
 import type { Eclipse } from '#lib/eclipse.js';
-import { ApiError, getEclipseMap, getEclipses } from '#lib/server/vigie.js';
+import { ApiError, getEclipseMap, getEclipses, SHORT_CACHE_CONTROL } from '#lib/server/vigie.js';
 import type { FeatureCollection } from 'geojson';
 import type { PageServerLoad } from './$types';
 
@@ -9,12 +9,16 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
 	const now = Math.floor(Date.now() / 1000);
 	let eclipses: Eclipse[] = [];
 	let attribution: string | null = null;
+	// Whether the page is made without an answer of the API, or from a copy it could not read again.
+	let short = false;
 	try {
-		const list = (await getEclipses()).value;
-		eclipses = list.eclipses;
-		attribution = list.attribution;
+		const read = await getEclipses();
+		eclipses = read.value.eclipses;
+		attribution = read.value.attribution;
+		short = read.stale;
 	} catch (e) {
 		if (!(e instanceof ApiError)) throw e;
+		short = true;
 	}
 	const asked = url.searchParams.get('date');
 	const chosen =
@@ -22,11 +26,15 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
 	let map: { features: FeatureCollection; attribution: string | null } | null = null;
 	if (chosen) {
 		try {
-			map = (await getEclipseMap(chosen.id)).value;
+			const read = await getEclipseMap(chosen.id);
+			map = read.value;
+			short ||= read.stale;
 		} catch (e) {
 			if (!(e instanceof ApiError)) throw e;
+			short = true;
 		}
 	}
-	setHeaders({ 'cache-control': 'public, max-age=600, s-maxage=3600' });
+	// Without the API, or from a copy it could not read again, a proxy keeps the page 30 s only (`SHORT_CACHE_CONTROL`).
+	setHeaders({ 'cache-control': short ? SHORT_CACHE_CONTROL : 'public, max-age=600, s-maxage=3600' });
 	return { eclipses, attribution, chosen, map, now };
 };

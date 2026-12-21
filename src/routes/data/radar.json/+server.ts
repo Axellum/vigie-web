@@ -11,7 +11,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	try {
 		const { value, stale } = await getRadar(area);
 		if (!value) error(404, 'No radar image at the moment');
-		return json({ ...value, stale }, { headers: radarListHeaders(value) });
+		return json({ ...value, stale }, { headers: radarListHeaders(value, stale) });
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 404) error(404, 'The API of this site has no radar');
 		if (e instanceof ApiError) error(502, e.message);

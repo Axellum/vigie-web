@@ -11,7 +11,7 @@ export const GET: RequestHandler = async ({ params }) => {
 	if (!level || !isTideTile(level, x, y)) error(404, 'No such tile of tides');
 	try {
 		const { value, stale } = await getTideTile(level, x, y);
-		return json({ ...value, stale }, { headers: cacheHeaders(TTL_S.tideCoast) });
+		return json({ ...value, stale }, { headers: cacheHeaders(TTL_S.tideCoast, stale) });
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 404) error(404, 'The API of this site computes no tides');
 		if (e instanceof ApiError) error(502, e.message);

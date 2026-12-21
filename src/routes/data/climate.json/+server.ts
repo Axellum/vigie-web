@@ -14,7 +14,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	try {
 		const { value, stale } = await getClimate(lat, lon, month);
 		if (!value) error(502, 'unexpected answer of the API');
-		return json({ ...value, stale }, { headers: cacheHeaders(TTL_S.climate) });
+		return json({ ...value, stale }, { headers: cacheHeaders(TTL_S.climate, stale) });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

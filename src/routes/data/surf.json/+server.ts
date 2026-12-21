@@ -7,7 +7,8 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async () => {
 	try {
 		const { value, stale } = await getSurfOverview();
-		return json({ ...value, stale: value.stale || stale }, { headers: cacheHeaders(TTL_S.surfOverview) });
+		const body = { ...value, stale: value.stale || stale };
+		return json(body, { headers: cacheHeaders(TTL_S.surfOverview, body.stale) });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

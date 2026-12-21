@@ -528,6 +528,28 @@ describe('weather of the towns', () => {
 		expect(third.towns[1].weather?.current?.tempC).toBe(10);
 	});
 
+	it('says when a town comes from a copy the API could not read again', async () => {
+		vi.useFakeTimers({ now: Date.UTC(2026, 11, 21, 8) });
+		try {
+			const vigie = await import('./vigie');
+			const paris = { lat: 48.85, lon: 2.35 };
+			expect((await vigie.getTowns([paris])).stale).toBe(false);
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () => new Response('{"detail":"down"}', { status: 502 }))
+			);
+			vi.setSystemTime(Date.now() + vigie.TTL_S.point * 1000 + 1_000);
+			// Served at once, read again behind it: that reading fails, and the copy is said old from then on.
+			await vigie.getTowns([paris]);
+			await vi.advanceTimersByTimeAsync(1);
+			const old = await vigie.getTowns([paris]);
+			expect(old.stale).toBe(true);
+			expect(old.towns[0].weather?.current?.tempC).toBe(10);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('gives each cell the credit of the answer it was read from, also when it comes from the cache after another source', async () => {
 		let credit = 'Source A';
 		vi.stubGlobal(
@@ -898,4 +920,76 @@ describe('an API slow or garbled', () => {
 			expect(again.value?.value).not.toEqual(first.value);
 		}
 	);
+
+	// The oldest copy a page shows while the API does not answer (`pageStaleMs`): four times its TTL, three hours at least,
+	// counted from its last good reading. Just under it the copy is served, said stale; just over it the page gets the API's
+	// failure, as without a copy, and the API is asked no more than before.
+	const BOUNDS: {
+		name: string;
+		path: string;
+		file: string;
+		ttlS: (v: Vigie) => number;
+		boundS: number;
+		read: Reader;
+	}[] = [
+		{
+			name: 'the hazards (TTL 60 s: 3 h)',
+			path: '/v1/geojson/hazards',
+			file: 'hazards.json',
+			ttlS: (v) => v.TTL_S.hazards,
+			boundS: 3 * 3600,
+			read: (v) => v.getHazards()
+		},
+		{
+			name: 'the world events (TTL 5 min: 3 h)',
+			path: '/v1/events',
+			file: 'events.json',
+			ttlS: (v) => v.TTL_S.events,
+			boundS: 3 * 3600,
+			read: (v) => v.getEvents()
+		},
+		{
+			name: 'the eclipses (TTL 1 day: 4 days)',
+			path: '/v1/sky/eclipses',
+			file: 'sky-eclipses.json',
+			ttlS: (v) => v.TTL_S.eclipses,
+			boundS: 4 * 86_400,
+			read: (v) => v.getEclipses()
+		}
+	];
+
+	it.each(BOUNDS)(
+		'shows a copy of $name until its bound while the API is down, and says the API is down past it',
+		async ({ path, file, ttlS, boundS, read }) => {
+			answer = (url) => (url.includes(path) ? { body: fixture(file) } : { body: '{}', status: 404 });
+			const vigie = await import('./vigie');
+			expect(vigie.pageStaleMs(ttlS(vigie) * 1000)).toBe(boundS * 1000);
+			const first = await read(vigie);
+			answer = () => ({ body: '{"detail":"down"}', status: 502 });
+			vi.setSystemTime(first.fetchedAt + boundS * 1000 - 1_000);
+			expect(await read(vigie)).toEqual({ ...first, stale: true });
+			const asked = fetches.length;
+			vi.setSystemTime(first.fetchedAt + boundS * 1000 + 1_000);
+			const over = await read(vigie).catch((e: unknown) => e);
+			expect(over).toBeInstanceOf(vigie.ApiError);
+			expect((over as InstanceType<typeof vigie.ApiError>).status).toBe(502);
+			expect(fetches).toHaveLength(asked);
+			vi.setSystemTime(first.fetchedAt + boundS * 1000 + 20_000);
+			expect(await read(vigie).catch((e: unknown) => e)).toBeInstanceOf(vigie.ApiError);
+			expect(fetches.length).toBeGreaterThan(asked);
+		}
+	);
+
+	it('gives the home page the world events of the cache only under the same bound', async () => {
+		answer = (url) =>
+			url.includes('/v1/events') ? { body: fixture('events.json') } : { body: '{}', status: 404 };
+		const vigie = await import('./vigie');
+		const first = await vigie.getEvents();
+		answer = () => ({ body: '{"detail":"down"}', status: 502 });
+		vi.setSystemTime(first.fetchedAt + 3 * 3600_000 - 1_000);
+		expect(vigie.eventsNow()).toMatchObject({ stale: true, fetchedAt: first.fetchedAt });
+		await vi.advanceTimersByTimeAsync(1);
+		vi.setSystemTime(first.fetchedAt + 3 * 3600_000 + 1_000);
+		expect(vigie.eventsNow()).toBeNull();
+	});
 });

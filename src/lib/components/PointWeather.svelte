@@ -154,7 +154,11 @@
 
 <div class="weather">
 	{#if weather.stale && show('now')}
-		<p class="note">{tr('near.weatherStale')}</p>
+		<!-- A copy the API could not read again says its age: the time of its bulletin, as the card of a place does. -->
+		<p class="note stale">
+			{tr('near.weatherStale')}
+			{#if weather.generated != null}{tr('home.asOf')} <Time {lang} unix={weather.generated} />{/if}
+		</p>
 	{/if}
 
 	{#if current && show('now')}

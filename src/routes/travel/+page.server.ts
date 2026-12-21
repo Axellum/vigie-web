@@ -1,4 +1,4 @@
-import { ApiError, getTravel, getTravelHealth } from '#lib/server/vigie.js';
+import { ApiError, getTravel, getTravelHealth, SHORT_CACHE_CONTROL } from '#lib/server/vigie.js';
 import { travelRows, type Health, type Ministry, type TravelRow } from '#lib/travel.js';
 import type { PageServerLoad } from './$types';
 
@@ -12,8 +12,11 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 	let attribution: string | null = null;
 	let generated: number | null = null;
 	let apiDown = false;
+	let stale = false;
 	try {
-		const overview = (await getTravel()).value;
+		const read = await getTravel();
+		const overview = read.value;
+		stale = read.stale;
 		ministries = overview.ministries;
 		attribution = overview.attribution;
 		generated = overview.generated || null;
@@ -30,6 +33,9 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 		if (!(e instanceof ApiError)) throw e;
 	}
 
-	setHeaders({ 'cache-control': 'public, max-age=300, s-maxage=600' });
+	// Without the API, or from a copy it could not read again, a proxy keeps the page 30 s only (`SHORT_CACHE_CONTROL`).
+	setHeaders({
+		'cache-control': apiDown || stale ? SHORT_CACHE_CONTROL : 'public, max-age=300, s-maxage=600'
+	});
 	return { ministries, rows, attribution, generated, apiDown, health };
 };

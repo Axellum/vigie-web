@@ -1,6 +1,6 @@
 import { publicOrigin } from '#lib/server/origin.js';
 import { countryPaths, placePaths, sitemapXml, STATIC_PATHS } from '#lib/seo.js';
-import { ApiError, getNamedPlaceIds, servedCodes } from '#lib/server/vigie.js';
+import { ApiError, getNamedPlaceIds, servedCodes, SHORT_CACHE_CONTROL } from '#lib/server/vigie.js';
 import type { RequestHandler } from './$types';
 
 // The fixed pages, one page per served country and one per place of the coast that has a name (the API's lists, cached by the
@@ -19,14 +19,18 @@ export const GET: RequestHandler = async ({ setHeaders }) => {
 	// The places of the coast are all there or none: a list cut short is not kept.
 	let places: string[] = [];
 	try {
-		places = (await getNamedPlaceIds()).value;
+		const read = await getNamedPlaceIds();
+		places = read.value;
+		known &&= !read.stale;
 	} catch (e) {
 		if (!(e instanceof ApiError)) throw e;
+		known = false;
 	}
-	// When the API cannot tell, the sitemap still lists the fixed pages, and a proxy keeps it only briefly.
+	// When the API cannot tell, or tells from a copy it could not read again, the sitemap still lists what it knows, and a
+	// proxy keeps it 30 s only (`SHORT_CACHE_CONTROL`).
 	setHeaders({
 		'content-type': 'application/xml; charset=utf-8',
-		'cache-control': known ? 'public, max-age=3600, s-maxage=3600' : 'public, max-age=60, s-maxage=60'
+		'cache-control': known ? 'public, max-age=3600, s-maxage=3600' : SHORT_CACHE_CONTROL
 	});
 	return new Response(
 		sitemapXml(publicOrigin(), [...STATIC_PATHS, ...countryPaths(codes), ...placePaths(places)])

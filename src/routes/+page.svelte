@@ -38,6 +38,8 @@
 
 <script lang="ts">
 	import Seo from '#lib/components/Seo.svelte';
+	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
+	import Time from '#lib/components/Time.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -70,7 +72,8 @@
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
 	import { pillLabel } from '#lib/townWeather.js';
-	import { warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
+	import { keptOnFailure, pageStaleMs } from '#lib/staleCopy.js';
+	import { keptWarnings, staleWarnings, warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import { MapMoment } from '#lib/mapMoment.svelte.js';
@@ -178,6 +181,14 @@
 	let hazards = $derived<Hazard[]>(data.hazards?.items ?? []);
 	let hazardsAttribution = $derived<string | null>(data.hazards?.attribution ?? null);
 	let hazardsDisclaimer = $derived<string | null>(data.hazards?.disclaimer ?? null);
+	// The hazards from a copy the site could not read again are said old, with the time of their bulletin; kept on show when
+	// they cannot be read again only while the browser had them fresh less than the bound ago (`keptOnFailure`), else they leave.
+	let hazardsStale = $derived(data.stale);
+	let hazardsGenerated = $derived<number | null>(data.hazards?.generated ?? null);
+	let hazardsFreshAt = $derived<number | undefined>(data.hazards && !data.stale ? Date.now() : undefined);
+	let hazardsDown = $derived(data.hazards === null);
+	// The site keeps the hazards 60 s (`TTL_S.hazards`): three hours.
+	const HAZARDS_STALE_MS = pageStaleMs(60_000);
 	let now = $derived(data.now);
 
 	// --- the point: the API's events, the strongest first, of the area the map shows ---------------------------
@@ -305,6 +316,10 @@
 	type CountryState = {
 		status: 'loading' | 'ok' | 'error';
 		data?: WarningsData;
+		/** Served from a copy the site could not read again (`staleWarnings`). */
+		stale?: boolean;
+		/** When the browser last read them fresh (`keptWarnings`). */
+		freshAt?: number;
 		loadedAt: number;
 		boxes?: Map<string, Box>;
 	};
@@ -1231,21 +1246,21 @@
 		});
 		// Read with the other countries asked for in the same turn (and with the state of a place), in one request.
 		const reading = await warningsFeed.read(cc, WARNINGS_REFRESH_MS);
-		if (reading) {
+		const kept = keptWarnings(countries.get(cc), reading, Date.now());
+		if (reading && kept) {
 			const boxes = new Map<string, Box>();
 			for (const [key, geometry] of Object.entries(reading.data.shapes)) {
 				const box = geometryBox(geometry);
 				if (box) boxes.set(key, box);
 			}
 			// Dated by when the browser received it: a reading shared with another asker is not newer than it is.
-			countries.set(cc, { status: 'ok', data: reading.data, loadedAt: reading.fetchedAt, boxes });
+			countries.set(cc, { status: 'ok', ...kept, loadedAt: reading.fetchedAt, boxes });
+		} else if (kept) {
+			// Not read again: the warnings on show stay, said old with their time, while under the bound.
+			countries.set(cc, { status: 'ok', ...kept, boxes: previous?.boxes, loadedAt: Date.now() });
 		} else {
-			countries.set(cc, {
-				status: previous?.data ? 'ok' : 'error',
-				data: previous?.data,
-				boxes: previous?.boxes,
-				loadedAt: Date.now()
-			});
+			// Past the bound, or never read fresh: they leave the map, and the list says that they could not be read.
+			countries.set(cc, { status: 'error', loadedAt: Date.now() });
 		}
 	}
 
@@ -1259,6 +1274,7 @@
 
 	const loading = $derived(visibleCountries.filter((cc) => countries.get(cc)?.status === 'loading'));
 	const failedCountries = $derived(visibleCountries.filter((cc) => countries.get(cc)?.status === 'error'));
+	const staleCountries = $derived(staleWarnings(visibleCountries, (cc) => countries.get(cc)));
 
 	// --- the places followed: what is in force there, matched in this browser as "near me" does ---------------
 	let borders = $state<Borders | null>(null);
@@ -1860,13 +1876,24 @@
 		const stopRefresh = pollWhileVisible(async () => {
 			try {
 				const r = await fetch('/data/hazards.json');
-				if (!r.ok) return;
+				if (!r.ok) throw new Error(String(r.status));
 				const value = await r.json();
 				hazards = value.items;
 				hazardsAttribution = value.attribution;
 				hazardsDisclaimer = value.disclaimer ?? null;
+				hazardsGenerated = value.generated ?? null;
+				hazardsStale = value.stale === true;
+				if (!hazardsStale) hazardsFreshAt = Date.now();
+				hazardsDown = false;
 			} catch {
-				// Keep the list we have; the next refresh tries again.
+				// Not read again: the list on show stays, said old, while under the bound; past it, it leaves and the page says
+				// that the API does not answer. The next refresh tries again.
+				if (keptOnFailure(hazardsFreshAt, Date.now(), HAZARDS_STALE_MS)) hazardsStale = true;
+				else {
+					hazards = [];
+					hazardsAttribution = null;
+					hazardsDown = true;
+				}
 			}
 			for (const cc of visibleCountries) void loadCountry(cc);
 		}, 60_000);
@@ -2584,7 +2611,13 @@
 							{/if}
 						{/if}
 						{#if unknown}<p class="hint">{tr('point.unknown', { n: unknown })}</p>{/if}
-						{#if data.hazards === null}<p class="muted">{tr('error.api')}</p>{/if}
+						{#if hazardsDown}<p class="muted">{tr('error.api')}</p>
+						{:else if hazardsStale}
+							<p class="hint stale-hazards">
+								{tr('list.staleHazards')}
+								{#if hazardsGenerated != null}{tr('home.asOf')} <Time {lang} unix={hazardsGenerated} />{/if}
+							</p>
+						{/if}
 						{#if loading.length}
 							<p class="hint">
 								{tr('list.loadingWarnings', {
@@ -2599,9 +2632,10 @@
 								})}
 							</p>
 						{/if}
+						<StaleWarnings {lang} countries={staleCountries} tone="hint" />
 						<p class="muted small">{tr('point.note')}</p>
 					</section>
-				{:else if data.hazards === null}
+				{:else if hazardsDown}
 					<p class="muted">{tr('error.api')}</p>
 				{/if}
 			{/snippet}

@@ -13,6 +13,7 @@
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import NearCard from '#lib/components/NearCard.svelte';
 	import NearSky from '#lib/components/NearSky.svelte';
+	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import PointWeather from '#lib/components/PointWeather.svelte';
 	import SurfSpotRow from '#lib/components/SurfSpotRow.svelte';
@@ -131,6 +132,7 @@
 				{tr('list.failedWarnings', { countries: s.failed.map((cc) => countryName(lang, cc)).join(', ') })}
 			</p>
 		{/if}
+		<StaleWarnings {lang} countries={s.staleCountries} />
 		{#each s.unplaced as u (u.cc)}
 			<p class="muted small">
 				{tr('near.unplaced', { n: u.n, country: countryName(lang, u.cc) })}
