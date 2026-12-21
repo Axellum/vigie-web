@@ -470,8 +470,8 @@
     <string name="route_stop_title">Jalon à %1$s</string>
     <string name="route_stop_km">km %1$s</string>
     <string name="route_stop_elev">Altitude corrigée : %1$d m</string>
-    <string name="route_stop_rain">Pluie : %1$s (%2$s)</string>
-    <string name="route_stop_gust">Rafales : %1$s (%2$s)</string>
+    <string name="route_stop_rain">Pluie : %1$s</string>
+    <string name="route_stop_gust">Rafales : %1$s</string>
     <string name="route_stop_hail">Grêle : %1$s kg/m²</string>
     <string name="route_stop_unavailable">Donnée indisponible</string>
     <string name="route_save_action">Enregistrer ce trajet</string>

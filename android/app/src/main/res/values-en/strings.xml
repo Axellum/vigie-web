@@ -453,8 +453,8 @@
     <string name="route_stop_title">Stop at %1$s</string>
     <string name="route_stop_km">km %1$s</string>
     <string name="route_stop_elev">Corrected elevation: %1$d m</string>
-    <string name="route_stop_rain">Rain: %1$s (%2$s)</string>
-    <string name="route_stop_gust">Gusts: %1$s (%2$s)</string>
+    <string name="route_stop_rain">Rain: %1$s</string>
+    <string name="route_stop_gust">Gusts: %1$s</string>
     <string name="route_stop_hail">Hail: %1$s kg/m²</string>
     <string name="route_stop_unavailable">Data unavailable</string>
     <string name="route_save_action">Save this route</string>

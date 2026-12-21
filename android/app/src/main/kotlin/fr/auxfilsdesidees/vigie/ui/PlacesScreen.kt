@@ -622,7 +622,7 @@ private fun RegularRoutesSection(
           Column(Modifier.weight(1f)) {
             Text(saved.name, color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
             Text(
-              RouteFormat.savedRouteSubtitle(saved.profile, saved.distanceM),
+              RouteFormat.savedRouteSubtitle(stringResource(RouteFormat.profileRes(saved.profile)), saved.distanceM),
               color = VigieColors.Text3,
               style = MaterialTheme.typography.labelMedium,
             )

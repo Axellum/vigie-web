@@ -1,11 +1,14 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.RouteWindowSlot
+import fr.auxfilsdesidees.vigie.ui.Welcome
 import fr.auxfilsdesidees.vigie.ui.Words
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Display helpers for the route screens, following the app language ([Lang]) and hiding unknown values. */
 internal object RouteFormat {
@@ -32,30 +35,31 @@ internal object RouteFormat {
   /** Hail accumulation for `R.string.route_stop_hail`. */
   fun hail(kgM2: Double): String = decimal(kgM2, 2)
 
-  /** Route duration: « 1 h 05 » / « 2 h » / « 5 min » in French, « 1 h 5 min » / « 2 h » / « 5 min » in English. */
-  fun duration(durationS: Int): String {
-    val totalMin = (durationS / 60).coerceAtLeast(1)
-    val h = totalMin / 60
-    val m = totalMin % 60
-    return when {
-      h == 0 -> "$m${NBSP}min"
-      m == 0 -> "$h${NBSP}h"
-      Lang.en -> "$h${NBSP}h $m${NBSP}min"
-      else -> "$h${NBSP}h${NBSP}${m.toString().padStart(2, '0')}"
-    }
-  }
+  /**
+   * A duration in whole minutes, the app's way ([Welcome.gap]): « 1 h 05 », « 2 h », « 5 min »; « 1h 5m », « 2h », « 5 min »
+   * in English. Under a minute: « 1 min ».
+   */
+  fun duration(durationS: Int): String = Welcome.gap((durationS / 60).coerceAtLeast(1) * 60)
 
-  /** Localized display label for a [RouteProfile]; never alters [RouteProfile.wire]. */
-  fun profileLabel(profile: RouteProfile): String =
+  /** A temperature, « 12 °C », the space before the unit unbreakable. */
+  fun temp(c: Double): String = "${c.roundToInt()}${NBSP}°C"
+
+  /** The temperatures along a route, « 3..12 °C ». */
+  fun tempRange(min: Double, max: Double): String = "${min.roundToInt()}..${max.roundToInt()}${NBSP}°C"
+
+  /** A value of a stop and where it comes from, « 1,2 mm/h (arome) »; the value alone when its source is not given. */
+  fun withSource(value: String, source: String?): String = if (source.isNullOrBlank()) value else "$value ($source)"
+
+  /** The word of a [RouteProfile], the one its chip in the route screen shows (« Rando », « Hike »); never its [RouteProfile.wire]. */
+  fun profileRes(profile: RouteProfile): Int =
     when (profile) {
-      RouteProfile.CAR -> Lang.pick("voiture", "car")
-      RouteProfile.BIKE -> Lang.pick("vélo", "bike")
-      RouteProfile.FOOT -> Lang.pick("à pied", "on foot")
+      RouteProfile.CAR -> R.string.route_profile_car
+      RouteProfile.BIKE -> R.string.route_profile_bike
+      RouteProfile.FOOT -> R.string.route_profile_foot
     }
 
-  /** Subtitle of a saved route row: « vélo · 12 km » / « bike · 12 km ». */
-  fun savedRouteSubtitle(profile: RouteProfile, distanceM: Int): String =
-    "${profileLabel(profile)} · ${Words.km(distanceM / 1000.0)}"
+  /** Subtitle of a saved route row, its profile's word ([profileRes]) and its length: « Vélo · 12 km », « Bike · 12 km ». */
+  fun savedRouteSubtitle(profileWord: String, distanceM: Int): String = "$profileWord · ${Words.km(distanceM / 1000.0)}"
 
   /** Main metric under a departure-window chip, or null when neither rain nor gust is known. */
   fun windowSlotMetric(slot: RouteWindowSlot): String? =

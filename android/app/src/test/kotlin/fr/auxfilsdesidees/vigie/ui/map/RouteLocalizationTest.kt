@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
 import fr.auxfilsdesidees.vigie.LangRes
+import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.RouteGpxParser
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteRiskLevel
@@ -10,6 +11,7 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -23,6 +25,14 @@ import org.w3c.dom.Element
 class RouteLocalizationTest {
   private val nb = '\u00A0'
 
+  /** The app's string files, as Gradle gives them to the tests. */
+  private val res = File(System.getProperty("vigie.res") ?: "src/main/res")
+
+  private fun readKey(dir: String, key: String): String? {
+    val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(res, "$dir/strings.xml")).getElementsByTagName("string")
+    return (0 until nodes.length).map { nodes.item(it) as Element }.firstOrNull { it.getAttribute("name") == key }?.textContent
+  }
+
   @Before fun english() = LangRes.english()
 
   @After fun french() = LangRes.french()
@@ -31,6 +41,9 @@ class RouteLocalizationTest {
   fun `route distances, rain rates, stop km and hail follow the app language`() {
     assertEquals("12.4${nb}km", RouteFormat.distance(12_400))
     assertEquals("450${nb}m", RouteFormat.distance(450))
+    // 1 km from 1 000 m on, whole metres below
+    assertEquals("1.0${nb}km", RouteFormat.distance(1000))
+    assertEquals("999${nb}m", RouteFormat.distance(999))
     assertEquals("1.2${nb}mm/h", RouteFormat.rainRate(1.2))
     assertEquals("12.4", RouteFormat.stopKm(12_400.0))
     assertEquals("0.35", RouteFormat.hail(0.35))
@@ -38,21 +51,62 @@ class RouteLocalizationTest {
     LangRes.french()
     assertEquals("12,4${nb}km", RouteFormat.distance(12_400))
     assertEquals("450${nb}m", RouteFormat.distance(450))
+    assertEquals("1,0${nb}km", RouteFormat.distance(1000))
+    assertEquals("999${nb}m", RouteFormat.distance(999))
     assertEquals("1,2${nb}mm/h", RouteFormat.rainRate(1.2))
     assertEquals("12,4", RouteFormat.stopKm(12_400.0))
     assertEquals("0,35", RouteFormat.hail(0.35))
   }
 
   @Test
-  fun `route duration uses localized hour and minute spacing`() {
-    assertEquals("1${nb}h 5${nb}min", RouteFormat.duration(3900))
-    assertEquals("2${nb}h", RouteFormat.duration(7200))
+  fun `route duration is written the app's way, at least a minute`() {
+    // English as the rest of the app writes a duration (Welcome.gap): « 4h 30m »
+    assertEquals("1h 5m", RouteFormat.duration(3900))
+    assertEquals("2h", RouteFormat.duration(7200))
     assertEquals("5${nb}min", RouteFormat.duration(300))
+    assertEquals("1h 30m", RouteFormat.duration(5400))
+    // under a minute: one minute, never « 0 min »
+    assertEquals("1${nb}min", RouteFormat.duration(59))
+    assertEquals("1${nb}min", RouteFormat.duration(0))
+    assertEquals("1${nb}min", RouteFormat.duration(60))
+    // the lead pills of the alert (30, 45, 60 and 90 min)
+    assertEquals(listOf("30${nb}min", "45${nb}min", "1h", "1h 30m"), listOf(30, 45, 60, 90).map { RouteFormat.duration(it * 60) })
 
     LangRes.french()
     assertEquals("1${nb}h${nb}05", RouteFormat.duration(3900))
     assertEquals("2${nb}h", RouteFormat.duration(7200))
     assertEquals("5${nb}min", RouteFormat.duration(300))
+    assertEquals("1${nb}min", RouteFormat.duration(59))
+    assertEquals(listOf("30${nb}min", "45${nb}min", "1${nb}h", "1${nb}h${nb}30"), listOf(30, 45, 60, 90).map { RouteFormat.duration(it * 60) })
+  }
+
+  @Test
+  fun `temperatures and the sources of a stop keep to the app's spacing and hide an unknown source`() {
+    assertEquals("12${nb}°C", RouteFormat.temp(12.4))
+    assertEquals("-3..12${nb}°C", RouteFormat.tempRange(-2.6, 11.5))
+    assertEquals("1.2${nb}mm/h (arome)", RouteFormat.withSource(RouteFormat.rainRate(1.2), "arome"))
+    // no source given: the value alone, never « (none) »
+    assertEquals("1.2${nb}mm/h", RouteFormat.withSource(RouteFormat.rainRate(1.2), null))
+    assertEquals("Data unavailable", RouteFormat.withSource("Data unavailable", " "))
+    // the strings of the stop take the value only: the parenthesis is the code's, there when the source is known
+    assertEquals("Rain: %1\$s", readKey("values-en", "route_stop_rain"))
+    assertEquals("Gusts: %1\$s", readKey("values-en", "route_stop_gust"))
+    assertEquals("Pluie : %1\$s", readKey("values", "route_stop_rain"))
+    assertEquals("Rafales : %1\$s", readKey("values", "route_stop_gust"))
+  }
+
+  @Test
+  fun `the route screen writes its numbers through RouteFormat and the app's words`() {
+    // RouteMapUi is drawn by Compose, which these tests do not run: its source is read instead, so that a number written
+    // there by hand in French, an unknown source shown as « none » or a unit after a plain space cannot come back.
+    val ui = File(res.parentFile, "kotlin/fr/auxfilsdesidees/vigie/ui/map/RouteMapUi.kt").readText()
+    assertFalse("a number written in French whatever the language", ui.contains("Locale.FRANCE") || ui.contains("Locale.FRENCH"))
+    assertFalse("a source not given shown as « none »", ui.contains("\"none\""))
+    assertFalse("°C after a plain space", ui.contains(" °C"))
+    assertFalse("the lead pills in English in both languages", ui.contains("}m\""))
+    assertTrue(ui.contains("RouteFormat.rainRate(maxRain)"))
+    assertTrue(ui.contains("RouteFormat.withSource(rainTxt, weather?.rainSource)"))
+    assertTrue(ui.contains("RouteFormat.duration(m * 60)"))
   }
 
   @Test
@@ -99,18 +153,18 @@ class RouteLocalizationTest {
     assertEquals(RouteProfile.BIKE, RouteProfile.of("bike"))
     assertEquals(RouteProfile.FOOT, RouteProfile.of("foot"))
 
-    assertEquals("car", RouteFormat.profileLabel(RouteProfile.CAR))
-    assertEquals("bike", RouteFormat.profileLabel(RouteProfile.BIKE))
-    assertEquals("on foot", RouteFormat.profileLabel(RouteProfile.FOOT))
-    assertEquals("bike · 12${nb}km", RouteFormat.savedRouteSubtitle(RouteProfile.BIKE, 12_000))
-    assertEquals("on foot · 4.2${nb}km", RouteFormat.savedRouteSubtitle(RouteProfile.FOOT, 4_200))
+    // one word per profile: the saved route says the word of its chip in the route screen
+    assertEquals(R.string.route_profile_car, RouteFormat.profileRes(RouteProfile.CAR))
+    assertEquals(R.string.route_profile_bike, RouteFormat.profileRes(RouteProfile.BIKE))
+    assertEquals(R.string.route_profile_foot, RouteFormat.profileRes(RouteProfile.FOOT))
+    assertEquals("Hike", readKey("values-en", "route_profile_foot"))
+    assertEquals("Bike · 12${nb}km", RouteFormat.savedRouteSubtitle(readKey("values-en", "route_profile_bike")!!, 12_000))
+    assertEquals("Hike · 4.2${nb}km", RouteFormat.savedRouteSubtitle(readKey("values-en", "route_profile_foot")!!, 4_200))
 
     LangRes.french()
-    assertEquals("voiture", RouteFormat.profileLabel(RouteProfile.CAR))
-    assertEquals("vélo", RouteFormat.profileLabel(RouteProfile.BIKE))
-    assertEquals("à pied", RouteFormat.profileLabel(RouteProfile.FOOT))
-    assertEquals("vélo · 12${nb}km", RouteFormat.savedRouteSubtitle(RouteProfile.BIKE, 12_000))
-    assertEquals("à pied · 4,2${nb}km", RouteFormat.savedRouteSubtitle(RouteProfile.FOOT, 4_200))
+    assertEquals("Rando", readKey("values", "route_profile_foot"))
+    assertEquals("Vélo · 12${nb}km", RouteFormat.savedRouteSubtitle(readKey("values", "route_profile_bike")!!, 12_000))
+    assertEquals("Rando · 4,2${nb}km", RouteFormat.savedRouteSubtitle(readKey("values", "route_profile_foot")!!, 4_200))
   }
 
   @Test
@@ -132,6 +186,10 @@ class RouteLocalizationTest {
     assertNull(RouteFormat.windowSlotMetric(emptySlot))
     assertEquals("1.2${nb}mm/h", RouteFormat.windowSlotMetric(emptySlot.copy(maxRainMmH = 1.2)))
     assertEquals("42${nb}km/h", RouteFormat.windowSlotMetric(emptySlot.copy(maxRainMmH = 0.0, maxGustKmh = 42.0)))
+    // the rain shows from 0.2 mm/h; below, the gust, or nothing
+    assertEquals("0.2${nb}mm/h", RouteFormat.windowSlotMetric(emptySlot.copy(maxRainMmH = 0.2, maxGustKmh = 42.0)))
+    assertEquals("42${nb}km/h", RouteFormat.windowSlotMetric(emptySlot.copy(maxRainMmH = 0.19, maxGustKmh = 42.0)))
+    assertNull(RouteFormat.windowSlotMetric(emptySlot.copy(maxRainMmH = 0.19)))
 
     assertNull(RouteFormat.waypointTitle(null, "Here"))
     assertNull(RouteFormat.collapsedRouteTitle(emptyList(), "Here"))
@@ -151,15 +209,6 @@ class RouteLocalizationTest {
 
   @Test
   fun `remove stop accessibility label exists in French and English resources`() {
-    val res = System.getProperty("vigie.res") ?: "src/main/res"
-    fun readKey(dir: String, key: String): String? {
-      val file = File(res, "$dir/strings.xml")
-      val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("string")
-      return (0 until nodes.length)
-        .map { nodes.item(it) as Element }
-        .firstOrNull { it.getAttribute("name") == key }
-        ?.textContent
-    }
     val fr = readKey("values", "route_remove_stop")
     val en = readKey("values-en", "route_remove_stop")
     assertEquals("Retirer l\\'étape %1\$d", fr)

@@ -559,7 +559,7 @@ internal fun RouteBottomSummary(
 
       val metrics = buildList {
         if (minT != null && maxT != null) {
-          add(stringResource(R.string.route_summary_temp, "${minT.roundToInt()}..${maxT.roundToInt()} °C"))
+          add(stringResource(R.string.route_summary_temp, RouteFormat.tempRange(minT, maxT)))
         }
         if (maxRain != null) {
           add(stringResource(R.string.route_summary_rain, RouteFormat.rainRate(maxRain)))
@@ -749,14 +749,14 @@ internal fun RouteStopBody(index: Int, viewModel: SeaMapViewModel) {
       Text(stringResource(R.string.route_stop_elev, ele), color = VigieColors.Accent, fontSize = 12.5.sp)
     }
     weather?.tempC?.let { temp ->
-      Text("${temp.roundToInt()} °C", color = VigieColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+      Text(RouteFormat.temp(temp), color = VigieColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
     val rainTxt =
       weather?.rainMmH?.let(RouteFormat::rainRate)
         ?: stringResource(R.string.route_stop_unavailable)
-    Text(stringResource(R.string.route_stop_rain, rainTxt, weather?.rainSource ?: "none"), color = VigieColors.Text2, fontSize = 13.sp)
+    Text(stringResource(R.string.route_stop_rain, RouteFormat.withSource(rainTxt, weather?.rainSource)), color = VigieColors.Text2, fontSize = 13.sp)
     val gustTxt = weather?.gustKmh?.let(Words::kmh) ?: stringResource(R.string.route_stop_unavailable)
-    Text(stringResource(R.string.route_stop_gust, gustTxt, weather?.gustSource ?: "none"), color = VigieColors.Text2, fontSize = 13.sp)
+    Text(stringResource(R.string.route_stop_gust, RouteFormat.withSource(gustTxt, weather?.gustSource)), color = VigieColors.Text2, fontSize = 13.sp)
     weather?.hailKgM2?.takeIf { it > 0.0 }?.let { hail ->
       Text(stringResource(R.string.route_stop_hail, RouteFormat.hail(hail)), color = VigieColors.Warning, fontSize = 13.sp)
     }
@@ -938,7 +938,7 @@ private fun RouteSaveDialog(
           Text(stringResource(R.string.route_save_lead, lead), color = VigieColors.Text2, fontSize = 12.sp)
           Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(30, 45, 60, 90).forEach { m ->
-              SmallPill("${m}m", lead == m) { lead = m }
+              SmallPill(RouteFormat.duration(m * 60), lead == m) { lead = m }
             }
           }
           Row(verticalAlignment = Alignment.CenterVertically) {
