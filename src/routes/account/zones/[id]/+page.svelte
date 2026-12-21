@@ -4,6 +4,7 @@
 	import { countryBox, type Box } from '#lib/geo.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { circleBox } from '#lib/near.js';
+	import { drawnZoneWords } from '#lib/zoneSurface.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -37,11 +38,7 @@
 			{tr(`zones.level.${z.minLevel}` as Key)} · {z.kinds.map((k) => tr(`cat.${k}` as Key)).join(', ')}
 		</p>
 		{#if z.box}
-			<p class="small">
-				{tr('zones.manyCorners', {
-					km2: new Intl.NumberFormat(lang, { maximumFractionDigits: 0 }).format(z.km2 ?? 0)
-				})}
-			</p>
+			<p class="small">{drawnZoneWords(lang, z.km2, 'page')}</p>
 		{/if}
 	</header>
 	<div class="map">

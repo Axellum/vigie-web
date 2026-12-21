@@ -6,6 +6,7 @@
 	import Time from '#lib/components/Time.svelte';
 	import { countryName, translator, type Key } from '#lib/i18n.js';
 	import { slug } from '#lib/transform.js';
+	import { drawnZoneWords } from '#lib/zoneSurface.js';
 	import { createPasskey, passkeysBlocked, PasskeyProblem, type PasskeyFailure } from '#lib/passkey.js';
 	import {
 		deviceWords,
@@ -157,11 +158,7 @@
 					: tr('zones.describe.circleBare');
 			case 'polygon':
 				// Its surface, not its corners: it is kept as the cells of 0.01° it covers, a staircase of many corners.
-				return tr('zones.describe.polygon', {
-					km2: new Intl.NumberFormat(lang, { maximumFractionDigits: (z.km2 ?? 0) < 10 ? 1 : 0 }).format(
-						z.km2 ?? 0
-					)
-				});
+				return drawnZoneWords(lang, z.km2, 'list');
 			case 'country':
 				return tr('zones.describe.country', { country: countryName(lang, z.country ?? '') });
 			case 'area':

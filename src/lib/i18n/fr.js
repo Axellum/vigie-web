@@ -1269,6 +1269,9 @@ export default {
 	'zones.describe.polygon': 'Zone dessinée, {km2} km²',
 	'zones.manyCorners':
 		'Zone dessinée de {km2} km², gardée avec trop de coins pour être tracée ici. Ses alertes restent suivies.',
+	'zones.describe.polygonBare': 'Zone dessinée',
+	'zones.manyCornersBare':
+		'Zone dessinée gardée avec trop de coins pour être tracée ici. Ses alertes restent suivies.',
 	'zones.describe.country': 'Pays : {country}',
 	'zones.describe.area': 'Zone officielle : {area} ({country})',
 	'zones.watchHere': 'Surveiller cet endroit ({km} km) dans mon compte',
