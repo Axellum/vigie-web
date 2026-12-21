@@ -1165,10 +1165,33 @@ const answer = (req, res) => {
 	res.end(JSON.stringify(body));
 };
 
+// An API restarting, for e2e/api-garbled.spec.ts: with MOCK_API_CUT set, every answer in JSON goes out with its status and only the
+// first half of its body, as a connection cut in the middle.
+const CUT = Boolean(process.env.MOCK_API_CUT);
+const cutInTheMiddle = (res) => {
+	// The answers set their type with writeHead, which getHeader does not see.
+	let type = '';
+	const writeHead = res.writeHead.bind(res);
+	res.writeHead = (status, ...rest) => {
+		const headers = rest.find((h) => h && typeof h === 'object') ?? {};
+		for (const [name, value] of Object.entries(headers))
+			if (name.toLowerCase() === 'content-type') type = String(value);
+		return writeHead(status, ...rest);
+	};
+	const end = res.end.bind(res);
+	res.end = (chunk, ...rest) => {
+		const json = `${type} ${res.getHeader('content-type') ?? ''}`.includes('json');
+		if (!json || chunk === undefined || typeof chunk === 'function') return end(chunk, ...rest);
+		const body = Buffer.from(chunk);
+		return end(body.subarray(0, Math.floor(body.length / 2)), ...rest);
+	};
+};
+
 // A spot whose sources the API has not read for a while: `<id>--slow-<anything>` answers its forecast and its verdicts as `<id>`,
 // 2.5 s late, as the public API did on a quiet morning (1 to 9 s). The tag after `--slow-` makes a new spot for the site's cache.
 const SLOW = /^\/v1\/(?:surf\/spots|activities)\/([a-z0-9-]+?)--slow-[a-z0-9-]+$/;
 createServer((req, res) => {
+	if (CUT) cutInTheMiddle(res);
 	const slow = SLOW.exec(new URL(req.url, 'http://mock').pathname);
 	if (!slow) return answer(req, res);
 	req.url = req.url.replace(/\/[a-z0-9-]+--slow-[a-z0-9-]+/, `/${slow[1]}`);
