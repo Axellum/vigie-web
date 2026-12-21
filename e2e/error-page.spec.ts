@@ -3,10 +3,7 @@ import { expect, test } from './test';
 // The error page speaks the reader's language, title included, and never shows the English message the server gave to
 // error() (src/lib/errorPage.ts).
 
-test('a page that does not exist says so in French, then in English for a reader in English', async ({
-	page,
-	context
-}) => {
+test('a page that does not exist says so in French', async ({ page }) => {
 	const answer = await page.goto('/page-qui-nexiste-pas');
 	expect(answer?.status()).toBe(404);
 	await expect(page).toHaveTitle('Page introuvable · Vigie');
@@ -14,13 +11,19 @@ test('a page that does not exist says so in French, then in English for a reader
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 	await expect(page.locator('.page')).not.toContainText('Not Found');
 	await expect(page.locator('.page a[href="/"]')).toHaveText('Carte mondiale');
+});
 
-	// A browser in English, without a choice made on the site.
-	await context.setExtraHTTPHeaders({ 'accept-language': 'en-GB,en;q=0.9' });
-	expect((await page.goto('/page-qui-nexiste-pas'))?.status()).toBe(404);
-	await expect(page).toHaveTitle('Page not found · Vigie');
-	await expect(page.locator('h1')).toHaveText('Page not found');
-	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+test.describe('a browser in English, without a choice made on the site', () => {
+	// The browser's language is its locale (the configuration's is French): Chromium sends it as Accept-Language.
+	test.use({ locale: 'en-GB' });
+
+	test('a page that does not exist says so in English', async ({ page }) => {
+		expect((await page.goto('/page-qui-nexiste-pas'))?.status()).toBe(404);
+		await expect(page).toHaveTitle('Page not found · Vigie');
+		await expect(page.locator('h1')).toHaveText('Page not found');
+		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+		await expect(page.locator('.page')).not.toContainText('Not Found');
+	});
 });
 
 test('an ended warning and an API that does not answer are said in the reader’s language', async ({
