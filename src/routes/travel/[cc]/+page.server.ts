@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { pageCacheControl, pageCopy, type Reading } from '#lib/server/pageCopy.js';
 import { ApiError, getSargassum, getTravelCountry } from '#lib/server/vigie.js';
 import type { SargassumResponse } from '#lib/sargassum.js';
 import type { CountryDetail } from '#lib/travel.js';
@@ -12,8 +13,10 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 
 	let detail: CountryDetail | null = null;
 	let apiDown = false;
+	const reads: Reading[] = [];
 	try {
 		const answer = await getTravelCountry(cc);
+		reads.push(answer);
 		if (!answer) error(404, 'Not a country code');
 		detail = answer.value;
 	} catch (e) {
@@ -35,12 +38,14 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	if (cc === 'MQ') {
 		try {
 			const answer = await getSargassum();
+			reads.push(answer);
 			sargassum = answer.value?.status === 'available' ? answer.value : null;
 		} catch (e) {
 			if (!(e instanceof ApiError)) throw e;
 		}
 	}
 
-	setHeaders({ 'cache-control': 'public, max-age=300, s-maxage=600' });
-	return { cc, detail, apiDown, sargassum };
+	const copy = pageCopy(...reads);
+	setHeaders({ 'cache-control': pageCacheControl(copy, 'public, max-age=300, s-maxage=600') });
+	return { cc, detail, apiDown, sargassum, copy };
 };

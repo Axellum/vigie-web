@@ -149,7 +149,8 @@ describe('i18n', () => {
 	it('writes relative times', () => {
 		expect(relative('fr', 1000 - 600, 1000)).toBe('il y a 10 min');
 		expect(relative('en', 1000 + 7200, 1000)).toBe('in 2 h');
-		expect(relative('fr', null, 1000)).toBe('–');
+		// « aucun tiret pour une valeur inconnue »: nothing, its caller leaves its element out.
+		expect(relative('fr', null, 1000)).toBe('');
 	});
 });
 
@@ -196,5 +197,66 @@ describe('levels', () => {
 		]);
 		expect(maxLevel(['YELLOW', null, 'ORANGE'])).toBe('ORANGE');
 		expect(maxLevel([null])).toBeNull();
+	});
+});
+
+describe('what a kept place reads at about 1 km', () => {
+	// With the forecast at the point (`forecast_grid` 0.01 of the API, on since 2026-12-20), the hourly rain and the gusts are the
+	// point's too (measured that day at Clermont: the hourly rain differed from the 5 km cell 19 hours of 48, the gusts 45); only
+	// the chance of rain, the UV and the days after the fourth stay the cell's. Read as "the rain stays at 5 km" before.
+	const p = { lat: '45,92 N', lon: '6,87 E', time: '14:17' };
+
+	it('names the hourly rain and the gusts among what is read at the point, and leaves only the chance of rain at 5 km', () => {
+		for (const key of ['near.weatherFineAll', 'near.weatherFineAllQuarter'] as const) {
+			expect(t('fr', key, p)).toMatch(/heure par heure la pluie, la température, le vent et les rafales/);
+			expect(t('fr', key, p)).toMatch(
+				/Seuls la probabilité de pluie, l'UV et les jours après le quatrième restent sur une maille d'environ 5 km\.$/
+			);
+			expect(t('en', key, p)).toMatch(/hour by hour the rain, the temperature, the wind and the gusts/);
+			expect(t('en', key, p)).toMatch(
+				/Only the chance of rain, the UV and the days after the fourth stay on a cell of about 5 km\.$/
+			);
+		}
+		// The rain of the hour (the next 60 minutes) is named as the point's only where it comes in steps of 5 minutes there.
+		expect(t('fr', 'near.weatherFineAll', p)).toMatch(
+			/^Lus au point 45,92 N, 6,87 E \(environ 1 km\) à 14:17\u00a0: la pluie de l'heure, et /
+		);
+		expect(t('fr', 'near.weatherFineAllQuarter', p)).not.toMatch(/pluie de l'heure/);
+		expect(t('fr', 'start.rainFineAll', p)).toMatch(
+			/Pluie heure par heure, température, vent et rafales lus au même point .*; de la pluie, seule la probabilité reste sur une maille d'environ 5 km\.$/
+		);
+		expect(t('en', 'start.rainFineAll', p)).toMatch(
+			/Hourly rain, temperature, wind and gusts read at the same point .*; of the rain, only the chance stays on a cell of about 5 km\.$/
+		);
+	});
+
+	it('says the hourly rain stays on the 5 km cell while the forecast at the point is off', () => {
+		for (const key of ['near.weatherFine', 'near.weatherFineQuarter'] as const) {
+			expect(t('fr', key, p)).toMatch(
+				/pluie heure par heure, température, vent et jours\u00a0: maille d'environ 5 km pour l'instant\.$/
+			);
+			expect(t('en', key, p)).toMatch(
+				/hourly rain, temperature, wind and days: cell of about 5 km for now\.$/
+			);
+		}
+		expect(t('fr', 'start.rainFine', p)).toMatch(
+			/Pluie heure par heure, température et vent\u00a0: maille d'environ 5 km pour l'instant\.$/
+		);
+		expect(t('en', 'start.rainFine', p)).toMatch(
+			/Hourly rain, temperature and wind: cell of about 5 km for now\.$/
+		);
+	});
+
+	it('never gives an hour of its own: the only time is the one the point was read at', () => {
+		for (const lang of ['fr', 'en'] as const)
+			for (const key of [
+				'near.weatherFine',
+				'near.weatherFineQuarter',
+				'near.weatherFineAll',
+				'near.weatherFineAllQuarter',
+				'start.rainFine',
+				'start.rainFineAll'
+			] as const)
+				expect(t(lang, key, p).match(/\d{1,2}[:h]\d{2}/g)).toEqual(['14:17']);
 	});
 });

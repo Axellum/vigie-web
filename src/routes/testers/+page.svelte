@@ -27,10 +27,10 @@
 	<h1>{tr('testers.title')}</h1>
 	{#if lang === 'fr'}
 		<p>
-			Vigie a aussi une appli Android : les vigilances météo et mer de vos lieux, les prévisions, des widgets
-			et des notifications. Elle est en test fermé sur Google Play : pour la publier, Google demande qu'au
-			moins 12 personnes l'essaient pendant 14 jours. Si ça vous tente, voici comment faire. Aucune
-			obligation, et vous pouvez arrêter quand vous voulez.
+			Vigie a aussi une appli Android&nbsp;: les vigilances météo et mer de vos lieux, les prévisions, des
+			widgets et des notifications. Elle est en test fermé sur Google Play&nbsp;: pour la publier, Google
+			demande qu'au moins 12 personnes l'essaient pendant 14 jours. Si ça vous tente, voici comment faire.
+			Aucune obligation, et vous pouvez arrêter quand vous voulez.
 		</p>
 		<p class="note">
 			Il faut un téléphone Android 7 ou plus récent et un compte Google. Le test est ouvert en France
@@ -45,7 +45,7 @@
 				<h2>Rejoindre le groupe</h2>
 				<p>
 					Avec le compte Google de votre téléphone, rejoignez le groupe « Vigie testeurs ». Il ne sert qu'à
-					ouvrir l'accès au test : personne n'y écrit, et les membres ne se voient pas entre eux.
+					ouvrir l'accès au test&nbsp;: personne n'y écrit, et les membres ne se voient pas entre eux.
 				</p>
 				<p><a class="btn" id="testers-group" href={GROUP}>Rejoindre le groupe</a></p>
 			</li>
@@ -53,17 +53,17 @@
 				<h2>Devenir testeur</h2>
 				<p>
 					Avec le même compte, ouvrez la page du test et touchez « Devenir testeur ». Rejoindre le groupe ne
-					suffit pas : sans ce bouton, la fiche de l'appli reste vide pour vous. Si la page ne vous reconnaît
-					pas, vérifiez le compte Google avec lequel vous êtes connecté.
+					suffit pas&nbsp;: sans ce bouton, la fiche de l'appli reste vide pour vous. Si la page ne vous
+					reconnaît pas, vérifiez le compte Google avec lequel vous êtes connecté.
 				</p>
 				<p><a class="btn" id="testers-opt-in" href={OPT_IN}>Devenir testeur</a></p>
 			</li>
 			<li>
 				<h2>Installer l'appli</h2>
 				<p>
-					Installez Vigie depuis Google Play : l'appli ne se trouve pas encore par la recherche, passez par ce
-					lien. Les mises à jour arrivent ensuite toutes seules. Pour que votre essai compte, restez inscrit
-					au moins 14 jours.
+					Installez Vigie depuis Google Play&nbsp;: l'appli ne se trouve pas encore par la recherche, passez
+					par ce lien. Les mises à jour arrivent ensuite toutes seules. Pour que votre essai compte, restez
+					inscrit au moins 14 jours.
 				</p>
 				<p><a class="btn" id="testers-store" href={STORE}>Ouvrir Vigie sur Google Play</a></p>
 			</li>
@@ -71,7 +71,7 @@
 		<h2 id="testers-help">La fiche est vide ou introuvable ?</h2>
 		<p>
 			Tant que Google ne vous reconnaît pas comme testeur, le lien de l'étape 3 ne montre rien, comme si
-			l'appli n'existait pas, et elle n'apparaît pas dans la recherche. Dans l'ordre :
+			l'appli n'existait pas, et elle n'apparaît pas dans la recherche. Dans l'ordre&nbsp;:
 		</p>
 		<ul class="help">
 			<li>
@@ -85,7 +85,8 @@
 			</li>
 			<li>
 				En dernier recours, videz les données de Google Play (Réglages, Applications, Google Play Store,
-				Stockage ; les noms varient selon la marque), puis rouvrez le lien. Vos applis ne sont pas supprimées.
+				Stockage&nbsp;; les noms varient selon la marque), puis rouvrez le lien. Vos applis ne sont pas
+				supprimées.
 			</li>
 		</ul>
 		<h2>Un souci, une idée</h2>
@@ -95,9 +96,10 @@
 		</p>
 		<h2>Votre adresse</h2>
 		<p>
-			Ce site ne recueille aucune adresse : l'inscription se fait chez Google. Comme propriétaire du groupe,
-			l'auteur de Vigie voit l'adresse e-mail des membres ; elle ne sert qu'à ce test. Pour arrêter : quittez
-			le test depuis la page de l'étape 2, quittez le groupe, puis désinstallez l'appli si vous le souhaitez.
+			Ce site ne recueille aucune adresse&nbsp;: l'inscription se fait chez Google. Comme propriétaire du
+			groupe, l'auteur de Vigie voit l'adresse e-mail des membres&nbsp;; elle ne sert qu'à ce test. Pour
+			arrêter&nbsp;: quittez le test depuis la page de l'étape 2, quittez le groupe, puis désinstallez l'appli
+			si vous le souhaitez.
 		</p>
 	{:else}
 		<p>

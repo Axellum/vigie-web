@@ -129,19 +129,19 @@ const radarOverseas = {
 	'new-caledonia': [159.7, -27.27, 171.58, -16.2]
 };
 // The radars of other services (the API's ADR 0068), not recorded either (not deployed yet): the same list, with their source, box,
-// step and credit as the API gives them (Europe's credits Météo-France too since its ADR 0088: the mosaic joins both).
+// step and credit as the API gives them, their credits from its table (Europe's credits Météo-France too since its ADR 0088: the
+// mosaic joins both).
+const apiCredit = (key) => read('api-credits.json').find((c) => c.key === key).text;
 const radarWorld = {
 	europe: {
 		bounds: [-39.54, 31.74, 57.82, 73.93],
 		interval_minutes: 5,
-		attribution:
-			"Source: EUMETNET OPERA, composite radar européen (https://eumetnet.github.io/openradardata-documentation/, CC BY 4.0), read through MeteoGate's Open Radar Data API and drawn as tiles by a vigie-meteo gateway; Source: Météo-France, mosaïque radar lame d'eau (Licence Ouverte 2.0)"
+		attribution: `${apiCredit('eumetnet_opera_radar')} | ${apiCredit('meteofrance_radar')}`
 	},
 	'north-america': {
 		bounds: [-170.33, 16.91, -49.99, 67.2],
 		interval_minutes: 6,
-		attribution:
-			'Data Source: Environment and Climate Change Canada, North American radar mosaic (GeoMet RADAR_1KM_RRAI, the radars of Canada and the United States). Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada'
+		attribution: apiCredit('eccc_radar')
 	}
 };
 
@@ -290,6 +290,67 @@ const answer = (req, res) => {
 	if (url.pathname === '/v1/rain/field') {
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(readFileSync(join(dir, 'rain-field.json')));
+		return;
+	}
+	if (url.pathname === '/v1/tides/field') {
+		const refUtc = Math.floor(Date.now() / 3_600_000) * 3600;
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(
+			JSON.stringify({
+				generated_utc: refUtc,
+				model: 'EOT20',
+				version: 'deadbeef0001',
+				format: 'vtid-1',
+				grid_url: '/v1/tides/field/grid?v=deadbeef0001',
+				native_step_deg: 0.25,
+				lat_bounds: [-66, 66],
+				constituents: ['m2', 's2', 'n2', 'k2', 'k1', 'o1', 'p1', 'q1'],
+				reference_utc: refUtc,
+				omega_rad_s: [
+					0.0001405189, 0.0001454441, 0.0001378797, 0.0001458423, 0.0000729212, 0.0000675977, 0.0000725229,
+					0.0000649585
+				],
+				phase_rad: [1.8, 2.5, 1.1, 2.1, 0.4, 0.9, 0.2, 1.4],
+				factor: [1, 1, 1, 1, 1, 1, 1, 1],
+				valid_window_days: 7,
+				scale_m: 5,
+				limits: 'Mock open-ocean EOT20 grid for end-to-end tests.',
+				disclaimer: 'Not for navigation.',
+				attribution: 'Tides: EOT20 (DGFI-TUM, CC BY 4.0).'
+			})
+		);
+		return;
+	}
+	if (url.pathname === '/v1/tides/field/grid') {
+		const w = 12;
+		const h = 8;
+		const c = 8;
+		const cells = w * h;
+		const pad = cells % 2;
+		const constOffset = 32 + cells + pad;
+		const buf = Buffer.alloc(constOffset + c * 2 * cells * 2);
+		buf.write('VTID', 0, 'ascii');
+		buf.writeUInt16LE(1, 4);
+		buf.writeUInt16LE(c, 6);
+		buf.writeUInt16LE(w, 8);
+		buf.writeUInt16LE(h, 10);
+		buf.writeFloatLE(-6, 12);
+		buf.writeFloatLE(47, 16);
+		buf.writeFloatLE(3, 20);
+		buf.writeFloatLE(52, 24);
+		buf.writeFloatLE(0.005, 28);
+		for (let r = 0; r < h; r++) {
+			for (let col = 0; col < w; col++) {
+				const i = r * w + col;
+				buf[32 + i] = r === 0 || r === h - 1 ? 2 : 1;
+				// Simple propagating M2 wave west -> east
+				const phase = (col / (w - 1)) * 2.2;
+				buf.writeInt16LE(Math.round(500 * Math.cos(phase)), constOffset + i * 2);
+				buf.writeInt16LE(Math.round(-500 * Math.sin(phase)), constOffset + (cells + i) * 2);
+			}
+		}
+		res.writeHead(200, { 'content-type': 'application/octet-stream' });
+		res.end(buf);
 		return;
 	}
 	if (url.pathname.startsWith('/v1/rain/field/')) {
@@ -1007,7 +1068,25 @@ const answer = (req, res) => {
 				(url.searchParams.get('cell') === '0.01' &&
 					Math.abs(lat - 45.92) < 0.005 &&
 					Math.abs(lon - 6.87) < 0.005));
-		let body = read(chamonix ? 'point-chamonix.json' : file);
+		// Dijon and Nancy (places no other test asks for): the point recorded at Chamonix, its rain of the hour changed so that the
+		// radar and the steps disagree about now (ADR 0082, 0100 and 0101 of the API; e2e/start-page.spec.ts). At Dijon the steps are
+		// dry for 40 minutes and the radar's image of 8 minutes before measured 2 mm/h within 1 km: it rains now. At Nancy the steps
+		// say rain now and the radar measured none: the rain is the one of the steps, in 37 minutes.
+		const dijon = Math.abs(lat - 47.3) < 0.01 && Math.abs(lon - 5.05) < 0.01;
+		const nancy = Math.abs(lat - 48.7) < 0.01 && Math.abs(lon - 6.2) < 0.01;
+		let body = read(chamonix || dijon || nancy ? 'point-chamonix.json' : file);
+		if (dijon || nancy) {
+			const later = [0, 0, 0, 0, 0, 0, 0, 0, 0.24, 0.84, 0.36, 0.24];
+			body.rain_nowcast = {
+				...body.rain_nowcast,
+				rate_5m_mm_h: dijon ? later : [0.6, ...later.slice(1)],
+				mm_per_step: dijon ? [0, 0, 0.09, 0.12] : [0.05, 0, 0.09, 0.12],
+				wet_now: dijon,
+				wet_now_source: 'radar',
+				radar_mm_h: dijon ? 0.5 : 0,
+				radar_near_mm_h: dijon ? 2 : 0
+			};
+		}
 		// Around La Rochelle (a place no other test asks for), the point moved by whole days to look read today, so that the bar of
 		// every forecast has hours and days to come (e2e/home-frame.spec.ts). Full web responses also receive 72h hourly, 3h medium
 		// range (+72h..+168h), and 14/15-day daily forecasts dynamically without altering `point.json`.
@@ -1147,10 +1226,33 @@ const answer = (req, res) => {
 	res.end(JSON.stringify(body));
 };
 
+// An API restarting, for e2e/api-garbled.spec.ts: with MOCK_API_CUT set, every answer in JSON goes out with its status and only the
+// first half of its body, as a connection cut in the middle.
+const CUT = Boolean(process.env.MOCK_API_CUT);
+const cutInTheMiddle = (res) => {
+	// The answers set their type with writeHead, which getHeader does not see.
+	let type = '';
+	const writeHead = res.writeHead.bind(res);
+	res.writeHead = (status, ...rest) => {
+		const headers = rest.find((h) => h && typeof h === 'object') ?? {};
+		for (const [name, value] of Object.entries(headers))
+			if (name.toLowerCase() === 'content-type') type = String(value);
+		return writeHead(status, ...rest);
+	};
+	const end = res.end.bind(res);
+	res.end = (chunk, ...rest) => {
+		const json = `${type} ${res.getHeader('content-type') ?? ''}`.includes('json');
+		if (!json || chunk === undefined || typeof chunk === 'function') return end(chunk, ...rest);
+		const body = Buffer.from(chunk);
+		return end(body.subarray(0, Math.floor(body.length / 2)), ...rest);
+	};
+};
+
 // A spot whose sources the API has not read for a while: `<id>--slow-<anything>` answers its forecast and its verdicts as `<id>`,
 // 2.5 s late, as the public API did on a quiet morning (1 to 9 s). The tag after `--slow-` makes a new spot for the site's cache.
 const SLOW = /^\/v1\/(?:surf\/spots|activities)\/([a-z0-9-]+?)--slow-[a-z0-9-]+$/;
 createServer((req, res) => {
+	if (CUT) cutInTheMiddle(res);
 	const slow = SLOW.exec(new URL(req.url, 'http://mock').pathname);
 	if (!slow) return answer(req, res);
 	req.url = req.url.replace(/\/[a-z0-9-]+--slow-[a-z0-9-]+/, `/${slow[1]}`);

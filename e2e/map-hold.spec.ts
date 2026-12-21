@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // A point held on the map, as on the Vigie card of Home Assistant: a double click, a right click or a long press opens a sheet
 // to keep it with a name (then drawn as a pin, read at about 1 km) or to open it as a place.

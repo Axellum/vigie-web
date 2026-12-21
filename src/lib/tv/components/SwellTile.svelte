@@ -21,12 +21,15 @@
 			<span class="tv-num tv-n150">{number(lang, height(swell.m, unit), 1)}</span>
 			<span class="tv-unit">{heightLabel(unit)}</span>
 		</div>
-		<div class="tv-line">
-			<b>{swell.periodS == null ? '–' : `${number(lang, swell.periodS, 0)} s`}</b>{#if swell.from}
-				· {swell.from}{/if}
-		</div>
+		<!-- The period and the direction, each left out when unknown; the separator only between two. -->
+		{#if swell.periodS != null || swell.from}
+			<div class="tv-line">
+				{#if swell.periodS != null}<b>{number(lang, swell.periodS, 0)} s</b
+					>{/if}{#if swell.periodS != null && swell.from}{' · '}{/if}{#if swell.from}{swell.from}{/if}
+			</div>
+		{/if}
 		{#if swell.bars.length}<div class="tv-grow tv-bars-box"><Bars bars={swell.bars} /></div>{/if}
 	{:else}
-		<div class="tv-nodata">–<span>{tvText(lang, 'noData')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, 'noData')}</span></div>
 	{/if}
 </div>

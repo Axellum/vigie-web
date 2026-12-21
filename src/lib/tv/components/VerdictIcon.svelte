@@ -2,7 +2,8 @@
 	import type { Verdict } from '#lib/activities.js';
 
 	// A verdict is a shape, a word and a colour, never the colour alone: a circle with a tick, a triangle, an octagon with a cross,
-	// a dashed circle when there is none. The size is in rem (1 rem is 1/192 of the screen's width).
+	// a dashed circle, empty, when there is none (no bar in it: a dash would stand for the unknown, and the line says it in words).
+	// The size is in rem (1 rem is 1/192 of the screen's width).
 	let { verdict, size = 8 }: { verdict: Verdict | null; size?: number } = $props();
 </script>
 
@@ -37,6 +38,5 @@
 			stroke-width="4"
 			stroke-dasharray="6 5"
 		/>
-		<path d="M17 24h14" stroke="currentColor" stroke-width="5" />
 	{/if}
 </svg>

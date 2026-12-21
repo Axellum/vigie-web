@@ -33,6 +33,9 @@ class VigieColorsTest {
     assertFalse(VigieColors.light)
   }
 
+  /** The palette of the boards on [grounds]: its faintest text made to read at 4.5:1 there ([BoardPalette.current]). */
+  private fun board(base: BoardPalette, grounds: List<Color>) = base.copy(grounds = grounds, t4 = TempScale.readableOn(base.t4, grounds))
+
   @Test
   fun `every page reads the theme chosen, and the boards with it`() {
     VigieColors.palette = AppPalette.Light
@@ -40,11 +43,11 @@ class VigieColorsTest {
     assertEquals(Color(0xFF12171C), VigieColors.Text)
     assertEquals(Color(0xFF12171C), VigieColors.Ink)
     assertEquals(Color(0xFFC22F2F), VigieColors.warning("RED"))
-    assertEquals(BoardPalette.Light, BoardPalette.current)
+    assertEquals(board(BoardPalette.Light, AppPalette.Light.grounds), BoardPalette.current)
     VigieColors.palette = AppPalette.Night
     assertFalse(VigieColors.light)
     assertEquals(Color(0xFF0A1220), VigieColors.SkyTop)
-    assertEquals(BoardPalette.Dark, BoardPalette.current)
+    assertEquals(board(BoardPalette.Dark, AppPalette.Night.grounds), BoardPalette.current)
   }
 
   @Test
@@ -71,21 +74,24 @@ class VigieColorsTest {
     assertEquals(Color(0xFFDEE4E1), p.text)
     assertEquals(AppPalette.Night.poor, p.poor)
     VigieColors.palette = p
-    assertEquals(BoardPalette.Dark.copy(accent = Color(0xFF7CD7C3)), BoardPalette.current)
+    assertEquals(board(BoardPalette.Dark, p.grounds).copy(accent = Color(0xFF7CD7C3)), BoardPalette.current)
     val light = paletteOf(AppTheme.You, light = true, scheme = lightColorScheme(primary = Color(0xFF006B5D)))
     assertTrue(light.light)
     assertEquals(AppPalette.Light.rain, light.rain)
     VigieColors.palette = light
-    assertEquals(BoardPalette.Light.copy(accent = Color(0xFF006B5D)), BoardPalette.current)
+    assertEquals(board(BoardPalette.Light, light.grounds).copy(accent = Color(0xFF006B5D)), BoardPalette.current)
   }
 
   @Test
-  fun `the temperatures take the ramp of the theme`() {
-    assertEquals(Color(0xFF84E8A0), VigieColors.temperature(12.0))
+  fun `the temperatures take the scale of the theme, readable on its pages`() {
+    // « Ciel »: the dark scale; its 12 °C reads on the glass as it is, the card's green.
+    assertEquals(Color(0xFF7BE495), VigieColors.temperature(12.0))
+    // The frost from what is written 0° down: « 0° » for 0.4, not for 0.6.
+    assertEquals(VigieColors.temperature(0.0), VigieColors.temperature(-0.4))
+    assertEquals(VigieColors.temperature(0.0), VigieColors.temperature(0.4))
+    assertTrue(VigieColors.temperature(0.6) != VigieColors.temperature(0.0))
     VigieColors.palette = AppPalette.Light
-    assertEquals(Color(0xFF2E9E55), VigieColors.temperature(12.0))
-    assertEquals(Color(0xFF2F6FDB), VigieColors.temperature(-20.0))
-    assertEquals(Color(0xFFD0391E), VigieColors.temperature(40.0))
+    for (t in listOf(-20.0, 0.0, 12.0, 40.0)) for (g in AppPalette.Light.grounds) assertTrue(TempScale.contrast(VigieColors.temperature(t), g) >= 4.5)
     assertEquals(VigieColors.Text, VigieColors.temperature(null))
   }
 }

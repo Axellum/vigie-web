@@ -5,7 +5,7 @@
 	import type { Lang } from '#lib/i18n.js';
 	import SargassumScale from '#lib/components/SargassumScale.svelte';
 	import {
-		bulletinDay,
+		bulletinOfDay,
 		highestOf,
 		levelLabel,
 		ppmShown,
@@ -37,20 +37,24 @@
 <section class="sargassum" data-testid="sargassum-panel">
 	{#if heading}
 		<h3>{sargassumText(lang, 'title')}</h3>
-		<p class="muted small">{sargassumText(lang, 'subtitle', { day: bulletinDay(lang, value.date) })}</p>
+		<p class="muted small">{sargassumText(lang, 'subtitle', { ofDay: bulletinOfDay(lang, value.date) })}</p>
 	{/if}
 	{#if communes.length}
 		<ul>
 			{#each communes as c (c.code)}
 				{@const strong = (c.level ?? 0) >= SARGASSUM_NAMED_FROM}
+				{@const shown = ppmShown(lang, c.top)}
 				<li>
 					<div class="line">
 						<strong class="name">{c.name}</strong>
 						{#if c.km != null && km}<span class="muted km">{km(c.km)}</span>{/if}
-						<span class="level" class:strong style:color={strong ? sargassumColour(c.level) : null}
-							>{levelLabel(lang, c.level)}</span
-						>
-						<span class="ppm">{ppmShown(lang, c.top)} ppm</span>
+						<!-- An unknown level or figure is left out with its unit. -->
+						{#if c.level}<span
+								class="level"
+								class:strong
+								style:color={strong ? sargassumColour(c.level) : null}>{levelLabel(lang, c.level)}</span
+							>{/if}
+						{#if shown}<span class="ppm">{shown} ppm</span>{/if}
 					</div>
 					<div class="line">
 						<span class="dots">

@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -505,8 +506,62 @@ private fun DrawScope.moonFace(cx: Float, cy: Float, r: Float, p: MoonArc, glow:
   drawCircle(SkyColours.moonLit.copy(alpha = 0.5f), r, Offset(cx, cy), style = Stroke(0.8f))
 }
 
-/** The rain at the foot of the sky in a veil smoothed through the middle of its steps, in the colour of each, more opaque at its top. */
-private fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float) {
+/**
+ * The colours of a veil of rain ([stops] from [x0] to [x1]) faded from its top [top] to its foot [base], to 0.9 then 0.35 of
+ * their alpha: the colours times the alpha of the fade in one shader ([android.graphics.ComposeShader], `DST_IN`). The veil
+ * was drawn in a layer of its own and faded there by a rectangle in `DstIn`: a pass of the GPU of its own at each frame, and
+ * « Nuages » under its veils rendered twice as many slow frames as with its bars (the emulator, 2026-12-20). The fade is a
+ * column of two texels the GPU stretches from the top to the foot, not a second gradient: before Android 9, the GPU draws a
+ * ComposeShader of a bitmap and a gradient, not one of two gradients.
+ */
+private fun veilBrush(stops: List<Pair<Float, Color>>, x0: Float, x1: Float, top: Float, base: Float): ShaderBrush {
+  val colours = LinearGradientShader(Offset(x0, 0f), Offset(x1, 0f), stops.map { it.second }, stops.map { it.first })
+  val fade = android.graphics.BitmapShader(veilFade, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+  // The centres of the two texels (0.5 and 1.5) on the top and on the foot: the GPU's filtering draws the gradient between.
+  val h = max(0.01f, base - top)
+  fade.setLocalMatrix(android.graphics.Matrix().apply { setScale(1f, h); postTranslate(0f, top - h / 2) })
+  val shader = android.graphics.ComposeShader(colours, fade, android.graphics.PorterDuff.Mode.DST_IN)
+  return object : ShaderBrush() {
+    override fun createShader(size: Size): Shader = shader
+  }
+}
+
+/** The fade of [veilBrush]: white at 0.9, then at 0.35, a texel each. */
+private val veilFade: android.graphics.Bitmap by lazy {
+  val ends = intArrayOf(Color.White.copy(alpha = 0.9f).toArgb(), Color.White.copy(alpha = 0.35f).toArgb())
+  android.graphics.Bitmap.createBitmap(ends, 1, 2, android.graphics.Bitmap.Config.ARGB_8888)
+}
+
+/**
+ * A run of rain of a veil as [rainCurtain] draws it: its [line] (its ends on the foot [base], the middle of each step between)
+ * and its colours ([stops], from the first point to the last). Its paths and its brushes are made the first time it is drawn,
+ * then kept with it ([rainVeils]): before, each frame made them again, two paths and five objects of its shaders a run.
+ */
+internal class RainVeil(val line: List<Offset>, val stops: List<Pair<Float, Color>>, val base: Float) {
+  private val x0 = line.first().x
+  private val x1 = line.last().x
+  val area: Path by lazy {
+    Path().apply {
+      smoothInto(this, line, start = true)
+      lineTo(x1, base)
+      lineTo(x0, base)
+      close()
+    }
+  }
+  val edge: Path by lazy { smoothPath(line) }
+  val fill: ShaderBrush by lazy { veilBrush(stops, x0, x1, line.minOf { it.y }, base) }
+  val stroke: Brush by lazy { Brush.horizontalGradient(*stops.toTypedArray(), startX = x0, endX = x1) }
+}
+
+/** The runs drawn lately ([RainVeil]), by their line, their colours and their foot: all those of the strips of a screen. */
+private val veilsDrawn = Recent<Triple<List<Offset>, List<Pair<Float, Color>>, Float>, RainVeil>(256) { (line, stops, base) -> RainVeil(line, stops, base) }
+
+/**
+ * The runs of rain of [list] (steps of 0.1 mm/h and more, side by side) as [rainCurtain] draws them, at [xOf], their foot on
+ * [base], [full] px for the top of the scale: the same object for a run drawn again the same ([RainVeil]).
+ */
+internal fun rainVeils(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float): List<RainVeil> {
+  val out = ArrayList<RainVeil>()
   val run = ArrayList<RainSpan>()
   fun flush() {
     if (run.isEmpty()) return
@@ -517,22 +572,9 @@ private fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, ba
     val x0 = pts.first().x
     val x1 = pts.last().x
     val line = pts.map { Offset(it.x, it.y) }
-    val topY = pts.minOf { it.y }
     val every = max(1, ceil(pts.size / 32.0).toInt())
     val stops = pts.indices.filter { it % every == 0 || it == pts.size - 1 }.map { ((pts[it].x - x0) / max(1f, x1 - x0)).coerceIn(0f, 1f) to skyRainColour(pts[it].r) }
-    val brush = Brush.horizontalGradient(*stops.toTypedArray(), startX = x0, endX = x1)
-    val area = Path().apply {
-      smoothInto(this, line, start = true)
-      lineTo(x1, base)
-      lineTo(x0, base)
-      close()
-    }
-    val bounds = Rect(x0 - 2, topY - 2, x1 + 2, base + 2)
-    drawContext.canvas.saveLayer(bounds, Paint())
-    drawPath(area, brush)
-    drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.9f), Color.White.copy(alpha = 0.35f)), startY = topY, endY = base), bounds.topLeft, bounds.size, blendMode = BlendMode.DstIn)
-    drawContext.canvas.restore()
-    drawPath(smoothPath(line), brush, style = Stroke(1.6f, join = StrokeJoin.Round))
+    out += veilsDrawn(Triple(line, stops, base))
     run.clear()
   }
   for (x in list) {
@@ -543,7 +585,18 @@ private fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, ba
     }
   }
   flush()
+  return out
 }
+
+/** The rain at the foot of the sky in a veil smoothed through the middle of its steps, in the colour of each, more opaque at its top. */
+internal fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float) {
+  for (v in rainVeils(list, xOf, base, full)) {
+    drawPath(v.area, v.fill)
+    drawPath(v.edge, v.stroke, style = VEIL_EDGE)
+  }
+}
+
+private val VEIL_EDGE = Stroke(1.6f, join = StrokeJoin.Round)
 
 /** The rain in thin columns under the arc. */
 private fun DrawScope.rainColumns(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float, gap: Float) {
@@ -592,15 +645,27 @@ internal fun DrawScope.rainRibbon(cases: List<Pair<Float, Float>>, list: List<Ra
 private val BOLT_X = floatArrayOf(15f, -40f, -4f, -20f, 42f, 6f, 26f)
 private val BOLT_Y = floatArrayOf(-80f, 10f, 10f, 80f, -14f, -14f, -80f)
 
-/** A storm's bolt centred on (x, y), [k] its scale. */
-private fun DrawScope.boltAt(x: Float, y: Float, k: Float) {
+/** The scale of the bolts of the sky (the card's `SKY_BOLT_K`). */
+internal const val SKY_BOLT_K = 1f
+
+/**
+ * The bolt of the sky by the level of its storm (the card's `skyBoltColour`): « possible » paler, « probable » in the bolt's
+ * yellow, strong in orange.
+ */
+internal fun skyBoltColour(lv: Int): Color = if (lv >= 3) BoardPalette.Dark.orange else if (lv == 1) mixSrgb(SkyColours.bolt, SkyColours.glass, 0.45f) else SkyColours.bolt
+
+/** A storm's bolt centred on (x, y), [k] its scale, in [colour] with a darker rim. */
+private fun DrawScope.boltAt(x: Float, y: Float, k: Float, colour: Color = SkyColours.bolt) {
   val path = Path().apply {
     BOLT_X.indices.forEach { i -> (x + BOLT_X[i] / 10 * k).let { px -> (y + BOLT_Y[i] / 10 * k).let { py -> if (i == 0) moveTo(px, py) else lineTo(px, py) } } }
     close()
   }
-  drawPath(path, SkyColours.bolt)
-  drawPath(path, mixSrgb(SkyColours.bolt, Color.Black, 0.6f), style = Stroke(1f, join = StrokeJoin.Round))
+  drawPath(path, colour)
+  drawPath(path, mixSrgb(colour, Color.Black, 0.6f), style = Stroke(1f, join = StrokeJoin.Round))
 }
+
+/** The one bolt of a day of the sky ([SkyDaysPlan.bolts]): centred on [at] (dp), [k] its scale, in the colour of level [lv]. */
+internal fun DrawScope.skyBolt(at: Offset, k: Float, lv: Int) = scale(density, Offset.Zero) { boltAt(at.x, at.y, k, skyBoltColour(lv)) }
 
 /**
  * [content] cut to the rounded cases of the sky [o], with the same pixels as a clip to the path of all of them: drawn in a layer,
@@ -753,7 +818,7 @@ internal fun DrawScope.drawSigns(signs: List<SignAt>, moving: Boolean) {
           }
         }
       }
-      if (s.bolt) boltAt(a.x + a.w / 2, a.y + a.h / 2, min(u * 1.15f, a.h / 18))
+      if (s.bolt) boltAt(a.x + a.w / 2, a.y + a.h / 2, min(u * 1.15f, a.h / 18) * SKY_BOLT_K, skyBoltColour(s.lv))
     }
   }
 }
@@ -863,8 +928,8 @@ internal fun windHeight(w: SkyWind): Float = when (w) { SkyWind.Band -> 24f; Sky
 
 /**
  * The wind under the sky, in the way of [way]: a band per case tinted by its force (or 60 % of its gust), white figures on it;
- * pills of glass; or the curve of the wind over the band of its gusts. "11–21": 11 km/h, gusts at 21; "km/h" and "raf." in full
- * in the case of now and in the days.
+ * pills of glass; or the curve of the wind over the band of its gusts. Its gust in a small chip after the speed ("11 [21]": 11
+ * km/h, gusts at 21, no dash since 2026-12-20); "km/h" and "raf." in full in the case of now and in the days.
  */
 internal fun DrawScope.drawSkyWind(m: TextMeasurer, pal: BoardPalette, way: SkyWind, list: List<WindCase>, x: (Int) -> Float, w: (Int) -> Float, y: Float) {
   val k = density
@@ -906,23 +971,51 @@ internal fun DrawScope.drawSkyWind(m: TextMeasurer, pal: BoardPalette, way: SkyW
 /** The colour of a strong gust: yellow from 60 km/h, orange from 80 (the card's `gustColour`). */
 private fun gustColour(pal: BoardPalette, v: Double): Color? = if (v >= 80) pal.orange else if (v >= 60) pal.yellow else null
 
-/** The figures of a case of wind, centred on [cx] around [mid]: the arrow, the speed, its unit, the gust after it. */
+/**
+ * What a case of wind writes ([windWords]): its [speed], « km/h » after it or not ([unit]), and its gust, 5 km/h or more above
+ * the speed: « raf. 21 » after it in the case of now ([gustAfter]), else its figure in a small chip ([chip]); no dash since
+ * 2026-12-20 (the owner: « take the dash away »).
+ */
+internal class WindWords(val speed: String, val unit: Boolean, val gustAfter: String?, val chip: String?)
+
+/** What the case of wind [e] writes; null without a speed. */
+internal fun windWords(e: WindCase): WindWords? {
+  val v = e.v ?: return null
+  val g = e.g?.takeIf { it >= v + 5 }?.let { HomeBoard.fmt(it) }
+  return WindWords(HomeBoard.fmt(v), e.first || e.day, g?.takeIf { e.first }?.let { "$NBSP_SKY${HomeBoard.gustsAbbr()}$NBSP_SKY$it" }, g?.takeIf { !e.first })
+}
+
+/**
+ * The figures of a case of wind, centred on [cx] around [mid]: the arrow, the speed, its unit, the gust after it (« raf. 21 » in
+ * the case of now; else in a small chip, the card's `.gch` of vigie-api #403: 3 px after the speed and its gap of 2 px, 3 px of
+ * room each side of it, 14 px high, rounded by 5 px, black at 32 %).
+ */
 private fun DrawScope.windFigures(m: TextMeasurer, e: WindCase, cx: Float, mid: Float, size: Float, colour: Color, unit: Color, gust: Color, arrow: Color, arrowSize: Float, halo: Boolean) {
-  val v = e.v ?: return
+  val words = windWords(e) ?: return
   val text = buildAnnotatedString {
-    append(HomeBoard.fmt(v))
-    if (e.first || e.day) withStyle(SpanStyle(color = unit, fontSize = (10f / size).em)) { append("${NBSP_SKY}km/h") }
-    val g = e.g
-    if (g != null && g >= v + 5) withStyle(SpanStyle(color = gust, fontSize = (10f / size).em, fontWeight = FontWeight.Bold)) { append(if (e.first) "${NBSP_SKY}${HomeBoard.gustsAbbr()}$NBSP_SKY${HomeBoard.fmt(g)}" else "–${HomeBoard.fmt(g)}") }
+    append(words.speed)
+    if (words.unit) withStyle(SpanStyle(color = unit, fontSize = (10f / size).em)) { append("${NBSP_SKY}km/h") }
+    words.gustAfter?.let { withStyle(SpanStyle(color = gust, fontSize = (10f / size).em, fontWeight = FontWeight.Bold)) { append(it) } }
   }
-  val style = TextStyle(color = colour, fontSize = size.dp.toSp(), fontWeight = FontWeight.Bold, shadow = if (halo) Shadow(SkyColours.halo, Offset.Zero, 2f * density) else null)
+  val shadow = if (halo) Shadow(SkyColours.halo, Offset.Zero, 2f * density) else null
+  val style = TextStyle(color = colour, fontSize = size.dp.toSp(), fontWeight = FontWeight.Bold, shadow = shadow)
   val r = m.measure(text, style, softWrap = false, maxLines = 1)
+  val chip = words.chip?.let { m.measure(it, TextStyle(color = gust, fontSize = 10.dp.toSp(), fontWeight = FontWeight.Bold, shadow = shadow), softWrap = false, maxLines = 1) }
   val k = density
   val a = if (e.deg != null) (arrowSize + 2) * k else 0f
-  val left = cx * k - (a + r.size.width) / 2
+  val c = chip?.let { (2 + 3 + 3 + 3) * k + it.size.width } ?: 0f
+  val left = cx * k - (a + r.size.width + c) / 2
   if (e.deg != null) windArrow(left + arrowSize / 2 * k, mid * k, arrowSize * k, e.deg, arrow)
   drawText(r, topLeft = Offset(left + a, mid * k - r.size.height / 2f))
+  chip?.let {
+    val x0 = left + a + r.size.width + 5 * k
+    drawRoundRect(GUST_CHIP, Offset(x0, (mid - 7) * k), Size(it.size.width + 6 * k, 14 * k), CornerRadius(5 * k))
+    drawText(it, topLeft = Offset(x0 + 3 * k, mid * k - it.size.height / 2f))
+  }
 }
+
+/** The ground of the chip of a gust (the card's `.gch`): black at 32 %. */
+private val GUST_CHIP = Color.Black.copy(alpha = 0.32f)
 
 private const val NBSP_SKY = '\u00A0'
 

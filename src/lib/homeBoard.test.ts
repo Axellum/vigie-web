@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { homeAlerts, homeDays, rainQuarters, rainShare } from './homeBoard';
+import { homeAlerts, homeDays, rainBarWidth, rainQuarters, rainShare, type HomeDay } from './homeBoard';
+import { placeFormat } from './placeFormat';
 import type { PointWeather, WarningSummary } from './types';
 import type { RainBar } from './widget/board';
 
@@ -93,6 +94,31 @@ describe('rainQuarters', () => {
 		expect(rainQuarters([{ r: 1, at: now, minutes: 15, known: false }], now)).toEqual([]);
 		expect(rainQuarters([], now)).toEqual([]);
 	});
+
+	it('writes no amount for a quarter whose only rain has no rate known, the rain known beside it its own', () => {
+		const alone = bars(Array(13).fill(0), now - 100);
+		alone[0] = { ...alone[0], r: 0.1, noRate: true };
+		expect(rainQuarters(alone, now).map((q) => q.mm)).toEqual([null, 0, 0, 0]);
+		// Beside rain known, the quarter's amount is that rain's alone: 1.2 mm/h for the 700 seconds of the quarter after it, 0.23 mm.
+		const steps = bars(Array(13).fill(1.2), now - 100);
+		steps[0] = { ...steps[0], r: 0.1, noRate: true };
+		const out = rainQuarters(steps, now);
+		expect(out).toHaveLength(4);
+		expect(out[0].mm).toBe(0.23);
+		for (const q of out.slice(1)) expect(q.mm).toBeCloseTo(0.3, 2);
+	});
+
+	it('counts a step with no rate known in the time its quarter covers, a 15-minute step as well as a 5-minute one', () => {
+		// The 15-minute steps of Open-Meteo, the first wet with no rate known: it covers its quarter, which writes no amount.
+		const steps: RainBar[] = [0, 0, 0, 0, 0].map((r, i) => ({
+			r,
+			at: now - 60 + i * 900,
+			minutes: 15,
+			known: true
+		}));
+		steps[0] = { ...steps[0], r: 0.1, noRate: true };
+		expect(rainQuarters(steps, now).map((q) => q.mm)).toEqual([null, 0, 0, 0]);
+	});
 });
 
 describe('homeDays', () => {
@@ -132,5 +158,37 @@ describe('homeDays', () => {
 		expect(out[1]).toMatchObject({ snowCm: null, gustMaxKmh: null });
 		expect(rainShare(out, 10)).toBe(0.5);
 		expect(rainShare(out, null)).toBe(0);
+	});
+});
+
+describe('rainBarWidth', () => {
+	const week = (...mm: (number | null)[]) => mm.map((v) => ({ mm: v }) as HomeDay);
+
+	it('draws a bar on the wet days only, in whole percent of the widest', () => {
+		// The five days of Chamonix recorded on 2026-12-19.
+		const days = week(13.9, 17.6, 11.5, 7.3, 0);
+		expect(days.map((d) => rainBarWidth(days, d.mm))).toEqual([79, 100, 65, 41, null]);
+		expect(rainBarWidth(days, null)).toBeNull();
+	});
+
+	it('has none for a rain written 0 mm, even the widest of a dry week', () => {
+		const days = week(0.05, 0.04, 0, null, 0);
+		expect(days.map((d) => rainBarWidth(days, d.mm))).toEqual([100, null, null, null, null]);
+		expect(rainBarWidth(week(0.04), 0.04)).toBeNull();
+	});
+
+	it('has none for a rain that would not show on its bar', () => {
+		const days = week(30, 0.1, 0.15, 0.2);
+		expect(days.map((d) => rainBarWidth(days, d.mm))).toEqual([100, null, 1, 1]);
+	});
+
+	it('draws a bar exactly for the rains written more than 0 mm, in French and in English', () => {
+		for (const lang of ['fr', 'en'] as const) {
+			const f = placeFormat(lang);
+			for (let k = 0; k <= 300; k++) {
+				const mm = k / 1000;
+				expect(rainBarWidth(week(mm), mm) != null, `${mm} mm`).toBe(f.unit(mm, 'mm', 1) !== '0 mm');
+			}
+		}
 	});
 });

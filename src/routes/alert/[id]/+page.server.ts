@@ -1,13 +1,17 @@
 import { error } from '@sveltejs/kit';
 import { ApiError, getForecast, getHazards, getTsunamiWarnings } from '#lib/server/vigie.js';
+import { pageCacheControl, pageCopy, type Reading } from '#lib/server/pageCopy.js';
 import type { HazardForecast, WarningDetail } from '#lib/types.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	let items;
 	let hazardsDisclaimer: string | null = null;
+	const reads: Reading[] = [];
 	try {
-		const res = (await getHazards()).value;
+		const read = await getHazards();
+		reads.push(read);
+		const res = read.value;
 		items = res.items;
 		hazardsDisclaimer = res.disclaimer;
 	} catch (e) {
@@ -24,16 +28,29 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	let messages: WarningDetail[] = [];
 	if (hazard.hasForecast) {
 		try {
-			forecast = (await getForecast(hazard.id))?.value ?? null;
+			const read = await getForecast(hazard.id);
+			reads.push(read);
+			forecast = read?.value ?? null;
 			if (forecast?.messages.length) {
 				const wanted = new Set(forecast.messages);
-				const details = (await getTsunamiWarnings()).value.details;
+				const tsunami = await getTsunamiWarnings();
+				reads.push(tsunami);
+				const details = tsunami.value.details;
 				messages = [...details.values()].filter((d) => wanted.has(d.identifier));
 			}
 		} catch (e) {
 			if (!(e instanceof ApiError)) throw e;
 		}
 	}
-	setHeaders({ 'cache-control': 'public, max-age=30, s-maxage=60' });
-	return { hazard, hazardsDisclaimer, forecast, messages, now: Math.floor(Date.now() / 1000) };
+	// From a copy the API could not read again: the layout says when it was read, and the page is kept 30 s.
+	const copy = pageCopy(...reads);
+	setHeaders({ 'cache-control': pageCacheControl(copy, 'public, max-age=30, s-maxage=60') });
+	return {
+		hazard,
+		hazardsDisclaimer,
+		forecast,
+		messages,
+		copy,
+		now: Math.floor(Date.now() / 1000)
+	};
 };

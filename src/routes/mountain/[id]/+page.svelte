@@ -3,6 +3,8 @@
 	// gives at both and the altitude where the bulletin's danger changes; the bulletin of its massif with the slopes it names;
 	// the next five days and the rain or snow of the hour in the valley (asked by the browser for the area's cell); the snow of
 	// the neighbouring areas. Below, the whole bulletin as the service wrote it. A value the API did not give is left out.
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { snowDepths } from '#lib/skiAreas.js';
 	import { onMount } from 'svelte';
 	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
 	import Credits from '#lib/components/Credits.svelte';
@@ -17,20 +19,29 @@
 		ratingBands
 	} from '#lib/avalanches.js';
 	import { pointCredits } from '#lib/credits.js';
-	import { homeDays, rainShare } from '#lib/homeBoard.js';
+	import { percent } from '#lib/format.js';
+	import { homeDays, rainBarWidth } from '#lib/homeBoard.js';
 	import { translator } from '#lib/i18n.js';
 	import { ASPECTS, bulletinState, dangerSplit, heightOf, namedAspects, section } from '#lib/mountain.js';
 	import { snapToGrid } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import {
-		barHeight,
 		boardPalette,
+		measuredNow,
 		rainBars,
 		rainColour,
 		rainFirst,
-		rainHalfHour
+		rainHalfHour,
+		rainHeadOf,
+		ratedPeak,
+		stepHeight,
+		NO_RATE_DASH,
+		boltSvg,
+		stormColour,
+		stormKey
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
+	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 	import type { PointWeather } from '#lib/types.js';
 
 	let { data } = $props();
@@ -76,22 +87,8 @@
 	const w = $derived(weather.status === 'ok' && weather.id === area?.id ? weather.value : null);
 	const at = $derived(now);
 
-	let dark = $state(true);
-	onMount(() => {
-		const read = () => {
-			const set = document.documentElement.dataset.theme;
-			dark = set === 'dark' || (set !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-		};
-		read();
-		const observer = new MutationObserver(read);
-		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-		const media = matchMedia('(prefers-color-scheme: dark)');
-		media.addEventListener('change', read);
-		return () => {
-			observer.disconnect();
-			media.removeEventListener('change', read);
-		};
-	});
+	// The site's one reading of it (`siteTheme`), dark until it is known.
+	const dark = $derived(siteTheme.dark ?? true);
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
 
 	const LOCALE = { fr: 'fr-FR', en: 'en-GB' } as const;
@@ -187,19 +184,19 @@
 
 	// --- the valley: the next days and the rain of the hour
 	const days = $derived(homeDays(w, at, lang));
+	// The figures of the days in the colours of their steps, as the card's (`stripTones`), in the theme of the palette (dark until
+	// the site's is known). The rain takes the site's theme itself (`siteTheme.tone`): null on the server, so no colour of rain is
+	// drawn before the theme is known, whether or not the weather is already there when the page is drawn.
+	const theme = $derived(dark ? 'dark' : 'light');
 	const bars = $derived(rainBars(w, at));
-	const first = $derived(rainFirst(bars, at));
+	const first = $derived(rainFirst(bars, at, measuredNow(w?.rain, at)));
 	const half = $derived(rainHalfHour(w?.rain));
-	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
-	const rainHead = $derived(
-		first == null
-			? null
-			: first === -1
-				? tr(half ? 'towns.dryHalfHour' : 'towns.dryHour')
-				: first === 0
-					? tr('towns.rainNow')
-					: tr('towns.rainIn', { minutes: first })
-	);
+	const peak = $derived(ratedPeak(bars));
+	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
+	const rainHead = $derived.by(() => {
+		const h = rainHeadOf(w, first, at);
+		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	});
 	const RW = 360,
 		RH = 56;
 	const nowLine = $derived(
@@ -207,7 +204,7 @@
 			? dot([
 					w.current.tempC != null && f.temp(w.current.tempC),
 					w.current.feelsLikeC != null && tr('mountain.feels', { v: f.temp(w.current.feelsLikeC) }),
-					w.current.humidityPct != null && `${w.current.humidityPct} %`
+					w.current.humidityPct != null && percent(lang, w.current.humidityPct)
 				])
 			: null
 	);
@@ -375,28 +372,50 @@
 			<section class="card valley" aria-labelledby="m-days">
 				<header>
 					<h2 id="m-days" class="kicker">{tr('mountain.days')}</h2>
-					{#if rainHead}<span class="tag data"
-							>{rainHead}{peak > 0 ? ` · ${tr('board.peak', { v: f.unit(peak, 'mm/h') })}` : ''}</span
+					{#if rainHead}
+						{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
+						<span class="tag data"
+							>{rainHead}{#if peak > 0}{` · ${before}`}<span style:color={rainTone(siteTheme.tone, peak)}
+									>{f.unit(peak, 'mm/h')}</span
+								>{after}{/if}</span
 						>{/if}
 				</header>
 				{#if days.length}
 					<ol class="days">
 						{#each days as d, i (d.date)}
+							{@const bar = rainBarWidth(days, d.mm)}
 							<li class:today={i === 0}>
-								<b>{d.name}</b>
-								<span class="icon" aria-hidden="true">{@html iconSvg(P, d.kind, 30)}</span>
-								{#if d.snowCm != null && d.snowCm > 0}<span class="snowfall data"
-										>❄ {f.unit(d.snowCm, 'cm', 1)}</span
-									>{/if}
-								<span class="data">{f.deg(d.tmin)}° / {f.deg(d.tmax)}°</span>
-								<span class="muted small data"
-									>{dot([
-										d.mm != null && f.unit(d.mm, 'mm', 1),
-										d.windMaxKmh != null && tr('mountain.wind', { v: f.wind(d.windMaxKmh) })
-									])}</span
+								<b
+									>{d.name}{#if d.storm}<span
+											class="bolt-of"
+											role="img"
+											aria-label={tr(stormKey(d.storm))}
+											title={tr(stormKey(d.storm))}>{@html boltSvg(13, stormColour(P, d.storm))}</span
+										>{/if}</b
 								>
-								<span class="rainbar" aria-hidden="true"
-									><span style:width="{Math.round(rainShare(days, d.mm) * 100)}%"></span></span
+								<span class="icon" aria-hidden="true">{@html iconSvg(P, d.kind, 30)}</span>
+								{#if d.snowCm != null && d.snowCm > 0}<span
+										class="snowfall data"
+										style:color={stripTone(theme, 'snow', d.snowCm)}>❄ {f.unit(d.snowCm, 'cm', 1)}</span
+									>{/if}
+								<span class="data"
+									><span style:color={tempTone(theme, d.tmin)}>{f.deg(d.tmin)}°</span> /
+									<span style:color={tempTone(theme, d.tmax)}>{f.deg(d.tmax)}°</span></span
+								>
+								<span class="muted small data"
+									>{#if d.mm != null}<span
+											style:color={dayRainColour(siteTheme.tone, {
+												rainMm: d.mm,
+												rainPeakMmH: d.rainPeakMmH
+											})}>{f.unit(d.mm, 'mm', 1)}</span
+										>{/if}{#if d.mm != null && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
+											style:color={stripTone(theme, 'wind', d.windMaxKmh)}
+											>{tr('mountain.wind', { v: f.wind(d.windMaxKmh) })}</span
+										>{/if}</span
+								>
+								<!-- A bar on the wet days only; a dry day keeps its room, so that the days stay in line. -->
+								<span class="rainbar" class:dry={bar == null} aria-hidden="true"
+									><span style:width="{bar ?? 0}%"></span></span
 								>
 							</li>
 						{/each}
@@ -418,17 +437,33 @@
 							<svg viewBox="0 0 {RW} {RH + 14}" class="bars" aria-hidden="true">
 								{#each bars as b, i (b.at)}
 									{@const bw = RW / bars.length}
-									{@const h = barHeight(b.r, RH - 4)}
-									<rect
-										x={i * bw + 2}
-										y={RH - h}
-										width={bw - 4}
-										height={h}
-										rx="3"
-										fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
-									/>
+									{@const h = stepHeight(b, RH - 4)}
+									{#if b.noRate}
+										<!-- A step wet with no rate known: a dashed outline, never a bar of a rain measured (the card's noRateMark). -->
+										<rect
+											class="no-rate"
+											x={i * bw + 2.5}
+											y={RH - h + 0.5}
+											width={bw - 5}
+											height={h - 1}
+											rx="3"
+											fill="none"
+											stroke={P.rainLight}
+											stroke-dasharray={NO_RATE_DASH}
+											vector-effect="non-scaling-stroke"
+										/>
+									{:else}
+										<rect
+											x={i * bw + 2}
+											y={RH - h}
+											width={bw - 4}
+											height={h}
+											rx="3"
+											fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
+										/>
+									{/if}
 									{#if i % Math.max(1, Math.round(bars.length / 3)) === 0 && b.known}
-										<text x={i * bw + 2} y={RH + 12} class="tick start">{f.hour(b.at)}</text>
+										<text x={i * bw + 2} y={RH + 12} class="tick start">{f.hour(b.at, w?.utcOffsetS)}</text>
 									{/if}
 								{/each}
 							</svg>
@@ -454,7 +489,7 @@
 								><span style:width="{Math.round(((n.topDepthCm ?? n.footDepthCm ?? 0) / deepest) * 100)}%"
 								></span></span
 							>
-							<span class="data depth">{n.footDepthCm ?? '–'} → {n.topDepthCm ?? '–'} cm</span>
+							{#if snowDepths(lang, n)}<span class="data depth">{snowDepths(lang, n)}</span>{/if}
 							{#if n.lifts}<span class="muted small data">{tr('ski.lifts', { count: n.lifts })}</span>{/if}
 						</li>
 					{/each}
@@ -757,6 +792,9 @@
 		display: block;
 		height: 100%;
 		background: #4aa3f0;
+	}
+	.rainbar.dry {
+		visibility: hidden;
 	}
 	.hour {
 		display: grid;

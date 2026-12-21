@@ -2,6 +2,7 @@
 // Two kinds of values, never mixed: what NOAA SWPC publishes, shown as it is, and the API's own estimate for a place
 // (its ADR 0013), always said to be an estimate. A value the API did not give stays null.
 import type { FeatureCollection } from 'geojson';
+import { percent } from './format';
 import type { Lang } from './i18n';
 
 type Json = Record<string, unknown>;
@@ -30,8 +31,8 @@ export interface AuroraHour {
 	activity: number | null;
 	darkness: number;
 	moon: number;
-	moonAltitude: number;
-	moonIlluminated: number;
+	moonAltitude: number | null;
+	moonIlluminated: number | null;
 	cloudCover: number | null;
 	clouds: number | null;
 	chanceClearSky: number | null;
@@ -104,8 +105,9 @@ function estimateFrom(v: unknown): AuroraEstimate | null {
 			activity: num(h.activity),
 			darkness,
 			moon,
-			moonAltitude: num(h.moon_altitude_deg) ?? 0,
-			moonIlluminated: num(h.moon_illuminated) ?? 0,
+			// Unknown stays unknown: an altitude of 0 would say the moon is set, a lit part of 0 a new moon.
+			moonAltitude: num(h.moon_altitude_deg),
+			moonIlluminated: num(h.moon_illuminated),
 			cloudCover: num(h.cloud_cover_pct),
 			clouds: num(h.clouds),
 			chanceClearSky: num(h.chance_clear_sky),
@@ -136,6 +138,11 @@ function estimateFrom(v: unknown): AuroraEstimate | null {
 }
 
 /** The answer of `/v1/sky/aurora`. */
+function messageId(x: Record<string, unknown>): string | null {
+	if (num(x.issued_utc) == null || str(x.message) == null) return null;
+	return `${str(x.product_id) ?? ''}:${str(x.serial) ?? num(x.issued_utc)}`;
+}
+
 export function auroraFromApi(body: unknown): Aurora {
 	const o = obj(body);
 	const oval = o.oval == null ? null : obj(o.oval);
@@ -167,19 +174,16 @@ export function auroraFromApi(body: unknown): Aurora {
 						bt: num(wind.bt_nt)
 					}
 				: null,
-		messages: arr(o.messages).flatMap((m) => {
+		messages: arr(o.messages).flatMap((m, i, all) => {
 			const x = obj(m);
 			const issued = num(x.issued_utc),
 				message = str(x.message);
 			if (issued == null || message == null) return [];
-			return [
-				{
-					id: `${str(x.product_id) ?? ''}:${str(x.serial) ?? issued}`,
-					issued,
-					headline: str(x.headline),
-					message
-				}
-			];
+			const id = `${str(x.product_id) ?? ''}:${str(x.serial) ?? issued}`;
+			// NOAA repeats a message in its file: the page keys its list by this identifier, so it is kept once
+			// (the first one), even when the API still serves the repeats.
+			if (all.findIndex((n) => messageId(obj(n)) === id) !== i) return [];
+			return [{ id, issued, headline: str(x.headline), message }];
 		}),
 		place:
 			p && num(p.lat) != null && num(p.lon) != null
@@ -265,6 +269,7 @@ const TEXT = {
 		kp: 'Indice Kp',
 		night: 'Nuit',
 		unknown: 'inconnu',
+		moonDown: 'couchée',
 		ovationNow: 'Ovale de la NOAA (prochaine heure)',
 		ovationNear: 'aurore à {km} km d’ici (intensité {v} sur 100 selon la NOAA)',
 		ovationHere: 'aurore au-dessus de vous (intensité {v} sur 100 selon la NOAA)',
@@ -326,6 +331,7 @@ const TEXT = {
 		kp: 'Kp index',
 		night: 'Night',
 		unknown: 'unknown',
+		moonDown: 'set',
 		ovationNow: "NOAA's oval (next hour)",
 		ovationNear: 'aurora {km} km from here (intensity {v} out of 100, NOAA)',
 		ovationHere: 'aurora overhead (intensity {v} out of 100, NOAA)',
@@ -366,6 +372,16 @@ export const SKY_KEYS = { fr: Object.keys(TEXT.fr), en: Object.keys(TEXT.en) };
 const LOCALE: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB' };
 
 /** An hour at the place: in its own offset when the API gave one, else in the reader's time zone. */
+/**
+ * The moon of an hour of the table: its lit part when it is up, « couchée » when it is down; nothing when its altitude is
+ * unknown (an unknown altitude is no moon set), nor when it is up with its lit part unknown.
+ */
+export function moonCell(lang: Lang, h: Pick<AuroraHour, 'moonAltitude' | 'moonIlluminated'>): string {
+	if (h.moonAltitude == null) return '';
+	if (h.moonAltitude <= 0) return sky(lang, 'moonDown');
+	return h.moonIlluminated == null ? '' : percent(lang, h.moonIlluminated * 100);
+}
+
 export function placeTime(lang: Lang, unix: number, utcOffsetS: number | null): string {
 	if (utcOffsetS == null) {
 		return new Intl.DateTimeFormat(LOCALE[lang], { hour: '2-digit', minute: '2-digit' }).format(

@@ -80,11 +80,90 @@ export async function inlineTiles(style: Json, read: (url: string) => Promise<Js
 	return { ...style, sources: inlined };
 }
 
-/** The style of a theme, with its tiles written in; kept 15 minutes, the last one served while OpenFreeMap fails. */
+/**
+ * Night Blue palette ("C") applied on top of OpenFreeMap's `dark` style (`layer id -> paint overrides`).
+ * Kept as a table here so the site and the Android app (`android/tools/basemap_assets.py`) share the exact
+ * same served style without editing copied JSON by hand. The `light` style is never touched.
+ *
+ * No surface is lighter than what keeps the colours drawn over the map at a contrast of 3: each step of the wind
+ * (`--wind-1` to `--wind-5`) and the red of warnings (`--sev-red`). The darkest of them, `--wind-4`, decides: the land,
+ * the parks, the built-up areas, the glaciers, the buildings and the airports have the hue and the saturation chosen
+ * for them, and the lightness that leaves it at 3 (`basemapContrast.test.ts` reads every case). Buildings are then
+ * told from the land by their outline.
+ */
+export const DARK_LAYER_PAINT: Record<string, Json> = {
+	background: { 'background-color': '#202f40' },
+	water: { 'fill-color': '#091726' },
+	waterway: { 'line-color': '#102b46' },
+	landcover_wood: { 'fill-color': '#193230' },
+	landuse_park: { 'fill-color': '#193230' },
+	landuse_residential: { 'fill-color': '#212f3f', 'fill-opacity': 0.55 },
+	landcover_glacier: { 'fill-color': '#222f3e' },
+	landcover_ice_shelf: { 'fill-color': '#222f3e' },
+	building: { 'fill-color': '#222f3e', 'fill-outline-color': '#49637d' },
+	road_area_pier: { 'fill-color': '#202f40' },
+	road_pier: { 'line-color': '#202f40' },
+	'aeroway-area': { 'fill-color': '#212f3e' },
+	'aeroway-runway': { 'line-color': '#506a85' },
+	'aeroway-runway-casing': { 'line-color': '#7391b0' },
+	'aeroway-taxiway': { 'line-color': '#486078' },
+	highway_motorway_casing: { 'line-color': '#88a8c7' },
+	highway_motorway_inner: {
+		'line-color': ['interpolate', ['linear'], ['zoom'], 5.8, 'rgba(170,200,230,0.75)', 6, '#597694']
+	},
+	highway_motorway_subtle: { 'line-color': '#627f9c' },
+	highway_major_subtle: { 'line-color': '#617d99' },
+	highway_major_casing: { 'line-color': '#6d89a6' },
+	highway_major_inner: { 'line-color': '#455d75' },
+	highway_minor: { 'line-color': '#486078' },
+	highway_path: { 'line-color': '#3d5369' },
+	railway: { 'line-color': '#5a748f' },
+	railway_transit: { 'line-color': '#5a748f' },
+	railway_minor: { 'line-color': '#5a748f' },
+	railway_dashline: { 'line-color': '#202f40' },
+	railway_transit_dashline: { 'line-color': '#202f40' },
+	railway_minor_dashline: { 'line-color': '#202f40' },
+	'boundary_country_z0-4': { 'line-color': '#98bce0' },
+	'boundary_country_z5-': { 'line-color': '#98bce0' },
+	boundary_state: { 'line-color': '#6988a6' },
+	place_city_large: { 'text-color': '#eef5fc', 'text-halo-color': '#0f1d2b', 'text-halo-width': 1.5 },
+	place_city: { 'text-color': '#eef5fc', 'text-halo-color': '#0f1d2b', 'text-halo-width': 1.5 },
+	place_town: { 'text-color': '#eef5fc', 'text-halo-color': '#0f1d2b', 'text-halo-width': 1.5 },
+	place_village: { 'text-color': '#c4d9ec', 'text-halo-color': '#0f1d2b', 'text-halo-width': 1.3 },
+	place_suburb: { 'text-color': '#c4d9ec', 'text-halo-color': '#0f1d2b', 'text-halo-width': 1.3 },
+	place_other: { 'text-color': '#c4d9ec', 'text-halo-color': '#0f1d2b', 'text-halo-width': 1.3 },
+	place_country_major: { 'text-color': '#d4e5f5', 'text-halo-color': '#0f1d2b', 'text-halo-width': 1.6 },
+	place_country_minor: { 'text-color': '#d4e5f5', 'text-halo-color': '#0f1d2b', 'text-halo-width': 1.6 },
+	place_country_other: { 'text-color': '#d4e5f5', 'text-halo-color': '#0f1d2b', 'text-halo-width': 1.6 },
+	place_state: { 'text-color': '#a8c4de', 'text-halo-color': '#0f1d2b', 'text-halo-width': 1.3 },
+	water_name: { 'text-color': '#8ac6f0', 'text-halo-color': '#06111c', 'text-halo-width': 1.4 },
+	highway_name_motorway: { 'text-color': '#d4e4f2', 'text-halo-color': '#0f1d2b', 'text-halo-width': 1.3 },
+	highway_name_other: { 'text-color': '#bad0e6', 'text-halo-color': '#0f1d2b', 'text-halo-width': 1.3 }
+};
+
+/** Returns a copy of `style` with `DARK_LAYER_PAINT` merged into each matching layer's `paint`. */
+export function tuneDarkStyle(style: Json): Json {
+	if (!Array.isArray(style.layers)) return style;
+	const layers = style.layers.map((raw) => {
+		if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+		const layer = raw as Json;
+		const patch = typeof layer.id === 'string' ? DARK_LAYER_PAINT[layer.id] : undefined;
+		if (!patch) return layer;
+		const paint =
+			layer.paint && typeof layer.paint === 'object' && !Array.isArray(layer.paint)
+				? (layer.paint as Json)
+				: {};
+		return { ...layer, paint: { ...paint, ...patch } };
+	});
+	return { ...style, layers };
+}
+
+/** The style of a theme, with its tiles written in (and Night Blue paint on `dark`); kept 15 minutes, the last one served while OpenFreeMap fails. */
 export function getBasemapStyle(theme: BasemapTheme): Promise<Cached<Json>> {
-	return styles.get(theme, BASEMAP_TTL_S * 1000, async () =>
-		inlineTiles(await readJson(BASEMAP_STYLES[theme]), readJson)
-	);
+	return styles.get(theme, BASEMAP_TTL_S * 1000, async () => {
+		const inlined = await inlineTiles(await readJson(BASEMAP_STYLES[theme]), readJson);
+		return theme === 'dark' ? tuneDarkStyle(inlined) : inlined;
+	});
 }
 
 /**

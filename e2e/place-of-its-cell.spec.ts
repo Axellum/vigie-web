@@ -2,7 +2,7 @@
 // (44.898, 6.644) is in the Queyras and the node of its cell in the Thabor; the node of Halluin's cell (50.8, 3.1) is in Belgium for
 // the borders. The mock answers with the answers of the public API read on 2026-12-18 (e2e/fixtures/avalanches-briancon-cell.json,
 // drought-halluin-cell.json).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 /** The requests the page makes to the site's own data, as they leave the browser. */
 function dataRequests(page: Page): string[] {
@@ -45,6 +45,39 @@ test('on the home map, Briançon asks the answer of its cell, the weather’s on
 		.toBe(1);
 	for (const u of asked) expect(u).not.toMatch(/44\.898|6\.644/);
 });
+
+// Two places of Briançon's cell, on either side of the edge of the Queyras and the Thabor: Briançon (the Queyras) and 44.915, 6.655
+// (the Thabor, the node's region). Whether the answer of the cell is asked must not tell the API which side of the edge the place
+// is on (ADR 0092 of vigie-api): it is decided on the node alone (`nodeNearRegionEdge`), and the two ask the same, on the home map
+// (where a place draws one line, and asked it only on the Queyras side before) as on the place's page. The requests that carry a
+// position are compared; one repeated adds nothing, each is counted once.
+const positioned = (asked: string[]) =>
+	[...new Set(asked.filter((u) => /[?&]lat=/.test(u) && /[?&]lon=/.test(u)))].sort();
+for (const [where, path] of [
+	['the home map', '/?lang=fr'],
+	['the page of the place', '/near?lang=fr']
+] as const)
+	test(`two places of Briançon's cell, on either side of the edge of two massifs, ask the same on ${where}`, async ({
+		page,
+		context
+	}) => {
+		const queyras = dataRequests(page);
+		await page.goto(`${path}#44.898,6.644,50`);
+		await expect(page.getByText('Avalanches : danger 3 · Marqué').first()).toBeVisible({ timeout: 15_000 });
+		await expect
+			.poll(() => queyras.filter((u) => u.startsWith('/data/avalanches.json')).length, { timeout: 10_000 })
+			.toBe(1);
+
+		const other = await context.newPage();
+		const thabor = dataRequests(other);
+		await other.goto(`${path}#44.915,6.655,50`);
+		await expect(other.getByText('Avalanches : danger 3 · Marqué').first()).toBeVisible({ timeout: 15_000 });
+		await expect.poll(() => positioned(thabor), { timeout: 10_000 }).toEqual(positioned(queyras));
+
+		expect(positioned(queyras)).toContain('/data/avalanches.json?lat=44.9&lon=6.65');
+		expect(positioned(thabor)).toEqual(positioned(queyras));
+		for (const u of [...queyras, ...thabor]) expect(u).not.toMatch(/44\.898|6\.644|44\.915|6\.655/);
+	});
 
 test('Halluin shows the drought read on the French part of its cell, and says so', async ({ page }) => {
 	const asked = dataRequests(page);

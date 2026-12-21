@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	atCommune,
 	bulletinDay,
+	cellTouchesMartinique,
 	communesNear,
 	inMartinique,
 	islandSentence,
@@ -94,7 +95,8 @@ describe('sargassum gases', () => {
 			)
 		).toBe('< 0,03');
 		expect(ppmShown('en', robert.top)).toBe('0.4');
-		expect(ppmShown('fr', null)).toBe('–');
+		// Unknown: nothing, never a dash; the panel leaves its « ppm » out.
+		expect(ppmShown('fr', null)).toBe('');
 		expect(bulletinDay('fr', '2026-11-29')).toBe('dim. 29 novembre');
 		expect(atCommune('fr', 'Le Robert')).toBe('au Robert');
 		expect(atCommune('fr', 'Les Anses-d’Arlet')).toBe('aux Anses-d’Arlet');
@@ -114,6 +116,17 @@ describe('sargassum gases', () => {
 		expect(inMartinique(LE_ROBERT)).toBe(true);
 		expect(inMartinique({ lat: 16.24, lon: -61.53 })).toBe(false); // Guadeloupe
 		expect(inMartinique({ lat: 14.01, lon: -60.99 })).toBe(false); // Saint Lucia
+		// Asked where the cell touches the box, decided on its node (ADR 0092 of vigie-api): the cell of 14.35, -61.0 holds places
+		// in the box (14.36) and out of it (14.34), which ask the same and show it or not.
+		expect(cellTouchesMartinique({ lat: 14.35, lon: -61 })).toBe(true);
+		expect(inMartinique({ lat: 14.36, lon: -61 })).toBe(true);
+		expect(inMartinique({ lat: 14.34, lon: -61 })).toBe(false);
+		expect(cellTouchesMartinique({ lat: 14.3, lon: -61 })).toBe(false);
+		expect(cellTouchesMartinique({ lat: 14.95, lon: -61 })).toBe(false);
+		expect(cellTouchesMartinique({ lat: 14.9, lon: -61.3 })).toBe(true);
+		expect(cellTouchesMartinique({ lat: 14.6, lon: -61.35 })).toBe(false);
+		expect(cellTouchesMartinique({ lat: 14.6, lon: -60.75 })).toBe(true);
+		expect(cellTouchesMartinique({ lat: 16.25, lon: -61.55 })).toBe(false); // Guadeloupe
 		expect(sargassumFromApi({ status: 'outside_coverage', sites: [] })?.communes).toEqual([]);
 		expect(sargassumFromApi({ status: 'nope' })).toBeNull();
 		expect(sargassumFromApi(null)).toBeNull();

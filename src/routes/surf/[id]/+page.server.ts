@@ -9,6 +9,7 @@ import {
 	getSurfForecast,
 	getTides
 } from '#lib/server/vigie.js';
+import { pageCacheControl, pageCopy, type Reading } from '#lib/server/pageCopy.js';
 import type { SurfForecast } from '#lib/surf.js';
 import type { TideCurve } from '#lib/tides.js';
 import type { PageServerLoad } from './$types';
@@ -30,8 +31,10 @@ async function settled<T>(call: Promise<T>): Promise<T | undefined> {
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	let forecast: SurfForecast | null = null;
 	let failed = false;
+	const reads: Reading[] = [];
 	try {
 		const cached = await getSurfForecast(params.id);
+		reads.push(cached);
 		if (!cached) error(404, 'No such surf spot');
 		forecast = cached.value;
 	} catch (e) {
@@ -54,6 +57,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			// A tide the API cannot give leaves the loupe to the tide of the forecast's hours.
 			settled(getTides(forecast.spot.lat, forecast.spot.lon))
 		]);
+		reads.push(activities, buoys, stationRead, tideRead);
 		tides = tideRead?.value ?? null;
 		// The tide asked again soon: the loupe is the poorer without it (a spot without any is `null`, not a failure).
 		if (tideRead === undefined) failed = true;
@@ -72,12 +76,16 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			};
 		}
 	}
+	const copy = pageCopy(...reads);
 	setHeaders({
-		'cache-control': failed
-			? 'public, max-age=60, s-maxage=60'
-			: station?.status === 'ok'
-				? 'public, max-age=180, s-maxage=360'
-				: 'public, max-age=300, s-maxage=600'
+		'cache-control': pageCacheControl(
+			copy,
+			failed
+				? 'public, max-age=60, s-maxage=60'
+				: station?.status === 'ok'
+					? 'public, max-age=180, s-maxage=360'
+					: 'public, max-age=300, s-maxage=600'
+		)
 	});
-	return { id: params.id, forecast, verdicts, buoy, buoyAttribution, buoyMaxKm, station, tides };
+	return { id: params.id, forecast, verdicts, buoy, buoyAttribution, buoyMaxKm, station, tides, copy };
 };

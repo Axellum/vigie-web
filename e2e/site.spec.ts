@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { closeLayers, closeSources, expandDrawer, jumpView, openLayers, openSources } from './layers';
 import { creditText } from '../src/lib/credits';
 
@@ -121,7 +121,7 @@ test('the home page opens on the point of the world: what is red, then what coun
 		await expect(list.locator('.events > li')).toHaveCount(strong.length);
 	}
 	const yellow = counted.filter((e) => e.level === 'YELLOW').length;
-	await list.getByRole('button', { name: new RegExp(`^Replié : ${yellow} en jaune`) }).click();
+	await list.getByRole('button', { name: new RegExp(`^Replié\\s: ${yellow} en jaune`) }).click();
 	await expect(list.locator('.events > li')).toHaveCount(counted.length);
 	// The strongest first, with its level in words; the page says the grouping and the titles are its own.
 	await expect(list.locator('.events > li').first()).toContainText(
@@ -212,7 +212,7 @@ test('the country page tells its sources in its own words, and folds their credi
 	await expect(sources).toContainText(`${vigicrues.warnings_in_feed} vigilance(s) en cours`);
 	// The API's note is for developers, in English: not on the page.
 	await expect(page.getByText(/river_radius_km|river sections/)).toHaveCount(0);
-	const credit = page.getByText(/^Source : Vigicrues/);
+	const credit = page.getByText(/^Source\s: Vigicrues/);
 	await expect(credit).toBeHidden();
 	await page.getByText('Sources de cette page').click();
 	await expect(credit).toBeVisible();
@@ -405,7 +405,7 @@ test('the point follows the map: the world, then the area shown, then the world 
 	await expect(point.getByText(/^Dans la zone affichée/)).toHaveCount(0);
 	// On France, only the events whose box, or whose country, touches the area shown.
 	await jumpView(page, 'France');
-	await expect(point.getByText(/^Dans la zone affichée : /)).toBeVisible({ timeout: 15_000 });
+	await expect(point.getByText(/^Dans la zone affichée\s: /)).toBeVisible({ timeout: 15_000 });
 	await expect(heading(/^Ce qui compte · \d+$/)).not.toHaveText(`Ce qui compte · ${counted.length}`);
 	await jumpView(page, 'Monde');
 	await expect(heading(`Ce qui compte · ${counted.length}`)).toBeVisible({ timeout: 15_000 });
@@ -438,10 +438,10 @@ test("an event unfolds into its official warnings, which open with the issuer's 
 	await expect(page.locator('.maplibregl-canvas')).toBeVisible();
 	await jumpView(page, 'Europe');
 	const point = page.getByTestId('drawer-viewport-alerts');
-	await expect(point.getByText(/^Dans la zone affichée : /)).toBeVisible({ timeout: 15_000 });
+	await expect(point.getByText(/^Dans la zone affichée\s: /)).toBeVisible({ timeout: 15_000 });
 	const list = page.getByRole('region', { name: /Ce qui compte/ });
 	// Yellow is folded at first.
-	await list.getByRole('button', { name: /^Replié : / }).click();
+	await list.getByRole('button', { name: /^Replié\s: / }).click();
 	const event = list.locator('.events > li').filter({ hasText: /^Vent · Croatie · \d+ zones/ });
 	await event.getByRole('button', { expanded: false }).click();
 	await expect(event.getByText(`Vigilances d’origine (${own.length})`)).toBeVisible({ timeout: 15_000 });
@@ -472,9 +472,9 @@ test('the warnings of the countries in view are read in one request, and draw th
 	await page.goto('/');
 	await expect(page.locator('.maplibregl-canvas')).toBeVisible();
 	await jumpView(page, 'Europe');
-	await expect(page.getByTestId('drawer-viewport-alerts').getByText(/^Dans la zone affichée : /)).toBeVisible(
-		{ timeout: 15_000 }
-	);
+	await expect(
+		page.getByTestId('drawer-viewport-alerts').getByText(/^Dans la zone affichée\s: /)
+	).toBeVisible({ timeout: 15_000 });
 	// Every country in view is in the same request, the codes sorted; none is asked for on its own.
 	await expect.poll(() => asked.length).toBeGreaterThan(0);
 	await page.waitForTimeout(1500);
@@ -660,7 +660,7 @@ test('the sky page shows the oval, the Kp and, for a place, the estimate said to
 	await expect(card.getByText(/^Aurore possible, surtout entre/)).toBeVisible({ timeout: 15_000 });
 	await expect(card.getByText('Estimation Vigie')).toBeVisible();
 	await page.getByText('Sources de cette page').click();
-	await expect(page.getByText(/^Source : NOAA Space Weather Prediction Center/)).toBeVisible();
+	await expect(page.getByText(/^Source\s: NOAA Space Weather Prediction Center/)).toBeVisible();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
@@ -694,7 +694,7 @@ test('the travel pages show each ministry in its words, the disagreements, the E
 	await expect(page.getByText(/niveau [1-4] du CDC/).first()).toBeVisible();
 	await page.getByText('Sources de cette page').click();
 	await expect(
-		page.getByText(/^Source : Centers for Disease Control and Prevention des États-Unis \(CDC\)/)
+		page.getByText(/^Source\s: Centers for Disease Control and Prevention des États-Unis \(CDC\)/)
 	).toBeVisible();
 	await page.getByLabel('Chercher un pays').fill('Ouganda');
 	await page.getByRole('cell', { name: 'Ouganda' }).click();
@@ -718,10 +718,10 @@ test('the travel pages show each ministry in its words, the disagreements, the E
 	await expect(page.getByRole('link', { name: /Auswärtiges Amt/ })).toBeVisible();
 	await page.getByText('Sources de cette page').click();
 	await expect(
-		page.getByText(/^Source : Centre européen de prévention et de contrôle des maladies/)
+		page.getByText(/^Source\s: Centre européen de prévention et de contrôle des maladies/)
 	).toBeVisible();
 	await expect(
-		page.getByText(/^Source : Centers for Disease Control and Prevention des États-Unis \(CDC\)/)
+		page.getByText(/^Source\s: Centers for Disease Control and Prevention des États-Unis \(CDC\)/)
 	).toBeVisible();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -739,7 +739,7 @@ test("the eclipse page lists NASA's eclipses and says what a place will see", as
 	await expect(page.getByRole('heading', { level: 1, name: 'Éclipses de Soleil' })).toBeVisible();
 	await expect(page.getByRole('link', { name: /2 août 2027/ })).toHaveAttribute('aria-current', 'true');
 	await expect(
-		page.getByText(/^Éclipse totale ici : le Soleil sera entièrement caché pendant 2 min 54 s, à partir de/)
+		page.getByText(/^Éclipse totale ici\s: le Soleil sera entièrement caché pendant 2 min 54 s, à partir de/)
 	).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByText('Début de la totalité')).toBeVisible();
 	await expect(page.getByRole('img', { name: 'Le Soleil et la Lune vus d’ici' })).toBeVisible();
@@ -760,8 +760,11 @@ test("the eclipse page lists NASA's eclipses and says what a place will see", as
 	await expect(page.getByText(/Ne regardez jamais le Soleil sans lunettes spéciales éclipse/)).toBeVisible();
 	await page.getByText('Sources de cette page').click();
 	await expect(page.getByText("Eclipse Predictions by Fred Espenak, NASA's GSFC")).toBeVisible();
-	await expect(page.getByText(/ECMWF IFS ensemble forecast \(CC BY 4\.0\)/)).toBeVisible();
-	await expect(page.getByText(/ERA5 reanalysis/)).toBeVisible();
+	// Vigie's own words in French, the sentence Copernicus prescribes as it is.
+	await expect(page.getByText(/prévision d’ensemble ECMWF IFS \(CC BY 4\.0\)/)).toBeVisible();
+	await expect(
+		page.getByText(/réanalyse ERA5, «\sGenerated using Copernicus Climate Change Service information/)
+	).toBeVisible();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
@@ -800,7 +803,7 @@ test('near me says when no source of official warnings covers the place', async 
 	// English page only.
 	const brazil = (fixture('vigilances-countries') as unknown as Json[]).find((c) => c.country === 'BR');
 	if (brazil?.reason_code === 'licence_unverified') {
-		await expect(page.getByText(/Pourquoi : Une source existe, mais sa licence/)).toBeVisible();
+		await expect(page.getByText(/Pourquoi\s: Une source existe, mais sa licence/)).toBeVisible();
 		if (brazil.reason) {
 			const sentence = page.locator('span[lang="en"]', { hasText: brazil.reason.slice(0, 40) });
 			await expect(sentence).toHaveCount(0);
@@ -915,6 +918,8 @@ test('near me shows the tide of a coastal point, computed by the API, with what 
 }) => {
 	const errors = collectErrors(page);
 	const tide = fixture('tides');
+	// The recorded reading of "now" is of its day: the page's clock is set to it (an old reading is not told as the tide now).
+	await page.clock.install({ time: new Date(tide.now.time_utc * 1000) });
 	// Saint-Malo: the site asks the API for the position rounded to 0.05° (the only one the mock answers).
 	await page.goto('/near#48.649,-2.026,50');
 	const section = page.getByRole('region', { name: 'Marée' });
@@ -950,6 +955,8 @@ test('near me shows the official tide prediction where the API has one, named wi
 	page
 }) => {
 	const errors = collectErrors(page);
+	// The recordings of the three places are of the same minute: the clock is set to it (an old reading is not told as now).
+	await page.clock.install({ time: new Date(fixture('tides-bergen').now.time_utc * 1000) });
 	// The site asks `prediction=official` (vigie-api ADR 0073); the mock answers by the position.
 	const places = [
 		// Bergen: Kartverket's prediction for the point, from its tide gauge of Bergen.
@@ -989,6 +996,7 @@ test('near me shows the official tide prediction where the API has one, named wi
 test('near me keeps the words of the model where the API answers with its model', async ({ page }) => {
 	const errors = collectErrors(page);
 	// Brest: no service covers France, the API gives the model (`outside_coverage`).
+	await page.clock.install({ time: new Date(fixture('tides-brest').now.time_utc * 1000) });
 	await page.goto('/near#48.38,-4.49,50');
 	const section = page.getByRole('region', { name: 'Marée' });
 	await expect(section.getByText('Calculée par Vigie, pas pour la navigation.')).toBeVisible();
@@ -1041,7 +1049,7 @@ test('the surf page lists the spots, and a spot shows its best slot with its rat
 	])
 		await expect(best.locator('.criteria .name', { hasText: new RegExp(`^${name}$`) })).toBeVisible();
 	await expect(best.getByText('pas compté')).toBeVisible();
-	await expect(best.getByText(/^houle principale sous 0,5 m : 0 ;/)).toBeVisible();
+	await expect(best.getByText(/^houle principale sous 0,5 m\s: 0\s;/)).toBeVisible();
 	// The three days in one picture: a bar of swell per hour the API gave it.
 	await expect(page.getByRole('img', { name: 'Houle, vent et marée sur 3 jours' })).toBeVisible();
 	await expect(page.locator('.chart rect.bar')).toHaveCount(
@@ -1174,7 +1182,7 @@ test('near me, the surf profile puts the nearest spots first, and says when ther
 	const card = page.getByRole('region', { name: 'Surf · spots à moins de 25 km' });
 	await expect(card.locator('li')).toHaveCount(5);
 	await expect(card.locator('li a').first()).toHaveAttribute('href', /^\/surf\/[a-z0-9-]+$/);
-	await expect(card.getByText(/Maintenant : /).first()).toBeVisible();
+	await expect(card.getByText(/Maintenant\s: /).first()).toBeVisible();
 	await expect(page.locator('.near-card').first()).toHaveAttribute(
 		'aria-label',
 		'Surf · spots à moins de 25 km'
@@ -1194,6 +1202,7 @@ test('a spot the API does not know is not found, and the tide links to the surf 
 	request
 }) => {
 	expect((await request.get('/surf/nowhere')).status()).toBe(404);
+	await page.clock.install({ time: new Date(fixture('tides').now.time_utc * 1000) });
 	await page.goto('/near#48.649,-2.026,50');
 	const section = page.getByRole('region', { name: 'Marée' });
 	await section.getByText('Détail').click();
@@ -1650,7 +1659,7 @@ test('pollen, recognised natural disasters and avalanche bulletins show where th
 	const official = await opened('Catastrophes naturelles : 3 reconnues');
 	await expect(official.getByRole('heading', { name: 'Catastrophes naturelles reconnues' })).toBeVisible();
 	await expect(
-		official.getByText(/Commune la plus proche du point arrondi : Casanova \(2B\), à 5 km/)
+		official.getByText(/Commune la plus proche du point arrondi\s: Casanova \(2B\), à 5 km/)
 	).toBeVisible();
 	await expect(official.getByText(/arrêté du 18 nov\. 2011/)).toBeVisible();
 	await expect(page.getByText(/Arrêtés de catastrophe naturelle par commune/)).toBeAttached();

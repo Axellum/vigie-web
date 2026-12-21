@@ -19,6 +19,7 @@
 <script lang="ts">
 	// The map: OpenFreeMap base map, official warning zones (polygons or river sections) and hazards.
 	// MapLibre (code and stylesheet) is loaded after the page is shown, so that the text of the page comes first.
+	import { readSiteTheme } from '#lib/siteTheme.svelte.js';
 	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/state';
 	import type { Feature, FeatureCollection } from 'geojson';
@@ -75,6 +76,7 @@
 	} from '#lib/wind.js';
 	import type { FieldGrid } from '#lib/windField.js';
 	import type { CloudFieldLayer } from '#lib/cloudFieldLayer.svelte.js';
+	import type { TideFieldLayer } from '#lib/tideFieldLayer.svelte.js';
 	import type { FlowColors, WindFlow } from '#lib/windFlow.js';
 	import { byKey, featureChanges } from '#lib/zoneFeatures.js';
 
@@ -106,6 +108,8 @@
 		eclipse?: FeatureCollection | null;
 		/** The tide now along the coasts, computed by the API (`TideTile.features`: `up` 1 rising, 0 falling). */
 		tides?: FeatureCollection | null;
+		/** Open-ocean EOT20 tide field layers ($lib/tideFieldLayer, ADR 0104): shaded relief, cotidal isolines, or extruded coastal prisms. */
+		tideField?: TideFieldLayer | null;
 		/** The rain radar: the images to draw (only the active one, or all of them once `preload` is set, so that a slider and an
 		 * animation do not wait for tiles), drawn over the warnings and under the labels of the base map. Null: no radar. */
 		radar?: RadarOnMap | null;
@@ -197,6 +201,7 @@
 		aurora = null,
 		eclipse = null,
 		tides = null,
+		tideField = null,
 		radar = null,
 		rainField = null,
 		rainWarm = [],
@@ -349,11 +354,8 @@
 		map.addImage('nosource-hatch', g.getImageData(0, 0, size, size), { pixelRatio: ratio });
 	}
 
-	function theme(): 'light' | 'dark' {
-		const set = document.documentElement.dataset.theme;
-		if (set === 'light' || set === 'dark') return set;
-		return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-	}
+	// The site's theme now, as `siteTheme` reads it.
+	const theme = (): 'light' | 'dark' => readSiteTheme();
 
 	function quakes(): FeatureCollection {
 		return {
@@ -803,6 +805,12 @@
 		if (!map || !clouds) return;
 		clouds.setTheme(currentTheme);
 		clouds.attach(map, underRain);
+	}
+
+	function attachTideField() {
+		if (!map || !tideField) return;
+		tideField.setTheme(currentTheme);
+		tideField.attach(map, underRain);
 	}
 
 	function beforeRadarOrLabels(): string | undefined {
@@ -1737,10 +1745,11 @@
 			name.textContent = p.name;
 			const word = document.createElement('span');
 			word.className = 'word';
-			word.textContent = ` · ${levelLabel(lang, p.level)}`;
+			// An unknown level or figure is left out with its separator.
+			word.textContent = p.level ? ` · ${levelLabel(lang, p.level)}` : '';
 			const value = document.createElement('span');
 			value.className = 'value';
-			value.textContent = ` · ${p.value}`;
+			value.textContent = p.value ? ` · ${p.value}` : '';
 			pill.append(name, word, value);
 			const dots = document.createElement('span');
 			dots.className = 'dots';
@@ -1997,6 +2006,7 @@
 					localizeLabels();
 					addOverlay();
 					attachClouds();
+					attachTideField();
 					if (globeOn) map?.setProjection({ type: 'globe' });
 					ready = true;
 					townMarkers?.styleChanged();
@@ -2285,6 +2295,7 @@
 		pendingClicks.clear();
 		for (const m of keptMarkers) m.remove();
 		clouds?.detach();
+		tideField?.detach();
 		rainPainter?.destroy();
 		rainPainter = null;
 		observer?.disconnect();
@@ -2356,6 +2367,10 @@
 	$effect(() => {
 		void clouds;
 		if (ready) attachClouds();
+	});
+	$effect(() => {
+		void tideField;
+		if (ready) attachTideField();
 	});
 	$effect(() => {
 		void relief;

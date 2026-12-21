@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import postgres from 'postgres';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
+import { offlineBasemap } from './basemap-tiles';
 
 // The screen of a personal page, opened by its private link (`/tv/p/<secret>`, ADR 0020 of vigie-api): the page of an account on a
 // television, without signing in. The accounts, places, pages and links are written straight into the test database (the way a person
@@ -75,7 +76,7 @@ test.beforeAll(async () => {
 		const fr = await account('fr');
 		// The beach is the cell the mock API answers with the sea (the Hossegor spot); the home is a place of kind 'home', stored to
 		// two decimals, with a name nobody must ever read on a screen.
-		const beach = await fr.place('Plage Sud', 43.6601, -1.4448, 'place', 'surf');
+		const beach = await fr.place('Plage Sud', 43.66, -1.44, 'place', 'surf');
 		const home = await fr.place('Chez Dominique', 43.67, -1.44, 'home');
 		const page = await fr.page('Salon des Landes', [
 			block('aaaa0001', 'weather', beach),
@@ -101,14 +102,14 @@ test.beforeAll(async () => {
 		world.extraCards = await fr.link(extras, 'Toutes les cartes');
 
 		const en = await account('en');
-		const shore = await en.place('North Beach', 43.6601, -1.4448);
+		const shore = await en.place('North Beach', 43.66, -1.44);
 		world.english = await en.link(
 			await en.page('Harbour office', [block('cccc0001', 'weather', shore), block('cccc0002', 'sea', shore)]),
 			'Office'
 		);
 
 		const imp = await account('en', { units: { temperature: 'f', wind: 'mph', height: 'ft' } });
-		const impShore = await imp.place('West Pier', 43.6601, -1.4448);
+		const impShore = await imp.place('West Pier', 43.66, -1.44);
 		world.imperial = await imp.link(
 			await imp.page('Pier Units', [
 				block('eeee0001', 'weather', impShore),
@@ -293,6 +294,7 @@ test('pairing from /tv/pair opens the personal page once claimed on /me', async 
 	const code = (await codeEl.innerText()).trim();
 
 	const ownerCtx = await browser.newContext();
+	await offlineBasemap(ownerCtx);
 	await ownerCtx.route(`${SITE}/**`, (route) =>
 		route.continue({ headers: { ...route.request().headers(), 'x-forwarded-proto': 'http' } })
 	);

@@ -149,6 +149,8 @@ import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Starred
+import fr.auxfilsdesidees.vigie.data.TideField
+import fr.auxfilsdesidees.vigie.data.TideFieldStyle
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import fr.auxfilsdesidees.vigie.data.VigieParser
@@ -218,6 +220,7 @@ fun SeaMapScreen(
   val weather by viewModel.weather.state.collectAsStateWithLifecycle()
   val towns by viewModel.townWeather.state.collectAsStateWithLifecycle()
   val flow by viewModel.windField.state.collectAsStateWithLifecycle()
+  val tide by viewModel.tideField.state.collectAsStateWithLifecycle()
   val routeState by viewModel.route.collectAsStateWithLifecycle()
   val savedRoutes = routeStore?.routes?.collectAsStateWithLifecycle()?.value.orEmpty()
   val keptNearby = nearby?.kept?.collectAsStateWithLifecycle()?.value.orEmpty()
@@ -382,6 +385,7 @@ fun SeaMapScreen(
       viewModel.weather.move(view, m.cameraPosition.zoom)
       viewModel.townWeather.move(m.cameraPosition.zoom)
       viewModel.windField.move(view, m.cameraPosition.zoom)
+      viewModel.tideField.move(view)
       windView = view to m.cameraPosition.zoom
       flowEngine.moveEnd()
     }
@@ -413,6 +417,7 @@ fun SeaMapScreen(
     viewModel.weather.move(first, m.cameraPosition.zoom)
     viewModel.townWeather.move(m.cameraPosition.zoom)
     viewModel.windField.move(first, m.cameraPosition.zoom)
+    viewModel.tideField.move(first)
     windView = first to m.cameraPosition.zoom
   }
   // The base map chosen: its style set once, again when another background is chosen (the pins are added to it again).
@@ -436,6 +441,7 @@ fun SeaMapScreen(
   DisposableEffect(ui.background, view) {
     val bars = view.context.activity()?.window?.let { WindowCompat.getInsetsController(it, view) }
     val light = ui.background == MapBackground.PlanIgn
+    viewModel.tideField.setTheme(light)
     bars?.isAppearanceLightStatusBars = light
     bars?.isAppearanceLightNavigationBars = light
     onDispose {
@@ -477,6 +483,24 @@ fun SeaMapScreen(
   // The towns' pills at the moment chosen; none while the layer is off.
   val pills = remember(towns) { towns.pills }
   LaunchedEffect(style, pills) { style?.let { MapLayers.showTowns(it, pills, context) } }
+  // Open-ocean tide field layers: shaded hillshade, isolines, or 3D coastal prisms.
+  LaunchedEffect(style, tide.on, tide.style, tide.bitmap, tide.vectorsGeoJson, tide.prismsGeoJson, tide.gridQuad, tide.isLight) {
+    style?.let { MapLayers.showTideField(it, tide) }
+  }
+  // Reversible camera tilt when entering/leaving the 3D prisms style.
+  var tideTiltedByLayer by remember { mutableStateOf(false) }
+  LaunchedEffect(map, tide.on, tide.style) {
+    val m = map ?: return@LaunchedEffect
+    if (tide.on && tide.style == TideFieldStyle.Prisms) {
+      if (!tideTiltedByLayer && m.cameraPosition.tilt < 20.0) {
+        tideTiltedByLayer = true
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).tilt(TideField.PRISM_PITCH).build()), 450)
+      }
+    } else if (tideTiltedByLayer) {
+      tideTiltedByLayer = false
+      m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).tilt(0.0).build()), 350)
+    }
+  }
   // Beaches and ski areas that arrive (the site's short lists) are chosen at once, even if the map did not move. The view
   // is not marked as seen: the towns of the base map may not be read yet (its tiles on their way), and the map's next
   // rest chooses again, with them. By the lists alone: a style just set has no tile, and would draw the places without
@@ -501,6 +525,7 @@ fun SeaMapScreen(
           viewModel.weather.sync()
           viewModel.townWeather.sync()
           viewModel.windField.sync()
+          viewModel.tideField.sync()
           delay(SYNC_MS)
         }
       } finally {
@@ -802,6 +827,7 @@ fun SeaMapScreen(
           meteo?.let { stringResource(R.string.map_credits_meteo_france, it) to LICENCE_OUVERTE },
           // The forecast's own credit, without a licence: the one of PIAF is not checked yet (the API's `SOURCES.md`).
           if (piaf) stringResource(R.string.map_credits_piaf) to null else null,
+          TideFieldWords.creditOf(tide, resources::getString) { id, m -> resources.getString(id, m) },
         )
       // The credits in short, always on screen; touched, the menu opens on all of them.
       val shortCredits =
@@ -816,6 +842,7 @@ fun SeaMapScreen(
           ),
           if (meteo != null || piaf || townsShown) stringResource(R.string.map_credits_short_meteo) else null,
           if (townsShown) stringResource(R.string.map_credits_short_towns) else null,
+          TideFieldWords.shortOf(tide, resources::getString),
         ).joinToString(" · ")
       val lightMap = ui.background == MapBackground.PlanIgn
       val credits: @Composable () -> Unit = {
@@ -841,6 +868,7 @@ fun SeaMapScreen(
               weather,
               towns,
               flow,
+              tide,
               sources,
               viewModel,
               m.width(MENU_WIDTH).heightIn(max = menuHeight),
@@ -869,7 +897,7 @@ fun SeaMapScreen(
             if (menuOpen && wide) menu(Modifier)
             Column(Modifier.onGloballyPositioned { covers[RIGHT] = it.cover() }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
               Round(R.drawable.ic_locate, stringResource(R.string.map_locate)) { if (Locator.granted(context)) locate() else askPosition.launch(Locator.PERMISSION) }
-              MenuButton(open = menuOpen, lit = weather.rain || weather.wind || flow.on || towns.on) {
+              MenuButton(open = menuOpen, lit = weather.rain || weather.wind || flow.on || towns.on || tide.on) {
                 menuOpen = !menuOpen
                 page = null
               }
@@ -1373,6 +1401,7 @@ private enum class MenuPage {
   Activity,
   Rain,
   Wind,
+  Tides,
   Towns,
   Base,
   Info,
@@ -1390,6 +1419,7 @@ private fun MapMenu(
   weather: MapWeatherModel.State,
   towns: TownWeatherModel.State,
   flow: WindFieldModel.State,
+  tide: TideFieldModel.State,
   sources: List<Pair<String, String?>>,
   viewModel: SeaMapViewModel,
   modifier: Modifier,
@@ -1421,6 +1451,7 @@ private fun MapMenu(
           },
           onOpen = { onPage(MenuPage.Wind) },
         )
+        MenuRow({ MenuIcon(R.drawable.ic_waves, tide.on) }, stringResource(R.string.map_menu_tides), value = if (tide.on) stringResource(tideStyleName(tide.style)) else null, on = tide.on, onToggle = viewModel.tideField::show, onOpen = { onPage(MenuPage.Tides) })
         MenuRow({ MenuIcon(R.drawable.ic_city, towns.on) }, stringResource(R.string.map_menu_towns), on = towns.on, onToggle = viewModel.townWeather::show, onOpen = { onPage(MenuPage.Towns) })
         MenuRule()
         MenuRow(
@@ -1450,6 +1481,10 @@ private fun MapMenu(
       MenuPage.Wind -> {
         MenuHead(stringResource(R.string.map_menu_wind)) { onPage(null) }
         WindPage(weather, flow, model, viewModel.windField::show)
+      }
+      MenuPage.Tides -> {
+        MenuHead(stringResource(R.string.map_menu_tides)) { onPage(null) }
+        TidesPage(tide, viewModel.tideField::show, viewModel.tideField::setStyle)
       }
       MenuPage.Towns -> {
         MenuHead(stringResource(R.string.map_menu_towns)) { onPage(null) }
@@ -1611,6 +1646,71 @@ private fun WindPage(weather: MapWeatherModel.State, flow: WindFieldModel.State,
     UnitChoice(unit, model::setUnit, Modifier.padding(end = 8.dp, top = 6.dp, bottom = 4.dp))
   }
 }
+
+/** The open-ocean tide field page: toggle, style chips (Relief / Isolines / 3D prisms), status and legend with its model. */
+@Composable
+private fun TidesPage(
+  tide: TideFieldModel.State,
+  onToggle: (Boolean) -> Unit,
+  onStyle: (TideFieldStyle) -> Unit,
+) {
+  MenuRow(
+    { MenuIcon(R.drawable.ic_waves, tide.on) },
+    stringResource(R.string.map_menu_tides),
+    detail = stringResource(R.string.map_tides_detail),
+    on = tide.on,
+    onToggle = onToggle,
+  )
+  if (!tide.on) return
+  val label = stringResource(R.string.map_tides_style_label)
+  Row(
+    Modifier.fillMaxWidth()
+      .padding(end = 8.dp, top = 6.dp, bottom = 6.dp)
+      .selectableGroup()
+      .semantics { contentDescription = label },
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    TideFieldStyle.entries.forEach { st ->
+      val on = st == tide.style
+      Box(
+        Modifier.weight(1f)
+          .heightIn(min = 32.dp)
+          .clip(RoundedCornerShape(50))
+          .background(if (on) VigieColors.Accent.copy(alpha = 0.16f) else Color.Transparent)
+          .border(1.dp, if (on) VigieColors.Accent else VigieColors.GlassBorder, RoundedCornerShape(50))
+          .selectable(selected = on, role = Role.RadioButton) { onStyle(st) },
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          stringResource(tideStyleName(st)),
+          color = if (on) VigieColors.Accent else VigieColors.Text3,
+          fontSize = 12.sp,
+          fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
+  }
+  when {
+    tide.unavailable -> MenuNote(stringResource(R.string.map_tides_unavailable), indent = false)
+    tide.failed && tide.meta == null -> MenuNote(stringResource(R.string.map_tides_failed), indent = false)
+    tide.loading && tide.vectorsGeoJson == TideField.EMPTY_FC && tide.prismsGeoJson == TideField.EMPTY_FC ->
+      MenuNote(stringResource(R.string.map_tides_loading), indent = false)
+    else -> {
+      if (tide.failed) MenuNote(stringResource(R.string.map_tides_failed), indent = false)
+      val resources = LocalResources.current
+      MenuNote(TideFieldWords.legendOf(tide, resources::getString) { id, m -> resources.getString(id, m) }, indent = false)
+    }
+  }
+}
+
+private fun tideStyleName(style: TideFieldStyle): Int =
+  when (style) {
+    TideFieldStyle.Shaded -> R.string.map_tides_style_shaded
+    TideFieldStyle.Isolines -> R.string.map_tides_style_isolines
+    TideFieldStyle.Prisms -> R.string.map_tides_style_prisms
+  }
 
 /** The name of a base map, as its line in the menu. */
 private fun backgroundName(b: MapBackground): Int =

@@ -3,6 +3,7 @@
 	// the rose of its swells against the open sea of the beach, three day cards that choose the day, the day's tide in a
 	// 24-hour loupe and its hours every three hours. Choosing a day or an hour moves every part together. A value the API did
 	// not give is left out; where the tide service stops, the loupe draws the tide of the forecast's hours.
+	import { rounded } from '#lib/rounded.js';
 	import {
 		atLocalHour,
 		beachDays,
@@ -54,11 +55,16 @@
 			day: 'numeric',
 			timeZone: 'Europe/Paris'
 		}).format(t * 1000);
+	// Rounded as the card writes it (`rounded`): never « -0 ».
 	const fmt = (v: number, digits = 1) =>
-		v.toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: digits });
-	const m = (v: number | null, digits = 1) => (v == null ? '–' : `${fmt(v, digits)} m`);
-	const signed = (v: number) =>
-		`${v >= 0 ? '+' : '−'}${Math.abs(v).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`;
+		rounded(v, digits).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: digits });
+	// A height unknown is nothing, never a dash (« aucun tiret pour une valeur inconnue »): its line leaves it out.
+	const m = (v: number | null, digits = 1) => (v == null ? '' : `${fmt(v, digits)} m`);
+	// A height of the tide with its sign, none for one written 0 (-0.004 m is « 0,00 m », never « −0,00 m »).
+	const signed = (v: number) => {
+		const r = rounded(v, 2);
+		return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`;
+	};
 	const dot = (parts: (string | null | false)[]) => parts.filter(Boolean).join(' · ');
 	const swellOf = (sw: SurfHour['swell'], digits = 1) =>
 		dot([

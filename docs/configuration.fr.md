@@ -68,8 +68,11 @@ les vigilances et les dangers n'en sont pas affectés. Le compte est en mémoire
 Un lieu que le visiteur garde (suivi, ou lieu ou domicile d'un compte) est lu au nœud de la grille de la pluie de l'heure de
 l'API (0,01°, environ 1 km, `fine=1`), gardé 4 minutes, et relu toutes les 5 minutes tant que sa page est ouverte et vue : un
 onglet le demande au plus 12 fois par heure, et un nœud atteint l'API au plus 15 fois par heure quel que soit le nombre de
-visiteurs. Sa prévision reste celle de la maille de 0,05° : une telle lecture coûte donc moins qu'une nouvelle maille aux
-sources de l'API (non mesuré). Les lectures d'un compte comptent dans sa part ci-dessus ; celles d'un visiteur dans une part à
+visiteurs. Sans `VIGIE_POINT_FINE_FORECAST`, sa prévision reste celle de la maille de 0,05° : une telle lecture coûte donc
+moins qu'une nouvelle maille aux sources de l'API (non mesuré). Avec ce réglage, un lieu gardé en France métropolitaine ou en
+Corse a aussi sa prévision lue au même nœud : heure par heure la pluie, la température, le vent et les rafales (finesse
+d'environ 1,5 km sur 2 jours, plus large ensuite) ; seuls la probabilité de pluie, l'UV et les jours après le quatrième restent
+sur une maille d'environ 5 km. Les lectures d'un compte comptent dans sa part ci-dessus ; celles d'un visiteur dans une part à
 elles, aussi grande que `VIGIE_POINT_LOOKUPS_PER_DAY` et distincte, pour ne jamais arrêter la météo des autres lieux. Au-delà,
 un lieu gardé est lu à sa maille de 5 km.
 
@@ -221,13 +224,23 @@ expire. Un abonnement payé chez un prestataire appartient au prestataire : le s
 
 Avec les comptes, le site compare les zones des comptes avec les alertes en vigueur toutes les `VIGIE_MATCH_INTERVAL_S`
 secondes, à partir des données qu'il garde déjà en cache (les requêtes à l'API dépendent des pays des zones, pas du nombre
-de comptes). Ce qui correspond est gardé 30 jours, ou aussi longtemps que l'alerte est en vigueur (l'historique du compte,
+de comptes). Chaque comparaison relit auprès de l'API les vigilances d'un pays et les dangers quand la copie du site a plus
+de la moitié de cet intervalle, si bien qu'une alerte connue de l'API est vue en un intervalle au plus (une copie est
+gardée 120 s à compter de la fin de sa lecture : avec l'intervalle par défaut, la copie d'une comparaison servait encore à
+la suivante, et l'API n'était relue qu'une comparaison sur deux). Ce qui correspond est gardé 30 jours, ou aussi longtemps
+que l'alerte est en vigueur (l'historique du compte,
 et ce que les zones ont déjà reçu comme information). Avec les deux clés VAPID, c'est aussi envoyé comme notification Web
 Push aux navigateurs du compte, et avec `VIGIE_FCM_SERVICE_ACCOUNT` à ses appareils de l'appli Android, par Firebase Cloud
 Messaging :
 
 - la première comparaison d'une zone est sa référence : ce qui est en vigueur à ce moment-là n'est pas envoyé ;
 - une alerte est envoyée une fois par zone et par niveau, et de nouveau seulement quand son niveau monte ;
+- un avis officiel réémis par le bulletin suivant de son service, sous un nouvel identifiant (Météo-France y met l'heure
+  de son bulletin), est le même avis, suivi par son pays, sa source, sa zone et son phénomène : il n'est pas renvoyé au
+  même niveau ni à un niveau plus bas. Celui qu'un passage complet ne trouve plus est terminé : s'il revient, il est
+  envoyé ;
+- un avis dont la zone touche le cercle d'une zone sans en contenir le centre nomme sa zone et le rayon
+  (« Pyrénées-Atlantiques, à moins de 25 km de la zone : … ») ;
 - les heures calmes (une option du compte, de 22 h 00 à 7 h 00 dans le fuseau horaire de l'appareil) : seules les
   alertes rouges sont envoyées ;
 - 5 appareils au plus par compte, navigateurs et appli ensemble ; un appareil que le service push dit disparu (404, 410 ;

@@ -30,7 +30,7 @@ object AppData {
    * ones).
    */
   fun repository(context: Context, baseUrl: String = VigieRepository.BASE_URL, siteUrl: String = VigieRepository.BASE_URL): VigieRepository =
-    VigieRepository(baseUrl, siteUrl, copies = copies(context))
+    VigieRepository.withAvalancheRegions(baseUrl, siteUrl, copies = copies(context), avalancheRegions = AvalancheRegions.loader(context))
 
   /** The name the app gave the phone's position before « Ici » followed it (a point taken once). */
   private val OLD_POSITION_NAMES = setOf("Ma position")

@@ -9,7 +9,7 @@ export const GET: RequestHandler = async ({ request }) => {
 	try {
 		const { value, stale, fetchedAt } = await getHazards();
 		const etag = `W/"hz-${fetchedAt}${stale ? '-stale' : ''}"`;
-		const headers = { ...cacheHeaders(TTL_S.hazards), etag };
+		const headers = { ...cacheHeaders(TTL_S.hazards, stale), etag };
 		if (etagMatches(request.headers.get('if-none-match'), etag))
 			return new Response(null, { status: 304, headers });
 		return json({ ...value, stale }, { headers });

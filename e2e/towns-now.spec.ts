@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { jumpView } from './layers';
 
 // The weather pills of the home map at the moment "now" are drawn from ONE answer, `/data/towns-now.json` (the API's snapshot of
@@ -99,7 +99,7 @@ test('at "now" the France view draws its pills from one request and asks no town
 
 	// What the pills show comes from that answer: the temperature of a town, the drop of the model's 3 hours and the strong gust.
 	await expect(paris(page)).toHaveCount(1);
-	await expect(paris(page)).toHaveAccessibleName(/^Paris : -?\d+°/);
+	await expect(paris(page)).toHaveAccessibleName(/^Paris\s: -?\d+°/);
 	await expect(page.locator('[data-testid="town-pill"] .rn').first()).toBeVisible();
 	await expect(page.locator('[data-testid="town-pill"] .wd').first()).toContainText('58');
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
@@ -122,7 +122,7 @@ test('a snapshot the site cannot use sends the page back to /data/towns.json, wi
 	expect(Math.max(...asked.towns.map((q) => new URLSearchParams(q).getAll('at').length))).toBeLessThanOrEqual(
 		10
 	);
-	await expect(paris(page)).toHaveAccessibleName(/^Paris : -?\d+°/);
+	await expect(paris(page)).toHaveAccessibleName(/^Paris\s: -?\d+°/);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
@@ -173,12 +173,12 @@ test('the short card reads the cell of the town under the pointer, that one only
 	const ruler = page.getByTestId('map-ruler');
 	await ruler.getByRole('button', { name: 'Demain après-midi' }).click();
 	await expect.poll(() => asked.towns.length, { timeout: 15_000 }).toBeGreaterThan(2);
-	await expect(paris(page)).toHaveAccessibleName(/^Paris : -?\d+°/);
+	await expect(paris(page)).toHaveAccessibleName(/^Paris\s: -?\d+°/);
 	expect(await settledCount(page)).toBe(before);
 
 	// Back at "now": the snapshot is still fresh, it is not asked again, and the pills are the same.
 	await ruler.getByRole('button', { name: 'Maintenant' }).click();
-	await expect(paris(page)).toHaveAccessibleName(/^Paris : -?\d+°/);
+	await expect(paris(page)).toHaveAccessibleName(/^Paris\s: -?\d+°/);
 	expect(await settledCount(page)).toBe(before);
 	expect(asked.now).toHaveLength(1);
 });

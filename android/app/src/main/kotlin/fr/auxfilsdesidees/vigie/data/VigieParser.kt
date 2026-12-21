@@ -359,9 +359,38 @@ object VigieParser {
   /**
    * A place's whole read from the texts the API served ([RawRead]): the point is needed, the rest is a bonus that reads as
    * null when its text is missing or unreadable. The favourite's hours count only for the spot that is still first.
+   *
+   * When [avalancheRegions] is given and [place]'s `0.01°` grid node falls in an avalanche region box, the place's own massif is
+   * resolved locally from `raw.avalanches` (`cell_regions`) whenever that response is present — covering border cells and nodes
+   * sitting right on an outline edge. When `raw.avalanches` is absent or unreadable and the place lies in a different massif than
+   * its `0.01°` node, the node's `avalanche` summary is cleared (null) rather than showing a neighbour's massif.
    */
-  fun snapshot(place: Place, spotIds: List<String>, raw: RawRead): Snapshot {
-    val point = point(raw.point)
+  fun snapshot(
+    place: Place,
+    spotIds: List<String>,
+    raw: RawRead,
+    avalancheRegions: AvalancheRegions.Outlines? = null,
+  ): Snapshot {
+    val parsedPoint = point(raw.point)
+    val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, VigieRepository.RAIN_GRID_DEG)
+    val point =
+      if (avalancheRegions != null && AvalancheRegions.inBoxes(nodeLat, nodeLon)) {
+        val placeRegion = AvalancheRegions.regionAt(avalancheRegions, place.lat, place.lon)
+        when {
+          raw.avalanches != null -> {
+            val own =
+              orNull { AvalancheRegions.parseAvalanches(raw.avalanches) }?.let {
+                AvalancheRegions.avalancheOfPlace(it, placeRegion)
+              }
+            parsedPoint.copy(season = parsedPoint.season.copy(avalanche = own))
+          }
+          placeRegion != AvalancheRegions.regionAt(avalancheRegions, nodeLat, nodeLon) ->
+            parsedPoint.copy(season = parsedPoint.season.copy(avalanche = null))
+          else -> parsedPoint
+        }
+      } else {
+        parsedPoint
+      }
     val parsedOverview = raw.overview?.takeIf { spotIds.isNotEmpty() }?.let { orNull { overview(it, spotIds) } }
     val (spots, stale) = parsedOverview ?: (emptyList<Spot>() to false)
     val favourite = raw.favourite?.let { orNull { spotHours(it) } }?.takeIf { it.id == spotIds.firstOrNull() }

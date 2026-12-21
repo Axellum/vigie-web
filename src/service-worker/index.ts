@@ -19,6 +19,7 @@ import {
 } from '#lib/swCache.js';
 import {
 	answerImage,
+	answerNetworkFirst,
 	cacheNames,
 	cachesToDelete,
 	dataStrategy,
@@ -125,24 +126,20 @@ async function copyOf(request: Request, url: URL, kind: 'pages' | 'data'): Promi
 	return cache.match(request, { ignoreVary: true });
 }
 
-/** The network first; its answer kept in the language it is in; the copy in the visit's language without a network. */
-async function networkFirst(event: FetchEvent, url: URL, kind: 'pages' | 'data'): Promise<Response> {
-	try {
-		const response = await network(event);
-		const lang = noteLang(event, response);
-		if (lang && mayKeep(response.status, response.headers.get('cache-control'))) {
-			keep(
-				event,
-				NAMES[kind](lang),
-				event.request,
-				response.clone(),
-				kind === 'pages' ? MAX_PAGES : MAX_DATA
-			);
-		}
-		return response;
-	} catch {
-		return (await copyOf(event.request, url, kind)) ?? Response.error();
-	}
+/**
+ * The network first; its answer kept in the language it is in; the copy in the visit's language without a network, or for
+ * a page while the front answers 502 or 504 if that copy is less than five minutes old (`answerNetworkFirst`).
+ */
+function networkFirst(event: FetchEvent, url: URL, kind: 'pages' | 'data'): Promise<Response> {
+	return answerNetworkFirst({
+		kind,
+		now: () => Date.now(),
+		fetch: () => network(event),
+		copy: () => copyOf(event.request, url, kind),
+		noteLang: (response) => noteLang(event, response),
+		keep: (lang, response) =>
+			keep(event, NAMES[kind](lang), event.request, response, kind === 'pages' ? MAX_PAGES : MAX_DATA)
+	});
 }
 
 async function data(event: FetchEvent, url: URL): Promise<Response> {

@@ -51,8 +51,11 @@ data class SkiArea(
 /** One of the two catalogues around a point, and its credit. */
 data class Catalogue<T>(val items: List<T>, val attribution: String?)
 
-/** A level of the bulletin over a band of heights ([lowerM] to [upperM], open when null). */
-data class DangerBand(val level: Int, val lowerM: Int?, val upperM: Int?)
+/** A level of the bulletin over a band of heights ([lowerM] to [upperM], open when null) and optional part of the day (`earlier` / `later`). */
+data class DangerBand(val level: Int, val lowerM: Int?, val upperM: Int?, val period: String? = null)
+
+/** A display line of the bulletin's levels: a band, or ([peak]) the bulletin's maximum when every band stays under it. */
+data class RatingBand(val level: Int, val lowerM: Int?, val upperM: Int?, val period: String? = null, val peak: Boolean = false)
 
 /** A problem of the bulletin (`wind_slab`, `wet_snow`…) and the slopes it is on (`N`, `NE`…). */
 data class AvalancheProblem(val type: String, val aspects: List<String>)
@@ -77,13 +80,34 @@ data class AvalancheBulletin(
   val url: String?,
   val attribution: String?,
 ) {
-  /** The level at a height: the band that holds it, the highest level of the bulletin when none does. */
+  /**
+   * The level at a height: the band that holds it, the highest level of the bulletin when none does. When the level changes
+   * during the day, the band of each part of the day and the highest of them, so the level is never under what the day reaches.
+   * A bulletin that does not change during the day reads as it always did, the first band that holds the height: two bands
+   * split at the treeline have no height here, and the lower one comes first.
+   */
   fun levelAt(heightM: Int): Int? =
-    bands.firstOrNull { (it.lowerM ?: Int.MIN_VALUE) <= heightM && heightM < (it.upperM ?: Int.MAX_VALUE) }?.level ?: maxLevel
+    bands
+      .groupBy { it.period }
+      .values
+      .mapNotNull { part -> part.firstOrNull { (it.lowerM ?: Int.MIN_VALUE) <= heightM && heightM < (it.upperM ?: Int.MAX_VALUE) }?.level }
+      .maxOrNull() ?: maxLevel
 }
 
-/** The tide of a beach (`/v1/tides`): rising or not now, the next high and low waters, the coefficient Vigie estimates. */
-data class BeachTide(val rising: Boolean?, val nextHigh: Long?, val nextLow: Long?, val coefficient: Int?)
+/**
+ * The tide of a beach (`/v1/tides`): rising or not now, the next high and low waters, the coefficient Vigie estimates, and
+ * what the tide is computed from as the answer names it (`model`: « FES2022b », « FES2022b + REFMAR », « EOT20 »), null when
+ * the answer does not say.
+ */
+data class BeachTide(
+  val rising: Boolean?,
+  val nextHigh: Long?,
+  val nextLow: Long?,
+  val coefficient: Int?,
+  val model: String? = null,
+  /** The API's credit of the tide (`attribution` of `/v1/tides`): who made its model, its licence and its links. */
+  val attribution: String? = null,
+)
 
 /** Reads the answers of the fourth tab, as tolerant as [VigieParser]: a missing field becomes null, never a guess. */
 object NearbyParser {
@@ -168,7 +192,8 @@ object NearbyParser {
       bands =
         b["danger_ratings"].arr().mapNotNull { it.objOrNull() }.mapNotNull { r ->
           val e = r["elevation"].objOrNull()
-          DangerBand(r["level"].int() ?: return@mapNotNull null, e?.get("lower_bound").metres(), e?.get("upper_bound").metres())
+          val period = r["valid_time_period"].str()?.takeIf { it == "earlier" || it == "later" }
+          DangerBand(r["level"].int() ?: return@mapNotNull null, e?.get("lower_bound").metres(), e?.get("upper_bound").metres(), period)
         },
       problems =
         b["avalanche_problems"].arr().mapNotNull { it.objOrNull() }.mapNotNull { p ->
@@ -197,6 +222,8 @@ object NearbyParser {
       nextHigh = now["next_high"].objOrNull()?.get("time_utc").long(),
       nextLow = now["next_low"].objOrNull()?.get("time_utc").long(),
       coefficient = coefficient,
+      model = root["model"].str()?.trim()?.takeIf { it.isNotEmpty() },
+      attribution = root["attribution"].str()?.trim()?.takeIf { it.isNotEmpty() },
     )
   }
 
@@ -324,11 +351,19 @@ class NearbyReader(
     /** Three of the server's ten reads of `/v1/point` a minute. */
     const val GATE = 3
 
-    private fun p2(lat: Double, lon: Double) = String.format(Locale.ROOT, "%.2f_%.2f", lat, lon)
+    private fun p2(lat: Double, lon: Double): String {
+      val (nLat, nLon) = Geo.gridNode2(lat, lon)
+      return String.format(Locale.ROOT, "%.2f_%.2f", nLat, nLon)
+    }
 
-    private fun q2(lat: Double, lon: Double) = String.format(Locale.ROOT, "near_lat=%.2f&near_lon=%.2f", lat, lon)
+    private fun q2(lat: Double, lon: Double) = Geo.nodeQuery(lat, lon, "near_lat", "near_lon")
 
-    private fun q4(lat: Double, lon: Double) = String.format(Locale.ROOT, "lat=%.4f&lon=%.4f", lat, lon)
+    /**
+     * The point of a beach or of a ski area of the public lists, as the list gives it: it says which beach or which area is read
+     * (their names and ids are public), not where the phone is, and the API finds the massif of an area on it. Rounded to a
+     * kilometre, Aussois and La Sambuy fell in the massif next to theirs: its avalanche bulletin, not their own.
+     */
+    private fun listed(lat: Double, lon: Double) = String.format(Locale.ROOT, "lat=%.4f&lon=%.4f", lat, lon)
 
     private fun id(s: String) = s.map { if (it.isLetterOrDigit() || it == '-' || it == '_') it else '_' }.joinToString("")
 
@@ -339,20 +374,20 @@ class NearbyReader(
 
     /** The place with its sea (« Autour »): its point at two decimals too, the sea is the same over a kilometre. */
     fun placeSea(baseUrl: String, lat: Double, lon: Double) =
-      "sea_${p2(lat, lon)}" to String.format(Locale.ROOT, "%s/v1/point?lat=%.2f&lon=%.2f&compact=false&marine=true", baseUrl, lat, lon)
+      "sea_${p2(lat, lon)}" to "$baseUrl/v1/point?${Geo.nodeQuery(lat, lon)}&compact=false&marine=true"
 
-    fun beach(baseUrl: String, b: NearBeach) = "beach_${id(b.id)}" to "$baseUrl/v1/point?${q4(b.lat, b.lon)}&compact=false&marine=true"
+    fun beach(baseUrl: String, b: NearBeach) = "beach_${id(b.id)}" to "$baseUrl/v1/point?${listed(b.lat, b.lon)}&compact=false&marine=true"
 
-    fun tide(baseUrl: String, b: NearBeach) = "tide_${id(b.id)}" to "$baseUrl/v1/tides?${q4(b.lat, b.lon)}&days=1&interval_minutes=60"
+    fun tide(baseUrl: String, b: NearBeach) = "tide_${id(b.id)}" to "$baseUrl/v1/tides?${listed(b.lat, b.lon)}&days=1&interval_minutes=60"
 
     fun bathing(baseUrl: String, b: NearBeach) =
       "bathing_${id(b.id)}" to String.format(Locale.ROOT, "%s/v1/sea/places?type=bathing&near_lat=%.4f&near_lon=%.4f&radius_km=2&limit=20", baseUrl, b.lat, b.lon)
 
     /** An area at a height (its top or its foot): the weather the API works out for that height. */
     fun height(baseUrl: String, a: SkiArea, m: Int?) =
-      "ski_${id(a.id)}_${m ?: "x"}" to "$baseUrl/v1/point?${q4(a.lat, a.lon)}&compact=false${if (m != null) "&elevation=$m" else ""}"
+      "ski_${id(a.id)}_${m ?: "x"}" to "$baseUrl/v1/point?${listed(a.lat, a.lon)}&compact=false${if (m != null) "&elevation=$m" else ""}"
 
-    fun avalanches(baseUrl: String, a: SkiArea) = "avalanches_${id(a.id)}" to "$baseUrl/v1/avalanches?${q4(a.lat, a.lon)}"
+    fun avalanches(baseUrl: String, a: SkiArea) = "avalanches_${id(a.id)}" to "$baseUrl/v1/avalanches?${listed(a.lat, a.lon)}"
   }
 }
 

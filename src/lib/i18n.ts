@@ -73,10 +73,36 @@ export function loadLang(lang: Lang): Promise<void> {
 	return load;
 }
 
+/**
+ * French typography: the space before « : ; ! ? % » and the spaces inside « » never break the line (« 30 % » is never cut
+ * after its number). Only a space before a mark that ends a word, so that « ajouter ?theme=night » is left as it is.
+ */
+const FRENCH_SPACE = / (?=[:;!?%»](?:$|[\s.,;:!?)»'’"\]}]))|(?<=«) /g;
+const frenchTexts = new Map<string, string>();
+
+/** A French text of the dictionary with its no-break spaces, done once per text (the dictionary is the bound of the map). */
+export function frenchSpaces(text: string): string {
+	let done = frenchTexts.get(text);
+	if (done === undefined) {
+		done = text.replace(FRENCH_SPACE, '\u00a0');
+		frenchTexts.set(text, done);
+	}
+	return done;
+}
+
 export function t(lang: Lang, key: Key, params: Record<string, string | number> = {}): string {
 	// The French text where a language has none; the key itself only if no dictionary is ready, which loadLang prevents.
-	const text = DICTS[lang]?.[key] ?? DICTS.fr?.[key] ?? key;
-	return text.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? `{${name}}`));
+	const own = DICTS[lang]?.[key];
+	const text = own ?? DICTS.fr?.[key] ?? key;
+	// French text gets its no-break spaces before its parameters go in: a parameter (a place's name, an issuer's words) is
+	// never changed.
+	const typeset = lang === 'fr' || own === undefined ? frenchSpaces(text) : text;
+	return typeset.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? `{${name}}`));
+}
+
+/** « : » after a label written in the markup (`{label}{colon(lang)} {value}`), as its language writes it (`sep.colon`). */
+export function colon(lang: Lang): string {
+	return t(lang, 'sep.colon');
 }
 
 /** Translator for one language, for components: `const tr = translator(lang)`. */

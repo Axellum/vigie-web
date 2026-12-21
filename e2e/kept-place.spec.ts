@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { readFileSync } from 'node:fs';
 
 // A place the visitor keeps is read at the node of the rain grid (about 1 km, `fine=1`), its rain of the hour in steps of 5
@@ -36,12 +36,16 @@ test('a followed place is read at about 1 km, its rain of the hour in steps of 5
 	await weather.getByText('Détail').click();
 	await expect(weather.getByText(/Pluie de l.heure au point 45[,.]92/)).toBeVisible({ timeout: 15_000 });
 	await expect(weather.getByText(/maille d.environ 5 km pour l.instant/)).toBeVisible();
+	// Without the forecast at the point, its hourly rain is the 5 km cell's, and said so.
+	await expect(
+		weather.getByText(/pluie heure par heure, température, vent et jours\s: maille/)
+	).toBeVisible();
 	const steps = weather.getByRole('list', { name: "Pluie dans l'heure, par pas de 5 minutes" });
 	await expect(steps.getByRole('listitem')).toHaveCount(12);
-	// Each step at its time of day, its rate said with its unit.
-	await expect(steps.getByRole('listitem').first()).toHaveText(/^\s*\S+ mm\/h\s+\d{2}:\d{2}\s*$/);
+	// Each step at its time of day at the place, written as the card writes it (« 8 h 05 »), its rate said with its unit.
+	await expect(steps.getByRole('listitem').first()).toHaveText(/^\s*\S+ mm\/h\s+\d{1,2}\sh(\s\d{2})?\s*$/);
 	// Read at its time, never promised to be read again (the account's page reads once).
-	await expect(weather.getByText(/\(environ 1 km\), lue à \d{2}:\d{2}/)).toBeVisible();
+	await expect(weather.getByText(/\(environ 1 km\), lue à \d{1,2}\sh(\s\d{2})?/)).toBeVisible();
 	// The card of the place asked its node of the rain grid; the chip of the ribbon its 5 km cell, shared by every visitor. The
 	// position itself never went out.
 	expect(
@@ -71,12 +75,22 @@ test('a kept place whose forecast the API gave at its node too says so, not the 
 	await page.goto('/near?lang=fr#45.924,6.869,50');
 	const weather = page.getByRole('region', { name: 'Météo', exact: true });
 	await weather.getByText('Détail').click();
-	await expect(weather.getByText(/Pluie de l.heure, température et vent lus au point 45[,.]92/)).toBeVisible({
-		timeout: 15_000
-	});
+	// The hourly rain and the gusts are the point's too; only the chance of rain (with the UV and the later days) stays at 5 km.
+	await expect(
+		weather.getByText(
+			/Lus au point 45[,.]92.*la pluie de l.heure, et heure par heure la pluie, la température, le vent et les rafales/
+		)
+	).toBeVisible({ timeout: 15_000 });
+	await expect(
+		weather.getByText(/Seuls la probabilité de pluie, l.UV et les jours après le quatrième restent/)
+	).toBeVisible();
 	await expect(weather.getByText(/pour l.instant/)).toHaveCount(0);
 	await page.goto('/home?lang=fr#45.924,6.869,50');
-	await expect(page.getByText(/Température et vent lus au même point/)).toBeVisible({ timeout: 15_000 });
+	await expect(
+		page.getByText(
+			/Pluie heure par heure, température, vent et rafales lus au même point.*seule la probabilité reste/
+		)
+	).toBeVisible({ timeout: 15_000 });
 });
 
 test('a place nobody keeps stays read at its 5 km cell, in quarter hours', async ({ page }) => {

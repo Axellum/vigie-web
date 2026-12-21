@@ -303,5 +303,5 @@ export function gustHailMessage(
 			);
 		return t(lang, 'gustAlert.item', { place, what: parts.join(t(lang, 'gustAlert.and')) });
 	});
-	return { title, body: `${items.join(' ; ')}. ${credit}` };
+	return { title, body: `${items.join(t(lang, 'gustAlert.sep'))}. ${credit}` };
 }

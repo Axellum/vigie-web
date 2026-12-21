@@ -243,7 +243,7 @@ describe('a run', () => {
 		// The soonest first: the hail around 15:00, then the gusts' peak at 16:00 (Paris).
 		expect(message.notification).toEqual({
 			title: 'Rafales et grêle · Lorient',
-			body: `Lorient : grêle possible vers 15 h et rafales à 86 km/h vers 16 h. ${CREDIT}`
+			body: `Lorient\u00a0: grêle possible vers 15 h et rafales à 86 km/h vers 16 h. ${CREDIT}`
 		});
 		expect(message.data).toEqual({
 			url: '/',

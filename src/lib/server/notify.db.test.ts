@@ -41,8 +41,16 @@ vi.mock('$app/env/private', () => {
 const { collapseKey, resetFcm } = await import('./fcm');
 const { AppDeviceError, parseAppDevice, registerAppDevice } = await import('./appDevices');
 const { saveNativeDevice, saveSubscription } = await import('./push');
-const { collectAlerts, dispatchDeliveries, matchAndNotify, nextRetryDelayMs, resolveAlertExpiry } =
-	await import('./notify');
+const {
+	collectAlerts,
+	dispatchDeliveries,
+	matchAndNotify,
+	nextRetryDelayMs,
+	resolveAlertExpiry,
+	warningAlerts
+} = await import('./notify');
+const { addZone } = await import('./zones');
+const { warningsFromApi } = await import('../transform');
 const { serializeBatches } = (await import(
 	pathToFileURL(join(import.meta.dirname, '../../../e2e/pglite-batches.mjs')).href
 )) as { serializeBatches: (s: PGLiteSocketServer) => void };
@@ -1042,5 +1050,163 @@ describe('notify durable delivery outbox', () => {
 		// so test the concurrent deletion race via fcmEnabled=true when app_devices row is deleted inside deliverToAppDevice).
 		expect(deliveredOnce).toBe(false);
 		expect(await dispatchDeliveries(sql, { now: () => t0 })).toBe(0);
+	});
+});
+
+// The answer of `/v1/vigilances.geojson?country=FR` recorded on 20/12/2026, cut to the Landes (40) and the
+// Pyrénées-Atlantiques (64): the 3 + 6 yellow warnings of the bulletin of 09:21:52 UTC. Météo-France puts the time of
+// its bulletin in each identifier (`MF-VIGILANCE-64-3-2026-12-20T09:21:52Z`), and re-issues every warning still in
+// force at each bulletin: the bulletins before and after are the same answer with another time (and what changed).
+describe('notify: warnings re-issued at each bulletin of Météo-France', () => {
+	const recorded = JSON.parse(
+		readFileSync(join(import.meta.dirname, '../../../e2e/fixtures/vigilances-landes-pyrenees.json'), 'utf-8')
+	) as { features: { properties: Record<string, unknown> }[] };
+	const RECORDED_STAMP = '2026-12-20T09:21:52Z';
+	// Two towns of the Landes near the Pyrénées-Atlantiques: Labenne about 9 km from it, Tarnos about 3 km.
+	const labenne = { lat: 43.595, lon: -1.426 };
+	const tarnos = { lat: 43.541, lon: -1.461 };
+
+	/**
+	 * The bulletin of `stamp`: every warning of the recording, re-issued (its times moved as much as the bulletin's),
+	 * less those `keep` refuses, with `change`.
+	 */
+	function bulletin(
+		stamp: string,
+		now: Date,
+		opts: { keep?: (id: string) => boolean; change?: (id: string, p: Record<string, unknown>) => void } = {}
+	): Alert[] {
+		const body = structuredClone(recorded);
+		const shift = (Date.parse(stamp) - Date.parse(RECORDED_STAMP)) / 1000;
+		body.features = body.features.filter((f) => opts.keep?.(String(f.properties.identifier)) ?? true);
+		for (const f of body.features) {
+			f.properties.identifier = String(f.properties.identifier).replace(RECORDED_STAMP, stamp);
+			for (const k of ['sent_utc', 'effective_utc', 'onset_utc', 'expires_utc', 'ends_utc'])
+				if (typeof f.properties[k] === 'number') f.properties[k] = (f.properties[k] as number) + shift;
+			opts.change?.(String(f.properties.identifier), f.properties);
+		}
+		return warningAlerts(warningsFromApi('FR', body).data, now);
+	}
+
+	async function accountZoneAtLabenne() {
+		const [{ id: userId }] = await sql<{ id: string }[]>`
+			insert into users (id, name, lang) values (gen_random_uuid(), 'Personne', 'fr') returning id`;
+		const zoneId = await addZone(sql, userId, {
+			kind: 'circle',
+			name: 'Labenne',
+			...labenne,
+			radiusKm: 25,
+			minLevel: 'YELLOW',
+			kinds: ['VIGILANCE'],
+			profile: null
+		});
+		await sql`update zones set baseline_done = true where id = ${zoneId}`;
+		await saveNativeDevice(sql, userId, makeToken('bulletin'));
+		return { userId, zoneId };
+	}
+
+	/** Every FCM message sent, as the phone shows it. */
+	function phone() {
+		const shown: { tag: string; title: string; body: string; token: string }[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+				if (String(url) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				const m = JSON.parse(String(init.body)).message;
+				shown.push({
+					tag: m.data.tag,
+					title: m.notification.title,
+					body: m.notification.body,
+					token: m.token
+				});
+				return Response.json({ name: 'projects/vigie-test/messages/1' });
+			})
+		);
+		return shown;
+	}
+
+	const run = (now: Date, alerts: Alert[]) =>
+		matchAndNotify(sql, {
+			now: () => now,
+			jitter: () => 0,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts, complete: true })
+		});
+	const at = (iso: string) => new Date(iso);
+	const avis = (tag: string) => /MF-VIGILANCE-(\d+-\d+)-/.exec(tag)?.[1];
+
+	it('13. tells a warning once, not again at each bulletin that re-issues it; again when its level rises or it comes back', async () => {
+		await accountZoneAtLabenne();
+		const shown = phone();
+
+		// The morning bulletin: the 9 warnings are new.
+		await run(at('2026-12-20T05:05:00Z'), bulletin('2026-12-20T05:00:07Z', at('2026-12-20T05:05:00Z')));
+		expect(shown.map((m) => avis(m.tag)).sort()).toEqual(
+			['40-2', '40-3', '40-9', '64-1', '64-2', '64-3', '64-5', '64-8', '64-9'].sort()
+		);
+
+		// The bulletin of 09:21:52, as recorded: the same 9 warnings, at the same level. Nothing is new.
+		shown.length = 0;
+		await run(at('2026-12-20T09:27:00Z'), bulletin(RECORDED_STAMP, at('2026-12-20T09:27:00Z')));
+		expect(shown.map((m) => avis(m.tag))).toEqual([]);
+
+		// The bulletin of 15:00: the wind of the 64 rises to orange, the storms of the 40 end. Only the wind is told.
+		shown.length = 0;
+		await run(
+			at('2026-12-20T15:05:00Z'),
+			bulletin('2026-12-20T15:00:00Z', at('2026-12-20T15:05:00Z'), {
+				keep: (id) => !id.startsWith('MF-VIGILANCE-40-3-'),
+				change: (id, p) => {
+					if (id.startsWith('MF-VIGILANCE-64-1-')) p.level = 'ORANGE';
+				}
+			})
+		);
+		expect(shown.map((m) => avis(m.tag))).toEqual(['64-1']);
+		expect(shown[0].title).toMatch(/orange/i);
+
+		// The next morning: the wind is back to yellow (told orange already), the storms of the 40 come back: a new warning.
+		shown.length = 0;
+		await run(at('2026-12-21T05:05:00Z'), bulletin('2026-12-21T05:00:00Z', at('2026-12-21T05:05:00Z')));
+		expect(shown.map((m) => avis(m.tag))).toEqual(['40-3']);
+
+		// A later bulletin: the wind rises to orange again, a day after it fell back to yellow: told again.
+		shown.length = 0;
+		await run(
+			at('2026-12-21T15:05:00Z'),
+			bulletin('2026-12-21T15:00:00Z', at('2026-12-21T15:05:00Z'), {
+				change: (id, p) => {
+					if (id.startsWith('MF-VIGILANCE-64-1-')) p.level = 'ORANGE';
+				}
+			})
+		);
+		expect(shown.map((m) => avis(m.tag))).toEqual(['64-1']);
+	});
+
+	it('14. says when a warning falls beside the place of the zone, in its circle but not where the zone is', async () => {
+		await accountZoneAtLabenne();
+		// A place of the app, with a bell, at Tarnos: a circle of 10 km.
+		const tok = makeToken('tarnos');
+		const parsed = parseAppDevice({
+			token: tok,
+			lang: 'fr',
+			places: [{ name: 'Tarnos', ...tarnos, radiusKm: 10, minLevel: 'YELLOW' }]
+		});
+		if (parsed instanceof AppDeviceError) throw parsed;
+		await registerAppDevice(sql, parsed, 100);
+		await sql`update zones set baseline_done = true where device_id is not null`;
+		const shown = phone();
+
+		await run(at('2026-12-20T09:27:00Z'), bulletin(RECORDED_STAMP, at('2026-12-20T09:27:00Z')));
+
+		const of = (token: (t: string) => boolean, dep: string) => [
+			...new Set(shown.filter((m) => token(m.token) && avis(m.tag)?.startsWith(`${dep}-`)).map((m) => m.body))
+		];
+		const account = (t: string) => t.startsWith('bulletin');
+		const app = (t: string) => t === tok;
+		// The Landes, where both towns are: the zone or the place, as before.
+		expect(of(account, '40')).toEqual(['Zone\u00a0: Labenne']);
+		expect(of(app, '40')).toEqual(['Tarnos']);
+		// The Pyrénées-Atlantiques: in the circle, not where the town is. The notification says which area, and how far.
+		expect(of(account, '64')).toEqual(['Pyrénées-Atlantiques, à moins de 25 km de la zone\u00a0: Labenne']);
+		expect(of(app, '64')).toEqual(['Pyrénées-Atlantiques, à moins de 10 km de\u00a0: Tarnos']);
 	});
 });

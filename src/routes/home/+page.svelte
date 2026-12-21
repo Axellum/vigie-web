@@ -4,6 +4,7 @@
 	// air, the water and the mountains, the next five days and the shortcuts to the other views. The place is in the address
 	// (`#lat,lon,km`, as on the place's page), else the first place this browser follows, else the visitor chooses one; only a
 	// position rounded to the weather grid leaves the browser. A value the API did not give is left out.
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { onMount, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -21,7 +22,8 @@
 		type FollowedPlace,
 		type AccountKept
 	} from '#lib/followed.js';
-	import { homeAlerts, homeDays, rainQuarters, rainShare } from '#lib/homeBoard.js';
+	import { homeAlerts, homeDays, rainQuarters, rainBarWidth } from '#lib/homeBoard.js';
+	import { percent } from '#lib/format.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { parsePlace, placeHash, type Place } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
@@ -31,15 +33,24 @@
 	import { aqiBand } from '#lib/weatherCharts.js';
 	import {
 		atNight,
-		barHeight,
 		boardPalette,
+		gustWritten,
+		measuredNow,
 		rainBars,
 		rainColour,
 		rainFirst,
 		rainHalfHour,
+		rainHeadOf,
+		ratedPeak,
+		stepHeight,
+		NO_RATE_DASH,
+		boltSvg,
+		stormColour,
+		stormKey,
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
+	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -146,22 +157,8 @@
 	});
 
 	// The palette of the drawings follows the site's theme (the visitor's choice, else the system's).
-	let dark = $state(false);
-	onMount(() => {
-		const read = () => {
-			const set = document.documentElement.dataset.theme;
-			dark = set === 'dark' || (set !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-		};
-		read();
-		const observer = new MutationObserver(read);
-		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-		const media = matchMedia('(prefers-color-scheme: dark)');
-		media.addEventListener('change', read);
-		return () => {
-			observer.disconnect();
-			media.removeEventListener('change', read);
-		};
-	});
+	// The site's one reading of it (`siteTheme`), light until it is known.
+	const dark = $derived(siteTheme.dark ?? false);
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
 
 	// The place's own state, as on the map's "here": what the weather already sums up (the drought, the avalanche danger) is
@@ -220,19 +217,15 @@
 
 	// --- the rain of the hour
 	const bars = $derived(rainBars(w, now));
-	const first = $derived(rainFirst(bars, now));
+	const first = $derived(rainFirst(bars, now, measuredNow(w?.rain, now)));
 	const half = $derived(rainHalfHour(w?.rain));
 	const quarters = $derived(rainQuarters(bars, now));
-	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
-	const rainHead = $derived(
-		first == null
-			? null
-			: first === -1
-				? tr(half ? 'towns.dryHalfHour' : 'towns.dryHour')
-				: first === 0
-					? tr('towns.rainNow')
-					: tr('towns.rainIn', { minutes: first })
-	);
+	const peak = $derived(ratedPeak(bars));
+	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
+	const rainHead = $derived.by(() => {
+		const h = rainHeadOf(w, first, now);
+		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	});
 	const RAIN_W = 360,
 		RAIN_H = 56;
 
@@ -244,6 +237,11 @@
 
 	// --- the next days
 	const days = $derived(homeDays(w, now, lang));
+	// The figures of the days in the colours of their steps, as the card's (`stripTones`), in the theme of the palette (light until
+	// the site's is known). The rain, in the class of the radar of its rate (a day by its wettest hour), takes the site's theme
+	// itself (`siteTheme.tone`): null on the server, so no colour of rain is drawn before the theme is known, whether or not the
+	// weather is already there when the page is drawn.
+	const tone = $derived(dark ? 'dark' : 'light');
 
 	const hash = $derived(place ? placeHash(place, radiusKm) : '');
 	const title = $derived(place ? (placeName ?? f.where(place)) : tr('start.title'));
@@ -315,17 +313,24 @@
 			<section class="tile now" aria-labelledby="start-now">
 				<header>
 					<h2 id="start-now">{tr('start.now')} · {title}</h2>
-					<time class="data" datetime={new Date(now * 1000).toISOString()}>{f.hour(now)}</time>
+					<time class="data" datetime={new Date(now * 1000).toISOString()}>{f.hour(now, w?.utcOffsetS)}</time>
 				</header>
 				{#if c}
 					<div class="hero">
 						<span class="icon" aria-hidden="true">{@html iconSvg(P, kind, 64)}</span>
-						<span class="t">{f.deg(c.tempC, 1)}°</span>
+						{#if c.tempC != null}<span class="t" style:color={tempTone(tone, c.tempC)}>{f.deg(c.tempC)}°</span
+							>{/if}
 						<div class="d">
-							<b>{skyLabel(lang, c.code)}</b>
-							<span>{tr('board.feels', { t: f.deg(c.feelsLikeC, 1) })}</span>
+							{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
+							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC) })}</span>{/if}
 							{#if c.rainMm != null && c.rainMm > 0}
-								<span class="data rainy">{tr('start.rainNow', { v: f.unit(c.rainMm, 'mm') })}</span>
+								<!-- The rain of the last hour, a rate, in the colour of its class of the radar, as the card's. -->
+								{@const [before, after] = tr('start.rainNow', { v: '\u0000' }).split('\u0000')}
+								<span class="data"
+									>{before}<span style:color={rainTone(siteTheme.tone, c.rainMm)}
+										>{f.unit(c.rainMm, 'mm')}</span
+									>{after}</span
+								>
 							{/if}
 						</div>
 					</div>
@@ -342,9 +347,13 @@
 								<div>
 									<b class="data">{f.wind(c.windKmh)}</b>
 									<span
-										>{compass(lang, c.windDeg)}{#if c.gustKmh != null}{' · '}{tr('board.gusts', {
-												v: f.wind(c.gustKmh)
-											})}{/if}</span
+										>{#if c.windDeg != null}{compass(
+												lang,
+												c.windDeg
+											)}{/if}{#if c.windDeg != null && c.gustKmh != null}{' · '}{/if}{#if c.gustKmh != null}{tr(
+												'board.gusts',
+												{ v: f.wind(c.gustKmh) }
+											)}{/if}</span
 									>
 								</div>
 							</div>
@@ -377,7 +386,7 @@
 									/>
 								</svg>
 								<div>
-									<b class="data">{Math.round(c.humidityPct)} %</b>
+									<b class="data">{percent(lang, c.humidityPct)}</b>
 									<span>{tr('start.humidity')}</span>
 								</div>
 							</div>
@@ -407,22 +416,43 @@
 				{#if bars.length}
 					{#if rainHead}<p class="head">
 							{rainHead}{#if peak > 0}
-								<span class="muted">{' · '}{tr('board.peak', { v: f.unit(peak, 'mm/h') })}</span>{/if}
+								{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
+								<span class="muted"
+									>{' · '}{before}<span style:color={rainTone(siteTheme.tone, peak)}
+										>{f.unit(peak, 'mm/h')}</span
+									>{after}</span
+								>{/if}
 						</p>{/if}
 					<svg viewBox="0 0 {RAIN_W} {RAIN_H + 14}" class="bars" aria-hidden="true">
 						{#each bars as b, i (b.at)}
 							{@const bw = RAIN_W / bars.length}
-							{@const h = barHeight(b.r, RAIN_H - 4)}
-							<rect
-								x={i * bw + 2}
-								y={RAIN_H - h}
-								width={bw - 4}
-								height={h}
-								rx="3"
-								fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
-							/>
+							{@const h = stepHeight(b, RAIN_H - 4)}
+							{#if b.noRate}
+								<!-- A step wet with no rate known: a dashed outline, never a bar of a rain measured (the card's noRateMark). -->
+								<rect
+									class="no-rate"
+									x={i * bw + 2.5}
+									y={RAIN_H - h + 0.5}
+									width={bw - 5}
+									height={h - 1}
+									rx="3"
+									fill="none"
+									stroke={P.rainLight}
+									stroke-dasharray={NO_RATE_DASH}
+									vector-effect="non-scaling-stroke"
+								/>
+							{:else}
+								<rect
+									x={i * bw + 2}
+									y={RAIN_H - h}
+									width={bw - 4}
+									height={h}
+									rx="3"
+									fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
+								/>
+							{/if}
 							{#if i % Math.max(1, Math.round(bars.length / 3)) === 0 && b.known}
-								<text x={i * bw + 2} y={RAIN_H + 12} class="lbl">{f.hour(b.at)}</text>
+								<text x={i * bw + 2} y={RAIN_H + 12} class="lbl">{f.hour(b.at, w?.utcOffsetS)}</text>
 							{/if}
 						{/each}
 					</svg>
@@ -431,7 +461,11 @@
 							{#each quarters as q, i (q.from)}
 								<li>
 									<span>{tr('start.quarter', { from: i * 15, to: (i + 1) * 15 })}</span>
-									<b class="data">{f.unit(q.mm, 'mm', 2)}</b>
+									<!-- A quarter hour's rain by its rate (×4), in the class of the radar; one whose only rain has no rate known
+									     says the fact known, the word of the block's title, with no figure. -->
+									{#if q.mm != null}<b class="data" style:color={rainTone(siteTheme.tone, q.mm, 15, 2)}
+											>{f.unit(q.mm, 'mm', 2)}</b
+										>{:else}<b class="word">{tr('start.quarterRain')}</b>{/if}
 								</li>
 							{/each}
 						</ol>
@@ -440,7 +474,9 @@
 						<!-- A kept place: read at about 1 km; said when only quarter hours exist there. -->
 						<p class="fine">
 							{bars[0]?.minutes === 5
-								? tr(s.shownFineForecast ? 'start.rainFineAll' : 'start.rainFine', { time: f.hour(s.readAt) })
+								? tr(s.shownFineForecast ? 'start.rainFineAll' : 'start.rainFine', {
+										time: f.hour(s.readAt, w?.utcOffsetS)
+									})
 								: tr('w.rainQuarterOnly')}
 						</p>
 					{/if}
@@ -468,9 +504,14 @@
 				{/if}
 				<dl>
 					{#if w?.air && (w.air.pm25 != null || w.air.pm10 != null)}
+						<!-- The particles known only, each with its name, never a dash for the other. -->
+						{@const pm = [
+							[tr('start.pm25'), w.air.pm25],
+							[tr('start.pm10'), w.air.pm10]
+						].filter((p): p is [string, number] => p[1] != null)}
 						<div>
-							<dt>{tr('start.pm')}</dt>
-							<dd class="data">{f.unit(w.air.pm25, '', 1).trim()} / {f.unit(w.air.pm10, 'µg/m³', 1)}</dd>
+							<dt>{pm.map(([name]) => name).join(' / ')}</dt>
+							<dd class="data">{pm.map(([, v]) => f.unit(v, '', 1).trim()).join(' / ')} µg/m³</dd>
 						</div>
 					{/if}
 					{#if w?.river?.todayM3s != null}
@@ -496,23 +537,45 @@
 				{#if days.length}
 					<ol>
 						{#each days as d, i (d.date)}
+							{@const bar = rainBarWidth(days, d.mm)}
 							<li class:today={i === 0}>
-								<span class="name">{d.name}</span>
+								<span class="name"
+									>{d.name}{#if d.storm}<span
+											class="bolt-of"
+											role="img"
+											aria-label={tr(stormKey(d.storm))}
+											title={tr(stormKey(d.storm))}>{@html boltSvg(13, stormColour(P, d.storm))}</span
+										>{/if}</span
+								>
 								<span class="icon" aria-hidden="true">{@html iconSvg(P, d.kind, 34)}</span>
 								<span class="temps data"
-									><b>{f.deg(d.tmax)}°</b> <span class="muted">{f.deg(d.tmin)}°</span></span
+									><b style:color={tempTone(tone, d.tmax)}>{f.deg(d.tmax)}°</b>
+									<span class="muted" style:color={tempTone(tone, d.tmin)}>{f.deg(d.tmin)}°</span></span
 								>
-								<span class="rainbar" aria-hidden="true"
-									><span style:width="{Math.round(rainShare(days, d.mm) * 100)}%"></span></span
+								<!-- A bar on the wet days only; a dry day keeps its room, so that the days stay in line. -->
+								<span class="rainbar" class:dry={bar == null} aria-hidden="true"
+									><span style:width="{bar ?? 0}%"></span></span
 								>
 								<span class="facts data">
-									{#if d.mm != null}<span>{f.unit(d.mm, 'mm', 1)}</span>{/if}
-									{#if d.snowCm != null && d.snowCm > 0}<span class="snow">❄ {f.unit(d.snowCm, 'cm', 1)}</span
-										>{:else if d.rainProbabilityPct != null}<span class="muted">{d.rainProbabilityPct} %</span
+									{#if d.mm != null}<span
+											style:color={dayRainColour(siteTheme.tone, {
+												rainMm: d.mm,
+												rainPeakMmH: d.rainPeakMmH
+											})}>{f.unit(d.mm, 'mm', 1)}</span
+										>{/if}
+									{#if d.snowCm != null && d.snowCm > 0}<span
+											class="snow"
+											style:color={stripTone(tone, 'snow', d.snowCm)}>❄ {f.unit(d.snowCm, 'cm', 1)}</span
+										>{:else if d.rainProbabilityPct != null}<span
+											class="muted"
+											style:color={stripTone(tone, 'chance', d.rainProbabilityPct)}
+											>{percent(lang, d.rainProbabilityPct)}</span
 										>{/if}
 								</span>
 								{#if d.windMaxKmh != null}
-									<span class="wind data">
+									<!-- The gusts after the wind, never joined to it by a dash (the owner, 2026-12-20: "take the dash away"), when 5 km/h or
+										more above it, as on the card (board.ts, `gustWritten`). -->
+									<span class="wind data" style:color={stripTone(tone, 'wind', d.windMaxKmh)}>
 										{#if windTo(d.windDeg) != null}<svg
 												viewBox="0 0 24 24"
 												width="13"
@@ -522,14 +585,13 @@
 													><path d="M12 3 17 13h-4v8h-2v-8H7Z" fill="currentColor" /></g
 												></svg
 											>{/if}
-										<span
-											title={d.gustMaxKmh != null
-												? tr('board.gusts', { v: f.wind(d.gustMaxKmh) })
-												: undefined}
-											>{d.gustMaxKmh != null
-												? `${f.wind(d.windMaxKmh).split(' ')[0]}–${f.wind(d.gustMaxKmh)}`
-												: f.wind(d.windMaxKmh)}</span
-										>
+										<span>{f.wind(d.windMaxKmh)}</span>
+										{#if d.gustMaxKmh != null && gustWritten(d.windMaxKmh, d.gustMaxKmh)}<span
+												class="gust"
+												style:color={stripTone(tone, 'gust', d.gustMaxKmh)}
+												title={tr('board.gusts', { v: f.wind(d.gustMaxKmh) })}
+												>{tr('board.gustsShort', { v: f.wind(d.gustMaxKmh).split(' ')[0] })}</span
+											>{/if}
 									</span>
 								{/if}
 							</li>
@@ -750,9 +812,6 @@
 		font-size: 18px;
 		color: var(--ink);
 	}
-	.rainy {
-		color: var(--accent);
-	}
 	.minis {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -817,9 +876,13 @@
 		font-size: 11px;
 		color: var(--muted);
 	}
+	/* No colour of its own: a quarter hour written 0 is in the ink of the page, the others in their class (`rainTone`). */
 	.quarters b {
-		color: var(--accent);
 		font-size: 13px;
+	}
+	.quarters b.word {
+		font-weight: 600;
+		color: var(--ink);
 	}
 	.massif {
 		grid-area: massif;
@@ -897,6 +960,9 @@
 		display: block;
 		height: 100%;
 		background: var(--accent);
+	}
+	.rainbar.dry {
+		visibility: hidden;
 	}
 	.facts {
 		width: 100%;

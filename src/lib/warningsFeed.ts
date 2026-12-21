@@ -7,6 +7,7 @@
 // Nothing here makes a warning look fresher than it is: a reading carries the time the browser received it (its own clock),
 // is shared only while it is younger than what the asker accepts, never when the server said it came from an old copy, and a
 // country the answer does not give is `null` (the asker keeps what it had, or shows nothing: never a guess).
+import { keptOnFailure, pageStaleMs } from './staleCopy';
 import type { WarningsData } from './types';
 
 /** How long a reading may stand in for a new request: the time the site keeps a country's warnings (`TTL_S.warnings`) as the map's. */
@@ -19,6 +20,57 @@ export interface WarningsReading {
 	stale: boolean;
 	/** When the browser received it, in milliseconds (the browser's clock). */
 	fetchedAt: number;
+}
+
+/** A country whose warnings on show come from a copy the site could not read again, with the time of their bulletin. */
+export interface StaleWarnings {
+	cc: string;
+	generated: number | null;
+}
+
+/**
+ * The countries among `codes` whose warnings on show are a copy the site could not read again (`stale`: the API did not answer),
+ * in that order: the page says so with their time, never shows them as fresh.
+ */
+export function staleWarnings(
+	codes: readonly string[],
+	read: (cc: string) => { stale?: boolean; data?: { generated: number | null } } | undefined
+): StaleWarnings[] {
+	return codes.flatMap((cc) => {
+		const country = read(cc);
+		return country?.stale && country.data ? [{ cc, generated: country.data.generated }] : [];
+	});
+}
+
+/** The oldest warnings a page keeps on show when it cannot read them again, from their last fresh reading (`pageStaleMs`). */
+export const WARNINGS_STALE_MS = pageStaleMs(WARNINGS_REFRESH_MS);
+
+/** A country's warnings as a page keeps them: `freshAt`, when the browser last read them fresh (undefined: never). */
+export interface KeptWarnings {
+	data: WarningsData;
+	stale: boolean;
+	freshAt: number | undefined;
+}
+
+/**
+ * What a page shows of a country's warnings after reading them again: the new reading; when it failed, the warnings on show,
+ * marked old, while they were last read fresh less than `WARNINGS_STALE_MS` ago; else nothing (the page says that they could
+ * not be read). Never an old copy shown as fresh, nor kept past the bound.
+ */
+export function keptWarnings(
+	previous: Partial<KeptWarnings> | undefined,
+	reading: WarningsReading | null,
+	now: number
+): KeptWarnings | null {
+	if (reading)
+		return {
+			data: reading.data,
+			stale: reading.stale,
+			freshAt: reading.stale ? previous?.freshAt : reading.fetchedAt
+		};
+	if (previous?.data && keptOnFailure(previous.freshAt, now, WARNINGS_STALE_MS))
+		return { data: previous.data, stale: true, freshAt: previous.freshAt };
+	return null;
 }
 
 /** The address of the answer for these countries: upper case, sorted, once each, so that the same set is one address. */

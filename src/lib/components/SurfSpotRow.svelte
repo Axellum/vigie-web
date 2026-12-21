@@ -2,7 +2,7 @@
 	// One spot in short: the colour and the points of the current hour, the swell and the wind now, the best slot of the three
 	// days, and how far it is when a place is known. Every figure is the API's; what it did not give is left out.
 	import { number } from '#lib/format.js';
-	import type { Lang } from '#lib/i18n.js';
+	import { colon, type Lang } from '#lib/i18n.js';
 	import { band, slotLabel, surfText, swellText, type SurfSpotNow } from '#lib/surf.js';
 
 	let { lang, spot, km = null }: { lang: Lang; spot: SurfSpotNow; km?: number | null } = $props();
@@ -35,12 +35,14 @@
 				.join(' · ')}</span
 		>
 		{#if swell || wind}
-			<span class="small">{surfText(lang, 'now')} : {[swell, wind].filter(Boolean).join(' · ')}</span>
+			<span class="small"
+				>{surfText(lang, 'now')}{colon(lang)} {[swell, wind].filter(Boolean).join(' · ')}</span
+			>
 		{/if}
 		{#if spot.best}
 			<span class="small"
-				>{surfText(lang, 'bestShort')} : {slotLabel(lang, spot.best.t)} · {spot.best.points}/{spot.best
-					.outOf}</span
+				>{surfText(lang, 'bestShort')}{colon(lang)}
+				{slotLabel(lang, spot.best.t)} · {spot.best.points}/{spot.best.outOf}</span
 			>
 		{/if}
 	</span>

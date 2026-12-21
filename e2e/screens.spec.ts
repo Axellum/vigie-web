@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The page that sets a television screen up (/screens): choices in, the address of the screen out. The places are the ones of the mock
 // API (51 surf spots); the screen that the address opens is the one of /tv, whose data are the recorded ones of the spot `tv-hossegor`.

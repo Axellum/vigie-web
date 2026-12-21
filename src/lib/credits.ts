@@ -23,7 +23,12 @@ export function creditText(lang: Lang, text: string): string {
 /** The words the API adds to a credit (app/collectors: MeteoAlarm, disasters, tsunamis, Vigicrues), in French. */
 const ADDED_FR: { en: RegExp; fr: string }[] = [
 	{ en: /^Issued by (.+)$/, fr: 'Émis par $1' },
-	{ en: /^Last update of the flow: (.+)$/, fr: 'Dernière mise à jour des débits : $1' }
+	{ en: /^Last update of the flow: (.+)$/, fr: 'Dernière mise à jour des débits : $1' },
+	// The credit of a service of the WMO registry the API has no record of: its name and country as the registry gives them.
+	{
+		en: /^Source: (.+)\. Reuse terms not verified$/,
+		fr: 'Source : $1. Conditions de réutilisation non vérifiées'
+	}
 ];
 
 /** An ISO time of the API (« 2026-11-28T15:00:07Z ») in French words, Paris time; as it is when it is not one. */

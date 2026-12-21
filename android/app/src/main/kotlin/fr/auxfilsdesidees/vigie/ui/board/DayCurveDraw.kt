@@ -67,55 +67,16 @@ private const val BOTTOM_SIZE = 13f
  * strip (its [width] wide), and not kept when it would overlap one already placed (its dot goes too). A top's label is above
  * the curve, a bottom's under it, as the highest and the lowest of a day were.
  */
-internal fun DrawScope.placeTurns(m: TextMeasurer, f: CurveFrame, width: Float, peak: Float = PEAK_SIZE, bottom: Float = BOTTOM_SIZE, above: Float = 26f): List<PlacedTurn> {
-  val byTime = f.hours.withIndex().associate { (i, h) -> h.t to i }
-  val all = f.s.hours
-  val wanted =
-    f.s.turns.mapNotNull { t ->
-      val h = all.getOrNull(t.index) ?: return@mapNotNull null
-      val i = byTime[h.t] ?: return@mapNotNull null
-      Triple(t, h, f.points[i])
-    }
-  val boxes =
-    wanted.map { (t, h, at) ->
-      val text = "${HomeBoard.fmt(h.c)}°"
-      val w = textWidth(m, AnnotatedString(text), if (t.peak) peak else bottom, if (t.peak) FontWeight.Bold else FontWeight.Medium)
-      if (t.peak) DayCurve.Box(at.x - w / 2, at.y - above, w, peak * 1.2f) else DayCurve.Box(at.x - w / 2, at.y + 7, w, bottom * 1.2f)
-    }
-  val placed = DayCurve.placeLabels(boxes, 0f, width)
-  return wanted.mapIndexedNotNull { i, (t, h, at) -> placed[i]?.let { PlacedTurn(t.peak, at, it, "${HomeBoard.fmt(h.c)}°", h.c) } }
-}
+internal fun DrawScope.placeTurns(m: TextMeasurer, f: CurveFrame, width: Float, peak: Float = PEAK_SIZE, bottom: Float = BOTTOM_SIZE, above: Float = 26f): List<PlacedTurn> =
+  placeTurnsOf(f, width, peak, bottom, above) { text, isPeak -> textWidth(m, AnnotatedString(text), if (isPeak) peak else bottom, if (isPeak) FontWeight.Bold else FontWeight.Medium) }
 
 /**
  * The drawn sky's labels of the curve (the card's `daily`, vigie-api #285): the high and the low of each day at their hour (the
  * first of the hours that reach it), each inside the column of its day, for the same two figures every day; one not kept when it
  * would overlap one already placed.
  */
-internal fun DrawScope.placeDaily(m: TextMeasurer, f: CurveFrame, peak: Float, bottom: Float, above: Float): List<PlacedTurn> {
-  val laid = ArrayList<DayCurve.Box>()
-  val out = ArrayList<PlacedTurn>()
-  for (j in 0 until f.cols) {
-    val from = f.s.starts[f.first + j]
-    val to = f.s.starts[f.first + j + 1]
-    val day = f.hours.indices.filter { f.hours[it].t >= from && f.hours[it].t < to }
-    if (day.isEmpty()) continue
-    val top = day.maxBy { f.hours[it].c }
-    val dip = day.minBy { f.hours[it].c }
-    for ((i, isPeak) in if (dip == top) listOf(top to true) else listOf(top to true, dip to false)) {
-      val v = f.hours[i].c
-      val text = "${HomeBoard.fmt(v)}°"
-      val size = if (isPeak) peak else bottom
-      val w = textWidth(m, AnnotatedString(text), size, if (isPeak) FontWeight.Bold else FontWeight.Medium)
-      val at = f.points[i]
-      val x = (at.x - w / 2).coerceIn(f.cw * j + 2, maxOf(f.cw * j + 2, f.cw * (j + 1) - 2 - w))
-      val box = DayCurve.Box(x, if (isPeak) at.y - above else at.y + 7, w, size * 1.2f)
-      if (laid.any { box.x < it.x + it.w && it.x < box.x + box.w && box.y < it.y + it.h && it.y < box.y + box.h }) continue
-      laid += box
-      out += PlacedTurn(isPeak, at, box, text, v)
-    }
-  }
-  return out
-}
+internal fun DrawScope.placeDaily(m: TextMeasurer, f: CurveFrame, peak: Float, bottom: Float, above: Float): List<PlacedTurn> =
+  placeDailyOf(f, peak, bottom, above) { text, isPeak -> textWidth(m, AnnotatedString(text), if (isPeak) peak else bottom, if (isPeak) FontWeight.Bold else FontWeight.Medium) }
 
 /** The nights behind the curve: a dark band from sunset to sunrise of each column, over the height of the temperatures' zone, labels included. */
 internal fun DrawScope.drawNights(pal: BoardPalette, f: CurveFrame) {
@@ -169,32 +130,21 @@ internal fun DrawScope.drawCurveLine(pal: BoardPalette, f: CurveFrame) {
   drawPath(line, brush, style = Stroke(3.5f * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
+/** The width of a figure of the days measured as drawn: a top [peak] px bold, a bottom [bottom] px medium ([dayFigures]). */
+internal fun DrawScope.figureWidths(m: TextMeasurer, peak: Float = PEAK_SIZE, bottom: Float = BOTTOM_SIZE): (String, Boolean) -> Float =
+  { text, isPeak -> textWidth(m, AnnotatedString(text), if (isPeak) peak else bottom, if (isPeak) FontWeight.Bold else FontWeight.Medium) }
+
 /**
- * The temperatures of the [days] (a column each, [cw] wide, in a strip [w] wide and [height] tall): the highest and the lowest
- * as two curves around a band, a hollow dot and a label each, for the columns the one curve of [frame] does not cross; the
- * curve for those it crosses, with a hollow dot and a label on each top and bottom it has room to say. Without [frame], the
- * two curves of every day, as before. [yOf] is the ordinate (dp) of a temperature. [peak] and [bottom]: the sizes of the
- * labels of the highest and the lowest, the highest's top [above] px over its point (the Accueil: 16, 14 and 27, the card's
- * since 2026-12-12).
+ * The temperatures of the days on their columns ([days], [cw] wide, [w] in all, [height] tall, at [yOf]): the one curve of the
+ * hours where [frame] has one, else the highest and the lowest of each day joined by two curves and the band between them; their
+ * figures and the line of 0 °C as [figs] lays them out ([dayFigures]), the line under the curves.
  */
-internal fun DrawScope.drawTemps(
-  m: TextMeasurer,
-  pal: BoardPalette,
-  days: List<HomeBoard.DayColumn>,
-  cw: Float,
-  w: Float,
-  height: Float,
-  yOf: (Double) -> Float,
-  frame: CurveFrame?,
-  peak: Float = PEAK_SIZE,
-  bottom: Float = BOTTOM_SIZE,
-  above: Float = 26f,
-) {
+internal fun DrawScope.drawTemps(m: TextMeasurer, pal: BoardPalette, days: List<HomeBoard.DayColumn>, cw: Float, w: Float, height: Float, yOf: (Double) -> Float, frame: CurveFrame?, figs: DayFigures) {
   val k = density
   val nc = frame?.cols ?: 0
   val mx = days.mapIndexed { i, d -> Offset(cw * (i + 0.5f) * k, yOf(d.tmax) * k) }
   val mn = days.mapIndexed { i, d -> Offset(cw * (i + 0.5f) * k, yOf(d.tmin) * k) }
-  val placed = frame?.let { placeTurns(m, it, w, peak, bottom, above) }.orEmpty()
+  drawFreeze(m, pal, figs.freeze)
   // The curves in a layer of their own, so that the dots are hollow: the columns show through them.
   drawContext.canvas.saveLayer(Rect(0f, 0f, w * k, height * k), Paint())
   if (nc < days.size) {
@@ -218,19 +168,11 @@ internal fun DrawScope.drawTemps(
   }
   if (frame != null) drawCurveLine(pal, frame)
   (mx + mn).forEachIndexed { j, o -> if (j % days.size >= nc) drawCircle(Color.Black, 3.75f * k, o, blendMode = BlendMode.Clear) }
-  placed.forEach { drawCircle(Color.Black, 3.75f * k, Offset(it.at.x * k, it.at.y * k), blendMode = BlendMode.Clear) }
+  figs.placed.forEach { drawCircle(Color.Black, 3.75f * k, Offset(it.at.x * k, it.at.y * k), blendMode = BlendMode.Clear) }
   drawContext.canvas.restore()
-  days.forEachIndexed { i, d ->
-    if (i < nc) return@forEachIndexed
-    drawCircle(pal.temperature(d.tmax), 3.75f * k, mx[i], style = Stroke(2.5f * k))
-    drawCircle(pal.temperature(d.tmin), 3.75f * k, mn[i], style = Stroke(2.5f * k))
-    label(m, "${HomeBoard.fmt(d.tmax)}°", mx[i].x, yOf(d.tmax) - above, peak, pal.temperature(d.tmax), lineHeight = 1.2f)
-    label(m, "${HomeBoard.fmt(d.tmin)}°", mn[i].x, yOf(d.tmin) + 7, bottom, pal.temperature(d.tmin), FontWeight.Medium, 1.2f)
-  }
-  placed.forEach { t ->
-    val c = pal.temperature(t.value)
-    drawCircle(c, 3.75f * k, Offset(t.at.x * k, t.at.y * k), style = Stroke(2.5f * k))
-    val cx = (t.box.x + t.box.w / 2) * k
-    if (t.peak) label(m, t.text, cx, t.box.y, peak, c, lineHeight = 1.2f) else label(m, t.text, cx, t.box.y, bottom, c, FontWeight.Medium, 1.2f)
+  // Each figure after the hollow dot of the point it names.
+  for (f in figs.figures) {
+    f.dot?.let { drawCircle(pal.temperature(f.value), 3.75f * k, Offset(it.x * k, it.y * k), style = Stroke(2.5f * k)) }
+    label(m, f.text, f.x * k, f.top, f.size, f.ink, if (f.bold) FontWeight.Bold else FontWeight.Medium, 1.2f)
   }
 }

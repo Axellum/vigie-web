@@ -16,7 +16,10 @@ export const GET: RequestHandler = async ({ url }) => {
 	}
 	try {
 		const { value, stale } = hasPlace ? await getAuroraPlace(lat, lon) : await getAurora();
-		return json({ ...value, stale }, { headers: cacheHeaders(hasPlace ? TTL_S.auroraPlace : TTL_S.aurora) });
+		return json(
+			{ ...value, stale },
+			{ headers: cacheHeaders(hasPlace ? TTL_S.auroraPlace : TTL_S.aurora, stale) }
+		);
 	} catch (e) {
 		if (e instanceof BudgetError) {
 			return json(

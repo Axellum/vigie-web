@@ -1,3 +1,4 @@
+import { pageCacheControl, pageCopy, type Reading } from '#lib/server/pageCopy.js';
 import { ApiError, getAurora, getAuroraOval } from '#lib/server/vigie.js';
 import type { Aurora } from '#lib/sky.js';
 import type { FeatureCollection } from 'geojson';
@@ -8,16 +9,22 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 	let aurora: Aurora | null = null;
 	let oval: { features: FeatureCollection; forecast: number | null; attribution: string | null } | null =
 		null;
+	const reads: Reading[] = [];
 	try {
-		aurora = (await getAurora()).value;
+		const read = await getAurora();
+		reads.push(read);
+		aurora = read.value;
 	} catch (e) {
 		if (!(e instanceof ApiError)) throw e;
 	}
 	try {
-		oval = (await getAuroraOval()).value;
+		const read = await getAuroraOval();
+		reads.push(read);
+		oval = read.value;
 	} catch (e) {
 		if (!(e instanceof ApiError)) throw e;
 	}
-	setHeaders({ 'cache-control': 'public, max-age=60, s-maxage=120' });
-	return { aurora, oval, now: Math.floor(Date.now() / 1000) };
+	const copy = pageCopy(...reads);
+	setHeaders({ 'cache-control': pageCacheControl(copy, 'public, max-age=60, s-maxage=120') });
+	return { aurora, oval, now: Math.floor(Date.now() / 1000), copy };
 };

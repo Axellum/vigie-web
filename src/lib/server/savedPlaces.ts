@@ -99,7 +99,7 @@ export async function addPlace(
 		if (n >= cap) throw new PlaceError('full');
 		await tx.unsafe(
 			`insert into places (id, user_id, name, kind, lat, lon, radius_km, profile, position)
-			values ($1, $2, $3, 'place', $4, $5, $6, $7, $8)`,
+			values ($1, $2, $3, 'place', round($4::numeric, 2)::float8, round($5::numeric, 2)::float8, $6, $7, $8)`,
 			[id, userId, place.name, place.lat, place.lon, place.radiusKm, place.profile, next]
 		);
 	});
@@ -137,7 +137,7 @@ export async function mergePlaces(
 			}
 			await tx.unsafe(
 				`insert into places (id, user_id, name, kind, lat, lon, radius_km, profile, position)
-				values ($1, $2, $3, 'place', $4, $5, $6, $7, $8)`,
+				values ($1, $2, $3, 'place', round($4::numeric, 2)::float8, round($5::numeric, 2)::float8, $6, $7, $8)`,
 				[randomUUID(), userId, item.name, item.lat, item.lon, item.radiusKm, item.profile, nextPos]
 			);
 			points.push({ lat: item.lat, lon: item.lon });
@@ -170,8 +170,8 @@ export async function updatePlace(
 	await sql.begin(async (tx) => {
 		const updated = await tx.unsafe(
 			`update places set name = $3, radius_km = $4, profile = $5,
-				lat = round($6::numeric, case kind when 'home' then 2 else 3 end)::float8,
-				lon = round($7::numeric, case kind when 'home' then 2 else 3 end)::float8
+				lat = round($6::numeric, 2)::float8,
+				lon = round($7::numeric, 2)::float8
 			where id = $1 and user_id = $2 returning id`,
 			[placeId, userId, place.name, place.radiusKm, place.profile, place.lat, place.lon]
 		);

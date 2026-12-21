@@ -4,9 +4,12 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.BeachTide
+import fr.auxfilsdesidees.vigie.data.DangerBand
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RatingBand
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.TideSources
 import fr.auxfilsdesidees.vigie.ui.Words
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -102,12 +105,26 @@ object NearbyBoard {
 
   fun days7Note(): String = Lang.pick("pluie, vent le plus fort, UV au plus", "rain, strongest wind, peak UV")
 
-  fun beachCredit(seaCredit: String?, provider: String?, hasTide: Boolean, hasQuality: Boolean): String =
+  /**
+   * « marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, doi.org/…, constantes arrondies) et REFMAR (Shom,
+   * Licence Ouverte 2.0, refmar.shom.fr), pas pour la navigation »: its sources in short, with the links the answer's
+   * `attribution` gives (`/v1/tides`; [TideSources]); when the app cannot say it all, their names then the `attribution` as the
+   * API writes it; without a source when the answer names none.
+   */
+  fun tideCredit(model: String?, attribution: String? = null): String {
+    val sources = TideSources.pointNames(model, attribution)
+    val head =
+      if (sources != null) Lang.pick("marée calculée par Vigie avec $sources, pas pour la navigation", "tide computed by Vigie with $sources, not for navigation")
+      else Lang.pick("marée calculée par Vigie, pas pour la navigation", "tide computed by Vigie, not for navigation")
+    return TideSources.rawCredit(model, attribution)?.let { head + Lang.pick(" : ", ": ") + it } ?: head
+  }
+
+  fun beachCredit(seaCredit: String?, provider: String?, tide: BeachTide?, hasQuality: Boolean): String =
     listOfNotNull(
         Lang.pick("Plage : © les contributeurs d’OpenStreetMap (ODbL), IGN", "Beach: © OpenStreetMap contributors (ODbL), IGN"),
         seaCredit?.let { Lang.pick("mer : $it", "sea: $it") },
         provider?.let { Lang.pick("temps : $it", "weather: $it") },
-        if (hasTide) Lang.pick("marée calculée par Vigie (EOT20), pas pour la navigation", "tide computed by Vigie (EOT20), not for navigation") else null,
+        tide?.let { tideCredit(it.model, it.attribution) },
         if (hasQuality) Lang.pick("eau de baignade : ministère de la Santé", "bathing water: French Ministry of Health") else null,
         Lang.pick("lever et coucher du soleil calculés par Vigie", "sunrise and sunset computed by Vigie"),
       )
@@ -134,12 +151,26 @@ object NearbyBoard {
 
   fun hoursBottomTitle(): String = Lang.pick("24 heures en bas", "24 hours at the bottom")
 
+  /**
+   * The wind of the hours and of the days of an area is the model's, 10 m above the ground of its cell: not the summit's, the wind
+   * does not follow the height asked (the study of 2026-12-21). Said so wherever it is shown.
+   */
+  fun windAt10(): String = Lang.pick("vent à 10${NBSP}m", "wind at 10${NBSP}m")
+
+  fun hoursTopNote(topM: Int?): String = listOfNotNull(topM?.let(::metres), windAt10()).joinToString(" · ")
+
   fun hoursBottomNote(footM: Int?, hasIso: Boolean): String =
-    listOfNotNull(footM?.let(::metres), Lang.pick("iso 0 en km", "0°C level in km").takeIf { hasIso }).joinToString(" · ")
+    listOfNotNull(footM?.let(::metres), Lang.pick("iso 0 en km", "0°C level in km").takeIf { hasIso }, windAt10()).joinToString(" · ")
 
   fun daysTopTitle(): String = Lang.pick("7 jours en haut", "7 days at the top")
 
-  fun daysTopNote(): String = Lang.pick("neige fraîche en cm", "fresh snow in cm")
+  fun daysTopNote(): String = Lang.pick("neige fraîche en cm · ", "fresh snow in cm · ") + windAt10()
+
+  /**
+   * The fresh snow of a day under its column, in cm: « 2,5 », and « 0 » for a day without any (under 0,1 cm): a value the API
+   * gives, never a dash (the card's `snow_none` says it in words).
+   */
+  fun freshSnowUnder(cm: Double): String = if (cm >= 0.1) HomeBoard.fmt(cm, 1) else "0"
 
   fun skiCredit(bulletinAttribution: String?, snowCredit: String?, provider: String?): String =
     listOfNotNull(
@@ -161,7 +192,7 @@ object NearbyBoard {
   fun feelsWindLine(feelsLikeC: Double?, windKmh: Double?): String =
     listOfNotNull(
         feelsLikeC?.let { Lang.pick("ressenti ${HomeBoard.fmt(it)}°", "feels like ${HomeBoard.fmt(it)}°") },
-        windKmh?.let { Lang.pick("vent ${HomeBoard.fmt(it)} km/h", "wind ${HomeBoard.fmt(it)} km/h") },
+        windKmh?.let { Lang.pick("vent (10${NBSP}m) ${HomeBoard.fmt(it)} km/h", "wind (10${NBSP}m) ${HomeBoard.fmt(it)} km/h") },
       )
       .joinToString(" · ")
 
@@ -297,8 +328,19 @@ object NearbyBoard {
 
   // ------------------------------------------------------------------------------------------------------- a beach kept
 
-  /** A tile of a beach kept: its name in capitals, its value (and unit), a line under it. */
-  data class Tile(val key: String, val value: String, val unit: String? = null, val detail: String = "", val tone: String? = null, val tempC: Double? = null)
+  /**
+   * A tile of a beach kept: its name in capitals, its value (and unit), a line under it; [detailTempC] the temperature written in
+   * that line (the feels-like), in the colour of its temperature as the card writes it.
+   */
+  data class Tile(
+    val key: String,
+    val value: String,
+    val unit: String? = null,
+    val detail: String = "",
+    val tone: String? = null,
+    val tempC: Double? = null,
+    val detailTempC: Double? = null,
+  )
 
   /**
    * The tiles of a beach kept, three a row: the sea, the swell, the water, the wind, the air, the UV, the showers, the current
@@ -322,11 +364,12 @@ object NearbyBoard {
       out += Tile(Lang.pick("Vent", "Wind"), HomeBoard.fmt(w), "km/h", more.joinToString(" · "), "wind")
     }
     p.tempC?.let { t ->
+      val feels = p.feelsLikeC.takeIf { p.humidityPct == null }
       val more =
         p.humidityPct?.let { Lang.pick("humidité ${HomeBoard.fmt(it)}${NBSP}%", "humidity ${HomeBoard.fmt(it)}${NBSP}%") }
-          ?: p.feelsLikeC?.let { Lang.pick("ressenti ${HomeBoard.fmt(it)}°", "feels like ${HomeBoard.fmt(it)}°") }
+          ?: feels?.let { Lang.pick("ressenti ${HomeBoard.fmt(it)}°", "feels like ${HomeBoard.fmt(it)}°") }
           ?: ""
-      out += Tile("Air", "${HomeBoard.fmt(t)}°", detail = more, tempC = t)
+      out += Tile("Air", "${HomeBoard.fmt(t)}°", detail = more, tempC = t, detailTempC = feels)
     }
     p.uvIndex?.let { u ->
       val (word, tone) = uv(u)
@@ -392,8 +435,127 @@ object NearbyBoard {
     return heights.mapNotNull(b::levelAt).maxOrNull()
   }
 
-  /** The height above which the highest level of the bulletin holds (« 3 au-dessus de 3 000 m »); null when it holds everywhere. */
+  /** The bands of altitude worth a line: only when the danger changes with the altitude. */
+  private fun altitudeBands(ratings: List<DangerBand>): List<RatingBand> {
+    val bands = ratings.filter { it.lowerM != null || it.upperM != null }
+    return if (bands.size > 1 && bands.map { it.level }.toSet().size > 1)
+      bands.map { RatingBand(it.level, it.lowerM, it.upperM, it.period) }
+    else emptyList()
+  }
+
+  private fun heightRank(r: RatingBand): Int =
+    when {
+      r.lowerM != null -> 0
+      r.upperM != null -> 1
+      else -> 2
+    }
+
+  private fun periodRank(period: String?): Int =
+    when (period) {
+      "earlier" -> 0
+      "later" -> 2
+      else -> 1
+    }
+
+  /**
+   * The bands of a bulletin worth a line (same rule as the site's `ratingBands` in `avalanches.ts` / vigie-api#380):
+   * without `earlier`/`later`, only when the danger changes with the altitude; with them, every band with its part of the day,
+   * upper bands first and each in the order of its day, the same level at both parts merged into one whole-day line, and a
+   * trailing maximum line when every band stays under [AvalancheBulletin.maxLevel].
+   */
+  fun ratingBands(b: AvalancheBulletin): List<RatingBand> {
+    if (b.bands.none { it.period != null }) return altitudeBands(b.bands)
+    val kept = LinkedHashMap<String, RatingBand>()
+    for (r in b.bands) {
+      val key = "${r.level}|${r.lowerM ?: ""}|${r.upperM ?: ""}"
+      val had = kept[key]
+      if (had == null) kept[key] = RatingBand(r.level, r.lowerM, r.upperM, r.period)
+      else if (had.period != r.period) kept[key] = had.copy(period = null)
+    }
+    val bands = kept.values.toMutableList()
+    if (bands.none { it.period != null }) {
+      return altitudeBands(bands.map { DangerBand(it.level, it.lowerM, it.upperM, it.period) })
+    }
+    bands.sortWith(compareBy<RatingBand>({ heightRank(it) }, { periodRank(it.period) }, { -it.level }))
+    val most = bands.maxOf { it.level }
+    if (b.maxLevel != null && most < b.maxLevel) {
+      bands += RatingBand(b.maxLevel, null, null, peak = true)
+    }
+    return bands
+  }
+
+  /** Whether the lines of a bulletin say its danger changes during the day. */
+  fun changesInTheDay(bands: List<RatingBand>): Boolean = bands.any { it.period != null || it.peak }
+
+  /** The bands to draw on the altitude bar: unchanged when there are no periods, merged otherwise (same level both parts). */
+  fun chartBands(b: AvalancheBulletin): List<DangerBand> {
+    if (b.bands.none { it.period != null }) return b.bands
+    val kept = LinkedHashMap<String, DangerBand>()
+    for (r in b.bands) {
+      val key = "${r.level}|${r.lowerM ?: ""}|${r.upperM ?: ""}"
+      val had = kept[key]
+      if (had == null) kept[key] = r.copy(period = null)
+    }
+    return kept.values.toList()
+  }
+
+  /** The altitude wording of a rating band, or null when it spans every altitude. */
+  fun elevationText(band: RatingBand): String? =
+    when {
+      band.lowerM != null && band.upperM != null ->
+        Lang.pick("de ${metres(band.lowerM)} à ${metres(band.upperM)}", "from ${metres(band.lowerM)} to ${metres(band.upperM)}")
+      band.lowerM != null -> Lang.pick("au-dessus de ${metres(band.lowerM)}", "above ${metres(band.lowerM)}")
+      band.upperM != null -> Lang.pick("au-dessous de ${metres(band.upperM)}", "below ${metres(band.upperM)}")
+      else -> null
+    }
+
+  /** A line of the levels in words, after its level: "d’abord, …" / "puis, …" ("earlier, …" / "later, …"), never an hour. */
+  fun bandText(band: RatingBand): String {
+    if (band.peak) return Lang.pick("maximum du bulletin", "bulletin maximum")
+    val whenPart =
+      when (band.period) {
+        "earlier" -> Lang.pick("d’abord, ", "earlier, ")
+        "later" -> Lang.pick("puis, ", "later, ")
+        else -> ""
+      }
+    val elev = elevationText(band) ?: if (band.period != null) Lang.pick("à toutes les altitudes", "at every altitude") else ""
+    return whenPart + elev
+  }
+
+  /** « 2 · Limité » / « 2 · Moderate ». */
+  fun avalancheLevelLabel(level: Int): String {
+    val word = HomeBoard.avalancheWord(level, Lang.en).replaceFirstChar { it.titlecase(upperLocale()) }
+    return "$level · $word"
+  }
+
+  /** Styled parts of a day-change line under the main level: "D’abord, à toutes les altitudes : 2 · Limité". */
+  fun dayBandParts(band: RatingBand): List<Part> {
+    val label = bandText(band).replaceFirstChar { it.titlecase(upperLocale()) }
+    val level = Part(avalancheLevelLabel(band.level), HomeBoard.avalancheTone(band.level), bold = true)
+    // A level of the whole day at every height, among bands that change: nothing to say before it, as on the site.
+    return if (label.isEmpty()) listOf(level) else listOf(Part(if (Lang.en) "$label: " else "$label${NBSP}: "), level)
+  }
+
+  fun dayBandLine(band: RatingBand): String = dayBandParts(band).joinToString("") { it.text }
+
+  fun peakLevelLabel(max: Int): String = Lang.pick("$max (maximum du bulletin)", "$max (bulletin maximum)")
+
+  /**
+   * The line under the level of an area. The bulletin goes higher than the area: « 3 plus haut », as it always said, or, when
+   * the level changes during the day, « 3 (maximum du bulletin) », the lines of the day saying where and when. Else the massif.
+   */
+  fun levelNote(level: Int, b: AvalancheBulletin): String {
+    val max = b.maxLevel
+    return when {
+      max == null || max <= level -> b.region?.let(::massifLabel) ?: ""
+      changesInTheDay(ratingBands(b)) -> peakLevelLabel(max)
+      else -> higherUpLabel(max)
+    }
+  }
+
+  /** The height above which the highest level of the bulletin holds (« 3 au-dessus de 3 000 m »); null when it holds everywhere or changes in the day. */
   fun threshold(b: AvalancheBulletin): Int? {
+    if (changesInTheDay(ratingBands(b))) return null
     val max = b.maxLevel ?: return null
     return b.bands.filter { it.level == max }.mapNotNull { it.lowerM }.minOrNull()
   }
@@ -435,7 +597,7 @@ object NearbyBoard {
     val level = b?.let { areaLevel(a, it) }
     if (b != null && level != null && level in 1..5) {
       out += Part(Lang.pick("Avalanches${NBSP}: ", "Avalanches: "))
-      out += Part("$level ${HomeBoard.avalancheWord(level)}", HomeBoard.avalancheTone(level), bold = true)
+      out += Part("$level ${HomeBoard.avalancheWord(level, Lang.en)}", HomeBoard.avalancheTone(level), bold = true)
       val max = b.maxLevel
       val above = threshold(b)
       out += Part(
@@ -458,14 +620,121 @@ object NearbyBoard {
     return out.let { parts -> if (parts.isNotEmpty()) parts.dropLast(1) + parts.last().copy(text = parts.last().text.trimEnd()) else parts }
   }
 
-  /** The 0 °C isotherm of the hour under way, to 100 m; null where the model does not give it. */
-  fun freezingNow(p: PointNow, now: Long): Int? {
-    val h = p.hours.lastOrNull { it.timeUtc <= now && it.freezingLevelM != null } ?: p.hours.firstOrNull { it.freezingLevelM != null } ?: return null
-    return ((h.freezingLevelM!! / 100).roundToInt() * 100)
+  /** How the 0 °C isotherm of an hour stands against the temperatures of the area ([isoOf]). */
+  enum class IsoKind { MODEL, DERIVED, BELOW, ABOVE }
+
+  /**
+   * The 0 °C isotherm of an hour as the page shows it: [m] the level (the model's or Vigie's), or the height it is beyond;
+   * [inversion] the model's kept in an inversion (colder at the foot than at the top).
+   */
+  data class Iso(val kind: IsoKind, val m: Double, val atTop: Boolean = false, val inversion: Boolean = false)
+
+  /**
+   * The 0 °C isotherm of an hour against the temperatures of the top and of the foot, each at the height it is read at (the card's
+   * `isoOfHour`; the study of 2026-12-21, ADR 0103 of the API): a level above a height where the air is below 0 °C, or under one
+   * where it is above, contradicts them and is not shown as the model's. Both below 0 °C: 0 °C under the foot; both above: above
+   * the top; a foot above 0 °C and a top below: Vigie places it on the straight line between them ([IsoKind.DERIVED]); one
+   * temperature only: under or above its height. A temperature whose height is unknown says nothing. Null without a level.
+   * An inversion (below 0 °C at the foot, above it at the top): the air does not cool going up, the rule (which supposes it does)
+   * says nothing, and no level is placed between the two temperatures; the model's stays ([Iso.inversion], the review of the card).
+   */
+  fun isoOf(level: Double?, topC: Double?, topM: Double?, footC: Double?, footM: Double?): Iso? {
+    if (level == null) return null
+    val tt = topC?.takeIf { topM != null }
+    val tb = footC?.takeIf { footM != null }
+    if (tt != null && tb != null && tb < 0 && tt > 0) return Iso(IsoKind.MODEL, level, inversion = true)
+    fun wrong(t: Double?, m: Double?) = t != null && m != null && ((t < 0 && level > m) || (t > 0 && level < m))
+    if (!wrong(tt, topM) && !wrong(tb, footM)) return Iso(IsoKind.MODEL, level)
+    if (tt != null && tb != null && topM != null && footM != null) {
+      if (tt < 0 && tb < 0) return Iso(IsoKind.BELOW, footM)
+      if (tt > 0 && tb > 0) return Iso(IsoKind.ABOVE, topM, atTop = true)
+      if (topM > footM) return Iso(IsoKind.DERIVED, footM + (topM - footM) * tb / (tb - tt))
+    }
+    // One end says it (the other unknown or at 0 °C): under or above that end.
+    return if (tb != null && tb != 0.0 && footM != null) Iso(if (tb < 0) IsoKind.BELOW else IsoKind.ABOVE, footM)
+    else Iso(if ((tt ?: 0.0) < 0) IsoKind.BELOW else IsoKind.ABOVE, topM ?: level, atTop = true)
   }
 
-  /** The 0 °C isotherm in km at an hour (« 3,1 »), for the line under the hours at the foot; null without it. */
-  fun freezingKm(p: PointNow, ts: Long): String? = p.hours.firstOrNull { it.timeUtc == ts }?.freezingLevelM?.let { HomeBoard.fmt(it / 1000, 1) }
+  /**
+   * The isotherm of the hour [ts]: the level read on the foot's point (the top's without it; the same at every height since ADR
+   * 0103 of the API), against the temperatures of both points at the heights they were asked at.
+   */
+  fun isoAt(top: PointNow?, foot: PointNow?, ts: Long): Iso? {
+    val f = foot?.takeIf { it !== top }
+    val level = (f ?: top)?.hours?.firstOrNull { it.timeUtc == ts }?.freezingLevelM ?: return null
+    val th = top?.hours?.firstOrNull { it.timeUtc == ts }
+    val fh = f?.hours?.firstOrNull { it.timeUtc == ts }
+    return isoOf(level, th?.tempC, top?.elevationM, fh?.tempC, f?.elevationM)
+  }
+
+  /** What the temperatures say of an isotherm beyond an end (« 0 °C sous le pied »). */
+  fun isoSaid(g: Iso): String =
+    when {
+      g.kind == IsoKind.BELOW && !g.atTop -> Lang.pick("0${NBSP}°C sous le pied", "0${NBSP}°C below the base")
+      g.kind == IsoKind.BELOW -> Lang.pick("0${NBSP}°C sous le haut", "0${NBSP}°C below the top")
+      g.atTop -> Lang.pick("0${NBSP}°C au-dessus du haut", "0${NBSP}°C above the top")
+      else -> Lang.pick("0${NBSP}°C au-dessus du pied", "0${NBSP}°C above the base")
+    }
+
+  /**
+   * The tile of the 0 °C isotherm of the hour under way (the last hour begun that gives it, or the first that does): its value and
+   * what it says when it is not the model's (null: the model's, the moment of the day under it). The model's and Vigie's to 100 m
+   * (Vigie's after « ≈ »), the height of an end as it is after « < » or « > »; null without an isotherm. Judged against the
+   * temperatures the blocks above it show, those of now, not the hour's: near 0 °C their signs may differ, and « 0 °C sous le
+   * pied » under a foot shown at +1° is the contradiction the rule is for (the review of #448).
+   */
+  fun freezingNow(top: PointNow?, foot: PointNow?, now: Long): Pair<String, String?>? {
+    val p = foot ?: top ?: return null
+    val h = p.hours.lastOrNull { it.timeUtc <= now && it.freezingLevelM != null } ?: p.hours.firstOrNull { it.freezingLevelM != null } ?: return null
+    val f = foot?.takeIf { it !== top }
+    val g = isoOf(h.freezingLevelM, top?.tempC, top?.elevationM, f?.tempC, f?.elevationM) ?: return null
+    val hundreds = { m: Double -> metres((m / 100).roundToInt() * 100) }
+    return when (g.kind) {
+      IsoKind.MODEL -> hundreds(g.m) to null
+      IsoKind.DERIVED -> "≈${NBSP}${hundreds(g.m)}" to Lang.pick("calcul de Vigie entre pied et haut", "Vigie’s, between base and top")
+      else -> "${if (g.kind == IsoKind.BELOW) "<" else ">"}${NBSP}${metres(g.m.roundToInt())}" to
+        Lang.pick("${isoSaid(g)}, d’après les températures", "${isoSaid(g)}, from the temperatures")
+    }
+  }
+
+  /**
+   * The 0 °C isotherm in km at an hour (« 3,1 »), for the line under the hours at the foot: « ≈1,5 » placed by Vigie, « <1,1 » or
+   * « >2,4 » beyond an end by the temperatures, rounded outward so as to stay true; null without it.
+   */
+  fun freezingKm(top: PointNow?, foot: PointNow?, ts: Long): String? {
+    val g = isoAt(top, foot, ts) ?: return null
+    return when (g.kind) {
+      IsoKind.MODEL -> HomeBoard.fmt(g.m / 1000, 1)
+      IsoKind.DERIVED -> "≈" + HomeBoard.fmt(g.m / 1000, 1)
+      IsoKind.BELOW -> "<" + HomeBoard.fmt(kotlin.math.ceil(g.m / 100) / 10, 1)
+      IsoKind.ABOVE -> ">" + HomeBoard.fmt(kotlin.math.floor(g.m / 100) / 10, 1)
+    }
+  }
+
+  /**
+   * The words under the hours at the foot when the 0 °C isotherm of one of them [ts] is not the model's, or is the model's kept in
+   * an inversion; null when all are the model's without one.
+   */
+  fun isoNote(top: PointNow?, foot: PointNow?, ts: List<Long>): String? {
+    val isos = ts.mapNotNull { isoAt(top, foot, it) }
+    val kinds = isos.map { it.kind }.toSet()
+    val parts =
+      listOfNotNull(
+        Lang.pick("≈ placée par Vigie entre les températures du pied et du haut", "≈ placed by Vigie between the temperatures of the base and of the top")
+          .takeIf { IsoKind.DERIVED in kinds },
+        Lang.pick("< et >${NBSP}: au-delà du pied ou du haut d’après ces températures", "< and >: beyond the base or the top by those temperatures")
+          .takeIf { IsoKind.BELOW in kinds || IsoKind.ABOVE in kinds },
+      )
+    val contradicted =
+      parts.takeIf { it.isNotEmpty() }?.let {
+        Lang.pick("Iso 0${NBSP}: ", "0°C level: ") + it.joinToString(Lang.pick("${NBSP}; ", "; ")) +
+          Lang.pick(", là où celle du modèle les contredisait.", ", where the model’s contradicted them.")
+      }
+    val inversion =
+      Lang.pick("Plus froid au pied qu’en haut (inversion)${NBSP}: l’iso 0 reste celle du modèle.", "Colder at the base than at the top (inversion): the 0°C level stays the model’s.")
+        .takeIf { isos.any { it.inversion } }
+    return listOfNotNull(contradicted, inversion).joinToString(" ").ifEmpty { null }
+  }
 
   private val PROBLEMS =
     mapOf(

@@ -9,8 +9,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
+import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.roundToInt
 
 /**
@@ -166,27 +168,26 @@ data class WidgetColors(
   val hollow: Color,
   val useShadow: Boolean,
 ) {
-  /** High-contrast temperature color adapted to both dark and light translucent cards. */
-  fun temperature(c: Double?): Color {
-    if (c == null) return text
-    val stops = doubleArrayOf(-10.0, 0.0, 12.0, 24.0, 36.0)
-    val ramp =
-      if (isLight) {
-        listOf(Color(0xFF1D5FA8), Color(0xFF0E7490), Color(0xFF0E7A4E), Color(0xFFB4690E), Color(0xFFC23B22))
-      } else {
-        listOf(Color(0xFF7FB2FF), Color(0xFF5CD6FF), Color(0xFF7BE495), Color(0xFFFFC94A), Color(0xFFFF6B4A))
-      }
-    if (c <= stops[0]) return ramp[0]
-    for (i in 1 until stops.size) {
-      if (c <= stops[i]) {
-        return lerp(ramp[i - 1], ramp[i], ((c - stops[i - 1]) / (stops[i] - stops[i - 1])).toFloat())
-      }
-    }
-    return ramp.last()
+  /**
+   * The grounds of the widget's temperatures: its two surfaces as they are at full opacity (the wallpaper under a translucent
+   * widget is not known; under [WidgetAppearance.SHADOW_BELOW_PCT] a dark widget's text gets a shadow instead).
+   */
+  val grounds: List<Color> by lazy {
+    val s = listOf(surfaceTop, surfaceBottom).filter { it.alpha > 0f }.map { it.copy(alpha = 1f) }
+    s.ifEmpty { TempScale.CARD_GROUNDS.getValue(if (isLight) TempScale.Theme.Light else TempScale.Theme.Dark) }
   }
 
-  /** Color for a rain intensity in mm/h. */
-  fun rainOf(mmH: Double): Color = if (mmH >= 3.0) rainHeavy else if (mmH >= 1.0) rain else rainLight
+  /** The colour of a temperature as written with [digits] decimals ([TempScale]), readable on the widget's [grounds]; [text] without one. */
+  fun temperature(c: Double?, digits: Int = 0): Color =
+    if (c == null) text else TempScale.table(if (isLight) TempScale.Theme.Light else TempScale.Theme.Dark, grounds).of(c, digits)
+
+  /** The colour of a rain rate in mm/h, by its word ([RainRate]): light under 2, moderate under 8, heavy from 8. */
+  fun rainOf(mmH: Double): Color =
+    when (RainRate.level(mmH)) {
+      RainRate.Level.Heavy -> rainHeavy
+      RainRate.Level.Moderate -> rain
+      RainRate.Level.Light -> rainLight
+    }
 
   /** Color for a semantic tone key (`red`, `orange`, `yellow`, `rain`, `green`, `route`, `neutral`). */
   fun tone(name: String): Color =
@@ -241,7 +242,7 @@ data class WidgetColors(
   /** Corresponding [BoardPalette] used when drawing the vector weather icon or card art over this widget surface. */
   internal fun boardPalette(): BoardPalette =
     if (!isLight) {
-      BoardPalette.Dark
+      BoardPalette.Dark.copy(grounds = grounds)
     } else {
       BoardPalette(
         text = text,
@@ -259,7 +260,8 @@ data class WidgetColors(
         rain = rain,
         rainLight = rainLight,
         rainHeavy = rainHeavy,
-        ramp = listOf(Color(0xFF1D5FA8), Color(0xFF0E7490), Color(0xFF0E7A4E), Color(0xFFB4690E), Color(0xFFC23B22)),
+        theme = TempScale.Theme.Light,
+        grounds = grounds,
         glowNight = Color(0xFF4F6CC0),
         glowCloud = Color(0xFF8396AA),
         glowSun = Color(0xFFE09F1F),

@@ -25,12 +25,14 @@
 	import { goto } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
 	import MapView from '#lib/components/MapView.svelte';
+	import CardSkeleton from '#lib/components/CardSkeleton.svelte';
 	import LazyNote from '#lib/components/LazyNote.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import {
 		follow,
 		MAX_FOLLOWED,
 		readFollowed,
+		sameKeptSpot,
 		sameSpot,
 		unfollow,
 		writeFollowed,
@@ -38,7 +40,7 @@
 		type FollowedPlace,
 		type AccountKept
 	} from '#lib/followed.js';
-	import { translator, type Key } from '#lib/i18n.js';
+	import { colon, translator, type Key } from '#lib/i18n.js';
 	import { parsePlace, placeHash, type Place } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
@@ -77,7 +79,7 @@
 
 	/** A place followed in this browser, else one of the account. */
 	const knownAt = (at: Place) =>
-		followed.find((p) => sameSpot(p, at)) ?? account.find((a) => sameSpot(a, at));
+		followed.find((p) => sameSpot(p, at)) ?? account.find((a) => sameKeptSpot(a, at));
 
 	function choose(next: Place, name: string | null = null) {
 		place = { lat: round3(next.lat), lon: round3(next.lon) };
@@ -119,7 +121,7 @@
 		if (inAccount && inAccount.profile !== next) void saveAccountProfile(inAccount, next);
 	}
 
-	const inAccount = $derived(place ? (account.find((a) => sameSpot(a, place!)) ?? null) : null);
+	const inAccount = $derived(place ? (account.find((a) => sameKeptSpot(a, place!)) ?? null) : null);
 
 	async function loadAccount() {
 		try {
@@ -199,6 +201,9 @@
 	}
 
 	onMount(() => {
+		// The page's code runs: the room kept for a place from the first paint (src/app.html) is given back first, whatever
+		// follows; the place's own room comes with the address read below, in the same frame.
+		delete document.documentElement.dataset.nearPlace;
 		followed = readFollowed();
 		readHash();
 		if (data.accounts) void loadAccount();
@@ -225,10 +230,19 @@
 		served: data.served,
 		uncovered: data.uncovered,
 		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
-		fine: place != null && (knownAt(place) != null || accountKept.some((k) => sameSpot(k, place!)))
+		fine: place != null && (knownAt(place) != null || accountKept.some((k) => sameKeptSpot(k, place!)))
 	}));
 	const { where } = $derived(placeFormat(lang));
 	const PlaceCard = $derived(lazyPlaceCard.current);
+	// The sentence comes with the warnings and the weather of the place: its line is kept while either is still read.
+	const sentenceComing = $derived(
+		s.official === 'loading' || s.weather == null || s.weather.status === 'loading'
+	);
+	/** The cards' room before they come (CardSkeleton, lines of text): seven cards, the first one across the column and of the
+	 *  height of the official warnings' card, as the cards of a place without a profile are. */
+	const ROOM = [5, 3, 3, 3, 3, 3, 3];
+	/** The room of the climate's card while it may still come: its size (about 250 px), not to push what follows when it comes. */
+	const CLIMATE_LINES = 8;
 </script>
 
 <Seo title={tr('near.title')} description={tr('near.description')} />
@@ -281,10 +295,31 @@
 		<p class="note">{tr('near.unsupported')}</p>
 	{/if}
 
+	{#snippet saidRoom()}
+		<!-- The line of the sentence, kept for it until it comes. -->
+		<div class="said" aria-hidden="true">
+			<p class="sentence"><span class="bone text"></span></p>
+			<p class="small"><span class="bone note"></span></p>
+		</div>
+	{/snippet}
+	{#snippet cardsRoom()}
+		{#each ROOM as lines, i (i)}<CardSkeleton {lines} />{/each}
+	{/snippet}
+
 	<div class="layout">
 		<div class="main">
 			{#if !place}
-				<p class="card">{tr('near.choose')}</p>
+				<p class="card choose">{tr('near.choose')}</p>
+				<!-- Opened with a place in its address, the page is marked by src/app.html before its first paint: the room of the
+				     place's title, sentence and cards stands here until its code has read the address, so that the map and what
+				     follows do not move then. Never shown otherwise. -->
+				<div class="coming" aria-hidden="true">
+					<div class="title">
+						<span class="bone heading"></span><span class="bone field"></span><span class="bone btn"></span>
+					</div>
+					{@render saidRoom()}
+					<div class="cards">{@render cardsRoom()}</div>
+				</div>
 			{:else}
 				<div class="title">
 					<h2>{placeName ?? where(place)}</h2>
@@ -320,13 +355,20 @@
 						<p class="sentence">{s.sentence.join(' ')}</p>
 						<p class="muted small">{tr('sentence.note')}</p>
 					</div>
+				{:else if sentenceComing}
+					{@render saidRoom()}
 				{/if}
 
 				<div class="cards">
 					{#if PlaceCard}
-						{#each s.order as name (name)}<PlaceCard state={s} {name} />{/each}
+						<!-- A card that may still come keeps its room among the others (PlaceState.slots). -->
+						{#each s.slots as slot (slot.card)}
+							{#if slot.shown}<PlaceCard state={s} name={slot.card} />{:else}<CardSkeleton
+									lines={CLIMATE_LINES}
+								/>{/if}
+						{/each}
 					{:else}
-						<LazyNote code={lazyPlaceCard} {lang} warm={() => s.warmCards()} />
+						<LazyNote code={lazyPlaceCard} {lang} warm={() => s.warmCards()} room={cardsRoom} />
 					{/if}
 				</div>
 			{/if}
@@ -347,7 +389,10 @@
 			<p class="muted small">{tr('near.pickHint')}</p>
 			{#if place}
 				<section class="card about">
-					<h3>{tr('profile.label')} : {profile ? tr(`profile.${profile}` as Key) : tr('profile.none')}</h3>
+					<h3>
+						{tr('profile.label')}{colon(lang)}
+						{profile ? tr(`profile.${profile}` as Key) : tr('profile.none')}
+					</h3>
 					<p class="small">{tr(`profile.about.${profile ?? 'none'}` as Key)}</p>
 					<p class="muted small">{tr('profile.rule')}</p>
 				</section>
@@ -425,6 +470,44 @@
 		display: grid;
 		gap: 20px;
 		align-items: start;
+	}
+	/* The room of a place opened by its address: shown from the first paint, when src/app.html marks the page, until the page
+	   has read the address (onMount); the invitation to choose a place stands in its stead otherwise. */
+	.coming {
+		display: none;
+	}
+	:global(html[data-near-place]) .coming {
+		display: contents;
+	}
+	:global(html[data-near-place]) .choose {
+		display: none;
+	}
+	.bone {
+		display: inline-block;
+		vertical-align: middle;
+		height: 1em;
+		border-radius: 4px;
+		background: var(--line);
+	}
+	/* The size of the place's name, of the choice of a profile and of the button to follow it. */
+	.bone.heading {
+		height: 34px;
+		width: min(60%, 320px);
+		margin-right: auto;
+	}
+	.bone.field {
+		height: 34px;
+		width: 150px;
+	}
+	.bone.btn {
+		height: 38px;
+		width: 124px;
+	}
+	.bone.text {
+		width: 70%;
+	}
+	.bone.note {
+		width: 50%;
 	}
 	@media (min-width: 960px) {
 		.layout {

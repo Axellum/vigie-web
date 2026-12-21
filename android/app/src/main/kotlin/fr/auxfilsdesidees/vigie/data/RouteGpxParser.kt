@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.data
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
+import fr.auxfilsdesidees.vigie.Lang
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -307,8 +308,8 @@ object RouteGpxParser {
     val first = track.first()
     val last = track.last()
     return listOf(
-      RouteWaypoint(first.lat, first.lon, label = "Start"),
-      RouteWaypoint(last.lat, last.lon, label = "End"),
+      RouteWaypoint(first.lat, first.lon, label = Lang.pick("Départ", "Start")),
+      RouteWaypoint(last.lat, last.lon, label = Lang.pick("Arrivée", "End")),
     )
   }
 

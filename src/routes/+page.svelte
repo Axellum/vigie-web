@@ -1,4 +1,5 @@
 <script module lang="ts">
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { LazyComponent } from '#lib/lazy.svelte.js';
 
 	// The cards that open on demand (a town, a spot, a beach, an alert, the place here, the wind's legend): their code is left out
@@ -37,6 +38,8 @@
 
 <script lang="ts">
 	import Seo from '#lib/components/Seo.svelte';
+	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
+	import Time from '#lib/components/Time.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -61,6 +64,10 @@
 	import { HomeShellState } from '#lib/homeShell.svelte.js';
 	import { number } from '#lib/format.js';
 	import { TideLayer } from '#lib/tideLayer.svelte.js';
+	import { TideFieldLayer } from '#lib/tideFieldLayer.svelte.js';
+	import { TIDE_FIELD_STYLES } from '#lib/tideField.js';
+	import { hasRainOrClouds, rainStepsBack, restoredWhile } from '#lib/tideBackoff.js';
+	import { tideLegendVars } from '#lib/tideFieldPalette.js';
 	import { tideSourceText } from '#lib/tideSource.js';
 	import type { TideCurve } from '#lib/tides.js';
 	import { SargassumLayer } from '#lib/sargassumLayer.svelte.js';
@@ -68,8 +75,10 @@
 	import { IgnLayers } from '#lib/ignLayers.svelte.js';
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
-	import { rainShown } from '#lib/townWeather.js';
-	import { warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
+	import { pillLabel } from '#lib/townWeather.js';
+	import { hazardsFreshAt } from '#lib/hazardsFreshAt.svelte.js';
+	import { keptOnFailure, pageStaleMs } from '#lib/staleCopy.js';
+	import { keptWarnings, staleWarnings, warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import { MapMoment } from '#lib/mapMoment.svelte.js';
@@ -114,6 +123,7 @@
 	} from '#lib/filters.js';
 	import {
 		readFollowed,
+		sameKeptSpot,
 		sameSpot,
 		type AccountPlace,
 		type FollowedPlace,
@@ -176,6 +186,16 @@
 	let hazards = $derived<Hazard[]>(data.hazards?.items ?? []);
 	let hazardsAttribution = $derived<string | null>(data.hazards?.attribution ?? null);
 	let hazardsDisclaimer = $derived<string | null>(data.hazards?.disclaimer ?? null);
+	// The hazards from a copy the site could not read again are said old, with the time of their bulletin; kept on show when
+	// they cannot be read again only while they were last read fresh less than the bound ago (`keptOnFailure`), else they leave.
+	// A page loaded from such a copy counts from when the site last read it fresh (`hazardsReadAt`), as the site itself does: its age
+	// on the server's clock (`data.now`, when the page was made), carried to the browser's when the page arrives.
+	let hazardsStale = $derived(data.stale);
+	let hazardsGenerated = $derived<number | null>(data.hazards?.generated ?? null);
+	const hazardsFresh = hazardsFreshAt(() => data);
+	let hazardsDown = $derived(data.hazards === null);
+	// The site keeps the hazards 60 s (`TTL_S.hazards`): three hours.
+	const HAZARDS_STALE_MS = pageStaleMs(60_000);
 	let now = $derived(data.now);
 
 	// --- the point: the API's events, the strongest first, of the area the map shows ---------------------------
@@ -238,6 +258,16 @@
 	let places = $state<(FollowedPlace | AccountPlace)[]>([]);
 	/** The places of the account's "My page" (home and places kept there): pins on the map, read at about 1 km. */
 	let accountKept = $state<AccountKept[]>([]);
+	// The places of this browser are compared to 3 decimals; those of the account (its zones, the places of its page), kept to
+	// 0.01° (migration 022), are the points within half a cell of them.
+	const browserPoints = $derived(places.filter((p): p is FollowedPlace => !('id' in p)));
+	const accountPoints = $derived<(AccountPlace | AccountKept)[]>([
+		...places.filter((p): p is AccountPlace => 'id' in p),
+		...accountKept
+	]);
+	function knownAt(at: Place): FollowedPlace | AccountPlace | AccountKept | undefined {
+		return browserPoints.find((p) => sameSpot(p, at)) ?? accountPoints.find((a) => sameKeptSpot(a, at));
+	}
 	let signedIn = $state(false);
 
 	async function loadWorld() {
@@ -267,7 +297,7 @@
 			signedIn = Boolean(body.signedIn);
 			accountKept = body.kept ?? [];
 			const account = body.places;
-			places = [...account, ...own.filter((p) => !account.some((a) => sameSpot(a, p)))];
+			places = [...account, ...own.filter((p) => !account.some((a) => sameKeptSpot(a, p)))];
 		} catch {
 			// The places of this browser are enough.
 		}
@@ -293,6 +323,10 @@
 	type CountryState = {
 		status: 'loading' | 'ok' | 'error';
 		data?: WarningsData;
+		/** Served from a copy the site could not read again (`staleWarnings`). */
+		stale?: boolean;
+		/** When the browser last read them fresh (`keptWarnings`). */
+		freshAt?: number;
 		loadedAt: number;
 		boxes?: Map<string, Box>;
 	};
@@ -383,7 +417,25 @@
 
 	// --- the tide along the coasts (computed by the API; off until asked) --------------------------------
 	const tides = new TideLayer();
-	$effect(() => tides.move(view, zoom));
+	const tideField = new TideFieldLayer();
+	onMount(() => tideField.restore());
+	$effect(() => {
+		tides.move(view, zoom);
+		tideField.move(view);
+	});
+	$effect(() => {
+		tideField.on = tides.on;
+	});
+	$effect(() => {
+		tideField.setLang(lang);
+	});
+	$effect(() => () => tideField.destroy());
+	// The rain and the clouds step back while the tides are on (`$lib/tideBackoff`): not drawn, their switches untouched.
+	let rainRestored = $state(false);
+	$effect(() => {
+		rainRestored = restoredWhile(tides.on, rainRestored);
+	});
+	const rainBack = $derived(rainStepsBack(tides.on, rainRestored));
 	// The curve of the dot picked, once loaded: its panel says whose tide it is.
 	let tidePointCurve = $state<TideCurve | null>(null);
 
@@ -510,15 +562,20 @@
 	$effect(() => () => moment.destroy());
 	// The ruler is under the map while a layer that follows it is on.
 	let routeOn = $state(false);
-	const rulerShown = $derived(towns.on || radar.open || rainField.on || flow.on || clouds.on || routeOn);
+	const rulerShown = $derived(
+		towns.on || radar.open || rainField.on || flow.on || clouds.on || tides.on || routeOn
+	);
+	// Held back (the tides are drawn), the rain and the clouds do not take part in the ruler of time: it does not say "observed radar".
 	$effect(() => {
 		const times = radar.times;
-		untrack(() => moment.offer('radar', times));
+		const back = rainBack;
+		untrack(() => (back ? moment.withdraw('radar') : moment.offer('radar', times)));
 	});
 	$effect(() => {
 		const times = rainField.times;
 		const options = rainField.frameOptions;
-		untrack(() => moment.offer('rainField', times, options));
+		const back = rainBack;
+		untrack(() => (back ? moment.withdraw('rainField') : moment.offer('rainField', times, options)));
 	});
 	$effect(() => {
 		const times = flow.times;
@@ -539,13 +596,24 @@
 		untrack(() => flow.setTime(t));
 	});
 	$effect(() => {
-		const on = clouds.on;
+		const on = clouds.on && !rainBack;
 		const times = clouds.times;
 		untrack(() => (on ? moment.offer('clouds', times, CLOUD_FRAME_OPTIONS) : moment.withdraw('clouds')));
 	});
 	$effect(() => {
 		const t = moment.t;
 		untrack(() => clouds.setTime(t));
+	});
+	$effect(() => {
+		const on = tides.on;
+		const times = tideField.times;
+		untrack(() =>
+			on && times.length ? moment.offer('tideField', times, { stepS: 3600 }) : moment.withdraw('tideField')
+		);
+	});
+	$effect(() => {
+		const t = moment.t;
+		untrack(() => tideField.setTime(t));
 	});
 	$effect(() => {
 		towns.at = moment.isNow ? null : moment.t;
@@ -563,12 +631,7 @@
 			const name = p.kind
 				? tr('towns.placeName', { name: p.name, kind: tr(`towns.kind.${p.kind}`) })
 				: p.name;
-			const parts = [
-				tr('towns.pill', { name, t: r.temp == null ? '–' : number(lang, Math.round(r.temp) || 0, 0) })
-			];
-			if (rainShown(r)) parts.push(tr('towns.pillRain', { mm: number(lang, r.rainMm, 1) }));
-			if (r.wind != null) parts.push(tr('towns.pillWind', { v: number(lang, r.wind, 0) }));
-			return { ...p, label: parts.join(', ') };
+			return { ...p, label: pillLabel(lang, name, r) };
 		}) ?? null
 	);
 	// The short card under the pointer (not on a touch screen, where a tap opens the whole card), the whole card once clicked.
@@ -646,22 +709,8 @@
 		for (const code of [lazy.warningBody, lazy.hazardFacts, lazy.forecastDetails]) void code.load();
 	}
 	// The palette of the cards follows the site's theme (the visitor's choice, else the system's).
-	let dark = $state(false);
-	onMount(() => {
-		const read = () => {
-			const set = document.documentElement.dataset.theme;
-			dark = set === 'dark' || (set !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-		};
-		read();
-		const observer = new MutationObserver(read);
-		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-		const media = matchMedia('(prefers-color-scheme: dark)');
-		media.addEventListener('change', read);
-		return () => {
-			observer.disconnect();
-			media.removeEventListener('change', read);
-		};
-	});
+	// The site's one reading of it (`siteTheme`), light until it is known.
+	const dark = $derived(siteTheme.dark ?? false);
 
 	// --- "here": a place of the visitor's (their position or a place searched), its cards in the side panel, the map on it ------
 	// The place is in the address (`#lat,lon,km`, as on "near me") and never leaves the browser but rounded, for the weather.
@@ -684,7 +733,7 @@
 		// The home panel draws short lines: what the weather already summarises is not asked again in full.
 		compact: true,
 		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
-		fine: herePlace != null && [...places, ...accountKept].some((p) => sameSpot(p, herePlace!))
+		fine: herePlace != null && knownAt(herePlace) != null
 	}));
 	// The bar of every forecast of the place: its code is asked with the place's weather.
 	$effect(() => {
@@ -716,14 +765,18 @@
 	}
 	function holdPoint(at: Place) {
 		const point = { lat: round3(at.lat), lon: round3(at.lon) };
-		const known = [...places, ...accountKept].find((p) => sameSpot(p, point));
+		const known = knownAt(point);
 		held = { at: point, name: known?.name ?? townNear(point) ?? '' };
 	}
 	const placeFmt = $derived(placeFormat(lang));
 	const keptPins = $derived(
-		[...places, ...accountKept]
-			.filter((p, i, all) => all.findIndex((q) => sameSpot(q, p)) === i)
-			.map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p) }))
+		[
+			...accountPoints.filter((p, i, all) => all.findIndex((q) => sameKeptSpot(q, p)) === i),
+			...browserPoints.filter(
+				(p, i, all) =>
+					all.findIndex((q) => sameSpot(q, p)) === i && !accountPoints.some((a) => sameKeptSpot(a, p))
+			)
+		].map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p) }))
 	);
 	function setHere(at: Place, name: string | null, openDrawer = true) {
 		herePlace = { lat: round3(at.lat), lon: round3(at.lon) };
@@ -1058,6 +1111,8 @@
 		untrack(showSea);
 	});
 	function leaveSea() {
+		// The tides box is in the sea panel only: leaving the mode puts the tides out, and the rain comes back with them.
+		if (seaOn) tides.on = false;
 		seaOn = false;
 		if (!beachesOn) sea.chosen = null;
 	}
@@ -1148,6 +1203,14 @@
 		else if (mode === 'travel') pickTravel();
 		else pickRoute();
 	}
+	// "Marées" in the layers' panel: ticked, the tides are on and the sea mode opens with their box; unticked, they go out.
+	function openTides(on: boolean) {
+		if (on) {
+			if (!seaOn) pickSea();
+			tides.on = true;
+			shell.closeLayers();
+		} else tides.on = false;
+	}
 	function resetToWorld() {
 		if (hereOn) leaveHere();
 		leaveSea();
@@ -1161,6 +1224,20 @@
 	onMount(() => {
 		const at = parsePlace(location.hash);
 		if (at) setHere(at, readFollowed().find((f) => sameSpot(f, at))?.name ?? null, false);
+		// From the sea page ("Tides map"): the sea mode with the tides on, for this visit only (nothing is stored).
+		else if (page.url.searchParams.get('marees') === '1') {
+			pickSea();
+			tides.on = true;
+			// Read once: a reload does not turn the tides on again.
+			const clean = new URL(page.url.href);
+			clean.searchParams.delete('marees');
+			void goto(clean.pathname + clean.search + clean.hash, {
+				replace: true,
+				shallow: true,
+				reset: false,
+				state: page.state
+			});
+		}
 		shell.hydrate({
 			innerWidth: window.innerWidth,
 			forceDrawerOpen: Boolean(at || isFiltered(filter) || selection || seaOn || skyOn || travelOn || routeOn)
@@ -1193,6 +1270,7 @@
 	const rainBadgesShown = $derived(
 		!shell.pureMap &&
 			!shell.layersOpen &&
+			!rainBack &&
 			((observedRain.on && !!observedRain.activeFrame) || (rainField.on && !!rainField.active))
 	);
 	const activeLayersCount = $derived(
@@ -1234,21 +1312,21 @@
 		});
 		// Read with the other countries asked for in the same turn (and with the state of a place), in one request.
 		const reading = await warningsFeed.read(cc, WARNINGS_REFRESH_MS);
-		if (reading) {
+		const kept = keptWarnings(countries.get(cc), reading, Date.now());
+		if (reading && kept) {
 			const boxes = new Map<string, Box>();
 			for (const [key, geometry] of Object.entries(reading.data.shapes)) {
 				const box = geometryBox(geometry);
 				if (box) boxes.set(key, box);
 			}
 			// Dated by when the browser received it: a reading shared with another asker is not newer than it is.
-			countries.set(cc, { status: 'ok', data: reading.data, loadedAt: reading.fetchedAt, boxes });
+			countries.set(cc, { status: 'ok', ...kept, loadedAt: reading.fetchedAt, boxes });
+		} else if (kept) {
+			// Not read again: the warnings on show stay, said old with their time, while under the bound.
+			countries.set(cc, { status: 'ok', ...kept, boxes: previous?.boxes, loadedAt: Date.now() });
 		} else {
-			countries.set(cc, {
-				status: previous?.data ? 'ok' : 'error',
-				data: previous?.data,
-				boxes: previous?.boxes,
-				loadedAt: Date.now()
-			});
+			// Past the bound, or never read fresh: they leave the map, and the list says that they could not be read.
+			countries.set(cc, { status: 'error', loadedAt: Date.now() });
 		}
 	}
 
@@ -1262,6 +1340,7 @@
 
 	const loading = $derived(visibleCountries.filter((cc) => countries.get(cc)?.status === 'loading'));
 	const failedCountries = $derived(visibleCountries.filter((cc) => countries.get(cc)?.status === 'error'));
+	const staleCountries = $derived(staleWarnings(visibleCountries, (cc) => countries.get(cc)));
 
 	// --- the places followed: what is in force there, matched in this browser as "near me" does ---------------
 	let borders = $state<Borders | null>(null);
@@ -1649,14 +1728,18 @@
 		if (showFires && fireFirst?.attribution) list.push(fireFirst.attribution);
 		if (towns.on) list.push(...towns.attributions);
 		if (tides.on && tides.attribution) list.push(tides.attribution);
+		if (tides.on && tideField.attribution) list.push(tideField.attribution);
 		if (sargassum.attribution) list.push(sargassum.attribution);
-		if (observedRain.on && observedRain.data?.attribution) list.push(observedRain.data.attribution);
-		if (rainField.on && rainField.field?.attribution) list.push(rainField.field.attribution);
+		if (!rainBack && observedRain.on && observedRain.data?.attribution)
+			list.push(observedRain.data.attribution);
+		if (!rainBack && rainField.on && rainField.field?.attribution) list.push(rainField.field.attribution);
 		if (flow.on && flow.field?.attribution) list.push(flow.field.attribution);
 		if (wind.on && wind.data?.attribution) list.push(wind.data.attribution);
-		if (radar.open && radar.covered && radar.data?.attribution) list.push(radar.data.attribution);
-		if (radar.open && radar.covered && radar.nowcastAttribution) list.push(radar.nowcastAttribution);
-		for (const credit of radar.otherAttributions) list.push(credit);
+		if (!rainBack && radar.open && radar.covered && radar.data?.attribution)
+			list.push(radar.data.attribution);
+		if (!rainBack && radar.open && radar.covered && radar.nowcastAttribution)
+			list.push(radar.nowcastAttribution);
+		if (!rainBack) for (const credit of radar.otherAttributions) list.push(credit);
 		if (ign.on) list.push(tr('relief.credit'));
 		if (ign.photo) list.push(tr('photo.credit'));
 		if (ign.details) list.push(tr('details.credit'));
@@ -1738,6 +1821,10 @@
 		travel: travelOn,
 		route: routeOn
 	});
+	// The clouds draw themselves: held back, they keep their switch and stop drawing.
+	$effect(() => {
+		clouds.retired = rainBack;
+	});
 	const quickDockItems = $derived<QuickLayerItem[]>([
 		{
 			id: 'weather',
@@ -1750,11 +1837,19 @@
 			id: 'rain',
 			labelKey: 'frame.rainTitle',
 			icon: 'rain',
-			active: radar.open || rainField.on,
+			// Held back for the tides, the layer is not on the map: the button is not lit, and touching it brings it back.
+			active: (radar.open || rainField.on) && !rainBack,
 			onclick: () => {
-				const next = !(radar.open || rainField.on);
+				const was = radar.open || rainField.on;
+				// Held back: the layer is on but not drawn, the touch brings it back; off, the touch turns it on (and shows it).
+				if (rainBack && was) {
+					rainRestored = true;
+					return;
+				}
+				const next = !was;
 				radar.open = next;
 				rainField.on = next;
+				if (next && rainBack) rainRestored = true;
 			}
 		},
 		{
@@ -1770,12 +1865,10 @@
 			id: 'beaches',
 			labelKey: 'nav.sea',
 			icon: 'beaches',
-			active: beachesOn || beachFlagsOn || seaOn,
-			onclick: () => {
-				const next = !(beachesOn || beachFlagsOn);
-				setBeaches(next);
-				setBeachFlags(next);
-			}
+			// Opens (or leaves) the sea mode: its spots' pins are on the map in it and its panel holds the tides. Lit while the
+			// mode is open only; the pins and the flags kept from the layers' panel have their own rows there.
+			active: seaOn,
+			onclick: pickSea
 		},
 		{
 			id: 'ski',
@@ -1863,13 +1956,24 @@
 		const stopRefresh = pollWhileVisible(async () => {
 			try {
 				const r = await fetch('/data/hazards.json');
-				if (!r.ok) return;
+				if (!r.ok) throw new Error(String(r.status));
 				const value = await r.json();
 				hazards = value.items;
 				hazardsAttribution = value.attribution;
 				hazardsDisclaimer = value.disclaimer ?? null;
+				hazardsGenerated = value.generated ?? null;
+				hazardsStale = value.stale === true;
+				if (!hazardsStale) hazardsFresh.value = Date.now();
+				hazardsDown = false;
 			} catch {
-				// Keep the list we have; the next refresh tries again.
+				// Not read again: the list on show stays, said old, while under the bound; past it, it leaves and the page says
+				// that the API does not answer. The next refresh tries again.
+				if (keptOnFailure(hazardsFresh.value, Date.now(), HAZARDS_STALE_MS)) hazardsStale = true;
+				else {
+					hazards = [];
+					hazardsAttribution = null;
+					hazardsDown = true;
+				}
 			}
 			for (const cc of visibleCountries) void loadCountry(cc);
 		}, 60_000);
@@ -1961,11 +2065,15 @@
 					<p class="hint">{tr('point.noHazard')}</p>
 				{:else if !served || state?.status === 'error'}
 					<p class="hint">
-						{tr('list.failedWarnings', { countries: e.country ? countryName(lang, e.country) : '–' })}
+						{e.country
+							? tr('list.failedWarnings', { countries: countryName(lang, e.country) })
+							: tr('list.failedWarningsHere')}
 					</p>
 				{:else if !state?.data}
 					<p class="hint">
-						{tr('list.loadingWarnings', { countries: e.country ? countryName(lang, e.country) : '–' })}
+						{e.country
+							? tr('list.loadingWarnings', { countries: countryName(lang, e.country) })
+							: tr('list.loadingWarningsHere')}
 					</p>
 				{:else}
 					<p class="hint">{tr('point.changed')}</p>
@@ -2017,13 +2125,14 @@
 			forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
 			{fires}
 			tides={tides.features}
+			{tideField}
 			sargassum={sargassum.pins(lang)}
-			radar={radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
-			rainField={rainField.onMap(tr('rainField.credit'))}
+			radar={rainBack ? null : radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
+			rainField={rainBack ? null : rainField.onMap(tr('rainField.credit'))}
 			rainWarm={rainField.warm}
 			onrainmissing={() => rainField.missing()}
 			{clouds}
-			observedRain={observedRain.onMap(tr('observedRain.credit'))}
+			observedRain={rainBack ? null : observedRain.onMap(tr('observedRain.credit'))}
 			relief={ign.reliefOnMap(tr('relief.credit'))}
 			photo={ign.photoOnMap(tr('photo.credit'))}
 			details={ign.detailsOnMap(tr('details.credit'), {
@@ -2068,7 +2177,7 @@
 					at={held.at}
 					name={held.name}
 					account={signedIn}
-					inAccount={accountKept.some((k) => sameSpot(k, held!.at))}
+					inAccount={accountKept.some((k) => sameKeptSpot(k, held!.at))}
 					radiusKm={HERE_KM}
 					onopen={(at, name) => {
 						held = null;
@@ -2080,7 +2189,9 @@
 		{/if}
 
 		{#if !shell.pureMap}
-			{#if RadarCard}
+			{#if rainBack}
+				<!-- the radar is held back while the tides are drawn: its card with it -->
+			{:else if RadarCard}
 				<RadarCard {lang} {radar} />
 			{:else if radar.shown && !(radar.ruled && radar.none)}
 				<div class="card-wait radar-wait"><LazyNote code={lazy.radarCard} {lang} /></div>
@@ -2244,7 +2355,7 @@
 					{hereOn}
 					locating={locate === 'busy'}
 					onreset={resetToWorld}
-					onpick={(p, label) => setHere(p, places.find((f) => sameSpot(f, p))?.name ?? label)}
+					onpick={(p, label) => setHere(p, knownAt(p)?.name ?? label)}
 					onhere={handleTopHere}
 				/>
 				<HomeQuickDock {lang} items={quickDockItems} />
@@ -2277,6 +2388,8 @@
 					{dark}
 					modes={drawerModes}
 					onpickmode={pickMode}
+					tidesOn={tides.on}
+					onsettides={openTides}
 					{towns}
 					{radar}
 					{observedRain}
@@ -2480,6 +2593,96 @@
 										bind:checked={tides.on}
 									/>
 									{#if tides.on}
+										<div
+											class="tide-styles"
+											role="radiogroup"
+											aria-label={tr('tide.style.label')}
+											data-testid="tide-style-picker"
+										>
+											{#each TIDE_FIELD_STYLES as s (s)}
+												<button
+													type="button"
+													role="radio"
+													aria-checked={tideField.style === s}
+													class="tide-chip"
+													class:active={tideField.style === s}
+													onclick={() => tideField.setStyle(s)}
+												>
+													{tr(`tide.style.${s}`)}
+												</button>
+											{/each}
+										</div>
+										{#if hasRainOrClouds( { radar: radar.open, rainField: rainField.on, observedRain: observedRain.on, clouds: clouds.on } )}
+											<p class="muted small rain-back" aria-live="polite" data-testid="rain-back-note">
+												{rainRestored ? tr('tide.rainRestored') : tr('tide.rainBack')}
+												<button
+													type="button"
+													class="rain-restore"
+													data-testid="rain-restore"
+													onclick={() => (rainRestored = !rainRestored)}
+													>{rainRestored ? tr('tide.rainHold') : tr('tide.rainRestore')}</button
+												>
+											</p>
+										{/if}
+										<div
+											class="tide-visual-legend"
+											style={tideLegendVars(dark ? 'dark' : 'light')}
+											aria-hidden="true"
+										>
+											{#if tideField.style === 'shaded'}
+												<span class="swatch-item">
+													<span class="swatch swatch-grad"></span>
+													{tr('tide.swatch.lowHigh')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-pm"><i></i>►</span>
+													{tr('tide.swatch.pm')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-iso"></span>
+													{tr('tide.swatch.iso')}
+												</span>
+											{:else if tideField.style === 'isolines'}
+												<span class="swatch-item">
+													<span class="swatch swatch-pm"><i></i>►</span>
+													{tr('tide.swatch.pm')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-iso"></span>
+													{tr('tide.swatch.iso')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-bm"></span>
+													{tr('tide.swatch.bm')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-cpos"></span>
+													{tr('tide.swatch.contourPos')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-czero"></span>
+													{tr('tide.swatch.contourZero')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-cneg"></span>
+													{tr('tide.swatch.contourNeg')}
+												</span>
+											{:else}
+												<span class="swatch-item">
+													<span class="swatch swatch-prism"></span>
+													{tr('tide.swatch.prism')}
+												</span>
+											{/if}
+										</div>
+										<p class="muted small">
+											{tr(`tide.legend.${tideField.style}`)}
+											{#if tideField.meta?.model}{tr('tide.legend.model', {
+													model: tideField.meta.model
+												})}{/if}
+										</p>
+										{#if tideField.status === 'failed' || tideField.gridStatus === 'failed'}
+											<p class="muted small">{tr('tide.fieldFailed')}</p>
+										{/if}
 										<p class="muted small">{tides.tooFar ? tr('tide.zoomIn') : tr('tide.legend')}</p>
 										{#if tides.failed}<p class="muted small">{tr('tide.layerFailed')}</p>{/if}
 										<p class="muted small">{tr('tide.limits')}</p>
@@ -2583,7 +2786,13 @@
 							{/if}
 						{/if}
 						{#if unknown}<p class="hint">{tr('point.unknown', { n: unknown })}</p>{/if}
-						{#if data.hazards === null}<p class="muted">{tr('error.api')}</p>{/if}
+						{#if hazardsDown}<p class="muted">{tr('error.api')}</p>
+						{:else if hazardsStale}
+							<p class="hint stale-hazards">
+								{tr('list.staleHazards')}
+								{#if hazardsGenerated != null}{tr('home.asOf')} <Time {lang} unix={hazardsGenerated} />{/if}
+							</p>
+						{/if}
 						{#if loading.length}
 							<p class="hint">
 								{tr('list.loadingWarnings', {
@@ -2598,9 +2807,10 @@
 								})}
 							</p>
 						{/if}
+						<StaleWarnings {lang} countries={staleCountries} tone="hint" />
 						<p class="muted small">{tr('point.note')}</p>
 					</section>
-				{:else if data.hazards === null}
+				{:else if hazardsDown}
 					<p class="muted">{tr('error.api')}</p>
 				{/if}
 			{/snippet}
@@ -2671,6 +2881,7 @@
 					ontoggle={() => shell.toggleTimeline()}
 					bind:height={timelineHeight}
 					loupe={loupeW ? loupeStrip : undefined}
+					source={rainBack ? tr('frame.tidesSub') : undefined}
 				/>
 			{/if}
 
@@ -3149,5 +3360,117 @@
 	}
 	.sargassum-island .small {
 		margin: 6px 0 0;
+	}
+	.tide-styles {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 6px 0 4px;
+	}
+	.tide-chip {
+		font: inherit;
+		font-size: 12px;
+		font-weight: 500;
+		padding: 4px 10px;
+		border-radius: 999px;
+		border: 1px solid var(--border, var(--line));
+		background: var(--surface);
+		color: var(--ink);
+		cursor: pointer;
+	}
+	.rain-restore {
+		font: inherit;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--accent);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+		cursor: pointer;
+	}
+	.tide-chip.active {
+		border-color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+		color: var(--accent);
+	}
+	.tide-visual-legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px 10px;
+		margin: 4px 0 6px;
+		font-size: 11px;
+		color: var(--muted);
+	}
+	.swatch-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		white-space: nowrap;
+	}
+	.swatch {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+	}
+	.swatch-grad {
+		width: 22px;
+		height: 6px;
+		border-radius: 3px;
+		outline: 1px solid var(--muted);
+		background: linear-gradient(90deg, var(--tl-deep), var(--tl-mid), var(--tl-high));
+	}
+	.swatch-pm {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		font-size: 8px;
+		color: var(--tl-pm);
+		line-height: 1;
+	}
+	.swatch-pm i {
+		display: inline-block;
+		width: 14px;
+		height: 3px;
+		border-radius: 2px;
+		background: var(--tl-pm);
+		opacity: var(--tl-pm-o);
+	}
+	.swatch-iso {
+		width: 20px;
+		height: 0;
+		border-top: 2px dashed var(--tl-iso2);
+		opacity: var(--tl-iso2-o);
+	}
+	.swatch-bm {
+		width: 20px;
+		height: 0;
+		border-top: 2px dashed var(--tl-bm);
+		opacity: var(--tl-bm-o);
+	}
+	.swatch-cpos {
+		width: 18px;
+		height: 0;
+		border-top: 2px solid var(--tl-contourPos);
+		opacity: var(--tl-contourPos-o);
+	}
+	.swatch-czero {
+		width: 18px;
+		height: 0;
+		border-top: 1.5px dashed var(--tl-contourZero);
+		opacity: var(--tl-contourZero-o);
+	}
+	.swatch-cneg {
+		width: 18px;
+		height: 0;
+		border-top: 2px solid var(--tl-contourNeg);
+		opacity: var(--tl-contourNeg-o);
+	}
+	.swatch-prism {
+		width: 20px;
+		height: 8px;
+		border-radius: 2px;
+		outline: 1px solid var(--muted);
+		background: linear-gradient(90deg, var(--tl-deep), var(--tl-mid), var(--tl-high));
 	}
 </style>

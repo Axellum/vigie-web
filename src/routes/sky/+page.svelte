@@ -144,7 +144,8 @@
 				</div>
 				<p class="muted small">{sky(lang, 'kpLegend')}</p>
 			{/if}
-			{#if aurora.wind}
+			<!-- The solar wind with its two figures only: one unknown, the line says nothing. -->
+			{#if aurora.wind && aurora.wind.speed != null && aurora.wind.bz != null}
 				<p>
 					{sky(lang, 'wind')}{lang === 'fr' ? ' :' : ':'}
 					<span class="data"

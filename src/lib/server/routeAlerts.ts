@@ -5,6 +5,7 @@
 // suggestion, and the notification_deliveries outbox.
 import { coveredInView, boxesOverlap, type Box } from '#lib/geo.js';
 import type { GustHailPlace } from '#lib/gustHail.js';
+import { number } from '#lib/format.js';
 import type { Lang } from '#lib/i18n.js';
 import { rank } from '#lib/levels.js';
 import type { RainSoonPlace } from '#lib/rainSoon.js';
@@ -261,7 +262,8 @@ async function sentInLast24h(
 	return alert_count + route_count;
 }
 
-function buildNotificationText(params: {
+/** The title, body and summary of a route's notification, in the language of its device (exported for its test). */
+export function buildNotificationText(params: {
 	lang: Lang;
 	routeName: string;
 	direction: RouteDirection;
@@ -312,8 +314,8 @@ function buildNotificationText(params: {
 	if (rainHit && maxRainMmH !== null) {
 		hazards.push(
 			lang === 'fr'
-				? `pluie jusqu'à ${maxRainMmH.toFixed(1)} mm/h`
-				: `rain up to ${maxRainMmH.toFixed(1)} mm/h`
+				? `pluie jusqu'à ${number(lang, maxRainMmH, 1)} mm/h`
+				: `rain up to ${number(lang, maxRainMmH, 1)} mm/h`
 		);
 	}
 	if (gustHit && maxGustKmh !== null) {
@@ -336,7 +338,7 @@ function buildNotificationText(params: {
 		const sign = recommendedOffsetMin > 0 ? `+${recommendedOffsetMin}` : String(recommendedOffsetMin);
 		slotNote =
 			lang === 'fr'
-				? ` Créneau conseillé : ${shifted} (${sign} min).`
+				? ` Créneau conseillé\u00a0: ${shifted} (${sign} min).`
 				: ` Suggested departure: ${shifted} (${sign} min).`;
 	}
 

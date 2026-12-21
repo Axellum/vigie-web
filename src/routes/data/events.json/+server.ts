@@ -6,7 +6,7 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async () => {
 	try {
 		const { value, stale } = await getEvents();
-		return json({ ...value, stale }, { headers: cacheHeaders(TTL_S.events) });
+		return json({ ...value, stale }, { headers: cacheHeaders(TTL_S.events, stale) });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

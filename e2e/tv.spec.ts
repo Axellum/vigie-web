@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The screens for televisions (/tv): a page of the site that is set by its address, shows by itself and is read by a browser of 2018.
 // The data are the recorded ones of a spot of the mock API (tv-hossegor), moved to the day the test runs.
@@ -107,6 +107,28 @@ test('a screen shows the place, the clock, the figures, the credits and the warn
 	expect(errors).toEqual([]);
 });
 
+// The same, with every activity of the panel on show as one that cannot be judged: no verdict word, and the words of its line
+// (« ne peut pas être jugé ici », the longest a verdict writes) where the screen writes them. The mock judges every activity, so
+// the words are put in place here. Gives the number of activities changed, so that a panel without any is not counted as checked.
+async function unjudgedProblems(page: Page): Promise<[number, string[]]> {
+	const changed = await page.evaluate((words) => {
+		const panel = document.querySelector('.tv-panel.tv-on');
+		if (!panel) return 0;
+		panel.querySelectorAll('.tv-verdict-word').forEach((el) => (el.textContent = ''));
+		const rows = panel.querySelectorAll('.tv-row-text .tv-mono');
+		rows.forEach((el) => (el.textContent = words));
+		const lines = panel.querySelectorAll('.tv-verdict ~ .tv-line');
+		lines.forEach((el) => {
+			el.textContent = '';
+			const span = el.appendChild(document.createElement('span'));
+			span.className = 'tv-mut';
+			span.textContent = words;
+		});
+		return rows.length + lines.length;
+	}, 'ne peut pas être jugé ici');
+	return [changed, await layoutProblems(page)];
+}
+
 for (const [preset, heading] of [
 	['port', 'BATEAU'],
 	['club', 'HOULE'],
@@ -115,6 +137,7 @@ for (const [preset, heading] of [
 	test(`the ${preset} preset shows its own instruments, at three sizes, with nothing cut off`, async ({
 		page
 	}) => {
+		let unjudged = 0;
 		for (const [width, height] of [
 			[1280, 720],
 			[1920, 1080],
@@ -129,8 +152,12 @@ for (const [preset, heading] of [
 				expect(frame?.width, `${preset} ${panel} ${width}`).toBeCloseTo(width, 0);
 				expect(frame?.height, `${preset} ${panel} ${width}`).toBeCloseTo(height, 0);
 				expect(await layoutProblems(page), `${preset} ${panel} ${width}×${height}`).toEqual([]);
+				const [changed, problems] = await unjudgedProblems(page);
+				unjudged += changed;
+				expect(problems, `${preset} ${panel} ${width}×${height}, cannot be judged`).toEqual([]);
 			}
 		}
+		expect(unjudged, `${preset}: activities checked as cannot be judged`).toBeGreaterThan(0);
 		await page.goto(`${SPOT}&preset=${preset}&panels=cadran`);
 		const text = await page.locator('.tv-panel.tv-on').innerText();
 		expect(text.toUpperCase()).toContain(heading);

@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { avalancheOfPlace, type AvalanchesResponse } from '#lib/avalanches.js';
 import { neighbourAreas, sameMassif } from '#lib/mountain.js';
+import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import { ApiError, getAvalanches, readSkiSnowSummary } from '#lib/server/vigie.js';
 import { settled } from '#lib/server/widgetSpot.js';
 import type { PageServerLoad } from './$types';
@@ -12,8 +13,10 @@ import type { PageServerLoad } from './$types';
 // kept one minute only so that the next visit asks again.
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	let summary;
+	let summaryRead;
 	try {
-		summary = (await readSkiSnowSummary()).value;
+		summaryRead = await readSkiSnowSummary();
+		summary = summaryRead.value;
 	} catch (e) {
 		if (e instanceof ApiError) error(503, 'The snow of the ski areas cannot be read at the moment');
 		throw e;
@@ -42,10 +45,15 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		}
 	}
 	const failed = read === undefined || otherMassif;
+	const copy = pageCopy(summaryRead, read);
 	setHeaders({
-		'cache-control': failed ? 'public, max-age=60, s-maxage=60' : 'public, max-age=300, s-maxage=600'
+		'cache-control': pageCacheControl(
+			copy,
+			failed ? 'public, max-age=60, s-maxage=60' : 'public, max-age=300, s-maxage=600'
+		)
 	});
 	return {
+		copy,
 		id: params.id,
 		area,
 		neighbours: neighbourAreas(summary.areas, area),

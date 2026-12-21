@@ -130,7 +130,9 @@ describe('the words', () => {
 			}
 		};
 		const sentences = eclipseSentences('fr', partial, 'UTC');
-		expect(sentences[0]).toMatch(/^Éclipse partielle ici : la Lune cachera 96 % du Soleil, au plus fort à /);
+		expect(sentences[0]).toMatch(
+			/^Éclipse partielle ici : la Lune cachera 96\u00a0% du Soleil, au plus fort à /
+		);
 		expect(sentences).toContain(
 			`Le Soleil se couchera éclipsé, vers ${clock('fr', 1817199000, false, 'UTC')}.`
 		);

@@ -9,7 +9,9 @@ export const GET: RequestHandler = async () => {
 		const { value, stale } = await getRainField();
 		if (!value) error(502, 'The forecast rain field could not be read');
 		const body: RainField = { ...value, stale: value.stale || stale };
-		return json(body, { headers: cacheHeaders(body.complete ? TTL_S.rainField : INCOMPLETE_FIELD_TTL_S) });
+		return json(body, {
+			headers: cacheHeaders(body.complete ? TTL_S.rainField : INCOMPLETE_FIELD_TTL_S, body.stale)
+		});
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

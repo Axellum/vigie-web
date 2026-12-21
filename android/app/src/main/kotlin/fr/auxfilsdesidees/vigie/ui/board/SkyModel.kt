@@ -44,7 +44,7 @@ internal object SkyColours {
   val mist = Color(0xFFB4C0CE)
   val text = Color(0xFFF6F8FB)
   val accent = Color(0xFF3DDC97)
-  val sunGlass = Color(0xFFA27A12)
+  val sunGlass = Color(0xFF8A680F)
 
   /** The opacity of the high, the middle and the low layer. */
   val layer = floatArrayOf(107 / 255f, 148 / 255f, 219 / 255f)
@@ -356,9 +356,10 @@ internal val DROP_DOWN = floatArrayOf(3.4f, 3f, 2.6f, 2.2f, 1.9f)
 /**
  * What falls under the cloud in an hour (the screen's `sous_nuage::classer`): [p] rain, drizzle, snow, hail or nothing, [n] its
  * strength 0 to 3, [fog], a storm's [bolt]; for the drops, [k] the level of the rain on the scale of the legend (0 drizzle, 1 light,
- * 2 moderate, 3 heavy, 4 very heavy) and [tone] its colour.
+ * 2 moderate, 3 heavy, 4 very heavy) and [tone] its colour; [lv] the level of the storm by the one rule ([skyStorm]), for the
+ * colour of the bolt (0: the bolt of the code alone).
  */
-internal data class Sign(val p: String, val n: Int, val fog: Boolean, val bolt: Boolean, val k: Int = -1, val tone: Color = Color.Unspecified) {
+internal data class Sign(val p: String, val n: Int, val fog: Boolean, val bolt: Boolean, val k: Int = -1, val tone: Color = Color.Unspecified, val lv: Int = 0) {
   val shows: Boolean
     get() = p.isNotEmpty() || fog || bolt
 
@@ -374,6 +375,16 @@ private val SIGN_BY: Map<Int, Pair<String, Int>> =
     67 to ("rain" to 3), 82 to ("rain" to 3), 71 to ("snow" to 1), 77 to ("snow" to 1), 85 to ("snow" to 1), 73 to ("snow" to 2),
     75 to ("snow" to 3), 86 to ("snow" to 3), 95 to ("rain" to 2), 96 to ("hail" to 2), 97 to ("rain" to 3), 99 to ("hail" to 3),
   )
+
+/**
+ * The sign of an hour [sg] with its bolt by the one rule of the storm ([HomeBoard.stormByHour] in [byHour], over [from, to)) rather
+ * than by its code alone, and [Sign.lv] its level; a bolt alone where the hour has no sign (the card's `skyStorm`).
+ */
+internal fun skyStorm(byHour: Map<Long, Int>, sg: Sign?, from: Long, to: Long): Sign? {
+  val lv = HomeBoard.stormLevel(byHour, from, to)
+  if (sg == null) return if (lv > 0) Sign("", 0, fog = false, bolt = true, lv = lv) else null
+  return sg.copy(bolt = lv > 0, lv = lv)
+}
 
 /** The card's `signOf`: what the code says, at least as strong as the rain measured; a rain without a code is rain. */
 internal fun signOf(code: Int?, mm: Double?): Sign {

@@ -8,7 +8,7 @@ export const GET: RequestHandler = async ({ params }) => {
 		if (!result) error(404, 'No source of official warnings for this country');
 		const detail = result.value.details.get(params.id);
 		if (!detail) error(404, 'This warning is not in force any more, or never was');
-		return json({ ...detail, stale: result.stale }, { headers: cacheHeaders(TTL_S.warnings) });
+		return json({ ...detail, stale: result.stale }, { headers: cacheHeaders(TTL_S.warnings, result.stale) });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

@@ -3,6 +3,10 @@ package fr.auxfilsdesidees.vigie.ui.board
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import fr.auxfilsdesidees.vigie.data.RainRate
+import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
+import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
@@ -26,7 +30,8 @@ internal data class BoardPalette(
   val rain: Color,
   val rainLight: Color,
   val rainHeavy: Color,
-  val ramp: List<Color>,
+  /** The theme of the temperatures' colours on [TempScale]. */
+  val theme: TempScale.Theme,
   val glowNight: Color,
   val glowCloud: Color,
   val glowSun: Color,
@@ -37,17 +42,41 @@ internal data class BoardPalette(
   val violet: Color = Color(0xFFC39BFF),
   /** The tint of a night behind the curve of the days (the dark theme's #0A1120 at 30 %); the light theme's is #12171C at 7 %. */
   val night: Color = Color(0xFF0A1120).copy(alpha = 0.30f),
+  /**
+   * The opaque grounds the boards are drawn on: the glass card over the two ends of the page's sky in the theme of the app
+   * ([current]), else the card's ([TempScale.CARD_GROUNDS]: the drawn sky, the map's pills).
+   */
+  val grounds: List<Color> = TempScale.CARD_GROUNDS.getValue(theme),
 ) {
-  /** The colour of a temperature on the ramp of the card (−10, 0, 12, 24, 36 °C); [t2] without one. */
-  fun temperature(t: Double?): Color {
-    if (t == null) return t2
-    if (t <= STOPS[0]) return ramp[0]
-    for (i in 1 until 5) if (t <= STOPS[i]) return lerp(ramp[i - 1], ramp[i], ((t - STOPS[i - 1]) / (STOPS[i] - STOPS[i - 1])).toFloat())
-    return ramp[4]
+  /** The colours of the temperature on [grounds] and the tiles of the strips over them. */
+  private val temps: TempScale.Table by lazy { TempScale.table(theme, TempScale.withTiles(grounds, text, glowNight)) }
+
+  /** The colours of the steps of each kind of figure ([Step]), made to read at 4.5:1 on the grounds of the strips ([stripGrounds]). */
+  private val stepTones: Map<Step, List<Color>> by lazy {
+    val gs = stripGrounds(grounds, text, glowNight, theme)
+    Step.entries.associateWith { s -> s.raw(theme).map { TempScale.readableOn(it, gs) } }
   }
 
-  /** The colour of a rain rate in mm per hour: light under 1, moderate under 3, heavy above. */
-  fun rainOf(mmH: Double): Color = if (mmH >= 3) rainHeavy else if (mmH >= 1) rain else rainLight
+  /**
+   * A figure of the strips in the colour of its step ([Step]), readable at 4.5:1 on the card, a day's tile, a night's and a sunny
+   * column (the card's `stripTone`); null under the first step or unknown, where the figure keeps the colour of its text.
+   */
+  fun stripTone(step: Step, v: Double?): Color? {
+    if (v == null || v.isNaN()) return null
+    val i = step.index(v)
+    return if (i < 0) null else stepTones.getValue(step)[i]
+  }
+
+  /** The colour of a temperature as written with [digits] decimals ([TempScale]); [t2] without one. */
+  fun temperature(t: Double?, digits: Int = 0): Color = if (t == null) t2 else temps.of(t, digits)
+
+  /** The colour of a rain rate in mm per hour, by its word ([RainRate]): light under 2, moderate under 8, heavy from 8. */
+  fun rainOf(mmH: Double): Color =
+    when (RainRate.level(mmH)) {
+      RainRate.Level.Heavy -> rainHeavy
+      RainRate.Level.Moderate -> rain
+      RainRate.Level.Light -> rainLight
+    }
 
   /** The strong gusts: orange from 80 km/h, yellow from 60, else none. */
   fun gust(v: Double): Color? = if (v >= 80) orange else if (v >= 60) yellow else null
@@ -60,31 +89,145 @@ internal data class BoardPalette(
    * 0.3 without one), [day] false a night column. The card's `glow`.
    */
   fun glow(sun: Double?, day: Boolean, height: Float): Brush {
-    val s = (sun ?: 0.3).coerceIn(0.0, 1.0).toFloat()
-    val col = if (day) lerp(glowCloud, glowSun, s) else glowNight
-    val a = (if (day) 0.11f + 0.21f * s else 0.16f) * glowStrength
-    return Brush.verticalGradient(
-      0f to col.copy(alpha = minOf(0.62f, a * 2.3f)),
-      0.38f to col.copy(alpha = a * 0.9f),
-      1f to col.copy(alpha = 0.03f),
-      startY = 0f,
-      endY = height,
-    )
+    val g = glowPaint(sun, day)
+    return Brush.verticalGradient(*g.stops.map { (at, a) -> at to g.colour.copy(alpha = a) }.toTypedArray(), startY = 0f, endY = height)
   }
 
+  /** The paint of a « Lueur » ([glow]): its colour, and its opacity at the top, at 38 % of the height and at the foot. */
+  class GlowPaint(val colour: Color, val stops: List<Pair<Float, Float>>) {
+    /** Its opacity [y] px down a column [h] px tall, as drawn (each stop at x/255). */
+    fun at(y: Float, h: Float): Float {
+      val f = (y / h).coerceIn(0f, 1f)
+      fun drawn(i: Int) = Math.round(stops[i].second * 255) / 255f
+      for (i in 1 until stops.size) if (f <= stops[i].first) return drawn(i - 1) + (drawn(i) - drawn(i - 1)) * (f - stops[i - 1].first) / (stops[i].first - stops[i - 1].first)
+      return drawn(stops.size - 1)
+    }
+  }
+
+  /** The card's `glowPaint`. */
+  fun glowPaint(sun: Double?, day: Boolean): GlowPaint {
+    val s = (sun ?: 0.3).coerceIn(0.0, 1.0).toFloat()
+    val a = (if (day) 0.11f + 0.21f * s else 0.16f) * glowStrength
+    return GlowPaint(if (day) lerp(glowCloud, glowSun, s) else glowNight, listOf(0f to minOf(0.62f, a * 2.3f), 0.38f to a * 0.9f, 1f to 0.03f))
+  }
+
+  /**
+   * The most a glow of [colour] may cover the page for white to read on it at 4.55:1, on each of [grounds], in units of 1/255 as
+   * drawn; null where white cannot read even without it (a light theme). The days of « Nuages » keep their gold under it in the
+   * dark themes of the app: their body starts 20 px higher than the column did under the name of the day, in a stronger gold,
+   * where a figure read at 4.1:1 at worst, neither white nor black reading at 4.5 (the review of 2026-12-20).
+   */
+  fun whiteCap(colour: Color): Float? {
+    fun reads(k: Int) = grounds.all { TempScale.contrast(Color.White, TempScale.mix(it, colour, k / 255.0)) >= 4.55 }
+    if (!reads(0)) return null
+    var k = 0
+    while (k < 255 && reads(k + 1)) k++
+    return k / 255f
+  }
+
+  /**
+   * The colour of a temperature written on a column painted by [paint] (the « Nuages » style), the middle of the figure [y] px
+   * down a column [h] px tall: its colour ([temperature]) made to read at 4.5:1 there, on each of [grounds], through the paint at
+   * the top and at the foot of the figure (7 px above and below it) and the [layers] over it there (a colour and its opacity: the
+   * band of a night, the veil under the curve of the days). The card's `tempOnGlow`: the table's colours are made for the tiles;
+   * on the gold top of a sunny column or the deeper blue of a night some fell under 4.5 (the review of 2026-12-20).
+   */
+  fun tempOnGlow(t: Double?, paint: GlowPaint, y: Float, h: Float, layers: List<Pair<Color, Float>> = emptyList()): Color =
+    tempOnGlow(t, listOf(paint), y, h, listOf(layers))
+
+  /**
+   * [tempOnGlow] for a figure that may stand on several grounds, and reads on each (the card's of 2026-12-20): astride two columns
+   * ([paints], one a column), or astride the edge of a night's band ([sets], each a list of the layers over it: with the band and
+   * without it; the veil at the top and at the foot of the figure).
+   */
+  fun tempOnGlow(t: Double?, paints: List<GlowPaint>, y: Float, h: Float, sets: List<List<Pair<Color, Float>>>): Color =
+    if (t == null) t2 else inkOnGlow(temperature(t), paints, y - 7, y + 7, h, sets)
+
+  /**
+   * Any colour [base] made to read so on columns painted by [paints], written from [top] to [foot] px down them (the card's
+   * `inkOnGlow`, which its `tempOnGlow` calls: the same grounds, the same colours): the line of the sunshine of the days of
+   * « Nuages », under the name of each day and its icon, where the gold of a sunny column is stronger than the one the colours
+   * of the steps are made for (it read at 2.9:1 on the card, the review of 2026-12-20).
+   */
+  fun inkOnGlow(base: Color, paints: List<GlowPaint>, top: Float, foot: Float, h: Float, sets: List<List<Pair<Color, Float>>> = emptyList()): Color {
+    // Each paint at the top and at the foot of the figure, as drawn (its stops at x/255); the key in units of 1/255, colours in
+    // 8 bits as they are drawn and mixed ([TempScale.mix]).
+    val tops = FloatArray(paints.size)
+    val feet = FloatArray(paints.size)
+    val key = ArrayList<Long>(paints.size + 4)
+    paints.forEachIndexed { i, p ->
+      tops[i] = p.at(top, h)
+      feet[i] = p.at(foot, h)
+      key += (p.colour.toArgb().toLong() and 0xFFFFFFFFL) shl 16 or (Math.round(tops[i] * 255).toLong() shl 8) or Math.round(feet[i] * 255).toLong()
+    }
+    val overs = if (sets.isEmpty()) listOf(emptyList()) else sets.map { s -> s.filter { it.second > 0 } }
+    for (o in overs) {
+      key += -1L // between the sets
+      for ((c, a) in o) key += (c.toArgb().toLong() and 0xFFFFFFFFL) shl 8 or Math.round(a * 255).toLong()
+    }
+    val k = GlowKey(grounds, base.toArgb(), key)
+    synchronized(GLOW_INKS) { GLOW_INKS[k] }?.let { return it }
+    val gs = ArrayList<Color>(grounds.size * paints.size * overs.size * 2)
+    for (g in grounds) for (i in paints.indices) for (over in overs) for (a in floatArrayOf(tops[i], feet[i])) {
+      var under = TempScale.mix(g, paints[i].colour, a.toDouble())
+      for ((c, o) in over) under = TempScale.mix(under, c, o.toDouble())
+      gs += under
+    }
+    val ink = TempScale.readableOn(base, gs, 4.55) // 4.55: the grounds are worked out to the unit of each channel, as the page draws them
+    synchronized(GLOW_INKS) { GLOW_INKS[k] = ink }
+    return ink
+  }
+
+  /**
+   * The colour of a temperature [t] written on a column of the strips, its glow by [sun] and [day] ([glowPaint]), the middle of
+   * the figure [y] px down a column [h] px tall ([tempOnGlow]).
+   */
+  fun columnInk(t: Double, sun: Double?, day: Boolean, y: Float, h: Float): Color = tempOnGlow(t, glowPaint(sun, day), y, h)
+
+  /** [columnInk] for a figure written on its [baseline] (the frise of the widgets), its digits standing 0.36 of their [size] over it. */
+  fun baselineInk(t: Double, sun: Double?, day: Boolean, baseline: Float, size: Float, h: Float): Color = columnInk(t, sun, day, baseline - size * 0.36f, h)
+
+  /** The key of an ink of [tempOnGlow]: the grounds, the colour of the degree, the paints and the layers over them, in 8 bits. */
+  private data class GlowKey(val grounds: List<Color>, val base: Int, val rest: List<Long>)
+
   companion object {
-    private val STOPS = doubleArrayOf(-10.0, 0.0, 12.0, 24.0, 36.0)
+    /**
+     * The inks of [tempOnGlow], worked out once each: the last 1024 used (a board writes a few dozen figures; the glow of a column
+     * goes by its share of sun, so the keys are many over time, and a map without a bound grew without end in the tests).
+     */
+    private const val GLOW_INKS_MOST = 1024
+    private val GLOW_INKS =
+      object : LinkedHashMap<GlowKey, Color>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<GlowKey, Color>?): Boolean = size > GLOW_INKS_MOST
+      }
+
+    /** How many inks of [tempOnGlow] are kept (for the tests). */
+    internal fun glowInksKept(): Int = synchronized(GLOW_INKS) { GLOW_INKS.size }
+
+    /** The last palette of the boards and the palette of the app it was made from ([current]). */
+    @Volatile private var lastCurrent: Pair<AppPalette, BoardPalette>? = null
 
     /**
      * The palette of the boards in the theme of the app (« Couleurs de l'appli »): [Light] over a light theme, else [Dark];
-     * with the accent of Material You when it is chosen. The drawn sky keeps [Dark] on the sky itself, as the card.
+     * with the accent of Material You when it is chosen, on the grounds of the theme ([AppPalette.grounds]). Its faintest text
+     * [t4] made to read at 4.5:1 on those grounds ([onGrounds]). The drawn sky keeps [Dark] on the sky itself, as the card.
      */
     val current: BoardPalette
       get() {
         val p = VigieColors.palette
-        val base = if (p.light) Light else Dark
-        return p.boardAccent?.let { base.copy(accent = it) } ?: base
+        lastCurrent?.let { (from, board) -> if (from === p) return board }
+        val base = (if (p.light) Light else Dark).onGrounds(p.grounds)
+        val board = p.boardAccent?.let { base.copy(accent = it) } ?: base
+        lastCurrent = p to board
+        return board
       }
+
+    /**
+     * This palette on [grounds], its faintest text [t4] lightened (or darkened) by steps of 5 % until it reads at 4.5:1 on each
+     * ([TempScale.readableOn]): the card's `#7d8b9b` read 3.3:1 at worst on the card of « Ciel » (the review of 2026-12-20), and
+     * the credits, units and notes of the pages are written in it. Unchanged where it reads already (the card's own grounds).
+     */
+    internal fun BoardPalette.onGrounds(grounds: List<Color>): BoardPalette = copy(grounds = grounds, t4 = TempScale.readableOn(t4, grounds))
 
     private fun c(hex: Long) = Color(0xFF000000 or hex)
 
@@ -105,7 +248,7 @@ internal data class BoardPalette(
         rain = c(0x58B4FF),
         rainLight = c(0x7FD1FF),
         rainHeavy = c(0x3A8CF0),
-        ramp = listOf(c(0x7FB2FF), c(0x5CD6FF), c(0x7BE495), c(0xFFC94A), c(0xFF6B4A)),
+        theme = TempScale.Theme.Dark,
         glowNight = c(0x6F8FE0),
         glowCloud = c(0xA9B6C4),
         glowSun = c(0xFFC94A),
@@ -142,7 +285,7 @@ internal data class BoardPalette(
         rain = c(0x1E78D6),
         rainLight = c(0x4A9BE8),
         rainHeavy = c(0x155DB0),
-        ramp = listOf(c(0x2F6FDB), c(0x0A88B8), c(0x2E9E55), c(0xC77A00), c(0xD0391E)),
+        theme = TempScale.Theme.Light,
         glowNight = c(0x4A68C4),
         glowCloud = c(0x8C9AAA),
         glowSun = c(0xF0B400),

@@ -1,5 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
-import { recordedBasemap } from './basemap-tiles';
+import { expect, test, type Page } from './test';
 import { openSources } from './layers';
 
 // The beaches and the ski areas of the API's list of the towns (`kind` and `place_id`, ADR 0095 of vigie-api) get their pill on the
@@ -11,7 +10,6 @@ import { openSources } from './layers';
 // the places are alone.
 
 test.use({ serviceWorkers: 'block' }); // the requests counted are the page's own, not a copy kept by the worker
-test.beforeEach(({ page }) => recordedBasemap(page));
 
 function collectErrors(page: Page): string[] {
 	const errors: string[] = [];
@@ -114,7 +112,7 @@ test('a ski area has its pill from zoom 5, its card a button to its Mountain pag
 	const pill = place(page, 'Les Grands Montets');
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'ski_area');
-	await expect(pill).toHaveAccessibleName(/^Les Grands Montets \(domaine skiable\) : -?\d+°/);
+	await expect(pill).toHaveAccessibleName(/^Les Grands Montets \(domaine skiable\)\s: -?\d+°/);
 	await expect(pill.locator('.nm .pk')).toHaveCount(1);
 	// Each list once a visit, whatever the moves of the map (the zooms of each kind are checked in townLayerPlaces.test.ts).
 	expect([...asked].sort()).toEqual(['?kind=beach', '?kind=ski_area']);
@@ -146,7 +144,7 @@ test('a beach has its pill from zoom 6.5, its card a button to the Sea page of t
 	const pill = place(page, 'Plage Notre-Dame');
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'beach');
-	await expect(pill).toHaveAccessibleName(/^Plage Notre-Dame \(plage\) : -?\d+°/);
+	await expect(pill).toHaveAccessibleName(/^Plage Notre-Dame \(plage\)\s: -?\d+°/);
 	expect([...asked].sort()).toEqual(['?kind=beach', '?kind=ski_area']);
 
 	const card = await openCard(page, 'Plage Notre-Dame', info.project.name === 'mobile');
@@ -181,7 +179,6 @@ test('a beach never takes the room of a town: the towns have the same pills with
 }) => {
 	// The towns alone, as before the places (the same site, the same tiles, the same weather).
 	const alone = await context.newPage();
-	await recordedBasemap(alone);
 	await withoutPlaces(alone);
 	await openHome(alone);
 	await jump(alone, -1.41, 43.655, 11);

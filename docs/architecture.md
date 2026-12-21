@@ -12,6 +12,25 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   an in-memory cache (`src/lib/server/vigie.ts`). The API itself fetches each provider's feed once for
   everybody. The number of requests to the API depends on the number of distinct keys (hazards, one
   country's warnings, the providers' state) and on the cache times, not on the number of visitors.
+  A page, or a `/data/*` answer, gets a copy just past its time at once while it is read again behind it (a copy read
+  less than twice its time ago, and never an incomplete one: a provisional radar image, a rain or cloud list the API is still
+  making, an "unavailable" drought, beach map or snow of the ski areas), and
+  waits 15 s at most when there is no copy; the alerts and the loops never use a copy past its time
+  (`ReadOptions` in `src/lib/server/cache.ts`). A body the API cuts in the middle counts as an API that does not answer.
+  While the API does not answer, a page shows a copy at most four times its time old, and three hours at least, counted from
+  its last good reading (`pageStaleMs`: three hours for the hazards and the warnings, four days for the climate); past it the
+  page says that the API does not answer. A page or a `/data/*` answer made from such a copy, or without the API, is kept
+  30 s by a browser or a proxy (`SHORT_CACHE_CONTROL`), and says the age of what it shows. A page rendered on the server returns
+  `copy` (`src/lib/server/pageCopy.ts`; the pages of a place get it from `placeContext`) and the layout says it above the page,
+  once, with when the oldest old copy was read (`src/routes/layout.test.ts`). `src/lib/server/pagesCopy.test.ts` loads every
+  page that reads the API, itself or through a module of the server, and asks every `/data/*` answer, with each of their
+  readings an old copy in turn, and fails when one does not say it or is kept longer than 30 s; the few it does not load are
+  named there, with why. The browser keeps the same
+  bound (`src/lib/staleCopy.ts`): the home page keeps the warnings and the alerts it shows, said old, when it cannot read them
+  again, only while they were last read fresh less than three hours ago (`keptWarnings`; for a page loaded from an old copy,
+  from when the site last read it, `freshAtOfLoad`: its age counted on the server's clock alone, so that a browser whose clock
+  is wrong keeps it no longer, and carried to the browser's when the page arrives, `hazardsFreshAt.svelte.ts`, not when it
+  first fails to read them again).
 - **What is the same for everybody is rendered on the server**: the list of hazards, the pages of a country,
   an area, an alert. The warnings of the map are loaded by the browser for the countries in view (from
   zoom 2.3), the countries asked for together in one request, `/data/warnings.json?cc=AD,BE,…` (sorted codes;
@@ -153,9 +172,12 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   the files of the base map whose address changes with their content
   (OpenFreeMap's tiles of a planet, glyphs, sprites and relief; under `/data/basemap/`, anything but a style) from one
   version of the site to the next, 400 at most. Pages come from the network first, the last copy being shown without a
-  network; `/data/*` is answered from its copy only as long as the answer's own `Cache-Control` allows a cache
-  (`max-age`, then `stale-while-revalidate` while the next one is fetched), so never older than the browser's own cache
-  could serve it. Pages and data are kept by the language they were made in (`Content-Language`, set by
+  network, and while the front answers 502 or 504 if it is less than five minutes old (the time of a restart of the site;
+  an older one would show a page as current that is not, and the error goes through: `answerNetworkFirst`); `/data/*` is
+  answered from its copy only as long as the answer's own `Cache-Control` allows a cache (`max-age`, then
+  `stale-while-revalidate` while the next one is fetched), so never older than the browser's own cache could serve it,
+  and a 502 or 504 of `/data/*` goes through as is (the site answers 502 itself while the API does not answer): the page
+  keeps what it shows. Pages and data are kept by the language they were made in (`Content-Language`, set by
   `src/hooks.server.ts`) and looked for in the language of the visit (`?lang`, else the site's last answer): a copy in
   one language never stands in for the other. Nothing of an account, its sign-in, its invitations or a private link is
   kept, nor any answer marked `private` or `no-store`. A new version takes over at once and keeps the files of the version

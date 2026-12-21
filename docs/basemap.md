@@ -2,8 +2,8 @@
 
 _[Lire cette page en français](basemap.fr.md)_
 
-The site's maps draw OpenFreeMap's styles (Positron for the light theme, Dark for the dark one). Their tiles come from
-two places:
+The site's maps draw OpenFreeMap's styles (Positron for the light theme, Dark for the dark one, repainted in night
+blue: see [How the site reads it](#how-the-site-reads-it)). Their tiles come from two places:
 
 - **zooms 0-5 for the whole world, 0-8 for metropolitan France and the overseas departments**: Vigie's own copy, served
   by the site's Caddy as static files (`/data/basemap/<date>/...`);
@@ -44,6 +44,18 @@ The style the site serves (`/data/basemap/<theme>.json`) is OpenFreeMap's, with 
   the copy holds it (`heldTile`), else, or when the copy answers anything but 200, OpenFreeMap's. One source and one set
   of layers: the map, its labels and the towns read from its `place` layer work as before, at every zoom.
 - `sprite` and `glyphs` point at the folder (full addresses: MapLibre wants them).
+
+The dark style is also repainted, whether `VIGIE_BASEMAP` is set or not (`tuneDarkStyle` and its table
+`DARK_LAYER_PAINT`, same file): the colours of its layers change, nothing else (same layers, same order, same filters
+and widths). No surface is lighter than what keeps the colours drawn over the map (each step of the wind, the red of
+warnings) at a contrast of 3 against it, so the built-up areas, the glaciers, the buildings and the airports have the
+lightness of the land, and the buildings are told from it by their outline. The light style is served as OpenFreeMap
+writes it. Whoever reads `/data/basemap/dark.json` draws the repainted style: the site, the Android app (which also
+carries a copy of it, written by `android/tools/basemap_assets.py` and compared with the table by a test) and the Home
+Assistant card. The colours of the land and of the water are written again where they are painted before the tiles
+come, in `src/app.css` (`--map-land`, `--map-water`) and in the app (`SeaMap.LAND`, `SeaMap.WATER`): change them
+together. `src/lib/server/basemapContrast.test.ts` holds the contrasts of the roads, of the names and of the colours
+drawn over the map.
 
 Each map page shows the preview picture that holds its first view (`previewFor`), placed and scaled as MapLibre will
 draw that view, until MapLibre has drawn.

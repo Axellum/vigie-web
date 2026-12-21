@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The sea map (`/sea`, `/sea/<activity>`): a pin per spot with the figures of the hour for the activity and the way the tide goes,
 // a card per spot with five tabs, and the families of layers in the frame of the map. The figures come from the recordings of
@@ -54,7 +54,10 @@ test('every pin says its spot, its verdict and the figures of the hour, and the 
 		const id = await pin.getAttribute('data-spot');
 		const spot = surf.spots.find((s: Json) => s.id === id);
 		// The surf pins: the swell of the recording, then the way the tide goes, in words for a screen reader.
-		await expect(pin).toHaveAttribute('aria-label', new RegExp(`^${spot.name.replace(/[()]/g, '\\$&')} : `));
+		await expect(pin).toHaveAttribute(
+			'aria-label',
+			new RegExp(`^${spot.name.replace(/[()]/g, '\\$&')}\\s: `)
+		);
 		await expect(pin).toContainText(
 			`${spot.now.swell.height_m.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m`
 		);
@@ -94,7 +97,7 @@ test('a pin opens the card of its spot as one board: the activities, the same fi
 	await expect(tiles.first()).toContainText('Surf');
 	await expect(tiles.first()).toHaveAttribute('aria-pressed', 'true');
 	await expect(
-		card.getByRole('img', { name: /^Plage tournée vers ONO ; houle de .+ ; vent de .+$/ })
+		card.getByRole('img', { name: /^Plage tournée vers ONO\s; houle de .+\s; vent de .+$/ })
 	).toBeVisible();
 	await expect(card.getByTestId('tile-swell')).toContainText(said);
 	await expect(card.getByRole('img', { name: /^Les 72 prochaines heures/ })).toBeVisible();

@@ -6,7 +6,7 @@
 	import Credits from '#lib/components/Credits.svelte';
 	import MapView from '#lib/components/MapView.svelte';
 	import Seo from '#lib/components/Seo.svelte';
-	import { countryName, t } from '#lib/i18n.js';
+	import { colon, countryName, t } from '#lib/i18n.js';
 	import type { Borders } from '#lib/near.js';
 	import {
 		feedState,
@@ -15,6 +15,7 @@
 		healthItemNote,
 		healthText,
 		legend,
+		disagreement,
 		travel,
 		travelDate,
 		whyNotRead
@@ -138,7 +139,7 @@
 					{#each disagreements as r (r.cc)}
 						<li>
 							<a href="/travel/{r.cc.toLowerCase()}">{r.name}</a>
-							<span class="muted small">{travel(lang, 'disagree', { gap: r.gap ?? '–' })}</span>
+							<span class="muted small">{disagreement(lang, r.gap)}</span>
 						</li>
 					{/each}
 				</ul>
@@ -160,10 +161,7 @@
 				{#each shown as r (r.cc)}
 					<div class="row" role="row">
 						<a role="cell" href="/travel/{r.cc.toLowerCase()}"
-							>{r.name}{#if r.disagree}<span
-									class="flag"
-									title={travel(lang, 'disagree', { gap: r.gap ?? '–' })}>≠</span
-								>{/if}</a
+							>{r.name}{#if r.disagree}<span class="flag" title={disagreement(lang, r.gap)}>≠</span>{/if}</a
 						>
 						{#each read as m (m.id)}
 							{@const level = r.marks[m.id] ?? null}
@@ -228,7 +226,8 @@
 	{/if}
 
 	{#if data.generated}<p class="muted small">
-			{travel(lang, 'checked')} : {travelDate(lang, data.generated)}
+			{travel(lang, 'checked')}{colon(lang)}
+			{travelDate(lang, data.generated)}
 		</p>{/if}
 	<Credits {lang} credits={[data.attribution, ...healthCredits(data.health)]} />
 </div>

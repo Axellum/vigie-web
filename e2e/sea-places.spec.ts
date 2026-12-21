@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The places of the coast (`/sea/places`, `/sea/places/<id>`): a catalogue, not a forecast. The answers are the API's, recorded in
 // e2e/fixtures/sea-place*.json; the mock gives the places around Saint-Malo as the neighbours of every place, so a page may list a
@@ -97,7 +97,7 @@ test('a kind lists its places, each with a link to its own page; a search finds 
 	await expect(page).toHaveURL(/\/sea\/places\?type=dive&q=PYTH/);
 	// Recorded answers only: the mock replies by the kind, and the words matter only for the recorded ones.
 	await page.goto('/sea/places?q=Malo');
-	await expect(page.getByRole('heading', { level: 2, name: /« Malo »/ })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 2, name: /«\sMalo\s»/ })).toBeVisible();
 	await expect(page.getByText(`${malo.count} lieux`, { exact: true })).toBeVisible();
 	await expect(page.locator('ul.places > li')).toHaveCount(malo.places.length);
 	// A page of results found by words is not worth a search result.
@@ -174,7 +174,7 @@ test('a port says what it is, what Vigie does not know, and answers from the sur
 	await expect(page.getByText('Catalogue construit le 8 novembre 2026.')).toBeVisible();
 	await expect(
 		page.getByText(
-			'Données et licences: ODbL-1.0 (OpenStreetMap), Licence Ouverte (Sandre), Licence Ouverte 2.0 (qualité des baignades)',
+			'Données et licences : ODbL-1.0 (OpenStreetMap), Licence Ouverte (Sandre), Licence Ouverte 2.0 (qualité des baignades)',
 			{ exact: true }
 		)
 	).toBeVisible();

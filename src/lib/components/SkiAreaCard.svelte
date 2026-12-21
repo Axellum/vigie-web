@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { creditInLang, creditLines } from '#lib/credits.js';
-	import { calendarDay, number } from '#lib/format.js';
+	import { calendarDay, number, percent } from '#lib/format.js';
 	import { countryName, translator, type Lang } from '#lib/i18n.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
-	import { pointFromApi } from '#lib/transform.js';
+	import { areaWind } from '#lib/skiAreas.js';
 	import type { PointWeather, SkiAreaSummary } from '#lib/types.js';
-	import { compass, skyLabel } from '#lib/weather.js';
+	import { skyLabel } from '#lib/weather.js';
 
 	let {
 		lang,
@@ -33,7 +33,7 @@
 				? `${Math.round(area.topM)} m`
 				: area.footM != null
 					? `${Math.round(area.footM)} m`
-					: '–'
+					: ''
 	);
 
 	const liftBreakdown = $derived.by(() => {
@@ -95,7 +95,9 @@
 				}
 			}
 			if (!res.ok) throw new Error(String(res.status));
-			const parsed = pointFromApi(await res.json());
+			// `/data/point.json` answers the weather already read from the API (as `TownBubble` and the widget read it): read again
+			// as an answer of the API, every figure was lost and the block stayed empty.
+			const parsed = (await res.json()) as PointWeather;
 			if (controller.signal.aborted) return;
 			summit = { status: 'ok', data: parsed };
 		} catch (e) {
@@ -125,7 +127,7 @@
 
 	<div class="title-block">
 		<h2>{area.name}</h2>
-		<p class="muted small data">{altRange}</p>
+		{#if altRange}<p class="muted small data">{altRange}</p>{/if}
 		{#if area.lifts != null}
 			<p class="muted small">
 				{tr('ski.lifts', { count: area.lifts })}{#if liftBreakdown.length}
@@ -143,7 +145,7 @@
 					width="40"
 					height="40"
 					role="img"
-					aria-label={fillRatio !== null ? `${Math.round(fillRatio * 100)}%` : tr('calques.mountainGroup')}
+					aria-label={fillRatio !== null ? percent(lang, fillRatio * 100) : tr('calques.mountainGroup')}
 				>
 					<defs>
 						<clipPath id="ski-mtn-clip-{area.id}">
@@ -220,22 +222,21 @@
 				<p class="muted small">{tr('ski.summitFailed')}</p>
 			{:else if summit.status === 'ok'}
 				{@const cur = summit.data.current}
+				{@const wind = cur ? areaWind(lang, cur) : ''}
 				<div class="summit-weather" data-testid="ski-summit-weather">
 					{#if cur}
 						<p class="summit-temp">
-							<strong class="data">{cur.tempC != null ? `${number(lang, cur.tempC, 0)}°C` : '–'}</strong>
-							<span>{skyLabel(lang, cur.code)}</span>
+							<!-- An unknown figure is left out with its words, never a dash (« aucun tiret pour une valeur inconnue »). -->
+							{#if cur.tempC != null}<strong class="data">{number(lang, cur.tempC, 0)}°C</strong>{/if}
+							{#if cur.code != null}<span>{skyLabel(lang, cur.code)}</span>{/if}
 						</p>
 						<p class="muted small">
 							{#if cur.feelsLikeC != null}
-								{tr('w.feels', { t: `${number(lang, cur.feelsLikeC, 0)}°` })} ·
+								{tr('w.feels', {
+									t: `${number(lang, cur.feelsLikeC, 0)}°`
+								})}{#if wind}{' · '}{/if}
 							{/if}
-							{tr('w.wind')}:
-							{cur.windKmh != null ? `${number(lang, cur.windKmh, 0)} km/h` : '–'}
-							{cur.windDeg != null ? compass(lang, cur.windDeg) : ''}
-							{#if cur.gustKmh != null}
-								({tr('w.gust', { v: `${number(lang, cur.gustKmh, 0)} km/h` })})
-							{/if}
+							{wind}
 						</p>
 					{:else}
 						<p class="muted small">{tr('ski.summitFailed')}</p>

@@ -1,0 +1,1 @@
+- **Tides**: Made `tide.source` display the API model name (`FES2022b`, `FES2022b + REFMAR`, or `EOT20`) with no placeholder dash when unknown, and recognized `FES2022` and `REFMAR` in Android credits; the mandatory AVISO+ `FES2022` credit stays verbatim as provided by the API (vigie-api ADR 0105).

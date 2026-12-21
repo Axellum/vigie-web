@@ -168,7 +168,7 @@ class BellsTest {
     assertEquals(2, places.size)
     val first = places[0] as JsonObject
     assertEquals("Corte", first["name"]!!.jsonPrimitive.content)
-    assertEquals("42.3061", first["lat"]!!.jsonPrimitive.content)
+    assertEquals("42.31", first["lat"]!!.jsonPrimitive.content)
     assertEquals("10", first["radiusKm"]!!.jsonPrimitive.content)
     assertEquals("RED", first["minLevel"]!!.jsonPrimitive.content)
     assertEquals(60, (places[1] as JsonObject)["name"]!!.jsonPrimitive.content.length)
@@ -261,7 +261,7 @@ class BellsTest {
     assertEquals(1, rules.size)
     val rule = rules[0] as JsonObject
     assertEquals("rain_soon", rule["kind"]!!.jsonPrimitive.content)
-    assertEquals("47.7486", rule["lat"]!!.jsonPrimitive.content)
+    assertEquals("47.75", rule["lat"]!!.jsonPrimitive.content)
     assertEquals(10, rule["leadMinutes"]!!.jsonPrimitive.int)
     // Switched off: kept in the list, no longer told; a lead time the server does not take becomes the default.
     val off = c.rain(0, RainAlert(10, on = false))
@@ -332,6 +332,55 @@ class BellsTest {
     assertSame(lorient.place, Bells.rainPlaceOf(c, "47.75,-3.37")!!.place)
     assertSame(port.place, Bells.rainPlaceOf(c.rain(1, null), "47.75,-3.37")!!.place)
     assertNull(Bells.rainPlaceOf(c, "48.85,2.35"))
+  }
+
+  @Test
+  fun `a town whose point ends on a half finds its rule again, and its notification names it`() = runTest {
+    // Toulouse (43.605) and Brest (-4.485): the node the app sends is not the two decimals with the half taken up (43.61, -4.49).
+    val toulouse = FollowedPlace(Place("Toulouse", 43.605, 1.444, "Occitanie"), emptyList())
+    val brest = FollowedPlace(Place("Brest", 48.391, -4.485, "Bretagne"), emptyList())
+    val c = Choices(listOf(toulouse, brest), 0).rain(0, RainAlert(20)).rain(1, RainAlert(10)).bell(1, Bell.ORANGE)
+    val state = sync(Memory(), Site()).sync(c, "Europe/Paris") as BellState.On
+    val list = (state.rain as RainSync.Told).list
+    assertEquals(20, Bells.ruleOf(list, c.places[0])!!.leadMinutes)
+    assertEquals(10, Bells.ruleOf(list, c.places[1])!!.leadMinutes)
+    // A notification names the point the server keeps: the node it was sent.
+    val rules = (Json.parseToJsonElement(Bells.rules(c)) as JsonObject)["rules"] as JsonArray
+    fun point(k: Int) = (rules[k] as JsonObject).let { "${it["lat"]!!.jsonPrimitive.content},${it["lon"]!!.jsonPrimitive.content}" }
+    assertEquals("43.6,1.44", point(0))
+    assertEquals("48.39,-4.48", point(1))
+    assertSame(toulouse.place, Bells.rainPlaceOf(c, point(0))!!.place)
+    assertSame(brest.place, Bells.placeOf(c, point(1))!!.place)
+    // The same latitude and the hundredth of longitude next to it: another point, no place and no rule of the phone's.
+    assertNull(Bells.placeOf(c, "43.6,1.45"))
+    assertNull(Bells.rainPlaceOf(c, "43.6,1.45"))
+    val next = Bells.alerts("""{"rules":[{"kind":"rain_soon","place":{"name":"?","lat":43.6,"lon":1.45},"leadMinutes":20,"state":"waiting"}],"history":[]}""")!!
+    assertNull(Bells.ruleOf(next, c.places[0]))
+  }
+
+  @Test
+  fun `what the server kept from before the nodes still names its town, after the place whose node it is`() {
+    val toulouse = FollowedPlace(Place("Toulouse", 43.605, 1.444, "Occitanie"), emptyList())
+    val north = FollowedPlace(Place("Toulouse, au nord", 43.611, 1.441), emptyList())
+    fun kept(vararg rules: Pair<Double, Int>) =
+      Bells.alerts(
+        """{"rules":[${rules.joinToString(",") { (lat, lead) -> """{"kind":"rain_soon","place":{"name":"?","lat":$lat,"lon":1.44},"leadMinutes":$lead,"state":"waiting"}""" }}],"history":[]}"""
+      )!!
+    // The server worked out 43.61 itself from the 43.605 an earlier version of the app sent whole.
+    val c = Choices(listOf(toulouse), 0).rain(0, RainAlert(20))
+    assertEquals(20, Bells.ruleOf(kept(43.61 to 20), c.places[0])!!.leadMinutes)
+    assertSame(toulouse.place, Bells.rainPlaceOf(c, "43.61,1.44")!!.place)
+    assertSame(toulouse.place, Bells.placeOf(c, "43.61,1.44")!!.place)
+    assertNull(Bells.ruleOf(kept(43.62 to 20), c.places[0]))
+    assertNull(Bells.placeOf(c, "43.62,1.44"))
+    // A place whose node that point is comes first: the point is its own, whatever the order.
+    val both = Choices(listOf(toulouse, north), 0).rain(0, RainAlert(20)).rain(1, RainAlert(10))
+    assertSame(north.place, Bells.rainPlaceOf(both, "43.61,1.44")!!.place)
+    assertSame(north.place, Bells.placeOf(both, "43.61,1.44")!!.place)
+    assertSame(toulouse.place, Bells.rainPlaceOf(both, "43.6,1.44")!!.place)
+    val two = kept(43.61 to 5, 43.6 to 20)
+    assertEquals(20, Bells.ruleOf(two, both.places[0])!!.leadMinutes)
+    assertEquals(5, Bells.ruleOf(two, both.places[1])!!.leadMinutes)
   }
 
   @Test
@@ -471,9 +520,9 @@ class BellsTest {
     assertEquals(listOf("NONE", "NONE"), places.map { (it as JsonObject)["minLevel"]!!.jsonPrimitive.content })
     val rules = ((Json.parseToJsonElement(Bells.rules(c)) as JsonObject)["rules"] as JsonArray).map { it as JsonObject }
     assertEquals(listOf(Bells.GUSTS_SOON, Bells.HAIL_SOON), rules.map { it["kind"]!!.jsonPrimitive.content })
-    assertEquals("47.7486", rules[0]["lat"]!!.jsonPrimitive.content)
+    assertEquals("47.75", rules[0]["lat"]!!.jsonPrimitive.content)
     assertEquals(80, rules[0]["thresholdKmh"]!!.jsonPrimitive.int)
-    assertEquals("42.3061", rules[1]["lat"]!!.jsonPrimitive.content)
+    assertEquals("42.31", rules[1]["lat"]!!.jsonPrimitive.content)
     assertNull(rules[1]["thresholdKmh"])
     assertEquals(2, c.alertsOn)
     // Without the gusts (a server from before them): none of the two.
@@ -495,7 +544,7 @@ class BellsTest {
     assertEquals(listOf(lorient.place, corte.place), c.sent.map { it.place })
     val rules = ((Json.parseToJsonElement(Bells.rules(c)) as JsonObject)["rules"] as JsonArray).map { it as JsonObject }
     assertEquals(listOf(Bells.AURORA_VISIBLE, Bells.AURORA_VISIBLE), rules.map { it["kind"]!!.jsonPrimitive.content })
-    assertEquals("47.7486", rules[0]["lat"]!!.jsonPrimitive.content)
+    assertEquals("47.75", rules[0]["lat"]!!.jsonPrimitive.content)
     assertEquals("possible", rules[0]["auroraLevel"]!!.jsonPrimitive.content)
     assertFalse(rules[0]["night"]!!.jsonPrimitive.boolean)
     assertEquals("likely", rules[1]["auroraLevel"]!!.jsonPrimitive.content)

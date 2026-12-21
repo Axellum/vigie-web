@@ -24,7 +24,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	try {
 		const { value, stale } = await getEclipsePlace(date, lat, lon);
 		const ttl = eclipseSoon(date) ? TTL_S.eclipseSoon : TTL_S.eclipsePlace;
-		return json({ ...value, stale }, { headers: cacheHeaders(ttl) });
+		return json({ ...value, stale }, { headers: cacheHeaders(ttl, stale) });
 	} catch (e) {
 		if (e instanceof BudgetError) {
 			return json(

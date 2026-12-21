@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 // The offshore buoys (`/sea/buoys`): the answer of the API is e2e/fixtures/sea-buoys.json, 10 buoys of Météo-France recorded on
 // 2026-11-16 at 22:00 UTC (23:00 in Paris).

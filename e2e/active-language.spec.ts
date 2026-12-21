@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import fr from '../src/lib/i18n/fr.js';
 import en from '../src/lib/i18n/en.js';
 

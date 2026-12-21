@@ -171,7 +171,7 @@ describe('titles and the sentence', () => {
 		expect(eventInView(event({ bbox: null, country: 'FR' }), greece)).toBe(false);
 		expect(eventInView(event({ bbox: null, country: null }), greece)).toBe(false);
 		const said = zoneSentence('fr', [event({ level: 'ORANGE' }), event({ level: 'YELLOW' })], []);
-		expect(said).toEqual(['Dans la zone affichée : rien en rouge.', '1 en orange, 1 en jaune.']);
+		expect(said).toEqual(['Dans la zone affichée\u00a0: rien en rouge.', '1 en orange, 1 en jaune.']);
 		expect(zoneSentence('en', [event({ level: 'RED' })], [])[0]).toBe(
 			'In the area shown: 1 red, Cold · Switzerland · 13 areas.'
 		);
@@ -181,7 +181,7 @@ describe('titles and the sentence', () => {
 		const world = eventsFromApi(raw);
 		const red = world.events.filter((e) => e.level === 'RED');
 		const said = worldSentence('fr', world, []);
-		expect(said[0]).toMatch(red.length ? new RegExp(`^${red.length} en rouge : `) : /^Rien en rouge\.$/);
+		expect(said[0]).toMatch(red.length ? new RegExp(`^${red.length} en rouge\u00a0: `) : /^Rien en rouge\.$/);
 		expect(said[1]).toBe(`${world.counts.ORANGE} en orange, ${world.counts.YELLOW} en jaune.`);
 		expect(worldSentence('en', { ...world, events: [] }, [])[0]).toBe('Nothing red.');
 	});

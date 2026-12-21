@@ -15,7 +15,10 @@ export const GET: RequestHandler = async ({ url }) => {
 	try {
 		const answer = await getTides(lat, lon);
 		if (!answer) return new Response(null, { status: 204, headers: cacheHeaders(TTL_S.tides) });
-		return json({ ...answer.value, stale: answer.stale }, { headers: cacheHeaders(TTL_S.tides) });
+		return json(
+			{ ...answer.value, stale: answer.stale },
+			{ headers: cacheHeaders(TTL_S.tides, answer.stale) }
+		);
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

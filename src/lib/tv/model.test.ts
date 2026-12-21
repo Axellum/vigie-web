@@ -231,7 +231,14 @@ describe('the screen of a spot', () => {
 		expect(none.swell).toBeNull();
 		expect(none.tide).toBeNull();
 		expect(none.partial).toBe(true);
-		expect(none.sky).toMatchObject({ tempC: null, label: '–', waterC: null });
+		expect(none.sky).toMatchObject({ tempC: null, label: null, waterC: null });
+		// A reading without its sky's code: no words for the sky (left out on the screen), its temperature kept.
+		const noCode = buildScreen(
+			input({ sky: fresh({ ...sky, current: sky.current && { ...sky.current, code: null } }) })
+		);
+		expect(noCode.sky?.label).toBeNull();
+		expect(noCode.sky?.tempC).toBe(sky.current?.tempC);
+		expect(buildScreen(input()).sky?.label).toBeTruthy();
 		expect(none.activities).toHaveLength(4);
 	});
 
@@ -304,13 +311,13 @@ describe('the rain of the hour', () => {
 		expect(r.bars.every((b) => !b.wet && b.pct < 10)).toBe(true);
 	});
 
-	it('names light, moderate and heavy rain by the strongest step as an hourly rate, with our thresholds', () => {
-		// 0.1 mm in a step of 15 minutes is 0.4 mm/h; 0.5 is 2 mm/h; 0.7 is 2.8; 1.8 is 7.2; 1.9 is 7.6.
+	it('names light, moderate and heavy rain by the strongest step as an hourly rate, at 2 and 8 mm/h as every client', () => {
+		// In steps of 15 minutes: 0.1 mm is 0.4 mm/h; 0.475 is 1.9; 0.5 is 2; 1.975 is 7.9; 2 is 8.
 		expect(rainView(wet([0, 0.1, 0, 0]), NOW)).toMatchObject({ status: 'some', level: 'light', maxMmH: 0.4 });
-		expect(rainView(wet([0, 0.5, 0, 0]), NOW).level).toBe('light');
-		expect(rainView(wet([0, 0.7, 0, 0]), NOW).level).toBe('moderate');
-		expect(rainView(wet([0, 1.8, 0, 0]), NOW).level).toBe('moderate');
-		expect(rainView(wet([0, 1.9, 0, 0]), NOW)).toMatchObject({ level: 'heavy', maxMmH: 7.6 });
+		expect(rainView(wet([0, 0.475, 0, 0]), NOW)).toMatchObject({ level: 'light', maxMmH: 1.9 });
+		expect(rainView(wet([0, 0.5, 0, 0]), NOW)).toMatchObject({ level: 'moderate', maxMmH: 2 });
+		expect(rainView(wet([0, 1.975, 0, 0]), NOW)).toMatchObject({ level: 'moderate', maxMmH: 7.9 });
+		expect(rainView(wet([0, 2, 0, 0]), NOW)).toMatchObject({ level: 'heavy', maxMmH: 8 });
 	});
 
 	it('is dry when no step passes the 0.05 mm of the API, and shows a drop of rain as a stub at least', () => {

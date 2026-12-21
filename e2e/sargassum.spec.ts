@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { openLayers } from './layers';
 
 // The gases of the stranded sargassum in Martinique (Madininair, `/v1/sargassum/gases`): the bulletin of 2026-11-29 replayed by the
@@ -39,7 +39,7 @@ test('a place in Martinique names the communes from "medium" and lists them in t
 	await expect(panel.locator('li').filter({ hasText: 'Le Vauclin' })).toContainText('Pointe Faula');
 	await expect(panel.locator('li').filter({ hasText: 'Le Vauclin' })).toContainText('0,73 ppm');
 	await expect(panel.locator('li').first().locator('.dots i')).toHaveCount(6);
-	await expect(page.getByText(/Source : Madininair/).first()).toBeAttached();
+	await expect(page.getByText(/Source\s: Madininair/).first()).toBeAttached();
 
 	// In English, the same line.
 	await page.goto('/near?lang=en#14.677,-60.94,25');

@@ -236,7 +236,7 @@
 	});
 	// An hour of today, or the day and the hour when it is another day.
 	const when = (at: number) =>
-		dayLabel(lang, at) === dayLabel(lang, tide.loadedAt) ? hourLabel(lang, at) : slotLabel(lang, at);
+		dayLabel(lang, at) === dayLabel(lang, tide.now) ? hourLabel(lang, at) : slotLabel(lang, at);
 	const baines = $derived(
 		tide.value &&
 			onBaineCoast({
@@ -245,7 +245,7 @@
 				facing,
 				bottom: forecast?.spot.bottom ?? surf?.bottom ?? null
 			})
-			? baineWindow(tide.value.extremes, tide.loadedAt)
+			? baineWindow(tide.value.extremes, tide.now)
 			: null
 	);
 	const bainesNote = $derived(t('bathing.bainesNote').split('{source}'));
@@ -430,7 +430,7 @@
 				<div>
 					<dt>{surfText(lang, 'tide')}</dt>
 					<dd>
-						<b>{tideTrend ? surfText(lang, `trend.${tideTrend}`) : '—'}</b>{#if tideNext}<small
+						{#if tideTrend}<b>{surfText(lang, `trend.${tideTrend}`)}</b>{/if}{#if tideNext}<small
 								>{tideNext}</small
 							>{/if}
 					</dd>

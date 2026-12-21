@@ -64,25 +64,31 @@ export function homeAlerts(input: {
 	return [...out, ...others.sort((x, y) => RANK[x.tone] - RANK[y.tone])];
 }
 
-/** The rain of the next hour in four quarters, mm, from the steps of the nowcast; none when the steps do not say when they start. */
-export function rainQuarters(bars: RainBar[], now: number): { from: number; mm: number }[] {
+/**
+ * The rain of the next hour in four quarters, mm, from the steps of the nowcast; none when the steps do not say when they start.
+ * A quarter whose only rain is a step wet with no rate known (`noRate`) has no amount known: null, never written; with rain known
+ * beside it, the amount of that rain.
+ */
+export function rainQuarters(bars: RainBar[], now: number): { from: number; mm: number | null }[] {
 	if (!bars.length || !bars[0].known) return [];
-	const out: { from: number; mm: number }[] = [];
+	const out: { from: number; mm: number | null }[] = [];
 	for (let q = 0; q < 4; q++) {
 		const from = now + q * 900,
 			to = from + 900;
 		let mm = 0,
-			covered = 0;
+			covered = 0,
+			unknown = false;
 		for (const b of bars) {
 			const start = Math.max(b.at, from),
 				end = Math.min(b.at + b.minutes * 60, to);
 			if (end <= start) continue;
-			mm += (b.r * (end - start)) / 3600;
 			covered += end - start;
+			if (b.noRate) unknown = true;
+			else mm += (b.r * (end - start)) / 3600;
 		}
 		// A quarter the steps do not cover (the half hour of the Antilles) is not said.
 		if (covered < 600) break;
-		out.push({ from, mm: Math.round(mm * 100) / 100 });
+		out.push({ from, mm: unknown && mm === 0 ? null : Math.round(mm * 100) / 100 });
 	}
 	return out;
 }
@@ -94,6 +100,8 @@ export interface HomeDay extends DayColumn {
 	windMaxKmh: number | null;
 	gustMaxKmh: number | null;
 	windDeg: number | null;
+	/** The wettest hour of the day, mm in an hour; its rain takes the class of the radar of that hour. */
+	rainPeakMmH: number | null;
 }
 
 /** The next five days, today first (by the place's date); fewer than two days: none. */
@@ -106,7 +114,8 @@ export function homeDays(w: PointWeather | null, now: number, lang: Lang): HomeD
 			snowCm: d?.snowfallCm ?? null,
 			windMaxKmh: d?.windMaxKmh ?? null,
 			gustMaxKmh: d?.gustMaxKmh ?? null,
-			windDeg: d?.windDeg ?? null
+			windDeg: d?.windDeg ?? null,
+			rainPeakMmH: d?.rainPeakMmH ?? null
 		};
 	});
 }
@@ -115,4 +124,16 @@ export function homeDays(w: PointWeather | null, now: number, lang: Lang): HomeD
 export function rainShare(days: HomeDay[], mm: number | null): number {
 	const top = Math.max(0, ...days.map((d) => d.mm ?? 0));
 	return top > 0 && num(mm) ? Math.min(1, mm / top) : 0;
+}
+
+/**
+ * The width of a day's rain bar, in whole percent of the widest rain of the five days; null for a day without one. A bar on the
+ * wet days only (the owner, 2026-12-20: « C, jours mouillés seulement »): a day whose rain is written 0 mm, or unknown, has none,
+ * and neither has a day whose rain would not show on it (under half a percent of the widest).
+ */
+export function rainBarWidth(days: HomeDay[], mm: number | null): number | null {
+	// Written at one decimal ("0,1 mm" from 0.05 mm): a rain written 0 mm is no rain for the bar either.
+	if (!num(mm) || Math.round(mm * 10) <= 0) return null;
+	const pct = Math.round(rainShare(days, mm) * 100);
+	return pct > 0 ? pct : null;
 }

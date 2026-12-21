@@ -78,8 +78,8 @@ data class MapPin(
  */
 object SeaMap {
   /** The site's `--map-land` and `--map-water` of the dark theme (`src/app.css`). */
-  const val LAND = "#1b2a33"
-  const val WATER = "#0a141b"
+  const val LAND = "#202f40"
+  const val WATER = "#091726"
 
   /** The blue ramp of the site's surf map, dark theme (`--surf-q0` to `--surf-q3`): the verdict's band, -1 without one. */
   val BAND_COLOURS = mapOf(0 to "#2a3b46", 1 to "#2f6185", 2 to "#4f97c9", 3 to "#9fd3f5")
@@ -489,10 +489,10 @@ class SeaMapReader(
   private val clock: () -> Long = System::currentTimeMillis,
   private val fetch: suspend (String) -> String = VigieRepository::httpGet,
 ) {
-  /** The weather of [place] for its sheet, after waiting for the gate. */
+  /** The weather of [place] for its sheet at the 0.01° grid node, after waiting for the gate. */
   suspend fun point(place: Place): PointNow {
     gate.take()
-    return VigieParser.point(fetch(String.format(java.util.Locale.ROOT, "%s/v1/point?lat=%.4f&lon=%.4f&compact=false", baseUrl, place.lat, place.lon)))
+    return VigieParser.point(fetch("$baseUrl/v1/point?${Geo.nodeQuery(place.lat, place.lon)}&cell=0.01&compact=false"))
   }
 
   /** The site's dark style, read now and kept for the next opening; an [Exception] when the answer is not a style. */
@@ -567,6 +567,28 @@ class SeaMapReader(
 
   /** The image of one grid (a PNG), on the site: it never changes, its address holds its hour. */
   suspend fun windFieldImage(level: FieldLevel): ByteArray = fetchBytes("$siteUrl${level.image}")
+
+  /** Open-ocean tide field metadata (`/data/tide-field.json`); null on 404 (not served by this API). */
+  suspend fun tideFieldMeta(): TideFieldMeta? =
+    try {
+      TideField.parseMeta(fetch("$siteUrl/data/tide-field.json"))
+    } catch (err: CancellationException) {
+      throw err
+    } catch (err: ApiException) {
+      if (err.status == 404) null else throw err
+    }
+
+  /** Binary `vtid-1` open-ocean tide field slice (`/data/tide-field/grid.bin?bbox=...&v=...`); null on 404. */
+  suspend fun tideFieldGrid(bbox: String, version: String): ByteArray? =
+    try {
+      val encBox = java.net.URLEncoder.encode(bbox, "UTF-8")
+      val encVersion = java.net.URLEncoder.encode(version, "UTF-8")
+      fetchBytes("$siteUrl/data/tide-field/grid.bin?bbox=$encBox&v=$encVersion")
+    } catch (err: CancellationException) {
+      throw err
+    } catch (err: ApiException) {
+      if (err.status == 404) null else throw err
+    }
 
   /** The weather of the towns' [cells] (at most [TownWeather.PER_REQUEST]), on the site: never `/v1/points` from the phone. */
   suspend fun towns(cells: List<TownCell>): TownsAnswer {

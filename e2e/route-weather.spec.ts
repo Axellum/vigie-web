@@ -1,5 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
-import { recordedBasemap } from './basemap-tiles';
+import { expect, test, type Page } from './test';
 import { expandTimeline, openLayers } from './layers';
 
 // The close tiles of the base map from the recordings, and the IGN's tiles as empty ones (e2e/basemap-tiles.ts). The relief of
@@ -7,7 +6,6 @@ import { expandTimeline, openLayers } from './layers';
 // over Paris on 18 December 2026), and the page logs a resource in 404 as an error. The service worker would fetch the tiles
 // itself, out of the page's routes.
 test.use({ serviceWorkers: 'block' });
-test.beforeEach(({ page }) => recordedBasemap(page));
 
 function collectErrors(page: Page, allowUrl: (url: string) => boolean = () => false): string[] {
 	const errors: string[] = [];
@@ -106,8 +104,14 @@ test('route weather: map picking, address geocode, disclaimer, 30-min window, Ti
 	await expect(page.getByTestId('route-credits')).toContainText('IGN');
 	await expect(page.getByTestId('route-credits')).toContainText('OpenFreeMap');
 
-	// France precipitation_probability_pct == null is rendered honestly as '–', never 0%.
-	await expect(page.getByTestId('route-stop-0')).toContainText('prob. –');
+	// France precipitation_probability_pct == null is left out with its word: never « 0 % », never a dash.
+	await expect(page.getByTestId('route-stop-0')).toBeVisible();
+	await expect(page.getByTestId('route-stop-0')).not.toContainText('prob.');
+	await expect(page.getByTestId('route-stop-0')).not.toContainText(/[–—]/);
+	await expect(page.getByTestId('route-stop-0')).not.toContainText(/\b0\s?%/);
+	// What it knows is still written: its temperature and its gusts.
+	await expect(page.getByTestId('route-stop-0')).toContainText('°C');
+	await expect(page.getByTestId('route-stop-0')).toContainText('Rafales');
 
 	// 30-min departure window comparison is shown with resolution disclosure.
 	await expect(page.getByTestId('route-window')).toBeVisible();

@@ -30,7 +30,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 		const { value, stale, fetchedAt } = await getPointAnswer(lat, lon, accountId);
 		return json(
 			{ point: value, read_utc: Math.floor(fetchedAt / 1000), stale },
-			{ headers: cacheHeaders(TTL_S.point) }
+			{ headers: cacheHeaders(TTL_S.point, stale) }
 		);
 	} catch (e) {
 		if (e instanceof BudgetError) {

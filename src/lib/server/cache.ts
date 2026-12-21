@@ -2,7 +2,10 @@
 // - one request per key in flight: concurrent visitors share it;
 // - a TTL per entry; a failed refresh serves the last good value, marked stale, rather than an error;
 // - a failure with nothing to fall back on is remembered for a short while, so that a down API is not
-//   asked once per visitor.
+//   asked once per visitor;
+// - on demand (`staleWhileRefresh`, for what a page shows), a copy just past its TTL is served at once while it is read again
+//   behind it, and a caller with nothing to show waits `waitMs` at most;
+// - on demand (`maxStaleMs`), a copy too old is no longer served in place of a reading: the caller gets the error.
 
 import { recordCacheEviction, recordCacheRequest, registerCacheProvider } from './metrics';
 
@@ -10,6 +13,8 @@ interface Entry<T> {
 	value?: T;
 	fetchedAt: number;
 	expiresAt: number;
+	/** The TTL the value was kept for when it was read: a copy past it is served at once (`staleWhileRefresh`) up to that much longer. */
+	ttlMs?: number;
 	stale?: boolean;
 	error?: unknown;
 	errorUntil?: number;
@@ -20,6 +25,56 @@ export interface Cached<T> {
 	value: T;
 	stale: boolean;
 	fetchedAt: number;
+}
+
+/** How a caller reads a key; every option is off by default. */
+export interface ReadOptions<T = unknown> {
+	/**
+	 * Ask again for a copy read longer ago than this, whatever its TTL (a loop that runs as often as the TTL). Such a caller
+	 * always waits for the new copy: `staleWhileRefresh` does not apply to it.
+	 */
+	maxAgeMs?: number;
+	/**
+	 * For what a page shows: a copy past its TTL by less than that TTL again is served at once, and read again behind it (one
+	 * request per key, a failure keeps the copy for `errorTtlMs`). The copy keeps its `fetchedAt` and its `stale`, which stays
+	 * the word of the last reading: true only when the API did not answer it. A copy that failed to be read again is served at
+	 * once whatever its age; an older one is waited for, as without the option, so that a quiet site does not show an answer
+	 * of hours ago while the API answers in a moment. Never for an alert, which must not use a copy past its TTL.
+	 *
+	 * A function says it value by value: an answer kept a short while because it is incomplete (a provisional image, a source
+	 * that cannot say yet) is read again before it is shown, as without the option.
+	 */
+	staleWhileRefresh?: boolean | ((value: T) => boolean);
+	/**
+	 * The longest a caller waits for a reading (the reading itself goes on, with its own delay, and fills the cache for the
+	 * next caller). Past it, the copy if there is one, said stale; otherwise the error `late` makes.
+	 */
+	waitMs?: number;
+	late?: () => unknown;
+	/**
+	 * The oldest a copy may be, counted from its last good reading, to stand in for a reading: served at once past its TTL
+	 * (`staleWhileRefresh`), after `waitMs`, or when the API did not answer. A function gets the TTL the copy was kept for.
+	 * Past it the caller gets the error (the API's, or the one `late` makes), as when there is no copy: an API down for days
+	 * must not show the warnings of days ago. A copy within its TTL is always served.
+	 */
+	maxStaleMs?: number | ((ttlMs: number) => number);
+}
+
+/** Whether a copy read at `fetchedAt` and kept for `ttlMs` is too old to stand in for a reading (`ReadOptions.maxStaleMs`). */
+function tooOld(
+	now: number,
+	fetchedAt: number,
+	ttlMs: number | undefined,
+	opts?: ReadOptions<never>
+): boolean {
+	const limit = opts?.maxStaleMs;
+	if (limit === undefined) return false;
+	return now - fetchedAt > (typeof limit === 'function' ? limit(ttlMs ?? 0) : limit);
+}
+
+/** The error of a caller left without a copy it may take: the one its `late` makes. */
+function lateError(opts?: ReadOptions<never>): unknown {
+	return opts?.late ? opts.late() : new Error('The reading took too long');
 }
 
 export class TtlCache {
@@ -49,18 +104,51 @@ export class TtlCache {
 	/**
 	 * The value of a key, asked for when it is missing or older than its TTL. The TTL may depend on the value: an answer that
 	 * says "nothing yet" (an image the API has not made) is kept less long than the thing itself.
+	 *
+	 * `maxAgeMs` is for a caller that needs a newer copy than the TTL gives, such as a loop that runs as often as the TTL: the
+	 * TTL counts from the end of a read, so the copy read by one pass is still within it at the next, and the loop would read the
+	 * API once every two passes. With `maxAgeMs`, a copy read longer ago than that is asked for again whatever its TTL; the new
+	 * copy then serves every caller with its usual TTL.
 	 */
-	get<T>(key: string, ttlMs: number | ((value: T) => number), load: () => Promise<T>): Promise<Cached<T>> {
+	get<T>(
+		key: string,
+		ttlMs: number | ((value: T) => number),
+		load: () => Promise<T>,
+		opts?: ReadOptions<T>
+	): Promise<Cached<T>> {
 		const now = this.now();
 		let entry = this.entries.get(key) as Entry<T> | undefined;
-		if (entry?.value !== undefined && now < entry.expiresAt) {
+		const young =
+			opts?.maxAgeMs === undefined || (entry !== undefined && now - entry.fetchedAt < opts.maxAgeMs);
+		if (entry?.value !== undefined && now < entry.expiresAt && young) {
+			if (entry.stale && tooOld(now, entry.fetchedAt, entry.ttlMs, opts as ReadOptions<never>)) {
+				// The copy the last failed reading kept, now too old for this caller: the failure, until the next attempt.
+				if (this.name) recordCacheRequest(this.name, 'miss');
+				return Promise.reject(entry.error ?? lateError(opts));
+			}
 			this.touch(key, entry as Entry<unknown>);
 			if (this.name) recordCacheRequest(this.name, entry.stale ? 'stale' : 'hit');
 			return Promise.resolve({ value: entry.value, stale: entry.stale ?? false, fetchedAt: entry.fetchedAt });
 		}
+		const swr = opts?.staleWhileRefresh;
+		if (
+			swr &&
+			opts?.maxAgeMs === undefined &&
+			entry?.value !== undefined &&
+			(entry.stale || now < entry.expiresAt + (entry.ttlMs ?? 0)) &&
+			!tooOld(now, entry.fetchedAt, entry.ttlMs, opts as ReadOptions<never>) &&
+			(swr === true || swr(entry.value))
+		) {
+			// The copy now, the new reading behind it. Nobody waits for that reading: a failure keeps the copy (see `refresh`),
+			// and a TTL that cannot be worked out must not become an unhandled rejection.
+			this.touch(key, entry as Entry<unknown>);
+			if (!entry.pending) this.refresh(key, entry, ttlMs, load).catch(() => {});
+			if (this.name) recordCacheRequest(this.name, 'stale');
+			return Promise.resolve({ value: entry.value, stale: entry.stale ?? false, fetchedAt: entry.fetchedAt });
+		}
 		if (entry?.pending) {
 			if (this.name) recordCacheRequest(this.name, 'coalesced_hit');
-			return entry.pending;
+			return this.bounded(entry, this.waited(entry, entry.pending, opts), opts);
 		}
 		if (entry?.value === undefined && entry?.errorUntil !== undefined && now < entry.errorUntil) {
 			if (this.name) recordCacheRequest(this.name, 'miss');
@@ -73,7 +161,16 @@ export class TtlCache {
 			// Promote an expired entry being refreshed so active keys stay near the MRU tail.
 			this.touch(key, entry as Entry<unknown>);
 		}
-		const current = entry;
+		return this.bounded(entry, this.waited(entry, this.refresh(key, entry, ttlMs, load), opts), opts);
+	}
+
+	/** Reads a key into its entry: the one request in flight for it, which every caller of the key shares. */
+	private refresh<T>(
+		key: string,
+		current: Entry<T>,
+		ttlMs: number | ((value: T) => number),
+		load: () => Promise<T>
+	): Promise<Cached<T>> {
 		this.inFlight++;
 		let loaded: Promise<T>;
 		try {
@@ -101,6 +198,7 @@ export class TtlCache {
 				current.value = value;
 				current.fetchedAt = fetchedAt;
 				current.expiresAt = fetchedAt + ttl;
+				current.ttlMs = ttl;
 				current.stale = false;
 				current.error = undefined;
 				current.errorUntil = undefined;
@@ -117,9 +215,11 @@ export class TtlCache {
 				if (active) this.inFlight--;
 				if (current.value !== undefined) {
 					if (this.name) recordCacheRequest(this.name, 'stale');
-					// Keep serving the last good value, and try again after a short while.
+					// Keep serving the last good value, and try again after a short while. The error is kept for a caller
+					// to whom the copy is too old (`maxStaleMs`).
 					current.expiresAt = this.now() + this.errorTtlMs;
 					current.stale = true;
+					current.error = error;
 					if (active) {
 						this.touch(key, current as Entry<unknown>);
 						this.evict();
@@ -137,12 +237,56 @@ export class TtlCache {
 		return current.pending;
 	}
 
-	/** Put a value read elsewhere in the cache, as if `get` had loaded it now (a refresh made ahead of the expiry). */
+	/** A reading as a caller waits for it: as it is, or `waitMs` at most (`ReadOptions`). */
+	private waited<T>(entry: Entry<T>, reading: Promise<Cached<T>>, opts?: ReadOptions<T>): Promise<Cached<T>> {
+		const waitMs = opts?.waitMs;
+		if (waitMs === undefined) return reading;
+		return new Promise<Cached<T>>((resolve, reject) => {
+			const timer = setTimeout(() => {
+				// A copy too old for the caller is refused after, by `bounded`.
+				if (entry.value !== undefined)
+					resolve({ value: entry.value, stale: true, fetchedAt: entry.fetchedAt });
+				else reject(lateError(opts));
+			}, waitMs);
+			reading.then(
+				(value) => {
+					clearTimeout(timer);
+					resolve(value);
+				},
+				(error: unknown) => {
+					clearTimeout(timer);
+					reject(error);
+				}
+			);
+		});
+	}
+
+	/**
+	 * A reading as the caller takes it: the copy a failed reading kept is the failure itself when it is too old for the caller
+	 * (`maxStaleMs`).
+	 */
+	private bounded<T>(
+		entry: Entry<T>,
+		reading: Promise<Cached<T>>,
+		opts?: ReadOptions<T>
+	): Promise<Cached<T>> {
+		if (opts?.maxStaleMs === undefined) return reading;
+		return reading.then((got) =>
+			got.stale && tooOld(this.now(), got.fetchedAt, entry.ttlMs, opts as ReadOptions<never>)
+				? Promise.reject(entry.error ?? lateError(opts))
+				: got
+		);
+	}
+
+	/**
+	 * Put a value read elsewhere in the cache, as if `get` had loaded it now (a refresh made ahead of the expiry): with its
+	 * TTL, which `staleWhileRefresh` and `maxStaleMs` count from as for a value `get` read.
+	 */
 	put<T>(key: string, value: T, ttlMs: number): void {
 		const now = this.now();
 		const prev = this.entries.get(key);
 		if (prev?.pending !== undefined) this.inFlight--;
-		const entry: Entry<T> = { value, fetchedAt: now, expiresAt: now + ttlMs, stale: false };
+		const entry: Entry<T> = { value, fetchedAt: now, expiresAt: now + ttlMs, ttlMs, stale: false };
 		// Re-inserted last, so that the eviction (oldest first) keeps what was just refreshed.
 		this.entries.delete(key);
 		this.entries.set(key, entry as Entry<unknown>);

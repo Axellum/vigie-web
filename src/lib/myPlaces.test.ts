@@ -10,11 +10,11 @@ function form(fields: Record<string, string>) {
 const base = { name: 'Plage du Cap', lat: '43.66612', lon: '-1.44478', radiusKm: '10', profile: 'surf' };
 
 describe('parseSavedPlace', () => {
-	it('rounds a place to about 100 m', () => {
+	it('rounds a place to about 1 km, as the home (migration 022)', () => {
 		const r = parseSavedPlace(form(base), 'place');
 		expect(r).toEqual({
 			ok: true,
-			place: { name: 'Plage du Cap', lat: 43.666, lon: -1.445, radiusKm: 10, profile: 'surf' }
+			place: { name: 'Plage du Cap', lat: 43.67, lon: -1.44, radiusKm: 10, profile: 'surf' }
 		});
 	});
 
@@ -24,8 +24,8 @@ describe('parseSavedPlace', () => {
 			ok: true,
 			place: { name: 'Maison', lat: 43.67, lon: -1.44, radiusKm: 10, profile: 'surf' }
 		});
-		expect(roundCoordinate(-0.004, 'home')).toBe(0);
-		expect(Object.is(roundCoordinate(-0.004, 'home'), -0)).toBe(false);
+		expect(roundCoordinate(-0.004)).toBe(0);
+		expect(Object.is(roundCoordinate(-0.004), -0)).toBe(false);
 	});
 
 	it('takes the default radius when none is given, and refuses one the site does not offer', () => {

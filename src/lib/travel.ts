@@ -590,7 +590,8 @@ export function legend(
 
 /** A date of publication with its year (an advice can stay for months), in UTC: the time of day is not what matters here. */
 export function travelDate(lang: Lang, unix: number | null): string {
-	if (unix == null) return '–';
+	// Unknown: nothing, never a dash; its caller leaves its words out.
+	if (unix == null) return '';
 	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
 		day: 'numeric',
 		month: 'long',
@@ -620,12 +621,14 @@ export function healthText(
 /** What follows a health item's title: its date, then the CDC's own level and words (in English, `english`) for a CDC
  * notice, or the kind of publication for the ECDC's. */
 export function healthItemNote(lang: Lang, item: HealthItem): { text: string; english: string | null } {
+	// An unknown date is left out with its separator.
 	const date = travelDate(lang, item.published);
-	if (item.level === null) return { text: `· ${date} · ${kindLabel(lang, item.kind)}`, english: null };
+	const at = date ? `· ${date} ` : '';
+	if (item.level === null) return { text: `${at}· ${kindLabel(lang, item.kind)}`, english: null };
 	const level = travel(lang, 'cdcLevel', { level: item.level });
 	return item.levelText
-		? { text: `· ${date} · ${level}${travel(lang, 'colon')}`, english: item.levelText }
-		: { text: `· ${date} · ${level}`, english: null };
+		? { text: `${at}· ${level}${travel(lang, 'colon')}`, english: item.levelText }
+		: { text: `${at}· ${level}`, english: null };
 }
 
 /** The kind of an ECDC publication, in the page's language; the API's word when the site does not know it. */
@@ -664,6 +667,7 @@ const TEXT = {
 		disagreementsNote:
 			'Comparaison de Vigie sur une échelle commune de 1 (précautions normales) à 4 (éviter tout voyage), pas un niveau officiel. Seuls les avis pour tout le pays sont comparés.',
 		disagree: 'Désaccord : {gap} niveau(x) d’écart',
+		disagreeNoGap: 'Désaccord',
 		disagreeDetail: 'Le plus strict : {strict}. Le moins strict : {lax}.',
 		agree: 'Les ministères comparés sont d’accord (échelle de Vigie).',
 		notCompared: 'Moins de deux avis comparables : pas de comparaison.',
@@ -741,6 +745,7 @@ const TEXT = {
 		disagreementsNote:
 			"Vigie's comparison on a common scale from 1 (normal precautions) to 4 (avoid all travel), not an official level. Only the advice for a whole country is compared.",
 		disagree: 'Disagreement: {gap} step(s) apart',
+		disagreeNoGap: 'Disagreement',
 		disagreeDetail: 'Strictest: {strict}. Least strict: {lax}.',
 		agree: "The ministries compared agree (Vigie's scale).",
 		notCompared: 'Fewer than two comparable advices: no comparison.',
@@ -802,6 +807,11 @@ const TEXT = {
 } as const;
 
 export type TravelKey = keyof (typeof TEXT)['fr'];
+
+/** A disagreement of the ministries, with its gap of levels when known (never « – niveau(x) »). */
+export function disagreement(lang: Lang, gap: number | null): string {
+	return gap == null ? travel(lang, 'disagreeNoGap') : travel(lang, 'disagree', { gap });
+}
 
 export function travel(lang: Lang, key: TravelKey, params: Record<string, string | number> = {}): string {
 	let text: string = TEXT[lang][key] ?? TEXT.fr[key];

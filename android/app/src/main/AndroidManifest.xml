@@ -3,6 +3,9 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Whether the network reaches the Internet: the widgets read only on a network the system validated
+         (WidgetRefresh.online). Declared here rather than left to the libraries that bring it today. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- « Utiliser ma position »: approximate only, asked when touched, rounded to about 1 km before it leaves the phone. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- MapLibre declares the precise location for its location layer, which the app never turns on: removed, so the

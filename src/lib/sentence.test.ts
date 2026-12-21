@@ -99,11 +99,11 @@ describe('the place in one sentence', () => {
 	it("puts the level before a word that does not name it, and the site's labels in lower case", () => {
 		const frost = warning('YELLOW', 'snow-ice', [fr('Gel au sol')], at(29, 7));
 		expect(placeSentence(input({ official: 'warnings', warnings: [frost] }))).toEqual([
-			"Vigilance jaune : Gel au sol, jusqu'à demain 8 h."
+			"Vigilance jaune\u00a0: Gel au sol, jusqu'à demain 8 h."
 		]);
 		const wind = warning('ORANGE', 'wind');
 		expect(placeSentence(input({ official: 'warnings', warnings: [wind] }))).toEqual([
-			'Vigilance orange : vent.'
+			'Vigilance orange\u00a0: vent.'
 		]);
 		expect(placeSentence(input({ lang: 'en', official: 'warnings', warnings: [wind] }))).toEqual([
 			'Orange warning: wind.'
@@ -113,7 +113,7 @@ describe('the place in one sentence', () => {
 	it('names three kinds at most', () => {
 		const many = ['wind', 'rain', 'heat', 'fog'].map((p) => warning('YELLOW', p));
 		expect(placeSentence(input({ official: 'warnings', warnings: many }))).toEqual([
-			'Vigilance jaune : vent, pluie, canicule (+1).'
+			'Vigilance jaune\u00a0: vent, pluie, canicule (+1).'
 		]);
 	});
 
@@ -147,7 +147,7 @@ describe('the place in one sentence', () => {
 		]);
 		expect(placeSentence(input({ profile: 'sky', weather: { ...weather, marine: null } }))).toEqual([
 			"Rien d'officiel ici.",
-			'Activité géomagnétique : indice Kp 1,3 (G0).',
+			'Activité géomagnétique\u00a0: indice Kp 1,3 (G0).',
 			'Couvert, 13 °C.'
 		]);
 		expect(

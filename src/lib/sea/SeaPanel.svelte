@@ -46,6 +46,9 @@
 	<h2 id="sea-title">{t('title')}</h2>
 	<p class="muted small">{tr('sea.intro')}</p>
 
+	<!-- The layers of the family (the tides) come first: the box of the tides is in view as the panel opens. -->
+	{#if layers}<div class="layers">{@render layers()}</div>{/if}
+
 	<div class="chips" role="group" aria-label={t('myActivity')}>
 		{#each ACTIVITY_IDS as id (id)}
 			{@const best = sea.bestOf(id)}
@@ -80,8 +83,7 @@
 			{/if}
 			<p class="said" aria-live="polite">{sea.sentence}</p>
 		</div>
-		{#if sea.overview.stale}<p class="note small">{t('stale')}</p>{/if}
-		{#if layers}<div class="layers">{@render layers()}</div>{/if}
+		{#if sea.stale}<p class="note small">{t('stale')}</p>{/if}
 		{#if sea.near.length}
 			<h3 class="eyebrow">{tr('sea.best')}</h3>
 			<ul class="spots">
@@ -109,10 +111,8 @@
 		<Credits {lang} credits={[sea.overview.attribution]} />
 	{:else if sea.status === 'failed'}
 		<p class="note">{t('unavailable')}</p>
-		{#if layers}<div class="layers">{@render layers()}</div>{/if}
 	{:else}
 		<p class="muted">{tr('sea.loading')}</p>
-		{#if layers}<div class="layers">{@render layers()}</div>{/if}
 	{/if}
 </section>
 
@@ -245,7 +245,8 @@
 		color: var(--on-sev);
 	}
 	.layers {
-		border-top: 1px solid var(--line);
-		padding-top: 6px;
+		border-bottom: 1px solid var(--line);
+		padding-bottom: 6px;
+		margin-bottom: 8px;
 	}
 </style>

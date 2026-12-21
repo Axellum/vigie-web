@@ -1,8 +1,43 @@
 // Pure viewport filtering, snow-proportional icon quantization, and spatial decluttering for ski areas (`/v1/ski/snow-summary`).
 // No network, no DOM: prepares GeoJSON FeatureCollections for MapLibre's `ski-pin` symbol layer.
 import type { Feature, FeatureCollection, Point } from 'geojson';
+import { number } from './format';
 import { pointInBox, type Box } from './geo';
+import { translator, type Lang } from './i18n';
 import type { SkiAreaSummary } from './types';
+import { compass } from './weather';
+
+/**
+ * The snow of an area from its foot to its top (« 40 → 120 cm »). A depth known alone says which it is (« Sommet 120 cm »,
+ * « Pied 40 cm »), never a bare figure that could be either; nothing when neither is known.
+ */
+export function snowDepths(lang: Lang, a: { footDepthCm: number | null; topDepthCm: number | null }): string {
+	const tr = translator(lang);
+	if (a.footDepthCm != null && a.topDepthCm != null) return `${a.footDepthCm} → ${a.topDepthCm} cm`;
+	if (a.topDepthCm != null) return tr('mountain.depthTop', { cm: a.topDepthCm });
+	if (a.footDepthCm != null) return tr('mountain.depthFoot', { cm: a.footDepthCm });
+	return '';
+}
+
+/**
+ * The wind of a ski area as the model gives it, 10 m above the ground of its cell near the area: not the wind of the summit, the
+ * wind does not follow the altitude asked (the study of 2026-12-21), and said so (« Vent (10 m) : 12 km/h »). Its speed, where it
+ * comes from and its gust, each when it is known; a gust known without its wind said alone (« Vent (10 m) : rafales 40 km/h »);
+ * nothing when neither is known (« aucun tiret pour une valeur inconnue »).
+ */
+export function areaWind(
+	lang: Lang,
+	cur: { windKmh: number | null; windDeg: number | null; gustKmh: number | null }
+): string {
+	const tr = translator(lang);
+	const kmh = (v: number) => `${number(lang, v, 0)} km/h`;
+	const said = `${tr('w.wind')} (10\u00a0m)${lang === 'fr' ? '\u00a0: ' : ': '}`;
+	if (cur.windKmh == null)
+		return cur.gustKmh == null ? '' : `${said}${tr('w.gust', { v: kmh(cur.gustKmh) })}`;
+	const from = cur.windDeg != null ? ` ${compass(lang, cur.windDeg)}` : '';
+	const gust = cur.gustKmh != null ? ` (${tr('w.gust', { v: kmh(cur.gustKmh) })})` : '';
+	return `${said}${kmh(cur.windKmh)}${from}${gust}`;
+}
 
 export const SKI_MIN_ZOOM = 6;
 export const SKI_FULL_ZOOM = 10;

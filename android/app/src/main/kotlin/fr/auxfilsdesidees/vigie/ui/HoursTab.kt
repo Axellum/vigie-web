@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -77,16 +78,19 @@ internal fun HoursTab(state: HomeState.Ready, followsSpots: Boolean) {
   val snap = state.snapshot
   val p = snap.point
   val spot = snap.favourite
-  val now = p.serverUtc
+  val wallNowUtc = rememberWallNowUtc()
+  // The phone's clock, as the Accueil's: a copy read hours ago starts at the hour it is, not at the hour of its read
+  // (that one stays in the head of the card, VigieApp). The frise is worked out again when the hour turns, not each minute.
+  val friseNow = Frise.now(wallNowUtc, p)
+  val now = friseNow.utc
   val off = p.utcOffsetS
-  val starts = remember(snap) { Frise.dayStarts(now, off, Frise.coverEnd(p, spot)) }
+  val starts = remember(snap, friseNow.key) { Frise.dayStarts(now, off, Frise.coverEnd(p, spot)) }
   var dayIndex by rememberSaveable { mutableIntStateOf(0) }
   var cursor by rememberSaveable { mutableIntStateOf(0) }
   val d = dayIndex.coerceIn(0, starts.lastIndex)
-  val hours = remember(snap, d) { Frise.window(starts[d], p, spot) }
-  val firstHour = remember(snap) { Frise.window(starts[0], p, spot).first() }
+  val hours = remember(snap, d, starts) { Frise.window(starts[d], p, spot) }
+  val firstHour = remember(snap, starts) { Frise.window(starts[0], p, spot).first() }
   val c = cursor.coerceIn(0, Frise.HOURS - 1)
-  val wallNowUtc = rememberWallNowUtc()
   val vigilNow = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
   val stale = Vigil.isStale(snap, vigilNow, state.error != null)
   val report = remember(snap, vigilNow, stale) { Vigil.report(snap.vigilances, vigilNow, stale) }
@@ -97,7 +101,7 @@ internal fun HoursTab(state: HomeState.Ready, followsSpots: Boolean) {
     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       starts.forEachIndexed { k, t -> DayChip(Words.dayPill(t, now, off), k == d) { dayIndex = k } }
     }
-    WeatherIcon(p.weatherCode, !firstHour.night, 32.dp)
+    WeatherIcon(p.weatherCode, Frise.isDay(firstHour, p, spot, now), 32.dp)
     Spacer(Modifier.width(4.dp))
     Text(Words.degrees(p.tempC), color = VigieColors.temperature(p.tempC), style = MaterialTheme.typography.headlineSmall)
   }
@@ -284,6 +288,14 @@ private fun DrawScope.text(
   drawText(r, topLeft = Offset(left, baseline - r.firstBaseline))
 }
 
+/** The colour of an hour's rain of [mm] on the frise, by its word ([RainRate]): light under 2 mm, moderate under 8, heavy from 8. */
+internal fun hourRainColour(mm: Double): Color =
+  when (RainRate.level(mm)) {
+    RainRate.Level.Heavy -> VigieColors.RainHeavy
+    RainRate.Level.Moderate -> VigieColors.Rain
+    RainRate.Level.Light -> VigieColors.RainLight
+  }
+
 private fun DrawScope.drawFrise(
   hours: List<FriseHour>,
   cursor: Int,
@@ -401,7 +413,7 @@ private fun DrawScope.drawFrise(
         rains.forEachIndexed { i, mm ->
           if (mm == null || mm <= 0) return@forEachIndexed
           val hp = (6 + (34 - 6) * sqrt(min(mm, mMax) / mMax)).toFloat() * k
-          val col = if (mm < 1) VigieColors.RainLight else if (mm < 3) VigieColors.Rain else VigieColors.RainHeavy
+          val col = hourRainColour(mm)
           drawRoundRect(col, Offset(xC(i) - lw / 2, y(180f) - hp), Size(lw, hp), CornerRadius(lw / 2))
         }
         text(measurer, Words.mm(total), gx + gw, y(146f), VigieColors.Rain, Anchor.End)

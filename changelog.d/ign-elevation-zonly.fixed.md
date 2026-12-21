@@ -1,0 +1,1 @@
+- Route elevation: send `zonly: "true"` as a string to IGN Géoplateforme altimetry so French routes receive real elevation profiles instead of silent HTTP 400 fallbacks.

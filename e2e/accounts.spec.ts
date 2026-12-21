@@ -5,7 +5,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgres from 'postgres';
-import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type BrowserContext, type Page } from './test';
+import { offlineBasemap } from './basemap-tiles';
 
 // Accounts: invitation, passkey, sign-in, export, deletion, notifications. The passkeys are made by Chromium's
 // virtual authenticator; the invitations by the script the owner uses (scripts/invite.mjs), on the test
@@ -169,7 +170,7 @@ test('the data of an account can be downloaded, and deleting it leaves nothing',
 		const [pageRow] = await sql`
 			insert into pages (id, user_id, title) values (gen_random_uuid(), ${user.id}, 'Ma page') returning id`;
 		await sql`
-			insert into places (id, user_id, name, lat, lon) values (gen_random_uuid(), ${user.id}, 'Plage', 43.666, -1.445)`;
+			insert into places (id, user_id, name, lat, lon) values (gen_random_uuid(), ${user.id}, 'Plage', 43.67, -1.45)`;
 		await sql`
 			insert into page_links (token_hash, page_id, user_id, label)
 			values (decode('0a0b0c', 'hex'), ${pageRow.id}, ${user.id}, 'Cuisine')`;
@@ -178,7 +179,7 @@ test('the data of an account can be downloaded, and deleting it leaves nothing',
 		expect(exported.account.name).toBe(name);
 		expect(exported.passkeys).toHaveLength(1);
 		expect(JSON.stringify(exported)).not.toContain('public_key');
-		expect(exported.places).toMatchObject([{ name: 'Plage', kind: 'place', lat: 43.666, lon: -1.445 }]);
+		expect(exported.places).toMatchObject([{ name: 'Plage', kind: 'place', lat: 43.67, lon: -1.45 }]);
 		expect(exported.pages).toMatchObject([{ title: 'Ma page', blocks: [] }]);
 		expect(exported.page_links).toMatchObject([{ label: 'Cuisine', revoked_at: null }]);
 		expect(exported.account.prefs).toEqual({});
@@ -341,7 +342,7 @@ test('the page is composed: add, move, resize and remove blocks, saved when done
 		// Cancel drops what was done.
 		await page.getByRole('button', { name: 'Modifier' }).click();
 		await page
-			.getByRole('button', { name: /^Retirer : / })
+			.getByRole('button', { name: /^Retirer\s: / })
 			.first()
 			.click();
 		await expect(page.getByText('Modifications non enregistrées.')).toBeVisible();
@@ -398,7 +399,7 @@ test('my places: a home kept to about 1 km, a place found by name with its first
 			.getByRole('button', { name: /^Corte/ })
 			.first()
 			.click();
-		await expect(page.locator('#picked')).toContainText(/à environ 1 km près : 42\.3\d, 9\.1\d$/);
+		await expect(page.locator('#picked')).toContainText(/à environ 1 km près\s: 42\.3\d, 9\.1\d$/);
 		expect(await places()).toHaveLength(0);
 		await page.getByRole('button', { name: 'Enregistrer' }).click();
 		await expect(page.locator('.status')).toHaveText('Votre maison est enregistrée.');
@@ -473,7 +474,7 @@ test('the alerts of a place are a zone: turned on, followed when the place chang
 		// PostgreSQL session to everybody, and a statement in several steps can be cut by the site's own queries.
 		const [user] = await sql.unsafe(`select id from users where name = '${name}'`);
 		await sql.unsafe(
-			`insert into places (id, user_id, name, lat, lon, radius_km) values (gen_random_uuid(), '${user.id}', 'Plage', 43.666, -1.445, 25)`
+			`insert into places (id, user_id, name, lat, lon, radius_km) values (gen_random_uuid(), '${user.id}', 'Plage', 43.67, -1.45, 25)`
 		);
 		const zones = async () =>
 			(await sql.unsafe(
@@ -493,7 +494,7 @@ test('the alerts of a place are a zone: turned on, followed when the place chang
 				.zone_id as string | null;
 
 		await page.goto('/me/places');
-		await expect(page.getByRole('button', { name: /^Alertes : non/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: /^Alertes\s: non/ })).toBeVisible();
 		expect(await zones()).toHaveLength(0);
 
 		// On: a zone of the place's own point and radius, linked to it, with the levels a new zone starts from.
@@ -504,8 +505,8 @@ test('the alerts of a place are a zone: turned on, followed when the place chang
 		expect(zone).toMatchObject({
 			name: 'Plage',
 			kind: 'circle',
-			lat: 43.666,
-			lon: -1.445,
+			lat: 43.67,
+			lon: -1.45,
 			radius_km: 25,
 			min_level: 'YELLOW'
 		});
@@ -671,14 +672,14 @@ test('the places of this browser are added to the account only when asked, and "
 		await page.getByRole('link', { name: 'Ajouter à ma page' }).click();
 		await expect(page).toHaveURL(/\/me\/places#42\.306,9\.15,10$/);
 		await expect(page.getByRole('heading', { level: 2, name: 'Nouveau lieu' })).toBeVisible();
-		await expect(page.locator('#picked')).toContainText('42.306, 9.150');
+		await expect(page.locator('#picked')).toContainText('42.31, 9.15');
 		await expect(page.getByLabel('Rayon regardé')).toHaveValue('10');
 		await page.getByLabel('Nom du lieu').fill('Mon village');
 		await page.getByRole('button', { name: 'Enregistrer' }).click();
 		await expect(page.locator('.status')).toHaveText('Le lieu est ajouté.');
 		expect((await stored()).at(-1)).toMatchObject({
 			name: 'Mon village',
-			lat: 42.306,
+			lat: 42.31,
 			lon: 9.15,
 			radius_km: 10
 		});
@@ -707,6 +708,7 @@ test('a recovery invitation adds a passkey to an account; the last one cannot be
 
 	// Another device, with no passkey yet.
 	const other = await browser.newContext();
+	await offlineBasemap(other);
 	await forwardedProto(other);
 	const phone = await other.newPage();
 	await authenticator(phone);
@@ -876,6 +878,7 @@ test('a recovery code adds a passkey to an account once, and a wrong one tells n
 
 	// Another device with no passkey and no session: the sign-in page leads to the recovery page.
 	const other = await browser.newContext();
+	await offlineBasemap(other);
 	await forwardedProto(other);
 	const phone = await other.newPage();
 	await authenticator(phone);
@@ -905,6 +908,7 @@ test('a recovery code adds a passkey to an account once, and a wrong one tells n
 
 	// The same code does not work twice.
 	const third = await browser.newContext();
+	await offlineBasemap(third);
 	await forwardedProto(third);
 	const again = await third.newPage();
 	await again.goto('/recover');
@@ -971,8 +975,9 @@ test('zones: a place from near me, a country, a drawn zone; checked, exported, d
 	await page.getByLabel('Niveau le plus bas').selectOption('ORANGE');
 	await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 	await expect(page).toHaveURL(/\/account#zones$/);
+	// The account keeps the centre to 0.01° (about 1 km, migration 022), not the point chosen.
 	await expect(page.locator('.zones li').filter({ hasText: 'Corte' })).toContainText(
-		'25 km autour de 42.306, 9.150'
+		'25 km autour de 42.310, 9.150'
 	);
 	await expect(page.locator('.zones li').filter({ hasText: 'Corte' })).toContainText('Orange et plus');
 
@@ -1012,7 +1017,8 @@ test('zones: a place from near me, a country, a drawn zone; checked, exported, d
 	await page.getByLabel('Nom de la zone').fill('Triangle');
 	await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 	const triangle = page.locator('.zones li').filter({ hasText: 'Triangle' });
-	await expect(triangle).toContainText('Zone dessinée, 3 coins');
+	// Kept as the cells of 0.01° it covers: described by its surface, not by its corners.
+	await expect(triangle).toContainText(/Zone dessinée, [\d\s\u202f,]+ km²/);
 	await triangle.getByRole('link', { name: 'Voir' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Triangle' })).toBeVisible();
 
@@ -1090,7 +1096,7 @@ test.describe(() => {
 		await page.getByLabel('Nom de la zone').fill('Triangle');
 		await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 		await expect(page.locator('.zones li').filter({ hasText: 'Triangle' })).toContainText(
-			'Zone dessinée, 3 coins'
+			/Zone dessinée, [\d\s\u202f,]+ km²/
 		);
 	});
 });
@@ -1113,17 +1119,15 @@ test('a place of the account keeps its profile, and near me offers it once signe
 	await expect(page).toHaveURL(/\/account#zones$/);
 	const zone = page.locator('.zones li').filter({ hasText: 'Côte' });
 	await expect(zone).toContainText('profil Surf');
-	await expect(zone.getByRole('link', { name: 'Voir' })).toHaveAttribute(
-		'href',
-		'/near#43.483,-1.559,50,surf'
-	);
+	// The account keeps its centre to 0.01° (migration 022).
+	await expect(zone.getByRole('link', { name: 'Voir' })).toHaveAttribute('href', '/near#43.48,-1.56,50,surf');
 
 	// Near me lists it under the account; a new profile chosen there is kept in the account.
 	await page.goto('/near');
 	const places = page.getByRole('navigation', { name: 'Mes lieux' });
 	await expect(places.getByText('Mon compte')).toBeVisible();
 	await places.getByRole('link', { name: 'Côte' }).click();
-	await expect(page).toHaveURL(/#43\.483,-1\.559,50,surf$/);
+	await expect(page).toHaveURL(/#43\.48,-1\.56,50,surf$/);
 	await expect(page.getByRole('heading', { level: 2, name: 'Côte' })).toBeVisible();
 	await expect(page.getByText(/Ce lieu est une zone de votre compte/)).toBeVisible();
 	await expect(page.getByRole('link', { name: /Surveiller cet endroit/ })).toHaveCount(0);
@@ -1262,7 +1266,7 @@ test('notifications: a device, a test, the alerts of a zone, quiet hours, histor
 		await expect.poll(count, { timeout: 20_000 }).toBe(1 + baseline.length);
 		const alert = decrypt(phone, (await received(page, phone.endpoint))[1]);
 		expect(alert.title).toMatch(/^Rouge · /);
-		expect(alert.body).toBe('Zone : France');
+		expect(alert.body).toBe('Zone\u00a0: France');
 		expect(alert.url).toMatch(/^\//);
 		const outcomes = async () =>
 			(await sql`select outcome from zone_alerts where user_id = ${user.id}`).map((a) => a.outcome);
@@ -1384,6 +1388,7 @@ test('"My page" on a screen: a private link is made and shown once, opens the pa
 
 	// Whoever holds the address sees the page with no account and no cookie, and not the name of the account.
 	const anonymous = await browser.newContext();
+	await offlineBasemap(anonymous);
 	try {
 		const open = await anonymous.request.get(address);
 		expect(open.status()).toBe(200);
@@ -1903,7 +1908,7 @@ test('the app’s gusts and hail soon: told once through FCM, never on an unknow
 	expect(message.notification.title).toBe('Rafales et grêle · Lorient');
 	expect(message.notification.body).toMatch(
 		new RegExp(
-			String.raw`^Lorient : grêle possible vers ${clock} et rafales à 86 km/h vers ${clock}\. ` +
+			String.raw`^Lorient\s: grêle possible vers ${clock} et rafales à 86 km/h vers ${clock}\. ` +
 				String.raw`Calculé par Vigie d'après AROME-PI \(Météo-France\), prévision de ${clock} lue à ${clock}\. Pas une vigilance\.$`
 		)
 	);
@@ -1993,7 +1998,7 @@ test('the app’s aurora visible: told once a night through FCM, gone with its r
 	expect(message.notification.title).toBe('Aurores possibles cette nuit · Abisko');
 	expect(message.notification.body).toMatch(
 		new RegExp(
-			String.raw`^Meilleures heures de ${clock} à ${clock} : chance de 32 %, ciel en partie dégagé\. ` +
+			String.raw`^Meilleures heures de ${clock} à ${clock}\s: chance de 32\s%, ciel en partie dégagé\. ` +
 				String.raw`Estimation de Vigie d'après le Kp prévu par la NOAA \(SWPC\) et les nuages d'Open-Meteo, lue à ${clock}\. ` +
 				String.raw`Pas une prévision officielle\.$`
 		)
@@ -2247,6 +2252,7 @@ test('my subscription: free plan, gift code redemption, history, and remote sess
 	await sql.end();
 
 	const secondContext = await browser.newContext();
+	await offlineBasemap(secondContext);
 	try {
 		await forwardedProto(secondContext);
 		const secondPage = await secondContext.newPage();

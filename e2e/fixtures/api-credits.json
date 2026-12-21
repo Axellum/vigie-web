@@ -583,5 +583,160 @@
 		"key": "wmo_swic",
 		"wording": "ours",
 		"text": "Warnings of a national meteorological service, from the registry of the WMO Severe Weather Information Centre (https://severeweather.wmo.int). The issuer's own terms apply to each warning"
+	},
+	{
+		"key": "wmo:ar-smn-es",
+		"wording": "ours",
+		"text": "Source: Servicio Meteorológico Nacional (SMN), Argentina, licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
+	},
+	{
+		"key": "wmo:bb-dem-xx",
+		"wording": "ours",
+		"text": "Source: Department of Emergency Management, Barbados, licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
+	},
+	{
+		"key": "wmo:br-inmet-pt",
+		"wording": "ours",
+		"text": "Source: Instituto Nacional de Meteorologia (INMET), Brazil. Reuse terms not verified"
+	},
+	{
+		"key": "wmo:by-belhydromet-en",
+		"wording": "ours",
+		"text": "Source: Belhydromet (Belarus). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:cl-meteo-es",
+		"wording": "ours",
+		"text": "Source: Dirección Meteorológica de Chile (DMC). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:co-ungrd-es",
+		"wording": "ours",
+		"text": "Source: UNGRD (Colombia), alerts of the IDEAM. Reuse terms not verified"
+	},
+	{
+		"key": "wmo:dz-onm-fr",
+		"wording": "ours",
+		"text": "Source: Office National de la Météorologie (ONM), Algeria, licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
+	},
+	{
+		"key": "wmo:eg-ema-en",
+		"wording": "ours",
+		"text": "Source: Egyptian Meteorological Authority (EMA). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:es-aemet-es",
+		"wording": "ours",
+		"text": "Source: AEMET (Agencia Estatal de Meteorología), Spain. Información elaborada por la Agencia Estatal de Meteorología. © AEMET"
+	},
+	{
+		"key": "wmo:gy-hms-en",
+		"wording": "ours",
+		"text": "Source: Hydrometeorological Service of Guyana. Reuse terms not verified"
+	},
+	{
+		"key": "wmo:id-inatews-id",
+		"wording": "ours",
+		"text": "Source: BMKG (Badan Meteorologi, Klimatologi, dan Geofisika), Indonesia. Reuse terms not verified"
+	},
+	{
+		"key": "wmo:in-imd-en",
+		"wording": "ours",
+		"text": "Source: India Meteorological Department (IMD). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:in-ndma-xx",
+		"wording": "ours",
+		"text": "Source: National Disaster Management Authority (NDMA), India. Reuse terms not verified"
+	},
+	{
+		"key": "wmo:jm-jms-en",
+		"wording": "ours",
+		"text": "Source: Meteorological Service of Jamaica, licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
+	},
+	{
+		"key": "wmo:ke-kmd-en",
+		"wording": "ours",
+		"text": "Source: Kenya Meteorological Department (KMD). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:kw-dom-en",
+		"wording": "ours",
+		"text": "Source: Meteorological Department, Kuwait (DGCA). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:kz-kazhydromet-ru",
+		"wording": "ours",
+		"text": "Source: Kazhydromet (Kazakhstan). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:mv-met-en",
+		"wording": "ours",
+		"text": "Source: Maldives Meteorological Service. Reuse terms not verified"
+	},
+	{
+		"key": "wmo:mx-smn-es",
+		"wording": "ours",
+		"text": "Source: Servicio Meteorológico Nacional (SMN), CONAGUA, Mexico, licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Not an official channel of the SMN"
+	},
+	{
+		"key": "wmo:ng-nimet-en",
+		"wording": "ours",
+		"text": "Source: Nigerian Meteorological Agency (NiMet). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:ph-pagasa-en",
+		"wording": "ours",
+		"text": "Source: PAGASA (Philippines), licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
+	},
+	{
+		"key": "wmo:ru-roshydromet-en",
+		"wording": "ours",
+		"text": "Source: Hydrometeorological Centre of Russia (Roshydromet). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:sa-ncm-en",
+		"wording": "ours",
+		"text": "Source: National Center for Meteorology (NCM), Saudi Arabia. Reuse terms not verified"
+	},
+	{
+		"key": "wmo:sg-mss-en",
+		"wording": "ours",
+		"text": "Source: Meteorological Service Singapore (MSS). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:th-tmd-th",
+		"wording": "ours",
+		"text": "Source: Thai Meteorological Department (TMD). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:tn-meteo-en",
+		"wording": "ours",
+		"text": "Source: Institut National de la Météorologie (INM), Tunisia. Reuse terms not verified"
+	},
+	{
+		"key": "wmo:tt-ttms-en",
+		"wording": "ours",
+		"text": "Source: Trinidad and Tobago Meteorological Service (TTMS). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:uy-inumet-es",
+		"wording": "ours",
+		"text": "Source: Instituto Uruguayo de Meteorología (INUMET). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:vu-vms-xx",
+		"wording": "ours",
+		"text": "Source: Vanuatu Meteorology and Geo-hazards Department (VMGD). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:za-saws-en",
+		"wording": "ours",
+		"text": "Source: South African Weather Service (SAWS). Reuse terms not verified"
+	},
+	{
+		"key": "wmo:*",
+		"wording": "ours",
+		"text": "Source: {issuer}. Reuse terms not verified"
 	}
 ]

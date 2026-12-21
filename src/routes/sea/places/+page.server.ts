@@ -1,4 +1,5 @@
 import { isPlaceType, MAX_Q, type PlaceType, type SeaPlaceList } from '#lib/sea/places.js';
+import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import { ApiError, getSeaPlaces } from '#lib/server/vigie.js';
 import type { PageServerLoad } from './$types';
 
@@ -18,9 +19,10 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
 
 	let list: SeaPlaceList | null = null;
 	let failed = false;
+	let read;
 	try {
 		// Without a kind or words one place is read: the answer holds the count of each kind, which is all the page shows.
-		const read = await getSeaPlaces({
+		read = await getSeaPlaces({
 			types: type ? [type] : [],
 			q,
 			limit: browsing ? PAGE_SIZE : 1,
@@ -31,8 +33,12 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
 		if (!(e instanceof ApiError)) throw e;
 		failed = true;
 	}
+	const copy = pageCopy(read);
 	setHeaders({
-		'cache-control': failed ? 'public, max-age=60, s-maxage=60' : 'public, max-age=300, s-maxage=600'
+		'cache-control': pageCacheControl(
+			copy,
+			failed ? 'public, max-age=60, s-maxage=60' : 'public, max-age=300, s-maxage=600'
+		)
 	});
-	return { type, q, page, pageSize: PAGE_SIZE, browsing, list, failed };
+	return { type, q, page, pageSize: PAGE_SIZE, browsing, list, failed, copy };
 };

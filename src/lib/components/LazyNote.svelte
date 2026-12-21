@@ -2,7 +2,7 @@
 	// Stands where a card whose code is loaded on demand ($lib/lazy.svelte) will be. It starts the load, with the card's data
 	// (`warm`, so that both come at once), says that the card loads, and where the load failed offers to try again; when the site
 	// was updated meanwhile, the file of the old version is gone, and it offers to reload the page instead.
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { browser } from '$app/env';
 	import { updated } from '$app/state';
 	import { translator, type Lang } from '#lib/i18n.js';
@@ -11,7 +11,8 @@
 		code,
 		lang,
 		quiet = false,
-		warm
+		warm,
+		room
 	}: {
 		code: { load(): Promise<unknown> };
 		lang: Lang;
@@ -19,6 +20,11 @@
 		quiet?: boolean;
 		/** Asks for the card's data now, with its code ($lib/earlyFetch). */
 		warm?: () => void;
+		/**
+		 * Keeps the room of the cards while their code loads (CardSkeleton), not once the load failed. Drawn before the note,
+		 * so that the room has the same shape as the one the page drew before its code ran.
+		 */
+		room?: Snippet;
 	} = $props();
 	const tr = $derived(translator(lang));
 
@@ -41,6 +47,7 @@
 
 {#if !quiet}
 	{#if status === 'loading'}
+		{@render room?.()}
 		<p class="lazy muted" role="status" data-testid="lazy-loading">{tr('lazy.loading')}</p>
 	{:else}
 		<p class="lazy" role="alert" data-testid="lazy-failed">

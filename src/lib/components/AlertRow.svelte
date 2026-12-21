@@ -33,7 +33,10 @@
 	<span class="stripe" aria-hidden="true"></span>
 	<span class="text">
 		<span class="title">{title}</span>
-		<span class="meta">{where} · {relative(lang, row.time, now)} · {levelText}</span>
+		<!-- A time unknown is left out with its separator, never a dash. -->
+		<span class="meta"
+			>{where}{#if row.time != null}{' · '}{relative(lang, row.time, now)}{/if}{' · '}{levelText}</span
+		>
 	</span>
 	<span class="value"
 		>{value}{#if unit}&nbsp;<small>{unit}</small>{/if}</span

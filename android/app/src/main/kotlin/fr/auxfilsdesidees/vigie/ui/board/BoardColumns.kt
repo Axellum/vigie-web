@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -20,8 +21,15 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.windArrow
+
+/**
+ * The colour of the bar of a day's rain of [mm]: hollow under 0.5 mm, else the colour of its amount spread over 6 hours
+ * ([RainRate.ofDay], the card's): light under 12 mm, moderate under 48, heavy from 48.
+ */
+internal fun dayBarColour(pal: BoardPalette, mm: Double?): Color = if (mm != null && mm >= 0.5) pal.rainOf(RainRate.ofDay(mm)) else pal.hollow
 
 /*
  * The columns of the card's home page, the hours and the days, drawn once for the app ([HomeBoardView], in a Canvas) and
@@ -57,8 +65,8 @@ internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: I
   val yRel = temps.map { (66 - (it - low) / amp * 44).toFloat() }
   val pts = yRel.mapIndexed { i, y -> Offset(cw * (i + 0.5f) * k, (26 + y) * k) }
   drawPath(smoothPath(pts), tempBrush(pal, temps, w * k), style = Stroke(4f * k, cap = StrokeCap.Round))
-  val tops = curveLabelTops(m, pts, list.map { "${HomeBoard.fmt(it.temp)}°" })
-  list.forEachIndexed { i, x -> label(m, "${HomeBoard.fmt(x.temp)}°", pts[i].x, tops[i], 13f, pal.temperature(x.temp), lineHeight = 1.2f) }
+  // Each figure made to read where it is written, on the glow of its column ([hourFigures]).
+  for (f in hourFigures(pal, list, pts.map { it / k }, height, 13f, 19f) { textWidth(m, AnnotatedString(it), 13f, FontWeight.Bold) }) label(m, f.text, f.x * k, f.top, f.size, f.ink, lineHeight = 1.2f)
   // The rain: its amount over the bar, the bars standing on the same line.
   list.forEachIndexed { i, x ->
     val mm = x.mm?.takeIf { it >= 0.1 } ?: return@forEachIndexed
@@ -128,7 +136,8 @@ internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>
       drawText(r, topLeft = Offset(left + 8 * k, mid - r.size.height / 2f))
     }
   }
-  drawTemps(m, pal, days, cw, w, height, ::yOf, frame)
+  // Each figure made to read where it is written: on the glow of its column, the night and the veil over it ([daysInk]).
+  drawTemps(m, pal, days, cw, w, height, ::yOf, frame, dayFigures(pal, days, cw, w, ::yOf, frame, 15f, 13f, 26f, false, daysInk(pal, days, cw, height), figureWidths(m)))
   // Rain, chance and wind, stacked as the card stacks them.
   val textSize = if (tight) 11f else 12f
   days.forEachIndexed { i, d ->
@@ -137,7 +146,7 @@ internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>
     val wet = mm != null && mm >= 0.5
     val bh = HomeBoard.dayBar(mm)
     val bw = minOf(26f, cw * 0.55f)
-    drawRoundRect(if (wet) pal.rainOf(mm / 6) else pal.hollow, Offset((cx - bw / 2) * k, (200 + sh - bh) * k), Size(bw * k, bh * k), CornerRadius(4f * k))
+    drawRoundRect(dayBarColour(pal, mm), Offset((cx - bw / 2) * k, (200 + sh - bh) * k), Size(bw * k, bh * k), CornerRadius(4f * k))
     var y = 202f + sh
     if (mm != null) {
       val txt = if (wet) "${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)} mm" else HomeBoard.dryWord()
@@ -172,6 +181,15 @@ internal fun DrawScope.column(pal: BoardPalette, left: Float, width: Float, heig
     val s = 1.5f * k
     drawRoundRect(pal.accent.copy(alpha = 0.75f), Offset(x + s / 2, s / 2), Size(cw - s, height * k - s), CornerRadius(radius * k - s / 2), style = Stroke(s))
   }
+}
+
+/**
+ * The stops of a gradient through the temperatures from [lo] to [hi] (a thermometer): one a degree, 48 at most, so that the break
+ * at 0 °C shows (the card's `tempRamp`); each its offset (0 at [lo], 1 at [hi]) and its colour.
+ */
+internal fun tempRamp(pal: BoardPalette, lo: Double, hi: Double): List<Pair<Float, Color>> {
+  val n = minOf(48, maxOf(2, kotlin.math.ceil(hi - lo).toInt()))
+  return (0..n).map { i -> i.toFloat() / n to pal.temperature(lo + (hi - lo) * i / n) }
 }
 
 /** A horizontal brush through the colours of some temperatures, one stop in the middle of each of [n] columns. */

@@ -4,6 +4,7 @@ import {
 	activityWords,
 	auroraFromApi,
 	auroraSentence,
+	moonCell,
 	ovalFromApi,
 	placeTime,
 	SKY_KEYS,
@@ -24,6 +25,19 @@ describe('the aurora answer', () => {
 		expect(a.place?.estimate?.level).toBe('possible');
 		expect(a.messages[0].message).toBe(recorded.messages[0].message);
 		expect(a.attribution).toContain('NOAA Space Weather Prediction Center');
+	});
+
+	it('never gives two messages the same identifier, because the page keys its list by it', () => {
+		const m = {
+			product_id: 'K04W',
+			serial: '5466',
+			issued_utc: 1797810691,
+			headline: 'WARNING: Geomagnetic K-index of 4 expected',
+			message: 'WARNING: Geomagnetic K-index of 4 expected'
+		};
+		const other = { ...m, serial: '5467', issued_utc: 1797810999 };
+		const a = auroraFromApi({ ...recorded, messages: [m, { ...m }, other, { ...m }] });
+		expect(a.messages.map((x) => x.id)).toEqual(['K04W:5466', 'K04W:5467']);
 	});
 
 	it('leaves unknown values null', () => {
@@ -105,5 +119,28 @@ describe('the sentence', () => {
 
 	it('has the same words in both languages', () => {
 		expect(SKY_KEYS.en.sort()).toEqual(SKY_KEYS.fr.sort());
+	});
+});
+
+describe('the moon of an hour', () => {
+	it('is its lit part when up, set when down, nothing when its altitude or its lit part is unknown', () => {
+		expect(moonCell('fr', { moonAltitude: 30, moonIlluminated: 0.42 })).toBe('42\u00a0%');
+		expect(moonCell('fr', { moonAltitude: 0, moonIlluminated: 0.42 })).toBe('couchée');
+		expect(moonCell('fr', { moonAltitude: -12, moonIlluminated: 0.42 })).toBe('couchée');
+		expect(moonCell('en', { moonAltitude: -12, moonIlluminated: 0.42 })).toBe('set');
+		expect(moonCell('fr', { moonAltitude: null, moonIlluminated: 0.42 })).toBe('');
+		expect(moonCell('fr', { moonAltitude: 30, moonIlluminated: null })).toBe('');
+	});
+
+	it('is read unknown when the API gives none, never 0', () => {
+		const { moon_altitude_deg, moon_illuminated, ...hour } = recorded.place.estimate.hours[0];
+		expect([moon_altitude_deg, moon_illuminated].every((v) => typeof v === 'number')).toBe(true);
+		const a = auroraFromApi({
+			...recorded,
+			place: { ...recorded.place, estimate: { ...recorded.place.estimate, hours: [hour] } }
+		});
+		expect(a.place?.estimate?.hours[0].moonAltitude).toBeNull();
+		expect(a.place?.estimate?.hours[0].moonIlluminated).toBeNull();
+		expect(auroraFromApi(recorded).place?.estimate?.hours[0].moonAltitude).toBe(moon_altitude_deg);
 	});
 });

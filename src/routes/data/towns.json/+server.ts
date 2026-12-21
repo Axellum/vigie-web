@@ -22,7 +22,9 @@ export const GET: RequestHandler = async ({ url }) => {
 		const answer = await getTowns([...cells.values()]);
 		// A part not read, or the share of the day used up, is asked again soon; a whole answer is kept as a point's.
 		const whole = !answer.paused && answer.towns.every((t) => t.weather);
-		return json(answer, { headers: whole ? cacheHeaders(300) : { 'cache-control': 'no-store' } });
+		return json(answer, {
+			headers: whole ? cacheHeaders(300, answer.stale) : { 'cache-control': 'no-store' }
+		});
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

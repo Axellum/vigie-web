@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
 	ageOf,
 	answerImage,
+	answerNetworkFirst,
 	cacheNames,
 	cachesToDelete,
 	dataStrategy,
+	fallbackOnStatus,
+	GATEWAY_COPY_MAX_AGE,
 	type ImageWorker,
 	imageStrategy,
 	isImmutableRadarTile,
@@ -13,6 +16,7 @@ import {
 	langOf,
 	lifetimeOf,
 	mayKeep,
+	type NetworkFirstWorker,
 	routeOf
 } from './swRoutes';
 
@@ -254,6 +258,212 @@ describe('what the service worker keeps', () => {
 		expect(mayKeep(200, 'no-store')).toBe(false);
 		expect(mayKeep(503, 'public, max-age=30')).toBe(false);
 		expect(mayKeep(302, null)).toBe(false);
+	});
+});
+
+describe('whether a network error status falls back to a kept copy', () => {
+	it('falls back only on 502 and 504 from the front', () => {
+		expect(fallbackOnStatus(502)).toBe(true);
+		expect(fallbackOnStatus(504)).toBe(true);
+		// 503 can be an intentional response from the site (budget used up, unavailable catalogue).
+		expect(fallbackOnStatus(503)).toBe(false);
+		expect(fallbackOnStatus(500)).toBe(false);
+		expect(fallbackOnStatus(501)).toBe(false);
+		expect(fallbackOnStatus(404)).toBe(false);
+		expect(fallbackOnStatus(429)).toBe(false);
+		expect(fallbackOnStatus(200)).toBe(false);
+		expect(fallbackOnStatus(304)).toBe(false);
+	});
+});
+
+describe('the answer to a network-first page or data request', () => {
+	const now = Date.parse('2026-12-21T06:00:00Z');
+	const keptCopy = (body = 'kept page', keptSecondsAgo = 120) =>
+		new Response(body, {
+			status: 200,
+			headers: {
+				'content-language': 'fr',
+				'cache-control': 'public, max-age=60',
+				date: new Date(now - keptSecondsAgo * 1000).toUTCString(),
+				[KEPT_AT]: String(now - keptSecondsAgo * 1000)
+			}
+		});
+
+	function worker(
+		network: (() => Response) | 'offline',
+		copy: (() => Promise<Response | undefined>) | Response | undefined,
+		kind: 'pages' | 'data' = 'pages'
+	) {
+		const calls = { fetch: 0, copy: 0, noteLang: 0, kept: [] as Array<{ lang: string; response: Response }> };
+		const w: NetworkFirstWorker = {
+			kind,
+			now: () => now,
+			async fetch() {
+				calls.fetch++;
+				if (network === 'offline') throw new TypeError('Failed to fetch');
+				return network();
+			},
+			async copy() {
+				calls.copy++;
+				if (typeof copy === 'function') return copy();
+				return copy?.clone();
+			},
+			noteLang(response) {
+				calls.noteLang++;
+				const lang = response.headers.get('content-language');
+				return lang === 'fr' || lang === 'en' ? lang : null;
+			},
+			keep(lang, response) {
+				calls.kept.push({ lang, response });
+			}
+		};
+		return { w, calls };
+	}
+
+	it('serves a page its kept copy on 502 and 504, keeping its age header and never re-caching it', async () => {
+		for (const status of [502, 504]) {
+			const stored = keptCopy('kept page', 120);
+			const expectedKeptAt = stored.headers.get(KEPT_AT);
+			const { w, calls } = worker(() => new Response('bad gateway', { status }), stored);
+			const answer = await answerNetworkFirst(w);
+			expect(answer.status, `status ${status}`).toBe(200);
+			expect(await answer.text(), `status ${status}`).toBe('kept page');
+			expect(answer.headers.get(KEPT_AT), `status ${status}`).toBe(expectedKeptAt);
+			expect(Math.round(ageOf(answer.headers, now)), `status ${status}`).toBe(120);
+			expect(calls.copy, `status ${status}`).toBe(1);
+			expect(calls.noteLang, `status ${status}`).toBe(0);
+			expect(calls.kept, `status ${status}`).toHaveLength(0);
+		}
+	});
+
+	it('serves a page its copy on a 502 only while it is less than five minutes old: 4 min 59 s, not 5 min 01 s', async () => {
+		expect(GATEWAY_COPY_MAX_AGE).toBe(300);
+		for (const status of [502, 504]) {
+			const young = worker(() => new Response('bad gateway', { status }), keptCopy('kept page', 299));
+			const served = await answerNetworkFirst(young.w);
+			expect(served.status, `status ${status}`).toBe(200);
+			expect(await served.text(), `status ${status}`).toBe('kept page');
+
+			const old = worker(() => new Response('bad gateway', { status }), keptCopy('kept page', 301));
+			const passed = await answerNetworkFirst(old.w);
+			expect(passed.status, `status ${status}`).toBe(status);
+			expect(await passed.text(), `status ${status}`).toBe('bad gateway');
+			expect(old.calls.kept, `status ${status}`).toHaveLength(0);
+		}
+		// The age is the copy's own (`ageOf`): one the server made 6 min ago and the worker kept 1 min ago is 6 min old.
+		const fromBrowserCache = new Response('kept page', {
+			headers: { date: new Date(now - 360_000).toUTCString(), [KEPT_AT]: String(now - 60_000) }
+		});
+		expect(
+			(await answerNetworkFirst(worker(() => new Response('', { status: 502 }), fromBrowserCache).w)).status
+		).toBe(502);
+	});
+
+	it('never serves data a copy on 502 or 504, however young: the page keeps what it shows', async () => {
+		for (const status of [502, 504]) {
+			const { w, calls } = worker(
+				() => new Response('{"error":"api"}', { status }),
+				keptCopy('{"items":[]}', 5),
+				'data'
+			);
+			const answer = await answerNetworkFirst(w);
+			expect(answer.status, `status ${status}`).toBe(status);
+			expect(await answer.text(), `status ${status}`).toBe('{"error":"api"}');
+			expect(calls.copy, `status ${status}`).toBe(0);
+			expect(calls.kept, `status ${status}`).toHaveLength(0);
+		}
+	});
+
+	it('returns the 502 or 504 as is when no copy exists', async () => {
+		for (const status of [502, 504]) {
+			const { w, calls } = worker(() => new Response(`front error ${status}`, { status }), undefined);
+			const answer = await answerNetworkFirst(w);
+			expect(answer.status, `status ${status}`).toBe(status);
+			expect(answer.type, `status ${status}`).not.toBe('error');
+			expect(await answer.text(), `status ${status}`).toBe(`front error ${status}`);
+			expect(calls.copy, `status ${status}`).toBe(1);
+			expect(calls.kept, `status ${status}`).toHaveLength(0);
+		}
+	});
+
+	it('returns the 502 as is when reading the cache fails', async () => {
+		const { w, calls } = worker(
+			() => new Response('bad gateway', { status: 502 }),
+			async () => {
+				throw new Error('cache read failed');
+			}
+		);
+		const answer = await answerNetworkFirst(w);
+		expect(answer.status).toBe(502);
+		expect(answer.type).not.toBe('error');
+		expect(await answer.text()).toBe('bad gateway');
+		expect(calls.copy).toBe(1);
+		expect(calls.kept).toHaveLength(0);
+	});
+
+	it('does not replace 503, 500 or 404 with a kept copy', async () => {
+		for (const [status, body] of [
+			[503, '{"reason":"budget"}'],
+			[500, 'server error'],
+			[404, 'not found']
+		] as const) {
+			const { w, calls } = worker(() => new Response(body, { status }), keptCopy());
+			const answer = await answerNetworkFirst(w);
+			expect(answer.status, `status ${status}`).toBe(status);
+			expect(await answer.text(), `status ${status}`).toBe(body);
+			expect(calls.copy, `status ${status}`).toBe(0);
+			expect(calls.kept, `status ${status}`).toHaveLength(0);
+		}
+	});
+
+	it('keeps a normal 200 answer in its language, and skips private or unlabelled answers', async () => {
+		const ok = worker(
+			() =>
+				new Response('fresh', {
+					status: 200,
+					headers: { 'content-language': 'fr', 'cache-control': 'public, max-age=60' }
+				}),
+			undefined
+		);
+		const answer = await answerNetworkFirst(ok.w);
+		expect(answer.status).toBe(200);
+		expect(await answer.text()).toBe('fresh');
+		expect(ok.calls.copy).toBe(0);
+		expect(ok.calls.noteLang).toBe(1);
+		expect(ok.calls.kept).toHaveLength(1);
+		expect(ok.calls.kept[0].lang).toBe('fr');
+		// What is kept is a clone: the answer and the copy are two responses, each with its body to read.
+		expect(ok.calls.kept[0].response).not.toBe(answer);
+		expect(answer.bodyUsed).toBe(true);
+		expect(ok.calls.kept[0].response.bodyUsed).toBe(false);
+		expect(await ok.calls.kept[0].response.text()).toBe('fresh');
+
+		for (const headers of [
+			{ 'content-language': 'fr', 'cache-control': 'private, no-store' },
+			{ 'cache-control': 'public, max-age=60' }
+		] as Record<string, string>[]) {
+			const unkept = worker(() => new Response('fresh', { status: 200, headers }), undefined);
+			expect((await answerNetworkFirst(unkept.w)).status).toBe(200);
+			expect(unkept.calls.kept).toHaveLength(0);
+		}
+	});
+
+	it('falls back to the kept copy when offline, of a page or of data, of any age, or to Response.error() without one', async () => {
+		for (const kind of ['pages', 'data'] as const) {
+			const stored = keptCopy('offline page', 72 * 3600);
+			const expectedKeptAt = stored.headers.get(KEPT_AT);
+			const withCopy = worker('offline', stored, kind);
+			const answer = await answerNetworkFirst(withCopy.w);
+			expect(answer.status, kind).toBe(200);
+			expect(await answer.text(), kind).toBe('offline page');
+			expect(answer.headers.get(KEPT_AT), kind).toBe(expectedKeptAt);
+			expect(withCopy.calls.copy, kind).toBe(1);
+			expect(withCopy.calls.kept, kind).toHaveLength(0);
+		}
+
+		const withoutCopy = worker('offline', undefined);
+		expect((await answerNetworkFirst(withoutCopy.w)).type).toBe('error');
+		expect(withoutCopy.calls.copy).toBe(1);
 	});
 });
 

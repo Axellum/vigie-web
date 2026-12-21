@@ -9,7 +9,7 @@
 	import Seo from '#lib/components/Seo.svelte';
 	import TideSection from '#lib/components/TideSection.svelte';
 	import { number } from '#lib/format.js';
-	import { translator } from '#lib/i18n.js';
+	import { colon, translator } from '#lib/i18n.js';
 	import { placeHash } from '#lib/near.js';
 	import { answerText } from '#lib/sea/answer.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
@@ -97,11 +97,12 @@
 				{:else}
 					<p class="sentence">{t('answerNone', { radius: PLACE_KM })}</p>
 				{/if}
-				{#if around.nearest && around.nearest.spot.id !== best?.spot.id}
+				<!-- The nearest spot is said with its distance only. -->
+				{#if around.nearest && around.nearest.km != null && around.nearest.spot.id !== best?.spot.id}
 					<p class="small">
 						{t('answerSpot', {
 							name: around.nearest.spot.name,
-							km: number(lang, around.nearest.km, (around.nearest.km ?? 0) < 10 ? 1 : 0)
+							km: number(lang, around.nearest.km, around.nearest.km < 10 ? 1 : 0)
 						})}
 						<a href="/surf/{around.nearest.spot.id}"
 							>{t('answerSpotOpen', { name: around.nearest.spot.name })}</a
@@ -122,7 +123,7 @@
 		{#if uses}<p>{t('uses', { list: uses })}</p>{/if}
 		{#if place.type === 'bathing' && place.quality}
 			<p>
-				<b>{t('quality')} :</b>
+				<b>{t('quality')}{colon(lang)}</b>
 				{t(`quality.${place.quality}`)}
 			</p>
 			<p class="muted small">{t('qualityNote')}</p>
@@ -166,7 +167,10 @@
 
 	<footer class="foot">
 		{#if data.built}<p class="muted small">{t('updated', { date: dateLabel(lang, data.built) })}</p>{/if}
-		{#if data.licence}<p class="muted small">{t('licenceTitle')}: {licenceText(lang, data.licence)}</p>{/if}
+		{#if data.licence}<p class="muted small">
+				{t('licenceTitle')}{colon(lang)}
+				{licenceText(lang, data.licence)}
+			</p>{/if}
 		<Credits {lang} credits={[data.attribution, ...data.nearbyAttribution]} />
 	</footer>
 </div>

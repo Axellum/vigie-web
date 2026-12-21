@@ -27,8 +27,9 @@
 	<div class="tv-cap">{tvText(lang, 'sky')}</div>
 	{#if sky}
 		<div class="tv-sky-main">
-			<span class="tv-num {compact ? 'tv-n84' : 'tv-n110'}">{show(sky.tempC) ?? '–'}</span>
-			<span class="tv-unit">{sky.label}</span>
+			{#if sky.tempC != null}<span class="tv-num {compact ? 'tv-n84' : 'tv-n110'}">{show(sky.tempC)}</span
+				>{/if}
+			{#if sky.label}<span class="tv-unit">{sky.label}</span>{/if}
 		</div>
 		<div class="tv-sub tv-mut">
 			{#if sky.feelsC != null}{tvText(lang, 'feels')}
@@ -48,7 +49,7 @@
 				</div>
 			{:else}
 				<div class="tv-hatch tv-water">
-					{tvText(lang, 'water')} <b>–</b>
+					{tvText(lang, 'water')}
 					<div class="tv-mut tv-t22">{tvText(lang, 'waterMissing')}</div>
 				</div>
 			{/if}
@@ -64,6 +65,6 @@
 			{/if}
 		</div>
 	{:else}
-		<div class="tv-nodata">–<span>{tvText(lang, 'noData')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, 'noData')}</span></div>
 	{/if}
 </div>

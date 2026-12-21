@@ -1,8 +1,8 @@
 <script lang="ts">
 	// Latest 6-minute observation from the nearest Météo-France coastal weather station (`GET /v1/surf/spots/{id}/station`)
 	// with optional forecast wind comparison. Displays fallback messages honestly when unavailable or unconfigured.
-	import { number } from '#lib/format.js';
-	import type { Lang } from '#lib/i18n.js';
+	import { number, percent } from '#lib/format.js';
+	import { colon, type Lang } from '#lib/i18n.js';
 	import type { WindUnit } from '#lib/sea/choice.js';
 	import { apiSentence } from '#lib/sea/text.js';
 	import {
@@ -13,6 +13,8 @@
 		type SpotStationReading
 	} from '#lib/stations.js';
 	import { compass, hourLabel, surfText } from '#lib/surf.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { rainTone } from '#lib/widget/stripTones.js';
 
 	let {
 		lang,
@@ -104,7 +106,7 @@
 				{/if}
 				{#if m.humidityPct != null}
 					<div>
-						<p class="fig data">{number(lang, m.humidityPct, 0)} %</p>
+						<p class="fig data">{percent(lang, m.humidityPct)}</p>
 						<span>{t('humidity')}</span>
 					</div>
 				{/if}
@@ -116,7 +118,10 @@
 				{/if}
 				{#if m.precip6mMm != null}
 					<div>
-						<p class="fig data">{number(lang, m.precip6mMm, 1)} mm</p>
+						<!-- The rain of 6 minutes in the colour of the class of the radar of its rate, as the card's. -->
+						<p class="fig data" style:color={rainTone(siteTheme.tone, m.precip6mMm, 6)}>
+							{number(lang, m.precip6mMm, 1)} mm
+						</p>
 						<span>{t('precip')}</span>
 					</div>
 				{/if}
@@ -145,7 +150,7 @@
 						</p>
 						<p class="small">
 							{#if c.speedDiffKmh != null}
-								{t('compareDiff')} :
+								{t('compareDiff')}{colon(lang)}
 								<span class="data">{stationSpeedDiffText(lang, c.speedDiffKmh, windUnit)}</span>
 							{/if}
 							{#if c.directionDiffDeg != null}

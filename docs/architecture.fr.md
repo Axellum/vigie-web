@@ -143,9 +143,13 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   (`precachePlan` dans `src/lib/swCache.ts`, d'après le manifeste du build client). Il garde aussi les fichiers du fond de
   carte dont l'adresse change avec leur contenu (les tuiles d'une planète d'OpenFreeMap, les glyphes, les sprites et le
   relief ; sous `/data/basemap/`, tout sauf un style) d'une version du site à la suivante, 400 au plus. Les pages viennent
-  d'abord du réseau, la dernière copie étant montrée sans réseau ; `/data/*` n'est servi depuis sa copie que tant que le
+  d'abord du réseau, la dernière copie étant montrée sans réseau, et pendant que le frontal répond 502 ou 504 si elle a
+  moins de cinq minutes (le temps d'un redémarrage du site ; une copie plus ancienne montrerait comme actuelle une page qui
+  ne l'est plus, et l'erreur passe : `answerNetworkFirst`) ; `/data/*` n'est servi depuis sa copie que tant que le
   `Cache-Control` de la réponse elle-même permet un cache (`max-age`, puis `stale-while-revalidate` pendant qu'on va
-  chercher la suivante), donc jamais plus ancien que ce que le cache du navigateur lui-même pourrait servir. Les pages et
+  chercher la suivante), donc jamais plus ancien que ce que le cache du navigateur lui-même pourrait servir, et un 502 ou
+  un 504 de `/data/*` passe tel quel (le site répond lui-même 502 tant que l'API ne répond pas) : la page garde ce qu'elle
+  montre. Les pages et
   les données sont gardées par la langue dans laquelle elles ont été faites (`Content-Language`, posé par
   `src/hooks.server.ts`) et cherchées dans la langue de la visite (`?lang`, sinon la dernière réponse du site) : une copie
   dans une langue ne remplace jamais l'autre. Rien d'un compte, de sa connexion, de ses invitations ni d'un lien privé

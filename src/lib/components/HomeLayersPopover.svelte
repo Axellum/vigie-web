@@ -6,7 +6,7 @@
 	import LayerRow from '#lib/components/LayerRow.svelte';
 	import RainScale from '#lib/components/RainScale.svelte';
 	import type { Box } from '#lib/geo.js';
-	import { tOr, translator, type Key, type Lang } from '#lib/i18n.js';
+	import { colon, tOr, translator, type Key, type Lang } from '#lib/i18n.js';
 	import type { IgnLayers } from '#lib/ignLayers.svelte.js';
 	import { LEVELS } from '#lib/levels.js';
 	import { formatObservedLatency } from '#lib/observedRain.js';
@@ -45,6 +45,8 @@
 		wind,
 		momentIsNow = true,
 		zoom = 0,
+		tidesOn = false,
+		onsettides,
 		beachesOn = $bindable(false),
 		onsetbeaches,
 		beachesRuled = false,
@@ -88,6 +90,9 @@
 		wind: WindLayer;
 		momentIsNow?: boolean;
 		zoom?: number;
+		/** The tides of the sea mode: ticked, they are on and the sea mode opens (the page does both). */
+		tidesOn?: boolean;
+		onsettides?: (on: boolean) => void;
 		beachesOn: boolean;
 		onsetbeaches?: (on: boolean) => void;
 		beachesRuled?: boolean;
@@ -175,6 +180,13 @@
 					</button>
 				{/each}
 			</div>
+			<!-- Under the modes, in sight as the panel opens (on a phone, the way to the tides). -->
+			<LayerRow
+				name={tr('frame.tides')}
+				source={tr('frame.tidesSub')}
+				testid="tides-open-toggle"
+				bind:checked={() => tidesOn, (v) => onsettides?.(v)}
+			/>
 		</div>
 
 		<div class="group">
@@ -255,7 +267,7 @@
 									<div
 										class="rf-bar"
 										role="img"
-										aria-label="{tr('observedRain.rainScale')}: {observedRain.data.legend
+										aria-label="{tr('observedRain.rainScale')}{colon(lang)} {observedRain.data.legend
 											.map((c) => `≥ ${rate(lang, c.minMmH)}`)
 											.join(', ')}"
 									>
@@ -267,7 +279,7 @@
 									<div
 										class="rf-bar"
 										role="img"
-										aria-label="{tr('observedRain.snowScale')}: {observedRain.data.snowLegend
+										aria-label="{tr('observedRain.snowScale')}{colon(lang)} {observedRain.data.snowLegend
 											.map((c) => `≥ ${rate(lang, c.minMmH)}`)
 											.join(', ')}"
 									>
@@ -295,7 +307,7 @@
 								<div
 									class="rf-bar"
 									role="img"
-									aria-label="{tr('radar.legend')}: {observedRain.data.legend
+									aria-label="{tr('radar.legend')}{colon(lang)} {observedRain.data.legend
 										.map((c) => `≥ ${rate(lang, c.minMmH)}`)
 										.join(', ')}"
 								>
@@ -506,7 +518,7 @@
 					>
 						<i class="dot" aria-hidden="true"></i>
 						<span>{tr(`level.${level}` as Key)}</span>
-						<span class="n data">{worldLoaded ? (levelCounts[level] ?? 0) : '–'}</span>
+						<span class="n data">{worldLoaded ? (levelCounts[level] ?? 0) : ''}</span>
 					</button>
 				{/each}
 			</div>

@@ -18,7 +18,7 @@
 <div class="tv-card tv-tile">
 	<div class="tv-cap">{tvText(lang, 'card.sky')} · {tvText(lang, 'sky.aurora')}</div>
 	{#if !aurora.available}
-		<div class="tv-nodata">–<span>{tvText(lang, 'sky.unavailable')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, 'sky.unavailable')}</span></div>
 	{:else}
 		{#if aurora.estimate}
 			<div class="tv-status-row">

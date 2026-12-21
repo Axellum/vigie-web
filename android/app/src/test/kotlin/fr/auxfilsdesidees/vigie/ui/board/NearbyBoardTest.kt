@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.AvalancheProblem
 import fr.auxfilsdesidees.vigie.data.AvalancheTrend
@@ -11,7 +12,9 @@ import fr.auxfilsdesidees.vigie.data.Marine
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.TideSourcesTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -127,9 +130,114 @@ class NearbyBoardTest {
   @Test
   fun `the 0 degree of the hour under way, to 100 m`() {
     val p = point(1.0, alps, hours = listOf(HourWeather(evening - 600, 1.0, 0.0, 3.0, 5.0, 0.0, 0, false, freezingLevelM = 3070.0)))
-    assertEquals(3100, NearbyBoard.freezingNow(p, evening))
-    assertEquals("3,1", NearbyBoard.freezingKm(p, evening - 600))
-    assertNull(NearbyBoard.freezingNow(point(1.0, alps), evening))
+    assertEquals("3${nb}100${nb}m" to null, NearbyBoard.freezingNow(p, null, evening))
+    assertEquals("3,1", NearbyBoard.freezingKm(p, null, evening - 600))
+    assertNull(NearbyBoard.freezingNow(point(1.0, alps), null, evening))
+  }
+
+  /** A point read at the height [m] whose hour [ts] has the temperature [t] and the isotherm [level]. */
+  private fun at(m: Double?, t: Double?, level: Double?, ts: Long = evening - 600) =
+    point(t, alps, hours = listOf(HourWeather(ts, t, 0.0, 3.0, 5.0, 0.0, 0, false, freezingLevelM = level))).copy(elevationM = m)
+
+  @Test
+  fun `the 0 degree against the temperatures of the top and of the foot`() {
+    fun iso(level: Double, top: Double?, foot: Double?) = NearbyBoard.isoAt(at(2400.0, top, level), at(1350.0, foot, level), evening - 600)
+    val (model, derived, below, above) = NearbyBoard.IsoKind.entries
+    // in agreement: the model's; a top at 0 °C says nothing against a level above it
+    assertEquals(NearbyBoard.Iso(model, 1800.0), iso(1800.0, -5.0, 4.0))
+    assertEquals(model, iso(3000.0, 0.0, 4.0)?.kind)
+    // both below 0 °C: under the foot; both above: above the top
+    assertEquals(NearbyBoard.Iso(below, 1350.0), iso(1800.0, -9.0, -2.0))
+    assertEquals(NearbyBoard.Iso(above, 2400.0, atTop = true), iso(1800.0, 3.0, 9.0))
+    // the case of the study: GFS's level under a foot above 0 °C, the top below (58 hours out of 187 in the Alps, 21/12/2026):
+    // on the straight line between the two temperatures, 1 350 + 1 050 × 1 / 7 = 1 500 m; above a top below 0 °C, the same
+    assertEquals(derived, iso(900.0, -6.0, 1.0)?.kind)
+    assertEquals(1500.0, iso(900.0, -6.0, 1.0)!!.m, 1e-9)
+    assertEquals(1800.0, iso(3000.0, -4.0, 3.0)!!.m, 1e-9)
+    // one temperature: under or above that end
+    assertEquals(NearbyBoard.Iso(below, 2400.0, atTop = true), iso(3000.0, -5.0, null))
+    assertEquals(NearbyBoard.Iso(above, 2400.0, atTop = true), iso(2000.0, 4.0, null))
+    assertEquals(NearbyBoard.Iso(above, 1350.0), iso(900.0, null, 2.0))
+    assertEquals(NearbyBoard.Iso(below, 1350.0), iso(1800.0, null, -1.0))
+    // an inversion (below 0 °C at the foot, above it at the top): the model's level stays, even above the top, never a level
+    // placed between the two temperatures (the review of the card, 21/12/2026)
+    assertEquals(NearbyBoard.Iso(model, 3000.0, inversion = true), iso(3000.0, 3.0, -2.0))
+    assertEquals(NearbyBoard.Iso(model, 900.0, inversion = true), iso(900.0, 3.0, -2.0))
+    // 0 °C at the foot or at the top is no inversion (strictly below at the foot and above at the top; the review of #448): 0 °C
+    // at the foot under a top above it puts it at the foot, below 0 °C at the foot under 0 °C at the top puts it at the top, and
+    // 0 °C at both says nothing against the model's level
+    assertEquals(NearbyBoard.Iso(derived, 1350.0), iso(1800.0, 3.0, 0.0))
+    assertEquals(NearbyBoard.Iso(derived, 2400.0), iso(1800.0, 0.0, -2.0))
+    assertEquals(NearbyBoard.Iso(model, 1800.0), iso(1800.0, 0.0, 0.0))
+    // a temperature whose height is unknown says nothing; no level, nothing
+    assertEquals(model, NearbyBoard.isoAt(at(null, -9.0, 1800.0), at(null, -2.0, 1800.0), evening - 600)?.kind)
+    assertNull(NearbyBoard.isoAt(at(2400.0, -9.0, null), at(1350.0, -2.0, null), evening - 600))
+  }
+
+  @Test
+  fun `the tile, the line under the hours and the note say what replaced the model's 0 degree`() {
+    // Chamonix in the night of 21/12/2026: a foot below 0 °C under a level of 1 870 m
+    val top = at(2486.0, -9.0, 1870.0)
+    val foot = at(1047.0, -2.0, 1870.0)
+    assertEquals("<${nb}1${nb}047${nb}m" to "0${nb}°C sous le pied, d’après les températures", NearbyBoard.freezingNow(top, foot, evening))
+    assertEquals("<1,1", NearbyBoard.freezingKm(top, foot, evening - 600)) // rounded up: 0 °C is below 1 047 m, so below 1,1 km
+    assertEquals(
+      "Iso 0${nb}: < et >${nb}: au-delà du pied ou du haut d’après ces températures, là où celle du modèle les contredisait.",
+      NearbyBoard.isoNote(top, foot, listOf(evening - 600)),
+    )
+    // both above 0 °C: above the top, rounded down
+    val warm = at(2486.0, 3.0, 1870.0) to at(1047.0, 9.0, 1870.0)
+    assertEquals(">${nb}2${nb}486${nb}m" to "0${nb}°C au-dessus du haut, d’après les températures", NearbyBoard.freezingNow(warm.first, warm.second, evening))
+    assertEquals(">2,4", NearbyBoard.freezingKm(warm.first, warm.second, evening - 600))
+    // the case of the study: 1 047 + 1 439 × 1 / 7 = 1 253 m, to 100 m
+    val study = at(2486.0, -6.0, 900.0) to at(1047.0, 1.0, 900.0)
+    assertEquals("≈${nb}1${nb}300${nb}m" to "calcul de Vigie entre pied et haut", NearbyBoard.freezingNow(study.first, study.second, evening))
+    assertEquals("≈1,3", NearbyBoard.freezingKm(study.first, study.second, evening - 600))
+    assertEquals(
+      "Iso 0${nb}: ≈ placée par Vigie entre les températures du pied et du haut, là où celle du modèle les contredisait.",
+      NearbyBoard.isoNote(study.first, study.second, listOf(evening - 600)),
+    )
+    // in agreement: the model's, the moment of the day under it, no note
+    val fine = at(2486.0, -6.0, 1250.0) to at(1047.0, 1.0, 1250.0)
+    assertEquals("1${nb}300${nb}m" to null, NearbyBoard.freezingNow(fine.first, fine.second, evening))
+    assertEquals("1,3", NearbyBoard.freezingKm(fine.first, fine.second, evening - 600))
+    assertNull(NearbyBoard.isoNote(fine.first, fine.second, listOf(evening - 600)))
+    // one temperature only: « sous le haut », « au-dessus du pied »
+    assertEquals("<${nb}2${nb}486${nb}m" to "0${nb}°C sous le haut, d’après les températures", NearbyBoard.freezingNow(at(2486.0, -5.0, 3000.0), null, evening))
+    val footOnly = at(2486.0, null, 900.0) to at(1047.0, 2.0, 900.0)
+    assertEquals(">${nb}1${nb}047${nb}m" to "0${nb}°C au-dessus du pied, d’après les températures", NearbyBoard.freezingNow(footOnly.first, footOnly.second, evening))
+    // an inversion: the model's level, to 100 m, and a note that says the foot is colder
+    val inverted = at(2486.0, 3.0, 3000.0) to at(1047.0, -2.0, 3000.0)
+    assertEquals("3${nb}000${nb}m" to null, NearbyBoard.freezingNow(inverted.first, inverted.second, evening))
+    assertEquals("3", NearbyBoard.freezingKm(inverted.first, inverted.second, evening - 600))
+    assertEquals(
+      "Plus froid au pied qu’en haut (inversion)${nb}: l’iso 0 reste celle du modèle.",
+      NearbyBoard.isoNote(inverted.first, inverted.second, listOf(evening - 600)),
+    )
+  }
+
+  @Test
+  fun `the tile judges the 0 degree against the temperatures its blocks show`() {
+    // The blocks above the tile show the temperatures of now, the hours theirs: near 0 °C their signs may differ (the review of
+    // #448). A foot shown at +1° at 1 047 m, its hour at -0,5°, under a model's level of 1 000 m: the tile never shows that level
+    // under a foot above 0 °C; Vigie places it between +1° at 1 047 m and -16° at 2 486 m, 1 047 + 1 439 / 17 = 1 132 m.
+    val top = at(2486.0, -16.0, 1000.0)
+    val foot = at(1047.0, -0.5, 1000.0).copy(tempC = 1.0)
+    assertEquals("≈${nb}1${nb}100${nb}m" to "calcul de Vigie entre pied et haut", NearbyBoard.freezingNow(top, foot, evening))
+    // the line under the hours keeps each hour's own temperatures, as its columns show them: -0,5° at the foot agrees with 1 000 m
+    assertEquals("1", NearbyBoard.freezingKm(top, foot, evening - 600))
+    // the top shown below 0 °C, its hour above: the tile is judged against the block, below 0 °C at both ends
+    val warmHour = at(2486.0, 2.0, 1800.0).copy(tempC = -3.0) to at(1047.0, -2.0, 1800.0)
+    assertEquals("<${nb}1${nb}047${nb}m" to "0${nb}°C sous le pied, d’après les températures", NearbyBoard.freezingNow(warmHour.first, warmHour.second, evening))
+  }
+
+  @Test
+  fun `the wind of an area is the 10 m wind of the model, never the summit's`() {
+    assertEquals("ressenti -12° · vent (10${nb}m) 15 km/h", NearbyBoard.feelsWindLine(-12.0, 15.0))
+    assertEquals("2${nb}486${nb}m · vent à 10${nb}m", NearbyBoard.hoursTopNote(2486))
+    assertEquals("vent à 10${nb}m", NearbyBoard.hoursTopNote(null))
+    assertEquals("1${nb}047${nb}m · iso 0 en km · vent à 10${nb}m", NearbyBoard.hoursBottomNote(1047, true))
+    assertEquals("neige fraîche en cm · vent à 10${nb}m", NearbyBoard.daysTopNote())
   }
 
   @Test
@@ -153,5 +261,84 @@ class NearbyBoardTest {
     // Without the sea: no wave, swell, water nor current; the sky stays.
     val dry = NearbyBoard.beachTiles(point(29.0, -4 * 3600, hours = hours), now, null, null).map { it.key }
     assertTrue(dry.none { it in listOf("Mer", "Houle", "Eau", "Courant") } && "Vent" in dry)
+  }
+
+  @Test
+  fun `the tide of a beach is credited to what its answer says it is computed with, in French and in English`() {
+    fun credit(model: String?) = NearbyBoard.beachCredit(null, null, BeachTide(true, 5000L, 9000L, 85, model), false)
+    // The model as the API writes it (`/v1/tides`, vigie-api ADR 0105), then the French and the English words of the credit.
+    val cases =
+      listOf(
+        // An answer without its attribution: the sources in short, without a link.
+        Triple(
+          "FES2022b",
+          "marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constantes arrondies), pas pour la navigation",
+          "tide computed by Vigie with FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constants rounded), not for navigation",
+        ),
+        Triple(
+          "FES2022b + REFMAR",
+          "marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constantes arrondies) et REFMAR (Shom, Licence Ouverte 2.0), pas pour la navigation",
+          "tide computed by Vigie with FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constants rounded) and REFMAR (Shom, Licence Ouverte 2.0), not for navigation",
+        ),
+        Triple(
+          "EOT20",
+          "marée calculée par Vigie avec EOT20 (Hart-Davis et al. 2021, DGFI-TUM, CC BY 4.0, constantes arrondies), pas pour la navigation",
+          "tide computed by Vigie with EOT20 (Hart-Davis et al. 2021, DGFI-TUM, CC BY 4.0, constants rounded), not for navigation",
+        ),
+        // A model the app does not know yet is named as the answer writes it, never replaced by one it knows.
+        Triple("GOT5.6", "marée calculée par Vigie avec GOT5.6, pas pour la navigation", "tide computed by Vigie with GOT5.6, not for navigation"),
+        // No model said (an answer from before the field), or an empty one: no model named, never EOT20 by default.
+        Triple(null, "marée calculée par Vigie, pas pour la navigation", "tide computed by Vigie, not for navigation"),
+        Triple(" ", "marée calculée par Vigie, pas pour la navigation", "tide computed by Vigie, not for navigation"),
+      )
+    try {
+      for ((model, fr, en) in cases) {
+        LangRes.french()
+        val inFrench = credit(model)
+        assertEquals("$model: $inFrench", fr, inFrench.split(" · ").single { it.startsWith("marée") })
+        LangRes.english()
+        val inEnglish = credit(model)
+        assertEquals("$model: $inEnglish", en, inEnglish.split(" · ").single { it.startsWith("tide") })
+        for (words in listOf(inFrench, inEnglish)) {
+          assertEquals(model, model?.contains("EOT20") == true, "EOT20" in words)
+          assertEquals(model, model?.contains("FES2022") == true, "FES2022 (AVISO" in words)
+          assertEquals(model, model?.contains("REFMAR") == true, "REFMAR (Shom" in words)
+        }
+      }
+    } finally {
+      LangRes.french()
+    }
+    // Without a tide, the credit says nothing of one.
+    assertFalse("marée" in NearbyBoard.beachCredit(null, null, null, false))
+  }
+
+  @Test
+  fun `the tide of a beach credits its model's makers, its licence and the links the answer gives, in short, and what Vigie changed`() {
+    fun tide(model: String, attribution: String?) =
+      NearbyBoard.beachCredit(null, null, BeachTide(true, 5000L, 9000L, 85, model, attribution), false).split(" · ").single { it.startsWith("marée") || it.startsWith("tide") }
+    val api = "${TideSourcesTest.FES} | ${TideSourcesTest.REFMAR}"
+    try {
+      val fr = "marée calculée par Vigie avec ${TideSourcesTest.POINT_FES} et ${TideSourcesTest.POINT_REFMAR}, pas pour la navigation"
+      assertEquals(fr, tide("FES2022b + REFMAR", api))
+      // About 200 characters, where the API's credits made it 445 (about 13 lines at the foot of the sheet).
+      assertTrue(fr.length.toString(), fr.length <= 210)
+      // What the app cannot say all of (a source it does not know, a link none of its sources claims): the API's credit after the names.
+      assertEquals(
+        "marée calculée par Vigie avec FES2022 (AVISO) et GOT5.6, pas pour la navigation : ${TideSourcesTest.FES} | GOT5.6, its credit",
+        tide("FES2022b + GOT5.6", "${TideSourcesTest.FES} | GOT5.6, its credit"),
+      )
+      assertEquals(
+        "marée calculée par Vigie avec FES2022 (AVISO), pas pour la navigation : ${TideSourcesTest.FES}; terms: https://example.org/terms",
+        tide("FES2022b", "${TideSourcesTest.FES}; terms: https://example.org/terms"),
+      )
+      LangRes.english()
+      assertEquals(
+        "tide computed by Vigie with FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, doi.org/10.24400/527896/A01-2024.004, constants rounded) and " +
+          "${TideSourcesTest.POINT_REFMAR}, not for navigation",
+        tide("FES2022b + REFMAR", api),
+      )
+    } finally {
+      LangRes.french()
+    }
   }
 }

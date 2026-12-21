@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { TtlCache } from './cache';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TtlCache, type Cached } from './cache';
 
 function clock(start = 0) {
 	let now = start;
@@ -84,6 +84,64 @@ describe('TtlCache', () => {
 		c.advance(16_000);
 		await expect(cache.get('k', 1000, failing)).rejects.toThrow('down');
 		expect(calls).toBe(2);
+	});
+});
+
+describe('TtlCache maxAgeMs', () => {
+	it('asks again for a copy older than the caller allows, within its TTL, and the new copy serves everyone', async () => {
+		const c = clock();
+		const cache = new TtlCache(c.now);
+		let calls = 0;
+		const load = async () => ++calls;
+		await cache.get('k', 120_000, load);
+		c.advance(50_000);
+		expect((await cache.get('k', 120_000, load, { maxAgeMs: 60_000 })).value).toBe(1);
+		c.advance(50_000);
+		expect((await cache.get('k', 120_000, load)).value).toBe(1);
+		expect((await cache.get('k', 120_000, load, { maxAgeMs: 60_000 })).value).toBe(2);
+		expect((await cache.get('k', 120_000, load)).value).toBe(2);
+		expect(calls).toBe(2);
+	});
+
+	it('lets a loop as long as the TTL read at every pass, where the TTL alone reads at one pass in two', async () => {
+		// A pass every 120 s, a TTL of 120 s, and a read that ends 2 s after the pass starts: the TTL counts from the end of the
+		// read, so at the next pass the copy is 118 s old and still kept.
+		const every = 120_000;
+		const loads = async (opts?: { maxAgeMs?: number }) => {
+			const c = clock();
+			const cache = new TtlCache(c.now);
+			let calls = 0;
+			const load = async () => {
+				c.advance(2_000);
+				return ++calls;
+			};
+			for (let pass = 0; pass < 6; pass++) {
+				c.advance(pass * every - c.now());
+				await cache.get('k', every, load, opts);
+			}
+			return calls;
+		};
+		expect(await loads()).toBe(3);
+		expect(await loads({ maxAgeMs: every / 2 })).toBe(6);
+	});
+
+	it('asks again for a stale copy older than the caller allows, and still serves it when the read fails', async () => {
+		const c = clock();
+		const cache = new TtlCache(c.now, 15_000);
+		let fail = false;
+		let calls = 0;
+		const load = async () => {
+			calls++;
+			if (fail) throw new Error('down');
+			return calls;
+		};
+		await cache.get('k', 1000, load);
+		fail = true;
+		c.advance(2_000);
+		expect(await cache.get('k', 1000, load)).toMatchObject({ value: 1, stale: true });
+		c.advance(1_000);
+		expect(await cache.get('k', 1000, load, { maxAgeMs: 2_000 })).toMatchObject({ value: 1, stale: true });
+		expect(calls).toBe(3);
 	});
 });
 
@@ -277,5 +335,348 @@ describe('TtlCache LRU and in-flight preservation', () => {
 		expect(cache.peek('k2')).toBeNull();
 		expect(cache.peek('k1')?.value).toBe('v1');
 		expect(cache.peek('k3')?.value).toBe('v3');
+	});
+});
+
+// A page served while the API is slow: the copy at once, the refresh behind it. The clock is vitest's, so that a refresh of 30 s
+// takes 30 s of simulated time and the time a caller waits is measured on the same clock.
+describe('TtlCache staleWhileRefresh', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const TTL = 60_000;
+	const slowLoad = (value: string, ms: number) => {
+		const calls = { n: 0 };
+		const load = () => {
+			calls.n++;
+			return new Promise<string>((resolve) => setTimeout(() => resolve(value), ms));
+		};
+		return { calls, load };
+	};
+	/** Starts a read and tells, on the simulated clock, when it settled and how. */
+	const watch = <T>(read: Promise<Cached<T>>) => {
+		const started = Date.now();
+		const seen: { value?: Cached<T>; error?: unknown; afterMs?: number } = {};
+		read.then(
+			(value) => Object.assign(seen, { value, afterMs: Date.now() - started }),
+			(error: unknown) => Object.assign(seen, { error, afterMs: Date.now() - started })
+		);
+		return seen;
+	};
+
+	it('serves the copy in less than 50 ms while a refresh of 30 s runs, with one request, then the new value', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now());
+		await cache.get('k', TTL, async () => 'old');
+		vi.advanceTimersByTime(TTL + 1_000);
+		const slow = slowLoad('new', 30_000);
+		const first = watch(cache.get('k', TTL, slow.load, { staleWhileRefresh: true }));
+		await vi.advanceTimersByTimeAsync(49);
+		expect(first.value).toEqual({ value: 'old', stale: false, fetchedAt: 0 });
+		expect(first.afterMs).toBeLessThan(50);
+		// Another visitor during the refresh: the copy too, and no second request.
+		const second = watch(cache.get('k', TTL, slow.load, { staleWhileRefresh: true }));
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(second.value?.value).toBe('old');
+		expect(second.afterMs).toBe(0);
+		expect(slow.calls.n).toBe(1);
+		await vi.advanceTimersByTimeAsync(20_000);
+		const after = await cache.get('k', TTL, slow.load, { staleWhileRefresh: true });
+		expect(after).toMatchObject({ value: 'new', stale: false });
+		expect(slow.calls.n).toBe(1);
+	});
+
+	it('keeps the copy when the refresh behind it fails, without an unhandled rejection, and says it is stale then', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now(), 15_000);
+		await cache.get('k', TTL, async () => 'old');
+		vi.advanceTimersByTime(TTL + 1_000);
+		let calls = 0;
+		const failing = () => {
+			calls++;
+			return new Promise<string>((_, reject) => setTimeout(() => reject(new Error('down')), 30_000));
+		};
+		expect(await cache.get('k', TTL, failing, { staleWhileRefresh: true })).toMatchObject({
+			value: 'old',
+			stale: false
+		});
+		await vi.advanceTimersByTimeAsync(30_000);
+		// The API did not answer: the copy stays, now said stale, and is not asked again before the error delay.
+		expect(await cache.get('k', TTL, failing, { staleWhileRefresh: true })).toEqual({
+			value: 'old',
+			stale: true,
+			fetchedAt: 0
+		});
+		expect(calls).toBe(1);
+		vi.advanceTimersByTime(15_001);
+		const behind = watch(cache.get('k', TTL, failing, { staleWhileRefresh: true }));
+		await vi.advanceTimersByTimeAsync(1);
+		expect(behind.value).toMatchObject({ value: 'old', stale: true });
+		expect(calls).toBe(2);
+		await vi.advanceTimersByTimeAsync(30_000);
+	});
+
+	it('does not change the default: without the option an expired copy waits for its refresh', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now());
+		await cache.get('k', TTL, async () => 'old');
+		vi.advanceTimersByTime(TTL + 1_000);
+		const slow = slowLoad('new', 30_000);
+		const read = watch(cache.get('k', TTL, slow.load));
+		await vi.advanceTimersByTimeAsync(29_999);
+		expect(read.value).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(read.value).toMatchObject({ value: 'new', stale: false });
+	});
+
+	it('never serves the copy to a caller that asks for a newer one (maxAgeMs), nor to one that joins the refresh without the option', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now());
+		await cache.get('k', TTL, async () => 'old');
+		vi.advanceTimersByTime(TTL + 1_000);
+		const slow = slowLoad('new', 30_000);
+		const loop = watch(cache.get('k', TTL, slow.load, { staleWhileRefresh: true, maxAgeMs: 30_000 }));
+		const page = watch(cache.get('k', TTL, slow.load, { staleWhileRefresh: true }));
+		const alert = watch(cache.get('k', TTL, slow.load));
+		await vi.advanceTimersByTimeAsync(49);
+		expect(page.value?.value).toBe('old');
+		expect(loop.value).toBeUndefined();
+		expect(alert.value).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(loop.value).toMatchObject({ value: 'new', stale: false });
+		expect(alert.value).toMatchObject({ value: 'new', stale: false });
+		expect(slow.calls.n).toBe(1);
+	});
+
+	it('makes a visitor wait for a copy older than twice its TTL, as before: an idle site never serves an old answer at once', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now());
+		await cache.get('k', TTL, async () => 'old');
+		vi.advanceTimersByTime(2 * TTL + 1);
+		const slow = slowLoad('new', 3_000);
+		const read = watch(cache.get('k', TTL, slow.load, { staleWhileRefresh: true }));
+		await vi.advanceTimersByTimeAsync(2_999);
+		expect(read.value).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(read.value).toMatchObject({ value: 'new', stale: false });
+	});
+
+	it('reads again before it shows a copy the caller says is incomplete, and serves a complete one at once', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now());
+		const complete = (value: string) => value !== 'provisional';
+		await cache.get('k', TTL, async () => 'provisional');
+		vi.advanceTimersByTime(TTL + 1_000);
+		const slow = slowLoad('complete', 3_000);
+		const read = watch(cache.get('k', TTL, slow.load, { staleWhileRefresh: complete }));
+		await vi.advanceTimersByTimeAsync(2_999);
+		expect(read.value).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(read.value?.value).toBe('complete');
+		vi.advanceTimersByTime(TTL + 1_000);
+		const again = watch(cache.get('k', TTL, slow.load, { staleWhileRefresh: complete }));
+		await vi.advanceTimersByTimeAsync(1);
+		expect(again.value?.value).toBe('complete');
+		await vi.advanceTimersByTimeAsync(3_000);
+	});
+
+	it('gives up on a visitor with no copy after waitMs, while the reading goes on behind and fills the cache', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now());
+		const slow = slowLoad('new', 30_000);
+		const late = new Error('late');
+		const opts = { staleWhileRefresh: true, waitMs: 15_000, late: () => late };
+		const read = watch(cache.get('k', TTL, slow.load, opts));
+		await vi.advanceTimersByTimeAsync(14_999);
+		expect(read.error).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(read.error).toBe(late);
+		expect(read.afterMs).toBe(15_000);
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(await cache.get('k', TTL, slow.load, opts)).toMatchObject({ value: 'new', stale: false });
+		expect(slow.calls.n).toBe(1);
+	});
+	it('gives a visitor the copy too old to be served at once, said stale, once waitMs is over, then the new value', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now());
+		await cache.get('k', TTL, async () => 'old');
+		// Past twice the TTL: the copy is not served at once, the visitor waits for the reading, `waitMs` at most.
+		vi.advanceTimersByTime(3 * TTL);
+		const slow = slowLoad('new', 30_000);
+		const opts = { staleWhileRefresh: true, waitMs: 15_000 };
+		const read = watch(cache.get('k', TTL, slow.load, opts));
+		await vi.advanceTimersByTimeAsync(14_999);
+		expect(read.value).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(read.value).toEqual({ value: 'old', stale: true, fetchedAt: 0 });
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(await cache.get('k', TTL, slow.load, opts)).toMatchObject({ value: 'new', stale: false });
+		expect(slow.calls.n).toBe(1);
+	});
+
+	it('leaves no timer behind a reading that settles within waitMs, answered or refused', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now());
+		const opts = { waitMs: 15_000 };
+		const answered = watch(cache.get('a', TTL, slowLoad('v', 1_000).load, opts));
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(answered.value).toMatchObject({ value: 'v', stale: false });
+		expect(vi.getTimerCount()).toBe(0);
+		const refusing = () =>
+			new Promise<string>((_, reject) => setTimeout(() => reject(new Error('down')), 1_000));
+		const refused = watch(cache.get('b', TTL, refusing, opts));
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(refused.error).toEqual(new Error('down'));
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it('makes no unhandled rejection of a TTL that cannot be worked out for the value read behind a copy', async () => {
+		const unhandled: unknown[] = [];
+		const onUnhandled = (reason: unknown) => unhandled.push(reason);
+		process.on('unhandledRejection', onUnhandled);
+		try {
+			let now = 0;
+			const cache = new TtlCache(() => now);
+			const ttl = (value: string) => {
+				if (value === 'odd') throw new Error('no TTL for this value');
+				return TTL;
+			};
+			await cache.get('k', ttl, async () => 'old');
+			now = TTL + 1_000;
+			expect(await cache.get('k', ttl, async () => 'odd', { staleWhileRefresh: true })).toMatchObject({
+				value: 'old'
+			});
+			// Node says a rejection is unhandled once the microtasks have run: a real macrotask later.
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			expect(unhandled).toEqual([]);
+			// The copy stays, and the next reading asks again.
+			expect(await cache.get('k', ttl, async () => 'new', { staleWhileRefresh: true })).toMatchObject({
+				value: 'old'
+			});
+		} finally {
+			process.off('unhandledRejection', onUnhandled);
+		}
+	});
+});
+
+describe('TtlCache maxStaleMs', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const TTL = 60_000;
+	const LIMIT = 3 * 3600_000;
+	const down = async (): Promise<string> => {
+		throw new Error('down');
+	};
+	/** Starts a read and tells, on the simulated clock, when it settled and how. */
+	const watch = <T>(read: Promise<Cached<T>>) => {
+		const seen: { value?: Cached<T>; error?: unknown } = {};
+		read.then(
+			(value) => Object.assign(seen, { value }),
+			(error: unknown) => Object.assign(seen, { error })
+		);
+		return seen;
+	};
+
+	it('serves the copy of a failed reading just under the limit, and the failure just over it, without asking more', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		const opts = { maxStaleMs: LIMIT };
+		await cache.get('k', TTL, async () => 'old');
+		let loads = 0;
+		const failing = () => (loads++, down());
+		now = LIMIT - 1;
+		expect(await cache.get('k', TTL, failing, opts)).toEqual({ value: 'old', stale: true, fetchedAt: 0 });
+		// Within the 15 s the failure is remembered: the copy is now too old, the failure is said, the API is not asked.
+		now = LIMIT + 1;
+		await expect(cache.get('k', TTL, failing, opts)).rejects.toEqual(new Error('down'));
+		expect(loads).toBe(1);
+		// A caller without the bound still gets the copy.
+		expect(await cache.get('k', TTL, failing)).toMatchObject({ value: 'old', stale: true });
+		now = LIMIT + 20_000;
+		await expect(cache.get('k', TTL, failing, opts)).rejects.toEqual(new Error('down'));
+		expect(loads).toBe(2);
+		// The next good reading, once the failure is no longer remembered, serves every caller again.
+		now = LIMIT + 40_000;
+		expect(await cache.get('k', TTL, async () => 'new', opts)).toMatchObject({ value: 'new', stale: false });
+	});
+
+	it('gives the copy after waitMs just under the limit, and the late error just over it', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now());
+		await cache.get('a', TTL, async () => 'old');
+		await cache.get('b', TTL, async () => 'old');
+		const slow = () => new Promise<string>((resolve) => setTimeout(() => resolve('new'), 30_000));
+		const opts = { waitMs: 15_000, late: () => new Error('late'), maxStaleMs: LIMIT };
+		vi.setSystemTime(LIMIT - 15_000);
+		const under = watch(cache.get('a', TTL, slow, opts));
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(under.value).toEqual({ value: 'old', stale: true, fetchedAt: 0 });
+		vi.setSystemTime(LIMIT - 15_000 + 2);
+		const over = watch(cache.get('b', TTL, slow, opts));
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(over.error).toEqual(new Error('late'));
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(await cache.get('b', TTL, slow, opts)).toMatchObject({ value: 'new', stale: false });
+	});
+
+	it('never serves at once a copy too old, even one a failed reading kept: the caller waits for the reading', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		await cache.get('k', TTL, async () => 'old');
+		now = 2 * TTL;
+		await cache.get('k', TTL, down, { staleWhileRefresh: true }).catch(() => {});
+		now = LIMIT + 20_000;
+		const opts = { staleWhileRefresh: true, maxStaleMs: LIMIT };
+		expect(await cache.get('k', TTL, async () => 'new', opts)).toMatchObject({ value: 'new', stale: false });
+	});
+
+	it('gives a function the TTL the copy was kept for: a long-lived answer keeps its copy longer', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		const DAY = 86_400_000;
+		const opts = { maxStaleMs: (ttl: number) => Math.max(LIMIT, 4 * ttl) };
+		await cache.get('short', TTL, async () => 'old');
+		await cache.get('long', DAY, async () => 'old');
+		now = LIMIT - 1;
+		expect(await cache.get('short', TTL, down, opts)).toMatchObject({ value: 'old', stale: true });
+		now = 4 * DAY - 1;
+		await expect(cache.get('short', TTL, down, opts)).rejects.toEqual(new Error('down'));
+		expect(await cache.get('long', DAY, down, opts)).toMatchObject({ value: 'old', stale: true });
+		now = 4 * DAY + 20_000;
+		await expect(cache.get('long', DAY, down, opts)).rejects.toEqual(new Error('down'));
+	});
+
+	it('counts from a value put in with its TTL, as from one read', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		const DAY = 86_400_000;
+		cache.put('k', 'warm', DAY);
+		const opts = { maxStaleMs: (ttl: number) => 4 * ttl };
+		now = 4 * DAY - 1;
+		expect(await cache.get('k', DAY, down, opts)).toMatchObject({ value: 'warm', stale: true });
+	});
+});
+
+describe('TtlCache.put and staleWhileRefresh', () => {
+	it('serves at once a value put in, just past its TTL, as one read', async () => {
+		vi.useFakeTimers({ now: 0 });
+		try {
+			const cache = new TtlCache(() => Date.now());
+			cache.put('k', 'warm', 60_000);
+			vi.setSystemTime(90_000);
+			let resolved: Cached<string> | undefined;
+			void cache
+				.get('k', 60_000, () => new Promise<string>((r) => setTimeout(() => r('new'), 30_000)), {
+					staleWhileRefresh: true
+				})
+				.then((v) => (resolved = v));
+			await vi.advanceTimersByTimeAsync(1);
+			expect(resolved).toEqual({ value: 'warm', stale: false, fetchedAt: 0 });
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

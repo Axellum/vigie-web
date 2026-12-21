@@ -43,13 +43,34 @@
 	const month = $derived(monthOf(lang, value.month));
 	const day = $derived(climateDay(value, tmax, tmin));
 	// Figures in the reader's unit: a temperature, and a difference of temperatures (a degree F is 5/9 of a degree C).
-	const deg = (c: number | null) => (c == null ? '–' : number(lang, temperature(c, units.temperature), 0));
+	// An unknown figure is written as nothing (« aucun tiret pour une valeur inconnue »): what writes it is left out.
+	const deg = (c: number | null) => (c == null ? '' : number(lang, temperature(c, units.temperature), 0));
 	const withUnit = (c: number | null, digits = 1) =>
 		c == null
-			? '–'
+			? ''
 			: `${number(lang, temperature(c, units.temperature), digits)} ${temperatureLabel(units.temperature)}`;
 	const diffDeg = (d: number) => Math.round(Math.abs(units.temperature === 'f' ? (d * 9) / 5 : d));
-	const year = (rec: ClimateRecord) => rec.date?.slice(0, 4) ?? '–';
+	const year = (rec: ClimateRecord) => rec.date?.slice(0, 4) ?? null;
+	/** The text of a record at an end of the gauge, its year left out when the station does not give it. */
+	const gaugeEnd = (
+		rec: ClimateRecord,
+		withYear: 'gaugeCold' | 'gaugeHeat',
+		without: 'gaugeColdNoYear' | 'record'
+	) => {
+		const value = `${deg(rec.value)}°`;
+		const y = year(rec);
+		return y ? climateText(lang, withYear, { value, year: y }) : climateText(lang, without, { value });
+	};
+	/** A record with its day, or without it when the station does not give it. */
+	const record = (
+		withDay: 'recordOn' | 'recordRain' | 'recordGust',
+		without: 'record' | 'recordRainNoDay' | 'recordGustNoDay',
+		value: string,
+		date: string | null
+	) =>
+		date
+			? climateText(lang, withDay, { value, date: calendarDay(lang, date) })
+			: climateText(lang, without, { value });
 
 	const lo = $derived(gaugeAt(r, n.tmin.value));
 	const hi = $derived(gaugeAt(r, n.tmax.value));
@@ -58,6 +79,7 @@
 
 	const dayLine = $derived.by(() => {
 		if (!day || tmax == null) {
+			if (n.tmin.value == null || n.tmax.value == null) return '';
 			return climateText(lang, 'noDay', { month, min: deg(n.tmin.value), max: deg(n.tmax.value) });
 		}
 		const d = diffDeg(day.difference);
@@ -68,37 +90,23 @@
 
 	const row = (label: string, v: ClimateValue, fmt: (x: number) => string) => ({
 		label,
-		value: v.value == null ? '–' : fmt(v.value)
+		// An unknown normal is written as nothing: its row is left out, or keeps its record alone.
+		value: v.value == null ? '' : fmt(v.value)
 	});
 	const rows = $derived([
 		{
 			...row(climateText(lang, 'tmax'), n.tmax, (x) => withUnit(x)),
-			note:
-				r.tmax.value != null
-					? climateText(lang, 'recordOn', {
-							value: withUnit(r.tmax.value),
-							date: calendarDay(lang, r.tmax.date)
-						})
-					: ''
+			note: r.tmax.value != null ? record('recordOn', 'record', withUnit(r.tmax.value), r.tmax.date) : ''
 		},
 		{
 			...row(climateText(lang, 'tmin'), n.tmin, (x) => withUnit(x)),
-			note:
-				r.tmin.value != null
-					? climateText(lang, 'recordOn', {
-							value: withUnit(r.tmin.value),
-							date: calendarDay(lang, r.tmin.date)
-						})
-					: ''
+			note: r.tmin.value != null ? record('recordOn', 'record', withUnit(r.tmin.value), r.tmin.date) : ''
 		},
 		{
 			...row(climateText(lang, 'rain'), n.rain, (x) => `${number(lang, x, 0)} mm`),
 			note:
 				r.rainDay.value != null
-					? climateText(lang, 'recordRain', {
-							value: `${number(lang, r.rainDay.value, 1)} mm`,
-							date: calendarDay(lang, r.rainDay.date)
-						})
+					? record('recordRain', 'recordRainNoDay', `${number(lang, r.rainDay.value, 1)} mm`, r.rainDay.date)
 					: ''
 		},
 		{
@@ -132,7 +140,9 @@
 </script>
 
 {#if part === 'summary'}
-	<p class="line" class:above={day && diffDeg(day.difference) > 0 && day.difference > 0}>{dayLine}</p>
+	{#if dayLine}<p class="line" class:above={day && diffDeg(day.difference) > 0 && day.difference > 0}>
+			{dayLine}
+		</p>{/if}
 	{#if day?.record}
 		<p class="record">{climateText(lang, day.record === 'heat' ? 'recordHeat' : 'recordCold')}</p>
 	{/if}
@@ -145,13 +155,11 @@
 			{/if}
 		</div>
 		<div class="ends small muted">
-			<span>{climateText(lang, 'gaugeCold', { value: `${deg(r.tmin.value)}°`, year: year(r.tmin) })}</span>
+			<span>{gaugeEnd(r.tmin, 'gaugeCold', 'gaugeColdNoYear')}</span>
 			<span class="mid"
 				>{climateText(lang, 'gaugeNormals', { min: deg(n.tmin.value), max: deg(n.tmax.value) })}</span
 			>
-			<span class="right"
-				>{climateText(lang, 'gaugeHeat', { value: `${deg(r.tmax.value)}°`, year: year(r.tmax) })}</span
-			>
+			<span class="right">{gaugeEnd(r.tmax, 'gaugeHeat', 'record')}</span>
 		</div>
 	{/if}
 {:else}
@@ -168,11 +176,11 @@
 	<table class="small">
 		<tbody>
 			{#each rows as row (row.label)}
-				{#if row.value !== '–' || row.note}
+				{#if row.value || row.note}
 					<tr>
 						<th scope="row">{row.label}</th>
 						<td>
-							<span class="data">{row.value}</span>
+							{#if row.value}<span class="data">{row.value}</span>{/if}
 							{#if row.note}<span class="rec muted">{row.note}</span>{/if}
 						</td>
 					</tr>
@@ -182,10 +190,12 @@
 	</table>
 	{#if r.gust.value != null}
 		<p class="small muted">
-			{climateText(lang, 'recordGust', {
-				value: `${number(lang, speed(r.gust.value * 3.6, units.wind), 0)} ${speedLabel(lang, units.wind)}`,
-				date: calendarDay(lang, r.gust.date)
-			})}
+			{record(
+				'recordGust',
+				'recordGustNoDay',
+				`${number(lang, speed(r.gust.value * 3.6, units.wind), 0)} ${speedLabel(lang, units.wind)}`,
+				r.gust.date
+			)}
 		</p>
 	{/if}
 	{#if !s.active && s.recordsUntil}

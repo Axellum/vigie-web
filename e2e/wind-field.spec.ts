@@ -1,6 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { softwareRenderer } from '../src/lib/windFlowGl';
-import { recordedBasemap } from './basemap-tiles';
 import { closeLayers, closeSources, expandTimeline, jumpView, openLayers, openSources } from './layers';
 import { positionOf, rulerAnchor } from '../src/lib/timeRuler';
 
@@ -11,7 +10,6 @@ import { positionOf, rulerAnchor } from '../src/lib/timeRuler';
 // The base map's close tiles and the IGN's come from e2e/basemap-tiles.ts, not from the network: the IGN's relief, on by default
 // from zoom 6, answers 404 now and then for a tile of the land (7/64/43 on 19 December 2026), and a 404 fails these tests.
 test.use({ serviceWorkers: 'block' });
-test.beforeEach(({ page }) => recordedBasemap(page));
 
 function collectErrors(page: Page): string[] {
 	const errors: string[] = [];

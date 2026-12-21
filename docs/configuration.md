@@ -11,6 +11,7 @@ password), `VIGIE_VAPID_PRIVATE_KEY` and the file `VIGIE_FCM_SERVICE_ACCOUNT` na
 | `VIGIE_API_URL`                       | `http://127.0.0.1:8080`                                                | Base URL of the Vigie API instance the site reads (from its server only).                                                                                                                                                                                                                                                                                                                                                |
 | `VIGIE_RATE_LIMIT_PER_MINUTE`         | `240`                                                                  | Requests a single address may make per minute (pages and `/data/*`; the site's own files are not counted).                                                                                                                                                                                                                                                                                                               |
 | `PORT`, `HOST`                        | `3000`, `0.0.0.0`                                                      | Where the Node server listens (adapter-node).                                                                                                                                                                                                                                                                                                                                                                            |
+| `SHUTDOWN_TIMEOUT`                    | `30`                                                                   | Seconds the server lets the requests in flight finish after SIGTERM before it closes them (adapter-node); the site then closes its database pool (5 s at most) and exits, even if calls to the API still wait. Keep the sum under the time the container manager waits before it kills the process: the rented server sets `5`, with `StopTimeout=15` (`deploy/vps/vigie-web.container`).                                |
 | `ORIGIN`                              | –                                                                      | The public address of the site, e.g. `https://example.org`: the invitation links (`scripts/invite.mjs`) and the notifications' contact. SvelteKit itself no longer reads it.                                                                                                                                                                                                                                             |
 | `PROTOCOL_HEADER`                     | –                                                                      | Behind a reverse proxy: `PROTOCOL_HEADER=X-Forwarded-Proto`, the scheme visitors use. Without it SvelteKit assumes https; forms and passkeys compare it with the browser's.                                                                                                                                                                                                                                              |
 | `ADDRESS_HEADER`, `XFF_DEPTH`         | –                                                                      | Behind a reverse proxy: `ADDRESS_HEADER=X-Forwarded-For` and `XFF_DEPTH=1`, so that the rate limit sees the visitor's address and not the proxy's.                                                                                                                                                                                                                                                                       |
@@ -74,17 +75,13 @@ by place is paused; the warnings and hazards are not affected. The count is in m
 
 A place the visitor keeps (followed, or a place or the home of an account) is read at the node of the API's grid of the rain of
 the hour (0.01°, about 1 km, `fine=1`), kept 4 minutes, and read again every 5 minutes while its page is open and seen: one tab
-asks it at most 12 times an hour, and a node reaches the API at most 15 times an hour whatever the number of visitors. Its
-forecast stays the 0.05° cell's, so such a reading costs the API's sources less than a new cell (not measured). An account's
-readings count against its share above; a visitor's against a share of their own, as large as `VIGIE_POINT_LOOKUPS_PER_DAY`
-and apart from it, so that they never stop the weather of the other places. Beyond it, a kept place is read at its 5 km cell.
-
-A place the visitor keeps (followed, or a place or the home of an account) is read at the node of the API's grid of the rain of
-the hour (0.01°, about 1 km, `fine=1`), kept 4 minutes, and read again every 5 minutes while its page is open and seen: one tab
-asks it at most 12 times an hour, and a node reaches the API at most 15 times an hour whatever the number of visitors. Its
-forecast stays the 0.05° cell's, so such a reading costs the API's sources less than a new cell (not measured). An account's
-readings count against its share above; a visitor's against a share of their own, as large as `VIGIE_POINT_LOOKUPS_PER_DAY`
-and apart from it, so that they never stop the weather of the other places. Beyond it, a kept place is read at its 5 km cell.
+asks it at most 12 times an hour, and a node reaches the API at most 15 times an hour whatever the number of visitors. Without
+`VIGIE_POINT_FINE_FORECAST`, its forecast stays the 0.05° cell's, so such a reading costs the API's sources less than a new
+cell (not measured). With it, a kept place in metropolitan France or Corsica has its forecast read at the same node too: hour
+by hour the rain, the temperature, the wind and the gusts (about 1.5 km fine over 2 days, coarser after); only the chance of
+rain, the UV and the days after the fourth stay on a cell of about 5 km. An account's readings count against its share above; a
+visitor's against a share of their own, as large as `VIGIE_POINT_LOOKUPS_PER_DAY` and apart from it, so that they never stop
+the weather of the other places. Beyond it, a kept place is read at its 5 km cell.
 
 The towns of the home map (its "Weather" layer, a pill per town the base map names) are read through the API's `/v1/points`, up
 to 40 cells in one request, each cell kept as long as a point. They have their own share, `VIGIE_TOWN_LOOKUPS_PER_DAY` (4,000
@@ -223,13 +220,22 @@ never changes it.
 
 With accounts, the site compares the zones of the accounts with the alerts in force every
 `VIGIE_MATCH_INTERVAL_S` seconds, from the data it already caches (the requests to the API depend on the
-countries of the zones, not on the number of accounts). What matches is kept 30 days, or as long as the alert
+countries of the zones, not on the number of accounts). Each comparison reads a country's warnings and the hazards
+again from the API when the site's copy is older than half that interval, so an alert the API has is seen within one
+interval (a copy is kept 120 s from the end of its read: with the default interval, the copy of one comparison was still
+kept at the next, and the API was read at one comparison in two). What matches is kept 30 days, or as long as the alert
 is in force (the account's history, and what the zones were already told).
 With the two VAPID keys, it is also sent as a Web Push notification to the browsers of the account, and with
 `VIGIE_FCM_SERVICE_ACCOUNT` to its devices of the Android app, through Firebase Cloud Messaging:
 
 - a zone's first comparison is its baseline: what is in force when it is made is not sent;
 - an alert is sent once per zone and level, and again only when its level rises;
+- an official warning re-issued by the next bulletin of its service, under a new identifier (Météo-France puts the
+  time of its bulletin in it), is the same warning, followed by its country, source, area and phenomenon: it is not
+  sent again at the same or a lower level. One that a complete run no longer finds has ended: when it comes back, it
+  is sent;
+- a warning whose area takes in the circle of a zone, but not its centre, names its area and the radius
+  (« Pyrénées-Atlantiques, à moins de 25 km de la zone : … »);
 - quiet hours (an option of the account, 22:00 to 07:00 in the device's time zone): only red alerts are sent;
 - 5 devices at most per account, browsers and app together; a device the push service says is gone (404, 410;
   for FCM, `UNREGISTERED`), or that fails 5 times in a row, is forgotten. A failure of the server itself (FCM

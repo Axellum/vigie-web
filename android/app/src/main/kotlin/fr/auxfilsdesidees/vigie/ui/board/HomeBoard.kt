@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RainRate
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.asin
@@ -419,8 +420,13 @@ object HomeBoard {
   /** Whether a quarter hour of AROME-PI rains: its kind, or an amount of 0,05 mm at least (as the rain tile says it, [nextShower]). */
   fun rainsAt(s: fr.auxfilsdesidees.vigie.data.ShortStep): Boolean = (s.precipitation != null && s.precipitation != "none") || (s.rainMm != null && s.rainMm >= 0.05)
 
-  private fun intensity(r: Double): String =
-    if (Lang.en) (if (r >= 3) "heavy" else if (r >= 1) "moderate" else "light") else if (r >= 3) "forte" else if (r >= 1) "modérée" else "faible"
+  /** The word of a rain rate in mm/h ([RainRate]): « faible » under 2, « modérée » under 8, « forte » from 8. */
+  internal fun intensity(r: Double): String =
+    when (RainRate.level(r)) {
+      RainRate.Level.Heavy -> Lang.pick("forte", "heavy")
+      RainRate.Level.Moderate -> Lang.pick("modérée", "moderate")
+      RainRate.Level.Light -> Lang.pick("faible", "light")
+    }
 
   /** After a dry hour: when the next rain comes, or until when it stays dry; empty when the forecast does not say. */
   fun nextRain(p: PointNow, now: Long, after: Long): String {
@@ -1065,6 +1071,46 @@ object HomeBoard {
   fun stormRankIn(list: List<fr.auxfilsdesidees.vigie.data.StormHour>, from: Long, to: Long): Int =
     list.fold(0) { r, h -> if (h.toUtc > from && h.toUtc - 3600 < to) maxOf(r, stormRank(h)) else r }
 
+  /**
+   * The storm, one rule for the three styles, their hours and their days (the card's `stormByHour`, 2026-12-20): over the hours
+   * AROME covers (`storms`, France, ADR 0055 of the API), its level (1 possible, 2 likely, 3 strong); past them, or where the
+   * answer has no `storms` (outside France), the hour's weather code, 95 to 99, as likely. Never a bolt the sources do not give.
+   * The level of each hour not past that has one, by the start of the hour, in order; work it out once for a strip.
+   */
+  fun stormByHour(p: PointNow, now: Long): java.util.SortedMap<Long, Int> {
+    val out = java.util.TreeMap<Long, Int>()
+    val arome = HashSet<Long>()
+    for (h in p.storms.orEmpty()) {
+      arome += h.toUtc - 3600
+      if (h.toUtc > now && stormRank(h) > 0) out[h.toUtc - 3600] = stormRank(h)
+    }
+    val from = now - Math.floorMod(now, 3600L)
+    for ((t, k) in hourCodes(p, now)) {
+      val h = t - Math.floorMod(t, 3600L)
+      val code = k.code ?: continue
+      if (h >= from && h !in arome && code in 95..99) out[h] = maxOf(out[h] ?: 0, 2)
+    }
+    return out
+  }
+
+  /** The highest level of [byHour] ([stormByHour]) over [from, to); 0 none (the card's `stormLevel`). */
+  fun stormLevel(byHour: Map<Long, Int>, from: Long, to: Long): Int =
+    byHour.entries.fold(0) { r, (t, v) -> if (t + 3600 > from && t < to) maxOf(r, v) else r }
+
+  /** The highest level of [byHour] in the day [day] at the place ([localDay] with [offsetS]); 0 none (the card's `stormOfDay`). */
+  fun stormOfDay(byHour: Map<Long, Int>, day: Long, offsetS: Int): Int =
+    byHour.entries.fold(0) { r, (t, v) -> if (localDay(t, offsetS) == day) maxOf(r, v) else r }
+
+  /** Where the one bolt of a span goes: [at] the middle of its strongest hour (never before the span), [level] that hour's. */
+  data class StormPeak(val at: Long, val level: Int)
+
+  /** The strongest hour of [byHour] over [a, b), the first of equal ones; null none (the card's `stormPeakIn`). */
+  fun stormPeakIn(byHour: Map<Long, Int>, a: Long, b: Long): StormPeak? {
+    var best: StormPeak? = null
+    for ((t, v) in byHour) if (t + 3600 > a && t < b && (best == null || v > best.level)) best = StormPeak(maxOf(t, a) + 1800, v)
+    return best
+  }
+
   /** The storm tile: its two lines and its level (2 « probable », 3 strong: orange). */
   data class StormTile(val head: String, val sub: String, val rank: Int)
 
@@ -1091,10 +1137,12 @@ object HomeBoard {
       else if (from <= now) "$w jusqu’à ${day(to)}${hm(to, off)}" else "$w ${day(from)}de ${hm(from, off)} à ${hm(to, off)}"
     val v = peak.lightningPer100km2
     val vt = if (v >= 1) fmt(v.roundToLong().toDouble()) else fmt(v, 1)
+    // « 0,5 éclair », « 1 éclair », « 2 éclairs »: the singular under 2 in French; « 1 strike », « 0.5 strikes » in English.
+    val bolts = if (Lang.en) (if (vt == "1") "strike" else "strikes") else if (v < 1 || v.roundToLong() < 2) "éclair" else "éclairs"
     val pk = peak.toUtc - 3600
     val sub =
-      if (Lang.en) (if (pk <= now) "Strongest now · $vt strikes / 100${NBSP}km²" else "Strongest about ${hm(pk, off)} · $vt strikes / 100${NBSP}km²")
-      else if (pk <= now) "Le plus fort maintenant · $vt éclairs / 100${NBSP}km²" else "Le plus fort vers ${hm(pk, off)} · $vt éclairs / 100${NBSP}km²"
+      if (Lang.en) (if (pk <= now) "Strongest now · $vt $bolts / 100${NBSP}km²" else "Strongest about ${hm(pk, off)} · $vt $bolts / 100${NBSP}km²")
+      else if (pk <= now) "Le plus fort maintenant · $vt $bolts / 100${NBSP}km²" else "Le plus fort vers ${hm(pk, off)} · $vt $bolts / 100${NBSP}km²"
     return StormTile(head, sub, rank)
   }
 
@@ -1217,6 +1265,29 @@ object HomeBoard {
     }
     return currentHours(p, now).mapNotNull { h -> h.rainMm?.let { RainAhead(h.timeUtc, 3600, it) } }
   }
+
+  /**
+   * The wettest hour of each local day in mm in an hour (the card's `dayRainPeak`): `rain_hourly` of the answer, else the hours of
+   * `hourly` from the current hour. A day's rain takes the class of the radar of that hour: its total in the classes of a rate
+   * would end violet (40 mm in a day).
+   */
+  fun dayRainPeaks(p: PointNow, now: Long): Map<Long, Double> {
+    val out = HashMap<Long, Double>()
+    fun put(at: Long, r: Double?) {
+      if (r == null || r.isNaN()) return
+      val d = localDay(at, p.utcOffsetS)
+      out[d] = maxOf(out[d] ?: 0.0, r)
+    }
+    val rh = p.rainHourly
+    if (rh != null) {
+      val s = (if (rh.intervalMinutes > 0) rh.intervalMinutes else 60) * 60L
+      rh.mmPerStep.forEachIndexed { i, mm -> put(rh.startUtc + i * s, mm?.let { it / (s / 3600.0) }) }
+    } else currentHours(p, now).forEach { put(it.timeUtc, it.rainMm) }
+    return out
+  }
+
+  /** The wettest hour of each of [days] ([dayRainPeaks]); null a day none is known of. */
+  fun dayRainPeaks(p: PointNow, now: Long, days: List<DayColumn>): List<Double?> = dayRainPeaks(p, now).let { m -> days.map { d -> dayOf(d.date)?.let { m[it] } } }
 
   /** A bin of 3 hours of a day: the hours of the day it knows ([a] to [b], 0 to 24) and its mean rate over them in mm/h. */
   data class RainBin(val a: Double, val b: Double, val r: Double)

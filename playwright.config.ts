@@ -44,22 +44,38 @@ export default defineConfig({
 	use: {
 		baseURL: SITE,
 		locale: 'fr-FR',
-		timezoneId: 'Europe/Paris'
+		timezoneId: 'Europe/Paris',
+		// The browsers reach no host but localhost, 127.0.0.1 (where the stand-in of Google answers) and OpenFreeMap: the tests
+		// touch no other server (rule 7 of AGENTS.md), and a request that would leave fails on every run instead of on those where
+		// a server outside answers badly (e2e/offline.spec.ts). The base map comes from the recordings, but for OpenFreeMap's
+		// tiles below zoom 9 and its glyphs (e2e/basemap-tiles.ts says why); recording new ones needs the network.
+		launchOptions: {
+			args: process.env.VIGIE_E2E_RECORD_BASEMAP
+				? []
+				: [
+						'--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1, EXCLUDE tiles.openfreemap.org'
+					]
+		}
 	},
 	projects: [
 		{
 			name: 'desktop',
 			use: { ...devices['Desktop Chrome'] },
-			testIgnore: /(accounts|tv-private|test-db)\.spec/
+			testIgnore: /(accounts|tv-private|test-db|shutdown)\.spec/
 		},
-		{ name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(accounts|tv-private|test-db)\.spec/ },
+		{
+			name: 'mobile',
+			use: { ...devices['Pixel 7'] },
+			testIgnore: /(accounts|tv-private|test-db|shutdown)\.spec/
+		},
 		// The test database runs one PostgreSQL session for all its connections, which it hands to one connection at a
 		// time (e2e/pglite-batches.mjs): the specs that write to it (the accounts, and the private link of a page, which
-		// seeds its own accounts) run in one browser; test-db.spec.ts checks that database server, on its own ports.
+		// seeds its own accounts) run in one browser; test-db.spec.ts checks that database server, on its own ports, and
+		// shutdown.spec.ts stops a site of its own, with its own database.
 		{
 			name: 'accounts',
 			use: { ...devices['Desktop Chrome'] },
-			testMatch: /(accounts|tv-private|test-db)\.spec/
+			testMatch: /(accounts|tv-private|test-db|shutdown)\.spec/
 		}
 	],
 	webServer: [

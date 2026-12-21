@@ -64,16 +64,16 @@ quelqu'un. L'adresse de l'écran est montrée avec un bouton pour la copier et u
 - **Rémanence** : l'écran se déplace de quelques pixels toutes les deux minutes.
 - **Pluie de l'heure** : au milieu de l'en-tête, sur chaque preset et chaque panneau, une barre par pas de 15 minutes de
   l'heure suivante et un mot (aucune, faible, modérée, forte, avec le taux le plus fort en mm/h). C'est une prévision du
-  modèle météo que l'API donne déjà avec le ciel, pas un radar, et la légende dit « prévision ». Les mots sont les nôtres,
-  pas une échelle officielle : faible sous 2,5 mm/h, modérée sous 7,6, forte à partir de là. Une lecture de plus de 30
+  modèle météo que l'API donne déjà avec le ciel, pas un radar, et la légende dit « prévision ». Les mots ne sont
+  pas une échelle officielle ; ce sont ceux de tous les clients de Vigie : faible sous 2 mm/h, modérée sous 8, forte à partir de là. Une lecture de plus de 30
   minutes, ou aucune lecture de l'API, montre « non lue » plutôt qu'une pluie peut-être finie.
 - **Température de l'eau** : dans la carte du ciel, « eau 17° », avec « valeur du modèle » dessous. C'est la température
   d'un modèle océanique (Météo-France, Copernicus Marine) pour une maille d'environ 8 km, arrondie au degré, **pas une mesure à
   la plage** : près d'une embouchure, dans une lagune ou dans les vagues, elle peut différer de plusieurs degrés, c'est
-  pourquoi la carte dit ce que c'est. Quand l'API n'en donne aucune, la carte montre un tiret et « non disponible ». Le
+  pourquoi la carte dit ce que c'est. Quand l'API n'en donne aucune, la carte dit « eau » et « non disponible », sans chiffre. Le
   crédit de cette réponse rejoint ceux du pied de l'écran tant que la température est montrée. (Il faut une API Vigie qui
   donne `marine.sea_surface_temperature_c`.)
-- **Les données anciennes**, de plus de 30 minutes, sont signalées sur l'écran (« données de hh:mm »).
+- **Les données anciennes**, de plus de 30 minutes, sont signalées sur l'écran (« données de hh:mm », ou « données anciennes » quand leur heure n'est pas connue).
 - **Les crédits et l'avertissement** sont toujours au pied de l'écran : une télévision ne peut pas suivre un lien. Le code
   QR dans un coin ouvre sur un téléphone la page complète du lieu.
 
@@ -106,7 +106,8 @@ carte :
   privé applique les unités (`°C`/`°F`, `kn`/`km/h`/`m/s`/`mph`, `m`/`ft`) et la langue de son compte ; les routes `/tv`
   publiques gardent `°C`, `kn` et `m`. Une page de plus de 12 blocs montre les 12 premiers (`MAX_PANELS`).
 - **L'horloge.** C'est l'horloge du premier lieu dont la météo a répondu (l'API donne le décalage du fuseau horaire de
-  chaque point). Sans lieu, l'horloge reste vide, et les heures des marées sont des tirets : l'écran n'écrit pas l'heure
+  chaque point). Sans lieu, l'horloge reste vide, les marées sont dites sans leur heure (« PM · BM ») et le meilleur moment d'un spot
+  de surf est laissé de côté : l'écran n'écrit pas l'heure
   d'un autre fuseau. Le jour et la nuit suivent le soleil de ce premier lieu, calculé par `src/lib/tv/sun.ts` (l'équation du
   lever du soleil, à moins de deux minutes du soleil que l'API donne pour un spot, vérifié sur une réponse enregistrée).
 - **L'adresse.** `d`, `theme`, `r` et `reload` veulent dire la même chose que plus haut. La langue est celle du compte, pas
@@ -153,8 +154,8 @@ que ces navigateurs ne connaissent pas.
 Un écran ou cent coûtent la même chose à l'API : le site garde ce qu'il lit (les verdicts, la prévision et la marée d'un
 spot 10 minutes, la météo du ciel et la pluie de l'heure 15 minutes) et chaque écran lit le site. Un spot coûte au plus 96
 requêtes par jour à l'API, quel que soit le nombre d'écrans. La météo par lieu a sa propre part,
-`VIGIE_TV_POINT_LOOKUPS_PER_DAY` (5 000 par défaut, 96 par jour pour chacun des 51 spots) : au-delà, la carte du ciel montre
-un tiret, la pluie dit « non lue » et le reste de l'écran n'est pas affecté.
+`VIGIE_TV_POINT_LOOKUPS_PER_DAY` (5 000 par défaut, 96 par jour pour chacun des 51 spots) : au-delà, la carte du ciel dit
+« pas de donnée », la pluie dit « non lue » et le reste de l'écran n'est pas affecté.
 
 Des lieux voisins partagent une maille de la grille de l'API (0,05°, environ 5 km) : les plages des Landes et de la côte
 basque de la liste (20 sur 51) tombent dans 14 mailles. L'API rafraîchit les conditions actuelles et la pluie d'une maille

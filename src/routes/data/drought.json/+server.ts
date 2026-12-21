@@ -22,7 +22,8 @@ export const GET: RequestHandler = async ({ url }) => {
 		const ttl = droughtTtlS(value);
 		const left =
 			value.status === 'unavailable' ? Math.max(0, ttl - Math.floor((Date.now() - fetchedAt) / 1000)) : ttl;
-		return json({ ...value, stale: value.stale || stale }, { headers: cacheHeaders(left) });
+		const body = { ...value, stale: value.stale || stale };
+		return json(body, { headers: cacheHeaders(left, body.stale) });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

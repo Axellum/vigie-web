@@ -39,10 +39,18 @@ class AppPalette(
   val water: Color,
   val ink: Color,
   val track: Color,
-  val ramp: List<Color>,
   val light: Boolean,
   val boardAccent: Color? = null,
 ) {
+  /** The theme of the temperatures' colours on [TempScale]. */
+  val tempTheme: TempScale.Theme get() = if (light) TempScale.Theme.Light else TempScale.Theme.Dark
+
+  /** The opaque grounds of the pages: the glass of a card over the two ends of the sky (its top and its foot). */
+  val grounds: List<Color> by lazy { listOf(TempScale.over(glass, skyTop), TempScale.over(glass, skyBottom)) }
+
+  /** The colours of the temperature on [grounds]. */
+  internal val temps: TempScale.Table by lazy { TempScale.table(tempTheme, grounds) }
+
   companion object {
     /**
      * « Ciel Vigie », the charter's « Ciel » (values copied from Meridien's `visuel_themes.hpp`): a sky gradient, dark glass
@@ -76,7 +84,6 @@ class AppPalette(
         water = Color(0xFF62BCFF),
         ink = Color.White,
         track = Color(0xFF46586C),
-        ramp = listOf(Color(0xFF8FC4FF), Color(0xFF62D8FF), Color(0xFF84E8A0), Color(0xFFFFCB52), Color(0xFFFF7555)),
         light = false,
       )
 
@@ -118,7 +125,6 @@ class AppPalette(
         water = Color(0xFF1E78D6),
         ink = Color(0xFF12171C),
         track = Color(0xFFC9D1DA),
-        ramp = listOf(Color(0xFF2F6FDB), Color(0xFF0A88B8), Color(0xFF2E9E55), Color(0xFFC77A00), Color(0xFFD0391E)),
         light = true,
       )
 
@@ -168,7 +174,7 @@ class AppPalette(
   ): AppPalette =
     AppPalette(
       skyTop, skyBottom, glass, glassBorder, bar, sheet, text, text2, text3, rule, accent, warning, onPill, good, possible,
-      orange, poor, wind, rain, rainLight, rainHeavy, water, ink, track, ramp, light, boardAccent,
+      orange, poor, wind, rain, rainLight, rainHeavy, water, ink, track, light, boardAccent,
     )
 }
 
@@ -230,16 +236,6 @@ object VigieColors {
       else -> Rule
     }
 
-  private val STOPS = doubleArrayOf(-10.0, 0.0, 12.0, 24.0, 36.0)
-
-  /** Temperature ramp of the charter (−10, 0, 12, 24, 36 °C), linear between its stops. */
-  fun temperature(c: Double?): Color {
-    if (c == null) return Text
-    val ramp = palette.ramp
-    if (c <= STOPS[0]) return ramp[0]
-    for (i in 1 until STOPS.size) {
-      if (c <= STOPS[i]) return lerp(ramp[i - 1], ramp[i], ((c - STOPS[i - 1]) / (STOPS[i] - STOPS[i - 1])).toFloat())
-    }
-    return ramp.last()
-  }
+  /** The colour of a temperature as written with [digits] decimals ([TempScale]), on the grounds of the theme chosen; [Text] without one. */
+  fun temperature(c: Double?, digits: Int = 0): Color = if (c == null) Text else palette.temps.of(c, digits)
 }

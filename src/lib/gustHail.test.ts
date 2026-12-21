@@ -308,12 +308,14 @@ describe('the words', () => {
 		).toEqual({
 			title: 'Rafales et grêle · Lorient, Brest',
 			body:
-				'Lorient : rafales à 86 km/h vers 16 h et grêle possible vers 15 h ; Brest : rafales à 86 km/h vers 16 h. ' +
+				'Lorient\u00a0: rafales à 86 km/h vers 16 h et grêle possible vers 15 h\u00a0; Brest\u00a0: rafales à 86 km/h vers 16 h. ' +
 				"Calculé par Vigie d'après AROME-PI (Météo-France), prévision de 13 h lue à 14 h. Pas une vigilance."
 		});
-		expect(gustHailMessage('en', [gusts('Lorient'), gusts('Brest')], 'Europe/Paris', NOW).title).toBe(
-			'Gusts · Lorient, Brest'
-		);
+		expect(gustHailMessage('en', [gusts('Lorient'), gusts('Brest')], 'Europe/Paris', NOW)).toMatchObject({
+			title: 'Gusts · Lorient, Brest',
+			// English glues its semicolon, as its colon.
+			body: expect.stringMatching(/^Lorient: gusts .+\S; Brest: gusts /)
+		});
 		expect(gustHailMessage('en', [hail('Lorient', 9), hail('Brest', 9)], 'Europe/Paris', NOW).title).toBe(
 			'Hail possible · Lorient, Brest'
 		);

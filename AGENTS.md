@@ -26,8 +26,8 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
 
 ## Rules
 
-1. **Never fabricate data.** A value the API did not give is unknown and shows as "–" or is hidden. No
-   default number, no guessed level, no invented place.
+1. **Never fabricate data.** A value the API did not give is unknown: it is left out with its words, or
+   said in words ("no data"), never shown as a dash. No default number, no guessed level, no invented place.
 2. **Official warnings keep the issuer's words.** Headline, description and instruction are shown as the
    API returns them, in the language the issuer wrote. Never translate, shorten or reword them; the site's
    own labels (level, phenomenon) are marked as derived.
@@ -51,7 +51,10 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
    rounded to the API's weather grid (about 5 km), for the weather. Never log it with the visitor's address
    (the API logs its own requests, which come from the site's container).
 7. **Tests never touch the network.** Unit tests use recorded API answers from `e2e/fixtures/`; the
-   end-to-end tests run against `e2e/mock-api.mjs`, which replays them.
+   end-to-end tests run against `e2e/mock-api.mjs`, which replays them. One exception, OpenFreeMap: the browsers of the
+   end-to-end tests still read its tiles below zoom 9 and its glyphs, and the site's server its style, because the towns'
+   pills are the places those tiles name and recording them would weigh about 90 MB (`e2e/basemap-tiles.ts`); the browsers
+   reach no other server (`playwright.config.ts`).
 8. **Everything in the repository is in English** (code, comments, commits). The site itself speaks
    French and English (`src/lib/i18n/fr.js` and `en.js`, read by `src/lib/i18n.ts`); a new text gets both. A page
    downloads the dictionary of its language only.
@@ -64,6 +67,15 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
     `<slug>.<added|changed|fixed|...>.md`, holding the bullet. CI runs `npm run changelog:check` and fails a pull request
     that edits `CHANGELOG.md`; a `release/` or `assemble/` branch puts the fragments in with
     `node scripts/changelog.mjs --write [--release X.Y.Z]`.
+12. **CI: `main` runs everything, a pull request skips only what it cannot touch.** Each commit of `main` gets its own
+    complete run, never cancelled by the next merge (a new push to a pull request does cancel that pull request's run). The
+    end-to-end tests run in four parts side by side (Playwright's `--shard`, the jobs `End-to-end tests, part i of 4`); the
+    required check `Types, format, unit and end-to-end tests` is the job that waits for them and for the unit job, so its
+    name does not change. A pull request whose every change is under `android/`, `docs/` or `changelog.d/`, or a Markdown
+    file outside `src/`, `static/` and `e2e/`, skips the end-to-end steps ([`scripts/ci-scope.mjs`](scripts/ci-scope.mjs)):
+    neither the built site nor its end-to-end tests read those paths. The types, the format, the unit tests and the build
+    always run. No `paths:` filter on the workflow: a required check that never starts blocks the merge. Before adding a
+    path to the skipped ones, check that no test reads it; never skip or weaken a test to save time.
 
 ## Testing on a Windows machine with several sessions
 

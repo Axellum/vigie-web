@@ -9,7 +9,7 @@ export const GET: RequestHandler = async () => {
 		const { value, stale } = await getObservedRain();
 		if (!value) error(502, 'The observed rain layer could not be read');
 		const body: ObservedRain = { ...value, stale: value.stale || stale };
-		return json(body, { headers: cacheHeaders(TTL_S.observedRain) });
+		return json(body, { headers: cacheHeaders(TTL_S.observedRain, body.stale) });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

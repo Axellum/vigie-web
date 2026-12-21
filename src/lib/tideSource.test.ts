@@ -81,12 +81,23 @@ describe('where the tide of a point comes from', () => {
 			'Calculée par Vigie avec le modèle mondial EOT20, en un point à 3 km. ' +
 				'Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.'
 		);
-		expect(brest.title).toBe('Marées · calcul Vigie (modèle EOT20)');
+		expect(brest.title).toBe('Marées · calcul Vigie (EOT20)');
 		expect(brest.note).toBe('Calculée par Vigie, pas pour la navigation.');
 		expect(brest.limits).toMatch(/^Pas pour la navigation\. C’est la marée de la côte ouverte/);
 		expect(tideSourceText('en', curve('tides-brest')).origin).toMatch(
 			/^Computed by Vigie with the global EOT20 model, at a point 3 km away\./
 		);
+		const fesOpen = { ...curve('tides-brest'), model: 'FES2022b' };
+		expect(tideSourceText('fr', fesOpen).title).toBe('Marées · calcul Vigie (FES2022b)');
+		expect(tideSourceText('fr', fesOpen).limits).toMatch(/côte ouverte/);
+
+		const fesRefmar = { ...curve('tides-brest'), model: 'FES2022b + REFMAR' };
+		expect(tideSourceText('fr', fesRefmar).title).toBe('Marées · calcul Vigie (FES2022b + REFMAR)');
+		expect(tideSourceText('en', fesRefmar).title).toBe('Tides · computed by Vigie (FES2022b + REFMAR)');
+		expect(tideSourceText('fr', fesRefmar).origin).toContain('marégraphe REFMAR du SHOM');
+		expect(tideSourceText('fr', fesRefmar).limits).toMatch(/REFMAR/);
+		expect(tideSourceText('en', fesRefmar).origin).toContain('SHOM REFMAR tide gauge');
+		expect(tideSourceText('en', fesRefmar).limits).toMatch(/REFMAR/);
 	});
 
 	it('gives the credit of each service in French, as the API words it in English', () => {

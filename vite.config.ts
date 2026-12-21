@@ -58,9 +58,10 @@ export default defineConfig({
 				mode: 'auto',
 				directives: {
 					'default-src': ['self'],
-					// The theme script of src/app.html, by its hash (src/lib/tv/csp.test.ts keeps them together): a page
-					// without client code, like the television screens, has no nonce to go with it.
-					'script-src': ['self', 'sha256-l7lKdgQ+r/ok3CYcqyIRowL/rCw9M6cG+MnbdkL+6Rg='],
+					// The script of src/app.html (the theme, and the mark of a place in the address of /near), by its hash
+					// (src/lib/tv/csp.test.ts keeps them together): a page without client code, like the television screens,
+					// has no nonce to go with it.
+					'script-src': ['self', 'sha256-m0GBxRwFXYhuW7jLsCakKBLNS8CirOMYZK1cuusWfxU='],
 					// MapLibre and Svelte set inline styles on elements.
 					'style-src': ['self', 'unsafe-inline'],
 					'img-src': ['self', 'data:', 'blob:', MAP_HOST, IGN_HOST],

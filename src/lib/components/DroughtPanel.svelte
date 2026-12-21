@@ -52,7 +52,7 @@
 	 *  none or one that does not start with a day, so that the line stays hidden. */
 	const decreeEnd = (iso: string | null | undefined) => {
 		const day = calendarDay(lang, iso ?? null);
-		return day === '–' ? null : day;
+		return day || null;
 	};
 </script>
 

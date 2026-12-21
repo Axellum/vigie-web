@@ -1,5 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
-import { recordedBasemap } from './basemap-tiles';
+import { expect, test, type Page } from './test';
 import { closeLayers, jumpView, openLayers } from './layers';
 
 // The order of the map's layers, from the bottom: the base map, the warnings, the rain radar (under the names of the base map),
@@ -8,7 +7,6 @@ import { closeLayers, jumpView, openLayers } from './layers';
 
 // The close tiles of the base map from the recordings (e2e/basemap-tiles.ts), which the service worker would fetch itself.
 test.use({ serviceWorkers: 'block' });
-test.beforeEach(({ page }) => recordedBasemap(page));
 
 const open = async (page: Page) => {
 	await page.goto('/');
@@ -24,7 +22,10 @@ const layers = (page: Page) =>
 			}
 		).vigieMap!;
 		const all = map.getStyle()?.layers ?? [];
-		return { ids: all.map((l) => l.id), firstLabel: all.findIndex((l) => l.type === 'symbol') };
+		return {
+			ids: all.map((l) => l.id),
+			firstLabel: all.findIndex((l) => l.type === 'symbol' && !l.id.startsWith('tide-field-'))
+		};
 	});
 
 const WARNINGS = [

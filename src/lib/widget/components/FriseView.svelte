@@ -8,14 +8,15 @@
 	// card (CardWidget.svelte), but for a place whose answer the card draws no home page with (outside France): the frise again,
 	// its columns larger, in the middle of the height; the large one shows the hours in its band and the days under it.
 	import type { Lang } from '../../i18n';
+	import { rounded } from '../../rounded';
 	import { sunWindows } from '../../tv/sun';
 	import {
 		alpha,
 		atNight,
-		barHeight,
 		boardPalette,
 		friseColumns,
 		levelColour,
+		measuredNow,
 		pillWords,
 		rainBars,
 		rainColour,
@@ -23,15 +24,17 @@
 		rainHalfHour,
 		rainNote,
 		snowAt,
+		stepHeight,
 		tempColour,
 		wmoKind
 	} from '../board';
 	import { friseSvg, hourLabel, iconSvg } from '../boardArt';
+	import { SKY_GLASS } from '../stripTones';
 	import { rainView, vigilanceView } from '../model';
 	import type { WidgetForecast, WidgetSize, WidgetTheme } from '../params';
 	import type { PlaceWidget } from '../placeWidget.svelte';
 	import { labelOf } from '../summary';
-	import { widgetText, type WidgetKey } from '../text';
+	import { strengthWords, widgetText, type WidgetKey } from '../text';
 	import Glyph from './Glyph.svelte';
 
 	let {
@@ -63,7 +66,8 @@
 		const windows = sunWindows(place.lat, place.lon, now);
 		return windows.length > 0 && !windows.some(([rise, set]) => now >= rise && now < set);
 	});
-	const temp = $derived(current?.tempC == null ? null : Math.round(current.tempC));
+	// One rounding for the figure and its colour (`rounded`, read again by `tempColour`).
+	const temp = $derived(current?.tempC == null ? null : rounded(current.tempC));
 	const kind = $derived(current ? atNight(wmoKind(current.code), !night) : null);
 
 	// --- the warning, discreet ---
@@ -83,7 +87,7 @@
 	// --- the rain of the hour: the card's rule, unless the reading is too old to say it ---
 	const read = $derived(rainView(w, now));
 	const bars = $derived(read.status === 'unknown' ? [] : rainBars(w, now));
-	const first = $derived(rainFirst(bars, now));
+	const first = $derived(rainFirst(bars, now, read.status === 'unknown' ? null : measuredNow(w?.rain, now)));
 	const snow = $derived(first !== null && first >= 0 && snowAt(w, now + first * 60));
 	const note = $derived(w ? rainNote(w, bars, now) : null);
 	// A dry hour followed by a known dry spell is said in one sentence, short enough for the small widget: « Pas de pluie avant
@@ -119,11 +123,7 @@
 	};
 	const rainSub = $derived.by(() => {
 		if (!note) return '';
-		if (note.kind === 'strength') {
-			const a = tx(`strength.${note.first}`),
-				b = tx(`strength.${note.peak}`);
-			return a === b ? a : tx('rainThen', { a, b });
-		}
+		if (note.kind === 'strength') return strengthWords(lang, note);
 		const at = note.kind === 'next' ? note.at : note.until;
 		const key = dryHour
 			? note.kind === 'next'
@@ -150,7 +150,11 @@
 		dw = $state(0),
 		dh = $state(0),
 		bh = $state(0);
-	const look = $derived(big ? { offsetS: offset, icon: 28, temp: 17, label: 12 } : { offsetS: offset });
+	// In the sky's theme the columns sit on the glass of the widget's cards, as the card's on its own: their figures read on it.
+	const glass = $derived(theme === 'sky' ? alpha(SKY_GLASS.colour, SKY_GLASS.share) : undefined);
+	const look = $derived(
+		big ? { offsetS: offset, icon: 28, temp: 17, label: 12, glass } : { offsetS: offset, glass }
+	);
 	const art = $derived(friseSvg(P, lang, columns, cw, ch, look));
 	const daysArt = $derived(friseSvg(P, lang, days, dw, dh, look));
 </script>
@@ -191,8 +195,10 @@
 			<span class="bars" bind:clientHeight={bh}>
 				{#each bars as b, i (i)}
 					<i
-						style:height="{barHeight(b.r, bh || 40, 3)}px"
-						style:background={b.r > 0 ? rainColour(P, b.r) : P.hollow}
+						class:no-rate={b.noRate}
+						style:height="{stepHeight(b, bh || 40, 3)}px"
+						style:background={b.noRate ? 'none' : b.r > 0 ? rainColour(P, b.r) : P.hollow}
+						style:border-color={b.noRate ? P.rainLight : null}
 					></i>
 				{/each}
 			</span>
@@ -341,6 +347,12 @@
 		flex: 1;
 		border-radius: 2px;
 		min-width: 2px;
+	}
+	/* A step wet with no rate known: a dashed outline of 1 px, not filled (the card's noRateMark). */
+	.bars i.no-rate {
+		border-width: 1px;
+		border-style: dashed;
+		box-sizing: border-box;
 	}
 	/* The columns are drawn at the size of their box, which they never push. */
 	.draw {

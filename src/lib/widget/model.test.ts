@@ -66,7 +66,7 @@ describe('the rain of the hour', () => {
 	});
 
 	it('colours a rate with the three blues of the charter', () => {
-		expect([0.5, 2, 6].map(rainTone)).toEqual(['light', 'rain', 'heavy']);
+		expect([0.5, 1.9, 2, 7.9, 8].map(rainTone)).toEqual(['light', 'light', 'rain', 'rain', 'heavy']);
 	});
 });
 

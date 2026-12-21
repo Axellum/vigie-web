@@ -25,7 +25,7 @@ export const GET: RequestHandler = async ({ url }) => {
 			q,
 			limit: Number.isFinite(limit) ? Math.min(30, Math.max(1, limit)) : 20
 		});
-		return json(answer.value, { headers: cacheHeaders(TTL_S.seaPlaces) });
+		return json(answer.value, { headers: cacheHeaders(TTL_S.seaPlaces, answer.stale) });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

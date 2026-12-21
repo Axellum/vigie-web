@@ -57,6 +57,15 @@ data class SeaHour(
   val secondarySwellFromDeg: Double? = null,
   /** The height of the sea the local wind raises (`wind_wave_height_m`). */
   val windWaveM: Double? = null,
+  /** Whether the sun is up at the spot in that hour (`daylight`); null when the API does not say. */
+  val daylight: Boolean? = null,
+  /** The note of Vigie for the surf in that hour (`rating`): its points out of those that could be scored. */
+  val points: Double? = null,
+  val outOf: Double? = null,
+  /** The power of the swell (`swell_power_kw_m`, kW per metre of crest). */
+  val swellPowerKwM: Double? = null,
+  /** The angle between the swell and the facing of the beach (`swell_angle_deg`, 0 = head on). */
+  val swellAngleDeg: Double? = null,
 )
 
 /** One activity of the spot (`/v1/activities/{spot}`): its verdict, why, its best slot and its verdict hour by hour. */
@@ -78,6 +87,53 @@ data class SunDay(val sunriseUtc: Long, val sunsetUtc: Long)
 
 /** The monitored bathing site of the beach: its name, its town and the class of its water over four years. */
 data class BathingSite(val name: String?, val commune: String?, val quality: String?)
+
+/** One hour of the weather at the beach (`hourly` of `/v1/point`): the air, the rain and its chance, the sky, the wind, the UV. */
+data class BeachAirHour(
+  val timeUtc: Long,
+  val tempC: Double?,
+  val precipMm: Double?,
+  val precipChancePct: Double?,
+  val weatherCode: Int?,
+  val isDay: Boolean?,
+  val windKmh: Double?,
+  val windFromDeg: Double?,
+  val gustKmh: Double?,
+  val uvIndex: Double?,
+)
+
+/** One day of the weather at the beach (`daily` of `/v1/point`); [date] as the API writes it (`2026-12-20`). */
+data class BeachAirDay(
+  val date: String,
+  val weatherCode: Int?,
+  val tminC: Double?,
+  val tmaxC: Double?,
+  val rainMm: Double?,
+  val rainChancePct: Double?,
+  val windMaxKmh: Double?,
+  val gustMaxKmh: Double?,
+  val uvMax: Double?,
+  val sunshineH: Double?,
+)
+
+/**
+ * The weather at the beach, read in the same answer of `/v1/point` as its water (the integration's `beach_weather`): now, the
+ * next 72 hours and the next 7 days, the time zone of the beach and its credit.
+ */
+data class BeachWeather(
+  val utcOffsetS: Int?,
+  val tempC: Double?,
+  val feelsLikeC: Double?,
+  val weatherCode: Int?,
+  val windKmh: Double?,
+  val windFromDeg: Double?,
+  val gustKmh: Double?,
+  val uvIndex: Double?,
+  val rain1hMm: Double?,
+  val hours: List<BeachAirHour>,
+  val days: List<BeachAirDay>,
+  val credit: String?,
+)
 
 /**
  * A beach of the Sea page, as the Home Assistant card reads it with `vigie/card/beach`: the spot's forecast hour by hour,
@@ -101,22 +157,71 @@ data class Beach(
   val readUtc: Long,
   /** The model of the waves (`swell_model`, « MFWAM (Météo-France, Copernicus Marine)… »). */
   val swellModel: String? = null,
+  /** The weather at the beach (null: not read yet, or not in the answer). */
+  val weather: BeachWeather? = null,
+  /** The sea floor under the spot (null: not surveyed, not read yet, or an instance without the route). */
+  val seabed: Seabed? = null,
 )
 
 /**
- * The answers of a beach cut down to what the Sea page draws (the rules of the integration's `weather_data.py`: `beach_forecast`,
- * `beach_activities`, `beach_water`, `bathing_site`), kept on the phone as one text, then read back into a [Beach].
+ * What Vigie worked out of the profiles of a sea floor (`derived` of `/v1/surf/spots/{spot}/seabed`, medians over the
+ * profiles): where the profile goes down through 0 m IGN69, the slope from 0 to −3 m, the bar of sand; null: not worked out.
+ */
+data class SeabedDerived(
+  val shorelineM: Int? = null,
+  val upperSlopePct: Double? = null,
+  val barAmplitudeM: Double? = null,
+  val barCrestM: Int? = null,
+  val profilesWithBar: Int? = null,
+  /** Whether the answer had a `derived` at all: without it, nothing is said of a bar of sand, found or not. */
+  val given: Boolean = true,
+)
+
+/**
+ * The sea floor under a spot (`/v1/surf/spots/{spot}/seabed`, the survey the API bundles, Nouvelle-Aquitaine only): profiles
+ * of heights in decimetres IGN69 every [stepM] metres from [fromM] (negative is inland), each run along the beach at its offset
+ * ([offsetsM], negative to the left looking at the sea); a null value is a gap of the survey, never filled in. [survey]: when it
+ * was flown, as the API says it; [credit] and [licence]: its attribution and its licence, written whole under the section;
+ * [notForNavigation]: the survey says so (the API's default).
+ */
+data class Seabed(
+  val fromM: Int,
+  val stepM: Int,
+  val offsetsM: List<Int?>,
+  val profiles: List<List<Int?>>,
+  val derived: SeabedDerived,
+  val survey: String?,
+  val credit: String?,
+  val licence: String? = null,
+  val notForNavigation: Boolean = true,
+)
+
+/**
+ * The answers of a beach cut down to what the Sea page draws (the rules of the integration's `weather_data.py`: `beach_forecast`
+ * with the note of Vigie of `beach_outlook`, `beach_activities`, `beach_water`, `beach_weather`, `bathing_site`), kept on the phone
+ * as one text, then read back into a [Beach].
  */
 object BeachParser {
-  private const val VERSION = 1
+  // 2: three days of the forecast, the note of Vigie, the power and the angle of the swell, the weather at the beach.
+  private const val VERSION = 2
   private val SPOT_KEEP = listOf("id", "name", "place", "lat", "lon", "facing_deg", "bottom", "beach_surface", "lifeguarded")
-  private val HOUR_KEEP = listOf("time_utc", "daylight", "waves", "swell", "secondary_swell", "wind_wave_height_m", "wind", "tide")
+  private val HOUR_KEEP = listOf("time_utc", "daylight", "waves", "swell", "secondary_swell", "wind_wave_height_m", "wind", "tide", "rating", "swell_power_kw_m", "swell_angle_deg")
   private val FORECAST_KEEP = listOf("generated_utc", "swell_model", "stale", "attribution")
   private val ACTIVITY_KEEP = listOf("id", "available", "verdict", "reason", "best_slot")
   private val ACTIVITY_HOUR_KEEP = listOf("time_utc", "daylight", "verdict", "reason")
   private val ACTIVITIES_KEEP = listOf("generated_utc", "sun", "stale", "attribution")
   private val WATER_KEEP = listOf("sea_surface_temperature_c", "sea_state_label", "wave_height_m", "stale", "attribution")
   private val BATHING_KEEP = listOf("id", "name", "commune", "quality", "lat", "lon", "ref")
+  private val WEATHER_KEEP = listOf("utc_offset_s", "server_utc", "weather_attribution")
+  private val WX_CURRENT_KEEP = listOf("temp_c", "feels_like_c", "humidity_pct", "weather_code", "wind_kmh", "wind_deg", "gust_kmh", "uv_index", "rain_1h_mm")
+  private val WX_HOUR_KEEP =
+    listOf("time_utc", "temp_c", "precipitation_mm", "precipitation_probability_pct", "weather_code", "is_day", "wind_kmh", "wind_deg", "wind_gust_kmh", "uv_index")
+  private val SEABED_KEEP = listOf("survey", "vertical_reference", "profile", "profiles", "derived", "attribution", "licence", "not_for_navigation")
+  private val WX_DAY_KEEP = listOf("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "wind_max", "wind_deg", "gust_max", "uv_max", "sunshine_h")
+
+  /** The hours of the forecast and of the weather kept: those of the ribbon of the Sea page, from the hour before. */
+  const val HOURS = 72
+  private const val WEATHER_DAYS = 7
 
   /** A bathing site this close is the beach's, whatever its side; farther, only one on the sea side (the site's rule). */
   private const val NEAR_KM = 1.0
@@ -127,12 +232,16 @@ object BeachParser {
   const val WATER_MAX_AGE_S = 3600L
   const val BATHING_MAX_AGE_S = 24 * 3600L
 
+  /** The sea floor of a spot is a survey that does not change: it is read again after a day (as the integration keeps it). */
+  const val SEABED_MAX_AGE_S = 24 * 3600L
+
   /**
    * The four answers (null: not read) cut down and joined into the text kept on the phone; null when neither the forecast nor
    * the verdicts read (then nothing replaces the last copy). The water and the bathing site not read this time come from
-   * [previous], the copy kept before, with the time they were read (`water_utc`, `bathing_utc`).
+   * [previous], the copy kept before, with the time they were read (`water_utc`, `bathing_utc`). The same for the sea floor
+   * ([seabed], `seabed_utc`): an answer of a spot outside the survey is kept as none, so that it is not asked again for a day.
    */
-  fun keep(surf: String?, activities: String?, point: String?, bathing: String?, readUtc: Long, previous: String? = null): String? {
+  fun keep(surf: String?, activities: String?, point: String?, bathing: String?, readUtc: Long, previous: String? = null, seabed: String? = null): String? {
     val forecast = surf?.let(::objectOf)?.takeIf { it["hours"] is JsonArray }
     val acts = activities?.let(::objectOf)?.takeIf { it["activities"] is JsonArray }
     if (forecast == null && acts == null) return null
@@ -144,7 +253,8 @@ object BeachParser {
         ?: JsonNull
     kept["activities"] = acts?.let(::keepActivities) ?: JsonNull
     val before = previous?.let(::objectOf)?.takeIf { it["version"].long() == VERSION.toLong() }
-    val water = point?.let(::objectOf)?.get("marine").objOrNull()?.let { pick(it, WATER_KEEP) }?.takeIf { it.isNotEmpty() }?.let(::JsonObject)
+    val pointAnswer = point?.let(::objectOf)
+    val water = pointAnswer?.get("marine").objOrNull()?.let { pick(it, WATER_KEEP) }?.takeIf { it.isNotEmpty() }?.let(::JsonObject)
     if (water != null) {
       kept["water"] = water
       kept["water_utc"] = JsonPrimitive(readUtc)
@@ -152,6 +262,8 @@ object BeachParser {
       kept["water"] = before?.get("water")?.takeIf { it is JsonObject } ?: JsonNull
       kept["water_utc"] = if (kept["water"] is JsonObject) before?.get("water_utc") ?: JsonNull else JsonNull
     }
+    // The weather comes in the same answer as the water, so it is asked as seldom; one not read keeps the one read before.
+    kept["weather"] = pointAnswer?.let { keepWeather(it, readUtc) } ?: before?.get("weather")?.takeIf { it is JsonObject } ?: JsonNull
     // A list of the sites that reads is an answer, a site or none; one not read keeps the site read before.
     val sites = bathing?.let(::objectOf)?.takeIf { it["places"] is JsonArray }
     if (sites != null) {
@@ -160,6 +272,15 @@ object BeachParser {
     } else {
       kept["bathing"] = before?.get("bathing")?.takeIf { it is JsonObject } ?: JsonNull
       kept["bathing_utc"] = before?.get("bathing_utc") ?: JsonNull
+    }
+    // The integration's `beach_seabed`: a floor only from an answer that is one (status ok, its profiles).
+    val floor = seabed?.let(::objectOf)?.takeIf { it["status"] is JsonPrimitive }
+    if (floor != null) {
+      kept["seabed"] = floor.takeIf { it["status"].str() == "ok" && it["profiles"] is JsonArray }?.let { JsonObject(pick(it, SEABED_KEEP)) } ?: JsonNull
+      kept["seabed_utc"] = JsonPrimitive(readUtc)
+    } else {
+      kept["seabed"] = before?.get("seabed")?.takeIf { it is JsonObject } ?: JsonNull
+      kept["seabed_utc"] = before?.get("seabed_utc") ?: JsonNull
     }
     return JsonObject(kept).toString()
   }
@@ -235,6 +356,101 @@ object BeachParser {
       waterCredit = water?.get("attribution").str(),
       readUtc = root["read_utc"].long() ?: 0,
       swellModel = forecast?.get("swell_model").str(),
+      weather = root["weather"].objOrNull()?.let(::weatherOf),
+      seabed = root["seabed"].objOrNull()?.let(::seabedOf),
+    )
+  }
+
+  /** The sea floor kept; null when its axis or its profiles do not read. */
+  private fun seabedOf(o: JsonObject): Seabed? {
+    val axis = o["profile"].objOrNull() ?: return null
+    val from = axis["from_m"].long()?.toInt() ?: return null
+    val step = axis["step_m"].long()?.toInt()?.takeIf { it > 0 } ?: return null
+    val profiles = o["profiles"].arr().map { row -> (row as? JsonArray)?.map { it.long()?.toInt() } ?: emptyList() }
+    if (profiles.isEmpty()) return null
+    val d = o["derived"].objOrNull()
+    return Seabed(
+      fromM = from,
+      stepM = step,
+      offsetsM = axis["offsets_m"].arr().map { it.long()?.toInt() },
+      profiles = profiles,
+      derived =
+        SeabedDerived(
+          shorelineM = d?.get("shoreline_m").long()?.toInt(),
+          upperSlopePct = d?.get("upper_slope_pct").dbl(),
+          barAmplitudeM = d?.get("bar_amplitude_m").dbl(),
+          barCrestM = d?.get("bar_crest_m").long()?.toInt(),
+          profilesWithBar = d?.get("profiles_with_bar").long()?.toInt(),
+          given = d != null,
+        ),
+      survey = o["survey"].str(),
+      credit = o["attribution"].str(),
+      licence = o["licence"].str(),
+      notForNavigation = o["not_for_navigation"].bool() ?: true,
+    )
+  }
+
+  /**
+   * The weather of an answer of `/v1/point` asked at the beach (the integration's `beach_weather`): now, the hours from the one
+   * before [readUtc] to [HOURS] ahead, the first [WEATHER_DAYS] days; null when the answer has no `current`.
+   */
+  private fun keepWeather(answer: JsonObject, readUtc: Long): JsonObject? {
+    val current = answer["current"].objOrNull() ?: return null
+    val hours =
+      answer["hourly"].arr().mapNotNull { it.objOrNull() }.filter { h -> h["time_utc"].long()?.let { it >= readUtc - 3600 && it <= readUtc + HOURS * 3600L } == true }
+    return JsonObject(
+      pick(answer, WEATHER_KEEP) +
+        mapOf(
+          "current" to JsonObject(pick(current, WX_CURRENT_KEEP)),
+          "hourly" to JsonArray(hours.map { JsonObject(pick(it, WX_HOUR_KEEP)) }),
+          "daily" to JsonArray(answer["daily"].arr().mapNotNull { it.objOrNull() }.take(WEATHER_DAYS).map { JsonObject(pick(it, WX_DAY_KEEP)) }),
+        )
+    )
+  }
+
+  private fun weatherOf(w: JsonObject): BeachWeather {
+    val c = w["current"].obj()
+    return BeachWeather(
+      utcOffsetS = w["utc_offset_s"].long()?.toInt(),
+      tempC = c["temp_c"].dbl(),
+      feelsLikeC = c["feels_like_c"].dbl(),
+      weatherCode = c["weather_code"].long()?.toInt(),
+      windKmh = c["wind_kmh"].dbl(),
+      windFromDeg = c["wind_deg"].dbl(),
+      gustKmh = c["gust_kmh"].dbl(),
+      uvIndex = c["uv_index"].dbl(),
+      rain1hMm = c["rain_1h_mm"].dbl(),
+      hours =
+        w["hourly"].arr().mapNotNull { it.objOrNull() }.mapNotNull { h ->
+          BeachAirHour(
+            timeUtc = h["time_utc"].long() ?: return@mapNotNull null,
+            tempC = h["temp_c"].dbl(),
+            precipMm = h["precipitation_mm"].dbl(),
+            precipChancePct = h["precipitation_probability_pct"].dbl(),
+            weatherCode = h["weather_code"].long()?.toInt(),
+            isDay = h["is_day"].bool() ?: h["is_day"].long()?.let { it != 0L },
+            windKmh = h["wind_kmh"].dbl(),
+            windFromDeg = h["wind_deg"].dbl(),
+            gustKmh = h["wind_gust_kmh"].dbl(),
+            uvIndex = h["uv_index"].dbl(),
+          )
+        }.sortedBy { it.timeUtc },
+      days =
+        w["daily"].arr().mapNotNull { it.objOrNull() }.mapNotNull { d ->
+          BeachAirDay(
+            date = d["date"].str() ?: return@mapNotNull null,
+            weatherCode = d["code"].long()?.toInt(),
+            tminC = d["tmin"].dbl(),
+            tmaxC = d["tmax"].dbl(),
+            rainMm = d["rain_mm"].dbl(),
+            rainChancePct = d["rain_probability_pct"].dbl(),
+            windMaxKmh = d["wind_max"].dbl(),
+            gustMaxKmh = d["gust_max"].dbl(),
+            uvMax = d["uv_max"].dbl(),
+            sunshineH = d["sunshine_h"].dbl(),
+          )
+        },
+      credit = w["weather_attribution"].str(),
     )
   }
 
@@ -245,6 +461,7 @@ object BeachParser {
     val second = h["secondary_swell"].objOrNull()
     val wind = h["wind"].objOrNull()
     val tide = h["tide"].objOrNull()
+    val rating = h["rating"].objOrNull()
     return SeaHour(
       timeUtc = t,
       waveM = waves?.get("height_m").dbl(),
@@ -263,6 +480,11 @@ object BeachParser {
       secondarySwellPeriodS = second?.get("period_s").dbl(),
       secondarySwellFromDeg = second?.get("from_deg").dbl(),
       windWaveM = h["wind_wave_height_m"].dbl(),
+      daylight = h["daylight"].bool(),
+      points = rating?.get("points").dbl(),
+      outOf = rating?.get("out_of").dbl(),
+      swellPowerKwM = h["swell_power_kw_m"].dbl(),
+      swellAngleDeg = h["swell_angle_deg"].dbl(),
     )
   }
 
@@ -348,8 +570,9 @@ object BeachParser {
 
 /**
  * Reads the beaches of the Sea page from the public API, as the integration does for the card: the spot's forecast
- * (`/v1/surf/spots/{spot}?days=2`) and its verdicts (`/v1/activities/{spot}`) together, then, at the spot's point, the water
- * (`/v1/point`) and the monitored bathing sites (`/v1/sea/places?type=bathing`). The last good read of each beach is kept on
+ * (`/v1/surf/spots/{spot}?days=3`, the 72 hours of the ribbon) and its verdicts (`/v1/activities/{spot}`) together, then, at the spot's point, the water
+ * (`/v1/point`) and the monitored bathing sites (`/v1/sea/places?type=bathing`), and the sea floor under the spot
+ * (`/v1/surf/spots/{spot}/seabed`, once a day). The last good read of each beach is kept on
  * the phone ([shelf], a folder of its own), so the page shows at once and without network.
  */
 class BeachReader(
@@ -363,12 +586,15 @@ class BeachReader(
     val id = URLEncoder.encode(spotId, "UTF-8")
     val now = clock() / 1000
     val previous = shelf?.let { s -> onDisk { s.read(nameOf(spotId)) } }
-    // `/v1/point` is the one route the server limits to 10 a minute per address: the water is asked once an hour at most.
+    // `/v1/point` is the one route the server limits to 10 a minute per address: the water and the weather of the beach (one
+    // answer) are asked once an hour at most.
     val askWater = BeachParser.readAt(previous, "water_utc")?.let { now - it >= BeachParser.WATER_MAX_AGE_S } ?: true
     val askBathing = BeachParser.readAt(previous, "bathing_utc")?.let { now - it >= BeachParser.BATHING_MAX_AGE_S } ?: true
+    val askSeabed = BeachParser.readAt(previous, "seabed_utc")?.let { now - it >= BeachParser.SEABED_MAX_AGE_S } ?: true
     val text = coroutineScope {
-      val surf = async { orNull { fetch("$baseUrl/v1/surf/spots/$id?days=2") } }
+      val surf = async { orNull { fetch("$baseUrl/v1/surf/spots/$id?days=3") } }
       val activities = async { orNull { fetch("$baseUrl/v1/activities/$id") } }
+      val seabed = if (askSeabed) async { orNull { fetch("$baseUrl/v1/surf/spots/$id/seabed") } } else null
       val s = surf.await()
       val at = s?.let(::spotPoint)
       val point = at?.takeIf { askWater }?.let { (lat, lon) -> async { orNull { fetch("$baseUrl/v1/point?${q(lat, lon)}&compact=false&marine=true") } } }
@@ -376,7 +602,7 @@ class BeachReader(
         at?.takeIf { askBathing }?.let { (lat, lon) ->
           async { orNull { fetch(String.format(Locale.ROOT, "%s/v1/sea/places?type=bathing&near_lat=%.4f&near_lon=%.4f&radius_km=2&limit=20", baseUrl, lat, lon)) } }
         }
-      BeachParser.keep(s, activities.await(), point?.await(), bathing?.await(), now, previous)
+      BeachParser.keep(s, activities.await(), point?.await(), bathing?.await(), now, previous, seabed?.await())
     } ?: throw ApiException(0)
     val beach = BeachParser.beach(text) ?: throw ApiException(0)
     shelf?.let { onDisk { it.write(nameOf(spotId), text) } }
@@ -403,6 +629,7 @@ class BeachReader(
       null
     }
 
+  /** The point of the spot as the public list gives it: it says which beach is read, not where the phone is. */
   private fun q(lat: Double, lon: Double) = String.format(Locale.ROOT, "lat=%.4f&lon=%.4f", lat, lon)
 
   private suspend fun <T> onDisk(work: () -> T): T? =
