@@ -45,6 +45,8 @@
 		wind,
 		momentIsNow = true,
 		zoom = 0,
+		tidesOn = false,
+		onsettides,
 		beachesOn = $bindable(false),
 		onsetbeaches,
 		beachesRuled = false,
@@ -88,6 +90,9 @@
 		wind: WindLayer;
 		momentIsNow?: boolean;
 		zoom?: number;
+		/** The tides of the sea mode: ticked, they are on and the sea mode opens (the page does both). */
+		tidesOn?: boolean;
+		onsettides?: (on: boolean) => void;
 		beachesOn: boolean;
 		onsetbeaches?: (on: boolean) => void;
 		beachesRuled?: boolean;
@@ -175,6 +180,13 @@
 					</button>
 				{/each}
 			</div>
+			<!-- Under the modes, in sight as the panel opens (on a phone, the way to the tides). -->
+			<LayerRow
+				name={tr('frame.tides')}
+				source={tr('frame.tidesSub')}
+				testid="tides-open-toggle"
+				bind:checked={() => tidesOn, (v) => onsettides?.(v)}
+			/>
 		</div>
 
 		<div class="group">

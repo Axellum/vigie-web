@@ -223,6 +223,11 @@ export default {
 	'tide.computedRefmar':
 		'Calculée par Vigie ({model}) à partir des harmoniques du marégraphe REFMAR du SHOM voisin{atKm}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
 	'tide.utc': 'Heures en UTC.',
+	'tide.rainBack': 'Pluie et nuages en retrait pendant les marées ·',
+	'tide.rainRestore': 'Les remettre',
+	'tide.rainRestored': 'La pluie et les nuages sont de nouveau affichés avec les marées ·',
+	'tide.rainHold': 'Les remettre en retrait',
+	'sea.tidesMap': 'Carte des marées',
 	'tide.limits':
 		'Pas pour la navigation. C’est la marée de la côte ouverte : au fond d’une baie, d’un port, d’un estuaire ou d’une lagune, la marée réelle peut arriver une heure plus tard ou davantage, et la météo (surcote) n’y est pas comprise.',
 	'tide.limitsRefmar':

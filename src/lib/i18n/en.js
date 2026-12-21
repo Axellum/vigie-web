@@ -217,6 +217,11 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'tide.computedRefmar':
 		'Computed by Vigie ({model}) from harmonics of the nearby SHOM REFMAR tide gauge{atKm}. Heights relative to mean sea level, not to the chart datum.',
 	'tide.utc': 'Times in UTC.',
+	'tide.rainBack': 'Rain and clouds held back while the tides are on ·',
+	'tide.rainRestore': 'Bring them back',
+	'tide.rainRestored': 'Rain and clouds are shown again with the tides ·',
+	'tide.rainHold': 'Hold them back',
+	'sea.tidesMap': 'Tides map',
 	'tide.limits':
 		'Not for navigation. This is the tide of the open coast: inside a bay, a harbour, an estuary or a lagoon the real tide can come an hour later or more, and the weather (surge) is not included.',
 	'tide.limitsRefmar':

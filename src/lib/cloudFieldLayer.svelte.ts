@@ -66,6 +66,7 @@ export class CloudFieldLayer {
 	#on = $state(false);
 	#tiers = $state<CloudTiers>({ low: true, medium: true, high: true });
 	#time = $state<number | null>(null);
+	#retired = $state(false);
 	#theme: CloudTheme = 'dark';
 	field = $state<CloudField | null>(null);
 	status = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
@@ -88,6 +89,16 @@ export class CloudFieldLayer {
 		this.#on = value;
 		this.#store();
 		if (value) this.sync();
+		this.#draw();
+	}
+
+	/** Held back by the page (the tides are drawn): nothing is drawn, the visitor's choice (`on`, the tiers) is not touched. */
+	get retired() {
+		return this.#retired;
+	}
+	set retired(value: boolean) {
+		if (value === this.#retired) return;
+		this.#retired = value;
 		this.#draw();
 	}
 
@@ -120,7 +131,7 @@ export class CloudFieldLayer {
 
 	/** The image shown for the current time, null when none. */
 	readonly frame = $derived.by<CloudFieldFrame | null>(() =>
-		this.#on ? frameAt(this.field, this.#time ?? Date.now() / 1000) : null
+		this.#on && !this.#retired ? frameAt(this.field, this.#time ?? Date.now() / 1000) : null
 	);
 
 	/** Adds the layers to `map` under the layer `before` (call again after each new style). */
