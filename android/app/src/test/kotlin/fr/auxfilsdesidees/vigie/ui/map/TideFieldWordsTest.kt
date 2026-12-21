@@ -73,7 +73,7 @@ class TideFieldWordsTest {
     val (frWords, frLink) = TideFieldWords.credit(fes, fr.text, fr.textWith)
     assertEquals(
       "Marées · calcul Vigie avec FES2022 (AVISO) : le produit FES2022 Tide a été financé par le CNES, produit par LEGOS, NOVELTIS et CLS et mis à " +
-        "disposition gratuitement par AVISO (${TideSourcesTest.DOI_FES}) ; constantes côtières arrondies par Vigie",
+        "disposition gratuitement par AVISO (${TideSourcesTest.DOI_FES}) ; extrait et arrondi par Vigie",
       frWords,
     )
     assertEquals(TideSourcesTest.DOI_FES, frLink)
@@ -81,16 +81,20 @@ class TideFieldWordsTest {
     val (enWords, enLink) = TideFieldWords.credit(fes, en.text, en.textWith)
     assertEquals(
       "Tides · computed by Vigie with FES2022 (AVISO): the FES2022 Tide product was funded by CNES, produced by LEGOS, NOVELTIS and CLS and made " +
-        "freely available by AVISO (${TideSourcesTest.DOI_FES}); coastal constants rounded by Vigie",
+        "freely available by AVISO (${TideSourcesTest.DOI_FES}); extracted and rounded by Vigie",
       enWords,
     )
     assertEquals(TideSourcesTest.DOI_FES, enLink)
     LangRes.french()
-    // A model the app does not know: the grid's own attribution as the API writes it, no link opened.
+    // A model the app does not know: the grid's own attribution as the API writes it, and its first link.
     assertEquals("Marées · calcul Vigie avec GOT5.6 : GOT5.6, its credit" to null, TideFieldWords.credit(meta.copy(model = "GOT5.6", attribution = "GOT5.6, its credit"), fr.text, fr.textWith))
+    assertEquals(
+      "Marées · calcul Vigie avec FES2022 (AVISO) et GOT5.6 : GOT5.6 (https://example.org/got)" to "https://example.org/got",
+      TideFieldWords.credit(meta.copy(model = "FES2022b + GOT5.6", attribution = "GOT5.6 (https://example.org/got)"), fr.text, fr.textWith),
+    )
     // No model and no attribution: without a model, never one by default.
     assertEquals("Marées · calcul Vigie" to null, TideFieldWords.credit(meta.copy(model = null, attribution = " "), fr.text, fr.textWith))
-    assertEquals("Marées · calcul Vigie : ${TideSourcesTest.FES}" to null, TideFieldWords.credit(meta.copy(model = null, attribution = TideSourcesTest.FES), fr.text, fr.textWith))
+    assertEquals("Marées · calcul Vigie : ${TideSourcesTest.FES}" to TideSourcesTest.DOI_FES, TideFieldWords.credit(meta.copy(model = null, attribution = TideSourcesTest.FES), fr.text, fr.textWith))
     LangRes.english()
     assertEquals("Tides · computed by Vigie" to null, TideFieldWords.credit(meta.copy(model = null, attribution = ""), en.text, en.textWith))
   }

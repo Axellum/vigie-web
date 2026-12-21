@@ -106,15 +106,17 @@ object NearbyBoard {
   fun days7Note(): String = Lang.pick("pluie, vent le plus fort, UV au plus", "rain, strongest wind, peak UV")
 
   /**
-   * « marée calculée par Vigie avec FES2022 (AVISO), pas pour la navigation », then the credit of its sources with the links the
-   * answer's `attribution` gives (`/v1/tides`; [TideSources]); without a source when the answer names none.
+   * « marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, doi.org/…, constantes arrondies) et REFMAR (Shom,
+   * Licence Ouverte 2.0, refmar.shom.fr), pas pour la navigation »: its sources in short, with the links the answer's
+   * `attribution` gives (`/v1/tides`; [TideSources]); when the app cannot say it all, their names then the `attribution` as the
+   * API writes it; without a source when the answer names none.
    */
   fun tideCredit(model: String?, attribution: String? = null): String {
-    val sources = TideSources.names(model)
+    val sources = TideSources.pointNames(model, attribution)
     val head =
       if (sources != null) Lang.pick("marée calculée par Vigie avec $sources, pas pour la navigation", "tide computed by Vigie with $sources, not for navigation")
       else Lang.pick("marée calculée par Vigie, pas pour la navigation", "tide computed by Vigie, not for navigation")
-    return TideSources.credit(model, attribution)?.let { head + Lang.pick(" : ", ": ") + it } ?: head
+    return TideSources.rawCredit(model, attribution)?.let { head + Lang.pick(" : ", ": ") + it } ?: head
   }
 
   fun beachCredit(seaCredit: String?, provider: String?, tide: BeachTide?, hasQuality: Boolean): String =

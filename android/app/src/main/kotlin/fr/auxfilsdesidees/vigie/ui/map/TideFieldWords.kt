@@ -29,12 +29,13 @@ internal object TideFieldWords {
 
   /**
    * The credit in the menu, with the link it opens: « Marées · calcul Vigie avec FES2022 (AVISO) : le produit FES2022 Tide a été
-   * financé par le CNES, … », its sources' credit in the app's language with the links of the grid's `attribution`; for a model
-   * the app does not know, the grid's own attribution as the API writes it; without a model when the grid names none.
+   * financé par le CNES, … ; extrait et arrondi par Vigie », its sources' credit in the app's language with the links of the
+   * grid's `attribution`; when the app cannot say it all (a source it does not know, a link none of its sources claims), the
+   * grid's own attribution as the API writes it; without a model when the grid names none.
    */
   fun credit(meta: TideFieldMeta, text: (Int) -> String, textWith: (Int, String) -> String): Pair<String, String?> {
     val head = TideSources.names(meta.model)?.let { textWith(R.string.map_credits_tides_model, it) } ?: text(R.string.map_credits_tides)
-    val words = TideSources.credit(meta.model, meta.attribution)?.let { head + Lang.pick(" : ", ": ") + it } ?: head
+    val words = TideSources.gridCredit(meta.model, meta.attribution)?.let { head + Lang.pick(" : ", ": ") + it } ?: head
     return words to TideSources.link(meta.model, meta.attribution)
   }
 
