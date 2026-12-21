@@ -138,6 +138,11 @@ function estimateFrom(v: unknown): AuroraEstimate | null {
 }
 
 /** The answer of `/v1/sky/aurora`. */
+function messageId(x: Record<string, unknown>): string | null {
+	if (num(x.issued_utc) == null || str(x.message) == null) return null;
+	return `${str(x.product_id) ?? ''}:${str(x.serial) ?? num(x.issued_utc)}`;
+}
+
 export function auroraFromApi(body: unknown): Aurora {
 	const o = obj(body);
 	const oval = o.oval == null ? null : obj(o.oval);
@@ -169,19 +174,16 @@ export function auroraFromApi(body: unknown): Aurora {
 						bt: num(wind.bt_nt)
 					}
 				: null,
-		messages: arr(o.messages).flatMap((m) => {
+		messages: arr(o.messages).flatMap((m, i, all) => {
 			const x = obj(m);
 			const issued = num(x.issued_utc),
 				message = str(x.message);
 			if (issued == null || message == null) return [];
-			return [
-				{
-					id: `${str(x.product_id) ?? ''}:${str(x.serial) ?? issued}`,
-					issued,
-					headline: str(x.headline),
-					message
-				}
-			];
+			const id = `${str(x.product_id) ?? ''}:${str(x.serial) ?? issued}`;
+			// NOAA repeats a message in its file: the page keys its list by this identifier, so it is kept once
+			// (the first one), even when the API still serves the repeats.
+			if (all.findIndex((n) => messageId(obj(n)) === id) !== i) return [];
+			return [{ id, issued, headline: str(x.headline), message }];
 		}),
 		place:
 			p && num(p.lat) != null && num(p.lon) != null

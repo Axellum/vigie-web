@@ -1,0 +1,1 @@
+- **The Sky page no longer fails to load when NOAA's space-weather messages come back repeated**: a message with the same product code and serial number is listed once, so the list keys stay unique.
