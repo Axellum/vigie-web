@@ -28,7 +28,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   named there, with why. The browser keeps the same
   bound (`src/lib/staleCopy.ts`): the home page keeps the warnings and the alerts it shows, said old, when it cannot read them
   again, only while they were last read fresh less than three hours ago (`keptWarnings`; for a page loaded from an old copy,
-  from when the site last read it, `freshAtOfLoad`).
+  from when the site last read it, `freshAtOfLoad`: its age counted on the server's clock alone, so that a browser whose clock
+  is wrong keeps it no longer, and carried to the browser's when the page arrives, `hazardsFreshAt.svelte.ts`, not when it
+  first fails to read them again).
 - **What is the same for everybody is rendered on the server**: the list of hazards, the pages of a country,
   an area, an alert. The warnings of the map are loaded by the browser for the countries in view (from
   zoom 2.3), the countries asked for together in one request, `/data/warnings.json?cc=AD,BE,…` (sorted codes;

@@ -1,5 +1,6 @@
 import { activityOfSlug, type SeaOverview } from '#lib/sea/overview.js';
 import { validRange } from '#lib/sea/choice.js';
+import { pageCacheControl, pageCopy, type Reading } from '#lib/server/pageCopy.js';
 import { ApiError, BudgetError, getActivitiesOverview, getSurfOverview } from '#lib/server/vigie.js';
 import type { SurfSpotNow } from '#lib/surf.js';
 import type { PageServerLoad } from './$types';
@@ -8,10 +9,15 @@ import type { PageServerLoad } from './$types';
 // page reads it in the browser). The verdicts are the same for everybody, so the page is kept by the proxy; a wind range of the
 // kite in the address (`?min=15&max=30`, knots) is asked of the API as it is, within the limits of `getActivitiesOverview`.
 // Beside them, the surf overview gives the figures of the current hour that the pins of the map show (swell, wind, tide), read
-// from the same cache as the surf page; without it the map keeps its verdicts.
+// from the same cache as the surf page; without it the map keeps its verdicts. An old copy of either is said by the layout, with
+// when it was read (`copy`), and the page is then kept 30 s; the verdicts' own note says what the API says of its providers.
 export const load: PageServerLoad = async ({ params, url, setHeaders }) => {
+	const reads: Reading[] = [];
 	const surfRead = getSurfOverview().then(
-		(read): SurfSpotNow[] => read.value.spots,
+		(read): SurfSpotNow[] => {
+			reads.push(read);
+			return read.value.spots;
+		},
 		(e): null => {
 			if (e instanceof ApiError) return null;
 			throw e;
@@ -27,7 +33,8 @@ export const load: PageServerLoad = async ({ params, url, setHeaders }) => {
 	let rangeDenied = false;
 	try {
 		const read = await getActivitiesOverview(wanted);
-		overview = { ...read.value, stale: read.value.stale || read.stale };
+		reads.push(read);
+		overview = read.value;
 	} catch (e) {
 		if (!(e instanceof ApiError || e instanceof BudgetError)) throw e;
 		if (e instanceof BudgetError) rangeDenied = true;
@@ -36,14 +43,19 @@ export const load: PageServerLoad = async ({ params, url, setHeaders }) => {
 	if (!overview && rangeDenied) {
 		try {
 			const read = await getActivitiesOverview(null);
-			overview = { ...read.value, stale: read.value.stale || read.stale };
+			reads.push(read);
+			overview = read.value;
 		} catch (e) {
 			if (!(e instanceof ApiError)) throw e;
 		}
 	}
 	const surf = await surfRead;
+	const copy = pageCopy(...reads);
 	setHeaders({
-		'cache-control': overview ? 'public, max-age=300, s-maxage=600' : 'public, max-age=60, s-maxage=60'
+		'cache-control': pageCacheControl(
+			copy,
+			overview ? 'public, max-age=300, s-maxage=600' : 'public, max-age=60, s-maxage=60'
+		)
 	});
-	return { activity, overview, surf, asked: wanted, rangeDenied };
+	return { activity, overview, surf, asked: wanted, rangeDenied, copy };
 };

@@ -74,7 +74,8 @@
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
 	import { pillLabel } from '#lib/townWeather.js';
-	import { freshAtOfLoad, keptOnFailure, pageStaleMs } from '#lib/staleCopy.js';
+	import { hazardsFreshAt } from '#lib/hazardsFreshAt.svelte.js';
+	import { keptOnFailure, pageStaleMs } from '#lib/staleCopy.js';
 	import { keptWarnings, staleWarnings, warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
@@ -185,12 +186,11 @@
 	let hazardsDisclaimer = $derived<string | null>(data.hazards?.disclaimer ?? null);
 	// The hazards from a copy the site could not read again are said old, with the time of their bulletin; kept on show when
 	// they cannot be read again only while they were last read fresh less than the bound ago (`keptOnFailure`), else they leave.
-	// A page loaded from such a copy counts from when the site last read it fresh (`hazardsReadAt`), as the site itself does.
+	// A page loaded from such a copy counts from when the site last read it fresh (`hazardsReadAt`), as the site itself does: its age
+	// on the server's clock (`data.now`, when the page was made), carried to the browser's when the page arrives.
 	let hazardsStale = $derived(data.stale);
 	let hazardsGenerated = $derived<number | null>(data.hazards?.generated ?? null);
-	let hazardsFreshAt = $derived<number | undefined>(
-		data.hazards ? freshAtOfLoad(data.stale, data.hazardsReadAt, Date.now()) : undefined
-	);
+	const hazardsFresh = hazardsFreshAt(() => data);
 	let hazardsDown = $derived(data.hazards === null);
 	// The site keeps the hazards 60 s (`TTL_S.hazards`): three hours.
 	const HAZARDS_STALE_MS = pageStaleMs(60_000);
@@ -1911,12 +1911,12 @@
 				hazardsDisclaimer = value.disclaimer ?? null;
 				hazardsGenerated = value.generated ?? null;
 				hazardsStale = value.stale === true;
-				if (!hazardsStale) hazardsFreshAt = Date.now();
+				if (!hazardsStale) hazardsFresh.value = Date.now();
 				hazardsDown = false;
 			} catch {
 				// Not read again: the list on show stays, said old, while under the bound; past it, it leaves and the page says
 				// that the API does not answer. The next refresh tries again.
-				if (keptOnFailure(hazardsFreshAt, Date.now(), HAZARDS_STALE_MS)) hazardsStale = true;
+				if (keptOnFailure(hazardsFresh.value, Date.now(), HAZARDS_STALE_MS)) hazardsStale = true;
 				else {
 					hazards = [];
 					hazardsAttribution = null;

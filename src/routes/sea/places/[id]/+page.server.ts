@@ -14,6 +14,7 @@ import {
 	getSeaPlace,
 	getSeaPlaces
 } from '#lib/server/vigie.js';
+import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import type { PageServerLoad } from './$types';
 
 const PER_TYPE = 4;
@@ -31,7 +32,8 @@ async function settled<T>(call: Promise<T>): Promise<T | undefined> {
 // One place of the catalogue: what it is (the API's), the verdicts of the surf spots around it (the shared overview, which asks no
 // provider of its own), and the other places near it. A made-up address is a 404 without a request; a place the API does not know
 // is a 404 too. If the overview or the neighbours do not answer, the page keeps what it has and says so, and is kept one minute
-// only so that the next visit asks again.
+// only so that the next visit asks again. An old copy of any of them is said by the layout, with when it was read (`copy`), and
+// the page is then kept 30 s; the overview's `stale` is what the API says of its providers.
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	if (!isPlaceId(params.id)) error(404, 'No such place');
 	let found;
@@ -59,12 +61,14 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		)
 	]);
 	const lists: SeaPlaceList[] = [rare?.value, common?.value].filter((l): l is SeaPlaceList => l != null);
-	const seaOverview: SeaOverview | null = overview
-		? { ...overview.value, stale: overview.value.stale || overview.stale }
-		: null;
+	const seaOverview: SeaOverview | null = overview?.value ?? null;
 	const failed = !seaOverview || lists.length < 2;
+	const copy = pageCopy(found, overview, rare, common);
 	setHeaders({
-		'cache-control': failed ? 'public, max-age=60, s-maxage=60' : 'public, max-age=300, s-maxage=600'
+		'cache-control': pageCacheControl(
+			copy,
+			failed ? 'public, max-age=60, s-maxage=60' : 'public, max-age=300, s-maxage=600'
+		)
 	});
 	return {
 		id: params.id,
@@ -80,6 +84,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		),
 		nearbyFailed: lists.length < 2,
 		// Attribution of what the neighbours came from: the sources of the page of a place may differ from its neighbours'.
-		nearbyAttribution: lists.map((l) => l.attribution)
+		nearbyAttribution: lists.map((l) => l.attribution),
+		copy
 	};
 };

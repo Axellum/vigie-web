@@ -80,7 +80,7 @@
 			{/if}
 			<p class="said" aria-live="polite">{sea.sentence}</p>
 		</div>
-		{#if sea.overview.stale}<p class="note small">{t('stale')}</p>{/if}
+		{#if sea.stale}<p class="note small">{t('stale')}</p>{/if}
 		{#if layers}<div class="layers">{@render layers()}</div>{/if}
 		{#if sea.near.length}
 			<h3 class="eyebrow">{tr('sea.best')}</h3>

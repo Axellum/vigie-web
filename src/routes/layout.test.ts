@@ -21,14 +21,14 @@ const AT = 1_797_840_000; // 2026-12-21 06:40 UTC
 const children = createRawSnippet(() => ({ render: () => '<p id="child">The page</p>' }));
 
 function shown(path: string, copy: unknown, lang: 'fr' | 'en' = 'fr') {
-	const data = {
-		lang,
-		accounts: false,
-		origin: 'https://site.test',
-		basemap: null,
-		...(copy === undefined ? {} : { copy })
-	};
-	Object.assign(state.page, { url: new URL(`https://site.test${path}`), route: { id: path }, data });
+	// As SvelteKit gives them: the layout's own data (from its load) has no `copy`; the page's data, merged in `page.data`, has.
+	const data = { lang, accounts: false, origin: 'https://site.test', basemap: null };
+	const pageData = { ...data, ...(copy === undefined ? {} : { copy }) };
+	Object.assign(state.page, {
+		url: new URL(`https://site.test${path}`),
+		route: { id: path },
+		data: pageData
+	});
 	return render(Layout, { props: { data, children } }).body;
 }
 
