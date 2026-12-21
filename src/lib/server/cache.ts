@@ -243,10 +243,8 @@ export class TtlCache {
 		if (waitMs === undefined) return reading;
 		return new Promise<Cached<T>>((resolve, reject) => {
 			const timer = setTimeout(() => {
-				if (
-					entry.value !== undefined &&
-					!tooOld(this.now(), entry.fetchedAt, entry.ttlMs, opts as ReadOptions<never>)
-				)
+				// A copy too old for the caller is refused after, by `bounded`.
+				if (entry.value !== undefined)
 					resolve({ value: entry.value, stale: true, fetchedAt: entry.fetchedAt });
 				else reject(lateError(opts));
 			}, waitMs);
