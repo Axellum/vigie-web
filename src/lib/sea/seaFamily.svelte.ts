@@ -22,6 +22,8 @@ export class SeaFamily {
 	status = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
 	overview = $state<SeaOverview | null>(null);
 	surf = $state<SurfSpotNow[] | null>(null);
+	/** The figures of the pins come from a copy the site could not read again. */
+	surfStale = $state(false);
 	choice = $state<SeaChoice>(DEFAULT_CHOICE);
 	/** The spot whose card is open over the map. */
 	chosen = $state<string | null>(null);
@@ -48,9 +50,14 @@ export class SeaFamily {
 		try {
 			const res = await fetcher('/data/sea.json');
 			if (!res.ok) throw new Error(String(res.status));
-			const body = (await res.json()) as { overview: SeaOverview; surf: SurfSpotNow[] | null };
+			const body = (await res.json()) as {
+				overview: SeaOverview;
+				surf: SurfSpotNow[] | null;
+				surfStale?: boolean;
+			};
 			this.overview = body.overview;
 			this.surf = body.surf;
+			this.surfStale = body.surfStale === true;
 			this.status = 'ok';
 		} catch {
 			this.status = 'failed';
@@ -62,6 +69,8 @@ export class SeaFamily {
 	}
 
 	readonly active = $derived<ActivityId>(this.choice.activity ?? 'surf');
+	/** Old data are on show: the verdicts, or the figures of the pins. */
+	readonly stale = $derived<boolean>(this.overview?.stale === true || (this.surf != null && this.surfStale));
 	readonly rows = $derived<SeaRow[]>(
 		this.overview ? rankSpots(this.overview.spots, this.active, this.at) : []
 	);
