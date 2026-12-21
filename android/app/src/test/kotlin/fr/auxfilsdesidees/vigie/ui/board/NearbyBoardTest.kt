@@ -127,9 +127,77 @@ class NearbyBoardTest {
   @Test
   fun `the 0 degree of the hour under way, to 100 m`() {
     val p = point(1.0, alps, hours = listOf(HourWeather(evening - 600, 1.0, 0.0, 3.0, 5.0, 0.0, 0, false, freezingLevelM = 3070.0)))
-    assertEquals(3100, NearbyBoard.freezingNow(p, evening))
-    assertEquals("3,1", NearbyBoard.freezingKm(p, evening - 600))
-    assertNull(NearbyBoard.freezingNow(point(1.0, alps), evening))
+    assertEquals("3${nb}100${nb}m" to null, NearbyBoard.freezingNow(p, null, evening))
+    assertEquals("3,1", NearbyBoard.freezingKm(p, null, evening - 600))
+    assertNull(NearbyBoard.freezingNow(point(1.0, alps), null, evening))
+  }
+
+  /** A point read at the height [m] whose hour [ts] has the temperature [t] and the isotherm [level]. */
+  private fun at(m: Double?, t: Double?, level: Double?, ts: Long = evening - 600) =
+    point(t, alps, hours = listOf(HourWeather(ts, t, 0.0, 3.0, 5.0, 0.0, 0, false, freezingLevelM = level))).copy(elevationM = m)
+
+  @Test
+  fun `the 0 degree against the temperatures of the top and of the foot`() {
+    fun iso(level: Double, top: Double?, foot: Double?) = NearbyBoard.isoAt(at(2400.0, top, level), at(1350.0, foot, level), evening - 600)
+    val (model, derived, below, above) = NearbyBoard.IsoKind.entries
+    // in agreement: the model's; a top at 0 °C says nothing against a level above it
+    assertEquals(NearbyBoard.Iso(model, 1800.0), iso(1800.0, -5.0, 4.0))
+    assertEquals(model, iso(3000.0, 0.0, 4.0)?.kind)
+    // both below 0 °C: under the foot; both above: above the top
+    assertEquals(NearbyBoard.Iso(below, 1350.0), iso(1800.0, -9.0, -2.0))
+    assertEquals(NearbyBoard.Iso(above, 2400.0, atTop = true), iso(1800.0, 3.0, 9.0))
+    // the case of the study: GFS's level under a foot above 0 °C, the top below (58 hours out of 187 in the Alps, 21/12/2026):
+    // on the straight line between the two temperatures, 1 350 + 1 050 × 1 / 7 = 1 500 m; above a top below 0 °C, the same
+    assertEquals(derived, iso(900.0, -6.0, 1.0)?.kind)
+    assertEquals(1500.0, iso(900.0, -6.0, 1.0)!!.m, 1e-9)
+    assertEquals(1800.0, iso(3000.0, -4.0, 3.0)!!.m, 1e-9)
+    // one temperature: under or above that end
+    assertEquals(NearbyBoard.Iso(below, 2400.0, atTop = true), iso(3000.0, -5.0, null))
+    assertEquals(NearbyBoard.Iso(above, 2400.0, atTop = true), iso(2000.0, 4.0, null))
+    assertEquals(NearbyBoard.Iso(above, 1350.0), iso(900.0, null, 2.0))
+    assertEquals(NearbyBoard.Iso(below, 1350.0), iso(1800.0, null, -1.0))
+    // a temperature whose height is unknown says nothing; no level, nothing
+    assertEquals(model, NearbyBoard.isoAt(at(null, -9.0, 1800.0), at(null, -2.0, 1800.0), evening - 600)?.kind)
+    assertNull(NearbyBoard.isoAt(at(2400.0, -9.0, null), at(1350.0, -2.0, null), evening - 600))
+  }
+
+  @Test
+  fun `the tile, the line under the hours and the note say what replaced the model's 0 degree`() {
+    // Chamonix in the night of 21/12/2026: a foot below 0 °C under a level of 1 870 m
+    val top = at(2486.0, -9.0, 1870.0)
+    val foot = at(1047.0, -2.0, 1870.0)
+    assertEquals("<${nb}1${nb}047${nb}m" to "0${nb}°C sous le pied, d’après les températures", NearbyBoard.freezingNow(top, foot, evening))
+    assertEquals("<1,1", NearbyBoard.freezingKm(top, foot, evening - 600)) // rounded up: 0 °C is below 1 047 m, so below 1,1 km
+    assertEquals(
+      "Iso 0${nb}: < et >${nb}: au-delà du pied ou du haut d’après ces températures, là où celle du modèle les contredisait.",
+      NearbyBoard.isoNote(top, foot, listOf(evening - 600)),
+    )
+    // both above 0 °C: above the top, rounded down
+    val warm = at(2486.0, 3.0, 1870.0) to at(1047.0, 9.0, 1870.0)
+    assertEquals(">${nb}2${nb}486${nb}m" to "0${nb}°C au-dessus du haut, d’après les températures", NearbyBoard.freezingNow(warm.first, warm.second, evening))
+    assertEquals(">2,4", NearbyBoard.freezingKm(warm.first, warm.second, evening - 600))
+    // the case of the study: 1 047 + 1 439 × 1 / 7 = 1 253 m, to 100 m
+    val study = at(2486.0, -6.0, 900.0) to at(1047.0, 1.0, 900.0)
+    assertEquals("≈${nb}1${nb}300${nb}m" to "calcul de Vigie entre pied et haut", NearbyBoard.freezingNow(study.first, study.second, evening))
+    assertEquals("≈1,3", NearbyBoard.freezingKm(study.first, study.second, evening - 600))
+    assertEquals(
+      "Iso 0${nb}: ≈ placée par Vigie entre les températures du pied et du haut, là où celle du modèle les contredisait.",
+      NearbyBoard.isoNote(study.first, study.second, listOf(evening - 600)),
+    )
+    // in agreement: the model's, the moment of the day under it, no note
+    val fine = at(2486.0, -6.0, 1250.0) to at(1047.0, 1.0, 1250.0)
+    assertEquals("1${nb}300${nb}m" to null, NearbyBoard.freezingNow(fine.first, fine.second, evening))
+    assertEquals("1,3", NearbyBoard.freezingKm(fine.first, fine.second, evening - 600))
+    assertNull(NearbyBoard.isoNote(fine.first, fine.second, listOf(evening - 600)))
+  }
+
+  @Test
+  fun `the wind of an area is the 10 m wind of the model, never the summit's`() {
+    assertEquals("ressenti -12° · vent (10${nb}m) 15 km/h", NearbyBoard.feelsWindLine(-12.0, 15.0))
+    assertEquals("2${nb}486${nb}m · vent à 10${nb}m", NearbyBoard.hoursTopNote(2486))
+    assertEquals("vent à 10${nb}m", NearbyBoard.hoursTopNote(null))
+    assertEquals("1${nb}047${nb}m · iso 0 en km · vent à 10${nb}m", NearbyBoard.hoursBottomNote(1047, true))
+    assertEquals("neige fraîche en cm · vent à 10${nb}m", NearbyBoard.daysTopNote())
   }
 
   @Test
