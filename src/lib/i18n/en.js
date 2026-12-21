@@ -589,9 +589,11 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'w.rain60': 'Rain in the next hour',
 	'w.rainNone': 'No rain expected in the next hour.',
 	'w.rainSome': 'Rain expected in the next hour, up to {v} mm/h.',
+	'w.rainSomeNoRate': 'Rain expected in the next hour.',
 	'w.rain30': 'Rain in the next half hour',
 	'w.rainNone30': 'No rain expected in the next half hour.',
 	'w.rainSome30': 'Rain expected in the next half hour, up to {v} mm/h.',
+	'w.rainSome30NoRate': 'Rain expected in the next half hour.',
 	'w.rainRadarExtended': "Météo-France's radar extended by Vigie: nothing is announced beyond 30 min.",
 	'w.rainStep': '+{m} min',
 	'hold.title': 'This point',
@@ -642,6 +644,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 		'Each bar is the chance of 1 mm of rain or more during 3 hours, named by the hour it ends; the chips appear from 10%. "Storm" also counts heavy showers. This is a chance for the area of about 5 km around the place, not for one exact spot: at one exact spot, the forecast rain comes less often than the percentage says.',
 	'w.ens.credit':
 		'Ensemble forecast PE-AROME, Météo-France (Licence Ouverte 2.0), run of {run} UTC. A model forecast: the official warnings are shown separately.',
+	'w.ens.creditNoRun':
+		'Ensemble forecast PE-AROME, Météo-France (Licence Ouverte 2.0). A model forecast: the official warnings are shown separately.',
 	'w.days': 'Next days',
 	'w.day': 'Day',
 	'w.sky': 'Sky',

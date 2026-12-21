@@ -600,9 +600,11 @@ export default {
 	'w.rain60': "Pluie dans l'heure",
 	'w.rainNone': "Pas de pluie prévue dans l'heure.",
 	'w.rainSome': "Pluie prévue dans l'heure, jusqu'à {v} mm/h.",
+	'w.rainSomeNoRate': "Pluie prévue dans l'heure.",
 	'w.rain30': 'Pluie dans la demi-heure',
 	'w.rainNone30': 'Pas de pluie prévue dans la demi-heure.',
 	'w.rainSome30': "Pluie prévue dans la demi-heure, jusqu'à {v} mm/h.",
+	'w.rainSome30NoRate': 'Pluie prévue dans la demi-heure.',
 	'w.rainRadarExtended': "Radar de Météo-France prolongé par Vigie : rien n'est annoncé au-delà de 30 min.",
 	'w.rainStep': '+{m} min',
 	'hold.title': 'Ce point',
@@ -655,6 +657,8 @@ export default {
 		"Chaque barre est la chance d'au moins 1 mm de pluie pendant 3 heures, nommée par son heure de fin ; les pastilles apparaissent à partir de 10 %. « Orage » compte aussi les fortes averses. C'est une chance pour la zone d'environ 5 km autour du lieu, pas pour un point précis : sur un point précis, la pluie annoncée arrive moins souvent que le pourcentage.",
 	'w.ens.credit':
 		"Prévision d'ensemble PE-AROME, Météo-France (Licence Ouverte 2.0), run de {run} UTC. Prévision d'un modèle : les vigilances officielles sont affichées à part.",
+	'w.ens.creditNoRun':
+		"Prévision d'ensemble PE-AROME, Météo-France (Licence Ouverte 2.0). Prévision d'un modèle : les vigilances officielles sont affichées à part.",
 	'w.days': 'Prochains jours',
 	'w.day': 'Jour',
 	'w.sky': 'Ciel',

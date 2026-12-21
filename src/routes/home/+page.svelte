@@ -330,7 +330,7 @@
 								>{f.deg(c.tempC, 1)}°</span
 							>{/if}
 						<div class="d">
-							<b>{skyLabel(lang, c.code)}</b>
+							{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
 							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC, 1) })}</span>{/if}
 							{#if c.rainMm != null && c.rainMm > 0}
 								<span class="data rainy">{tr('start.rainNow', { v: f.unit(c.rainMm, 'mm') })}</span>

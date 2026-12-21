@@ -224,7 +224,7 @@
 					{#if cur}
 						<p class="summit-temp">
 							<strong class="data">{cur.tempC != null ? `${number(lang, cur.tempC, 0)}°C` : '–'}</strong>
-							<span>{skyLabel(lang, cur.code)}</span>
+							{#if cur.code != null}<span>{skyLabel(lang, cur.code)}</span>{/if}
 						</p>
 						<p class="muted small">
 							{#if cur.feelsLikeC != null}
