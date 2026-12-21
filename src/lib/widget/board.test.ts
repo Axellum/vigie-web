@@ -10,9 +10,11 @@ import {
 	friseColumns,
 	glow,
 	gustWritten,
+	headTile,
 	hourSlots,
 	MEASURED_FOR_S,
 	measuredNow,
+	mix,
 	pillWords,
 	rainBars,
 	rainColour,
@@ -30,6 +32,7 @@ import {
 	wmoKind
 } from './board';
 import { fmt, friseSvg, hourLabel, iconSvg } from './boardArt';
+import { contrast, readableOn } from './stripTones';
 import { ICON_BOX, ICONS } from './familyIcons';
 import type { VigilanceView } from './model';
 
@@ -166,7 +169,8 @@ describe('the sky', () => {
 		expect(tempColour(P, 0)).toBe('#d4c6ff');
 		expect(tempColour(P, -20)).toBe('#d86bf2');
 		expect(tempColour(P, 50)).toBe('#FF6B4A');
-		expect(tempColour(P, -20, 'column')).toBe('#ecb5f9');
+		// On the columns, the widget's own grounds among them: the worst is a sunny column on the sky under its glass (#575d54).
+		expect(tempColour(P, -20, 'column')).toBe('#efc4fa');
 		expect(tempColour(L, 0)).toBe('#6d4fd1');
 		expect(tempColour(L, 12)).toBe('#206f3c');
 		expect(tempColour(L, 50)).toBe('#bb331b');
@@ -461,6 +465,86 @@ describe('the frise of the small widget', () => {
 		expect(days).toContain('>13°<');
 		expect(days).toContain('>6°<');
 		expect(friseSvg(P, 'fr', [], 165, 70, { offsetS: 0 })).toBe('');
+	});
+
+	it('writes the hour or the day of a column on a tile of its own, by the sun of its column, as the card’s headers', () => {
+		const cols = friseColumns(place(), NOW, 'fr', 'hours', 5, true);
+		for (const theme of ['dark', 'sky', 'light'] as const) {
+			const P = boardPalette(theme);
+			const svg = friseSvg(P, 'fr', cols, 165, 70, { offsetS: OFFSET });
+			const tiles = [...svg.matchAll(/<rect [^>]*fill="(#[0-9a-f]{6})" data-head=""\/>/g)].map((m) => m[1]);
+			expect(tiles).toEqual(cols.map((c) => headTile(P, c.sun, c.day)));
+			// The hour on its tile: white on the dark ones, its ink made to read on the light one.
+			for (const [i, c] of cols.entries()) {
+				const label = hourLabel('fr', c.ts!, OFFSET);
+				const ink = svg.match(new RegExp(`fill="(#[0-9A-Fa-f]{6})" text-anchor="middle">${label}<`))![1];
+				expect(contrast(ink, tiles[i]), `${theme} ${label}`).toBeGreaterThanOrEqual(4.5);
+				if (theme !== 'light') expect(ink).toBe('#F6F8FB');
+			}
+			expect(svg).not.toContain('data-glass');
+		}
+	});
+
+	it('ends its tile where the icon and the bolt of a storm begin, at every size of the widget', () => {
+		const stormy = friseColumns(place(), NOW, 'fr', 'hours', 5, true).map((c) => ({ ...c, storm: 2 }));
+		for (const look of [{}, { icon: 28, temp: 17, label: 12 }])
+			for (const theme of ['dark', 'sky', 'light'] as const) {
+				const svg = friseSvg(boardPalette(theme), 'fr', stormy, 260, 120, { offsetS: OFFSET, ...look });
+				const tiles = [
+					...svg.matchAll(/<rect [^>]*y="([\d.]+)" [^>]*height="([\d.]+)" [^>]*data-head=""\/>/g)
+				].map((m) => Number(m[1]) + Number(m[2]));
+				const icons = [...svg.matchAll(/<svg x="[\d.-]+" y="([\d.-]+)" width/g)].map((m) => Number(m[1]));
+				// The bolt is drawn at half size from its path's top (y 2): its top is its translation + 1.
+				const bolts = [...svg.matchAll(/translate\([\d.-]+ ([\d.-]+)\) scale\(0\.5\)/g)].map(
+					(m) => Number(m[1]) + 1
+				);
+				expect(tiles.length).toBe(stormy.length);
+				expect(icons.length).toBe(stormy.length);
+				expect(bolts.length).toBe(stormy.length);
+				for (const [i, bottom] of tiles.entries()) {
+					expect(bottom, `${theme} icon ${i}`).toBeLessThanOrEqual(icons[i] + 0.05);
+					expect(bottom, `${theme} bolt ${i}`).toBeLessThanOrEqual(bolts[i] + 0.05);
+				}
+			}
+	});
+
+	it('takes the tile from the plain glass at night to the dark gold in full sun (grey to gold in the light theme)', () => {
+		for (const [theme, glass, sun] of [
+			['dark', '#22304a', '#8a680f'],
+			['light', '#e2e8ef', '#f2c75a']
+		] as const) {
+			const P = boardPalette(theme);
+			expect(headTile(P, 1, false)).toBe(glass);
+			expect(headTile(P, 0, true)).toBe(glass);
+			expect(headTile(P, 1, true)).toBe(sun);
+			expect(headTile(P, 0.5, true)).toBe(mix(glass, sun, 0.5));
+			// An hour of unknown sun counts as a little (0.3), as its glow does.
+			expect(headTile(P, null, true)).toBe(mix(glass, sun, 0.3));
+			// White, or the hour's ink, reads at 4.5:1 or more on every tile, from the night to the full sun.
+			for (let k = 0; k <= 20; k++) {
+				const tile = headTile(P, k / 20, true);
+				const ink = theme === 'dark' ? '#F6F8FB' : readableOn(P.t2, [tile]);
+				expect(contrast(ink, tile)).toBeGreaterThanOrEqual(4.5);
+			}
+		}
+		expect(headTile(boardPalette('sky'), 1, true)).toBe('#8a680f');
+	});
+
+	it('draws the glass of the sky’s theme under its columns, first', () => {
+		const svg = friseSvg(
+			boardPalette('sky'),
+			'fr',
+			friseColumns(place(), NOW, 'fr', 'hours', 5, true),
+			165,
+			70,
+			{
+				offsetS: OFFSET,
+				glass: 'rgba(10,18,32,0.44)'
+			}
+		);
+		expect(svg).toMatch(
+			/^<svg [^>]*><defs>.*<\/defs><rect x="0" y="0" width="165" height="70" rx="8" fill="rgba\(10,18,32,0.44\)" data-glass=""\/>/
+		);
 	});
 });
 

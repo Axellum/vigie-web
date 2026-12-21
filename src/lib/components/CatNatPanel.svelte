@@ -44,13 +44,13 @@
 			{#each shown as d, i (i)}
 				<li class="small">
 					<strong>{catnatTypeLabel(lang, d.category, d.typeLabel)}</strong>
-					·
-					{d.startDate && d.endDate && d.startDate !== d.endDate
-						? catnatText(lang, 'event', {
-								start: calendarDay(lang, d.startDate),
-								end: calendarDay(lang, d.endDate)
-							})
-						: catnatText(lang, 'eventDay', { start: calendarDay(lang, d.startDate) })}
+					<!-- An event without a known day says nothing of its days, never a dash. -->
+					{#if d.startDate && d.endDate && d.startDate !== d.endDate}{' · '}{catnatText(lang, 'event', {
+							start: calendarDay(lang, d.startDate),
+							end: calendarDay(lang, d.endDate)
+						})}{:else if d.startDate}{' · '}{catnatText(lang, 'eventDay', {
+							start: calendarDay(lang, d.startDate)
+						})}{/if}
 					{#if d.decreeDate}
 						<span class="muted"
 							>({catnatText(lang, 'decree', { date: calendarDay(lang, d.decreeDate) })})</span

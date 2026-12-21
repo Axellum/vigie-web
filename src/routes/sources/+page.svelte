@@ -31,7 +31,7 @@
 								? tr('sources.healthy')
 								: p.healthy === false
 									? tr('sources.unhealthy')
-									: '–'}</span
+									: ''}</span
 						>
 					</li>
 				{/each}

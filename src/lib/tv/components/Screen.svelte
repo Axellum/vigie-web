@@ -3,7 +3,7 @@
 	import { dateLabel, type TvScreen } from '../model.js';
 	import type { TvParams } from '../params.js';
 	import type { Qr } from '../qr.js';
-	import { tvText } from '../text.js';
+	import { freshText, tvText } from '../text.js';
 	import Cadran from './Cadran.svelte';
 	import Rain from './Rain.svelte';
 	import Verdicts from './Verdicts.svelte';
@@ -62,7 +62,7 @@
 	data-refresh={params.refreshSeconds}
 	data-reload={params.reloadHours}
 	data-lang={lang}
-	data-offline={tvText(lang, 'offline', { time: freshLabel ?? '–' })}
+	data-offline={freshText(lang, 'offline', freshLabel)}
 >
 	<div class="tv-frame">
 		<div class="tv-shift" id="tv-shift">
@@ -109,9 +109,9 @@
 			class="tv-banner{screen.stale ? ' tv-banner-on' : ''}"
 			id="tv-banner"
 			role="status"
-			data-stale={tvText(lang, 'staleData', { time: freshLabel ?? '–' })}
+			data-stale={freshText(lang, 'staleData', freshLabel)}
 		>
-			{screen.stale ? tvText(lang, 'staleData', { time: freshLabel ?? '–' }) : ''}
+			{screen.stale ? freshText(lang, 'staleData', freshLabel) : ''}
 		</div>
 	</div>
 </div>

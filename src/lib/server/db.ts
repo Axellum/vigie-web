@@ -23,6 +23,7 @@ import notificationOutbox from './migrations/018_notification_outbox.sql?raw';
 import sessionDevices from './migrations/019_session_devices.sql?raw';
 import routes from './migrations/020_routes.sql?raw';
 import zoneAlertThreads from './migrations/021_zone_alert_threads.sql?raw';
+import keptPointsRounded from './migrations/022_kept_points_rounded.sql?raw';
 
 const MIGRATIONS = [
 	{ id: '001_accounts', sql: accounts },
@@ -45,7 +46,8 @@ const MIGRATIONS = [
 	{ id: '018_notification_outbox', sql: notificationOutbox },
 	{ id: '019_session_devices', sql: sessionDevices },
 	{ id: '020_routes', sql: routes },
-	{ id: '021_zone_alert_threads', sql: zoneAlertThreads }
+	{ id: '021_zone_alert_threads', sql: zoneAlertThreads },
+	{ id: '022_kept_points_rounded', sql: keptPointsRounded }
 ];
 
 export type Sql = postgres.Sql;
@@ -55,6 +57,29 @@ export type Query = postgres.Sql | postgres.TransactionSql;
 let client: Sql | null = null;
 let ready: Promise<void> | null = null;
 let closed = false;
+
+/**
+ * A migration the database refused (its SQL, or a check of its own, stopped it): it would fail again the same way after the
+ * same work, so it is tried once per start of the site. Until the site restarts, every use of the database gets this error at
+ * once, and nothing is written: its transaction rolled back.
+ */
+export class MigrationFailed extends Error {
+	constructor(
+		readonly migration: string,
+		cause: Error
+	) {
+		super(`accounts are off: migration ${migration} failed when the site started (${cause.message})`, {
+			cause
+		});
+	}
+}
+
+/**
+ * The classes of SQLSTATE that say the database could not do it now, not that it refuses it: the connection (08), a rollback
+ * it chose (40: serialization, deadlock), its resources (53: disk full, out of memory), an operator's stop or cancel (57: its
+ * shutdown 57P01, 57014) and a fault of the system (58). A migration stopped by one is tried again at the next use.
+ */
+const PASSING = new Set(['08', '40', '53', '57', '58']);
 
 export function accountsEnabled(): boolean {
 	return Boolean(DATABASE_URL);
@@ -70,7 +95,14 @@ async function migrate(sql: Sql): Promise<void> {
 		const done = new Set(rows.map((r) => r.id));
 		for (const m of MIGRATIONS) {
 			if (done.has(m.id)) continue;
-			await tx.unsafe(m.sql);
+			try {
+				await tx.unsafe(m.sql);
+			} catch (e) {
+				// The database refuses it: kept. Its connection lost, or the database unable to do it now: tried again.
+				if (e instanceof postgres.PostgresError && !PASSING.has(String(e.code).slice(0, 2)))
+					throw new MigrationFailed(m.id, e);
+				throw e;
+			}
 			await tx.unsafe('insert into schema_migrations (id) values ($1)', [m.id]);
 		}
 	});
@@ -88,7 +120,12 @@ export async function db(): Promise<Sql> {
 		onnotice: () => {}
 	});
 	ready ??= migrate(client).catch((e) => {
-		ready = null;
+		if (e instanceof MigrationFailed) {
+			// Kept: no page, nor the loops of the alerts, plays it again.
+			console.error(`${e.message}; not tried again until the site restarts`);
+		} else {
+			ready = null;
+		}
 		throw e;
 	});
 	await ready;

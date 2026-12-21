@@ -97,6 +97,23 @@ test('the frise: the box of the next hour, then the next hours or the days from 
 	expect(errors).toEqual([]);
 });
 
+for (const theme of ['sky', 'dark', 'light'] as const)
+	test(`the frise writes each hour on a tile of its own, as the card's headers, in the ${theme} theme`, async ({
+		page
+	}) => {
+		await page.clock.setFixedTime(new Date((RECORDED_AT + 60) * 1000));
+		await page.setViewportSize({ width: SIZES.small[0], height: SIZES.small[1] });
+		await page.goto(`/widget?size=small&theme=${theme}&frame=bare${PLACE}`);
+		await expect(page.locator('.widget')).toHaveAttribute('data-ready', 'yes');
+		const svg = page.locator('.band .draw svg');
+		await expect(svg.locator('rect[fill^="url(#"]')).toHaveCount(5);
+		await expect(svg.locator('rect[data-head]')).toHaveCount(5);
+		// In the sky's theme the columns sit on the glass of the widget's cards (`--card` of `.sky`); in the others, on the page.
+		const glass = svg.locator('rect[data-glass]');
+		await expect(glass).toHaveCount(theme === 'sky' ? 1 : 0);
+		if (theme === 'sky') await expect(glass).toHaveAttribute('fill', 'rgba(10,18,32,0.44)');
+	});
+
 /**
  * The recorded answer is Open-Meteo's, with which the card draws no home page of France (its rule: Météo-France's forecast); named
  * Météo-France's here, it does.

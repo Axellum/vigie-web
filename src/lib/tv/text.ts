@@ -90,7 +90,6 @@ const TEXT = {
 		'verdict.good': 'BON',
 		'verdict.possible': 'POSSIBLE',
 		'verdict.poor': 'DÉFAVORABLE',
-		'verdict.unknown': '–',
 		'activity.surf': 'Surf',
 		'activity.kite': 'Kite · wing · planche',
 		'activity.boat': 'Bateau',
@@ -122,6 +121,8 @@ const TEXT = {
 		credits: 'Sources',
 		offline: 'hors ligne, dernière mise à jour {time}',
 		staleData: 'données de {time}',
+		offlineUndated: 'hors ligne',
+		staleDataUndated: 'données anciennes',
 		unavailable: 'Les données ne répondent pas pour le moment',
 		unavailableHelp: 'Nouvel essai automatique dans une minute.',
 		chooseTitle: 'Choisir un lieu',
@@ -219,7 +220,6 @@ const TEXT = {
 		'verdict.good': 'GOOD',
 		'verdict.possible': 'POSSIBLE',
 		'verdict.poor': 'POOR',
-		'verdict.unknown': '–',
 		'activity.surf': 'Surf',
 		'activity.kite': 'Kite · wing · windsurf',
 		'activity.boat': 'Boat',
@@ -251,6 +251,8 @@ const TEXT = {
 		credits: 'Sources',
 		offline: 'offline, last update {time}',
 		staleData: 'data of {time}',
+		offlineUndated: 'offline',
+		staleDataUndated: 'old data',
 		unavailable: 'The data are not answering at the moment',
 		unavailableHelp: 'New automatic try in a minute.',
 		chooseTitle: 'Choose a place',
@@ -274,7 +276,12 @@ export function tvText(lang: Lang, key: TvKey, vars: Record<string, string | num
 	return text;
 }
 
+/** « hors ligne, dernière mise à jour 14:05 », « données de 14:05 »; without that time, the words alone, never « de – ». */
+export const freshText = (lang: Lang, key: 'offline' | 'staleData', time: string | null): string =>
+	time == null ? tvText(lang, `${key}Undated`) : tvText(lang, key, { time });
+
+/** The word of a verdict; nothing without one (the activity cannot be judged, and its line says so in words). */
 export const verdictWord = (lang: Lang, v: 'good' | 'possible' | 'poor' | null): string =>
-	tvText(lang, `verdict.${v ?? 'unknown'}` as TvKey);
+	v == null ? '' : tvText(lang, `verdict.${v}` as TvKey);
 export const activityLabel = (lang: Lang, id: string): string => tvText(lang, `activity.${id}` as TvKey);
 export const activityShort = (lang: Lang, id: string): string => tvText(lang, `short.${id}` as TvKey);

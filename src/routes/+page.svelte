@@ -1,4 +1,5 @@
 <script module lang="ts">
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { LazyComponent } from '#lib/lazy.svelte.js';
 
 	// The cards that open on demand (a town, a spot, a beach, an alert, the place here, the wind's legend): their code is left out
@@ -68,7 +69,7 @@
 	import { IgnLayers } from '#lib/ignLayers.svelte.js';
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
-	import { rainShown } from '#lib/townWeather.js';
+	import { pillLabel } from '#lib/townWeather.js';
 	import { warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
@@ -114,6 +115,7 @@
 	} from '#lib/filters.js';
 	import {
 		readFollowed,
+		sameKeptSpot,
 		sameSpot,
 		type AccountPlace,
 		type FollowedPlace,
@@ -238,6 +240,16 @@
 	let places = $state<(FollowedPlace | AccountPlace)[]>([]);
 	/** The places of the account's "My page" (home and places kept there): pins on the map, read at about 1 km. */
 	let accountKept = $state<AccountKept[]>([]);
+	// The places of this browser are compared to 3 decimals; those of the account (its zones, the places of its page), kept to
+	// 0.01° (migration 022), are the points within half a cell of them.
+	const browserPoints = $derived(places.filter((p): p is FollowedPlace => !('id' in p)));
+	const accountPoints = $derived<(AccountPlace | AccountKept)[]>([
+		...places.filter((p): p is AccountPlace => 'id' in p),
+		...accountKept
+	]);
+	function knownAt(at: Place): FollowedPlace | AccountPlace | AccountKept | undefined {
+		return browserPoints.find((p) => sameSpot(p, at)) ?? accountPoints.find((a) => sameKeptSpot(a, at));
+	}
 	let signedIn = $state(false);
 
 	async function loadWorld() {
@@ -267,7 +279,7 @@
 			signedIn = Boolean(body.signedIn);
 			accountKept = body.kept ?? [];
 			const account = body.places;
-			places = [...account, ...own.filter((p) => !account.some((a) => sameSpot(a, p)))];
+			places = [...account, ...own.filter((p) => !account.some((a) => sameKeptSpot(a, p)))];
 		} catch {
 			// The places of this browser are enough.
 		}
@@ -563,12 +575,7 @@
 			const name = p.kind
 				? tr('towns.placeName', { name: p.name, kind: tr(`towns.kind.${p.kind}`) })
 				: p.name;
-			const parts = [
-				tr('towns.pill', { name, t: r.temp == null ? '–' : number(lang, Math.round(r.temp) || 0, 0) })
-			];
-			if (rainShown(r)) parts.push(tr('towns.pillRain', { mm: number(lang, r.rainMm, 1) }));
-			if (r.wind != null) parts.push(tr('towns.pillWind', { v: number(lang, r.wind, 0) }));
-			return { ...p, label: parts.join(', ') };
+			return { ...p, label: pillLabel(lang, name, r) };
 		}) ?? null
 	);
 	// The short card under the pointer (not on a touch screen, where a tap opens the whole card), the whole card once clicked.
@@ -646,22 +653,8 @@
 		for (const code of [lazy.warningBody, lazy.hazardFacts, lazy.forecastDetails]) void code.load();
 	}
 	// The palette of the cards follows the site's theme (the visitor's choice, else the system's).
-	let dark = $state(false);
-	onMount(() => {
-		const read = () => {
-			const set = document.documentElement.dataset.theme;
-			dark = set === 'dark' || (set !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-		};
-		read();
-		const observer = new MutationObserver(read);
-		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-		const media = matchMedia('(prefers-color-scheme: dark)');
-		media.addEventListener('change', read);
-		return () => {
-			observer.disconnect();
-			media.removeEventListener('change', read);
-		};
-	});
+	// The site's one reading of it (`siteTheme`), light until it is known.
+	const dark = $derived(siteTheme.dark ?? false);
 
 	// --- "here": a place of the visitor's (their position or a place searched), its cards in the side panel, the map on it ------
 	// The place is in the address (`#lat,lon,km`, as on "near me") and never leaves the browser but rounded, for the weather.
@@ -684,7 +677,7 @@
 		// The home panel draws short lines: what the weather already summarises is not asked again in full.
 		compact: true,
 		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
-		fine: herePlace != null && [...places, ...accountKept].some((p) => sameSpot(p, herePlace!))
+		fine: herePlace != null && knownAt(herePlace) != null
 	}));
 	// The bar of every forecast of the place: its code is asked with the place's weather.
 	$effect(() => {
@@ -716,14 +709,18 @@
 	}
 	function holdPoint(at: Place) {
 		const point = { lat: round3(at.lat), lon: round3(at.lon) };
-		const known = [...places, ...accountKept].find((p) => sameSpot(p, point));
+		const known = knownAt(point);
 		held = { at: point, name: known?.name ?? townNear(point) ?? '' };
 	}
 	const placeFmt = $derived(placeFormat(lang));
 	const keptPins = $derived(
-		[...places, ...accountKept]
-			.filter((p, i, all) => all.findIndex((q) => sameSpot(q, p)) === i)
-			.map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p) }))
+		[
+			...accountPoints.filter((p, i, all) => all.findIndex((q) => sameKeptSpot(q, p)) === i),
+			...browserPoints.filter(
+				(p, i, all) =>
+					all.findIndex((q) => sameSpot(q, p)) === i && !accountPoints.some((a) => sameKeptSpot(a, p))
+			)
+		].map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p) }))
 	);
 	function setHere(at: Place, name: string | null, openDrawer = true) {
 		herePlace = { lat: round3(at.lat), lon: round3(at.lon) };
@@ -1961,11 +1958,15 @@
 					<p class="hint">{tr('point.noHazard')}</p>
 				{:else if !served || state?.status === 'error'}
 					<p class="hint">
-						{tr('list.failedWarnings', { countries: e.country ? countryName(lang, e.country) : '–' })}
+						{e.country
+							? tr('list.failedWarnings', { countries: countryName(lang, e.country) })
+							: tr('list.failedWarningsHere')}
 					</p>
 				{:else if !state?.data}
 					<p class="hint">
-						{tr('list.loadingWarnings', { countries: e.country ? countryName(lang, e.country) : '–' })}
+						{e.country
+							? tr('list.loadingWarnings', { countries: countryName(lang, e.country) })
+							: tr('list.loadingWarningsHere')}
 					</p>
 				{:else}
 					<p class="hint">{tr('point.changed')}</p>
@@ -2068,7 +2069,7 @@
 					at={held.at}
 					name={held.name}
 					account={signedIn}
-					inAccount={accountKept.some((k) => sameSpot(k, held!.at))}
+					inAccount={accountKept.some((k) => sameKeptSpot(k, held!.at))}
 					radiusKm={HERE_KM}
 					onopen={(at, name) => {
 						held = null;
@@ -2244,7 +2245,7 @@
 					{hereOn}
 					locating={locate === 'busy'}
 					onreset={resetToWorld}
-					onpick={(p, label) => setHere(p, places.find((f) => sameSpot(f, p))?.name ?? label)}
+					onpick={(p, label) => setHere(p, knownAt(p)?.name ?? label)}
 					onhere={handleTopHere}
 				/>
 				<HomeQuickDock {lang} items={quickDockItems} />

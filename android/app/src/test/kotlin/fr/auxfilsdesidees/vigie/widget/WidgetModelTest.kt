@@ -77,20 +77,29 @@ class WidgetModelTest {
 
   @Test
   fun `a wet step rises with the square root of its rate, in its tone`() {
-    // 0, 1,2, 2,4 and 4,8 mm/h: the strongest fills the bar, the others by the square root of their share.
+    // 0, 1,2, 2,4 and 4,8 mm/h: the strongest fills the bar, the others by the square root of their share; light under 2 mm/h.
     val bars = WidgetModel.bars(point(listOf(0.0, 0.3, 0.6, 1.2)))
     assertEquals(
       listOf(
         WidgetModel.Bar(8, WidgetModel.Tone.Dry),
-        WidgetModel.Bar(50, WidgetModel.Tone.Rain),
+        WidgetModel.Bar(50, WidgetModel.Tone.Light),
         WidgetModel.Bar(71, WidgetModel.Tone.Rain),
-        WidgetModel.Bar(100, WidgetModel.Tone.Heavy),
+        WidgetModel.Bar(100, WidgetModel.Tone.Rain),
       ),
       bars,
     )
     // A light rain next to a downpour stays visible (22 % at least); the scale never goes under 3 mm/h.
     assertEquals(WidgetModel.Bar(22, WidgetModel.Tone.Light), WidgetModel.bars(point(listOf(0.06, 10.0)))[0])
     assertEquals(WidgetModel.Bar(37, WidgetModel.Tone.Light), WidgetModel.bars(point(listOf(0.1)))[0])
+  }
+
+  @Test
+  fun `the tone of a step is the word of its rate, light under 2 mm per hour, heavy from 8`() {
+    assertEquals(
+      listOf(WidgetModel.Tone.Light, WidgetModel.Tone.Rain, WidgetModel.Tone.Rain, WidgetModel.Tone.Heavy),
+      listOf(1.9, 2.0, 7.9, 8.0).map { WidgetModel.tone(it) },
+    )
+    assertEquals(WidgetModel.Tone.Heavy, WidgetModel.bars(point(listOf(2.0)))[0].tone) // 2 mm in 15 minutes = 8 mm/h
   }
 
   @Test

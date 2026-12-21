@@ -506,7 +506,7 @@
 					>
 						<i class="dot" aria-hidden="true"></i>
 						<span>{tr(`level.${level}` as Key)}</span>
-						<span class="n data">{worldLoaded ? (levelCounts[level] ?? 0) : '–'}</span>
+						<span class="n data">{worldLoaded ? (levelCounts[level] ?? 0) : ''}</span>
 					</button>
 				{/each}
 			</div>

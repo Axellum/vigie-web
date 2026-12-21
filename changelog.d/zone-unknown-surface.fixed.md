@@ -1,0 +1,1 @@
+- A drawn zone whose surface is unknown is written « Zone dessinée » in the list of the account and on its page, without a figure: no « 0 km² » made up.

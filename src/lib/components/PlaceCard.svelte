@@ -21,6 +21,8 @@
 	import { countryName, tOr, translator, type Key } from '#lib/i18n.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { rainHalfHour } from '#lib/widget/board.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { rainTone } from '#lib/widget/stripTones.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
 	import type { BlockSize } from '#lib/pageConfig.js';
 	import type { Card } from '#lib/profiles.js';
@@ -117,7 +119,7 @@
 					? tr('card.noneHere')
 					: s.official === 'loading'
 						? tr('detail.loading')
-						: '–'}
+						: tr('point.placeFailed')}
 		</p>
 		{#if s.loading.length && !s.here.length}
 			<p class="muted small">
@@ -212,7 +214,8 @@
 	<p class="verdict">
 		{s.near.length ? tr('card.hazardsSome', { n: s.near.length }) : tr('card.hazardsNone')}
 	</p>
-	{#if s.w?.fires && s.w.fires.count != null}
+	<!-- A count of fires is said with its radius only: without it, it says nothing. -->
+	{#if s.w?.fires && s.w.fires.count != null && s.w.fires.radiusKm != null}
 		{@const fkm = number(lang, s.w.fires.radiusKm, 0)}
 		<p class="small muted">
 			{s.w.fires.count === 0
@@ -249,44 +252,67 @@
 	{#if s.w?.current}
 		{@const w = s.w}
 		{@const c = s.w.current}
+		<!-- A figure unknown is left out with its label, never written as a dash (the rule of the weather of a place,
+		     PointWeather.svelte). -->
+		{@const half = w.rain != null && rainHalfHour(w.rain)}
+		<!-- The rain of the half hour (Antilles) or of the hour, as before: « no rain » for the half hour unless rain is expected;
+		     only a rain expected without its rate is left out. -->
+		{@const rainFig = !w.rain
+			? null
+			: w.rain.expected60
+				? w.rain.maxMmH != null
+					? unit(w.rain.maxMmH, 'mm/h')
+					: null
+				: half
+					? tr('w.rainNone30')
+					: w.rain.expected60 === false
+						? tr('w.rainNone')
+						: null}
 		<div class="figs">
-			<div>
-				<p class="fig">{temp(c.tempC)}</p>
-				<span>{skyLabel(lang, c.code)}</span>
-			</div>
-			<div>
-				<p class="fig">{temp(c.feelsLikeC)}</p>
-				<span>{tr('fig.feels')}</span>
-			</div>
-			<div>
-				<p class="fig">{wind(c.windKmh)} {compass(lang, c.windDeg)}</p>
-				<span>{tr('fig.wind')}</span>
-			</div>
-			{#if w.rain && rainHalfHour(w.rain)}
+			{#if c.tempC != null || c.code != null}
 				<div>
-					<p class="fig">{w.rain.expected60 ? unit(w.rain.maxMmH, 'mm/h') : tr('w.rainNone30')}</p>
-					<span>{tr('fig.rainHalfHour')}</span>
+					{#if c.tempC != null}<p class="fig">{temp(c.tempC)}</p>{/if}
+					{#if c.code != null}<span>{skyLabel(lang, c.code)}</span>{/if}
 				</div>
-			{:else if w.rain?.expected60 != null}
+			{/if}
+			{#if c.feelsLikeC != null}
 				<div>
-					<p class="fig">{w.rain.expected60 === false ? tr('w.rainNone') : unit(w.rain.maxMmH, 'mm/h')}</p>
-					<span>{tr('fig.rainHour')}</span>
+					<p class="fig">{temp(c.feelsLikeC)}</p>
+					<span>{tr('fig.feels')}</span>
+				</div>
+			{/if}
+			{#if c.windKmh != null}
+				<div>
+					<p class="fig">
+						{wind(c.windKmh)}{#if c.windDeg != null}{' '}{compass(lang, c.windDeg)}{/if}
+					</p>
+					<span>{tr('fig.wind')}</span>
+				</div>
+			{/if}
+			{#if w.rain && rainFig != null}
+				<div>
+					<!-- The rate in the colour of its class of the radar, as the card's; the words of « no rain » in the ink of the page. -->
+					<p class="fig" style:color={w.rain.expected60 ? rainTone(siteTheme.tone, w.rain.maxMmH) : null}>
+						{rainFig}
+					</p>
+					<span>{tr(half ? 'fig.rainHalfHour' : 'fig.rainHour')}</span>
 				</div>
 			{/if}
 		</div>
 		{#if w.daily.length > 1}
 			<ul class="days">
 				{#each w.daily.slice(1, 4) as d (d.date)}
-					<li>
-						<span class="muted">{day(d.date)}</span>
-						<span class="data">{deg(d.tminC)}° / {deg(d.tmaxC)}°</span>
-					</li>
+					{@const temps = [d.tminC, d.tmaxC].filter((t) => t != null).map((t) => `${deg(t)}°`)}
+					{#if temps.length}
+						<li>
+							<span class="muted">{day(d.date)}</span>
+							<span class="data">{temps.join(' / ')}</span>
+						</li>
+					{/if}
 				{/each}
 			</ul>
 		{/if}
-	{:else if s.w}
-		<p class="muted">–</p>
-	{:else}
+	{:else if !s.w}
 		{@render weatherState()}
 	{/if}
 {/snippet}
@@ -306,7 +332,7 @@
 				{
 					lat: coord(s.weatherNode.lat, 'N', 'S'),
 					lon: coord(s.weatherNode.lon, 'E', lang === 'fr' ? 'O' : 'W'),
-					time: fmt.hour(s.readAt)
+					time: fmt.hour(s.readAt, s.w?.utcOffsetS)
 				}
 			)}
 		</p>
@@ -341,8 +367,6 @@
 			tmin={s.w?.daily[0]?.tminC ?? null}
 			part="summary"
 		/>
-	{:else}
-		<p class="muted">–</p>
 	{/if}
 {/snippet}
 {#snippet climateDetails()}
@@ -364,19 +388,26 @@
 		<button type="button" class="btn quiet" onclick={() => (s.marine = true)}>{tr('near.marine')}</button>
 	{:else if s.w?.marine}
 		{@const m = s.w.marine}
+		<!-- Each figure with its value only: an unknown one is left out with its label, never a dash. -->
 		<div class="figs">
-			<div>
-				<p class="fig">{length(m.waveM)}</p>
-				<span>{tr('fig.waves')}</span>
-			</div>
-			<div>
-				<p class="fig">{unit(m.wavePeriodS, 's', 0)}</p>
-				<span>{tr('fig.period')}</span>
-			</div>
-			<div>
-				<p class="fig">{compass(lang, m.waveDeg)}</p>
-				<span>{tr('fig.from')}{m.waveDeg != null ? ` (${number(lang, m.waveDeg, 0)}°)` : ''}</span>
-			</div>
+			{#if m.waveM != null}
+				<div>
+					<p class="fig">{length(m.waveM)}</p>
+					<span>{tr('fig.waves')}</span>
+				</div>
+			{/if}
+			{#if m.wavePeriodS != null}
+				<div>
+					<p class="fig">{unit(m.wavePeriodS, 's', 0)}</p>
+					<span>{tr('fig.period')}</span>
+				</div>
+			{/if}
+			{#if m.waveDeg != null}
+				<div>
+					<p class="fig">{compass(lang, m.waveDeg)}</p>
+					<span>{tr('fig.from')} ({number(lang, m.waveDeg, 0)}°)</span>
+				</div>
+			{/if}
 		</div>
 	{:else if s.w}
 		<p class="muted small">{tr('card.seaNone')}</p>
@@ -408,7 +439,7 @@
 		<!-- Who computed or predicted it: the model's tide or a national service's prediction ($lib/tideSource). -->
 		<p class="muted small">{tideSourceText(lang, s.tide.value).note}</p>
 	{:else if s.tide.value}
-		<p class="muted">–</p>
+		<p class="muted">{tr('tide.noNow')}</p>
 	{:else if s.tide.state?.status === 'error'}
 		<p class="note">{tr('tide.failed')}</p>
 	{:else}
@@ -450,23 +481,31 @@
 
 <!-- Air --------------------------------------------------------------------------------------------------- -->
 {#snippet airSummary()}
-	{#if s.w?.air}
+	{@const uv = s.w?.current?.uv ?? null}
+	<!-- Each figure with its value only, an unknown one left out with its label; none known, a sentence, never a dash. -->
+	{#if s.w?.air && (s.w.air.eaqi != null || s.w.air.pm25 != null || uv != null)}
 		<div class="figs">
-			<div>
-				<p class="fig">{number(lang, s.w.air.eaqi, 0)}</p>
-				<span>{tr('fig.eaqi')}</span>
-			</div>
-			<div>
-				<p class="fig">{number(lang, s.w.air.pm25)}</p>
-				<span>{tr('fig.pm25')}</span>
-			</div>
-			<div>
-				<p class="fig">{number(lang, s.w.current?.uv ?? null)}</p>
-				<span>{tr('fig.uv')}</span>
-			</div>
+			{#if s.w.air.eaqi != null}
+				<div>
+					<p class="fig">{number(lang, s.w.air.eaqi, 0)}</p>
+					<span>{tr('fig.eaqi')}</span>
+				</div>
+			{/if}
+			{#if s.w.air.pm25 != null}
+				<div>
+					<p class="fig">{number(lang, s.w.air.pm25)}</p>
+					<span>{tr('fig.pm25')}</span>
+				</div>
+			{/if}
+			{#if uv != null}
+				<div>
+					<p class="fig">{number(lang, uv)}</p>
+					<span>{tr('fig.uv')}</span>
+				</div>
+			{/if}
 		</div>
 	{:else if s.w}
-		<p class="muted">–</p>
+		<p class="muted small">{tr('card.airNone')}</p>
 	{:else}
 		{@render weatherState()}
 	{/if}

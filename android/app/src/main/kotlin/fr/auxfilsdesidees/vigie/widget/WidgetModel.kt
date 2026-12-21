@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.widget
 
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.ui.RainHour
 import fr.auxfilsdesidees.vigie.ui.Sky
@@ -147,7 +148,7 @@ object WidgetModel {
     return Rain(v.status, RainHour.title(v), short, RainHour.detail(v), if (v.status == RainHour.Status.Unknown) emptyList() else bars(p))
   }
 
-  /** A dry step is a low bar in the rule's colour; a wet one rises with the square root of its rate (« Light » < 1 mm/h < « Rain » < 3 mm/h ≤ « Heavy »). */
+  /** A dry step is a low bar in the rule's colour; a wet one rises with the square root of its rate, in the tone of its word ([tone]). */
   internal fun bars(p: PointNow): List<Bar> {
     val rain = p.rainSoon ?: return emptyList()
     if (rain.mmPerStep.isEmpty() || rain.stepMinutes <= 0) return emptyList()
@@ -157,10 +158,18 @@ object WidgetModel {
       if (mm <= RainHour.WET_STEP_MM) Bar(8, Tone.Dry)
       else {
         val r = rates[i]
-        Bar(min(100, max(22, (sqrt(r / top) * 100).roundToInt())), if (r < 1) Tone.Light else if (r < 3) Tone.Rain else Tone.Heavy)
+        Bar(min(100, max(22, (sqrt(r / top) * 100).roundToInt())), tone(r))
       }
     }
   }
+
+  /** The tone of a rain rate in mm/h, by its word ([RainRate]): « Light » under 2, « Rain » under 8, « Heavy » from 8. */
+  internal fun tone(r: Double): Tone =
+    when (RainRate.level(r)) {
+      RainRate.Level.Heavy -> Tone.Heavy
+      RainRate.Level.Moderate -> Tone.Rain
+      RainRate.Level.Light -> Tone.Light
+    }
 
   /**
    * At most [max] bars: a home screen draws at most ten children in a row. Neighbouring steps then share a bar, the

@@ -12,7 +12,9 @@
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
 	import type { PointWeather as Weather } from '#lib/types.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { skyLabel } from '#lib/weather.js';
+	import { dayRainColour } from '#lib/widget/stripTones.js';
 	import type { SeaPin } from './map.js';
 	import { seaText } from './text.js';
 	import { NEAREST_MAX_KM, nearestPins, type Town } from './town.js';
@@ -65,13 +67,15 @@
 	// Five days, as on the page of the place but in a strip: the day, its sky, the highest and lowest temperatures, the rain.
 	const tr = $derived(translator(lang));
 	const days = $derived(weather.status === 'ok' ? weather.value.daily.slice(0, 5) : []);
+	// The rain of a day in the class of the radar of its wettest hour, from 0.5 mm, as the card's and the other pages'.
+	const tone = $derived(siteTheme.tone);
 	const dayName = (date: string) =>
 		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
 			weekday: 'short',
 			day: 'numeric',
 			timeZone: 'UTC'
 		}).format(new Date(`${date}T12:00:00Z`));
-	const deg = (c: number | null) => (c == null ? '–' : `${Math.round(c)}°`);
+	const deg = (c: number) => `${Math.round(c)}°`;
 	// The page of the place, with the town's name (the page reads it from the navigation, as after a search).
 	const hash = $derived(placeHash(town, 300));
 	function toPlace(event: MouseEvent) {
@@ -102,10 +106,20 @@
 						{#each days as d (d.date)}
 							<li>
 								<b>{dayName(d.date)}</b>
-								<span class="sky" title={skyLabel(lang, d.code)}>{skyLabel(lang, d.code)}</span>
-								<span class="temps"><strong>{deg(d.tmaxC)}</strong> <span>{deg(d.tminC)}</span></span>
+								<span class="sky" title={d.code != null ? skyLabel(lang, d.code) : undefined}
+									>{#if d.code != null}{skyLabel(lang, d.code)}{/if}</span
+								>
+								<!-- An unknown temperature is left out, never a dash. -->
+								{#if d.tmaxC != null || d.tminC != null}<span class="temps"
+										>{#if d.tmaxC != null}<strong>{deg(d.tmaxC)}</strong
+											>{/if}{#if d.tmaxC != null && d.tminC != null}{' '}{/if}{#if d.tminC != null}<span
+												>{deg(d.tminC)}</span
+											>{/if}</span
+									>{/if}
 								{#if d.rainMm != null && d.rainMm >= 0.1}
-									<span class="rain">{number(lang, d.rainMm, d.rainMm < 10 ? 1 : 0)} mm</span>
+									<span class="rain" style:color={dayRainColour(tone, d)}
+										>{number(lang, d.rainMm, d.rainMm < 10 ? 1 : 0)} mm</span
+									>
 								{:else if d.rainMm != null}
 									<span class="muted">{t('town.dry')}</span>
 								{/if}
@@ -323,7 +337,6 @@
 		color: var(--muted);
 	}
 	.days .rain {
-		color: var(--accent);
 		font-weight: 600;
 	}
 	.days p {

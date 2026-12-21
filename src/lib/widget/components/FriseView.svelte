@@ -8,6 +8,7 @@
 	// card (CardWidget.svelte), but for a place whose answer the card draws no home page with (outside France): the frise again,
 	// its columns larger, in the middle of the height; the large one shows the hours in its band and the days under it.
 	import type { Lang } from '../../i18n';
+	import { rounded } from '../../rounded';
 	import { sunWindows } from '../../tv/sun';
 	import {
 		alpha,
@@ -28,6 +29,7 @@
 		wmoKind
 	} from '../board';
 	import { friseSvg, hourLabel, iconSvg } from '../boardArt';
+	import { SKY_GLASS } from '../stripTones';
 	import { rainView, vigilanceView } from '../model';
 	import type { WidgetForecast, WidgetSize, WidgetTheme } from '../params';
 	import type { PlaceWidget } from '../placeWidget.svelte';
@@ -64,7 +66,8 @@
 		const windows = sunWindows(place.lat, place.lon, now);
 		return windows.length > 0 && !windows.some(([rise, set]) => now >= rise && now < set);
 	});
-	const temp = $derived(current?.tempC == null ? null : Math.round(current.tempC));
+	// One rounding for the figure and its colour (`rounded`, read again by `tempColour`).
+	const temp = $derived(current?.tempC == null ? null : rounded(current.tempC));
 	const kind = $derived(current ? atNight(wmoKind(current.code), !night) : null);
 
 	// --- the warning, discreet ---
@@ -151,7 +154,11 @@
 		dw = $state(0),
 		dh = $state(0),
 		bh = $state(0);
-	const look = $derived(big ? { offsetS: offset, icon: 28, temp: 17, label: 12 } : { offsetS: offset });
+	// In the sky's theme the columns sit on the glass of the widget's cards, as the card's on its own: their figures read on it.
+	const glass = $derived(theme === 'sky' ? alpha(SKY_GLASS.colour, SKY_GLASS.share) : undefined);
+	const look = $derived(
+		big ? { offsetS: offset, icon: 28, temp: 17, label: 12, glass } : { offsetS: offset, glass }
+	);
 	const art = $derived(friseSvg(P, lang, columns, cw, ch, look));
 	const daysArt = $derived(friseSvg(P, lang, days, dw, dh, look));
 </script>

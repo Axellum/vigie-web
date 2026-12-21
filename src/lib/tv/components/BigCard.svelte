@@ -50,6 +50,6 @@
 			<Strip {activity} marks={!small} />
 		</div>
 	{:else}
-		<div class="tv-nodata">–<span>{tvText(lang, 'noData')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, 'noData')}</span></div>
 	{/if}
 </div>

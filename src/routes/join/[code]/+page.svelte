@@ -46,7 +46,10 @@
 		<p class="error" role="alert">{tr('pk.invitation')}</p>
 	{:else}
 		<h1>{data.recoverName ? tr('join.recoverTitle', { name: data.recoverName }) : tr('join.title')}</h1>
-		<p class="muted small">{tr('join.validUntil')} <Time {lang} unix={data.expiresAt} />.</p>
+		{#if data.expiresAt != null}<p class="muted small">
+				{tr('join.validUntil')}
+				<Time {lang} unix={data.expiresAt} />.
+			</p>{/if}
 		<p>{tr('pk.what')}</p>
 		<form class="form" onsubmit={submit}>
 			{#if !data.recoverName}

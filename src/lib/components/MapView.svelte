@@ -19,6 +19,7 @@
 <script lang="ts">
 	// The map: OpenFreeMap base map, official warning zones (polygons or river sections) and hazards.
 	// MapLibre (code and stylesheet) is loaded after the page is shown, so that the text of the page comes first.
+	import { readSiteTheme } from '#lib/siteTheme.svelte.js';
 	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/state';
 	import type { Feature, FeatureCollection } from 'geojson';
@@ -349,11 +350,8 @@
 		map.addImage('nosource-hatch', g.getImageData(0, 0, size, size), { pixelRatio: ratio });
 	}
 
-	function theme(): 'light' | 'dark' {
-		const set = document.documentElement.dataset.theme;
-		if (set === 'light' || set === 'dark') return set;
-		return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-	}
+	// The site's theme now, as `siteTheme` reads it.
+	const theme = (): 'light' | 'dark' => readSiteTheme();
 
 	function quakes(): FeatureCollection {
 		return {
@@ -1737,10 +1735,11 @@
 			name.textContent = p.name;
 			const word = document.createElement('span');
 			word.className = 'word';
-			word.textContent = ` · ${levelLabel(lang, p.level)}`;
+			// An unknown level or figure is left out with its separator.
+			word.textContent = p.level ? ` · ${levelLabel(lang, p.level)}` : '';
 			const value = document.createElement('span');
 			value.className = 'value';
-			value.textContent = ` · ${p.value}`;
+			value.textContent = p.value ? ` · ${p.value}` : '';
 			pill.append(name, word, value);
 			const dots = document.createElement('span');
 			dots.className = 'dots';

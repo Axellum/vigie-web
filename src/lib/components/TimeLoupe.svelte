@@ -9,6 +9,7 @@
 	import { onMount } from 'svelte';
 	import MomentBar from '#lib/components/MomentBar.svelte';
 	import { calendarDay } from '#lib/format.js';
+	import { rounded } from '#lib/rounded.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import {
 		dayCurve,
@@ -28,7 +29,8 @@
 	import type { PointWeather } from '#lib/types.js';
 	import { speed, speedLabel, temperature, type Units } from '#lib/units.js';
 	import { atNight, boardPalette, rainColour, tempColour, wmoKind } from '#lib/widget/board.js';
-	import { LOUPE_NIGHT } from '#lib/widget/stripTones.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { dayRainColour, LOUPE_NIGHT } from '#lib/widget/stripTones.js';
 	import { hourLabel, iconSvg } from '#lib/widget/boardArt.js';
 
 	let {
@@ -114,7 +116,8 @@
 		o: { weight?: number; anchor?: string } = {}
 	) =>
 		`<text x="${r1(px)}" y="${r1(py)}" font-size="${size}" font-weight="${o.weight ?? 500}" fill="${fill}" text-anchor="${o.anchor ?? 'start'}">${esc(words)}</text>`;
-	const deg = (c: number) => `${Math.round(temperature(c, units.temperature)) || 0}°`;
+	// Rounded as the colour of the figure is read (`rounded`, in `tempColour`): they cannot part.
+	const deg = (c: number) => `${rounded(temperature(c, units.temperature))}°`;
 	// The gradient of the curves of temperatures, one per loupe.
 	const uid = $props.id();
 	const gradId = `loupe-temp-${uid}`;
@@ -442,7 +445,9 @@
 					Math.min((e.x0 + e.x1) / 2, W - 16),
 					base - h - 3,
 					9.5,
-					P.rain,
+					// In the class of the radar of the day's wettest hour, as the card's and the days of the pages, in the site's theme
+					// itself (`siteTheme.tone`): until it is known (on the server), the palette's one blue of rain.
+					dayRainColour(siteTheme.tone, e.d, 'loupe') ?? P.rain,
 					narrowDays ? `${Math.round(mm)}` : `${Math.round(mm)} mm`,
 					{ anchor: 'middle' }
 				);

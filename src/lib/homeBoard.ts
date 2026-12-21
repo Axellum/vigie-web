@@ -119,3 +119,15 @@ export function rainShare(days: HomeDay[], mm: number | null): number {
 	const top = Math.max(0, ...days.map((d) => d.mm ?? 0));
 	return top > 0 && num(mm) ? Math.min(1, mm / top) : 0;
 }
+
+/**
+ * The width of a day's rain bar, in whole percent of the widest rain of the five days; null for a day without one. A bar on the
+ * wet days only (the owner, 2026-12-20: « C, jours mouillés seulement »): a day whose rain is written 0 mm, or unknown, has none,
+ * and neither has a day whose rain would not show on it (under half a percent of the widest).
+ */
+export function rainBarWidth(days: HomeDay[], mm: number | null): number | null {
+	// Written at one decimal ("0,1 mm" from 0.05 mm): a rain written 0 mm is no rain for the bar either.
+	if (!num(mm) || Math.round(mm * 10) <= 0) return null;
+	const pct = Math.round(rainShare(days, mm) * 100);
+	return pct > 0 ? pct : null;
+}

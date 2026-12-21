@@ -97,11 +97,12 @@
 				{:else}
 					<p class="sentence">{t('answerNone', { radius: PLACE_KM })}</p>
 				{/if}
-				{#if around.nearest && around.nearest.spot.id !== best?.spot.id}
+				<!-- The nearest spot is said with its distance only. -->
+				{#if around.nearest && around.nearest.km != null && around.nearest.spot.id !== best?.spot.id}
 					<p class="small">
 						{t('answerSpot', {
 							name: around.nearest.spot.name,
-							km: number(lang, around.nearest.km, (around.nearest.km ?? 0) < 10 ? 1 : 0)
+							km: number(lang, around.nearest.km, around.nearest.km < 10 ? 1 : 0)
 						})}
 						<a href="/surf/{around.nearest.spot.id}"
 							>{t('answerSpotOpen', { name: around.nearest.spot.name })}</a

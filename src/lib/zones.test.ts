@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanName } from './names';
-import { parseZone, polygonWkt } from './zones';
+import { borderDeg, nearMeridian, parseZone, polygonWkt } from './zones';
 
 /** A form as the browser sends it. */
 function form(fields: Record<string, string | string[]>) {
@@ -95,5 +95,52 @@ describe('names and shapes', () => {
 				[5, 6]
 			])
 		).toBe('POLYGON((1 2, 3 4, 5 6, 1 2))');
+	});
+});
+
+describe('what a drawing costs to keep', () => {
+	it('counts how far its border runs across the grid, on both axes, the closing side included', () => {
+		expect(
+			borderDeg([
+				[6, 45],
+				[7, 45],
+				[7, 46],
+				[6, 46]
+			])
+		).toBe(4);
+		// A slanted side runs on both axes: a diamond of 1° from its centre to each corner.
+		expect(
+			borderDeg([
+				[0, -1],
+				[1, 0],
+				[0, 1],
+				[-1, 0]
+			])
+		).toBe(8);
+		// The band of 180° that kept_cover cannot keep as one piece.
+		expect(
+			borderDeg([
+				[-90, 10],
+				[90, 10],
+				[90, 11],
+				[-90, 11]
+			])
+		).toBe(362);
+	});
+
+	it('finds a drawing across the 180th meridian or within 0.01° of it, to the hundredth, on both sides', () => {
+		const at = (west: number, east: number): [number, number][] => [
+			[west, -17.8],
+			[east, -17.8],
+			[east, -17.7]
+		];
+		expect(nearMeridian(at(179.98, 179.99))).toBe(false);
+		expect(nearMeridian(at(179.98, 179.991))).toBe(true);
+		expect(nearMeridian(at(-179.99, -179.98))).toBe(false);
+		expect(nearMeridian(at(-179.991, -179.98))).toBe(true);
+		// Across it, its corners on either side: the long way round, wider than 180°.
+		expect(nearMeridian(at(179.98, -179.98))).toBe(true);
+		expect(nearMeridian(at(-90, 90))).toBe(false);
+		expect(nearMeridian(at(-90, 90.001))).toBe(true);
 	});
 });

@@ -31,6 +31,7 @@
 		follow,
 		MAX_FOLLOWED,
 		readFollowed,
+		sameKeptSpot,
 		sameSpot,
 		unfollow,
 		writeFollowed,
@@ -77,7 +78,7 @@
 
 	/** A place followed in this browser, else one of the account. */
 	const knownAt = (at: Place) =>
-		followed.find((p) => sameSpot(p, at)) ?? account.find((a) => sameSpot(a, at));
+		followed.find((p) => sameSpot(p, at)) ?? account.find((a) => sameKeptSpot(a, at));
 
 	function choose(next: Place, name: string | null = null) {
 		place = { lat: round3(next.lat), lon: round3(next.lon) };
@@ -119,7 +120,7 @@
 		if (inAccount && inAccount.profile !== next) void saveAccountProfile(inAccount, next);
 	}
 
-	const inAccount = $derived(place ? (account.find((a) => sameSpot(a, place!)) ?? null) : null);
+	const inAccount = $derived(place ? (account.find((a) => sameKeptSpot(a, place!)) ?? null) : null);
 
 	async function loadAccount() {
 		try {
@@ -225,7 +226,7 @@
 		served: data.served,
 		uncovered: data.uncovered,
 		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
-		fine: place != null && (knownAt(place) != null || accountKept.some((k) => sameSpot(k, place!)))
+		fine: place != null && (knownAt(place) != null || accountKept.some((k) => sameKeptSpot(k, place!)))
 	}));
 	const { where } = $derived(placeFormat(lang));
 	const PlaceCard = $derived(lazyPlaceCard.current);

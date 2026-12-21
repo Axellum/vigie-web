@@ -192,7 +192,7 @@ describe('the places and pages of an account', () => {
 		expect((await getPage(sql, u, page))?.blocks).toHaveLength(1);
 	});
 
-	it('rounds a point itself when it is changed, the home to 1 km and a place to 100 m', async () => {
+	it('rounds a point itself when it is changed, the home and a place to 1 km (migration 022)', async () => {
 		const u = await user('rounds');
 		const home = await setHome(sql, u, { ...spot, name: 'Home', lat: 1, lon: 1 });
 		const place = await addPlace(sql, u, spot);
@@ -200,7 +200,7 @@ describe('the places and pages of an account', () => {
 		await updatePlace(sql, u, place, { ...spot, lat: 43.66612, lon: -1.44478 });
 		const list = await listPlaces(sql, u);
 		expect(list.find((p) => p.id === home)).toMatchObject({ lat: 43.67, lon: -1.44 });
-		expect(list.find((p) => p.id === place)).toMatchObject({ lat: 43.666, lon: -1.445 });
+		expect(list.find((p) => p.id === place)).toMatchObject({ lat: 43.67, lon: -1.44 });
 	});
 
 	it('never lets an account touch the places or pages of another', async () => {
@@ -274,8 +274,8 @@ describe('the first page of an account', () => {
 		const page = await ensureFirstPage(sql, u, 'Ma page');
 		const places = await listPlaces(sql, u);
 		expect(places.map((p) => [p.name, p.lat, p.lon, p.radiusKm, p.profile, p.kind])).toEqual([
-			['Plage', 43.666, 1.235, 25, 'surf', 'place'],
-			['Port', 48.1, 1.235, 25, null, 'place']
+			['Plage', 43.67, 1.23, 25, 'surf', 'place'],
+			['Port', 48.1, 1.23, 25, null, 'place']
 		]);
 		expect(places[0].zoneId).toBe(surf);
 		expect(page.title).toBe('Ma page');
@@ -389,7 +389,7 @@ describe('the private links of a page', () => {
 					id: 'bbbb',
 					type: 'surf',
 					size: 'l',
-					place: { name: 'Plage', lat: 43.666, lon: -1.445, radiusKm: 25, profile: 'surf' }
+					place: { name: 'Plage', lat: 43.67, lon: -1.45, radiusKm: 25, profile: 'surf' }
 				},
 				{
 					id: 'cccc',
@@ -515,8 +515,8 @@ describe('the alerts of a place', () => {
 		expect(zone).toMatchObject({
 			name: 'Plage des Basques',
 			kind: 'circle',
-			lat: 43.666,
-			lon: -1.445,
+			lat: 43.67,
+			lon: -1.45,
 			radiusKm: 50,
 			profile: 'surf',
 			minLevel: 'YELLOW'

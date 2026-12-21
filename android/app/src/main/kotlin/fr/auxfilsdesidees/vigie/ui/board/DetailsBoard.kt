@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.ShortStep
 import fr.auxfilsdesidees.vigie.data.StormHour
 import java.util.Locale
@@ -102,7 +103,7 @@ object DetailsBoard {
         val what =
           if (r.wet) {
             val word = kindWord(r.kind ?: "rain")
-            if (r.rs.isNotEmpty() && r.rs.max() < 1) Lang.pick("$word faible", "Light ${word.lowercase(Locale.ENGLISH)}") else word
+            if (r.rs.isNotEmpty() && RainRate.level(r.rs.max()) == RainRate.Level.Light) Lang.pick("$word faible", "Light ${word.lowercase(Locale.ENGLISH)}") else word
           } else if (k > 0 && k < runs.size - 1 && r.to - r.from < 3 * 3600) Lang.pick("Accalmie", "Lull") else Lang.pick("Sec", "Dry")
         Chip(r.wet, what, HomeBoard.hm(r.to, p.utcOffsetS))
       }
@@ -154,8 +155,14 @@ object DetailsBoard {
     )
   }
 
-  /** The height of a bar of the hour (a rate in mm/h): 3 when dry, 5 to 48. */
-  fun minuteBar(r: Double): Float = if (r > 0) maxOf(5.0, minOf(r, 4.0) * 12).toFloat() else 3f
+  /**
+   * The height of a bar of the hour (a rate in mm/h): 3 when dry, else 36 px at a heavy rain (8 mm/h, [RainRate.HEAVY]) and by
+   * the square root of the rate under and over it, 5 to 48: a moderate rain (2 mm/h) half as tall, a light one still seen.
+   */
+  fun minuteBar(r: Double): Float = if (r > 0) (36 * sqrt(r / RainRate.HEAVY)).coerceIn(5.0, 48.0).toFloat() else 3f
+
+  /** The foot of the bars of the hour in their block (`MinutesBlock`), where [rainMarks] are measured from. */
+  const val MINUTES_FOOT = 50f
 
   // ------------------------------------------------------------------------------------------------ by quarter hour
 
@@ -533,7 +540,12 @@ object DetailsBoard {
   }
 
   /** Pure view words for [DetailsBoardView] (tested on the JVM). */
-  fun rainMarks(): List<Pair<Float, String>> = listOf(14f to Lang.pick("forte", "heavy"), 38f to Lang.pick("modérée", "moderate"))
+  /** The dashed levels of a heavy and a moderate rain over the bars of the hour ([minuteBar]), at 8 and 2 mm/h: 14 and 32 px. */
+  fun rainMarks(): List<Pair<Float, String>> =
+    listOf(
+      MINUTES_FOOT - minuteBar(RainRate.HEAVY) to Lang.pick("forte", "heavy"),
+      MINUTES_FOOT - minuteBar(RainRate.MODERATE) to Lang.pick("modérée", "moderate"),
+    )
   fun gustsUnitLabel(): String = Lang.pick("rafales km/h", "gusts km/h")
   fun gustsBellLabel(on: Boolean): String = if (on) Lang.pick("Rafales : alerte réglée", "Gusts: alert set") else Lang.pick("Me prévenir des rafales", "Alert me for gusts")
   fun hailPrefix(hasValue: Boolean): String = if (hasValue) Lang.pick("grêle$NBSP: ", "hail: ") else Lang.pick("grêle", "hail")

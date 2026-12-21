@@ -117,6 +117,65 @@ export function parseZone(form: {
 	}
 }
 
+/**
+ * Hundredths of a degree of `v` by PostgreSQL's numeric, the one rule of the site and of its database: a float8 is written
+ * with 15 significant digits (`v::numeric`), then rounded half away from zero (`round`).
+ * `Math.round(v * 100)` differs on half a hundredth: -1.445 is -1.45 in PostgreSQL, -1.44 by Math.round.
+ */
+function keptHundredths(v: number): number {
+	const written = Math.abs(v).toPrecision(15);
+	let whole = 0;
+	let two = 0;
+	let third = 0;
+	if (written.includes('e')) {
+		if (Math.abs(v) >= 1) return Math.round(v * 100); // no degree
+		// below a millionth: no hundredth, and never half of one
+	} else {
+		const [w, d = ''] = written.split('.');
+		whole = Number(w);
+		two = Number(d.slice(0, 2).padEnd(2, '0'));
+		third = Number(d[2] ?? '0');
+	}
+	const n = whole * 100 + two + (third >= 5 ? 1 : 0);
+	return v < 0 ? -n : n;
+}
+
+/**
+ * A kept point (a place, the centre of a circle zone) is kept to 0.01°, about 1 km: never the person's own position (Axel's
+ * decision of 2026-12-20). PostgreSQL's `round(v::numeric, 2)::float8`; the database refuses a finer one (migration 022).
+ */
+export const roundKeptDeg = (v: number): number => keptHundredths(v) / 100 + 0;
+
+/**
+ * The longest border a drawn zone may have, as `borderDeg` counts it. Keeping a drawing (kept_cover, migration 022) costs its
+ * border in cells of 0.01°, not its surface: the server refuses a longer one before it looks at any cell (`zones.err.extent`).
+ */
+export const MAX_BORDER_DEG = 45;
+
+/**
+ * How far the border of a drawing runs across the grid of 0.01°: the sum of the spans of its sides in longitude and in
+ * latitude, in degrees (a slanted side crosses a cell for each hundredth of a degree it runs on either axis).
+ */
+export function borderDeg(c: [number, number][]): number {
+	let d = 0;
+	for (let i = 0; i < c.length; i++) {
+		const [a, b] = [c[i], c[(i + 1) % c.length]];
+		d += Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+	}
+	return d;
+}
+
+/**
+ * A drawing across the 180th meridian or within 0.01° of it, which has no cells of 0.01° in degrees: kept_cover answers null for
+ * it (the same rule, migration 022), and the site refuses it (`zones.err.meridian`).
+ */
+export function nearMeridian(c: [number, number][]): boolean {
+	const lons = c.map(([lon]) => lon);
+	const west = Math.min(...lons);
+	const east = Math.max(...lons);
+	return east - west > 180 || west < -179.99 || east > 179.99;
+}
+
 /** The polygon as WKT, closed (PostGIS reads it). */
 export function polygonWkt(c: [number, number][]): string {
 	const ring = [...c, c[0]].map(([lon, lat]) => `${lon} ${lat}`).join(', ');

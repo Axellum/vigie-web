@@ -6,5 +6,7 @@
  */
 export function rounded(value: number, digits = 0): number {
 	const k = 10 ** digits;
-	return Math.round(value * k) / k || 0;
+	const r = Math.round(value * k) / k;
+	// -0 is 0; a value that is no number stays one (NaN), never made 0: an unknown is not invented.
+	return r === 0 ? 0 : r;
 }

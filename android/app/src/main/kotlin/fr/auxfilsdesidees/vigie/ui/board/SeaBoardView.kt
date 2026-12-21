@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -680,6 +681,11 @@ private fun PillArrow(glyph: String, on: Boolean, pal: BoardPalette) {
  * The touch of an arrow of the pill: a square of Android's 48 dp starting at [x] (dp), ending where the ribbon begins
  * ([SeaBoard.ARROW_TOUCH_TOP]), drawing nothing. None where there is no hour that way: the faded arrow takes no touch and
  * a screen reader does not stop on it. [label] is what the reader says (« Heure précédente », « Heure suivante »).
+ *
+ * The row of the pill is [SeaBoard.PILL_ROW] high, less than the square: `size` alone would be held to the row's height,
+ * leaving a touch 25 dp high, mostly over the title, that missed the arrow as drawn (seen on an emulator on 2026-12-21,
+ * where the reader's tree still showed 48 dp, Android widening it for the reader). Unbounded, the square keeps its 48 dp
+ * from its top down to the ribbon.
  */
 @Composable
 private fun ArrowTouch(x: Float, label: String, on: Boolean, onClick: () -> Unit) {
@@ -687,6 +693,7 @@ private fun ArrowTouch(x: Float, label: String, on: Boolean, onClick: () -> Unit
   val side = SeaBoard.ARROW_TOUCH
   Box(
     Modifier.offset(x = x.dp, y = SeaBoard.ARROW_TOUCH_TOP.dp)
+      .wrapContentSize(Alignment.TopStart, unbounded = true)
       .size(side.dp)
       .clickable(role = Role.Button, onClick = onClick)
       .semantics { contentDescription = label },

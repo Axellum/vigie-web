@@ -65,9 +65,12 @@ const WMO: Record<Lang, Record<number, string>> = {
 	}
 };
 
-/** The label of a WMO weather code; the code itself when it is not in the table, "–" when unknown. */
+/**
+ * The label of a WMO weather code; the code itself when it is not in the table, nothing when unknown: the pages and the
+ * television screens leave an unknown sky out.
+ */
 export function skyLabel(lang: Lang, code: number | null): string {
-	if (code == null) return '–';
+	if (code == null) return '';
 	return WMO[lang][code] ?? `WMO ${code}`;
 }
 
@@ -76,8 +79,9 @@ const POINTS: Record<Lang, string[]> = {
 	en: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 };
 
-/** The direction a wind comes from, as one of 8 points; "–" when unknown. */
+/** The direction a wind comes from, as one of 8 points; nothing when unknown. */
 export function compass(lang: Lang, degrees: number | null): string {
-	if (degrees == null) return '–';
+	// Unknown: nothing, never a dash (« aucun tiret pour une valeur inconnue »); its caller leaves its words out.
+	if (degrees == null) return '';
 	return POINTS[lang][Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
 }

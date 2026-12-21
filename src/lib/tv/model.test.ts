@@ -231,7 +231,14 @@ describe('the screen of a spot', () => {
 		expect(none.swell).toBeNull();
 		expect(none.tide).toBeNull();
 		expect(none.partial).toBe(true);
-		expect(none.sky).toMatchObject({ tempC: null, label: '–', waterC: null });
+		expect(none.sky).toMatchObject({ tempC: null, label: null, waterC: null });
+		// A reading without its sky's code: no words for the sky (left out on the screen), its temperature kept.
+		const noCode = buildScreen(
+			input({ sky: fresh({ ...sky, current: sky.current && { ...sky.current, code: null } }) })
+		);
+		expect(noCode.sky?.label).toBeNull();
+		expect(noCode.sky?.tempC).toBe(sky.current?.tempC);
+		expect(buildScreen(input()).sky?.label).toBeTruthy();
 		expect(none.activities).toHaveLength(4);
 	});
 

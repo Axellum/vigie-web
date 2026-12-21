@@ -65,7 +65,7 @@
 	</header>
 
 	<div class="title-block">
-		<h2>{beach.name || '–'}</h2>
+		<h2>{beach.name || tr('beach.unnamed')}</h2>
 		<p class="muted small meta">
 			{#if countryLabel}{countryLabel} ·
 			{/if}<span class="data">{beach.lat.toFixed(4)}, {beach.lon.toFixed(4)}</span>

@@ -47,10 +47,11 @@
 				Le jeton lui-même n'est que dans le cookie de votre navigateur.
 			</li>
 			<li>
-				<b>Vos zones</b> : leur nom, leur forme (un point et un rayon, les coins d'une zone dessinée, un pays ou
-				une zone officielle), leurs règles (niveau, types d'alerte) et, si vous en choisissez un, leur profil (l'ordre
-				des cartes d'« Autour de moi »). Un point peut être votre domicile : il ne sert qu'à vos alertes et à afficher
-				ce lieu sur « Autour de moi » quand vous êtes connecté, et disparaît avec la zone ou le compte.
+				<b>Vos zones</b> : leur nom, leur forme (un point et un rayon, les coins d'une zone dessinée, gardés à environ
+				un kilomètre près, un pays ou une zone officielle), leurs règles (niveau, types d'alerte) et, si vous en
+				choisissez un, leur profil (l'ordre des cartes d'« Autour de moi »). Un point peut être votre domicile :
+				il ne sert qu'à vos alertes et à afficher ce lieu sur « Autour de moi » quand vous êtes connecté, et disparaît
+				avec la zone ou le compte.
 			</li>
 			<li>
 				<b>Vos trajets réguliers</b> : si vous enregistrez un trajet pour recevoir une alerte avant le départ,
@@ -64,13 +65,13 @@
 				ou liens.
 			</li>
 			<li>
-				<b>Vos lieux et votre page</b> : les lieux que « Ma page » garde pour vous (un nom, un point arrondi à une
-				centaine de mètres, un rayon et, si vous en choisissez un, un profil) et la page elle-même (son titre et
-				ses blocs : une carte, un lieu, une taille). La première fois que vous l'ouvrez, vos zones en cercle y sont
-				reprises comme lieux ; vos zones et leurs alertes ne changent pas. Votre maison, si vous l'indiquez, n'est
-				gardée qu'à environ un kilomètre près, jamais avec une adresse, et n'est montrée à personne. La position
-				de votre navigateur n'est demandée que lorsque vous appuyez sur « Me localiser », et ne sert qu'à choisir
-				le point que vous enregistrez. Ils ne sont visibles que de vous et disparaissent avec le compte.
+				<b>Vos lieux et votre page</b> : les lieux que « Ma page » garde pour vous (un nom, un point arrondi à environ
+				un kilomètre, un rayon et, si vous en choisissez un, un profil) et la page elle-même (son titre et ses blocs
+				: une carte, un lieu, une taille). La première fois que vous l'ouvrez, vos zones en cercle y sont reprises
+				comme lieux ; vos zones et leurs alertes ne changent pas. Votre maison, si vous l'indiquez, n'est gardée
+				qu'à environ un kilomètre près, jamais avec une adresse, et n'est montrée à personne. La position de votre
+				navigateur n'est demandée que lorsque vous appuyez sur « Me localiser », et ne sert qu'à choisir le point
+				que vous enregistrez. Ils ne sont visibles que de vous et disparaissent avec le compte.
 			</li>
 			<li>
 				<b>Vos appareils qui reçoivent les notifications</b> : pour un navigateur, l'adresse que son service de
@@ -293,10 +294,11 @@
 				The token itself is only in your browser's cookie.
 			</li>
 			<li>
-				<b>Your zones</b>: their name, their shape (a point and a radius, the corners of a drawn zone, a
-				country or an official area), their rules (level, kinds of alert) and, if you choose one, their
-				profile (the order of the cards of "Near me"). A point may be your home: it only serves your alerts
-				and shows this place on "Near me" when you are signed in, and goes with the zone or the account.
+				<b>Your zones</b>: their name, their shape (a point and a radius, the corners of a drawn zone, kept to
+				about a kilometre, a country or an official area), their rules (level, kinds of alert) and, if you
+				choose one, their profile (the order of the cards of "Near me"). A point may be your home: it only
+				serves your alerts and shows this place on "Near me" when you are signed in, and goes with the zone or
+				the account.
 			</li>
 			<li>
 				<b>Your regular routes</b>: if you save a route for pre-departure alerts, the site keeps its name,
@@ -309,7 +311,7 @@
 			</li>
 			<li>
 				<b>Your places and your page</b>: the places "My page" keeps for you (a name, a point rounded to about
-				a hundred metres, a radius and, if you choose one, a profile) and the page itself (its title and its
+				a kilometre, a radius and, if you choose one, a profile) and the page itself (its title and its
 				blocks: a card, a place, a size). The first time you open it, your circle zones are taken up as
 				places; your zones and their alerts do not change. Your home, if you give it, is kept only to about a
 				kilometre, never with an address, and is shown to nobody. The position of your browser is asked for

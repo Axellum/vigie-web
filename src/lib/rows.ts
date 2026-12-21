@@ -1,5 +1,5 @@
 // One list for hazards and warnings: what the rows of the alert list need.
-import { tOr, type Lang } from './i18n';
+import { tOr, translator, type Lang } from './i18n';
 import { pickText } from './transform';
 import type { Hazard, Level, WarningSummary } from './types';
 
@@ -43,13 +43,16 @@ export function warningRow(warning: WarningSummary): Row {
 	};
 }
 
-/** The issuer's headline in the reader's language when given, else the site's own phenomenon label. */
+/** The issuer's headline in the reader's language when given, else the site's own phenomenon label, else words that say it
+ *  has none (never a dash). */
 export function warningTitle(warning: WarningSummary, lang: Lang): string {
 	const text = pickText(warning.texts, lang);
 	return (
 		text?.headline ??
 		text?.event ??
-		(warning.phenomenon ? tOr(lang, `phen.${warning.phenomenon}`, warning.phenomenon) : '–')
+		(warning.phenomenon
+			? tOr(lang, `phen.${warning.phenomenon}`, warning.phenomenon)
+			: translator(lang)('warning.untitled'))
 	);
 }
 
