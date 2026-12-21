@@ -1,15 +1,16 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // Every page whose load reads the API through the cache of the site (`get…` and `read…` of vigie.ts, through `PAGE`) gives the
 // layout its `copy`: when one of its readings is a copy the API could not read again, the layout says so with when it was read,
 // and the page is kept 30 s at most. The pages are loaded for real, from the recorded answers that the end-to-end tests replay
 // (`e2e/mock-api.mjs`, started here on a free port); then each reading the page made, one at a time, is turned into an old copy,
-// and the page must say it. A new page that reads the API fails here until it is listed, with its address, or named among the
-// pages that say their old copy their own way.
+// and the page must say it. A new page that reads the API, itself or through a module of the server (`placeContext`,
+// `tvShared`…), fails here until it is listed, with its address, or named among the pages that say their old copy their own
+// way or that are not loaded here, each with why.
 const env = vi.hoisted(() => ({ api: '' }));
 vi.mock('$app/env/private', () => ({
 	VIGIE_API_URL: env.api,
@@ -21,7 +22,9 @@ vi.mock('$app/env/private', () => ({
 	VIGIE_WARM_LOOKUPS_PER_DAY: '500',
 	VIGIE_AURORA_LOOKUPS_PER_DAY: '500',
 	VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY: '500',
-	VIGIE_PUBLIC_ORIGIN: 'https://site.test'
+	VIGIE_PUBLIC_ORIGIN: 'https://site.test',
+	// No database: no account, the public budget of the weather.
+	DATABASE_URL: undefined
 }));
 
 /** A reading of the cache of the site. */
@@ -61,23 +64,98 @@ vi.mock('#lib/server/vigie.js', async (importOriginal) => {
 	);
 });
 
-const ROUTES = join(process.cwd(), 'src', 'routes');
+const SRC = join(process.cwd(), 'src');
+const ROUTES = join(SRC, 'routes');
+const SERVER = join(SRC, 'lib', 'server');
 const SHORT = 'public, max-age=30, s-maxage=30';
 
-/** The route ids (`surf/[id]`) of the loads that read the API through a reader of vigie.ts. */
+const filesOf = (dir: string, keep: (name: string) => boolean): string[] =>
+	readdirSync(dir).flatMap((name) => {
+		const path = join(dir, name);
+		return statSync(path).isDirectory() ? filesOf(path, keep) : keep(name) ? [path] : [];
+	});
+
+/** The top-level declarations of a module (functions, constants, classes), by name, each with its text. */
+function declarations(source: string): Map<string, string> {
+	const out = new Map<string, string>();
+	for (const chunk of source.split(/^(?=(?:export\s+)?(?:async\s+)?(?:function\*?|const|let|class)\s)/m)) {
+		const m = /^(?:export\s+)?(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/.exec(chunk);
+		if (m) out.set(m[1], chunk);
+	}
+	return out;
+}
+
+/** What a file imports from the modules of the server, by its local name: the module's file and the name there. */
+function serverImports(file: string, source: string): Map<string, [string, string]> {
+	const out = new Map<string, [string, string]>();
+	for (const [, names, spec] of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*'([^']+)'/g)) {
+		const base = spec.startsWith('#lib/')
+			? join(SRC, 'lib', spec.slice(5))
+			: spec.startsWith('.')
+				? join(dirname(file), spec)
+				: null;
+		const target = base && `${base.replace(/\.js$/, '')}.ts`;
+		if (!target?.startsWith(SERVER) || !existsSync(target)) continue;
+		for (const part of names.split(',')) {
+			const m = /^\s*([\w$]+)(?:\s+as\s+([\w$]+))?\s*$/.exec(part);
+			if (m) out.set(m[2] ?? m[1], [target, m[1]]);
+		}
+	}
+	return out;
+}
+
+/**
+ * The functions and values of the server that read the API, by file: those of vigie.ts that ask the API or its cache, then
+ * every declaration of a module of the server that uses one of them, called or handed on (`placeContext` calls `getHazards`;
+ * `tvShared` keeps `getTvPoint` in an object that `readBlocks` takes by default), until nothing more is found.
+ */
+function readers(): Map<string, Set<string>> {
+	// Comments and `typeof x` name a function without using it.
+	const code = (text: string) =>
+		text
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1')
+			.replace(/\btypeof\s+[\w$.]+/g, '');
+	const modules = filesOf(SERVER, (n) => n.endsWith('.ts') && !n.endsWith('.test.ts')).map((file) => {
+		const source = readFileSync(file, 'utf8');
+		const decls = new Map([...declarations(source)].map(([name, text]) => [name, code(text)]));
+		return { file, decls, imports: serverImports(file, source) };
+	});
+	const found = new Map(modules.map((m) => [m.file, new Set<string>()]));
+	const uses = (text: string, name: string) =>
+		new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(text);
+	const vigie = join(SERVER, 'vigie.ts');
+	for (const [name, text] of modules.find((m) => m.file === vigie)?.decls ?? [])
+		if (/\bcache\.(?:get|peek)\s*\(|\bgetJson\s*\(|\bfetchPngResponse\s*\(|\bfetch\s*\(/.test(text))
+			found.get(vigie)?.add(name);
+	for (let grew = true; grew;) {
+		grew = false;
+		for (const m of modules)
+			for (const [name, text] of m.decls) {
+				if (found.get(m.file)?.has(name)) continue;
+				const body = text.replace(/^[^\s]*\s*(?:async\s+)?(?:function\*?|const|let|class)\s+[\w$]+/, '');
+				const local = [...(found.get(m.file) ?? [])].some((r) => uses(body, r));
+				const imported = [...m.imports].some(
+					([as, [from, there]]) => found.get(from)?.has(there) && uses(body, as)
+				);
+				if (local || imported) {
+					found.get(m.file)?.add(name);
+					grew = true;
+				}
+			}
+	}
+	return found;
+}
+
+/** The route ids (`surf/[id]`) of the loads that read the API, through vigie.ts or through another module of the server. */
 function readingRoutes(): string[] {
-	const files = (dir: string): string[] =>
-		readdirSync(dir).flatMap((name) => {
-			const path = join(dir, name);
-			return statSync(path).isDirectory() ? files(path) : name === '+page.server.ts' ? [path] : [];
-		});
-	return files(ROUTES)
-		.filter((file) => {
-			const imports = [
-				...readFileSync(file, 'utf8').matchAll(/import\s*\{([^}]*)\}\s*from\s*'#lib\/server\/vigie\.js'/g)
-			];
-			return imports.some(([, names]) => /\b(get|read)[A-Z]\w*/.test(names));
-		})
+	const reading = readers();
+	return filesOf(ROUTES, (n) => n === '+page.server.ts')
+		.filter((file) =>
+			[...serverImports(file, readFileSync(file, 'utf8'))].some(([, [from, name]]) =>
+				reading.get(from)?.has(name)
+			)
+		)
 		.map((file) =>
 			relative(ROUTES, file)
 				.replace(/\\/g, '/')
@@ -91,6 +169,8 @@ interface Case {
 	/** The address of the page; its parameters, found in the recorded answers when they name one. */
 	url: (v: Vigie) => Promise<string> | string;
 	params?: (v: Vigie) => Promise<Record<string, string>> | Record<string, string>;
+	/** What this address is, when the page has more than one here. */
+	what?: string;
 }
 
 /** A spot of the recorded answers whose forecast the API gives (the first such spot of its list). */
@@ -137,26 +217,51 @@ const CASES: Record<string, Case> = {
 		url: () => '/warning/fr/x',
 		params: async (v) => ({ cc: 'fr', id: (await frenchWarning(v)).id })
 	},
-	// An alert with a forecast (a storm), so that the page reads the hazards and the forecast.
+	// An alert whose forecast comes from official messages (a tsunami), so that the page reads the hazards, the forecast and
+	// the messages.
 	'alert/[id]': {
 		url: () => '/alert/x',
 		params: async (v) => {
-			const hazard = (await v.getHazards()).value.items.find((h) => h.hasForecast);
-			if (!hazard) throw new Error('No hazard with a forecast in the recorded answers');
-			return { id: hazard.id };
+			for (const hazard of (await v.getHazards()).value.items.filter((h) => h.hasForecast))
+				if ((await v.getForecast(hazard.id))?.value.messages.length) return { id: hazard.id };
+			throw new Error('No hazard with a forecast from official messages in the recorded answers');
 		}
-	}
+	},
+	// The pages of a place, chosen in the browser: the hazards and the lists of countries (`placeContext`).
+	near: { url: () => '/near' },
+	home: { url: () => '/home' }
 };
 
-// The pages that say an old copy their own way, near what it concerns: the layout does not repeat it.
+// More addresses of a page listed above, whose load reads otherwise.
+const MORE: [string, Case][] = [
+	// A screen being set up, without a spot: the list of the spots.
+	['tv', { url: () => '/tv', what: 'without a spot' }]
+];
+
+// The pages that say an old copy their own way, near what it concerns: the layout does not repeat it. Not all their readings
+// yet: what is left is said, for the next change.
 const OWN_WAY: Record<string, string> = {
 	// Its alerts and warnings, in its list (`list.staleHazards`, `StaleWarnings`), kept by the browser under the same bound.
 	'': 'the home map',
-	// `overview.stale` and `data.stale`, in their own words, beside the data they concern.
-	'sea/[[activity=activity]]': 'the sea map',
+	// `overview.stale` and `data.stale`, in their own words, beside the data they concern; their Cache-Control stays at its usual
+	// time with an old copy.
+	'sea/[[activity=activity]]': 'the sea map: not yet the surf figures of its pins (`read.stale`)',
 	'sea/buoys': 'the buoys',
-	'sea/places/[id]': 'a place of the coast',
-	surf: 'the surf spots'
+	'sea/places/[id]': 'a place of the coast: not yet the place itself (`found`) nor its neighbours',
+	surf: 'the surf spots: not yet the list of spots it falls back to (`getSurfSpots`)',
+	// When its data were read, on its banner (`freshLabel`); it needs an account (a database).
+	'tv/p/[token]': 'the screen of a shared page'
+};
+
+// The pages that read the API and are not loaded here, with why.
+const NOT_HERE: Record<string, string> = {
+	// Its `copy` is that of `placeContext`, loaded here through /near and /home.
+	me: 'needs an account (a database)',
+	// The list of the served countries only (`servedCodes`), for the map of the zones: it does not say its copy.
+	account: 'needs an account; the served countries only',
+	'account/zones/new': 'needs an account; the served countries only',
+	// A page of its own, shown by a desktop app, with nothing of the site around it: it does not say an old copy yet.
+	widget: 'the widget of the desktop app'
 };
 
 /** A free port on this machine, for the recorded API of this test only (not the fixed ports of the end-to-end tests). */
@@ -212,7 +317,7 @@ async function loadPage(route: string, c: Case, v: Vigie) {
 
 describe('every page read through the cache of the site gives the layout its old copy', () => {
 	it('is listed here, or named among the pages that say it their own way', () => {
-		expect(readingRoutes()).toEqual(Object.keys({ ...CASES, ...OWN_WAY }).sort());
+		expect(readingRoutes()).toEqual(Object.keys({ ...CASES, ...OWN_WAY, ...NOT_HERE }).sort());
 	});
 
 	it('/: the home map says its old alerts itself, and gives the browser when the site last read them fresh', async () => {
@@ -231,8 +336,8 @@ describe('every page read through the cache of the site gives the layout its old
 		spy.old = null;
 	});
 
-	for (const [route, c] of Object.entries(CASES)) {
-		it(`/${route}: fresh, nothing to say; each of its readings from an old copy, said with when it was read`, async () => {
+	for (const [route, c] of [...Object.entries(CASES), ...MORE]) {
+		it(`/${route}${c.what ? `, ${c.what}` : ''}: fresh, nothing to say; each of its readings from an old copy, said with when it was read`, async () => {
 			const v = await import('#lib/server/vigie.js');
 			spy.old = null;
 			const fresh = await loadPage(route, c, v);
@@ -246,6 +351,146 @@ describe('every page read through the cache of the site gives the layout its old
 				expect(old.data.copy, `${reader} from an old copy`).toEqual({ stale: true, at: Math.min(...first) });
 				// Kept 30 s, or not kept at all (a screen, the page that sets one up), never for its usual time.
 				expect([SHORT, 'no-cache', undefined], `${reader}: Cache-Control`).toContain(old.cache);
+			}
+			spy.old = null;
+		}, 30_000);
+	}
+});
+
+// Every answer of /data/* that sets its Cache-Control from a reading of the cache (`cacheHeaders`, `radarListHeaders`) is asked
+// for real, then with each of its readings an old copy: it must then be kept 30 s at most, never for its usual time (a route
+// that drops `stale` would keep an old copy as long as a fresh one). Those that cannot be asked here are named, with why; the
+// walk of their text (staleRoutes.test.ts) still reads them.
+const answers = import.meta.glob<{ GET: (event: never) => Promise<Response> }>(
+	'../../routes/data/**/+server.ts'
+);
+
+const PARIS = 'lat=48.85&lon=2.35';
+const DATA: Record<string, Case> = {
+	'aurora.json': { url: () => '/data/aurora.json' },
+	'aurora-oval.json': { url: () => '/data/aurora-oval.json' },
+	'avalanches.json': { url: () => '/data/avalanches.json?lat=44.9&lon=6.65' },
+	'card.json': { url: () => `/data/card.json?${PARIS}` },
+	'catnat.json': { url: () => `/data/catnat.json?${PARIS}` },
+	'climate.json': { url: () => `/data/climate.json?${PARIS}&month=8` },
+	'cloud-field': { url: () => '/data/cloud-field' },
+	'drought.json': { url: () => `/data/drought.json?${PARIS}` },
+	'eclipse-map.json': { url: () => '/data/eclipse-map.json?date=2027-08-02' },
+	'fires/[level]/[tile].json': {
+		url: () => '/data/fires/dots/104_37.json',
+		params: () => ({ level: 'dots', tile: '104_37' })
+	},
+	'eclipse.json': { url: () => `/data/eclipse.json?date=2027-08-02&${PARIS}` },
+	'events.json': { url: () => '/data/events.json' },
+	'forecast/[id].json': {
+		url: () => '/data/forecast/x.json',
+		params: async (v) => {
+			const hazard = (await v.getHazards()).value.items.find((h) => h.hasForecast);
+			if (!hazard) throw new Error('No hazard with a forecast in the recorded answers');
+			return { id: hazard.id };
+		}
+	},
+	'hazards.json': { url: () => '/data/hazards.json' },
+	'point.json': { url: () => `/data/point.json?${PARIS}` },
+	'pollens.json': { url: () => `/data/pollens.json?${PARIS}` },
+	'radar.json': { url: () => '/data/radar.json?area=france' },
+	'radar/france/nowcast': { url: () => '/data/radar/france/nowcast' },
+	'rain-field': { url: () => '/data/rain-field' },
+	'rain-observed': { url: () => '/data/rain-observed' },
+	'sargassum.json': { url: () => '/data/sargassum.json' },
+	'sea-places.json': {
+		url: () => '/data/sea-places.json?lat=48.65&lon=-2.03&type=bathing&radius_km=2&limit=10'
+	},
+	'spot/[id].json': {
+		url: () => '/data/spot/x.json',
+		params: async (v) => ({ id: await spotWithForecast(v) })
+	},
+	'surf.json': { url: () => '/data/surf.json' },
+	'tides.json': { url: () => '/data/tides.json?lat=48.649&lon=-2.026' },
+	'tides/[level]/[tile].json': {
+		url: () => '/data/tides/w/5_1.json',
+		params: () => ({ level: 'w', tile: '5_1' })
+	},
+	'travel.json': { url: () => '/data/travel.json' },
+	'warning/[cc]/[id].json': {
+		url: () => '/data/warning/fr/x.json',
+		params: async (v) => ({ cc: 'fr', id: (await frenchWarning(v)).id })
+	},
+	'warnings.json': { url: () => '/data/warnings.json?cc=FR' },
+	'warnings/[cc].json': { url: () => '/data/warnings/fr.json', params: () => ({ cc: 'fr' }) },
+	'wind-field.json': { url: () => '/data/wind-field.json' },
+	'wind.json': { url: () => '/data/wind.json?bbox=-6,41,10,52' }
+};
+const DATA_NOT_HERE: Record<string, string> = {
+	// Its answer says `stale`, but its towns are read cell by cell (`getTowns`), not as one reading with its time.
+	'towns.json': 'the towns, read cell by cell',
+	// An old copy of the surf overview (the figures of the pins) is neither said nor kept shorter: the next change, with the sea
+	// pages (`read.stale` of the sea map).
+	'sea.json': 'the sea map: not yet its surf overview'
+};
+
+/** The folders under src/routes/data of the answers that set a Cache-Control from the cache. */
+function cachedAnswers(): string[] {
+	const DATA_ROOT = join(ROUTES, 'data');
+	return filesOf(DATA_ROOT, (n) => n === '+server.ts')
+		.filter((file) => /\b(?:cacheHeaders|radarListHeaders)\(/.test(readFileSync(file, 'utf8')))
+		.map((file) =>
+			relative(DATA_ROOT, file)
+				.replace(/\\/g, '/')
+				.replace(/\/\+server\.ts$/, '')
+		)
+		.sort();
+}
+
+/** The answer asked for real: its status, its Cache-Control and the readings it made. */
+async function ask(file: string, c: Case, v: Vigie) {
+	const url = new URL(await c.url(v), 'https://site.test');
+	const params = (await c.params?.(v)) ?? {};
+	const { GET } = await answers[`../../routes/data/${file}/+server.ts`]();
+	spy.made = [];
+	let response: Response;
+	try {
+		response = await GET({
+			params,
+			url,
+			request: new Request(url),
+			locals: { lang: 'fr' },
+			setHeaders: () => {},
+			getClientAddress: () => '127.0.0.1',
+			cookies: { get: () => undefined }
+		} as never);
+	} catch (e) {
+		response = new Response(null, { status: (e as { status?: number }).status ?? 500 });
+	}
+	return { status: response.status, cache: response.headers.get('cache-control'), made: [...spy.made] };
+}
+
+/** Kept 30 s at most by a browser and by a proxy (or not kept at all). */
+function keptAtMost30(cache: string | null): boolean {
+	if (!cache) return false;
+	if (/\bno-(?:store|cache)\b/.test(cache)) return true;
+	const age = (name: string) => Number(new RegExp(`(?:^|[\\s,])${name}=(\\d+)`).exec(cache)?.[1] ?? NaN);
+	return age('max-age') <= 30 && (Number.isNaN(age('s-maxage')) || age('s-maxage') <= 30);
+}
+
+describe('every /data/* answer read through the cache of the site is kept 30 s at most from an old copy', () => {
+	it('is asked here, or named with why', () => {
+		expect(cachedAnswers()).toEqual(Object.keys({ ...DATA, ...DATA_NOT_HERE }).sort());
+	});
+
+	for (const [file, c] of Object.entries(DATA)) {
+		it(`/data/${file}: each of its readings from an old copy, a Cache-Control of 30 s at most`, async () => {
+			const v = await import('#lib/server/vigie.js');
+			spy.old = null;
+			const fresh = await ask(file, c, v);
+			expect(fresh.status, 'fresh').toBe(200);
+			const readers = [...new Set(fresh.made.map((m) => m.reader))];
+			expect(readers.length, 'the answer reads nothing').toBeGreaterThan(0);
+			for (const reader of readers) {
+				spy.old = reader;
+				const old = await ask(file, c, v);
+				expect(old.status, `${reader} from an old copy`).toBe(200);
+				expect(keptAtMost30(old.cache), `${reader} from an old copy: ${old.cache}`).toBe(true);
 			}
 			spy.old = null;
 		}, 30_000);
