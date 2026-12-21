@@ -23,7 +23,8 @@
 	const areas = $derived.by(() => {
 		const map = new Map<string, typeof warnings>();
 		for (const w of warnings) {
-			const area = w.area ?? '–';
+			// The warnings without an area together, under words that say so ('' is their key, never written).
+			const area = w.area ?? '';
 			map.set(area, [...(map.get(area) ?? []), w]);
 		}
 		return [...map.entries()]
@@ -90,10 +91,10 @@
 					{#each areas as group (group.area)}
 						<div class="area card">
 							<h3>
-								{#if group.area !== '–'}
+								{#if group.area !== ''}
 									<a href="/country/{data.cc.toLowerCase()}/{slug(group.area)}">{group.area}</a>
 								{:else}
-									–
+									{tr('country.noArea')}
 								{/if}
 							</h3>
 							<div class="list">

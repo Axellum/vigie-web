@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
@@ -180,8 +181,13 @@ data class WidgetColors(
   fun temperature(c: Double?, digits: Int = 0): Color =
     if (c == null) text else TempScale.table(if (isLight) TempScale.Theme.Light else TempScale.Theme.Dark, grounds).of(c, digits)
 
-  /** Color for a rain intensity in mm/h. */
-  fun rainOf(mmH: Double): Color = if (mmH >= 3.0) rainHeavy else if (mmH >= 1.0) rain else rainLight
+  /** The colour of a rain rate in mm/h, by its word ([RainRate]): light under 2, moderate under 8, heavy from 8. */
+  fun rainOf(mmH: Double): Color =
+    when (RainRate.level(mmH)) {
+      RainRate.Level.Heavy -> rainHeavy
+      RainRate.Level.Moderate -> rain
+      RainRate.Level.Light -> rainLight
+    }
 
   /** Color for a semantic tone key (`red`, `orange`, `yellow`, `rain`, `green`, `route`, `neutral`). */
   fun tone(name: String): Color =

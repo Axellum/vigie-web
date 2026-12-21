@@ -2,7 +2,7 @@
 	import type { Lang } from '#lib/i18n.js';
 	import type { TvParams } from '../params.js';
 	import { cardLabel, clockAt, dateAt, type SharedScreen } from '../shared.js';
-	import { tvText } from '../text.js';
+	import { freshText, tvText } from '../text.js';
 	import AirTile from './AirTile.svelte';
 	import AuroraTile from './AuroraTile.svelte';
 	import HazardsTile from './HazardsTile.svelte';
@@ -53,7 +53,7 @@
 	data-refresh={params.refreshSeconds}
 	data-reload={params.reloadHours}
 	data-lang={lang}
-	data-offline={tvText(lang, 'offline', { time: freshLabel ?? '–' })}
+	data-offline={freshText(lang, 'offline', freshLabel)}
 >
 	<div class="tv-frame">
 		<div class="tv-shift" id="tv-shift">
@@ -130,9 +130,9 @@
 			class="tv-banner{screen.stale ? ' tv-banner-on' : ''}"
 			id="tv-banner"
 			role="status"
-			data-stale={tvText(lang, 'staleData', { time: freshLabel ?? '–' })}
+			data-stale={freshText(lang, 'staleData', freshLabel)}
 		>
-			{screen.stale ? tvText(lang, 'staleData', { time: freshLabel ?? '–' }) : ''}
+			{screen.stale ? freshText(lang, 'staleData', freshLabel) : ''}
 		</div>
 	</div>
 </div>

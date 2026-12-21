@@ -2,7 +2,7 @@
 // where the API has one (Kartverket in Norway, NOAA CO-OPS near its harmonic stations), the API's global model elsewhere. A
 // sentence never says "computed by Vigie with the model" under a service's prediction, nor names a service under the model's tide.
 import { number } from './format';
-import { translator, type Lang } from './i18n';
+import { translator, type Key, type Lang } from './i18n';
 import type { TideCurve } from './tides';
 
 export type TideService = 'kartverket' | 'coops' | 'other';
@@ -31,27 +31,40 @@ const OF = { kartverket: 'tide.ofKartverket', coops: 'tide.ofCoops', other: 'tid
 export function tideSourceText(lang: Lang, curve: TideCurve): TideSourceText {
 	const tr = translator(lang);
 	// The model's point is a cell up to 30 km away, said to the kilometre; a CO-OPS station is within 10 km, said to 100 m.
-	const km = (digits: number) =>
-		curve.cell?.distanceKm != null ? number(lang, curve.cell.distanceKm, digits) : '–';
+	// Each part of the sentence whose value is unknown is left out with its words, never written « – ».
+	const distance = curve.cell?.distanceKm ?? null;
+	const part = (key: Key, known: boolean, params: Record<string, string>) => (known ? tr(key, params) : '');
+	const km = (key: Key, digits: number) =>
+		part(key, distance != null, { km: distance != null ? number(lang, distance, digits) : '' });
 	const service = tideService(curve);
 	if (!service)
 		return {
 			title: tr('tide.source'),
 			note: tr('card.tideNote'),
-			origin: tr('tide.computed', { model: curve.model ?? '–', km: km(0) }),
+			origin: tr('tide.computed', {
+				theModel: curve.model ? tr('tide.part.theModel', { model: curve.model }) : tr('tide.part.aModel'),
+				atKm: km('tide.part.atKm', 0)
+			}),
 			limits: tr('tide.limits')
 		};
-	const station = curve.prediction.stationName ?? curve.prediction.stationId ?? '–';
+	const station = curve.prediction.stationName ?? curve.prediction.stationId ?? null;
+	const known = { station: station ?? '' };
 	const of = tr(OF[service]);
 	return {
 		title: tr('tide.sourceOfficial', { of }),
 		note: tr('card.tideNoteOfficial', { of }),
 		origin:
 			service === 'kartverket'
-				? tr('tide.officialKartverket', { station })
+				? tr('tide.officialKartverket', { fromGauge: part('tide.part.fromGauge', station != null, known) })
 				: service === 'coops'
-					? tr('tide.officialCoops', { station, km: km(1) })
-					: tr('tide.officialOther', { model: curve.model ?? '–', station }),
+					? tr('tide.officialCoops', {
+							atStation: part('tide.part.atStation', station != null, known),
+							kmAway: km('tide.part.kmAway', 1)
+						})
+					: tr('tide.officialOther', {
+							byModel: part('tide.part.byModel', curve.model != null, { model: curve.model ?? '' }),
+							station: part('tide.part.station', station != null, known)
+						}),
 		limits: tr('tide.limitsOfficial')
 	};
 }

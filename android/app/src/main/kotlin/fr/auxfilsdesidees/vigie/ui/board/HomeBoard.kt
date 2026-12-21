@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RainRate
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.asin
@@ -419,8 +420,13 @@ object HomeBoard {
   /** Whether a quarter hour of AROME-PI rains: its kind, or an amount of 0,05 mm at least (as the rain tile says it, [nextShower]). */
   fun rainsAt(s: fr.auxfilsdesidees.vigie.data.ShortStep): Boolean = (s.precipitation != null && s.precipitation != "none") || (s.rainMm != null && s.rainMm >= 0.05)
 
-  private fun intensity(r: Double): String =
-    if (Lang.en) (if (r >= 3) "heavy" else if (r >= 1) "moderate" else "light") else if (r >= 3) "forte" else if (r >= 1) "modérée" else "faible"
+  /** The word of a rain rate in mm/h ([RainRate]): « faible » under 2, « modérée » under 8, « forte » from 8. */
+  internal fun intensity(r: Double): String =
+    when (RainRate.level(r)) {
+      RainRate.Level.Heavy -> Lang.pick("forte", "heavy")
+      RainRate.Level.Moderate -> Lang.pick("modérée", "moderate")
+      RainRate.Level.Light -> Lang.pick("faible", "light")
+    }
 
   /** After a dry hour: when the next rain comes, or until when it stays dry; empty when the forecast does not say. */
   fun nextRain(p: PointNow, now: Long, after: Long): String {
@@ -1131,10 +1137,12 @@ object HomeBoard {
       else if (from <= now) "$w jusqu’à ${day(to)}${hm(to, off)}" else "$w ${day(from)}de ${hm(from, off)} à ${hm(to, off)}"
     val v = peak.lightningPer100km2
     val vt = if (v >= 1) fmt(v.roundToLong().toDouble()) else fmt(v, 1)
+    // « 0,5 éclair », « 1 éclair », « 2 éclairs »: the singular under 2 in French; « 1 strike », « 0.5 strikes » in English.
+    val bolts = if (Lang.en) (if (vt == "1") "strike" else "strikes") else if (v < 1 || v.roundToLong() < 2) "éclair" else "éclairs"
     val pk = peak.toUtc - 3600
     val sub =
-      if (Lang.en) (if (pk <= now) "Strongest now · $vt strikes / 100${NBSP}km²" else "Strongest about ${hm(pk, off)} · $vt strikes / 100${NBSP}km²")
-      else if (pk <= now) "Le plus fort maintenant · $vt éclairs / 100${NBSP}km²" else "Le plus fort vers ${hm(pk, off)} · $vt éclairs / 100${NBSP}km²"
+      if (Lang.en) (if (pk <= now) "Strongest now · $vt $bolts / 100${NBSP}km²" else "Strongest about ${hm(pk, off)} · $vt $bolts / 100${NBSP}km²")
+      else if (pk <= now) "Le plus fort maintenant · $vt $bolts / 100${NBSP}km²" else "Le plus fort vers ${hm(pk, off)} · $vt $bolts / 100${NBSP}km²"
     return StormTile(head, sub, rank)
   }
 

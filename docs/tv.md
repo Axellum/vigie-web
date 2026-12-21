@@ -67,9 +67,9 @@ shown with a button to copy it and a link to open it.
 - **Temperature of the water**: in the card of the sky, "water 17°", with "model value" under it. It is the temperature of
   an ocean model (Météo-France, Copernicus Marine) for a cell of about 8 km, rounded to the degree, **not a measurement at the
   beach**: near a river mouth, in a lagoon or in the surf it can differ by degrees, which is why the card says what it is.
-  When the API gives none, the card shows a dash and "not available". The credit of that answer joins the ones at the foot of
+  When the API gives none, the card says "water" and "not available", without a figure. The credit of that answer joins the ones at the foot of
   the screen while the temperature is shown. (Needs a Vigie API that gives `marine.sea_surface_temperature_c`.)
-- **Old data** older than 30 minutes are said on the screen ("data of hh:mm").
+- **Old data** older than 30 minutes are said on the screen ("data of hh:mm", or "old data" when their time is not known).
 - **Credits and warning** are always at the foot of the screen: a television cannot follow a link. The QR code in a
   corner opens the full page of the place on a phone.
 
@@ -100,7 +100,8 @@ panel for each block of the page, in the order the person set, and above it the 
   `m/s`/`mph`, `m`/`ft`) and language of its account; public `/tv` routes keep `°C`, `kn` and `m`. A page of more than 12
   blocks shows the first 12 (`MAX_PANELS`).
 - **The clock.** It is the clock of the first place whose weather answered (the API gives the offset of the time zone of
-  each point). Without one the clock stays empty, and the times of the tides are dashes: the screen does not write the hour
+  each point). Without one the clock stays empty, the tides are said without their times ("HW · LW") and the best moment of a surf spot is
+  left out: the screen does not write the hour
   of another zone. The day and the night follow the sun of that first place, worked out by `src/lib/tv/sun.ts` (the
   sunrise equation, within two minutes of the sun the API gives for a spot, checked against a recorded answer).
 - **The address.** `d`, `theme`, `r` and `reload` mean the same as above. The language is the account's, not the browser's.
@@ -144,7 +145,7 @@ browsers do not know.
 One screen or a hundred cost the API the same: the site keeps what it reads (the verdicts, the forecast and the tide of
 a spot 10 minutes, the weather of the sky and the rain of the hour 15 minutes) and every screen reads the site. A spot
 costs at most 96 requests a day to the API, whatever the number of screens. The weather by place has a share of its own,
-`VIGIE_TV_POINT_LOOKUPS_PER_DAY` (5,000 by default, 96 a day for each of the 51 spots): beyond it the sky card shows a dash,
+`VIGIE_TV_POINT_LOOKUPS_PER_DAY` (5,000 by default, 96 a day for each of the 51 spots): beyond it the sky card says "no data",
 the rain says "not read" and the rest of the screen is not affected.
 
 Neighbouring places share a cell of the API's grid (0.05°, about 5 km): the beaches of the Landes and the Basque coast in

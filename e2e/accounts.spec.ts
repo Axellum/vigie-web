@@ -170,7 +170,7 @@ test('the data of an account can be downloaded, and deleting it leaves nothing',
 		const [pageRow] = await sql`
 			insert into pages (id, user_id, title) values (gen_random_uuid(), ${user.id}, 'Ma page') returning id`;
 		await sql`
-			insert into places (id, user_id, name, lat, lon) values (gen_random_uuid(), ${user.id}, 'Plage', 43.666, -1.445)`;
+			insert into places (id, user_id, name, lat, lon) values (gen_random_uuid(), ${user.id}, 'Plage', 43.67, -1.45)`;
 		await sql`
 			insert into page_links (token_hash, page_id, user_id, label)
 			values (decode('0a0b0c', 'hex'), ${pageRow.id}, ${user.id}, 'Cuisine')`;
@@ -179,7 +179,7 @@ test('the data of an account can be downloaded, and deleting it leaves nothing',
 		expect(exported.account.name).toBe(name);
 		expect(exported.passkeys).toHaveLength(1);
 		expect(JSON.stringify(exported)).not.toContain('public_key');
-		expect(exported.places).toMatchObject([{ name: 'Plage', kind: 'place', lat: 43.666, lon: -1.445 }]);
+		expect(exported.places).toMatchObject([{ name: 'Plage', kind: 'place', lat: 43.67, lon: -1.45 }]);
 		expect(exported.pages).toMatchObject([{ title: 'Ma page', blocks: [] }]);
 		expect(exported.page_links).toMatchObject([{ label: 'Cuisine', revoked_at: null }]);
 		expect(exported.account.prefs).toEqual({});
@@ -474,7 +474,7 @@ test('the alerts of a place are a zone: turned on, followed when the place chang
 		// PostgreSQL session to everybody, and a statement in several steps can be cut by the site's own queries.
 		const [user] = await sql.unsafe(`select id from users where name = '${name}'`);
 		await sql.unsafe(
-			`insert into places (id, user_id, name, lat, lon, radius_km) values (gen_random_uuid(), '${user.id}', 'Plage', 43.666, -1.445, 25)`
+			`insert into places (id, user_id, name, lat, lon, radius_km) values (gen_random_uuid(), '${user.id}', 'Plage', 43.67, -1.45, 25)`
 		);
 		const zones = async () =>
 			(await sql.unsafe(
@@ -505,8 +505,8 @@ test('the alerts of a place are a zone: turned on, followed when the place chang
 		expect(zone).toMatchObject({
 			name: 'Plage',
 			kind: 'circle',
-			lat: 43.666,
-			lon: -1.445,
+			lat: 43.67,
+			lon: -1.45,
 			radius_km: 25,
 			min_level: 'YELLOW'
 		});
@@ -672,14 +672,14 @@ test('the places of this browser are added to the account only when asked, and "
 		await page.getByRole('link', { name: 'Ajouter à ma page' }).click();
 		await expect(page).toHaveURL(/\/me\/places#42\.306,9\.15,10$/);
 		await expect(page.getByRole('heading', { level: 2, name: 'Nouveau lieu' })).toBeVisible();
-		await expect(page.locator('#picked')).toContainText('42.306, 9.150');
+		await expect(page.locator('#picked')).toContainText('42.31, 9.15');
 		await expect(page.getByLabel('Rayon regardé')).toHaveValue('10');
 		await page.getByLabel('Nom du lieu').fill('Mon village');
 		await page.getByRole('button', { name: 'Enregistrer' }).click();
 		await expect(page.locator('.status')).toHaveText('Le lieu est ajouté.');
 		expect((await stored()).at(-1)).toMatchObject({
 			name: 'Mon village',
-			lat: 42.306,
+			lat: 42.31,
 			lon: 9.15,
 			radius_km: 10
 		});
@@ -975,8 +975,9 @@ test('zones: a place from near me, a country, a drawn zone; checked, exported, d
 	await page.getByLabel('Niveau le plus bas').selectOption('ORANGE');
 	await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 	await expect(page).toHaveURL(/\/account#zones$/);
+	// The account keeps the centre to 0.01° (about 1 km, migration 022), not the point chosen.
 	await expect(page.locator('.zones li').filter({ hasText: 'Corte' })).toContainText(
-		'25 km autour de 42.306, 9.150'
+		'25 km autour de 42.310, 9.150'
 	);
 	await expect(page.locator('.zones li').filter({ hasText: 'Corte' })).toContainText('Orange et plus');
 
@@ -1016,7 +1017,8 @@ test('zones: a place from near me, a country, a drawn zone; checked, exported, d
 	await page.getByLabel('Nom de la zone').fill('Triangle');
 	await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 	const triangle = page.locator('.zones li').filter({ hasText: 'Triangle' });
-	await expect(triangle).toContainText('Zone dessinée, 3 coins');
+	// Kept as the cells of 0.01° it covers: described by its surface, not by its corners.
+	await expect(triangle).toContainText(/Zone dessinée, [\d\s\u202f,]+ km²/);
 	await triangle.getByRole('link', { name: 'Voir' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Triangle' })).toBeVisible();
 
@@ -1094,7 +1096,7 @@ test.describe(() => {
 		await page.getByLabel('Nom de la zone').fill('Triangle');
 		await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 		await expect(page.locator('.zones li').filter({ hasText: 'Triangle' })).toContainText(
-			'Zone dessinée, 3 coins'
+			/Zone dessinée, [\d\s\u202f,]+ km²/
 		);
 	});
 });
@@ -1117,17 +1119,15 @@ test('a place of the account keeps its profile, and near me offers it once signe
 	await expect(page).toHaveURL(/\/account#zones$/);
 	const zone = page.locator('.zones li').filter({ hasText: 'Côte' });
 	await expect(zone).toContainText('profil Surf');
-	await expect(zone.getByRole('link', { name: 'Voir' })).toHaveAttribute(
-		'href',
-		'/near#43.483,-1.559,50,surf'
-	);
+	// The account keeps its centre to 0.01° (migration 022).
+	await expect(zone.getByRole('link', { name: 'Voir' })).toHaveAttribute('href', '/near#43.48,-1.56,50,surf');
 
 	// Near me lists it under the account; a new profile chosen there is kept in the account.
 	await page.goto('/near');
 	const places = page.getByRole('navigation', { name: 'Mes lieux' });
 	await expect(places.getByText('Mon compte')).toBeVisible();
 	await places.getByRole('link', { name: 'Côte' }).click();
-	await expect(page).toHaveURL(/#43\.483,-1\.559,50,surf$/);
+	await expect(page).toHaveURL(/#43\.48,-1\.56,50,surf$/);
 	await expect(page.getByRole('heading', { level: 2, name: 'Côte' })).toBeVisible();
 	await expect(page.getByText(/Ce lieu est une zone de votre compte/)).toBeVisible();
 	await expect(page.getByRole('link', { name: /Surveiller cet endroit/ })).toHaveCount(0);

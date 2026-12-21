@@ -3,6 +3,8 @@
 	import { creditText } from '#lib/credits.js';
 	import { dateTime, number } from '#lib/format.js';
 	import { countryName, translator, type Key, type Lang } from '#lib/i18n.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { rainTone } from '#lib/widget/stripTones.js';
 	import type { Place } from '#lib/near.js';
 	import { placeName, placeRegion, type PlaceMatch } from '#lib/places.js';
 	import { isIgnPlace } from '#lib/ignPlaces.js';
@@ -847,10 +849,14 @@
 						<span class="slot-delta data">{formatDelta(slot.deltaMin)}</span>
 						<span class="slot-time data">{formatClock(slot.departureUtc)}</span>
 						<span class="pill {riskPillClass(slot.risk)}">{riskLabel(slot.risk)}</span>
-						<span class="slot-metrics data muted">
-							{slot.peakRainMmH !== null ? `${number(lang, slot.peakRainMmH, 1)} mm/h` : '–'} ·
-							{slot.peakGustKmh !== null ? `${Math.round(slot.peakGustKmh)} km/h` : '–'}
-						</span>
+						<!-- The peak of rain and of gusts, each when known, the separator only between two. -->
+						{#if slot.peakRainMmH !== null || slot.peakGustKmh !== null}<span class="slot-metrics data muted">
+								{#if slot.peakRainMmH !== null}<span style:color={rainTone(siteTheme.tone, slot.peakRainMmH)}
+										>{number(lang, slot.peakRainMmH, 1)} mm/h</span
+									>{/if}{#if slot.peakRainMmH !== null && slot.peakGustKmh !== null}{' · '}{/if}{#if slot.peakGustKmh !== null}{Math.round(
+										slot.peakGustKmh
+									)} km/h{/if}
+							</span>{/if}
 					</button>
 				{/each}
 			</div>
@@ -891,6 +897,7 @@
 			<ol class="stop-list">
 				{#each route.displayedSamples as ws (ws.index)}
 					{@const sample = route.plan.samples[ws.index]}
+					{@const ele = sample?.eleM ?? null}
 					<li
 						class="stop-item"
 						class:selected={route.selectedSampleIndex === ws.index}
@@ -909,37 +916,43 @@
 								<span class="pill {riskPillClass(ws.risk)}">{riskLabel(ws.risk)}</span>
 							</div>
 							<div class="stop-metrics data small">
-								<span>{sample ? formatDistance(sample.distM) : '–'}</span>
-								<span>{ws.tempC !== null ? `${number(lang, ws.tempC, 0)} °C` : '–'}</span>
-								<span>
-									{ws.rainMmH !== null
-										? tr('route.stopRain', { mm: number(lang, ws.rainMmH, 1) })
-										: `${tr('card.weather')}: –`}
-								</span>
-								<span>
-									{ws.precipProbPct !== null
-										? tr('route.stopProb', { pct: Math.round(ws.precipProbPct) })
-										: tr('route.stopProbMissing')}
-								</span>
-								<span>
-									{ws.gustKmh !== null
-										? tr('route.stopGusts', { v: Math.round(ws.gustKmh) })
-										: tr('route.stopGustsMissing')}
-								</span>
+								<!-- Each figure of a stop when known: an unknown one is left out with its words. -->
+								{#if sample}<span>{formatDistance(sample.distM)}</span>{/if}
+								{#if ws.tempC !== null}<span>{number(lang, ws.tempC, 0)} °C</span>{/if}
+								{#if ws.rainMmH !== null}
+									{@const [before, after] = tr('route.stopRain', { mm: '\u0000' }).split('\u0000')}
+									<span>
+										<!-- The rate in the colour of its class of the radar, as the card's; the word in the ink of the panel. -->
+										{before}<span style:color={rainTone(siteTheme.tone, ws.rainMmH)}
+											>{number(lang, ws.rainMmH, 1)}</span
+										>{after}
+									</span>
+								{/if}
+								<!-- An unknown probability is left out with its word: never « 0 % », never a dash. -->
+								{#if ws.precipProbPct !== null}
+									<span>{tr('route.stopProb', { pct: Math.round(ws.precipProbPct) })}</span>
+								{/if}
+								{#if ws.gustKmh !== null}
+									<span>{tr('route.stopGusts', { v: Math.round(ws.gustKmh) })}</span>
+								{/if}
 								{#if ws.hailKgM2 !== null && ws.hailKgM2 > 0}
 									<span>{tr('route.stopHail', { v: number(lang, ws.hailKgM2, 1) })}</span>
 								{/if}
 							</div>
-							<div class="stop-ele small muted">
-								{#if sample?.eleM !== null && sample?.eleM !== undefined}
-									<span>{tr('route.stopElevation', { m: Math.round(sample.eleM) })}</span>
-								{:else}
-									<span>{tr('route.stopElevationMissing')}</span>
-								{/if}
-								{#if ws.elevationCorrectedM !== null}
-									<span>· {tr('route.stopElevationCorrected', { m: ws.elevationCorrectedM })}</span>
-								{/if}
-							</div>
+							{#if ele !== null || ws.elevationCorrectedM !== null}
+								<div class="stop-ele small muted">
+									{#if ele !== null}
+										<span>{tr('route.stopElevation', { m: Math.round(ele) })}</span>
+									{/if}
+									{#if ws.elevationCorrectedM !== null}
+										<span
+											>{ele !== null ? '· ' : ''}{tr('route.stopElevationCorrected', {
+												m: ws.elevationCorrectedM
+											})}</span
+										>
+									{/if}
+								</div>
+							{/if}
 						</button>
 						<div class="stop-actions">
 							{#if inRulerRange(ws.t)}

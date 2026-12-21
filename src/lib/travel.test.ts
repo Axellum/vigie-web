@@ -149,9 +149,13 @@ describe('the health answer', () => {
 		expect(healthText('en', 'healthNone', cdc)).toBe('No CDC notice names this country.');
 		// The CDC's words stay in English, apart; the French colon has its space.
 		const notice = { ...cdc.items[0], published: null, level: 2, levelText: 'Practice Enhanced Precautions' };
-		expect(healthItemNote('fr', notice).text).toMatch(/^· .* · niveau 2 du CDC : $/);
+		// An unknown date is left out with its separator, never « · – »; a known one before the level.
+		expect(healthItemNote('fr', notice).text).toBe('· niveau 2 du CDC : ');
+		expect(healthItemNote('fr', { ...notice, published: 1_797_000_000 }).text).toMatch(
+			/^· \d+ \S+ \d{4} · niveau 2 du CDC : $/
+		);
 		expect(healthItemNote('en', notice)).toEqual({
-			text: expect.stringMatching(/ · CDC level 2: $/),
+			text: '· CDC level 2: ',
 			english: 'Practice Enhanced Precautions'
 		});
 		expect(healthItemNote('fr', ecdc.items[0]).english).toBeNull();

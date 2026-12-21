@@ -96,7 +96,7 @@
 			{/if}
 		</svg>
 		<div class="index">
-			<span class="big" style:--c={colour}>{number(lang, eaqi, 0)}</span>
+			{#if eaqi != null}<span class="big" style:--c={colour}>{number(lang, eaqi, 0)}</span>{/if}
 			{#if band}<span class="band" style:--c={colour}>{tr(`wc.air.band.${band}` as Key)}</span>{/if}
 			<span class="muted small">{tr('air.eaqiScale')}</span>
 			{#if air.usAqi != null}<span class="small">{tr('air.usAqi', { v: number(lang, air.usAqi, 0) })}</span

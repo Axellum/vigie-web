@@ -430,7 +430,7 @@
 				<div>
 					<dt>{surfText(lang, 'tide')}</dt>
 					<dd>
-						<b>{tideTrend ? surfText(lang, `trend.${tideTrend}`) : '—'}</b>{#if tideNext}<small
+						{#if tideTrend}<b>{surfText(lang, `trend.${tideTrend}`)}</b>{/if}{#if tideNext}<small
 								>{tideNext}</small
 							>{/if}
 					</dd>

@@ -65,9 +65,19 @@ export function parseFollowed(raw: string | null): FollowedPlace[] {
 	return out;
 }
 
-/** The same spot: equal to about 100 m (3 decimals), as in the address of the page. */
+/** The same spot: equal to about 100 m (3 decimals), as in the address of the page. Two places of this browser. */
 export function sameSpot(a: { lat: number; lon: number }, b: { lat: number; lon: number }): boolean {
 	return round3(a.lat) === round3(b.lat) && round3(a.lon) === round3(b.lon);
+}
+
+/** Half a cell of 0.01°, and a float's noise. */
+const HALF_KEPT_CELL = 0.005 + 1e-9;
+
+/** A point the account keeps (its places, the centres of its zones: to 0.01°, about 1 km, migration 022) and a point of
+ *  this browser, held on the map or in the address: the same place when the second lies within half a cell of the first, the
+ *  point the account would keep of it. An offset, not a second rounding: no rule of rounding can make it differ. */
+export function sameKeptSpot(kept: { lat: number; lon: number }, at: { lat: number; lon: number }): boolean {
+	return Math.abs(kept.lat - at.lat) <= HALF_KEPT_CELL && Math.abs(kept.lon - at.lon) <= HALF_KEPT_CELL;
 }
 
 /** The list with this place followed (its settings replaced when it already was), or unchanged when full. */

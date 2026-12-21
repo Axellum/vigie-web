@@ -9,6 +9,7 @@
 	import { translator } from '#lib/i18n.js';
 	import { nearestAreas } from '#lib/mountain.js';
 	import { parsePlace } from '#lib/near.js';
+	import { snowDepths } from '#lib/skiAreas.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -43,8 +44,8 @@
 				}).format(new Date(`${data.modelDate}T12:00:00Z`))
 			: null
 	);
-	const depth = (a: { footDepthCm: number | null; topDepthCm: number | null }) =>
-		`${a.footDepthCm ?? '–'} → ${a.topDepthCm ?? '–'} cm`;
+	// The snow from the foot to the top; one known depth alone, named; nothing when neither is known.
+	const depth = (a: { footDepthCm: number | null; topDepthCm: number | null }) => snowDepths(lang, a);
 </script>
 
 <Seo title={tr('mountain.title')} description={tr('mountain.lead')} noindex={data.failed} />

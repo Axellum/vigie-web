@@ -3,6 +3,8 @@
 // in the sketch chosen on 2026-11-28: the icon of the sky and the temperature; a drop and the millimetres when it rains in the
 // next 3 hours; the gust when it is strong. The page chooses the moment shown (now, a coming hour, tomorrow, a later day). Pure
 // functions, shared by the server and the page; the drawings and colours are those of the Home Assistant card (`widget/board`).
+import { number } from './format';
+import { translator, type Lang } from './i18n';
 import { snapToGrid } from './near';
 import { pointFromApi } from './transform';
 import { sunIsUp } from './tv/sun';
@@ -408,3 +410,16 @@ export function readAt(t: TownWeather, m: Moment, nowS: number): TownReading | n
 /** Whether a pill shows its drop: never for a rain that is not known. */
 export const rainShown = (r: TownReading): r is TownReading & { rainMm: number } =>
 	r.rainMm !== null && r.rainMm >= RAIN_SHOWN_MM;
+
+/**
+ * The words of the pill of a town on the map, read aloud: its name, its temperature, its rain when it is shown and its wind,
+ * rounded as the card writes them (`number`: -0.5 is « 0 », never « -0 » nor « -1 »). An unknown temperature is left out with its
+ * words, as the pill leaves out its figure (« aucun tiret pour une valeur inconnue »).
+ */
+export function pillLabel(lang: Lang, name: string, r: TownReading): string {
+	const tr = translator(lang);
+	const parts = [r.temp == null ? name : tr('towns.pill', { name, t: number(lang, r.temp, 0) })];
+	if (rainShown(r)) parts.push(tr('towns.pillRain', { mm: number(lang, r.rainMm, 1) }));
+	if (r.wind != null) parts.push(tr('towns.pillWind', { v: number(lang, r.wind, 0) }));
+	return parts.join(', ');
+}

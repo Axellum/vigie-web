@@ -22,6 +22,8 @@
 	import type { PointWeather as Weather } from '#lib/types.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { hourLabel } from '#lib/widget/boardArt.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { rainTone } from '#lib/widget/stripTones.js';
 	import { cardDrawsHome } from '#lib/widget/cardFit.js';
 	import { cardData, type CardAnswer, type CardData, type CardWarnings } from '#lib/widget/homeCard.js';
 	import { BEACH_SPOT_KM, placePagePath, type TownPlaceKind } from '#lib/townPlaces.js';
@@ -121,7 +123,9 @@
 
 	// --- a column of the card's hours under the pointer: its whole hour --------------------------------------------------------
 	let body: HTMLDivElement;
-	let tip = $state<{ left: number; top: number; lines: [string, string][]; head: string } | null>(null);
+	/** A line of the tip: its label, its value, the colour of the value and what follows it. */
+	type TipLine = [string, string, (string | null)?, string?];
+	let tip = $state<{ left: number; top: number; lines: TipLine[]; head: string } | null>(null);
 	type RawHour = Record<string, number | boolean | null | undefined>;
 	const val = (h: RawHour, k: string) => (typeof h[k] === 'number' ? (h[k] as number) : null);
 
@@ -158,38 +162,59 @@
 		const sum = (k: string) => hours.reduce((a, h) => a + (val(h, k) ?? 0), 0);
 		const max = (k: string) => Math.max(...hours.map((h) => val(h, k) ?? -Infinity));
 		const codes = hours.map((h) => val(h, 'weather_code')).filter((c): c is number => c != null);
-		// A value that rounds to zero is written 0, never -0.
-		const n = (v: number | null, d = 0) =>
-			v == null || !Number.isFinite(v) ? '–' : number(lang, Number(v.toFixed(d)) || 0, d);
+		// Rounded as the card writes it (`number`): -0.5 is 0, -2.5 is -2, never -0. An unknown value is left out with its words,
+		// never a dash (« aucun tiret pour une valeur inconnue »), and a line with nothing known with its label.
+		const known = (v: number | null): v is number => v != null && Number.isFinite(v);
+		const n = (v: number, d = 0) => number(lang, v, d);
+		const some = (k: string) => hours.some((h) => known(val(h, k)));
+		const join = (...parts: (string | null)[]) => parts.filter((p): p is string => !!p).join(' · ');
 		const chance = max('precipitation_probability_pct');
 		const wind = hours.reduce((a, h) => a + (val(h, 'wind_kmh') ?? 0), 0) / hours.length;
-		const lines: [string, string][] = [
+		const gust = max('wind_gust_kmh');
+		const deg = val(h0, 'wind_deg');
+		const rain = sum('precipitation_mm');
+		const [t0, feels] = [val(h0, 'temp_c'), val(h0, 'feels_like_c')];
+		const clouds = [val(h0, 'cloud_low_pct'), val(h0, 'cloud_mid_pct'), val(h0, 'cloud_high_pct')];
+		const [dew, hpa] = [val(h0, 'dew_point_c'), val(h0, 'pressure_hpa')];
+		const all: TipLine[] = [
 			[
 				tr('towns.col.temp'),
-				`${n(val(h0, 'temp_c'))}° (${tr('towns.feels', { t: n(val(h0, 'feels_like_c')) })})`
+				known(t0)
+					? `${n(t0)}°${known(feels) ? ` (${tr('towns.feels', { t: n(feels) })})` : ''}`
+					: known(feels)
+						? tr('towns.feels', { t: n(feels) })
+						: ''
 			],
-			[
-				tr('towns.col.rain'),
-				`${n(sum('precipitation_mm'), 1)} mm${Number.isFinite(chance) && chance > 0 ? ` · ${tr('towns.col.chance', { pct: chance })}` : ''}`
-			],
+			// The rain of the hours in the colour of the class of the radar of its rate over them, as the card's (`rainTone`).
+			some('precipitation_mm')
+				? [
+						tr('towns.col.rain'),
+						`${n(rain, 1)} mm`,
+						rainTone(siteTheme.tone, rain, 60 * hours.length),
+						Number.isFinite(chance) && chance > 0 ? ` · ${tr('towns.col.chance', { pct: chance })}` : ''
+					]
+				: [tr('towns.col.rain'), ''],
 			[
 				tr('towns.col.wind'),
-				`${n(wind)} km/h ${compass(lang, val(h0, 'wind_deg'))} · ${tr('towns.gusts', { v: n(max('wind_gust_kmh')) })}`
+				join(
+					some('wind_kmh') ? `${n(wind)} km/h${known(deg) ? ` ${compass(lang, deg)}` : ''}` : null,
+					known(gust) ? tr('towns.gusts', { v: n(gust) }) : null
+				)
 			],
-			[
-				tr('towns.col.clouds'),
-				`${n(val(h0, 'cloud_low_pct'))} / ${n(val(h0, 'cloud_mid_pct'))} / ${n(val(h0, 'cloud_high_pct'))} %`
-			],
-			[tr('towns.col.dew'), `${n(val(h0, 'dew_point_c'))}° · ${n(val(h0, 'pressure_hpa'))} hPa`]
+			// The three layers together or not at all: one missing, the others could not be told apart.
+			[tr('towns.col.clouds'), clouds.every(known) ? `${clouds.map((c) => n(c!)).join(' / ')} %` : ''],
+			[tr('towns.col.dew'), join(known(dew) ? `${n(dew)}°` : null, known(hpa) ? `${n(hpa)} hPa` : null)]
 		];
+		const lines = all.filter((line) => !!line[1]);
 		const iso0 = val(h0, 'freezing_level_m');
-		if (iso0 != null) lines.push([tr('towns.col.iso0'), `${n(iso0)} m`]);
+		if (known(iso0)) lines.push([tr('towns.col.iso0'), `${n(iso0)} m`]);
 		const box = body.getBoundingClientRect();
 		const col = at.cols.getBoundingClientRect();
 		const colLeft = col.left + (col.width / at.n) * at.index;
 		const width = 250;
 		tip = {
-			head: `${hourLabel(lang, from, off)} – ${hourLabel(lang, to, off)} · ${skyLabel(lang, codes.length ? Math.max(...codes) : null)}`,
+			// The sky of the hours, left out when none of them has one.
+			head: `${hourLabel(lang, from, off)} – ${hourLabel(lang, to, off)}${codes.length ? ` · ${skyLabel(lang, Math.max(...codes))}` : ''}`,
 			lines,
 			left: Math.max(4, Math.min(colLeft - box.left + col.width / at.n + 6, box.width - width - 4)),
 			top: col.bottom - box.top + body.scrollTop + 6
@@ -254,7 +279,9 @@
 		{#if tip}
 			<div class="coltip" style:left="{tip.left}px" style:top="{tip.top}px" role="tooltip">
 				<b>{tip.head}</b>
-				{#each tip.lines as [k, v] (k)}<div class="l"><span>{k}</span><span>{v}</span></div>{/each}
+				{#each tip.lines as [k, v, colour, after] (k)}<div class="l">
+						<span>{k}</span><span><span style:color={colour}>{v}</span>{after ?? ''}</span>
+					</div>{/each}
 			</div>
 		{/if}
 	</div>
@@ -270,7 +297,9 @@
 		width: min(452px, calc(100% - 20px));
 		display: flex;
 		flex-direction: column;
-		background: var(--island-bg-strong, var(--surface));
+		/* 94 % opaque over the map, not the 84 % of the islands: its figures in the colours of the classes of the radar stay
+		   readable at 4.5 over the darkest or lightest radar (src/lib/components/rainColours.test.ts). */
+		background: color-mix(in srgb, var(--island-bg-strong, var(--surface)) 37.5%, var(--surface));
 		backdrop-filter: var(--island-blur, none);
 		-webkit-backdrop-filter: var(--island-blur, none);
 		border: 1px solid var(--island-border-outer, var(--line));
@@ -400,7 +429,8 @@
 		z-index: 2;
 		width: 250px;
 		padding: 8px 10px;
-		background: var(--island-bg-strong, var(--surface));
+		/* As the card: 94 % opaque, its rain in the colour of its class readable over the radar. */
+		background: color-mix(in srgb, var(--island-bg-strong, var(--surface)) 37.5%, var(--surface));
 		backdrop-filter: var(--island-blur, none);
 		-webkit-backdrop-filter: var(--island-blur, none);
 		border: 1px solid var(--island-border-outer, var(--line));

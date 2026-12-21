@@ -149,7 +149,7 @@ class HomeBoardTest {
 
   @Test
   fun `rain coming in the hour is counted from now, with its strength`() {
-    val p = point(hours(), rain = piaf(0.0, 0.0, 0.5, 2.0, 4.0))
+    val p = point(hours(), rain = piaf(0.0, 0.0, 0.5, 2.0, 8.0))
     assertEquals(9, HomeBoard.nowcastFirst(p, now))
     val t = HomeBoard.rainTile(p, now)!!
     assertEquals("Pluie dans 9${nb}min", t.head)
@@ -166,9 +166,17 @@ class HomeBoardTest {
 
   @Test
   fun `rain under way says it rains`() {
-    val t = HomeBoard.rainTile(point(hours(), rain = piaf(1.5, 1.5)), now)!!
+    val t = HomeBoard.rainTile(point(hours(), rain = piaf(2.5, 2.5)), now)!!
     assertEquals("Il pleut", t.head)
     assertEquals("modérée", t.sub)
+  }
+
+  @Test
+  fun `the words of a rate are the API's, light under 2 mm per hour, moderate under 8, heavy from 8`() {
+    assertEquals(listOf("faible", "modérée", "modérée", "forte"), listOf(1.9, 2.0, 7.9, 8.0).map { HomeBoard.intensity(it) })
+    assertEquals("faible", HomeBoard.rainTile(point(hours(), rain = piaf(1.9, 1.9)), now)!!.sub)
+    assertEquals("faible, puis modérée", HomeBoard.rainTile(point(hours(), rain = piaf(1.9, 2.0)), now)!!.sub)
+    assertEquals("modérée, puis forte", HomeBoard.rainTile(point(hours(), rain = piaf(7.9, 8.0)), now)!!.sub)
   }
 
   /** The radar read [ago] seconds before now, as the API gives it (`wet_now` from the `radar`). */
@@ -180,8 +188,18 @@ class HomeBoardTest {
     assertEquals(0, HomeBoard.nowcastFirst(p, now))
     val t = HomeBoard.rainTile(p, now)!!
     assertEquals("Il pleut", t.head)
-    assertEquals("modérée", t.sub)
+    assertEquals("faible", t.sub)
     assertEquals(1.2, HomeBoard.nowcastBars(p, now)[0].r, 1e-9)
+  }
+
+  @Test
+  fun `the radar's rain of now is the strongest of the place and of 1 km around it, as the API reads it`() {
+    val p = point(hours(), rain = piaf().radar(true, 0.1).copy(radarNearMmH = 16.0))
+    assertEquals(16.0, HomeBoard.nowcastBars(p, now)[0].r, 1e-9)
+    assertEquals("forte", HomeBoard.rainTile(p, now)!!.sub)
+    assertEquals(3.0, piaf().radar(true, 3.0).copy(radarNearMmH = 1.0).radarRate, 1e-9)
+    assertEquals(2.0, piaf().radar(true, 0.0).copy(radarNearMmH = 2.0).radarRate, 1e-9)
+    assertEquals(0.1, piaf().radar(true, 0.0).radarRate, 1e-9)
   }
 
   @Test
@@ -298,7 +316,7 @@ class HomeBoardTest {
     assertEquals(15, HomeBoard.nowcastFirst(p, now))
     val t = HomeBoard.rainTile(p, now)!!
     assertEquals("Pluie dans 15${nb}min", t.head)
-    assertEquals("modérée", t.sub) // 0.3 mm in 15 minutes = 1.2 mm/h
+    assertEquals("faible", t.sub) // 0.3 mm in 15 minutes = 1.2 mm/h, under 2
     assertTrue(t.marks.isEmpty())
   }
 

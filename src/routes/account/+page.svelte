@@ -6,8 +6,16 @@
 	import Time from '#lib/components/Time.svelte';
 	import { countryName, translator, type Key } from '#lib/i18n.js';
 	import { slug } from '#lib/transform.js';
+	import { drawnZoneWords } from '#lib/zoneSurface.js';
 	import { createPasskey, passkeysBlocked, PasskeyProblem, type PasskeyFailure } from '#lib/passkey.js';
-	import { disablePush, enablePush, pushSupported, testPush, thisDevice } from '#lib/notifications.js';
+	import {
+		deviceWords,
+		disablePush,
+		enablePush,
+		pushSupported,
+		testPush,
+		thisDevice
+	} from '#lib/notifications.js';
 
 	let { data, form } = $props();
 	const lang = $derived(data.lang);
@@ -141,13 +149,16 @@
 	}
 
 	type Zone = (typeof data.zones)[number];
-	const fmt = (v: number | null) => (v == null ? '–' : v.toFixed(3));
 	function describe(z: Zone): string {
 		switch (z.kind) {
 			case 'circle':
-				return tr('zones.describe.circle', { km: z.radiusKm ?? '–', lat: fmt(z.lat), lon: fmt(z.lon) });
+				// A circle without its radius or its centre is said in a word, never with a dash.
+				return z.radiusKm != null && z.lat != null && z.lon != null
+					? tr('zones.describe.circle', { km: z.radiusKm, lat: z.lat.toFixed(3), lon: z.lon.toFixed(3) })
+					: tr('zones.describe.circleBare');
 			case 'polygon':
-				return tr('zones.describe.polygon', { n: z.corners?.length ?? 0 });
+				// Its surface, not its corners: it is kept as the cells of 0.01° it covers, a staircase of many corners.
+				return drawnZoneWords(lang, z.km2, 'list');
 			case 'country':
 				return tr('zones.describe.country', { country: countryName(lang, z.country ?? '') });
 			case 'area':
@@ -402,8 +413,10 @@
 							<li>
 								<div>
 									<p>
-										{d.service ? tr('push.device', { service: d.service }) : tr('push.deviceApp')}
-										<Time {lang} unix={d.createdAt} />
+										{deviceWords(lang, d)}{#if d.createdAt != null}{' '}<Time
+												{lang}
+												unix={d.createdAt}
+											/>{/if}
 										{#if d.id === deviceId}<span class="muted small">· {tr('push.thisDevice')}</span>{/if}
 									</p>
 									{#if d.lastSentAt}<p class="muted small">
@@ -442,7 +455,9 @@
 							<div>
 								<p><a href={a.url}>{a.title}</a></p>
 								<p class="muted small">
-									{a.zone} · <Time {lang} unix={a.matchedAt} /> · {tr(`push.outcome.${a.outcome}` as Key)}
+									{a.zone}{#if a.matchedAt != null}{' · '}<Time {lang} unix={a.matchedAt} />{/if} · {tr(
+										`push.outcome.${a.outcome}` as Key
+									)}
 								</p>
 							</div>
 						</li>

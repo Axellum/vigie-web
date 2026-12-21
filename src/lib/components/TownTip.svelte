@@ -123,7 +123,7 @@
 		{#if c?.tempC != null}<span class="t" style:color={tempColour(P, c.tempC)}>{fmt(lang, c.tempC)}°</span
 			>{/if}
 		<div class="facts">
-			<b>{skyLabel(lang, c?.code ?? null)}</b>
+			{#if c?.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
 			{#if feelsLine}<small data-testid="tip-feels">{feelsLine}</small>{/if}
 			{#if windLine}<small data-testid="tip-wind"
 					>{#if c?.windKmh != null}{@html arrow(c?.windDeg ?? null, P.wind)}
@@ -172,7 +172,8 @@
 			{/each}
 		</div>
 	{/if}
-	{#if today}
+	<!-- The line of today, with something of it known only: never its label alone. -->
+	{#if today && (today.tmaxC != null || today.tminC != null || today.rainMm != null)}
 		<div class="day">
 			<span>{tr('towns.today')}</span>
 			{#if today.tmaxC != null}<b style:color={tempColour(P, today.tmaxC)}>{fmt(lang, today.tmaxC)}°</b>{/if}

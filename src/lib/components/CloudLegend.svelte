@@ -72,10 +72,9 @@
 		</p>
 		<p class="note">{tr('clouds.notSatellite')}</p>
 		<p class="credit" title={field.attribution ?? undefined}>
-			{tr('clouds.credit', {
-				model,
-				run: field.runUtc !== null ? cloudRunLabel(lang, field.runUtc) : '–'
-			})}
+			{field.runUtc !== null
+				? tr('clouds.credit', { model, run: cloudRunLabel(lang, field.runUtc) })
+				: tr('clouds.creditNoRun', { model })}
 		</p>
 	{/if}
 </section>

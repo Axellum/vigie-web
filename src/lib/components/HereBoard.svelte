@@ -9,6 +9,7 @@
 	import { translator, type Key } from '#lib/i18n.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { aqiBand, mergePressureSeries, pressureTrend } from '#lib/weatherCharts.js';
 	import {
@@ -29,12 +30,17 @@
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
+	import { dayRainColour, rainTone } from '#lib/widget/stripTones.js';
 
 	let { state: s, dark }: { state: PlaceState; dark: boolean } = $props();
 	const lang = $derived(s.lang);
 	const tr = $derived(translator(lang));
 	const f = $derived(placeFormat(lang, s.units));
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
+	// The quantities of rain in the colours of the classes of the radar, as the card's (`rainTone`, `dayRainColour`).
+	// In the site's theme itself (`siteTheme.tone`), not the `dark` given: null on the server, so no colour of rain is drawn
+	// before the theme is known.
+	const tone = $derived(siteTheme.tone);
 	const now = $derived(Math.floor(Date.now() / 1000));
 
 	const w = $derived(s.w);
@@ -118,20 +124,30 @@
 	<div class="board" data-testid="here-board">
 		<div class="hero">
 			<span class="icon" aria-hidden="true">{@html iconSvg(P, kind, 58)}</span>
-			<span class="t" style:color={tempColour(P, c.tempC)}>{f.deg(c.tempC)}°</span>
+			<!-- An unknown figure is left out with its words, never a dash (« aucun tiret pour une valeur inconnue »). -->
+			{#if c.tempC != null}<span class="t" style:color={tempColour(P, c.tempC)}>{f.deg(c.tempC)}°</span>{/if}
 			<div class="d">
-				<b>{skyLabel(lang, c.code)}</b>
-				<span
-					>{tr('board.feels', { t: f.deg(c.feelsLikeC) })}{#if c.humidityPct != null}
-						{' · '}{tr('board.humidity', { v: c.humidityPct })}{/if}</span
-				>
-				{#if today}
+				{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
+				{#if c.feelsLikeC != null || c.humidityPct != null}
 					<span
-						>{tr('board.today', {
-							lo: f.deg(today.tminC),
-							hi: f.deg(today.tmaxC)
-						})}{#if today.rainMm != null && today.rainMm >= 0.1}
-							{' · '}{f.unit(today.rainMm, 'mm')}{/if}</span
+						>{#if c.feelsLikeC != null}{tr('board.feels', {
+								t: f.deg(c.feelsLikeC)
+							})}{/if}{#if c.feelsLikeC != null && c.humidityPct != null}{' · '}{/if}{#if c.humidityPct != null}{tr(
+								'board.humidity',
+								{ v: c.humidityPct }
+							)}{/if}</span
+					>
+				{/if}
+				<!-- The line of today with something of it known only: never its word alone. -->
+				{#if today && (today.tminC != null || today.tmaxC != null || (today.rainMm != null && today.rainMm >= 0.1))}
+					<span
+						>{today.tminC != null && today.tmaxC != null
+							? tr('board.today', { lo: f.deg(today.tminC), hi: f.deg(today.tmaxC) })
+							: today.tminC != null || today.tmaxC != null
+								? tr('board.todayOne', { t: f.deg(today.tmaxC ?? today.tminC) })
+								: tr('board.todayWord')}{#if today.rainMm != null && today.rainMm >= 0.1}
+							{' · '}<span style:color={dayRainColour(tone, today)}>{f.unit(today.rainMm, 'mm')}</span
+							>{/if}</span
 					>
 				{/if}
 			</div>
@@ -148,7 +164,11 @@
 				<h4>{tr(half ? 'board.rainHalfHour' : 'board.rainHour', { min: bars[0].minutes })}</h4>
 				{#if rainHead}<p class="head">
 						{rainHead}{#if peak > 0}
-							<span class="muted">{' · '}{tr('board.peak', { v: f.unit(peak, 'mm/h') })}</span>{/if}
+							{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
+							<span class="muted"
+								>{' · '}{before}<span style:color={rainTone(tone, peak)}>{f.unit(peak, 'mm/h')}</span
+								>{after}</span
+							>{/if}
 					</p>{/if}
 				<svg viewBox="0 0 {RAIN_W} {RAIN_H + 14}" class="rain" aria-hidden="true">
 					<rect width={RAIN_W} height={RAIN_H} rx="5" class="well" />
@@ -164,7 +184,7 @@
 							fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
 						/>
 						{#if i % Math.max(1, Math.round(bars.length / 4)) === 0 && b.known}
-							<text x={i * bw + 1} y={RAIN_H + 12} class="lbl">{f.hour(b.at)}</text>
+							<text x={i * bw + 1} y={RAIN_H + 12} class="lbl">{f.hour(b.at, w?.utcOffsetS)}</text>
 						{/if}
 					{/each}
 				</svg>
@@ -172,7 +192,9 @@
 					<!-- A kept place: read at about 1 km; said when only quarter hours exist there. -->
 					<p class="fine">
 						{bars[0]?.minutes === 5
-							? tr(s.shownFineForecast ? 'start.rainFineAll' : 'start.rainFine', { time: f.hour(s.readAt) })
+							? tr(s.shownFineForecast ? 'start.rainFineAll' : 'start.rainFine', {
+									time: f.hour(s.readAt, w?.utcOffsetS)
+								})
 							: tr('w.rainQuarterOnly')}
 					</p>
 				{/if}
@@ -201,10 +223,17 @@
 						</svg>
 						<div>
 							<p class="v">{f.wind(c.windKmh)}</p>
-							<p class="s">
-								{compass(lang, c.windDeg)}{#if c.gustKmh != null}
-									{' · '}{tr('board.gusts', { v: f.wind(c.gustKmh) })}{/if}
-							</p>
+							{#if c.windDeg != null || c.gustKmh != null}
+								<p class="s">
+									{#if c.windDeg != null}{compass(
+											lang,
+											c.windDeg
+										)}{/if}{#if c.windDeg != null && c.gustKmh != null}{' · '}{/if}{#if c.gustKmh != null}{tr(
+											'board.gusts',
+											{ v: f.wind(c.gustKmh) }
+										)}{/if}
+								</p>
+							{/if}
 						</div>
 					</div>
 				</section>
@@ -241,7 +270,7 @@
 					{#each tideNext.slice(0, 2) as e (e.t)}
 						<p class="s">
 							{tr(e.kind === 'high' ? 'fig.nextHigh' : 'fig.nextLow')}
-							{f.hour(e.t)} ({f.signed(e.h)})
+							{f.hour(e.t, w?.utcOffsetS)} ({f.signed(e.h)})
 						</p>
 					{/each}
 				</section>
@@ -254,11 +283,13 @@
 						{f.length(sea.swellM ?? sea.waveM)}{#if sea.swellPeriodS != null}
 							<small>{' · '}{Math.round(sea.swellPeriodS)} s</small>{/if}
 					</p>
-					<p class="s">
-						{tr(sea.swellM != null ? 'board.swellFrom' : 'board.wavesFrom', {
-							dir: compass(lang, sea.swellM != null ? sea.swellDeg : sea.waveDeg)
-						})}
-					</p>
+					{#if (sea.swellM != null ? sea.swellDeg : sea.waveDeg) != null}
+						<p class="s">
+							{tr(sea.swellM != null ? 'board.swellFrom' : 'board.wavesFrom', {
+								dir: compass(lang, sea.swellM != null ? sea.swellDeg : sea.waveDeg)
+							})}
+						</p>
+					{/if}
 					{#if sea.seaTempC != null}<p class="s">{tr('board.water', { t: f.temp(sea.seaTempC, 0) })}</p>{/if}
 				</section>
 			{/if}

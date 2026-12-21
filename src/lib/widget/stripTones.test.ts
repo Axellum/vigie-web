@@ -13,6 +13,8 @@ import {
 	readableOn,
 	scaleColour,
 	SCALES,
+	SKY,
+	SKY_GLASS,
 	TEMP_SCALE,
 	TONE_GROUNDS,
 	stripTone,
@@ -55,10 +57,61 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		expect(scaleColour('dark', 'wind', Number.NaN)).toBeNull();
 	});
 
+	it('are the tables of the card the site carries, read from its copy (static/ha-card/vigie-card.js)', () => {
+		// The copy is the card of vigie-api at `HA_CARD_COMMIT`, untouched (scripts/sync-ha-card.mjs): taking a newer card with
+		// other tables fails here until the site's follow.
+		const card = readFileSync(
+			join(import.meta.dirname, '..', '..', '..', 'static', 'ha-card', 'vigie-card.js'),
+			'latin1'
+		);
+		// The array or object given to `name`, read to its closing bracket.
+		const literal = (name: string) => {
+			const at = card.search(new RegExp(`(?:const |, )${name} = [\\[{]`));
+			expect(at, name).toBeGreaterThan(-1);
+			const start = card.indexOf(' = ', at) + 3;
+			let depth = 0,
+				end = start;
+			do {
+				if ('[{'.includes(card[end])) depth++;
+				else if (']}'.includes(card[end])) depth--;
+				end++;
+			} while (depth > 0);
+			return new Function(`return ${card.slice(start, end)}`)();
+		};
+		const from = (kind: string) => {
+			const m = card.match(new RegExp(`\\n  ${kind}: \\{ unit: '[^']*', from: (\\[[^\\]]*\\])`));
+			expect(m, kind).not.toBeNull();
+			return JSON.parse(m![1]);
+		};
+		const rain = literal('RAIN_SCALE') as [number, string][];
+		const wind = literal('WIND_TONES') as Record<ToneTheme, string[]>;
+		const sun = literal('SUN_TONES') as string[];
+		const snow = literal('SNOW_TONES') as string[];
+		expect(RAIN_SCALE).toEqual(rain);
+		for (const kind of ['wind', 'gust'] as const)
+			expect(SCALES[kind]).toEqual({ unit: 'km/h', from: from(kind), ...wind });
+		expect(SCALES.rain.from).toEqual(rain.map(([m]) => m));
+		expect(SCALES.chance.from).toEqual(from('chance'));
+		expect(SCALES.sun).toEqual({ unit: 'h', from: from('sun'), dark: sun, light: sun });
+		expect(SCALES.snow).toEqual({ unit: 'cm', from: from('snow'), dark: snow, light: snow });
+		// The chance of rain: its bounds and its colours, the first two classes of the radar.
+		const chance = card.match(/\n  chance: (\{[^\n]*\}),\n/);
+		expect(chance, 'chance').not.toBeNull();
+		expect(SCALES.chance).toEqual(new Function('RAIN_SCALE', `return ${chance![1]}`)(rain));
+		// The temperature: every mark of its frost and above it, in both themes.
+		expect(TEMP_SCALE).toEqual(literal('TEMP_SCALE'));
+		// The blue of a bar of rain: the card's at 1 and 3 mm/h. The site's bars are at 2 and 8 (the owner's choice of
+		// 2026-12-20, « C : 2 et 8 mm/h », `rainColour` of ./board), on purpose: a newer card moving its bounds is seen here.
+		const bars = card.match(
+			/\nconst rainColour = \(P, mmh\) => \(mmh >= (\d+(?:\.\d+)?) \? P\.pluieForte : mmh >= (\d+(?:\.\d+)?) \? P\.pluie : P\.pluieFaible\);/
+		);
+		expect(bars, 'rainColour').not.toBeNull();
+		expect([Number(bars![2]), Number(bars![1])]).toEqual([1, 3]);
+	});
+
 	it('are the card’s tables, bound for bound and colour for colour', () => {
-		// Copied from `RAIN_SCALE`, `WIND_TONES`, `SUN_TONES`, `SNOW_TONES` and `SCALES` of
-		// custom_components/vigie/frontend/vigie-card.js in vigie-api (main of 2026-12-20, 2c7829a): a change of the card's tables
-		// is a change of these too.
+		// Written out too, as the card of vigie-api had them on 2026-12-20 (2c7829a to 8f39441): a change of the card's tables
+		// is a change of these, seen here in full.
 		const rain = [
 			[0.1, '#a6cee3'],
 			[0.5, '#60a5fa'],
@@ -117,6 +170,31 @@ describe('the steps of the figures of the strips, the card’s', () => {
 			expect(TONE_GROUNDS.column[theme]).toContain(boardPalette(theme).card.toLowerCase());
 		}
 		expect(TONE_GROUNDS.column.dark).toContain(boardPalette('sky').card.toLowerCase());
+	});
+
+	it('are read on the widget’s own grounds, as its page paints them (src/routes/widget/+page.svelte)', () => {
+		const page = readFileSync(
+			join(import.meta.dirname, '..', '..', 'routes', 'widget', '+page.svelte'),
+			'utf-8'
+		);
+		const block = (cls: string) => page.match(new RegExp(`\\n\\t\\.${cls} \\{([^}]*)\\}`))![1];
+		const [, top, bottom] = block('sky').match(
+			/background: linear-gradient\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)/
+		)!;
+		const [r, g, b, a] = block('sky')
+			.match(/--card: rgba\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)\)/)!
+			.slice(1)
+			.map(Number);
+		// The sky's gradient under the glass of its cards, which its frise is drawn on (`SKY_GLASS`).
+		expect(SKY).toEqual({ top, bottom });
+		expect(toneMix(SKY_GLASS.colour, '#000000', 0)).toBe(
+			toneMix(`#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`, '#000000', 0)
+		);
+		expect(SKY_GLASS.share).toBe(a);
+		for (const t of [0, 0.5, 1])
+			expect(TONE_GROUNDS.column.dark).toContain(toneMix(toneMix(top, bottom, t), SKY_GLASS.colour, a));
+		expect(TONE_GROUNDS.column.dark).toContain(block('dark').match(/background: (#[0-9a-f]{6})/)![1]);
+		expect(TONE_GROUNDS.column.light).toContain(block('light').match(/background: (#[0-9a-f]{6})/)![1]);
 	});
 });
 

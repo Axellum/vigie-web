@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -284,6 +285,14 @@ private fun DrawScope.text(
   drawText(r, topLeft = Offset(left, baseline - r.firstBaseline))
 }
 
+/** The colour of an hour's rain of [mm] on the frise, by its word ([RainRate]): light under 2 mm, moderate under 8, heavy from 8. */
+internal fun hourRainColour(mm: Double): Color =
+  when (RainRate.level(mm)) {
+    RainRate.Level.Heavy -> VigieColors.RainHeavy
+    RainRate.Level.Moderate -> VigieColors.Rain
+    RainRate.Level.Light -> VigieColors.RainLight
+  }
+
 private fun DrawScope.drawFrise(
   hours: List<FriseHour>,
   cursor: Int,
@@ -401,7 +410,7 @@ private fun DrawScope.drawFrise(
         rains.forEachIndexed { i, mm ->
           if (mm == null || mm <= 0) return@forEachIndexed
           val hp = (6 + (34 - 6) * sqrt(min(mm, mMax) / mMax)).toFloat() * k
-          val col = if (mm < 1) VigieColors.RainLight else if (mm < 3) VigieColors.Rain else VigieColors.RainHeavy
+          val col = hourRainColour(mm)
           drawRoundRect(col, Offset(xC(i) - lw / 2, y(180f) - hp), Size(lw, hp), CornerRadius(lw / 2))
         }
         text(measurer, Words.mm(total), gx + gw, y(146f), VigieColors.Rain, Anchor.End)

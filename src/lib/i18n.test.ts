@@ -149,7 +149,8 @@ describe('i18n', () => {
 	it('writes relative times', () => {
 		expect(relative('fr', 1000 - 600, 1000)).toBe('il y a 10 min');
 		expect(relative('en', 1000 + 7200, 1000)).toBe('in 2 h');
-		expect(relative('fr', null, 1000)).toBe('–');
+		// « aucun tiret pour une valeur inconnue »: nothing, its caller leaves its element out.
+		expect(relative('fr', null, 1000)).toBe('');
 	});
 });
 

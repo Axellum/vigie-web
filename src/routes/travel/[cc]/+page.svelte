@@ -17,6 +17,7 @@
 		languageName,
 		mapLevel,
 		statusLabel,
+		disagreement,
 		travel,
 		travelDate,
 		whyNotRead,
@@ -103,7 +104,7 @@
 		{#if comparison}
 			<section class="compare" class:split={comparison.disagree}>
 				{#if comparison.disagree}
-					<p><strong>{travel(lang, 'disagree', { gap: comparison.gap ?? '–' })}</strong></p>
+					<p><strong>{disagreement(lang, comparison.gap)}</strong></p>
 					<p>
 						{travel(lang, 'disagreeDetail', {
 							strict: comparison.strictest.map(ministryLabel).join(', '),
@@ -128,6 +129,7 @@
 				{#each whole as a (a.ministry + a.title)}
 					{@const w = words(a)}
 					{@const level = mapLevel(a)}
+					{@const published = a.published != null ? travelDate(lang, a.published) : a.publishedText}
 					<article class="card advice sev-{level ?? 'NONE'}">
 						<header>
 							<h2>{ministryLabel(a.ministry)}</h2>
@@ -140,14 +142,15 @@
 								>{/if}
 						</p>
 						{#if a.regional}<p class="small">{travel(lang, 'regional')}</p>{/if}
-						<p class="muted small">
-							{travel(lang, 'published')}
-							{a.published != null ? travelDate(lang, a.published) : (a.publishedText ?? '–')} · {travel(
-								lang,
-								'checked'
-							)}
-							<Time {lang} unix={a.checked} />
-						</p>
+						<!-- Each date with its word, the separator only between two. -->
+						{#if published || a.checked != null}<p class="muted small">
+								{#if published}{travel(lang, 'published')}
+									{published}{/if}{#if published && a.checked != null}{' · '}{/if}{#if a.checked != null}{travel(
+										lang,
+										'checked'
+									)}
+									<Time {lang} unix={a.checked} />{/if}
+							</p>{/if}
 						{#if a.url}<p class="small"><a href={a.url} rel="noopener">{travel(lang, 'readOn')}</a></p>{/if}
 						{#each a.texts as text, i (i)}
 							<details>
@@ -176,7 +179,10 @@
 								<summary>{travel(lang, 'sourceHistory')}</summary>
 								<ul class="plain small" lang="en">
 									{#each a.sourceHistory as c, i (i)}
-										<li><span class="muted">{travelDate(lang, c.published)}</span> · {c.note}</li>
+										<li>
+											{#if c.published != null}<span class="muted">{travelDate(lang, c.published)}</span> ·
+											{/if}{c.note}
+										</li>
 									{/each}
 								</ul>
 							</details>
