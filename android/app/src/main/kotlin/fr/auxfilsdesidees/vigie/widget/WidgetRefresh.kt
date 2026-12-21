@@ -57,10 +57,12 @@ object WidgetRefresh {
   internal fun networkConstraints(): Constraints =
     Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-  internal fun periodicRequest(): PeriodicWorkRequest =
-    PeriodicWorkRequestBuilder<RefreshWorker>(30, TimeUnit.MINUTES)
-      .setConstraints(networkConstraints())
-      .build()
+  /**
+   * The half-hourly work runs with or without network: without it, the reads fail at once and every widget is drawn again
+   * from its copy, which then says its age. A network constraint here kept the widgets as they were, with no age, for as
+   * long as the phone had no network.
+   */
+  internal fun periodicRequest(): PeriodicWorkRequest = PeriodicWorkRequestBuilder<RefreshWorker>(30, TimeUnit.MINUTES).build()
 
   /** The read of the place of the widget [appWidgetId], just placed or set again. */
   internal fun nowRequest(appWidgetId: Int): OneTimeWorkRequest =

@@ -1,6 +1,8 @@
 package fr.auxfilsdesidees.vigie.widget
 
+import androidx.work.Constraints
 import androidx.work.NetworkType
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -13,10 +15,18 @@ import org.junit.Test
 
 class WidgetRefreshTest {
   @Test
-  fun `widget refresh constraints and requests require a connected network`() {
+  fun `the half-hourly work runs without network, the read of a widget just placed needs it`() {
+    // Without network the half-hourly work still draws every widget from its copy, with its age.
+    assertEquals(NetworkType.NOT_REQUIRED, WidgetRefresh.periodicRequest().workSpec.constraints.requiredNetworkType)
+    assertEquals(Constraints.NONE, WidgetRefresh.periodicRequest().workSpec.constraints)
+    // A widget just placed is drawn at once from the copy; its read is of no use without network.
     assertEquals(NetworkType.CONNECTED, WidgetRefresh.networkConstraints().requiredNetworkType)
-    assertEquals(NetworkType.CONNECTED, WidgetRefresh.periodicRequest().workSpec.constraints.requiredNetworkType)
     assertEquals(NetworkType.CONNECTED, WidgetRefresh.nowRequest(21).workSpec.constraints.requiredNetworkType)
+  }
+
+  @Test
+  fun `the work of every widget comes every half hour, not more often`() {
+    assertEquals(TimeUnit.MINUTES.toMillis(30), WidgetRefresh.periodicRequest().workSpec.intervalDuration)
   }
 
   @Test
