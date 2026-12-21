@@ -36,6 +36,12 @@
 	import { BASEMAP_HOST, BASEMAP_STYLE_PATHS, localizedTextField } from '#lib/basemap.js';
 	import { cameraAt, cameraForBox, previewFor } from '#lib/basemapPreview.js';
 	import { BASEMAP_PROTOCOL, loadTile } from '#lib/basemapTiles.js';
+	import {
+		IGN_DEM_PROTOCOL,
+		IGN_DEM_SOURCE_ID,
+		IGN_RGE_ALTI_ATTRIBUTION,
+		registerIgnDemProtocol
+	} from '#lib/ignTerrain.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import type { Box } from '#lib/geo.js';
 	import { circleRing, type Place } from '#lib/near.js';
@@ -153,9 +159,16 @@
 		beachPins?: FeatureCollection | null;
 		/** Viewport-filtered snow-proportional ski area pins (`skiAreas.ts`). */
 		skiPins?: FeatureCollection | null;
+		/** Downhill ski pistes for the active pilot resort (`skiPistes.ts`). */
+		skiPistes?: FeatureCollection | null;
+		/** Ski lifts for the active pilot resort (`skiPistes.ts`). */
+		skiLifts?: FeatureCollection | null;
+		/** When true, enables IGN RGE ALTI HIGHRES 3D terrain on MapLibre. */
+		skiTerrain3d?: boolean;
 		onselect?: (selection: Selection) => void;
 		onbeachpick?: (id: string) => void;
 		onskiarea?: (id: string) => void;
+		onskipiste?: (id: string) => void;
 		onmove?: (view: Box, zoom: number) => void;
 		/** While the map moves, where it is now, at most every 150 ms: for what must follow the map on the way (the forecast rain). */
 		onmoving?: (view: Box, zoom: number) => void;
@@ -220,9 +233,13 @@
 		routeStops = null,
 		beachPins = null,
 		skiPins = null,
+		skiPistes = null,
+		skiLifts = null,
+		skiTerrain3d = false,
 		onselect,
 		onbeachpick,
 		onskiarea,
+		onskipiste,
 		onmove,
 		onmoving,
 		onpick,
@@ -428,6 +445,8 @@
 	const routeStopsData = () => routeStops ?? EMPTY;
 	const beachPinsData = () => beachPins ?? EMPTY;
 	const skiPinsData = () => skiPins ?? EMPTY;
+	const skiPistesData = () => skiPistes ?? EMPTY;
+	const skiLiftsData = () => skiLifts ?? EMPTY;
 	// The dots of the sea map's spots are thinned as its labels are (`layoutSpots`): `dotsKept` holds the ids drawn, null while
 	// the spots have no pins (the surf map draws every one of its spots).
 	let dotsKept: Set<string> | null = null;
@@ -1344,6 +1363,42 @@
 		syncRadar();
 		map.addSource('route-line', { type: 'geojson', data: routeLineData() });
 		map.addSource('route-stops', { type: 'geojson', data: routeStopsData() });
+		map.addSource('ski-lifts', { type: 'geojson', data: skiLiftsData() });
+		map.addSource('ski-pistes', { type: 'geojson', data: skiPistesData() });
+		addUnderRain({
+			id: 'ski-lifts-line',
+			type: 'line',
+			source: 'ski-lifts',
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: {
+				'line-color': currentTheme === 'dark' ? '#cbd5e1' : '#334155',
+				'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.1, 14, 2.2],
+				'line-dasharray': [2.5, 2],
+				'line-opacity': 0.85
+			}
+		});
+		addUnderRain({
+			id: 'ski-pistes-casing',
+			type: 'line',
+			source: 'ski-pistes',
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: {
+				'line-color': currentTheme === 'dark' ? '#0f172a' : '#ffffff',
+				'line-width': ['case', ['==', ['get', 'selected'], true], 9, 5],
+				'line-opacity': 0.85
+			}
+		});
+		addUnderRain({
+			id: 'ski-pistes-line',
+			type: 'line',
+			source: 'ski-pistes',
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: {
+				'line-color': ['coalesce', ['get', 'color'], '#64748b'],
+				'line-width': ['case', ['==', ['get', 'selected'], true], 5.5, 3],
+				'line-opacity': 0.96
+			}
+		});
 		addUnderRain({
 			id: 'vigie-route-line-casing',
 			type: 'line',
@@ -1452,6 +1507,45 @@
 			}
 		});
 		applySelection();
+		syncSkiTerrain3d();
+	}
+
+	let terrainActive = false;
+	function syncSkiTerrain3d() {
+		if (!map || !map.isStyleLoaded()) return;
+		const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const duration = reduceMotion ? 0 : 650;
+		if (skiTerrain3d) {
+			if (globeOn) map.setProjection({ type: 'mercator' });
+			if (!map.getSource(IGN_DEM_SOURCE_ID)) {
+				map.addSource(IGN_DEM_SOURCE_ID, {
+					type: 'raster-dem',
+					tiles: [`${IGN_DEM_PROTOCOL}://{z}/{x}/{y}`],
+					tileSize: 256,
+					encoding: 'terrarium',
+					maxzoom: 14,
+					attribution: IGN_RGE_ALTI_ATTRIBUTION
+				});
+			}
+			map.setTerrain({ source: IGN_DEM_SOURCE_ID, exaggeration: 1.2 });
+			map.setMaxPitch(72);
+			map.dragRotate.enable();
+			map.touchPitch.enable();
+			if (!terrainActive && map.getPitch() < 30) {
+				map.easeTo({ pitch: 55, bearing: -15, duration });
+			}
+			terrainActive = true;
+		} else {
+			if (map.getTerrain()) map.setTerrain(null);
+			map.dragRotate.disable();
+			map.touchPitch.disable();
+			map.setMaxPitch(0);
+			if (terrainActive || map.getPitch() !== 0 || map.getBearing() !== 0) {
+				map.easeTo({ pitch: 0, bearing: 0, duration });
+			}
+			if (globeOn) map.setProjection({ type: 'globe' });
+			terrainActive = false;
+		}
 	}
 
 	function applySelection() {
@@ -1953,6 +2047,8 @@
 				if (destroyed) return;
 				// The tiles of the base map's style: Vigie's own at low zooms, OpenFreeMap's beyond ($lib/basemapTiles).
 				ml.addProtocol(BASEMAP_PROTOCOL, loadTile);
+				// IGN RGE ALTI HIGHRES float32 BIL -> Terrarium RGB PNG tiles for optional 3D ski terrain.
+				registerIgnDemProtocol(ml);
 				// MapLibre looks for its worker next to its own file, which a bundle does not keep.
 				ml.setWorkerUrl(workerUrl);
 				currentTheme = theme();
@@ -2007,7 +2103,7 @@
 					addOverlay();
 					attachClouds();
 					attachTideField();
-					if (globeOn) map?.setProjection({ type: 'globe' });
+					if (globeOn && !skiTerrain3d) map?.setProjection({ type: 'globe' });
 					ready = true;
 					townMarkers?.styleChanged();
 					syncTowns();
@@ -2069,6 +2165,16 @@
 						}
 					})
 				);
+				map.on(
+					'click',
+					'ski-pistes-line',
+					single((e) => {
+						if (onpick) return;
+						const f = e.features?.[0];
+						const id = f?.properties?.id;
+						if (typeof id === 'string' && id) onskipiste?.(id);
+					})
+				);
 				for (const layer of ['fire-cell', 'fire-dot'])
 					map.on(
 						'click',
@@ -2113,6 +2219,7 @@
 					'spot-dot',
 					'beach-pin',
 					'ski-pin',
+					'ski-pistes-line',
 					'vigie-route-stops'
 				]) {
 					map.on('mouseenter', layer, () => (map!.getCanvas().style.cursor = 'pointer'));
@@ -2179,7 +2286,9 @@
 						single((e) => {
 							if (onpick) return;
 							if (e.originalEvent.target !== map!.getCanvas()) return;
-							const pinLayers = ['spot-dot', 'beach-pin', 'ski-pin'].filter((id) => map!.getLayer(id));
+							const pinLayers = ['spot-dot', 'beach-pin', 'ski-pin', 'ski-pistes-line'].filter((id) =>
+								map!.getLayer(id)
+							);
 							if (pinLayers.length && map!.queryRenderedFeatures(e.point, { layers: pinLayers }).length)
 								return;
 							const town = townAt(e.point);
@@ -2483,6 +2592,20 @@
 			(map.getSource('ski-pins') as GeoJSONSource).setData(skiPinsData());
 	});
 	$effect(() => {
+		void skiPistes;
+		if (ready && map?.getSource('ski-pistes'))
+			(map.getSource('ski-pistes') as GeoJSONSource).setData(skiPistesData());
+	});
+	$effect(() => {
+		void skiLifts;
+		if (ready && map?.getSource('ski-lifts'))
+			(map.getSource('ski-lifts') as GeoJSONSource).setData(skiLiftsData());
+	});
+	$effect(() => {
+		void skiTerrain3d;
+		if (ready) syncSkiTerrain3d();
+	});
+	$effect(() => {
 		const picking = Boolean(onpick);
 		if (ready && map) map.getCanvas().style.cursor = picking ? 'crosshair' : '';
 	});
@@ -2516,7 +2639,11 @@
 	<!-- The tiles, glyphs and sprites of the base map come from there: the connection opens while the page loads. -->
 	<link rel="preconnect" href={BASEMAP_HOST} crossorigin="anonymous" />
 	<!-- The tiles of the relief, the photo and the details come from the IGN (only when the page gives the map one of them). -->
-	{#if relief || photo || details}<link rel="preconnect" href={IGN_HOST} crossorigin="anonymous" />{/if}
+	{#if relief || photo || details || skiTerrain3d}<link
+			rel="preconnect"
+			href={IGN_HOST}
+			crossorigin="anonymous"
+		/>{/if}
 </svelte:head>
 
 <!-- data-ready: the base map is loaded and the map answers clicks (the end-to-end tests wait for it). -->

@@ -372,7 +372,8 @@ function hourlyFromApi(raw: unknown): HourlyWeatherPoint[] | null {
 			uvIndex: num(h.uv_index),
 			shortwaveWm2: num(h.shortwave_wm2),
 			weatherCode: num(h.weather_code),
-			isDay: bool(h.is_day)
+			isDay: bool(h.is_day),
+			freezingLevelM: num(h.freezing_level_m)
 		});
 	}
 	if (out.length === 0) return null;
