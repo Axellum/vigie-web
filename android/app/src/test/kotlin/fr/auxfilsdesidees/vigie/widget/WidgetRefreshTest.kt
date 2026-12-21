@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.widget
 
+import android.net.NetworkCapabilities
 import androidx.work.Constraints
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
@@ -50,6 +51,37 @@ class WidgetRefreshTest {
     assertEquals(listOf("draw", "read"), steps)
   }
 
+  @Test
+  fun `a copy turning old on a network that reaches the Internet is read first, then drawn`() = runTest {
+    val steps = mutableListOf<String>()
+    WidgetRefresh.readThenDraw(online = true, draw = { steps += "draw" }, read = { steps += "read"; true })
+    assertEquals(listOf("read", "draw"), steps)
+    // A read that failed, or kept nothing: drawn all the same, the copy then says its age.
+    steps.clear()
+    WidgetRefresh.readThenDraw(online = true, draw = { steps += "draw" }, read = { steps += "read"; false })
+    assertEquals(listOf("read", "draw"), steps)
+  }
+
+  @Test
+  fun `a copy turning old without network is drawn from its copy, and nothing is read`() = runTest {
+    val steps = mutableListOf<String>()
+    WidgetRefresh.readThenDraw(online = false, draw = { steps += "draw" }, read = { steps += "read"; true })
+    assertEquals(listOf("draw"), steps)
+  }
+
+  @Test
+  fun `the network counts as online only when the system validated it`() {
+    val validated = setOf(NetworkCapabilities.NET_CAPABILITY_INTERNET, NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    assertTrue(WidgetRefresh.validated { { it in validated } })
+    // Connected but not validated (a Wi-Fi with a sign-in page, a network that does not reach the Internet).
+    assertFalse(WidgetRefresh.validated { { it == NetworkCapabilities.NET_CAPABILITY_INTERNET } })
+    // No active network.
+    assertFalse(WidgetRefresh.validated { null })
+    // The system could not be asked: no network, the widgets are drawn from their copies.
+    assertFalse(WidgetRefresh.validated { throw SecurityException("no ACCESS_NETWORK_STATE") })
+    assertFalse(WidgetRefresh.validated { { throw IllegalStateException("gone") } })
+  }
+
   /** What one run of the work does, and what it gives back to WorkManager. */
   private fun runWork(ageing: Boolean, online: Boolean): Pair<List<String>, ListenableWorker.Result> {
     val steps = mutableListOf<String>()
@@ -59,8 +91,7 @@ class WidgetRefreshTest {
         RefreshWorker.work(
           ageing = ageing,
           online = online,
-          redraw = { steps += "redraw" },
-          refresh = { steps += "refresh online=$it" },
+          refresh = { on, aged -> steps += "refresh online=$on aged=$aged" },
           warm = { steps += "warm" },
           hello = { steps += "hello" },
         )
@@ -70,19 +101,25 @@ class WidgetRefreshTest {
 
   @Test
   fun `without network the work draws the widgets, reads nothing else and succeeds`() {
-    assertEquals(listOf("refresh online=false") to ListenableWorker.Result.success(), runWork(ageing = false, online = false))
+    assertEquals(listOf("refresh online=false aged=false") to ListenableWorker.Result.success(), runWork(ageing = false, online = false))
   }
 
   @Test
   fun `on a network that reaches the Internet the work also warms the sea map and says hello, and succeeds`() {
-    assertEquals(listOf("refresh online=true", "warm", "hello") to ListenableWorker.Result.success(), runWork(ageing = false, online = true))
+    assertEquals(
+      listOf("refresh online=true aged=false", "warm", "hello") to ListenableWorker.Result.success(),
+      runWork(ageing = false, online = true),
+    )
   }
 
   @Test
-  fun `a copy turning old only draws the widgets again, network or not`() {
-    for (online in listOf(false, true)) {
-      assertEquals(listOf("redraw") to ListenableWorker.Result.success(), runWork(ageing = true, online = online))
-    }
+  fun `a copy turning old without network is drawn again, and nothing else`() {
+    assertEquals(listOf("refresh online=false aged=true") to ListenableWorker.Result.success(), runWork(ageing = true, online = false))
+  }
+
+  @Test
+  fun `a copy turning old on a network that reaches the Internet is read, then drawn, and nothing else`() {
+    assertEquals(listOf("refresh online=true aged=true") to ListenableWorker.Result.success(), runWork(ageing = true, online = true))
   }
 
   @Test
