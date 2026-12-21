@@ -568,6 +568,28 @@ class SeaMapReader(
   /** The image of one grid (a PNG), on the site: it never changes, its address holds its hour. */
   suspend fun windFieldImage(level: FieldLevel): ByteArray = fetchBytes("$siteUrl${level.image}")
 
+  /** Open-ocean EOT20 tide field metadata (`/data/tide-field.json`); null on 404 (not served by this API). */
+  suspend fun tideFieldMeta(): TideFieldMeta? =
+    try {
+      TideField.parseMeta(fetch("$siteUrl/data/tide-field.json"))
+    } catch (err: CancellationException) {
+      throw err
+    } catch (err: ApiException) {
+      if (err.status == 404) null else throw err
+    }
+
+  /** Binary `vtid-1` open-ocean tide field slice (`/data/tide-field/grid.bin?bbox=...&v=...`); null on 404. */
+  suspend fun tideFieldGrid(bbox: String, version: String): ByteArray? =
+    try {
+      val encBox = java.net.URLEncoder.encode(bbox, "UTF-8")
+      val encVersion = java.net.URLEncoder.encode(version, "UTF-8")
+      fetchBytes("$siteUrl/data/tide-field/grid.bin?bbox=$encBox&v=$encVersion")
+    } catch (err: CancellationException) {
+      throw err
+    } catch (err: ApiException) {
+      if (err.status == 404) null else throw err
+    }
+
   /** The weather of the towns' [cells] (at most [TownWeather.PER_REQUEST]), on the site: never `/v1/points` from the phone. */
   suspend fun towns(cells: List<TownCell>): TownsAnswer {
     val text = fetch(TownWeather.url(siteUrl, cells))

@@ -96,6 +96,9 @@ class SeaMapViewModel(
   /** The forecast wind, drawn as trails: off until chosen, the choice kept on the phone. */
   val windField = WindFieldModel(viewModelScope, reader, FieldImage::pixels, clock, kept)
 
+  /** Open-ocean EOT20 tide field layers (ADR 0104): off until chosen, choice and style kept on the phone. */
+  val tideField = TideFieldModel(viewModelScope, reader, clock, kept, work)
+
   /** The address of the tiles of one image of the radar's slider, measured or forecast. */
   fun radarTiles(radar: Radar, frame: RadarFrame): String = reader.radarTiles(radar, frame)
 
