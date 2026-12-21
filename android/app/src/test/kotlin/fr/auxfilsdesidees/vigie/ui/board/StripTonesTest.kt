@@ -132,6 +132,31 @@ class StripTonesTest {
   }
 
   @Test
+  fun `the faintest text is worked out on the grounds of Material You, saturated ones too`() {
+    // The phone's colours: dark and light schemes far from the defaults, a deep violet, a deep red, a yellow, a cyan.
+    val schemes =
+      listOf(
+        "violet" to AppPalette.you(darkColorScheme(surface = Color(0xFF1F0033), surfaceContainer = Color(0xFF2E0A4A)), light = false),
+        "rouge" to AppPalette.you(darkColorScheme(surface = Color(0xFF3B0000), surfaceContainer = Color(0xFF520808)), light = false),
+        "jaune" to AppPalette.you(lightColorScheme(surface = Color(0xFFFFF1B8), surfaceContainer = Color(0xFFFFDF6B), surfaceContainerLowest = Color(0xFFFFFBE0)), light = true),
+        "cyan" to AppPalette.you(lightColorScheme(surface = Color(0xFFD9F6FF), surfaceContainer = Color(0xFF9FE6FF), surfaceContainerLowest = Color(0xFFF0FCFF)), light = true),
+      )
+    for ((name, palette) in schemes) {
+      VigieColors.palette = palette
+      val pal = BoardPalette.current
+      for (g in pal.grounds) {
+        val r = TempScale.contrast(pal.t4, g)
+        assertTrue("$name ${hex(g)}: ${"%.2f".format(r)}", r >= 4.5)
+      }
+    }
+    // The dark ones are lightened (the card's t4 reads 4.27:1 at worst on the violet), the light ones kept.
+    VigieColors.palette = schemes[0].second
+    assertTrue(BoardPalette.current.t4 != BoardPalette.Dark.t4)
+    VigieColors.palette = schemes[2].second
+    assertEquals(BoardPalette.Light.t4, BoardPalette.current.t4)
+  }
+
+  @Test
   fun `a sunny column of the strips is one of their grounds`() {
     val g = TempScale.rgb(0x19232E)
     val gold = TempScale.rgb(0xFFC94A)
