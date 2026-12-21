@@ -153,9 +153,12 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   the files of the base map whose address changes with their content
   (OpenFreeMap's tiles of a planet, glyphs, sprites and relief; under `/data/basemap/`, anything but a style) from one
   version of the site to the next, 400 at most. Pages come from the network first, the last copy being shown without a
-  network; `/data/*` is answered from its copy only as long as the answer's own `Cache-Control` allows a cache
-  (`max-age`, then `stale-while-revalidate` while the next one is fetched), so never older than the browser's own cache
-  could serve it. Pages and data are kept by the language they were made in (`Content-Language`, set by
+  network, and while the front answers 502 or 504 if it is less than five minutes old (the time of a restart of the site;
+  an older one would show a page as current that is not, and the error goes through: `answerNetworkFirst`); `/data/*` is
+  answered from its copy only as long as the answer's own `Cache-Control` allows a cache (`max-age`, then
+  `stale-while-revalidate` while the next one is fetched), so never older than the browser's own cache could serve it,
+  and a 502 or 504 of `/data/*` goes through as is (the site answers 502 itself while the API does not answer): the page
+  keeps what it shows. Pages and data are kept by the language they were made in (`Content-Language`, set by
   `src/hooks.server.ts`) and looked for in the language of the visit (`?lang`, else the site's last answer): a copy in
   one language never stands in for the other. Nothing of an account, its sign-in, its invitations or a private link is
   kept, nor any answer marked `private` or `no-store`. A new version takes over at once and keeps the files of the version
