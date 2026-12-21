@@ -19,7 +19,7 @@ class RainRateTest {
   }
 
   @Test
-  fun `a day's amount is coloured over 6 hours, as the card: moderate from 12 mm, heavy from 48`() {
+  fun `a day's amount is coloured over 6 hours as the card, moderate from 12 mm, heavy from 48`() {
     val days = listOf(11.9, 12.0, 47.9, 48.0)
     assertEquals(listOf(RainRate.Level.Light, RainRate.Level.Moderate, RainRate.Level.Moderate, RainRate.Level.Heavy), days.map { RainRate.level(RainRate.ofDay(it)) })
     for (pal in listOf(BoardPalette.Dark, BoardPalette.Light)) {
