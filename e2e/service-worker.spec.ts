@@ -127,6 +127,81 @@ test('a page seen once opens without a network, as last shown', async ({ page, c
 	await context.setOffline(false);
 });
 
+test('while the front answers 502, a page kept less than five minutes ago shows its copy; an older one and data get the error', async ({
+	page,
+	context
+}) => {
+	await page.goto('/sources');
+	await controlled(page);
+	await page.goto('/sources');
+	await expect.poll(() => kept(page, 'vigie-pages-fr-', '/sources')).toBe(true);
+	const heading = await page.locator('h1').first().innerText();
+	// Data kept from an answer the worker may keep (in a language, public); a route turns the browser's cache off, so the
+	// page's next request asks the worker for the network (`dataStrategy`), as a copy past its Cache-Control would.
+	const probe = '/data/gateway-probe.json';
+	let gateway = false;
+	let pageAsked = 0;
+	await context.route(
+		(url) => url.pathname === '/sources' || url.pathname === probe,
+		(route) => {
+			const isPage = new URL(route.request().url()).pathname === '/sources';
+			if (gateway) {
+				if (isPage) pageAsked++;
+				return route.fulfill({ status: 502, contentType: 'text/plain', body: 'bad gateway' });
+			}
+			if (isPage) return route.fallback();
+			return route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				headers: { 'content-language': 'fr', 'cache-control': 'public, max-age=60' },
+				body: '{"kept":true}'
+			});
+		}
+	);
+	// A route of Playwright does not see the navigation preload the worker turns on: off, the worker asks the network for
+	// the page itself (`network` in src/service-worker/index.ts), and the route answers it.
+	await page.evaluate(async () => (await navigator.serviceWorker.ready).navigationPreload.disable());
+	const read = (path: string) =>
+		page.evaluate(async (path) => {
+			const r = await fetch(path);
+			return { status: r.status, body: await r.text() };
+		}, path);
+	expect(await read(probe)).toEqual({ status: 200, body: '{"kept":true}' });
+	await expect.poll(() => kept(page, 'vigie-data-fr-', probe)).toBe(true);
+
+	gateway = true;
+	// A page: its copy of a few seconds, in place of the error (the time of a restart of the site).
+	const young = await page.reload();
+	expect(pageAsked).toBeGreaterThan(0);
+	expect(young?.status()).toBe(200);
+	expect(young?.headers()['x-vigie-kept-at']).toBeTruthy();
+	await expect(page.locator('h1').first()).toHaveText(heading);
+	// Data: the error as is, though a copy of a few seconds is there; the page keeps what it shows.
+	expect(await read(probe)).toEqual({ status: 502, body: 'bad gateway' });
+
+	// The same page kept six minutes ago: the error goes through.
+	await page.evaluate(async () => {
+		for (const key of await caches.keys()) {
+			if (!key.startsWith('vigie-pages-fr-')) continue;
+			const cache = await caches.open(key);
+			const hit = await cache.match('/sources', { ignoreVary: true });
+			if (!hit) continue;
+			const headers = new Headers(hit.headers);
+			const old = Date.now() - 6 * 60_000;
+			headers.set('x-vigie-kept-at', String(old));
+			headers.set('date', new Date(old).toUTCString());
+			headers.delete('vary');
+			const body = await hit.text();
+			await cache.delete('/sources', { ignoreVary: true });
+			await cache.put('/sources', new Response(body, { status: hit.status, headers }));
+		}
+	});
+	const old = await page.reload();
+	expect(old?.status()).toBe(502);
+	await expect(page.locator('body')).toHaveText('bad gateway');
+	await context.unrouteAll();
+});
+
 test('never shows a page in the language the visit has left', async ({ page, context }) => {
 	await page.goto('/about');
 	await controlled(page);
