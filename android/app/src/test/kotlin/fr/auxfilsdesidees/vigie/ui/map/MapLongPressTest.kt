@@ -38,7 +38,7 @@ class MapLongPressTest {
     val nodes = doc.getElementsByTagName("string")
     return (0 until nodes.length).associate { i ->
       val el = nodes.item(i) as Element
-      el.getAttribute("name") to el.textContent
+      el.getAttribute("name") to el.textContent.replace("\\'", "'")
     }
   }
 
@@ -197,5 +197,46 @@ class MapLongPressTest {
     assertEquals("This point", en["map_point"])
     assertEquals("Keep", en["map_point_keep"])
     assertEquals("Open", en["map_point_open"])
+  }
+
+  @Test
+  fun `unopened point sheet is compact regardless of prior tall state and all-home button hides when already tall`() {
+    val place = Place("", 45.1885, 5.7245)
+    val unopened = SeaMapViewModel.Sheet.Point(place, opened = false)
+    val opened = SeaMapViewModel.Sheet.Point(place, opened = true)
+    val town = SeaMapViewModel.Sheet.Town(Place("Grenoble", 45.18, 5.72))
+
+    // Unopened point sheet stays compact even if the previous sheet was tall or naming form is open.
+    assertEquals(SheetSize.Compact, sheetSize(unopened, tall = false))
+    assertEquals(SheetSize.Compact, sheetSize(unopened, tall = true))
+
+    // Opened point sheet and regular town sheets honor tall vs short.
+    assertEquals(SheetSize.Tall, sheetSize(opened, tall = true))
+    assertEquals(SheetSize.Short, sheetSize(opened, tall = false))
+    assertEquals(SheetSize.Tall, sheetSize(town, tall = true))
+    assertEquals(SheetSize.Short, sheetSize(town, tall = false))
+
+    // "All its home page" button is hidden before Open and when already tall, shown only when opened and lowered.
+    assertFalse(showAllHomeButton(unopened, tall = false))
+    assertFalse(showAllHomeButton(unopened, tall = true))
+    assertFalse(showAllHomeButton(opened, tall = true))
+    assertTrue(showAllHomeButton(opened, tall = false))
+  }
+
+  @Test
+  fun `map pick hint and point hint read as written in French and English`() {
+    val fr = stringsOf("values")
+    assertEquals("Appui long : garder ou ouvrir ce point", fr["map_pick_hint"])
+    assertEquals(
+      "Un point gardé est lu à environ 1 km, sa pluie de l'heure par pas de 5 minutes là où Météo-France les donne.",
+      fr["map_point_hint"],
+    )
+
+    val en = stringsOf("values-en")
+    assertEquals("Long press: keep or open this point", en["map_pick_hint"])
+    assertEquals(
+      "A kept point is read at about 1 km, its rain of the hour in steps of 5 minutes where Météo-France gives them.",
+      en["map_point_hint"],
+    )
   }
 }

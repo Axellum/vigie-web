@@ -1,0 +1,1 @@
+- Android map: the sheet of a point held on the map is only as tall as its two buttons, with the line of the site about the 1 km read under them, instead of half an empty screen; once the point is opened and its sheet raised, "Its whole home page" no longer shows, as it did nothing there; the hint under the search now says "Long press: keep or open this point".

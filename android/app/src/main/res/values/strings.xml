@@ -579,11 +579,12 @@
     <string name="map_point_keep">Garder</string>
     <string name="map_point_open">Ouvrir</string>
     <string name="map_point_near">près de %1$s</string>
+    <string name="map_point_hint">Un point gardé est lu à environ 1 km, sa pluie de l\'heure par pas de 5 minutes là où Météo-France les donne.</string>
     <string name="map_keep_place">Garder ce lieu</string>
     <string name="map_all_home">Tout son Accueil</string>
     <string name="map_kept">« %1$s » est dans vos lieux : son Accueil, sa cloche et les widgets.</string>
     <string name="map_kept_exists">Un lieu suivi est déjà à ce point.</string>
-    <string name="map_pick_hint">Appui long : la météo de ce point</string>
+    <string name="map_pick_hint">Appui long : garder ou ouvrir ce point</string>
     <string name="places_menu">Mes lieux : choisir le lieu affiché</string>
     <string name="places_put">Poser un lieu sur la carte</string>
     <string name="places_manage">Gérer mes lieux</string>

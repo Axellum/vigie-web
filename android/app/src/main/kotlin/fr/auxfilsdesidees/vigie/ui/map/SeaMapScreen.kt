@@ -339,7 +339,7 @@ fun SeaMapScreen(
     }
   }
 
-  // A long press anywhere: the weather of that point, in a sheet with its pin, to keep under a name.
+  // A long press anywhere: a compact sheet ("Ce point") with Keep / Open, no weather fetched before Open.
   val onPick by rememberUpdatedState<(MapLibreMap, LatLng) -> Unit> { m, latLng ->
     menuOpen = false
     naming = null
@@ -919,6 +919,14 @@ fun SeaMapScreen(
             is SeaMapViewModel.Sheet.Point,
             is SeaMapViewModel.Sheet.RouteStop -> false
           }
+        val sizeMode = sheetSize(shown, tall)
+        val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+        val sheetModifier =
+          when (sizeMode) {
+            SheetSize.Compact -> Modifier.heightIn(max = screenHeight * SHEET_TALL)
+            SheetSize.Short -> Modifier.height(screenHeight * SHEET_SHORT)
+            SheetSize.Tall -> Modifier.height(screenHeight * SHEET_TALL)
+          }
         SheetView(
           shown,
           viewModel,
@@ -926,6 +934,7 @@ fun SeaMapScreen(
           followed = followed,
           starring = starring,
           tall = tall,
+          compact = sizeMode == SheetSize.Compact,
           onTall = viewModel::setTall,
           onStar = { star(shown) },
           point =
@@ -941,8 +950,8 @@ fun SeaMapScreen(
                 onAll = { viewModel.setTall(true) },
               )
             },
-          // A share of the screen, the same with or without a note above it.
-          modifier = Modifier.height(LocalConfiguration.current.screenHeightDp.dp * (if (tall) SHEET_TALL else SHEET_SHORT)),
+          // A share of the screen for full sheets; wraps tightly for an unopened long-press point.
+          modifier = sheetModifier,
         )
       }
     }
@@ -997,6 +1006,23 @@ private fun NoteBar(note: Note, onDone: () -> Unit) {
   }
 }
 
+internal enum class SheetSize {
+  Compact,
+  Short,
+  Tall,
+}
+
+/** An unopened long-press point sheet wraps its buttons instead of claiming half the screen. */
+internal fun sheetSize(sheet: SeaMapViewModel.Sheet, tall: Boolean): SheetSize =
+  when {
+    sheet is SeaMapViewModel.Sheet.Point && !sheet.opened -> SheetSize.Compact
+    tall -> SheetSize.Tall
+    else -> SheetSize.Short
+  }
+
+/** Shows "All its home page" only after Open when the sheet is lowered (never a no-op while already tall). */
+internal fun showAllHomeButton(sheet: SeaMapViewModel.Sheet.Point, tall: Boolean): Boolean = sheet.opened && !tall
+
 /**
  * The sheet of a spot or a town, from the bottom, instant: a handle (touched or pulled, it takes half the screen or most of
  * it; pulled down from half, it closes), the name, the star and the cross, then the beach as the Mer tab draws it or the
@@ -1010,6 +1036,7 @@ private fun SheetView(
   followed: Boolean,
   starring: Boolean,
   tall: Boolean,
+  compact: Boolean = false,
   onTall: (Boolean) -> Unit,
   onStar: () -> Unit,
   point: PointActions? = null,
@@ -1047,13 +1074,15 @@ private fun SheetView(
       Modifier.fillMaxWidth()
         .height(22.dp)
         .semantics { contentDescription = handle }
-        .clickable(role = Role.Button) { onTall(!tall) }
+        .clickable(enabled = !compact, role = Role.Button) { onTall(!tall) }
         .draggable(
           pull,
           Orientation.Vertical,
           onDragStarted = { pulled = 0f },
           onDragStopped = {
             when {
+              compact && pulled > PULL -> viewModel.close()
+              compact -> Unit
               pulled < -PULL -> onTall(true)
               pulled > PULL && tall -> onTall(false)
               pulled > PULL -> viewModel.close()
@@ -1107,7 +1136,7 @@ private fun SheetView(
           }
           TownBody(sheet.place, viewModel)
         }
-        is SeaMapViewModel.Sheet.Point -> if (point != null) PointBody(sheet, point, viewModel) else TownBody(sheet.place, viewModel)
+        is SeaMapViewModel.Sheet.Point -> if (point != null) PointBody(sheet, point, tall, viewModel) else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.RouteStop -> RouteStopBody(sheet.index, viewModel)
       }
     }
@@ -1193,7 +1222,7 @@ private class PointActions(
  * sending any weather request until Open is chosen; Keep pre-fills the suggested nearby town name.
  */
 @Composable
-private fun PointBody(sheet: SeaMapViewModel.Sheet.Point, actions: PointActions, viewModel: SeaMapViewModel) {
+private fun PointBody(sheet: SeaMapViewModel.Sheet.Point, actions: PointActions, tall: Boolean, viewModel: SeaMapViewModel) {
   val naming = actions.naming
   if (naming != null) {
     Text(stringResource(R.string.map_keep_place), color = VigieColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -1204,11 +1233,18 @@ private fun PointBody(sheet: SeaMapViewModel.Sheet.Point, actions: PointActions,
     SheetButton(R.drawable.ic_star_outline, stringResource(R.string.map_point_keep), filled = true, Modifier.weight(1f)) { actions.onName(actions.near.orEmpty()) }
     if (!sheet.opened) {
       SheetButton(R.drawable.ic_home, stringResource(R.string.map_point_open), filled = false, Modifier.weight(1f), actions.onOpen)
-    } else {
+    } else if (showAllHomeButton(sheet, tall)) {
       SheetButton(R.drawable.ic_home, stringResource(R.string.map_all_home), filled = false, Modifier.weight(1f), actions.onAll)
     }
   }
-  if (sheet.opened) {
+  if (!sheet.opened) {
+    Text(
+      stringResource(R.string.map_point_hint),
+      color = VigieColors.Text3,
+      fontSize = 12.sp,
+      lineHeight = 16.sp,
+    )
+  } else {
     TownBody(sheet.place, viewModel)
   }
 }

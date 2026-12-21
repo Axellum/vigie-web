@@ -562,11 +562,12 @@
     <string name="map_point_keep">Keep</string>
     <string name="map_point_open">Open</string>
     <string name="map_point_near">near %1$s</string>
+    <string name="map_point_hint">A kept point is read at about 1 km, its rain of the hour in steps of 5 minutes where Météo-France gives them.</string>
     <string name="map_keep_place">Keep this place</string>
     <string name="map_all_home">Its whole home page</string>
     <string name="map_kept">« %1$s » is in your places: its home page, its bell and the widgets.</string>
     <string name="map_kept_exists">A followed place is already at this point.</string>
-    <string name="map_pick_hint">Long press: the weather of this point</string>
+    <string name="map_pick_hint">Long press: keep or open this point</string>
     <string name="places_menu">My places: choose the place shown</string>
     <string name="places_put">Put a place on the map</string>
     <string name="places_manage">Manage my places</string>
