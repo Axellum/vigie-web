@@ -1204,13 +1204,16 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'zones.err.meridian':
 		'The drawn zone crosses the 180th meridian, or comes within 1 km of it: draw it on one side.',
 	'zones.err.extent':
-		'The drawn zone reaches too far to be kept: its border is too long. Draw a more compact zone, or several.',
+		'The drawn zone reaches too far to be kept: its border is too long. Draw a more compact zone, or several; for a whole country, choose “A country”.',
 	'zones.err.corners':
-		'The drawn zone is too large or too cut up: kept as cells of about 1 km, it would have too many corners. Simplify its outline, or draw several.',
+		'The drawn zone is too large or too cut up: kept as cells of about 1 km, it would have too many corners. Simplify its outline, or draw several; for a whole country, choose “A country”.',
+	'zones.err.slow': 'The zone could not be saved in time. Try again in a moment.',
 	'zones.err.full': 'You already have the most zones allowed.',
 	'zones.err.unknown': 'This zone no longer exists.',
 	'zones.describe.circle': '{km} km around {lat}, {lon}',
 	'zones.describe.polygon': 'Drawn zone, {km2} km²',
+	'zones.manyCorners':
+		'Drawn zone of {km2} km², kept with too many corners to be drawn here. Its alerts are still followed.',
 	'zones.describe.country': 'Country: {country}',
 	'zones.describe.area': 'Official area: {area} ({country})',
 	'zones.watchHere': 'Watch this place ({km} km) in my account',

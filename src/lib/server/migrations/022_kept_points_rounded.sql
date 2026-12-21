@@ -69,13 +69,17 @@ begin
 	end if;
 	-- Its border runs on the lines of the grid, through every corner of its cells (the union keeps them: no side is longer than
 	-- 0.01°). A corner of the drawing left on such a line, between two corners of cells, is dropped: it is on a straight side.
+	-- A ring may start on such a corner: it is then dropped at both ends, and the ring is closed again on its first corner kept.
 	with corners as (
 		select (d.path)[1] as ring, (d.path)[2] as n, d.geom
 		from ST_DumpPoints(joined) d
 		where ST_X(d.geom) = round(ST_X(d.geom)::numeric, 2)::float8 and ST_Y(d.geom) = round(ST_Y(d.geom)::numeric, 2)::float8
 	),
-	rings as (
+	lines as (
 		select ring, ST_MakeLine(geom order by n) as line from corners group by ring
+	),
+	rings as (
+		select ring, case when ST_IsClosed(line) then line else ST_AddPoint(line, ST_StartPoint(line)) end as line from lines
 	)
 	select ST_MakePolygon(
 		(select line from rings where ring = 1),

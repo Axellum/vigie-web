@@ -58,6 +58,22 @@ let client: Sql | null = null;
 let ready: Promise<void> | null = null;
 let closed = false;
 
+/**
+ * A migration the database refused (its SQL, or a check of its own, stopped it): it would fail again the same way after the
+ * same work, so it is tried once per start of the site. Until the site restarts, every use of the database gets this error at
+ * once, and nothing is written: its transaction rolled back.
+ */
+export class MigrationFailed extends Error {
+	constructor(
+		readonly migration: string,
+		cause: Error
+	) {
+		super(`accounts are off: migration ${migration} failed when the site started (${cause.message})`, {
+			cause
+		});
+	}
+}
+
 export function accountsEnabled(): boolean {
 	return Boolean(DATABASE_URL);
 }
@@ -72,7 +88,13 @@ async function migrate(sql: Sql): Promise<void> {
 		const done = new Set(rows.map((r) => r.id));
 		for (const m of MIGRATIONS) {
 			if (done.has(m.id)) continue;
-			await tx.unsafe(m.sql);
+			try {
+				await tx.unsafe(m.sql);
+			} catch (e) {
+				// An error the database gives, not one of the connection: that one is tried again at the next use.
+				if (e instanceof postgres.PostgresError) throw new MigrationFailed(m.id, e);
+				throw e;
+			}
 			await tx.unsafe('insert into schema_migrations (id) values ($1)', [m.id]);
 		}
 	});
@@ -90,7 +112,12 @@ export async function db(): Promise<Sql> {
 		onnotice: () => {}
 	});
 	ready ??= migrate(client).catch((e) => {
-		ready = null;
+		if (e instanceof MigrationFailed) {
+			// Kept: no page, nor the loops of the alerts, plays it again.
+			console.error(`${e.message}; not tried again until the site restarts`);
+		} else {
+			ready = null;
+		}
 		throw e;
 	});
 	await ready;

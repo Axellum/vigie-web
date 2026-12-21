@@ -11,6 +11,8 @@
 	const z = $derived(data.zone);
 
 	const frame = $derived.by((): Box | null => {
+		// A drawn zone kept before the bound on corners: its box, not its corners.
+		if (z.box) return z.box;
 		if (z.corners?.length) {
 			const lons = z.corners.map((c) => c[0]);
 			const lats = z.corners.map((c) => c[1]);
@@ -34,6 +36,13 @@
 		<p class="muted small">
 			{tr(`zones.level.${z.minLevel}` as Key)} · {z.kinds.map((k) => tr(`cat.${k}` as Key)).join(', ')}
 		</p>
+		{#if z.box}
+			<p class="small">
+				{tr('zones.manyCorners', {
+					km2: new Intl.NumberFormat(lang, { maximumFractionDigits: 0 }).format(z.km2 ?? 0)
+				})}
+			</p>
+		{/if}
 	</header>
 	<div class="map">
 		<MapView

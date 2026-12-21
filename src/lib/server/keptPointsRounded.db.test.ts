@@ -153,6 +153,13 @@ const ON_LINE: [number, number][] = [
 	[6.875, 45.91],
 	[6.87, 45.915]
 ];
+// A triangle whose first corner lies on a line of the grid (2.20), in the middle of a side of a cell: the ring of what is kept
+// started on it, lost it at both ends as off the corners of the cells, and was no longer closed (Fable, 2026-12-21).
+const FIRST_ON_LINE: [number, number][] = [
+	[2.2, 46.222],
+	[2.255, 46.165],
+	[2.27, 46.3]
+];
 // Each drawn zone by its name, as written before 022 (its WKT, to the last bit: ST_AsText writes 15 decimals only).
 const DRAWN_SHAPES: Record<string, [number, number][]> = {
 	'Au ras': BIT_UNDER,
@@ -168,7 +175,8 @@ const DRAWN_SHAPES: Record<string, [number, number][]> = {
 	'Fine bande': SLIVER,
 	'En L': L_SHAPE,
 	Diagonale: DIAGONAL,
-	'En U': U_SHAPE
+	'En U': U_SHAPE,
+	'Coin sur la ligne': FIRST_ON_LINE
 };
 const onGrid = (v: number) =>
 	Math.round(v * 100) === v * 100 || Math.abs(v * 100 - Math.round(v * 100)) < 1e-9;
@@ -209,7 +217,8 @@ async function rowsOfBefore(): Promise<{ owner: string; device: string }> {
 			(gen_random_uuid(), $1, 'Sur la ligne', 'polygon', null, null, null, '{VIGILANCE}', ST_GeogFromText($16)),
 			(gen_random_uuid(), $1, 'Au ras à droite', 'polygon', null, null, null, '{VIGILANCE}', ST_GeogFromText($17)),
 			(gen_random_uuid(), $1, 'Au ras en haut', 'polygon', null, null, null, '{VIGILANCE}', ST_GeogFromText($18)),
-			(gen_random_uuid(), $1, 'En C', 'polygon', null, null, null, '{VIGILANCE}', ST_GeogFromText($19))`,
+			(gen_random_uuid(), $1, 'En C', 'polygon', null, null, null, '{VIGILANCE}', ST_GeogFromText($19)),
+			(gen_random_uuid(), $1, 'Coin sur la ligne', 'polygon', null, null, null, '{VIGILANCE}', ST_GeogFromText($20))`,
 		[
 			owner,
 			LYON.lat,
@@ -229,7 +238,8 @@ async function rowsOfBefore(): Promise<{ owner: string; device: string }> {
 			polygonWkt(ON_LINE),
 			polygonWkt(BIT_RIGHT),
 			polygonWkt(BIT_ABOVE),
-			polygonWkt(C_SHAPE)
+			polygonWkt(C_SHAPE),
+			polygonWkt(FIRST_ON_LINE)
 		]
 	);
 	await sql`insert into zones (id, user_id, name, kind, country, kinds) values (gen_random_uuid(), ${owner}, 'France', 'country', 'FR', '{VIGILANCE}')`;
@@ -324,6 +334,7 @@ describe('migration 022', () => {
 			'Au ras à droite': false,
 			'Au ras à gauche': false,
 			'Au ras en haut': false,
+			'Coin sur la ligne': false,
 			Dessinée: false,
 			Diagonale: false,
 			'En C': false,
@@ -633,7 +644,7 @@ describe('every write keeps a point to 0.01°', () => {
 		expect(listed.get('Dessin')?.corners).toBeNull();
 		const dessin = listed.get('Dessin')!;
 		const shown = await getZone(sql, owner, dessin.id);
-		expect(shown).toMatchObject({ name: 'Dessin', km2: dessin.km2 });
+		expect(shown).toMatchObject({ name: 'Dessin', km2: dessin.km2, box: null });
 		expect(shown?.corners).toHaveLength(20);
 		expect(shown?.corners).toContainEqual([6.86, 45.91]);
 		const exported = ((await exportUser(sql, owner)).zones as Zone[]).find((z) => z.id === dessin.id);
@@ -737,6 +748,7 @@ describe('every write keeps a point to 0.01°', () => {
 		const shown = await getZone(sql, owner, taken.id);
 		expect(shown?.corners?.length).toBeLessThanOrEqual(MAX_KEPT_CORNERS);
 		expect(shown?.corners?.length).toBeGreaterThan(3_900);
+		expect(shown?.box).toBeNull();
 		// Under the border allowed, but more than 4 000 corners once kept: a box of 11°, a diamond of 11.2° across.
 		const diamond: [number, number][] = [
 			[10, 39.4],
@@ -780,7 +792,170 @@ describe('every write keeps a point to 0.01°', () => {
 		await expect(
 			addZone(broken, owner, { ...common, name: 'Lente', kind: 'polygon', corners: DRAWN })
 		).rejects.toThrow('no valid cover');
+		// An exception raised by something else than kept_cover stays an error too.
+		const other = Object.assign((...args: Parameters<typeof sql>) => sql(...args), sql, {
+			begin: async () => {
+				throw Object.assign(new Error('another check stopped it'), { code: 'P0001' });
+			}
+		}) as unknown as typeof sql;
+		await expect(
+			addZone(other, owner, { ...common, name: 'Lente', kind: 'polygon', corners: DRAWN })
+		).rejects.toThrow('another check stopped it');
+		// A circle out of time does no keeping: the server was slow, said as such.
+		const slow = Object.assign((...args: Parameters<typeof sql>) => sql(...args), sql, {
+			begin: async () => {
+				throw Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' });
+			}
+		}) as unknown as typeof sql;
+		await expect(
+			addZone(slow, owner, { ...common, name: 'Lente', kind: 'circle', lat: 45.92, lon: 6.87, radiusKm: 5 })
+		).rejects.toMatchObject({ code: 'slow' });
+		expect(await listZones(sql, owner)).toEqual([]);
 	});
+
+	it('a drawn zone kept before the bound on corners, with more, shows its surface and its box on its page, not its corners', async () => {
+		// A staircase of 2 100 steps of 0.01° from (10, 40) to (31, 61), written as migration 022 keeps a zone: 4 203 corners on
+		// the grid, more than the site keeps from now on.
+		const owner = await user('Ancienne');
+		const [{ id, corners }] = await sql<{ id: string; corners: number }[]>`
+			with steps as (
+				select ST_MakeLine(p order by n) as line from (
+					select 0 as n, ST_MakePoint(10, 40) as p
+					union all
+					select 2 * k + 1, ST_MakePoint(((1000 + k)::numeric / 100)::float8, ((4001 + k)::numeric / 100)::float8)
+					from generate_series(0, 2099) k
+					union all
+					select 2 * k + 2, ST_MakePoint(((1001 + k)::numeric / 100)::float8, ((4001 + k)::numeric / 100)::float8)
+					from generate_series(0, 2099) k
+					union all
+					select 5000, ST_MakePoint(31, 40)
+					union all
+					select 5001, ST_MakePoint(10, 40)
+				) points
+			)
+			insert into zones (id, user_id, name, kind, kinds, geom)
+			select gen_random_uuid(), ${owner}, 'Escalier', 'polygon', '{VIGILANCE}',
+				ST_SetSRID(ST_MakePolygon(line), 4326)::geography(Polygon, 4326)
+			from steps
+			returning id, ST_NPoints(geom::geometry) as corners`;
+		expect(corners).toBeGreaterThan(MAX_KEPT_CORNERS);
+		const shown = await getZone(sql, owner, id);
+		expect(shown).toMatchObject({ name: 'Escalier', kind: 'polygon', corners: null, box: [10, 40, 31, 61] });
+		expect(shown?.km2).toBeGreaterThan(1_000_000);
+		const [listed] = await listZones(sql, owner);
+		expect(listed).toMatchObject({ id, corners: null, km2: shown?.km2 });
+		// The export holds everything the account holds.
+		const exported = ((await exportUser(sql, owner)).zones as Zone[]).find((z) => z.id === id);
+		expect(exported?.corners).toHaveLength(corners - 1);
+	});
+
+	it('keeps any shape the site takes, drawn at random: triangles, quadrilaterals and zigzags, corners on the grid lines or not', async () => {
+		// A fixed seed (mulberry32): the same 1 200 shapes on every run. A corner is drawn to 0.001°, as the site reads it, and one
+		// coordinate in three lies on a line of the grid, as a corner put on a cell's edge: the ring of what is kept may then start
+		// on a corner of the drawing that is not one of the grid, which the rebuilt ring drops (Fable's triangle, fixed below).
+		let seed = 20261221;
+		const random = () => {
+			seed = (seed + 0x6d2b79f5) | 0;
+			let r = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+			r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+			return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+		};
+		const coord = (v: number) => (random() < 1 / 3 ? Math.round(v * 100) / 100 : Math.round(v * 1000) / 1000);
+		const around = (lon: number, lat: number, size: number): [number, number] => [
+			coord(lon + (random() - 0.5) * size),
+			coord(lat + (random() - 0.5) * size)
+		];
+		const shapes: [string, [number, number][]][] = [
+			// Its first corner is on a line of the grid: the ring of what is kept started there and was not closed again.
+			[
+				'Fable',
+				[
+					[2.2, 46.222],
+					[2.255, 46.165],
+					[2.27, 46.3]
+				]
+			],
+			// Its side from (41.07, -12.713) to (41.1, -12.704) runs 4.5e-16° above the corner (41.08, -12.71) of a cell, as
+			// the numbers are stored: GEOS finds no inside shared with that cell, nor any difference, but ST_Covers sees it.
+			[
+				'sliver',
+				[
+					[41.1, -12.704],
+					[41.07, -12.713],
+					[41.08, -12.736],
+					[41.109, -12.71]
+				]
+			]
+		];
+		for (let i = 0; i < 1_200; i++) {
+			const lon = -170 + random() * 340;
+			const lat = -80 + random() * 160;
+			// Mostly small, as people draw, some up to 1°.
+			const size = random() < 0.95 ? 0.005 + random() * 0.3 : 0.3 + random() * 0.7;
+			const kind = i % 3;
+			if (kind === 0)
+				shapes.push([
+					`triangle ${i}`,
+					[around(lon, lat, size), around(lon, lat, size), around(lon, lat, size)]
+				]);
+			else if (kind === 1) {
+				// Four corners taken around the centre in turn: a quadrilateral, convex or not, that does not cross itself.
+				const turn = random() * Math.PI * 2;
+				shapes.push([
+					`quadrilatère ${i}`,
+					[0, 1, 2, 3].map((k) => {
+						const a = turn + (k * Math.PI) / 2 + (random() - 0.5) * 1.2;
+						const r = (size / 2) * (0.2 + random() * 0.8);
+						return [coord(lon + r * Math.cos(a)), coord(lat + r * Math.sin(a))] as [number, number];
+					})
+				]);
+			} else {
+				// A comb: teeth along the bottom of a band.
+				const teeth = 2 + Math.floor(random() * 8);
+				const w = size;
+				const h = size * (0.3 + random() * 0.7);
+				const ring: [number, number][] = [];
+				for (let k = 0; k <= teeth; k++) {
+					ring.push([coord(lon + (w * k) / teeth), coord(lat)]);
+					if (k < teeth)
+						ring.push([coord(lon + (w * (k + 0.5)) / teeth), coord(lat + h * (0.3 + random() * 0.6))]);
+				}
+				ring.push([coord(lon + w), coord(lat + h)], [coord(lon), coord(lat + h)]);
+				shapes.push([`zigzag ${i}`, ring]);
+			}
+		}
+		let kept = 0;
+		let strict = 0;
+		const failed: string[] = [];
+		for (const [name, corners] of shapes) {
+			if (borderDeg(corners) > MAX_BORDER_DEG) continue;
+			const wkt = polygonWkt(corners);
+			try {
+				// Held up to 1e-9° (0.1 mm): a side may pass a corner of a cell by less than the numbers can say (the
+				// sliver above); strict counts the shapes ST_Covers holds as they are.
+				const [r] = await sql<
+					{ valid: boolean; done: boolean; covers: boolean; strict: boolean; one: boolean; grid: boolean }[]
+				>`
+					with d as (select ST_GeomFromText(${wkt}, 4326) as g),
+					k as (select g, case when ST_IsValid(g) then kept_cover(g) end as k from d)
+					select ST_IsValid(g) as valid, k is not null as done,
+						coalesce(ST_Covers(ST_Buffer(k, 1e-9, 'join=mitre'), g), false) as covers,
+						coalesce(ST_Covers(k, g), false) as strict,
+						coalesce(GeometryType(k) = 'POLYGON' and ST_IsValid(k), false) as one,
+						coalesce(ST_OrderingEquals(k, ST_SnapToGrid(k, 0, 0, 0.01, 0.01)), false) as grid
+					from k`;
+				if (!r.valid) continue;
+				kept++;
+				if (r.strict) strict++;
+				if (!r.done || !r.covers || !r.one || !r.grid) failed.push(`${name} ${wkt} ${JSON.stringify(r)}`);
+			} catch (e) {
+				failed.push(`${name} ${wkt} ${(e as Error).message}`);
+			}
+		}
+		expect(failed).toEqual([]);
+		expect(kept).toBeGreaterThanOrEqual(1_000);
+		expect(kept - strict).toBeLessThanOrEqual(kept / 100);
+	}, 300_000);
 
 	it('keeps a drawing at 0.01° from the 180th meridian exactly, on either side, and none nearer', async () => {
 		const at = (west: number, east: number): [number, number][] => [

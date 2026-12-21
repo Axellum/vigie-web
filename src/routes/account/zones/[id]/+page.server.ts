@@ -5,7 +5,7 @@ import { getZone } from '#lib/server/zones.js';
 import type { PageServerLoad } from './$types';
 
 // One zone of the account, on a map (a drawn zone has no public page to show it): the only page that loads the corners of a
-// drawn zone (getZone), which the list of the account leaves out.
+// drawn zone (getZone), which the list of the account leaves out; one kept before the bound on corners shows its surface.
 export const load: PageServerLoad = async ({ cookies, url, params, setHeaders }) => {
 	if (!accountsEnabled()) error(404, 'Accounts are not open on this server');
 	setHeaders({ 'cache-control': 'private, no-store' });

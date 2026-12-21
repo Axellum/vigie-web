@@ -47,7 +47,8 @@ export interface Zone {
 
 export class ZoneError extends Error {
 	constructor(
-		public code: 'shape' | 'country' | 'polygon' | 'meridian' | 'extent' | 'corners' | 'full' | 'unknown'
+		public code:
+			'shape' | 'country' | 'polygon' | 'meridian' | 'extent' | 'corners' | 'slow' | 'full' | 'unknown'
 	) {
 		super(code);
 	}
@@ -112,15 +113,28 @@ export async function listZones(
 	return rows.map(fromRow);
 }
 
+/**
+ * One zone for its page. `box` [west, south, east, north] frames a drawn zone kept with more than MAX_KEPT_CORNERS corners,
+ * which only a zone kept before that bound can have: its page shows its surface, not its corners.
+ */
+export type ZoneOnPage = Zone & { box: [number, number, number, number] | null };
+
 /** One zone of an account, with the corners of a drawn zone, for its map; null if the account has no such zone. */
-export async function getZone(sql: Sql, userId: string, zoneId: string): Promise<Zone | null> {
+export async function getZone(sql: Sql, userId: string, zoneId: string): Promise<ZoneOnPage | null> {
 	if (!/^[0-9a-f-]{36}$/.test(zoneId)) return null;
-	const [row] = await sql<Row[]>`
-		select id, name, kind, lat, lon, radius_km, country, area, min_level, kinds, profile, created_at,
-			case when kind = 'polygon' then ST_AsGeoJSON(geom, 3) end as shape,
+	const [row] = await sql<(Row & { many: boolean | null; box: string | null })[]>`
+		select id, name, kind, lat, lon, radius_km, country, area, min_level, kinds, profile, created_at, many,
+			case when not many then ST_AsGeoJSON(geom, 3) end as shape,
+			case when many then concat_ws(' ', ST_XMin(geom::geometry), ST_YMin(geom::geometry), ST_XMax(geom::geometry),
+				ST_YMax(geom::geometry)) end as box,
 			case when kind = 'polygon' then ST_Area(geom) / 1e6 end as km2
-		from zones where id = ${zoneId} and user_id = ${userId}`;
-	return row ? fromRow(row) : null;
+		from (
+			select *, case when kind = 'polygon' then ST_NPoints(geom::geometry) > ${MAX_KEPT_CORNERS} end as many
+			from zones where id = ${zoneId} and user_id = ${userId}
+		) z`;
+	if (!row) return null;
+	const box = row.box ? (row.box.split(' ').map(Number) as [number, number, number, number]) : null;
+	return { ...fromRow(row), box };
 }
 
 export async function addZone(sql: Sql, userId: string, input: ZoneInput): Promise<string> {
@@ -156,10 +170,10 @@ export async function addZone(sql: Sql, userId: string, input: ZoneInput): Promi
 		await insertZone(sql, id, userId, zone);
 	} catch (e) {
 		// Keeping the drawing ran out of time (57014), or found no cover of one piece (kept_cover's own exception): a drawing
-		// too large to keep, refused as one, never an error of the server.
+		// too large to keep, refused as one, never an error of the server. Another zone out of time: the server was slow.
 		const pg = e as { code?: string; message?: string };
-		if (pg.code === '57014' || (pg.code === 'P0001' && pg.message?.startsWith('kept_cover:')))
-			throw new ZoneError('extent');
+		if (pg.code === '57014') throw new ZoneError(zone.kind === 'polygon' ? 'extent' : 'slow');
+		if (pg.code === 'P0001' && pg.message?.startsWith('kept_cover:')) throw new ZoneError('extent');
 		throw e;
 	}
 	return id;
