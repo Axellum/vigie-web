@@ -156,6 +156,10 @@ class NearbyBoardTest {
     assertEquals(NearbyBoard.Iso(above, 2400.0, atTop = true), iso(2000.0, 4.0, null))
     assertEquals(NearbyBoard.Iso(above, 1350.0), iso(900.0, null, 2.0))
     assertEquals(NearbyBoard.Iso(below, 1350.0), iso(1800.0, null, -1.0))
+    // an inversion (below 0 °C at the foot, above it at the top): the model's level stays, even above the top, never a level
+    // placed between the two temperatures (the review of the card, 21/12/2026)
+    assertEquals(NearbyBoard.Iso(model, 3000.0, inversion = true), iso(3000.0, 3.0, -2.0))
+    assertEquals(NearbyBoard.Iso(model, 900.0, inversion = true), iso(900.0, 3.0, -2.0))
     // a temperature whose height is unknown says nothing; no level, nothing
     assertEquals(model, NearbyBoard.isoAt(at(null, -9.0, 1800.0), at(null, -2.0, 1800.0), evening - 600)?.kind)
     assertNull(NearbyBoard.isoAt(at(2400.0, -9.0, null), at(1350.0, -2.0, null), evening - 600))
@@ -189,6 +193,14 @@ class NearbyBoardTest {
     assertEquals("1${nb}300${nb}m" to null, NearbyBoard.freezingNow(fine.first, fine.second, evening))
     assertEquals("1,3", NearbyBoard.freezingKm(fine.first, fine.second, evening - 600))
     assertNull(NearbyBoard.isoNote(fine.first, fine.second, listOf(evening - 600)))
+    // an inversion: the model's level, to 100 m, and a note that says the foot is colder
+    val inverted = at(2486.0, 3.0, 3000.0) to at(1047.0, -2.0, 3000.0)
+    assertEquals("3${nb}000${nb}m" to null, NearbyBoard.freezingNow(inverted.first, inverted.second, evening))
+    assertEquals("3", NearbyBoard.freezingKm(inverted.first, inverted.second, evening - 600))
+    assertEquals(
+      "Plus froid au pied qu’en haut (inversion)${nb}: l’iso 0 reste celle du modèle.",
+      NearbyBoard.isoNote(inverted.first, inverted.second, listOf(evening - 600)),
+    )
   }
 
   @Test

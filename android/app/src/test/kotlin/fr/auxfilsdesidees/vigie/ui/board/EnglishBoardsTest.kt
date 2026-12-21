@@ -232,6 +232,13 @@ class EnglishBoardsTest {
       )
     val tideTileEn = NearbyBoard.beachTiles(beachPoint, now, BeachTide(rising = true, nextHigh = now + 3600, nextLow = null, coefficient = 85), quality = "excellent")
     assertEquals("rising · coeff. 85", tideTileEn.first { it.key == "High tide" }.detail)
+    // the note under the hours at the foot: an inversion keeps the model's 0 °C isotherm, a contradiction says what replaced it
+    fun at(m: Double, t: Double, level: Double) = beachPoint.copy(elevationM = m, hours = listOf(HourWeather(now, t, 0.0, 3.0, 5.0, 0.0, 0, false, freezingLevelM = level)))
+    assertEquals("Colder at the base than at the top (inversion): the 0°C level stays the model’s.", NearbyBoard.isoNote(at(2486.0, 3.0, 3000.0), at(1047.0, -2.0, 3000.0), listOf(now)))
+    assertEquals(
+      "0°C level: < and >: beyond the base or the top by those temperatures, where the model’s contradicted them.",
+      NearbyBoard.isoNote(at(2486.0, -9.0, 1870.0), at(1047.0, -2.0, 1870.0), listOf(now)),
+    )
 
     val bra =
       AvalancheBulletin(

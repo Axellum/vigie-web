@@ -602,8 +602,11 @@ object NearbyBoard {
   /** How the 0 °C isotherm of an hour stands against the temperatures of the area ([isoOf]). */
   enum class IsoKind { MODEL, DERIVED, BELOW, ABOVE }
 
-  /** The 0 °C isotherm of an hour as the page shows it: [m] the level (the model's or Vigie's), or the height it is beyond. */
-  data class Iso(val kind: IsoKind, val m: Double, val atTop: Boolean = false)
+  /**
+   * The 0 °C isotherm of an hour as the page shows it: [m] the level (the model's or Vigie's), or the height it is beyond;
+   * [inversion] the model's kept in an inversion (colder at the foot than at the top).
+   */
+  data class Iso(val kind: IsoKind, val m: Double, val atTop: Boolean = false, val inversion: Boolean = false)
 
   /**
    * The 0 °C isotherm of an hour against the temperatures of the top and of the foot, each at the height it is read at (the card's
@@ -611,11 +614,14 @@ object NearbyBoard {
    * where it is above, contradicts them and is not shown as the model's. Both below 0 °C: 0 °C under the foot; both above: above
    * the top; a foot above 0 °C and a top below: Vigie places it on the straight line between them ([IsoKind.DERIVED]); one
    * temperature only: under or above its height. A temperature whose height is unknown says nothing. Null without a level.
+   * An inversion (below 0 °C at the foot, above it at the top): the air does not cool going up, the rule (which supposes it does)
+   * says nothing, and no level is placed between the two temperatures; the model's stays ([Iso.inversion], the review of the card).
    */
   fun isoOf(level: Double?, topC: Double?, topM: Double?, footC: Double?, footM: Double?): Iso? {
     if (level == null) return null
     val tt = topC?.takeIf { topM != null }
     val tb = footC?.takeIf { footM != null }
+    if (tt != null && tb != null && tb < 0 && tt > 0) return Iso(IsoKind.MODEL, level, inversion = true)
     fun wrong(t: Double?, m: Double?) = t != null && m != null && ((t < 0 && level > m) || (t > 0 && level < m))
     if (!wrong(tt, topM) && !wrong(tb, footM)) return Iso(IsoKind.MODEL, level)
     if (tt != null && tb != null && topM != null && footM != null) {
@@ -681,9 +687,13 @@ object NearbyBoard {
     }
   }
 
-  /** The words under the hours at the foot when the 0 °C isotherm of one of them [ts] is not the model's; null when all are. */
+  /**
+   * The words under the hours at the foot when the 0 °C isotherm of one of them [ts] is not the model's, or is the model's kept in
+   * an inversion; null when all are the model's without one.
+   */
   fun isoNote(top: PointNow?, foot: PointNow?, ts: List<Long>): String? {
-    val kinds = ts.mapNotNull { isoAt(top, foot, it)?.kind }.toSet()
+    val isos = ts.mapNotNull { isoAt(top, foot, it) }
+    val kinds = isos.map { it.kind }.toSet()
     val parts =
       listOfNotNull(
         Lang.pick("≈ placée par Vigie entre les températures du pied et du haut", "≈ placed by Vigie between the temperatures of the base and of the top")
@@ -691,9 +701,15 @@ object NearbyBoard {
         Lang.pick("< et >${NBSP}: au-delà du pied ou du haut d’après ces températures", "< and >: beyond the base or the top by those temperatures")
           .takeIf { IsoKind.BELOW in kinds || IsoKind.ABOVE in kinds },
       )
-    if (parts.isEmpty()) return null
-    return Lang.pick("Iso 0${NBSP}: ", "0°C level: ") + parts.joinToString(Lang.pick("${NBSP}; ", "; ")) +
-      Lang.pick(", là où celle du modèle les contredisait.", ", where the model’s contradicted them.")
+    val contradicted =
+      parts.takeIf { it.isNotEmpty() }?.let {
+        Lang.pick("Iso 0${NBSP}: ", "0°C level: ") + it.joinToString(Lang.pick("${NBSP}; ", "; ")) +
+          Lang.pick(", là où celle du modèle les contredisait.", ", where the model’s contradicted them.")
+      }
+    val inversion =
+      Lang.pick("Plus froid au pied qu’en haut (inversion)${NBSP}: l’iso 0 reste celle du modèle.", "Colder at the base than at the top (inversion): the 0°C level stays the model’s.")
+        .takeIf { isos.any { it.inversion } }
+    return listOfNotNull(contradicted, inversion).joinToString(" ").ifEmpty { null }
   }
 
   private val PROBLEMS =
