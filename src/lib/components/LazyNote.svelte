@@ -20,7 +20,10 @@
 		quiet?: boolean;
 		/** Asks for the card's data now, with its code ($lib/earlyFetch). */
 		warm?: () => void;
-		/** Keeps the room of the cards while their code loads (CardSkeleton), not once the load failed. */
+		/**
+		 * Keeps the room of the cards while their code loads (CardSkeleton), not once the load failed. Drawn before the note,
+		 * so that the room has the same shape as the one the page drew before its code ran.
+		 */
 		room?: Snippet;
 	} = $props();
 	const tr = $derived(translator(lang));
@@ -44,8 +47,8 @@
 
 {#if !quiet}
 	{#if status === 'loading'}
-		<p class="lazy muted" role="status" data-testid="lazy-loading">{tr('lazy.loading')}</p>
 		{@render room?.()}
+		<p class="lazy muted" role="status" data-testid="lazy-loading">{tr('lazy.loading')}</p>
 	{:else}
 		<p class="lazy" role="alert" data-testid="lazy-failed">
 			{tr(status === 'updated' ? 'lazy.updated' : 'lazy.failed')}

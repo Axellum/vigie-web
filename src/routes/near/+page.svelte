@@ -201,11 +201,11 @@
 	}
 
 	onMount(() => {
+		// The page's code runs: the room kept for a place from the first paint (src/app.html) is given back first, whatever
+		// follows; the place's own room comes with the address read below, in the same frame.
+		delete document.documentElement.dataset.nearPlace;
 		followed = readFollowed();
 		readHash();
-		// The page has read its address: the room kept for a place from the first paint (src/app.html) is no longer needed, and
-		// is not kept for a place the address did not hold after all.
-		delete document.documentElement.dataset.nearPlace;
 		if (data.accounts) void loadAccount();
 		window.addEventListener('hashchange', readHash);
 		const clock = setInterval(() => (tick = Math.floor(Date.now() / 1000)), 60_000);
