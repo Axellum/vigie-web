@@ -1,7 +1,7 @@
 // First: both dictionaries, before anything that writes a text (src/lib/i18n.ts).
 import '#lib/server/dictionaries.js';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
-import { asLang, dictionaryUrl, langFromHeader, type Lang } from '#lib/i18n.js';
+import { asLang, dictionaryUrl, langFromHeader, t, type Lang } from '#lib/i18n.js';
 import { LANG_COOKIE, setLangCookie } from '#lib/server/langCookie.js';
 import {
 	VIGIE_AURORA_ALERTS_INTERVAL_S,
@@ -305,8 +305,15 @@ function chooseLang(event: Parameters<Handle>[0]['event']): Lang {
 		return fromQuery;
 	}
 
+	return readLang(event);
+}
+
+/** The language of the reader as chooseLang finds it, without setting the cookie: for an answer made before the page. */
+function readLang(event: Parameters<Handle>[0]['event']): Lang {
 	return (
-		asLang(event.cookies.get(LANG_COOKIE)) ?? langFromHeader(event.request.headers.get('accept-language'))
+		asLang(event.url.searchParams.get('lang')) ??
+		asLang(event.cookies.get(LANG_COOKIE)) ??
+		langFromHeader(event.request.headers.get('accept-language'))
 	);
 }
 
@@ -329,9 +336,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (!isInternalMetrics && !allow(event.getClientAddress(), event.url.pathname)) {
 		recordRateLimit429('global');
 		recordHttpRequest(event.request.method, route, 429, (performance.now() - started) / 1000);
-		return new Response('Too many requests. Try again in a minute.', {
+		// In the reader's language, as the error page: a visitor may see it in place of a page.
+		const lang = readLang(event);
+		return new Response(t(lang, 'error.tooMany'), {
 			status: 429,
-			headers: { 'retry-after': '60', 'content-type': 'text/plain; charset=utf-8' }
+			headers: { 'retry-after': '60', 'content-type': 'text/plain; charset=utf-8', 'content-language': lang }
 		});
 	}
 
