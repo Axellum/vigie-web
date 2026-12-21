@@ -136,12 +136,20 @@ object NearbyBoard {
 
   fun hoursBottomTitle(): String = Lang.pick("24 heures en bas", "24 hours at the bottom")
 
+  /**
+   * The wind of the hours and of the days of an area is the model's, 10 m above the ground of its cell: not the summit's, the wind
+   * does not follow the height asked (the study of 2026-12-21). Said so wherever it is shown.
+   */
+  fun windAt10(): String = Lang.pick("vent à 10${NBSP}m", "wind at 10${NBSP}m")
+
+  fun hoursTopNote(topM: Int?): String = listOfNotNull(topM?.let(::metres), windAt10()).joinToString(" · ")
+
   fun hoursBottomNote(footM: Int?, hasIso: Boolean): String =
-    listOfNotNull(footM?.let(::metres), Lang.pick("iso 0 en km", "0°C level in km").takeIf { hasIso }).joinToString(" · ")
+    listOfNotNull(footM?.let(::metres), Lang.pick("iso 0 en km", "0°C level in km").takeIf { hasIso }, windAt10()).joinToString(" · ")
 
   fun daysTopTitle(): String = Lang.pick("7 jours en haut", "7 days at the top")
 
-  fun daysTopNote(): String = Lang.pick("neige fraîche en cm", "fresh snow in cm")
+  fun daysTopNote(): String = Lang.pick("neige fraîche en cm · ", "fresh snow in cm · ") + windAt10()
 
   fun skiCredit(bulletinAttribution: String?, snowCredit: String?, provider: String?): String =
     listOfNotNull(
@@ -163,7 +171,7 @@ object NearbyBoard {
   fun feelsWindLine(feelsLikeC: Double?, windKmh: Double?): String =
     listOfNotNull(
         feelsLikeC?.let { Lang.pick("ressenti ${HomeBoard.fmt(it)}°", "feels like ${HomeBoard.fmt(it)}°") },
-        windKmh?.let { Lang.pick("vent ${HomeBoard.fmt(it)} km/h", "wind ${HomeBoard.fmt(it)} km/h") },
+        windKmh?.let { Lang.pick("vent (10${NBSP}m) ${HomeBoard.fmt(it)} km/h", "wind (10${NBSP}m) ${HomeBoard.fmt(it)} km/h") },
       )
       .joinToString(" · ")
 
@@ -591,14 +599,121 @@ object NearbyBoard {
     return out.let { parts -> if (parts.isNotEmpty()) parts.dropLast(1) + parts.last().copy(text = parts.last().text.trimEnd()) else parts }
   }
 
-  /** The 0 °C isotherm of the hour under way, to 100 m; null where the model does not give it. */
-  fun freezingNow(p: PointNow, now: Long): Int? {
-    val h = p.hours.lastOrNull { it.timeUtc <= now && it.freezingLevelM != null } ?: p.hours.firstOrNull { it.freezingLevelM != null } ?: return null
-    return ((h.freezingLevelM!! / 100).roundToInt() * 100)
+  /** How the 0 °C isotherm of an hour stands against the temperatures of the area ([isoOf]). */
+  enum class IsoKind { MODEL, DERIVED, BELOW, ABOVE }
+
+  /**
+   * The 0 °C isotherm of an hour as the page shows it: [m] the level (the model's or Vigie's), or the height it is beyond;
+   * [inversion] the model's kept in an inversion (colder at the foot than at the top).
+   */
+  data class Iso(val kind: IsoKind, val m: Double, val atTop: Boolean = false, val inversion: Boolean = false)
+
+  /**
+   * The 0 °C isotherm of an hour against the temperatures of the top and of the foot, each at the height it is read at (the card's
+   * `isoOfHour`; the study of 2026-12-21, ADR 0103 of the API): a level above a height where the air is below 0 °C, or under one
+   * where it is above, contradicts them and is not shown as the model's. Both below 0 °C: 0 °C under the foot; both above: above
+   * the top; a foot above 0 °C and a top below: Vigie places it on the straight line between them ([IsoKind.DERIVED]); one
+   * temperature only: under or above its height. A temperature whose height is unknown says nothing. Null without a level.
+   * An inversion (below 0 °C at the foot, above it at the top): the air does not cool going up, the rule (which supposes it does)
+   * says nothing, and no level is placed between the two temperatures; the model's stays ([Iso.inversion], the review of the card).
+   */
+  fun isoOf(level: Double?, topC: Double?, topM: Double?, footC: Double?, footM: Double?): Iso? {
+    if (level == null) return null
+    val tt = topC?.takeIf { topM != null }
+    val tb = footC?.takeIf { footM != null }
+    if (tt != null && tb != null && tb < 0 && tt > 0) return Iso(IsoKind.MODEL, level, inversion = true)
+    fun wrong(t: Double?, m: Double?) = t != null && m != null && ((t < 0 && level > m) || (t > 0 && level < m))
+    if (!wrong(tt, topM) && !wrong(tb, footM)) return Iso(IsoKind.MODEL, level)
+    if (tt != null && tb != null && topM != null && footM != null) {
+      if (tt < 0 && tb < 0) return Iso(IsoKind.BELOW, footM)
+      if (tt > 0 && tb > 0) return Iso(IsoKind.ABOVE, topM, atTop = true)
+      if (topM > footM) return Iso(IsoKind.DERIVED, footM + (topM - footM) * tb / (tb - tt))
+    }
+    // One end says it (the other unknown or at 0 °C): under or above that end.
+    return if (tb != null && tb != 0.0 && footM != null) Iso(if (tb < 0) IsoKind.BELOW else IsoKind.ABOVE, footM)
+    else Iso(if ((tt ?: 0.0) < 0) IsoKind.BELOW else IsoKind.ABOVE, topM ?: level, atTop = true)
   }
 
-  /** The 0 °C isotherm in km at an hour (« 3,1 »), for the line under the hours at the foot; null without it. */
-  fun freezingKm(p: PointNow, ts: Long): String? = p.hours.firstOrNull { it.timeUtc == ts }?.freezingLevelM?.let { HomeBoard.fmt(it / 1000, 1) }
+  /**
+   * The isotherm of the hour [ts]: the level read on the foot's point (the top's without it; the same at every height since ADR
+   * 0103 of the API), against the temperatures of both points at the heights they were asked at.
+   */
+  fun isoAt(top: PointNow?, foot: PointNow?, ts: Long): Iso? {
+    val f = foot?.takeIf { it !== top }
+    val level = (f ?: top)?.hours?.firstOrNull { it.timeUtc == ts }?.freezingLevelM ?: return null
+    val th = top?.hours?.firstOrNull { it.timeUtc == ts }
+    val fh = f?.hours?.firstOrNull { it.timeUtc == ts }
+    return isoOf(level, th?.tempC, top?.elevationM, fh?.tempC, f?.elevationM)
+  }
+
+  /** What the temperatures say of an isotherm beyond an end (« 0 °C sous le pied »). */
+  fun isoSaid(g: Iso): String =
+    when {
+      g.kind == IsoKind.BELOW && !g.atTop -> Lang.pick("0${NBSP}°C sous le pied", "0${NBSP}°C below the base")
+      g.kind == IsoKind.BELOW -> Lang.pick("0${NBSP}°C sous le haut", "0${NBSP}°C below the top")
+      g.atTop -> Lang.pick("0${NBSP}°C au-dessus du haut", "0${NBSP}°C above the top")
+      else -> Lang.pick("0${NBSP}°C au-dessus du pied", "0${NBSP}°C above the base")
+    }
+
+  /**
+   * The tile of the 0 °C isotherm of the hour under way (the last hour begun that gives it, or the first that does): its value and
+   * what it says when it is not the model's (null: the model's, the moment of the day under it). The model's and Vigie's to 100 m
+   * (Vigie's after « ≈ »), the height of an end as it is after « < » or « > »; null without an isotherm. Judged against the
+   * temperatures the blocks above it show, those of now, not the hour's: near 0 °C their signs may differ, and « 0 °C sous le
+   * pied » under a foot shown at +1° is the contradiction the rule is for (the review of #448).
+   */
+  fun freezingNow(top: PointNow?, foot: PointNow?, now: Long): Pair<String, String?>? {
+    val p = foot ?: top ?: return null
+    val h = p.hours.lastOrNull { it.timeUtc <= now && it.freezingLevelM != null } ?: p.hours.firstOrNull { it.freezingLevelM != null } ?: return null
+    val f = foot?.takeIf { it !== top }
+    val g = isoOf(h.freezingLevelM, top?.tempC, top?.elevationM, f?.tempC, f?.elevationM) ?: return null
+    val hundreds = { m: Double -> metres((m / 100).roundToInt() * 100) }
+    return when (g.kind) {
+      IsoKind.MODEL -> hundreds(g.m) to null
+      IsoKind.DERIVED -> "≈${NBSP}${hundreds(g.m)}" to Lang.pick("calcul de Vigie entre pied et haut", "Vigie’s, between base and top")
+      else -> "${if (g.kind == IsoKind.BELOW) "<" else ">"}${NBSP}${metres(g.m.roundToInt())}" to
+        Lang.pick("${isoSaid(g)}, d’après les températures", "${isoSaid(g)}, from the temperatures")
+    }
+  }
+
+  /**
+   * The 0 °C isotherm in km at an hour (« 3,1 »), for the line under the hours at the foot: « ≈1,5 » placed by Vigie, « <1,1 » or
+   * « >2,4 » beyond an end by the temperatures, rounded outward so as to stay true; null without it.
+   */
+  fun freezingKm(top: PointNow?, foot: PointNow?, ts: Long): String? {
+    val g = isoAt(top, foot, ts) ?: return null
+    return when (g.kind) {
+      IsoKind.MODEL -> HomeBoard.fmt(g.m / 1000, 1)
+      IsoKind.DERIVED -> "≈" + HomeBoard.fmt(g.m / 1000, 1)
+      IsoKind.BELOW -> "<" + HomeBoard.fmt(kotlin.math.ceil(g.m / 100) / 10, 1)
+      IsoKind.ABOVE -> ">" + HomeBoard.fmt(kotlin.math.floor(g.m / 100) / 10, 1)
+    }
+  }
+
+  /**
+   * The words under the hours at the foot when the 0 °C isotherm of one of them [ts] is not the model's, or is the model's kept in
+   * an inversion; null when all are the model's without one.
+   */
+  fun isoNote(top: PointNow?, foot: PointNow?, ts: List<Long>): String? {
+    val isos = ts.mapNotNull { isoAt(top, foot, it) }
+    val kinds = isos.map { it.kind }.toSet()
+    val parts =
+      listOfNotNull(
+        Lang.pick("≈ placée par Vigie entre les températures du pied et du haut", "≈ placed by Vigie between the temperatures of the base and of the top")
+          .takeIf { IsoKind.DERIVED in kinds },
+        Lang.pick("< et >${NBSP}: au-delà du pied ou du haut d’après ces températures", "< and >: beyond the base or the top by those temperatures")
+          .takeIf { IsoKind.BELOW in kinds || IsoKind.ABOVE in kinds },
+      )
+    val contradicted =
+      parts.takeIf { it.isNotEmpty() }?.let {
+        Lang.pick("Iso 0${NBSP}: ", "0°C level: ") + it.joinToString(Lang.pick("${NBSP}; ", "; ")) +
+          Lang.pick(", là où celle du modèle les contredisait.", ", where the model’s contradicted them.")
+      }
+    val inversion =
+      Lang.pick("Plus froid au pied qu’en haut (inversion)${NBSP}: l’iso 0 reste celle du modèle.", "Colder at the base than at the top (inversion): the 0°C level stays the model’s.")
+        .takeIf { isos.any { it.inversion } }
+    return listOfNotNull(contradicted, inversion).joinToString(" ").ifEmpty { null }
+  }
 
   private val PROBLEMS =
     mapOf(

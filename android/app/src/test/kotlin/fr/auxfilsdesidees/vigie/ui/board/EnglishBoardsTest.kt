@@ -199,6 +199,12 @@ class EnglishBoardsTest {
     assertEquals("Alert set at 15${nb}cm of fresh snow", NearbyBoard.snowAlertLabel(15))
     assertEquals("Alert me for fresh snow", NearbyBoard.snowAlertLabel(null))
     assertEquals("0°C level", NearbyBoard.iso0Title())
+    // the wind of an area is the model's 10 m wind; the 0 °C isotherm says what replaced the model's (21/12/2026)
+    assertEquals("feels like -12° · wind (10${nb}m) 15 km/h", NearbyBoard.feelsWindLine(-12.0, 15.0))
+    assertEquals("2,486${nb}m · wind at 10${nb}m", NearbyBoard.hoursTopNote(2486))
+    assertEquals("fresh snow in cm · wind at 10${nb}m", NearbyBoard.daysTopNote())
+    assertEquals("0${nb}°C below the base", NearbyBoard.isoSaid(NearbyBoard.Iso(NearbyBoard.IsoKind.BELOW, 1047.0)))
+    assertEquals("0${nb}°C above the top", NearbyBoard.isoSaid(NearbyBoard.Iso(NearbyBoard.IsoKind.ABOVE, 2486.0, atTop = true)))
     assertEquals("Avalanches here", NearbyBoard.avalanchesHereTitle())
     assertEquals("read full bulletin", NearbyBoard.readFullBulletin())
     assertEquals("W", NearbyBoard.roseWest())
@@ -226,6 +232,21 @@ class EnglishBoardsTest {
       )
     val tideTileEn = NearbyBoard.beachTiles(beachPoint, now, BeachTide(rising = true, nextHigh = now + 3600, nextLow = null, coefficient = 85), quality = "excellent")
     assertEquals("rising · coeff. 85", tideTileEn.first { it.key == "High tide" }.detail)
+    // the note under the hours at the foot: an inversion keeps the model's 0 °C isotherm, a contradiction says what replaced it
+    fun at(m: Double, t: Double, level: Double) = beachPoint.copy(elevationM = m, tempC = t, hours = listOf(HourWeather(now, t, 0.0, 3.0, 5.0, 0.0, 0, false, freezingLevelM = level)))
+    assertEquals("Colder at the base than at the top (inversion): the 0°C level stays the model’s.", NearbyBoard.isoNote(at(2486.0, 3.0, 3000.0), at(1047.0, -2.0, 3000.0), listOf(now)))
+    assertEquals(
+      "0°C level: < and >: beyond the base or the top by those temperatures, where the model’s contradicted them.",
+      NearbyBoard.isoNote(at(2486.0, -9.0, 1870.0), at(1047.0, -2.0, 1870.0), listOf(now)),
+    )
+    // Vigie's level and what the temperatures say beyond an end, in English: the tile and the note
+    val study = at(2486.0, -6.0, 900.0) to at(1047.0, 1.0, 900.0)
+    assertEquals("≈${nb}1,300${nb}m" to "Vigie’s, between base and top", NearbyBoard.freezingNow(study.first, study.second, now))
+    assertEquals(
+      "0°C level: ≈ placed by Vigie between the temperatures of the base and of the top, where the model’s contradicted them.",
+      NearbyBoard.isoNote(study.first, study.second, listOf(now)),
+    )
+    assertEquals("<${nb}2,486${nb}m" to "0${nb}°C below the top, from the temperatures", NearbyBoard.freezingNow(at(2486.0, -5.0, 3000.0), null, now))
 
     val bra =
       AvalancheBulletin(

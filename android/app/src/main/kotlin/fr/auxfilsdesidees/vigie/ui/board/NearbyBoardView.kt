@@ -462,15 +462,16 @@ private fun SkiBody(
           if (foot != null && foot !== top) HeightBlock(NearbyBoard.heightBottomTitle(area.footM), foot, pal, Modifier.weight(1f).fillMaxHeight())
         }
         val level = bulletin?.let { NearbyBoard.areaLevel(area, it) }?.takeIf { it in 1..5 }
-        val iso = NearbyBoard.freezingNow(foot ?: top!!, now)
+        val iso = NearbyBoard.freezingNow(top, foot, now)
         if (level != null || iso != null) {
           Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (level != null) LevelBlock(level, bulletin!!, pal, Modifier.weight(1f).fillMaxHeight())
             if (iso != null) {
               Frame(Modifier.weight(1f).fillMaxHeight()) {
                 Title(NearbyBoard.iso0Title(), "", pal)
-                Text(NearbyBoard.metres(iso), color = pal.text, fontSize = fs(24f), fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(NearbyBoard.moment(now, off), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium)
+                Text(iso.first, color = pal.text, fontSize = fs(24f), fontWeight = FontWeight.Bold, maxLines = 1)
+                // What the temperatures say when the model's isotherm contradicted them, else the moment of the day.
+                Text(iso.second ?: NearbyBoard.moment(now, off), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium)
               }
             }
           }
@@ -493,10 +494,14 @@ private fun SkiBody(
         }
         snow?.let { PlaceBoard.snow(it, now, off) }?.let { SnowBlock(it, pal) }
         if (bulletin != null) BulletinBlock(area, bulletin, now, off, onBulletin, pal)
-        top?.let { HoursColumns(NearbyBoard.hoursTopTitle(), area.topM?.let(NearbyBoard::metres) ?: "", it, now, w, pal) }
+        top?.let { HoursColumns(NearbyBoard.hoursTopTitle(), NearbyBoard.hoursTopNote(area.topM), it, now, w, pal) }
         foot?.takeIf { it !== top }?.let { f ->
           val hasIso = f.hours.any { it.freezingLevelM != null }
-          HoursColumns(NearbyBoard.hoursBottomTitle(), NearbyBoard.hoursBottomNote(area.footM, hasIso), f, now, w, pal, if (hasIso) ({ s -> NearbyBoard.freezingKm(f, s.ts) ?: "" }) else null, pal.rain)
+          HoursColumns(NearbyBoard.hoursBottomTitle(), NearbyBoard.hoursBottomNote(area.footM, hasIso), f, now, w, pal, if (hasIso) ({ s -> NearbyBoard.freezingKm(top, f, s.ts) ?: "" }) else null, pal.rain)
+          // Under them, why an isotherm is not the model's (« ≈ », « < », « > »), when one is not.
+          HomeBoard.hours(f, now, w)?.let { h -> NearbyBoard.isoNote(top, f, h.slots.map { it.ts }) }?.let {
+            Text(it, color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
+          }
         }
         top?.let { t ->
           val snowOf = t.days.associate { it.date to it.snowfallCm }
