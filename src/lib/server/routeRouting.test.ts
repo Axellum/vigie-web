@@ -85,12 +85,13 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 				}
 				if (url === 'https://ign.example/alti') {
 					const payload = JSON.parse(bodyText!);
+					expect(typeof payload.zonly).toBe('string');
 					expect(payload).toEqual({
 						lon: '6.00000|6.02000|6.04000',
 						lat: '45.00000|45.01000|45.02000',
 						resource: 'ign_rge_alti_wld',
 						delimiter: '|',
-						zonly: true
+						zonly: 'true'
 					});
 					return Response.json({ elevations: [500, -99999, 1200] });
 				}
