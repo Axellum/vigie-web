@@ -4,7 +4,7 @@ import { NO_RATE_DASH } from '../src/lib/widget/board';
 
 // A rain of now with no rate known: the radar says it rains now with no class on the place nor within 1 km (a shower it saw
 // within 5 km, ADR 0100 of vigie-api), over a dry step of the forecast. Its step is drawn as the card's mark (vigie-api#418), a
-// dashed outline not filled, never as a bar of 0.1 mm/h; no peak, no amount for its quarter hour. The point recorded at Chamonix,
+// dashed outline not filled, never as a bar of 0.1 mm/h; no peak, no amount for a quarter hour whose only rain it is. The point recorded at Chamonix,
 // its rain of now changed by a route of the context (the site's service worker asks for the point out of the page's routes);
 // the clock at its time, its radar image 8 minutes old.
 const chamonix = JSON.parse(
@@ -58,6 +58,8 @@ test('the home page writes the peak of the rain known after it, the mark still a
 	const rain = page.getByRole('region', { name: 'Pluie dans l’heure' });
 	await expect(rain.locator('p.head')).toHaveText(/^Il pleut\s+·\s+jusqu’à 9\smm\/h$/, { timeout: 15_000 });
 	await expect(rain.locator('svg rect.no-rate')).toHaveCount(1);
+	// Its quarter hour: the amount of the rain known in it, 9 mm/h for 10 minutes.
+	await expect(rain.locator('.quarters li').first().locator('b')).toHaveText(/^1,5\smm$/);
 });
 
 test('the page of a ski area draws the rain of now of its valley as a dashed mark, with no peak', async ({

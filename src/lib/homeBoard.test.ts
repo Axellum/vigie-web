@@ -95,12 +95,16 @@ describe('rainQuarters', () => {
 		expect(rainQuarters([], now)).toEqual([]);
 	});
 
-	it('writes no amount for a quarter with a step wet with no rate known, the others as they are', () => {
+	it('writes no amount for a quarter whose only rain has no rate known, the rain known beside it its own', () => {
+		const alone = bars(Array(13).fill(0), now - 100);
+		alone[0] = { ...alone[0], r: 0.1, noRate: true };
+		expect(rainQuarters(alone, now).map((q) => q.mm)).toEqual([null, 0, 0, 0]);
+		// Beside rain known, the quarter's amount is that rain's alone: 1.2 mm/h for the 700 seconds of the quarter after it, 0.23 mm.
 		const steps = bars(Array(13).fill(1.2), now - 100);
 		steps[0] = { ...steps[0], r: 0.1, noRate: true };
 		const out = rainQuarters(steps, now);
 		expect(out).toHaveLength(4);
-		expect(out[0].mm).toBeNull();
+		expect(out[0].mm).toBe(0.23);
 		for (const q of out.slice(1)) expect(q.mm).toBeCloseTo(0.3, 2);
 	});
 });
