@@ -120,7 +120,9 @@ object TideField {
   private const val BOX_SNAP_DEG = 10.0
   private const val LAT_LIMIT = 66.0
   private val VERSION_RE = Regex("^[0-9a-f]{6,32}$")
-  private val CONTOUR_LEVELS = doubleArrayOf(-3.0, -2.0, -1.0, 1.0, 2.0, 3.0)
+  private val CONTOUR_LEVELS = doubleArrayOf(-4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0)
+  private const val MIN_CHAIN_SPAN_DEG = 0.45
+  private const val MIN_CONTOUR_SPAN_DEG = 0.55
 
   // Marching Squares edge lookup (edge 0: top, 1: right, 2: bottom, 3: left).
   private val MS_TABLE: Array<IntArray> =
@@ -228,18 +230,21 @@ object TideField {
     return TideFieldGrid(version, constituents, width, height, west, south, east, north, unitM, mask, constants)
   }
 
-  /** Snaps a map viewport box onto a 10° grid, falling back to [WORLD_BOX] for wide, antimeridian or polar views. */
-  fun snapBox(box: GeoBox?): String {
-    if (box == null) return WORLD_BOX
-    if (!box.west.isFinite() || !box.south.isFinite() || !box.east.isFinite() || !box.north.isFinite()) return WORLD_BOX
-    if (box.north < -LAT_LIMIT || box.south > LAT_LIMIT) return WORLD_BOX
-    val south = max(-LAT_LIMIT, floor(box.south / BOX_SNAP_DEG) * BOX_SNAP_DEG)
-    val north = min(LAT_LIMIT, ceil(box.north / BOX_SNAP_DEG) * BOX_SNAP_DEG)
-    if (north <= south) return WORLD_BOX
-    if (box.east <= box.west || box.east - box.west > 120.0) return WORLD_BOX
+  /** Snaps a map viewport box onto a 10° grid, respecting [latBounds] and falling back to a world box for wide/polar views. */
+  fun snapBox(box: GeoBox?, latBounds: Pair<Double, Double> = -LAT_LIMIT to LAT_LIMIT): String {
+    val minLat = max(-85.0, min(0.0, latBounds.first))
+    val maxLat = min(85.0, max(0.0, latBounds.second))
+    val world = "-180,${fmtCoord(minLat)},180,${fmtCoord(maxLat)}"
+    if (box == null) return world
+    if (!box.west.isFinite() || !box.south.isFinite() || !box.east.isFinite() || !box.north.isFinite()) return world
+    if (box.north < minLat || box.south > maxLat) return world
+    val south = max(minLat, floor(box.south / BOX_SNAP_DEG) * BOX_SNAP_DEG)
+    val north = min(maxLat, ceil(box.north / BOX_SNAP_DEG) * BOX_SNAP_DEG)
+    if (north <= south) return world
+    if (box.east <= box.west || box.east - box.west > 120.0) return world
     val west = max(-180.0, floor(box.west / BOX_SNAP_DEG) * BOX_SNAP_DEG)
     val east = min(180.0, ceil(box.east / BOX_SNAP_DEG) * BOX_SNAP_DEG)
-    if (east - west > 120.0) return WORLD_BOX
+    if (east - west > 120.0) return world
     return "${fmtCoord(west)},${fmtCoord(south)},${fmtCoord(east)},${fmtCoord(north)}"
   }
 
@@ -320,7 +325,8 @@ object TideField {
             (if ((mask[k1].toInt() and 0xFF) > 0) 1 else 0) +
             (if ((mask[k2].toInt() and 0xFF) > 0) 1 else 0) +
             (if ((mask[k3].toInt() and 0xFF) > 0) 1 else 0)
-        if (oceanCorners < 3) continue
+        // Strict ocean-only quads so contours and fronts never bend toward zeroed land corners.
+        if (oceanCorners < 4) continue
 
         val v0 = field[k0] - level
         val v1 = field[k1] - level
@@ -431,10 +437,11 @@ object TideField {
     sb.append("""{"type":"FeatureCollection","features":[""")
     var count = 0
 
-    fun addSegs(segs: DoubleArray, kind: String) {
-      if (segs.isEmpty()) return
+    fun addSegs(segs: DoubleArray, kind: String, minSpan: Double = MIN_CHAIN_SPAN_DEG, extraProps: String = "") {
+      val chains = chainSegments(segs, minSpan).map { smoothPolyline(it, 2) }
+      if (chains.isEmpty()) return
       if (count++ > 0) sb.append(',')
-      appendMultiLineFeature(sb, segs, kind)
+      appendChainsFeature(sb, chains, kind, extraProps)
     }
 
     val pm =
@@ -505,35 +512,18 @@ object TideField {
             grid.north,
             lvl,
           )
-        addSegs(segs, "contour")
-      }
-
-      // Coastal ribbon dots along `mask == 2` cells.
-      val dx = (grid.east - grid.west) / (grid.width - 1)
-      val dy = (grid.north - grid.south) / (grid.height - 1)
-      for (r in 0 until grid.height) {
-        val lat = grid.north - r * dy
-        for (c in 0 until grid.width) {
-          val i = r * grid.width + c
-          if ((grid.mask[i].toInt() and 0xFF) != 2) continue
-          val lon = grid.west + c * dx
-          val hv = evalNow.h[i].toDouble()
-          val hRound = kotlin.math.round(hv * 100.0) / 100.0
-          val absH = min(5.0, kotlin.math.abs(hv))
-          val up = if (evalNow.dh[i] >= 0f) 1 else 0
-          if (count++ > 0) sb.append(',')
-          sb.append("""{"type":"Feature","properties":{"kind":"ribbon","h":""")
-          sb.append(hRound)
-          sb.append(""","abs_h":""")
-          sb.append(kotlin.math.round(absH * 100.0) / 100.0)
-          sb.append(""","up":""")
-          sb.append(up)
-          sb.append("""},"geometry":{"type":"Point","coordinates":[""")
-          appendNum(sb, lon)
-          sb.append(',')
-          appendNum(sb, lat)
-          sb.append("]}}")
+        val intLvl = lvl.roundToInt()
+        val sign = when {
+          intLvl > 0 -> "pos"
+          intLvl < 0 -> "neg"
+          else -> "zero"
         }
+        val label = when {
+          intLvl > 0 -> "+$intLvl m"
+          intLvl < 0 -> "−${-intLvl} m"
+          else -> "0 m"
+        }
+        addSegs(segs, "contour", MIN_CONTOUR_SPAN_DEG, ""","level":$intLvl,"sign":"$sign","label":"$label"""")
       }
     }
 
@@ -760,21 +750,145 @@ object TideField {
     return if (v == asInt.toDouble()) asInt.toString() else v.toString()
   }
 
-  private fun appendMultiLineFeature(sb: StringBuilder, segs: DoubleArray, kind: String) {
+  private fun ptKey(lon: Double, lat: Double): String =
+    "${(lon * 10_000.0).roundToInt()},${(lat * 10_000.0).roundToInt()}"
+
+  private fun chainLengthDeg(pts: List<Pair<Double, Double>>): Double {
+    var total = 0.0
+    for (i in 1 until pts.size) {
+      val midLat = 0.5 * (pts[i - 1].second + pts[i].second)
+      val cosLat = max(0.15, cos(midLat * PI / 180.0))
+      total += hypot((pts[i].first - pts[i - 1].first) * cosLat, pts[i].second - pts[i - 1].second)
+    }
+    return total
+  }
+
+  /** Stitches loose Marching Squares 2-point segments into continuous polylines and drops micro-stubs. */
+  internal fun chainSegments(segs: DoubleArray, minSpanDeg: Double = MIN_CHAIN_SPAN_DEG): List<List<Pair<Double, Double>>> {
+    val segCount = segs.size / 4
+    if (segCount == 0) return emptyList()
+    val adj = HashMap<String, MutableList<Int>>()
+    for (i in 0 until segCount) {
+      val b = i * 4
+      adj.getOrPut(ptKey(segs[b], segs[b + 1])) { ArrayList() }.add(i)
+      adj.getOrPut(ptKey(segs[b + 2], segs[b + 3])) { ArrayList() }.add(i)
+    }
+    val used = BooleanArray(segCount)
+    val chains = ArrayList<List<Pair<Double, Double>>>()
+
+    fun takeNext(key: String): Pair<Pair<Double, Double>, String>? {
+      val list = adj[key] ?: return null
+      for (idx in list) {
+        if (used[idx]) continue
+        used[idx] = true
+        val b = idx * 4
+        val ka = ptKey(segs[b], segs[b + 1])
+        return if (ka == key) {
+          val pt = segs[b + 2] to segs[b + 3]
+          pt to ptKey(pt.first, pt.second)
+        } else {
+          val pt = segs[b] to segs[b + 1]
+          pt to ka
+        }
+      }
+      return null
+    }
+
+    for (i in 0 until segCount) {
+      if (used[i]) continue
+      used[i] = true
+      val b = i * 4
+      val start = segs[b] to segs[b + 1]
+      val end = segs[b + 2] to segs[b + 3]
+      val chain = ArrayList<Pair<Double, Double>>()
+      chain.add(start)
+      chain.add(end)
+      var fwd = ptKey(end.first, end.second)
+      while (true) {
+        val step = takeNext(fwd) ?: break
+        chain.add(step.first)
+        fwd = step.second
+      }
+      var bwd = ptKey(start.first, start.second)
+      val prefix = ArrayList<Pair<Double, Double>>()
+      while (true) {
+        val step = takeNext(bwd) ?: break
+        prefix.add(step.first)
+        bwd = step.second
+      }
+      if (prefix.isNotEmpty()) {
+        prefix.reverse()
+        chain.addAll(0, prefix)
+      }
+      if (chain.size >= 2 && chainLengthDeg(chain) >= minSpanDeg) {
+        chains.add(chain)
+      }
+    }
+    return chains
+  }
+
+  /** Smooths a polyline via Chaikin corner cutting while keeping open endpoints anchored. */
+  internal fun smoothPolyline(pts: List<Pair<Double, Double>>, passes: Int = 2): List<Pair<Double, Double>> {
+    if (pts.size < 3 || passes <= 0) return pts
+    val closed = hypot(pts.first().first - pts.last().first, pts.first().second - pts.last().second) < 1e-4
+    var cur = if (closed) pts.dropLast(1) else pts
+    repeat(passes) {
+      if (cur.size < 3) return@repeat
+      val next = ArrayList<Pair<Double, Double>>(cur.size * 2)
+      if (closed) {
+        val n = cur.size
+        for (i in 0 until n) {
+          val a = cur[i]
+          val b = cur[(i + 1) % n]
+          next.add((0.75 * a.first + 0.25 * b.first) to (0.75 * a.second + 0.25 * b.second))
+          next.add((0.25 * a.first + 0.75 * b.first) to (0.25 * a.second + 0.75 * b.second))
+        }
+      } else {
+        next.add(cur.first())
+        for (i in 0 until cur.size - 1) {
+          val a = cur[i]
+          val b = cur[i + 1]
+          next.add((0.75 * a.first + 0.25 * b.first) to (0.75 * a.second + 0.25 * b.second))
+          next.add((0.25 * a.first + 0.75 * b.first) to (0.25 * a.second + 0.75 * b.second))
+        }
+        next.add(cur.last())
+      }
+      cur = next
+    }
+    return if (closed && cur.isNotEmpty()) cur + cur.first() else cur
+  }
+
+  private fun appendChainsFeature(sb: StringBuilder, chains: List<List<Pair<Double, Double>>>, kind: String, extraProps: String) {
     sb.append("""{"type":"Feature","properties":{"kind":"""")
     sb.append(kind)
-    sb.append(""""},"geometry":{"type":"MultiLineString","coordinates":[""")
-    var i = 0
-    while (i < segs.size) {
-      if (i > 0) sb.append(',')
-      sb.append("[[")
-      appendNum(sb, segs[i]); sb.append(','); appendNum(sb, segs[i + 1])
-      sb.append("],[")
-      appendNum(sb, segs[i + 2]); sb.append(','); appendNum(sb, segs[i + 3])
-      sb.append("]]")
-      i += 4
+    sb.append('"')
+    sb.append(extraProps)
+    sb.append("""},"geometry":{"type":""")
+    if (chains.size == 1) {
+      sb.append(""""LineString","coordinates":[""")
+      appendCoordList(sb, chains[0])
+      sb.append("]}}")
+    } else {
+      sb.append(""""MultiLineString","coordinates":[""")
+      for ((ci, chain) in chains.withIndex()) {
+        if (ci > 0) sb.append(',')
+        sb.append('[')
+        appendCoordList(sb, chain)
+        sb.append(']')
+      }
+      sb.append("]}}")
     }
-    sb.append("]}}")
+  }
+
+  private fun appendCoordList(sb: StringBuilder, pts: List<Pair<Double, Double>>) {
+    for ((i, pt) in pts.withIndex()) {
+      if (i > 0) sb.append(',')
+      sb.append('[')
+      appendNum(sb, pt.first)
+      sb.append(',')
+      appendNum(sb, pt.second)
+      sb.append(']')
+    }
   }
 
   private fun appendNum(sb: StringBuilder, value: Double) {

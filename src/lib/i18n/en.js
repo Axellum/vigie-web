@@ -211,11 +211,16 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'tide.coefficients': 'Estimated coefficient:',
 	'tide.coefficientNote':
 		'Computed by Vigie from the model’s tide at Brest, one value per high water at Brest: it is not the official coefficient, which is SHOM’s.',
+	'tide.now': 'Now',
 	'tide.computed':
 		'Computed by Vigie with {theModel}{atKm}. Heights relative to mean sea level, not to the chart datum.',
+	'tide.computedRefmar':
+		'Computed by Vigie ({model}) from harmonics of the nearby SHOM REFMAR tide gauge{atKm}. Heights relative to mean sea level, not to the chart datum.',
 	'tide.utc': 'Times in UTC.',
 	'tide.limits':
 		'Not for navigation. This is the tide of the open coast: inside a bay, a harbour, an estuary or a lagoon the real tide can come an hour later or more, and the weather (surge) is not included.',
+	'tide.limitsRefmar':
+		'Not for navigation. Astronomical tide fitted on SHOM REFMAR observations (nearby harbour, bay or estuary): weather surge (wind, pressure) is not included.',
 	'tide.officialKartverket':
 		'Official prediction of Kartverket (the Norwegian Hydrographic Service) for this point{fromGauge}. Heights relative to mean sea level, not to the chart datum.',
 	'tide.officialCoops':
@@ -281,11 +286,19 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'tide.style.isolines': 'Isolines',
 	'tide.style.prisms': '3D prisms',
 	'tide.legend.shaded':
-		'Shaded sea height (model MSL); bright line: high water, dashes: +1 h and +2 h. EOT20 model, not for navigation.',
+		'Shaded sea height (model MSL) with high-water ridge and propagation arrows ({model}). Not for navigation.',
 	'tide.legend.isolines':
-		'High-water ridge (bright line), low water (violet dashes), coastal ribbon rising (teal) / falling (indigo). EOT20 model, not for navigation.',
+		'Height contours (MSL), high-water ridge with arrows, +1 h/+2 h lines and low-water trough ({model}). Not for navigation.',
 	'tide.legend.prisms':
-		'Extruded 3D coastal columns (height relative to model MSL, highlighted near high water). EOT20 model, not for navigation.',
+		'Extruded 3D coastal columns along the shoreline (height relative to model MSL, highlighted near high water, {model}). Not for navigation.',
+	'tide.swatch.lowHigh': 'Low → high water',
+	'tide.swatch.pm': 'High water (+ direction)',
+	'tide.swatch.bm': 'Low water',
+	'tide.swatch.iso': '+1 h / +2 h',
+	'tide.swatch.contourPos': '+1 to +4 m',
+	'tide.swatch.contourZero': '0 m (MSL)',
+	'tide.swatch.contourNeg': '−1 to −4 m',
+	'tide.swatch.prism': 'Low → high (PM bright)',
 	'tide.fieldFailed': 'The open-ocean tide wave could not be loaded.',
 	'tide.layerFailed': 'Part of the tides could not be loaded.',
 	'tide.source': 'Tides · computed by Vigie',

@@ -1,7 +1,7 @@
-// MapLibre painter for the open-ocean tide field layers (ADR 0104):
-// - 'shaded' (Style 1, default): directional hillshade canvas raster + high-water front & +1h/+2h isochrones
-// - 'isolines' (Style 2): cotidal isolines (PM, BM, isochrones, height contours) + rising/falling coastal ribbon
-// - 'prisms' (Style 4): native MapLibre fill-extrusion coastal columns with reversible pitch tilt.
+// MapLibre painter for the open-ocean tide field layers (ADR 0104/0105):
+// - 'shaded' (Style 1, default): directional hillshade canvas raster + smooth high-water ridge, arrows & +1h/+2h isochrones
+// - 'isolines' (Style 2): soft diverging height wash + chained cotidal fronts (PM, BM, +1h/+2h), arrows & labelled ±m/0 m contours
+// - 'prisms' (Style 4): native MapLibre fill-extrusion coastal columns (1-cell coastal ring) with reversible pitch tilt.
 import type { FeatureCollection } from 'geojson';
 import type { CanvasSource, GeoJSONSource, Map as MlMap } from 'maplibre-gl';
 import {
@@ -9,7 +9,9 @@ import {
 	evaluateTideField,
 	paintShadedFieldSmooth,
 	type TideFieldGrid,
+	type TideFieldLabels,
 	type TideFieldMeta,
+	type TideFieldPaintMode,
 	type TideFieldStyle
 } from './tideField';
 
@@ -22,17 +24,24 @@ const VECTOR_SOURCE = 'tide-field-vectors';
 const PRISM_SOURCE = 'tide-field-prisms';
 const LAYER_IDS = [
 	RASTER_LAYER,
+	'tide-field-contour-zero',
 	'tide-field-contour',
 	'tide-field-iso',
 	'tide-field-bm',
 	'tide-field-pm-glow',
 	'tide-field-pm',
-	'tide-field-ribbon',
+	'tide-field-contour-label',
+	'tide-field-front-label',
+	'tide-field-pm-arrow',
 	'tide-field-extrusion'
 ] as const;
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 const PRISM_PITCH = 38;
+const LABELS_BY_LANG: Record<'fr' | 'en', TideFieldLabels> = {
+	fr: { pm: 'Pleine mer', bm: 'Basse mer' },
+	en: { pm: 'High water', bm: 'Low water' }
+};
 
 function resolveBefore(before?: TideBefore): string | undefined {
 	return typeof before === 'function' ? before() : before;
@@ -57,6 +66,7 @@ export class TideFieldPainter {
 	#map: MlMap | null = null;
 	#before?: TideBefore;
 	#theme: TideTheme = 'dark';
+	#lang: 'fr' | 'en' = 'fr';
 	#canvas: HTMLCanvasElement | null = null;
 	#rgba: Uint8ClampedArray | null = null;
 	#tiltedByUs = false;
@@ -94,6 +104,10 @@ export class TideFieldPainter {
 		this.#applyTheme();
 	}
 
+	setLang(lang: 'fr' | 'en'): void {
+		this.#lang = lang;
+	}
+
 	clear(): void {
 		const map = this.#map;
 		if (!map || !map.getStyle()) {
@@ -126,16 +140,20 @@ export class TideFieldPainter {
 			this.#restorePitch();
 		}
 
-		// Style 1: shaded canvas raster.
-		if (style === 'shaded') {
-			this.#paintRaster(grid, evaluateTideField(meta, grid, timeUtc).h, meta.scaleM);
-			if (map.getLayer(RASTER_LAYER)) map.setLayoutProperty(RASTER_LAYER, 'visibility', 'visible');
+		// Style 1: directional hillshade relief; Style 2: subtle diverging height wash behind isolines.
+		if (style === 'shaded' || style === 'isolines') {
+			const mode: TideFieldPaintMode = style === 'shaded' ? 'relief' : 'tint';
+			this.#paintRaster(grid, evaluateTideField(meta, grid, timeUtc).h, meta.scaleM, mode);
+			if (map.getLayer(RASTER_LAYER)) {
+				map.setLayoutProperty(RASTER_LAYER, 'visibility', 'visible');
+				map.setPaintProperty(RASTER_LAYER, 'raster-opacity', style === 'shaded' ? 0.92 : 0.72);
+			}
 		} else if (map.getLayer(RASTER_LAYER)) {
 			map.setLayoutProperty(RASTER_LAYER, 'visibility', 'none');
 		}
 
-		// Vector lines, coastal ribbon, and prisms.
-		const { vectors, prisms } = buildTideVectors(meta, grid, timeUtc, style);
+		// Vector lines, labels, propagation arrows, and coastal prisms.
+		const { vectors, prisms } = buildTideVectors(meta, grid, timeUtc, style, LABELS_BY_LANG[this.#lang]);
 		(map.getSource(VECTOR_SOURCE) as GeoJSONSource | undefined)?.setData(vectors);
 		(map.getSource(PRISM_SOURCE) as GeoJSONSource | undefined)?.setData(prisms);
 	}
@@ -150,7 +168,7 @@ export class TideFieldPainter {
 		}
 	}
 
-	#paintRaster(grid: TideFieldGrid, h: Float32Array, scaleM: number): void {
+	#paintRaster(grid: TideFieldGrid, h: Float32Array, scaleM: number, mode: TideFieldPaintMode): void {
 		const map = this.#map;
 		if (!map) return;
 		if (!this.#canvas) this.#canvas = document.createElement('canvas');
@@ -165,7 +183,7 @@ export class TideFieldPainter {
 			this.#rgba = new Uint8ClampedArray(outW * outH * 4);
 		}
 		if (!this.#rgba) this.#rgba = new Uint8ClampedArray(outW * outH * 4);
-		paintShadedFieldSmooth(grid, h, this.#theme, outW, outH, this.#rgba, scaleM);
+		paintShadedFieldSmooth(grid, h, this.#theme, outW, outH, this.#rgba, scaleM, mode);
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
 		const img = new ImageData(new Uint8ClampedArray(this.#rgba), outW, outH);
@@ -185,8 +203,8 @@ export class TideFieldPainter {
 				animate: false,
 				coordinates: coords
 			});
-			const beforeId = map.getLayer('tide-field-contour')
-				? 'tide-field-contour'
+			const beforeId = map.getLayer('tide-field-contour-zero')
+				? 'tide-field-contour-zero'
 				: resolveBefore(this.#before);
 			map.addLayer(
 				{
@@ -226,22 +244,41 @@ export class TideFieldPainter {
 		};
 
 		add({
+			id: 'tide-field-contour-zero',
+			type: 'line',
+			source: VECTOR_SOURCE,
+			filter: ['all', ['==', ['get', 'kind'], 'contour'], ['==', ['get', 'sign'], 'zero']],
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: {
+				'line-color': '#cbd5e1',
+				'line-width': 1.15,
+				'line-opacity': 0.56,
+				'line-dasharray': [3, 3]
+			}
+		});
+		add({
 			id: 'tide-field-contour',
 			type: 'line',
 			source: VECTOR_SOURCE,
-			filter: ['==', ['get', 'kind'], 'contour'],
-			paint: { 'line-color': '#93c5fd', 'line-width': 1, 'line-opacity': 0.28 }
+			filter: ['all', ['==', ['get', 'kind'], 'contour'], ['!=', ['get', 'sign'], 'zero']],
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: {
+				'line-color': ['match', ['get', 'sign'], 'pos', '#38d9f5', '#818cf8'],
+				'line-width': 1.35,
+				'line-opacity': 0.72
+			}
 		});
 		add({
 			id: 'tide-field-iso',
 			type: 'line',
 			source: VECTOR_SOURCE,
 			filter: ['in', ['get', 'kind'], ['literal', ['iso1', 'iso2']]],
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
 			paint: {
 				'line-color': '#7df3ff',
-				'line-width': ['match', ['get', 'kind'], 'iso1', 1.7, 1.3],
-				'line-opacity': ['match', ['get', 'kind'], 'iso1', 0.58, 0.34],
-				'line-dasharray': [4, 4]
+				'line-width': ['match', ['get', 'kind'], 'iso1', 1.8, 1.35],
+				'line-opacity': ['match', ['get', 'kind'], 'iso1', 0.72, 0.44],
+				'line-dasharray': [5, 4]
 			}
 		});
 		add({
@@ -249,11 +286,12 @@ export class TideFieldPainter {
 			type: 'line',
 			source: VECTOR_SOURCE,
 			filter: ['==', ['get', 'kind'], 'bm'],
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
 			paint: {
-				'line-color': '#7c8ef7',
-				'line-width': 2,
-				'line-opacity': 0.78,
-				'line-dasharray': [6, 3]
+				'line-color': '#a78bfa',
+				'line-width': 2.2,
+				'line-opacity': 0.88,
+				'line-dasharray': [6, 4]
 			}
 		});
 		add({
@@ -262,7 +300,7 @@ export class TideFieldPainter {
 			source: VECTOR_SOURCE,
 			filter: ['==', ['get', 'kind'], 'pm'],
 			layout: { 'line-cap': 'round', 'line-join': 'round' },
-			paint: { 'line-color': '#38e8ff', 'line-width': 8, 'line-opacity': 0.36 }
+			paint: { 'line-color': '#22d3ee', 'line-width': 9, 'line-opacity': 0.34 }
 		});
 		add({
 			id: 'tide-field-pm',
@@ -270,17 +308,70 @@ export class TideFieldPainter {
 			source: VECTOR_SOURCE,
 			filter: ['==', ['get', 'kind'], 'pm'],
 			layout: { 'line-cap': 'round', 'line-join': 'round' },
-			paint: { 'line-color': '#7df3ff', 'line-width': 2.6, 'line-opacity': 0.96 }
+			paint: { 'line-color': '#7df3ff', 'line-width': 2.8, 'line-opacity': 0.98 }
 		});
 		add({
-			id: 'tide-field-ribbon',
-			type: 'circle',
+			id: 'tide-field-contour-label',
+			type: 'symbol',
 			source: VECTOR_SOURCE,
-			filter: ['==', ['get', 'kind'], 'ribbon'],
+			filter: ['==', ['get', 'kind'], 'contour'],
+			layout: {
+				'symbol-placement': 'line',
+				'symbol-spacing': 220,
+				'text-field': ['get', 'label'],
+				'text-font': ['Noto Sans Regular'],
+				'text-size': 10.5,
+				'text-max-angle': 30,
+				'text-keep-upright': true
+			},
 			paint: {
-				'circle-radius': ['interpolate', ['linear'], ['get', 'abs_h'], 0, 2.5, 4, 6.5],
-				'circle-color': ['case', ['==', ['get', 'up'], 1], '#2dd4bf', '#818cf8'],
-				'circle-opacity': 0.78
+				'text-color': ['match', ['get', 'sign'], 'pos', '#a5f3fc', 'neg', '#c7d2fe', '#e2e8f0'],
+				'text-halo-color': '#061320',
+				'text-halo-width': 1.4,
+				'text-halo-blur': 0.4
+			}
+		});
+		add({
+			id: 'tide-field-front-label',
+			type: 'symbol',
+			source: VECTOR_SOURCE,
+			filter: ['in', ['get', 'kind'], ['literal', ['pm', 'bm', 'iso1', 'iso2']]],
+			layout: {
+				'symbol-placement': 'line',
+				'symbol-spacing': 240,
+				'text-field': ['get', 'label'],
+				'text-font': ['Noto Sans Regular'],
+				'text-size': ['match', ['get', 'kind'], 'pm', 11.5, 'bm', 11, 10],
+				'text-max-angle': 35,
+				'text-keep-upright': true
+			},
+			paint: {
+				'text-color': ['match', ['get', 'kind'], 'bm', '#ddd6fe', 'iso2', '#a5f3fc', '#cffafe'],
+				'text-halo-color': '#061320',
+				'text-halo-width': 1.7,
+				'text-halo-blur': 0.5
+			}
+		});
+		add({
+			id: 'tide-field-pm-arrow',
+			type: 'symbol',
+			source: VECTOR_SOURCE,
+			filter: ['==', ['get', 'kind'], 'pm-arrow'],
+			layout: {
+				'text-field': '▲',
+				'text-font': ['Noto Sans Regular'],
+				'text-size': 11,
+				'text-rotate': ['get', 'bearing'],
+				'text-rotation-alignment': 'map',
+				'text-pitch-alignment': 'map',
+				'text-padding': 10,
+				'text-allow-overlap': false
+			},
+			paint: {
+				'text-color': '#e0faff',
+				'text-halo-color': '#061320',
+				'text-halo-width': 1.4,
+				'text-opacity': 0.96
 			}
 		});
 		add({
@@ -305,6 +396,7 @@ export class TideFieldPainter {
 		const map = this.#map;
 		if (!map || !map.getStyle()) return;
 		const light = this.#theme === 'light';
+		const halo = light ? '#f8fafc' : '#061320';
 		const set = (
 			layer: string,
 			prop: Parameters<MlMap['setPaintProperty']>[1],
@@ -312,34 +404,59 @@ export class TideFieldPainter {
 		) => {
 			if (map.getLayer(layer)) map.setPaintProperty(layer, prop, val);
 		};
-		set('tide-field-contour', 'line-color', light ? '#1e3a5f' : '#93c5fd');
-		set('tide-field-contour', 'line-opacity', light ? 0.42 : 0.28);
-		set('tide-field-iso', 'line-color', light ? '#005f7a' : '#7df3ff');
+		set('tide-field-contour-zero', 'line-color', light ? '#475569' : '#cbd5e1');
+		set('tide-field-contour-zero', 'line-opacity', light ? 0.62 : 0.56);
+		set('tide-field-contour', 'line-color', [
+			'match',
+			['get', 'sign'],
+			'pos',
+			light ? '#0284c7' : '#38d9f5',
+			light ? '#4338ca' : '#818cf8'
+		]);
+		set('tide-field-contour', 'line-opacity', light ? 0.78 : 0.72);
+		set('tide-field-iso', 'line-color', light ? '#0369a1' : '#7df3ff');
 		set('tide-field-iso', 'line-width', [
 			'match',
 			['get', 'kind'],
 			'iso1',
-			light ? 2.1 : 1.7,
-			light ? 1.6 : 1.3
+			light ? 2.1 : 1.8,
+			light ? 1.55 : 1.35
 		]);
 		set('tide-field-iso', 'line-opacity', [
 			'match',
 			['get', 'kind'],
 			'iso1',
-			light ? 0.78 : 0.58,
-			light ? 0.52 : 0.34
+			light ? 0.84 : 0.72,
+			light ? 0.56 : 0.44
 		]);
-		set('tide-field-bm', 'line-color', light ? '#384ea8' : '#7c8ef7');
-		set('tide-field-pm-glow', 'line-color', light ? '#00a5c6' : '#38e8ff');
-		set('tide-field-pm-glow', 'line-opacity', light ? 0.42 : 0.36);
-		set('tide-field-pm', 'line-color', light ? '#005870' : '#7df3ff');
-		set('tide-field-pm', 'line-width', light ? 3.0 : 2.6);
-		set('tide-field-ribbon', 'circle-color', [
-			'case',
-			['==', ['get', 'up'], 1],
-			light ? '#0d9488' : '#2dd4bf',
-			light ? '#4f46e5' : '#818cf8'
+		set('tide-field-bm', 'line-color', light ? '#4f46e5' : '#a78bfa');
+		set('tide-field-bm', 'line-opacity', light ? 0.92 : 0.88);
+		set('tide-field-pm-glow', 'line-color', light ? '#0891b2' : '#22d3ee');
+		set('tide-field-pm-glow', 'line-opacity', light ? 0.36 : 0.34);
+		set('tide-field-pm', 'line-color', light ? '#0e7490' : '#7df3ff');
+		set('tide-field-pm', 'line-width', light ? 3.2 : 2.8);
+		set('tide-field-contour-label', 'text-color', [
+			'match',
+			['get', 'sign'],
+			'pos',
+			light ? '#075985' : '#a5f3fc',
+			'neg',
+			light ? '#3730a3' : '#c7d2fe',
+			light ? '#334155' : '#e2e8f0'
 		]);
+		set('tide-field-contour-label', 'text-halo-color', halo);
+		set('tide-field-front-label', 'text-color', [
+			'match',
+			['get', 'kind'],
+			'bm',
+			light ? '#3730a3' : '#ddd6fe',
+			'iso2',
+			light ? '#0369a1' : '#a5f3fc',
+			light ? '#0c4a6e' : '#cffafe'
+		]);
+		set('tide-field-front-label', 'text-halo-color', halo);
+		set('tide-field-pm-arrow', 'text-color', light ? '#0e7490' : '#e0faff');
+		set('tide-field-pm-arrow', 'text-halo-color', halo);
 		set('tide-field-extrusion', 'fill-extrusion-color', [
 			'case',
 			['==', ['get', 'pm'], 1],

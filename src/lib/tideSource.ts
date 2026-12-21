@@ -37,7 +37,19 @@ export function tideSourceText(lang: Lang, curve: TideCurve): TideSourceText {
 	const km = (key: Key, digits: number) =>
 		part(key, distance != null, { km: distance != null ? number(lang, distance, digits) : '' });
 	const service = tideService(curve);
-	if (!service)
+	if (!service) {
+		const refmar = curve.model?.includes('REFMAR') ?? false;
+		if (refmar) {
+			return {
+				title: tr('tide.sourceModel', { model: curve.model! }),
+				note: tr('card.tideNote'),
+				origin: tr('tide.computedRefmar', {
+					model: curve.model!,
+					atKm: km('tide.part.atKm', 0)
+				}),
+				limits: tr('tide.limitsRefmar')
+			};
+		}
 		return {
 			title: curve.model ? tr('tide.sourceModel', { model: curve.model }) : tr('tide.source'),
 			note: tr('card.tideNote'),
@@ -47,6 +59,7 @@ export function tideSourceText(lang: Lang, curve: TideCurve): TideSourceText {
 			}),
 			limits: tr('tide.limits')
 		};
+	}
 	const station = curve.prediction.stationName ?? curve.prediction.stationId ?? null;
 	const known = { station: station ?? '' };
 	const of = tr(OF[service]);
