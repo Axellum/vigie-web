@@ -3,6 +3,7 @@
 // what the API works out for a place from NASA's elements (the contacts, the share of the Sun hidden, the disc). A
 // value the API did not give stays null.
 import type { FeatureCollection } from 'geojson';
+import { percent as percentOf } from './format';
 import type { Lang } from './i18n';
 
 type Json = Record<string, unknown>;
@@ -418,7 +419,7 @@ export function eclipseDate(lang: Lang, id: string): string {
 	}).format(new Date(`${id}T12:00:00Z`));
 }
 
-const percent = (lang: Lang, share: number) => `${Math.round(share * 100).toLocaleString(LOCALE[lang])} %`;
+const percent = (lang: Lang, share: number) => percentOf(lang, share * 100);
 
 /** The name of a contact, for the kind of eclipse seen at the place. */
 export function contactName(lang: Lang, name: ContactName, here: LocalKind): string {

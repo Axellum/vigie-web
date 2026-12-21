@@ -2,6 +2,7 @@
 // Two kinds of values, never mixed: what NOAA SWPC publishes, shown as it is, and the API's own estimate for a place
 // (its ADR 0013), always said to be an estimate. A value the API did not give stays null.
 import type { FeatureCollection } from 'geojson';
+import { percent } from './format';
 import type { Lang } from './i18n';
 
 type Json = Record<string, unknown>;
@@ -376,7 +377,7 @@ const LOCALE: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB' };
 export function moonCell(lang: Lang, h: Pick<AuroraHour, 'moonAltitude' | 'moonIlluminated'>): string {
 	if (h.moonAltitude == null) return '';
 	if (h.moonAltitude <= 0) return sky(lang, 'moonDown');
-	return h.moonIlluminated == null ? '' : `${Math.round(h.moonIlluminated * 100)} %`;
+	return h.moonIlluminated == null ? '' : percent(lang, h.moonIlluminated * 100);
 }
 
 export function placeTime(lang: Lang, unix: number, utcOffsetS: number | null): string {

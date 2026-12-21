@@ -155,7 +155,7 @@ export default {
 	'towns.pillWind': 'rafales {v} km/h',
 	'towns.col.temp': 'Température',
 	'towns.col.rain': 'Pluie',
-	'towns.col.chance': 'chance {pct} %',
+	'towns.col.chance': 'risque {pct} %',
 	'towns.col.wind': 'Vent',
 	'towns.col.clouds': 'Nuages bas / moy. / hauts',
 	'towns.col.dew': 'Rosée · pression',

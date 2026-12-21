@@ -4,6 +4,7 @@
 	// Each bar is clear, in between, cloudy; no single "chance" is made up (a cloud cover does not say whether the
 	// Sun shows through thin high clouds).
 	import { cloudParts, eclipseText, type CloudOdds } from '#lib/eclipse.js';
+	import { percent } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
 
 	let {
@@ -22,7 +23,7 @@
 		hourly?: boolean;
 	} = $props();
 
-	const pct = (share: number) => `${Math.round(share * 100)} %`;
+	const pct = (share: number) => percent(lang, share * 100);
 	const count = (share: number, n: number) => Math.round(share * n);
 </script>
 

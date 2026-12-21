@@ -48,6 +48,17 @@ export function number(lang: Lang, value: number | null, digits = 1): string {
 	return rounded(value, digits).toLocaleString(LOCALE[lang], { maximumFractionDigits: digits });
 }
 
+/** The sign of a percentage: after a space that never breaks in French (« 30 % »), glued in English ("30%"). */
+export function percentSign(lang: Lang): string {
+	return lang === 'fr' ? '\u00a0%' : '%';
+}
+
+/** A percentage, `value` in percent (0 to 100), rounded to `digits`: « 30 % » in French, "30%" in English; nothing when unknown. */
+export function percent(lang: Lang, value: number | null, digits = 0): string {
+	const n = number(lang, value, digits);
+	return n === '' ? '' : `${n}${percentSign(lang)}`;
+}
+
 /** A calendar day written `YYYY-MM-DD` ("18 nov. 2011"; "lun. 17" when `short`), read as it is, with no time zone. */
 export function calendarDay(lang: Lang, iso: string | null, short = false): string {
 	const m = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;

@@ -8,7 +8,7 @@
 	// Folded, only the buttons are left; the choice is kept in this browser.
 	import { onMount } from 'svelte';
 	import MomentBar from '#lib/components/MomentBar.svelte';
-	import { calendarDay } from '#lib/format.js';
+	import { calendarDay, percent } from '#lib/format.js';
 	import { rounded } from '#lib/rounded.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import {
@@ -487,7 +487,7 @@
 		const chip = (x0: number, x1: number, pct: number) =>
 			`<rect x="${r1(x0 + 0.6)}" y="${Y.chance}" width="${r1(Math.max(0, x1 - x0 - 1.2))}" height="15" rx="3" fill="${P.rain}" opacity="${r1(0.12 + pct / 125)}"/>` +
 			(x1 - x0 > 22
-				? txt((x0 + x1) / 2, Y.chance + 11, 9.5, P.text, `${Math.round(pct)} %`, { anchor: 'middle' })
+				? txt((x0 + x1) / 2, Y.chance + 11, 9.5, P.text, percent(lang, pct), { anchor: 'middle' })
 				: '');
 		for (const win of w.probabilities?.windows ?? []) {
 			if (win.rain1Pct == null || win.to <= now) continue;
