@@ -996,6 +996,7 @@ test('near me shows the official tide prediction where the API has one, named wi
 test('near me keeps the words of the model where the API answers with its model', async ({ page }) => {
 	const errors = collectErrors(page);
 	// Brest: no service covers France, the API gives the model (`outside_coverage`).
+	await page.clock.install({ time: new Date(fixture('tides-brest').now.time_utc * 1000) });
 	await page.goto('/near#48.38,-4.49,50');
 	const section = page.getByRole('region', { name: 'Marée' });
 	await expect(section.getByText('Calculée par Vigie, pas pour la navigation.')).toBeVisible();
