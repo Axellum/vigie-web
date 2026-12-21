@@ -9,6 +9,7 @@ import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -140,6 +141,44 @@ class SeaSceneTest {
     assertEquals(0L, SeaScene.waitMs(33, begun, begun + 200 * ms))
     // a clock read before the frame's time (it should not be) waits the whole time, not longer
     assertEquals(58L, SeaScene.waitMs(66, begun, begun - 3 * ms))
+  }
+
+  @Test
+  fun `a moving scene reads again each second whether the phone lets it move, not at each frame`() {
+    val ms = 1_000_000L
+    val start = 7_000 * ms
+    assertEquals(1_000L, SeaScene.CHECK_MS)
+    assertFalse(SeaScene.checkDue(start, start))
+    assertFalse(SeaScene.checkDue(start, start + 999 * ms))
+    assertTrue(SeaScene.checkDue(start, start + 1_000 * ms))
+    // at 30 frames a second, 10 s of moving read it about ten times
+    var last = start
+    var reads = 0
+    for (f in 1..300) {
+      val now = start + f * 33 * ms + f * ms / 3
+      if (SeaScene.checkDue(last, now)) {
+        last = now
+        reads++
+      }
+    }
+    assertTrue("$reads", reads in 9..10)
+  }
+
+  @Test
+  fun `a moving scene reads the phone's settings again once a second, and asks each frame at its pace`() = runTest {
+    val ms = 1_000_000L
+    var n = 0
+    var rechecks = 0
+    val waits = mutableListOf<Long>()
+    class Stop : RuntimeException()
+    // 46 frames, one each 66 ms from the start (0 to 2,97 s), each asking for the next one 58 ms on (8 ms ahead).
+    try {
+      SeaScene.frames(0L, { if (n == 46) throw Stop(); n++ * 66L * ms }, { 66L }, { (n - 1) * 66L * ms }, { rechecks++ }) { waits += it }
+    } catch (_: Stop) {
+    }
+    // Read again at 1,06 s and at 2,11 s: once a second, not at each frame (nor never).
+    assertEquals(2, rechecks)
+    assertEquals(List(46) { 58L }, waits)
   }
 
   @Test

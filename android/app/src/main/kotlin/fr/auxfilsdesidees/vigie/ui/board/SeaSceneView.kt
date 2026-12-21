@@ -4,6 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
@@ -71,7 +74,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 // ---------------------------------------------------------------------------------------------------------------- the scene
@@ -82,51 +84,67 @@ private const val SH = 340f
 private const val HOR = 150f
 
 /**
- * Whether the phone asks for less motion (the animations turned off in its settings): the scene then stands still. Read again
- * each time the app comes back to the foreground ([state]), where the setting may have changed.
+ * Whether a scene may move, as the phone says: [still] with the animations turned off in its settings, [saving] with its battery
+ * saver on; each true stands the scene still. Both are followed while the app runs: the setting of the animations is observed
+ * (changed from the developer options or otherwise), the battery saver is listened to as it turns on and off, both are read
+ * again each time the app comes back to the foreground, and each second while a scene moves ([sceneClock]), should a change
+ * not have been told.
  */
-@Composable
-private fun sceneStill(state: Lifecycle.State): Boolean {
-  val context = LocalContext.current
-  return remember(state) { SeaScene.lessMotion(Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)) }
+internal class MotionGate(private val context: Context) {
+  private val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+  var still by mutableStateOf(false)
+    private set
+  var saving by mutableStateOf(false)
+    private set
+
+  /** Reads both again: a setting the app keeps cached until it changes, and the power service. */
+  fun refresh() {
+    still = SeaScene.lessMotion(Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f))
+    saving = power?.isPowerSaveMode == true
+  }
 }
 
-/** Whether the phone saves its battery (Android's battery saver), followed as it turns on and off: the scene then stands still. */
+/** The [MotionGate] of the page, followed while it is shown, read again as the app's lifecycle moves to [state]. */
 @Composable
-private fun powerSave(): Boolean {
+internal fun rememberMotionGate(state: Lifecycle.State): MotionGate {
   val context = LocalContext.current
-  val power = remember(context) { context.getSystemService(Context.POWER_SERVICE) as? PowerManager }
-  var on by remember { mutableStateOf(power?.isPowerSaveMode == true) }
-  DisposableEffect(context) {
+  val gate = remember(context) { MotionGate(context).apply { refresh() } }
+  LaunchedEffect(gate, state) { gate.refresh() }
+  DisposableEffect(gate) {
+    val observer =
+      object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = gate.refresh()
+      }
+    context.contentResolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
     val receiver =
       object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) {
-          on = power?.isPowerSaveMode == true
-        }
+        override fun onReceive(c: Context, i: Intent) = gate.refresh()
       }
     ContextCompat.registerReceiver(context, receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
-    on = power?.isPowerSaveMode == true
-    onDispose { context.unregisterReceiver(receiver) }
+    gate.refresh()
+    onDispose {
+      context.contentResolver.unregisterContentObserver(observer)
+      context.unregisterReceiver(receiver)
+    }
   }
-  return on
+  return gate
 }
 
 /**
  * The seconds the scene has moved, a frame starting every [frameMs] ([SeaScene.waitMs]) while [on], for [SeaScene.AWAKE_MS] after [wake] last changed (a
- * touch, another hour); it stops where it is when [on] turns false or that time is up, and goes on from there.
+ * touch, another hour); it stops where it is when [on] turns false or that time is up, and goes on from there. While it moves,
+ * [check] runs every [SeaScene.CHECK_MS] (the [MotionGate] read again).
  */
 @Composable
-private fun sceneClock(on: Boolean, wake: Any, frameMs: Long): () -> Float {
+internal fun sceneClock(on: Boolean, wake: Any, frameMs: Long, check: () -> Unit = {}): () -> Float {
   var t by remember { mutableFloatStateOf(0f) }
   val every by rememberUpdatedState(frameMs)
+  val recheck by rememberUpdatedState(check)
   if (on) {
     LaunchedEffect(wake) {
       val start = withFrameNanos { it } - (t * 1e9).toLong()
       withTimeoutOrNull(SeaScene.AWAKE_MS) {
-        while (true) {
-          val begun = withFrameNanos { t = (it - start) / 1e9f; it }
-          delay(SeaScene.waitMs(every, begun, System.nanoTime()))
-        }
+        SeaScene.frames(start, { withFrameNanos { t = (it - start) / 1e9f; it } }, { every }, System::nanoTime, { recheck() })
       }
     }
   }
@@ -176,9 +194,8 @@ internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
   var seen by remember { mutableStateOf(false) }
   var touches by remember { mutableIntStateOf(0) }
-  val still = sceneStill(lifecycle)
-  val saving = powerSave()
-  val clock = sceneClock(SeaScene.runs(seen, still, lifecycle.isAtLeast(Lifecycle.State.STARTED), saving), SeaScene.wakeKey(at) to touches, SeaScene.frameMs(m.rainMm))
+  val gate = rememberMotionGate(lifecycle)
+  val clock = sceneClock(SeaScene.runs(seen, gate.still, lifecycle.isAtLeast(Lifecycle.State.STARTED), gate.saving), SeaScene.wakeKey(at) to touches, SeaScene.frameMs(m.rainMm), gate::refresh)
   val paths = remember { ScenePaths() }
   val measurer = rememberTextMeasurer()
   val h = w * SH / SW

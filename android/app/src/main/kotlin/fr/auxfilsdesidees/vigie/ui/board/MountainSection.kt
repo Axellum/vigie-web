@@ -4,10 +4,13 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SnowDepth
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sign
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -401,6 +404,147 @@ internal object MountainSection {
 
   /** Whether the section is drawn: its two heights in order and two hours at least, else the two blocks of now stay. */
   fun draws(hours: List<Hour>, footM: Int?, topM: Int?): Boolean = footM != null && topM != null && topM > footM && hours.size >= 2
+
+  // ------------------------------------------------------------------------------------------------------- the motion
+
+  /** How fast snow falls in the section, and rain (dp a second): slow flakes, quick drops. */
+  const val SNOW_DPS = 24f
+  const val RAIN_DPS = 170f
+
+  /**
+   * How the section moves at the hour: [east] the way the wind blows across it (1 to the right, to the east; −1 to the left; 0
+   * without a direction, and then nothing is pushed sideways), how far it drifts the snow and the rain sideways ([snowDrift],
+   * [rainDrift], dp a second), its [streaks] and their speed, the [clouds] and their speed, and whether the stars [twinkle].
+   */
+  data class Motion(
+    val east: Float,
+    val snowDrift: Float,
+    val rainDrift: Float,
+    val streaks: Int,
+    val streakDps: Float,
+    val clouds: Int,
+    val cloudDps: Float,
+    val twinkle: Boolean,
+  )
+
+  /**
+   * The motion of the hour [h]: the model's wind 10 m above the ground of its cell (never a wind at the top) gives the way and the
+   * speed of what it pushes; no streak under 6 km/h nor without a direction, and the clouds stand still there too (nor without a
+   * speed); a cloud more each 30 % of the sky covered; the stars twinkle at night under a sky half clear at least.
+   */
+  fun motion(h: Hour): Motion {
+    val w = (h.windKmh ?: 0.0).coerceIn(0.0, 80.0)
+    // The wind comes from windDeg and blows the other way: its share to the east is −sin(windDeg).
+    val east = h.windDeg?.let { -sin(Math.toRadians(it)) }?.takeIf { abs(it) >= 0.2 }?.let { it.sign } ?: 0.0
+    // Under 6 km/h, or without a speed or a direction, nothing is blown: no streak, and the clouds stay where they are.
+    val blown = east != 0.0 && w >= 6
+    val streaks = if (!blown) 0 else min(6, 1 + (w / 10).toInt())
+    val cloud = h.cloudPct ?: 0.0
+    return Motion(
+      east = east.toFloat(),
+      snowDrift = (east * w * 0.5).toFloat(),
+      rainDrift = (east * w * 0.3).toFloat(),
+      streaks = streaks,
+      streakDps = (40 + w * 4).coerceAtMost(140.0).toFloat(),
+      clouds = when {
+        cloud < 20 -> 0
+        cloud < 50 -> 1
+        cloud < 80 -> 2
+        else -> 3
+      },
+      cloudDps = if (!blown) 0f else (east * (6 + w * 0.4)).toFloat(),
+      twinkle = h.day == false && cloud < 50,
+    )
+  }
+
+  /**
+   * How often a frame starts while the section moves (ms): 30 a second while rain falls in it (quick drops) or the wind streaks
+   * fast, 15 else (slow flakes move 1,6 dp a frame, and the phone does half the work).
+   */
+  fun frameMs(h: Hour, m: Motion): Long {
+    val rain = falls(h)?.let { f -> listOfNotNull(f.above, f.under).any { it != Fall.FLAKES } } == true
+    return if (rain || (m.streaks > 0 && m.streakDps >= 80f)) 33L else 66L
+  }
+
+  /** The time each hour stays on screen while « ▶ 72 h » plays (ms): the 72 hours in about 22 s. */
+  const val PLAY_STEP_MS = 300L
+
+  /** The hour a play starts from: the one shown, or the first again when the last is shown. */
+  fun playFrom(index: Int, last: Int): Int = if (index >= last) 0 else index.coerceAtLeast(0)
+
+  /** The hour after [index] while playing; null after the last: the play stops there. */
+  fun playNext(index: Int, last: Int): Int? = if (index >= last) null else index + 1
+
+  /**
+   * The play of the hours: from the one shown ([shown]), the next one each [PLAY_STEP_MS] ([show]) up to the last ([last]); none
+   * where the section cannot move ([runs]: out of sight, in the background, the animations off or the battery saver on), where the
+   * play stops at once instead of waiting. Returns when the play is over.
+   */
+  suspend fun play(runs: Boolean, shown: () -> Int, last: Int, show: (Int) -> Unit) {
+    if (!runs) return
+    while (true) {
+      delay(PLAY_STEP_MS)
+      show(playNext(shown(), last) ?: return)
+    }
+  }
+
+  /** The words of the button for the [hours] read (72 at most, two at least): « ▶ 69 h », « ❚❚ Pause » while it plays. */
+  fun playLabel(playing: Boolean, hours: Int): String = if (playing) Lang.pick("❚❚ Pause", "❚❚ Pause") else "▶ $hours${NBSP}h"
+
+  /** What a screen reader says of the button, for the [hours] read. */
+  fun playWords(playing: Boolean, hours: Int): String =
+    if (playing) Lang.pick("Arrêter la lecture des $hours heures", "Stop playing the $hours hours")
+    else Lang.pick("Lire les $hours heures", "Play the $hours hours")
+
+  /** [v] brought back into [lo] … [lo] + [span] (a thing leaving one side comes back on the other). */
+  fun wrap(v: Float, lo: Float, span: Float): Float = lo + (((v - lo) % span) + span) % span
+
+  /** One of the things falling, where it is (dp) and whether it is a drop (a flake otherwise). */
+  data class Grain(val x: Float, val y: Float, val drop: Boolean)
+
+  /**
+   * The [i]th thing falling, [t] seconds on. Each keeps to its side of [limitY], the line of the isotherm, as in the still
+   * section: above it from [top] down to the line, under it from the line down to [bottom], and each starts again at the top of
+   * its side, so each side holds as many as its height. What it is comes from its side ([falls], [drop]): a flake falls slowly
+   * ([SNOW_DPS]) and sways, a drop quickly ([RAIN_DPS]); none on a side where nothing falls (null). Pushed sideways by the wind
+   * ([m]), between [x0] and [x1]; at t = 0 each is where the still section drew it.
+   */
+  fun grain(i: Int, t: Float, x0: Float, x1: Float, top: Float, limitY: Float, bottom: Float, m: Motion, falls: Falls): Grain? {
+    val l = limitY.coerceIn(top, bottom)
+    val at = top + ((i * 53) % 89) / 89f * (bottom - top)
+    val above = at < l
+    val drop = drop((if (above) falls.above else falls.under) ?: return null, i)
+    val from = if (above) top else l
+    val dps = if (drop) RAIN_DPS else SNOW_DPS
+    val span = max(0.01f, (if (above) l else bottom) - from)
+    val d = wrap(at - from + t * dps, 0f, span)
+    val tau = d / dps
+    val drift = (if (drop) m.rainDrift else m.snowDrift) * tau
+    val wobble = if (drop) 0f else sin(t * 1.3f + i) * 2f
+    val x = wrap(x0 + ((i * 73 + 11) % 97) / 97f * (x1 - x0) + drift + wobble, x0, x1 - x0)
+    return Grain(x, from + d, drop)
+  }
+
+  /** A streak of the wind: the x of its head and of its tail, its y (dp). */
+  data class Streak(val head: Float, val tail: Float, val y: Float)
+
+  /** The [i]th streak of the wind, [t] seconds on, crossing from [x0] to [x1] the way the wind blows, between [top] and [bottom]. */
+  fun streak(i: Int, t: Float, x0: Float, x1: Float, top: Float, bottom: Float, m: Motion): Streak {
+    val len = 16f + (i % 3) * 9f
+    val y = top + ((i * 37 + 7) % 53) / 53f * (bottom - top)
+    val head = wrap(x0 + ((i * 59 + 23) % 89) / 89f * (x1 - x0) + m.east * m.streakDps * t, x0 - len, x1 - x0 + 2 * len)
+    return Streak(head, head - m.east * len, y)
+  }
+
+  /** The x (dp) of the middle of the [i]th cloud, [t] seconds on, pushed by the wind across [x0] … [x1] (and a cloud's width past it). */
+  fun cloudX(i: Int, t: Float, x0: Float, x1: Float, m: Motion): Float =
+    wrap(x0 + ((i * 41 + 17) % 61) / 61f * (x1 - x0) + m.cloudDps * t, x0 - 50f, x1 - x0 + 100f)
+
+  /** How bright the [i]th star is, [t] seconds on: between 0,3 and 1, each at its own pace when the stars twinkle. */
+  fun starAlpha(i: Int, t: Float, m: Motion): Float {
+    val base = 0.4f + (i % 3) * 0.25f
+    return if (m.twinkle) (base * (0.7f + 0.3f * sin(t * (1.4f + (i % 5) * 0.3f) + i * 1.7f))).coerceIn(0.3f, 1f) else base
+  }
 
   // ------------------------------------------------------------------------------------------------------- the ribbon
 
