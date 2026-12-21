@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.DayCurve
@@ -600,7 +601,7 @@ object BoardArt {
     val k = minOf(1f, most / 24f)
     val bh = if (!wet) 2f else (if (day) HomeBoard.dayBar(mm) else HomeBoard.hourBar(mm, 1)) * k
     val bw = if (day) minOf(26f, cw * 0.55f) else minOf(18f, cw * 0.5f)
-    val colour = if (!wet) pal.hollow else pal.rainOf(if (day) mm / 6 else mm)
+    val colour = if (!wet) pal.hollow else pal.rainOf(if (day) RainRate.ofDay(mm) else mm)
     drawRoundRect(colour, Offset((cx - bw / 2).px, (base - bh).px), Size(bw.px, bh.px), CornerRadius(minOf(4f, bh / 2).px))
     val words =
       when {

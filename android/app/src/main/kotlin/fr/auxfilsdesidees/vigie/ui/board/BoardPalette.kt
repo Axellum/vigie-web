@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -69,8 +70,13 @@ internal data class BoardPalette(
   /** The colour of a temperature as written with [digits] decimals ([TempScale]); [t2] without one. */
   fun temperature(t: Double?, digits: Int = 0): Color = if (t == null) t2 else temps.of(t, digits)
 
-  /** The colour of a rain rate in mm per hour: light under 1, moderate under 3, heavy above. */
-  fun rainOf(mmH: Double): Color = if (mmH >= 3) rainHeavy else if (mmH >= 1) rain else rainLight
+  /** The colour of a rain rate in mm per hour, by its word ([RainRate]): light under 2, moderate under 8, heavy from 8. */
+  fun rainOf(mmH: Double): Color =
+    when (RainRate.level(mmH)) {
+      RainRate.Level.Heavy -> rainHeavy
+      RainRate.Level.Moderate -> rain
+      RainRate.Level.Light -> rainLight
+    }
 
   /** The strong gusts: orange from 80 km/h, yellow from 60, else none. */
   fun gust(v: Double): Color? = if (v >= 80) orange else if (v >= 60) yellow else null
@@ -203,18 +209,25 @@ internal data class BoardPalette(
 
     /**
      * The palette of the boards in the theme of the app (« Couleurs de l'appli »): [Light] over a light theme, else [Dark];
-     * with the accent of Material You when it is chosen, on the grounds of the theme ([AppPalette.grounds]). The drawn sky keeps
-     * [Dark] on the sky itself, as the card.
+     * with the accent of Material You when it is chosen, on the grounds of the theme ([AppPalette.grounds]). Its faintest text
+     * [t4] made to read at 4.5:1 on those grounds ([onGrounds]). The drawn sky keeps [Dark] on the sky itself, as the card.
      */
     val current: BoardPalette
       get() {
         val p = VigieColors.palette
         lastCurrent?.let { (from, board) -> if (from === p) return board }
-        val base = (if (p.light) Light else Dark).copy(grounds = p.grounds)
+        val base = (if (p.light) Light else Dark).onGrounds(p.grounds)
         val board = p.boardAccent?.let { base.copy(accent = it) } ?: base
         lastCurrent = p to board
         return board
       }
+
+    /**
+     * This palette on [grounds], its faintest text [t4] lightened (or darkened) by steps of 5 % until it reads at 4.5:1 on each
+     * ([TempScale.readableOn]): the card's `#7d8b9b` read 3.3:1 at worst on the card of « Ciel » (the review of 2026-12-20), and
+     * the credits, units and notes of the pages are written in it. Unchanged where it reads already (the card's own grounds).
+     */
+    internal fun BoardPalette.onGrounds(grounds: List<Color>): BoardPalette = copy(grounds = grounds, t4 = TempScale.readableOn(t4, grounds))
 
     private fun c(hex: Long) = Color(0xFF000000 or hex)
 

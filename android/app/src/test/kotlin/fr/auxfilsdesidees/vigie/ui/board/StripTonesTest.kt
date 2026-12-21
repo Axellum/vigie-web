@@ -103,6 +103,60 @@ class StripTonesTest {
   }
 
   @Test
+  fun `the faintest text reads at 4,5 to 1 on the card in the five themes, the grounds read on a capture of Ciel among them`() {
+    // The card of « Ciel » under the Mer page, read on a capture of the app (2026-12-20): the card's t4 read 3.4 to 3.9 there.
+    val read = listOf(TempScale.rgb(0x153359), TempScale.rgb(0x1A395D))
+    val themes =
+      listOf(
+        "Ciel Vigie" to AppPalette.Sky,
+        "Nuit" to AppPalette.Night,
+        "Clair" to AppPalette.Light,
+        "Material You sombre" to AppPalette.you(darkColorScheme(), light = false),
+        "Material You clair" to AppPalette.you(lightColorScheme(), light = true),
+      )
+    for ((name, palette) in themes) {
+      VigieColors.palette = palette
+      val pal = BoardPalette.current
+      for (g in pal.grounds + if (palette === AppPalette.Sky) read else emptyList()) {
+        val r = TempScale.contrast(pal.t4, g)
+        assertTrue("$name ${hex(g)}: ${"%.2f".format(r)}", r >= 4.5)
+      }
+    }
+    VigieColors.palette = AppPalette.Sky
+    assertEquals("#9ea8b4", hex(BoardPalette.current.t4))
+    assertTrue(read.all { TempScale.contrast(BoardPalette.Dark.t4, it) < 4 }) // the card's, before
+    // On the card's own grounds the card's t4 reads already: kept.
+    for (pal in listOf(BoardPalette.Dark, BoardPalette.Light)) assertEquals(pal.t4, TempScale.readableOn(pal.t4, TempScale.CARD_GROUNDS.getValue(pal.theme)))
+    VigieColors.palette = AppPalette.Light
+    assertEquals(BoardPalette.Light.t4, BoardPalette.current.t4)
+  }
+
+  @Test
+  fun `the faintest text is worked out on the grounds of Material You, saturated ones too`() {
+    // The phone's colours: dark and light schemes far from the defaults, a deep violet, a deep red, a yellow, a cyan.
+    val schemes =
+      listOf(
+        "violet" to AppPalette.you(darkColorScheme(surface = Color(0xFF1F0033), surfaceContainer = Color(0xFF2E0A4A)), light = false),
+        "rouge" to AppPalette.you(darkColorScheme(surface = Color(0xFF3B0000), surfaceContainer = Color(0xFF520808)), light = false),
+        "jaune" to AppPalette.you(lightColorScheme(surface = Color(0xFFFFF1B8), surfaceContainer = Color(0xFFFFDF6B), surfaceContainerLowest = Color(0xFFFFFBE0)), light = true),
+        "cyan" to AppPalette.you(lightColorScheme(surface = Color(0xFFD9F6FF), surfaceContainer = Color(0xFF9FE6FF), surfaceContainerLowest = Color(0xFFF0FCFF)), light = true),
+      )
+    for ((name, palette) in schemes) {
+      VigieColors.palette = palette
+      val pal = BoardPalette.current
+      for (g in pal.grounds) {
+        val r = TempScale.contrast(pal.t4, g)
+        assertTrue("$name ${hex(g)}: ${"%.2f".format(r)}", r >= 4.5)
+      }
+    }
+    // The dark ones are lightened (the card's t4 reads 4.27:1 at worst on the violet), the light ones kept.
+    VigieColors.palette = schemes[0].second
+    assertTrue(BoardPalette.current.t4 != BoardPalette.Dark.t4)
+    VigieColors.palette = schemes[2].second
+    assertEquals(BoardPalette.Light.t4, BoardPalette.current.t4)
+  }
+
+  @Test
   fun `a sunny column of the strips is one of their grounds`() {
     val g = TempScale.rgb(0x19232E)
     val gold = TempScale.rgb(0xFFC94A)

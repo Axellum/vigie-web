@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.Probabilities
 import fr.auxfilsdesidees.vigie.data.RainNowcast
+import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.ShortStep
 import fr.auxfilsdesidees.vigie.data.ShortTerm
 import fr.auxfilsdesidees.vigie.data.StormHour
@@ -87,6 +88,13 @@ class DetailsBoardTest {
   }
 
   @Test
+  fun `a rain is light while its hours stay under 2 mm`() {
+    fun wet(mm: Double) = DetailsBoard.chips(point(hours = hours { i -> if (i == 2) mm else 0.0 }), now)!!.chips.first { it.wet }.what
+    assertEquals("Pluie faible", wet(1.9))
+    assertEquals("Pluie", wet(2.0))
+  }
+
+  @Test
   fun `a dry quarter hour between two rains is part of the rain`() {
     val st = steps(10.0 to "rain", 10.0 to "rain", 10.0 to "none", 10.0 to "rain", 10.0 to "rain", 10.0 to "none", 10.0 to "none", 10.0 to "none")
     val c = DetailsBoard.chips(point(hours = hours(), shortTerm = st), now)!!
@@ -114,8 +122,14 @@ class DetailsBoardTest {
     // An old copy says nothing of the hour.
     assertNull(DetailsBoard.minutes(point(rain = rn, serverUtc = now - 3600), now))
     assertEquals(3f, DetailsBoard.minuteBar(0.0))
-    assertEquals(6f, DetailsBoard.minuteBar(0.5))
-    assertEquals(48f, DetailsBoard.minuteBar(10.0))
+    assertEquals(5f, DetailsBoard.minuteBar(0.05))
+    assertEquals(9f, DetailsBoard.minuteBar(0.5))
+    assertEquals(18f, DetailsBoard.minuteBar(2.0))
+    assertEquals(36f, DetailsBoard.minuteBar(8.0))
+    assertEquals(48f, DetailsBoard.minuteBar(20.0))
+    // The levels of a heavy and a moderate rain stand where the bars of 8 and 2 mm/h end, the words of the tile's.
+    assertEquals(listOf(14f, 32f), DetailsBoard.rainMarks().map { it.first })
+    assertEquals(listOf("forte", "modérée"), listOf(RainRate.HEAVY, RainRate.MODERATE).map { HomeBoard.intensity(it) })
   }
 
   @Test
