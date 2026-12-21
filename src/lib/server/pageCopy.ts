@@ -11,7 +11,7 @@ export interface PageCopy {
 }
 
 /** A reading of the cache of the site, or nothing when it was not made or the API did not answer. */
-type Reading = { stale: boolean; fetchedAt: number } | null | undefined;
+export type Reading = { stale: boolean; fetchedAt: number } | null | undefined;
 
 /** The copy of a page made from these readings: stale when one of them is, as old as the oldest stale one. */
 export function pageCopy(...readings: Reading[]): PageCopy {
