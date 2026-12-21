@@ -1,7 +1,7 @@
 // What the television screen shows, worked out from the answers of the API for one surf spot: the wind and the swell of the hour,
 // the tide, the verdicts of the four activities, the sky and the sun. Pure: the same answers and the same `now` give the same
 // screen, so that a test can fix both. Every figure is the API's (or a unit change of it); one it did not give is `null` and the
-// screen shows "–" or says so, never a guess.
+// screen leaves it out with its words or says so, never a dash nor a guess.
 import {
 	ACTIVITY_IDS,
 	reasonText,
@@ -204,7 +204,8 @@ export interface TvActivity {
 export interface TvSky {
 	tempC: number | null;
 	feelsC: number | null;
-	label: string;
+	/** The words of the sky, null when its code is unknown (left out). */
+	label: string | null;
 	uv: number | null;
 	/** The temperature of the sea, °C: a value of an ocean model for a cell of about 8 km, not a measurement at the beach. */
 	waterC: number | null;
@@ -500,7 +501,7 @@ function skyView(
 	return {
 		tempC: current?.tempC ?? null,
 		feelsC: current?.feelsLikeC ?? null,
-		label: current ? skyLabel(lang, current.code) : '–',
+		label: current?.code != null ? skyLabel(lang, current.code) : null,
 		uv: current?.uv ?? null,
 		waterC: point?.marine?.seaTempC ?? null,
 		rise: today ? hourLabel(lang, today.rise) : null,

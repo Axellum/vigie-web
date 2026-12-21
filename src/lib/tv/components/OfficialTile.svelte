@@ -61,8 +61,8 @@
 			<span>{tvText(lang, 'official.none')}</span>
 		</div>
 	{:else if official.kind === 'nosource'}
-		<div class="tv-nodata">–<span>{tvText(lang, 'official.noSource')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, 'official.noSource')}</span></div>
 	{:else}
-		<div class="tv-nodata">–<span>{tvText(lang, 'official.failed')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, 'official.failed')}</span></div>
 	{/if}
 </div>

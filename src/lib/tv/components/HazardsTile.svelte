@@ -18,7 +18,7 @@
 <div class="tv-card tv-tile">
 	<div class="tv-cap">{tvText(lang, 'card.hazards')}</div>
 	{#if !hazards.available}
-		<div class="tv-nodata">–<span>{tvText(lang, 'noData')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, 'noData')}</span></div>
 	{:else}
 		<div class="tv-status-row">
 			<span class="tv-display tv-t44">

@@ -6,7 +6,7 @@ describe('weather labels', () => {
 		expect(skyLabel('fr', 3)).toBe('Couvert');
 		expect(skyLabel('en', 95)).toBe('Thunderstorm');
 		expect(skyLabel('fr', 42)).toBe('WMO 42');
-		expect(skyLabel('en', null)).toBe('–');
+		expect(skyLabel('en', null)).toBe('');
 	});
 
 	it('turns degrees into the 8 points of the compass', () => {

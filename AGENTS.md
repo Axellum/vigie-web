@@ -26,8 +26,8 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
 
 ## Rules
 
-1. **Never fabricate data.** A value the API did not give is unknown and shows as "–" or is hidden. No
-   default number, no guessed level, no invented place.
+1. **Never fabricate data.** A value the API did not give is unknown: it is left out with its words, or
+   said in words ("no data"), never shown as a dash. No default number, no guessed level, no invented place.
 2. **Official warnings keep the issuer's words.** Headline, description and instruction are shown as the
    API returns them, in the language the issuer wrote. Never translate, shorten or reword them; the site's
    own labels (level, phenomenon) are marked as derived.

@@ -22,6 +22,6 @@
 		</div>
 		<div class="tv-sub tv-mut">{tvText(lang, 'waterModel')}</div>
 	{:else}
-		<div class="tv-nodata">–<span>{tvText(lang, 'waterMissing')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, 'waterMissing')}</span></div>
 	{/if}
 </div>
