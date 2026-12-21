@@ -4,7 +4,7 @@
 import { cleanName } from './names';
 import { asProfile, type Profile } from './profiles';
 import type { Level } from './types';
-import { ALERT_KINDS, ZONE_RADII_KM, type AlertKind } from './zones';
+import { ALERT_KINDS, roundKeptDeg, ZONE_RADII_KM, type AlertKind } from './zones';
 
 /** The places a person can keep besides their home. */
 export const MAX_PLACES = 20;
@@ -29,22 +29,20 @@ export interface SavedPlaceInput {
 
 export type SavedPlaceError = 'name' | 'shape';
 
-/** About 100 m for a place, about 1 km for the home: where a person lives is not stored to the street. */
-const DECIMALS: Record<PlaceKind, number> = { place: 3, home: 2 };
-
-export function roundCoordinate(value: number, kind: PlaceKind): number {
-	const k = 10 ** DECIMALS[kind];
-	return Math.round(value * k) / k + 0;
+/** About 1 km for a place and for the home alike (migration 022), by the rule of the database: never the person's own
+ *  position, never the street. */
+export function roundCoordinate(value: number): number {
+	return roundKeptDeg(value);
 }
 
-function coordinate(value: unknown, limit: number, kind: PlaceKind): number | null {
+function coordinate(value: unknown, limit: number): number | null {
 	const n =
 		typeof value === 'string' && value.trim() !== ''
 			? Number(value)
 			: typeof value === 'number'
 				? value
 				: NaN;
-	return Number.isFinite(n) && Math.abs(n) <= limit ? roundCoordinate(n, kind) : null;
+	return Number.isFinite(n) && Math.abs(n) <= limit ? roundCoordinate(n) : null;
 }
 
 /** Reads a place from a form; the first problem found otherwise. No radius is the default radius; a radius the
@@ -55,8 +53,8 @@ export function parseSavedPlace(
 ): { ok: true; place: SavedPlaceInput } | { ok: false; error: SavedPlaceError } {
 	const name = cleanName(form.get('name'));
 	if (!name) return { ok: false, error: 'name' };
-	const lat = coordinate(form.get('lat'), 90, kind);
-	const lon = coordinate(form.get('lon'), 180, kind);
+	const lat = coordinate(form.get('lat'), 90);
+	const lon = coordinate(form.get('lon'), 180);
 	const raw = form.get('radiusKm');
 	const radiusKm = raw == null || raw === '' ? DEFAULT_RADIUS_KM : Number(raw);
 	if (lat == null || lon == null || !ZONE_RADII_KM.includes(radiusKm)) return { ok: false, error: 'shape' };

@@ -103,8 +103,8 @@ export async function ensureFirstPage(sql: Sql, userId: string, title: string): 
 		if (places === 0)
 			await tx.unsafe(
 				`insert into places (id, user_id, name, kind, lat, lon, radius_km, profile, zone_id, position)
-				select gen_random_uuid(), z.user_id, z.name, 'place', round(z.lat::numeric, 3)::float8,
-					round(z.lon::numeric, 3)::float8, z.radius_km, z.profile, z.id,
+				select gen_random_uuid(), z.user_id, z.name, 'place', round(z.lat::numeric, 2)::float8,
+					round(z.lon::numeric, 2)::float8, z.radius_km, z.profile, z.id,
 					(row_number() over (order by z.created_at))::int
 				from zones z
 				where z.user_id = $1 and z.kind = 'circle' and z.lat is not null and z.lon is not null

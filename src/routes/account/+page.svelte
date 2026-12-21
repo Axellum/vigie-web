@@ -147,7 +147,12 @@
 			case 'circle':
 				return tr('zones.describe.circle', { km: z.radiusKm ?? '–', lat: fmt(z.lat), lon: fmt(z.lon) });
 			case 'polygon':
-				return tr('zones.describe.polygon', { n: z.corners?.length ?? 0 });
+				// Its surface, not its corners: it is kept as the cells of 0.01° it covers, a staircase of many corners.
+				return tr('zones.describe.polygon', {
+					km2: new Intl.NumberFormat(lang, { maximumFractionDigits: (z.km2 ?? 0) < 10 ? 1 : 0 }).format(
+						z.km2 ?? 0
+					)
+				});
 			case 'country':
 				return tr('zones.describe.country', { country: countryName(lang, z.country ?? '') });
 			case 'area':
