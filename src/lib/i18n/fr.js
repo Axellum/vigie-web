@@ -283,6 +283,17 @@ export default {
 	'tide.zoomIn': 'Rapprochez la carte pour voir la marée le long des côtes.',
 	'tide.legend':
 		'Point plein : marée montante ; cercle vide : marée descendante. Touchez un point pour sa courbe.',
+	'tide.style.label': 'Style des marées',
+	'tide.style.shaded': 'Relief',
+	'tide.style.isolines': 'Isolignes',
+	'tide.style.prisms': 'Prismes 3D',
+	'tide.legend.shaded':
+		'Relief ombré de la hauteur (MSL) ; trait lumineux : pleine mer, tirets : +1 h et +2 h. Modèle EOT20, pas pour la navigation.',
+	'tide.legend.isolines':
+		'Crête de pleine mer (trait clair), basse mer (tirets violets), ruban côtier vert montant / violet descendant. Modèle EOT20, pas pour la navigation.',
+	'tide.legend.prisms':
+		'Colonnes côtières 3D extrudées (hauteur relative au niveau moyen, surbrillance à la pleine mer). Modèle EOT20, pas pour la navigation.',
+	'tide.fieldFailed': 'La carte d’onde de marée n’a pas pu être chargée.',
 	'tide.layerFailed': 'Une partie des marées n’a pas pu être chargée.',
 	'tide.source': 'Marées · calcul Vigie (modèle EOT20)',
 	'tide.point': 'Marée au point {lat}, {lon}',

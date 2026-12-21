@@ -276,6 +276,17 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'wind.credit': 'Wind: Météo-France',
 	'tide.zoomIn': 'Zoom in to see the tide along the coasts.',
 	'tide.legend': 'Filled dot: rising tide; open circle: falling tide. Tap a dot for its curve.',
+	'tide.style.label': 'Tide map style',
+	'tide.style.shaded': 'Relief',
+	'tide.style.isolines': 'Isolines',
+	'tide.style.prisms': '3D prisms',
+	'tide.legend.shaded':
+		'Shaded sea height (model MSL); bright line: high water, dashes: +1 h and +2 h. EOT20 model, not for navigation.',
+	'tide.legend.isolines':
+		'High-water ridge (bright line), low water (violet dashes), coastal ribbon rising (teal) / falling (indigo). EOT20 model, not for navigation.',
+	'tide.legend.prisms':
+		'Extruded 3D coastal columns (height relative to model MSL, highlighted near high water). EOT20 model, not for navigation.',
+	'tide.fieldFailed': 'The open-ocean tide wave could not be loaded.',
 	'tide.layerFailed': 'Part of the tides could not be loaded.',
 	'tide.source': 'Tides · computed by Vigie (EOT20 model)',
 	'tide.point': 'Tide at {lat}, {lon}',

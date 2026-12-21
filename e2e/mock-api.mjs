@@ -292,6 +292,67 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, 'rain-field.json')));
 		return;
 	}
+	if (url.pathname === '/v1/tides/field') {
+		const refUtc = Math.floor(Date.now() / 3_600_000) * 3600;
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(
+			JSON.stringify({
+				generated_utc: refUtc,
+				model: 'EOT20',
+				version: 'deadbeef0001',
+				format: 'vtid-1',
+				grid_url: '/v1/tides/field/grid?v=deadbeef0001',
+				native_step_deg: 0.25,
+				lat_bounds: [-66, 66],
+				constituents: ['m2', 's2', 'n2', 'k2', 'k1', 'o1', 'p1', 'q1'],
+				reference_utc: refUtc,
+				omega_rad_s: [
+					0.0001405189, 0.0001454441, 0.0001378797, 0.0001458423, 0.0000729212, 0.0000675977, 0.0000725229,
+					0.0000649585
+				],
+				phase_rad: [1.8, 2.5, 1.1, 2.1, 0.4, 0.9, 0.2, 1.4],
+				factor: [1, 1, 1, 1, 1, 1, 1, 1],
+				valid_window_days: 7,
+				scale_m: 5,
+				limits: 'Mock open-ocean EOT20 grid for end-to-end tests.',
+				disclaimer: 'Not for navigation.',
+				attribution: 'Tides: EOT20 (DGFI-TUM, CC BY 4.0).'
+			})
+		);
+		return;
+	}
+	if (url.pathname === '/v1/tides/field/grid') {
+		const w = 12;
+		const h = 8;
+		const c = 8;
+		const cells = w * h;
+		const pad = cells % 2;
+		const constOffset = 32 + cells + pad;
+		const buf = Buffer.alloc(constOffset + c * 2 * cells * 2);
+		buf.write('VTID', 0, 'ascii');
+		buf.writeUInt16LE(1, 4);
+		buf.writeUInt16LE(c, 6);
+		buf.writeUInt16LE(w, 8);
+		buf.writeUInt16LE(h, 10);
+		buf.writeFloatLE(-6, 12);
+		buf.writeFloatLE(47, 16);
+		buf.writeFloatLE(3, 20);
+		buf.writeFloatLE(52, 24);
+		buf.writeFloatLE(0.005, 28);
+		for (let r = 0; r < h; r++) {
+			for (let col = 0; col < w; col++) {
+				const i = r * w + col;
+				buf[32 + i] = r === 0 || r === h - 1 ? 2 : 1;
+				// Simple propagating M2 wave west -> east
+				const phase = (col / (w - 1)) * 2.2;
+				buf.writeInt16LE(Math.round(500 * Math.cos(phase)), constOffset + i * 2);
+				buf.writeInt16LE(Math.round(-500 * Math.sin(phase)), constOffset + (cells + i) * 2);
+			}
+		}
+		res.writeHead(200, { 'content-type': 'application/octet-stream' });
+		res.end(buf);
+		return;
+	}
 	if (url.pathname.startsWith('/v1/rain/field/')) {
 		const field = read('rain-field.json');
 		// The quarters of the AROME-PI nowcast (ADR 0062 of the API) are drawn with the recorded image of AROME.

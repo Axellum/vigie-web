@@ -64,6 +64,8 @@
 	import { HomeShellState } from '#lib/homeShell.svelte.js';
 	import { number } from '#lib/format.js';
 	import { TideLayer } from '#lib/tideLayer.svelte.js';
+	import { TideFieldLayer } from '#lib/tideFieldLayer.svelte.js';
+	import { TIDE_FIELD_STYLES } from '#lib/tideField.js';
 	import { tideSourceText } from '#lib/tideSource.js';
 	import type { TideCurve } from '#lib/tides.js';
 	import { SargassumLayer } from '#lib/sargassumLayer.svelte.js';
@@ -413,7 +415,16 @@
 
 	// --- the tide along the coasts (computed by the API; off until asked) --------------------------------
 	const tides = new TideLayer();
-	$effect(() => tides.move(view, zoom));
+	const tideField = new TideFieldLayer();
+	onMount(() => tideField.restore());
+	$effect(() => {
+		tides.move(view, zoom);
+		tideField.move(view);
+	});
+	$effect(() => {
+		tideField.on = tides.on;
+	});
+	$effect(() => () => tideField.destroy());
 	// The curve of the dot picked, once loaded: its panel says whose tide it is.
 	let tidePointCurve = $state<TideCurve | null>(null);
 
@@ -540,7 +551,9 @@
 	$effect(() => () => moment.destroy());
 	// The ruler is under the map while a layer that follows it is on.
 	let routeOn = $state(false);
-	const rulerShown = $derived(towns.on || radar.open || rainField.on || flow.on || clouds.on || routeOn);
+	const rulerShown = $derived(
+		towns.on || radar.open || rainField.on || flow.on || clouds.on || tides.on || routeOn
+	);
 	$effect(() => {
 		const times = radar.times;
 		untrack(() => moment.offer('radar', times));
@@ -576,6 +589,17 @@
 	$effect(() => {
 		const t = moment.t;
 		untrack(() => clouds.setTime(t));
+	});
+	$effect(() => {
+		const on = tides.on;
+		const times = tideField.times;
+		untrack(() =>
+			on && times.length ? moment.offer('tideField', times, { stepS: 3600 }) : moment.withdraw('tideField')
+		);
+	});
+	$effect(() => {
+		const t = moment.t;
+		untrack(() => tideField.setTime(t));
 	});
 	$effect(() => {
 		towns.at = moment.isNow ? null : moment.t;
@@ -1665,6 +1689,7 @@
 		if (showFires && fireFirst?.attribution) list.push(fireFirst.attribution);
 		if (towns.on) list.push(...towns.attributions);
 		if (tides.on && tides.attribution) list.push(tides.attribution);
+		if (tides.on && tideField.attribution) list.push(tideField.attribution);
 		if (sargassum.attribution) list.push(sargassum.attribution);
 		if (observedRain.on && observedRain.data?.attribution) list.push(observedRain.data.attribution);
 		if (rainField.on && rainField.field?.attribution) list.push(rainField.field.attribution);
@@ -2048,6 +2073,7 @@
 			forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
 			{fires}
 			tides={tides.features}
+			{tideField}
 			sargassum={sargassum.pins(lang)}
 			radar={radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
 			rainField={rainField.onMap(tr('rainField.credit'))}
@@ -2511,6 +2537,29 @@
 										bind:checked={tides.on}
 									/>
 									{#if tides.on}
+										<div
+											class="tide-styles"
+											role="radiogroup"
+											aria-label={tr('tide.style.label')}
+											data-testid="tide-style-picker"
+										>
+											{#each TIDE_FIELD_STYLES as s (s)}
+												<button
+													type="button"
+													role="radio"
+													aria-checked={tideField.style === s}
+													class="tide-chip"
+													class:active={tideField.style === s}
+													onclick={() => tideField.setStyle(s)}
+												>
+													{tr(`tide.style.${s}`)}
+												</button>
+											{/each}
+										</div>
+										<p class="muted small">{tr(`tide.legend.${tideField.style}`)}</p>
+										{#if tideField.status === 'failed' || tideField.gridStatus === 'failed'}
+											<p class="muted small">{tr('tide.fieldFailed')}</p>
+										{/if}
 										<p class="muted small">{tides.tooFar ? tr('tide.zoomIn') : tr('tide.legend')}</p>
 										{#if tides.failed}<p class="muted small">{tr('tide.layerFailed')}</p>{/if}
 										<p class="muted small">{tr('tide.limits')}</p>
@@ -3187,5 +3236,27 @@
 	}
 	.sargassum-island .small {
 		margin: 6px 0 0;
+	}
+	.tide-styles {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 6px 0 4px;
+	}
+	.tide-chip {
+		font: inherit;
+		font-size: 12px;
+		font-weight: 500;
+		padding: 4px 10px;
+		border-radius: 999px;
+		border: 1px solid var(--border, var(--line));
+		background: var(--surface);
+		color: var(--ink);
+		cursor: pointer;
+	}
+	.tide-chip.active {
+		border-color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+		color: var(--accent);
 	}
 </style>
