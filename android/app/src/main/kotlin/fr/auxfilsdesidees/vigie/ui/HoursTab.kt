@@ -81,11 +81,10 @@ internal fun HoursTab(state: HomeState.Ready, followsSpots: Boolean) {
   val wallNowUtc = rememberWallNowUtc()
   // The phone's clock, as the Accueil's: a copy read hours ago starts at the hour it is, not at the hour of its read
   // (that one stays in the head of the card, VigieApp). The frise is worked out again when the hour turns, not each minute.
-  val now = Frise.nowUtc(wallNowUtc, p.serverUtc)
+  val friseNow = Frise.now(wallNowUtc, p)
+  val now = friseNow.utc
   val off = p.utcOffsetS
-  val nowHour = Math.floorDiv(now, 3600L)
-  val todayKey = Words.dayKey(now, off)
-  val starts = remember(snap, nowHour, todayKey) { Frise.dayStarts(now, off, Frise.coverEnd(p, spot)) }
+  val starts = remember(snap, friseNow.key) { Frise.dayStarts(now, off, Frise.coverEnd(p, spot)) }
   var dayIndex by rememberSaveable { mutableIntStateOf(0) }
   var cursor by rememberSaveable { mutableIntStateOf(0) }
   val d = dayIndex.coerceIn(0, starts.lastIndex)
@@ -102,7 +101,7 @@ internal fun HoursTab(state: HomeState.Ready, followsSpots: Boolean) {
     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       starts.forEachIndexed { k, t -> DayChip(Words.dayPill(t, now, off), k == d) { dayIndex = k } }
     }
-    WeatherIcon(p.weatherCode, !firstHour.night, 32.dp)
+    WeatherIcon(p.weatherCode, Frise.isDay(firstHour, p, spot, now), 32.dp)
     Spacer(Modifier.width(4.dp))
     Text(Words.degrees(p.tempC), color = VigieColors.temperature(p.tempC), style = MaterialTheme.typography.headlineSmall)
   }

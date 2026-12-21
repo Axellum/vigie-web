@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.data.TideExtreme
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import kotlin.math.PI
 import kotlin.math.cos
 
@@ -85,10 +86,31 @@ object Frise {
   /** Whole hours from the current hour to [t]: 0 = now. */
   fun hoursFromNow(t: Long, nowUtc: Long): Long = Math.floorDiv(t - hourFloor(nowUtc), 3600L)
 
+  /** The « now » of the frise ([utc]) and what the frise is worked out again on ([key]: its hour and the place's day). */
+  data class Now(val utc: Long, val key: Pair<Long, Long>)
+
   /**
    * The « now » of the frise: the phone's clock [wallNowUtc], as the Accueil's, so that a copy read hours ago starts at the
-   * hour it is, not at the hour of its read ([serverUtc]). Never before the read: a phone whose clock is behind it would
-   * open the frise on hours the read does not hold. Without the time of the read, the phone's clock.
+   * hour it is, not at the hour of its read; never before the read ([PointNow.serverUtc]), whose hours a phone behind it
+   * would otherwise open on. The frise is worked out again when the hour turns and when the place's day does (not on a
+   * round hour where the offset has half hours), not each minute.
    */
-  fun nowUtc(wallNowUtc: Long, serverUtc: Long): Long = if (serverUtc > 0L) maxOf(wallNowUtc, serverUtc) else wallNowUtc
+  fun now(wallNowUtc: Long, point: PointNow): Now {
+    val utc = maxOf(wallNowUtc, point.serverUtc)
+    return Now(utc, Math.floorDiv(utc, 3600L) to dayKey(utc, point.utcOffsetS))
+  }
+
+  /**
+   * Day or night in the sky icon at the head of the frise, at [nowUtc]: what the API served for the first hour (the
+   * weather's `is_day`, else the spot's daylight), else the sun at the place, as the Accueil ([HomeBoard.now]). A phone
+   * past the hours served gets the sky of its hour, not a day icon at night; with no place to work the sun out, day.
+   */
+  fun isDay(first: FriseHour, point: PointNow, spot: SpotHours?, nowUtc: Long): Boolean {
+    val served =
+      first.weather?.isDay
+        ?: spot?.activities?.values?.firstNotNullOfOrNull { hours -> hours.firstOrNull { it.timeUtc == first.timeUtc }?.daylight }
+    val lat = point.lat
+    val lon = point.lon
+    return served ?: if (lat != null && lon != null) HomeBoard.sunUp(lat, lon, nowUtc) else true
+  }
 }
