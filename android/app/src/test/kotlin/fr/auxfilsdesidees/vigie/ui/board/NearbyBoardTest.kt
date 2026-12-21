@@ -12,6 +12,7 @@ import fr.auxfilsdesidees.vigie.data.Marine
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.TideSourcesTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -283,12 +284,13 @@ class NearbyBoardTest {
       )
     try {
       for ((model, fr, en) in cases) {
+        // The tide's part of the credit begins with these words; for a source the app knows, its credit follows (see below).
         LangRes.french()
         val inFrench = credit(model)
-        assertTrue("$model: $inFrench", " · $fr · " in inFrench)
+        assertTrue("$model: $inFrench", inFrench.split(" · ").single { it.startsWith("marée") }.let { it == fr || it.startsWith("$fr : ") })
         LangRes.english()
         val inEnglish = credit(model)
-        assertTrue("$model: $inEnglish", " · $en · " in inEnglish)
+        assertTrue("$model: $inEnglish", inEnglish.split(" · ").single { it.startsWith("tide") }.let { it == en || it.startsWith("$en: ") })
         for (words in listOf(inFrench, inEnglish)) {
           assertEquals(model, model?.contains("EOT20") == true, "EOT20" in words)
           assertEquals(model, model?.contains("FES2022") == true, "FES2022 (AVISO)" in words)
@@ -300,5 +302,27 @@ class NearbyBoardTest {
     }
     // Without a tide, the credit says nothing of one.
     assertFalse("marée" in NearbyBoard.beachCredit(null, null, null, false))
+  }
+
+  @Test
+  fun `the tide of a beach credits its model's makers, its licence with the link the answer gives, and what Vigie changed`() {
+    fun tide(attribution: String?) = NearbyBoard.beachCredit(null, null, BeachTide(true, 5000L, 9000L, 85, "FES2022b + REFMAR", attribution), false).split(" · ").single { it.startsWith("marée") || it.startsWith("tide") }
+    val api = "${TideSourcesTest.FES} | ${TideSourcesTest.REFMAR}"
+    try {
+      assertEquals(
+        "marée calculée par Vigie avec FES2022 (AVISO) et REFMAR (Shom), pas pour la navigation : le produit FES2022 Tide a été financé par le CNES, " +
+          "produit par LEGOS, NOVELTIS et CLS et mis à disposition gratuitement par AVISO (${TideSourcesTest.DOI_FES}) ; constantes côtières arrondies " +
+          "par Vigie ; calage sur les observations des marégraphes REFMAR du Shom (Licence Ouverte 2.0, https://refmar.shom.fr), correction calculée par Vigie",
+        tide(api),
+      )
+      // An answer without its attribution: the same words, without a link.
+      assertFalse(tide(null), "http" in tide(null))
+      assertTrue(tide(null), "constantes côtières arrondies par Vigie" in tide(null))
+      LangRes.english()
+      assertTrue(tide(api), tide(api).startsWith("tide computed by Vigie with FES2022 (AVISO) and REFMAR (Shom), not for navigation: the FES2022 Tide product was funded by CNES"))
+      assertTrue(tide(api), "made freely available by AVISO (${TideSourcesTest.DOI_FES}); coastal constants rounded by Vigie" in tide(api))
+    } finally {
+      LangRes.french()
+    }
   }
 }
