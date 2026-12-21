@@ -458,11 +458,13 @@ private fun SkiBody(
         if (sentence.isNotEmpty()) Text(parts(sentence, pal), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
         snowAlert?.let { SnowAlertButton(it) }
         // The mountain in section (sketch B of the Montagne page): its tiles of the top and of the foot at the hour chosen take
-        // the place of the two blocks of now, which stay where it cannot be drawn (no foot, or no top read yet).
+        // the place of the two blocks of now, which stay where it cannot be drawn (no foot, no top read yet, or fewer than two
+        // hours to put on its ribbon).
         val footM = area.footM
         val topM = area.topM
-        if (top != null && foot != null && foot !== top && footM != null && topM != null && topM > footM) {
-          MountainSectionView(area.id, footM, topM, top, foot, bulletin, snow, now, w, pal)
+        val sectionHours = remember(top, foot, now) { MountainSection.hours(top, foot, now) }
+        if (top != null && footM != null && topM != null && MountainSection.draws(sectionHours, footM, topM)) {
+          MountainSectionView(area.id, footM, topM, sectionHours, top.utcOffsetS, bulletin, snow, now, w, pal)
         } else {
           Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HeightBlock(NearbyBoard.heightTopTitle(area.topM), top, pal, Modifier.weight(1f).fillMaxHeight())

@@ -13,10 +13,11 @@ import kotlin.math.sqrt
 /**
  * The mountain in section, at the top of the sheet of a ski area (sketch B of the Montagne page, « la montagne en coupe »,
  * chosen by the author on 2026-12-20, its first piece): the area from its foot to its top at its heights, the 0 °C isotherm of
- * the hour checked against the temperatures ([NearbyBoard.isoOf], never the model's level as it comes), the snow falling above
- * it and the rain below, the snow on the ground at the top and at the foot, the bands of the avalanche bulletin at their
- * heights; under it a ribbon of the 72 hours (the precipitation of each hour, the nights) whose one cursor moves the whole
- * section, and three tiles at the hour chosen (the top, the foot, the 10 m wind). Pure: the view only draws what this says.
+ * the hour checked against the temperatures ([NearbyBoard.isoOf], never the model's level as it comes), what falls above it and
+ * under it as the model says at the top and at the foot, the snow on the ground at the top and at the foot, the bands of the
+ * avalanche bulletin at their heights; under it a ribbon of the 72 hours (the precipitation of each hour, the nights) whose one
+ * cursor moves the whole section, and three tiles at the hour chosen (the top, the foot, the 10 m wind). Pure: the view only
+ * draws what this says.
  *
  * No request of its own: the points of the top and of the foot, the bulletin and the snow on the ground the sheet already reads.
  * The wind is the model's 10 m above the ground of its cell, never the summit's or the ridge's (the study of 2026-12-21), and is
@@ -29,8 +30,9 @@ internal object MountainSection {
 
   /**
    * An hour of the section: [ts] its start ([now] for the hour under way), the temperatures and the feels-like at the top and at
-   * the foot, the wind of the top's point (10 m), the larger precipitation of the two points, day or night, the clouds, and the
-   * isotherm checked ([iso], null without a level). Every value null where the API does not give it.
+   * the foot, the wind of the top's point (10 m), the larger precipitation of the two points, day or night, the clouds, the
+   * isotherm checked ([iso], null without a level) and the model's weather code at the top and at the foot. Every value null
+   * where the API does not give it.
    */
   data class Hour(
     val ts: Long,
@@ -46,6 +48,8 @@ internal object MountainSection {
     val cloudPct: Double?,
     val cloudLowPct: Double?,
     val iso: NearbyBoard.Iso?,
+    val topCode: Int? = null,
+    val footCode: Int? = null,
   )
 
   /** The start of the hour under way. */
@@ -81,6 +85,8 @@ internal object MountainSection {
         cloudPct = h.cloudCoverPct,
         cloudLowPct = h.cloudLowPct,
         iso = NearbyBoard.isoOf(level, topC, top.elevationM, footC, foot.elevationM),
+        topCode = if (first) top.weatherCode ?: h.weatherCode else h.weatherCode,
+        footCode = if (first) foot.weatherCode ?: f?.weatherCode else f?.weatherCode,
       )
     }
   }
@@ -99,42 +105,52 @@ internal object MountainSection {
   /** A height to 100 m, as the tile of the 0 °C isotherm writes it (« 1 400 m »). */
   fun hundreds(m: Double): String = NearbyBoard.metres((m / 100).roundToInt() * 100)
 
+  /** The weather codes of snow (WMO: snow, snow grains, snow showers), the Home Assistant card's `SNOW_CODES`. */
+  private val SNOW_CODES = setOf(71, 73, 75, 77, 85, 86)
+
   /**
-   * What falls at the hour, in a few words: « Sec » under 0,1 mm; else by the isotherm of the hour, snow above it and rain below:
-   * « Neige jusqu’au pied », « Pluie jusqu’en haut », « Neige en haut, pluie sous 1 400 m » (« ≈ 1 400 m » where Vigie placed it).
-   * Without an isotherm, the precipitation alone. Null without the precipitation of the hour: nothing is said of it.
+   * Whether it snows at an end of the area by its temperature and the model's weather code there, the card's `snowAt`: at 1 °C
+   * or under, or a code of snow at 3 °C or under; by the code alone without the temperature; null without either.
    */
-  fun phase(h: Hour, footM: Int, topM: Int): String? {
-    val mm = h.mm ?: return null
-    if (mm < 0.1) return Lang.pick("Sec", "Dry")
-    val g = h.iso ?: return Lang.pick("Précipitations ${HomeBoard.fmt(mm, 1)}${NBSP}mm", "Precipitation ${HomeBoard.fmt(mm, 1)}${NBSP}mm")
-    return when (val lim = limit(g, footM, topM)) {
-      Limit.SnowAll -> Lang.pick("Neige jusqu’au pied", "Snow down to the base")
-      Limit.RainAll -> Lang.pick("Pluie jusqu’en haut", "Rain up to the top")
-      is Limit.At -> {
-        val at = (if (g.kind == NearbyBoard.IsoKind.DERIVED) "≈$NBSP" else "") + hundreds(lim.m)
-        Lang.pick("Neige en haut, pluie sous $at", "Snow up high, rain below $at")
-      }
+  fun snowAt(c: Double?, code: Int?): Boolean? =
+    when {
+      c != null -> c <= 1 || (code in SNOW_CODES && c <= 3)
+      code != null -> code in SNOW_CODES
+      else -> null
+    }
+
+  /** What falls on the area at an hour, by what the model says at the top and at the foot. */
+  enum class Phase { SNOW_DOWN, SNOW_TOP_RAIN_FOOT, RAIN_UP, RAIN_TOP_SNOW_FOOT }
+
+  /**
+   * What falls on the area at the hour: snow or rain at each end by its temperature and its weather code ([snowAt], as the card
+   * judges them), never a height the data does not give (the snow line lies under the 0 °C isotherm by a margin the model does
+   * not say). Null when the hour is dry (under 0,1 mm), its precipitation unknown, or an end unknown.
+   */
+  fun phaseOf(h: Hour): Phase? {
+    if ((h.mm ?: 0.0) < 0.1) return null
+    val top = snowAt(h.topC, h.topCode) ?: return null
+    val foot = snowAt(h.footC, h.footCode) ?: return null
+    return when {
+      top && foot -> Phase.SNOW_DOWN
+      top -> Phase.SNOW_TOP_RAIN_FOOT
+      !foot -> Phase.RAIN_UP
+      else -> Phase.RAIN_TOP_SNOW_FOOT
     }
   }
 
-  /** Where the snow stops falling at the hour: all the way down, nowhere on the area, or at a height between its foot and its top. */
-  sealed class Limit {
-    data object SnowAll : Limit()
-
-    data object RainAll : Limit()
-
-    data class At(val m: Double) : Limit()
-  }
-
-  /** The limit of an isotherm on an area from [footM] to [topM]: under the foot, snow everywhere; above the top, rain everywhere. */
-  fun limit(g: NearbyBoard.Iso, footM: Int, topM: Int): Limit =
-    when {
-      g.kind == NearbyBoard.IsoKind.BELOW -> Limit.SnowAll
-      g.kind == NearbyBoard.IsoKind.ABOVE -> Limit.RainAll
-      g.m <= footM -> Limit.SnowAll
-      g.m >= topM -> Limit.RainAll
-      else -> Limit.At(g.m)
+  /**
+   * What falls at the hour in three sentences, only when something falls: « Neige jusqu’au pied », « Neige en haut, pluie au
+   * pied », « Pluie jusqu’en haut ». Never « Neige en haut » with the top above 0 °C (in an inversion it would contradict the
+   * tile of the top), nor a sentence for rain at the top over snow at the foot: nothing is said then, as when the hour is dry.
+   */
+  fun phase(h: Hour): String? =
+    when (phaseOf(h)) {
+      Phase.SNOW_DOWN -> Lang.pick("Neige jusqu’au pied", "Snow down to the base")
+      Phase.SNOW_TOP_RAIN_FOOT ->
+        if ((h.topC ?: 0.0) > 0) null else Lang.pick("Neige en haut, pluie au pied", "Snow up high, rain at the base")
+      Phase.RAIN_UP -> Lang.pick("Pluie jusqu’en haut", "Rain up to the top")
+      Phase.RAIN_TOP_SNOW_FOOT, null -> null
     }
 
   /**
@@ -161,9 +177,12 @@ internal object MountainSection {
       else -> null
     }
 
-  /** How snow and rain are told apart in the section: an estimate of Vigie, said under it when the hour is wet. */
+  /** How snow and rain are told apart in the section, said under it when something falls. */
   fun phaseNote(): String =
-    Lang.pick("Neige au-dessus de l’iso 0 de l’heure, pluie en dessous${NBSP}: une estimation de Vigie.", "Snow above the 0${NBSP}°C level of the hour, rain below: Vigie’s estimate.")
+    Lang.pick(
+      "Neige ou pluie d’après le modèle en haut et au pied. La limite pluie-neige se tient en général sous l’iso 0${NBSP}°C.",
+      "Snow or rain from the model at the top and at the base. The snow line usually lies below the 0${NBSP}°C level.",
+    )
 
   /** The note at the foot of the section: the shape is a sketch, its heights are true. */
   fun schematic(): String = Lang.pick("profil schématique", "schematic profile")
@@ -188,9 +207,32 @@ internal object MountainSection {
   fun groundWords(cm: Double): String =
     if (cm < 0.5) NearbyBoard.noSnowLabel() else Lang.pick("${PlaceBoard.snowDepth(cm)} au sol", "${PlaceBoard.snowDepth(cm)} on the ground")
 
-  /** The bulletin is past its validity at the hour chosen: its bands are not drawn, and the section says until when it held. */
+  /**
+   * The day of the snow model when it is not today's, written by the depth at the top (« modèle du 16 déc. », « modèle
+   * d’hier », « 16 Dec model »): Météo-France's model of the snow on the ground is not run every day, and a depth of days ago is not shown as
+   * fresh. Null for today's model, or without a date.
+   */
+  fun groundDate(modelDate: String?, now: Long, offsetS: Int): String? {
+    val p = modelDate?.split("-")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 3 } ?: return null
+    val ts = PlaceBoard.daysOf(p[0], p[1], p[2]) * 86_400L + 43_200L
+    val day = PlaceBoard.snowDay(ts, now, offsetS)
+    return when (day) {
+      Lang.pick("aujourd’hui", "today") -> null
+      Lang.pick("hier", "yesterday") -> Lang.pick("modèle d’hier", "yesterday’s model")
+      else -> Lang.pick("modèle du $day", "$day model")
+    }
+  }
+
+  /**
+   * The bulletin does not hold at the hour chosen: past its validity, or, without one, at any hour but now. Its bands are not
+   * drawn then, and the section says why.
+   */
   fun bulletinUntil(b: AvalancheBulletin, ts: Long, now: Long, offsetS: Int): String? {
-    val until = b.validUntilUtc ?: return null
+    val until = b.validUntilUtc
+    if (until == null) {
+      if (ts <= now) return null
+      return Lang.pick("Bulletin d’avalanche sans fin de validité${NBSP}: ses tranches ne sont dessinées que pour maintenant.", "Avalanche bulletin without an end of validity: its bands are drawn for now only.")
+    }
     if (ts < until) return null
     // Always with its day: read from another hour, « jusqu’à 18 h » alone would not say which.
     val at = HomeBoard.dayName(HomeBoard.localDay(until, offsetS)) + NBSP + NearbyBoard.hm(until, offsetS)
@@ -201,7 +243,7 @@ internal object MountainSection {
   fun aria(h: Hour, footM: Int, topM: Int, now: Long, offsetS: Int): String =
     listOfNotNull(
       sectionTitle() + " · " + whenLabel(h, now, offsetS),
-      phase(h, footM, topM),
+      phase(h),
       h.iso?.let(::isoLabel),
       h.topC?.let { Lang.pick("${HomeBoard.fmt(it)}° en haut", "${HomeBoard.fmt(it)}° at the top") },
       h.footC?.let { Lang.pick("${HomeBoard.fmt(it)}° au pied", "${HomeBoard.fmt(it)}° at the base") },
@@ -251,9 +293,11 @@ internal object MountainSection {
 
   /**
    * Where the line of the isotherm goes: [m] its height inside the section ([beyond] 0), or pinned to its top edge ([beyond] 1)
-   * or to its bottom edge (-1) when the level, or the end the temperatures put it beyond, lies out of it.
+   * or to its bottom edge (-1) when the level, or the end the temperatures put it beyond, lies out of it. Where one end alone
+   * says it (« 0 °C sous le haut », « 0 °C au-dessus du pied »), the line stays at that end's height ([pinned] false), its arrow
+   * pointing the way the isotherm lies from it.
    */
-  data class IsoMark(val m: Double, val beyond: Int, val label: String)
+  data class IsoMark(val m: Double, val beyond: Int, val label: String, val pinned: Boolean = beyond != 0)
 
   fun isoMark(g: NearbyBoard.Iso, s: Span): IsoMark {
     val beyond =
@@ -264,14 +308,39 @@ internal object MountainSection {
         g.m < s.lo -> -1
         else -> 0
       }
+    val arrow = if (beyond > 0) " ▲" else if (beyond < 0) " ▼" else ""
+    // 0 °C under the top (the foot unknown) or above the foot (the top unknown): at that end, not at an edge of the section.
+    val oneEnd = (g.kind == NearbyBoard.IsoKind.BELOW && g.atTop) || (g.kind == NearbyBoard.IsoKind.ABOVE && !g.atTop)
+    if (oneEnd) return IsoMark(g.m, beyond, isoLabel(g) + arrow, pinned = false)
     val m = if (beyond > 0) s.hi else if (beyond < 0) s.lo else g.m
-    return IsoMark(m, beyond, isoLabel(g) + (if (beyond > 0) " ▲" else if (beyond < 0) " ▼" else ""))
+    return IsoMark(m, beyond, isoLabel(g) + arrow)
+  }
+
+  /** The y (dp) of the line of the isotherm in a pane [h] dp high: at its height, or 22 dp inside the edge it is pinned to. */
+  fun isoY(mark: IsoMark, s: Span, h: Float): Float = if (!mark.pinned) s.y(mark.m, h) else if (mark.beyond > 0) 22f else h - 22f
+
+  /**
+   * The baseline (dp) of the words of the line of the isotherm at [yIso], the top at [yTop]: over the line, unless they would
+   * meet the temperature of the top written just above it (its chip from 23 dp over the top down to it); then under the line,
+   * or, when the line crosses that temperature, just over it or just under it, on the side nearer the line. The chip of the
+   * words fills from 12,5 dp over their baseline to 4,5 dp under it.
+   */
+  fun isoWordsBaseline(yIso: Float, yTop: Float): Float {
+    val tempTop = yTop - 23f
+    val tempBottom = yTop
+    if (yIso - 1f <= tempTop || yIso - 18f >= tempBottom) return yIso - 5.5f
+    if (yIso + 1f >= tempBottom) return yIso + 13.5f
+    return if (yIso < (tempTop + tempBottom) / 2) tempTop - 4.5f else tempBottom + 12.5f
   }
 
   /** A band of the bulletin in the section: its level, its heights clipped to the section, the height its lower end is written at. */
   data class Band(val level: Int, val lo: Double, val hi: Double, val lowerM: Int?)
 
-  /** The bands of the bulletin (the parts of the day merged, [NearbyBoard.chartBands]) clipped to the section; none past it. */
+  /** The bands to draw at the hour [ts]: the bulletin's while it holds ([bulletinUntil] says nothing), none otherwise. */
+  fun bandsAt(b: AvalancheBulletin?, s: Span, ts: Long, now: Long, offsetS: Int): List<Band> =
+    if (b == null || bulletinUntil(b, ts, now, offsetS) != null) emptyList() else bands(b, s)
+
+  /** The bands of the bulletin (the parts of the day merged, [NearbyBoard.chartBands]) clipped to the section. */
   fun bands(b: AvalancheBulletin?, s: Span): List<Band> =
     b?.let(NearbyBoard::chartBands).orEmpty().filter { it.level in 1..5 }.mapNotNull { r ->
       val lo = max(r.lowerM?.toDouble() ?: s.lo, s.lo)
@@ -294,15 +363,33 @@ internal object MountainSection {
   /** How many flakes or drops fall at the hour: none under 0,1 mm, more with it (the sketch's, 70 at most). */
   fun fallCount(mm: Double?): Int = if (mm == null || mm < 0.1) 0 else min(70, (14 + mm * 22).roundToInt())
 
-  /** The height under which rain falls in the section at the hour (snow above it); null without an isotherm. */
-  fun rainUnder(g: NearbyBoard.Iso?, footM: Int, topM: Int, s: Span): Double? =
-    g?.let {
-      when (val l = limit(it, footM, topM)) {
-        Limit.SnowAll -> s.lo
-        Limit.RainAll -> s.hi
-        is Limit.At -> l.m
-      }
+  /** What falls on one side of the line of the isotherm: flakes, flakes and drops mixed, or drops. */
+  enum class Fall { FLAKES, MIXED, DROPS }
+
+  /** What falls above the line of the isotherm and under it at the hour. */
+  data class Falls(val above: Fall, val under: Fall)
+
+  /**
+   * What falls above the line and under it at the hour, as the model says at each end ([phaseOf]): above it the top's (flakes,
+   * drops where it rains up there); under it the foot's, flakes and drops mixed where it rains at the foot and snows at the top
+   * (the snow line lies somewhere between, the model does not say where). Null when nothing falls or an end is unknown: nothing
+   * is drawn falling.
+   */
+  fun falls(h: Hour): Falls? {
+    if (fallCount(h.mm) == 0) return null
+    return when (phaseOf(h) ?: return null) {
+      Phase.SNOW_DOWN -> Falls(Fall.FLAKES, Fall.FLAKES)
+      Phase.SNOW_TOP_RAIN_FOOT -> Falls(Fall.FLAKES, Fall.MIXED)
+      Phase.RAIN_UP -> Falls(Fall.DROPS, Fall.DROPS)
+      Phase.RAIN_TOP_SNOW_FOOT -> Falls(Fall.DROPS, Fall.FLAKES)
     }
+  }
+
+  /** Whether the [i]th thing falling on a side is a drop rather than a flake ([Fall.MIXED]: one in two). */
+  fun drop(f: Fall, i: Int): Boolean = f == Fall.DROPS || (f == Fall.MIXED && i % 2 == 0)
+
+  /** Whether the section is drawn: its two heights in order and two hours at least, else the two blocks of now stay. */
+  fun draws(hours: List<Hour>, footM: Int?, topM: Int?): Boolean = footM != null && topM != null && topM > footM && hours.size >= 2
 
   // ------------------------------------------------------------------------------------------------------- the ribbon
 
@@ -343,7 +430,7 @@ internal object MountainSection {
       hours.mapIndexedNotNull { i, hr ->
         val mm = hr.mm?.takeIf { it >= 0.1 } ?: return@mapIndexedNotNull null
         val tall = max(3f, (sqrt(min(mm, 4.0) / 4.0) * (h - 4)).toFloat())
-        val snow = hr.iso?.let { limit(it, footM, topM) != Limit.RainAll } ?: ((hr.topC ?: 1.0) <= 0.0)
+        val snow = snowAt(hr.topC, hr.topCode) == true
         Bar(x(ts[i]) - max(1.5f, bw * 0.35f), max(3f, bw * 0.7f), tall, snow)
       }
     val nights = ArrayList<Pair<Float, Float>>()

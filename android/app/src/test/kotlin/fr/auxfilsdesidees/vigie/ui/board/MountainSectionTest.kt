@@ -11,12 +11,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.math.abs
 
 /**
  * The mountain in section at the top of the sheet of a ski area (sketch B of the Montagne page, its first piece), on the answers
  * of the API read on Sunday 20/12/2026 at 21 h 15 at the place (UTC+1) for Brévent/Flégère (Chamonix, 1 047 to 2 486 m) and Val
  * Thorens (886 to 3 226 m): their points at the top and at the foot, their bulletin and their snow on the ground. That evening
- * the model's 0 °C level at Chamonix (1 330 m) stood above a foot below 0 °C; two hours later it cut the mountain at 1 200 m.
+ * the model's 0 °C level at Chamonix (1 330 m) stood above a foot below 0 °C; two hours later it cut the mountain at 1 200 m,
+ * while the model still said snow at the foot (+0,3°, code 73). At Val Thorens it snowed at the top and drizzled at the foot.
  */
 class MountainSectionTest {
   private val nb = '\u00A0'
@@ -31,12 +33,14 @@ class MountainSectionTest {
   private val snow = PlaceParser.snow(fixture("mountain_chamonix_snow.json"))!!
   private val vtTop = VigieParser.point(fixture("mountain_valthorens_top_72h.json"))
   private val vtFoot = VigieParser.point(fixture("mountain_valthorens_foot_72h.json"))
+  private val vtBulletin = NearbyParser.bulletin(fixture("mountain_valthorens_avalanches.json"))!!
+  private val vtSnow = PlaceParser.snow(fixture("mountain_valthorens_snow.json"))!!
 
   @Before
   fun french() = LangRes.french()
 
-  private fun hour(iso: NearbyBoard.Iso?, mm: Double?, topC: Double? = -5.0, footC: Double? = 1.0) =
-    MountainSection.Hour(start, topC, footC, null, null, 10.0, 20.0, 45.0, mm, true, 50.0, 10.0, iso)
+  private fun hour(iso: NearbyBoard.Iso?, mm: Double?, topC: Double? = -5.0, footC: Double? = 1.0, topCode: Int? = null, footCode: Int? = null) =
+    MountainSection.Hour(start, topC, footC, null, null, 10.0, 20.0, 45.0, mm, true, 50.0, 10.0, iso, topCode, footCode)
 
   @Test
   fun `the hours are the 72 of the top joined to the foot's by their time, the first reading now`() {
@@ -49,6 +53,9 @@ class MountainSectionTest {
     assertEquals(-0.3, hs[0].footC!!, 1e-9)
     assertEquals(-7.7, hs[2].topC!!, 1e-9)
     assertEquals(0.3, hs[2].footC!!, 1e-9)
+    // the codes of the weather too: `current`'s at the foot (51, drizzle) for the hour under way, the hour's after it
+    assertEquals(51, hs[0].footCode)
+    assertEquals(73, hs[2].topCode)
     // the larger precipitation of the two points
     assertEquals(0.8, hs[0].mm!!, 1e-9)
     // without the foot, or with the foot the same point as the top, no section
@@ -62,15 +69,18 @@ class MountainSectionTest {
     // 21 h: the model says 1 330 m, above a foot at −0,3°: the temperatures put 0 °C under the foot
     val g0 = hs[0].iso!!
     assertEquals(NearbyBoard.IsoKind.BELOW, g0.kind)
-    assertEquals("Neige jusqu’au pied", MountainSection.phase(hs[0], 1047, 2486))
+    assertEquals("Neige jusqu’au pied", MountainSection.phase(hs[0]))
     assertEquals("0${nb}°C sous le pied", MountainSection.isoLabel(g0))
     // 23 h: −7,7° at the top, +0,3° at the foot, the model's 1 200 m agrees with both and cuts the mountain
     val g2 = hs[2].iso!!
     assertEquals(NearbyBoard.IsoKind.MODEL, g2.kind)
     assertEquals(1200.0, g2.m, 1e-9)
-    assertEquals("Neige en haut, pluie sous 1${nb}200${nb}m", MountainSection.phase(hs[2], 1047, 2486))
     assertEquals("0${nb}°C · 1${nb}200${nb}m", MountainSection.isoLabel(g2))
-    assertEquals(1200.0, MountainSection.rainUnder(g2, 1047, 2486, MountainSection.span(1047, 2486))!!, 1e-9)
+    // the model says snow at the foot (+0,3°, code 73): snow down to the foot, never « pluie sous 1 200 m » (the isotherm is no
+    // snow line, and no height of one is given)
+    assertEquals(73, hs[2].footCode)
+    assertEquals("Neige jusqu’au pied", MountainSection.phase(hs[2]))
+    assertEquals(MountainSection.Falls(MountainSection.Fall.FLAKES, MountainSection.Fall.FLAKES), MountainSection.falls(hs[2]))
     // every hour of both areas: the isotherm is the guard's, the same as NearbyBoard.isoOf says with those temperatures
     listOf(Triple(top, foot, 1047 to 2486), Triple(vtTop, vtFoot, 886 to 3226)).forEach { (t, f, _) ->
       MountainSection.hours(t, f, now).forEach { h ->
@@ -81,23 +91,68 @@ class MountainSectionTest {
   }
 
   @Test
-  fun `what falls is snow above the isotherm, rain below it, dry under 0,1 mm, nothing said without a value`() {
-    val derived = NearbyBoard.isoOf(2600.0, -8.0, 2500.0, 2.0, 1050.0)!!
-    assertEquals(NearbyBoard.IsoKind.DERIVED, derived.kind)
-    assertEquals("Neige en haut, pluie sous ≈${nb}1${nb}300${nb}m", MountainSection.phase(hour(derived, 1.2), 1047, 2486))
-    assertEquals("≈${nb}0${nb}°C · 1${nb}300${nb}m", MountainSection.isoLabel(derived))
-    val above = NearbyBoard.Iso(NearbyBoard.IsoKind.ABOVE, 2500.0, atTop = true)
-    assertEquals("Pluie jusqu’en haut", MountainSection.phase(hour(above, 3.0), 1047, 2486))
-    assertEquals(MountainSection.Limit.RainAll, MountainSection.limit(above, 1047, 2486))
-    // the model's level under the foot or over the top: all snow, all rain
-    assertEquals(MountainSection.Limit.SnowAll, MountainSection.limit(NearbyBoard.Iso(NearbyBoard.IsoKind.MODEL, 900.0), 1047, 2486))
-    assertEquals(MountainSection.Limit.RainAll, MountainSection.limit(NearbyBoard.Iso(NearbyBoard.IsoKind.MODEL, 2600.0), 1047, 2486))
-    assertEquals("Sec", MountainSection.phase(hour(above, 0.05), 1047, 2486))
-    assertNull(MountainSection.phase(hour(above, null), 1047, 2486))
-    assertEquals("Précipitations 1,2${nb}mm", MountainSection.phase(hour(null, 1.2), 1047, 2486))
+  fun `what falls is the model's at the top and at the foot, in three sentences, nothing said when dry or unknown`() {
+    // the card's rule (vigie-card.js `snowAt`): 1 °C or under, or a code of snow at 3 °C or under; the code alone without a temperature
+    assertEquals(true, MountainSection.snowAt(1.0, null))
+    assertEquals(false, MountainSection.snowAt(1.1, 61))
+    assertEquals(true, MountainSection.snowAt(2.9, 73))
+    assertEquals(false, MountainSection.snowAt(3.1, 73))
+    assertEquals(true, MountainSection.snowAt(null, 86))
+    assertEquals(false, MountainSection.snowAt(null, 61))
+    assertNull(MountainSection.snowAt(null, null))
+    // Val Thorens that evening: snow at the top (−13,3°, code 73), drizzle at the foot (+2,1°, code 53)
+    val vt = MountainSection.hours(vtTop, vtFoot, now)
+    assertEquals(53, vt[0].footCode)
+    assertEquals("Neige en haut, pluie au pied", MountainSection.phase(vt[0]))
+    assertEquals(MountainSection.Falls(MountainSection.Fall.FLAKES, MountainSection.Fall.MIXED), MountainSection.falls(vt[0]))
+    // rain at both ends
+    val rain = hour(NearbyBoard.Iso(NearbyBoard.IsoKind.ABOVE, 2486.0, atTop = true), 3.0, 4.0, 8.0, 61, 61)
+    assertEquals("Pluie jusqu’en haut", MountainSection.phase(rain))
+    assertEquals(MountainSection.Falls(MountainSection.Fall.DROPS, MountainSection.Fall.DROPS), MountainSection.falls(rain))
+    // snow at both ends
+    val snowy = hour(NearbyBoard.Iso(NearbyBoard.IsoKind.BELOW, 1047.0), 1.2, -6.0, -1.0, 73, 73)
+    assertEquals("Neige jusqu’au pied", MountainSection.phase(snowy))
+    assertEquals(MountainSection.Falls(MountainSection.Fall.FLAKES, MountainSection.Fall.FLAKES), MountainSection.falls(snowy))
+    // dry under 0,1 mm, the precipitation unknown, or an end unknown (the foot's temperature and code both missing): nothing
+    // said, nothing drawn falling, and no « Sec » nor a height
+    assertNull(MountainSection.phase(rain.copy(mm = 0.05)))
+    assertNull(MountainSection.phase(rain.copy(mm = null)))
+    assertNull(MountainSection.falls(rain.copy(mm = 0.05)))
+    assertNull(MountainSection.phase(snowy.copy(footC = null, footCode = null)))
+    assertNull(MountainSection.falls(snowy.copy(footC = null, footCode = null)))
+    // the drops of a side mixed with flakes: one in two
+    assertEquals(listOf(true, false, true, false), (0..3).map { MountainSection.drop(MountainSection.Fall.MIXED, it) })
+    assertTrue((0..3).all { MountainSection.drop(MountainSection.Fall.DROPS, it) })
+    assertTrue((0..3).none { MountainSection.drop(MountainSection.Fall.FLAKES, it) })
     assertEquals(0, MountainSection.fallCount(0.05))
     assertEquals(0, MountainSection.fallCount(null))
     assertEquals(70, MountainSection.fallCount(9.0))
+    assertEquals("Neige ou pluie d’après le modèle en haut et au pied. La limite pluie-neige se tient en général sous l’iso 0${nb}°C.", MountainSection.phaseNote())
+    LangRes.english()
+    assertEquals("Snow up high, rain at the base", MountainSection.phase(vt[0]))
+    assertEquals("Rain up to the top", MountainSection.phase(rain))
+    assertEquals("Snow down to the base", MountainSection.phase(snowy))
+  }
+
+  @Test
+  fun `in an inversion, or with the top above 0 degrees, never Neige en haut`() {
+    // colder at the foot (−1°) than at the top (+2°): the model's level is kept, rain falls at the top and snow at the foot
+    val g = NearbyBoard.isoOf(1500.0, 2.0, 2486.0, -1.0, 1047.0)!!
+    assertTrue(g.inversion)
+    val inv = hour(g, 1.5, 2.0, -1.0, 61, 71)
+    assertNull(MountainSection.phase(inv))
+    assertEquals(MountainSection.Falls(MountainSection.Fall.DROPS, MountainSection.Fall.FLAKES), MountainSection.falls(inv))
+    // a code of snow at the top at +2° over rain at the foot: the model says snow up high, the tile says +2°, nothing is said
+    assertEquals(MountainSection.Phase.SNOW_TOP_RAIN_FOOT, MountainSection.phaseOf(hour(null, 1.5, 2.0, 6.0, 73, 61)))
+    assertNull(MountainSection.phase(hour(null, 1.5, 2.0, 6.0, 73, 61)))
+    // every top above 0 °C, every foot, every code: never « Neige en haut », in either language
+    for (english in listOf(false, true)) {
+      if (english) LangRes.english() else LangRes.french()
+      for (t in listOf(0.1, 0.5, 1.0, 2.0, 3.0, 6.0)) for (f in listOf(-4.0, -1.0, 0.0, 0.8, 2.0, 5.0)) for (tc in listOf(61, 73, null)) for (fc in listOf(61, 73, null)) {
+        val words = MountainSection.phase(hour(null, 1.2, t, f, tc, fc)) ?: continue
+        assertFalse("« $words » at +$t° at the top", words.startsWith("Neige en haut") || words.startsWith("Snow up high"))
+      }
+    }
   }
 
   @Test
@@ -118,8 +173,39 @@ class MountainSectionTest {
     val below = MountainSection.isoMark(NearbyBoard.Iso(NearbyBoard.IsoKind.BELOW, 1047.0), s)
     assertEquals(-1, below.beyond)
     assertEquals("0${nb}°C sous le pied ▼", below.label)
+    assertEquals(262f - 22f, MountainSection.isoY(below, s, 262f), 1e-4f)
+    // the top's temperature alone below 0 °C (the foot's unknown): 0 °C under the top is all that is known, the line stays at
+    // the top, never pinned under the foot, and nothing is said of the foot
+    // the model says 2 600 m, over a top at −3°: 0 °C under the top
+    val underTop = NearbyBoard.isoOf(2600.0, -3.0, 2486.0, null, 1047.0)!!
+    assertEquals(NearbyBoard.IsoKind.BELOW, underTop.kind)
+    assertTrue(underTop.atTop)
+    val mark = MountainSection.isoMark(underTop, s)
+    assertFalse(mark.pinned)
+    assertEquals(2486.0, mark.m, 1e-9)
+    assertEquals(s.y(2486.0, 262f), MountainSection.isoY(mark, s, 262f), 1e-4f)
+    assertEquals("0${nb}°C sous le haut ▼", mark.label)
+    val alone = hour(underTop, 1.2, -3.0, null, 73, null)
+    assertNull(MountainSection.phase(alone))
+    assertNull(MountainSection.falls(alone))
     // the top of the section is higher on the screen
     assertTrue(s.y(2486.0, 262f) < s.y(1047.0, 262f))
+  }
+
+  @Test
+  fun `the words of the line of the isotherm never cover the temperature of the top, and stay by their line`() {
+    val yTop = MountainSection.span(1047, 2486).y(2486.0, 262f)
+    // the chip of the temperature of the top fills from 23 dp over it down to it; the words' from 12,5 dp over their baseline to
+    // 4,5 dp under it
+    var yIso = 14f
+    while (yIso <= 248f) {
+      val b = MountainSection.isoWordsBaseline(yIso, yTop)
+      assertTrue("words at $b for a line at $yIso", b + 4.5f <= yTop - 23f || b - 12.5f >= yTop)
+      assertTrue("words at $b far from a line at $yIso", abs(b - yIso) <= 25f)
+      yIso += 0.5f
+    }
+    // far from the top, over their line as before
+    assertEquals(200f - 5.5f, MountainSection.isoWordsBaseline(200f, yTop), 1e-4f)
   }
 
   @Test
@@ -138,8 +224,8 @@ class MountainSectionTest {
     assertEquals("wind", tiles[2].tone)
     LangRes.english()
     assertEquals("Wind (10${nb}m)", MountainSection.windKey())
-    assertEquals("Snow down to the base", MountainSection.phase(hs[0], 1047, 2486))
-    assertEquals("Snow up high, rain below 1,200${nb}m", MountainSection.phase(hs[2], 1047, 2486))
+    assertEquals("Snow down to the base", MountainSection.phase(hs[0]))
+    assertEquals("Snow down to the base", MountainSection.phase(hs[2]))
     // a value the API does not give takes its tile away, never a dash
     val bare = MountainSection.Hour(start, null, 1.0, null, null, null, null, null, 0.0, true, null, null, null)
     val alone = MountainSection.tiles(bare, 1047, 2486)
@@ -157,12 +243,14 @@ class MountainSectionTest {
           val words =
             listOfNotNull(
               MountainSection.whenLabel(hr, now, 3600),
-              MountainSection.phase(hr, fm, tm),
+              MountainSection.phase(hr),
+              MountainSection.groundDate(snow.modelDate, now, 3600),
               hr.iso?.let(MountainSection::isoLabel),
               MountainSection.isoNote(hr.iso),
               MountainSection.cloudWords(hr),
               MountainSection.aria(hr, fm, tm, now, 3600),
               MountainSection.bulletinUntil(bulletin, hr.ts, now, 3600),
+              MountainSection.bulletinUntil(bulletin.copy(validUntilUtc = null), hr.ts, now, 3600),
             ) + MountainSection.tiles(hr, fm, tm).flatMap { listOfNotNull(it.key, it.value, it.unit, it.detail) }
           words.forEach { w ->
             assertFalse("dash in « $w »", '–' in w || '—' in w)
@@ -191,8 +279,8 @@ class MountainSectionTest {
     // three noons (Monday, Tuesday, Wednesday) and three midnights after 21 h on Sunday
     assertEquals(listOf("Lun", "Mar", "Mer"), r.days.map { it.text })
     assertEquals(3, r.midnights.size)
-    // rain at the top makes a bar of rain: the model's level over the top
-    val wet = hs[2].copy(iso = NearbyBoard.Iso(NearbyBoard.IsoKind.MODEL, 3000.0))
+    // rain at the top makes a bar of rain: the top at +4° with a code of rain
+    val wet = hs[2].copy(topC = 4.0, topCode = 61)
     assertFalse(MountainSection.ribbon(listOf(wet, hs[3]), now, 3600, 1047, 2486, 328f)!!.bars.first().snow)
     assertNull(MountainSection.ribbon(hs.take(1), now, 3600, 1047, 2486, 328f))
   }
@@ -208,6 +296,43 @@ class MountainSectionTest {
     // a depth of 0 is known: no snow, never a dash
     assertEquals("pas de neige", MountainSection.groundWords(0.0))
     assertNull(MountainSection.ground(null, 1047, 2486))
+    // the model of the 16th read on the 20th: dated, never shown as fresh; today's is not
+    assertEquals("2026-12-16", snow.modelDate)
+    assertEquals("modèle du 16 déc.", MountainSection.groundDate(snow.modelDate, now, 3600))
+    assertEquals("modèle d’hier", MountainSection.groundDate("2026-12-19", now, 3600))
+    assertNull(MountainSection.groundDate("2026-12-20", now, 3600))
+    assertNull(MountainSection.groundDate(null, now, 3600))
+    assertNull(MountainSection.groundDate("le 16", now, 3600))
+    LangRes.english()
+    assertEquals("16 Dec model", MountainSection.groundDate(snow.modelDate, now, 3600))
+    assertEquals("yesterday’s model", MountainSection.groundDate("2026-12-19", now, 3600))
+  }
+
+  @Test
+  fun `Val Thorens, its snow on the ground from its foot to its top and its bulletin at its heights`() {
+    val g = MountainSection.ground(vtSnow, 886, 3226)!!
+    assertEquals(146.0, g.topCm!!, 1e-9)
+    // no snow at its foot: a depth of 0 is known, never a dash
+    assertEquals(0.0, g.footCm!!, 1e-9)
+    assertEquals("pas de neige", MountainSection.groundWords(g.footCm!!))
+    assertEquals(listOf(1500, 1800, 2100, 2400, 2700, 3000, 3226), g.levels.map { it.first })
+    assertEquals("modèle du 16 déc.", MountainSection.groundDate(vtSnow.modelDate, now, 3600))
+    val s = MountainSection.span(886, 3226)
+    val bands = MountainSection.bandsAt(vtBulletin, s, now, now, 3600)
+    assertEquals(listOf(2, 3), bands.map { it.level })
+    assertEquals(1900.0, bands[0].hi, 1e-9)
+    assertEquals(1900, bands[1].lowerM)
+  }
+
+  @Test
+  fun `the section is drawn with two hours at least, the two blocks of now stay otherwise`() {
+    val hs = MountainSection.hours(top, foot, now)
+    assertTrue(MountainSection.draws(hs, 1047, 2486))
+    assertFalse(MountainSection.draws(hs.take(1), 1047, 2486))
+    assertFalse(MountainSection.draws(emptyList(), 1047, 2486))
+    assertFalse(MountainSection.draws(hs, 2486, 1047))
+    assertFalse(MountainSection.draws(hs, null, 2486))
+    assertFalse(MountainSection.draws(hs, 1047, null))
   }
 
   @Test
@@ -226,6 +351,17 @@ class MountainSectionTest {
     assertEquals("Bulletin d’avalanche valable jusqu’à Lun${nb}18${nb}h : ses tranches ne sont plus dessinées.", MountainSection.bulletinUntil(bulletin, until, now, 3600))
     assertEquals("Bulletin d’avalanche valable jusqu’à Lun${nb}18${nb}h : ses tranches ne sont plus dessinées.", MountainSection.bulletinUntil(bulletin, until + 86_400, until + 3600, 3600))
     assertTrue(MountainSection.bands(null, s).isEmpty())
+    // the bands are drawn while the bulletin holds, never after
+    assertEquals(bands, MountainSection.bandsAt(bulletin, s, until - 3600, now, 3600))
+    assertTrue(MountainSection.bandsAt(bulletin, s, until, now, 3600).isEmpty())
+    assertTrue(MountainSection.bandsAt(bulletin, s, until + 86_400, until + 3600, 3600).isEmpty())
+    assertTrue(MountainSection.bandsAt(null, s, now, now, 3600).isEmpty())
+    // without an end of validity: drawn for now only, never stretched over the 72 hours
+    val open = bulletin.copy(validUntilUtc = null)
+    assertEquals(bands, MountainSection.bandsAt(open, s, now, now, 3600))
+    assertTrue(MountainSection.bandsAt(open, s, start + 3600, now, 3600).isEmpty())
+    assertNull(MountainSection.bulletinUntil(open, now, now, 3600))
+    assertEquals("Bulletin d’avalanche sans fin de validité${nb}: ses tranches ne sont dessinées que pour maintenant.", MountainSection.bulletinUntil(open, start + 3600, now, 3600))
   }
 
   @Test
