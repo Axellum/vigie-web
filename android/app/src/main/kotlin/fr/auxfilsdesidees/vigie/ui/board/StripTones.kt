@@ -22,11 +22,14 @@ internal enum class Step(val from: DoubleArray, private val dark: List<Int>, pri
   /** The gusts, on the steps of the wind. */
   Gust(doubleArrayOf(20.0, 30.0, 40.0, 60.0), WIND_DARK, WIND_LIGHT),
 
-  /** The rain of an hour in mm/h, in the classes of the radar of the website (the card's `RAIN_SCALE`), the same in both themes. */
-  Rain(HomeBoard.RAIN_SCALE, RADAR_RGB, RADAR_RGB),
+  /**
+   * The rain of an hour in mm/h, in the classes of the radar of the website (the card's `RAIN_SCALE`); in the light theme the first
+   * one from the owner's blue ([RAIN_LIGHT_RGB]).
+   */
+  Rain(HomeBoard.RAIN_SCALE, RADAR_RGB, RAIN_LIGHT_RGB),
 
   /** The chance of rain in %, from 30 and 60 % in the first two classes of the radar. */
-  Chance(doubleArrayOf(30.0, 60.0), RADAR_RGB.take(2), RADAR_RGB.take(2)),
+  Chance(doubleArrayOf(30.0, 60.0), RADAR_RGB.take(2), RAIN_LIGHT_RGB.take(2)),
 
   /** The sunshine of a day in hours, from 1, 3 and 6 hours in three golds. */
   Sun(doubleArrayOf(1.0, 3.0, 6.0), SUN_RGB, SUN_RGB),
@@ -43,6 +46,13 @@ internal enum class Step(val from: DoubleArray, private val dark: List<Int>, pri
 
 /** The colours of the radar of the website, one per class of [HomeBoard.RAIN_SCALE] (the card's `RAIN_SCALE`). */
 internal val RADAR_RGB = listOf(0xA6CEE3, 0x60A5FA, 0x2563EB, 0x22C55E, 0xFACC15, 0xF97316, 0xDC2626, 0xA21CAF)
+
+/**
+ * The classes of the radar as figures are coloured in the light theme (the card's `RAIN_LIGHT`): the first one from the owner's
+ * blue (2026-12-21, « A #356d8b »: the radar's #A6CEE3, made readable there, was #536772, too pale), the others as on the radar.
+ * The chance of 30 % takes it too, the same class.
+ */
+internal val RAIN_LIGHT_RGB = listOf(0x356D8B) + RADAR_RGB.drop(1)
 private val WIND_DARK = listOf(0x3A9BB5, 0x4F7FD0, 0x8D5FCF, 0xD04A8C)
 private val WIND_LIGHT = listOf(0x3F9FB8, 0x2F5FA8, 0x6B3FA0, 0xB0287A)
 private val SUN_RGB = listOf(0xE8C873, 0xF2C14E, 0xFFB020)

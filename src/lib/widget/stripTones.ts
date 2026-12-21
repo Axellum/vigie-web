@@ -34,6 +34,12 @@ export const RAIN_SCALE: [number, string][] = [
 	[16, '#dc2626'],
 	[32, '#a21caf']
 ];
+/**
+ * The classes of the radar as figures are coloured in the light theme (the card's `RAIN_LIGHT`): the first one from the owner's
+ * blue (2026-12-21, « A #356d8b »: the radar's #a6cee3, made readable there, was #536772, too pale), the others as on the radar.
+ * The chance of 30 % takes it too, the same class.
+ */
+export const RAIN_LIGHT: string[] = ['#356d8b', ...RAIN_SCALE.slice(1).map(([, k]) => k)];
 /** The wind's steps from 20 km/h (`--wind-2` to `--wind-5` of src/app.css; under 20 km/h, the first, no colour). */
 const WIND_TONES = {
 	dark: ['#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'],
@@ -59,14 +65,14 @@ export const SCALES = {
 		unit: 'mm',
 		from: RAIN_SCALE.map(([m]) => m),
 		dark: RAIN_SCALE.map(([, k]) => k),
-		light: RAIN_SCALE.map(([, k]) => k)
+		light: RAIN_LIGHT
 	},
 	// The chance of rain at 30 and 60 % in the first two classes of the radar.
 	chance: {
 		unit: '%',
 		from: [30, 60],
 		dark: [RAIN_SCALE[0][1], RAIN_SCALE[1][1]],
-		light: [RAIN_SCALE[0][1], RAIN_SCALE[1][1]]
+		light: RAIN_LIGHT.slice(0, 2)
 	},
 	sun: { unit: 'h', from: [1, 3, 6], dark: SUN_TONES, light: SUN_TONES },
 	snow: { unit: 'cm', from: [1, 5, 20], dark: SNOW_TONES, light: SNOW_TONES }
