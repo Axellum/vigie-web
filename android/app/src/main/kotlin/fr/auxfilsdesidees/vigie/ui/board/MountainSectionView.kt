@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,7 +42,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -57,6 +63,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.SnowDepth
@@ -64,7 +73,7 @@ import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /*
  * The mountain in section ([MountainSection]) as the sheet of a ski area draws it: a line of the hour chosen and what falls
@@ -136,7 +145,36 @@ internal fun MountainSectionView(
   // The one cursor: the hour chosen (null: now), kept as its time so that it stays on its hour.
   var chosen by rememberSaveable(areaId) { mutableStateOf<Long?>(null) }
   val index = SeaBoard.ribbonIndex(ribbon.hours, chosen)
-  val choose = { i: Int -> chosen = if (i <= 0) null else ribbon.hours[i] }
+  // « ▶ 72 h » plays the hours one after the other, the section moving with them; a finger on the ribbon stops it.
+  var playing by remember(areaId) { mutableStateOf(false) }
+  val choose = { i: Int ->
+    playing = false
+    chosen = if (i <= 0) null else ribbon.hours[i]
+  }
+  // Whether the section can move: on screen, the app in front, the animations on and no battery saver (the Mer's rule).
+  val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+  var seen by remember { mutableStateOf(false) }
+  val still = sceneStill(lifecycle)
+  val saving = powerSave()
+  val started = lifecycle.isAtLeast(Lifecycle.State.STARTED)
+  val runs = SeaScene.runs(seen, still, started, saving)
+  // Out of sight, in the background, with the animations off or the battery saver on, the play stops (it does not wait).
+  LaunchedEffect(playing, runs) {
+    if (!playing) return@LaunchedEffect
+    if (!runs) {
+      playing = false
+      return@LaunchedEffect
+    }
+    while (true) {
+      delay(MountainSection.PLAY_STEP_MS)
+      val next = MountainSection.playNext(SeaBoard.ribbonIndex(ribbon.hours, chosen), ribbon.hours.lastIndex)
+      if (next == null) {
+        playing = false
+        break
+      }
+      chosen = ribbon.hours[next]
+    }
+  }
   val h = hours[index]
   val span = MountainSection.span(footM, topM)
   val ground = remember(snow, footM, topM) { MountainSection.ground(snow, footM, topM) }
@@ -145,12 +183,36 @@ internal fun MountainSectionView(
   val dated = remember(snow, now, off, Lang.en) { MountainSection.groundDate(snow?.modelDate, now, off) }
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     SectionHeader(MountainSection.sectionTitle(), pal) {}
-    // The hour, then what falls: on the same line where both fit, the words on the next one otherwise (never cut).
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-      Text(MountainSection.whenLabel(h, now, off), color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
-      MountainSection.phase(h)?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
+    // The hour, then what falls: on the same line where both fit, the words on the next one otherwise (never cut); on the right
+    // « ▶ 72 h », only where the section can move (not with the animations off or the battery saver on).
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(MountainSection.whenLabel(h, now, off), color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
+        MountainSection.phase(h)?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
+      }
+      if (!still && !saving) {
+        Box(
+          Modifier.padding(start = 6.dp)
+            .height(26.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .border(1.dp, pal.rule, RoundedCornerShape(9.dp))
+            .clickable(role = Role.Button) {
+              if (playing) playing = false
+              else {
+                val from = MountainSection.playFrom(index, ribbon.hours.lastIndex)
+                chosen = if (from <= 0) null else ribbon.hours[from]
+                playing = true
+              }
+            }
+            .semantics { contentDescription = MountainSection.playWords(playing) }
+            .padding(horizontal = 10.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(MountainSection.playLabel(playing), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+      }
     }
-    SectionPane(h, footM, topM, span, ground, dated, bands, now, off, w, pal)
+    SectionPane(h, footM, topM, span, ground, dated, bands, now, off, w, pal, runs) { seen = it }
     Spacer(Modifier.height(2.dp))
     SectionRibbon(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, off), pal, choose)
     val tiles = MountainSection.tiles(h, footM, topM)
@@ -168,7 +230,14 @@ internal fun MountainSectionView(
 /** The height of the pane of the section (dp). */
 private const val PANE_H = 262f
 
-/** The section itself at the hour [h] (the sketch's `sceneB`), still: its animation is the next piece. */
+/**
+ * The section itself at the hour [h] (the sketch's `sceneB`), moving as the Mer's scene does: what falls on either side of
+ * the line of the isotherm ([MountainSection.grain]), the streaks of the wind, the clouds it pushes, the stars at night. Out of
+ * sight, in the background, with the animations turned off in the phone's settings or its battery saver on, it stands still
+ * ([runs], [SeaScene.runs]: [onSeen] says whether it is on screen); else it moves for 30 s after it was last touched or the
+ * hour it shows changed ([SeaScene.wakeKey]), 15 frames a second, 30 while rain falls or the wind streaks fast
+ * ([MountainSection.frameMs]).
+ */
 @Composable
 private fun SectionPane(
   h: MountainSection.Hour,
@@ -182,11 +251,30 @@ private fun SectionPane(
   offsetS: Int,
   w: Float,
   pal: BoardPalette,
+  runs: Boolean,
+  onSeen: (Boolean) -> Unit,
 ) {
   val measurer = rememberTextMeasurer()
   val aria = MountainSection.aria(h, footM, topM, now, offsetS)
   val light = pal.theme == TempScale.Theme.Light
-  Canvas(Modifier.width(w.dp).height(PANE_H.dp).semantics { contentDescription = aria }) {
+  var touches by remember { mutableIntStateOf(0) }
+  val motion = remember(h) { MountainSection.motion(h) }
+  val clock = sceneClock(runs, SeaScene.wakeKey(h.ts) to touches, MountainSection.frameMs(h, motion))
+  Canvas(
+    Modifier.width(w.dp)
+      .height(PANE_H.dp)
+      .onGloballyPositioned { onSeen(!it.boundsInWindow().isEmpty) }
+      // A touch on the section sets it moving again, taken from nothing else (the page still scrolls under the finger).
+      .pointerInput(Unit) {
+        awaitPointerEventScope {
+          while (true) {
+            if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) touches++
+          }
+        }
+      }
+      .semantics { contentDescription = aria }
+  ) {
+    val t = clock()
     val k = density
     val W = size.width / k
     val H = PANE_H
@@ -216,12 +304,21 @@ private fun SectionPane(
         repeat(22) { i ->
           val sx = x0 + ((i * 61) % 101) / 101f * (W - 60)
           val sy = 10 + ((i * 37) % 53) / 53f * 90
-          drawCircle(MountainInk.star.copy(alpha = 0.4f + (i % 3) * 0.25f), 0.9f * k, Offset(sx * k, sy * k))
+          drawCircle(MountainInk.star.copy(alpha = MountainSection.starAlpha(i, t, motion)), 0.9f * k, Offset(sx * k, sy * k))
         }
       }
       if (cloud > 0.15) {
         val vh = (26 + cloud * 30).toFloat()
         drawRect(Brush.verticalGradient(listOf(MountainInk.veil.copy(alpha = (cloud * 0.85).toFloat()), Color.Transparent), 0f, vh * k), size = Size(size.width, vh * k))
+      }
+      // The clouds the wind pushes, high in the sky (still without a direction of the wind).
+      for (i in 0 until motion.clouds) {
+        val cx = MountainSection.cloudX(i, t, x0, W - 26, motion)
+        val cy = 22f + i * 15f
+        val puff = MountainInk.veil.copy(alpha = (0.16 + cloud * 0.2).toFloat())
+        drawOval(puff, Offset((cx - 32) * k, (cy - 5) * k), Size(64 * k, 12 * k))
+        drawOval(puff, Offset((cx - 22) * k, (cy - 12) * k), Size(26 * k, 20 * k))
+        drawOval(puff, Offset((cx - 4) * k, (cy - 15) * k), Size(30 * k, 24 * k))
       }
       // The ridges behind, then the area's mountain.
       val d = zt - zb
@@ -271,31 +368,34 @@ private fun SectionPane(
       }
       // The heights of the top and of the foot, as dotted lines across.
       listOf(zt, zb).forEach { z -> dashes(MountainInk.ink.copy(alpha = 0.28f), x0 - 4, W - 26, y(z), 1f, 2f, 4f) }
-      // The line of the 0 °C isotherm of the hour, checked against the temperatures (its words come over what falls).
+      // The line of the 0 °C isotherm of the hour, checked against the temperatures (its words come over what falls and the wind).
       val isoMark = h.iso?.let { MountainSection.isoMark(it, span) }
       val isoY = isoMark?.let { MountainSection.isoY(it, span, H) }
       if (isoMark != null && isoY != null) {
         if (isoMark.beyond != 0) dashes(MountainInk.iso, x0 - 4, W - 26, isoY, 1.6f, 2f, 5f) else dashes(MountainInk.iso, x0 - 4, W - 26, isoY, 1.6f, 6f, 4f)
       }
-      // What falls at the hour, still (the next piece sets it falling), each end's where it is wet: the top's above the line of
-      // the isotherm, the foot's under it, flakes and drops mixed where it rains at the foot and snows at the top. Where the line
-      // does not cut the mountain as the temperatures say (beyond an end, or in an inversion), the middle of the mountain.
+      // What falls at the hour, each end's where it is wet: the top's above the line of the isotherm, the foot's under it,
+      // flakes and drops mixed where it rains at the foot and snows at the top. Where the line does not cut the mountain as the
+      // temperatures say (beyond an end, or in an inversion), the middle of the mountain. Each keeps to its side, down to a
+      // little under the foot; nothing on the side of a dry end.
       val falls = MountainSection.falls(h)
       if (falls != null) {
         val n = MountainSection.fallCount(h.mm)
         val split = MountainSection.splitY(h, span, footM, topM, H)
+        val bottom = min(H - 10f, y(zb - 40))
+        val slant = motion.rainDrift / MountainSection.RAIN_DPS * 6f
         for (i in 0 until n) {
-          val rx = ((i * 73 + 11) % 97) / 97f
-          val fx = x0 + rx * (W - 62)
-          val fy = 16 + ((i * 53) % 89) / 89f * (H - 28)
-          val z = span.lo + (span.hi - span.lo) * (1 - (fy - 14) / (H - 30))
-          if (z < zb - 40) continue
-          val side = (if (fy < split) falls.above else falls.under) ?: continue
-          if (MountainSection.drop(side, i)) drawLine(MountainInk.rain, Offset(fx * k, fy * k), Offset((fx - 1.5f) * k, (fy + 6) * k), 1.3f * k, cap = StrokeCap.Round)
-          else drawCircle(Color.White.copy(alpha = 0.9f), (1f + (i % 3) * 0.3f) * k, Offset((fx + sin(i * 0.9f) * 2) * k, fy * k))
+          val g = MountainSection.grain(i, t, x0, W - 28, 14f, split, bottom, motion, falls) ?: continue
+          if (g.drop) drawLine(MountainInk.rain, Offset(g.x * k, g.y * k), Offset((g.x + slant) * k, (g.y + 6) * k), 1.3f * k, cap = StrokeCap.Round)
+          else drawCircle(Color.White.copy(alpha = 0.9f), (1f + (i % 3) * 0.3f) * k, Offset(g.x * k, g.y * k))
         }
       }
-      // The words of the isotherm over what falls, so that no flake nor drop crosses them; clear of the temperature of the top.
+      // The streaks of the wind in the air over the area, the way it blows.
+      for (i in 0 until motion.streaks) {
+        val s = MountainSection.streak(i, t, x0, W - 28, 24f, y(zt) + 50f, motion)
+        drawLine(Color.White.copy(alpha = 0.38f), Offset(s.tail * k, s.y * k), Offset(s.head * k, s.y * k), 1.2f * k, cap = StrokeCap.Round)
+      }
+      // The words of the isotherm over what falls and the streaks, so that nothing crosses them; clear of the temperature of the top.
       if (isoMark != null && isoY != null) {
         chipText(measurer, isoMark.label, W - 30, MountainSection.isoWordsBaseline(isoY, y(zt)), 10.5f, MountainInk.readable(MountainInk.iso), 1, FontWeight.Bold)
       }

@@ -86,14 +86,14 @@ private const val HOR = 150f
  * each time the app comes back to the foreground ([state]), where the setting may have changed.
  */
 @Composable
-private fun sceneStill(state: Lifecycle.State): Boolean {
+internal fun sceneStill(state: Lifecycle.State): Boolean {
   val context = LocalContext.current
   return remember(state) { SeaScene.lessMotion(Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)) }
 }
 
 /** Whether the phone saves its battery (Android's battery saver), followed as it turns on and off: the scene then stands still. */
 @Composable
-private fun powerSave(): Boolean {
+internal fun powerSave(): Boolean {
   val context = LocalContext.current
   val power = remember(context) { context.getSystemService(Context.POWER_SERVICE) as? PowerManager }
   var on by remember { mutableStateOf(power?.isPowerSaveMode == true) }
@@ -116,7 +116,7 @@ private fun powerSave(): Boolean {
  * touch, another hour); it stops where it is when [on] turns false or that time is up, and goes on from there.
  */
 @Composable
-private fun sceneClock(on: Boolean, wake: Any, frameMs: Long): () -> Float {
+internal fun sceneClock(on: Boolean, wake: Any, frameMs: Long): () -> Float {
   var t by remember { mutableFloatStateOf(0f) }
   val every by rememberUpdatedState(frameMs)
   if (on) {
