@@ -918,6 +918,8 @@ test('near me shows the tide of a coastal point, computed by the API, with what 
 }) => {
 	const errors = collectErrors(page);
 	const tide = fixture('tides');
+	// The recorded reading of "now" is of its day: the page's clock is set to it (an old reading is not told as the tide now).
+	await page.clock.install({ time: new Date(tide.now.time_utc * 1000) });
 	// Saint-Malo: the site asks the API for the position rounded to 0.05° (the only one the mock answers).
 	await page.goto('/near#48.649,-2.026,50');
 	const section = page.getByRole('region', { name: 'Marée' });
@@ -953,6 +955,8 @@ test('near me shows the official tide prediction where the API has one, named wi
 	page
 }) => {
 	const errors = collectErrors(page);
+	// The recordings of the three places are of the same minute: the clock is set to it (an old reading is not told as now).
+	await page.clock.install({ time: new Date(fixture('tides-bergen').now.time_utc * 1000) });
 	// The site asks `prediction=official` (vigie-api ADR 0073); the mock answers by the position.
 	const places = [
 		// Bergen: Kartverket's prediction for the point, from its tide gauge of Bergen.
@@ -992,6 +996,7 @@ test('near me shows the official tide prediction where the API has one, named wi
 test('near me keeps the words of the model where the API answers with its model', async ({ page }) => {
 	const errors = collectErrors(page);
 	// Brest: no service covers France, the API gives the model (`outside_coverage`).
+	await page.clock.install({ time: new Date(fixture('tides-brest').now.time_utc * 1000) });
 	await page.goto('/near#48.38,-4.49,50');
 	const section = page.getByRole('region', { name: 'Marée' });
 	await expect(section.getByText('Calculée par Vigie, pas pour la navigation.')).toBeVisible();
@@ -1197,6 +1202,7 @@ test('a spot the API does not know is not found, and the tide links to the surf 
 	request
 }) => {
 	expect((await request.get('/surf/nowhere')).status()).toBe(404);
+	await page.clock.install({ time: new Date(fixture('tides').now.time_utc * 1000) });
 	await page.goto('/near#48.649,-2.026,50');
 	const section = page.getByRole('region', { name: 'Marée' });
 	await section.getByText('Détail').click();

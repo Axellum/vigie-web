@@ -218,6 +218,7 @@ export default {
 	'tide.coefficientNote':
 		'Calculé par Vigie à partir de la marée du modèle à Brest, une valeur par pleine mer de Brest : ce n’est pas le coefficient officiel, qui est celui du SHOM.',
 	'tide.now': 'Maintenant',
+	'tide.past': 'passée',
 	'tide.computed':
 		'Calculée par Vigie avec {theModel}{atKm}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
 	'tide.computedRefmar':
@@ -298,11 +299,12 @@ export default {
 	'tide.style.isolines': 'Isolignes',
 	'tide.style.prisms': 'Prismes 3D',
 	'tide.legend.shaded':
-		'Relief ombré de la hauteur (MSL) et front de pleine mer avec sens de propagation ({model}). Pas pour la navigation.',
+		'Relief ombré de la hauteur (MSL) et front de pleine mer avec sens de propagation. Pas pour la navigation.',
 	'tide.legend.isolines':
-		'Courbes de hauteur (MSL), crête de pleine mer avec flèches, +1 h/+2 h et creux de basse mer ({model}). Pas pour la navigation.',
+		'Courbes de hauteur (MSL), crête de pleine mer avec flèches, +1 h/+2 h et creux de basse mer. Pas pour la navigation.',
 	'tide.legend.prisms':
-		'Colonnes côtières 3D extrudées le long du rivage (hauteur MSL, surbrillance à la pleine mer, {model}). Pas pour la navigation.',
+		'Colonnes côtières 3D extrudées le long du rivage (hauteur MSL, surbrillance à la pleine mer). Pas pour la navigation.',
+	'tide.legend.model': 'Modèle : {model}.',
 	'tide.swatch.lowHigh': 'Basse mer → pleine mer',
 	'tide.swatch.pm': 'Pleine mer (+ sens)',
 	'tide.swatch.bm': 'Basse mer',

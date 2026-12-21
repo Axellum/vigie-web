@@ -1,0 +1,107 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from 'svelte/server';
+import TideCurveView from './components/TideCurve.svelte';
+import { TideAt } from './tideAt.svelte';
+import { tideReading, type TideCurve } from './tides';
+
+const fetchEarly = vi.fn();
+const fetchNet = vi.fn();
+vi.mock('./earlyFetch', () => ({ fetchEarly: (url: string) => fetchEarly(url) }));
+
+const T0 = 1_797_800_000;
+function curve(at: number): TideCurve {
+	const heights: [number, number][] = [];
+	for (let t = at - 6 * 3600; t <= at + 30 * 3600; t += 900) heights.push([t, Math.sin(t / 2000)]);
+	return {
+		start: at - 6 * 3600,
+		end: at + 30 * 3600,
+		heights,
+		extremes: [],
+		now: { t: at, h: 0.5, trend: 'rising', nextHigh: null, nextLow: null },
+		cell: null,
+		prediction: { source: 'model', provider: null, station: null },
+		model: 'EOT20',
+		attribution: 'x'
+	} as unknown as TideCurve;
+}
+const answer = (at: number) => ({ status: 200, ok: true, json: async () => curve(at) });
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
+describe('the "now" of a tide curve', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(T0 * 1000);
+		fetchEarly.mockReset();
+		fetchNet.mockReset();
+		vi.stubGlobal('fetch', fetchNet);
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	it('moves with the clock, and the reading of the API is told only while it is of now', () => {
+		const tide = new TideAt();
+		const c = curve(T0);
+		expect(tide.now).toBe(T0);
+		expect(tideReading(c, T0 + 20 * 60)).not.toBeNull();
+		vi.setSystemTime((T0 + 3 * 3600) * 1000);
+		expect(tide.now).toBe(T0 + 3 * 3600);
+		expect(tideReading(c, tide.now)).toBeNull();
+	});
+
+	it('asks the curve again at 10 minutes from the network, keeps the old one and its "Now" meanwhile, and not again within two minutes', async () => {
+		fetchEarly.mockResolvedValue(answer(T0));
+		const tide = new TideAt();
+		tide.follow({ lat: 46, lon: -1 });
+		await flush();
+		expect(fetchEarly).toHaveBeenCalledTimes(1);
+		tide.refreshIfOld(T0 + 9 * 60);
+		expect(fetchNet).not.toHaveBeenCalled(); // 9 minutes: not yet
+		const later = T0 + 10 * 60;
+		vi.setSystemTime(later * 1000);
+		let release!: (r: unknown) => void;
+		fetchNet.mockReturnValue(new Promise((resolve) => (release = resolve)));
+		tide.refreshIfOld(later);
+		expect(fetchNet).toHaveBeenCalledTimes(1);
+		expect(fetchNet.mock.calls[0][1]).toEqual({ cache: 'no-cache' });
+		// While the new curve is on its way: the old one is on view, with a reading of "now" still told.
+		expect(tide.state?.status).toBe('ok');
+		expect(tide.value?.now?.t).toBe(T0);
+		expect(tideReading(tide.value!, later)).not.toBeNull();
+		release(answer(later));
+		await flush();
+		expect(tide.value?.now?.t).toBe(later);
+		tide.refreshIfOld(later + 30); // within two minutes of the last try, and of the new curve: not again
+		expect(fetchNet).toHaveBeenCalledTimes(1);
+	});
+
+	it('tells nothing of "now" only as a last resort: the network fails and the reading is older than 30 minutes', async () => {
+		fetchEarly.mockResolvedValue(answer(T0));
+		const tide = new TideAt();
+		tide.follow({ lat: 46, lon: -1 });
+		await flush();
+		fetchNet.mockRejectedValue(new Error('offline'));
+		const at10 = T0 + 10 * 60;
+		tide.refreshIfOld(at10);
+		await flush();
+		expect(tide.state?.status).toBe('ok');
+		expect(tideReading(tide.value!, at10)).not.toBeNull(); // 10 minutes: still told, with the curve on view
+		tide.refreshIfOld(at10 + 60); // the try is not repeated at once
+		expect(fetchNet).toHaveBeenCalledTimes(1);
+		tide.refreshIfOld(at10 + 3 * 60); // asked again after two minutes
+		expect(fetchNet).toHaveBeenCalledTimes(2);
+		expect(tideReading(tide.value!, T0 + 31 * 60)).toBeNull();
+	});
+
+	it('the view shows the pill and the point of "now" while the reading is of now, and neither once it is old', () => {
+		const c = curve(T0);
+		const html = (now: number) => render(TideCurveView, { props: { lang: 'fr', curve: c, now } }).body;
+		expect(html(T0 + 300)).toContain('now-pill');
+		expect(html(T0 + 300)).toContain('now-dot');
+		const old = html(T0 + 3 * 3600);
+		expect(old).not.toContain('now-pill');
+		expect(old).not.toContain('now-dot');
+		expect(old).not.toContain('class="now"');
+	});
+});

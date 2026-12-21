@@ -212,6 +212,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'tide.coefficientNote':
 		'Computed by Vigie from the model’s tide at Brest, one value per high water at Brest: it is not the official coefficient, which is SHOM’s.',
 	'tide.now': 'Now',
+	'tide.past': 'past',
 	'tide.computed':
 		'Computed by Vigie with {theModel}{atKm}. Heights relative to mean sea level, not to the chart datum.',
 	'tide.computedRefmar':
@@ -291,11 +292,12 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'tide.style.isolines': 'Isolines',
 	'tide.style.prisms': '3D prisms',
 	'tide.legend.shaded':
-		'Shaded sea height (model MSL) with high-water ridge and propagation arrows ({model}). Not for navigation.',
+		'Shaded sea height (model MSL) with high-water ridge and propagation arrows. Not for navigation.',
 	'tide.legend.isolines':
-		'Height contours (MSL), high-water ridge with arrows, +1 h/+2 h lines and low-water trough ({model}). Not for navigation.',
+		'Height contours (MSL), high-water ridge with arrows, +1 h/+2 h lines and low-water trough. Not for navigation.',
 	'tide.legend.prisms':
-		'Extruded 3D coastal columns along the shoreline (height relative to model MSL, highlighted near high water, {model}). Not for navigation.',
+		'Extruded 3D coastal columns along the shoreline (height relative to model MSL, highlighted near high water). Not for navigation.',
+	'tide.legend.model': 'Model: {model}.',
 	'tide.swatch.lowHigh': 'Low → high water',
 	'tide.swatch.pm': 'High water (+ direction)',
 	'tide.swatch.bm': 'Low water',

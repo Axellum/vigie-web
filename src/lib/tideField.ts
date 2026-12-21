@@ -3,6 +3,7 @@
 // from the 8-constituent ocean grid so scrubbing and animating produce zero per-frame API calls.
 import type { Feature, FeatureCollection } from 'geojson';
 import type { Box } from './geo';
+import { TIDE_RELIEF } from './tideFieldPalette';
 
 export type TideFieldStyle = 'shaded' | 'isolines' | 'prisms';
 export type TideFieldPaintMode = 'relief' | 'tint';
@@ -29,7 +30,8 @@ export interface TideFieldLabels {
 const DEFAULT_LABELS: TideFieldLabels = { pm: 'PM', bm: 'BM' };
 
 export interface TideFieldMeta {
-	model: string;
+	/** The model the answer names; null when it names none. */
+	model: string | null;
 	version: string;
 	format: string;
 	gridUrl: string;
@@ -111,7 +113,8 @@ export function tideFieldFromApi(raw: unknown): TideFieldMeta {
 	}
 	const bounds = Array.isArray(r.lat_bounds) && r.lat_bounds.length === 2 ? r.lat_bounds : DEFAULT_LAT_BOUNDS;
 	return {
-		model: typeof r.model === 'string' ? r.model : 'FES2022b',
+		// Only the model the answer names: none is guessed.
+		model: typeof r.model === 'string' && r.model ? r.model : null,
 		version,
 		format: 'vtid-1',
 		gridUrl: `/data/tide-field/grid.bin?v=${version}`,
@@ -868,17 +871,16 @@ export function paintShadedFieldSmooth(
 	}
 
 	const isTint = mode === 'tint';
-	const seaDeep: [number, number, number] =
-		theme === 'light' ? [55, 48, 163] : isTint ? [49, 46, 129] : [9, 30, 58];
-	const seaMid: [number, number, number] =
-		theme === 'light' ? [182, 210, 228] : isTint ? [16, 40, 62] : [20, 48, 72];
-	const seaHigh: [number, number, number] =
-		theme === 'light' ? [2, 132, 199] : isTint ? [14, 165, 196] : [26, 212, 224];
+	const relief = TIDE_RELIEF[theme];
+	const light = theme === 'light';
+	const seaDeep: [number, number, number] = isTint ? (light ? [55, 48, 163] : [49, 46, 129]) : relief.deep;
+	const seaMid: [number, number, number] = isTint ? (light ? [182, 210, 228] : [16, 40, 62]) : relief.mid;
+	const seaHigh: [number, number, number] = isTint ? (light ? [2, 132, 199] : [14, 165, 196]) : relief.high;
 	const lx = -0.62;
 	const ly = -0.58;
 	const lz = 0.53;
-	const baseAlpha = isTint ? (theme === 'light' ? 68 : 82) : theme === 'light' ? 162 : 184;
-	const maxAlpha = isTint ? 156 : 222;
+	const baseAlpha = isTint ? (light ? 68 : 82) : relief.alpha;
+	const maxAlpha = isTint ? 156 : Math.max(222, relief.alpha);
 	const alphaBoost = isTint ? 68 : 32;
 	const gradScale = 2.4 * ((outW / Math.max(1, width) + outH / Math.max(1, height)) * 0.5);
 
@@ -918,7 +920,7 @@ export function paintShadedFieldSmooth(
 				const gy = (hd - hu) * gradScale;
 				const invN = 1 / Math.hypot(gx, gy, 1);
 				const ndl = (-gx * lx - gy * ly + lz) * invN;
-				const shade = Math.max(0.56, Math.min(1.36, 0.52 + ndl * 0.88));
+				const shade = Math.max(relief.shadeMin, Math.min(1.36, 0.52 + ndl * 0.88));
 				const spec = Math.pow(Math.max(0, ndl), 14) * (val > 0.5 ? 52 : 16);
 
 				rgba[p] = Math.max(0, Math.min(255, Math.round(br * shade + spec)));

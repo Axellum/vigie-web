@@ -16,6 +16,14 @@ export interface TideExtreme {
 	range: number | null;
 }
 
+/** How far from now the API's reading of "now" may be and still be told as the tide now (seconds). */
+export const NOW_TOLERANCE_S = 1800;
+
+/** The reading of "now" of a curve when it is of now (within `NOW_TOLERANCE_S`), null when it has none or has grown old. */
+export function tideReading(curve: TideCurve, now: number): TideNow | null {
+	return curve.now && Math.abs(curve.now.t - now) <= NOW_TOLERANCE_S ? curve.now : null;
+}
+
 export interface TideNow {
 	t: number;
 	h: number;
