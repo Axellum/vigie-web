@@ -1,5 +1,10 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -15,11 +20,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -37,6 +45,9 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -54,11 +65,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 // ---------------------------------------------------------------------------------------------------------------- the scene
 
@@ -67,24 +81,53 @@ private const val SW = 720f
 private const val SH = 340f
 private const val HOR = 150f
 
-/** Whether the phone asks for less motion (the animations turned off in its settings): the scene then stands still. */
+/**
+ * Whether the phone asks for less motion (the animations turned off in its settings): the scene then stands still. Read again
+ * each time the app comes back to the foreground ([state]), where the setting may have changed.
+ */
 @Composable
-private fun sceneStill(): Boolean {
+private fun sceneStill(state: Lifecycle.State): Boolean {
   val context = LocalContext.current
-  return remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+  return remember(state) { SeaScene.lessMotion(Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)) }
+}
+
+/** Whether the phone saves its battery (Android's battery saver), followed as it turns on and off: the scene then stands still. */
+@Composable
+private fun powerSave(): Boolean {
+  val context = LocalContext.current
+  val power = remember(context) { context.getSystemService(Context.POWER_SERVICE) as? PowerManager }
+  var on by remember { mutableStateOf(power?.isPowerSaveMode == true) }
+  DisposableEffect(context) {
+    val receiver =
+      object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+          on = power?.isPowerSaveMode == true
+        }
+      }
+    ContextCompat.registerReceiver(context, receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+    on = power?.isPowerSaveMode == true
+    onDispose { context.unregisterReceiver(receiver) }
+  }
+  return on
 }
 
 /**
- * The seconds the scene has moved, at each frame while [on]; it stops where it is when [on] turns false (the scene out of
- * sight, the app in the background) and goes on from there.
+ * The seconds the scene has moved, a frame every [frameMs] while [on], for [SeaScene.AWAKE_MS] after [wake] last changed (a
+ * touch, another hour); it stops where it is when [on] turns false or that time is up, and goes on from there.
  */
 @Composable
-private fun sceneClock(on: Boolean): () -> Float {
+private fun sceneClock(on: Boolean, wake: Any, frameMs: Long): () -> Float {
   var t by remember { mutableFloatStateOf(0f) }
+  val every by rememberUpdatedState(frameMs)
   if (on) {
-    LaunchedEffect(Unit) {
+    LaunchedEffect(wake) {
       val start = withFrameNanos { it } - (t * 1e9).toLong()
-      while (true) withFrameNanos { t = (it - start) / 1e9f }
+      withTimeoutOrNull(SeaScene.AWAKE_MS) {
+        while (true) {
+          withFrameNanos { t = (it - start) / 1e9f }
+          delay(every)
+        }
+      }
     }
   }
   return { t }
@@ -123,15 +166,18 @@ private class ScenePaths {
  * The living scene: the sky of the hour (the card's three skies: night, clear, cloudy), the clouds pushed by the wind, the
  * hills of the horizon, the sand, the water up to where the tide brings it with the swash of each wave, the crests coming at the
  * waves' period and height, the dune and its marram grass bent by the wind, the streaks of the wind, the rain, the night's veil,
- * and on the left the gauge of the tide. [w] in dp. Out of sight, in the background, or with the animations turned off in the
- * phone's settings, it stands still.
+ * and on the left the gauge of the tide. [w] in dp. Out of sight, in the background, with the animations turned off in the
+ * phone's settings or its battery saver on, it stands still ([SeaScene.runs]); else it moves about 15 frames a second (30 under
+ * rain, [SeaScene.frameMs]) for 30 s after it was last touched or its hour changed, and a touch sets it moving again.
  */
 @Composable
 internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float) {
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
   var seen by remember { mutableStateOf(false) }
-  val still = sceneStill()
-  val clock = sceneClock(seen && !still && lifecycle.isAtLeast(Lifecycle.State.STARTED))
+  var touches by remember { mutableIntStateOf(0) }
+  val still = sceneStill(lifecycle)
+  val saving = powerSave()
+  val clock = sceneClock(SeaScene.runs(seen, still, lifecycle.isAtLeast(Lifecycle.State.STARTED), saving), m to touches, SeaScene.frameMs(m.rainMm))
   val paths = remember { ScenePaths() }
   val measurer = rememberTextMeasurer()
   val h = w * SH / SW
@@ -140,6 +186,14 @@ internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float
       .height(h.dp)
       .clip(RoundedCornerShape(14.dp))
       .onGloballyPositioned { seen = !it.boundsInWindow().isEmpty }
+      // A touch on the scene sets it moving again, taken from nothing else (the page still scrolls under the finger).
+      .pointerInput(Unit) {
+        awaitPointerEventScope {
+          while (true) {
+            if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) touches++
+          }
+        }
+      }
       .semantics { contentDescription = aria }
   ) {
     val u = size.width / SW
@@ -169,8 +223,8 @@ private fun DrawScope.drawScene(m: SeaScene.Moment, phase: Float, p: ScenePaths)
     drawCircle(Color(0xFFFFECAD).copy(alpha = 0.3f), 44f, Offset(590f, 64f))
     drawCircle(Color(0xFFFFF6CE), 26f, Offset(590f, 64f))
   }
-  // the clouds, pushed by the wind
-  val toward = if (m.towardBeach) 1f else -1f
+  // the clouds, pushed by the wind its way; standing where the way is along the coast or not given
+  val toward = m.windWay.toFloat()
   val drift = (m.windKmh / 3.6 * 2.2).toFloat() * toward
   val cloud = Color(0xFFE1EDF8).copy(alpha = if (m.clear) 0.14f else 0.45f)
   for (i in 0 until 6) {
@@ -187,8 +241,11 @@ private fun DrawScope.drawScene(m: SeaScene.Moment, phase: Float, p: ScenePaths)
   p.wet.reset()
   p.wet.moveTo(wl.x - 120, SH); p.wet.lineTo(wl.x, wl.y); p.wet.lineTo(wet.x + 400, wet.y - 160); p.wet.lineTo(wet.x, wet.y); p.wet.lineTo(wet.x - 120, SH); p.wet.close()
   drawPath(p.wet, Color(0xFFC9AB6C).copy(alpha = 0.9f))
-  val sw = SeaScene.swash(phase, m.periodS)
-  val run = (10 + m.wavesM.toFloat() * 14) * sw
+  // Without the waves' height or period, a sea without a crest: the water stays at the line of the tide.
+  val period = m.periodS
+  val hs = m.wavesM?.toFloat() ?: 0f
+  val sw = if (m.waves && period != null) SeaScene.swash(phase, period) else 0f
+  val run = if (m.waves) (10 + hs * 14) * sw else 0f
   val e = Offset(wl.x + run * 0.93f, wl.y - run * 0.37f)
   p.water.reset()
   p.water.moveTo(0f, HOR); p.water.lineTo(SW, HOR); p.water.lineTo(SW, 172f); p.water.lineTo(e.x + 400, e.y - 160); p.water.lineTo(e.x, e.y)
@@ -197,7 +254,8 @@ private fun DrawScope.drawScene(m: SeaScene.Moment, phase: Float, p: ScenePaths)
   // the dune and its marram grass, bent by the wind
   drawPath(p.dune, Color(0xFFD9B874))
   p.grass.reset(); p.grassLight.reset()
-  val bend = (m.windKmh / 5).toFloat().coerceAtMost(6f) * toward
+  // The grass sways as hard as the wind blows, to and fro: it says no way.
+  val bend = (m.windKmh / 5).toFloat().coerceAtMost(6f)
   for (i in 0 until 26) {
     val x = 600f + (i * 37) % 120
     val y = 330f - (x - 560f) * 0.9f + (i % 5) * 6
@@ -208,9 +266,8 @@ private fun DrawScope.drawScene(m: SeaScene.Moment, phase: Float, p: ScenePaths)
   drawPath(p.grass, Color(0xFFA89755), style = Stroke(2.4f))
   drawPath(p.grassLight, Color(0xFFF3D48C), style = Stroke(2.4f))
   // the waves: crests coming from the open sea to the beach, one a period, thicker and higher with the height
-  val hs = m.wavesM.toFloat()
-  for (i in 0 until 3) {
-    val k = SeaScene.crest(phase, m.periodS, i)
+  if (m.waves && period != null) for (i in 0 until 3) {
+    val k = SeaScene.crest(phase, period, i)
     val y = lerp(HOR + 10, wl.y + 30, k)
     val x0 = lerp(-40f, wl.x - 330, k)
     val x1 = lerp(500f, wl.x + 40, k)
@@ -221,8 +278,9 @@ private fun DrawScope.drawScene(m: SeaScene.Moment, phase: Float, p: ScenePaths)
   // the foam at the edge of the water
   p.foam.reset(); p.foam.moveTo(e.x - 120, SH); p.foam.lineTo(e.x, e.y); p.foam.lineTo(e.x + 400, e.y - 160)
   drawPath(p.foam, Color(0xFFF8FFFF).copy(alpha = 0.55f + 0.4f * sw), style = Stroke(3 + hs * 3 * sw, cap = StrokeCap.Round))
-  // the wind: streaks its way (from the land: out to sea), more of them and faster as it blows harder
-  if (m.windKmh >= 1) {
+  // the wind: streaks its way (from the land: out to sea), more of them and faster as it blows harder; none along the coast or
+  // without a way, which the scene cannot draw
+  if (m.windKmh >= 1 && m.windWay != 0) {
     val speed = 40 + m.windKmh.toFloat() * 9
     val count = (4 + m.windKmh / 4).roundToInt()
     for (i in 0 until count) {
@@ -276,7 +334,7 @@ internal fun cellInk(pal: BoardPalette, c: SeaScene.Cell, chosen: Boolean): Colo
       "rain" -> pal.stripTone(Step.Rain, c.v)
       "wind" -> pal.stripTone(Step.Wind, c.v)
       "gust" -> pal.stripTone(Step.Gust, c.v)
-      "waves" -> c.v?.let { v -> SeaScene.WAVE_STEPS.count { v >= it }.takeIf { it > 0 }?.let { Step.Wind.raw(pal.theme)[it - 1] } }
+      "waves" -> c.v?.let { v -> SeaScene.waveStep(v).takeIf { it > 0 }?.let { Step.Wind.raw(pal.theme)[it - 1] } }
       else -> null
     }
   return if (chosen) TempScale.readableOn(raw ?: chosenInk(pal), listOf(pal.text)) else TempScale.readableOn(raw ?: pal.text, cellGrounds(pal))
