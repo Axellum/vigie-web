@@ -181,6 +181,16 @@ class BeachTest {
     assertEquals(3, f.derived.profilesWithBar)
     assertTrue(f.survey!!.startsWith("2020-2022"))
     assertTrue(f.credit!!.startsWith("Shom - IGN"))
+    // Its licence and its warning are kept, as the API gives them; without `derived`, nothing worked out is said to be.
+    assertEquals("Licence Ouverte 2.0 (Etalab, April 2017)", f.licence)
+    assertTrue(f.notForNavigation)
+    assertTrue(f.derived.given)
+    val bare = seabed.replace("\"not_for_navigation\":true", "\"not_for_navigation\":false").replace("\"derived\":{", "\"derived_was\":{")
+    assertTrue(bare != seabed)
+    val fb = BeachParser.beach(BeachParser.keep(surf, activities, null, null, t0, seabed = bare)!!)!!.seabed!!
+    assertFalse(fb.notForNavigation)
+    assertFalse(fb.derived.given)
+    assertNull(fb.derived.barAmplitudeM)
     // A gap of the survey stays a gap.
     val gap = seabed.replaceFirst("[77,84,", "[null,84,")
     assertTrue(gap != seabed)
@@ -192,6 +202,7 @@ class BeachTest {
     val kept = BeachParser.keep(surf, activities, null, null, t0, seabed = seabed)!!
     val later = BeachParser.keep(surf, activities, null, null, t0 + 600, kept)!!
     assertEquals(5, BeachParser.beach(later)!!.seabed!!.profiles.size)
+    assertEquals(f.licence, BeachParser.beach(later)!!.seabed!!.licence)
     assertEquals(t0, BeachParser.readAt(later, "seabed_utc"))
     // An answer that is not one (an instance older than the route) keeps the floor before.
     assertEquals(5, BeachParser.beach(BeachParser.keep(surf, activities, null, null, t0 + 600, kept, "{}")!!)!!.seabed!!.profiles.size)

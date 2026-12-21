@@ -227,7 +227,7 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
   val profiles: @Composable () -> Unit = {
     if (p.profiles.isNotEmpty()) {
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SectionHeader(SeaSurf.profilesTitle(), pal) { Text(SeaSurf.surveyed(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
+        SectionHeader(SeaSurf.profilesTitle(), pal) { Text(SeaSurf.surveyed(p.surveyYears), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { p.profiles.forEach { ProfileButton(it, pal, Modifier.weight(1f)) { onProfile(it.index) } } }
       }
     }
@@ -238,6 +238,8 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
         SectionHeader(SeaSurf.cutTitle(), pal) { Text(SeaSurf.worked(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
         CutView(c, cw, if (wide) 250f else 200f, pal)
         p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
+        // The survey's credit, whole, and that it is not for navigation (the API's `not_for_navigation`), under the section.
+        p.floorCredit?.let { Text(it, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
       }
     }
     if (p.cut == null) p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
@@ -315,7 +317,7 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
       frieze()
       days()
     }
-    Text(SeaSurf.note(), color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
+    Text(p.note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
     credit?.let { Text(it, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
   }
 }
@@ -455,7 +457,7 @@ internal fun CutView(o: SeaSurf.Cut, w: Float, h: Float, pal: BoardPalette) {
       val layout = measurer.measure(SeaSurf.breaksNone(), TextStyle(fontSize = fsPx.dp.toSp(), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center), constraints = androidx.compose.ui.unit.Constraints.fixedWidth((W - 16 * density).toInt().coerceAtLeast(1)))
       haloText(layout, Offset(8 * density, H * 0.06f), pal.text, halo)
     }
-    val label = measurer.measure(SeaSurf.cutLabel(), TextStyle(fontSize = (fsPx - 1).dp.toSp(), fontWeight = FontWeight.Bold, letterSpacing = androidx.compose.ui.unit.TextUnit(0.05f, androidx.compose.ui.unit.TextUnitType.Em)))
+    val label = measurer.measure(SeaSurf.cutLabel(SeaSurf.surveyYears(o.floor.survey)), TextStyle(fontSize = (fsPx - 1).dp.toSp(), fontWeight = FontWeight.Bold, letterSpacing = androidx.compose.ui.unit.TextUnit(0.05f, androidx.compose.ui.unit.TextUnitType.Em)))
     haloText(label, Offset(10 * density, H - 9 * density - label.size.height * 0.8f), pal.t2, halo)
   }
 }

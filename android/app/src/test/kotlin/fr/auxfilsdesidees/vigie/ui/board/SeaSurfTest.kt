@@ -119,6 +119,15 @@ class SeaSurfTest {
     assertEquals("rafales 79 · de mer", p.tiles[1].detail.joinToString("") { it.text })
     assertTrue(p.tiles[2].detail.joinToString("") { it.text }.startsWith("montante · pleine mer 1${nb}h${nb}30"))
     assertEquals("levé 2020-2022", p.tiles[3].detail.joinToString("") { it.text })
+    // The survey: its years as the API gives them, its credit whole with its licence, not for navigation, under the section.
+    assertEquals("2020-2022", p.surveyYears)
+    assertEquals("COUPE · LEVÉ 2020-2022", SeaSurf.cutLabel(p.surveyYears))
+    assertEquals("Levé du fond$nb: Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022 · Licence Ouverte 2.0 (Etalab, April 2017) · pas pour la navigation", p.floorCredit)
+    assertTrue(p.note, p.note.startsWith("Le fond est celui d’un levé de 2020-2022 : une barre de sable bouge"))
+    assertTrue(p.note, p.note.endsWith("Le déferlement est une estimation, la note est calculée par Vigie : ni l’un ni l’autre ne remplacent les consignes de sécurité."))
+    // The credit at the foot of the Surf tab names the survey's providers, that of the other tabs does not.
+    assertTrue(SeaBoard.credits(beach, floor = true)!!, "IGN" in SeaBoard.credits(beach, floor = true)!!)
+    assertFalse(SeaBoard.credits(beach)!!, "IGN" in SeaBoard.credits(beach)!!)
     // The floor: five profiles to choose from, the one in front drawn; the swell too big to break on it.
     assertEquals(listOf("-150${nb}m", "-75${nb}m", "0${nb}m", "+75${nb}m", "+150${nb}m"), p.profiles.map { it.label })
     assertEquals(listOf(false, false, true, false, false), p.profiles.map { it.on })
@@ -156,6 +165,51 @@ class SeaSurfTest {
     assertTrue(none.indicators.isEmpty())
     assertEquals("Pas de levé du fond pour cette plage : la houle et le vent sont donnés, pas la coupe.", none.cutWords)
     assertEquals("", none.tiles.last().detail.joinToString("") { it.text })
+    // Without a survey, the note says nothing of one, nor of a breaking point it did not estimate.
+    assertNull(none.surveyYears)
+    assertNull(none.floorCredit)
+    assertEquals("La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.", none.note)
+    assertFalse("IGN" in SeaBoard.credits(beach.copy(seabed = null), floor = true).orEmpty())
+  }
+
+  @Test
+  fun `the survey says its own years and its credit, nothing it does not give`() {
+    assertEquals("2020-2022", SeaSurf.surveyYears("2020-2022 (September-October 2020, August-October 2021, April-June 2022)"))
+    assertEquals("2018-2019", SeaSurf.surveyYears("2018 \u2013 2019"))
+    assertEquals("2016", SeaSurf.surveyYears("2016 (May)"))
+    assertNull(SeaSurf.surveyYears("spring"))
+    assertNull(SeaSurf.surveyYears(null))
+    val s = beach.seabed!!
+    val y2016 = SeaSurf.page(beach.copy(seabed = s.copy(survey = "2016 (May)")), now, now, offset)
+    assertEquals("levé 2016", y2016.tiles.last().detail.joinToString("") { it.text })
+    assertEquals("COUPE · LEVÉ 2016", SeaSurf.cutLabel(y2016.surveyYears))
+    assertTrue(y2016.note, y2016.note.startsWith("Le fond est celui d’un levé de 2016 :"))
+    // No year given: none written.
+    val noYear = SeaSurf.page(beach.copy(seabed = s.copy(survey = null)), now, now, offset)
+    assertNull(noYear.surveyYears)
+    assertEquals("levé", noYear.tiles.last().detail.joinToString("") { it.text })
+    assertEquals("COUPE", SeaSurf.cutLabel(null))
+    assertFalse(noYear.note, noYear.note.contains("20"))
+    // The credit as the API gives it: without a licence, none; « pas pour la navigation » only when the survey says so.
+    assertEquals("Levé du fond$nb: Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022", SeaSurf.floorCredit(s.copy(licence = null, notForNavigation = false)))
+    assertEquals("Levé du fond$nb: pas pour la navigation", SeaSurf.floorCredit(s.copy(credit = null, licence = null)))
+    assertNull(SeaSurf.floorCredit(s.copy(credit = " ", licence = null, notForNavigation = false)))
+    assertNull(SeaSurf.floorCredit(null))
+    // Without Vigie's working out (`derived`), no line on a bar; with it and no bar, « non repérée ».
+    val noDerived = SeaSurf.page(beach.copy(seabed = s.copy(derived = SeabedDerived(given = false))), now, now, offset)
+    assertFalse(noDerived.indicators.toString(), noDerived.indicators.any { it.first == "Barre de sable" })
+    val noBar = SeaSurf.page(beach.copy(seabed = s.copy(derived = s.derived.copy(barAmplitudeM = null, barCrestM = null))), now, now, offset)
+    assertEquals("non repérée", noBar.indicators.first { it.first == "Barre de sable" }.second)
+  }
+
+  @Test
+  fun `the swell that breaks is the swell, else the waves, else none`() {
+    val waves = SeaSurf.page(beach.copy(hours = beach.hours.map { it.copy(swellM = null, waveM = 2.0) }), now, now, offset)
+    assertEquals(2.0, waves.cut!!.hs, 0.0)
+    val neither = SeaSurf.page(beach.copy(hours = beach.hours.map { it.copy(swellM = null, waveM = null) }), now, now, offset)
+    assertEquals(0.0, neither.cut!!.hs, 0.0)
+    assertNull(neither.cut!!.breakM)
+    assertEquals("Hauteur de la houle inconnue : pas de déferlement estimé.", neither.cutWords)
   }
 
   @Test
@@ -206,6 +260,9 @@ class SeaSurfTest {
       assertEquals(listOf("Not advised", "Swell head-on · 4°", "Wind onshore"), p.chips.map { c -> c.parts.joinToString("") { it.text } })
       assertEquals(listOf("Beach", "Surf", "Wind"), SeaSurf.tabs().map { it.second })
       assertEquals("19.5${nb}kn", SeaWind.page(beach, now, hours, 0, w, offset, knots = true).tiles[0].value)
+      assertEquals("Sea floor survey: Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022 · Licence Ouverte 2.0 (Etalab, April 2017) · not for navigation", p.floorCredit)
+      assertEquals("SECTION · SURVEY 2020-2022", SeaSurf.cutLabel(p.surveyYears))
+      assertTrue(p.note, p.note.startsWith("The sea floor is that of a survey of 2020-2022:"))
     } finally {
       LangRes.french()
     }
@@ -222,7 +279,7 @@ class SeaSurfTest {
         val wd = SeaWind.page(b, at, hours, i, w, offset, false)
         val texts =
           s.keys.map { it.text } + s.chips.flatMap { c -> c.parts.map { it.text } } + s.tiles.flatMap { t -> listOf(t.value) + (t.key + t.detail).map { it.text } } +
-            s.profiles.map { it.label } + listOfNotNull(s.cutWords) + s.indicators.flatMap { listOf(it.first, it.second) } + listOfNotNull(s.frieze?.bestWords) +
+            s.profiles.map { it.label } + listOfNotNull(s.cutWords, s.floorCredit, s.surveyYears, s.note) + s.indicators.flatMap { listOf(it.first, it.second) } + listOfNotNull(s.frieze?.bestWords) +
             s.days.flatMap { listOfNotNull(it.name, it.swell, it.best) } +
             wd.tiles.flatMap { t -> listOf(t.value) + (t.key + t.detail).map { it.text } } + wd.keys.map { it.text } +
             wd.table?.columns.orEmpty().flatMap { c -> c.cells.filterNotNull().map { it.text } }

@@ -173,12 +173,16 @@ data class SeabedDerived(
   val barAmplitudeM: Double? = null,
   val barCrestM: Int? = null,
   val profilesWithBar: Int? = null,
+  /** Whether the answer had a `derived` at all: without it, nothing is said of a bar of sand, found or not. */
+  val given: Boolean = true,
 )
 
 /**
- * The sea floor under a spot (`/v1/surf/spots/{spot}/seabed`, the survey of 2020-2022 the API bundles, Nouvelle-Aquitaine only):
- * profiles of heights in decimetres IGN69 every [stepM] metres from [fromM] (negative is inland), each run along the beach at
- * its offset ([offsetsM], negative to the left looking at the sea); a null value is a gap of the survey, never filled in.
+ * The sea floor under a spot (`/v1/surf/spots/{spot}/seabed`, the survey the API bundles, Nouvelle-Aquitaine only): profiles
+ * of heights in decimetres IGN69 every [stepM] metres from [fromM] (negative is inland), each run along the beach at its offset
+ * ([offsetsM], negative to the left looking at the sea); a null value is a gap of the survey, never filled in. [survey]: when it
+ * was flown, as the API says it; [credit] and [licence]: its attribution and its licence, written whole under the section;
+ * [notForNavigation]: the survey says so (the API's default).
  */
 data class Seabed(
   val fromM: Int,
@@ -188,6 +192,8 @@ data class Seabed(
   val derived: SeabedDerived,
   val survey: String?,
   val credit: String?,
+  val licence: String? = null,
+  val notForNavigation: Boolean = true,
 )
 
 /**
@@ -210,7 +216,7 @@ object BeachParser {
   private val WX_CURRENT_KEEP = listOf("temp_c", "feels_like_c", "humidity_pct", "weather_code", "wind_kmh", "wind_deg", "gust_kmh", "uv_index", "rain_1h_mm")
   private val WX_HOUR_KEEP =
     listOf("time_utc", "temp_c", "precipitation_mm", "precipitation_probability_pct", "weather_code", "is_day", "wind_kmh", "wind_deg", "wind_gust_kmh", "uv_index")
-  private val SEABED_KEEP = listOf("survey", "vertical_reference", "profile", "profiles", "derived", "attribution")
+  private val SEABED_KEEP = listOf("survey", "vertical_reference", "profile", "profiles", "derived", "attribution", "licence", "not_for_navigation")
   private val WX_DAY_KEEP = listOf("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "wind_max", "wind_deg", "gust_max", "uv_max", "sunshine_h")
 
   /** The hours of the forecast and of the weather kept: those of the ribbon of the Sea page, from the hour before. */
@@ -375,9 +381,12 @@ object BeachParser {
           barAmplitudeM = d?.get("bar_amplitude_m").dbl(),
           barCrestM = d?.get("bar_crest_m").long()?.toInt(),
           profilesWithBar = d?.get("profiles_with_bar").long()?.toInt(),
+          given = d != null,
         ),
       survey = o["survey"].str(),
       credit = o["attribution"].str(),
+      licence = o["licence"].str(),
+      notForNavigation = o["not_for_navigation"].bool() ?: true,
     )
   }
 

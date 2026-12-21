@@ -139,6 +139,12 @@ internal object SeaSurf {
     val indicators: List<Pair<String, String>>,
     val frieze: Frieze?,
     val days: List<Day>,
+    /** The years of the survey drawn (« 2020-2022 », from the API's `survey`); null without a survey or a year in it. */
+    val surveyYears: String? = null,
+    /** The survey's attribution and licence, whole, and « not for navigation », written under the section; null without one. */
+    val floorCredit: String? = null,
+    /** The note at the foot of the tab: the survey only when one is drawn, the breaking point only when it is estimated. */
+    val note: String = SeaSurf.note(false, null, false),
   )
 
   private fun hourOf(t: Long) = Math.round(t / 3600.0) * 3600
@@ -220,7 +226,7 @@ internal object SeaSurf {
         add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Marée", "Tide"))), "${if (tn > 0) "+" else ""}${m(tn, 1)}", "text", null, parts(detail)))
       }
       bottomWord(b.spot.bottom)?.let { w ->
-        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Fond", "Bottom"))), w, "text", null, parts(if (floor != null) surveyed() else "")))
+        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Fond", "Bottom"))), w, "text", null, parts(floor?.let { surveyed(surveyYears(it.survey)) }.orEmpty())))
       }
     }
     // the floor in section, and what the profile says
@@ -248,15 +254,24 @@ internal object SeaSurf {
         listOfNotNull(
           dv.upperSlopePct?.let { Lang.pick("Pente du haut de plage", "Slope of the upper beach") to "${HomeBoard.fmt(it, 1)}${NBSP}%" },
           dv.shorelineM?.let { Lang.pick("Trait de côte (0 m IGN69)", "Shoreline (0 m IGN69)") to Lang.pick("à $it${NBSP}m", "at $it${NBSP}m") },
-          Lang.pick("Barre de sable", "Sand bar") to
-            (bar?.let { Lang.pick("${HomeBoard.fmt(it.ampM, 1)}${NBSP}m, crête à ${it.crestM}${NBSP}m", "${HomeBoard.fmt(it.ampM, 1)}${NBSP}m, crest at ${it.crestM}${NBSP}m") }
-              ?: Lang.pick("non repérée", "none found")),
+          // Without Vigie's working out of the profiles (`derived`), nothing is said of a bar, found or not.
+          if (!dv.given) null
+          else
+            Lang.pick("Barre de sable", "Sand bar") to
+              (bar?.let { Lang.pick("${HomeBoard.fmt(it.ampM, 1)}${NBSP}m, crête à ${it.crestM}${NBSP}m", "${HomeBoard.fmt(it.ampM, 1)}${NBSP}m, crest at ${it.crestM}${NBSP}m") }
+                ?: Lang.pick("non repérée", "none found")),
           d300?.let { Lang.pick("Profondeur à 300${NBSP}m", "Depth at 300${NBSP}m") to m(max(0.0, -it), 1) },
         )
     } else if (floor == null) {
       cutWords = Lang.pick("Pas de levé du fond pour cette plage : la houle et le vent sont donnés, pas la coupe.", "No survey of the sea floor for this beach: the swell and the wind are given, not the section.")
     }
-    return Page(facing, swellDeg, windDeg, keys, h?.points, h?.outOf, chips, tiles, profiles(b.seabed, floor), cut, cutWords, indicators, frieze(b, now, offsetS), days(b, now, offsetS))
+    val years = floor?.let { surveyYears(it.survey) }
+    return Page(
+      facing, swellDeg, windDeg, keys, h?.points, h?.outOf, chips, tiles, profiles(b.seabed, floor), cut, cutWords, indicators, frieze(b, now, offsetS), days(b, now, offsetS),
+      surveyYears = years,
+      floorCredit = floor?.let { floorCredit(b.seabed) },
+      note = note(floor != null, years, cut != null),
+    )
   }
 
   private fun parts(s: String): List<SeaBoard.Part> = if (s.isEmpty()) emptyList() else listOf(SeaBoard.Part(s))
@@ -271,14 +286,35 @@ internal object SeaSurf {
       else -> null
     }
 
-  fun surveyed(): String = Lang.pick("levé 2020-2022", "surveyed 2020-2022")
+  /**
+   * The years of a survey as the API gives them (`survey`: « 2020-2022 (September-October 2020, …) »): the first year, or the
+   * first run of years, at its head; null without one (then no year is written, none is made up).
+   */
+  fun surveyYears(survey: String?): String? =
+    survey?.let { Regex("""^\s*(\d{4})(?:\s*[-\u2013]\s*(\d{4}))?""").find(it) }?.let { r -> r.groupValues[1] + (r.groupValues[2].takeIf { it.isNotEmpty() }?.let { "-$it" } ?: "") }
+
+  /** « levé 2020-2022 » by the tiles and the profiles; « levé » without its years. */
+  fun surveyed(years: String?): String = years?.let { Lang.pick("levé $it", "surveyed $it") } ?: Lang.pick("levé", "surveyed")
+
+  /**
+   * The survey's credit, whole, under the section (the API's `attribution` and `licence` as it gives them, then « pas pour la
+   * navigation » when the survey says so); null without a survey or anything to credit.
+   */
+  fun floorCredit(s: Seabed?): String? {
+    if (s == null) return null
+    val parts = listOfNotNull(s.credit?.trim()?.takeIf { it.isNotEmpty() }, s.licence?.trim()?.takeIf { it.isNotEmpty() }) +
+      listOfNotNull(if (s.notForNavigation) Lang.pick("pas pour la navigation", "not for navigation") else null)
+    if (parts.isEmpty()) return null
+    return Lang.pick("Levé du fond${NBSP}: ", "Sea floor survey: ") + parts.joinToString(" · ")
+  }
 
   fun breaksNone(): String = Lang.pick("La houle ne trouve pas assez de fond pour déferler sur ce profil.", "The swell finds too little depth to break on this profile.")
 
   /** « Déferle à ≈ 180 m », written over the section. */
   fun breaksAt(m: Int): String = Lang.pick("Déferle à ≈$NBSP$m${NBSP}m", "Breaks at ≈$NBSP$m${NBSP}m")
 
-  fun cutLabel(): String = Lang.pick("COUPE · LEVÉ 2020-2022", "SECTION · SURVEY 2020-2022")
+  /** The label in the corner of the section: « COUPE · LEVÉ 2020-2022 », « COUPE » without the survey's years. */
+  fun cutLabel(years: String?): String = years?.let { Lang.pick("COUPE · LEVÉ $it", "SECTION · SURVEY $it") } ?: Lang.pick("COUPE", "SECTION")
 
   /** The profiles of the floor to choose from (the card's `marineProfiles`): those that read, when there are two at least. */
   fun profiles(s: Seabed?, floor: Floor?): List<Profile> {
@@ -371,11 +407,21 @@ internal object SeaSurf {
 
   fun daysTitle(): String = Lang.pick("Jour par jour", "Day by day")
 
-  fun note(): String =
-    Lang.pick(
-      "Le fond est celui d’un levé de 2020-2022 : une barre de sable bouge en quelques jours après une tempête. Le déferlement est une estimation, la note est calculée par Vigie : ni l’un ni l’autre ne remplacent les consignes de sécurité.",
-      "The sea floor is that of a survey of 2020-2022: a sand bar moves within days of a storm. The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.",
-    )
+  /**
+   * The note at the foot of the tab: the survey and its years when a floor is drawn ([floor]), the breaking point when it is
+   * estimated on a section ([cut]), and always that the rating is Vigie's and replaces no safety advice.
+   */
+  fun note(floor: Boolean, years: String?, cut: Boolean): String {
+    val survey =
+      if (!floor) null
+      else
+        years?.let { Lang.pick("Le fond est celui d’un levé de $it : une barre de sable bouge en quelques jours après une tempête.", "The sea floor is that of a survey of $it: a sand bar moves within days of a storm.") }
+          ?: Lang.pick("Le fond est celui d’un levé passé : une barre de sable bouge en quelques jours après une tempête.", "The sea floor is that of a past survey: a sand bar moves within days of a storm.")
+    val rest =
+      if (cut) Lang.pick("Le déferlement est une estimation, la note est calculée par Vigie : ni l’un ni l’autre ne remplacent les consignes de sécurité.", "The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.")
+      else Lang.pick("La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.", "The rating is worked out by Vigie: it does not replace safety advice.")
+    return listOfNotNull(survey, rest).joinToString(" ")
+  }
 
   /** The tabs of the beach (the card's `.mc-switch`): Plage, Surf, Vent. */
   fun tabs(): List<Pair<String, String>> = listOf("plage" to Lang.pick("Plage", "Beach"), "surf" to "Surf", "wind" to Lang.pick("Vent", "Wind"))
