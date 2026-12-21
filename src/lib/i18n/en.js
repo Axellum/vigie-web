@@ -490,6 +490,10 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'error.gone': 'This alert is no longer in force',
 	'error.generic': 'Something went wrong.',
 	'error.api': 'The Vigie API does not answer for now. Try again in a few minutes.',
+	// The error page (src/lib/errorPage.ts): what it says in place of the server's English message.
+	'error.accounts': 'Accounts are not open on this server.',
+	'error.tooMany': 'Too many requests in a short time. Try again in a few minutes.',
+	'error.unavailable': 'This page cannot be read at the moment. Try again in a few minutes.',
 	'nav.near': 'Near me',
 	'nav.travel': 'Travel',
 	'nav.screens': 'TV screens',

@@ -499,6 +499,10 @@ export default {
 	'error.gone': "Cette alerte n'est plus en cours",
 	'error.generic': "Une erreur s'est produite.",
 	'error.api': "L'API Vigie ne répond pas pour le moment. Réessayez dans quelques minutes.",
+	// The error page (src/lib/errorPage.ts): what it says in place of the server's English message.
+	'error.accounts': 'Les comptes ne sont pas ouverts sur ce serveur.',
+	'error.tooMany': 'Trop de demandes en peu de temps. Réessayez dans quelques minutes.',
+	'error.unavailable': 'Cette page ne peut pas être lue pour le moment. Réessayez dans quelques minutes.',
 	'nav.near': 'Autour de moi',
 	'nav.travel': 'Voyager',
 	'nav.screens': 'Écrans TV',
