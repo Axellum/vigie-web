@@ -2,4 +2,5 @@
   - 0 °C under the foot or above the top: `<` and `>`, rounded outward;
   - or between them, placed by Vigie on a straight line between the two temperatures: `≈`.
   - below 0 °C at the foot and above it at the top (an inversion): the model's level stays, and the note says the foot is colder.
+  - the tile is judged against the temperatures its blocks show (those of now), the line under the hours against each hour's.
 - Android app, Pistes tab: the wind of the area is named for what it is: the wind 10 m above the ground of the model's cell (« vent (10 m) », « vent à 10 m » beside the hours and the days), not the wind of the summit.

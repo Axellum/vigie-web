@@ -658,12 +658,15 @@ object NearbyBoard {
   /**
    * The tile of the 0 °C isotherm of the hour under way (the last hour begun that gives it, or the first that does): its value and
    * what it says when it is not the model's (null: the model's, the moment of the day under it). The model's and Vigie's to 100 m
-   * (Vigie's after « ≈ »), the height of an end as it is after « < » or « > »; null without an isotherm.
+   * (Vigie's after « ≈ »), the height of an end as it is after « < » or « > »; null without an isotherm. Judged against the
+   * temperatures the blocks above it show, those of now, not the hour's: near 0 °C their signs may differ, and « 0 °C sous le
+   * pied » under a foot shown at +1° is the contradiction the rule is for (the review of #448).
    */
   fun freezingNow(top: PointNow?, foot: PointNow?, now: Long): Pair<String, String?>? {
     val p = foot ?: top ?: return null
     val h = p.hours.lastOrNull { it.timeUtc <= now && it.freezingLevelM != null } ?: p.hours.firstOrNull { it.freezingLevelM != null } ?: return null
-    val g = isoAt(top, foot, h.timeUtc) ?: return null
+    val f = foot?.takeIf { it !== top }
+    val g = isoOf(h.freezingLevelM, top?.tempC, top?.elevationM, f?.tempC, f?.elevationM) ?: return null
     val hundreds = { m: Double -> metres((m / 100).roundToInt() * 100) }
     return when (g.kind) {
       IsoKind.MODEL -> hundreds(g.m) to null
