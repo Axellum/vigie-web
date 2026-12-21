@@ -424,6 +424,9 @@
 	$effect(() => {
 		tideField.on = tides.on;
 	});
+	$effect(() => {
+		tideField.setLang(lang);
+	});
 	$effect(() => () => tideField.destroy());
 	// The curve of the dot picked, once loaded: its panel says whose tide it is.
 	let tidePointCurve = $state<TideCurve | null>(null);
@@ -2556,7 +2559,57 @@
 												</button>
 											{/each}
 										</div>
-										<p class="muted small">{tr(`tide.legend.${tideField.style}`)}</p>
+										<div class="tide-visual-legend" aria-hidden="true">
+											{#if tideField.style === 'shaded'}
+												<span class="swatch-item">
+													<span class="swatch swatch-grad"></span>
+													{tr('tide.swatch.lowHigh')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-pm"><i></i>►</span>
+													{tr('tide.swatch.pm')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-iso"></span>
+													{tr('tide.swatch.iso')}
+												</span>
+											{:else if tideField.style === 'isolines'}
+												<span class="swatch-item">
+													<span class="swatch swatch-pm"><i></i>►</span>
+													{tr('tide.swatch.pm')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-iso"></span>
+													{tr('tide.swatch.iso')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-bm"></span>
+													{tr('tide.swatch.bm')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-cpos"></span>
+													{tr('tide.swatch.contourPos')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-czero"></span>
+													{tr('tide.swatch.contourZero')}
+												</span>
+												<span class="swatch-item">
+													<span class="swatch swatch-cneg"></span>
+													{tr('tide.swatch.contourNeg')}
+												</span>
+											{:else}
+												<span class="swatch-item">
+													<span class="swatch swatch-prism"></span>
+													{tr('tide.swatch.prism')}
+												</span>
+											{/if}
+										</div>
+										<p class="muted small">
+											{tr(`tide.legend.${tideField.style}`, {
+												model: tideField.meta?.model ?? 'FES2022b'
+											})}
+										</p>
 										{#if tideField.status === 'failed' || tideField.gridStatus === 'failed'}
 											<p class="muted small">{tr('tide.fieldFailed')}</p>
 										{/if}
@@ -3258,5 +3311,78 @@
 		border-color: var(--accent);
 		background: color-mix(in srgb, var(--accent) 18%, var(--surface));
 		color: var(--accent);
+	}
+	.tide-visual-legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px 10px;
+		margin: 4px 0 6px;
+		font-size: 11px;
+		color: var(--muted);
+	}
+	.swatch-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		white-space: nowrap;
+	}
+	.swatch {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+	}
+	.swatch-grad {
+		width: 22px;
+		height: 6px;
+		border-radius: 3px;
+		background: linear-gradient(90deg, #1e3a8a, #2b6f93, #22d3ee);
+	}
+	.swatch-pm {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		font-size: 8px;
+		color: #7df3ff;
+		line-height: 1;
+	}
+	.swatch-pm i {
+		display: inline-block;
+		width: 14px;
+		height: 3px;
+		border-radius: 2px;
+		background: #7df3ff;
+		box-shadow: 0 0 4px rgba(56, 232, 255, 0.7);
+	}
+	.swatch-iso {
+		width: 20px;
+		height: 0;
+		border-top: 2px dashed rgba(125, 243, 255, 0.8);
+	}
+	.swatch-bm {
+		width: 20px;
+		height: 0;
+		border-top: 2px dashed #a78bfa;
+	}
+	.swatch-cpos {
+		width: 18px;
+		height: 0;
+		border-top: 2px solid #38d9f5;
+	}
+	.swatch-czero {
+		width: 18px;
+		height: 0;
+		border-top: 1.5px dashed #cbd5e1;
+	}
+	.swatch-cneg {
+		width: 18px;
+		height: 0;
+		border-top: 2px solid #818cf8;
+	}
+	.swatch-prism {
+		width: 20px;
+		height: 8px;
+		border-radius: 2px;
+		background: linear-gradient(90deg, #163b6e 0%, #2b6f93 48%, #7df3ff 100%);
 	}
 </style>

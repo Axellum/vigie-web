@@ -1,10 +1,11 @@
-// Client-side open-ocean tide field decoder and evaluator (vigie-api ADR 0104, `vtid-1` binary format).
+// Client-side open-ocean tide field decoder and evaluator (vigie-api ADR 0104/0105, `vtid-1` binary format).
 // Pure TypeScript with no DOM or network dependency: evaluates harmonic heights and time derivatives locally
-// from the 8-constituent EOT20 grid so scrubbing and animating produce zero per-frame API calls.
+// from the 8-constituent ocean grid so scrubbing and animating produce zero per-frame API calls.
 import type { Feature, FeatureCollection } from 'geojson';
 import type { Box } from './geo';
 
 export type TideFieldStyle = 'shaded' | 'isolines' | 'prisms';
+export type TideFieldPaintMode = 'relief' | 'tint';
 export const TIDE_FIELD_STYLES: readonly TideFieldStyle[] = ['shaded', 'isolines', 'prisms'];
 
 export const TIDE_STYLE_KEY = 'vigie-tide-style';
@@ -15,8 +16,17 @@ const VTID_VERSION = 1;
 const MIN_PM_HEIGHT_M = 0.2;
 const MAX_BM_HEIGHT_M = -0.2;
 const BOX_SNAP_DEG = 10;
-const WORLD_BOX = '-180,-66,180,66';
-const LAT_LIMIT = 66;
+const DEFAULT_LAT_BOUNDS: [number, number] = [-66, 66];
+const MIN_CHAIN_SPAN_DEG = 0.45;
+const MIN_CONTOUR_SPAN_DEG = 0.55;
+const ARROW_SPACING_DEG = 1.8;
+
+export interface TideFieldLabels {
+	pm: string;
+	bm: string;
+}
+
+const DEFAULT_LABELS: TideFieldLabels = { pm: 'PM', bm: 'BM' };
 
 export interface TideFieldMeta {
 	model: string;
@@ -99,9 +109,9 @@ export function tideFieldFromApi(raw: unknown): TideFieldMeta {
 	) {
 		throw new Error('mismatched tide field astronomical arrays');
 	}
-	const bounds = Array.isArray(r.lat_bounds) && r.lat_bounds.length === 2 ? r.lat_bounds : [-66, 66];
+	const bounds = Array.isArray(r.lat_bounds) && r.lat_bounds.length === 2 ? r.lat_bounds : DEFAULT_LAT_BOUNDS;
 	return {
-		model: typeof r.model === 'string' ? r.model : 'EOT20',
+		model: typeof r.model === 'string' ? r.model : 'FES2022b',
 		version,
 		format: 'vtid-1',
 		gridUrl: `/data/tide-field/grid.bin?v=${version}`,
@@ -162,19 +172,22 @@ export function parseVtid(input: ArrayBuffer | Uint8Array, version = ''): TideFi
 }
 
 /** Snap a map viewport box onto a 10° grid so server/browser caches are shared across small pans. */
-export function snapTideBox(view: Box | null): string {
-	if (!view) return WORLD_BOX;
+export function snapTideBox(view: Box | null, latBounds: [number, number] = DEFAULT_LAT_BOUNDS): string {
+	const minLat = Math.max(-85, Math.min(0, latBounds[0]));
+	const maxLat = Math.min(85, Math.max(0, latBounds[1]));
+	const worldBox = `-180,${minLat},180,${maxLat}`;
+	if (!view) return worldBox;
 	let [west, south, east, north] = view;
-	if (![west, south, east, north].every(Number.isFinite)) return WORLD_BOX;
-	if (north < -LAT_LIMIT || south > LAT_LIMIT) return WORLD_BOX;
-	south = Math.max(-LAT_LIMIT, Math.floor(south / BOX_SNAP_DEG) * BOX_SNAP_DEG);
-	north = Math.min(LAT_LIMIT, Math.ceil(north / BOX_SNAP_DEG) * BOX_SNAP_DEG);
-	if (north <= south) return WORLD_BOX;
+	if (![west, south, east, north].every(Number.isFinite)) return worldBox;
+	if (north < minLat || south > maxLat) return worldBox;
+	south = Math.max(minLat, Math.floor(south / BOX_SNAP_DEG) * BOX_SNAP_DEG);
+	north = Math.min(maxLat, Math.ceil(north / BOX_SNAP_DEG) * BOX_SNAP_DEG);
+	if (north <= south) return worldBox;
 	// Wide or antimeridian-wrapping views fall back cleanly to the world coarse grid.
-	if (east <= west || east - west > 120) return WORLD_BOX;
+	if (east <= west || east - west > 120) return worldBox;
 	west = Math.max(-180, Math.floor(west / BOX_SNAP_DEG) * BOX_SNAP_DEG);
 	east = Math.min(180, Math.ceil(east / BOX_SNAP_DEG) * BOX_SNAP_DEG);
-	if (east - west > 120) return WORLD_BOX;
+	if (east - west > 120) return worldBox;
 	return `${west},${south},${east},${north}`;
 }
 
@@ -237,7 +250,11 @@ const MS_TABLE: Record<number, number[]> = {
 	14: [3, 0]
 };
 
-/** Extract isoline segments `[lon1, lat1, lon2, lat2, ...]` via Marching Squares, optionally gated by `aux`. */
+/**
+ * Extract isoline segments `[lon1, lat1, lon2, lat2, ...]` via Marching Squares over strictly
+ * ocean-only quads (`oceanCorners === 4`) so lines never interpolate against zeroed land corners
+ * or clip inland. Optionally gates segments by average auxiliary value `aux`.
+ */
 export function extractIsoSegments(
 	field: Float32Array,
 	mask: Uint8Array,
@@ -263,9 +280,8 @@ export function extractIsoSegments(
 			const k1 = k0 + 1;
 			const k2 = k0 + width + 1;
 			const k3 = k0 + width;
-			const oceanCorners =
-				(mask[k0] > 0 ? 1 : 0) + (mask[k1] > 0 ? 1 : 0) + (mask[k2] > 0 ? 1 : 0) + (mask[k3] > 0 ? 1 : 0);
-			if (oceanCorners < 3) continue;
+			// Strict ocean-only quads: never cross or bend toward zeroed land pixels.
+			if (mask[k0] === 0 || mask[k1] === 0 || mask[k2] === 0 || mask[k3] === 0) continue;
 
 			const v0 = field[k0] - level;
 			const v1 = field[k1] - level;
@@ -311,35 +327,266 @@ export function extractIsoSegments(
 	return segs;
 }
 
-function segmentsFeature(segs: number[], kind: string): Feature | null {
-	if (!segs.length) return null;
-	const coords: [number, number][][] = [];
-	for (let i = 0; i < segs.length; i += 4) {
-		coords.push([
-			[segs[i], segs[i + 1]],
-			[segs[i + 2], segs[i + 3]]
-		]);
+const ptKey = (lon: number, lat: number) => `${Math.round(lon * 1e4)},${Math.round(lat * 1e4)}`;
+
+function chainLengthDeg(pts: [number, number][]): number {
+	let total = 0;
+	for (let i = 1; i < pts.length; i++) {
+		const midLat = 0.5 * (pts[i - 1][1] + pts[i][1]);
+		const cosLat = Math.max(0.15, Math.cos((midLat * Math.PI) / 180));
+		total += Math.hypot((pts[i][0] - pts[i - 1][0]) * cosLat, pts[i][1] - pts[i - 1][1]);
+	}
+	return total;
+}
+
+/**
+ * Stitch loose Marching Squares 2-point segments into continuous polylines so MapLibre renders
+ * true unbroken dashes (`line-dasharray`) and smooth line labels. Drops micro-stubs shorter than
+ * `minSpanDeg` degrees (cos-lat scaled).
+ */
+export function chainSegments(segs: number[], minSpanDeg = MIN_CHAIN_SPAN_DEG): [number, number][][] {
+	const count = Math.floor(segs.length / 4);
+	if (!count) return [];
+	const adj = new Map<string, number[]>();
+	const addAdj = (k: string, idx: number) => {
+		let list = adj.get(k);
+		if (!list) {
+			list = [];
+			adj.set(k, list);
+		}
+		list.push(idx);
+	};
+	for (let i = 0; i < count; i++) {
+		const b = i * 4;
+		addAdj(ptKey(segs[b], segs[b + 1]), i);
+		addAdj(ptKey(segs[b + 2], segs[b + 3]), i);
+	}
+	const used = new Uint8Array(count);
+	const chains: [number, number][][] = [];
+
+	const takeNext = (curKey: string): { idx: number; nextPt: [number, number]; nextKey: string } | null => {
+		const list = adj.get(curKey);
+		if (!list) return null;
+		for (let j = 0; j < list.length; j++) {
+			const idx = list[j];
+			if (used[idx]) continue;
+			used[idx] = 1;
+			const b = idx * 4;
+			const ka = ptKey(segs[b], segs[b + 1]);
+			if (ka === curKey) {
+				const pt: [number, number] = [segs[b + 2], segs[b + 3]];
+				return { idx, nextPt: pt, nextKey: ptKey(pt[0], pt[1]) };
+			}
+			const pt: [number, number] = [segs[b], segs[b + 1]];
+			return { idx, nextPt: pt, nextKey: ka };
+		}
+		return null;
+	};
+
+	for (let i = 0; i < count; i++) {
+		if (used[i]) continue;
+		used[i] = 1;
+		const b = i * 4;
+		const startPt: [number, number] = [segs[b], segs[b + 1]];
+		const endPt: [number, number] = [segs[b + 2], segs[b + 3]];
+		const chain: [number, number][] = [startPt, endPt];
+
+		// Extend forward.
+		let fwdKey = ptKey(endPt[0], endPt[1]);
+		while (true) {
+			const step = takeNext(fwdKey);
+			if (!step) break;
+			chain.push(step.nextPt);
+			fwdKey = step.nextKey;
+		}
+		// Extend backward.
+		let bwdKey = ptKey(startPt[0], startPt[1]);
+		const prefix: [number, number][] = [];
+		while (true) {
+			const step = takeNext(bwdKey);
+			if (!step) break;
+			prefix.push(step.nextPt);
+			bwdKey = step.nextKey;
+		}
+		if (prefix.length) {
+			prefix.reverse();
+			chain.unshift(...prefix);
+		}
+		if (chain.length >= 2 && chainLengthDeg(chain) >= minSpanDeg) {
+			chains.push(chain);
+		}
+	}
+	return chains;
+}
+
+/** Smooth a polyline with Chaikin corner cutting while keeping open endpoints anchored. */
+export function smoothPolyline(pts: [number, number][], passes = 2): [number, number][] {
+	if (pts.length < 3 || passes <= 0) return pts;
+	const closed = Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1e-4;
+	let cur = closed ? pts.slice(0, -1) : pts.slice();
+	for (let p = 0; p < passes; p++) {
+		if (cur.length < 3) break;
+		const next: [number, number][] = [];
+		if (closed) {
+			const n = cur.length;
+			for (let i = 0; i < n; i++) {
+				const a = cur[i];
+				const b = cur[(i + 1) % n];
+				next.push(
+					[0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]],
+					[0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]
+				);
+			}
+		} else {
+			next.push(cur[0]);
+			for (let i = 0; i < cur.length - 1; i++) {
+				const a = cur[i];
+				const b = cur[i + 1];
+				next.push(
+					[0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]],
+					[0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]
+				);
+			}
+			next.push(cur[cur.length - 1]);
+		}
+		cur = next;
+	}
+	if (closed && cur.length) cur.push([cur[0][0], cur[0][1]]);
+	return cur;
+}
+
+function sampleOceanScalar(
+	field: Float32Array,
+	grid: TideFieldGrid,
+	lon: number,
+	lat: number
+): number | null {
+	const dx = (grid.east - grid.west) / (grid.width - 1);
+	const dy = (grid.north - grid.south) / (grid.height - 1);
+	const gx = (lon - grid.west) / dx;
+	const gy = (grid.north - lat) / dy;
+	if (gx < 0 || gy < 0 || gx > grid.width - 1 || gy > grid.height - 1) return null;
+	const c0 = Math.min(grid.width - 2, Math.floor(gx));
+	const r0 = Math.min(grid.height - 2, Math.floor(gy));
+	const tx = gx - c0;
+	const ty = gy - r0;
+	const k00 = r0 * grid.width + c0;
+	const k10 = k00 + 1;
+	const k01 = k00 + grid.width;
+	const k11 = k01 + 1;
+	let sum = 0;
+	let wSum = 0;
+	const add = (k: number, w: number) => {
+		if (grid.mask[k] > 0 && w > 0) {
+			sum += field[k] * w;
+			wSum += w;
+		}
+	};
+	add(k00, (1 - tx) * (1 - ty));
+	add(k10, tx * (1 - ty));
+	add(k01, (1 - tx) * ty);
+	add(k11, tx * ty);
+	return wSum >= 0.5 ? sum / wSum : null;
+}
+
+/**
+ * Sample propagation arrows along high-water crest polylines.
+ * Ahead of an arriving crest the sea is still rising (`dh/dt > 0`); behind it, falling (`dh/dt < 0`).
+ * Therefore the crest advances strictly in the direction of `+grad(dh/dt)`.
+ */
+export function computePropagationArrows(
+	chains: [number, number][][],
+	grid: TideFieldGrid,
+	dh: Float32Array,
+	spacingDeg = ARROW_SPACING_DEG
+): Feature[] {
+	const features: Feature[] = [];
+	const stepLon = (grid.east - grid.west) / (grid.width - 1);
+	const stepLat = (grid.north - grid.south) / (grid.height - 1);
+	const eps = Math.max(stepLon, stepLat) * 0.65;
+
+	for (const chain of chains) {
+		if (chain.length < 3) continue;
+		let distAcc = spacingDeg * 0.5;
+		for (let i = 1; i < chain.length; i++) {
+			const [lon0, lat0] = chain[i - 1];
+			const [lon1, lat1] = chain[i];
+			const midLat = 0.5 * (lat0 + lat1);
+			const cosLat = Math.max(0.2, Math.cos((midLat * Math.PI) / 180));
+			const segLen = Math.hypot((lon1 - lon0) * cosLat, lat1 - lat0);
+			if (segLen < 1e-6) continue;
+			distAcc += segLen;
+			if (distAcc < spacingDeg) continue;
+			distAcc = 0;
+
+			const lon = 0.5 * (lon0 + lon1);
+			const lat = midLat;
+			const epsLon = eps / cosLat;
+			const vE = sampleOceanScalar(dh, grid, lon + epsLon, lat);
+			const vW = sampleOceanScalar(dh, grid, lon - epsLon, lat);
+			const vN = sampleOceanScalar(dh, grid, lon, lat + eps);
+			const vS = sampleOceanScalar(dh, grid, lon, lat - eps);
+			if (vE == null || vW == null || vN == null || vS == null) continue;
+			const gradE = (vE - vW) / (2 * eps);
+			const gradN = (vN - vS) / (2 * eps);
+			const mag = Math.hypot(gradE, gradN);
+			if (mag < 1e-4) continue;
+			const dirE = gradE / mag;
+			const dirN = gradN / mag;
+			const bearing = ((Math.atan2(dirE, dirN) * 180) / Math.PI + 360) % 360;
+			// Nudge the arrow slightly ahead of the crest in the propagation direction so it never overlaps line labels.
+			const nudgeDeg = 0.28;
+			features.push({
+				type: 'Feature',
+				properties: { kind: 'pm-arrow', bearing: Math.round(bearing * 10) / 10 },
+				geometry: {
+					type: 'Point',
+					coordinates: [lon + (dirE * nudgeDeg) / cosLat, lat + dirN * nudgeDeg]
+				}
+			});
+		}
+	}
+	return features;
+}
+
+function chainsFeature(
+	chains: [number, number][][],
+	properties: Record<string, string | number>
+): Feature | null {
+	if (!chains.length) return null;
+	if (chains.length === 1) {
+		return {
+			type: 'Feature',
+			properties,
+			geometry: { type: 'LineString', coordinates: chains[0] }
+		};
 	}
 	return {
 		type: 'Feature',
-		properties: { kind },
-		geometry: { type: 'MultiLineString', coordinates: coords }
+		properties,
+		geometry: { type: 'MultiLineString', coordinates: chains }
 	};
 }
 
-/** Build vector features (high/low fronts, isochrones, contours, coastal ribbon, or 3D prisms) for `style`. */
+function formatContourLabel(level: number): string {
+	if (level === 0) return '0 m';
+	return level > 0 ? `+${level} m` : `−${Math.abs(level)} m`;
+}
+
+/** Build chained, smoothed vector features (high/low fronts, arrows, isochrones, height contours, or 3D prisms). */
 export function buildTideVectors(
 	meta: TideFieldMeta,
 	grid: TideFieldGrid,
 	timeUtc: number,
-	style: TideFieldStyle
+	style: TideFieldStyle,
+	labels: TideFieldLabels = DEFAULT_LABELS
 ): { vectors: FeatureCollection; prisms: FeatureCollection } {
 	const now = evaluateTideField(meta, grid, timeUtc);
 	const features: Feature[] = [];
 	const prismFeatures: Feature[] = [];
 
 	if (style === 'shaded' || style === 'isolines') {
-		const pm = extractIsoSegments(
+		const pmSegs = extractIsoSegments(
 			now.dh,
 			grid.mask,
 			grid.width,
@@ -353,12 +600,14 @@ export function buildTideVectors(
 			MIN_PM_HEIGHT_M,
 			Infinity
 		);
-		const pmFeat = segmentsFeature(pm, 'pm');
+		const pmChains = chainSegments(pmSegs, MIN_CHAIN_SPAN_DEG).map((c) => smoothPolyline(c, 2));
+		const pmFeat = chainsFeature(pmChains, { kind: 'pm', label: labels.pm });
 		if (pmFeat) features.push(pmFeat);
+		features.push(...computePropagationArrows(pmChains, grid, now.dh, ARROW_SPACING_DEG));
 
-		for (const [offsetH, kind] of [
-			[1, 'iso1'],
-			[2, 'iso2']
+		for (const [offsetH, kind, label] of [
+			[1, 'iso1', '+1 h'],
+			[2, 'iso2', '+2 h']
 		] as const) {
 			const future = evaluateTideField(meta, grid, timeUtc + offsetH * 3600);
 			const segs = extractIsoSegments(
@@ -375,13 +624,14 @@ export function buildTideVectors(
 				MIN_PM_HEIGHT_M,
 				Infinity
 			);
-			const feat = segmentsFeature(segs, kind);
+			const chains = chainSegments(segs, MIN_CHAIN_SPAN_DEG).map((c) => smoothPolyline(c, 2));
+			const feat = chainsFeature(chains, { kind, label });
 			if (feat) features.push(feat);
 		}
 	}
 
 	if (style === 'isolines') {
-		const bm = extractIsoSegments(
+		const bmSegs = extractIsoSegments(
 			now.dh,
 			grid.mask,
 			grid.width,
@@ -395,10 +645,11 @@ export function buildTideVectors(
 			-Infinity,
 			MAX_BM_HEIGHT_M
 		);
-		const bmFeat = segmentsFeature(bm, 'bm');
+		const bmChains = chainSegments(bmSegs, MIN_CHAIN_SPAN_DEG).map((c) => smoothPolyline(c, 2));
+		const bmFeat = chainsFeature(bmChains, { kind: 'bm', label: labels.bm });
 		if (bmFeat) features.push(bmFeat);
 
-		for (const lvl of [-3, -2, -1, 1, 2, 3]) {
+		for (const lvl of [-4, -3, -2, -1, 0, 1, 2, 3, 4]) {
 			const segs = extractIsoSegments(
 				now.h,
 				grid.mask,
@@ -410,30 +661,15 @@ export function buildTideVectors(
 				grid.north,
 				lvl
 			);
-			const feat = segmentsFeature(segs, 'contour');
+			const chains = chainSegments(segs, MIN_CONTOUR_SPAN_DEG).map((c) => smoothPolyline(c, 2));
+			const sign = lvl > 0 ? 'pos' : lvl < 0 ? 'neg' : 'zero';
+			const feat = chainsFeature(chains, {
+				kind: 'contour',
+				level: lvl,
+				sign,
+				label: formatContourLabel(lvl)
+			});
 			if (feat) features.push(feat);
-		}
-
-		// Coastal ribbon dots along `mask === 2` cells.
-		const dx = (grid.east - grid.west) / (grid.width - 1);
-		const dy = (grid.north - grid.south) / (grid.height - 1);
-		for (let r = 0; r < grid.height; r++) {
-			const lat = grid.north - r * dy;
-			for (let c = 0; c < grid.width; c++) {
-				const i = r * grid.width + c;
-				if (grid.mask[i] !== 2) continue;
-				const lon = grid.west + c * dx;
-				features.push({
-					type: 'Feature',
-					properties: {
-						kind: 'ribbon',
-						h: Math.round(now.h[i] * 100) / 100,
-						abs_h: Math.min(5, Math.abs(now.h[i])),
-						up: now.dh[i] >= 0 ? 1 : 0
-					},
-					geometry: { type: 'Point', coordinates: [lon, lat] }
-				});
-			}
 		}
 	}
 
@@ -532,15 +768,15 @@ export function paintShadedField(
 			rgba[p] = Math.max(0, Math.min(255, Math.round(br * shade + spec)));
 			rgba[p + 1] = Math.max(0, Math.min(255, Math.round(bg * shade + spec)));
 			rgba[p + 2] = Math.max(0, Math.min(255, Math.round(bb * shade + spec)));
-			// Slightly stronger opacity over large tidal highs/lows, softer near mean sea level.
 			rgba[p + 3] = Math.min(225, baseAlpha + Math.round(Math.abs(u) * 32));
 		}
 	}
 }
 
 /**
- * Render a bilinearly upscaled, softly feathered ocean hillshade into `rgba` (`outW * outH * 4`).
- * Extrapolates `h` two cells onto land before interpolating so coastal slopes stay smooth instead of stair-stepping.
+ * Render a bilinearly upscaled, softly feathered ocean field into `rgba` (`outW * outH * 4`).
+ * In `'relief'` mode it applies directional hillshade + specular highlights; in `'tint'` mode
+ * it draws a clean, quiet diverging sea-height wash designed to sit behind crisp isolines.
  */
 export function paintShadedFieldSmooth(
 	grid: TideFieldGrid,
@@ -549,7 +785,8 @@ export function paintShadedFieldSmooth(
 	outW: number,
 	outH: number,
 	rgba: Uint8ClampedArray,
-	scaleM = 4.2
+	scaleM = 4.2,
+	mode: TideFieldPaintMode = 'relief'
 ): void {
 	const { width, height, mask } = grid;
 	const cells = width * height;
@@ -630,13 +867,19 @@ export function paintShadedFieldSmooth(
 		}
 	}
 
-	const seaDeep: [number, number, number] = theme === 'light' ? [18, 62, 112] : [9, 30, 58];
-	const seaMid: [number, number, number] = theme === 'light' ? [182, 210, 228] : [20, 48, 72];
-	const seaHigh: [number, number, number] = theme === 'light' ? [0, 158, 186] : [26, 212, 224];
+	const isTint = mode === 'tint';
+	const seaDeep: [number, number, number] =
+		theme === 'light' ? [55, 48, 163] : isTint ? [49, 46, 129] : [9, 30, 58];
+	const seaMid: [number, number, number] =
+		theme === 'light' ? [182, 210, 228] : isTint ? [16, 40, 62] : [20, 48, 72];
+	const seaHigh: [number, number, number] =
+		theme === 'light' ? [2, 132, 199] : isTint ? [14, 165, 196] : [26, 212, 224];
 	const lx = -0.62;
 	const ly = -0.58;
 	const lz = 0.53;
-	const baseAlpha = theme === 'light' ? 162 : 184;
+	const baseAlpha = isTint ? (theme === 'light' ? 68 : 82) : theme === 'light' ? 162 : 184;
+	const maxAlpha = isTint ? 156 : 222;
+	const alphaBoost = isTint ? 68 : 32;
 	const gradScale = 2.4 * ((outW / Math.max(1, width) + outH / Math.max(1, height)) * 0.5);
 
 	for (let oy = 0; oy < outH; oy++) {
@@ -654,28 +897,36 @@ export function paintShadedFieldSmooth(
 			}
 			const val = hUp[i];
 			const u = Math.max(-1, Math.min(1, val / scaleM));
-			const t = Math.pow(Math.abs(u), 0.85);
+			const t = Math.pow(Math.abs(u), isTint ? 0.8 : 0.85);
 			const end = u >= 0 ? seaHigh : seaDeep;
 			const br = seaMid[0] + (end[0] - seaMid[0]) * t;
 			const bg = seaMid[1] + (end[1] - seaMid[1]) * t;
 			const bb = seaMid[2] + (end[2] - seaMid[2]) * t;
 
-			const hl = ox > 0 ? hUp[i - 1] : val;
-			const hr = ox < outW - 1 ? hUp[i + 1] : val;
-			const hu = oy > 0 ? hUp[i - outW] : val;
-			const hd = oy < outH - 1 ? hUp[i + outW] : val;
-			const gx = (hr - hl) * gradScale;
-			const gy = (hd - hu) * gradScale;
-			const invN = 1 / Math.hypot(gx, gy, 1);
-			const ndl = (-gx * lx - gy * ly + lz) * invN;
-			const shade = Math.max(0.56, Math.min(1.36, 0.52 + ndl * 0.88));
-			const spec = Math.pow(Math.max(0, ndl), 14) * (val > 0.5 ? 52 : 16);
+			if (isTint) {
+				rgba[p] = Math.max(0, Math.min(255, Math.round(br)));
+				rgba[p + 1] = Math.max(0, Math.min(255, Math.round(bg)));
+				rgba[p + 2] = Math.max(0, Math.min(255, Math.round(bb)));
+				const alpha = Math.min(maxAlpha, baseAlpha + Math.round(Math.abs(u) * alphaBoost));
+				rgba[p + 3] = Math.round(alpha * cov);
+			} else {
+				const hl = ox > 0 ? hUp[i - 1] : val;
+				const hr = ox < outW - 1 ? hUp[i + 1] : val;
+				const hu = oy > 0 ? hUp[i - outW] : val;
+				const hd = oy < outH - 1 ? hUp[i + outW] : val;
+				const gx = (hr - hl) * gradScale;
+				const gy = (hd - hu) * gradScale;
+				const invN = 1 / Math.hypot(gx, gy, 1);
+				const ndl = (-gx * lx - gy * ly + lz) * invN;
+				const shade = Math.max(0.56, Math.min(1.36, 0.52 + ndl * 0.88));
+				const spec = Math.pow(Math.max(0, ndl), 14) * (val > 0.5 ? 52 : 16);
 
-			rgba[p] = Math.max(0, Math.min(255, Math.round(br * shade + spec)));
-			rgba[p + 1] = Math.max(0, Math.min(255, Math.round(bg * shade + spec)));
-			rgba[p + 2] = Math.max(0, Math.min(255, Math.round(bb * shade + spec)));
-			const alpha = Math.min(222, baseAlpha + Math.round(Math.abs(u) * 32));
-			rgba[p + 3] = Math.round(alpha * cov);
+				rgba[p] = Math.max(0, Math.min(255, Math.round(br * shade + spec)));
+				rgba[p + 1] = Math.max(0, Math.min(255, Math.round(bg * shade + spec)));
+				rgba[p + 2] = Math.max(0, Math.min(255, Math.round(bb * shade + spec)));
+				const alpha = Math.min(maxAlpha, baseAlpha + Math.round(Math.abs(u) * alphaBoost));
+				rgba[p + 3] = Math.round(alpha * cov);
+			}
 		}
 	}
 }

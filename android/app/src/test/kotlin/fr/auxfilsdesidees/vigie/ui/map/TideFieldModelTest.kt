@@ -95,7 +95,8 @@ class TideFieldModelTest {
     runCurrent()
     assertEquals("isolines", kept.map[TideField.STYLE_KEY])
     assertTrue(asked.isEmpty())
-    assertTrue(m.state.value.vectorsGeoJson.contains("ribbon"))
+    assertFalse(m.state.value.vectorsGeoJson.contains("ribbon"))
+    assertTrue(m.state.value.vectorsGeoJson.contains("contour"))
 
     m.setStyle(TideFieldStyle.Prisms)
     runCurrent()

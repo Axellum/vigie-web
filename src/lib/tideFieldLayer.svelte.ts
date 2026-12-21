@@ -1,4 +1,4 @@
-// Reactive Svelte 5 wrapper for the open-ocean tide field map layer (`vigie-api` ADR 0104).
+// Reactive Svelte 5 wrapper for the open-ocean tide field map layer (`vigie-api` ADR 0104/0105).
 // Loads `/data/tide-field.json` once per hour and `/data/tide-field/grid.bin?bbox=...&v=...` per 10°-snapped box.
 // Scrubbing time or switching between the 3 styles ('shaded' | 'isolines' | 'prisms') runs 100% locally.
 import type { Map as MlMap } from 'maplibre-gl';
@@ -23,6 +23,8 @@ export class TideFieldLayer {
 	#style = $state<TideFieldStyle>('shaded');
 	#time = $state<number | null>(null);
 	#theme: TideTheme = 'dark';
+	#lang: 'fr' | 'en' = 'fr';
+	#lastView: Box | null = null;
 	#box = $state<string | null>(null);
 	meta = $state<TideFieldMeta | null>(null);
 	status = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
@@ -77,6 +79,7 @@ export class TideFieldLayer {
 
 	attach(map: MlMap, before?: TideBefore): void {
 		this.#painter.setTheme(this.#theme);
+		this.#painter.setLang(this.#lang);
 		this.#painter.attach(map, before);
 		this.#draw();
 	}
@@ -98,6 +101,13 @@ export class TideFieldLayer {
 		this.#draw();
 	}
 
+	setLang(lang: 'fr' | 'en'): void {
+		if (lang === this.#lang) return;
+		this.#lang = lang;
+		this.#painter.setLang(lang);
+		this.#draw();
+	}
+
 	setTime(t: number | null): void {
 		if (t === this.#time) return;
 		this.#time = t;
@@ -105,7 +115,8 @@ export class TideFieldLayer {
 	}
 
 	move(view: Box | null): void {
-		const snapped = snapTideBox(view);
+		this.#lastView = view;
+		const snapped = snapTideBox(view, this.meta?.latBounds);
 		if (snapped === this.#box) return;
 		this.#box = snapped;
 		if (this.#on) this.sync();
@@ -145,6 +156,10 @@ export class TideFieldLayer {
 			const meta = (await res.json()) as TideFieldMeta;
 			this.meta = meta;
 			this.status = 'ok';
+			// Re-snap the current viewport using the server-reported latitude bounds (e.g. -80..80 for FES2022b).
+			if (this.#lastView || this.#box) {
+				this.#box = snapTideBox(this.#lastView, meta.latBounds);
+			}
 			if (this.#box && this.#on) void this.#loadGrid(meta.version, this.#box);
 			else this.#draw();
 		} catch {

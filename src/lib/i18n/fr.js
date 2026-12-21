@@ -217,11 +217,16 @@ export default {
 	'tide.coefficients': 'Coefficient estimé :',
 	'tide.coefficientNote':
 		'Calculé par Vigie à partir de la marée du modèle à Brest, une valeur par pleine mer de Brest : ce n’est pas le coefficient officiel, qui est celui du SHOM.',
+	'tide.now': 'Maintenant',
 	'tide.computed':
 		'Calculée par Vigie avec {theModel}{atKm}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
+	'tide.computedRefmar':
+		'Calculée par Vigie ({model}) à partir des harmoniques du marégraphe REFMAR du SHOM voisin{atKm}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
 	'tide.utc': 'Heures en UTC.',
 	'tide.limits':
 		'Pas pour la navigation. C’est la marée de la côte ouverte : au fond d’une baie, d’un port, d’un estuaire ou d’une lagune, la marée réelle peut arriver une heure plus tard ou davantage, et la météo (surcote) n’y est pas comprise.',
+	'tide.limitsRefmar':
+		'Pas pour la navigation. Marée astronomique calée sur les observations REFMAR du SHOM (port, baie ou estuaire proche) : la météo (vent, pression, surcote) n’y est pas comprise.',
 	'tide.officialKartverket':
 		'Prédiction officielle de Kartverket (service hydrographique de Norvège) pour ce point{fromGauge}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
 	'tide.officialCoops':
@@ -288,11 +293,19 @@ export default {
 	'tide.style.isolines': 'Isolignes',
 	'tide.style.prisms': 'Prismes 3D',
 	'tide.legend.shaded':
-		'Relief ombré de la hauteur (MSL) ; trait lumineux : pleine mer, tirets : +1 h et +2 h. Modèle EOT20, pas pour la navigation.',
+		'Relief ombré de la hauteur (MSL) et front de pleine mer avec sens de propagation ({model}). Pas pour la navigation.',
 	'tide.legend.isolines':
-		'Crête de pleine mer (trait clair), basse mer (tirets violets), ruban côtier vert montant / violet descendant. Modèle EOT20, pas pour la navigation.',
+		'Courbes de hauteur (MSL), crête de pleine mer avec flèches, +1 h/+2 h et creux de basse mer ({model}). Pas pour la navigation.',
 	'tide.legend.prisms':
-		'Colonnes côtières 3D extrudées (hauteur relative au niveau moyen, surbrillance à la pleine mer). Modèle EOT20, pas pour la navigation.',
+		'Colonnes côtières 3D extrudées le long du rivage (hauteur MSL, surbrillance à la pleine mer, {model}). Pas pour la navigation.',
+	'tide.swatch.lowHigh': 'Basse mer → pleine mer',
+	'tide.swatch.pm': 'Pleine mer (+ sens)',
+	'tide.swatch.bm': 'Basse mer',
+	'tide.swatch.iso': '+1 h / +2 h',
+	'tide.swatch.contourPos': '+1 à +4 m',
+	'tide.swatch.contourZero': '0 m (MSL)',
+	'tide.swatch.contourNeg': '−1 à −4 m',
+	'tide.swatch.prism': 'Bas → haut (PM clair)',
 	'tide.fieldFailed': 'La carte d’onde de marée n’a pas pu être chargée.',
 	'tide.layerFailed': 'Une partie des marées n’a pas pu être chargée.',
 	'tide.source': 'Marées · calcul Vigie',

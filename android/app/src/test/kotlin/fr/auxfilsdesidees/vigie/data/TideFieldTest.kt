@@ -129,6 +129,8 @@ class TideFieldTest {
     assertEquals("-180,-66,180,66", TideField.snapBox(GeoBox(-100.0, -10.0, 80.0, 30.0)))
     assertEquals("-180,-66,180,66", TideField.snapBox(GeoBox(170.0, -20.0, -170.0, 0.0)))
     assertEquals("-180,-66,180,66", TideField.snapBox(GeoBox(-10.0, 70.0, 10.0, 80.0)))
+    assertEquals("-10,70,10,80", TideField.snapBox(GeoBox(-10.0, 70.0, 10.0, 80.0), -80.0 to 80.0))
+    assertEquals("-180,-80,180,80", TideField.snapBox(null, -80.0 to 80.0))
     assertEquals("-180,-66,180,66", TideField.snapBox(GeoBox(Double.NaN, 0.0, 10.0, 10.0)))
   }
 
@@ -178,23 +180,25 @@ class TideFieldTest {
 
   @Test
   fun `buildGeoJson produces valid FeatureCollections for all three styles`() {
-    val grid = TideField.parseVtid(makeVtid(9, 5))
+    val grid = TideField.parseVtid(makeVtid(17, 9))
+    val t = meta.referenceUtc + 2 * 3600L
 
-    val shaded = TideField.buildGeoJson(meta, grid, meta.referenceUtc, TideFieldStyle.Shaded)
+    val shaded = TideField.buildGeoJson(meta, grid, t, TideFieldStyle.Shaded)
     val shadedPrisms = Json.parseToJsonElement(shaded.prisms).jsonObject["features"]!!.jsonArray
     val shadedVectors = Json.parseToJsonElement(shaded.vectors).jsonObject["features"]!!.jsonArray
     assertEquals(0, shadedPrisms.size)
     assertTrue(shadedVectors.any { it.jsonObject["properties"]!!.jsonObject["kind"]!!.jsonPrimitive.content == "pm" })
 
-    val iso = TideField.buildGeoJson(meta, grid, meta.referenceUtc, TideFieldStyle.Isolines)
+    val iso = TideField.buildGeoJson(meta, grid, t, TideFieldStyle.Isolines)
     val isoVectors = Json.parseToJsonElement(iso.vectors).jsonObject["features"]!!.jsonArray
-    assertTrue(isoVectors.any { it.jsonObject["properties"]!!.jsonObject["kind"]!!.jsonPrimitive.content == "ribbon" })
+    assertTrue(isoVectors.none { it.jsonObject["properties"]!!.jsonObject["kind"]!!.jsonPrimitive.content == "ribbon" })
+    assertTrue(isoVectors.any { it.jsonObject["properties"]!!.jsonObject["kind"]!!.jsonPrimitive.content == "contour" })
 
-    val prisms = TideField.buildGeoJson(meta, grid, meta.referenceUtc, TideFieldStyle.Prisms)
+    val prisms = TideField.buildGeoJson(meta, grid, t, TideFieldStyle.Prisms)
     val pVectors = Json.parseToJsonElement(prisms.vectors).jsonObject["features"]!!.jsonArray
     val pFeatures = Json.parseToJsonElement(prisms.prisms).jsonObject["features"]!!.jsonArray
     assertEquals(0, pVectors.size)
-    assertEquals(9, pFeatures.size)
+    assertEquals(17, pFeatures.size)
   }
 
   @Test
