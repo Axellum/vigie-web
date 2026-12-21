@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import { page } from '$app/state';
-	import { translator, type Lang } from '#lib/i18n.js';
+	import { colon, translator, type Lang } from '#lib/i18n.js';
 	import { langHref } from '#lib/langHref.js';
 
 	export interface AlertBadgeCounts {
@@ -72,17 +72,23 @@
 					onclick={() => onopenalerts?.()}
 				>
 					{#if alertCounts.RED > 0}
-						<span class="sev-badge sev-RED" aria-label="{tr('level.RED')}: {alertCounts.RED}">
+						<span class="sev-badge sev-RED" aria-label="{tr('level.RED')}{colon(lang)} {alertCounts.RED}">
 							<i class="dot" aria-hidden="true"></i>{alertCounts.RED}
 						</span>
 					{/if}
 					{#if alertCounts.ORANGE > 0}
-						<span class="sev-badge sev-ORANGE" aria-label="{tr('level.ORANGE')}: {alertCounts.ORANGE}">
+						<span
+							class="sev-badge sev-ORANGE"
+							aria-label="{tr('level.ORANGE')}{colon(lang)} {alertCounts.ORANGE}"
+						>
 							<i class="dot" aria-hidden="true"></i>{alertCounts.ORANGE}
 						</span>
 					{/if}
 					{#if alertCounts.YELLOW > 0}
-						<span class="sev-badge sev-YELLOW" aria-label="{tr('level.YELLOW')}: {alertCounts.YELLOW}">
+						<span
+							class="sev-badge sev-YELLOW"
+							aria-label="{tr('level.YELLOW')}{colon(lang)} {alertCounts.YELLOW}"
+						>
 							<i class="dot" aria-hidden="true"></i>{alertCounts.YELLOW}
 						</span>
 					{/if}

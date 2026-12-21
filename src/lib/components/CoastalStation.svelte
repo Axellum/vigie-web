@@ -2,7 +2,7 @@
 	// Latest 6-minute observation from the nearest Météo-France coastal weather station (`GET /v1/surf/spots/{id}/station`)
 	// with optional forecast wind comparison. Displays fallback messages honestly when unavailable or unconfigured.
 	import { number, percent } from '#lib/format.js';
-	import type { Lang } from '#lib/i18n.js';
+	import { colon, type Lang } from '#lib/i18n.js';
 	import type { WindUnit } from '#lib/sea/choice.js';
 	import { apiSentence } from '#lib/sea/text.js';
 	import {
@@ -150,7 +150,7 @@
 						</p>
 						<p class="small">
 							{#if c.speedDiffKmh != null}
-								{t('compareDiff')} :
+								{t('compareDiff')}{colon(lang)}
 								<span class="data">{stationSpeedDiffText(lang, c.speedDiffKmh, windUnit)}</span>
 							{/if}
 							{#if c.directionDiffDeg != null}

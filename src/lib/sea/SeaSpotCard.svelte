@@ -5,7 +5,7 @@
 	// what it did not give is left out.
 	import { activityText, reasonText, type ActivityId } from '#lib/activities.js';
 	import { number } from '#lib/format.js';
-	import type { Lang } from '#lib/i18n.js';
+	import { colon, type Lang } from '#lib/i18n.js';
 	import { hourLabel, slotLabel, surfText, type SurfNow } from '#lib/surf.js';
 	import { ringArc, slotOnTrack, trackTicks } from './board.js';
 	import type { WindUnit } from './choice.js';
@@ -166,7 +166,7 @@
 	{#if why}<span class="muted small"><b>{activityText(lang, 'why')}</b> · {why}</span>{/if}
 	{#if row.activity.now && row.activity.now !== verdict}
 		<span class="muted small"
-			>{t('now')} : {activityText(lang, `verdict.${row.activity.now}`).toLowerCase()}</span
+			>{t('now')}{colon(lang)} {activityText(lang, `verdict.${row.activity.now}`).toLowerCase()}</span
 		>
 	{/if}
 	{#if warning}<span class="small warn">{warning}</span>{/if}

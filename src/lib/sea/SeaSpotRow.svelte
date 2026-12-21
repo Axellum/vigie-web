@@ -3,7 +3,7 @@
 	// that holds it back, and how far it is when a place is known. Every figure is the API's; what it did not give is left out.
 	import { activityText, reasonText, type Verdict } from '#lib/activities.js';
 	import { number } from '#lib/format.js';
-	import type { Lang } from '#lib/i18n.js';
+	import { colon, type Lang } from '#lib/i18n.js';
 	import { hourLabel, slotLabel } from '#lib/surf.js';
 	import type { SeaRow } from './overview.js';
 	import { seaText } from './text.js';
@@ -45,7 +45,7 @@
 		{/if}
 		{#if why}<span class="muted small"><b>{activityText(lang, 'why')}</b> · {why}</span>{/if}
 		{#if row.activity.now && row.activity.now !== verdict}
-			<span class="muted small">{t('now')} : {word(row.activity.now).toLowerCase()}</span>
+			<span class="muted small">{t('now')}{colon(lang)} {word(row.activity.now).toLowerCase()}</span>
 		{/if}
 		{#if warning}<span class="small warn">{warning}</span>{/if}
 		{#if row.spot.warnings === 'unknown'}

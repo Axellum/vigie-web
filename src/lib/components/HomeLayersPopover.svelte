@@ -6,7 +6,7 @@
 	import LayerRow from '#lib/components/LayerRow.svelte';
 	import RainScale from '#lib/components/RainScale.svelte';
 	import type { Box } from '#lib/geo.js';
-	import { tOr, translator, type Key, type Lang } from '#lib/i18n.js';
+	import { colon, tOr, translator, type Key, type Lang } from '#lib/i18n.js';
 	import type { IgnLayers } from '#lib/ignLayers.svelte.js';
 	import { LEVELS } from '#lib/levels.js';
 	import { formatObservedLatency } from '#lib/observedRain.js';
@@ -255,7 +255,7 @@
 									<div
 										class="rf-bar"
 										role="img"
-										aria-label="{tr('observedRain.rainScale')}: {observedRain.data.legend
+										aria-label="{tr('observedRain.rainScale')}{colon(lang)} {observedRain.data.legend
 											.map((c) => `≥ ${rate(lang, c.minMmH)}`)
 											.join(', ')}"
 									>
@@ -267,7 +267,7 @@
 									<div
 										class="rf-bar"
 										role="img"
-										aria-label="{tr('observedRain.snowScale')}: {observedRain.data.snowLegend
+										aria-label="{tr('observedRain.snowScale')}{colon(lang)} {observedRain.data.snowLegend
 											.map((c) => `≥ ${rate(lang, c.minMmH)}`)
 											.join(', ')}"
 									>
@@ -295,7 +295,7 @@
 								<div
 									class="rf-bar"
 									role="img"
-									aria-label="{tr('radar.legend')}: {observedRain.data.legend
+									aria-label="{tr('radar.legend')}{colon(lang)} {observedRain.data.legend
 										.map((c) => `≥ ${rate(lang, c.minMmH)}`)
 										.join(', ')}"
 								>

@@ -100,6 +100,11 @@ export function t(lang: Lang, key: Key, params: Record<string, string | number> 
 	return typeset.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? `{${name}}`));
 }
 
+/** « : » after a label written in the markup (`{label}{colon(lang)} {value}`), as its language writes it (`sep.colon`). */
+export function colon(lang: Lang): string {
+	return t(lang, 'sep.colon');
+}
+
 /** Translator for one language, for components: `const tr = translator(lang)`. */
 export function translator(lang: Lang) {
 	return (key: Key, params?: Record<string, string | number>) => t(lang, key, params);

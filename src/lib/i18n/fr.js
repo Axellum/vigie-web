@@ -1938,5 +1938,7 @@ export default {
 
 	// Between the places of one notification of gusts and hail, or of slots, as `auroraAlert.sep`.
 	'gustAlert.sep': ' ; ',
-	'slotAlert.sep': ' ; '
+	'slotAlert.sep': ' ; ',
+	// « : » after a label written in the markup (`colon()` of i18n.ts): after a no-break space in French, glued in English.
+	'sep.colon': ' :'
 };

@@ -14,7 +14,7 @@
 	import Credits from '#lib/components/Credits.svelte';
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import PlaceCard from '#lib/components/PlaceCard.svelte';
-	import { translator, type Key, type Lang } from '#lib/i18n.js';
+	import { colon, translator, type Key, type Lang } from '#lib/i18n.js';
 	import { BLOCK_SIZES, MAX_BLOCKS, type Block, type BlockSize } from '#lib/pageConfig.js';
 	import { addBlock, moveBlock, removeBlock, resizeBlock, sameBlocks } from '#lib/pageEdit.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
@@ -302,7 +302,7 @@
 								class="tool"
 								id="b-{b.id}-up"
 								disabled={i === 0}
-								aria-label="{tr('me.up')} : {label(b)}"
+								aria-label="{tr('me.up')}{colon(lang)} {label(b)}"
 								onclick={() => move(b, -1)}>↑</button
 							>
 							<button
@@ -310,14 +310,14 @@
 								class="tool"
 								id="b-{b.id}-down"
 								disabled={i === shown.length - 1}
-								aria-label="{tr('me.down')} : {label(b)}"
+								aria-label="{tr('me.down')}{colon(lang)} {label(b)}"
 								onclick={() => move(b, 1)}>↓</button
 							>
 							<button
 								type="button"
 								class="tool"
 								id="b-{b.id}-remove"
-								aria-label="{tr('me.remove')} : {label(b)}"
+								aria-label="{tr('me.remove')}{colon(lang)} {label(b)}"
 								onclick={() => remove(b)}>✕</button
 							>
 						</div>

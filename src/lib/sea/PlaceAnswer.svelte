@@ -9,7 +9,7 @@
 		type ActivityId,
 		type Verdict
 	} from '#lib/activities.js';
-	import type { Lang } from '#lib/i18n.js';
+	import { colon, type Lang } from '#lib/i18n.js';
 	import { hourLabel, slotLabel } from '#lib/surf.js';
 	import { activityOnTop, nowVerdict } from './place.js';
 	import { SLUGS } from './slugs.js';
@@ -78,7 +78,7 @@
 				</p>
 				{#if why}<p class="muted small"><b>{activityText(lang, 'why')}</b> · {why}</p>{/if}
 				{#if now && now !== top.verdict}
-					<p class="muted small">{t('now')} : {word(now).toLowerCase()}</p>
+					<p class="muted small">{t('now')}{colon(lang)} {word(now).toLowerCase()}</p>
 				{/if}
 			{/if}
 			<p class="small"><a href="/sea/{SLUGS[top.id]}">{t('placeAll')}</a></p>

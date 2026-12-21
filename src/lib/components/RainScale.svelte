@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The colour scale of a rain layer: a bar of its classes and the rates under four of them (the first, about each step of
 	// the scale, the last with its unit), as on the home map. The classes are the API's; nothing is drawn without them.
-	import { translator, type Lang } from '#lib/i18n.js';
+	import { colon, translator, type Lang } from '#lib/i18n.js';
 	import { rate, type RadarClass } from '#lib/radar.js';
 
 	let { lang, legend, testid }: { lang: Lang; legend: RadarClass[]; testid?: string } = $props();
@@ -19,7 +19,9 @@
 		<div
 			class="bar"
 			role="img"
-			aria-label="{tr('radar.legend')}: {legend.map((c) => `≥ ${rate(lang, c.minMmH)}`).join(', ')}"
+			aria-label="{tr('radar.legend')}{colon(lang)} {legend
+				.map((c) => `≥ ${rate(lang, c.minMmH)}`)
+				.join(', ')}"
 		>
 			{#each legend as c (c.minMmH)}<i style:background={c.color}></i>{/each}
 		</div>

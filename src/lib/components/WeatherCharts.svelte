@@ -4,7 +4,7 @@
 	// Built as pure responsive SVGs matching `SurfChart.svelte` (zero third-party chart libraries). Any tab or curve
 	// without real API data is hidden; values are never fabricated or interpolated across gaps.
 	import { number } from '#lib/format.js';
-	import { translator, type Key, type Lang } from '#lib/i18n.js';
+	import { colon, translator, type Key, type Lang } from '#lib/i18n.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS, speed, speedLabel, temperature, temperatureLabel, type Units } from '#lib/units.js';
@@ -375,18 +375,19 @@
 				<div class="summary small" data-testid="chart-meteogram">
 					{#if tempSummary}
 						<span>
-							{tr('wc.tempRange')}:
+							{tr('wc.tempRange')}{colon(lang)}
 							<strong class="data">{fmt.deg(tempSummary.min, 0)}° / {fmt.temp(tempSummary.max, 0)}</strong>
 						</span>
 					{/if}
 					{#if totalPrecip != null}
 						<span>
-							{tr('wc.precipTotal')}: <strong class="data">{number(lang, totalPrecip, 1)} mm</strong>
+							{tr('wc.precipTotal')}{colon(lang)}
+							<strong class="data">{number(lang, totalPrecip, 1)} mm</strong>
 						</span>
 					{/if}
 					{#if maxGust != null}
 						<span>
-							{tr('wc.maxWind')}: <strong class="data">{fmt.wind(maxGust, 0)}</strong>
+							{tr('wc.maxWind')}{colon(lang)} <strong class="data">{fmt.wind(maxGust, 0)}</strong>
 						</span>
 					{/if}
 				</div>
@@ -654,7 +655,7 @@
 				<div class="summary small" data-testid="chart-barometer">
 					{#if weather.current?.pressureHpa != null}
 						<span>
-							{tr('w.pressure')}:
+							{tr('w.pressure')}{colon(lang)}
 							<strong class="data">{number(lang, weather.current.pressureHpa, 1)} hPa</strong>
 						</span>
 					{/if}
@@ -748,14 +749,15 @@
 				<div class="summary small" data-testid="chart-uv">
 					{#if uvPeak != null}
 						<span>
-							{tr('wc.uv.peak')}:
+							{tr('wc.uv.peak')}{colon(lang)}
 							<strong class="data">{number(lang, uvPeak, 1)}</strong>
 							<span class="uv-pill uv-{uvBand(uvPeak)}">{tr(`wc.uv.band.${uvBand(uvPeak)}` as Key)}</span>
 						</span>
 					{/if}
 					{#if solarPeak != null}
 						<span>
-							{tr('wc.solar.peak')}: <strong class="data">{number(lang, solarPeak, 0)} W/m²</strong>
+							{tr('wc.solar.peak')}{colon(lang)}
+							<strong class="data">{number(lang, solarPeak, 0)} W/m²</strong>
 						</span>
 					{/if}
 				</div>
@@ -847,7 +849,7 @@
 				<div class="summary small" data-testid="chart-air">
 					{#if eaqiPeak != null}
 						<span>
-							{tr('wc.air.peakEaqi')}:
+							{tr('wc.air.peakEaqi')}{colon(lang)}
 							<strong class="data">{number(lang, eaqiPeak, 0)}</strong>
 							({tr(`wc.air.band.${aqiBand(eaqiPeak)}` as Key)})
 						</span>
@@ -951,7 +953,9 @@
 							<li>
 								<div class="comp-head small">
 									<strong>{tr(`wc.comp.${row.kind}` as Key)}</strong>
-									<span class="data muted">{tr('wc.comp.diff')}: {formatDiff(row.kind, row.diff)}</span>
+									<span class="data muted"
+										>{tr('wc.comp.diff')}{colon(lang)} {formatDiff(row.kind, row.diff)}</span
+									>
 								</div>
 								<div class="comp-bars">
 									<div class="comp-row">
