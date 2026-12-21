@@ -14,7 +14,6 @@
 	import { aqiBand, mergePressureSeries, pressureTrend } from '#lib/weatherCharts.js';
 	import {
 		atNight,
-		barHeight,
 		boardPalette,
 		dayColumns,
 		measuredNow,
@@ -23,6 +22,9 @@
 		rainFirst,
 		rainHalfHour,
 		rainHeadOf,
+		ratedPeak,
+		stepHeight,
+		NO_RATE_DASH,
 		boltSvg,
 		stormColour,
 		stormKey,
@@ -60,7 +62,7 @@
 		const h = rainHeadOf(w, first, now);
 		return h && tr(h.key, { minutes: h.minutes ?? 0 });
 	});
-	const peak = $derived(Math.max(0, ...bars.map((b) => b.r)));
+	const peak = $derived(ratedPeak(bars));
 
 	// --- the wind on a compass: the arrow goes where the wind blows
 	const windTo = $derived(c?.windDeg == null ? null : (c.windDeg + 180) % 360);
@@ -174,15 +176,31 @@
 					<rect width={RAIN_W} height={RAIN_H} rx="5" class="well" />
 					{#each bars as b, i (b.at)}
 						{@const bw = RAIN_W / bars.length}
-						{@const h = barHeight(b.r, RAIN_H - 4)}
-						<rect
-							x={i * bw + 1.5}
-							y={RAIN_H - h}
-							width={bw - 3}
-							height={h}
-							rx="2"
-							fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
-						/>
+						{@const h = stepHeight(b, RAIN_H - 4)}
+						{#if b.noRate}
+							<!-- A step wet with no rate known: a dashed outline, never a bar of a rain measured (the card's noRateMark). -->
+							<rect
+								class="no-rate"
+								x={i * bw + 2}
+								y={RAIN_H - h + 0.5}
+								width={bw - 4}
+								height={h - 1}
+								rx="2"
+								fill="none"
+								stroke={P.rainLight}
+								stroke-dasharray={NO_RATE_DASH}
+								vector-effect="non-scaling-stroke"
+							/>
+						{:else}
+							<rect
+								x={i * bw + 1.5}
+								y={RAIN_H - h}
+								width={bw - 3}
+								height={h}
+								rx="2"
+								fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
+							/>
+						{/if}
 						{#if i % Math.max(1, Math.round(bars.length / 4)) === 0 && b.known}
 							<text x={i * bw + 1} y={RAIN_H + 12} class="lbl">{f.hour(b.at, w?.utcOffsetS)}</text>
 						{/if}

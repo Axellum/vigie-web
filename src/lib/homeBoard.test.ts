@@ -94,6 +94,15 @@ describe('rainQuarters', () => {
 		expect(rainQuarters([{ r: 1, at: now, minutes: 15, known: false }], now)).toEqual([]);
 		expect(rainQuarters([], now)).toEqual([]);
 	});
+
+	it('writes no amount for a quarter with a step wet with no rate known, the others as they are', () => {
+		const steps = bars(Array(13).fill(1.2), now - 100);
+		steps[0] = { ...steps[0], r: 0.1, noRate: true };
+		const out = rainQuarters(steps, now);
+		expect(out).toHaveLength(4);
+		expect(out[0].mm).toBeNull();
+		for (const q of out.slice(1)) expect(q.mm).toBeCloseTo(0.3, 2);
+	});
 });
 
 describe('homeDays', () => {

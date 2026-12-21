@@ -5,6 +5,7 @@ import { pointFromApi } from '../transform';
 import type { HourlyWeatherPoint, PointWeather } from '../types';
 import {
 	atNight,
+	barHeight,
 	boardPalette,
 	dayColumns,
 	friseColumns,
@@ -16,6 +17,7 @@ import {
 	measuredNow,
 	mix,
 	pillWords,
+	RAIN_BAR_MIN,
 	rainBars,
 	rainColour,
 	rainFirst,
@@ -23,15 +25,19 @@ import {
 	rainHeadOf,
 	rainNote,
 	rainStrength,
+	ratedPeak,
 	snowAt,
+	stepHeight,
 	BOLT_PATH,
 	stormColour,
 	stormLevel,
 	stormOfDay,
 	tempColour,
-	wmoKind
+	wmoKind,
+	type RainStrength
 } from './board';
 import { fmt, friseSvg, hourLabel, iconSvg } from './boardArt';
+import { strengthWords } from './text';
 import { contrast, readableOn } from './stripTones';
 import { ICON_BOX, ICONS } from './familyIcons';
 import type { VigilanceView } from './model';
@@ -286,6 +292,7 @@ describe('the rain of the hour', () => {
 		const bars = rainBars(p, NOW);
 		expect(bars[0].at).toBeLessThanOrEqual(NOW);
 		expect(bars[0].r).toBe(4);
+		expect(bars[0].noRate).toBeUndefined();
 		// The steps after it are the forecast's.
 		expect(bars.slice(1)).toEqual(rainBars(place(), NOW).slice(1));
 		expect(rainFirst(bars, NOW, measuredNow(p.rain, NOW))).toBe(0);
@@ -294,12 +301,53 @@ describe('the rain of the hour', () => {
 		expect(rainBars(measured({ wetNow: true, radarMmH: 2, radarNearMmH: 1 }), NOW)[0].r).toBe(2);
 	});
 
-	it('makes it wet at the first class where the rain of now is a shower the radar saw within 5 km (P2, ADR 0100)', () => {
+	it('makes it wet with no rate known where the rain of now is a shower the radar saw within 5 km (P2, ADR 0100)', () => {
+		// Neither the place nor 1 km around it has a class, and the step of the forecast is dry: wet at the first class, so that
+		// it counts as rain, but with no rate (`noRate`, the card's): never a figure, never a strength.
 		const p = measured({ wetNow: true, radarMmH: 0, radarNearMmH: 0 });
 		const bars = rainBars(p, NOW);
-		expect(bars[0].r).toBe(0.1);
+		expect(bars[0]).toMatchObject({ r: 0.1, noRate: true });
+		expect(bars.slice(1).some((b) => b.noRate)).toBe(false);
 		expect(rainFirst(bars, NOW, measuredNow(p.rain, NOW))).toBe(0);
-		expect(rainNote(p, bars, NOW)).toEqual({ kind: 'strength', first: 'light', peak: 'moderate' });
+		// The peak and the strengths are those of the steps known, after it: « Il pleut / puis faible, puis modérée ».
+		expect(ratedPeak(bars)).toBe(2.5);
+		expect(rainNote(p, bars, NOW)).toEqual({
+			kind: 'strength',
+			first: 'light',
+			peak: 'moderate',
+			after: true
+		});
+		// Alone in the hour: « Il pleut » with no strength and no peak.
+		const alone = measured({ wetNow: true, radarMmH: 0, radarNearMmH: 0 }, new Array(12).fill(0));
+		const only = rainBars(alone, NOW);
+		expect(only.filter((b) => b.r > 0)).toEqual([only[0]]);
+		expect(only[0].noRate).toBe(true);
+		expect(ratedPeak(only)).toBe(0);
+		expect(rainNote(alone, only, NOW)).toBeNull();
+		// A rate the steps already gave, or the radar within 1 km, is a rate known.
+		const stepped = measured({ wetNow: true, radarMmH: 0, radarNearMmH: 0 }, [0.4, ...new Array(11).fill(0)]);
+		expect(rainBars(stepped, NOW)[0].r).toBe(0.4);
+		expect(rainBars(stepped, NOW)[0].noRate).toBeUndefined();
+		expect(
+			rainBars(measured({ wetNow: true, radarMmH: 0, radarNearMmH: 0.1 }), NOW)[0].noRate
+		).toBeUndefined();
+	});
+
+	it('draws a step wet with no rate known as tall as the smallest bar of a rain, a light rain measured taller', () => {
+		const only = rainBars(
+			measured({ wetNow: true, radarMmH: 0, radarNearMmH: 0 }, new Array(12).fill(0)),
+			NOW
+		);
+		expect(RAIN_BAR_MIN).toBe(4);
+		for (const h of [18, 22, 38, 40]) {
+			expect(stepHeight(only[0], h)).toBe(RAIN_BAR_MIN);
+			expect(stepHeight(only[0], h, 3)).toBe(RAIN_BAR_MIN);
+			// The same step with a rate of 0.1 measured: a bar of a rain, taller than the mark.
+			expect(stepHeight({ ...only[0], noRate: undefined }, h)).toBeGreaterThan(RAIN_BAR_MIN);
+			// A dry step keeps its height, a wet one the bar's.
+			expect(stepHeight(only[1], h, 3)).toBe(3);
+			expect(stepHeight({ ...only[1], r: 2.5 }, h)).toBe(barHeight(2.5, h));
+		}
 	});
 
 	it('keeps the stronger of the two where the steps already said more than the radar', () => {
@@ -384,6 +432,31 @@ describe('the frise of the small widget', () => {
 			first: 'light',
 			peak: 'moderate'
 		});
+	});
+
+	it('says the strengths in its words, after « puis » when the first wet step has no rate known (the card’s then_on)', () => {
+		const note = (first: RainStrength, peak: RainStrength, after?: true) =>
+			({ kind: 'strength', first, peak, ...(after ? { after } : {}) }) as const;
+		expect(strengthWords('fr', note('light', 'light'))).toBe('faible');
+		expect(strengthWords('fr', note('light', 'heavy'))).toBe('faible, puis forte');
+		expect(strengthWords('fr', note('heavy', 'heavy', true))).toBe('puis forte');
+		expect(strengthWords('fr', note('light', 'moderate', true))).toBe('puis faible, puis modérée');
+		expect(strengthWords('en', note('heavy', 'heavy', true))).toBe('then heavy');
+		expect(strengthWords('en', note('light', 'heavy'))).toBe('light, then heavy');
+		// The rain of now seen only within 5 km, then a heavy rain: « Il pleut / puis forte », as the card.
+		const p = place();
+		p.rain = {
+			...p.rain!,
+			rate5mMmH: [0, 9, 9, ...new Array(9).fill(0)],
+			wetNowSource: 'radar',
+			wetNow: true,
+			radarUtc: NOW - 5 * 60,
+			radarMmH: 0,
+			radarNearMmH: 0
+		};
+		const n = rainNote(p, rainBars(p, NOW), NOW);
+		expect(n).toEqual({ kind: 'strength', first: 'heavy', peak: 'heavy', after: true });
+		expect(strengthWords('fr', n as Extract<typeof n, { kind: 'strength' }>)).toBe('puis forte');
 	});
 
 	it('after a dry hour, says when the next rain comes, from the hours after the nowcast', () => {

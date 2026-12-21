@@ -435,6 +435,13 @@ export interface RainBar {
 	minutes: number;
 	/** False when the answer does not say when its steps start (an older API): the bars count from now. */
 	known: boolean;
+	/**
+	 * A step wet with no rate known: the radar says it rains now with no class on the place nor within 1 km, over a dry step of the
+	 * forecast (a shower it saw within 5 km, ADR 0100 of vigie-api). Its `r` is the first class, 0.1 mm/h, so that it counts as
+	 * wet, never as a figure: it is drawn as a dashed outline (`stepHeight`, the card's `noRateMark`), written with no rate and
+	 * said with no strength.
+	 */
+	noRate?: boolean;
 }
 
 /** How long a radar image says the rain of now: 20 minutes after the end of its 5 minutes (the card's `MEASURED_FOR_S`). */
@@ -453,16 +460,17 @@ export function measuredNow(rain: PointWeather['rain'] | null | undefined, now: 
 
 /**
  * The rate of the step of now where the radar measured rain: the strongest class within 1 km, the pixel of the place included, as
- * the API reads the intensity of the rain of now (ADR 0101 of vigie-api); 0.1 mm/h at least, the first class, for a rain of now
- * the radar saw only within 5 km (ADR 0100).
+ * the API reads the intensity of the rain of now (ADR 0101 of vigie-api); 0 for a rain of now the radar saw only within 5 km
+ * (ADR 0100), whose rate is not known.
  */
 const measuredRate = (rain: NonNullable<PointWeather['rain']>) =>
-	Math.max(rain.radarMmH ?? 0, rain.radarNearMmH ?? 0, 0.1);
+	Math.max(num(rain.radarMmH) ? rain.radarMmH : 0, num(rain.radarNearMmH) ? rain.radarNearMmH : 0);
 
 /**
  * The steps of the nowcast still to come, the one in progress included, as the card reads them: twelve 5-minute rates (PIAF, in
  * France) or the 15-minute amounts of Open-Meteo, as rates. The step of now is the radar's when it was read (`measuredNow`):
- * rain measured makes it wet, at the rate measured if the steps said less; no rain measured makes it dry, whatever the steps said.
+ * rain measured makes it wet, at the rate measured if the steps said less, or with no rate known (`noRate`) when neither the radar
+ * nor the steps give one; no rain measured makes it dry, whatever the steps said.
  */
 export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 	const rain = w?.rain;
@@ -476,12 +484,16 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 	return series
 		.map((r, i) => ({ r, minutes, known: start !== null, at: (start ?? now) + i * minutes * 60 }))
 		.filter((b) => !b.known || b.at + b.minutes * 60 > now)
-		.map((b) =>
-			measured !== null && b.known && b.at <= now
-				? { ...b, r: measured ? Math.max(b.r, measuredRate(rain)) : 0 }
-				: b
-		);
+		.map((b) => {
+			if (measured === null || !b.known || b.at > now) return b;
+			if (!measured) return { ...b, r: 0 };
+			const r = Math.max(b.r, measuredRate(rain));
+			return r > 0 ? { ...b, r } : { ...b, r: 0.1, noRate: true };
+		});
 }
+
+/** The strongest rate of the steps whose rate is known, mm/h; 0 without one (a step wet with no rate known has none). */
+export const ratedPeak = (bars: RainBar[]) => Math.max(0, ...bars.filter((b) => !b.noRate).map((b) => b.r));
 
 /**
  * Whether the nowcast covers only the next half hour (`horizon_minutes` 30: Météo-France's radar extended by Vigie in
@@ -502,9 +514,25 @@ export function rainFirst(bars: RainBar[], now: number, measured: boolean | null
 	return wet.known ? Math.max(0, Math.ceil((wet.at - now) / 60)) : bars.indexOf(wet) * wet.minutes;
 }
 
+/** The smallest bar of a rain, px: a light rain still seen. */
+export const RAIN_BAR_MIN = 4;
+
 /** The height of a bar in a drawing `height` tall: the square root keeps a light rain visible next to a downpour. */
 export const barHeight = (r: number, height: number, dry = 2) =>
-	r > 0 ? r1(Math.max(4, 4 + Math.sqrt(Math.min(r, 4) / 4) * (height - 4))) : dry;
+	r > 0
+		? r1(Math.max(RAIN_BAR_MIN, RAIN_BAR_MIN + Math.sqrt(Math.min(r, 4) / 4) * (height - RAIN_BAR_MIN)))
+		: dry;
+
+/**
+ * The height of a step's bar; a step wet with no rate known (`noRate`) is as tall as the smallest bar of a rain, drawn as a dashed
+ * outline of 1 px in the colour of a light rain, not filled (`NO_RATE_DASH`), so it is never taken for a rain measured: the card's
+ * `noRateMark`.
+ */
+export const stepHeight = (b: RainBar, height: number, dry = 2) =>
+	b.noRate ? RAIN_BAR_MIN : barHeight(b.r, height, dry);
+
+/** The dashes of the outline of a step wet with no rate known, in an SVG (`stroke-dasharray`). */
+export const NO_RATE_DASH = '3 2';
 
 // --- the warnings --------------------------------------------------------------------------------------------------------------------
 
@@ -551,7 +579,7 @@ export const rainStrength = (r: number): RainStrength =>
  * and its strongest), or after a dry hour when the next rain comes, or until when it stays dry.
  */
 export type RainNote =
-	| { kind: 'strength'; first: RainStrength; peak: RainStrength }
+	| { kind: 'strength'; first: RainStrength; peak: RainStrength; after?: true }
 	| { kind: 'next'; at: number }
 	| { kind: 'dry'; until: number };
 
@@ -561,12 +589,18 @@ export type RainNote =
  */
 export function rainNote(w: PointWeather | null, bars: RainBar[], now: number): RainNote | null {
 	const wet = bars.filter((b) => b.r > 0);
-	if (wet.length)
+	if (wet.length) {
+		// The strengths of the steps whose rate is known. A first wet step with none (`noRate`) says no strength: « Il pleut »
+		// alone, then the strengths from the first step known, after it (`after`: « Il pleut, puis forte », the card's `then_on`).
+		const rated = wet.filter((b) => !b.noRate);
+		if (!rated.length) return null;
 		return {
 			kind: 'strength',
-			first: rainStrength(wet[0].r),
-			peak: rainStrength(Math.max(...wet.map((b) => b.r)))
+			first: rainStrength(rated[0].r),
+			peak: rainStrength(Math.max(...rated.map((b) => b.r))),
+			...(wet[0].noRate ? { after: true as const } : {})
 		};
+	}
 	const slots: { from: number; to: number; wet: boolean }[] = [];
 	let end = now;
 	const push = (from: number, to: number, isWet: boolean) => {
