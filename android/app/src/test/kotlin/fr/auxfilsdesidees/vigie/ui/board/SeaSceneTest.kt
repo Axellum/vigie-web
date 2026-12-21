@@ -128,6 +128,21 @@ class SeaSceneTest {
   }
 
   @Test
+  fun `the wait for the next frame takes off the time the frame has taken, never below 0`() {
+    val ms = 1_000_000L
+    val begun = 5_000 * ms
+    assertEquals(8L, SeaScene.LEAD_MS)
+    assertEquals(58L, SeaScene.waitMs(66, begun, begun))
+    assertEquals(25L, SeaScene.waitMs(33, begun, begun))
+    assertEquals(48L, SeaScene.waitMs(66, begun, begun + 10 * ms))
+    assertEquals(15L, SeaScene.waitMs(33, begun, begun + 10 * ms + ms / 2))
+    assertEquals(0L, SeaScene.waitMs(66, begun, begun + 58 * ms))
+    assertEquals(0L, SeaScene.waitMs(33, begun, begun + 200 * ms))
+    // a clock read before the frame's time (it should not be) waits the whole time, not longer
+    assertEquals(58L, SeaScene.waitMs(66, begun, begun - 3 * ms))
+  }
+
+  @Test
   fun `a height of waves takes its step at 0,5, 1,25, 2,5 and 4 m, the card's`() {
     val steps = listOf(0.0 to 0, 0.49 to 0, 0.5 to 1, 1.2 to 1, 1.25 to 2, 2.49 to 2, 2.5 to 3, 3.99 to 3, 4.0 to 4, 7.64 to 4)
     for ((m, s) in steps) assertEquals("$m m", s, SeaScene.waveStep(m))
