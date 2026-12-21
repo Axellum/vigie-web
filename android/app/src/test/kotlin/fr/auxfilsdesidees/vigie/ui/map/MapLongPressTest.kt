@@ -224,7 +224,7 @@ class MapLongPressTest {
   }
 
   @Test
-  fun `map pick hint and point hint match French and English site wording`() {
+  fun `map pick hint and point hint read as written in French and English`() {
     val fr = stringsOf("values")
     assertEquals("Appui long : garder ou ouvrir ce point", fr["map_pick_hint"])
     assertEquals(
