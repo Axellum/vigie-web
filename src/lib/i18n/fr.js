@@ -1090,6 +1090,8 @@ export default {
 	'push.noDevice': 'Aucun appareil pour l’instant.',
 	'push.device': 'Par {service}, ajouté le',
 	'push.deviceApp': 'Appli Android, ajoutée le',
+	'push.deviceBare': 'Par {service}',
+	'push.deviceAppBare': 'Appli Android',
 	'push.lastSent': 'dernier envoi',
 	'push.thisDevice': 'cet appareil',
 	'push.quiet': 'Heures calmes : de 22 h à 7 h, seulement les alertes rouges',

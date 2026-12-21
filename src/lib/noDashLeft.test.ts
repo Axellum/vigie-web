@@ -7,6 +7,7 @@ import ForecastDetails from './components/ForecastDetails.svelte';
 import HazardFacts from './components/HazardFacts.svelte';
 import Time from './components/Time.svelte';
 import { translator } from './i18n';
+import { deviceWords } from './notifications';
 import { warningTitle } from './rows';
 import { placeSentence, type SentenceInput } from './sentence';
 import type { Hazard, HazardForecast, WarningSummary } from './types';
@@ -204,13 +205,62 @@ describe('an official warning', () => {
 		expect(until).not.toMatch(DASH);
 		expect(placeSentence({ ...input(warning()), lang: 'en' })[0]).toBe('Yellow warning.');
 	});
+
+	// The issuer's words and its level are its own (rule 13): the site neither rewrites a title nor assumes a level.
+	it('keeps the title of its issuer as it is', () => {
+		const texts = [{ language: 'fr-FR', headline: 'Vigilance orange vent violent', event: 'Vent violent' }];
+		expect(warningTitle(warning({ texts, phenomenon: 'wind' }), 'fr')).toBe('Vigilance orange vent violent');
+		expect(
+			warningTitle(warning({ texts: [{ ...texts[0], headline: null }], phenomenon: 'wind' }), 'fr')
+		).toBe('Vent violent');
+	});
+
+	it('is said at the level the data gives it, or at an unknown level, never one assumed', () => {
+		const NOW = 1_797_000_000;
+		const sentence = (w: WarningSummary) =>
+			placeSentence({
+				lang: 'fr',
+				profile: null,
+				official: 'warnings',
+				warnings: [w],
+				hazards: [],
+				weather: null,
+				now: NOW,
+				timeZone: 'Europe/Paris'
+			})[0];
+		expect(sentence(warning({ level: 'ORANGE' }))).toBe('Vigilance orange.');
+		expect(sentence(warning({ level: 'RED' }))).toBe('Vigilance rouge.');
+		expect(sentence(warning({ level: null }))).toBe('Vigilance niveau inconnu.');
+	});
+});
+
+describe('a device of the account', () => {
+	it('is said alone when the day it was added is unknown, never « ajoutée le » left open', () => {
+		expect(deviceWords('fr', { service: null, createdAt: null })).toBe('Appli Android');
+		expect(deviceWords('fr', { service: 'Firefox', createdAt: null })).toBe('Par Firefox');
+		expect(deviceWords('en', { service: null, createdAt: null })).toBe('Android app');
+		// Dated, as before: the date follows.
+		expect(deviceWords('fr', { service: null, createdAt: 1_797_000_000 })).toBe('Appli Android, ajoutée le');
+		expect(deviceWords('fr', { service: 'Firefox', createdAt: 1_797_000_000 })).toBe(
+			'Par Firefox, ajouté le'
+		);
+		// The page writes the date only when there is one.
+		expect(readFileSync('src/routes/account/+page.svelte', 'utf8').replace(/\s+/g, ' ')).toContain(
+			"{deviceWords(lang, d)}{#if d.createdAt != null}{' '}<Time {lang} unix={d.createdAt} />{/if}"
+		);
+	});
 });
 
 // The pages and components of this lot that are not drawn here (the weather card of a place, a route, the map's list, a
 // country's warnings, the account, an invitation, a travel advice, the fires of a place): their source writes no dash for an
 // unknown value. And the dashes still written elsewhere, file by file: the list of the next lot and of those kept on purpose,
 // so that none is added without being seen.
-const WRITTEN = /['"`>]\s*[–—]\s*['"`<]|: [–—]['"`]|^\s*[–—]\s*$/gm;
+//
+// A dash is seen alone between quotes or tags, after « : », alone on its line; at the end of a text, after a space or a value
+// (« prob. – », « 'Vigilances –' », « {km} – »); before the end of a block or its other branch, or in it (« {:else}–{/if} »). A
+// dash between two values (« 14 h – 16 h ») is a range, not seen.
+const WRITTEN =
+	/['"`>]\s*[–—]\s*['"`<]|: [–—]['"`]|^\s*[–—]\s*$|[\s}][–—]\s*['"`<]|[–—]\s*\{[/:]|\{:else\}\s*[–—]/gm;
 const walk = (dir: string): string[] =>
 	readdirSync(dir).flatMap((f) => {
 		const path = join(dir, f);
@@ -291,7 +341,7 @@ describe('the dashes the site writes', () => {
 			'src/lib/tv/components/AuroraTile.svelte': 1,
 			'src/lib/tv/components/BigCard.svelte': 1,
 			'src/lib/tv/components/ConditionsTile.svelte': 1,
-			'src/lib/tv/components/Figures.svelte': 1,
+			'src/lib/tv/components/Figures.svelte': 4,
 			'src/lib/tv/components/HazardsTile.svelte': 1,
 			'src/lib/tv/components/OfficialTile.svelte': 2,
 			'src/lib/tv/components/Screen.svelte': 3,

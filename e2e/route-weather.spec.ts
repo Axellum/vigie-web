@@ -108,6 +108,10 @@ test('route weather: map picking, address geocode, disclaimer, 30-min window, Ti
 	await expect(page.getByTestId('route-stop-0')).toBeVisible();
 	await expect(page.getByTestId('route-stop-0')).not.toContainText('prob.');
 	await expect(page.getByTestId('route-stop-0')).not.toContainText(/[–—]/);
+	await expect(page.getByTestId('route-stop-0')).not.toContainText(/\b0\s?%/);
+	// What it knows is still written: its temperature and its gusts.
+	await expect(page.getByTestId('route-stop-0')).toContainText('°C');
+	await expect(page.getByTestId('route-stop-0')).toContainText('Rafales');
 
 	// 30-min departure window comparison is shown with resolution disclosure.
 	await expect(page.getByTestId('route-window')).toBeVisible();

@@ -1,5 +1,18 @@
 // The browser's side of the notifications: subscribe this device with the site's service worker and tell the
 // server (/account/push). The push service of the browser carries the messages, encrypted for this device.
+import { translator, type Lang } from './i18n';
+
+/**
+ * The words before the date a device was added (« Appli Android, ajoutée le »), or the device alone when that date is unknown
+ * (« Appli Android »): never a sentence left open on nothing.
+ */
+export function deviceWords(lang: Lang, d: { service: string | null; createdAt: number | null }): string {
+	const tr = translator(lang);
+	const dated = d.createdAt != null;
+	return d.service
+		? tr(dated ? 'push.device' : 'push.deviceBare', { service: d.service })
+		: tr(dated ? 'push.deviceApp' : 'push.deviceAppBare');
+}
 
 export function pushSupported(): boolean {
 	return (
