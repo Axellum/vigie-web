@@ -33,5 +33,5 @@ export const GET: RequestHandler = async ({ url }) => {
 		stale,
 		attribution: credits.length ? credits.join(' · ') : null
 	};
-	return json(body, { headers: cacheHeaders(TTL_S.stationWind) });
+	return json(body, { headers: cacheHeaders(TTL_S.stationWind, stale) });
 };

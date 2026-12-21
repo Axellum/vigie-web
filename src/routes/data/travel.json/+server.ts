@@ -7,7 +7,7 @@ import type { RequestHandler } from './$types';
  *  travel family of the home map: the same for everybody. */
 export const GET: RequestHandler = async () => {
 	try {
-		const overview = (await getTravel()).value;
+		const { value: overview, stale } = await getTravel();
 		return json(
 			{
 				ministries: overview.ministries,
@@ -15,7 +15,7 @@ export const GET: RequestHandler = async () => {
 				attribution: overview.attribution,
 				generated: overview.generated || null
 			},
-			{ headers: cacheHeaders(600) }
+			{ headers: cacheHeaders(600, stale) }
 		);
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);

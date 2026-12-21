@@ -12,7 +12,8 @@ export const GET: RequestHandler = async ({ url }) => {
 	try {
 		const { value, stale } = await getAvalanches(lat, lon);
 		if (!value) error(502, 'unexpected answer of the API');
-		return json({ ...value, stale: value.stale || stale }, { headers: cacheHeaders(TTL_S.avalanches) });
+		const body = { ...value, stale: value.stale || stale };
+		return json(body, { headers: cacheHeaders(TTL_S.avalanches, body.stale) });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

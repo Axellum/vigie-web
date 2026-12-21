@@ -898,4 +898,55 @@ describe('an API slow or garbled', () => {
 			expect(again.value?.value).not.toEqual(first.value);
 		}
 	);
+
+	// The oldest copy a page shows while the API does not answer (`pageStaleMs`): four times its TTL, three hours at least,
+	// counted from its last good reading. Just under it the copy is served, said stale; just over it the page gets the API's
+	// failure, as without a copy, and the API is asked no more than before.
+	const BOUNDS: {
+		name: string;
+		path: string;
+		file: string;
+		ttlS: (v: Vigie) => number;
+		boundS: number;
+		read: Reader;
+	}[] = [
+		{
+			name: 'the hazards (TTL 60 s: 3 h)',
+			path: '/v1/geojson/hazards',
+			file: 'hazards.json',
+			ttlS: (v) => v.TTL_S.hazards,
+			boundS: 3 * 3600,
+			read: (v) => v.getHazards()
+		},
+		{
+			name: 'the eclipses (TTL 1 day: 4 days)',
+			path: '/v1/sky/eclipses',
+			file: 'sky-eclipses.json',
+			ttlS: (v) => v.TTL_S.eclipses,
+			boundS: 4 * 86_400,
+			read: (v) => v.getEclipses()
+		}
+	];
+
+	it.each(BOUNDS)(
+		'shows a copy of $name until its bound while the API is down, and says the API is down past it',
+		async ({ path, file, ttlS, boundS, read }) => {
+			answer = (url) => (url.includes(path) ? { body: fixture(file) } : { body: '{}', status: 404 });
+			const vigie = await import('./vigie');
+			expect(vigie.pageStaleMs(ttlS(vigie) * 1000)).toBe(boundS * 1000);
+			const first = await read(vigie);
+			answer = () => ({ body: '{"detail":"down"}', status: 502 });
+			vi.setSystemTime(first.fetchedAt + boundS * 1000 - 1_000);
+			expect(await read(vigie)).toEqual({ ...first, stale: true });
+			const asked = fetches.length;
+			vi.setSystemTime(first.fetchedAt + boundS * 1000 + 1_000);
+			const over = await read(vigie).catch((e: unknown) => e);
+			expect(over).toBeInstanceOf(vigie.ApiError);
+			expect((over as InstanceType<typeof vigie.ApiError>).status).toBe(502);
+			expect(fetches).toHaveLength(asked);
+			vi.setSystemTime(first.fetchedAt + boundS * 1000 + 20_000);
+			expect(await read(vigie).catch((e: unknown) => e)).toBeInstanceOf(vigie.ApiError);
+			expect(fetches.length).toBeGreaterThan(asked);
+		}
+	);
 });

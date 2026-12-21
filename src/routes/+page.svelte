@@ -38,6 +38,7 @@
 
 <script lang="ts">
 	import Seo from '#lib/components/Seo.svelte';
+	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -70,7 +71,7 @@
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
 	import { pillLabel } from '#lib/townWeather.js';
-	import { warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
+	import { staleWarnings, warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import { MapMoment } from '#lib/mapMoment.svelte.js';
@@ -305,6 +306,8 @@
 	type CountryState = {
 		status: 'loading' | 'ok' | 'error';
 		data?: WarningsData;
+		/** Served from a copy the site could not read again (`staleWarnings`). */
+		stale?: boolean;
 		loadedAt: number;
 		boxes?: Map<string, Box>;
 	};
@@ -1238,7 +1241,13 @@
 				if (box) boxes.set(key, box);
 			}
 			// Dated by when the browser received it: a reading shared with another asker is not newer than it is.
-			countries.set(cc, { status: 'ok', data: reading.data, loadedAt: reading.fetchedAt, boxes });
+			countries.set(cc, {
+				status: 'ok',
+				data: reading.data,
+				stale: reading.stale,
+				loadedAt: reading.fetchedAt,
+				boxes
+			});
 		} else {
 			countries.set(cc, {
 				status: previous?.data ? 'ok' : 'error',
@@ -1259,6 +1268,7 @@
 
 	const loading = $derived(visibleCountries.filter((cc) => countries.get(cc)?.status === 'loading'));
 	const failedCountries = $derived(visibleCountries.filter((cc) => countries.get(cc)?.status === 'error'));
+	const staleCountries = $derived(staleWarnings(visibleCountries, (cc) => countries.get(cc)));
 
 	// --- the places followed: what is in force there, matched in this browser as "near me" does ---------------
 	let borders = $state<Borders | null>(null);
@@ -2599,6 +2609,7 @@
 								})}
 							</p>
 						{/if}
+						<StaleWarnings {lang} countries={staleCountries} tone="hint" />
 						<p class="muted small">{tr('point.note')}</p>
 					</section>
 				{:else if data.hazards === null}

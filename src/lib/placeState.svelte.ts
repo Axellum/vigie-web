@@ -58,7 +58,7 @@ import { DEFAULT_UNITS, type Units } from './units';
 import type { WindMap } from './wind';
 import { nearestMeasuredFromWindMap } from './weatherCharts';
 import type { Hazard, Level, PointWeather as Weather, UncoveredCountry, WarningsData } from './types';
-import { warningsFeed, WARNINGS_REFRESH_MS } from './warningsFeed';
+import { staleWarnings, warningsFeed, WARNINGS_REFRESH_MS } from './warningsFeed';
 
 /** What the state is made of: the place and its settings, and what every visitor loads with the page. */
 export interface PlaceInput {
@@ -92,7 +92,8 @@ export interface PlaceInput {
 /** How often the weather of a kept place is read again: PIAF's own pace. */
 export const FINE_REFRESH_S = 300;
 
-type CountryState = { status: 'loading' | 'ok' | 'error'; data?: WarningsData };
+/** `stale`: the site served the warnings from a copy it could not read again (`staleWarnings`). */
+type CountryState = { status: 'loading' | 'ok' | 'error'; data?: WarningsData; stale?: boolean };
 
 /** One answer of the API about the rounded position, with the position it was asked for. */
 type Loaded<T> = { key: string; status: 'loading' | 'ok' | 'error'; value?: T } | null;
@@ -144,6 +145,8 @@ export class PlaceState {
 		this.nearCountries.filter((cc) => this.countries.get(cc)?.status === 'loading')
 	);
 	readonly failed = $derived(this.nearCountries.filter((cc) => this.countries.get(cc)?.status === 'error'));
+	/** The countries of the place whose warnings on show are an old copy: the card says so, with their time. */
+	readonly staleCountries = $derived(staleWarnings(this.nearCountries, (cc) => this.countries.get(cc)));
 	readonly official = $derived.by((): OfficialState => {
 		if (
 			this.nearCountries.length === 0 ||
@@ -696,7 +699,10 @@ export class PlaceState {
 			// Through the feed of the page: one request for the countries asked for together, and a country the home map
 			// has just read is not read again.
 			const reading = await warningsFeed.read(cc, WARNINGS_REFRESH_MS);
-			this.countries.set(cc, reading ? { status: 'ok', data: reading.data } : { status: 'error' });
+			this.countries.set(
+				cc,
+				reading ? { status: 'ok', data: reading.data, stale: reading.stale } : { status: 'error' }
+			);
 		} catch {
 			this.countries.set(cc, { status: 'error' });
 		}

@@ -559,3 +559,124 @@ describe('TtlCache staleWhileRefresh', () => {
 		}
 	});
 });
+
+describe('TtlCache maxStaleMs', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const TTL = 60_000;
+	const LIMIT = 3 * 3600_000;
+	const down = async (): Promise<string> => {
+		throw new Error('down');
+	};
+	/** Starts a read and tells, on the simulated clock, when it settled and how. */
+	const watch = <T>(read: Promise<Cached<T>>) => {
+		const seen: { value?: Cached<T>; error?: unknown } = {};
+		read.then(
+			(value) => Object.assign(seen, { value }),
+			(error: unknown) => Object.assign(seen, { error })
+		);
+		return seen;
+	};
+
+	it('serves the copy of a failed reading just under the limit, and the failure just over it, without asking more', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		const opts = { maxStaleMs: LIMIT };
+		await cache.get('k', TTL, async () => 'old');
+		let loads = 0;
+		const failing = () => (loads++, down());
+		now = LIMIT - 1;
+		expect(await cache.get('k', TTL, failing, opts)).toEqual({ value: 'old', stale: true, fetchedAt: 0 });
+		// Within the 15 s the failure is remembered: the copy is now too old, the failure is said, the API is not asked.
+		now = LIMIT + 1;
+		await expect(cache.get('k', TTL, failing, opts)).rejects.toEqual(new Error('down'));
+		expect(loads).toBe(1);
+		// A caller without the bound still gets the copy.
+		expect(await cache.get('k', TTL, failing)).toMatchObject({ value: 'old', stale: true });
+		now = LIMIT + 20_000;
+		await expect(cache.get('k', TTL, failing, opts)).rejects.toEqual(new Error('down'));
+		expect(loads).toBe(2);
+		// The next good reading, once the failure is no longer remembered, serves every caller again.
+		now = LIMIT + 40_000;
+		expect(await cache.get('k', TTL, async () => 'new', opts)).toMatchObject({ value: 'new', stale: false });
+	});
+
+	it('gives the copy after waitMs just under the limit, and the late error just over it', async () => {
+		vi.useFakeTimers({ now: 0 });
+		const cache = new TtlCache(() => Date.now());
+		await cache.get('a', TTL, async () => 'old');
+		await cache.get('b', TTL, async () => 'old');
+		const slow = () => new Promise<string>((resolve) => setTimeout(() => resolve('new'), 30_000));
+		const opts = { waitMs: 15_000, late: () => new Error('late'), maxStaleMs: LIMIT };
+		vi.setSystemTime(LIMIT - 15_000);
+		const under = watch(cache.get('a', TTL, slow, opts));
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(under.value).toEqual({ value: 'old', stale: true, fetchedAt: 0 });
+		vi.setSystemTime(LIMIT - 15_000 + 2);
+		const over = watch(cache.get('b', TTL, slow, opts));
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(over.error).toEqual(new Error('late'));
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(await cache.get('b', TTL, slow, opts)).toMatchObject({ value: 'new', stale: false });
+	});
+
+	it('never serves at once a copy too old, even one a failed reading kept: the caller waits for the reading', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		await cache.get('k', TTL, async () => 'old');
+		now = 2 * TTL;
+		await cache.get('k', TTL, down, { staleWhileRefresh: true }).catch(() => {});
+		now = LIMIT + 20_000;
+		const opts = { staleWhileRefresh: true, maxStaleMs: LIMIT };
+		expect(await cache.get('k', TTL, async () => 'new', opts)).toMatchObject({ value: 'new', stale: false });
+	});
+
+	it('gives a function the TTL the copy was kept for: a long-lived answer keeps its copy longer', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		const DAY = 86_400_000;
+		const opts = { maxStaleMs: (ttl: number) => Math.max(LIMIT, 4 * ttl) };
+		await cache.get('short', TTL, async () => 'old');
+		await cache.get('long', DAY, async () => 'old');
+		now = LIMIT - 1;
+		expect(await cache.get('short', TTL, down, opts)).toMatchObject({ value: 'old', stale: true });
+		now = 4 * DAY - 1;
+		await expect(cache.get('short', TTL, down, opts)).rejects.toEqual(new Error('down'));
+		expect(await cache.get('long', DAY, down, opts)).toMatchObject({ value: 'old', stale: true });
+		now = 4 * DAY + 20_000;
+		await expect(cache.get('long', DAY, down, opts)).rejects.toEqual(new Error('down'));
+	});
+
+	it('counts from a value put in with its TTL, as from one read', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		const DAY = 86_400_000;
+		cache.put('k', 'warm', DAY);
+		const opts = { maxStaleMs: (ttl: number) => 4 * ttl };
+		now = 4 * DAY - 1;
+		expect(await cache.get('k', DAY, down, opts)).toMatchObject({ value: 'warm', stale: true });
+	});
+});
+
+describe('TtlCache.put and staleWhileRefresh', () => {
+	it('serves at once a value put in, just past its TTL, as one read', async () => {
+		vi.useFakeTimers({ now: 0 });
+		try {
+			const cache = new TtlCache(() => Date.now());
+			cache.put('k', 'warm', 60_000);
+			vi.setSystemTime(90_000);
+			let resolved: Cached<string> | undefined;
+			void cache
+				.get('k', 60_000, () => new Promise<string>((r) => setTimeout(() => r('new'), 30_000)), {
+					staleWhileRefresh: true
+				})
+				.then((v) => (resolved = v));
+			await vi.advanceTimersByTimeAsync(1);
+			expect(resolved).toEqual({ value: 'warm', stale: false, fetchedAt: 0 });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});

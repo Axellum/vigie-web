@@ -21,6 +21,26 @@ export interface WarningsReading {
 	fetchedAt: number;
 }
 
+/** A country whose warnings on show come from a copy the site could not read again, with the time of their bulletin. */
+export interface StaleWarnings {
+	cc: string;
+	generated: number | null;
+}
+
+/**
+ * The countries among `codes` whose warnings on show are a copy the site could not read again (`stale`: the API did not answer),
+ * in that order: the page says so with their time, never shows them as fresh.
+ */
+export function staleWarnings(
+	codes: readonly string[],
+	read: (cc: string) => { stale?: boolean; data?: { generated: number | null } } | undefined
+): StaleWarnings[] {
+	return codes.flatMap((cc) => {
+		const country = read(cc);
+		return country?.stale && country.data ? [{ cc, generated: country.data.generated }] : [];
+	});
+}
+
 /** The address of the answer for these countries: upper case, sorted, once each, so that the same set is one address. */
 export function warningsUrl(codes: Iterable<string>): string {
 	const sorted = [...new Set([...codes].map((cc) => cc.toUpperCase()))].sort();

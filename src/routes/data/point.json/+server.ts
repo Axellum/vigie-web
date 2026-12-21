@@ -62,7 +62,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 			);
 		}
 		const { value, stale } = await getPoint(lat, lon, marine, accountId, elevation);
-		return json({ ...value, stale }, { headers: cacheHeaders(TTL_S.point) });
+		return json({ ...value, stale }, { headers: cacheHeaders(TTL_S.point, stale) });
 	} catch (e) {
 		if (e instanceof BudgetError) {
 			return json(

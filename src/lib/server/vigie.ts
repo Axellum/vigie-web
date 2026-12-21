@@ -311,6 +311,18 @@ export class ApiError extends Error {
 }
 
 /**
+ * The oldest copy a page shows when the API does not answer, counted from its last good reading: four times the TTL it was
+ * kept for, and at least three hours. Three hours for the hazards, the warnings, the weather of a point and the radar, four for
+ * the drought and the pollens, four days for the climate and the eclipses (validated on 2026-12-21). Past it the page says that
+ * the API does not answer, as without a copy: an API down for days must not show the warnings of days ago. The page says the
+ * age of a copy it shows (`stale`).
+ */
+export const PAGE_STALE_MIN_MS = 3 * 3600_000;
+export const PAGE_STALE_TTLS = 4;
+export function pageStaleMs(ttlMs: number): number {
+	return Math.max(PAGE_STALE_MIN_MS, PAGE_STALE_TTLS * ttlMs);
+}
+/**
  * How long a visitor waits for the API when the site has no copy to show at once (a page rendered on the server, a `/data/*`
  * answer): past it the page says the API does not answer, and the reading goes on behind with its own delay (`getJson`, 60 s
  * by default), so that it serves the next visitor.
@@ -318,7 +330,8 @@ export class ApiError extends Error {
 const PAGE_WAIT_MS = 15_000;
 const PAGE_WAIT: ReadOptions = {
 	waitMs: PAGE_WAIT_MS,
-	late: () => new ApiError('Vigie API too slow to answer', null)
+	late: () => new ApiError('Vigie API too slow to answer', null),
+	maxStaleMs: pageStaleMs
 };
 /**
  * What a page or a `/data/*` answer reads: a copy just past its TTL at once, read again behind it, and `PAGE_WAIT_MS` at most
@@ -328,7 +341,7 @@ const PAGE_WAIT: ReadOptions = {
  */
 const PAGE: ReadOptions = { staleWhileRefresh: true, ...PAGE_WAIT };
 /** The world in events may take a minute to read after a quiet spell (`EVENTS_TIMEOUT_MS`): its copy at once, no shorter wait. */
-const EVENTS_READ: ReadOptions = { staleWhileRefresh: true };
+const EVENTS_READ: ReadOptions = { staleWhileRefresh: true, maxStaleMs: pageStaleMs };
 
 function apiUrl(path: string): string {
 	const base = (VIGIE_API_URL || 'http://127.0.0.1:8080').replace(/\/$/, '');
@@ -1386,10 +1399,10 @@ export const radarListTtl = (radar: Radar | null): number =>
  * The cache headers of a list of radar images: the usual ones, or, while its newest image is provisional, a short life with no
  * `stale-while-revalidate`, so that a browser (or the service worker) asking again within the minute gets the complete image.
  */
-export const radarListHeaders = (radar: Radar | null): Record<string, string> =>
+export const radarListHeaders = (radar: Radar | null, stale = false): Record<string, string> =>
 	radar?.provisional
 		? { 'cache-control': `public, max-age=15, s-maxage=${TTL_S.radarProvisional}` }
-		: cacheHeaders(TTL_S.radar);
+		: cacheHeaders(TTL_S.radar, stale);
 
 /** The images of the rain radar of an area (`/v1/radar/{area}`), kept 5 minutes; null when the gateway has none. */
 export async function getRadar(area: RadarArea = 'france'): Promise<Cached<Radar | null>> {
@@ -2125,8 +2138,19 @@ export function getTvAurora(lat: number, lon: number): Promise<Cached<Aurora>> {
 	);
 }
 
-/** Cache-Control for an answer built from data kept `ttl` seconds: browsers keep it half as long. */
-export function cacheHeaders(ttl: number): Record<string, string> {
+/**
+ * What a browser or a proxy may keep an answer built without the API, or from a copy the API could not read again (`stale`):
+ * 30 s, so that the page or the data come back soon after the API does, and a proxy does not keep the gap for its usual time.
+ */
+export const SHORT_CACHE_CONTROL = 'public, max-age=30, s-maxage=30';
+
+/**
+ * Cache-Control for an answer built from data kept `ttl` seconds: browsers keep it half as long. An answer from a copy the API
+ * could not read again (`stale`) is kept 30 s, with no `stale-while-revalidate`: a proxy must not keep it for the TTL, nor serve
+ * it long after, while the API is down.
+ */
+export function cacheHeaders(ttl: number, stale = false): Record<string, string> {
+	if (stale) return { 'cache-control': SHORT_CACHE_CONTROL };
 	return {
 		'cache-control': `public, max-age=${Math.round(ttl / 2)}, s-maxage=${ttl}, stale-while-revalidate=${ttl * 2}`
 	};

@@ -22,7 +22,7 @@ export const GET: RequestHandler = async ({ params }) => {
 		{ forecast: cached.value, verdicts, stale: cached.stale },
 		{
 			headers: verdicts
-				? cacheHeaders(Math.min(TTL_S.surf, TTL_S.activities))
+				? cacheHeaders(Math.min(TTL_S.surf, TTL_S.activities), cached.stale)
 				: { 'cache-control': 'public, max-age=60, s-maxage=60' }
 		}
 	);

@@ -340,6 +340,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'list.zoomForWarnings': 'Zoom in on Europe, North America or New Zealand to see the official warnings.',
 	'list.loadingWarnings': 'Loading the warnings: {countries}',
 	'list.failedWarnings': 'Warnings unavailable for now: {countries}',
+	'list.staleWarnings': 'Warnings from the last answer received, the source does not answer: {countries}.',
 	'list.loadingWarningsHere': 'Loading the warnings',
 	'list.failedWarningsHere': 'Warnings unavailable for now',
 	'time.ago': '{d} ago',

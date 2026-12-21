@@ -19,7 +19,10 @@ export const GET: RequestHandler = async () => {
 	try {
 		const read = await getActivitiesOverview(null);
 		const overview = { ...read.value, stale: read.value.stale || read.stale };
-		return json({ overview, surf: await surfRead }, { headers: cacheHeaders(TTL_S.seaOverview) });
+		return json(
+			{ overview, surf: await surfRead },
+			{ headers: cacheHeaders(TTL_S.seaOverview, overview.stale) }
+		);
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

@@ -15,7 +15,9 @@ export const GET: RequestHandler = async () => {
 		const { value, stale } = await getCloudField();
 		if (!value) error(502, 'The forecast clouds could not be read');
 		const body: CloudField = { ...value, stale: value.stale || stale };
-		return json(body, { headers: cacheHeaders(body.complete ? CLOUD_TTL_S.field : INCOMPLETE_FIELD_TTL_S) });
+		return json(body, {
+			headers: cacheHeaders(body.complete ? CLOUD_TTL_S.field : INCOMPLETE_FIELD_TTL_S, body.stale)
+		});
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;
