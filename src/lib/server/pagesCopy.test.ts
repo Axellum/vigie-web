@@ -40,6 +40,8 @@ const isReading = (r: unknown): r is Reading =>
 // copy (`stale`), as the cache gives it once the API failed to read it again.
 const spy = vi.hoisted(() => ({
 	old: null as string | null,
+	/** A reader whose API does not answer (an `ApiError`), for a page that then reads something else. */
+	down: null as string | null,
 	made: [] as { reader: string; fetchedAt: number }[]
 }));
 vi.mock('#lib/server/vigie.js', async (importOriginal) => {
@@ -51,6 +53,10 @@ vi.mock('#lib/server/vigie.js', async (importOriginal) => {
 			return [
 				name,
 				(...args: unknown[]) => {
+					if (spy.down === name) {
+						const ApiError = real.ApiError as new (message: string) => Error;
+						return Promise.reject(new ApiError('The recorded API does not answer (test)'));
+					}
 					const out = reader(...args);
 					if (!(out instanceof Promise)) return out;
 					return out.then((r: unknown) => {
@@ -171,6 +177,10 @@ interface Case {
 	params?: (v: Vigie) => Promise<Record<string, string>> | Record<string, string>;
 	/** What this address is, when the page has more than one here. */
 	what?: string;
+	/** The reader whose API does not answer for this address. */
+	down?: string;
+	/** Its Cache-Control from an old copy, when not the 30 s of `SHORT`: never kept (a screen), or none set (`undefined`). */
+	old?: string;
 }
 
 /** A spot of the recorded answers whose forecast the API gives (the first such spot of its list). */
@@ -205,9 +215,10 @@ const CASES: Record<string, Case> = {
 	travel: { url: () => '/travel' },
 	'travel/[cc]': { url: () => '/travel/MQ', params: () => ({ cc: 'MQ' }) },
 	countries: { url: () => '/countries' },
-	tv: { url: async (v) => `/tv?spot=${await spotWithForecast(v)}` },
+	tv: { url: async (v) => `/tv?spot=${await spotWithForecast(v)}`, old: 'no-cache' },
 	'sea/places': { url: () => '/sea/places?type=dive' },
-	screens: { url: () => '/screens' },
+	// It sets no Cache-Control.
+	screens: { url: () => '/screens', old: undefined },
 	'country/[cc]': { url: () => '/country/fr', params: () => ({ cc: 'fr' }) },
 	'country/[cc]/[area]': {
 		url: () => '/country/fr/x',
@@ -229,33 +240,37 @@ const CASES: Record<string, Case> = {
 	},
 	// The pages of a place, chosen in the browser: the hazards and the lists of countries (`placeContext`).
 	near: { url: () => '/near' },
-	home: { url: () => '/home' }
+	home: { url: () => '/home' },
+	// The sea: the verdicts and the surf figures of the pins, a place of the coast with its neighbours, the buoys, the surf spots.
+	'sea/[[activity=activity]]': { url: () => '/sea' },
+	'sea/places/[id]': {
+		url: () => '/sea/places/bathing-bon-secours-4142',
+		params: () => ({ id: 'bathing-bon-secours-4142' })
+	},
+	'sea/buoys': { url: () => '/sea/buoys' },
+	surf: { url: () => '/surf' }
 };
 
 // More addresses of a page listed above, whose load reads otherwise.
 const MORE: [string, Case][] = [
 	// A screen being set up, without a spot: the list of the spots.
-	['tv', { url: () => '/tv', what: 'without a spot' }]
+	['tv', { url: () => '/tv', what: 'without a spot', old: 'no-cache' }],
+	// The surf spots without the overview: the plain list of the spots.
+	['surf', { url: () => '/surf', what: 'without the overview', down: 'getSurfOverview' }]
 ];
 
-// The pages that say an old copy their own way, near what it concerns: the layout does not repeat it. Not all their readings
-// yet: what is left is said, for the next change.
+// The pages that say an old copy their own way, near what it concerns: the layout does not repeat it.
 const OWN_WAY: Record<string, string> = {
-	// Its alerts and warnings, in its list (`list.staleHazards`, `StaleWarnings`), kept by the browser under the same bound.
+	// Its alerts and warnings, in its list (`list.staleHazards`, `StaleWarnings`), kept by the browser under the same bound; its
+	// Cache-Control, tested below.
 	'': 'the home map',
-	// `overview.stale` and `data.stale`, in their own words, beside the data they concern; their Cache-Control stays at its usual
-	// time with an old copy.
-	'sea/[[activity=activity]]': 'the sea map: not yet the surf figures of its pins (`read.stale`)',
-	'sea/buoys': 'the buoys',
-	'sea/places/[id]': 'a place of the coast: not yet the place itself (`found`) nor its neighbours',
-	surf: 'the surf spots: not yet the list of spots it falls back to (`getSurfSpots`)',
 	// When its data were read, on its banner (`freshLabel`); it needs an account (a database).
 	'tv/p/[token]': 'the screen of a shared page'
 };
 
 // The pages that read the API and are not loaded here, with why.
 const NOT_HERE: Record<string, string> = {
-	// Its `copy` is that of `placeContext`, loaded here through /near and /home.
+	// Its `copy` is that of `placeContext`, loaded here through /near and /home; me/copy.test.ts loads it without a database.
 	me: 'needs an account (a database)',
 	// The list of the served countries only (`servedCodes`), for the map of the zones: it does not say its copy.
 	account: 'needs an account; the served countries only',
@@ -305,6 +320,7 @@ async function loadPage(route: string, c: Case, v: Vigie) {
 	const { load } = await loads[`../../routes/${route ? `${route}/` : ''}+page.server.ts`]();
 	let headers: Record<string, string> = {};
 	spy.made = [];
+	spy.down = c.down ?? null;
 	const data = await load({
 		params,
 		url,
@@ -312,6 +328,7 @@ async function loadPage(route: string, c: Case, v: Vigie) {
 		setHeaders: (h: Record<string, string>) => (headers = { ...headers, ...h }),
 		parent: async () => ({})
 	} as never);
+	spy.down = null;
 	return { data, cache: headers['cache-control'], made: [...spy.made] };
 }
 
@@ -320,19 +337,27 @@ describe('every page read through the cache of the site gives the layout its old
 		expect(readingRoutes()).toEqual(Object.keys({ ...CASES, ...OWN_WAY, ...NOT_HERE }).sort());
 	});
 
-	it('/: the home map says its old alerts itself, and gives the browser when the site last read them fresh', async () => {
+	it('/: the home map says its old alerts itself, gives the browser their age, and is kept 30 s', async () => {
 		const v = await import('#lib/server/vigie.js');
 		spy.old = null;
 		const home: Case = { url: () => '/' };
-		expect((await loadPage('', home, v)).data).toMatchObject({ stale: false });
+		const fresh = await loadPage('', home, v);
+		expect(fresh.data).toMatchObject({ stale: false });
+		expect(fresh.cache).toBe('public, max-age=30, s-maxage=60');
 		spy.old = 'getHazards';
 		const old = await loadPage('', home, v);
 		const read = old.made.find((m) => m.reader === 'getHazards');
+		// When the site last read them fresh, and when it made the page: their age, on the server's clock alone.
 		expect(old.data).toMatchObject({
 			stale: true,
 			hazardsReadAt: Math.floor((read?.fetchedAt ?? NaN) / 1000)
 		});
+		expect(typeof old.data.now).toBe('number');
 		expect(old.data.copy).toBeUndefined();
+		expect(old.cache).toBe(SHORT);
+		// An old copy of the lists of countries too.
+		spy.old = 'getUncovered';
+		expect((await loadPage('', home, v)).cache).toBe(SHORT);
 		spy.old = null;
 	});
 
@@ -350,7 +375,7 @@ describe('every page read through the cache of the site gives the layout its old
 				const first = old.made.filter((m) => m.reader === reader).map((m) => Math.floor(m.fetchedAt / 1000));
 				expect(old.data.copy, `${reader} from an old copy`).toEqual({ stale: true, at: Math.min(...first) });
 				// Kept 30 s, or not kept at all (a screen, the page that sets one up), never for its usual time.
-				expect([SHORT, 'no-cache', undefined], `${reader}: Cache-Control`).toContain(old.cache);
+				expect(old.cache, `${reader}: Cache-Control`).toBe('old' in c ? c.old : SHORT);
 			}
 			spy.old = null;
 		}, 30_000);
@@ -416,17 +441,16 @@ const DATA: Record<string, Case> = {
 		url: () => '/data/warning/fr/x.json',
 		params: async (v) => ({ cc: 'fr', id: (await frenchWarning(v)).id })
 	},
+	'sea.json': { url: () => '/data/sea.json' },
 	'warnings.json': { url: () => '/data/warnings.json?cc=FR' },
 	'warnings/[cc].json': { url: () => '/data/warnings/fr.json', params: () => ({ cc: 'fr' }) },
 	'wind-field.json': { url: () => '/data/wind-field.json' },
 	'wind.json': { url: () => '/data/wind.json?bbox=-6,41,10,52' }
 };
 const DATA_NOT_HERE: Record<string, string> = {
-	// Its answer says `stale`, but its towns are read cell by cell (`getTowns`), not as one reading with its time.
-	'towns.json': 'the towns, read cell by cell',
-	// An old copy of the surf overview (the figures of the pins) is neither said nor kept shorter: the next change, with the sea
-	// pages (`read.stale` of the sea map).
-	'sea.json': 'the sea map: not yet its surf overview'
+	// Its towns are read cell by cell (`getTowns`), not as one reading with its time: an old copy of one of them is said in its
+	// answer and keeps it 30 s, tested in staleRoutes.test.ts (the answer) and vigie.test.ts (`getTowns`).
+	'towns.json': 'the towns, read cell by cell: tested elsewhere'
 };
 
 /** The folders under src/routes/data of the answers that set a Cache-Control from the cache. */

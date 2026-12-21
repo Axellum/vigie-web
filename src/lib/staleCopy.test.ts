@@ -66,17 +66,33 @@ describe('keptWarnings', () => {
 });
 
 describe('freshAtOfLoad', () => {
-	it('is now for a fresh page, when the site last read it for an old copy, unknown without that time', () => {
-		expect(freshAtOfLoad(false, 1_000, 5_000_000)).toBe(5_000_000);
-		expect(freshAtOfLoad(true, 1_000, 5_000_000)).toBe(1_000_000);
-		expect(freshAtOfLoad(true, null, 5_000_000)).toBeUndefined();
+	it('is now for a fresh page, now less the age of an old copy, unknown without its times', () => {
+		expect(freshAtOfLoad(false, 1_000, 1_600, 5_000_000)).toBe(5_000_000);
+		// Read fresh at 1 000 s, the page made at 1 600 s: 600 s old when made.
+		expect(freshAtOfLoad(true, 1_000, 1_600, 5_000_000)).toBe(4_400_000);
+		expect(freshAtOfLoad(true, null, 1_600, 5_000_000)).toBeUndefined();
+		expect(freshAtOfLoad(true, 1_000, null, 5_000_000)).toBeUndefined();
 	});
 
 	it("keeps a page loaded from an old copy until the bound counted from the site's last good reading", () => {
 		const bound = pageStaleMs(60_000);
 		const readAtS = 1_797_800_000;
-		const at = freshAtOfLoad(true, readAtS, readAtS * 1000 + 600_000);
+		const servedAtS = readAtS + 600;
+		const at = freshAtOfLoad(true, readAtS, servedAtS, servedAtS * 1000);
 		expect(keptOnFailure(at, readAtS * 1000 + bound - 1, bound)).toBe(true);
 		expect(keptOnFailure(at, readAtS * 1000 + bound, bound)).toBe(false);
+	});
+
+	it("counts on the server's clock: a browser an hour late or early keeps the copy just as long", () => {
+		const bound = pageStaleMs(60_000);
+		const readAtS = 1_797_800_000;
+		const servedAtS = readAtS + 600;
+		for (const skew of [-H, 0, H]) {
+			const browserNow = servedAtS * 1000 + skew;
+			const at = freshAtOfLoad(true, readAtS, servedAtS, browserNow);
+			// Kept until the bound past the last good reading, on the browser's own clock.
+			expect(keptOnFailure(at, browserNow + bound - 600_000 - 1, bound), `${skew}`).toBe(true);
+			expect(keptOnFailure(at, browserNow + bound - 600_000, bound), `${skew}`).toBe(false);
+		}
 	});
 });

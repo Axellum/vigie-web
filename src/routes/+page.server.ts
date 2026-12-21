@@ -1,3 +1,4 @@
+import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import { ApiError, eventsNow, getHazards, getUncovered, servedCodes } from '#lib/server/vigie.js';
 import type { HazardsData, UncoveredCountry } from '#lib/types.js';
 import type { PageServerLoad } from './$types';
@@ -27,7 +28,11 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 	}
 	// The world in events as last read (null before the first reading: the page then asks for it itself).
 	const events = eventsNow();
-	setHeaders({ 'cache-control': 'public, max-age=30, s-maxage=60' });
+	// The map says an old copy of its hazards in its own list (not the layout's note): the page is then kept 30 s, as is one made
+	// from an old copy of the lists of countries.
+	setHeaders({
+		'cache-control': pageCacheControl(pageCopy(result, uncoveredResult), 'public, max-age=30, s-maxage=60')
+	});
 	return {
 		hazards,
 		served,

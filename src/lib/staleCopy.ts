@@ -26,14 +26,18 @@ export function keptOnFailure(freshAt: number | undefined, now: number, boundMs:
 }
 
 /**
- * When data a page was rendered with were last read fresh, for `keptOnFailure` (ms): now for a fresh reading; for an old copy of
- * the site, when the site last read it fresh (`readAtS`, seconds, as the site's own bound counts), unknown without it.
+ * When data a page was rendered with were last read fresh, for `keptOnFailure` (ms, on the browser's clock `now`): now for a fresh
+ * reading; for an old copy of the site, `now` less its age, counted on the server's clock alone, from when the site last read it
+ * fresh (`readAtS`) to when it made the page (`servedAtS`, seconds both), as the site's own bound counts it: a browser whose clock
+ * is wrong keeps it no longer and no shorter. Unknown without both times.
  */
 export function freshAtOfLoad(
 	stale: boolean,
 	readAtS: number | null | undefined,
+	servedAtS: number | null | undefined,
 	now: number
 ): number | undefined {
 	if (!stale) return now;
-	return readAtS != null ? readAtS * 1000 : undefined;
+	if (readAtS == null || servedAtS == null) return undefined;
+	return now - Math.max(0, servedAtS - readAtS) * 1000;
 }

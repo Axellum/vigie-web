@@ -183,11 +183,12 @@
 	let hazardsDisclaimer = $derived<string | null>(data.hazards?.disclaimer ?? null);
 	// The hazards from a copy the site could not read again are said old, with the time of their bulletin; kept on show when
 	// they cannot be read again only while they were last read fresh less than the bound ago (`keptOnFailure`), else they leave.
-	// A page loaded from such a copy counts from when the site last read it fresh (`hazardsReadAt`), as the site itself does.
+	// A page loaded from such a copy counts from when the site last read it fresh (`hazardsReadAt`), as the site itself does: its age
+	// on the server's clock (`data.now`, when the page was made), carried to the browser's.
 	let hazardsStale = $derived(data.stale);
 	let hazardsGenerated = $derived<number | null>(data.hazards?.generated ?? null);
 	let hazardsFreshAt = $derived<number | undefined>(
-		data.hazards ? freshAtOfLoad(data.stale, data.hazardsReadAt, Date.now()) : undefined
+		data.hazards ? freshAtOfLoad(data.stale, data.hazardsReadAt, data.now, Date.now()) : undefined
 	);
 	let hazardsDown = $derived(data.hazards === null);
 	// The site keeps the hazards 60 s (`TTL_S.hazards`): three hours.

@@ -9,8 +9,13 @@ import type { RequestHandler } from './$types';
  * so that the place stays in the browser. Without the surf overview the pins keep their verdicts, as on the sea page.
  */
 export const GET: RequestHandler = async () => {
+	// An old copy of the surf overview keeps the answer 30 s too, as one of the verdicts does.
+	let surfStale = false;
 	const surfRead = getSurfOverview().then(
-		(read): SurfSpotNow[] => read.value.spots,
+		(read): SurfSpotNow[] => {
+			surfStale = read.stale;
+			return read.value.spots;
+		},
 		(e): null => {
 			if (e instanceof ApiError) return null;
 			throw e;
@@ -19,10 +24,9 @@ export const GET: RequestHandler = async () => {
 	try {
 		const read = await getActivitiesOverview(null);
 		const overview = { ...read.value, stale: read.value.stale || read.stale };
-		return json(
-			{ overview, surf: await surfRead },
-			{ headers: cacheHeaders(TTL_S.seaOverview, overview.stale) }
-		);
+		const surf = await surfRead;
+		const stale = overview.stale || surfStale;
+		return json({ overview, surf }, { headers: cacheHeaders(TTL_S.seaOverview, stale) });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;
