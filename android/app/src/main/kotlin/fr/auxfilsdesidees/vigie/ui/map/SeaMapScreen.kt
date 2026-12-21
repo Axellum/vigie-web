@@ -483,7 +483,7 @@ fun SeaMapScreen(
   // The towns' pills at the moment chosen; none while the layer is off.
   val pills = remember(towns) { towns.pills }
   LaunchedEffect(style, pills) { style?.let { MapLayers.showTowns(it, pills, context) } }
-  // Open-ocean EOT20 tide field layers: shaded hillshade, isolines, or 3D coastal prisms.
+  // Open-ocean tide field layers: shaded hillshade, isolines, or 3D coastal prisms.
   LaunchedEffect(style, tide.on, tide.style, tide.bitmap, tide.vectorsGeoJson, tide.prismsGeoJson, tide.gridQuad, tide.isLight) {
     style?.let { MapLayers.showTideField(it, tide) }
   }
@@ -827,7 +827,7 @@ fun SeaMapScreen(
           meteo?.let { stringResource(R.string.map_credits_meteo_france, it) to LICENCE_OUVERTE },
           // The forecast's own credit, without a licence: the one of PIAF is not checked yet (the API's `SOURCES.md`).
           if (piaf) stringResource(R.string.map_credits_piaf) to null else null,
-          if (tide.on && tide.meta != null) (tide.meta?.attribution?.takeIf { it.isNotBlank() } ?: stringResource(R.string.map_credits_tides)) to null else null,
+          tide.meta?.takeIf { tide.on }?.let { TideFieldWords.credit(it, resources::getString) { id, m -> resources.getString(id, m) } to null },
         )
       // The credits in short, always on screen; touched, the menu opens on all of them.
       val shortCredits =
@@ -842,7 +842,7 @@ fun SeaMapScreen(
           ),
           if (meteo != null || piaf || townsShown) stringResource(R.string.map_credits_short_meteo) else null,
           if (townsShown) stringResource(R.string.map_credits_short_towns) else null,
-          if (tide.on && tide.meta != null) stringResource(R.string.map_credits_short_tides) else null,
+          tide.meta?.takeIf { tide.on }?.let { TideFieldWords.short(it, resources::getString) },
         ).joinToString(" · ")
       val lightMap = ui.background == MapBackground.PlanIgn
       val credits: @Composable () -> Unit = {
@@ -1611,7 +1611,7 @@ private fun WindPage(weather: MapWeatherModel.State, flow: WindFieldModel.State,
   }
 }
 
-/** The open-ocean tide field page: toggle, style chips (Relief / Isolines / 3D prisms), status and EOT20 legend. */
+/** The open-ocean tide field page: toggle, style chips (Relief / Isolines / 3D prisms), status and legend with its model. */
 @Composable
 private fun TidesPage(
   tide: TideFieldModel.State,
@@ -1663,13 +1663,8 @@ private fun TidesPage(
       MenuNote(stringResource(R.string.map_tides_loading), indent = false)
     else -> {
       if (tide.failed) MenuNote(stringResource(R.string.map_tides_failed), indent = false)
-      val legend =
-        when (tide.style) {
-          TideFieldStyle.Shaded -> R.string.map_tides_legend_shaded
-          TideFieldStyle.Isolines -> R.string.map_tides_legend_isolines
-          TideFieldStyle.Prisms -> R.string.map_tides_legend_prisms
-        }
-      MenuNote(stringResource(legend), indent = false)
+      val resources = LocalResources.current
+      MenuNote(TideFieldWords.legend(tide.style, tide.meta?.model, resources::getString) { id, m -> resources.getString(id, m) }, indent = false)
     }
   }
 }

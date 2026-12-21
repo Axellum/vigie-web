@@ -568,7 +568,7 @@ class SeaMapReader(
   /** The image of one grid (a PNG), on the site: it never changes, its address holds its hour. */
   suspend fun windFieldImage(level: FieldLevel): ByteArray = fetchBytes("$siteUrl${level.image}")
 
-  /** Open-ocean EOT20 tide field metadata (`/data/tide-field.json`); null on 404 (not served by this API). */
+  /** Open-ocean tide field metadata (`/data/tide-field.json`); null on 404 (not served by this API). */
   suspend fun tideFieldMeta(): TideFieldMeta? =
     try {
       TideField.parseMeta(fetch("$siteUrl/data/tide-field.json"))

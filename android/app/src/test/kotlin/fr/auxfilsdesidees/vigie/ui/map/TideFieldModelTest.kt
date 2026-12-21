@@ -32,6 +32,7 @@ class TideFieldModelTest {
   private var nowMs = 1_700_000_000_000L
   private val asked = mutableListOf<String>()
   private var metaStatus = 200
+  private var metaJson = TideFieldTest.META_JSON
   private var gridStatus = 200
   private var lastRasterSize: Pair<Int, Int>? = null
   private var renderCalls = 0
@@ -48,7 +49,7 @@ class TideFieldModelTest {
       fetch = { url ->
         asked += url
         if (metaStatus != 200) throw ApiException(metaStatus)
-        TideFieldTest.META_JSON
+        metaJson
       },
     )
 
@@ -108,6 +109,32 @@ class TideFieldModelTest {
     val reloaded = model(backgroundScope, kept)
     assertTrue(reloaded.state.value.on)
     assertEquals(TideFieldStyle.Prisms, reloaded.state.value.style)
+  }
+
+  @Test
+  fun `the boxes keep within the latitudes the grid covers, as its metadata says them`() = runTest {
+    // A grid from 80 S to 80 N (FES2022b), where the default is 66.
+    metaJson = TideFieldTest.META_JSON.replace("\"latBounds\": [-66, 66]", "\"latBounds\": [-80, 80]")
+    val m = model(backgroundScope)
+    // A view of the Barents Sea before the metadata arrive: snapped again when they do.
+    m.move(GeoBox(15.0, 70.5, 35.0, 77.0))
+    m.show(true)
+    runCurrent()
+    assertEquals(2, asked.size)
+    assertTrue(asked[1], asked[1].contains("bbox=10%2C70%2C40%2C80&"))
+
+    // Moved once the metadata are known: snapped within them, not within 66 N (which gave the world).
+    asked.clear()
+    m.move(GeoBox(-25.0, 66.5, -12.0, 71.0))
+    runCurrent()
+    assertEquals(1, asked.size)
+    assertTrue(asked[0], asked[0].contains("bbox=-30%2C60%2C-10%2C80&"))
+
+    // The whole world is within the grid's latitudes too.
+    asked.clear()
+    m.move(null)
+    runCurrent()
+    assertTrue(asked.single(), asked.single().contains("bbox=-180%2C-80%2C180%2C80&"))
   }
 
   @Test

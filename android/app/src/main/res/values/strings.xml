@@ -589,17 +589,20 @@
     <string name="places_manage">Gérer mes lieux</string>
     <string name="route_remove_stop">Retirer l\'étape %1$d</string>
     <string name="map_menu_tides">Marées</string>
-    <string name="map_tides_detail">Onde de marée au large (modèle EOT20)</string>
+    <string name="map_tides_detail">Onde de marée au large</string>
     <string name="map_tides_style_label">Style des marées</string>
     <string name="map_tides_style_shaded">Relief</string>
     <string name="map_tides_style_isolines">Isolignes</string>
     <string name="map_tides_style_prisms">Prismes 3D</string>
-    <string name="map_tides_legend_shaded">Relief ombré de la hauteur (MSL) ; trait lumineux : pleine mer, tirets : +1 h et +2 h. Modèle EOT20, pas pour la navigation.</string>
-    <string name="map_tides_legend_isolines">Crête de pleine mer (trait clair), basse mer (tirets violets), ruban côtier vert montant / violet descendant. Modèle EOT20, pas pour la navigation.</string>
-    <string name="map_tides_legend_prisms">Colonnes côtières 3D extrudées (hauteur relative au niveau moyen, surbrillance à la pleine mer). Modèle EOT20, pas pour la navigation.</string>
+    <string name="map_tides_legend_shaded">Relief ombré de la hauteur (MSL) ; trait lumineux : pleine mer, tirets : +1 h et +2 h.</string>
+    <string name="map_tides_legend_isolines">Courbes de hauteur de −4 à +4 m (MSL), crête de pleine mer (trait clair), +1 h et +2 h (tirets clairs), basse mer (tirets violets).</string>
+    <string name="map_tides_legend_prisms">Colonnes côtières 3D extrudées (hauteur relative au niveau moyen, surbrillance à la pleine mer).</string>
+    <string name="map_tides_tail_model">Modèle %1$s, pas pour la navigation.</string>
+    <string name="map_tides_tail">Pas pour la navigation.</string>
     <string name="map_tides_loading">Chargement de l\'onde de marée…</string>
     <string name="map_tides_unavailable">La couche d\'onde de marée n\'est pas disponible sur ce serveur.</string>
     <string name="map_tides_failed">La carte d\'onde de marée n\'a pas pu être chargée.</string>
-    <string name="map_credits_tides">Marées · calcul Vigie (modèle EOT20)</string>
-    <string name="map_credits_short_tides">EOT20</string>
+    <string name="map_credits_tides">Marées · calcul Vigie</string>
+    <string name="map_credits_tides_model">Marées · calcul Vigie (modèle %1$s)</string>
+    <string name="map_credits_short_tides">Marées</string>
 </resources>

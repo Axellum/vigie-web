@@ -22,7 +22,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Reactive controller for the open-ocean EOT20 tide field layers (`vigie-api` ADR 0104, `vigie-web#459`).
+ * Reactive controller for the open-ocean tide field layers (`vigie-api` ADR 0104, `vigie-web#459`).
+ * The boxes are snapped within the latitudes the grid covers (`latBounds` of its metadata), as on the site.
  * Loads `/data/tide-field.json` once per hour and `/data/tide-field/grid.bin?bbox=...&v=...` per 10°-snapped box,
  * keeping an LRU cache of [MAX_CACHED_GRIDS] decoded slices. All harmonic evaluation, vector extraction and bitmap
  * rendering execute off the main thread on [work].
@@ -65,6 +66,8 @@ class TideFieldModel(
   val state: StateFlow<State> = _state.asStateFlow()
 
   private var box: String = TideField.WORLD_BOX
+  /** The last view of the map, snapped again when the metadata (and its latitudes) arrive. */
+  private var lastView: GeoBox? = null
   private var metaAt = 0L
   private var metaLoading = false
   private val inFlight = HashSet<String>()
@@ -118,7 +121,8 @@ class TideFieldModel(
 
   /** Updates the visible map bounds, snapping to a 10° grid and fetching a slice only when needed. */
   fun move(view: GeoBox?) {
-    val snapped = TideField.snapBox(view)
+    lastView = view
+    val snapped = snap(view, _state.value.meta)
     if (snapped == box) return
     box = snapped
     if (_state.value.on) sync()
@@ -165,6 +169,7 @@ class TideFieldModel(
           failedBoxes.clear()
         }
         _state.update { it.copy(meta = meta, loading = false, failed = false, unavailable = false) }
+        box = snap(lastView, meta)
         if (_state.value.on) ensureGrid(meta.version, box)
       } catch (err: CancellationException) {
         throw err
@@ -175,6 +180,10 @@ class TideFieldModel(
       }
     }
   }
+
+  /** [view] snapped within the latitudes of the grid [meta] describes; the default ones until it is known. */
+  private fun snap(view: GeoBox?, meta: TideFieldMeta?): String =
+    if (meta != null) TideField.snapBox(view, meta.latBounds) else TideField.snapBox(view)
 
   private fun ensureGrid(version: String, bbox: String) {
     val key = "$version:$bbox"

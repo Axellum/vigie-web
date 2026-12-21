@@ -88,6 +88,15 @@ class TideFieldTest {
   }
 
   @Test
+  fun `the model is the one the grid names, never one by default`() {
+    assertEquals("EOT20", TideField.parseMeta(META_JSON).model)
+    assertEquals("FES2022b", TideField.parseMeta(META_JSON.replace("\"EOT20\"", "\" FES2022b \"")).model)
+    // No model said, or an empty one: none named (it was « EOT20 » by default).
+    assertEquals(null, TideField.parseMeta(META_JSON.replace("\"model\": \"EOT20\",", "")).model)
+    assertEquals(null, TideField.parseMeta(META_JSON.replace("\"model\": \"EOT20\"", "\"model\": \" \"")).model)
+  }
+
+  @Test
   fun `parses even and odd sized vtid-1 buffers safely`() {
     val even = TideField.parseVtid(makeVtid(4, 4), "abc123")
     assertEquals(4, even.width)
