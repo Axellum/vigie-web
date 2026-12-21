@@ -161,8 +161,8 @@ object DetailsBoard {
    */
   fun minuteBar(r: Double): Float = if (r > 0) (36 * sqrt(r / RainRate.HEAVY)).coerceIn(5.0, 48.0).toFloat() else 3f
 
-  /** The foot of the bars of the hour in their block, where [rainMarks] are measured from (`MinutesBlock`). */
-  private const val MINUTES_FOOT = 50f
+  /** The foot of the bars of the hour in their block (`MinutesBlock`), where [rainMarks] are measured from. */
+  const val MINUTES_FOOT = 50f
 
   // ------------------------------------------------------------------------------------------------ by quarter hour
 

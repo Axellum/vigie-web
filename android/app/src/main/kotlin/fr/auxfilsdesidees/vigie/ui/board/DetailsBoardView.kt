@@ -234,7 +234,7 @@ private fun MinutesBlock(m: DetailsBoard.Minutes, w: Float, pal: BoardPalette) {
       val gap = 4f
       val each = (bw - gap * (n - 1)) / n
       m.bars.forEachIndexed { i, b ->
-        bar(if (b.r > 0) pal.rainOf(b.r) else pal.hollow, i * (each + gap), 50f, each, DetailsBoard.minuteBar(b.r), 4f, 2f)
+        bar(if (b.r > 0) pal.rainOf(b.r) else pal.hollow, i * (each + gap), DetailsBoard.MINUTES_FOOT, each, DetailsBoard.minuteBar(b.r), 4f, 2f)
       }
       m.labels.forEachIndexed { i, l ->
         if (l.text.isEmpty()) return@forEachIndexed
