@@ -1,0 +1,1 @@
+- The weather of a ski area's top names its wind for what it is: the model's wind 10 m above the ground of its cell near the area, not the wind of the summit (« Vent (10 m) : 12 km/h », "Wind (10 m): 12 km/h"). A gust known alone reads « Vent (10 m) : rafales 40 km/h ».

@@ -308,6 +308,8 @@ test('ski areas layer: snow-proportional icons, decluttering by lifts, SkiAreaCa
 	// between 2026-12-09 and 2026-12-21, the block visible and empty).
 	await expect(page.getByTestId('ski-summit-weather')).toContainText('-6°C');
 	await expect(page.getByTestId('ski-summit-weather')).toContainText('4 km/h');
+	// The wind named for what it is: the model's wind, 10 m above the ground of its cell, never the summit's (ADR 0103 of the API).
+	await expect(page.getByTestId('ski-summit-weather')).toContainText('Vent (10\u00a0m)\u00a0:');
 
 	// Zero direct upstream calls from browser.
 	expect(requests.some((u) => u.includes(':18181') || u.includes('open-meteo.com'))).toBe(false);

@@ -4,7 +4,7 @@
 	import { calendarDay, number, percent } from '#lib/format.js';
 	import { countryName, translator, type Lang } from '#lib/i18n.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
-	import { summitWind } from '#lib/skiAreas.js';
+	import { areaWind } from '#lib/skiAreas.js';
 	import type { PointWeather, SkiAreaSummary } from '#lib/types.js';
 	import { skyLabel } from '#lib/weather.js';
 
@@ -222,7 +222,7 @@
 				<p class="muted small">{tr('ski.summitFailed')}</p>
 			{:else if summit.status === 'ok'}
 				{@const cur = summit.data.current}
-				{@const wind = cur ? summitWind(lang, cur) : ''}
+				{@const wind = cur ? areaWind(lang, cur) : ''}
 				<div class="summit-weather" data-testid="ski-summit-weather">
 					{#if cur}
 						<p class="summit-temp">
