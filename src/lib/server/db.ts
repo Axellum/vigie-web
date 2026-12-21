@@ -74,6 +74,13 @@ export class MigrationFailed extends Error {
 	}
 }
 
+/**
+ * The classes of SQLSTATE that say the database could not do it now, not that it refuses it: the connection (08), a rollback
+ * it chose (40: serialization, deadlock), its resources (53: disk full, out of memory), an operator's stop or cancel (57: its
+ * shutdown 57P01, 57014) and a fault of the system (58). A migration stopped by one is tried again at the next use.
+ */
+const PASSING = new Set(['08', '40', '53', '57', '58']);
+
 export function accountsEnabled(): boolean {
 	return Boolean(DATABASE_URL);
 }
@@ -91,8 +98,9 @@ async function migrate(sql: Sql): Promise<void> {
 			try {
 				await tx.unsafe(m.sql);
 			} catch (e) {
-				// An error the database gives, not one of the connection: that one is tried again at the next use.
-				if (e instanceof postgres.PostgresError) throw new MigrationFailed(m.id, e);
+				// The database refuses it: kept. Its connection lost, or the database unable to do it now: tried again.
+				if (e instanceof postgres.PostgresError && !PASSING.has(String(e.code).slice(0, 2)))
+					throw new MigrationFailed(m.id, e);
 				throw e;
 			}
 			await tx.unsafe('insert into schema_migrations (id) values ($1)', [m.id]);

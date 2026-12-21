@@ -139,6 +139,36 @@ describe('the migrations of the accounts', () => {
 		expect(log).not.toHaveBeenCalled();
 	}, 120_000);
 
+	it('a migration the database cannot do now (stopped, cancelled, disk full, deadlock) is not kept: the next use tries again', async () => {
+		for (const [code, message] of [
+			['57P01', 'terminating connection due to administrator command'],
+			['57014', 'canceling statement due to user request'],
+			['53100', 'could not extend file: No space left on device'],
+			['40P01', 'deadlock detected']
+		]) {
+			// The last migration stands for one that the database stops with this error.
+			vi.doMock(`./migrations/${LAST}.sql?raw`, () => ({
+				default: `do $$ begin raise exception using errcode = '${code}', message = '${message}'; end $$`
+			}));
+			const port = await freePort();
+			await database(port);
+			env.url = `postgres://postgres@127.0.0.1:${port}/postgres`;
+			const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const { db, MigrationFailed } = await site();
+			const first = await db().catch((e: unknown) => e);
+			const second = await db().catch((e: unknown) => e);
+			expect(first, code).toMatchObject({ code });
+			expect(first, code).not.toBeInstanceOf(MigrationFailed);
+			expect(second, code).toMatchObject({ code });
+			expect(second, code).not.toBe(first);
+			expect(log, code).not.toHaveBeenCalled();
+			for (const o of open.splice(0).reverse()) await o.close();
+			vi.restoreAllMocks();
+			vi.doUnmock(`./migrations/${LAST}.sql?raw`);
+			vi.resetModules();
+		}
+	}, 240_000);
+
 	it('a database that cannot be reached is tried again at the next use', async () => {
 		const port = await freePort();
 		env.url = `postgres://postgres@127.0.0.1:${port}/postgres`;
