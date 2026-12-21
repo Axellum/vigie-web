@@ -200,18 +200,18 @@ const TEXT = {
     sf_faces: 'La plage regarde vers {d} · {deg}°', sf_key_swell: 'Houle de {d}', sf_key_wind: 'Vent de {d}', sf_score_of: 'sur {n}',
     sf_head_on: 'de face', sf_bias: 'de biais', sf_off: 'hors de l\u2019axe', sf_swell_chip: 'Houle {w} · {a}°', sf_wind_chip: 'Vent {w}',
     sf_rising: 'montante', sf_falling: 'descendante', sf_bottom_k: 'Fond', sf_b_sand: 'Sable', sf_b_rock: 'Roche', sf_b_gravel: 'Gravier', sf_b_mixed: 'Mixte', sf_b_mud: 'Vase',
-    sf_survey_d: 'levé 2020-2022', sf_cut_k: 'Coupe du fond', sf_calc: 'calculé', sf_cut_label: 'COUPE · LEVÉ 2020-2022',
+    sf_survey_d: 'levé {y}', sf_survey_d_any: 'levé du fond', sf_cut_k: 'Coupe du fond', sf_calc: 'calculé', sf_cut_label: 'COUPE · LEVÉ {y}', sf_cut_label_any: 'COUPE DU FOND',
     sf_breaks_at: 'Déferle à \u2248\u00A0{m}\u00A0m', sf_breaks_line: 'La vague casse à environ {m}\u00A0m du spot, par {h}\u00A0m de fond (estimation).',
     sf_breaks_none: 'La houle ne trouve pas assez de fond pour déferler sur ce profil.', sf_breaks_unknown: 'Hauteur de la houle inconnue : pas de déferlement estimé.',
     sf_ind_k: 'Ce que dit le profil', sf_slope: 'Pente du haut de plage', sf_shore: 'Trait de côte (0 m IGN69)', sf_at_m: 'à {m}\u00A0m',
     sf_bar: 'Barre de sable', sf_bar_v: '{a}\u00A0m, crête à {d}\u00A0m', sf_bar_none: 'non repérée', sf_deep300: 'Profondeur à 300\u00A0m',
     sf_nofloor: 'Pas de levé du fond pour cette plage : la houle et le vent sont donnés, pas la coupe.',
     sf_out_k: 'Les prochaines heures', sf_out_d: 'houle, note de Vigie, marée', sf_best: 'Meilleur : {t}', sf_days_k: 'Jour par jour', sf_best_h: 'meilleur {t} · {p}/{n}',
-    sf_note: 'Le fond est celui d\u2019un levé de 2020-2022 : une barre de sable bouge en quelques jours après une tempête. Le déferlement est une estimation, la note est calculée par Vigie : ni l\u2019un ni l\u2019autre ne remplacent les consignes de sécurité.',
+    sf_note_floor: 'Le fond est celui d\u2019un levé de {y} : une barre de sable bouge en quelques jours après une tempête.', sf_note_floor_any: 'Le fond est celui d\u2019un levé : une barre de sable bouge en quelques jours après une tempête.', sf_note: 'Le déferlement est une estimation, la note est calculée par Vigie : ni l\u2019un ni l\u2019autre ne remplacent les consignes de sécurité.', sf_note_rating: 'La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.', sf_not_nav: 'pas pour la navigation',
     pl_sea: 'Mer {w}', pl_wind_sub: 'vent {w} de {v}\u00A0km/h', pl_wind_sub0: 'vent de {v}\u00A0km/h',
-    pl_sand_now: 'de sable maintenant', pl_sand_high: 'à pleine mer', pl_sand_low: 'à basse mer', pl_cut_label: 'PLAGE EN COUPE · LEVÉ 2020-2022',
+    pl_sand_now: 'de sable maintenant', pl_sand_high: 'à pleine mer', pl_sand_low: 'à basse mer', pl_cut_label: 'PLAGE EN COUPE · LEVÉ {y}', pl_cut_label_any: 'PLAGE EN COUPE',
     pl_sand_of: '\u2248\u00A0{m}\u00A0m de sable', pl_high_level: 'pleine mer {v}\u00A0m', pl_low_level: 'basse mer {v}\u00A0m', pl_tide_now: '{v}\u00A0m maintenant',
-    pl_cut_note: 'Le sable est celui du profil levé en 2020-2022. La marée de Vigie est posée sur l\u2019IGN69 comme si c\u2019était le niveau moyen : l\u2019écart n\u2019est pas calculé. Pied de dune : repère à +4\u00A0m IGN69.',
+    pl_cut_survey: 'Le sable est celui du profil levé en {y}.', pl_cut_survey_any: 'Le sable est celui du profil levé.', pl_cut_note: 'La marée de Vigie est posée sur l\u2019IGN69 comme si c\u2019était le niveau moyen : l\u2019écart n\u2019est pas calculé. Pied de dune : repère à +4\u00A0m IGN69.',
     pl_rain_k: 'Pluie', pl_dry: 'Sec', pl_this_hour: 'cette heure', pl_dry_day: 'sec', pl_fish_d: 'marée basse', pl_baines_key: 'baïnes en orange',
     pl_hours_k: 'Les heures qui viennent', pl_hours_d: 'ciel, pluie, vent km/h', pl_days_k: 'Les jours qui viennent', pl_days_d: 'ciel, pluie, vent, mer',
     pl_note: 'Marée calculée par Vigie, pas pour la navigation. Les courants de baïne suivent la règle du site (de 3 h avant à 3 h après la basse mer) : ils ne sont pas observés. Vigie ne remplace ni les consignes des sauveteurs ni la vigilance officielle.',
@@ -282,7 +282,13 @@ const TEXT = {
     station_n: 'Station {n}', mtn_now: 'en ce moment', mtn_from: 'dès {t}', mtn_snow_down: 'Neige {w} jusqu\u2019au pied',
     mtn_snow_top: 'Neige {w} en haut, pluie en bas', mtn_rain: 'Pluie {w} jusqu\u2019en haut', mtn_snow: 'Neige {w}', mtn_rain_only: 'Pluie {w}',
     mtn_dry: 'Sec pour 24&nbsp;h', mtn_fine: 'grand beau {d}', iso0: 'Iso 0', iso_up: 'jusqu\u2019à {v} {d}', iso_down: 'descend à {v} {d}',
-    iso_steady: 'stable sur 3 jours', fresh_snow: 'Neige fraîche', snow_none: 'rien sur {n} jours', chance_p: 'chance {p}&nbsp;%',
+    iso_steady: 'stable sur 3 jours',
+    iso_below_base: '0&nbsp;°C sous le pied', iso_above_top: '0&nbsp;°C au-dessus du haut', iso_below_top: '0&nbsp;°C sous le haut',
+    iso_above_base: '0&nbsp;°C au-dessus du pied', iso_said: '{w}, d\u2019après les températures', iso_vigie: 'calcul de Vigie entre pied et haut',
+    iso_note_derived: 'Iso 0&nbsp;°C en pointillés (\u2248 dans le tableau)&nbsp;: placée par Vigie entre les températures du pied et du haut, là où celle du modèle les contredisait.',
+    iso_note_marks: '{m}&nbsp;: ce que disent les températures du pied et du haut, là où l\u2019iso 0&nbsp;°C du modèle les contredisait.',
+    iso_note_inversion: 'Plus froid au pied qu\u2019en haut (inversion)&nbsp;: l\u2019iso 0&nbsp;°C reste celle du modèle.',
+    fresh_snow: 'Neige fraîche', snow_none: 'rien sur {n} jours', chance_p: 'chance {p}&nbsp;%',
     aval_no_bulletin: 'pas de bulletin', aval_not_covered: 'non couvert', aval_bulletin: 'Bulletin d\u2019avalanches',
     aval_above: 'au-dessus de {a}', aval_below: 'en dessous de {b}', aval_between: 'de {a} à {b}', aval_all: 'à toutes les altitudes',
     aval_treeline: 'la limite des arbres', aval_earlier: 'd\u2019abord, ', aval_later: 'puis, ', aval_peak: 'maximum du bulletin', aspects_all: 'toutes les pentes',
@@ -291,8 +297,8 @@ const TEXT = {
     aval_none: 'Pas de bulletin d\u2019avalanche en cours pour ce lieu (hors saison, ou bulletin expiré).',
     aval_outside: 'Aucun bulletin d\u2019avalanche relayé par Vigie ne couvre ce lieu.', aval_unavailable: 'Le bulletin d\u2019avalanche ne répond pas pour le moment.',
     mtn_24h: '24&nbsp;h · en haut et en bas', mtn_top: 'en haut', mtn_base: 'en bas', snow_word: 'neige', rain_word: 'pluie',
-    mtn_phase_note: 'Neige ou pluie estimée d\u2019après la température de l\u2019heure.', mtn_days: '{n} jours · en haut', mtn_days_legend: 'neige fraîche · max / min · vent',
-    mtn_days_legend_nosnow: 'max / min · vent',
+    mtn_phase_note: 'Neige ou pluie estimée d\u2019après la température de l\u2019heure.', mtn_days: '{n} jours · en haut', mtn_days_legend: 'neige fraîche · max/min · vent 10&nbsp;m',
+    mtn_days_legend_nosnow: 'max/min · vent 10&nbsp;m',
     snow_ground: 'Neige au sol · du pied au sommet', snow_none_here: 'pas de neige', snow_measured: 'mesuré&nbsp;: {v}',
     snow_day0: 'aujourd\u2019hui', snow_day1: 'hier',
     snow_note: 'Barres : modèle de Météo-France pour le massif {m}, terrain plat ({d}).', snow_note_any: 'Barres : modèle de Météo-France, terrain plat ({d}).',
@@ -305,8 +311,8 @@ const TEXT = {
     mtn_heights_of: 'Altitudes des remontées du domaine {n}',
     mtn_credit_snow: 'nivologie',
     mtn_tab_domain: 'Domaine', mtn_tab_aval: 'Avalanche', mtn_tab_alt: 'Altitude',
-    mtn_ribbon_t: 'Frise 72&nbsp;h · iso 0&nbsp;°C et vent au sommet', mtn_ribbon_legend: 'iso 0&nbsp;°C · vent · rafales · précipitations',
-    mtn_ribbon_k: 'Iso 0 °C, vent et précipitations au sommet · 72 h', mtn_ribbon_iso: 'Iso 0 °C (m)', mtn_ribbon_wind: 'Vent, rafales (km/h) · précipitations',
+    mtn_ribbon_t: 'Frise 72&nbsp;h · iso 0&nbsp;°C et vent à 10&nbsp;m', mtn_ribbon_legend: 'iso 0&nbsp;°C · vent à 10&nbsp;m · rafales · précipitations',
+    mtn_ribbon_k: 'Iso 0 °C, vent à 10 m du sol et précipitations · 72 h', mtn_ribbon_iso: 'Iso 0 °C (m)', mtn_ribbon_wind: 'Vent (10&nbsp;m), rafales (km/h) · précipitations',
     mtn_line_top: 'Sommet {m}', mtn_line_base: 'Pied {m}', mtn_row_sky: 'Ciel {a}', mtn_row_wind: 'Vent/raf.', mtn_row_mm: 'Précip.',
     mtn_sum_snow: 'Neige au sol&nbsp;: {p}', mtn_sum_snow_k: 'Neige au sol',
     loading: 'Chargement\u2026', not_found: 'Aucune entrée Vigie chargée dans Home Assistant.',
@@ -440,18 +446,18 @@ const TEXT = {
     sf_faces: 'The beach faces {d} · {deg}°', sf_key_swell: 'Swell from {d}', sf_key_wind: 'Wind from {d}', sf_score_of: 'out of {n}',
     sf_head_on: 'head-on', sf_bias: 'at an angle', sf_off: 'off the axis', sf_swell_chip: 'Swell {w} · {a}°', sf_wind_chip: 'Wind {w}',
     sf_rising: 'rising', sf_falling: 'falling', sf_bottom_k: 'Bottom', sf_b_sand: 'Sand', sf_b_rock: 'Rock', sf_b_gravel: 'Gravel', sf_b_mixed: 'Mixed', sf_b_mud: 'Mud',
-    sf_survey_d: 'surveyed 2020-2022', sf_cut_k: 'Sea floor in section', sf_calc: 'worked out', sf_cut_label: 'SECTION · SURVEY 2020-2022',
+    sf_survey_d: 'surveyed {y}', sf_survey_d_any: 'sea floor surveyed', sf_cut_k: 'Sea floor in section', sf_calc: 'worked out', sf_cut_label: 'SECTION · SURVEY {y}', sf_cut_label_any: 'SECTION OF THE SEA FLOOR',
     sf_breaks_at: 'Breaks at \u2248\u00A0{m}\u00A0m', sf_breaks_line: 'The wave breaks about {m}\u00A0m from the spot, in {h}\u00A0m of water (estimate).',
     sf_breaks_none: 'The swell finds too little depth to break on this profile.', sf_breaks_unknown: 'Swell height unknown: no breaking point estimated.',
     sf_ind_k: 'What the profile says', sf_slope: 'Slope of the upper beach', sf_shore: 'Shoreline (0 m IGN69)', sf_at_m: 'at {m}\u00A0m',
     sf_bar: 'Sand bar', sf_bar_v: '{a}\u00A0m, crest at {d}\u00A0m', sf_bar_none: 'none found', sf_deep300: 'Depth at 300\u00A0m',
     sf_nofloor: 'No survey of the sea floor for this beach: the swell and the wind are given, not the section.',
     sf_out_k: 'The coming hours', sf_out_d: 'swell, Vigie\u2019s rating, tide', sf_best: 'Best: {t}', sf_days_k: 'Day by day', sf_best_h: 'best {t} \u00B7 {p}/{n}',
-    sf_note: 'The sea floor is that of a survey of 2020-2022: a sand bar moves within days of a storm. The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.',
+    sf_note_floor: 'The sea floor is that of a survey of {y}: a sand bar moves within days of a storm.', sf_note_floor_any: 'The sea floor is that of a survey: a sand bar moves within days of a storm.', sf_note: 'The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.', sf_note_rating: 'The rating is worked out by Vigie: it does not replace safety advice.', sf_not_nav: 'not for navigation',
     pl_sea: '{w} sea', pl_wind_sub: '{w} wind of {v}\u00A0km/h', pl_wind_sub0: 'wind of {v}\u00A0km/h',
-    pl_sand_now: 'of sand now', pl_sand_high: 'at high water', pl_sand_low: 'at low water', pl_cut_label: 'BEACH IN SECTION \u00B7 SURVEY 2020-2022',
+    pl_sand_now: 'of sand now', pl_sand_high: 'at high water', pl_sand_low: 'at low water', pl_cut_label: 'BEACH IN SECTION \u00B7 SURVEY {y}', pl_cut_label_any: 'BEACH IN SECTION',
     pl_sand_of: '\u2248\u00A0{m}\u00A0m of sand', pl_high_level: 'high water {v}\u00A0m', pl_low_level: 'low water {v}\u00A0m', pl_tide_now: '{v}\u00A0m now',
-    pl_cut_note: 'The sand is that of the profile surveyed in 2020-2022. Vigie\u2019s tide is laid on IGN69 as if it were the mean level: the gap is not worked out. Dune foot: the mark at +4\u00A0m IGN69.',
+    pl_cut_survey: 'The sand is that of the profile surveyed in {y}.', pl_cut_survey_any: 'The sand is that of the profile surveyed.', pl_cut_note: 'Vigie\u2019s tide is laid on IGN69 as if it were the mean level: the gap is not worked out. Dune foot: the mark at +4\u00A0m IGN69.',
     pl_rain_k: 'Rain', pl_dry: 'Dry', pl_this_hour: 'this hour', pl_dry_day: 'dry', pl_fish_d: 'low tide', pl_baines_key: 'rip currents in orange',
     pl_hours_k: 'The hours to come', pl_hours_d: 'sky, rain, wind km/h', pl_days_k: 'The days to come', pl_days_d: 'sky, rain, wind, sea',
     pl_note: 'Tide worked out by Vigie, not for navigation. The baine currents follow the site\u2019s rule (3 hours before to 3 hours after low water): they are not observed. Vigie replaces neither the lifeguards\u2019 advice nor the official warnings.',
@@ -522,7 +528,13 @@ const TEXT = {
     station_n: 'Station {n}', mtn_now: 'now', mtn_from: 'from {t}', mtn_snow_down: 'Snow {w}, down to the base',
     mtn_snow_top: 'Snow {w} up high, rain at the base', mtn_rain: 'Rain {w}, up to the top', mtn_snow: 'Snow {w}', mtn_rain_only: 'Rain {w}',
     mtn_dry: 'Dry for 24&nbsp;h', mtn_fine: 'sunny {d}', iso0: 'Freezing level', iso_up: 'up to {v} {d}', iso_down: 'down to {v} {d}',
-    iso_steady: 'steady for 3 days', fresh_snow: 'Fresh snow', snow_none: 'none in {n} days', chance_p: '{p}&nbsp;% chance',
+    iso_steady: 'steady for 3 days',
+    iso_below_base: '0&nbsp;°C below the base', iso_above_top: '0&nbsp;°C above the top', iso_below_top: '0&nbsp;°C below the top',
+    iso_above_base: '0&nbsp;°C above the base', iso_said: '{w}, from the temperatures', iso_vigie: 'Vigie\u2019s, between base and top',
+    iso_note_derived: 'Dotted freezing level (\u2248 in the table): placed by Vigie between the temperatures of the base and of the top, where the model\u2019s contradicted them.',
+    iso_note_marks: '{m}: what the temperatures of the base and of the top say, where the model\u2019s freezing level contradicted them.',
+    iso_note_inversion: 'Colder at the base than at the top (inversion): the freezing level stays the model\u2019s.',
+    fresh_snow: 'Fresh snow', snow_none: 'none in {n} days', chance_p: '{p}&nbsp;% chance',
     aval_no_bulletin: 'no bulletin', aval_not_covered: 'not covered', aval_bulletin: 'Avalanche bulletin',
     aval_above: 'above {a}', aval_below: 'below {b}', aval_between: 'from {a} to {b}', aval_all: 'at every altitude',
     aval_treeline: 'the treeline', aval_earlier: 'earlier, ', aval_later: 'later, ', aval_peak: 'bulletin maximum', aspects_all: 'every aspect',
@@ -531,8 +543,8 @@ const TEXT = {
     aval_none: 'No avalanche bulletin in force for this place (off season, or the bulletin expired).',
     aval_outside: 'No avalanche bulletin relayed by Vigie covers this place.', aval_unavailable: 'The avalanche bulletin does not answer for now.',
     mtn_24h: '24&nbsp;h · top and base', mtn_top: 'top', mtn_base: 'base', snow_word: 'snow', rain_word: 'rain',
-    mtn_phase_note: 'Snow or rain estimated from the temperature of the hour.', mtn_days: '{n} days · top', mtn_days_legend: 'fresh snow · high / low · wind',
-    mtn_days_legend_nosnow: 'high / low · wind',
+    mtn_phase_note: 'Snow or rain estimated from the temperature of the hour.', mtn_days: '{n} days · top', mtn_days_legend: 'fresh snow · high / low · wind 10&nbsp;m',
+    mtn_days_legend_nosnow: 'high / low · wind 10&nbsp;m',
     snow_ground: 'Snow on the ground · base to top', snow_none_here: 'no snow', snow_measured: 'measured: {v}',
     snow_day0: 'today', snow_day1: 'yesterday',
     snow_note: 'Bars: Météo-France\u2019s model for the {m} massif, flat ground ({d}).', snow_note_any: 'Bars: Météo-France\u2019s model, flat ground ({d}).',
@@ -545,8 +557,8 @@ const TEXT = {
     mtn_heights_of: 'Altitudes of the lifts of the {n} area',
     mtn_credit_snow: 'snowpack',
     mtn_tab_domain: 'Area', mtn_tab_aval: 'Avalanche', mtn_tab_alt: 'Altitude',
-    mtn_ribbon_t: '72&nbsp;h · freezing level and top wind', mtn_ribbon_legend: 'freezing level · wind · gusts · precipitation',
-    mtn_ribbon_k: 'Freezing level, wind and precipitation at the top · 72 h', mtn_ribbon_iso: 'Freezing level (m)', mtn_ribbon_wind: 'Wind, gusts (km/h) · precipitation',
+    mtn_ribbon_t: '72&nbsp;h · freezing level and wind at 10&nbsp;m', mtn_ribbon_legend: 'freezing level · wind at 10&nbsp;m · gusts · precipitation',
+    mtn_ribbon_k: 'Freezing level, wind 10 m above the ground and precipitation · 72 h', mtn_ribbon_iso: 'Freezing level (m)', mtn_ribbon_wind: 'Wind (10&nbsp;m), gusts (km/h) · precipitation',
     mtn_line_top: 'Top {m}', mtn_line_base: 'Base {m}', mtn_row_sky: 'Sky {a}', mtn_row_wind: 'Wind/gust', mtn_row_mm: 'Precip.',
     mtn_sum_snow: 'Snow on the ground: {p}', mtn_sum_snow_k: 'Snow on the ground',
     loading: 'Loading\u2026', not_found: 'No Vigie entry is loaded in Home Assistant.',
@@ -5190,6 +5202,46 @@ function mountainSentence(c, top, base) {
   return parts.length ? cap(parts.join(' · ')) : '';
 }
 
+// The freezing level of an hour, against the two temperatures the page shows (the study of 2026-12-21, ADR 0103 of the API): a
+// level above an altitude where the air is below 0 °C, or under one where it is above, contradicts them and is not drawn. What
+// the temperatures say is drawn instead, and said under the table: 0 °C under the foot (both below 0 °C), above the top (both
+// above), or between them, placed by Vigie on a straight line between the two temperatures (`derived`); with one temperature only,
+// under or above its altitude. { kind: 'model' | 'derived', m } or { kind: 'below' | 'above', at: 'base' | 'top', m: the altitude
+// of that end }; null without a level.
+function isoOfHour(top, base, S) {
+  const iso = top?.freezing_level_m;
+  if (!num(iso)) return null;
+  const tt = num(S.top_m) && num(top.temp_c) ? top.temp_c : null, tb = num(S.base_m) && num(base?.temp_c) ? base.temp_c : null;
+  // An inversion (below 0 °C at the foot, above it at the top): the air does not cool going up, so the rule below, which supposes it
+  // does, says nothing, and no level is placed between the two temperatures. The model's level stays, and the page says why.
+  if (tt !== null && tb !== null && tb < 0 && tt > 0) return { kind: 'model', m: iso, inversion: true };
+  const wrong = (t, m) => t !== null && ((t < 0 && iso > m) || (t > 0 && iso < m));
+  if (!wrong(tt, S.top_m) && !wrong(tb, S.base_m)) return { kind: 'model', m: iso };
+  if (tt !== null && tb !== null) {
+    if (tt < 0 && tb < 0) return { kind: 'below', at: 'base', m: S.base_m };
+    if (tt > 0 && tb > 0) return { kind: 'above', at: 'top', m: S.top_m };
+    if (S.top_m > S.base_m) return { kind: 'derived', m: S.base_m + ((S.top_m - S.base_m) * tb) / (tb - tt) };
+  }
+  const [t, at, m] = tb !== null && tb !== 0 ? [tb, 'base', S.base_m] : [tt, 'top', S.top_m];
+  return { kind: t < 0 ? 'below' : 'above', at, m };
+}
+const isoBeyond = (g) => g.kind === 'below' || g.kind === 'above';
+// The figure a level is written with: Vigie's to the nearest 50 m, half up (two temperatures and a straight line do not give the
+// metre: 1 455 is written 1 450, 1 475 is written 1 500), the others to the metre.
+const isoFigure = (g) => (g.kind === 'derived' ? Math.floor(g.m / 50 + 0.5) * 50 : Math.round(g.m));
+// A level of the table: the model's, Vigie's (after an approximately-equal sign) or the end it is beyond (< the foot, > the top).
+const isoCell = (c, g, S) => (g ? toned(c, `${{ derived: '\u2248', below: '&lt;', above: '&gt;' }[g.kind] || ''}${isoFigure(g)}`, 'iso0',
+  g.kind === 'below' ? g.m - 1 : g.kind === 'above' ? g.m + 1 : g.m, S) : null);
+// The words under the table of the Area tab, when the level of an hour was not the model's: what replaced it, and why.
+function isoNote(c, isos) {
+  const kinds = new Set(isos.filter(Boolean).map((g) => (isoBeyond(g) ? `${g.kind}_${g.at}` : g.kind)));
+  const marks = [['below_base', '\u25BC', '&lt;'], ['below_top', '\u25BC', '&lt;'], ['above_base', '\u25B2', '&gt;'], ['above_top', '\u25B2', '&gt;']]
+    .filter(([k]) => kinds.has(k)).map(([k, glyph, sign]) => `${glyph} ${c.t(`iso_${k}`)} (${sign})`);
+  const notes = [kinds.has('derived') ? c.t('iso_note_derived') : '', marks.length ? c.t('iso_note_marks', { m: marks.join(', ') }) : '',
+    isos.some((g) => g?.inversion) ? c.t('iso_note_inversion') : ''].filter(Boolean);
+  return notes.length ? `<div class="note" style="margin-top:2px">${notes.join(' ')}</div>` : '';
+}
+
 // The three tiles: the avalanche danger, the freezing level now and where it goes, the next fresh snow at the top.
 function mountainTiles(c, M, S, narrowAsked = false) {
   const P = c.P, top = M.top, tiles = [];
@@ -5199,16 +5251,33 @@ function mountainTiles(c, M, S, narrowAsked = false) {
     tiles.push(`<div class="mt mtav">${l ? `<span class="sq" style="background:${col};color:${P.sur};border-color:${col}">${l}</span>` : ''}` +
       `<div class="mtt"><span class="k">${c.t('aval')}</span><b class="v" style="color:${col}">${l ? c.t('aval_word')[l] : c.t(A.status === 'confirmed_none' ? 'aval_no_bulletin' : 'aval_not_covered')}</b></div></div>`);
   }
-  const iso = hoursFrom(c, top).filter((h) => num(h.freezing_level_m));
+  // The level of each hour checked against the temperatures of the top and of the base (`isoOfHour`).
+  const byTs = new Map(hoursFrom(c, M.base).map((h) => [h.time_utc, h]));
+  const iso = hoursFrom(c, top).slice(0, MOUNTAIN_HOURS).map((h) => ({ t: h.time_utc, g: isoOfHour(h, byTs.get(h.time_utc), S) })).filter((x) => x.g);
   if (iso.length) {
-    const now = iso[0].freezing_level_m, hi = iso.reduce((a, h) => (h.freezing_level_m > a.freezing_level_m ? h : a), iso[0]);
-    const lo = iso.reduce((a, h) => (h.freezing_level_m < a.freezing_level_m ? h : a), iso[0]);
-    const up = hi.freezing_level_m - now, down = now - lo.freezing_level_m;
-    const det = up >= 100 && up >= down ? c.t('iso_up', { v: metres(c, hi.freezing_level_m), d: dayLong(c, hi.time_utc) })
-      : down >= 100 ? c.t('iso_down', { v: metres(c, lo.freezing_level_m), d: dayLong(c, lo.time_utc) }) : c.t('iso_steady');
-    // Its colour against the station: below the base, between, above the top (rain likely up there).
-    const col = num(S.base_m) && now <= S.base_m ? P.ramp[0] : now >= S.top_m ? P.jaune : P.ramp[1];
-    tiles.push(`<div class="mt"><span class="k">${c.t('iso0')}</span><b class="v" style="color:${col}">${metres(c, now)}</b><span class="d">${det}</span></div>`);
+    const g = iso[0].g;
+    let v, det, col;
+    if (isoBeyond(g)) {
+      // Beyond the foot or the top: that end, and what the temperatures say.
+      v = `${g.kind === 'below' ? '&lt;' : '&gt;'}&nbsp;${metres(c, g.m)}`;
+      det = c.t('iso_said', { w: c.t(`iso_${g.kind}_${g.at}`) });
+      col = g.kind === 'below' ? (g.at === 'base' ? P.ramp[0] : P.ramp[1]) : g.at === 'top' ? P.jaune : P.ramp[1];
+    } else {
+      // Where it goes, from the model's levels the temperatures agree with alone, in the 72 hours of the Area tab: never a level Vigie
+      // placed, nor an end a level is beyond. Vigie's level now: what it is, as the note of the Area tab says it, and no extreme.
+      const line = iso.filter((x) => x.g.kind === 'model'), now = g.m;
+      if (g.kind === 'derived' || !line.length) det = c.t('iso_vigie');
+      else {
+        const hi = line.reduce((a, x) => (x.g.m > a.g.m ? x : a), line[0]), lo = line.reduce((a, x) => (x.g.m < a.g.m ? x : a), line[0]);
+        const up = hi.g.m - now, down = now - lo.g.m;
+        det = up >= 100 && up >= down ? c.t('iso_up', { v: metres(c, hi.g.m), d: dayLong(c, hi.t) })
+          : down >= 100 ? c.t('iso_down', { v: metres(c, lo.g.m), d: dayLong(c, lo.t) }) : c.t('iso_steady');
+      }
+      v = `${g.kind === 'derived' ? '\u2248&nbsp;' : ''}${metres(c, isoFigure(g))}`;
+      // Its colour against the station: below the base, between, above the top (rain likely up there).
+      col = num(S.base_m) && now <= S.base_m ? P.ramp[0] : now >= S.top_m ? P.jaune : P.ramp[1];
+    }
+    tiles.push(`<div class="mt"><span class="k">${c.t('iso0')}</span><b class="v" style="color:${col}">${v}</b><span class="d">${det}</span></div>`);
   }
   const today = c.dayKey(c.now);
   // The days of the page (seven), with the threshold of their pills: a day 11 days ahead would be named like this week's.
@@ -5507,13 +5576,16 @@ function mountainSummary(c, M, S) {
   return `<div class="mt mtav mtsum">${sq}<div class="mtt">${title ? `<b class="v" style="color:${col}">${title}</b>` : ''}${lines.map((l) => `<span class="d">${l}</span>`).join('')}</div>${rose}</div>`;
 }
 
-// The ribbon: at the top the freezing level of every hour (a line, with the top and the base of the area as dashed lines), under it the
-// wind and its gusts at the top with the precipitation of the hour in bars, the nights as bands, the cursor over all.
+// The ribbon: at the top the freezing level of every hour (a line, with the top and the base of the area as dashed lines; the levels
+// checked against the temperatures, `isoOfHour`), under it the wind and its gusts, 10 m above the ground of the model's cell (not
+// the wind of the summit: the wind does not follow the altitude asked), with the precipitation of the hour in bars, the nights as
+// bands, the cursor over all.
 function mountainRibbon(c, rows, index, S) {
   const n = rows.length, P = c.P, w = c.W, wide = c.wide, fs = wide ? 12 : 11;
   const a0 = rows[0].t - 1800, span = n * 3600, X = (t) => ((t - a0) / span) * w, bw = (3600 / span) * w;
-  const iso = rows.map((r) => r.top.freezing_level_m), winds = rows.map((r) => r.top.wind_kmh), gusts = rows.map((r) => r.top.wind_gust_kmh), mm = rows.map((r) => r.top.precipitation_mm);
-  const hasIso = iso.filter(num).length >= 6, hasWind = winds.some(num) || gusts.some(num), hasRain = mm.some((v) => num(v) && v >= 0.1);
+  const isos = rows.map((r) => isoOfHour(r.top, r.base, S)), iso = isos.map((g) => (g && !isoBeyond(g) ? g.m : null));
+  const winds = rows.map((r) => r.top.wind_kmh), gusts = rows.map((r) => r.top.wind_gust_kmh), mm = rows.map((r) => r.top.precipitation_mm);
+  const hasIso = isos.filter(Boolean).length >= 6, hasWind = winds.some(num) || gusts.some(num), hasRain = mm.some((v) => num(v) && v >= 0.1);
   const dayH = 15, isoH = hasIso ? (wide ? 110 : 96) : 0, windH = hasWind || hasRain ? (wide ? 92 : 84) : 0, axisH = 14;
   const iTop = dayH, wTop = iTop + isoH, bottom = wTop + windH, H = bottom + axisH;
   const halo = 'stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke"';
@@ -5539,22 +5611,47 @@ function mountainRibbon(c, rows, index, S) {
     const marks = [S.top_m, S.base_m].filter(num), vs = [...iso.filter(num), ...marks], lo = Math.min(...vs), hi = Math.max(...vs), top = iTop + 22, bot = wTop - 14;
     const Y = (v) => bot - ((v - lo) / Math.max(hi - lo, 300)) * (bot - top);
     words += word(c.t('mtn_ribbon_iso'), lx, iTop + 12, fs - 1, 700, P.t2, 'start');
+    // the hours whose level is beyond the foot or the top by the temperatures: triangles on the outer side of that end's line,
+    // pointing out of the area: one for a run of up to 6 hours, then one more for each 6 hours past its first hour
+    const beyond = [];
+    rows.forEach((r, i) => {
+      const g = isos[i];
+      if (!g || !isoBeyond(g)) return;
+      const run = beyond[beyond.length - 1];
+      if (run && run.kind === g.kind && run.at === g.at && r.t - run.t === 3600) run.t = r.t; else beyond.push({ kind: g.kind, at: g.at, m: g.m, t0: r.t, t: r.t });
+    });
+    const marksOut = beyond.flatMap((b) => {
+      const n = Math.floor((b.t - b.t0) / 21600) + 1;
+      return Array.from({ length: n }, (_, k) => ({ m: b.m, down: b.kind === 'below', x: n === 1 ? (X(b.t0) + X(b.t)) / 2 : X(b.t0) + ((X(b.t) - X(b.t0)) * k) / (n - 1) }));
+    });
     [[S.top_m, 'mtn_line_top', 'end'], [S.base_m, 'mtn_line_base', 'start']].forEach(([m, key, anchor]) => {
       if (!num(m)) return;
       // The base's words above its line, or under it when there they would touch the words of the freezing level or be crossed by
       // the line of the top (an area of 200 m under a freezing level far below: "Pied 1 800 m" stuck under "Iso 0 °C (m)").
-      const y = Y(m), under = anchor === 'start' && (y - 4 - (fs - 1) < iTop + 16 || (num(S.top_m) && y - Y(S.top_m) < fs + 5));
+      const y = Y(m), said = c.t(key, { m: metres(c, m) }), x0 = anchor === 'end' ? w - 3 - wide1(said, fs - 1) : lx, x1 = x0 + wide1(said, fs - 1);
+      let under = anchor === 'start' && (y - 4 - (fs - 1) < iTop + 16 || (num(S.top_m) && y - Y(S.top_m) < fs + 5));
+      // Triangles of this end on the side of its words, under them (the last hours of a warm day above the top: three were drawn
+      // under "Sommet 2 400 m"): the words go to the other side of the line, if none stand there.
+      const hit = (down) => marksOut.some((d) => d.m === m && d.down === down && d.x + 4.5 >= x0 - 2 && d.x - 4.5 <= x1 + 2);
+      if (hit(under) && !hit(!under)) under = !under;
       s += `<line x1="0" x2="${w}" y1="${r1(y)}" y2="${r1(y)}" stroke="${P.t3}" stroke-dasharray="4 4"/>`;
-      words += word(c.t(key, { m: metres(c, m) }), anchor === 'end' ? w - 3 : lx, under ? y + fs : y - 4, fs - 1, 600, P.t2, anchor);
+      words += word(said, anchor === 'end' ? w - 3 : lx, under ? y + fs : y - 4, fs - 1, 600, P.t2, anchor);
     });
-    // runs of hours in a row: a gap in the freezing level is a gap in the line
+    // runs of hours in a row, the model's level in a full line and Vigie's in a dotted one (the line goes on from one to the other):
+    // a gap in the freezing level is a gap in the line
     const runs = [];
     rows.forEach((r, i) => {
       if (!num(iso[i])) return;
-      const run = runs[runs.length - 1], p = { x: X(r.t), y: Y(iso[i]) };
-      if (run && r.t - run.t === 3600) { run.pts.push(p); run.t = r.t; } else runs.push({ pts: [p], t: r.t });
+      const run = runs[runs.length - 1], p = { x: X(r.t), y: Y(iso[i]) }, kind = isos[i].kind, next = run && r.t - run.t === 3600;
+      if (next && run.kind === kind) { run.pts.push(p); run.t = r.t; } else runs.push({ kind, pts: next ? [run.pts[run.pts.length - 1], p] : [p], t: r.t });
     });
-    runs.filter((r) => r.pts.length > 1).forEach((r) => { s += `<path d="${smooth(r.pts)}" fill="none" stroke="${P.pluie}" stroke-width="2.6" stroke-linecap="round"/>`; });
+    runs.filter((r) => r.pts.length > 1).forEach((r) => {
+      s += `<path d="${smooth(r.pts)}" fill="none" stroke="${P.pluie}" ${r.kind === 'model' ? 'stroke-width="2.6"' : 'stroke-width="2.2" stroke-dasharray="2 5"'} stroke-linecap="round"/>`;
+    });
+    marksOut.forEach(({ m, down, x }) => {
+      const y = Y(m) + (down ? 3 : -3), tip = y + (down ? 6 : -6);
+      s += `<path d="M${r1(x - 4.5)} ${r1(y)}L${r1(x + 4.5)} ${r1(y)}L${r1(x)} ${r1(tip)}Z" fill="${P.pluie}"/>`;
+    });
     s += `<line x1="0" x2="${w}" y1="${wTop}" y2="${wTop}" stroke="${P.filet}"/>`;
     isoY = Y;
   }
@@ -5624,7 +5721,7 @@ function mountainTable(c, rows, index, S) {
     [base, '\u00b0C', (r) => (r.base ? temp(r.base.temp_c) : null), ''],
     [c.t('mtn_row_wind'), c.t('kmh'), (r) => (num(r.top.wind_kmh) ? own('b', toned(c, val(r.top.wind_kmh), 'wind', r.top.wind_kmh, null, 'b')) + (num(r.top.wind_gust_kmh) ? own('i', toned(c, `/${val(r.top.wind_gust_kmh)}`, 'gust', r.top.wind_gust_kmh, null, 'i')) : '') : null), ''],
     [c.t('mtn_row_mm'), 'mm', (r) => (num(r.top.precipitation_mm) ? mmCell(r.top) : null), ''],
-    [c.t('iso0'), 'm', (r) => (num(r.top.freezing_level_m) ? toned(c, String(Math.round(r.top.freezing_level_m)), 'iso0', r.top.freezing_level_m, S) : null), ''],
+    [c.t('iso0'), 'm', (r) => isoCell(c, isoOfHour(r.top, r.base, S), S), ''],
   ].filter(([, , read]) => rows.some((r) => read(r) !== null));
   if (!lines.length) return '';
   const n = Math.min(rows.length, clamp(Math.floor((c.W - 100) / 52), 3, 8)), start = clamp(index - Math.floor(n / 2), 0, Math.max(0, rows.length - n));
@@ -5679,7 +5776,8 @@ function pageMountain(c) {
       // What the events redraw without drawing the page again (a finger moving the range must keep the range in the page).
       c.mountainView = { rows, view: (k) => ({ ribbon: mountainRibbonView(mc, rows, k, S), table: mountainTable(mc, rows, k, S), time: mountainTime(mc, rows[k]) }) };
       ribbon = `<div class="bloc">${section(c.t('mtn_ribbon_t'), c.wide ? c.t('mtn_ribbon_legend') : '')}${mountainRibbonBox(mc, rows, index, S)}</div>` +
-        `<div class="mtn-body">${mountainTable(mc, rows, index, S)}</div>${rows.some((r) => num(r.top.precipitation_mm) && r.top.precipitation_mm >= 0.1) ? `<div class="note" style="margin-top:2px">${c.t('mtn_phase_note')}</div>` : ''}`;
+        `<div class="mtn-body">${mountainTable(mc, rows, index, S)}</div>${rows.some((r) => num(r.top.precipitation_mm) && r.top.precipitation_mm >= 0.1) ? `<div class="note" style="margin-top:2px">${c.t('mtn_phase_note')}</div>` : ''}` +
+        isoNote(mc, rows.map((r) => isoOfHour(r.top, r.base, S)));
     }
     body = `<div class="pile" style="gap:12px">${summary}${ribbon}${!summary && !ribbon ? `<div class="vide">${c.t('error')}</div>` : ''}</div>`;
   }
@@ -6257,6 +6355,24 @@ function breakAt(Z, tide, hs, far = 500) {
   return null;
 }
 // The first run of the profile in which the waves can come in: the deepest of it is not needed, only the part at hand.
+// The years of the survey of the sea floor (« 2020-2022 »), read from the head of the API's `survey` (« 2020-2022 (September-October
+// 2020, ...) »): a year, or two joined by -, / or \u2013, each a whole number of four digits (« 20201 » and « 2020-20221 » are
+// none, « 2020/2022 » is two); null when it gives none. The words of the survey take them (`key`), or say a survey without years
+// (`key`_any).
+function surveyYears(S) {
+  const m = typeof S?.survey === 'string' ? /^\s*(\d{4})(?!\d)(?:\s*[-/\u2013]\s*(\d{4})(?!\d)|(?!\s*[-/\u2013]\s*\d))/.exec(S.survey) : null;
+  return m ? (m[2] && m[2] !== m[1] ? `${m[1]}-${m[2]}` : m[1]) : null;
+}
+const surveyed = (c, S, key) => { const y = surveyYears(S); return y ? c.t(key, { y }) : c.t(`${key}_any`); };
+// The credit of the survey of the sea floor drawn, as its licence asks: its producers and year as the API gives them (« Shom - IGN,
+// 2025 »), the survey (Litto3D), the licence and that it is not for navigation; null without a credit.
+function seabedCredit(c, S) {
+  if (typeof S?.attribution !== 'string' || !S.attribution.trim()) return null;
+  const who = S.attribution.split(/\.?\s+https?:\/\//)[0].trim().replace(/\.$/, '');
+  const more = [/litto3d/i.test(S.attribution) ? 'Litto3D' : '', typeof S.licence === 'string' ? S.licence.split(' (')[0].trim() : '',
+    S.not_for_navigation === false ? '' : c.t('sf_not_nav')].filter(Boolean);
+  return more.length ? `${who} (${more.join(', ')})` : who;
+}
 function barOf(derived) {
   return num(derived?.bar_amplitude_m) && derived.bar_amplitude_m >= 0.25 && num(derived?.bar_crest_m) ? { amp: derived.bar_amplitude_m, crest: derived.bar_crest_m, of: derived.profiles_with_bar } : null;
 }
@@ -6735,7 +6851,7 @@ function marineProfiles(c, floor) {
     const label = num(offset) ? `${offset > 0 ? '+' : ''}${offset} m` : String(i + 1);
     return `<button data-marine-profile="${i}" aria-pressed="${floor.index === i}"><svg viewBox="0 0 ${row.length} 34" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>${label}</button>`;
   }).filter(Boolean);
-  return options.length > 1 ? `<div class="bloc">${section(c.t('marine_profile'), c.t('sf_survey_d'))}<div class="mc-profiles">${options.join('')}</div></div>` : '';
+  return options.length > 1 ? `<div class="bloc">${section(c.t('marine_profile'), surveyed(c, S, 'sf_survey_d'))}<div class="mc-profiles">${options.join('')}</div></div>` : '';
 }
 
 // ---- the Surf page
@@ -6743,9 +6859,15 @@ function pageSurf(c) {
   const F = beachFrame(c);
   if (F.none) return F.none;
   const P = c.P, { B, H0, O0, floor } = F, wide = c.wide, half = Math.floor((c.W - 28) / 2), W = wide ? half : c.W;
-  const sw = H0?.swell || {}, wd = H0?.wind || {}, wv = H0?.waves || {}, facing = F.spot.facing_deg;
-  const swellDeg = num(sw.from_deg) ? sw.from_deg : O0?.swell_deg, windDeg = num(wd.from_deg) ? wd.from_deg : O0?.wind_deg;
-  const verdict = verdictAt(B, 'surf', c.now), pts = O0?.points, of = O0?.out_of, rel = wd.relative ?? O0?.wind_rel;
+  // The detail of the hour (`H0`) is kept for the first hours only (BEACH_HOURS of the integration); past them the hourly outlook of
+  // the same answer of the API (`O0`, the same model) gives the swell, the wind and the sea, field by field, as the Beach and Wind
+  // tabs do: an hour chosen on the third day said "swell height unknown" with the swell in the outlook (2026-12-21).
+  const hs = H0?.swell || {}, hw = H0?.wind || {}, facing = F.spot.facing_deg;
+  const sw = { height_m: hs.height_m ?? O0?.swell_m, period_s: hs.period_s ?? O0?.swell_s, from_deg: hs.from_deg ?? O0?.swell_deg };
+  const wd = { speed_kmh: hw.speed_kmh ?? O0?.wind_kmh, gust_kmh: hw.gust_kmh ?? O0?.gust_kmh, from_deg: hw.from_deg ?? O0?.wind_deg, relative: hw.relative ?? O0?.wind_rel };
+  const wv = { height_m: H0?.waves?.height_m ?? O0?.waves_m }, power = H0?.swell_power_kw_m ?? O0?.swell_kw_m;
+  const swellDeg = sw.from_deg, windDeg = wd.from_deg;
+  const verdict = verdictAt(B, 'surf', c.now), pts = O0?.points, of = O0?.out_of, rel = wd.relative;
   const head = `<div class="bh"><div class="bht"><b>${esc(F.name)}</b>${num(facing) ? `<span>${c.t('sf_faces', { d: compassOf(c, facing), deg: Math.round(facing) })}</span>` : ''}</div></div>`;
   // the round, its keys, the note of the hour
   const keys = `<ul class="sfk">${num(facing) ? `<li><i style="background:${P.texte}"></i>${c.t('sf_faces', { d: compassOf(c, facing), deg: Math.round(facing) })}</li>` : ''}` +
@@ -6760,35 +6882,40 @@ function pageSurf(c) {
     `${relWord(c, rel) ? `<span class="ch" style="border-color:${relTone(P, rel)}">${c.t('sf_wind_chip', { w: `<b style="color:${relTone(P, rel)}">${relWord(c, rel)}</b>` })}</span>` : ''}</div>`;
   // the tiles
   const tiles = [];
-  if (num(sw.height_m)) tiles.push(beachTile(c, c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m${num(sw.period_s) ? ` · ${c.fmt(sw.period_s)}&nbsp;s` : ''}`, [compassOf(c, sw.from_deg), num(H0?.swell_power_kw_m) ? `${c.fmt(H0.swell_power_kw_m)}&nbsp;kW/m` : ''].filter(Boolean).join(' · '), P.texte, sw.from_deg));
+  if (num(sw.height_m)) tiles.push(beachTile(c, c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m${num(sw.period_s) ? ` · ${c.fmt(sw.period_s)}&nbsp;s` : ''}`, [compassOf(c, sw.from_deg), num(power) ? `${c.fmt(power)}&nbsp;kW/m` : ''].filter(Boolean).join(' · '), P.texte, sw.from_deg));
   if (num(wd.speed_kmh)) tiles.push(beachTile(c, c.t('wind_k'), `${c.fmt(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, [num(wd.gust_kmh) ? `${c.t('gusts')} ${c.fmt(wd.gust_kmh)}` : '', relWord(c, rel)].filter(Boolean).join(' · '), P.vent, wd.from_deg));
   const tn = tideAtTime(B, c.now), nx = extremesOf(B).find((e) => e.time_utc > c.now);
   const trend = marineTrend(nx, H0);
   if (num(tn)) tiles.push(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, [trend === 'rising' ? c.t('sf_rising') : trend === 'falling' ? c.t('sf_falling') : '', nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''].filter(Boolean).join(' · ')));
-  if (F.spot.bottom && bottomWords[F.spot.bottom]) tiles.push(beachTile(c, c.t('sf_bottom_k'), c.t(bottomWords[F.spot.bottom]), floor ? c.t('sf_survey_d') : ''));
+  if (F.spot.bottom && bottomWords[F.spot.bottom]) tiles.push(beachTile(c, c.t('sf_bottom_k'), c.t(bottomWords[F.spot.bottom]), floor ? surveyed(c, B.seabed, 'sf_survey_d') : ''));
   const tilesHtml = tiles.length ? `<div class="bts" style="grid-template-columns:repeat(${wide || tiles.length < 3 ? Math.min(tiles.length, 2) : 2},minmax(0,1fr))">${tiles.join('')}</div>` : '';
   // the sea floor in section, and what the profile says
   const hsBreak = num(sw.height_m) ? sw.height_m : num(wv.height_m) ? wv.height_m : null;
   let cut = '', ind = '';
   if (floor && num(tn)) {
     const cw = W, ch = wide ? 250 : 200, xb = hsBreak !== null ? breakAt(floor.Z, tn, hsBreak) : null;
-    cut = `<div class="bloc">${section(c.t('sf_cut_k'), c.t('sf_calc'))}${beachCut(c, cw, ch, { mode: 'surf', Z: floor.Z, tide: tn, hs: hsBreak ?? 0, foot: duneFoot(floor.Z), d0: -90, d1: 500, top: 8, bottom: -8, label: c.t('sf_cut_label'), aria: c.t('sf_cut_k') })}` +
+    cut = `<div class="bloc">${section(c.t('sf_cut_k'), c.t('sf_calc'))}${beachCut(c, cw, ch, { mode: 'surf', Z: floor.Z, tide: tn, hs: hsBreak ?? 0, foot: duneFoot(floor.Z), d0: -90, d1: 500, top: 8, bottom: -8, label: surveyed(c, B.seabed, 'sf_cut_label'), aria: c.t('sf_cut_k') })}` +
       `<div class="note" style="margin-top:4px">${hsBreak === null ? c.t('sf_breaks_unknown') : xb !== null ? c.t('sf_breaks_line', { m: xb, h: c.fmt(hsBreak / BREAK_SHARE, 1) }) : c.t('sf_breaks_none')}</div></div>`;
     const dv = floor.derived, bar = barOf(dv), d300 = floor.Z(300);
     const rows = [
       num(dv.upper_slope_pct) ? [c.t('sf_slope'), `${c.fmt(dv.upper_slope_pct, 1)}&nbsp;%`] : null,
       num(dv.shoreline_m) ? [c.t('sf_shore'), c.t('sf_at_m', { m: dv.shoreline_m })] : null,
-      [c.t('sf_bar'), bar ? c.t('sf_bar_v', { a: c.fmt(bar.amp, 1), d: bar.crest }) : c.t('sf_bar_none')],
+      // Not found (`sf_bar_none`) only when Vigie worked the profiles out: without `derived` it says nothing of a bar.
+      B.seabed?.derived && typeof B.seabed.derived === 'object' ? [c.t('sf_bar'), bar ? c.t('sf_bar_v', { a: c.fmt(bar.amp, 1), d: bar.crest }) : c.t('sf_bar_none')] : null,
       d300 !== null ? [c.t('sf_deep300'), `${c.fmt(Math.max(0, -d300), 1)}&nbsp;m`] : null,
     ].filter(Boolean);
     ind = `<div class="bloc">${section(c.t('sf_ind_k'), c.t('sf_calc'))}<dl class="sfd">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
   } else if (!floor) cut = `<div class="note">${c.t('sf_nofloor')}</div>`;
-  // what comes: 72 hours, then day by day
-  const hours = outlookFrom(c, B).slice(0, 72);
+  // what comes: 72 hours, then day by day, from now (`anchor`) whatever the hour chosen, as the Beach page and the app
+  const hours = outlookFrom({ now: c.anchor ?? c.now }, B).slice(0, 72);
   const frieze = hours.length >= 6 ? `<div class="bloc">${section(c.t('sf_out_k'), c.t('sf_out_d'))}${surfFrieze(c, hours, W, wide ? 150 : 128)}</div>` : '';
   const days = surfDays(c, hours);
-  const credit = foot(c, providers(B.forecast?.attribution, B.activities?.attribution, floor?.attribution));
-  const note = `<div class="note">${c.t('sf_note')}</div>`;
+  const sc = floor ? seabedCredit(c, B.seabed) : null;
+  const credit = foot(c, [...providers(B.forecast?.attribution, B.activities?.attribution), ...(sc ? [sc] : [])]);
+  // Of the survey only with a survey drawn; the rest of the note, the breaking point with it.
+  // The breaking point only with the section drawn (a floor and the tide) and a height of the sea to break: without either there is
+  // none, and no word of it.
+  const note = `<div class="note">${floor ? `${surveyed(c, B.seabed, 'sf_note_floor')} ` : ''}${c.t(floor && num(tn) && hsBreak !== null ? 'sf_note' : 'sf_note_rating')}</div>`;
   const profiles = marineProfiles(c, floor), parts = beachParts(c, B, H0, W);
   if (wide) return `<div class="pile" style="gap:12px">${head}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${round}${chips}${tilesHtml}${parts}${days}</div><div class="pile" style="gap:12px">${profiles}${cut}${ind}${frieze}</div></div>${note}</div>${credit}`;
   return `<div class="pile" style="gap:10px">${head}${round}${chips}${tilesHtml}${profiles}${cut}${parts}${ind}${frieze}${days}${note}</div>${credit}`;
@@ -6835,7 +6962,7 @@ function plageParts(c) {
     const ex = extremesOf(B).filter((e) => num(e.height_m)), nextHigh = ex.find((e) => e.kind === 'high' && e.time_utc > c.now - 3600), nextLow = ex.find((e) => e.kind === 'low' && e.time_utc > c.now - 3600);
     const stat = (v, t, at) => (v === null ? '' : `<div class="stat"><b>${Math.round(v)}&nbsp;m</b><span>${t}${at ? `<br>${at}` : ''}</span></div>`);
     sand = `<div class="stats">${stat(width(tn), c.t(c.future ? 'marine_sand' : 'pl_sand_now'), '')}${nextHigh ? stat(width(nextHigh.height_m), c.t('pl_sand_high'), c.hm(nextHigh.time_utc)) : ''}${nextLow ? stat(width(nextLow.height_m), c.t('pl_sand_low'), c.hm(nextLow.time_utc)) : ''}</div>`;
-    cut = `<div class="bloc">${beachCut(c, W, wide ? 230 : 190, { mode: 'plage', Z: floor.Z, tide: tn, hs: 0, d0: -90, d1: 260, top: 8, bottom: -8, label: c.t('pl_cut_label'), aria: c.t('pl_cut_label'), foot, high: nextHigh?.height_m, low: nextLow?.height_m })}<div class="note" style="margin-top:4px">${c.t('pl_cut_note')}</div></div>`;
+    cut = `<div class="bloc">${beachCut(c, W, wide ? 230 : 190, { mode: 'plage', Z: floor.Z, tide: tn, hs: 0, d0: -90, d1: 260, top: 8, bottom: -8, label: surveyed(c, B.seabed, 'pl_cut_label'), aria: surveyed(c, B.seabed, 'pl_cut_label'), foot, high: nextHigh?.height_m, low: nextLow?.height_m })}<div class="note" style="margin-top:4px">${surveyed(c, B.seabed, 'pl_cut_survey')} ${c.t('pl_cut_note')}</div></div>`;
   }
   // the tiles: the baines, the lifeguards, the water, the sun, the UV, the rain
   const tiles = [];
@@ -6861,7 +6988,8 @@ function plageParts(c) {
   const hoursOut = outlookFrom({ now: c.anchor ?? c.now }, B);
   const hrs = marineTable(c, c.hours || marineHours(c)), dys = plageDays({ ...c, now: c.anchor ?? c.now }, X, hoursOut, W);
   const tideInfo = beachTideWords(c, B, H0).join(' · ');
-  const credit = foot(c, providers(B.forecast?.attribution, B.activities?.attribution, X.weather_attribution, B.water?.attribution, B.bathing?.attribution, floor?.attribution), '');
+  const sc = floor ? seabedCredit(c, B.seabed) : null;
+  const credit = foot(c, [...providers(B.forecast?.attribution, B.activities?.attribution, X.weather_attribution, B.water?.attribution, B.bathing?.attribution), ...(sc ? [sc] : [])], '');
   const note = `<div class="note">${c.t('pl_note')}</div>`;
   const status = tideInfo ? `<div class="mc-tide">${tideInfo}</div>` : '';
   const left = sand + cut, right = tilesHtml + dys;
@@ -7282,8 +7410,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .ton{color:var(--t)}.mc-hours button[aria-pressed=true] .ton{color:var(--ti)}.mc-hours.mtn-hours button[aria-pressed=true] .ton{color:var(--t)}
 .mc-hours .mc-sky{display:grid;place-items:center}
 .mtn{container-type:inline-size}.mtn-tabs{margin-left:auto}
-.mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis} /* a title cut rather than wider than a card narrower than 300 px */
-.mtn .st>span{flex:none;max-width:60%} /* its word whole (the day of the snow, who wrote the bulletin): the title is cut first ("yesterday" was, by 0.9 px); a long name of a massif is cut at 60 % */
+.mtn .st{flex-wrap:wrap;height:auto;min-height:16px;row-gap:1px} /* a title and the word beside it that do not fit on one line: the word goes under the title, whole, rather than either being cut (at 300 px, "vent 10 m" read "vent ...", and the title of the snow lost its end: review of 2026-12-21) */
+.mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis} /* a title alone wider than the card ends in an ellipsis rather than past it */
+.mtn .st>span{flex:none;max-width:100%} /* its word whole (the day of the snow, who wrote the bulletin, the legend of the days), on the title's line or under it */
+.mtn .mt:not(.mtsum)>.d{display:block;overflow:visible} /* the words under a figure of the tiles (the freezing level, the fresh snow) whole, on as many lines as they take: "0 °C sous le pied, d'après les températures" was cut after two at 300 px */
 .mtsum{gap:12px}.mtsum .mtt{flex:1 1 auto;gap:2px}.mtsum .v{white-space:normal;overflow:visible;line-height:1.2}
 .mtsum .d{-webkit-line-clamp:3}.mtsum .sq{align-self:flex-start}
 .mtn-hours i{font-style:normal;font-weight:700}
