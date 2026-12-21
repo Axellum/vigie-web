@@ -114,6 +114,19 @@ describe('the panels', () => {
 		const w = screen.panels[0];
 		if (w.card !== 'weather') throw new Error('not a weather panel');
 		expect(w.sky?.tempC).toBe(point.current?.tempC);
+		expect(w.sky?.label).toBeTruthy();
+		// A reading without its sky's code: no words for the sky (left out on the screen), the rest of the card kept.
+		const noCode = buildShared(
+			input(page(block('aaaa0001', 'weather')), {
+				aaaa0001: {
+					point: fresh({ ...point, current: point.current && { ...point.current, code: null } }),
+					tide: null
+				}
+			})
+		).panels[0];
+		if (noCode.card !== 'weather') throw new Error('not a weather panel');
+		expect(noCode.sky?.label).toBeNull();
+		expect(noCode.sky?.tempC).toBe(point.current?.tempC);
 		expect(w.sky?.feelsC).toBe(point.current?.feelsLikeC);
 		expect(w.sky?.waterC).toBeNull(); // the sea has its own card
 		// The sun comes from the equation of sun.ts, at the clock of the place (UTC+1): 07:50 to 17:48 in Hossegor in November.

@@ -1,16 +1,30 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_UNITS } from '../units';
+import type { SurfSpot } from '../surf';
 import AirTile from './components/AirTile.svelte';
 import ConditionsTile from './components/ConditionsTile.svelte';
+import Screen from './components/Screen.svelte';
+import SharedScreenView from './components/SharedScreen.svelte';
 import Figures from './components/Figures.svelte';
 import SkyTile from './components/SkyTile.svelte';
 import SurfTile from './components/SurfTile.svelte';
 import SwellTile from './components/SwellTile.svelte';
 import TideTile from './components/TideTile.svelte';
+import VerdictIcon from './components/VerdictIcon.svelte';
 import VerdictTile from './components/VerdictTile.svelte';
 import WindTile from './components/WindTile.svelte';
-import type { TvActivity, TvScreen, TvSky, TvSwell, TvTide, TvWind } from './model';
-import type { TvSurf, TvSurfSpot } from './shared';
+import {
+	buildScreen,
+	type TvActivity,
+	type TvScreen,
+	type TvSky,
+	type TvSwell,
+	type TvTide,
+	type TvWind
+} from './model';
+import { parseTvParams } from './params';
+import type { SharedScreen, TvSurf, TvSurfSpot } from './shared';
 import { freshText, verdictWord } from './text';
 
 // The television screens write no dash for a value they do not know (Axel, 20/12: « aucun tiret pour une valeur inconnue »):
@@ -142,16 +156,19 @@ describe('a value the television does not know', () => {
 		expect(html).toContain('PM2,5 5');
 		expect(html).not.toContain('PM10');
 		expect(html).not.toContain('indice européen');
+		expect(html).not.toContain('·');
 		expect(html).not.toMatch(DASH);
 		const all = text(render(AirTile, { props: { air: { eaqi: 31, pm25: 5, pm10: 12 }, lang: 'fr' } }).body);
 		expect(all).toMatch(/31 indice européen PM2,5 5 · PM10 12/);
 	});
 
-	it('the surf: no rating left out, the best moment without the clock of the place keeps its rating', () => {
+	it('the surf: no rating left out, the best moment without the clock of the place left out whole', () => {
 		const surf: TvSurf = { available: true, radiusKm: 30, stale: false, spots: [spot] };
 		const html = render(SurfTile, { props: { surf, lang: 'fr', units } }).body;
 		expect(html).not.toContain('tv-badge');
-		expect(text(html)).toContain('meilleur (3/5)');
+		expect(text(html)).not.toContain('meilleur');
+		expect(text(html)).not.toContain('(3/5)');
+		expect(text(html)).toContain('Houle 1,1 m (9 s)');
 		expect(text(html)).not.toMatch(DASH);
 		const known = render(SurfTile, {
 			props: {
@@ -212,5 +229,77 @@ describe('a value the television does not know', () => {
 		expect(freshText('en', 'offline', null)).toBe('offline');
 		expect(freshText('fr', 'offline', '14:05')).toBe('hors ligne, dernière mise à jour 14:05');
 		expect(freshText('en', 'staleData', '14:05')).toBe('data of 14:05');
+	});
+});
+
+describe('the icon of a verdict unknown', () => {
+	it('is a dashed circle, empty: no bar, that would read as a dash', () => {
+		const none = render(VerdictIcon, { props: { verdict: null } }).body;
+		expect(none).toContain('stroke-dasharray');
+		expect(none).not.toContain('<path');
+		expect(render(VerdictIcon, { props: { verdict: 'good' } }).body).toContain('<path');
+	});
+});
+
+describe('the banners of a screen', () => {
+	// A spot made up for the test, with no answer at all: the screen of a place whose data are old.
+	const madeUp = {
+		id: 'spot-a',
+		name: 'Spot A',
+		place: null,
+		lat: 47.8,
+		lon: -4.35,
+		facing: 270
+	} as unknown as SurfSpot;
+	const params = parseTvParams(new URLSearchParams('spot=spot-a'));
+	const bare = buildScreen({
+		now: 1_797_000_000,
+		lang: 'fr',
+		params,
+		spot: madeUp,
+		activities: null,
+		forecast: null,
+		tide: null,
+		sky: null
+	});
+	const banner = (html: string) => html.match(/id="tv-banner"[^>]*>([^<]*)</)?.[1].trim();
+	const attr = (html: string, name: string) => html.match(new RegExp(`${name}="([^"]*)"`))?.[1];
+	const screens = (stale: boolean, freshLabel: string | null) => {
+		const shared: SharedScreen = {
+			title: 'Ma page',
+			now: 1_797_000_000,
+			offsetS: null,
+			theme: 'day',
+			windows: [],
+			units: DEFAULT_UNITS,
+			fresh: null,
+			stale,
+			partial: true,
+			panels: [],
+			credit: ''
+		};
+		return [
+			render(Screen, {
+				props: { screen: { ...bare, stale }, params, lang: 'fr', qr: null, build: 'b', freshLabel }
+			}).body,
+			render(SharedScreenView, { props: { screen: shared, params, lang: 'fr', build: 'b', freshLabel } }).body
+		];
+	};
+
+	it('old data without their time: « données anciennes », and « hors ligne » for the script, never « de – »', () => {
+		for (const html of screens(true, null)) {
+			expect(banner(html)).toBe('données anciennes');
+			expect(attr(html, 'data-stale')).toBe('données anciennes');
+			expect(attr(html, 'data-offline')).toBe('hors ligne');
+		}
+	});
+
+	it('old data with their time say it; fresh data say nothing', () => {
+		for (const html of screens(true, '14:05')) {
+			expect(banner(html)).toBe('données de 14:05');
+			expect(attr(html, 'data-stale')).toBe('données de 14:05');
+			expect(attr(html, 'data-offline')).toBe('hors ligne, dernière mise à jour 14:05');
+		}
+		for (const html of screens(false, null)) expect(banner(html)).toBe('');
 	});
 });

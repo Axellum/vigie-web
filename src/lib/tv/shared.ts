@@ -264,7 +264,7 @@ function skyOf(
 	return {
 		tempC: c.tempC,
 		feelsC: c.feelsLikeC,
-		label: skyLabel(lang, c.code),
+		label: c.code != null ? skyLabel(lang, c.code) : null,
 		uv: c.uv,
 		waterC: null,
 		rise: today && offsetS != null ? clockAt(today[0], offsetS) : null,

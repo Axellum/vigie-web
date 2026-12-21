@@ -329,7 +329,8 @@ describe('the last figures of the site', () => {
 //
 // A dash is seen alone between quotes or tags, after « : », alone on its line; at the end of a text, after a space or a value
 // (« prob. – », « 'Vigilances –' », « {km} – »); before the end of a block or its other branch, or in it (« {:else}–{/if} »). A
-// dash between two values (« 14 h – 16 h ») is a range, not seen.
+// dash between two values (« 14 h – 16 h ») is a range, not seen. A dash written as an escape is seen as one: in a script
+// (« \u2013 », « \u{2014} »), a stylesheet (« content: '\2013' ») or a page (« &#8211; », « &ndash; »).
 const WRITTEN =
 	/['"`>]\s*[–—]\s*['"`<]|: [–—]['"`]|^\s*[–—]\s*$|[\s}][–—]\s*['"`<]|[–—]\s*\{[/:]|\{:else\}\s*[–—]/gm;
 const walk = (dir: string): string[] =>
@@ -337,7 +338,9 @@ const walk = (dir: string): string[] =>
 		const path = join(dir, f);
 		return statSync(path).isDirectory() ? walk(path) : [path];
 	});
-const written = (file: string) => (readFileSync(file, 'utf8').match(WRITTEN) ?? []).length;
+const ESCAPED = /\\u\{?201[34]\}?|\\0{0,2}201[34] ?|&#(?:821[12]|x201[34]);|&[nm]dash;/gi;
+const unescaped = (text: string) => text.replace(ESCAPED, '–');
+const written = (file: string) => (unescaped(readFileSync(file, 'utf8')).match(WRITTEN) ?? []).length;
 
 describe('the dashes the site writes', () => {
 	it('are gone from the files of this lot', () => {
@@ -393,7 +396,7 @@ describe('the dashes the site writes', () => {
 	it('elsewhere, are only those listed', () => {
 		const found: Record<string, number> = {};
 		for (const file of walk('src')) {
-			if (!/\.(svelte|ts)$/.test(file) || file.endsWith('.test.ts')) continue;
+			if (!/\.(svelte|ts|js|css|html)$/.test(file) || file.endsWith('.test.ts')) continue;
 			const n = written(file);
 			if (n) found[file.replaceAll('\\', '/')] = n;
 		}

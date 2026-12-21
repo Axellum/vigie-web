@@ -47,8 +47,9 @@
 								spot.windKmh != null
 									? `${tvText(lang, 'wind')} ${fmtWind(spot.windKmh)}${spot.relative ? ` · ${tvText(lang, spot.relative as TvKey)}` : ''}`
 									: null,
-								spot.best
-									? `${[tvText(lang, 'surf.best'), spot.best.time].filter(Boolean).join(' ')} (${spot.best.points}/${spot.best.outOf})`
+								// Without its time (no clock of the place) the best moment says nothing: it is left out whole.
+								spot.best?.time
+									? `${tvText(lang, 'surf.best')} ${spot.best.time} (${spot.best.points}/${spot.best.outOf})`
 									: null
 							]
 								.filter(Boolean)
