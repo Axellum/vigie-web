@@ -671,7 +671,7 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
  * says of it, is an [ArrowTouch]: the glyph itself is hidden from the reader.
  */
 @Composable
-private fun PillArrow(glyph: String, on: Boolean, pal: BoardPalette) {
+internal fun PillArrow(glyph: String, on: Boolean, pal: BoardPalette) {
   Box(Modifier.width(SeaBoard.ARROW_W.dp).fillMaxHeight().clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
     Text(glyph, color = pal.onPill.copy(alpha = if (on) 1f else 0.35f), fontSize = fs(11f), maxLines = 1)
   }
@@ -688,7 +688,7 @@ private fun PillArrow(glyph: String, on: Boolean, pal: BoardPalette) {
  * from its top down to the ribbon.
  */
 @Composable
-private fun ArrowTouch(x: Float, label: String, on: Boolean, onClick: () -> Unit) {
+internal fun ArrowTouch(x: Float, label: String, on: Boolean, onClick: () -> Unit) {
   if (!on) return
   val side = SeaBoard.ARROW_TOUCH
   Box(

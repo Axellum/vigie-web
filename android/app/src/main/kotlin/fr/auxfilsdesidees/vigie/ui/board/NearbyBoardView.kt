@@ -340,7 +340,7 @@ fun BeachBoardView(
 }
 
 @Composable
-private fun TileView(t: NearbyBoard.Tile, pal: BoardPalette, modifier: Modifier) {
+internal fun TileView(t: NearbyBoard.Tile, pal: BoardPalette, modifier: Modifier) {
   Column(modifier.border(1.5.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
     Text(t.key.uppercase(NearbyBoard.upperLocale()), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.05.em, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Text(
@@ -457,9 +457,17 @@ private fun SkiBody(
         val sentence = NearbyBoard.areaSentence(area, top, foot, bulletin, now, off)
         if (sentence.isNotEmpty()) Text(parts(sentence, pal), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
         snowAlert?.let { SnowAlertButton(it) }
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          HeightBlock(NearbyBoard.heightTopTitle(area.topM), top, pal, Modifier.weight(1f).fillMaxHeight())
-          if (foot != null && foot !== top) HeightBlock(NearbyBoard.heightBottomTitle(area.footM), foot, pal, Modifier.weight(1f).fillMaxHeight())
+        // The mountain in section (sketch B of the Montagne page): its tiles of the top and of the foot at the hour chosen take
+        // the place of the two blocks of now, which stay where it cannot be drawn (no foot, or no top read yet).
+        val footM = area.footM
+        val topM = area.topM
+        if (top != null && foot != null && foot !== top && footM != null && topM != null && topM > footM) {
+          MountainSectionView(area.id, footM, topM, top, foot, bulletin, snow, now, w, pal)
+        } else {
+          Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeightBlock(NearbyBoard.heightTopTitle(area.topM), top, pal, Modifier.weight(1f).fillMaxHeight())
+            if (foot != null && foot !== top) HeightBlock(NearbyBoard.heightBottomTitle(area.footM), foot, pal, Modifier.weight(1f).fillMaxHeight())
+          }
         }
         val level = bulletin?.let { NearbyBoard.areaLevel(area, it) }?.takeIf { it in 1..5 }
         val iso = NearbyBoard.freezingNow(top, foot, now)
@@ -505,7 +513,7 @@ private fun SkiBody(
         }
         top?.let { t ->
           val snowOf = t.days.associate { it.date to it.snowfallCm }
-          DaysColumns(NearbyBoard.daysTopTitle(), NearbyBoard.daysTopNote(), t, now, w, pal, { d -> snowOf[d]?.let { if (it >= 0.1) HomeBoard.fmt(it, 1) else "—" } ?: "" }, pal.text)
+          DaysColumns(NearbyBoard.daysTopTitle(), NearbyBoard.daysTopNote(), t, now, w, pal, { d -> snowOf[d]?.let(NearbyBoard::freshSnowUnder) ?: "" }, pal.text)
         }
         Credit(NearbyBoard.skiCredit(bulletin?.attribution, PlaceBoard.snowCredit(snow), any.provider), pal)
   }
