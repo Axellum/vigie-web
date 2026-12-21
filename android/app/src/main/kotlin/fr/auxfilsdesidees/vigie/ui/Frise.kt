@@ -85,7 +85,10 @@ object Frise {
   /** Whole hours from the current hour to [t]: 0 = now. */
   fun hoursFromNow(t: Long, nowUtc: Long): Long = Math.floorDiv(t - hourFloor(nowUtc), 3600L)
 
-  /** The « now » of the frise. */
-  @Suppress("UNUSED_PARAMETER")
-  fun nowUtc(wallNowUtc: Long, serverUtc: Long): Long = serverUtc
+  /**
+   * The « now » of the frise: the phone's clock [wallNowUtc], as the Accueil's, so that a copy read hours ago starts at the
+   * hour it is, not at the hour of its read ([serverUtc]). Never before the read: a phone whose clock is behind it would
+   * open the frise on hours the read does not hold. Without the time of the read, the phone's clock.
+   */
+  fun nowUtc(wallNowUtc: Long, serverUtc: Long): Long = if (serverUtc > 0L) maxOf(wallNowUtc, serverUtc) else wallNowUtc
 }

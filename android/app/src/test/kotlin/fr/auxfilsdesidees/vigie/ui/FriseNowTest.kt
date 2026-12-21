@@ -22,7 +22,7 @@ class FriseNowTest {
   }
 
   @Test
-  fun `a copy of five hours ago starts at the phone's hour, under the cursor's « Maint. »`() {
+  fun `a copy of five hours ago starts at the phone's hour, under the cursor's now`() {
     val phone = 1795371600L // 19:20 local, the phone's clock
     val (first, now) = firstColumn(phone)
     assertEquals(readHour + 5 * 3600, first)
