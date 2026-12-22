@@ -156,6 +156,10 @@ describe('the words', () => {
 		expect(duration('en', 42)).toBe('42 s');
 		expect(eclipseDate('fr', '2027-08-02')).toBe('2 août 2027');
 		expect(eclipseDate('en', '2027-08-02')).toBe('2 August 2027');
+		// The first of a month is written « 1er » in French; the 11th and the 21st are not.
+		expect(eclipseDate('fr', '2030-06-01')).toBe('1er juin 2030');
+		expect(eclipseDate('fr', '2031-05-21')).toBe('21 mai 2031');
+		expect(eclipseDate('en', '2030-06-01')).toBe('1 June 2030');
 	});
 });
 

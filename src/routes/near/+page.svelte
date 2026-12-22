@@ -43,6 +43,7 @@
 	import { colon, translator, type Key } from '#lib/i18n.js';
 	import { parsePlace, placeHash, type Place } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
+	import { PlaceNamer } from '#lib/placeNamer.svelte.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
 	import { asProfile, PROFILES, type Profile } from '#lib/profiles.js';
 	import { ZONE_RADII_KM } from '#lib/zones.js';
@@ -163,7 +164,7 @@
 		if (!place) return;
 		if (isFollowed) save(unfollow(followed, place));
 		else if (followed.length >= MAX_FOLLOWED) followNote = 'full';
-		else save(follow(followed, { lat: place.lat, lon: place.lon, radiusKm, name: placeName, profile }));
+		else save(follow(followed, { lat: place.lat, lon: place.lon, radiusKm, name: shownName, profile }));
 	}
 
 	function readHash() {
@@ -232,6 +233,12 @@
 		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
 		fine: place != null && (knownAt(place) != null || accountKept.some((k) => sameKeptSpot(k, place!)))
 	}));
+	// A place without a name (a position, a link, a click) is named as the app names it.
+	const namer = new PlaceNamer(
+		() => (placeName ? null : place),
+		() => lang
+	);
+	const shownName = $derived(placeName ?? namer.name);
 	const { where } = $derived(placeFormat(lang));
 	const PlaceCard = $derived(lazyPlaceCard.current);
 	// The sentence comes with the warnings and the weather of the place: its line is kept while either is still read.
@@ -322,7 +329,7 @@
 				</div>
 			{:else}
 				<div class="title">
-					<h2>{placeName ?? where(place)}</h2>
+					<h2>{shownName ?? where(place)}</h2>
 					<label class="field">
 						<span>{tr('profile.label')}</span>
 						<select value={profile ?? ''} onchange={(e) => setProfile(asProfile(e.currentTarget.value))}>

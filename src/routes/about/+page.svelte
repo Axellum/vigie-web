@@ -57,8 +57,8 @@
 		<p>
 			Sur la page « Autour de moi », le lieu que vous choisissez reste dans votre navigateur&nbsp;: les
 			vigilances et les catastrophes autour de lui y sont calculées. Seuls le nom que vous cherchez et une
-			position arrondie à environ 5 km, pour la météo, sont envoyés au site&nbsp;; il ne les garde pas avec
-			votre adresse IP.
+			position arrondie à environ 5 km, pour la météo et le nom du lieu, sont envoyés au site&nbsp;; il ne les
+			garde pas avec votre adresse IP.
 		</p>
 		<h2>Mentions légales</h2>
 		<p>
@@ -111,8 +111,8 @@
 		{/if}
 		<p>
 			On the "Near me" page, the place you choose stays in your browser: the warnings and hazards around it
-			are worked out there. Only the name you search and a position rounded to about 5 km, for the weather,
-			are sent to the site; it does not keep them with your IP address.
+			are worked out there. Only the name you search and a position rounded to about 5 km, for the weather and
+			the name of the place, are sent to the site; it does not keep them with your IP address.
 		</p>
 		<h2>Legal notice</h2>
 		<p>

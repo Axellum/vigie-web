@@ -119,12 +119,17 @@ test('a page seen once opens without a network, as last shown', async ({ page, c
 	await page.goto('/sources');
 	await expect.poll(() => kept(page, 'vigie-pages-fr-', '/sources')).toBe(true);
 	const heading = await page.locator('h1').first().innerText();
+	const note = page.getByTestId('offline-note');
+	await expect(note).toHaveCount(0);
 
 	await context.setOffline(true);
 	await page.reload();
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 	await expect(page.locator('h1').first()).toHaveText(heading);
+	// It says what it is, until the network is back.
+	await expect(note).toContainText('Hors connexion');
 	await context.setOffline(false);
+	await expect(note).toHaveCount(0);
 });
 
 test('while the front answers 502, a page kept less than five minutes ago shows its copy; an older one and data get the error', async ({

@@ -496,6 +496,17 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 export const ratedPeak = (bars: RainBar[]) => Math.max(0, ...bars.filter((b) => !b.noRate).map((b) => b.r));
 
 /**
+ * The strongest rate of the rain of the hour every page writes, mm/h: that of the steps still to come, the one of now at the rate
+ * the radar measured (`rainBars`), as the home page and the card; `max_mm_h` of the API when there is no step to read. Null when
+ * neither says a rate.
+ */
+export function rainPeakOf(w: PointWeather | null, now: number): number | null {
+	const bars = rainBars(w, now);
+	const peak = ratedPeak(bars);
+	return peak > 0 ? peak : (w?.rain?.maxMmH ?? null);
+}
+
+/**
  * Whether the nowcast covers only the next half hour (`horizon_minutes` 30: Météo-France's radar extended by Vigie in
  * Martinique and Guadeloupe), which says nothing of the rain after it: the words say « dans la demi-heure ».
  */

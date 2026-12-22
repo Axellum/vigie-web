@@ -16,7 +16,14 @@
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS, type Units } from '#lib/units.js';
 	import { compass, skyLabel } from '#lib/weather.js';
-	import { boardPalette, rainBars, rainHalfHour, ratedPeak, RAIN_BAR_MIN } from '#lib/widget/board.js';
+	import {
+		boardPalette,
+		rainBars,
+		rainHalfHour,
+		rainPeakOf,
+		ratedPeak,
+		RAIN_BAR_MIN
+	} from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { dayRainColour, rainTone } from '#lib/widget/stripTones.js';
 	import type { MeasuredComparison } from '#lib/weatherCharts.js';
@@ -85,6 +92,8 @@
 	const tone = $derived(siteTheme.tone);
 	// Martinique and Guadeloupe: the next half hour only (Météo-France's radar extended by Vigie), never called an hour.
 	const halfHour = $derived(rainHalfHour(weather.rain));
+	// The strongest rate, as the home page and the card write it: the one the radar measures now included.
+	const rainPeak = $derived(rainPeakOf(weather, now ?? 0));
 	const stepMax = $derived(steps ? Math.max(0.1, ...steps) : 0.1);
 	// A kept place: the 5-minute rates (mm/h) of the point, PIAF's own steps, rather than the quarter hours they add up to.
 	// Each step at its own time, the steps already past dropped (PIAF is published late, then kept a few minutes).
@@ -207,7 +216,7 @@
 			<h3>{tr(halfHour ? 'w.rain30' : 'w.rain60')}</h3>
 			{#if halfHour}
 				<p>
-					{#if weather.rain.expected60}{@render rainSome('w.rainSome30', weather.rain.maxMmH)}{:else}{tr(
+					{#if weather.rain.expected60}{@render rainSome('w.rainSome30', rainPeak)}{:else}{tr(
 							'w.rainNone30'
 						)}{/if}
 				</p>
@@ -215,7 +224,7 @@
 			{:else if weather.rain.expected60 === false}
 				<p>{tr('w.rainNone')}</p>
 			{:else if weather.rain.expected60}
-				<p>{@render rainSome('w.rainSome', weather.rain.maxMmH)}</p>
+				<p>{@render rainSome('w.rainSome', rainPeak)}</p>
 			{/if}
 			{#if rates?.length}
 				<ol class="steps five" aria-label={tr('w.rainFive')}>

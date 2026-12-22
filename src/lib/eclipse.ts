@@ -411,12 +411,14 @@ export function clock(lang: Lang, unix: number, seconds = false, timeZone?: stri
 
 /** The date of an eclipse ("2 août 2027"), from its identifier. */
 export function eclipseDate(lang: Lang, id: string): string {
-	return new Intl.DateTimeFormat(LOCALE[lang], {
+	const written = new Intl.DateTimeFormat(LOCALE[lang], {
 		day: 'numeric',
 		month: 'long',
 		year: 'numeric',
 		timeZone: 'UTC'
 	}).format(new Date(`${id}T12:00:00Z`));
+	// « 1er juin 2030 »: Intl writes « 1 juin ».
+	return lang === 'fr' ? written.replace(/^1 /, '1er ') : written;
 }
 
 const percent = (lang: Lang, share: number) => percentOf(lang, share * 100);

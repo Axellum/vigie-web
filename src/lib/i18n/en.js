@@ -7,6 +7,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'home.asOf': 'Latest bulletin',
 	'home.refreshFailed': 'Refresh failed. The previous bulletin is still displayed.',
 	'site.tagline': 'World alerts, in one place',
+	'site.offline':
+		'Offline: this page shows what this browser kept from your last visit. The warnings may have changed since.',
 	'site.disclaimer': 'Vigie does not replace official warnings: follow the instructions of your authorities.',
 	'site.personal': 'A personal, non-commercial project, made with the help of AI.',
 	'site.app': 'Android app in testing:',
@@ -64,7 +66,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'frame.windTitle': 'Wind',
 	'here.eyebrow': 'Near me',
 	'here.privacy':
-		'Your position stays in your browser; only a position rounded to 5 km leaves it, for the weather.',
+		'Your position stays in your browser; only a position rounded to 5 km leaves it, for the weather and the name of the place.',
 	'here.locating': 'Finding your position…',
 	'here.all': 'Everything about this place',
 	'here.back': 'Back to the world at a glance',
@@ -665,7 +667,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'near.pickHint': 'Or click on the map to choose a place.',
 	'near.choose': 'Choose a place: your position, or a click on the map.',
 	'near.privacy':
-		'Your position stays in your browser. Only the name you search and a position rounded to about 5 km, for the weather, are sent to the site, which does not keep them with your IP address.',
+		'Your position stays in your browser. Only the name you search and a position rounded to about 5 km, for the weather and the name of the place, are sent to the site, which does not keep them with your IP address.',
 	'near.denied': 'The browser did not give the position (refused or unavailable). Click on the map instead.',
 	'near.unsupported': 'This browser does not give a position. Click on the map instead.',
 	'near.radius': 'Radius',

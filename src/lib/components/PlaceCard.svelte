@@ -21,7 +21,7 @@
 	import { number } from '#lib/format.js';
 	import { countryName, tOr, translator, type Key } from '#lib/i18n.js';
 	import { placeFormat } from '#lib/placeFormat.js';
-	import { rainHalfHour } from '#lib/widget/board.js';
+	import { rainHalfHour, rainPeakOf } from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { rainTone } from '#lib/widget/stripTones.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
@@ -260,11 +260,12 @@
 		{@const half = w.rain != null && rainHalfHour(w.rain)}
 		<!-- The rain of the half hour (Antilles) or of the hour, as before: « no rain » for the half hour unless rain is expected;
 		     only a rain expected without its rate is left out. -->
+		{@const peak = rainPeakOf(w, s.now)}
 		{@const rainFig = !w.rain
 			? null
 			: w.rain.expected60
-				? w.rain.maxMmH != null
-					? unit(w.rain.maxMmH, 'mm/h')
+				? peak != null
+					? unit(peak, 'mm/h')
 					: null
 				: half
 					? tr('w.rainNone30')
@@ -295,7 +296,7 @@
 			{#if w.rain && rainFig != null}
 				<div>
 					<!-- The rate in the colour of its class of the radar, as the card's; the words of « no rain » in the ink of the page. -->
-					<p class="fig" style:color={w.rain.expected60 ? rainTone(siteTheme.tone, w.rain.maxMmH) : null}>
+					<p class="fig" style:color={w.rain.expected60 ? rainTone(siteTheme.tone, peak) : null}>
 						{rainFig}
 					</p>
 					<span>{tr(half ? 'fig.rainHalfHour' : 'fig.rainHour')}</span>

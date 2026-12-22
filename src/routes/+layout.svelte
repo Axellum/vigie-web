@@ -33,6 +33,14 @@
 	// with when that copy was read. The screens for televisions say it on their own banner.
 	const copy = $derived(isBare ? null : page.data.copy);
 
+	// Without a network the service worker answers with what this browser kept, however old: the page says so, above all beside
+	// « no warning in force ». The home map, a frame without a header, is left out.
+	let offline = $state(false);
+	const readOnline = () => {
+		offline = !navigator.onLine;
+	};
+	$effect(readOnline);
+
 	// The heights of the sticky header and dock, for what must stay clear of them: a field reached with the keyboard, the
 	// sticky panel of the place's page.
 	let topHeight = $state(0);
@@ -43,6 +51,8 @@
 		root.setProperty('--site-dock', `${withDock ? dockHeight : 0}px`);
 	});
 </script>
+
+<svelte:window ononline={readOnline} onoffline={readOnline} />
 
 {#if !isBare}<a class="skip" href="#main">{tr('nav.skip')}</a>{/if}
 <div class="shell" class:map-shell={isMap} class:home-shell={isHome} class:bare={isBare}>
@@ -76,6 +86,11 @@
 		<div class="notice" role="note">{tr('site.disclaimer')}</div>
 	{/if}
 	<main id="main">
+		{#if offline && !isHome && !isBare}
+			<div class="page-copy">
+				<p class="note" role="status" data-testid="offline-note">{tr('site.offline')}</p>
+			</div>
+		{/if}
 		{#if copy?.stale}
 			<div class="page-copy"><StaleCopy lang={data.lang} stale at={copy.at} /></div>
 		{/if}
