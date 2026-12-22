@@ -1926,6 +1926,8 @@
 			list.push(tr('route.hiking.slopesCredit'));
 		if (routeOn && route.profile === 'foot' && route.sheltersLayerOn && route.shelters?.attribution)
 			list.push(route.shelters.attribution);
+		if (routeOn && route.profile === 'foot' && route.terrain10mOn && route.terrain10m?.attribution)
+			list.push(route.terrain10m.attribution);
 		if (beachFlagsOn && beachesMap?.attribution) list.push(beachesMap.attribution);
 		if (skiOn && skiSummary?.attribution) list.push(skiSummary.attribution);
 		if (skiPistesSession?.status === 'ok' && skiPistesSession.data?.attribution)

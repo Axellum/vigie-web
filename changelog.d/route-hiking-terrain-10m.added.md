@@ -1,0 +1,1 @@
+- Add on-demand 10 m topographic shadows, Sky View Factor, TPI, slope, and Winstral 8-sector Sx for hiking routes from IGN RGE ALTI HIGHRES BIL tiles (Licence Ouverte 2.0, mainland France and Corsica; outside coverage falls back honestly without fabricated terrain), plus upper-limb solar semi-diameter correction in `evaluateSolarIllumination`.

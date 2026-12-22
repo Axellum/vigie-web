@@ -39,6 +39,7 @@ import {
 	type HikingSheltersData
 } from '../hikingShelters';
 import {
+	detectColdPoolSite,
 	detectExposedRidge,
 	evaluateHikingSampleAt,
 	evaluateMountainDayWindow,
@@ -51,6 +52,7 @@ import {
 	type MountainDayWindowResult,
 	type NearestShelterResult
 } from '../routeHiking';
+import { computeRouteTerrain10m, type RouteTerrainBatchResult, type RouteTerrainMeta } from '../routeTerrain';
 import { evaluateRouteWindow, type RouteWindowResult, type WindowMode } from '../routeWindow';
 import type { TownWeather } from '../townWeather';
 import type { WarningSummary } from '../types';
@@ -409,6 +411,10 @@ export class RouteFamily {
 	sheltersLayerOn = $state(false);
 	sheltersStatus = $state<'idle' | 'loading' | 'ok' | 'unavailable'>('idle');
 	shelters = $state<HikingSheltersData | null>(null);
+	terrain10mOn = $state(false);
+	terrain10mStatus = $state<'idle' | 'loading' | 'ok' | 'partial' | 'outside_coverage' | 'error'>('idle');
+	terrain10mProgress = $state<{ done: number; total: number } | null>(null);
+	terrain10m = $state<RouteTerrainBatchResult | null>(null);
 
 	gmapsImport = $state<{
 		status: 'idle' | 'loading' | 'confirm' | 'error';
@@ -429,8 +435,10 @@ export class RouteFamily {
 	#fetcher: typeof fetch;
 	#planTicket = 0;
 	#weatherTicket = 0;
+	#terrainAbort: AbortController | null = null;
+	#terrainTicket = 0;
 
-	constructor(fetcher: typeof fetch = fetch) {
+	constructor(fetcher: typeof fetch = (input, init) => globalThis.fetch(input, init)) {
 		this.#fetcher = fetcher;
 	}
 
@@ -623,17 +631,28 @@ export class RouteFamily {
 		if (!this.plan) return [];
 		const maxEleM = this.elevationStats?.maxEleM ?? null;
 		const warnByIndex = new Map((this.weather?.samples ?? []).map((ws) => [ws.index, ws.warnings]));
-		return this.plan.samples.map((s) => ({
-			index: s.index,
-			lat: s.lat,
-			lon: s.lon,
-			eleM: s.eleM,
-			distM: s.distM,
-			offsetS: s.offsetS,
-			cell005: s.cell005,
-			isRidge: detectExposedRidge(null, s.eleM, maxEleM),
-			warnings: warnByIndex.get(s.index) ?? []
-		}));
+		const terrainByIndex = new Map<number, RouteTerrainMeta | null>();
+		if (this.terrain10mOn && this.terrain10m) {
+			for (const r of this.terrain10m.results) {
+				terrainByIndex.set(r.index, r.terrain);
+			}
+		}
+		return this.plan.samples.map((s) => {
+			const terrain = terrainByIndex.get(s.index) ?? null;
+			return {
+				index: s.index,
+				lat: s.lat,
+				lon: s.lon,
+				eleM: s.eleM,
+				distM: s.distM,
+				offsetS: s.offsetS,
+				cell005: s.cell005,
+				terrain,
+				isRidge: detectExposedRidge(terrain, s.eleM, maxEleM),
+				coldPoolSite: detectColdPoolSite(terrain),
+				warnings: warnByIndex.get(s.index) ?? []
+			};
+		});
 	});
 
 	readonly hikingEvaluations = $derived.by((): HikingSampleEvaluation[] => {
@@ -781,6 +800,7 @@ export class RouteFamily {
 				nominalDurationS: Math.max(1, timed.totalDurationS),
 				samples
 			};
+			this.#resetTerrain10m(this.terrain10mOn && next === 'foot');
 			void this.fetchWeather();
 			return;
 		}
@@ -808,6 +828,7 @@ export class RouteFamily {
 			nominalDurationS: totalDurationS,
 			samples: sampleRoute(timed.points, totalDurationS, 'foot')
 		};
+		this.#resetTerrain10m(this.terrain10mOn);
 		void this.fetchWeather();
 	}
 
@@ -841,6 +862,65 @@ export class RouteFamily {
 		this.sheltersLayerOn = on;
 		if (on && this.sheltersStatus === 'idle') {
 			await this.loadShelters();
+		}
+	}
+
+	#resetTerrain10m(rerun = false): void {
+		this.#terrainTicket++;
+		if (this.#terrainAbort) {
+			this.#terrainAbort.abort();
+			this.#terrainAbort = null;
+		}
+		this.terrain10m = null;
+		this.terrain10mProgress = null;
+		this.terrain10mStatus = 'idle';
+		if (rerun && this.terrain10mOn && this.profile === 'foot' && this.plan) {
+			void this.computeTerrain10m();
+		}
+	}
+
+	async setTerrain10m(on: boolean): Promise<void> {
+		this.terrain10mOn = on;
+		if (!on) {
+			this.#resetTerrain10m(false);
+			return;
+		}
+		if (this.profile === 'foot' && this.plan) {
+			await this.computeTerrain10m();
+		}
+	}
+
+	async computeTerrain10m(): Promise<void> {
+		if (!this.plan || this.plan.samples.length === 0) return;
+		const ticket = ++this.#terrainTicket;
+		if (this.#terrainAbort) this.#terrainAbort.abort();
+		const controller = new AbortController();
+		this.#terrainAbort = controller;
+		this.terrain10mStatus = 'loading';
+		this.terrain10mProgress = { done: 0, total: this.plan.samples.length };
+		try {
+			const result = await computeRouteTerrain10m(
+				this.plan.samples.map((s) => ({ index: s.index, lat: s.lat, lon: s.lon })),
+				{
+					fetcher: this.#fetcher,
+					signal: controller.signal,
+					onProgress: (done, total) => {
+						if (ticket === this.#terrainTicket) this.terrain10mProgress = { done, total };
+					}
+				}
+			);
+			if (ticket !== this.#terrainTicket) return;
+			this.terrain10m = result;
+			this.terrain10mStatus = result.status;
+			this.terrain10mProgress = null;
+		} catch (err) {
+			if (ticket !== this.#terrainTicket) return;
+			if (err instanceof DOMException && err.name === 'AbortError') return;
+			this.terrain10m = null;
+			this.terrain10mProgress = null;
+			this.terrain10mStatus = 'error';
+		} finally {
+			if (this.#terrainAbort === controller) this.#terrainAbort = null;
 		}
 	}
 
@@ -933,6 +1013,7 @@ export class RouteFamily {
 			if (ticket !== this.#planTicket) return;
 			this.plan = planned;
 			this.planStatus = 'ok';
+			this.#resetTerrain10m(this.terrain10mOn && this.profile === 'foot');
 			await this.fetchWeather();
 		} catch {
 			if (ticket !== this.#planTicket) return;
@@ -1018,6 +1099,7 @@ export class RouteFamily {
 			this.selectedDeltaMin = 0;
 			this.selectedSampleIndex = null;
 			this.activeSavedRouteId = null;
+			this.#resetTerrain10m(this.terrain10mOn && this.profile === 'foot');
 			await this.fetchWeather();
 		} catch {
 			this.planStatus = 'error';
@@ -1239,6 +1321,7 @@ export class RouteFamily {
 		this.planError = null;
 		this.selectedDeltaMin = 0;
 		this.selectedSampleIndex = null;
+		this.#resetTerrain10m(this.terrain10mOn && this.profile === 'foot');
 		void this.fetchWeather();
 	}
 }

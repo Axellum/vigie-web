@@ -398,7 +398,8 @@ private fun SnowAlertButton(b: SnowButton) {
  * A ski area: its name, lifts and heights, its star; the sentence; the top and the foot ([top], [foot], read at their
  * heights); the avalanche level on the area and the 0 °C; the bulletin ([bulletin], with its band of heights and the slopes
  * of its problems); 24 hours at the top, at the foot with the 0 °C, 7 days at the top with the snow. [snow]: the snow on the
- * ground from the foot to the top, under the tiles.
+ * ground from the foot to the top, under the tiles. [topFailed], [footFailed]: the last read of that end failed (its copy, if
+ * any, stays shown), said under the section while that end is missing.
  */
 @Composable
 fun SkiBoardView(
@@ -413,6 +414,8 @@ fun SkiBoardView(
   now: Long,
   snowAlert: SnowButton? = null,
   snow: SnowDepth? = null,
+  topFailed: Boolean = false,
+  footFailed: Boolean = false,
 ) {
   val pal = BoardPalette.current
   val any = top ?: foot
@@ -431,7 +434,7 @@ fun SkiBoardView(
           Status(status, pal)
           snowAlert?.let { SnowAlertButton(it) }
         } else {
-          SkiBody(area, top, foot, any, bulletin, onBulletin, now, w, pal, snowAlert, snow)
+          SkiBody(area, top, foot, any, bulletin, onBulletin, now, w, pal, snowAlert, snow, topFailed, footFailed)
         }
       }
     }
@@ -451,6 +454,8 @@ private fun SkiBody(
   pal: BoardPalette,
   snowAlert: SnowButton?,
   snow: SnowDepth?,
+  topFailed: Boolean,
+  footFailed: Boolean,
 ) {
   val off = any.utcOffsetS
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -458,13 +463,14 @@ private fun SkiBody(
         if (sentence.isNotEmpty()) Text(parts(sentence, pal), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
         snowAlert?.let { SnowAlertButton(it) }
         // The mountain in section (sketch B of the Montagne page): its tiles of the top and of the foot at the hour chosen take
-        // the place of the two blocks of now, which stay where it cannot be drawn (no foot, no top read yet, or fewer than two
-        // hours to put on its ribbon).
+        // the place of the two blocks of now, which stay where it cannot be drawn (no foot or no top to the area, or fewer than
+        // two hours to put on its ribbon). Drawn as soon as one end is read, the other said as being read until it comes.
         val footM = area.footM
         val topM = area.topM
         val sectionHours = remember(top, foot, now) { MountainSection.hours(top, foot, now) }
-        if (top != null && footM != null && topM != null && MountainSection.draws(sectionHours, footM, topM)) {
-          MountainSectionView(area.id, footM, topM, sectionHours, top.utcOffsetS, bulletin, snow, now, w, pal)
+        if (footM != null && topM != null && MountainSection.draws(sectionHours, footM, topM)) {
+          val waiting = MountainSection.waiting(top != null, foot != null, topFailed, footFailed)
+          MountainSectionView(area.id, footM, topM, sectionHours, any.utcOffsetS, bulletin, snow, now, w, pal, waiting)
         } else {
           Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HeightBlock(NearbyBoard.heightTopTitle(area.topM), top, pal, Modifier.weight(1f).fillMaxHeight())

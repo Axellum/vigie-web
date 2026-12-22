@@ -381,6 +381,9 @@
 		if (route.profile === 'foot' && route.sheltersLayerOn && route.shelters?.attribution) {
 			list.push(route.shelters.attribution);
 		}
+		if (route.profile === 'foot' && route.terrain10mOn && route.terrain10m?.attribution) {
+			list.push(route.terrain10m.attribution);
+		}
 		list.push(tr('map.credit'));
 		return [...new Set(list.filter(Boolean))];
 	});
@@ -1028,7 +1031,35 @@
 				>
 					{tr('route.hiking.shelters')}
 				</button>
+				<button
+					type="button"
+					class="chip mini-chip"
+					aria-pressed={route.terrain10mOn}
+					data-testid="route-toggle-terrain10m"
+					onclick={() => void route.setTerrain10m(!route.terrain10mOn)}
+				>
+					{tr('route.hiking.terrain10m')}
+				</button>
 			</div>
+
+			{#if route.terrain10mOn && route.terrain10mStatus !== 'idle'}
+				<p class="muted small" role="status" data-testid="route-terrain10m-status">
+					{#if route.terrain10mStatus === 'loading'}
+						{tr('route.hiking.terrainLoading', {
+							done: route.terrain10mProgress?.done ?? 0,
+							total: route.terrain10mProgress?.total ?? route.plan.samples.length
+						})}
+					{:else if route.terrain10mStatus === 'ok'}
+						{tr('route.hiking.terrainReady')}
+					{:else if route.terrain10mStatus === 'partial'}
+						{tr('route.hiking.terrainPartialBorder')}
+					{:else if route.terrain10mStatus === 'outside_coverage'}
+						{tr('route.hiking.terrainOutside')}
+					{:else}
+						{tr('route.hiking.terrainError')}
+					{/if}
+				</p>
+			{/if}
 
 			{#if route.sheltersLayerOn}
 				{#if route.sheltersStatus === 'loading'}

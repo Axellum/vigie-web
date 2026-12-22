@@ -266,6 +266,21 @@
 				{#if activeEval.ev.rainMmH !== null && activeEval.ev.rainMmH > 0}
 					· {number(lang, activeEval.ev.rainMmH, 1)} mm/h
 				{/if}
+				{#if activeEval.ev.sun.topoLit !== null}
+					· {#if !activeEval.ev.sun.flatLit}{tr(
+							'route.hiking.sunNight'
+						)}{:else if activeEval.ev.sun.inShadow}{tr('route.hiking.sunShadow')}{:else}{tr(
+							'route.hiking.sunLit'
+						)}{/if}
+				{/if}
+				{#if activeEval.ev.sxClass === 'sheltered' && activeEval.ev.sxUpwindDeg !== null}
+					· {tr('route.hiking.sxSheltered', { deg: number(lang, activeEval.ev.sxUpwindDeg, 0) })}
+				{:else if activeEval.ev.sxClass === 'exposed' && activeEval.ev.sxUpwindDeg !== null}
+					· {tr('route.hiking.sxExposed', { deg: number(lang, activeEval.ev.sxUpwindDeg, 0) })}
+				{/if}
+				{#if activeEval.ev.coldPoolActive}
+					· {tr('route.hiking.coldPool')}
+				{/if}
 			</p>
 		{/if}
 	</section>
