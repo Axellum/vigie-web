@@ -176,6 +176,11 @@ describe('what is old, partial or not the place’s own is said by the closed ro
 		const answered = { ...inMassif, avalanchesState: { key: 'k', status: 'ok' } };
 		expect(row(place({ ...answered, avalancheUnavailable: true }), 'avalanche')?.tone).toBe('failed');
 		expect(row(place(answered), 'avalanche')).toBeUndefined();
+		// Well inside a massif only the weather is asked: without the summary of the bulletin, it could not be read.
+		const inside = { ...inMassif, avalanchesWanted: false };
+		expect(row(place(inside), 'avalanche')?.tone).toBe('failed');
+		expect(row(place({ ...inside, w: null } as never), 'avalanche')).toBeUndefined();
+		expect(row(place({ ...inside, placeRegion: null }), 'avalanche')).toBeUndefined();
 	});
 
 	it('the drought: an old answer, and one read on the French part of the cell', () => {

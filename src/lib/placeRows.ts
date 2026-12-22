@@ -255,7 +255,10 @@ function avalanche(s: RowsInput): RowAnswer | null {
 	// Outside the massifs nothing is waited for, nor said to have failed.
 	if (!s.avalanchesCovered || !s.regionsNeeded) return null;
 	if (!s.weatherSettled || s.placeRegion === undefined) return WAITING;
-	if (!s.avalanchesWanted || s.placeRegion === null) return null;
+	if (s.placeRegion === null) return null;
+	// Well inside a massif the weather carries the summary of the bulletin, « none in force » included, and nothing else is asked:
+	// a weather read without it could not read the bulletin.
+	if (!s.avalanchesWanted) return s.w ? failed(lang, false) : null;
 	if (!s.avalanchesState || s.avalanchesState.status === 'loading') return WAITING;
 	// The service answers that it could not read the bulletin of the place's region: as a reading that failed.
 	return s.avalanchesState.status === 'error' || s.avalancheUnavailable ? failed(lang, false) : null;
