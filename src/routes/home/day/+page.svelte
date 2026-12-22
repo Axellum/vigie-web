@@ -141,8 +141,7 @@
 		cap(
 			new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`))
 		);
-	const shortDay = (d: string) =>
-		d === today ? (lang === 'fr' ? 'Auj.' : 'Today') : cap(f.day(d).replace('.', ''));
+	const shortDay = (d: string) => (d === today ? (lang === 'fr' ? 'Auj.' : 'Today') : f.day(d));
 	const bandWords = (b: (typeof band)[number]) =>
 		[
 			cap(longDate(b.date)),

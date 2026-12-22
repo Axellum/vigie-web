@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { creditInLang, creditLines } from '#lib/credits.js';
-	import { calendarDay, number } from '#lib/format.js';
+	import { calendarDay, number, clockOf } from '#lib/format.js';
 	import { translator, type Key, type Lang } from '#lib/i18n.js';
 	import { IGN_RGE_ALTI_ATTRIBUTION } from '#lib/ignTerrain.js';
 	import {
@@ -357,7 +357,7 @@
 							></span>
 						</span>
 						<span class="bar-score data">{sc ?? ''}</span>
-						<span class="bar-hour data">{h}h</span>
+						<span class="bar-hour data">{lang === 'fr' ? clockOf(lang, h) : `${h}h`}</span>
 					</button>
 				{/each}
 			</div>
@@ -368,7 +368,7 @@
 					<p class="muted">
 						{#if selectedHourScore.tempMidC !== null}
 							{tr('ski.pistes.tempMid')}{tr('sep.colon')}
-							<strong class="data">{number(lang, selectedHourScore.tempMidC, 1)} °C</strong> ·
+							<strong class="data">{number(lang, selectedHourScore.tempMidC, 0)} °C</strong> ·
 						{/if}
 						{#if selectedHourScore.iso0M !== null}
 							{tr('ski.pistes.iso0')}{tr('sep.colon')} <span class="data">{selectedHourScore.iso0M} m</span>

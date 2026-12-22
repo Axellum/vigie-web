@@ -54,7 +54,7 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	await expect(valley.locator('.days li')).toHaveCount(5);
 	await expect(valley.locator('.days li').nth(2)).toContainText('5,7 cm');
 	await expect(valley).toContainText('Pluie ou neige dans l’heure');
-	await expect(valley).toContainText(n('Maintenant : 4,4 °C'));
+	await expect(valley).toContainText(n('Maintenant : 4 °C'));
 
 	// The neighbours: the largest areas of the massif within 20 km, the area among them, in the order of their names.
 	const neighbours = page.getByRole('region', { name: 'Domaines voisins' });

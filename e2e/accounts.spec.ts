@@ -1692,7 +1692,7 @@ test('the app’s rain soon: told once through FCM, never on an unknown place, p
 		const [told] = await rain();
 		expect(told.notification.title).toMatch(/^Pluie dans ([5-9]|10) min · Lorient$/);
 		expect(told.notification.body).toMatch(
-			/^Vers \d+ h( \d\d)?, jusqu'à 2,4 mm\/h dans les 60 min\. Calculé par Vigie d'après la prévision immédiate de Météo-France \(PIAF\), lecture de \d+ h( \d\d)?\.$/
+			/^Vers \d+\sh(\s\d\d)?, jusqu'à 2,4 mm\/h dans les 60 min\. Calculé par Vigie d'après la prévision immédiate de Météo-France \(PIAF\), lecture de \d+\sh(\s\d\d)?\.$/
 		);
 		expect(told.data).toMatchObject({ url: '/', tag: 'rain-soon', place: '47.75,-3.37', kind: 'rain_soon' });
 		expect(told.data.at).toMatch(/^\d{10}$/);
@@ -1810,7 +1810,7 @@ test('the app’s spots and ski areas: the snow told once through FCM, a slot pa
 	const [told] = await snow();
 	expect(told.notification.title).toMatch(/^22 cm de neige fraîche d'ici .+ · Cauterets$/);
 	expect(told.notification.body).toMatch(
-		/^En haut du domaine \(2\u202f420 m\), dans les 48 h\. Calculé par Vigie d'après le modèle de Météo-France \(AROME, ARPEGE\), lu à \d+ h( \d\d)?\.$/
+		/^En haut du domaine \(2\u202f420 m\), dans les 48 h\. Calculé par Vigie d'après le modèle de Météo-France \(AROME, ARPEGE\), lu à \d+\sh(\s\d\d)?\.$/
 	);
 	expect(told.data).toMatchObject({ url: '/', tag: 'fresh-snow', kind: 'fresh_snow', target: cauterets.id });
 	expect(told.data.at).toMatch(/^\d{10}$/);
@@ -1906,7 +1906,7 @@ test('the app’s gusts and hail soon: told once through FCM, never on an unknow
 		((await messages(request, token)) as GustMessage[]).filter((m) => m.data.tag === 'gust-hail-soon');
 	await expect.poll(async () => (await told()).length, { timeout: 30_000 }).toBe(1);
 	const [message] = await told();
-	const clock = String.raw`\d+ h( \d\d)?`;
+	const clock = String.raw`\d+\sh(\s\d\d)?`;
 	expect(message.notification.title).toBe('Rafales et grêle · Lorient');
 	expect(message.notification.body).toMatch(
 		new RegExp(
@@ -1996,7 +1996,7 @@ test('the app’s aurora visible: told once a night through FCM, gone with its r
 		((await messages(request, token)) as AuroraMessage[]).filter((m) => m.data.tag === 'aurora-visible');
 	await expect.poll(async () => (await told()).length, { timeout: 30_000 }).toBe(1);
 	const [message] = await told();
-	const clock = String.raw`\d+ h( \d\d)?`;
+	const clock = String.raw`\d+\sh(\s\d\d)?`;
 	expect(message.notification.title).toBe('Aurores possibles cette nuit · Abisko');
 	expect(message.notification.body).toMatch(
 		new RegExp(

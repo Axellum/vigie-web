@@ -531,7 +531,7 @@ export default {
 	'detail.instruction': 'Consignes',
 	'detail.otherLanguages': 'Le même texte dans les autres langues de l’émetteur',
 	'detail.atSource': 'Voir chez la source',
-	'detail.cap': 'Message CAP',
+	'detail.cap': 'Message d’alerte d’origine',
 	'detail.derived':
 		"Le niveau et le phénomène affichés sont dérivés par Vigie ; le texte et le niveau d'origine sont ceux de l'émetteur.",
 	'detail.alsoHere': 'Aussi sur {area} :',
@@ -539,7 +539,7 @@ export default {
 	'country.noSource': "Vigie n'a pas de source de vigilances officielles pour ce pays.",
 	'country.none': 'Aucune vigilance en cours.',
 	'country.areas': 'Par zone',
-	'country.noArea': 'Zone non précisée',
+	'country.noArea': 'Zone non indiquée par la source',
 	'country.hazards': 'Catastrophes dans le cadre de la carte',
 	'country.coverage': 'Sources de ce pays',
 	'country.unavailable': 'Source indisponible pour le moment',
@@ -795,7 +795,7 @@ export default {
 	'w.ens.legend':
 		"Chaque barre est la chance d'au moins 1 mm de pluie pendant 3 heures, nommée par son heure de fin ; les pastilles apparaissent à partir de 10 %. « Orage » compte aussi les fortes averses. C'est une chance pour la zone d'environ 5 km autour du lieu, pas pour un point précis : sur un point précis, la pluie annoncée arrive moins souvent que le pourcentage.",
 	'w.ens.credit':
-		"Prévision d'ensemble PE-AROME, Météo-France (Licence Ouverte 2.0), run de {run} UTC. Prévision d'un modèle : les vigilances officielles sont affichées à part.",
+		"Prévision d'ensemble PE-AROME, Météo-France (Licence Ouverte 2.0), calcul de {run}, heure de Paris. Prévision d'un modèle : les vigilances officielles sont affichées à part.",
 	'w.ens.creditNoRun':
 		"Prévision d'ensemble PE-AROME, Météo-France (Licence Ouverte 2.0). Prévision d'un modèle : les vigilances officielles sont affichées à part.",
 	'w.days': 'Prochains jours',
@@ -1649,7 +1649,7 @@ export default {
 	'clouds.none': 'Pas de nuages prévus pour cette heure.',
 	'clouds.notSatellite':
 		'Prévision du modèle, pas une image satellite. La forme vient du modèle, les bords et le grain sont ajoutés au dessin.',
-	'clouds.credit': 'Nuages : Météo-France, modèle {model}, run du {run} (Licence Ouverte 2.0)',
+	'clouds.credit': 'Nuages : Météo-France, modèle {model}, calcul du {run} (Licence Ouverte 2.0)',
 	'clouds.creditNoRun': 'Nuages : Météo-France, modèle {model} (Licence Ouverte 2.0)',
 	'clouds.loading': 'Chargement des nuages prévus…',
 	'clouds.failed': 'Les nuages prévus n’ont pas pu être chargés.',
@@ -1806,7 +1806,8 @@ export default {
 	'start.alert.storm.possible': 'Orage possible',
 	'start.alert.storm.likely': 'Orage probable',
 	'start.alert.storm.strong': 'Orages forts',
-	'start.alert.stormPeak': 'pic {v} impacts/100 km²',
+	'start.alert.stormPeakOne': 'pic de {v} éclair pour 100 km² en une heure',
+	'start.alert.stormPeak': 'pic de {v} éclairs pour 100 km² en une heure',
 	'start.alert.drought': 'Sécheresse : {level}',
 	'start.seePlace': 'Voir Le Lieu',
 	'start.now': 'Maintenant',
@@ -1960,7 +1961,7 @@ export default {
 	'route.hiking.paceHint': 'Munter par défaut · Soutenu : Tobler × 0,85',
 	'route.hiking.breaks': 'Inclure les pauses (sommet + 10 min / 1 h 30)',
 	'route.hiking.window30m': '±30 min',
-	'route.hiking.windowDay': 'Journée 06 h–18 h',
+	'route.hiking.windowDay': 'Journée 6 h – 18 h',
 	'route.hiking.profileTitle': 'Profil altimétrique',
 	'route.hiking.mode.risk': 'Risque',
 	'route.hiking.mode.windchill': 'Ressenti',

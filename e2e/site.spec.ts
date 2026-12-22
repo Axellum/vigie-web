@@ -616,9 +616,9 @@ test('near me shows the warnings and the weather of a place given in the address
 	await expect(row(page, 'warnings').locator('.answer .pill')).toHaveText('Rouge', { timeout: 15_000 });
 	await openRow(page, 'warnings');
 	await expect(page.getByText(headline).first()).toBeVisible({ timeout: 15_000 });
-	// The weather is the recorded answer, with its credit; the temperature in French notation.
+	// The weather is the recorded answer, with its credit; the temperature in whole degrees.
 	const weather = await openRow(page, 'weather');
-	const temp = `${String(point.current.temp_c).replace('.', ',')} °C`;
+	const temp = `${Math.round(point.current.temp_c)} °C`;
 	await expect(page.getByText(temp, { exact: true }).first()).toBeVisible();
 	// The place in one sentence, the site's own: the issuer's words already name the level, said once.
 	await expect(page.getByText('Phrase calculée par Vigie à partir des lignes ci-dessous.')).toBeVisible();
@@ -1105,14 +1105,14 @@ test('a spot says whether to go for surf, kite, boat and shore fishing, hour by 
 	await expect(section.locator('.cell')).toHaveCount(daylight * verdicts.activities.length);
 	await expect(section.locator('.bars[role="img"]').first()).toHaveAttribute(
 		'aria-label',
-		/^Surf, .+ : (bon|possible|déconseillé) de \d\d:\d\d à \d\d:\d\d/
+		/^Surf, .+ : (bon|possible|déconseillé) de \d+\sh(\s\d\d)? à \d+\sh(\s\d\d)?/
 	);
 	await section.getByLabel('Montrer aussi les heures de nuit').check();
 	await expect(section.locator('.cell')).toHaveCount(
 		verdicts.activities[0].hours.length * verdicts.activities.length
 	);
 	// The tide of the day, with the coefficient called an estimate.
-	await expect(section.locator('.tide').first()).toContainText(/basse mer \d\d:\d\d \(−1,66 m\)/);
+	await expect(section.locator('.tide').first()).toContainText(/basse mer \d+\sh(\s\d\d)? \(−1,66 m\)/);
 	await expect(section.locator('.tide').first()).toContainText(/coefficient estimé \d+/);
 
 	// The warnings could be read and there were none: said as read, not as "nothing to fear".

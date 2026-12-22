@@ -9,7 +9,6 @@ import {
 	dayLabel,
 	daysView,
 	featured,
-	frenchClock,
 	gustForecast,
 	phenomenonLabel,
 	rainTone,
@@ -189,11 +188,6 @@ describe('the surf spot', () => {
 			'kite'
 		);
 		expect(featured([act('surf', 'good', false), act('kite', 'poor')])?.id).toBe('kite');
-	});
-
-	it('writes the times of the surf model as French sentences do', () => {
-		expect(frenchClock('20:32')).toBe('20 h 32');
-		expect(frenchClock('demain 11:00 – 14:00')).toBe('demain 11 h – 14 h');
 	});
 });
 

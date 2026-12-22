@@ -4,6 +4,7 @@
 	// the sky), then the next days. It reads the place's state (`placeState.svelte.ts`) as the cards of "near me" do; a value the
 	// API did not give is left out, a tile without data is not drawn. The official warnings and the hazards keep their own
 	// cards (`HerePanel`): their words are the issuer's.
+	import { sourceName } from '#lib/sourceNames.js';
 	import NearSky from '#lib/components/NearSky.svelte';
 	import { AQI_BANDS, AQI_GAUGE_MAX, aqiColour, gaugePoint } from '#lib/airGauge.js';
 	import { translator, type Key } from '#lib/i18n.js';
@@ -157,7 +158,7 @@
 
 		{#if w.provider || w.stale}
 			<p class="s origin">
-				{#if w.stale}{tr('near.weatherStale')}{:else}{w.provider}{/if}
+				{#if w.stale}{tr('near.weatherStale')}{:else}{sourceName(lang, w.provider ?? '')}{/if}
 			</p>
 		{/if}
 

@@ -6,9 +6,10 @@
 	// the gusts, the chance of rain of the ensemble forecasts. The moment the map's
 	// pills show stays chosen here: its buttons above the strip, its yellow cursor in it, a click in the strip picks the nearest.
 	// Folded, only the buttons are left; the choice is kept in this browser.
+	import { sourceName } from '#lib/sourceNames.js';
 	import { onMount } from 'svelte';
 	import MomentBar from '#lib/components/MomentBar.svelte';
-	import { calendarDay, percent } from '#lib/format.js';
+	import { calendarDay, percent, number, dayWords } from '#lib/format.js';
 	import { rounded } from '#lib/rounded.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import {
@@ -117,7 +118,7 @@
 	) =>
 		`<text x="${r1(px)}" y="${r1(py)}" font-size="${size}" font-weight="${o.weight ?? 500}" fill="${fill}" text-anchor="${o.anchor ?? 'start'}">${esc(words)}</text>`;
 	// Rounded as the colour of the figure is read (`rounded`, in `tempColour`): they cannot part.
-	const deg = (c: number) => `${rounded(temperature(c, units.temperature))}°`;
+	const deg = (c: number) => `${number(lang, temperature(c, units.temperature), 0)}°`;
 	// The gradient of the curves of temperatures, one per loupe.
 	const uid = $props.id();
 	const gradId = `loupe-temp-${uid}`;
@@ -182,7 +183,7 @@
 				? tr('loupe.short', { hours: Math.round((g.to - now) / 3600) })
 				: g.key === 'hourly'
 					? tr('loupe.hourly')
-					: tr('loupe.daily', { day: calendarDay(lang, localDate(g.to - 43_200), true) });
+					: tr('loupe.daily', { day: lastDay(localDate(g.to - 43_200)) });
 	const segStep = (g: LoupeSegment) =>
 		tr(
 			g.stepS === 300
@@ -193,12 +194,17 @@
 						? 'loupe.stepHour'
 						: 'loupe.stepDay'
 		);
+	/** The last day of a stretch, after « Jusqu’au »: « mercredi 23 », "Wed 23". */
+	const lastDay = (date: string) =>
+		lang === 'fr'
+			? dayWords(lang, new Date(`${date}T12:00:00Z`), 'UTC').replace(/ \S+$/, '')
+			: calendarDay(lang, date, true);
 	const segSource = (g: LoupeSegment) =>
 		g.key === 'nowcast'
 			? tr('loupe.srcNowcast')
 			: g.key === 'short'
 				? tr('loupe.srcShort')
-				: (w.provider ?? '');
+				: sourceName(lang, w.provider ?? '');
 	const segColour = (g: LoupeSegment) =>
 		g.key === 'nowcast' ? P.rain : g.key === 'short' ? P.wind : g.key === 'hourly' ? P.orange : P.t3;
 

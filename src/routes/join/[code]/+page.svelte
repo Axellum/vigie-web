@@ -48,7 +48,7 @@
 		<h1>{data.recoverName ? tr('join.recoverTitle', { name: data.recoverName }) : tr('join.title')}</h1>
 		{#if data.expiresAt != null}<p class="muted small">
 				{tr('join.validUntil')}
-				<Time {lang} unix={data.expiresAt} />.
+				<Time {lang} sentence unix={data.expiresAt} />.
 			</p>{/if}
 		<p>{tr('pk.what')}</p>
 		<form class="form" onsubmit={submit}>

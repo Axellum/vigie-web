@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pinLabel, pinText, placePins } from './tidePins';
 import { TIDE_PORTS, type PortNow } from './tidePorts';
-import { tideClock, tideHour, tideLasting } from './tideText';
+import { tideClock, tideLasting } from './tideText';
 
 const T = 1_800_000_000;
 const now = (over: Partial<PortNow> = {}): PortNow => ({
@@ -41,7 +41,7 @@ describe('the label of a port', () => {
 	it('writes the times as people say them', () => {
 		expect(tideLasting('fr', 8 * 3600 + 6 * 60)).toBe('8\u00a0h\u00a006');
 		expect(tideLasting('en', 8 * 3600 + 6 * 60)).toBe('8\u00a0h\u00a006\u00a0min');
-		expect(tideHour('en', T)).toMatch(/^\d{2}:\d{2}$/);
+		expect(tideClock('en', T)).toMatch(/^\d{2}:\d{2}$/);
 	});
 });
 

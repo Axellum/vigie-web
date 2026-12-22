@@ -4,7 +4,7 @@ import { closeLayers, collapseDrawer, jumpView, openLayers } from './layers';
 // The measured wind on the map (`GET /v1/stations/wind` of the API, e2e/fixtures/stations-wind.json: the 687 stations of
 // metropolitan France recorded on 2026-11-21 at 23:12, Paris time; plus the offshore buoys of e2e/fixtures/sea-buoys.json).
 // Off until the visitor turns it on; the choice and the unit are kept in the browser.
-const at = '23:12';
+const at = '23 h 12';
 
 function collectErrors(page: Page): string[] {
 	const errors: string[] = [];

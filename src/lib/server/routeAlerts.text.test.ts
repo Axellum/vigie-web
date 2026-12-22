@@ -38,7 +38,7 @@ describe('the text of a route notification', () => {
 
 	it('writes the suggested departure with the colon of its language', () => {
 		const fr = buildNotificationText({ ...base, lang: 'fr', maxRainMmH: 3.24, recommendedOffsetMin: 20 });
-		expect(fr.body).toContain('Créneau conseillé\u00a0: 8 h 50 (+20 min).');
+		expect(fr.body).toContain('Créneau conseillé\u00a0: 8\u00a0h\u00a050 (+20 min).');
 		const en = buildNotificationText({ ...base, lang: 'en', maxRainMmH: 3.24, recommendedOffsetMin: 20 });
 		expect(en.body).toContain('Suggested departure: ');
 	});

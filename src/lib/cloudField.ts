@@ -4,6 +4,7 @@
 // domain. The site draws them in three tiers ($lib/cloudFieldPainter):
 // the shape comes from the data, the torn edges and the fine grain are added by the drawing. A forecast, never a satellite
 // picture.
+import { clock } from './format';
 import type { Box } from './geo';
 
 /** The three tiers of Météo-France: low below about 2 km, medium from 2 to 6 km, high above. */
@@ -150,13 +151,12 @@ export function mercatorY(lat: number): number {
 	return Math.log(Math.tan(Math.PI / 4 + (clampLat(lat) * Math.PI) / 360));
 }
 
-/** The run of the images in the reader's language and time zone: "29/11 16:00" or "29/11, 16:00". */
+/** The run of the images in the reader's language and time zone: « 29/11 à 16 h » or "29/11, 16:00". */
 export function cloudRunLabel(lang: 'fr' | 'en', runUtc: number, timeZone?: string): string {
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+	const day = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
 		day: '2-digit',
 		month: '2-digit',
-		hour: '2-digit',
-		minute: '2-digit',
 		timeZone
 	}).format(new Date(runUtc * 1000));
+	return `${day}${lang === 'fr' ? ' à ' : ', '}${clock(lang, runUtc, timeZone)}`;
 }

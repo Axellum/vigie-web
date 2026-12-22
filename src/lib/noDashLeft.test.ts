@@ -265,7 +265,7 @@ describe('the last figures of the site', () => {
 		);
 		// A known day as before.
 		expect(sargassumText('fr', 'subtitle', { ofDay: bulletinOfDay('fr', '2026-11-29') })).toMatch(
-			/bulletin du dim\.? 29 novembre\. /
+			/bulletin du dimanche 29 novembre\. /
 		);
 		const pins = sargassumPins('fr', {
 			status: 'available',

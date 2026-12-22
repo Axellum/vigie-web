@@ -237,7 +237,7 @@
 			<p class="eyebrow">{tr('account.title')}</p>
 			<h1>{data.user.name}</h1>
 			{#if data.user.email}<p class="muted">{data.user.email}</p>{/if}
-			<p class="muted small">{tr('account.since')} <Time {lang} unix={data.user.createdAt} /></p>
+			<p class="muted small">{tr('account.since')} <Time {lang} sentence unix={data.user.createdAt} /></p>
 		</header>
 
 		<section class="card stack" id="subscription">
@@ -254,7 +254,7 @@
 			{#if data.subscription.live && data.subscription.until}
 				<p>
 					{data.subscription.live.status === 'past_due' ? tr('sub.graceUntil') : tr('sub.until')}
-					<b><Time {lang} unix={data.subscription.until} /></b>
+					<b><Time {lang} sentence unix={data.subscription.until} /></b>
 					{#if data.subscription.daysLeft !== null}
 						<span class="muted small">
 							· {data.subscription.daysLeft === 1
@@ -314,7 +314,7 @@
 			{#if subAnswer?.subCodeRedeemed}
 				<p role="status">
 					{tr('sub.codeRedeemed', { plan: planLabel(subAnswer.subCodeRedeemed.plan) })}
-					<b><Time {lang} unix={subAnswer.subCodeRedeemed.periodEnd} /></b>.
+					<b><Time {lang} sentence unix={subAnswer.subCodeRedeemed.periodEnd} /></b>.
 				</p>
 			{/if}
 			{#if subCodeError}<p class="error" role="alert">{tr(subCodeError)}</p>{/if}
@@ -332,7 +332,7 @@
 								<p class="muted small">
 									<Time {lang} unix={ev.at} /> · {tr(`sub.actor.${ev.actor}` as Key)}
 									{#if ev.periodEnd}
-										· {tr('sub.until')} <Time {lang} unix={ev.periodEnd} />
+										· {tr('sub.until')} <Time {lang} sentence unix={ev.periodEnd} />
 									{/if}
 								</p>
 								{#if ev.note}<p class="muted small">{ev.note}</p>{/if}
@@ -536,7 +536,7 @@
 						<div>
 							<p>
 								{tr('account.passkeyCreated')}
-								<Time {lang} unix={key.createdAt} />
+								<Time {lang} sentence unix={key.createdAt} />
 								{#if key.backedUp}<span class="muted small">· {tr('account.synced')}</span>{/if}
 							</p>
 							<p class="muted small">
@@ -578,13 +578,13 @@
 							</p>
 							<p class="muted small">
 								{tr('sessions.created')}
-								<Time {lang} unix={s.createdAt} /> ·
+								<Time {lang} sentence unix={s.createdAt} /> ·
 								{tr('sessions.lastUsed')}{colon(lang)}
 								<Time {lang} unix={s.lastUsedAt} />
 							</p>
 							<p class="muted small">
 								{tr('sessions.expires')}
-								<Time {lang} unix={s.expiresAt} />
+								<Time {lang} sentence unix={s.expiresAt} />
 							</p>
 						</div>
 						{#if !s.current}

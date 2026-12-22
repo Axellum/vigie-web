@@ -64,7 +64,7 @@ describe('the sentence', () => {
 
 	it('says the level, the best hours at the place and where to look, without jargon', () => {
 		const fr = auroraSentence('fr', place);
-		expect(fr).toMatch(/^Aurore possible, surtout entre 01:00 et 02:00/);
+		expect(fr).toMatch(/^Aurore possible, surtout entre 1\u00a0h et 2\u00a0h/);
 		expect(fr).not.toMatch(/Kp|G\d/);
 		expect(auroraSentence('en', place)).toMatch(/^Aurora possible, best between 01:00 and 02:00/);
 	});
@@ -104,7 +104,7 @@ describe('the sentence', () => {
 	});
 
 	it('writes the hours in the offset of the place', () => {
-		expect(placeTime('fr', 0, 3600)).toBe('01:00');
+		expect(placeTime('fr', 0, 3600)).toBe('1\u00a0h');
 		expect(placeTime('en', 0, -5 * 3600)).toBe('19:00');
 	});
 

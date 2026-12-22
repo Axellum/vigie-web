@@ -2,7 +2,7 @@
 // Two kinds of values, never mixed: what NOAA SWPC publishes, shown as it is, and the API's own estimate for a place
 // (its ADR 0013), always said to be an estimate. A value the API did not give stays null.
 import type { FeatureCollection } from 'geojson';
-import { percent } from './format';
+import { clock, clockAt, percent } from './format';
 import type { Lang } from './i18n';
 
 type Json = Record<string, unknown>;
@@ -369,8 +369,6 @@ export function sky(lang: Lang, key: SkyKey, params: Record<string, string | num
 /** The two dictionaries have the same keys (for the test). */
 export const SKY_KEYS = { fr: Object.keys(TEXT.fr), en: Object.keys(TEXT.en) };
 
-const LOCALE: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB' };
-
 /** An hour at the place: in its own offset when the API gave one, else in the reader's time zone. */
 /**
  * The moon of an hour of the table: its lit part when it is up, « couchée » when it is down; nothing when its altitude is
@@ -383,16 +381,7 @@ export function moonCell(lang: Lang, h: Pick<AuroraHour, 'moonAltitude' | 'moonI
 }
 
 export function placeTime(lang: Lang, unix: number, utcOffsetS: number | null): string {
-	if (utcOffsetS == null) {
-		return new Intl.DateTimeFormat(LOCALE[lang], { hour: '2-digit', minute: '2-digit' }).format(
-			new Date(unix * 1000)
-		);
-	}
-	return new Intl.DateTimeFormat(LOCALE[lang], {
-		hour: '2-digit',
-		minute: '2-digit',
-		timeZone: 'UTC'
-	}).format(new Date((unix + utcOffsetS) * 1000));
+	return utcOffsetS == null ? clock(lang, unix) : clockAt(lang, unix, utcOffsetS);
 }
 
 /** The magnetic activity in words, from the highest Kp of the next 24 hours (NOAA's G scale from Kp 5). */

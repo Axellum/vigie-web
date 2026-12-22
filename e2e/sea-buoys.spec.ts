@@ -31,7 +31,7 @@ test('the buoys say they are measures out at sea, grouped by sea, waves first', 
 	await expect(gascogne).toContainText('17 °C');
 	await expect(gascogne).toContainText('58 km/h de SO · rafales 76 km/h');
 	await expect(gascogne).toContainText(/1\s001 hPa/); // 1000.5 hPa, rounded
-	await expect(gascogne).toContainText('mesuré à 23:00');
+	await expect(gascogne).toContainText('mesuré à 23 h');
 	// Sardinia measured no wave: the page says so, nothing is made up.
 	await expect(page.getByRole('listitem').filter({ hasText: 'Bouée Sardaigne' })).toContainText(
 		'pas de mesure des vagues'

@@ -11,7 +11,7 @@
 		gaugePoint,
 		pollutantsNow
 	} from '#lib/airGauge.js';
-	import { number } from '#lib/format.js';
+	import { clock, number, shortWeekday } from '#lib/format.js';
 	import { translator, type Key, type Lang } from '#lib/i18n.js';
 	import type { AirHourlyPoint, PointWeather } from '#lib/types.js';
 	import { aqiBand } from '#lib/weatherCharts.js';
@@ -28,7 +28,6 @@
 		now?: number;
 	} = $props();
 	const tr = $derived(translator(lang));
-	const LOCALE = { fr: 'fr-FR', en: 'en-GB' } as const;
 
 	const eaqi = $derived(air.eaqi);
 	const band = $derived(eaqi == null ? null : aqiBand(eaqi));
@@ -63,15 +62,11 @@
 		ahead.map((h, i) => `${i ? 'L' : 'M'}${x(h.t).toFixed(1)} ${y(h.eaqi).toFixed(1)}`).join('')
 	);
 	const days = $derived.by(() => {
-		const fmt = new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'short' });
 		return ahead
 			.filter((h, i) => i > 0 && new Date(h.t * 1000).getHours() === 0)
-			.map((h) => ({ x: x(h.t), label: fmt.format(new Date(h.t * 1000)) }));
+			.map((h) => ({ x: x(h.t), label: shortWeekday(lang, new Date(h.t * 1000)) }));
 	});
-	const when = (t: number) =>
-		new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(
-			new Date(t * 1000)
-		);
+	const when = (t: number) => `${shortWeekday(lang, new Date(t * 1000))} ${clock(lang, t)}`;
 	const POLLUTANT_NAME = {
 		pm25: 'air.pm25',
 		pm10: 'air.pm10',

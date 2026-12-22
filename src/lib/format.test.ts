@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { number, percent } from './format';
+import {
+	calendarDay,
+	clock,
+	clockAt,
+	clockOf,
+	dateTime,
+	dateTimeWords,
+	minus,
+	number,
+	percent,
+	shortDate,
+	shortDay,
+	shortWeekday
+} from './format';
 import { fmt } from './widget/boardArt';
 
 // The narrow spaces and the minus sign of a locale, made plain.
@@ -37,7 +50,7 @@ describe('a number written', () => {
 			for (const digits of [0, 1]) {
 				const v = i / 100;
 				expect(plain(number('en', v, digits)), `${v} at ${digits}`).toBe(card(v, digits));
-				expect(fmt('en', v, digits), `${v} at ${digits}`).toBe(card(v, digits));
+				expect(plain(fmt('en', v, digits)), `${v} at ${digits}`).toBe(card(v, digits));
 			}
 	});
 
@@ -61,5 +74,65 @@ describe('a number written', () => {
 		expect(number('fr', 0, 0)).toBe('0');
 		expect(percent('fr', 0)).toBe('0\u00a0%');
 		expect(percent('en', 0)).toBe('0%');
+	});
+});
+
+describe('one way to write on the whole site', () => {
+	const PARIS = 'Europe/Paris';
+	// Wednesday 23 December 2026, 08:05 and 08:00 UTC.
+	const AT = Date.UTC(2026, 11, 23, 8, 5) / 1000;
+	const SHARP = AT - 300;
+
+	it('writes an hour « 9 h » or « 9 h 05 » in French, its spaces never breaking, and "09:00" in English', () => {
+		expect(clockOf('fr', 9)).toBe('9\u00a0h');
+		expect(clockOf('fr', 0, 5)).toBe('0\u00a0h\u00a005');
+		expect(clockOf('en', 9)).toBe('09:00');
+		expect(clock('fr', SHARP, PARIS)).toBe('9\u00a0h');
+		expect(clock('fr', AT, PARIS)).toBe('9\u00a0h\u00a005');
+		expect(clock('en', AT, PARIS)).toBe('09:05');
+		// Midnight is 0 h, never 24 h.
+		expect(clock('fr', Date.UTC(2026, 11, 22, 23) / 1000, PARIS)).toBe('0\u00a0h');
+		expect(clockAt('fr', AT, -4 * 3600)).toBe('4\u00a0h\u00a005');
+		expect(clockAt('en', AT, 5.5 * 3600)).toBe('13:35');
+	});
+
+	it('writes every short day with a capital and no full stop in French, as `Intl` does in English', () => {
+		const days = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 11, 21 + i, 12)));
+		expect(days.map((d) => shortWeekday('fr', d, 'UTC'))).toEqual([
+			'Lun',
+			'Mar',
+			'Mer',
+			'Jeu',
+			'Ven',
+			'Sam',
+			'Dim'
+		]);
+		expect(shortDay('fr', days[2], 'UTC')).toBe('Mer 23');
+		expect(shortDay('en', days[2], 'UTC')).toBe('Wed 23');
+		expect(calendarDay('fr', '2026-12-23', true)).toBe('Mer 23');
+		expect(calendarDay('fr', '2026-12-23')).toBe('23 déc. 2026');
+		// The full stop of the month is its own.
+		expect(shortDate('fr', days[2], 'UTC')).toBe('Mer 23 déc.');
+	});
+
+	it('writes a date with its hour in short, and in full inside a sentence', () => {
+		expect(dateTime('fr', AT, PARIS)).toBe('Mer 23 déc., 9\u00a0h\u00a005');
+		expect(dateTimeWords('fr', AT, PARIS)).toBe('mercredi 23 décembre, 9\u00a0h\u00a005');
+		expect(dateTimeWords('fr', Date.UTC(2026, 11, 1, 8) / 1000, PARIS)).toBe('mardi 1er décembre, 9\u00a0h');
+		expect(dateTimeWords('en', AT, PARIS)).toBe(dateTime('en', AT, PARIS));
+		expect(dateTime('en', AT, PARIS)).toMatch(/09:05$/);
+		expect(dateTime('fr', null)).toBe('');
+		expect(dateTimeWords('fr', null)).toBe('');
+	});
+
+	it('writes a negative figure with the minus sign, never a hyphen', () => {
+		for (const lang of ['fr', 'en'] as const) {
+			expect(number(lang, -1, 0)).toBe('\u22121');
+			expect(fmt(lang, -1)).toBe('\u22121');
+			expect(percent(lang, -3)).toMatch(/^\u22123/);
+		}
+		expect(minus('-10')).toBe('\u221210');
+		// A hyphen inside words is no sign.
+		expect(minus('Saint-Malo')).toBe('Saint-Malo');
 	});
 });

@@ -73,7 +73,9 @@ for (const width of [375, 1280]) {
 
 		// Said plainly: a chance for the area, not for one spot, a model forecast; the credit with the run.
 		await expect(ens.getByText(/pas pour un point précis/)).toBeVisible();
-		await expect(ens.getByText(/Météo-France \(Licence Ouverte 2\.0\), run de 03\sh\sUTC/)).toBeVisible();
+		await expect(
+			ens.getByText(/Météo-France \(Licence Ouverte 2\.0\), calcul de \d+\sh, heure de Paris/)
+		).toBeVisible();
 		await expect(ens.getByText(/alerte/i)).toHaveCount(0);
 
 		// The daily table of Open-Meteo (the "Risque" column) stays where it was.

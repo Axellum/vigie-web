@@ -158,7 +158,10 @@ describe('the screen of a spot', () => {
 
 	it('says whether the tide rises, its next two extremes and the estimated coefficient, and draws 24 hours of it', () => {
 		expect(s.tide!.trend).toBe('rising');
-		expect(s.tide!.next.map((e) => `${e.kind} ${e.time}`)).toEqual(['high 15:51', 'low 21:51']);
+		expect(s.tide!.next.map((e) => `${e.kind} ${e.time}`)).toEqual([
+			'high 15\u00a0h\u00a051',
+			'low 21\u00a0h\u00a051'
+		]);
 		expect(s.tide!.coefficient).toBe(83);
 		const curve = s.tide!.curve!;
 		expect(curve.path.startsWith('M18.0,')).toBe(true);
@@ -170,7 +173,7 @@ describe('the screen of a spot', () => {
 	it('gives the four verdicts with a slot, the reason it is held back, the criteria chips and a strip of 24 hours', () => {
 		expect(s.activities.map((a) => a.id)).toEqual(['surf', 'kite', 'boat', 'shore_fishing']);
 		const boat = s.activities.find((a) => a.id === 'boat')!;
-		expect(boat).toMatchObject({ verdict: 'good', slot: '11:00 – 18:00' });
+		expect(boat).toMatchObject({ verdict: 'good', slot: '11\u00a0h – 18\u00a0h' });
 		expect(boat.cells).toHaveLength(24);
 		expect(boat.cells[0].now).toBe(true);
 		expect(boat.marks).toEqual(['11 h', '23 h', '10 h']);
@@ -183,7 +186,7 @@ describe('the screen of a spot', () => {
 	});
 
 	it('gives the sky, the sun, the day theme at 11:06 and the daylight windows', () => {
-		expect(s.sky).toMatchObject({ label: 'Couvert', rise: '07:50', set: '17:47' });
+		expect(s.sky).toMatchObject({ label: 'Couvert', rise: '7\u00a0h\u00a050', set: '17\u00a0h\u00a047' });
 		expect(s.theme).toBe('day');
 		expect(s.windows.length).toBeGreaterThan(0);
 		expect(s.offsetS).toBe(3600);

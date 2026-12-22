@@ -27,7 +27,8 @@
 	} from '#lib/dayPage.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
 	import { homeAlerts, homeDays, rainQuarters, rainBarWidth } from '#lib/homeBoard.js';
-	import { percent } from '#lib/format.js';
+	import { number, percent } from '#lib/format.js';
+	import { rounded } from '#lib/rounded.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { placeHash } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
@@ -162,6 +163,12 @@
 		s.avalancheSummary?.status === 'active' && s.avalancheSummary.maxLevel != null ? s.avalancheSummary : null
 	);
 	const eaqi = $derived(w?.air?.eaqi ?? null);
+	/** The strongest hour of a storm forecast, written as in the app: whole from 1, « 0,4 éclair » below, singular under 2 in French. */
+	const strikes = (peak: number) => {
+		const v = number(lang, peak, peak >= 1 ? 0 : 1);
+		const one = lang === 'fr' ? peak < 1 || rounded(peak) < 2 : v === '1';
+		return tr(one ? 'start.alert.stormPeakOne' : 'start.alert.stormPeak', { v });
+	};
 
 	// --- the answer first, then the hours: the same as the page of the day they open
 	const offsetS = $derived(w?.utcOffsetS ?? 0);
@@ -267,7 +274,7 @@
 								<span class="bolt" aria-hidden="true">ϟ</span>
 								<span
 									>{tr(`start.alert.storm.${a.level}` as Key)}{#if a.peak != null}{' '}<span class="muted"
-											>({tr('start.alert.stormPeak', { v: f.unit(a.peak, '', 2).trim() })})</span
+											>({strikes(a.peak)})</span
 										>{/if}</span
 								>
 							{:else}

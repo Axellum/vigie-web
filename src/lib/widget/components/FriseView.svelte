@@ -7,6 +7,7 @@
 	// end of the top row stays empty: the « ··· » menu of the Windows widgets board sits there. The medium and large widgets are the
 	// card (CardWidget.svelte), but for a place whose answer the card draws no home page with (outside France): the frise again,
 	// its columns larger, in the middle of the height; the large one shows the hours in its band and the days under it.
+	import { number } from '#lib/format.js';
 	import type { Lang } from '../../i18n';
 	import { rounded } from '../../rounded';
 	import { sunWindows } from '../../tv/sun';
@@ -162,7 +163,7 @@
 <div class="top" class:tall={big}>
 	<span class="now">
 		{#if kind}<span class="ic">{@html iconSvg(P, kind, big ? 36 : 30)}</span>{/if}
-		{#if temp != null}<b class="big" style:color={tempColour(P, temp)}>{temp}°</b>{/if}
+		{#if temp != null}<b class="big" style:color={tempColour(P, temp)}>{number(lang, temp, 0)}°</b>{/if}
 	</span>
 	<span class="who">
 		<span class="row where"

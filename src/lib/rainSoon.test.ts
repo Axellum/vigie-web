@@ -238,8 +238,8 @@ describe('the words of a notification', () => {
 		expect(rainMessage('fr', [lorient], 'Europe/Paris')).toEqual({
 			title: 'Pluie dans 8 min · Lorient',
 			body:
-				"Vers 9 h 25, jusqu'à 2,4 mm/h dans les 60 min. " +
-				"Calculé par Vigie d'après la prévision immédiate de Météo-France (PIAF), lecture de 9 h 17."
+				"Vers 9\u00a0h\u00a025, jusqu'à 2,4 mm/h dans les 60 min. " +
+				"Calculé par Vigie d'après la prévision immédiate de Météo-France (PIAF), lecture de 9\u00a0h\u00a017."
 		});
 		expect(rainMessage('en', [lorient], 'America/Martinique')).toEqual({
 			title: 'Rain in 8 min · Lorient',
@@ -248,7 +248,7 @@ describe('the words of a notification', () => {
 				'Calculated by Vigie from Météo-France’s nowcast (PIAF), read at 04:17.'
 		});
 		// Paris when the time zone is unknown.
-		expect(rainMessage('fr', [lorient], null).body).toContain('Vers 9 h 25');
+		expect(rainMessage('fr', [lorient], null).body).toContain('Vers 9\u00a0h\u00a025');
 	});
 
 	it('say rain now, and name several places with their times and sources', () => {
@@ -269,8 +269,8 @@ describe('the words of a notification', () => {
 		);
 		expect(many.title).toBe('Pluie bientôt · Lorient, Fort-de-France');
 		expect(many.body).toBe(
-			'Lorient vers 9 h 25, Fort-de-France vers 9 h 30. Calculé par Vigie ' +
-				"d'après la prévision immédiate de Météo-France (PIAF) et le radar de Météo-France prolongé par Vigie, lecture de 9 h 17."
+			'Lorient vers 9\u00a0h\u00a025, Fort-de-France vers 9\u00a0h\u00a030. Calculé par Vigie ' +
+				"d'après la prévision immédiate de Météo-France (PIAF) et le radar de Météo-France prolongé par Vigie, lecture de 9\u00a0h\u00a017."
 		);
 	});
 

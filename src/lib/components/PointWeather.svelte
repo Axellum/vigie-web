@@ -10,7 +10,7 @@
 	import Time from '#lib/components/Time.svelte';
 	import WeatherCharts from '#lib/components/WeatherCharts.svelte';
 	import { ensembleView, hourLabel, percent } from '#lib/ensemble.js';
-	import { number } from '#lib/format.js';
+	import { number, calendarDay, clock } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PointWeather } from '#lib/types.js';
@@ -76,12 +76,7 @@
 	const fmt = $derived(placeFormat(lang, units));
 	const show = (part: Part) => parts.includes(part);
 	const tr = $derived(translator(lang));
-	const LOCALE = { fr: 'fr-FR', en: 'en-GB' } as const;
-
-	const day = (date: string) =>
-		new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(
-			new Date(`${date}T12:00:00Z`)
-		);
+	const day = (date: string) => calendarDay(lang, date, true);
 	// Called on a known value only: an unknown one is left out by the markup.
 	const unit = (value: number, u: string, digits = 1) => `${number(lang, value, digits)} ${u}`;
 	const known = (v: number | string | null | undefined): v is number | string => v != null;
@@ -276,7 +271,7 @@
 			<ul class="st">
 				{#each shortTermLines as line (line.text)}
 					<li>
-						{line.text}{#if line.at != null}, {tr('w.st.from')} <Time {lang} unix={line.at} />{/if}.
+						{line.text}{#if line.at != null}, {tr('w.st.from')} <Time {lang} sentence unix={line.at} />{/if}.
 					</li>
 				{/each}
 			</ul>
@@ -322,7 +317,7 @@
 				{ensemble.runUtc == null
 					? tr('w.ens.creditNoRun')
 					: tr('w.ens.credit', {
-							run: String(new Date(ensemble.runUtc * 1000).getUTCHours()).padStart(2, '0') + ' h'
+							run: clock(lang, ensemble.runUtc, lang === 'fr' ? 'Europe/Paris' : 'UTC')
 						})}
 			</p>
 		</section>
@@ -356,10 +351,10 @@
 									>{#if known(d.code)}{skyLabel(lang, d.code)}{/if}</td
 								>
 								<td class="num data"
-									>{#if known(d.tminC)}{`${fmt.deg(d.tminC, 1)} °`}{/if}</td
+									>{#if known(d.tminC)}{`${fmt.deg(d.tminC)}°`}{/if}</td
 								>
 								<td class="num data"
-									>{#if known(d.tmaxC)}{`${fmt.deg(d.tmaxC, 1)} °`}{/if}</td
+									>{#if known(d.tmaxC)}{`${fmt.deg(d.tmaxC)}°`}{/if}</td
 								>
 								<td class="num data" style:color={dayRainColour(tone, d)}
 									>{#if known(d.rainMm)}{unit(d.rainMm, 'mm')}{/if}</td

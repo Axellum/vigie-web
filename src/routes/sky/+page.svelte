@@ -6,7 +6,7 @@
 	import NearSky from '#lib/components/NearSky.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
-	import { dateTime, number } from '#lib/format.js';
+	import { dateTime, number, shortDay, dateTimeWords } from '#lib/format.js';
 	import type { Box } from '#lib/geo.js';
 	import { snapToGrid, type Place } from '#lib/near.js';
 	import { eclipseText } from '#lib/eclipse.js';
@@ -58,10 +58,7 @@
 	const colour = (kp: number) =>
 		kp >= 7 ? '#e8462c' : kp >= 5 ? '#f2a22e' : kp >= 4 ? '#e8d23a' : '#3ccf6e';
 	const activity = $derived(aurora ? activityWords(lang, aurora.kpMax24h) : null);
-	const dayLabel = (unix: number) =>
-		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric' }).format(
-			new Date(unix * 1000)
-		);
+	const dayLabel = (unix: number) => shortDay(lang, new Date(unix * 1000));
 </script>
 
 <Seo title={sky(lang, 'page')} description={sky(lang, 'pageIntro')} />
@@ -104,7 +101,7 @@
 			/>
 		</div>
 		{#if oval?.forecast}
-			<p class="muted small">{sky(lang, 'layerNote', { time: dateTime(lang, oval.forecast) })}</p>
+			<p class="muted small">{sky(lang, 'layerNote', { time: dateTimeWords(lang, oval.forecast) })}</p>
 		{:else}
 			<p class="note">{sky(lang, 'unavailable')}</p>
 		{/if}

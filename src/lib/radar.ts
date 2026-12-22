@@ -2,6 +2,7 @@
 // and 0037), EUMETNET OPERA's over Europe and ECCC's over North America (its ADR 0068), drawn as map tiles in the same intensity
 // classes. Measured rain, never a forecast and never a warning.
 // The site shows the last half hour as a small card on the map: a button that plays the images, a slider, the legend.
+import { clock } from './format';
 import type { Box } from './geo';
 
 /** The images kept for the animation: the last 35 minutes (8 images, 5 minutes apart). The API lists more. */
@@ -403,11 +404,7 @@ export function radarLeadMinutes(epoch: number, lastObs: number | null): number 
 	return Math.round((epoch - lastObs) / 60);
 }
 
-/** The time of an image in the reader's time zone ("10:35"), as the rest of the site shows times. */
+/** The time of an image in the reader's time zone (« 10 h 35 », "10:35"), as the rest of the site shows times. */
 export function radarTime(lang: 'fr' | 'en', epoch: number, timeZone?: string): string {
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		hour: '2-digit',
-		minute: '2-digit',
-		timeZone
-	}).format(new Date(epoch * 1000));
+	return clock(lang, epoch, timeZone);
 }

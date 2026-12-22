@@ -8,7 +8,7 @@
 	import { goto } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
 	import PointWeather from '#lib/components/PointWeather.svelte';
-	import { number } from '#lib/format.js';
+	import { number, calendarDay } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
 	import type { PointWeather as Weather } from '#lib/types.js';
@@ -69,13 +69,8 @@
 	const days = $derived(weather.status === 'ok' ? weather.value.daily.slice(0, 5) : []);
 	// The rain of a day in the class of the radar of its wettest hour, from 0.5 mm, as the card's and the other pages'.
 	const tone = $derived(siteTheme.tone);
-	const dayName = (date: string) =>
-		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-			weekday: 'short',
-			day: 'numeric',
-			timeZone: 'UTC'
-		}).format(new Date(`${date}T12:00:00Z`));
-	const deg = (c: number) => `${Math.round(c)}°`;
+	const dayName = (date: string) => calendarDay(lang, date, true);
+	const deg = (c: number) => `${number(lang, c, 0)}°`;
 	// The page of the place, with the town's name (the page reads it from the navigation, as after a search).
 	const hash = $derived(placeHash(town, 300));
 	function toPlace(event: MouseEvent) {

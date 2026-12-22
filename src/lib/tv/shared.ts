@@ -5,7 +5,7 @@
 //
 // The size of a block (s, m, l) applies on the site only: on a television every block gets a full panel in the rotation.
 import { sourceName } from '../credits';
-import { number } from '../format';
+import { clockAt, number } from '../format';
 import { t, tOr, type Key, type Lang } from '../i18n';
 import { rank } from '../levels';
 import { countriesNear, countryAt, hazardsNear, warningsAt, type Borders } from '../near';
@@ -208,8 +208,8 @@ export function drawnBlocks(page: SharedPage): SharedPage['blocks'] {
 	return page.blocks.filter((b) => isTvCard(b.type)).slice(0, MAX_PANELS);
 }
 
-/** `hh:mm` at a place whose clock is `offsetS` seconds ahead of UTC. */
-export function clockAt(t: number, offsetS: number): string {
+/** The big clock of a screen, `hh:mm` in both languages (`screen.es5.js` keeps it going), `offsetS` seconds ahead of UTC. */
+export function wallClock(t: number, offsetS: number): string {
 	const d = new Date((t + offsetS) * 1000);
 	return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 }
@@ -267,8 +267,8 @@ function skyOf(
 		label: c.code != null ? skyLabel(lang, c.code) : null,
 		uv: c.uv,
 		waterC: null,
-		rise: today && offsetS != null ? clockAt(today[0], offsetS) : null,
-		set: today && offsetS != null ? clockAt(today[1], offsetS) : null
+		rise: today && offsetS != null ? clockAt(lang, today[0], offsetS) : null,
+		set: today && offsetS != null ? clockAt(lang, today[1], offsetS) : null
 	};
 }
 
@@ -410,7 +410,8 @@ function surfOf(
 	place: SharedPlace,
 	radiusKm: number,
 	zone: number | null,
-	surfData: Fresh<SurfOverview> | null | undefined
+	surfData: Fresh<SurfOverview> | null | undefined,
+	lang: Lang
 ): { view: TvSurf; attributions: (string | null | undefined)[]; missing: boolean } {
 	if (!surfData) {
 		return {
@@ -438,7 +439,7 @@ function surfOf(
 				relative: s.now?.wind.relative ?? null,
 				best: s.best
 					? {
-							time: zone == null ? null : clockAt(s.best.t, zone),
+							time: zone == null ? null : clockAt(lang, s.best.t, zone),
 							points: s.best.points,
 							outOf: s.best.outOf
 						}
@@ -528,7 +529,7 @@ export function buildShared(input: SharedInput): SharedScreen {
 					rain: rainView(read.point, now)
 				};
 			case 'surf': {
-				const built = surfOf(b.place, b.place.radiusKm, zone, context?.surf);
+				const built = surfOf(b.place, b.place.radiusKm, zone, context?.surf, lang);
 				extraCredits.push(...built.attributions);
 				if (built.missing) contextMissing = true;
 				return { ...base, card: 'surf', surf: built.view };
@@ -553,7 +554,7 @@ export function buildShared(input: SharedInput): SharedScreen {
 						lang,
 						b.place,
 						24,
-						zone == null ? () => '' : (_l, t) => clockAt(t, zone)
+						zone == null ? () => '' : (l, t) => clockAt(l, t, zone)
 					)
 				};
 			case 'sky': {

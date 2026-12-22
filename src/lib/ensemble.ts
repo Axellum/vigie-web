@@ -1,6 +1,7 @@
 // The ensemble forecast of Météo-France (PE-AROME) of a point, ready to draw: one bar per window of three hours for the
 // chance of 1 mm of rain, and a few chips for the rest. Pure, so that the card and the tests share it.
 // A chance for the area around the point, never a warning: it never enters the level of a place.
+import { clockOf } from './format';
 import type { Lang } from './i18n';
 import type { EnsembleWindow, PointWeather } from './types';
 
@@ -46,8 +47,7 @@ export function placeMinutes(unix: number, utcOffsetS: number): number {
 export function hourLabel(lang: Lang, minutes: number): string {
 	const h = Math.floor(minutes / 60);
 	const m = minutes % 60;
-	if (lang === 'fr') return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, '0')}`;
-	return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+	return clockOf(lang, h, m);
 }
 
 /** "48 %" in French (non-breaking space), "48%" in English. */

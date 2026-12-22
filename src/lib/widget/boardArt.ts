@@ -1,6 +1,7 @@
 // The drawings of the small widget in the look of the card's home page, as SVG text: the « Lueur » columns of its frise and the
 // icons of the family. Pure (strings from numbers and the page's own words), drawn at the size the page measured, as the card draws
 // its own (`static/ha-card/vigie-card.js`: hoursBlock, daysBlock).
+import { clockAt, minus } from '../format';
 import type { Lang } from '../i18n';
 import { rounded } from '../rounded';
 import {
@@ -23,23 +24,19 @@ const uid = () => `vb${(seq = (seq + 1) % 1e9)}`;
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
- * A number as the page writes it: a comma in French, rounded as the card writes it (`rounded`), never « -0 »; nothing when
+ * A number as the page writes it: a comma in French, rounded as the card writes it (`rounded`), never « -0 », a minus sign for a negative one; nothing when
  * unknown, never a dash (« aucun tiret pour une valeur inconnue »).
  */
 export const fmt = (lang: Lang, v: number | null, digits = 0) => {
 	if (v == null || !Number.isFinite(v)) return '';
-	const s = rounded(v, digits).toFixed(digits).replace(/\.0+$/, '');
+	const s = minus(rounded(v, digits).toFixed(digits).replace(/\.0+$/, ''));
 	return lang === 'fr' ? s.replace('.', ',') : s;
 };
 
 /** The hour of an instant at the place: `15 h` (`15:00`), or `15` alone for a narrow column. */
 export function hourLabel(lang: Lang, ts: number, offsetS: number, bare = false): string {
-	const d = new Date((ts + offsetS) * 1000);
-	const h = d.getUTCHours();
-	if (bare) return `${h}`;
-	if (lang === 'en') return `${String(h).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
-	const m = d.getUTCMinutes();
-	return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+	if (bare) return `${new Date((ts + offsetS) * 1000).getUTCHours()}`;
+	return clockAt(lang, ts, offsetS);
 }
 
 /** An icon of the family, coloured by the palette, `size` wide; inside a drawing when `at` gives its centre. */

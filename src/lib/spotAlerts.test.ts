@@ -164,8 +164,8 @@ describe('the words', () => {
 			EVENING
 		);
 		expect(one).toEqual({
-			title: 'Surf\u00a0: bon demain de 8 h à 11 h · Hossegor',
-			body: 'Un créneau «\u00a0bon\u00a0» de 3 h, de jour. Règle de Vigie, pas un conseil de sécurité\u00a0; prévision lue à 18 h 55 (Open-Meteo, Copernicus Marine).'
+			title: 'Surf\u00a0: bon demain de 8\u00a0h à 11\u00a0h · Hossegor',
+			body: 'Un créneau «\u00a0bon\u00a0» de 3 h, de jour. Règle de Vigie, pas un conseil de sécurité\u00a0; prévision lue à 18\u00a0h\u00a055 (Open-Meteo, Copernicus Marine).'
 		});
 		const many = slotMessage(
 			'fr',
@@ -180,7 +180,7 @@ describe('the words', () => {
 		);
 		expect(many.title).toBe('Créneaux · Hossegor surf, Capbreton bateau');
 		expect(many.body).toBe(
-			"Hossegor\u00a0: surf aujourd'hui de 8 h à 11 h\u00a0; Capbreton\u00a0: bateau aujourd'hui de 9 h à 15 h. Règle de Vigie, pas un conseil de sécurité\u00a0; prévision lue à 6 h 55."
+			"Hossegor\u00a0: surf aujourd'hui de 8\u00a0h à 11\u00a0h\u00a0; Capbreton\u00a0: bateau aujourd'hui de 9\u00a0h à 15\u00a0h. Règle de Vigie, pas un conseil de sécurité\u00a0; prévision lue à 6\u00a0h\u00a055."
 		);
 		expect(
 			slotMessage(
@@ -209,7 +209,7 @@ describe('the words', () => {
 		// The last hour with snow ends at midnight on Wednesday, Paris time.
 		expect(snowMessage('fr', [told(cauterets)], 'Europe/Paris', now)).toEqual({
 			title: "22 cm de neige fraîche d'ici mercredi matin · Cauterets",
-			body: "En haut du domaine (2 420 m), dans les 48 h. Calculé par Vigie d'après le modèle de Météo-France (AROME, ARPEGE), lu à 18 h 22."
+			body: "En haut du domaine (2 420 m), dans les 48 h. Calculé par Vigie d'après le modèle de Météo-France (AROME, ARPEGE), lu à 18\u00a0h\u00a022."
 		});
 		expect(snowMessage('en', [told(cauterets)], 'Europe/Paris', now).title).toBe(
 			'22 cm of fresh snow by Wednesday morning · Cauterets'

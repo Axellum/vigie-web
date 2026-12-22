@@ -3,7 +3,7 @@
 // what the API works out for a place from NASA's elements (the contacts, the share of the Sun hidden, the disc). A
 // value the API did not give stays null.
 import type { FeatureCollection } from 'geojson';
-import { percent as percentOf } from './format';
+import { clock as clockTime, percent as percentOf } from './format';
 import type { Lang } from './i18n';
 
 type Json = Record<string, unknown>;
@@ -399,14 +399,19 @@ export function duration(lang: Lang, seconds: number): string {
 	return m ? eclipseText(lang, 'duration', { m, s }) : eclipseText(lang, 'durationS', { s });
 }
 
-/** A time of day in the reader's time zone (or `timeZone`, for tests), with the seconds when asked. */
+/** A time of day in the reader's time zone (or `timeZone`, for tests), with the seconds when asked: « 19 h 21 min 05 s ». */
 export function clock(lang: Lang, unix: number, seconds = false, timeZone?: string): string {
-	return new Intl.DateTimeFormat(LOCALE[lang], {
+	if (!seconds) return clockTime(lang, unix, timeZone);
+	const [h, m, s] = new Intl.DateTimeFormat('en-GB', {
 		hour: '2-digit',
 		minute: '2-digit',
-		second: seconds ? '2-digit' : undefined,
+		second: '2-digit',
+		hourCycle: 'h23',
 		timeZone
-	}).format(new Date(unix * 1000));
+	})
+		.format(new Date(unix * 1000))
+		.split(':');
+	return lang === 'fr' ? `${Number(h)}\u00a0h\u00a0${m}\u00a0min\u00a0${s}\u00a0s` : `${h}:${m}:${s}`;
 }
 
 /** The date of an eclipse ("2 août 2027"), from its identifier. */

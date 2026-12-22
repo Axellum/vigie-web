@@ -5,7 +5,7 @@
 	// the nights shaded and the verdicts of the night faint and the hour of the verdicts as a line. Every value is the API's (`frieze.ts` places them); what it did not
 	// give leaves a gap. The figures in words are in the card's details.
 	import type { Activity, ActivityId, TideExtreme } from '#lib/activities.js';
-	import { number } from '#lib/format.js';
+	import { number, shortDay } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
 	import { hourLabel, surfText, type SurfHour } from '#lib/surf.js';
 	import type { WindUnit } from './choice.js';
@@ -125,12 +125,7 @@
 	const chosenSlot = $derived(acts.find((a) => a.id === chosen)?.slot ?? null);
 
 	const kmh = (v: number) => windText(lang, v / KMH_PER_KN, unit);
-	const day = (time: number) =>
-		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-			timeZone: 'Europe/Paris',
-			weekday: 'short',
-			day: 'numeric'
-		}).format(time * 1000);
+	const day = (time: number) => shortDay(lang, new Date(time * 1000), 'Europe/Paris');
 	const ACT_SHORT: Record<ActivityId, string> = {
 		surf: 'frieze.surf',
 		kite: 'frieze.kite',

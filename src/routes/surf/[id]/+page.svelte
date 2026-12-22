@@ -2,6 +2,7 @@
 	// The forecast of one spot for the next three days, as the API worked it out: at the top the sea of the hour, three days
 	// and the tide of the day chosen (BeachBoard, the sketch "Mer B"), then the best slot with its rating explained criterion by
 	// criterion, then every daylight hour (the night ones on demand), each one opening on its rating.
+	import { number } from '#lib/format.js';
 	import { rounded } from '#lib/rounded.js';
 	import { onMount } from 'svelte';
 	import ActivityVerdicts from '#lib/components/ActivityVerdicts.svelte';
@@ -58,8 +59,7 @@
 			: ''
 	);
 	// Rounded as the card writes it (`rounded`): never « -0 m »; the sign of the tide only for a height written above 0.
-	const fmt = (v: number, digits = 1) =>
-		rounded(v, digits).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: digits });
+	const fmt = (v: number, digits = 1) => number(lang, v, digits);
 	const tideText = (h: SurfHour) =>
 		h.tide
 			? `${rounded(h.tide.height, 2) > 0 ? '+' : ''}${fmt(h.tide.height, 2)} m · ${surfText(lang, `trend.${h.tide.trend}`)}`

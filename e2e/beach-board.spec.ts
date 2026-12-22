@@ -9,13 +9,13 @@ test('a spot opens on the sea of the hour, three days and the tide of the day, a
 }) => {
 	await page.goto(`${SPOT}?lang=fr`);
 	const board = page.getByTestId('beach-board');
-	const scene = board.getByRole('region', { name: /samedi 19 décembre · 15:00/i });
+	const scene = board.getByRole('region', { name: /samedi 19 décembre · 15\sh$/i });
 	await expect(scene).toBeVisible();
 	// The sea as a whole, its main swell and the tide and wind of the hour, as the API gave them.
 	await expect(scene).toContainText('4,4 m');
 	await expect(scene).toContainText('mer totale · houle 4,2 m · 10 s · ONO');
 	// A height written 0 has no sign: the recorded tide of that hour is « -0.0 » m (surf-corsaires.json).
-	await expect(scene).toContainText('Marée descendante · 0,00 m (BM 18:06)');
+	await expect(scene).toContainText('Marée descendante · 0,00 m (BM 18 h 06)');
 	await expect(scene).not.toContainText(/[+−-]0,00 m/);
 	await expect(scene).toContainText('Vent parallèle à la côte · 10 / 32 km/h');
 	await expect(scene).toContainText('4 / 8');
@@ -29,25 +29,25 @@ test('a spot opens on the sea of the hour, three days and the tide of the day, a
 
 	const loupe = board.getByRole('region', { name: /La marée du jour/ });
 	await expect(loupe.getByRole('heading')).toHaveText('La marée du jour · samedi 19 décembre');
-	await expect(loupe).toContainText('BM 18:06 (−1,06 m)');
-	// The afternoon of the first day only: the forecast starts at 15:00.
-	await expect(loupe.getByRole('button')).toHaveText([/15:00/, /18:00/, /21:00/]);
+	await expect(loupe).toContainText('BM 18 h 06 (−1,06 m)');
+	// The afternoon of the first day only: the forecast starts at 15 h.
+	await expect(loupe.getByRole('button')).toHaveText([/15\sh/, /18\sh/, /21\sh/]);
 
 	// Another day: the loupe and its hours follow, on the same hour of that day.
 	await days.nth(1).click();
 	await expect(days.nth(1)).toHaveAttribute('aria-pressed', 'true');
 	await expect(loupe.getByRole('heading')).toHaveText('La marée du jour · dimanche 20 décembre');
-	await expect(loupe).toContainText('PM 12:54 (+1,10 m)');
+	await expect(loupe).toContainText('PM 12 h 54 (+1,10 m)');
 	await expect(loupe.getByRole('button')).toHaveCount(8);
-	await expect(loupe.getByRole('button', { name: /15:00/ })).toHaveAttribute('aria-pressed', 'true');
-	await expect(board.getByRole('region', { name: /dimanche 20 décembre · 15:00/i })).toBeVisible();
+	await expect(loupe.getByRole('button', { name: /15\sh/ })).toHaveAttribute('aria-pressed', 'true');
+	await expect(board.getByRole('region', { name: /dimanche 20 décembre · 15\sh$/i })).toBeVisible();
 
 	// An hour of the loupe: the scene shows it.
-	await loupe.getByRole('button', { name: /06:00/ }).click();
-	await expect(board.getByRole('region', { name: /dimanche 20 décembre · 06:00/i })).toBeVisible();
-	// Back to the first day, which has no 06:00: its hour nearest to it.
+	await loupe.getByRole('button', { name: /^6\sh/ }).click();
+	await expect(board.getByRole('region', { name: /dimanche 20 décembre · 6\sh$/i })).toBeVisible();
+	// Back to the first day, which has no 6 h: its hour nearest to it.
 	await days.first().click();
-	await expect(board.getByRole('region', { name: /samedi 19 décembre · 15:00/i })).toBeVisible();
+	await expect(board.getByRole('region', { name: /samedi 19 décembre · 15\sh$/i })).toBeVisible();
 	// The third day: the curve of the model stops in the afternoon, the hours of the forecast go on, and it says so.
 	await days.nth(2).click();
 	await expect(loupe).toContainText('Où la courbe du modèle s’arrête');

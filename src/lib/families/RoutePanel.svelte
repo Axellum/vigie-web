@@ -2,7 +2,7 @@
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import RouteElevationProfile from '#lib/components/RouteElevationProfile.svelte';
 	import { creditText } from '#lib/credits.js';
-	import { dateTime, number } from '#lib/format.js';
+	import { dateTime, number, clock, clockOf, minus } from '#lib/format.js';
 	import { colon, countryName, translator, type Key, type Lang } from '#lib/i18n.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { rainTone } from '#lib/widget/stripTones.js';
@@ -256,22 +256,14 @@
 			: tr('route.durationM', { m });
 	}
 
-	function formatClock(unixS: number): string {
-		return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-			hour: '2-digit',
-			minute: '2-digit'
-		}).format(new Date(unixS * 1000));
-	}
+	const formatClock = (unixS: number): string => clock(lang, unixS);
 
-	function formatMinOfDay(minOfDay: number): string {
-		const h = Math.floor(minOfDay / 60);
-		const m = minOfDay % 60;
-		return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-	}
+	const formatMinOfDay = (minOfDay: number): string =>
+		clockOf(lang, Math.floor(minOfDay / 60), minOfDay % 60);
 
 	function formatDelta(deltaMin: number): string {
 		if (deltaMin === 0) return '0';
-		return deltaMin > 0 ? `+${deltaMin} min` : `${deltaMin} min`;
+		return deltaMin > 0 ? `+${deltaMin} min` : `${minus(String(deltaMin))} min`;
 	}
 
 	function riskPillClass(risk: RouteRiskLevel): string {

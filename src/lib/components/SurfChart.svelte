@@ -3,7 +3,7 @@
 	// rating of the hour) and its period (dots), the wind and its gusts, the tide; the night in grey, the current hour and the
 	// best slot marked. Drawn at the width of the page, so that its words keep their size on a phone. A value the API did not
 	// give is not drawn. The hours below the chart give the same figures as text.
-	import { number } from '#lib/format.js';
+	import { number, shortDay } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
 	import { band, dayKey, SURF_TIME_ZONE, surfText, type SurfHour } from '#lib/surf.js';
 
@@ -89,12 +89,7 @@
 			return { t: h.t, named: end - x(h.t) >= 52 };
 		});
 	});
-	const dayName = (t: number) =>
-		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-			timeZone: SURF_TIME_ZONE,
-			weekday: 'short',
-			day: 'numeric'
-		}).format(t * 1000);
+	const dayName = (t: number) => shortDay(lang, new Date(t * 1000), SURF_TIME_ZONE);
 	const nowInside = $derived(now >= t0 && now <= t1);
 	const bestInside = $derived(best != null && best >= t0 && best < t1);
 </script>

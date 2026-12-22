@@ -77,7 +77,7 @@ describe('credits', () => {
 			'Source: Météo-France, Vigilance météorologique (https://vigilance.meteofrance.fr). Licence Ouverte 2.0';
 		expect(creditInLang('fr', `${vigilance}. Last update: 2026-11-28T15:00:07Z`)).toBe(
 			'Source : Météo-France, Vigilance météorologique (https://vigilance.meteofrance.fr). Licence Ouverte 2.0. ' +
-				'Dernière mise à jour : 28/11/2026 16:00'
+				'Dernière mise à jour : 28/11/2026 à 16\u00a0h, heure de Paris'
 		);
 		expect(creditText('fr', `${vigilance} | Issued by METEO-FRANCE`)).toMatch(
 			/^Source : Météo-France.* \| Émis par METEO-FRANCE$/
@@ -85,6 +85,14 @@ describe('credits', () => {
 		expect(creditInLang('fr', 'Last update of the flow: 29/11/2026 04:00')).toBe(
 			'Dernière mise à jour des débits : 29/11/2026 04:00'
 		);
+		// The time of the river flood warnings, as the API gives it (UTC, with or without its « Z »).
+		for (const time of ['2026-12-22T09:05:12.000Z', '2026-12-22T09:05:12']) {
+			const flow = `Last update of the flow: ${time}`;
+			expect(creditInLang('fr', flow)).toBe(
+				'Dernière mise à jour des débits : 22/12/2026 à 10\u00a0h\u00a005, heure de Paris'
+			);
+			expect(creditInLang('en', flow)).toBe('Last update of the flow: 22/12/2026, 10:05 Paris time');
+		}
 		expect(creditInLang('en', 'Issued by METEO-FRANCE')).toBe('Issued by METEO-FRANCE');
 		// A date added to a credit the table does not know: the whole line as it is.
 		expect(creditInLang('fr', 'Source: someone new. Last update: 2026-11-28T15:00:07Z')).toBe(
@@ -138,6 +146,9 @@ describe('coverage', () => {
 		expect(sourceName('fr', 'eccc')).toBe('Environnement et Changement climatique Canada');
 		expect(sourceName('en', 'eccc')).toBe('Environment and Climate Change Canada');
 		expect(sourceName('fr', 'vigicrues')).toBe('Vigicrues');
+		expect(sourceName('fr', 'meteofrance')).toBe('Météo-France');
+		// A name already written for a reader stays as it is.
+		expect(sourceName('fr', 'Météo-France (AROME, ARPEGE)')).toBe('Météo-France (AROME, ARPEGE)');
 		expect(sourceName('fr', 'new_source')).toBe('new_source');
 	});
 

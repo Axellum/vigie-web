@@ -211,7 +211,7 @@
 							<strong>{l.label || tr('links.unnamed')}</strong>
 							<span class="muted small">
 								{tr('links.createdOn')}
-								<Time {lang} unix={l.createdAt} /> ·
+								<Time {lang} sentence unix={l.createdAt} /> ·
 								{#if l.lastOpenedAt}
 									{tr('links.lastOpened')} <Time {lang} unix={l.lastOpenedAt} />
 								{:else}

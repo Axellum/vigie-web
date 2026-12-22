@@ -10,5 +10,5 @@
 
 {#if stale && at != null}
 	{@const [before, after] = tr('country.stale', { time: '\u0000' }).split('\u0000')}
-	<p class="note stale-copy">{before}<Time {lang} unix={at} />{after}</p>
+	<p class="note stale-copy">{before}<Time {lang} sentence unix={at} />{after}</p>
 {/if}

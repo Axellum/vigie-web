@@ -44,7 +44,7 @@ describe('the figures of a pin', () => {
 		expect(pinText('fr', 'shore_fishing', now, 'kmh')).toBe('tiers bas');
 		expect(
 			pinText('fr', 'shore_fishing', hour({ tide: { height: -1.3, trend: 'rising', stage: null } }), 'kmh')
-		).toBe('-1,3 m');
+		).toBe('−1,3 m');
 	});
 
 	it('leaves out what the API did not give, and never makes it up', () => {

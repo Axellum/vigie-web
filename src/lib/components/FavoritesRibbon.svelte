@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The ribbon of the top of the pages: "here", the places this browser follows (one click to go to one), and the search.
 	// The places are read from this browser after the page starts (src/lib/followed.ts); their temperature comes from the site's cache of the weather, kept ten minutes in the tab (src/lib/favoritesNow.ts).
-	import { rounded } from '#lib/rounded.js';
+	import { number } from '#lib/format.js';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -22,9 +22,6 @@
 
 	let { lang }: { lang: Lang } = $props();
 	const tr = $derived(translator(lang));
-	const fmt = $derived(
-		new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: 1 })
-	);
 
 	let places = $state<FollowedPlace[] | null>(null);
 	let now = $state<Record<string, FavoriteNow>>({});
@@ -132,7 +129,7 @@
 					data-sveltekit-noscroll
 				>
 					<span class="name">{label(p)}</span>
-					{#if reading?.tempC != null}<b class="temp">{fmt.format(rounded(reading.tempC, 1))}°</b>{/if}
+					{#if reading?.tempC != null}<b class="temp">{number(lang, reading.tempC, 0)}°</b>{/if}
 				</a>
 			{/each}
 		{/if}

@@ -6,7 +6,7 @@
 	import NearSky from '#lib/components/NearSky.svelte';
 	import { eclipseText } from '#lib/eclipse.js';
 	import type { SkyFamily } from '#lib/families/skyFamily.svelte.js';
-	import { dateTime } from '#lib/format.js';
+	import { dateTimeWords } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { snapToGrid, type Place } from '#lib/near.js';
 	import { activityWords, sky as skyText } from '#lib/sky.js';
@@ -35,7 +35,7 @@
 	{#if sky.status === 'loading'}
 		<p class="muted small">{tr('skyFamily.loading')}</p>
 	{:else if sky.oval?.forecast}
-		<p class="muted small">{skyText(lang, 'layerNote', { time: dateTime(lang, sky.oval.forecast) })}</p>
+		<p class="muted small">{skyText(lang, 'layerNote', { time: dateTimeWords(lang, sky.oval.forecast) })}</p>
 	{:else if sky.status === 'failed' || (sky.status === 'ok' && !sky.oval)}
 		<p class="note small">{skyText(lang, 'unavailable')}</p>
 	{/if}

@@ -18,7 +18,7 @@ import type { PlaceWidget } from './widget/placeWidget.svelte';
 // « 0 » and -2.5 is « -2 », never « -0 », « -1 » nor « -3 »; a value that is no number is unknown, never « 0 ».
 const recorded = (): Point =>
 	pointFromApi(JSON.parse(readFileSync(join(process.cwd(), 'e2e', 'fixtures', 'point.json'), 'utf-8')));
-const degrees = (html: string) => [...html.matchAll(/>(-?\d+)°</g)].map(([, d]) => d);
+const degrees = (html: string) => [...html.matchAll(/>([-−]?\d+)°</g)].map(([, d]) => d);
 
 describe('a value that is no number', () => {
 	it('is written as unknown, never « 0 »', () => {
@@ -38,7 +38,7 @@ describe('the pill of a town on the map', () => {
 	const tr = translator('fr');
 	it('reads its temperature and its wind rounded as the card writes them', () => {
 		expect(pillLabel('fr', 'Brest', reading(-0.5))).toBe(tr('towns.pill', { name: 'Brest', t: '0' }));
-		expect(pillLabel('fr', 'Brest', reading(-2.5))).toBe(tr('towns.pill', { name: 'Brest', t: '-2' }));
+		expect(pillLabel('fr', 'Brest', reading(-2.5))).toBe(tr('towns.pill', { name: 'Brest', t: '−2' }));
 		expect(pillLabel('fr', 'Brest', reading(2.5, 40.5))).toBe(
 			`${tr('towns.pill', { name: 'Brest', t: '3' })}, ${tr('towns.pillWind', { v: '41' })}`
 		);
@@ -55,16 +55,16 @@ describe('the loupe of a place', () => {
 			render(TimeLoupe, { props: { lang: 'fr', w, now, units: DEFAULT_UNITS, dark: true } }).body
 		);
 		expect(out).toContain('0');
-		expect(out).toContain('-2');
+		expect(out).toContain('−2');
 		expect(out).toContain('3');
-		for (const wrong of ['-0', '-1', '-3', '2']) expect(out).not.toContain(wrong);
+		for (const wrong of ['−0', '−1', '−3', '-2', '2']) expect(out).not.toContain(wrong);
 	});
 });
 
 describe('the frise of the small widget', () => {
 	for (const [tempC, written] of [
 		[-0.5, '0'],
-		[-2.5, '-2'],
+		[-2.5, '−2'],
 		[2.5, '3']
 	] as const)
 		it(`writes ${tempC} °C now as « ${written}° »`, () => {
@@ -88,7 +88,7 @@ describe('the frise of the small widget', () => {
 					forecast: 'hours'
 				}
 			}).body;
-			const big = /<b class="big[^"]*"[^>]*>(-?\d+)°<\/b>/.exec(out.replace(/<!--[^]*?-->/g, ''))?.[1];
+			const big = /<b class="big[^"]*"[^>]*>([-−]?\d+)°<\/b>/.exec(out.replace(/<!--[^]*?-->/g, ''))?.[1];
 			expect(big).toBe(written);
 		});
 });

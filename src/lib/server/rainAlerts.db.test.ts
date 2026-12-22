@@ -272,8 +272,8 @@ describe('a run', () => {
 		expect(message.notification).toEqual({
 			title: 'Pluie dans 10 min · Lorient',
 			body:
-				"Vers 10 h 05, jusqu'à 2,4 mm/h dans les 60 min. " +
-				"Calculé par Vigie d'après la prévision immédiate de Météo-France (PIAF), lecture de 9 h 55."
+				"Vers 10\u00a0h\u00a005, jusqu'à 2,4 mm/h dans les 60 min. " +
+				"Calculé par Vigie d'après la prévision immédiate de Météo-France (PIAF), lecture de 9\u00a0h\u00a055."
 		});
 		expect(message.data).toEqual({
 			url: '/',

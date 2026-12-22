@@ -109,7 +109,7 @@ describe('the weather of a place writes no dash for an unknown value', () => {
 		const tr = translator('fr');
 		const written = labels(withSea());
 		for (const key of FACTS) expect(written).toContain(tr(key));
-		expect(out).toMatch(/run de \d\d h UTC/);
+		expect(out).toMatch(/calcul de \d+\sh, heure de Paris\./);
 		expect(out).not.toMatch(DASH);
 	});
 

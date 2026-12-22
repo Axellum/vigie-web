@@ -69,7 +69,7 @@ test('the sea page answers "should you go?" for an activity, with every spot, th
 	await expect(page.getByText('The verdicts are rules of Vigie', { exact: false })).toHaveCount(0);
 	await expect(page.getByText('Not for safety and not for navigation', { exact: false })).toHaveCount(0);
 	// When they were worked out, so a copy kept by the browser is not taken for the current answer.
-	await expect(page.getByText(/^Verdicts calculés .+, \d\d:\d\d\.$/)).toBeVisible();
+	await expect(page.getByText(/^Verdicts calculés .+, \d+\sh(\s\d\d)?\.$/)).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 		await page.evaluate(() => window.innerWidth)
 	);

@@ -24,9 +24,11 @@ describe('placeFormat', () => {
 		expect(plain(f.unit(12.4, 'km/h', 0))).toBe('12 km/h');
 	});
 
-	it('writes the figures the way the site always did while nothing is chosen, and in the units chosen otherwise', () => {
+	it('writes the figures the way the site does while nothing is chosen, and in the units chosen otherwise', () => {
 		const same = placeFormat('fr');
-		expect(plain(same.temp(17.2))).toBe('17,2 °C');
+		// Whole degrees; the decimal only where it is asked, for a measure.
+		expect(plain(same.temp(17.2))).toBe('17 °C');
+		expect(plain(same.temp(17.2, 1))).toBe('17,2 °C');
 		expect(plain(same.wind(12.4))).toBe('12 km/h');
 		expect(plain(same.length(1.84))).toBe('1,8 m');
 		expect(plain(same.deg(-0.3))).toBe('0');

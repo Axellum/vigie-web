@@ -24,7 +24,7 @@
 		lang: Lang;
 		qr: Qr | null;
 		build: string;
-		/** When the data were read, as a time of day: `11:06`. */
+		/** When the data were read, as a time of day: `11 h 06`. */
 		freshLabel: string | null;
 	} = $props();
 

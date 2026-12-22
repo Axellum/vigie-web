@@ -27,7 +27,7 @@ test('a place in Martinique names the communes from "medium" and lists them in t
 	);
 	const panel = card.getByTestId('sargassum-panel');
 	await expect(panel.getByRole('heading', { name: 'Gaz des sargasses échouées' })).toBeVisible();
-	await expect(panel.getByText('bulletin du dim. 29 novembre')).toBeVisible();
+	await expect(panel.getByText('bulletin du dimanche 29 novembre')).toBeVisible();
 	// The communes within 25 km, the nearest first; Sainte-Anne (29 km) is not one.
 	await expect(panel.locator('li .name')).toHaveText([
 		'Le Robert',
@@ -88,7 +88,7 @@ test('the travel page of Martinique sums up the island, and only Martinique', as
 	const block = page.getByTestId('travel-sargassum');
 	await expect(block).toContainText('Sur place : les sargasses');
 	await expect(block).toContainText(
-		'Bulletin de Madininair du dim. 29 novembre : gaz moyen dans 3 communes sur 7 (Le Vauclin, Le Robert, Le François) ; très faible ou faible ailleurs.'
+		'Bulletin de Madininair du dimanche 29 novembre : gaz moyen dans 3 communes sur 7 (Le Vauclin, Le Robert, Le François) ; très faible ou faible ailleurs.'
 	);
 	await expect(block.locator('.communes li')).toHaveCount(7);
 	await expect(block.getByRole('link', { name: 'Autour de moi' })).toHaveAttribute('href', '/near');
