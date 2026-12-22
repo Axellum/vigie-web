@@ -7,6 +7,7 @@ import type { HourlyWeatherPoint, WarningSummary } from './types';
 
 export type RouteProfile = 'car' | 'bike' | 'foot';
 export type RoutePace = 'slow' | 'normal' | 'fast';
+export type HikingPacePreset = 'relaxed' | 'classic' | 'brisk';
 export type RouteRiskLevel = 'calm' | 'moderate' | 'high' | 'unknown';
 export type RouteRainSource = 'piaf' | 'antilles_radar' | 'arome_pi' | 'hourly' | 'none';
 export type RouteGustSource = 'arome_pi' | 'hourly' | 'none';
@@ -132,6 +133,212 @@ export function computeHikingSegmentSeconds(distM: number, dzM: number, pace: Ro
 	const tHoriz = (safeDist / 1000 / vFlatKmh) * 3600;
 	const tVert = (Math.max(0, safeDz) / vUpMh + Math.max(0, -safeDz) / vDownMh) * 3600;
 	return Math.max(tHoriz, tVert) + 0.5 * Math.min(tHoriz, tVert);
+}
+
+/**
+ * Tobler (1993) hiking function scaled by `0.85` for mountain trail roughness.
+ * Base flat speed (`normal`): ~4.28 km/h; clamped at `>= 0.4 km/h` on steep terrain.
+ */
+export function computeToblerSegmentSeconds(distM: number, dzM: number, pace: RoutePace = 'normal'): number {
+	const factor = PACE_FACTOR[pace] ?? 1.0;
+	const safeDist = Math.max(0, Number.isFinite(distM) ? distM : 0);
+	const safeDz = Number.isFinite(dzM) ? dzM : 0;
+	if (safeDist < 0.5) {
+		if (safeDz > 0) return (safeDz / (350 * factor)) * 3600;
+		if (safeDz < 0) return (-safeDz / (500 * factor)) * 3600;
+		return 0;
+	}
+	const slope = Math.max(-1.2, Math.min(1.2, safeDz / safeDist));
+	const speedKmh = Math.max(0.4, 0.85 * 6 * Math.exp(-3.5 * Math.abs(slope + 0.05)) * factor);
+	return (safeDist / 1000 / speedKmh) * 3600;
+}
+
+/**
+ * Hiking segment duration using the three Vigie presets (ADR 0110):
+ * - `'classic'` (default): Munter/Naismith `normal`
+ * - `'relaxed'`: Munter/Naismith `slow` (0.8x)
+ * - `'brisk'`: Tobler (1993) x 0.85 trail factor
+ */
+export function computePresetHikingSegmentSeconds(
+	distM: number,
+	dzM: number,
+	preset: HikingPacePreset = 'classic'
+): number {
+	if (preset === 'relaxed') return computeHikingSegmentSeconds(distM, dzM, 'slow');
+	if (preset === 'brisk') return computeToblerSegmentSeconds(distM, dzM, 'normal');
+	return computeHikingSegmentSeconds(distM, dzM, 'normal');
+}
+
+export interface HikingTimedPoint extends RoutePoint3D {
+	movingS: number;
+	pauseS: number;
+}
+
+export interface HikingTimingOptions {
+	preset?: HikingPacePreset;
+	shortBreakEveryS?: number;
+	shortBreakS?: number;
+	summitBreakS?: number;
+	elevationHysteresisM?: number;
+}
+
+export interface HikingTimingResult {
+	points: HikingTimedPoint[];
+	movingDurationS: number;
+	totalDurationS: number;
+	pauseDurationS: number;
+	summitIndex: number | null;
+	ascentM: number;
+	descentM: number;
+	minEleM: number | null;
+	maxEleM: number | null;
+}
+
+/**
+ * Hysteresis-filtered cumulative ascent/descent and min/max elevation.
+ * Avoids DEM jitter inflating D+/D-; returns null min/max when no finite elevation exists.
+ */
+export function computeElevationStats(
+	points: readonly Pick<RoutePoint3D, 'eleM'>[],
+	hysteresisM = 4
+): { ascentM: number; descentM: number; minEleM: number | null; maxEleM: number | null } {
+	let anchor: number | null = null;
+	let minEle = Infinity;
+	let maxEle = -Infinity;
+	let ascent = 0;
+	let descent = 0;
+	const threshold = Math.max(0, Number.isFinite(hysteresisM) ? hysteresisM : 4);
+	for (const p of points) {
+		const e = p.eleM;
+		if (e === null || !Number.isFinite(e)) continue;
+		if (e < minEle) minEle = e;
+		if (e > maxEle) maxEle = e;
+		if (anchor === null) {
+			anchor = e;
+			continue;
+		}
+		const diff = e - anchor;
+		if (diff >= threshold) {
+			ascent += diff;
+			anchor = e;
+		} else if (diff <= -threshold) {
+			descent += -diff;
+			anchor = e;
+		}
+	}
+	if (anchor === null) return { ascentM: 0, descentM: 0, minEleM: null, maxEleM: null };
+	return {
+		ascentM: Math.round(ascent),
+		descentM: Math.round(descent),
+		minEleM: Math.round(minEle * 10) / 10,
+		maxEleM: Math.round(maxEle * 10) / 10
+	};
+}
+
+/**
+ * Recomputes cumulative distance, moving time, and pause-inclusive passage offsets along a 3D hiking track.
+ * Never fabricates a summit pause when no valid elevation exists (`summitIndex: null`).
+ */
+export function applyHikingTimingWithBreaks(
+	track: readonly Pick<RoutePoint3D, 'lat' | 'lon' | 'eleM'>[],
+	options: HikingTimingOptions = {}
+): HikingTimingResult {
+	const {
+		preset = 'classic',
+		shortBreakEveryS = 5400,
+		shortBreakS = 600,
+		summitBreakS = 1500,
+		elevationHysteresisM = 4
+	} = options;
+	if (track.length === 0) {
+		return {
+			points: [],
+			movingDurationS: 0,
+			totalDurationS: 0,
+			pauseDurationS: 0,
+			summitIndex: null,
+			ascentM: 0,
+			descentM: 0,
+			minEleM: null,
+			maxEleM: null
+		};
+	}
+
+	let summitIndex: number | null = null;
+	let summitEle = -Infinity;
+	for (let i = 0; i < track.length; i++) {
+		const e = track[i].eleM;
+		if (e !== null && Number.isFinite(e) && e > summitEle) {
+			summitEle = e;
+			summitIndex = i;
+		}
+	}
+
+	const points: HikingTimedPoint[] = [
+		{
+			lat: track[0].lat,
+			lon: track[0].lon,
+			eleM: track[0].eleM,
+			distM: 0,
+			movingS: 0,
+			offsetS: 0,
+			pauseS: 0
+		}
+	];
+	let distM = 0;
+	let movingS = 0;
+	let pauseTotalS = 0;
+	let sinceBreakS = 0;
+	let summitPaused = false;
+
+	for (let i = 1; i < track.length; i++) {
+		const prev = track[i - 1];
+		const cur = track[i];
+		const segDistM = distanceKm(prev, cur) * 1000;
+		const dzM =
+			prev.eleM !== null && cur.eleM !== null && Number.isFinite(prev.eleM) && Number.isFinite(cur.eleM)
+				? cur.eleM - prev.eleM
+				: 0;
+		const dt = computePresetHikingSegmentSeconds(segDistM, dzM, preset);
+		distM += segDistM;
+		movingS += dt;
+		sinceBreakS += dt;
+
+		let pauseS = 0;
+		const isInterior = i < track.length - 1;
+		if (summitIndex !== null && i === summitIndex && !summitPaused && isInterior && summitBreakS > 0) {
+			pauseS = summitBreakS;
+			pauseTotalS += pauseS;
+			sinceBreakS = 0;
+			summitPaused = true;
+		} else if (shortBreakEveryS > 0 && shortBreakS > 0 && sinceBreakS >= shortBreakEveryS && isInterior) {
+			pauseS = shortBreakS;
+			pauseTotalS += pauseS;
+			sinceBreakS = 0;
+		}
+
+		points.push({
+			lat: cur.lat,
+			lon: cur.lon,
+			eleM: cur.eleM,
+			distM: Math.round(distM * 10) / 10,
+			movingS: Math.round(movingS),
+			offsetS: Math.round(movingS + pauseTotalS),
+			pauseS
+		});
+	}
+
+	const stats = computeElevationStats(track, elevationHysteresisM);
+	const movingDurationS = Math.round(movingS);
+	const pauseDurationS = Math.round(pauseTotalS);
+	return {
+		points,
+		movingDurationS,
+		totalDurationS: movingDurationS + pauseDurationS,
+		pauseDurationS,
+		summitIndex,
+		...stats
+	};
 }
 
 /**

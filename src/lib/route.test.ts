@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
 	applyHikingTiming,
+	applyHikingTimingWithBreaks,
 	classifySampleRisk,
 	colorRouteSegments,
+	computeElevationStats,
 	computeHikingSegmentSeconds,
+	computePresetHikingSegmentSeconds,
+	computeToblerSegmentSeconds,
 	findElevationExtrema,
 	lookupGustHailStep,
 	lookupHourlyStep,
@@ -329,5 +333,55 @@ describe('local trace parsing and Douglas-Peucker simplification', () => {
 			{ lat: 48.15, lon: 2.01 },
 			{ lat: 48.2, lon: 2.01 }
 		]);
+	});
+});
+
+describe('hiking pace presets and break-aware timing (ADR 0110)', () => {
+	it('orders relaxed > classic > brisk on an uphill mountain segment', () => {
+		const relaxed = computePresetHikingSegmentSeconds(2000, 400, 'relaxed');
+		const classic = computePresetHikingSegmentSeconds(2000, 400, 'classic');
+		const brisk = computePresetHikingSegmentSeconds(2000, 400, 'brisk');
+		expect(classic).toBe(computeHikingSegmentSeconds(2000, 400, 'normal'));
+		expect(brisk).toBe(computeToblerSegmentSeconds(2000, 400, 'normal'));
+		expect(relaxed).toBeGreaterThan(classic);
+		expect(classic).toBeGreaterThan(brisk);
+	});
+
+	it('filters elevation jitter with 4 m hysteresis and preserves null elevations', () => {
+		expect(computeElevationStats([{ eleM: null }, { eleM: null }])).toEqual({
+			ascentM: 0,
+			descentM: 0,
+			minEleM: null,
+			maxEleM: null
+		});
+		const stats = computeElevationStats([
+			{ eleM: 1000 },
+			{ eleM: 1002 },
+			{ eleM: 999 },
+			{ eleM: 1010 },
+			{ eleM: 1004 }
+		]);
+		expect(stats).toEqual({ ascentM: 10, descentM: 6, minEleM: 999, maxEleM: 1010 });
+	});
+
+	it('inserts summit and periodic breaks only when valid elevations exist', () => {
+		const climb = [
+			{ lat: 45.98, lon: 6.89, eleM: 1400 },
+			{ lat: 46.01, lon: 6.91, eleM: 2000 },
+			{ lat: 46.04, lon: 6.93, eleM: 2400 },
+			{ lat: 46.07, lon: 6.95, eleM: 1800 }
+		];
+		const res = applyHikingTimingWithBreaks(climb, { preset: 'classic' });
+		expect(res.summitIndex).toBe(2);
+		expect(res.points[2].pauseS).toBe(1500);
+		expect(res.pauseDurationS).toBeGreaterThanOrEqual(1500);
+		expect(res.totalDurationS).toBe(res.movingDurationS + res.pauseDurationS);
+
+		const flat2d = climb.map((p) => ({ lat: p.lat, lon: p.lon, eleM: null }));
+		const noEle = applyHikingTimingWithBreaks(flat2d, { preset: 'brisk', shortBreakEveryS: 0 });
+		expect(noEle.summitIndex).toBeNull();
+		expect(noEle.pauseDurationS).toBe(0);
+		expect(noEle.minEleM).toBeNull();
+		expect(noEle.maxEleM).toBeNull();
 	});
 });

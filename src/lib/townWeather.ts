@@ -52,7 +52,11 @@ export type TownHour = Pick<
 	| 'cloudCoverPct'
 	| 'weatherCode'
 	| 'isDay'
->;
+> & {
+	dewPointC?: number | null;
+	shortwaveWm2?: number | null;
+	freezingLevelM?: number | null;
+};
 
 /** The weather of a town as the server sends it: the cell asked, its offset, now, the rain of the hour, the hours and the days. */
 export interface TownWeather {
@@ -98,14 +102,17 @@ const HOUR_KEYS = [
 	't',
 	'tempC',
 	'feelsLikeC',
+	'dewPointC',
 	'precipMm',
 	'precipProbPct',
 	'windKmh',
 	'windGustKmh',
 	'windDeg',
 	'cloudCoverPct',
+	'shortwaveWm2',
 	'weatherCode',
-	'isDay'
+	'isDay',
+	'freezingLevelM'
 ] as const satisfies readonly (keyof TownHour)[];
 
 /** A cell of the weather grid as a key: the same string on the server and in the page. */
@@ -116,7 +123,7 @@ export const cellKey = (p: { lat: number; lon: number }) => {
 
 const pickTownHour = (h: HourlyWeatherPoint): TownHour => {
 	const out = {} as Record<string, unknown>;
-	for (const k of HOUR_KEYS) out[k] = h[k];
+	for (const k of HOUR_KEYS) out[k] = k === 't' ? h[k] : (h[k] ?? null);
 	return out as unknown as TownHour;
 };
 
@@ -144,14 +151,15 @@ export function townsFromApi(body: unknown): { places: (TownWeather | null)[]; a
 }
 
 const expandTownHour = (h: TownHour): HourlyWeatherPoint => ({
-	dewPointC: null,
 	cloudLowPct: null,
 	cloudMidPct: null,
 	cloudHighPct: null,
 	pressureHpa: null,
 	uvIndex: null,
-	shortwaveWm2: null,
-	...h
+	...h,
+	dewPointC: h.dewPointC ?? null,
+	shortwaveWm2: h.shortwaveWm2 ?? null,
+	freezingLevelM: h.freezingLevelM ?? null
 });
 
 /** A town's weather as the whole reading of a point, for the helpers of the card (`widget/board`): the other blocks empty. */
