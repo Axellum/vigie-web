@@ -945,7 +945,8 @@ export async function matchAndNotify(
 			await tx`
 				delete from zone_alerts a using zones z
 				where z.id = a.zone_id and a.device_id is not null and a.matched_at < z.created_at
-					and coalesce(a.seen_at, a.matched_at) < ${dayAgo} and a.outcome <> 'pending'`;
+					and coalesce(a.seen_at, a.matched_at) < ${dayAgo} and a.outcome <> 'pending'
+					and not (a.zone_id::text || '|' || a.alert_key = any(${current}::text[]))`;
 			// A warning re-issued for more than 30 days is still in force: its thread was seen.
 			await tx`
 				delete from zone_alerts

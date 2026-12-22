@@ -1296,6 +1296,23 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 			expect(await kept()).toEqual({ sent: [], told: ['40'] });
 		});
 
+		it('is not told again a warning told in orange that goes on in yellow for days', async () => {
+			const { shown, go } = await phoneInTheLandes();
+			// One warning, under the same key from one run to the next (a hazard computed by the site).
+			const wind = (iso: string, level: 'YELLOW' | 'ORANGE') => {
+				const [a] = bulletin(RECORDED_STAMP, morning).filter((x) => avis(x.key) === '64-1');
+				return run(at(iso), [{ ...a, level, expiresAt: at('2026-12-25T00:00:00Z') }]);
+			};
+			await go(pau, true);
+			await wind('2026-12-20T09:32:00Z', 'ORANGE');
+			expect(told(shown)).toEqual(['64-1']);
+			await go(navarrenx, true);
+			await wind('2026-12-20T09:37:00Z', 'YELLOW');
+			await wind('2026-12-21T10:00:00Z', 'YELLOW');
+			await wind('2026-12-21T10:05:00Z', 'YELLOW');
+			expect(told(shown)).toEqual([]);
+		});
+
 		it('is not told again a warning missing from one answer', async () => {
 			const { shown, go } = await phoneInTheLandes();
 			await go(pau, true);
