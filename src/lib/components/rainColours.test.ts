@@ -144,7 +144,9 @@ describe('the weather of a place', () => {
 		const got = coloured(body);
 		const has = (text: string, colour: string | null) =>
 			expect(got.find((g) => g.text === text)?.colour ?? null, text).toBe(colour);
-		has(number('fr', 5.2), rainTone('light', 5.2));
+		// The strongest of the steps to come (17), as the bars of the home page, not the summary of the API (5.2).
+		has(number('fr', 17), rainTone('light', 17));
+		expect(got.some((g) => g.text === number('fr', 5.2))).toBe(false);
 		// The quarter hours by their rate; a step written 0 in the ink of the page.
 		has(`${number('fr', 0.3)} mm`, rainTone('light', 0.3, 15));
 		has(`${number('fr', 1.1)} mm`, rainTone('light', 1.1, 15));
@@ -429,7 +431,7 @@ const WRITINGS: [file: string, writing: string, colour: string][] = [
 	[
 		'src/lib/components/PlaceCard.svelte',
 		'{rainFig}',
-		'style:color={w.rain.expected60 ? rainTone(siteTheme.tone, w.rain.maxMmH) : null}'
+		'style:color={wet ? rainTone(siteTheme.tone, peak) : null}'
 	],
 	['src/lib/components/HereBoard.svelte', "{f.unit(today.rainMm, 'mm')}", 'dayRainColour(tone, today)'],
 	['src/lib/components/HereBoard.svelte', "{f.unit(peak, 'mm/h')}", 'style:color={rainTone(tone, peak)}'],
