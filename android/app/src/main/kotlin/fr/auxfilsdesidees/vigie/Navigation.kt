@@ -49,8 +49,15 @@ import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
+
+/** How long a change of the places waits before it goes to the account. */
+private const val PLACES_SYNC_DELAY_MS = 8_000L
 
 /**
  * Six destinations: the tabs ([Main]), the page « Mes lieux et mes spots » ([Settings]) and its « Affichage de l'Accueil »
@@ -84,6 +91,7 @@ fun MainNavigation(
       bellLink = BellLink({ PhoneBells.run(context) }, { PhoneBells.test(context) }, { PhoneBells.alerts(context) }),
       phone = { if (Locator.granted(context)) Locator.locate(context)?.let { it.latitude to it.longitude } else null },
       initialForceRefresh = placeAsked.value?.fromNotification == true,
+      onPlaceRemoved = { key -> PhoneAccount.session(context).noteRemoved(key) },
       describeError = { err ->
         when (err) {
           is ApiException -> context.getString(R.string.error_server_status, err.status)
@@ -106,6 +114,20 @@ fun MainNavigation(
         viewModel.refreshForRain()
       }
     }
+  }
+
+  // The account's places follow the phone's, from whichever screen they change: at each start, then after each change.
+  // The short wait lets « Annuler » take a change back before it reaches the account.
+  LaunchedEffect(viewModel) {
+    viewModel.app
+      .map { app -> app.choices.places.filterNot { it.place.here }.map { it.key to it.place.name } }
+      .distinctUntilChanged()
+      .collectLatest {
+        delay(PLACES_SYNC_DELAY_MS)
+        withContext(NonCancellable) {
+          runCatching { PhoneAccount.session(context).syncPlaces(viewModel::savedPlaces, viewModel::applyAccountPlaces) }
+        }
+      }
   }
 
   // Sync saved regular routes from the server once on start when signed in or holding an anonymous device secret.

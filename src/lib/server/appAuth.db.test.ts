@@ -14,7 +14,11 @@ import {
 	listPlaces,
 	mergePlaces,
 	PlaceError,
-	removePlaceAt
+	removePlace,
+	removePlaceAt,
+	renamePlace,
+	setAlerts,
+	setHome
 } from './savedPlaces';
 import { entitlement, give } from './subscriptions';
 
@@ -158,5 +162,38 @@ describe('shared places merge and entitlement limits', () => {
 		expect(await removePlaceAt(sql, userId, 43.711, 7.261)).toBe(true);
 		expect(await removePlaceAt(sql, userId, 10, 10)).toBe(false);
 		expect((await listPlaces(sql, userId)).map((p) => p.name)).toEqual(['Brest']);
+	});
+
+	it('a point never removes the home, nor a neighbour when the home is as near', async () => {
+		const userId = await createUser('Home', 'home-removal@example.org');
+		const at = (name: string, lat: number, lon: number) => ({ name, lat, lon, radiusKm: 25, profile: null });
+		await setHome(sql, userId, at('Home', 45.76, 4.84));
+		await addPlace(sql, userId, at('Twin', 45.76, 4.84));
+		await addPlace(sql, userId, at('Near', 45.77, 4.84));
+		const names = async () => (await listPlaces(sql, userId)).map((p) => p.name);
+		expect(await removePlaceAt(sql, userId, 45.761, 4.84)).toBe(false);
+		expect(await removePlaceAt(sql, userId, 45.768, 4.84)).toBe(true);
+		expect(await names()).toEqual(['Home', 'Twin']);
+	});
+
+	it('a renamed place renames its alert zone, which stays when the place goes', async () => {
+		const userId = await createUser('Zones', 'zones-removal@example.org');
+		const id = await addPlace(sql, userId, {
+			name: 'Old',
+			lat: 48.39,
+			lon: -4.49,
+			radiusKm: 25,
+			profile: null
+		});
+		await setAlerts(sql, userId, id, true);
+		const zones = () => sql<{ name: string }[]>`select name from zones where user_id = ${userId}`;
+		await renamePlace(sql, userId, id, 'New');
+		expect((await zones()).map((z) => z.name)).toEqual(['New']);
+		await expect(
+			renamePlace(sql, userId, '00000000-0000-0000-0000-000000000000', 'x')
+		).rejects.toBeInstanceOf(PlaceError);
+		// The zone is the person's: it stays when the place goes, as the site says when it asks.
+		await removePlace(sql, userId, id);
+		expect((await zones()).map((z) => z.name)).toEqual(['New']);
 	});
 });

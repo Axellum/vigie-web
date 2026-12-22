@@ -1,14 +1,13 @@
 package fr.auxfilsdesidees.vigie.notify
 
-import fr.auxfilsdesidees.vigie.data.CatalogueSpot
-import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
-import fr.auxfilsdesidees.vigie.data.Geo
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.RouteRepository
 import fr.auxfilsdesidees.vigie.data.SavedRoute
-import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -52,14 +51,8 @@ data class AccountPlace(
   val profile: String?,
 )
 
-/** Outcome of syncing local places with `/account/app/places`. */
-data class PlacesSyncResult(
-  val added: Int,
-  val skippedFull: Int,
-  val places: List<AccountPlace>,
-  val maxPlaces: Int,
-  val enforced: Boolean,
-)
+/** What a sync left undone: the places the account had no room for. */
+data class PlacesSyncResult(val skippedFull: Int)
 
 /** Subscription entitlement as reported by the server (`entitlement()`). */
 data class AccountSubscription(
@@ -240,64 +233,44 @@ class AccountServer(
     return parsed to raw
   }
 
-  /** Merges local phone places into the account's shared places (`POST /account/app/places`); null on 401. */
-  suspend fun mergePlaces(token: String, localPlaces: List<Place>): PlacesSyncResult? {
+  /** Adds one place (`POST /account/app/places`) and answers it as the account keeps it; null on 401. */
+  suspend fun addAccountPlace(token: String, place: Place, home: Boolean): AccountPlace? {
     val body = buildJsonObject {
-        put(
-          "places",
-          buildJsonArray {
-            localPlaces.filterNot { it.here }.forEach { p ->
-              add(
-                buildJsonObject {
-                  put("name", p.sentName.take(60))
-                  put("lat", p.lat)
-                  put("lon", p.lon)
-                  put("radiusKm", 25)
-                }
-              )
-            }
-          },
-        )
-      }
-      .toString()
-    val answer = send("POST", "$base/places", token, body)
-    if (answer.status == 401) return null
-    val o = parse(check(answer).body) ?: throw AccountServerException(answer.status)
-    return PlacesSyncResult(
-      added = o["added"]?.jsonPrimitive?.intOrNull ?: 0,
-      skippedFull = o["skippedFull"]?.jsonPrimitive?.intOrNull ?: 0,
-      places = parsePlaces(o["places"] as? JsonArray),
-      maxPlaces = o["maxPlaces"]?.jsonPrimitive?.intOrNull ?: 20,
-      enforced = o.bool("enforced") ?: false,
-    )
-  }
-
-  /** Adds a single place to the account (`POST /account/app/places`); null on 401. */
-  suspend fun addAccountPlace(token: String, place: Place): List<AccountPlace>? {
-    val body = buildJsonObject {
-        put("name", place.sentName.take(60))
+        put("name", PlacesSync.nameOf(place))
         put("lat", place.lat)
         put("lon", place.lon)
         put("radiusKm", 25)
+        if (home) put("kind", "home")
       }
       .toString()
     val answer = send("POST", "$base/places", token, body)
     if (answer.status == 401) return null
     val o = parse(check(answer).body) ?: throw AccountServerException(answer.status)
-    return parsePlaces(o["places"] as? JsonArray)
+    val id = o.text("id") ?: throw AccountServerException(answer.status)
+    return parsePlaces(o["places"] as? JsonArray).firstOrNull { it.id == id }
+      ?: AccountPlace(id, PlacesSync.nameOf(place), if (home) "home" else "place", place.lat, place.lon, 25, null)
   }
 
-  /** Removes a place by coordinates from the account (`DELETE /account/app/places`); null on 401. */
-  suspend fun removeAccountPlace(token: String, lat: Double, lon: Double): List<AccountPlace>? {
+  /** Renames one place (`POST /account/app/places` `{ id, name }`); false on 401. */
+  suspend fun renameAccountPlace(token: String, id: String, name: String): Boolean {
     val body = buildJsonObject {
-        put("lat", lat)
-        put("lon", lon)
+        put("id", id)
+        put("name", name)
       }
       .toString()
-    val answer = send("DELETE", "$base/places", token, body)
-    if (answer.status == 401) return null
-    val o = parse(check(answer).body) ?: throw AccountServerException(answer.status)
-    return parsePlaces(o["places"] as? JsonArray)
+    val answer = send("POST", "$base/places", token, body)
+    if (answer.status == 401) return false
+    check(answer)
+    return true
+  }
+
+  /** Removes one place by its id (`DELETE /account/app/places`); false on 401. */
+  suspend fun removeAccountPlace(token: String, id: String): Boolean {
+    val answer = send("DELETE", "$base/places", token, buildJsonObject { put("id", id) }.toString())
+    if (answer.status == 401) return false
+    // Already gone is what was wanted.
+    if (answer.status != 404) check(answer)
+    return true
   }
 
   /** Merges anonymous device routes (`POST /account/app/routes` `{ mergeDeviceSecret }`) on sign-in; null on 401. */
@@ -396,27 +369,6 @@ class AccountServer(
   }
 }
 
-/** Merges remote account places into local phone [Choices] without touching « Ici » or duplicating nearby points. */
-object AccountPlacesMerger {
-  private const val SAME_POINT_DEG = 0.005
-
-  fun samePoint(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Boolean =
-    abs(lat1 - lat2) <= SAME_POINT_DEG && abs(lon1 - lon2) <= SAME_POINT_DEG
-
-  fun mergeIntoChoices(local: Choices, remote: List<AccountPlace>, catalogue: List<CatalogueSpot>?): Choices {
-    var result = local
-    for (rp in remote) {
-      val exists = result.places.any { !it.place.here && samePoint(it.place.lat, it.place.lon, rp.lat, rp.lon) }
-      if (exists) continue
-      val place = Place(name = rp.name, lat = rp.lat, lon = rp.lon)
-      val spots = catalogue?.let { Geo.suggested(it, rp.lat, rp.lon) }.orEmpty()
-      val updated = result.copy(places = result.places + FollowedPlace(place, spots))
-      result = updated
-    }
-    return result
-  }
-}
-
 /** Local account state on the phone. */
 sealed interface AccountState {
   data object SignedOut : AccountState
@@ -492,41 +444,79 @@ class AccountSession(
     return AccountState.SignedIn(updated.first)
   }
 
-  /** Merges non-GPS local places onto the server and returns the unified account places list; null on 401. */
-  suspend fun mergeLocalPlaces(localPlaces: List<FollowedPlace>): PlacesSyncResult? {
-    val known = token ?: return null
-    val merged = server.mergePlaces(known, localPlaces.map { it.place })
-    if (merged == null) {
-      forget()
-      return null
-    }
-    return merged
+  /** The person removed the place at [key]: the only way a place leaves the account from this phone. */
+  fun noteRemoved(key: String) {
+    if (token != null) writeRemoved(removedKeys() + key)
   }
 
-  /** Pushes a newly added non-GPS place to the signed-in account; returns false when plan limit is reached. */
-  suspend fun pushAddPlace(place: Place): Boolean? {
-    if (place.here) return true
-    val known = token ?: return null
-    return try {
-      val updated = server.addAccountPlace(known, place)
-      if (updated == null) {
+  private fun removedKeys(): Set<String> = prefs.read(KEY_REMOVED)?.split(';')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+
+  private fun writeRemoved(keys: Set<String>) = prefs.write(KEY_REMOVED, keys.joinToString(";"))
+
+  /**
+   * Makes the phone's places and the account's agree, both ways: additions, removals and new names ([PlacesSync]). The
+   * phone's changes go to [apply] before the new agreement is kept, so that a sync cut short is done again, not half
+   * forgotten. Null when signed out, or when the account's answer has no list of places. A call to the server that fails
+   * is left for the next sync.
+   */
+  suspend fun syncPlaces(local: () -> List<FollowedPlace>, apply: suspend (PlaceChanges) -> Unit): PlacesSyncResult? =
+    syncing.withLock {
+      val known = token ?: return@withLock null
+      val loaded = server.account(known)
+      if (loaded == null) {
         forget()
-        null
-      } else {
-        true
+        return@withLock null
       }
-    } catch (err: AccountServerException) {
-      if (err.code == "full") false else throw err
-    }
-  }
+      // An answer without the list is not an account without places.
+      if ((runCatching { Json.parseToJsonElement(loaded.second) }.getOrNull() as? JsonObject)?.containsKey("places") != true) return@withLock null
+      prefs.write(KEY_ACCOUNT, loaded.second)
+      val mine = local()
+      val removed = removedKeys()
+      val plan = PlacesSync.plan(mine, loaded.first.places, PlacesSync.decode(prefs.read(KEY_PLACES)), removed)
+      val agreed = plan.base.associateBy { it.id }.toMutableMap()
+      var skippedFull = 0
 
-  /** Removes a non-GPS place from the signed-in account. */
-  suspend fun pushRemovePlace(place: Place) {
-    if (place.here) return
-    val known = token ?: return
-    val updated = server.removeAccountPlace(known, place.lat, place.lon)
-    if (updated == null) forget()
-  }
+      // Removals first: they make room for the additions.
+      for (gone in plan.removeRemote) {
+        if (!attempt { server.removeAccountPlace(known, gone.id) }) agreed[gone.id] = gone
+      }
+      for (renamed in plan.renameRemote) {
+        if (attempt { server.renameAccountPlace(known, renamed.id, renamed.localName) }) {
+          agreed[renamed.id] = renamed.copy(remoteName = renamed.localName)
+        }
+      }
+      for (f in plan.addRemote) {
+        try {
+          val kept = server.addAccountPlace(known, f.place, f.home) ?: break
+          agreed[kept.id] = SyncedPlace(kept.id, f.place.pointKey, PlacesSync.nameOf(f.place), kept.name, lat = kept.lat, lon = kept.lon)
+        } catch (err: CancellationException) {
+          throw err
+        } catch (err: AccountServerException) {
+          if (err.code == "full") skippedFull++
+        } catch (_: Exception) {
+          // Offline: the next sync sends it.
+        }
+      }
+
+      if (!plan.changes.isEmpty) apply(plan.changes)
+      // A sign-out during the calls leaves nothing behind.
+      if (token == known) {
+        prefs.write(KEY_PLACES, PlacesSync.encode(agreed.values.toList()))
+        // Only the removals the server has not taken yet stay, and those made during the calls.
+        val waiting = plan.removeRemote.filter { it.id in agreed }.map { it.key }.toSet()
+        writeRemoved(removedKeys() - (removed - waiting))
+      }
+      PlacesSyncResult(skippedFull)
+    }
+
+  private suspend fun attempt(call: suspend () -> Boolean): Boolean =
+    try {
+      call()
+    } catch (err: CancellationException) {
+      throw err
+    } catch (_: Exception) {
+      false
+    }
 
   /** Transfers anonymous device routes onto the signed-in account (`POST /account/app/routes` `{ mergeDeviceSecret }`); null on 401. */
   suspend fun mergeDeviceRoutes(deviceSecret: String): List<SavedRoute>? {
@@ -556,6 +546,9 @@ class AccountSession(
 
   private suspend fun saveSignIn(res: SignInResult): AccountState.SignedIn {
     clearLegacyKeys()
+    // What was agreed with another account says nothing about this one.
+    prefs.write(KEY_PLACES, "")
+    prefs.write(KEY_REMOVED, "")
     prefs.write(KEY_SESSION, res.token)
     prefs.write(KEY_ACCOUNT, res.rawAccountJson)
     prefs.write(KEY_FCM, "")
@@ -585,6 +578,8 @@ class AccountSession(
     prefs.write(KEY_SESSION, "")
     prefs.write(KEY_ACCOUNT, "")
     prefs.write(KEY_FCM, "")
+    prefs.write(KEY_PLACES, "")
+    prefs.write(KEY_REMOVED, "")
     return AccountState.SignedOut
   }
 
@@ -592,5 +587,10 @@ class AccountSession(
     const val KEY_SESSION = "account_session"
     const val KEY_ACCOUNT = "account_last"
     const val KEY_FCM = "account_token"
+    const val KEY_PLACES = "account_places_synced"
+    const val KEY_REMOVED = "account_places_removed"
+
+    /** One sync at a time, whichever screen asks. */
+    private val syncing = Mutex()
   }
 }

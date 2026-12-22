@@ -4,9 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
-import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.SavedRoute
-import fr.auxfilsdesidees.vigie.notify.AccountPlace
+import fr.auxfilsdesidees.vigie.notify.PlaceChanges
 import fr.auxfilsdesidees.vigie.notify.AccountSession
 import fr.auxfilsdesidees.vigie.notify.AccountState
 import fr.auxfilsdesidees.vigie.notify.AndroidCredentials
@@ -55,7 +54,7 @@ class AccountViewModel(
   private val session: AccountSession,
   private val describe: (Exception) -> String,
   private val localPlaces: () -> List<FollowedPlace> = { emptyList() },
-  private val onRemotePlaces: (List<AccountPlace>) -> Unit = {},
+  private val applyPlaces: suspend (PlaceChanges) -> Unit = {},
   private val deviceSecret: () -> String? = { null },
   private val onRemoteRoutes: (List<SavedRoute>) -> Unit = {},
 ) : ViewModel() {
@@ -76,7 +75,7 @@ class AccountViewModel(
           val before = _ui.value.state
           val after = if (before is AccountState.SignedIn) session.refresh() else before
           if (after is AccountState.SignedIn) {
-            after.account?.places?.let(onRemotePlaces)
+            runCatching { session.syncPlaces(localPlaces, applyPlaces) }
           }
           val note = if (before is AccountState.SignedIn && after is AccountState.SignedOut) AccountNote.REVOKED else null
           _ui.update { it.copy(state = after, config = cfg ?: it.config, note = note ?: it.note) }
@@ -317,33 +316,15 @@ class AccountViewModel(
     }
   }
 
-  /** Pushes a newly added local place to the signed-in account in the background (offline-tolerant). */
-  fun syncPlaceAdded(place: Place) {
-    if (place.here || session.token == null) return
+  /** After a place added or removed on this screen: says when the account is full, and reads the account again. */
+  fun syncPlacesQuietly() {
+    if (session.token == null) return
     viewModelScope.launch {
       runCatching {
         talk.withLock {
-          val ok = session.pushAddPlace(place)
-          if (ok == false) {
-            _ui.update { it.copy(note = AccountNote.PLACES_LIMIT_REACHED) }
-          } else if (ok == true) {
-            val refreshed = session.refresh()
-            _ui.update { it.copy(state = refreshed) }
-          }
-        }
-      }
-    }
-  }
-
-  /** Removes a deleted local place from the signed-in account in the background. */
-  fun syncPlaceRemoved(place: Place) {
-    if (place.here || session.token == null) return
-    viewModelScope.launch {
-      runCatching {
-        talk.withLock {
-          session.pushRemovePlace(place)
+          val synced = session.syncPlaces(localPlaces, applyPlaces) ?: return@withLock
           val refreshed = session.refresh()
-          _ui.update { it.copy(state = refreshed) }
+          _ui.update { it.copy(state = refreshed, note = if (synced.skippedFull > 0) AccountNote.PLACES_LIMIT_REACHED else it.note) }
         }
       }
     }
@@ -354,13 +335,8 @@ class AccountViewModel(
     if (secret != null) {
       runCatching { session.mergeDeviceRoutes(secret) }.getOrNull()?.let(onRemoteRoutes)
     }
-    val merged = runCatching { session.mergeLocalPlaces(localPlaces()) }.getOrNull()
-    if (merged != null) {
-      onRemotePlaces(merged.places)
-      val refreshed = runCatching { session.refresh() }.getOrDefault(signedIn)
-      return refreshed to (merged.skippedFull > 0)
-    }
-    signedIn.account?.places?.let(onRemotePlaces)
-    return signedIn to false
+    val synced = runCatching { session.syncPlaces(localPlaces, applyPlaces) }.getOrNull() ?: return signedIn to false
+    val refreshed = runCatching { session.refresh() }.getOrDefault(signedIn)
+    return refreshed to (synced.skippedFull > 0)
   }
 }

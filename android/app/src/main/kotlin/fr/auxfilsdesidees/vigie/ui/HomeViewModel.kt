@@ -26,7 +26,7 @@ import fr.auxfilsdesidees.vigie.data.Travel
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.AlertList
 import fr.auxfilsdesidees.vigie.notify.AccountPlace
-import fr.auxfilsdesidees.vigie.notify.AccountPlacesMerger
+import fr.auxfilsdesidees.vigie.notify.PlaceChanges
 import fr.auxfilsdesidees.vigie.notify.BellFailure
 import fr.auxfilsdesidees.vigie.notify.BellState
 import fr.auxfilsdesidees.vigie.notify.Bells
@@ -136,6 +136,7 @@ class HomeViewModel(
   private val clock: () -> Long = System::currentTimeMillis,
   private val initialForceRefresh: Boolean = false,
   private val describeError: (Exception) -> String = Companion::describe,
+  private val onPlaceRemoved: (String) -> Unit = {},
 ) : ViewModel() {
   private val _app = MutableStateFlow(AppState(store.load()))
   val app: StateFlow<AppState> = _app.asStateFlow()
@@ -395,17 +396,82 @@ class HomeViewModel(
     return true
   }
 
-  /** Merges places synced from the Vigie account into local choices without overwriting « Ici » or local alerts. */
-  fun mergeAccountPlaces(remote: List<AccountPlace>) {
-    if (remote.isEmpty()) return
+  /** The places as last saved: what a sync compares, even when another window of the app changed them. */
+  fun savedPlaces(): List<FollowedPlace> = store.load().places
+
+  /**
+   * What a sync with the Vigie account changed: new names, moved and new places, then removals, without touching « Ici » or
+   * the local alerts of the places that stay. A new or moved place gets the spots near it, as one added by hand.
+   */
+  suspend fun applyAccountPlaces(changes: PlaceChanges) {
+    val catalogue =
+      (_catalogue.value as? CatalogueState.Ready)?.spots
+        ?: if (changes.add.isEmpty() && changes.move.isEmpty()) null else bonus { repository.catalogue() }
+    fun spotsAt(rp: AccountPlace) = catalogue?.let { Geo.suggested(it, rp.lat, rp.lon) }.orEmpty()
+    // Start from what is saved: this window may be behind another one.
+    val stored = store.load()
+    if (stored != _app.value.choices) _app.update { it.copy(choices = stored) }
     val before = _app.value.choices
-    val catalogue = (_catalogue.value as? CatalogueState.Ready)?.spots
-    val merged = AccountPlacesMerger.mergeIntoChoices(before, remote, catalogue)
-    if (merged == before) return
-    save(merged)
-    merged.places.forEach { f ->
-      if (f.key !in _app.value.states) load(f)
+    var next = before
+    fun change(key: String, to: (FollowedPlace) -> FollowedPlace) {
+      next = next.copy(places = next.places.map { if (it.key == key && !it.place.here) to(it) else it })
     }
+    // Not through `mark`: the site's names may be longer than the ones typed here.
+    changes.rename.forEach { (key, name) -> change(key) { it.copy(place = it.place.copy(name = name.take(60))) } }
+    // Removals and moves in one pass: a place may take the point of one that goes, and two places may swap theirs.
+    val shownKey = next.currentPlace?.key
+    var dropped = next.places.filter { !it.place.here && it.key in changes.remove }
+    // The app keeps at least one place.
+    if (dropped.size == next.places.size && changes.add.isEmpty()) dropped = dropped.drop(1)
+    val kept =
+      next.places
+        .filterNot { it in dropped }
+        .map { f ->
+          val rp = changes.move[f.key]?.takeIf { !f.place.here } ?: return@map f
+          movedSpots(f.copy(place = Place(rp.name.take(60), rp.lat, rp.lon)), catalogue)
+        }
+    val shownAt = kept.indexOfFirst { it.key == shownKey }.takeIf { it >= 0 } ?: next.current
+    next = next.copy(places = kept, current = shownAt.coerceIn(0, (kept.size - 1).coerceAtLeast(0)))
+    changes.add.forEach { rp ->
+      val place = Place(rp.name.take(60), rp.lat, rp.lon)
+      if (next.places.any { it.key == place.pointKey }) return@forEach
+      val added = FollowedPlace(place, spotsAt(rp))
+      // The account's home is the phone's, first of the list, unless the phone has one.
+      next =
+        if (rp.kind == "home" && next.places.none { it.home }) {
+          next.copy(places = listOf(added.copy(icon = PlaceIcon.Home)) + next.places, current = if (next.places.isEmpty()) 0 else next.current + 1)
+        } else {
+          next.copy(places = next.places + added)
+        }
+    }
+    if (next == before) return
+    // A place gone or moved is read afresh, whatever took its point.
+    val stale = dropped.map { it.key }.toSet() + changes.move.keys + changes.move.values.map { Place(it.name, it.lat, it.lon).pointKey }
+    stale.forEach { key ->
+      jobs.remove(key)?.cancel()
+      readAtMs.remove(key)
+      startedAtMs.remove(key)
+      lastForcedAtMs.remove(key)
+      activeForced.remove(key)
+    }
+    save(next)
+    _app.update { app -> app.copy(states = (app.states - stale).filterKeys { key -> next.places.any { it.key == key } }) }
+    dropped.forEach { repository.forget(it.place) }
+    changes.rename.keys.forEach { key -> _app.value.states[key]?.let { setState(key, it.namedNow(key)) } }
+    next.places.forEach { f -> if (f.key !in _app.value.states) load(f) }
+    repository.keepOnly(next.places.map { it.place })
+    tell()
+    if (dropped.any { it.told } || (changes.move.isNotEmpty() && next.places.any { it.told })) syncBells()
+  }
+
+  /** The spots of a place that moved: those still near it stay, else the nearest ones; unchanged without the catalogue. */
+  private fun movedSpots(f: FollowedPlace, catalogue: List<CatalogueSpot>?): FollowedPlace {
+    if (catalogue == null) return f
+    val where = catalogue.associateBy { it.id }
+    val all = (f.spots + f.parked).distinct()
+    val near = all.filter { id -> where[id]?.let { Geo.km(f.place.lat, f.place.lon, it.lat, it.lon) <= Geo.SUGGEST_KM } == true }
+    val spots = near.ifEmpty { Geo.suggested(catalogue, f.place.lat, f.place.lon) }
+    return f.copy(spots = spots, parked = all.filter { it !in spots })
   }
 
   // ------------------------------------------------------------------------------------------- the place « Ici »
@@ -497,7 +563,14 @@ class HomeViewModel(
       null
     }
 
+  /** A place the person takes away: the account learns it at the next sync. */
   fun removePlace(index: Int) {
+    val gone = _app.value.choices.places.getOrNull(index) ?: return
+    if (!gone.place.here) onPlaceRemoved(gone.key)
+    dropPlace(index)
+  }
+
+  private fun dropPlace(index: Int) {
     val choices = _app.value.choices
     val gone = choices.places.getOrNull(index) ?: return
     jobs.remove(gone.key)?.cancel()

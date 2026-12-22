@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -125,6 +126,8 @@ internal fun SettingsScreen(
   var adding by rememberSaveable { mutableStateOf(false) }
   // The place whose name and picture are being changed (its key), null when none.
   var editing by rememberSaveable { mutableStateOf<String?>(null) }
+  // The place whose cross was touched: it goes only once confirmed.
+  var removing by rememberSaveable { mutableStateOf<String?>(null) }
   var exists by remember { mutableStateOf(false) }
   val choices = app.choices
 
@@ -157,8 +160,8 @@ internal fun SettingsScreen(
     AccountViewModel(
       session = PhoneAccount.session(appCtx),
       describe = { err -> PhoneAccount.describe(appCtx, err) },
-      localPlaces = { viewModel.app.value.choices.places },
-      onRemotePlaces = viewModel::mergeAccountPlaces,
+      localPlaces = viewModel::savedPlaces,
+      applyPlaces = viewModel::applyAccountPlaces,
       deviceSecret = { PhoneBells.secret(appCtx) },
       onRemoteRoutes = { list -> routeStore?.replaceAll(list) },
     )
@@ -199,12 +202,7 @@ internal fun SettingsScreen(
           }
           if (canNotify) BellPill(f.bell, f.place.label) { bellFor = i }
           if (choices.places.size > 1) {
-            IconButton(
-              onClick = {
-                viewModel.removePlace(i)
-                account.syncPlaceRemoved(f.place)
-              },
-            ) {
+            IconButton(onClick = { removing = f.key }) {
               Icon(painterResource(R.drawable.ic_close), stringResource(R.string.place_remove, f.place.label), tint = VigieColors.Text3)
             }
           }
@@ -212,6 +210,22 @@ internal fun SettingsScreen(
       }
     }
     Text(stringResource(R.string.places_hint), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+    removing?.let { key ->
+      val index = choices.places.indexOfFirst { it.key == key }
+      if (index < 0) {
+        removing = null
+      } else {
+        RemovePlaceDialog(
+          choices.places[index].place.label,
+          onConfirm = {
+            removing = null
+            viewModel.removePlace(index)
+            account.syncPlacesQuietly()
+          },
+          onClose = { removing = null },
+        )
+      }
+    }
     editing?.let { key ->
       choices.places.firstOrNull { it.key == key }?.let { f -> PlaceNameDialog(f, { name, icon -> viewModel.markPlace(f.key, name, icon) }) { editing = null } } ?: run { editing = null }
     }
@@ -225,7 +239,7 @@ internal fun SettingsScreen(
             if (skiAreaId != null) emptyList()
             else (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.suggested(it, place.lat, place.lon) }.orEmpty()
           if (viewModel.addPlace(place, spots)) {
-            account.syncPlaceAdded(place)
+            account.syncPlacesQuietly()
             if (skiAreaId != null) {
               nearby?.keep(skiAreaId)
               nearby?.askArea(skiAreaId)
@@ -665,4 +679,17 @@ internal fun PageDots(page: Int, count: Int, modifier: Modifier = Modifier) {
   Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     repeat(count) { i -> Box(Modifier.size(7.dp).background(if (i == page) VigieColors.Accent else VigieColors.Text3.copy(alpha = 0.5f), CircleShape)) }
   }
+}
+
+/** « Retirer ce lieu ? » : a place goes with its spots and its alerts, so the cross asks first. */
+@Composable
+private fun RemovePlaceDialog(name: String, onConfirm: () -> Unit, onClose: () -> Unit) {
+  AlertDialog(
+    onDismissRequest = onClose,
+    containerColor = VigieColors.Bar,
+    title = { Text(stringResource(R.string.place_remove_title, name), color = VigieColors.Text) },
+    text = { Text(stringResource(R.string.place_remove_text), color = VigieColors.Text2) },
+    confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.place_remove_confirm), color = VigieColors.Accent) } },
+    dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.account_cancel), color = VigieColors.Text3) } },
+  )
 }
