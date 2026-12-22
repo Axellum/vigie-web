@@ -1,4 +1,4 @@
-import { expect, test } from './test';
+import { expect, test, type BrowserContext, type Page } from './test';
 
 // "Near me" opened with a place in its address does not jump while it loads: its room is kept from the first paint (src/app.html
 // marks the page, src/routes/near/+page.svelte draws CardSkeleton), the line of the sentence and the room of the climate's card
@@ -8,8 +8,8 @@ import { expect, test } from './test';
 
 test.use({ serviceWorkers: 'block' });
 
-test('near me opened with a place does not jump while it loads', async ({ page, context }) => {
-	test.setTimeout(90_000);
+/** Counts the layout shifts from the first paint, on a slow 4G and a CPU four times slower. */
+async function slowly(page: Page, context: BrowserContext) {
 	await page.addInitScript(() => {
 		const shifts: { t: number; value: number }[] = [];
 		(window as unknown as { __shifts: typeof shifts }).__shifts = shifts;
@@ -27,19 +27,10 @@ test('near me opened with a place does not jump while it loads', async ({ page, 
 		uploadThroughput: (750 * 1024) / 8
 	});
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+}
 
-	await page.goto('/near#48.857,2.352,30');
-	// Loaded: the sentence says the warnings and the weather, and the climate's card, the last to come, is there.
-	await expect(page.locator('.near .main > .said .sentence')).toContainText("Rien d'officiel ici", {
-		timeout: 60_000
-	});
-	await expect(page.locator('.near .cards h3', { hasText: 'Est-ce normal' })).toBeVisible({
-		timeout: 60_000
-	});
-	await expect(page.getByTestId('card-skeleton')).toHaveCount(0);
-	// What would still move does so within a second.
-	await page.waitForTimeout(1500);
-
+/** The CLS so far, as web-vitals counts it, is under the 0.1 of a good page. */
+async function expectNoJump(page: Page) {
 	const shifts = await page.evaluate(
 		() => (window as unknown as { __shifts: { t: number; value: number }[] }).__shifts
 	);
@@ -57,6 +48,36 @@ test('near me opened with a place does not jump while it loads', async ({ page, 
 		cls = Math.max(cls, current);
 	}
 	expect(cls, `layout shifts: ${JSON.stringify(shifts)}`).toBeLessThan(0.1);
+}
+
+test('near me opened with a place does not jump while it loads', async ({ page, context }) => {
+	test.setTimeout(90_000);
+	await slowly(page, context);
+
+	await page.goto('/near#48.857,2.352,30');
+	// Loaded: the sentence says the warnings and the weather, and the climate's card, the last to come, is there.
+	await expect(page.locator('.near .main > .said .sentence')).toContainText("Rien d'officiel ici", {
+		timeout: 60_000
+	});
+	await expect(page.locator('.near .cards h3', { hasText: 'Est-ce normal' })).toBeVisible({
+		timeout: 60_000
+	});
+	await expect(page.getByTestId('card-skeleton')).toHaveCount(0);
+	// What would still move does so within a second.
+	await page.waitForTimeout(1500);
+
+	await expectNoJump(page);
 	// The room kept for the place from the first paint is given back once the page has read its address.
 	await expect(page.locator('html')).not.toHaveAttribute('data-near-place');
+});
+
+// Before the room of the tiles that wait for the weather: 0.5 at 412 px (22 December 2026).
+test('the home page opened with a place does not jump while it loads', async ({ page, context }) => {
+	test.setTimeout(90_000);
+	await slowly(page, context);
+	await page.goto('/home#48.857,2.352,50');
+	await expect(page.locator('.start .grid.waiting')).toHaveCount(0, { timeout: 60_000 });
+	await expect(page.locator('.start .now .hero')).toBeVisible({ timeout: 60_000 });
+	await page.waitForTimeout(1500);
+	await expectNoJump(page);
 });

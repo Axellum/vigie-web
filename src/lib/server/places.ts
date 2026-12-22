@@ -5,7 +5,14 @@ import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { VIGIE_PLACES_FILE } from '$app/env/private';
 import { countryName } from '#lib/i18n.js';
-import { nearestPlace, parsePlaceLine, searchPlaces, type PlaceEntry, type PlaceMatch } from '#lib/places.js';
+import {
+	nearestPlace,
+	parsePlaceLine,
+	placesOfCell,
+	searchPlaces,
+	type PlaceEntry,
+	type PlaceMatch
+} from '#lib/places.js';
 
 let entries: PlaceEntry[] | null = null;
 let unavailable = false;
@@ -49,4 +56,10 @@ export function placesAt(lat: number, lon: number): PlaceMatch[] | null {
 	if (!list) return null;
 	const place = nearestPlace(list, lat, lon);
 	return place ? [place] : [];
+}
+
+/** The places that may name a point of the cell of the weather grid around a node; null when the places file could not be read. */
+export function placesInCell(lat: number, lon: number): PlaceMatch[] | null {
+	const list = load();
+	return list && placesOfCell(list, lat, lon);
 }

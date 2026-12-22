@@ -77,7 +77,9 @@
 		<h2>{sky(lang, 'tonight')}</h2>
 		<div class="row">
 			<PlaceSearch {lang} id="sky-place" onpick={(p, label) => choose(p, label)} />
-			<button type="button" onclick={locateMe} disabled={locate === 'busy'}>{sky(lang, 'myPosition')}</button>
+			<button type="button" class="btn" onclick={locateMe} disabled={locate === 'busy'}
+				>{sky(lang, 'myPosition')}</button
+			>
 		</div>
 		{#if locate === 'denied'}<p class="muted small">{sky(lang, 'positionDenied')}</p>{/if}
 		{#if placeName}<p class="muted small">{placeName}</p>{/if}

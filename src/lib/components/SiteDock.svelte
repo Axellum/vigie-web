@@ -1,8 +1,10 @@
 <script lang="ts">
 	// The floating dock of the bottom of the pages: the views of the site (src/lib/siteNav.ts) and a menu with its other pages.
 	import { page } from '$app/state';
+	import { currentAddress } from '#lib/address.js';
 	import { translator, type Lang } from '#lib/i18n.js';
-	import { MENU, menuCurrent, READS_PLACE, viewOf, VIEWS, type View, type ViewId } from '#lib/siteNav.js';
+	import { parsePlace } from '#lib/near.js';
+	import { KEEPS_PLACE, MENU, menuCurrent, viewOf, VIEWS, type View, type ViewId } from '#lib/siteNav.js';
 
 	let { lang, accounts }: { lang: Lang; accounts: boolean } = $props();
 	const tr = $derived(translator(lang));
@@ -11,10 +13,9 @@
 	const menu = $derived(MENU.filter((m) => !m.accounts || accounts));
 	const inMenu = $derived(current === null && menu.some((m) => menuCurrent(path, m.href)));
 	// From a page that reads a place to another one, the view keeps the place of the address.
-	const hrefOf = (view: View) =>
-		READS_PLACE.includes(view.href) && READS_PLACE.includes(path)
-			? `${view.href}${page.url.hash}`
-			: view.href;
+	const hash = $derived(currentAddress().hash);
+	const kept = $derived(KEEPS_PLACE.includes(path) && parsePlace(hash) ? hash : '');
+	const hrefOf = (view: View) => (KEEPS_PLACE.includes(view.href) ? `${view.href}${kept}` : view.href);
 
 	let more = $state<HTMLDetailsElement | null>(null);
 	// The menu closes once a page of it is chosen (its own page too), on a click outside it, on Escape and when the

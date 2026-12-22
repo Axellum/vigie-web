@@ -47,6 +47,9 @@ export function viewOf(path: string): ViewId | null {
 /** The pages that read a place from the address (`#lat,lon[,radius[,profile]]`) and follow it when it changes. */
 export const READS_PLACE = ['/home', '/near', '/mountain'];
 
+/** The views whose link in the dock keeps the place shown: the pages above and the map, which opens on the place of its address. */
+export const KEEPS_PLACE = ['/', ...READS_PLACE];
+
 /**
  * Where a followed place of the ribbon leads from the page at `path`: the same page with the place in its address when
  * the page reads one, else the home page of the place.

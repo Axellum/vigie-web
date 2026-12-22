@@ -8,6 +8,8 @@ export default {
 	'home.asOf': 'Dernier bulletin',
 	'home.refreshFailed': 'Actualisation impossible. Le bulletin précédent reste affiché.',
 	'site.tagline': 'Alertes du monde, au même endroit',
+	'site.offline':
+		'Hors connexion : cette page montre ce que ce navigateur a gardé de votre dernière visite. Les vigilances ont pu changer depuis.',
 	'site.disclaimer': 'Vigie ne remplace pas les alertes officielles : suivez les consignes de vos autorités.',
 	'site.personal': "Projet personnel, non commercial, fait avec l'aide de l'IA.",
 	'site.app': 'Appli Android en test :',
@@ -66,7 +68,7 @@ export default {
 	'frame.windTitle': 'Vent',
 	'here.eyebrow': 'Autour de moi',
 	'here.privacy':
-		'Votre position reste dans votre navigateur ; seule une position arrondie à 5 km part, pour la météo.',
+		'Votre position reste dans votre navigateur ; seule une position arrondie à 5 km part, pour la météo et le nom du lieu.',
 	'here.locating': 'Recherche de votre position…',
 	'here.all': 'Tout voir pour ce lieu',
 	'here.back': 'Revenir au point du monde',
@@ -675,7 +677,7 @@ export default {
 	'near.pickHint': 'Ou cliquez sur la carte pour choisir un lieu.',
 	'near.choose': 'Choisissez un lieu : votre position, ou un clic sur la carte.',
 	'near.privacy':
-		'Votre position reste dans votre navigateur. Seuls le nom cherché et une position arrondie à environ 5 km, pour la météo, sont envoyés au site, qui ne les garde pas avec votre adresse IP.',
+		'Votre position reste dans votre navigateur. Seuls le nom cherché et une position arrondie à environ 5 km, pour la météo et le nom du lieu, sont envoyés au site, qui ne les garde pas avec votre adresse IP.',
 	'near.denied':
 		"Le navigateur n'a pas donné la position (refusée ou indisponible). Cliquez sur la carte à la place.",
 	'near.unsupported': 'Ce navigateur ne donne pas de position. Cliquez sur la carte à la place.',
@@ -1740,7 +1742,7 @@ export default {
 	'start.alert.storm.likely': 'Orage probable',
 	'start.alert.storm.strong': 'Orages forts',
 	'start.alert.stormPeak': 'pic {v} impacts/100 km²',
-	'start.alert.drought': 'VigiEau : {level}',
+	'start.alert.drought': 'Sécheresse : {level}',
 	'start.seePlace': 'Voir Le Lieu',
 	'start.now': 'Maintenant',
 	'start.loading': 'Lecture de la météo…',

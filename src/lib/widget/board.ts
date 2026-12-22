@@ -479,7 +479,8 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 	if (!rain || (!rates && !steps)) return [];
 	const minutes = rates ? 5 : (rain.stepMinutes ?? 15);
 	const start = num(rain.startUtc) ? rain.startUtc : null;
-	const series = rates ?? (steps as number[]).map((v) => (v * 60) / minutes);
+	// A rate that would be written 0 is no rain: the words never say « rain, up to 0 mm/h ».
+	const series = (rates ?? (steps as number[]).map((v) => (v * 60) / minutes)).map((r) => (r < 0.05 ? 0 : r));
 	const measured = measuredNow(rain, now);
 	return series
 		.map((r, i) => ({ r, minutes, known: start !== null, at: (start ?? now) + i * minutes * 60 }))
@@ -494,6 +495,26 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 
 /** The strongest rate of the steps whose rate is known, mm/h; 0 without one (a step wet with no rate known has none). */
 export const ratedPeak = (bars: RainBar[]) => Math.max(0, ...bars.filter((b) => !b.noRate).map((b) => b.r));
+
+/**
+ * The rain of the hour as every page says it: whether some falls (null when nobody can say) and its strongest rate in mm/h (null
+ * when no rate is known). Both come from the steps still to come, the one of now as the radar measured it (`rainBars`), as the
+ * bars of the home page and of the card; the API's own summary (`rain_expected_60m`, `max_mm_h`), which counts the steps already
+ * past and not the radar, is read only for an answer without steps.
+ */
+export function rainOfHour(
+	w: PointWeather | null,
+	now: number
+): { wet: boolean | null; peak: number | null } {
+	const rain = w?.rain;
+	if (!rain) return { wet: null, peak: null };
+	if (!rain.rate5mMmH?.length && !rain.mmPerStep?.length) {
+		return { wet: rain.expected60, peak: rain.maxMmH };
+	}
+	const bars = rainBars(w, now);
+	const peak = ratedPeak(bars);
+	return { wet: bars.length ? bars.some((b) => b.r > 0) : null, peak: peak > 0 ? peak : null };
+}
 
 /**
  * Whether the nowcast covers only the next half hour (`horizon_minutes` 30: Météo-France's radar extended by Vigie in

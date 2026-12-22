@@ -95,6 +95,7 @@
 	import { TravelFamily } from '#lib/families/travelFamily.svelte.js';
 	import { RouteFamily } from '#lib/families/routeFamily.svelte.js';
 	import { seaText } from '#lib/sea/text.js';
+	import { PlaceNamer } from '#lib/placeNamer.svelte.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import MapView, { type Selection } from '#lib/components/MapView.svelte';
@@ -743,7 +744,7 @@
 	const dark = $derived(siteTheme.dark ?? false);
 
 	// --- "here": a place of the visitor's (their position or a place searched), its cards in the side panel, the map on it ------
-	// The place is in the address (`#lat,lon,km`, as on "near me") and never leaves the browser but rounded, for the weather.
+	// The place is in the address (`#lat,lon,km`, as on "near me") and never leaves the browser but rounded, for the weather and its name.
 	const HERE_KM = 50;
 	let herePlace = $state<Place | null>(null);
 	let hereName = $state<string | null>(null);
@@ -782,6 +783,12 @@
 		}
 		return best?.name ?? null;
 	});
+	// The same name as on the place's page and the home page (the rule of the app); the town drawn nearest until it is read.
+	const hereNamer = new PlaceNamer(
+		() => (hereName ? null : herePlace),
+		() => lang
+	);
+	const herePlaceName = $derived(hereName ?? hereNamer.name ?? (hereNamer.read ? null : hereTown));
 	// A point held on the map (double click, right click, long press): a sheet to keep it with a name or open it. The places
 	// kept are drawn as pins, without figures.
 	let held = $state<{ at: Place; name: string } | null>(null);
@@ -886,7 +893,7 @@
 		void lazy.skyPanel.load();
 		if (!skyPlace && herePlace) {
 			skyPlace = herePlace;
-			skyName = hereName ?? hereTown;
+			skyName = herePlaceName;
 		}
 		mapView?.show(skyFrame(skyPlace), 5);
 		showDrawerTop();
@@ -1278,7 +1285,7 @@
 	const sea = new SeaFamily(() => ({ lang, at: herePlace }));
 	// Held back for the tides, the spots leave the map but the one chosen in the panel.
 	const spotPins = $derived(othersBack ? sea.pins.filter((p) => p.id === sea.chosen) : sea.pins);
-	const seaPlace = $derived(herePlace ? (hereName ?? hereTown ?? seaText(lang, 'myPosition')) : null);
+	const seaPlace = $derived(herePlace ? (herePlaceName ?? seaText(lang, 'myPosition')) : null);
 	/** From Biarritz to Dunkirk, with room under it for the ruler of time. */
 	const TIDES_BOX: Box = [-6, 42.3, 3, 51.5];
 	let seaToShow = false;
@@ -2957,7 +2964,7 @@
 							{#if HerePanel}
 								<HerePanel
 									state={hereState}
-									name={hereName ?? hereTown}
+									name={herePlaceName}
 									radiusKm={HERE_KM}
 									{dark}
 									onback={leaveHere}
@@ -3092,7 +3099,7 @@
 								now={towns.now}
 								units={hereState.units}
 								{dark}
-								name={hereName ?? hereTown}
+								name={herePlaceName}
 								mapAt={moment.isNow ? null : moment.t}
 								onpick={(t) => {
 									moment.pause();

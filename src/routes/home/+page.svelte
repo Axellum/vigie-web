@@ -27,6 +27,7 @@
 	import { translator, type Key } from '#lib/i18n.js';
 	import { parsePlace, placeHash, type Place } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
+	import { PlaceNamer } from '#lib/placeNamer.svelte.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
 	import { warningHref, warningTitle } from '#lib/rows.js';
 	import { compass, skyLabel } from '#lib/weather.js';
@@ -243,8 +244,14 @@
 	// weather is already there when the page is drawn.
 	const tone = $derived(dark ? 'dark' : 'light');
 
+	// A place without a name (a position, a link) is named as the app names it.
+	const namer = new PlaceNamer(
+		() => (placeName ? null : place),
+		() => lang
+	);
+	const shownName = $derived(placeName ?? namer.name);
 	const hash = $derived(place ? placeHash(place, radiusKm) : '');
-	const title = $derived(place ? (placeName ?? f.where(place)) : tr('start.title'));
+	const title = $derived(place ? (shownName ?? f.where(place)) : tr('start.title'));
 	const toneVar = (tone: string) => `var(--sev-${tone.toLowerCase()})`;
 	const windTo = (deg: number | null | undefined) => (deg == null ? null : (deg + 180) % 360);
 </script>
@@ -270,7 +277,7 @@
 		</section>
 	{:else}
 		<h1 class="sr">{title}</h1>
-		<div class="grid">
+		<div class="grid" class:waiting={!w && (s.weather == null || s.weather.status === 'loading')}>
 			<section
 				class="tile alerts"
 				class:quiet={alerts.length === 0}
@@ -452,7 +459,14 @@
 								/>
 							{/if}
 							{#if i % Math.max(1, Math.round(bars.length / 3)) === 0 && b.known}
-								<text x={i * bw + 2} y={RAIN_H + 12} class="lbl">{f.hour(b.at, w?.utcOffsetS)}</text>
+								{@const last = i > 0 && RAIN_W - i * bw < 48}
+								<!-- The hour of a last bar ends with it: written from its left, it would be cut by the edge. -->
+								<text
+									x={last ? (i + 1) * bw - 2 : i * bw + 2}
+									y={RAIN_H + 12}
+									class="lbl"
+									text-anchor={last ? 'end' : 'start'}>{f.hour(b.at, w?.utcOffsetS)}</text
+								>
 							{/if}
 						{/each}
 					</svg>
@@ -613,7 +627,7 @@
 		</div>
 		<footer class="foot">
 			<Credits {lang} credits={s.credits} />
-			<span class="data muted">{placeName ? `${placeName} · ` : ''}{f.where(place)}</span>
+			<span class="data muted">{shownName ? `${shownName} · ` : ''}{f.where(place)}</span>
 		</footer>
 	{/if}
 </div>
@@ -636,8 +650,9 @@
 		flex-direction: column;
 		gap: 12px;
 	}
+	/* The foot of the page stays under the screen until the place is known: it would be seen, then pushed away. */
 	.wait {
-		min-height: 60vh;
+		min-height: 100vh;
 	}
 	.sr {
 		position: absolute;
@@ -695,6 +710,16 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+	}
+	/* The room of the weather while it is read, its height once there (measured at 412 and 1280 px): what follows does not move. */
+	.waiting .now {
+		min-height: 262px;
+	}
+	.waiting .rain {
+		min-height: 212px;
+	}
+	.waiting .massif {
+		min-height: 142px;
 	}
 	.tile header {
 		display: flex;

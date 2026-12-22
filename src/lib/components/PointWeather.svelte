@@ -16,7 +16,14 @@
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS, type Units } from '#lib/units.js';
 	import { compass, skyLabel } from '#lib/weather.js';
-	import { boardPalette, rainBars, rainHalfHour, ratedPeak, RAIN_BAR_MIN } from '#lib/widget/board.js';
+	import {
+		boardPalette,
+		rainBars,
+		rainHalfHour,
+		rainOfHour,
+		ratedPeak,
+		RAIN_BAR_MIN
+	} from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { dayRainColour, rainTone } from '#lib/widget/stripTones.js';
 	import type { MeasuredComparison } from '#lib/weatherCharts.js';
@@ -85,13 +92,15 @@
 	const tone = $derived(siteTheme.tone);
 	// Martinique and Guadeloupe: the next half hour only (Météo-France's radar extended by Vigie), never called an hour.
 	const halfHour = $derived(rainHalfHour(weather.rain));
+	// A card that passes no time reads the rain at the time of the browser: the steps past do not count.
+	const at = $derived(now ?? Date.now() / 1000);
+	// The rain of the hour as the home page and the card say it: the rate the radar measures now included.
+	const rain = $derived(rainOfHour(weather, at));
 	const stepMax = $derived(steps ? Math.max(0.1, ...steps) : 0.1);
 	// A kept place: the 5-minute rates (mm/h) of the point, PIAF's own steps, rather than the quarter hours they add up to.
 	// Each step at its own time, the steps already past dropped (PIAF is published late, then kept a few minutes).
 	const rates = $derived(
-		fine && weather.rain?.rate5mMmH?.length
-			? rainBars(weather, now ?? 0).filter((b) => b.minutes === 5)
-			: null
+		fine && weather.rain?.rate5mMmH?.length ? rainBars(weather, at).filter((b) => b.minutes === 5) : null
 	);
 	const rateMax = $derived(Math.max(0.1, ratedPeak(rates ?? [])));
 	// A step wet with no rate known (the radar saw a shower within 5 km): a dashed outline as tall as the smallest bar of the
@@ -207,15 +216,15 @@
 			<h3>{tr(halfHour ? 'w.rain30' : 'w.rain60')}</h3>
 			{#if halfHour}
 				<p>
-					{#if weather.rain.expected60}{@render rainSome('w.rainSome30', weather.rain.maxMmH)}{:else}{tr(
+					{#if rain.wet}{@render rainSome('w.rainSome30', rain.peak)}{:else if rain.wet === false}{tr(
 							'w.rainNone30'
-						)}{/if}
+						)}{:else}{tr('start.rainNone')}{/if}
 				</p>
 				<p class="muted small">{tr('w.rainRadarExtended')}</p>
-			{:else if weather.rain.expected60 === false}
+			{:else if rain.wet === false}
 				<p>{tr('w.rainNone')}</p>
-			{:else if weather.rain.expected60}
-				<p>{@render rainSome('w.rainSome', weather.rain.maxMmH)}</p>
+			{:else if rain.wet}
+				<p>{@render rainSome('w.rainSome', rain.peak)}</p>
 			{/if}
 			{#if rates?.length}
 				<ol class="steps five" aria-label={tr('w.rainFive')}>
