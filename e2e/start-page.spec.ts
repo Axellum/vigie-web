@@ -156,6 +156,36 @@ test('a day writes its gust from 5 km/h above its wind', async ({ page }) => {
 	await expect(days.nth(1).locator('.gust')).toHaveText('raf. 35');
 });
 
+// The card of now gives the gusts of now: the line above it says that its own are the strongest of the day.
+for (const [lang, dry, wet] of [
+	[
+		'fr',
+		'4° maintenant · rafales jusqu’à 54 km/h aujourd’hui',
+		' · 14 mm et rafales jusqu’à 54 km/h aujourd’hui'
+	],
+	['en', '4° now · gusts up to 54 km/h today', ' · 14 mm and gusts up to 54 km/h today']
+])
+	test(`the first line says its gusts are those of the day, ${lang}`, async ({ page }) => {
+		let mm = 14;
+		await at(page);
+		await page.context().route(
+			(url) => url.pathname === '/data/point.json',
+			async (route) => {
+				const response = await route.fetch();
+				const json = await response.json();
+				for (const d of json.daily) Object.assign(d, { windMaxKmh: 30, gustMaxKmh: 54, rainMm: mm });
+				await route.fulfill({ response, json });
+			}
+		);
+		await page.goto(`/home?lang=${lang}#45.924,6.869,50`);
+		const line = page.getByTestId('start-answer');
+		await expect(line).toContainText(wet);
+		await expect(page.locator('main')).toContainText(lang === 'fr' ? /rafales 7\skm\/h/ : /gusts 7\skm\/h/);
+		mm = 0;
+		await page.reload();
+		await expect(line).toContainText(dry);
+	});
+
 test('without a place, the home page opens the first followed one, else asks for one', async ({ page }) => {
 	await page.goto('/home?lang=fr');
 	await expect(page.getByRole('heading', { level: 1, name: 'Choisissez un lieu' })).toBeVisible();
@@ -194,7 +224,7 @@ test('the start page writes the hours at the clock of the place, not the reader�
 	await expect(rain.locator('text.lbl').first()).toHaveText(/^18\s?h\s?15$/);
 });
 
-// The quarter hours of the rain of the hour in the class of the radar of their rate (four times their amount), in the theme of
+// The quarter hours of the rain of the hour in the class of their rate (four times their amount), in the theme of
 // the visitor; one written 0 in the ink of its line, never in a colour (the recorded steps, the third quarter dry).
 for (const scheme of ['dark', 'light'] as const)
 	test(`the quarter hours of the rain of the hour are in the colours of their rates, ${scheme}`, async ({

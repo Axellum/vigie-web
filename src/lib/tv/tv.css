@@ -256,7 +256,10 @@
 	margin-right: 0;
 }
 .tv-rain-bar.tv-rain-wet {
-	background: var(--tv-accent);
+	background: var(--tv-rain-day);
+}
+.tv-root.tv-night .tv-rain-bar.tv-rain-wet {
+	background: var(--tv-rain-night);
 }
 .tv-rain-text {
 	margin-left: 2.4rem;
@@ -265,7 +268,7 @@
 	font-size: 5.2rem;
 	line-height: 1;
 }
-/* The rate of the rain in the colour of its class of the radar, the tone of the theme the screen is in: the screen turns from day to
+/* The rate of the rain in the colour of its class, the tone of the theme the screen is in: the screen turns from day to
    night without being read again (screen.es5.js), its colour with it. None for a rain of 0 or unknown: the ink of its line. */
 .tv-rain-rate {
 	color: var(--tv-rain-day);
@@ -277,11 +280,14 @@
 .tv-rain-none .tv-rain-word {
 	color: var(--tv-muted);
 }
-.tv-rain-moderate .tv-rain-word {
-	color: var(--tv-poss);
-}
+/* The word of how strong it is, in the colour of the rate it stands for. */
+.tv-rain-moderate .tv-rain-word,
 .tv-rain-heavy .tv-rain-word {
-	color: var(--tv-poor);
+	color: var(--tv-rain-day);
+}
+.tv-root.tv-night .tv-rain-moderate .tv-rain-word,
+.tv-root.tv-night .tv-rain-heavy .tv-rain-word {
+	color: var(--tv-rain-night);
 }
 
 /* The panels take turns; the first one shows when the script does not run. */

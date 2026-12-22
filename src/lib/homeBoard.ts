@@ -100,11 +100,11 @@ export interface HomeDay extends DayColumn {
 	windMaxKmh: number | null;
 	gustMaxKmh: number | null;
 	windDeg: number | null;
-	/** The wettest hour of the day, mm in an hour; its rain takes the class of the radar of that hour. */
+	/** The wettest hour of the day, mm in an hour; its rain takes the class of that hour. */
 	rainPeakMmH: number | null;
 }
 
-/** The next six days, today first (by the place's date); fewer than two days: none. */
+/** The next six days, today first (by the place's date) unless its temperatures are not known; fewer than two days: none. */
 export function homeDays(w: PointWeather | null, now: number, lang: Lang): HomeDay[] {
 	return dayColumns(w, now, lang, 6).map((col) => {
 		const d = w?.daily.find((x) => x.date === col.date);

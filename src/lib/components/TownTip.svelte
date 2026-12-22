@@ -142,7 +142,7 @@
 						class:no-rate={b.noRate}
 						style:height="{stepHeight(b, 22)}px"
 						style:background={b.noRate ? 'none' : b.r > 0 ? rainColour(P, b.r) : P.hollow}
-						style:border-color={b.noRate ? P.rainLight : null}
+						style:border-color={b.noRate ? rainColour(P, 0) : null}
 					></i>{/each}
 			</div>
 			<span class="visually-hidden">{peak > 0 ? `${fmt(lang, peak, 1)} mm/h` : ''}</span>

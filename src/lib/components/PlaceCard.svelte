@@ -22,7 +22,7 @@
 	import { number } from '#lib/format.js';
 	import { countryName, tOr, translator, type Key } from '#lib/i18n.js';
 	import { placeFormat } from '#lib/placeFormat.js';
-	import { rainHalfHour, rainOfHour } from '#lib/widget/board.js';
+	import { rainHalfHour, rainOfHour, todayAt, todayOf } from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { rainTone } from '#lib/widget/stripTones.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
@@ -64,6 +64,7 @@
 	const fmt = $derived(placeFormat(lang, s.units));
 	const { coord, km, unit, signed, hour, day, temp, deg, wind, length } = $derived(fmt);
 	const units = $derived(s.units);
+	const today = $derived(todayOf(s.w, s.now));
 	// The distance to the centre of a commune of the sargassum bulletin: approximate, so in whole kilometres.
 	const communeKm = (v: number) => `${number(lang, Math.round(v), 0)} km`;
 
@@ -321,7 +322,7 @@
 			{/if}
 			{#if w.rain && rainFig != null}
 				<div>
-					<!-- The rate in the colour of its class of the radar, as the card's; the words of « no rain » in the ink of the page. -->
+					<!-- The rate in the colour of its class, as the card's; the words of « no rain » in the ink of the page. -->
 					<p class="fig" style:color={wet ? rainTone(siteTheme.tone, peak) : null}>
 						{rainFig}
 					</p>
@@ -329,9 +330,9 @@
 				</div>
 			{/if}
 		</div>
-		{#if w.daily.length > 1}
+		{#if w.daily.some((d) => d.date > todayAt(w, s.now))}
 			<ul class="days">
-				{#each w.daily.slice(1, 4) as d (d.date)}
+				{#each w.daily.filter((d) => d.date > todayAt(w, s.now)).slice(0, 3) as d (d.date)}
 					{@const temps = [d.tminC, d.tmaxC].filter((t) => t != null).map((t) => `${deg(t)}°`)}
 					{#if temps.length}
 						<li>
@@ -400,8 +401,8 @@
 			{lang}
 			{units}
 			value={s.climate}
-			tmax={s.w?.daily[0]?.tmaxC ?? null}
-			tmin={s.w?.daily[0]?.tminC ?? null}
+			tmax={today?.tmaxC ?? null}
+			tmin={today?.tminC ?? null}
 			part="summary"
 		/>
 	{/if}
@@ -412,8 +413,8 @@
 			{lang}
 			{units}
 			value={s.climate}
-			tmax={s.w?.daily[0]?.tmaxC ?? null}
-			tmin={s.w?.daily[0]?.tminC ?? null}
+			tmax={today?.tmaxC ?? null}
+			tmin={today?.tminC ?? null}
 			part="details"
 		/>
 	{/if}

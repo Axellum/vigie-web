@@ -381,9 +381,9 @@
 				</header>
 				{#if days.length}
 					<ol class="days">
-						{#each days as d, i (d.date)}
+						{#each days as d (d.date)}
 							{@const bar = rainBarWidth(days, d.mm)}
-							<li class:today={i === 0}>
+							<li class:today={d.today}>
 								<b
 									>{d.name}{#if d.storm}<span
 											class="bolt-of"
@@ -414,7 +414,8 @@
 								>
 								<!-- A bar on the wet days only; a dry day keeps its room, so that the days stay in line. -->
 								<span class="rainbar" class:dry={bar == null} aria-hidden="true"
-									><span style:width="{bar ?? 0}%"></span></span
+									><span style:width="{bar ?? 0}%" style:background={rainColour(P, d.rainPeakMmH ?? 0)}
+									></span></span
 								>
 							</li>
 						{/each}
@@ -447,7 +448,7 @@
 											height={h - 1}
 											rx="3"
 											fill="none"
-											stroke={P.rainLight}
+											stroke={rainColour(P, 0)}
 											stroke-dasharray={NO_RATE_DASH}
 											vector-effect="non-scaling-stroke"
 										/>

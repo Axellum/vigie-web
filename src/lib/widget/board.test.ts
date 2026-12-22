@@ -240,6 +240,19 @@ describe('the days', () => {
 		expect(days[0].kind).toBe('pluie');
 		expect(dayColumns(place({ daily: [] }), NOW, 'fr')).toEqual([]);
 	});
+
+	it('name no other day so when today has no temperature', () => {
+		const cut = place({
+			daily: place().daily.map((d) => (d.date === '2026-11-27' ? { ...d, tminC: null } : d))
+		});
+		expect(dayColumns(cut, NOW, 'fr', 3).map((d) => [d.name, d.today])).toEqual([
+			['Sam 28', false],
+			['Dim 29', false],
+			['Lun 30', false]
+		]);
+		// After the box of the hour the columns start from tomorrow, which must not be taken off in the place of today.
+		expect(friseColumns(cut, NOW, 'fr', 'days', 3, true).map((d) => d.name)).toEqual(['Sam', 'Dim', 'Lun']);
+	});
 });
 
 describe('the rain of the hour', () => {
@@ -718,16 +731,25 @@ describe('the head of the rain of the hour', () => {
 	});
 });
 
-describe('the blues of a rain rate', () => {
-	it('change at 2 and 8 mm/h, the bounds of the words', () => {
-		const P = boardPalette('dark');
-		expect([0.1, 1.9, 2, 7.9, 8, 30].map((r) => rainColour(P, r))).toEqual([
-			P.rainLight,
-			P.rainLight,
-			P.rain,
-			P.rain,
-			P.rainHeavy,
-			P.rainHeavy
+describe('the colour of a bar of rain', () => {
+	it('is the class of its rate on the one scale of the rain, in each theme', () => {
+		const at = [0, 0.1, 0.5, 1, 2, 4, 8, 15.9, 16, 32];
+		expect(at.map((r) => rainColour(boardPalette('dark'), r))).toEqual([
+			'#CFE6FF',
+			'#CFE6FF',
+			'#A0CCFF',
+			'#70B0FF',
+			'#4A94FF',
+			'#2F78F2',
+			'#3A5BDD',
+			'#3A5BDD',
+			'#FF8C42',
+			'#EF4452'
+		]);
+		expect([0, 2, 16].map((r) => rainColour(boardPalette('light'), r))).toEqual([
+			'#356d8b',
+			'#1d56c0',
+			'#a84300'
 		]);
 	});
 });

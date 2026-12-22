@@ -30,7 +30,8 @@
 		stormColour,
 		stormKey,
 		tempColour,
-		wmoKind
+		wmoKind,
+		todayOf
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
 	import { dayRainColour, rainTone } from '#lib/widget/stripTones.js';
@@ -40,7 +41,7 @@
 	const tr = $derived(translator(lang));
 	const f = $derived(placeFormat(lang, s.units));
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
-	// The quantities of rain in the colours of the classes of the radar, as the card's (`rainTone`, `dayRainColour`).
+	// The quantities of rain in the colours of the classes of the rain, as the card's (`rainTone`, `dayRainColour`).
 	// In the site's theme itself (`siteTheme.tone`), not the `dark` given: null on the server, so no colour of rain is drawn
 	// before the theme is known.
 	const tone = $derived(siteTheme.tone);
@@ -50,7 +51,7 @@
 	const c = $derived(w?.current ?? null);
 	const hour0 = $derived(w?.hourly?.find((h) => h.t <= now && now < h.t + 3600) ?? null);
 	const kind = $derived(atNight(wmoKind(c?.code ?? hour0?.weatherCode), hour0?.isDay !== false));
-	const today = $derived(w?.daily[0] ?? null);
+	const today = $derived(todayOf(w, now));
 
 	// --- the rain of the hour
 	const bars = $derived(rainBars(w, now));
@@ -120,7 +121,11 @@
 	const trend = $derived(pressureTrend(pressure, now));
 
 	// --- the next days
-	const days = $derived(dayColumns(w, now, lang, 6).slice(1));
+	const days = $derived(
+		dayColumns(w, now, lang, 6)
+			.filter((d) => !d.today)
+			.slice(0, 5)
+	);
 </script>
 
 {#if w && c}
@@ -188,7 +193,7 @@
 								height={h - 1}
 								rx="2"
 								fill="none"
-								stroke={P.rainLight}
+								stroke={rainColour(P, 0)}
 								stroke-dasharray={NO_RATE_DASH}
 								vector-effect="non-scaling-stroke"
 							/>

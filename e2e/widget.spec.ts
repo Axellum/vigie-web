@@ -385,7 +385,7 @@ test('the home face: the Home Assistant card with the place, and the summary for
 	await expect(card).toHaveCount(1);
 	// The card draws in its shadow root: the name of the place in its header, its bar of two pages, on the home page.
 	await expect(card.locator('.lieu')).toHaveText('Corte');
-	await expect(card.getByRole('tab')).toHaveText(['Accueil', 'Détails']);
+	await expect(card.getByRole('tab')).toHaveText(['Accueil', 'Journée']);
 	await expect(card.getByRole('tab', { name: 'Accueil' })).toHaveAttribute('aria-selected', 'true');
 	expect(await card.evaluate((c) => Math.round(c.getBoundingClientRect().height))).toBe(760);
 	// No tooltip of credits over the card (it covered it in the flyout).
@@ -434,15 +434,15 @@ test('the home face draws the sun at its real height, with the two seasons dotte
 	expect(errors).toEqual([]);
 });
 
-// The Details page of the card, as in Home Assistant: from its bar, and by a swipe from the home page; it scrolls inside the card,
+// The Day page of the card, as in Home Assistant: from its bar, and by a swipe from the home page; it scrolls inside the card,
 // never the page of the flyout.
-test('the home face: the Details page of the card from its bar and by a swipe', async ({ page }) => {
+test('the home face: the Day page of the card from its bar and by a swipe', async ({ page }) => {
 	const errors = collectErrors(page);
 	await page.setViewportSize({ width: 480, height: 760 });
 	await page.goto(`/widget?face=home&theme=dark${PLACE}`);
 	await expect(page.locator('.home')).toHaveAttribute('data-ready', 'yes');
 	const card = page.locator('vigie-card');
-	const details = card.getByRole('tab', { name: 'Détails' });
+	const details = card.getByRole('tab', { name: 'Journée' });
 	await details.click();
 	await expect(details).toHaveAttribute('aria-selected', 'true');
 	await expect(card.locator('.page .pile').first()).toBeVisible();
@@ -450,7 +450,7 @@ test('the home face: the Details page of the card from its bar and by a swipe', 
 	expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(
 		0
 	);
-	// Back home from the bar, then to Details again by a swipe to the left.
+	// Back home from the bar, then to it again by a swipe to the left.
 	await card.getByRole('tab', { name: 'Accueil' }).click();
 	await expect(card.getByRole('tab', { name: 'Accueil' })).toHaveAttribute('aria-selected', 'true');
 	await page.mouse.move(400, 400);

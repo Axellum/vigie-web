@@ -1806,6 +1806,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'start.touchHour': 'pick an hour',
 	'start.nowT': '{t}° now',
 	'start.mmToday': '{v} today',
+	'start.mmGustsToday': '{mm} and gusts up to {v} today',
+	'start.gustsToday': 'gusts up to {v} today',
 	'day.title': 'Day',
 	'day.description': 'A day hour by hour for a place: sky, temperature, rain, wind, sun and UV.',
 	'day.previous': 'Previous day',

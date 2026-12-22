@@ -222,7 +222,8 @@ export interface TvRain {
 	level: 'light' | 'moderate' | 'heavy' | null;
 	/** The strongest step as an hourly rate, in mm/h. */
 	maxMmH: number | null;
-	bars: { pct: number; wet: boolean }[];
+	/** `mmH`: the rate of a wet step, whose bar takes its colour. */
+	bars: { pct: number; wet: boolean; mmH?: number }[];
 	/** The steps cover only the next half hour (Martinique, Guadeloupe: Météo-France's radar extended by Vigie). */
 	halfHour?: boolean;
 }
@@ -548,7 +549,8 @@ export function rainView(sky: Fresh<PointWeather> | null, now: number): TvRain {
 			// A drop of rain must show: at least a stub, never more than a full bar.
 			return {
 				pct: isWet ? Math.min(100, Math.max(14, Math.round((rates[i] / FULL_BAR_MM_H) * 100))) : 6,
-				wet: isWet
+				wet: isWet,
+				...(isWet && { mmH: rates[i] })
 			};
 		})
 	};

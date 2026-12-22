@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The 24 hours of a day in one drawing: the sky every three hours, the curve of the temperature with its lowest and highest,
-	// the rain of each hour in the class of the radar, the wind every three hours, night and day behind. An hour the answer does
+	// the rain of each hour in its class of rain, the wind every three hours, night and day behind. An hour the answer does
 	// not serve stays empty. On the page of a day (`onpick`) it is a slider: a touch, a click, a slide with the button or
 	// the finger down, or the arrow keys pick an hour; a mouse on its way to something else does not. On the home page (`href`) every three hours are a link to the page of the day.
 	import type { DayHour } from '#lib/dayPage.js';

@@ -19,7 +19,7 @@ import {
 } from '../widget/stripTones';
 import type { PlaceState } from '../placeState.svelte';
 import { readSiteTheme, siteTheme } from '../siteTheme.svelte';
-import { boardPalette } from '../widget/board';
+import { boardPalette, todayAt } from '../widget/board';
 import { DEFAULT_UNITS } from '../units';
 import type { SpotStationReading } from '../stations';
 import CoastalStation from './CoastalStation.svelte';
@@ -30,10 +30,13 @@ import TvRainCard from '../tv/components/Rain.svelte';
 import TvRainTile from '../tv/components/RainTile.svelte';
 import type { TvRain } from '../tv/model';
 
-// The quantities of rain the site writes take the colour of the class of the radar of their rate, as the card colours its own
+// The quantities of rain the site writes take the colour of the class of their rate, as the card colours its own
 // (the owner, 2026-12-20: « Avec toute la colométrie qu'on a mis, bien évidemment, hein, partout, hein, sur le site aussi. »):
-// one table, the card's `RAIN_SCALE`, through `stripTone('rain')`; no colour for a value written 0 nor for one unknown.
+// one table, the card's `SKY_RAIN` (blues since 2026-12-22), through `stripTone('rain')`; no colour for a value written 0 nor for one unknown.
 const THEMES: ToneTheme[] = ['dark', 'light'];
+
+/** The colours of the images of the radar on the maps, from the legend of the API: they stay the radar's. */
+const RADAR_IMAGES = ['#a6cee3', '#60a5fa', '#2563eb', '#22c55e', '#facc15', '#f97316', '#dc2626', '#a21caf'];
 
 describe('the colour of a quantity of rain', () => {
 	it('is none for a value unknown or written 0, the first class for the least written', () => {
@@ -57,7 +60,7 @@ describe('the colour of a quantity of rain', () => {
 			// The 3 mm of a column of three hours (the tip of a town's card): 1 mm/h, never the class of 3.
 			expect(rainTone(theme, 3, 180)).toBe(stripTone(theme, 'rain', 1));
 			expect(rainTone(theme, 3, 180)).not.toBe(stripTone(theme, 'rain', 3));
-			// Each class of the radar its own colour, from its lower bound.
+			// Each class its own colour, from its lower bound.
 			const classes = RAIN_SCALE.map(([from]) => rainTone(theme, from));
 			expect(new Set(classes).size).toBe(RAIN_SCALE.length);
 		}
@@ -192,14 +195,14 @@ describe('over the radar, the card of a town', () => {
 		for (const theme of THEMES) {
 			let worst = Infinity;
 			for (const [from] of RAIN_SCALE)
-				for (const behind of [...RAIN_SCALE.map(([, c]) => c), '#000000', '#ffffff']) {
+				for (const behind of [...RADAR_IMAGES, '#000000', '#ffffff']) {
 					const ground = mix(behind, card(theme), alpha);
 					const c = contrast(rainTone(theme, from)!, ground);
 					expect(c, `${theme} ${from} over ${behind}`).toBeGreaterThanOrEqual(4.5);
 					worst = Math.min(worst, c);
 				}
-			// The worst case, said in the pull request: 4.74 in the light theme, 5.23 in the dark one.
-			expect(worst, theme).toBeCloseTo(theme === 'light' ? 4.74 : 5.23, 2);
+			// The worst case: 4.78 in the light theme, 5.10 in the dark one.
+			expect(worst, theme).toBeCloseTo(theme === 'light' ? 4.78 : 5.1, 2);
 		}
 	});
 });
@@ -246,7 +249,7 @@ describe('the colour rendered', () => {
 			}).body;
 			const fills = [...loupe.matchAll(/fill="(#[0-9a-f]{6})"[^>]*>6 mm</gi)].map(([, f]) => f.toLowerCase());
 			expect(fills.length).toBeGreaterThan(0);
-			// The palette's one blue of rain, never a class of the radar.
+			// The palette's one blue of rain, never a class of its scale.
 			for (const f of fills)
 				expect(f, `dark ${dark}`).toBe(boardPalette(dark ? 'dark' : 'light').rain.toLowerCase());
 		}
@@ -276,7 +279,8 @@ describe('the colour rendered', () => {
 		it(`in the board of a place, ${theme}: its day from 0.5 mm by its wettest hour, its hour by its peak`, () => {
 			const board = (rainMm: number, rainPeakMmH: number) => {
 				const w = rainy();
-				w.daily[0] = { ...w.daily[0], rainMm, rainPeakMmH };
+				// The board reads its own clock: the day is the real today at the place.
+				w.daily[0] = { ...w.daily[0], date: todayAt(w, Date.now() / 1000), rainMm, rainPeakMmH };
 				const state = {
 					lang: 'fr',
 					units: 'metric',
@@ -292,6 +296,22 @@ describe('the colour rendered', () => {
 			expect(wet.find((g) => g.text === `${number('fr', 6.4)} mm`)?.colour).toBe(hex(dayRainTone(theme, 3)));
 			// 0.3 mm is no wet day: written, without colour.
 			expect(board(0.3, 3).some((g) => g.text === `${number('fr', 0.3)} mm`)).toBe(false);
+		});
+
+		it(`in the board of a place, ${theme}: an answer that starts tomorrow says nothing of today`, () => {
+			const w = rainy();
+			const tomorrow = todayAt(w, Date.now() / 1000 + 86_400);
+			w.daily = [{ ...w.daily[0], date: tomorrow, rainMm: 6.4, rainPeakMmH: 3, tmaxC: 20, tminC: 14 }];
+			const state = {
+				lang: 'fr',
+				units: 'metric',
+				w,
+				order: [],
+				tide: null,
+				readAt: NOW
+			} as unknown as PlaceState;
+			const { body } = render(HereBoard, { props: { state, dark: theme === 'dark' } });
+			expect(body).not.toMatch(/aujourd.hui/i);
 		});
 
 		it(`in the loupe, ${theme}: a wet day by its wettest hour, on the ground of the loupe`, () => {
@@ -500,7 +520,7 @@ const WRITINGS: [file: string, writing: string, colour: string][] = [
 const RADAR = /\b(rainTone|dayRainColour|dayRainTone)\(|stripTone\([^()]*'rain'/;
 
 describe('every quantity of rain of the site', () => {
-	it.each(WRITINGS)('in %s, %s, takes the colour of its class of the radar', (file, writing, colour) => {
+	it.each(WRITINGS)('in %s, %s, takes the colour of its class', (file, writing, colour) => {
 		// Comments left out: a colour put in a comment is no colour.
 		const src = readFileSync(join(process.cwd(), file), 'utf-8')
 			.replace(/<!--[^]*?-->/g, '')

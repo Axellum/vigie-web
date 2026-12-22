@@ -445,13 +445,13 @@
 			const h = mm < 0.5 ? 1.5 : Math.max(3, Math.sqrt(Math.min(mm, 30) / 30) * (Y.rainH - 12));
 			const pad = Math.min(8, (e.x1 - e.x0) * 0.25);
 			const bw = Math.max(4, e.x1 - e.x0 - 2 * pad);
-			s += `<rect x="${r1(e.x0 + pad)}" y="${r1(base - h)}" width="${r1(bw)}" height="${r1(h)}" rx="2" fill="${mm < 0.5 ? P.hollow : rainColour(P, mm / 6)}"/>`;
+			s += `<rect x="${r1(e.x0 + pad)}" y="${r1(base - h)}" width="${r1(bw)}" height="${r1(h)}" rx="2" fill="${mm < 0.5 ? P.hollow : rainColour(P, e.d.rainPeakMmH ?? 0)}"/>`;
 			if (mm >= 0.5)
 				s += txt(
 					Math.min((e.x0 + e.x1) / 2, W - 16),
 					base - h - 3,
 					9.5,
-					// In the class of the radar of the day's wettest hour, as the card's and the days of the pages, in the site's theme
+					// In the class of the day's wettest hour, as the card's and the days of the pages, in the site's theme
 					// itself (`siteTheme.tone`): until it is known (on the server), the palette's one blue of rain.
 					dayRainColour(siteTheme.tone, e.d, 'loupe') ?? P.rain,
 					narrowDays ? `${Math.round(mm)}` : `${Math.round(mm)} mm`,

@@ -10,7 +10,7 @@ import type { HourlyWeatherPoint, PointWeather } from '../types';
 import type { IconKind } from './familyIcons';
 import { dayLabel, type VigilanceView } from './model';
 import type { WidgetTheme } from './params';
-import { tempTone, toneTheme, type ToneGround } from './stripTones';
+import { RAIN_SCALE, scaleColour, tempTone, toneTheme, type ToneGround } from './stripTones';
 
 // --- the palette ---------------------------------------------------------------------------------------------------------------------
 
@@ -41,8 +41,6 @@ export interface BoardPalette {
 	red: string;
 	wind: string;
 	rain: string;
-	rainLight: string;
-	rainHeavy: string;
 	glowNight: string;
 	glowCloud: string;
 	glowSun: string;
@@ -68,8 +66,6 @@ const DARK: BoardPalette = {
 	red: '#FF6B5E',
 	wind: '#7FD1FF',
 	rain: '#58B4FF',
-	rainLight: '#7FD1FF',
-	rainHeavy: '#3A8CF0',
 	glowNight: '#6F8FE0',
 	glowCloud: '#A9B6C4',
 	glowSun: '#FFC94A',
@@ -102,8 +98,6 @@ const LIGHT: BoardPalette = {
 	red: '#C22F2F',
 	wind: '#0F78B0',
 	rain: '#1E78D6',
-	rainLight: '#4A9BE8',
-	rainHeavy: '#155DB0',
 	glowNight: '#4A68C4',
 	glowCloud: '#8C9AAA',
 	glowSun: '#F0B400',
@@ -166,9 +160,9 @@ export function tempColour(
 	return tempTone(toneTheme(P.text), t, where, digits) ?? P.t2;
 }
 
-/** The blue of a rain rate (mm/h): light under 2, strong from 8. */
-export const rainColour = (P: BoardPalette, mmH: number) =>
-	mmH >= RAIN_HEAVY_FROM_MM_H ? P.rainHeavy : mmH >= RAIN_MODERATE_FROM_MM_H ? P.rain : P.rainLight;
+/** The colour of a bar of rain by its rate (mm/h), on the one scale of the rain (`RAIN_SCALE`); the first class under it. */
+export const rainColour = (P: BoardPalette, mmH: number): string =>
+	scaleColour(toneTheme(P.text), 'rain', Math.max(mmH, RAIN_SCALE[0][0])) ?? P.rain;
 
 /**
  * The glow of a column, top to bottom (« Lueur »): the tint of its sky, grey to gold with its share of sun, navy at night, fading
@@ -383,6 +377,8 @@ export function hourSlots(w: PointWeather | null, now: number, step: number, cou
 
 export interface DayColumn {
 	date: string;
+	/** The place's own today; none of the days is when the answer has no temperature for it. */
+	today: boolean;
 	/** `Auj.` for today, else the day and its number (`Ven 28`). */
 	name: string;
 	/** The day alone (`Ven`), for a narrow column. */
@@ -400,6 +396,15 @@ export interface DayColumn {
 /** The place's own date of an instant. */
 const localDay = (t: number, offsetS: number) => new Date((t + offsetS) * 1000).toISOString().slice(0, 10);
 
+/** The date of today at the place of an answer (`YYYY-MM-DD`). */
+export const todayAt = (w: PointWeather, now: number): string => localDay(now, w.utcOffsetS ?? 0);
+
+/** Today in an answer, by the date of the place: the answer may start with tomorrow, or have today without its temperatures. */
+export const todayOf = (
+	w: PointWeather | null | undefined,
+	now: number
+): PointWeather['daily'][number] | null => w?.daily.find((d) => d.date === todayAt(w, now)) ?? null;
+
 /** The days from today on (by the place's date), at most `count`, each with its highest and lowest; fewer than two: none. */
 export function dayColumns(w: PointWeather | null, now: number, lang: Lang, count = 5): DayColumn[] {
 	if (!w) return [];
@@ -408,13 +413,15 @@ export function dayColumns(w: PointWeather | null, now: number, lang: Lang, coun
 	const hourly = w.hourly ?? [];
 	const list = w.daily.filter((d) => d.date >= today && num(d.tmaxC) && num(d.tminC)).slice(0, count);
 	if (list.length < 2) return [];
-	return list.map((d, i) => {
+	return list.map((d) => {
+		const isToday = d.date === today;
 		const lit = hourly.filter((h) => num(h.t) && localDay(h.t, offset) === d.date && h.isDay === true);
 		const short = dayLabel(lang, d.date);
 		return {
 			date: d.date,
-			name: i === 0 ? (lang === 'fr' ? 'Auj.' : 'Today') : `${short} ${Number(d.date.slice(8))}`,
-			short: i === 0 ? (lang === 'fr' ? 'Auj.' : 'Today') : short,
+			today: isToday,
+			name: isToday ? (lang === 'fr' ? 'Auj.' : 'Today') : `${short} ${Number(d.date.slice(8))}`,
+			short: isToday ? (lang === 'fr' ? 'Auj.' : 'Today') : short,
 			kind: wmoKind(d.code),
 			tmax: d.tmaxC as number,
 			tmin: d.tminC as number,
@@ -712,7 +719,9 @@ export function friseColumns(
 ): FriseColumn[] {
 	const skip = afterBox ? 1 : 0;
 	if (forecast === 'days') {
-		const days = dayColumns(w, now, lang, count + skip).slice(skip);
+		const days = dayColumns(w, now, lang, count + skip)
+			.filter((d) => !afterBox || !d.today)
+			.slice(0, count);
 		return days.length < 2
 			? []
 			: days.map((d) => ({

@@ -53,7 +53,8 @@
 		boltSvg,
 		stormColour,
 		stormKey,
-		wmoKind
+		wmoKind,
+		todayOf
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
 	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
@@ -190,13 +191,22 @@
 	);
 	/** The figures under the sentence: now, the rain of today, its strongest gust when it is worth one. */
 	const figures = $derived.by(() => {
-		const d = days[0];
+		const d = todayOf(w, now);
+		// A figure and its unit stay on one line.
+		const mm = d?.rainMm != null && d.rainMm >= 0.1 ? mmWords(lang, d.rainMm).replace(' ', '\u00a0') : null;
+		const gust =
+			d?.gustMaxKmh != null && gustWritten(d.windMaxKmh, d.gustMaxKmh)
+				? f.wind(d.gustMaxKmh).replace(' ', '\u00a0')
+				: null;
 		return [
 			c?.tempC != null ? tr('start.nowT', { t: f.deg(c.tempC) }) : null,
-			d?.mm != null && d.mm >= 0.1 ? tr('start.mmToday', { v: mmWords(lang, d.mm) }) : null,
-			d?.gustMaxKmh != null && gustWritten(d.windMaxKmh, d.gustMaxKmh)
-				? tr('board.gusts', { v: f.wind(d.gustMaxKmh) })
-				: null
+			mm !== null && gust !== null
+				? tr('start.mmGustsToday', { mm, v: gust })
+				: mm !== null
+					? tr('start.mmToday', { v: mm })
+					: gust !== null
+						? tr('start.gustsToday', { v: gust })
+						: null
 		].filter((x) => x != null);
 	});
 	const hourWords = (i: number) => {
@@ -213,7 +223,7 @@
 	// --- the next days
 	const days = $derived(homeDays(w, now, lang));
 	// The figures of the days in the colours of their steps, as the card's (`stripTones`), in the theme of the palette (light until
-	// the site's is known). The rain, in the class of the radar of its rate (a day by its wettest hour), takes the site's theme
+	// the site's is known). The rain, in the class of its rate (a day by its wettest hour), takes the site's theme
 	// itself (`siteTheme.tone`): null on the server, so no colour of rain is drawn before the theme is known, whether or not the
 	// weather is already there when the page is drawn.
 	const tone = $derived(dark ? 'dark' : 'light');
@@ -309,7 +319,7 @@
 							{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
 							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC) })}</span>{/if}
 							{#if c.rainMm != null && c.rainMm > 0}
-								<!-- The rain of the last hour, a rate, in the colour of its class of the radar, as the card's. -->
+								<!-- The rain of the last hour, a rate, in the colour of its class, as the card's. -->
 								{@const [before, after] = tr('start.rainNow', { v: '\u0000' }).split('\u0000')}
 								<span class="data"
 									>{before}<span style:color={rainTone(siteTheme.tone, c.rainMm)}
@@ -378,7 +388,7 @@
 										height={h - 1}
 										rx="3"
 										fill="none"
-										stroke={P.rainLight}
+										stroke={rainColour(P, 0)}
 										stroke-dasharray={NO_RATE_DASH}
 										vector-effect="non-scaling-stroke"
 									/>
@@ -410,7 +420,7 @@
 							{#each quarters as q, i (q.from)}
 								<li>
 									<span>{tr('start.quarter', { from: i * 15, to: (i + 1) * 15 })}</span>
-									<!-- A quarter hour's rain by its rate (×4), in the class of the radar; one whose only rain has no rate known
+									<!-- A quarter hour's rain by its rate (×4), in its class of rain; one whose only rain has no rate known
 									     says the fact known, the word of the block's title, with no figure. -->
 									{#if q.mm != null}<b class="data" style:color={rainTone(siteTheme.tone, q.mm, 15, 2)}
 											>{f.unit(q.mm, 'mm', 2)}</b
@@ -445,9 +455,9 @@
 				</header>
 				{#if days.length}
 					<ol>
-						{#each days as d, i (d.date)}
+						{#each days as d (d.date)}
 							{@const bar = rainBarWidth(days, d.mm)}
-							<li class:today={i === 0}>
+							<li class:today={d.today}>
 								<span class="name"
 									><a href={dayHref(hash, d.date)}>{d.name}</a>{#if d.storm}<span
 											class="bolt-of"
@@ -463,7 +473,8 @@
 								>
 								<!-- A bar on the wet days only; a dry day keeps its room, so that the days stay in line. -->
 								<span class="rainbar" class:dry={bar == null} aria-hidden="true"
-									><span style:width="{bar ?? 0}%"></span></span
+									><span style:width="{bar ?? 0}%" style:background={rainColour(P, d.rainPeakMmH ?? 0)}
+									></span></span
 								>
 								<span class="facts data">
 									{#if d.mm != null}<span

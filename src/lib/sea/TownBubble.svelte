@@ -67,7 +67,7 @@
 	// Five days, as on the page of the place but in a strip: the day, its sky, the highest and lowest temperatures, the rain.
 	const tr = $derived(translator(lang));
 	const days = $derived(weather.status === 'ok' ? weather.value.daily.slice(0, 5) : []);
-	// The rain of a day in the class of the radar of its wettest hour, from 0.5 mm, as the card's and the other pages'.
+	// The rain of a day in the class of its wettest hour, from 0.5 mm, as the card's and the other pages'.
 	const tone = $derived(siteTheme.tone);
 	const dayName = (date: string) => calendarDay(lang, date, true);
 	const deg = (c: number) => `${number(lang, c, 0)}°`;

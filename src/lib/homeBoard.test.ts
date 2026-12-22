@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { homeAlerts, homeDays, rainBarWidth, rainQuarters, rainShare, type HomeDay } from './homeBoard';
 import { placeFormat } from './placeFormat';
 import type { PointWeather, WarningSummary } from './types';
-import type { RainBar } from './widget/board';
+import { todayOf, type RainBar } from './widget/board';
 
 const warning = (level: WarningSummary['level'], id = 'w1'): WarningSummary => ({
 	id,
@@ -158,6 +158,24 @@ describe('homeDays', () => {
 		expect(out[1]).toMatchObject({ snowCm: null, gustMaxKmh: null });
 		expect(rainShare(out, 10)).toBe(0.5);
 		expect(rainShare(out, null)).toBe(0);
+	});
+
+	it('does not call tomorrow today when the answer has no temperature for today', () => {
+		const cut = { ...w, daily: w.daily.map((d) => (d.date === '2026-12-19' ? { ...d, tmaxC: null } : d)) };
+		const out = homeDays(cut, now, 'fr');
+		expect(out.map((d) => [d.name, d.today])).toEqual([
+			['Dim 20', false],
+			['Lun 21', false]
+		]);
+		expect(homeDays(w, now, 'fr').map((d) => d.today)).toEqual([true, false, false]);
+	});
+
+	it('finds today by its date: without temperatures it is still there, and an answer that starts tomorrow has none', () => {
+		const at = (daily: PointWeather['daily']) => todayOf({ ...w, daily }, now);
+		expect(at(w.daily)?.date).toBe('2026-12-19');
+		expect(at(w.daily.map((d) => ({ ...d, tmaxC: null, tminC: null })))?.date).toBe('2026-12-19');
+		expect(at(w.daily.filter((d) => d.date > '2026-12-19'))).toBeNull();
+		expect(todayOf(null, now)).toBeNull();
 	});
 });
 

@@ -265,7 +265,7 @@ export interface PointWeather {
 		gustMaxKmh?: number | null;
 		windDeg?: number | null;
 		/**
-		 * The wettest hour of the day, mm in an hour (`rain_hourly`, else the hours of `hourly`): its rain takes the class of the radar
+		 * The wettest hour of the day, mm in an hour (`rain_hourly`, else the hours of `hourly`): its rain takes the class
 		 * of that hour, as on the card; null when no hour of the day is known.
 		 */
 		rainPeakMmH?: number | null;
