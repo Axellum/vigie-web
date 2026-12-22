@@ -218,11 +218,12 @@ async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promis
 			await tx`update zones set name = ${p.name} where id = ${zone.id}`;
 			continue;
 		}
+		// The zones of one call keep the order of its places (`clock_timestamp`, not the one time of the transaction).
 		const id = randomUUID();
 		now.push({ id, name: p.name, lat: p.lat, lon: p.lon });
 		await tx.unsafe(
-			`insert into zones (id, device_id, name, kind, min_level, kinds, lat, lon, radius_km, baseline_done, geom)
-			values ($1, $2, $3, 'circle', $4, $5, $6::float8, $7::float8, $8::int, $9,
+			`insert into zones (id, device_id, name, kind, min_level, kinds, lat, lon, radius_km, baseline_done, created_at, geom)
+			values ($1, $2, $3, 'circle', $4, $5, $6::float8, $7::float8, $8::int, $9, clock_timestamp(),
 				ST_Buffer(ST_SetSRID(ST_MakePoint($7::float8, $6::float8), 4326)::geography, $8::int * 1000.0)::geography(Polygon, 4326))`,
 			[id, deviceId, p.name, levelOf(p), kindsOf(p), p.lat, p.lon, p.radiusKm, follows && p.moved === true]
 		);

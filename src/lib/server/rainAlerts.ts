@@ -424,7 +424,8 @@ export function parseRules(body: unknown): RuleInput[] | RuleError {
 export async function setDeviceRules(sql: Sql, deviceId: string, rules: RuleInput[]): Promise<void> {
 	await sql.begin(async (tx) => {
 		const zones = await tx<{ id: string; lat: number; lon: number }[]>`
-			select id, lat, lon from zones where device_id = ${deviceId} and lat is not null order by created_at, id`;
+			select id, lat, lon from zones where device_id = ${deviceId} and lat is not null
+			order by cardinality(kinds) > 0, created_at, id`;
 		const existing = await tx<
 			{
 				id: string;
@@ -437,7 +438,8 @@ export async function setDeviceRules(sql: Sql, deviceId: string, rules: RuleInpu
 		const kept = new Set<string>();
 		for (const rule of rules) {
 			if (onPlace(rule)) {
-				// Two places may be at the point, a home and « Ici »: the rule stays on the zone it has.
+				// Two places may be at the point, a home and « Ici »: the rule stays on the zone it has. A new one goes to the
+				// place without a bell, which is there for its rules alone, or to the first.
 				const there = zones.filter((z) => z.lat === rule.lat && z.lon === rule.lon);
 				const has = (z: { id: string }) => existing.some((e) => e.zone_id === z.id && e.kind === rule.kind);
 				const zone = there.find(has) ?? there[0];

@@ -612,6 +612,24 @@ describe('the rules of a device', () => {
 		await removeAppDevice(sql, d.secret);
 	});
 
+	it('go to a home without a bell, not to « Ici » which was at its point before', async () => {
+		const home = { ...lorient, name: 'Port de Lorient', minLevel: 'NONE' };
+		const ruled = async (d: { id: string }) => {
+			await setDeviceRules(sql, d.id, rules(lorient));
+			return (await listDeviceRules(sql, d.id)).rules.map((r) => r.place.name);
+		};
+		const d = await device([lorient]);
+		const next = parseAppDevice({ token: d.input.token, timeZone: 'Europe/Paris', places: [lorient, home] });
+		if (next instanceof AppDeviceError) throw next;
+		await updateAppDevice(sql, d.secret, next);
+		expect(await ruled(d)).toEqual(['Port de Lorient']);
+		await removeAppDevice(sql, d.secret);
+		// Both sent at once.
+		const both = await device([lorient, home]);
+		expect(await ruled(both)).toEqual(['Port de Lorient']);
+		await removeAppDevice(sql, both.secret);
+	});
+
 	it('run every 5 minutes unless VIGIE_RAIN_INTERVAL_S says otherwise, 0 turning them off', () => {
 		expect(rainInterval(undefined)).toBe(300_000);
 		expect(rainInterval('')).toBe(300_000);
