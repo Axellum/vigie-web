@@ -329,7 +329,7 @@
 				</div>
 			{:else}
 				<div class="title">
-					<h2>{shownName ?? where(place)}</h2>
+					<h2 class:coords={!shownName}>{shownName ?? where(place)}</h2>
 					<label class="field">
 						<span>{tr('profile.label')}</span>
 						<select value={profile ?? ''} onchange={(e) => setProfile(asProfile(e.currentTarget.value))}>
@@ -543,6 +543,11 @@
 		font-size: 28px;
 		margin-right: auto;
 		overflow-wrap: anywhere;
+	}
+	/* The position, until its name is read, on the one line the name will take: nothing under it moves then. */
+	.title h2.coords {
+		font-size: 20px;
+		line-height: 34px;
 	}
 	.said {
 		display: flex;
