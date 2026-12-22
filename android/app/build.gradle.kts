@@ -232,6 +232,9 @@ dependencies {
 
   // Home-screen widgets (Glance) and their refresh every half hour (WorkManager)
   implementation(libs.androidx.glance.appwidget)
+  implementation(libs.androidx.remote.core)
+  implementation(libs.androidx.remote.creation)
+  implementation(libs.androidx.remote.creation.core)
   implementation(libs.androidx.work.runtime.ktx)
 
   // Notifications: Firebase Cloud Messaging (its config stays outside the repository, see above)

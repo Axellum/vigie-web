@@ -221,7 +221,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   jusqu'à 18 h »; the sketch chosen on 2026-12-22), from one cell of the home screen to the whole of it. One page at a
   time, each as tall as the widget: the rain, a warning, a route or gusts when there is one, the hours, the days, the
   shortcuts; from three rows the hours stand under the rain. On Android 17 the finger moves one whole page and the widget
-  never rests between two (Glance's snap scrolling, 1.3 alpha); before, the pages follow each other in a free list. It is
+  never rests between two: a Remote Compose document of our own (`PagesDocument.kt`, whose head says why Glance's snap
+  scrolling did not hold), read page by page by a screen reader; before, the pages follow each other in a free list. It is
   drawn again when the hour it writes large is over, and not only every half hour. A rain only the radar sees is « en
   cours », with no made-up end. It has no clock: « Vigie · Horloge & Flash » has one. Same choice of place and refresh as
   « Vigie · mon lieu »; an old copy says its age on the first page, in place of the hour.

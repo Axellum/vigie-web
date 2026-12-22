@@ -278,6 +278,28 @@ class RainFirstTest {
   }
 
   @Test
+  fun `the shortcuts stand side by side, clear of the dots of the pages`() {
+    for (w in listOf(84f, 180f, 374f)) for (n in 1..4) {
+      val tiles = RainArt.tiles(n, w)
+      assertEquals(n, tiles.size)
+      assertEquals(12f, tiles.first().first, 0.01f)
+      assertEquals(w - 22, tiles.last().second, 0.01f)
+      for ((a, b) in tiles.zipWithNext()) assertEquals(6f, b.first - a.second, 0.01f)
+    }
+  }
+
+  @Test
+  fun `a dark widget one sees the wallpaper through has its text shaded, a light one never`() {
+    fun shaded(style: WidgetStyle, pct: Int) = RainArt.shaded(WidgetColors.resolve(WidgetAppearance(style, pct), systemDark = true))
+    assertTrue(shaded(WidgetStyle.Transparent, 95))
+    for (style in listOf(WidgetStyle.GlassDark, WidgetStyle.System)) {
+      assertTrue(shaded(style, WidgetAppearance.DEFAULT_OPACITY_PCT))
+      assertFalse(shaded(style, 80))
+    }
+    assertFalse(shaded(WidgetStyle.GlassLight, 20))
+  }
+
+  @Test
   fun `whole pages only where the launcher can`() {
     assertFalse(canSnap(36))
     assertTrue(canSnap(37))
