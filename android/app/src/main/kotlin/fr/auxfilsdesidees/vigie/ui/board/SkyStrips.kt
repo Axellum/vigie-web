@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkyRain
+import fr.auxfilsdesidees.vigie.ui.Motion
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -222,7 +224,7 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
    */
   val labels: List<SkyFigure> =
     points.mapIndexed { i, pt ->
-      SkyFigure("${HomeBoard.fmt(temps[i])}°", temps[i], 0, pt.x, pt.y - (if (i > 0) 21 else 24), if (i > 0) 15f else 18f)
+      SkyFigure(Units.deg(temps[i]), temps[i], 0, pt.x, pt.y - (if (i > 0) 21 else 24), if (i > 0) 15f else 18f)
     }
 
   /** The line of 0 °C where the curve goes through it, under the curve; it gives way to the figures written across it. */
@@ -538,8 +540,8 @@ private fun DrawScope.skyTemps(tm: TextMeasurer, h: SkyDaysPlan, pal: BoardPalet
     val big = if (f == null) 15f to 13f else 16f to 14f
     val up = if (f == null) 23f else 27f
     val down = if (f == null) 6f else 7f
-    skyLabel(tm, "${HomeBoard.fmt(d.tmax)}°", mx[i].x, mx[i].y - up, big.first, pal.temperature(d.tmax))
-    skyLabel(tm, "${HomeBoard.fmt(d.tmin)}°", mn[i].x, mn[i].y + down, big.second, pal.temperature(d.tmin), FontWeight.Medium)
+    skyLabel(tm, Units.deg(d.tmax), mx[i].x, mx[i].y - up, big.first, pal.temperature(d.tmax))
+    skyLabel(tm, Units.deg(d.tmin), mn[i].x, mn[i].y + down, big.second, pal.temperature(d.tmin), FontWeight.Medium)
     if (f == null) {
       boxes?.add(Box(mx[i].x - 15, mx[i].y - 21, 30f, 18f))
       boxes?.add(Box(mn[i].x - 15, mn[i].y + 8, 30f, 16f))
@@ -588,7 +590,7 @@ internal fun DrawScope.drawSkyDaysTop(tm: TextMeasurer, h: SkyDaysPlan, pal: Boa
 @Composable
 private fun lessMotion(): Boolean {
   val context = LocalContext.current
-  return remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+  return Motion.off || remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
 }
 
 /**

@@ -326,8 +326,13 @@ object WidgetRefresh {
 
   /** The phone or per-app language changed: redraw every widget and republish picker previews in the new language. */
   fun onLanguageChanged(context: Context) {
+    Lang.sync(context.applicationContext)
+    onUnitsChanged(context)
+  }
+
+  /** The figures are written in other units: redraw every widget. */
+  fun onUnitsChanged(context: Context) {
     val app = context.applicationContext
-    Lang.sync(app)
     drawing.launch {
       try {
         redraw(app)

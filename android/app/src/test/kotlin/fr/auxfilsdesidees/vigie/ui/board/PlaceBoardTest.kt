@@ -1,13 +1,16 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.data.AppSettings
 import fr.auxfilsdesidees.vigie.data.ClimateNormals
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.PlaceParser
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.ShortStep
 import fr.auxfilsdesidees.vigie.data.ShortTerm
+import fr.auxfilsdesidees.vigie.data.TempUnit
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.sinceNoonUtc
 import java.util.Locale
 import java.util.TimeZone
@@ -80,6 +83,11 @@ class PlaceBoardTest {
     assertEquals(listOf("Au-dessus du record de chaleur de décembre", "Plus doux que la normale"), warm.answers.map { it.text })
     // +9,7° by day, +5,2° by night: mostly by day.
     assertEquals("Surtout le jour${nb}: maximum 9,7° au-dessus de la normale", warm.mostly)
+    // A difference has no 32 in °F.
+    Units.follow(AppSettings(temp = TempUnit.F))
+    val fahrenheit = PlaceBoard.normal(normals, null, point(tmax = 21.5, tmin = 9.0), now, 330f).mostly
+    Units.follow(AppSettings.DEFAULT)
+    assertEquals("Surtout le jour${nb}: maximum 17,5° au-dessus de la normale", fahrenheit)
     assertNull(warm.measured)
     // The record of the gusts is 26,9 m/s, 96,8 km/h: from 85 % of it the answer says so.
     val gusty = PlaceBoard.normal(normals, null, point(gusts = listOf(40.0, 84.0)), now, 330f)

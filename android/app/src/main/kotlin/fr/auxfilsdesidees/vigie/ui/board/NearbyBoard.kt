@@ -10,6 +10,7 @@ import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RatingBand
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.TideSources
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -191,8 +192,8 @@ object NearbyBoard {
 
   fun feelsWindLine(feelsLikeC: Double?, windKmh: Double?): String =
     listOfNotNull(
-        feelsLikeC?.let { Lang.pick("ressenti ${HomeBoard.fmt(it)}°", "feels like ${HomeBoard.fmt(it)}°") },
-        windKmh?.let { Lang.pick("vent (10${NBSP}m) ${HomeBoard.fmt(it)} km/h", "wind (10${NBSP}m) ${HomeBoard.fmt(it)} km/h") },
+        feelsLikeC?.let { Lang.pick("ressenti ${Units.deg(it)}", "feels like ${Units.deg(it)}") },
+        windKmh?.let { Lang.pick("vent (10${NBSP}m) ${Units.speed(it)}", "wind (10${NBSP}m) ${Units.speed(it)}") },
       )
       .joinToString(" · ")
 
@@ -308,11 +309,11 @@ object NearbyBoard {
   fun seaAround(p: PointNow, now: Long): List<Mini> {
     val m = p.marine
     val out = ArrayList<Mini>()
-    m?.waveM?.let { out += Mini("${HomeBoard.fmt(it, 1)}${NBSP}m", Lang.pick("mer ", "sea ") + SeaBoard.seaState(it)) }
-    m?.swellM?.let { h -> out += Mini("${HomeBoard.fmt(h, 1)}${NBSP}m", Lang.pick("houle", "swell") + (m.swellPeriodS?.let { " · ${HomeBoard.fmt(it)}${NBSP}s" } ?: "")) }
-    m?.waterC?.let { out += Mini("${HomeBoard.fmt(it)}°", Lang.pick("eau", "water"), tempC = it) }
-    p.windKmh?.let { w -> out += Mini(HomeBoard.fmt(w), "km/h" + (p.windDeg?.let { " ${SeaBoard.from(it)}" } ?: ""), "wind") }
-    p.gustKmh?.let { out += Mini(HomeBoard.fmt(it), Lang.pick("rafales km/h", "gusts km/h"), "wind") }
+    m?.waveM?.let { out += Mini(Units.sea(it), Lang.pick("mer ", "sea ") + SeaBoard.seaState(it)) }
+    m?.swellM?.let { h -> out += Mini(Units.sea(h), Lang.pick("houle", "swell") + (m.swellPeriodS?.let { " · ${HomeBoard.fmt(it)}${NBSP}s" } ?: "")) }
+    m?.waterC?.let { out += Mini(Units.deg(it), Lang.pick("eau", "water"), tempC = it) }
+    p.windKmh?.let { w -> out += Mini(Units.windFigure(w), Units.windUnit() + (p.windDeg?.let { " ${SeaBoard.from(it)}" } ?: ""), "wind") }
+    p.gustKmh?.let { out += Mini(Units.windFigure(it), DetailsBoard.gustsUnitLabel(), "wind") }
     p.uvIndex?.let { val (word, tone) = uv(it); out += Mini("UV ${HomeBoard.fmt(it)}", word, tone) }
     showers(p, now)?.let { s ->
       out +=
@@ -352,24 +353,24 @@ object NearbyBoard {
     val out = ArrayList<Tile>()
     m?.waveM?.let { h ->
       val more = listOfNotNull(SeaBoard.seaState(h), m.waveFromDeg?.let(SeaBoard::from), m.wavePeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" })
-      out += Tile(Lang.pick("Mer", "Sea"), "${HomeBoard.fmt(h, 1)}${NBSP}m", detail = more.joinToString(" · "))
+      out += Tile(Lang.pick("Mer", "Sea"), Units.sea(h), detail = more.joinToString(" · "))
     }
     m?.swellM?.let { h ->
       val more = listOfNotNull(m.swellFromDeg?.let(SeaBoard::from), m.swellPeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" })
-      out += Tile(Lang.pick("Houle", "Swell"), "${HomeBoard.fmt(h, 1)}${NBSP}m", detail = more.joinToString(" · "))
+      out += Tile(Lang.pick("Houle", "Swell"), Units.sea(h), detail = more.joinToString(" · "))
     }
-    m?.waterC?.let { out += Tile(Lang.pick("Eau", "Water"), "${HomeBoard.fmt(it)}°", detail = Lang.pick("en surface", "at surface"), tempC = it) }
+    m?.waterC?.let { out += Tile(Lang.pick("Eau", "Water"), Units.deg(it), detail = Lang.pick("en surface", "at surface"), tempC = it) }
     p.windKmh?.let { w ->
-      val more = listOfNotNull(p.windDeg?.let(SeaBoard::from), p.gustKmh?.let { Lang.pick("raf. ${HomeBoard.fmt(it)}", "gusts ${HomeBoard.fmt(it)}") })
-      out += Tile(Lang.pick("Vent", "Wind"), HomeBoard.fmt(w), "km/h", more.joinToString(" · "), "wind")
+      val more = listOfNotNull(p.windDeg?.let(SeaBoard::from), p.gustKmh?.let { Lang.pick("raf. ${Units.windFigure(it)}", "gusts ${Units.windFigure(it)}") })
+      out += Tile(Lang.pick("Vent", "Wind"), Units.windFigure(w), Units.windUnit(), more.joinToString(" · "), "wind")
     }
     p.tempC?.let { t ->
       val feels = p.feelsLikeC.takeIf { p.humidityPct == null }
       val more =
         p.humidityPct?.let { Lang.pick("humidité ${HomeBoard.fmt(it)}${NBSP}%", "humidity ${HomeBoard.fmt(it)}${NBSP}%") }
-          ?: feels?.let { Lang.pick("ressenti ${HomeBoard.fmt(it)}°", "feels like ${HomeBoard.fmt(it)}°") }
+          ?: feels?.let { Lang.pick("ressenti ${Units.deg(it)}", "feels like ${Units.deg(it)}") }
           ?: ""
-      out += Tile("Air", "${HomeBoard.fmt(t)}°", detail = more, tempC = t, detailTempC = feels)
+      out += Tile("Air", Units.deg(t), detail = more, tempC = t, detailTempC = feels)
     }
     p.uvIndex?.let { u ->
       val (word, tone) = uv(u)
@@ -385,7 +386,7 @@ object NearbyBoard {
           else -> Tile(Lang.pick("Averses", "Showers"), Lang.pick("aucune", "none"), detail = Lang.pick("sur ${s.span}${NBSP}h", "for ${s.span}${NBSP}h"))
         }
     }
-    m?.currentKmh?.let { c -> out += Tile(Lang.pick("Courant", "Current"), HomeBoard.fmt(c, 1), "km/h", m.currentToDeg?.let(::towards) ?: "") }
+    m?.currentKmh?.let { c -> out += Tile(Lang.pick("Courant", "Current"), Units.windFigure(c, digits = 1), Units.windUnit(), m.currentToDeg?.let(::towards) ?: "") }
     sun(p, now)?.let { (at, word) -> out += Tile(Lang.pick("Soleil", "Sun"), at, detail = word, tone = "sun") }
     tide?.let { t ->
       val high = t.nextHigh
@@ -580,7 +581,7 @@ object NearbyBoard {
     if (t != null || f != null) {
       out += Part(moment(now, offsetS).replaceFirstChar { it.uppercaseChar() } + " ")
       if (t != null) {
-        out += Part("${HomeBoard.fmt(t)}°", tempC = t)
+        out += Part(Units.deg(t), tempC = t)
         out += Part(
           when {
             f != null -> Lang.pick(" en haut, ", " at the top, ")
@@ -590,7 +591,7 @@ object NearbyBoard {
         )
       }
       if (f != null) {
-        out += Part("${HomeBoard.fmt(f)}°", tempC = f)
+        out += Part(Units.deg(f), tempC = f)
         out += Part(Lang.pick(" en bas. ", " at the bottom. "))
       }
     }

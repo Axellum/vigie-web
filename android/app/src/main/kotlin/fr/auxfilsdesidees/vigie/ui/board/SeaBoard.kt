@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.SeaHour
+import fr.auxfilsdesidees.vigie.ui.Units
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -74,7 +75,7 @@ internal object SeaBoard {
     if (trend != null) parts += if (trend == "rising") Lang.pick("La mer monte", "Rising tide") else Lang.pick("La mer descend", "Falling tide")
     if (next != null) parts += "${if (next.high) Lang.pick("pleine mer", "high tide") else Lang.pick("basse mer", "low tide")} ${HomeBoard.hm(next.timeUtc, offsetS)}"
     b.coefficients.minByOrNull { abs(it.brestHighWaterUtc - now) }?.let { parts += Lang.pick("coef. ${HomeBoard.fmt(it.value, 1)} (estimé)", "coeff. ${HomeBoard.fmt(it.value, 1)} (estimated)") }
-    return Head(name, parts.takeIf { it.isNotEmpty() }?.joinToString(" · "), b.waterC?.let { "${HomeBoard.fmt(it)}°" }, b.waterC)
+    return Head(name, parts.takeIf { it.isNotEmpty() }?.joinToString(" · "), b.waterC?.let { Units.deg(it) }, b.waterC)
   }
 
   // ----------------------------------------------------------------------------------------------------------- the tiles
@@ -163,12 +164,12 @@ internal object SeaBoard {
     h0?.waveM?.let { m ->
       val wWord = Lang.pick("Vagues", "Waves")
       val key = if (tight) wWord else "$wWord · ${seaState(m)}"
-      tiles += Tile(listOf(Part(key)), "${HomeBoard.fmt(m, 1)}${NBSP}m", "text", h0.waveFromDeg, line(h0.wavePeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, dir(h0.waveFromDeg)), toParts)
+      tiles += Tile(listOf(Part(key)), Units.sea(m), "text", h0.waveFromDeg, line(h0.wavePeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, dir(h0.waveFromDeg)), toParts)
     }
     h0?.swellM?.let { m ->
       val sWord = Lang.pick("Houle", "Swell")
       val key = if (toParts) listOf(Part("$sWord "), Part("›", "accent", bold = true)) else listOf(Part(sWord))
-      tiles += Tile(key, "${HomeBoard.fmt(m, 1)}${NBSP}m", "text", h0.swellFromDeg, line(h0.swellPeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, dir(h0.swellFromDeg)), toParts)
+      tiles += Tile(key, Units.sea(m), "text", h0.swellFromDeg, line(h0.swellPeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, dir(h0.swellFromDeg)), toParts)
     }
     h0?.windKmh?.let { v ->
       // The API says `cross-shore`; the words are keyed `cross_shore`, as in the card.
@@ -181,10 +182,10 @@ internal object SeaBoard {
       val detail = mutableListOf<Part>()
       h0.gustKmh?.let { g ->
         detail += Part(Lang.pick("rafales ", "gusts "))
-        detail += Part(HomeBoard.fmt(g), gustTone(g), bold = true)
+        detail += Part(Units.windFigure(g), gustTone(g), bold = true)
       }
       dir(h0.windFromDeg)?.let { detail += Part(if (detail.isEmpty()) it else " · $it") }
-      tiles += Tile(key, "${HomeBoard.fmt(v)}${NBSP}km/h", "wind", h0.windFromDeg, detail)
+      tiles += Tile(key, Units.speed(v), "wind", h0.windFromDeg, detail)
     }
     if (onBaineCoast(b)) {
       baineWindow(b, now)?.let { w ->
@@ -426,10 +427,10 @@ internal object SeaBoard {
           y = round1(o - cos(a) * len)
         }
         // « presque rien » says it: no figure, and never a dash in place of one.
-        SeaPart(p.name, if (none) Lang.pick("presque rien", "negligible") else p.kind, p.tone, none, if (none) "" else "${HomeBoard.fmt(p.m, 1)}${NBSP}m", right, x, y)
+        SeaPart(p.name, if (none) Lang.pick("presque rien", "negligible") else p.kind, p.tone, none, if (none) "" else Units.sea(p.m), right, x, y)
       }
     val hs = h0.waveM
-    val hmax = if (hs != null && hs >= PART_MIN_M) "${HomeBoard.fmt(hs * HMAX_FACTOR, 1)}${NBSP}m" else null
+    val hmax = if (hs != null && hs >= PART_MIN_M) Units.sea(hs * HMAX_FACTOR) else null
     val note =
       if (bodyH > 0) hmax?.let { Lang.pick("Mer du vent : sens du vent · vague max probable $it", "Wind sea: along wind · likely max wave $it") } ?: Lang.pick("Mer du vent : dans le sens du vent", "Wind sea: along wind direction")
       else Lang.pick(
@@ -532,8 +533,8 @@ internal object SeaBoard {
   }
 
   /** The words of the ribbon, the card's (`ribbon_swell`, `ribbon_wind`, `pl_baines_key`, `coef_short`). */
-  fun ribbonSwellLabel(): String = Lang.pick("Houle (m) · note de Vigie", "Swell (m) · Vigie score")
-  fun ribbonWindLabel(): String = Lang.pick("Vent et rafales (km/h)", "Wind and gusts (km/h)")
+  fun ribbonSwellLabel(): String = Lang.pick("Houle (${Units.seaUnit()}) · note de Vigie", "Swell (${Units.seaUnit()}) · Vigie score")
+  fun ribbonWindLabel(): String = Lang.pick("Vent et rafales (${Units.windUnit()})", "Wind and gusts (${Units.windUnit()})")
   fun ribbonBainesKey(): String = Lang.pick("baïnes en orange", "rip currents in orange")
   fun ribbonTitle(): String = Lang.pick("Les 72 heures", "The 72 hours")
   fun ribbonRight(): String = Lang.pick("tuiles à l’heure choisie", "tiles at the chosen hour")

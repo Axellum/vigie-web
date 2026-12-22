@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.data
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.ui.Units
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlinx.coroutines.CancellationException
@@ -155,17 +156,17 @@ object SeaMap {
         val swell = now["swell"].objOrNull() ?: return null
         val height = swell["height_m"].dbl() ?: return null
         val period = swell["period_s"].dbl()
-        if (period == null) "${number(height, 1)}${NBSP}m" else "${number(height, 1)}${NBSP}m · ${number(period, 0)}${NBSP}s"
+        if (period == null) Units.sea(height) else "${Units.sea(height)} · ${number(period, 0)}${NBSP}s"
       }
       MapActivity.Kite,
-      MapActivity.Boat -> now["wind"].objOrNull()?.get("speed_kmh").dbl()?.let { "${number(it, 0)}${NBSP}km/h" }
+      MapActivity.Boat -> now["wind"].objOrNull()?.get("speed_kmh").dbl()?.let { Units.speed(it) }
       MapActivity.ShoreFishing -> {
         val tide = now["tide"].objOrNull() ?: return null
         when (tide["stage"].str()) {
           "low" -> Lang.pick("tiers bas", "low third")
           "mid" -> Lang.pick("mi-marée", "mid-tide")
           "high" -> Lang.pick("tiers haut", "high third")
-          else -> tide["height_m"].dbl()?.let { h -> "${if (h >= 0) "+" else ""}${number(h, 1)}${NBSP}m" }
+          else -> tide["height_m"].dbl()?.let { h -> "${if (h >= 0) "+" else ""}${Units.tide(h)}" }
         }
       }
       MapActivity.Ski -> null

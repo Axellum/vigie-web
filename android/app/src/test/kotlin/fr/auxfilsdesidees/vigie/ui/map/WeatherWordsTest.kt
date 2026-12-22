@@ -30,7 +30,7 @@ class WeatherWordsTest {
     assertEquals(listOf("Vent 16${nb}nœuds du sud", "Rafales 25${nb}nœuds", "Station à 45${nb}m · mesure de 15${nb}h${nb}36"), WeatherWords.windLines(lorient, off, WindUnit.Kn))
     assertEquals("16${nb}nœuds", WeatherWords.speed(29.9, WindUnit.Kn))
     assertEquals("30${nb}km/h", WeatherWords.speed(29.9, WindUnit.Kmh))
-    assertEquals(listOf("km/h", "nœuds"), WindUnit.entries.map(WeatherWords::unitName))
+    assertEquals(listOf("km/h", "nœuds", "m/s", "mph"), WindUnit.entries.map(WeatherWords::unitName))
   }
 
   @Test

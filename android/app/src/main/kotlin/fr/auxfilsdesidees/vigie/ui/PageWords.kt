@@ -26,12 +26,12 @@ internal object PageWords {
   private const val NBSP = '\u00A0'
 
   /** « Mer très forte, vagues de 3,8 m, vent de 28 km/h. » */
-  fun sea(waveM: Double?, windKmh: Double?, knots: Boolean = false): String? {
+  fun sea(waveM: Double?, windKmh: Double?, knots: Boolean? = null): String? {
     val waves = waveM?.let {
-      val m = "${HomeBoard.fmt(it, 1)}${NBSP}m"
+      val m = Units.sea(it)
       Lang.pick("mer ${SeaBoard.seaState(it)}, vagues de $m", "${SeaBoard.seaState(it)} sea, waves of $m")
     }
-    val wind = windKmh?.let { SeaWind.speed(it, knots) }?.let { Lang.pick("vent de $it", "wind of $it") }
+    val wind = windKmh?.let { if (knots == null) Units.speed(it) else SeaWind.speed(it, knots) }?.let { Lang.pick("vent de $it", "wind of $it") }
     val said = listOfNotNull(waves, wind).ifEmpty { return null }
     return said.joinToString(", ").replaceFirstChar { it.uppercase() } + "."
   }

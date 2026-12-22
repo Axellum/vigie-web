@@ -35,12 +35,16 @@ import fr.auxfilsdesidees.vigie.data.AppColorsStore
 import fr.auxfilsdesidees.vigie.data.AppPage
 import fr.auxfilsdesidees.vigie.data.AppSettings
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
+import fr.auxfilsdesidees.vigie.data.HeightUnit
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.Idle
+import fr.auxfilsdesidees.vigie.data.TempUnit
+import fr.auxfilsdesidees.vigie.data.WindUnit
 import fr.auxfilsdesidees.vigie.data.moved
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
 
 /**
  * « Réglages », opened by the gear (the owner's sketch 4B, 2026-12-22): the headings of the Home Assistant card, in its order, each line
@@ -76,6 +80,8 @@ internal fun SettingsScreen(viewModel: HomeViewModel, onPlaces: () -> Unit, onHo
       LinkRow(stringResource(R.string.colors_open), stringResource(themeLabel(colors.theme)), onAppearance)
       RowRule()
       LinkRow(stringResource(R.string.icons_title), stringResource(iconsLabel(settings.icons)), onAppearance)
+      RowRule()
+      LinkRow(stringResource(R.string.text_title), stringResource(textLabel(settings.text)), onAppearance)
     }
     Heading(R.string.pages_title) { LinkRow(stringResource(R.string.settings_pages), "${AppPage.entries.size - settings.hidden.size}", onPages) }
     if (canNotify) {
@@ -94,11 +100,20 @@ internal fun SettingsScreen(viewModel: HomeViewModel, onPlaces: () -> Unit, onHo
         Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.padding(start = 4.dp).size(16.dp).rotate(if (advanced) 270f else 90f))
       }
       if (advanced) {
+        BlockTitle(stringResource(R.string.units_title))
+        val units = { s: AppSettings ->
+          store.set(s)
+          Units.follow(s)
+          WidgetRefresh.onUnitsChanged(context)
+        }
+        Choice(R.string.units_wind) { Pills(WindUnit.entries, settings.wind, { Units.windUnit(it) }) { units(settings.copy(wind = it)) } }
+        Choice(R.string.units_temp) { Pills(TempUnit.entries, settings.temp, { it.label }) { units(settings.copy(temp = it)) } }
+        Choice(R.string.units_height) { Pills(HeightUnit.entries, settings.height, { it.label }) { units(settings.copy(height = it)) } }
+        Text(stringResource(R.string.units_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
         BlockTitle(stringResource(R.string.idle_title))
         OptionGroup(R.string.idle_what, Idle.entries, settings.idle, ::idleLabel) { store.set(settings.copy(idle = it)) }
         if (settings.idle != Idle.Stay) {
-          Text(stringResource(R.string.idle_after), color = VigieColors.Text2, style = MaterialTheme.typography.labelLarge)
-          Pills(AppSettings.IDLE_MINUTES, settings.idleMinutes, { stringResource(R.string.idle_minutes, it) }) { store.set(settings.copy(idleMinutes = it)) }
+          Choice(R.string.idle_after) { Pills(AppSettings.IDLE_MINUTES, settings.idleMinutes, { stringResource(R.string.idle_minutes, it) }) { store.set(settings.copy(idleMinutes = it)) } }
         }
         Text(stringResource(R.string.idle_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
       }

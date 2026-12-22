@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.Seabed
 import fr.auxfilsdesidees.vigie.data.SeabedDerived
 import fr.auxfilsdesidees.vigie.data.SeaHour
+import fr.auxfilsdesidees.vigie.ui.Units
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
@@ -177,7 +178,7 @@ internal object SeaSurf {
       else -> "t2"
     }
 
-  private fun m(v: Double, d: Int) = "${HomeBoard.fmt(v, d)}${NBSP}m"
+  private fun m(v: Double, d: Int) = Units.sea(v, d)
 
   /**
    * The Surf tab at [at] (the hour chosen on the ribbon, or now); [now] the real time (today is today, whatever the hour
@@ -213,8 +214,8 @@ internal object SeaSurf {
         add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Houle", "Swell"))), m(sw, 1) + (h.swellPeriodS?.let { " · ${HomeBoard.fmt(it)}${NBSP}s" } ?: ""), "text", h.swellFromDeg, parts(detail)))
       }
       h?.windKmh?.let { v ->
-        val detail = listOfNotNull(h.gustKmh?.let { Lang.pick("rafales ${HomeBoard.fmt(it)}", "gusts ${HomeBoard.fmt(it)}") }, SeaScene.relWord(rel)).joinToString(" · ")
-        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), "${HomeBoard.fmt(v)}${NBSP}km/h", "wind", h.windFromDeg, parts(detail)))
+        val detail = listOfNotNull(h.gustKmh?.let { Lang.pick("rafales ${Units.windFigure(it)}", "gusts ${Units.windFigure(it)}") }, SeaScene.relWord(rel)).joinToString(" · ")
+        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), Units.speed(v), "wind", h.windFromDeg, parts(detail)))
       }
       tide?.let { tn ->
         // As the card (`marineTrend`): the next high or low water first, the hour's own trend only without one.
@@ -223,7 +224,7 @@ internal object SeaSurf {
           trend?.let { if (it == "rising") Lang.pick("montante", "rising") else Lang.pick("descendante", "falling") },
           next?.let { "${if (it.high) Lang.pick("pleine mer", "high water") else Lang.pick("basse mer", "low water")} ${HomeBoard.hm(it.timeUtc, offsetS)}" },
         ).joinToString(" · ")
-        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Marée", "Tide"))), "${if (tn > 0) "+" else ""}${m(tn, 1)}", "text", null, parts(detail)))
+        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Marée", "Tide"))), "${if (tn > 0) "+" else ""}${Units.tide(tn)}", "text", null, parts(detail)))
       }
       bottomWord(b.spot.bottom)?.let { w ->
         add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Fond", "Bottom"))), w, "text", null, parts(floor?.let { surveyed(surveyYears(it.survey)) }.orEmpty())))
@@ -260,7 +261,7 @@ internal object SeaSurf {
             Lang.pick("Barre de sable", "Sand bar") to
               (bar?.let { Lang.pick("${HomeBoard.fmt(it.ampM, 1)}${NBSP}m, crête à ${it.crestM}${NBSP}m", "${HomeBoard.fmt(it.ampM, 1)}${NBSP}m, crest at ${it.crestM}${NBSP}m") }
                 ?: Lang.pick("non repérée", "none found")),
-          d300?.let { Lang.pick("Profondeur à 300${NBSP}m", "Depth at 300${NBSP}m") to m(max(0.0, -it), 1) },
+          d300?.let { Lang.pick("Profondeur à 300${NBSP}m", "Depth at 300${NBSP}m") to "${HomeBoard.fmt(max(0.0, -it), 1)}${NBSP}m" },
         )
     } else if (floor == null) {
       cutWords = Lang.pick("Pas de levé du fond pour cette plage : la houle et le vent sont donnés, pas la coupe.", "No survey of the sea floor for this beach: the swell and the wind are given, not the section.")
@@ -370,7 +371,7 @@ internal object SeaSurf {
         name = if (k == today) Lang.pick("Auj.", "Today") else HomeBoard.dayName(k),
         today = k == today,
         swell = top?.let { t -> m(t.swellM!!, 1) + (t.swellPeriodS?.let { " · ${HomeBoard.fmt(it)}${NBSP}s" } ?: "") },
-        wind = winds.takeIf { it.isNotEmpty() }?.let { Lang.pick("Vent ", "Wind ") + "${HomeBoard.fmt(it.min())}–${HomeBoard.fmt(it.max())}" },
+        wind = winds.takeIf { it.isNotEmpty() }?.let { Lang.pick("Vent ", "Wind ") + "${Units.windFigure(it.min())}–${Units.windFigure(it.max())}" },
         best =
           best?.let {
             Lang.pick("meilleur ", "best ") + "${HomeBoard.hourOnly(it.timeUtc, offsetS)} · ${HomeBoard.fmt(it.points)}/${HomeBoard.fmt(it.outOf)}"

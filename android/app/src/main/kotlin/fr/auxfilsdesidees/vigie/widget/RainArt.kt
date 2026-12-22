@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.IconStyle
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.familyIcon
 import fr.auxfilsdesidees.vigie.widget.BoardArt.Weight
@@ -306,7 +307,7 @@ internal object RainArt {
       val top = (h - ROW * k) / 2
       val room = w - 12 - right
       val end = 12 + room
-      val temp = v.tempC?.let { "${HomeBoard.fmt(it)}°" }
+      val temp = v.tempC?.let { Units.deg(it) }
       val used = temp?.let { measure(it, 15 * k, Weight.Bold).also { _ -> write(temp, end, top + 25 * k, 15 * k, colors.temperature(v.tempC), Weight.Bold, Paint.Align.RIGHT) } + 8 } ?: 0f
       line(l.lead, 12f, top + 24 * k, room - used, 12.5f * k, 10f, second)
       val sign = if (warning != null) 24f * k else 0f
@@ -346,7 +347,7 @@ internal object RainArt {
     /** The weather now, on the right of a row that has no bars. */
     private fun weather(end: Float, h: Float) {
       val size = scale(h, ROW, 0.7f, 1.3f) * 24
-      val temp = v.tempC?.let { "${HomeBoard.fmt(it)}°" }.orEmpty()
+      val temp = v.tempC?.let { Units.deg(it) }.orEmpty()
       write(temp, end, h / 2 + size * 0.36f, size, colors.temperature(v.tempC), Weight.Bold, Paint.Align.RIGHT)
       icon(v.kind, end - measure(temp, size, Weight.Bold) - 6 - size * 1.6f, h / 2 - size * 0.8f, size * 1.6f)
     }
@@ -358,7 +359,7 @@ internal object RainArt {
       icon(v.kind, 12f, 9 * k, 34 * k)
       var x = 12 + 34 * k + 5
       v.tempC?.let {
-        val s = "${HomeBoard.fmt(it)}°"
+        val s = Units.deg(it)
         write(s, x, 34 * k, 22 * k, colors.temperature(it), Weight.Bold)
         x += measure(s, 22 * k, Weight.Bold) + 9
       }
@@ -388,7 +389,7 @@ internal object RainArt {
       val room = w - left - (if (one) 13f else right)
       val side = (if (one) 26f else 34f) * k
       icon(v.kind, left - 2, 9 * k, side)
-      v.tempC?.let { write("${HomeBoard.fmt(it)}°", left + side + 2, 9 * k + side * 0.72f, (if (one) 17 else 22) * k, colors.temperature(it), Weight.Bold) }
+      v.tempC?.let { write(Units.deg(it), left + side + 2, 9 * k + side * 0.72f, (if (one) 17 else 22) * k, colors.temperature(it), Weight.Bold) }
       if (warning != null && !one) triangle(left + room - 18 * k, 17 * k, 18 * k)
       val said = room - (if (warning != null && one) 14 * k else 0f)
       val lead = line(lead(l, said, 10.5f), left, 66 * k, said, 14 * k, 9f, second)
@@ -433,7 +434,7 @@ internal object RainArt {
       val top = (h - ROW * k) / 2
       val cx = (w - 6) / 2
       icon(v.kind, cx - 21 * k, top + 6 * k, 42 * k)
-      v.tempC?.let { write("${HomeBoard.fmt(it)}°", cx + 2, top + 69 * k, 24 * k, colors.temperature(it), Weight.Bold, Paint.Align.CENTER) }
+      v.tempC?.let { write(Units.deg(it), cx + 2, top + 69 * k, 24 * k, colors.temperature(it), Weight.Bold, Paint.Align.CENTER) }
       line(place(w - 22, 9f), cx, top + 85 * k, w - 22, 11.5f * k, 9f, second, align = Paint.Align.CENTER)
     }
 
@@ -452,7 +453,7 @@ internal object RainArt {
       columns(list.size, 10f, room, h) { i, _ -> hourCell(list[i]) }
     }
 
-    private fun hourCell(c: BoardWidget.FriseColumn) = Cell(HomeBoard.hourOnly(c.ts ?: v.now, v.offsetS), c.kind, "${HomeBoard.fmt(c.high)}°", null, colors.temperature(c.high), mm(c.mm), colors.rainInk(c.rate))
+    private fun hourCell(c: BoardWidget.FriseColumn) = Cell(HomeBoard.hourOnly(c.ts ?: v.now, v.offsetS), c.kind, Units.deg(c.high), null, colors.temperature(c.high), mm(c.mm), colors.rainInk(c.rate))
 
     private class Cell(val head: String, val kind: String?, val high: String, val low: String?, val tone: Color, val rain: String?, val ink: Color)
 
@@ -507,7 +508,7 @@ internal object RainArt {
       }
       list.forEachIndexed { i, c ->
         icon(c.kind, x(i) - 14 * k, 35 * k, 28 * k)
-        write("${HomeBoard.fmt(c.high)}°", x(i) + 1.5f, y(c.high) + 19 * k, 14.5f * k, colors.text, Weight.Bold, Paint.Align.CENTER)
+        write(Units.deg(c.high), x(i) + 1.5f, y(c.high) + 19 * k, 14.5f * k, colors.text, Weight.Bold, Paint.Align.CENTER)
         val rain = mm(c.mm)
         val tall = if (rain == null) 3f else barHeight(c.rate, most).coerceAtLeast(6f)
         box(if (rain == null) hollow else colors.rainOf(c.rate), x(i) - cw / 2 + 2.5f, base - tall, cw - 5, tall, minOf(4f, tall / 2))
@@ -523,10 +524,10 @@ internal object RainArt {
       if (h >= RainFirst.TALL_FROM && width != RainFirst.Width.One) return daysTall(all, w, h)
       val room = w - 10 - right
       // One cell: today and tomorrow, their highest only.
-      if (width == RainFirst.Width.One) return columns(minOf(2, all.size), 6f, w - 20, h) { i, _ -> all[i].let { d -> Cell(d.nameShort, d.kind, "${HomeBoard.fmt(d.tmax)}°", null, colors.temperature(d.tmax), mm(d.rainMm), colors.rainInk(d.rainPeak ?: PLAIN)) } }
+      if (width == RainFirst.Width.One) return columns(minOf(2, all.size), 6f, w - 20, h) { i, _ -> all[i].let { d -> Cell(d.nameShort, d.kind, Units.deg(d.tmax), null, colors.temperature(d.tmax), mm(d.rainMm), colors.rainInk(d.rainPeak ?: PLAIN)) } }
       val list = all.take(floor(room / (if (width == RainFirst.Width.Wide) 56 else 47)).toInt().coerceIn(1, 7))
       val unit = if (width == RainFirst.Width.Wide) "\u00A0mm" else ""
-      columns(list.size, 10f, room, h) { i, _ -> list[i].let { d -> Cell(dayName(d), d.kind, "${HomeBoard.fmt(d.tmax)}°", "${HomeBoard.fmt(d.tmin)}°", colors.text, mm(d.rainMm)?.plus(unit), colors.rainInk(d.rainPeak ?: PLAIN)) } }
+      columns(list.size, 10f, room, h) { i, _ -> list[i].let { d -> Cell(dayName(d), d.kind, Units.deg(d.tmax), Units.deg(d.tmin), colors.text, mm(d.rainMm)?.plus(unit), colors.rainInk(d.rainPeak ?: PLAIN)) } }
     }
 
     /** The days over two rows or more: a line each, from its lowest to its highest on one scale. */
@@ -546,8 +547,8 @@ internal object RainArt {
         val base = y + row / 2 + 5
         write(fit(dayName(d), 58f, 14f, Weight.Medium), 16f, base, 14f, colors.text)
         icon(d.kind, if (wide) 80f else 70f, y + row / 2 - 14, 28f)
-        val hi = "${HomeBoard.fmt(d.tmax)}°"
-        val lo = "${HomeBoard.fmt(d.tmin)}°"
+        val hi = Units.deg(d.tmax)
+        val lo = Units.deg(d.tmin)
         val hiX = end - rainW
         write(hi, hiX, base, 14.5f, colors.text, Weight.Bold, Paint.Align.RIGHT)
         if (wide) {
@@ -576,16 +577,16 @@ internal object RainArt {
   /** The words a screen reader says of a page. */
   fun spoken(context: Context, v: BoardWidget.View, page: RainFirst.Page): String =
     when (page) {
-      is RainFirst.Page.Rain -> listOfNotNull(v.name, v.tempC?.let { "${HomeBoard.fmt(it)}°" }, page.headline.spoken, RainFirst.warning(v)?.words).joinToString(", ")
+      is RainFirst.Page.Rain -> listOfNotNull(v.name, v.tempC?.let { Units.deg(it) }, page.headline.spoken, RainFirst.warning(v)?.words).joinToString(", ")
       is RainFirst.Page.Notice -> page.headline.spoken
-      RainFirst.Page.Now -> listOfNotNull(v.name, v.tempC?.let { "${HomeBoard.fmt(it)}°" }).joinToString(", ")
+      RainFirst.Page.Now -> listOfNotNull(v.name, v.tempC?.let { Units.deg(it) }).joinToString(", ")
       RainFirst.Page.Hours ->
         RainFirst.hours(v).take(6).joinToString(", ", prefix = context.getString(R.string.widget_page_hours) + ": ") { c ->
-          "${HomeBoard.hourOnly(c.ts ?: v.now, v.offsetS)} ${HomeBoard.fmt(c.high)}°" + (c.mm?.takeIf { it >= 0.1 }?.let { " ${HomeBoard.fmt(it, 1)} mm" }.orEmpty())
+          "${HomeBoard.hourOnly(c.ts ?: v.now, v.offsetS)} ${Units.deg(c.high)}" + (c.mm?.takeIf { it >= 0.1 }?.let { " ${HomeBoard.fmt(it, 1)} mm" }.orEmpty())
         }
       RainFirst.Page.Days ->
         RainFirst.days(v).take(6).joinToString(", ", prefix = context.getString(R.string.widget_page_days) + ": ") { d ->
-          "${d.name} ${Lang.pick("de", "from")} ${HomeBoard.fmt(d.tmin)}° ${Lang.pick("à", "to")} ${HomeBoard.fmt(d.tmax)}°" + (d.rainMm?.takeIf { it >= 0.1 }?.let { " ${HomeBoard.fmt(it, 1)} mm" }.orEmpty())
+          "${d.name} ${Lang.pick("de", "from")} ${Units.deg(d.tmin)} ${Lang.pick("à", "to")} ${Units.deg(d.tmax)}" + (d.rainMm?.takeIf { it >= 0.1 }?.let { " ${HomeBoard.fmt(it, 1)} mm" }.orEmpty())
         }
       RainFirst.Page.Shortcuts -> ""
     }

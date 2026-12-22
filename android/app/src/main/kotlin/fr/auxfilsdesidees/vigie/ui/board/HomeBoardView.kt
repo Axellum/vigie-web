@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.R
 import androidx.compose.ui.semantics.Role
@@ -76,6 +77,7 @@ import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.ui.gapDp
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -104,7 +106,7 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
   val l = look ?: kept
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(gapDp(8))) {
       l.drawn.forEach { block ->
         key(block) {
           when (block) {
@@ -236,7 +238,7 @@ private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) {
 private fun NowTemp(t: Double?, size: Float, pal: BoardPalette) {
   if (t == null) return
   Text(
-    "${HomeBoard.fmt(t)}°",
+    Units.deg(t),
     color = pal.temperature(t),
     style = TextStyle(fontSize = fs(size), fontWeight = FontWeight.Bold, letterSpacing = fs(-1f), lineHeight = 1.em),
     maxLines = 1,
@@ -244,7 +246,7 @@ private fun NowTemp(t: Double?, size: Float, pal: BoardPalette) {
 }
 
 /** « ressenti 10° » with the figure in the colour of its temperature (the card's `tempSpan`), the rest in [BoardPalette.t2]. */
-internal fun feelsColoured(t: Double, pal: BoardPalette): AnnotatedString = coloured(HomeBoard.feelsLike(t), "${HomeBoard.fmt(t)}°", pal.temperature(t))
+internal fun feelsColoured(t: Double, pal: BoardPalette): AnnotatedString = coloured(HomeBoard.feelsLike(t), Units.deg(t), pal.temperature(t))
 
 /** [text] with the first [part] of it in [colour]; [text] as it is without it. */
 internal fun coloured(text: String, part: String, colour: Color): AnnotatedString = buildAnnotatedString {

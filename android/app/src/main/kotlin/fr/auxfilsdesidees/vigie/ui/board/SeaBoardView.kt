@@ -80,8 +80,10 @@ import androidx.compose.ui.zIndex
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Beach
+import fr.auxfilsdesidees.vigie.data.WindUnit
 import fr.auxfilsdesidees.vigie.ui.PageSentence
 import fr.auxfilsdesidees.vigie.ui.PageWords
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.chosenMark
 import fr.auxfilsdesidees.vigie.ui.hourRing
 import fr.auxfilsdesidees.vigie.ui.smoothPath
@@ -119,7 +121,9 @@ fun SeaBoardView(
 ) {
   val pal = BoardPalette.current
   var tab by rememberSaveable { mutableStateOf("plage") }
-  var knots by rememberSaveable { mutableStateOf(false) }
+  // Kept with the unit of the settings it was chosen under: once that one changes, the switch follows it again.
+  var speeds by rememberSaveable { mutableStateOf("") }
+  val knots = if (speeds.startsWith("${Units.wind.key}:")) speeds.endsWith(":kn") else Units.wind == WindUnit.Kn
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
       val w = maxWidth.value
@@ -139,7 +143,7 @@ fun SeaBoardView(
             val at = ribbon?.let { SeaBoard.ribbonTime(it.hours, index, now) } ?: now
             // At the hour chosen, as the scene and the tiles; in knots on the page of the wind when they are chosen.
             val sea = SeaScene.seaAt(beach, at)
-            PageSentence(PageWords.sea(sea?.waveM, sea?.windKmh ?: SeaScene.airAt(beach, at)?.windKmh, tab == "wind" && knots))
+            PageSentence(PageWords.sea(sea?.waveM, sea?.windKmh ?: SeaScene.airAt(beach, at)?.windKmh, knots.takeIf { tab == "wind" }))
             // The tab of the beach, above its head as in the card: Plage, Surf or Vent, the same for every beach.
             SeaTabsView(tab, pal) { tab = it }
             HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)
@@ -171,7 +175,7 @@ fun SeaBoardView(
               "wind" -> {
                 val hours = ribbon?.hours ?: emptyList()
                 val page = remember(beach, at, hours, index, w, offsetS, knots, Lang.en) { SeaWind.page(beach, at, hours, index, w, offsetS, knots) }
-                WindView(page, knots, w, pal, null, activities, { knots = it }, choose)
+                WindView(page, knots, w, pal, null, activities, { speeds = "${Units.wind.key}:${if (it) "kn" else "other"}" }, choose)
               }
               else -> {
                 // What the sea is made of stands in for the activities, at the height of their rows, when a tile asks for it.

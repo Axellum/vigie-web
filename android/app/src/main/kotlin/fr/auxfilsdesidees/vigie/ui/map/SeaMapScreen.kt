@@ -160,8 +160,10 @@ import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.Credits
 import fr.auxfilsdesidees.vigie.ui.HomeViewModel
 import fr.auxfilsdesidees.vigie.ui.Locator
+import fr.auxfilsdesidees.vigie.ui.Motion
 import fr.auxfilsdesidees.vigie.ui.NamingForm
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
@@ -219,6 +221,7 @@ fun SeaMapScreen(
   val ui by viewModel.ui.collectAsStateWithLifecycle()
   val app by home.app.collectAsStateWithLifecycle()
   val sheet by viewModel.sheet.collectAsStateWithLifecycle()
+  LaunchedEffect(Unit) { viewModel.weather.followUnit() }
   val weather by viewModel.weather.state.collectAsStateWithLifecycle()
   val towns by viewModel.townWeather.state.collectAsStateWithLifecycle()
   val flow by viewModel.windField.state.collectAsStateWithLifecycle()
@@ -270,7 +273,7 @@ fun SeaMapScreen(
   // Where the wind's badges were laid out last: the view and the zoom (again after each move, and while zooming).
   var windView by remember { mutableStateOf<Pair<GeoBox, Double>?>(null) }
   // The phone's animations are off: nothing runs on the map by itself.
-  val animationsOff = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+  val animationsOff = Motion.off || remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
   // The forecast wind's trails, still when the phone's animations are off (the site's "reduce motion"), or on a phone too old to
   // draw them as triangles (Android 9 and before): stroked one by one, they are drawn once after each move.
   val flowEngine = remember {
@@ -2088,7 +2091,8 @@ private fun flowView(m: MapLibreMap, view: View, density: Float): FlowView? {
 private fun UnitChoice(unit: WindUnit, onUnit: (WindUnit) -> Unit, modifier: Modifier) {
   val label = stringResource(R.string.map_wind_unit)
   Row(modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-    WindUnit.entries.forEach { u ->
+    // Km/h and knots, as ever; the unit of the settings with them when it is another.
+    (listOf(WindUnit.Kmh, WindUnit.Kn) + Units.wind).distinct().forEach { u ->
       val on = u == unit
       Box(
         Modifier.weight(1f)

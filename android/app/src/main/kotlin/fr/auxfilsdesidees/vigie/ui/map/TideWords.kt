@@ -9,6 +9,7 @@ import fr.auxfilsdesidees.vigie.data.TideForce
 import fr.auxfilsdesidees.vigie.data.TidePort
 import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TideView
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import java.util.Locale
 import java.util.TimeZone
@@ -61,12 +62,12 @@ internal object TideWords {
   }
 
   /** A height of tide, always to the tenth, so that a column of them lines up: « 8,0 m », « 8.0 m » in English. */
-  fun metres(m: Double): String = "${tenths(m)}${NBSP}m"
+  fun metres(m: Double): String = "${tenths(m)}$NBSP${Units.seaUnit()}"
 
   /** A height above or under the mean level of the sea: « +2,3 m », « −2,2 m ». */
-  fun level(m: Double): String = "${if (m >= 0.05) "+" else if (m <= -0.05) "−" else ""}${tenths(abs(m))}${NBSP}m"
+  fun level(m: Double): String = "${if (Units.height.of(m) >= 0.05) "+" else if (Units.height.of(m) <= -0.05) "−" else ""}${tenths(abs(m))}$NBSP${Units.seaUnit()}"
 
-  private fun tenths(m: Double): String = String.format(Locale.ROOT, "%.1f", m).let { if (Lang.en) it else it.replace('.', ',') }
+  private fun tenths(m: Double): String = String.format(Locale.ROOT, "%.1f", Units.height.of(m)).let { if (Lang.en) it else it.replace('.', ',') }
 
   /** What a gauge measures more or less than computed: « +17 cm », « −4 cm ». */
   fun gap(cm: Int): String = "${if (cm > 0) "+" else if (cm < 0) "−" else ""}${abs(cm)}${NBSP}cm"

@@ -23,7 +23,7 @@ object GustWords {
 
   /** « Plus de 70 km/h · dans les 6 h ». */
   fun gustRule(kmh: Int): String =
-    Lang.pick("Plus de $kmh${NBSP}km/h · dans les 6${NBSP}h", "Over $kmh${NBSP}km/h · within 6${NBSP}h")
+    Lang.pick("Plus de ${Units.speed(kmh.toDouble())} · dans les 6${NBSP}h", "Over ${Units.speed(kmh.toDouble())} · within 6${NBSP}h")
 
   /** « Même petite · dans les 6 h ». */
   val HAIL_RULE: String
@@ -33,7 +33,7 @@ object GustWords {
   fun sheetTitle(place: String): String = Lang.pick("Rafales et grêle à $place", "Gusts and hail in $place")
 
   /** « 70 km/h »: a threshold chip, its unit only on the one chosen (as the sketch). */
-  fun chip(kmh: Int, chosen: Boolean): String = if (chosen) "$kmh${NBSP}km/h" else "$kmh"
+  fun chip(kmh: Int, chosen: Boolean): String = if (chosen) Units.speed(kmh.toDouble()) else Units.windFigure(kmh.toDouble())
 
   /**
    * The summary of the sheet (G): what will happen, in one sentence, for what is ticked ([kmh] null: no gusts; [hail] false: no
@@ -43,15 +43,15 @@ object GustWords {
     if (Lang.en) {
       val what =
         when {
-          kmh != null && hail -> "gusts over $kmh${NBSP}km/h or hail"
-          kmh != null -> "gusts over $kmh${NBSP}km/h"
+          kmh != null && hail -> "gusts over ${Units.speed(kmh.toDouble())} or hail"
+          kmh != null -> "gusts over ${Units.speed(kmh.toDouble())}"
           hail -> "hail"
           else -> return null
         }
       val calm =
         when {
-          kmh != null && hail -> "under ${kmh - GustAlert.RETURN_KMH}${NBSP}km/h, no hail"
-          kmh != null -> "under ${kmh - GustAlert.RETURN_KMH}${NBSP}km/h"
+          kmh != null && hail -> "under ${Units.speed((kmh - GustAlert.RETURN_KMH).toDouble())}, no hail"
+          kmh != null -> "under ${Units.speed((kmh - GustAlert.RETURN_KMH).toDouble())}"
           else -> "no hail"
         }
       return "Alerts once per episode if AROME-PI forecasts $what in $place within 6${NBSP}h. No new alert until the forecast " +
@@ -60,15 +60,15 @@ object GustWords {
     }
     val what =
       when {
-        kmh != null && hail -> "des rafales de plus de $kmh${NBSP}km/h ou de la grêle"
-        kmh != null -> "des rafales de plus de $kmh${NBSP}km/h"
+        kmh != null && hail -> "des rafales de plus de ${Units.speed(kmh.toDouble())} ou de la grêle"
+        kmh != null -> "des rafales de plus de ${Units.speed(kmh.toDouble())}"
         hail -> "de la grêle"
         else -> return null
       }
     val calm =
       when {
-        kmh != null && hail -> "sous ${kmh - GustAlert.RETURN_KMH}${NBSP}km/h, sans grêle"
-        kmh != null -> "sous ${kmh - GustAlert.RETURN_KMH}${NBSP}km/h"
+        kmh != null && hail -> "sous ${Units.speed((kmh - GustAlert.RETURN_KMH).toDouble())}, sans grêle"
+        kmh != null -> "sous ${Units.speed((kmh - GustAlert.RETURN_KMH).toDouble())}"
         else -> "sans grêle"
       }
     return "Je vous préviens une fois par épisode si AROME-PI prévoit à $place, dans les 6${NBSP}h, $what. Pas de nouvelle " +
@@ -137,10 +137,10 @@ object GustWords {
     val at = Words.clock(e.eventUtc, offsetS)
     val what =
       if (Lang.en) {
-        if (e.kind == Bells.GUSTS_SOON) e.amount?.let { "gusts at ${Math.round(it)}${NBSP}km/h from $at" } ?: "gusts from $at"
+        if (e.kind == Bells.GUSTS_SOON) e.amount?.let { "gusts at ${Units.speed(it)} from $at" } ?: "gusts from $at"
         else "possible hail around $at"
       } else {
-        if (e.kind == Bells.GUSTS_SOON) e.amount?.let { "rafales à ${Math.round(it)}${NBSP}km/h dès $at" } ?: "rafales dès $at"
+        if (e.kind == Bells.GUSTS_SOON) e.amount?.let { "rafales à ${Units.speed(it)} dès $at" } ?: "rafales dès $at"
         else "grêle possible vers $at"
       }
     return "$what · ${outcome(e.outcome)}"

@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainRate
+import fr.auxfilsdesidees.vigie.ui.Units
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.asin
@@ -853,7 +854,7 @@ object HomeBoard {
     if (Lang.en) ClockDate("${c.month}$NBSP${c.day}", "", "") else ClockDate(c.day.toString(), if (c.day == 1) "er" else "", "$NBSP${c.month}")
 
   /** « ressenti 10° », « feels like 10° ». */
-  fun feelsLike(t: Double): String = "${Lang.pick("ressenti", "feels like")} ${fmt(t)}°"
+  fun feelsLike(t: Double): String = "${Lang.pick("ressenti", "feels like")} ${Units.deg(t)}"
 
   fun clock(now: Long, offsetS: Int): Clock {
     val local = now + offsetS
@@ -914,8 +915,8 @@ object HomeBoard {
   fun gauges(p: PointNow, now: Long): List<Gauge> {
     val out = ArrayList<Gauge>()
     p.windKmh?.let { v ->
-      val sub = listOfNotNull(p.windDeg?.let(::sector), p.gustKmh?.let { "${gustsAbbr()} ${fmt(it)}" }).joinToString(" · ")
-      out += Gauge(GaugeKind.Wind, fmt(v), " km/h", sub, windTone(v), v, p.windDeg)
+      val sub = listOfNotNull(p.windDeg?.let(::sector), p.gustKmh?.let { "${gustsAbbr()} ${Units.windFigure(it)}" }).joinToString(" · ")
+      out += Gauge(GaugeKind.Wind, Units.windFigure(v), " ${Units.windUnit()}", sub, windTone(v), v, p.windDeg)
     }
     p.pressureHpa?.let { v ->
       val n = notch(BARO_FROM, v)

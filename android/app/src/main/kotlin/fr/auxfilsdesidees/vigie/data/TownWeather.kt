@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.data
 
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -313,7 +314,7 @@ object TownWeather {
   /** The picture of a pill: the same for the same reading, name and kind, drawn once. */
   fun pillKey(r: TownReading, name: String, kind: TownKind = TownKind.Town): String {
     val prefix = if (kind == TownKind.Town) "vigie-town:" else "vigie-town:${kind.wire}:"
-    return "$prefix${r.kind}:${HomeBoard.fmt(r.temp)}:${r.tempMin?.let { HomeBoard.fmt(it) } ?: "-"}:" +
+    return "$prefix${Units.mark()}${r.kind}:${HomeBoard.fmt(r.temp)}:${r.tempMin?.let { HomeBoard.fmt(it) } ?: "-"}:" +
       "${if (rainShown(r)) rainFigure(r.rainMm) else "-"}:${r.wind?.let { HomeBoard.fmt(it) } ?: "-"}:${r.windDeg?.let { windStep(it) } ?: "-"}:$name"
   }
 

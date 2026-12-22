@@ -131,22 +131,24 @@ internal fun GustHailSheet(viewModel: HomeViewModel, ask: GustAsk, onClose: () -
   val place = app.choices.places.firstOrNull { it.key == key }
   val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = SheetColor, contentColor = VigieColors.Text) {
-    Column(
-      Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      when {
-        place == null -> Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
-        place.place.here -> {
-          Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-          SheetHint(GustWords.OFFICIAL)
-          Text(HERE_GUST_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-          SaveHere(viewModel, place, GUST_SAVE) { k -> key = k }
-        }
-        else -> {
-          Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-          SheetHint(GustWords.OFFICIAL)
-          GustHailQuestions(viewModel, place, gustsFirst = ask.gusts, hailFirst = ask.hail, onClose = onClose)
+    PageSize {
+      Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        when {
+          place == null -> Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
+          place.place.here -> {
+            Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+            SheetHint(GustWords.OFFICIAL)
+            Text(HERE_GUST_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+            SaveHere(viewModel, place, GUST_SAVE) { k -> key = k }
+          }
+          else -> {
+            Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+            SheetHint(GustWords.OFFICIAL)
+            GustHailQuestions(viewModel, place, gustsFirst = ask.gusts, hailFirst = ask.hail, onClose = onClose)
+          }
         }
       }
     }

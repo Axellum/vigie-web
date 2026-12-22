@@ -476,8 +476,8 @@ private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit,
   ) {
     Column(
       Modifier.fillMaxSize().verticalScroll(scroll).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
-        .padding(horizontal = evenSide() + 16.dp, vertical = 6.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp),
+        .padding(horizontal = evenSide() + gapSide(), vertical = 6.dp),
+      verticalArrangement = Arrangement.spacedBy(gapDp(14)),
     ) {
       CompositionLocalProvider(LocalPageScroll provides scroll) { content() }
       Spacer(Modifier.height(8.dp))
@@ -585,22 +585,24 @@ private fun CardHead(
               shape = RoundedCornerShape(12.dp),
               containerColor = VigieColors.Bar.copy(alpha = 1f),
             ) {
-              PlacesMenuItems(
-                menu.app,
-                followed?.key,
-                onPick = {
-                  open = false
-                  menu.select(it)
-                },
-                onMap = {
-                  open = false
-                  menu.onMap()
-                },
-                onManage = {
-                  open = false
-                  menu.onManage()
-                },
-              )
+              PageSize {
+                PlacesMenuItems(
+                  menu.app,
+                  followed?.key,
+                  onPick = {
+                    open = false
+                    menu.select(it)
+                  },
+                  onMap = {
+                    open = false
+                    menu.onMap()
+                  },
+                  onManage = {
+                    open = false
+                    menu.onManage()
+                  },
+                )
+              }
             }
           }
         }

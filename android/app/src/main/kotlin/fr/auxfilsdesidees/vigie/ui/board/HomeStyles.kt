@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.em
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.StripStyle
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.curveTop
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.windArrow
@@ -111,7 +112,7 @@ private fun DrawScope.arrowLine(m: TextMeasurer, text: AnnotatedString, sizePx: 
 /** The wind with its unit in small after it (« 28 km/h »): the speed in its colour ([WindInk]), the unit grey. */
 private fun windText(pal: BoardPalette, w: WindInk, unitEm: Float): AnnotatedString = buildAnnotatedString {
   withStyle(SpanStyle(color = w.colour)) { append(w.text) }
-  withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Medium, fontSize = unitEm.em)) { append(" km/h") }
+  withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Medium, fontSize = unitEm.em)) { append(" ${Units.windUnit()}") }
 }
 
 /** The colour of the rain of a day: the class of its wettest hour [peak] (the first without one; the card's `dayRainTone`). */
@@ -268,7 +269,7 @@ internal class AiryHourPlan(p: PointNow, val now: Long, val strip: HomeBoard.Hou
       StripCell(
         rain = hourSaid(pal, slices, x.ts, x.ts + span, x.chance),
         wind = windInk(pal, x.wind),
-        gust = x.gust?.takeIf { gusty(x.wind, it) }?.let { Ink("${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(it)}", pal.stripTone(Step.Gust, it) ?: pal.t3) },
+        gust = x.gust?.takeIf { gusty(x.wind, it) }?.let { Ink("${HomeBoard.gustsAbbr()}$NBSP${Units.windFigure(it)}", pal.stripTone(Step.Gust, it) ?: pal.t3) },
       )
     }
   }
@@ -433,7 +434,7 @@ internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayC
         sun = d.sunshineH?.let { Ink(HomeBoard.sunHoursText(it, tight), sunInk(pal, i, paints)) },
         rain = d.rainMm?.let { mm -> if (mm >= 0.5) Ink(HomeBoard.dayRainText(mm)!!, dayRainTone(pal, rainPeaks[i])) else Ink(HomeBoard.dryWord(), pal.t3) },
         wind = windInk(pal, d.windMax),
-        gust = d.gust?.takeIf { hasG }?.let { gustInk(pal, it, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(it)}") },
+        gust = d.gust?.takeIf { hasG }?.let { gustInk(pal, it, "${HomeBoard.gustsAbbr()}$NBSP${Units.windFigure(it)}") },
       )
     }
   }
@@ -571,7 +572,7 @@ internal class ClassicHourPlan(p: PointNow, val now: Long, val strip: HomeBoard.
         rain = if (wet) Ink(HomeBoard.fmt(mm, if (mm < 9.95) 1 else 0), pal.stripTone(Step.Rain, mm) ?: pal.rainLight) else null,
         chance = x.chance?.takeIf { !wet && it >= 10 }?.let { Ink("${HomeBoard.fmt(it)}$NBSP%", pal.stripTone(Step.Chance, it) ?: pal.t3, false) },
         wind = windInk(pal, x.wind),
-        gust = x.gust?.takeIf { gusty(x.wind, it) }?.let { gustInk(pal, it, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(it)}") },
+        gust = x.gust?.takeIf { gusty(x.wind, it) }?.let { gustInk(pal, it, "${HomeBoard.gustsAbbr()}$NBSP${Units.windFigure(it)}") },
       )
     }
   }
@@ -606,7 +607,7 @@ internal fun DrawScope.drawClassicHours(m: TextMeasurer, h: ClassicHourPlan, pal
   h.slots.forEachIndexed { i, x ->
     val cx = cw * (i + 0.5f)
     familyIcon(x.kind, cx * k, (tops[0] + 15) * k, 30f * k, pal)
-    label(m, "${HomeBoard.fmt(x.temp)}°", cx * k, tops[1], 17f, pal.temperature(x.temp), lineHeight = 1.15f)
+    label(m, Units.deg(x.temp), cx * k, tops[1], 17f, pal.temperature(x.temp), lineHeight = 1.15f)
     val c = cells[i]
     val mid = tops[2] + 7
     c.rain?.let {
@@ -675,7 +676,7 @@ internal class ClassicDayPlan(
         chance = d.chance?.takeIf { wet && roomy }?.let { Ink("${HomeBoard.fmt(it)}$NBSP%", pal.stripTone(Step.Chance, it) ?: pal.t3, false) },
         sun = d.sunshineH?.let { s -> Ink(HomeBoard.sunHoursText(s, cw < 64), if (s >= 0.05) pal.stripTone(Step.Sun, s) ?: pal.t3 else pal.t4) },
         wind = windInk(pal, d.windMax),
-        gust = d.gust?.takeIf { hasG }?.let { gustInk(pal, it, "${HomeBoard.gustsAbbr()}$NBSP${HomeBoard.fmt(it)}") },
+        gust = d.gust?.takeIf { hasG }?.let { gustInk(pal, it, "${HomeBoard.gustsAbbr()}$NBSP${Units.windFigure(it)}") },
       )
     }
   }
@@ -705,8 +706,8 @@ internal fun DrawScope.drawClassicDays(m: TextMeasurer, h: ClassicDayPlan, pal: 
     val cx = cw * (i + 0.5f)
     familyIcon(d.kind, cx * k, (tops[0] + 19) * k, 38f * k, pal)
     // The high and the low on one baseline, 6 px apart.
-    val hiT = measured(m, AnnotatedString("${HomeBoard.fmt(d.tmax)}°"), 18f, pal.temperature(d.tmax))
-    val loT = measured(m, AnnotatedString("${HomeBoard.fmt(d.tmin)}°"), 15f, pal.temperature(d.tmin), FontWeight.Medium)
+    val hiT = measured(m, AnnotatedString(Units.deg(d.tmax)), 18f, pal.temperature(d.tmax))
+    val loT = measured(m, AnnotatedString(Units.deg(d.tmin)), 15f, pal.temperature(d.tmin), FontWeight.Medium)
     val left = cx * k - (hiT.size.width + 6 * k + loT.size.width) / 2
     val base = (tops[1] + 16.5f) * k
     drawText(hiT, topLeft = Offset(left, base - hiT.firstBaseline))
@@ -803,7 +804,7 @@ private fun DropLegend(pal: BoardPalette) {
     Canvas(Modifier.size(10.dp)) { dropGlyph(0f, 0f, 10f, pal.stripTone(Step.Rain, 1.0) ?: pal.rainLight) }
     Text("mm", color = pal.t4, fontSize = fs(10f), maxLines = 1, modifier = Modifier.padding(start = 3.dp))
     Canvas(Modifier.padding(start = 8.dp, end = 3.dp).size(22.dp, 7.dp)) { drawRoundRect(Brush.horizontalGradient(wind), cornerRadius = CornerRadius(3.dp.toPx())) }
-    Text("km/h", color = pal.t4, fontSize = fs(10f), maxLines = 1)
+    Text(Units.windUnit(), color = pal.t4, fontSize = fs(10f), maxLines = 1)
   }
 }
 

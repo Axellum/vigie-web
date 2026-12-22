@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Velocity
 import fr.auxfilsdesidees.vigie.data.IconStyle
+import fr.auxfilsdesidees.vigie.ui.Units
 import java.util.Locale
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.curveTop
@@ -173,7 +174,7 @@ internal fun DrawScope.drawFreeze(m: TextMeasurer, pal: BoardPalette, f: FreezeL
   val c = pal.temperature(0.0)
   // The dashes one by one: a dash effect on a line is not drawn before Android 9 (a plain line on the emulator of Android 8.0).
   for ((a, b) in f.dashes) drawLine(c, Offset(a * k, f.y * k), Offset(b * k, f.y * k), strokeWidth = 1.3f * k)
-  textAt(m, "0°", 3f, f.y - 3, 10f, c, FontWeight.Bold)
+  textAt(m, Units.deg(0.0), 3f, f.y - 3, 10f, c, FontWeight.Bold)
 }
 
 /** The three rows of clouds of a step centred on [x] (px), [wd] wide, in rows from [top]: high, middle, low; a level not given draws nothing. */
@@ -302,7 +303,7 @@ internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPal
   // The wind, grey (colour only where it says something): its arrow and speed, a strong gust under it in its colour.
   list.forEachIndexed { i, x ->
     val cx = cw * (i + 0.5f) * k
-    val speed = m.measure(HomeBoard.fmt(x.wind), TextStyle(color = pal.t2, fontSize = 12f.dp.toSp(), fontWeight = FontWeight.Bold))
+    val speed = m.measure(Units.windFigure(x.wind), TextStyle(color = pal.t2, fontSize = 12f.dp.toSp(), fontWeight = FontWeight.Bold))
     val arrow = if (x.deg != null) 13f * k else 0f
     val left = cx - (arrow + speed.size.width) / 2
     val mid = (h.yWind + 7.5f) * k
@@ -310,7 +311,7 @@ internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPal
     drawText(speed, topLeft = Offset(left + arrow, mid - speed.size.height / 2f))
     val g = x.gust
     val gc = g?.let { pal.gust(it) }
-    if (g != null && gc != null) label(m, HomeBoard.fmt(g), cx, h.yWind + 15f, 10f, gc, FontWeight.Bold, 1.25f)
+    if (g != null && gc != null) label(m, Units.windFigure(g), cx, h.yWind + 15f, 10f, gc, FontWeight.Bold, 1.25f)
   }
   // The hour; the first slot of a day says the day's name, after a dashed line.
   list.forEachIndexed { i, x ->
@@ -410,8 +411,8 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
     val roomy = d.windMax != null && cw >= (if (d.windMax >= 100) 66 else 58)
     val wind = buildAnnotatedString {
       if (d.windMax != null) {
-        withStyle(SpanStyle(color = pal.t2, fontWeight = FontWeight.Bold)) { append(HomeBoard.fmt(d.windMax)) }
-        withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Medium, fontSize = (if (h.tight) 8f else 9f).dp.toSp())) { append(" km/h") }
+        withStyle(SpanStyle(color = pal.t2, fontWeight = FontWeight.Bold)) { append(Units.windFigure(d.windMax)) }
+        withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Medium, fontSize = (if (h.tight) 8f else 9f).dp.toSp())) { append(" ${Units.windUnit()}") }
       }
     }
     val size = 12f
@@ -423,7 +424,7 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
     drawText(r1, topLeft = Offset(left + arrow, mid - r1.size.height / 2f))
     if (h.hasG && d.gust != null) {
       val gc = pal.gust(d.gust)
-      label(m, "${HomeBoard.gustsAbbr()} ${HomeBoard.fmt(d.gust)}", cx * k, yR + 26 + 2 + 3 + 14 + 2, 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Medium)
+      label(m, "${HomeBoard.gustsAbbr()} ${Units.windFigure(d.gust)}", cx * k, yR + 26 + 2 + 3 + 14 + 2, 10f, gc ?: pal.t3, if (gc != null) FontWeight.Bold else FontWeight.Medium)
     }
   }
 }

@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.ShortStep
@@ -295,7 +296,7 @@ object DetailsBoard {
           points = pts,
           y80 = if (lo < 80 && 80 < hi) y(80.0) else null,
           peak = best,
-          peakText = "${HomeBoard.fmt(best.v)} ${Lang.pick("à", "at")} ${HomeBoard.hm(best.ts, off)}",
+          peakText = "${Units.windFigure(best.v)} ${Lang.pick("à", "at")} ${HomeBoard.hm(best.ts, off)}",
           peakLeft = if (best.x > w - 100) null else maxOf(0f, best.x - 6),
           peakRight = if (best.x > w - 100) best.x + 6 else null,
           peakTop = if (best.y >= 22) best.y - 22 else best.y + 7,
@@ -492,21 +493,25 @@ object DetailsBoard {
 
   private class RowSpec(val key: String, val label: String, val tone: String, val always: Boolean)
 
-  private val ROWS =
-    listOf(
+  /** 30 and 50 knots, the thresholds of the ensembles, in km/h. */
+  private const val KT30 = 55.56
+  private const val KT50 = 92.6
+
+  private val ROWS
+    get() = listOf(
       RowSpec("rain_1mm_pct", "Pluie ≥${NBSP}1${NBSP}mm", "rain", true),
-      RowSpec("gust_30kt_pct", "Rafales ≥${NBSP}56", "orange", true),
-      RowSpec("gust_50kt_pct", "Rafales ≥${NBSP}93", "red", false),
+      RowSpec("gust_30kt_pct", "Rafales ≥${NBSP}${Units.windFigure(KT30)}", "orange", true),
+      RowSpec("gust_50kt_pct", "Rafales ≥${NBSP}${Units.windFigure(KT50)}", "red", false),
       RowSpec("storm_pct", "Orage", "yellow", true),
       RowSpec("snow_1mm_pct", "Neige ≥${NBSP}1${NBSP}mm", "t2", false),
       RowSpec("hail_pct", "Grêle", "t2", false),
     )
 
-  private val ROWS_EN =
-    listOf(
+  private val ROWS_EN
+    get() = listOf(
       RowSpec("rain_1mm_pct", "Rain ≥${NBSP}1${NBSP}mm", "rain", true),
-      RowSpec("gust_30kt_pct", "Gusts ≥${NBSP}56", "orange", true),
-      RowSpec("gust_50kt_pct", "Gusts ≥${NBSP}93", "red", false),
+      RowSpec("gust_30kt_pct", "Gusts ≥${NBSP}${Units.windFigure(KT30)}", "orange", true),
+      RowSpec("gust_50kt_pct", "Gusts ≥${NBSP}${Units.windFigure(KT50)}", "red", false),
       RowSpec("storm_pct", "Storm", "yellow", true),
       RowSpec("snow_1mm_pct", "Snow ≥${NBSP}1${NBSP}mm", "t2", false),
       RowSpec("hail_pct", "Hail", "t2", false),
@@ -569,7 +574,7 @@ object DetailsBoard {
       MINUTES_FOOT - minuteBar(RainRate.HEAVY) to Lang.pick("forte", "heavy"),
       MINUTES_FOOT - minuteBar(RainRate.MODERATE) to Lang.pick("modérée", "moderate"),
     )
-  fun gustsUnitLabel(): String = Lang.pick("rafales km/h", "gusts km/h")
+  fun gustsUnitLabel(): String = Lang.pick("rafales ${Units.windUnit()}", "gusts ${Units.windUnit()}")
   fun gustsBellLabel(on: Boolean): String = if (on) Lang.pick("Rafales : alerte réglée", "Gusts: alert set") else Lang.pick("Me prévenir des rafales", "Alert me for gusts")
   fun hailPrefix(hasValue: Boolean): String = if (hasValue) Lang.pick("grêle$NBSP: ", "hail: ") else Lang.pick("grêle", "hail")
   fun hailBellLabel(on: Boolean): String = if (on) Lang.pick("Grêle : alerte réglée", "Hail: alert set") else Lang.pick("Me prévenir de la grêle", "Alert me for hail")

@@ -233,7 +233,7 @@ class NearbyBoardTest {
 
   @Test
   fun `the wind of an area is the 10 m wind of the model, never the summit's`() {
-    assertEquals("ressenti −12° · vent (10${nb}m) 15 km/h", NearbyBoard.feelsWindLine(-12.0, 15.0))
+    assertEquals("ressenti −12° · vent (10${nb}m) 15\u00A0km/h", NearbyBoard.feelsWindLine(-12.0, 15.0))
     assertEquals("2${nb}486${nb}m · vent à 10${nb}m", NearbyBoard.hoursTopNote(2486))
     assertEquals("vent à 10${nb}m", NearbyBoard.hoursTopNote(null))
     assertEquals("1${nb}047${nb}m · iso 0 en km · vent à 10${nb}m", NearbyBoard.hoursBottomNote(1047, true))

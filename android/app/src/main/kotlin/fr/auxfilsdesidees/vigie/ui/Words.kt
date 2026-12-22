@@ -70,11 +70,10 @@ object Words {
   /** « 14° », « −3° » (typographic minus), never « −0° ». */
   fun degrees(c: Double?): String {
     if (c == null) return "—"
-    val n = c.roundToInt()
-    return if (n < 0) "−${-n}°" else "$n°"
+    return Units.deg(c)
   }
 
-  fun kmh(v: Double?): String = if (v == null) "—" else "${v.roundToInt()}${NBSP}km/h"
+  fun kmh(v: Double?): String = if (v == null) "—" else Units.speed(v)
 
   /** A distance: one decimal under 10 km (« 4,2 km », « 4.2 km » in English), whole kilometres beyond. */
   fun km(d: Double): String {
@@ -572,7 +571,7 @@ object Words {
    */
   fun dayWind(d: fr.auxfilsdesidees.vigie.data.Day?, far: Boolean, hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?> = emptyList()): String? {
     val wind = maxOf(d?.windMaxKmh ?: return null, hours.maxOfOrNull { it?.windKmh ?: 0.0 } ?: 0.0)
-    val gust = listOfNotNull(d.gustMax, hours.mapNotNull { it?.gustKmh }.maxOrNull()).maxOrNull()?.takeIf { it > wind }?.roundToInt()
+    val gust = listOfNotNull(d.gustMax, hours.mapNotNull { it?.gustKmh }.maxOrNull()).maxOrNull()?.takeIf { it > wind }?.let { Units.windFigure(it) }
     return if (Lang.en) "Wind of the day: ${kmh(wind)}${gust?.let { ", gusts $it" }.orEmpty()}.${if (far) " No hour by hour this far." else ""}"
     else "Vent du jour : ${kmh(wind)}${gust?.let { ", rafales $it" }.orEmpty()}.${if (far) " Pas d'heure par heure si loin." else ""}"
   }
