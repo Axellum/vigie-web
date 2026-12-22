@@ -215,7 +215,7 @@ describe('a device and its places', () => {
 	});
 
 	it('takes the word of the app that the place following the phone moved: its baseline is done, with what is still in force', async () => {
-		const here = { name: 'Lorient', lat: 47.7483, lon: -3.3702 };
+		const here = lorient;
 		const vannes = { name: 'Vannes', lat: 47.66, lon: -2.76 };
 		// Said of a place with a bell only, and only when it is true.
 		expect(device([{ ...here, moved: true }]).places[0].moved).toBe(true);

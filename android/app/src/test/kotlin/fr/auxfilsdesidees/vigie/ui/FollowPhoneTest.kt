@@ -306,7 +306,7 @@ class FollowPhoneTest {
 
   @Test
   fun `with the app open and another place shown, « Ici » follows all the same`() = runTest {
-    val paris = FollowedPlace(Place("Paris", 48.8534, 2.3488), emptyList())
+    val paris = FollowedPlace(Place("Paris", 48.85, 2.35), emptyList())
     val store = PlacesStore(Memory()).apply { save(Choices(listOf(home, paris), 1)) }
     val vm = HomeViewModel(repository, store, phone = { fix(14.44 to -60.88) }, clock = { nowMs })
     vm.refreshForRain()
@@ -423,7 +423,7 @@ class FollowPhoneTest {
   @Test
   fun `« Utiliser ma position » dates « Ici » by the position found, and by nothing when none was`() = runTest {
     nowMs = 1_000_000_000L
-    val fixed = FollowedPlace(Place("Paris", 48.8534, 2.3488), emptyList())
+    val fixed = FollowedPlace(Place("Paris", 48.85, 2.35), emptyList())
     val (vm, kv) = model(Choices(listOf(fixed), 0), null)
     vm.located(1_000_000L - 40)
     assertTrue(vm.addPlace(Place("", 14.44, -60.88, here = true), emptyList()))

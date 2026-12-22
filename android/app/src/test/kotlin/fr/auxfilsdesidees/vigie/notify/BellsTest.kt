@@ -240,7 +240,7 @@ class BellsTest {
   fun `the server is told that « Ici » moved, once, and never of another place`() = runTest {
     val prefs = Memory()
     val site = Site()
-    val auray = at(here, "Auray", 47.6687, -2.9815)
+    val auray = at(here, "Auray", 47.67, -2.98)
     val c = Choices(listOf(lorient, here), 0).bell(0, Bell.YELLOW).bell(1, Bell.YELLOW)
     sync(prefs, site).sync(c, null)
     assertEquals(emptyList<String>(), site.moved())
@@ -261,7 +261,7 @@ class BellsTest {
     val site = Site()
     val c = Choices(listOf(here), 0).bell(0, Bell.YELLOW)
     sync(prefs, site).sync(c, null)
-    val moved = Choices(listOf(at(here, "Auray", 47.6687, -2.9815)), 0).bell(0, Bell.YELLOW)
+    val moved = Choices(listOf(at(here, "Auray", 47.67, -2.98)), 0).bell(0, Bell.YELLOW)
     val down = BellSync(prefs, BellServer("$SITE/") { _, _, _, _ -> Answer(502, "") }) { "token-1" }
     try {
       down.sync(moved, null)
@@ -277,7 +277,7 @@ class BellsTest {
   fun `the bell of « Ici » switched off, moved and on again starts anew`() = runTest {
     val prefs = Memory()
     val site = Site()
-    val auray = at(here, "Auray", 47.6687, -2.9815)
+    val auray = at(here, "Auray", 47.67, -2.98)
     sync(prefs, site).sync(Choices(listOf(lorient, here), 0).bell(0, Bell.YELLOW).bell(1, Bell.YELLOW), null)
     sync(prefs, site).sync(Choices(listOf(lorient, here), 0).bell(0, Bell.YELLOW), null)
     sync(prefs, site).sync(Choices(listOf(lorient, auray), 0).bell(0, Bell.YELLOW).bell(1, Bell.YELLOW), null)
@@ -294,9 +294,9 @@ class BellsTest {
     val site = Site().apply { old = true }
     val rainy = lorient.copy(rain = RainAlert())
     sync(prefs, site).sync(Choices(listOf(rainy, here), 0).bell(1, Bell.YELLOW), null)
-    sync(prefs, site).sync(Choices(listOf(rainy, at(here, "Auray", 47.6687, -2.9815)), 0).bell(1, Bell.YELLOW), null)
+    sync(prefs, site).sync(Choices(listOf(rainy, at(here, "Auray", 47.67, -2.98)), 0).bell(1, Bell.YELLOW), null)
     assertEquals(listOf("Auray"), site.moved())
-    sync(prefs, site).sync(Choices(listOf(rainy, at(here, "Auray", 47.6687, -2.9815)), 0).bell(1, Bell.YELLOW), null)
+    sync(prefs, site).sync(Choices(listOf(rainy, at(here, "Auray", 47.67, -2.98)), 0).bell(1, Bell.YELLOW), null)
     assertEquals(emptyList<String>(), site.moved())
   }
 
@@ -308,7 +308,7 @@ class BellsTest {
     sync(prefs, site).sync(c, null)
     prefs.map.remove(BellSync.KEY_HERE) // as an earlier version left it
     sync(prefs, site).noteHere(c)
-    val moved = Choices(listOf(at(here, "Auray", 47.6687, -2.9815)), 0).bell(0, Bell.YELLOW)
+    val moved = Choices(listOf(at(here, "Auray", 47.67, -2.98)), 0).bell(0, Bell.YELLOW)
     // Noted once: a later start, with « Ici » moved and not yet told, does not note it again.
     sync(prefs, site).noteHere(moved)
     sync(prefs, site).sync(moved, null)
