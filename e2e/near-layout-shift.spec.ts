@@ -87,7 +87,7 @@ test('the home page opened with a place does not jump while it loads', async ({ 
 // whole coast. Before their rooms, on a phone: 0.35 and 0.11 (22 December 2026).
 for (const [path, lines] of [
 	['surf', 'a sentence of three lines, then of four'],
-	['boat', 'a sentence of two lines, then of three']
+	['kite', 'a sentence of one line, then of three']
 ])
 	test(`the sea page of the ${path} opened with a place does not jump while it loads: ${lines}`, async ({
 		page,
