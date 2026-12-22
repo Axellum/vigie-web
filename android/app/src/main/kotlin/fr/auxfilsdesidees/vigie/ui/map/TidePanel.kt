@@ -68,7 +68,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.MoonSun
 import fr.auxfilsdesidees.vigie.data.TideDay
@@ -684,8 +683,8 @@ internal fun TidePortBody(port: TidePort, tide: TideFieldModel.State) {
         }
       }
       now.nextHigh?.takeIf { now.rangeM >= TidePorts.HARDLY_ANY_M }?.let { TidePorts.coefficientOf(coefficients, it.timeUtc) }?.let { c ->
-        val name = stringResource(R.string.map_tides_why_coefficient).replaceFirstChar(Char::uppercase) + Lang.pick(" : ", ": ")
-        Text("$name$c · ${TideWords.force(TidePorts.force(c))}", color = VigieColors.Text2, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        // Said of which high water: the coefficient changes from one to the next, and the one going on may already be another.
+        Text(stringResource(R.string.map_tides_port_coefficient, c, TideWords.force(TidePorts.force(c))), color = VigieColors.Text2, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
       }
     }
     TideNote(stringResource(R.string.map_tides_port_limits))
