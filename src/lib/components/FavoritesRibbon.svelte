@@ -5,6 +5,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { currentAddress } from '#lib/address.js';
 	import { FOLLOWED_EVENT, FOLLOWED_KEY, readFollowed, sameSpot, type FollowedPlace } from '#lib/followed.js';
 	import {
 		cellKey,
@@ -29,8 +30,8 @@
 	let now = $state<Record<string, FavoriteNow>>({});
 	let locating = $state(false);
 	const path = $derived(page.url.pathname);
-	// The place in the address of the page, to mark its chip (the router keeps page.url in step with the address).
-	const shown = $derived(parsePlace(page.url.hash));
+	// The place in the address of the page, to mark its chip.
+	const shown = $derived(parsePlace(currentAddress().hash));
 	const href = (p: FollowedPlace) => placeTarget(path, placeHash(p, p.radiusKm, p.profile));
 	const label = (p: FollowedPlace) => p.name ?? `${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}`;
 
