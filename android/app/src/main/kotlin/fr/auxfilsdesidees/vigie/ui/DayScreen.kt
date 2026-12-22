@@ -178,7 +178,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   }
   DayBand(days, shown, today, daily, goTo)
   val sentence =
-    if (shown == today) Words.next12Hours(hours.mapNotNull { it.weather }, off) ?: daily[shown]?.let(Words::daySentence)
+    if (shown == today) PageWords.nextHours(p, now) ?: daily[shown]?.let(Words::daySentence)
     else Words.wholeDay(hours.map { it.weather }, off) ?: daily[shown]?.let(Words::daySentence)
   PageSentence(sentence, Modifier.daySwipe({ goTo(shown - 1) }, { goTo(shown + 1) }))
 
@@ -329,7 +329,7 @@ private fun DayBand(days: List<Long>, shown: Long, today: Long, daily: Map<Long,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp),
       ) {
-        Text(if (d == today) HomeBoard.todayShort() else "${HomeBoard.dayName(d)} ${HomeBoard.dayOfMonth(d)}", color = if (on) pal.chosenInk else pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(if (d == today) HomeBoard.todayShort() else "${HomeBoard.dayName(d)} ${HomeBoard.dayOfMonth(d)}", color = if (on) pal.chosenInk else pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Bold, maxLines = 1)
         if (day?.code != null) FamilyIcon(HomeBoard.wmoKind(day.code), 28.dp, pal) else Spacer(Modifier.size(28.dp))
         Text(day?.tmaxC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.tmaxC), fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1)
         Text(day?.tminC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.tminC), fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1)

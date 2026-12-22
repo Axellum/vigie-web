@@ -1847,7 +1847,7 @@ private fun ChoiceRow(on: Boolean, name: String, detail: String? = null, busy: B
     Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
       when {
         busy -> CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-        on -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = VigieColors.Accent, modifier = Modifier.size(20.dp))
+        on -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = chosenEdge, modifier = Modifier.size(20.dp))
       }
     }
   }
@@ -2145,6 +2145,7 @@ private fun PhaseChoice(reach: String, forecast: Boolean, onObserved: () -> Unit
 
 @Composable
 private fun PhasePart(text: String, on: Boolean, dashed: Boolean, onClick: () -> Unit) {
+  val green = chosenEdge
   Box(
     Modifier.heightIn(min = 30.dp)
       .clip(RoundedCornerShape(50))
@@ -2154,7 +2155,7 @@ private fun PhasePart(text: String, on: Boolean, dashed: Boolean, onClick: () ->
         val stroke = 1.dp.toPx()
         val dash = if (dashed) PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null
         drawRoundRect(
-          VigieColors.Accent,
+          green,
           topLeft = Offset(stroke / 2, stroke / 2),
           size = Size(size.width - stroke, size.height - stroke),
           cornerRadius = CornerRadius(size.height / 2),

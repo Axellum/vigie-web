@@ -42,7 +42,7 @@ internal object SeaWind {
 
   fun unit(knots: Boolean): String = if (knots) Lang.pick("nd", "kn") else "km/h"
 
-  /** A speed of [kmh] in the unit chosen, to a tenth. */
+  /** A speed of [kmh] in the unit chosen, without a decimal. */
   fun speed(kmh: Double, knots: Boolean): String = "${HomeBoard.fmt(if (knots) kmh / KMH_PER_KNOT else kmh)}$NBSP${unit(knots)}"
 
   /**

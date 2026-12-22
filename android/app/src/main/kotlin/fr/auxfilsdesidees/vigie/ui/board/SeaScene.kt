@@ -33,7 +33,7 @@ object SeaScene {
   internal fun seaAt(b: Beach, t: Long): SeaHour? = hourOf(hourFrom(t)).let { h -> b.hours.firstOrNull { hourOf(it.timeUtc) == h } }
 
   /** The hour of the weather at the beach at [t]. */
-  private fun airAt(b: Beach, t: Long): BeachAirHour? = hourOf(hourFrom(t)).let { h -> b.weather?.hours?.firstOrNull { hourOf(it.timeUtc) == h } }
+  internal fun airAt(b: Beach, t: Long): BeachAirHour? = hourOf(hourFrom(t)).let { h -> b.weather?.hours?.firstOrNull { hourOf(it.timeUtc) == h } }
 
   /**
    * The height of the tide at [t]: between the two extremes around it on a half cosine (the card's `tideAtTime`), else the

@@ -330,10 +330,10 @@ internal fun SceneWordsView(lines: List<List<SeaScene.Span>>, pal: BoardPalette)
       val text = buildAnnotatedString {
         line.forEach { s ->
           if (s.tempC == null) append(s.text)
-          else withStyle(SpanStyle(color = pal.temperature(s.tempC, if (i == 0) 1 else 0))) { append(s.text) }
+          else withStyle(SpanStyle(color = pal.temperature(s.tempC))) { append(s.text) }
         }
       }
-      Text(text, color = pal.text, fontSize = fs(if (i == 0) 20f else 13f), fontWeight = if (i == 0) FontWeight.Bold else FontWeight.SemiBold, lineHeight = 1.25.em)
+      Text(text, color = pal.text, fontSize = fs(if (i == 0) 18f else 13f), fontWeight = if (i == 0) FontWeight.Bold else FontWeight.SemiBold, lineHeight = 1.25.em)
     }
   }
 }
@@ -353,7 +353,7 @@ internal fun chosenGrounds(pal: BoardPalette): List<Color> = cellGrounds(pal).ma
 internal fun cellInk(pal: BoardPalette, c: SeaScene.Cell, chosen: Boolean): Color {
   val raw =
     when (c.kind) {
-      "temp" -> c.v?.let { pal.temperature(it, 1) }
+      "temp" -> c.v?.let { pal.temperature(it) }
       "rain" -> pal.stripTone(Step.Rain, c.v)
       "wind" -> pal.stripTone(Step.Wind, c.v)
       "gust" -> pal.stripTone(Step.Gust, c.v)

@@ -265,7 +265,7 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
       Vigil.Status.NoSource,
       Vigil.Status.Unread -> WarningBanner(report, now, off, readTime) {}
     }
-    if (report.status == Vigil.Status.Warnings) PageSentence(PageWords.warnings(view.live, view.level))
+    if (report.status == Vigil.Status.Warnings) PageSentence(PageWords.warnings(view.live, view.level, now))
     view.live.forEach { WarningCard(it, now, off) }
     if (report.status == Vigil.Status.ExpiredUnknown) {
       report.expired.forEach { WarningCard(it, now, off, expired = true) }

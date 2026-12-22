@@ -131,17 +131,19 @@ fun SeaBoardView(
             if (note != null) Text(note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
             if (status != null) Text(status, color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
           } else {
-            SeaScene.seaAt(beach, now)?.let { PageSentence(PageWords.sea(it.waveM, it.windKmh)) }
-            // The tab of the beach, above its head as in the card: Plage, Surf or Vent, the same for every beach.
-            SeaTabsView(tab, pal) { tab = it }
-            HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)
-            if (note != null) Text(note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
             // The one cursor of the ribbon: the hour chosen (null: now), kept as its time so that it stays on its hour.
             var chosen by rememberSaveable(beach.spot.id) { mutableStateOf<Long?>(null) }
             val wide = w >= 600f
             val ribbon = remember(beach, now, offsetS, w, Lang.en) { SeaBoard.ribbon(beach, now, offsetS, w, wide) }
             val index = ribbon?.let { SeaBoard.ribbonIndex(it.hours, chosen) } ?: 0
             val at = ribbon?.let { SeaBoard.ribbonTime(it.hours, index, now) } ?: now
+            // At the hour chosen, as the scene and the tiles; in knots on the page of the wind when they are chosen.
+            val sea = SeaScene.seaAt(beach, at)
+            PageSentence(PageWords.sea(sea?.waveM, sea?.windKmh ?: SeaScene.airAt(beach, at)?.windKmh, tab == "wind" && knots))
+            // The tab of the beach, above its head as in the card: Plage, Surf or Vent, the same for every beach.
+            SeaTabsView(tab, pal) { tab = it }
+            HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)
+            if (note != null) Text(note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
             val choose = { i: Int -> chosen = if (i <= 0 || ribbon == null) null else ribbon.hours[i] }
             if (tab == "plage") {
               // The living scene at the hour chosen, its words under it.
@@ -163,8 +165,8 @@ fun SeaBoardView(
                 // The profile of the floor chosen (null: the card's choice), for this beach.
                 var profile by rememberSaveable(beach.spot.id) { mutableStateOf<Int?>(null) }
                 val page = remember(beach, at, now, offsetS, profile, Lang.en) { SeaSurf.page(beach, at, now, offsetS, profile) }
-                val sea = SeaBoard.parts(beach, at, offsetS, if (wide) (w - 28) / 2 else w)
-                SurfView(page, null, w, wide, pal, { sea?.let { PartsView(it, pal) } }) { profile = it }
+                val made = SeaBoard.parts(beach, at, offsetS, if (wide) (w - 28) / 2 else w)
+                SurfView(page, null, w, wide, pal, { made?.let { PartsView(it, pal) } }) { profile = it }
               }
               "wind" -> {
                 val hours = ribbon?.hours ?: emptyList()
@@ -285,7 +287,7 @@ private fun StarredTab(label: String, star: BeachStar, pal: BoardPalette, onSele
 private fun HeadView(h: SeaBoard.Head, pal: BoardPalette, named: Boolean = true) {
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      if (named) Text(h.name, color = pal.text, fontSize = fs(19f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      if (named) Text(h.name, color = pal.text, fontSize = fs(18f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
       if (h.line != null) Text(h.line, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
     }
     if (h.water != null) {

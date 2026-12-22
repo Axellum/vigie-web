@@ -630,7 +630,7 @@ private fun SeasonPillView(s: HomeBoard.SeasonPill, pal: BoardPalette) {
   ) {
     CardGlyph(s.glyph, 18.dp, col, 2.2f)
     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-      val detailSize = fs(12f)
+      val detailSize = fs(11f)
       val line = buildAnnotatedString {
         withStyle(bold(pal.text)) { append(s.text) }
         if (s.detail.isNotEmpty()) withStyle(SpanStyle(color = pal.t2, fontWeight = FontWeight.Medium, fontSize = detailSize)) { append(" · ${s.detail}") }

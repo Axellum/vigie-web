@@ -346,7 +346,7 @@ internal fun RouteTopPanel(
               .background(VigieColors.Ink.copy(alpha = 0.06f))
               .border(
                 1.dp,
-                if (route.pickWaypointIndex == idx) VigieColors.Accent else VigieColors.GlassBorder,
+                if (route.pickWaypointIndex == idx) chosenEdge else VigieColors.GlassBorder,
                 RoundedCornerShape(8.dp),
               )
               .clickable { editingWaypointIdx = if (editingWaypointIdx == idx) null else idx }

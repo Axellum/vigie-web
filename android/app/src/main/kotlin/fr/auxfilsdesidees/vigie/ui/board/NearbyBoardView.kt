@@ -274,7 +274,7 @@ fun AroundBoardView(
                 verticalAlignment = Alignment.CenterVertically,
               ) {
                 Column(Modifier.weight(1f)) {
-                  Text(NearbyBoard.shortName(b.name), color = pal.text, fontSize = fs(14.5f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                  Text(NearbyBoard.shortName(b.name), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                   Text(NearbyBoard.beachWhere(b.distanceKm, NearbyBoard.at(lat, lon, b.lat, b.lon), b.sea), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
                 }
                 Star(b.id in kept, 20, { onStar(b) }, pal)
@@ -317,7 +317,7 @@ fun BeachBoardView(
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(beach.name, color = pal.text, fontSize = fs(19f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(beach.name, color = pal.text, fontSize = fs(18f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val read = point?.let { NearbyBoard.beachReadNote(it.serverUtc, it.utcOffsetS) } ?: ""
             Text("$where$read", color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
           }
@@ -325,6 +325,7 @@ fun BeachBoardView(
         }
         if (point == null) Status(status, pal)
         else {
+          PageSentence(PageWords.sea(point.marine?.waveM, point.windKmh))
           val tiles = NearbyBoard.beachTiles(point, now, tide, quality)
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             tiles.chunked(3).forEach { row ->
@@ -378,7 +379,7 @@ fun AreasListView(areas: List<SkiArea>, kept: List<String>, onOpen: (SkiArea) ->
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Column(Modifier.weight(1f)) {
-          Text(NearbyBoard.shortName(a.name), color = pal.text, fontSize = fs(14.5f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text(NearbyBoard.shortName(a.name), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
           Text(NearbyBoard.areaLine(a), color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Star(a.id in kept, 20, { onStar(a) }, pal)
@@ -430,7 +431,7 @@ fun SkiBoardView(
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(NearbyBoard.shortName(area.name), color = pal.text, fontSize = fs(19f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(NearbyBoard.shortName(area.name), color = pal.text, fontSize = fs(18f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(NearbyBoard.areaLine(area), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
           }
           Star(kept, 26, onStar, pal)

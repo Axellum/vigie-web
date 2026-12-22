@@ -10,9 +10,11 @@ import androidx.compose.ui.unit.sp
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.Vigilance
+import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.PlaceBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
+import fr.auxfilsdesidees.vigie.ui.board.SeaWind
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
@@ -24,18 +26,18 @@ internal object PageWords {
   private const val NBSP = '\u00A0'
 
   /** « Mer très forte, vagues de 3,8 m, vent de 28 km/h. » */
-  fun sea(waveM: Double?, windKmh: Double?): String? {
+  fun sea(waveM: Double?, windKmh: Double?, knots: Boolean = false): String? {
     val waves = waveM?.let {
       val m = "${HomeBoard.fmt(it, 1)}${NBSP}m"
       Lang.pick("mer ${SeaBoard.seaState(it)}, vagues de $m", "${SeaBoard.seaState(it)} sea, waves of $m")
     }
-    val wind = windKmh?.let { Lang.pick("vent de ${Words.kmh(it)}", "wind of ${Words.kmh(it)}") }
+    val wind = windKmh?.let { SeaWind.speed(it, knots) }?.let { Lang.pick("vent de $it", "wind of $it") }
     val said = listOfNotNull(waves, wind).ifEmpty { return null }
     return said.joinToString(", ").replaceFirstChar { it.uppercase() } + "."
   }
 
-  /** The next 12 hours of a place ([Words.next12Hours]), from the hour under way. */
-  fun nextHours(p: PointNow, now: Long): String? = Words.next12Hours(HomeBoard.currentHours(p, now), p.utcOffsetS)
+  /** The next 12 hours of a place, as the periods of the rain of the Détails say them ([DetailsBoard.sentence]). */
+  fun nextHours(p: PointNow, now: Long): String? = DetailsBoard.sentence(p, now)
 
   /** « Canche à Brimeux : stable. Nappe normale pour la saison. » */
   fun water(p: PlaceBoard.WaterPage): String? {
@@ -59,14 +61,22 @@ internal object PageWords {
       }
     }
 
-  /** « 3 vigilances en cours, la plus haute orange. » for the warnings in force [live]; null with none. */
-  fun warnings(live: List<Vigilance>, highest: String?): String? {
+  /** « 3 vigilances, dont 1 à venir, la plus haute orange. » for the warnings [live] at [now], in force or to come; null with none. */
+  fun warnings(live: List<Vigilance>, highest: String?, now: Long): String? {
     val n = live.size
     if (n == 0) return null
-    val level = Words.warningLevel(highest)
-    return if (n == 1) Lang.pick("1 vigilance en cours, niveau $level.", "1 warning in force, level $level.")
-    else Lang.pick("$n vigilances en cours, la plus haute $level.", "$n warnings in force, the highest $level.")
+    val coming = live.count { it.onsetUtc != null && it.onsetUtc > now }
+    val what =
+      when {
+        coming == 0 -> Lang.pick("$n vigilance${s(n)} en cours", "$n warning${s(n)} in force")
+        coming == n -> Lang.pick("$n vigilance${s(n)} à venir", "$n warning${s(n)} to come")
+        else -> Lang.pick("$n vigilances, dont $coming à venir", "$n warnings, $coming of them to come")
+      }
+    val level = highest?.takeIf { it in LEVELS }?.let(Words::warningLevel) ?: return "$what."
+    return "$what, ${if (n == 1) Lang.pick("niveau $level", "level $level") else Lang.pick("la plus haute $level", "the highest $level")}."
   }
+
+  private val LEVELS = setOf("GREEN", "YELLOW", "ORANGE", "RED")
 
   private fun s(n: Int): String = if (n > 1) "s" else ""
 }

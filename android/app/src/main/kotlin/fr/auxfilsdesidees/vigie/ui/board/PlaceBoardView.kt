@@ -575,7 +575,7 @@ private fun EclipseView(p: PlaceBoard.EclipsePage, pal: BoardPalette) {
       p.cols.forEach { c ->
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
           Text(c.label, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
-          Text(c.time, color = pal.text, fontSize = fs(if (c.main) 20f else 17f), fontWeight = FontWeight.Bold, maxLines = 1)
+          Text(c.time, color = pal.text, fontSize = fs(if (c.main) 18f else 15f), fontWeight = FontWeight.Bold, maxLines = 1)
           Text(c.below, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
         }
       }

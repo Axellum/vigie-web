@@ -47,6 +47,8 @@ internal data class BoardPalette(
    * ([current]), else the card's ([TempScale.CARD_GROUNDS]: the drawn sky, the map's pills).
    */
   val grounds: List<Color> = TempScale.CARD_GROUNDS.getValue(theme),
+  /** The other grounds a choice is written on: the sheets and the bars of the map, a little darker than the cards in Material You. */
+  val choiceGrounds: List<Color> = emptyList(),
 ) {
   /** The colours of the temperature on [grounds] and the tiles of the strips over them. */
   private val temps: TempScale.Table by lazy { TempScale.table(theme, TempScale.withTiles(grounds, text, glowNight)) }
@@ -71,7 +73,7 @@ internal data class BoardPalette(
   fun temperature(t: Double?, digits: Int = 0): Color = if (t == null) t2 else temps.of(t, digits)
 
   /** The words of what is chosen: the green, readable on its veil over each ground ([CHOSEN_VEIL]). */
-  val chosenInk: Color by lazy { TempScale.readableOn(accent, grounds.map { TempScale.over(accent.copy(alpha = CHOSEN_VEIL), it) }) }
+  val chosenInk: Color by lazy { TempScale.readableOn(accent, (grounds + choiceGrounds).map { TempScale.over(accent.copy(alpha = CHOSEN_VEIL), it) }) }
 
   /** The colour of the bar of a rain rate in mm per hour, on the one scale of the rain ([rainBar]). */
   fun rainOf(mmH: Double): Color = rainBar(theme, mmH)
@@ -218,7 +220,8 @@ internal data class BoardPalette(
         val p = VigieColors.palette
         lastCurrent?.let { (from, board) -> if (from === p) return board }
         val base = (if (p.light) Light else Dark).onGrounds(p.grounds)
-        val board = p.boardAccent?.let { base.copy(accent = it) } ?: base
+        val over = listOf(p.sheet, TempScale.over(p.bar, p.skyTop), TempScale.over(p.bar, p.skyBottom))
+        val board = base.copy(accent = p.boardAccent ?: base.accent, choiceGrounds = over)
         lastCurrent = p to board
         return board
       }
