@@ -114,8 +114,8 @@ private fun windText(pal: BoardPalette, w: WindInk, unitEm: Float): AnnotatedStr
   withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Medium, fontSize = unitEm.em)) { append(" km/h") }
 }
 
-/** The colour of the rain of a day: the class of the radar of its wettest hour [peak] (the first without one; the card's `dayRainTone`). */
-internal fun dayRainTone(pal: BoardPalette, peak: Double?): Color = pal.stripTone(Step.Rain, maxOf(peak ?: 0.0, 0.1)) ?: pal.rainLight
+/** The colour of the rain of a day: the class of its wettest hour [peak] (the first without one; the card's `dayRainTone`). */
+internal fun dayRainTone(pal: BoardPalette, peak: Double?): Color = pal.rainInk(peak ?: 0.0)
 
 // ------------------------------------------------------------------------------------------------------ the headers
 
@@ -822,7 +822,7 @@ internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, styl
   fun level(n: Int, maxMin: Boolean): Int {
     fun width(text: String, size: Float, weight: FontWeight, spacing: Float = 0f) =
       measurer.measure(text, TextStyle(fontSize = with(density) { size.dp.toSp() }, fontWeight = weight, letterSpacing = spacing.em), softWrap = false).size.width / density.density
-    val scale = RADAR_COLOURS.size * 9f + (RADAR_COLOURS.size - 1) * 2f + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * 3f + width("mm/h", 10f, FontWeight.Normal) + 3
+    val scale = RAIN_RGB.size * 9f + (RAIN_RGB.size - 1) * 2f + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * 3f + width("mm/h", 10f, FontWeight.Normal) + 3
     val full = width(HomeBoard.daysTitle(n, true).uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f) + chevron
     val short = width(HomeBoard.daysTitle(n, false).uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f) + chevron
     return when {
@@ -849,7 +849,7 @@ internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, styl
         val plan = remember(days, p, now, w) { AiryDayPlan(p, now, days, cw) }
         val maxMin = plan.curve == null
         val level = remember(w, days.size, maxMin) { level(days.size, maxMin) }
-        SectionHeader(HomeBoard.daysTitle(days.size, level == 0 && maxMin), pal, open) { RainScale(pal, level >= 2, SKY_RAIN.map { it.second }) }
+        SectionHeader(HomeBoard.daysTitle(days.size, level == 0 && maxMin), pal, open) { RainScale(pal, level >= 2) }
         ScrollStrip(w, plan.wa, plan.height, cells) { drawAiryDays(measurer, plan, pal) }
       }
       StripStyle.Classic -> {

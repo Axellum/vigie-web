@@ -185,11 +185,11 @@ class StripTonesTest {
     val hours = HomeBoard.dayRainPeaks(p.copy(rainHourly = null), now)
     val wettest = HomeBoard.currentHours(p, now).filter { it.rainMm != null }.groupBy { HomeBoard.localDay(it.timeUtc, p.utcOffsetS) }.mapValues { (_, l) -> l.maxOf { it.rainMm!! } }
     assertEquals(wettest, hours)
-    // The colour: the class of the radar of the wettest hour (3 mm/h: the fourth), the first without one.
+    // The colour: the class of the wettest hour (3 mm/h: the fourth), the first without one.
     assertEquals(BoardPalette.Dark.stripTone(Step.Rain, 3.0), dayRainTone(BoardPalette.Dark, 3.0))
     assertEquals(BoardPalette.Dark.stripTone(Step.Rain, 0.1), dayRainTone(BoardPalette.Dark, null))
     assertEquals(BoardPalette.Dark.stripTone(Step.Rain, 0.1), dayRainTone(BoardPalette.Dark, 0.02))
-    assertEquals("#59d486", hex(dayRainTone(BoardPalette.Dark, 3.0)))
+    assertEquals("#9bc4ff", hex(dayRainTone(BoardPalette.Dark, 3.0)))
   }
 
   @Test

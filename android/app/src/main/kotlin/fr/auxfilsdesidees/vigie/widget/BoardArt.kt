@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PointNow
-import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.DayCurve
@@ -571,7 +570,7 @@ object BoardArt {
         low == null -> {
           text(high, cx, yTemp, ink(x.high, yTemp, ts), ts)
           val mm = x.mm
-          if (!foot && room && mm != null && mm >= 0.1) text(HomeBoard.fmt(mm, if (mm < 10) 1 else 0), cx, yTemp + ts - 0.5f, pal.rainLight, ts - 3)
+          if (!foot && room && mm != null && mm >= 0.1) text(HomeBoard.fmt(mm, if (mm < 10) 1 else 0), cx, yTemp + ts - 0.5f, pal.rainInk(mm), ts - 3)
         }
         stacked -> {
           text(high, cx, yTemp, ink(x.high, yTemp, ts), ts)
@@ -601,7 +600,7 @@ object BoardArt {
     val k = minOf(1f, most / 24f)
     val bh = if (!wet) 2f else (if (day) HomeBoard.dayBar(mm) else HomeBoard.hourBar(mm, 1)) * k
     val bw = if (day) minOf(26f, cw * 0.55f) else minOf(18f, cw * 0.5f)
-    val colour = if (!wet) pal.hollow else pal.rainOf(if (day) RainRate.ofDay(mm) else mm)
+    val colour = if (!wet) pal.hollow else pal.rainOf(x.rate)
     drawRoundRect(colour, Offset((cx - bw / 2).px, (base - bh).px), Size(bw.px, bh.px), CornerRadius(minOf(4f, bh / 2).px))
     val words =
       when {
@@ -610,7 +609,7 @@ object BoardArt {
         day -> dryDayLabel()
         else -> return
       }
-    label(fit(words, cw - 4, FOOT_SIZE, Weight.Bold), cx, h - FOOT_TEXT, FOOT_SIZE, if (wet) pal.rainLight else pal.t3)
+    label(fit(words, cw - 4, FOOT_SIZE, Weight.Bold), cx, h - FOOT_TEXT, FOOT_SIZE, if (wet) pal.rainInk(x.rate) else pal.t3)
   }
 
   /** The sentence of the rain: the umbrella, when it comes and how strong (or until when it stays dry); the age of an old read. */

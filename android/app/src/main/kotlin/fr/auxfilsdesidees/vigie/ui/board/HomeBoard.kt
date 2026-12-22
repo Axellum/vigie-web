@@ -688,6 +688,8 @@ object HomeBoard {
     val date: String = "",
     /** Its fresh snow in cm (`snowfall_cm`), for the tiles of the classic style. */
     val snowCm: Double? = null,
+    /** Its wettest hour in mm ([dayRainPeaks]), whose class colours its rain; null when no hour of it is known. */
+    val rainPeak: Double? = null,
   )
 
   /** The hours of daylight of a local [day] (days since 1970 at the place), counted by 10 minutes; null without the place. */
@@ -729,6 +731,7 @@ object HomeBoard {
     val nowHour = now - Math.floorMod(now, 3600L)
     val list = p.days.filter { d -> (dayOf(d.date) ?: Long.MIN_VALUE) >= today && d.tmaxC != null && d.tminC != null }.take(max)
     if (list.size < 2) return emptyList()
+    val peaks = dayRainPeaks(p, now)
     return list.mapIndexed { i, d ->
       val day = dayOf(d.date)!!
       val hrs = p.hours.filter { localDay(it.timeUtc, off) == day && it.timeUtc >= nowHour }
@@ -758,6 +761,7 @@ object HomeBoard {
         share = share,
         date = d.date,
         snowCm = d.snowfallCm,
+        rainPeak = peaks[day],
       )
     }
   }
@@ -1297,7 +1301,7 @@ object HomeBoard {
 
   /**
    * The wettest hour of each local day in mm in an hour (the card's `dayRainPeak`): `rain_hourly` of the answer, else the hours of
-   * `hourly` from the current hour. A day's rain takes the class of the radar of that hour: its total in the classes of a rate
+   * `hourly` from the current hour. A day's rain takes the class of that hour: its total in the classes of a rate
    * would end violet (40 mm in a day).
    */
   fun dayRainPeaks(p: PointNow, now: Long): Map<Long, Double> {

@@ -254,9 +254,9 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
    * the first case by its strongest rate ([mm0]), each amount under a case by itself, from the first class (an amount of 0.05 to
    * 0.099 mm is written « 0,1 mm », in the first class too).
    */
-  fun rainInk0(pal: BoardPalette): Color = pal.stripTone(Step.Rain, max(0.1, slots.filter { it.to > now }.maxOfOrNull { it.r } ?: 0.0)) ?: pal.rainLight
+  fun rainInk0(pal: BoardPalette): Color = pal.rainInk(slots.filter { it.to > now }.maxOfOrNull { it.r } ?: 0.0)
 
-  fun rainInk(pal: BoardPalette, mm: Double): Color = pal.stripTone(Step.Rain, max(mm, 0.1)) ?: pal.rainLight
+  fun rainInk(pal: BoardPalette, mm: Double): Color = pal.rainInk(mm)
 
   /** The wind under each case: now's and the strongest gust of its quarter hours in the first. */
   val wind: List<WindCase> =
