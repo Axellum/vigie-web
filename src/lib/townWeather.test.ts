@@ -89,14 +89,17 @@ describe('townsFromApi', () => {
 				't',
 				'tempC',
 				'feelsLikeC',
+				'dewPointC',
 				'precipMm',
 				'precipProbPct',
 				'windKmh',
 				'windGustKmh',
 				'windDeg',
 				'cloudCoverPct',
+				'shortwaveWm2',
 				'weatherCode',
-				'isDay'
+				'isDay',
+				'freezingLevelM'
 			].sort()
 		);
 		expect(t.daily[0]).toMatchObject({ date: '2026-11-28', tmaxC: 10, tminC: 2 });
@@ -105,6 +108,46 @@ describe('townsFromApi', () => {
 	it('gives an empty list for an answer that is not one', () => {
 		expect(townsFromApi(null)).toEqual({ places: [], attribution: null });
 		expect(townsFromApi({ places: 'x' })).toEqual({ places: [], attribution: null });
+	});
+
+	it('passes through cached hiking hourly fields and keeps absent ones null', () => {
+		const withFields = apiPlace({
+			hourly: [
+				{
+					time_utc: HOUR0,
+					temp_c: 8.5,
+					feels_like_c: 6.2,
+					dew_point_c: 3.1,
+					shortwave_wm2: 420,
+					freezing_level_m: 1950,
+					precipitation_mm: 0,
+					wind_kmh: 12,
+					wind_gust_kmh: 22,
+					wind_deg: 250,
+					cloud_cover_pct: 25,
+					weather_code: 1,
+					is_day: true
+				},
+				{
+					time_utc: HOUR0 + 3600,
+					temp_c: 9.0,
+					precipitation_mm: 0
+				}
+			]
+		});
+		const t = townsFromApi({ places: [withFields] }).places[0]!;
+		expect(t.hourly[0]).toMatchObject({
+			feelsLikeC: 6.2,
+			dewPointC: 3.1,
+			shortwaveWm2: 420,
+			freezingLevelM: 1950
+		});
+		expect(t.hourly[1]).toMatchObject({
+			feelsLikeC: null,
+			dewPointC: null,
+			shortwaveWm2: null,
+			freezingLevelM: null
+		});
 	});
 });
 

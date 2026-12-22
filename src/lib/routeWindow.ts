@@ -13,6 +13,16 @@ import {
 } from './route';
 import type { HourlyWeatherPoint, Level, WarningSummary } from './types';
 
+export {
+	evaluateMountainDayWindow,
+	MOUNTAIN_DAY_END_MIN,
+	MOUNTAIN_DAY_START_MIN,
+	MOUNTAIN_DAY_STEP_MIN,
+	type MountainDaySlot,
+	type MountainDayWindowInput,
+	type MountainDayWindowResult
+} from './routeHiking';
+
 export type WindowMode = 'soon' | 'around';
 export type RainResolution = '5m' | '15m' | '60m' | 'mixed';
 export type GustResolution = '15m' | '60m' | 'mixed';
