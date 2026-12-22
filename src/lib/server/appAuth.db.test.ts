@@ -164,16 +164,16 @@ describe('shared places merge and entitlement limits', () => {
 		expect((await listPlaces(sql, userId)).map((p) => p.name)).toEqual(['Brest']);
 	});
 
-	it('a point never removes the home, and removes the nearest place', async () => {
+	it('a point never removes the home, nor a neighbour when the home is as near', async () => {
 		const userId = await createUser('Home', 'home-removal@example.org');
 		const at = (name: string, lat: number, lon: number) => ({ name, lat, lon, radiusKm: 25, profile: null });
 		await setHome(sql, userId, at('Home', 45.76, 4.84));
+		await addPlace(sql, userId, at('Twin', 45.76, 4.84));
 		await addPlace(sql, userId, at('Near', 45.77, 4.84));
-		await addPlace(sql, userId, at('Nearer', 45.76, 4.844));
-		expect(await removePlaceAt(sql, userId, 45.762, 4.84)).toBe(true);
-		expect((await listPlaces(sql, userId)).map((p) => p.name)).toEqual(['Home', 'Near']);
-		expect(await removePlaceAt(sql, userId, 45.757, 4.84)).toBe(false);
-		expect((await listPlaces(sql, userId)).map((p) => p.name)).toEqual(['Home', 'Near']);
+		const names = async () => (await listPlaces(sql, userId)).map((p) => p.name);
+		expect(await removePlaceAt(sql, userId, 45.761, 4.84)).toBe(false);
+		expect(await removePlaceAt(sql, userId, 45.768, 4.84)).toBe(true);
+		expect(await names()).toEqual(['Home', 'Twin']);
 	});
 
 	it('a renamed place renames its alert zone, which stays when the place goes', async () => {

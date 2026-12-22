@@ -160,7 +160,7 @@ internal fun SettingsScreen(
     AccountViewModel(
       session = PhoneAccount.session(appCtx),
       describe = { err -> PhoneAccount.describe(appCtx, err) },
-      localPlaces = { viewModel.app.value.choices.places },
+      localPlaces = viewModel::savedPlaces,
       applyPlaces = viewModel::applyAccountPlaces,
       deviceSecret = { PhoneBells.secret(appCtx) },
       onRemoteRoutes = { list -> routeStore?.replaceAll(list) },
@@ -220,6 +220,7 @@ internal fun SettingsScreen(
           onConfirm = {
             removing = null
             viewModel.removePlace(index)
+            account.syncPlacesQuietly()
           },
           onClose = { removing = null },
         )
@@ -238,6 +239,7 @@ internal fun SettingsScreen(
             if (skiAreaId != null) emptyList()
             else (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.suggested(it, place.lat, place.lon) }.orEmpty()
           if (viewModel.addPlace(place, spots)) {
+            account.syncPlacesQuietly()
             if (skiAreaId != null) {
               nearby?.keep(skiAreaId)
               nearby?.askArea(skiAreaId)

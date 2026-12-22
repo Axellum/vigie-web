@@ -124,7 +124,7 @@ fun MainNavigation(
       .collectLatest {
         delay(PLACES_SYNC_DELAY_MS)
         withContext(NonCancellable) {
-          runCatching { PhoneAccount.session(context).syncPlaces({ viewModel.app.value.choices.places }, viewModel::applyAccountPlaces) }
+          runCatching { PhoneAccount.session(context).syncPlaces(viewModel::savedPlaces, viewModel::applyAccountPlaces) }
         }
       }
   }

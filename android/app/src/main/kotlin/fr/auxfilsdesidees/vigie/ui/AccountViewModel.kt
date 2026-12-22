@@ -316,6 +316,20 @@ class AccountViewModel(
     }
   }
 
+  /** After a place added or removed on this screen: says when the account is full, and reads the account again. */
+  fun syncPlacesQuietly() {
+    if (session.token == null) return
+    viewModelScope.launch {
+      runCatching {
+        talk.withLock {
+          val synced = session.syncPlaces(localPlaces, applyPlaces) ?: return@withLock
+          val refreshed = session.refresh()
+          _ui.update { it.copy(state = refreshed, note = if (synced.skippedFull > 0) AccountNote.PLACES_LIMIT_REACHED else it.note) }
+        }
+      }
+    }
+  }
+
   private suspend fun mergeAfterSignIn(signedIn: AccountState.SignedIn): Pair<AccountState, Boolean> {
     val secret = deviceSecret()?.takeIf { it.isNotBlank() }
     if (secret != null) {

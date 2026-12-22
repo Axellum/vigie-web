@@ -151,7 +151,8 @@ export async function mergePlaces(
 
 /**
  * Removes the place nearest to `lat`/`lon` within ~500 m (when the app deletes a place without its server id). Never
- * the home: a point is not enough to tell that the person meant it (a home is removed by its id).
+ * the home, and nothing when the home is as near as that place: the point was then most likely the home's, and a
+ * point is not enough to remove one.
  */
 export async function removePlaceAt(sql: Sql, userId: string, lat: number, lon: number): Promise<boolean> {
 	const places = await listPlaces(sql, userId);
@@ -159,7 +160,7 @@ export async function removePlaceAt(sql: Sql, userId: string, lat: number, lon: 
 	const [match] = places
 		.filter((p) => p.kind === 'place' && samePoint(p, { lat, lon }))
 		.sort((a, b) => apart(a) - apart(b));
-	if (!match) return false;
+	if (!match || places.some((p) => p.kind === 'home' && apart(p) <= apart(match))) return false;
 	await removePlace(sql, userId, match.id);
 	return true;
 }

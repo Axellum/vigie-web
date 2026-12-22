@@ -184,6 +184,42 @@ class AccountSessionTest {
   }
 
   @Test
+  fun `two places of the account at one point stay both, however often it syncs`() {
+    val account = listOf(remote("a", "Maison", 45.76, 4.84, "home"), remote("b", "Bureau", 45.76, 4.84))
+    val ici = followed("Ici", 48.0, 2.0, here = true)
+    val first = PlacesSync.plan(listOf(ici), account, emptyList())
+    val shown = first.changes.add.map { followed(it.name, it.lat, it.lon) }
+    assertEquals(1, shown.size)
+    val second = PlacesSync.plan(listOf(ici) + shown, account, first.base)
+    assertTrue(second.removeRemote.isEmpty() && second.changes.isEmpty)
+  }
+
+  @Test
+  fun `a place moved on the site moves on the phone`() {
+    val lyon = followed("Lyon", 45.76, 4.84)
+    val base = listOf(SyncedPlace("a", lyon.place.pointKey, "Lyon", "Lyon", lat = 45.76, lon = 4.84))
+    val plan = PlacesSync.plan(listOf(lyon), listOf(remote("a", "Nice", 43.71, 7.26)), base)
+    assertEquals(setOf(lyon.place.pointKey), plan.changes.move.keys)
+    val again = PlacesSync.plan(listOf(followed("Nice", 43.71, 7.26)), listOf(remote("a", "Nice", 43.71, 7.26)), plan.base)
+    assertTrue(again.removeRemote.isEmpty() && again.changes.isEmpty && again.addRemote.isEmpty())
+  }
+
+  @Test
+  fun `the last place removed on the site does not come back beside a new one`() {
+    val a = followed("A", 48.0, 2.0)
+    val plan = PlacesSync.plan(listOf(a), listOf(remote("b", "B", 47.0, 2.0)), listOf(SyncedPlace("a", a.place.pointKey, "A", "A")))
+    assertEquals(setOf(a.place.pointKey), plan.changes.remove)
+    assertEquals(listOf("B"), plan.changes.add.map { it.name })
+  }
+
+  @Test
+  fun `places removed while « Ici » stays are removed from the account`() {
+    val base = listOf(SyncedPlace("a", "48.0000,2.0000", "A", "A"), SyncedPlace("b", "47.0000,2.0000", "B", "B"))
+    val plan = PlacesSync.plan(listOf(followed("Ici", 45.0, 1.0, here = true)), listOf(remote("a", "A", 48.0, 2.0), remote("b", "B", 47.0, 2.0)), base)
+    assertEquals(listOf("a", "b"), plan.removeRemote.map { it.id })
+  }
+
+  @Test
   fun `a sync sends removals by id, keeps what failed for later and remembers the rest`() = runTest {
     val prefs = MemoryPrefs()
     val requests = mutableListOf<Triple<String, String, String?>>()

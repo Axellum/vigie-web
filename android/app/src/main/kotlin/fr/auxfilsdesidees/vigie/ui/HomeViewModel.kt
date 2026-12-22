@@ -25,6 +25,7 @@ import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.Travel
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.AlertList
+import fr.auxfilsdesidees.vigie.notify.AccountPlace
 import fr.auxfilsdesidees.vigie.notify.PlaceChanges
 import fr.auxfilsdesidees.vigie.notify.BellFailure
 import fr.auxfilsdesidees.vigie.notify.BellState
@@ -394,36 +395,58 @@ class HomeViewModel(
     return true
   }
 
+  /** The places as last saved: what a sync compares, even when another window of the app changed them. */
+  fun savedPlaces(): List<FollowedPlace> = store.load().places
+
   /**
-   * What a sync with the Vigie account changed: removals, new names and new places, without touching « Ici » or the local
-   * alerts of the places that stay. A new place gets the spots near it, as one added by hand.
+   * What a sync with the Vigie account changed: new names, moved and new places, then removals, without touching « Ici » or
+   * the local alerts of the places that stay. A new or moved place gets the spots near it, as one added by hand.
    */
   suspend fun applyAccountPlaces(changes: PlaceChanges) {
     val catalogue =
-      (_catalogue.value as? CatalogueState.Ready)?.spots ?: if (changes.add.isEmpty()) null else bonus { repository.catalogue() }
+      (_catalogue.value as? CatalogueState.Ready)?.spots
+        ?: if (changes.add.isEmpty() && changes.move.isEmpty()) null else bonus { repository.catalogue() }
+    fun spotsAt(rp: AccountPlace) = catalogue?.let { Geo.suggested(it, rp.lat, rp.lon) }.orEmpty()
+    // Start from what is saved: this window may be behind another one.
+    val stored = store.load()
+    if (stored != _app.value.choices) _app.update { it.copy(choices = stored) }
+    val before = _app.value.choices
+    var next = before
+    fun change(key: String, to: (FollowedPlace) -> FollowedPlace) {
+      next = next.copy(places = next.places.map { if (it.key == key && !it.place.here) to(it) else it })
+    }
+    // Not through `mark`: the site's names may be longer than the ones typed here.
+    changes.rename.forEach { (key, name) -> change(key) { it.copy(place = it.place.copy(name = name.take(60))) } }
+    changes.move.forEach { (key, rp) ->
+      val place = Place(rp.name.take(60), rp.lat, rp.lon)
+      if (next.places.none { it.key == place.pointKey }) change(key) { it.copy(place = place, spots = spotsAt(rp), parked = emptyList()) }
+    }
+    changes.add.forEach { rp ->
+      val place = Place(rp.name.take(60), rp.lat, rp.lon)
+      if (next.places.any { it.key == place.pointKey }) return@forEach
+      val added = FollowedPlace(place, spotsAt(rp))
+      // The account's home is the phone's, first of the list, unless the phone has one.
+      next =
+        if (rp.kind == "home" && next.places.none { it.home }) {
+          next.copy(places = listOf(added.copy(icon = PlaceIcon.Home)) + next.places, current = if (next.places.isEmpty()) 0 else next.current + 1)
+        } else {
+          next.copy(places = next.places + added)
+        }
+    }
+    if (next != before) save(next)
+    // Removals last: the new places make room, the app keeping at least one.
     changes.remove.forEach { key ->
       val index = _app.value.choices.places.indexOfFirst { it.key == key && !it.place.here }
       if (index >= 0 && _app.value.choices.places.size > 1) removePlace(index)
     }
-    var next = _app.value.choices
-    changes.rename.forEach { (key, name) ->
-      val f = next.places.firstOrNull { it.key == key } ?: return@forEach
-      next = next.mark(key, name, f.icon ?: PlaceIcon.Pin)
-    }
-    changes.add.forEach { rp ->
-      val place = Place(name = rp.name, lat = rp.lat, lon = rp.lon)
-      if (next.places.any { it.key == place.pointKey }) return@forEach
-      val spots = catalogue?.let { Geo.suggested(it, rp.lat, rp.lon) }.orEmpty()
-      next = next.copy(places = next.places + FollowedPlace(place, spots))
-      // The account's home is the phone's, unless the phone has one.
-      if (rp.kind == "home" && next.places.none { it.home }) next = next.mark(place.pointKey, rp.name, PlaceIcon.Home)
-    }
-    val before = _app.value.choices
-    if (next == before) return
-    save(next)
+    val after = _app.value.choices
+    if (after == before) return
+    _app.update { app -> app.copy(states = app.states.filterKeys { key -> after.places.any { it.key == key } }) }
     changes.rename.keys.forEach { key -> _app.value.states[key]?.let { setState(key, it.namedNow(key)) } }
-    next.places.forEach { f -> if (f.key !in _app.value.states) load(f) }
+    after.places.forEach { f -> if (f.key !in _app.value.states) load(f) }
+    repository.keepOnly(after.places.map { it.place })
     tell()
+    if (changes.move.isNotEmpty() && after.places.any { it.told }) syncBells()
   }
 
   // ------------------------------------------------------------------------------------------- the place « Ici »

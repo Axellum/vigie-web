@@ -457,7 +457,7 @@ class AccountSession(
         return@withLock null
       }
       // An answer without the list is not an account without places.
-      if (!loaded.second.contains("\"places\"")) return@withLock null
+      if ((runCatching { Json.parseToJsonElement(loaded.second) }.getOrNull() as? JsonObject)?.containsKey("places") != true) return@withLock null
       prefs.write(KEY_ACCOUNT, loaded.second)
       val mine = local()
       val plan = PlacesSync.plan(mine, loaded.first.places, PlacesSync.decode(prefs.read(KEY_PLACES)))
