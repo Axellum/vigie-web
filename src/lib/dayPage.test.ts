@@ -174,7 +174,7 @@ describe('the days and the hours of a page', () => {
 
 	it('works out the sun of a day, and says nothing of a sunrise that does not happen', () => {
 		// Paris on 2026-12-21: 8 h 41 to 16 h 56 (IMCCE).
-		const s = dayOfSun(48.8566, 2.3522, '2026-12-21', off);
+		const s = dayOfSun(48.857, 2.352, '2026-12-21', off);
 		const at = (t: number | null) => Math.round(((t! + off) % 86_400) / 60);
 		expect(Math.abs(at(s.rise) - (8 * 60 + 41))).toBeLessThanOrEqual(2);
 		expect(Math.abs(at(s.set) - (16 * 60 + 56))).toBeLessThanOrEqual(2);
