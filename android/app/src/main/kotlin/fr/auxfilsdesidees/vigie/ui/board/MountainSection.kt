@@ -68,9 +68,10 @@ internal object MountainSection {
    *
    * With one end read and the other not yet, the hours are those of the end read, every value of the other null: the section
    * is drawn at once and completed when the other comes. The two reads take their turn at the share of `/v1/point` the tab has
-   * (three a minute, [fr.auxfilsdesidees.vigie.data.NearbyReader]), so the second area opened within the minute waited until a
-   * minute had gone for its other end (seen on 22/12/2026: the foot of Formiguères 49 s after its top). The wind stays the
-   * top's: without the top, none. Empty without either end, or with the foot the same point as the top.
+   * (four a minute, [fr.auxfilsdesidees.vigie.data.NearbyReader]): with three, the second area opened within the minute waited
+   * until a minute had gone for its other end (seen on 22/12/2026: the foot of Formiguères 49 s after its top); a third one
+   * still does. The wind stays the top's: without the top, none. Empty without either end, or with the foot the same point as
+   * the top.
    */
   fun hours(top: PointNow?, foot: PointNow?, now: Long): List<Hour> {
     if (top != null && foot === top) return emptyList()
