@@ -214,7 +214,7 @@
 <style>
 	.ruler {
 		/* The four stretches: the site's blue, two of the wind's colours, and emerald for medium-range, never a level colour. */
-		--ruler-5: var(--accent);
+		--ruler-5: var(--figure);
 		--ruler-15: var(--wind-4);
 		--ruler-60: var(--wind-1);
 		--ruler-ext: #059669;
