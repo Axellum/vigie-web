@@ -147,7 +147,8 @@ object PlacesSync {
 
     // The points the phone holds once the removals are done, the places that move not counted.
     val movingFrom = movers.map { it.first }.toSet()
-    val taken = local.map { it.place.pointKey }.filterNot { it in remove || it in movingFrom }.toMutableSet()
+    // « Ici » has its own key: it is in the way of no place.
+    val taken = local.filterNot { it.place.here }.map { it.place.pointKey }.filterNot { it in remove || it in movingFrom }.toMutableSet()
     val move = mutableMapOf<String, AccountPlace>()
     for ((key, b) in movers) {
       val r = shown.getValue(b.id)

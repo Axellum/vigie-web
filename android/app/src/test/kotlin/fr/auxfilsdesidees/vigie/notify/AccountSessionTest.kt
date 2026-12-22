@@ -245,6 +245,15 @@ class AccountSessionTest {
   }
 
   @Test
+  fun `« Ici » at the point a place moves to is not in its way`() {
+    val house = followed("Maison", 45.76, 4.84)
+    val base = listOf(SyncedPlace("h", house.place.pointKey, "Maison", "Maison", lat = 45.76, lon = 4.84))
+    val plan = PlacesSync.plan(listOf(followed("Ici", 45.77, 4.85, here = true), house), listOf(remote("h", "Maison", 45.77, 4.85, "home")), base)
+    assertEquals(setOf(house.place.pointKey), plan.changes.move.keys)
+    assertTrue(plan.changes.remove.isEmpty())
+  }
+
+  @Test
   fun `a sync sends removals by id, keeps what failed for later and remembers the rest`() = runTest {
     val prefs = MemoryPrefs()
     val requests = mutableListOf<Triple<String, String, String?>>()

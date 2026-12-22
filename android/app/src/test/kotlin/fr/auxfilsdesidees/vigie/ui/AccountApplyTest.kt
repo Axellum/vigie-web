@@ -79,4 +79,21 @@ class AccountApplyTest {
     vm.applyAccountPlaces(PlaceChanges(add = listOf(remote("C", 46.0, 2.0))))
     assertEquals(listOf("A", "B", "C"), PlacesStore(kv).load().places.map { it.place.name })
   }
+
+  @Test
+  fun `a place moved onto a removed one takes its point, once`() = runTest {
+    val (vm, kv) = model(a, b)
+    vm.applyAccountPlaces(PlaceChanges(remove = setOf(b.place.pointKey), move = mapOf(a.place.pointKey to remote("A", 47.0, 2.0))))
+    val saved = PlacesStore(kv).load().places
+    assertEquals(listOf("A"), saved.map { it.place.name })
+    assertEquals(47.0, saved[0].place.lat, 0.0)
+  }
+
+  @Test
+  fun `a moved place keeps the spots chosen while the catalogue is not read`() = runTest {
+    val chosen = a.copy(spots = listOf("x", "y"))
+    val (vm, kv) = model(chosen)
+    vm.applyAccountPlaces(PlaceChanges(move = mapOf(a.place.pointKey to remote("A", 48.01, 2.0))))
+    assertEquals(listOf("x", "y"), PlacesStore(kv).load().places[0].spots)
+  }
 }

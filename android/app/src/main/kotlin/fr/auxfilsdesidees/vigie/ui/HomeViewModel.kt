@@ -418,15 +418,20 @@ class HomeViewModel(
     }
     // Not through `mark`: the site's names may be longer than the ones typed here.
     changes.rename.forEach { (key, name) -> change(key) { it.copy(place = it.place.copy(name = name.take(60))) } }
-    // All at once, so that two places that swapped their points both move.
-    next =
-      next.copy(
-        places =
-          next.places.map { f ->
-            val rp = changes.move[f.key]?.takeIf { !f.place.here } ?: return@map f
-            f.copy(place = Place(rp.name.take(60), rp.lat, rp.lon), spots = spotsAt(rp), parked = emptyList())
-          }
-      )
+    // Removals and moves in one pass: a place may take the point of one that goes, and two places may swap theirs.
+    val shownKey = next.currentPlace?.key
+    var dropped = next.places.filter { !it.place.here && it.key in changes.remove }
+    // The app keeps at least one place.
+    if (dropped.size == next.places.size && changes.add.isEmpty()) dropped = dropped.drop(1)
+    val kept =
+      next.places
+        .filterNot { it in dropped }
+        .map { f ->
+          val rp = changes.move[f.key]?.takeIf { !f.place.here } ?: return@map f
+          movedSpots(f.copy(place = Place(rp.name.take(60), rp.lat, rp.lon)), catalogue)
+        }
+    val shownAt = kept.indexOfFirst { it.key == shownKey }.takeIf { it >= 0 } ?: next.current
+    next = next.copy(places = kept, current = shownAt.coerceIn(0, (kept.size - 1).coerceAtLeast(0)))
     changes.add.forEach { rp ->
       val place = Place(rp.name.take(60), rp.lat, rp.lon)
       if (next.places.any { it.key == place.pointKey }) return@forEach
@@ -439,24 +444,34 @@ class HomeViewModel(
           next.copy(places = next.places + added)
         }
     }
-    if (next != before) save(next)
-    // A moved place is read again under its new point.
-    val movedTo = changes.move.values.map { Place(it.name.take(60), it.lat, it.lon).pointKey }.toSet()
-    (changes.move.keys + movedTo).forEach { key -> jobs.remove(key)?.cancel(); readAtMs.remove(key); startedAtMs.remove(key) }
-    _app.update { app -> app.copy(states = app.states - changes.move.keys - movedTo) }
-    // Removals last: the new places make room, the app keeping at least one.
-    changes.remove.filterNot { it in movedTo }.forEach { key ->
-      val index = _app.value.choices.places.indexOfFirst { it.key == key && !it.place.here }
-      if (index >= 0 && _app.value.choices.places.size > 1) dropPlace(index)
+    if (next == before) return
+    // A place gone or moved is read afresh, whatever took its point.
+    val stale = dropped.map { it.key }.toSet() + changes.move.keys + changes.move.values.map { Place(it.name, it.lat, it.lon).pointKey }
+    stale.forEach { key ->
+      jobs.remove(key)?.cancel()
+      readAtMs.remove(key)
+      startedAtMs.remove(key)
+      lastForcedAtMs.remove(key)
+      activeForced.remove(key)
     }
-    val after = _app.value.choices
-    if (after == before) return
-    _app.update { app -> app.copy(states = app.states.filterKeys { key -> after.places.any { it.key == key } }) }
+    save(next)
+    _app.update { app -> app.copy(states = (app.states - stale).filterKeys { key -> next.places.any { it.key == key } }) }
+    dropped.forEach { repository.forget(it.place) }
     changes.rename.keys.forEach { key -> _app.value.states[key]?.let { setState(key, it.namedNow(key)) } }
-    after.places.forEach { f -> if (f.key !in _app.value.states) load(f) }
-    repository.keepOnly(after.places.map { it.place })
+    next.places.forEach { f -> if (f.key !in _app.value.states) load(f) }
+    repository.keepOnly(next.places.map { it.place })
     tell()
-    if (changes.move.isNotEmpty() && after.places.any { it.told }) syncBells()
+    if (dropped.any { it.told } || (changes.move.isNotEmpty() && next.places.any { it.told })) syncBells()
+  }
+
+  /** The spots of a place that moved: those still near it stay, else the nearest ones; unchanged without the catalogue. */
+  private fun movedSpots(f: FollowedPlace, catalogue: List<CatalogueSpot>?): FollowedPlace {
+    if (catalogue == null) return f
+    val where = catalogue.associateBy { it.id }
+    val all = (f.spots + f.parked).distinct()
+    val near = all.filter { id -> where[id]?.let { Geo.km(f.place.lat, f.place.lon, it.lat, it.lon) <= Geo.SUGGEST_KM } == true }
+    val spots = near.ifEmpty { Geo.suggested(catalogue, f.place.lat, f.place.lon) }
+    return f.copy(spots = spots, parked = all.filter { it !in spots })
   }
 
   // ------------------------------------------------------------------------------------------- the place « Ici »
