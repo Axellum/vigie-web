@@ -795,6 +795,8 @@
 	const radarTilesOf = new Map<string, string>();
 	// Radar layers whose in-view tiles are loaded for their mounted tile URL and viewport.
 	const radarLoaded = new Set<string>();
+	// Those of a computed image with a tile that did not come.
+	const radarFailed = new Set<string>();
 	// From the end of a move to the first frame MapLibre draws after it: that frame asks for the tiles of the new view, and until
 	// then a radar source still says it is loaded, with the tiles of the view left (an image said ready 35 ms after a jump, 19/12/2026).
 	let radarViewPending = false;
@@ -802,6 +804,10 @@
 	// Sliding window of unloaded frames ahead in playback order: MapLibre's image queue is FIFO, so the next frame's
 	// tiles still go first while fast/cached views advance through 4 frames per render cycle without stalling.
 	const RADAR_WINDOW_UNLOADED = 4;
+	// The computed images mounted ahead of the one shown while playing (three gaps of 5 minutes): each holds the tiles of a whole view.
+	const RADAR_COMPUTED_AHEAD = 12;
+	/** Of those, the ones that may be loading at once: two gaps, so that the first loop has them in time. */
+	const RADAR_COMPUTED_UNLOADED = 8;
 	// The forecast rain: canvas layers (`rain-field-<level>-<n>`), a coarser level in pieces around a finer one ($lib/rainFieldPainter).
 	const rainLevels = new Set<string>();
 	// The painter's code is loaded with the first stack or the first images to warm, not with the page: most visits draw no rain
@@ -1073,7 +1079,7 @@
 			advanced = true;
 			const epoch = Number(id.slice('radar-'.length));
 			if (Number.isFinite(epoch)) {
-				const notify = radar.onFrameReady;
+				const notify = radarFailed.has(id) ? radar.onFrameFailed : radar.onFrameReady;
 				queueMicrotask(() => notify?.(epoch));
 			}
 		}
@@ -1087,12 +1093,16 @@
 		let wanted: NonNullable<typeof radar>['frames'] = [];
 		if (radar) {
 			const others = radar.frames.filter((f) => f.other);
-			const own = radar.frames.filter((f) => !f.other);
+			const all = radar.frames.filter((f) => !f.other);
+			// The computed images are handled apart, below: here, the one shown counts as the measured one before it.
+			const own = all.filter((f) => f.kind !== 'computed');
+			const activeAt = all.findIndex((f) => f.epoch === radar!.active);
+			const activeOwn = all.slice(0, activeAt + 1).findLast((f) => f.kind !== 'computed')?.epoch;
 			let pickedOwn: typeof own = [];
 			if (own.length > 0) {
 				const activeIdx = Math.max(
 					0,
-					own.findIndex((f) => f.epoch === radar!.active)
+					own.findIndex((f) => f.epoch === activeOwn)
 				);
 				if (collapseToActive || (!radar.preload && !radar.playing && radar.next == null)) {
 					pickedOwn = [own[activeIdx]];
@@ -1114,7 +1124,7 @@
 						const mounted = radarIds.has(id) && radarTilesOf.get(id) === f.tiles;
 						const alreadyLoaded = mounted && radarLoaded.has(id);
 						if (
-							f.epoch === radar.active ||
+							f.epoch === activeOwn ||
 							alreadyLoaded ||
 							(radar.playing && (mounted || f.epoch === radar.next))
 						) {
@@ -1134,7 +1144,21 @@
 					}
 				}
 			}
-			wanted = [...pickedOwn, ...others];
+			// The computed images of the next stretch of the animation only, once the measured ones have their place in the queue: those
+			// already played go (the browser keeps their tiles), so that the map never holds the tiles of all of them.
+			const between: typeof own = [];
+			if (activeAt >= 0 && all[activeAt].kind === 'computed') between.push(all[activeAt]);
+			if (radar.playing && !collapseToActive) {
+				let unloaded = 0;
+				for (let k = 1; k < all.length && between.length < RADAR_COMPUTED_AHEAD; k++) {
+					const f = all[(activeAt + k) % all.length];
+					if (f.kind !== 'computed') continue;
+					const id = nameOf(f);
+					if (!radarLoaded.has(id) && ++unloaded > RADAR_COMPUTED_UNLOADED && !radarIds.has(id)) break;
+					between.push(f);
+				}
+			}
+			wanted = [...pickedOwn, ...between, ...others];
 		}
 		const keep = new Set(wanted.map(nameOf));
 		for (const id of [...radarIds]) {
@@ -1144,6 +1168,7 @@
 			radarIds.delete(id);
 			radarTilesOf.delete(id);
 			radarLoaded.delete(id);
+			radarFailed.delete(id);
 		}
 		if (!radar) return;
 		for (const f of wanted) {
@@ -1158,8 +1183,8 @@
 			}
 			if (radarIds.has(id)) {
 				map.setPaintProperty(id, 'raster-opacity', opacity);
-				if (radar.next === f.epoch && radarLoaded.has(id)) {
-					const notify = radar.onFrameReady;
+				if ((radar.next === f.epoch || f.kind === 'computed') && radarLoaded.has(id)) {
+					const notify = radarFailed.has(id) ? radar.onFrameFailed : radar.onFrameReady;
 					const epoch = f.epoch;
 					queueMicrotask(() => notify?.(epoch));
 				}
@@ -1198,6 +1223,7 @@
 		radarIds.clear();
 		radarTilesOf.clear();
 		radarLoaded.clear();
+		radarFailed.clear();
 		rainLevels.clear();
 		rainAgain = true;
 		observedRainKey = null;
@@ -2408,6 +2434,7 @@
 				map.on('movestart', (e) => {
 					if (e.originalEvent) moved = true;
 					radarLoaded.clear();
+					radarFailed.clear();
 					// Every image mounted would ask for the tiles of the new view at once, in the order they were added, and the
 					// one shown would wait behind them (6 images of 20 still blank on the loop after a move, measured on 19/12/2026).
 					// So a move keeps only the image shown, and while playing the next one; the window grows again behind them.
@@ -2418,6 +2445,7 @@
 					// loaded in the new view, once MapLibre has drawn its first frame (its effect has run by then). A later move
 					// waits for its own frame.
 					radarLoaded.clear();
+					radarFailed.clear();
 					radarViewPending = true;
 					const move = ++radarMoves;
 					map?.once('render', () => {
@@ -2433,7 +2461,10 @@
 				});
 				map.on('error', (e) => {
 					const sourceId = (e as { sourceId?: string }).sourceId;
-					if (sourceId?.startsWith('radar-')) checkRadarSources(sourceId);
+					if (!sourceId?.startsWith('radar-')) return;
+					if (radar?.frames.some((f) => f.kind === 'computed' && `radar-${f.epoch}` === sourceId))
+						radarFailed.add(sourceId);
+					checkRadarSources(sourceId);
 				});
 				map.on('idle', () => checkRadarSources());
 				map.on('render', () => {

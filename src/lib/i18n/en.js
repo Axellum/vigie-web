@@ -398,6 +398,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'radar.legend': 'Rain intensity in millimetres per hour',
 	'radar.unit': 'mm/h',
 	'radar.measured': 'Measured by radar, not a forecast.',
+	'radar.computedNote': 'Measured every {min} min; the images in between are computed.',
 	'radar.credit': 'Radar: Météo-France',
 	'radar.creditEurope': 'Radar: Météo-France and EUMETNET OPERA (CC BY 4.0)',
 	'radar.creditNorthAmerica': 'Radar: ECCC (Environment and Climate Change Canada)',

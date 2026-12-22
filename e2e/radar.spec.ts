@@ -381,6 +381,43 @@ test('in Montreal the card shows the radar of North America, credited to ECCC wi
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
+test('Play goes through the images computed between the measured ones, says so, and a pause is back on a measure', async ({
+	page,
+	isMobile
+}) => {
+	const errors = collectErrors(page);
+	await openPlace(page, 45.5, -73.57);
+	await expect(card(page)).toBeVisible({ timeout: 15_000 });
+	// On a phone the panel of the place opens over the card.
+	if (isMobile) await page.getByRole('button', { name: 'Afficher ou masquer le panneau contextuel' }).click();
+	await expect(card(page)).toHaveAttribute('data-kind', 'observed');
+	await expect(page.getByTestId('radar-computed')).toHaveCount(0);
+	// Every image shown is written down as it passes: a computed one stays a tenth of a second.
+	await page.evaluate(() => {
+		const el = document.querySelector('[data-testid="radar-card"]')!;
+		const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+		new MutationObserver(() => {
+			const kind = el.getAttribute('data-kind')!;
+			if (seen.at(-1) !== kind) seen.push(kind);
+		}).observe(el, { attributes: true, subtree: true, childList: true, characterData: true });
+	});
+	await card(page).getByRole('button', { name: 'Lecture' }).click();
+	await expect(page.getByTestId('radar-computed')).toBeVisible();
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					() => (window as unknown as { seen: string[] }).seen.filter((k) => k === 'computed').length
+				),
+			{ timeout: 30_000 }
+		)
+		.toBeGreaterThan(2);
+	await card(page).getByRole('button', { name: 'Pause' }).click();
+	await expect(card(page)).toHaveAttribute('data-kind', 'observed');
+	await expect(page.getByTestId('radar-computed')).toHaveCount(0);
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
 test('a wide view over the Atlantic draws the radar of Europe and of North America together', async ({
 	page,
 	isMobile
@@ -512,6 +549,17 @@ test('the site relays the images and their tiles, and checks what it is asked', 
 	const america = await request.get('/data/radar.json?area=north-america');
 	expect((await america.json()).intervalMinutes).toBe(6);
 	expect((await request.get(`/data/radar/europe/${newest}/6/31/23.png`)).status()).toBe(200);
+	// An image computed between two that follow each other, where the API says it computes some.
+	const computed = (area: string, start: number, end: number, epoch: number) =>
+		request.get(`/data/radar/${area}/computed/${start}/${end}/${epoch}/6/18/22.png`);
+	const [before, after] = kept.slice(-2);
+	const between = await computed('north-america', before, after, before + 60);
+	expect(between.status()).toBe(200);
+	expect(between.headers()['x-radar-computed']).toBe('1');
+	expect(between.headers()['cache-control']).toContain('immutable');
+	expect((await computed('north-america', before, after, before + 90)).status()).toBe(404);
+	expect((await computed('north-america', kept[0], after, before + 60)).status()).toBe(404);
+	expect((await computed('europe', before, after, before + 60)).status()).toBe(404);
 	for (const bad of ['guyane', 'toString', 'FRANCE'])
 		expect((await request.get(`/data/radar.json?area=${bad}`)).status()).toBe(404);
 	expect((await request.get(`/data/radar/guyane/${newest}/6/32/22.png`)).status()).toBe(404);

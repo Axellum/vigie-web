@@ -54,7 +54,7 @@
 			<p class="note">{tr('radar.failed')}</p>
 		</div>
 	{:else if data}
-		<section class="card" aria-label={tr('radar.title')} data-testid="radar-card">
+		<section class="card" aria-label={tr('radar.title')} data-testid="radar-card" data-kind={frame?.kind}>
 			<div class="head">
 				<h2 class="eyebrow">
 					{#if isNowcast && lead != null}
@@ -141,7 +141,14 @@
 					>
 				{/each}
 			</div>
-			<p class="note">{tr(isNowcast ? 'radar.nowcastNote' : 'radar.measured')}</p>
+			{#if radar.playing && radar.hasComputed && !isNowcast}
+				<!-- Said for the whole of the measured part, on a phone too: the images change too fast to say it of each. -->
+				<p class="note computed" data-testid="radar-computed">
+					{tr('radar.computedNote', { min: data.intervalMinutes })}
+				</p>
+			{:else}
+				<p class="note">{tr(isNowcast ? 'radar.nowcastNote' : 'radar.measured')}</p>
+			{/if}
 			<!-- Out at sea the nowcast is not held by any radar: there it shows more rain, and over more of the sea, than is seen
 			     (four to five times, over the Bay of Biscay). Nothing is hidden; the forecast images say so, on a phone too. -->
 			{#if isNowcast}<p class="note offshore">{tr('radar.nowcastOffshore')}</p>{/if}
@@ -176,7 +183,7 @@
 			gap: 4px;
 		}
 		.card .marks,
-		section.card > .note:not(.offshore) {
+		section.card > .note:not(.offshore, .computed) {
 			display: none;
 		}
 	}

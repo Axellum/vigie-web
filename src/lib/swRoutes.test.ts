@@ -571,3 +571,10 @@ describe('the caches a new version of the worker deletes', () => {
 		expect(cachesToDelete(keys, '1764200000000')).toEqual(['vigie-images-1764000000000']);
 	});
 });
+
+it('keeps a tile computed between two radar images as an immutable one', () => {
+	const at = (path: string) => isImmutableRadarTile(new URL(`https://site.test${path}`));
+	expect(at('/data/radar/europe/computed/1000/1300/1060/6/32/22.png')).toBe(true);
+	expect(at('/data/radar/europe/computed/1000/1300/1060/6/32/22.png?x=1')).toBe(false);
+	expect(at('/data/radar/europe/computed/1000/1300/6/32/22.png')).toBe(false);
+});

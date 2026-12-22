@@ -91,6 +91,9 @@ export function routeOf(
 
 const IMMUTABLE_OBSERVED_RADAR =
 	/^\/data\/radar\/(?:(?:france|antilles|reunion|new-caledonia|europe|north-america)\/)?\d+(?:-0)?\/\d+\/\d+\/\d+\.png$/;
+/** Computed between two measured images that never change: it never changes either. */
+const IMMUTABLE_COMPUTED_RADAR =
+	/^\/data\/radar\/(?:france|antilles|reunion|new-caledonia|europe|north-america)\/computed\/\d+\/\d+\/\d+\/\d+\/\d+\/\d+\.png$/;
 const IMMUTABLE_NOWCAST_RADAR = /^\/data\/radar\/france\/nowcast\/tiles\/\d+\/\d+\/\d+\/\d+\.png$/;
 
 /**
@@ -99,7 +102,8 @@ const IMMUTABLE_NOWCAST_RADAR = /^\/data\/radar\/france\/nowcast\/tiles\/\d+\/\d
  * PIAF nowcast tile pinned to its run (`?run=<epoch>`). Unpinned nowcast URLs (`without ?run=`) change every 5 minutes.
  */
 export function isImmutableRadarTile(url: URL): boolean {
-	if (IMMUTABLE_OBSERVED_RADAR.test(url.pathname)) return url.search === '';
+	if (IMMUTABLE_OBSERVED_RADAR.test(url.pathname) || IMMUTABLE_COMPUTED_RADAR.test(url.pathname))
+		return url.search === '';
 	if (IMMUTABLE_NOWCAST_RADAR.test(url.pathname)) return /^\d+$/.test(url.searchParams.get('run') ?? '');
 	return false;
 }
