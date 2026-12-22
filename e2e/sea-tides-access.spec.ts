@@ -117,9 +117,7 @@ const nextVisit = async (page: Page) => {
 	await tidesOn(page);
 };
 
-test('the wind brought back beside the tides is drawn at the next visit too, until it is held back again', async ({
-	page
-}) => {
+test('the wind brought back beside the tides is drawn at the next visit too', async ({ page }) => {
 	test.slow();
 	await open(page);
 	await windOverFrance(page);
@@ -128,9 +126,6 @@ test('the wind brought back beside the tides is drawn at the next visit too, unt
 	await expect(page.getByTestId('tides-back-note')).toContainText('en retrait pendant les marées');
 	await expect(wind(page)).toHaveCount(0);
 	expect(await keptOthers(page)).toBeNull();
-	await nextVisit(page);
-	await expect(wind(page)).toHaveCount(0);
-
 	await page.getByTestId('tides-restore').click();
 	await expect.poll(() => wind(page).count()).toBeGreaterThan(20);
 
@@ -139,13 +134,26 @@ test('the wind brought back beside the tides is drawn at the next visit too, unt
 	await expect(page.getByTestId('tides-back-note')).toContainText('de nouveau affichées');
 	await expect(page.getByTestId('tides-restore')).toHaveText('Les remettre en retrait');
 	await expect.poll(() => wind(page).count()).toBeGreaterThan(20);
+});
 
-	// Held back again: that is kept too, and the wind keeps its switch.
+test('the layers held back again beside the tides are held back at the next visit too', async ({ page }) => {
+	test.slow();
+	// A visitor who had asked for them, the wind on: written before the first page only.
+	await page.addInitScript(() => {
+		if (localStorage.getItem('vigie-wind-map')) return;
+		localStorage.setItem('vigie-wind-map', '{"on":true,"unit":"kmh"}');
+		localStorage.setItem('vigie-tide-others', '{"on":true}');
+	});
+	await open(page);
+	await tidesOn(page);
+	await expect(page.getByTestId('tides-back-note')).toContainText('de nouveau affichées');
 	await page.getByTestId('tides-restore').click();
-	await expect(wind(page)).toHaveCount(0);
+	await expect(page.getByTestId('tides-back-note')).toContainText('en retrait pendant les marées');
+
 	await nextVisit(page);
 	await expect(page.getByTestId('tides-restore')).toHaveText('Les remettre');
 	await expect(wind(page)).toHaveCount(0);
+	// The wind keeps its switch.
 	await openLayers(page, 'Vent');
 	await expect(page.getByTestId('wind-toggle')).toBeChecked();
 });
