@@ -111,7 +111,7 @@ allumé pendant des semaines ne peut pas épuiser la météo des vues « Autour
 
 ## Comptes
 
-Les comptes se connectent par passkey (ni mot de passe, ni e-mail). Ils sont créés sur invitation, ou par n'importe qui
+Les comptes se connectent sans mot de passe : une passkey et, si le serveur les règle, un code par e-mail ou Google. Ils sont créés sur invitation, ou par n'importe qui
 quand le site est ouvert (voir plus bas). Ils ont besoin de `DATABASE_URL` et d'une adresse HTTPS (une passkey appartient
 à un nom d'hôte ; les navigateurs les refusent en HTTP simple et sur des adresses IP). Le site crée ses tables au
 démarrage (`src/lib/server/migrations/`, vers l'avant seulement : une migration ne fait qu'ajouter) et supprime ce qui a

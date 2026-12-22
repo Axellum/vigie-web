@@ -152,8 +152,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   the list of countries): it depends on the API's settings. The site's own files only hold the boxes and the
   simplified borders of the countries the API has a border for, so that "near me" can name a country with no
   source.
-- **Accounts** (by invitation, `DATABASE_URL`). The site's own PostgreSQL; the API never knows the people.
-  Sign-in is a passkey (WebAuthn, `@simplewebauthn/server`): the site keeps the public key only. A session
+- **Accounts** (by invitation unless `VIGIE_SIGNUP=open`, `DATABASE_URL`). The site's own PostgreSQL; the API never knows the people.
+  Sign-in is a passkey (WebAuthn, `@simplewebauthn/server`; the site keeps the public key only), a code by e-mail or Google
+  (`src/lib/server/signIn.ts`, `google.ts`), the last two where the server sets them up. A session
   is a random token in an HttpOnly cookie, stored as its SHA-256, like the invitation codes. Account pages
   are private (`Cache-Control: private, no-store`, never kept by the service worker); the public pages do
   not read the session, so they stay the same for everybody and cacheable. Zones are PostGIS geographies (a

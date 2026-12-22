@@ -21,6 +21,8 @@ Instance publique : <https://vigie.auxfilsdesidees.fr>
 
 ## Ce qu'il montre
 
+- une page d'accueil pour un lieu : ce qui est en vigueur, le temps qu'il fait, la pluie dans l'heure et les prochains
+  jours ;
 - une carte du monde des dangers en cours et, pour les pays couverts, des vigilances officielles, qui s'ouvre sur « le
   point » : ce qui est rouge, puis ce qui compte, les événements de l'API (`/v1/events`) les plus forts d'abord, orange
   et rouge avant le reste ; il suit la carte (le monde, ou la zone affichée), chaque événement se déplie en ses
@@ -33,9 +35,14 @@ Instance publique : <https://vigie.auxfilsdesidees.fr>
   surf, le ciel et l'air, dans des cartes qu'un profil (surf, montagne, jardin…) ordonne, avec le lieu résumé en une
   phrase ; le lieu reste dans le navigateur, seule une position arrondie à la grille météo (environ 5 km) est envoyée,
   pour la météo ; on peut suivre des lieux sans compte, dans le navigateur seulement ;
+- la mer (spots de surf, marées, bouées, lieux du littoral), la montagne (domaines skiables, bulletins d'avalanche), le
+  ciel (aurores, éclipses) et les conseils aux voyageurs, chacun sur sa page ;
+- des pages pour un écran au mur et un petit widget ([`docs/tv.fr.md`](docs/tv.fr.md),
+  [`docs/widget.fr.md`](docs/widget.fr.md)) ;
 - l'état de chaque source, sa licence et son crédit ;
-- des comptes, sur invitation, avec des passkeys (ni mot de passe, ni e-mail), quand le serveur a une base de données :
-  export et suppression depuis la page du compte.
+- des comptes sans mot de passe, quand le serveur a une base de données : une passkey et, si le serveur les règle, un code
+  par e-mail ou Google ; sur invitation, sauf si le serveur ouvre l'inscription ; export et suppression depuis la page du
+  compte.
 
 ## L'appli Android
 
