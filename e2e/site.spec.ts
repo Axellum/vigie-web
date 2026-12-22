@@ -1030,7 +1030,12 @@ test('the surf page lists the spots, and a spot shows its best slot with its rat
 	await expect(page.getByRole('heading', { level: 1, name: 'Surf' })).toBeVisible();
 	await expect(page.locator('.spots a')).toHaveCount(overview.spots.length);
 	await expect(page.getByText(/Pas pour la sécurité ni pour la navigation/)).toBeVisible();
-	await page.getByRole('button', { name: 'Toute la côte' }).click();
+	// The buttons answer once the page's scripts run.
+	const whole = page.getByRole('button', { name: 'Toute la côte' });
+	await expect(async () => {
+		await whole.click();
+		await expect(whole).toHaveAttribute('aria-pressed', 'true', { timeout: 1_000 });
+	}).toPass();
 	await page.getByRole('link', { name: /Plage Sud \(Point d.Or\)/ }).click();
 	await expect(page.getByRole('heading', { level: 1, name: hossegor.spot.name })).toBeVisible();
 	const best = page.locator('section.best');

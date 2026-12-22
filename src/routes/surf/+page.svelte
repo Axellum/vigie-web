@@ -75,7 +75,11 @@
 	}
 
 	// The nearest spots first with a place, the best rated without one, until the visitor chooses; the plain list has no rating.
-	const order = $derived<SurfOrder>(orderInForce(list.order, me != null, data.overview ? 'best' : 'all'));
+	const order = $derived<SurfOrder>(
+		data.overview
+			? orderInForce(list.order, me != null, 'best')
+			: orderInForce(list.order === 'best' ? null : list.order, me != null, 'all')
+	);
 	const listed = $derived(orderSurf(spots, order, me));
 	const orders = $derived<{ id: SurfOrder; label: string }[]>([
 		...(me
