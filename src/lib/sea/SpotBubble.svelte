@@ -727,7 +727,7 @@
 		stroke: color-mix(in srgb, var(--ink) 14%, transparent);
 	}
 	.score-arc {
-		stroke: var(--accent);
+		stroke: var(--figure);
 		stroke-linecap: round;
 	}
 	.score text {
@@ -801,7 +801,7 @@
 		text-anchor: middle;
 	}
 	.sea {
-		fill: var(--accent-soft);
+		fill: var(--figure-soft);
 	}
 	.shore {
 		stroke: var(--ink);
@@ -815,7 +815,7 @@
 		stroke-linejoin: round;
 	}
 	.swell {
-		stroke: var(--accent);
+		stroke: var(--figure);
 		stroke-width: 3.5;
 	}
 	.wind {
@@ -844,12 +844,12 @@
 		border-radius: 3px;
 	}
 	.k-sea {
-		background: var(--accent-soft);
+		background: var(--figure-soft);
 		box-shadow: inset 0 -3px var(--ink);
 	}
 	.k-swell {
 		height: 4px;
-		background: var(--accent);
+		background: var(--figure);
 	}
 	.k-wind {
 		height: 2px;
@@ -920,7 +920,7 @@
 		line-height: 1.35;
 	}
 	.note {
-		background: var(--accent-soft);
+		background: var(--figure-soft);
 		border-radius: var(--radius);
 		padding: 8px 10px;
 		font-size: 14px;

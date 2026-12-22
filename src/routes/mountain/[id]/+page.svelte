@@ -525,7 +525,7 @@
 		margin: 0 0 6px;
 	}
 	.note {
-		background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+		background: color-mix(in srgb, var(--figure) 10%, var(--surface));
 		border-radius: var(--radius);
 		padding: 8px 12px;
 		font-size: 14px;

@@ -329,11 +329,11 @@
 		stroke-width: 1.5;
 	}
 	.swell {
-		fill: var(--accent);
+		fill: var(--figure);
 		opacity: 0.8;
 	}
 	.arrow-swell {
-		fill: var(--accent);
+		fill: var(--figure);
 	}
 	.wind,
 	.gust,
@@ -368,11 +368,11 @@
 		stroke: var(--sev-red);
 	}
 	.tide {
-		stroke: var(--accent);
+		stroke: var(--figure);
 		stroke-width: 2;
 	}
 	.ext {
-		fill: var(--accent);
+		fill: var(--figure);
 	}
 	.now {
 		stroke: var(--ink);

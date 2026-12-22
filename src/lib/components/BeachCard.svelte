@@ -131,8 +131,8 @@
 		font-weight: 600;
 	}
 	.water-badge.sea {
-		border-color: var(--island-accent, var(--accent));
-		color: var(--island-accent, var(--accent));
+		border-color: var(--figure);
+		color: var(--figure);
 	}
 	.close-btn {
 		flex: none;

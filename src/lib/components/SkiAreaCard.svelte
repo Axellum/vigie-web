@@ -283,7 +283,7 @@
 		border-radius: 10px;
 		border: 1px solid var(--accent);
 		background: var(--accent);
-		color: #ffffff;
+		color: var(--surface);
 		font-weight: 600;
 		font-size: 13px;
 		cursor: pointer;

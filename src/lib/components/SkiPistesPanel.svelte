@@ -593,7 +593,7 @@
 	.pill-btn.active {
 		background: var(--accent);
 		border-color: var(--accent);
-		color: #ffffff;
+		color: var(--surface);
 	}
 	.close-btn {
 		flex: none;
@@ -855,11 +855,11 @@
 		background: var(--island-bg-subtle, var(--bg));
 	}
 	.chart-fill {
-		fill: color-mix(in srgb, var(--accent) 22%, transparent);
+		fill: color-mix(in srgb, var(--figure) 22%, transparent);
 	}
 	.chart-line {
 		fill: none;
-		stroke: var(--accent);
+		stroke: var(--figure);
 		stroke-width: 2;
 	}
 	.hz-fill {

@@ -389,7 +389,7 @@
 		gap: 12px;
 		padding: 12px;
 		border-radius: 12px;
-		background: linear-gradient(135deg, var(--accent-soft), var(--surface));
+		background: linear-gradient(135deg, var(--figure-soft), var(--surface));
 		border: 1px solid var(--line);
 	}
 	.icon {
@@ -501,12 +501,12 @@
 		text-anchor: middle;
 	}
 	.arrow {
-		stroke: var(--accent);
+		stroke: var(--figure);
 		stroke-width: 3;
 		stroke-linecap: round;
 	}
 	.head-arrow {
-		fill: var(--accent);
+		fill: var(--figure);
 	}
 	.needle {
 		stroke: var(--ink);
@@ -524,8 +524,8 @@
 		opacity: 0.16;
 	}
 	.tide {
-		stroke: var(--accent);
-		fill: var(--accent);
+		stroke: var(--figure);
+		fill: var(--figure);
 	}
 	.line.tide {
 		fill: none;

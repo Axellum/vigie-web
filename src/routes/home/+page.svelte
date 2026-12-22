@@ -799,7 +799,7 @@
 	}
 	.t {
 		font: 600 54px/1 var(--font-display);
-		color: var(--accent);
+		color: var(--figure);
 	}
 	.d {
 		display: flex;
@@ -824,7 +824,7 @@
 		padding: 8px 10px;
 		border: 1px solid var(--line);
 		border-radius: 10px;
-		color: var(--accent);
+		color: var(--figure);
 		min-width: 0;
 	}
 	.mini div {
@@ -959,7 +959,7 @@
 	.rainbar span {
 		display: block;
 		height: 100%;
-		background: var(--accent);
+		background: var(--figure);
 	}
 	.rainbar.dry {
 		visibility: hidden;
@@ -969,7 +969,7 @@
 		display: flex;
 		justify-content: space-between;
 		gap: 4px;
-		color: var(--accent);
+		color: var(--figure);
 	}
 	.snow {
 		color: var(--ink);

@@ -238,16 +238,16 @@
 		overflow: visible;
 	}
 	.grad-top {
-		stop-color: var(--accent);
+		stop-color: var(--figure);
 		stop-opacity: 0.34;
 	}
 	.grad-bottom {
-		stop-color: var(--accent);
+		stop-color: var(--figure);
 		stop-opacity: 0.02;
 	}
 	.line {
 		fill: none;
-		stroke: var(--accent);
+		stroke: var(--figure);
 		stroke-width: 2.25;
 		stroke-linecap: round;
 		stroke-linejoin: round;
@@ -274,11 +274,11 @@
 		vector-effect: non-scaling-stroke;
 	}
 	circle.high {
-		fill: var(--accent);
+		fill: var(--figure);
 	}
 	circle.low {
 		fill: var(--surface);
-		stroke: var(--accent);
+		stroke: var(--figure);
 		stroke-width: 2;
 		vector-effect: non-scaling-stroke;
 	}
@@ -327,9 +327,9 @@
 		height: 10px;
 		border-radius: 999px;
 		transform: translate(-50%, -50%);
-		background: var(--accent);
+		background: var(--figure);
 		border: 2px solid var(--surface);
-		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 32%, transparent);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--figure) 32%, transparent);
 		pointer-events: none;
 	}
 	.axis {
@@ -398,7 +398,7 @@
 		flex: none;
 	}
 	.dot.high {
-		background: var(--accent);
+		background: var(--figure);
 	}
 	.dot.low {
 		background: var(--surface);
@@ -421,7 +421,7 @@
 		padding: 0 8px;
 	}
 	.warn {
-		background: var(--accent-soft);
+		background: var(--figure-soft);
 		border-radius: var(--radius);
 		padding: 6px 8px;
 		margin: 0;

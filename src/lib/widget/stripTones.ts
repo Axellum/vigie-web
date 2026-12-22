@@ -142,8 +142,8 @@ const WIDGET: Record<ToneTheme, string[]> = {
 
 /**
  * The grounds a figure is read on in each theme, as the card has its tables and its strips (`TONE_GROUNDS`, `stripGrounds`):
- * - `page`, the strips of the pages: the site's surface, the tint of today, the page, the panels over the map (`--surface`,
- *   `--accent-soft`, `--bg`, `--island-bg` of src/app.css);
+ * - `page`, the strips of the pages: the site's surface, the tint of today and that of a note, the page, the panels over the map (`--surface`,
+ *   `--accent-soft`, `--figure-soft`, `--bg`, `--island-bg` of src/app.css);
  * - `column`, the « Lueur » columns of the tip of a town and of the widget: their card (`--surface`, the card of `boardPalette`
  *   and the sky's), the widget's own grounds (`WIDGET`, the sky's under its glass) and, on each, a sunny column (the gold of the
  *   sun at 25 %, 35 % in the light theme, as the card counts it) and a night's;
@@ -152,8 +152,8 @@ const WIDGET: Record<ToneTheme, string[]> = {
  */
 export type ToneGround = 'page' | 'column' | 'loupe' | 'tv';
 const PAGE: Record<ToneTheme, string[]> = {
-	dark: ['#121e26', '#17303f', '#0c151b', '#13202a', '#1b2c39'],
-	light: ['#f9fbfc', '#dce8f1', '#e9eef1', '#fcfaf5', '#f4f0e8']
+	dark: ['#121e26', '#14352b', '#17303f', '#0c151b', '#13202a', '#1b2c39'],
+	light: ['#f9fbfc', '#d9eee4', '#dce8f1', '#e9eef1', '#fcfaf5', '#f4f0e8']
 };
 const CARDS: Record<ToneTheme, string[]> = {
 	dark: ['#121e26', '#19232e', '#1b2a44'],

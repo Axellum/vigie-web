@@ -42,7 +42,7 @@ for (const width of [375, 1280]) {
 		await expect(ens.getByText("Rafales > 56 km/h : 95 % jusqu'à 14 h")).toBeVisible();
 		await expect(ens.getByText('Orage : 11 %')).toBeVisible();
 		await expect(ens.getByText(/Grêle/)).toHaveCount(0);
-		// From 50 % a chip is stressed with the accent of the site, never with a colour of the official warnings (yellow, orange, red).
+		// From 50 % a chip is stressed with the blue of the figures, never with a colour of the official warnings (yellow, orange, red).
 		await expect(ens.locator('.ens-chip.strong').first()).toContainText('Rafales');
 		const colours = await page.evaluate(() => {
 			const resolve = (v: string) => {
@@ -59,11 +59,11 @@ for (const width of [375, 1280]) {
 			return {
 				border: s.borderTopColor,
 				ring: s.boxShadow,
-				accent: resolve(css.getPropertyValue('--accent')),
+				figure: resolve(css.getPropertyValue('--figure')),
 				sev: ['yellow', 'orange', 'red'].map((k) => resolve(css.getPropertyValue('--sev-' + k)))
 			};
 		});
-		expect(colours.border).toBe(colours.accent);
+		expect(colours.border).toBe(colours.figure);
 		for (const c of colours.sev) {
 			expect(c).not.toBe('');
 			expect(colours.border).not.toBe(c);

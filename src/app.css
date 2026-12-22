@@ -6,8 +6,13 @@
 	--ink: #12222c;
 	--muted: #566873;
 	--line: #d2dbe1;
-	--accent: #1d5a85;
-	--accent-soft: #dce8f1;
+	/* What is chosen and what is a link: the green of the Android app and of the Home Assistant card, darker here so that it
+	   reads as text on the page (4.5:1). Never what a chart draws. */
+	--accent: #0a7350;
+	--accent-soft: #d9eee4;
+	/* What a chart draws of the water, the wind, the snow or a plain figure: a blue that never says « chosen ». */
+	--figure: #1d5a85;
+	--figure-soft: #dce8f1;
 	--sev-red: #c4122f;
 	--sev-orange: #e1700a;
 	--sev-yellow: #e2b400;
@@ -65,7 +70,7 @@
 	--island-blur: blur(12px) saturate(140%);
 	--island-ink: #1f2421;
 	--island-muted: #425663;
-	--island-accent: #1d5a85;
+	--island-accent: #0a7350;
 	--island-accent-ink: #ffffff;
 	--island-radius: 16px;
 	color-scheme: light;
@@ -77,8 +82,10 @@
 		--ink: #e2e9ed;
 		--muted: #8b9ea9;
 		--line: #22323c;
-		--accent: #72b4e2;
-		--accent-soft: #17303f;
+		--accent: #3ddc97;
+		--accent-soft: #14352b;
+		--figure: #72b4e2;
+		--figure-soft: #17303f;
 		--sev-red: #ff4b5c;
 		--sev-orange: #ff9838;
 		--sev-yellow: #f3cc35;
@@ -121,7 +128,7 @@
 		--island-blur: blur(14px) saturate(150%);
 		--island-ink: #e8eef2;
 		--island-muted: #9eb4c3;
-		--island-accent: #7ec0e6;
+		--island-accent: #3ddc97;
 		--island-accent-ink: #0b161e;
 		--island-radius: 16px;
 		color-scheme: dark;
@@ -133,8 +140,10 @@
 	--ink: #e2e9ed;
 	--muted: #8b9ea9;
 	--line: #22323c;
-	--accent: #72b4e2;
-	--accent-soft: #17303f;
+	--accent: #3ddc97;
+	--accent-soft: #14352b;
+	--figure: #72b4e2;
+	--figure-soft: #17303f;
 	--sev-red: #ff4b5c;
 	--sev-orange: #ff9838;
 	--sev-yellow: #f3cc35;
@@ -177,7 +186,7 @@
 	--island-blur: blur(14px) saturate(150%);
 	--island-ink: #e8eef2;
 	--island-muted: #9eb4c3;
-	--island-accent: #7ec0e6;
+	--island-accent: #3ddc97;
 	--island-accent-ink: #0b161e;
 	--island-radius: 16px;
 	color-scheme: dark;
@@ -467,7 +476,7 @@ p {
 	cursor: not-allowed;
 }
 .note {
-	background: var(--accent-soft);
+	background: var(--figure-soft);
 	border-radius: var(--radius);
 	padding: 8px 10px;
 	font-size: 14px;
