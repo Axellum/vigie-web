@@ -6,6 +6,7 @@ import {
 	activityOfSlug,
 	answerOf,
 	NEAR_KM,
+	orderSpots,
 	rankSpots,
 	seaOverviewFromApi,
 	SLUGS,
@@ -142,6 +143,16 @@ describe('putting the spots in order', () => {
 		const rows = rankSpots(spots, 'kite', null);
 		expect(rows.map((r) => r.spot.id)).toEqual(['arcachon', 'quimper', 'capbreton', 'hossegor', 'biarritz']);
 		expect(rows.every((r) => r.km === null)).toBe(true);
+	});
+
+	it('lists the nearest first whatever their verdict, the best verdict first, or the coast from north to south', () => {
+		const rows = rankSpots(spots, 'kite', bayonne);
+		const ids = (order: 'near' | 'best' | 'all') => orderSpots(rows, order).map((r) => r.spot.id);
+		expect(ids('near')).toEqual(['biarritz', 'capbreton', 'hossegor', 'arcachon', 'quimper']);
+		expect(ids('best')).toEqual(rows.map((r) => r.spot.id));
+		expect(ids('all')).toEqual(['quimper', 'arcachon', 'hossegor', 'capbreton', 'biarritz']);
+		// The rows of the map and of the sentence keep their own order.
+		expect(rows[0].spot.id).toBe('arcachon');
 	});
 
 	it('counts the verdicts, an unknown one apart', () => {

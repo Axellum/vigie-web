@@ -2,6 +2,7 @@
 // followed places in a ribbon at the top. Every page the site had stays where it was: a view is a family of addresses,
 // and the pages that are none (sources, about, account...) are under the dock's menu.
 import type { Key } from './i18n';
+import { SLUGS } from './sea/slugs';
 
 export type ViewId = 'home' | 'map' | 'sea' | 'mountain' | 'place';
 
@@ -45,7 +46,14 @@ export function viewOf(path: string): ViewId | null {
 }
 
 /** The pages that read a place from the address (`#lat,lon[,radius[,profile]]`) and follow it when it changes. */
-export const READS_PLACE = ['/home', '/home/day', '/near', '/mountain'];
+export const READS_PLACE = [
+	'/home',
+	'/home/day',
+	'/near',
+	'/mountain',
+	'/sea',
+	...Object.values(SLUGS).map((slug) => `/sea/${slug}`)
+];
 
 /** The views whose link in the dock keeps the place shown: the pages above and the map, which opens on the place of its address. */
 export const KEEPS_PLACE = ['/', ...READS_PLACE];
