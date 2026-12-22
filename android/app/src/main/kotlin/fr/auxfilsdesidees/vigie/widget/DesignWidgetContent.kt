@@ -547,7 +547,7 @@ private fun DesignHoursRow(ready: Content.Ready, cols: List<BoardWidget.FriseCol
         if (rainLine) {
           Text(
             if (mm != null && mm >= 0.1) "${HomeBoard.fmt(mm, if (mm < 10) 1 else 0)} mm" else " ",
-            style = TextStyle(color = ColorProvider(colors.rainLight), fontSize = 9.5.sp, textAlign = TextAlign.Center),
+            style = TextStyle(color = ColorProvider(colors.rainInk(mm ?: 0.0)), fontSize = 9.5.sp, textAlign = TextAlign.Center),
             maxLines = 1,
           )
         }
@@ -587,7 +587,7 @@ private fun DesignDayLine(ready: Content.Ready, day: HomeBoard.DayColumn, colors
     val middle = listOfNotNull(rainTxt, windTxt).joinToString(" · ")
     Text(
       middle,
-      style = TextStyle(color = ColorProvider(if (rainTxt != null) colors.rainLight else colors.textMuted), fontSize = 10.5.sp),
+      style = TextStyle(color = ColorProvider(if (rainTxt != null) colors.rainInk(day.rainPeak ?: 0.0) else colors.textMuted), fontSize = 10.5.sp),
       modifier = GlanceModifier.defaultWeight(),
       maxLines = 1,
     )

@@ -614,7 +614,7 @@ private fun SectionRibbon(r: MountainSection.Ribbon, index: Int, label: String, 
       drawRoundRect(pal.text.copy(alpha = 0.05f), Offset.Zero, Size(r.w * k, r.h * k), CornerRadius(8 * k))
       r.nights.forEach { (x, bw) -> drawRect(pal.t3.copy(alpha = 0.13f), Offset(max(0f, x) * k, 0f), Size(min(bw, r.w - x) * k, r.h * k)) }
       r.midnights.forEach { x -> drawLine(pal.rule, Offset(x * k, 0f), Offset(x * k, r.h * k), k) }
-      r.bars.forEach { b -> drawRoundRect(if (b.snow) snow else pal.rain, Offset(b.x * k, (r.h - 2 - b.h) * k), Size(b.w * k, b.h * k), CornerRadius(1f * k)) }
+      r.bars.forEach { b -> drawRoundRect(if (b.snow) snow else pal.rainOf(b.mm), Offset(b.x * k, (r.h - 2 - b.h) * k), Size(b.w * k, b.h * k), CornerRadius(1f * k)) }
       r.days.forEach { d -> textMid(measurer, d.text, d.x.coerceIn(12f, r.w - 12f), r.h + labels - 3, 11f, pal.t2) }
       val cx = r.x(index) * k
       drawLine(pal.accent, Offset(cx, 0f), Offset(cx, r.h * k), 3f * k, cap = StrokeCap.Round)

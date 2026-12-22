@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import androidx.compose.ui.graphics.Color
 import fr.auxfilsdesidees.vigie.data.MoonPass
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asin
@@ -317,17 +318,7 @@ internal fun hourSun(m: SkyModel, ts: Long): Double? {
 internal fun headGlass(k: Double?): Color = if (k != null && k > 0) mixSrgb(SkyColours.glass, SkyColours.sunGlass, k.coerceIn(0.0, 1.0).toFloat()) else SkyColours.glass
 
 /** The rain of the sky in shades of blue, orange from 16 mm/h and red from 32, on the classes of the radar (the card's `SKY_RAIN`). */
-internal val SKY_RAIN =
-  listOf(
-    0.1 to Color(0xFFCFE6FF),
-    0.5 to Color(0xFFA0CCFF),
-    1.0 to Color(0xFF70B0FF),
-    2.0 to Color(0xFF4A94FF),
-    4.0 to Color(0xFF2F78F2),
-    8.0 to Color(0xFF3A5BDD),
-    16.0 to Color(0xFFFF8C42),
-    32.0 to Color(0xFFEF4452),
-  )
+internal val SKY_RAIN = HomeBoard.RAIN_SCALE.toList().zip(RAIN_RGB.map(TempScale::rgb))
 
 internal fun skyRainColour(r: Double): Color = SKY_RAIN.lastOrNull { r >= it.first }?.second ?: SKY_RAIN[0].second
 

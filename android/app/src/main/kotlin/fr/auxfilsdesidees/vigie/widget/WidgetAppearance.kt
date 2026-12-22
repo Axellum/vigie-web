@@ -9,7 +9,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
@@ -181,13 +180,13 @@ data class WidgetColors(
   fun temperature(c: Double?, digits: Int = 0): Color =
     if (c == null) text else TempScale.table(if (isLight) TempScale.Theme.Light else TempScale.Theme.Dark, grounds).of(c, digits)
 
-  /** The colour of a rain rate in mm/h, by its word ([RainRate]): light under 2, moderate under 8, heavy from 8. */
-  fun rainOf(mmH: Double): Color =
-    when (RainRate.level(mmH)) {
-      RainRate.Level.Heavy -> rainHeavy
-      RainRate.Level.Moderate -> rain
-      RainRate.Level.Light -> rainLight
-    }
+  private val board: BoardPalette by lazy { boardPalette() }
+
+  /** The colour of the bar of a rain rate in mm/h, on the one scale of the rain, as the app's ([BoardPalette.rainOf]). */
+  fun rainOf(mmH: Double): Color = board.rainOf(mmH)
+
+  /** The same as a figure is written on the widget ([BoardPalette.rainInk]). */
+  fun rainInk(mmH: Double): Color = board.rainInk(mmH)
 
   /** Color for a semantic tone key (`red`, `orange`, `yellow`, `rain`, `green`, `route`, `neutral`). */
   fun tone(name: String): Color =

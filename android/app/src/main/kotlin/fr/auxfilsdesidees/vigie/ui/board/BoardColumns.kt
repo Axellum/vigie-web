@@ -21,15 +21,14 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.windArrow
 
 /**
- * The colour of the bar of a day's rain of [mm]: hollow under 0.5 mm, else the colour of its amount spread over 6 hours
- * ([RainRate.ofDay], the card's): light under 12 mm, moderate under 48, heavy from 48.
+ * The colour of the bar of a day's rain of [mm]: hollow under 0.5 mm, else the class of its wettest hour [peak], never of its total;
+ * the first class when no hour of the day is known.
  */
-internal fun dayBarColour(pal: BoardPalette, mm: Double?): Color = if (mm != null && mm >= 0.5) pal.rainOf(RainRate.ofDay(mm)) else pal.hollow
+internal fun dayBarColour(pal: BoardPalette, mm: Double?, peak: Double?): Color = if (mm != null && mm >= 0.5) pal.rainOf(peak ?: 0.0) else pal.hollow
 
 /*
  * The columns of the card's home page, the hours and the days, drawn once for the app ([HomeBoardView], in a Canvas) and
@@ -74,7 +73,7 @@ internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: I
     val bw = minOf(18f, cw * 0.7f)
     val cx = cw * (i + 0.5f)
     drawRoundRect(pal.rainOf(mm / h.step), Offset((cx - bw / 2) * k, (142 - bh) * k), Size(bw * k, bh * k), CornerRadius(4f * k))
-    label(m, HomeBoard.fmt(mm, if (mm < 10) 1 else 0), cx * k, 142 - bh - 2 - 11.7f, 10f, pal.rainLight)
+    label(m, HomeBoard.fmt(mm, if (mm < 10) 1 else 0), cx * k, 142 - bh - 2 - 11.7f, 10f, pal.rainInk(mm / h.step))
   }
   if (hasP) list.forEachIndexed { i, x -> x.chance?.let { label(m, "${HomeBoard.fmt(it)} %", cw * (i + 0.5f) * k, 144f, 10f, pal.t3, FontWeight.Medium) } }
   // The wind: its arrow and speed, the gust under it (yellow from 60, orange from 80).
@@ -146,11 +145,11 @@ internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>
     val wet = mm != null && mm >= 0.5
     val bh = HomeBoard.dayBar(mm)
     val bw = minOf(26f, cw * 0.55f)
-    drawRoundRect(dayBarColour(pal, mm), Offset((cx - bw / 2) * k, (200 + sh - bh) * k), Size(bw * k, bh * k), CornerRadius(4f * k))
+    drawRoundRect(dayBarColour(pal, mm, d.rainPeak), Offset((cx - bw / 2) * k, (200 + sh - bh) * k), Size(bw * k, bh * k), CornerRadius(4f * k))
     var y = 202f + sh
     if (mm != null) {
       val txt = if (wet) "${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)} mm" else HomeBoard.dryWord()
-      label(m, txt, cx * k, y, textSize, if (wet) pal.rainLight else pal.t3)
+      label(m, txt, cx * k, y, textSize, if (wet) pal.rainInk(d.rainPeak ?: 0.0) else pal.t3)
     }
     y += textSize * 1.17f + 2
     if (hasP) {
