@@ -74,6 +74,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.SnowDepth
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.chosenMark
 import fr.auxfilsdesidees.vigie.ui.hourRing
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
@@ -512,8 +513,8 @@ private fun DrawScope.words(g: PaneGeo, measurer: TextMeasurer, ground: Mountain
   chipText(measurer, MountainSection.topWord(), x0 - 6, y(zt) - 9f, 8.5f, MountainInk.ink, 1, FontWeight.Medium)
   chipText(measurer, NearbyBoard.thousands(g.footM), x0 - 6, y(zb) + 3.5f, 9.5f, MountainInk.ink, 1, FontWeight.Medium)
   chipText(measurer, MountainSection.footWord(), x0 - 6, y(zb) + 16f, 8.5f, MountainInk.ink, 1, FontWeight.Medium)
-  h.topC?.let { t -> chipText(measurer, "${HomeBoard.fmt(t)}°", px + 12, y(zt) - 6, 15f, MountainInk.temperature(t), -1, FontWeight.Bold) }
-  val footRight = h.footC?.let { t -> chipText(measurer, "${HomeBoard.fmt(t)}°", xb + 6, y(zb) + 19, 15f, MountainInk.temperature(t), -1, FontWeight.Bold) } ?: (xb + 6)
+  h.topC?.let { t -> chipText(measurer, Units.deg(t), px + 12, y(zt) - 6, 15f, MountainInk.temperature(t), -1, FontWeight.Bold) }
+  val footRight = h.footC?.let { t -> chipText(measurer, Units.deg(t), xb + 6, y(zb) + 19, 15f, MountainInk.temperature(t), -1, FontWeight.Bold) } ?: (xb + 6)
   ground?.topCm?.let { chipText(measurer, MountainSection.groundWords(it), px - 10, y(zt) - 12, 10f, MountainInk.ink, 1, FontWeight.Bold) }
   val footEnd = ground?.footCm?.let { chipText(measurer, MountainSection.groundWords(it), footRight + 8, y(zb) + 18, 10f, MountainInk.ink, -1, FontWeight.Bold) }
   // The day of the snow model when it is not today's, by the depth it dates: over the top's, else after the foot's.

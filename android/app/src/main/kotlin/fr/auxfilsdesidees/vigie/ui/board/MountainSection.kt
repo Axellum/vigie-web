@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SnowDepth
+import fr.auxfilsdesidees.vigie.ui.Units
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.max
@@ -270,8 +271,8 @@ internal object MountainSection {
       sectionTitle() + " · " + whenLabel(h, now, offsetS),
       phase(h, whole),
       h.iso?.let(::isoLabel),
-      h.topC?.let { Lang.pick("${HomeBoard.fmt(it)}° en haut", "${HomeBoard.fmt(it)}° at the top") },
-      h.footC?.let { Lang.pick("${HomeBoard.fmt(it)}° au pied", "${HomeBoard.fmt(it)}° at the base") },
+      h.topC?.let { Lang.pick("${Units.deg(it)} en haut", "${Units.deg(it)} at the top") },
+      h.footC?.let { Lang.pick("${Units.deg(it)} au pied", "${Units.deg(it)} at the base") },
     )
       .joinToString(", ")
 
@@ -283,14 +284,14 @@ internal object MountainSection {
     fun height(key: String, m: Int, t: Double?, feels: Double?) {
       if (t == null) return
       // The height under the value, the key kept short (three tiles a row on a phone of 360 dp), each on its line.
-      val more = listOfNotNull(NearbyBoard.metres(m), feels?.let { Lang.pick("ressenti ${HomeBoard.fmt(it)}°", "feels like ${HomeBoard.fmt(it)}°") })
-      out += NearbyBoard.Tile(key, "${HomeBoard.fmt(t)}°", detail = more.joinToString("\n"), tempC = t, detailTempC = feels)
+      val more = listOfNotNull(NearbyBoard.metres(m), feels?.let { Lang.pick("ressenti ${Units.deg(it)}", "feels like ${Units.deg(it)}") })
+      out += NearbyBoard.Tile(key, Units.deg(t), detail = more.joinToString("\n"), tempC = t, detailTempC = feels)
     }
     height(topWordTile(), topM, h.topC, h.topFeelsC)
     height(footWordTile(), footM, h.footC, h.footFeelsC)
     h.windKmh?.let { w ->
-      val more = listOfNotNull(h.windDeg?.let(SeaBoard::from), h.gustKmh?.let { Lang.pick("rafales ${HomeBoard.fmt(it)}", "gusts ${HomeBoard.fmt(it)}") })
-      out += NearbyBoard.Tile(windKey(), HomeBoard.fmt(w), "km/h", more.joinToString("\n"), "wind")
+      val more = listOfNotNull(h.windDeg?.let(SeaBoard::from), h.gustKmh?.let { Lang.pick("rafales ${Units.windFigure(it)}", "gusts ${Units.windFigure(it)}") })
+      out += NearbyBoard.Tile(windKey(), Units.windFigure(w), Units.windUnit(), more.joinToString("\n"), "wind")
     }
     return out
   }

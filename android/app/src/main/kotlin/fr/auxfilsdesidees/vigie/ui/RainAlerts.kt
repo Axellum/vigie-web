@@ -410,103 +410,105 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
   }
 
   ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = SheetColor, contentColor = VigieColors.Text) {
-    Column(
-      Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      when {
-        asked == RainAsk.New -> {
-          Text(AlertSheetWords.newAlertTitle(), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-          Question(AlertSheetWords.qWhat())
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Chip(AlertSheetWords.chipRainSoon(), chosen = what == RAIN) { what = RAIN }
-            Chip(AlertSheetWords.chipRainStop(), chosen = false, enabled = false, soon = true)
-            Chip(AlertSheetWords.chipSlot(), chosen = what == SLOT) { what = SLOT }
-            Chip(AlertSheetWords.chipSnow(), chosen = what == SNOW) { what = SNOW }
-            Chip(AlertSheetWords.chipGusts(), chosen = what == GUSTS) { what = GUSTS }
-            Chip(AlertSheetWords.chipHail(), chosen = what == HAIL) { what = HAIL }
-            Chip(AlertSheetWords.chipAurora(), chosen = what == AURORA) { what = AURORA }
-          }
-          when (what) {
-            SLOT -> NewSlot(viewModel, onClose)
-            SNOW -> NewSnow(viewModel, areas, onClose)
-            GUSTS,
-            HAIL -> {
-              Question(AlertSheetWords.qWhere())
-              FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                saved.forEach { f -> Chip(f.place.label, chosen = f.key == key) { key = f.key } }
-                if (here != null) Chip(AlertSheetWords.hereChip(), chosen = false, enabled = false)
+    PageSize {
+      Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        when {
+          asked == RainAsk.New -> {
+            Text(AlertSheetWords.newAlertTitle(), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+            Question(AlertSheetWords.qWhat())
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Chip(AlertSheetWords.chipRainSoon(), chosen = what == RAIN) { what = RAIN }
+              Chip(AlertSheetWords.chipRainStop(), chosen = false, enabled = false, soon = true)
+              Chip(AlertSheetWords.chipSlot(), chosen = what == SLOT) { what = SLOT }
+              Chip(AlertSheetWords.chipSnow(), chosen = what == SNOW) { what = SNOW }
+              Chip(AlertSheetWords.chipGusts(), chosen = what == GUSTS) { what = GUSTS }
+              Chip(AlertSheetWords.chipHail(), chosen = what == HAIL) { what = HAIL }
+              Chip(AlertSheetWords.chipAurora(), chosen = what == AURORA) { what = AURORA }
+            }
+            when (what) {
+              SLOT -> NewSlot(viewModel, onClose)
+              SNOW -> NewSnow(viewModel, areas, onClose)
+              GUSTS,
+              HAIL -> {
+                Question(AlertSheetWords.qWhere())
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                  saved.forEach { f -> Chip(f.place.label, chosen = f.key == key) { key = f.key } }
+                  if (here != null) Chip(AlertSheetWords.hereChip(), chosen = false, enabled = false)
+                }
+                if (here != null) SheetHint(HERE_GUST_NOTE)
+                if (saved.isEmpty()) SaveHere(viewModel, here, GUST_SAVE) { k -> key = k }
+                if (place != null && !place.place.here) {
+                  SheetHint(GustWords.OFFICIAL)
+                  GustHailQuestions(viewModel, place, gustsFirst = what == GUSTS, hailFirst = what == HAIL, onClose = onClose)
+                }
               }
-              if (here != null) SheetHint(HERE_GUST_NOTE)
-              if (saved.isEmpty()) SaveHere(viewModel, here, GUST_SAVE) { k -> key = k }
-              if (place != null && !place.place.here) {
-                SheetHint(GustWords.OFFICIAL)
-                GustHailQuestions(viewModel, place, gustsFirst = what == GUSTS, hailFirst = what == HAIL, onClose = onClose)
+              AURORA -> {
+                Question(AlertSheetWords.qWhere())
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                  saved.forEach { f -> Chip(f.place.label, chosen = f.key == key) { key = f.key } }
+                  if (here != null) Chip(AlertSheetWords.hereChip(), chosen = false, enabled = false)
+                }
+                if (here != null) SheetHint(HERE_AURORA_NOTE)
+                if (saved.isEmpty()) SaveHere(viewModel, here, AURORA_SAVE) { k -> key = k }
+                if (place != null && !place.place.here) {
+                  SheetHint(AuroraWords.OFFICIAL)
+                  AuroraQuestions(viewModel, place, numbered = true, onClose = onClose)
+                }
+              }
+              else -> {
+                Question(AlertSheetWords.qWhere())
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                  saved.forEach { f -> Chip(f.place.label, chosen = f.key == key) { key = f.key } }
+                  if (here != null) Chip(AlertSheetWords.hereChip(), chosen = false, enabled = false)
+                }
+                if (here != null) SheetHint(HERE_NOTE)
+                if (saved.isEmpty()) SaveHere(viewModel, here) { k -> key = k }
+                Question(AlertSheetWords.qRainLead())
+                Leads(lead) { lead = it }
+                if (place != null && !place.place.here) SummaryBox(RainWords.summary(lead, place.place.label))
+                if (denied) SheetHint(DENIED, VigieColors.Warning)
+                AmberButton(AlertSheetWords.createAlert(), enabled = place != null && !place.place.here) { make() }
+                if (place != null && !place.place.here) SheetHint(RainWords.privacy(place.place.label))
               }
             }
-            AURORA -> {
-              Question(AlertSheetWords.qWhere())
-              FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                saved.forEach { f -> Chip(f.place.label, chosen = f.key == key) { key = f.key } }
-                if (here != null) Chip(AlertSheetWords.hereChip(), chosen = false, enabled = false)
-              }
-              if (here != null) SheetHint(HERE_AURORA_NOTE)
-              if (saved.isEmpty()) SaveHere(viewModel, here, AURORA_SAVE) { k -> key = k }
-              if (place != null && !place.place.here) {
-                SheetHint(AuroraWords.OFFICIAL)
-                AuroraQuestions(viewModel, place, numbered = true, onClose = onClose)
-              }
-            }
-            else -> {
-              Question(AlertSheetWords.qWhere())
-              FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                saved.forEach { f -> Chip(f.place.label, chosen = f.key == key) { key = f.key } }
-                if (here != null) Chip(AlertSheetWords.hereChip(), chosen = false, enabled = false)
-              }
-              if (here != null) SheetHint(HERE_NOTE)
-              if (saved.isEmpty()) SaveHere(viewModel, here) { k -> key = k }
-              Question(AlertSheetWords.qRainLead())
-              Leads(lead) { lead = it }
-              if (place != null && !place.place.here) SummaryBox(RainWords.summary(lead, place.place.label))
-              if (denied) SheetHint(DENIED, VigieColors.Warning)
-              AmberButton(AlertSheetWords.createAlert(), enabled = place != null && !place.place.here) { make() }
-              if (place != null && !place.place.here) SheetHint(RainWords.privacy(place.place.label))
+          }
+          place == null -> {
+            Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
+          }
+          place.place.here -> {
+            Text(AlertSheetWords.rainSheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+            SheetHint(OFFICIAL)
+            Text(HERE_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+            SaveHere(viewModel, place) { k ->
+              key = k
+              asked = RainAsk.Of(k)
             }
           }
-        }
-        place == null -> {
-          Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
-        }
-        place.place.here -> {
-          Text(AlertSheetWords.rainSheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-          SheetHint(OFFICIAL)
-          Text(HERE_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-          SaveHere(viewModel, place) { k ->
-            key = k
-            asked = RainAsk.Of(k)
-          }
-        }
-        else -> {
-          Text(AlertSheetWords.rainSheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-          SheetHint(OFFICIAL)
-          Question(AlertSheetWords.qRainLead(numbered = false))
-          Leads(lead) { lead = it }
-          SummaryBox(RainWords.RULES)
-          if (denied) SheetHint(DENIED, VigieColors.Warning)
-          val set = place.rain
-          AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true)) { make() }
-          if (set != null) {
-            Box(
-              Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
-                viewModel.setRain(place.key, null)
-                onClose()
-              },
-              contentAlignment = Alignment.Center,
-            ) {
-              Text(AlertSheetWords.removeAlert(), color = VigieColors.Poor, style = MaterialTheme.typography.titleSmall)
+          else -> {
+            Text(AlertSheetWords.rainSheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+            SheetHint(OFFICIAL)
+            Question(AlertSheetWords.qRainLead(numbered = false))
+            Leads(lead) { lead = it }
+            SummaryBox(RainWords.RULES)
+            if (denied) SheetHint(DENIED, VigieColors.Warning)
+            val set = place.rain
+            AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true)) { make() }
+            if (set != null) {
+              Box(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
+                  viewModel.setRain(place.key, null)
+                  onClose()
+                },
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(AlertSheetWords.removeAlert(), color = VigieColors.Poor, style = MaterialTheme.typography.titleSmall)
+              }
             }
+            SheetHint(RainWords.privacy(place.place.label))
           }
-          SheetHint(RainWords.privacy(place.place.label))
         }
       }
     }

@@ -73,6 +73,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
+import fr.auxfilsdesidees.vigie.ui.Motion
 import fr.auxfilsdesidees.vigie.ui.chosenMark
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.roundToInt
@@ -101,7 +102,7 @@ internal class MotionGate(private val context: Context) {
 
   /** Reads both again: a setting the app keeps cached until it changes, and the power service. */
   fun refresh() {
-    still = SeaScene.lessMotion(Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f))
+    still = Motion.off || SeaScene.lessMotion(Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f))
     saving = power?.isPowerSaveMode == true
   }
 }

@@ -1,0 +1,64 @@
+package fr.auxfilsdesidees.vigie.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import fr.auxfilsdesidees.vigie.data.Room
+import fr.auxfilsdesidees.vigie.data.TextSize
+
+/** Whether « Animations : aucune » is chosen: nothing moves by itself, as when the phone asks for less motion. */
+object Motion {
+  var off by mutableStateOf(false)
+}
+
+/** The room the owner left between the blocks and beside them. */
+internal val LocalRoom = compositionLocalOf { Room.Normal }
+
+/** The space between two blocks, [normal] dp in the normal density. */
+@Composable internal fun gapDp(normal: Int) = (normal + LocalRoom.current.gap).dp
+
+/** The margin beside the pages. */
+@Composable internal fun gapSide() = (16 + LocalRoom.current.side).dp
+
+/** The density of the phone and that of the pages, larger when a larger text is chosen; null outside [Comfort]. */
+private val LocalSizes = compositionLocalOf<Pair<Density, Density>?> { null }
+
+/** The least width the content of a card keeps when its text grows, in dp (the card's own), and what stands beside it on the two sides. */
+private const val LEAST_CONTENT = 256
+
+internal fun leastWidth(room: Room): Int = LEAST_CONTENT + 2 * (16 + room.side + 12)
+
+/** How much larger the pages are drawn on a screen [widthDp] wide: what is chosen, less on a narrow one. */
+internal fun growth(size: TextSize, room: Room, widthDp: Int): Float = minOf(size.scale, widthDp / leastWidth(room).toFloat()).coerceAtLeast(1f)
+
+/**
+ * The size of the text and the room chosen in « Apparence ». The whole page is drawn larger, as on a narrower phone, so that its drawings,
+ * their words and their places to touch keep to each other: the card does the same.
+ */
+@Composable
+internal fun Comfort(size: TextSize, room: Room, content: @Composable () -> Unit) {
+  val phone = LocalDensity.current
+  val k = growth(size, room, LocalConfiguration.current.screenWidthDp)
+  val page = if (k == 1f) phone else Density(phone.density * k, phone.fontScale)
+  CompositionLocalProvider(LocalSizes provides (phone to page), LocalDensity provides page, LocalRoom provides room, content = content)
+}
+
+/** In a sheet, a dialog or a menu, whose window starts again from the phone's density: that of the pages. */
+@Composable
+internal fun PageSize(content: @Composable () -> Unit) {
+  CompositionLocalProvider(LocalDensity provides (LocalSizes.current?.second ?: LocalDensity.current), content = content)
+}
+
+/** The phone's own density, for the map: its gestures and its pictures are measured in it. */
+@Composable
+internal fun PhoneSize(content: @Composable () -> Unit) {
+  val phone = LocalSizes.current?.first ?: LocalDensity.current
+  CompositionLocalProvider(LocalDensity provides phone, LocalSizes provides null, content = content)
+}

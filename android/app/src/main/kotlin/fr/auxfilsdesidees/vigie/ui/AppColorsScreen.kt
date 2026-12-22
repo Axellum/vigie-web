@@ -41,6 +41,8 @@ import fr.auxfilsdesidees.vigie.data.AppMode
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.AppTheme
 import fr.auxfilsdesidees.vigie.data.IconStyle
+import fr.auxfilsdesidees.vigie.data.Room
+import fr.auxfilsdesidees.vigie.data.TextSize
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.FamilyIcon
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
@@ -117,10 +119,36 @@ internal fun AppColorsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
       IconStyle.entries.forEach { i -> IconCard(i, i == app.icons, Modifier.weight(1f)) { appStore.set(app.copy(icons = i)) } }
     }
     Text(stringResource(R.string.icons_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+
+    BlockTitle(stringResource(R.string.comfort_title))
+    Glass {
+      Choice(R.string.text_title) { Pills(TextSize.entries, app.text, { stringResource(textLabel(it)) }) { appStore.set(app.copy(text = it)) } }
+      Choice(R.string.room_title) { Pills(Room.entries, app.room, { stringResource(roomLabel(it)) }) { appStore.set(app.copy(room = it)) } }
+      Choice(R.string.motion_title) {
+        Pills(listOf(false, true), app.still, { stringResource(if (it) R.string.motion_none else R.string.motion_auto) }) { appStore.set(app.copy(still = it)) }
+      }
+      Text(stringResource(R.string.comfort_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+    }
     Text(stringResource(R.string.colors_hint), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
     }
   }
 }
+
+@StringRes
+internal fun textLabel(t: TextSize): Int =
+  when (t) {
+    TextSize.Normal -> R.string.size_normal
+    TextSize.Large -> R.string.text_large
+    TextSize.Larger -> R.string.text_larger
+  }
+
+@StringRes
+private fun roomLabel(r: Room): Int =
+  when (r) {
+    Room.Normal -> R.string.size_normal
+    Room.Compact -> R.string.room_compact
+    Room.Airy -> R.string.room_airy
+  }
 
 /** A set of icons to choose: three of its drawings and its name. */
 @Composable

@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
@@ -141,6 +142,15 @@ internal fun <T> Pills(options: List<T>, chosen: T, label: @Composable (T) -> St
         Text(label(o), color = if (on) chosenWords else VigieColors.Text, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, textAlign = TextAlign.Center)
       }
     }
+  }
+}
+
+/** The name of a choice over its [pills]. */
+@Composable
+internal fun Choice(@StringRes title: Int, pills: @Composable () -> Unit) {
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(stringResource(title), color = VigieColors.Text2, style = MaterialTheme.typography.labelLarge)
+    pills()
   }
 }
 
@@ -282,9 +292,11 @@ internal fun LookPreview(viewModel: HomeViewModel, modifier: Modifier = Modifier
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     Box(Modifier.fillMaxWidth()) { BlockTitle(title) }
+    // Drawn afresh when a unit changes: the blocks keep the words they have written.
+    val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
     val look by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
     Layout(
-      content = { look.drawn.forEach { b -> key(b) { Box { HomeBoardView(snap.point, now, look = look.copy(blocks = setOf(b))) } } } },
+      content = { look.drawn.forEach { b -> key(b, settings) { Box { HomeBoardView(snap.point, now, look = look.copy(blocks = setOf(b))) } } } },
       modifier = Modifier.fillMaxWidth(),
     ) { measurables, c ->
       val gap = 8.dp.roundToPx()

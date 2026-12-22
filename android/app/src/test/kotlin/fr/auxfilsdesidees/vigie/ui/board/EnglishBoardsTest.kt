@@ -200,7 +200,7 @@ class EnglishBoardsTest {
     assertEquals("Alert me for fresh snow", NearbyBoard.snowAlertLabel(null))
     assertEquals("0°C level", NearbyBoard.iso0Title())
     // the wind of an area is the model's 10 m wind; the 0 °C isotherm says what replaced the model's (21/12/2026)
-    assertEquals("feels like −12° · wind (10${nb}m) 15 km/h", NearbyBoard.feelsWindLine(-12.0, 15.0))
+    assertEquals("feels like −12° · wind (10${nb}m) 15\u00A0km/h", NearbyBoard.feelsWindLine(-12.0, 15.0))
     assertEquals("2,486${nb}m · wind at 10${nb}m", NearbyBoard.hoursTopNote(2486))
     assertEquals("fresh snow in cm · wind at 10${nb}m", NearbyBoard.daysTopNote())
     assertEquals("0${nb}°C below the base", NearbyBoard.isoSaid(NearbyBoard.Iso(NearbyBoard.IsoKind.BELOW, 1047.0)))

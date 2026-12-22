@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteSchedule
 import fr.auxfilsdesidees.vigie.data.SavedRoute
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 
@@ -180,7 +181,7 @@ object WidgetFlash {
     if (gustPeak != null && gustPeak.first >= 60.0) {
       val (v, at) = gustPeak
       val hm = HomeBoard.hm(at, view.offsetS)
-      val title = if (french) "Rafales ${HomeBoard.fmt(v)} km/h" else "Gusts ${HomeBoard.fmt(v)} km/h"
+      val title = if (french) "Rafales ${Units.windFigure(v)} ${Units.windUnit()}" else "Gusts ${Units.windFigure(v)} ${Units.windUnit()}"
       val detail = if (french) "vers $hm" else "around $hm"
       return Item(
         kind = Kind.GustsOrSeason,
@@ -218,7 +219,7 @@ object WidgetFlash {
   fun windLine(view: BoardWidget.View): String? {
     val kmh = view.point.windKmh ?: return null
     val dir = WidgetModel.compass(view.point.windDeg)
-    val base = "${HomeBoard.fmt(kmh)} km/h"
+    val base = "${Units.windFigure(kmh)} ${Units.windUnit()}"
     return if (dir.isNotEmpty()) "$base $dir" else base
   }
 }

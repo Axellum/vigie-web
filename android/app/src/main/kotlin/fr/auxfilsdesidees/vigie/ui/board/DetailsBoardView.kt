@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.PageSentence
 import fr.auxfilsdesidees.vigie.ui.PageWords
+import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.gapDp
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.ui.windArrow
@@ -106,14 +108,14 @@ fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, rain
     val w = maxWidth.value
     val wide = DetailsBoard.wide(w)
     Column {
-      Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(gapDp(14))) {
         PageSentence(PageWords.nextHours(p, now))
         DetailsBoard.chips(p, now)?.let { ChipsBlock(it, pal) }
         if (wide) {
           val half = DetailsBoard.half(w)
           Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
-            Column(Modifier.width(half.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { HourBlocks(p, now, half, pal, rainAlert, gustBells) }
-            Column(Modifier.width(half.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { DayBlocks(p, now, half, true, pal) }
+            Column(Modifier.width(half.dp), verticalArrangement = Arrangement.spacedBy(gapDp(14))) { HourBlocks(p, now, half, pal, rainAlert, gustBells) }
+            Column(Modifier.width(half.dp), verticalArrangement = Arrangement.spacedBy(gapDp(14))) { DayBlocks(p, now, half, true, pal) }
           }
         } else {
           HourBlocks(p, now, w, pal, rainAlert, gustBells)
@@ -370,7 +372,7 @@ private fun Hours48Block(h: DetailsBoard.Hours48, w: Float, pal: BoardPalette) {
       h.hours.forEachIndexed { i, x ->
         if (i % h.windEvery != 0 || x.wind == null) return@forEachIndexed
         val cx = ((cw * (i + 0.5f) - 15).coerceIn(0f, maxOf(0f, w - 30)) + 15) * k
-        val speed = measurer.measure(HomeBoard.fmt(x.wind), TextStyle(color = pal.wind, fontSize = 10f.dp.toSp(), fontWeight = FontWeight.Bold), softWrap = false)
+        val speed = measurer.measure(Units.windFigure(x.wind), TextStyle(color = pal.wind, fontSize = 10f.dp.toSp(), fontWeight = FontWeight.Bold), softWrap = false)
         val arrow = if (x.deg != null) 10f * k else 0f
         val left = cx - (arrow + speed.size.width) / 2
         val mid = (94 + 6) * k

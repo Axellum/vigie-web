@@ -34,6 +34,7 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 
 /**
@@ -193,7 +194,7 @@ private fun DesignAdaptiveReady(
         Column(horizontalAlignment = Alignment.End) {
           view.tempC?.let { temp ->
             Text(
-              "${HomeBoard.fmt(temp)}°",
+              Units.deg(temp),
               style =
                 TextStyle(
                   color = ColorProvider(colors.temperature(temp)),
@@ -305,7 +306,7 @@ private fun DesignCompactTopRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
           view.tempC?.let { temp ->
             Text(
-              "${HomeBoard.fmt(temp)}°",
+              Units.deg(temp),
               style = TextStyle(color = ColorProvider(colors.temperature(temp)), fontSize = 18.sp, fontWeight = FontWeight.Bold),
               maxLines = 1,
             )
@@ -515,7 +516,7 @@ private fun DesignHoursRow(ready: Content.Ready, cols: List<BoardWidget.FriseCol
         WeatherGlyph(col.kind, 20.dp, colors)
         Spacer(GlanceModifier.height(2.dp))
         Text(
-          "${HomeBoard.fmt(col.high)}°",
+          Units.deg(col.high),
           style = TextStyle(color = ColorProvider(colors.temperature(col.high)), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
           maxLines = 1,
         )
@@ -559,7 +560,7 @@ private fun DesignDayLine(ready: Content.Ready, day: HomeBoard.DayColumn, colors
     WeatherGlyph(day.kind, 19.dp, colors)
     Spacer(GlanceModifier.width(8.dp))
     val rainTxt = day.rainMm?.takeIf { it >= 0.5 }?.let { "${HomeBoard.fmt(it, if (it < 10) 1 else 0)} mm" }
-    val windTxt = day.windMax?.let { "${HomeBoard.fmt(it)} km/h" }
+    val windTxt = day.windMax?.let { "${Units.windFigure(it)} ${Units.windUnit()}" }
     val middle = listOfNotNull(rainTxt, windTxt).joinToString(" · ")
     Text(
       middle,
@@ -568,13 +569,13 @@ private fun DesignDayLine(ready: Content.Ready, day: HomeBoard.DayColumn, colors
       maxLines = 1,
     )
     Text(
-      "${HomeBoard.fmt(day.tmin)}°",
+      Units.deg(day.tmin),
       style = TextStyle(color = ColorProvider(colors.temperature(day.tmin)), fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
       maxLines = 1,
     )
     Spacer(GlanceModifier.width(5.dp))
     Text(
-      "${HomeBoard.fmt(day.tmax)}°",
+      Units.deg(day.tmax),
       style = TextStyle(color = ColorProvider(colors.temperature(day.tmax)), fontSize = 12.sp, fontWeight = FontWeight.Bold),
       maxLines = 1,
     )

@@ -97,41 +97,43 @@ internal fun BellPill(bell: Bell?, place: String, onClick: () -> Unit) {
 /** « Prévenir pour … »: four choices, one on; a choice closes the window at once. */
 @Composable
 internal fun BellDialog(place: String, bell: Bell?, onChoose: (Bell?) -> Unit, onClose: () -> Unit) {
-  Dialog(onDismissRequest = onClose) {
-    val shape = RoundedCornerShape(22.dp)
-    Column(
-      Modifier.fillMaxWidth().background(VigieColors.Bar, shape).border(1.5.dp, VigieColors.GlassBorder, shape).padding(16.dp),
-      verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-      Text(stringResource(R.string.bell_title, place), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 6.dp))
-      CHOICES.forEach { (choice, label) ->
-        val on = choice == bell
-        Row(
-          Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .selectable(selected = on, role = Role.RadioButton) { onChoose(choice) }
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 4.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(stringResource(label), color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-          Switch(
-            checked = on,
-            onCheckedChange = null,
-            colors =
-              SwitchDefaults.colors(
-                checkedThumbColor = VigieColors.OnPill,
-                checkedTrackColor = VigieColors.Accent,
-                checkedBorderColor = VigieColors.Accent,
-                uncheckedThumbColor = VigieColors.Text3,
-                uncheckedTrackColor = VigieColors.Track,
-                uncheckedBorderColor = VigieColors.Track,
-              ),
-          )
+  PageSize {
+    Dialog(onDismissRequest = onClose) {
+      val shape = RoundedCornerShape(22.dp)
+      Column(
+        Modifier.fillMaxWidth().background(VigieColors.Bar, shape).border(1.5.dp, VigieColors.GlassBorder, shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
+        Text(stringResource(R.string.bell_title, place), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 6.dp))
+        CHOICES.forEach { (choice, label) ->
+          val on = choice == bell
+          Row(
+            Modifier.fillMaxWidth()
+              .clip(RoundedCornerShape(12.dp))
+              .selectable(selected = on, role = Role.RadioButton) { onChoose(choice) }
+              .heightIn(min = 52.dp)
+              .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(stringResource(label), color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Switch(
+              checked = on,
+              onCheckedChange = null,
+              colors =
+                SwitchDefaults.colors(
+                  checkedThumbColor = VigieColors.OnPill,
+                  checkedTrackColor = VigieColors.Accent,
+                  checkedBorderColor = VigieColors.Accent,
+                  uncheckedThumbColor = VigieColors.Text3,
+                  uncheckedTrackColor = VigieColors.Track,
+                  uncheckedBorderColor = VigieColors.Track,
+                ),
+            )
+          }
         }
+        Text(stringResource(R.string.bell_circle), color = VigieColors.Text3, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
+        TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.bell_close), color = VigieColors.Accent) }
       }
-      Text(stringResource(R.string.bell_circle), color = VigieColors.Text3, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
-      TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.bell_close), color = VigieColors.Accent) }
     }
   }
 }

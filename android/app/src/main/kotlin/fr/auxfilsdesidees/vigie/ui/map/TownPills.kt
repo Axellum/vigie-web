@@ -19,6 +19,7 @@ import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.TownReading
 import fr.auxfilsdesidees.vigie.data.TownWeather
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.familyIcon
@@ -340,10 +341,10 @@ internal object TownPillArt {
   fun draw(town: TownInView, r: TownReading, density: Float, densityDpi: Int): Bitmap {
     val d = density
     val temp = paint(15f * d, Typeface.DEFAULT_BOLD, P.temperature(r.temp).toArgb())
-    val tempText = "${HomeBoard.fmt(r.temp)}°"
-    val low = r.tempMin?.let { paint(12f * d, medium, P.temperature(it).copy(alpha = 0.9f).toArgb()) to "${HomeBoard.fmt(it)}°" }
+    val tempText = Units.deg(r.temp)
+    val low = r.tempMin?.let { paint(12f * d, medium, P.temperature(it).copy(alpha = 0.9f).toArgb()) to Units.deg(it) }
     val rain = if (TownWeather.rainShown(r)) paint(11.5f * d, medium, P.rain.toArgb()) to TownWeather.rainFigure(r.rainMm) else null
-    val wind = r.wind?.let { paint(11.5f * d, medium, P.wind.toArgb()) to HomeBoard.fmt(it) }
+    val wind = r.wind?.let { paint(11.5f * d, medium, P.wind.toArgb()) to Units.windFigure(it) }
     // The pill's row: padding 3, icon 24, the temperature, then each part 3 apart; a part with a rule before it (margin 2, rule 1, padding 4).
     val part = (3 + 2 + 1 + 4 + 10 + 1) * d
     var pillW = (3 + 24 + 3) * d + temp.measureText(tempText) + 8 * d

@@ -27,7 +27,7 @@ internal object WeatherWords {
   fun speed(kmh: Double, unit: WindUnit): String = "${MapWeather.windValue(kmh, unit)}$NBSP${unitName(unit)}"
 
   /** The name of a unit, as on its button: « km/h », « nœuds » (« knots » in English). */
-  fun unitName(unit: WindUnit): String = if (unit == WindUnit.Kn) Lang.pick("nœuds", "knots") else "km/h"
+  fun unitName(unit: WindUnit): String = if (unit == WindUnit.Kn) Lang.pick("nœuds", "knots") else unit.label
 
   /** The lines under the name of a badge touched: the wind, the gusts in the [unit] chosen, what measured it and when. */
   fun windLines(p: WindPoint, offsetS: Int, unit: WindUnit = WindUnit.Kmh): List<String> {

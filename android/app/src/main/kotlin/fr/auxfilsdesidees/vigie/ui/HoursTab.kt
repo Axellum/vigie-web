@@ -625,7 +625,7 @@ internal fun Readout(h: FriseHour, warnings: List<Vigilance>, warningRows: Int, 
               Text(Words.kmh(it), color = VigieColors.Text, fontSize = 18.sp, maxLines = 1)
             }
           }
-          val parts = listOfNotNull(wx?.windDeg?.let(HomeBoard::sector), wx?.gustKmh?.let { "${HomeBoard.gustsAbbr()} ${it.roundToInt()}" })
+          val parts = listOfNotNull(wx?.windDeg?.let(HomeBoard::sector), wx?.gustKmh?.let { "${HomeBoard.gustsAbbr()} ${Units.windFigure(it)}" })
           Small(parts.joinToString(" · "), VigieColors.Text2)
         }
     }

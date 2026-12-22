@@ -8,6 +8,7 @@ import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainNowcast
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilances
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
@@ -260,7 +261,7 @@ object BoardWidget {
 
   /** What a screen reader says of the widget: the place, the temperature, the rain of the hour, the warnings. */
   fun describe(v: View): String =
-    listOfNotNull(v.name, v.tempC?.let { "${HomeBoard.fmt(it)}°" }, v.age ?: listOf(v.sayHead, v.saySub).filter { it.isNotEmpty() }.joinToString(" "), pill(v.warnings) ?: v.warnings.short).joinToString(", ")
+    listOfNotNull(v.name, v.tempC?.let { Units.deg(it) }, v.age ?: listOf(v.sayHead, v.saySub).filter { it.isNotEmpty() }.joinToString(" "), pill(v.warnings) ?: v.warnings.short).joinToString(", ")
 
   // ---------------------------------------------------------------------------------------------------- the example
 

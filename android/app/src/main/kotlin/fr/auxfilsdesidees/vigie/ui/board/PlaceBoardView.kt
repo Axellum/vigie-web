@@ -67,6 +67,8 @@ import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.data.WaterLevels
 import fr.auxfilsdesidees.vigie.ui.PageSentence
 import fr.auxfilsdesidees.vigie.ui.PageWords
+import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.gapDp
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
@@ -157,7 +159,7 @@ fun PlaceBoardView(
   }
   val shown = views.firstOrNull { it.name == chosen } ?: views.first()
   val at = views.indexOf(shown)
-  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+  Column(verticalArrangement = Arrangement.spacedBy(gapDp(12))) {
     NearbyChips(views.map { NearbyChip(it.label) }, at) { onChoose(views[it].name) }
     // A swipe left or right shows the next or the previous view, as the card's « glisser ».
     val swipe = Modifier.pointerInput(views, at) {
@@ -252,9 +254,9 @@ private fun NormalView(n: PlaceBoard.NormalPage, w: Float, pal: BoardPalette) {
       Title(m.title, m.note, pal)
       Text(
         buildAnnotatedString {
-          withStyle(SpanStyle(color = m.tminC?.let { pal.temperature(it) } ?: pal.t3, fontWeight = FontWeight.Bold)) { append(m.tminC?.let { "${HomeBoard.fmt(it)}°" } ?: "–") }
+          withStyle(SpanStyle(color = m.tminC?.let { pal.temperature(it) } ?: pal.t3, fontWeight = FontWeight.Bold)) { append(m.tminC?.let { Units.deg(it) } ?: "–") }
           withStyle(SpanStyle(color = pal.text, fontWeight = FontWeight.Bold)) { append(" / ") }
-          withStyle(SpanStyle(color = m.tmaxC?.let { pal.temperature(it) } ?: pal.t3, fontWeight = FontWeight.Bold)) { append(m.tmaxC?.let { "${HomeBoard.fmt(it)}°" } ?: "–") }
+          withStyle(SpanStyle(color = m.tmaxC?.let { pal.temperature(it) } ?: pal.t3, fontWeight = FontWeight.Bold)) { append(m.tmaxC?.let { Units.deg(it) } ?: "–") }
           if (m.said.isNotEmpty()) withStyle(SpanStyle(color = pal.t2, fontWeight = FontWeight.Medium, fontSize = fs(15f))) { append("   ${m.said}") }
         },
         fontSize = fs(18f),
@@ -284,8 +286,8 @@ private fun Thermometer(t: PlaceBoard.Thermo, w: Float, h: Float, pal: BoardPale
     var v = ceil(t.lo / t.step) * t.step
     while (v <= t.hi) {
       // 0° in the colour of the freezing point, bold: where the frost starts.
-      if (v == 0.0) textAt(m, "0°", x - 14f, y(v) + 4f, 11f, pal.temperature(0.0), FontWeight.Bold, align = 1)
-      else textAt(m, "${HomeBoard.fmt(v)}°", x - 14f, y(v) + 4f, 11f, pal.t4, FontWeight.Medium, align = 1)
+      if (v == 0.0) textAt(m, Units.deg(0.0), x - 14f, y(v) + 4f, 11f, pal.temperature(0.0), FontWeight.Bold, align = 1)
+      else textAt(m, Units.deg(v), x - 14f, y(v) + 4f, 11f, pal.t4, FontWeight.Medium, align = 1)
       v += t.step
     }
     drawRoundRect(

@@ -609,8 +609,8 @@ internal fun SkyPage(content: @Composable ColumnScope.() -> Unit) {
   Box(Modifier.fillMaxSize().focusTarget().background(Brush.verticalGradient(listOf(VigieColors.SkyTop, VigieColors.SkyBottom)))) {
     Column(
       Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).verticalScroll(scroll)
-        .padding(horizontal = evenSide() + 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+        .padding(horizontal = evenSide() + gapSide(), vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(gapDp(12)),
     ) {
       CompositionLocalProvider(LocalPageScroll provides scroll) { content() }
       Spacer(Modifier.height(12.dp))

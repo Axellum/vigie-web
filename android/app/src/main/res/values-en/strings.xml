@@ -658,7 +658,7 @@
     <string name="settings_alerts_none">none</string>
     <plurals name="settings_alerts_on"><item quantity="one">%1$d on</item><item quantity="other">%1$d on</item></plurals>
     <string name="settings_advanced">Advanced</string>
-    <string name="settings_advanced_what">screen left alone</string>
+    <string name="settings_advanced_what">units, left alone</string>
     <string name="look_preview">Preview · %1$s</string>
     <string name="look_hours_shown">%1$d h</string>
     <string name="look_days_shown">%1$d d</string>
@@ -690,4 +690,21 @@
     <string name="idle_after">After</string>
     <string name="idle_minutes">%1$d min</string>
     <string name="idle_hint">Only while the screen is on, on the pages of the bar.</string>
+    <string name="text_title">Size of the text</string>
+    <string name="size_normal">Normal</string>
+    <string name="text_large">Large</string>
+    <string name="text_larger">Larger</string>
+    <string name="comfort_title">Size and room</string>
+    <string name="room_title">Density</string>
+    <string name="room_compact">Compact</string>
+    <string name="room_airy">Airy</string>
+    <string name="motion_title">Animations</string>
+    <string name="motion_auto">As the other settings say</string>
+    <string name="motion_none">None</string>
+    <string name="comfort_hint">The whole page is drawn larger, less on a narrow screen; the map and the widgets keep their size. Animations none: no drops, no lightning, no waves, no trails of the wind.</string>
+    <string name="units_title">Units</string>
+    <string name="units_wind">Wind</string>
+    <string name="units_temp">Temperature</string>
+    <string name="units_height">Waves and tide</string>
+    <string name="units_hint">The rain stays in millimetres and the altitudes in metres. The colours and the alerts do not change.</string>
 </resources>

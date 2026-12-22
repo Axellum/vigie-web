@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.widget
 
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import kotlin.math.roundToInt
 
@@ -115,11 +116,11 @@ object WidgetLayout {
   fun factsSummary(p: PointNow, now: Long, french: Boolean = !Lang.en): String? {
     val parts = ArrayList<String>(4)
     p.feelsLikeC?.let {
-      parts += if (french) "Ressenti ${HomeBoard.fmt(it)}°" else "Feels ${HomeBoard.fmt(it)}°"
+      parts += if (french) "Ressenti ${Units.deg(it)}" else "Feels ${Units.deg(it)}"
     }
     p.humidityPct?.let { parts += "${it.roundToInt()} %" }
     p.gustKmh?.takeIf { it >= 35.0 }?.let {
-      parts += if (french) "Raf. ${HomeBoard.fmt(it)}" else "Gusts ${HomeBoard.fmt(it)}"
+      parts += if (french) "Raf. ${Units.windFigure(it)}" else "Gusts ${Units.windFigure(it)}"
     }
     p.pressureHpa?.let { hpa ->
       val tr = HomeBoard.pressureTrend(p, now)

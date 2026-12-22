@@ -17,6 +17,7 @@ import fr.auxfilsdesidees.vigie.data.SargassumSite
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.data.WaterLevels
+import fr.auxfilsdesidees.vigie.ui.Units
 import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -239,8 +240,8 @@ internal object PlaceBoard {
         val d = if (night) upMin else upMax
         val where = if (d >= 0) Lang.pick("au-dessus de la normale", "above normal") else Lang.pick("sous la normale", "below normal")
         mostly =
-          if (night) Lang.pick("Surtout la nuit${NBSP}: minimum ${fmt(abs(d), 1)}° $where", "Mostly at night: low ${fmt(abs(d), 1)}° $where")
-          else Lang.pick("Surtout le jour${NBSP}: maximum ${fmt(abs(d), 1)}° $where", "Mostly in daytime: high ${fmt(abs(d), 1)}° $where")
+          if (night) Lang.pick("Surtout la nuit${NBSP}: minimum ${Units.deg(abs(d), 1)} $where", "Mostly at night: low ${Units.deg(abs(d), 1)} $where")
+          else Lang.pick("Surtout le jour${NBSP}: maximum ${Units.deg(abs(d), 1)} $where", "Mostly in daytime: high ${Units.deg(abs(d), 1)} $where")
       }
     }
     val record = n.gust?.value?.let { it * 3.6 }
@@ -296,8 +297,8 @@ internal object PlaceBoard {
 
   /** The marks of the thermometer, from the top down: the records, the day, the normals; each named. */
   private fun marks(dMax: Double?, dMin: Double?, nMax: Double?, nMin: Double?, hot: ClimateRecord?, cold: ClimateRecord?): List<Mark> {
-    fun deg(v: Double) = "${fmt(v, 1)}°"
-    fun signed(d: Double) = "${if (d >= 0) "+" else "−"}${fmt(abs(d), 1)}°"
+    fun deg(v: Double) = Units.deg(v, 1)
+    fun signed(d: Double) = "${if (d >= 0) "+" else "−"}${Units.gap(abs(d), 1)}"
     val out = mutableListOf<Mark>()
     if (hot != null) out += Mark(hot.value, hot.value, "temp", deg(hot.value), Lang.pick(" record de chaleur", " heat record"), recordDay(hot.date))
     if (dMax != null) out += Mark(dMax, null, "text", deg(dMax), Lang.pick(" maximum du jour", " today’s high") + (nMax?.let { " · ${signed(dMax - it)}" } ?: ""), null)
@@ -321,14 +322,14 @@ internal object PlaceBoard {
     val said =
       listOfNotNull(
           d.rainMm?.let { if (it >= 0.1) Lang.pick("${mm(it)} de pluie", "${mm(it)} of rain") else Lang.pick("sec", "dry") },
-          d.windMeanMs?.let { Lang.pick("vent moyen ${fmt(it * 3.6)}${NBSP}km/h", "mean wind ${fmt(it * 3.6)}${NBSP}km/h") },
+          d.windMeanMs?.let { Lang.pick("vent moyen ${Units.speed(it * 3.6)}", "mean wind ${Units.speed(it * 3.6)}") },
         )
         .joinToString(" · ")
     val normal =
       if (r.normalTminC != null && r.normalTmaxC != null && r.normalMonth != null)
         Lang.pick(
-          "Normale de ${monthName(r.normalMonth)}${NBSP}: ${fmt(r.normalTminC)}° / ${fmt(r.normalTmaxC)}°",
-          "${monthName(r.normalMonth)} normal: ${fmt(r.normalTminC)}° / ${fmt(r.normalTmaxC)}°",
+          "Normale de ${monthName(r.normalMonth)}${NBSP}: ${Units.deg(r.normalTminC)} / ${Units.deg(r.normalTmaxC)}",
+          "${monthName(r.normalMonth)} normal: ${Units.deg(r.normalTminC)} / ${Units.deg(r.normalTmaxC)}",
         )
       else null
     val notes =
