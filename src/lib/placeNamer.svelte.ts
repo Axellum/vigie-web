@@ -4,11 +4,11 @@
 // cell, and the one that names the exact point is chosen here. No name when the list cannot be read or no place is within
 // `NAME_KM`: the page writes the coordinates then (a point at sea is not the town of the coast).
 import type { Lang } from './i18n';
-import { distanceKm, snapToGrid, type Place } from './near';
+import { snapToGrid, type Place } from './near';
 import { nearestPlace, placeName, type PlaceMatch } from './places';
 
 /** The app names a point up to 25 km away; a title of the site, with nothing under it, stops nearer. */
-const NAME_KM = 8;
+export const NAME_KM = 8;
 
 const keyOf = (p: Place) => `${p.lat},${p.lon}`;
 
@@ -30,14 +30,19 @@ export class PlaceNamer {
 				.then((r) => (r.ok ? r.json() : null))
 				.then((body: { places?: PlaceMatch[] } | null) => {
 					if (!body?.places) return;
-					const match = nearestPlace(body.places, at.lat, at.lon);
-					this.#found = { key: keyOf(at), match: match && distanceKm(at, match) <= NAME_KM ? match : null };
+					this.#found = { key: keyOf(at), match: nearestPlace(body.places, at.lat, at.lon, NAME_KM) };
 				})
 				.catch(() => {
 					// The place keeps its coordinates.
 				});
 			return () => stop.abort();
 		});
+	}
+
+	/** Whether the list was read for the place: without a name then, none is near enough. */
+	get read(): boolean {
+		const at = this.#place();
+		return at != null && this.#found?.key === keyOf(at);
 	}
 
 	/** The name of the place in the page's language; null while it is not known. */

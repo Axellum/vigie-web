@@ -104,6 +104,16 @@ describe('searchPlaces', () => {
 describe('nearestPlace', () => {
 	const at = (lat: number, lon: number) => nearestPlace(entries, lat, lon);
 
+	it('takes the place within the distance asked, not a more populated one just beyond', () => {
+		const list = [
+			{ name: 'Village', country: 'FR', lat: 46.669, lon: 2.516, population: 1600 },
+			{ name: 'Town', country: 'FR', lat: 46.669, lon: 2.534, population: 9000 }
+		] as never;
+		expect(nearestPlace(list, 46.669, 2.416)?.name).toBe('Town');
+		expect(nearestPlace(list, 46.669, 2.416, 8)?.name).toBe('Village');
+		expect(nearestPlace(list, 46.669, 2.3, 8)).toBeNull();
+	});
+
 	it('names a point by the town it is in, overseas too', () => {
 		expect(at(14.44, -60.88)).toMatchObject({ name: 'Sainte-Anne', cc: 'MQ' });
 		expect(at(16.24, -61.53)).toMatchObject({ name: 'Pointe-à-Pitre', cc: 'GP' });

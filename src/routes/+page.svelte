@@ -788,7 +788,7 @@
 		() => (hereName ? null : herePlace),
 		() => lang
 	);
-	const herePlaceName = $derived(hereName ?? hereNamer.name ?? hereTown);
+	const herePlaceName = $derived(hereName ?? hereNamer.name ?? (hereNamer.read ? null : hereTown));
 	// A point held on the map (double click, right click, long press): a sheet to keep it with a name or open it. The places
 	// kept are drawn as pins, without figures.
 	let held = $state<{ at: Place; name: string } | null>(null);
