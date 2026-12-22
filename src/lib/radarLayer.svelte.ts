@@ -9,6 +9,8 @@ import {
 	RADAR_PROVISIONAL_REFRESH_MS,
 	RADAR_REFRESH_MS,
 	radarAreaOf,
+	radarBetween,
+	radarComputedTiles,
 	radarCreditKey,
 	radarNowcastTiles,
 	radarNowcastWanted,
@@ -17,6 +19,7 @@ import {
 	radarTiles,
 	type Radar,
 	type RadarArea,
+	type RadarBetween,
 	type RadarNowcast,
 	type RadarOnMap,
 	type RadarTimelineFrame
@@ -28,6 +31,13 @@ export const STEP_MS = 600;
 export const LAST_STEP_MS = 1500;
 /** Maximum time playback waits for the next frame's in-view tiles before advancing anyway (404/503/slow network guard). */
 export const LOAD_GUARD_MS = 1800;
+/** The time playback may wait in all for the computed images between two measured ones, before it goes on without those missing. */
+export const COMPUTED_WAIT_MS = 1200;
+
+/** A reader who asked the browser to save data gets the measured images only: the computed ones are several times more tiles. */
+const savesData = (): boolean =>
+	typeof navigator !== 'undefined' &&
+	(navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 export class RadarLayer {
 	/** The card is open (the rain is drawn); a reader can fold it away. */
@@ -47,6 +57,11 @@ export class RadarLayer {
 	preload = $state(false);
 	playing = $state(false);
 	#nextEpoch = $state<number | null>(null);
+	/** The computed image shown while playing, between the observed image chosen and the next one; null on a measured image. */
+	#between = $state<number | null>(null);
+	/** What is left of `COMPUTED_WAIT_MS` before the next measured image. */
+	#patience = COMPUTED_WAIT_MS;
+	#failedEpochs = new Set<number>();
 	#view = $state<Box | null>(null);
 	#zoom = $state(0);
 	#at = 0;
@@ -118,6 +133,10 @@ export class RadarLayer {
 	});
 	readonly observedCount = $derived(this.data?.frames.length ?? 0);
 	readonly hasNowcast = $derived(this.timeline.length > this.observedCount);
+	/** The images the API computes between the observed ones (one a minute): drawn while playing, never on the slider. */
+	readonly #computed = $derived<RadarBetween[]>(savesData() ? [] : radarBetween(this.data));
+	/** Playing shows computed images between the measured ones: the card says so. */
+	readonly hasComputed = $derived(this.#computed.length > 0);
 	readonly nowcastAttribution = $derived(this.hasNowcast ? (this.nowcast?.attribution ?? null) : null);
 	/** The instants of the images, observed and forecast (epoch seconds), for the ruler of time. */
 	readonly times = $derived(this.timeline.map((f) => f.epoch));
@@ -163,9 +182,13 @@ export class RadarLayer {
 		// Default to the newest observed frame ("Now"), not the +60 min forecast.
 		return Math.max(0, this.observedCount - 1);
 	});
-	readonly activeFrame = $derived<RadarTimelineFrame | null>(
-		this.index >= 0 ? (this.timeline[this.index] ?? null) : null
-	);
+	/** The image shown: that of the slider, or while playing a computed one after it. */
+	readonly activeFrame = $derived.by<RadarTimelineFrame | null>(() => {
+		const frame = this.index >= 0 ? (this.timeline[this.index] ?? null) : null;
+		const between = this.playing ? this.#computed.find((c) => c.epoch === this.#between) : undefined;
+		if (!frame || !between || between.start !== frame.epoch) return frame;
+		return { epoch: between.epoch, kind: 'computed', leadMinutes: null };
+	});
 	readonly epoch = $derived(this.activeFrame?.epoch ?? null);
 
 	/**
@@ -226,7 +249,7 @@ export class RadarLayer {
 		const area = this.area;
 		if (!d || !area || this.epoch === null) return null;
 		return {
-			frames: this.timeline.map((f) =>
+			frames: this.timeline.flatMap((f): RadarOnMap['frames'] => [
 				f.kind === 'nowcast' && nc
 					? {
 							epoch: f.epoch,
@@ -240,8 +263,13 @@ export class RadarLayer {
 							epoch: f.epoch,
 							tiles: radarTiles(area, radarStamp(d, f.epoch)),
 							kind: 'observed'
-						}
-			),
+						},
+				...(this.playing ? this.#computed.filter((c) => c.start === f.epoch) : []).map((c) => ({
+					epoch: c.epoch,
+					tiles: radarComputedTiles(area, c),
+					kind: 'computed' as const
+				}))
+			]),
 			active: this.epoch,
 			next: this.playing ? this.#nextEpoch : null,
 			playing: this.playing,
@@ -250,12 +278,14 @@ export class RadarLayer {
 			maxZoom: d.maxZoom,
 			bounds: d.bounds,
 			attribution: credit,
-			onFrameReady: (epoch) => this.markFrameReady(epoch)
+			onFrameReady: (epoch) => this.markFrameReady(epoch),
+			onFrameFailed: (epoch) => this.markFrameFailed(epoch)
 		};
 	}
 
 	/** Records that all in-view tiles of `epoch` have finished loading (or errored) in the current viewport. */
 	markFrameReady(epoch: number) {
+		if (!this.playing && this.#computed.some((c) => c.epoch === epoch)) return;
 		const url = this.#frameTileUrl(epoch);
 		if (url) this.#readyEpochs.set(epoch, url);
 		if (this.#waiter && this.#waiter.epoch === epoch) {
@@ -265,9 +295,20 @@ export class RadarLayer {
 		}
 	}
 
+	/** Records that a computed image misses a tile in the current viewport: it is skipped, and not waited for. */
+	markFrameFailed(epoch: number) {
+		this.#failedEpochs.add(epoch);
+		if (this.#waiter?.epoch !== epoch) return;
+		this.#clearWait();
+		this.#tick();
+	}
+
 	#frameTileUrl(epoch: number): string | null {
+		if (!this.area) return null;
+		const between = this.#computed.find((c) => c.epoch === epoch);
+		if (between) return radarComputedTiles(this.area, between);
 		const frame = this.timeline.find((f) => f.epoch === epoch);
-		if (!frame || !this.area) return null;
+		if (!frame) return null;
 		return frame.kind === 'nowcast' && this.nowcast
 			? radarNowcastTiles(frame.epoch, this.nowcast.runUtc)
 			: radarTiles(this.area, radarStamp(this.data, frame.epoch));
@@ -287,7 +328,10 @@ export class RadarLayer {
 			this.#view?.[3] !== view?.[3];
 		this.#view = view;
 		this.#zoom = zoom;
-		if (moved) this.#readyEpochs.clear();
+		if (moved) {
+			this.#readyEpochs.clear();
+			this.#failedEpochs.clear();
+		}
 		if (!this.covered) this.pause();
 		else if (moved && !this.playing) this.preload = false;
 		// A move while Play still waits for its first frame waits for that frame again in the new view: stepping on from
@@ -337,6 +381,8 @@ export class RadarLayer {
 	pause() {
 		this.playing = false;
 		this.#starting = false;
+		this.#between = null; // back on the measured image before it
+		this.#forgetComputed();
 		this.#nextEpoch = null;
 		this.#waiter = null;
 		if (this.#timer) clearTimeout(this.#timer);
@@ -351,8 +397,37 @@ export class RadarLayer {
 		const nextEpoch = list[(this.index + 1) % list.length].epoch;
 		const pauseHere =
 			this.index === list.length - 1 || (this.hasNowcast && this.index === this.observedCount - 1);
-		this.#waitThenAdvance(nextEpoch, pauseHere ? LAST_STEP_MS : STEP_MS, () => {
+		// The computed images up to the next measured one share the time of a step. One whose tiles are not here yet is waited for
+		// a little (`COMPUTED_WAIT_MS` for the whole gap), then skipped: at worst the animation goes from measure to measure.
+		const from = this.epoch ?? nextEpoch;
+		const start = list[this.index].epoch;
+		const gap = nextEpoch - start;
+		const ahead = this.#computed.filter(
+			(c) => c.start === start && c.epoch > from && !this.#failedEpochs.has(c.epoch)
+		);
+		const between = this.#patience > 0 ? ahead[0] : ahead.find((c) => this.#isFrameReady(c.epoch));
+		if (between) {
+			const pace = (STEP_MS * (between.epoch - from)) / gap;
+			const since = Date.now();
+			this.#waitThenAdvance(
+				between.epoch,
+				pace,
+				() => {
+					if (!this.playing) return;
+					this.#patience -= Math.max(0, Date.now() - since - pace);
+					if (this.#isFrameReady(between.epoch)) this.#between = between.epoch;
+					else this.#patience = 0;
+					this.#tick();
+				},
+				pace + this.#patience
+			);
+			return;
+		}
+		const left = this.activeFrame?.kind === 'computed' ? (nextEpoch - from) / gap : 1;
+		this.#waitThenAdvance(nextEpoch, pauseHere ? LAST_STEP_MS : STEP_MS * left, () => {
 			if (!this.playing || this.timeline.length === 0) return;
+			this.#between = null;
+			this.#forgetComputed(list[this.index]?.epoch);
 			const currentList = this.timeline;
 			const target = currentList[(this.index + 1) % currentList.length];
 			if (target) this.#chosen = target.epoch;
@@ -360,12 +435,26 @@ export class RadarLayer {
 		});
 	}
 
-	#waitThenAdvance(nextEpoch: number, minDelayMs: number, onDone: () => void) {
+	/** The map drops the computed images once played (all of them on a pause): they are to be loaded again before they are shown again. */
+	#forgetComputed(start?: number) {
+		for (const c of this.#computed)
+			if (start === undefined || c.start === start) {
+				this.#readyEpochs.delete(c.epoch);
+				this.#failedEpochs.delete(c.epoch);
+			}
+		this.#patience = COMPUTED_WAIT_MS;
+	}
+
+	#clearWait() {
 		if (this.#timer) clearTimeout(this.#timer);
 		if (this.#guardTimer) clearTimeout(this.#guardTimer);
 		this.#timer = null;
 		this.#guardTimer = null;
 		this.#waiter = null;
+	}
+
+	#waitThenAdvance(nextEpoch: number, minDelayMs: number, onDone: () => void, guardMs = LOAD_GUARD_MS) {
+		this.#clearWait();
 		this.#nextEpoch = nextEpoch;
 
 		let delayDone = minDelayMs <= 0;
@@ -406,7 +495,7 @@ export class RadarLayer {
 			this.#guardTimer = setTimeout(() => {
 				frameDone = true;
 				if (delayDone) finish();
-			}, LOAD_GUARD_MS);
+			}, guardMs);
 		}
 	}
 

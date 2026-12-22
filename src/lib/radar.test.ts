@@ -15,7 +15,8 @@ import {
 	radarTiles,
 	radarTime,
 	rate,
-	RADAR_FRAMES
+	RADAR_FRAMES,
+	radarBetween
 } from './radar';
 
 const body = (n: number) => ({
@@ -247,5 +248,30 @@ describe('radar', () => {
 		expect(radarLeadMinutes(lastObs, lastObs)).toBeNull();
 		expect(radarLeadMinutes(lastObs - 300, lastObs)).toBeNull();
 		expect(radarLeadMinutes(lastObs + 300, null)).toBeNull();
+	});
+});
+
+describe('images computed between two measured ones', () => {
+	const computed = { stepS: 60, maxGapS: 900 };
+
+	it('reads what the API says of them, and nothing from an API that says nothing usable', () => {
+		const raw = (value: unknown) => ({
+			status: 'ok',
+			frames: [{ epoch: 1000 }],
+			legend: [{ min_mm_h: 0.1, color: '#a6cee3', alpha: 1 }],
+			computed: value
+		});
+		expect(radarFromApi(raw({ step_seconds: 60, max_gap_seconds: 900 }))?.computed).toEqual(computed);
+		for (const bad of [undefined, null, {}, { step_seconds: 0, max_gap_seconds: 900 }, { step_seconds: 60 }])
+			expect(radarFromApi(raw(bad))).not.toHaveProperty('computed');
+	});
+
+	it('are only between two complete images that follow each other', () => {
+		const between = (radar: Parameters<typeof radarBetween>[0]) => radarBetween(radar).map((c) => c.epoch);
+		expect(between({ frames: [0, 300], computed })).toEqual([60, 120, 180, 240]);
+		expect(between({ frames: [0, 1200], computed })).toEqual([]);
+		expect(between({ frames: [0, 300], stamps: { 300: '300-0' }, computed })).toEqual([]);
+		expect(between({ frames: [0, 300] })).toEqual([]);
+		expect(between(null)).toEqual([]);
 	});
 });

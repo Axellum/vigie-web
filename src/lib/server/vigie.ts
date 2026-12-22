@@ -51,6 +51,7 @@ import {
 	radarNowcastFromApi,
 	type Radar,
 	type RadarArea,
+	type RadarBetween,
 	type RadarNowcast
 } from '#lib/radar.js';
 import { rainFieldFromApi, type RainField, type RainLevelId } from '#lib/rainField.js';
@@ -304,6 +305,8 @@ const rainFieldImages = new TtlCache(Date.now, 15_000, 192, 'rain_field_images')
 // PIAF. Kept: 4,000 radar tiles (about 24 MB), 2,000 of each other layer (12 and 8 MB). Until 2026-11-25: 400 and 256,
 // and the PIAF tiles not kept at all.
 const radarTiles = new TtlCache(Date.now, 15_000, 4000, 'radar_tiles');
+/** The images computed between two radar images, apart: one loop has about 700 tiles of them, which would push out the measured ones. */
+const computedTiles = new TtlCache(Date.now, 15_000, 3000, 'radar_computed_tiles');
 const observedRainTiles = new TtlCache(Date.now, 15_000, 2000, 'observed_rain_tiles');
 // A PIAF tile drawn with the run of its address is kept; one drawn with the newest run instead is only shared by the
 // visitors asking for it at the same moment.
@@ -392,6 +395,7 @@ function vigieOperation(path: string): string {
 	if (pathname.startsWith('/v1/radar/france/nowcast/tiles/')) return 'radar_nowcast_tile';
 	if (pathname === '/v1/radar/france/nowcast') return 'radar_nowcast';
 	if (/^\/v1\/radar\/[^/]+\/tiles\//.test(pathname)) return 'radar_tile';
+	if (/^\/v1\/radar\/[^/]+\/computed\//.test(pathname)) return 'radar_computed_tile';
 	if (pathname.startsWith('/v1/radar/')) return 'radar';
 	if (pathname === '/v1/travel/health') return 'travel_health';
 	if (pathname.startsWith('/v1/travel')) return 'travel';
@@ -1612,6 +1616,23 @@ export async function getRadarTile(
 		);
 		if (!response) return null;
 		return { tile: new Uint8Array(await response.arrayBuffer()), ...radarTileLife(response.headers, pinned) };
+	});
+	return cached.value;
+}
+
+/** One tile (PNG) of an image computed between two measured ones, relayed as the API sends it; null when it has none. */
+export async function getRadarComputedTile(
+	area: RadarArea,
+	{ start, end, epoch }: RadarBetween,
+	z: number,
+	x: number,
+	y: number
+): Promise<Uint8Array | null> {
+	const ttl = (got: Uint8Array | null) => (got === null ? MISSING_IMAGE_TTL_MS : TTL_S.radarTile * 1000);
+	const path = `/v1/radar/${area}/computed/${start}/${end}/${epoch}/${z}/${x}/${y}.png`;
+	const cached = await computedTiles.get<Uint8Array | null>(path, ttl, async () => {
+		const response = await fetchPngResponse(path, 'radar_computed_tile', 'a computed radar tile');
+		return response ? new Uint8Array(await response.arrayBuffer()) : null;
 	});
 	return cached.value;
 }

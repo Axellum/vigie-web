@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LAST_STEP_MS, LOAD_GUARD_MS, RadarLayer, STEP_MS } from './radarLayer.svelte';
+import { COMPUTED_WAIT_MS, LAST_STEP_MS, LOAD_GUARD_MS, RadarLayer, STEP_MS } from './radarLayer.svelte';
 
 // The site's route gives the card the images in the form of `Radar` (radar.ts). The card follows the area the map is on:
 // it asks the site for that area's images, appends optional PIAF +1h nowcast frames on France, shows only those, and drops
@@ -563,6 +563,68 @@ describe('RadarLayer', () => {
 			expect(layer.onMap('c')?.next).toBe(first);
 			layer.markFrameReady(first);
 			expect(layer.epoch).toBe(first);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('plays the computed images that are ready between two measured ones, skips the others, and a pause is back on a measure', async () => {
+		vi.useFakeTimers();
+		try {
+			vi.stubGlobal('fetch', async (address: string) =>
+				address === '/data/radar/france/nowcast'
+					? new Response('no', { status: 404 })
+					: new Response(JSON.stringify({ ...list('europe'), computed: { stepS: 60, maxGapS: 900 } }))
+			);
+			const layer = new RadarLayer();
+			layer.move(FRANCE, 6);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.status).toBe('ok'));
+			const [a, b] = list('europe').frames;
+			expect(layer.hasComputed).toBe(true);
+			expect(layer.times).toEqual([a, b]);
+			expect(layer.onMap('c')?.frames).toHaveLength(2); // none on the map before Play
+			layer.toggle();
+			const frames = layer.onMap('c')!.frames;
+			expect(frames.map((f) => f.epoch)).toEqual([a, a + 60, a + 120, a + 180, a + 240, b]);
+			expect(frames[1]).toMatchObject({
+				kind: 'computed',
+				tiles: `/data/radar/europe/computed/${a}/${b}/${a + 60}/{z}/{x}/{y}.png`
+			});
+			// The first and the third are here, the second misses a tile: it is skipped, in the same time. The fourth never comes: it is
+			// waited for a little, then the next measure comes in its time.
+			layer.markFrameReady(a + 60);
+			layer.markFrameFailed(a + 120);
+			layer.markFrameReady(a + 180);
+			layer.markFrameReady(b);
+			layer.markFrameReady(a);
+			expect(layer.epoch).toBe(a);
+			vi.advanceTimersByTime(STEP_MS / 5);
+			expect(layer.activeFrame).toEqual({ epoch: a + 60, kind: 'computed', leadMinutes: null });
+			expect(layer.index).toBe(0); // the slider stays on the measure before it
+			vi.advanceTimersByTime((2 * STEP_MS) / 5);
+			expect(layer.epoch).toBe(a + 180);
+			vi.advanceTimersByTime(STEP_MS / 5 + COMPUTED_WAIT_MS - 1);
+			expect(layer.epoch).toBe(a + 180);
+			vi.advanceTimersByTime(1 + (2 * STEP_MS) / 5);
+			expect(layer.activeFrame?.kind).toBe('observed');
+			expect(layer.epoch).toBe(b);
+			// Played: they are to be loaded again. Here none is, so the next loop goes from measure to measure, a little later.
+			vi.advanceTimersByTime(LAST_STEP_MS);
+			expect(layer.epoch).toBe(a);
+			vi.advanceTimersByTime(STEP_MS / 5 + COMPUTED_WAIT_MS + STEP_MS - 1);
+			expect(layer.epoch).toBe(a);
+			vi.advanceTimersByTime(1);
+			expect(layer.epoch).toBe(b);
+			vi.advanceTimersByTime(LAST_STEP_MS);
+			layer.markFrameReady(a + 60);
+			layer.pause();
+			layer.choose(0);
+			layer.toggle();
+			layer.markFrameReady(a + 60);
+			layer.pause();
+			expect(layer.epoch).toBe(a);
+			expect(layer.activeFrame?.kind).toBe('observed');
 		} finally {
 			vi.useRealTimers();
 		}

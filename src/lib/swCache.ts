@@ -3,8 +3,9 @@
 // the data, they were never forgotten until the next version of the site: a page left open on a screen piles up thousands
 // of them. They are kept apart, the oldest put first to go.
 
-/** The images kept at most: the radar and the PIAF nowcast of one view (26 frames of about 25 tiles), about 5 MB. */
-export const MAX_IMAGES = 800;
+/** The images kept at most: the radar and the PIAF nowcast of one view (26 frames of about 25 tiles) and
+ * the images computed between the radar's (28 more), about 8 MB. */
+export const MAX_IMAGES = 1500;
 /** Trim the image cache once every 32 puts instead of scanning `cache.keys()` after every tile during a radar burst. */
 export const TRIM_IMAGES_EVERY = 32;
 

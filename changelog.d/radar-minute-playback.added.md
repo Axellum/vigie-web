@@ -1,0 +1,1 @@
+- Rain radar: Play now goes through one image a minute between two measured ones, moved along the motion of the showers by the API (its ADR 0111), where it computes them. The card says that the images in between are computed; the slider and a pause stay on the measured images. An image whose tiles are not here in time is skipped, and a browser set to save data asks for none.

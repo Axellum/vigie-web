@@ -61,6 +61,19 @@ export interface RadarClass {
 	alpha: number;
 }
 
+/** How to ask for the images the API computes between two measured ones (`computed` of its list, its ADR 0111). */
+export interface RadarComputed {
+	stepS: number;
+	maxGapS: number;
+}
+
+/** An image computed at `epoch` between the measured ones `start` and `end`: the rain of both moved along its motion, not a measure. */
+export interface RadarBetween {
+	epoch: number;
+	start: number;
+	end: number;
+}
+
 export interface Radar {
 	/** The epoch seconds of the images kept, the oldest first (`RADAR_FRAMES` at most). */
 	frames: number[];
@@ -71,6 +84,8 @@ export interface Radar {
 	stamps?: Record<string, string>;
 	/** The newest image is provisional: the list is asked again within a minute, so that its complete image replaces it. */
 	provisional?: boolean;
+	/** Absent: this API computes no image between the measured ones. */
+	computed?: RadarComputed;
 	intervalMinutes: number;
 	minZoom: number;
 	maxZoom: number;
@@ -100,13 +115,23 @@ export interface RadarNowcast {
 /** Unified frame in the radar timeline (either observed mosaic or PIAF +1 h forecast). */
 export interface RadarTimelineFrame {
 	epoch: number;
-	kind: 'observed' | 'nowcast';
+	/** `computed`: between two observed images, only while playing (never on the slider). */
+	kind: 'observed' | 'nowcast' | 'computed';
 	leadMinutes: number | null;
 }
 
 const obj = (v: unknown): Record<string, unknown> =>
 	typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+function computedFrom(value: unknown): { computed?: RadarComputed } {
+	const raw = obj(value);
+	const stepS = num(raw.step_seconds);
+	const maxGapS = num(raw.max_gap_seconds);
+	if (stepS === null || maxGapS === null || !Number.isInteger(stepS) || stepS < 30 || maxGapS <= stepS)
+		return {};
+	return { computed: { stepS, maxGapS } };
+}
 
 /** The answer of the API for the site; null when there is no image to show (a gateway that is down, an unknown answer). */
 export function radarFromApi(body: unknown): Radar | null {
@@ -140,6 +165,7 @@ export function radarFromApi(body: unknown): Radar | null {
 		frames: epochs,
 		...(Object.keys(stamps).length > 0 ? { stamps } : {}),
 		...(stamps[last] ? { provisional: true } : {}),
+		...computedFrom(raw.computed),
 		intervalMinutes: num(raw.interval_minutes) ?? 5,
 		minZoom: num(raw.min_zoom) ?? 3,
 		maxZoom: num(raw.max_zoom) ?? 10,
@@ -204,6 +230,26 @@ export function radarStampFrom(epoch: number, stamp: unknown, complete: unknown)
 export const radarStamp = (radar: Pick<Radar, 'stamps'> | null | undefined, epoch: number): string =>
 	radar?.stamps?.[epoch] ?? String(epoch);
 
+/** The images that can be computed between the measured ones of a list: between two complete images that follow each other. */
+export function radarBetween(
+	radar: Pick<Radar, 'frames' | 'stamps' | 'computed'> | null | undefined
+): RadarBetween[] {
+	if (!radar?.computed) return [];
+	const { stepS, maxGapS } = radar.computed;
+	const list: RadarBetween[] = [];
+	for (let i = 1; i < radar.frames.length; i++) {
+		const start = radar.frames[i - 1];
+		const end = radar.frames[i];
+		if (end - start > maxGapS || radar.stamps?.[start] || radar.stamps?.[end]) continue;
+		for (let epoch = start + stepS; epoch < end; epoch += stepS) list.push({ epoch, start, end });
+	}
+	return list;
+}
+
+/** The address of the tiles of a computed image, on the site. */
+export const radarComputedTiles = (area: RadarArea, { start, end, epoch }: RadarBetween): string =>
+	`/data/radar/${area}/computed/${start}/${end}/${epoch}/{z}/{x}/{y}.png`;
+
 /** The address of the tiles of one image, on the site (it relays the API's: `/data/radar/...`), at its stamp or its epoch. */
 export const radarTiles = (area: RadarArea, stamp: number | string): string =>
 	`/data/radar/${area}/${stamp}/{z}/{x}/{y}.png`;
@@ -220,7 +266,7 @@ export interface RadarOnMap {
 	frames: {
 		epoch: number;
 		tiles: string;
-		kind?: 'observed' | 'nowcast';
+		kind?: 'observed' | 'nowcast' | 'computed';
 		bounds?: Box;
 		minZoom?: number;
 		maxZoom?: number;
@@ -241,6 +287,8 @@ export interface RadarOnMap {
 	attribution: string;
 	/** Called by the map when all in-view tiles of an epoch's source have finished loading (including errored tiles). */
 	onFrameReady?: (epoch: number) => void;
+	/** Called instead for a computed image that misses a tile: it is not to be shown with a hole in it. */
+	onFrameFailed?: (epoch: number) => void;
 }
 
 /**

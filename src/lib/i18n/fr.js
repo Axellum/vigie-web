@@ -406,6 +406,7 @@ export default {
 	'radar.legend': 'Intensité de la pluie en millimètres par heure',
 	'radar.unit': 'mm/h',
 	'radar.measured': 'Mesuré par radar, pas une prévision.',
+	'radar.computedNote': 'Mesuré toutes les {min} min ; entre deux mesures, images calculées.',
 	'radar.credit': 'Source : Météo-France',
 	'radar.creditEurope': 'Source : Météo-France et EUMETNET OPERA (CC BY 4.0)',
 	'radar.creditNorthAmerica': 'Source : ECCC (Environnement et Changement climatique Canada)',

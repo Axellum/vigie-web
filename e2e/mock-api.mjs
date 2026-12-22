@@ -141,7 +141,15 @@ const radarWorld = {
 	'north-america': {
 		bounds: [-170.33, 16.91, -49.99, 67.2],
 		interval_minutes: 6,
-		attribution: apiCredit('eccc_radar')
+		attribution: apiCredit('eccc_radar'),
+		// The images computed between the measured ones (the API's ADR 0111), not deployed when this was written: here only, so that the
+		// other areas stand for an API without them.
+		computed: {
+			step_seconds: 60,
+			max_gap_seconds: 900,
+			tile_url_template: '/v1/radar/north-america/computed/{start}/{end}/{epoch}/{z}/{x}/{y}.png',
+			note: 'Computed, not measured'
+		}
 	}
 };
 
@@ -406,6 +414,11 @@ const answer = (req, res) => {
 			return;
 		}
 		res.writeHead(200, { 'content-type': 'image/png' });
+		res.end(readFileSync(join(dir, 'radar-tile.png')));
+		return;
+	}
+	if (/^\/v1\/radar\/north-america\/computed\/\d+\/\d+\/\d+\/\d+\/\d+\/\d+\.png$/.test(url.pathname)) {
+		res.writeHead(200, { 'content-type': 'image/png', 'x-radar-computed': '1' });
 		res.end(readFileSync(join(dir, 'radar-tile.png')));
 		return;
 	}
