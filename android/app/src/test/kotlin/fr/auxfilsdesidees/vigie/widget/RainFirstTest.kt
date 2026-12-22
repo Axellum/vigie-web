@@ -14,12 +14,15 @@ import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.Vigil
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.w3c.dom.Element
 
 /** The words and the pages of the rain-first widget, whatever its drawing. */
 class RainFirstTest {
@@ -275,6 +278,56 @@ class RainFirstTest {
     assertEquals(ms + 60_000, WidgetRefresh.nextDrawingMs(ms + 1_800_000, listOf(now + 20), ms))
     assertEquals(null, WidgetRefresh.nextDrawingMs(null, listOf(now), ms))
     assertEquals(null, WidgetRefresh.nextDrawingMs(null, emptyList(), ms))
+  }
+
+  @Test
+  fun `the shortcuts stand side by side, clear of the dots of the pages`() {
+    for (w in listOf(84f, 180f, 374f)) for (n in 1..4) {
+      val tiles = RainArt.tiles(n, w)
+      assertEquals(n, tiles.size)
+      assertEquals(12f, tiles.first().first, 0.01f)
+      assertEquals(w - 22, tiles.last().second, 0.01f)
+      for ((a, b) in tiles.zipWithNext()) assertEquals(6f, b.first - a.second, 0.01f)
+    }
+  }
+
+  @Test
+  fun `the pages stand beside a list, without which the launcher keeps the swipe`() {
+    val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/layout/widget_pages.xml")).documentElement
+    val children = (0 until root.childNodes.length).map { root.childNodes.item(it) }.filterIsInstance<Element>()
+    assertEquals(listOf("ListView", "FrameLayout"), children.map { it.tagName })
+    // The document goes alone into its own frame: emptied at each update, it would take the list away with it.
+    assertEquals("@+id/widget_pages_document", children[1].getAttribute("android:id"))
+    assertEquals(0, children[1].getElementsByTagName("*").length)
+  }
+
+  @Test
+  fun `an update takes the pages of before away first`() {
+    val source = File("src/main/kotlin/fr/auxfilsdesidees/vigie/widget/PagesDocument.kt").readText()
+    val away = source.indexOf("removeAllViews(R.id.widget_pages_document)")
+    assertTrue(away > 0 && away < source.indexOf("addView(R.id.widget_pages_document, document)"))
+    assertTrue("PagesDocument.remoteViews(" in File("src/main/kotlin/fr/auxfilsdesidees/vigie/widget/RainFirstContent.kt").readText())
+  }
+
+  @Test
+  fun `the taps of the shortcuts follow the picture when it is painted for a neighbouring size`() {
+    assertEquals(RainArt.tiles(4, 374f), RainArt.tilesOn(4, 374f, 95f, 374f, 95f))
+    // Eight dp lower: the picture is smaller and in the middle, and so are the taps.
+    val low = RainArt.tilesOn(4, 374f, 95f, 374f, 87f)
+    assertEquals(26.7f, low.first().first, 0.1f)
+    assertEquals(100.5f, low.first().second, 0.1f)
+    assertEquals(374f - 15.7f - 22 * 87 / 95f, low.last().second, 0.1f)
+  }
+
+  @Test
+  fun `a dark widget one sees the wallpaper through has its text shaded, a light one never`() {
+    fun shaded(style: WidgetStyle, pct: Int) = RainArt.shaded(WidgetColors.resolve(WidgetAppearance(style, pct), systemDark = true))
+    assertTrue(shaded(WidgetStyle.Transparent, 95))
+    for (style in listOf(WidgetStyle.GlassDark, WidgetStyle.System)) {
+      assertTrue(shaded(style, WidgetAppearance.DEFAULT_OPACITY_PCT))
+      assertFalse(shaded(style, 80))
+    }
+    assertFalse(shaded(WidgetStyle.GlassLight, 20))
   }
 
   @Test

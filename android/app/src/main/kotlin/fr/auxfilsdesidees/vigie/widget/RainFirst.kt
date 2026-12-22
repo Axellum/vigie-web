@@ -341,7 +341,7 @@ object RainFirst {
   /** Whether the hours stand under the rain on its own page: a widget tall enough, and hours to show. */
   fun stacked(v: BoardWidget.View, h: Float): Boolean = h >= STACK_FROM && hours(v).size >= 3
 
-  /** The launcher marks seven pages at most (Glance's own dots). */
+  /** More would weigh too much and be a long way to swipe. */
   const val MAX_PAGES = 7
 
   /** The next hours; the one under way is left out once half of it is gone, the weather now being on the first page. */

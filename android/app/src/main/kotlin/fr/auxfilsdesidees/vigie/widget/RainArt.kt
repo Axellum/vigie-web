@@ -59,7 +59,56 @@ internal object RainArt {
         Pen(this, context, v, colors, right).page(pages[index], w, h)
         dots(pages.size, index, w, h, colors)
       }
-    return BoardArt.shared(if (colors.useShadow) shadowed(bitmap, context) else bitmap)
+    return BoardArt.shared(if (shaded(colors)) shadowed(bitmap, context) else bitmap)
+  }
+
+  /** A light text on a dark widget one sees the wallpaper through: over a busy one it needs its shadow to be read. */
+  internal fun shaded(colors: WidgetColors): Boolean = colors.useShadow || (!colors.isLight && colors.surfaceTop.alpha < VEILED)
+
+  private const val VEILED = 0.65f
+
+  /** The page of the shortcuts as a picture, for a document of our own ([PagesDocument]); [tiles] says where each is. */
+  fun shortcuts(context: Context, shortcuts: List<WidgetShortcut>, count: Int, index: Int, w: Float, h: Float, colors: WidgetColors): Bitmap {
+    val tall = minOf(h - 20, 92f)
+    val named = tall >= 58
+    val top = (h - tall) / 2
+    val bitmap =
+      BoardArt.drawCapped(context, w, h, 1f, colors.boardPalette(), maxPixels = context.resources.displayMetrics.let { budget(it.widthPixels * it.heightPixels.toFloat(), count, packed = canSnap()) }) {
+        with(BoardArt) {
+          shortcuts.zip(tiles(shortcuts.size, w)) { shortcut, (left, right) ->
+            drawRoundRect(colors.chipBg, Offset(left.px, top.px), Size((right - left).px, tall.px), CornerRadius(16f.px))
+            val middle = (left + right) / 2
+            val block = if (named) 24f + 4f + 14f else 24f
+            val icon = h / 2 - block / 2
+            ContextCompat.getDrawable(context, shortcutIconRes(shortcut))?.mutate()?.let { d ->
+              d.setTint(colors.accent.toArgb())
+              d.setBounds((middle - 12).px.roundToInt(), icon.px.roundToInt(), (middle + 12).px.roundToInt(), (icon + 24).px.roundToInt())
+              drawIntoCanvas { d.draw(it.nativeCanvas) }
+            }
+            if (named) {
+              val label = shortcutLabel(context, shortcut)
+              var size = 11.5f
+              while (size > 9f && measure(label, size, Weight.Medium) > right - left - 6) size -= 0.5f
+              text(fit(label, right - left - 4, size, Weight.Medium), middle, icon + 24 + 4 + 11, colors.text, size, Weight.Medium, Paint.Align.CENTER)
+            }
+          }
+        }
+        dots(count, index, w, h, colors)
+      }
+    return BoardArt.shared(if (shaded(colors)) shadowed(bitmap, context) else bitmap)
+  }
+
+  /** From where to where (dp) [n] shortcuts go side by side on a widget [w] wide. */
+  fun tiles(n: Int, w: Float): List<Pair<Float, Float>> {
+    val each = (w - 12 - 22 - (n - 1) * 6) / n
+    return List(n) { i -> (12 + i * (each + 6)).let { it to it + each } }
+  }
+
+  /** Where the [tiles] of a page painted at [pw] × [ph] are seen on a widget of [w] × [h], which holds the picture whole in its middle. */
+  fun tilesOn(n: Int, pw: Float, ph: Float, w: Float, h: Float): List<Pair<Float, Float>> {
+    val k = minOf(w / pw, h / ph)
+    val left = (w - pw * k) / 2
+    return tiles(n, pw).map { (a, b) -> left + a * k to left + b * k }
   }
 
   /**
@@ -115,7 +164,7 @@ internal object RainArt {
       val top = h / 2 - (count - 1) * gap / 2
       for (i in 0 until count) {
         val tall = if (i == index) 8f else 4f
-        drawRoundRect(if (i == index) colors.text else if (colors.useShadow) colors.text.copy(alpha = 0.6f) else colors.dotInactive, Offset((w - 9).px, (top + i * gap - tall / 2).px), Size(4f.px, tall.px), CornerRadius(2f.px))
+        drawRoundRect(if (i == index) colors.text else if (shaded(colors)) colors.text.copy(alpha = 0.6f) else colors.dotInactive, Offset((w - 9).px, (top + i * gap - tall / 2).px), Size(4f.px, tall.px), CornerRadius(2f.px))
       }
     }
 
@@ -126,10 +175,10 @@ internal object RainArt {
   private class Pen(val on: DrawScope, val context: Context, val v: BoardWidget.View, val colors: WidgetColors, val right: Float) {
     private val warning = RainFirst.warning(v)
 
-    // On a see-through widget only white over a shadow reads on every wallpaper: the greys give way to it.
-    private val second = if (colors.useShadow) colors.text else colors.textSecondary
-    private val muted = if (colors.useShadow) colors.text.copy(alpha = 0.8f) else colors.textMuted
-    private val hollow = if (colors.useShadow) colors.text.copy(alpha = 0.6f) else colors.hollow
+    // Where the wallpaper shows through only white over a shadow reads on every one: the greys give way to it.
+    private val second = if (shaded(colors)) colors.text else colors.textSecondary
+    private val muted = if (shaded(colors)) colors.text.copy(alpha = 0.8f) else colors.textMuted
+    private val hollow = if (shaded(colors)) colors.text.copy(alpha = 0.6f) else colors.hollow
 
     fun page(page: RainFirst.Page, w: Float, h: Float) {
       val width = RainFirst.width(w)
