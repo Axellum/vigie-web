@@ -390,7 +390,8 @@
 		align-items: flex-end;
 	}
 	.cell.best {
-		box-shadow: 0 4px 0 0 var(--accent);
+		/* The ink, not the accent: a green line would melt into the green of a good hour. */
+		box-shadow: 0 4px 0 0 var(--ink);
 	}
 	/* On a wide screen the bars are wider too, so that the day is not a small chart in a corner. */
 	@media (min-width: 720px) {

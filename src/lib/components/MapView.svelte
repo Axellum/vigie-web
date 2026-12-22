@@ -619,7 +619,7 @@
 	}
 
 	// The tide along the coasts: a dot per point of the model, filled where the tide rises, open where it falls. In ink, not in
-	// the accent's blue: they stand on the colours of the map of the tides.
+	// the blue of the figures: they stand on the colours of the map of the tides.
 	function addTideLayers() {
 		if (!map) return;
 		const accent = css('--accent');
