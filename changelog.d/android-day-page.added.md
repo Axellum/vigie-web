@@ -1,0 +1,1 @@
+- Android: a touch on an hour, a day or the title of a strip of the home page opens that day hour by hour, up to 14 days ahead: its weather, rain, wind, warnings, sun and moon. The Hours tab shows the same page. Past 72 hours, where the hours have no wind, the wind of the day is written instead. Back returns to the home page where it was.

@@ -510,6 +510,85 @@ object Words {
   }
 
   /**
+   * A whole day in one sentence, from the hours its frise draws ([hours], midnight to midnight): « Sec toute la journée, de 7° à
+   * 12°. », « Pluie de 14 h à 18 h, 4 mm, de 7° à 12°. », « Averses entre 9 h et 18 h… » when it stops and starts; the strong gusts
+   * after it. Null when the rain or the temperature of one of the hours is unknown: nothing is claimed of a day read in part.
+   */
+  fun wholeDay(hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?>, offsetS: Int): String? {
+    val h = hours.filterNotNull()
+    if (h.isEmpty() || h.size < hours.size || h.any { it.rainMm == null || it.tempC == null }) return null
+    val wet = h.indices.filter { h[it].rainMm!! >= 0.1 }
+    val sky =
+      if (wet.isEmpty()) Lang.pick("Sec toute la journée", "Dry all day")
+      else {
+        val total = h.sumOf { it.rainMm!! }
+        val steady = wet.size >= 0.7 * (wet.last() - wet.first() + 1)
+        val snow = wet.count { h[it].weatherCode in SNOW_CODES } * 2 > wet.size
+        val from = hour(h[wet.first()].timeUtc, offsetS)
+        val to = if (wet.last() == h.lastIndex) Lang.pick("minuit", "midnight") else hour(h[wet.last()].timeUtc + 3600, offsetS)
+        val whole = wet.first() == 0 && wet.last() == h.lastIndex
+        val what =
+          when {
+            snow -> Lang.pick("Neige", "Snow")
+            total < 0.5 -> Lang.pick("Quelques gouttes", "A few drops")
+            steady -> Lang.pick("Pluie", "Rain")
+            else -> Lang.pick("Averses", "Showers")
+          }
+        val span =
+          when {
+            whole && steady -> Lang.pick("toute la journée", "all day")
+            whole -> Lang.pick("par moments", "on and off")
+            steady -> Lang.pick("de $from à $to", "from $from to $to")
+            else -> Lang.pick("entre $from et $to", "between $from and $to")
+          }
+        // The water of the snow is no height of snow: its millimetres are left to the frise.
+        "$what $span${if (snow || total < 0.5) "" else ", ${mm(total)}"}"
+      }
+    val temps = h.map { it.tempC!! }
+    val range = Lang.pick("de ${degrees(temps.min())} à ${degrees(temps.max())}", "from ${degrees(temps.min())} to ${degrees(temps.max())}")
+    // The strongest gust is one of the whole day, never of the hours known alone.
+    val gust = h.takeIf { l -> l.all { it.gustKmh != null } }?.maxByOrNull { it.gustKmh!! }?.takeIf { it.gustKmh!! >= 50.0 }
+    val wind =
+      gust?.let { Lang.pick(", rafales à ${kmh(it.gustKmh)} vers ${hour(it.timeUtc, offsetS)}", ", gusts of ${kmh(it.gustKmh)} around ${hour(it.timeUtc, offsetS)}") }.orEmpty()
+    return "$sky, $range$wind."
+  }
+
+  /** The WMO codes of snow, falling or in showers. */
+  private val SNOW_CODES = setOf(71, 73, 75, 77, 85, 86)
+
+  /** « Mercredi 23 décembre », « Mardi 1er décembre »; « Wednesday, December 23 ». */
+  fun dayTitle(day: Long): String {
+    val c = fr.auxfilsdesidees.vigie.ui.board.HomeBoard.clock(day * 86_400L, 0)
+    val d = fr.auxfilsdesidees.vigie.ui.board.HomeBoard.clockDate(c)
+    return Lang.pick("${c.weekday} ${d.day}${d.raised}${d.rest}", "${c.weekday}, ${d.day}${d.raised}${d.rest}")
+  }
+
+  /**
+   * The wind of a day whose hours do not all have theirs: « Vent du jour : 15 km/h, rafales 35. », and for a day too far for any hour
+   * ([far]) « Pas d'heure par heure si loin. »; never under what one of its [hours] says; null when the day has no wind either.
+   */
+  fun dayWind(d: fr.auxfilsdesidees.vigie.data.Day?, far: Boolean, hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?> = emptyList()): String? {
+    val wind = maxOf(d?.windMaxKmh ?: return null, hours.maxOfOrNull { it?.windKmh ?: 0.0 } ?: 0.0)
+    val gust = listOfNotNull(d.gustMax, hours.mapNotNull { it?.gustKmh }.maxOrNull()).maxOrNull()?.takeIf { it > wind }?.roundToInt()
+    return if (Lang.en) "Wind of the day: ${kmh(wind)}${gust?.let { ", gusts $it" }.orEmpty()}.${if (far) " No hour by hour this far." else ""}"
+    else "Vent du jour : ${kmh(wind)}${gust?.let { ", rafales $it" }.orEmpty()}.${if (far) " Pas d'heure par heure si loin." else ""}"
+  }
+
+  /** What a screen reader says of an hour of a strip: « Mercredi · 14 h, pluie faible, 12° ». */
+  fun hourCell(h: fr.auxfilsdesidees.vigie.data.HourWeather?, t: Long, offsetS: Int): String =
+    listOfNotNull(readoutTitle(t, offsetS), h?.weatherCode?.let { weatherAt(it, h.isDay).lowercaseFirst() }, h?.tempC?.let(::degrees)).joinToString(", ")
+
+  /** What it says of a day: « Mercredi 23 décembre, pluie faible, de 7° à 12° ». */
+  fun dayCell(day: Long, d: fr.auxfilsdesidees.vigie.data.Day?): String =
+    listOfNotNull(
+      dayTitle(day),
+      d?.code?.let { weather(it).lowercaseFirst() },
+      if (d?.tminC != null && d.tmaxC != null) Lang.pick("de ${degrees(d.tminC)} à ${degrees(d.tmaxC)}", "from ${degrees(d.tminC)} to ${degrees(d.tmaxC)}") else null,
+    ).joinToString(", ")
+
+  private fun String.lowercaseFirst(): String = replaceFirstChar { it.lowercase() }
+
+  /**
    * The next 12 hours in one sentence, as the prototype: « Sec ces 12 prochaines heures. », « Sec jusqu'à 18 h, rafales
    * fortes vers 21 h. ». Null when the rain of one of these hours is unknown (nothing is claimed dry without data).
    */
