@@ -544,6 +544,15 @@
 		margin-right: auto;
 		overflow-wrap: anywhere;
 	}
+	/* On a phone the title has its line: the name comes after the position, and what follows it must not move then. */
+	@media (max-width: 640px) {
+		.title h2 {
+			flex: 1 0 100%;
+		}
+		.title .heading {
+			margin-right: 50%;
+		}
+	}
 	.said {
 		display: flex;
 		flex-direction: column;
