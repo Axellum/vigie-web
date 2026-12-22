@@ -209,13 +209,14 @@ internal fun TranslucentShell(
   paddingH: Dp = 12.dp,
   paddingV: Dp = 10.dp,
   wholeClick: Intent? = null,
+  surfaceSide: Float = 256f,
   body: @Composable () -> Unit,
 ) {
   val context = LocalContext.current
   val size = LocalSize.current
   val surface =
     remember(colors.surfaceTop, colors.surfaceBottom, colors.border, size, cornerDp) {
-      BoardArt.surfaceBitmap(context, size.width.value, size.height.value, colors, cornerDp.value)
+      BoardArt.surfaceBitmap(context, size.width.value, size.height.value, colors, cornerDp.value, surfaceSide)
     }
   val rootMod =
     GlanceModifier.fillMaxSize()

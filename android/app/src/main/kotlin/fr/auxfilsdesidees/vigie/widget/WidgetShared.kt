@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import fr.auxfilsdesidees.vigie.Lang
+import kotlin.math.abs
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -44,6 +45,15 @@ internal class WidgetShared(first: Content, initialLangEn: Boolean = Lang.en) {
  * thread).
  */
 internal class WidgetPictures {
+  private val sizes = ArrayList<Pair<Float, Float>>()
+
+  /**
+   * The size (dp) the pictures of a widget of [w] × [h] are painted at: one already asked for when it is within [NEAR] dp both
+   * ways. The two upright sizes the home screen asks for then share their pictures, and the system counts them once.
+   */
+  fun size(w: Float, h: Float): Pair<Float, Float> =
+    sizes.firstOrNull { abs(it.first - w) <= NEAR && abs(it.second - h) <= NEAR } ?: (w to h).also { sizes += it }
+
   private var paintedFor: Any? = null
   private val painted = HashMap<List<Any?>, Any?>()
 
@@ -59,5 +69,9 @@ internal class WidgetPictures {
     }
     if (key in painted) return painted[key] as T
     return paint().also { painted[key] = it }
+  }
+
+  private companion object {
+    const val NEAR = 8f
   }
 }

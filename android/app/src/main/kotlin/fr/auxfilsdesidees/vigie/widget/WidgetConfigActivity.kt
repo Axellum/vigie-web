@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -49,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -87,7 +90,6 @@ class WidgetConfigActivity : ComponentActivity() {
   private var forecast by mutableStateOf(BoardWidget.Forecast.Hours)
   private var style by mutableStateOf(WidgetStyle.GlassDark)
   private var opacityPct by mutableIntStateOf(WidgetAppearance.DEFAULT_OPACITY_PCT)
-  private var showClock by mutableStateOf(true)
   private var showShortcuts by mutableStateOf(true)
   private var shortcutsAuto by mutableStateOf(true)
   private var selectedShortcuts by mutableStateOf(WidgetShortcut.DEFAULT_ORDER)
@@ -120,7 +122,6 @@ class WidgetConfigActivity : ComponentActivity() {
         val app = WidgetPrefs.appearance(prefs)
         style = app.style
         opacityPct = WidgetAppearance.clampOpacity(prefs[WidgetPrefs.OPACITY])
-        showClock = WidgetPrefs.showClock(prefs, default = true)
         val sc = WidgetPrefs.shortcuts(prefs)
         showShortcuts = sc.enabled
         shortcutsAuto = sc.auto
@@ -137,7 +138,6 @@ class WidgetConfigActivity : ComponentActivity() {
           forecast = forecast,
           style = style,
           opacityPct = opacityPct,
-          showClock = showClock,
           showShortcuts = showShortcuts,
           shortcutsAuto = shortcutsAuto,
           selectedShortcuts = selectedShortcuts,
@@ -145,7 +145,6 @@ class WidgetConfigActivity : ComponentActivity() {
           onForecast = { forecast = it },
           onStyle = { style = it },
           onOpacity = { opacityPct = it },
-          onShowClock = { showClock = it },
           onShowShortcuts = { showShortcuts = it },
           onShortcutsAuto = { shortcutsAuto = it },
           onToggleShortcut = { s ->
@@ -179,7 +178,6 @@ class WidgetConfigActivity : ComponentActivity() {
         it[PlaceWidget.FORECAST] = BoardWidget.key(forecast)
         it[WidgetPrefs.STYLE] = style.key
         it[WidgetPrefs.OPACITY] = WidgetAppearance.clampOpacity(opacityPct)
-        it[WidgetPrefs.SHOW_CLOCK] = showClock
         it[WidgetPrefs.SHOW_SHORTCUTS] = showShortcuts
         it[WidgetPrefs.SHORTCUTS_AUTO] = shortcutsAuto
         it[WidgetPrefs.SHORTCUTS_LIST] = WidgetShortcut.encodeList(selectedShortcuts)
@@ -201,7 +199,6 @@ private fun WidgetConfigScreen(
   forecast: BoardWidget.Forecast,
   style: WidgetStyle,
   opacityPct: Int,
-  showClock: Boolean,
   showShortcuts: Boolean,
   shortcutsAuto: Boolean,
   selectedShortcuts: List<WidgetShortcut>,
@@ -209,7 +206,6 @@ private fun WidgetConfigScreen(
   onForecast: (BoardWidget.Forecast) -> Unit,
   onStyle: (WidgetStyle) -> Unit,
   onOpacity: (Int) -> Unit,
-  onShowClock: (Boolean) -> Unit,
   onShowShortcuts: (Boolean) -> Unit,
   onShortcutsAuto: (Boolean) -> Unit,
   onToggleShortcut: (WidgetShortcut) -> Unit,
@@ -262,7 +258,6 @@ private fun WidgetConfigScreen(
       placeName = chosenPlace?.place?.label ?: "Vigie",
       colors = previewColors,
       lightWallpaper = lightWallpaper,
-      showClock = showClock,
       showShortcuts = showShortcuts,
       shortcuts = if (shortcutsAuto) WidgetShortcut.DEFAULT_ORDER else selectedShortcuts,
     )
@@ -319,19 +314,7 @@ private fun WidgetConfigScreen(
     // Clock & Shortcuts options (Express & Clock widgets).
     if (kind == WidgetRefresh.Kind.Express || kind == WidgetRefresh.Kind.Clock) {
       Glass {
-        if (kind == WidgetRefresh.Kind.Express) {
-          Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-              Text(stringResource(R.string.widget_config_clock), color = VigieColors.Text, style = MaterialTheme.typography.titleSmall)
-              Text(stringResource(R.string.widget_config_clock_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
-            }
-            Switch(
-              checked = showClock,
-              onCheckedChange = onShowClock,
-              colors = SwitchDefaults.colors(checkedThumbColor = VigieColors.OnPill, checkedTrackColor = VigieColors.Accent),
-            )
-          }
-        } else {
+        if (kind == WidgetRefresh.Kind.Clock) {
           Text(stringResource(R.string.widget_config_clock_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
         }
 
@@ -457,13 +440,16 @@ private fun configChipColors() =
     iconColor = VigieColors.Text2,
   )
 
+/** The size (dp) the rain-first widget is shown at in its settings: four cells by one. */
+private const val PREVIEW_W = 340f
+private const val PREVIEW_H = 92f
+
 @Composable
 private fun LiveWidgetPreview(
   kind: WidgetRefresh.Kind,
   placeName: String,
   colors: WidgetColors,
   lightWallpaper: Boolean,
-  showClock: Boolean,
   showShortcuts: Boolean,
   shortcuts: List<WidgetShortcut>,
 ) {
@@ -492,40 +478,18 @@ private fun LiveWidgetPreview(
         .clip(cardShape)
         .background(cardBrush)
         .let { if (colors.border.alpha > 0.01f) it.border(1.dp, colors.border, cardShape) else it }
-        .padding(horizontal = 14.dp, vertical = if (kind == WidgetRefresh.Kind.Express) 10.dp else 12.dp)
+        .let { if (kind == WidgetRefresh.Kind.Express) it else it.padding(horizontal = 14.dp, vertical = 12.dp) }
 
     if (kind == WidgetRefresh.Kind.Express) {
-      Row(cardMod, verticalAlignment = Alignment.CenterVertically) {
-        if (showClock) {
-          Column(Modifier.padding(end = 10.dp)) {
-            Text("21:14", style = TextStyle(color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, shadow = textShadow))
-            Text(stringResource(R.string.widget_preview_date_short), style = TextStyle(color = colors.textSecondary, fontSize = 11.sp, shadow = textShadow))
-          }
-          Box(Modifier.width(1.dp).height(30.dp).background(colors.divider))
-          Spacer(Modifier.width(10.dp))
+      // The widget's own first page, on made-up values: what is chosen here is what the home screen shows.
+      val french = Lang.pick(true, false)
+      val picture =
+        remember(placeName, colors, french) {
+          val view = BoardWidget.sample(System.currentTimeMillis() / 1000, phoneOffsetS()).copy(name = placeName)
+          val pages = RainFirst.pages(view, RainFirst.Width.Wide, stacked = false, route = null, shortcuts = 1, french = french)
+          RainArt.page(context, view, pages, 0, PREVIEW_W, PREVIEW_H, colors).asImageBitmap()
         }
-        Column(Modifier.weight(1f)) {
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("13°", style = TextStyle(color = colors.temperature(13.0), fontSize = 17.sp, fontWeight = FontWeight.Bold, shadow = textShadow))
-            Text(placeName, style = TextStyle(color = colors.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, shadow = textShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
-          }
-          Text(
-            stringResource(R.string.widget_preview_rain),
-            style = TextStyle(color = colors.rain, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, shadow = textShadow),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
-          listOf(3, 3, 6, 11, 14, 10, 5, 3).forEach { h ->
-            Box(
-              Modifier.size(width = 3.dp, height = h.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(if (h > 4) colors.rainOf(h / 3.0) else colors.hollow),
-            )
-          }
-        }
-      }
+      Image(picture, contentDescription = null, modifier = cardMod.aspectRatio(PREVIEW_W / PREVIEW_H))
     } else {
       Column(cardMod, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
