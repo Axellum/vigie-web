@@ -1,0 +1,1 @@
+- Android: the mountain in section of a ski area is drawn as soon as its top or its foot is read, the other end said as being read until it comes, instead of waiting for both: the second area opened within the minute waited up to a minute for its other end.

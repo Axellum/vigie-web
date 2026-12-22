@@ -64,40 +64,64 @@ internal object MountainSection {
   /**
    * The hours of the section from the one under way, 72 at most: those of the top's point, joined to the foot's by their time,
    * never by their place in a list. The hour under way reads `current` (as the tiles of a sheet read it): its temperatures, its
-   * feels-like and its wind are those of now, and its isotherm is judged on them ([NearbyBoard.freezingNow]'s rule). Empty
-   * without the top or the foot.
+   * feels-like and its wind are those of now, and its isotherm is judged on them ([NearbyBoard.freezingNow]'s rule).
+   *
+   * With one end read and the other not yet, the hours are those of the end read, every value of the other null: the section
+   * is drawn at once and completed when the other comes. The two reads take their turn at the share of `/v1/point` the tab has
+   * (three a minute, [fr.auxfilsdesidees.vigie.data.NearbyReader]), so the second area opened within the minute waited until a
+   * minute had gone for its other end (seen on 22/12/2026: the foot of Formiguères 49 s after its top). The wind stays the
+   * top's: without the top, none. Empty without either end, or with the foot the same point as the top.
    */
   fun hours(top: PointNow?, foot: PointNow?, now: Long): List<Hour> {
-    if (top == null || foot == null || foot === top) return emptyList()
+    if (top != null && foot === top) return emptyList()
+    val lead = top ?: foot ?: return emptyList()
     val start = hourFrom(now)
-    val feet = foot.hours.associateBy { it.timeUtc }
-    return top.hours.filter { it.timeUtc >= start }.sortedBy { it.timeUtc }.take(72).mapIndexed { i, h ->
-      val f = feet[h.timeUtc]
-      val first = i == 0 && h.timeUtc == start
-      val topC = if (first) top.tempC ?: h.tempC else h.tempC
-      val footC = if (first) foot.tempC ?: f?.tempC else f?.tempC
-      val level = f?.freezingLevelM ?: h.freezingLevelM
+    val tops = top?.hours?.associateBy { it.timeUtc }.orEmpty()
+    val feet = foot?.hours?.associateBy { it.timeUtc }.orEmpty()
+    return lead.hours.filter { it.timeUtc >= start }.sortedBy { it.timeUtc }.take(72).mapIndexed { i, g ->
+      val h = tops[g.timeUtc]
+      val f = feet[g.timeUtc]
+      val first = i == 0 && g.timeUtc == start
+      val topC = if (first) top?.tempC ?: h?.tempC else h?.tempC
+      val footC = if (first) foot?.tempC ?: f?.tempC else f?.tempC
+      val level = f?.freezingLevelM ?: h?.freezingLevelM
       Hour(
-        ts = if (first) now else h.timeUtc,
+        ts = if (first) now else g.timeUtc,
         topC = topC,
         footC = footC,
-        topFeelsC = if (first) top.feelsLikeC ?: h.feelsLikeC else h.feelsLikeC,
-        footFeelsC = if (first) foot.feelsLikeC ?: f?.feelsLikeC else f?.feelsLikeC,
-        windKmh = if (first) top.windKmh ?: h.windKmh else h.windKmh,
-        gustKmh = if (first) top.gustKmh ?: h.gustKmh else h.gustKmh,
-        windDeg = if (first) top.windDeg ?: h.windDeg else h.windDeg,
-        mm = listOfNotNull(h.rainMm, f?.rainMm).maxOrNull(),
-        day = h.isDay,
-        cloudPct = h.cloudCoverPct,
-        cloudLowPct = h.cloudLowPct,
-        iso = NearbyBoard.isoOf(level, topC, top.elevationM, footC, foot.elevationM),
-        topCode = if (first) top.weatherCode ?: h.weatherCode else h.weatherCode,
-        footCode = if (first) foot.weatherCode ?: f?.weatherCode else f?.weatherCode,
-        topMm = h.rainMm,
+        topFeelsC = if (first) top?.feelsLikeC ?: h?.feelsLikeC else h?.feelsLikeC,
+        footFeelsC = if (first) foot?.feelsLikeC ?: f?.feelsLikeC else f?.feelsLikeC,
+        windKmh = if (first) top?.windKmh ?: h?.windKmh else h?.windKmh,
+        gustKmh = if (first) top?.gustKmh ?: h?.gustKmh else h?.gustKmh,
+        windDeg = if (first) top?.windDeg ?: h?.windDeg else h?.windDeg,
+        mm = listOfNotNull(h?.rainMm, f?.rainMm).maxOrNull(),
+        day = g.isDay,
+        cloudPct = g.cloudCoverPct,
+        cloudLowPct = g.cloudLowPct,
+        iso = NearbyBoard.isoOf(level, topC, top?.elevationM, footC, foot?.elevationM),
+        topCode = if (first) top?.weatherCode ?: h?.weatherCode else h?.weatherCode,
+        footCode = if (first) foot?.weatherCode ?: f?.weatherCode else f?.weatherCode,
+        topMm = h?.rainMm,
         footMm = f?.rainMm,
       )
     }
   }
+
+  /**
+   * The line under the section while one end is not read yet: « Lecture du pied en cours… », or « Pied non lu pour le moment »
+   * once its read failed (it is tried again a little later). Null when both ends are read.
+   */
+  fun waiting(topRead: Boolean, footRead: Boolean, topFailed: Boolean, footFailed: Boolean): String? =
+    listOfNotNull(
+      if (topRead) null
+      else if (topFailed) Lang.pick("Haut non lu pour le moment.", "Top not read for now.")
+      else Lang.pick("Lecture du haut en cours…", "Reading the top…"),
+      if (footRead) null
+      else if (footFailed) Lang.pick("Pied non lu pour le moment.", "Base not read for now.")
+      else Lang.pick("Lecture du pied en cours…", "Reading the base…"),
+    )
+      .takeIf { it.isNotEmpty() }
+      ?.joinToString(" ")
 
   // ------------------------------------------------------------------------------------------------------- the words
 

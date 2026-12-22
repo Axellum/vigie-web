@@ -128,7 +128,7 @@ internal object MountainInk {
 /**
  * The section of an area from [footM] to [topM] at the hour chosen on its ribbon, the ribbon, the tiles and the notes. [hours] are
  * the area's ([MountainSection.hours], two at least: the sheet keeps its two blocks of now otherwise, [MountainSection.draws]);
- * [bulletin] and [snow] the sheet's; [offsetS] the offset of the place.
+ * [bulletin] and [snow] the sheet's; [offsetS] the offset of the place; [waiting] the end not read yet, said first under it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -143,6 +143,7 @@ internal fun MountainSectionView(
   now: Long,
   w: Float,
   pal: BoardPalette,
+  waiting: String? = null,
 ) {
   val off = offsetS
   val ribbon = remember(hours, now, off, footM, topM, w, Lang.en) { MountainSection.ribbon(hours, now, off, footM, topM, w) } ?: return
@@ -231,7 +232,8 @@ internal fun MountainSectionView(
         repeat(3 - tiles.size) { Spacer(Modifier.weight(1f)) }
       }
     }
-    val notes = listOfNotNull(until, MountainSection.isoNote(h.iso), MountainSection.phaseNote().takeIf { MountainSection.falls(h) != null })
+    // First, the end not read yet ([MountainSection.waiting]): the section is drawn without it, completed when it comes.
+    val notes = listOfNotNull(waiting, until, MountainSection.isoNote(h.iso), MountainSection.phaseNote().takeIf { MountainSection.falls(h) != null })
     if (notes.isNotEmpty()) Text(notes.joinToString(" "), color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = fs(14.5f))
   }
 }
