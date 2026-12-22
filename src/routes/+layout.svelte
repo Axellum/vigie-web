@@ -47,6 +47,10 @@
 		const main = document.getElementById('main');
 		if (!main) return;
 		event.preventDefault();
+		// Only for the time of the focus: a click on the page would give it to `main` otherwise, and the keys of the map wait for
+		// the page itself to have it.
+		main.tabIndex = -1;
+		main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
 		main.focus();
 	}
 
@@ -94,7 +98,7 @@
 		</header>
 		<div class="notice" role="note">{tr('site.disclaimer')}</div>
 	{/if}
-	<main id="main" tabindex="-1">
+	<main id="main">
 		{#if offline && !isHome && !isBare}
 			<div class="page-copy">
 				<p class="note" role="status" data-testid="offline-note">{tr('site.offline')}</p>
