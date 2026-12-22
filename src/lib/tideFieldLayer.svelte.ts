@@ -17,7 +17,7 @@ import {
 } from './tideField';
 import type { TidePaletteTheme } from './tideFieldPalette';
 import type { TideBefore, TideFieldPainter } from './tideFieldPainter';
-import { portsInView, type TidePort, type TidePortsData } from './tidePorts';
+import { portsInView, TIDE_PORTS, type TidePort, type TidePortsData } from './tidePorts';
 
 const META_REFRESH_MS = 3_600_000;
 const PORTS_REFRESH_MS = 600_000;
@@ -202,7 +202,9 @@ export class TideFieldLayer {
 		const wait = this.status === 'failed' ? RETRY_MS : META_REFRESH_MS;
 		if (this.status !== 'loading' && (!this.meta || now - this.#metaAt > wait)) void this.#loadMeta();
 		else if (this.meta && this.#box) void this.#loadGrid(this.meta.version, this.#box);
-		const portsWait = this.portsStatus === 'failed' ? RETRY_MS : PORTS_REFRESH_MS;
+		// The API missed some: the server asks it again a minute later, and so does the page.
+		const missing = this.ports !== null && this.ports.ports.length < TIDE_PORTS.length;
+		const portsWait = this.portsStatus === 'failed' || missing ? RETRY_MS : PORTS_REFRESH_MS;
 		if (this.near.length && this.portsStatus !== 'loading' && now - this.#portsAt > portsWait)
 			void this.#loadPorts();
 	}
@@ -244,9 +246,10 @@ export class TideFieldLayer {
 			const x = Math.min(1, Math.max(0, (now - started) / RUN_MS));
 			this.#shown = from + (to - from) * x;
 			this.#running = x < 1;
+			// Asked before this one is drawn: a picture that fails does not stop the run half-way.
+			if (x < 1) this.#raf = requestAnimationFrame(step);
 			if (x < 1 || this.#playing) this.#paint(true);
 			else this.#draw();
-			if (x < 1) this.#raf = requestAnimationFrame(step);
 		};
 		this.#raf = requestAnimationFrame(step);
 	}
@@ -256,6 +259,11 @@ export class TideFieldLayer {
 		this.#running = false;
 		this.#shown = this.#time ?? Math.floor(Date.now() / 1000);
 		this.#paint(false);
+	}
+
+	/** Something was read: on its way to another instant, the picture takes it at its next step. */
+	#redraw(): void {
+		if (!this.#running) this.#draw();
 	}
 
 	#paint(running: boolean): void {
@@ -293,7 +301,7 @@ export class TideFieldLayer {
 		} catch {
 			this.status = 'failed';
 			// The last ones hold for days: the picture stays, and goes on with the clock.
-			if (this.meta) this.#draw();
+			if (this.meta) this.#redraw();
 			else this.#painter?.clear();
 		}
 	}
@@ -302,8 +310,7 @@ export class TideFieldLayer {
 		const key = `${version}:${box}`;
 		if (this.#grids.has(key)) {
 			this.gridStatus = 'ok';
-			// On its way to another instant, the picture takes this grid at its next step.
-			if (!this.#running) this.#draw();
+			this.#redraw();
 			return;
 		}
 		if (this.#inFlight.has(key)) return;
@@ -319,7 +326,7 @@ export class TideFieldLayer {
 				if (oldest !== undefined) this.#grids.delete(oldest);
 			}
 			this.gridStatus = 'ok';
-			this.#draw();
+			this.#redraw();
 		} catch {
 			this.gridStatus = 'failed';
 		} finally {
@@ -335,7 +342,7 @@ export class TideFieldLayer {
 			if (!res.ok) throw new Error(String(res.status));
 			this.ports = (await res.json()) as TidePortsData;
 			this.portsStatus = 'ok';
-			this.#draw();
+			this.#redraw();
 		} catch {
 			// The last ones stay: the hours of a tide do not change.
 			this.portsStatus = 'failed';

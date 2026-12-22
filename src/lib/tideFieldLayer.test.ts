@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TideFieldMeta } from './tideField';
 import type { TideScene } from './tideFieldPainter';
 import { TideFieldLayer } from './tideFieldLayer.svelte';
+import { TIDE_PORTS } from './tidePorts';
 
 // The painter is a list of the scenes it was given: what is drawn is checked in tideDraw.test.ts.
 const painted = vi.hoisted(() => ({ scenes: [] as unknown[], cleared: 0 }));
@@ -47,7 +48,13 @@ describe('the map of the tides, as the time goes', () => {
 		painted.scenes.length = 0;
 		asked = [];
 		metaAnswer = () => Response.json(meta);
-		portsAnswer = () => Response.json({ ports: [], gaps: [], coefficients: [], attributions: [] });
+		portsAnswer = () =>
+			Response.json({
+				ports: TIDE_PORTS.map(({ id }) => ({ id, extremes: [] })),
+				gaps: [],
+				coefficients: [],
+				attributions: []
+			});
 		vi.stubGlobal('requestAnimationFrame', (then: FrameRequestCallback) =>
 			setTimeout(() => then(performance.now()), 16)
 		);

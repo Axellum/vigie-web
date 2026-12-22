@@ -1485,7 +1485,7 @@ export async function getTides(lat: number, lon: number): Promise<Cached<TideCur
 const TIDE_PORTS_AT_ONCE = 3;
 const TIDE_PORTS_DAYS = 7;
 /** An answer with a port or a coefficient missing is asked again this much later. */
-const TIDE_PORTS_RETRY_S = 60;
+export const TIDE_PORTS_RETRY_S = 60;
 /** The last answer, for what the next one misses: the hours of a computed tide do not change. */
 let tidePortsBefore: TidePortsData | null = null;
 
@@ -1493,8 +1493,8 @@ let tidePortsBefore: TidePortsData | null = null;
  * The high and low waters of the ports of the map of the tides ($lib/tidePorts), what the gauges near them measure on top of the
  * computed tide, and two weeks of the coefficients the API estimates at Brest: about twenty-five requests to the API every ten
  * minutes at most, whatever the number of visitors, and none while nobody looks at the tides of France. A port the API did not
- * answer for keeps the hours read before, or is left out, and the whole is asked again a minute later; a gauge it did not answer
- * for is left out; without any port it is an error.
+ * answer for keeps the hours read before, or is left out, and the whole is asked again a minute later, as long as one is missing
+ * and somebody looks; a gauge it did not answer for is left out; without any port it is an error.
  */
 export function getTidePorts(): Promise<Cached<TidePortsData>> {
 	let whole = false;

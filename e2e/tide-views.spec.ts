@@ -8,6 +8,8 @@ test.use({ serviceWorkers: 'block' });
 interface TestMap {
 	getStyle(): { layers: { id: string }[] } | undefined;
 	getLayoutProperty(layer: string, name: string): string | undefined;
+	getZoom(): number;
+	isMoving(): boolean;
 	jumpTo(to: { center: [number, number]; zoom: number }): void;
 	getSource(id: string): { canvas: HTMLCanvasElement } | undefined;
 }
@@ -67,6 +69,16 @@ test('"now" follows the clock while nobody touches the page', async ({ page }) =
 	await page.clock.install();
 	await openTides(page);
 	await expect(pin(page, 'brest')).toHaveAccessibleName(/marée montante, haute à/, { timeout: 15_000 });
+	// Once the map has reached the coasts of France and stands still: a map that moves draws its tides again anyway.
+	await expect
+		.poll(() =>
+			page.evaluate(() => {
+				const { vigieMap } = window as unknown as { vigieMap: TestMap };
+				return vigieMap.getZoom() > 4 && !vigieMap.isMoving();
+			})
+		)
+		.toBe(true);
+	await page.waitForTimeout(500);
 	await page.clock.fastForward(4 * 3600_000);
 	await expect(pin(page, 'brest')).toHaveAccessibleName(/marée descendante, basse à/);
 });
