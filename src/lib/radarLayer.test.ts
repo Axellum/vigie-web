@@ -696,6 +696,164 @@ describe('RadarLayer', () => {
 		}
 	});
 
+	describe('when the map moves to another area while playing', () => {
+		const MONTREAL: [number, number, number, number] = [-80, 40, -70, 47];
+		const body = (area: string, frames: number[]) =>
+			new Response(JSON.stringify({ ...list(area), frames, computed: { stepS: 60, maxGapS: 900 } }));
+		const europe = [1_794_995_100, 1_794_995_400];
+		// The two areas are measured at the same instants, but the lists do not start at the same one.
+		const america = [1_794_994_800, 1_794_995_100, 1_794_995_400];
+		/** From a measured image to the next when the computed ones between them do not come. */
+		const GAP_MS = STEP_MS / 5 + COMPUTED_WAIT_MS + STEP_MS;
+
+		/** Playing over Europe, its images ready; `answer` gives the lists asked from then on. */
+		async function playingEurope(answer: (area: string) => Response | Promise<Response>) {
+			vi.useFakeTimers();
+			let started = false;
+			vi.stubGlobal('fetch', async (address: string) => {
+				if (address === '/data/radar/france/nowcast') return new Response('no', { status: 404 });
+				const area = new URL(address, 'http://site').searchParams.get('area') ?? '';
+				return started ? answer(area) : body(area, europe);
+			});
+			const layer = new RadarLayer();
+			layer.move(FRANCE, 6);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.status).toBe('ok'));
+			started = true;
+			layer.toggle();
+			europe.forEach((e) => layer.markFrameReady(e));
+			expect(layer.epoch).toBe(europe[0]);
+			return layer;
+		}
+		const ready = (layer: RadarLayer) => america.forEach((e) => layer.markFrameReady(e));
+
+		afterEach(() => vi.useRealTimers());
+
+		it('goes on with the images of that area once they are here, from the oldest one', async () => {
+			let come = () => {};
+			const coming = new Promise<void>((resolve) => (come = resolve));
+			const layer = await playingEurope(async (area) => {
+				await coming;
+				return body(area, america);
+			});
+			layer.move(MONTREAL, 6);
+			layer.sync();
+			// The list takes longer to come than any image is waited for: nothing to play meanwhile, and still playing.
+			vi.advanceTimersByTime(LOAD_GUARD_MS + LAST_STEP_MS);
+			expect(layer.timeline).toEqual([]);
+			expect(layer.playing).toBe(true);
+			come();
+			await vi.waitFor(() => expect(layer.times).toEqual(america));
+			// As a Play pressed on "now": the newest image stays until the oldest one is ready.
+			expect(layer.epoch).toBe(america[2]);
+			ready(layer);
+			expect(layer.epoch).toBe(america[0]);
+			vi.advanceTimersByTime(GAP_MS);
+			expect(layer.epoch).toBe(america[1]);
+			vi.advanceTimersByTime(GAP_MS);
+			expect(layer.epoch).toBe(america[2]);
+			vi.advanceTimersByTime(LAST_STEP_MS);
+			expect(layer.epoch).toBe(america[0]);
+			layer.pause();
+			vi.advanceTimersByTime(5000);
+			expect(layer.epoch).toBe(america[0]);
+		});
+
+		it('starts at the oldest image of that area too when its list comes at once', async () => {
+			// The images of both areas are of the same instants here.
+			const layer = await playingEurope((area) => body(area, europe));
+			layer.markFrameReady(europe[0] + 60);
+			vi.advanceTimersByTime(STEP_MS / 5);
+			expect(layer.epoch).toBe(europe[0] + 60);
+			layer.move(MONTREAL, 6);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.data?.attribution).toContain('north-america'));
+			expect(layer.onMap('c')?.next).toBe(europe[0]);
+			// Its tiles do not come: it is waited for as long as any other image, not for what was left of the wait over Europe.
+			vi.advanceTimersByTime(LOAD_GUARD_MS - 100);
+			expect(layer.epoch).toBe(europe[1]);
+			vi.advanceTimersByTime(100);
+			// The measured image, not the computed one after it that was on screen over Europe.
+			expect(layer.activeFrame).toEqual({ epoch: europe[0], kind: 'observed', leadMinutes: null });
+			vi.advanceTimersByTime(GAP_MS + LOAD_GUARD_MS);
+			expect(layer.epoch).toBe(europe[1]);
+		});
+
+		it('waits for the oldest image of that area when Play still waited for its first one', async () => {
+			const layer = await playingEurope((area) => body(area, america));
+			layer.pause();
+			layer.choose(1);
+			layer.move([-5, 41.2, 9.8, 51.3], 6); // the tiles of the new view are not here yet
+			layer.toggle();
+			expect(layer.epoch).toBe(europe[1]);
+			expect(layer.onMap('c')?.next).toBe(europe[0]);
+			layer.move(MONTREAL, 6);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.times).toEqual(america));
+			expect(layer.onMap('c')?.next).toBe(america[0]);
+			ready(layer);
+			expect(layer.epoch).toBe(america[0]);
+		});
+
+		it('goes on after the images of that area failed to come once', async () => {
+			let fail = true;
+			const layer = await playingEurope((area) =>
+				fail ? new Response('bad gateway', { status: 502 }) : body(area, america)
+			);
+			layer.move(MONTREAL, 6);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.status).toBe('failed'));
+			vi.advanceTimersByTime(60_000);
+			fail = false;
+			layer.sync();
+			await vi.waitFor(() => expect(layer.times).toEqual(america));
+			ready(layer);
+			expect(layer.epoch).toBe(america[0]);
+		});
+
+		it('goes on over Europe when the map is back there before the images of the other area came', async () => {
+			const come: Record<string, () => void> = {};
+			const layer = await playingEurope(async (area) => {
+				await new Promise<void>((resolve) => (come[area] = resolve));
+				return body(area, area === 'europe' ? europe : america);
+			});
+			layer.move(MONTREAL, 6);
+			layer.sync();
+			layer.move(FRANCE, 6);
+			expect(layer.times).toEqual(europe);
+			// North America's list takes the place of Europe's, which is asked again and is slow to come.
+			come['north-america']();
+			await vi.waitFor(() => expect(layer.times).toEqual([]));
+			vi.advanceTimersByTime(LOAD_GUARD_MS + LAST_STEP_MS);
+			come['europe']();
+			await vi.waitFor(() => expect(layer.times).toEqual(europe));
+			expect(layer.epoch).toBe(europe[1]);
+			europe.forEach((e) => layer.markFrameReady(e));
+			expect(layer.epoch).toBe(europe[0]);
+			vi.advanceTimersByTime(GAP_MS);
+			expect(layer.epoch).toBe(europe[1]);
+		});
+
+		it('stops when that area has a single image, as Play does nothing there', async () => {
+			const layer = await playingEurope((area) => body(area, america.slice(-1)));
+			layer.move(MONTREAL, 6);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.times).toEqual(america.slice(-1)));
+			expect(layer.playing).toBe(false);
+		});
+
+		it('stays paused on the newest image of that area when it was paused', async () => {
+			const layer = await playingEurope((area) => body(area, america));
+			layer.pause();
+			layer.move(MONTREAL, 6);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.times).toEqual(america));
+			vi.advanceTimersByTime(5000);
+			expect(layer.playing).toBe(false);
+			expect(layer.epoch).toBe(america[2]);
+		});
+	});
+
 	it("asks for North America's computed images at the zoom of its coarser grid, and never beyond the list's", async () => {
 		const answer = { ...list('north-america'), computed: { stepS: 60, maxGapS: 900 } };
 		for (const [listed, asked] of [
