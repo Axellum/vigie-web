@@ -184,12 +184,21 @@
 	/** The figures under the sentence: now, the rain of today, its strongest gust when it is worth one. */
 	const figures = $derived.by(() => {
 		const d = days[0];
+		// A figure and its unit stay on one line.
+		const mm = d?.mm != null && d.mm >= 0.1 ? mmWords(lang, d.mm).replace(' ', '\u00a0') : null;
+		const gust =
+			d?.gustMaxKmh != null && gustWritten(d.windMaxKmh, d.gustMaxKmh)
+				? f.wind(d.gustMaxKmh).replace(' ', '\u00a0')
+				: null;
 		return [
 			c?.tempC != null ? tr('start.nowT', { t: f.deg(c.tempC) }) : null,
-			d?.mm != null && d.mm >= 0.1 ? tr('start.mmToday', { v: mmWords(lang, d.mm) }) : null,
-			d?.gustMaxKmh != null && gustWritten(d.windMaxKmh, d.gustMaxKmh)
-				? tr('start.gustsToday', { v: f.wind(d.gustMaxKmh) })
-				: null
+			mm !== null && gust !== null
+				? tr('start.mmGustsToday', { mm, v: gust })
+				: mm !== null
+					? tr('start.mmToday', { v: mm })
+					: gust !== null
+						? tr('start.gustsToday', { v: gust })
+						: null
 		].filter((x) => x != null);
 	});
 	const hourWords = (i: number) => {

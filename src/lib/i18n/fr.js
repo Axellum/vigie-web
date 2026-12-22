@@ -1836,6 +1836,7 @@ export default {
 	'start.touchHour': 'toucher une heure',
 	'start.nowT': '{t}° maintenant',
 	'start.mmToday': '{v} aujourd’hui',
+	'start.mmGustsToday': '{mm} et rafales jusqu’à {v} aujourd’hui',
 	'start.gustsToday': 'rafales jusqu’à {v} aujourd’hui',
 	'day.title': 'Journée',
 	'day.description':
