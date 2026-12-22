@@ -1,0 +1,1 @@
+- Rain radar playback: when the map moves from one radar area to another during Play (from Europe to North America, for example), the animation goes on with the images of the new area once they are here, from the oldest one. It could stop there, the button still saying « Pause ».

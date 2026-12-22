@@ -396,7 +396,7 @@ export class RadarLayer {
 	#waitForStart() {
 		const firstEpoch = this.timeline[0]?.epoch;
 		this.#starting = firstEpoch !== undefined;
-		if (firstEpoch === undefined) return;
+		if (firstEpoch === undefined) return this.#clearWait(); // until `#resume`
 		this.#waitThenAdvance(firstEpoch, 0, () => {
 			if (!this.playing || this.timeline.length === 0) return void (this.#starting = false);
 			if (!this.timeline.some((f) => f.epoch === firstEpoch)) return this.#waitForStart();
@@ -404,6 +404,17 @@ export class RadarLayer {
 			this.#chosen = firstEpoch;
 			this.#tick();
 		});
+	}
+
+	/**
+	 * Playing goes on once the images are here again: the map moved to another area, whose list was still to come, and no image was
+	 * waited for any more. It starts at the oldest one, as a Play pressed on "now".
+	 */
+	#resume() {
+		if (this.timeline.length < 2) return this.pause();
+		this.#between = null;
+		this.#forgetComputed();
+		this.#waitForStart();
 	}
 
 	pause() {
@@ -421,7 +432,8 @@ export class RadarLayer {
 
 	#tick() {
 		const list = this.timeline;
-		if (!this.playing || list.length === 0) return;
+		if (!this.playing) return;
+		if (list.length === 0) return this.#clearWait(); // until `#resume`
 		const nextEpoch = list[(this.index + 1) % list.length].epoch;
 		const pauseHere =
 			this.index === list.length - 1 || (this.hasNowcast && this.index === this.observedCount - 1);
@@ -683,5 +695,6 @@ export class RadarLayer {
 		}
 		// The map moved to another area while the images came: ask for that one.
 		if (this.area !== area) this.sync();
+		else if (this.playing && this.data && !this.#timer && !this.#guardTimer) this.#resume();
 	}
 }
