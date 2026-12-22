@@ -149,10 +149,16 @@ export async function mergePlaces(
 	return { added, skippedFull, places: await listPlaces(sql, userId) };
 }
 
-/** Removes the first place matching `lat`/`lon` within ~500 m (when the app deletes a place without its server id). */
+/**
+ * Removes the place nearest to `lat`/`lon` within ~500 m (when the app deletes a place without its server id). Never
+ * the home: a point is not enough to tell that the person meant it (a home is removed by its id).
+ */
 export async function removePlaceAt(sql: Sql, userId: string, lat: number, lon: number): Promise<boolean> {
 	const places = await listPlaces(sql, userId);
-	const match = places.find((p) => samePoint(p, { lat, lon }));
+	const apart = (p: SavedPlace) => Math.abs(p.lat - lat) + Math.abs(p.lon - lon);
+	const [match] = places
+		.filter((p) => p.kind === 'place' && samePoint(p, { lat, lon }))
+		.sort((a, b) => apart(a) - apart(b));
 	if (!match) return false;
 	await removePlace(sql, userId, match.id);
 	return true;
@@ -242,6 +248,19 @@ export async function setHome(sql: Sql, userId: string, place: SavedPlaceInput):
 		returning id`;
 	await followPlace(sql, userId, row.id);
 	return row.id;
+}
+
+/** Changes the name of a place (and of the zone that sends its alerts), nothing else. */
+export async function renamePlace(sql: Sql, userId: string, placeId: string, name: string): Promise<void> {
+	if (!UUID.test(placeId)) throw new PlaceError('unknown');
+	await sql.begin(async (tx) => {
+		const updated = await tx.unsafe(
+			'update places set name = $3 where id = $1 and user_id = $2 returning id',
+			[placeId, userId, name]
+		);
+		if (updated.length === 0) throw new PlaceError('unknown');
+		await followPlace(tx, userId, placeId);
+	});
 }
 
 /** Removes a place, and the blocks of the account's pages that showed it. */
