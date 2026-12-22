@@ -22,7 +22,7 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 	await expect(alerts.getByRole('listitem')).toHaveText(
 		[
 			/Avalanches 3\/5 · Mont-Blanc/,
-			/Orage probable \(pic de 3 éclairs pour 100 km² en une heure\)/,
+			/Orage\sprobable\s\(pic\sde\s3\séclairs\spour\s100\skm²\sen\sune\sheure\)/,
 			/Sécheresse\s: Vigilance/,
 			/Vigilances illisibles pour le moment/
 		],
