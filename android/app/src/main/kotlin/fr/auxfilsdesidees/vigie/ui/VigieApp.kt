@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -107,7 +108,8 @@ private enum class Tab(@StringRes val label: Int) {
  * The app's frame, as the Home Assistant card (sketch 3, chosen by the author on 27/11/2026): nothing fixed around the card, no
  * bar at the bottom. The place, the time of the read, the warnings and the gear are in the head of the glass card, with the bar
  * Accueil · Détails · Heures · Mer; everything scrolls, the system bars included, and a tab is changed at the top of the page.
- * The tabs switch instantly (no animation, by taste). No place followed yet: the first-launch steps instead. Accueil and
+ * The tabs switch instantly (no animation, by taste); back returns to the Accueil before it leaves the app.
+ * No place followed yet: the first-launch steps instead. Accueil and
  * Détails swipe between the followed places; Heures and Mer show the place shown last (their frise and cards keep the finger).
  * The gear and « Choisir des spots » open [onSettings]; the warning banner and the warning mark of the head open [onWarnings];
  * the map button of the head, beside the gear, opens the sea map ([onMap]). The bell of the head opens « Mes alertes »
@@ -135,6 +137,8 @@ fun VigieApp(
   var shown by rememberSaveable { mutableIntStateOf(0) }
   val tab = Tab.entries[shown]
   val onTab = { t: Tab -> shown = t.ordinal }
+  // Back from another tab goes to the Accueil; from the Accueil it leaves the app, as everywhere in Android.
+  BackHandler(enabled = tab != Tab.Home) { onTab(Tab.Home) }
   val details by viewModel.detailsAsked.collectAsStateWithLifecycle()
   LaunchedEffect(details) {
     if (details) {

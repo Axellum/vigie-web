@@ -29,7 +29,7 @@
 
     <!-- Live widget configurator. -->
     <string name="widget_config_title">Configurer le widget</string>
-    <string name="widget_config_preview">Aperçu sur fond d\'écran</string>
+    <string name="widget_config_preview">Exemple</string>
     <string name="widget_config_wp_dark">Fond sombre</string>
     <string name="widget_config_wp_light">Fond clair</string>
     <string name="widget_config_style">Style visuel</string>
@@ -49,6 +49,5 @@
     <string name="widget_preview_date_short">dim. 6</string>
     <string name="widget_preview_date_long">dim. 6 déc.</string>
     <string name="widget_preview_rain">Pluie dans 15 min · modérée</string>
-    <string name="widget_preview_no_warning">Aucune vigilance</string>
     <string name="widget_preview_feels">ressenti 11° · 18 km/h O</string>
 </resources>

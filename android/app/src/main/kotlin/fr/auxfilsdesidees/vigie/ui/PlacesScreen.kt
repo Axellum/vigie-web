@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -599,10 +600,14 @@ internal fun AccentAction(@DrawableRes icon: Int, label: String, onClick: () -> 
   }
 }
 
-/** A full page over the sky, outside the tabs: scrolls, and stays clear of the system bars and the keyboard. */
+/**
+ * A full page over the sky, outside the tabs: scrolls, and stays clear of the system bars and the keyboard. The page itself takes
+ * the focus a field gives up: Android 8 hands it back to the first thing that accepts it, which was the next field of the page
+ * (the e-mail of the account, its keyboard open and the page moved, once a place was added).
+ */
 @Composable
 internal fun SkyPage(content: @Composable ColumnScope.() -> Unit) {
-  Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(VigieColors.SkyTop, VigieColors.SkyBottom)))) {
+  Box(Modifier.fillMaxSize().focusTarget().background(Brush.verticalGradient(listOf(VigieColors.SkyTop, VigieColors.SkyBottom)))) {
     Column(
       Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).verticalScroll(rememberScrollState())
         .padding(horizontal = evenSide() + 16.dp, vertical = 8.dp),
