@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The floating dock of the bottom of the pages: the views of the site (src/lib/siteNav.ts) and a menu with its other pages.
 	import { page } from '$app/state';
+	import { currentAddress } from '#lib/address.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { parsePlace } from '#lib/near.js';
 	import { KEEPS_PLACE, MENU, menuCurrent, viewOf, VIEWS, type View, type ViewId } from '#lib/siteNav.js';
@@ -12,7 +13,7 @@
 	const menu = $derived(MENU.filter((m) => !m.accounts || accounts));
 	const inMenu = $derived(current === null && menu.some((m) => menuCurrent(path, m.href)));
 	// From a page that reads a place to another one, the view keeps the place of the address.
-	const hash = $derived((page.shallow?.url ?? page.url).hash);
+	const hash = $derived(currentAddress().hash);
 	const kept = $derived(KEEPS_PLACE.includes(path) && parsePlace(hash) ? hash : '');
 	const hrefOf = (view: View) => (KEEPS_PLACE.includes(view.href) ? `${view.href}${kept}` : view.href);
 
