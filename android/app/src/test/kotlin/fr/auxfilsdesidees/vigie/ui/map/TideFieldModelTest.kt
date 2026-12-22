@@ -347,8 +347,13 @@ class TideFieldModelTest {
 
   @Test
   fun `the other layers step back, until they are asked back`() = runTest {
-    val m = model(backgroundScope)
+    val kept = Memory()
+    val m = model(backgroundScope, kept)
     assertFalse(m.state.value.alone)
+    // The tides off: a layer turned on, or an activity chosen, says nothing of the tides.
+    m.restoreOthers(true)
+    m.showOthersForNow()
+    assertNull(kept.map[TideField.OTHERS_KEY])
     m.show(true)
     runCurrent()
     assertTrue(m.state.value.alone)
@@ -356,8 +361,7 @@ class TideFieldModelTest {
     assertFalse(m.state.value.alone)
     m.restoreOthers(false)
     assertTrue(m.state.value.alone)
-    // Turned off and on again: they step back again, and it is now.
-    m.restoreOthers(true)
+    // Turned off and on again: it is now.
     m.chooseStop(5)
     m.show(false)
     assertFalse(m.state.value.alone)
@@ -366,5 +370,39 @@ class TideFieldModelTest {
     runCurrent()
     assertTrue(m.state.value.alone)
     assertEquals(0, m.state.value.stop)
+  }
+
+  @Test
+  fun `the other layers asked back stay with the next tides and the next visits, until they are held back`() = runTest {
+    val kept = Memory()
+    val m = model(backgroundScope, kept)
+    m.show(true)
+    m.restoreOthers(true)
+    assertEquals("on", kept.map[TideField.OTHERS_KEY])
+    m.show(false)
+    m.show(true)
+    assertFalse(m.state.value.alone)
+
+    // The app opened again, the tides still on.
+    val again = model(backgroundScope, kept)
+    assertTrue(again.state.value.on)
+    assertFalse(again.state.value.alone)
+    again.restoreOthers(false)
+    assertTrue(again.state.value.alone)
+    assertTrue(model(backgroundScope, kept).state.value.alone)
+  }
+
+  @Test
+  fun `the other layers shown for now go with these tides, and nothing is kept`() = runTest {
+    val kept = Memory()
+    val m = model(backgroundScope, kept)
+    m.show(true)
+    m.showOthersForNow()
+    assertFalse(m.state.value.alone)
+    assertNull(kept.map[TideField.OTHERS_KEY])
+    assertTrue(model(backgroundScope, kept).state.value.alone)
+    m.show(false)
+    m.show(true)
+    assertTrue(m.state.value.alone)
   }
 }

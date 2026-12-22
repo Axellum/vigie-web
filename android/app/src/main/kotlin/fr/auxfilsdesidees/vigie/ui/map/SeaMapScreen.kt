@@ -521,13 +521,16 @@ fun SeaMapScreen(
     }
   }
   LaunchedEffect(style, followedPlaces, alone) { style?.let { MapLayers.showPlaces(it, if (alone) emptyList() else followedPlaces, context) } }
-  // One of them turned on, or another activity chosen: it is asked for, and they all come back.
+  // One of them turned on: it is asked for, and they all come back, as by the button of the tides. Another activity chosen, or a
+  // layer turned on over a trip, where nothing is held back: for these tides only.
   val chosenLayers = listOf(weather.rain, weather.wind, flow.on, towns.on)
   var layersBefore by remember { mutableStateOf(chosenLayers to ui.activity) }
   LaunchedEffect(chosenLayers, ui.activity) {
     val (before, activity) = layersBefore
     layersBefore = chosenLayers to ui.activity
-    if (activity != ui.activity || chosenLayers.zip(before).any { (now, was) -> now && !was }) viewModel.tideField.restoreOthers(true)
+    val turnedOn = chosenLayers.zip(before).any { (now, was) -> now && !was }
+    if (turnedOn && !routeState.active) viewModel.tideField.restoreOthers(true)
+    else if (turnedOn || activity != ui.activity) viewModel.tideField.showOthersForNow()
   }
   LaunchedEffect(style, pickedPlace) { style?.let { MapLayers.showPicked(it, pickedPlace?.let { p -> p.lat to p.lon }) } }
   // The rain radar: the image shown, all of them once played or slid.

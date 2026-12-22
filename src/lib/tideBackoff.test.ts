@@ -9,13 +9,14 @@ describe('the other layers stepping back for the tides', () => {
 		expect(othersStepBack(false, true)).toBe(false);
 	});
 
-	it('forgets that the others were asked for once the tides are off', () => {
-		let restored = restoredWhile(true, true);
-		expect(othersStepBack(true, restored)).toBe(false);
-		restored = restoredWhile(false, restored);
-		expect(restored).toBe(false);
+	// Those the visitor asked for are kept in the browser by the page: e2e/sea-tides-access.spec.ts.
+	it('forgets the others an alert brought back once the tides are off', () => {
+		let forNow = restoredWhile(true, true);
+		expect(othersStepBack(true, forNow)).toBe(false);
+		forNow = restoredWhile(false, forNow);
+		expect(forNow).toBe(false);
 		// Tides on again: the others step back again.
-		expect(othersStepBack(true, restored)).toBe(true);
+		expect(othersStepBack(true, forNow)).toBe(true);
 	});
 
 	it('takes a layer turned on as asking for them, and one turned off as nothing', () => {
