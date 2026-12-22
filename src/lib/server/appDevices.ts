@@ -140,10 +140,10 @@ const kindsOf = (p: AppPlace): string[] => (p.minLevel === 'NONE' ? [] : PLACE_K
 /**
  * What is still in force of what a device's zones were told goes to its new zone `zoneId`, with the run that saw it last:
  * the same warning at the next point (often the same département) is not told again. What has ended stays behind, and
- * goes with its zone; so does what a place that stays (`staying`) only had in silence when its bell was set: the phone was
- * never told it.
+ * goes with its zone; so does what the zones `silent` only had in silence when their bell was set: the phone was never
+ * told it.
  */
-async function carryHistory(tx: Query, deviceId: string, zoneId: string, staying: string[]): Promise<void> {
+async function carryHistory(tx: Query, deviceId: string, zoneId: string, silent: string[]): Promise<void> {
 	await tx`
 		insert into zone_alerts (
 			user_id, device_id, zone_id, alert_key, kind, level, title, url, matched_at, outcome, thread, seen_at
@@ -154,7 +154,7 @@ async function carryHistory(tx: Query, deviceId: string, zoneId: string, staying
 		from zone_alerts a join zones z on z.id = a.zone_id
 		where a.device_id = ${deviceId} and a.zone_id <> ${zoneId} and a.outcome <> 'failed'
 			and (z.checked_at is null or a.seen_at >= z.checked_at)
-			and not (a.outcome = 'baseline' and a.zone_id = any(${staying}::uuid[]))
+			and not (a.outcome = 'baseline' and a.zone_id = any(${silent}::uuid[]))
 		order by a.alert_key, a.level, a.seen_at desc nulls last, a.id`;
 	await tx`
 		update zones set checked_at = (
@@ -170,7 +170,8 @@ async function carryHistory(tx: Query, deviceId: string, zoneId: string, staying
 async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promise<void> {
 	// Kept to about 1 km, as the zones of an account (roundKeptDeg): the same place sent again is the same zone.
 	const places = sent.map((p) => ({ ...p, lat: roundKeptDeg(p.lat), lon: roundKeptDeg(p.lon) }));
-	// Locked: a run of the matcher (notify.ts) that is telling them something ends first, and carryHistory reads what it told.
+	// A run of the matcher (notify.ts) that is telling the device something ends first: carryHistory reads what it told.
+	await tx`select 1 from app_devices where id = ${deviceId} for update`;
 	const zones = await tx<
 		{
 			id: string;
@@ -181,8 +182,7 @@ async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promis
 			kinds: string[];
 			baseline_done: boolean;
 		}[]
-	>`select id, lat, lon, radius_km, min_level, kinds, baseline_done from zones where device_id = ${deviceId}
-		order by id for update`;
+	>`select id, lat, lon, radius_km, min_level, kinds, baseline_done from zones where device_id = ${deviceId}`;
 	const same = (z: (typeof zones)[number], p: AppPlace) =>
 		z.lat === p.lat &&
 		z.lon === p.lon &&
@@ -192,7 +192,8 @@ async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promis
 	const staying = zones.filter((z) => places.some((p) => same(z, p)));
 	const bells = zones.filter((z) => z.kinds.length > 0);
 	const left = bells.filter((z) => !staying.includes(z));
-	// The place that moved is one of those that left; none did when it was at the point of another place.
+	// The place that moved is one of those that left; none did when it was at the point of another place, whose zone was
+	// then its own too, with what it had in silence.
 	const follows = (left.length ? left : bells).some((z) => z.baseline_done);
 	const kept = new Set<string>();
 	const made: { id: string; lat: number; lon: number }[] = [];
@@ -212,13 +213,7 @@ async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promis
 				ST_Buffer(ST_SetSRID(ST_MakePoint($7::float8, $6::float8), 4326)::geography, $8::int * 1000.0)::geography(Polygon, 4326))`,
 			[id, deviceId, p.name, levelOf(p), kindsOf(p), p.lat, p.lon, p.radiusKm, follows && p.moved === true]
 		);
-		if (follows && p.moved)
-			await carryHistory(
-				tx,
-				deviceId,
-				id,
-				staying.map((z) => z.id)
-			);
+		if (follows && p.moved) await carryHistory(tx, deviceId, id, left.length ? staying.map((z) => z.id) : []);
 	}
 	const gone = zones.filter((z) => !kept.has(z.id));
 	// A place whose bell changed (its radius or level) is a new zone at the same point: its alerts on criteria (rainAlerts.ts),

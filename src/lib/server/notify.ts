@@ -673,17 +673,15 @@ export async function matchAndNotify(
 		>`select pg_try_advisory_xact_lock(20261026) as locked`;
 		if (!locked) return { zones: 0, alerts: 0, matched: 0 };
 
-		// What was sent for a point where a phone has no place any more goes, once there is nothing left to send of it: the
-		// place that follows the phone leaves no trace of where it was.
+		// The place that follows a phone leaves no lasting trace of the points it went through: what was sent to a phone is
+		// kept for a day, not for the 30 of an account's.
+		const dayAgo = new Date(now.getTime() - 86_400_000);
 		await tx`
-			delete from notification_deliveries d
-			where d.device_id is not null
-				and d.route_occurrence_id is null
-				and d.place is not null
-				and d.status in ('sent', 'failed', 'expired', 'cancelled')
-				and not exists (
-					select 1 from zones z where z.device_id = d.device_id and z.lat::text || ',' || z.lon::text = d.place
-				)`;
+			delete from notification_deliveries
+			where device_id is not null
+				and route_occurrence_id is null
+				and status in ('sent', 'failed', 'expired', 'cancelled')
+				and updated_at < ${dayAgo}`;
 
 		const zones = await tx<ZoneRow[]>`
 			select z.id, z.user_id, z.device_id, z.name, z.kind, z.lat, z.lon, z.country, z.area, z.min_level, z.kinds,
@@ -899,12 +897,6 @@ export async function matchAndNotify(
 			.map((p) => p.id);
 		if (stillTold.length)
 			await tx`update zone_alerts set seen_at = ${now} where id = any(${stillTold}::bigint[])`;
-		// And once it has ended everywhere, it goes: its title names an area the phone was in.
-		const endedAway = complete
-			? previous.filter((p) => p.carried && p.thread && !inForce.has(p.thread)).map((p) => p.id)
-			: [];
-		if (endedAway.length)
-			await tx`delete from zone_alerts where id = any(${endedAway}::bigint[]) and outcome <> 'pending'`;
 
 		// A zone's first comparison is its baseline, if every source could be read. The history is what the
 		// zones were told: an alert is forgotten 30 days after it matched, unless it is still in force (it would
@@ -948,6 +940,12 @@ export async function matchAndNotify(
 
 			const current = [...new Set(pairs.map(([z, a]) => `${z.id}|${a.key}`))];
 			const cutoff = new Date(now.getTime() - 30 * 86_400_000);
+			// What was carried from a point before names an area the phone was in: it goes a day after its end. Not at once: a
+			// warning missing from one answer would be told again.
+			await tx`
+				delete from zone_alerts a using zones z
+				where z.id = a.zone_id and a.device_id is not null and a.matched_at < z.created_at
+					and coalesce(a.seen_at, a.matched_at) < ${dayAgo} and a.outcome <> 'pending'`;
 			// A warning re-issued for more than 30 days is still in force: its thread was seen.
 			await tx`
 				delete from zone_alerts

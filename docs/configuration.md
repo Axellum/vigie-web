@@ -282,8 +282,7 @@ circle zone of the phone, compared and told like the zones of an account (the sa
 alert but the solar storms; the notification's text is the name of the place, and its data names the place's point, `place: "lat,lon"`, for the app to open its warnings). A place kept as it was keeps its baseline; one
 that moved or changed level is compared again without notifying, except the one the app says follows the phone and has
 moved (`moved: true`): what is in force at its new point is told once, less what the phone was told already or had in silence when the bell of that
-place was set. What was sent for the point it left is erased at the next comparison, and the warnings carried with it
-when they end. One address
+place was set. What was sent to a phone is erased after a day, and the warnings carried from the point it left a day after their end. One address
 may register 30 new phones an hour; `VIGIE_MAX_APP_DEVICES` caps them all. A phone the app has not shown for 60 days is forgotten with its places: the
 app sends its places again at least once a day.
 

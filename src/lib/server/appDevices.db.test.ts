@@ -257,8 +257,7 @@ describe('a device and its places', () => {
 			[zones[1].id, 'silent at first', 'baseline']
 		]);
 
-		// What a place that stays had in silence is not what the phone was told; and a bell not compared yet moved from
-		// nowhere: its warnings in force are those it has at first.
+		// « Ici » was at the point of a place that stays: their zone was one, with what it had in silence.
 		await sql`update zone_alerts set outcome = 'baseline' where zone_id = ${zones[1].id}`;
 		await updateAppDevice(sql, secret, device([vannes, corte, { ...here, moved: true }]));
 		const named = async (name: string) =>
@@ -268,8 +267,9 @@ describe('a device and its places', () => {
 			)[0];
 		expect((await named('Lorient')).baseline_done).toBe(true);
 		expect(await sql`select 1 from zone_alerts where zone_id = ${(await named('Lorient')).id}`).toHaveLength(
-			0
+			2
 		);
+		// A bell not compared yet moved from nowhere: the warnings in force are those it has at first.
 		await sql`update zones set baseline_done = false where id = ${(await named('Lorient')).id}`;
 		const auray = { name: 'Auray', lat: 47.67, lon: -2.98 };
 		await updateAppDevice(sql, secret, device([vannes, corte, { ...auray, moved: true }]));
