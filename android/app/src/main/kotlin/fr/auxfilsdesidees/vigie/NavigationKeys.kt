@@ -20,6 +20,12 @@ import kotlinx.serialization.Serializable
 /** The official warnings of the place shown, in full (opened from the banner of the Accueil, or by a notification). */
 @Serializable data object WarningsPage : NavKey
 
+/**
+ * One day of a followed place ([place], its key), hour by hour, opened by a touch on a strip of the Accueil: [day] in days since 1970 at
+ * the place, on the hour [hour] (UTC seconds), on now or noon without one.
+ */
+@Serializable data class DayPage(val place: String, val day: Long, val hour: Long? = null) : NavKey
+
 /** The sea map (the site's `/sea`), opened by the map button of the head of the card. */
 @Serializable data object MapPage : NavKey
 

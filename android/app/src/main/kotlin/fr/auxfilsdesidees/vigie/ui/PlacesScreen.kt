@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -607,13 +608,14 @@ internal fun AccentAction(@DrawableRes icon: Int, label: String, onClick: () -> 
  */
 @Composable
 internal fun SkyPage(content: @Composable ColumnScope.() -> Unit) {
+  val scroll = rememberScrollState()
   Box(Modifier.fillMaxSize().focusTarget().background(Brush.verticalGradient(listOf(VigieColors.SkyTop, VigieColors.SkyBottom)))) {
     Column(
-      Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).verticalScroll(rememberScrollState())
+      Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).verticalScroll(scroll)
         .padding(horizontal = evenSide() + 16.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      content()
+      CompositionLocalProvider(LocalPageScroll provides scroll) { content() }
       Spacer(Modifier.height(12.dp))
     }
   }

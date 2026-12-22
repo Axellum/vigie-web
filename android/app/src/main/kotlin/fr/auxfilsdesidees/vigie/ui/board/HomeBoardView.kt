@@ -1,5 +1,11 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.R
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
@@ -85,10 +92,11 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
  * drawing: the board is laid out to the dp, and a bigger font would overlap its columns. The page of the app scrolls, so
  * nothing is made smaller to fit a height (the card's `squeeze`). [onRain]: what a tap on the rain or storm tile does (the card
  * opens its Details page), none when null. [rainAlert]: the app's button of a rain alert (D1, « Me prévenir »), under the words
- * of the tile; none in the card.
+ * of the tile; none in the card. [onDay]: what a touch on an hour, a day or the title of a strip opens (the page of a day), nothing
+ * when null.
  */
 @Composable
-fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null) {
+internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null) {
   val pal = BoardPalette.current
   val kept by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
   val l = look ?: kept
@@ -102,10 +110,25 @@ fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain:
         if (storm != null) StormTileView(storm, pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
       }
       if (l.shows(HomeBlock.Season)) HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
-      if (l.shows(HomeBlock.Hours)) HoursBlock(p, now, w, pal, l.hours, l)
-      if (l.shows(HomeBlock.Days)) DaysBlock(p, now, w, pal, l.days, l)
+      if (l.shows(HomeBlock.Hours)) HoursBlock(p, now, w, pal, l.hours, l, onDay)
+      if (l.shows(HomeBlock.Days)) DaysBlock(p, now, w, pal, l.days, l, onDay)
     }
   }
+}
+
+/** Opens the page of a day (days since 1970 at the place) on an hour (UTC seconds), or on its own when null. */
+internal typealias OpenDay = (day: Long, hourUtc: Long?) -> Unit
+
+/** The hours of a strip as things to touch: each opens its day on it. */
+internal fun hourCells(p: PointNow, starts: List<Long>, left: (Int) -> Float, width: (Int) -> Float, onDay: OpenDay): StripCells {
+  val byHour = p.hours.associateBy { it.timeUtc }
+  return StripCells(starts.size, left, width, { Words.hourCell(byHour[starts[it]], starts[it], p.utcOffsetS) }) { onDay(HomeBoard.localDay(starts[it], p.utcOffsetS), starts[it]) }
+}
+
+/** The days of a strip ([dates], as `2026-11-28`) as things to touch: each opens on its own hour (now for today, noon for the others). */
+internal fun dayCells(p: PointNow, dates: List<String>, cw: Float, onDay: OpenDay): StripCells {
+  val keys = dates.map { HomeBoard.dayOf(it) ?: 0L }
+  return StripCells.even(dates.size, cw, { i -> Words.dayCell(keys[i], p.days.firstOrNull { it.date == dates[i] }) }) { onDay(keys[it], null) }
 }
 
 /** A size in the card's px, as text that ignores the phone's font scale. */
@@ -627,11 +650,20 @@ private fun SeasonPillView(s: HomeBoard.SeasonPill, pal: BoardPalette) {
 
 // ------------------------------------------------------------------------------------------------------- the columns
 
-/** The title of a block: its name in capitals on the left, a legend on the right. */
+/** What the chevron of a title that opens takes after it (its gap and its 12 px), in dp. */
+internal const val TITLE_CHEVRON = 14f
+
+/** The title of a block: its name in capitals on the left, a legend on the right; a small chevron after it where it [open]s something. */
 @Composable
-internal fun SectionHeader(left: String, pal: BoardPalette, right: @Composable () -> Unit) {
+internal fun SectionHeader(left: String, pal: BoardPalette, open: (() -> Unit)? = null, right: @Composable () -> Unit) {
   Row(Modifier.fillMaxWidth().height(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-    Text(left.uppercase(Locale.FRENCH), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 1)
+    val title = @Composable { Text(left.uppercase(Locale.FRENCH), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 1) }
+    if (open == null) title()
+    else
+      Row(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.day_open), onClick = open), verticalAlignment = Alignment.CenterVertically) {
+        title()
+        Icon(painterResource(R.drawable.ic_chevron), null, tint = pal.t3, modifier = Modifier.offset(y = 2.5.dp).padding(start = (TITLE_CHEVRON - 12).dp).size(12.dp))
+      }
     right()
   }
 }
