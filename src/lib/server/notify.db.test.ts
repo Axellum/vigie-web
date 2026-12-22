@@ -1259,6 +1259,106 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 			expect(told(shown)).toEqual(['64-3']);
 		});
 
+		it('leaves on the server no trace of the points it left, but the warnings still in force there', async () => {
+			const { shown, go } = await phoneInTheLandes();
+			const kept = async () => ({
+				sent: (
+					await sql<{ place: string; body: string }[]>`
+					select distinct place, body from notification_deliveries where device_id is not null`
+				).map((d) => [d.place, d.body]),
+				told: [
+					...new Set(
+						(
+							await sql<{ alert_key: string }[]>`
+								select alert_key from zone_alerts where device_id is not null`
+						).map((a) => avis(a.alert_key)!.slice(0, 2))
+					)
+				].sort()
+			});
+			await go(pau, true);
+			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual(OF_64);
+			expect(await kept()).toEqual({ sent: [['43.3,-0.37', 'Pau']], told: ['40', '64'] });
+
+			// Back in the Landes: what was sent for Pau goes at the next run.
+			await go(sabres, true);
+			await next('2026-12-20T09:37:00Z', RECORDED_STAMP);
+			expect(await kept()).toEqual({ sent: [], told: ['40', '64'] });
+
+			// The warnings of the 64 end: nothing says any more that the phone was there.
+			const later = at('2026-12-20T15:05:00Z');
+			await run(
+				later,
+				bulletin('2026-12-20T15:00:00Z', later, { keep: (id) => !id.startsWith('MF-VIGILANCE-64-') })
+			);
+			expect(await kept()).toEqual({ sent: [], told: ['40'] });
+		});
+
+		it('keeps what is still to be sent for the point it left until it is sent', async () => {
+			const { shown, go } = await phoneInTheLandes();
+			await go(pau, true);
+			const now = at('2026-12-20T09:32:00Z');
+			const alerts = bulletin(RECORDED_STAMP, now);
+			const waits = { jitter: () => 0, readServed: async () => ['FR'], dispatch: false };
+			await matchAndNotify(sql, {
+				...waits,
+				now: () => now,
+				readAlerts: async () => ({ alerts, complete: true })
+			});
+			expect(told(shown)).toEqual([]);
+			await go(navarrenx, true);
+			await next('2026-12-20T09:37:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual(OF_64);
+			await next('2026-12-20T09:42:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual([]);
+			expect(await sql`select 1 from notification_deliveries where device_id is not null`).toHaveLength(0);
+		});
+
+		it('is told what another place only had in silence', async () => {
+			const token = makeToken('two');
+			const both = (here: object, moved?: true) => {
+				const parsed = parseAppDevice({
+					token,
+					lang: 'fr',
+					places: [
+						{ ...pau, radiusKm: 10 },
+						{ ...here, radiusKm: 10, moved }
+					]
+				});
+				if (parsed instanceof AppDeviceError) throw parsed;
+				return parsed;
+			};
+			const secret = await registerAppDevice(sql, both(sabres), 100);
+			const shown = phone();
+			await run(morning, bulletin(RECORDED_STAMP, morning));
+			expect(told(shown)).toEqual([]);
+
+			// The phone comes near Pau, whose bell was set with the warnings already in force: it was never told them.
+			await updateAppDevice(sql, secret, both(navarrenx, true));
+			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual(OF_64);
+			await next('2026-12-20T09:37:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual([]);
+		});
+
+		it('a warning told where it is, that leaves its circle and comes back, is told again as for any place', async () => {
+			const { shown } = await phoneInTheLandes();
+			await sql`update zones set created_at = ${at('2026-12-20T09:00:00Z')} where device_id is not null`;
+			// The storms of the 40 go on elsewhere: the same thread, away from the circle for one bulletin.
+			const away = at('2026-12-20T15:05:00Z');
+			const alerts = bulletin('2026-12-20T15:00:00Z', away);
+			const storms = alerts.filter((a) => avis(a.key) === '40-3');
+			expect(storms).toHaveLength(1);
+			const elsewhere = alerts.find((a) => avis(a.key) === '64-3')!;
+			await run(away, [
+				...alerts.filter((a) => a !== storms[0]),
+				{ ...elsewhere, key: storms[0].key, thread: storms[0].thread }
+			]);
+			expect(told(shown)).toEqual([]);
+			await next('2026-12-20T21:05:00Z', '2026-12-20T21:00:00Z');
+			expect(told(shown)).toEqual(['40-3']);
+		});
+
 		it('is compared in silence when the app does not say that it moved', async () => {
 			const { shown, go } = await phoneInTheLandes();
 			await go(pau);

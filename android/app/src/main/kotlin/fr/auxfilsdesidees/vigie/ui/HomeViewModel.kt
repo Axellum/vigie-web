@@ -504,14 +504,15 @@ class HomeViewModel(
   /**
    * The app comes to the front, or is there since 5 minutes, or its page is pulled down: the place « Ici » goes where the
    * phone is now, rounded to about 1 km, and takes the name of the nearest town. Nothing without a place « Ici », without the
-   * permission (it is asked only when « Utiliser ma position » is touched) or without a position; at most once a minute, and
-   * never in the background. A position older than the one « Ici » has is not taken: with the location off, the last one the
+   * permission (it is asked only when « Utiliser ma position » is touched) or without a position; at most once a minute once
+   * the phone gave one, and never in the background. A position older than the one « Ici » has is not taken: with the location off, the last one the
    * system knows may be hours old.
    */
   fun followPhone() {
     if (_app.value.choices.herePlace == null || hereJob?.isActive == true) return
     val last = lastFollowAtMs
-    if (last != null && clock() - last < FOLLOW_COOLDOWN_MS) return
+    // A clock put back leaves `last` ahead of it: that says nothing of when the position was read.
+    if (last != null && clock() - last in 0 until FOLLOW_COOLDOWN_MS) return
     hereJob =
       viewModelScope.launch {
         val at =

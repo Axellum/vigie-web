@@ -380,6 +380,12 @@ class FollowPhoneTest {
     advanceUntilIdle()
     assertEquals("Ici · Sainte-Anne", vm.app.value.choices.herePlace!!.place.label)
     assertEquals(1_000_000L, vm.app.value.hereReadUtc)
+
+    // The clock put back by three hours, the app still open: the position is read again without waiting for them.
+    nowMs -= 3 * 3_600_000L
+    vm.refreshForRain()
+    advanceUntilIdle()
+    assertEquals(1_000_000L - 3 * 3600, vm.app.value.hereReadUtc)
   }
 
   @Test

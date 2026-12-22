@@ -673,6 +673,18 @@ export async function matchAndNotify(
 		>`select pg_try_advisory_xact_lock(20261026) as locked`;
 		if (!locked) return { zones: 0, alerts: 0, matched: 0 };
 
+		// What was sent for a point where a phone has no place any more goes, once there is nothing left to send of it: the
+		// place that follows the phone leaves no trace of where it was.
+		await tx`
+			delete from notification_deliveries d
+			where d.device_id is not null
+				and d.route_occurrence_id is null
+				and d.place is not null
+				and d.status in ('sent', 'failed', 'expired', 'cancelled')
+				and not exists (
+					select 1 from zones z where z.device_id = d.device_id and z.lat::text || ',' || z.lon::text = d.place
+				)`;
+
 		const zones = await tx<ZoneRow[]>`
 			select z.id, z.user_id, z.device_id, z.name, z.kind, z.lat, z.lon, z.country, z.area, z.min_level, z.kinds,
 				z.baseline_done, z.radius_km, z.checked_at,
@@ -887,6 +899,12 @@ export async function matchAndNotify(
 			.map((p) => p.id);
 		if (stillTold.length)
 			await tx`update zone_alerts set seen_at = ${now} where id = any(${stillTold}::bigint[])`;
+		// And once it has ended everywhere, it goes: its title names an area the phone was in.
+		const endedAway = complete
+			? previous.filter((p) => p.carried && p.thread && !inForce.has(p.thread)).map((p) => p.id)
+			: [];
+		if (endedAway.length)
+			await tx`delete from zone_alerts where id = any(${endedAway}::bigint[]) and outcome <> 'pending'`;
 
 		// A zone's first comparison is its baseline, if every source could be read. The history is what the
 		// zones were told: an alert is forgotten 30 days after it matched, unless it is still in force (it would

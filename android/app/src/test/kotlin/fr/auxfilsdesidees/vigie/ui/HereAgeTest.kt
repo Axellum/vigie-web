@@ -41,8 +41,10 @@ class HereAgeTest {
     assertEquals("Position d'hier 14 h 05", note(20 * hour)!!.text.plain())
     assertEquals("Position du ven. 11 déc., 14 h 05", HereAge.note(read - 96 * hour, read, false, paris)!!.text.plain())
     assertFalse(note(2 * hour)!!.quiet)
-    // The phone's clock put back: nothing is known to be old.
-    assertNull(note(-hour))
+    // The phone's clock put back a little: the position is recent. By hours: nobody knows when it was read.
+    assertNull(note(-minute))
+    assertEquals("Position pas relue récemment", note(-3 * hour)!!.text)
+    assertNull(note(-3 * hour, locating = true))
   }
 
   @Test

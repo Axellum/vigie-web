@@ -257,6 +257,25 @@ describe('a device and its places', () => {
 			[zones[1].id, 'silent at first', 'baseline']
 		]);
 
+		// What a place that stays had in silence is not what the phone was told; and a bell not compared yet moved from
+		// nowhere: its warnings in force are those it has at first.
+		await sql`update zone_alerts set outcome = 'baseline' where zone_id = ${zones[1].id}`;
+		await updateAppDevice(sql, secret, device([vannes, corte, { ...here, moved: true }]));
+		const named = async (name: string) =>
+			(
+				await sql<{ id: string; baseline_done: boolean }[]>`
+					select id, baseline_done from zones where device_id = ${id} and name = ${name}`
+			)[0];
+		expect((await named('Lorient')).baseline_done).toBe(true);
+		expect(await sql`select 1 from zone_alerts where zone_id = ${(await named('Lorient')).id}`).toHaveLength(
+			0
+		);
+		await sql`update zones set baseline_done = false where id = ${(await named('Lorient')).id}`;
+		const auray = { name: 'Auray', lat: 47.67, lon: -2.98 };
+		await updateAppDevice(sql, secret, device([vannes, corte, { ...auray, moved: true }]));
+		expect((await named('Auray')).baseline_done).toBe(false);
+		await updateAppDevice(sql, secret, device([vannes, corte]));
+
 		// The same call again (its answer was lost): the same zone. Without the word of the app, as any moved place.
 		await updateAppDevice(sql, secret, device([{ ...vannes, moved: true }, corte]));
 		expect((await zonesOf(id)).map((z) => z.id)).toEqual(zones.map((z) => z.id));

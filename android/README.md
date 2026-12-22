@@ -59,7 +59,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   search puts the places of France first (the site ranks equal matches by population).
 - « Ici » follows the phone: « Utiliser ma position » makes the place « Ici » (one at most), whose point is read again
   each time the app comes to the front, then every 5 minutes while it stays there and when a page is pulled down, once a
-  minute at most (approximate permission only, never in the background; Android itself blurs it by a kilometre or two;
+  minute at most once the phone gave one (approximate permission only, never in the background; Android itself blurs it by a kilometre or two;
   « Ici » moves from 3.5 km on), rounded to about 1 km, and named by the site's nearest town (« Ici · Sainte-Anne »; « Ici »
   alone while the site names none). It keeps its key wherever it goes, so its page and its widgets follow it, and the
   hours are those of the place. Once its position is 30 minutes old (the app closed, the location off), the head of the

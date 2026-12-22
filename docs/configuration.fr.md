@@ -289,7 +289,8 @@ les types d'alerte sauf les orages solaires ; le texte de la notification est l
 point du lieu, `place: "lat,lon"`, pour que l'appli ouvre ses vigilances). Un lieu gardé tel quel garde sa référence ;
 un lieu qui a bougé ou changé de niveau est comparé de nouveau sans notifier, sauf celui dont l'appli dit qu'il suit le
 téléphone et qu'il a bougé (`moved: true`) : ce qui est en cours à son nouveau point est signalé une fois, moins ce que le
-téléphone a déjà reçu. Une adresse peut enregistrer 30 nouveaux téléphones par heure ;
+téléphone a déjà reçu ou avait en silence quand la cloche de ce lieu a été allumée. Ce qui a été envoyé pour le point quitté
+est effacé à la comparaison suivante, et les vigilances emportées avec lui quand elles se terminent. Une adresse peut enregistrer 30 nouveaux téléphones par heure ;
 `VIGIE_MAX_APP_DEVICES` les plafonne tous. Un téléphone dont l'appli n'a pas donné signe depuis 60 jours est oublié avec ses lieux : l'appli renvoie ses lieux au moins une fois par jour.
 
 ### L'appli liée à un compte

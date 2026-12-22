@@ -25,10 +25,10 @@ object HereAge {
   /**
    * The line under the name of « Ici »: « Position de 14 h 05, il y a 2 h », « Position d'hier 18 h 05 »; null while the position
    * is recent. While one is looked for ([locating]) it says so. A position of unknown date (read by a version of the app that
-   * did not keep it) is said once the search ended without a new one.
+   * did not keep it, or ahead of the phone's clock, put back since) is said once the search ended without a new one.
    */
   fun note(readUtc: Long?, nowUtc: Long, locating: Boolean, zone: TimeZone = TimeZone.getDefault()): Note? {
-    if (readUtc == null) {
+    if (readUtc == null || readUtc - nowUtc >= OLD_S) {
       return if (locating) null else Note(Lang.pick("Position pas relue récemment", "Position not read recently"), quiet = false)
     }
     if (!old(readUtc, nowUtc)) return null
