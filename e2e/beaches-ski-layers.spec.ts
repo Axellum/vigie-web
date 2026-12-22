@@ -306,7 +306,7 @@ test('ski areas layer: snow-proportional icons, decluttering by lifts, SkiAreaCa
 	await expect(page.getByTestId('ski-summit-weather')).toBeVisible();
 	// The weather itself, not an empty block: the temperature at the top and the wind of the mock's answer (both were lost
 	// between 2026-12-09 and 2026-12-21, the block visible and empty).
-	await expect(page.getByTestId('ski-summit-weather')).toContainText('-6°C');
+	await expect(page.getByTestId('ski-summit-weather')).toContainText('−6°C');
 	await expect(page.getByTestId('ski-summit-weather')).toContainText('4 km/h');
 	// The wind named for what it is: the model's wind, 10 m above the ground of its cell, never the summit's (ADR 0103 of the API).
 	await expect(page.getByTestId('ski-summit-weather')).toContainText('Vent (10\u00a0m)\u00a0:');

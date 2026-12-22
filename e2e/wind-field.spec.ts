@@ -82,7 +82,7 @@ test('off at first, then moving trails over the world with the hour and the cred
 	await expect(canvas(page)).toHaveCount(0);
 
 	await toggle(page).check();
-	await expect(page.getByTestId('flow-legend')).toContainText('Prévision de Météo-France pour 01:00');
+	await expect(page.getByTestId('flow-legend')).toContainText('Prévision de Météo-France pour 1 h');
 	await expect(page.locator('.flow-scale')).toContainText('40 km/h et plus');
 	await closeLayers(page);
 	await openSources(page);
@@ -181,7 +181,7 @@ test('the trails follow the ruler of time: the hour of AROME over France, none w
 	await open(page);
 	await openLayers(page, 'Vent');
 	await toggle(page).check();
-	await expect(page.getByTestId('flow-legend')).toContainText('pour 01:00');
+	await expect(page.getByTestId('flow-legend')).toContainText('pour 1 h');
 	// Over France, close in (zoom 6): AROME's grid is drawn.
 	await page.evaluate(() =>
 		(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
@@ -200,7 +200,7 @@ test('the trails follow the ruler of time: the hour of AROME over France, none w
 		position: { x: positionOf(NOW + 55 * 60, rulerAnchor(NOW)) * box.width, y: box.height / 2 }
 	});
 	await openLayers(page, 'Vent');
-	await expect(page.getByTestId('flow-legend')).toContainText('pour 02:00');
+	await expect(page.getByTestId('flow-legend')).toContainText('pour 2 h');
 	await expect
 		.poll(() => images.includes('/data/wind-field/france/2026112201-2026112118.png'), { timeout: 15_000 })
 		.toBe(true);

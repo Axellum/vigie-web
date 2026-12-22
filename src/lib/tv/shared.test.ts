@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { clockAt } from '../format';
 import type { SharedPage } from '../server/pageLinks';
 import type { Borders } from '../near';
 import { auroraFromApi } from '../sky';
@@ -12,7 +13,7 @@ import type { Fresh } from './model';
 import { parseTvParams } from './params';
 import {
 	buildShared,
-	clockAt,
+	wallClock,
 	dateAt,
 	drawnBlocks,
 	isTvCard,
@@ -130,8 +131,8 @@ describe('the panels', () => {
 		expect(w.sky?.feelsC).toBe(point.current?.feelsLikeC);
 		expect(w.sky?.waterC).toBeNull(); // the sea has its own card
 		// The sun comes from the equation of sun.ts, at the clock of the place (UTC+1): 07:50 to 17:48 in Hossegor in November.
-		expect(w.sky?.rise).toMatch(/^0[67]:\d\d$/);
-		expect(w.sky?.set).toMatch(/^1[78]:\d\d$/);
+		expect(w.sky?.rise).toMatch(/^[67]\u00a0h(\u00a0\d\d)?$/);
+		expect(w.sky?.set).toMatch(/^1[78]\u00a0h(\u00a0\d\d)?$/);
 		expect(w.wind?.kn).toBeCloseTo((point.current!.windKmh as number) / 1.852, 5);
 		expect(w.wind?.gustKn).toBeCloseTo((point.current!.gustKmh as number) / 1.852, 5);
 		expect(w.wind?.bars).toEqual([]); // the API gives no hours here: no bars drawn from nothing
@@ -167,7 +168,7 @@ describe('the panels', () => {
 		const t = screen.panels[2];
 		if (t.card !== 'tide') throw new Error('not a tide panel');
 		const first = tide.extremes.find((e) => e.t > NOW)!;
-		expect(t.tide?.next[0]).toEqual({ kind: first.kind, time: clockAt(first.t, 3600) });
+		expect(t.tide?.next[0]).toEqual({ kind: first.kind, time: clockAt('fr', first.t, 3600) });
 		// The same extreme at the clock of another place says another hour.
 		const elsewhere = buildShared(
 			input(page(block('aaaa0003', 'tide')), {
@@ -175,7 +176,7 @@ describe('the panels', () => {
 			})
 		).panels[0];
 		if (elsewhere.card !== 'tide') throw new Error('not a tide panel');
-		expect(elsewhere.tide?.next[0].time).toBe(clockAt(first.t, 7200));
+		expect(elsewhere.tide?.next[0].time).toBe(clockAt('fr', first.t, 7200));
 	});
 
 	it('tide without the clock of the place: the times are left out, not the hours of a wrong zone', () => {
@@ -233,10 +234,10 @@ describe('the clock, the day and the night', () => {
 		expect(s.windows.some(([rise, set]) => NOW >= rise && NOW < set)).toBe(true);
 	});
 
-	it('writes the time and the date at the place', () => {
-		expect(clockAt(NOW, 3600)).toBe('11:06');
-		expect(clockAt(NOW, 7200)).toBe('12:06');
-		expect(clockAt(NOW, -5 * 3600)).toBe('05:06');
+	it('writes the big clock and the date at the place', () => {
+		expect(wallClock(NOW, 3600)).toBe('11:06');
+		expect(wallClock(NOW, 7200)).toBe('12:06');
+		expect(wallClock(NOW, -5 * 3600)).toBe('05:06');
 		expect(dateAt('fr', NOW, 3600)).toBe('dimanche 8 novembre');
 		expect(dateAt('en', NOW, 3600)).toBe('Sunday 8 November');
 		// Near midnight the day is the place's, not Greenwich's.

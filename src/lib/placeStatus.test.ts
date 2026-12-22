@@ -64,7 +64,7 @@ describe('a followed place on the home page', () => {
 			['FR']
 		);
 		expect(status).toMatchObject({ kind: 'here', level: 'ORANGE' });
-		expect(placeLine('fr', status, NOW)).toMatch(/^Orange jusqu'à \d+ h · vent$/);
+		expect(placeLine('fr', status, NOW)).toMatch(/^Orange jusqu'à \d+\u00a0h · vent$/);
 		// The issuer's words, when they name the level already, are said alone.
 		const own = placeStatus(
 			place,

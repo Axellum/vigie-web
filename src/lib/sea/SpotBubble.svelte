@@ -27,6 +27,7 @@
 		dayLabel,
 		hourLabel,
 		slotLabel,
+		slotWords,
 		surfText,
 		swellText,
 		type SurfForecast,
@@ -220,7 +221,7 @@
 	const seaC = $derived(weather.status === 'ok' ? (weather.value.marine?.seaTempC ?? null) : null);
 	const lead = $derived.by((): string | null => {
 		const parts: string[] = [];
-		if (seaC != null) parts.push(t('bathing.leadWater', { t: fmt.temp(seaC) }));
+		if (seaC != null) parts.push(t('bathing.leadWater', { t: fmt.temp(seaC, 1) }));
 		if (hour?.swell.height != null)
 			parts.push(t('bathing.leadSwell', { m: `${number(lang, hour.swell.height, 1)} m` }));
 		const w = hour?.wind;
@@ -236,7 +237,7 @@
 	});
 	// An hour of today, or the day and the hour when it is another day.
 	const when = (at: number) =>
-		dayLabel(lang, at) === dayLabel(lang, tide.now) ? hourLabel(lang, at) : slotLabel(lang, at);
+		dayLabel(lang, at) === dayLabel(lang, tide.now) ? hourLabel(lang, at) : slotWords(lang, at);
 	const baines = $derived(
 		tide.value &&
 			onBaineCoast({
@@ -423,7 +424,7 @@
 			{#if seaC != null}
 				<div>
 					<dt>{t('bathing.water')}</dt>
-					<dd><b>{fmt.temp(seaC)}</b><small>{t('bathing.modelled')}</small></dd>
+					<dd><b>{fmt.temp(seaC, 1)}</b><small>{t('bathing.modelled')}</small></dd>
 				</div>
 			{/if}
 			{#if tideTrend || tideNext}

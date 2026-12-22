@@ -18,7 +18,7 @@ import type { TidePaletteTheme } from './tideFieldPalette';
 import { TidePins } from './tidePins';
 import type { PortTide, TidePort } from './tidePorts';
 import { tideShore } from './tideShore';
-import { tideClock, tideHour } from './tideText';
+import { tideClock } from './tideText';
 
 export type TideBefore = string | (() => string | undefined);
 
@@ -244,7 +244,7 @@ export class TideFieldPainter {
 				crest: scene.present
 					? tr('tide.map.crestNow')
 					: tr('tide.map.crestAt', { time: tideClock(scene.lang, scene.t) }),
-				hour: (t) => tideHour(scene.lang, t),
+				hour: (t) => tideClock(scene.lang, t),
 				pivot: tr('tide.map.pivot')
 			},
 			taken: (this.#pins?.places ?? []).map(({ port, box }): PixelBox => {

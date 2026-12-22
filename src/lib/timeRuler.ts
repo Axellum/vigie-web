@@ -4,6 +4,7 @@
 // and daily steps up to day 14 (ARPEGE / ECMWF IFS). Each stretch takes a fixed share of the ruler, so that the next hour
 // reads wide while reaching two weeks ahead. Pure: TimeRuler.svelte draws what these functions place, and mapMoment.svelte.ts
 // keeps the instant chosen.
+import { clockAt, shortDate, shortWeekday } from './format';
 import { t as tr, type Key, type Lang } from './i18n';
 
 export type RulerZoneKey = 'nowcast' | 'short' | 'hourly' | 'extended';
@@ -160,24 +161,17 @@ const parts = (t: number, offsetS: number) => {
 	return { day: Math.floor((t + offsetS) / 86_400), h: d.getUTCHours(), m: d.getUTCMinutes(), date: d };
 };
 
-/** A clock time: "23 h 00" in French, "23:00" in English. */
-export function clockTime(lang: Lang, t: number, offsetS: number): string {
-	const { h, m } = parts(t, offsetS);
-	const mm = String(m).padStart(2, '0');
-	return lang === 'fr' ? `${h} h ${mm}` : `${String(h).padStart(2, '0')}:${mm}`;
-}
-
-/** An hour of the clock for a label of the ruler: "8 h" in French, "08:00" in English. */
-export function clockHour(lang: Lang, t: number, offsetS: number): string {
-	const { h, m } = parts(t, offsetS);
-	if (lang === 'en') return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-	return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
-}
+/** A clock time at the place: "23 h" or "23 h 05" in French, "23:00" in English. */
+export const clockTime = clockAt;
 
 const LOCALE: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB' };
 
 const weekday = (lang: Lang, t: number, offsetS: number, style: 'long' | 'short') =>
-	new Intl.DateTimeFormat(LOCALE[lang], { weekday: style, timeZone: 'UTC' }).format(parts(t, offsetS).date);
+	style === 'short'
+		? shortWeekday(lang, parts(t, offsetS).date, 'UTC')
+		: new Intl.DateTimeFormat(LOCALE[lang], { weekday: style, timeZone: 'UTC' }).format(
+				parts(t, offsetS).date
+			);
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -197,18 +191,12 @@ export function dayWord(lang: Lang, t: number, now: number, offsetS: number): st
 	}
 	if (days === 1) return tr(lang, 'ruler.day.tomorrow');
 	if (days >= 7) {
-		const s = new Intl.DateTimeFormat(LOCALE[lang], {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short',
-			timeZone: 'UTC'
-		}).format(at.date);
-		return capital(s);
+		return shortDate(lang, at.date, 'UTC');
 	}
 	return capital(weekday(lang, t, offsetS, 'long'));
 }
 
-/** The big words of the ruler: "Ce soir 23 h 00", "Demain 08:00", "Mardi 10 h 00". */
+/** The big words of the ruler: "Ce soir 23 h", "Demain 8 h", "Mardi 10 h 05". */
 export const momentTitle = (lang: Lang, t: number, now: number, offsetS: number) =>
 	`${dayWord(lang, t, now, offsetS)} ${clockTime(lang, t, offsetS)}`;
 
@@ -298,8 +286,8 @@ export function rulerTicks(
 		if (h === 0) cands.push({ t, text: weekday(lang, t, offsetS, 'short') });
 		// Noon says its day too: the first midnight is often before the hourly stretch.
 		else if (h === 12)
-			hours.push({ t, text: `${weekday(lang, t, offsetS, 'short')} ${clockHour(lang, t, offsetS)}` });
-		else if (h % 6 === 0) hours.push({ t, text: clockHour(lang, t, offsetS) });
+			hours.push({ t, text: `${weekday(lang, t, offsetS, 'short')} ${clockTime(lang, t, offsetS)}` });
+		else if (h % 6 === 0) hours.push({ t, text: clockTime(lang, t, offsetS) });
 	}
 	cands.push(...hours);
 	for (const d of [4, 6, 8, 9, 11, 12, 13]) cands.push({ t: anchor + d * 86_400, text: dayMark(d) });

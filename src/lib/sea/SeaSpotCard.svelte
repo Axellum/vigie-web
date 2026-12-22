@@ -4,7 +4,7 @@
 	// on the next 24 hours and in words, the one reason that holds it back and the official warnings. Every figure is the API's;
 	// what it did not give is left out.
 	import { activityText, reasonText, type ActivityId } from '#lib/activities.js';
-	import { number } from '#lib/format.js';
+	import { number, clockOf } from '#lib/format.js';
 	import { colon, type Lang } from '#lib/i18n.js';
 	import { hourLabel, slotLabel, surfText, type SurfNow } from '#lib/surf.js';
 	import { ringArc, slotOnTrack, trackTicks } from './board.js';
@@ -62,8 +62,7 @@
 
 	const slot = $derived(slotOnTrack(row.activity.slot, from));
 	const ticks = $derived(trackTicks(from));
-	const hh = (h: number) =>
-		lang === 'fr' ? `${String(h).padStart(2, '0')} h` : `${String(h).padStart(2, '0')}:00`;
+	const hh = (h: number) => clockOf(lang, h);
 </script>
 
 <a class="card v-{verdict ?? 'none'}" href="/surf/{row.spot.id}">

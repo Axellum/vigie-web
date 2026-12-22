@@ -18,20 +18,11 @@
 		ratingBands,
 		type AvalanchesResponse
 	} from '#lib/avalanches.js';
+	import { dateTimeWords } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
 
 	let { lang, value }: { lang: Lang; value: AvalanchesResponse } = $props();
-	const LOCALE: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB' };
-	const until = (iso: string | null) =>
-		iso
-			? new Intl.DateTimeFormat(LOCALE[lang], {
-					weekday: 'short',
-					day: 'numeric',
-					month: 'short',
-					hour: '2-digit',
-					minute: '2-digit'
-				}).format(new Date(iso))
-			: null;
+	const until = (iso: string | null) => (iso ? dateTimeWords(lang, Date.parse(iso) / 1000) : null);
 </script>
 
 <section class="avalanche" aria-labelledby="avalanche-heading">

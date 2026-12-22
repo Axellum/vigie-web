@@ -217,8 +217,8 @@ describe('radar', () => {
 		expect(rate('fr', 0.1)).toBe('0,1');
 		expect(rate('en', 0.1)).toBe('0.1');
 		expect(rate('en', 64)).toBe('64');
-		expect(radarTime('fr', 1_794_993_000, 'Europe/Paris')).toBe('10:10');
-		expect(radarTime('fr', 1_794_993_000, 'UTC')).toBe('09:10');
+		expect(radarTime('fr', 1_794_993_000, 'Europe/Paris')).toBe('10\u00a0h\u00a010');
+		expect(radarTime('fr', 1_794_993_000, 'UTC')).toBe('9\u00a0h\u00a010');
 	});
 
 	it('parses PIAF +1h nowcast frames and ignores unavailable payloads', () => {

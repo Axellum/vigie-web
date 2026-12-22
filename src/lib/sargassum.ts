@@ -4,6 +4,7 @@
 // The bulletin is the same for the whole island: the site reads it once for every visitor, and works out here, in the browser,
 // the distance from a place to the centre of each commune (Madininair gives no position for its sites; the centres are the
 // INSEE's, read from geo.api.gouv.fr, Licence Ouverte 2.0, in `data/martinique-communes.json`). Pure functions: no network.
+import { dayWords } from './format';
 import type { Box } from './geo';
 import type { Lang } from './i18n';
 import { distanceKm, WEATHER_CELL_HALF_DEG, type Place } from './near';
@@ -195,16 +196,18 @@ export function ppmShown(lang: Lang, site: SargassumSite | null): string {
 	return `${below ? '< ' : ''}${lang === 'fr' ? figure.replace('.', ',') : figure}`;
 }
 
-/** The day of the bulletin: "dim. 29 novembre" / "Sun 29 November". */
+/** The day of the bulletin, inside a sentence: « dimanche 29 novembre », "Sun 29 November". */
 export function bulletinDay(lang: Lang, iso: string | null): string {
 	const m = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
 	if (!m) return '';
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+	const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+	if (lang === 'fr') return dayWords(lang, at, 'UTC');
+	return new Intl.DateTimeFormat('en-GB', {
 		weekday: 'short',
 		day: 'numeric',
 		month: 'long',
 		timeZone: 'UTC'
-	}).format(new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))));
+	}).format(at);
 }
 
 /** "au Robert", "à La Trinité", "aux Anses-d'Arlet", "à Sainte-Anne"; the name alone in English. */
@@ -328,7 +331,7 @@ export function levelLabel(lang: Lang, l: SargassumLevel | null): string {
 	return l ? sargassumText(lang, `level.${l}`) : '';
 }
 
-/** « du dim. 29 novembre » / « of Sun 29 November » after the word « bulletin », or nothing when the day is unknown. */
+/** « du dimanche 29 novembre » / « of Sun 29 November » after the word « bulletin », or nothing when the day is unknown. */
 export function bulletinOfDay(lang: Lang, iso: string | null): string {
 	const day = bulletinDay(lang, iso);
 	return day ? (lang === 'fr' ? ` du ${day}` : ` of ${day}`) : '';

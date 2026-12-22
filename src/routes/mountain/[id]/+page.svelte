@@ -19,7 +19,7 @@
 		ratingBands
 	} from '#lib/avalanches.js';
 	import { pointCredits } from '#lib/credits.js';
-	import { percent } from '#lib/format.js';
+	import { percent, dateTimeWords, dayWords } from '#lib/format.js';
 	import { homeDays, rainBarWidth } from '#lib/homeBoard.js';
 	import { translator } from '#lib/i18n.js';
 	import { ASPECTS, bulletinState, dangerSplit, heightOf, namedAspects, section } from '#lib/mountain.js';
@@ -92,14 +92,13 @@
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
 
 	const LOCALE = { fr: 'fr-FR', en: 'en-GB' } as const;
-	const dateOf = (iso: string, withHour = false) =>
-		new Intl.DateTimeFormat(LOCALE[lang], {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short',
-			...(withHour ? { hour: '2-digit', minute: '2-digit' } : {}),
-			timeZone: 'Europe/Paris'
-		}).format(new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso));
+	/** A day of Paris inside a sentence, with its hour when asked: « samedi 20 décembre, 16 h ». */
+	const dateOf = (iso: string, withHour = false) => {
+		const at = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
+		return withHour
+			? dateTimeWords(lang, at.getTime() / 1000, 'Europe/Paris')
+			: dayWords(lang, at, 'Europe/Paris');
+	};
 	const nf = (v: number) => new Intl.NumberFormat(LOCALE[lang]).format(Math.round(v));
 	/** An altitude: "2 765 m", its figure and unit kept on one line. */
 	const m = (v: number) => `${nf(v)}\u00a0m`;

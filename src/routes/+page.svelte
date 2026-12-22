@@ -77,6 +77,7 @@
 	import type { TownInView } from '#lib/townMarkers.js';
 	import { pillLabel } from '#lib/townWeather.js';
 	import { hazardsFreshAt } from '#lib/hazardsFreshAt.svelte.js';
+	import { sourceName } from '#lib/sourceNames.js';
 	import { keptOnFailure, pageStaleMs } from '#lib/staleCopy.js';
 	import { keptWarnings, staleWarnings, warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
@@ -1998,7 +1999,9 @@
 					sources: [
 						...new Set(
 							world.missing.map((m) =>
-								m.country ? `${m.source} (${countryName(lang, m.country)})` : m.source
+								m.country
+									? `${sourceName(lang, m.source)} (${countryName(lang, m.country)})`
+									: sourceName(lang, m.source)
 							)
 						)
 					].join(', ')

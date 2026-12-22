@@ -1,5 +1,5 @@
 // The words of the map of the tides that several of its parts write the same way.
-import { number } from './format';
+import { clock, minus, number } from './format';
 import { translator, type Lang } from './i18n';
 import { inLine, moonSun } from './moonSun';
 import type { TideView } from './tideField';
@@ -15,21 +15,7 @@ import {
 } from './tidePorts';
 
 /** A time as people say it, in the reader's own time zone: "17 h 05" in French, "17:05" in English. */
-export function tideClock(lang: Lang, t: number): string {
-	const at = new Date(t * 1000);
-	const minutes = String(at.getMinutes()).padStart(2, '0');
-	return lang === 'fr'
-		? `${at.getHours()}\u00a0h\u00a0${minutes}`
-		: `${String(at.getHours()).padStart(2, '0')}:${minutes}`;
-}
-
-/** An hour of the clock, for the lines of the hours to come. */
-export function tideHour(lang: Lang, t: number): string {
-	const at = new Date(t * 1000);
-	// Where the clocks are half an hour off the others, the hour alone would be wrong.
-	if (at.getMinutes()) return tideClock(lang, t);
-	return lang === 'fr' ? `${at.getHours()}\u00a0h` : `${String(at.getHours()).padStart(2, '0')}:00`;
-}
+export const tideClock = (lang: Lang, t: number): string => clock(lang, t);
 
 /** How long, in hours and minutes: "8 h 06", "8 h 06 min". */
 export function tideLasting(lang: Lang, s: number): string {
@@ -42,7 +28,7 @@ export function tideLasting(lang: Lang, s: number): string {
 
 /** A height of tide, always to the tenth, so that a column of them lines up: "8,0 m", "8.0 m". */
 export function tideMetres(lang: Lang, m: number): string {
-	const tenths = m.toFixed(1);
+	const tenths = minus(m.toFixed(1));
 	return `${lang === 'fr' ? tenths.replace('.', ',') : tenths}\u00a0m`;
 }
 

@@ -3,6 +3,7 @@
 	// criteria it stands on), the same hour by hour as bars whose height is the verdict, the tide of each day, the coastal
 	// warnings, and the nearest wave buoy. Every verdict is a rule of Vigie, written at the end of the section; every figure is
 	// the API's, and a value it did not give is left out.
+	import { sourceName } from '#lib/sourceNames.js';
 	import {
 		activityText,
 		axisHour,
@@ -197,7 +198,7 @@
 			<p class="small">
 				<b>{t('vigilanceIn')}</b>
 				{#each v.vigilance.alerts as al (al.id)}
-					· {al.source}{#if al.level}, {t('level', { level: al.level.toLowerCase() })}{/if}
+					· {sourceName(lang, al.source)}{#if al.level}, {t('level', { level: al.level.toLowerCase() })}{/if}
 				{/each}
 			</p>
 		{:else}

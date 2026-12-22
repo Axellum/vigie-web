@@ -54,7 +54,7 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	await expect(valley.locator('.days li')).toHaveCount(5);
 	await expect(valley.locator('.days li').nth(2)).toContainText('5,7 cm');
 	await expect(valley).toContainText('Pluie ou neige dans l’heure');
-	await expect(valley).toContainText(n('Maintenant : 4,4 °C'));
+	await expect(valley).toContainText(n('Maintenant : 4 °C'));
 
 	// The neighbours: the largest areas of the massif within 20 km, the area among them, in the order of their names.
 	const neighbours = page.getByRole('region', { name: 'Domaines voisins' });
@@ -105,7 +105,8 @@ test('a level that rises during the day: first 2, then 3, without an hour, the m
 		'Puis, à toutes les altitudes : 3 · Marqué'
 	]);
 	await expect(bra).toContainText('Indice de risque limité évoluant en marqué.');
-	await expect(bra).not.toContainText(/matin|après-midi|\d\s*h\b/);
+	// The end of its validity alone has an hour.
+	await expect(bra).not.toContainText(/matin|après-midi|(?<!décembre,\s)\b\d+\s*h\b/);
 	// No altitude drawn: the bulletin gives none, and its level is not one for the whole day.
 	await expect(page.getByRole('region', { name: 'Coupe d’altitude' })).not.toContainText('Au-dessus de');
 	// The whole bulletin below: the same two lines, in the order of the day.

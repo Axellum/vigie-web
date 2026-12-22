@@ -2,6 +2,7 @@
 // that break on missing values, night runs, local day boundaries, barometric trend, WHO UV bands, EEA AQI bands, and
 // honest forecast-vs-measured comparison against a nearby ground station or offshore buoy.
 // Never fabricates data: any missing series or metric stays null and is left out.
+import { calendarDay } from './format';
 import { distanceKm, type Place } from './near';
 import type { AirHourlyPoint, HourlyWeatherPoint, PointWeather, PressureHistoryPoint } from './types';
 import type { WindMap } from './wind';
@@ -245,14 +246,9 @@ export function localDayKey(t: number, utcOffsetS: number | null): string {
 	return new Date(ms).toISOString().slice(0, 10);
 }
 
-/** Formats a day header (`mar. 24` / `Tue 24`) using the place's local calendar date. */
+/** Formats a day header (« Mar 24 », "Tue 24") using the place's local calendar date. */
 export function localDayLabel(lang: 'fr' | 'en', t: number, utcOffsetS: number | null): string {
-	const iso = localDayKey(t, utcOffsetS);
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		weekday: 'short',
-		day: 'numeric',
-		timeZone: 'UTC'
-	}).format(new Date(`${iso}T12:00:00Z`));
+	return calendarDay(lang, localDayKey(t, utcOffsetS), true);
 }
 
 /** Computes contiguous night spans (`isDay === false`) in epoch seconds. */

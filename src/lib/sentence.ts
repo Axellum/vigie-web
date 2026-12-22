@@ -1,7 +1,7 @@
 // "My spot in one sentence": what matters at a place, told in a few short sentences built from the data the
 // page already has. The sentence is the site's own (the page says so); a warning keeps the issuer's word when
 // the issuer wrote one in the reader's language, else the site's label of its phenomenon. Pure functions.
-import { number } from './format';
+import { clock, dayWords, number } from './format';
 import { t, tOr, type Key, type Lang } from './i18n';
 import { rank } from './levels';
 import type { Profile } from './profiles';
@@ -60,19 +60,6 @@ export function warningLabel(warning: WarningSummary, lang: Lang): string | null
 	return tOr(lang, `phen.${warning.phenomenon}`, warning.phenomenon).toLowerCase();
 }
 
-function clock(lang: Lang, unix: number, timeZone?: string): string {
-	const [h, m] = new Intl.DateTimeFormat('en-GB', {
-		hour: '2-digit',
-		minute: '2-digit',
-		hour12: false,
-		timeZone
-	})
-		.format(new Date(unix * 1000))
-		.split(':');
-	if (lang === 'en') return `${h}:${m}`;
-	return m === '00' ? `${Number(h)} h` : `${Number(h)} h ${m}`;
-}
-
 function dayKey(unix: number, timeZone?: string): string {
 	return new Intl.DateTimeFormat('en-CA', {
 		year: 'numeric',
@@ -82,18 +69,13 @@ function dayKey(unix: number, timeZone?: string): string {
 	}).format(new Date(unix * 1000));
 }
 
-/** "jusqu'à 23 h", "jusqu'à demain 8 h", "jusqu'au ven. 30 oct., 7 h". */
+/** "jusqu'à 23 h", "jusqu'à demain 8 h", "jusqu'au vendredi 30 octobre, 7 h". */
 export function untilPhrase(lang: Lang, unix: number, now: number, timeZone?: string): string {
 	const time = clock(lang, unix, timeZone);
 	const day = dayKey(unix, timeZone);
 	if (day === dayKey(now, timeZone)) return t(lang, 'sentence.untilToday', { time });
 	if (day === dayKey(now + 86_400, timeZone)) return t(lang, 'sentence.untilTomorrow', { time });
-	const date = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		weekday: 'short',
-		day: 'numeric',
-		month: 'short',
-		timeZone
-	}).format(new Date(unix * 1000));
+	const date = dayWords(lang, new Date(unix * 1000), timeZone);
 	return t(lang, 'sentence.untilDate', { date, time });
 }
 

@@ -3,6 +3,7 @@
 	// high or low now, when high water comes, how far the water rises), one sentence, the colours, then the figures of the ports in
 	// view, the reason (the Moon and the Sun) and two weeks of coefficients. The ports, the gauges and the coefficients are those of
 	// France: away from its coasts, the panel keeps the key and the Moon, and says nothing it does not know.
+	import { shortWeekday } from '#lib/format.js';
 	import { onMount } from 'svelte';
 	import TideDial from '#lib/components/TideDial.svelte';
 	import { translator, type Lang } from '#lib/i18n.js';
@@ -253,7 +254,7 @@
 								<strong>{d.value}</strong>
 							{/if}
 							<span
-								>{day(d.from, { weekday: 'short' }).replace('.', '')}<br />{day(d.from, {
+								>{shortWeekday(lang, new Date(d.from * 1000))}<br />{day(d.from, {
 									day: 'numeric'
 								})}</span
 							>

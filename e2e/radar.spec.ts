@@ -14,10 +14,18 @@ const nowcastFrames = JSON.parse(
 const kept = frames.slice(-8).map((f) => f.epoch);
 const totalTimeline = kept.length + nowcastFrames.length;
 const newest = kept[kept.length - 1];
-const paris = (epoch: number) =>
-	new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).format(
-		new Date(epoch * 1000)
-	);
+// As the site writes an hour: « 9 h », « 9 h 05 ».
+const paris = (epoch: number) => {
+	const [h, m] = new Intl.DateTimeFormat('en-GB', {
+		hour: '2-digit',
+		minute: '2-digit',
+		timeZone: 'Europe/Paris'
+	})
+		.format(new Date(epoch * 1000))
+		.split(':')
+		.map(Number);
+	return `${h} h${m ? ` ${String(m).padStart(2, '0')}` : ''}`;
+};
 
 function collectErrors(page: Page): string[] {
 	const errors: string[] = [];
@@ -407,8 +415,8 @@ test('Play goes through the images computed between the measured ones, skips one
 		new MutationObserver(() => {
 			const kind = el.getAttribute('data-kind')!;
 			if (seen.at(-1) !== kind) seen.push(kind);
-			const time = /\d\d:\d\d/.exec(el.querySelector('h2')!.textContent!);
-			if (time) times.add(time[0]);
+			const time = /\d+\sh(\s\d\d)?/.exec(el.querySelector('h2')!.textContent!);
+			if (time) times.add(time[0].replace(/\s/g, ' '));
 		}).observe(el, { attributes: true, subtree: true, childList: true, characterData: true });
 	});
 	await card(page).getByRole('button', { name: 'Lecture' }).click();

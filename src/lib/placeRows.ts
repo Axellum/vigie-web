@@ -295,7 +295,7 @@ function catnat(s: RowsInput): RowAnswer | null {
 }
 
 /** A temperature without its unit, its minus a true one. */
-const degrees = (s: RowsInput, c: number) => `${placeFormat(s.lang, s.units).deg(c).replace(/^-/, '−')}°`;
+const degrees = (s: RowsInput, c: number) => `${placeFormat(s.lang, s.units).deg(c)}°`;
 
 const weatherFailed = (s: RowsInput) => s.weather?.status === 'error' || s.weather?.status === 'budget';
 

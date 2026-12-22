@@ -2,6 +2,7 @@
 // place, the rain of the hour to come, the gusts AROME-PI forecasts (France only) and
 // the days. Pure: the same answers and the same `now` give the same widget, so that a test can fix both. A figure the API did
 // not give stays null and its block is left out: outside France the page shows less, never a guess.
+import { clock, shortWeekday } from '../format';
 import type { Lang } from '../i18n';
 import { rank } from '../levels';
 import { distanceKm, type Place, type WarningHere } from '../near';
@@ -226,35 +227,11 @@ export function skyKind(code: number | null): SkyKind {
 }
 
 /** A time of day in the reader's own clock: `11 h 30` or `11 h` in French, `11:30` in English. */
-export function clockLabel(lang: Lang, unix: number, timeZone?: string): string {
-	const [h, m] = new Intl.DateTimeFormat('en-GB', {
-		hour: '2-digit',
-		minute: '2-digit',
-		hour12: false,
-		timeZone
-	})
-		.format(new Date(unix * 1000))
-		.split(':');
-	if (lang === 'en') return `${h}:${m}`;
-	return m === '00' ? `${Number(h)} h` : `${Number(h)} h ${m}`;
-}
-
-/** The surf model writes a time as `20:32`; in French the widget writes it as its other sentences do: `20 h 32`, `14 h`. */
-export function frenchClock(text: string): string {
-	return text.replace(/\b(\d{1,2}):(\d{2})\b/g, (_, h: string, m: string) =>
-		m === '00' ? `${Number(h)} h` : `${Number(h)} h ${m}`
-	);
-}
+export const clockLabel = clock;
 
 /** The short name of a day of the forecast (`Dim`, `Sun`), from its date. */
 export function dayLabel(lang: Lang, date: string): string {
-	const word = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		weekday: 'short',
-		timeZone: 'UTC'
-	})
-		.format(Date.parse(`${date}T12:00:00Z`))
-		.replace('.', '');
-	return word.charAt(0).toUpperCase() + word.slice(1);
+	return shortWeekday(lang, new Date(`${date}T12:00:00Z`), 'UTC');
 }
 
 export interface DayView {

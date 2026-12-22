@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Lang } from '#lib/i18n.js';
 	import type { TvParams } from '../params.js';
-	import { cardLabel, clockAt, dateAt, type SharedScreen } from '../shared.js';
+	import { cardLabel, dateAt, type SharedScreen, wallClock } from '../shared.js';
 	import { freshText, tvText } from '../text.js';
 	import AirTile from './AirTile.svelte';
 	import AuroraTile from './AuroraTile.svelte';
@@ -35,7 +35,7 @@
 		freshLabel: string | null;
 	} = $props();
 
-	const clock = $derived(screen.offsetS == null ? '' : clockAt(screen.now, screen.offsetS));
+	const clock = $derived(screen.offsetS == null ? '' : wallClock(screen.now, screen.offsetS));
 	const date = $derived(screen.offsetS == null ? '' : dateAt(lang, screen.now, screen.offsetS));
 </script>
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { creditInLang, creditLines } from '#lib/credits.js';
-	import { calendarDay, number } from '#lib/format.js';
+	import { calendarDay, number, clockOf } from '#lib/format.js';
 	import { translator, type Key, type Lang } from '#lib/i18n.js';
 	import { IGN_RGE_ALTI_ATTRIBUTION } from '#lib/ignTerrain.js';
 	import {
@@ -112,7 +112,9 @@
 	}
 	function formatRanges(ranges: SkiHourRange[]): string {
 		if (!ranges.length) return tr('ski.pistes.noneHours');
-		return ranges.map((r) => (r.start === r.end ? `${r.start} h` : `${r.start} h–${r.end} h`)).join(', ');
+		return ranges
+			.map((r) => (r.start === r.end ? `${r.start}\u00a0h` : `${r.start}\u00a0h–${r.end}\u00a0h`))
+			.join(', ');
 	}
 
 	const profileSvg = $derived.by(() => {
@@ -225,7 +227,7 @@
 	<section class="controls-box">
 		<label class="slider-row">
 			<span class="small strong"
-				>{tr('ski.pistes.hourLabel')} · <strong class="data">{selectedHour} h</strong></span
+				>{tr('ski.pistes.hourLabel')} · <strong class="data">{selectedHour}&nbsp;h</strong></span
 			>
 			<input
 				type="range"
@@ -347,7 +349,7 @@
 						class="hour-bar-btn"
 						class:active={h === selectedHour}
 						onclick={() => onselecthour(h)}
-						aria-label={sc !== null ? `${h} h: ${sc}` : `${h} h`}
+						aria-label={sc !== null ? `${h}\u00a0h: ${sc}` : `${h}\u00a0h`}
 					>
 						<span class="bar-track">
 							<span
@@ -357,7 +359,7 @@
 							></span>
 						</span>
 						<span class="bar-score data">{sc ?? ''}</span>
-						<span class="bar-hour data">{h}h</span>
+						<span class="bar-hour data">{lang === 'fr' ? clockOf(lang, h) : `${h}h`}</span>
 					</button>
 				{/each}
 			</div>
@@ -368,7 +370,7 @@
 					<p class="muted">
 						{#if selectedHourScore.tempMidC !== null}
 							{tr('ski.pistes.tempMid')}{tr('sep.colon')}
-							<strong class="data">{number(lang, selectedHourScore.tempMidC, 1)} °C</strong> ·
+							<strong class="data">{number(lang, selectedHourScore.tempMidC, 0)} °C</strong> ·
 						{/if}
 						{#if selectedHourScore.iso0M !== null}
 							{tr('ski.pistes.iso0')}{tr('sep.colon')} <span class="data">{selectedHourScore.iso0M} m</span>

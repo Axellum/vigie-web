@@ -70,7 +70,7 @@ describe('the notches of the ruler', () => {
 		expect(isMajor(notches[4], PARIS)).toBe(true); // 22:00 UTC
 		expect(isMajor({ t: at(23, 0), zone: 'short' }, PARIS)).toBe(true);
 		expect(isMajor({ t: at(23, 15), zone: 'short' }, PARIS)).toBe(false);
-		expect(isMajor({ t: at(5, 0, 30), zone: 'hourly' }, PARIS)).toBe(true); // 6 h in Paris
+		expect(isMajor({ t: at(5, 0, 30), zone: 'hourly' }, PARIS)).toBe(true); // 6\u00a0h in Paris
 		expect(isMajor({ t: at(6, 0, 30), zone: 'hourly' }, PARIS)).toBe(false);
 		expect(isMajor(notches[75], PARIS, ANCHOR)).toBe(true); // 00:00 UTC in 4A
 		expect(isMajor(notches[76], PARIS, ANCHOR)).toBe(false); // 06:00 UTC in 4A
@@ -140,23 +140,23 @@ describe('the place of an instant on the ruler', () => {
 
 describe('the words of the ruler', () => {
 	it('says the moment as one says it, at the clock of the place, with short calendar date from +7 d', () => {
-		expect(momentTitle('fr', at(22, 0), NOW, PARIS)).toBe('Ce soir 23 h 00');
+		expect(momentTitle('fr', at(22, 0), NOW, PARIS)).toBe('Ce soir 23\u00a0h');
 		expect(momentTitle('en', at(22, 0), NOW, PARIS)).toBe('This evening 23:00');
-		expect(momentTitle('fr', at(1, 15, 30), NOW, PARIS)).toBe('Cette nuit 2 h 15');
-		expect(momentTitle('fr', at(7, 0, 30), NOW, PARIS)).toBe('Demain 8 h 00');
-		expect(momentTitle('fr', at(9, 0, 31), NOW, PARIS)).toBe('Mardi 10 h 00');
+		expect(momentTitle('fr', at(1, 15, 30), NOW, PARIS)).toBe('Cette nuit 2\u00a0h\u00a015');
+		expect(momentTitle('fr', at(7, 0, 30), NOW, PARIS)).toBe('Demain 8\u00a0h');
+		expect(momentTitle('fr', at(9, 0, 31), NOW, PARIS)).toBe('Mardi 10\u00a0h');
 		expect(momentTitle('en', at(9, 0, 31), NOW, PARIS)).toBe('Tuesday 10:00');
 		// Beyond +7 d: weekday + short calendar date so +2d and +9d are distinct.
 		const plus9d = Date.UTC(2026, 11, 8, 12, 0) / 1000;
-		expect(momentTitle('fr', plus9d, NOW, PARIS)).toMatch(/8 déc\..*13 h 00/);
+		expect(momentTitle('fr', plus9d, NOW, PARIS)).toMatch(/8 déc\..*13\u00a0h/);
 		expect(momentTitle('en', plus9d, NOW, PARIS)).toMatch(/8 Dec.*13:00/);
 		// In the morning, the hours of the day.
 		const morning = at(7, 0);
-		expect(momentTitle('fr', at(8, 0), morning, PARIS)).toBe('Ce matin 9 h 00');
-		expect(momentTitle('fr', at(14, 0), morning, PARIS)).toBe('Cet après-midi 15 h 00');
-		expect(momentTitle('fr', at(1, 0, 30), morning, PARIS)).toBe('Demain 2 h 00');
+		expect(momentTitle('fr', at(8, 0), morning, PARIS)).toBe('Ce matin 9\u00a0h');
+		expect(momentTitle('fr', at(14, 0), morning, PARIS)).toBe('Cet après-midi 15\u00a0h');
+		expect(momentTitle('fr', at(1, 0, 30), morning, PARIS)).toBe('Demain 2\u00a0h');
 		// Another clock: the same instant at UTC−5.
-		expect(momentTitle('fr', at(22, 0), NOW, -5 * 3600)).toBe('Cet après-midi 17 h 00');
+		expect(momentTitle('fr', at(22, 0), NOW, -5 * 3600)).toBe('Cet après-midi 17\u00a0h');
 	});
 
 	it('says how far it is from now', () => {
@@ -181,7 +181,7 @@ describe('the words of the ruler', () => {
 		expect(sourceKey(at(12, 0, 30), NOW)).toBe('ruler.src.hourly');
 		expect(sourceKey(ANCHOR + 72 * 3600, NOW)).toBe('ruler.src.extended');
 		expect(momentValueText('fr', at(22, 0), NOW, PARIS)).toBe(
-			'Ce soir 23 h 00, dans 18 min, prévision du radar'
+			'Ce soir 23\u00a0h, dans 18 min, prévision du radar'
 		);
 	});
 
@@ -194,9 +194,9 @@ describe('the words of the ruler', () => {
 		expect(texts).toContain('J+7');
 		expect(texts.at(-1)).toBe('J+14');
 		// The days at the place's midnight, the hours of the place in between.
-		expect(texts).toContain('lun. 12 h');
-		expect(texts).toContain('mar.');
-		expect(ticks.find((t) => t.text === 'mar.')!.t).toBe(at(23, 0, 30));
+		expect(texts).toContain('Lun 12\u00a0h');
+		expect(texts).toContain('Mar');
+		expect(ticks.find((t) => t.text === 'Mar')!.t).toBe(at(23, 0, 30));
 		for (let i = 1; i < ticks.length; i++)
 			expect(ticks[i].pos - ticks[i - 1].pos).toBeGreaterThanOrEqual(0.045);
 		// On a phone, fewer: the main ones stay.

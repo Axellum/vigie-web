@@ -33,7 +33,7 @@ test('a pill for each town over France, the gist on hover, the whole card on a c
 	expect(await pills(page).count()).toBeLessThanOrEqual(95);
 	const paris = page.locator('[data-testid="town-pill"][data-town="Paris"]');
 	await expect(paris).toHaveCount(1);
-	await expect(paris).toHaveAccessibleName(/^Paris\s: -?\d+°/);
+	await expect(paris).toHaveAccessibleName(/^Paris\s: −?\d+°/);
 	await expect(paris.locator('svg').first()).toBeAttached();
 	// A drop with the millimetres where it rains within 3 hours, an arrow with the gust where the wind blows hard.
 	await expect(page.locator('[data-testid="town-pill"] .rn').first()).toBeVisible();
@@ -63,9 +63,9 @@ test('a pill for each town over France, the gist on hover, the whole card on a c
 	await expect(tomorrow).toHaveAttribute('aria-pressed', 'true');
 	await expect(slider).toHaveAttribute(
 		'aria-valuetext',
-		/^Demain 14 h 00, dans \d+ h, prévision AROME ou ARPEGE$/
+		/^Demain 14\sh, dans \d+ h, prévision AROME ou ARPEGE$/
 	);
-	await expect(paris).toHaveAccessibleName(/^Paris\s: -?\d+°/);
+	await expect(paris).toHaveAccessibleName(/^Paris\s: −?\d+°/);
 	await ruler(page).getByRole('button', { name: 'Maintenant' }).click();
 	await expect(slider).toHaveAttribute('aria-valuenow', '0');
 
@@ -157,7 +157,7 @@ test('town pills update cleanly at medium range (J+5, medium_hourly) and extende
 	});
 	await expect(page.getByTestId('ruler-out-of-range')).toBeVisible();
 	await expect(paris).toBeVisible();
-	await expect(paris).toHaveAccessibleName(/^Paris\s: -?\d+°/);
+	await expect(paris).toHaveAccessibleName(/^Paris\s: −?\d+°/);
 	await expect(paris.locator('.lo')).toHaveCount(0);
 
 	// Extended range (J+10, beyond +7d): falls back cleanly to daily min/max summary.
@@ -165,8 +165,8 @@ test('town pills update cleanly at medium range (J+5, medium_hourly) and extende
 		position: { x: positionOf(anchor + 10 * 86_400, anchor) * box.width, y: box.height / 2 }
 	});
 	await expect(paris).toBeVisible();
-	await expect(paris.locator('.lo')).toHaveText(/^-?\d+°$/);
-	await expect(paris).toHaveAccessibleName(/^Paris\s: -?\d+°/);
+	await expect(paris.locator('.lo')).toHaveText(/^−?\d+°$/);
+	await expect(paris).toHaveAccessibleName(/^Paris\s: −?\d+°/);
 
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });

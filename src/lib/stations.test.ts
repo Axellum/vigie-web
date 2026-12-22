@@ -51,7 +51,7 @@ describe('coastal 6-minute Météo-France station', () => {
 		expect(stationWindText('en', 24, 'kmh')).toBe('24 km/h');
 		expect(stationWindText('en', 18.52, 'kn')).toBe('10 kn');
 		expect(stationSpeedDiffText('fr', 3.4, 'kmh')).toBe('+3 km/h');
-		expect(stationSpeedDiffText('en', -3.704, 'kn')).toBe('-2 kn');
+		expect(stationSpeedDiffText('en', -3.704, 'kn')).toBe('−2 kn');
 		expect(stationWindText('fr', null, 'kmh')).toBeNull();
 		expect(stationSpeedDiffText('en', null, 'kn')).toBeNull();
 	});

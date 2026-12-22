@@ -1,6 +1,7 @@
 // The surf forecast of the API (vigie-api `GET /v1/surf/spots`, `GET /v1/surf/spots/{id}`): the spots of the French Atlantic and
 // Channel coasts (OpenStreetMap), and for one of them the swell (MFWAM), the wind and the tide hour by hour, with the API's own
 // rating, criterion by criterion. Every figure is the API's; a value it did not give is left out, never guessed.
+import { clock, number, shortWeekday } from './format';
 import type { Lang } from './i18n';
 import { distanceKm } from './near';
 import { nearestFirst } from './nearestFirst';
@@ -417,21 +418,21 @@ export function dayLabel(lang: Lang, t: number): string {
 }
 
 export function hourLabel(lang: Lang, t: number): string {
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		timeZone: SURF_TIME_ZONE,
-		hour: '2-digit',
-		minute: '2-digit'
-	}).format(t * 1000);
+	return clock(lang, t, SURF_TIME_ZONE);
 }
 
-/** A slot in a few characters, in the spots' time zone: `jeu. 10:00`. */
+/** A slot in a few characters, in the spots' time zone: « Jeu 10 h », "Thu 10:00". */
 export function slotLabel(lang: Lang, t: number): string {
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		timeZone: SURF_TIME_ZONE,
-		weekday: 'short',
-		hour: '2-digit',
-		minute: '2-digit'
-	}).format(t * 1000);
+	return `${shortWeekday(lang, new Date(t * 1000), SURF_TIME_ZONE)} ${hourLabel(lang, t)}`;
+}
+
+/** The same inside a sentence: « jeudi 10 h », "Thu 10:00". */
+export function slotWords(lang: Lang, t: number): string {
+	if (lang === 'en') return slotLabel(lang, t);
+	const day = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: SURF_TIME_ZONE }).format(
+		t * 1000
+	);
+	return `${day} ${hourLabel(lang, t)}`;
 }
 
 /** The hours of each day, in order; only the daylight ones unless `night` (an hour whose daylight is unknown is kept). */
@@ -455,8 +456,7 @@ export function share(r: { points: number; outOf: number } | null): number | nul
 	return r && r.outOf > 0 ? r.points / r.outOf : null;
 }
 
-const fmt = (lang: Lang, v: number, digits = 1) =>
-	v.toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: digits });
+const fmt = (lang: Lang, v: number, digits = 1) => number(lang, v, digits);
 
 /** A swell in a few characters: `1,5 m · 9 s · ONO`; a part the API did not give is left out. */
 export function swellText(lang: Lang, s: Swell): string | null {

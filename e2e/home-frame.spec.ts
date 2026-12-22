@@ -219,7 +219,7 @@ test('"here" puts the map on a place of the address, its cards in short beside i
 	await expect(panel.locator('.near-card').first()).toBeVisible();
 	await expect(panel.getByRole('heading', { name: 'Vigilances officielles' })).toBeVisible();
 	const board = panel.getByTestId('here-board');
-	await expect(board.locator('.hero .t')).toHaveText(/^-?\d+°$/, { timeout: 15_000 });
+	await expect(board.locator('.hero .t')).toHaveText(/^−?\d+°$/, { timeout: 15_000 });
 	await expect(board.getByRole('heading', { name: 'Vent' })).toBeVisible();
 	await expect(board.getByRole('heading', { name: 'Air' })).toBeVisible();
 	await expect(board.locator('.days li')).toHaveCount(0);

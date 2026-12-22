@@ -30,7 +30,7 @@ for (const scheme of ['dark', 'light'] as const)
 		const high = (i: number) => days.nth(i).locator('.temps b');
 		await expect(low(0)).toHaveText('1°');
 		await expect(low(0)).toHaveCSS('color', rgb(tempTone(scheme, 1)!));
-		await expect(low(1)).toHaveText('-1°');
+		await expect(low(1)).toHaveText('−1°');
 		await expect(low(1)).toHaveCSS('color', rgb(tempTone(scheme, -1)!));
 		await expect(high(0)).toHaveText('5°');
 		await expect(high(0)).toHaveCSS('color', rgb(tempTone(scheme, 5)!));
@@ -115,15 +115,15 @@ for (const scheme of ['dark', 'light'] as const)
 		expect(stops.some((c) => frost.has(c))).toBe(true);
 		expect(stops.some((c) => above.has(c))).toBe(true);
 		// Each figure of a temperature in the colour of its degree, readable on the night bands: the frost's below zero.
-		const figures = loupe.locator('svg text').filter({ hasText: /^-?\d+°$/ });
+		const figures = loupe.locator('svg text').filter({ hasText: /^−?\d+°$/ });
 		expect(
 			await loupe
 				.locator('svg text')
-				.filter({ hasText: /^-\d+°$/ })
+				.filter({ hasText: /^−\d+°$/ })
 				.count()
 		).toBeGreaterThan(0);
 		for (const t of await figures.all()) {
-			const d = Number((await t.textContent())!.replace('°', ''));
+			const d = Number((await t.textContent())!.replace('°', '').replace('−', '-'));
 			await expect(t).toHaveAttribute('fill', tone(d));
 		}
 	});

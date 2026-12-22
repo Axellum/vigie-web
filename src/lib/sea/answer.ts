@@ -3,7 +3,7 @@
 import { activityText, reasonText } from '../activities';
 import { number } from '../format';
 import type { Lang } from '../i18n';
-import { hourLabel, slotLabel } from '../surf';
+import { hourLabel, slotWords } from '../surf';
 import { NEAR_KM, type Answer } from './overview';
 import { seaText } from './text';
 
@@ -39,7 +39,7 @@ export function answerText(lang: Lang, answer: Answer, hasPlace: boolean): strin
 		case 'possible': {
 			const slot = answer.slot
 				? t('answer.slot', {
-						slot: `${slotLabel(lang, answer.slot.start)} – ${hourLabel(lang, answer.slot.end)}`
+						slot: `${slotWords(lang, answer.slot.start)} – ${hourLabel(lang, answer.slot.end)}`
 					})
 				: '';
 			const base = { name: answer.name, km: km(answer.km), slot };

@@ -1,14 +1,14 @@
 <script lang="ts">
 	// The pollen of a place (`GET /v1/pollens`, CAMS Europe): the peak of each day for the species above one grain per m³,
 	// as figures, with no health level made up (the API gives none). Shown in the air card.
-	import { calendarDay, number } from '#lib/format.js';
+	import { calendarDay, number, shortWeekday } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
 	import { pollenPeaks, pollenText, speciesLabel, type PollensResponse } from '#lib/pollens.js';
 
 	let { lang, value }: { lang: Lang; value: PollensResponse } = $props();
 	const peaks = $derived(pollenPeaks(value));
 	// The days follow each other from today: the day of the week is enough in a narrow card, the date is in the title.
-	const weekday = (iso: string) => calendarDay(lang, iso, true).split(' ')[0].replace(/\.$/, '');
+	const weekday = (iso: string) => shortWeekday(lang, new Date(`${iso.slice(0, 10)}T12:00:00Z`), 'UTC');
 </script>
 
 <section class="pollen" aria-labelledby="pollen-heading">

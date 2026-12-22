@@ -4,6 +4,7 @@
 // The map shows a round badge per station (a square per buoy) with the mean wind, a beak toward where the wind goes, and the
 // gust in small when it is well above the mean. Where badges would touch, the strongest is kept (`declutter`): every station
 // counts, summits too (the choice of the sketch "C1").
+import { clock } from './format';
 import type { Box } from './geo';
 import type { SeaBuoy } from './sea/buoys';
 import type { WindUnit } from './sea/choice';
@@ -209,13 +210,9 @@ export function declutter<T extends { kmh: number; id: string }>(
 	return kept;
 }
 
-/** The time of an observation ("23:12"), in the visitor's time zone. */
+/** The time of an observation (« 23 h 12 », "23:12"), in the visitor's time zone. */
 export function windTime(lang: 'fr' | 'en', epoch: number, timeZone?: string): string {
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		hour: '2-digit',
-		minute: '2-digit',
-		timeZone
-	}).format(new Date(epoch * 1000));
+	return clock(lang, epoch, timeZone);
 }
 
 /** What the map draws: the points read for the view and the visitor's unit. */

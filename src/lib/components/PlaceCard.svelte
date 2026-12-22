@@ -2,6 +2,7 @@
 	// One card of a place (official warnings, hazards around, weather, sea, tide, surf spots, sky, air): the same cards "near
 	// me" shows, and "my page" lays out in the order the person chose. It reads everything from the place's state
 	// (`placeState.svelte.ts`) and holds nothing of its own.
+	import { sourceName } from '#lib/sourceNames.js';
 	import type { Snippet } from 'svelte';
 	import AlertRow from '#lib/components/AlertRow.svelte';
 	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
@@ -276,7 +277,7 @@
 		{#if s.w.stale}<p class="note">{tr('near.weatherStale')}</p>{/if}
 		{#if s.w.provider || s.w.generated != null}
 			<div class="weather-origin">
-				{#if s.w.provider}<span>{s.w.provider}</span>{/if}
+				{#if s.w.provider}<span>{sourceName(lang, s.w.provider)}</span>{/if}
 				{#if s.w.generated != null}<span>{tr('home.asOf')} <Time {lang} unix={s.w.generated} /></span>{/if}
 			</div>
 		{/if}

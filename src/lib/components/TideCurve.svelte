@@ -4,7 +4,7 @@
 	// curve, the time now, the high and low waters with their ranges, and the French coefficient the API estimates (not the
 	// official one). Every figure is the API's. Times are the reader's own; heights are relative to the mean sea level.
 	import { onMount } from 'svelte';
-	import { number } from '#lib/format.js';
+	import { number, clock, shortDay } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import {
 		curveGeometry,
@@ -33,29 +33,8 @@
 	let local = $state(false);
 	onMount(() => (local = true));
 	const timeZone = $derived(local ? undefined : 'UTC');
-	const hour = (t: number) =>
-		new Intl.DateTimeFormat(LOCALE[lang], { hour: '2-digit', minute: '2-digit', timeZone }).format(
-			new Date(t * 1000)
-		);
-	const hourTickLabel = (t: number) => {
-		if (lang === 'fr') {
-			const hh = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', timeZone })
-				.format(new Date(t * 1000))
-				.replace(/\s*h$/i, '');
-			return `${hh} h`;
-		}
-		return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }).format(
-			new Date(t * 1000)
-		);
-	};
-	const dayHour = (t: number) =>
-		new Intl.DateTimeFormat(LOCALE[lang], {
-			weekday: 'short',
-			day: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit',
-			timeZone
-		}).format(new Date(t * 1000));
+	const hour = (t: number) => clock(lang, t, timeZone);
+	const dayHour = (t: number) => `${shortDay(lang, new Date(t * 1000), timeZone)}, ${hour(t)}`;
 	const weekday = (t: number) =>
 		new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'long', timeZone }).format(new Date(t * 1000));
 	// The heights come in metres; they are written in the unit the person chose.
@@ -171,7 +150,7 @@
 	</div>
 	<div class="axis small muted" aria-hidden="true">
 		{#each hourTicks as t (t)}
-			<span class="hour-tick data" style:left="{(geometry.x(t) / W) * 100}%">{hourTickLabel(t)}</span>
+			<span class="hour-tick data" style:left="{(geometry.x(t) / W) * 100}%">{hour(t)}</span>
 		{/each}
 		{#each days as t (t)}
 			<span class="day-label"

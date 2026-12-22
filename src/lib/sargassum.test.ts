@@ -78,7 +78,7 @@ describe('sargassum gases', () => {
 			'Gaz moyen dans 3 communes sur 7, très faible ou faible ailleurs.'
 		);
 		expect(islandSentence('fr', bulletin(), 'travel')).toBe(
-			'Bulletin de Madininair du dim. 29 novembre : gaz moyen dans 3 communes sur 7 (Le Vauclin, Le Robert, Le François) ; très faible ou faible ailleurs.'
+			'Bulletin de Madininair du dimanche 29 novembre : gaz moyen dans 3 communes sur 7 (Le Vauclin, Le Robert, Le François) ; très faible ou faible ailleurs.'
 		);
 		expect(islandSentence('en', bulletin(), 'island')).toBe(
 			'Medium gases in 3 communes out of 7, very low or low elsewhere.'
@@ -97,7 +97,7 @@ describe('sargassum gases', () => {
 		expect(ppmShown('en', robert.top)).toBe('0.4');
 		// Unknown: nothing, never a dash; the panel leaves its « ppm » out.
 		expect(ppmShown('fr', null)).toBe('');
-		expect(bulletinDay('fr', '2026-11-29')).toBe('dim. 29 novembre');
+		expect(bulletinDay('fr', '2026-11-29')).toBe('dimanche 29 novembre');
 		expect(atCommune('fr', 'Le Robert')).toBe('au Robert');
 		expect(atCommune('fr', 'Les Anses-d’Arlet')).toBe('aux Anses-d’Arlet');
 		expect(atCommune('fr', 'La Trinité')).toBe('à La Trinité');

@@ -3,6 +3,7 @@
 	// the rose of its swells against the open sea of the beach, three day cards that choose the day, the day's tide in a
 	// 24-hour loupe and its hours every three hours. Choosing a day or an hour moves every part together. A value the API did
 	// not give is left out; where the tide service stops, the loupe draws the tide of the forecast's hours.
+	import { number, shortDay as dayOf } from '#lib/format.js';
 	import { rounded } from '#lib/rounded.js';
 	import {
 		atLocalHour,
@@ -48,16 +49,9 @@
 		picked = nearestHour(d.hours, atLocalHour(midnightOf(d.t), at))?.t ?? null;
 	}
 
-	/** "sam. 19", for the day cards of a phone (the month is in the heading of the scene and of the loupe). */
-	const shortDay = (t: number) =>
-		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-			weekday: 'short',
-			day: 'numeric',
-			timeZone: 'Europe/Paris'
-		}).format(t * 1000);
-	// Rounded as the card writes it (`rounded`): never « -0 ».
-	const fmt = (v: number, digits = 1) =>
-		rounded(v, digits).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: digits });
+	/** « Sam 19 », for the day cards of a phone (the month is in the heading of the scene and of the loupe). */
+	const shortDay = (t: number) => dayOf(lang, new Date(t * 1000), 'Europe/Paris');
+	const fmt = (v: number, digits = 1) => number(lang, v, digits);
 	// A height unknown is nothing, never a dash (« aucun tiret pour une valeur inconnue »): its line leaves it out.
 	const m = (v: number | null, digits = 1) => (v == null ? '' : `${fmt(v, digits)} m`);
 	// A height of the tide with its sign, none for one written 0 (-0.004 m is « 0,00 m », never « −0,00 m »).

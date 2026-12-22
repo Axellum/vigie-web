@@ -4,7 +4,8 @@ import { accountsEnabled, db } from '#lib/server/db.js';
 import { readSharedPage, type SharedPage } from '#lib/server/pageLinks.js';
 import { readBlocks, readContext } from '#lib/server/tvShared.js';
 import { parseTvParams, type TvParams } from '#lib/tv/params.js';
-import { buildShared, clockAt, drawnBlocks, type SharedScreen } from '#lib/tv/shared.js';
+import { clockAt } from '#lib/format.js';
+import { buildShared, drawnBlocks, type SharedScreen } from '#lib/tv/shared.js';
 import type { Lang } from '#lib/i18n.js';
 import type { PageServerLoad } from './$types';
 
@@ -56,6 +57,7 @@ export const load: PageServerLoad = async ({ params, url }): Promise<SharedTvDat
 		...base,
 		mode: 'screen',
 		screen,
-		freshLabel: screen.fresh != null && screen.offsetS != null ? clockAt(screen.fresh, screen.offsetS) : null
+		freshLabel:
+			screen.fresh != null && screen.offsetS != null ? clockAt(page.lang, screen.fresh, screen.offsetS) : null
 	};
 };

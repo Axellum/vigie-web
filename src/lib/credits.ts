@@ -2,9 +2,11 @@
 // reader's words. The credits are shown as the API gives them, in French those whose words are Vigie's own (creditsFr.ts); the
 // API's coverage `note` is written for the developers who use it, in English, and the pages leave it out.
 import { CREDITS_FR } from './creditsFr';
-import { number } from './format';
+import { clock, number } from './format';
 import { t, type Lang } from './i18n';
 import type { Coverage, PointWeather } from './types';
+
+export { sourceName } from './sourceNames';
 
 /** One line per credit: the API joins several with " | "; empty and repeated ones are left out. */
 export function creditLines(credits: (string | null | undefined)[]): string[] {
@@ -31,12 +33,20 @@ const ADDED_FR: { en: RegExp; fr: string }[] = [
 	}
 ];
 
-/** An ISO time of the API (« 2026-11-28T15:00:07Z ») in French words, Paris time; as it is when it is not one. */
-function frenchTime(text: string): string {
+const ISO = /\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?$/;
+/** The time the API adds to a credit, after its words: written by a machine (« …T15:00:07Z »), said to a reader in Paris time. */
+const DATED = /((?:^|\. )Last update(?: of the flow)?: )(\S+)$/;
+
+/** An ISO time of the API (« 2026-11-28T15:00:07Z ») in words, Paris time: « 28/11/2026 à 16 h »; as it is when it is not one. */
+function parisTime(lang: Lang, text: string): string {
 	if (!/^\d{4}-\d{2}-\d{2}T/.test(text)) return text;
-	const at = new Date(text);
+	// The API's times are UTC, said or not.
+	const at = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/.test(text) ? text : `${text}Z`);
 	if (Number.isNaN(at.getTime())) return text;
-	return at.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Paris' });
+	const unix = at.getTime() / 1000;
+	const day = at.toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: 'Europe/Paris' });
+	const hour = clock(lang, unix, 'Europe/Paris');
+	return lang === 'fr' ? `${day} à ${hour}, heure de Paris` : `${day}, ${hour} Paris time`;
 }
 
 /**
@@ -45,13 +55,16 @@ function frenchTime(text: string): string {
  * those are said in French too.
  */
 export function creditInLang(lang: Lang, line: string): string {
-	if (lang !== 'fr') return line;
+	if (lang !== 'fr')
+		return line.replace(DATED, (_, words: string, time: string) => words + parisTime(lang, time));
 	const known = CREDITS_FR[line];
 	if (known) return known;
 	const updated = /^(.*)\. Last update: (.+)$/.exec(line);
 	if (updated && CREDITS_FR[updated[1]])
-		return `${CREDITS_FR[updated[1]]}. Dernière mise à jour : ${frenchTime(updated[2])}`;
-	for (const added of ADDED_FR) if (added.en.test(line)) return line.replace(added.en, added.fr);
+		return `${CREDITS_FR[updated[1]]}. Dernière mise à jour : ${parisTime(lang, updated[2])}`;
+	for (const added of ADDED_FR)
+		if (added.en.test(line))
+			return line.replace(added.en, added.fr).replace(ISO, (time) => parisTime(lang, time));
 	return line;
 }
 
@@ -71,28 +84,6 @@ export function pointCredits(weather: PointWeather): (string | null)[] {
 		weather.fires?.disclaimer ?? null,
 		weather.disclaimer ?? null
 	];
-}
-
-const SOURCE_NAMES: Record<string, Record<Lang, string>> = {
-	meteoalarm: { fr: 'MeteoAlarm', en: 'MeteoAlarm' },
-	vigicrues: { fr: 'Vigicrues', en: 'Vigicrues' },
-	dwd: { fr: 'Deutscher Wetterdienst (DWD)', en: 'Deutscher Wetterdienst (DWD)' },
-	eccc: { fr: 'Environnement et Changement climatique Canada', en: 'Environment and Climate Change Canada' },
-	metservice: { fr: 'MetService', en: 'MetService' },
-	noaa_nws: { fr: 'NOAA National Weather Service', en: 'NOAA National Weather Service' },
-	tsunami: {
-		fr: 'Centres d’alerte aux tsunamis des États-Unis (tsunami.gov)',
-		en: 'U.S. Tsunami Warning Centers (tsunami.gov)'
-	},
-	swic: {
-		fr: 'Service météorologique national (registre de l’OMM)',
-		en: 'National meteorological service (WMO registry)'
-	}
-};
-
-/** The name of a source of warnings (`coverage[].source`); an unknown one keeps the API's id. */
-export function sourceName(lang: Lang, source: string): string {
-	return SOURCE_NAMES[source]?.[lang] ?? source;
 }
 
 /** How many warnings a source lists for the country, and how many of them have no outline; null when unknown. */

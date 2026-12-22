@@ -261,7 +261,7 @@ describe('every spot at once', () => {
 	});
 
 	it('says a slot in the spots time zone', () => {
-		expect(slotLabel('fr', 1793451600)).toBe('sam. 14:00'); // 2026-10-31 13:00 UTC, winter time
+		expect(slotLabel('fr', 1793451600)).toBe('Sam 14\u00a0h'); // 2026-10-31 13:00 UTC, winter time
 		expect(slotLabel('en', 1793451600)).toBe('Sat 14:00');
 	});
 });

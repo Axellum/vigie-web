@@ -70,10 +70,10 @@ describe('words of the sentence', () => {
 	});
 
 	it("tells the end today, tomorrow or on a date, in the reader's time", () => {
-		expect(untilPhrase('fr', at(28, 22), NOW, TZ)).toBe("jusqu'à 23 h");
-		expect(untilPhrase('fr', at(28, 21) + 59 * 60, NOW, TZ)).toBe("jusqu'à 22 h 59");
-		expect(untilPhrase('fr', at(29, 7), NOW, TZ)).toBe("jusqu'à demain 8 h");
-		expect(untilPhrase('fr', at(30, 6), NOW, TZ)).toBe("jusqu'au ven. 30 oct., 7 h");
+		expect(untilPhrase('fr', at(28, 22), NOW, TZ)).toBe("jusqu'à 23\u00a0h");
+		expect(untilPhrase('fr', at(28, 21) + 59 * 60, NOW, TZ)).toBe("jusqu'à 22\u00a0h\u00a059");
+		expect(untilPhrase('fr', at(29, 7), NOW, TZ)).toBe("jusqu'à demain 8\u00a0h");
+		expect(untilPhrase('fr', at(30, 6), NOW, TZ)).toBe("jusqu'au vendredi 30 octobre, 7\u00a0h");
 		expect(untilPhrase('en', at(29, 7), NOW, TZ)).toBe('until tomorrow 08:00');
 	});
 });
@@ -93,13 +93,13 @@ describe('the place in one sentence', () => {
 		const red = warning('RED', 'rain', [fr('Vigilance rouge pluie-inondation')], at(28, 22));
 		const yellow = warning('YELLOW', 'thunderstorm', [fr('Vigilance jaune orages')], at(29, 7));
 		const said = placeSentence(input({ official: 'warnings', warnings: [yellow, red] }));
-		expect(said).toEqual(["Vigilance rouge pluie-inondation, jusqu'à 23 h."]);
+		expect(said).toEqual(["Vigilance rouge pluie-inondation, jusqu'à 23\u00a0h."]);
 	});
 
 	it("puts the level before a word that does not name it, and the site's labels in lower case", () => {
 		const frost = warning('YELLOW', 'snow-ice', [fr('Gel au sol')], at(29, 7));
 		expect(placeSentence(input({ official: 'warnings', warnings: [frost] }))).toEqual([
-			"Vigilance jaune\u00a0: Gel au sol, jusqu'à demain 8 h."
+			"Vigilance jaune\u00a0: Gel au sol, jusqu'à demain 8\u00a0h."
 		]);
 		const wind = warning('ORANGE', 'wind');
 		expect(placeSentence(input({ official: 'warnings', warnings: [wind] }))).toEqual([

@@ -107,7 +107,7 @@ describe('helpers', () => {
 		expect(cloudFieldImagePath('france', '2026112922-2026112915')).toBe(
 			'/data/cloud-field/france/2026112922-2026112915.png'
 		);
-		expect(cloudRunLabel('fr', fixture.levels[0].run_utc, 'Europe/Paris')).toBe('29/11 16:00');
+		expect(cloudRunLabel('fr', fixture.levels[0].run_utc, 'Europe/Paris')).toBe('29/11 à 16\u00a0h');
 		expect(cloudRunLabel('en', fixture.levels[0].run_utc, 'UTC')).toBe('29/11, 15:00');
 	});
 

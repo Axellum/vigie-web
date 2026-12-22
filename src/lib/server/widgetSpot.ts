@@ -5,7 +5,6 @@
 import { buildScreen, type TvScreen } from '#lib/tv/model.js';
 import { TV_DEFAULTS } from '#lib/tv/params.js';
 import type { SurfSpot } from '#lib/surf.js';
-import { frenchClock } from '#lib/widget/model.js';
 import {
 	ApiError,
 	BudgetError,
@@ -69,9 +68,5 @@ export async function widgetSpot(spotId: string, lang: Lang): Promise<WidgetSpot
 		tide: tide ?? null,
 		sky: sky ?? null
 	});
-	if (lang === 'fr') {
-		for (const a of screen.activities) a.slot = a.slot && frenchClock(a.slot);
-		for (const e of screen.tide?.next ?? []) e.time = frenchClock(e.time);
-	}
 	return { status: 'ok', screen };
 }

@@ -264,10 +264,10 @@ describe('the words', () => {
 
 	it('say the gusts, their peak, the run of the model and that Vigie calculated it', () => {
 		expect(gustHailMessage('fr', [gusts('Lorient')], 'Europe/Paris', NOW)).toEqual({
-			title: 'Rafales à 86 km/h vers 16 h · Lorient',
+			title: 'Rafales à 86 km/h vers 16\u00a0h · Lorient',
 			body:
-				'Plus de 70 km/h de 15 h 30 à 16 h 30. ' +
-				"Calculé par Vigie d'après AROME-PI (Météo-France), prévision de 13 h lue à 14 h. Pas une vigilance."
+				'Plus de 70 km/h de 15\u00a0h\u00a030 à 16\u00a0h\u00a030. ' +
+				"Calculé par Vigie d'après AROME-PI (Météo-France), prévision de 13\u00a0h lue à 14\u00a0h. Pas une vigilance."
 		});
 		expect(gustHailMessage('en', [gusts('Lorient')], null, NOW)).toEqual({
 			title: 'Gusts of 86 km/h around 16:00 · Lorient',
@@ -285,15 +285,15 @@ describe('the words', () => {
 		const now = { ...gusts('Lorient', place({ 0: 80 })) };
 		expect(gustHailMessage('fr', [now], 'Europe/Paris', NOW)).toMatchObject({
 			title: 'Rafales à 80 km/h en ce moment · Lorient',
-			body: expect.stringMatching(/^Plus de 70 km\/h de 14 h à 14 h 15\. /)
+			body: expect.stringMatching(/^Plus de 70 km\/h de 14\u00a0h à 14\u00a0h\u00a015\. /)
 		});
 	});
 
 	it('say small hail or hail', () => {
 		expect(gustHailMessage('fr', [hail('Lorient', 9)], 'Europe/Paris', NOW)).toMatchObject({
-			title: 'Grêle possible vers 15 h · Lorient',
+			title: 'Grêle possible vers 15\u00a0h · Lorient',
 			body: expect.stringMatching(
-				/^Le modèle prévoit de la petite grêle de 15 h à 15 h 30\. Calculé par Vigie/
+				/^Le modèle prévoit de la petite grêle de 15\u00a0h à 15\u00a0h\u00a030\. Calculé par Vigie/
 			)
 		});
 		expect(gustHailMessage('en', [hail('Lorient', 17)], 'Europe/Paris', NOW)).toMatchObject({
@@ -308,8 +308,8 @@ describe('the words', () => {
 		).toEqual({
 			title: 'Rafales et grêle · Lorient, Brest',
 			body:
-				'Lorient\u00a0: rafales à 86 km/h vers 16 h et grêle possible vers 15 h\u00a0; Brest\u00a0: rafales à 86 km/h vers 16 h. ' +
-				"Calculé par Vigie d'après AROME-PI (Météo-France), prévision de 13 h lue à 14 h. Pas une vigilance."
+				'Lorient\u00a0: rafales à 86 km/h vers 16\u00a0h et grêle possible vers 15\u00a0h\u00a0; Brest\u00a0: rafales à 86 km/h vers 16\u00a0h. ' +
+				"Calculé par Vigie d'après AROME-PI (Météo-France), prévision de 13\u00a0h lue à 14\u00a0h. Pas une vigilance."
 		});
 		expect(gustHailMessage('en', [gusts('Lorient'), gusts('Brest')], 'Europe/Paris', NOW)).toMatchObject({
 			title: 'Gusts · Lorient, Brest',

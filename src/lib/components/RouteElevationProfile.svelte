@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { number } from '#lib/format.js';
+	import { number, clock } from '#lib/format.js';
 	import { translator, type Key, type Lang } from '#lib/i18n.js';
 	import type { RoutePoint3D, RouteSample } from '#lib/route.js';
 	import type { HikingSampleEvaluation } from '#lib/routeHiking.js';
@@ -131,12 +131,7 @@
 		return null;
 	});
 
-	function formatClock(unixS: number): string {
-		return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-			hour: '2-digit',
-			minute: '2-digit'
-		}).format(new Date(unixS * 1000));
-	}
+	const formatClock = (unixS: number): string => clock(lang, unixS);
 </script>
 
 {#if stats.minEleM !== null && stats.maxEleM !== null && validPoints.length >= 2}
