@@ -7,7 +7,6 @@
 	// The verdicts are the API's, rules of Vigie; what it did not give is left out. Not for safety.
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
 	import { ACTIVITY_IDS, activityText, type ActivityId, type Verdict } from '#lib/activities.js';
 	import Credits from '#lib/components/Credits.svelte';
 	import FlowScale from '#lib/components/FlowScale.svelte';
@@ -20,16 +19,15 @@
 	import RainScale from '#lib/components/RainScale.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import WindCard from '#lib/components/WindCard.svelte';
-	import { readFollowed } from '#lib/followed.js';
 	import { LEVEL_ZOOM_WIDTH, levelZoom, type Box } from '#lib/geo.js';
 	import { translator, type Key } from '#lib/i18n.js';
-	import { listPlace, ofPlace, orderInForce } from '#lib/nearestFirst.js';
-	import { parsePlace } from '#lib/near.js';
+	import { ofPlace, orderInForce } from '#lib/nearestFirst.js';
+	import { PlaceList } from '#lib/placeList.svelte.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { radarCreditKey } from '#lib/radar.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import { RainFieldLayer } from '#lib/rainFieldLayer.svelte.js';
-	import { answerText } from '#lib/sea/answer.js';
+	import { answerParts } from '#lib/sea/answer.js';
 	import { buoysText } from '#lib/sea/buoys.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
 	import { pinFeatures, seaPins, verdictClass, windIsTheFigure } from '#lib/sea/map.js';
@@ -55,16 +53,17 @@
 	// What this browser chose, read once the page is shown: the page the server wrote is the same for everybody.
 	let choice = $state<SeaChoice>(DEFAULT_CHOICE);
 	let mounted = $state(false);
-	/** The place the list is about; `here` when it is the browser's position rather than a place the visitor chose. */
-	let me = $state<{ lat: number; lon: number; name: string | null; here?: boolean } | null>(null);
+	let panel = $state<HTMLDivElement>();
+	// The list of the spots: its place, which the whole page is about, its order and whether it is unfolded.
+	const list = new PlaceList<SeaOrder>('sea-spots', () => panel);
+	const me = $derived(list.place);
 	const meSaid = $derived(me ? (me.name ?? t(me.here ? 'myPosition' : 'yourPlace')) : null);
 	let locating = $state<'idle' | 'busy' | 'failed'>('idle');
 
 	const active = $derived<ActivityId>(data.activity ?? choice.activity ?? 'surf');
 	// The place of the address stays in it from one activity to the next.
-	const placeInAddress = $derived(parsePlace(page.url.hash) ? page.url.hash : '');
 	const hrefOf = (id: ActivityId): string =>
-		`/sea/${SLUGS[id]}${id === 'kite' && choice.wind ? `?min=${choice.wind.min}&max=${choice.wind.max}` : ''}${placeInAddress}`;
+		`/sea/${SLUGS[id]}${id === 'kite' && choice.wind ? `?min=${choice.wind.min}&max=${choice.wind.max}` : ''}${list.fragment}`;
 
 	onMount(() => {
 		choice = readChoice();
@@ -77,16 +76,6 @@
 		}
 	});
 
-	// The place of the address, else the first one followed: read once the page is shown, then each time the address gets another
-	// place (the ribbon, "back"); a place taken away by its button stays so meanwhile.
-	let readHash: string | null = null;
-	$effect(() => {
-		const hash = page.url.hash;
-		if (hash === readHash) return;
-		readHash = hash;
-		untrack(() => (me = listPlace(hash, readFollowed())));
-	});
-
 	function choose(id: ActivityId) {
 		choice = updateChoice({ activity: id });
 	}
@@ -95,7 +84,7 @@
 	}
 	/** Another place, or none: the button pressed moves with its section, so the keyboard goes on from the order of the list. */
 	async function setPlace(next: typeof me) {
-		me = next;
+		await list.set(next);
 		await tick();
 		document.querySelector<HTMLElement>('.sea-app .orders [aria-pressed="true"]')?.focus();
 	}
@@ -108,7 +97,7 @@
 		navigator.geolocation.getCurrentPosition(
 			(p) => {
 				locating = 'idle';
-				order = null;
+				list.order = null;
 				void setPlace({ lat: p.coords.latitude, lon: p.coords.longitude, name: null, here: true });
 			},
 			() => (locating = 'failed'),
@@ -118,8 +107,7 @@
 
 	const rows = $derived(overview ? rankSpots(overview.spots, active, me) : []);
 	// The list: the nearest spots first with a place, the best verdicts first without one, until the visitor chooses.
-	let order = $state<SeaOrder | null>(null);
-	const listOrder = $derived<SeaOrder>(orderInForce(order, me != null, 'best'));
+	const listOrder = $derived<SeaOrder>(orderInForce(list.order, me != null, 'best'));
 	const listed = $derived(orderSpots(rows, listOrder));
 	const orders = $derived<{ id: SeaOrder; label: string }[]>([
 		...(me
@@ -137,7 +125,7 @@
 	]);
 	const countSaid = (shown: number, total: number) =>
 		t(shown < total ? `count.${listOrder}` : `countAll.${listOrder}`, { shown, total });
-	const sentence = $derived(answerText(lang, answerOf(rows, me), me != null));
+	const sentence = $derived(answerParts(lang, answerOf(rows, me), me != null));
 
 	// Each activity's best verdict in the bar: among the spots near the place, else among all of them.
 	const bestOf = (id: ActivityId): Verdict | null => {
@@ -296,7 +284,7 @@
 <svelte:window bind:innerWidth={viewportWidth} onkeydown={onKey} />
 
 <div class="sea-app">
-	<div class="panel">
+	<div class="panel" bind:this={panel}>
 		<div class="summary">
 			<header class="intro">
 				<h1>{t('title')}</h1>
@@ -307,7 +295,10 @@
 			{#if overview}
 				<section class="answer" aria-live="polite" aria-label={name}>
 					<h2 class="visually-hidden">{name}</h2>
-					<p class="sentence">{sentence}</p>
+					<p class="sentence">
+						{sentence.before}{#if sentence.spot}<a href="/surf/{sentence.spot.id}">{sentence.spot.name}</a
+							>{/if}{sentence.after}
+					</p>
 					{#if rangeSaid}<p class="muted small">{t('windCurrent', { range: rangeSaid })}</p>{/if}
 					{#if data.rangeDenied}<p class="note small">{t('windDenied')}</p>{/if}
 					{#if overview.stale}<p class="note small">{t('stale')}</p>{/if}
@@ -324,7 +315,8 @@
 					ordersLabel={t('orders')}
 					{orders}
 					order={listOrder}
-					onorder={(next) => (order = next)}
+					onorder={(next) => list.choose(next)}
+					bind:unfolded={list.unfolded}
 					items={listed}
 					id={(r) => r.spot.id}
 					folds={listOrder !== 'all'}
@@ -336,7 +328,13 @@
 				{#if me}{@render where()}{/if}
 
 				{#if mounted}
-					<SeaSettings {lang} {choice} applied={overview.windRange} onchange={change} />
+					<SeaSettings
+						{lang}
+						{choice}
+						applied={overview.windRange}
+						fragment={list.fragment}
+						onchange={change}
+					/>
 				{/if}
 
 				<div class="links">

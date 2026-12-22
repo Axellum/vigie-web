@@ -3,46 +3,42 @@
 	// First the nearest ones to the place in the address, else to the first place this browser follows; without a place, those
 	// with the most snow; or all of them by massif. The date of the model is said above the list: it can be days old.
 	import { onMount } from 'svelte';
-	import { afterNavigate } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import OrderedList from '#lib/components/OrderedList.svelte';
-	import { FOLLOWED_EVENT, readFollowed } from '#lib/followed.js';
+	import { FOLLOWED_EVENT } from '#lib/followed.js';
 	import { number } from '#lib/format.js';
 	import { translator } from '#lib/i18n.js';
 	import { flatAreas, mostSnowFirst } from '#lib/mountain.js';
-	import { listPlace, nearestFirst, ofPlace, orderInForce, type ListPlace } from '#lib/nearestFirst.js';
+	import { nearestFirst, ofPlace, orderInForce } from '#lib/nearestFirst.js';
+	import { PlaceList } from '#lib/placeList.svelte.js';
 	import { snowDepths } from '#lib/skiAreas.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
 
-	let place = $state<ListPlace | null>(null);
-	/** The place of the address (a followed place chosen in the ribbon puts it there), else the first place followed. */
-	function read() {
-		place = listPlace(location.hash, readFollowed());
-	}
-	afterNavigate(read);
+	type Order = 'near' | 'snow' | 'az';
+	// The place of the address (a followed place chosen in the ribbon puts it there), else the first place followed.
+	const list = new PlaceList<Order>('ski-areas');
+	const place = $derived(list.place);
 	onMount(() => {
-		addEventListener('hashchange', read);
+		const read = () => list.followed();
 		addEventListener(FOLLOWED_EVENT, read);
 		addEventListener('storage', read);
 		return () => {
-			removeEventListener('hashchange', read);
 			removeEventListener(FOLLOWED_EVENT, read);
 			removeEventListener('storage', read);
 		};
 	});
 
-	type Order = 'near' | 'snow' | 'az';
-	let chosen = $state<Order | null>(null);
-	const order = $derived<Order>(orderInForce(chosen, place != null, 'snow'));
+	const order = $derived<Order>(orderInForce(list.order, place != null, 'snow'));
 	const areas = $derived(flatAreas(data.massifs));
 	// The distance is said in every order once a place is known, as on the sea page.
 	const placed = $derived<((typeof areas)[number] & { km?: number })[]>(
 		place ? nearestFirst(areas, place) : areas
 	);
+	const kmOf = $derived(new Map(placed.map((a) => [a.id, a.km])));
 	const listed = $derived(order === 'snow' ? mostSnowFirst(placed) : placed);
 	const orders = $derived<{ id: Order; label: string }[]>([
 		...(place
@@ -96,7 +92,8 @@
 			ordersLabel={tr('mountain.orders')}
 			{orders}
 			{order}
-			onorder={(next) => (chosen = next)}
+			onorder={(next) => list.choose(next)}
+			bind:unfolded={list.unfolded}
 			items={listed}
 			id={(a) => a.id}
 			folds={order !== 'az'}
@@ -127,9 +124,11 @@
 				<h3 class="eyebrow" id="massif-{i}">{g.name}</h3>
 				<ul>
 					{#each g.areas as a (a.id)}
+						{@const away = kmOf.get(a.id)}
 						<li class="row">
 							<a href="/mountain/{encodeURIComponent(a.id)}">{a.name}</a>
 							<span class="data muted end">{depth(a)}</span>
+							{#if away != null}<span class="muted small end away">{km(away)}</span>{/if}
 						</li>
 					{/each}
 				</ul>
@@ -184,6 +183,9 @@
 	.row .end {
 		text-align: right;
 		white-space: nowrap;
+	}
+	.row .away {
+		grid-column: 2;
 	}
 	.massifs {
 		columns: 3 280px;

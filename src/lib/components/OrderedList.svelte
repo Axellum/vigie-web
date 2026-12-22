@@ -16,6 +16,7 @@
 		items,
 		id,
 		folds,
+		unfolded = $bindable(),
 		count,
 		row,
 		groups,
@@ -32,6 +33,8 @@
 		id: (item: T) => string;
 		/** Whether this order opens with its first rows only. */
 		folds: boolean;
+		/** Whether the visitor asked for the other rows; the page folds them again with another order or place. */
+		unfolded: boolean;
 		/** The sentence of how many rows are shown, and in what order. */
 		count: (shown: number, total: number) => string;
 		row: Snippet<[T]>;
@@ -44,15 +47,9 @@
 	const uid = $props.id();
 
 	let mounted = $state(false);
-	let unfolded = $state(false);
 	let list = $state<HTMLUListElement>();
 	$effect(() => {
 		mounted = true;
-	});
-	// Another order starts folded again, whether it was chosen or came with a place.
-	$effect(() => {
-		void order;
-		unfolded = false;
 	});
 
 	const rest = $derived(folds && !unfolded ? Math.max(0, items.length - FIRST_ROWS) : 0);

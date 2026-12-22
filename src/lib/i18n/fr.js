@@ -614,7 +614,7 @@ export default {
 	'mountain.description':
 		'La neige du modèle au pied et au sommet de {name}, le bulletin d’avalanches de son massif, les 5 jours et la pluie de l’heure dans la vallée.',
 	'mountain.lead':
-		'Les domaines que couvre le modèle d’enneigement de Météo-France, par massif : la neige du modèle au pied et au sommet, le bulletin d’avalanches du massif et la météo de la vallée.',
+		'Les domaines que couvre le modèle d’enneigement de Météo-France : la neige du modèle au pied et au sommet, le bulletin d’avalanches du massif et la météo de la vallée.',
 	'mountain.list': 'Domaines',
 	'mountain.orders': 'Ordre des domaines',
 	'mountain.bySnow': 'Le plus de neige',

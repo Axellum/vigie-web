@@ -14,12 +14,15 @@
 		lang,
 		choice,
 		applied,
+		fragment,
 		onchange
 	}: {
 		lang: Lang;
 		choice: SeaChoice;
 		/** The wind range of the kite the verdicts on the page stand on (knots), when the API said. */
 		applied: { min: number; max: number } | null;
+		/** The place in the address (`#lat,lon,km`, or ''): the page keeps it with another range. */
+		fragment: string;
 		onchange: (change: Partial<SeaChoice>) => void;
 	} = $props();
 
@@ -45,13 +48,13 @@
 		bad = wind == null;
 		if (!wind) return;
 		onchange({ wind, activity: 'kite' });
-		void goto(`/sea/${SLUGS.kite}?min=${wind.min}&max=${wind.max}`, { reset: false });
+		void goto(`/sea/${SLUGS.kite}?min=${wind.min}&max=${wind.max}${fragment}`, { reset: false });
 	}
 
 	function reset() {
 		bad = false;
 		onchange({ wind: null });
-		void goto(`/sea/${SLUGS.kite}`, { reset: false });
+		void goto(`/sea/${SLUGS.kite}${fragment}`, { reset: false });
 	}
 
 	const maxShown = $derived(number(lang, fromKn(MAX_WIND_KN, choice.unit), 0));

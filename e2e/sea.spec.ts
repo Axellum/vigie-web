@@ -156,7 +156,7 @@ test('around a followed place the 10 nearest spots come first, the others and th
 	const shown = rows.filter({ visible: true });
 	const kms = async () =>
 		(await shown.allInnerTexts()).map((text) =>
-			Number(/à ([\d\s\u202f\u00a0]+(?:,\d)?) km/.exec(text)![1].replace(/\s/g, '').replace(',', '.'))
+			Number(/à ([\d\s\u202f\u00a0]+(?:,\d)?)\skm/.exec(text)![1].replace(/\s/g, '').replace(',', '.'))
 		);
 	await expect(shown).toHaveCount(10);
 	await expect(rows).toHaveCount(total);
@@ -211,6 +211,112 @@ test('the sea page takes the place of its address, keeps it from one activity to
 	);
 	// The fragment is the browser's own: no request has the place.
 	expect(asked.filter((url) => url.split('#')[0].includes('43.662'))).toEqual([]);
+});
+
+const twoPlaces = (page: Page) =>
+	page.addInitScript(() =>
+		localStorage.setItem(
+			'vigie-places',
+			JSON.stringify([
+				{ lat: 43.483, lon: -1.559, radiusKm: 25, name: 'Biarritz', profile: null },
+				{ lat: 47.658, lon: -2.76, radiusKm: 50, name: 'Vannes', profile: null }
+			])
+		)
+	);
+
+test('another wind range of the kite keeps the place of the address', async ({ page }) => {
+	await page.goto('/sea/kite#47.658,-2.76,50');
+	const first = page.getByRole('group', { name: 'Ordre des spots' }).getByRole('button').first();
+	await expect(first).toHaveText('Près de votre lieu');
+	await page.getByText('Réglages', { exact: true }).click();
+	await page.getByRole('radio', { name: 'nœuds' }).check();
+	await page.getByLabel('de', { exact: true }).fill('15');
+	await page.getByLabel('à', { exact: true }).fill('30');
+	await page.getByRole('button', { name: 'Appliquer' }).click();
+	await expect(page).toHaveURL(/\/sea\/kite\?min=15&max=30#47\.658,-2\.76,50$/);
+	await page.getByRole('button', { name: 'Remettre la plage par défaut' }).click();
+	await expect(page).toHaveURL(/\/sea\/kite#47\.658,-2\.76,50$/);
+	await expect(first).toHaveText('Près de votre lieu');
+});
+
+test('a place taken away, or the position, leaves the address, and the same place can be chosen again', async ({
+	page,
+	context
+}) => {
+	await twoPlaces(page);
+	await context.grantPermissions(['geolocation']);
+	await context.setGeolocation({ latitude: 43.49123, longitude: -1.47456 });
+	await page.goto('/sea/surf#47.658,-2.76,50');
+	const orders = page.getByRole('group', { name: 'Ordre des spots' }).getByRole('button');
+	const vannes = page
+		.getByRole('navigation', { name: 'Lieux favoris' })
+		.getByRole('link', { name: /Vannes/ });
+	const mountain = page.getByTestId('site-dock').locator('[data-view="mountain"]');
+	await expect(orders.first()).toHaveText('Près de Vannes');
+	await expect(vannes).toHaveAttribute('aria-current', 'page');
+
+	await page.getByRole('button', { name: 'Retirer ce lieu' }).click();
+	await expect(page).toHaveURL(/\/sea\/surf$/);
+	await expect(orders).toHaveText(['Les mieux notés', 'Toute la côte']);
+	await expect(vannes).not.toHaveAttribute('aria-current', 'page');
+	await expect(mountain).toHaveAttribute('href', '/mountain');
+
+	await vannes.click();
+	await expect(page).toHaveURL(/\/sea\/surf#47\.658,-2\.76,50$/);
+	await expect(orders.first()).toHaveText('Près de Vannes');
+
+	// The position orders the list and is written nowhere.
+	await page.getByRole('button', { name: 'Autour de ma position' }).click();
+	await expect(orders.first()).toHaveText('Près de ma position');
+	await expect(page).toHaveURL(/\/sea\/surf$/);
+	await expect(vannes).not.toHaveAttribute('aria-current', 'page');
+	await vannes.click();
+	await expect(orders.first()).toHaveText('Près de Vannes');
+});
+
+test('the link to the content does not change the place', async ({ page }) => {
+	await twoPlaces(page);
+	await page.goto('/sea/surf#47.658,-2.76,50');
+	const orders = page.getByRole('group', { name: 'Ordre des spots' }).getByRole('button');
+	await expect(orders.first()).toHaveText('Près de Vannes');
+	await page.locator('a.skip').focus();
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/#main$/);
+	await expect(orders.first()).toHaveText('Près de Vannes');
+	await expect(
+		page.getByRole('navigation', { name: 'Mon activité' }).getByRole('link', { name: /^Bateau/ })
+	).toHaveAttribute('href', '/sea/boat#47.658,-2.76,50');
+});
+
+test('the spot the sentence names is a link to its page, even when the list has folded it', async ({
+	page
+}) => {
+	await page.goto('/sea/kite#47.658,-2.76,50');
+	await expect(page.getByRole('button', { name: 'Près de votre lieu' })).toBeVisible();
+	const link = page.locator('.sentence a');
+	await expect(link).toHaveAttribute('href', /^\/surf\/[a-z0-9-]+$/);
+	const id = (await link.getAttribute('href'))!.slice('/surf/'.length);
+	const spot = overview.spots.find((s: Json) => s.id === id);
+	await expect(link).toHaveText(spot.name);
+	await expect(page.locator('.sentence')).toContainText(/\d\skm/);
+});
+
+test('coming back from a spot finds the list in the order chosen and unfolded', async ({ page }) => {
+	await twoPlaces(page);
+	await page.goto('/sea/surf');
+	const orders = page.getByRole('group', { name: 'Ordre des spots' }).getByRole('button');
+	await expect(orders).toHaveCount(3);
+	await orders.nth(1).click();
+	await page.getByRole('button', { name: /^Voir les \d+ autres$/ }).click();
+	const shown = page.locator('.block > .spots > li').filter({ visible: true });
+	const total = verdictsOf('surf').length;
+	await expect(shown).toHaveCount(total);
+	await page.locator('.block a[href="/surf/soorts-hossegor-plage-sud-point-d-or"]').click();
+	await expect(page).toHaveURL(/\/surf\/soorts-hossegor-plage-sud-point-d-or$/);
+	await page.goBack();
+	await expect(orders.nth(1)).toHaveAttribute('aria-pressed', 'true');
+	await expect(shown).toHaveCount(total);
+	await expect(page.locator('.block a[href="/surf/soorts-hossegor-plage-sud-point-d-or"]')).toBeInViewport();
 });
 
 test('without scripts the sea page still lists every spot', async ({ browser, baseURL }) => {

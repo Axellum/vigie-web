@@ -14,6 +14,15 @@ export interface ListPlace extends Place {
 	name: string | null;
 }
 
+/**
+ * The place the address has (`#lat,lon[,…]`), or '' for none, once its fragment is `hash`; `known` is what it was, null at the first
+ * reading. A fragment that is not a place (the "skip to content" link's `#main`) says nothing of the place: it stays as it was.
+ */
+export function placeFragment(hash: string, known: string | null): string {
+	if (parsePlace(hash)) return hash;
+	return hash.length > 1 ? (known ?? '') : '';
+}
+
 /** The place in the address, with its name when this browser follows it, else the first place followed, else none. */
 export function listPlace(hash: string, followed: readonly FollowedPlace[]): ListPlace | null {
 	const at = parsePlace(hash);

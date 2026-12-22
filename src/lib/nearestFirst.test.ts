@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FollowedPlace } from './followed';
-import { listPlace, nearestFirst, ofPlace, orderInForce } from './nearestFirst';
+import { listPlace, nearestFirst, ofPlace, orderInForce, placeFragment } from './nearestFirst';
 
 const followed = (name: string | null, lat: number, lon: number): FollowedPlace => ({
 	lat,
@@ -27,6 +27,25 @@ describe('the place of a list', () => {
 		expect(listPlace('#main', [CHAMONIX])?.name).toBe('Chamonix');
 		expect(listPlace('', [followed(null, 1, 2)])).toEqual({ lat: 1, lon: 2, name: null });
 		expect(listPlace('#main', [])).toBeNull();
+	});
+});
+
+describe('the place the address has', () => {
+	const PLACE = '#45.924,6.869,300';
+
+	it('changes with another place, and goes with the fragment', () => {
+		expect(placeFragment(PLACE, null)).toBe(PLACE);
+		expect(placeFragment(PLACE, '#43.66,-1.44,50')).toBe(PLACE);
+		expect(placeFragment('', PLACE)).toBe('');
+		expect(placeFragment('#', PLACE)).toBe('');
+		expect(placeFragment('', null)).toBe('');
+	});
+
+	it('stays as it was when the fragment is not a place, as after "skip to content"', () => {
+		expect(placeFragment('#main', PLACE)).toBe(PLACE);
+		expect(placeFragment('#main', '')).toBe('');
+		expect(placeFragment('#main', null)).toBe('');
+		expect(placeFragment('#95,6,300', PLACE)).toBe(PLACE);
 	});
 });
 

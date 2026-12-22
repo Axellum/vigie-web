@@ -145,7 +145,7 @@ test('the list of the ski areas: the nearest to the place in the address first, 
 	// The 10 nearest with their distance, the others folded; the date of the snow model above them, as the API gives it.
 	await expect(list.getByRole('link')).toHaveCount(10);
 	await expect(list.getByRole('link').first()).toHaveText('Brévent/Flégère (Chamonix)');
-	await expect(list.locator('.row').first()).toContainText(/\d km$/);
+	await expect(list.locator('.row').first()).toContainText(/\d\skm$/);
 	await expect(list.getByText('Neige du modèle de Météo-France du 9 décembre 2026')).toBeVisible();
 	await list.getByRole('button', { name: /^Voir les \d+ autres$/ }).click();
 	const total = await list.getByRole('link').count();
@@ -159,6 +159,7 @@ test('the list of the ski areas: the nearest to the place in the address first, 
 	await orders.nth(2).click();
 	await expect(orders.nth(2)).toHaveAttribute('aria-pressed', 'true');
 	await expect(list.getByRole('link')).toHaveCount(total);
+	await expect(list.locator('.row').first()).toContainText(/\d\skm$/);
 	const massif = page.getByRole('region', { name: 'Mont-Blanc' });
 	await expect(massif.getByRole('link', { name: 'Les Grands Montets' })).toHaveAttribute('href', AREA);
 	await expect(page.getByRole('region', { name: 'Haute-Tarentaise' })).toContainText('Tignes - Val d');
@@ -168,4 +169,22 @@ test('the list of the ski areas: the nearest to the place in the address first, 
 	const view = page.getByTestId('site-dock').locator('[data-view="mountain"]');
 	await expect(view).toHaveAttribute('aria-current', 'page');
 	await expect(view).toHaveAttribute('href', '/mountain#45.924,6.869,50');
+});
+
+test('the list of the ski areas keeps its place after "skip to content", and its order on the way back', async ({
+	page
+}) => {
+	await page.goto('/mountain?lang=fr#45.924,6.869,50');
+	const orders = page.getByRole('group', { name: 'Ordre des domaines' }).getByRole('button');
+	await expect(orders.first()).toHaveText('Près de votre lieu');
+	await page.locator('a.skip').focus();
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/#main$/);
+	await expect(orders).toHaveCount(3);
+	await orders.nth(2).click();
+	await page.getByRole('link', { name: 'Les Grands Montets' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Les Grands Montets');
+	await page.goBack();
+	await expect(orders).toHaveText(['Près de votre lieu', 'Le plus de neige', 'A à Z']);
+	await expect(orders.nth(2)).toHaveAttribute('aria-pressed', 'true');
 });
