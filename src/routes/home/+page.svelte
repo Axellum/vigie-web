@@ -650,8 +650,9 @@
 		flex-direction: column;
 		gap: 12px;
 	}
+	/* The foot of the page stays under the screen until the place is known: it would be seen, then pushed away. */
 	.wait {
-		min-height: 60vh;
+		min-height: 100vh;
 	}
 	.sr {
 		position: absolute;
