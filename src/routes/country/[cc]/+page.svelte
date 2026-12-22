@@ -53,7 +53,7 @@
 		<p class="eyebrow"><a href="/countries">{tr('nav.countries')}</a></p>
 		<h1>{tr('country.title', { country: name })}</h1>
 		{#if data.fetchedAt}
-			<p class="muted small">{tr('updated', { time: '' })} <Time {lang} unix={data.fetchedAt} /></p>
+			<p class="muted small">{tr('updated', { time: '' })} <Time {lang} unix={data.fetchedAt} sentence /></p>
 		{/if}
 		{#if data.apiDown}
 			<p class="note">{tr('error.api')}</p>

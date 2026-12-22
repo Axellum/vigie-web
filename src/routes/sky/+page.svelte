@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The sky: where the aurora is now (NOAA's OVATION oval), the magnetic activity of the next days (NOAA's Kp),
 	// and, for a place chosen in the browser, the API's estimate of the coming night.
+	import { onMount } from 'svelte';
 	import Credits from '#lib/components/Credits.svelte';
 	import MapView from '#lib/components/MapView.svelte';
 	import NearSky from '#lib/components/NearSky.svelte';
@@ -14,6 +15,10 @@
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
+	// The server does not know the reader's time zone: Paris time in French, UTC in English, until the page is running (as `Time`).
+	let running = $state(false);
+	onMount(() => void (running = true));
+	const zone = $derived(running ? undefined : lang === 'fr' ? 'Europe/Paris' : 'UTC');
 	const aurora = $derived(data.aurora);
 	const oval = $derived(data.oval);
 
@@ -58,7 +63,7 @@
 	const colour = (kp: number) =>
 		kp >= 7 ? '#e8462c' : kp >= 5 ? '#f2a22e' : kp >= 4 ? '#e8d23a' : '#3ccf6e';
 	const activity = $derived(aurora ? activityWords(lang, aurora.kpMax24h) : null);
-	const dayLabel = (unix: number) => shortDay(lang, new Date(unix * 1000));
+	const dayLabel = (unix: number) => shortDay(lang, new Date(unix * 1000), zone);
 </script>
 
 <Seo title={sky(lang, 'page')} description={sky(lang, 'pageIntro')} />
@@ -101,7 +106,7 @@
 			/>
 		</div>
 		{#if oval?.forecast}
-			<p class="muted small">{sky(lang, 'layerNote', { time: dateTimeWords(lang, oval.forecast) })}</p>
+			<p class="muted small">{sky(lang, 'layerNote', { time: dateTimeWords(lang, oval.forecast, zone) })}</p>
 		{:else}
 			<p class="note">{sky(lang, 'unavailable')}</p>
 		{/if}
@@ -130,9 +135,10 @@
 								opacity={k.kind === 'predicted' ? 0.55 : 1}
 							>
 								<title
-									>{dateTime(lang, k.start)} · Kp {number(lang, k.kp)} ({sky(lang, `kind.${k.kind}`)}){k.scale
-										? ` · ${k.scale}`
-										: ''}</title
+									>{dateTime(lang, k.start, zone)} · Kp {number(lang, k.kp)} ({sky(
+										lang,
+										`kind.${k.kind}`
+									)}){k.scale ? ` · ${k.scale}` : ''}</title
 								>
 							</rect>
 							{#if new Date(k.start * 1000).getUTCHours() === 0}
@@ -153,7 +159,7 @@
 							bz: number(lang, aurora.wind.bz)
 						})}</span
 					>
-					<span class="muted small">({dateTime(lang, aurora.wind.measured)})</span>
+					<span class="muted small">({dateTime(lang, aurora.wind.measured, zone)})</span>
 				</p>
 			{/if}
 			{#if aurora.messages.length}
@@ -161,7 +167,7 @@
 					<summary>{sky(lang, 'messages')} ({aurora.messages.length})</summary>
 					{#each aurora.messages as m (m.id)}
 						<article class="message">
-							<p class="muted small">{dateTime(lang, m.issued)}</p>
+							<p class="muted small">{dateTime(lang, m.issued, zone)}</p>
 							<pre lang="en">{m.message}</pre>
 						</article>
 					{/each}

@@ -31,7 +31,7 @@
 		<dd><Time {lang} unix={hazard.time} /></dd>
 	{/if}
 	<dt>{tr('detail.position')}</dt>
-	<dd class="data">{hazard.lat.toFixed(2)}°, {hazard.lon.toFixed(2)}°</dd>
+	<dd class="data">{number(lang, hazard.lat, 2)}°, {number(lang, hazard.lon, 2)}°</dd>
 	{#if hazard.tsunami}
 		<dt>{tr('detail.tsunami')}</dt>
 		<dd>{tr('detail.tsunamiYes')}</dd>

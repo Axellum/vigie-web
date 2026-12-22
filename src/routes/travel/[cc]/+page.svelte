@@ -149,7 +149,7 @@
 										lang,
 										'checked'
 									)}
-									<Time {lang} unix={a.checked} />{/if}
+									<Time {lang} unix={a.checked} sentence />{/if}
 							</p>{/if}
 						{#if a.url}<p class="small"><a href={a.url} rel="noopener">{travel(lang, 'readOn')}</a></p>{/if}
 						{#each a.texts as text, i (i)}

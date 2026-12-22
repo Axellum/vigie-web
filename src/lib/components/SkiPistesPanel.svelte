@@ -112,7 +112,9 @@
 	}
 	function formatRanges(ranges: SkiHourRange[]): string {
 		if (!ranges.length) return tr('ski.pistes.noneHours');
-		return ranges.map((r) => (r.start === r.end ? `${r.start} h` : `${r.start} h–${r.end} h`)).join(', ');
+		return ranges
+			.map((r) => (r.start === r.end ? `${r.start}\u00a0h` : `${r.start}\u00a0h–${r.end}\u00a0h`))
+			.join(', ');
 	}
 
 	const profileSvg = $derived.by(() => {
@@ -225,7 +227,7 @@
 	<section class="controls-box">
 		<label class="slider-row">
 			<span class="small strong"
-				>{tr('ski.pistes.hourLabel')} · <strong class="data">{selectedHour} h</strong></span
+				>{tr('ski.pistes.hourLabel')} · <strong class="data">{selectedHour}&nbsp;h</strong></span
 			>
 			<input
 				type="range"
@@ -347,7 +349,7 @@
 						class="hour-bar-btn"
 						class:active={h === selectedHour}
 						onclick={() => onselecthour(h)}
-						aria-label={sc !== null ? `${h} h: ${sc}` : `${h} h`}
+						aria-label={sc !== null ? `${h}\u00a0h: ${sc}` : `${h}\u00a0h`}
 					>
 						<span class="bar-track">
 							<span

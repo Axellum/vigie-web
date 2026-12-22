@@ -50,7 +50,7 @@
 	<p class="muted small">
 		{#if forecast.advisory}{tr('fc.advisory', { n: forecast.advisory })} ·{/if}
 		{forecast.source ?? ''}
-		{#if forecast.issued}· {tr('fc.issued')} <Time {lang} unix={forecast.issued} />{/if}
+		{#if forecast.issued}· {tr('fc.issued')} <Time {lang} unix={forecast.issued} sentence />{/if}
 	</p>
 	{#if forecast.advisoryUrl}
 		<a href={forecast.advisoryUrl} rel="external noopener">{tr('fc.bulletin')}</a>
