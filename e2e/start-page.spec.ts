@@ -46,8 +46,9 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 	// Whole degrees, as the card writes them (4.4 and 2.8 °C recorded).
 	await expect(now.getByText('4°', { exact: true })).toBeVisible();
 	await expect(now.getByText('ressenti 3°')).toBeVisible();
-	await expect(now.getByText('998 hPa')).toBeVisible();
-	await expect(now.getByText('94 %')).toBeVisible();
+	await expect(now.getByText(/rafales 7\skm\/h/)).toBeVisible();
+	// One sentence first: without hours in the recorded answer, the day's own figures.
+	await expect(page.getByTestId('start-answer')).toContainText('4° maintenant');
 
 	// The rain of the hour: the 5-minute steps of PIAF, summed in four quarters.
 	const rain = page.getByRole('region', { name: 'Pluie dans l’heure' });
@@ -58,8 +59,10 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 	await expect(massif.getByText('Avalanches : danger 3 · Marqué')).toBeVisible();
 	await expect(massif.getByText('Mont-Blanc')).toBeVisible();
 	await expect(massif.getByText('0,7 m³/s')).toBeVisible();
+	await expect(massif.getByText('998 hPa')).toBeVisible();
+	await expect(massif.getByText('94 %')).toBeVisible();
 
-	const days = page.getByRole('region', { name: '5 prochains jours' }).getByRole('listitem');
+	const days = page.getByRole('region', { name: 'Les jours' }).getByRole('listitem');
 	await expect(days).toHaveCount(5);
 	await expect(days.first()).toContainText('Auj.');
 	await expect(days.nth(2)).toContainText('5,7 cm');
@@ -73,7 +76,7 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 	);
 	if (info.project.name === 'desktop') {
 		// One screen at 1440 × 900: the grid ends above the dock of the site, nothing to scroll down to but the credits.
-		const daysBox = (await page.getByRole('region', { name: '5 prochains jours' }).boundingBox())!;
+		const daysBox = (await page.getByRole('region', { name: 'Les jours' }).boundingBox())!;
 		const dock = (await page.getByTestId('site-dock').boundingBox())!;
 		expect(daysBox.y + daysBox.height).toBeLessThanOrEqual(dock.y);
 	} else {
@@ -146,7 +149,7 @@ test('a day writes its gust from 5 km/h above its wind', async ({ page }) => {
 		}
 	);
 	await page.goto('/home?lang=fr#45.924,6.869,50');
-	const days = page.getByRole('region', { name: '5 prochains jours' }).getByRole('listitem');
+	const days = page.getByRole('region', { name: 'Les jours' }).getByRole('listitem');
 	await expect(days).toHaveCount(5);
 	await expect(days.nth(0).locator('.wind')).toContainText('30');
 	await expect(days.nth(0).locator('.gust')).toHaveCount(0);

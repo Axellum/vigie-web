@@ -264,6 +264,7 @@ const CASES: Record<string, Case> = {
 	// The pages of a place, chosen in the browser: the hazards and the lists of countries (`placeContext`).
 	near: { url: () => '/near' },
 	home: { url: () => '/home' },
+	'home/day': { url: () => '/home/day' },
 	// The sea: the verdicts and the surf figures of the pins, a place of the coast with its neighbours, the buoys, the surf spots.
 	'sea/[[activity=activity]]': { url: () => '/sea', own: overviewNote },
 	'sea/places/[id]': {

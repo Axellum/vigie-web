@@ -1,0 +1,79 @@
+import { expect, test, type Page } from './test';
+
+// The page of a day (/home/day), opened from the home page. La Rochelle is answered by the mock with 72 hours, the temperature of
+// ten days and fifteen days, all moved to today (e2e/mock-api.mjs).
+const PLACE = '#46.15,-1.15,50';
+const at = (page: Page) => page.getByTestId('day');
+
+test('a day, an hour and a title of the home page open the day', async ({ page }) => {
+	await page.goto(`/home?lang=fr${PLACE}`);
+	const days = page.getByRole('region', { name: 'Les jours' });
+	const third = days.getByRole('listitem').nth(2).getByRole('link');
+	const href = (await third.getAttribute('href'))!;
+	expect(href).toMatch(/^\/home\/day\?d=\d{4}-\d{2}-\d{2}#46\.15,-1\.15,50$/);
+	await expect(days.getByRole('link', { name: 'Les jours' })).toHaveAttribute('href', /^\/home\/day\?d=/);
+	const hours = page.getByRole('region', { name: 'Heure par heure' });
+	await expect(hours.getByRole('list').getByRole('link')).toHaveCount(8);
+	await expect(hours.getByRole('list').getByRole('link').first()).toHaveAttribute(
+		'href',
+		/&h=\d{1,2}#46\.15/
+	);
+
+	await third.click();
+	await expect(page).toHaveURL(new RegExp(`${href.replace(/[?.]/g, '\\$&')}$`));
+	await expect(at(page).getByRole('button', { pressed: true })).toHaveCount(1);
+	const band = at(page).getByRole('group', { name: 'Choisir un jour' }).getByRole('button');
+	await expect(band.nth(2)).toHaveAttribute('aria-pressed', 'true');
+	// The place is kept on the way back.
+	await at(page)
+		.getByRole('link', { name: /Accueil/ })
+		.click();
+	await expect(page).toHaveURL(/\/home#46\.15,-1\.15,50$/);
+	await expect(days).toBeVisible();
+});
+
+test('the arrows and the band change the day, the keys and a touch the hour, and the address keeps both', async ({
+	page
+}) => {
+	await page.goto(`/home/day?lang=fr${PLACE}`);
+	const strip = page.getByRole('slider', { name: 'Heure choisie' });
+	await expect(strip).toHaveAttribute('aria-valuenow', '0');
+	await expect(page.getByTestId('day-hour')).toContainText('maintenant');
+	await expect(page.getByRole('button', { name: 'Jour précédent' })).toBeHidden();
+
+	await page.getByRole('button', { name: 'Jour suivant' }).click();
+	const band = page.getByRole('group', { name: 'Choisir un jour' }).getByRole('button');
+	await expect(band.nth(1)).toHaveAttribute('aria-pressed', 'true');
+	// Another day opens at noon; the keys move the hour.
+	await expect(strip).toHaveAttribute('aria-valuenow', '12');
+	await strip.press('ArrowRight');
+	await expect(page.getByTestId('day-hour')).toContainText(/13\sh/);
+	const box = (await strip.boundingBox())!;
+	await strip.click({ position: { x: (box.width * 6.5) / 24, y: 80 } });
+	await expect(page.getByTestId('day-hour')).toContainText(/ 6\sh/);
+	await expect(page).toHaveURL(/\/home\/day\?d=\d{4}-\d{2}-\d{2}&h=6#46\.15,-1\.15,50$/);
+
+	// The hour follows on another day, and the address opens the same page again.
+	await band.nth(3).click();
+	await expect(strip).toHaveAttribute('aria-valuenow', '6');
+	await expect(page).toHaveURL(/&h=6#/);
+	const title = await page.getByRole('heading', { level: 1 }).innerText();
+	await page.waitForTimeout(400);
+	await page.reload();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+	await expect(strip).toHaveAttribute('aria-valuenow', '6');
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+		page.viewportSize()!.width
+	);
+});
+
+test('a day too far for the wind of its hours says that of the day', async ({ page }) => {
+	await page.goto(`/home/day?lang=fr${PLACE}`);
+	const band = page.getByRole('group', { name: 'Choisir un jour' }).getByRole('button');
+	await expect(band).toHaveCount(14);
+	await band.nth(8).click();
+	await expect(at(page)).toContainText(/Vent du jour\s: \d+\skm\/h.*Pas d’heure par heure si loin\./);
+	// A day gone by opens today, the nearest there is.
+	await page.goto(`/home/day?d=2020-01-01&lang=fr${PLACE}`);
+	await expect(band.first()).toHaveAttribute('aria-pressed', 'true');
+});

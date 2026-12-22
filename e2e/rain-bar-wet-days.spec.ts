@@ -16,7 +16,7 @@ const widthOf = (bar: Locator) => bar.locator('span').evaluate((e) => (e as HTML
 async function bars(page: Page, where: 'home' | 'massif') {
 	if (where === 'home') {
 		await page.goto('/home?lang=fr#45.924,6.869,50');
-		const days = page.getByRole('region', { name: '5 prochains jours' }).getByRole('listitem');
+		const days = page.getByRole('region', { name: 'Les jours' }).getByRole('listitem');
 		await expect(days).toHaveCount(5);
 		return {
 			days,

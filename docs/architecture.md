@@ -160,6 +160,11 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   circle is stored as its buffer), so that the alerts can be matched to them in one query. The end-to-end tests run the
   real schema on PGlite (PostgreSQL in WebAssembly) and make passkeys with Chromium's virtual
   authenticator.
+- **The page of a day** (`/home/day?d=2026-12-24&h=16#lat,lon,km`), opened by a day, an hour or a title of the home page, is the
+  same page as the Android app's: `src/lib/dayPage.ts` works out the days, the 24 hours and the sentence by the app's rules (its
+  tests mirror the app's), `HourStrip.svelte` draws the hours. The day and the hour are in the query, the place stays in the
+  fragment. After the 72 hours of `hourly` it goes on with `temp_hourly`, `rain_hourly` and `code_hourly`; the wind and the UV are
+  then those of the day.
 - **My page** (account data, no page yet). An account keeps places (a point, a radius, a profile; the home is one of
   them, stored to about 1 km and never public), pages (a title and blocks, each block a card of a place) and private
   links to a page (only the hash of the secret is kept). `src/lib/pageConfig.ts` and `src/lib/myPlaces.ts` validate what
