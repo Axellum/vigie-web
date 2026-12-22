@@ -188,6 +188,12 @@ class WordsTest {
   }
 
   @Test
+  fun `the strongest gust is said only when every hour has its own`() {
+    val h = day(gust = 2 to 62.0).mapIndexed { i, x -> if (i > 14) x.copy(gustKmh = null) else x }
+    assertEquals("Sec toute la journée, de 7° à 12°.", Words.wholeDay(h, off))
+  }
+
+  @Test
   fun `a day read in part claims nothing`() {
     assertNull(Words.wholeDay(day().dropLast(1) + null, off))
     assertNull(Words.wholeDay(day().map { if (it.timeUtc == midnight) it.copy(rainMm = null) else it }, off))
@@ -199,10 +205,13 @@ class WordsTest {
     assertEquals("Lundi 23${nb}novembre", Words.dayTitle(20_780L))
     assertEquals("Mardi 1er${nb}décembre", Words.dayTitle(20_788L))
     val d = Day("2026-11-23", 61, 7.0, 12.0, 4.0, 40.0, 15.0, windDeg = null, gustMax = 35.0)
-    assertEquals("Vent du jour : 15${nb}km/h, rafales 35. Pas d'heure par heure si loin.", Words.dayWind(d))
-    assertEquals("Vent du jour : 15${nb}km/h. Pas d'heure par heure si loin.", Words.dayWind(d.copy(gustMax = 15.0)))
-    assertNull(Words.dayWind(d.copy(windMaxKmh = null)))
-    assertNull(Words.dayWind(null))
+    assertEquals("Vent du jour : 15${nb}km/h, rafales 35. Pas d'heure par heure si loin.", Words.dayWind(d, far = true))
+    assertEquals("Vent du jour : 15${nb}km/h. Pas d'heure par heure si loin.", Words.dayWind(d.copy(gustMax = 15.0), far = true))
+    assertEquals("Vent du jour : 15${nb}km/h, rafales 35.", Words.dayWind(d, far = false))
+    // An hour of the day blows harder than the day: the day says no less.
+    assertEquals("Vent du jour : 15${nb}km/h, rafales 62.", Words.dayWind(d, far = false, hours = day(gust = 2 to 62.0)))
+    assertNull(Words.dayWind(d.copy(windMaxKmh = null), far = true))
+    assertNull(Words.dayWind(null, far = true))
     assertEquals("Lundi 23${nb}novembre, ${Words.weather(61).replaceFirstChar { it.lowercase() }}, de 7° à 12°", Words.dayCell(20_780L, d))
     assertEquals("Lundi 23${nb}novembre", Words.dayCell(20_780L, null))
     assertEquals("Lundi · 14${nb}h, nuit claire, 9°", Words.hourCell(day()[14].copy(weatherCode = 0, isDay = false), midnight + 14 * 3600, off))

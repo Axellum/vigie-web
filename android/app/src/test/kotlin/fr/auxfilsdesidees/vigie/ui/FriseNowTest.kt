@@ -66,10 +66,10 @@ class FriseNowTest {
 
   @Test
   fun `the frise is worked out again at the place's midnight, even half past a round hour`() {
-    // An offset with half hours (UTC+5:30): the place's midnight is at 18:30 UTC, within one hour of the frise.
+    // An offset with half hours (UTC+5:30): the place's midnight is at 18:30 UTC, and its hours turn there too.
     val p = point(offsetS = 19_800)
     val midnight = 1795372200L // 22/11/2026 18:30 UTC
-    assertEquals(Frise.now(midnight - 60, p).key.first, Frise.now(midnight + 60, p).key.first)
+    assertEquals(Frise.now(midnight - 1860, p).key, Frise.now(midnight - 60, p).key)
     assertNotEquals(Frise.now(midnight - 60, p).key, Frise.now(midnight + 60, p).key)
   }
 

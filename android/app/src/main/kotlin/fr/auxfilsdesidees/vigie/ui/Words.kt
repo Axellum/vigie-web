@@ -546,7 +546,8 @@ object Words {
       }
     val temps = h.map { it.tempC!! }
     val range = Lang.pick("de ${degrees(temps.min())} à ${degrees(temps.max())}", "from ${degrees(temps.min())} to ${degrees(temps.max())}")
-    val gust = h.filter { (it.gustKmh ?: 0.0) >= 50.0 }.maxByOrNull { it.gustKmh!! }
+    // The strongest gust is one of the whole day, never of the hours known alone.
+    val gust = h.takeIf { l -> l.all { it.gustKmh != null } }?.maxByOrNull { it.gustKmh!! }?.takeIf { it.gustKmh!! >= 50.0 }
     val wind =
       gust?.let { Lang.pick(", rafales à ${kmh(it.gustKmh)} vers ${hour(it.timeUtc, offsetS)}", ", gusts of ${kmh(it.gustKmh)} around ${hour(it.timeUtc, offsetS)}") }.orEmpty()
     return "$sky, $range$wind."
@@ -563,14 +564,14 @@ object Words {
   }
 
   /**
-   * The wind of a day too far for an hour by hour: « Vent du jour : 15 km/h, rafales 35. Pas d'heure par heure si loin. »; null
-   * when the day has no wind either.
+   * The wind of a day whose hours do not all have theirs: « Vent du jour : 15 km/h, rafales 35. », and for a day too far for any hour
+   * ([far]) « Pas d'heure par heure si loin. »; never under what one of its [hours] says; null when the day has no wind either.
    */
-  fun dayWind(d: fr.auxfilsdesidees.vigie.data.Day?): String? {
-    val wind = d?.windMaxKmh ?: return null
-    val gust = d.gustMax?.takeIf { it > wind }?.roundToInt()
-    return if (Lang.en) "Wind of the day: ${kmh(wind)}${gust?.let { ", gusts $it" }.orEmpty()}. No hour by hour this far."
-    else "Vent du jour : ${kmh(wind)}${gust?.let { ", rafales $it" }.orEmpty()}. Pas d'heure par heure si loin."
+  fun dayWind(d: fr.auxfilsdesidees.vigie.data.Day?, far: Boolean, hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?> = emptyList()): String? {
+    val wind = maxOf(d?.windMaxKmh ?: return null, hours.maxOfOrNull { it?.windKmh ?: 0.0 } ?: 0.0)
+    val gust = listOfNotNull(d.gustMax, hours.mapNotNull { it?.gustKmh }.maxOrNull()).maxOrNull()?.takeIf { it > wind }?.roundToInt()
+    return if (Lang.en) "Wind of the day: ${kmh(wind)}${gust?.let { ", gusts $it" }.orEmpty()}.${if (far) " No hour by hour this far." else ""}"
+    else "Vent du jour : ${kmh(wind)}${gust?.let { ", rafales $it" }.orEmpty()}.${if (far) " Pas d'heure par heure si loin." else ""}"
   }
 
   /** What a screen reader says of an hour of a strip: « Mercredi · 14 h, pluie faible, 12° ». */

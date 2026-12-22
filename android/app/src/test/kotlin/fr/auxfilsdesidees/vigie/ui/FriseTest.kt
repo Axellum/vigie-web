@@ -29,11 +29,6 @@ class FriseTest {
     assertEquals(monday0 + 12 * 86_400, Frise.start(today + 13, now, off))
     // Tokyo (UTC+9): it is already the 22nd at 22:18, its 23rd starts at 15:00 UTC.
     assertEquals("0\u00a0h", Words.hour(Frise.start(today + 1, now, 32_400), 32_400))
-    // Half an hour off the round hour (UTC+5:30): the first hour served of the day starts at 0:30.
-    val half = Frise.start(today + 1, now, 19_800)
-    assertEquals(0L, Math.floorMod(half, 3600L))
-    assertEquals(1800L, Math.floorMod(half + 19_800, 86_400L))
-    assertEquals(today + 1, Words.dayKey(half + 23 * 3600, 19_800))
   }
 
   @Test
@@ -109,6 +104,39 @@ class FriseTest {
   }
 
   @Test
+  fun `the hours of a place at half past are found`() {
+    // Delhi, UTC+5:30: the API serves its hours at half past in UTC, round at the place.
+    val p = VigieParser.point(fixture("point_delhi_half_hour.json"))
+    val o = p.utcOffsetS
+    val day = Words.dayKey(p.serverUtc, o)
+    for (d in day..day + 12) {
+      val w = Frise.window(Frise.start(d, p.serverUtc, o), p, null)
+      assertTrue("day ${d - day}", w.all { it.weather?.tempC != null })
+      if (d > day) assertEquals(0L, Math.floorMod(w[0].timeUtc + o, 86_400L))
+    }
+    assertEquals(p.hours.first().timeUtc, Frise.start(day, p.serverUtc, o))
+    assertEquals(p.hours[5].timeUtc, Frise.cursor(day + 1, p.hours[5].timeUtc, p.serverUtc, o))
+  }
+
+  @Test
+  fun `a day whose hours stop does not have its wind whole`() {
+    // Fort-de-France: 36 hours served, 14 days of daily.
+    val p = VigieParser.point(fixture("point_fort_de_france_36h.json"))
+    val day = Words.dayKey(p.serverUtc, p.utcOffsetS)
+    fun w(d: Long) = Frise.window(Frise.start(d, p.serverUtc, p.utcOffsetS), p, null)
+    assertTrue(w(day + 2).all { it.weather == null })
+    assertFalse(Frise.windWhole(w(day + 2)))
+    assertTrue(day + 2 in Frise.days(p, p.serverUtc))
+    val delhi = VigieParser.point(fixture("point_delhi_half_hour.json"))
+    val first = Words.dayKey(delhi.serverUtc, delhi.utcOffsetS)
+    fun x(d: Long) = Frise.window(Frise.start(d, delhi.serverUtc, delhi.utcOffsetS), delhi, null)
+    assertTrue(Frise.windWhole(x(first + 1)))
+    // The day the 72 hours end in.
+    assertTrue(x(first + 3).any { it.weather?.windKmh != null })
+    assertFalse(Frise.windWhole(x(first + 3)))
+  }
+
+  @Test
   fun `the sea covers the days it was worked out for`() {
     val s = VigieParser.spotHours(fixture("activities_plouharnel.json"))
     assertTrue(Frise.seaCovers(1795363200L, s))
@@ -154,7 +182,7 @@ class FriseTest {
 
   @Test
   fun `the reading counts whole hours from the current hour`() {
-    assertEquals(0L, Frise.hoursFromNow(hourNow, now))
-    assertEquals(7L, Frise.hoursFromNow(hourNow + 7 * 3600, now))
+    assertEquals(0L, Frise.hoursFromNow(hourNow, now, off))
+    assertEquals(7L, Frise.hoursFromNow(hourNow + 7 * 3600, now, off))
   }
 }

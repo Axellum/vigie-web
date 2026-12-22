@@ -562,14 +562,14 @@ private fun DrawScope.drawSeaRows(
  * nor chance of rain hour by hour, nor a feeling: no line is kept for them.
  */
 @Composable
-internal fun Readout(h: FriseHour, warnings: List<Vigilance>, warningRows: Int, nowUtc: Long, offsetS: Int, far: Boolean, modifier: Modifier = Modifier) {
+internal fun Readout(h: FriseHour, warnings: List<Vigilance>, warningRows: Int, nowUtc: Long, offsetS: Int, far: Boolean, weather: Boolean, modifier: Modifier = Modifier) {
   val wx = h.weather
-  val fromNow = Frise.hoursFromNow(h.timeUtc, nowUtc)
+  val fromNow = Frise.hoursFromNow(h.timeUtc, nowUtc, offsetS)
   Glass(modifier, padding = 14.dp) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       Text(Words.readoutTitle(h.timeUtc, offsetS), color = BoardPalette.current.accent, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
       Text(
-        wx?.weatherCode?.let { Words.weatherAt(it, !h.night) }.orEmpty(),
+        if (wx == null) stringResource(R.string.readout_no_hour) else wx.weatherCode?.let { Words.weatherAt(it, !h.night) }.orEmpty(),
         color = VigieColors.Text2,
         style = MaterialTheme.typography.bodyMedium,
         maxLines = 1,
@@ -599,36 +599,40 @@ internal fun Readout(h: FriseHour, warnings: List<Vigilance>, warningRows: Int, 
         }
       }
     }
-    Row(Modifier.fillMaxWidth()) {
+    // [weather]: one hour of the day has its weather, else its line would be empty at every hour.
+    if (weather) Row(Modifier.fillMaxWidth()) {
       Column(Modifier.weight(1f)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
-          WeatherIcon(wx?.weatherCode, !h.night, 32.dp)
+          if (wx?.weatherCode != null) WeatherIcon(wx.weatherCode, !h.night, 32.dp)
           Spacer(Modifier.width(4.dp))
-          Text(Words.degrees(wx?.tempC), color = VigieColors.temperature(wx?.tempC), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+          if (wx?.tempC != null) Text(Words.degrees(wx.tempC), color = VigieColors.temperature(wx.tempC), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         if (!far) Small(wx?.feelsLikeC?.let { HomeBoard.feelsLike(it) }.orEmpty(), VigieColors.Text2)
       }
       Column(Modifier.weight(1f)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
-          Icon(painterResource(R.drawable.ic_drop), null, tint = VigieColors.Rain, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(4.dp))
-          val rain = wx?.rainMm
-          Text(
-            if (rain != null && rain <= 0) stringResource(R.string.frise_dry) else Words.mm(rain),
-            color = if (rain != null && rain > 0) VigieColors.Rain else VigieColors.Text,
-            fontSize = 18.sp,
-            maxLines = 1,
-          )
+          wx?.rainMm?.let { rain ->
+            Icon(painterResource(R.drawable.ic_drop), null, tint = VigieColors.Rain, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(
+              if (rain <= 0) stringResource(R.string.frise_dry) else Words.mm(rain),
+              color = if (rain > 0) VigieColors.Rain else VigieColors.Text,
+              fontSize = 18.sp,
+              maxLines = 1,
+            )
+          }
         }
         if (!far) Small(wx?.rainProbabilityPct?.let { stringResource(R.string.readout_chance, it.roundToInt()) }.orEmpty(), VigieColors.Text2)
       }
-      // A day too far has its wind in the frise's own words: no « — » here for what no hour of it has.
+      // A day too far has its wind in the frise's own words. Everywhere, what the hour does not have is left out, never a « — ».
       if (!far)
         Column(Modifier.weight(1.1f)) {
           Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
-            WindArrow(wx?.windDeg, 16.dp, VigieColors.Wind)
-            Spacer(Modifier.width(4.dp))
-            Text(Words.kmh(wx?.windKmh), color = VigieColors.Text, fontSize = 18.sp, maxLines = 1)
+            wx?.windKmh?.let {
+              WindArrow(wx.windDeg, 16.dp, VigieColors.Wind)
+              Spacer(Modifier.width(4.dp))
+              Text(Words.kmh(it), color = VigieColors.Text, fontSize = 18.sp, maxLines = 1)
+            }
           }
           val parts = listOfNotNull(wx?.windDeg?.let(HomeBoard::sector), wx?.gustKmh?.let { "${HomeBoard.gustsAbbr()} ${it.roundToInt()}" })
           Small(parts.joinToString(" · "), VigieColors.Text2)

@@ -31,7 +31,8 @@ object Frise {
   /** The three activity rows of the frise, in the prototype's order. */
   val ACTIVITIES = listOf("surf", "boat", "shore_fishing")
 
-  private fun hourFloor(t: Long): Long = Math.floorDiv(t, 3600L) * 3600L
+  /** The start of the hour [t] is in, round at the place: where the offset has half hours, the API serves its hours at half past in UTC. */
+  private fun hourFloor(t: Long, offsetS: Int): Long = t - Math.floorMod(t + offsetS, 3600L)
 
   private fun dayKey(t: Long, offsetS: Int): Long = Words.dayKey(t, offsetS)
 
@@ -43,9 +44,9 @@ object Frise {
     return (today until today + DAYS).takeWhile { it == today || it in served }
   }
 
-  /** The first hour of the frise of [day]: the hour under way for today, else the first hour that starts on that day at the place. */
+  /** The first hour of the frise of [day]: the hour under way for today, else midnight at the place. */
   fun start(day: Long, nowUtc: Long, offsetS: Int): Long =
-    if (day <= dayKey(nowUtc, offsetS)) hourFloor(nowUtc) else -hourFloor(-(day * 86_400L - offsetS))
+    if (day <= dayKey(nowUtc, offsetS)) hourFloor(nowUtc, offsetS) else day * 86_400L - offsetS
 
   /**
    * The hour the frise of [day] opens on: [askedUtc] when its window has it, else the hour under way for today and noon for another
@@ -126,6 +127,9 @@ object Frise {
     return temps.min() to temps.max()
   }
 
+  /** Whether each of [hours] has its wind and its gust: else the wind of the day is said too, or a stronger one would be kept silent. */
+  fun windWhole(hours: List<FriseHour>): Boolean = hours.all { it.weather?.windKmh != null && it.weather.gustKmh != null }
+
   /** Whether the sea of [spot] (its verdicts or its tide) says anything of the 24 hours from [startUtc]. */
   fun seaCovers(startUtc: Long, spot: SpotHours): Boolean {
     val hours = startUtc until startUtc + HOURS * 3600L
@@ -149,7 +153,7 @@ object Frise {
   fun nextExtreme(extremes: List<TideExtreme>, t: Long): TideExtreme? = extremes.firstOrNull { it.timeUtc > t }
 
   /** Whole hours from the current hour to [t]: 0 = now. */
-  fun hoursFromNow(t: Long, nowUtc: Long): Long = Math.floorDiv(t - hourFloor(nowUtc), 3600L)
+  fun hoursFromNow(t: Long, nowUtc: Long, offsetS: Int): Long = Math.floorDiv(t - hourFloor(nowUtc, offsetS), 3600L)
 
   /** The « now » of the frise ([utc]) and what the frise is worked out again on ([key]: its hour and the place's day). */
   data class Now(val utc: Long, val key: Pair<Long, Long>)
@@ -157,12 +161,12 @@ object Frise {
   /**
    * The « now » of the frise: the phone's clock [wallNowUtc], as the Accueil's, so that a copy read hours ago starts at the
    * hour it is, not at the hour of its read; never before the read ([PointNow.serverUtc]), whose hours a phone behind it
-   * would otherwise open on. The frise is worked out again when the hour turns and when the place's day does (not on a
-   * round hour where the offset has half hours), not each minute.
+   * would otherwise open on. The frise is worked out again when the hour turns and when the place's day does, not each
+   * minute.
    */
   fun now(wallNowUtc: Long, point: PointNow): Now {
     val utc = maxOf(wallNowUtc, point.serverUtc)
-    return Now(utc, Math.floorDiv(utc, 3600L) to dayKey(utc, point.utcOffsetS))
+    return Now(utc, Math.floorDiv(utc + point.utcOffsetS, 3600L) to dayKey(utc, point.utcOffsetS))
   }
 
   /**

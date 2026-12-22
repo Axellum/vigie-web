@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -188,13 +189,17 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   val seaRows = (spot != null || followsSpots) && !seaFar && (spot != null || shown == today)
   val hasWeather = hours.any { it.weather != null }
   val far = hasWeather && hours.none { it.weather?.windKmh != null }
+  // The wind of the day: in the frise when no hour has one, over it when some have none, or a stronger one would be kept silent.
+  val dayWind = if (shown == today || Frise.windWhole(hours)) null else Words.dayWind(daily[shown], far = far || !hasWeather, hours = hours.map { it.weather })
+  if (dayWind != null && !far) Text(dayWind, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
   val label = Words.hourCell(hours[c].weather, hours[c].timeUtc, off)
-  // The hour chosen stays in sight while the page goes down along the frise.
-  Pinned({ Readout(hours[c], Vigil.at(live, hours[c].timeUtc), warningRows, now, off, far, it) }) {
-    FriseCard(hours, c, today = shown == today, spot = spot, seaRows = seaRows, report = report, offsetS = off, dayWind = if (far) Words.dayWind(daily[shown]) else null, label = label) {
-      onChoose(shown, start + it * 3600L)
+  // The hour chosen stays in sight while the page goes down along the frise. A day with no hour at all has nothing to read by the hour.
+  if (hasWeather || seaRows || warningRows > 0 || shown == today)
+    Pinned({ if (hasWeather || warningRows > 0) Readout(hours[c], Vigil.at(live, hours[c].timeUtc), warningRows, now, off, far, hasWeather, it) }) {
+      FriseCard(hours, c, today = shown == today, spot = spot, seaRows = seaRows, report = report, offsetS = off, dayWind = dayWind.takeIf { far }, label = label) {
+        onChoose(shown, start + it * 3600L)
+      }
     }
-  }
   if (seaRows) SeaReadout(hours[c], spot, off)
   DayFoot(p, shown, if (shown == today) now else null, daily[shown])
   when {
@@ -235,6 +240,8 @@ private fun Pinned(head: @Composable (Modifier) -> Unit, body: @Composable () ->
         .onSizeChanged { held = it.height }
         .offset { IntOffset(0, if (scroll == null || top == Int.MAX_VALUE) 0 else (scroll.value + bar - top).coerceIn(0, maxOf(0, whole - held))) }
         .background(VigieColors.palette.grounds.first(), RoundedCornerShape(22.dp))
+        // A touch on it stays on it: without this the frise that passes under would take it and move the hour.
+        .pointerInput(Unit) {}
     )
     body()
   }
@@ -325,15 +332,18 @@ private fun DayBand(days: List<Long>, shown: Long, today: Long, daily: Map<Long,
         verticalArrangement = Arrangement.spacedBy(1.dp),
       ) {
         Text(if (d == today) HomeBoard.todayShort() else "${HomeBoard.dayName(d)} ${HomeBoard.dayOfMonth(d)}", color = if (on) pal.accent else pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1)
-        FamilyIcon(HomeBoard.wmoKind(day?.code), 28.dp, pal)
-        Text(Words.degrees(day?.tmaxC), color = pal.temperature(day?.tmaxC), fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(Words.degrees(day?.tminC), color = pal.temperature(day?.tminC), fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1)
+        if (day?.code != null) FamilyIcon(HomeBoard.wmoKind(day.code), 28.dp, pal) else Spacer(Modifier.size(28.dp))
+        Text(day?.tmaxC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.tmaxC), fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(day?.tminC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.tminC), fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1)
       }
     }
   }
 }
 
-/** The foot of a day: sunrise, sunset and the length of the day, the moon, the highest UV, the hours of sunshine. [nowUtc]: the time, for today (the moon as the Accueil says it), else noon. */
+/**
+ * The foot of a day: sunrise, sunset and the length of the day, the moon, the highest UV, the hours of sunshine; what is not known (no
+ * sunrise in the polar night) is left out. [nowUtc]: the time, for today (the moon as the Accueil says it), else noon.
+ */
 @Composable
 private fun DayFoot(p: PointNow, day: Long, nowUtc: Long?, daily: Day?) {
   val off = p.utcOffsetS
@@ -341,10 +351,10 @@ private fun DayFoot(p: PointNow, day: Long, nowUtc: Long?, daily: Day?) {
   val sun = remember(p.lat, p.lon, off, day) { HomeBoard.sunDay(p, noon) }
   val moon = HomeBoard.moonPhase(nowUtc ?: noon)
   Glass(padding = 14.dp) {
-    Row(Modifier.fillMaxWidth()) {
-      FootCell(stringResource(R.string.day_rise), sun?.rise?.let { Words.clock(it, off) }, Modifier.weight(1f))
-      FootCell(stringResource(R.string.day_set), sun?.set?.let { Words.clock(it, off) }, Modifier.weight(1f))
-      FootCell(stringResource(R.string.day_length), sun?.len?.let(HomeBoard::dayLength), Modifier.weight(1.2f))
+    if (sun != null) Row(Modifier.fillMaxWidth()) {
+      FootCell(stringResource(R.string.day_rise), sun.rise?.let { Words.clock(it, off) }, Modifier.weight(1f))
+      FootCell(stringResource(R.string.day_set), sun.set?.let { Words.clock(it, off) }, Modifier.weight(1f))
+      FootCell(stringResource(R.string.day_length), sun.len?.let(HomeBoard::dayLength), Modifier.weight(1.2f))
     }
     Row(Modifier.fillMaxWidth()) {
       FootCell(stringResource(R.string.day_sun), daily?.sunshineH?.let { HomeBoard.sunHoursText(it, false) }, Modifier.weight(1f))
@@ -356,9 +366,10 @@ private fun DayFoot(p: PointNow, day: Long, nowUtc: Long?, daily: Day?) {
 
 @Composable
 private fun FootCell(name: String, value: String?, modifier: Modifier, more: String? = null) {
+  if (value == null) return Spacer(modifier)
   Column(modifier.semantics(mergeDescendants = true) {}) {
     Text(name.uppercase(Locale.FRENCH), color = VigieColors.Text3, fontSize = fs(11f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(value ?: "—", color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+    Text(value, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
     if (more != null) Text(more, color = VigieColors.Text2, style = MaterialTheme.typography.labelMedium, maxLines = 1)
   }
 }

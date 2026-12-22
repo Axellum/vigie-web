@@ -61,6 +61,7 @@
     <string name="day_previous">Previous day</string>
     <string name="day_next">Next day</string>
     <string name="readout_no_warning">no warning at this hour</string>
+    <string name="readout_no_hour">No forecast at this hour</string>
     <string name="readout_chance">chance %1$d%%</string>
     <string name="day_sea_far">Tide and activities: not worked out this far yet.</string>
     <string name="day_rise">Sunrise</string>
