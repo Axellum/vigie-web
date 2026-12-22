@@ -483,20 +483,22 @@
 								data-testid="route-pace-{pace}"
 								onclick={() => route.setPace(pace)}
 							>
-								{tr(`route.pace.${pace}` as Key)}
+								{tr(`route.${route.hiking ? 'hiking.pace' : 'pace'}.${pace}` as Key)}
 							</button>
 						{/each}
 					</div>
-					<p class="muted small">{tr('route.hiking.paceHint')}</p>
-					<button
-						type="button"
-						class="chip mini-chip breaks-chip"
-						aria-pressed={route.includeBreaks}
-						data-testid="route-hiking-breaks"
-						onclick={() => route.setIncludeBreaks(!route.includeBreaks)}
-					>
-						{tr('route.hiking.breaks')}
-					</button>
+					{#if route.hiking}
+						<p class="muted small">{tr('route.hiking.paceHint')}</p>
+						<button
+							type="button"
+							class="chip mini-chip breaks-chip"
+							aria-pressed={route.includeBreaks}
+							data-testid="route-hiking-breaks"
+							onclick={() => route.setIncludeBreaks(!route.includeBreaks)}
+						>
+							{tr('route.hiking.breaks')}
+						</button>
+					{/if}
 				{/if}
 			</div>
 
@@ -802,7 +804,7 @@
 	{/if}
 
 	<!-- Elevation profile SVG (hiking / traces with elevation) -->
-	{#if route.plan && route.elevationStats && route.elevationStats.minEleM !== null}
+	{#if route.hiking && route.plan && route.elevationStats && route.elevationStats.minEleM !== null}
 		<RouteElevationProfile
 			{lang}
 			points={route.plan.points}
@@ -827,7 +829,7 @@
 			<div class="row-between">
 				<h3 id="route-window-title" class="eyebrow">{tr('route.windowTitle')}</h3>
 				<div class="chips">
-					{#if route.profile === 'foot'}
+					{#if route.hiking && route.profile === 'foot'}
 						<button
 							type="button"
 							class="chip mini-chip"
@@ -919,7 +921,7 @@
 					{/each}
 				</div>
 			{:else}
-				{#if route.profile === 'foot'}
+				{#if route.hiking && route.profile === 'foot'}
 					<div class="chips">
 						<button
 							type="button"
@@ -1005,7 +1007,7 @@
 	{/if}
 
 	<!-- Optional IGN hiking overlays & nearest refuge/shelter -->
-	{#if route.profile === 'foot' && route.plan}
+	{#if route.hiking && route.profile === 'foot' && route.plan}
 		<section
 			class="sub-block"
 			aria-labelledby="route-hiking-overlays-title"

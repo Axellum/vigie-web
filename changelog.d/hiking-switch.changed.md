@@ -1,0 +1,1 @@
+- The hiking mode of a route on foot (elevation profile, whole-day window, breaks, IGN slopes and refuges, 10 m relief) is shown only on a server that sets `VIGIE_HIKING=1`; without it a route on foot is what it was, and the hours of the cells do not carry the three values only that mode reads.

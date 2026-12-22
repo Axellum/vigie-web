@@ -1,3 +1,4 @@
+import { hikingEnabled } from '#lib/server/hiking.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import { ApiError, eventsNow, getHazards, getUncovered, servedCodes } from '#lib/server/vigie.js';
 import type { HazardsData, UncoveredCountry } from '#lib/types.js';
@@ -40,6 +41,8 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 		stale,
 		hazardsReadAt,
 		events: events?.value ?? null,
+		/** The hiking mode of a route on foot, off unless this server shows it. */
+		hiking: hikingEnabled(),
 		now: Math.floor(Date.now() / 1000)
 	};
 };
