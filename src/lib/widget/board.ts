@@ -496,14 +496,23 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 export const ratedPeak = (bars: RainBar[]) => Math.max(0, ...bars.filter((b) => !b.noRate).map((b) => b.r));
 
 /**
- * The strongest rate of the rain of the hour every page writes, mm/h: that of the steps still to come, the one of now at the rate
- * the radar measured (`rainBars`), as the home page and the card; `max_mm_h` of the API when there is no step to read. Null when
- * neither says a rate.
+ * The rain of the hour as every page says it: whether some falls (null when nobody can say) and its strongest rate in mm/h (null
+ * when no rate is known). Both come from the steps still to come, the one of now as the radar measured it (`rainBars`), as the
+ * bars of the home page and of the card; the API's own summary (`rain_expected_60m`, `max_mm_h`), which counts the steps already
+ * past and not the radar, is read only for an answer without steps.
  */
-export function rainPeakOf(w: PointWeather | null, now: number): number | null {
+export function rainOfHour(
+	w: PointWeather | null,
+	now: number
+): { wet: boolean | null; peak: number | null } {
+	const rain = w?.rain;
+	if (!rain) return { wet: null, peak: null };
+	if (!rain.rate5mMmH?.length && !rain.mmPerStep?.length) {
+		return { wet: rain.expected60, peak: rain.maxMmH };
+	}
 	const bars = rainBars(w, now);
 	const peak = ratedPeak(bars);
-	return peak > 0 ? peak : (w?.rain?.maxMmH ?? null);
+	return { wet: bars.length ? bars.some((b) => b.r > 0) : null, peak: peak > 0 ? peak : null };
 }
 
 /**

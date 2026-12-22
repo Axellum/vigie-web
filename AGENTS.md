@@ -48,7 +48,7 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
    Google the one that holds its state (`vigie-google`). Never log a session token, an invitation code or a code
    sent by e-mail; store them as SHA-256 only. A position the visitor gives stays in their browser unless
    they save it in an account: the "near me" page does its matching there, and sends only the position
-   rounded to the API's weather grid (about 5 km), for the weather. Never log it with the visitor's address
+   rounded to the API's weather grid (about 5 km), for the weather and the name of the place. Never log it with the visitor's address
    (the API logs its own requests, which come from the site's container).
 7. **Tests never touch the network.** Unit tests use recorded API answers from `e2e/fixtures/`; the
    end-to-end tests run against `e2e/mock-api.mjs`, which replays them. One exception, OpenFreeMap: the browsers of the

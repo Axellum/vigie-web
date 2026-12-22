@@ -1,10 +1,14 @@
 // The name of a place opened without one (the visitor's position, a link, a click on the map): the place of the search that names
 // it, by the rule of the Android app's place "Ici" (`nearestPlace` in places.ts). The page promises that only a position rounded to
 // the weather grid leaves the browser: that node is what is asked, the site answers with the places that may name a point of the
-// cell, and the one that names the exact point is chosen here. No name when the list cannot be read or no place is near.
+// cell, and the one that names the exact point is chosen here. No name when the list cannot be read or no place is within
+// `NAME_KM`: the page writes the coordinates then (a point at sea is not the town of the coast).
 import type { Lang } from './i18n';
-import { snapToGrid, type Place } from './near';
+import { distanceKm, snapToGrid, type Place } from './near';
 import { nearestPlace, placeName, type PlaceMatch } from './places';
+
+/** The app names a point up to 25 km away; a title of the site, with nothing under it, stops nearer. */
+const NAME_KM = 8;
 
 const keyOf = (p: Place) => `${p.lat},${p.lon}`;
 
@@ -25,8 +29,9 @@ export class PlaceNamer {
 			fetch(`/data/places.json?cell=${node.lat},${node.lon}`, { signal: stop.signal })
 				.then((r) => (r.ok ? r.json() : null))
 				.then((body: { places?: PlaceMatch[] } | null) => {
-					if (body?.places)
-						this.#found = { key: keyOf(at), match: nearestPlace(body.places, at.lat, at.lon) };
+					if (!body?.places) return;
+					const match = nearestPlace(body.places, at.lat, at.lon);
+					this.#found = { key: keyOf(at), match: match && distanceKm(at, match) <= NAME_KM ? match : null };
 				})
 				.catch(() => {
 					// The place keeps its coordinates.

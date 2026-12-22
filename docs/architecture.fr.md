@@ -49,7 +49,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   moins de 2 km quand une côte simplifiée laisse le lieu dehors, comme les marges de l'API) et les dangers dans le rayon.
   Le pays où se trouve le lieu vient de frontières simplifiées (`src/lib/data/borders.json`, tous les pays des
   frontières du monde de l'API, les frontières terrestres de la France et de la Guyane venant de l'IGN ; 216 ko en Brotli,
-  chargés avec le premier lieu). Seule la météo a besoin du serveur : la
+  chargés avec le premier lieu). Seuls la météo et le nom d'une position ont besoin du serveur : la
   page envoie la position arrondie à la grille météo de l'API (0,05°, environ 5 km), et le serveur met en cache chaque
   point de grille et borne les requêtes qui atteignent l'API (`docs/configuration.fr.md`, « Météo par lieu »). Ce que le
   navigateur sait d'un lieu vit dans `src/lib/placeState.svelte.ts` (les vigilances, les dangers, la météo, la marée et

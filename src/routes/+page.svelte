@@ -744,7 +744,7 @@
 	const dark = $derived(siteTheme.dark ?? false);
 
 	// --- "here": a place of the visitor's (their position or a place searched), its cards in the side panel, the map on it ------
-	// The place is in the address (`#lat,lon,km`, as on "near me") and never leaves the browser but rounded, for the weather.
+	// The place is in the address (`#lat,lon,km`, as on "near me") and never leaves the browser but rounded, for the weather and its name.
 	const HERE_KM = 50;
 	let herePlace = $state<Place | null>(null);
 	let hereName = $state<string | null>(null);
@@ -785,7 +785,7 @@
 	});
 	// The same name as on the place's page and the home page (the rule of the app); the town drawn nearest until it is read.
 	const hereNamer = new PlaceNamer(
-		() => (hereOn && !hereName ? herePlace : null),
+		() => (hereName ? null : herePlace),
 		() => lang
 	);
 	const herePlaceName = $derived(hereName ?? hereNamer.name ?? hereTown);
