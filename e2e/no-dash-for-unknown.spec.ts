@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type Page } from './test';
 import { openRow } from './near';
 
@@ -5,6 +7,9 @@ import { openRow } from './near';
 // inconnue », as on the card). The recorded answer of the point (e2e/fixtures/point.json), with its values of now and of its days
 // unknown: on the weather card of `/near` (its figures and its detail) and on the now of `/home`.
 const DASH = /[–—]/;
+const RECORDED: number = JSON.parse(
+	readFileSync(join(import.meta.dirname, 'fixtures', 'point.json'), 'utf-8')
+).server_utc;
 
 /** The site's point with its values of now unknown, and those of its days too when `days`: only the dates kept. */
 async function unknown(page: Page, days: boolean) {
@@ -28,6 +33,8 @@ test('the weather card of a place writes no dash for its values of now and of it
 	page
 }) => {
 	await unknown(page, true);
+	// On the day of the recording: its days are to come, so that a dash would show.
+	await page.clock.setFixedTime(new Date(RECORDED * 1000));
 	await page.goto('/near#42.306,9.15,300');
 	const weather = await openRow(page, 'weather');
 	await expect(weather.locator('.weather-origin')).toBeVisible({ timeout: 15_000 });

@@ -29,7 +29,8 @@
 		stormColour,
 		stormKey,
 		tempColour,
-		wmoKind
+		wmoKind,
+		todayOf
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
 	import { dayRainColour, rainTone } from '#lib/widget/stripTones.js';
@@ -49,7 +50,7 @@
 	const c = $derived(w?.current ?? null);
 	const hour0 = $derived(w?.hourly?.find((h) => h.t <= now && now < h.t + 3600) ?? null);
 	const kind = $derived(atNight(wmoKind(c?.code ?? hour0?.weatherCode), hour0?.isDay !== false));
-	const today = $derived(w?.daily[0] ?? null);
+	const today = $derived(todayOf(w, now));
 
 	// --- the rain of the hour
 	const bars = $derived(rainBars(w, now));
@@ -119,7 +120,11 @@
 	const trend = $derived(pressureTrend(pressure, now));
 
 	// --- the next days
-	const days = $derived(dayColumns(w, now, lang, 6).slice(1));
+	const days = $derived(
+		dayColumns(w, now, lang, 6)
+			.filter((d) => !d.today)
+			.slice(0, 5)
+	);
 </script>
 
 {#if w && c}

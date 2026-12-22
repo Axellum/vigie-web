@@ -240,6 +240,19 @@ describe('the days', () => {
 		expect(days[0].kind).toBe('pluie');
 		expect(dayColumns(place({ daily: [] }), NOW, 'fr')).toEqual([]);
 	});
+
+	it('name no other day so when today has no temperature', () => {
+		const cut = place({
+			daily: place().daily.map((d) => (d.date === '2026-11-27' ? { ...d, tminC: null } : d))
+		});
+		expect(dayColumns(cut, NOW, 'fr', 3).map((d) => [d.name, d.today])).toEqual([
+			['Sam 28', false],
+			['Dim 29', false],
+			['Lun 30', false]
+		]);
+		// After the box of the hour the columns start from tomorrow, which must not be taken off in the place of today.
+		expect(friseColumns(cut, NOW, 'fr', 'days', 3, true).map((d) => d.name)).toEqual(['Sam', 'Dim', 'Lun']);
+	});
 });
 
 describe('the rain of the hour', () => {

@@ -52,7 +52,8 @@
 		boltSvg,
 		stormColour,
 		stormKey,
-		wmoKind
+		wmoKind,
+		todayOf
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
 	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
@@ -183,9 +184,9 @@
 	);
 	/** The figures under the sentence: now, the rain of today, its strongest gust when it is worth one. */
 	const figures = $derived.by(() => {
-		const d = days[0];
+		const d = todayOf(w, now);
 		// A figure and its unit stay on one line.
-		const mm = d?.mm != null && d.mm >= 0.1 ? mmWords(lang, d.mm).replace(' ', '\u00a0') : null;
+		const mm = d?.rainMm != null && d.rainMm >= 0.1 ? mmWords(lang, d.rainMm).replace(' ', '\u00a0') : null;
 		const gust =
 			d?.gustMaxKmh != null && gustWritten(d.windMaxKmh, d.gustMaxKmh)
 				? f.wind(d.gustMaxKmh).replace(' ', '\u00a0')
@@ -447,9 +448,9 @@
 				</header>
 				{#if days.length}
 					<ol>
-						{#each days as d, i (d.date)}
+						{#each days as d (d.date)}
 							{@const bar = rainBarWidth(days, d.mm)}
-							<li class:today={i === 0}>
+							<li class:today={d.today}>
 								<span class="name"
 									><a href={dayHref(hash, d.date)}>{d.name}</a>{#if d.storm}<span
 											class="bolt-of"

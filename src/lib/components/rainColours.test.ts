@@ -19,7 +19,7 @@ import {
 } from '../widget/stripTones';
 import type { PlaceState } from '../placeState.svelte';
 import { readSiteTheme, siteTheme } from '../siteTheme.svelte';
-import { boardPalette } from '../widget/board';
+import { boardPalette, todayAt } from '../widget/board';
 import { DEFAULT_UNITS } from '../units';
 import type { SpotStationReading } from '../stations';
 import CoastalStation from './CoastalStation.svelte';
@@ -279,7 +279,8 @@ describe('the colour rendered', () => {
 		it(`in the board of a place, ${theme}: its day from 0.5 mm by its wettest hour, its hour by its peak`, () => {
 			const board = (rainMm: number, rainPeakMmH: number) => {
 				const w = rainy();
-				w.daily[0] = { ...w.daily[0], rainMm, rainPeakMmH };
+				// The board reads its own clock: the day is the real today at the place.
+				w.daily[0] = { ...w.daily[0], date: todayAt(w, Date.now() / 1000), rainMm, rainPeakMmH };
 				const state = {
 					lang: 'fr',
 					units: 'metric',
@@ -295,6 +296,22 @@ describe('the colour rendered', () => {
 			expect(wet.find((g) => g.text === `${number('fr', 6.4)} mm`)?.colour).toBe(hex(dayRainTone(theme, 3)));
 			// 0.3 mm is no wet day: written, without colour.
 			expect(board(0.3, 3).some((g) => g.text === `${number('fr', 0.3)} mm`)).toBe(false);
+		});
+
+		it(`in the board of a place, ${theme}: an answer that starts tomorrow says nothing of today`, () => {
+			const w = rainy();
+			const tomorrow = todayAt(w, Date.now() / 1000 + 86_400);
+			w.daily = [{ ...w.daily[0], date: tomorrow, rainMm: 6.4, rainPeakMmH: 3, tmaxC: 20, tminC: 14 }];
+			const state = {
+				lang: 'fr',
+				units: 'metric',
+				w,
+				order: [],
+				tide: null,
+				readAt: NOW
+			} as unknown as PlaceState;
+			const { body } = render(HereBoard, { props: { state, dark: theme === 'dark' } });
+			expect(body).not.toMatch(/aujourd.hui/i);
 		});
 
 		it(`in the loupe, ${theme}: a wet day by its wettest hour, on the ground of the loupe`, () => {
