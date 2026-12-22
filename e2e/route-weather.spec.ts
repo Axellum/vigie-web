@@ -192,3 +192,57 @@ test('route weather: local GPX trace import and Google Maps link confirmation fl
 
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
+
+test('hiking mode: elevation profile SVG, 06:00-18:00 window with zero extra weather fetches, and IGN shelters disclaimer', async ({
+	page
+}) => {
+	const errors = collectErrors(page);
+	let weatherCalls = 0;
+	page.on('request', (req) => {
+		if (req.url().includes('/api/route/weather')) weatherCalls++;
+	});
+
+	await page.addInitScript(() =>
+		localStorage.setItem(
+			'vigie-relief-map',
+			JSON.stringify({ on: false, contours: false, photo: false, details: false })
+		)
+	);
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
+	await openLayers(page, 'Trajet');
+	await page.getByTestId('route-profile-foot').click();
+
+	const gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1"><trk><trkseg>
+  <trkpt lat="45.9800" lon="6.8900"><ele>1460</ele></trkpt>
+  <trkpt lat="45.9817" lon="6.8919"><ele>2350</ele></trkpt>
+  <trkpt lat="45.9900" lon="6.8980"><ele>1875</ele></trkpt>
+</trkseg></trk></gpx>`;
+	await page.getByTestId('route-import-file').setInputFiles({
+		name: 'lac-blanc.gpx',
+		mimeType: 'application/gpx+xml',
+		buffer: Buffer.from(gpx, 'utf-8')
+	});
+
+	await expect(page.getByTestId('route-elevation-profile')).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByTestId('route-elevation-profile')).toContainText('1460–2350 m');
+	const callsAfterImport = weatherCalls;
+
+	// Color mode toggles stay purely in memory (0 extra weather calls).
+	await page.getByTestId('route-profile-mode-windchill').click();
+	await page.getByTestId('route-profile-mode-sun').click();
+	await page.getByTestId('route-window-mode-mountain').click();
+	await expect(page.getByTestId('route-mountain-slots').locator('button')).toHaveCount(25);
+	await page.getByTestId('route-mountain-slots').locator('button').nth(4).click();
+	expect(weatherCalls).toBe(callsAfterImport);
+
+	// Enabling IGN shelters displays the nearest refuge with the mandatory non-routed / unverified disclaimer.
+	await page.getByTestId('route-toggle-shelters').click();
+	const nearest = page.getByTestId('route-nearest-shelter');
+	await expect(nearest).toBeVisible({ timeout: 10_000 });
+	await expect(nearest).toContainText('Refuge du Lac Blanc');
+	await expect(nearest).toContainText(/not verified|non vérifiés/i);
+
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});

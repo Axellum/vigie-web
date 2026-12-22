@@ -1922,6 +1922,10 @@
 		if (routeOn && route.weather) {
 			for (const c of route.weather.attributions) list.push(c);
 		}
+		if (routeOn && route.profile === 'foot' && route.slopesLayerOn)
+			list.push(tr('route.hiking.slopesCredit'));
+		if (routeOn && route.profile === 'foot' && route.sheltersLayerOn && route.shelters?.attribution)
+			list.push(route.shelters.attribution);
 		if (beachFlagsOn && beachesMap?.attribution) list.push(beachesMap.attribution);
 		if (skiOn && skiSummary?.attribution) list.push(skiSummary.attribution);
 		if (skiPistesSession?.status === 'ok' && skiPistesSession.data?.attribution)
@@ -2338,6 +2342,11 @@
 			place={hereOn ? hereState.mapPlace : null}
 			routeLine={routeOn ? route.routeLine : null}
 			routeStops={routeOn ? route.routeStops : null}
+			hikingSlopes={routeOn && route.profile === 'foot' && route.slopesLayerOn
+				? { credit: tr('route.hiking.slopesCredit') }
+				: null}
+			routeShelters={routeOn ? route.routeSheltersGeoJson : null}
+			routeBailoutLine={routeOn ? route.routeBailoutLineGeoJson : null}
 			onpick={routeOn && route.pickWaypointIndex !== null
 				? (at) => route.pickWaypointOnMap(at)
 				: skyOn

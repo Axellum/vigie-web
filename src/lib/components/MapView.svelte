@@ -60,6 +60,7 @@
 		RELIEF_PREFIX
 	} from '#lib/ign.js';
 	import { reliefPieces, type ReliefOnMap } from '#lib/relief.js';
+	import { HIKING_SLOPES_PREFIX, hikingSlopesPieces, type HikingSlopesOnMap } from '#lib/hikingLayers.js';
 	import { buildingsOverPhoto, photoPieces, waterOverPhoto, type PhotoOnMap } from '#lib/aerialPhoto.js';
 	import { detailsPieces, type DetailsOnMap } from '#lib/mapDetails.js';
 	import { dotRadius, layoutSpots, LABEL_OFFSET, verdictClass, type SeaPin } from '#lib/sea/map.js';
@@ -155,6 +156,12 @@
 		routeLine?: FeatureCollection | null;
 		/** Route timed stops / placed waypoints (`properties.index`, `kind`, `risk`, `selected`). */
 		routeStops?: FeatureCollection | null;
+		/** Optional IGN mountain slopes overlay (`GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN`). */
+		hikingSlopes?: HikingSlopesOnMap | null;
+		/** Nearby IGN mountain refuges and shelters (`hikingShelters.ts`). */
+		routeShelters?: FeatureCollection | null;
+		/** Indicative straight-line bailout line to the nearest refuge/shelter. */
+		routeBailoutLine?: FeatureCollection | null;
 		/** Viewport-filtered beach surveillance flag pins (`beachesMap.ts`). */
 		beachPins?: FeatureCollection | null;
 		/** Viewport-filtered snow-proportional ski area pins (`skiAreas.ts`). */
@@ -231,6 +238,9 @@
 		sargassum = null,
 		routeLine = null,
 		routeStops = null,
+		hikingSlopes = null,
+		routeShelters = null,
+		routeBailoutLine = null,
 		beachPins = null,
 		skiPins = null,
 		skiPistes = null,
@@ -443,6 +453,8 @@
 	const tideData = () => tides ?? EMPTY;
 	const routeLineData = () => routeLine ?? EMPTY;
 	const routeStopsData = () => routeStops ?? EMPTY;
+	const routeSheltersData = () => routeShelters ?? EMPTY;
+	const routeBailoutLineData = () => routeBailoutLine ?? EMPTY;
 	const beachPinsData = () => beachPins ?? EMPTY;
 	const skiPinsData = () => skiPins ?? EMPTY;
 	const skiPistesData = () => skiPistes ?? EMPTY;
@@ -856,6 +868,7 @@
 
 	// The relief: what is drawn now (its contour lines, the theme, the credit), so that a page that gives the same again changes nothing.
 	let reliefKey: string | null = null;
+	let hikingSlopesKey: string | null = null;
 
 	// The aerial photo and the details: the same, each with its key.
 	let photoKey: string | null = null;
@@ -880,6 +893,20 @@
 		if (!relief) return;
 		const before = ignBefore(layers, RELIEF_PREFIX);
 		for (const piece of reliefPieces(relief, currentTheme)) {
+			map.addSource(piece.id, piece.source);
+			map.addLayer(piece.layer as Parameters<MlMap['addLayer']>[0], before);
+		}
+	}
+
+	function syncHikingSlopes() {
+		if (!map || !overlayAdded) return;
+		const nextKey = hikingSlopes ? `${currentTheme}|${hikingSlopes.credit}` : null;
+		if (nextKey === hikingSlopesKey) return;
+		removeIgn(HIKING_SLOPES_PREFIX);
+		hikingSlopesKey = nextKey;
+		if (!hikingSlopes) return;
+		const before = firstRouteOrLabels();
+		for (const piece of hikingSlopesPieces(hikingSlopes, currentTheme)) {
 			map.addSource(piece.id, piece.source);
 			map.addLayer(piece.layer as Parameters<MlMap['addLayer']>[0], before);
 		}
@@ -1352,6 +1379,7 @@
 		overlayAdded = true;
 		// A new style has none of the IGN's layers: drawn again, under the rivers and roads of the base map.
 		reliefKey = null;
+		hikingSlopesKey = null;
 		photoKey = null;
 		detailsKey = null;
 		hiddenByPhoto.clear();
@@ -1363,6 +1391,8 @@
 		syncRadar();
 		map.addSource('route-line', { type: 'geojson', data: routeLineData() });
 		map.addSource('route-stops', { type: 'geojson', data: routeStopsData() });
+		map.addSource('route-bailout', { type: 'geojson', data: routeBailoutLineData() });
+		map.addSource('route-shelters', { type: 'geojson', data: routeSheltersData() });
 		map.addSource('ski-lifts', { type: 'geojson', data: skiLiftsData() });
 		map.addSource('ski-pistes', { type: 'geojson', data: skiPistesData() });
 		addUnderRain({
@@ -1460,6 +1490,49 @@
 				'circle-stroke-width': ['case', ['==', ['get', 'selected'], true], 3, 2]
 			}
 		});
+		addUnderRain({
+			id: 'vigie-route-bailout-line',
+			type: 'line',
+			source: 'route-bailout',
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: {
+				'line-color': '#d97706',
+				'line-width': 2.5,
+				'line-dasharray': [2, 2],
+				'line-opacity': 0.9
+			}
+		});
+		addUnderRain({
+			id: 'vigie-route-shelters',
+			type: 'circle',
+			source: 'route-shelters',
+			paint: {
+				'circle-radius': ['case', ['==', ['get', 'nearest'], true], 7, 4.5],
+				'circle-color': ['match', ['get', 'kind'], 'refuge', '#b45309', '#0f766e'],
+				'circle-stroke-color': ['case', ['==', ['get', 'nearest'], true], css('--ink'), css('--surface')],
+				'circle-stroke-width': ['case', ['==', ['get', 'nearest'], true], 2.5, 1.5]
+			}
+		});
+		map.addLayer({
+			id: 'vigie-route-shelters-label',
+			type: 'symbol',
+			source: 'route-shelters',
+			minzoom: 11,
+			filter: ['!=', ['get', 'name'], ''],
+			layout: {
+				'text-field': ['get', 'name'],
+				'text-font': ['Noto Sans Regular'],
+				'text-size': 11,
+				'text-offset': [0, 1.1],
+				'text-anchor': 'top'
+			},
+			paint: {
+				'text-color': css('--ink'),
+				'text-halo-color': css('--surface'),
+				'text-halo-width': 1.2
+			}
+		});
+		syncHikingSlopes();
 		map.addLayer({
 			id: 'place-radius',
 			type: 'line',
@@ -2486,6 +2559,10 @@
 		if (ready) syncRelief();
 	});
 	$effect(() => {
+		void hikingSlopes;
+		if (ready) syncHikingSlopes();
+	});
+	$effect(() => {
 		void photo;
 		if (ready) syncPhoto();
 	});
@@ -2580,6 +2657,16 @@
 		void routeStops;
 		if (ready && map?.getSource('route-stops'))
 			(map.getSource('route-stops') as GeoJSONSource).setData(routeStopsData());
+	});
+	$effect(() => {
+		void routeShelters;
+		if (ready && map?.getSource('route-shelters'))
+			(map.getSource('route-shelters') as GeoJSONSource).setData(routeSheltersData());
+	});
+	$effect(() => {
+		void routeBailoutLine;
+		if (ready && map?.getSource('route-bailout'))
+			(map.getSource('route-bailout') as GeoJSONSource).setData(routeBailoutLineData());
 	});
 	$effect(() => {
 		void beachPins;

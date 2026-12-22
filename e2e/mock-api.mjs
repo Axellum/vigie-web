@@ -542,6 +542,12 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, 'beaches-map.json')));
 		return;
 	}
+	// Offline French mountain refuges & shelters catalog (`GET /v1/hiking/shelters/map`, ADR 0110).
+	if (url.pathname === '/v1/hiking/shelters/map') {
+		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' });
+		res.end(readFileSync(join(dir, 'hiking-shelters-map.json')));
+		return;
+	}
 	// Precomputed snow model summary for ski areas (`GET /v1/ski/snow-summary`, vigie-api#263).
 	if (url.pathname === '/v1/ski/snow-summary') {
 		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=900' });

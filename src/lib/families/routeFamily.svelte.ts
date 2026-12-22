@@ -8,8 +8,10 @@ import type { GustHailPlace } from '../gustHail';
 import type { RainSoonPlace } from '../rainSoon';
 import {
 	applyHikingTiming,
+	applyHikingTimingWithBreaks,
 	classifySampleRisk,
 	colorRouteSegments,
+	computeElevationStats,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -19,6 +21,7 @@ import {
 	ROUTE_MIN_WAYPOINTS,
 	sampleRoute,
 	simplifyDouglasPeucker,
+	type HikingPacePreset,
 	type RoutePace,
 	type RoutePoint3D,
 	type RouteProfile,
@@ -28,6 +31,26 @@ import {
 	type RouteWeatherSample,
 	type RouteWaypoint
 } from '../route';
+import {
+	buildBailoutLineGeoJson,
+	buildRouteSheltersGeoJson,
+	filterSheltersNearBox,
+	unavailableHikingShelters,
+	type HikingSheltersData
+} from '../hikingShelters';
+import {
+	detectExposedRidge,
+	evaluateHikingSampleAt,
+	evaluateMountainDayWindow,
+	computeRidgeCutoff,
+	nearestShelter,
+	type HikingSampleEvaluation,
+	type HikingSampleInput,
+	type HikingSeasonMode,
+	type HikingWeatherHour,
+	type MountainDayWindowResult,
+	type NearestShelterResult
+} from '../routeHiking';
 import { evaluateRouteWindow, type RouteWindowResult, type WindowMode } from '../routeWindow';
 import type { TownWeather } from '../townWeather';
 import type { WarningSummary } from '../types';
@@ -378,6 +401,15 @@ export class RouteFamily {
 	windowMode = $state<WindowMode>('soon');
 	selectedDeltaMin = $state(0);
 
+	// Hiking mode state (ADR 0110) — opt-in defaults keep existing car/bike/30-min behaviour intact.
+	includeBreaks = $state(false);
+	windowView = $state<'30m' | 'mountain_day'>('30m');
+	profileColorMode = $state<'risk' | 'windchill' | 'sun' | 'time'>('risk');
+	slopesLayerOn = $state(false);
+	sheltersLayerOn = $state(false);
+	sheltersStatus = $state<'idle' | 'loading' | 'ok' | 'unavailable'>('idle');
+	shelters = $state<HikingSheltersData | null>(null);
+
 	gmapsImport = $state<{
 		status: 'idle' | 'loading' | 'confirm' | 'error';
 		result: GmapsParseResult | null;
@@ -537,6 +569,156 @@ export class RouteFamily {
 		return [minLon, minLat, maxLon, maxLat];
 	});
 
+	readonly hikingPreset = $derived<HikingPacePreset>(
+		this.pace === 'slow' ? 'relaxed' : this.pace === 'fast' ? 'brisk' : 'classic'
+	);
+
+	readonly elevationStats = $derived.by(() => (this.plan ? computeElevationStats(this.plan.points) : null));
+
+	readonly #hourlyByCell = $derived.by((): Record<string, readonly HikingWeatherHour[]> => {
+		const out: Record<string, readonly HikingWeatherHour[]> = {};
+		const pts = this.weather?.cellSeries.points;
+		if (!pts) return out;
+		for (const [k, tw] of Object.entries(pts)) {
+			if (tw?.hourly?.length) out[k] = tw.hourly;
+		}
+		return out;
+	});
+
+	readonly #dayMeta = $derived.by(
+		(): {
+			dayStartUtc: number;
+			seasonMode: HikingSeasonMode;
+			flatSunriseUtc: number | null;
+			flatSunsetUtc: number | null;
+		} => {
+			const pts = this.weather?.cellSeries.points;
+			const first = pts ? Object.values(pts)[0] : undefined;
+			const offsetS = first?.utcOffsetS ?? 0;
+			const localMs = (this.departureUtc + offsetS) * 1000;
+			const d = new Date(localMs);
+			const dayStartLocalS = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 1000;
+			const dayStartUtc = dayStartLocalS - offsetS;
+			const month = d.getUTCMonth();
+			const seasonMode: HikingSeasonMode =
+				month === 11 || month <= 2 ? 'winter' : month >= 5 && month <= 8 ? 'summer' : 'shoulder';
+
+			let flatSunriseUtc: number | null = null;
+			let flatSunsetUtc: number | null = null;
+			if (first?.hourly?.length) {
+				const dayEndUtc = dayStartUtc + 86_400;
+				for (const h of first.hourly) {
+					if (h.t < dayStartUtc || h.t >= dayEndUtc) continue;
+					if (h.isDay === true) {
+						if (flatSunriseUtc === null) flatSunriseUtc = h.t;
+						flatSunsetUtc = h.t + 3600;
+					}
+				}
+			}
+			return { dayStartUtc, seasonMode, flatSunriseUtc, flatSunsetUtc };
+		}
+	);
+
+	readonly hikingSampleInputs = $derived.by((): HikingSampleInput[] => {
+		if (!this.plan) return [];
+		const maxEleM = this.elevationStats?.maxEleM ?? null;
+		const warnByIndex = new Map((this.weather?.samples ?? []).map((ws) => [ws.index, ws.warnings]));
+		return this.plan.samples.map((s) => ({
+			index: s.index,
+			lat: s.lat,
+			lon: s.lon,
+			eleM: s.eleM,
+			distM: s.distM,
+			offsetS: s.offsetS,
+			cell005: s.cell005,
+			isRidge: detectExposedRidge(null, s.eleM, maxEleM),
+			warnings: warnByIndex.get(s.index) ?? []
+		}));
+	});
+
+	readonly hikingEvaluations = $derived.by((): HikingSampleEvaluation[] => {
+		if (!this.plan || !this.weather) return [];
+		const inputs = this.hikingSampleInputs;
+		if (inputs.length === 0) return [];
+		const meta = this.#dayMeta;
+		const ridgeCells = new Set<string>();
+		for (const s of inputs) if (s.isRidge) ridgeCells.add(s.cell005);
+		const cutoff = computeRidgeCutoff(this.#hourlyByCell, ridgeCells, meta.dayStartUtc);
+		return inputs.map((s) =>
+			evaluateHikingSampleAt(
+				s,
+				this.effectiveDepartureUtc + s.offsetS,
+				this.#hourlyByCell,
+				undefined,
+				cutoff,
+				meta.flatSunsetUtc
+			)
+		);
+	});
+
+	readonly mountainDayResult = $derived.by((): MountainDayWindowResult | null => {
+		if (this.profile !== 'foot' || !this.plan || !this.weather) return null;
+		const meta = this.#dayMeta;
+		const baseLocalMin = Math.round((this.departureUtc - meta.dayStartUtc) / 60);
+		const baseDepartureMin = Math.min(1080, Math.max(360, Math.round(baseLocalMin / 30) * 30));
+		return evaluateMountainDayWindow({
+			samples: this.hikingSampleInputs,
+			hourlyByCell: this.#hourlyByCell,
+			dayStartUtc: meta.dayStartUtc,
+			seasonMode: meta.seasonMode,
+			flatSunriseUtc: meta.flatSunriseUtc,
+			flatSunsetUtc: meta.flatSunsetUtc,
+			baseDepartureMin
+		});
+	});
+
+	readonly nearbyShelters = $derived.by(() => {
+		if (this.profile !== 'foot' || !this.plan || !this.routeFrame || this.shelters?.status !== 'ok') {
+			return [];
+		}
+		return filterSheltersNearBox(this.shelters.shelters, this.routeFrame);
+	});
+
+	readonly activeSampleForBailout = $derived.by((): RouteSample | null => {
+		if (!this.plan || this.plan.samples.length === 0) return null;
+		if (this.selectedSampleIndex !== null) {
+			const hit = this.plan.samples.find((s) => s.index === this.selectedSampleIndex);
+			if (hit) return hit;
+		}
+		let summit: RouteSample | null = null;
+		for (const s of this.plan.samples) {
+			if (s.eleM !== null && (summit === null || summit.eleM === null || s.eleM > summit.eleM)) {
+				summit = s;
+			}
+		}
+		return summit ?? this.plan.samples[Math.floor(this.plan.samples.length / 2)];
+	});
+
+	readonly nearestShelterResult = $derived.by((): NearestShelterResult | null => {
+		if (this.profile !== 'foot' || !this.activeSampleForBailout || this.nearbyShelters.length === 0) {
+			return null;
+		}
+		const s = this.activeSampleForBailout;
+		return nearestShelter(s.lat, s.lon, s.eleM, this.nearbyShelters);
+	});
+
+	readonly routeSheltersGeoJson = $derived.by((): FeatureCollection | null => {
+		if (this.profile !== 'foot' || !this.sheltersLayerOn || this.nearbyShelters.length === 0) return null;
+		return buildRouteSheltersGeoJson(this.nearbyShelters, this.nearestShelterResult?.id ?? null);
+	});
+
+	readonly routeBailoutLineGeoJson = $derived.by((): FeatureCollection | null => {
+		if (
+			this.profile !== 'foot' ||
+			!this.sheltersLayerOn ||
+			!this.activeSampleForBailout ||
+			!this.nearestShelterResult
+		) {
+			return null;
+		}
+		return buildBailoutLineGeoJson(this.activeSampleForBailout, this.nearestShelterResult);
+	});
+
 	setWaypoint(index: number, wp: RouteWaypoint | null): void {
 		if (index < 0 || index >= ROUTE_MAX_WAYPOINTS) return;
 		const next = [...this.waypoints];
@@ -607,19 +789,78 @@ export class RouteFamily {
 		}
 	}
 
+	#retimeFootPlan(): void {
+		if (this.profile !== 'foot' || !this.plan) return;
+		const preset = this.hikingPreset;
+		const timed = this.includeBreaks
+			? applyHikingTimingWithBreaks(this.plan.points, { preset })
+			: preset === 'brisk'
+				? applyHikingTimingWithBreaks(this.plan.points, {
+						preset: 'brisk',
+						shortBreakEveryS: 0,
+						summitBreakS: 0
+					})
+				: applyHikingTiming(this.plan.points, this.pace);
+		const totalDurationS = Math.max(1, timed.totalDurationS);
+		this.plan = {
+			...this.plan,
+			points: timed.points,
+			nominalDurationS: totalDurationS,
+			samples: sampleRoute(timed.points, totalDurationS, 'foot')
+		};
+		void this.fetchWeather();
+	}
+
 	setPace(next: RoutePace): void {
 		if (this.pace === next) return;
 		this.pace = next;
-		if (this.profile === 'foot' && this.plan) {
-			const hiking = applyHikingTiming(this.plan.points, next);
-			const totalDurationS = Math.max(1, hiking.totalDurationS);
-			this.plan = {
-				...this.plan,
-				points: hiking.points,
-				nominalDurationS: totalDurationS,
-				samples: sampleRoute(hiking.points, totalDurationS, 'foot')
-			};
-			void this.fetchWeather();
+		this.#retimeFootPlan();
+	}
+
+	setIncludeBreaks(on: boolean): void {
+		if (this.includeBreaks === on) return;
+		this.includeBreaks = on;
+		this.#retimeFootPlan();
+	}
+
+	setWindowView(next: '30m' | 'mountain_day'): void {
+		if (this.windowView === next) return;
+		this.windowView = next;
+		this.selectedDeltaMin = 0;
+	}
+
+	selectMountainSlot(departureUtc: number): void {
+		this.selectedDeltaMin = Math.round((departureUtc - this.departureUtc) / 60);
+	}
+
+	setSlopesLayer(on: boolean): void {
+		this.slopesLayerOn = on;
+	}
+
+	async setSheltersLayer(on: boolean): Promise<void> {
+		this.sheltersLayerOn = on;
+		if (on && this.sheltersStatus === 'idle') {
+			await this.loadShelters();
+		}
+	}
+
+	async loadShelters(): Promise<void> {
+		if (this.sheltersStatus === 'loading' || this.sheltersStatus === 'ok') return;
+		this.sheltersStatus = 'loading';
+		try {
+			const res = await this.#fetcher('/data/hiking/shelters.json');
+			if (!res.ok) throw new Error(String(res.status));
+			const body = (await res.json()) as HikingSheltersData;
+			if (body?.status === 'ok' && Array.isArray(body.shelters)) {
+				this.shelters = body;
+				this.sheltersStatus = 'ok';
+			} else {
+				this.shelters = unavailableHikingShelters();
+				this.sheltersStatus = 'unavailable';
+			}
+		} catch {
+			this.shelters = unavailableHikingShelters();
+			this.sheltersStatus = 'unavailable';
 		}
 	}
 
