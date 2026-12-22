@@ -195,7 +195,7 @@ async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promis
 	// Each place finds its own zone. Of two at one point, the place that stayed goes before the one that has just come, and
 	// a zone goes to its name first.
 	const own = new Map<AppPlace, (typeof zones)[number]>();
-	const staying: typeof zones = [];
+	const staying: (typeof zones)[number][] = [];
 	const claim = (p: AppPlace, named: boolean) => {
 		const zone = zones.find((z) => !staying.includes(z) && same(z, p) && (!named || z.name === p.name));
 		if (own.has(p) || !zone) return;
