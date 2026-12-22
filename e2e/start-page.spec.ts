@@ -224,7 +224,7 @@ test('the start page writes the hours at the clock of the place, not the readerâ
 	await expect(rain.locator('text.lbl').first()).toHaveText(/^18\s?h\s?15$/);
 });
 
-// The quarter hours of the rain of the hour in the class of the radar of their rate (four times their amount), in the theme of
+// The quarter hours of the rain of the hour in the class of their rate (four times their amount), in the theme of
 // the visitor; one written 0 in the ink of its line, never in a colour (the recorded steps, the third quarter dry).
 for (const scheme of ['dark', 'light'] as const)
 	test(`the quarter hours of the rain of the hour are in the colours of their rates, ${scheme}`, async ({

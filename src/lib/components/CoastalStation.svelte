@@ -118,7 +118,7 @@
 				{/if}
 				{#if m.precip6mMm != null}
 					<div>
-						<!-- The rain of 6 minutes in the colour of the class of the radar of its rate, as the card's. -->
+						<!-- The rain of 6 minutes in the colour of the class of its rate, as the card's. -->
 						<p class="fig data" style:color={rainTone(siteTheme.tone, m.precip6mMm, 6)}>
 							{number(lang, m.precip6mMm, 1)} mm
 						</p>

@@ -1157,7 +1157,7 @@
 								{#if ws.rainMmH !== null}
 									{@const [before, after] = tr('route.stopRain', { mm: '\u0000' }).split('\u0000')}
 									<span>
-										<!-- The rate in the colour of its class of the radar, as the card's; the word in the ink of the panel. -->
+										<!-- The rate in the colour of its class, as the card's; the word in the ink of the panel. -->
 										{before}<span style:color={rainTone(siteTheme.tone, ws.rainMmH)}
 											>{number(lang, ws.rainMmH, 1)}</span
 										>{after}

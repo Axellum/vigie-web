@@ -50,7 +50,7 @@ vides.
   site ne garde pas).
 - **Là où la carte ne dessine pas de page d'accueil de la France** (hors de France, ou quand l'API est revenue à une
   autre prévision que celle de Météo-France), les widgets moyen et grand montrent la frise, plus grande, plutôt qu'une carte
-  avec les seules vigilances ; le grand ajoute les jours, à partir d'aujourd'hui, sous la phrase de la pluie.
+  aux tuiles moins nombreuses ; le grand ajoute les jours, à partir d'aujourd'hui, sous la phrase de la pluie.
 - **Un spot de surf** (un `spot` sans lieu) : les verdicts de ses quatre activités pour les douze prochaines heures, issus
   du même modèle que les écrans de télévision (`/tv`), sa houle et sa prochaine marée. « Règles de Vigie, pas pour la
   sécurité » est écrit dessous. Avec un lieu, le spot n'est plus dessiné ; l'appli le reçoit quand même dans le résumé. Un

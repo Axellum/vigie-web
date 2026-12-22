@@ -415,7 +415,8 @@
 								>
 								<!-- A bar on the wet days only; a dry day keeps its room, so that the days stay in line. -->
 								<span class="rainbar" class:dry={bar == null} aria-hidden="true"
-									><span style:width="{bar ?? 0}%"></span></span
+									><span style:width="{bar ?? 0}%" style:background={rainColour(P, d.rainPeakMmH ?? 0)}
+									></span></span
 								>
 							</li>
 						{/each}
@@ -448,7 +449,7 @@
 											height={h - 1}
 											rx="3"
 											fill="none"
-											stroke={P.rainLight}
+											stroke={rainColour(P, 0)}
 											stroke-dasharray={NO_RATE_DASH}
 											vector-effect="non-scaling-stroke"
 										/>

@@ -18,6 +18,7 @@
 	import { compass, skyLabel } from '#lib/weather.js';
 	import {
 		boardPalette,
+		rainColour,
 		rainBars,
 		rainHalfHour,
 		rainOfHour,
@@ -87,7 +88,7 @@
 	const known = (v: number | string | null | undefined): v is number | string => v != null;
 	const current = $derived(weather.current);
 	const steps = $derived(weather.rain?.mmPerStep ?? null);
-	// The quantities of rain in the colours of the classes of the radar, as the card's (`rainTone`): a rate as itself, a step by
+	// The quantities of rain in the colours of the classes of the rain, as the card's (`rainTone`): a rate as itself, a step by
 	// its rate, a day by its wettest hour; none for a value written 0 or unknown.
 	const tone = $derived(siteTheme.tone);
 	// Martinique and Guadeloupe: the next half hour only (Météo-France's radar extended by Vigie), never called an hour.
@@ -105,7 +106,8 @@
 	const rateMax = $derived(Math.max(0.1, ratedPeak(rates ?? [])));
 	// A step wet with no rate known (the radar saw a shower within 5 km): a dashed outline as tall as the smallest bar of the
 	// board's, in the colour of a light rain, and no figure (the card's noRateMark).
-	const noRateColour = $derived(boardPalette(tone === 'dark' ? 'dark' : 'light').rainLight);
+	const P = $derived(boardPalette(tone === 'dark' ? 'dark' : 'light'));
+	const noRateColour = $derived(rainColour(P, 0));
 
 	// What the AROME-PI model forecasts for the next hours: one line per signal, nothing when it forecasts none.
 	// A model forecast, not a warning: the wording says so.
@@ -239,7 +241,12 @@
 								></span>
 								<span class="data small"></span>
 							{:else}
-								<span class="bar" style:--h="{Math.round((b.r / rateMax) * 100)}%" aria-hidden="true"></span>
+								<span
+									class="bar"
+									style:--h="{Math.round((b.r / rateMax) * 100)}%"
+									style:--rain={rainColour(P, b.r)}
+									aria-hidden="true"
+								></span>
 								<span class="data small" style:color={rainTone(tone, b.r)}
 									>{number(lang, b.r)}<span class="visually-hidden">{' mm/h'}</span></span
 								>
@@ -256,7 +263,12 @@
 				<ol class="steps">
 					{#each steps as mm, i (i)}
 						<li>
-							<span class="bar" style:--h="{Math.round((mm / stepMax) * 100)}%" aria-hidden="true"></span>
+							<span
+								class="bar"
+								style:--h="{Math.round((mm / stepMax) * 100)}%"
+								style:--rain={rainColour(P, (mm * 60) / (weather.rain.stepMinutes ?? 15))}
+								aria-hidden="true"
+							></span>
 							<span class="data small" style:color={rainTone(tone, mm, weather.rain.stepMinutes ?? 15)}
 								>{number(lang, mm)} mm</span
 							>
@@ -546,7 +558,7 @@
 	.bar {
 		height: 44px;
 		border-bottom: 2px solid var(--line);
-		background: linear-gradient(to top, var(--figure) var(--h), transparent var(--h));
+		background: linear-gradient(to top, var(--rain) var(--h), transparent var(--h));
 		border-radius: 3px 3px 0 0;
 	}
 	.bar.no-rate {

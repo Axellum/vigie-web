@@ -39,7 +39,7 @@
 	const tr = $derived(translator(lang));
 	const f = $derived(placeFormat(lang, s.units));
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
-	// The quantities of rain in the colours of the classes of the radar, as the card's (`rainTone`, `dayRainColour`).
+	// The quantities of rain in the colours of the classes of the rain, as the card's (`rainTone`, `dayRainColour`).
 	// In the site's theme itself (`siteTheme.tone`), not the `dark` given: null on the server, so no colour of rain is drawn
 	// before the theme is known.
 	const tone = $derived(siteTheme.tone);
@@ -187,7 +187,7 @@
 								height={h - 1}
 								rx="2"
 								fill="none"
-								stroke={P.rainLight}
+								stroke={rainColour(P, 0)}
 								stroke-dasharray={NO_RATE_DASH}
 								vector-effect="non-scaling-stroke"
 							/>

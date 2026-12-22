@@ -102,7 +102,7 @@ export function cardStyle(
 /**
  * Whether the card draws its home page of France (the weather now, the rain of the hour, the hours and the days) for this answer:
  * the card's own rule (`inFrance`: Météo-France's forecast; the site gives it no normals). Elsewhere, or when the API fell back to
- * another forecast, its home page holds the warnings only: the widget then shows the frise instead.
+ * another forecast, its home page has fewer tiles: the widget shows the frise instead.
  */
 export function cardDrawsHome(point: unknown): boolean {
 	const provider = (point as { weather_provider?: unknown } | null)?.weather_provider;

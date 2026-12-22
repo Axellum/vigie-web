@@ -23,23 +23,32 @@ export type ToneTheme = 'dark' | 'light';
 
 const channels = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
-/** The classes of the radar in mm/h, each from its lower bound, the same in both themes (the card's `RAIN_SCALE`). */
-export const RAIN_SCALE: [number, string][] = [
-	[0.1, '#a6cee3'],
-	[0.5, '#60a5fa'],
-	[1, '#2563eb'],
-	[2, '#22c55e'],
-	[4, '#facc15'],
-	[8, '#f97316'],
-	[16, '#dc2626'],
-	[32, '#a21caf']
-];
 /**
- * The classes of the radar as figures are coloured in the light theme (the card's `RAIN_LIGHT`): the first one from the owner's
- * blue (2026-12-21, « A #356d8b »: the radar's #a6cee3, made readable there, was #536772, too pale), the others as on the radar.
- * The chance of 30 % takes it too, the same class.
+ * The one scale of the rain, in mm/h, each class from its lower bound (the card's `SKY_RAIN`; the owner, 2026-12-22: the rain in
+ * blue everywhere, orange from 16 mm/h and red from 32). The figures, the bars, the strips and the days take it; only the images
+ * of the radar and of the forecast on the maps keep the colours of the radar, which their own legend explains.
  */
-export const RAIN_LIGHT: string[] = ['#356d8b', ...RAIN_SCALE.slice(1).map(([, k]) => k)];
+export const RAIN_SCALE: [number, string][] = [
+	[0.1, '#CFE6FF'],
+	[0.5, '#A0CCFF'],
+	[1, '#70B0FF'],
+	[2, '#4A94FF'],
+	[4, '#2F78F2'],
+	[8, '#3A5BDD'],
+	[16, '#FF8C42'],
+	[32, '#EF4452']
+];
+/** The same classes in the light theme (the card's `RAIN_LIGHT`), where the pale blues do not read: each a deeper blue of its own. */
+export const RAIN_LIGHT: string[] = [
+	'#356d8b',
+	'#2f6aa3',
+	'#2563b4',
+	'#1d56c0',
+	'#1a48b8',
+	'#3a35a8',
+	'#a84300',
+	'#b81d30'
+];
 /** The wind's steps from 20 km/h (`--wind-2` to `--wind-5` of src/app.css; under 20 km/h, the first, no colour). */
 const WIND_TONES = {
 	dark: ['#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'],
@@ -67,7 +76,7 @@ export const SCALES = {
 		dark: RAIN_SCALE.map(([, k]) => k),
 		light: RAIN_LIGHT
 	},
-	// The chance of rain at 30 and 60 % in the first two classes of the radar.
+	// The chance of rain at 30 and 60 % in the first two classes of the rain.
 	chance: {
 		unit: '%',
 		from: [30, 60],
@@ -213,7 +222,7 @@ export function stripTone(
 export const toneTheme = (text: string): ToneTheme => (luminance(text) < 0.2 ? 'light' : 'dark');
 
 /**
- * The colour of a day's rain: the class of the radar of its wettest hour (`rainPeakMmH`, the card's `dayRainPeak`), as its total
+ * The colour of a day's rain: the class of its wettest hour (`rainPeakMmH`, the card's `dayRainPeak`), as its total
  * in the classes of a rate would end violet; at least the first class, as the card's where its answer has no hours.
  */
 export const dayRainTone = (
@@ -304,7 +313,7 @@ export function tempTone(
 }
 
 /**
- * The colour of a quantity of rain the site writes, by the site's rule: the class of the radar of its rate (`mm` over `minutes`,
+ * The colour of a quantity of rain the site writes, by the site's rule: the class of its rate (`mm` over `minutes`,
  * so a rate in mm/h is itself, a quarter hour's 0.3 mm is 1.2 mm/h and the 3 mm of three hours are 1 mm/h), at least the first;
  * none for a value written 0 with `digits` decimals, nor for one unknown, nor before the theme is known (`theme` null: the server
  * does not know the visitor's, kept in their browser). The card writes its quarter hours in one blue and colours the sum of its
@@ -322,7 +331,7 @@ export function rainTone(
 }
 
 /**
- * The colour of a day's rain as the card colours it: from 0.5 mm (its wet day), the class of the radar of its wettest hour
+ * The colour of a day's rain as the card colours it: from 0.5 mm (its wet day), the class of its wettest hour
  * (`dayRainTone`); none below, nor unknown, nor before the theme is known. Given the day itself, so that its total and its
  * wettest hour are not mistaken for each other where it is written.
  */

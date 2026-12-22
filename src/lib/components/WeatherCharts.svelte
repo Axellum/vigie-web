@@ -6,6 +6,7 @@
 	import { number } from '#lib/format.js';
 	import { colon, translator, type Key, type Lang } from '#lib/i18n.js';
 	import { placeFormat } from '#lib/placeFormat.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS, speed, speedLabel, temperature, temperatureLabel, type Units } from '#lib/units.js';
 	import { compass } from '#lib/weather.js';
@@ -27,6 +28,7 @@
 		type MeasuredComparison,
 		type WeatherChartTab
 	} from '#lib/weatherCharts.js';
+	import { boardPalette, rainColour } from '#lib/widget/board.js';
 
 	let {
 		lang,
@@ -43,6 +45,7 @@
 	} = $props();
 
 	const tr = $derived(translator(lang));
+	const P = $derived(boardPalette(siteTheme.tone === 'dark' ? 'dark' : 'light'));
 	const fmt = $derived(placeFormat(lang, units));
 	const utcOffsetS = $derived(weather.utcOffsetS ?? 0);
 	const hourly = $derived(weather.hourly ?? []);
@@ -499,6 +502,7 @@
 										width={mBarW}
 										height={Math.max(1.5, mLayout.rainTop + mLayout.RAIN_H - yRain(h.precipMm))}
 										class="rain-bar"
+										style:fill={rainColour(P, h.precipMm)}
 									/>
 								{/if}
 							{/each}
@@ -643,7 +647,9 @@
 					{#if hasTemp}<span><i class="sw sw-accent"></i>{tr('wc.leg.temp')}</span>{/if}
 					{#if hasFeels}<span><i class="sw sw-dash"></i>{tr('wc.leg.feels')}</span>{/if}
 					{#if hasDew}<span><i class="sw sw-dew"></i>{tr('wc.leg.dew')}</span>{/if}
-					{#if hasPrecip}<span><i class="sw sw-rain"></i>{tr('wc.leg.precip')}</span>{/if}
+					{#if hasPrecip}<span
+							><i class="sw sw-rain" style:background={rainColour(P, 2)}></i>{tr('wc.leg.precip')}</span
+						>{/if}
 					{#if hasGust}<span><i class="sw sw-dash"></i>{tr('wc.leg.gusts')}</span>{/if}
 					{#if hasCloudLayers}
 						<span><i class="sw sw-cl-low"></i>{tr('wc.leg.cloudLow')}</span>
@@ -1105,9 +1111,6 @@
 		stroke-width: 1.3;
 		stroke-dasharray: 2 2;
 	}
-	.rain-bar {
-		fill: var(--surf-q2);
-	}
 	.prob-line {
 		fill: none;
 		stroke: var(--figure);
@@ -1281,7 +1284,6 @@
 	}
 	.sw-rain {
 		height: 8px;
-		background: var(--surf-q2);
 	}
 	.sw-cl-low {
 		height: 8px;

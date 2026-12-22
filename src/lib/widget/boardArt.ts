@@ -8,6 +8,7 @@ import {
 	glow,
 	headTile,
 	r1,
+	rainColour,
 	stormColour,
 	tempColour,
 	type BoardPalette,
@@ -145,7 +146,7 @@ export function friseSvg(
 					cx,
 					yTemp + ts - 0.5,
 					ts - 3,
-					stripTone(toneTheme(P.text), 'rain', x.mm, 'column') ?? P.rainLight,
+					stripTone(toneTheme(P.text), 'rain', x.mm, 'column') ?? rainColour(P, 0),
 					fmt(lang, x.mm, x.mm < 10 ? 1 : 0)
 				);
 		} else if (room && cw < 46) {

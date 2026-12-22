@@ -42,6 +42,8 @@
 		name,
 		spot: 'none',
 		idle: 'none',
+		// One page only: a touch must not open the page of a day, which has no way back here.
+		home_touch: 'none',
 		hours_style: 'sky',
 		days_style: 'sky'
 	});

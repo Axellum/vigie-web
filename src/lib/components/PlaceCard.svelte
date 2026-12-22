@@ -320,7 +320,7 @@
 			{/if}
 			{#if w.rain && rainFig != null}
 				<div>
-					<!-- The rate in the colour of its class of the radar, as the card's; the words of « no rain » in the ink of the page. -->
+					<!-- The rate in the colour of its class, as the card's; the words of « no rain » in the ink of the page. -->
 					<p class="fig" style:color={wet ? rainTone(siteTheme.tone, peak) : null}>
 						{rainFig}
 					</p>
