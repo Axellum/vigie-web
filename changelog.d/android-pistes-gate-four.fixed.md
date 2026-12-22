@@ -1,0 +1,1 @@
+- Android: two ski areas opened within a minute have both their top and their foot at once: the Pistes tab reads four `/v1/point` a minute instead of three, and the second area no longer waits up to a minute for one of its ends.

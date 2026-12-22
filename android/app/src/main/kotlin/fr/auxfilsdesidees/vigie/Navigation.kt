@@ -118,7 +118,7 @@ fun MainNavigation(
 
   // The beaches of the Sea page, read when it shows one.
   val sea: SeaViewModel = viewModel { SeaViewModel(AppData.beaches(context, baseUrl)) }
-  // The Plages and Pistes tab, where the fourth tab is not « Mer »: its reads on a share of `/v1/point` of their own, three a minute.
+  // The Plages and Pistes tab, where the fourth tab is not « Mer »: its reads on a share of `/v1/point` of their own, four a minute.
   val nearby: NearbyViewModel = viewModel { NearbyViewModel(AppData.nearby(context, baseUrl), KeptNearby(AppData.settings(context))) }
   // The sea map: its base map read once, its pins again when it opens after ten minutes; its search of towns is the site's.
   // Its sheets read `/v1/point` (a town's weather, a beach's water) on a share of their own, four a minute.
