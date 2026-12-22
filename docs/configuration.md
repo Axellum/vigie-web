@@ -113,7 +113,7 @@ A spot costs at most 96 requests a day, whatever the number of screens that show
 
 ## Accounts
 
-Accounts sign in with passkeys (no password, no e-mail). They are made by invitation, or by anyone when the site is
+Accounts sign in without a password: a passkey and, where the server sets them up, a code by e-mail or Google. They are made by invitation, or by anyone when the site is
 open (see below). They need `DATABASE_URL` and
 an HTTPS address (a passkey belongs to a host name; browsers refuse them on plain HTTP and on IP addresses).
 The site creates its tables at start (`src/lib/server/migrations/`, forward only: a migration only adds) and
