@@ -8,6 +8,7 @@ import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.Seabed
 import fr.auxfilsdesidees.vigie.data.SeabedDerived
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
+import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import org.junit.After
@@ -114,7 +115,7 @@ class SeaSurfTest {
     assertEquals(listOf("Déconseillé", "Houle de face · 4°", "Vent de mer"), p.chips.map { c -> c.parts.joinToString("") { it.text } })
     assertEquals(listOf("red", "green", "orange"), p.chips.map { it.tone })
     assertEquals(listOf("Houle", "Vent", "Marée", "Fond"), p.tiles.map { t -> t.key.joinToString("") { it.text } })
-    assertEquals(listOf("6,3${nb}m · 13${nb}s", "36${nb}km/h", "-1,2${nb}m", "Sable"), p.tiles.map { it.value })
+    assertEquals(listOf("6,3${nb}m · 13${nb}s", "36${nb}km/h", "−1,2${nb}m", "Sable"), p.tiles.map { it.value })
     assertEquals("NO · 254${nb}kW/m", p.tiles[0].detail.joinToString("") { it.text })
     assertEquals("rafales 79 · de mer", p.tiles[1].detail.joinToString("") { it.text })
     assertTrue(p.tiles[2].detail.joinToString("") { it.text }.startsWith("montante · pleine mer 1${nb}h${nb}30"))
@@ -216,7 +217,7 @@ class SeaSurfTest {
   fun `the Wind tab, its tiles, its keys, 24 hours around the hour chosen, its table in km per hour or knots`() {
     val p = SeaWind.page(beach, now, hours, 0, w, offset, knots = false)
     assertEquals(listOf("Vent", "Rafales", "Écart des rafales", "Mer du vent"), p.tiles.map { t -> t.key.joinToString("") { it.text } })
-    assertEquals(listOf("36,2${nb}km/h", "78,8${nb}km/h", "42,6${nb}km/h", "4,04${nb}m"), p.tiles.map { it.value })
+    assertEquals(listOf("36${nb}km/h", "79${nb}km/h", "43${nb}km/h", "4${nb}m"), p.tiles.map { it.value })
     assertEquals(listOf("Vent de NO · 298°", "Houle de NO · 300°", "La plage regarde vers NO · 296°"), p.keys.map { it.text })
     val c = p.chart!!
     assertEquals(24, c.hours.size)
@@ -228,11 +229,11 @@ class SeaSurfTest {
     val t = p.table!!
     assertEquals(listOf("Direction" to "°", "Vent" to "km/h", "Rafales" to "km/h", "Vagues" to "m", "Marée" to "m"), t.rows)
     assertEquals(4, t.columns.size)
-    assertEquals(listOf("298", "36,2", "78,8", "7,64"), t.columns[0].cells.take(4).map { it!!.text })
+    assertEquals(listOf("298", "36", "79", "7,6"), t.columns[0].cells.take(4).map { it!!.text })
     val kn = SeaWind.page(beach, now, hours, 0, w, offset, knots = true)
-    assertEquals("19,5${nb}nd", kn.tiles[0].value)
+    assertEquals("20${nb}nd", kn.tiles[0].value)
     assertEquals("nd", kn.table!!.rows[1].second)
-    assertEquals("19,5", kn.table.columns[0].cells[1]!!.text)
+    assertEquals("20", kn.table.columns[0].cells[1]!!.text)
     // The colour of a speed is the one of its km/h, whatever the unit.
     assertEquals(36.2, kn.table.columns[0].cells[1]!!.v!!, 0.0)
   }
@@ -259,7 +260,7 @@ class SeaSurfTest {
       assertEquals(listOf("The beach faces NW · 296°", "Swell from NW", "Wind from NW"), p.keys.map { it.text })
       assertEquals(listOf("Not advised", "Swell head-on · 4°", "Wind onshore"), p.chips.map { c -> c.parts.joinToString("") { it.text } })
       assertEquals(listOf("Beach", "Surf", "Wind"), SeaSurf.tabs().map { it.second })
-      assertEquals("19.5${nb}kn", SeaWind.page(beach, now, hours, 0, w, offset, knots = true).tiles[0].value)
+      assertEquals("20${nb}kn", SeaWind.page(beach, now, hours, 0, w, offset, knots = true).tiles[0].value)
       assertEquals("Sea floor survey: Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022 · Licence Ouverte 2.0 (Etalab, April 2017) · not for navigation", p.floorCredit)
       assertEquals("SECTION · SURVEY 2020-2022", SeaSurf.cutLabel(p.surveyYears))
       assertTrue(p.note, p.note.startsWith("The sea floor is that of a survey of 2020-2022:"))
@@ -310,11 +311,12 @@ class SeaSurfTest {
       val halo = pal.grounds.first()
       for (ink in listOf(pal.text, pal.t2)) assertTrue(name, TempScale.contrast(TempScale.readableOn(ink, listOf(halo)), halo) >= 4.5)
       assertTrue(name, pal.grounds.minOf { TempScale.contrast(pal.t2, it) } >= 4.5)
-      // The switches (tabs, unit) and the profiles: the choice made on the text's colour, the others on the track.
-      val pressed = TempScale.contrast(pressedInk(pal), pal.text)
-      assertTrue("$name pressed: ${"%.2f".format(pressed)}", pressed >= 4.5)
-      val track = TempScale.contrast(pal.t2, switchTrack(pal))
-      assertTrue("$name track: ${"%.2f".format(track)}", track >= 4.5)
+      // The choice made in green on its veil, over the cards, the sheets and the bars of the map.
+      val veil = pal.accent.copy(alpha = CHOSEN_VEIL)
+      for (g in pal.grounds + palette.sheet + TempScale.over(palette.bar, palette.skyTop) + TempScale.over(palette.bar, palette.skyBottom)) {
+        val chosen = TempScale.contrast(pal.chosenInk, TempScale.over(veil, g))
+        assertTrue("$name chosen: ${"%.2f".format(chosen)}", chosen >= 4.5)
+      }
     }
   }
 }

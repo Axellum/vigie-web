@@ -454,6 +454,9 @@ object Words {
   /** « Lun. » … « Dim. » for a local day key; « Mon » … in English. */
   fun dayShort(key: Long): String = Lang.pick(DAYS_SHORT, DAYS_SHORT_EN)[Math.floorMod(key + 3, 7L).toInt()]
 
+  /** « Mer 23 », « Wed 23 »: a day and its date, as every strip writes it. */
+  fun dayAndDate(key: Long): String = "${dayShort(key).removeSuffix(".")} ${dayOfMonth(key)}"
+
   /** Month (1 to 12) of a local day key, same civil calendar as [dayOfMonth]. */
   fun monthOf(key: Long): Int {
     val z = key + 719_468
@@ -480,10 +483,10 @@ object Words {
   fun hour(t: Long, offsetS: Int): String =
     if (Lang.en) "${localHour(t, offsetS).toString().padStart(2, '0')}:00" else "${localHour(t, offsetS)}${NBSP}h"
 
-  /** The pill of a frise day: « Auj. », then « Lun. 23 »; « Today », « Mon 23 » in English. */
+  /** The pill of a frise day: « Auj. », then « Lun 23 »; « Today », « Mon 23 » in English. */
   fun dayPill(t: Long, nowUtc: Long, offsetS: Int): String {
     val key = dayKey(t, offsetS)
-    return if (key == dayKey(nowUtc, offsetS)) Lang.pick("Auj.", "Today") else "${dayShort(key)} ${dayOfMonth(key)}"
+    return if (key == dayKey(nowUtc, offsetS)) Lang.pick("Auj.", "Today") else dayAndDate(key)
   }
 
   /** « Dimanche · 21 h », the title of the reading under the frise. */
@@ -588,37 +591,14 @@ object Words {
 
   private fun String.lowercaseFirst(): String = replaceFirstChar { it.lowercase() }
 
-  /**
-   * The next 12 hours in one sentence, as the prototype: « Sec ces 12 prochaines heures. », « Sec jusqu'à 18 h, rafales
-   * fortes vers 21 h. ». Null when the rain of one of these hours is unknown (nothing is claimed dry without data).
-   */
-  fun next12Hours(hours: List<fr.auxfilsdesidees.vigie.data.HourWeather>, offsetS: Int): String? {
-    val h = hours.take(12)
-    if (h.isEmpty() || h.any { it.rainMm == null }) return null
-    val iRain = h.indexOfFirst { it.rainMm!! >= 0.1 }
-    val iHeavy = h.indexOfFirst { it.rainMm!! >= 1.0 }
-    val lastWind = h.indexOfLast { (it.gustKmh ?: 0.0) >= 50.0 }
-    val title =
-      if (Lang.en) when {
-        iRain < 0 -> "Dry for the next 12 hours"
-        iRain == 0 -> if (iHeavy == 0) "Raining" else "A few drops"
-        else -> "Dry until ${hour(h[iRain].timeUtc, offsetS)}"
-      } else when {
-        iRain < 0 -> "Sec ces 12 prochaines heures"
-        iRain == 0 -> if (iHeavy == 0) "Il pleut" else "Quelques gouttes"
-        else -> "Sec jusqu'à ${hour(h[iRain].timeUtc, offsetS)}"
-      }
-    val wind =
-      if (Lang.en) when {
-        lastWind < 0 -> ""
-        (h[0].gustKmh ?: 0.0) >= 50.0 -> ", strong gusts until ${hour(h[lastWind].timeUtc + 3600, offsetS)}"
-        else -> ", strong gusts around ${hour(h[lastWind].timeUtc, offsetS)}"
-      } else when {
-        lastWind < 0 -> ""
-        (h[0].gustKmh ?: 0.0) >= 50.0 -> ", rafales fortes jusqu'à ${hour(h[lastWind].timeUtc + 3600, offsetS)}"
-        else -> ", rafales fortes vers ${hour(h[lastWind].timeUtc, offsetS)}"
-      }
-    return "$title$wind."
+  /** « , rafales fortes vers 21 h »: the gusts of 50 km/h or more of [h], after a sentence; empty without. */
+  fun strongGusts(h: List<fr.auxfilsdesidees.vigie.data.HourWeather>, offsetS: Int): String {
+    val last = h.indexOfLast { (it.gustKmh ?: 0.0) >= 50.0 }
+    return when {
+      last < 0 -> ""
+      (h[0].gustKmh ?: 0.0) >= 50.0 -> hour(h[last].timeUtc + 3600, offsetS).let { Lang.pick(", rafales fortes jusqu'à $it", ", strong gusts until $it") }
+      else -> hour(h[last].timeUtc, offsetS).let { Lang.pick(", rafales fortes vers $it", ", strong gusts around $it") }
+    }
   }
 
   /** « monte » / « descend » before the next extreme, and « pleine mer 18 h 42 » / « basse mer 12 h 10 ». */

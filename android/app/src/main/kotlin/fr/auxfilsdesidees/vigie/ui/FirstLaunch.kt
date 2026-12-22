@@ -129,7 +129,7 @@ private fun MainButton(label: String, enabled: Boolean, onClick: () -> Unit) {
     onClick = onClick,
     enabled = enabled,
     modifier = Modifier.heightIn(min = 52.dp),
-    shape = RoundedCornerShape(26.dp),
+    shape = RoundedCornerShape(22.dp),
     colors =
       ButtonDefaults.buttonColors(
         containerColor = VigieColors.Accent,

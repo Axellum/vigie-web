@@ -42,8 +42,8 @@ internal object SeaWind {
 
   fun unit(knots: Boolean): String = if (knots) Lang.pick("nd", "kn") else "km/h"
 
-  /** A speed of [kmh] in the unit chosen, to a tenth. */
-  fun speed(kmh: Double, knots: Boolean): String = "${HomeBoard.fmt(if (knots) kmh / KMH_PER_KNOT else kmh, 1)}$NBSP${unit(knots)}"
+  /** A speed of [kmh] in the unit chosen, without a decimal. */
+  fun speed(kmh: Double, knots: Boolean): String = "${HomeBoard.fmt(if (knots) kmh / KMH_PER_KNOT else kmh)}$NBSP${unit(knots)}"
 
   /**
    * The Wind tab at [at] (the hour chosen, or now): [hours] the 72 hours of the ribbon, [index] the one chosen among them,
@@ -57,7 +57,7 @@ internal object SeaWind {
       mean?.let { add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), speed(it, knots), "wind", null, listOfNotNull(SeaScene.relWord(h.windRelative)?.let { r -> SeaBoard.Part(r) }))) }
       gust?.let { add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Rafales", "Gusts"))), speed(it, knots), "orange", null, emptyList())) }
       if (mean != null && gust != null) add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Écart des rafales", "Gust spread"))), speed(gust - mean, knots), "text", null, emptyList()))
-      h?.windWaveM?.let { add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Mer du vent", "Wind sea"))), "${HomeBoard.fmt(it, 2)}${NBSP}m", "text", null, emptyList())) }
+      h?.windWaveM?.let { add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Mer du vent", "Wind sea"))), "${HomeBoard.fmt(it, 1)}${NBSP}m", "text", null, emptyList())) }
     }
     val facing = b.spot.facingDeg
     val keys = buildList {
@@ -90,13 +90,13 @@ internal object SeaWind {
   fun table(b: Beach, hours: List<Long>, index: Int, w: Float, offsetS: Int, knots: Boolean): SeaScene.Table? {
     if (hours.isEmpty()) return null
     val sea = hours.map { seaAt(b, it) }
-    val sp = { v: Double? -> v?.let { HomeBoard.fmt(if (knots) it / KMH_PER_KNOT else it, 1) } }
+    val sp = { v: Double? -> v?.let { HomeBoard.fmt(if (knots) it / KMH_PER_KNOT else it) } }
     val rows: List<Triple<String, String, (SeaHour?) -> SeaScene.Cell?>> =
       listOf(
         Triple(Lang.pick("Direction", "Direction"), "°") { s: SeaHour? -> s?.windFromDeg?.let { SeaScene.Cell(HomeBoard.fmt(it, 0)) } },
         Triple(Lang.pick("Vent", "Wind"), unit(knots)) { s: SeaHour? -> s?.windKmh?.let { SeaScene.Cell(sp(it)!!, "wind", it) } },
         Triple(Lang.pick("Rafales", "Gusts"), unit(knots)) { s: SeaHour? -> s?.gustKmh?.let { SeaScene.Cell(sp(it)!!, "gust", it) } },
-        Triple(Lang.pick("Vagues", "Waves"), "m") { s: SeaHour? -> s?.waveM?.let { SeaScene.Cell(HomeBoard.fmt(it, 2), "waves", it) } },
+        Triple(Lang.pick("Vagues", "Waves"), "m") { s: SeaHour? -> s?.waveM?.let { SeaScene.Cell(HomeBoard.fmt(it, 1), "waves", it) } },
         Triple(Lang.pick("Marée", "Tide"), "m") { s: SeaHour? -> s?.tideM?.let { SeaScene.Cell(HomeBoard.fmt(it, 2)) } },
       ).filter { r -> sea.any { r.third(it) != null } }
     if (rows.isEmpty()) return null

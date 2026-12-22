@@ -484,7 +484,7 @@ private fun CellTouches(cells: StripCells, state: ScrollState, w: Float, height:
         Modifier.offset(x = cells.left(i).dp)
           .width(cells.width(i).dp)
           .height(height.dp)
-          .clip(RoundedCornerShape(10.dp))
+          .clip(RoundedCornerShape(8.dp))
           .clickable(role = Role.Button, onClickLabel = label) { cells.open(i) }
           .semantics { contentDescription = cells.label(i) }
       )
@@ -604,13 +604,13 @@ internal fun RainScale(pal: BoardPalette, tighter: Boolean, colours: List<Color>
 internal fun GlowLegend(pal: BoardPalette) {
   val (night, sun) = HomeBoard.glowEnds()
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(night, color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium)
+    Text(night, color = pal.t4, fontSize = fs(10f), fontWeight = FontWeight.Medium)
     Box(
       Modifier.padding(horizontal = 6.dp).size(72.dp, 8.dp).background(
         Brush.horizontalGradient(0f to pal.glowNight.copy(alpha = 0.55f), 0.22f to pal.glowNight.copy(alpha = 0.55f), 0.3f to pal.glowCloud.copy(alpha = 0.45f), 1f to pal.glowSun.copy(alpha = 0.85f)),
         RoundedCornerShape(4.dp),
       ),
     )
-    Text(sun, color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium)
+    Text(sun, color = pal.t4, fontSize = fs(10f), fontWeight = FontWeight.Medium)
   }
 }

@@ -111,7 +111,7 @@ class NearbyBoardTest {
     val top = point(-8.0, alps, days)
     val foot = point(1.0, alps)
     val text = NearbyBoard.areaSentence(area(0.2), top, foot, bulletin, evening, alps).joinToString("") { it.text }
-    assertEquals("Ce soir -8° en haut, 1° en bas. Avalanches${nb}: 2 limité sur ce domaine, 3 au-dessus de 3${nb}000${nb}m. Peu de neige en vue${nb}: 2,5${nb}cm jeudi en haut.", text)
+    assertEquals("Ce soir −8° en haut, 1° en bas. Avalanches${nb}: 2 limité sur ce domaine, 3 au-dessus de 3${nb}000${nb}m. Peu de neige en vue${nb}: 2,5${nb}cm jeudi en haut.", text)
     val level = NearbyBoard.areaSentence(area(0.2), top, foot, bulletin, evening, alps).first { it.bold }
     assertEquals("jaune", level.tone)
   }
@@ -233,7 +233,7 @@ class NearbyBoardTest {
 
   @Test
   fun `the wind of an area is the 10 m wind of the model, never the summit's`() {
-    assertEquals("ressenti -12° · vent (10${nb}m) 15 km/h", NearbyBoard.feelsWindLine(-12.0, 15.0))
+    assertEquals("ressenti −12° · vent (10${nb}m) 15 km/h", NearbyBoard.feelsWindLine(-12.0, 15.0))
     assertEquals("2${nb}486${nb}m · vent à 10${nb}m", NearbyBoard.hoursTopNote(2486))
     assertEquals("vent à 10${nb}m", NearbyBoard.hoursTopNote(null))
     assertEquals("1${nb}047${nb}m · iso 0 en km · vent à 10${nb}m", NearbyBoard.hoursBottomNote(1047, true))
