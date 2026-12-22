@@ -167,6 +167,20 @@ test('the wind touched in the bar while the tides hold it back stays at the next
 	await expect.poll(() => wind(page).count()).toBeGreaterThan(20);
 });
 
+test('the wind turned on while the tides are drawn is drawn with them at the next visit too', async ({
+	page
+}) => {
+	test.slow();
+	await open(page);
+	await tidesOn(page);
+	expect(await keptOthers(page)).toBeNull();
+	await windOverFrance(page);
+	expect(await keptOthers(page)).toBe('{"on":true}');
+	await nextVisit(page);
+	await expect(page.getByTestId('tides-back-note')).toContainText('de nouveau affichées');
+	await expect.poll(() => wind(page).count()).toBeGreaterThan(20);
+});
+
 test('an alert opened brings the other layers back for these tides only', async ({ page, isMobile }) => {
 	test.skip(isMobile, 'one viewport is enough for the list of the alerts');
 	const note = page.getByTestId('tides-back-note');
