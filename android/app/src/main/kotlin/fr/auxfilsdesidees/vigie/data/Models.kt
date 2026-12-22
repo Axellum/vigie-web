@@ -560,10 +560,14 @@ data class SpotHours(
   val alerts: List<CoastAlert>,
 )
 
+/** An issuer's own words for one warning, in one of its languages (one of `texts` of `/v1/vigilances`). */
+data class VigilanceWords(val event: String?, val headline: String?, val description: String?, val instruction: String?, val web: String?)
+
 /**
  * One official warning over a place (`/v1/vigilances?lat&lon`), in its issuer's words. [endUtc] is `ends_utc`, else
  * `expires_utc` (the end of the bulletin), as the site's widget reads it. [river] is a river section near the place
- * (Vigicrues), [distanceKm] how far; an area that holds the place has none.
+ * (Vigicrues), [distanceKm] how far; an area that holds the place has none. [event] to [web] are the issuer's French words
+ * when it published some; [english] its English ones when it published those too, read through [inAppLanguage].
  */
 data class Vigilance(
   val id: String,
@@ -583,7 +587,18 @@ data class Vigilance(
   val instruction: String?,
   val web: String?,
   val attribution: String?,
-)
+  val english: VigilanceWords? = null,
+) {
+  /**
+   * The warning in the app's language, chosen when it is shown so that a change of language needs no new read: in English
+   * the issuer's English words when it published both, else the words it published, as they are.
+   */
+  fun inAppLanguage(): Vigilance {
+    val e = english ?: return this
+    if (!Lang.en) return this
+    return copy(event = e.event, headline = e.headline, description = e.description, instruction = e.instruction, web = e.web, english = null)
+  }
+}
 
 /**
  * The official warnings of a place. [covered] false = no official source is read for the place (a country without one,

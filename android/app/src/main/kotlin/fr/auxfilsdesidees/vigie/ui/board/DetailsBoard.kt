@@ -421,12 +421,8 @@ object DetailsBoard {
       hourLabels =
         hrs.indices
           .filter { it % 6 == 0 }
-          .map {
-            val label =
-              if (Lang.en) "${String.format(Locale.ROOT, "%02d", Math.floorMod(hrs[it].timeUtc + off, 86_400L) / 3600)}h"
-              else HomeBoard.hourOnly(hrs[it].timeUtc, off)
-            it to label
-          },
+          // « 17 h », « 17:00 » in English: the round hour written as everywhere else in the app.
+          .map { it to HomeBoard.hourOnly(hrs[it].timeUtc, off) },
       sky = sky,
       bolts = bolts,
     )

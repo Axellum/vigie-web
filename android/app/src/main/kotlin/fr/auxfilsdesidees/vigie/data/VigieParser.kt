@@ -427,7 +427,8 @@ object VigieParser {
 
   /**
    * The official warnings of a point (`/v1/vigilances?lat&lon&lang=fr,en`). The text kept is the first in French, else
-   * the first in English, else the first one. A link that points at a data file (a feed) is not offered to read.
+   * the first in English, else the first one; the first in English is kept beside it when the issuer published both, for an
+   * app in English ([Vigilance.inAppLanguage]). A link that points at a data file (a feed) is not offered to read.
    */
   fun vigilances(text: String): Vigilances {
     val root = Json.parseToJsonElement(text).obj()
@@ -436,9 +437,18 @@ object VigieParser {
       root["vigilances"].arr().mapNotNull { it.objOrNull() }.map { v ->
         val texts = v["texts"].arr().mapNotNull { it.objOrNull() }
         val lang = { t: JsonObject -> t["language"].str().orEmpty().lowercase(Locale.ROOT) }
-        val chosen = texts.firstOrNull { lang(it).startsWith("fr") } ?: texts.firstOrNull { lang(it).startsWith("en") } ?: texts.firstOrNull()
+        val english = texts.firstOrNull { lang(it).startsWith("en") }
+        val chosen = texts.firstOrNull { lang(it).startsWith("fr") } ?: english ?: texts.firstOrNull()
         val area = v["area"].objOrNull()
         val link = v["link"].str()?.takeUnless { DATA_FILE.containsMatchIn(it) }
+        fun words(t: JsonObject) =
+          VigilanceWords(
+            event = t["event"].str() ?: v["event"].str(),
+            headline = t["headline"].str(),
+            description = t["description"].str(),
+            instruction = t["instruction"].str(),
+            web = t["web"].str() ?: link,
+          )
         Vigilance(
           id = v["id"].str() ?: "",
           source = v["source"].str(),
@@ -457,6 +467,7 @@ object VigieParser {
           instruction = chosen?.get("instruction").str(),
           web = chosen?.get("web").str() ?: link,
           attribution = v["attribution"].str(),
+          english = english?.takeIf { it !== chosen }?.let(::words),
         )
       }
     return Vigilances(

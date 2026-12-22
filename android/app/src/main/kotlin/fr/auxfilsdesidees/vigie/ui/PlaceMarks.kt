@@ -116,10 +116,10 @@ internal fun placeSub(f: FollowedPlace): String {
   return listOfNotNull(kind, Words.where(f.place.region)?.takeIf { it.isNotBlank() }).joinToString(" · ")
 }
 
-/** « 13/12 », the day a place was kept, at the phone's hour. */
-private fun dayMonth(utc: Long): String {
-  val d = Instant.ofEpochSecond(utc).atZone(ZoneId.systemDefault())
-  return "%02d/%02d".format(Locale.ROOT, d.dayOfMonth, d.monthValue)
+/** « 13 déc. », « 13 Dec » in English ([Words.dayMonth]): the day a place was kept, at the phone's hour. */
+internal fun dayMonth(utc: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+  val d = Instant.ofEpochSecond(utc).atZone(zone)
+  return Words.dayMonth(d.dayOfMonth, d.monthValue)
 }
 
 /** « 43,527° N · 1,523° O »: a point, at the phone's decimal mark, as the card writes it. */

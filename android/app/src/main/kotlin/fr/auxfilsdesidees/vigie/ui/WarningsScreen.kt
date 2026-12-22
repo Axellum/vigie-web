@@ -290,9 +290,13 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
   }
 }
 
-/** One warning: its level and phenomenon, its period, where, the bulletin folded under « Lire le bulletin ». */
+/**
+ * One warning: its level and phenomenon, its period, where, the bulletin folded under « Lire le bulletin », in the app's
+ * language when the issuer published it ([Vigilance.inAppLanguage]).
+ */
 @Composable
-private fun WarningCard(w: Vigilance, nowUtc: Long, offsetS: Int, expired: Boolean = false) {
+private fun WarningCard(warning: Vigilance, nowUtc: Long, offsetS: Int, expired: Boolean = false) {
+  val w = warning.inAppLanguage()
   val color = VigieColors.warning(w.level)
   val barColor = if (expired) VigieColors.Text3 else color
   var open by rememberSaveable(w.id) { mutableStateOf(false) }

@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.data
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.notify.Answer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -542,15 +543,20 @@ class RouteRepository(
       put("schedules", buildJsonArray { r.schedules.forEach { add(serializeSchedule(it)) } })
     }
 
+    /**
+     * One warning along the route, in the app's language when the issuer published it: its text in that language, else in
+     * the other one (French, then English), else its first; the warning's own words when it has no text. A route is read
+     * again for each look at it, so the language is chosen here.
+     */
     private fun parseWarning(o: JsonObject?): RouteWarning? {
       o ?: return null
       val texts = (o["texts"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-      val preferredText =
-        texts.firstOrNull { (it.str("language") ?: it.str("lang"))?.startsWith("fr", ignoreCase = true) == true }
-          ?: texts.firstOrNull()
-      val event = o.str("event") ?: preferredText?.str("event")
-      val headline = o.str("headline") ?: preferredText?.str("headline")
-      val id = o.str("id") ?: event ?: return null
+      fun inLang(code: String) = texts.firstOrNull { (it.str("language") ?: it.str("lang"))?.startsWith(code, ignoreCase = true) == true }
+      val preferredText = Lang.pick(inLang("fr") ?: inLang("en"), inLang("en") ?: inLang("fr")) ?: texts.firstOrNull()
+      val event = preferredText?.str("event") ?: o.str("event")
+      val headline = preferredText?.str("headline") ?: o.str("headline")
+      // The id does not follow the language: the same warning keeps it in both.
+      val id = o.str("id") ?: o.str("event") ?: (inLang("fr") ?: texts.firstOrNull())?.str("event") ?: return null
       return RouteWarning(
         id = id,
         level = o.str("level"),
@@ -561,8 +567,8 @@ class RouteRepository(
         onsetUtc = o.long("onsetUtc") ?: o.long("onset_utc") ?: o.long("onset"),
         endUtc = o.long("endUtc") ?: o.long("end_utc") ?: o.long("ends") ?: o.long("expires"),
         headline = headline,
-        description = o.str("description") ?: preferredText?.str("description"),
-        instruction = o.str("instruction") ?: preferredText?.str("instruction"),
+        description = preferredText?.str("description") ?: o.str("description"),
+        instruction = preferredText?.str("instruction") ?: o.str("instruction"),
       )
     }
 
