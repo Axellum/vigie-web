@@ -5,6 +5,7 @@
 // is dropped when the map moves there.
 import type { Box } from './geo';
 import {
+	RADAR_COMPUTED_MAX_ZOOM,
 	RADAR_GONE_MS,
 	RADAR_PROVISIONAL_REFRESH_MS,
 	RADAR_REFRESH_MS,
@@ -33,6 +34,8 @@ export const LAST_STEP_MS = 1500;
 export const LOAD_GUARD_MS = 1800;
 /** The time playback may wait in all for the computed images between two measured ones, before it goes on without those missing. */
 export const COMPUTED_WAIT_MS = 1200;
+/** No computed image is asked for this long once the server refused one: what it may ask of the API is counted by the minute. */
+export const COMPUTED_HOLD_MS = 60_000;
 
 /** A reader who asked the browser to save data gets the measured images only: the computed ones are several times more tiles. */
 const savesData = (): boolean =>
@@ -62,6 +65,9 @@ export class RadarLayer {
 	/** What is left of `COMPUTED_WAIT_MS` before the next measured image. */
 	#patience = COMPUTED_WAIT_MS;
 	#failedEpochs = new Set<number>();
+	/** The server refused a tile of a computed image: playing goes from measure to measure until `#heldUntil`. */
+	#held = $state(false);
+	#heldUntil = 0;
 	#view = $state<Box | null>(null);
 	#zoom = $state(0);
 	#at = 0;
@@ -264,10 +270,14 @@ export class RadarLayer {
 							tiles: radarTiles(area, radarStamp(d, f.epoch)),
 							kind: 'observed'
 						},
-				...(this.playing ? this.#computed.filter((c) => c.start === f.epoch) : []).map((c) => ({
+				...(this.playing
+					? this.#computed.filter((c) => c.start === f.epoch && (!this.#held || c.epoch === this.epoch))
+					: []
+				).map((c) => ({
 					epoch: c.epoch,
 					tiles: radarComputedTiles(area, c),
-					kind: 'computed' as const
+					kind: 'computed' as const,
+					maxZoom: Math.min(d.maxZoom, RADAR_COMPUTED_MAX_ZOOM[area])
 				}))
 			]),
 			active: this.epoch,
@@ -279,7 +289,8 @@ export class RadarLayer {
 			bounds: d.bounds,
 			attribution: credit,
 			onFrameReady: (epoch) => this.markFrameReady(epoch),
-			onFrameFailed: (epoch) => this.markFrameFailed(epoch)
+			onFrameFailed: (epoch) => this.markFrameFailed(epoch),
+			onComputedRefused: () => this.holdComputed()
 		};
 	}
 
@@ -299,6 +310,21 @@ export class RadarLayer {
 	markFrameFailed(epoch: number) {
 		this.#failedEpochs.add(epoch);
 		if (this.#waiter?.epoch !== epoch) return;
+		this.#clearWait();
+		this.#tick();
+	}
+
+	/**
+	 * The server refused a tile of a computed image (all it may ask of the API this minute is used, or the API does not answer): the
+	 * computed images leave the map, with their requests still waiting, but for the one shown, and none is asked before `COMPUTED_HOLD_MS`.
+	 */
+	holdComputed() {
+		this.#heldUntil = Date.now() + COMPUTED_HOLD_MS;
+		if (this.#held) return;
+		this.#held = true;
+		const awaited = this.#waiter?.epoch;
+		this.#forgetComputed();
+		if (awaited === undefined || !this.#computed.some((c) => c.epoch === awaited)) return;
 		this.#clearWait();
 		this.#tick();
 	}
@@ -399,12 +425,13 @@ export class RadarLayer {
 			this.index === list.length - 1 || (this.hasNowcast && this.index === this.observedCount - 1);
 		// The computed images up to the next measured one share the time of a step. One whose tiles are not here yet is waited for
 		// a little (`COMPUTED_WAIT_MS` for the whole gap), then skipped: at worst the animation goes from measure to measure.
+		if (this.#held && Date.now() >= this.#heldUntil) this.#held = false;
 		const from = this.epoch ?? nextEpoch;
 		const start = list[this.index].epoch;
 		const gap = nextEpoch - start;
-		const ahead = this.#computed.filter(
-			(c) => c.start === start && c.epoch > from && !this.#failedEpochs.has(c.epoch)
-		);
+		const ahead = this.#held
+			? []
+			: this.#computed.filter((c) => c.start === start && c.epoch > from && !this.#failedEpochs.has(c.epoch));
 		const between = this.#patience > 0 ? ahead[0] : ahead.find((c) => this.#isFrameReady(c.epoch));
 		if (between) {
 			const pace = (STEP_MS * (between.epoch - from)) / gap;

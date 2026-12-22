@@ -22,6 +22,19 @@ export const RADAR_AREAS: Record<RadarArea, Box> = {
 };
 
 /**
+ * The finest tiles asked of a computed image, which the map enlarges when it is closer: a pixel of theirs is about that of the radar
+ * (500 m over France and overseas, 2.4 km for North America's), so a closer tile holds nothing more, at four times the tiles a zoom.
+ */
+export const RADAR_COMPUTED_MAX_ZOOM: Record<RadarArea, number> = {
+	france: 8,
+	antilles: 8,
+	reunion: 8,
+	'new-caledonia': 8,
+	europe: 8,
+	'north-america': 7
+};
+
+/**
  * The areas tried for the centre of a view, in this order. Europe's is one mosaic that holds Météo-France's rain over France and OPERA's
  * around it (the API's ADR 0088), so it comes before France's: a view centred in France or in Italy shows the same picture. France's own
  * mosaic stays the way back when the API has no image of Europe's (`gone`).
@@ -289,6 +302,8 @@ export interface RadarOnMap {
 	onFrameReady?: (epoch: number) => void;
 	/** Called instead for a computed image that misses a tile: it is not to be shown with a hole in it. */
 	onFrameFailed?: (epoch: number) => void;
+	/** Called when the server refuses a tile of a computed image, or does not answer, rather than saying that it has none (410). */
+	onComputedRefused?: () => void;
 }
 
 /**

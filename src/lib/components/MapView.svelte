@@ -2463,8 +2463,11 @@
 				map.on('error', (e) => {
 					const sourceId = (e as { sourceId?: string }).sourceId;
 					if (!sourceId?.startsWith('radar-')) return;
-					if (radar?.frames.some((f) => f.kind === 'computed' && `radar-${f.epoch}` === sourceId))
+					if (radar?.frames.some((f) => f.kind === 'computed' && `radar-${f.epoch}` === sourceId)) {
 						radarFailed.add(sourceId);
+						// 410: the API has no such image, the others may be there. Anything else is the server's refusal of all of them.
+						if ((e.error as { status?: number } | undefined)?.status !== 410) radar.onComputedRefused?.();
+					}
 					checkRadarSources(sourceId);
 				});
 				map.on('idle', () => checkRadarSources());

@@ -388,6 +388,11 @@ test('Play goes through the images computed between the measured ones, skips one
 	// Three steps of computed images, each waiting for its tiles: 25 s on a green run of the CI, 30 s and more on a slower machine.
 	test.slow();
 	const errors = collectErrors(page);
+	const zooms = new Set<number>();
+	page.on('request', (r) => {
+		const asked = /\/computed\/\d+\/\d+\/\d+\/(\d+)\//.exec(r.url());
+		if (asked) zooms.add(Number(asked[1]));
+	});
 	await openPlace(page, 45.5, -73.57);
 	await expect(card(page)).toBeVisible({ timeout: 15_000 });
 	// On a phone the panel of the place opens over the card.
@@ -425,6 +430,40 @@ test('Play goes through the images computed between the measured ones, skips one
 	expect(times.filter((t) => kept.some((e) => paris(e + 60) === t || paris(e + 120) === t))).not.toEqual([]);
 	expect(times.filter((t) => kept.some((e) => paris(e + 180) === t))).toEqual([]);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e) && !/ 410 .*\/computed\//.test(e))).toEqual([]);
+	// The map is closer than the finest computed tiles, which it enlarges (it tries the wider ones too where one is missing).
+	expect(Math.max(...zooms)).toBe(7);
+});
+
+test.describe('the server refuses the computed images', () => {
+	// The tiles must reach the page's own network: the service worker would ask for them out of the reach of `page.route`.
+	test.use({ serviceWorkers: 'block' });
+
+	test('Play goes on from measure to measure, and asks for no more computed images, when the server refuses them', async ({
+		page,
+		isMobile
+	}) => {
+		test.slow();
+		let refused = 0;
+		await page.route(/\/data\/radar\/[^/]+\/computed\//, (route) => {
+			refused++;
+			return route.fulfill({ status: 502 });
+		});
+		await openPlace(page, 45.5, -73.57);
+		await expect(card(page)).toBeVisible({ timeout: 15_000 });
+		if (isMobile)
+			await page.getByRole('button', { name: 'Afficher ou masquer le panneau contextuel' }).click();
+		const slider = card(page).getByRole('slider');
+		await card(page).getByRole('button', { name: 'Lecture' }).click();
+		await expect.poll(() => refused, { timeout: 15_000 }).toBeGreaterThan(0);
+		await expect(slider).toHaveValue('2', { timeout: 20_000 });
+		const asked = refused;
+		// Two loops later, none was asked again, and the one shown was always a measure.
+		for (const value of ['6', '2', '6']) {
+			await expect(slider).toHaveValue(value, { timeout: 20_000 });
+			await expect(card(page)).toHaveAttribute('data-kind', 'observed');
+		}
+		expect(refused).toBe(asked);
+	});
 });
 
 test('a wide view over the Atlantic draws the radar of Europe and of North America together', async ({
