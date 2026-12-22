@@ -1,3 +1,4 @@
+import { offlineBasemap } from './basemap-tiles';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from './test';
@@ -341,6 +342,7 @@ test('coming back from a spot finds the list in the order chosen and unfolded', 
 
 test('without scripts the sea page still lists every spot', async ({ browser, baseURL }) => {
 	const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+	await offlineBasemap(context);
 	const page = await context.newPage();
 	await page.goto('/sea/surf');
 	await expect(page.locator('.block > .spots > li').filter({ visible: true })).toHaveCount(
