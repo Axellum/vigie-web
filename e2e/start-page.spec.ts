@@ -75,7 +75,7 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 		page.viewportSize()!.width
 	);
 	if (info.project.name === 'desktop') {
-		// One screen at 1440 × 900: the grid ends above the dock of the site, nothing to scroll down to but the credits.
+		// What is asked first in one screen at 1440 × 900: down to the days, above the dock of the site; the air and the shortcuts are under them.
 		const daysBox = (await page.getByRole('region', { name: 'Les jours' }).boundingBox())!;
 		const dock = (await page.getByTestId('site-dock').boundingBox())!;
 		expect(daysBox.y + daysBox.height).toBeLessThanOrEqual(dock.y);

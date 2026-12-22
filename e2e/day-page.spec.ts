@@ -39,7 +39,7 @@ test('the arrows and the band change the day, the keys and a touch the hour, and
 	const strip = page.getByRole('slider', { name: 'Heure choisie' });
 	await expect(strip).toHaveAttribute('aria-valuenow', '0');
 	await expect(page.getByTestId('day-hour')).toContainText('maintenant');
-	await expect(page.getByRole('button', { name: 'Jour précédent' })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Jour précédent' })).toBeDisabled();
 
 	await page.getByRole('button', { name: 'Jour suivant' }).click();
 	const band = page.getByRole('group', { name: 'Choisir un jour' }).getByRole('button');
@@ -65,6 +65,31 @@ test('the arrows and the band change the day, the keys and a touch the hour, and
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 		page.viewportSize()!.width
 	);
+});
+
+test('an hour after midnight on the strip of today is kept in the address, and a passing mouse picks nothing', async ({
+	page
+}) => {
+	await page.goto(`/home/day?lang=fr${PLACE}`);
+	const strip = page.getByRole('slider', { name: 'Heure choisie' });
+	const read = page.getByTestId('day-hour');
+	await strip.press('End');
+	await expect(read).toContainText(/dans 23\sh/);
+	const words = await read.locator('.title b').innerText();
+	await expect(page).toHaveURL(/&h=\d{2}#/);
+	const box = (await strip.boundingBox())!;
+	await page.mouse.move(box.x + 5, box.y + 60);
+	await page.mouse.move(box.x + box.width / 2, box.y + 60, { steps: 5 });
+	await expect(read.locator('.title b')).toHaveText(words);
+	await page.reload();
+	await expect(read.locator('.title b')).toHaveText(words);
+});
+
+test('without a place the page offers a search and the position', async ({ page }) => {
+	await page.goto('/home/day?lang=fr');
+	await expect(page.getByRole('heading', { level: 1, name: 'Choisissez un lieu' })).toBeVisible();
+	await expect(at(page).getByRole('button', { name: 'Me localiser' })).toBeVisible();
+	await expect(at(page).locator('input[type=search]')).toBeVisible();
 });
 
 test('a day too far for the wind of its hours says that of the day', async ({ page }) => {

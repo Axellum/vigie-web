@@ -1,8 +1,8 @@
 <script lang="ts">
 	// The 24 hours of a day in one drawing: the sky every three hours, the curve of the temperature with its lowest and highest,
 	// the rain of each hour in the class of the radar, the wind every three hours, night and day behind. An hour the answer does
-	// not serve stays empty. On the page of a day (`onpick`) it is a slider: a slide, a touch, the pointer over it or the arrow
-	// keys pick an hour. On the home page (`href`) every three hours are a link to the page of the day.
+	// not serve stays empty. On the page of a day (`onpick`) it is a slider: a touch, a click, a slide with the button or
+	// the finger down, or the arrow keys pick an hour; a mouse on its way to something else does not. On the home page (`href`) every three hours are a link to the page of the day.
 	import type { DayHour } from '#lib/dayPage.js';
 	import { dateAt, hourAt } from '#lib/dayPage.js';
 	import type { placeFormat } from '#lib/placeFormat.js';
@@ -93,8 +93,8 @@
 		if (i !== cursor) onpick(i);
 	}
 	function move(event: PointerEvent) {
-		// A mouse picks as it passes; a finger only while it is down (a scroll of the page is not a pick: `touch-action`).
-		if (event.pointerType === 'mouse' || event.buttons > 0) pick(event);
+		// Only while it is down (a scroll of the page is not a pick: `touch-action`).
+		if (event.buttons > 0) pick(event);
 	}
 	function key(event: KeyboardEvent) {
 		if (!onpick || cursor == null) return;

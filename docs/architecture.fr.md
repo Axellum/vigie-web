@@ -134,7 +134,8 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   est la même que celle de l'appli Android : `src/lib/dayPage.ts` calcule les jours, les 24 heures et la phrase avec les règles de
   l'appli (ses tests reprennent les siens), `HourStrip.svelte` dessine les heures. Le jour et l'heure sont dans la requête, le lieu
   reste dans le fragment. Après les 72 heures de `hourly`, elle continue avec `temp_hourly`, `rain_hourly` et `code_hourly` ; le
-  vent et l'UV sont alors ceux du jour.
+  vent est alors celui du jour, l'UV l'est toujours. Le décalage horaire du lieu est celui de la réponse, même après un changement
+  d'heure.
 - **Ma page** (données du compte, pas encore de page). Un compte garde des lieux (un point, un rayon, un profil ; la
   maison en est un, stockée à environ 1 km près et jamais publique), des pages (un titre et des blocs, chaque bloc une
   carte d'un lieu) et des liens privés vers une page (seul le hachage du secret est gardé). `src/lib/pageConfig.ts` et

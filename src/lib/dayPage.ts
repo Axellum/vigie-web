@@ -2,9 +2,10 @@
 // worked out on the hours drawn, by the same rules as the app's `Frise` and `Words`, so that both say the same thing of the same
 // answer. Pure: numbers of the answer and the words of the dictionary, no clock of its own.
 import { number } from './format';
-import type { translator } from './i18n';
+import type { Lang, translator } from './i18n';
 import { dayStart, nightsOf, sunElevation } from './timeLoupe';
 import type { PointWeather, StepSeries } from './types';
+import { skyLabel } from './weather';
 
 type Translate = ReturnType<typeof translator>;
 
@@ -60,14 +61,23 @@ export function stripStart(date: string, now: number, offsetS: number): number {
 }
 
 /**
- * The column of the hour of the day `hour` (0 to 23) in the strip of `date`; without one, the hour under way for today and noon
- * for another day. Today's strip goes past midnight: an hour gone by is tomorrow's.
+ * The column, in the strip of `date`, of an hour counted from the midnight that day begins with: today's strip goes past the next
+ * one, so its « 3 h » is 27. Without one, the hour under way for today and noon for another day. An hour gone by since is the one
+ * under way, as in the app, never the same hour of tomorrow.
  */
 export function columnOf(date: string, hour: number | null, now: number, offsetS: number): number {
 	const today = date <= dateAt(now, offsetS);
 	if (hour == null) return today ? 0 : 12;
-	return today ? mod(hour - hourAt(now, offsetS), HOURS) : hour;
+	if (!today) return mod(hour, HOURS);
+	const i = hour - hourAt(now, offsetS);
+	return i >= 0 && i < HOURS ? i : 0;
 }
+
+/** The hour asked of `from`, counted from the midnight of `date`: a page left open past midnight shows the next day. */
+export const hourFrom = (hour: number | null, from: string | null, date: string): number | null =>
+	hour == null || from == null || from >= date
+		? hour
+		: hour - (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 3_600_000;
 
 /**
  * Every hour served, by its start: `hourly` (72 hours, everything), then the series of 14 days (the temperature, the rain, the
@@ -233,7 +243,7 @@ export function wholeDay(hours: (DayHour | null)[], say: Say): string | null {
 /** One day of `daily` in a sentence, where its hours are not all served. */
 export function daySentence(d: PointWeather['daily'][number] | undefined, say: Say): string | null {
 	if (!d || !known(d.code) || !known(d.tminC) || !known(d.tmaxC)) return null;
-	const rain = known(d.rainMm) && d.rainMm >= 0.5 ? `, ${say.mm(d.rainMm)}` : '';
+	const rain = known(d.rainMm) && d.rainMm >= 0.5 ? `, ${say.mm(Math.round(d.rainMm))}` : '';
 	return `${say.sky(d.code)}, ${say.tr('day.range', { lo: say.deg(d.tminC), hi: say.deg(d.tmaxC) })}${rain}.`;
 }
 
@@ -262,8 +272,8 @@ export function sentenceOf(
 // --- the address ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * The day and the hour a page was opened on: `?d=2026-12-24&h=16`, the hour of the day at the place. The place stays in the
- * fragment, which never leaves the browser. What cannot be read is left out.
+ * The day and the hour a page was opened on: `?d=2026-12-24&h=16`, the hour counted from the midnight that day begins with, at
+ * the place (up to 47: today's strip goes past the next midnight). The place stays in the fragment, which never leaves the browser. What cannot be read is left out.
  */
 export function readChoice(query: URLSearchParams): { date: string | null; hour: number | null } {
 	const d = query.get('d') ?? '';
@@ -271,13 +281,23 @@ export function readChoice(query: URLSearchParams): { date: string | null; hour:
 	const real = /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
 	return {
 		date: real && addDays(d, 0) === d ? d : null,
-		hour: /^\d{1,2}$/.test(h) && Number(h) < HOURS ? Number(h) : null
+		hour: /^\d{1,2}$/.test(h) && Number(h) < 2 * HOURS ? Number(h) : null
 	};
 }
 
-/** The address of a day (and an hour) at the place of `hash`. */
-export const dayHref = (hash: string, date: string, hour: number | null = null) =>
-	`/home/day?d=${date}${hour == null ? '' : `&h=${hour}`}${hash}`;
+/** The address of a day (and an hour) at the place of `hash`; without a date, the day under way when it is opened. */
+export const dayHref = (hash: string, date: string | null, hour: number | null = null) =>
+	`/home/day${date == null ? '' : `?d=${date}${hour == null ? '' : `&h=${hour}`}`}${hash}`;
 
 /** « 10 mm », « 0,4 mm »: a height of rain in a sentence, whole from 10 mm on. */
 export const mmWords = (lang: 'fr' | 'en', v: number) => `${number(lang, v, v >= 10 ? 0 : 1)}\u00a0mm`;
+
+/** The sky of an hour in words, a clear one at night said as the app does. */
+export const hourSky = (lang: Lang, h: DayHour) =>
+	h.code == null
+		? null
+		: h.code === 0 && !h.isDay
+			? lang === 'fr'
+				? 'Nuit claire'
+				: 'Clear night'
+			: skyLabel(lang, h.code);

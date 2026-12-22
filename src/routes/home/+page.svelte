@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The home page: one place on one screen, as an editorial grid. At the top the band of alerts (the official warnings, the
+	// The home page: one place, as an editorial grid. At the top the band of alerts (the official warnings, the
 	// avalanche danger, the storms the model forecasts, the drought restrictions), then one sentence, the weather now, the rain of the hour,
 	// the next days, the hours of the day, the air, the water and the mountains, and the shortcuts to the other views. A day, an hour and
 	// the titles followed by « › » open the page of the day (/home/day). The place is in the address
@@ -18,6 +18,7 @@
 		dateAt,
 		dayHref,
 		hourAt,
+		hourSky,
 		mmWords,
 		sentenceOf,
 		servedHours,
@@ -168,7 +169,7 @@
 	const served = $derived(w ? servedHours(w) : null);
 	const hours0 = $derived(stripStart(today, now, offsetS));
 	const hours = $derived(served ? stripHours(served, hours0) : []);
-	const dayUrl = $derived(dayHref(hash, today));
+	const dayUrl = $derived(dayHref(hash, w ? today : null));
 	const sentence = $derived(
 		w &&
 			sentenceOf(w, today, hours, now, {
@@ -195,7 +196,7 @@
 		const h = hours[i];
 		return [
 			f.hour(hours0 + i * 3600, offsetS),
-			h?.code != null ? skyLabel(lang, h.code) : null,
+			h ? hourSky(lang, h) : null,
 			h?.tempC != null ? `${f.deg(h.tempC)}°` : null
 		]
 			.filter((x) => x != null)
@@ -282,12 +283,10 @@
 				<a class="see" href="/near{hash}">{tr('start.seePlace')} ›</a>
 			</section>
 
-			{#if sentence || !w}
-				<div class="answer" data-testid="start-answer">
-					<p>{sentence}</p>
-					{#if figures.length}<p class="muted">{figures.join(' · ')}</p>{/if}
-				</div>
-			{/if}
+			<div class="answer" data-testid="start-answer">
+				{#if sentence}<p class="say">{sentence}</p>{/if}
+				{#if figures.length}<p class="muted">{figures.join(' · ')}</p>{/if}
+			</div>
 
 			<section class="tile now" aria-labelledby="start-now">
 				<header>
@@ -522,7 +521,7 @@
 							label={tr('start.hours')}
 							words={hourWords}
 							dayName={(date) => days.find((d) => d.date === date)?.name ?? f.day(date)}
-							href={(i) => dayHref(hash, today, hourAt(hours0 + i * 3600, offsetS))}
+							href={(i) => dayHref(hash, today, hourAt(hours0, offsetS) + i)}
 						/>{/if}
 				</section>
 			{/if}
@@ -613,7 +612,7 @@
 		line-height: 1.35;
 		color: var(--muted);
 	}
-	/* The whole width of the screen, as the map: the grid holds one place on one screen. */
+	/* The whole width of the screen, as the map: the grid holds one place. */
 	.page.start {
 		max-width: 1600px;
 		padding-block: 14px;
@@ -687,9 +686,6 @@
 		gap: 10px;
 	}
 	/* The room of the weather while it is read, its height once there (measured at 412 and 1280 px): what follows does not move. */
-	.waiting .answer {
-		min-height: 52px;
-	}
 	.waiting .now {
 		min-height: 154px;
 	}
@@ -907,14 +903,16 @@
 		margin: 0;
 		font-size: 14px;
 	}
+	/* Its room is kept from the start, whatever the answer says: nothing under it moves. */
 	.answer {
 		grid-area: answer;
+		min-height: 52px;
 	}
 	.answer p {
 		margin: 0;
 		font-size: 15px;
 	}
-	.answer p:first-child {
+	.answer .say {
 		font: 600 24px/1.2 var(--font-display);
 	}
 	h2 a {

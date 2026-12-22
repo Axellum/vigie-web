@@ -4,9 +4,10 @@
 	// the strip of the 24 hours; the sun, the UV and the rain of the day. The day and the hour are in the address (`?d=&h=`), the
 	// place in its fragment, which never leaves the browser.
 	import { onMount, tick } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
 	import HourStrip from '#lib/components/HourStrip.svelte';
+	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import {
 		addDays,
@@ -18,6 +19,8 @@
 		dayWind,
 		HOURS,
 		hourAt,
+		hourFrom,
+		hourSky,
 		mmWords,
 		openDays,
 		readChoice,
@@ -104,7 +107,7 @@
 	const served = $derived(w ? servedHours(w) : null);
 	const start = $derived(stripStart(date, now, offsetS));
 	const hours = $derived(served ? stripHours(served, start) : []);
-	const cursor = $derived(columnOf(date, choice.hour, now, offsetS));
+	const cursor = $derived(columnOf(date, hourFrom(choice.hour, choice.date, date), now, offsetS));
 	const hour = $derived(hours[cursor] ?? null);
 	const day = $derived(w?.daily.find((d) => d.date === date));
 	const drawn = $derived(hours.some((h) => h != null));
@@ -167,7 +170,9 @@
 			.map((h) => h.warning)
 			.filter(
 				(x) =>
-					(x.onset ?? x.sent ?? -Infinity) < start + HOURS * 3600 && (x.ends ?? x.expires ?? Infinity) > start
+					x.level !== 'GREEN' &&
+					(x.onset ?? x.sent ?? -Infinity) < start + HOURS * 3600 &&
+					(x.ends ?? x.expires ?? Infinity) > start
 			)
 	);
 	const sun = $derived(at.place && w ? dayOfSun(at.place.lat, at.place.lon, date, offsetS) : null);
@@ -196,7 +201,7 @@
 		const t = start + i * 3600;
 		return [
 			`${weekday(dateAt(t, offsetS))} ${f.hour(t, offsetS)}`,
-			h ? (h.code != null ? skyLabel(lang, h.code) : null) : tr('day.noHour'),
+			h ? hourSky(lang, h) : tr('day.noHour'),
 			h?.tempC != null ? `${f.deg(h.tempC)}°` : null,
 			h?.mm != null && h.mm >= 0.05 ? mmWords(lang, h.mm) : null,
 			h?.windKmh != null ? f.wind(h.windKmh) : null
@@ -215,7 +220,18 @@
 			250
 		);
 	}
-	const step = (n: number) => pick({ date: addDays(date, n), hour: choice.hour });
+	// A page left within this time is not brought back by the address still to write.
+	beforeNavigate(() => clearTimeout(writing));
+	/** Another day, at the same hour of the day. */
+	const open = (d: string) => pick({ date: d, hour: choice.hour == null ? null : choice.hour % HOURS });
+	const step = (n: number) => {
+		const d = addDays(date, n);
+		if (dates.includes(d)) open(d);
+	};
+	/** Where the official warnings stand when none is listed. */
+	const officialWord = $derived(
+		s.official === 'warnings' || s.official === 'none' ? null : (`start.alert.${s.official}` as const)
+	);
 
 	// The day shown stays in sight in the band.
 	let list = $state<HTMLElement>();
@@ -239,6 +255,14 @@
 	{#if at.ready && !at.place}
 		<h1>{tr('start.choose')}</h1>
 		<p class="muted">{tr('start.chooseHint')}</p>
+		<div class="choose">
+			<PlaceSearch {lang} onpick={(p, label) => at.show(p, label)} />
+			<button type="button" class="btn" onclick={at.locateMe} disabled={at.locate === 'busy'}>
+				{at.locate === 'busy' ? tr('near.locating') : tr('near.locate')}
+			</button>
+			{#if at.locate === 'denied'}<p class="note">{tr('near.denied')}</p>{/if}
+			{#if at.locate === 'unsupported'}<p class="note">{tr('near.unsupported')}</p>{/if}
+		</div>
 	{:else if !w}
 		<div class="wait">
 			{#if s.weather && s.weather.status !== 'loading'}<p class="note">{tr('error.api')}</p>
@@ -249,14 +273,14 @@
 			<button
 				type="button"
 				aria-label={tr('day.previous')}
-				disabled={date === dates[0]}
+				aria-disabled={date === dates[0]}
 				onclick={() => step(-1)}>‹</button
 			>
 			<h1 aria-live="polite">{cap(longDate(date))}</h1>
 			<button
 				type="button"
 				aria-label={tr('day.next')}
-				disabled={date === dates[dates.length - 1]}
+				aria-disabled={date === dates[dates.length - 1]}
 				onclick={() => step(1)}>›</button
 			>
 		</header>
@@ -266,7 +290,7 @@
 					type="button"
 					aria-pressed={b.date === date}
 					aria-label={bandWords(b)}
-					onclick={() => pick({ date: b.date, hour: choice.hour })}
+					onclick={() => open(b.date)}
 				>
 					<b>{shortDay(b.date)}</b>
 					<span class="icon">{@html iconSvg(P, b.kind, 30)}</span>
@@ -294,7 +318,7 @@
 						<a href={warningHref(x)}><span class="dot"></span>{warningTitle(x, lang)}</a>
 					</li>{/each}
 			</ul>
-		{:else if s.official === 'failed'}<p class="muted">{tr('start.alert.failed')}</p>{/if}
+		{:else if officialWord}<p class="muted">{tr(officialWord)}</p>{/if}
 
 		{#if drawn}
 			{@const t = start + cursor * 3600}
@@ -302,7 +326,7 @@
 			<section class="read" data-testid="day-hour">
 				<p class="title">
 					<b>{weekday(dateAt(t, offsetS))} · {f.hour(t, offsetS)}</b>
-					<span>{hour ? (hour.code != null ? skyLabel(lang, hour.code) : '') : tr('day.noHour')}</span>
+					<span>{hour ? hourSky(lang, hour) : tr('day.noHour')}</span>
 					<span class="muted when"
 						>{away <= 0 ? tr('day.now') : away < 48 ? tr('day.in', { n: away }) : ''}</span
 					>
@@ -372,7 +396,7 @@
 					label={tr('day.strip')}
 					words={hourWords}
 					dayName={shortDay}
-					onpick={(i) => pick({ date, hour: hourAt(start + i * 3600, offsetS) })}
+					onpick={(i) => pick({ date, hour: hourAt(start, offsetS) + i })}
 				/>
 			</section>
 		{/if}
@@ -447,8 +471,21 @@
 		line-height: 1;
 		cursor: pointer;
 	}
-	header button:disabled {
-		visibility: hidden;
+	/* Kept in the page: a key held on the last day would lose its place. */
+	header button[aria-disabled='true'] {
+		opacity: 0.25;
+		cursor: default;
+	}
+	.choose {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 12px;
+		width: min(100%, 560px);
+		min-height: 50vh;
+	}
+	.choose > :global(:first-child) {
+		width: 100%;
 	}
 	/* The days over the whole width of a computer; on a phone they slide. */
 	.band {

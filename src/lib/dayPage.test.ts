@@ -6,6 +6,8 @@ import {
 	dayOfSun,
 	daySentence,
 	dayWind,
+	hourFrom,
+	hourSky,
 	mmWords,
 	next12Hours,
 	openDays,
@@ -99,6 +101,9 @@ describe('a whole day in one sentence', () => {
 	});
 	it('falls back on the figures of the day', () => {
 		expect(flat(daySentence(daily('2026-11-23'), say))).toBe('Couvert, de 7° à 12°, 4 mm.');
+		// Whole millimetres, as the app: its own cases.
+		expect(flat(daySentence(daily('2026-11-23', { rainMm: 4.2 }), say))).toBe('Couvert, de 7° à 12°, 4 mm.');
+		expect(flat(daySentence(daily('2026-11-23', { rainMm: 0.6 }), say))).toBe('Couvert, de 7° à 12°, 1 mm.');
 		expect(daySentence(daily('2026-11-23', { tminC: null }), say)).toBeNull();
 	});
 });
@@ -132,10 +137,16 @@ describe('the days and the hours of a page', () => {
 		expect((stripStart('2026-11-23', midnight, delhi) + delhi) % 3600).toBe(0);
 	});
 
-	it('finds the column of an hour, an hour gone by being tomorrow’s', () => {
+	it('finds the column of an hour, one gone by since being the one under way', () => {
 		expect(columnOf('2026-11-23', null, now, off)).toBe(0);
 		expect(columnOf('2026-11-23', 16, now, off)).toBe(2);
-		expect(columnOf('2026-11-23', 9, now, off)).toBe(19);
+		expect(columnOf('2026-11-23', 9, now, off)).toBe(0);
+		// 3 h after midnight on today's strip, then the page left open until the next day.
+		expect(columnOf('2026-11-23', 27, now, off)).toBe(13);
+		const later = now + 11 * 3600;
+		expect(hourFrom(27, '2026-11-23', '2026-11-24')).toBe(3);
+		expect(columnOf('2026-11-24', hourFrom(27, '2026-11-23', '2026-11-24'), later, off)).toBe(2);
+		expect(columnOf('2026-11-24', hourFrom(16, '2026-11-23', '2026-11-24'), later, off)).toBe(0);
 		expect(columnOf('2026-11-24', null, now, off)).toBe(12);
 		expect(columnOf('2026-11-24', 9, now, off)).toBe(9);
 	});
@@ -187,9 +198,18 @@ describe('the address of a day', () => {
 		const url = new URL(dayHref('#45.924,6.869,50', '2026-12-24', 16), 'https://vigie.example');
 		expect(url.hash).toBe('#45.924,6.869,50');
 		expect(readChoice(url.searchParams)).toEqual({ date: '2026-12-24', hour: 16 });
+		// Before the answer, the date of the place is not known: none is written.
+		expect(dayHref('#45.924,6.869,50', null)).toBe('/home/day#45.924,6.869,50');
 	});
 	it('leaves out what cannot be read', () => {
-		for (const q of ['d=2026-02-31&h=24', 'd=hier&h=-1', ''])
+		for (const q of ['d=2026-02-31&h=48', 'd=hier&h=-1', ''])
 			expect(readChoice(new URLSearchParams(q))).toEqual({ date: null, hour: null });
 	});
+});
+
+it('says a clear night, not a clear sky, as the app', () => {
+	const h = { ...day()[0], code: 0 };
+	expect(hourSky('fr', { ...h, isDay: false })).toBe('Nuit claire');
+	expect(hourSky('fr', { ...h, isDay: true })).toBe('Ciel clair');
+	expect(hourSky('fr', { ...h, code: null })).toBeNull();
 });
