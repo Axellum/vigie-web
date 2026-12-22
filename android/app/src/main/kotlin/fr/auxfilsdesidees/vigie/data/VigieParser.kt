@@ -443,7 +443,8 @@ object VigieParser {
         val link = v["link"].str()?.takeUnless { DATA_FILE.containsMatchIn(it) }
         fun words(t: JsonObject) =
           VigilanceWords(
-            event = t["event"].str() ?: v["event"].str(),
+            // The warning's own event is in the language of the issuer's listing: not a fallback for its English words.
+            event = t["event"].str(),
             headline = t["headline"].str(),
             description = t["description"].str(),
             instruction = t["instruction"].str(),

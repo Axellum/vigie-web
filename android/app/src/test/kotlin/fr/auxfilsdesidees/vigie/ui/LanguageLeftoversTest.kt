@@ -90,28 +90,63 @@ class LanguageLeftoversTest {
   }
 
   @Test
-  fun `a warning along a route is read in the app's language`() {
+  fun `a warning along a route is shown in the app's language, whenever the route was read`() {
     val body =
-      """{"samples":[],"warnings":[{"id":"w1","level":"YELLOW","phenomenon":"wind","event":"Vent","texts":[
+      """{"samples":[],"warnings":[{"id":"w1","level":"YELLOW","phenomenon":"wind","texts":[
         {"language":"fr","event":"Vent violent","headline":"Vigilance jaune vent","description":"Rafales à 90 km/h."},
         {"language":"en","event":"Severe wind","headline":"Yellow wind warning","description":"Gusts to 90 km/h."}]}]}"""
     LangRes.french()
-    val fr = RouteRepository.parseWeatherResponse(body, RouteProfile.CAR).warnings.single()
-    assertEquals("Vigilance jaune vent", fr.headline)
-    assertEquals("Vent violent", fr.event)
-    assertEquals("Rafales à 90 km/h.", fr.description)
+    val readInFrench = RouteRepository.parseWeatherResponse(body, RouteProfile.CAR).warnings.single()
     LangRes.english()
-    val en = RouteRepository.parseWeatherResponse(body, RouteProfile.CAR).warnings.single()
-    assertEquals("Yellow wind warning", en.headline)
-    assertEquals("Severe wind", en.event)
-    assertEquals("Gusts to 90 km/h.", en.description)
+    val readInEnglish = RouteRepository.parseWeatherResponse(body, RouteProfile.CAR).warnings.single()
+    // What is read does not depend on the language of the moment.
+    assertEquals(readInFrench, readInEnglish)
+    LangRes.french()
+    val fr = readInFrench.inAppLanguage()
+    assertEquals(Triple("Vent violent", "Vigilance jaune vent", "Rafales à 90 km/h."), Triple(fr.event, fr.headline, fr.description))
+    LangRes.english()
+    val en = readInFrench.inAppLanguage()
+    assertEquals(Triple("Severe wind", "Yellow wind warning", "Gusts to 90 km/h."), Triple(en.event, en.headline, en.description))
     // The same warning keeps its id in both languages.
     assertEquals(fr.id, en.id)
-    // Without any text, the warning's own words.
-    val bare = """{"samples":[],"warnings":[{"level":"YELLOW","event":"Vent","headline":"Vent fort"}]}"""
-    val b = RouteRepository.parseWeatherResponse(bare, RouteProfile.CAR).warnings.single()
-    assertEquals("Vent" to "Vent fort", b.event to b.headline)
-    assertEquals("Vent", b.id)
+  }
+
+  @Test
+  fun `a warning along a route never mixes two languages`() {
+    fun read(json: String) = RouteRepository.parseWeatherResponse("""{"samples":[],"warnings":[$json]}""", RouteProfile.CAR).warnings.single()
+    // German and English: the English words in both languages of the app (as the warnings of a place), the id from the first.
+    val deEn =
+      read("""{"level":"YELLOW","texts":[{"language":"de","event":"Sturm","headline":"Sturmwarnung"},{"language":"en","event":"Storm","headline":"Storm warning"}]}""")
+    assertEquals("Sturm", deEn.id)
+    for (english in listOf(false, true)) {
+      if (english) LangRes.english() else LangRes.french()
+      assertEquals("Storm" to "Storm warning", deEn.inAppLanguage().let { it.event to it.headline })
+    }
+    // An English text shorter than the French one is shown as the issuer wrote it, without the French description.
+    val shortEnglish =
+      read("""{"level":"YELLOW","texts":[{"language":"fr","event":"Vent","headline":"Vent fort","description":"Rafales."},{"language":"en","headline":"Strong wind"}]}""")
+    LangRes.english()
+    val en = shortEnglish.inAppLanguage()
+    assertEquals(Triple(null, "Strong wind", null), Triple(en.event, en.headline, en.description))
+    // The warning's own words only when it has no text at all: never beside a text.
+    val withText = read("""{"level":"YELLOW","event":"Vent","headline":"Vent fort","texts":[{"language":"en","event":"Wind"}]}""")
+    assertEquals("Wind" to null, withText.event to withText.headline)
+    val bare = read("""{"level":"YELLOW","event":"Vent","headline":"Vent fort"}""")
+    assertEquals("Vent" to "Vent fort", bare.event to bare.headline)
+    assertEquals("Vent", bare.id)
+  }
+
+  @Test
+  fun `an English text without its own event does not borrow the warning's`() {
+    val json =
+      """{"countries":["CH"],"coverage":[],"vigilances":[{"id":"v1","level":"YELLOW","phenomenon":"other","event":"Vigilance jaune Tempête","texts":[
+        {"language":"fr","event":"Vigilance jaune Tempête","headline":"Avis de tempête"},{"language":"en","headline":"Storm warning"}]}]}"""
+    val w = VigieParser.vigilances(json).items.single()
+    LangRes.english()
+    assertNull(w.inAppLanguage().event)
+    assertEquals("Storm warning", w.inAppLanguage().headline)
+    // Its name is then the app's word for a warning it cannot name, never a French one.
+    assertEquals("Other", Vigil.label(w))
   }
 
   // ----------------------------------------------------------------------------------------- G5: dates and round hours

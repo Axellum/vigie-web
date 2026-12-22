@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.data
 
+import fr.auxfilsdesidees.vigie.Lang
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.abs
@@ -100,7 +101,11 @@ data class RouteGeocodeHit(
   val kind: String? = null,
 )
 
-/** Official warning intersected along the route corridor, retaining issuer wording verbatim. */
+/**
+ * Official warning intersected along the route corridor, retaining issuer wording verbatim. [event] to [instruction] are
+ * the issuer's French words when it published some; [english] its English ones when it published those too, read through
+ * [inAppLanguage], as for [Vigilance].
+ */
 data class RouteWarning(
   val id: String,
   val level: String?,
@@ -113,7 +118,18 @@ data class RouteWarning(
   val headline: String?,
   val description: String?,
   val instruction: String?,
-)
+  val english: VigilanceWords? = null,
+) {
+  /**
+   * The warning in the app's language, chosen when it is shown so that a change of language needs no new read of the
+   * route: in English the issuer's English words when it published both, else the words it published, as they are.
+   */
+  fun inAppLanguage(): RouteWarning {
+    val e = english ?: return this
+    if (!Lang.en) return this
+    return copy(event = e.event, headline = e.headline, description = e.description, instruction = e.instruction, english = null)
+  }
+}
 
 /** Weather evaluated at a route sample for a passage instant `t_i = departureUtc + offsetS`. */
 data class RouteWeatherSample(

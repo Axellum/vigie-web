@@ -580,7 +580,7 @@ internal fun RouteBottomSummary(
     // Official warnings intersected along corridor (verbatim headline)
     val warnings = route.weather?.warnings.orEmpty()
     if (warnings.isNotEmpty()) {
-      warnings.take(2).forEach { w ->
+      warnings.take(2).map { it.inAppLanguage() }.forEach { w ->
         val txt = w.headline ?: listOfNotNull(w.event, w.level).joinToString(" · ")
         if (txt.isNotBlank()) {
           Text("⚠ $txt", color = VigieColors.Warning, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -760,7 +760,7 @@ internal fun RouteStopBody(index: Int, viewModel: SeaMapViewModel) {
     weather?.hailKgM2?.takeIf { it > 0.0 }?.let { hail ->
       Text(stringResource(R.string.route_stop_hail, RouteFormat.hail(hail)), color = VigieColors.Warning, fontSize = 13.sp)
     }
-    weather?.warnings?.forEach { w ->
+    weather?.warnings?.map { it.inAppLanguage() }?.forEach { w ->
       val txt = w.headline ?: w.event ?: return@forEach
       Text("⚠ $txt", color = VigieColors.Warning, fontSize = 12.5.sp)
     }

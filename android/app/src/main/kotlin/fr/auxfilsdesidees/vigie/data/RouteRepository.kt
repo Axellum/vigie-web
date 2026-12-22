@@ -1,6 +1,5 @@
 package fr.auxfilsdesidees.vigie.data
 
-import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.notify.Answer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -544,31 +543,36 @@ class RouteRepository(
     }
 
     /**
-     * One warning along the route, in the app's language when the issuer published it: its text in that language, else in
-     * the other one (French, then English), else its first; the warning's own words when it has no text. A route is read
-     * again for each look at it, so the language is chosen here.
+     * One warning along the route, in its issuer's words: its first text in French, else in English, else its first, as
+     * [VigieParser.vigilances] keeps them, with the English one beside it when the issuer published both (the app's
+     * language is chosen when it is shown, [RouteWarning.inAppLanguage]). The warning's own words count only when it has no
+     * text at all, so that one warning never mixes two languages.
      */
     private fun parseWarning(o: JsonObject?): RouteWarning? {
       o ?: return null
       val texts = (o["texts"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
       fun inLang(code: String) = texts.firstOrNull { (it.str("language") ?: it.str("lang"))?.startsWith(code, ignoreCase = true) == true }
-      val preferredText = Lang.pick(inLang("fr") ?: inLang("en"), inLang("en") ?: inLang("fr")) ?: texts.firstOrNull()
-      val event = preferredText?.str("event") ?: o.str("event")
-      val headline = preferredText?.str("headline") ?: o.str("headline")
+      val english = inLang("en")
+      val chosen = inLang("fr") ?: english ?: texts.firstOrNull()
+      val words = chosen ?: o
       // The id does not follow the language: the same warning keeps it in both.
       val id = o.str("id") ?: o.str("event") ?: (inLang("fr") ?: texts.firstOrNull())?.str("event") ?: return null
       return RouteWarning(
         id = id,
         level = o.str("level"),
         phenomenon = o.str("phenomenon"),
-        event = event,
+        event = words.str("event"),
         area = o.str("area"),
         issuer = o.str("issuer") ?: o.str("source"),
         onsetUtc = o.long("onsetUtc") ?: o.long("onset_utc") ?: o.long("onset"),
         endUtc = o.long("endUtc") ?: o.long("end_utc") ?: o.long("ends") ?: o.long("expires"),
-        headline = headline,
-        description = preferredText?.str("description") ?: o.str("description"),
-        instruction = preferredText?.str("instruction") ?: o.str("instruction"),
+        headline = words.str("headline"),
+        description = words.str("description"),
+        instruction = words.str("instruction"),
+        english =
+          english?.takeIf { it !== chosen }?.let {
+            VigilanceWords(event = it.str("event"), headline = it.str("headline"), description = it.str("description"), instruction = it.str("instruction"), web = null)
+          },
       )
     }
 
