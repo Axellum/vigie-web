@@ -5,7 +5,7 @@
 	// which opens the spot's card; on the left of the map, the families of layers (the spots, the wind, the rain) and their
 	// choices. On a phone, the answer, then the map, then the list; the card is a sheet at the bottom of the screen.
 	// The verdicts are the API's, rules of Vigie; what it did not give is left out. Not for safety.
-	import { onMount, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ACTIVITY_IDS, activityText, type ActivityId, type Verdict } from '#lib/activities.js';
 	import Credits from '#lib/components/Credits.svelte';
@@ -14,22 +14,24 @@
 	import LayersPanel from '#lib/components/LayersPanel.svelte';
 	import MapRail, { type RailFamily } from '#lib/components/MapRail.svelte';
 	import MapView from '#lib/components/MapView.svelte';
+	import OrderedList from '#lib/components/OrderedList.svelte';
 	import RadarCard from '#lib/components/RadarCard.svelte';
 	import RainScale from '#lib/components/RainScale.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import WindCard from '#lib/components/WindCard.svelte';
-	import { readFollowed } from '#lib/followed.js';
 	import { LEVEL_ZOOM_WIDTH, levelZoom, type Box } from '#lib/geo.js';
 	import { translator, type Key } from '#lib/i18n.js';
+	import { ofPlace, orderInForce } from '#lib/nearestFirst.js';
+	import { PlaceList } from '#lib/placeList.svelte.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { radarCreditKey } from '#lib/radar.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import { RainFieldLayer } from '#lib/rainFieldLayer.svelte.js';
-	import { answerText } from '#lib/sea/answer.js';
+	import { answerParts } from '#lib/sea/answer.js';
 	import { buoysText } from '#lib/sea/buoys.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
 	import { pinFeatures, seaPins, verdictClass, windIsTheFigure } from '#lib/sea/map.js';
-	import { answerOf, NEAR_KM, rankSpots, SLUGS } from '#lib/sea/overview.js';
+	import { answerOf, NEAR_KM, orderSpots, rankSpots, SLUGS, type SeaOrder } from '#lib/sea/overview.js';
 	import SeaSettings from '#lib/sea/SeaSettings.svelte';
 	import SeaSpotRow from '#lib/sea/SeaSpotRow.svelte';
 	import SpotBubble from '#lib/sea/SpotBubble.svelte';
@@ -51,17 +53,23 @@
 	// What this browser chose, read once the page is shown: the page the server wrote is the same for everybody.
 	let choice = $state<SeaChoice>(DEFAULT_CHOICE);
 	let mounted = $state(false);
-	let me = $state<{ lat: number; lon: number; name: string | null } | null>(null);
+	let panel = $state<HTMLDivElement>();
+	// The list of the spots: its place, which the whole page is about, its order and whether it is unfolded.
+	const list = new PlaceList<SeaOrder>('sea-spots', () => panel);
+	const me = $derived(list.place);
+	const meSaid = $derived(me ? (me.name ?? t(me.here ? 'myPosition' : 'yourPlace')) : null);
 	let locating = $state<'idle' | 'busy' | 'failed'>('idle');
+	// A position may come 15 s later: once this page is left, it must not touch the address of another one.
+	let left = false;
+	onDestroy(() => (left = true));
 
 	const active = $derived<ActivityId>(data.activity ?? choice.activity ?? 'surf');
+	// The place of the address stays in it from one activity to the next.
 	const hrefOf = (id: ActivityId): string =>
-		`/sea/${SLUGS[id]}${id === 'kite' && choice.wind ? `?min=${choice.wind.min}&max=${choice.wind.max}` : ''}`;
+		`/sea/${SLUGS[id]}${id === 'kite' && choice.wind ? `?min=${choice.wind.min}&max=${choice.wind.max}` : ''}${list.fragment}`;
 
 	onMount(() => {
 		choice = readChoice();
-		const first = readFollowed()[0];
-		if (first) me = { lat: first.lat, lon: first.lon, name: first.name };
 		mounted = true;
 		// The bare address shows the activity chosen last; the kite shows the range chosen last.
 		if (!data.activity && choice.activity) {
@@ -77,6 +85,12 @@
 	function change(change: Partial<SeaChoice>) {
 		choice = updateChoice(change);
 	}
+	/** Another place, or none: the button pressed moves with its section, so the keyboard goes on from the order of the list. */
+	async function setPlace(next: typeof me) {
+		await list.set(next);
+		await tick();
+		document.querySelector<HTMLElement>('.sea-app .orders [aria-pressed="true"]')?.focus();
+	}
 	function locate() {
 		if (!('geolocation' in navigator)) {
 			locating = 'failed';
@@ -85,8 +99,10 @@
 		locating = 'busy';
 		navigator.geolocation.getCurrentPosition(
 			(p) => {
+				if (left) return;
 				locating = 'idle';
-				me = { lat: p.coords.latitude, lon: p.coords.longitude, name: null };
+				list.order = null;
+				void setPlace({ lat: p.coords.latitude, lon: p.coords.longitude, name: null, here: true });
 			},
 			() => (locating = 'failed'),
 			{ enableHighAccuracy: false, timeout: 15_000, maximumAge: 600_000 }
@@ -94,9 +110,26 @@
 	}
 
 	const rows = $derived(overview ? rankSpots(overview.spots, active, me) : []);
-	const near = $derived(me ? rows.filter((r) => r.km != null && r.km <= NEAR_KM) : rows);
-	const far = $derived(me ? rows.filter((r) => r.km == null || r.km > NEAR_KM) : []);
-	const sentence = $derived(answerText(lang, answerOf(rows, me), me != null));
+	// The list: the nearest spots first with a place, the best verdicts first without one, until the visitor chooses.
+	const listOrder = $derived<SeaOrder>(orderInForce(list.order, me != null, 'best'));
+	const listed = $derived(orderSpots(rows, listOrder));
+	const orders = $derived<{ id: SeaOrder; label: string }[]>([
+		...(me
+			? [
+					{
+						id: 'near' as const,
+						label: tr('nearest.near', {
+							of: me.name ? ofPlace(lang, me.name) : tr(me.here ? 'nearest.myPosition' : 'nearest.yourPlace')
+						})
+					}
+				]
+			: []),
+		{ id: 'best', label: t('order.best') },
+		{ id: 'all', label: t('order.all') }
+	]);
+	const countSaid = (shown: number, total: number) =>
+		t(shown < total ? `count.${listOrder}` : `countAll.${listOrder}`, { shown, total });
+	const sentence = $derived(answerParts(lang, answerOf(rows, me), me != null));
 
 	// Each activity's best verdict in the bar: among the spots near the place, else among all of them.
 	const bestOf = (id: ActivityId): Verdict | null => {
@@ -255,7 +288,7 @@
 <svelte:window bind:innerWidth={viewportWidth} onkeydown={onKey} />
 
 <div class="sea-app">
-	<div class="panel">
+	<div class="panel" bind:this={panel}>
 		<div class="summary">
 			<header class="intro">
 				<h1>{t('title')}</h1>
@@ -266,7 +299,10 @@
 			{#if overview}
 				<section class="answer" aria-live="polite" aria-label={name}>
 					<h2 class="visually-hidden">{name}</h2>
-					<p class="sentence">{sentence}</p>
+					<p class="sentence">
+						{sentence.before}{#if sentence.spot}<a href="/surf/{sentence.spot.id}">{sentence.spot.name}</a
+							>{/if}{sentence.after}
+					</p>
 					{#if rangeSaid}<p class="muted small">{t('windCurrent', { range: rangeSaid })}</p>{/if}
 					{#if data.rangeDenied}<p class="note small">{t('windDenied')}</p>{/if}
 					{#if overview.stale}<p class="note small">{t('stale')}</p>{/if}
@@ -276,42 +312,33 @@
 
 		<div class="details">
 			{#if overview}
-				<section class="where" aria-label={t('place', { place: '' })}>
-					{#if me}
-						<p class="small">
-							<b>{t('place', { place: me.name ?? t('myPosition') })}</b> ·
-							<button type="button" class="link" onclick={() => (me = null)}>{t('stopLocate')}</button>
-						</p>
-					{:else}
-						<p class="muted small">{t('nobody')}</p>
-					{/if}
-					<p>
-						<button type="button" class="btn quiet" onclick={locate} disabled={locating === 'busy'}
-							>{locating === 'busy' ? t('locating') : t('locate')}</button
-						>
-						{#if locating === 'failed'}<span class="muted small">{t('locateFailed')}</span>{/if}
-					</p>
-					<p class="muted small">{t('locateNote')}</p>
-				</section>
-
-				<section class="block">
-					<h2>{t('spots')}</h2>
-					<p class="muted small">{t('legend')}</p>
-					<ul class="spots">
-						{#each near as row (row.spot.id)}<li><SeaSpotRow {lang} {row} /></li>{/each}
-					</ul>
-					{#if far.length}
-						<details class="far">
-							<summary>{t('spotsFar', { count: far.length })}</summary>
-							<ul class="spots">
-								{#each far as row (row.spot.id)}<li><SeaSpotRow {lang} {row} /></li>{/each}
-							</ul>
-						</details>
-					{/if}
-				</section>
+				{#if !me}{@render where()}{/if}
+				<OrderedList
+					{lang}
+					title={t('spots')}
+					ordersLabel={t('orders')}
+					{orders}
+					order={listOrder}
+					onorder={(next) => list.choose(next)}
+					bind:unfolded={list.unfolded}
+					items={listed}
+					id={(r) => r.spot.id}
+					folds={listOrder !== 'all'}
+					count={countSaid}
+				>
+					{#snippet note()}<p class="muted small">{t('legend')}</p>{/snippet}
+					{#snippet row(r)}<SeaSpotRow {lang} row={r} />{/snippet}
+				</OrderedList>
+				{#if me}{@render where()}{/if}
 
 				{#if mounted}
-					<SeaSettings {lang} {choice} applied={overview.windRange} onchange={change} />
+					<SeaSettings
+						{lang}
+						{choice}
+						applied={overview.windRange}
+						fragment={list.fragment}
+						onchange={change}
+					/>
 				{/if}
 
 				<div class="links">
@@ -566,6 +593,27 @@
 		</div>
 	</div>
 </div>
+
+<!-- Where the list is worked out from: above the list while there is no place, after it once there is one. -->
+{#snippet where()}
+	<section class="where" aria-label={t('place', { place: '' })}>
+		{#if me}
+			<p class="small">
+				<b>{t('place', { place: meSaid ?? '' })}</b> ·
+				<button type="button" class="link" onclick={() => setPlace(null)}>{t('stopLocate')}</button>
+			</p>
+		{:else}
+			<p class="muted small">{t('nobody')}</p>
+		{/if}
+		<p>
+			<button type="button" class="btn quiet" onclick={locate} disabled={locating === 'busy'}
+				>{locating === 'busy' ? t('locating') : t('locate')}</button
+			>
+			{#if locating === 'failed'}<span class="muted small">{t('locateFailed')}</span>{/if}
+		</p>
+		<p class="muted small">{t('locateNote')}</p>
+	</section>
+{/snippet}
 
 <style>
 	/* A phone: the answer, the bar of the activities and the map, then the list; the panel's two parts take their place in the
@@ -826,35 +874,18 @@
 	.links p {
 		margin: 4px 0;
 	}
+	.where .btn {
+		min-height: 44px;
+	}
 	.link {
 		font: inherit;
 		background: none;
 		border: 0;
+		min-height: 44px;
 		padding: 0;
 		color: var(--accent);
 		text-decoration: underline;
 		cursor: pointer;
-	}
-	.block h2 {
-		margin: 0 0 4px;
-	}
-	.spots {
-		list-style: none;
-		padding: 0;
-		margin: 8px 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-		gap: 8px;
-	}
-	@media (min-width: 900px) {
-		.spots {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-	.far summary {
-		cursor: pointer;
-		font-weight: 600;
-		color: var(--muted);
 	}
 	.legend {
 		list-style: none;

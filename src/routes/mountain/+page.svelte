@@ -1,39 +1,65 @@
 <script lang="ts">
-	// The mountain view: the ski areas the snow model of Météo-France covers, by massif, each with the snow the model gives at its
-	// foot and top; the nearest areas to the place in the address, else to the first place this browser follows, at the top.
+	// The mountain view: the ski areas the snow model of Météo-France covers, each with the snow the model gives at its foot and top.
+	// First the nearest ones to the place in the address, else to the first place this browser follows; without a place, those
+	// with the most snow; or all of them by massif. The date of the model is said above the list: it can be days old.
 	import { onMount } from 'svelte';
-	import { afterNavigate } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
 	import Seo from '#lib/components/Seo.svelte';
-	import { FOLLOWED_EVENT, readFollowed } from '#lib/followed.js';
+	import OrderedList from '#lib/components/OrderedList.svelte';
+	import { FOLLOWED_EVENT } from '#lib/followed.js';
+	import { number } from '#lib/format.js';
 	import { translator } from '#lib/i18n.js';
-	import { nearestAreas } from '#lib/mountain.js';
-	import { parsePlace } from '#lib/near.js';
+	import { flatAreas, mostSnowFirst } from '#lib/mountain.js';
+	import { nearestFirst, ofPlace, orderInForce } from '#lib/nearestFirst.js';
+	import { PlaceList } from '#lib/placeList.svelte.js';
 	import { snowDepths } from '#lib/skiAreas.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
 
-	let place = $state<{ lat: number; lon: number; name: string | null } | null>(null);
-	/** The place of the address (a followed place chosen in the ribbon puts it there), else the first place followed. */
-	function read() {
-		const hashed = parsePlace(location.hash);
-		const first = readFollowed()[0];
-		place = hashed ? { lat: hashed.lat, lon: hashed.lon, name: null } : first ? { ...first } : null;
-	}
-	afterNavigate(read);
+	type Order = 'near' | 'snow' | 'az';
+	// The place of the address (a followed place chosen in the ribbon puts it there), else the first place followed.
+	const list = new PlaceList<Order>('ski-areas');
+	const place = $derived(list.place);
 	onMount(() => {
-		addEventListener('hashchange', read);
+		const read = () => list.followed();
 		addEventListener(FOLLOWED_EVENT, read);
 		addEventListener('storage', read);
 		return () => {
-			removeEventListener('hashchange', read);
 			removeEventListener(FOLLOWED_EVENT, read);
 			removeEventListener('storage', read);
 		};
 	});
-	const near = $derived(place ? nearestAreas(data.massifs, place) : []);
+
+	const order = $derived<Order>(orderInForce(list.order, place != null, 'snow'));
+	const areas = $derived(flatAreas(data.massifs));
+	// The distance is said in every order once a place is known, as on the sea page.
+	const placed = $derived<((typeof areas)[number] & { km?: number })[]>(
+		place ? nearestFirst(areas, place) : areas
+	);
+	const kmOf = $derived(new Map(placed.map((a) => [a.id, a.km])));
+	const listed = $derived(order === 'snow' ? mostSnowFirst(placed) : placed);
+	const orders = $derived<{ id: Order; label: string }[]>([
+		...(place
+			? [
+					{
+						id: 'near' as const,
+						label: tr('nearest.near', {
+							of: place.name ? ofPlace(lang, place.name) : tr('nearest.yourPlace')
+						})
+					}
+				]
+			: []),
+		{ id: 'snow', label: tr('mountain.bySnow') },
+		{ id: 'az', label: tr('mountain.byName') }
+	]);
+	const countSaid = (shown: number, total: number) =>
+		order === 'az'
+			? tr('mountain.countAll.az', { total })
+			: tr(`mountain.${shown < total ? 'count' : 'countAll'}.${order}`, { shown, total });
+	const km = (v: number) => `${number(lang, v, v < 10 ? 1 : 0)}\u00a0km`;
+
 	const modelDate = $derived(
 		data.modelDate
 			? new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
@@ -51,53 +77,75 @@
 <Seo title={tr('mountain.title')} description={tr('mountain.lead')} noindex={data.failed} />
 
 <div class="page">
-	<h1>{tr('mountain.title')}</h1>
-	<p class="muted">{tr('mountain.lead')}</p>
-	<p class="note">{tr('ski.disclaimer')}</p>
-
-	{#if near.length}
-		<section class="near" aria-labelledby="m-near">
-			<h2 id="m-near">{place?.name ? tr('mountain.nearOf', { place: place.name }) : tr('mountain.near')}</h2>
-			<ul>
-				{#each near as a (a.id)}
-					<li>
-						<a href="/mountain/{encodeURIComponent(a.id)}">{a.name}</a>
-						<span class="data">{depth(a)}</span>
-						<span class="muted small data">{Math.round(a.km)} km</span>
-					</li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
+	<div class="lead">
+		<h1>{tr('mountain.title')}</h1>
+		<p class="muted">{tr('mountain.lead')}</p>
+		<p class="note">{tr('ski.disclaimer')}</p>
+	</div>
 
 	{#if data.failed}
 		<p class="muted">{tr('mountain.failed')}</p>
 	{:else}
-		<div class="massifs">
-			{#each data.massifs as g, i (g.name)}
-				<section aria-labelledby="massif-{i}">
-					<h2 id="massif-{i}">{g.name}</h2>
-					<ul>
-						{#each g.areas as a (a.id)}
-							<li>
-								<a href="/mountain/{encodeURIComponent(a.id)}">{a.name}</a>
-								<span class="data muted">{depth(a)}</span>
-							</li>
-						{/each}
-					</ul>
-				</section>
-			{/each}
-		</div>
+		<OrderedList
+			{lang}
+			title={tr('mountain.list')}
+			ordersLabel={tr('mountain.orders')}
+			{orders}
+			{order}
+			onorder={(next) => list.choose(next)}
+			bind:unfolded={list.unfolded}
+			items={listed}
+			id={(a) => a.id}
+			folds={order !== 'az'}
+			count={countSaid}
+			groups={order === 'az' ? massifs : undefined}
+		>
+			{#snippet note()}
+				{#if modelDate}<p class="muted small">{tr('mountain.modelList', { date: modelDate })}</p>{/if}
+			{/snippet}
+			{#snippet row(a)}
+				<div class="row">
+					<a href="/mountain/{encodeURIComponent(a.id)}">{a.name}</a>
+					<span class="data end">{depth(a)}</span>
+					<span class="muted small">{a.massif}</span>
+					{#if a.km != null}<span class="muted small end">{km(a.km)}</span>{/if}
+				</div>
+			{/snippet}
+		</OrderedList>
 		{#if modelDate}<p class="muted small">{tr('mountain.modelList', { date: modelDate })}</p>{/if}
 	{/if}
 	<Credits {lang} credits={[data.attribution]} />
 </div>
 
+{#snippet massifs()}
+	<div class="massifs">
+		{#each data.massifs as g, i (g.name)}
+			<section aria-labelledby="massif-{i}">
+				<h3 class="eyebrow" id="massif-{i}">{g.name}</h3>
+				<ul>
+					{#each g.areas as a (a.id)}
+						{@const away = kmOf.get(a.id)}
+						<li class="row">
+							<a href="/mountain/{encodeURIComponent(a.id)}">{a.name}</a>
+							<span class="data muted end">{depth(a)}</span>
+							{#if away != null}<span class="muted small end away">{km(away)}</span>{/if}
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/each}
+	</div>
+{/snippet}
+
 <style>
 	.page {
 		max-width: 1320px;
-		margin: 0 auto;
-		padding: 16px 20px 32px;
+		--row-min: 320px;
+	}
+	.lead {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
 	}
 	.note {
 		background: color-mix(in srgb, var(--figure) 10%, var(--surface));
@@ -105,53 +153,61 @@
 		padding: 8px 12px;
 		font-size: 14px;
 	}
-	.near {
-		background: var(--surface);
-		border: 1px solid var(--accent);
-		border-radius: var(--radius);
-		padding: 12px 16px;
-		margin: 14px 0;
-	}
-	.near h2 {
-		margin: 0 0 8px;
-		font-size: 16px;
-	}
-	.near ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
+	/* One area: its name is the link and the whole row its target. */
+	.row {
+		position: relative;
 		display: grid;
-		gap: 6px;
-	}
-	.near li {
-		display: flex;
-		gap: 12px;
+		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: baseline;
-		flex-wrap: wrap;
+		align-content: center;
+		gap: 0 12px;
+		min-height: 44px;
+		padding: 8px 12px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		background: var(--surface);
+	}
+	.row:hover {
+		border-color: var(--accent);
+	}
+	.row a {
+		color: inherit;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.row a::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	.row .end {
+		text-align: right;
+		white-space: nowrap;
+	}
+	.row .away {
+		grid-column: 2;
 	}
 	.massifs {
 		columns: 3 280px;
-		column-gap: 20px;
+		column-gap: 24px;
 		margin-top: 14px;
 	}
 	.massifs section {
 		break-inside: avoid;
-		margin-bottom: 14px;
+		margin-bottom: 18px;
 	}
-	.massifs h2 {
-		font-size: 15px;
-		margin: 0 0 4px;
+	.massifs h3 {
+		margin: 0 0 2px;
 	}
 	.massifs ul {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		font-size: 14px;
 	}
-	.massifs li {
-		padding: 2px 0;
-	}
-	.small {
-		font-size: 12px;
+	.massifs .row {
+		border-width: 0 0 1px;
+		border-radius: 0;
+		background: none;
+		padding: 4px 0;
 	}
 </style>

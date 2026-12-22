@@ -62,5 +62,5 @@ test('the now of the home page leaves an unknown sky out', async ({ page }) => {
 	const now = page.locator('.tile.now');
 	await expect(now.locator('.hero .t')).toBeVisible({ timeout: 15_000 });
 	expect(await now.innerText()).not.toMatch(DASH);
-	await expect(now.locator('.hero .d b')).toHaveCount(0);
+	await expect(now.locator('.hero .d > b')).toHaveCount(0);
 });

@@ -9,6 +9,9 @@ import { seaText } from './text';
 
 const kmText = (lang: Lang, km: number): string => number(lang, km, km < 10 ? 1 : 0);
 
+/** Stands for the name while the sentence is cut: no name has it. */
+const HOLE = '\u0000';
+
 export function answerText(lang: Lang, answer: Answer, hasPlace: boolean): string {
 	const t = (key: string, vars: Record<string, string | number> = {}) => seaText(lang, key, vars);
 	const km = (value: number | null) => (value == null ? '' : t('answer.km', { km: kmText(lang, value) }));
@@ -47,4 +50,18 @@ export function answerText(lang: Lang, answer: Answer, hasPlace: boolean): strin
 				: t(`answer.${answer.kind}All.many`, { ...base, count: answer.count });
 		}
 	}
+}
+
+/**
+ * The same sentence cut around the spot it names, so that a page can make the name a link: the spot can be one the list has
+ * folded. Without a spot, the whole sentence is in `before`.
+ */
+export function answerParts(
+	lang: Lang,
+	answer: Answer,
+	hasPlace: boolean
+): { before: string; spot: { id: string; name: string } | null; after: string } {
+	if (!('name' in answer)) return { before: answerText(lang, answer, hasPlace), spot: null, after: '' };
+	const [before, after] = answerText(lang, { ...answer, name: HOLE }, hasPlace).split(HOLE);
+	return { before, spot: { id: answer.id, name: answer.name }, after };
 }

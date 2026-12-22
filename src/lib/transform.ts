@@ -565,7 +565,8 @@ export function pointFromApi(body: unknown): PointWeather {
 					snowfallCm: num(d.snowfall_cm),
 					gustMaxKmh: num(d.gust_max),
 					windDeg: num(d.wind_deg),
-					rainPeakMmH: peaks.get(date) ?? null
+					rainPeakMmH: peaks.get(date) ?? null,
+					sunshineH: num(d.sunshine_h)
 				}
 			];
 		}),
@@ -665,6 +666,8 @@ export function pointFromApi(body: unknown): PointWeather {
 		hourly: hourlyFromApi(p.hourly),
 		mediumHourly: hourlyFromApi(p.medium_hourly) ?? [],
 		tempHourly: stepSeriesFromApi(p.temp_hourly, 'temp_c'),
+		rainHourly: stepSeriesFromApi(p.rain_hourly, 'mm_per_step'),
+		codeHourly: stepSeriesFromApi(p.code_hourly, 'code'),
 		stormHours: stormHoursOf(p),
 		pressureHistory: pressureHistoryFromApi(p.pressure_history),
 		airHourly: airHourlyFromApi(p.air_hourly),

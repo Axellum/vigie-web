@@ -155,6 +155,18 @@ export function rankSpots(
 		);
 }
 
+export type SeaOrder = 'near' | 'best' | 'all';
+
+/** The rows of `rankSpots` in the order of the list: the nearest first, the best verdict first, or the coast from north to south. */
+export function orderSpots(rows: readonly SeaRow[], order: SeaOrder): SeaRow[] {
+	const list = [...rows];
+	if (order === 'near')
+		return list.sort(
+			(a, b) => (a.km ?? Infinity) - (b.km ?? Infinity) || a.spot.name.localeCompare(b.spot.name, 'fr')
+		);
+	return order === 'all' ? list.sort((a, b) => b.spot.lat - a.spot.lat) : list;
+}
+
 export interface Tally {
 	good: number;
 	possible: number;
@@ -174,13 +186,14 @@ export type Answer =
 	| {
 			kind: 'good' | 'possible';
 			count: number;
+			id: string;
 			name: string;
 			km: number | null;
 			slot: { start: number; end: number } | null;
 	  }
-	| { kind: 'poor'; name: string; km: number | null; reason: string | null }
+	| { kind: 'poor'; id: string; name: string; km: number | null; reason: string | null }
 	| { kind: 'unknown'; total: number }
-	| { kind: 'far'; name: string; km: number; verdict: Verdict | null };
+	| { kind: 'far'; id: string; name: string; km: number; verdict: Verdict | null };
 
 /**
  * The answer to "can I go?" for an activity. With a place: among the spots within `NEAR_KM` (the nearest first among the best
@@ -191,14 +204,33 @@ export function answerOf(rows: SeaRow[], at: { lat: number; lon: number } | null
 	const pool = at ? rows.filter((r) => r.km != null && r.km <= NEAR_KM) : rows;
 	if (!pool.length) {
 		const nearest = [...rows].sort((a, b) => (a.km ?? 0) - (b.km ?? 0))[0];
-		return { kind: 'far', name: nearest.spot.name, km: nearest.km ?? 0, verdict: nearest.activity.verdict };
+		return {
+			kind: 'far',
+			id: nearest.spot.id,
+			name: nearest.spot.name,
+			km: nearest.km ?? 0,
+			verdict: nearest.activity.verdict
+		};
 	}
 	const best = pool[0];
 	const verdict = best.activity.verdict;
 	if (verdict == null) return { kind: 'unknown', total: pool.length };
 	if (verdict === 'poor') {
-		return { kind: 'poor', name: best.spot.name, km: best.km, reason: best.activity.reason };
+		return {
+			kind: 'poor',
+			id: best.spot.id,
+			name: best.spot.name,
+			km: best.km,
+			reason: best.activity.reason
+		};
 	}
 	const count = pool.filter((r) => r.activity.verdict === verdict).length;
-	return { kind: verdict, count, name: best.spot.name, km: best.km, slot: best.activity.slot };
+	return {
+		kind: verdict,
+		count,
+		id: best.spot.id,
+		name: best.spot.name,
+		km: best.km,
+		slot: best.activity.slot
+	};
 }
