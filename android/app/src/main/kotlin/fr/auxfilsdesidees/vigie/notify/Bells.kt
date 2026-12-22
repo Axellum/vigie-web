@@ -38,9 +38,11 @@ import kotlinx.serialization.json.put
 object Bells {
   /**
    * What the server is sent: the token, the language, the time zone and [places]. A place without a bell, kept for its
-   * rain alert, goes with `minLevel: "NONE"`: no official warning is told for it.
+   * rain alert, goes with `minLevel: "NONE"`: no official warning is told for it. [hereMoved]: « Ici » has gone to another
+   * point since the server last took it ([BellSync]); it goes with `moved: true`, and the server tells what is already in
+   * force there, once. An older server does not read it: it compares the new point without telling.
    */
-  fun body(token: String, timeZone: String?, places: List<FollowedPlace>): String =
+  fun body(token: String, timeZone: String?, places: List<FollowedPlace>, hereMoved: Boolean = false): String =
     buildJsonObject {
         put("token", token)
         put("lang", if (Lang.en) "en" else "fr")
@@ -58,6 +60,7 @@ object Bells {
                   put("lon", nLon)
                   put("radiusKm", RADIUS_KM)
                   put("minLevel", f.bell?.name ?: NO_BELL)
+                  if (hereMoved && f.place.here && f.bell != null) put("moved", true)
                 }
               )
             }
@@ -234,6 +237,13 @@ object Bells {
    * server keeps such a point until the app sends its places and its rules again.
    */
   private fun asSentBefore(place: Place, lat: Double, lon: Double) = abs(round2(place.lat) - lat) < 1e-6 && abs(round2(place.lon) - lon) < 1e-6
+
+  /** The point the server keeps for the bell of « Ici », `lat,lon` to two decimals; empty when « Ici » has no bell. */
+  internal fun hereNode(choices: Choices): String {
+    val place = choices.herePlace?.takeIf { it.bell != null }?.place ?: return ""
+    val (lat, lon) = Geo.gridNode2(place.lat, place.lon)
+    return "$lat,$lon"
+  }
 
   /** The followed places at a point the server keeps: those whose node it is, else those an earlier version sent there. */
   private fun placesAt(choices: Choices, lat: Double, lon: Double): List<FollowedPlace> =
@@ -508,20 +518,34 @@ class BellSync(
           val tok = token()
           tell(known, Bells.body(tok, timeZone, emptyList()))
         }
+        prefs.write(KEY_HERE, "")
       }
       return BellState.Off
     }
+    // « Ici » has moved when the server took it elsewhere last: known only once it took it, so a failed call says it again.
+    val here = Bells.hereNode(choices)
+    val moved = here.isNotEmpty() && prefs.read(KEY_HERE).let { !it.isNullOrEmpty() && it != here }
     val token = token()
     try {
-      tell(known, Bells.body(token, timeZone, choices.sent))
+      tell(known, Bells.body(token, timeZone, choices.sent, moved))
     } catch (err: ApiException) {
       // A server from before the rain alerts refuses a place without a bell: the bells go without those places.
       if (err.status != 400 || choices.sent.size == choices.belled.size) throw err
-      if (choices.belled.isEmpty()) forget(secret) else tell(secret, Bells.body(token, timeZone, choices.belled))
+      if (choices.belled.isEmpty()) forget(secret) else tell(secret, Bells.body(token, timeZone, choices.belled, moved))
+      prefs.write(KEY_HERE, here)
       prefs.write(KEY_RULES, "")
       return BellState.On(choices.belled.size, RainSync.Failed(NOT_YET, later = false))
     }
+    prefs.write(KEY_HERE, here)
     return BellState.On(choices.belled.size, rules(choices))
+  }
+
+  /**
+   * Once, at the first start of the version that says when « Ici » moved: the point it has is the one the server keeps, as
+   * every move was told at once. Called before « Ici » follows the phone: its first move is then said too.
+   */
+  fun noteHere(choices: Choices) {
+    if (prefs.read(KEY_HERE) == null) prefs.write(KEY_HERE, if (secret == null) "" else Bells.hereNode(choices))
   }
 
   /**
@@ -584,6 +608,7 @@ class BellSync(
     server.remove(known)
     prefs.write(KEY_SECRET, "")
     prefs.write(KEY_RULES, "")
+    prefs.write(KEY_HERE, "")
   }
 
   companion object {
@@ -591,6 +616,9 @@ class BellSync(
 
     /** "1" while the server keeps rain alerts of this phone. */
     const val KEY_RULES = "rain_rules"
+
+    /** The point of « Ici » the server last took for its bell ([Bells.hereNode]); empty when it has none there. */
+    const val KEY_HERE = "here_told"
 
     val NOT_YET: String
       get() = Lang.pick(

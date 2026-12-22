@@ -281,15 +281,16 @@ Chaque requête dit `Content-Type: application/json`, même sans corps (un test,
 | `DELETE /account/app/device`    | Oublie le téléphone, ses lieux et leur historique (quand toutes les cloches et les alertes sont éteintes).                                       |
 | `POST /account/app/device/test` | Une notification de test (10 par heure pour un téléphone).                                                                                       |
 
-Un lieu est `{name, lat, lon, radiusKm?, minLevel?}` : le point est gardé à deux décimales (environ 1 km), le rayon est
+Un lieu est `{name, lat, lon, radiusKm?, minLevel?, moved?}` : le point est gardé à deux décimales (environ 1 km), le rayon est
 l'un de ceux des zones (10 km quand aucun n'est donné), le niveau `YELLOW` par défaut, ou `NONE` pour un lieu gardé
 pour ses seules alertes de pluie (sa cloche éteinte : aucune vigilance officielle n'est signalée pour lui) ; 10 lieux au plus. Chaque lieu est
 une zone en cercle du téléphone, comparée et signalée comme les zones d'un compte (les mêmes règles que ci-dessus ; tous
 les types d'alerte sauf les orages solaires ; le texte de la notification est le nom du lieu, et ses données nomment le
 point du lieu, `place: "lat,lon"`, pour que l'appli ouvre ses vigilances). Un lieu gardé tel quel garde sa référence ;
-un lieu qui a bougé ou changé de niveau est comparé de nouveau sans notifier. Une adresse peut enregistrer 30 nouveaux
-téléphones par heure ; `VIGIE_MAX_APP_DEVICES` les plafonne tous. Un téléphone dont l'appli n'a pas donné signe depuis 60
-jours est oublié avec ses lieux : l'appli renvoie ses lieux au moins une fois par jour.
+un lieu qui a bougé ou changé de niveau est comparé de nouveau sans notifier, sauf celui dont l'appli dit qu'il suit le
+téléphone et qu'il a bougé (`moved: true`) : ce qui est en cours à son nouveau point est signalé une fois, moins ce que le
+téléphone a déjà reçu. Une adresse peut enregistrer 30 nouveaux téléphones par heure ;
+`VIGIE_MAX_APP_DEVICES` les plafonne tous. Un téléphone dont l'appli n'a pas donné signe depuis 60 jours est oublié avec ses lieux : l'appli renvoie ses lieux au moins une fois par jour.
 
 ### L'appli liée à un compte
 

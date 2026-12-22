@@ -275,13 +275,14 @@ write from another origin without a type, as it would a form.
 | `DELETE /account/app/device`    | Forgets the phone, its places and their history (when every bell and alert is off).                                                   |
 | `POST /account/app/device/test` | A test notification (10 an hour for a phone).                                                                                         |
 
-A place is `{name, lat, lon, radiusKm?, minLevel?}`: the point is kept to two decimals (about 1 km), the radius is
+A place is `{name, lat, lon, radiusKm?, minLevel?, moved?}`: the point is kept to two decimals (about 1 km), the radius is
 one of the zones' (10 km when none is given), the level `YELLOW` by default, or `NONE` for a place kept for its rain
 alerts alone (its bell off: no official warning is told for it); 10 places at most. Each place is a
 circle zone of the phone, compared and told like the zones of an account (the same rules as above; every kind of
 alert but the solar storms; the notification's text is the name of the place, and its data names the place's point, `place: "lat,lon"`, for the app to open its warnings). A place kept as it was keeps its baseline; one
-that moved or changed level is compared again without notifying. One address may register 30 new phones an hour;
-`VIGIE_MAX_APP_DEVICES` caps them all. A phone the app has not shown for 60 days is forgotten with its places: the
+that moved or changed level is compared again without notifying, except the one the app says follows the phone and has
+moved (`moved: true`): what is in force at its new point is told once, less what the phone was told already. One address
+may register 30 new phones an hour; `VIGIE_MAX_APP_DEVICES` caps them all. A phone the app has not shown for 60 days is forgotten with its places: the
 app sends its places again at least once a day.
 
 ### The app linked to an account

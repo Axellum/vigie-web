@@ -3,7 +3,9 @@
 // already caches: the requests to the API depend on the countries of the zones, not on the number of accounts,
 // devices or visitors.
 //
-// - A zone is compared once without notifying (`baseline_done`): what is in force when it is made is not news.
+// - A zone is compared once without notifying (`baseline_done`): what is in force when it is made is not news. The
+//   place of the app that follows the phone, once it moved, is told it, less what the device was told already: its zone
+//   carries that along (appDevices.ts), and it is seen again as long as it is in force, there or where it was told.
 // - An alert is told once per zone and level; it is told again only when its level rises.
 // - A warning re-issued by the next bulletin of its service (a new identifier: Météo-France puts the time of its
 //   bulletin in it) is the same warning, its thread (`Alert.thread`): it is not told again at the same or a lower level.
@@ -699,11 +701,21 @@ export async function matchAndNotify(
 		const zoneIds = zones.map((z) => z.id);
 		const checkedAt = new Map(zones.map((z) => [z.id, z.checked_at ?? null]));
 		const previous = await tx<
-			{ zone_id: string; alert_key: string; thread: string | null; level: Level; seen_at: Date | null }[]
+			{
+				id: string;
+				zone_id: string;
+				alert_key: string;
+				thread: string | null;
+				level: Level;
+				seen_at: Date | null;
+				carried: boolean;
+			}[]
 		>`
-			select zone_id, alert_key, thread, level, seen_at from zone_alerts
-			where zone_id = any(${zoneIds}::uuid[])
-				and outcome <> 'failed'`;
+			select a.id, a.zone_id, a.alert_key, a.thread, a.level, a.seen_at,
+				a.device_id is not null and a.matched_at < z.created_at as carried
+			from zone_alerts a join zones z on z.id = a.zone_id
+			where a.zone_id = any(${zoneIds}::uuid[])
+				and a.outcome <> 'failed'`;
 		for (const p of previous) {
 			const k = `${p.zone_id}|${p.alert_key}`;
 			told.set(k, Math.max(told.get(k) ?? -1, rank(p.level)));
@@ -865,6 +877,16 @@ export async function matchAndNotify(
 					and (case za.level when 'YELLOW' then ${rank('YELLOW')}::int when 'ORANGE' then ${rank('ORANGE')}::int
 						else ${rank('RED')}::int end) <= s.r`;
 		}
+
+		// What the place that follows the phone was told at its points before (`carried`) is seen as long as it is in force
+		// somewhere: back in the département it left, the next bulletin is not a new warning.
+		const inForce = new Map<string, number>();
+		for (const a of alerts) inForce.set(threadOf(a), Math.max(inForce.get(threadOf(a)) ?? -1, rank(a.level)));
+		const stillTold = previous
+			.filter((p) => p.carried && p.thread && (inForce.get(p.thread) ?? -1) >= rank(p.level))
+			.map((p) => p.id);
+		if (stillTold.length)
+			await tx`update zone_alerts set seen_at = ${now} where id = any(${stillTold}::bigint[])`;
 
 		// A zone's first comparison is its baseline, if every source could be read. The history is what the
 		// zones were told: an alert is forgotten 30 days after it matched, unless it is still in force (it would
