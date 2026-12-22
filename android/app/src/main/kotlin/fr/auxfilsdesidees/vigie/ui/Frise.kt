@@ -18,11 +18,15 @@ data class FriseHour(
 )
 
 /**
- * The frise of the « Heures » tab, as in the clickable prototype (direction D): 24 hours from now for today, from 6 h for
- * the next two days. Pure functions, tested on the JVM; times in UTC seconds, [offsetS] = the place's offset.
+ * The frise of a day, on the « Heures » tab and the page of a day: 24 hours from now for today (the API serves no hour gone by, so a
+ * day begun would open on empty columns, nearly all of them in the evening), from midnight to midnight for the days after it. Pure
+ * functions, tested on the JVM; times in UTC seconds, [offsetS] = the place's offset, a day = days since 1970 at the place.
  */
 object Frise {
   const val HOURS = 24
+
+  /** The most days a page of a day goes through, today included: what `daily` gives. */
+  const val DAYS = 14
 
   /** The three activity rows of the frise, in the prototype's order. */
   val ACTIVITIES = listOf("surf", "boat", "shore_fishing")
@@ -31,27 +35,71 @@ object Frise {
 
   private fun dayKey(t: Long, offsetS: Int): Long = Words.dayKey(t, offsetS)
 
-  /** The last hour the data covers (end excluded): the later of `hourly` and the favourite spot's verdicts. */
-  fun coverEnd(point: PointNow, spot: SpotHours?): Long {
-    val weather = point.hours.lastOrNull()?.timeUtc?.plus(3600) ?: 0L
-    val sea = spot?.activities?.values?.mapNotNull { it.lastOrNull()?.timeUtc }?.maxOrNull()?.plus(3600) ?: 0L
-    return maxOf(weather, sea)
+  /** The days that can be opened: today, then each following day of `daily` or of `hourly`, up to the first one missing. */
+  fun days(point: PointNow, nowUtc: Long): List<Long> {
+    val today = dayKey(nowUtc, point.utcOffsetS)
+    val served = point.days.mapNotNullTo(HashSet()) { HomeBoard.dayOf(it.date) }
+    point.hours.mapTo(served) { dayKey(it.timeUtc, point.utcOffsetS) }
+    return (today until today + DAYS).takeWhile { it == today || it in served }
   }
 
-  /** Window starts: the current hour for today, then 6 h local of each of the next two days the data covers whole. */
-  fun dayStarts(nowUtc: Long, offsetS: Int, coverEndUtc: Long): List<Long> {
-    val out = mutableListOf(hourFloor(nowUtc))
-    val today = dayKey(nowUtc, offsetS)
-    for (k in 1..2) {
-      val start = (today + k) * 86_400L + 6 * 3600L - offsetS
-      if (start + HOURS * 3600L <= coverEndUtc) out += start
+  /** The first hour of the frise of [day]: the hour under way for today, else the first hour that starts on that day at the place. */
+  fun start(day: Long, nowUtc: Long, offsetS: Int): Long =
+    if (day <= dayKey(nowUtc, offsetS)) hourFloor(nowUtc) else -hourFloor(-(day * 86_400L - offsetS))
+
+  /**
+   * The hour the frise of [day] opens on: [askedUtc] when its window has it, else the hour under way for today and noon for another
+   * day. Always one of the window's 24.
+   */
+  fun cursor(day: Long, askedUtc: Long?, nowUtc: Long, offsetS: Int): Long {
+    val start = start(day, nowUtc, offsetS)
+    val end = start + HOURS * 3600L
+    if (askedUtc != null && askedUtc in start until end) return start + (askedUtc - start) / 3600L * 3600L
+    return if (day <= dayKey(nowUtc, offsetS)) start else start + 12 * 3600L
+  }
+
+  /** The hour to open [day] on, from the hour [fromUtc] read on another day: the same hour of the day, else [cursor]'s. */
+  fun sameHour(day: Long, fromUtc: Long, nowUtc: Long, offsetS: Int): Long =
+    cursor(day, fromUtc + (day - dayKey(fromUtc, offsetS)) * 86_400L, nowUtc, offsetS)
+
+  /**
+   * Every hour served, by its start: `hourly` (72 hours, everything), then the series of 14 days (the temperature, the rain, the
+   * weather code, the clouds), which have no wind, no gust, no chance of rain and no feeling: those stay null, never spread from the
+   * figure of the day. Day or night there is the sun's at the place.
+   */
+  fun hourly(point: PointNow): Map<Long, HourWeather> {
+    val out = HashMap<Long, HourWeather>()
+    point.hours.associateByTo(out) { it.timeUtc }
+    fun <T> byHour(startUtc: Long, minutes: Int, values: List<T?>): Map<Long, T> =
+      if (minutes != 60) emptyMap()
+      else values.mapIndexedNotNull { i, v -> v?.let { startUtc + i * 3600L to it } }.toMap()
+    val temps = point.tempHourly?.let { byHour(it.startUtc, it.intervalMinutes, it.tempC) }.orEmpty()
+    val rains = point.rainHourly?.let { byHour(it.startUtc, it.intervalMinutes, it.mmPerStep) }.orEmpty()
+    val codes = point.codeHourly?.let { byHour(it.startUtc, it.intervalMinutes, it.code) }.orEmpty()
+    for (t in temps.keys + rains.keys + codes.keys) {
+      if (t in out) continue
+      val lat = point.lat
+      val lon = point.lon
+      out[t] =
+        HourWeather(
+          timeUtc = t,
+          tempC = temps[t],
+          rainMm = rains[t],
+          windKmh = null,
+          gustKmh = null,
+          windDeg = null,
+          weatherCode = codes[t],
+          isDay = if (lat != null && lon != null) HomeBoard.sunUp(lat, lon, t + 1800) else null,
+        )
     }
     return out
   }
 
   /** The 24 hours from [startUtc], with what the API served for each (nothing invented for an hour it did not serve). */
-  fun window(startUtc: Long, point: PointNow, spot: SpotHours?): List<FriseHour> {
-    val weather = point.hours.associateBy { it.timeUtc }
+  fun window(startUtc: Long, point: PointNow, spot: SpotHours?): List<FriseHour> = window(startUtc, hourly(point), spot)
+
+  /** [window] from the hours of [hourly], worked out once for all the days of a page. */
+  fun window(startUtc: Long, weather: Map<Long, HourWeather>, spot: SpotHours?): List<FriseHour> {
     val verdicts = spot?.activities.orEmpty().mapValues { (_, hours) -> hours.associateBy { it.timeUtc } }
     return (0 until HOURS).map { i ->
       val t = startUtc + i * 3600L
@@ -65,6 +113,23 @@ object Frise {
         verdicts = ACTIVITIES.associateWith { id -> verdicts[id]?.get(t)?.takeIf { it.daylight != false }?.verdict },
       )
     }
+  }
+
+  /**
+   * The lowest and the highest of [day], midnight to midnight, when each of its hours is served: what the curve of its frise draws, so
+   * that the band over it never says another figure; null else (today, the last days), where the figures of `daily` stand.
+   */
+  fun extremes(day: Long, weather: Map<Long, HourWeather>, nowUtc: Long, offsetS: Int): Pair<Double, Double>? {
+    if (day <= dayKey(nowUtc, offsetS)) return null
+    val start = start(day, nowUtc, offsetS)
+    val temps = (0 until HOURS).map { weather[start + it * 3600L]?.tempC ?: return null }
+    return temps.min() to temps.max()
+  }
+
+  /** Whether the sea of [spot] (its verdicts or its tide) says anything of the 24 hours from [startUtc]. */
+  fun seaCovers(startUtc: Long, spot: SpotHours): Boolean {
+    val hours = startUtc until startUtc + HOURS * 3600L
+    return spot.activities.values.any { l -> l.any { it.timeUtc in hours } } || spot.tide.any { it.timeUtc in hours }
   }
 
   /** Tide height at [t] between two extremes (half cosine, as the prototype and the site); null outside the extremes. */

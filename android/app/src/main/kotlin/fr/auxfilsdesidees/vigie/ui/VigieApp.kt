@@ -114,7 +114,7 @@ private enum class Tab(@StringRes val label: Int) {
  * The gear and « Choisir des spots » open [onSettings]; the warning banner and the warning mark of the head open [onWarnings];
  * the map button of the head, beside the gear, opens the sea map ([onMap]). The bell of the head opens « Mes alertes »
  * ([onAlerts]); the rain of a place has its button on the rain tile and in the Détails, which opens the sheet of its rain
- * alert. A rain notification touched shows the Détails of its place ([HomeViewModel.detailsAsked]). A build without a
+ * alert. A touch on the strips of the Accueil opens the page of that day ([onDay]). A rain notification touched shows the Détails of its place ([HomeViewModel.detailsAsked]). A build without a
  * Firebase config (the CI's) has neither bell nor rain alert.
  */
 @Composable
@@ -128,6 +128,7 @@ fun VigieApp(
   onAlerts: () -> Unit = {},
   routeStore: RouteStore? = null,
   onOpenRoute: (SavedRoute, RouteDirection) -> Unit = { _, _ -> },
+  onDay: (String, Long, Long?) -> Unit = { _, _, _ -> },
 ) {
   val app by viewModel.app.collectAsStateWithLifecycle()
   if (app.firstLaunch) {
@@ -176,6 +177,7 @@ fun VigieApp(
     LocalPlacesMenu provides PlacesMenuLink(app, viewModel::select, onMap, onSettings),
     LocalHeadBell provides bell,
     LocalOpenRain provides openRain,
+    LocalOpenDay provides onDay,
     LocalSpotAlerts provides spots,
     LocalOpenGust provides openGust,
     LocalActiveRoute provides (if (savedRoutes.isEmpty()) null else routeStore?.activePreDeparture()?.let { (r, s) -> r to s } ?: savedRoutes.firstOrNull()?.let { r -> r to null }),
@@ -196,6 +198,9 @@ private val LocalHeadBell = staticCompositionLocalOf<HeadBellLink?> { null }
 
 /** Opens the sheet of the rain alert of a place (its key); null without notifications. */
 private val LocalOpenRain = staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+/** Opens the page of a day of a place (its key), on an hour or on its own. */
+private val LocalOpenDay = staticCompositionLocalOf<(String, Long, Long?) -> Unit> { { _, _, _ -> } }
 
 /** Opens the sheet of the gusts and the hail of a place (G2); null without notifications. */
 private val LocalOpenGust = staticCompositionLocalOf<((GustAsk) -> Unit)?> { null }
@@ -363,7 +368,7 @@ private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit,
         .padding(horizontal = evenSide() + 16.dp, vertical = 6.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      content()
+      CompositionLocalProvider(LocalPageScroll provides scroll) { content() }
       Spacer(Modifier.height(8.dp))
     }
   }
@@ -646,6 +651,9 @@ private fun HomeTab(
   val gusts = LocalOpenGust.current?.let { gustBells(place, it) }
   val activeRoute = if (tab == Tab.Home) LocalActiveRoute.current else null
   val openSavedRoute = LocalOpenSavedRoute.current
+  // A touch on an hour, a day or the title of a strip: the page of that day.
+  val openDay by rememberUpdatedState(LocalOpenDay.current)
+  val onDay = remember(place.key) { { day: Long, hour: Long? -> openDay(place.key, day, hour) } }
   CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = !(hasDetails && tab == Tab.Details) && DetailsBoard.inFrance(p)) {
     journey?.invoke()
     activeRoute?.let { (saved, sched) ->
@@ -673,7 +681,7 @@ private fun HomeTab(
       }
     }
     if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now, rainAlert = button, gustBells = gusts)
-    else HomeBoardView(p, now, onRain = if (hasDetails) ({ onTab(Tab.Details) }) else null, rainAlert = pill)
+    else HomeBoardView(p, now, onRain = if (hasDetails) ({ onTab(Tab.Details) }) else null, rainAlert = pill, onDay = onDay)
   }
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
   val shownVigils = Vigil.credited(vigilReport)

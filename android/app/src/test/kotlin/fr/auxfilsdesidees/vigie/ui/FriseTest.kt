@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import fr.auxfilsdesidees.vigie.data.TempHourly
 import fr.auxfilsdesidees.vigie.data.TideExtreme
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import org.junit.Assert.assertEquals
@@ -17,21 +18,101 @@ class FriseTest {
   private fun fixture(name: String): String =
     requireNotNull(javaClass.classLoader?.getResource(name)) { "missing fixture $name" }.readText()
 
+  private val today = 20_779L // 22/11/2026
+  private val monday0 = 1795388400L // 23/11 at 0 h local
+
   @Test
-  fun `today starts now, the next days at 6 h, only when the data covers them whole`() {
-    val monday6 = 1795410000L // 23/11 at 6 h local
-    val tuesday6 = 1795496400L
-    assertEquals(listOf(hourNow, monday6, tuesday6), Frise.dayStarts(now, off, hourNow + 72 * 3600))
-    assertEquals(listOf(hourNow, monday6), Frise.dayStarts(now, off, tuesday6 + 4 * 3600))
-    assertEquals(listOf(hourNow), Frise.dayStarts(now, off, 0L))
+  fun `today starts at the hour under way, the other days at midnight of the place`() {
+    assertEquals(today, Words.dayKey(now, off))
+    assertEquals(hourNow, Frise.start(today, now, off))
+    assertEquals(monday0, Frise.start(today + 1, now, off))
+    assertEquals(monday0 + 12 * 86_400, Frise.start(today + 13, now, off))
+    // Tokyo (UTC+9): it is already the 22nd at 22:18, its 23rd starts at 15:00 UTC.
+    assertEquals("0\u00a0h", Words.hour(Frise.start(today + 1, now, 32_400), 32_400))
+    // Half an hour off the round hour (UTC+5:30): the first hour served of the day starts at 0:30.
+    val half = Frise.start(today + 1, now, 19_800)
+    assertEquals(0L, Math.floorMod(half, 3600L))
+    assertEquals(1800L, Math.floorMod(half + 19_800, 86_400L))
+    assertEquals(today + 1, Words.dayKey(half + 23 * 3600, 19_800))
   }
 
   @Test
-  fun `cover end is the later of the hourly weather and the sea`() {
+  fun `the days go from today to the first day missing`() {
+    val p = VigieParser.point(fixture("point_paris_temp_hourly.json"))
+    assertEquals((20_798L..20_811L).toList(), Frise.days(p, p.serverUtc))
+    // A copy read the day before: its first day is gone.
+    assertEquals((20_799L..20_811L).toList(), Frise.days(p, p.serverUtc + 86_400))
+    // A place whose days start tomorrow (AROME overseas) keeps today.
+    assertEquals(14, Frise.days(p.copy(days = p.days.drop(1)), p.serverUtc).size)
+    assertEquals(3, Frise.days(p.copy(days = p.days.filterIndexed { i, _ -> i != 3 }), p.serverUtc).size)
+    assertEquals(listOf(20_798L), Frise.days(p.copy(days = emptyList()), p.serverUtc))
+  }
+
+  @Test
+  fun `the cursor opens on the hour asked, else on now or on noon`() {
+    assertEquals(hourNow, Frise.cursor(today, null, now, off))
+    assertEquals(monday0 + 12 * 3600, Frise.cursor(today + 1, null, now, off))
+    assertEquals(monday0 + 8 * 3600, Frise.cursor(today + 1, monday0 + 8 * 3600, now, off))
+    // An hour of today gone by since: now.
+    assertEquals(hourNow, Frise.cursor(today, hourNow - 3600, now, off))
+    // An hour within a column (the half hours of an offset) is that column's.
+    assertEquals(monday0 + 8 * 3600, Frise.cursor(today + 1, monday0 + 8 * 3600 + 1800, now, off))
+  }
+
+  @Test
+  fun `another day opens on the hour read on the one before`() {
+    val at8 = monday0 + 8 * 3600
+    assertEquals(at8 + 86_400, Frise.sameHour(today + 2, at8, now, off))
+    // Back to today, where 8 h is gone by: now. Where it is still to come: that hour.
+    assertEquals(hourNow, Frise.sameHour(today, at8, now, off))
+    assertEquals(monday0 - 4 * 3600, Frise.sameHour(today, monday0 + 20 * 3600, now, off))
+  }
+
+  @Test
+  fun `past the 72 hours the long series give the temperature and never a wind`() {
+    val p = VigieParser.point(fixture("point_paris_temp_hourly.json"))
+    val w = Frise.window(Frise.start(20_808L, p.serverUtc, p.utcOffsetS), p, null)
+    assertEquals(24, w.count { it.weather?.tempC != null })
+    assertTrue(w.all { it.weather!!.windKmh == null && it.weather.gustKmh == null && it.weather.rainProbabilityPct == null })
+    // Not in the answer: unknown, never dry.
+    assertTrue(w.all { it.weather!!.rainMm == null })
+    // The night of Paris in December, by the sun.
+    assertTrue(w[3].night)
+    assertFalse(w[12].night)
+    assertTrue(w[20].night)
+    // The series ends on the 25th at 7 h: the hours after it are unknown, the curve stops there.
+    val last = Frise.window(Frise.start(20_812L, p.serverUtc, p.utcOffsetS), p, null)
+    assertEquals((0..7).toList(), last.indices.filter { last[it].weather != null })
+  }
+
+  @Test
+  fun `the hours of hourly win over the long series`() {
     val p = VigieParser.point(fixture("point_hourly.json"))
+    val first = p.hours.first()
+    val long = p.copy(tempHourly = TempHourly(first.timeUtc, 60, List(48) { 40.0 }))
+    val byHour = Frise.hourly(long)
+    assertEquals(first, byHour[first.timeUtc])
+    val after = p.hours.last().timeUtc + 3600
+    assertEquals(if (after < first.timeUtc + 48 * 3600) 40.0 else null, byHour[after]?.tempC)
+    // Steps of 3 hours are not hours: they are left out rather than stretched.
+    assertEquals(p.hours.size, Frise.hourly(p.copy(tempHourly = TempHourly(first.timeUtc, 180, List(48) { 40.0 }))).size)
+  }
+
+  @Test
+  fun `the band says the figures of the curve where the day is whole`() {
+    val p = VigieParser.point(fixture("point_paris_temp_hourly.json"))
+    val byHour = Frise.hourly(p)
+    val temps = Frise.window(Frise.start(20_800L, p.serverUtc, p.utcOffsetS), p, null).map { it.weather!!.tempC!! }
+    assertEquals(temps.min() to temps.max(), Frise.extremes(20_800L, byHour, p.serverUtc, p.utcOffsetS))
+    assertNull(Frise.extremes(20_798L, byHour, p.serverUtc, p.utcOffsetS)) // today, begun
+    assertNull(Frise.extremes(20_812L, byHour, p.serverUtc, p.utcOffsetS)) // served in part
+  }
+
+  @Test
+  fun `the sea covers the days it was worked out for`() {
     val s = VigieParser.spotHours(fixture("activities_plouharnel.json"))
-    assertEquals(1795377600L, Frise.coverEnd(p, s))
-    assertEquals(1795374000L, Frise.coverEnd(p, null))
+    assertTrue(Frise.seaCovers(1795363200L, s))
+    assertFalse(Frise.seaCovers(monday0 + 10 * 86_400, s))
   }
 
   @Test

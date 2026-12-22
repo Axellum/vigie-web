@@ -3,7 +3,6 @@ package fr.auxfilsdesidees.vigie.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -14,21 +13,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -42,25 +41,31 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
-import java.util.Locale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
-import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.data.Vigilance
+import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
@@ -69,83 +74,21 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * The « Heures » tab: the frise of direction D, as in the clickable prototype. Day pills, one sentence for the day, a
- * card of 24 hour columns (sky, temperature, rain, wind, the official warnings of the place, tide, the coastal warning
- * of the spot, three activities) with an amber cursor that follows the finger, and the reading of the hour under it.
+ * The « Heures » tab: the page of a day ([DayView]) in the tab, opened on today at the hour under way each time the tab is.
  */
 @Composable
 internal fun HoursTab(state: HomeState.Ready, followsSpots: Boolean) {
-  val snap = state.snapshot
-  val p = snap.point
-  val spot = snap.favourite
-  val wallNowUtc = rememberWallNowUtc()
-  // The phone's clock, as the Accueil's: a copy read hours ago starts at the hour it is, not at the hour of its read
-  // (that one stays in the head of the card, VigieApp). The frise is worked out again when the hour turns, not each minute.
-  val friseNow = Frise.now(wallNowUtc, p)
-  val now = friseNow.utc
-  val off = p.utcOffsetS
-  val starts = remember(snap, friseNow.key) { Frise.dayStarts(now, off, Frise.coverEnd(p, spot)) }
-  var dayIndex by rememberSaveable { mutableIntStateOf(0) }
-  var cursor by rememberSaveable { mutableIntStateOf(0) }
-  val d = dayIndex.coerceIn(0, starts.lastIndex)
-  val hours = remember(snap, d, starts) { Frise.window(starts[d], p, spot) }
-  val firstHour = remember(snap, starts) { Frise.window(starts[0], p, spot).first() }
-  val c = cursor.coerceIn(0, Frise.HOURS - 1)
-  val vigilNow = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
-  val stale = Vigil.isStale(snap, vigilNow, state.error != null)
-  val report = remember(snap, vigilNow, stale) { Vigil.report(snap.vigilances, vigilNow, stale) }
-  val vigil = report.view
-
-  // The place and the time of the read are in the head of the card above (VigieApp); the sky now closes the row of days.
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      starts.forEachIndexed { k, t -> DayChip(Words.dayPill(t, now, off), k == d) { dayIndex = k } }
-    }
-    WeatherIcon(p.weatherCode, Frise.isDay(firstHour, p, spot, now), 32.dp)
-    Spacer(Modifier.width(4.dp))
-    Text(Words.degrees(p.tempC), color = VigieColors.temperature(p.tempC), style = MaterialTheme.typography.headlineSmall)
-  }
-  daySentence(p, starts, d)?.let { Text(it, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge) }
-  // No spot followed at the place: the rows of the sea (tide, coast, activities) would only say « non lue », so they go.
-  val seaRows = spot != null || followsSpots
-  FriseCard(hours, c, today = d == 0, spot = spot, seaRows = seaRows, report = report, offsetS = off) { cursor = it }
-  Readout(hours[c], spot, seaRows, Vigil.at(vigil.live, hours[c].timeUtc), now, off)
-  when {
-    spot != null -> Mention(stringResource(R.string.hours_drag, spot.name))
-    followsSpots -> Mention(stringResource(R.string.hours_sea_unread))
-    else -> Mention(stringResource(R.string.hours_no_spot))
-  }
-  if (p.hours.isNotEmpty() && p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
-  if (spot != null) Credits(stringResource(R.string.credits_sea))
-  if (vigil.live.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(vigil.live)))
-}
-
-/** Today: the next 12 hours when the hours are served, else the day's line; another day: its line of `daily`. */
-private fun daySentence(p: PointNow, starts: List<Long>, d: Int): String? {
-  val index = (Words.dayKey(starts[d], p.utcOffsetS) - Words.dayKey(p.serverUtc, p.utcOffsetS)).toInt()
-  val daily = p.days.getOrNull(index)?.let(Words::daySentence)
-  if (d != 0) return daily
-  return Words.next12Hours(p.hours.filter { it.timeUtc >= starts[0] }, p.utcOffsetS) ?: daily
-}
-
-@Composable
-private fun DayChip(text: String, selected: Boolean, onClick: () -> Unit) {
-  Box(Modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
-    Text(
-      text,
-      color = if (selected) VigieColors.OnPill else VigieColors.Text,
-      style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-      modifier =
-        Modifier.clip(RoundedCornerShape(50))
-          .background(if (selected) VigieColors.Accent.copy(alpha = 0.95f) else VigieColors.Ink.copy(alpha = 0.12f))
-          .clickable(onClick = onClick)
-          .padding(horizontal = 16.dp, vertical = 8.dp),
-    )
+  // Null: today, now, whatever the hour is when it is looked at.
+  var day by rememberSaveable { mutableStateOf<Long?>(null) }
+  var hour by rememberSaveable { mutableStateOf<Long?>(null) }
+  DayView(state, followsSpots, day, hour) { d, h ->
+    day = d
+    hour = h
   }
 }
 
 @Composable
-private fun Mention(text: String) {
+internal fun Mention(text: String) {
   Text(text, color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
 }
 
@@ -197,8 +140,13 @@ private fun PointerInputScope.hourAt(x: Float): Int {
   return floor((x - gx) / step).toInt().coerceIn(0, Frise.HOURS - 1)
 }
 
+/**
+ * The frise of [hours], a card of 24 columns: sky, temperature, rain, wind, the official warnings of the place, then the sea of the
+ * followed spot. The cursor follows the finger; a screen reader moves it by its steps ([label], what it says of the hour). [dayWind]:
+ * the line written in the row of the wind on a day too far to have it hour by hour.
+ */
 @Composable
-private fun FriseCard(
+internal fun FriseCard(
   hours: List<FriseHour>,
   cursor: Int,
   today: Boolean,
@@ -206,6 +154,8 @@ private fun FriseCard(
   seaRows: Boolean,
   report: Vigil.Report,
   offsetS: Int,
+  dayWind: String?,
+  label: String,
   onCursor: (Int) -> Unit,
 ) {
   val hasWeather = hours.any { it.weather != null }
@@ -243,12 +193,22 @@ private fun FriseCard(
   val description = stringResource(R.string.frise_description)
   val update by rememberUpdatedState(onCursor)
   val shape = RoundedCornerShape(22.dp)
+  // The green of what is chosen, as the hour and the day under way of the strips and the cursor of the Sea.
+  val pal = BoardPalette.current
   Canvas(
     Modifier.fillMaxWidth()
       .height((446f + shift + vb + sea).dp)
       .background(VigieColors.Glass, shape)
       .border(1.5.dp, VigieColors.GlassBorder, shape)
-      .semantics { contentDescription = description }
+      .semantics {
+        contentDescription = description
+        stateDescription = label
+        progressBarRangeInfo = ProgressBarRangeInfo(cursor.toFloat(), 0f..(Frise.HOURS - 1).toFloat(), steps = Frise.HOURS - 2)
+        setProgress { v ->
+          update(v.roundToInt().coerceIn(0, Frise.HOURS - 1))
+          true
+        }
+      }
       .pointerInput(Unit) { detectTapGestures { update(hourAt(it.x)) } }
       .pointerInput(Unit) {
         detectHorizontalDragGestures(onDragStart = { update(hourAt(it.x)) }) { change, _ ->
@@ -257,7 +217,7 @@ private fun FriseCard(
         }
       }
   ) {
-    drawFrise(hours, cursor, today, spot, seaRows, report, lanes, offsetS, hasWeather, shift, vb, sea, measurer, words)
+    drawFrise(hours, cursor, today, spot, seaRows, report, lanes, offsetS, hasWeather, shift, vb, sea, measurer, words, dayWind, pal.accent, pal.onPill)
   }
 }
 
@@ -311,6 +271,9 @@ private fun DrawScope.drawFrise(
   sea: Float,
   measurer: TextMeasurer,
   w: FriseWords,
+  dayWind: String?,
+  accent: Color,
+  onAccent: Color,
 ) {
   val k = density
   val width = size.width
@@ -354,7 +317,7 @@ private fun DrawScope.drawFrise(
   }
   for (tag in tags) {
     if (tag.day && abs(tag.x + 14 * k - xc) < 34 * k) continue
-    if (tag.day) text(measurer, tag.s, tag.x, y(22f), VigieColors.Accent) else text(measurer, tag.s, tag.x, y(22f), VigieColors.Text3, Anchor.Middle)
+    if (tag.day) text(measurer, tag.s, tag.x, y(22f), accent) else text(measurer, tag.s, tag.x, y(22f), VigieColors.Text3, Anchor.Middle)
   }
 
   if (hasWeather) {
@@ -425,6 +388,10 @@ private fun DrawScope.drawFrise(
     // wind: the mean wind's curve from 0, the strongest gust, an arrow every three hours (pointing where it goes)
     rowName(w.wind, y(214f))
     val winds = hours.mapIndexedNotNull { i, h -> h.weather?.windKmh?.let { i to it } }
+    if (winds.isEmpty() && dayWind != null) {
+      val r = measurer.measure(dayWind, TextStyle(color = VigieColors.Text3, fontSize = 12.sp), constraints = Constraints(maxWidth = gw.toInt().coerceAtLeast(1)))
+      drawText(r, topLeft = Offset(gx, y(210f) - r.size.height / 2f))
+    }
     if (winds.size >= 2) {
       val hi = max(1.0, winds.maxOf { it.second } * 1.05)
       val top = y(196f)
@@ -498,12 +465,16 @@ private fun DrawScope.drawFrise(
   for (i in 0 until Frise.HOURS step 4) text(measurer, Words.hour(hours[i].timeUtc, offsetS), xC(i), yb(440f + sea), VigieColors.Text3, Anchor.Middle)
 
   // the cursor and its pill
-  drawLine(VigieColors.Accent, Offset(xc, y(30f)), Offset(xc, gridBottom), 2 * k)
+  // broken over the words of the row of the wind, on a day too far for its curve
+  if (dayWind != null && hasWeather) {
+    drawLine(accent, Offset(xc, y(30f)), Offset(xc, y(190f)), 2 * k)
+    drawLine(accent, Offset(xc, y(232f)), Offset(xc, gridBottom), 2 * k)
+  } else drawLine(accent, Offset(xc, y(30f)), Offset(xc, gridBottom), 2 * k)
   val word = if (today && cursor == 0) w.now else Words.hour(hours[cursor].timeUtc, offsetS)
-  val r = measurer.measure(word, TextStyle(color = VigieColors.OnPill, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
+  val r = measurer.measure(word, TextStyle(color = onAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
   val cw = r.size.width + 16 * k
   val xl = (xc - cw / 2).coerceIn(6 * k, width - cw - 6 * k)
-  drawRoundRect(VigieColors.Accent, Offset(xl, y(6f)), Size(cw, 22 * k), CornerRadius(11 * k))
+  drawRoundRect(accent, Offset(xl, y(6f)), Size(cw, 22 * k), CornerRadius(11 * k))
   drawText(r, topLeft = Offset(xl + 8 * k, y(6f) + (22 * k - r.size.height) / 2))
 }
 
@@ -585,88 +556,123 @@ private fun DrawScope.drawSeaRows(
 
 // -------------------------------------------------------------------------------------------- the reading of an hour
 
+/**
+ * The hour chosen, over the frise: its weather and its warnings ([SeaReadout] has its sea). Its height is the same at every hour of the day ([warningRows]:
+ * the most warnings one of them has), or the frise under it would move away from the finger that slides on it. [far]: a day with no wind
+ * nor chance of rain hour by hour, nor a feeling: no line is kept for them.
+ */
 @Composable
-private fun Readout(h: FriseHour, spot: SpotHours?, seaRows: Boolean, warnings: List<Vigilance>, nowUtc: Long, offsetS: Int) {
+internal fun Readout(h: FriseHour, warnings: List<Vigilance>, warningRows: Int, nowUtc: Long, offsetS: Int, far: Boolean, modifier: Modifier = Modifier) {
   val wx = h.weather
-  Glass {
+  val fromNow = Frise.hoursFromNow(h.timeUtc, nowUtc)
+  Glass(modifier, padding = 14.dp) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      Text(Words.readoutTitle(h.timeUtc, offsetS), color = VigieColors.Accent, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-      Text(Words.fromNow(Frise.hoursFromNow(h.timeUtc, nowUtc)), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
+      Text(Words.readoutTitle(h.timeUtc, offsetS), color = BoardPalette.current.accent, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+      Text(
+        wx?.weatherCode?.let { Words.weatherAt(it, !h.night) }.orEmpty(),
+        color = VigieColors.Text2,
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = 8.dp).weight(1f),
+      )
+      if (fromNow < 48) Text(Words.fromNow(fromNow), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
     // the official warnings in force at that hour, the strongest first; « jusqu'à » from the day read, not from today
     // (at Monday 3 h, a Monday 16 h end is « jusqu'à 16 h », not « jusqu'à demain 16 h »)
-    warnings.forEach { v ->
-      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-          Vigil.levelShort(v.level),
-          color = VigieColors.OnPill,
-          style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-          modifier = Modifier.background(VigieColors.warning(v.level), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(Vigil.label(v), color = VigieColors.Text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        v.endUtc?.let { Text(Vigil.until(it, h.timeUtc, offsetS), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium) }
+    for (i in 0 until warningRows) {
+      val v = warnings.getOrNull(i)
+      Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (v == null) {
+          if (i == 0) Small(stringResource(R.string.readout_no_warning), VigieColors.Text3)
+        } else {
+          Text(
+            Vigil.levelShort(v.level),
+            color = VigieColors.OnPill,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+            modifier = Modifier.background(VigieColors.warning(v.level), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp),
+          )
+          Spacer(Modifier.width(8.dp))
+          Text(Vigil.label(v), color = VigieColors.Text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+          v.endUtc?.let { Text(Vigil.until(it, h.timeUtc, offsetS), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+        }
       }
     }
     Row(Modifier.fillMaxWidth()) {
-      Column(Modifier.weight(1.1f)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          WeatherIcon(wx?.weatherCode, !h.night, 36.dp)
+      Column(Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
+          WeatherIcon(wx?.weatherCode, !h.night, 32.dp)
           Spacer(Modifier.width(4.dp))
-          Text(Words.degrees(wx?.tempC), color = VigieColors.temperature(wx?.tempC), fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+          Text(Words.degrees(wx?.tempC), color = VigieColors.temperature(wx?.tempC), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
-        val rain = wx?.rainMm
-        when {
-          rain != null && rain > 0 -> Small(stringResource(R.string.readout_rain, Words.mm(rain)), VigieColors.Rain)
-          wx?.weatherCode != null -> Small(Words.weatherAt(wx.weatherCode, !h.night), VigieColors.Text2)
-        }
+        if (!far) Small(wx?.feelsLikeC?.let { HomeBoard.feelsLike(it) }.orEmpty(), VigieColors.Text2)
       }
       Column(Modifier.weight(1f)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
-          WindArrow(wx?.windDeg, 16.dp, VigieColors.Wind)
-          Spacer(Modifier.width(6.dp))
-          Text(Words.kmh(wx?.windKmh), color = VigieColors.Text, fontSize = 20.sp)
+          Icon(painterResource(R.drawable.ic_drop), null, tint = VigieColors.Rain, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(4.dp))
+          val rain = wx?.rainMm
+          Text(
+            if (rain != null && rain <= 0) stringResource(R.string.frise_dry) else Words.mm(rain),
+            color = if (rain != null && rain > 0) VigieColors.Rain else VigieColors.Text,
+            fontSize = 18.sp,
+            maxLines = 1,
+          )
         }
-        val parts = listOfNotNull(wx?.gustKmh?.let { "${Lang.pick("raf.", "gusts")} ${it.roundToInt()}" }, Words.windFrom(wx?.windDeg).ifEmpty { null })
-        if (parts.isNotEmpty()) Small(parts.joinToString(" · "), VigieColors.Text2)
+        if (!far) Small(wx?.rainProbabilityPct?.let { stringResource(R.string.readout_chance, it.roundToInt()) }.orEmpty(), VigieColors.Text2)
       }
-      if (seaRows) {
-        Column(Modifier.weight(1f)) {
-          val next = spot?.let { Frise.nextExtreme(it.tide, h.timeUtc + 1800) }
-          Box(Modifier.height(36.dp), contentAlignment = Alignment.CenterStart) {
-            Text(next?.let { Words.tideTrend(it, offsetS).first } ?: "—", color = VigieColors.Text, fontSize = 20.sp)
+      // A day too far has its wind in the frise's own words: no « — » here for what no hour of it has.
+      if (!far)
+        Column(Modifier.weight(1.1f)) {
+          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
+            WindArrow(wx?.windDeg, 16.dp, VigieColors.Wind)
+            Spacer(Modifier.width(4.dp))
+            Text(Words.kmh(wx?.windKmh), color = VigieColors.Text, fontSize = 18.sp, maxLines = 1)
           }
-          if (next != null) Small(Words.tideTrend(next, offsetS).second, VigieColors.Text2)
+          val parts = listOfNotNull(wx?.windDeg?.let(HomeBoard::sector), wx?.gustKmh?.let { "${HomeBoard.gustsAbbr()} ${it.roundToInt()}" })
+          Small(parts.joinToString(" · "), VigieColors.Text2)
         }
-      }
     }
-    // without a followed spot, the tide and the activities of the reading are left out, as their rows of the frise
-    if (seaRows) {
-      Box(Modifier.fillMaxWidth().height(1.dp).background(VigieColors.Ink.copy(alpha = 0.08f)))
-      Row(Modifier.fillMaxWidth()) {
-        Frise.ACTIVITIES.forEach { id ->
-          val v = h.verdicts[id]
-          val color = if (v == null) VigieColors.Text3 else VigieColors.verdict(v)
-          Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              ActivityGlyph(id, color, 15.dp)
-              Spacer(Modifier.width(6.dp))
-              Small(Words.activityShort(id), VigieColors.Text2)
-            }
-            Text(
-              if (v != null) Words.verdict(v) else if (h.night) stringResource(R.string.readout_night) else "—",
-              color = color,
-              fontSize = 15.sp,
-              fontWeight = FontWeight.SemiBold,
-            )
+  }
+}
+
+/** The sea of the hour chosen, under the frise whose last rows are its own: the tide, and the verdict of each activity. */
+@Composable
+internal fun SeaReadout(h: FriseHour, spot: SpotHours?, offsetS: Int) {
+  Glass(padding = 14.dp) {
+    val next = spot?.let { Frise.nextExtreme(it.tide, h.timeUtc + 1800) }
+    val tide = next?.let { Words.tideTrend(it, offsetS) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      Text(Words.readoutTitle(h.timeUtc, offsetS), color = BoardPalette.current.accent, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+      Spacer(Modifier.width(8.dp))
+      Small(tide?.let { "${it.first} · ${it.second}" } ?: "${stringResource(R.string.frise_tide)} —", VigieColors.Text2)
+    }
+    Row(Modifier.fillMaxWidth()) {
+      Frise.ACTIVITIES.forEach { id ->
+        val v = h.verdicts[id]
+        val color = if (v == null) VigieColors.Text3 else VigieColors.verdict(v)
+        Column(Modifier.weight(1f)) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            ActivityGlyph(id, color, 15.dp)
+            Spacer(Modifier.width(6.dp))
+            Small(Words.activityShort(id), VigieColors.Text2)
           }
+          Text(
+            if (v != null) Words.verdict(v) else if (h.night) stringResource(R.string.readout_night) else "—",
+            color = color,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+          )
         }
       }
     }
   }
 }
 
+/** A line of the reading, there even when it has nothing to say (the height of the card does not change). */
 @Composable
 private fun Small(text: String, color: Color) {
-  Text(text, color = color, fontSize = 12.5.sp)
+  Text(text.ifEmpty { " " }, color = color, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
