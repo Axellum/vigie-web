@@ -33,14 +33,16 @@ import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.PhoneAccount
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.ui.AlertsScreen
+import fr.auxfilsdesidees.vigie.ui.AppColorsScreen
 import fr.auxfilsdesidees.vigie.ui.BellLink
 import fr.auxfilsdesidees.vigie.ui.DayScreen
+import fr.auxfilsdesidees.vigie.ui.HomeLookScreen
 import fr.auxfilsdesidees.vigie.ui.HomeViewModel
 import fr.auxfilsdesidees.vigie.ui.Locator
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
+import fr.auxfilsdesidees.vigie.ui.PagesScreen
+import fr.auxfilsdesidees.vigie.ui.PlacesScreen
 import fr.auxfilsdesidees.vigie.ui.SeaViewModel
-import fr.auxfilsdesidees.vigie.ui.AppColorsScreen
-import fr.auxfilsdesidees.vigie.ui.HomeLookScreen
 import fr.auxfilsdesidees.vigie.ui.SettingsScreen
 import fr.auxfilsdesidees.vigie.ui.VigieApp
 import fr.auxfilsdesidees.vigie.ui.WarningsScreen
@@ -49,20 +51,20 @@ import fr.auxfilsdesidees.vigie.ui.map.SeaMapViewModel
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /** How long a change of the places waits before it goes to the account. */
 private const val PLACES_SYNC_DELAY_MS = 8_000L
 
 /**
- * Seven destinations: the tabs ([Main]), a day hour by hour ([DayPage]), the page « Mes lieux et mes spots » ([Settings]) and its « Affichage de l'Accueil »
- * ([HomeLookPage]), the official warnings of the place shown ([WarningsPage]), the sea map ([MapPage]), which opens on the
+ * The destinations: the tabs ([Main]), a day hour by hour ([DayPage]), the settings ([Settings]) and their pages ([PlacesPage],
+ * [HomeLookPage], [AppColorsPage], [PagesPage]), the official warnings of the place shown ([WarningsPage]), the sea map ([MapPage]), which opens on the
  * place shown, and « Mes alertes » ([AlertsPage]). One view model for all, held by the activity, so a choice made in the settings is
  * on the tabs when the user comes back. Instant, by taste.
  *
@@ -271,6 +273,7 @@ fun MainNavigation(
             sea,
             nearby,
             onSettings = { backStack.add(Settings) },
+            onPlaces = { backStack.add(PlacesPage) },
             onWarnings = { backStack.add(WarningsPage) },
             onMap = { backStack.add(MapPage) },
             onAlerts = { backStack.add(AlertsPage) },
@@ -285,6 +288,16 @@ fun MainNavigation(
         }
         entry<Settings> {
           SettingsScreen(
+            viewModel,
+            onPlaces = { backStack.add(PlacesPage) },
+            onHomeLook = { backStack.add(HomeLookPage) },
+            onAppearance = { backStack.add(AppColorsPage) },
+            onPages = { backStack.add(PagesPage) },
+            onAlerts = { backStack.add(AlertsPage) },
+          ) { backStack.removeLastOrNull() }
+        }
+        entry<PlacesPage> {
+          PlacesScreen(
             viewModel = viewModel,
             nearby = nearby,
             routeStore = routeStore,
@@ -294,12 +307,11 @@ fun MainNavigation(
               backStack.add(MapPage)
               seaMap.openSavedRoute(saved, dir)
             },
-            onHomeLook = { backStack.add(HomeLookPage) },
-            onAppColors = { backStack.add(AppColorsPage) },
           ) { backStack.removeLastOrNull() }
         }
-        entry<HomeLookPage> { HomeLookScreen { backStack.removeLastOrNull() } }
-        entry<AppColorsPage> { AppColorsScreen { backStack.removeLastOrNull() } }
+        entry<PagesPage> { PagesScreen { backStack.removeLastOrNull() } }
+        entry<HomeLookPage> { HomeLookScreen(viewModel) { backStack.removeLastOrNull() } }
+        entry<AppColorsPage> { AppColorsScreen(viewModel) { backStack.removeLastOrNull() } }
         entry<DayPage> { DayScreen(viewModel, it) { backStack.removeLastOrNull() } }
         entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
         entry<MapPage> { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } }

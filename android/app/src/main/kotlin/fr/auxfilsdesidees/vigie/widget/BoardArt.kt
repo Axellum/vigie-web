@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.IconStyle
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
@@ -199,7 +200,7 @@ object BoardArt {
     val at = Density(effDensity, 1f)
     val palette = colors.boardPalette()
     CanvasDrawScope().draw(at, LayoutDirection.Ltr, Canvas(image), Size(px.toFloat(), px.toFloat())) {
-      familyIcon(kind, px / 2f, px / 2f, px * 0.92f, palette)
+      familyIcon(kind, px / 2f, px / 2f, px * 0.92f, palette, IconStyle.Meridien)
     }
     val bmp = shared(image.asAndroidBitmap())
     iconCache[key] = bmp
@@ -480,7 +481,7 @@ object BoardArt {
     val by = (bandH - 42) / 2
     var x = 0f
     if (v.kind != null) {
-      familyIcon(v.kind, 13f.px, (by + 13).px, 26f.px, pal)
+      familyIcon(v.kind, 13f.px, (by + 13).px, 26f.px, pal, IconStyle.Meridien)
       x = 29f
     }
     v.tempC?.let { textMid("${HomeBoard.fmt(it)}°", x, by + 13, pal.temperature(it), 24f, Weight.Bold, Paint.Align.LEFT) }
@@ -498,7 +499,7 @@ object BoardArt {
     val icon = if (big) 36f else 30f
     var x = 0f
     if (v.kind != null) {
-      familyIcon(v.kind, (icon / 2).px, cy.px, icon.px, pal)
+      familyIcon(v.kind, (icon / 2).px, cy.px, icon.px, pal, IconStyle.Meridien)
       x += icon + 3
     }
     v.tempC?.let {
@@ -587,7 +588,7 @@ object BoardArt {
       fun ink(t: Double, baseline: Float, size: Float) = pal.baselineInk(t, x.sun, x.day, baseline, size, h)
       val label = x.name ?: x.ts?.let { t -> HomeBoard.hourOnly(t, offsetS).let { if (cw < 26) it.takeWhile { c -> c.isDigit() } else it } }.orEmpty()
       text(label, cx, yLab, pal.t2, ls)
-      familyIcon(x.kind, cx.px, yIcon.px, ic.px, pal)
+      familyIcon(x.kind, cx.px, yIcon.px, ic.px, pal, IconStyle.Meridien)
       if (foot) rainFoot(x, cx, cw, footBase, footBar, h)
       val high = "${HomeBoard.fmt(x.high)}°"
       val low = x.low
@@ -724,7 +725,7 @@ object BoardArt {
     val small = if (k < 0.9f) 11f else 12f
     val cy = BoardWidget.NOW / 2
     val icon = (54 * k).roundToInt().toFloat()
-    familyIcon(m.kind, (icon / 2).px, cy.px, icon.px, pal)
+    familyIcon(m.kind, (icon / 2).px, cy.px, icon.px, pal, IconStyle.Meridien)
     m.temp?.let {
       val s = "${HomeBoard.fmt(it)}°"
       val size = (52 * k).roundToInt().toFloat()

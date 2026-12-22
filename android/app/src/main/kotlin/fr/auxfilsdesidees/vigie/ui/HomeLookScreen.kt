@@ -13,13 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,69 +30,85 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.HomeBlock
+import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.SkyRain
 import fr.auxfilsdesidees.vigie.data.SkyWind
 import fr.auxfilsdesidees.vigie.data.StripStyle
+import fr.auxfilsdesidees.vigie.data.Tap
+import fr.auxfilsdesidees.vigie.data.moved
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
- * « Affichage de l'Accueil », opened from « Mes lieux et mes spots »: the settings of the Home Assistant card of 2026-12-13
- * (vigie-api #275) for the app, the same for every place and applied at once: the style of the hours and of the days, and the
- * blocks the Accueil shows, in its order; with the drawn sky, its rain, its wind and its motion (the card's `sky_rain`, `sky_wind`
- * and `sky_animation`).
+ * « Accueil », in the settings: the settings of the Home Assistant card (vigie-api #275) for the app, the same for every place and applied
+ * at once, the Accueil drawn small over them ([LookPreview]): the drawing of the hours and of the days and how many of each, the blocks
+ * and their order; with the drawn sky, its rain, its wind and its motion; what a touch opens.
  */
 @Composable
-internal fun HomeLookScreen(onBack: () -> Unit) {
-  val store = HomeLookStore.of(LocalContext.current)
+internal fun HomeLookScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
+  val context = LocalContext.current
+  val store = HomeLookStore.of(context)
   val look by store.look.collectAsStateWithLifecycle()
+  val appStore = AppSettingsStore.of(context)
+  val app by appStore.settings.collectAsStateWithLifecycle()
   SkyPage {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), tint = VigieColors.Text) }
-      Text(stringResource(R.string.look_title), color = VigieColors.Text, style = MaterialTheme.typography.headlineSmall)
-    }
+    SettingsHead(R.string.look_title, onBack)
+    Pinned({ LookPreview(viewModel, it) }) {
+      BlockTitle(stringResource(R.string.look_hours))
+      StyleChoice(look.hours) { store.set(look.copy(hours = it)) }
+      Pills(HomeLook.HOURS, look.hoursShown, { stringResource(R.string.look_hours_shown, it) }) { store.set(look.copy(hoursShown = it)) }
+      BlockTitle(stringResource(R.string.look_days))
+      StyleChoice(look.days) { store.set(look.copy(days = it)) }
+      Pills(HomeLook.DAYS, look.daysShown, { stringResource(R.string.look_days_shown, it) }) { store.set(look.copy(daysShown = it)) }
 
-    Glass {
-      StyleChoice(R.string.look_hours, look.hours) { store.set(look.copy(hours = it)) }
-      StyleChoice(R.string.look_days, look.days) { store.set(look.copy(days = it)) }
-      Text(stringResource(R.string.look_styles_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
-    }
-
-    if (look.drawsSky) {
-      Glass {
-        Text(stringResource(R.string.look_sky_title), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
-        OptionGroup(R.string.look_sky_rain, SkyRain.entries, look.skyRain, ::rainLabel) { store.set(look.copy(skyRain = it)) }
-        OptionGroup(R.string.look_sky_wind, SkyWind.entries, look.skyWind, ::windLabel) { store.set(look.copy(skyWind = it)) }
-        SwitchRow(R.string.look_sky_animation, look.skyAnimation, enabled = true) { store.set(look.copy(skyAnimation = it)) }
-        Text(stringResource(R.string.look_sky_animation_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+      if (look.drawsSky) {
+        BlockTitle(stringResource(R.string.look_sky_title))
+        Glass {
+          OptionGroup(R.string.look_sky_rain, SkyRain.entries, look.skyRain, ::rainLabel) { store.set(look.copy(skyRain = it)) }
+          OptionGroup(R.string.look_sky_wind, SkyWind.entries, look.skyWind, ::windLabel) { store.set(look.copy(skyWind = it)) }
+          SwitchRow(stringResource(R.string.look_sky_animation), look.skyAnimation, enabled = true) { store.set(look.copy(skyAnimation = it)) }
+          Text(stringResource(R.string.look_sky_animation_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+        }
       }
-    }
 
-    Glass {
-      Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.look_blocks), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.look_blocks_order), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(bottom = 2.dp))
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        BlockTitle(stringResource(R.string.look_blocks))
+        Text(stringResource(R.string.order_hint), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
       }
-      Column {
-        HomeBlock.entries.forEach { b ->
+      Glass(padding = 8.dp) {
+        OrderedRows(look.order, { it.key }, { stringResource(blockLabel(it)) }, { from, to -> store.set(look.copy(order = moved(look.order, from, to))) }) { _, b ->
           val on = look.shows(b)
-          SwitchRow(blockLabel(b), on, enabled = !(on && look.blocks.size == 1)) { store.set(look.show(b, it)) }
+          SwitchRow(stringResource(blockLabel(b)), on, enabled = !(on && look.blocks.size == 1)) { store.set(look.show(b, it)) }
         }
       }
       Text(stringResource(R.string.look_blocks_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
-    }
 
-    Text(stringResource(R.string.look_hint), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+      BlockTitle(stringResource(R.string.tap_title))
+      Glass {
+        OptionGroup(R.string.tap_strip, Tap.entries, app.tapStrip, ::tapLabel) { appStore.set(app.copy(tapStrip = it)) }
+        OptionGroup(R.string.tap_rain, Tap.entries, app.tapRain, ::tapLabel) { appStore.set(app.copy(tapRain = it)) }
+      }
+      Text(stringResource(R.string.look_hint), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+    }
   }
 }
+
+@StringRes
+private fun tapLabel(t: Tap): Int =
+  when (t) {
+    Tap.Day -> R.string.tap_day
+    Tap.Details -> R.string.tap_details
+    Tap.Nothing -> R.string.tap_nothing
+  }
 
 @StringRes
 private fun blockLabel(b: HomeBlock): Int =
@@ -111,7 +122,7 @@ private fun blockLabel(b: HomeBlock): Int =
   }
 
 @StringRes
-private fun styleLabel(s: StripStyle): Int =
+internal fun styleLabel(s: StripStyle): Int =
   when (s) {
     StripStyle.Clouds -> R.string.look_clouds
     StripStyle.Classic -> R.string.look_classic
@@ -134,41 +145,9 @@ private fun windLabel(w: SkyWind): Int =
     SkyWind.Line -> R.string.look_wind_line
   }
 
-/** A setting on or off: its name and its switch, the whole row to tap; [enabled] false keeps it as it is (the last block). */
-@Composable
-private fun SwitchRow(@StringRes label: Int, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-  Row(
-    Modifier.fillMaxWidth()
-      .clip(RoundedCornerShape(12.dp))
-      .toggleable(value = on, enabled = enabled, role = Role.Switch) { onChange(it) }
-      .heightIn(min = 48.dp)
-      .padding(horizontal = 4.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(stringResource(label), color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-    Switch(
-      checked = on,
-      onCheckedChange = null,
-      enabled = enabled,
-      colors =
-        SwitchDefaults.colors(
-          checkedThumbColor = VigieColors.OnPill,
-          checkedTrackColor = VigieColors.Accent,
-          checkedBorderColor = VigieColors.Accent,
-          uncheckedThumbColor = VigieColors.Text3,
-          uncheckedTrackColor = VigieColors.Track,
-          uncheckedBorderColor = VigieColors.Track,
-          disabledCheckedThumbColor = VigieColors.OnPill,
-          disabledCheckedTrackColor = VigieColors.Accent.copy(alpha = 0.6f),
-          disabledCheckedBorderColor = VigieColors.Accent.copy(alpha = 0.6f),
-        ),
-    )
-  }
-}
-
 /** One choice among [options] under its [title]: a row each, its name and a dot, the one chosen in amber. */
 @Composable
-private fun <T> OptionGroup(@StringRes title: Int, options: List<T>, chosen: T, label: (T) -> Int, onChoose: (T) -> Unit) {
+internal fun <T> OptionGroup(@StringRes title: Int, options: List<T>, chosen: T, label: (T) -> Int, onChoose: (T) -> Unit) {
   Text(stringResource(title), color = VigieColors.Text2, style = MaterialTheme.typography.labelLarge)
   Column {
     options.forEach { o ->
@@ -196,8 +175,7 @@ private fun <T> OptionGroup(@StringRes title: Int, options: List<T>, chosen: T, 
 
 /** A style to choose for a strip: a small picture of each style and its name, the one chosen in an amber outline. */
 @Composable
-private fun StyleChoice(@StringRes title: Int, chosen: StripStyle, onChoose: (StripStyle) -> Unit) {
-  Text(stringResource(title), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
+private fun StyleChoice(chosen: StripStyle, onChoose: (StripStyle) -> Unit) {
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     StripStyle.entries.forEach { s ->
       val on = s == chosen

@@ -762,7 +762,8 @@ private fun DrawScope.glyphLine(m: TextMeasurer, cx: Float, mid: Float, gw: Floa
  * its rain, its wind and its motion from [look]; without the place (no sky to draw), the clouds style.
  */
 @Composable
-internal fun HoursBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
+internal fun HoursBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
+  val p = remember(whole, now, look.hoursShown) { HomeBoard.firstHours(whole, now, look.hoursShown) }
   if (style == StripStyle.Sky) {
     val sky = remember(p, now, w, look) { SkyHoursPlan.of(p, now, w, look) }
     if (sky != null) {
@@ -812,7 +813,8 @@ private fun DropLegend(pal: BoardPalette) {
  * tighter, as the card measures it). « Classique »: the title alone, « max et min » from 352 px.
  */
 @Composable
-internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
+internal fun DaysBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
+  val p = remember(whole, now, look.daysShown) { HomeBoard.firstDays(whole, now, look.daysShown) }
   val measurer = rememberTextMeasurer()
   val density = LocalDensity.current
   val chevron = if (onDay != null) TITLE_CHEVRON else 0f

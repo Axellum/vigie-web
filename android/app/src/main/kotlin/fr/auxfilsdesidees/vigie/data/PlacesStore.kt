@@ -39,6 +39,15 @@ data class Choices(
 
   fun select(index: Int): Choices = copy(current = index.coerceIn(0, (places.size - 1).coerceAtLeast(0)))
 
+  /** The place at [from] moved to [to]; the place shown stays the one shown. */
+  fun move(from: Int, to: Int): Choices {
+    val next = moved(places, from, to)
+    return if (next === places) this else copy(places = next, current = next.indexOfFirst { it.key == currentPlace?.key }.coerceAtLeast(0))
+  }
+
+  /** The spot at [from] of the place at [index] moved to [to]: the first is the one the strip of the hours draws. */
+  fun moveSpot(index: Int, from: Int, to: Int): Choices = spots(index) { moved(it, from, to) }
+
   /** The place added at the end and shown; null when a place at the same point is already followed. */
   fun add(place: FollowedPlace): Choices? =
     if (places.any { it.key == place.key }) null else copy(places = places + place.copy(spots = place.spots.distinct()), current = places.size)

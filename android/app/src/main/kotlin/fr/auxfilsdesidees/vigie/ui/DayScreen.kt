@@ -220,7 +220,7 @@ internal val LocalPageScroll = staticCompositionLocalOf<ScrollState?> { null }
  * opaque ground: the body passes under it.
  */
 @Composable
-private fun Pinned(head: @Composable (Modifier) -> Unit, body: @Composable () -> Unit) {
+internal fun Pinned(head: @Composable (Modifier) -> Unit, body: @Composable () -> Unit) {
   val scroll = LocalPageScroll.current
   val bar = WindowInsets.safeDrawing.getTop(LocalDensity.current)
   // Where the block starts in the page and the heights, in px: known once laid out, the same at every scroll.
