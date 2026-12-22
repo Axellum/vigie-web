@@ -125,6 +125,7 @@ import {
 	type SkiPisteIndexData,
 	type SkiPistesAreaData
 } from '#lib/skiPistes.js';
+import { hikingEnabled } from './hiking.js';
 import {
 	hikingSheltersFromApi,
 	unavailableHikingShelters,
@@ -957,7 +958,7 @@ async function readTowns(cells: { lat: number; lon: number }[]): Promise<TownRea
 	query.set('hours', String(TOWN_HOURS));
 	query.set('days', String(TOWN_DAYS));
 	query.set('medium_range', 'true');
-	const { places, attribution } = townsFromApi(await getJson(`/v1/points?${query}`, 40_000));
+	const { places, attribution } = townsFromApi(await getJson(`/v1/points?${query}`, 40_000), hikingEnabled());
 	if (places.length !== cells.length) throw new ApiError('Vigie API answered another number of places', null);
 	return places.map((weather) => ({ weather, credit: attribution }));
 }

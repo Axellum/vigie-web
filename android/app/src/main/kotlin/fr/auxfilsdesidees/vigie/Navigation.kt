@@ -34,6 +34,7 @@ import fr.auxfilsdesidees.vigie.notify.PhoneAccount
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.ui.AlertsScreen
 import fr.auxfilsdesidees.vigie.ui.BellLink
+import fr.auxfilsdesidees.vigie.ui.DayScreen
 import fr.auxfilsdesidees.vigie.ui.HomeViewModel
 import fr.auxfilsdesidees.vigie.ui.Locator
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
@@ -60,7 +61,7 @@ import kotlinx.coroutines.withContext
 private const val PLACES_SYNC_DELAY_MS = 8_000L
 
 /**
- * Six destinations: the tabs ([Main]), the page « Mes lieux et mes spots » ([Settings]) and its « Affichage de l'Accueil »
+ * Seven destinations: the tabs ([Main]), a day hour by hour ([DayPage]), the page « Mes lieux et mes spots » ([Settings]) and its « Affichage de l'Accueil »
  * ([HomeLookPage]), the official warnings of the place shown ([WarningsPage]), the sea map ([MapPage]), which opens on the
  * place shown, and « Mes alertes » ([AlertsPage]). One view model for all, held by the activity, so a choice made in the settings is
  * on the tabs when the user comes back. Instant, by taste.
@@ -273,6 +274,8 @@ fun MainNavigation(
             onWarnings = { backStack.add(WarningsPage) },
             onMap = { backStack.add(MapPage) },
             onAlerts = { backStack.add(AlertsPage) },
+            // Two touches at once open one page.
+            onDay = { place, day, hour -> if (backStack.lastOrNull() == Main) backStack.add(DayPage(place, day, hour)) },
             routeStore = routeStore,
             onOpenRoute = { saved, dir ->
               backStack.add(MapPage)
@@ -297,6 +300,7 @@ fun MainNavigation(
         }
         entry<HomeLookPage> { HomeLookScreen { backStack.removeLastOrNull() } }
         entry<AppColorsPage> { AppColorsScreen { backStack.removeLastOrNull() } }
+        entry<DayPage> { DayScreen(viewModel, it) { backStack.removeLastOrNull() } }
         entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
         entry<MapPage> { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } }
         entry<AlertsPage> { AlertsScreen(viewModel, nearby) { backStack.removeLastOrNull() } }

@@ -762,11 +762,11 @@ private fun DrawScope.glyphLine(m: TextMeasurer, cx: Float, mid: Float, gw: Floa
  * its rain, its wind and its motion from [look]; without the place (no sky to draw), the clouds style.
  */
 @Composable
-internal fun HoursBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT) {
+internal fun HoursBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
   if (style == StripStyle.Sky) {
     val sky = remember(p, now, w, look) { SkyHoursPlan.of(p, now, w, look) }
     if (sky != null) {
-      SkyHoursView(sky, w, pal)
+      SkyHoursView(sky, w, pal, onDay)
       return
     }
   }
@@ -774,18 +774,21 @@ internal fun HoursBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, sty
   val cw = w / strip.shown
   val measurer = rememberTextMeasurer()
   val title = HomeBoard.hoursTitle(strip.slots.size)
+  // The title opens today on now, an hour its day on it.
+  val open = onDay?.let { { it(HomeBoard.localDay(now, p.utcOffsetS), null) } }
+  val cells = remember(strip, p, cw, onDay) { onDay?.let { hourCells(p, strip.slots.map { s -> s.ts }, { i -> cw * i }, { cw }, it) } }
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     when (style) {
       StripStyle.Clouds,
       StripStyle.Sky -> {
         val plan = remember(strip, p, now) { AiryHourPlan(p, now, strip, cw) }
-        SectionHeader(title, pal) { GlowLegend(pal) }
-        ScrollStrip(w, plan.wa, plan.height) { drawAiryHours(measurer, plan, pal) }
+        SectionHeader(title, pal, open) { GlowLegend(pal) }
+        ScrollStrip(w, plan.wa, plan.height, cells) { drawAiryHours(measurer, plan, pal) }
       }
       StripStyle.Classic -> {
         val plan = remember(strip, p, now) { ClassicHourPlan(p, now, strip, cw) }
-        SectionHeader(title, pal) { DropLegend(pal) }
-        ScrollStrip(w, plan.wa, plan.height) { drawClassicHours(measurer, plan, pal) }
+        SectionHeader(title, pal, open) { DropLegend(pal) }
+        ScrollStrip(w, plan.wa, plan.height, cells) { drawClassicHours(measurer, plan, pal) }
       }
     }
   }
@@ -809,16 +812,19 @@ private fun DropLegend(pal: BoardPalette) {
  * tighter, as the card measures it). « Classique »: the title alone, « max et min » from 352 px.
  */
 @Composable
-internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT) {
+internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
   val measurer = rememberTextMeasurer()
   val density = LocalDensity.current
+  val chevron = if (onDay != null) TITLE_CHEVRON else 0f
+  // The title opens tomorrow at noon: today has the hours for it.
+  val open = onDay?.let { { it(HomeBoard.localDay(now, p.utcOffsetS) + 1, null) } }
   // How the title and the scale of the rain share the line: 0 both in full, 1 the title short, 2 the scale tighter too.
   fun level(n: Int, maxMin: Boolean): Int {
     fun width(text: String, size: Float, weight: FontWeight, spacing: Float = 0f) =
       measurer.measure(text, TextStyle(fontSize = with(density) { size.dp.toSp() }, fontWeight = weight, letterSpacing = spacing.em), softWrap = false).size.width / density.density
     val scale = RADAR_COLOURS.size * 9f + (RADAR_COLOURS.size - 1) * 2f + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * 3f + width("mm/h", 10f, FontWeight.Normal) + 3
-    val full = width(HomeBoard.daysTitle(n, true).uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
-    val short = width(HomeBoard.daysTitle(n, false).uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
+    val full = width(HomeBoard.daysTitle(n, true).uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f) + chevron
+    val short = width(HomeBoard.daysTitle(n, false).uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f) + chevron
     return when {
       w >= 352 && maxMin && full + 10 + scale <= w -> 0
       short + 10 + scale <= w -> 1
@@ -829,12 +835,13 @@ internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, styl
     val sky = remember(p, now, w, look) { SkyDaysPlan.of(p, now, w, look) }
     if (sky != null) {
       val tighter = remember(w, sky.n, sky.curve == null) { level(sky.n, sky.curve == null) >= 2 }
-      SkyDaysView(sky, w, pal, tighter)
+      SkyDaysView(sky, w, pal, tighter, onDay, open)
       return
     }
   }
   val days = remember(p, now) { HomeBoard.days(p, now, 14) }.takeIf { it.size >= 2 } ?: return
   val cw = w / minOf(days.size, HomeBoard.dayCols(w))
+  val cells = remember(days, p, cw, onDay) { onDay?.let { dayCells(p, days.map { d -> d.date }, cw, it) } }
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     when (style) {
       StripStyle.Clouds,
@@ -842,13 +849,13 @@ internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, styl
         val plan = remember(days, p, now, w) { AiryDayPlan(p, now, days, cw) }
         val maxMin = plan.curve == null
         val level = remember(w, days.size, maxMin) { level(days.size, maxMin) }
-        SectionHeader(HomeBoard.daysTitle(days.size, level == 0 && maxMin), pal) { RainScale(pal, level >= 2, SKY_RAIN.map { it.second }) }
-        ScrollStrip(w, plan.wa, plan.height) { drawAiryDays(measurer, plan, pal) }
+        SectionHeader(HomeBoard.daysTitle(days.size, level == 0 && maxMin), pal, open) { RainScale(pal, level >= 2, SKY_RAIN.map { it.second }) }
+        ScrollStrip(w, plan.wa, plan.height, cells) { drawAiryDays(measurer, plan, pal) }
       }
       StripStyle.Classic -> {
         val plan = remember(days, p, now, w) { ClassicDayPlan(days, cw, stormsOfDays(p, now, days), HomeBoard.dayRainPeaks(p, now, days), days.map { d -> p.days.firstOrNull { it.date == d.date }?.uvMax }) }
-        SectionHeader(HomeBoard.daysTitle(days.size, w >= 352), pal) {}
-        ScrollStrip(w, plan.wa, plan.height) { drawClassicDays(measurer, plan, pal) }
+        SectionHeader(HomeBoard.daysTitle(days.size, w >= 352), pal, open) {}
+        ScrollStrip(w, plan.wa, plan.height, cells) { drawClassicDays(measurer, plan, pal) }
       }
     }
   }

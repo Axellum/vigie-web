@@ -2,12 +2,14 @@ package fr.auxfilsdesidees.vigie.ui.board
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,9 +18,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -42,6 +48,11 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextMeasurer
@@ -55,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Velocity
 import java.util.Locale
+import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.curveTop
 import fr.auxfilsdesidees.vigie.ui.smoothPath
@@ -429,8 +441,8 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
  * 14 px (the card's `.defil`, `fg`, `fd`).
  */
 @Composable
-internal fun ScrollStrip(w: Float, wa: Float, height: Float, draw: DrawScope.() -> Unit) {
-  ScrollStripBox(w, height) { Canvas(Modifier.width(wa.dp).height(height.dp)) { draw() } }
+internal fun ScrollStrip(w: Float, wa: Float, height: Float, cells: StripCells? = null, draw: DrawScope.() -> Unit) {
+  ScrollStripBox(w, height, cells) { Canvas(Modifier.width(wa.dp).height(height.dp)) { draw() } }
 }
 
 /**
@@ -449,11 +461,49 @@ internal class StripEdge(private val scrolls: () -> Boolean) : NestedScrollConne
 }
 
 /**
+ * The columns of a strip as things to touch: how many, where each starts and how wide it is (dp), what a screen reader says of it
+ * and what its touch opens. The strips are drawings: without them they are one mute picture.
+ */
+internal class StripCells(val count: Int, val left: (Int) -> Float, val width: (Int) -> Float, val label: (Int) -> String, val open: (Int) -> Unit) {
+  /** The columns seen in a window [w] wide scrolled to [at] (dp), one more on each side for a screen reader to move on to. */
+  fun seen(at: Float, w: Float): IntRange {
+    val first = (0 until count).firstOrNull { left(it) + width(it) > at } ?: return IntRange.EMPTY
+    val last = (first until count).lastOrNull { left(it) < at + w } ?: first
+    return maxOf(0, first - 1)..minOf(count - 1, last + 1)
+  }
+
+  companion object {
+    /** Columns all [cw] wide. */
+    fun even(count: Int, cw: Float, label: (Int) -> String, open: (Int) -> Unit) = StripCells(count, { cw * it }, { cw }, label, open)
+  }
+}
+
+/** The touches of [cells] over a strip scrolled by [state] in a window [w] wide: only the columns in sight are there. */
+@Composable
+private fun CellTouches(cells: StripCells, state: ScrollState, w: Float, height: Float) {
+  val density = LocalDensity.current.density
+  val seen by remember(cells, w, density) { derivedStateOf { cells.seen(state.value / density, w) } }
+  val label = stringResource(R.string.day_open)
+  for (i in seen) {
+    key(i) {
+      Box(
+        Modifier.offset(x = cells.left(i).dp)
+          .width(cells.width(i).dp)
+          .height(height.dp)
+          .clip(RoundedCornerShape(10.dp))
+          .clickable(role = Role.Button, onClickLabel = label) { cells.open(i) }
+          .semantics { contentDescription = cells.label(i) }
+      )
+    }
+  }
+}
+
+/**
  * The window of [ScrollStrip] around any [content] (the drawn sky stacks its canvases in it), which gets the scroll: where the
- * window is over the strip.
+ * window is over the strip. [cells]: its columns to touch, over it; none, a strip that only scrolls.
  */
 @Composable
-internal fun ScrollStripBox(w: Float, height: Float, content: @Composable (ScrollState) -> Unit) {
+internal fun ScrollStripBox(w: Float, height: Float, cells: StripCells? = null, content: @Composable (ScrollState) -> Unit) {
   val state = rememberScrollState()
   val edge = remember(state) { StripEdge { state.maxValue > 0 } }
   Box(
@@ -479,6 +529,7 @@ internal fun ScrollStripBox(w: Float, height: Float, content: @Composable (Scrol
       .horizontalScroll(state)
   ) {
     content(state)
+    if (cells != null) CellTouches(cells, state, w, height)
   }
 }
 
