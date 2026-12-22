@@ -564,11 +564,17 @@ test('the site relays the images and their tiles, and checks what it is asked', 
 	expect(between.status()).toBe(200);
 	expect(between.headers()['x-radar-computed']).toBe('1');
 	expect(between.headers()['cache-control']).toContain('immutable');
-	// One it does not have is a 410: MapLibre says nothing of a 404 and draws the tile empty.
-	expect((await computed('north-america', before, after, before + 90)).status()).toBe(410);
-	expect((await computed('north-america', kept[0], after, before + 60)).status()).toBe(410);
-	expect((await computed('europe', before, after, before + 60)).status()).toBe(410);
-	expect((await computed('north-america', before, after, before + 180)).status()).toBe(410);
+	// One it does not have is a 410 (MapLibre says nothing of a 404 and draws the tile empty) that no browser keeps.
+	for (const [area, start, epoch] of [
+		['north-america', before, before + 90],
+		['north-america', kept[0], before + 60],
+		['europe', before, before + 60],
+		['north-america', before, before + 180]
+	] as const) {
+		const none = await computed(area, start, after, epoch);
+		expect(none.status()).toBe(410);
+		expect(none.headers()['cache-control']).toBe('no-store');
+	}
 	for (const bad of ['guyane', 'toString', 'FRANCE'])
 		expect((await request.get(`/data/radar.json?area=${bad}`)).status()).toBe(404);
 	expect((await request.get(`/data/radar/guyane/${newest}/6/32/22.png`)).status()).toBe(404);
