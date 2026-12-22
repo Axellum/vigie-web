@@ -69,8 +69,8 @@ private const val PLACES_SYNC_DELAY_MS = 8_000L
  * on the tabs when the user comes back. Instant, by taste.
  *
  * [placeAsked] is the place a widget or a notification was touched for: the tabs come back and show it (with its warnings
- * for a bell's notification, its Détails for a rain notification), then it is cleared. Each time the app comes to the front, the place « Ici » goes where the phone is
- * (with the permission already given: it is never asked here).
+ * for a bell's notification, its Détails for a rain notification), then it is cleared. Each time the app comes to the front, then every 5 minutes while it stays there
+ * ([HomeViewModel.refreshForRain]), the place « Ici » goes where the phone is (with the permission already given: it is never asked here).
  */
 @Composable
 fun MainNavigation(
@@ -92,7 +92,7 @@ fun MainNavigation(
       // The widgets show what the app reads: a new read or a place removed redraws them, once the app goes.
       onChange = { WidgetRefresh.afterChange(context) },
       bellLink = BellLink({ PhoneBells.run(context) }, { PhoneBells.test(context) }, { PhoneBells.alerts(context) }),
-      phone = { if (Locator.granted(context)) Locator.locate(context)?.let { it.latitude to it.longitude } else null },
+      phone = { if (Locator.granted(context)) Locator.fix(context) else null },
       initialForceRefresh = placeAsked.value?.fromNotification == true,
       onPlaceRemoved = { key -> PhoneAccount.session(context).noteRemoved(key) },
       describeError = { err ->

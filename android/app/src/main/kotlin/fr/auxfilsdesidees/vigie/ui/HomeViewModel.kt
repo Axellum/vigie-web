@@ -54,8 +54,17 @@ sealed interface HomeState {
   data class Ready(val snapshot: Snapshot, val refreshing: Boolean = false, val error: String? = null) : HomeState
 }
 
-/** The followed places and what was read for each (by [FollowedPlace.key]). No place yet = the first-launch steps. */
-data class AppState(val choices: Choices, val states: Map<String, HomeState> = emptyMap()) {
+/**
+ * The followed places and what was read for each (by [FollowedPlace.key]). No place yet = the first-launch steps.
+ * [hereReadUtc] is when the position the place « Ici » has was read (null: unknown), [locating] while a new one is looked
+ * for: the head of the card says how old it is ([HereAge]).
+ */
+data class AppState(
+  val choices: Choices,
+  val states: Map<String, HomeState> = emptyMap(),
+  val hereReadUtc: Long? = null,
+  val locating: Boolean = false,
+) {
   val firstLaunch: Boolean
     get() = choices.places.isEmpty()
 
@@ -125,20 +134,21 @@ class BellLink(
  *
  * [onChange] runs after a new read is kept and after a place is removed: the home-screen widgets show the same data.
  * [bellLink] tells the site's server which places have a bell, after each change of a bell. [phone] gives the phone's
- * position (null without the permission or without a position): the place « Ici » goes there at each [followPhone].
+ * position and its time (null without the permission or without a position): the place « Ici » goes there at each
+ * [followPhone].
  */
 class HomeViewModel(
   private val repository: VigieRepository,
   private val store: PlacesStore,
   private val onChange: suspend () -> Unit = {},
   private val bellLink: BellLink = BellLink.NONE,
-  private val phone: suspend () -> Pair<Double, Double>? = { null },
+  private val phone: suspend () -> PhoneFix? = { null },
   private val clock: () -> Long = System::currentTimeMillis,
   private val initialForceRefresh: Boolean = false,
   private val describeError: (Exception) -> String = Companion::describe,
   private val onPlaceRemoved: (String) -> Unit = {},
 ) : ViewModel() {
-  private val _app = MutableStateFlow(AppState(store.load()))
+  private val _app = MutableStateFlow(AppState(store.load(), hereReadUtc = store.hereReadUtc()))
   val app: StateFlow<AppState> = _app.asStateFlow()
 
   private val _catalogue = MutableStateFlow<CatalogueState>(CatalogueState.Idle)
@@ -158,6 +168,9 @@ class HomeViewModel(
   private var searchJob: Job? = null
   private var hereJob: Job? = null
   private var lastFollowAtMs: Long? = null
+
+  /** When the position picked by « Utiliser ma position » was read, until its place is added ([located]). */
+  private var pickedFixUtc: Long? = null
 
   /** One talk with the bells' server at a time, in the order asked: the last change is the one the server keeps. */
   private val bellTalk = Mutex()
@@ -211,8 +224,11 @@ class HomeViewModel(
    * hour of the read stays the hour of everything shown. That is 2 requests a call for a place without spots (the point and
    * the warnings) and 4 with spots (the spots and the hours of the favourite as well): 24 or 48 an hour while the app stays
    * open, counted by `RainRefreshFreshnessTest`.
+   *
+   * The phone is followed at the same pace: with the app open in a car, « Ici » stayed the place of the departure.
    */
   fun refreshForRain(intervalMs: Long = RAIN_REFRESH_MS) {
+    followPhone()
     val place = _app.value.choices.currentPlace ?: return
     val key = place.key
     if (jobs[key]?.isActive == true) return
@@ -234,7 +250,9 @@ class HomeViewModel(
     }
   }
 
+  /** « Pull to refresh » and « Réessayer »: the place shown is read again, and « Ici » goes where the phone is. */
   fun refresh() {
+    followPhone()
     val place = _app.value.choices.currentPlace ?: return
     val key = place.key
     val current = _app.value.states[key]
@@ -375,6 +393,8 @@ class HomeViewModel(
       val catalogue = (_catalogue.value as? CatalogueState.Ready)?.spots
       val next = choices.useHere(place, spots, catalogue)
       save(next)
+      dated(pickedFixUtc)
+      pickedFixUtc = null
       if (before != null && far(before.place, place)) {
         readAtMs.remove(FollowedPlace.HERE_KEY)
         startedAtMs.remove(FollowedPlace.HERE_KEY)
@@ -394,6 +414,11 @@ class HomeViewModel(
     save(next)
     next.currentPlace?.let(::load)
     return true
+  }
+
+  /** « Utiliser ma position » found the phone, at a position of [atUtc]: the date of « Ici » once it is added ([addPlace]). */
+  fun located(atUtc: Long) {
+    pickedFixUtc = atUtc
   }
 
   /** The places as last saved: what a sync compares, even when another window of the app changed them. */
@@ -477,20 +502,38 @@ class HomeViewModel(
   // ------------------------------------------------------------------------------------------- the place « Ici »
 
   /**
-   * The app comes to the front: the place « Ici » goes where the phone is now, rounded to about 1 km, and takes the name
-   * of the nearest town. Nothing without a place « Ici », without the permission (it is asked only when « Utiliser ma
-   * position » is touched) or without a position; never in the background.
+   * The app comes to the front, or is there since 5 minutes, or its page is pulled down: the place « Ici » goes where the
+   * phone is now, rounded to about 1 km, and takes the name of the nearest town. Nothing without a place « Ici », without the
+   * permission (it is asked only when « Utiliser ma position » is touched) or without a position; at most once a minute once
+   * the phone gave one, and never in the background. A position older than the one « Ici » has is not taken: with the location off, the last one the
+   * system knows may be hours old.
    */
   fun followPhone() {
     if (_app.value.choices.herePlace == null || hereJob?.isActive == true) return
     val last = lastFollowAtMs
-    if (last != null && clock() - last < FOLLOW_COOLDOWN_MS) return
+    // A clock put back leaves `last` ahead of it: that says nothing of when the position was read.
+    if (last != null && clock() - last in 0 until FOLLOW_COOLDOWN_MS) return
     hereJob =
       viewModelScope.launch {
-        val at = bonus { phone() } ?: return@launch
+        val at =
+          try {
+            _app.update { it.copy(locating = true) }
+            bonus { phone() }
+          } finally {
+            _app.update { it.copy(locating = false) }
+          } ?: return@launch
         lastFollowAtMs = clock()
-        moveHere(Geo.roundKm(at.first), Geo.roundKm(at.second))
+        val known = _app.value.hereReadUtc
+        if (known != null && known <= nowUtc() && at.atUtc < known) return@launch
+        moveHere(Geo.roundKm(at.lat), Geo.roundKm(at.lon), at.atUtc)
       }
+  }
+
+  /** The position « Ici » has was read at [utc] (null: unknown). */
+  private fun dated(utc: Long?) {
+    if (utc == _app.value.hereReadUtc) return
+    store.saveHereRead(utc)
+    _app.update { it.copy(hereReadUtc = utc) }
   }
 
   /**
@@ -498,9 +541,10 @@ class HomeViewModel(
    * within [SAME_PLACE_KM] of it: named by the site's nearest town, its spots following it ([Choices.moveHere]), read
    * again. A point that did not change only asks again for a town it does not have yet, or for the territory of its
    * journeys ([Travel]) when it has none (the first opening after an update). The territory of the town may begin or end
-   * a journey ([Travel.arrive]): the card of the Accueil then shows.
+   * a journey ([Travel.arrive]): the card of the Accueil then shows. [atUtc] is when the position was read, null when « Ici »
+   * has its date already ([addPlace]); it is kept with the point it dates, never before it.
    */
-  private suspend fun moveHere(phoneLat: Double, phoneLon: Double) {
+  private suspend fun moveHere(phoneLat: Double, phoneLon: Double, atUtc: Long? = null) {
     val before = _app.value.choices.herePlace ?: return
     // The position the app may read is approximate: steps of about 2 km, which the system shifts now and then. Without
     // this, « Ici » could go back and forth between two points about 2 km apart from one opening to the next, read again
@@ -509,6 +553,12 @@ class HomeViewModel(
     val lat = if (near) before.place.lat else phoneLat
     val lon = if (near) before.place.lon else phoneLon
     val moved = abs(before.place.lat - lat) > SAME_POINT || abs(before.place.lon - lon) > SAME_POINT
+    if (!moved && atUtc != null) {
+      val wasOld = _app.value.hereReadUtc?.let { HereAge.old(it, nowUtc()) } != false
+      dated(atUtc)
+      // The widgets said the hour of the old position: they are drawn again without it.
+      if (wasOld) tell()
+    }
     if (!moved && before.place.name.isNotBlank() && _app.value.choices.travel.last != null) return
     val town = bonus { repository.nearestPlace(lat, lon) }
     val name = town?.name ?: if (moved) "" else before.place.name
@@ -527,6 +577,7 @@ class HomeViewModel(
     val next = placed.copy(travel = travel)
     if (next == choices) return
     save(next)
+    if (moved && atUtc != null) dated(atUtc)
     if (placed.places == choices.places) return
     if (moved) {
       // Far away, the old page would show another sky under the new name: it waits for the new read instead.

@@ -197,6 +197,9 @@ internal object RainArt {
       return 2
     }
 
+    /** The name of the place; « Ici à 14 h 05 · Biarritz » that does not hold in [room] at [least] gives the town alone, not a cut hour. */
+    private fun place(room: Float, least: Float) = v.town?.takeIf { measure(v.name, least, Weight.Medium) > room } ?: v.name
+
     /** The words over the hour, or their short form when they do not hold in [room] at [least]. */
     private fun lead(l: RainFirst.Headline, room: Float, least: Float) = if (measure(l.lead, least, Weight.Medium) <= room) l.lead else l.short
 
@@ -366,7 +369,7 @@ internal object RainArt {
         triangle(free, 19.5f * k, 16 * k)
         free -= 8
       }
-      line(v.name, x, 32 * k, free - x, 13.5f * k, 11f, second)
+      line(place(free - x, 11f), x, 32 * k, free - x, 13.5f * k, 11f, second)
 
       write(l.lead, 16f, 66 * k, 14 * k, second)
       val notes = l.notes.ifEmpty { listOf(l.tail) }.filter { it.isNotBlank() }
@@ -431,7 +434,7 @@ internal object RainArt {
       val cx = (w - 6) / 2
       icon(v.kind, cx - 21 * k, top + 6 * k, 42 * k)
       v.tempC?.let { write("${HomeBoard.fmt(it)}°", cx + 2, top + 69 * k, 24 * k, colors.temperature(it), Weight.Bold, Paint.Align.CENTER) }
-      line(v.name, cx, top + 85 * k, w - 22, 11.5f * k, 9f, second, align = Paint.Align.CENTER)
+      line(place(w - 22, 9f), cx, top + 85 * k, w - 22, 11.5f * k, 9f, second, align = Paint.Align.CENTER)
     }
 
     private fun mm(v: Double?): String? = v?.takeIf { it >= 0.1 }?.let { HomeBoard.fmt(it, if (it < 10) 1 else 0) }

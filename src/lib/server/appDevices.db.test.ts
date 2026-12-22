@@ -214,6 +214,79 @@ describe('a device and its places', () => {
 		expect(await deviceBySecret(sql, secret)).not.toBeNull();
 	});
 
+	it('takes the word of the app that the place following the phone moved: its baseline is done, with what is still in force', async () => {
+		const here = lorient;
+		const vannes = { name: 'Vannes', lat: 47.66, lon: -2.76 };
+		// Said of a place with a bell only, and only when it is true.
+		expect(device([{ ...here, moved: true }]).places[0].moved).toBe(true);
+		expect(device([here, { ...corte, moved: 'yes' }]).places.map((p) => 'moved' in p)).toEqual([
+			false,
+			false
+		]);
+		expect('moved' in device([{ ...here, minLevel: 'NONE', moved: true }]).places[0]).toBe(false);
+
+		// A phone the server did not know has moved from nowhere: its places are compared without notifying.
+		const secret = await registerAppDevice(sql, device([{ ...here, moved: true }]), 100);
+		const id = await idOf(secret);
+		expect((await zonesOf(id)).map((z) => z.baseline_done)).toEqual([false]);
+
+		const [{ id: zone }] = await zonesOf(id);
+		const run = new Date('2026-12-20T09:27:00Z');
+		await sql`update zones set baseline_done = true, checked_at = ${run} where id = ${zone}`;
+		const tell = (key: string, seen: string, outcome = 'sent') => sql`
+			insert into zone_alerts (device_id, zone_id, alert_key, kind, level, title, url, matched_at, outcome, thread, seen_at)
+			values (${id}, ${zone}, ${key}, 'VIGILANCE', 'YELLOW', 'Wind', '/', ${new Date('2026-12-19T08:00:00Z')}, ${outcome},
+				${'w:' + key}, ${new Date(seen)})`;
+		await tell('in force', '2026-12-20T09:27:00Z');
+		await tell('silent at first', '2026-12-20T09:27:00Z', 'baseline');
+		await tell('not sent', '2026-12-20T09:27:00Z', 'failed');
+		await tell('ended', '2026-12-19T09:00:00Z');
+
+		// It moved, with another place added: this one is new, « Ici » is not.
+		await updateAppDevice(sql, secret, device([{ ...vannes, moved: true }, corte]));
+		const zones = await sql<{ id: string; name: string; baseline_done: boolean; checked_at: Date | null }[]>`
+			select id, name, baseline_done, checked_at from zones where device_id = ${id} order by name`;
+		expect(zones.map((z) => [z.name, z.baseline_done, z.checked_at?.toISOString() ?? null])).toEqual([
+			['Corte', false, null],
+			['Vannes', true, run.toISOString()]
+		]);
+		const kept = await sql<{ zone_id: string; alert_key: string; outcome: string; seen_at: Date }[]>`
+			select zone_id, alert_key, outcome, seen_at from zone_alerts where device_id = ${id} order by alert_key`;
+		expect(kept.map((k) => [k.zone_id, k.alert_key, k.outcome])).toEqual([
+			[zones[1].id, 'in force', 'sent'],
+			[zones[1].id, 'silent at first', 'baseline']
+		]);
+
+		// « Ici » was at the point of a place that stays: their zone was one, with what it had in silence.
+		await sql`update zone_alerts set outcome = 'baseline' where zone_id = ${zones[1].id}`;
+		await updateAppDevice(sql, secret, device([vannes, corte, { ...here, moved: true }]));
+		const named = async (name: string) =>
+			(
+				await sql<{ id: string; baseline_done: boolean }[]>`
+					select id, baseline_done from zones where device_id = ${id} and name = ${name}`
+			)[0];
+		expect((await named('Lorient')).baseline_done).toBe(true);
+		expect(await sql`select 1 from zone_alerts where zone_id = ${(await named('Lorient')).id}`).toHaveLength(
+			2
+		);
+		// A bell not compared yet moved from nowhere: the warnings in force are those it has at first.
+		await sql`update zones set baseline_done = false where id = ${(await named('Lorient')).id}`;
+		const auray = { name: 'Auray', lat: 47.67, lon: -2.98 };
+		await updateAppDevice(sql, secret, device([vannes, corte, { ...auray, moved: true }]));
+		expect((await named('Auray')).baseline_done).toBe(false);
+		await updateAppDevice(sql, secret, device([vannes, corte]));
+
+		// The same call again (its answer was lost): the same zone. Without the word of the app, as any moved place.
+		await updateAppDevice(sql, secret, device([{ ...vannes, moved: true }, corte]));
+		expect((await zonesOf(id)).map((z) => z.id)).toEqual(zones.map((z) => z.id));
+		await updateAppDevice(sql, secret, device([here, corte]));
+		expect((await zonesOf(id)).map((z) => [z.name, z.baseline_done])).toEqual([
+			['Corte', false],
+			['Lorient', false]
+		]);
+		await removeAppDevice(sql, secret);
+	});
+
 	it('refuses an unknown secret, and the same token registered again replaces the device it was', async () => {
 		expect(await updateAppDevice(sql, 'b'.repeat(43), device([]))).toBe(false);
 		expect(await removeAppDevice(sql, 'b'.repeat(43))).toBe(false);

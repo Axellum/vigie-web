@@ -330,8 +330,17 @@ class PlacesStore(private val kv: KeyValue) {
 
   fun save(choices: Choices) = kv.write(KEY, encode(choices))
 
+  /**
+   * When the position the place « Ici » has was read (UTC s); null when unknown (kept by an earlier version of the app). Apart from
+   * the [Choices]: it changes every 5 minutes while the app is open, and is not a choice (« Annuler » compares them).
+   */
+  fun hereReadUtc(): Long? = kv.read(KEY_HERE_READ)?.toLongOrNull()
+
+  fun saveHereRead(utc: Long?) = kv.write(KEY_HERE_READ, utc?.toString().orEmpty())
+
   companion object {
     private const val KEY = "followed_places"
+    private const val KEY_HERE_READ = "here_read_utc"
 
     fun encode(c: Choices): String =
       buildJsonObject {

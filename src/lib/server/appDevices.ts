@@ -2,7 +2,9 @@
 // registers once with its Firebase Cloud Messaging token and gets a secret back, of which the server keeps only the
 // SHA-256; every later change (its places, a new token, its language) comes with that secret. Its places are zones of
 // the device: circles matched and told like the zones of an account (notify.ts), under the same rules (compared once
-// without notifying, told once per level, quiet hours when asked).
+// without notifying, told once per level, quiet hours when asked). One difference: the place that follows the phone
+// (« Ici »), when the app says it moved (`moved`), is told what is already in force where it now is, less what the
+// device was told already; it would otherwise pass in silence, the person having just come there.
 //
 // What the server keeps is the least that works: the token (to send), each place's name, its point to about 1 km
 // (two decimals), its radius and its lowest level, and 30 days of what the places matched. No account, no address.
@@ -47,6 +49,8 @@ export interface AppPlace {
 	lon: number;
 	radiusKm: number;
 	minLevel: Level | 'NONE';
+	/** The place follows the phone and went to another point since the server last took it. */
+	moved?: true;
 }
 
 /** What the app sends when it registers or changes something. */
@@ -88,7 +92,9 @@ function parsePlace(value: unknown): AppPlace | null {
 	if (typeof radiusKm !== 'number' || !ZONE_RADII_KM.includes(radiusKm)) return null;
 	if (typeof minLevel !== 'string' || !(minLevel === 'NONE' || (MIN_LEVELS as string[]).includes(minLevel)))
 		return null;
-	return { name, lat, lon, radiusKm, minLevel: minLevel as Level | 'NONE' };
+	const place: AppPlace = { name, lat, lon, radiusKm, minLevel: minLevel as Level | 'NONE' };
+	if (o.moved === true && minLevel !== 'NONE') place.moved = true;
+	return place;
 }
 
 /** The app's JSON, checked: the first problem otherwise. Two places at the same point and radius are one. */
@@ -131,20 +137,64 @@ export async function deviceBySecret(sql: Query, secret: string): Promise<{ id: 
 const levelOf = (p: AppPlace): Level => (p.minLevel === 'NONE' ? 'YELLOW' : p.minLevel);
 const kindsOf = (p: AppPlace): string[] => (p.minLevel === 'NONE' ? [] : PLACE_KINDS);
 
+/**
+ * What is still in force of what a device's zones were told goes to its new zone `zoneId`, with the run that saw it last:
+ * the same warning at the next point (often the same département) is not told again. What has ended stays behind, and
+ * goes with its zone; so does what the zones `silent` only had in silence when their bell was set: the phone was never
+ * told it.
+ */
+async function carryHistory(tx: Query, deviceId: string, zoneId: string, silent: string[]): Promise<void> {
+	await tx`
+		insert into zone_alerts (
+			user_id, device_id, zone_id, alert_key, kind, level, title, url, matched_at, outcome, thread, seen_at
+		)
+		select distinct on (a.alert_key, a.level)
+			null::uuid, a.device_id, ${zoneId}::uuid, a.alert_key, a.kind, a.level, a.title, a.url, a.matched_at, a.outcome,
+			a.thread, a.seen_at
+		from zone_alerts a join zones z on z.id = a.zone_id
+		where a.device_id = ${deviceId} and a.zone_id <> ${zoneId} and a.outcome <> 'failed'
+			and (z.checked_at is null or a.seen_at >= z.checked_at)
+			and not (a.outcome = 'baseline' and a.zone_id = any(${silent}::uuid[]))
+		order by a.alert_key, a.level, a.seen_at desc nulls last, a.id`;
+	await tx`
+		update zones set checked_at = (
+			select max(o.checked_at) from zones o where o.device_id = ${deviceId} and o.id <> ${zoneId}
+		) where id = ${zoneId}`;
+}
+
 /** Makes the device's zones be its places: a place kept as it was keeps its zone (its baseline and history),
- *  one that moved, changed radius or level is a new zone (compared again without notifying), one that went goes. */
+ *  one that moved, changed radius or level is a new zone (compared again without notifying), one that went goes.
+ *  The place that follows the phone, moved, is a new zone too, but with its baseline done and what the device was told
+ *  (carryHistory): what is in force at its new point is told once. Not when no place with a bell was compared yet (a
+ *  phone registered again, a bell set just now): it moved from nowhere the server knows. */
 async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promise<void> {
 	// Kept to about 1 km, as the zones of an account (roundKeptDeg): the same place sent again is the same zone.
 	const places = sent.map((p) => ({ ...p, lat: roundKeptDeg(p.lat), lon: roundKeptDeg(p.lon) }));
+	// A run of the matcher (notify.ts) that is telling the device something ends first: carryHistory reads what it told.
+	await tx`select 1 from app_devices where id = ${deviceId} for update`;
 	const zones = await tx<
-		{ id: string; lat: number; lon: number; radius_km: number; min_level: Level; kinds: string[] }[]
-	>`select id, lat, lon, radius_km, min_level, kinds from zones where device_id = ${deviceId}`;
+		{
+			id: string;
+			lat: number;
+			lon: number;
+			radius_km: number;
+			min_level: Level;
+			kinds: string[];
+			baseline_done: boolean;
+		}[]
+	>`select id, lat, lon, radius_km, min_level, kinds, baseline_done from zones where device_id = ${deviceId}`;
 	const same = (z: (typeof zones)[number], p: AppPlace) =>
 		z.lat === p.lat &&
 		z.lon === p.lon &&
 		z.radius_km === p.radiusKm &&
 		z.min_level === levelOf(p) &&
 		(z.kinds.length === 0) === (p.minLevel === 'NONE');
+	const staying = zones.filter((z) => places.some((p) => same(z, p)));
+	const bells = zones.filter((z) => z.kinds.length > 0);
+	const left = bells.filter((z) => !staying.includes(z));
+	// The place that moved is one of those that left; none did when it was at the point of another place, whose zone was
+	// then its own too, with what it had in silence.
+	const follows = (left.length ? left : bells).some((z) => z.baseline_done);
 	const kept = new Set<string>();
 	const made: { id: string; lat: number; lon: number }[] = [];
 	for (const p of places) {
@@ -158,11 +208,12 @@ async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promis
 		kept.add(id);
 		made.push({ id, lat: p.lat, lon: p.lon });
 		await tx.unsafe(
-			`insert into zones (id, device_id, name, kind, min_level, kinds, lat, lon, radius_km, geom)
-			values ($1, $2, $3, 'circle', $4, $5, $6::float8, $7::float8, $8::int,
+			`insert into zones (id, device_id, name, kind, min_level, kinds, lat, lon, radius_km, baseline_done, geom)
+			values ($1, $2, $3, 'circle', $4, $5, $6::float8, $7::float8, $8::int, $9,
 				ST_Buffer(ST_SetSRID(ST_MakePoint($7::float8, $6::float8), 4326)::geography, $8::int * 1000.0)::geography(Polygon, 4326))`,
-			[id, deviceId, p.name, levelOf(p), kindsOf(p), p.lat, p.lon, p.radiusKm]
+			[id, deviceId, p.name, levelOf(p), kindsOf(p), p.lat, p.lon, p.radiusKm, follows && p.moved === true]
 		);
+		if (follows && p.moved) await carryHistory(tx, deviceId, id, left.length ? staying.map((z) => z.id) : []);
 	}
 	const gone = zones.filter((z) => !kept.has(z.id));
 	// A place whose bell changed (its radius or level) is a new zone at the same point: its alerts on criteria (rainAlerts.ts),

@@ -160,10 +160,13 @@
 			adresse IP. Les notifications passent par Google comme ci-dessus, avec les noms de vos lieux.
 		</p>
 		<p>
-			Le lieu « Ici » de l'appli suit le téléphone&nbsp;: sa position approximative est relue chaque fois que
-			l'appli s'ouvre, jamais en arrière-plan. Elle ne quitte le téléphone qu'arrondie à environ un kilomètre,
-			pour lire la météo de ce point et le nom de la ville la plus proche, comme un lieu cherché par son nom.
-			Si « Ici » a une cloche, le point gardé pour elle suit le téléphone de la même façon.
+			Le lieu « Ici » de l'appli suit le téléphone&nbsp;: sa position approximative est relue quand l'appli
+			s'ouvre, puis toutes les cinq minutes tant qu'elle reste à l'écran et quand vous actualisez la page,
+			jamais en arrière-plan. Elle ne quitte le téléphone qu'arrondie à environ un kilomètre, pour lire la
+			météo de ce point et le nom de la ville la plus proche, comme un lieu cherché par son nom. Si « Ici » a
+			une cloche, le point gardé pour elle suit le téléphone de la même façon et le point quitté est effacé.
+			Les notifications envoyées pour lui le sont au bout d'un jour. Les alertes en cours là-bas, avec le nom
+			de leur zone, restent gardées jusqu'à un jour après leur fin, pour ne pas vous les redire.
 		</p>
 		<p>
 			Si vous demandez la pluie imminente pour un lieu, le site garde en plus, pour ce lieu, le délai d'avance
@@ -413,10 +416,13 @@
 			names of your places.
 		</p>
 		<p>
-			The app's place « Ici » follows the phone: its approximate position is read again each time the app
-			opens, never in the background. It leaves the phone only rounded to about a kilometre, to read the
-			weather of that point and the name of the nearest town, as for a place searched by its name. If « Ici »
-			has a bell, the point kept for it follows the phone the same way.
+			The app's place « Ici » follows the phone: its approximate position is read again when the app opens,
+			then every five minutes while it stays on screen and when you refresh the page, never in the background.
+			It leaves the phone only rounded to about a kilometre, to read the weather of that point and the name of
+			the nearest town, as for a place searched by its name. If « Ici » has a bell, the point kept for it
+			follows the phone the same way, and the point it left is erased. The notifications sent for it are
+			erased after a day. The alerts in force there, with the name of their area, are kept until a day after
+			their end, so that you are not told them again.
 		</p>
 		<p>
 			If you ask for rain soon on a place, the site also keeps, for that place, the lead time wanted and its

@@ -59,10 +59,14 @@ The user chooses the places and their spots; two home screen widgets show one of
   nearest other spots. Accueil and Détails swipe between the places; Heures and Mer show the place shown last. The
   search puts the places of France first (the site ranks equal matches by population).
 - « Ici » follows the phone: « Utiliser ma position » makes the place « Ici » (one at most), whose point is read again
-  each time the app comes to the front (approximate permission only, never in the background; Android itself blurs
-  it by a kilometre or two), rounded to about 1 km, and named by the site's nearest town (« Ici · Sainte-Anne »; « Ici »
+  each time the app comes to the front, then every 5 minutes while it stays there and when a page is pulled down, once a
+  minute at most once the phone gave one (approximate permission only, never in the background; Android itself blurs it by a kilometre or two;
+  « Ici » moves from 3.5 km on), rounded to about 1 km, and named by the site's nearest town (« Ici · Sainte-Anne »; « Ici »
   alone while the site names none). It keeps its key wherever it goes, so its page and its widgets follow it, and the
-  hours are those of the place. Its spots follow it too: those more than 60 km away wait aside and come back when the
+  hours are those of the place. Once its position is 30 minutes old (the app closed, the location off), the head of the
+  card says of when it is (« Position de 14 h 05, il y a 2 h ») and its widgets name it by that hour (« Ici à 14 h 05 ·
+  Sainte-Anne »). When it moves with a bell, the app tells the site so (`moved`), and the warnings already in force there are
+  notified once. Its spots follow it too: those more than 60 km away wait aside and come back when the
   phone does; in a new place without any of them, the nearest spots are followed. The « Ma position » of before (a
   point taken once) becomes « Ici » at the first start of this version, with its spots, its bell and its widgets.
 - Official warnings: those of the place's exact point (`/v1/vigilances`: an area that holds it, a river section within
