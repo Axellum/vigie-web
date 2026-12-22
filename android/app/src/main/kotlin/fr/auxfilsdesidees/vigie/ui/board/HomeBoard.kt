@@ -688,6 +688,8 @@ object HomeBoard {
     val date: String = "",
     /** Its fresh snow in cm (`snowfall_cm`), for the tiles of the classic style. */
     val snowCm: Double? = null,
+    /** Its wettest hour in mm ([dayRainPeaks], [dayRate]), whose class colours its rain; null when nothing of its rain is known. */
+    val rainPeak: Double? = null,
   )
 
   /** The hours of daylight of a local [day] (days since 1970 at the place), counted by 10 minutes; null without the place. */
@@ -729,6 +731,7 @@ object HomeBoard {
     val nowHour = now - Math.floorMod(now, 3600L)
     val list = p.days.filter { d -> (dayOf(d.date) ?: Long.MIN_VALUE) >= today && d.tmaxC != null && d.tminC != null }.take(max)
     if (list.size < 2) return emptyList()
+    val peaks = dayRainPeaks(p, now)
     return list.mapIndexed { i, d ->
       val day = dayOf(d.date)!!
       val hrs = p.hours.filter { localDay(it.timeUtc, off) == day && it.timeUtc >= nowHour }
@@ -758,6 +761,7 @@ object HomeBoard {
         share = share,
         date = d.date,
         snowCm = d.snowfallCm,
+        rainPeak = dayRate(d.rainMm, peaks[day]),
       )
     }
   }
@@ -1297,7 +1301,7 @@ object HomeBoard {
 
   /**
    * The wettest hour of each local day in mm in an hour (the card's `dayRainPeak`): `rain_hourly` of the answer, else the hours of
-   * `hourly` from the current hour. A day's rain takes the class of the radar of that hour: its total in the classes of a rate
+   * `hourly` from the current hour. A day's rain takes the class of that hour: its total in the classes of a rate
    * would end violet (40 mm in a day).
    */
   fun dayRainPeaks(p: PointNow, now: Long): Map<Long, Double> {
@@ -1315,8 +1319,14 @@ object HomeBoard {
     return out
   }
 
-  /** The wettest hour of each of [days] ([dayRainPeaks]); null a day none is known of. */
-  fun dayRainPeaks(p: PointNow, now: Long, days: List<DayColumn>): List<Double?> = dayRainPeaks(p, now).let { m -> days.map { d -> dayOf(d.date)?.let { m[it] } } }
+  /**
+   * The rate in mm/h that colours a day of [mm]: its wettest hour [peak], and never less than its total spread over its 24 hours. The
+   * hours known may miss the rain: those past today, those over 72 hours ahead at the foot and the top of a ski area.
+   */
+  fun dayRate(mm: Double?, peak: Double?): Double? = listOfNotNull(peak, mm?.let { it / 24 }).maxOrNull()
+
+  /** The rate that colours each of [days] ([dayRate]); null a day nothing is known of. */
+  fun dayRainPeaks(p: PointNow, now: Long, days: List<DayColumn>): List<Double?> = dayRainPeaks(p, now).let { m -> days.map { d -> dayRate(d.rainMm, dayOf(d.date)?.let { m[it] }) } }
 
   /** A bin of 3 hours of a day: the hours of the day it knows ([a] to [b], 0 to 24) and its mean rate over them in mm/h. */
   data class RainBin(val a: Double, val b: Double, val r: Double)

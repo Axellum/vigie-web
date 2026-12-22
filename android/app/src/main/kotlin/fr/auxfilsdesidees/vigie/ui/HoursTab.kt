@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.auxfilsdesidees.vigie.R
-import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
@@ -217,7 +216,7 @@ internal fun FriseCard(
         }
       }
   ) {
-    drawFrise(hours, cursor, today, spot, seaRows, report, lanes, offsetS, hasWeather, shift, vb, sea, measurer, words, dayWind, pal.accent, pal.onPill)
+    drawFrise(hours, cursor, today, spot, seaRows, report, lanes, offsetS, hasWeather, shift, vb, sea, measurer, words, dayWind, pal)
   }
 }
 
@@ -248,14 +247,6 @@ private fun DrawScope.text(
   drawText(r, topLeft = Offset(left, baseline - r.firstBaseline))
 }
 
-/** The colour of an hour's rain of [mm] on the frise, by its word ([RainRate]): light under 2 mm, moderate under 8, heavy from 8. */
-internal fun hourRainColour(mm: Double): Color =
-  when (RainRate.level(mm)) {
-    RainRate.Level.Heavy -> VigieColors.RainHeavy
-    RainRate.Level.Moderate -> VigieColors.Rain
-    RainRate.Level.Light -> VigieColors.RainLight
-  }
-
 private fun DrawScope.drawFrise(
   hours: List<FriseHour>,
   cursor: Int,
@@ -272,9 +263,10 @@ private fun DrawScope.drawFrise(
   measurer: TextMeasurer,
   w: FriseWords,
   dayWind: String?,
-  accent: Color,
-  onAccent: Color,
+  pal: BoardPalette,
 ) {
+  val accent = pal.accent
+  val onAccent = pal.onPill
   val k = density
   val width = size.width
   val gx = LABEL_COLUMN * k
@@ -376,10 +368,10 @@ private fun DrawScope.drawFrise(
         rains.forEachIndexed { i, mm ->
           if (mm == null || mm <= 0) return@forEachIndexed
           val hp = (6 + (34 - 6) * sqrt(min(mm, mMax) / mMax)).toFloat() * k
-          val col = hourRainColour(mm)
+          val col = pal.rainOf(mm)
           drawRoundRect(col, Offset(xC(i) - lw / 2, y(180f) - hp), Size(lw, hp), CornerRadius(lw / 2))
         }
-        text(measurer, Words.mm(total), gx + gw, y(146f), VigieColors.Rain, Anchor.End)
+        text(measurer, Words.mm(total), gx + gw, y(146f), pal.rainInk(known.max()), Anchor.End)
       } else if (known.size == rains.size) {
         text(measurer, w.dry, gx + gw / 2, y(170f), VigieColors.Text3, Anchor.Middle)
       }
@@ -612,11 +604,11 @@ internal fun Readout(h: FriseHour, warnings: List<Vigilance>, warningRows: Int, 
       Column(Modifier.weight(1f)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
           wx?.rainMm?.let { rain ->
-            Icon(painterResource(R.drawable.ic_drop), null, tint = VigieColors.Rain, modifier = Modifier.size(16.dp))
+            Icon(painterResource(R.drawable.ic_drop), null, tint = BoardPalette.current.rainInk(rain), modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
             Text(
               if (rain <= 0) stringResource(R.string.frise_dry) else Words.mm(rain),
-              color = if (rain > 0) VigieColors.Rain else VigieColors.Text,
+              color = if (rain > 0) BoardPalette.current.rainInk(rain) else VigieColors.Text,
               fontSize = 18.sp,
               maxLines = 1,
             )

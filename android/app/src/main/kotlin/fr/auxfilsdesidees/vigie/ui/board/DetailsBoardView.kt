@@ -238,7 +238,7 @@ private fun MinutesBlock(m: DetailsBoard.Minutes, w: Float, pal: BoardPalette) {
       }
       m.labels.forEachIndexed { i, l ->
         if (l.text.isEmpty()) return@forEachIndexed
-        val colour = when (l.role) { "accent" -> pal.accent; "first" -> pal.rainLight; else -> pal.t3 }
+        val colour = when (l.role) { "accent" -> pal.accent; "first" -> pal.text; else -> pal.t3 }
         textTop(measurer, l.text, i * (each + gap) + each / 2, 56f, 10f, colour, if (l.role == "plain") FontWeight.Medium else FontWeight.Bold)
       }
     }
@@ -319,7 +319,7 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
         }
         // The rain of each quarter hour (the card's `.q15`) and the amount of each rain over it (`.qmm`).
         q.bars.forEach { b -> bar(if (b.rate != null) pal.rainOf(b.rate) else pal.hollow, b.left, b.top + b.height, b.width, b.height, 3f, 1f) }
-        q.amounts.forEach { a -> textTop(measurer, a.text, a.x, 45f, 10f, pal.rain, FontWeight.Bold, align = -1) }
+        q.amounts.forEach { a -> textTop(measurer, a.text, a.x, 45f, 10f, pal.rainInk(a.rate), FontWeight.Bold, align = -1) }
         q.marks.forEach { (i, text) ->
           val cx = (cw * (i + 0.5f) - 22).coerceIn(0f, maxOf(0f, w - 44)) + 22
           textTop(measurer, text, cx, 76f + shift, 10f, pal.t3, FontWeight.Bold)

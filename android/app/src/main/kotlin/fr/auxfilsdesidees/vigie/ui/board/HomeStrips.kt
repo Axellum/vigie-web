@@ -70,7 +70,6 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.curveTop
 import fr.auxfilsdesidees.vigie.ui.smoothPath
-import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.windArrow
 import kotlin.math.pow
 
@@ -78,16 +77,11 @@ import kotlin.math.pow
  * The strips of the home page since 2026-12-01 (vigie-api #237 and #247): the hours from now as far as the answer gives them
  * (72 hours), 24 of them in view, and the days (14), 7 in view; the others are scrolled to with a finger, a side that goes on
  * fading out. Their rain is a small column per step of the answer, the finest it gives, its height logarithmic and its colour
- * the radar's (no amount written; the scale of the radar in the title of the days); under the icons three rows of strokes of
+ * on the one scale of the rain (no amount written; the scale in the title of the days); under the icons three rows of strokes of
  * the clouds by level, under the lowest temperatures a dotted line of the light, grey to gold with its strength (the hours write
  * each day's peak in W/m²). The sizes are the card's px, in dp. The widgets and the Plages and Pistes tab keep the columns of
  * `BoardColumns.kt` (24 hours, 7 days, in a fixed picture).
  */
-
-/** The colours of the radar of the site, one per class of [HomeBoard.RAIN_SCALE] (the card's `RAIN_SCALE`). */
-internal val RADAR_COLOURS: List<Color> = RADAR_RGB.map(TempScale::rgb)
-
-internal fun radarColour(r: Double): Color = RADAR_COLOURS[HomeBoard.radarClass(r).coerceIn(0, 7)]
 
 internal const val CLOUD_ROWS = 16f
 internal const val LIGHT_ROWS = 17f
@@ -210,9 +204,9 @@ internal fun DrawScope.lightLine(pal: BoardPalette, pts: List<Pair<Float, Double
 }
 
 /** A small column of rain of [r] mm/h, [h] high, standing on the base line of a zone [zone] high from [top]. */
-internal fun DrawScope.rainColumn(x: Float, w: Float, h: Float, top: Float, zone: Float, r: Double) {
+internal fun DrawScope.rainColumn(pal: BoardPalette, x: Float, w: Float, h: Float, top: Float, zone: Float, r: Double) {
   val k = density
-  drawRoundRect(radarColour(r), Offset(x * k, (top + zone - h + 1.2f) * k), Size(w * k, h * k), CornerRadius((if (w > 4) 1.5f else 0.5f) * k))
+  drawRoundRect(pal.rainOf(r), Offset(x * k, (top + zone - h + 1.2f) * k), Size(w * k, h * k), CornerRadius((if (w > 4) 1.5f else 0.5f) * k))
 }
 
 /** A dashed line down the strip where a day starts: 3 px drawn, 3 px left out, the dashes drawn one by one ([dashes]). */
@@ -302,7 +296,7 @@ internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPal
     val x0 = at(maxOf(b.start, s0))
     val x1 = at(b.to)
     val bw = x1 - x0 - if (x1 - x0 > 3) 1f else 0.4f
-    if (bw > 0.3f) rainColumn(x0 + 0.5f, bw, HomeBoard.rainHeight(b.r, zone), yR, zone, b.r)
+    if (bw > 0.3f) rainColumn(pal, x0 + 0.5f, bw, HomeBoard.rainHeight(b.r, zone), yR, zone, b.r)
   }
   if (h.hasP) list.forEachIndexed { i, x -> x.chance?.let { label(m, "${HomeBoard.fmt(it)} %", cw * (i + 0.5f) * k, 136 + h.d, 10f, pal.t3, FontWeight.Medium) } }
   // The wind, grey (colour only where it says something): its arrow and speed, a strong gust under it in its colour.
@@ -403,13 +397,13 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
         val bh = HomeBoard.rainHeight(b.r, zone)
         val x0 = h.xIn(i, b.a)
         val bw = h.xIn(i, b.b) - x0 - if (h.xIn(i, b.b) - x0 > 4) 1f else 0.35f
-        if (bh > 0 && bw > 0.3f) rainColumn(x0, bw, bh, yR, zone, b.r)
+        if (bh > 0 && bw > 0.3f) rainColumn(pal, x0, bw, bh, yR, zone, b.r)
       }
     } else {
       HomeBoard.dayRainText(d.rainMm)?.let { txt ->
         val wet = (d.rainMm ?: 0.0) >= 0.5
         val size = if (h.tight) 11f else 12f
-        label(m, txt, cx * k, yR + 26 - size - 1, size, if (wet) pal.rainLight else pal.t3, lineHeight = 1f)
+        label(m, txt, cx * k, yR + 26 - size - 1, size, if (wet) pal.rainInk(d.rainPeak ?: 0.0) else pal.t3, lineHeight = 1f)
       }
     }
     // The strongest wind with its unit (its arrow only where there is room), the gust under it, in its colour when strong.
@@ -562,7 +556,7 @@ internal fun DayStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) 
     remember(w, days.size, maxMin) {
       fun width(text: String, size: Float, weight: FontWeight, spacing: Float = 0f) =
         measurer.measure(text, TextStyle(fontSize = with(density) { size.dp.toSp() }, fontWeight = weight, letterSpacing = spacing.em), softWrap = false).size.width / density.density
-      val scale = { tight: Boolean -> RADAR_COLOURS.size * 9f + (RADAR_COLOURS.size - 1) * (if (tight) 1f else 2f) + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * (if (tight) 2f else 3f) + width("mm/h", 10f, FontWeight.Normal) + 3 }
+      val scale = { tight: Boolean -> RAIN_RGB.size * 9f + (RAIN_RGB.size - 1) * (if (tight) 1f else 2f) + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * (if (tight) 2f else 3f) + width("mm/h", 10f, FontWeight.Normal) + 3 }
       val full = width(HomeBoard.daysTitle(days.size, true, ' ').uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
       val short = width(HomeBoard.daysTitle(days.size, false, ' ').uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f)
       when {
@@ -586,11 +580,11 @@ internal fun scaleLabels(): List<String> =
   }
 
 /**
- * The scale of the columns of rain, in the title of the days: a swatch per class of the radar (or of [colours], the blues of the
- * drawn sky), every other bound, the unit.
+ * The scale of the columns of rain, in the title of the days: a swatch per class ([colours]: the bars of the theme, or the drawn
+ * sky's own), every other bound, the unit.
  */
 @Composable
-internal fun RainScale(pal: BoardPalette, tighter: Boolean, colours: List<Color> = RADAR_COLOURS) {
+internal fun RainScale(pal: BoardPalette, tighter: Boolean, colours: List<Color> = rainBars(pal.theme)) {
   val gap = if (tighter) 1.dp else 2.dp
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
     val labels = scaleLabels()

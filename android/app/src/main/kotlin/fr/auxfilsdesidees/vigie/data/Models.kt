@@ -404,8 +404,7 @@ data class RainNowcast(
 }
 
 /**
- * The three words of a rain rate in mm per hour, as the API says them (vigie-api ADR 0101) and as the app writes and colours
- * them everywhere: light under [MODERATE], moderate under [HEAVY], heavy from [HEAVY].
+ * The three words of a rain rate in mm per hour, as the API says them (vigie-api ADR 0101) and as the app writes them everywhere: light under [MODERATE], moderate under [HEAVY], heavy from [HEAVY].
  */
 object RainRate {
   const val MODERATE = 2.0
@@ -414,15 +413,6 @@ object RainRate {
   enum class Level { Light, Moderate, Heavy }
 
   fun level(mmH: Double): Level = if (mmH >= HEAVY) Level.Heavy else if (mmH >= MODERATE) Level.Moderate else Level.Light
-
-  /**
-   * The hours a day's amount of rain is spread over to be coloured as a rate, as the card does it (`d.mm / 6`): a day is
-   * moderate from 12 mm, heavy from 48 mm.
-   */
-  const val DAY_HOURS = 6.0
-
-  /** The rate a day's amount of rain in mm is coloured as ([DAY_HOURS]). */
-  fun ofDay(mm: Double): Double = mm / DAY_HOURS
 }
 
 data class Day(
