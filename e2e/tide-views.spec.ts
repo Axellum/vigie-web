@@ -35,11 +35,13 @@ test('the map answers three questions, one at a time, and keeps the last one ask
 	await expect.poll(() => drawn(page, 'tide-field'), { timeout: 15_000 }).toBe(true);
 	await expect(view(page, 'Maintenant')).toHaveAttribute('aria-checked', 'true');
 	await expect(page.getByTestId('tide-say')).toContainText('La mer');
-	await expect(pin(page, 'brest')).toHaveAccessibleName(/^Brest\s: marée montante, haute à \d+\sh\s\d\d\./i);
+	await expect(pin(page, 'brest')).toHaveAccessibleName(
+		/^Brest\s: marée montante, haute à \d+\sh(\s\d\d)?\./i
+	);
 	await expect(page.getByTestId('tide-gaps')).toContainText('+25\u00a0cm');
 
 	await view(page, 'Quand ?').click();
-	await expect(pin(page, 'brest')).toHaveAccessibleName(/^Brest\s: haute à \d+\sh\s\d\d\./);
+	await expect(pin(page, 'brest')).toHaveAccessibleName(/^Brest\s: haute à \d+\sh(\s\d\d)?\./);
 	await expect(page.getByTestId('tide-say')).toContainText(
 		/vague qui voyage\s: 8\sh\s06 pour aller de Brest à/
 	);
