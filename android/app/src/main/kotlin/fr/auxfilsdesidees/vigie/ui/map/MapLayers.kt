@@ -2,16 +2,19 @@ package fr.auxfilsdesidees.vigie.ui.map
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.PointF
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.util.DisplayMetrics
 import androidx.core.graphics.toColorInt
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.MapPin
 import fr.auxfilsdesidees.vigie.data.MapWeather
+import fr.auxfilsdesidees.vigie.data.PortSide
 import fr.auxfilsdesidees.vigie.data.Radar
 import fr.auxfilsdesidees.vigie.data.RadarFrame
 import fr.auxfilsdesidees.vigie.data.RouteRiskLevel
@@ -27,8 +30,6 @@ import java.util.WeakHashMap
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -43,30 +44,21 @@ import org.maplibre.android.style.expressions.Expression.concat
 import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.has
-import org.maplibre.android.style.expressions.Expression.interpolate
-import org.maplibre.android.style.expressions.Expression.linear
 import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.match
 import org.maplibre.android.style.expressions.Expression.neq
 import org.maplibre.android.style.expressions.Expression.not
 import org.maplibre.android.style.expressions.Expression.stop
-import org.maplibre.android.style.expressions.Expression.switchCase
 import org.maplibre.android.style.expressions.Expression.toString
 import org.maplibre.android.style.layers.CircleLayer
-import org.maplibre.android.style.layers.FillExtrusionLayer
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
-import org.maplibre.android.style.layers.RasterLayer
-import org.maplibre.android.style.layers.TransitionOptions
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
-import org.maplibre.android.style.layers.PropertyFactory.circleOpacity
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
-import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionBase
-import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionColor
-import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionHeight
-import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionOpacity
+import org.maplibre.android.style.layers.PropertyFactory.fillColor
 import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
@@ -79,17 +71,20 @@ import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
 import org.maplibre.android.style.layers.PropertyFactory.lineJoin
-import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.layers.PropertyFactory.rasterFadeDuration
 import org.maplibre.android.style.layers.PropertyFactory.rasterOpacity
 import org.maplibre.android.style.layers.PropertyFactory.symbolSortKey
 import org.maplibre.android.style.layers.PropertyFactory.visibility
+import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.layers.TransitionOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.ImageSource
 import org.maplibre.android.style.sources.RasterSource
 import org.maplibre.android.style.sources.TileSet
+import org.maplibre.android.style.sources.VectorSource
+import org.maplibre.geojson.Feature
 import org.maplibre.geojson.Point
 
 /**
@@ -103,7 +98,8 @@ import org.maplibre.geojson.Point
  * unfollowed spot dots and labels: MapLibre places them before the base map names and the spots' labels (the lowest of the
  * app's), so that a name or a label a pill would cover is not written (the pill writes its town's name), and unfollowed
  * coastal beach dots do not obscure a town pill. Followed stars, followed places, wind badges and the user's position stay
- * above the town pills. Lower still, under the base map names so that they stay readable, sit the rain radar images.
+ * above the town pills. Lower still, under the base map names so that they stay readable, sit the rain radar images, and
+ * under them the picture of the tides ([TidePicture]), whose ports have a label each ([TidePins]).
  */
 internal object MapLayers {
   private const val PINS = "vigie-pins"
@@ -123,16 +119,10 @@ internal object MapLayers {
   private const val ROUTE_DASHED = "vigie-route-dashed"
   private const val ROUTE_STOPS = "vigie-route-stops"
   private const val ROUTE_STOPS_LAYER = "vigie-route-stops-layer"
-  private const val TIDE_RASTER = "tide-field-raster"
-  private const val TIDE_VECTORS = "tide-field-vectors"
-  private const val TIDE_PRISMS = "tide-field-prisms"
-  private const val TIDE_CONTOUR = "tide-field-contour"
-  private const val TIDE_ISO = "tide-field-iso"
-  private const val TIDE_BM = "tide-field-bm"
-  private const val TIDE_PM_GLOW = "tide-field-pm-glow"
-  private const val TIDE_PM = "tide-field-pm"
-  private const val TIDE_RIBBON = "tide-field-ribbon"
-  private const val TIDE_EXTRUSION = "tide-field-extrusion"
+  private const val TIDE = "vigie-tide"
+  private const val TIDE_SEA = "vigie-tide-sea"
+  private const val TIDE_PORTS = "vigie-tide-ports"
+  private const val TIDE_LABELS = "vigie-tide-labels"
   private const val STAR = "vigie-star:"
   private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
 
@@ -144,7 +134,7 @@ internal object MapLayers {
   /** The colour of a dot without a verdict: the charter's rule grey, never a verdict's blue. */
   private const val NO_VERDICT = "#5e738c"
 
-  /** What a touch on the map found: a spot's pin, a followed place's pill, a route stop, or a town named by the base map. */
+  /** What a touch on the map found: a spot's pin, a followed place's pill, a port of the tides, a route stop, or a town named by the base map. */
   sealed interface Pick {
     data class Spot(val id: String) : Pick
 
@@ -161,6 +151,8 @@ internal object MapLayers {
     data class Wind(val id: String) : Pick
 
     data class RouteStop(val index: Int) : Pick
+
+    data class Port(val id: String) : Pick
   }
 
   fun add(style: Style, context: Context) {
@@ -227,6 +219,38 @@ internal object MapLayers {
       SymbolLayer(STARS, PINS)
         .withFilter(has("followed"))
         .withProperties(iconImage(concat(literal(STAR), toString(get("band")))), iconAllowOverlap(true), iconIgnorePlacement(true))
+    )
+    // The ports of the map of the tides: a point each, and beside it the label of those TidePins has found room for.
+    style.addSource(GeoJsonSource(TIDE_PORTS, EMPTY))
+    style.addLayer(
+      CircleLayer(TIDE_PORTS, TIDE_PORTS).withProperties(circleRadius(4f), circleColor("#f2f6f9"), circleStrokeWidth(2f), circleStrokeColor("#121e26"))
+    )
+    style.addLayer(
+      SymbolLayer(TIDE_LABELS, TIDE_PORTS)
+        .withFilter(has("image"))
+        .withProperties(
+          iconImage(get("image")),
+          iconAnchor(
+            match(
+              get("side"),
+              literal(Property.ICON_ANCHOR_LEFT),
+              stop(PortSide.Left.name, literal(Property.ICON_ANCHOR_RIGHT)),
+              stop(PortSide.Top.name, literal(Property.ICON_ANCHOR_BOTTOM)),
+              stop(PortSide.Bottom.name, literal(Property.ICON_ANCHOR_TOP)),
+            )
+          ),
+          iconOffset(
+            match(
+              get("side"),
+              literal(arrayOf<Any>(TidePins.GAP, 0f)),
+              stop(PortSide.Left.name, literal(arrayOf<Any>(-TidePins.GAP, 0f))),
+              stop(PortSide.Top.name, literal(arrayOf<Any>(0f, -TidePins.GAP))),
+              stop(PortSide.Bottom.name, literal(arrayOf<Any>(0f, TidePins.GAP))),
+            )
+          ),
+          iconAllowOverlap(true),
+          iconIgnorePlacement(true),
+        )
     )
     // The point picked by a long press: a yellow pin, its tip on the point.
     style.addImage(PICKED, Marks.pin(metrics.density, metrics.densityDpi))
@@ -505,190 +529,158 @@ internal object MapLayers {
 
   private const val KEPT_TOWN_IMAGES = 200
 
-  /** The phone's position, a blue dot (it never leaves the phone). */
   /**
-   * Renders the open-ocean tide field (`vigie-api` ADR 0104, `vigie-web#459`) cleanly beneath base map labels:
-   * - `Shaded`: hillshade `ImageSource` + `RasterLayer` strictly under vector lines (`iso`, `pm-glow`, `pm`).
-   * - `Isolines`: height contours, `bm`/`iso`/`pm` fronts (the coastal ribbon is no longer drawn, vigie-web#464).
-   * - `Prisms`: native MapLibre `FillExtrusionLayer` coastal columns.
+   * Under what the picture of the tides goes: the images of the radar, then the first name of the base map, both over its sea (the
+   * IGN's plan has names of contour lines under its own).
    */
-  fun showTideField(style: Style, state: TideFieldModel.State) {
-    if (!style.isFullyLoaded) return
-    val below =
-      style.layers.firstOrNull { it.id.startsWith(RADAR) }?.id
-        ?: style.layers.firstOrNull { it is SymbolLayer && !it.id.startsWith("vigie-") }?.id
-        ?: style.layers.firstOrNull { it.id.startsWith("vigie-") }?.id
+  private fun belowNames(style: Style): String? {
+    val layers = style.layers
+    val over = layers.drop(layers.indexOfLast { it is FillLayer && it.sourceLayer in SEA_LAYERS && !it.id.startsWith("vigie-") } + 1)
+    return over.firstOrNull { it.id.startsWith(RADAR) }?.id
+      ?: over.firstOrNull { it is SymbolLayer && !it.id.startsWith("vigie-") }?.id
+      ?: over.firstOrNull { it.id.startsWith("vigie-") }?.id
+  }
 
-    fun addBelow(layer: org.maplibre.android.style.layers.Layer, anchor: String? = below) {
-      if (anchor != null && style.getLayer(anchor) != null) style.addLayerBelow(layer, anchor)
-      else style.addLayer(layer)
-    }
+  /** The layers of the tiles with the sea in them: of OpenMapTiles (the dark plan and the photographs), and of the IGN's plan. */
+  private val SEA_LAYERS = listOf("water", "hydro_surf")
 
-    if (style.getSource(TIDE_VECTORS) == null) style.addSource(GeoJsonSource(TIDE_VECTORS, EMPTY))
-    if (style.getSource(TIDE_PRISMS) == null) style.addSource(GeoJsonSource(TIDE_PRISMS, EMPTY))
+  /** The layer of the base map its sea is drawn with; null when it has none. */
+  private fun seaLayer(style: Style): FillLayer? =
+    style.layers.firstNotNullOfOrNull { layer -> (layer as? FillLayer)?.takeIf { it.sourceLayer in SEA_LAYERS && !it.id.startsWith("vigie-") } }
 
-    if (style.getLayer(TIDE_CONTOUR) == null) {
-      addBelow(
-        LineLayer(TIDE_CONTOUR, TIDE_VECTORS)
-          .withFilter(eq(get("kind"), literal("contour")))
-          .withProperties(lineColor("#93c5fd"), lineWidth(1f), lineOpacity(0.28f))
-      )
+  /**
+   * Makes the sea of the base map ready for [seaOf], or lets it go. The dark plan and the photographs: only the tiles of the map's
+   * own zoom are held, as MapLibre also loads the ones four zooms wider, ahead of the next move, and a coast drawn at both is cut
+   * with straight strokes across its bays. The IGN's plan: its own tiles again, up to the last zoom at which they tell the sea from
+   * the lakes, in a layer that shows nothing. The style must be loaded.
+   */
+  fun holdSea(style: Style, on: Boolean) {
+    val layer = seaLayer(style) ?: return
+    if (layer.sourceLayer == "water") {
+      style.getSourceAs<VectorSource>(layer.sourceId)?.prefetchZoomDelta = if (on) 0 else null
+    } else if (!on) {
+      style.removeLayer(TIDE_SEA)
+      style.removeSource(TIDE_SEA)
+    } else if (style.getSource(TIDE_SEA) == null) {
+      val tiles = TileSet("2.1.0", SeaMap.PLAN_IGN_TILES).apply { maxZoom = SeaMap.PLAN_IGN_SEA_ZOOM.toFloat() }
+      style.addSource(VectorSource(TIDE_SEA, tiles).apply { prefetchZoomDelta = 0 })
+      style.addLayerAt(FillLayer(TIDE_SEA, TIDE_SEA).withSourceLayer("hydro_surf").withFilter(IGN_SEA).withProperties(fillColor(Color.TRANSPARENT)), 0)
     }
-    if (style.getLayer(TIDE_ISO) == null) {
-      addBelow(
-        LineLayer(TIDE_ISO, TIDE_VECTORS)
-          .withFilter(any(eq(get("kind"), literal("iso1")), eq(get("kind"), literal("iso2"))))
-          .withProperties(
-            lineColor("#7df3ff"),
-            lineWidth(match(get("kind"), literal(1.3f), stop("iso1", literal(1.7f)))),
-            lineOpacity(match(get("kind"), literal(0.34f), stop("iso1", literal(0.58f)))),
-            lineDasharray(arrayOf(4f, 4f)),
-          )
-      )
-    }
-    if (style.getLayer(TIDE_BM) == null) {
-      addBelow(
-        LineLayer(TIDE_BM, TIDE_VECTORS)
-          .withFilter(eq(get("kind"), literal("bm")))
-          .withProperties(lineColor("#7c8ef7"), lineWidth(2f), lineOpacity(0.78f), lineDasharray(arrayOf(6f, 3f)))
-      )
-    }
-    if (style.getLayer(TIDE_PM_GLOW) == null) {
-      addBelow(
-        LineLayer(TIDE_PM_GLOW, TIDE_VECTORS)
-          .withFilter(eq(get("kind"), literal("pm")))
-          .withProperties(
-            lineCap(Property.LINE_CAP_ROUND),
-            lineJoin(Property.LINE_JOIN_ROUND),
-            lineColor("#38e8ff"),
-            lineWidth(8f),
-            lineOpacity(0.36f),
-          )
-      )
-    }
-    if (style.getLayer(TIDE_PM) == null) {
-      addBelow(
-        LineLayer(TIDE_PM, TIDE_VECTORS)
-          .withFilter(eq(get("kind"), literal("pm")))
-          .withProperties(
-            lineCap(Property.LINE_CAP_ROUND),
-            lineJoin(Property.LINE_JOIN_ROUND),
-            lineColor("#7df3ff"),
-            lineWidth(2.6f),
-            lineOpacity(0.96f),
-          )
-      )
-    }
-    if (style.getLayer(TIDE_RIBBON) == null) {
-      addBelow(
-        CircleLayer(TIDE_RIBBON, TIDE_VECTORS)
-          .withFilter(eq(get("kind"), literal("ribbon")))
-          .withProperties(
-            circleRadius(interpolate(linear(), get("abs_h"), stop(0, 2.5f), stop(4, 6.5f))),
-            circleColor(switchCase(eq(get("up"), literal(1)), color("#2dd4bf".toColorInt()), color("#818cf8".toColorInt()))),
-            circleOpacity(0.78f),
-          )
-      )
-    }
-    if (style.getLayer(TIDE_EXTRUSION) == null) {
-      addBelow(
-        FillExtrusionLayer(TIDE_EXTRUSION, TIDE_PRISMS)
-          .withProperties(
-            fillExtrusionHeight(get("top_m")),
-            fillExtrusionBase(0f),
-            fillExtrusionOpacity(0.88f),
-          )
-      )
-    }
+  }
 
-    val light = state.isLight
-    style.getLayerAs<LineLayer>(TIDE_CONTOUR)?.setProperties(
-      lineColor((if (light) "#1e3a5f" else "#93c5fd").toColorInt()),
-      lineOpacity(if (light) 0.42f else 0.28f),
-    )
-    style.getLayerAs<LineLayer>(TIDE_ISO)?.setProperties(
-      lineColor((if (light) "#005f7a" else "#7df3ff").toColorInt()),
-      lineWidth(match(get("kind"), literal(if (light) 1.6f else 1.3f), stop("iso1", literal(if (light) 2.1f else 1.7f)))),
-      lineOpacity(match(get("kind"), literal(if (light) 0.52f else 0.34f), stop("iso1", literal(if (light) 0.78f else 0.58f)))),
-    )
-    style.getLayerAs<LineLayer>(TIDE_BM)?.setProperties(lineColor((if (light) "#384ea8" else "#7c8ef7").toColorInt()))
-    style.getLayerAs<LineLayer>(TIDE_PM_GLOW)?.setProperties(
-      lineColor((if (light) "#00a5c6" else "#38e8ff").toColorInt()),
-      lineOpacity(if (light) 0.42f else 0.36f),
-    )
-    style.getLayerAs<LineLayer>(TIDE_PM)?.setProperties(
-      lineColor((if (light) "#005870" else "#7df3ff").toColorInt()),
-      lineWidth(if (light) 3.0f else 2.6f),
-    )
-    style.getLayerAs<CircleLayer>(TIDE_RIBBON)?.setProperties(
-      circleColor(
-        switchCase(
-          eq(get("up"), literal(1)),
-          color((if (light) "#0d9488" else "#2dd4bf").toColorInt()),
-          color((if (light) "#4f46e5" else "#818cf8").toColorInt()),
-        )
-      )
-    )
-    style.getLayerAs<FillExtrusionLayer>(TIDE_EXTRUSION)?.setProperties(
-      fillExtrusionColor(
-        switchCase(
-          eq(get("pm"), literal(1)),
-          color((if (light) "#00a5c6" else "#7df3ff").toColorInt()),
-          interpolate(
-            linear(),
-            get("h"),
-            stop(-4, color((if (light) "#123e70" else "#163b6e").toColorInt())),
-            stop(0, color((if (light) "#68a4c4" else "#2b6f93").toColorInt())),
-            stop(4, color((if (light) "#00a8c0" else "#1ad4e0").toColorInt())),
-          ),
-        )
-      )
-    )
+  /** The sea and the foreshore of the IGN's plan. */
+  private val IGN_SEA
+    get() = any(eq(get("symbo"), literal("ZONE_MARINE")), eq(get("symbo"), literal("ZONE_D_ESTRAN")))
 
-    if (!state.on) {
-      style.getLayerAs<RasterLayer>(TIDE_RASTER)?.setProperties(visibility(Property.NONE))
-      style.getSourceAs<GeoJsonSource>(TIDE_VECTORS)?.setGeoJson(EMPTY)
-      style.getSourceAs<GeoJsonSource>(TIDE_PRISMS)?.setGeoJson(EMPTY)
+  /** The sea of the base map in view, as its own tiles draw it, for the shores of the map of the tides; null when it has none. */
+  fun seaOf(style: Style): List<Feature>? {
+    val layer = seaLayer(style) ?: return null
+    return if (layer.sourceLayer == "water")
+      style.getSourceAs<VectorSource>(layer.sourceId)?.querySourceFeatures(arrayOf("water"), eq(get("class"), literal("ocean")))
+    else style.getSourceAs<VectorSource>(TIDE_SEA)?.querySourceFeatures(arrayOf("hydro_surf"), IGN_SEA)
+  }
+
+  /** The picture of the tides ([TidePicture]) over the stretch of the map it covers, under the names of the base map. */
+  fun showTidePicture(style: Style, picture: Bitmap, frame: TideFrame) {
+    val quad =
+      LatLngQuad(
+        LatLng(frame.north, frame.west),
+        LatLng(frame.north, frame.east),
+        LatLng(frame.south, frame.east),
+        LatLng(frame.south, frame.west),
+      )
+    val source = style.getSourceAs<ImageSource>(TIDE)
+    if (source == null) style.addSource(ImageSource(TIDE, quad, picture))
+    else {
+      source.setCoordinates(quad)
+      source.setImage(picture)
+    }
+    val layer = style.getLayer(TIDE)
+    if (layer != null) {
+      layer.setProperties(visibility(Property.VISIBLE))
       return
     }
-
-    // Shaded raster placed strictly under vector lines.
-    val bmp = state.bitmap
-    if (state.style == fr.auxfilsdesidees.vigie.data.TideFieldStyle.Shaded && bmp != null && state.gridQuad.size == 4) {
-      val west = state.gridQuad[0]
-      val south = state.gridQuad[1]
-      val east = state.gridQuad[2]
-      val north = state.gridQuad[3]
-      val quad = LatLngQuad(LatLng(north, west), LatLng(north, east), LatLng(south, east), LatLng(south, west))
-      val existing = style.getSourceAs<ImageSource>(TIDE_RASTER)
-      if (existing == null) {
-        style.addSource(ImageSource(TIDE_RASTER, quad, bmp))
-        val raster =
-          RasterLayer(TIDE_RASTER, TIDE_RASTER).withProperties(
-            rasterOpacity(0.92f),
-            rasterFadeDuration(0f),
-            visibility(Property.VISIBLE),
-          )
-        raster.rasterOpacityTransition = TransitionOptions(0, 0)
-        addBelow(raster, anchor = TIDE_CONTOUR)
-      } else {
-        existing.setCoordinates(quad)
-        existing.setImage(bmp)
-        style.getLayerAs<RasterLayer>(TIDE_RASTER)?.setProperties(visibility(Property.VISIBLE))
-      }
-    } else {
-      style.getLayerAs<RasterLayer>(TIDE_RASTER)?.setProperties(visibility(Property.NONE))
-    }
-
-    style.getSourceAs<GeoJsonSource>(TIDE_VECTORS)?.setGeoJson(state.vectorsGeoJson)
-    style.getSourceAs<GeoJsonSource>(TIDE_PRISMS)?.setGeoJson(state.prismsGeoJson)
+    val made = RasterLayer(TIDE, TIDE).withProperties(rasterFadeDuration(0f))
+    val below = belowNames(style)
+    if (below != null) style.addLayerBelow(made, below) else style.addLayer(made)
   }
+
+  fun hideTidePicture(style: Style) {
+    if (style.isFullyLoaded) style.getLayer(TIDE)?.setProperties(visibility(Property.NONE))
+  }
+
+  /** Nothing of the tides on the map. */
+  fun hideTide(style: Style) {
+    if (!style.isFullyLoaded) return
+    hideTidePicture(style)
+    if (tidePins[style].isNullOrEmpty()) return
+    tidePins[style] = emptyList()
+    style.getSourceAs<GeoJsonSource>(TIDE_PORTS)?.setGeoJson(EMPTY)
+  }
+
+  /** The labels of the ports now on each style, and the pictures drawn on it. */
+  private val tidePins = WeakHashMap<Style, List<String>>()
+  private val tideImages = WeakHashMap<Style, MutableSet<String>>()
+
+  /** The ports of the map of the tides: a point each, and beside it the label of those that have room for one. */
+  fun showTidePins(style: Style, pins: List<TidePin>, metrics: DisplayMetrics) {
+    val key = pins.map { "${it.place.port.id}|${it.place.side}|${it.image}" }
+    if (tidePins[style].orEmpty() == key) return
+    tidePins[style] = key
+    val drawn = tideImages.getOrPut(style) { HashSet() }
+    val missing = HashMap<String, Bitmap>()
+    for (pin in pins) pin.image?.let { if (it !in drawn && it !in missing) missing[it] = pin.draw() }
+    if (missing.isNotEmpty()) style.addImages(missing)
+    drawn += missing.keys
+    val geoJson =
+      buildJsonObject {
+        put("type", "FeatureCollection")
+        put(
+          "features",
+          buildJsonArray {
+            for (pin in pins) {
+              add(
+                buildJsonObject {
+                  put("type", "Feature")
+                  put(
+                    "geometry",
+                    buildJsonObject {
+                      put("type", "Point")
+                      put("coordinates", buildJsonArray { add(JsonPrimitive(pin.place.port.lon)); add(JsonPrimitive(pin.place.port.lat)) })
+                    },
+                  )
+                  put(
+                    "properties",
+                    buildJsonObject {
+                      put("port", pin.place.port.id)
+                      pin.image?.let {
+                        put("image", it)
+                        put("side", pin.place.side!!.name)
+                      }
+                    },
+                  )
+                }
+              )
+            }
+          },
+        )
+      }.toString()
+    style.getSourceAs<GeoJsonSource>(TIDE_PORTS)?.setGeoJson(geoJson)
+    if (drawn.size > KEPT_TIDE_IMAGES) {
+      val used = pins.mapNotNull { it.image }.toSet()
+      (drawn - used).forEach(style::removeImage)
+      drawn.retainAll(used)
+    }
+  }
+
+  private const val KEPT_TIDE_IMAGES = 200
 
   /** The pin of the point picked on the map by a long press; none for null. */
   fun showPicked(style: Style, at: Pair<Double, Double>?) {
     style.getSourceAs<GeoJsonSource>(PICKED)?.setGeoJson(at?.let { (lat, lon) -> """{"type":"Point","coordinates":[$lon,$lat]}""" } ?: EMPTY)
   }
 
+  /** The phone's position, a blue dot (it never leaves the phone). */
   fun showMe(style: Style, lat: Double, lon: Double) {
     style.getSourceAs<GeoJsonSource>(ME)?.setGeoJson("""{"type":"Point","coordinates":[$lon,$lat]}""")
   }
@@ -702,11 +694,13 @@ internal object MapLayers {
     map.queryRenderedFeatures(box, ROUTE_STOPS_LAYER).firstNotNullOfOrNull {
       if (it.hasProperty("routeIndex")) it.getNumberProperty("routeIndex").toInt() else null
     }?.let { return Pick.RouteStop(it) }
+    map.queryRenderedFeatures(at, TIDE_LABELS).firstNotNullOfOrNull { it.getStringProperty("port") }?.let { return Pick.Port(it) }
+    map.queryRenderedFeatures(box, TIDE_PORTS).firstNotNullOfOrNull { it.getStringProperty("port") }?.let { return Pick.Port(it) }
     map.queryRenderedFeatures(box, STARS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Spot(it) }
     map.queryRenderedFeatures(box, PLACES).firstNotNullOfOrNull { it.getStringProperty("key") }?.let { return Pick.Followed(it) }
     map.queryRenderedFeatures(box, BADGES).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Wind(it) }
     // A direct hit on a town pill wins over unfollowed spot dots hidden beneath it, while nearby dots keep their touch slop.
-    fun pickTown(features: List<org.maplibre.geojson.Feature>): Pick.Town? =
+    fun pickTown(features: List<Feature>): Pick.Town? =
       features.firstNotNullOfOrNull { f ->
         val name = if (f.hasProperty("name")) f.getStringProperty("name") else null
         if (name == null || !f.hasProperty("lat") || !f.hasProperty("lon")) null

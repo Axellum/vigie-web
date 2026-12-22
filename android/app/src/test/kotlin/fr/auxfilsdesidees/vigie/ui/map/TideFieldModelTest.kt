@@ -5,15 +5,22 @@ import fr.auxfilsdesidees.vigie.data.GeoBox
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.TideField
-import fr.auxfilsdesidees.vigie.data.TideFieldStyle
+import fr.auxfilsdesidees.vigie.data.TideFieldGrid
 import fr.auxfilsdesidees.vigie.data.TideFieldTest
+import fr.auxfilsdesidees.vigie.data.TidePorts
+import fr.auxfilsdesidees.vigie.data.TidePortsTest
+import fr.auxfilsdesidees.vigie.data.TideView
+import java.util.TimeZone
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,13 +36,14 @@ class TideFieldModelTest {
     }
   }
 
+  /** 14 November 2023, 23:13:20 in Paris: the reference time of the grid. */
   private var nowMs = 1_700_000_000_000L
   private val asked = mutableListOf<String>()
   private var metaStatus = 200
   private var metaJson = TideFieldTest.META_JSON
   private var gridStatus = 200
-  private var lastRasterSize: Pair<Int, Int>? = null
-  private var renderCalls = 0
+  private var portsStatus = 200
+  private var portsJson = TidePortsTest.PORTS_JSON
 
   private val reader =
     SeaMapReader(
@@ -48,67 +56,56 @@ class TideFieldModelTest {
       },
       fetch = { url ->
         asked += url
-        if (metaStatus != 200) throw ApiException(metaStatus)
-        metaJson
+        val ports = url.endsWith("/data/tide-ports.json")
+        val status = if (ports) portsStatus else metaStatus
+        if (status != 200) throw ApiException(status)
+        if (ports) portsJson else metaJson
       },
     )
 
-  private fun model(scope: kotlinx.coroutines.CoroutineScope, kept: KeyValue = Memory()) =
-    TideFieldModel(
-      scope = scope,
-      reader = reader,
-      clock = { nowMs },
-      kept = kept,
-      work = EmptyCoroutineContext,
-      createBitmap = { argb, w, h ->
-        renderCalls++
-        lastRasterSize = w to h
-        assertTrue(argb.size == w * h)
-        null
-      },
-    )
+  private val paris = TimeZone.getTimeZone("Europe/Paris")
+  private val america = GeoBox(-80.0, 30.0, -60.0, 45.0)
+  private val channel = GeoBox(-5.6, 47.2, 2.9, 51.5)
+
+  private fun model(scope: CoroutineScope, kept: KeyValue = Memory()) =
+    TideFieldModel(scope = scope, reader = reader, clock = { nowMs }, kept = kept, work = EmptyCoroutineContext, zone = { paris })
+
+  private fun world(g: TideFieldGrid) =
+    TideFieldGrid(g.version, g.constituents, g.width, g.height, -180.0, -80.0, 180.0, 80.0, g.unitM, g.mask, g.constants)
+
+  private fun asks(part: String) = asked.count { part in it }
 
   @Test
-  fun `off by default, persists toggle and style, switches styles locally with zero extra API calls`() = runTest {
+  fun `off by default, keeps the choice and the view, and changes the view without a request`() = runTest {
     val kept = Memory()
     val m = model(backgroundScope, kept)
     assertFalse(m.state.value.on)
-    assertEquals(TideFieldStyle.Shaded, m.state.value.style)
+    assertEquals(TideView.Now, m.state.value.view)
 
-    m.move(GeoBox(-5.6, 47.2, 2.9, 51.5))
+    m.move(channel)
     runCurrent()
     assertTrue(asked.isEmpty())
 
     m.show(true)
     runCurrent()
     assertEquals("on", kept.map[TideField.ON_KEY])
-    assertEquals(2, asked.size)
-    assertTrue(asked[0].endsWith("/data/tide-field.json"))
-    assertTrue(asked[1].contains("/data/tide-field/grid.bin?bbox=-10%2C40%2C10%2C60&v=abc123def456"))
+    assertEquals(3, asked.size)
+    assertEquals(1, asks("/data/tide-field.json"))
+    assertEquals(1, asks("/data/tide-ports.json"))
+    assertEquals(1, asks("/data/tide-field/grid.bin?bbox=-10%2C40%2C10%2C60&v=abc123def456"))
     assertNotNull(m.state.value.meta)
-    assertEquals(listOf(-6.0, 47.0, 3.0, 52.0), m.state.value.gridQuad)
-    assertEquals(1, renderCalls)
-    assertNotNull(lastRasterSize)
+    assertTrue(m.state.value.ready)
+    assertEquals(9, m.state.value.grid?.width)
 
-    // Switching styles renders locally with zero network requests.
     asked.clear()
-    m.setStyle(TideFieldStyle.Isolines)
+    m.setView(TideView.Range)
     runCurrent()
-    assertEquals("isolines", kept.map[TideField.STYLE_KEY])
+    assertEquals("range", kept.map[TideField.VIEW_KEY])
     assertTrue(asked.isEmpty())
-    assertFalse(m.state.value.vectorsGeoJson.contains("ribbon"))
-    assertTrue(m.state.value.vectorsGeoJson.contains("contour"))
 
-    m.setStyle(TideFieldStyle.Prisms)
-    runCurrent()
-    assertEquals("prisms", kept.map[TideField.STYLE_KEY])
-    assertTrue(asked.isEmpty())
-    assertTrue(m.state.value.prismsGeoJson.contains("top_m"))
-
-    // Reloading reads persisted choice and style.
     val reloaded = model(backgroundScope, kept)
     assertTrue(reloaded.state.value.on)
-    assertEquals(TideFieldStyle.Prisms, reloaded.state.value.style)
+    assertEquals(TideView.Range, reloaded.state.value.view)
   }
 
   @Test
@@ -127,8 +124,7 @@ class TideFieldModelTest {
     asked.clear()
     m.move(GeoBox(-25.0, 66.5, -12.0, 71.0))
     runCurrent()
-    assertEquals(1, asked.size)
-    assertTrue(asked[0], asked[0].contains("bbox=-30%2C60%2C-10%2C80&"))
+    assertTrue(asked.single(), asked.single().contains("bbox=-30%2C60%2C-10%2C80&"))
 
     // The whole world is within the grid's latitudes too.
     asked.clear()
@@ -138,7 +134,7 @@ class TideFieldModelTest {
   }
 
   @Test
-  fun `handles 404 meta cleanly as unavailable without crashing`() = runTest {
+  fun `a server without the map of the tides is not a failure`() = runTest {
     metaStatus = 404
     val m = model(backgroundScope)
     m.show(true)
@@ -150,42 +146,225 @@ class TideFieldModelTest {
   }
 
   @Test
-  fun `enforces LRU cache of 6 slices`() = runTest {
+  fun `a grid that fails is asked again a minute later, and the last picture stays meanwhile`() = runTest {
     val m = model(backgroundScope)
+    m.move(america)
     m.show(true)
     runCurrent()
-    // World box loaded first (1/6).
-    assertEquals(1, m.cachedCount())
-
-    val boxes =
-      listOf(
-        GeoBox(-10.0, 40.0, 0.0, 50.0),
-        GeoBox(0.0, 40.0, 10.0, 50.0),
-        GeoBox(10.0, 40.0, 20.0, 50.0),
-        GeoBox(20.0, 40.0, 30.0, 50.0),
-        GeoBox(30.0, 40.0, 40.0, 50.0),
-        GeoBox(40.0, 40.0, 50.0, 50.0),
-      )
-    boxes.forEach {
-      m.move(it)
-      runCurrent()
-    }
-    assertEquals(TideFieldModel.MAX_CACHED_GRIDS, m.cachedCount())
-    assertFalse("oldest world box should be evicted", m.hasCached("abc123def456:-180,-66,180,66"))
-    assertTrue("newest box should remain cached", m.hasCached("abc123def456:40,40,50,50"))
+    val first = m.state.value.grid
+    gridStatus = 503
+    m.move(GeoBox(1.0, 1.0, 9.0, 9.0))
+    runCurrent()
+    assertTrue(m.state.value.failed)
+    assertFalse(m.state.value.ready)
+    assertEquals(first, m.state.value.grid)
+    // The picture kept is of America: here, the sea has no colour, and it is said.
+    assertTrue(m.state.value.lost)
+    // The world's has a colour everywhere.
+    assertFalse(m.state.value.copy(grid = world(first!!)).lost)
+    gridStatus = 200
+    asked.clear()
+    nowMs += 30_000
+    m.sync()
+    runCurrent()
+    assertEquals(0, asks("grid.bin"))
+    nowMs += 31_000
+    m.sync()
+    runCurrent()
+    assertEquals(1, asks("grid.bin"))
+    assertTrue(m.state.value.ready)
+    assertFalse(m.state.value.failed)
+    assertFalse(m.state.value.lost)
   }
 
   @Test
-  fun `turn off clears rendered vectors, prisms and quad`() = runTest {
+  fun `keeps six grids`() = runTest {
+    val m = model(backgroundScope)
+    m.show(true)
+    m.move(null)
+    runCurrent()
+    // The world first (1/6).
+    assertEquals(1, m.cachedCount())
+    for (west in 0..50 step 10) {
+      m.move(GeoBox(west - 10.0, 40.0, west.toDouble(), 50.0))
+      runCurrent()
+    }
+    assertEquals(TideFieldModel.MAX_CACHED_GRIDS, m.cachedCount())
+    assertFalse("the world, the oldest", m.hasCached("abc123def456:-180,-66,180,66"))
+    assertTrue("the last one", m.hasCached("abc123def456:40,40,50,50"))
+  }
+
+  @Test
+  fun `reads the ports near the coasts of France only, and says them there only`() = runTest {
+    val m = model(backgroundScope)
+    m.move(america)
+    m.show(true)
+    runCurrent()
+    assertEquals(0, asks("tide-ports"))
+    assertNull(m.state.value.portsNear)
+    m.move(GeoBox(-5.0, 48.0, -4.0, 49.0))
+    runCurrent()
+    assertEquals(1, asks("tide-ports"))
+    assertEquals(listOf("brest"), m.state.value.inView.map { it.id })
+    // Away again: kept, and not said.
+    m.move(america)
+    runCurrent()
+    assertNotNull(m.state.value.ports)
+    assertNull(m.state.value.portsNear)
+    assertTrue(m.state.value.inView.isEmpty())
+  }
+
+  @Test
+  fun `asks an answer without all its ports again a minute later, and a whole one ten minutes later`() = runTest {
+    val m = model(backgroundScope)
+    m.move(channel)
+    m.show(true)
+    runCurrent()
+    assertEquals(1, asks("tide-ports"))
+    // Two ports of the seven or so: missing ones.
+    portsJson = """{"ports": [${TidePorts.ALL.joinToString { """{"id": "${it.id}", "extremes": [{"t": 1, "kind": "high", "h": 1}]}""" }}]}"""
+    nowMs += 61_000
+    m.sync()
+    runCurrent()
+    assertEquals(2, asks("tide-ports"))
+    nowMs += 61_000
+    m.sync()
+    runCurrent()
+    assertEquals(2, asks("tide-ports"))
+    nowMs += 600_000
+    m.sync()
+    runCurrent()
+    assertEquals(3, asks("tide-ports"))
+  }
+
+  @Test
+  fun `the last ports stay when the next answer fails`() = runTest {
+    val m = model(backgroundScope)
+    m.move(channel)
+    m.show(true)
+    runCurrent()
+    portsStatus = 502
+    nowMs += 61_000
+    m.sync()
+    runCurrent()
+    assertTrue(m.state.value.portsFailed)
+    assertEquals(2, m.state.value.ports?.ports?.size)
+    portsStatus = 200
+    nowMs += 61_000
+    m.sync()
+    runCurrent()
+    assertFalse(m.state.value.portsFailed)
+  }
+
+  @Test
+  fun `now moves on with the clock, and an hour that has come is now`() = runTest {
     val m = model(backgroundScope)
     m.show(true)
     runCurrent()
-    assertTrue(m.state.value.vectorsGeoJson != TideField.EMPTY_FC)
+    val start = nowMs / 1000
+    assertEquals(start, m.state.value.t)
+    nowMs += 60_000
+    m.sync()
+    assertEquals(start + 60, m.state.value.t)
+    // The first stop after now is the next whole hour.
+    m.chooseStop(1)
+    val hour = (start / 3600 + 1) * 3600
+    assertEquals(hour, m.state.value.t)
+    nowMs = (hour + 5) * 1000
+    m.sync()
+    assertNull(m.state.value.chosen)
+    assertEquals(hour + 5, m.state.value.t)
+  }
 
+  @Test
+  fun `the bar of time holds two days of hours`() = runTest {
+    val m = model(backgroundScope)
+    m.show(true)
+    runCurrent()
+    val stops = m.state.value.stops
+    assertEquals(49, stops.size)
+    assertEquals(nowMs / 1000, stops.first())
+    assertTrue(stops.drop(1).all { it % 3600 == 0L })
+    // The map reaches six days, its constants seven.
+    assertEquals(m.state.value.meta!!.referenceUtc + 6 * 86_400, m.state.value.last)
+  }
+
+  @Test
+  fun `a day past the two days from now starts the bar at its midnight, and now brings it back`() = runTest {
+    val m = model(backgroundScope)
+    m.show(true)
+    runCurrent()
+    val nowS = nowMs / 1000
+    // Tomorrow is within the bar already.
+    m.chooseInstant(nowS / 3600 * 3600 + 24 * 3600)
+    assertNull(m.state.value.from)
+    assertEquals(nowS / 3600 * 3600 + 24 * 3600, m.state.value.t)
+    val far = TidePorts.midnight(nowS, 4, paris) + 13 * 3600
+    m.chooseInstant(far)
+    assertEquals(far, m.state.value.t)
+    assertEquals(TidePorts.midnight(nowS, 4, paris), m.state.value.stops.first())
+    assertEquals(13, m.state.value.stop)
+    // No hour past the end of the map.
+    assertTrue(m.state.value.stops.last() <= m.state.value.last)
+    m.chooseNow()
+    assertNull(m.state.value.from)
+    assertEquals(0, m.state.value.stop)
+    assertEquals(nowS, m.state.value.t)
+  }
+
+  @Test
+  fun `plays the hours one after the other, through a read and a minute that passes, to the end`() = runTest {
+    val m = model(backgroundScope)
+    m.move(channel)
+    m.show(true)
+    runCurrent()
+    m.togglePlay()
+    runCurrent()
+    assertTrue(m.state.value.playing)
+    assertEquals(1, m.state.value.stop)
+    advanceTimeBy(TideFieldModel.HOUR_MS + 1)
+    assertEquals(2, m.state.value.stop)
+    // The minute of the clock, and the ports asked again meanwhile, stop nothing and skip nothing.
+    nowMs += 61_000
+    m.sync()
+    runCurrent()
+    assertTrue(m.state.value.playing)
+    assertEquals(2, m.state.value.stop)
+    advanceTimeBy(TideFieldModel.HOUR_MS)
+    assertEquals(3, m.state.value.stop)
+    advanceTimeBy(TideFieldModel.HOUR_MS * 50)
+    assertFalse(m.state.value.playing)
+    assertEquals(m.state.value.stops.lastIndex, m.state.value.stop)
+    // Played again from its end: from its start.
+    m.togglePlay()
+    runCurrent()
+    assertEquals(1, m.state.value.stop)
+    m.togglePlay()
+    assertFalse(m.state.value.playing)
+    advanceTimeBy(TideFieldModel.HOUR_MS * 3)
+    assertEquals(1, m.state.value.stop)
+  }
+
+  @Test
+  fun `the other layers step back, until they are asked back`() = runTest {
+    val m = model(backgroundScope)
+    assertFalse(m.state.value.alone)
+    m.show(true)
+    runCurrent()
+    assertTrue(m.state.value.alone)
+    m.restoreOthers(true)
+    assertFalse(m.state.value.alone)
+    m.restoreOthers(false)
+    assertTrue(m.state.value.alone)
+    // Turned off and on again: they step back again, and it is now.
+    m.restoreOthers(true)
+    m.chooseStop(5)
     m.show(false)
-    assertFalse(m.state.value.on)
-    assertEquals(TideField.EMPTY_FC, m.state.value.vectorsGeoJson)
-    assertEquals(TideField.EMPTY_FC, m.state.value.prismsGeoJson)
-    assertTrue(m.state.value.gridQuad.isEmpty())
+    assertFalse(m.state.value.alone)
+    assertNull(m.state.value.portsNear)
+    m.show(true)
+    runCurrent()
+    assertTrue(m.state.value.alone)
+    assertEquals(0, m.state.value.stop)
   }
 }

@@ -359,6 +359,10 @@ object SeaMap {
   /** The style of the IGN's plan (the Géoplateforme's vector tiles), served as it is: in French, with its own colours. */
   const val PLAN_IGN_STYLE = "https://data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/standard.json"
 
+  /** Its tiles, and the last zoom at which they tell the sea from the lakes. */
+  const val PLAN_IGN_TILES = "https://data.geopf.fr/tms/1.0.0/PLAN.IGN/{z}/{x}/{y}.pbf"
+  const val PLAN_IGN_SEA_ZOOM = 9
+
   /** The IGN's aerial photographs (WMTS, zoom 0 to 19, France and its overseas departments). */
   const val IGN_PHOTOS =
     "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}"
@@ -589,6 +593,9 @@ class SeaMapReader(
     } catch (err: ApiException) {
       if (err.status == 404) null else throw err
     }
+
+  /** The high and low waters of the ports, the gauges and the coefficients (`/data/tide-ports.json`), on the site: one answer for all. */
+  suspend fun tidePorts(): TidePortsData = TidePorts.parse(fetch("$siteUrl/data/tide-ports.json"))
 
   /** The weather of the towns' [cells] (at most [TownWeather.PER_REQUEST]), on the site: never `/v1/points` from the phone. */
   suspend fun towns(cells: List<TownCell>): TownsAnswer {

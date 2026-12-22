@@ -31,7 +31,10 @@ The user chooses the places and their spots; two home screen widgets show one of
   `GET /data/towns.json?at=` (the cells of the site's grid the towns fall in, 40 at most a request, again after a
   quarter of an hour); when turned on, the forecast wind of the hour, `GET /data/wind-field.json` (again after 10
   minutes or when the hour turns) and the images of the grids the view needs, `GET /data/wind-field/…` (the world's
-  always, Europe's and France's once close enough, each read once), drawn as trails only while the map is shown. For
+  always, Europe's and France's once close enough, each read once), drawn as trails only while the map is shown; when
+  turned on, the map of the tides: `GET /data/tide-field.json`, the grid of the model `GET /data/tide-field/grid.bin` (the
+  whole world, or the box in view once close) and the hours of ten ports of France, `GET /data/tide-ports.json` (again
+  after 10 minutes). For
   the Plages and Pistes tab: `GET /v1/beaches` and `GET /v1/ski/areas` around the place (its point at two decimals, once
   a day), `GET /v1/point?marine=true` at the place (two decimals too) and at a beach shown, `GET /v1/tides` and
   `GET /v1/sea/places?type=bathing` at a beach of mainland France, `GET /v1/points?at=lat,lon,elevation` at the top and
@@ -170,6 +173,16 @@ The user chooses the places and their spots; two home screen widgets show one of
   France and its overseas departments), or its aerial photographs under the dark plan's names, the dark sea over them
   (out at sea the IGN serves white pictures). Licence Ouverte 2.0, no key; the credits follow the base map. The choice
   is kept on the phone; when the IGN cannot be read, the map stays on the dark plan and says so.
+- The map of the tides, as the site's (the sketches chosen by the author on 2026-12-22), turned on in the menu of the sea
+  map. It answers one question at a time: « Maintenant » (the sea in sand where it is low, in blue where it is high, the
+  line of high water and the way it goes), « Quand ? » (the hour of the next high water, line by line), « Combien ? » (how
+  far the water rises). The colours stop at the coast the base map draws, on the three base maps; ten ports of France
+  carry their own hours or range, and a touch on one opens its curve. The bar at the foot says it in one sentence, with the
+  key, ▶ and the slider (hour by hour, two days). Its « i » opens the page of the menu: what the weather adds at the tide
+  gauges, why the tide is this strong (the Moon and the Sun seen from above) and two weeks of estimated coefficients,
+  which are not the official ones of the SHOM. While the tides are drawn the other layers step back, « Les remettre »
+  brings them back, and none of the choices kept on the phone change; turned on from close, the map steps back to show a
+  whole sea. Everything is worked out on the phone from the grid (FES2022, AVISO), away from the main thread.
 - The hours tab: for today, the 24 hours from now; for the next two days, from 6 h. Rows: sky, temperature, rain and
   wind from `hourly` of `/v1/point` (ADR 0040 of the API; when it is missing, the tab says so and shows the rest), the
   official warnings of the place, then the tide, the coastal warning (« Côte ») and three activities of the first spot. Touch or drag it: the reading under it
@@ -457,6 +470,14 @@ caption on top and the status bar cut; the notifications drawn on the first one 
 | `ui/map/SeaMapViewModel.kt` | the sea map's state: the base map chosen and kept, each read once, the pins again after 10 minutes, the activity, the search, the sheet and what it reads |
 | `ui/map/SeaMapScreen.kt` | the sea map: MapLibre's view and its life, the search, the base maps, the activities, the legend, the position, the credits, the sheet, its star and its note |
 | `ui/map/MapLayers.kt` | the pins on the map: their source, their dots, their labels drawn as pictures and kept apart by MapLibre; the stars of the followed spots, the pills of the followed places, what a touch finds |
+| `data/TideField.kt`, `TideWave.kt` | the grid of the tide model and its metadata, read and checked; the tide worked out from it: the state of the sea, the next high water, the range (tested on the JVM) |
+| `data/MoonSun.kt` | where the Moon and the Sun are, and the Moon's distance and phase (tested on the JVM) |
+| `data/TidePorts.kt` | the ten ports of the map of the tides: their hours, the tide gauges, the estimated coefficients (tested on the JVM) |
+| `ui/map/TideFieldModel.kt` | the state of the map of the tides: the view, the instant shown, ▶, what is read and when (tested on the JVM) |
+| `ui/map/TideDraw.kt`, `TidePalette.kt` | its lines, bands and arrows over a stretch of the map; its colours on dark and light base maps (tested on the JVM) |
+| `ui/map/TidePicture.kt`, `TidePainter.kt` | the picture painted, cut along the coast of the base map; when it is painted again and where the words and labels go |
+| `ui/map/TidePins.kt`, `TideWords.kt`, `TideFieldWords.kt` | which ports get a label and on which side; the words of the map, the bar and the page (tested on the JVM) |
+| `ui/map/TidePanel.kt` | the bar at the foot of the map, the page of the menu with its dial and its two weeks, the sheet of a port |
 | `ui/board/HomeBoard.kt` | what the home page says, worked out as the Home Assistant card works it out (tested on the JVM) |
 | `ui/board/HomeBoardView.kt` | the home page drawn: now, the rain of the hour, the season, the 24 hours, the days |
 | `ui/board/DetailsBoard.kt` | what the Details page says, worked out as the card's Details page (tested on the JVM) |

@@ -1,19 +1,26 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
-import android.graphics.Bitmap
 import fr.auxfilsdesidees.vigie.data.GeoBox
 import fr.auxfilsdesidees.vigie.data.KeyValue
+import fr.auxfilsdesidees.vigie.data.PortTide
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.TideField
 import fr.auxfilsdesidees.vigie.data.TideFieldGrid
 import fr.auxfilsdesidees.vigie.data.TideFieldMeta
-import fr.auxfilsdesidees.vigie.data.TideFieldStyle
+import fr.auxfilsdesidees.vigie.data.TidePort
+import fr.auxfilsdesidees.vigie.data.TidePorts
+import fr.auxfilsdesidees.vigie.data.TidePortsData
+import fr.auxfilsdesidees.vigie.data.TideView
 import java.util.LinkedHashMap
+import java.util.TimeZone
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.abs
+import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,11 +29,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Reactive controller for the open-ocean tide field layers (`vigie-api` ADR 0104, `vigie-web#459`).
- * The boxes are snapped within the latitudes the grid covers (`latBounds` of its metadata), as on the site.
- * Loads `/data/tide-field.json` once per hour and `/data/tide-field/grid.bin?bbox=...&v=...` per 10°-snapped box,
- * keeping an LRU cache of [MAX_CACHED_GRIDS] decoded slices. All harmonic evaluation, vector extraction and bitmap
- * rendering execute off the main thread on [work].
+ * The map of the tides as the screen sees it (vigie-api ADR 0104 and 0105; the site's `src/lib/tideFieldLayer.svelte.ts`): the view
+ * chosen, the instant, and what it reads: `/data/tide-field.json` once an hour, `/data/tide-field/grid.bin?bbox=…&v=…` per box of
+ * 10 degrees (within the latitudes the grid covers; [MAX_CACHED_GRIDS] kept), and `/data/tide-ports.json` near the ports of
+ * France. Moving the time or changing the view asks nothing more. [TidePainter] draws it.
  */
 class TideFieldModel(
   private val scope: CoroutineScope,
@@ -34,146 +40,246 @@ class TideFieldModel(
   private val clock: () -> Long = System::currentTimeMillis,
   private val kept: KeyValue? = null,
   private val work: CoroutineContext = Dispatchers.Default,
-  private val createBitmap: (argb: IntArray, width: Int, height: Int) -> Bitmap? = { argb, w, h ->
-    Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888)
-  },
+  private val zone: () -> TimeZone = TimeZone::getDefault,
 ) {
   data class State(
     val on: Boolean = false,
-    val style: TideFieldStyle = TideFieldStyle.Shaded,
+    val view: TideView = TideView.Now,
     val meta: TideFieldMeta? = null,
+    /** The grid of the view; the last one stays while the next is on its way ([ready] is false then). */
+    val grid: TideFieldGrid? = null,
+    val ready: Boolean = false,
     val loading: Boolean = false,
     val failed: Boolean = false,
-    /** True when the server returned 404 (open-ocean tide field disabled on this API). */
+    /** True when the server answered 404 (no map of the tides on this one). */
     val unavailable: Boolean = false,
-    val bitmap: Bitmap? = null,
-    val vectorsGeoJson: String = TideField.EMPTY_FC,
-    val prismsGeoJson: String = TideField.EMPTY_FC,
-    /** Raster placement bounds `[west, south, east, north]`. */
-    val gridQuad: List<Double> = emptyList(),
-    val timeUtc: Long = 0L,
-    val timeOffsetHours: Int = 0,
-    val isLight: Boolean = false,
-  )
+    /** The hour chosen (epoch seconds); null: now. */
+    val chosen: Long? = null,
+    /** The midnight the bar of time starts from, for a day chosen past its two days from now; null: from now. */
+    val from: Long? = null,
+    /** The phone's clock, a minute old at most. */
+    val nowS: Long = 0L,
+    val playing: Boolean = false,
+    /** Whether the other layers were asked back over the tides. */
+    val restored: Boolean = false,
+    /** The ports in view: their hours, the coefficients and the gauges are said for these coasts only. */
+    val near: List<TidePort> = emptyList(),
+    val ports: TidePortsData? = null,
+    val portsFailed: Boolean = false,
+  ) {
+    /** The instant shown. */
+    val t: Long
+      get() = chosen ?: nowS
+
+    /**
+     * Whether the sea in view may have no colour, as its grid could not be read: the last one is kept, but it is of elsewhere,
+     * unless it is the world's.
+     */
+    val lost: Boolean
+      get() = failed && !ready && grid?.let { it.east - it.west < 350 } == true
+
+    /** Whether the other layers of the map step back: the colours and the lines of the tides are read on an empty sea. */
+    val alone: Boolean
+      get() = on && !restored
+
+    /** The tides of the ports, near them only. */
+    val portsNear: TidePortsData?
+      get() = ports?.takeIf { on && near.isNotEmpty() }
+
+    /** The tides of the ports in view. */
+    val inView: List<PortTide>
+      get() = portsNear?.ports?.filter { p -> near.any { it.id == p.id } }.orEmpty()
+
+    /** The last instant the map reaches: the constants hold for a week, the ports' list for a little less. */
+    val last: Long
+      get() = meta?.let { it.referenceUtc + min(REACH_S, it.validWindowDays * DAY_S) } ?: nowS
+
+    /**
+     * The instants the bar of time stops at: now, then the whole hours over two days; or those of the two
+     * days from the one chosen ([from]), as far as the map reaches.
+     */
+    val stops: List<Long> by lazy {
+      if (from != null) (0..WINDOW_H).map { from + it * HOUR_S }.filter { it <= last }
+      else {
+        val first = Math.floorDiv(nowS, HOUR_S) * HOUR_S + HOUR_S
+        listOf(nowS) + (0 until WINDOW_H).map { first + it * HOUR_S }.filter { it <= last }
+      }
+    }
+
+    /** Every instant a day of the page can go to: now, then the whole hours as far as the map reaches. */
+    val hours: List<Long> by lazy {
+      val first = Math.floorDiv(nowS, HOUR_S) * HOUR_S + HOUR_S
+      listOf(nowS) + (first..last step HOUR_S)
+    }
+
+    /** Where the instant shown is among [stops]. */
+    val stop: Int
+      get() = if (chosen == null && from == null) 0 else stops.indices.minByOrNull { abs(stops[it] - t) } ?: 0
+  }
 
   private val _state =
     MutableStateFlow(
-      State(
-        on = kept?.read(TideField.ON_KEY) == ON,
-        style = TideFieldStyle.of(kept?.read(TideField.STYLE_KEY)),
-      )
+      State(on = kept?.read(TideField.ON_KEY) == ON, view = TideView.of(kept?.read(TideField.VIEW_KEY)), nowS = clock() / 1000)
     )
   val state: StateFlow<State> = _state.asStateFlow()
 
-  private var box: String = TideField.WORLD_BOX
-  /** The last view of the map, snapped again when the metadata (and its latitudes) arrive. */
+  /** The last view of the map, cut again into a box when the metadata (and its latitudes) arrive. */
   private var lastView: GeoBox? = null
+  private var box: String? = null
   private var metaAt = 0L
   private var metaLoading = false
+  private var metaFailed = false
+  private var portsAt = Long.MIN_VALUE / 2
+  private var portsLoading = false
   private val inFlight = HashSet<String>()
   private val failedBoxes = HashMap<String, Long>()
-  private var renderJob: Job? = null
+  private var playJob: Job? = null
 
   private val grids =
     object : LinkedHashMap<String, TideFieldGrid>(8, 0.75f, true) {
-      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TideFieldGrid>?): Boolean =
-        size > MAX_CACHED_GRIDS
+      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TideFieldGrid>?): Boolean = size > MAX_CACHED_GRIDS
     }
 
-  /** Number of decoded grid slices currently retained in the LRU cache. */
-  internal fun cachedCount(): Int = synchronized(grids) { grids.size }
+  /** How many decoded grids are kept. */
+  internal fun cachedCount(): Int = grids.size
 
-  /** Whether [key] (`"$version:$bbox"`) is currently held in the LRU cache. */
-  internal fun hasCached(key: String): Boolean = synchronized(grids) { grids.containsKey(key) }
+  /** Whether the grid of [key] (`"$version:$bbox"`) is kept. */
+  internal fun hasCached(key: String): Boolean = grids.containsKey(key)
 
   fun show(on: Boolean) {
     kept?.write(TideField.ON_KEY, if (on) ON else OFF)
-    if (on == _state.value.on) {
-      if (on) sync()
-      return
+    if (on == _state.value.on) return
+    pause()
+    // The others asked back, and the hour chosen, last as long as the tides stay on.
+    _state.update { it.copy(on = on, restored = false, chosen = null, from = null, nowS = clock() / 1000) }
+    if (on) sync()
+  }
+
+  fun setView(view: TideView) {
+    if (view == _state.value.view) return
+    kept?.write(TideField.VIEW_KEY, view.id)
+    _state.update { it.copy(view = view) }
+  }
+
+  /** The other layers shown again over the tides, or held back again. */
+  fun restoreOthers(restored: Boolean) {
+    _state.update { it.copy(restored = it.on && restored) }
+  }
+
+  // ------------------------------------------------------------------------------------------------------------------ the time
+
+  /** The instant of the bar at [index] ([State.stops]). */
+  fun chooseStop(index: Int) {
+    pause()
+    goTo(index)
+  }
+
+  private fun goTo(index: Int) {
+    _state.update { s ->
+      val i = index.coerceIn(0, s.stops.lastIndex)
+      s.copy(chosen = if (i == 0 && s.from == null) null else s.stops[i])
     }
-    _state.update {
-      if (on) it.copy(on = true)
-      else it.copy(on = false, loading = false, bitmap = null, vectorsGeoJson = TideField.EMPTY_FC, prismsGeoJson = TideField.EMPTY_FC, gridQuad = emptyList())
+  }
+
+  /** An instant the map reaches, of a day chosen in the page: past the two days from now, the bar starts at that day. */
+  fun chooseInstant(t: Long) {
+    pause()
+    _state.update { s ->
+      val fromNow = s.copy(chosen = null, from = null)
+      if (t <= s.nowS) fromNow
+      else if (t <= fromNow.stops.last()) fromNow.copy(chosen = t)
+      else s.copy(chosen = t, from = TidePorts.midnight(t, 0, zone()))
     }
-    if (on) sync() else renderJob?.cancel()
   }
 
-  fun setStyle(style: TideFieldStyle) {
-    if (style == _state.value.style) return
-    kept?.write(TideField.STYLE_KEY, style.id)
-    _state.update { it.copy(style = style) }
-    renderCurrent()
+  /** Back to now. */
+  fun chooseNow() {
+    pause()
+    _state.update { it.copy(chosen = null, from = null, nowS = clock() / 1000) }
   }
 
-  fun setTheme(isLight: Boolean) {
-    if (isLight == _state.value.isLight) return
-    _state.update { it.copy(isLight = isLight) }
-    renderCurrent()
+  /** The hours one after the other to the end of the bar; from its start when it is at its end. */
+  fun togglePlay() {
+    if (_state.value.playing) return pause()
+    val s = _state.value
+    if (!s.on || s.stops.size < 2) return
+    if (s.stop == s.stops.lastIndex) goTo(0)
+    _state.update { it.copy(playing = true) }
+    playJob?.cancel()
+    playJob =
+      scope.launch {
+        while (true) {
+          val now = _state.value
+          if (now.stop >= now.stops.lastIndex) break
+          goTo(now.stop + 1)
+          delay(HOUR_MS)
+        }
+        _state.update { it.copy(playing = false) }
+      }
   }
 
-  fun setTimeOffsetHours(hours: Int) {
-    val clamped = hours.coerceIn(-6, 48)
-    if (clamped == _state.value.timeOffsetHours) return
-    _state.update { it.copy(timeOffsetHours = clamped) }
-    renderCurrent()
+  fun pause() {
+    playJob?.cancel()
+    playJob = null
+    if (_state.value.playing) _state.update { it.copy(playing = false) }
   }
 
-  /** Updates the visible map bounds, snapping to a 10° grid and fetching a slice only when needed. */
+  // ------------------------------------------------------------------------------------------------------------------ the reads
+
+  /** Where the map looks, after each move. */
   fun move(view: GeoBox?) {
     lastView = view
-    val snapped = snap(view, _state.value.meta)
-    if (snapped == box) return
-    box = snapped
-    if (_state.value.on) sync()
+    box = snap(view, _state.value.meta)
+    _state.update { it.copy(near = TidePorts.inView(view)) }
+    sync()
   }
 
-  /** Refreshes metadata if missing/stale (1 h TTL, 1 min retry on failure) and ensures the active grid slice is loaded. */
+  /** Every minute too: « now » moves on, and what is too old, or failed, is asked again. */
   fun sync() {
-    val s = _state.value
-    if (!s.on || metaLoading) return
     val now = clock()
-    val wait = if (s.failed || s.unavailable) TideField.RETRY_MS else TideField.META_REFRESH_MS
-    if (s.meta == null || now - metaAt > wait) {
-      loadMeta()
-    } else {
-      ensureGrid(s.meta.version, box)
+    _state.update { s ->
+      val nowS = now / 1000
+      // The hour chosen has come: it is now.
+      val passed = s.chosen != null && !s.playing && s.chosen <= nowS
+      s.copy(nowS = nowS, chosen = if (passed) null else s.chosen, from = if (passed) null else s.from)
     }
+    val s = _state.value
+    if (!s.on) return
+    val wait = if (metaFailed || s.unavailable) TideField.RETRY_MS else TideField.META_REFRESH_MS
+    if (!metaLoading && (s.meta == null || now - metaAt > wait)) loadMeta()
+    else if (s.meta != null) box?.let { ensureGrid(s.meta.version, it) }
+    // The API missed some: the site asks it again a minute later, and so does the phone.
+    val missing = s.ports != null && s.ports.ports.size < TidePorts.ALL.size
+    val portsWait = if (s.portsFailed || missing) TideField.RETRY_MS else PORTS_REFRESH_MS
+    if (s.near.isNotEmpty() && !portsLoading && now - portsAt > portsWait) loadPorts()
   }
 
   private fun loadMeta() {
     metaLoading = true
     metaAt = clock()
-    _state.update { it.copy(loading = true, failed = false, unavailable = false) }
+    metaFailed = false
+    _state.update { it.copy(loading = it.meta == null, failed = false, unavailable = false) }
     scope.launch {
       try {
         val meta = reader.tideFieldMeta()
         if (meta == null) {
-          _state.update {
-            it.copy(
-              meta = null,
-              loading = false,
-              failed = false,
-              unavailable = true,
-              bitmap = null,
-              vectorsGeoJson = TideField.EMPTY_FC,
-              prismsGeoJson = TideField.EMPTY_FC,
-              gridQuad = emptyList(),
-            )
-          }
+          _state.update { it.copy(meta = null, grid = null, ready = false, loading = false, unavailable = true) }
           return@launch
         }
-        val oldVersion = _state.value.meta?.version
-        if (oldVersion != null && oldVersion != meta.version) {
-          synchronized(grids) { grids.clear() }
+        if (_state.value.meta?.version != meta.version) {
+          grids.clear()
           failedBoxes.clear()
         }
-        _state.update { it.copy(meta = meta, loading = false, failed = false, unavailable = false) }
-        box = snap(lastView, meta)
-        if (_state.value.on) ensureGrid(meta.version, box)
+        _state.update { it.copy(meta = meta, loading = false) }
+        // The answer says how far north and south it goes (-80 to 80 with FES2022b): the box is cut again.
+        val cut = snap(lastView, meta)
+        box = cut
+        if (_state.value.on) ensureGrid(meta.version, cut)
       } catch (err: CancellationException) {
         throw err
       } catch (_: Exception) {
+        metaFailed = true
+        // The last ones hold for days: the picture stays, and goes on with the clock.
         _state.update { it.copy(loading = false, failed = it.meta == null) }
       } finally {
         metaLoading = false
@@ -181,106 +287,74 @@ class TideFieldModel(
     }
   }
 
-  /** [view] snapped within the latitudes of the grid [meta] describes; the default ones until it is known. */
+  /** [view] cut into a box within the latitudes of the grid [meta] describes; the default ones until it is known. */
   private fun snap(view: GeoBox?, meta: TideFieldMeta?): String =
     if (meta != null) TideField.snapBox(view, meta.latBounds) else TideField.snapBox(view)
 
   private fun ensureGrid(version: String, bbox: String) {
     val key = "$version:$bbox"
-    val cached = synchronized(grids) { grids[key] }
-    if (cached != null) {
-      _state.update { it.copy(loading = false, failed = false) }
-      renderCurrent()
+    val known = grids[key]
+    if (known != null) {
+      _state.update { it.copy(grid = known, ready = true, loading = false, failed = false) }
       return
     }
+    _state.update { it.copy(ready = false) }
     if (key in inFlight) return
-    val now = clock()
-    if (now - (failedBoxes[key] ?: Long.MIN_VALUE / 2) < TideField.RETRY_MS) return
+    if (clock() - (failedBoxes[key] ?: Long.MIN_VALUE / 2) < TideField.RETRY_MS) return
     inFlight += key
     _state.update { it.copy(loading = true) }
     scope.launch {
       try {
-        val raw = reader.tideFieldGrid(bbox, version)
-        if (raw == null) {
-          failedBoxes[key] = clock()
-          _state.update { it.copy(loading = false, failed = true) }
-          return@launch
-        }
+        val raw = reader.tideFieldGrid(bbox, version) ?: throw IllegalStateException("no grid for this box")
         val parsed = withContext(work) { TideField.parseVtid(raw, version) }
-        synchronized(grids) { grids[key] = parsed }
+        grids[key] = parsed
         failedBoxes.remove(key)
-        _state.update { it.copy(loading = false, failed = false) }
-        if (_state.value.on && _state.value.meta?.version == version && box == bbox) {
-          renderCurrent()
-        }
+        // The map may have moved meanwhile, or another version come.
+        val wanted = box == bbox && _state.value.meta?.version == version
+        _state.update { if (wanted) it.copy(grid = parsed, ready = true, loading = false, failed = false) else it }
       } catch (err: CancellationException) {
         throw err
       } catch (_: Exception) {
         failedBoxes[key] = clock()
-        _state.update { it.copy(loading = false, failed = true) }
+        if (box == bbox) _state.update { it.copy(loading = false, failed = true) }
       } finally {
         inFlight -= key
       }
     }
   }
 
-  private fun renderCurrent() {
-    val s = _state.value
-    val meta = s.meta
-    if (!s.on || meta == null) return
-    val key = "${meta.version}:$box"
-    val grid = synchronized(grids) { grids[key] } ?: return
-    val style = s.style
-    val isLight = s.isLight
-    val timeUtc = (clock() / 1000L) + s.timeOffsetHours * 3600L
-
-    renderJob?.cancel()
-    renderJob =
-      scope.launch {
-        try {
-          val rendered =
-            withContext(work) {
-              val evalNow = TideField.evaluate(meta, grid, timeUtc)
-              val vectors = TideField.buildGeoJson(meta, grid, timeUtc, style, evalNow)
-              val bmp =
-                if (style == TideFieldStyle.Shaded) {
-                  val (outW, outH) = TideField.rasterSize(grid)
-                  val argb = TideField.paintShadedArgb(grid, evalNow.h, isLight, outW, outH, meta.scaleM)
-                  createBitmap(argb, outW, outH)
-                } else {
-                  null
-                }
-              val quad = if (style == TideFieldStyle.Shaded) TideField.rasterQuad(grid) else emptyList()
-              Rendered(bmp, vectors.vectors, vectors.prisms, quad, timeUtc)
-            }
-          _state.update {
-            if (!it.on || it.style != style || it.isLight != isLight) it
-            else {
-              it.copy(
-                bitmap = rendered.bitmap,
-                vectorsGeoJson = rendered.vectors,
-                prismsGeoJson = rendered.prisms,
-                gridQuad = rendered.quad,
-                timeUtc = rendered.timeUtc,
-              )
-            }
-          }
-        } catch (err: CancellationException) {
-          throw err
-        }
+  private fun loadPorts() {
+    portsLoading = true
+    portsAt = clock()
+    scope.launch {
+      try {
+        val ports = reader.tidePorts()
+        _state.update { it.copy(ports = ports, portsFailed = false) }
+      } catch (err: CancellationException) {
+        throw err
+      } catch (_: Exception) {
+        // The last ones stay: the hours of a tide do not change.
+        _state.update { it.copy(portsFailed = true) }
+      } finally {
+        portsLoading = false
       }
+    }
   }
-
-  private class Rendered(
-    val bitmap: Bitmap?,
-    val vectors: String,
-    val prisms: String,
-    val quad: List<Double>,
-    val timeUtc: Long,
-  )
 
   companion object {
     const val MAX_CACHED_GRIDS = 6
+
+    /** An hour of the tide while it plays; the picture takes as long to run from one to the next ([TidePainter]). */
+    const val HOUR_MS = 700L
+    private const val PORTS_REFRESH_MS = 600_000L
+    private const val HOUR_S = 3600L
+    private const val DAY_S = 86_400L
+
+    /** How far the instants of the map go. */
+    private const val REACH_S = 6 * DAY_S
+
+    /** How many hours the bar of time holds. */
+    private const val WINDOW_H = 48
     private const val ON = "on"
     private const val OFF = "off"
   }
