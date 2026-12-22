@@ -11,6 +11,8 @@ import fr.auxfilsdesidees.vigie.data.RouteSchedule
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.SavedRoute
+import fr.auxfilsdesidees.vigie.data.ShortStep
+import fr.auxfilsdesidees.vigie.data.ShortTerm
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.Vigil
@@ -36,7 +38,7 @@ class RainFirstTest {
 
   private fun rates(vararg r: Double) = r.toList() + List(12 - r.size) { 0.0 }
 
-  private fun view(rates: List<Double>?, rainAt: IntRange? = null, code: Int = 61, count: Int = 48, warning: WidgetModel.Warnings? = null, readAt: Long = now): BoardWidget.View {
+  private fun view(rates: List<Double>?, rainAt: Iterable<Int>? = null, code: Int = 61, count: Int = 48, warning: WidgetModel.Warnings? = null, readAt: Long = now): BoardWidget.View {
     val hours = (0 until count).map { i -> HourWeather(hour + i * 3600L, 10.0, if (rainAt != null && i in rainAt) 0.6 else 0.0, 10.0, 20.0, 240.0, if (rainAt != null && i in rainAt) code else 3, true) }
     val p =
       BoardWidget.sample(now, 3600).point.copy(
@@ -95,6 +97,64 @@ class RainFirstTest {
     assertEquals(listOf(3, 4), l.bars.indices.filter { l.bars[it] > 0 })
     assertEquals(listOf("maint.", "19 h", "23 h", "3 h"), l.marks.map { it.text.plain() })
     assertFalse(l.wet)
+  }
+
+  @Test
+  fun `a rain that starts within an hour starts within its bar`() {
+    // Dry by the radar until 16:45, then the forecast's rain of 16 h to 19 h.
+    val l = RainFirst.rain(view(rates(), rainAt = 1..3))
+    assertEquals(listOf("Au sec jusque vers", "16 h 45", "puis pluie"), l.words())
+    assertEquals(listOf(1, 2, 3), l.bars.indices.filter { l.bars[it] > 0 })
+    assertEquals(listOf(listOf(RainFirst.Part(0.75f, 1f)), listOf(RainFirst.Part(0f, 1f)), listOf(RainFirst.Part(0f, 1f))), l.parts.subList(1, 4))
+    assertEquals(l.bars.size, l.parts.size)
+  }
+
+  @Test
+  fun `a rain under way by the forecast fills its bar from now`() {
+    val l = RainFirst.rain(view(null, rainAt = 0..1))
+    assertEquals(listOf(listOf(RainFirst.Part(0f, 1f)), listOf(RainFirst.Part(0f, 1f))), l.parts.take(2))
+    // Bars of three hours: the rain of 10 h to 12 h stands where it falls in the one of 9 h.
+    val later = RainFirst.rain(view(rates(), rainAt = 19..20))
+    assertEquals(1 / 3f, later.parts[6].single().from, 0.01f)
+    assertEquals(1f, later.parts[6].single().to, 0.01f)
+  }
+
+  @Test
+  fun `a part of a bar is never too thin, nor a sliver short of an end`() {
+    // Ten minutes at the end of an hour, on a bar of 14 dp: at the right of the bar, wide enough to be seen.
+    assertEquals(8.4f, RainFirst.Part(0.83f, 1f).on(14f).from, 0.01f)
+    assertEquals(14f, RainFirst.Part(0.83f, 1f).on(14f).to, 0.01f)
+    assertEquals(RainFirst.Part(0f, 14f), RainFirst.Part(0.1f, 0.9f).on(14f))
+    assertEquals(7f, RainFirst.Part(0.5f, 1f).on(14f).from, 0.01f)
+    // The bars of one cell are too thin to be cut.
+    assertEquals(RainFirst.Part(0f, 3f), RainFirst.Part(0.83f, 1f).on(3f))
+  }
+
+  @Test
+  fun `two showers of the same bar stay two, the dry spell between them kept`() {
+    // AROME-PI alone, by quarters of an hour from 15:45: rain until 16:15, then again from 16:45 to 17:00.
+    val v = view(null)
+    val quarters = listOf(true, true, false, false, true).mapIndexed { i, wet -> ShortStep(now + i * 900L, null, precipitation = if (wet) "rain" else "none", rainMm = if (wet) 0.3 else 0.0) }
+    val l = RainFirst.rain(v.copy(point = v.point.copy(shortTerm = ShortTerm(15, quarters))))
+    assertEquals(listOf("Pluie jusque vers", "16 h 15", "selon la prévision"), l.words())
+    assertEquals(listOf(RainFirst.Part(0f, 1f)), l.parts[0])
+    assertEquals(listOf(RainFirst.Part(0f, 0.25f), RainFirst.Part(0.75f, 1f)), l.parts[1])
+    // Bars of three hours: 9 h to 10 h, then 11 h to midday.
+    assertEquals(2, RainFirst.rain(view(rates(), rainAt = listOf(18, 20))).parts[6].size)
+  }
+
+  @Test
+  fun `a bar is drawn of its rains and of the dry minutes around them`() {
+    fun drawn(wide: Float, vararg p: RainFirst.Part) = RainFirst.pieces(p.toList(), wide).map { Triple(it.from, it.to, it.wet) }
+    val start = RainFirst.Part(0f, 0.25f)
+    val end = RainFirst.Part(0.75f, 1f)
+    assertEquals(listOf(Triple(0f, 18f, false), Triple(20f, 40f, true)), drawn(40f, RainFirst.Part(0.5f, 1f)))
+    assertEquals(listOf(Triple(0f, 20f, true), Triple(22f, 40f, false)), drawn(40f, RainFirst.Part(0f, 0.5f)))
+    assertEquals(listOf(Triple(0f, 40f, true), Triple(42f, 58f, false), Triple(60f, 100f, true)), drawn(100f, start, end))
+    // Too thin to tell two rains apart, or to be cut at all: one bar.
+    assertEquals(listOf(Triple(0f, 6f, true)), drawn(6f, start, end))
+    assertEquals(listOf(Triple(0f, 3f, true)), drawn(3f, end))
+    assertEquals(listOf(Triple(0f, 14f, true)), drawn(14f))
   }
 
   @Test

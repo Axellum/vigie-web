@@ -290,8 +290,12 @@ internal object RainArt {
       val gap = minOf(if (w > 200) 5f else if (w > 100) 3.5f else 2.5f, w / n * 0.32f)
       val bw = (w - gap * (n - 1)) / n
       l.bars.forEachIndexed { i, r ->
-        val tall = barHeight(r, h)
-        box(if (r > 0) colors.rainOf(r) else hollow, x + i * (bw + gap), y + h - tall, bw, tall, minOf(3.5f, bw / 2, tall / 2))
+        val left = x + i * (bw + gap)
+        // The rain at its place in the bar, the dry minutes around it as the dry bars.
+        for (p in if (r > 0) RainFirst.pieces(l.parts.getOrNull(i).orEmpty(), bw) else listOf(RainFirst.Piece(0f, bw, false))) {
+          val tall = barHeight(if (p.wet) r else 0.0, h)
+          box(if (p.wet) colors.rainOf(r) else hollow, left + p.from, y + h - tall, p.to - p.from, tall, minOf(3.5f, (p.to - p.from) / 2, tall / 2))
+        }
       }
       if (size == null) return
       var free = x
