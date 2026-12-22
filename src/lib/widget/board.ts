@@ -383,6 +383,8 @@ export function hourSlots(w: PointWeather | null, now: number, step: number, cou
 
 export interface DayColumn {
 	date: string;
+	/** The place's own today; none of the days is when the answer has no temperature for it. */
+	today: boolean;
 	/** `Auj.` for today, else the day and its number (`Ven 28`). */
 	name: string;
 	/** The day alone (`Ven`), for a narrow column. */
@@ -408,13 +410,15 @@ export function dayColumns(w: PointWeather | null, now: number, lang: Lang, coun
 	const hourly = w.hourly ?? [];
 	const list = w.daily.filter((d) => d.date >= today && num(d.tmaxC) && num(d.tminC)).slice(0, count);
 	if (list.length < 2) return [];
-	return list.map((d, i) => {
+	return list.map((d) => {
+		const isToday = d.date === today;
 		const lit = hourly.filter((h) => num(h.t) && localDay(h.t, offset) === d.date && h.isDay === true);
 		const short = dayLabel(lang, d.date);
 		return {
 			date: d.date,
-			name: i === 0 ? (lang === 'fr' ? 'Auj.' : 'Today') : `${short} ${Number(d.date.slice(8))}`,
-			short: i === 0 ? (lang === 'fr' ? 'Auj.' : 'Today') : short,
+			today: isToday,
+			name: isToday ? (lang === 'fr' ? 'Auj.' : 'Today') : `${short} ${Number(d.date.slice(8))}`,
+			short: isToday ? (lang === 'fr' ? 'Auj.' : 'Today') : short,
 			kind: wmoKind(d.code),
 			tmax: d.tmaxC as number,
 			tmin: d.tminC as number,
@@ -712,7 +716,9 @@ export function friseColumns(
 ): FriseColumn[] {
 	const skip = afterBox ? 1 : 0;
 	if (forecast === 'days') {
-		const days = dayColumns(w, now, lang, count + skip).slice(skip);
+		const days = dayColumns(w, now, lang, count + skip)
+			.filter((d) => !afterBox || !d.today)
+			.slice(0, count);
 		return days.length < 2
 			? []
 			: days.map((d) => ({

@@ -119,7 +119,11 @@
 	const trend = $derived(pressureTrend(pressure, now));
 
 	// --- the next days
-	const days = $derived(dayColumns(w, now, lang, 6).slice(1));
+	const days = $derived(
+		dayColumns(w, now, lang, 6)
+			.filter((d) => !d.today)
+			.slice(0, 5)
+	);
 </script>
 
 {#if w && c}

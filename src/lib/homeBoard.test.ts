@@ -159,6 +159,16 @@ describe('homeDays', () => {
 		expect(rainShare(out, 10)).toBe(0.5);
 		expect(rainShare(out, null)).toBe(0);
 	});
+
+	it('does not call tomorrow today when the answer has no temperature for today', () => {
+		const cut = { ...w, daily: w.daily.map((d) => (d.date === '2026-12-19' ? { ...d, tmaxC: null } : d)) };
+		const out = homeDays(cut, now, 'fr');
+		expect(out.map((d) => [d.name, d.today])).toEqual([
+			['Dim 20', false],
+			['Lun 21', false]
+		]);
+		expect(homeDays(w, now, 'fr').map((d) => d.today)).toEqual([true, false, false]);
+	});
 });
 
 describe('rainBarWidth', () => {

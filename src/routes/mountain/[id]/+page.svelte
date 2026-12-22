@@ -382,9 +382,9 @@
 				</header>
 				{#if days.length}
 					<ol class="days">
-						{#each days as d, i (d.date)}
+						{#each days as d (d.date)}
 							{@const bar = rainBarWidth(days, d.mm)}
-							<li class:today={i === 0}>
+							<li class:today={d.today}>
 								<b
 									>{d.name}{#if d.storm}<span
 											class="bolt-of"
