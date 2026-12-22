@@ -45,8 +45,8 @@ describe('the order in force', () => {
 
 describe('the nearest first', () => {
 	const items = [
-		{ name: 'Tignes', lat: 45.458, lon: 6.9188 },
-		{ name: 'Les Houches', lat: 45.8907, lon: 6.7988 },
+		{ name: 'Tignes', lat: 45.458, lon: 6.919 },
+		{ name: 'Les Houches', lat: 45.891, lon: 6.799 },
 		{ name: 'Twin b', lat: 45.95, lon: 6.925 },
 		{ name: 'Twin a', lat: 45.95, lon: 6.925 }
 	];
