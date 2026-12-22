@@ -153,12 +153,12 @@ private fun DrawScope.tileGlow(g: BoardPalette.GlowPaint, top: Float, height: Fl
 
 /**
  * The veil of the rain of a strip of « Nuages » inside its [n] columns, each [inset] px off its sides (the card's `stripVeil`),
- * drawn as the drawn sky's ([rainCurtain]): its zone [zone] px tall from [top], its foot 1 px over the bottom of the clip.
+ * drawn as the drawn sky's ([rainCurtain]) in the bars of the theme, which the legend of the days shows: its zone [zone] px tall from [top], its foot 1 px over the bottom of the clip.
  */
-private fun DrawScope.stripVeil(slices: List<RainSpan>, xOf: (Long) -> Float, n: Int, cw: Float, inset: Float, top: Float, zone: Float) {
+private fun DrawScope.stripVeil(pal: BoardPalette, slices: List<RainSpan>, xOf: (Long) -> Float, n: Int, cw: Float, inset: Float, top: Float, zone: Float) {
   if (slices.none { it.r >= 0.1 }) return
   val clip = veilClips(VeilClip(n, cw, inset, top, zone)).path
-  scale(density, Offset.Zero) { clipPath(clip) { rainCurtain(slices, xOf, top + zone + 1, zone) } }
+  scale(density, Offset.Zero) { clipPath(clip) { rainCurtain(slices, xOf, top + zone + 1, zone, pal::rainOf) } }
 }
 
 /** The clip of the veils of a strip ([stripVeil]): its [n] columns, [cw] wide, each [inset] px off its sides, [zone] px tall from [top]. */
@@ -324,7 +324,7 @@ internal fun DrawScope.drawAiryHours(m: TextMeasurer, h: AiryHourPlan, pal: Boar
       }
     }
     // The rain: a veil slice by slice inside the columns, 4 px off their sides, as the drawn sky's.
-    stripVeil(h.slices, h::xOf, h.n, cw, 4f, h.yR, 30f)
+    stripVeil(pal, h.slices, h::xOf, h.n, cw, 4f, h.yR, 30f)
     // Its amount or its chance, the wind and its arrow, its gust under it: each in the colour of its step ([AiryHourPlan.cells]).
     h.cells(pal).forEachIndexed { i, cell ->
       val cx = cw * (i + 0.5f)
@@ -509,7 +509,7 @@ internal fun DrawScope.drawAiryDays(m: TextMeasurer, h: AiryDayPlan, pal: BoardP
     // and the gusts.
     val zone = 24f
     val yR = 182 + h.d + h.sh + h.up
-    stripVeil(h.hourly, h::xDay, h.n, cw, 6f, yR, zone)
+    stripVeil(pal, h.hourly, h::xDay, h.n, cw, 6f, yR, zone)
     days.forEachIndexed { i, d ->
       val cx = cw * (i + 0.5f)
       val c = cells[i]

@@ -589,7 +589,7 @@ internal object MountainSection {
   // ------------------------------------------------------------------------------------------------------- the ribbon
 
   /** A bar of the ribbon: an hour's precipitation, [snow] when it snows at the top then (at the foot when the top is dry). */
-  data class Bar(val x: Float, val w: Float, val h: Float, val snow: Boolean)
+  data class Bar(val x: Float, val w: Float, val h: Float, val snow: Boolean, val mm: Double)
 
   /** A word of the ribbon: the name of a day at its noon. */
   data class DayWord(val text: String, val x: Float, val today: Boolean)
@@ -628,7 +628,7 @@ internal object MountainSection {
         val tall = max(3f, (sqrt(min(mm, 4.0) / 4.0) * (h - 4)).toFloat())
         val f = falls(hr)
         val snow = if (f != null) (f.above ?: f.under) == Fall.FLAKES else snowAt(hr.topC, hr.topCode) == true
-        Bar(x(ts[i]) - max(1.5f, bw * 0.35f), max(3f, bw * 0.7f), tall, snow)
+        Bar(x(ts[i]) - max(1.5f, bw * 0.35f), max(3f, bw * 0.7f), tall, snow, mm)
       }
     val nights = ArrayList<Pair<Float, Float>>()
     hours.forEachIndexed { i, hr -> if (hr.day == false) nights += (x(ts[i]) - bw / 2) to bw }

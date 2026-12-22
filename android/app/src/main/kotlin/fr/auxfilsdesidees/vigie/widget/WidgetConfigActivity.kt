@@ -521,7 +521,7 @@ private fun LiveWidgetPreview(
             Box(
               Modifier.size(width = 3.dp, height = h.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(if (h > 4) colors.rain else colors.hollow),
+                .background(if (h > 4) colors.rainOf(h / 3.0) else colors.hollow),
             )
           }
         }
@@ -565,7 +565,7 @@ private fun LiveWidgetPreview(
               Box(
                 Modifier.size(width = 3.dp, height = h.dp)
                   .clip(RoundedCornerShape(2.dp))
-                  .background(if (h > 4) colors.rain else colors.hollow),
+                  .background(if (h > 4) colors.rainOf(h / 3.0) else colors.hollow),
               )
             }
           }

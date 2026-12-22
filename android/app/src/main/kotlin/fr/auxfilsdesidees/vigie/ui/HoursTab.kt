@@ -604,7 +604,7 @@ internal fun Readout(h: FriseHour, warnings: List<Vigilance>, warningRows: Int, 
       Column(Modifier.weight(1f)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
           wx?.rainMm?.let { rain ->
-            Icon(painterResource(R.drawable.ic_drop), null, tint = VigieColors.Rain, modifier = Modifier.size(16.dp))
+            Icon(painterResource(R.drawable.ic_drop), null, tint = BoardPalette.current.rainInk(rain), modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
             Text(
               if (rain <= 0) stringResource(R.string.frise_dry) else Words.mm(rain),

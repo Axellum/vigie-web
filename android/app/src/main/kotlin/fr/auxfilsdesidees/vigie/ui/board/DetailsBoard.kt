@@ -196,8 +196,8 @@ object DetailsBoard {
    */
   data class QuarterBar(val left: Float, val width: Float, val top: Float, val height: Float, val rate: Double?)
 
-  /** The amount of a rain written over its bars (« 1,2 mm », « neige · 0,4 mm »), its left edge at [x]. */
-  data class AmountLabel(val x: Float, val text: String)
+  /** The amount of a rain written over its bars (« 1,2 mm », « neige · 0,4 mm »), its left edge at [x], in the class of its strongest quarter hour [rate]. */
+  data class AmountLabel(val x: Float, val text: String, val rate: Double)
 
   data class Quarter(
     val title: String,
@@ -317,7 +317,7 @@ object DetailsBoard {
         val tw = text.length * 6f
         val x = (r.i0 * cw + 1.5f).coerceIn(0f, maxOf(0f, w - tw))
         if (x < end) continue
-        amounts += AmountLabel(x, text)
+        amounts += AmountLabel(x, text, bars.subList(r.i0, r.i0 + r.n).maxOf { it.rate ?: 0.0 })
         end = x + tw + 6
       }
     }
