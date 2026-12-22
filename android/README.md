@@ -128,7 +128,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   the sea of the place every 15 minutes, a beach every 10, an area every 15 and its bulletin every 30, after a minute
   when the place is read again; their `/v1/point` wait for a share of their own, four a minute. The top and the foot
   of an area are one read of `/v1/points` at their two heights, one turn of that share; a server whose answer does not
-  give the heights asked is read as before, a `/v1/point` for each end, the rest of the app's life.
+  give the heights asked, or not their hour by hour temperature (`temp_hourly`, for the curve of the days at the top), is
+  read as before, a `/v1/point` for each end, the rest of the app's life.
 - The sea map, as the site's `/sea` (the sketch chosen by the author on 2026-11-28): the map button in the head of the
   card, next to the gear, opens it on the place shown (France when there is none). The site's dark OpenFreeMap base map,
   its names in French and its land and water in the site's colours, drawn by MapLibre Native (about 13 MB more on the

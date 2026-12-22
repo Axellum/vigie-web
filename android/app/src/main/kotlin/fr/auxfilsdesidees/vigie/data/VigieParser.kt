@@ -200,7 +200,9 @@ object VigieParser {
    *
    * Null when the server did not take the altitudes: not one place per height asked, or a place without an `elevation_m` within
    * [HEIGHT_SLACK_M] of its height. Its places would be the weather of the forecast cell, not of the heights: the caller reads each
-   * end with `/v1/point` instead. Throws on a text that is not an answer at all (a failed read, tried again).
+   * end with `/v1/point` instead. Null too when a place read has no `temp_hourly` key (a server with #460 but before vigie-api
+   * #466): the curve of the days at the top would lose its hours, which `/v1/point` gives. Throws on a text that is not an answer
+   * at all (a failed read, tried again).
    */
   fun pointsAtHeights(text: String, asked: List<Int>): List<String?>? {
     val root = Json.parseToJsonElement(text) as? JsonObject ?: throw IllegalArgumentException("not an answer of /v1/points")
@@ -211,6 +213,7 @@ object VigieParser {
       val used = p["elevation_m"].int() ?: return null
       if (kotlin.math.abs(used - m) > HEIGHT_SLACK_M) return null
       if (p["current"].objOrNull() == null) null
+      else if ("temp_hourly" !in p) return null
       else
         JsonObject(
           p.filterKeys { it != "lat" && it != "lon" && it != "elevation_m" } +

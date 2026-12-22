@@ -37,7 +37,7 @@ class NearbyHeightsTest {
   private fun place(temp: Double, elevation: Int?, read: Boolean = true) =
     """{"lat":45.25,"lon":6.74,"utc_offset_s":3600,"weather_provider":"Open-Meteo","fallback_used":false,
     "current":${if (read) """{"temp_c":$temp}""" else "null"},"rain_nowcast":null,"hourly":[],"medium_hourly":null,"daily":[]
-    ${if (elevation != null) ""","elevation_m":$elevation""" else ""}}"""
+    ${if (elevation != null) ""","temp_hourly":${if (read) """{"start_utc":1000,"temp_c":[$temp]}""" else "null"},"elevation_m":$elevation""" else ""}}"""
 
   private fun answer(vararg places: String) = """{"version":"1.0","server_utc":1000,"hours":72,"days":14,"places":[${places.joinToString(",")}]}"""
 

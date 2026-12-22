@@ -328,7 +328,8 @@ class NearbyReader(
    * not read is null, and its copy stays.
    *
    * Null when the server does not take the altitudes (it refuses the third number with a 422, as before vigie-api #460, or
-   * answers without them): the caller reads each end with `/v1/point`, and so do the next reads while the app runs.
+   * answers without them or without the hour by hour temperature, as before vigie-api #466): the caller reads each end with
+   * `/v1/point`, and so do the next reads while the app runs.
    */
   suspend fun readHeights(top: Pair<String, String>, foot: Pair<String, String>, topM: Int, footM: Int, together: String): Pair<Stamped?, Stamped?>? {
     gate.take()

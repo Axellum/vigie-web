@@ -33,13 +33,19 @@ class HeightsTogetherTest {
 
   private val area = SkiArea("ski-test-area", "Domaine d'essai", 45.25, 6.74, 3.0, footM = 1850, topM = 2750, lifts = 12)
 
-  private fun place(temp: Double, elevation: Int?, current: Boolean = true): String =
+  private fun place(temp: Double, elevation: Int?, current: Boolean = true, tempHourly: Boolean = true): String =
     """{"lat":45.25,"lon":6.74,"utc_offset_s":3600,"weather_provider":"Météo-France (AROME, ARPEGE)","fallback_used":false,
     "current":${if (current) """{"temp_c":$temp,"feels_like_c":${temp - 6},"wind_kmh":30.0,"gust_kmh":55.0,"wind_deg":300,"weather_code":71}""" else "null"},
     "rain_nowcast":null,
     "hourly":${if (current) """[{"time_utc":1792000800,"temp_c":$temp,"precipitation_mm":0.4,"weather_code":71,"is_day":true,"cloud_cover_pct":90,"freezing_level_m":1500${if (elevation != null) ""","cloud_low_pct":80""" else ""}}]""" else "[]"},
     "medium_hourly":null,
-    "daily":${if (current) """[{"date":"2026-12-22","code":71,"tmin":${temp - 3},"tmax":${temp + 2},"snowfall_cm":6.0}]""" else "[]"}${if (elevation != null) ""","elevation_m":$elevation""" else ""}}"""
+    "daily":${if (current) """[{"date":"2026-12-22","code":71,"tmin":${temp - 3},"tmax":${temp + 2},"snowfall_cm":6.0}]""" else "[]"}${
+      when {
+        elevation == null || !tempHourly -> ""
+        current -> ""","temp_hourly":{"start_utc":1792000800,"interval_minutes":60,"temp_c":[$temp,${temp - 0.5}],"seams_utc":[]}"""
+        else -> ""","temp_hourly":null"""
+      }
+    }${if (elevation != null) ""","elevation_m":$elevation""" else ""}}"""
 
   private fun answer(vararg places: String) =
     """{"version":"1.0","server_utc":1792000000,"hours":72,"days":14,"places":[${places.joinToString(",")}],"attribution":"Météo-France, Open-Meteo"}"""
@@ -61,6 +67,19 @@ class HeightsTogetherTest {
     assertEquals(3600, foot.utcOffsetS)
     assertEquals("Météo-France (AROME, ARPEGE)", top.provider)
     assertEquals(45.25, top.lat!!, 0.0)
+    // The hour by hour temperature the curve of the days at the top draws (vigie-api #466), as /v1/point gives it.
+    assertEquals(listOf(-6.1, -6.6), top.tempHourly!!.tempC)
+    assertEquals(1_792_000_800L, foot.tempHourly!!.startUtc)
+  }
+
+  @Test
+  fun `an answer without the hour by hour temperature is not taken for the heights`() {
+    // A server with the altitudes (vigie-api #460) but before #466: the top would lose the curve of its days.
+    assertNull(VigieParser.pointsAtHeights(answer(place(-6.1, 2750, tempHourly = false), place(1.2, 1850)), listOf(2750, 1850)))
+    // An end the server could not read has temp_hourly null, as the API writes it: the other end is still taken.
+    val ends = VigieParser.pointsAtHeights(answer(place(-6.1, 2750), place(0.0, 1850, current = false)), listOf(2750, 1850))!!
+    assertNotNull(ends[0])
+    assertNull(ends[1])
   }
 
   @Test

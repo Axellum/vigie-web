@@ -127,7 +127,8 @@ class NearbyViewModel(
         if (wait > 0) delay(wait * 1000)
         names.forEach { n -> set(n) { it.copy(reading = true) } }
         try {
-          val got = reader.readHeights(top, foot, topM, footM, together)
+          // On [work], as the answers are parsed: the read splits two places of 72 hours and 14 days and writes them again.
+          val got = withContext(work) { reader.readHeights(top, foot, topM, footM, together) }
           if (got == null) {
             names.forEach { n -> set(n) { it.copy(reading = false) } }
             ask(top, maxAgeS, parse)
