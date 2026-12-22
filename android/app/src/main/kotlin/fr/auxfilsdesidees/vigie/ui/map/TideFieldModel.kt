@@ -117,9 +117,17 @@ class TideFieldModel(
       get() = if (chosen == null && from == null) 0 else stops.indices.minByOrNull { abs(stops[it] - t) } ?: 0
   }
 
+  /** Whether the others were asked to stay over the tides ([restoreOthers]): kept on the phone, until they are held back again. */
+  private var othersKept = kept?.read(TideField.OTHERS_KEY) == ON
+
   private val _state =
     MutableStateFlow(
-      State(on = kept?.read(TideField.ON_KEY) == ON, view = TideView.of(kept?.read(TideField.VIEW_KEY)), nowS = clock() / 1000)
+      State(
+        on = kept?.read(TideField.ON_KEY) == ON,
+        view = TideView.of(kept?.read(TideField.VIEW_KEY)),
+        nowS = clock() / 1000,
+        restored = othersKept,
+      )
     )
   val state: StateFlow<State> = _state.asStateFlow()
 
@@ -150,8 +158,8 @@ class TideFieldModel(
     kept?.write(TideField.ON_KEY, if (on) ON else OFF)
     if (on == _state.value.on) return
     pause()
-    // The others asked back, and the hour chosen, last as long as the tides stay on.
-    _state.update { it.copy(on = on, restored = false, chosen = null, from = null, nowS = clock() / 1000) }
+    // The hour chosen, and the others shown for now, last as long as the tides stay on; the others asked back stay so.
+    _state.update { it.copy(on = on, restored = othersKept, chosen = null, from = null, nowS = clock() / 1000) }
     if (on) sync()
   }
 
@@ -161,9 +169,17 @@ class TideFieldModel(
     _state.update { it.copy(view = view) }
   }
 
-  /** The other layers shown again over the tides, or held back again. */
+  /** The other layers shown again over the tides, or held back again: kept on the phone, for the next tides and the next visits. */
   fun restoreOthers(restored: Boolean) {
-    _state.update { it.copy(restored = it.on && restored) }
+    if (!_state.value.on) return
+    othersKept = restored
+    kept?.write(TideField.OTHERS_KEY, if (restored) ON else OFF)
+    _state.update { it.copy(restored = restored) }
+  }
+
+  /** The other layers shown again for these tides only, the choice of [restoreOthers] unchanged. */
+  fun showOthersForNow() {
+    _state.update { if (it.on) it.copy(restored = true) else it }
   }
 
   // ------------------------------------------------------------------------------------------------------------------ the time

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from './test';
-import { closeLayers, openLayers } from './layers';
+import { closeLayers, jumpView, openLayers } from './layers';
 
 // The base map's close tiles and the IGN's come from e2e/basemap-tiles.ts, not from the network.
 test.use({ serviceWorkers: 'block' });
@@ -82,11 +82,113 @@ test('the rain steps back while the tides are on, and comes back with the visito
 	await expect(page.getByTestId('rain-field-badge')).toBeVisible();
 	expect(await keptRainChoice(page)).toBe(kept);
 
-	// Tides on again: the rain steps back again; off again: it is back.
+	// Tides on again: asked for, the rain stays with them. Held back again: it steps back; tides off: it is back.
 	await page.getByTestId('tide-toggle').check();
+	await expect(page.getByTestId('tides-back-note')).toContainText('de nouveau affichées');
+	await expect(page.getByTestId('rain-field-badge')).toBeVisible();
+	await page.getByTestId('tides-restore').click();
 	await expect(page.getByTestId('rain-field-badge')).toHaveCount(0);
 	await page.getByTestId('tide-toggle').uncheck();
 	await expect(page.getByTestId('rain-field-badge')).toBeVisible();
+});
+
+// Seen on 2026-12-22: a wind ticked in the layers was not drawn at the next visit, tides on, until it was touched again.
+const wind = (page: Page) => page.getByTestId('wind-badge');
+const keptOthers = (page: Page) => page.evaluate(() => localStorage.getItem('vigie-tide-others'));
+/** The wind measured ticked in the layers, and drawn over France. */
+const windOverFrance = async (page: Page) => {
+	await jumpView(page, 'France');
+	await openLayers(page, 'Vent');
+	await page.getByTestId('wind-toggle').check();
+	await closeLayers(page);
+	await expect.poll(() => wind(page).count(), { timeout: 15_000 }).toBeGreaterThan(20);
+};
+const tidesOn = async (page: Page) => {
+	await openLayers(page, 'Marée');
+	await closeLayers(page);
+	await page.getByTestId('tide-toggle').check();
+};
+/** The page opened again, the wind drawn before the tides are turned on: what follows is the tides' doing. */
+const nextVisit = async (page: Page) => {
+	await page.reload();
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await jumpView(page, 'France');
+	await expect.poll(() => wind(page).count(), { timeout: 15_000 }).toBeGreaterThan(20);
+	await tidesOn(page);
+};
+
+test('the wind brought back beside the tides is drawn at the next visit too, until it is held back again', async ({
+	page
+}) => {
+	test.slow();
+	await open(page);
+	await windOverFrance(page);
+	// Nothing asked: held back, and nothing kept.
+	await tidesOn(page);
+	await expect(page.getByTestId('tides-back-note')).toContainText('en retrait pendant les marées');
+	await expect(wind(page)).toHaveCount(0);
+	expect(await keptOthers(page)).toBeNull();
+	await nextVisit(page);
+	await expect(wind(page)).toHaveCount(0);
+
+	await page.getByTestId('tides-restore').click();
+	await expect.poll(() => wind(page).count()).toBeGreaterThan(20);
+
+	// The next visit: the wind is drawn with the tides, nothing touched.
+	await nextVisit(page);
+	await expect(page.getByTestId('tides-back-note')).toContainText('de nouveau affichées');
+	await expect(page.getByTestId('tides-restore')).toHaveText('Les remettre en retrait');
+	await expect.poll(() => wind(page).count()).toBeGreaterThan(20);
+
+	// Held back again: that is kept too, and the wind keeps its switch.
+	await page.getByTestId('tides-restore').click();
+	await expect(wind(page)).toHaveCount(0);
+	await nextVisit(page);
+	await expect(page.getByTestId('tides-restore')).toHaveText('Les remettre');
+	await expect(wind(page)).toHaveCount(0);
+	await openLayers(page, 'Vent');
+	await expect(page.getByTestId('wind-toggle')).toBeChecked();
+});
+
+test('the wind touched in the bar while the tides hold it back stays at the next visit', async ({
+	page,
+	isMobile
+}) => {
+	test.skip(isMobile, 'the bar is hidden on a phone');
+	test.slow();
+	await open(page);
+	await windOverFrance(page);
+	await tidesOn(page);
+	await expect(wind(page)).toHaveCount(0);
+	await page.getByTestId('quick-wind').click();
+	await expect.poll(() => wind(page).count()).toBeGreaterThan(20);
+	await nextVisit(page);
+	await expect(page.getByTestId('quick-wind')).toHaveAttribute('aria-pressed', 'true');
+	await expect.poll(() => wind(page).count()).toBeGreaterThan(20);
+});
+
+test('an alert opened brings the other layers back for these tides only', async ({ page, isMobile }) => {
+	test.skip(isMobile, 'one viewport is enough for the list of the alerts');
+	const note = page.getByTestId('tides-back-note');
+	// Croatia's warnings were recorded with the events, in yellow (folded at first), and are read from this height on (e2e/site.spec.ts).
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await open(page);
+	await tidesOn(page);
+	await jumpView(page, 'Europe');
+	await expect(note).toContainText('en retrait pendant les marées');
+	const list = page.getByRole('region', { name: /Ce qui compte/ });
+	await list.getByRole('button', { name: /^Replié\s: / }).click();
+	const event = list.locator('.events > li').filter({ hasText: /^Vent · Croatie · \d+ zones/ });
+	await event.getByRole('button', { expanded: false }).click();
+	await event.locator('.origin .list > *').first().click();
+	await page.getByRole('button', { name: '← Toutes les alertes' }).click();
+	await expect(note).toContainText('de nouveau affichées');
+	expect(await keptOthers(page)).toBeNull();
+	// The next tides: held back again, as nothing was asked for.
+	await page.getByTestId('tide-toggle').uncheck();
+	await page.getByTestId('tide-toggle').check();
+	await expect(note).toContainText('en retrait pendant les marées');
+	expect(await keptOthers(page)).toBeNull();
 });
 
 test('the rain steps back in English too', async ({ page }) => {
@@ -165,9 +267,11 @@ test('the sea page links to the map in the sea mode with the tides on, and write
 	await expect(page.getByTestId('tide-toggle')).toBeChecked();
 	await expect(page.getByTestId('tide-toggle')).toBeInViewport();
 	const stored = await page.evaluate(() =>
-		['vigie-beaches-map', 'vigie-rain-field', 'vigie-cloud-field'].map((k) => localStorage.getItem(k))
+		['vigie-beaches-map', 'vigie-rain-field', 'vigie-cloud-field', 'vigie-tide-others'].map((k) =>
+			localStorage.getItem(k)
+		)
 	);
-	expect(stored).toEqual([null, null, null]);
+	expect(stored).toEqual([null, null, null, null]);
 	// The address is cleaned: a reload does not turn the tides on again.
 	expect(page.url()).not.toContain('marees');
 	await page.reload();

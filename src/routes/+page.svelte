@@ -448,10 +448,23 @@
 		tideField.setLang(lang);
 	});
 	$effect(() => () => tideField.destroy());
-	// The other layers step back while the tides are on (`$lib/tideBackoff`): not drawn, their switches untouched.
-	let othersRestored = $state(false);
+	// The other layers step back while the tides are on (`$lib/tideBackoff`): not drawn, their switches untouched. Asked for by
+	// the visitor, they stay beside the tides: the choice is kept in this browser, until they are held back again. An alert
+	// opened brings them back for these tides only, and writes nothing.
+	const TIDE_OTHERS_KEY = 'vigie-tide-others';
+	let othersKept = $state(false);
+	let othersForNow = $state(false);
+	const othersRestored = $derived(othersKept || othersForNow);
+	function keepOthers(on: boolean) {
+		othersKept = on;
+		othersForNow = false;
+		writeBoolLayerChoice(TIDE_OTHERS_KEY, on);
+	}
+	onMount(() => {
+		othersKept = readBoolLayerChoice(TIDE_OTHERS_KEY);
+	});
 	$effect(() => {
-		othersRestored = restoredWhile(tides.on, othersRestored);
+		othersForNow = restoredWhile(tides.on, othersForNow);
 	});
 	const othersBack = $derived(othersStepBack(tides.on, othersRestored));
 	// The curve of the dot picked, once loaded: its panel says whose tide it is.
@@ -2049,11 +2062,11 @@
 	 */
 	function broughtBack(on: boolean): boolean {
 		if (!othersBack || !on) return false;
-		othersRestored = true;
+		keepOthers(true);
 		return true;
 	}
-	// The layers the tides hold back that the visitor has on. One more while the tides are drawn, or an alert opened from the
-	// lists: they are asked for, and all come back.
+	// The layers the tides hold back that the visitor has on. One more while the tides are drawn: they are asked for, and all
+	// come back, as by the button. An alert opened from the lists: they come back too, for these tides only.
 	const heldLayers = $derived(
 		[showFires, towns.on, beachesOn, beachFlagsOn, skiOn, radar.open, observedRain.on].filter(Boolean)
 			.length + [rainField.on, flow.on, wind.on, clouds.on].filter(Boolean).length
@@ -2062,12 +2075,12 @@
 	$effect(() => {
 		const count = heldLayers;
 		untrack(() => {
-			if (askedBack(tides.on, heldBefore, count)) othersRestored = true;
+			if (askedBack(tides.on, heldBefore, count)) keepOthers(true);
 			heldBefore = count;
 		});
 	});
 	$effect(() => {
-		if (selection && selection.kind !== 'tide') untrack(() => (othersRestored = tides.on));
+		if (selection && selection.kind !== 'tide') untrack(() => (othersForNow = tides.on));
 	});
 	const quickDockItems = $derived<QuickLayerItem[]>([
 		{
@@ -2896,7 +2909,7 @@
 												type="button"
 												class="restore"
 												data-testid="tides-restore"
-												onclick={() => (othersRestored = !othersRestored)}
+												onclick={() => keepOthers(!othersRestored)}
 												>{othersRestored ? tr('tide.hold') : tr('tide.restore')}</button
 											>
 										</p>

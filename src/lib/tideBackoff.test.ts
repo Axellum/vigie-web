@@ -9,13 +9,16 @@ describe('the other layers stepping back for the tides', () => {
 		expect(othersStepBack(false, true)).toBe(false);
 	});
 
-	it('forgets that the others were asked for once the tides are off', () => {
-		let restored = restoredWhile(true, true);
-		expect(othersStepBack(true, restored)).toBe(false);
-		restored = restoredWhile(false, restored);
-		expect(restored).toBe(false);
-		// Tides on again: the others step back again.
-		expect(othersStepBack(true, restored)).toBe(true);
+	it('forgets the others an alert brought back once the tides are off, never those asked for', () => {
+		// As the page does: what the visitor asked for (kept in the browser), or what an alert opened brought back.
+		const back = (kept: boolean, forNow: boolean) => othersStepBack(true, kept || forNow);
+		let forNow = restoredWhile(true, true);
+		expect(back(false, forNow)).toBe(false);
+		forNow = restoredWhile(false, forNow);
+		expect(forNow).toBe(false);
+		// Tides on again: the others step back again, unless they were asked for.
+		expect(back(false, forNow)).toBe(true);
+		expect(back(true, forNow)).toBe(false);
 	});
 
 	it('takes a layer turned on as asking for them, and one turned off as nothing', () => {

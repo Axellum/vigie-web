@@ -81,6 +81,7 @@ class TideFieldGrid(
 object TideField {
   const val ON_KEY = "map_tide_field"
   const val VIEW_KEY = "map_tide_view"
+  const val OTHERS_KEY = "map_tide_others"
   const val META_REFRESH_MS = 3_600_000L
   const val RETRY_MS = 60_000L
 
