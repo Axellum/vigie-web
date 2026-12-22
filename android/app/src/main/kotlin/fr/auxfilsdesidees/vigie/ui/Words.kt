@@ -454,6 +454,9 @@ object Words {
   /** « Lun. » … « Dim. » for a local day key; « Mon » … in English. */
   fun dayShort(key: Long): String = Lang.pick(DAYS_SHORT, DAYS_SHORT_EN)[Math.floorMod(key + 3, 7L).toInt()]
 
+  /** « Mer 23 », « Wed 23 »: a day and its date, as every strip writes it. */
+  fun dayAndDate(key: Long): String = "${dayShort(key).removeSuffix(".")} ${dayOfMonth(key)}"
+
   /** Month (1 to 12) of a local day key, same civil calendar as [dayOfMonth]. */
   fun monthOf(key: Long): Int {
     val z = key + 719_468
@@ -480,10 +483,10 @@ object Words {
   fun hour(t: Long, offsetS: Int): String =
     if (Lang.en) "${localHour(t, offsetS).toString().padStart(2, '0')}:00" else "${localHour(t, offsetS)}${NBSP}h"
 
-  /** The pill of a frise day: « Auj. », then « Lun. 23 »; « Today », « Mon 23 » in English. */
+  /** The pill of a frise day: « Auj. », then « Lun 23 »; « Today », « Mon 23 » in English. */
   fun dayPill(t: Long, nowUtc: Long, offsetS: Int): String {
     val key = dayKey(t, offsetS)
-    return if (key == dayKey(nowUtc, offsetS)) Lang.pick("Auj.", "Today") else "${dayShort(key)} ${dayOfMonth(key)}"
+    return if (key == dayKey(nowUtc, offsetS)) Lang.pick("Auj.", "Today") else dayAndDate(key)
   }
 
   /** « Dimanche · 21 h », the title of the reading under the frise. */

@@ -65,6 +65,8 @@ import fr.auxfilsdesidees.vigie.data.RiverReading
 import fr.auxfilsdesidees.vigie.data.SargassumGases
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.data.WaterLevels
+import fr.auxfilsdesidees.vigie.ui.PageSentence
+import fr.auxfilsdesidees.vigie.ui.PageWords
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
@@ -150,7 +152,7 @@ fun PlaceBoardView(
   val pal = BoardPalette.current
   val views = PlaceBoard.views(normals, water, risks, sargassum, eclipse, now)
   if (views.isEmpty()) {
-    if (status != null) Text(status, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
+    if (status != null) Text(status, color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
     return
   }
   val shown = views.firstOrNull { it.name == chosen } ?: views.first()
@@ -198,12 +200,12 @@ private fun Title(name: String, note: String, pal: BoardPalette) {
 
 @Composable
 private fun Note(text: String, pal: BoardPalette, colour: Color = pal.t3) {
-  Text(text, color = colour, fontSize = fs(12.5f), fontWeight = FontWeight.Medium)
+  Text(text, color = colour, fontSize = fs(13f), fontWeight = FontWeight.Medium)
 }
 
 @Composable
 private fun Credit(text: String, pal: BoardPalette) {
-  if (text.isNotEmpty()) Text(text, color = pal.t4, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
+  if (text.isNotEmpty()) Text(text, color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
 }
 
 private fun parts(list: List<PlaceBoard.Part>, pal: BoardPalette, base: Color): AnnotatedString = buildAnnotatedString {
@@ -225,10 +227,10 @@ private fun NormalView(n: PlaceBoard.NormalPage, w: Float, pal: BoardPalette) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Glyph(a.glyph, 26, colour, 2.3f)
             Spacer(Modifier.width(10.dp))
-            Text(a.text, color = pal.text, fontSize = fs(22f), fontWeight = FontWeight.Bold)
+            Text(a.text, color = pal.text, fontSize = fs(24f), fontWeight = FontWeight.Bold)
           }
         }
-        n.mostly?.let { Text(it, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Medium) }
+        n.mostly?.let { Text(it, color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Medium) }
       }
       Rule(pal)
     }
@@ -253,9 +255,9 @@ private fun NormalView(n: PlaceBoard.NormalPage, w: Float, pal: BoardPalette) {
           withStyle(SpanStyle(color = m.tminC?.let { pal.temperature(it) } ?: pal.t3, fontWeight = FontWeight.Bold)) { append(m.tminC?.let { "${HomeBoard.fmt(it)}°" } ?: "–") }
           withStyle(SpanStyle(color = pal.text, fontWeight = FontWeight.Bold)) { append(" / ") }
           withStyle(SpanStyle(color = m.tmaxC?.let { pal.temperature(it) } ?: pal.t3, fontWeight = FontWeight.Bold)) { append(m.tmaxC?.let { "${HomeBoard.fmt(it)}°" } ?: "–") }
-          if (m.said.isNotEmpty()) withStyle(SpanStyle(color = pal.t2, fontWeight = FontWeight.Medium, fontSize = fs(14f))) { append("   ${m.said}") }
+          if (m.said.isNotEmpty()) withStyle(SpanStyle(color = pal.t2, fontWeight = FontWeight.Medium, fontSize = fs(15f))) { append("   ${m.said}") }
         },
-        fontSize = fs(17f),
+        fontSize = fs(18f),
       )
       if (m.notes.isNotEmpty()) Note(m.notes, pal)
     }
@@ -374,16 +376,17 @@ private fun RecordRuler(value: Double, record: Double, label: String, w: Float, 
 @Composable
 private fun WaterView(p: PlaceBoard.WaterPage, w: Float, pal: BoardPalette) {
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    PageSentence(PageWords.water(p))
     p.river?.let { r ->
       Title(r.name, r.km ?: "", pal)
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        r.height?.let { Text(it, color = pal.text, fontSize = fs(26f), fontWeight = FontWeight.Bold) }
+        r.height?.let { Text(it, color = pal.text, fontSize = fs(24f), fontWeight = FontWeight.Bold) }
         r.flow?.let {
           Spacer(Modifier.width(10.dp))
           Text(it, color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 3.dp))
         }
       }
-      r.trend?.let { Text("${it.sign} ${it.text}", color = pal.placeTone(it.tone), fontSize = fs(14f), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth()) }
+      r.trend?.let { Text("${it.sign} ${it.text}", color = pal.placeTone(it.tone), fontSize = fs(15f), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth()) }
       if (r.series.size >= 2) {
         RiverCurve(r.series, w, 64f, pal)
         Axis(PlaceBoard.riverAxis(), pal)
@@ -395,7 +398,7 @@ private fun WaterView(p: PlaceBoard.WaterPage, w: Float, pal: BoardPalette) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text(o.name, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
               o.height?.let { Text(it, color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp)) }
-              o.km?.let { Text(it, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 52.dp)) }
+              o.km?.let { Text(it, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 52.dp)) }
             }
           }
         }
@@ -405,8 +408,8 @@ private fun WaterView(p: PlaceBoard.WaterPage, w: Float, pal: BoardPalette) {
       if (p.river != null) Rule(pal)
       Title(PlaceBoard.groundwaterTitle(), "Hub'Eau", pal)
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        Text(g.words, color = g.tone?.let { pal.placeTone(it) } ?: pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        g.depth?.let { Text(it, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Bold) }
+        Text(g.words, color = g.tone?.let { pal.placeTone(it) } ?: pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        g.depth?.let { Text(it, color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Bold) }
       }
       if (g.gauge) {
         SeasonGauge(g.share, w, pal)
@@ -421,7 +424,7 @@ private fun WaterView(p: PlaceBoard.WaterPage, w: Float, pal: BoardPalette) {
 @Composable
 private fun Axis(words: List<String>, pal: BoardPalette) {
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-    words.forEach { Text(it, color = pal.t3, fontSize = fs(11.5f), fontWeight = FontWeight.Medium) }
+    words.forEach { Text(it, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
   }
 }
 
@@ -474,6 +477,7 @@ private fun SeasonGauge(share: Double?, w: Float, pal: BoardPalette) {
 @Composable
 private fun RisksView(p: PlaceBoard.RisksPage, pal: BoardPalette, onLink: (String) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    PageSentence(PageWords.risks(p.natural.size, p.technological.size))
     if (p.natural.isNotEmpty()) {
       Title(PlaceBoard.naturalRisksTitle(), "Géorisques", pal)
       p.natural.forEach { RiskLine(it, pal) }
@@ -490,7 +494,7 @@ private fun RisksView(p: PlaceBoard.RisksPage, pal: BoardPalette, onLink: (Strin
       ) {
         Glyph("lien", 15, pal.accent, 2.2f)
         Spacer(Modifier.width(6.dp))
-        Text(PlaceBoard.fullReportLabel(), color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold)
+        Text(PlaceBoard.fullReportLabel(), color = pal.accent, fontSize = fs(15f), fontWeight = FontWeight.Bold)
       }
     }
     Credit(p.credit, pal)
@@ -502,7 +506,7 @@ private fun RiskLine(r: PlaceBoard.RiskRow, pal: BoardPalette) {
   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Glyph(r.glyph, 16, pal.t3, 2.1f)
     Spacer(Modifier.width(8.dp))
-    Text(r.name, color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+    Text(r.name, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
     Text(r.text, color = r.tone?.let { pal.placeTone(it) } ?: pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.padding(start = 8.dp).weight(0.9f))
   }
 }
@@ -517,15 +521,15 @@ private fun SargassumView(p: PlaceBoard.SargPage, w: Float, pal: BoardPalette) {
     p.communes.forEach { c ->
       Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-          Text(c.name, color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(98.dp))
-          Text(c.km ?: "", color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium, modifier = Modifier.width(44.dp))
+          Text(c.name, color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(98.dp))
+          Text(c.km ?: "", color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.width(44.dp))
           Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             c.levels.forEach { l -> Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(l?.let { pal.sargColour(it) } ?: pal.hollow)) }
           }
           val strong = c.top != null && c.top >= PlaceBoard.SARG_FROM
           Text(c.value ?: "", color = if (strong) pal.placeTone(PlaceBoard.sargTone(c.top)) else pal.t3, fontSize = fs(13f), fontWeight = if (strong) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
         }
-        c.hot?.let { Text(it, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
+        c.hot?.let { Text(it, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
       }
     }
     SargScale(p.nearTop.coerceAtLeast(1), min(w, 300f), pal)
@@ -561,18 +565,18 @@ private fun EclipseView(p: PlaceBoard.EclipsePage, pal: BoardPalette) {
         Spacer(Modifier.width(14.dp))
       }
       Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(p.day, color = pal.text, fontSize = fs(20f), fontWeight = FontWeight.Bold)
-        Text(parts(p.here, pal, pal.t2), fontSize = fs(14f), fontWeight = FontWeight.Medium)
-        p.wider?.let { Text(it, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
+        Text(p.day, color = pal.text, fontSize = fs(18f), fontWeight = FontWeight.Bold)
+        Text(parts(p.here, pal, pal.t2), fontSize = fs(15f), fontWeight = FontWeight.Medium)
+        p.wider?.let { Text(it, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
       }
     }
     Rule(pal)
     Row(Modifier.fillMaxWidth()) {
       p.cols.forEach { c ->
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-          Text(c.label, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
+          Text(c.label, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
           Text(c.time, color = pal.text, fontSize = fs(if (c.main) 20f else 17f), fontWeight = FontWeight.Bold, maxLines = 1)
-          Text(c.below, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
+          Text(c.below, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
         }
       }
     }
@@ -599,7 +603,7 @@ private fun EclipseView(p: PlaceBoard.EclipsePage, pal: BoardPalette) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(c))
               Spacer(Modifier.width(4.dp))
-              Text(words, color = pal.t3, fontSize = fs(11.5f), fontWeight = FontWeight.Medium)
+              Text(words, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium)
             }
           }
         }
@@ -607,7 +611,7 @@ private fun EclipseView(p: PlaceBoard.EclipsePage, pal: BoardPalette) {
       p.note?.let { Note(it, pal) }
     }
     Box(Modifier.fillMaxWidth().border(1.5.dp, pal.yellow.copy(alpha = 0.7f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-      Text(PlaceBoard.eclipseWarning(), color = pal.yellow, fontSize = fs(14f), fontWeight = FontWeight.Bold)
+      Text(PlaceBoard.eclipseWarning(), color = pal.yellow, fontSize = fs(15f), fontWeight = FontWeight.Bold)
     }
     Credit(p.credit, pal)
   }

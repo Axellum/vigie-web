@@ -180,9 +180,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   val sentence =
     if (shown == today) Words.next12Hours(hours.mapNotNull { it.weather }, off) ?: daily[shown]?.let(Words::daySentence)
     else Words.wholeDay(hours.map { it.weather }, off) ?: daily[shown]?.let(Words::daySentence)
-  sentence?.let {
-    Text(it, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth().daySwipe({ goTo(shown - 1) }, { goTo(shown + 1) }))
-  }
+  PageSentence(sentence, Modifier.daySwipe({ goTo(shown - 1) }, { goTo(shown + 1) }))
 
   // No spot followed at the place: the rows of the sea (tide, coast, activities) would only say « non lue », so they go; they go too
   // on a day the sea is not worked out for yet.

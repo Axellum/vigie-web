@@ -134,7 +134,7 @@ private fun KeysView(keys: List<SeaSurf.Key>, pal: BoardPalette, modifier: Modif
     keys.forEach { k ->
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(width = 14.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(if (k.tone == "text") pal.text else if (k.tone == "rain") pal.rain else pal.wind))
-        Text(k.text, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium)
+        Text(k.text, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
       }
     }
   }
@@ -172,7 +172,7 @@ private fun ChipsView(chips: List<SeaSurf.Chip>, pal: BoardPalette) {
       Text(
         text,
         color = pal.text,
-        fontSize = fs(12f),
+        fontSize = fs(13f),
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         modifier = Modifier.border(1.5.dp, pal.of(c.tone), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -225,12 +225,12 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionHeader(SeaSurf.cutTitle(), pal) { Text(SeaSurf.worked(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
         CutView(c, cw, if (wide) 250f else 200f, pal)
-        p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
+        p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
         // The survey's credit, whole, and that it is not for navigation (the API's `not_for_navigation`), under the section.
         p.floorCredit?.let { Text(it, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
       }
     }
-    if (p.cut == null) p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
+    if (p.cut == null) p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
   }
   val indicators: @Composable () -> Unit = {
     if (p.indicators.isNotEmpty()) {
@@ -264,10 +264,10 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
               Modifier.weight(1f).fillMaxHeight().border(1.5.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
               verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-              Text(d.name, color = if (d.today) tileInk(pal, "accent") else pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Bold)
-              d.swell?.let { Text(it, color = pal.text, fontSize = fs(12.5f), fontWeight = FontWeight.SemiBold) }
-              d.wind?.let { Text(it, color = pal.t3, fontSize = fs(12.5f), fontWeight = FontWeight.Medium) }
-              d.best?.let { Text(it, color = tileInk(pal, d.bestTone), fontSize = fs(12.5f), fontWeight = FontWeight.SemiBold) }
+              Text(d.name, color = if (d.today) tileInk(pal, "accent") else pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Bold)
+              d.swell?.let { Text(it, color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.SemiBold) }
+              d.wind?.let { Text(it, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
+              d.best?.let { Text(it, color = tileInk(pal, d.bestTone), fontSize = fs(13f), fontWeight = FontWeight.SemiBold) }
             }
           }
         }
@@ -305,8 +305,8 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
       frieze()
       days()
     }
-    Text(p.note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
-    credit?.let { Text(it, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
+    Text(p.note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
+    credit?.let { Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
   }
 }
 
@@ -534,7 +534,7 @@ internal fun WindView(
     p.chart?.let { WindChartView(it, w, pal, SeaWind.chartAria(knots)) }
     p.table?.let { HoursTableView(it, pal, onChoose, sky = false) }
     activities()
-    credit?.let { Text(it, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
+    credit?.let { Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
   }
 }
 

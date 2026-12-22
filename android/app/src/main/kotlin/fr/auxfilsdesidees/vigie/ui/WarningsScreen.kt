@@ -42,10 +42,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import java.util.Locale
 
 /**
  * The banner of the Accueil (sketch A, chosen by the author): the highest official warning of the place, the names of its
@@ -261,24 +265,20 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
       Vigil.Status.NoSource,
       Vigil.Status.Unread -> WarningBanner(report, now, off, readTime) {}
     }
+    if (report.status == Vigil.Status.Warnings) PageSentence(PageWords.warnings(view.live, view.level))
     view.live.forEach { WarningCard(it, now, off) }
     if (report.status == Vigil.Status.ExpiredUnknown) {
       report.expired.forEach { WarningCard(it, now, off, expired = true) }
     }
     val hazardReport = HazardCoverage.assess(snap.point)
-    Text(
-      stringResource(R.string.hazard_section_title),
-      color = VigieColors.Text,
-      style = MaterialTheme.typography.titleMedium,
-      modifier = Modifier.padding(top = 6.dp),
-    )
+    BlockTitle(stringResource(R.string.hazard_section_title))
     val hazardView = hazardPresentation(hazardReport)
     StatusLine(hazardView.icon, hazardView.tint, hazardView.text)
     val shown = Vigil.credited(report)
     if (shown.isNotEmpty()) {
       // One short French line, as the Home Assistant card writes it; the issuers' own credits (in English, with the date of
       // their last update) stay one touch away, word for word.
-      Text(stringResource(R.string.vigil_sources), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
+      BlockTitle(stringResource(R.string.vigil_sources))
       Credits(stringResource(R.string.vigil_credit_short, Vigil.issuers(shown)))
       val full = Vigil.fullCredits(shown, snap.vigilances?.disclaimer)
       if (full.isNotEmpty()) {
@@ -455,4 +455,10 @@ internal fun HazardNotice(report: HazardCoverage.Report, onClick: () -> Unit) {
     Spacer(Modifier.width(6.dp))
     Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(16.dp))
   }
+}
+
+/** The title of a block outside the boards: their grey capitals ([fr.auxfilsdesidees.vigie.ui.board.SectionHeader]). */
+@Composable
+internal fun BlockTitle(text: String) {
+  Text(text.uppercase(Lang.pick(Locale.FRENCH, Locale.ENGLISH)), color = VigieColors.Text3, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, modifier = Modifier.padding(top = 6.dp))
 }

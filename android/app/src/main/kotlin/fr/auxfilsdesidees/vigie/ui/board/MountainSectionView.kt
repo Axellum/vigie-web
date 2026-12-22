@@ -199,7 +199,7 @@ internal fun MountainSectionView(
     // where there are two hours at least to play.
     Row(verticalAlignment = Alignment.CenterVertically) {
       FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        Text(MountainSection.whenLabel(h, now, off), color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(MountainSection.whenLabel(h, now, off), color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
         MountainSection.phase(h, whole)?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
       }
       if (!still && !saving && ribbon.hours.size >= 2) {
@@ -222,7 +222,7 @@ internal fun MountainSectionView(
             .padding(horizontal = 10.dp),
           contentAlignment = Alignment.Center,
         ) {
-          Text(MountainSection.playLabel(playing, left), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+          Text(MountainSection.playLabel(playing, left), color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
       }
     }
@@ -586,7 +586,7 @@ private fun SectionRibbon(r: MountainSection.Ribbon, index: Int, label: String, 
         Modifier.align(Alignment.TopEnd).height(23.dp).clip(RoundedCornerShape(50)).border(1.dp, pal.rule, RoundedCornerShape(50)).clickable(role = Role.Button) { onIndex(0) }.padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
       ) {
-        Text(SeaBoard.ribbonNow(), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(SeaBoard.ribbonNow(), color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.SemiBold, maxLines = 1)
       }
     }
     Spacer(Modifier.height(4.dp))

@@ -630,7 +630,7 @@ private fun DayCell(day: TideDay, tide: TideFieldModel.State, zone: TimeZone, mo
     }
     val offset = zone.getOffset(day.fromUtc * 1000) / 1000
     val key = Words.dayKey(day.fromUtc, offset)
-    Text("${Words.dayShort(key)}\u00a0${Words.dayOfMonth(key)}", color = VigieColors.Text3, fontSize = 9.5.sp, lineHeight = 12.sp, maxLines = 1)
+    Text("${Words.dayShort(key).removeSuffix(".")}\u00a0${Words.dayOfMonth(key)}", color = VigieColors.Text3, fontSize = 9.5.sp, lineHeight = 12.sp, maxLines = 1)
   }
 }
 

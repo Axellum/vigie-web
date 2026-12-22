@@ -294,7 +294,7 @@ private fun DrawScope.drawFrise(
     if (i > 0 && Math.floorMod(h.timeUtc + offsetS, 86_400L) < 3600) {
       val x = gx + step * i
       drawLine(VigieColors.Ink.copy(alpha = 0.25f), Offset(x, y(30f)), Offset(x, gridBottom), k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * k, 4 * k)))
-      tags += Tag(x + 2 * k, Words.dayShort(Words.dayKey(h.timeUtc, offsetS)), true)
+      tags += Tag(x + 2 * k, Words.dayShort(Words.dayKey(h.timeUtc, offsetS)).removeSuffix("."), true)
     }
   }
   val xc = xC(cursor)

@@ -30,7 +30,7 @@ object SeaScene {
   private fun hourFrom(now: Long) = now - Math.floorMod(now, 3600L)
 
   /** The hour of the spot's forecast at [t] (the hour it is in). */
-  private fun seaAt(b: Beach, t: Long): SeaHour? = hourOf(hourFrom(t)).let { h -> b.hours.firstOrNull { hourOf(it.timeUtc) == h } }
+  internal fun seaAt(b: Beach, t: Long): SeaHour? = hourOf(hourFrom(t)).let { h -> b.hours.firstOrNull { hourOf(it.timeUtc) == h } }
 
   /** The hour of the weather at the beach at [t]. */
   private fun airAt(b: Beach, t: Long): BeachAirHour? = hourOf(hourFrom(t)).let { h -> b.weather?.hours?.firstOrNull { hourOf(it.timeUtc) == h } }
@@ -213,7 +213,7 @@ object SeaScene {
       code?.let { add(Span(Words.weather(it))) }
       temp?.let {
         if (isNotEmpty()) add(Span(" · "))
-        add(Span("${HomeBoard.fmt(it, 1)}°", it))
+        add(Span("${HomeBoard.fmt(it)}°", it))
       }
     }
     val feels = if (future) null else w?.feelsLikeC
@@ -230,7 +230,7 @@ object SeaScene {
     }
     val third = listOfNotNull(
       sea?.waveM?.let { Lang.pick("Mer ${SeaBoard.seaState(it)}", "${SeaBoard.seaState(it).replaceFirstChar(Char::uppercase)} sea") },
-      sea?.waveM?.let { "${HomeBoard.fmt(it, 2)}${NBSP}m" },
+      sea?.waveM?.let { "${HomeBoard.fmt(it, 1)}${NBSP}m" },
       sea?.wavePeriodS?.let { "${HomeBoard.fmt(it, 1)}${NBSP}s" },
     ).joinToString(" · ")
     val wind = sea?.windKmh ?: air?.windKmh
@@ -284,11 +284,11 @@ object SeaScene {
     val one = { v: Double?, d: Int -> v?.let { HomeBoard.fmt(it, d) } }
     val all =
       listOf(
-        Row(Lang.pick("Air", "Air"), "°C") { _, a -> a?.tempC?.let { Cell(one(it, 1)!!, "temp", it) } },
+        Row(Lang.pick("Air", "Air"), "°C") { _, a -> a?.tempC?.let { Cell(one(it, 0)!!, "temp", it) } },
         Row(Lang.pick("Pluie", "Rain"), "mm") { _, a -> a?.precipMm?.let { Cell(one(it, 1)!!, "rain", Math.round(it * 10) / 10.0) } },
-        Row(Lang.pick("Vent", "Wind"), "km/h") { s, a -> (s?.windKmh ?: a?.windKmh)?.let { Cell(one(it, 1)!!, "wind", it) } },
-        Row(Lang.pick("Rafales", "Gusts"), "km/h") { s, a -> (s?.gustKmh ?: a?.gustKmh)?.let { Cell(one(it, 1)!!, "gust", it) } },
-        Row(Lang.pick("Vagues", "Waves"), "m") { s, _ -> s?.waveM?.let { Cell(one(it, 2)!!, "waves", it) } },
+        Row(Lang.pick("Vent", "Wind"), "km/h") { s, a -> (s?.windKmh ?: a?.windKmh)?.let { Cell(one(it, 0)!!, "wind", it) } },
+        Row(Lang.pick("Rafales", "Gusts"), "km/h") { s, a -> (s?.gustKmh ?: a?.gustKmh)?.let { Cell(one(it, 0)!!, "gust", it) } },
+        Row(Lang.pick("Vagues", "Waves"), "m") { s, _ -> s?.waveM?.let { Cell(one(it, 1)!!, "waves", it) } },
         Row(Lang.pick("Marée", "Tide"), "m") { s, _ -> s?.tideM?.let { Cell(one(it, 2)!!) } },
       )
     val sea = hours.map { seaAt(b, it) }

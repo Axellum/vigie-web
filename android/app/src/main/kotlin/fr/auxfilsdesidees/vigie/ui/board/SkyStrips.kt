@@ -222,7 +222,7 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
    */
   val labels: List<SkyFigure> =
     points.mapIndexed { i, pt ->
-      val digits = if (i == 0) 1 else 0
+      val digits = 0
       SkyFigure("${HomeBoard.fmt(temps[i], digits)}°", temps[i], digits, pt.x, pt.y - (if (i > 0) 21 else 24), if (i > 0) 15f else 18f)
     }
 

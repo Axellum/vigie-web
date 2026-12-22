@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachParser
+import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -330,8 +331,8 @@ class SeaRibbonTest {
       }
       // The words around them: the lines of the tiles in t2, the best slots of the activities in t3.
       for ((tone, c) in listOf("t2" to pal.t2, "t3" to pal.t3)) assertTrue("$name $tone", pal.grounds.minOf { TempScale.contrast(c, it) } >= 4.5)
-      // The hour of the pill on its green.
-      val pill = TempScale.contrast(pal.onPill, pillGround(pal))
+      // The hour of the pill on its veil of green.
+      val pill = pal.grounds.minOf { TempScale.contrast(pal.chosenInk, TempScale.mix(it, pal.accent, CHOSEN_VEIL.toDouble())) }
       assertTrue("$name pill: ${"%.2f".format(pill)}", pill >= 4.5)
     }
   }

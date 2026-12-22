@@ -217,7 +217,7 @@ class SeaSurfTest {
   fun `the Wind tab, its tiles, its keys, 24 hours around the hour chosen, its table in km per hour or knots`() {
     val p = SeaWind.page(beach, now, hours, 0, w, offset, knots = false)
     assertEquals(listOf("Vent", "Rafales", "Écart des rafales", "Mer du vent"), p.tiles.map { t -> t.key.joinToString("") { it.text } })
-    assertEquals(listOf("36,2${nb}km/h", "78,8${nb}km/h", "42,6${nb}km/h", "4,04${nb}m"), p.tiles.map { it.value })
+    assertEquals(listOf("36${nb}km/h", "79${nb}km/h", "43${nb}km/h", "4${nb}m"), p.tiles.map { it.value })
     assertEquals(listOf("Vent de NO · 298°", "Houle de NO · 300°", "La plage regarde vers NO · 296°"), p.keys.map { it.text })
     val c = p.chart!!
     assertEquals(24, c.hours.size)
@@ -229,11 +229,11 @@ class SeaSurfTest {
     val t = p.table!!
     assertEquals(listOf("Direction" to "°", "Vent" to "km/h", "Rafales" to "km/h", "Vagues" to "m", "Marée" to "m"), t.rows)
     assertEquals(4, t.columns.size)
-    assertEquals(listOf("298", "36,2", "78,8", "7,64"), t.columns[0].cells.take(4).map { it!!.text })
+    assertEquals(listOf("298", "36", "79", "7,6"), t.columns[0].cells.take(4).map { it!!.text })
     val kn = SeaWind.page(beach, now, hours, 0, w, offset, knots = true)
-    assertEquals("19,5${nb}nd", kn.tiles[0].value)
+    assertEquals("20${nb}nd", kn.tiles[0].value)
     assertEquals("nd", kn.table!!.rows[1].second)
-    assertEquals("19,5", kn.table.columns[0].cells[1]!!.text)
+    assertEquals("20", kn.table.columns[0].cells[1]!!.text)
     // The colour of a speed is the one of its km/h, whatever the unit.
     assertEquals(36.2, kn.table.columns[0].cells[1]!!.v!!, 0.0)
   }

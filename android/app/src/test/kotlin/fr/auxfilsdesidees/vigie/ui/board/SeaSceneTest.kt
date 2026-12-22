@@ -253,7 +253,7 @@ class SeaSceneTest {
     val c0 = t.columns[0]
     assertEquals("19${nb}h", c0.hour)
     assertEquals("Dim 19${nb}h", c0.label)
-    assertEquals(listOf("13,3", "0,6", "36,2", "78,8", "7,64"), c0.cells.take(5).map { it!!.text })
+    assertEquals(listOf("13", "0,6", "36", "79", "7,6"), c0.cells.take(5).map { it!!.text })
     assertTrue(c0.cells[5]!!.text, c0.cells[5]!!.text.endsWith("1,19"))
     assertEquals(listOf("temp", "rain", "wind", "gust", "waves", null), c0.cells.map { it!!.kind })
     assertNotNull(c0.kind)

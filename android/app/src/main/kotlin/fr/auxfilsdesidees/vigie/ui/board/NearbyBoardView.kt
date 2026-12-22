@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
@@ -61,6 +62,8 @@ import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.ui.AlertButton
 import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
+import fr.auxfilsdesidees.vigie.ui.PageSentence
+import fr.auxfilsdesidees.vigie.ui.PageWords
 import java.util.Locale
 
 /*
@@ -197,12 +200,12 @@ private fun DaysColumns(title: String, note: String, p: PointNow, now: Long, w: 
 
 @Composable
 private fun Credit(text: String, pal: BoardPalette) {
-  Text(text, color = pal.t4, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
+  Text(text, color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
 }
 
 @Composable
 private fun Status(text: String?, pal: BoardPalette) {
-  if (text != null) Text(text, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
+  if (text != null) Text(text, color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
 }
 
 /** The credit of the sea: the models its attribution names. */
@@ -241,6 +244,7 @@ fun AroundBoardView(
         Title(NearbyBoard.seaHereTitle(), readNote, pal)
         if (around == null) Status(aroundStatus, pal)
         else {
+          PageSentence(PageWords.sea(around.marine?.waveM, around.windKmh) ?: PageWords.nextHours(around, now))
           val minis = NearbyBoard.seaAround(around, now)
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             minis.chunked(4).forEach { row ->
@@ -271,13 +275,13 @@ fun AroundBoardView(
               ) {
                 Column(Modifier.weight(1f)) {
                   Text(NearbyBoard.shortName(b.name), color = pal.text, fontSize = fs(14.5f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                  Text(NearbyBoard.beachWhere(b.distanceKm, NearbyBoard.at(lat, lon, b.lat, b.lon), b.sea), color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1)
+                  Text(NearbyBoard.beachWhere(b.distanceKm, NearbyBoard.at(lat, lon, b.lat, b.lon), b.sea), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
                 }
                 Star(b.id in kept, 20, { onStar(b) }, pal)
               }
             }
             if (!showAll && beaches.size > 10) {
-              Text(NearbyBoard.seeOthers(beaches.size - 10), color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onShowAll).padding(vertical = 6.dp))
+              Text(NearbyBoard.seeOthers(beaches.size - 10), color = pal.accent, fontSize = fs(15f), fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onShowAll).padding(vertical = 6.dp))
             }
           }
         }
@@ -315,7 +319,7 @@ fun BeachBoardView(
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(beach.name, color = pal.text, fontSize = fs(19f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val read = point?.let { NearbyBoard.beachReadNote(it.serverUtc, it.utcOffsetS) } ?: ""
-            Text("$where$read", color = pal.t2, fontSize = fs(12.5f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
+            Text("$where$read", color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
           }
           Star(kept, 26, onStar, pal)
         }
@@ -347,15 +351,15 @@ internal fun TileView(t: NearbyBoard.Tile, pal: BoardPalette, modifier: Modifier
     Text(
       buildAnnotatedString {
         withStyle(SpanStyle(color = pal.nearbyTone(t.tone, t.tempC))) { append(t.value) }
-        if (t.unit != null) withStyle(SpanStyle(color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium)) { append(" ${t.unit}") }
+        if (t.unit != null) withStyle(SpanStyle(color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)) { append(" ${t.unit}") }
       },
-      fontSize = fs(22f),
+      fontSize = fs(24f),
       fontWeight = FontWeight.Bold,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
     if (t.detail.isNotEmpty()) {
-      Text(tileDetail(t, pal), color = pal.t2, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+      Text(tileDetail(t, pal), color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
     }
   }
 }
@@ -375,7 +379,7 @@ fun AreasListView(areas: List<SkiArea>, kept: List<String>, onOpen: (SkiArea) ->
       ) {
         Column(Modifier.weight(1f)) {
           Text(NearbyBoard.shortName(a.name), color = pal.text, fontSize = fs(14.5f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-          Text(NearbyBoard.areaLine(a), color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+          Text(NearbyBoard.areaLine(a), color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Star(a.id in kept, 20, { onStar(a) }, pal)
       }
@@ -427,7 +431,7 @@ fun SkiBoardView(
         Row(verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(NearbyBoard.shortName(area.name), color = pal.text, fontSize = fs(19f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(NearbyBoard.areaLine(area), color = pal.t2, fontSize = fs(12.5f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
+            Text(NearbyBoard.areaLine(area), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
           }
           Star(kept, 26, onStar, pal)
         }
@@ -461,7 +465,7 @@ private fun SkiBody(
   val off = any.utcOffsetS
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val sentence = NearbyBoard.areaSentence(area, top, foot, bulletin, now, off)
-        if (sentence.isNotEmpty()) Text(parts(sentence, pal), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
+        if (sentence.isNotEmpty()) Text(parts(sentence, pal), color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
         snowAlert?.let { SnowAlertButton(it) }
         // The mountain in section (sketch B of the Montagne page): its tiles of the top and of the foot at the hour chosen take
         // the place of the two blocks of now, which stay where it cannot be drawn (no foot or no top to the area, or fewer than
@@ -488,7 +492,7 @@ private fun SkiBody(
                 Title(NearbyBoard.iso0Title(), "", pal)
                 Text(iso.first, color = pal.text, fontSize = fs(24f), fontWeight = FontWeight.Bold, maxLines = 1)
                 // What the temperatures say when the model's isotherm contradicted them, else the moment of the day.
-                Text(iso.second ?: NearbyBoard.moment(now, off), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium)
+                Text(iso.second ?: NearbyBoard.moment(now, off), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
               }
             }
           }
@@ -501,7 +505,7 @@ private fun SkiBody(
                 Text(
                   parts(NearbyBoard.dayBandParts(r), pal),
                   color = pal.text,
-                  fontSize = fs(13.5f),
+                  fontSize = fs(13f),
                   fontWeight = FontWeight.Medium,
                   lineHeight = 1.3.em,
                 )
@@ -590,7 +594,7 @@ private fun HeightNow(p: PointNow, pal: BoardPalette) {
     // The feels-like in the colour of its temperature, as the card writes it (`tempSpan`).
     val feels = p.feelsLikeC
     val text = if (feels != null) coloured(more, "${HomeBoard.fmt(feels)}°", pal.temperature(feels)) else AnnotatedString(more)
-    if (more.isNotEmpty()) Text(text, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2)
+    if (more.isNotEmpty()) Text(text, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 2)
   }
 }
 
@@ -601,11 +605,11 @@ private fun LevelBlock(level: Int, b: AvalancheBulletin, pal: BoardPalette, modi
     Title(NearbyBoard.avalanchesHereTitle(), "", pal)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Box(Modifier.size(36.dp).background(col, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-        Text("$level", color = pal.onPill, fontSize = fs(20f), fontWeight = FontWeight.Bold)
+        Text("$level", color = pal.onPill, fontSize = fs(18f), fontWeight = FontWeight.Bold)
       }
       Column(Modifier.weight(1f)) {
-        Text(HomeBoard.avalancheWord(level, Lang.en), color = col, fontSize = fs(13.5f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(NearbyBoard.levelNote(level, b), color = pal.t2, fontSize = fs(11.5f), fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 1.2.em, overflow = TextOverflow.Ellipsis)
+        Text(HomeBoard.avalancheWord(level, Lang.en), color = col, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(NearbyBoard.levelNote(level, b), color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 1.2.em, overflow = TextOverflow.Ellipsis)
       }
     }
   }
@@ -617,7 +621,7 @@ private fun BulletinBlock(area: SkiArea, b: AvalancheBulletin, now: Long, offset
   val measurer = rememberTextMeasurer()
   Frame(Modifier.fillMaxWidth()) {
     Title(NearbyBoard.bulletinTitle(b.region), "", pal)
-    Text(NearbyBoard.bulletinLine(b, now, offsetS), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium)
+    Text(NearbyBoard.bulletinLine(b, now, offsetS), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
     val displayBands = NearbyBoard.ratingBands(b)
     val dayChanges = NearbyBoard.changesInTheDay(displayBands)
     if (dayChanges) {
@@ -629,7 +633,7 @@ private fun BulletinBlock(area: SkiArea, b: AvalancheBulletin, now: Long, offset
                 .background(pal.nearbyTone(HomeBoard.avalancheTone(r.level)), RoundedCornerShape(6.dp)),
               contentAlignment = Alignment.Center,
             ) {
-              Text("${r.level}", color = pal.onPill, fontSize = fs(12.5f), fontWeight = FontWeight.Bold)
+              Text("${r.level}", color = pal.onPill, fontSize = fs(13f), fontWeight = FontWeight.Bold)
             }
             Text(NearbyBoard.bandText(r), color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.3.em)
           }
@@ -640,7 +644,7 @@ private fun BulletinBlock(area: SkiArea, b: AvalancheBulletin, now: Long, offset
           b.problems.take(3).forEach { p ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
               Rose(p.aspects, pal.orange, pal)
-              Text(NearbyBoard.problem(p.type), color = pal.orange, fontSize = fs(12f), fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+              Text(NearbyBoard.problem(p.type), color = pal.orange, fontSize = fs(13f), fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
             }
           }
         }
@@ -674,7 +678,7 @@ private fun BulletinBlock(area: SkiArea, b: AvalancheBulletin, now: Long, offset
           Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             b.problems.take(3).forEach { p ->
               Rose(p.aspects, pal.orange, pal)
-              Text(NearbyBoard.problem(p.type), color = pal.orange, fontSize = fs(12f), fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+              Text(NearbyBoard.problem(p.type), color = pal.orange, fontSize = fs(13f), fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
             }
           }
         }
@@ -692,7 +696,7 @@ private fun BulletinBlock(area: SkiArea, b: AvalancheBulletin, now: Long, offset
         fontWeight = FontWeight.Medium,
       )
     }
-    b.url?.let { url -> Text(NearbyBoard.readFullBulletin(), color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onOpen(url) }.padding(vertical = 4.dp)) }
+    b.url?.let { url -> Text(NearbyBoard.readFullBulletin(), color = pal.accent, fontSize = fs(15f), fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onOpen(url) }.padding(vertical = 4.dp)) }
   }
 }
 

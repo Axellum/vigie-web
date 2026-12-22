@@ -181,7 +181,7 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
     )
     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(c.weekday, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.15.em)
-      Text(date, color = pal.t2, fontSize = fs(14f), maxLines = 1, lineHeight = 1.15.em)
+      Text(date, color = pal.t2, fontSize = fs(13f), maxLines = 1, lineHeight = 1.15.em)
     }
   }
 }
@@ -247,7 +247,7 @@ private fun NowWords(m: HomeBoard.Now, k: Float, pal: BoardPalette) {
   m.label?.let {
     Text(it, color = pal.text, fontSize = fs((15 * minOf(k, 1.1f)).roundToInt().toFloat()), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
   }
-  m.feels?.let { Text(feelsColoured(it, pal), color = pal.t2, fontSize = fs(12f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+  m.feels?.let { Text(feelsColoured(it, pal), color = pal.t2, fontSize = fs(11f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 // ------------------------------------------------------------------------------------------------------------- gauges
@@ -437,8 +437,8 @@ private fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalett
       ) {
         Canvas(Modifier.size(30.dp)) { moonDisc(pal, 30f, moon, right) }
         val (lit, phase) = HomeBoard.moonWords(moon)
-        Text(lit, color = pal.text, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.1.em)
-        Text(phase, color = pal.t3, fontSize = fs(9.5f), maxLines = 1, lineHeight = 1.1.em)
+        Text(lit, color = pal.text, fontSize = fs(11f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.1.em)
+        Text(phase, color = pal.t3, fontSize = fs(10f), maxLines = 1, lineHeight = 1.1.em)
       }
     }
   }
@@ -556,7 +556,7 @@ private fun StormTileView(t: HomeBoard.StormTile, pal: BoardPalette, onClick: ((
     Canvas(Modifier.size(24.dp)) { cardBolt(0f, 0f, 24f, col) }
     Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(t.head, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
-      Text(t.sub, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+      Text(t.sub, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
       alert?.invoke()
     }
   }
@@ -587,7 +587,7 @@ private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onC
     Column(Modifier.widthIn(max = (w * 0.6f).roundToInt().dp).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(t.head, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
       if (t.sub.isNotEmpty()) {
-        Text(t.sub, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+        Text(t.sub, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
       }
       alert?.invoke()
     }
