@@ -39,6 +39,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextMeasurer
@@ -50,6 +53,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.Velocity
 import java.util.Locale
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.curveTop
@@ -430,12 +434,28 @@ internal fun ScrollStrip(w: Float, wa: Float, height: Float, draw: DrawScope.() 
 }
 
 /**
+ * Keeps in a strip what is left of a sideways gesture once the strip is at its end: without it the pager of the places took the
+ * rest, and one more swipe on the last hours showed another town. A strip that fits whole ([scrolls] false) keeps nothing: a
+ * swipe on it changes the place, as on the rest of the page. The vertical part always goes on to the page.
+ * The rest of a fling's steps is left alone: said to be taken, the fling went on unseen at the end of the strip and held the next
+ * touch. The pager refuses those steps, which stops the fling there; what speed is left is kept here ([onPostFling]).
+ */
+internal class StripEdge(private val scrolls: () -> Boolean) : NestedScrollConnection {
+  override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+    if (scrolls() && source == NestedScrollSource.UserInput) Offset(available.x, 0f) else Offset.Zero
+
+  override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
+    if (scrolls()) Velocity(available.x, 0f) else Velocity.Zero
+}
+
+/**
  * The window of [ScrollStrip] around any [content] (the drawn sky stacks its canvases in it), which gets the scroll: where the
  * window is over the strip.
  */
 @Composable
 internal fun ScrollStripBox(w: Float, height: Float, content: @Composable (ScrollState) -> Unit) {
   val state = rememberScrollState()
+  val edge = remember(state) { StripEdge { state.maxValue > 0 } }
   Box(
     Modifier.width(w.dp)
       .height(height.dp)
@@ -455,6 +475,7 @@ internal fun ScrollStripBox(w: Float, height: Float, content: @Composable (Scrol
           )
         }
       }
+      .nestedScroll(edge)
       .horizontalScroll(state)
   ) {
     content(state)

@@ -42,6 +42,8 @@ object WidgetFlash {
     val routeId: String? = null,
     val routeDirection: RouteDirection? = null,
     val showRainBars: Boolean = false,
+    /** The YELLOW warning in force (« Vent jaune ») when the rain or a route comes before it: said beside them, never left out. */
+    val warning: String? = null,
   ) {
     /** Single-line summary for compact 4×1 layouts. */
     val singleLine: String
@@ -55,7 +57,7 @@ object WidgetFlash {
    * 1. High official warning (RED / ORANGE)
    * 2. Rain within the hour (PIAF 5-min nowcast)
    * 3. Upcoming saved route inside its pre-departure window
-   * 4. Yellow official warning
+   * 4. Yellow official warning (also said beside the rain and the route: [Item.warning])
    * 5. Strong gusts (>= 60 km/h) or active seasonal alert (avalanche, pollen, drought)
    * 6. Stale offline copy
    * 7. Calm summary (dry spell or quiet warning status)
@@ -67,6 +69,7 @@ object WidgetFlash {
   ): Item {
     val level = view.warnings.level
     val pill = BoardWidget.pill(view.warnings)
+    val yellow = pill?.takeIf { level == "YELLOW" }
 
     // 1. Official ORANGE or RED warning always comes first.
     if (pill != null && (level == "RED" || level == "ORANGE")) {
@@ -92,6 +95,7 @@ object WidgetFlash {
         tone = "rain",
         tap = Tap.RainDetails,
         showRainBars = true,
+        warning = yellow,
       )
     }
 
@@ -113,14 +117,15 @@ object WidgetFlash {
         tap = Tap.Route,
         routeId = route.id,
         routeDirection = schedule.direction,
+        warning = yellow,
       )
     }
 
     // 4. Official YELLOW warning.
-    if (pill != null && level == "YELLOW") {
+    if (yellow != null) {
       return Item(
         kind = Kind.WarningLow,
-        title = pill,
+        title = yellow,
         detail = view.warnings.until,
         badge = if (french) "Jaune" else "Yellow",
         tone = "yellow",

@@ -537,7 +537,6 @@ private fun LiveWidgetPreview(
           } else {
             Column {
               Text(placeName, style = TextStyle(color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, shadow = textShadow), maxLines = 1)
-              Text(stringResource(R.string.widget_preview_no_warning), style = TextStyle(color = colors.good, fontSize = 11.sp, shadow = textShadow))
             }
           }
           Column(horizontalAlignment = Alignment.End) {

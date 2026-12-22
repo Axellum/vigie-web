@@ -343,6 +343,16 @@ private fun DesignCompactTopRow(
         }
         Spacer(GlanceModifier.height(1.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
+          // One line only: the yellow triangle without its words, before the rain or the route.
+          flash.warning?.let { warning ->
+            Image(
+              ImageProvider(R.drawable.ic_warning),
+              contentDescription = warning,
+              modifier = GlanceModifier.size(12.dp),
+              colorFilter = ColorFilter.tint(ColorProvider(colors.tone("yellow"))),
+            )
+            Spacer(GlanceModifier.width(4.dp))
+          }
           val statusIcon =
             when (flash.kind) {
               WidgetFlash.Kind.WarningHigh, WidgetFlash.Kind.WarningLow -> R.drawable.ic_warning
@@ -423,6 +433,23 @@ private fun DesignFlashBanner(ready: Content.Ready, flash: WidgetFlash.Item, col
         style = TextStyle(color = ColorProvider(colors.text), fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
         maxLines = 1,
       )
+      // The warning has its own line: beside the detail, in a narrow widget, it left no room for the hour of a route.
+      flash.warning?.let { warning ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Image(
+            ImageProvider(R.drawable.ic_warning),
+            contentDescription = null,
+            modifier = GlanceModifier.size(11.dp),
+            colorFilter = ColorFilter.tint(ColorProvider(colors.tone("yellow"))),
+          )
+          Spacer(GlanceModifier.width(3.dp))
+          Text(
+            warning,
+            style = TextStyle(color = ColorProvider(colors.tone("yellow")), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+          )
+        }
+      }
       flash.detail?.let { detail ->
         Text(
           detail,
