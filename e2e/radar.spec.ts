@@ -443,27 +443,47 @@ test.describe('the server refuses the computed images', () => {
 		isMobile
 	}) => {
 		test.slow();
-		let refused = 0;
+		const asked: number[] = [];
 		await page.route(/\/data\/radar\/[^/]+\/computed\//, (route) => {
-			refused++;
+			asked.push(Date.now());
 			return route.fulfill({ status: 502 });
 		});
 		await openPlace(page, 45.5, -73.57);
 		await expect(card(page)).toBeVisible({ timeout: 15_000 });
 		if (isMobile)
 			await page.getByRole('button', { name: 'Afficher ou masquer le panneau contextuel' }).click();
-		const slider = card(page).getByRole('slider');
+		// Each image shown is written down by the page itself: one stays 0.6 s, less than the time between two looks from here, so that
+		// waiting for a given image could take several loops, and pass the minute after which the page may ask again.
+		await page.evaluate(() => {
+			const card = document.querySelector('[data-testid="radar-card"]')!;
+			const slider = card.querySelector<HTMLInputElement>('input[type="range"]')!;
+			const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+			const look = () => {
+				const computed = document.querySelector('[data-testid="radar-computed"]') !== null;
+				const now = `${slider.value} ${card.getAttribute('data-kind')}${computed ? ' computed' : ''}`;
+				if (seen.at(-1) !== now) seen.push(now);
+				requestAnimationFrame(look);
+			};
+			look();
+		});
+		const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
 		await card(page).getByRole('button', { name: 'Lecture' }).click();
-		await expect.poll(() => refused, { timeout: 15_000 }).toBeGreaterThan(0);
-		await expect(slider).toHaveValue('2', { timeout: 20_000 });
-		const asked = refused;
+		await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThan(0);
+		// The requests sent before the refusal was heard come here late on a slow machine, some already given up by the page: up to 3 s
+		// after it on a phone ten times slower. A whole loop of the 8 measured images leaves them the time.
+		const passed = (await seen()).length;
+		await expect.poll(async () => (await seen()).length, { timeout: 20_000 }).toBeGreaterThan(passed + 8);
+		const settled = Date.now();
+		const from = (await seen()).length;
 		// One loop and a half later, none was asked again, and the card no longer says that it shows any.
-		for (const value of ['6', '2', '6']) {
-			await expect(slider).toHaveValue(value, { timeout: 20_000 });
-			await expect(card(page)).toHaveAttribute('data-kind', 'observed');
-			await expect(page.getByTestId('radar-computed')).toHaveCount(0);
-		}
-		expect(refused).toBe(asked);
+		await expect
+			.poll(async () => (await seen()).length, { timeout: 40_000 })
+			.toBeGreaterThanOrEqual(from + 12);
+		const loop = (await seen()).slice(from, from + 12);
+		expect(new Set(loop)).toEqual(new Set([0, 1, 2, 3, 4, 5, 6, 7].map((v) => `${v} observed`)));
+		// The page asks again a minute after the last refusal (`COMPUTED_HOLD_MS`): a slow run may live to see it.
+		const held = asked.filter((t) => t <= settled).at(-1)! + 59_000;
+		expect(asked.filter((t) => t > settled && t < held)).toEqual([]);
 	});
 });
 
