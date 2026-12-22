@@ -14,12 +14,15 @@ import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.Vigil
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.w3c.dom.Element
 
 /** The words and the pages of the rain-first widget, whatever its drawing. */
 class RainFirstTest {
@@ -290,7 +293,20 @@ class RainFirstTest {
 
   @Test
   fun `the pages stand beside a list, without which the launcher keeps the swipe`() {
-    assertTrue("<ListView" in java.io.File("src/main/res/layout/widget_pages.xml").readText())
+    val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/layout/widget_pages.xml")).documentElement
+    val children = (0 until root.childNodes.length).map { root.childNodes.item(it) }.filterIsInstance<Element>()
+    assertEquals(listOf("ListView", "FrameLayout"), children.map { it.tagName })
+    // The document goes alone into its own frame: emptied at each update, it would take the list away with it.
+    assertEquals("@+id/widget_pages_document", children[1].getAttribute("android:id"))
+    assertEquals(0, children[1].getElementsByTagName("*").length)
+  }
+
+  @Test
+  fun `an update takes the pages of before away first`() {
+    val source = File("src/main/kotlin/fr/auxfilsdesidees/vigie/widget/PagesDocument.kt").readText()
+    val away = source.indexOf("removeAllViews(R.id.widget_pages_document)")
+    assertTrue(away > 0 && away < source.indexOf("addView(R.id.widget_pages_document, document)"))
+    assertTrue("PagesDocument.remoteViews(" in File("src/main/kotlin/fr/auxfilsdesidees/vigie/widget/RainFirstContent.kt").readText())
   }
 
   @Test
